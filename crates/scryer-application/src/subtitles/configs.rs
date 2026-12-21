@@ -68,7 +68,8 @@ impl AppUseCase {
             Some(facets) => normalize_subtitle_provider_facets(facets),
             None => self.subtitle_provider_recommended_facets(&provider_type),
         };
-        self.subtitle_provider_configs_repo()?
+        let created = self
+            .subtitle_provider_configs_repo()?
             .create(SubtitleProviderConfig {
                 id: Id::new().0,
                 name,
@@ -83,7 +84,13 @@ impl AppUseCase {
                 created_at: now,
                 updated_at: now,
             })
-            .await
+            .await?;
+        // The providers asked for a facet decide which nothing-found
+        // backoffs still hold, so when each file is next due.
+        if created.is_enabled {
+            self.request_subtitle_missing_rebuild(None).await;
+        }
+        Ok(created)
     }
 
     pub async fn update_subtitle_provider_config(
@@ -125,13 +132,25 @@ impl AppUseCase {
         if let Some(enabled_facets) = update.enabled_facets.take() {
             update.enabled_facets = Some(normalize_subtitle_provider_facets(enabled_facets));
         }
-        self.subtitle_provider_configs_repo()?.update(update).await
+        let providers_asked_may_change = update.is_enabled.is_some()
+            || update.enabled_facets.is_some()
+            || update.provider_type.is_some();
+        let updated = self
+            .subtitle_provider_configs_repo()?
+            .update(update)
+            .await?;
+        if providers_asked_may_change {
+            self.request_subtitle_missing_rebuild(None).await;
+        }
+        Ok(updated)
     }
 
     pub async fn delete_subtitle_provider_config(&self, actor: &User, id: &str) -> AppResult<()> {
         self.require_app_permission(actor, scryer_domain::AppPermission::ManageCatalogSettings)
             .await?;
-        self.subtitle_provider_configs_repo()?.delete(id).await
+        self.subtitle_provider_configs_repo()?.delete(id).await?;
+        self.request_subtitle_missing_rebuild(None).await;
+        Ok(())
     }
 
     pub fn available_subtitle_provider_types(&self) -> Vec<String> {
@@ -139,7 +158,7 @@ impl AppUseCase {
             .integrations
             .subtitle_plugin_provider
             .available()
-            .map(|provider| {
+            .map_or_default(|provider| {
                 provider
                     .available_provider_types()
                     .into_iter()
@@ -148,7 +167,6 @@ impl AppUseCase {
                     })
                     .collect()
             })
-            .unwrap_or_default()
     }
 
     pub fn subtitle_provider_config_fields(
@@ -159,8 +177,7 @@ impl AppUseCase {
             .integrations
             .subtitle_plugin_provider
             .available()
-            .map(|provider| provider.config_fields_for_provider(provider_type))
-            .unwrap_or_default()
+            .map_or_default(|provider| provider.config_fields_for_provider(provider_type))
     }
 
     pub fn subtitle_provider_name(&self, provider_type: &str) -> Option<String> {
@@ -176,12 +193,11 @@ impl AppUseCase {
             .integrations
             .subtitle_plugin_provider
             .available()
-            .map(|provider| {
+            .map_or_default(|provider| {
                 normalize_subtitle_provider_facets(
                     provider.recommended_facets_for_provider(provider_type),
                 )
             })
-            .unwrap_or_default()
     }
 
     pub async fn test_subtitle_provider_connection(

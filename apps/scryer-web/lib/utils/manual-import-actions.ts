@@ -87,11 +87,15 @@ export function manualImportNeedsMapping(
 }
 
 /**
- * A disc image holds several titles, so which one to import is a choice for
- * the dialog rather than the direct movie import.
+ * A disc image or a Blu-ray folder holds several titles, so which one to
+ * import is a choice for the dialog rather than the direct movie import. The
+ * server marks a folder's titles on the clip that stands for it.
  */
 export function manualImportSelectionNeedsDialog(
-  files: ReadonlyArray<{ fileName: string }>,
+  files: ReadonlyArray<{ fileName: string; discFolder?: unknown }>,
 ): boolean {
-  return files.some((file) => file.fileName.toLowerCase().endsWith(".iso"));
+  return files.some(
+    (file) =>
+      file.fileName.toLowerCase().endsWith(".iso") || file.discFolder != null,
+  );
 }

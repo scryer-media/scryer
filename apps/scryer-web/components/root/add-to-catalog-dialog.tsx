@@ -13,6 +13,7 @@ import {
 import { Switch } from "@/components/ui/switch";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { useTranslate } from "@/lib/context/translate-context";
+import { rootFolderFreeSpaceLabel } from "@/lib/utils/root-folder-free-space";
 import { defaultMonitorTypeForFacet } from "@/lib/facets/helpers";
 import { useFacets } from "@/lib/facets/use-facets";
 import { CatalogActionDialogSummary } from "@/components/root/catalog-action-dialog-summary";
@@ -23,6 +24,7 @@ import type {
   CatalogQualityProfileOption,
   MetadataCatalogAddOptions,
   MetadataCatalogMonitorType,
+  MonitorSpecialsByFacet,
 } from "@/lib/hooks/use-global-search";
 import type { LibraryRecord, RootFolderOption } from "@/lib/types/titles";
 import {
@@ -41,7 +43,7 @@ import {
 } from "@/lib/utils/catalog-add-quality-profile";
 import { LoadingMark } from "@/components/common/loading-mark";
 import {
-  libraryAnimeMonitorSpecialsQuery,
+  libraryMonitorSpecialsQuery,
   libraryDefaultMovieAvailabilityQuery,
   filmLinkAddCandidatesQuery,
   seriesMoviesTrackingFilmQuery,
@@ -88,11 +90,11 @@ type AddToCatalogDialogProps = {
     options: MetadataCatalogAddOptions,
   ) => Promise<string | null>;
   /**
-   * The instance's anime "Monitor Specials & OVAs" setting, or null while it
-   * is unread. Advanced seeds from the chosen library's resolved value and
-   * uses this only when that cannot be read.
+   * The Series and Anime facets' "Monitor specials" settings, null while
+   * unread. Advanced seeds from the chosen library's resolved value and uses
+   * these only when that cannot be read.
    */
-  animeMonitorSpecials?: boolean | null;
+  monitorSpecialsByFacet?: MonitorSpecialsByFacet;
 };
 
 /** Sentinel used by callers when the dialog is closed so they don't need to pass null. */
@@ -156,7 +158,7 @@ export function AddToCatalogDialog({
   manageableLibraries,
   rootFolderOptions,
   onAdd,
-  animeMonitorSpecials = null,
+  monitorSpecialsByFacet,
 }: AddToCatalogDialogProps) {
   const t = useTranslate();
   const client = useClient();
@@ -264,12 +266,12 @@ export function AddToCatalogDialog({
     value: boolean | null;
   } | null>(null);
   React.useEffect(() => {
-    if (!open || facet !== "ANIME" || !selectedLibraryId) return;
+    if (!open || facet === "MOVIE" || !selectedLibraryId) return;
     let current = true;
     void client
       .query<{
         librarySettings?: { monitorSpecials?: boolean | null } | null;
-      }>(libraryAnimeMonitorSpecialsQuery, { libraryId: selectedLibraryId })
+      }>(libraryMonitorSpecialsQuery, { libraryId: selectedLibraryId })
       .toPromise()
       .then(({ data }) => {
         const value = data?.librarySettings?.monitorSpecials;
@@ -291,7 +293,8 @@ export function AddToCatalogDialog({
       loadedLibrarySpecials?.libraryId === selectedLibraryId
         ? loadedLibrarySpecials.value
         : undefined,
-    instanceSpecials: animeMonitorSpecials,
+    instanceSpecials:
+      facet === "MOVIE" ? null : (monitorSpecialsByFacet?.[facet] ?? null),
   });
   // A film another show already holds as a series movie is named before the
   // add, so the user knows it would be tracked twice.
@@ -498,6 +501,7 @@ export function AddToCatalogDialog({
             label: t("search.monitorType.missingAndFutureEpisodes"),
           },
           { value: "ALL_EPISODES", label: t("search.monitorType.allEpisodes") },
+          { value: "FIRST_SEASON", label: t("search.monitorType.firstSeason") },
           { value: "PILOT", label: t("search.monitorType.pilot") },
           {
             value: "ALL_SEASON_PILOTS",
@@ -655,13 +659,21 @@ export function AddToCatalogDialog({
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    {selectableRootFolders.map((rf) => (
-                      <SelectItem key={rf.id} value={rf.id}>
-                        <span className="font-[family-name:var(--font-code)]">
-                          {rf.path}
-                        </span>
-                      </SelectItem>
-                    ))}
+                    {selectableRootFolders.map((rf) => {
+                      const freeSpace = rootFolderFreeSpaceLabel(rf, t);
+                      return (
+                        <SelectItem key={rf.id} value={rf.id}>
+                          <span className="font-[family-name:var(--font-code)]">
+                            {rf.path}
+                          </span>
+                          {freeSpace ? (
+                            <span className="ml-2 text-xs text-muted-foreground">
+                              {freeSpace}
+                            </span>
+                          ) : null}
+                        </SelectItem>
+                      );
+                    })}
                   </SelectContent>
                 </Select>
               </label>

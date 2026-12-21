@@ -13,6 +13,15 @@ const DEV_WATCH_POLL_INTERVAL = Number.parseInt(
   10,
 );
 
+/**
+ * Whether the `vite` command started this process. The tests create servers
+ * from this config too, without a port of their own, and must never write to
+ * the folder a running dev server serves its dependencies from.
+ */
+function startedByViteCommand(): boolean {
+  return /[\\/]vite(\.[cm]?js)?$/.test(process.argv[1] ?? "");
+}
+
 /** The port this dev server was asked for, which no other server can share. */
 function devServerPort(): string {
   const args = process.argv;
@@ -74,7 +83,9 @@ export default defineConfig(({ command, mode }) => ({
   // "Failed to fetch dynamically imported module".
   cacheDir:
     command === "serve"
-      ? `node_modules/.vite/dev-${devServerPort()}`
+      ? startedByViteCommand()
+        ? `node_modules/.vite/dev-${devServerPort()}`
+        : "node_modules/.vite/embedded"
       : "node_modules/.vite",
   plugins: [
     react(),

@@ -118,6 +118,13 @@ impl AppUseCase {
             scryer_domain::ExternalAccountProvider::Emby => {
                 scryer_domain::MediaServerProvider::Emby
             }
+            // The single sign-on provider is not a media server connection.
+            scryer_domain::ExternalAccountProvider::Oidc => {
+                return Err(AppError::validation_refused(
+                    crate::error_reasons::security::CONNECTION_NOT_CONFIGURED,
+                    "single sign-on accounts are not linked through a media server connection",
+                ));
+            }
         };
         if connection.provider != expected_provider {
             return Err(AppError::validation_refused(
@@ -537,6 +544,13 @@ impl AppUseCase {
                     user.display_name,
                     user.avatar_url,
                 )
+            }
+            // Refused above: single sign-on uses claim links, not invites.
+            scryer_domain::ExternalAccountProvider::Oidc => {
+                return Err(AppError::validation_refused(
+                    crate::error_reasons::security::CONNECTION_NOT_CONFIGURED,
+                    "single sign-on accounts are not invited through a media server connection",
+                ));
             }
         };
 
@@ -1325,15 +1339,16 @@ impl AppUseCase {
             account_kind: scryer_domain::UserAccountKind::ExternalAutoProvisioned,
             authorization: Default::default(),
         };
-        let grants = connection
-            .default_library_grants
-            .iter()
-            .map(|grant| scryer_domain::LibraryGrant {
-                user_id: user.id.clone(),
-                library_id: grant.library_id.clone(),
-                permissions: grant.permissions,
-            })
-            .collect();
+        let permissions = scryer_domain::PermissionSet {
+            app: connection.default_app_permissions,
+            all_libraries: scryer_domain::LibraryPermissionMask::NONE,
+            libraries: connection
+                .default_library_grants
+                .iter()
+                .map(|grant| (grant.library_id.clone(), grant.permissions))
+                .collect(),
+        }
+        .normalized_for_storage();
 
         let now = Utc::now();
         self.services
@@ -1341,8 +1356,7 @@ impl AppUseCase {
             .external_accounts
             .create_auto_added_user_with_account(
                 user.clone(),
-                connection.default_app_permissions,
-                grants,
+                permissions,
                 scryer_domain::UserExternalAccount {
                     id: scryer_domain::Id::new().0,
                     user_id: user.id,
@@ -1362,7 +1376,10 @@ impl AppUseCase {
             .await
     }
 
-    async fn unique_auto_added_username(&self, provider_username: &str) -> AppResult<String> {
+    pub(crate) async fn unique_auto_added_username(
+        &self,
+        provider_username: &str,
+    ) -> AppResult<String> {
         let base = provider_username.trim();
         let base = if base.is_empty() { "media-user" } else { base };
         if !Self::is_reserved_recovery_username(base)
@@ -1440,6 +1457,20 @@ impl AppUseCase {
                     .await?;
             }
         }
+        if account.provider == scryer_domain::ExternalAccountProvider::Oidc {
+            // The memberships the provider set leave with the link, in the
+            // same write, under the administrator guard.
+            self.apply_access_change(
+                Some(actor),
+                crate::identity::AccessChange::UnlinkOidcIdentity {
+                    account_id: linked_account_id.to_string(),
+                },
+                crate::identity::GuardRefusals::groups(),
+                false,
+            )
+            .await?;
+            return Ok(());
+        }
         self.services
             .identity
             .external_accounts
@@ -1505,6 +1536,7 @@ fn oauth_jellyfin_link_grant_matches(
 
 #[cfg(test)]
 mod tests {
+    use std::assert_matches;
     use std::collections::HashMap;
     use std::sync::Arc;
 
@@ -1864,8 +1896,7 @@ mod tests {
         async fn create_auto_added_user_with_account(
             &self,
             user: User,
-            _app_permissions: AppPermissionMask,
-            _library_grants: Vec<scryer_domain::LibraryGrant>,
+            _permissions: scryer_domain::PermissionSet,
             account: UserExternalAccount,
         ) -> AppResult<(User, UserExternalAccount)> {
             let account = self.create(account).await?;
@@ -1885,6 +1916,16 @@ mod tests {
     impl OAuthRepository for TestOAuthRepository {
         async fn create_api_key(&self, _: crate::ApiKeyRecord) -> AppResult<crate::ApiKeyRecord> {
             Err(AppError::Repository("not configured".into()))
+        }
+
+        async fn set_api_key_access(
+            &self,
+            _: &str,
+            _: &str,
+            _: crate::ApiKeyAccess,
+            _: bool,
+        ) -> AppResult<Option<crate::ApiKeyRecord>> {
+            Ok(None)
         }
 
         async fn get_api_key_by_lookup_id(
@@ -2380,10 +2421,9 @@ mod tests {
             Ok(connection)
         }
 
-        async fn list_playback_items_for_entity(
+        async fn list_playback_items_for_entities(
             &self,
-            _: scryer_domain::MediaServerPlaybackEntityKind,
-            _: &str,
+            _: &[(scryer_domain::MediaServerPlaybackEntityKind, String)],
         ) -> AppResult<Vec<scryer_domain::MediaServerPlaybackItem>> {
             Ok(Vec::new())
         }
@@ -2425,7 +2465,11 @@ mod tests {
                 .cloned())
         }
 
-        async fn create(&self, user: User) -> AppResult<User> {
+        async fn create(
+            &self,
+            user: User,
+            _permissions: scryer_domain::PermissionSet,
+        ) -> AppResult<User> {
             self.users.lock().await.push(user.clone());
             Ok(user)
         }
@@ -2744,6 +2788,7 @@ mod tests {
                 actor_capabilities: scryer_domain::ActorCapabilityMask::MANAGE_OWN_ACCOUNT,
                 login_status: Default::default(),
                 loaded: true,
+                caller: Default::default(),
             },
         }
     }
@@ -2762,6 +2807,7 @@ mod tests {
                 actor_capabilities: scryer_domain::ActorCapabilityMask::MANAGE_OWN_ACCOUNT,
                 login_status: Default::default(),
                 loaded: true,
+                caller: Default::default(),
             },
         }
     }
@@ -2816,6 +2862,8 @@ mod tests {
             emby_server_id: (provider == scryer_domain::MediaServerProvider::Emby)
                 .then(|| "emby-server".to_string()),
             emby_connect_enabled: provider == scryer_domain::MediaServerProvider::Emby,
+            silo_api_url: None,
+            silo_server_id: None,
             path_mappings: Vec::new(),
             created_at: Utc::now(),
             updated_at: Utc::now(),
@@ -2861,8 +2909,8 @@ mod tests {
             )
             .await;
 
-        assert!(
-            matches!(account, Err(AppError::Validation(message) | AppError::ValidationRefused { message, .. } | AppError::ValidationRefusedWithCount { message, .. }) if message.contains("picker"))
+        assert_matches!(
+            account, Err(AppError::Validation(message) | AppError::ValidationRefused { message, .. } | AppError::ValidationRefusedWithCount { message, .. }) if message.contains("picker")
         );
     }
 
@@ -3071,12 +3119,10 @@ mod tests {
             .set_user_password(&admin, &target.id, "local-password".to_string())
             .await;
 
-        assert!(
-            matches!(
-                result,
-                Err(AppError::Validation(ref message) | AppError::ValidationRefused { ref message, .. } | AppError::ValidationRefusedWithCount { ref message, .. })
-                    if message == "externally managed users cannot set a Scryer password"
-            ),
+        assert_matches!(
+            result,
+            Err(AppError::Validation(ref message) | AppError::ValidationRefused { ref message, .. } | AppError::ValidationRefusedWithCount { ref message, .. })
+                if message == "externally managed users cannot set a Scryer password",
             "expected externally managed password validation, got {result:?}"
         );
     }
@@ -3134,13 +3180,11 @@ mod tests {
 
         let result = app.unlink_external_account(&admin, &account.id).await;
 
-        assert!(
-            matches!(
-                result,
-                Err(AppError::Validation(ref message) | AppError::ValidationRefused { ref message, .. } | AppError::ValidationRefusedWithCount { ref message, .. })
-                    if message
-                        == "cannot unlink the last external login without a local password or passkey"
-            ),
+        assert_matches!(
+            result,
+            Err(AppError::Validation(ref message) | AppError::ValidationRefused { ref message, .. } | AppError::ValidationRefusedWithCount { ref message, .. })
+                if message
+                    == "cannot unlink the last external login without a local password or passkey",
             "expected last-login validation, got {result:?}"
         );
         let accounts = external_accounts.accounts.lock().await;
@@ -3203,12 +3247,10 @@ mod tests {
             .set_initial_own_password(&target, "local-password".to_string())
             .await;
 
-        assert!(
-            matches!(
-                result,
-                Err(AppError::Validation(ref message) | AppError::ValidationRefused { ref message, .. } | AppError::ValidationRefusedWithCount { ref message, .. })
-                    if message == "externally managed users cannot set a Scryer password"
-            ),
+        assert_matches!(
+            result,
+            Err(AppError::Validation(ref message) | AppError::ValidationRefused { ref message, .. } | AppError::ValidationRefusedWithCount { ref message, .. })
+                if message == "externally managed users cannot set a Scryer password",
             "expected externally managed password validation, got {result:?}"
         );
     }
@@ -3255,8 +3297,8 @@ mod tests {
             )
             .await;
 
-        assert!(
-            matches!(account, Err(AppError::Validation(message) | AppError::ValidationRefused { message, .. } | AppError::ValidationRefusedWithCount { message, .. }) if message.contains("picker"))
+        assert_matches!(
+            account, Err(AppError::Validation(message) | AppError::ValidationRefused { message, .. } | AppError::ValidationRefusedWithCount { message, .. }) if message.contains("picker")
         );
     }
 
@@ -3370,10 +3412,10 @@ mod tests {
         assert!(user_ids.contains(&second.id.as_str()));
 
         let result = app.list_external_account_invites(&first).await;
-        assert!(matches!(
+        assert_matches!(
             result,
             Err(AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. })
-        ));
+        );
     }
 
     #[tokio::test]
@@ -3532,8 +3574,8 @@ mod tests {
             )
             .await;
 
-        assert!(
-            matches!(result, Err(AppError::Validation(message) | AppError::ValidationRefused { message, .. } | AppError::ValidationRefusedWithCount { message, .. }) if message.contains("not configured"))
+        assert_matches!(
+            result, Err(AppError::Validation(message) | AppError::ValidationRefused { message, .. } | AppError::ValidationRefusedWithCount { message, .. }) if message.contains("not configured")
         );
     }
 
@@ -3552,8 +3594,8 @@ mod tests {
 
             // No connection is configured here, so if the guard ran any later
             // this would surface the "not configured" validation error instead.
-            assert!(
-                matches!(&result, Err(AppError::Unauthorized(message) | AppError::UnauthorizedReason { message, .. }) if message.contains("invalid Jellyfin credentials")),
+            assert_matches!(
+                &result, Err(AppError::Unauthorized(message) | AppError::UnauthorizedReason { message, .. }) if message.contains("invalid Jellyfin credentials"),
                 "expected password {password:?} to be refused up front, got {result:?}"
             );
         }
@@ -3598,8 +3640,8 @@ mod tests {
                 "anything".to_string(),
             )
             .await;
-        assert!(
-            matches!(&passwordless, Err(AppError::Unauthorized(message) | AppError::UnauthorizedReason { message, .. }) if message.contains("invalid Jellyfin credentials")),
+        assert_matches!(
+            &passwordless, Err(AppError::Unauthorized(message) | AppError::UnauthorizedReason { message, .. }) if message.contains("invalid Jellyfin credentials"),
             "passwordless account must not be able to sign in, got {passwordless:?}"
         );
 
@@ -3613,8 +3655,8 @@ mod tests {
                 "anything".to_string(),
             )
             .await;
-        assert!(
-            matches!(&with_password, Err(AppError::Unauthorized(message) | AppError::UnauthorizedReason { message, .. }) if message.contains("not invited")),
+        assert_matches!(
+            &with_password, Err(AppError::Unauthorized(message) | AppError::UnauthorizedReason { message, .. }) if message.contains("not invited"),
             "password-configured account should reach the invitation check, got {with_password:?}"
         );
     }
@@ -3699,8 +3741,8 @@ mod tests {
             )
             .await;
 
-        assert!(
-            matches!(result, Err(AppError::Validation(message) | AppError::ValidationRefused { message, .. } | AppError::ValidationRefusedWithCount { message, .. }) if message.contains("disabled"))
+        assert_matches!(
+            result, Err(AppError::Validation(message) | AppError::ValidationRefused { message, .. } | AppError::ValidationRefusedWithCount { message, .. }) if message.contains("disabled")
         );
     }
 
@@ -3829,8 +3871,8 @@ mod tests {
             )
             .await;
 
-        assert!(
-            matches!(result, Err(AppError::Validation(message) | AppError::ValidationRefused { message, .. } | AppError::ValidationRefusedWithCount { message, .. }) if message.contains("disabled")),
+        assert_matches!(
+            result, Err(AppError::Validation(message) | AppError::ValidationRefused { message, .. } | AppError::ValidationRefusedWithCount { message, .. }) if message.contains("disabled"),
             "a disabled account returned by the atomic claim must remain disabled"
         );
         let accounts = external_accounts.accounts.lock().await;
@@ -3903,6 +3945,7 @@ mod tests {
                 actor_capabilities: scryer_domain::ActorCapabilityMask::MANAGE_OWN_ACCOUNT,
                 login_status: Default::default(),
                 loaded: true,
+                caller: Default::default(),
             },
         };
         let now = Utc::now();
@@ -3985,6 +4028,7 @@ mod tests {
                 actor_capabilities: scryer_domain::ActorCapabilityMask::MANAGE_OWN_ACCOUNT,
                 login_status: Default::default(),
                 loaded: true,
+                caller: Default::default(),
             },
         };
         let now = Utc::now();
@@ -4081,10 +4125,10 @@ mod tests {
                 test_media_server_connection(scryer_domain::MediaServerProvider::Plex, "plex-main"),
             )
             .await;
-        assert!(matches!(
+        assert_matches!(
             result,
             Err(AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. })
-        ));
+        );
 
         let stored = external_accounts
             .get_by_provider_identity(ExternalAccountProvider::Plex, "plex-main", "remote-user")
@@ -4113,8 +4157,8 @@ mod tests {
             },
         );
 
-        assert!(
-            matches!(result, Err(AppError::Validation(message) | AppError::ValidationRefused { message, .. } | AppError::ValidationRefusedWithCount { message, .. }) if message.contains("did not match"))
+        assert_matches!(
+            result, Err(AppError::Validation(message) | AppError::ValidationRefused { message, .. } | AppError::ValidationRefusedWithCount { message, .. }) if message.contains("did not match")
         );
     }
 
@@ -4136,8 +4180,8 @@ mod tests {
             },
         );
 
-        assert!(
-            matches!(result, Err(AppError::Validation(message) | AppError::ValidationRefused { message, .. } | AppError::ValidationRefusedWithCount { message, .. }) if message.contains("provider"))
+        assert_matches!(
+            result, Err(AppError::Validation(message) | AppError::ValidationRefused { message, .. } | AppError::ValidationRefusedWithCount { message, .. }) if message.contains("provider")
         );
     }
 
@@ -4209,8 +4253,8 @@ mod tests {
 
         assert_eq!(local.0.id, user.id);
         assert_eq!(connect.0.id, user.id);
-        assert!(
-            matches!(empty, Err(AppError::Unauthorized(message) | AppError::UnauthorizedReason { message, .. }) if message == "Emby sign-in failed")
+        assert_matches!(
+            empty, Err(AppError::Unauthorized(message) | AppError::UnauthorizedReason { message, .. }) if message == "Emby sign-in failed"
         );
         let linked = external_accounts
             .list_by_user_id(&user.id)
@@ -4281,8 +4325,8 @@ mod tests {
                 "password".to_string(),
             )
             .await;
-        assert!(
-            matches!(connect, Err(AppError::Unauthorized(message) | AppError::UnauthorizedReason { message, .. }) if message == "Emby sign-in failed")
+        assert_matches!(
+            connect, Err(AppError::Unauthorized(message) | AppError::UnauthorizedReason { message, .. }) if message == "Emby sign-in failed"
         );
     }
 
@@ -4329,8 +4373,8 @@ mod tests {
                 "not-a-secret".to_string(),
             )
             .await;
-        assert!(
-            matches!(login, Err(AppError::Unauthorized(message) | AppError::UnauthorizedReason { message, .. }) if message == "Emby sign-in failed")
+        assert_matches!(
+            login, Err(AppError::Unauthorized(message) | AppError::UnauthorizedReason { message, .. }) if message == "Emby sign-in failed"
         );
     }
 
@@ -4359,8 +4403,8 @@ mod tests {
                 )
                 .await
                 .expect_err("fake upstream failure");
-            assert!(
-                matches!(&error, AppError::Unauthorized(message) | AppError::UnauthorizedReason { message, .. } if message == "Emby sign-in failed")
+            assert_matches!(
+                &error, AppError::Unauthorized(message) | AppError::UnauthorizedReason { message, .. } if message == "Emby sign-in failed"
             );
             assert!(!error.to_string().contains("request-secret"));
             assert!(!error.to_string().contains("upstream Emby detail"));
@@ -4533,11 +4577,9 @@ mod tests {
                     jellyfin_user_id,
                 )
                 .await;
-            assert!(
-                matches!(
-                    result,
-                    Err(AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. })
-                ),
+            assert_matches!(
+                result,
+                Err(AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. }),
                 "{name} should reject the OAuth grant, got {result:?}"
             );
         }
@@ -4587,9 +4629,9 @@ mod tests {
                     jellyfin_user_id,
                 )
                 .await;
-            assert!(
-                matches!(result, Err(ref error)
-                    if error.reason() == Some(crate::error_reasons::security::JELLYFIN_LINK_AUTHORIZATION_CHANGED)),
+            assert_matches!(
+                result, Err(ref error)
+                    if error.reason() == Some(crate::error_reasons::security::JELLYFIN_LINK_AUTHORIZATION_CHANGED),
                 "changed {name} must reject after verification, got {result:?}"
             );
         }
@@ -4634,9 +4676,9 @@ mod tests {
             )
             .await;
 
-        assert!(
-            matches!(result, Err(ref error)
-                if error.reason() == Some(crate::error_reasons::security::JELLYFIN_LINK_AUTHORIZATION_CHANGED)),
+        assert_matches!(
+            result, Err(ref error)
+                if error.reason() == Some(crate::error_reasons::security::JELLYFIN_LINK_AUTHORIZATION_CHANGED),
             "redirect changes during verification must reject before durable linking, got {result:?}"
         );
     }
@@ -4677,10 +4719,10 @@ mod tests {
                 jellyfin_user_id,
             )
             .await;
-        assert!(
-            matches!(result, Err(ref error)
+        assert_matches!(
+            result, Err(ref error)
                 if error.validation_reason() == Some(crate::error_reasons::security::EXTERNAL_ACCOUNT_LINK_FAILED)
-                    && error.to_string() == "validation: Jellyfin account could not be linked"),
+                    && error.to_string() == "validation: Jellyfin account could not be linked",
             "cross-user conflict must stay generic, got {result:?}"
         );
         let error = result.expect_err("the account belongs to another user");

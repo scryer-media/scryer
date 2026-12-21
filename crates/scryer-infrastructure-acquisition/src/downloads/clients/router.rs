@@ -4556,6 +4556,8 @@ mod tests {
             max_queries_per_minute: None,
             max_requests_per_month: None,
             max_grabs_per_month: None,
+            max_requests_per_day: None,
+            max_grabs_per_day: None,
             disabled_until: None,
             is_enabled: true,
             enable_interactive_search: true,
@@ -6918,7 +6920,9 @@ mod tests {
             tracked_status: None,
             tracked_status_messages: Vec::new(),
             tracked_match_type: None,
+            tracked_import_retry_at: None,
             seeding: None,
+            attention_declared_extent: None,
         }
     }
 

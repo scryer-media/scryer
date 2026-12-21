@@ -91,6 +91,8 @@ pub struct LifecycleInput {
     pub evaluation_time: DateTime<Utc>,
     pub subject: LifecycleSubjectDoc,
     pub library: LifecycleLibraryDoc,
+    /// The quality profile this evaluation is for.
+    pub quality_profile: LifecycleQualityProfileDoc,
     /// The title's own facts, at every level.
     pub facts: LifecycleFactsDoc,
     /// The season under evaluation, present only while a season is.
@@ -103,11 +105,12 @@ impl Serialize for LifecycleInput {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         let namespaces =
             serialize_fact_namespaces(&self.facts).map_err(serde::ser::Error::custom)?;
-        let mut state = serializer.serialize_struct("LifecycleInput", 8)?;
+        let mut state = serializer.serialize_struct("LifecycleInput", 9)?;
         state.serialize_field("schema_version", &self.schema_version)?;
         state.serialize_field("evaluation_time", &self.evaluation_time)?;
         state.serialize_field("subject", &self.subject)?;
         state.serialize_field("library", &self.library)?;
+        state.serialize_field("quality_profile", &self.quality_profile)?;
         state.serialize_field("facts", &namespaces.facts)?;
         state.serialize_field("observations", &namespaces.observations)?;
         if let Some(season) = &self.season {
@@ -211,6 +214,50 @@ pub struct LifecycleSubjectDoc {
 pub struct LifecycleLibraryDoc {
     pub id: String,
     pub name: String,
+}
+
+/// What an evaluation of a title covers.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum LifecycleEvaluationKind {
+    /// The whole title, every file of every quality profile. Title-wide
+    /// actions (deleting the title, moving it, tags, monitoring, notices)
+    /// are decided here.
+    Title,
+    /// One quality profile's files. Per-profile actions (deleting files,
+    /// searching, changing the quality profile, fetching subtitles) are
+    /// decided here.
+    QualityProfile,
+}
+
+/// The quality profile an evaluation is for, as `input.quality_profile`.
+///
+/// A title with one quality profile has a single evaluation of kind
+/// `title` that describes that profile and decides every action. A title
+/// with more than one has a `title` evaluation, which describes its main
+/// profile, and one `quality_profile` evaluation per profile.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct LifecycleQualityProfileDoc {
+    /// The profile's id. `None` when the title names no profile Scryer can
+    /// resolve.
+    pub id: Option<String>,
+    /// The profile's name, when known.
+    pub name: Option<String>,
+    /// Whether this is the title's main quality profile.
+    pub main: bool,
+    pub evaluation: LifecycleEvaluationKind,
+}
+
+impl LifecycleQualityProfileDoc {
+    /// The main profile of a title with a single evaluation.
+    pub fn main(id: Option<String>, name: Option<String>) -> Self {
+        Self {
+            id,
+            name,
+            main: true,
+            evaluation: LifecycleEvaluationKind::Title,
+        }
+    }
 }
 
 /// The fact snapshot, and the single source of truth for both input
@@ -739,6 +786,31 @@ pub struct LifecycleFileDoc {
     pub video_bit_depth: Option<i32>,
     pub video_hdr_format: Option<String>,
     pub added_at: Option<String>,
+    /// Scryer encoded this file from another with a transcode profile.
+    #[serde(default)]
+    pub transcoded: bool,
+    /// The name of the transcode profile that encoded the file; `None` for
+    /// a file no profile encoded, or once that profile is removed.
+    #[serde(default)]
+    pub transcode_profile: Option<String>,
+    /// What the file was encoded from. For a file nothing was encoded from,
+    /// the file itself.
+    #[serde(default)]
+    pub source: LifecycleFileSourceDoc,
+}
+
+/// The facts of the file a lifecycle file was encoded from, as
+/// `input.facts.files[].source`.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, serde::Deserialize)]
+pub struct LifecycleFileSourceDoc {
+    pub quality: Option<String>,
+    pub video_codec: Option<String>,
+    pub video_height: Option<i32>,
+    pub video_bit_depth: Option<i32>,
+    pub video_hdr_format: Option<String>,
+    pub audio_codec: Option<String>,
+    pub audio_channels: Option<i32>,
+    pub size_bytes: Option<i64>,
 }
 
 // ── Output contract ─────────────────────────────────────────────────────────
@@ -1227,6 +1299,10 @@ pub fn synthetic_title_input() -> LifecycleInput {
             id: "library-1".to_string(),
             name: "Movies".to_string(),
         },
+        quality_profile: LifecycleQualityProfileDoc::main(
+            Some("profile-1".to_string()),
+            Some("Standard".to_string()),
+        ),
         facts: LifecycleFactsDoc {
             monitored: Observation::known(true),
             tags: Observation::known(vec!["keep".to_string()]),
@@ -1259,6 +1335,18 @@ pub fn synthetic_title_input() -> LifecycleInput {
                 video_bit_depth: Some(10),
                 video_hdr_format: Some("hdr10".to_string()),
                 added_at: Some("2024-01-02T00:00:00Z".to_string()),
+                transcoded: false,
+                transcode_profile: None,
+                source: LifecycleFileSourceDoc {
+                    quality: Some("2160P".to_string()),
+                    video_codec: Some("hevc".to_string()),
+                    video_height: Some(2160),
+                    video_bit_depth: Some(10),
+                    video_hdr_format: Some("hdr10".to_string()),
+                    audio_codec: Some("eac3".to_string()),
+                    audio_channels: Some(6),
+                    size_bytes: Some(8_000_000_000),
+                },
             }]),
             episode_count: Observation::known(0),
             episode_file_count: Observation::known(0),
@@ -1391,6 +1479,7 @@ mod tests {
     use super::*;
     use core::num::NonZeroU32;
     use core::time::Duration;
+    use std::assert_matches;
 
     fn policy(id: &str, body: &str) -> LifecyclePolicy {
         LifecyclePolicy {
@@ -1442,6 +1531,9 @@ mod tests {
                 video_bit_depth: None,
                 video_hdr_format: None,
                 added_at: None,
+                transcoded: false,
+                transcode_profile: None,
+                source: LifecycleFileSourceDoc::default(),
             }]);
             let result = evaluate_against(std::slice::from_ref(&policy), input);
             assert!(result.errors.is_empty(), "{:?}", result.errors);
@@ -1801,10 +1893,7 @@ mod tests {
 
     #[test]
     fn oversized_reason_list_is_rejected() {
-        let entries = (0..MAX_REASON_CODES + 1)
-            .map(|i| format!("\"reason_{i}\""))
-            .collect::<Vec<_>>()
-            .join(", ");
+        let entries = Vec::from_fn(MAX_REASON_CODES + 1, |i| format!("\"reason_{i}\"")).join(", ");
         let result = evaluate(&[policy(
             "too_many_reasons",
             &format!("unmonitor := true\n\nreasons := [{entries}]\n"),
@@ -1915,7 +2004,7 @@ mod tests {
             .evaluator()
             .evaluate(&synthetic_lifecycle_input())
             .expect_err("input should exceed the bound");
-        assert!(matches!(err, RulesError::InputTooLarge { .. }), "{err:?}");
+        assert_matches!(err, RulesError::InputTooLarge { .. }, "{err:?}");
     }
 
     #[test]
@@ -1995,6 +2084,12 @@ mod tests {
              \t\"delete_episode_files\": object.get(data.scryer.lifecycle.user.rule_1, \"delete_episode_files\", false),\n\
              \t\"fetch_episode_subtitles\": object.get(data.scryer.lifecycle.user.rule_1, \"fetch_episode_subtitles\", false),\n\
              \t\"notify_episode\": object.get(data.scryer.lifecycle.user.rule_1, \"notify_episode\", null),\n\
+             \t\"transcode_keep\": object.get(data.scryer.lifecycle.user.rule_1, \"transcode_keep\", null),\n\
+             \t\"transcode_replace\": object.get(data.scryer.lifecycle.user.rule_1, \"transcode_replace\", null),\n\
+             \t\"transcode_season_keep\": object.get(data.scryer.lifecycle.user.rule_1, \"transcode_season_keep\", null),\n\
+             \t\"transcode_season_replace\": object.get(data.scryer.lifecycle.user.rule_1, \"transcode_season_replace\", null),\n\
+             \t\"transcode_episode_keep\": object.get(data.scryer.lifecycle.user.rule_1, \"transcode_episode_keep\", null),\n\
+             \t\"transcode_episode_replace\": object.get(data.scryer.lifecycle.user.rule_1, \"transcode_episode_replace\", null),\n\
              }\n"
         );
         assert_eq!(

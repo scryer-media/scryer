@@ -74,6 +74,12 @@ export const REQUEST_SHAPING_MONITOR_TYPES = [
   ...defaultMonitorTypesForFacet("SERIES"),
 ] as const;
 
+/// A monitoring value as `input.request.monitor_type` reports it: lower case
+/// with the underscores removed.
+export function requestMonitorTypeFactValue(value: string): string {
+  return value.toLowerCase().replaceAll("_", "");
+}
+
 /// Translation key for a monitoring value, or null for one this build does
 /// not know.
 export function requestMonitorTypeLabelKey(value: string): string | null {
@@ -119,6 +125,7 @@ export function requestDeclaredActionEntries(
         : [],
     SET_REQUIRED_AUDIO_LANGUAGES: languages(declared.requiredAudioLanguages),
     SET_PREFERRED_AUDIO_LANGUAGES: languages(declared.preferredAudioLanguages),
+    DISABLE_QUALITY_PROFILES: declared.disabledQualityProfiles,
     ADD_TAGS: declared.addTags,
     NOTIFY: declared.notifications,
   };
@@ -171,6 +178,11 @@ export function requestShapingEntries(
     shaping.preferredAudioLanguages,
     format.languages,
   );
+  push(
+    "DISABLE_QUALITY_PROFILES",
+    shaping.disabledQualityProfiles,
+    (names: string[]) => names.join(", "),
+  );
   for (const notification of shaping.notifications ?? [])
     push("NOTIFY", notification, (value: string) => value);
   return entries;
@@ -197,6 +209,9 @@ export type RequestApprovalPrefill = {
   lease?: { forever: true } | { forever: false; days: number };
   requiredAudioLanguages?: string[];
   preferredAudioLanguages?: string[];
+  /// Names of the added quality profiles a rule switched off. The approval
+  /// form matches them against the library's added quality profiles.
+  disabledQualityProfiles?: string[];
   suggested: Partial<Record<string, string>>;
 };
 
@@ -264,6 +279,13 @@ export function requestApprovalPrefill(
     ];
     prefill.suggested.SET_PREFERRED_AUDIO_LANGUAGES =
       shaping.preferredAudioLanguages.ruleSetName ?? "";
+  }
+  if (shaping.disabledQualityProfiles) {
+    prefill.disabledQualityProfiles = [
+      ...shaping.disabledQualityProfiles.value,
+    ];
+    prefill.suggested.DISABLE_QUALITY_PROFILES =
+      shaping.disabledQualityProfiles.ruleSetName ?? "";
   }
   return prefill;
 }
@@ -609,4 +631,67 @@ export function requestRuleReadsRequester(source: string): boolean {
   return source
     .split("\n")
     .some((line) => REQUESTER_REFERENCE_PATTERN.test(line.replace(/#.*$/, "")));
+}
+
+/// The keys of `rows` whose quality profile a rule named. A name that matches
+/// no added quality profile, or more than one, is left out rather than
+/// guessed.
+export function approvalSwitchedOffKeys(
+  rows: readonly { key: string; qualityProfileName: string | null }[],
+  names: readonly string[] | undefined,
+): string[] {
+  if (!names?.length) return [];
+  const wanted = new Set(names.map((name) => name.trim()).filter(Boolean));
+  const rowsNamed = new Map<string, number>();
+  for (const row of rows) {
+    const name = row.qualityProfileName?.trim();
+    if (name) rowsNamed.set(name, (rowsNamed.get(name) ?? 0) + 1);
+  }
+  return rows
+    .filter((row) => {
+      const name = row.qualityProfileName?.trim();
+      return !!name && wanted.has(name) && rowsNamed.get(name) === 1;
+    })
+    .map((row) => row.key);
+}
+
+/// The approver's switches for one request's added quality profiles. It
+/// exists only once the library's added profiles have loaded for that
+/// request; until then the approval sends no choice and the server applies
+/// what the request's rules chose.
+export type ApprovalProfileChoice = {
+  requestId: string;
+  keys: string[];
+};
+
+/// The choice the switches start from once the library's added profiles load
+/// for `requestId`: the profiles a rule named, switched off. `null` when the
+/// library adds none, so there is nothing to choose.
+export function loadedApprovalProfileChoice(
+  requestId: string,
+  rows: readonly { key: string; qualityProfileName: string | null }[],
+  names: readonly string[] | undefined,
+): ApprovalProfileChoice | null {
+  if (rows.length === 0) return null;
+  return { requestId, keys: approvalSwitchedOffKeys(rows, names) };
+}
+
+/// `choice` with the approver's new keys, kept only for the request it was
+/// loaded for.
+export function updatedApprovalProfileChoice(
+  choice: ApprovalProfileChoice | null,
+  requestId: string,
+  keys: readonly string[],
+): ApprovalProfileChoice | null {
+  if (!choice || choice.requestId !== requestId) return choice;
+  return { requestId, keys: [...keys] };
+}
+
+/// The keys an approval of `requestId` sends: the approver's choice once the
+/// switches loaded for it, otherwise nothing, so the rules' choice applies.
+export function approvalDisabledQualityProfileKeys(
+  choice: ApprovalProfileChoice | null,
+  requestId: string,
+): string[] | undefined {
+  return choice?.requestId === requestId ? [...choice.keys] : undefined;
 }

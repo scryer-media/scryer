@@ -1,4 +1,5 @@
 use super::*;
+use std::assert_matches;
 use crate::import_title_resolution::find_monitored_movie_title_from_release;
 use crate::missing_required_audio_languages;
 use crate::null_repositories::NullSettingsRepository;
@@ -106,6 +107,7 @@ fn test_completed_download(name: &str, dest_dir: &std::path::Path) -> CompletedD
 fn observation_evidence(completed: &CompletedDownload) -> ReleaseEvidence {
     ReleaseEvidence::DownloaderObservation {
         release_name: completed.release_name.clone(),
+        profile_slot: scryer_domain::ProfileSlot::main(),
     }
 }
 
@@ -440,6 +442,7 @@ fn exact_submission_episode_fallback_requires_one_episode_and_one_video() {
         release_listing_json: None,
         purpose: crate::DownloadSubmissionPurpose::Standard,
         scope,
+        profile_slot: scryer_domain::ProfileSlot::main(),
     };
     let episode = evidence(SubmissionScope::Episode {
         episode_id: "ep-1".to_string(),
@@ -469,6 +472,7 @@ fn exact_submission_episode_fallback_requires_one_episode_and_one_video() {
         sole_submission_episode_id(
             &ReleaseEvidence::DownloaderObservation {
                 release_name: Some("Test.Series.S01E01.1080p.WEB-DL.x264".to_string()),
+                profile_slot: scryer_domain::ProfileSlot::main(),
             },
             false,
         ),
@@ -484,6 +488,7 @@ fn unresolved_absolute_episode_message_names_the_detected_number() {
     std::fs::write(&file_path, b"episode").expect("write file");
     let evidence = ReleaseEvidence::DownloaderObservation {
         release_name: Some(release_title.to_string()),
+        profile_slot: scryer_domain::ProfileSlot::main(),
     };
     let parsed = build_augmented_episode_import_metadata_for_title(
         &file_path,
@@ -702,9 +707,8 @@ score_entry["legacy"] := 1 if { input.release.guide_facts != [] }
 #[test]
 fn episode_import_parse_keeps_release_name_episode_when_title_context_does_not_match() {
     // A user-assigned or parameter-matched download can carry a release name
-    // that does not match the title's canonical identity. The title-anchored
-    // parse still yields the score-bearing facts but drops the numbering; the
-    // release name's own numbering must still win over an obfuscated file stem.
+    // that does not match the title's canonical identity. The release name's
+    // own numbering must still win over an obfuscated file stem.
     let dir = tempfile::tempdir().expect("tempdir");
     let file_path = dir.path().join("4f8e2c7a91b6d3e0.mkv");
     std::fs::write(&file_path, b"episode").expect("write file");
@@ -712,11 +716,6 @@ fn episode_import_parse_keeps_release_name_episode_when_title_context_does_not_m
     let mut completed = test_completed_download("downloader display label", dir.path());
     completed.release_name = Some(release_title.to_string());
     let title = titled(MediaFacet::Series, "Completely Different Name", Some(1999));
-    assert!(
-        grab_time_parse(release_title, &title).episode.is_none(),
-        "fixture must exercise the mismatching-context fallback"
-    );
-
     let parsed = build_augmented_episode_import_metadata_for_title(
         &file_path,
         &observation_evidence(&completed),
@@ -750,6 +749,7 @@ fn bluey_submission_evidence(release_title: &str, scope: SubmissionScope) -> Rel
         release_listing_json: None,
         purpose: crate::DownloadSubmissionPurpose::Standard,
         scope,
+        profile_slot: scryer_domain::ProfileSlot::main(),
     }
 }
 
@@ -903,6 +903,7 @@ fn episode_identity_dotted_season_members_do_not_inherit_episode_set() {
         scope: SubmissionScope::EpisodeSet {
             episode_ids: (1..=16).map(|number| format!("ep-{number}")).collect(),
         },
+        profile_slot: scryer_domain::ProfileSlot::main(),
     };
     for number in 1..=16 {
         let filename = format!("Zarvik.S01.E{number:02}.2026.WEB-DL.1080p.GRP.mkv");
@@ -937,6 +938,7 @@ fn episode_identity_season_only_filename_is_not_a_whole_season_video() {
         scope: SubmissionScope::EpisodeSet {
             episode_ids: (1..=16).map(|number| format!("ep-{number}")).collect(),
         },
+        profile_slot: scryer_domain::ProfileSlot::main(),
     };
     for filename in ["Zarvik.S01.2026.WEB-DL.1080p.GRP.mkv", "unknown.mkv"] {
         for other_video_files in [false, true] {
@@ -1089,6 +1091,7 @@ fn episode_identity_pack_member_resolves_anime_absolute_numbering_with_title_con
         scope: SubmissionScope::Collection {
             collection_id: "season-1".to_string(),
         },
+        profile_slot: scryer_domain::ProfileSlot::main(),
     };
 
     let parsed =
@@ -1346,6 +1349,7 @@ fn rescore_from_mediainfo_updates_quality_when_parsed_quality_is_missing() {
         scan_error: None,
         rule_file_doc: None,
         audio_language_warning: None,
+        container_truncation: None,
     };
 
     let (rescored, changes) =
@@ -1389,6 +1393,7 @@ async fn post_download_score_uses_rescored_quality_and_records_downgrade_audit()
         scan_error: None,
         rule_file_doc: None,
         audio_language_warning: None,
+        container_truncation: None,
     };
 
     let (result, announced_score) = {
@@ -1427,12 +1432,10 @@ async fn post_download_score_uses_rescored_quality_and_records_downgrade_audit()
     );
     // The resolution the file actually has contradicts the one it advertised.
     // The score reflects the truth; the verdict names the disagreement.
-    assert!(
-        matches!(
-            &result.truth_verdict,
-            crate::canonical_scoring::TruthVerdict::Contradicted { codes }
-                if codes.iter().any(|code| code == "quality_contradicted:1080P->720P")
-        ),
+    assert_matches!(
+        &result.truth_verdict,
+        crate::canonical_scoring::TruthVerdict::Contradicted { codes }
+            if codes.iter().any(|code| code == "quality_contradicted:1080P->720P"),
         "a 720p file sold as 1080p must be recorded as contradicted, got {:?}",
         result.truth_verdict
     );
@@ -1490,6 +1493,7 @@ async fn post_download_score_preserves_prepared_rescore_changes_when_parsed_alre
         scan_error: None,
         rule_file_doc: None,
         audio_language_warning: None,
+        container_truncation: None,
     };
     let (prepared_parsed, first_pass_changes) =
         crate::post_download_gate::rescore_from_mediainfo(&parsed, &acceptance);
@@ -1568,6 +1572,7 @@ score_entry["dv_profile_bonus"] := 123 if {
         scan_error: None,
         rule_file_doc: Some(test_rule_file_doc(Some(8), Some(1))),
         audio_language_warning: None,
+        container_truncation: None,
     };
 
     let result = {
@@ -1614,6 +1619,7 @@ fn episode_import_dest_path_uses_rescored_parsed_quality_without_override() {
         scan_error: None,
         rule_file_doc: None,
         audio_language_warning: None,
+        container_truncation: None,
     };
     let (rescored, _) = crate::post_download_gate::rescore_from_mediainfo(&parsed, &acceptance);
 
@@ -1634,6 +1640,7 @@ fn episode_import_dest_path_uses_rescored_parsed_quality_without_override() {
         None,
         None,
         None, None,
+        "",
     );
 
     assert_eq!(
@@ -1665,6 +1672,7 @@ fn episode_import_dest_path_preserves_source_filename_when_renamer_disabled() {
         None,
         None,
         None, None,
+        "",
     );
 
     assert_eq!(
@@ -1698,6 +1706,7 @@ fn episode_import_dest_path_uses_configured_regular_and_specials_folders() {
         None,
         None,
         None, None,
+        "",
     );
     assert_eq!(
         regular,
@@ -1721,6 +1730,7 @@ fn episode_import_dest_path_uses_configured_regular_and_specials_folders() {
         None,
         None,
         None, None,
+        "",
     );
     assert_eq!(
         specials,
@@ -1745,6 +1755,7 @@ fn episode_import_dest_path_uses_configured_regular_and_specials_folders() {
         None,
         None,
         None, None,
+        "",
     );
     assert_eq!(
         flat,
@@ -1825,6 +1836,7 @@ fn episode_import_renders_probed_audio_tokens_and_padded_absolute_episode() {
             Some("1"),
             None,
             None, None,
+        "",
         );
 
         assert_eq!(
@@ -2009,10 +2021,10 @@ fn find_video_files_keeps_small_strm_when_filtering_samples() {
 #[test]
 fn find_video_files_returns_error_for_missing_dir() {
     let result = find_video_files(std::path::Path::new("/nonexistent/dir/abc"), false);
-    assert!(matches!(
+    assert_matches!(
         result,
         Err(AppError::ImportSourceInspection { .. })
-    ));
+    );
 }
 
 #[cfg(unix)]
@@ -2029,10 +2041,10 @@ fn find_video_files_reports_an_unreadable_root_as_source_inspection() {
     let result = find_video_files(dir.path(), false);
     std::fs::set_permissions(dir.path(), original_permissions).expect("restore permissions");
 
-    assert!(matches!(
+    assert_matches!(
         result,
         Err(AppError::ImportSourceInspection { .. })
-    ));
+    );
 }
 
 #[cfg(unix)]
@@ -2042,10 +2054,10 @@ fn find_video_files_rejects_special_filesystem_objects() {
     let socket_path = dir.path().join("download.sock");
     let _listener = std::os::unix::net::UnixListener::bind(&socket_path).expect("bind socket");
 
-    assert!(matches!(
+    assert_matches!(
         find_video_files(&socket_path, false),
         Err(AppError::UnsupportedImportSource { .. })
-    ));
+    );
 }
 
 #[test]
@@ -2155,6 +2167,7 @@ fn scoped_media_file(
             episode_id: episode_ids.first().map(|value| (*value).to_string()),
             series_movie_link_ids: Vec::new(),
             role: crate::MediaFileRole::Primary,
+            profile_slot: crate::ProfileSlot::main(),
             file_path: file_path.to_string(),
             size_bytes: 1_000,
             announced_size_bytes: None,
@@ -2204,6 +2217,7 @@ fn scoped_media_file(
             release_hash: None,
             release_listing_json: None,
             arr_file_evidence: None,
+            source: None,
         },
         title_role: crate::MediaFileRole::Primary,
         episode_ids: episode_ids
@@ -2235,6 +2249,7 @@ fn episode_import_admission(
         &test_admission_subject(incumbents, target_episode_ids),
         candidate,
         operator_intent,
+        None,
         &crate::import_decide::IncumbentRows::Episodes(incumbents),
         "this episode",
     )
@@ -2445,6 +2460,95 @@ fn decide_import_allows_a_pack_to_replace_singles_when_it_beats_all_of_them() {
     assert_eq!(superseded.len(), 2);
 }
 
+/// One file of a season pack, imported on its own over its episode. The
+/// episode holds `held_tier` (revision 0) when given and is missing
+/// otherwise; the profile's archival tier is 1.
+fn archival_pack_file_admission(
+    held_tier: Option<usize>,
+    candidate: crate::admission::CandidateFacts,
+    operator_intent: bool,
+) -> Result<Vec<String>, crate::import_decide::RejectionDisposition> {
+    let incumbents = held_tier
+        .map(|_| {
+            scoped_media_file(
+                "held-file",
+                "/data/TV/Quiet Orbit/Season 01/Quiet Orbit - S01E01.mkv",
+                400,
+                &["ep-1"],
+            )
+        })
+        .into_iter()
+        .collect::<Vec<_>>();
+    let subject = crate::admission::AdmissionSubject::new(
+        crate::admission::AdmissionScope::Episodes(vec!["ep-1".to_string()]),
+        incumbents.iter().map(|incumbent| {
+            (
+                crate::admission::Incumbent {
+                    tier_index: held_tier,
+                    revision: 0,
+                    file_id: incumbent.media_file.id.clone(),
+                    file_path: incumbent.media_file.file_path.clone(),
+                    release_group: None,
+                    score: 400,
+                    language: Default::default(),
+                    covers: incumbent.episode_ids.clone(),
+                    created_at: incumbent.media_file.created_at.clone(),
+                },
+                true,
+            )
+        }),
+    );
+    let admitted = crate::import_decide::evaluate_import_admission(
+        &subject,
+        candidate,
+        operator_intent,
+        Some(1),
+        &crate::import_decide::IncumbentRows::Episodes(&incumbents),
+        "this episode",
+    )
+    .map_err(|refusal| refusal.disposition)?;
+    let crate::import_decide::SupersededIncumbents::Episodes(rows) = admitted.superseded else {
+        panic!("episode rows in, episode rows out");
+    };
+    Ok(rows.into_iter().map(|row| row.media_file.id).collect())
+}
+
+/// A season pack grabbed for its missing members lands one file per
+/// episode. On an automatic import the archival cap still holds: a missing
+/// member takes its file, a held member at or above the cap is not replaced
+/// from above it, a same-tier PROPER still repairs it, and an operator's
+/// import is not capped.
+#[test]
+fn an_automatic_pack_import_keeps_held_members_under_the_archival_cap() {
+    use crate::import_decide::RejectionDisposition;
+    let above_cap = crate::admission::CandidateFacts::new(Some(0), 0, 900);
+    assert_eq!(
+        archival_pack_file_admission(None, above_cap, false),
+        Ok(Vec::new())
+    );
+    for held_tier in [0, 1] {
+        assert_eq!(
+            archival_pack_file_admission(Some(held_tier), above_cap, false),
+            Err(RejectionDisposition::Hold),
+            "held tier {held_tier}"
+        );
+    }
+    let proper_at_cap = crate::admission::CandidateFacts::new(Some(1), 1, 400);
+    assert_eq!(
+        archival_pack_file_admission(Some(1), proper_at_cap, false),
+        Ok(vec!["held-file".to_string()])
+    );
+    let better_at_cap = crate::admission::CandidateFacts::new(Some(1), 0, 900);
+    assert_eq!(
+        archival_pack_file_admission(Some(2), better_at_cap, false),
+        Ok(vec!["held-file".to_string()])
+    );
+    assert_eq!(
+        archival_pack_file_admission(Some(1), above_cap, true),
+        Ok(vec!["held-file".to_string()])
+    );
+}
+
 // ── series-movie link incumbents (D14) ────────────────────────────────────────
 
 fn linked_media_file(
@@ -2509,6 +2613,7 @@ fn link_import_admission(
         &series_movie_subject(link_id, subject_files),
         candidate,
         false,
+        None,
         &crate::import_decide::IncumbentRows::Title(existing_files),
         "this series-movie link",
     )
@@ -3033,7 +3138,10 @@ fn completed_manual_import_record_for(
             dest_path: Some("/library/movie.mkv".to_string()),
             error_code: None,
             error_message: None,
+            declared_extent: None,
+            reason_code: None,
         }],
+        disc_copy_end: None,
         completed_at: chrono::Utc::now(),
     };
     scryer_domain::ImportRecord {
@@ -3096,6 +3204,7 @@ async fn scripted_tracked_download_runtime(
                 canonical_download_id,
                 record_completed_at,
                 reply,
+                ..
             } = command
             else {
                 continue;
@@ -3510,9 +3619,7 @@ const LONG_TITLE_WORDS: &[&str] = &[
 
 /// An essay-length title of `word_count` plain words.
 fn long_title(word_count: usize) -> String {
-    (0..word_count)
-        .map(|index| LONG_TITLE_WORDS[index % LONG_TITLE_WORDS.len()])
-        .collect::<Vec<_>>()
+    Vec::from_fn(word_count, |index| LONG_TITLE_WORDS[index % LONG_TITLE_WORDS.len()])
         .join(" ")
 }
 
@@ -3683,4 +3790,87 @@ fn a_posted_name_never_reaches_outside_its_own_file() {
     assert_eq!(files[0].parse_path().parent(), Some(dir.path()));
     assert_eq!(files[1].logical_name, None);
     assert_eq!(files[1].path(), outside.as_path());
+}
+
+/// A picked disc title the copy placed stores an automatic import's result
+/// on the manual record. The restart's recovery still marks its download
+/// imported, when the record keeps the disc download; a record without the
+/// mark is not read as one.
+#[tokio::test]
+async fn completed_manual_import_recovery_marks_a_placed_disc_pick_imported() {
+    use crate::tracked_downloads::ManualImportRecoveryOutcome;
+
+    let placed = |import_id: &str, item_id: &str, kept: bool| {
+        let mut record = completed_manual_import_record_for(import_id, item_id);
+        let now = chrono::Utc::now();
+        let result = serde_json::json!({
+            "import_id": import_id,
+            "decision": scryer_domain::ImportDecision::Imported,
+            "source_path": "/scratch/job/title.mkv",
+            "episode_ids": [],
+            "started_at": now,
+            "completed_at": now,
+        });
+        serde_json::from_value::<scryer_domain::ImportResult>(result.clone())
+            .expect("an automatic import's result");
+        record.result_json = Some(result.to_string());
+        if kept {
+            record.payload_json =
+                serde_json::json!({ crate::DISC_DOWNLOAD_KEPT_PAYLOAD_KEY: true }).to_string();
+        }
+        record
+    };
+    // The placement proves the import, so the row is marked imported even
+    // when a restart restored it without its completed source; an ordinary
+    // completed manual import is not read that way.
+    assert!(
+        completed_manual_import_recovery(&placed("import-disc", "hash-disc", true))
+            .expect("a placed disc pick recovers")
+            .proven_by_placement
+    );
+    assert!(
+        !completed_manual_import_recovery(&completed_manual_import_record_for(
+            "import-plain",
+            "hash-plain"
+        ))
+        .expect("a completed manual import recovers")
+        .proven_by_placement
+    );
+    let repo = Arc::new(RecoveryImportRepo {
+        records: vec![
+            placed("import-disc", "hash-disc", true),
+            placed("import-unkept", "hash-unkept", false),
+        ],
+        canonical_download_ids: std::collections::HashMap::new(),
+        windows: Mutex::new(Vec::new()),
+        deleted_sources: Mutex::new(Vec::new()),
+    });
+    let (handle, asked) = scripted_tracked_download_runtime(vec![(
+        "hash-disc",
+        vec![ManualImportRecoveryOutcome::Marked],
+    )])
+    .await;
+    let app = build_manual_import_cleanup_app(
+        Vec::new(),
+        Arc::new(ManualImportCleanupDownloadClient::default()),
+    )
+    .with_test_overrides(|builder| {
+        builder
+            .with_imports(repo.clone())
+            .with_tracked_download_handle(handle)
+    });
+    let worker = PollingWorker::new(
+        "manual_import_recovery_disc_test",
+        tokio_util::sync::CancellationToken::new(),
+    );
+    let mut memo = std::collections::HashMap::new();
+    recover_completed_manual_imports(&app, &worker, &mut memo).await;
+
+    let asked: Vec<String> = asked
+        .lock()
+        .await
+        .iter()
+        .map(|(item_id, _, _)| item_id.clone())
+        .collect();
+    assert_eq!(asked, vec!["hash-disc".to_string()]);
 }

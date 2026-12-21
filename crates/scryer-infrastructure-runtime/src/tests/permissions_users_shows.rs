@@ -1,4 +1,5 @@
 use super::*;
+use std::assert_matches;
 
 #[tokio::test]
 async fn queued_delete_stale_recovery_only_recovers_stale_rows() {
@@ -12,11 +13,11 @@ async fn queued_delete_stale_recovery_only_recovers_stale_rows() {
     let workflow_store = DownloadQueueCommandStore::new(services.datastore());
 
     let stale = workflow_store
-        .queue_delete_command(None, "nzbget", "job-stale", false, Some("admin"))
+        .queue_delete_command(None, "nzbget", "job-stale", false, false, Some("admin"))
         .await
         .expect("stale delete should queue");
     let fresh = workflow_store
-        .queue_delete_command(None, "nzbget", "job-fresh", true, Some("admin"))
+        .queue_delete_command(None, "nzbget", "job-fresh", true, false, Some("admin"))
         .await
         .expect("fresh delete should queue");
 
@@ -154,26 +155,28 @@ async fn unique_constraints_enforce_settings_and_user_permission_masks() {
         .expect("insert user");
 
     sqlx::query(
-        "INSERT INTO user_app_permission_masks (user_id, permission_mask, updated_at)
-        VALUES (?, ?, ?)",
+        "INSERT INTO permission_sets (id, user_id, app_permission_mask, updated_at)
+        VALUES (?, ?, ?, ?)",
     )
+    .bind("set-1")
     .bind("user-1")
     .bind(1_i64)
     .bind(&now)
     .execute(&pool)
     .await
-    .expect("insert first app permission mask");
+    .expect("insert first permission set");
 
-    let duplicate_app_permission_mask = sqlx::query(
-        "INSERT INTO user_app_permission_masks (user_id, permission_mask, updated_at)
-        VALUES (?, ?, ?)",
+    let duplicate_permission_set = sqlx::query(
+        "INSERT INTO permission_sets (id, user_id, app_permission_mask, updated_at)
+        VALUES (?, ?, ?, ?)",
     )
+    .bind("set-2")
     .bind("user-1")
     .bind(1_i64)
     .bind(&now)
     .execute(&pool)
     .await;
-    assert!(duplicate_app_permission_mask.is_err());
+    assert!(duplicate_permission_set.is_err());
 
     let _ = std::fs::remove_file(db);
 }
@@ -199,6 +202,7 @@ async fn user_crud_queries_work() {
             account_kind: Default::default(),
             authorization: Default::default(),
         },
+        Default::default(),
     )
     .await
     .expect("create user");
@@ -283,6 +287,7 @@ async fn conditional_own_password_updates_allow_one_initial_claim_and_reject_sta
             account_kind: Default::default(),
             authorization: Default::default(),
         },
+        Default::default(),
     )
     .await
     .expect("create passwordless user");
@@ -311,7 +316,7 @@ async fn conditional_own_password_updates_allow_one_initial_claim_and_reject_sta
     );
     for result in [&first_claim, &second_claim] {
         if let Err(error) = result {
-            assert!(matches!(error, AppError::ReauthenticationRequired(_)));
+            assert_matches!(error, AppError::ReauthenticationRequired(_));
         }
     }
 
@@ -334,7 +339,7 @@ async fn conditional_own_password_updates_allow_one_initial_claim_and_reject_sta
         Some("superseded-hash"),
     )
     .await;
-    assert!(matches!(stale, Err(AppError::ReauthenticationRequired(_))));
+    assert_matches!(stale, Err(AppError::ReauthenticationRequired(_)));
     let after_stale = UserRepository::get_by_id(&users, &created.id)
         .await
         .expect("load user after stale write")
@@ -741,10 +746,10 @@ async fn sqlite_show_queries_roundtrip() {
         ShowRepository::update_episode(&shows, &episode.id, EpisodeUpdate::default())
             .await
             .expect_err("an update without fields is rejected");
-    assert!(matches!(
+    assert_matches!(
         empty_update,
         AppError::Validation(_) | AppError::ValidationRefused { .. }
-    ));
+    );
 
     ShowRepository::delete_episode(&shows, &episode.id)
         .await

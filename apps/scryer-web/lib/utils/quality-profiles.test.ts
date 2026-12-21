@@ -18,7 +18,9 @@ const { commitQualityProfileDraftToEntries, hasDuplicateQualityProfileName } =
   await import("./quality-profile-draft-commit.ts");
 const {
   DEFAULT_MIN_UPGRADE_SCORE_DELTA,
+  buildQualityProfileTemplate,
   normalizeQualityProfileEntry,
+  qualityProfileCatalogEntryFromDraft,
   qualityProfileEntryFromGraph,
   qualityProfileEntryToMutationInput,
   toQualityProfileDraft,
@@ -426,4 +428,16 @@ test("a server order with an unknown gate is kept in place", () => {
     qualityProfileEntryToMutationInput(fromGraph).criteria.decisionPipeline,
     ["PREFERRED_LANGUAGE", "FUTURE_GATE", "QUALITY_TIER"],
   );
+});
+
+test("an unset archival quality stays unset through the editor and saves as null", () => {
+  const entry = makeEntry("hd", "HD");
+  entry.criteria.archival_quality = null;
+  const draft = toQualityProfileDraft(entry, "hd", "HD");
+  assert.equal(draft.archival_quality, "");
+  assert.equal(
+    qualityProfileCatalogEntryFromDraft(draft).criteria.archival_quality,
+    null,
+  );
+  assert.equal(buildQualityProfileTemplate("new", "New").archival_quality, "");
 });

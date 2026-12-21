@@ -11,6 +11,7 @@ import type { Facet, LibraryScanStatus } from "@/lib/types";
 import type { ViewId } from "@/components/root/types";
 import { dispatchNavigationBadgesRefresh } from "@/lib/events/navigation-badges";
 import { facetById } from "@/lib/facets/registry";
+import { notificationCenter } from "@/lib/notification-center";
 import { buildViewPath } from "@/lib/utils/routing";
 
 const AUTO_DISMISS_DESKTOP_MS = 5_000;
@@ -31,6 +32,10 @@ const LIBRARY_SCAN_TOAST_OPTIONS = {
   className: "",
   classNames: { toast: "!bg-transparent !border-0 !p-0 !shadow-none" },
 };
+
+function backgroundKey(sessionId: string): string {
+  return `library-scan:${sessionId}`;
+}
 
 function isTerminal(status: LibraryScanStatus): boolean {
   return (
@@ -104,22 +109,11 @@ export function LibraryScanProgressProvider({
     [sessions],
   );
 
-  // Backgrounding ("Run in background") only hides the toast — the scan keeps
-  // running and the session stays in state.
-  const hideSessionToast = React.useCallback((sessionId: string) => {
-    backgroundedSessionIdsRef.current.add(sessionId);
-    const mobileTimer = mobileDismissTimersRef.current[sessionId];
-    if (mobileTimer) {
-      clearTimeout(mobileTimer);
-      delete mobileDismissTimersRef.current[sessionId];
-    }
-    toast.dismiss(sessionId);
-  }, []);
-
   // Dismissing a terminal toast removes it and drops the session from state.
   const dismissSessionToast = React.useCallback(
     (sessionId: string) => {
       toast.dismiss(sessionId);
+      notificationCenter.removeBackground(backgroundKey(sessionId));
       window.setTimeout(() => {
         dismissSession(sessionId);
         shownToastIdsRef.current.delete(sessionId);
@@ -133,6 +127,57 @@ export function LibraryScanProgressProvider({
       }, TOAST_EXIT_GRACE_MS);
     },
     [dismissSession],
+  );
+
+  // The card as the notification flyout shows it once the toast is hidden:
+  // the same live card, without a "Run in background" button.
+  const renderBackgroundCard = React.useCallback(
+    (sessionId: string, viewId: ViewId | undefined) => (
+      <LiveLibraryScanToast
+        sessionId={sessionId}
+        autoDismissMs={
+          isMobile ? AUTO_DISMISS_MOBILE_MS : AUTO_DISMISS_DESKTOP_MS
+        }
+        onDismiss={() => dismissSessionToast(sessionId)}
+        onViewTitles={
+          viewId
+            ? () => {
+                navigate(buildViewPath(viewId));
+                dismissSessionToast(sessionId);
+              }
+            : undefined
+        }
+        onReviewUnmatched={
+          viewId
+            ? () => {
+                navigate(buildViewPath(viewId, undefined, "import"));
+                dismissSessionToast(sessionId);
+              }
+            : undefined
+        }
+      />
+    ),
+    [dismissSessionToast, isMobile, navigate],
+  );
+
+  // Backgrounding ("Run in background") only hides the toast — the scan keeps
+  // running, the session stays in state and its card moves to the
+  // notification flyout.
+  const hideSessionToast = React.useCallback(
+    (sessionId: string, viewId: ViewId | undefined) => {
+      backgroundedSessionIdsRef.current.add(sessionId);
+      const mobileTimer = mobileDismissTimersRef.current[sessionId];
+      if (mobileTimer) {
+        clearTimeout(mobileTimer);
+        delete mobileDismissTimersRef.current[sessionId];
+      }
+      toast.dismiss(sessionId);
+      notificationCenter.putBackground({
+        key: backgroundKey(sessionId),
+        render: () => renderBackgroundCard(sessionId, viewId),
+      });
+    },
+    [renderBackgroundCard],
   );
 
   const dismissFacetReviewToasts = React.useCallback(
@@ -152,8 +197,21 @@ export function LibraryScanProgressProvider({
     [dismissSessionToast, sessions],
   );
 
+  // A session that left state takes its flyout card with it.
+  React.useEffect(() => {
+    const live = new Set(sessions.map((session) => session.sessionId));
+    for (const sessionId of backgroundedSessionIdsRef.current) {
+      if (!live.has(sessionId)) {
+        backgroundedSessionIdsRef.current.delete(sessionId);
+        notificationCenter.removeBackground(backgroundKey(sessionId));
+      }
+    }
+  }, [sessions]);
+
   React.useEffect(() => {
     for (const session of sessions) {
+      const sessionViewId = facetById(session.facet)?.viewId as
+        ViewId | undefined;
       if (isTerminal(session.status)) {
         if (!refreshedPendingImportSessionsRef.current.has(session.sessionId)) {
           dispatchNavigationBadgesRefresh();
@@ -177,7 +235,7 @@ export function LibraryScanProgressProvider({
           if (!mobileDismissTimersRef.current[session.sessionId]) {
             mobileDismissTimersRef.current[session.sessionId] = setTimeout(
               () => {
-                hideSessionToast(session.sessionId);
+                hideSessionToast(session.sessionId, sessionViewId);
               },
               MOBILE_HIDE_RUNNING_MS,
             );
@@ -193,7 +251,7 @@ export function LibraryScanProgressProvider({
 
       if (!shownToastIdsRef.current.has(session.sessionId)) {
         const sessionId = session.sessionId;
-        const viewId = facetById(session.facet)?.viewId as ViewId | undefined;
+        const viewId = sessionViewId;
         toast.custom(
           () => (
             <LiveLibraryScanToast
@@ -201,7 +259,7 @@ export function LibraryScanProgressProvider({
               autoDismissMs={
                 isMobile ? AUTO_DISMISS_MOBILE_MS : AUTO_DISMISS_DESKTOP_MS
               }
-              onRunInBackground={() => hideSessionToast(sessionId)}
+              onRunInBackground={() => hideSessionToast(sessionId, viewId)}
               onDismiss={() => dismissSessionToast(sessionId)}
               onViewTitles={
                 viewId
@@ -238,6 +296,9 @@ export function LibraryScanProgressProvider({
         clearTimeout(timer);
       }
       shownToastIdsRef.current.clear();
+      for (const sessionId of backgroundedSessionIdsRef.current) {
+        notificationCenter.removeBackground(backgroundKey(sessionId));
+      }
       backgroundedSessionIdsRef.current.clear();
       refreshedPendingImportSessionsRef.current.clear();
     },

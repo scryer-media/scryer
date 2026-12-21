@@ -716,6 +716,114 @@ async fn a_movie_file_stays_primary_when_the_destination_has_no_file() {
     );
 }
 
+async fn insert_library(datastore: &StoreDatastore, id: &str) {
+    run(
+        datastore,
+        "INSERT INTO libraries (id, facet, name, slug, is_default, created_at, updated_at)
+         VALUES ({}, 'movie', {}, {}, 0, '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')",
+        vec![
+            SqlArg::Text(id.to_string()),
+            SqlArg::Text(format!("Library {id}")),
+            SqlArg::Text(id.to_string()),
+        ],
+    )
+    .await;
+}
+
+async fn add_library_profile(
+    datastore: &StoreDatastore,
+    library_id: &str,
+    profile_slot: &scryer_domain::ProfileSlot,
+) {
+    use scryer_application::QualityProfileSlotRepository;
+    super::super::profile_slot_store::QualityProfileSlotStore::new(datastore.clone())
+        .upsert_library_profile_slot(&scryer_application::LibraryProfileSlot {
+            library_id: library_id.to_string(),
+            profile_slot: profile_slot.clone(),
+            quality_profile_id: "profile-uhd".to_string(),
+            position: 1,
+            placement: scryer_application::ProfileSlotPlacement::SameFolder,
+        })
+        .await
+        .expect("add the quality profile");
+}
+
+#[tokio::test]
+async fn a_file_kept_for_a_quality_profile_the_destination_lacks_blocks_the_merge() {
+    let (store, datastore) = test_store().await;
+    let added = scryer_domain::ProfileSlot::new_added();
+    insert_library(&datastore, "library-a").await;
+    insert_library(&datastore, "library-b").await;
+    add_library_profile(&datastore, "library-a", &added).await;
+    insert_title_with_facet(&datastore, SOURCE, "library-a", &[], "movie").await;
+    insert_title_with_facet(&datastore, DESTINATION, "library-b", &[], "movie").await;
+    insert_media_file(&datastore, "s-movie", SOURCE, "/s/Film.mkv").await;
+    insert_media_file(&datastore, "s-movie-uhd", SOURCE, "/s/Film.2160p.mkv").await;
+    run(
+        &datastore,
+        "UPDATE media_files SET profile_slot = {} WHERE id = 's-movie-uhd'",
+        vec![SqlArg::Text(added.as_str().to_string())],
+    )
+    .await;
+    insert_media_file(&datastore, "d-movie", DESTINATION, "/d/Film.mkv").await;
+
+    let plan = plan_for(&store).await;
+    assert!(plan.is_blocked());
+    assert_eq!(
+        plan.summary
+            .quality_profile_blocks
+            .iter()
+            .map(|block| (block.file_id.as_str(), &block.profile_slot))
+            .collect::<Vec<_>>(),
+        vec![("s-movie-uhd", &added)]
+    );
+    assert!(
+        store.execute_title_merge(&plan).await.is_err(),
+        "a blocked plan never runs"
+    );
+    assert_eq!(
+        scalar(
+            &datastore,
+            "SELECT COUNT(*) AS row_count FROM media_files WHERE title_id = {}",
+            vec![SqlArg::Text(SOURCE.to_string())],
+        )
+        .await,
+        2
+    );
+
+    // Once the destination's library keeps the same quality profile, the
+    // merge runs: the main file meets the destination's main Primary and is
+    // kept beside it, and the added file stays that quality profile's Primary.
+    add_library_profile(&datastore, "library-b", &added).await;
+    let plan = plan_for(&store).await;
+    assert!(!plan.is_blocked(), "blocked: {:?}", plan.blocked());
+    assert_eq!(plan.summary.role_demotions, 1);
+    assert_eq!(plan.summary.role_changes[0].file_id, "s-movie");
+    store
+        .execute_title_merge(&plan)
+        .await
+        .expect("the merge should commit");
+
+    for (file_id, role, profile_slot) in [
+        ("s-movie", "additional", ""),
+        ("s-movie-uhd", "primary", added.as_str()),
+        ("d-movie", "primary", ""),
+    ] {
+        assert_eq!(
+            text(
+                &datastore,
+                "SELECT role || '|' || profile_slot || '|' || title_id AS value
+                   FROM media_files WHERE id = {}",
+                vec![SqlArg::Text(file_id.to_string())],
+            )
+            .await
+            .as_deref(),
+            Some(format!("{role}|{profile_slot}|{DESTINATION}").as_str()),
+            "{file_id}"
+        );
+    }
+}
+
 /// FR-066: a slot the merge is carrying something onto has to map. A slot it is
 /// carrying nothing onto retires with the title, so it never blocks.
 #[tokio::test]
@@ -1067,6 +1175,7 @@ async fn a_failure_after_the_repoint_leaves_the_source_intact() {
         file_id: "no-such-file".to_string(),
         episode_id: "d-e1".to_string(),
         role: MergedMediaRole::Additional,
+        profile_slot: Default::default(),
         is_filler: false,
     });
 

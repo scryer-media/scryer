@@ -99,7 +99,7 @@ fn char_column(contents: &str, start: usize, fallback: u32) -> usize {
     let Some(before) = contents.get(..start) else {
         return fallback as usize;
     };
-    let line_start = before.rfind('\n').map_or(0, |index| index + 1);
+    let line_start = before.rfind('\n').map_or_default(|index| index + 1);
     before[line_start..].chars().count() + 1
 }
 

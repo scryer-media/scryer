@@ -132,8 +132,7 @@ pub(super) fn parse(
             let categories = parameters
                 .remove("cat")
                 .filter(|value| !value.is_empty())
-                .map(|value| value.split(',').map(str::to_owned).collect())
-                .unwrap_or_default();
+                .map_or_default(|value| value.split(',').map(str::to_owned).collect());
             let offset = integer(&mut parameters, "offset", 0)?;
             let limit = integer(&mut parameters, "limit", RAW_SEARCH_PAGE_SIZE)?;
             Operation::Search(IndexerClientSearchRequest {

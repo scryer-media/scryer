@@ -1,6 +1,7 @@
 use std::collections::HashMap;
 
 use scryer_domain::{ListMembershipState, ListMode, MediaFacet, MediaRequestOrigin};
+use std::assert_matches;
 
 use super::*;
 use crate::lists::evaluate::{EvaluatedItem, ItemDecision};
@@ -197,9 +198,7 @@ fn preview_with_ten_per_sync_only_adds_ten_of_ninety_eight_candidates() {
             let mut list = subscription("preview-cap");
             list.scope = scope;
             list.max_per_sync = cap;
-            let items = (0..98)
-                .map(|n| resolved_item(&format!("item-{n}")))
-                .collect();
+            let items = Vec::from_fn(98, |n| resolved_item(&format!("item-{n}")));
             let evaluated = crate::lists::evaluate::evaluate(&list, items, &[], &HashMap::new());
             let preview = summarize_preview(&evaluated, &HashMap::new());
             assert_eq!(preview.total, 98);
@@ -308,12 +307,10 @@ async fn preview_flyout_enrichment_is_bounded_reuses_facts_and_preserves_decisio
         }
     }
     let resolver = RecordingResolver(Mutex::new(Vec::new()));
-    let mut items = (0..LIST_PREVIEW_WOULD_ADD_MAX + 2)
-        .map(|index| EvaluatedItem {
-            item: resolved_item(&format!("item-{index}")),
-            decision: ItemDecision::Candidate,
-        })
-        .collect::<Vec<_>>();
+    let mut items = Vec::from_fn(LIST_PREVIEW_WOULD_ADD_MAX + 2, |index| EvaluatedItem {
+        item: resolved_item(&format!("item-{index}")),
+        decision: ItemDecision::Candidate,
+    });
     items[0].item.facts = Some(ListMetadataFacts {
         original_language: Some("en".into()),
         ..Default::default()
@@ -631,20 +628,18 @@ async fn readers_queued_behind_a_failing_chart_catalog_fetch_do_not_fetch_again(
         while calls.load(std::sync::atomic::Ordering::SeqCst) == 0 {
             tokio::task::yield_now().await;
         }
-        let waiters = (0..5)
-            .map(|_| {
-                let cache = cache.clone();
-                let calls = calls.clone();
-                tokio::spawn(async move {
-                    cache
-                        .get(async move {
-                            calls.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-                            Err(gateway_failure())
-                        })
-                        .await
-                })
+        let waiters = Vec::from_fn(5, |_| {
+            let cache = cache.clone();
+            let calls = calls.clone();
+            tokio::spawn(async move {
+                cache
+                    .get(async move {
+                        calls.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+                        Err(gateway_failure())
+                    })
+                    .await
             })
-            .collect::<Vec<_>>();
+        });
         release.send(()).expect("first reader waits");
         let mut answers = vec![first.await.unwrap()];
         for waiter in waiters {
@@ -654,7 +649,7 @@ async fn readers_queued_behind_a_failing_chart_catalog_fetch_do_not_fetch_again(
             if seeded {
                 assert_eq!(answer.unwrap(), vec![chart("trending")]);
             } else {
-                assert!(matches!(answer, Err(AppError::Repository(_))));
+                assert_matches!(answer, Err(AppError::Repository(_)));
             }
         }
         assert_eq!(

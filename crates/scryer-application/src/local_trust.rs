@@ -73,7 +73,7 @@ pub fn request_host_name(raw: &str) -> Option<String> {
             None => raw,
         }
     };
-    let host = host.strip_suffix('.').unwrap_or(host);
+    let host = host.trim_suffix('.');
     if host.is_empty() || host.contains(['/', '@', ' ', '[', ']']) {
         return None;
     }
@@ -94,10 +94,7 @@ fn is_ip_literal(host: &str) -> bool {
 /// literal without a scheme, port, path or wildcard.
 pub fn normalize_allowed_host(value: &str) -> Option<String> {
     let trimmed = value.trim();
-    let host = trimmed
-        .strip_suffix('.')
-        .unwrap_or(trimmed)
-        .to_ascii_lowercase();
+    let host = trimmed.trim_suffix('.').to_ascii_lowercase();
     if host.is_empty() || host.len() > MAX_HOST_NAME_LENGTH {
         return None;
     }

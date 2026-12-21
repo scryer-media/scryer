@@ -76,6 +76,19 @@ export function MediaInfoButton({
 }
 
 /** Every recovered fact about one media file, as plain tables. */
+/** Scan status codes the dialog names; any other code is shown as it is. */
+const SCAN_STATUS_KEYS: Record<string, string> = {
+  imported: "mediaFile.pendingScan",
+  scanned: "history.scanned",
+  scan_failed: "mediaFile.scanFailed",
+  review_required: "mediaFile.reviewRequired",
+};
+
+const FILE_ROLE_KEYS: Record<string, string> = {
+  primary: "mediaFile.primary",
+  additional: "mediaFile.additional",
+};
+
 export function MediaInfoDialog({
   open,
   onOpenChange,
@@ -120,6 +133,16 @@ export function MediaInfoDialog({
               count: listing.ageDaysAtGrab,
             },
           ),
+    sourceKind: file.source
+      ? t(`transcoding.mediaInfo.kind.${file.source.kind}`)
+      : null,
+    scanStatus: SCAN_STATUS_KEYS[file.scanStatus]
+      ? t(SCAN_STATUS_KEYS[file.scanStatus])
+      : null,
+    role:
+      file.role && FILE_ROLE_KEYS[file.role]
+        ? t(FILE_ROLE_KEYS[file.role])
+        : null,
     yes: t("label.yes"),
     no: t("label.no"),
   };
@@ -202,7 +225,7 @@ export function MediaInfoDialog({
                       <TableCell>
                         {track.roleKeys.map((key) => t(key)).join(", ") || "—"}
                       </TableCell>
-                      <TableCell className="break-all">
+                      <TableCell className="min-w-32 [overflow-wrap:anywhere]">
                         {track.name ?? "—"}
                       </TableCell>
                     </TableRow>
@@ -248,7 +271,7 @@ export function MediaInfoDialog({
                       <TableCell>
                         {track.default ? labels.yes : labels.no}
                       </TableCell>
-                      <TableCell className="break-all">
+                      <TableCell className="min-w-32 [overflow-wrap:anywhere]">
                         {track.name ?? "—"}
                       </TableCell>
                     </TableRow>
@@ -311,7 +334,7 @@ export function MediaInfoDialog({
                       <TableCell>{chapter.index}</TableCell>
                       <TableCell>{chapter.start}</TableCell>
                       <TableCell>{chapter.end ?? "—"}</TableCell>
-                      <TableCell className="break-all">
+                      <TableCell className="min-w-32 [overflow-wrap:anywhere]">
                         {chapter.title ?? "—"}
                       </TableCell>
                     </TableRow>
@@ -337,7 +360,7 @@ export function MediaInfoDialog({
                 <TableBody>
                   {attachments.map((attachment) => (
                     <TableRow key={attachment.id} data-ui="media-info-row">
-                      <TableCell className="break-all">
+                      <TableCell className="min-w-32 [overflow-wrap:anywhere]">
                         {attachment.name}
                       </TableCell>
                       <TableCell>{attachment.mediaType ?? "—"}</TableCell>

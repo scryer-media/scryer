@@ -18,6 +18,8 @@ struct RootFacts {
     filesystem_type: Option<String>,
     total_bytes: Option<u64>,
     available_bytes: Option<u64>,
+    /// Why the two figures may be another disk's, when such a reason is known.
+    capacity_caveat: Option<&'static str>,
     /// The root's volume, where the platform names one.
     volume: Option<String>,
 }
@@ -125,6 +127,7 @@ impl AppUseCase {
                         "experimental_features_enabled": general.experimental_features_enabled,
                         "personalized_discovery_enabled": general.personalized_discovery_enabled,
                         "srrdb_filename_recovery_enabled": general.srrdb_filename_recovery_enabled,
+                        "thediscdb_lookup_enabled": general.thediscdb_lookup_enabled,
                         "keep_history_forever": general.keep_history_forever,
                         "history_retention_days": general.history_retention_days,
                         "image_cache_max_size_mb": general.image_cache_max_size_mb,
@@ -175,6 +178,13 @@ impl AppUseCase {
                         "sync_threshold_series": subtitles.sync_threshold_series,
                         "sync_threshold_movie": subtitles.sync_threshold_movie,
                         "sync_max_offset_seconds": subtitles.sync_max_offset_seconds,
+                        "count_embedded_image_subtitles": subtitles.count_embedded_image_subtitles,
+                        "upgrade_enabled": subtitles.upgrade_enabled,
+                        "upgrade_window_days": subtitles.upgrade_window_days,
+                        "clean_downloaded_subtitles": subtitles.clean_downloaded_subtitles,
+                        "ocr_enabled": subtitles.ocr_enabled,
+                        "ocr_backlog_time": subtitles.ocr_backlog_time,
+                        "ocr_backlog_hours": subtitles.ocr_backlog_hours,
                     }),
                 );
             }
@@ -293,6 +303,7 @@ impl AppUseCase {
                     "filesystem_type": facts.filesystem_type,
                     "total_bytes": facts.total_bytes,
                     "available_bytes": facts.available_bytes,
+                    "capacity_caveat": facts.capacity_caveat,
                     "device_group": facts.volume.as_deref().and_then(|volume| groups.get(volume).copied()),
                 })
             })
@@ -315,14 +326,20 @@ fn probe_root(path: &str) -> RootFacts {
     let Ok(mark) = crate::disk::Disk::process().fingerprint_followed_blocking(path) else {
         return RootFacts::default();
     };
-    let space = crate::disk::capacity::StorageCapacity::process()
-        .refresh_blocking(path)
-        .ok();
+    let capacity = crate::disk::capacity::StorageCapacity::process();
+    let space = capacity.refresh_blocking(path).ok();
+    // Read from the sample that call left: no further disk call.
+    let capacity_caveat = capacity
+        .caveat(&path.to_string_lossy())
+        .map(|caveat| match caveat {
+            crate::CapacityCaveat::DockerDesktopFileShare => "docker_desktop_file_share",
+        });
     RootFacts {
         exists: true,
         filesystem_type: filesystem_type(path),
         total_bytes: space.as_ref().map(|space| space.total_bytes),
         available_bytes: space.as_ref().map(|space| space.available_bytes),
+        capacity_caveat,
         // A plain read names no volume on Windows, and such a root is in no
         // group.
         volume: mark.names_volume().then(|| mark.volume().to_stored()),

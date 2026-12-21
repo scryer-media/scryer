@@ -157,44 +157,51 @@ fn configured_roots_match(left: &Path, right: &Path) -> bool {
 /// imported instead.
 ///
 /// The catalog size gates the probe: a replacement of a different size, which
-/// is every real upgrade, reads nothing. Only an equal size costs the sampled
-/// content proof of both files (size plus first and last windows, never a
-/// full read). A file that is gone holds nothing, so it is different; any
-/// other failure to read either file leaves the answer undecided, and the
-/// caller must not replace the library file on it.
+/// is every real upgrade, reads nothing. Only an equal size costs the disk
+/// service's check of both files at `depth`, the operator's verification
+/// setting: both read whole at full depth, their sampled windows otherwise.
+/// A file that changed while it was read leaves the answer undecided. A
+/// file that could not be read is read once more, a link followed: one that
+/// is gone holds nothing, so it is different; anything else leaves the
+/// answer undecided, and the caller must not replace the library file on it.
 pub(crate) async fn incumbent_source_identity(
     existing_file: &TitleMediaFile,
     source_path: &Path,
     source_size: i64,
+    depth: crate::disk::Depth,
 ) -> IncumbentIdentity {
-    if source_size <= 0 || existing_file.size_bytes != source_size {
+    if !incumbent_size_may_match(existing_file, source_size) {
         return IncumbentIdentity::Different;
     }
     let incumbent_path = stored_path_to_path_buf(&existing_file.file_path);
-    let source_path = source_path.to_path_buf();
-    tokio::task::spawn_blocking(move || {
-        let source = crate::fs_integrity::import_content_proof(&source_path);
-        let incumbent = crate::fs_integrity::import_content_proof(&incumbent_path);
-        match (source, incumbent) {
-            (Ok(source), Ok(incumbent)) => {
-                if source.size_bytes == incumbent.size_bytes
-                    && source.sample_blake3 == incumbent.sample_blake3
-                {
-                    IncumbentIdentity::Identical
-                } else {
-                    IncumbentIdentity::Different
+    let disk = crate::disk::Disk::process();
+    match disk
+        .check(
+            crate::disk::CheckSide::new(source_path),
+            crate::disk::CheckSide::new(incumbent_path.as_path()),
+            depth,
+        )
+        .await
+    {
+        crate::disk::Check::Same => IncumbentIdentity::Identical,
+        crate::disk::Check::Differs => IncumbentIdentity::Different,
+        crate::disk::Check::Changed => IncumbentIdentity::Undecided,
+        crate::disk::Check::Unread(_) => {
+            // The check opens each name through its links, so a dead link
+            // reads as gone, as the file it names is.
+            for path in [source_path, incumbent_path.as_path()] {
+                if disk.follow(path).await.exists() == Some(false) {
+                    return IncumbentIdentity::Different;
                 }
             }
-            (Err(error), _) | (_, Err(error))
-                if error.reason() == Some(crate::error_reasons::import::FILE_NOT_FOUND) =>
-            {
-                IncumbentIdentity::Different
-            }
-            _ => IncumbentIdentity::Undecided,
+            IncumbentIdentity::Undecided
         }
-    })
-    .await
-    .unwrap_or(IncumbentIdentity::Undecided)
+    }
+}
+
+/// Whether the catalog size lets a library file hold the source's bytes.
+fn incumbent_size_may_match(existing_file: &TitleMediaFile, source_size: i64) -> bool {
+    source_size > 0 && existing_file.size_bytes == source_size
 }
 
 /// Whether a library file holds an import source's bytes.
@@ -220,18 +227,31 @@ pub(crate) enum SupersededSourceIdentity<'a> {
 }
 
 /// Compares the source with every superseded library file. Only same-size
-/// files are read. Any identical file that `settles` accepts settles the
-/// answer; an identical file it refuses counts as different. Otherwise any
-/// file that could not be compared leaves it undecided.
+/// files are read, at the depth `depth` resolves to, which is awaited once
+/// and only when a same-size file is there to compare. Any identical file
+/// that `settles` accepts settles the answer; an identical file it refuses
+/// counts as different. Otherwise any file that could not be compared leaves
+/// it undecided.
 pub(crate) async fn superseded_source_identity<'a>(
     superseded: Vec<&'a TitleMediaFile>,
     source_path: &Path,
     source_size: i64,
+    depth: impl std::future::Future<Output = crate::disk::Depth>,
     settles: impl Fn(&TitleMediaFile) -> bool,
 ) -> SupersededSourceIdentity<'a> {
     let mut undecided = None;
+    let mut depth = Some(depth);
+    let mut resolved = None;
     for existing_file in superseded {
-        match incumbent_source_identity(existing_file, source_path, source_size).await {
+        if !incumbent_size_may_match(existing_file, source_size) {
+            continue;
+        }
+        let depth = match (resolved, depth.take()) {
+            (Some(depth), _) => depth,
+            (None, Some(pending)) => *resolved.insert(pending.await),
+            (None, None) => unreachable!("the depth is resolved on its first use"),
+        };
+        match incumbent_source_identity(existing_file, source_path, source_size, depth).await {
             IncumbentIdentity::Identical if settles(existing_file) => {
                 return SupersededSourceIdentity::Identical(existing_file);
             }
@@ -265,6 +285,24 @@ pub(crate) fn incumbent_identity_undecided_error(
     )
 }
 
+/// The refusal for an upgrade whose incumbent is kept for another quality
+/// profile of the title. Nothing about the release was judged, so it is held,
+/// never burned.
+pub(crate) fn incumbent_other_profile_rejection(
+    existing_file: &TitleMediaFile,
+) -> crate::post_download_gate::ImportedFileRejection {
+    crate::post_download_gate::ImportedFileRejection {
+        message: format!(
+            "the library file {} is kept for another quality profile of this title and is not replaced by this import",
+            existing_file.file_path
+        ),
+        recycle_reason: crate::error_reasons::import::INCUMBENT_OTHER_QUALITY_PROFILE,
+        skip_reason: Some(scryer_domain::ImportSkipReason::PolicyMismatch),
+        blocking_rule_codes: Vec::new(),
+        declared_extent: None,
+    }
+}
+
 /// Execute a guarded file upgrade: import and validate replacement, then retire old.
 ///
 /// The old file is not recycled or deleted until the replacement file is on disk,
@@ -279,6 +317,7 @@ pub(crate) async fn execute_upgrade(
     import_id: &str,
     title: &Title,
     existing_file: &TitleMediaFile,
+    import_profile_slot: &scryer_domain::ProfileSlot,
     source_path: &std::path::Path,
     dest_path: &std::path::Path,
     prepared: &crate::post_download_gate::PreparedImportCandidate,
@@ -287,6 +326,7 @@ pub(crate) async fn execute_upgrade(
     old_score: i32,
     post_download_scoring_log: Option<String>,
     target_episode_ids: &[String],
+    superseded_file_ids: &[String],
     replacement_media_root: Option<&str>,
     old_file_media_root: Option<&str>,
     recycle_config: &RecycleBinConfig,
@@ -295,6 +335,14 @@ pub(crate) async fn execute_upgrade(
     completed: Option<&scryer_domain::CompletedDownload>,
     bad_files: &crate::post_download_gate::TitleBadFiles,
 ) -> AppResult<UpgradeResult> {
+    // An import only ever replaces a file kept for its own quality profile.
+    // This is checked before anything touches the disk, so another profile's
+    // file is never recycled, overwritten or demoted by it.
+    if existing_file.profile_slot != *import_profile_slot {
+        return Ok(UpgradeResult::Rejected(incumbent_other_profile_rejection(
+            existing_file,
+        )));
+    }
     // A file marked bad leaves the library only through the operator's
     // confirmed recycle, never as an upgrade's incumbent.
     if let Some(rejection) = bad_files.upgrade_refusal(app, &[existing_file]).await {
@@ -334,6 +382,7 @@ pub(crate) async fn execute_upgrade(
         stored_quality_label,
         final_score,
         target_episode_ids,
+        superseded_file_ids,
         replacement_media_root,
         &scoring_log,
         &source_path_string,
@@ -385,12 +434,13 @@ pub(crate) async fn execute_upgrade(
         .await;
     }
 
-    crate::import_workflow::film_link::follow_placed_film_file_into_paired_title(
+    crate::import_workflow::film_link::follow_placed_film_file_with_proof(
         app,
         actor,
         import_id,
         title,
         &finalized.replacement,
+        prepared.paired_link_proof.as_ref(),
     )
     .await;
 
@@ -448,7 +498,8 @@ pub(crate) async fn replace_paired_film_file(
         std::sync::Arc::new(film_link::try_follow_destination(app, &dest_path).await?);
     // Placed and proven before anything is written or recycled: a link that
     // cannot be made leaves the paired title exactly as it was.
-    film_link::place_film_link(&new_source, &import_path).await?;
+    let depth = app.resolve_verification_depth().await;
+    film_link::place_film_link(&new_source, &import_path, depth).await?;
 
     let input = film_link::linked_row_input(new_file, &other.id, &import_path);
     let associations = crate::MediaFileAssociations {
@@ -494,6 +545,7 @@ pub(crate) async fn replace_paired_film_file(
         source_cleanup: None,
         destination_permit,
         replaced_episode_ids: replaced_episode_ids(&[], paired_old),
+        superseded_file_ids: Vec::new(),
     };
     let recycled = finalize_prepared_upgrade(
         app,
@@ -572,8 +624,8 @@ pub async fn finalize_upgrade_source_cleanup(
         return Ok(());
     }
     let execution_context = crate::ImportFileExecutionContext::new(
-        completed.map_or("", |item| item.client_id.as_str()),
-        completed.map_or("", |item| item.client_type.as_str()),
+        completed.map_or_default(|item| item.client_id.as_str()),
+        completed.map_or_default(|item| item.client_type.as_str()),
     );
     app.services
         .workflow
@@ -610,6 +662,9 @@ struct PreparedUpgradeReplacement {
     /// The episodes the replaced file covered, as its recycle entry records
     /// them; empty for a movie.
     replaced_episode_ids: Vec<String>,
+    /// The other files the same upgrade replaces, cleaned up after it. The
+    /// replacement takes their role for the episodes it holds in the swap.
+    superseded_file_ids: Vec<String>,
 }
 
 /// The episodes an upgrade replaced: its targets, or the replaced file's own
@@ -917,8 +972,9 @@ async fn reconcile_same_path_upgrade_guards_under_root(
 fn is_same_path_upgrade_guard_file(path: &Path) -> bool {
     path.file_name()
         .and_then(|name| name.to_str())
-        .map(|name| is_upgrade_old_name(name) && name.ends_with(SAME_PATH_UPGRADE_GUARD_SUFFIX))
-        .unwrap_or(false)
+        .map_or_default(|name| {
+            is_upgrade_old_name(name) && name.ends_with(SAME_PATH_UPGRADE_GUARD_SUFFIX)
+        })
 }
 
 fn validate_same_path_upgrade_guard(
@@ -1395,6 +1451,7 @@ async fn prepare_replacement_before_old_removal(
     stored_quality_label: Option<&str>,
     final_score: i32,
     target_episode_ids: &[String],
+    superseded_file_ids: &[String],
     replacement_media_root: Option<&str>,
     scoring_log: &str,
     source_path_string: &str,
@@ -1427,9 +1484,18 @@ async fn prepare_replacement_before_old_removal(
     )
     .await
     .map_err(|err| {
-        AppError::Repository(format!(
-            "upgrade import failed before old file removal: {err}"
-        ))
+        let message = format!("upgrade import failed before old file removal: {err}");
+        // A title folder still a link keeps its reason, so the import waits
+        // for a scan to convert it instead of retrying.
+        match err.reason() {
+            // A destination folder that moved under the import keeps its
+            // reason, so the hold names it.
+            Some(
+                reason @ (crate::disk::reason::DISK_LINK_NOT_FOLLOWED
+                | crate::error_reasons::import::DESTINATION_PARENT_CHANGED),
+            ) => AppError::RepositoryFailed { message, reason },
+            _ => AppError::Repository(message),
+        }
     })?;
 
     let media_file_input = InsertMediaFileInput {
@@ -1456,6 +1522,17 @@ async fn prepare_replacement_before_old_removal(
         acquisition_score: Some(final_score),
         scoring_log: Some(scoring_log.to_string()),
         release_listing_json: prepared.release_listing_json.clone(),
+        // The replacement is kept for the profile of the file it replaces.
+        profile_slot: existing_file.profile_slot.clone(),
+        // Only the operator promotes a file. The new file is additional
+        // until it replaces the existing one: the swap hands it that file's
+        // role in the same transaction, and a file placed beside the
+        // existing one stays additional.
+        role: crate::MediaFileRole::Additional,
+        // What a transcode was made from goes on the row as it is written,
+        // before the row takes a role or replaces a file, so no read of it
+        // judges an encode as a download.
+        produced_from: prepared.produced_from.clone(),
         ..Default::default()
     };
     let persistence = match file_result
@@ -1519,6 +1596,98 @@ async fn prepare_replacement_before_old_removal(
         source_cleanup: file_result.source_cleanup.clone(),
         destination_permit: file_result.destination_permit(),
         replaced_episode_ids: replaced_episode_ids(target_episode_ids, existing_file),
+        superseded_file_ids: superseded_file_ids.to_vec(),
+    })
+}
+
+/// A verified file placed next to the file it was made from.
+pub(crate) struct PlacedBesideOriginal {
+    pub new_file_id: String,
+}
+
+/// Place a verified file next to `original` as another file of the title,
+/// through the same import, ownership and validation steps as an upgrade's
+/// replacement, and leave `original`, its row and its episode links as they
+/// are. Nothing is recycled or deleted, so a failure leaves only the
+/// original. `dest_path` must differ from the original's path.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "placement carries the import's candidate and root context"
+)]
+pub(crate) async fn place_beside_original(
+    app: &AppUseCase,
+    import_id: &str,
+    title: &Title,
+    original: &TitleMediaFile,
+    source_path: &Path,
+    dest_path: &Path,
+    prepared: &crate::post_download_gate::PreparedImportCandidate,
+    target_episode_ids: &[String],
+    media_root: Option<&str>,
+    scoring_log: &str,
+) -> AppResult<PlacedBesideOriginal> {
+    if stored_path_to_path_buf(&original.file_path) == dest_path {
+        return Err(AppError::Repository(format!(
+            "refusing to place a file over the original it sits beside: {}",
+            dest_path.display()
+        )));
+    }
+    let score = original.acquisition_score.unwrap_or(0);
+    let replacement = prepare_replacement_before_old_removal(
+        app,
+        import_id,
+        title,
+        original,
+        source_path,
+        dest_path,
+        path_to_stored_string(dest_path),
+        false,
+        prepared,
+        original.quality_label.as_deref(),
+        score,
+        target_episode_ids,
+        // Placed beside the original: no file is superseded.
+        &[],
+        media_root,
+        scoring_log,
+        &path_to_stored_string(source_path),
+        ImportMode::HardlinkOrCopy,
+        None,
+        None,
+    )
+    .await?;
+    // The import linked every target episode when it claimed the
+    // destination, in that one transaction, as it does for an upgrade.
+    // The import's own announcement of a new library file: media servers
+    // refresh and the title's file facts are re-read from it, exactly as
+    // after an import. The file is placed either way.
+    let dest_string = path_to_stored_string(dest_path);
+    let event = new_title_domain_event(
+        DomainEventActor::from(&crate::identity::scryer_caller()),
+        title,
+        DomainEventPayload::ImportCompleted(scryer_domain::ImportCompletedEventData {
+            title: title_context_snapshot(title),
+            media_updates: vec![created_media_update(dest_string.clone())],
+            imported_count: 1,
+            import_id: Some(import_id.to_string()),
+            source_system: None,
+            source_ref: None,
+            source_title: original.scene_name.clone(),
+            source_path: Some(path_to_stored_string(source_path)),
+            dest_path: Some(dest_string.clone()),
+            quality: prepared.parsed.quality.clone(),
+            episode_ids: target_episode_ids.to_vec(),
+            size_bytes: Some(replacement.new_size_bytes),
+            upgrade: false,
+            file_placements: vec![replacement.placement.clone()],
+            profile_slot: original.profile_slot.clone(),
+        }),
+    );
+    if let Err(error) = app.append_domain_event(event).await {
+        tracing::warn!(error = %error, file_id = %replacement.new_file_id, "a file placed beside its original could not be announced");
+    }
+    Ok(PlacedBesideOriginal {
+        new_file_id: replacement.new_file_id,
     })
 }
 
@@ -1613,6 +1782,7 @@ async fn finalize_distinct_path_upgrade(
             &existing_file.id,
             &replacement.new_file_id,
             &replacement.final_path_string,
+            &replacement.superseded_file_ids,
         )
         .await
     {
@@ -2069,6 +2239,7 @@ async fn finalize_same_path_upgrade(
             &existing_file.id,
             &replacement.new_file_id,
             &replacement.final_path_string,
+            &replacement.superseded_file_ids,
         )
         .await
     {
@@ -2466,17 +2637,17 @@ async fn remove_old_file_after_verified_upgrade(path: &Path) -> AppResult<()> {
     Ok(())
 }
 
-struct UpgradeEventDetails<'a> {
-    new_file_id: &'a str,
-    new_size_bytes: i64,
-    dest_path_string: &'a str,
-    old_score: i32,
-    final_score: i32,
-    episode_ids: &'a [String],
+pub(crate) struct UpgradeEventDetails<'a> {
+    pub(crate) new_file_id: &'a str,
+    pub(crate) new_size_bytes: i64,
+    pub(crate) dest_path_string: &'a str,
+    pub(crate) old_score: i32,
+    pub(crate) final_score: i32,
+    pub(crate) episode_ids: &'a [String],
     /// Identity of the import that caused the upgrade, carried onto the event
     /// exactly as the matching import-complete event records it.
-    import_id: &'a str,
-    source_ref: Option<&'a str>,
+    pub(crate) import_id: &'a str,
+    pub(crate) source_ref: Option<&'a str>,
 }
 
 async fn append_upgrade_event(
@@ -2486,6 +2657,21 @@ async fn append_upgrade_event(
     existing_file: &TitleMediaFile,
     details: UpgradeEventDetails<'_>,
 ) -> AppResult<()> {
+    app.append_domain_event(new_title_domain_event(
+        actor,
+        title,
+        media_file_upgraded_payload(title, existing_file, &details),
+    ))
+    .await
+    .map(|_| ())
+}
+
+/// The upgraded event for `existing_file` replaced as `details` describes.
+pub(crate) fn media_file_upgraded_payload(
+    title: &Title,
+    existing_file: &TitleMediaFile,
+    details: &UpgradeEventDetails<'_>,
+) -> DomainEventPayload {
     let media_updates = upgrade_media_updates(
         (existing_file.file_path != details.dest_path_string)
             .then_some(existing_file.file_path.as_str()),
@@ -2499,24 +2685,19 @@ async fn append_upgrade_event(
     }
     episode_ids.sort();
     episode_ids.dedup();
-    app.append_domain_event(new_title_domain_event(
-        actor,
-        title,
-        DomainEventPayload::MediaFileUpgraded(MediaFileUpgradedEventData {
-            title: title_context_snapshot(title),
-            media_updates,
-            episode_ids,
-            previous_file_id: Some(existing_file.id.clone()),
-            current_file_id: Some(details.new_file_id.to_string()),
-            old_score: Some(details.old_score),
-            new_score: Some(details.final_score),
-            size_bytes: Some(details.new_size_bytes),
-            import_id: Some(details.import_id.to_string()),
-            source_ref: details.source_ref.map(str::to_string),
-        }),
-    ))
-    .await
-    .map(|_| ())
+    DomainEventPayload::MediaFileUpgraded(MediaFileUpgradedEventData {
+        title: title_context_snapshot(title),
+        media_updates,
+        episode_ids,
+        previous_file_id: Some(existing_file.id.clone()),
+        current_file_id: Some(details.new_file_id.to_string()),
+        old_score: Some(details.old_score),
+        new_score: Some(details.final_score),
+        size_bytes: Some(details.new_size_bytes),
+        import_id: Some(details.import_id.to_string()),
+        source_ref: details.source_ref.map(str::to_string),
+        profile_slot: existing_file.profile_slot.clone(),
+    })
 }
 
 async fn append_upgrade_recycle_event(
@@ -2544,6 +2725,7 @@ async fn append_upgrade_recycle_event(
                 file_id: Some(existing_file.id.clone()),
                 reason: MediaFileDeletedReason::UpgradeCleanup,
                 episode_ids,
+                profile_slot: existing_file.profile_slot.clone(),
             }),
         ))
         .await
@@ -2918,6 +3100,11 @@ mod old_link_tests {
 #[cfg(test)]
 mod incumbent_identity_tests {
     use super::*;
+    use crate::disk::Depth;
+
+    fn quick() -> std::future::Ready<Depth> {
+        std::future::ready(Depth::Quick)
+    }
 
     fn library_row(id: &str, path: &Path, size_bytes: i64) -> TitleMediaFile {
         TitleMediaFile {
@@ -2934,7 +3121,7 @@ mod incumbent_identity_tests {
     }
 
     #[tokio::test]
-    async fn identity_is_identical_only_when_the_sampled_proofs_agree() {
+    async fn identity_is_identical_only_when_the_disk_check_agrees() {
         let dir = tempfile::tempdir().expect("tempdir");
         let source = dir.path().join("source.mkv");
         let size = write_fixture(&source, b"quiet harbour episode bytes");
@@ -2943,12 +3130,45 @@ mod incumbent_identity_tests {
         let other = dir.path().join("other.mkv");
         write_fixture(&other, b"quiet harbour episode BYTES");
 
+        for depth in [Depth::Quick, Depth::Full] {
+            assert_eq!(
+                incumbent_source_identity(&library_row("same", &same, size), &source, size, depth)
+                    .await,
+                IncumbentIdentity::Identical
+            );
+            assert_eq!(
+                incumbent_source_identity(
+                    &library_row("other", &other, size),
+                    &source,
+                    size,
+                    depth
+                )
+                .await,
+                IncumbentIdentity::Different
+            );
+        }
+    }
+
+    /// Two files that differ only between the sampled windows tie at quick
+    /// depth and differ at full depth, which reads both whole.
+    #[tokio::test]
+    async fn identity_at_full_depth_reads_the_whole_of_both_files() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let bytes = vec![b'q'; crate::disk::CONTENT_SAMPLE_BYTES * 3];
+        let source = dir.path().join("source.mkv");
+        let size = write_fixture(&source, &bytes);
+        let mut middle = bytes.clone();
+        middle[crate::disk::CONTENT_SAMPLE_BYTES + 17] = b'z';
+        let other = dir.path().join("other.mkv");
+        write_fixture(&other, &middle);
+        let row = library_row("other", &other, size);
+
         assert_eq!(
-            incumbent_source_identity(&library_row("same", &same, size), &source, size).await,
+            incumbent_source_identity(&row, &source, size, Depth::Quick).await,
             IncumbentIdentity::Identical
         );
         assert_eq!(
-            incumbent_source_identity(&library_row("other", &other, size), &source, size).await,
+            incumbent_source_identity(&row, &source, size, Depth::Full).await,
             IncumbentIdentity::Different
         );
     }
@@ -2961,7 +3181,13 @@ mod incumbent_identity_tests {
         let gone = dir.path().join("gone.mkv");
 
         assert_eq!(
-            incumbent_source_identity(&library_row("gone", &gone, size), &source, size).await,
+            incumbent_source_identity(
+                &library_row("gone", &gone, size),
+                &source,
+                size,
+                Depth::Quick
+            )
+            .await,
             IncumbentIdentity::Different
         );
     }
@@ -2976,8 +3202,13 @@ mod incumbent_identity_tests {
         std::fs::create_dir(&unreadable).expect("create folder in the file's place");
 
         assert_eq!(
-            incumbent_source_identity(&library_row("unreadable", &unreadable, size), &source, size)
-                .await,
+            incumbent_source_identity(
+                &library_row("unreadable", &unreadable, size),
+                &source,
+                size,
+                Depth::Quick
+            )
+            .await,
             IncumbentIdentity::Undecided
         );
     }
@@ -2995,7 +3226,8 @@ mod incumbent_identity_tests {
             incumbent_source_identity(
                 &library_row("unreadable", &unreadable, size + 1),
                 &source,
-                size
+                size,
+                Depth::Quick
             )
             .await,
             IncumbentIdentity::Different
@@ -3014,8 +3246,14 @@ mod incumbent_identity_tests {
         let first_row = library_row("first", &first, size);
         let second_row = library_row("second", &second, size);
 
-        match superseded_source_identity(vec![&first_row, &second_row], &source, size, |_| true)
-            .await
+        match superseded_source_identity(
+            vec![&first_row, &second_row],
+            &source,
+            size,
+            quick(),
+            |_| true,
+        )
+        .await
         {
             SupersededSourceIdentity::Identical(file) => assert_eq!(file.id, "second"),
             other => panic!("expected the second incumbent to be identical, got {other:?}"),
@@ -3034,8 +3272,14 @@ mod incumbent_identity_tests {
         let unreadable_row = library_row("unreadable", &unreadable, size);
         let same_row = library_row("same", &same, size);
 
-        match superseded_source_identity(vec![&unreadable_row, &same_row], &source, size, |_| true)
-            .await
+        match superseded_source_identity(
+            vec![&unreadable_row, &same_row],
+            &source,
+            size,
+            quick(),
+            |_| true,
+        )
+        .await
         {
             SupersededSourceIdentity::Identical(file) => assert_eq!(file.id, "same"),
             other => panic!("expected the readable twin to settle it, got {other:?}"),
@@ -3054,8 +3298,14 @@ mod incumbent_identity_tests {
         let other_row = library_row("other", &other, size);
         let unreadable_row = library_row("unreadable", &unreadable, size);
 
-        match superseded_source_identity(vec![&other_row, &unreadable_row], &source, size, |_| true)
-            .await
+        match superseded_source_identity(
+            vec![&other_row, &unreadable_row],
+            &source,
+            size,
+            quick(),
+            |_| true,
+        )
+        .await
         {
             SupersededSourceIdentity::Undecided(file) => assert_eq!(file.id, "unreadable"),
             other => panic!("expected an undecided answer, got {other:?}"),
@@ -3078,7 +3328,7 @@ mod incumbent_identity_tests {
         write_fixture(&partial, b"quiet harbour episode bytes");
         let partial_row = library_row("partial", &partial, size);
 
-        match superseded_source_identity(vec![&partial_row], &source, size, |file| {
+        match superseded_source_identity(vec![&partial_row], &source, size, quick(), |file| {
             file.id != "partial"
         })
         .await

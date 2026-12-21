@@ -128,6 +128,8 @@ enum ScanInventoryJobEvent {
     Inventory {
         key: ScanCandidateKey,
         files: Vec<LibraryFile>,
+        /// Linked folders the inventory walk listed in the candidate.
+        linked: Vec<PathBuf>,
     },
     InventoryFailed {
         key: ScanCandidateKey,
@@ -191,7 +193,8 @@ enum CandidateMatchState {
 
 enum CandidateInventoryState {
     Pending,
-    Ready(Vec<LibraryFile>),
+    /// The candidate's files, and the linked folders the walk listed.
+    Ready(Vec<LibraryFile>, Vec<PathBuf>),
     Consumed,
     Failed,
     Canceled,
@@ -209,7 +212,7 @@ fn candidate_match_state_name(state: &CandidateMatchState) -> &'static str {
 fn candidate_inventory_state_name(state: &CandidateInventoryState) -> &'static str {
     match state {
         CandidateInventoryState::Pending => "pending",
-        CandidateInventoryState::Ready(_) => "ready",
+        CandidateInventoryState::Ready(..) => "ready",
         CandidateInventoryState::Consumed => "consumed",
         CandidateInventoryState::Failed => "failed",
         CandidateInventoryState::Canceled => "canceled",
@@ -321,6 +324,7 @@ async fn run_library_scan_pipeline_with_discovery(
                             .unwrap_or(None),
                         metadata_language: app.metadata_language().await,
                         kind,
+                        linked_roots: Default::default(),
                     },
                     match_input_rx,
                     match_events_tx,
@@ -776,13 +780,13 @@ async fn run_library_scan_pipeline_with_discovery(
         .map_err(|error| {
             AppError::Repository(format!("library scan candidate producer panicked: {error}"))
         })
-        .and_then(|result| result);
+        .flatten();
     let worker_result = worker_handle
         .await
         .map_err(|error| {
             AppError::Repository(format!("library scan match worker panicked: {error}"))
         })
-        .and_then(|result| result);
+        .flatten();
     if let Err(error) = candidate_result.and(worker_result) {
         hydration.abort_and_drain().await;
         pool.drain_for_failure().await?;
@@ -1053,7 +1057,9 @@ async fn handle_candidate_job_event(
             let inventory = ctx
                 .early_inventory
                 .remove(&key)
-                .or_else(|| inline_inventory.map(CandidateInventoryState::Ready))
+                .or_else(|| {
+                    inline_inventory.map(|files| CandidateInventoryState::Ready(files, Vec::new()))
+                })
                 .unwrap_or(CandidateInventoryState::Pending);
             ctx.candidates.insert(
                 key,
@@ -1093,7 +1099,12 @@ async fn handle_candidate_job_event(
                     display_name: &display_name,
                     query: &display_name,
                     year_hint: None,
-                    reason_code: if invalid_boundary {
+                    reason_code: if let Some(linked) = error
+                        .validation_reason()
+                        .filter(|reason| crate::library::linked_adoption::REFUSALS.contains(reason))
+                    {
+                        linked
+                    } else if invalid_boundary {
                         LIBRARY_SCAN_INVALID_TITLE_BOUNDARY
                     } else {
                         LIBRARY_SCAN_SKIPPED_UNUSABLE_TITLE_EVIDENCE
@@ -1152,7 +1163,7 @@ async fn handle_inventory_job_event(
     event: ScanInventoryJobEvent,
 ) -> AppResult<()> {
     match event {
-        ScanInventoryJobEvent::Inventory { key, files } => {
+        ScanInventoryJobEvent::Inventory { key, files, linked } => {
             handle_inventory_ready(
                 ctx.coordinator,
                 ctx.candidates,
@@ -1165,6 +1176,7 @@ async fn handle_inventory_job_event(
                 ctx.early_inventory,
                 key,
                 files,
+                linked,
             )
             .await?;
         }
@@ -1276,11 +1288,12 @@ async fn handle_inventory_ready(
     early_inventory: &mut HashMap<ScanCandidateKey, CandidateInventoryState>,
     key: ScanCandidateKey,
     files: Vec<LibraryFile>,
+    linked: Vec<PathBuf>,
 ) -> AppResult<()> {
     let Some(runtime) = candidates.get_mut(&key) else {
         *stored_inventory_paths = stored_inventory_paths.saturating_add(files.len());
         let _ = storage_watch.send(*stored_inventory_paths);
-        early_inventory.insert(key, CandidateInventoryState::Ready(files));
+        early_inventory.insert(key, CandidateInventoryState::Ready(files, linked));
         return Ok(());
     };
     if (key as usize).is_multiple_of(LIBRARY_SCAN_DIAGNOSTIC_ITEM_INTERVAL) {
@@ -1310,13 +1323,14 @@ async fn handle_inventory_ready(
                 media_file_total_counted,
                 *work,
                 files,
+                linked,
             )
             .await?;
         }
         CandidateMatchState::Pending => {
             *stored_inventory_paths = stored_inventory_paths.saturating_add(files.len());
             let _ = storage_watch.send(*stored_inventory_paths);
-            runtime.inventory = CandidateInventoryState::Ready(files);
+            runtime.inventory = CandidateInventoryState::Ready(files, linked);
         }
         CandidateMatchState::Dispatched | CandidateMatchState::Terminal => {
             // Unmatched/duplicate inventory: discard immediately.
@@ -1356,7 +1370,7 @@ async fn handle_match_decision(
     match matched_work {
         Some(work) => {
             match std::mem::replace(&mut runtime.inventory, CandidateInventoryState::Consumed) {
-                CandidateInventoryState::Ready(files) => {
+                CandidateInventoryState::Ready(files, linked) => {
                     file_count = files.len();
                     *stored_inventory_paths = stored_inventory_paths.saturating_sub(files.len());
                     let _ = storage_watch.send(*stored_inventory_paths);
@@ -1370,6 +1384,7 @@ async fn handle_match_decision(
                         media_file_total_counted,
                         work,
                         files,
+                        linked,
                     )
                     .await?;
                 }
@@ -1398,7 +1413,7 @@ async fn handle_match_decision(
             // Unmatched/failed/skipped: cancel any in-flight inventory walk
             // and discard stored file lists at decision time.
             runtime.inventory_cancel.cancel();
-            if let CandidateInventoryState::Ready(files) =
+            if let CandidateInventoryState::Ready(files, _) =
                 std::mem::replace(&mut runtime.inventory, CandidateInventoryState::Consumed)
             {
                 file_count = files.len();
@@ -1520,6 +1535,7 @@ async fn drain_hydration_into_media(ctx: StreamingHydrationDrainContext<'_>) -> 
     Ok(())
 }
 
+#[allow(clippy::too_many_arguments)]
 async fn dispatch_media_work(
     coordinator: &LibraryScanCoordinator,
     hydration: &mut ScanHydrationBatcher,
@@ -1528,8 +1544,10 @@ async fn dispatch_media_work(
     media_file_total_counted: &mut usize,
     mut work: LibraryScanTitleWork,
     files: Vec<LibraryFile>,
+    linked: Vec<PathBuf>,
 ) -> AppResult<()> {
     let started_at = Instant::now();
+    work.linked_folders.extend(linked);
     let title_id = work.title.id.clone();
     let title_name = work.title.name.clone();
     let input_file_count = files.len();
@@ -2076,12 +2094,14 @@ impl<'a> CandidateJobRunner<'a> {
                 }
 
                 let target_str = path_to_stored_string(&target);
+                // The walk also says which folders it listed were links, for
+                // the title walk to convert once a title owns the candidate.
                 let result = match kind {
                     LibraryScanPipelineKind::Movie => {
                         app.services
                             .library
                             .library_scanner
-                            .scan_directory(target_str.as_str())
+                            .scan_directory_for_progress_with_metrics(target_str.as_str())
                             .await
                     }
                     // An empty inventory is re-verified before it is trusted:
@@ -2093,7 +2113,6 @@ impl<'a> CandidateJobRunner<'a> {
                             target.as_path(),
                         )
                         .await
-                        .map(|scan| scan.files)
                     }
                 };
 
@@ -2101,9 +2120,14 @@ impl<'a> CandidateJobRunner<'a> {
                     Ok(_) if cancel.is_cancelled() => {
                         ScanInventoryJobEvent::InventoryCanceled { key }
                     }
-                    Ok(mut files) => {
+                    Ok(scan) => {
+                        let mut files = scan.files;
                         files.sort_by(|left, right| left.path.cmp(&right.path));
-                        ScanInventoryJobEvent::Inventory { key, files }
+                        ScanInventoryJobEvent::Inventory {
+                            key,
+                            files,
+                            linked: scan.linked_folders,
+                        }
                     }
                     Err(error) => ScanInventoryJobEvent::InventoryFailed {
                         key,
@@ -2307,7 +2331,9 @@ async fn run_movie_candidate_jobs_from_discovery(
                     .forward_evidence_output(EvidenceJobOutput::Failed {
                         item_path: path_to_stored_string(&entry.path),
                         error: AppError::validation_refused(
-                            crate::error_reasons::library::SCAN_FOLDER_BOUNDARY_INVALID,
+                            entry.rejection_code.unwrap_or(
+                                crate::error_reasons::library::SCAN_FOLDER_BOUNDARY_INVALID,
+                            ),
                             reason,
                         ),
                         invalid_boundary: true,
@@ -2316,6 +2342,8 @@ async fn run_movie_candidate_jobs_from_discovery(
                 continue;
             }
             let boundary_evidence = entry.evidence;
+            let linked_folders = entry.linked;
+            let linked_boundary = (!linked_folders.is_empty()).then(|| entry.path.clone());
             let entry = MovieTopLevelEntry {
                 path: entry.path,
                 is_dir: true,
@@ -2333,6 +2361,8 @@ async fn run_movie_candidate_jobs_from_discovery(
                 } = &mut output
                 {
                     candidate.boundary_evidence = boundary_evidence;
+                    candidate.linked_folders = linked_folders;
+                    candidate.linked_boundary = linked_boundary;
                 }
                 output
             });
@@ -2491,7 +2521,9 @@ async fn run_series_candidate_jobs_from_discovery(
                     .forward_evidence_output(EvidenceJobOutput::Failed {
                         item_path: path_to_stored_string(&folder.path),
                         error: AppError::validation_refused(
-                            crate::error_reasons::library::SCAN_FOLDER_BOUNDARY_INVALID,
+                            folder.rejection_code.unwrap_or(
+                                crate::error_reasons::library::SCAN_FOLDER_BOUNDARY_INVALID,
+                            ),
                             reason,
                         ),
                         invalid_boundary: true,
@@ -2499,12 +2531,21 @@ async fn run_series_candidate_jobs_from_discovery(
                     .await;
                 continue;
             }
+            let linked_folders = folder.linked;
             let folder = folder.path;
             let key = runner.allocate_key();
             let scan_hints = ctx.scan_hints.clone();
-            runner
-                .evidence_set
-                .spawn(async move { series_evidence_job(folder, scan_hints, key).await });
+            runner.evidence_set.spawn(async move {
+                let mut output = series_evidence_job(folder, scan_hints, key).await;
+                if let EvidenceJobOutput::Candidate {
+                    candidate: ScanPipelineCandidate::Series(candidate),
+                    ..
+                } = &mut output
+                {
+                    candidate.linked_folders = linked_folders;
+                }
+                output
+            });
         }
 
         runner.launch_pending_inventory(false).await;
@@ -2630,6 +2671,116 @@ struct ScanMatchWorkerContext {
     library: Option<scryer_domain::Library>,
     metadata_language: String,
     kind: LibraryScanPipelineKind,
+    /// The library roots linked folder conversion checks against, resolved
+    /// once for the run when a candidate first has a linked folder.
+    linked_roots: crate::library::linked_adoption::ResolvedRoots,
+}
+
+/// The stored path a refused linked folder conversion is recorded under:
+/// the title folder that holds the linked folders, which a later refresh
+/// looks up before trying again.
+fn candidate_linked_refusal_path(candidate: &ScanPipelineCandidate) -> String {
+    match candidate {
+        ScanPipelineCandidate::Movie(movie) => movie
+            .linked_boundary
+            .as_deref()
+            .map(path_to_stored_string)
+            .unwrap_or_else(|| movie.file.path.clone()),
+        ScanPipelineCandidate::Series(series) => path_to_stored_string(&series.folder_path),
+    }
+}
+
+/// The linked folders a scan candidate converts once a title claims it.
+fn candidate_linked_folders(
+    candidate: &ScanPipelineCandidate,
+) -> Vec<crate::library::linked_adoption::LinkedFolder> {
+    match candidate {
+        ScanPipelineCandidate::Movie(movie) => movie.linked_folders.clone(),
+        ScanPipelineCandidate::Series(series) => series.linked_folders.clone(),
+    }
+}
+
+/// Record a candidate whose linked folder could not be converted, under the
+/// refusal's own code, so the operator sees why the folder was not adopted.
+/// `true` for a refusal; any other failure is left to the caller's log.
+async fn persist_linked_folder_refusal(
+    ctx: &ScanMatchWorkerContext,
+    item_path: &str,
+    linked: &[crate::library::linked_adoption::LinkedFolder],
+    error: &AppError,
+) -> bool {
+    let Some(reason) = error
+        .validation_reason()
+        .filter(|reason| crate::library::linked_adoption::REFUSALS.contains(reason))
+    else {
+        return false;
+    };
+    let display_name = std::path::Path::new(item_path)
+        .file_name()
+        .map(|value| value.to_string_lossy().into_owned())
+        .filter(|value| !value.trim().is_empty())
+        .unwrap_or_else(|| item_path.to_owned());
+    let mut item = crate::library_scan_unmatched::build_ignored_library_scan_item(
+        &ctx.facet,
+        &ctx.library_id,
+        IgnoredLibraryScanItemArgs {
+            title_id: None,
+            session_id: Some(&ctx.session_id),
+            library_path: &ctx.library_path,
+            item_path,
+            display_name: &display_name,
+            query: &display_name,
+            year_hint: None,
+            reason_code: reason,
+            error_message: Some(error.to_string()),
+            size_bytes: None,
+        },
+    );
+    // The links' targets go with the refusal, so a refresh can tell whether
+    // one was pointed elsewhere since.
+    item.linked_target = crate::library::linked_adoption::link_targets(linked).await;
+    if let Err(persist_error) =
+        crate::library_scan_unmatched::persist_library_scan_unmatched_item(&ctx.app, &item).await
+    {
+        warn!(
+            item_path = %item_path,
+            error = %persist_error,
+            "failed to persist linked folder refusal"
+        );
+    }
+    true
+}
+
+/// Bring the refusal recorded for `item_path` up to what became of its
+/// linked folders: a folder that stays a link after its title recorded it is
+/// recorded as refused, and a conversion clears an earlier refusal.
+async fn settle_linked_folder_refusal(
+    ctx: &ScanMatchWorkerContext,
+    item_path: &str,
+    linked: &[crate::library::linked_adoption::LinkedFolder],
+    adopted: crate::library::linked_adoption::Adopted,
+) {
+    if let Some(error) = adopted.refused {
+        persist_linked_folder_refusal(ctx, item_path, linked, &error).await;
+    } else if adopted.converted {
+        clear_linked_folder_refusal(ctx, item_path).await;
+    }
+}
+
+/// Remove the refusal an earlier scan recorded for `item_path`, now that its
+/// linked folders were converted.
+async fn clear_linked_folder_refusal(ctx: &ScanMatchWorkerContext, item_path: &str) {
+    let item_path = normalize_library_scan_item_path(item_path);
+    if let Err(error) = ctx
+        .app
+        .services
+        .library
+        .library_scan_unmatched_items
+        .delete_library_scan_unmatched_item(&ctx.library_id, ctx.facet.clone(), &item_path)
+        .await
+    {
+        debug!(%error, item_path, "could not clear a linked folder refusal");
+    }
 }
 
 struct QueuedMatchCandidate {
@@ -2990,56 +3141,71 @@ async fn intake_candidate(
     }
 
     let mut sink = PipelineTitleWorkSink { staged: None };
-    let unresolved = match candidate {
-        ScanPipelineCandidate::Movie(movie) => process_movie_full_scan_candidate(
-            &ctx.app,
-            ctx.library.as_ref(),
-            &ctx.actor,
-            &ctx.facet,
-            &ctx.library_id,
-            &ctx.library_path,
-            &ctx.session_id,
-            coordinator,
-            *movie,
-            &mut sink,
-            &mut state.existing_titles,
-            &mut state.existing_titles_by_name,
-            &mut state.existing_titles_by_tvdb_id,
-            &mut state.existing_titles_by_imdb_id,
-            &mut state.existing_titles_by_tmdb_id,
-            &mut state.report.summary,
-            &mut state.report.unmatched_items,
-        )
-        .await
-        .map(|candidate| candidate.map(|c| ScanPipelineCandidate::Movie(Box::new(c)))),
-        ScanPipelineCandidate::Series(series) => process_series_full_scan_candidate(
-            &ctx.app,
-            ctx.library.as_ref(),
-            &ctx.actor,
-            &ctx.facet,
-            &ctx.library_id,
-            &ctx.library_path,
-            &ctx.session_id,
-            coordinator,
-            *series,
-            &mut state.existing_titles,
-            &mut state.existing_titles_by_name,
-            &mut state.existing_titles_by_tvdb_id,
-            &mut state.existing_titles_by_imdb_id,
-            &mut state.existing_titles_by_tmdb_id,
-            &mut sink,
-            &mut state.report.summary,
-            &mut state.report.unmatched_items,
-        )
-        .await
-        .map(|candidate| candidate.map(|c| ScanPipelineCandidate::Series(Box::new(c)))),
-    };
+    let linked = candidate_linked_folders(&candidate);
+    let refusal_path = candidate_linked_refusal_path(&candidate);
+    let (unresolved, adopted) =
+        crate::library::linked_adoption::adopting(linked.clone(), &ctx.linked_roots, async {
+            match candidate {
+                ScanPipelineCandidate::Movie(movie) => process_movie_full_scan_candidate(
+                    &ctx.app,
+                    ctx.library.as_ref(),
+                    &ctx.actor,
+                    &ctx.facet,
+                    &ctx.library_id,
+                    &ctx.library_path,
+                    &ctx.session_id,
+                    coordinator,
+                    *movie,
+                    &mut sink,
+                    &mut state.existing_titles,
+                    &mut state.existing_titles_by_name,
+                    &mut state.existing_titles_by_tvdb_id,
+                    &mut state.existing_titles_by_imdb_id,
+                    &mut state.existing_titles_by_tmdb_id,
+                    &mut state.report.summary,
+                    &mut state.report.unmatched_items,
+                )
+                .await
+                .map(|candidate| candidate.map(|c| ScanPipelineCandidate::Movie(Box::new(c)))),
+                ScanPipelineCandidate::Series(series) => process_series_full_scan_candidate(
+                    &ctx.app,
+                    ctx.library.as_ref(),
+                    &ctx.actor,
+                    &ctx.facet,
+                    &ctx.library_id,
+                    &ctx.library_path,
+                    &ctx.session_id,
+                    coordinator,
+                    *series,
+                    &mut state.existing_titles,
+                    &mut state.existing_titles_by_name,
+                    &mut state.existing_titles_by_tvdb_id,
+                    &mut state.existing_titles_by_imdb_id,
+                    &mut state.existing_titles_by_tmdb_id,
+                    &mut sink,
+                    &mut state.report.summary,
+                    &mut state.report.unmatched_items,
+                )
+                .await
+                .map(|candidate| candidate.map(|c| ScanPipelineCandidate::Series(Box::new(c)))),
+            }
+        })
+        .await;
+    settle_linked_folder_refusal(ctx, &refusal_path, &linked, adopted).await;
 
     let unresolved = match unresolved {
         Ok(unresolved) => unresolved,
         Err(error) => {
             warn!(error = %error, "library scan candidate processing failed");
-            state.report.summary.unmatched += 1;
+            if persist_linked_folder_refusal(ctx, &refusal_path, &linked, &error).await {
+                state.report.summary.skipped += 1;
+                state
+                    .report
+                    .seen_paths
+                    .insert(normalize_library_scan_item_path(&refusal_path));
+            } else {
+                state.report.summary.unmatched += 1;
+            }
             coordinator.mark_title_match_completed(1).await;
             if candidate_started_at.elapsed() >= LIBRARY_SCAN_DIAGNOSTIC_HEARTBEAT_INTERVAL {
                 debug!(
@@ -3220,64 +3386,79 @@ async fn resolve_ready_candidate_burst(
         };
         let candidate_name = candidate.diagnostic_name();
         let mut sink = PipelineTitleWorkSink { staged: None };
-        let result = match candidate {
-            ScanPipelineCandidate::Movie(movie) => {
-                process_resolved_movie_full_scan_candidate(
-                    &ctx.app,
-                    ctx.library.as_ref(),
-                    &ctx.actor,
-                    &ctx.facet,
-                    &ctx.library_id,
-                    &ctx.library_path,
-                    &ctx.session_id,
-                    coordinator,
-                    *movie,
-                    &state.search_results,
-                    &mut sink,
-                    &mut state.existing_titles,
-                    &mut state.existing_titles_by_name,
-                    &mut state.existing_titles_by_smg_id,
-                    &mut state.existing_titles_by_tvdb_id,
-                    &mut state.existing_titles_by_imdb_id,
-                    &mut state.existing_titles_by_tmdb_id,
-                    &mut state.report.summary,
-                    &mut state.report.unmatched_items,
-                )
-                .await
-            }
-            ScanPipelineCandidate::Series(series) => {
-                process_resolved_series_full_scan_candidate(
-                    &ctx.app,
-                    ctx.library.as_ref(),
-                    &ctx.actor,
-                    &ctx.facet,
-                    &ctx.library_id,
-                    &ctx.library_path,
-                    &ctx.session_id,
-                    coordinator,
-                    *series,
-                    &state.search_results,
-                    &mut sink,
-                    &mut state.existing_titles,
-                    &mut state.existing_titles_by_name,
-                    &mut state.existing_titles_by_tvdb_id,
-                    &mut state.existing_titles_by_imdb_id,
-                    &mut state.existing_titles_by_tmdb_id,
-                    &mut state.report.summary,
-                    &mut state.report.unmatched_items,
-                )
-                .await
-            }
-        };
+        let linked = candidate_linked_folders(&candidate);
+        let refusal_path = candidate_linked_refusal_path(&candidate);
+        let (result, adopted) =
+            crate::library::linked_adoption::adopting(linked.clone(), &ctx.linked_roots, async {
+                match candidate {
+                    ScanPipelineCandidate::Movie(movie) => {
+                        process_resolved_movie_full_scan_candidate(
+                            &ctx.app,
+                            ctx.library.as_ref(),
+                            &ctx.actor,
+                            &ctx.facet,
+                            &ctx.library_id,
+                            &ctx.library_path,
+                            &ctx.session_id,
+                            coordinator,
+                            *movie,
+                            &state.search_results,
+                            &mut sink,
+                            &mut state.existing_titles,
+                            &mut state.existing_titles_by_name,
+                            &mut state.existing_titles_by_smg_id,
+                            &mut state.existing_titles_by_tvdb_id,
+                            &mut state.existing_titles_by_imdb_id,
+                            &mut state.existing_titles_by_tmdb_id,
+                            &mut state.report.summary,
+                            &mut state.report.unmatched_items,
+                        )
+                        .await
+                    }
+                    ScanPipelineCandidate::Series(series) => {
+                        process_resolved_series_full_scan_candidate(
+                            &ctx.app,
+                            ctx.library.as_ref(),
+                            &ctx.actor,
+                            &ctx.facet,
+                            &ctx.library_id,
+                            &ctx.library_path,
+                            &ctx.session_id,
+                            coordinator,
+                            *series,
+                            &state.search_results,
+                            &mut sink,
+                            &mut state.existing_titles,
+                            &mut state.existing_titles_by_name,
+                            &mut state.existing_titles_by_tvdb_id,
+                            &mut state.existing_titles_by_imdb_id,
+                            &mut state.existing_titles_by_tmdb_id,
+                            &mut state.report.summary,
+                            &mut state.report.unmatched_items,
+                        )
+                        .await
+                    }
+                }
+            })
+            .await;
         let candidate_elapsed_ms = elapsed_ms_u64(candidate_started_at);
         if candidate_elapsed_ms > max_candidate_elapsed_ms {
             max_candidate_elapsed_ms = candidate_elapsed_ms;
             max_candidate_key = Some(key);
             max_candidate_name = Some(candidate_name.clone());
         }
+        settle_linked_folder_refusal(ctx, &refusal_path, &linked, adopted).await;
         if let Err(error) = result {
             warn!(error = %error, "library scan resolved candidate processing failed");
-            state.report.summary.unmatched += 1;
+            if persist_linked_folder_refusal(ctx, &refusal_path, &linked, &error).await {
+                state.report.summary.skipped += 1;
+                state
+                    .report
+                    .seen_paths
+                    .insert(normalize_library_scan_item_path(&refusal_path));
+            } else {
+                state.report.summary.unmatched += 1;
+            }
             coordinator.mark_title_match_completed(1).await;
         }
         coordinator.mark_metadata_completed(1).await;
@@ -3430,6 +3611,7 @@ mod tests {
     use super::*;
     use crate::test_wait::TEST_WAIT_DEADLINE;
     use async_trait::async_trait;
+    use std::assert_matches;
 
     struct GatedDiscoveryInventory {
         started: tokio::sync::Semaphore,
@@ -3547,6 +3729,8 @@ mod tests {
                             evidence: None,
                             path: path.clone(),
                             rejection: None,
+                            rejection_code: None,
+                            linked: Vec::new(),
                         },
                     )
                     .collect()))
@@ -3608,8 +3792,8 @@ mod tests {
                 .expect("healthy matching and media must settle")
                 .unwrap()
                 .expect_err("incomplete discovery must fail the pipeline");
-            assert!(
-                matches!(error, AppError::Repository(message) | AppError::RepositoryFailure { message, .. } | AppError::RepositoryFailed { message, .. } if message == "fixture incomplete discovery")
+            assert_matches!(
+                error, AppError::Repository(message) | AppError::RepositoryFailure { message, .. } | AppError::RepositoryFailed { message, .. } if message == "fixture incomplete discovery"
             );
             let remaining = app
                 .services
@@ -3673,6 +3857,8 @@ mod tests {
                     evidence: None,
                     path: PathBuf::from(path),
                     rejection: None,
+                    rejection_code: None,
+                    linked: Vec::new(),
                 })
                 .collect();
             let (source_tx, source_rx) = tokio::sync::mpsc::channel(2);
@@ -3765,8 +3951,8 @@ mod tests {
                 ScanCandidateJobEvent::DiscoveryIncomplete { error } => error,
                 _ => panic!("terminal discovery failure must be retained"),
             };
-            assert!(
-                matches!(error, AppError::Repository(message) | AppError::RepositoryFailure { message, .. } | AppError::RepositoryFailed { message, .. } if message == "fixture discovery I/O failure")
+            assert_matches!(
+                error, AppError::Repository(message) | AppError::RepositoryFailure { message, .. } | AppError::RepositoryFailed { message, .. } if message == "fixture discovery I/O failure"
             );
 
             let mut inventoried = HashSet::new();

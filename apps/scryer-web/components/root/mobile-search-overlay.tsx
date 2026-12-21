@@ -57,6 +57,8 @@ import { facetById } from "@/lib/facets/registry";
 import { sectionLabelForFacet, viewFromFacet } from "@/lib/facets/helpers";
 import { useSearchContext } from "@/lib/context/search-context";
 import { selectPosterVariantUrl } from "@/lib/utils/poster-images";
+import { overviewTitlePath } from "@/lib/utils/routing";
+import { TourSearchInvitation } from "@/components/tours/tour-search-invitation";
 import { globalSearchMetadataResultId, selectorId } from "@/lib/utils/dom-ids";
 import {
   AddToCatalogDialog,
@@ -402,7 +404,7 @@ export function MobileSearchOverlay({
     catalogQualityProfileOptions,
     librariesByFacet,
     rootFoldersByFacet,
-    animeCatalogDefaults,
+    catalogAddDefaults,
     requestableLibrariesByFacet,
     setGlobalSearch,
     clearGlobalSearch,
@@ -615,11 +617,11 @@ export function MobileSearchOverlay({
     ) => {
       // The overlay stays up so a second title can go straight in; the success
       // toast owns the jump to the one that was just added.
+      const selectedLibrary = librariesByFacet[facet].find(
+        (library) => library.id === options.libraryId,
+      );
       return addMetadataSearchResultToCatalog(result, facet, options, {
         onViewInCatalog: (titleId) => {
-          const selectedLibrary = librariesByFacet[facet].find(
-            (library) => library.id === options.libraryId,
-          );
           resetGlobalSearch();
           onClose();
           onOpenOverview?.(viewFromFacet(facet), {
@@ -629,6 +631,12 @@ export function MobileSearchOverlay({
             librarySlug: selectedLibrary?.slug ?? null,
           });
         },
+        titlePath: (titleId) =>
+          overviewTitlePath(viewFromFacet(facet), {
+            id: titleId,
+            slug: result.slug ?? null,
+            librarySlug: selectedLibrary?.slug ?? null,
+          }),
       });
     },
     [
@@ -1040,6 +1048,7 @@ export function MobileSearchOverlay({
         className="flex min-h-0 w-full max-w-[920px] flex-1 flex-col overflow-hidden rounded-[18px] border border-[var(--scry-border2)] bg-[linear-gradient(180deg,var(--scry-soft),var(--scry-bg))] shadow-[0_30px_90px_rgba(0,0,0,0.62)]"
         onMouseDown={(event) => event.stopPropagation()}
       >
+        <TourSearchInvitation />
         {/* Sticky search header */}
         <div
           data-slot="mobile-global-search-header"
@@ -1103,7 +1112,7 @@ export function MobileSearchOverlay({
 
         <div
           data-slot="mobile-global-search-tabs"
-          className="flex gap-x-5 gap-y-1 overflow-x-auto border-b border-[var(--scry-border)] px-[14px] py-2 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          className="flex flex-wrap gap-x-1 gap-y-1 border-b border-[var(--scry-border)] px-[14px] py-2"
           role="group"
           aria-label={t("search.title")}
         >
@@ -1314,7 +1323,7 @@ export function MobileSearchOverlay({
           rootFoldersByFacet[addDialogTarget?.facet ?? "SERIES"]
         }
         onAdd={handleAddDialogSubmit}
-        animeMonitorSpecials={animeCatalogDefaults.monitorSpecials}
+        monitorSpecialsByFacet={catalogAddDefaults.monitorSpecials}
       />
       <RequestMediaDialog
         open={requestDialogTarget !== null}

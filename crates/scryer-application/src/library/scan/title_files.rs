@@ -1,4 +1,5 @@
 use super::*;
+use crate::disk::VolumeToken;
 use crate::file_source_signature::{
     FileSourceSignature, MEDIA_FILE_SOURCE_SIGNATURE_SCHEME, file_source_signature_from_metadata,
 };
@@ -47,27 +48,63 @@ pub(crate) enum PlannedTitleScanRecord {
         /// parse of its filename names a different episode set. Finalization
         /// then replaces these links with the plan's target episodes.
         replaced_episode_ids: Option<Vec<String>>,
+        /// The quality profile the row is filed under. A scan never changes
+        /// it; the file covers its episodes only for this profile.
+        profile_slot: scryer_domain::ProfileSlot,
+        /// The row as the scan found it, kept only when the file's size
+        /// changed: if analysis then finds an encode of what the row
+        /// described, this is recorded as its source.
+        prior: Option<Box<TitleMediaFile>>,
     },
     New,
 }
 
-// disk-guard: the source signature is built from the platform's own metadata
-// fields (nanosecond mtime, last write time), which owner readings do not keep.
-#[allow(clippy::disallowed_methods)]
 pub(crate) async fn file_source_snapshot_from_path(
     path: &std::path::Path,
 ) -> AppResult<FileSourceSnapshot> {
-    let metadata = tokio::fs::metadata(path).await.map_err(|error| {
-        AppError::Repository(format!(
-            "failed to stat media file {}: {error}",
-            path.display()
-        ))
-    })?;
+    file_source_snapshot_and_volume_from_path(path)
+        .await
+        .map(|(snapshot, _)| snapshot)
+        .map_err(|failed| failed.error)
+}
 
-    Ok(FileSourceSnapshot {
-        size_bytes: i64::try_from(metadata.len()).unwrap_or(i64::MAX),
-        signature: Some(file_source_signature_from_metadata(&metadata)?),
-    })
+/// A read of a discovered file that failed: the I/O kind, and the error.
+pub(crate) struct FileSourceReadError {
+    pub(crate) kind: std::io::ErrorKind,
+    pub(crate) error: AppError,
+}
+
+/// [`file_source_snapshot_from_path`], with the volume the file is on read
+/// from the same stat.
+// disk-guard: the source signature is built from the platform's own metadata
+// fields (nanosecond mtime, last write time), which owner readings do not keep;
+// the disk service builds the volume token from that same metadata.
+#[allow(clippy::disallowed_methods)]
+pub(crate) async fn file_source_snapshot_and_volume_from_path(
+    path: &std::path::Path,
+) -> Result<(FileSourceSnapshot, Option<VolumeToken>), FileSourceReadError> {
+    let metadata = tokio::fs::metadata(path)
+        .await
+        .map_err(|error| FileSourceReadError {
+            kind: error.kind(),
+            error: AppError::Repository(format!(
+                "failed to stat media file {}: {error}",
+                path.display()
+            )),
+        })?;
+    let signature =
+        file_source_signature_from_metadata(&metadata).map_err(|error| FileSourceReadError {
+            kind: std::io::ErrorKind::Other,
+            error,
+        })?;
+
+    Ok((
+        FileSourceSnapshot {
+            size_bytes: i64::try_from(metadata.len()).unwrap_or(i64::MAX),
+            signature: Some(signature),
+        },
+        VolumeToken::of_metadata(&metadata),
+    ))
 }
 
 pub(crate) fn file_source_snapshot_from_library_file(
@@ -559,6 +596,7 @@ mod tests {
             episode_id: Some("episode-1".into()),
             series_movie_link_ids: Vec::new(),
             role: crate::MediaFileRole::Primary,
+            profile_slot: crate::ProfileSlot::main(),
             file_path: "/library/Show/Season 01/Show.S01E01.mkv".into(),
             size_bytes,
             announced_size_bytes: None,
@@ -609,6 +647,7 @@ mod tests {
             release_hash: None,
             release_listing_json: None,
             arr_file_evidence: None,
+            source: None,
         }
     }
 

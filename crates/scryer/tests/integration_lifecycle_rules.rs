@@ -50,16 +50,13 @@ fn assert_no_errors(body: &Value) {
 }
 
 fn error_messages(body: &Value) -> String {
-    body["errors"]
-        .as_array()
-        .map(|errors| {
-            errors
-                .iter()
-                .filter_map(|error| error["message"].as_str())
-                .collect::<Vec<_>>()
-                .join("; ")
-        })
-        .unwrap_or_default()
+    body["errors"].as_array().map_or_default(|errors| {
+        errors
+            .iter()
+            .filter_map(|error| error["message"].as_str())
+            .collect::<Vec<_>>()
+            .join("; ")
+    })
 }
 
 fn assert_error_contains(body: &Value, expected: &str) {
@@ -300,14 +297,17 @@ async fn seed_title(ctx: &TestContext, id: &str, name: &str, monitored: bool) ->
 /// A stored user with no application permissions at all.
 async fn create_unprivileged_user(ctx: &TestContext, username: &str) -> User {
     ctx.users
-        .create(User {
-            id: Id::new().0,
-            username: username.to_string(),
-            password_hash: None,
-            password_change_required: false,
-            account_kind: Default::default(),
-            authorization: UserAuthorization::default(),
-        })
+        .create(
+            User {
+                id: Id::new().0,
+                username: username.to_string(),
+                password_hash: None,
+                password_change_required: false,
+                account_kind: Default::default(),
+                authorization: UserAuthorization::default(),
+            },
+            Default::default(),
+        )
         .await
         .expect("unprivileged user should create")
 }
@@ -981,7 +981,7 @@ async fn lifecycle_rule_preview_runs_a_stored_rule_at_its_current_revision() {
 async fn lifecycle_rule_preview_rejects_an_oversized_selection() {
     let ctx = TestContext::new().await;
 
-    let title_ids: Vec<String> = (0..51).map(|index| format!("title-{index}")).collect();
+    let title_ids: Vec<String> = Vec::from_fn(51, |index| format!("title-{index}"));
     let body = gql(
         &ctx,
         PREVIEW_MUTATION,

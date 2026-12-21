@@ -1,6 +1,6 @@
-//! Provider item → Scryer subject identity (RFC 137, "Identity mapping").
+//! Provider item → Scryer subject identity.
 //!
-//! The RFC's five numbered rules, and where each one lives:
+//! The five identity-mapping rules, and where each one lives:
 //!
 //! 1. cache provider item ids per connection — the stored signal row keys on
 //!    `provider_item_id`, so a re-sync updates in place;
@@ -83,7 +83,7 @@ pub type EpisodeExternalIdIndex = HashMap<(String, String, String), Vec<String>>
 
 /// Whether a facet may answer for this kind of observation.
 ///
-/// This is RFC rule 3's "and facet". Jellyfin will happily report a movie and a
+/// This is identity-mapping rule 3's "and facet". Jellyfin will happily report a movie and a
 /// series that share a TVDB id; only one of them can be what was watched.
 fn facet_accepts(kind: MediaServerSignalKind, facet: &MediaFacet) -> bool {
     match kind {
@@ -106,8 +106,8 @@ fn facet_accepts(kind: MediaServerSignalKind, facet: &MediaFacet) -> bool {
 /// Sources are tried strongest first. A source that matches nothing falls
 /// through to the next. A source that matches *two different* titles of an
 /// acceptable facet stops the resolution entirely: the catalog is claiming one
-/// external id for two subjects, and picking either one would be a guess. RFC
-/// rule 4 says retain it unattributed instead.
+/// external id for two subjects, and picking either one would be a guess.
+/// Identity-mapping rule 4 says retain it unattributed instead.
 pub fn resolve_title(item: &ProviderPlayedItem, index: &TitleExternalIdIndex) -> Option<String> {
     let ids = match item.kind {
         MediaServerSignalKind::Movie | MediaServerSignalKind::Series => &item.external_ids,

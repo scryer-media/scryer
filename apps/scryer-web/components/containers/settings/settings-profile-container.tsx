@@ -31,6 +31,8 @@ import {
   mfaVerifyStepUpMutation,
   revokeMyOauthAppMutation,
   setUserPasswordMutation,
+  startOidcLinkMutation,
+  completeOidcLinkMutation,
   totpDisableMutation,
   totpEnrollmentCompleteMutation,
   totpEnrollmentStartMutation,
@@ -45,8 +47,14 @@ import {
   myOauthAppsQuery,
   myPasskeysQuery,
   myTotpQuery,
+  singleSignOnSignInQuery,
 } from "@/lib/graphql/queries";
 import { hasGraphQlErrorReason } from "@/lib/graphql/error-message";
+import { getRuntimeBackendUrl } from "@/lib/runtime-config";
+import {
+  oidcRefusalKey,
+  oidcRefusalReason,
+} from "@/lib/utils/oidc-refusal-keys";
 import { shouldLoadProfilePasskeys } from "@/lib/utils/profile-passkey-gate";
 import {
   VISIBLE_EXTERNAL_ACCOUNT_PROVIDERS,
@@ -112,7 +120,8 @@ type SecurityFactorLogin = {
 type PendingSecurityFactorAction =
   | { kind: "add-passkey" }
   | { kind: "start-totp-enrollment" }
-  | { kind: "delete-passkey"; id: string };
+  | { kind: "delete-passkey"; id: string }
+  | { kind: "link-oidc" };
 
 type AccountSecurityReauthenticationMethod = "password" | "passkey" | "totp";
 
@@ -270,6 +279,12 @@ export function SettingsProfileContainer({ userId, username }: Props) {
     embyMode: "LOCAL",
   });
   const [linkAccountBusy, setLinkAccountBusy] = useState(false);
+  const [oidcLinkBusy, setOidcLinkBusy] = useState(false);
+  const [oidcLinkFailure, setOidcLinkFailure] = useState<{
+    reason: string;
+    message: string;
+  } | null>(null);
+  const [singleSignOnName, setSingleSignOnName] = useState<string | null>(null);
   const [linkAccountError, setLinkAccountError] = useState<string | null>(null);
   // The selected connection's accounts, keyed by the connection they were
   // read from so a list from an earlier selection is never offered.
@@ -888,8 +903,10 @@ export function SettingsProfileContainer({ userId, username }: Props) {
         return;
       }
       setLinkedAccounts(
-        (result.data?.linkedAccounts ?? []).filter((account) =>
-          isVisibleExternalAccountProvider(account.provider),
+        (result.data?.linkedAccounts ?? []).filter(
+          (account) =>
+            account.provider === "OIDC" ||
+            isVisibleExternalAccountProvider(account.provider),
         ),
       );
     } catch (error) {
@@ -1298,6 +1315,117 @@ export function SettingsProfileContainer({ userId, username }: Props) {
     }
   }, [client, setGlobalStatus, t, totpActionCode]);
 
+  const handleStartOidcLink = useCallback(async () => {
+    setOidcLinkBusy(true);
+    setOidcLinkFailure(null);
+    try {
+      const { data, error } = await client
+        .mutation<{ startOidcLink?: string }>(startOidcLinkMutation, {})
+        .toPromise();
+      if (error) {
+        if (requestSecurityReauthentication(error, { kind: "link-oidc" })) {
+          return;
+        }
+        throw error;
+      }
+      if (!data?.startOidcLink) throw new Error("link could not start");
+      window.location.assign(
+        `${getRuntimeBackendUrl("/auth/oidc/start")}?${new URLSearchParams({
+          ticket: data.startOidcLink,
+        }).toString()}`,
+      );
+    } catch (error) {
+      setGlobalStatus(
+        userFacingGraphQlErrorMessage(error, t("sso.linkFailed"), t),
+        { level: "ERROR" },
+      );
+    } finally {
+      setOidcLinkBusy(false);
+    }
+  }, [client, requestSecurityReauthentication, setGlobalStatus, t]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    // The provider can send the browser back to this page while it is already
+    // open, so the address is read on arrival and on every fragment change.
+    const readReturn = () => {
+      const fragment = new URLSearchParams(
+        window.location.hash.replace(/^#/, ""),
+      );
+      const query = new URLSearchParams(window.location.search);
+      const code = fragment.get("oidc_link");
+      const refusal = query.get("oidc_error");
+      if (!code && !refusal) return;
+      query.delete("oidc_error");
+      const search = query.toString();
+      // The code is a single-use secret; keep it out of the history entry.
+      // Clearing it here also means a later read finds nothing to do.
+      window.history.replaceState(
+        window.history.state,
+        "",
+        `${window.location.pathname}${search ? `?${search}` : ""}`,
+      );
+      if (refusal) {
+        const message = t(oidcRefusalKey(refusal));
+        setOidcLinkFailure({ reason: refusal, message });
+        setGlobalStatus(message, { level: "ERROR" });
+        return;
+      }
+      if (!code) return;
+      setOidcLinkFailure(null);
+      // The provider confirmed who this is; the link is written only now,
+      // for the person signed in here.
+      void client
+        .mutation<{ completeOidcLink?: boolean }>(completeOidcLinkMutation, {
+          code,
+        })
+        .toPromise()
+        .then(({ data, error }) => {
+          if (error || !data?.completeOidcLink) {
+            throw error ?? new Error("link could not complete");
+          }
+          setGlobalStatus(t("sso.linked"));
+          void loadLinkedAccounts();
+        })
+        .catch((error: unknown) => {
+          const message = userFacingGraphQlErrorMessage(
+            error,
+            t("sso.linkFailed"),
+            t,
+          );
+          setOidcLinkFailure({
+            reason: oidcRefusalReason(error) ?? "UNKNOWN",
+            message,
+          });
+          setGlobalStatus(message, { level: "ERROR" });
+        });
+    };
+    readReturn();
+    window.addEventListener("hashchange", readReturn);
+    return () => window.removeEventListener("hashchange", readReturn);
+  }, [client, loadLinkedAccounts, setGlobalStatus, t]);
+
+  useEffect(() => {
+    let cancelled = false;
+    void client
+      .query<{ singleSignOnSignIn?: { displayName: string } | null }>(
+        singleSignOnSignInQuery,
+        {},
+      )
+      .toPromise()
+      .then(({ data }) => {
+        if (!cancelled) {
+          setSingleSignOnName(data?.singleSignOnSignIn?.displayName ?? null);
+        }
+      })
+      .catch(() => {
+        // Linking stays hidden when this cannot load.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [client]);
+
   useEffect(() => {
     const resumed = consumeReauthenticatedAction(
       pendingSecurityFactorAction,
@@ -1318,11 +1446,15 @@ export function SettingsProfileContainer({ userId, username }: Props) {
         case "delete-passkey":
           await handleDeletePasskey(action.id);
           break;
+        case "link-oidc":
+          await handleStartOidcLink();
+          break;
       }
     })();
   }, [
     handleAddPasskey,
     handleDeletePasskey,
+    handleStartOidcLink,
     handleStartTotpEnrollment,
     pendingSecurityFactorAction,
     securityReauthenticationGeneration,
@@ -1819,14 +1951,18 @@ export function SettingsProfileContainer({ userId, username }: Props) {
         onSubmitEmbyLink={handleSubmitEmbyLink}
         onSubmitPlexLink={handleSubmitPlexLink}
         onUnlinkExternalAccount={handleUnlinkExternalAccount}
+        singleSignOnName={singleSignOnName}
+        oidcLinkBusy={oidcLinkBusy}
+        oidcLinkFailure={oidcLinkFailure}
+        onStartOidcLink={() => void handleStartOidcLink()}
       />
       {userId ? <ProfileListAccounts key={userId} /> : null}
-      <ApiKeysPanel adoptSession={adoptSession} />
+      <ApiKeysPanel adoptSession={adoptSession} owner={authUser} />
       <Dialog
         open={securityReauthenticationOpen}
         onOpenChange={handleSecurityReauthenticationOpenChange}
       >
-        <DialogContent>
+        <DialogContent id="settings-profile-reauth-dialog">
           <DialogHeader>
             <DialogTitle>{t("uiText.verifyAccountSecurity")}</DialogTitle>
             <DialogDescription>
@@ -1882,6 +2018,7 @@ export function SettingsProfileContainer({ userId, username }: Props) {
           {securityReauthenticationMethod === "password" && hasPassword ? (
             <>
               <Input
+                id="settings-profile-reauth-password"
                 type="password"
                 value={securityReauthenticationPassword}
                 onChange={(event) =>
@@ -1893,6 +2030,7 @@ export function SettingsProfileContainer({ userId, username }: Props) {
                 disabled={securityReauthenticationBusy}
               />
               <Button
+                id="settings-profile-reauth-submit"
                 type="button"
                 onClick={handlePasswordSecurityReauthentication}
                 disabled={

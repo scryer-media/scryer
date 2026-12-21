@@ -163,7 +163,7 @@ fn validate_network_endpoints(bytes: &[u8]) -> AppResult<Vec<String>> {
         let url = url::Url::parse(&origin).map_err(|_| endpoint_resolution_error())?;
         let authority = origin
             .split_once("://")
-            .map(|(_, value)| value.strip_suffix('/').unwrap_or(value));
+            .map(|(_, value)| value.trim_suffix('/'));
         if !matches!(url.scheme(), "http" | "https")
             || !url.username().is_empty()
             || url.password().is_some()
@@ -284,6 +284,12 @@ impl WasmIndexerClient {
             None,
             Some(memory_policy.cap_bytes),
             provider_profile,
+        )
+        .map_err(AppError::Repository)?
+        .with_destination_cooldown_key(
+            inputs
+                .destination_cooldown_key
+                .filter(|_| config.is_prowlarr_nab_proxy()),
         )
         .map_err(AppError::Repository)?;
         // A sign-in session left by a login challenge for these same settings
@@ -469,9 +475,9 @@ impl WasmIndexerClient {
             context = context.as_str(),
             duration_ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX),
             response_bytes,
-            guest_memory_bytes = usage.map_or(0, |usage| usage.resident_bytes),
-            guest_largest_memory_bytes = usage.map_or(0, |usage| usage.largest_memory_bytes),
-            guest_memory_cap_bytes = usage.map_or(0, |usage| usage.cap_bytes),
+            guest_memory_bytes = usage.map_or_default(|usage| usage.resident_bytes),
+            guest_largest_memory_bytes = usage.map_or_default(|usage| usage.largest_memory_bytes),
+            guest_memory_cap_bytes = usage.map_or_default(|usage| usage.cap_bytes),
             guest_memory_denied = usage.is_some_and(|usage| usage.denied),
             retain_watermark_bytes = self.component.memory_policy.retain_watermark_bytes,
             actor = release.as_str(),
@@ -582,7 +588,7 @@ impl WasmIndexerClient {
                 }
             },
         };
-        let response_bytes = response.as_ref().map_or(0, Vec::len);
+        let response_bytes = response.as_ref().map_or_default(Vec::len);
         let usage = self.finish_actor_invocation(
             &mut actor,
             operation,
@@ -777,7 +783,7 @@ impl WasmIndexerClient {
             PLAN_OPERATION,
             operation,
             started,
-            response.as_ref().map_or(0, Vec::len),
+            response.as_ref().map_or_default(Vec::len),
             false,
         );
         let bytes = response.map_err(|error| {
@@ -1229,7 +1235,9 @@ fn indexer_search_plugin_error(error: PluginError, context: &str) -> AppError {
 }
 
 fn local_monthly_quota_error(error: &PluginError) -> Option<AppError> {
-    use scryer_application::error_reasons::indexer_monthly_quota as reason;
+    use scryer_application::error_reasons::{
+        indexer_daily_quota as daily, indexer_monthly_quota as reason,
+    };
 
     match error.code.as_str() {
         reason::REQUEST_LIMIT_REACHED => Some(AppError::validation_refused(
@@ -1243,6 +1251,19 @@ fn local_monthly_quota_error(error: &PluginError) -> Option<AppError> {
         reason::ACCOUNTING_UNAVAILABLE => Some(AppError::temporary_unavailable_reason(
             reason::ACCOUNTING_UNAVAILABLE,
             "Monthly indexer usage could not be durably checked; the request was refused.",
+            None,
+        )),
+        daily::REQUEST_LIMIT_REACHED => Some(AppError::validation_refused(
+            daily::REQUEST_LIMIT_REACHED,
+            "This indexer's locally configured daily request limit has been reached.",
+        )),
+        daily::GRAB_LIMIT_REACHED => Some(AppError::validation_refused(
+            daily::GRAB_LIMIT_REACHED,
+            "This indexer's locally configured daily grab limit has been reached.",
+        )),
+        daily::ACCOUNTING_UNAVAILABLE => Some(AppError::temporary_unavailable_reason(
+            daily::ACCOUNTING_UNAVAILABLE,
+            "Daily indexer usage could not be durably checked; the request was refused.",
             None,
         )),
         _ => None,
@@ -1281,13 +1302,8 @@ struct IndexerRuntimeInputs {
     /// Managed-destination cooldown key: a shared upstream (a Prowlarr parent,
     /// say) must throttle as ONE destination rather than once per child.
     ///
-    /// Computed but not consumed: `CommandHost::for_indexer` carried it into
-    /// the HTTP host, and that constructor died with the command-ABI indexer.
-    /// `ComponentHost::for_indexer_with_provider_profile` has no equivalent
-    /// parameter, so the component indexer has no cooldown-key seam at all.
-    /// Kept — and computed, and covered by `build_runtime_inputs`'s tests — so
-    /// the gap stays visible for whoever adds that seam to the component host.
-    #[allow(dead_code)]
+    /// The component host takes it for Prowlarr child indexers only, to keep
+    /// why Prowlarr refused one.
     destination_cooldown_key: Option<String>,
 }
 
@@ -1909,6 +1925,7 @@ fn merge_result_extra(
 /// read covers every plugin shape without touching the ABI.
 fn response_attributes(
     extra: &std::collections::HashMap<String, serde_json::Value>,
+    standard_category_names: bool,
 ) -> IndexerResponseAttributes {
     let external_ids = extra
         .get("external_ids")
@@ -1924,9 +1941,16 @@ fn response_attributes(
         tvdb_id: response_id("tvdb_id", "response_tvdbid"),
         tmdb_id: response_id("tmdb_id", "response_tmdbid"),
         imdb_id: response_id("imdb_id", "response_imdbid"),
-        categories: response_attribute_categories(extra),
+        categories: response_attribute_categories(extra, standard_category_names),
         ..Default::default()
     }
+}
+
+/// The Cardigann engine names a result's categories with the standard Newznab
+/// names its definition maps to; no other plugin's category names are read as
+/// standard ones.
+fn names_standard_categories(descriptor: &PluginDescriptor) -> bool {
+    descriptor.id == "cardigann-engine" && descriptor.provider_type() == "cardigann"
 }
 
 /// Newznab writes `0` for "no id", so it is treated as absence rather than as a
@@ -1938,8 +1962,13 @@ fn response_attribute_id(value: &serde_json::Value) -> Option<String> {
 /// Categories from both the SDK-typed field and the provider-specific list, in
 /// indexer order, deduped — a dual-categorized item keeps every value so the
 /// set-level rule can find the compatible one.
+///
+/// With `standard_category_names`, a standard Newznab category the result
+/// names (`Audio/Lossless`) becomes its id (`3040`); site categories stay as
+/// the site gives them.
 fn response_attribute_categories(
     extra: &std::collections::HashMap<String, serde_json::Value>,
+    standard_category_names: bool,
 ) -> Vec<String> {
     let mut categories: Vec<String> = Vec::new();
     for key in ["categories", "provider_categories"] {
@@ -1947,6 +1976,12 @@ fn response_attribute_categories(
             continue;
         };
         for category in values.iter().filter_map(response_attribute_text) {
+            let category = if standard_category_names && key == "categories" {
+                scryer_domain::newznab_categories::newznab_standard_category_id(&category)
+                    .map_or(category, |id| id.to_string())
+            } else {
+                category
+            };
             if !categories.contains(&category) {
                 categories.push(category);
             }
@@ -2100,7 +2135,8 @@ fn host_search_response(
         .into_iter()
         .map(|result| {
             let extra = merge_result_extra(&result);
-            let mut response_attributes = response_attributes(&extra);
+            let mut response_attributes =
+                response_attributes(&extra, names_standard_categories(&client.descriptor));
             let password_hint = plugin_password_hint(&result, &extra);
             let source_kind = explicit_source_kind(&result, &extra).or_else(|| {
                 DownloadSourceKind::infer_from_indexer_result(
@@ -2344,7 +2380,7 @@ impl PagedRead {
         let read = self
             .merged
             .as_ref()
-            .map_or(0, |merged| merged.results.len());
+            .map_or_default(|merged| merged.results.len());
         if self.limit > 0 && read >= self.limit {
             let completion = self.stopped(Some(HostIncompleteReason::PageCeilingReached));
             return PagedStep::Done(self.finish(completion, Some(next)));
@@ -3103,6 +3139,7 @@ fn decode_http_resolve_result(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::assert_matches;
 
     fn endpoint_response(origins: Vec<String>) -> Vec<u8> {
         serde_json::to_vec(&PluginResult::Ok(PluginActionResponse {
@@ -3132,6 +3169,28 @@ mod tests {
             mapped.plugin_failure().is_none(),
             "a local quota refusal must not be surfaced as a plugin failure"
         );
+    }
+
+    #[test]
+    fn local_daily_quota_plugin_codes_remain_local_refusals() {
+        use scryer_application::error_reasons::indexer_daily_quota as daily;
+        for code in [
+            daily::REQUEST_LIMIT_REACHED,
+            daily::GRAB_LIMIT_REACHED,
+            daily::ACCOUNTING_UNAVAILABLE,
+        ] {
+            let error = PluginError {
+                code: PluginErrorCode::from(code),
+                public_message: "daily limit reached".to_string(),
+                debug_message: None,
+                retry_after_seconds: None,
+                details: None,
+            };
+            let mapped = local_monthly_quota_error(&error).expect("known local quota code");
+            assert_eq!(mapped.reason(), Some(code));
+            assert!(mapped.is_indexer_monthly_limit_refusal(), "{code}");
+            assert!(mapped.plugin_failure().is_none(), "{code}");
+        }
     }
 
     #[test]
@@ -3325,11 +3384,9 @@ mod tests {
         }
         // No cap on how many hosts a definition names.
         assert_eq!(
-            validate_network_endpoints(&endpoint_response(
-                (0..500)
-                    .map(|n| format!("https://api{n}.example"))
-                    .collect()
-            ))
+            validate_network_endpoints(&endpoint_response(Vec::from_fn(500, |n| format!(
+                "https://api{n}.example"
+            ))))
             .unwrap()
             .len(),
             500
@@ -3547,13 +3604,13 @@ mod tests {
             .expect("earlier pages stand");
         assert_eq!(titles(&response), vec!["A"]);
         assert_eq!(response.response.next_cursor.as_deref(), Some("p2"));
-        assert!(matches!(
+        assert_matches!(
             response.completion,
             IndexerSearchCompletion::Partial {
                 reason: Some(HostIncompleteReason::UpstreamFailure),
                 ..
             }
-        ));
+        );
 
         // A first page that fails, or a cancelled read, is the error itself.
         assert!(
@@ -3876,12 +3933,12 @@ mod tests {
         .expect("magnet payload should decode")
         .expect("grab should resolve a magnet artifact");
 
-        assert!(matches!(
+        assert_matches!(
             artifact,
             ResolvedDownloadArtifact::Magnet { uri: resolved_uri, info_hash_hint: Some(info_hash) }
                 if resolved_uri == uri
                     && info_hash == "abcdef0123456789abcdef0123456789abcdef01"
-        ));
+        );
     }
 
     #[test]
@@ -3898,11 +3955,11 @@ mod tests {
         .expect("torrent payload should decode")
         .expect("grab should resolve a torrent artifact");
 
-        assert!(matches!(
+        assert_matches!(
             artifact,
             ResolvedDownloadArtifact::TorrentFile { bytes, file_name: Some(name), .. }
                 if bytes == vec![1, 2, 3] && name == "release.torrent"
-        ));
+        );
     }
 
     #[test]
@@ -4031,7 +4088,7 @@ mod tests {
         match error {
             AppError::TemporaryUnavailable { retry_after, .. } => assert_eq!(
                 retry_after,
-                Some(std::time::Duration::from_secs(360)),
+                Some(std::time::Duration::from_mins(6)),
                 "the provider's Retry-After was lost at the component boundary"
             ),
             other => panic!("unexpected deferred-search error: {other:?}"),
@@ -4428,12 +4485,12 @@ mod tests {
     #[test]
     fn captures_newznab_response_ids_and_categories() {
         let dual = newznab_item(Some("393199"), &["5000", "5070"]);
-        let attributes = response_attributes(&merge_result_extra(&dual));
+        let attributes = response_attributes(&merge_result_extra(&dual), false);
         assert_eq!(attributes.tvdb_id.as_deref(), Some("393199"));
         assert_eq!(attributes.categories, vec!["5000", "5070"]);
 
         let anime_only = newznab_item(None, &["5070"]);
-        let attributes = response_attributes(&merge_result_extra(&anime_only));
+        let attributes = response_attributes(&merge_result_extra(&anime_only), false);
         assert_eq!(attributes.tvdb_id, None);
         assert_eq!(attributes.categories, vec!["5070"]);
     }
@@ -4451,7 +4508,7 @@ mod tests {
             ..scryer_plugin_sdk::PluginSearchResult::default()
         };
 
-        let attributes = response_attributes(&merge_result_extra(&result));
+        let attributes = response_attributes(&merge_result_extra(&result), false);
         assert_eq!(attributes.tvdb_id.as_deref(), Some("393199"));
         assert_eq!(attributes.tmdb_id.as_deref(), Some("111110"));
         assert_eq!(attributes.imdb_id.as_deref(), Some("tt14688458"));
@@ -4459,10 +4516,43 @@ mod tests {
     }
 
     #[test]
+    fn standard_category_names_become_ids_and_site_categories_stay() {
+        // A Cardigann result: mapped standard names, then the site's own ids.
+        let result = scryer_plugin_sdk::PluginSearchResult {
+            categories: vec![
+                "Audio/Lossless".to_string(),
+                "audio".to_string(),
+                "Site Special".to_string(),
+            ],
+            provider_categories: vec!["104".to_string(), "Music".to_string(), "3040".to_string()],
+            ..scryer_plugin_sdk::PluginSearchResult::default()
+        };
+
+        let extra = merge_result_extra(&result);
+        assert_eq!(
+            response_attributes(&extra, true).categories,
+            vec!["3040", "3000", "Site Special", "104", "Music"]
+        );
+        // Any other plugin's category names are kept as it gives them.
+        assert_eq!(
+            response_attributes(&extra, false).categories,
+            vec![
+                "Audio/Lossless",
+                "audio",
+                "Site Special",
+                "104",
+                "Music",
+                "3040"
+            ]
+        );
+    }
+
+    #[test]
     fn response_attributes_are_empty_without_indexer_assertions() {
-        let attributes = response_attributes(&merge_result_extra(
-            &scryer_plugin_sdk::PluginSearchResult::default(),
-        ));
+        let attributes = response_attributes(
+            &merge_result_extra(&scryer_plugin_sdk::PluginSearchResult::default()),
+            false,
+        );
 
         assert!(!attributes.has_external_ids());
         assert!(attributes.categories.is_empty());
@@ -4471,7 +4561,8 @@ mod tests {
     #[test]
     fn response_attributes_treat_a_zero_id_as_absent() {
         // Newznab writes `0` for "no id"; it must not read as a disagreement.
-        let attributes = response_attributes(&merge_result_extra(&newznab_item(Some("0"), &[])));
+        let attributes =
+            response_attributes(&merge_result_extra(&newznab_item(Some("0"), &[])), false);
 
         assert_eq!(attributes.tvdb_id, None);
     }
@@ -4685,6 +4776,8 @@ mod tests {
             max_queries_per_minute: None,
             max_requests_per_month: None,
             max_grabs_per_month: None,
+            max_requests_per_day: None,
+            max_grabs_per_day: None,
             disabled_until: None,
             is_enabled: true,
             enable_interactive_search: true,
@@ -4751,7 +4844,7 @@ mod tests {
         );
 
         assert!(inputs.proxy_policy.is_some());
-        assert_eq!(inputs.timeout, std::time::Duration::from_secs(120));
+        assert_eq!(inputs.timeout, std::time::Duration::from_mins(2));
     }
 
     #[test]
@@ -4962,7 +5055,7 @@ mod tests {
                 .respond_with(|request: &wiremock::Request| {
                     let offset = request.url.query_pairs()
                         .find(|(key, _)| key == "offset")
-                        .map_or(0, |(_, value)| value.parse::<usize>().unwrap());
+                        .map_or_default(|(_, value)| value.parse::<usize>().unwrap());
                     let items = (offset..offset + 100).map(|item| format!(
                         "<item><title>Example.Result.{item}</title><guid>release-{item}</guid><enclosure url=\"https://indexer.invalid/{item}\" length=\"1000\" type=\"application/x-nzb\"/></item>"
                     )).collect::<String>();
@@ -5001,7 +5094,7 @@ mod tests {
                     .enumerate()
             {
                 let response = tokio::time::timeout(
-                    std::time::Duration::from_secs(60),
+                    std::time::Duration::from_mins(1),
                     client.search_raw_text(
                         RawTextSearchRequest {
                             query: "Example".into(),
@@ -5050,7 +5143,7 @@ mod tests {
                     .url
                     .query_pairs()
                     .find(|(key, _)| key == "offset")
-                    .map_or(0, |(_, value)| value.parse::<usize>().unwrap());
+                    .map_or_default(|(_, value)| value.parse::<usize>().unwrap());
                 assert_eq!(actual_offset, offset, "{kind}");
             }
             let expected = (0..201)

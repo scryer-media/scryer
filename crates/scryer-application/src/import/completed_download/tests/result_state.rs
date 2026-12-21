@@ -117,7 +117,9 @@ async fn apply_result_marks_verified_already_present_skip_imported() {
         upgrade_previous_path: None,
         reason_code: None,
         needs_reconciliation: false,
+        disc_copy_end: None,
         source_cleanup_failed: false,
+        declared_extent: None,
     };
 
     assert!(apply_import_result(&app, &mut td, result, 0).await);
@@ -186,7 +188,9 @@ async fn unavailable_artifact_evidence_keeps_already_present_import_retryable() 
         upgrade_previous_path: None,
         reason_code: None,
         needs_reconciliation: false,
+        disc_copy_end: None,
         source_cleanup_failed: false,
+        declared_extent: None,
     };
 
     assert!(!apply_import_result(&app, &mut td, result, 0).await);
@@ -235,7 +239,9 @@ async fn apply_result_backs_off_unverified_import_until_progress() {
         upgrade_previous_path: None,
         reason_code: None,
         needs_reconciliation: false,
+        disc_copy_end: None,
         source_cleanup_failed: false,
+        declared_extent: None,
     };
 
     // First pass imported one file: pending, behind the first backoff step.
@@ -329,6 +335,7 @@ fn pass_result(
         error_message: None,
         reason_code: None,
         needs_reconciliation: false,
+        disc_copy_end: None,
         source_cleanup_failed: false,
         release_burned: false,
         release_refused: false,
@@ -336,6 +343,7 @@ fn pass_result(
         completed_at: Utc::now(),
         upgrade: false,
         upgrade_previous_path: None,
+        declared_extent: None,
     }
 }
 
@@ -436,6 +444,80 @@ async fn success_for_a_new_source_resets_backoff() {
             .as_ref()
             .map(|retry| retry.attempts),
         Some(1)
+    );
+}
+
+/// A season pack whose pass placed every episode verifies, but the same pass
+/// with one member refused for the operator to reconcile blocks the download
+/// with that member's code. The episodes it placed keep their success rows,
+/// and the backoff is cleared rather than grown.
+#[tokio::test]
+async fn a_pack_with_a_member_to_reconcile_is_blocked_and_keeps_what_it_placed() {
+    let release = "Quiet.Harbour.S01.1080p.WEB-DL";
+    let full_pack_app = || {
+        build_app(
+            vec![build_title("title-1", "Quiet Harbour", MediaFacet::Series)],
+            vec![build_collection("season-1", "title-1", "1")],
+            vec![
+                build_episode("ep-1", "title-1", "season-1", "1", "1", None),
+                build_episode("ep-2", "title-1", "season-1", "1", "2", None),
+            ],
+            vec![build_artifact("dl-1", "ep-1", "quiet.harbour.s01e01.mkv")],
+        )
+    };
+
+    let app = full_pack_app();
+    let mut td = build_tracked_download("title-1", "series", release);
+    let (_, verified) = apply_pass_recording(
+        &app,
+        &mut td,
+        build_artifact("dl-1", "ep-2", "quiet.harbour.s01e02.mkv"),
+        pass_result(ImportDecision::Imported, None, release, &["ep-2"]),
+    )
+    .await;
+    assert!(verified, "the same pass without the refusal verifies");
+    assert_eq!(td.state, TrackedDownloadState::Imported);
+
+    let app = full_pack_app();
+    let mut td = build_tracked_download("title-1", "series", release);
+    td.import_execution_retry = Some(crate::tracked_downloads::ImportExecutionRetryState {
+        attempts: 2,
+        next_retry_at: Utc::now(),
+    });
+    let mut result = pass_result(ImportDecision::Imported, None, release, &["ep-2"]);
+    result.needs_reconciliation = true;
+    result.reason_code =
+        Some(crate::error_reasons::import::DESTINATION_CONTENT_DIFFERS.to_string());
+    result.error_message = Some("an extra file's destination holds other content".to_string());
+    let (progress, verified) = apply_pass_recording(
+        &app,
+        &mut td,
+        build_artifact("dl-1", "ep-2", "quiet.harbour.s01e02.mkv"),
+        result,
+    )
+    .await;
+
+    assert!(!verified);
+    assert_eq!(progress.new_units_this_pass, 1);
+    assert_eq!(td.state, TrackedDownloadState::ImportBlocked);
+    assert_eq!(td.status, TrackedDownloadStatus::Error);
+    assert_eq!(
+        td.client_item.attention_reason_code.as_deref(),
+        Some(crate::error_reasons::import::DESTINATION_CONTENT_DIFFERS)
+    );
+    assert_eq!(
+        td.client_item.attention_reason.as_deref(),
+        Some("an extra file's destination holds other content")
+    );
+    assert!(td.import_execution_retry.is_none());
+    let placed = recorded_import_successes(&app, &td, None)
+        .await
+        .expect("artifact evidence after the block");
+    assert_eq!(
+        import_pass_progress(&RecordedImportSuccesses::from_artifacts(&[]), &placed)
+            .new_units_this_pass,
+        2,
+        "both placed episodes keep their success rows"
     );
 }
 
@@ -720,7 +802,9 @@ async fn verified_import_mark_retries_without_rolling_back_import() {
         upgrade_previous_path: None,
         reason_code: None,
         needs_reconciliation: false,
+        disc_copy_end: None,
         source_cleanup_failed: false,
+        declared_extent: None,
     };
 
     assert!(apply_import_result(&app, &mut td, result, 0).await);
@@ -770,7 +854,9 @@ async fn verified_import_mark_stops_after_bounded_permanent_failures() {
         upgrade_previous_path: None,
         reason_code: None,
         needs_reconciliation: false,
+        disc_copy_end: None,
         source_cleanup_failed: false,
+        declared_extent: None,
     };
 
     schedule_non_destructive_import_mark(&app, &td, &result, None);
@@ -782,7 +868,7 @@ async fn verified_import_mark_stops_after_bounded_permanent_failures() {
         tokio::task::yield_now().await;
         assert_eq!(marker.call_count(), expected_calls);
     }
-    tokio::time::advance(std::time::Duration::from_secs(600)).await;
+    tokio::time::advance(std::time::Duration::from_mins(10)).await;
     tokio::task::yield_now().await;
     assert_eq!(marker.call_count(), 5);
 }
@@ -844,7 +930,9 @@ async fn verified_import_mark_uses_completed_client_identity() {
         upgrade_previous_path: None,
         reason_code: None,
         needs_reconciliation: false,
+        disc_copy_end: None,
         source_cleanup_failed: false,
+        declared_extent: None,
     };
 
     assert!(
@@ -989,7 +1077,9 @@ async fn apply_result_keeps_rejected_already_imported_result_blocked() {
         upgrade_previous_path: None,
         reason_code: None,
         needs_reconciliation: false,
+        disc_copy_end: None,
         source_cleanup_failed: false,
+        declared_extent: None,
     };
 
     assert!(!apply_import_result(&app, &mut td, result, 0).await);
@@ -1343,7 +1433,9 @@ async fn apply_result_does_not_verify_unresolved_identity_rejection_as_imported(
         upgrade_previous_path: None,
         reason_code: None,
         needs_reconciliation: false,
+        disc_copy_end: None,
         source_cleanup_failed: false,
+        declared_extent: None,
     };
 
     assert!(!apply_import_result(&app, &mut td, result, 0).await);
@@ -1378,7 +1470,9 @@ async fn apply_result_blocks_cancelled_import_for_manual_review() {
         upgrade_previous_path: None,
         reason_code: None,
         needs_reconciliation: false,
+        disc_copy_end: None,
         source_cleanup_failed: false,
+        declared_extent: None,
     };
 
     assert!(!apply_import_result(&app, &mut td, result, 0).await);
@@ -1431,7 +1525,9 @@ async fn apply_result_blocks_post_download_rule_error_hold_for_operator_review()
             upgrade_previous_path: None,
             reason_code: None,
             needs_reconciliation: false,
+            disc_copy_end: None,
             source_cleanup_failed: false,
+            declared_extent: None,
         };
 
         assert!(
@@ -1479,7 +1575,9 @@ async fn apply_result_keeps_ambiguous_obfuscated_episode_blocked_with_actionable
         upgrade_previous_path: None,
         reason_code: None,
         needs_reconciliation: false,
+        disc_copy_end: None,
         source_cleanup_failed: false,
+        declared_extent: None,
     };
 
     assert!(!apply_import_result(&app, &mut td, result, 0).await);
@@ -1519,7 +1617,9 @@ async fn apply_result_keeps_retrying_no_video_import_after_unchanged_checks() {
         upgrade_previous_path: None,
         reason_code: None,
         needs_reconciliation: false,
+        disc_copy_end: None,
         source_cleanup_failed: false,
+        declared_extent: None,
     };
 
     assert!(!apply_import_result(&app, &mut td, result.clone(), 0).await);
@@ -1582,7 +1682,9 @@ async fn apply_result_blocks_no_video_import_once_slow_retries_reach_the_ceiling
         upgrade_previous_path: None,
         reason_code: None,
         needs_reconciliation: false,
+        disc_copy_end: None,
         source_cleanup_failed: false,
+        declared_extent: None,
     };
 
     // The first check records the unchanged source signature; then jump the
@@ -1637,7 +1739,9 @@ async fn apply_result_resets_no_video_retry_when_source_signature_changes() {
         upgrade_previous_path: None,
         reason_code: None,
         needs_reconciliation: false,
+        disc_copy_end: None,
         source_cleanup_failed: false,
+        declared_extent: None,
     };
 
     assert!(!apply_import_result(&app, &mut td, result.clone(), 0).await);
@@ -1673,7 +1777,9 @@ fn failed_execution_result(error_message: &str) -> ImportResult {
         upgrade_previous_path: None,
         reason_code: None,
         needs_reconciliation: false,
+        disc_copy_end: None,
         source_cleanup_failed: false,
+        declared_extent: None,
     }
 }
 
@@ -1900,6 +2006,7 @@ mod released_hold {
                 episode_ids: episode_ids.iter().map(|id| id.to_string()).collect(),
             },
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         }
     }
 

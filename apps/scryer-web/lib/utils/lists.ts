@@ -775,12 +775,11 @@ export type ListEpisodePolicyKind =
 
 /**
  * The label key for what a route's "inherit" choice resolves to in its library,
- * or null when that cannot be told. Only Anime libraries carry these settings;
- * a Series title that inherits never monitors specials.
+ * or null when that cannot be told. Series and Anime libraries carry the
+ * specials setting; only Anime libraries carry the filler and recap ones.
  */
 export function inheritedListEpisodePolicyLabelKey(
   kind: ListEpisodePolicyKind,
-  facet: Facet,
   library:
     | {
         settings?: {
@@ -793,8 +792,7 @@ export function inheritedListEpisodePolicyLabelKey(
     | undefined,
 ): string | null {
   if (kind === "MONITOR_SPECIALS") {
-    const enabled =
-      facet === "SERIES" ? false : library?.settings?.monitorSpecials;
+    const enabled = library?.settings?.monitorSpecials;
     if (enabled == null) return null;
     return enabled
       ? "search.seasonFolder.enabled"

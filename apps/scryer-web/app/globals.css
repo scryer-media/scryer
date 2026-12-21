@@ -4,6 +4,8 @@
 @import "./palettes.css";
 
 @custom-variant dark (&:is(.dark *));
+/* Devices without a hover pointer (touch): affordances hover would reveal stay visible. */
+@custom-variant no-hover (@media (hover: none));
 
 @theme {
   --radius: 0.625rem;
@@ -49,6 +51,10 @@
 }
 
 :root {
+  /* How much of the page colour covers a title's backdrop art. Light mode
+     needs more for dark text to stay readable over the art. */
+  --scry-hero-scrim: 72%;
+  --scry-hero-scrim-strong: 84%;
   /* Font families (replaces next/font/google runtime injection) */
   --font-inter:
     "Inter Variable", ui-sans-serif, system-ui, -apple-system, sans-serif;
@@ -132,6 +138,8 @@
   --scry-warning-solid: #d97706;
   --scry-warning-solid-hover: #b45309;
   --scry-warning-on-solid: #451a03;
+  --scry-yellow-solid: #facc15;
+  --scry-yellow-on-solid: #422006;
   --scry-success: #059669;
   --scry-success-rgb: 5, 150, 105;
   --scry-success-bg: rgba(var(--scry-success-rgb), 0.11);
@@ -273,6 +281,8 @@
 }
 
 .dark {
+  --scry-hero-scrim: 52%;
+  --scry-hero-scrim-strong: 70%;
   /* Dark theme */
   --scry-page1: #070d1d;
   --scry-page2: #040814;
@@ -304,6 +314,8 @@
   --scry-warning-solid: #f59e0b;
   --scry-warning-solid-hover: #d97706;
   --scry-warning-on-solid: #451a03;
+  --scry-yellow-solid: #fde047;
+  --scry-yellow-on-solid: #422006;
   --scry-success: #34d399;
   --scry-success-rgb: 52, 211, 153;
   --scry-success-bg: rgba(var(--scry-success-rgb), 0.12);
@@ -886,6 +898,19 @@ body {
   color: var(--foreground);
 }
 
+/* A table framed by a rounded border is clipped to the frame, so the header
+ * fill does not show square past the rounded corners. clip, not hidden, keeps
+ * the frame from becoming a scroll container, so the sticky actions column
+ * still pins inside the table's own scroller. A frame that is itself the
+ * table's scroller already clips, and must keep scrolling. */
+:is(.rounded, [class*="rounded-"]):not(
+    [class*="overflow-auto"],
+    [class*="overflow-x-auto"],
+    [class*="overflow-scroll"]
+  ):has(> [data-slot="table-wrapper"], > * > [data-slot="table-wrapper"]) {
+  overflow: clip;
+}
+
 /* The checkbox and actions header cells replace the table-head slot with their
  * own, so every header rule has to name all three or those columns fall back to
  * the row background. */
@@ -904,12 +929,16 @@ body {
 }
 
 /* The users table scrolls sideways when the page is narrower than its
- * columns, so its actions column stays pinned to the row end. The pinned
+ * columns, so while it does (data-users-pinned) its actions column stays
+ * pinned to the row end. The pinned
  * cells are opaque so the cells scrolling under them do not show through,
  * carry an edge that marks the hidden columns, and repeat the row's hover
  * fill. */
-[data-slot="table-actions-head"][data-ui="settings-user-actions-head"],
-[data-slot="table-actions-cell"][data-ui="settings-user-actions-cell"] {
+[data-users-pinned]
+  :is(
+    [data-slot="table-actions-head"][data-ui="settings-user-actions-head"],
+    [data-slot="table-actions-cell"][data-ui="settings-user-actions-cell"]
+  ) {
   position: sticky;
   right: 0;
   z-index: 1;
@@ -918,24 +947,30 @@ body {
     -10px 0 12px -12px rgba(15, 23, 42, 0.45);
 }
 
-.dark [data-slot="table-actions-head"][data-ui="settings-user-actions-head"] {
+.dark
+  [data-users-pinned]
+  [data-slot="table-actions-head"][data-ui="settings-user-actions-head"] {
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.05),
     inset 1px 0 0 var(--scry-line2),
     -10px 0 12px -12px rgba(0, 0, 0, 0.8);
 }
 
-.dark [data-slot="table-actions-cell"][data-ui="settings-user-actions-cell"] {
+.dark
+  [data-users-pinned]
+  [data-slot="table-actions-cell"][data-ui="settings-user-actions-cell"] {
   box-shadow:
     inset 1px 0 0 var(--scry-line2),
     -10px 0 12px -12px rgba(0, 0, 0, 0.8);
 }
 
-[data-slot="table-actions-cell"][data-ui="settings-user-actions-cell"] {
+[data-users-pinned]
+  [data-slot="table-actions-cell"][data-ui="settings-user-actions-cell"] {
   background: var(--scry-card2);
 }
 
-[data-ui="settings-user-table-row"]:hover
+[data-users-pinned]
+  [data-ui="settings-user-table-row"]:hover
   > [data-slot="table-actions-cell"][data-ui="settings-user-actions-cell"] {
   background:
     linear-gradient(
@@ -948,6 +983,7 @@ body {
 /* The dark row band fades out before the row end, so the pinned cell keeps
  * its plain fill there. */
 .dark
+  [data-users-pinned]
   [data-ui="settings-user-table-row"]:hover
   > [data-slot="table-actions-cell"][data-ui="settings-user-actions-cell"] {
   background: var(--scry-card2);
@@ -971,7 +1007,9 @@ body {
     [data-ui="subtitle-search-result-row"]
   ):not([data-ui="list-subscription-row"]):not(
     [data-ui="list-catalog-row"]
-  ):not([data-ui="list-catalog-preview"]):not([data-ui="episode-row"]):hover
+  ):not([data-ui="list-catalog-preview"]):not([data-ui="episode-row"]):not(
+    [data-ui="episode-panel-row"]
+  ):hover
   > :is(
     [data-slot="table-cell"],
     [data-slot="table-checkbox-cell"],
@@ -1121,6 +1159,12 @@ body {
   }
 }
 
+/* Inset wells inside a pane: chips, rows, inline fields. Styles may give
+   wells their own fill; otherwise they take the page colour. */
+@utility bg-well {
+  background-color: var(--scry-well, var(--scry-bg));
+}
+
 @utility animate-loading-reveal {
   animation: scryer-loading-reveal 200ms ease-out 400ms both;
 }
@@ -1224,6 +1268,46 @@ body {
   }
 }
 
+/*
+ * A table row another control sent the user to, such as a settings row opened
+ * from a shortcut: ringed for as long as the class stays on, with one short
+ * pulse of its tint unless motion is reduced. The ring is drawn on the cells,
+ * since a table row cannot carry a box shadow of its own in every browser.
+ */
+.table-row-attention > :is(th, td) {
+  background-color: rgba(var(--scry-accent-rgb), 0.1);
+  box-shadow:
+    inset 0 2px 0 var(--scry-accent-ring),
+    inset 0 -2px 0 var(--scry-accent-ring);
+  animation: scry-row-attention 0.75s ease-in-out 2;
+}
+
+.table-row-attention > :first-child {
+  box-shadow:
+    inset 2px 0 0 var(--scry-accent-ring),
+    inset 0 2px 0 var(--scry-accent-ring),
+    inset 0 -2px 0 var(--scry-accent-ring);
+}
+
+.table-row-attention > :last-child {
+  box-shadow:
+    inset -2px 0 0 var(--scry-accent-ring),
+    inset 0 2px 0 var(--scry-accent-ring),
+    inset 0 -2px 0 var(--scry-accent-ring);
+}
+
+@keyframes scry-row-attention {
+  50% {
+    background-color: rgba(var(--scry-accent-rgb), 0.24);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .table-row-attention > :is(th, td) {
+    animation: none;
+  }
+}
+
 .dark [data-slot="dialog-content"],
 .dark [data-slot="sheet-content"],
 .dark [data-slot="select-content"] {
@@ -1275,6 +1359,41 @@ body {
     font-family:
       var(--font-code), ui-monospace, "SFMono-Regular", "Cascadia Code",
       "Source Code Pro", Menlo, Consolas, monospace;
+  }
+
+  /* A label that stacks a caption over its control is a block, so the
+     spacing of the form around it applies. Inline, it ignores vertical
+     margins and sits flush against its neighbours. A layout utility on the
+     label (flex, grid) still wins. */
+  label[class*="space-y-"],
+  [class*="space-y-"] > label:has(> :is(div, label, button, p)) {
+    display: block;
+  }
+
+  /* Every disclosure gets the app's chevron instead of the browser's
+     triangle, turned down while the section is open. */
+  summary {
+    cursor: pointer;
+    list-style: none;
+  }
+  summary::-webkit-details-marker {
+    display: none;
+  }
+  summary::before {
+    content: "";
+    display: inline-block;
+    width: 1em;
+    height: 1em;
+    margin-inline-end: 0.375em;
+    vertical-align: -0.15em;
+    flex: none;
+    background-color: var(--scry-muted3);
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m9 18 6-6-6-6'/%3E%3C/svg%3E")
+      center / contain no-repeat;
+    transition: transform 150ms ease;
+  }
+  details[open] > summary::before {
+    transform: rotate(90deg);
   }
 
   h1,
@@ -1390,13 +1509,33 @@ body {
     var(--primary) 6%
   );
   --fc-scryer-cell-bg-other: color-mix(in srgb, var(--muted) 50%, transparent);
+  --fc-scryer-panel-bg:
+    linear-gradient(var(--popover), var(--popover)), var(--background);
 }
+.fc-scryer {
+  container: scryer-calendar / inline-size;
+}
+/* The side columns never shrink below their content, so the filters cannot
+   run under the title. */
 .fc-scryer .fc-scryer-header-toolbar {
   align-items: center;
   display: grid;
   gap: 1rem;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  grid-template-columns: minmax(min-content, 1fr) auto minmax(min-content, 1fr);
   margin-bottom: 0.75rem;
+}
+/* Where the three groups do not fit on one line, the filters take their own
+   row above the title and the navigation. Phones use the layout below. */
+@media (min-width: 769px) {
+  @container scryer-calendar (width < 64rem) {
+    .fc-scryer .fc-scryer-header-toolbar {
+      grid-template-columns: minmax(0, 1fr) auto;
+      row-gap: 0.75rem;
+    }
+    .fc-scryer .fc-scryer-toolbar-section:first-child {
+      grid-column: 1 / -1;
+    }
+  }
 }
 .fc-scryer .fc-scryer-toolbar-section {
   align-items: center;
@@ -1405,13 +1544,16 @@ body {
   gap: 0.5rem;
 }
 .fc-scryer .fc-scryer-toolbar-section:first-child {
+  flex-wrap: wrap;
   justify-content: flex-start;
 }
 .fc-scryer .fc-scryer-toolbar-section:last-child {
   justify-content: flex-end;
 }
-.fc-scryer-calendar-filters {
-  min-width: 0;
+/* The filter groups wrap onto a second line rather than shrink under each
+   other when the toolbar column is narrow. */
+.fc-scryer .fc-scryer-toolbar-section:first-child > * {
+  flex-shrink: 0;
 }
 .fc-scryer .fc-scryer-button {
   border-radius: 0.625rem;
@@ -1442,7 +1584,8 @@ body {
 .fc-scryer .fc-scryer-button:not(:disabled).is-selected {
   background: linear-gradient(135deg, var(--scry-accent), var(--scry-accent2));
   border-color: transparent;
-  box-shadow: 0 10px 25px color-mix(in srgb, var(--primary) 24%, transparent);
+  box-shadow: none;
+  color: var(--primary-foreground);
 }
 .fc-scryer .fc-scryer-daygrid {
   border: 1px solid var(--fc-scryer-grid-line);
@@ -1467,7 +1610,7 @@ body {
   color: var(--foreground);
 }
 .fc-scryer .fc-scryer-toolbar-title {
-  color: #fff;
+  color: var(--foreground);
   font-family: var(--font-space-grotesk), "Space Grotesk", sans-serif;
   font-size: 1.75rem;
   font-weight: 700;
@@ -1616,6 +1759,25 @@ body {
   letter-spacing: 0.02em;
   padding: 1px 6px;
 }
+/* An entry with no file: red once aired, blue before, yellow on the day. */
+.fc-scryer .fc-scryer-event-badge.is-missing,
+.fc-scryer-hover-card-meta-badge.is-missing {
+  background: var(--scry-danger-solid);
+  border-color: transparent;
+  color: var(--scry-danger-on-solid);
+}
+.fc-scryer .fc-scryer-event-badge.is-not-aired,
+.fc-scryer-hover-card-meta-badge.is-not-aired {
+  background: var(--scry-info-solid);
+  border-color: transparent;
+  color: var(--scry-info-on-solid);
+}
+.fc-scryer .fc-scryer-event-badge.is-airing-today,
+.fc-scryer-hover-card-meta-badge.is-airing-today {
+  background: var(--scry-yellow-solid);
+  border-color: transparent;
+  color: var(--scry-yellow-on-solid);
+}
 .fc-scryer .fc-scryer-event-time {
   color: rgb(255 255 255 / 0.78);
   font-size: 10.5px;
@@ -1632,20 +1794,144 @@ body {
   display: inline-flex;
   font-size: 0.68rem;
   font-weight: 700;
+  align-self: center;
+  justify-content: center;
   line-height: 1;
-  margin-top: 0.35rem;
-  padding: 0.28rem 0.5rem;
+  margin: 0 0.4rem 0.6rem;
+  padding: 0.3rem 0.7rem;
 }
-.fc-scryer-popover {
-  --fc-classic-background: var(--background);
-  --fc-classic-foreground: var(--popover-foreground);
-  background-color: var(--background);
-  background-image: linear-gradient(var(--popover), var(--popover));
-  border-color: var(--border-color);
-  border-radius: 0.75rem;
+.fc-scryer .fc-scryer-day-panel {
+  background: var(--fc-scryer-panel-bg);
+  border: 1px solid var(--fc-scryer-grid-line);
+  border-radius: 0.875rem;
   box-shadow: var(--scry-hover-card-shadow);
   color: var(--popover-foreground);
+  display: flex;
+  flex-direction: column;
+  outline: none;
   overflow: hidden;
+  position: absolute;
+  z-index: 10;
+}
+.fc-scryer .fc-scryer-day-panel-header {
+  align-items: center;
+  display: flex;
+  flex: none;
+  gap: 0.5rem;
+  justify-content: space-between;
+  padding: 0.5rem 0.5rem 0.35rem 0.85rem;
+}
+.fc-scryer .fc-scryer-day-panel-title {
+  font-size: 0.82rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+.fc-scryer .fc-scryer-day-panel-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.26rem;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0.15rem 0.5rem 0.5rem;
+}
+/* One line per tile: the month view's days and a day's full list. */
+.fc-scryer .is-condensed .fc-scryer-event {
+  display: block;
+  flex: none;
+  margin-top: 0;
+}
+/* Fading a whole stack of tiles makes it hard to read, so an unmonitored one
+   is a quiet tint here with full-strength text. */
+.fc-scryer .is-condensed .fc-scryer-event.is-unmonitored {
+  background: color-mix(
+    in srgb,
+    var(--scryer-event-color, #3b82f6) 18%,
+    transparent
+  );
+  opacity: 1;
+}
+.fc-scryer .is-condensed .fc-scryer-event.is-unmonitored:hover {
+  background: color-mix(
+    in srgb,
+    var(--scryer-event-color, #3b82f6) 30%,
+    transparent
+  );
+  filter: none;
+}
+.fc-scryer
+  .is-condensed
+  .is-unmonitored
+  :is(.fc-scryer-event-title, .fc-scryer-event-badge, .fc-scryer-event-time) {
+  color: var(--popover-foreground);
+  text-shadow: none;
+}
+.fc-scryer .is-condensed .is-unmonitored .fc-scryer-event-badge {
+  background: color-mix(in srgb, var(--popover-foreground) 12%, transparent);
+}
+.fc-scryer .is-condensed .fc-scryer-event-monitoring-icon.is-unmonitored {
+  color: var(--muted-foreground);
+}
+.fc-scryer .is-condensed .fc-scryer-event:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+.fc-scryer .is-condensed .fc-scryer-event-card {
+  align-items: center;
+  display: flex;
+  flex: 1 1 auto;
+  gap: 8px;
+  padding: 7px 8px 7px 12px;
+}
+.fc-scryer .is-condensed .fc-scryer-event-title-row {
+  align-items: center;
+  flex: 1 1 auto;
+  gap: 6px;
+  margin-bottom: 0;
+}
+.fc-scryer .is-condensed .fc-scryer-event-monitoring-icon {
+  margin-top: 0;
+}
+.fc-scryer .is-condensed .fc-scryer-event-monitoring-icon svg {
+  height: 12px;
+  width: 12px;
+}
+.fc-scryer .is-condensed .fc-scryer-event-title {
+  display: block;
+  font-size: 12.5px;
+  line-height: 1.25;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fc-scryer .is-condensed .fc-scryer-event-meta {
+  display: flex;
+  flex: none;
+}
+/* In a narrow day the title keeps the room; the preview has the rest. */
+.fc-scryer .is-condensed .fc-scryer-event {
+  container-type: inline-size;
+}
+@container (max-width: 190px) {
+  .fc-scryer .is-condensed .fc-scryer-event-card {
+    gap: 5px;
+    padding: 6px 6px 6px 10px;
+  }
+  .fc-scryer .is-condensed .fc-scryer-event-monitoring-icon,
+  .fc-scryer .is-condensed .fc-scryer-event-badge:not(:first-child),
+  .fc-scryer .is-condensed .fc-scryer-event-time {
+    display: none;
+  }
+  .fc-scryer .is-condensed .fc-scryer-event-title {
+    font-size: 12px;
+  }
+  .fc-scryer .is-condensed .fc-scryer-event-badge {
+    padding: 1px 4px;
+  }
+}
+@container (max-width: 125px) {
+  .fc-scryer .is-condensed .fc-scryer-event-meta {
+    display: none;
+  }
 }
 .fc-scryer-hover-card {
   animation: fc-scryer-hover-card-in 120ms ease-out;
@@ -1734,6 +2020,52 @@ body {
   -webkit-line-clamp: 4;
   line-height: 1.45;
   margin-top: 0.7rem;
+  overflow: hidden;
+}
+.fc-scryer-hover-card-episodes {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  margin-top: 0.7rem;
+  max-height: 13rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.fc-scryer-hover-card-episodes li {
+  align-items: baseline;
+  display: flex;
+  gap: 0.5rem;
+  line-height: 1.35;
+}
+.fc-scryer-hover-card-episode-number {
+  color: var(--muted-foreground);
+  flex: none;
+  font-size: 0.7rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  min-width: 1.6rem;
+}
+.fc-scryer-hover-card-episode-copy {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.fc-scryer-hover-card-episode-name {
+  color: var(--popover-foreground);
+  display: block;
+  font-size: 0.78rem;
+  font-weight: 650;
+}
+.fc-scryer-hover-card-episode-name.is-tba {
+  color: var(--muted-foreground);
+  font-weight: 500;
+}
+.fc-scryer-hover-card-episodes p {
+  color: var(--muted-foreground);
+  display: -webkit-box;
+  font-size: 0.72rem;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-height: 1.4;
   overflow: hidden;
 }
 .fc-scryer-hover-card-footer {
@@ -1851,10 +2183,10 @@ body {
   }
   .fc-scryer .fc-scryer-more-link {
     font-size: 0.58rem;
-    margin-top: 0.2rem;
+    margin: 0 0.14rem 0.3rem;
     max-width: 100%;
     overflow: hidden;
-    padding: 0.2rem 0.28rem;
+    padding: 0.2rem 0.45rem;
     text-overflow: ellipsis;
     white-space: nowrap;
   }

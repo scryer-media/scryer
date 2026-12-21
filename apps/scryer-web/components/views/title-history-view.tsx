@@ -1,7 +1,9 @@
+import type { ReactNode } from "react";
 import { LibraryMultiSelect } from "@/components/common/library-multi-select";
 import { TitleAutocompletePicker } from "@/components/common/title-autocomplete-picker";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
+import { PageHeader } from "@/components/common/page-header";
+import { History } from "lucide-react";
 import { UnderlineFilterButton } from "@/components/common/underline-filter-button";
 import {
   HISTORY_TABLE_SHELL_CLASS,
@@ -39,6 +41,8 @@ export function TitleHistoryView({
   onRetry,
   hasPreviousPage,
   hasNextPage,
+  filterControl,
+  focusEventId,
 }: {
   events: TitleHistoryEvent[];
   loading: boolean;
@@ -59,6 +63,8 @@ export function TitleHistoryView({
   onRetry?: (importId: string, password?: string) => Promise<void>;
   hasPreviousPage: boolean;
   hasNextPage: boolean;
+  filterControl?: ReactNode;
+  focusEventId?: string | null;
 }) {
   const t = useTranslate();
   // The page knows its own rows and whether more follow, not how many exist.
@@ -75,8 +81,14 @@ export function TitleHistoryView({
   };
 
   return (
-    <Card className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-none border-0 bg-transparent shadow-none">
-      <CardContent className="flex min-h-0 flex-1 flex-col gap-3 p-4 sm:p-5">
+    <div className="min-w-0 flex-1 overflow-y-auto bg-transparent">
+      <div className="mx-auto flex min-h-0 w-full max-w-none flex-1 flex-col gap-3 px-4 py-5 sm:px-6 md:px-[30px] md:py-[26px] md:pb-[60px]">
+        <PageHeader
+          className="mb-0"
+          trail={[t("nav.group.automation")]}
+          icon={History}
+          title={t("activity.history")}
+        />
         <div className="flex flex-col gap-3 rounded-[14px] border border-[var(--scry-border3)] bg-[var(--scry-surfC)] p-3">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
             <TitleAutocompletePicker
@@ -93,6 +105,7 @@ export function TitleHistoryView({
               disabled={librariesLoading}
               triggerClassName="h-10 w-full rounded-[10px] border-[var(--scry-border2)] bg-[var(--scry-inset)] text-[13px] text-[var(--scry-body)] shadow-none sm:w-[200px]"
             />
+            {filterControl}
             <div className="w-full sm:w-auto lg:hidden">
               <HistoryEventTypeMultiSelect
                 id="history-event-types"
@@ -103,7 +116,10 @@ export function TitleHistoryView({
               />
             </div>
           </div>
-          <div className="relative top-px hidden min-h-10 min-w-0 max-w-full flex-wrap items-center justify-start gap-x-5 gap-y-1 border-0 bg-transparent p-0 shadow-none lg:flex">
+          <div
+            data-slot="filter-tab-row"
+            className="relative top-px hidden min-h-10 min-w-0 max-w-full flex-wrap items-center justify-start gap-x-5 gap-y-1 border-0 bg-transparent p-0 shadow-none lg:flex"
+          >
             <UnderlineFilterButton
               selected={activeFilters.length === 0}
               onClick={() => onActiveFiltersChange([])}
@@ -140,6 +156,7 @@ export function TitleHistoryView({
               showActor
               onRetry={onRetry}
               emptyMessage={t("history.empty")}
+              focusEventId={focusEventId}
             />
           </div>
         )}
@@ -173,7 +190,7 @@ export function TitleHistoryView({
             </Button>
           </div>
         </div>
-      </CardContent>
-    </Card>
+      </div>
+    </div>
   );
 }

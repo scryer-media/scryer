@@ -56,6 +56,17 @@ test("metadata gateway clock skew uses its translated reason, not server text", 
     "rus",
     "nld",
     "ces",
+    "dan",
+    "ell",
+    "fin",
+    "hun",
+    "nor",
+    "pol",
+    "ron",
+    "srp",
+    "swe",
+    "tur",
+    "ukr",
   ]) {
     await loadLocaleDictionary(language);
     const translated = userFacingGraphQlErrorMessage(
@@ -167,6 +178,34 @@ test("a Weaver version refusal names the required and reported versions from its
     assert.equal(
       userFacingGraphQlErrorMessage(refusal(facts), "Failed"),
       "This Weaver is too old for torrents. Update Weaver to use it for torrents.",
+    );
+  }
+});
+
+test("an unreachable download-client folder names the folder from its facts", () => {
+  const refusal = (facts: Record<string, unknown>) => ({
+    graphQLErrors: [
+      {
+        message: "server sentence",
+        extensions: {
+          code: "VALIDATION_ERROR",
+          reason: "INTEGRATION_DOWNLOAD_CLIENT_FOLDER_UNREACHABLE",
+          ...facts,
+        },
+      },
+    ],
+  });
+  assert.equal(
+    userFacingGraphQlErrorMessage(
+      refusal({ fieldKey: "watch_folder", folder: "/fixture/watch" }),
+      "Failed",
+    ),
+    "The folder /fixture/watch in the download client's settings cannot be used. Check that it is the full path of an existing folder that Scryer can access.",
+  );
+  for (const facts of [{}, { folder: "" }, { folder: 7 }]) {
+    assert.equal(
+      userFacingGraphQlErrorMessage(refusal(facts), "Failed"),
+      "A folder in the download client's settings cannot be used. Check that it is the full path of an existing folder that Scryer can access.",
     );
   }
 });
@@ -577,6 +616,27 @@ test("folder conflict refusals use stable reasons when server sentences change",
   }
 });
 
+test("a refused disc pick shows the disc's own reason, not the server sentence", async () => {
+  for (const reason of [
+    "IMPORT_DISC_TITLE_ALREADY_PLACED",
+    "IMPORT_DISC_OTHER_TITLE_QUEUED",
+  ]) {
+    const expected = t(`error.reason.${reason}`, "eng");
+    assert.notEqual(expected, `error.reason.${reason}`);
+    assert.equal(
+      userFacingGraphQlErrorMessage(coded(reason), "Failed"),
+      expected,
+    );
+    await loadLocaleDictionary("deu");
+    assert.equal(
+      userFacingGraphQlErrorMessage(coded(reason), "Failed", (key) =>
+        t(key, "deu"),
+      ),
+      t(`error.reason.${reason}`, "deu"),
+    );
+  }
+});
+
 test("media review conditions translate in every supported language without parsing prose", async () => {
   const reasons = [
     "MEDIA_UNVERIFIED_REPLACEMENT",
@@ -600,6 +660,17 @@ test("media review conditions translate in every supported language without pars
     "rus",
     "nld",
     "ces",
+    "dan",
+    "ell",
+    "fin",
+    "hun",
+    "nor",
+    "pol",
+    "ron",
+    "srp",
+    "swe",
+    "tur",
+    "ukr",
   ]) {
     await loadLocaleDictionary(language);
     for (const reason of reasons) {
@@ -649,4 +720,32 @@ test("a missing per-run maximum names the delete actions that need it", () => {
       "Set titles per run: this rule can delete.",
     );
   }
+});
+
+test("a proxy an SSH transcode host uses names the host from the facts", () => {
+  const error = {
+    graphQLErrors: [
+      {
+        message:
+          "validation: proxy config is how 2 SSH transcode host(s) are reached",
+        extensions: {
+          code: "VALIDATION_ERROR",
+          reason: "INTEGRATION_PROXY_CONFIG_USED_BY_TRANSCODE_SSH_HOSTS",
+          hostName: "Render box",
+          hostCount: "2",
+        },
+      },
+    ],
+  };
+  assert.equal(
+    userFacingGraphQlErrorMessage(error, "Failed"),
+    "The SSH transcode host Render box is reached through this proxy. Pick another proxy for it, or remove it, first.",
+  );
+  assert.equal(
+    userFacingGraphQlErrorMessage(
+      coded("INTEGRATION_PROXY_CONFIG_USED_BY_ENABLED_TRANSCODE_SSH_HOSTS"),
+      "Failed",
+    ),
+    "Enabled SSH transcode hosts are reached through this proxy.",
+  );
 });

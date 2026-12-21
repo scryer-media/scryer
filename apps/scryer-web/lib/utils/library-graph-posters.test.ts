@@ -423,10 +423,12 @@ test("posters load the smallest stored variant that stays sharp at their drawn s
   assert.equal(graphPosterVariant(60, 1), "w70");
   assert.equal(graphPosterVariant(60, 2), "w250");
   assert.equal(graphPosterVariant(200, 1), "w250");
-  assert.equal(graphPosterVariant(170, 2), "original");
+  // Past w250's reach the largest stored variant is still w250.
+  assert.equal(graphPosterVariant(170, 2), "w250");
+  assert.equal(graphPosterVariant(2000, 3), "w250");
   assert.equal(graphPosterVariant(60, 0), "w70");
   const sizes = Array.from({ length: 400 }, (_, i) => i);
-  const order = ["w70", "w250", "original"];
+  const order = ["w70", "w250"];
   const ranks = sizes.map((size) => order.indexOf(graphPosterVariant(size, 2)));
   for (let i = 1; i < ranks.length; i++) assert.ok(ranks[i] >= ranks[i - 1]);
 });
@@ -435,14 +437,19 @@ test("a growing poster asks for its sharper variant and keeps the others as stan
   const url = "/images/media/fixture-hash/w70";
   assert.deepEqual(graphPosterUrls(url, 12, 1), [
     "/images/media/fixture-hash/w70",
-    "/images/media/fixture-hash/original",
     "/images/media/fixture-hash/w250",
   ]);
   assert.deepEqual(graphPosterUrls(url, 300, 2), [
-    "/images/media/fixture-hash/original",
     "/images/media/fixture-hash/w250",
     "/images/media/fixture-hash/w70",
   ]);
+  // No variant asks the proxy for a full-size image.
+  for (const size of [12, 60, 200, 300, 2000])
+    assert.ok(
+      graphPosterUrls(url, size, 2).every(
+        (candidate) => !isOriginalGraphPosterUrl(candidate),
+      ),
+    );
   // A URL without stored variants has only itself to offer.
   assert.deepEqual(graphPosterUrls("https://example.test/a.jpg", 300, 2), [
     "https://example.test/a.jpg",

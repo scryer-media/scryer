@@ -1,0 +1,10 @@
+# Set a lifecycle rule to DISABLED, DRY_RUN or ENABLED. Sends no arming confirmation, so enabling a
+# rule that deletes is refused; the operator arms those in the web UI. Side effect: confirm first.
+# Variables: {"ruleSetId": "<id>", "state": "DRY_RUN"}
+mutation SetLifecycleRuleState($ruleSetId: ID!, $state: LifecycleRuleState!) {
+  setLifecycleRuleState(ruleSetId: $ruleSetId, state: $state) {
+    id
+    name
+    state
+  }
+}

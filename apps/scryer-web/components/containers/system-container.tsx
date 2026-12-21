@@ -1,9 +1,9 @@
 import { userFacingGraphQlErrorMessage } from "../../lib/graphql/error-message.ts";
 
+import { PageHeader } from "@/components/common/page-header";
 import { memo, type ReactNode, useCallback, useEffect, useState } from "react";
 import { useClient } from "urql";
 import {
-  ChevronRight,
   Recycle,
   ScrollText,
   Server,
@@ -41,23 +41,12 @@ function SystemPageFrame({
       <div
         className={`mx-auto w-full ${maxWidthClass} px-4 py-5 sm:px-6 md:px-[30px] md:py-[26px] md:pb-[60px]`}
       >
-        <div className="mb-4 flex items-center gap-1.5 text-[12.5px] text-[var(--scry-faint)]">
-          <span>{t("nav.group.system")}</span>
-          <ChevronRight className="h-3.5 w-3.5" />
-          <span className="font-semibold text-[var(--scry-accent-text)]">
-            {breadcrumbLabel}
-          </span>
-        </div>
-        <div className="mb-6 flex min-w-0 items-center gap-4">
-          <div className="flex h-[46px] w-[46px] shrink-0 items-center justify-center rounded-[13px] border border-[var(--scry-baccent)] bg-[linear-gradient(135deg,rgba(var(--scry-accent-rgb),0.35),rgba(123,91,255,0.22))] text-[var(--scry-accent-text)]">
-            <Icon className="h-[23px] w-[23px]" />
-          </div>
-          <div className="min-w-0">
-            <h1 className="text-[25px] font-bold tracking-normal text-[var(--scry-ink2)]">
-              {title}
-            </h1>
-          </div>
-        </div>
+        <PageHeader
+          trail={[t("nav.group.system")]}
+          crumb={breadcrumbLabel}
+          icon={Icon}
+          title={title}
+        />
         {children}
       </div>
     </div>

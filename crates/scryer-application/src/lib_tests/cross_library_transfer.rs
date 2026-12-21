@@ -22,6 +22,7 @@
 //! same row, carrying the same tags and monitored state, in a different library.
 
 use super::*;
+use std::assert_matches;
 
 use crate::location::classify::{DestinationRequest, TitleLocationClass, reason_codes};
 use crate::location::merge::MergedMediaRole;
@@ -592,8 +593,7 @@ fn items_of(
     preview
         .plan
         .section(kind)
-        .map(|section| section.items.items.iter().collect())
-        .unwrap_or_default()
+        .map_or_default(|section| section.items.items.iter().collect())
 }
 
 // ── US6.1 ────────────────────────────────────────────────────────────────────
@@ -909,14 +909,12 @@ async fn a_destination_change_after_a_transfer_preview_refuses_the_confirmation_
         .start_with(&[&title.id], &previewed.plan.fingerprint)
         .await
         .expect_err("a transfer whose destination changed is never executed");
-    assert!(
-        matches!(
-            refused,
-            AppError::LocationPlanRefused {
-                code: crate::location::preview::PlanConfirmationError::Stale,
-                ..
-            }
-        ),
+    assert_matches!(
+        refused,
+        AppError::LocationPlanRefused {
+            code: crate::location::preview::PlanConfirmationError::Stale,
+            ..
+        },
         "expected a stale-plan refusal, got {refused:?}"
     );
     assert_eq!(
@@ -956,6 +954,7 @@ fn contested_slot_snapshot(
         episode_id: episode_id.to_string(),
         role: MergedMediaRole::Primary,
         is_filler: false,
+        profile_slot: Default::default(),
     };
     MergeCatalogSnapshot {
         current_operation_id: None,
@@ -985,6 +984,7 @@ fn unmappable_snapshot(source_title_id: &str, destination_title_id: &str) -> Mer
             episode_id: "s-e2".to_string(),
             role: MergedMediaRole::Primary,
             is_filler: false,
+            profile_slot: Default::default(),
         }],
         ..MergeCatalogSnapshot::default()
     }
@@ -1108,11 +1108,9 @@ async fn a_unique_identity_match_merges_into_the_destination_title() {
 
     // ── Execution ───────────────────────────────────────────────────────────
     let operation = fixture.start_and_settle(&[&title.id]).await;
-    assert!(
-        matches!(
-            operation.state,
-            LocationOperationState::Completed | LocationOperationState::CompletedWithWarnings
-        ),
+    assert_matches!(
+        operation.state,
+        LocationOperationState::Completed | LocationOperationState::CompletedWithWarnings,
         "unexpected terminal state: {:?} ({:?})",
         operation.state,
         operation.detail
@@ -1332,14 +1330,12 @@ async fn an_unmappable_episode_blocks_the_merge_before_anything_starts() {
         )
         .await
         .expect_err("a blocked merge cannot start");
-    assert!(
-        matches!(
-            error,
-            AppError::LocationPlanRefused { .. }
-                | AppError::Validation(_)
-                | AppError::ValidationRefused { .. }
-                | AppError::ValidationRefusedWithCount { .. }
-        ),
+    assert_matches!(
+        error,
+        AppError::LocationPlanRefused { .. }
+            | AppError::Validation(_)
+            | AppError::ValidationRefused { .. }
+            | AppError::ValidationRefusedWithCount { .. },
         "unexpected error: {error:?}"
     );
 
@@ -1455,11 +1451,9 @@ async fn a_merge_that_committed_before_the_crash_settles_idempotently_on_resume(
         .await
         .expect("resumed run");
 
-    assert!(
-        matches!(
-            outcome.state,
-            LocationOperationState::Completed | LocationOperationState::CompletedWithWarnings
-        ),
+    assert_matches!(
+        outcome.state,
+        LocationOperationState::Completed | LocationOperationState::CompletedWithWarnings,
         "unexpected terminal state: {:?} ({:?})",
         outcome.state,
         outcome.detail
@@ -1635,11 +1629,9 @@ async fn a_merging_transfer_owns_the_destination_title_and_still_completes() {
         .run_root_move(operation_id, &resumed_plan)
         .await
         .expect("resumed run");
-    assert!(
-        matches!(
-            resumed.state,
-            LocationOperationState::Completed | LocationOperationState::CompletedWithWarnings
-        ),
+    assert_matches!(
+        resumed.state,
+        LocationOperationState::Completed | LocationOperationState::CompletedWithWarnings,
         "unexpected terminal state: {:?} ({:?})",
         resumed.state,
         resumed.detail
@@ -1949,11 +1941,9 @@ async fn a_transfer_whose_flip_committed_before_the_crash_cleans_up_on_resume() 
         .await
         .expect("resumed run");
 
-    assert!(
-        matches!(
-            outcome.state,
-            LocationOperationState::Completed | LocationOperationState::CompletedWithWarnings
-        ),
+    assert_matches!(
+        outcome.state,
+        LocationOperationState::Completed | LocationOperationState::CompletedWithWarnings,
         "unexpected terminal state: {:?} ({:?})",
         outcome.state,
         outcome.detail
@@ -2362,10 +2352,11 @@ async fn a_series_into_an_anime_library_converts_its_facet_and_enumerates_the_co
     assert_eq!(seasons[0].id, season.id, "the season row is the same row");
 }
 
-/// The reverse crossing: anime → series. The same four anime-gated settings that
+/// The reverse crossing: anime → series. The same anime-gated settings that
 /// start applying in one direction stop applying in the other, and the preview
 /// says "invalid", not "resets" — the values stay on the title so a transfer
-/// back restores the behaviour (FR-057).
+/// back restores the behaviour (FR-057). Specials monitoring is read for
+/// series titles too, so it is not listed and keeps working after the move.
 #[tokio::test]
 async fn an_anime_into_a_series_library_invalidates_the_settings_only_anime_reads() {
     let fixture = TransferFixture::with_facets(MediaFacet::Anime, MediaFacet::Series).await;
@@ -2393,7 +2384,6 @@ async fn an_anime_into_a_series_library_invalidates_the_settings_only_anime_read
     for label in [
         "filler handling",
         "recap handling",
-        "specials monitoring",
         "inter-season movie inclusion",
     ] {
         assert!(
@@ -2401,6 +2391,12 @@ async fn an_anime_into_a_series_library_invalidates_the_settings_only_anime_read
             "{label} is named individually: {invalid:?}"
         );
     }
+    assert!(
+        !invalid
+            .iter()
+            .any(|detail| detail.contains("specials monitoring")),
+        "a series title reads specials monitoring: {invalid:?}"
+    );
 
     let operation = fixture.start_and_settle(&[&title.id]).await;
     assert_eq!(operation.state, LocationOperationState::Completed);
@@ -2414,6 +2410,22 @@ async fn an_anime_into_a_series_library_invalidates_the_settings_only_anime_read
             .contains(&"scryer:filler-policy:skip_filler".to_string()),
         "an invalidated setting is kept, not deleted: {:?}",
         transferred.tags
+    );
+    // The title's own specials choice survives and the series library honours
+    // it, whatever the series facet's default says.
+    assert!(
+        transferred
+            .tags
+            .contains(&"scryer:monitor-specials:true".to_string()),
+        "{:?}",
+        transferred.tags
+    );
+    assert!(
+        fixture
+            .app
+            .resolve_title_monitor_specials(&transferred)
+            .await,
+        "the series library honours the title's specials monitoring"
     );
     assert!(
         !transferred

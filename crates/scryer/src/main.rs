@@ -66,6 +66,7 @@ mod bundle_relaunch;
 mod dev_api_keys;
 mod diagnostics_routes;
 mod environment_file;
+mod fd_limit;
 mod http_error;
 mod http_metrics;
 mod indexer_search_routes;
@@ -80,12 +81,14 @@ mod metrics_setup;
 mod middleware;
 mod nab_api;
 mod oauth_routes;
+mod oidc_routes;
 mod rate_limit;
 mod runtime_health;
 mod settings_bootstrap;
 mod splash;
 mod startup_auth;
 mod startup_migrations;
+mod transcode_comparison_routes;
 /// The window class and messages `scryer-tray.exe` listens on. Both binaries
 /// compile this file so they cannot drift apart.
 #[cfg(windows)]
@@ -121,10 +124,11 @@ use scryer_application::{
     IndexerProviderRegistry, JobTriggerSource, MovieFacetHandler, NotificationPluginProvider,
     PLUGIN_HTTP_CA_BUNDLE_PEM_KEY, PluginHttpTrustConfigRuntime, PluginInstallationRepository,
     SETTINGS_SCOPE_SYSTEM, SeriesFacetHandler, SubtitlePluginProvider, SystemInfoProvider,
-    TitleImageKind, TitleImageRepository, start_background_acquisition_poller,
-    start_background_auto_backup_scheduler, start_background_custom_job_scheduler,
-    start_background_download_delete_poller, start_background_library_refresh_loop,
-    start_background_manual_import_poller,
+    TitleImageKind, TitleImageRepository,
+    overlays::{AppPosterOverlayServices, PosterOverlayImageRead, start_poster_overlay_worker},
+    start_background_acquisition_poller, start_background_auto_backup_scheduler,
+    start_background_custom_job_scheduler, start_background_download_delete_poller,
+    start_background_library_refresh_loop, start_background_manual_import_poller,
     start_background_media_server_playback_reconciliation_loop, start_background_subtitle_poller,
     start_background_title_hydration_loop, start_background_title_image_loop,
     start_download_queue_poller_with_options, start_navigation_badge_facts_refresh,
@@ -153,6 +157,7 @@ use scryer_infrastructure_datastore::MigrationMode;
 use scryer_infrastructure_library::media::{
     images::{ImageProxyBlob, ImageProxyRuntime},
     libraries::{renamer::FileSystemLibraryRenamer, scanner::FileSystemLibraryScanner},
+    overlays::{EpisodeMasterEngine, OverlayEngine, PosterOverlayStore},
 };
 use scryer_infrastructure_metadata::metadata::gateway::client::{
     MetadataGatewayClient, SmgEnrollmentConfig,
@@ -193,6 +198,7 @@ use middleware::{
     rate_limit_http_api,
 };
 use oauth_routes::{OAuthRouteState, oauth_router};
+use oidc_routes::{OidcRouteState, oidc_router};
 use rate_limit::ScryerRateLimiter;
 use settings_bootstrap::{
     MOVIES_PATH_KEY, SERIES_PATH_KEY, extract_pending_migration_ids,
@@ -218,6 +224,46 @@ const LOG_FORMAT_ENV: &str = "SCRYER_LOG_FORMAT";
 fn compiled_binary_lane() -> scryer_runtime_info::BinaryLane {
     scryer_runtime_info::BinaryLane::parse(env!("SCRYER_COMPILED_BUILD_LANE"))
         .expect("SCRYER_COMPILED_BUILD_LANE must be emitted by build.rs")
+}
+
+/// Make the link ready for the workers Scryer starts itself, and listen for
+/// enrolled workers when the link is configured. A setting or bind failure
+/// is logged and leaves the listener off; Scryer runs without it.
+async fn start_transcode_link(
+    link: &Arc<scryer_interface_transcode_link::TranscodeLink>,
+    app_use_case: &AppUseCase,
+    restore: &Arc<scryer_application::RestoreCoordinator>,
+) {
+    if let Err(error) = link.start_for_started_workers(app_use_case.clone()).await {
+        tracing::warn!(%error, "the transcode worker link is off");
+        return;
+    }
+    let config = match scryer_interface_transcode_link::LinkConfig::from_env() {
+        Ok(Some(config)) => config,
+        Ok(None) => return,
+        Err(error) => {
+            tracing::warn!(
+                variable = error.variable(),
+                %error,
+                "the transcode worker link is not listening: its setting is invalid"
+            );
+            return;
+        }
+    };
+    let serving = match link.start(app_use_case.clone(), &config).await {
+        Ok(serving) => serving,
+        Err(error) => {
+            tracing::warn!(%error, "the transcode worker link is not listening");
+            return;
+        }
+    };
+    let shutdown = restore.shutdown_workers.child_token();
+    restore.spawn_worker(async move {
+        tokio::select! {
+            _ = shutdown.cancelled() => {}
+            _ = serving => {}
+        }
+    });
 }
 
 fn spawn_plugin_catalog_refresh_task(app_use_case: AppUseCase) {
@@ -247,14 +293,14 @@ fn spawn_sigstore_trust_root_prime_task(app_use_case: AppUseCase) {
             let delay = match app_use_case.prime_plugin_trust_roots_internal().await {
                 Ok(()) => {
                     tracing::info!("sigstore trust roots refreshed; next refresh in 6 hours");
-                    Duration::from_secs(6 * 60 * 60)
+                    Duration::from_hours(6)
                 }
                 Err(error) => {
                     tracing::warn!(
                         error = %error,
                         "failed to prime sigstore trust roots; retrying in 5 minutes"
                     );
-                    Duration::from_secs(300)
+                    Duration::from_mins(5)
                 }
             };
             tokio::select! {
@@ -656,15 +702,7 @@ fn install_panic_logging_hook() {
     let default_hook = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |panic_info| {
         let payload = panic_info
-            .payload()
-            .downcast_ref::<&str>()
-            .copied()
-            .or_else(|| {
-                panic_info
-                    .payload()
-                    .downcast_ref::<String>()
-                    .map(String::as_str)
-            })
+            .payload_as_str()
             .unwrap_or("<non-string panic payload>");
         let location = panic_info
             .location()
@@ -687,16 +725,39 @@ fn install_panic_logging_hook() {
     }));
 }
 
-fn main() {
+/// The executable "Transcode on this machine" starts as its worker: the
+/// running one. On Linux that is `/proc/self/exe`, which stays this build
+/// when an upgrade replaces the file in place.
+fn transcode_worker_executable() -> Option<std::path::PathBuf> {
+    if cfg!(target_os = "linux") {
+        Some(std::path::PathBuf::from("/proc/self/exe"))
+    } else {
+        std::env::current_exe().ok()
+    }
+}
+
+fn main() -> std::process::ExitCode {
     #[cfg(target_os = "linux")]
     configure_jemalloc();
-    if std::env::args().nth(1).as_deref() == Some("__import-file-worker") {
+    // Read as OS strings: a data path that is not UTF-8 must not panic here.
+    let mode = std::env::args_os().nth(1);
+    if mode.as_deref() == Some(std::ffi::OsStr::new("__import-file-worker")) {
         std::process::exit(
             scryer_infrastructure_workflow::workflow::file_importer::run_import_file_worker(),
         );
     }
+    // The transcode worker Scryer starts as its own child for "Transcode on
+    // this machine", with its link on the standard streams. It runs before
+    // any of Scryer's own start-up and ends with the worker's exit code.
+    if mode.as_deref()
+        == Some(std::ffi::OsStr::new(
+            scryer_application::transcoding::local_worker::WORKER_MODE,
+        ))
+    {
+        return scryer_transcode_worker::cli::run(std::env::args_os().skip(2));
+    }
     match application_upgrade_helper::maybe_run_upgrade_helper() {
-        Ok(true) => return,
+        Ok(true) => return std::process::ExitCode::SUCCESS,
         Ok(false) => {}
         Err(error) => {
             eprintln!("{error}");
@@ -714,9 +775,12 @@ fn main() {
         eprintln!("{error}");
         std::process::exit(1);
     }
+    // Before the runtime starts, so its threads and every child inherit it.
+    fd_limit::raise_at_startup();
     #[cfg(all(feature = "jemalloc-prof", not(target_os = "windows")))]
     jemalloc_prof::spawn_dump_thread();
     run_application();
+    std::process::ExitCode::SUCCESS
 }
 
 #[tokio::main]
@@ -924,6 +988,9 @@ async fn run_application() {
         }
     }
     install_panic_logging_hook();
+    if let Some(outcome) = fd_limit::startup_outcome() {
+        outcome.log();
+    }
     if let Some(value) = invalid_log_format {
         tracing::warn!(
             value,
@@ -1275,6 +1342,7 @@ async fn run_application() {
     // for them to end (or be killed) before the runtime is dropped, which
     // would otherwise leave them running unattended.
     if let Some(app) = script_shutdown.get() {
+        app.stop_transcoding_for_shutdown().await;
         app.shutdown_scripts().await;
     }
     drain_indexer_accounting_on_shutdown(&indexer_accounting_shutdown).await;
@@ -1417,8 +1485,7 @@ async fn bootstrap_application(
         .bootstrap_encryption()
         .await
         .map_err(|e| {
-            let credential_context = desktop_credential_namespace(&data_dir).map_or_else(
-                String::new,
+            let credential_context = desktop_credential_namespace(&data_dir).map_or_default(
                 |namespace| format!("; Windows Credential Manager namespace: {namespace}"),
             );
             format!(
@@ -1614,6 +1681,13 @@ async fn bootstrap_application(
             url::Url::parse(scryer_application::SRRDB_API_BASE_URL)
                 .expect("srrdb API base URL is a constant and must parse"),
         ));
+    // Wired unconditionally; the admin setting (default off) is what decides
+    // whether an import ever asks it anything.
+    let disc_db_lookup: Arc<dyn scryer_application::DiscDbLookup> =
+        Arc::new(scryer_application::TheDiscDbHttpLookup::new(
+            url::Url::parse(scryer_application::THEDISCDB_BASE_URL)
+                .expect("TheDiscDB base URL is a constant and must parse"),
+        ));
     let download_client_plugin_provider: Arc<dyn DownloadClientPluginProvider> =
         Arc::new(scryer_plugins::DynamicDownloadClientPluginProvider::new(
             scryer_plugins::build_download_client_plugin_provider_from_runtime_plugins(
@@ -1722,6 +1796,9 @@ async fn bootstrap_application(
     .with_caps_resolution(indexer_caps_cache.clone(), indexer_caps_refresher.clone());
 
     let indexer_client = Arc::new(indexer_client);
+    let _prowlarr_recovery_checks = indexer_client
+        .clone()
+        .spawn_prowlarr_recovery_checks(std::time::Duration::from_secs(60), shutdown_token.clone());
     let title_images_for_route: Arc<dyn TitleImageRepository> = datastore.title_images();
     let image_proxy_runtime = Arc::new(ImageProxyRuntime::new(
         datastore.image_proxy(),
@@ -1803,7 +1880,7 @@ async fn bootstrap_application(
                     );
                     tokio::select! {
                         _ = metadata_shutdown.cancelled() => return,
-                        _ = tokio::time::sleep(std::time::Duration::from_secs(15 * 60)) => {},
+                        _ = tokio::time::sleep(std::time::Duration::from_mins(15)) => {},
                     }
                 }
             }
@@ -1848,13 +1925,28 @@ async fn bootstrap_application(
                 uuid::Uuid::new_v4().to_string()
             }
         };
+    // The port transcode workers dial: built before the services, which end
+    // a revoked worker's connections through it, and started once the use
+    // cases exist. Jobs upload their pieces into its scratch folder.
+    let transcode_link = Arc::new(
+        scryer_interface_transcode_link::TranscodeLink::new()
+            .with_scratch(datastore.transcode_scratch_dir()),
+    );
+    let transcoding_disabled = transcoding_disabled_from_env();
     let services = datastore
         .app_services_builder(indexer_client, download_client)
+        .with_transcode_worker_connections(transcode_link.clone())
+        // "Transcode on this machine" starts this executable as its worker.
+        .with_transcode_worker_executable(transcode_worker_executable())
+        .with_transcode_assembler(Arc::new(
+            scryer_interface_transcode_link::MatroskaJoinAssembler,
+        ))
         .with_runtime_environment(
             compiled_binary_lane(),
             data_dir.clone(),
             scryer_plugins::detect_plugin_runtime_capabilities(),
         )
+        .with_transcoding_disabled_by_environment(transcoding_disabled)
         .with_download_client_category_snapshot_store(download_client_category_snapshot_store)
         .with_smg_registration_secret(
             SMG_REGISTRATION_SECRET
@@ -1899,6 +1991,7 @@ async fn bootstrap_application(
         .with_subtitle_plugin_provider(subtitle_plugin_provider)
         .with_archive_extractor_plugin_provider(archive_extractor_plugin_provider)
         .with_srrdb_filename_lookup(srrdb_filename_lookup)
+        .with_disc_db_lookup(disc_db_lookup)
         .with_notification_provider(Arc::new(notif_provider))
         .with_list_plugin_provider(Arc::new(scryer_plugins::DynamicListPluginProvider::new(
             scryer_plugins::build_list_plugin_provider_from_runtime_plugins(
@@ -1908,6 +2001,11 @@ async fn bootstrap_application(
         )))
         .with_plugin_descriptor_loader(Arc::new(scryer_plugins::WasmPluginDescriptorLoader))
         .with_tracked_download_handle(TrackedDownloadHandle::new(tracked_download_tx))
+        .with_poster_overlays(build_poster_overlays(
+            datastore.datastore(),
+            datastore.media_server_connections(),
+            &data_dir,
+        ))
         .build();
 
     let public_url_policy = scryer_application::public_url::PublicUrlPolicy::new(
@@ -1948,6 +2046,17 @@ async fn bootstrap_application(
             _ = worker_shutdown.cancelled() => {},
         }
     });
+    {
+        // A stop asked for marks the transcode work Scryer runs itself as
+        // stopped cleanly, so the next start resumes it rather than failing
+        // it as work that took the process down.
+        let transcode_shutdown = shutdown_token.clone();
+        let transcode_app = app_use_case.clone();
+        tokio::spawn(async move {
+            transcode_shutdown.cancelled().await;
+            transcode_app.stop_transcoding_for_shutdown().await;
+        });
+    }
     let _ = script_shutdown.set(app_use_case.clone());
     {
         use scryer_application::public_url::{ConfigValueSource, InstanceAddressing};
@@ -1995,6 +2104,8 @@ async fn bootstrap_application(
     {
         let source_repository = app_use_case.image_proxy_repository();
         let source_flush_shutdown = restore_workers.shutdown_workers.child_token();
+        let services = app_use_case.service_tracker();
+        services.register(scryer_application::ServiceKey::ImageCache);
         restore_workers.spawn_worker(async move {
             let mut interval = tokio::time::interval(std::time::Duration::from_secs(30));
             interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
@@ -2010,31 +2121,93 @@ async fn bootstrap_application(
                     _ = interval.tick() => {
                         if let Err(error) = source_repository.flush_image_proxy_sources().await {
                             tracing::warn!(error = %error, "periodic image proxy source flush failed");
+                            services.failing(
+                                scryer_application::ServiceKey::ImageCache,
+                                &error.to_string(),
+                                None,
+                            );
                         }
                     }
                 }
             }
         });
     }
+    // While the host turned transcoding off, nothing of it starts: no release
+    // lookup, no worker link and no auto-update, and nothing is dispatched.
+    if !transcoding_disabled {
+        // The newest transcode worker release, looked up only while a worker
+        // is registered and at most once per freshness period. Lists read the
+        // kept answer and never look it up themselves.
+        let release_app = app_use_case.clone();
+        let release_shutdown = restore_workers.shutdown_workers.child_token();
+        restore_workers.spawn_worker(async move {
+            let mut interval = tokio::time::interval(std::time::Duration::from_mins(30));
+            interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+            loop {
+                tokio::select! {
+                    _ = release_shutdown.cancelled() => break,
+                    _ = interval.tick() => release_app.refresh_transcode_worker_release().await,
+                }
+            }
+        });
+    }
+    if !transcoding_disabled {
+        start_transcode_link(&transcode_link, &app_use_case, &restore_workers).await;
+    }
+    // The installed managed ffmpeg, from the settings alone; a binary that is
+    // gone shows as a failed probe.
+    if let Err(error) = app_use_case.load_managed_ffmpeg().await {
+        tracing::warn!(error = %error, "could not load the installed managed ffmpeg");
+    }
+    if !transcoding_disabled {
+        // Auto-update of the managed ffmpeg. While it is off or nothing is
+        // installed a pass makes no request and writes nothing; while it is
+        // on the newest release is looked up at most once per freshness
+        // period.
+        let update_app = app_use_case.clone();
+        let update_shutdown = restore_workers.shutdown_workers.child_token();
+        restore_workers.spawn_worker(async move {
+            let mut interval = tokio::time::interval(std::time::Duration::from_mins(30));
+            interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+            // Shutdown cuts a running update short; its staging files go with
+            // it, and the installed binary stays.
+            loop {
+                tokio::select! {
+                    _ = update_shutdown.cancelled() => break,
+                    _ = async {
+                        interval.tick().await;
+                        update_app.managed_ffmpeg_auto_update_pass().await;
+                    } => {}
+                }
+            }
+        });
+    }
+    image_proxy_runtime.set_title_artwork_gone_reporter(app_use_case.title_artwork_gone_reporter());
     {
         let runtime = image_proxy_runtime.clone();
         let maintenance_app = app_use_case.clone();
         let maintenance_shutdown = restore_workers.shutdown_workers.child_token();
         restore_workers.spawn_worker(async move {
+            let services = maintenance_app.service_tracker();
+            let key = scryer_application::ServiceKey::ImageCache;
             // The boot pass runs here rather than ahead of serving; requests
             // for cached images wait on the cache lock while it runs.
+            services.busy(key);
             run_image_cache_maintenance(&maintenance_app, runtime.clone(), &maintenance_shutdown)
                 .await;
-            let mut interval = tokio::time::interval(std::time::Duration::from_secs(6 * 60 * 60));
+            services.finished(key, None);
+            let mut interval = tokio::time::interval(std::time::Duration::from_hours(6));
             interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
             interval.tick().await;
             loop {
                 tokio::select! {
                     _ = maintenance_shutdown.cancelled() => break,
                     _ = interval.tick() => {
+                        services.busy(key);
                         run_image_cache_maintenance(
                             &maintenance_app, runtime.clone(), &maintenance_shutdown,
                         ).await;
+                        services.finished(key, None);
                     }
                 }
             }
@@ -2126,7 +2299,7 @@ async fn bootstrap_application(
             .install_failure_restart(move || controller.schedule_restart());
     }
 
-    let mut location_reservations_readable = true;
+    let mut run_reservations_readable = true;
     let mut upgrade_reconcile_exclusions = match app_use_case
         .finalize_application_upgrade_journal_with_boot_time(application_upgrade_boot_time())
         .await
@@ -2148,7 +2321,17 @@ async fn bootstrap_application(
         Ok(reserved) => upgrade_reconcile_exclusions.extend(reserved),
         Err(error) => {
             tracing::warn!(error = %error, "could not read the interrupted location operations to spare their runs; preserved interrupted jobs for the next restart");
-            location_reservations_readable = false;
+            run_reservations_readable = false;
+        }
+    }
+
+    // A started transcode job keeps its run across the restart: the queue
+    // takes it back when it loads, so the reconciler must spare it.
+    match app_use_case.open_transcode_job_run_ids().await {
+        Ok(runs) => upgrade_reconcile_exclusions.extend(runs),
+        Err(error) => {
+            tracing::warn!(error = %error, "could not read the open transcode jobs to spare their runs; preserved interrupted jobs for the next restart");
+            run_reservations_readable = false;
         }
     }
 
@@ -2161,7 +2344,7 @@ async fn bootstrap_application(
     // Durable lifecycle search intents resume with their original job ids.
     // Keep those reservations out of generic interrupted-job reconciliation.
     match app_use_case.resume_interrupted_lifecycle_searches().await {
-        Ok(recovered) if location_reservations_readable => {
+        Ok(recovered) if run_reservations_readable => {
             upgrade_reconcile_exclusions.extend(recovered);
             // Other abandoned jobs cannot be resumed; close them before pollers start.
             if let Err(e) = app_use_case
@@ -2171,7 +2354,7 @@ async fn bootstrap_application(
                 tracing::warn!(error = %e, "failed to reconcile interrupted job runs on startup");
             }
         }
-        // Either the location reservations could not be read, or the
+        // Either the location or transcode reservations could not be read, or the
         // lifecycle-search reservation failed. Keep recovery evidence: an
         // optional recovery pass must not prevent the rest of the application
         // from starting, and reconciling against a partial exclusion list
@@ -2180,6 +2363,20 @@ async fn bootstrap_application(
         Err(error) => {
             tracing::warn!(error = %error, "could not reserve lifecycle searches; preserved interrupted jobs for the next restart");
         }
+    }
+    {
+        // While the host turned transcoding off it only reads the open jobs
+        // once, to show them, and ends.
+        // Started after the reconciler, so a run the first pass starts is
+        // never taken for one the previous process left. Waits on its wake,
+        // so it does nothing while no job is open.
+        let dispatch_app = app_use_case.clone();
+        let dispatch_shutdown = restore_workers.shutdown_workers.child_token();
+        restore_workers.spawn_worker(async move {
+            dispatch_app
+                .run_transcode_dispatcher(dispatch_shutdown)
+                .await;
+        });
     }
 
     if let Err(e) = app_use_case.reconcile_default_library_roots().await {
@@ -2480,9 +2677,14 @@ async fn bootstrap_application(
     ));
     restore_workers.spawn_worker(runtime_health::start_runtime_health_monitor(
         datastore.datastore(),
+        app_use_case.service_tracker(),
         restore_workers.shutdown_workers.child_token(),
     ));
     restore_workers.spawn_worker(start_notification_dispatcher(
+        app_use_case.clone(),
+        restore_workers.shutdown_workers.child_token(),
+    ));
+    restore_workers.spawn_worker(start_poster_overlay_worker(
         app_use_case.clone(),
         restore_workers.shutdown_workers.child_token(),
     ));
@@ -2490,6 +2692,24 @@ async fn bootstrap_application(
         app_use_case.clone(),
         restore_workers.shutdown_workers.child_token(),
     ));
+    restore_workers.spawn_worker(
+        scryer_application::subtitles::missing::start_subtitle_missing_worker(
+            app_use_case.clone(),
+            restore_workers.shutdown_workers.child_token(),
+        ),
+    );
+    restore_workers.spawn_worker(
+        scryer_application::subtitles::generation_auto::start_subtitle_ocr_worker(
+            app_use_case.clone(),
+            restore_workers.shutdown_workers.child_token(),
+        ),
+    );
+    restore_workers.spawn_worker(
+        scryer_application::subtitles::generation_auto::start_subtitle_ocr_backlog_scheduler(
+            app_use_case.clone(),
+            restore_workers.shutdown_workers.child_token(),
+        ),
+    );
     restore_workers.spawn_worker(start_background_auto_backup_scheduler(
         app_use_case.clone(),
         restore_workers.shutdown_workers.child_token(),
@@ -2518,6 +2738,18 @@ async fn bootstrap_application(
         async move {
             tokio::select! {
                 () = scryer_application::sweep_archive_workspaces_at_startup(&app) => {}
+                () = shutdown.cancelled() => {}
+            }
+        }
+    });
+    restore_workers.spawn_worker({
+        // Scene numbering and known release groups: one check after start,
+        // then about once a day.
+        let app = app_use_case.clone();
+        let shutdown = restore_workers.shutdown_workers.child_token();
+        async move {
+            tokio::select! {
+                () = scryer_application::reference_bundle::run_reference_bundle_refresh(&app) => {}
                 () = shutdown.cancelled() => {}
             }
         }
@@ -2604,6 +2836,10 @@ async fn bootstrap_application(
         base_path: base_path.clone(),
         auth_runtime: auth_runtime.clone(),
     };
+    let oidc_route_state = OidcRouteState {
+        app: app_use_case.clone(),
+        base_path: base_path.clone(),
+    };
     let nab_key = bootstrap_settings_store
         .current_encryption_key_base64()
         .await?
@@ -2626,7 +2862,12 @@ async fn bootstrap_application(
         host: Arc::new(diagnostics_routes::DiagnosticsHost {
             process: diagnostics_process,
             log_ring_buffer: log_ring_buffer.clone(),
-            metrics: metrics_handle.clone(),
+            metrics: metrics_handle
+                .clone()
+                .map(|handle| metrics_setup::ScryerMetrics {
+                    handle,
+                    workers: app_use_case.transcode_worker_metrics(),
+                }),
             installation: application_upgrade_assessment,
             data_dir: data_dir.clone(),
             listening: bind.listening,
@@ -2655,6 +2896,7 @@ async fn bootstrap_application(
                 .with_state(authless_web_client_proof_route_state),
         )
         .merge(oauth_router(oauth_route_state))
+        .merge(oidc_router(oidc_route_state))
         .merge(arr_compat::router(auth_state.clone()))
         .merge(nab_api::router(nab_route_state))
         .route("/oauth/authorize", get(ui_fallback))
@@ -2673,7 +2915,10 @@ async fn bootstrap_application(
         )
         .route(
             "/images/media/{token}/{variant}",
-            get(image_proxy_handler).with_state(image_proxy_runtime),
+            get(media_image_route_handler).with_state(MediaImageRouteState {
+                runtime: image_proxy_runtime,
+                app: app_use_case.clone(),
+            }),
         )
         .route(
             "/api/media-server-avatars/{connection_id}/{user_id}/{image_tag}",
@@ -2690,7 +2935,10 @@ async fn bootstrap_application(
         )
         .route(
             "/images/titles/{title_id}/{kind}/{variant}",
-            get(title_image_handler).with_state(title_images_for_route),
+            get(title_image_route_handler).with_state(TitleImageRouteState {
+                images: title_images_for_route,
+                app: app_use_case.clone(),
+            }),
         )
         .route(
             "/backups/{filename}/download",
@@ -2703,6 +2951,14 @@ async fn bootstrap_application(
         ))
         .layer(CompressionLayer::new().zstd(true).br(true).gzip(true));
 
+    // Mounted after the compression layer on purpose: a player asks for byte
+    // ranges of a video, which a compressed body would not answer.
+    compressed_router = compressed_router.route(
+        transcode_comparison_routes::TRANSCODE_COMPARISON_PATH,
+        get(transcode_comparison_routes::transcode_comparison_file_handler)
+            .with_state(auth_state.clone()),
+    );
+
     // Mounted after the rate-limit and compression layers on purpose: a scraper on a fixed
     // interval must not be throttled, and the route does its own API-key check.
     if let Some(ref handle) = metrics_handle {
@@ -2710,7 +2966,10 @@ async fn bootstrap_application(
             "/metrics",
             get(metrics_setup::metrics_endpoint).with_state(metrics_setup::MetricsRouteState {
                 auth: auth_state.clone(),
-                handle: handle.clone(),
+                handle: metrics_setup::ScryerMetrics {
+                    handle: handle.clone(),
+                    workers: app_use_case.transcode_worker_metrics(),
+                },
             }),
         );
     }
@@ -2754,6 +3013,53 @@ async fn bootstrap_application(
     }
 
     Ok(app)
+}
+
+/// The image proxy route. Title posters and episode stills reach the client
+/// through it, so a title whose library has overlays enabled gets its
+/// rendered poster here, and an episode in a library with the episode switch
+/// on gets its stored master; everything else is proxied unchanged.
+#[derive(Clone)]
+struct MediaImageRouteState {
+    runtime: Arc<ImageProxyRuntime>,
+    app: AppUseCase,
+}
+
+async fn media_image_route_handler(
+    State(state): State<MediaImageRouteState>,
+    headers: HeaderMap,
+    path: AxumPath<(String, String)>,
+) -> Response {
+    let AxumPath((token, variant)) = &path;
+    // Overlays change when media does, so unlike proxied originals they are
+    // revalidated on every load: an unchanged poster costs a 304, answered
+    // from its ETag without reading the image.
+    match state
+        .app
+        .poster_overlay_image_for_media_token(token, variant, |etag| {
+            title_image_not_modified(etag, None, &headers)
+        })
+        .await
+    {
+        Ok(PosterOverlayImageRead::Answered(response)) => return response,
+        Ok(PosterOverlayImageRead::Image(image)) => {
+            return title_image_response(
+                image.bytes,
+                image.content_type,
+                &image.etag,
+                None,
+                &headers,
+            );
+        }
+        Ok(PosterOverlayImageRead::Original) => {}
+        Err(error) => {
+            tracing::warn!(
+                error = %error,
+                "failed to read poster overlay or episode master; serving the proxied image"
+            );
+        }
+    }
+    image_proxy_handler(State(state.runtime), headers, path).await
 }
 
 async fn image_proxy_handler(
@@ -2805,6 +3111,92 @@ fn image_proxy_response(headers: &HeaderMap, blob: Option<ImageProxyBlob>) -> Re
     response
 }
 
+/// Overlay engine and store. Overlays stay off, and posters are served
+/// unchanged, if the render pool cannot start.
+fn build_poster_overlays(
+    datastore: scryer_infrastructure_sql::runtime::StoreDatastore,
+    media_server_connections: Arc<dyn scryer_application::MediaServerConnectionRepository>,
+    data_dir: &std::path::Path,
+) -> Option<AppPosterOverlayServices> {
+    match OverlayEngine::with_http_fetch(data_dir) {
+        Ok(engine) => Some(
+            AppPosterOverlayServices::new(
+                Arc::new(PosterOverlayStore::new(datastore)),
+                Arc::new(engine),
+            )
+            .with_episode_masters(Arc::new(EpisodeMasterEngine::with_http_fetch(data_dir)))
+            .with_plex(
+                media_server_connections.clone(),
+                Arc::new(
+                    scryer_infrastructure_identity::media_server_posters::HttpPlexPosterClient::new(
+                    ),
+                ),
+            )
+            .with_jellyfin(
+                media_server_connections,
+                Arc::new(
+                    scryer_infrastructure_identity::jellyfin_posters::HttpJellyfinPosterClient::new(
+                    ),
+                ),
+            ),
+        ),
+        Err(error) => {
+            tracing::warn!(%error, "poster overlays are unavailable");
+            None
+        }
+    }
+}
+
+/// Poster overlays and the stored images share one route: a title whose
+/// library has overlays enabled gets its rendered poster, everything else
+/// falls through to the stored image unchanged.
+#[derive(Clone)]
+struct TitleImageRouteState {
+    images: Arc<dyn TitleImageRepository>,
+    app: AppUseCase,
+}
+
+async fn title_image_route_handler(
+    State(state): State<TitleImageRouteState>,
+    query: Query<std::collections::HashMap<String, String>>,
+    headers: HeaderMap,
+    path: AxumPath<(String, String, String)>,
+) -> Response {
+    let AxumPath((title_id, kind, variant)) = &path;
+    if TitleImageKind::parse(kind) == Some(TitleImageKind::Poster) {
+        let version = query.get("v").map(String::as_str);
+        // A revalidation of the current overlay is answered from its ETag,
+        // without reading the image.
+        match state
+            .app
+            .poster_overlay_image(title_id, variant, |etag| {
+                title_image_not_modified(etag, version, &headers)
+            })
+            .await
+        {
+            Ok(PosterOverlayImageRead::Answered(response)) => return response,
+            Ok(PosterOverlayImageRead::Image(image)) => {
+                return title_image_response(
+                    image.bytes,
+                    image.content_type,
+                    &image.etag,
+                    version,
+                    &headers,
+                );
+            }
+            Ok(PosterOverlayImageRead::Original) => {}
+            Err(error) => {
+                tracing::warn!(
+                    error = %error,
+                    title_id = %title_id,
+                    "failed to read poster overlay; serving the stored poster"
+                );
+            }
+        }
+    }
+    title_image_handler(State(state.images), query, headers, path).await
+}
+
 async fn title_image_handler(
     State(repository): State<Arc<dyn TitleImageRepository>>,
     Query(query): Query<std::collections::HashMap<String, String>>,
@@ -2833,27 +3225,33 @@ async fn title_image_handler(
         }
     };
 
-    let etag = title_image_digest_value(&blob.etag).to_string();
-    let quoted_etag = format!("\"{etag}\"");
-    let cache_control = title_image_cache_control(&etag, query.get("v").map(String::as_str));
-    if headers
-        .get(header::IF_NONE_MATCH)
-        .and_then(|value| value.to_str().ok())
-        .is_some_and(|value| if_none_match_matches(value, &quoted_etag, &etag))
-    {
-        let mut response = StatusCode::NOT_MODIFIED.into_response();
-        let headers = response.headers_mut();
-        if let Ok(value) = HeaderValue::from_str(&quoted_etag) {
-            headers.insert(header::ETAG, value);
-        }
-        headers.insert(header::CACHE_CONTROL, cache_control);
+    title_image_response(
+        blob.bytes,
+        &blob.content_type,
+        &blob.etag,
+        query.get("v").map(String::as_str),
+        &headers,
+    )
+}
+
+pub(crate) fn title_image_response(
+    bytes: Vec<u8>,
+    content_type: &str,
+    raw_etag: &str,
+    query_version: Option<&str>,
+    request_headers: &HeaderMap,
+) -> Response {
+    if let Some(response) = title_image_not_modified(raw_etag, query_version, request_headers) {
         return response;
     }
+    let etag = title_image_digest_value(raw_etag).to_string();
+    let quoted_etag = format!("\"{etag}\"");
+    let cache_control = title_image_cache_control(&etag, query_version);
 
-    let body_len = blob.bytes.len();
-    let mut response = blob.bytes.into_response();
+    let body_len = bytes.len();
+    let mut response = bytes.into_response();
     let headers = response.headers_mut();
-    if let Ok(value) = HeaderValue::from_str(&blob.content_type) {
+    if let Ok(value) = HeaderValue::from_str(content_type) {
         headers.insert(header::CONTENT_TYPE, value);
     }
     if let Ok(value) = HeaderValue::from_str(&body_len.to_string()) {
@@ -2864,6 +3262,33 @@ async fn title_image_handler(
     }
     headers.insert(header::CACHE_CONTROL, cache_control);
     response
+}
+
+/// The 304 for a request whose If-None-Match names this image's ETag.
+pub(crate) fn title_image_not_modified(
+    raw_etag: &str,
+    query_version: Option<&str>,
+    request_headers: &HeaderMap,
+) -> Option<Response> {
+    let etag = title_image_digest_value(raw_etag);
+    let quoted_etag = format!("\"{etag}\"");
+    if !request_headers
+        .get(header::IF_NONE_MATCH)
+        .and_then(|value| value.to_str().ok())
+        .is_some_and(|value| if_none_match_matches(value, &quoted_etag, etag))
+    {
+        return None;
+    }
+    let mut response = StatusCode::NOT_MODIFIED.into_response();
+    let headers = response.headers_mut();
+    if let Ok(value) = HeaderValue::from_str(&quoted_etag) {
+        headers.insert(header::ETAG, value);
+    }
+    headers.insert(
+        header::CACHE_CONTROL,
+        title_image_cache_control(etag, query_version),
+    );
+    Some(response)
 }
 
 fn title_image_cache_control(etag: &str, query_version: Option<&str>) -> HeaderValue {
@@ -3443,6 +3868,55 @@ fn hex_bytes(bytes: &[u8]) -> String {
         let _ = write!(&mut encoded, "{byte:02x}");
     }
     encoded
+}
+
+/// Whether the host turned transcoding off with
+/// `SCRYER_DISABLE_TRANSCODING`, read once at startup. Logs the outcome when
+/// transcoding is off.
+fn transcoding_disabled_from_env() -> bool {
+    let env = scryer_application::transcoding::availability::DISABLE_TRANSCODING_ENV;
+    let raw = normalize_env_option(env);
+    let resolved = resolve_transcoding_disabled(raw.as_deref());
+    if resolved.unrecognised {
+        tracing::warn!(
+            value = raw.as_deref().unwrap_or_default(),
+            "{env} is neither true nor false; transcoding is turned off"
+        );
+    }
+    if resolved.disabled {
+        tracing::info!(
+            "transcoding is turned off by {env}; no transcoding work runs and nothing in Scryer turns it back on"
+        );
+    }
+    resolved.disabled
+}
+
+/// How a `SCRYER_DISABLE_TRANSCODING` value reads.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct TranscodingSwitch {
+    disabled: bool,
+    /// The value was neither true nor false; it turns transcoding off.
+    unrecognised: bool,
+}
+
+/// Unset, empty or false leaves transcoding on; true turns it off, and so
+/// does any other value, with a warning.
+fn resolve_transcoding_disabled(raw: Option<&str>) -> TranscodingSwitch {
+    let raw = raw.map(str::trim).filter(|raw| !raw.is_empty());
+    match raw.map(parse_env_bool_value) {
+        None | Some(Some(false)) => TranscodingSwitch {
+            disabled: false,
+            unrecognised: false,
+        },
+        Some(Some(true)) => TranscodingSwitch {
+            disabled: true,
+            unrecognised: false,
+        },
+        Some(None) => TranscodingSwitch {
+            disabled: true,
+            unrecognised: true,
+        },
+    }
 }
 
 fn parse_env_bool_value(raw: &str) -> Option<bool> {
@@ -4177,6 +4651,37 @@ mod tests {
         );
     }
 
+    #[test]
+    fn disable_transcoding_reads_false_values_as_on_and_anything_else_as_off() {
+        use super::{TranscodingSwitch, resolve_transcoding_disabled};
+        let on = TranscodingSwitch {
+            disabled: false,
+            unrecognised: false,
+        };
+        let off = TranscodingSwitch {
+            disabled: true,
+            unrecognised: false,
+        };
+        let off_with_warning = TranscodingSwitch {
+            disabled: true,
+            unrecognised: true,
+        };
+        assert_eq!(resolve_transcoding_disabled(None), on);
+        for raw in ["", "   ", "0", "false", "FALSE", "no", "off", " n "] {
+            assert_eq!(resolve_transcoding_disabled(Some(raw)), on, "{raw:?}");
+        }
+        for raw in ["1", "true", "True", "yes", "on", " y "] {
+            assert_eq!(resolve_transcoding_disabled(Some(raw)), off, "{raw:?}");
+        }
+        for raw in ["disabled", "2", "maybe", "tru"] {
+            assert_eq!(
+                resolve_transcoding_disabled(Some(raw)),
+                off_with_warning,
+                "{raw:?}"
+            );
+        }
+    }
+
     use super::{
         ALLOW_UNAUTHENTICATED_PUBLIC_ACCESS_ENV, AuthModeConfig, ImageProxyBlob, LogFormat,
         RECOVERY_ADMIN_PASSWORD_ENV, ResolvedLogFileConfig, SelfRestartController,
@@ -4186,9 +4691,11 @@ mod tests {
         resolve_auth_mode, resolve_development_mode, resolve_log_file_config, resolve_log_format,
         resolve_wasmtime_cache_dir, restart_spec_from_parts,
         should_warn_about_public_authless_release_bind, title_image_handler,
-        validate_authless_runtime_config, validate_unauthenticated_public_access_allowlist_config,
+        title_image_not_modified, title_image_response, validate_authless_runtime_config,
+        validate_unauthenticated_public_access_allowlist_config,
     };
     use chrono::Utc;
+    use std::assert_matches;
     use std::ffi::OsString;
     use std::io;
     use std::path::PathBuf;
@@ -4317,7 +4824,7 @@ mod tests {
         for expected in 1..=2 {
             let (finished, completion) = std::sync::mpsc::channel();
             controller.schedule_restart_with_failure(move || finished.send(()).unwrap());
-            completion.recv_timeout(Duration::from_secs(60)).unwrap();
+            completion.recv_timeout(Duration::from_mins(1)).unwrap();
             assert_eq!(attempts.load(Ordering::SeqCst), expected);
             assert!(!controller.inner.scheduled.load(Ordering::SeqCst));
         }
@@ -4351,7 +4858,7 @@ mod tests {
         tokio::pin!(changed);
         changed.as_mut().enable();
         controller.handle(restore.clone()).schedule_restart();
-        tokio::time::timeout(Duration::from_secs(60), changed)
+        tokio::time::timeout(Duration::from_mins(1), changed)
             .await
             .unwrap();
         let status = restore.snapshot().unwrap();
@@ -4680,8 +5187,8 @@ mod tests {
             _title_id: &str,
             _result: TitleImageSourceResult,
             _event: Option<scryer_domain::NewDomainEvent>,
-        ) -> AppResult<Option<scryer_domain::DomainEvent>> {
-            Ok(None)
+        ) -> AppResult<scryer_application::TitleImageUpsert> {
+            Ok(scryer_application::TitleImageUpsert::stored(None))
         }
 
         async fn get_title_image_blob(
@@ -4691,6 +5198,16 @@ mod tests {
             _variant_key: &str,
         ) -> AppResult<Option<TitleImageBlob>> {
             Ok(self.blob.clone())
+        }
+
+        async fn get_title_image_blob_for_source(
+            &self,
+            title_id: &str,
+            kind: TitleImageKind,
+            variant_key: &str,
+            _source_url: &str,
+        ) -> AppResult<Option<TitleImageBlob>> {
+            self.get_title_image_blob(title_id, kind, variant_key).await
         }
     }
 
@@ -5333,6 +5850,47 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn title_image_route_ignores_a_countdown_parameter() {
+        let repo: Arc<dyn TitleImageRepository> = Arc::new(MockTitleImageRepository {
+            blob: Some(TitleImageBlob {
+                content_type: "image/avif".to_string(),
+                etag: "blake3:abc123def4567890abc123def4567890".to_string(),
+                bytes: vec![1, 2, 3, 4],
+            }),
+        });
+        let app = Router::new().route(
+            "/images/titles/{title_id}/{kind}/{variant}",
+            get(title_image_handler).with_state(repo),
+        );
+
+        let mut answers = Vec::new();
+        for uri in [
+            "/images/titles/title-1/poster/w500?v=abc123def4567890",
+            "/images/titles/title-1/poster/w500?v=abc123def4567890&countdown=2031-01-01",
+        ] {
+            let response = app
+                .clone()
+                .oneshot(
+                    Request::builder()
+                        .uri(uri)
+                        .body(Body::empty())
+                        .expect("request"),
+                )
+                .await
+                .expect("response");
+            let status = response.status();
+            let headers = response.headers().clone();
+            let body = to_bytes(response.into_body(), usize::MAX)
+                .await
+                .expect("read title image response");
+            answers.push((status, headers, body));
+        }
+        assert_eq!(answers[0].0, StatusCode::OK);
+        assert_eq!(answers[0].2.as_ref(), &[1, 2, 3, 4]);
+        assert_eq!(answers[0], answers[1], "the stored image, as without it");
+    }
+
+    #[tokio::test]
     async fn title_image_route_returns_not_found_for_missing_images() {
         let repo: Arc<dyn TitleImageRepository> = Arc::new(MockTitleImageRepository::default());
         let app = Router::new().route(
@@ -5408,6 +5966,39 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn an_overlay_revalidation_answers_as_the_full_read_does() {
+        let hash = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+        let etag = format!("overlay:{hash}");
+        let versioned = &hash[..16];
+        for (if_none_match, query_version) in [
+            (Some(format!("\"{hash}\"")), Some(versioned)),
+            (Some(format!("\"{hash}\"")), None),
+            (Some(format!("W/\"{hash}\", \"other\"")), Some("stale")),
+            (Some("*".to_string()), None),
+            (Some("\"other\"".to_string()), Some(versioned)),
+            (None, Some(versioned)),
+        ] {
+            let mut headers = HeaderMap::new();
+            if let Some(value) = &if_none_match {
+                headers.insert(header::IF_NONE_MATCH, HeaderValue::from_str(value).unwrap());
+            }
+            let full =
+                title_image_response(vec![1, 2, 3], "image/avif", &etag, query_version, &headers);
+            match title_image_not_modified(&etag, query_version, &headers) {
+                Some(early) => {
+                    assert_eq!(early.status(), StatusCode::NOT_MODIFIED);
+                    assert_eq!(early.status(), full.status(), "{if_none_match:?}");
+                    assert_eq!(early.headers(), full.headers(), "{if_none_match:?}");
+                    let early_body = to_bytes(early.into_body(), usize::MAX).await.unwrap();
+                    let full_body = to_bytes(full.into_body(), usize::MAX).await.unwrap();
+                    assert_eq!(early_body, full_body);
+                }
+                None => assert_eq!(full.status(), StatusCode::OK, "{if_none_match:?}"),
+            }
+        }
+    }
+
+    #[tokio::test]
     async fn title_image_route_serves_under_prefixed_base_path() {
         let repo: Arc<dyn TitleImageRepository> = Arc::new(MockTitleImageRepository {
             blob: Some(TitleImageBlob {
@@ -5474,10 +6065,10 @@ mod tests {
             }
         );
         let localhost = url::Url::parse("http://localhost:8080").unwrap();
-        assert!(matches!(
+        assert_matches!(
             select_webauthn_relying_party(None, None, Some(&localhost)),
             Selection::PublicUrl { rp_id, .. } if rp_id == "localhost"
-        ));
+        );
         // No URL and no variables, or a URL that cannot carry a passkey
         // (insecure domain or IP literal), leaves passkeys disabled.
         assert_eq!(

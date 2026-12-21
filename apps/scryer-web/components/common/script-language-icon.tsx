@@ -1,7 +1,8 @@
+import { publicAssetUrl } from "@/lib/runtime-config";
 import type { ScriptLanguageValue } from "@/lib/types/scripts";
 
 const languageLogo = (file: string) =>
-  `${import.meta.env.BASE_URL}script-languages/${file}`;
+  publicAssetUrl(`script-languages/${file}`);
 
 const SCRIPT_LANGUAGE_LOGOS: Partial<Record<ScriptLanguageValue, string>> = {
   PYTHON: languageLogo("python.svg"),

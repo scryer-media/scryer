@@ -1,4 +1,5 @@
 use super::*;
+use std::assert_matches;
 use wiremock::matchers::{body_partial_json, method};
 use wiremock::{Mock, MockServer, ResponseTemplate};
 
@@ -737,10 +738,10 @@ async fn observation_and_cleanup_lookup_each_read_history_once() {
         )
         .await
         .unwrap();
-    assert!(matches!(
+    assert_matches!(
         observed,
         scryer_application::DownloadClientObservation::Present(_)
-    ));
+    );
     let payload = client
         .get_cleanup_payload_for_source("client", "nzbget", "42")
         .await

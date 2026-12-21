@@ -4,6 +4,7 @@
 
 use super::*;
 use crate::place::{Doubt, LinkAfter, LinkProof, LinkProven};
+use std::assert_matches;
 
 const SOURCE: &str = "/srv/fixture-media/incoming/sample.mkv";
 const DEST: &str = "/srv/fixture-media/Fixture Show/sample.mkv";
@@ -43,9 +44,10 @@ fn prove(
     fallback: Fallback,
     seen: &RawStat,
     proof: LinkProof,
+    depth: Depth,
 ) -> Result<Placed, Box<PlaceRefusal>> {
     let seen = Mark::of_stat(seen);
-    disk.place_proven_blocking(&p(SOURCE), &p(DEST), linking(fallback), &seen, proof)
+    disk.place_proven_blocking(&p(SOURCE), &p(DEST), linking(fallback), &seen, proof, depth)
         .map_err(Box::new)
 }
 
@@ -58,6 +60,7 @@ fn a_link_whose_new_name_is_the_file_seen_is_proven() {
         Fallback::None,
         &numbered(7, 17),
         LinkProof::NameAndLength,
+        Depth::Quick,
     )
     .expect("proven");
     assert_eq!(placed.done, Done::HardLinked);
@@ -84,19 +87,27 @@ fn a_link_whose_new_name_is_the_file_seen_is_proven() {
         );
         backend.holds(SOURCE, b"seventeen bytes..");
         backend.holds(DEST, b"seventeen bytes..");
-        let placed = prove(&disk, Fallback::None, &seen, LinkProof::NameAndLength).expect("proven");
+        let placed = prove(
+            &disk,
+            Fallback::None,
+            &seen,
+            LinkProof::NameAndLength,
+            Depth::Quick,
+        )
+        .expect("proven");
         assert_eq!(placed.done, Done::HardLinked);
         assert_eq!(placed.proven_by, Some(LinkProven::Content));
         assert_eq!(backend.paths_of("open"), [p(SOURCE), p(DEST)]);
         assert_eq!(backend.calls_of("remove_file"), 0);
     }
 
-    // Where one read has a number and the other none, the volume numbers its
-    // files and nothing proves: the content is not asked, and the name this
-    // call made is removed.
+    // Where one read has a number and the other none, or the numbers moved,
+    // the numbers say nothing, not even that the name is another file: the
+    // content proves, and the name this call made stays.
     for (linked, seen) in [
         (numbered(7, 17), unnumbered(17, 0)),
         (unnumbered(17, 0), numbered(7, 17)),
+        (numbered(8, 17), numbered(7, 17)),
     ] {
         let (disk, backend) = scripted();
         backend.stat_is(
@@ -108,16 +119,18 @@ fn a_link_whose_new_name_is_the_file_seen_is_proven() {
         );
         backend.holds(SOURCE, b"seventeen bytes..");
         backend.holds(DEST, b"seventeen bytes..");
-        let refusal =
-            prove(&disk, Fallback::None, &seen, LinkProof::NameAndLength).expect_err("unproven");
-        assert_eq!(
-            refusal.refused,
-            Refused::CannotLink(CannotLink::Unverifiable)
-        );
-        let doubt = &refusal.unproven.as_ref().expect("says why").doubt;
-        assert!(matches!(doubt, Doubt::OtherFile { .. }), "{doubt:?}");
-        assert_eq!(backend.calls_of("open"), 0, "no content is read");
-        assert_eq!(backend.paths_of("remove_file"), [p(DEST)]);
+        let placed = prove(
+            &disk,
+            Fallback::None,
+            &seen,
+            LinkProof::NameAndLength,
+            Depth::Quick,
+        )
+        .expect("proven");
+        assert_eq!(placed.done, Done::HardLinked);
+        assert_eq!(placed.proven_by, Some(LinkProven::Content));
+        assert_eq!(backend.paths_of("open"), [p(SOURCE), p(DEST)]);
+        assert_eq!(backend.calls_of("remove_file"), 0);
     }
 }
 
@@ -141,6 +154,7 @@ fn a_stored_or_volume_only_mark_never_proves_a_link() {
                     linking(Fallback::None),
                     &seen,
                     LinkProof::Name,
+                    Depth::Quick,
                 )
                 .expect_err("never proven");
             assert_eq!(
@@ -149,7 +163,7 @@ fn a_stored_or_volume_only_mark_never_proves_a_link() {
                 "{seen:?}"
             );
             let doubt = &refusal.unproven.as_ref().expect("says why").doubt;
-            assert!(matches!(doubt, Doubt::OtherFile { .. }), "{doubt:?}");
+            assert_matches!(doubt, Doubt::OtherFile { .. }, "{doubt:?}");
             assert_eq!(backend.calls_of("open"), 0, "no content is read");
             assert_eq!(backend.paths_of("remove_file"), [p(DEST)]);
         }
@@ -166,11 +180,17 @@ fn a_link_proven_by_content_keeps_a_name_with_other_content() {
     backend.holds(SOURCE, b"seventeen bytes..");
     backend.holds(DEST, b"seventeen other..");
     for fallback in [Fallback::None, Fallback::Copy] {
-        let refusal = prove(&disk, fallback, &numbered(0, 17), LinkProof::NameAndLength)
-            .expect_err("other content");
+        let refusal = prove(
+            &disk,
+            fallback,
+            &numbered(0, 17),
+            LinkProof::NameAndLength,
+            Depth::Quick,
+        )
+        .expect_err("other content");
         assert_eq!(refusal.refused, Refused::DestinationExists);
         let unproven = refusal.unproven.as_ref().expect("says why");
-        assert!(matches!(unproven.doubt, Doubt::OtherContent { .. }));
+        assert_matches!(unproven.doubt, Doubt::OtherContent { .. });
         assert_eq!(unproven.after, LinkAfter::LeftAlone);
     }
     assert_eq!(backend.calls_of("remove_file"), 0);
@@ -179,18 +199,20 @@ fn a_link_proven_by_content_keeps_a_name_with_other_content() {
     let (disk, backend) = scripted();
     backend.stat_is(DEST, Ok(numbered(0, 17)));
     backend.holds(SOURCE, b"seventeen bytes..");
-    let refusal = prove(&disk, Fallback::None, &numbered(0, 17), LinkProof::Name)
-        .expect_err("unread content");
+    let refusal = prove(
+        &disk,
+        Fallback::None,
+        &numbered(0, 17),
+        LinkProof::Name,
+        Depth::Quick,
+    )
+    .expect_err("unread content");
     assert_eq!(
         refusal.refused,
         Refused::CannotLink(CannotLink::Unverifiable)
     );
     let unproven = refusal.unproven.as_ref().expect("says why");
-    assert!(
-        matches!(unproven.doubt, Doubt::Unread(_)),
-        "{:?}",
-        unproven.doubt
-    );
+    assert_matches!(unproven.doubt, Doubt::Unread(_), "{:?}", unproven.doubt);
     assert_eq!(unproven.after, LinkAfter::Removed);
     assert_eq!(backend.paths_of("remove_file"), [p(DEST)]);
 
@@ -198,10 +220,52 @@ fn a_link_proven_by_content_keeps_a_name_with_other_content() {
     // nothing is read.
     let (disk, backend) = scripted();
     backend.stat_is(DEST, Ok(numbered(0, 9)));
-    let refusal = prove(&disk, Fallback::None, &numbered(0, 17), LinkProof::Name)
-        .expect_err("another writer's");
+    let refusal = prove(
+        &disk,
+        Fallback::None,
+        &numbered(0, 17),
+        LinkProof::Name,
+        Depth::Quick,
+    )
+    .expect_err("another writer's");
     assert_eq!(refusal.refused, Refused::DestinationExists);
     assert_eq!(backend.calls_of("open"), 0);
+}
+
+/// Where only the content can prove a link, it is held at the operator's
+/// depth: at full depth a name that differs from the source only between
+/// the sampled head and tail is not the link and is left alone, where quick
+/// depth takes it for the link.
+#[test]
+fn a_link_proven_by_content_is_held_at_the_operators_depth() {
+    let size = 3 * crate::sample::CONTENT_SAMPLE_BYTES;
+    let source = vec![b's'; size];
+    let mut other = source.clone();
+    other[size / 2] = b'o';
+    for (depth, proven) in [(Depth::Quick, true), (Depth::Full, false)] {
+        let (disk, backend) = scripted();
+        backend.stat_is(DEST, Ok(numbered(0, size as u64)));
+        backend.holds(SOURCE, &source);
+        backend.holds(DEST, &other);
+        let placed = prove(
+            &disk,
+            Fallback::None,
+            &numbered(0, size as u64),
+            LinkProof::Name,
+            depth,
+        );
+        if proven {
+            let placed = placed.expect("quick depth reads the sampled windows only");
+            assert_eq!(placed.proven_by, Some(LinkProven::Content));
+        } else {
+            let refusal = placed.expect_err("full depth reads both whole");
+            assert_eq!(refusal.refused, Refused::DestinationExists);
+            let unproven = refusal.unproven.as_ref().expect("says why");
+            assert_matches!(unproven.doubt, Doubt::OtherContent { .. });
+            assert_eq!(unproven.after, LinkAfter::LeftAlone);
+        }
+        assert_eq!(backend.calls_of("remove_file"), 0, "{depth:?}");
+    }
 }
 
 #[test]
@@ -209,7 +273,13 @@ fn a_proof_of_the_name_alone_reads_it_once() {
     let (disk, backend) = scripted();
     // The same file at another length: only the fuller proof would look.
     backend.stat_is(DEST, Ok(numbered(7, 9)));
-    let placed = prove(&disk, Fallback::None, &numbered(7, 17), LinkProof::Name);
+    let placed = prove(
+        &disk,
+        Fallback::None,
+        &numbered(7, 17),
+        LinkProof::Name,
+        Depth::Quick,
+    );
     assert_eq!(placed.expect("proven").done, Done::HardLinked);
     assert_eq!(backend.paths_of("lstat"), [p(DEST)], "one probe");
     assert_eq!(backend.calls_of("stat"), 0);
@@ -220,19 +290,7 @@ fn a_proof_of_the_name_alone_reads_it_once() {
 fn an_unproven_link_is_removed_and_says_what_did_not_prove() {
     type Script = fn(&Scripted);
     type Check = fn(&Doubt) -> bool;
-    let cases: [(&str, Script, RawStat, Check); 5] = [
-        (
-            "another file",
-            |backend| backend.stat_is(DEST, Ok(numbered(8, 17))),
-            numbered(7, 17),
-            |doubt| matches!(doubt, Doubt::OtherFile { .. }),
-        ),
-        (
-            "zero against a number",
-            |backend| backend.stat_is(DEST, Ok(numbered(0, 17))),
-            numbered(7, 17),
-            |doubt| matches!(doubt, Doubt::OtherFile { .. }),
-        ),
+    let cases: [(&str, Script, RawStat, Check); 3] = [
         (
             "another length",
             |backend| backend.stat_is(DEST, Ok(numbered(7, 9))),
@@ -261,8 +319,14 @@ fn an_unproven_link_is_removed_and_says_what_did_not_prove() {
     for (case, script, seen, expected) in cases {
         let (disk, backend) = scripted();
         script(&backend);
-        let refusal =
-            prove(&disk, Fallback::None, &seen, LinkProof::NameAndLength).expect_err("not proven");
+        let refusal = prove(
+            &disk,
+            Fallback::None,
+            &seen,
+            LinkProof::NameAndLength,
+            Depth::Quick,
+        )
+        .expect_err("not proven");
         assert_eq!(
             refusal.refused,
             Refused::CannotLink(CannotLink::Unverifiable),
@@ -288,14 +352,66 @@ fn an_unproven_link_is_removed_and_says_what_did_not_prove() {
     }
 }
 
+/// A new name whose numbers moved from the source's, or that reads zero
+/// against a number, is not taken for another file: the content settles it.
+/// Content that could not be read leaves the link unproven, and the name the
+/// call made is removed; other content keeps the name as another writer's.
+#[test]
+fn a_link_numbered_apart_from_the_source_is_held_to_its_content() {
+    for linked in [numbered(8, 17), numbered(0, 17)] {
+        let (disk, backend) = scripted();
+        backend.stat_is(DEST, Ok(linked));
+        let refusal = prove(
+            &disk,
+            Fallback::None,
+            &numbered(7, 17),
+            LinkProof::NameAndLength,
+            Depth::Quick,
+        )
+        .expect_err("unread content");
+        assert_eq!(
+            refusal.refused,
+            Refused::CannotLink(CannotLink::Unverifiable)
+        );
+        let unproven = refusal.unproven.as_ref().expect("says why");
+        assert_matches!(unproven.doubt, Doubt::Unread(_), "{:?}", unproven.doubt);
+        assert_eq!(unproven.after, LinkAfter::Removed);
+        assert_eq!(backend.paths_of("remove_file"), [p(DEST)]);
+
+        let (disk, backend) = scripted();
+        backend.stat_is(DEST, Ok(linked));
+        backend.holds(SOURCE, b"seventeen bytes..");
+        backend.holds(DEST, b"seventeen BYTES..");
+        let refusal = prove(
+            &disk,
+            Fallback::Copy,
+            &numbered(7, 17),
+            LinkProof::NameAndLength,
+            Depth::Quick,
+        )
+        .expect_err("other content");
+        assert_eq!(refusal.refused, Refused::DestinationExists);
+        let unproven = refusal.unproven.as_ref().expect("says why");
+        assert_matches!(unproven.doubt, Doubt::OtherContent { .. });
+        assert_eq!(unproven.after, LinkAfter::LeftAlone);
+        assert_eq!(backend.calls_of("remove_file"), 0);
+    }
+}
+
 #[test]
 fn a_name_that_was_there_before_the_call_is_refused_and_never_removed() {
     let (disk, backend) = scripted();
     backend.stat_is(DEST, Ok(numbered(8, 17)));
     backend.fails("hard_link", DEST, io::ErrorKind::AlreadyExists);
     for fallback in [Fallback::None, Fallback::Copy] {
-        let refusal = prove(&disk, fallback, &numbered(7, 17), LinkProof::NameAndLength)
-            .expect_err("refused");
+        let refusal = prove(
+            &disk,
+            fallback,
+            &numbered(7, 17),
+            LinkProof::NameAndLength,
+            Depth::Quick,
+        )
+        .expect_err("refused");
         assert_eq!(refusal.refused, Refused::DestinationExists);
         assert!(refusal.unproven.is_none());
     }
@@ -319,6 +435,7 @@ fn a_link_that_was_not_made_is_never_removed() {
             Fallback::None,
             &numbered(7, 17),
             LinkProof::NameAndLength,
+            Depth::Quick,
         )
         .expect_err("refused");
         assert!(refusal.unproven.is_none(), "{kind:?}");
@@ -330,7 +447,7 @@ fn a_link_that_was_not_made_is_never_removed() {
 #[test]
 fn a_removal_that_fails_is_the_refusal_and_still_says_what_did_not_prove() {
     let (disk, backend) = scripted();
-    backend.stat_is(DEST, Ok(numbered(8, 17)));
+    backend.stat_is(DEST, Ok(numbered(7, 9)));
     backend.fails("remove_file", DEST, io::ErrorKind::PermissionDenied);
     // The copy must not run over a link that is still there.
     let refusal = prove(
@@ -338,24 +455,26 @@ fn a_removal_that_fails_is_the_refusal_and_still_says_what_did_not_prove() {
         Fallback::Copy,
         &numbered(7, 17),
         LinkProof::NameAndLength,
+        Depth::Quick,
     )
     .expect_err("the removal failed");
     assert_eq!(refusal.refused, Refused::Denied(Side::Destination));
     let unproven = refusal.unproven.as_ref().expect("says why");
     assert_eq!(unproven.after, LinkAfter::NotRemoved);
     let doubt = &unproven.doubt;
-    assert!(matches!(doubt, Doubt::OtherFile { .. }), "{doubt:?}");
+    assert_matches!(doubt, Doubt::OtherLength(_), "{doubt:?}");
     assert_eq!(backend.calls_of("open"), 0, "no copy over the link");
 
     // A name already gone was changed by something else: that is a failure.
     let (disk, backend) = scripted();
-    backend.stat_is(DEST, Ok(numbered(8, 17)));
+    backend.stat_is(DEST, Ok(numbered(7, 9)));
     backend.fails("remove_file", DEST, io::ErrorKind::NotFound);
     let refusal = prove(
         &disk,
         Fallback::None,
         &numbered(7, 17),
         LinkProof::NameAndLength,
+        Depth::Quick,
     )
     .expect_err("the name was already gone");
     assert_eq!(refusal.refused, Refused::DestinationMissing);
@@ -371,25 +490,32 @@ fn a_new_name_that_is_no_regular_file_is_left_alone() {
     for fallback in [Fallback::None, Fallback::Copy] {
         let (disk, backend) = scripted();
         backend.stat_is(DEST, Ok(dir()));
-        let refusal = prove(&disk, fallback, &numbered(7, 17), LinkProof::NameAndLength)
-            .expect_err("not the link");
+        let refusal = prove(
+            &disk,
+            fallback,
+            &numbered(7, 17),
+            LinkProof::NameAndLength,
+            Depth::Quick,
+        )
+        .expect_err("not the link");
         assert_eq!(refusal.refused, Refused::DestinationExists);
         let unproven = refusal.unproven.as_ref().expect("says why");
         assert_eq!(unproven.after, LinkAfter::LeftAlone);
-        assert!(matches!(
+        assert_matches!(
             &unproven.doubt,
             Doubt::OtherFile { linked } if linked.kind() == Some(EntryKind::Directory)
-        ));
+        );
         let removals = ["remove_file", "remove_dir", "remove_tree"];
         assert_eq!(removals.map(|verb| backend.calls_of(verb)), [0, 0, 0]);
         assert_eq!(backend.calls_of("open"), 0, "no copy over it");
     }
 }
 
-/// A regular file at the new name that is not the link is removed only when
-/// its length and modification time are the source's, which is how a true
-/// link reads where files are numbered by path. With another length or
-/// another modification time it is another writer's file and stays.
+/// A regular file at the new name that its numbers do not prove the link is
+/// removed only when its length and modification time are the source's and
+/// its content cannot settle it either, which is how a true link reads where
+/// files are numbered by path. With another length or another modification
+/// time it is another writer's file and stays, unread.
 #[test]
 fn a_regular_file_that_is_not_the_link_goes_only_with_the_sources_facts() {
     fn timed(inode: u64, len: u64, modified_secs: u64) -> RawStat {
@@ -411,16 +537,32 @@ fn a_regular_file_that_is_not_the_link_goes_only_with_the_sources_facts() {
             let (disk, backend) = scripted();
             backend.stat_is(DEST, Ok(linked));
             backend.fails("open", SOURCE, io::ErrorKind::PermissionDenied);
-            let refusal =
-                prove(&disk, fallback, &seen, LinkProof::NameAndLength).expect_err("not the link");
+            let refusal = prove(
+                &disk,
+                fallback,
+                &seen,
+                LinkProof::NameAndLength,
+                Depth::Quick,
+            )
+            .expect_err("not the link");
             let unproven = refusal.unproven.as_ref().expect("says why");
-            // A name that reads with no number against a numbered source is
-            // not the link either: no content is asked.
-            assert!(
-                matches!(unproven.doubt, Doubt::OtherFile { .. }),
-                "case {index}: {:?}",
-                unproven.doubt
-            );
+            // The source's content does not open here: a name that reads
+            // alike is unproven for that, and one that does not is kept
+            // without its content being asked.
+            match removed {
+                true => assert_matches!(
+                    unproven.doubt,
+                    Doubt::Unread(_),
+                    "case {index}: {:?}",
+                    unproven.doubt
+                ),
+                false => assert_matches!(
+                    unproven.doubt,
+                    Doubt::OtherFile { .. },
+                    "case {index}: {:?}",
+                    unproven.doubt
+                ),
+            }
             let after = match removed {
                 true => LinkAfter::Removed,
                 false => LinkAfter::LeftAlone,
@@ -442,19 +584,20 @@ fn a_regular_file_that_is_not_the_link_goes_only_with_the_sources_facts() {
 #[test]
 fn a_fallback_copy_that_fails_still_says_the_link_was_removed() {
     let (disk, backend) = scripted();
-    backend.stat_is(DEST, Ok(numbered(8, 17)));
+    backend.stat_is(DEST, Ok(numbered(7, 9)));
     backend.fails("open", SOURCE, io::ErrorKind::PermissionDenied);
     let refusal = prove(
         &disk,
         Fallback::Copy,
         &numbered(7, 17),
         LinkProof::NameAndLength,
+        Depth::Quick,
     )
     .expect_err("the copy failed");
     assert_eq!(refusal.refused, Refused::Denied(Side::Source));
     let unproven = refusal.unproven.as_ref().expect("says why");
     assert_eq!(unproven.after, LinkAfter::Removed);
-    assert!(matches!(unproven.doubt, Doubt::OtherFile { .. }));
+    assert_matches!(unproven.doubt, Doubt::OtherLength(_));
     assert_eq!(backend.paths_of("remove_file").first(), Some(&p(DEST)));
 }
 
@@ -471,6 +614,7 @@ fn an_unproven_link_falls_back_to_a_copy_once_it_is_removed() {
         Fallback::Copy,
         &numbered(7, 17),
         LinkProof::NameAndLength,
+        Depth::Quick,
     )
     .expect("copied");
     assert_eq!(placed.done, Done::Copied);
@@ -496,7 +640,14 @@ async fn the_async_form_proves_like_the_blocking_one() {
     let (disk, backend) = scripted();
     backend.stat_is(DEST, Ok(numbered(8, 17)));
     let seen = Mark::of_stat(&numbered(7, 17));
-    let placing = disk.place_proven(SOURCE, DEST, linking(Fallback::None), seen, LinkProof::Name);
+    let placing = disk.place_proven(
+        SOURCE,
+        DEST,
+        linking(Fallback::None),
+        seen,
+        LinkProof::Name,
+        Depth::Quick,
+    );
     let refusal = super::place::bounded(placing)
         .await
         .expect_err("not proven");
@@ -601,6 +752,7 @@ mod on_real_files {
                 linking(Fallback::None),
                 &seen,
                 LinkProof::NameAndLength,
+                Depth::Quick,
             )
             .expect("proven");
         assert_eq!(placed.done, Done::HardLinked);
@@ -608,31 +760,27 @@ mod on_real_files {
         at.untouched();
     }
 
+    /// The caller's read of the source carries another file number than
+    /// the source reads with now, at its length and modification time. The
+    /// numbers say nothing, so the link is proven by the new name holding the
+    /// source's content.
     #[test]
-    fn a_link_to_another_file_than_the_one_seen_is_removed() {
+    fn a_link_numbered_apart_from_the_read_seen_is_proven_by_its_content() {
         let at = fixture();
-        // The caller saw another file under the source's name, one that
-        // read as the source does now.
         let seen = at.twin();
-        let refusal = disk()
+        let placed = disk()
             .place_proven_blocking(
                 &at.source,
                 &at.dest,
                 linking(Fallback::None),
                 &seen,
                 LinkProof::NameAndLength,
+                Depth::Quick,
             )
-            .expect_err("not proven");
-        assert_eq!(
-            refusal.refused,
-            Refused::CannotLink(CannotLink::Unverifiable)
-        );
-        let doubt = refusal.unproven.expect("says why").doubt;
-        assert!(matches!(doubt, Doubt::OtherFile { .. }), "{doubt:?}");
-        assert_eq!(
-            names(at.dir.path()),
-            ["invented-neighbour.mkv", "invented-source.mkv"]
-        );
+            .expect("proven by content");
+        assert_eq!(placed.done, Done::HardLinked);
+        assert_eq!(placed.proven_by, Some(LinkProven::Content));
+        assert_eq!(std::fs::read(&at.dest).expect("dest"), b"synthetic payload");
         at.untouched();
     }
 
@@ -640,6 +788,8 @@ mod on_real_files {
     #[cfg(unix)]
     #[test]
     fn a_link_whose_length_is_not_the_one_seen_is_removed() {
+        use std::assert_matches;
+
         let at = fixture();
         let seen = mark(&at.source);
         std::fs::write(&at.source, b"synthetic payload, grown").expect("grow the source");
@@ -650,6 +800,7 @@ mod on_real_files {
                 linking(Fallback::None),
                 &seen,
                 LinkProof::NameAndLength,
+                Depth::Quick,
             )
             .expect_err("not proven");
         assert_eq!(
@@ -657,7 +808,7 @@ mod on_real_files {
             Refused::CannotLink(CannotLink::Unverifiable)
         );
         let doubt = refusal.unproven.expect("says why").doubt;
-        assert!(matches!(doubt, Doubt::OtherLength(_)), "{doubt:?}");
+        assert_matches!(doubt, Doubt::OtherLength(_), "{doubt:?}");
         assert_eq!(
             names(at.dir.path()),
             ["invented-neighbour.mkv", "invented-source.mkv"]
@@ -679,6 +830,7 @@ mod on_real_files {
                 linking(Fallback::None),
                 &seen,
                 LinkProof::Name,
+                Depth::Quick,
             )
             .expect("proven by name");
         assert_eq!(placed.done, Done::HardLinked);
@@ -698,6 +850,7 @@ mod on_real_files {
                         linking(fallback),
                         &seen,
                         LinkProof::NameAndLength,
+                        Depth::Quick,
                     )
                     .expect_err("refused");
                 assert_eq!(refusal.refused, Refused::DestinationExists);
@@ -723,6 +876,7 @@ mod on_real_files {
                     linking(fallback),
                     &seen,
                     LinkProof::NameAndLength,
+                    Depth::Quick,
                 )
                 .expect_err("not proven");
             assert_eq!(refusal.refused, Refused::DestinationExists);
@@ -733,10 +887,12 @@ mod on_real_files {
         }
     }
 
+    /// A stored read never proves a link, so the name made is removed and
+    /// copied over.
     #[test]
     fn an_unproven_link_is_removed_before_its_fallback_copy_lands() {
         let at = fixture();
-        let seen = at.twin();
+        let seen = Mark::from_stored(&mark(&at.source).to_stored()).expect("stored");
         let placed = disk()
             .place_proven_blocking(
                 &at.source,
@@ -744,6 +900,7 @@ mod on_real_files {
                 linking(Fallback::Copy),
                 &seen,
                 LinkProof::NameAndLength,
+                Depth::Quick,
             )
             .expect("copied");
         assert_eq!(placed.done, Done::Copied);

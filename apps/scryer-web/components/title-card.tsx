@@ -95,6 +95,18 @@ export type TitleCardProps = {
   onDismiss?: () => void;
   /** Accessible label for the dismiss control (already localized). */
   dismissLabel?: string;
+  /**
+   * Optional selection control (a checkbox) shown in the top-left corner ahead
+   * of the monitored indicator. The caller owns its visibility classes; the
+   * card only makes it clickable above the full-card target.
+   */
+  selectionControl?: React.ReactNode;
+  /**
+   * When false, the selection control is only revealed on hover or focus, and
+   * its slot collapses while hidden so the indicators beside it keep their
+   * place.
+   */
+  selectionControlShown?: boolean;
   /** Click the card body (opens overview/detail). When omitted, the body is inert. */
   onOpen?: () => void;
   onAdd?: () => void;
@@ -146,6 +158,8 @@ function TitleCardImpl({
   cornerBadge,
   onDismiss,
   dismissLabel,
+  selectionControl,
+  selectionControlShown,
   onOpen,
   onAdd,
   onRequest,
@@ -255,8 +269,20 @@ function TitleCardImpl({
         />
       ) : null}
 
-      {/* Top-left: facet badge + optional monitored indicator (always visible) */}
+      {/* Top-left: optional selection control, facet badge + optional monitored
+          indicator */}
       <div className="pointer-events-none absolute left-2.5 top-2.5 z-10 flex items-center gap-1.5">
+        {selectionControl ? (
+          <span
+            className={cn(
+              "pointer-events-auto flex items-center transition-[max-width,margin] duration-200",
+              selectionControlShown === false &&
+                "-mr-1.5 max-w-0 overflow-hidden group-hover:mr-0 group-hover:max-w-6 group-hover:overflow-visible group-focus-within:mr-0 group-focus-within:max-w-6 group-focus-within:overflow-visible no-hover:mr-0 no-hover:max-w-6 no-hover:overflow-visible",
+            )}
+          >
+            {selectionControl}
+          </span>
+        ) : null}
         {badgeLabel ? (
           <span
             className={cn(
@@ -275,7 +301,15 @@ function TitleCardImpl({
           </span>
         ) : null}
         {monitored != null ? (
-          <span className="flex h-[25px] w-[25px] items-center justify-center rounded-[7px] border border-white/10 bg-[rgba(4,6,12,0.82)]">
+          <span
+            className={cn(
+              "flex h-[25px] w-[25px] items-center justify-center rounded-[7px] border border-white/10 bg-[rgba(4,6,12,0.82)]",
+              // A poster may carry its own overlay badges in this corner, so
+              // over art the state shows on hover and focus, like the title.
+              revealBaseTextOnHover &&
+                "opacity-0 transition-opacity duration-200 group-hover:opacity-100 group-focus-within:opacity-100 no-hover:opacity-100",
+            )}
+          >
             {monitored ? (
               <Eye className="h-3.5 w-3.5 text-[var(--scry-success-text-soft)]" />
             ) : (
@@ -325,7 +359,7 @@ function TitleCardImpl({
                   onDismiss();
                 }}
                 className={cn(
-                  "pointer-events-auto flex items-center justify-center rounded-full border border-white/15 bg-[rgba(4,6,12,0.82)] text-white/80 opacity-0 transition hover:border-[var(--scry-accent)] hover:bg-[var(--scry-accent)] hover:text-white focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80 group-hover:opacity-100 group-focus-within:opacity-100",
+                  "pointer-events-auto flex items-center justify-center rounded-full border border-white/15 bg-[rgba(4,6,12,0.82)] text-white/80 opacity-0 transition hover:border-[var(--scry-accent)] hover:bg-[var(--scry-accent)] hover:text-primary-foreground focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80 group-hover:opacity-100 group-focus-within:opacity-100",
                   compact ? "h-6 w-6" : "h-7 w-7",
                   selected && "opacity-100",
                 )}

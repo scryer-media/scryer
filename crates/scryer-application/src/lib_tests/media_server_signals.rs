@@ -1,15 +1,16 @@
-//! Media-server watch signals (RFC 137 §7.3, WP-M).
+//! Media-server watch signals.
 //!
 //! Two layers are covered here:
 //!
 //! * the pure identity mapping — movie by TMDB id, episode by series plus
 //!   season/episode numbers, and every case that must stay *unmapped* rather
-//!   than be guessed onto a subject (RFC identity-mapping rule 4);
+//!   than be guessed onto a subject (identity-mapping rule 4);
 //! * the sweep itself — that a participant's failure does not blank their
 //!   stored history, that a disabled connection is recorded as disabled, and
 //!   that unmapped observations are still written.
 
 use super::*;
+use std::assert_matches;
 
 use std::collections::BTreeMap;
 
@@ -23,8 +24,8 @@ use crate::ports::{
     MediaServerSignalSource, ProviderPlayedItem, SignalReadFailure, UserExternalAccountRepository,
 };
 use scryer_domain::{
-    AppPermissionMask, ExternalAccountProvider, ExternalAccountStatus, ExternalId, LibraryGrant,
-    MediaFacet, MediaServerConnection, MediaServerPlaybackEntityKind, MediaServerPlaybackItem,
+    AppPermissionMask, ExternalAccountProvider, ExternalAccountStatus, ExternalId, MediaFacet,
+    MediaServerConnection, MediaServerPlaybackEntityKind, MediaServerPlaybackItem,
     MediaServerProvider, MediaServerSignalKind, MediaServerSignalSyncState, NewUserMediaSignal,
     User, UserExternalAccount, UserMediaSignal,
 };
@@ -58,6 +59,8 @@ pub(super) fn named_jellyfin_connection(id: &str, enabled: bool) -> MediaServerC
         api_key: Some("api-key".to_string()),
         emby_server_id: None,
         emby_connect_enabled: false,
+        silo_api_url: None,
+        silo_server_id: None,
         path_mappings: Vec::new(),
         created_at: Utc::now(),
         updated_at: Utc::now(),
@@ -162,7 +165,7 @@ fn a_movie_maps_through_its_tmdb_id() {
 
 #[test]
 fn a_movie_never_maps_onto_a_series_that_shares_the_id() {
-    // Facet is part of RFC identity-mapping rule 3, not an afterthought.
+    // Facet is part of identity-mapping rule 3, not an afterthought.
     let index = title_index(vec![("tmdb", "603", "title-series", MediaFacet::Series)]);
     let subject = resolve_subject(
         &played_movie("jf-movie-1", "603"),
@@ -338,17 +341,20 @@ impl MediaServerConnectionRepository for StubSignalConnections {
         Ok(connection)
     }
 
-    async fn list_playback_items_for_entity(
+    async fn list_playback_items_for_entities(
         &self,
-        entity_kind: MediaServerPlaybackEntityKind,
-        entity_id: &str,
+        entities: &[(MediaServerPlaybackEntityKind, String)],
     ) -> AppResult<Vec<MediaServerPlaybackItem>> {
         Ok(self
             .playback_items
             .lock()
             .expect("playback items")
             .iter()
-            .filter(|item| item.entity_kind == entity_kind && item.entity_id == entity_id)
+            .filter(|item| {
+                entities
+                    .iter()
+                    .any(|(kind, id)| item.entity_kind == *kind && item.entity_id == *id)
+            })
             .cloned()
             .collect())
     }
@@ -452,8 +458,7 @@ impl UserExternalAccountRepository for StubExternalAccounts {
     async fn create_auto_added_user_with_account(
         &self,
         user: User,
-        _: AppPermissionMask,
-        _: Vec<LibraryGrant>,
+        _: scryer_domain::PermissionSet,
         account: UserExternalAccount,
     ) -> AppResult<(User, UserExternalAccount)> {
         Ok((user, account))
@@ -1092,7 +1097,7 @@ async fn a_clean_sweep_clears_its_connections_live_reach() {
 }
 #[tokio::test]
 async fn an_unmapped_observation_is_retained_with_no_subject() {
-    // RFC identity-mapping rule 4: retained, never guessed onto a subject.
+    // Identity-mapping rule 4: retained, never guessed onto a subject.
     // With no external id at all, nothing proves the movie is not a Scryer
     // title the server failed to identify, so the read is incomplete.
     let mut unidentified = played_movie("jf-movie-unknown", "999999");
@@ -1136,12 +1141,12 @@ async fn an_unmapped_observation_is_retained_with_no_subject() {
         .await
         .unwrap();
     let context = fixture.app.lifecycle_watch_context().await.unwrap();
-    assert!(matches!(
+    assert_matches!(
         context.freshness,
         crate::lifecycle_rules::facts::WatchSignalFreshness::Unavailable(
             crate::lifecycle_rules::facts::unknown_reason::SIGNAL_SYNC_INCOMPLETE
         )
-    ));
+    );
 }
 
 /// A connection that was turned off and back on has not swept since it came
@@ -1162,16 +1167,14 @@ async fn a_re_enabled_connection_reports_never_swept_until_it_sweeps_again() {
         .expect("sweep");
     let swept = fixture.signals.state_for(CONNECTION_ID).await.unwrap();
     assert!(swept.last_success_at.is_some());
-    assert!(
-        matches!(
-            fixture
-                .app
-                .lifecycle_watch_context()
-                .await
-                .unwrap()
-                .freshness,
-            crate::lifecycle_rules::facts::WatchSignalFreshness::Fresh
-        ),
+    assert_matches!(
+        fixture
+            .app
+            .lifecycle_watch_context()
+            .await
+            .unwrap()
+            .freshness,
+        crate::lifecycle_rules::facts::WatchSignalFreshness::Fresh,
         "a connection that has swept cleanly is the baseline this test moves away from"
     );
 
@@ -1187,12 +1190,10 @@ async fn a_re_enabled_connection_reports_never_swept_until_it_sweeps_again() {
         .unwrap();
 
     let context = fixture.app.lifecycle_watch_context().await.unwrap();
-    assert!(
-        matches!(
-            context.freshness,
-            crate::lifecycle_rules::facts::WatchSignalFreshness::Unavailable(
-                crate::lifecycle_rules::facts::unknown_reason::SIGNAL_SYNC_NEVER_SUCCEEDED
-            )
+    assert_matches!(
+        context.freshness,
+        crate::lifecycle_rules::facts::WatchSignalFreshness::Unavailable(
+            crate::lifecycle_rules::facts::unknown_reason::SIGNAL_SYNC_NEVER_SUCCEEDED
         ),
         "a pre-disable success is not evidence that the re-enabled connection has swept: {:?}",
         context.freshness

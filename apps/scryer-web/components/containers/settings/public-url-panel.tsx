@@ -21,6 +21,7 @@ import type {
   PublicUrlErrorCode,
   ServiceSettings,
 } from "@/lib/types/settings";
+import { PANEL_INSET_CLASS } from "@/lib/utils/panel-styles";
 
 const SOURCE_KEYS: Record<ConfigValueSource, string> = {
   ENVIRONMENT: "settings.publicUrlSourceEnvironment",
@@ -272,10 +273,7 @@ export function PublicUrlPanel() {
     : [];
 
   return (
-    <section
-      className="space-y-4 rounded-[12px] border border-[var(--scry-line2)] bg-[var(--scry-card2)] p-4"
-      aria-busy={busy}
-    >
+    <section className={`${PANEL_INSET_CLASS} space-y-4 p-4`} aria-busy={busy}>
       <div className="-mx-4 -mt-4 mb-4 border-b border-[var(--scry-line2)] px-4 py-3">
         <h4 className="text-sm font-semibold text-[var(--scry-ink)]">
           {t("settings.publicUrlTitle")}
@@ -301,7 +299,7 @@ export function PublicUrlPanel() {
           setDraft(event.target.value);
           setSaved(false);
         }}
-        className="w-full rounded-md border border-[var(--scry-border)] bg-[var(--scry-bg)] p-3 font-mono text-sm disabled:opacity-50"
+        className="w-full rounded-md border border-[var(--scry-border)] bg-well p-3 font-mono text-sm disabled:opacity-50"
       />
       {settings && !editable ? (
         <p className="text-sm text-[var(--scry-muted)]">

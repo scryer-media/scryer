@@ -14,6 +14,7 @@ use scryer_plugin_sdk::{
     ListPluginFetchRequest, ListPluginFetchResponse, ListPluginHealthResponse, PluginDescriptor,
     PluginError, PluginErrorCode, PluginResult,
 };
+use std::assert_matches;
 use std::collections::BTreeMap;
 
 /// A provider whose member key is the credential.
@@ -282,8 +283,16 @@ async fn harness_with(auth: KeyAuth) -> KeyHarness {
     let auth = Arc::new(auth);
     let mut harness = bootstrap_media_request_app_with_list_plugins(plugins.clone());
     harness.app.services.lists.auth = auth.clone();
-    harness.users.create(harness.user.clone()).await.unwrap();
-    harness.users.create(harness.manager.clone()).await.unwrap();
+    harness
+        .users
+        .create(harness.user.clone(), Default::default())
+        .await
+        .unwrap();
+    harness
+        .users
+        .create(harness.manager.clone(), Default::default())
+        .await
+        .unwrap();
     super::list_experimental_gate::set_experimental_features(&harness, true).await;
     KeyHarness {
         harness,
@@ -567,13 +576,13 @@ async fn a_key_refused_when_the_approval_starts_names_the_key() {
         .await
         .err()
         .expect("the server holds no token of its own");
-    assert!(matches!(
+    assert_matches!(
         error,
         AppError::ValidationRefused {
             reason: refusal::ACCOUNT_KEY_REQUIRED,
             ..
         }
-    ));
+    );
     assert!(matches!(
         fixture.link("tmdb", GOOD_KEY).await,
         Ok(ListAccountKeyLink::Approval(_))

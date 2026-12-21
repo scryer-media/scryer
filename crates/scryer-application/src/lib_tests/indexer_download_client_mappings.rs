@@ -1,4 +1,5 @@
 use super::*;
+use std::assert_matches;
 
 fn download_client(
     id: &str,
@@ -91,24 +92,24 @@ async fn indexer_mapping_set_clear_idempotence_and_compatibility_contract() {
         .set_indexer_download_client_mapping(&admin, "idx-usenet", Some("torrent"))
         .await
         .expect_err("Usenet indexer must reject torrent-only client");
-    assert!(
-        matches!(incompatible, AppError::Validation(message) | AppError::ValidationRefused { message, .. } | AppError::ValidationRefusedWithCount { message, .. } if message.contains("does not support"))
+    assert_matches!(
+        incompatible, AppError::Validation(message) | AppError::ValidationRefused { message, .. } | AppError::ValidationRefusedWithCount { message, .. } if message.contains("does not support")
     );
 
     let unknown_protocol = app
         .set_indexer_download_client_mapping(&admin, "idx-unknown", Some("sab-disabled"))
         .await
         .expect_err("unknown protocol indexer must reject mapping");
-    assert!(
-        matches!(unknown_protocol, AppError::Validation(message) | AppError::ValidationRefused { message, .. } | AppError::ValidationRefusedWithCount { message, .. } if message.contains("does not declare"))
+    assert_matches!(
+        unknown_protocol, AppError::Validation(message) | AppError::ValidationRefused { message, .. } | AppError::ValidationRefusedWithCount { message, .. } if message.contains("does not declare")
     );
 
     let parent = app
         .set_indexer_download_client_mapping(&admin, "prowlarr-parent", Some("sab-disabled"))
         .await
         .expect_err("Prowlarr management parent must reject mapping");
-    assert!(
-        matches!(parent, AppError::Validation(message) | AppError::ValidationRefused { message, .. } | AppError::ValidationRefusedWithCount { message, .. } if message.contains("management parents"))
+    assert_matches!(
+        parent, AppError::Validation(message) | AppError::ValidationRefused { message, .. } | AppError::ValidationRefusedWithCount { message, .. } if message.contains("management parents")
     );
 
     let catalog = app
@@ -171,6 +172,8 @@ async fn indexer_create_and_update_persist_mapping_atomically() {
                 max_queries_per_minute: None,
                 max_requests_per_month: None,
                 max_grabs_per_month: None,
+                max_requests_per_day: None,
+                max_grabs_per_day: None,
                 is_enabled: true,
                 enable_interactive_search: true,
                 enable_auto_search: true,
@@ -200,6 +203,8 @@ async fn indexer_create_and_update_persist_mapping_atomically() {
                 max_queries_per_minute: None,
                 max_requests_per_month: None,
                 max_grabs_per_month: None,
+                max_requests_per_day: None,
+                max_grabs_per_day: None,
                 is_enabled: true,
                 enable_interactive_search: true,
                 enable_auto_search: true,
@@ -230,12 +235,12 @@ async fn indexer_create_and_update_persist_mapping_atomically() {
         )
         .await
         .expect_err("torrent provider must reject a Usenet-only client");
-    assert!(matches!(
+    assert_matches!(
         incompatible,
         AppError::Validation(_)
             | AppError::ValidationRefused { .. }
             | AppError::ValidationRefusedWithCount { .. }
-    ));
+    );
     let unchanged = app
         .get_indexer_config(&admin, "idx")
         .await
@@ -559,6 +564,8 @@ async fn managed_child_rate_limits_are_operator_owned_and_survive_sync() {
                 max_queries_per_minute: Some(Some(4)),
                 max_requests_per_month: None,
                 max_grabs_per_month: None,
+                max_requests_per_day: None,
+                max_grabs_per_day: None,
                 ..Default::default()
             },
         )
@@ -575,18 +582,18 @@ async fn managed_child_rate_limits_are_operator_owned_and_survive_sync() {
                 max_queries_per_minute: Some(Some(0)),
                 max_requests_per_month: None,
                 max_grabs_per_month: None,
+                max_requests_per_day: None,
+                max_grabs_per_day: None,
                 ..Default::default()
             },
         )
         .await
         .expect_err("a zero budget is refused on a managed child as it is elsewhere");
-    assert!(
-        matches!(
-            refused,
-            AppError::Validation(_)
-                | AppError::ValidationRefused { .. }
-                | AppError::ValidationRefusedWithCount { .. }
-        ),
+    assert_matches!(
+        refused,
+        AppError::Validation(_)
+            | AppError::ValidationRefused { .. }
+            | AppError::ValidationRefusedWithCount { .. },
         "{refused:?}"
     );
 
@@ -598,6 +605,8 @@ async fn managed_child_rate_limits_are_operator_owned_and_survive_sync() {
                 max_queries_per_minute: Some(None),
                 max_requests_per_month: None,
                 max_grabs_per_month: None,
+                max_requests_per_day: None,
+                max_grabs_per_day: None,
                 ..Default::default()
             },
         )
@@ -646,13 +655,11 @@ async fn managed_child_rejects_edits_beyond_its_local_fields() {
         )
         .await
         .expect_err("a rename mixed into a managed child update must be refused");
-    assert!(
-        matches!(
-            error,
-            AppError::Validation(_)
-                | AppError::ValidationRefused { .. }
-                | AppError::ValidationRefusedWithCount { .. }
-        ),
+    assert_matches!(
+        error,
+        AppError::Validation(_)
+            | AppError::ValidationRefused { .. }
+            | AppError::ValidationRefusedWithCount { .. },
         "{error:?}"
     );
     let unchanged = app
@@ -688,10 +695,10 @@ async fn indexer_mapping_requires_system_settings_permission() {
         .set_indexer_download_client_mapping(&actor, "idx-usenet", Some("sab"))
         .await
         .expect_err("mapping requires system settings permission");
-    assert!(matches!(
+    assert_matches!(
         error,
         AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. }
-    ));
+    );
 }
 
 #[tokio::test]
@@ -716,6 +723,8 @@ async fn indexer_query_budget_is_refused_on_a_managed_children_parent() {
                 max_queries_per_minute: Some(30),
                 max_requests_per_month: None,
                 max_grabs_per_month: None,
+                max_requests_per_day: None,
+                max_grabs_per_day: None,
                 is_enabled: false,
                 enable_interactive_search: false,
                 enable_auto_search: false,
@@ -732,8 +741,8 @@ async fn indexer_query_budget_is_refused_on_a_managed_children_parent() {
         )
         .await
         .expect_err("a parent that syncs managed children takes no budget");
-    assert!(
-        matches!(&refused_create, AppError::Validation(message) | AppError::ValidationRefused { message, .. } | AppError::ValidationRefusedWithCount { message, .. } if message.contains("set on each managed indexer")),
+    assert_matches!(
+        &refused_create, AppError::Validation(message) | AppError::ValidationRefused { message, .. } | AppError::ValidationRefusedWithCount { message, .. } if message.contains("set on each managed indexer"),
         "unexpected error: {refused_create:?}"
     );
 
@@ -745,13 +754,15 @@ async fn indexer_query_budget_is_refused_on_a_managed_children_parent() {
                 max_queries_per_minute: Some(Some(30)),
                 max_requests_per_month: None,
                 max_grabs_per_month: None,
+                max_requests_per_day: None,
+                max_grabs_per_day: None,
                 ..Default::default()
             },
         )
         .await
         .expect_err("a parent that syncs managed children takes no budget");
-    assert!(
-        matches!(&refused_update, AppError::Validation(message) | AppError::ValidationRefused { message, .. } | AppError::ValidationRefusedWithCount { message, .. } if message.contains("set on each managed indexer")),
+    assert_matches!(
+        &refused_update, AppError::Validation(message) | AppError::ValidationRefused { message, .. } | AppError::ValidationRefusedWithCount { message, .. } if message.contains("set on each managed indexer"),
         "unexpected error: {refused_update:?}"
     );
     let unchanged = app

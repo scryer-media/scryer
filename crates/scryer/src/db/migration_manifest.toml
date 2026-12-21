@@ -4645,3 +4645,292 @@ kind = "sql"
 file = "postgres/migrations/0376_media_files_title_size_covering_index.sql"
 engine = "postgres"
 scope = "all"
+
+[[migration]]
+version = 377
+description = "release 0.23.4"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0377_release_0_23_4.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0377_release_0_23_4.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 378
+description = "job run failure dismissal"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0378_job_run_failure_dismissal.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0378_job_run_failure_dismissal.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 379
+description = "terminal palette"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0379_terminal_palette.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0379_terminal_palette.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 380
+description = "ui style"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0380_ui_style.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0380_ui_style.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 381
+description = "honeycomb palettes"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0381_honeycomb_palettes.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0381_honeycomb_palettes.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 382
+description = "title artworks"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0382_title_artworks.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0382_title_artworks.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 383
+description = "subtitle sync threshold default"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0383_subtitle_sync_threshold_default.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0383_subtitle_sync_threshold_default.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 384
+description = "import blocked submissions index"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0384_import_blocked_submissions_index.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0384_import_blocked_submissions_index.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 385
+description = "indexer daily quotas"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0385_indexer_daily_quotas.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0385_indexer_daily_quotas.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 386
+description = "upstream cooldown reason code"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0386_upstream_cooldown_reason_code.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0386_upstream_cooldown_reason_code.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 387
+description = "indexer search learning usable index"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0387_indexer_search_learning_usable_index.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0387_indexer_search_learning_usable_index.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 388
+description = "subtitle language profiles"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0388_subtitle_language_profiles.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0388_subtitle_language_profiles.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 389
+description = "permission sets and groups"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0389_permission_groups.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0389_permission_groups.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 390
+description = "API key permissions"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0390_api_key_permissions.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0390_api_key_permissions.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 391
+description = "OIDC sign-in"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0391_oidc_sign_in.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0391_oidc_sign_in.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 392
+description = "subtitle missing OCR state"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0392_subtitle_missing_ocr.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0392_subtitle_missing_ocr.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 393
+description = "subtitle missing page by OCR state"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0393_subtitle_missing_ocr_page.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0393_subtitle_missing_ocr_page.sql"
+engine = "postgres"
+scope = "all"

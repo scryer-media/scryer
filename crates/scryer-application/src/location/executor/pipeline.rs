@@ -214,7 +214,9 @@ impl LocationOperationRunner<'_> {
                                 let mut current = BTreeSet::new();
                                 for resolution in resolutions {
                                     if paths.contains(&resolution.destination_path)
-                                        && resolution.proof_is_current().await
+                                        && resolution
+                                            .proof_is_current(operation.verification_depth)
+                                            .await
                                     {
                                         current.insert(resolution.original_destination);
                                     }

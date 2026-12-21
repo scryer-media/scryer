@@ -115,12 +115,7 @@ impl AppUseCase {
             &Utc::now(),
         );
         Ok(Some(crate::types::MovieAvailabilityProjection {
-            status: match decision.status {
-                crate::types::MovieAvailabilityStatus::Available => "available",
-                crate::types::MovieAvailabilityStatus::Waiting => "waiting",
-                crate::types::MovieAvailabilityStatus::Unknown => "unknown",
-            }
-            .to_string(),
+            status: decision.status.as_str().to_string(),
             effective_date: decision.effective_date,
             estimated: decision.estimated,
             reason: decision.reason,
@@ -495,7 +490,7 @@ impl AppUseCase {
             .filter(|language| !language.trim().is_empty())
             .map(|language| {
                 crate::normalize_metadata_language_code(&language).ok_or_else(|| {
-                    AppError::validation_refused(crate::error_reasons::catalog::METADATA_LANGUAGE_INVALID, "metadata language must be one of eng, spa, fra, deu, ita, por, kor, zho, jpn, nld, ces, or rus".to_string())
+                    AppError::validation_refused(crate::error_reasons::catalog::METADATA_LANGUAGE_INVALID, format!("metadata language must be one of {}", crate::metadata_language_choices()))
                 })
             })
             .transpose()?;
@@ -1017,6 +1012,7 @@ impl AppUseCase {
         actor: &User,
         title_id: &str,
         file_id: &str,
+        episode_id: Option<&str>,
     ) -> AppResult<Title> {
         let title = self
             .services
@@ -1046,15 +1042,33 @@ impl AppUseCase {
             .media_files
             .list_media_files_for_title(&title.id)
             .await?;
+        // One row per episode a file holds: a file that holds several
+        // episodes takes its role for the episode the operator chose.
+        if !media_files.iter().any(|file| file.id == file_id) {
+            return Err(AppError::not_found_reason(
+                crate::error_reasons::catalog::MEDIA_FILE_NOT_FOUND,
+                format!("media file {file_id}"),
+            ));
+        }
         let selected_file = media_files
             .iter()
-            .find(|file| file.id == file_id)
-            .ok_or_else(|| AppError::not_found_reason(crate::error_reasons::catalog::MEDIA_FILE_NOT_FOUND, format!("media file {file_id}")))?;
+            .find(|file| {
+                file.id == file_id
+                    && episode_id
+                        .is_none_or(|episode_id| file.episode_id.as_deref() == Some(episode_id))
+            })
+            .ok_or_else(|| {
+                AppError::validation_refused(
+                    crate::error_reasons::catalog::MEDIA_FILE_NOT_LINKED_TO_EPISODE,
+                    "This file does not hold that episode.",
+                )
+            })?;
         if title.facet != MediaFacet::Movie {
             if let Some(episode_id) = selected_file.episode_id.as_deref() {
                 let additional_file_ids = media_files
                     .iter()
                     .filter(|file| file.id != selected_file.id)
+                    .filter(|file| file.profile_slot == selected_file.profile_slot)
                     .filter(|file| file.episode_id.as_deref() == Some(episode_id))
                     .map(|file| file.id.clone())
                     .collect::<Vec<_>>();
@@ -1081,6 +1095,7 @@ impl AppUseCase {
             let additional_file_ids = media_files
                 .iter()
                 .filter(|file| file.id != selected_file.id)
+                .filter(|file| file.profile_slot == selected_file.profile_slot)
                 .filter(|file| {
                     file.series_movie_link_ids
                         .iter()
@@ -1112,6 +1127,8 @@ impl AppUseCase {
         let additional_file_ids = media_files
             .iter()
             .filter(|file| file.id != selected_file.id)
+            // Each quality profile keeps its own primary.
+            .filter(|file| file.profile_slot == selected_file.profile_slot)
             .filter(|file| movie_scope.file_is_inside_canonical_folder(&file.file_path))
             .map(|file| file.id.clone())
             .collect::<Vec<_>>();

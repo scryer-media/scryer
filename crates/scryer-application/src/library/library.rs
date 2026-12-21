@@ -40,9 +40,7 @@ use crate::library_scan_unmatched::{
 use crate::settings::settings::{
     effective_scan_roots_from_root_folders, root_folder_entries_from_library_roots,
 };
-use scryer_domain::{
-    DomainEventPayload, JobRunCompletedEventData, JobRunFailedEventData, JobRunStartedEventData,
-};
+use scryer_domain::{DomainEventPayload, JobRunCompletedEventData, JobRunFailedEventData};
 use tracing::{debug, warn};
 
 const LIBRARY_SCAN_MOVIE_BATCH_SIZE: usize = 32;
@@ -92,6 +90,8 @@ mod scan_title_finalize;
 #[path = "scan/title_scan.rs"]
 mod scan_title_scan;
 
+#[cfg(all(test, unix))]
+pub(crate) use scan_candidates::create_title_without_hydration_for_library_scan;
 use scan_candidates::{
     heal_scanned_title_root_folder_id, process_movie_full_scan_candidate,
     process_movie_refresh_candidate, process_resolved_movie_full_scan_candidate,
@@ -112,11 +112,14 @@ pub(crate) use scan_title_files::{
     file_source_snapshot_from_library_file, file_source_snapshot_from_path,
 };
 use scan_title_files::{
-    TitleScanLayoutSummary, classify_title_scan_layout, merge_title_scan_option_tags,
-    title_media_file_matches_snapshot, title_media_file_quick_proof_changed,
+    TitleScanLayoutSummary, classify_title_scan_layout, file_source_snapshot_and_volume_from_path,
+    merge_title_scan_option_tags, title_media_file_matches_snapshot,
+    title_media_file_quick_proof_changed,
 };
 use scan_title_finalize::finalize_movie_scan_file;
 pub(crate) use scan_title_finalize::{ScannedEpisodeCompletions, finalize_title_scan_file};
+#[cfg(test)]
+pub(crate) use scan_title_scan::movie_role_scoring_context;
 pub(crate) use scan_title_scan::{LibraryRootState, library_root_state};
 use scan_title_scan::{LibraryScanMediaAnalysisPolicy, LibraryScanMediaAnalysisPool};
 
@@ -167,6 +170,9 @@ pub(crate) struct LibraryScanTitleWork {
     /// Whether a first scan of the title judges which Library numbering its
     /// files were named in. Off only where the files' names are Scryer's own.
     judge_library_layout: bool,
+    /// Linked folders the walk that listed this work's files found in the
+    /// title's folder; the title walk converts them.
+    linked_folders: Vec<std::path::PathBuf>,
 }
 
 impl LibraryScanTitleWork {
@@ -200,7 +206,7 @@ enum LibraryScanTitleWorkScope {
 
 impl LibraryScanTitleWorkScope {
     fn discovered_file_count(&self) -> usize {
-        self.discovered_files().map(Vec::len).unwrap_or_default()
+        self.discovered_files().map_or_default(Vec::len)
     }
 
     fn discovered_files(&self) -> Option<&Vec<LibraryFile>> {
@@ -326,6 +332,11 @@ fn merge_library_scan_title_work(
             }
 
             existing.scope.merge(work.scope);
+            for linked in work.linked_folders {
+                if !existing.linked_folders.contains(&linked) {
+                    existing.linked_folders.push(linked);
+                }
+            }
 
             if let (
                 LibraryScanTitleFacetPlan::Movie(existing_cleanup),
@@ -1163,6 +1174,12 @@ impl AppUseCase {
             self.refresh_navigation_badge_library_facts().await;
             self.refresh_download_client_category_admission_best_effort()
                 .await;
+            // The library's overlay switches went with it.
+            if let Some(overlays) = self.poster_overlays()
+                && let Err(error) = overlays.refresh_enabled_flag().await
+            {
+                tracing::warn!(%error, "failed to re-read overlay switches after a library delete");
+            }
             // The delete drops this library from every delay profile scope and
             // disables a profile left with none, so the settings page reloads.
             let _ = self.runtime.events.settings_changed_broadcast.send(vec![
@@ -1208,50 +1225,34 @@ impl AppUseCase {
                 )
             })?;
 
-        let now = chrono::Utc::now();
-        let mut run = JobRunRecord {
-            id: Id::new().0,
-            job_key: JobKey::LibraryDeletion,
-            operation_type: format!("library_deletion:{}", library.id),
-            status: JobRunStatus::Running,
-            trigger_source: JobTriggerSource::Manual,
-            actor_user_id: Some(actor.id.clone()),
-            progress_json: serde_json::to_string(&LibraryDeletionProgress {
-                status: JobRunStatus::Running.as_str(),
-                phase: LIBRARY_DELETION_PHASE_QUEUED,
-                library_id: &library.id,
-                total: 0,
-                processed: 0,
-            })
-            .ok(),
-            summary_json: None,
-            summary_text: None,
-            error_text: None,
-            started_at: now,
-            completed_at: None,
-            created_at: now,
-            updated_at: now,
-        };
-        run = self.services.events.job_runs.create_job_run(&run).await?;
-        let job_run = JobRun::from_record(&run, None);
-        self.runtime
-            .jobs
-            .job_run_tracker
-            .upsert_active_run(job_run.clone())
-            .await;
-        let actor_event = DomainEventActor::from(actor);
-        let _ = self
-            .append_domain_event(crate::domain_events::new_job_run_domain_event(
-                actor_event,
-                run.id.clone(),
-                DomainEventPayload::JobRunStarted(JobRunStartedEventData {
-                    run_id: run.id.clone(),
-                    job_key: run.job_key.as_str().to_string(),
-                    operation_type: run.operation_type.clone(),
-                    trigger_source: run.trigger_source.as_str().to_string(),
-                }),
-            ))
-            .await;
+        // Not cancellable: the delete has no point where stopping leaves
+        // less behind than finishing.
+        let handle = self
+            .register_job_run(
+                JobRunRegistration::new(
+                    JobKey::LibraryDeletion,
+                    JobTriggerSource::Manual,
+                    DomainEventActor::from(actor),
+                )
+                .operation_type(format!("library_deletion:{}", library.id))
+                .owner(Some(actor.id.clone()))
+                .progress_json(
+                    serde_json::to_string(&LibraryDeletionProgress {
+                        status: JobRunStatus::Running.as_str(),
+                        phase: LIBRARY_DELETION_PHASE_QUEUED,
+                        library_id: &library.id,
+                        total: 0,
+                        processed: 0,
+                    })
+                    .ok(),
+                ),
+            )
+            .await?;
+        let job_run = self.registered_run_payload(&handle).await;
+        let run = handle.record().clone();
+        // The job ends its own run. One stopped before that stays open for
+        // the next start to end, as before.
+        handle.release();
 
         let app = self.clone();
         let actor = actor.clone();
@@ -1306,8 +1307,7 @@ impl AppUseCase {
                     .as_deref()
                     .and_then(|json| serde_json::from_str::<serde_json::Value>(json).ok())
                     .and_then(|value| value["processed"].as_u64())
-                    .map(|value| value as usize)
-                    .unwrap_or(0)
+                    .map_or_default(|value| value as usize)
             },
         })
         .ok();
@@ -1687,7 +1687,11 @@ impl AppUseCase {
                     "library scan session is not cancelable",
                 )
             })?;
-        token.cancel();
+        // A scan a job run started shares the run's token; cancel through the
+        // run so it shows as cancelling. Other scans have only the token.
+        if !self.request_job_run_cancel(session_id).await? {
+            token.cancel();
+        }
 
         Ok(CancelLibraryScanResult {
             session_id: session_id.to_string(),

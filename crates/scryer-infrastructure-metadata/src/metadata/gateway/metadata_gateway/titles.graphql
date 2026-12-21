@@ -63,7 +63,7 @@ query Titles($ids: [Int!]!, $language: String!, $includeEpisodes: Boolean! = fal
       rating_sources
       external_ratings { source value score normalized votes url }
       credits { kind person_id person_name person_original_name person_image_url person_source person_external_id character_name language billing_order episode_count }
-      artworks { kind url }
+      artworks { source kind url thumbnail_url language width height rank }
     }
     series {
       id
@@ -113,7 +113,7 @@ query Titles($ids: [Int!]!, $language: String!, $includeEpisodes: Boolean! = fal
       credits { kind person_id person_name person_original_name person_image_url person_source person_external_id character_name language billing_order episode_count }
       aliases
       tagged_aliases { name language }
-      artworks { kind url }
+      artworks { source kind url thumbnail_url language width height rank }
       external_ids { source kind id key }
       seasons { tvdb_id tmdb_id number label episode_type }
       episodes {

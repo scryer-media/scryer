@@ -4,6 +4,7 @@ import {
   lifecycleExecutionReasonText,
 } from "@/lib/utils/lifecycle-execution-reason";
 import { useState } from "react";
+import { Link } from "react-router";
 import type * as React from "react";
 import { Ban, Play, Trash2, Zap } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -154,14 +155,14 @@ function LifecycleSequenceProgress({
                     {t("settings.lifecycleSequenceHistorySearchAccepted")}
                   </span>
                   {acceptedReceipt.jobRunId ? (
-                    <a
+                    <Link
                       className="text-primary underline-offset-2 hover:underline"
-                      href={`/system/jobs?jobRun=${encodeURIComponent(acceptedReceipt.jobRunId)}`}
+                      to={`/system/jobs?jobRun=${encodeURIComponent(acceptedReceipt.jobRunId)}`}
                     >
                       {t("settings.lifecycleSequenceHistoryJob", {
                         id: acceptedReceipt.jobRunId,
                       })}
-                    </a>
+                    </Link>
                   ) : null}
                 </>
               ) : searchState === "waiting" ? (

@@ -242,11 +242,25 @@ impl QualityProfileCriteria {
         if !self.tier_cutoff_applies() {
             return quality.is_some();
         }
-        quality
-            .zip(self.cutoff_tier.as_deref())
-            .is_some_and(|(quality, cutoff)| {
+        quality.is_some_and(|quality| {
+            // Without a cutoff the tier half is never met, so same-tier
+            // upgrades stay open; with one, the archival cap can end it early.
+            self.cutoff_tier.as_deref().is_some_and(|cutoff| {
                 quality_meets_or_exceeds_cutoff(quality, cutoff, &self.quality_tiers)
+                    || self.archival_tier().is_some_and(|archival| {
+                        quality_meets_or_exceeds_cutoff(quality, archival, &self.quality_tiers)
+                    })
             })
+        })
+    }
+
+    /// The archival tier, when it is set and names one of the profile's
+    /// tiers. A scope holding a file at or above it can take no replacement
+    /// above it, so it has reached the cutoff whatever `cutoff_tier` says.
+    fn archival_tier(&self) -> Option<&str> {
+        self.archival_tier_index()
+            .and_then(|index| self.quality_tiers.get(index))
+            .map(String::as_str)
     }
 
     /// The tier a file must reach before searches stop nominating it for a
@@ -254,8 +268,10 @@ impl QualityProfileCriteria {
     /// tier when none is set. A profile without a cutoff still upgrades to
     /// its best tier; past that, only same-tier upgrades remain, which
     /// [`quality_cutoff_met`](Self::quality_cutoff_met) leaves open to the
-    /// minimum score delta. `None` when the configured cutoff is not one of
-    /// the profile's tiers, or the profile lists no tiers.
+    /// minimum score delta. An archival quality below that tier takes its
+    /// place: nothing above it may replace a file, so a file there is done.
+    /// `None` when the configured cutoff is not one of the profile's tiers,
+    /// or the profile lists no tiers.
     pub(crate) fn search_cutoff_tier(&self) -> Option<String> {
         let tier = match self
             .cutoff_tier
@@ -266,10 +282,24 @@ impl QualityProfileCriteria {
             Some(cutoff) => normalize_quality_tier(Some(cutoff))?,
             None => self.quality_tiers.first()?.clone(),
         };
-        self.quality_tiers
+        let cutoff_index = self
+            .quality_tiers
             .iter()
-            .any(|listed| listed == &tier)
-            .then_some(tier)
+            .position(|listed| listed == &tier)?;
+        match self.archival_tier_index() {
+            // Tiers are listed best first: a larger index is a lower tier.
+            Some(archival_index) if archival_index > cutoff_index => {
+                self.quality_tiers.get(archival_index).cloned()
+            }
+            _ => Some(tier),
+        }
+    }
+
+    /// The tier index of the profile's archival quality, when one is set and
+    /// names one of the profile's tiers. Replacements never go above this
+    /// tier; the first grab into an empty scope still may.
+    pub(crate) fn archival_tier_index(&self) -> Option<usize> {
+        quality_tier_index(self, self.archival_quality.as_deref())
     }
 
     /// Whether the tier cutoff applies at all: only while the quality tier

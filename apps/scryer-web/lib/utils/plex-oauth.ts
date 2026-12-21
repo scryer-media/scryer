@@ -1,3 +1,5 @@
+import { buildAppUrl } from "../runtime-config.ts";
+
 const PLEX_CLIENT_IDENTIFIER_KEY = "scryer_plex_client_identifier";
 const PLEX_PIN_TIMEOUT_MS = 15 * 60 * 1000;
 const PLEX_PIN_POLL_INTERVAL_MS = 2_000;
@@ -75,7 +77,7 @@ function openPlexPopup(): Window {
   const left = window.screenX + Math.max(0, (window.outerWidth - width) / 2);
   const top = window.screenY + Math.max(0, (window.outerHeight - height) / 2);
   const popup = window.open(
-    "/login/plex/loading",
+    buildAppUrl("/login/plex/loading"),
     "Plex Auth",
     `scrollbars=yes,width=${width},height=${height},top=${top},left=${left}`,
   );

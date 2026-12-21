@@ -226,7 +226,7 @@ fn collect_shaping(votes: &[ScopedVote]) -> ArbitratedShaping {
                 continue;
             }
             match shaping.values.get(&head) {
-                Some(agreed) if agreed.value == value => {}
+                Some(agreed) if same_shaped_value(head, &agreed.value, &value) => {}
                 Some(_) => {
                     let agreed = shaping.values.remove(&head).expect("value present");
                     let mut rule_set_ids = vec![agreed.rule_set_id];
@@ -257,6 +257,24 @@ fn collect_shaping(votes: &[ScopedVote]) -> ArbitratedShaping {
     }
     refuse_exclusive_heads(&mut shaping);
     shaping
+}
+
+/// Whether two rules set `head` to the same thing. The quality profiles a
+/// rule switches off are a set: their order and repeats mean nothing.
+fn same_shaped_value(head: RequestActionHead, a: &RequestHeadValue, b: &RequestHeadValue) -> bool {
+    match (head, a, b) {
+        (
+            RequestActionHead::DisableQualityProfiles,
+            RequestHeadValue::List(a),
+            RequestHeadValue::List(b),
+        ) => {
+            fn set(list: &[String]) -> std::collections::BTreeSet<&str> {
+                list.iter().map(|name| name.trim()).collect()
+            }
+            set(a) == set(b)
+        }
+        _ => a == b,
+    }
 }
 
 /// Shaping heads that each decide the same thing, so no approval can apply

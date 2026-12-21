@@ -75,6 +75,7 @@ pub(super) fn pack_entries(
             coverage_member_runtime_minutes: basis.member_runtime_minutes,
             coverage_member_count: Some(basis.member_count),
             is_filler: false,
+            profile_main: true,
         },
         None,
     );

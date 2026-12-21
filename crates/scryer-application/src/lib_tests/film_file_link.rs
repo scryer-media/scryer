@@ -64,10 +64,7 @@ impl PairFixture {
         let app = base.with_test_overrides(|services| services.with_media_files(media_files));
         // A delete reloads the actor's grants, so the administrator's are
         // stored as well as carried.
-        app.services
-            .catalog
-            .libraries
-            .set_app_permission_mask_for_user(&user.id, user.authorization.app)
+        set_test_app_permissions(&app, &user.id, user.authorization.app)
             .await
             .expect("store the administrator's permissions");
 
@@ -314,6 +311,59 @@ async fn linking_hard_links_the_film_into_the_title_without_it() {
     assert_eq!(
         fixture.record().await.map(|record| record.state),
         Some(FilmFileLinkState::Linked)
+    );
+}
+
+#[tokio::test]
+async fn linking_content_the_empty_title_marked_bad_places_nothing_and_records_no_pair() {
+    let mut fixture = PairFixture::new().await;
+    let (series_file_id, series_path) = fixture
+        .seed_film(
+            true,
+            "Specials/Quillwater.Crossing.mkv",
+            b"film the movie title refuses",
+            "1080p",
+        )
+        .await;
+    let proof = crate::fs_integrity::recorded_content_proof_async(&series_path)
+        .await
+        .expect("sample the film");
+    let blocklist = Arc::new(MockBlocklistRepo::default());
+    blocklist.entries.lock().await.push(BlocklistEntry {
+        id: "movie-bad-film".to_string(),
+        title_id: fixture.movie.id.clone(),
+        release_name: String::new(),
+        normalized_release_name: String::new(),
+        indexer_id: String::new(),
+        info_hash: None,
+        reason: Some("corrupted".to_string()),
+        created_at: chrono::Utc::now().to_rfc3339(),
+        content: Some(crate::media_issues::content_identity(&proof)),
+    });
+    fixture.app = fixture
+        .app
+        .with_test_overrides(|services| services.with_blocklist_repo(blocklist.clone()));
+
+    let error = fixture.link().await.expect_err("the link is refused");
+
+    assert_eq!(
+        refusal_code(&error),
+        Some(crate::error_reasons::media::IMPORT_MATCHES_BAD_FILE)
+    );
+    assert!(fixture.files(&fixture.movie).await.is_empty());
+    let entries = std::fs::read_dir(&fixture.movie_folder)
+        .expect("list the movie folder")
+        .count();
+    assert_eq!(entries, 0, "nothing was placed in the movie title's folder");
+    assert!(fixture.record().await.is_none(), "no pair is recorded");
+    let series_files = fixture.files(&fixture.series).await;
+    assert_eq!(
+        series_files.iter().map(|f| &f.id).collect::<Vec<_>>(),
+        vec![&series_file_id]
+    );
+    assert_eq!(
+        std::fs::read(&series_path).expect("read"),
+        b"film the movie title refuses"
     );
 }
 
@@ -759,7 +809,7 @@ async fn a_follow_of_content_the_paired_title_marked_bad_places_nothing_and_brea
             "1080p",
         )
         .await;
-    let proof = crate::fs_integrity::import_content_proof_async(&series_path)
+    let proof = crate::fs_integrity::recorded_content_proof_async(&series_path)
         .await
         .expect("sample the film");
     let blocklist = Arc::new(MockBlocklistRepo::default());
@@ -1516,6 +1566,7 @@ impl PairFixture {
                 landed_bar: None,
                 latest_release_decision: None,
                 mismatch_recovery_eligible: false,
+                profile_slot: scryer_domain::ProfileSlot::main(),
                 created_at: now.clone(),
                 updated_at: now,
             })
@@ -1736,6 +1787,315 @@ async fn a_series_movie_follows_only_a_monitored_movie_title_of_a_linked_pair() 
 }
 
 #[tokio::test]
+async fn following_series_movies_read_together_match_each_series_read_alone() {
+    let fixture = PairFixture::new().await;
+    let app = &fixture.app;
+    async fn add(fixture: &PairFixture, name: &str, facet: MediaFacet, monitored: bool) -> String {
+        fixture
+            .app
+            .add_title(
+                &fixture.user,
+                NewTitle {
+                    name: name.to_string(),
+                    facet,
+                    monitored,
+                    ..Default::default()
+                },
+            )
+            .await
+            .expect("create the title")
+            .id
+    }
+    async fn link(fixture: &PairFixture, series_id: &str, name: &str) -> String {
+        fixture
+            .app
+            .services
+            .catalog
+            .shows
+            .upsert_series_movie_link(test_series_movie_link(series_id, name, None, None, None))
+            .await
+            .expect("create the series movie")
+            .id
+    }
+    async fn pair(
+        fixture: &PairFixture,
+        link_id: &str,
+        series_id: &str,
+        movie_id: &str,
+        state: FilmFileLinkState,
+    ) {
+        fixture
+            .app
+            .services
+            .catalog
+            .shows
+            .set_film_file_link(&FilmFileLink {
+                series_movie_link_id: link_id.to_string(),
+                series_title_id: series_id.to_string(),
+                movie_title_id: movie_id.to_string(),
+                state,
+                reason: None,
+                linked_at: None,
+            })
+            .await
+            .expect("record the pair");
+    }
+
+    // The fixture pair follows a monitored movie title.
+    fixture.record_linked().await;
+    // A second series with one series movie following a monitored movie and
+    // one paired with an unmonitored movie.
+    let second = add(&fixture, "Saltmarsh Lanterns", MediaFacet::Series, true).await;
+    let watched = add(
+        &fixture,
+        "Saltmarsh Lanterns Film One",
+        MediaFacet::Movie,
+        true,
+    )
+    .await;
+    let unwatched = add(
+        &fixture,
+        "Saltmarsh Lanterns Film Two",
+        MediaFacet::Movie,
+        false,
+    )
+    .await;
+    let follows = link(&fixture, &second, "Saltmarsh Lanterns Film One").await;
+    let grabs = link(&fixture, &second, "Saltmarsh Lanterns Film Two").await;
+    pair(
+        &fixture,
+        &follows,
+        &second,
+        &watched,
+        FilmFileLinkState::Linked,
+    )
+    .await;
+    pair(
+        &fixture,
+        &grabs,
+        &second,
+        &unwatched,
+        FilmFileLinkState::Linked,
+    )
+    .await;
+    // A third series whose only pair is broken.
+    let third = add(&fixture, "Copperfen Tides", MediaFacet::Series, true).await;
+    let broken_movie = add(&fixture, "Copperfen Tides Film", MediaFacet::Movie, true).await;
+    let broken = link(&fixture, &third, "Copperfen Tides Film").await;
+    pair(
+        &fixture,
+        &broken,
+        &third,
+        &broken_movie,
+        FilmFileLinkState::Broken,
+    )
+    .await;
+    // A series without series movies.
+    let fourth = add(&fixture, "Brindle Shoals", MediaFacet::Series, true).await;
+
+    let title_ids = vec![
+        fixture.series.id.clone(),
+        second.clone(),
+        third.clone(),
+        fourth.clone(),
+        fixture.movie.id.clone(),
+        watched,
+    ];
+    let together = crate::import_workflow::film_link::following_series_movie_link_ids_for_titles(
+        app, &title_ids,
+    )
+    .await
+    .expect("read the following series movies together");
+
+    for title_id in &title_ids {
+        let alone =
+            crate::import_workflow::film_link::following_series_movie_link_ids(app, title_id)
+                .await
+                .expect("read one series");
+        assert_eq!(
+            together.get(title_id).cloned().unwrap_or_default(),
+            alone,
+            "{title_id}"
+        );
+    }
+    let expected = HashMap::from([
+        (
+            fixture.series.id.clone(),
+            HashSet::from([fixture.link.id.clone()]),
+        ),
+        (second, HashSet::from([follows])),
+    ]);
+    assert_eq!(together, expected);
+    assert!(
+        crate::import_workflow::film_link::following_series_movie_link_ids_for_titles(app, &[])
+            .await
+            .expect("no titles")
+            .is_empty()
+    );
+}
+
+/// A series holding two series movies' film files under names the library
+/// does not use. Returns the two file ids.
+async fn two_misnamed_series_films(fixture: &mut PairFixture) -> [String; 2] {
+    fixture.app.services.library.library_renamer =
+        Arc::new(super::rename_folder_record::MovingRenamer);
+    let (first, _) = fixture
+        .seed_film(true, "Specials/qc.first.mkv", b"first film", "1080p")
+        .await;
+    let mut second_link = test_series_movie_link(
+        &fixture.series.id,
+        "Quillwater Returns",
+        Some(2023),
+        None,
+        None,
+    );
+    second_link.movie.tmdb_id = Some("940002".to_string());
+    let second_link = fixture
+        .app
+        .services
+        .catalog
+        .shows
+        .upsert_series_movie_link(second_link)
+        .await
+        .expect("create the second series movie");
+    let path = fixture.series_folder.join("Specials/qr.second.mkv");
+    std::fs::write(&path, b"second film").expect("write the second film");
+    let second = fixture
+        .app
+        .services
+        .library
+        .media_files
+        .insert_media_file(&InsertMediaFileInput {
+            title_id: fixture.series.id.clone(),
+            file_path: path.to_string_lossy().into_owned(),
+            size_bytes: 11,
+            role: MediaFileRole::Primary,
+            quality_label: Some("720p".to_string()),
+            resolution: Some("720p".to_string()),
+            ..Default::default()
+        })
+        .await
+        .expect("catalog the second film");
+    fixture
+        .app
+        .services
+        .library
+        .media_files
+        .link_file_to_series_movie(&second, &second_link.id)
+        .await
+        .expect("attach the second film");
+    [first, second]
+}
+
+/// Where each outcome left its file, relative to the series folder.
+fn relative_outcomes(
+    fixture: &PairFixture,
+    outcomes: Vec<crate::library::rename::ReassignedFileRename>,
+) -> Vec<crate::library::rename::ReassignedFileRename> {
+    use crate::library::rename::ReassignedFileRename;
+    let relative = |path: String| {
+        Path::new(&path)
+            .strip_prefix(&fixture.series_folder)
+            .map(|path| path.to_string_lossy().into_owned())
+            .unwrap_or(path)
+    };
+    outcomes
+        .into_iter()
+        .map(|outcome| match outcome {
+            ReassignedFileRename::Placed {
+                previous_path,
+                file_path,
+            } => ReassignedFileRename::Placed {
+                previous_path: relative(previous_path),
+                file_path: relative(file_path),
+            },
+            other => other,
+        })
+        .collect()
+}
+
+#[tokio::test]
+async fn renaming_several_files_of_a_title_together_matches_renaming_each_alone() {
+    let mut together = PairFixture::new().await;
+    let ids = two_misnamed_series_films(&mut together).await;
+    let outcomes = together
+        .app
+        .rename_files_with(
+            &together.user,
+            &together.series,
+            &[
+                ids[0].as_str(),
+                ids[1].as_str(),
+                ids[0].as_str(),
+                "no-such-file",
+            ],
+            false,
+        )
+        .await
+        .expect("rename together");
+    let together_outcomes = relative_outcomes(&together, outcomes);
+
+    let mut alone = PairFixture::new().await;
+    let ids = two_misnamed_series_films(&mut alone).await;
+    let mut outcomes = Vec::new();
+    for file_id in [
+        ids[0].as_str(),
+        ids[1].as_str(),
+        ids[0].as_str(),
+        "no-such-file",
+    ] {
+        outcomes.push(
+            alone
+                .app
+                .rename_reassigned_episode_file_without_follow(&alone.user, &alone.series, file_id)
+                .await
+                .expect("rename alone"),
+        );
+    }
+    let mut alone_outcomes = relative_outcomes(&alone, outcomes);
+    // Alone, the repeat finds its file already in place.
+    if let crate::library::rename::ReassignedFileRename::Placed {
+        previous_path,
+        file_path,
+    } = &alone_outcomes[0]
+    {
+        assert_ne!(
+            previous_path, file_path,
+            "the first file moved: {alone_outcomes:?}"
+        );
+        alone_outcomes[2] = alone_outcomes[0].clone();
+    } else {
+        panic!("the first file moved: {alone_outcomes:?}");
+    }
+
+    assert!(
+        matches!(
+            &together_outcomes[1],
+            crate::library::rename::ReassignedFileRename::Placed { previous_path, file_path }
+                if previous_path != file_path
+        ),
+        "the second file moved: {together_outcomes:?}"
+    );
+    assert_eq!(together_outcomes, alone_outcomes);
+    async fn paths(fixture: &PairFixture) -> Vec<PathBuf> {
+        let mut paths = fixture
+            .files(&fixture.series)
+            .await
+            .into_iter()
+            .map(|file| {
+                Path::new(&file.file_path)
+                    .strip_prefix(&fixture.series_folder)
+                    .expect("under the series folder")
+                    .to_path_buf()
+            })
+            .collect::<Vec<_>>();
+        paths.sort();
+        paths
+    }
+    assert_eq!(paths(&together).await, paths(&alone).await);
+}
+
+#[tokio::test]
 async fn a_multi_title_delete_preview_lists_the_other_film_file_both_names_also_removes() {
     let fixture = PairFixture::new().await;
     let (series_id, ..) = linked_pair(&fixture).await;
@@ -1784,6 +2144,195 @@ async fn a_multi_title_delete_preview_lists_the_other_film_file_both_names_also_
         .expect("the series film file")
         .size_bytes;
     assert_eq!(other.size_bytes, Some(series_size), "the film file's size");
+    assert_eq!(
+        other.file_id.as_deref(),
+        Some(series_id.as_str()),
+        "the other film file a both-names delete names"
+    );
+}
+
+#[tokio::test]
+async fn a_bulk_delete_of_two_movies_paired_into_one_series_confirms_each_series_film_file() {
+    let fixture = PairFixture::new().await;
+    let (first_series_film, first_series_path, _, first_movie_path) = linked_pair(&fixture).await;
+
+    // A second movie title paired with a second series movie of the same
+    // series.
+    let second_movie = fixture
+        .app
+        .add_title(
+            &fixture.user,
+            NewTitle {
+                name: "Quillwater Returns".to_string(),
+                facet: MediaFacet::Movie,
+                monitored: true,
+                year: Some(2023),
+                external_ids: vec![ExternalId::new("tmdb", "940002")],
+                ..Default::default()
+            },
+        )
+        .await
+        .expect("create the second movie title");
+    let second_folder = fixture
+        .movie_folder
+        .parent()
+        .expect("movie root")
+        .join("Quillwater Returns (2023)");
+    std::fs::create_dir_all(&second_folder).expect("create the second movie folder");
+    fixture
+        .app
+        .services
+        .catalog
+        .titles
+        .set_folder_path(&second_movie.id, &second_folder.to_string_lossy())
+        .await
+        .expect("set the second movie folder");
+    let mut second_link = test_series_movie_link(
+        &fixture.series.id,
+        "Quillwater Returns",
+        Some(2023),
+        None,
+        None,
+    );
+    second_link.movie.tmdb_id = Some("940002".to_string());
+    let second_link = fixture
+        .app
+        .services
+        .catalog
+        .shows
+        .upsert_series_movie_link(second_link)
+        .await
+        .expect("create the second series movie");
+    let second_series_path = fixture
+        .series_folder
+        .join("Specials/Quillwater.Returns.mkv");
+    std::fs::write(&second_series_path, b"second film").expect("write the second film");
+    let second_series_film = fixture
+        .app
+        .services
+        .library
+        .media_files
+        .insert_media_file(&InsertMediaFileInput {
+            title_id: fixture.series.id.clone(),
+            file_path: second_series_path.to_string_lossy().into_owned(),
+            size_bytes: 11,
+            role: MediaFileRole::Primary,
+            quality_label: Some("1080p".to_string()),
+            resolution: Some("1080p".to_string()),
+            ..Default::default()
+        })
+        .await
+        .expect("catalog the second film");
+    fixture
+        .app
+        .services
+        .library
+        .media_files
+        .link_file_to_series_movie(&second_series_film, &second_link.id)
+        .await
+        .expect("attach the second film");
+    fixture
+        .app
+        .link_same_film_files(&fixture.user, &second_link.id, &second_movie.id)
+        .await
+        .expect("the second pair links");
+    let second_movie = title_by_id(&fixture.app, &second_movie.id).await;
+    let second_movie_path = PathBuf::from(
+        &fixture
+            .files(&second_movie)
+            .await
+            .first()
+            .expect("the second movie holds a name")
+            .file_path,
+    );
+
+    let movie_ids = vec![fixture.movie.id.clone(), second_movie.id.clone()];
+    let preview = fixture
+        .app
+        .preview_delete_titles_files_with(&fixture.user, &movie_ids, true)
+        .await
+        .expect("preview both movies");
+    assert_eq!(preview.linked_film_others.len(), 2, "{preview:?}");
+    assert!(
+        preview
+            .linked_film_others
+            .iter()
+            .all(|other| other.title_id.as_deref() == Some(fixture.series.id.as_str())),
+        "both other films live in the one series"
+    );
+    let mut named = preview
+        .linked_film_others
+        .iter()
+        .map(|other| other.file_id.clone().expect("a single film file"))
+        .collect::<Vec<_>>();
+    named.sort();
+    let mut expected = vec![first_series_film.clone(), second_series_film.clone()];
+    expected.sort();
+    assert_eq!(named, expected, "each other film file is named on its own");
+
+    let others = preview
+        .linked_film_others
+        .iter()
+        .map(|other| crate::LinkedFilmOther {
+            id: other.file_id.clone().expect("a single film file"),
+            preview_fingerprint: other.preview_fingerprint.clone().expect("a fingerprint"),
+        })
+        .collect::<Vec<_>>();
+    let items = preview
+        .items
+        .iter()
+        .map(|item| DeleteTitlesJobItem {
+            title_id: item.title_id.clone(),
+            preview_fingerprint: item
+                .preview
+                .as_ref()
+                .map(|preview| preview.fingerprint.clone()),
+        })
+        .collect::<Vec<_>>();
+    let jobs = Arc::new(RecordingJobRunRepo::default());
+    let app = fixture
+        .app
+        .with_test_overrides(|services| services.with_job_runs(jobs.clone()));
+    let accepted = app
+        .start_delete_titles_job_with_linked_film(
+            &fixture.user,
+            DeleteTitlesJobRequest {
+                items,
+                delete_files_on_disk: true,
+                typed_confirmation: Some(
+                    crate::library::user_delete::DELETE_TYPED_CONFIRMATION_VALUE.to_string(),
+                ),
+            },
+            Some(crate::LinkedFilmDelete {
+                choice: crate::LinkedFilmChoice::BothNames,
+                others,
+            }),
+        )
+        .await
+        .expect("start the bulk delete");
+    let run = crate::test_wait::wait_for("the bulk delete to finish", || async {
+        jobs.runs
+            .lock()
+            .await
+            .iter()
+            .find(|run| run.id == accepted.job_run.id && run.status.is_terminal())
+            .cloned()
+    })
+    .await;
+    assert_eq!(run.status, JobRunStatus::Completed, "{run:?}");
+    let summary: serde_json::Value =
+        serde_json::from_str(run.summary_json.as_deref().expect("a summary")).unwrap();
+    assert_eq!(summary["succeeded"], 2, "{summary}");
+    assert_eq!(summary["linkedFilmFileFailures"], serde_json::json!([]));
+
+    assert!(!first_movie_path.exists());
+    assert!(!second_movie_path.exists());
+    assert!(!first_series_path.exists());
+    assert!(!second_series_path.exists());
+    assert!(
+        fixture.title_exists(&fixture.series).await,
+        "the series stays"
+    );
 }
 
 #[tokio::test]
@@ -1841,4 +2390,462 @@ async fn the_other_film_file_preview_matches_the_file_preview_and_its_refusals()
             .expect_err("the series is out of reach");
         assert_eq!(format!("{other:?}"), format!("{own:?}"), "the same refusal");
     }
+}
+
+/// A series movie pairs with a movie title kept in a movie library that is
+/// not the facet's default, with its own root. The add flow offers the pair
+/// for that library's root, and linking places the film under that root.
+#[tokio::test]
+async fn a_series_movie_pairs_with_a_movie_in_a_second_movie_library() {
+    // The default library's movie names another film, so only the second
+    // library's movie names the series movie's film.
+    let fixture = PairFixture::with_movie_tmdb_id("940999").await;
+    let second_root = fixture._root.path().join("movies-second");
+    std::fs::create_dir_all(&second_root).expect("create the second movie root");
+    let second_root_path = second_root.to_string_lossy().into_owned();
+    let now = Utc::now();
+    let library = fixture
+        .app
+        .services
+        .catalog
+        .libraries
+        .create(
+            scryer_domain::Library {
+                id: "synthetic-movies-second".to_string(),
+                facet: MediaFacet::Movie,
+                name: "Synthetic Movies Second".to_string(),
+                slug: "synthetic-movies-second".to_string(),
+                is_default: false,
+                roots: Vec::new(),
+                created_at: now,
+                updated_at: now,
+            },
+            vec![LibraryRootDraft {
+                id: None,
+                path: second_root_path.clone(),
+                is_default: true,
+            }],
+        )
+        .await
+        .expect("create the second movie library");
+
+    let movie = fixture
+        .app
+        .add_title_with_options_patch_outcome_in_library(
+            &fixture.user,
+            NewTitle {
+                name: "Quillwater Crossing".to_string(),
+                facet: MediaFacet::Movie,
+                monitored: true,
+                year: Some(2021),
+                external_ids: vec![ExternalId::new("tmdb", FILM_TMDB_ID)],
+                ..Default::default()
+            },
+            library.id.clone(),
+            Default::default(),
+        )
+        .await
+        .expect("add the movie to the second library")
+        .title;
+    assert_eq!(movie.library_id, library.id);
+    assert!(
+        !fixture
+            .app
+            .services
+            .catalog
+            .libraries
+            .get_by_id(&library.id)
+            .await
+            .expect("library")
+            .expect("exists")
+            .is_default
+    );
+
+    // The add flow offers the series movie for the second library's root, and
+    // for no root that library does not have.
+    let candidates = fixture
+        .app
+        .film_link_add_candidates(&fixture.user, FILM_TMDB_ID, &library.id, &second_root_path)
+        .await
+        .expect("candidates");
+    assert_eq!(candidates.len(), 1, "{candidates:?}");
+    assert_eq!(candidates[0].series_movie_link_id, fixture.link.id);
+    assert!(candidates[0].shares_volume);
+    let default_root = fixture
+        ._root
+        .path()
+        .join("movies")
+        .to_string_lossy()
+        .into_owned();
+    assert!(
+        fixture
+            .app
+            .film_link_add_candidates(&fixture.user, FILM_TMDB_ID, &library.id, &default_root)
+            .await
+            .expect("candidates")
+            .is_empty(),
+        "another library's root offers nothing"
+    );
+
+    let (_, series_path) = fixture
+        .seed_film(
+            true,
+            "Specials/Quillwater.Crossing.mkv",
+            b"one film",
+            "1080p",
+        )
+        .await;
+    let record = fixture
+        .app
+        .link_same_film_files(&fixture.user, &fixture.link.id, &movie.id)
+        .await
+        .expect("the pair links");
+    assert_eq!(record.state, FilmFileLinkState::Linked);
+    assert_eq!(record.movie_title_id, movie.id);
+
+    let movie_files = fixture.files(&movie).await;
+    assert_eq!(movie_files.len(), 1, "{movie_files:?}");
+    let movie_path = &movie_files[0].file_path;
+    assert!(
+        Path::new(movie_path).starts_with(&second_root),
+        "the film is named under the second library's root: {movie_path}"
+    );
+    assert_eq!(inode(movie_path), inode(&series_path.to_string_lossy()));
+    assert!(
+        fixture.files(&fixture.movie).await.is_empty(),
+        "the default library's movie is untouched"
+    );
+}
+
+/// Record the film file `file_id` as a transcode Scryer placed, made from
+/// a synthetic original elsewhere in the series folder.
+async fn mark_as_transcode(fixture: &PairFixture, file_id: &str) -> String {
+    let media_files = &fixture.app.services.library.media_files;
+    let file = media_files
+        .get_media_file_by_id(file_id)
+        .await
+        .expect("read the film")
+        .expect("the film exists");
+    let original_path = fixture
+        .series_folder
+        .join("Specials/Quillwater.Crossing.original.mp4")
+        .to_string_lossy()
+        .into_owned();
+    let mut source = crate::MediaFileSource::external_encode_of(&file, chrono::Utc::now());
+    source.facts.kind = crate::MediaFileSourceKind::Transcode;
+    source.facts.file_path = original_path.clone();
+    assert!(
+        media_files
+            .record_media_file_source(&source)
+            .await
+            .expect("record the source")
+    );
+    original_path
+}
+
+/// A transcode that follows into a paired title with no file for the film
+/// gives that title's link the same source, so the link is judged by the
+/// file the encode was made from.
+#[tokio::test]
+async fn a_transcode_that_follows_into_an_empty_paired_title_carries_its_source() {
+    let fixture = PairFixture::new().await;
+    fixture.record_linked().await;
+    let (series_id, _series_path) = fixture
+        .seed_film(
+            true,
+            "Specials/Quillwater.Crossing.mkv",
+            b"one encode",
+            "1080p",
+        )
+        .await;
+    let original_path = mark_as_transcode(&fixture, &series_id).await;
+
+    crate::import_workflow::film_link::follow_film_file_into_paired_title(
+        &fixture.app,
+        &fixture.user,
+        "film-import",
+        &fixture.series,
+        &series_id,
+    )
+    .await;
+
+    let movie_files = fixture.files(&fixture.movie).await;
+    assert_eq!(movie_files.len(), 1, "{movie_files:?}");
+    let source = movie_files[0]
+        .source
+        .as_deref()
+        .expect("the link carries the source");
+    assert_eq!(source.kind, crate::MediaFileSourceKind::Transcode);
+    assert_eq!(source.file_path, original_path);
+    assert_eq!(
+        fixture.record().await.map(|record| record.state),
+        Some(FilmFileLinkState::Linked)
+    );
+}
+
+/// One film file of the pair: the movie's name and the series' name of one
+/// file through a hard link, a download client's hard-linked copy of it, and
+/// the series' row. Returns the movie's row id, the movie's name, the
+/// series' row id and name, and the download copy.
+async fn seed_linked_original(
+    fixture: &PairFixture,
+) -> (String, PathBuf, String, PathBuf, PathBuf) {
+    let (movie_id, movie_path) = fixture
+        .seed_film(false, "Quillwater.Crossing.mkv", b"the original", "720p")
+        .await;
+    let series_path = fixture
+        .series_folder
+        .join("Specials/Quillwater.Crossing.mp4");
+    std::fs::create_dir_all(series_path.parent().expect("parent")).expect("create parent");
+    std::fs::hard_link(&movie_path, &series_path).expect("link the series' name");
+    let series_id = fixture.catalog_film(true, &series_path, "720p").await;
+    let downloads = fixture._root.path().join("downloads");
+    std::fs::create_dir_all(&downloads).expect("create the download folder");
+    let download = downloads.join("Quillwater.Crossing.mp4");
+    std::fs::hard_link(&movie_path, &download).expect("link the download copy");
+    (movie_id, movie_path, series_id, series_path, download)
+}
+
+/// What a transcode that replaced the series' original leaves on the series
+/// side: the original's name gone and its row with it, and the encode at
+/// `<stem>.mkv` recorded as a transcode of the original as `kind`.
+async fn replace_series_original_with_encode(
+    fixture: &PairFixture,
+    original_id: &str,
+    original_path: &Path,
+    kind: crate::MediaFileSourceKind,
+) -> (String, PathBuf) {
+    let media_files = &fixture.app.services.library.media_files;
+    let original = media_files
+        .get_media_file_by_id(original_id)
+        .await
+        .expect("read the original")
+        .expect("the original exists");
+    let encode_path = original_path.with_extension("mkv");
+    std::fs::write(&encode_path, b"the encode").expect("write the encode");
+    let encode_id = fixture.catalog_film(true, &encode_path, "720p").await;
+    let mut source = crate::MediaFileSource::external_encode_of(&original, chrono::Utc::now());
+    source.media_file_id = encode_id.clone();
+    source.facts.kind = kind;
+    assert!(
+        media_files
+            .record_media_file_source(&source)
+            .await
+            .expect("record the source")
+    );
+    if kind == crate::MediaFileSourceKind::Transcode {
+        media_files
+            .delete_media_file(original_id)
+            .await
+            .expect("the original's row goes");
+        std::fs::remove_file(original_path).expect("the original's name goes");
+    }
+    (encode_id, encode_path)
+}
+
+async fn follow_encode(
+    fixture: &PairFixture,
+    encode_id: &str,
+    proof: Option<&crate::import_workflow::film_link::PairedLinkProof>,
+) {
+    let encode = fixture
+        .app
+        .services
+        .library
+        .media_files
+        .get_media_file_by_id(encode_id)
+        .await
+        .expect("read the encode")
+        .expect("the encode exists");
+    crate::import_workflow::film_link::follow_placed_film_file_with_proof(
+        &fixture.app,
+        &fixture.user,
+        "film-import",
+        &fixture.series,
+        &encode,
+        proof,
+    )
+    .await;
+}
+
+async fn series_row(fixture: &PairFixture, id: &str) -> TitleMediaFile {
+    fixture
+        .app
+        .services
+        .library
+        .media_files
+        .get_media_file_by_id(id)
+        .await
+        .expect("read the row")
+        .expect("the row exists")
+}
+
+/// A transcode that replaced one name of the pair's file follows over the
+/// proven hard link: both titles' names are the encode, the movie's row is
+/// judged by the original, and the download client's hard-linked copy of
+/// the original keeps its bytes.
+#[tokio::test]
+async fn a_replacing_transcode_follows_over_the_proven_link() {
+    let fixture = PairFixture::new().await;
+    fixture.record_linked().await;
+    let (old_movie_id, movie_path, series_id, series_path, download) =
+        seed_linked_original(&fixture).await;
+    let proof = crate::import_workflow::film_link::prove_paired_link(
+        &fixture.app,
+        &fixture.series,
+        &series_row(&fixture, &series_id).await,
+    )
+    .await
+    .expect("a proof is taken");
+    assert!(
+        matches!(
+            proof,
+            crate::import_workflow::film_link::PairedLinkProof::Shared { .. }
+        ),
+        "{proof:?}"
+    );
+    let (encode_id, encode_path) = replace_series_original_with_encode(
+        &fixture,
+        &series_id,
+        &series_path,
+        crate::MediaFileSourceKind::Transcode,
+    )
+    .await;
+
+    follow_encode(&fixture, &encode_id, Some(&proof)).await;
+
+    let movie_files = fixture.files(&fixture.movie).await;
+    assert_eq!(movie_files.len(), 1, "{movie_files:?}");
+    assert_ne!(movie_files[0].id, old_movie_id);
+    assert_eq!(PathBuf::from(&movie_files[0].file_path), movie_path);
+    assert_eq!(
+        inode(&movie_files[0].file_path),
+        inode(&encode_path.to_string_lossy())
+    );
+    assert_eq!(std::fs::read(&movie_path).expect("read"), b"the encode");
+    let source = movie_files[0]
+        .source
+        .as_deref()
+        .expect("judged by its source");
+    assert_eq!(source.kind, crate::MediaFileSourceKind::Transcode);
+    assert_eq!(source.file_path, series_path.to_string_lossy());
+    assert_eq!(
+        std::fs::read(&download).expect("the download copy stays"),
+        b"the original"
+    );
+    assert_eq!(
+        fixture.record().await.map(|record| record.state),
+        Some(FilmFileLinkState::Linked)
+    );
+}
+
+/// A paired title holding a different file than the original the transcode
+/// replaced keeps it, and the pair is marked broken with the reason.
+#[tokio::test]
+async fn a_replacing_transcode_leaves_a_paired_title_holding_another_file() {
+    let fixture = PairFixture::new().await;
+    fixture.record_linked().await;
+    let (old_movie_id, movie_path) = fixture
+        .seed_film(
+            false,
+            "Quillwater.Crossing.mkv",
+            b"the movie's own copy",
+            "720p",
+        )
+        .await;
+    let (series_id, series_path) = fixture
+        .seed_film(
+            true,
+            "Specials/Quillwater.Crossing.mp4",
+            b"the original",
+            "720p",
+        )
+        .await;
+    let proof = crate::import_workflow::film_link::prove_paired_link(
+        &fixture.app,
+        &fixture.series,
+        &series_row(&fixture, &series_id).await,
+    )
+    .await
+    .expect("a proof is taken");
+    assert_eq!(
+        proof,
+        crate::import_workflow::film_link::PairedLinkProof::NotShared
+    );
+    let (encode_id, _) = replace_series_original_with_encode(
+        &fixture,
+        &series_id,
+        &series_path,
+        crate::MediaFileSourceKind::Transcode,
+    )
+    .await;
+
+    follow_encode(&fixture, &encode_id, Some(&proof)).await;
+
+    let movie_files = fixture.files(&fixture.movie).await;
+    assert_eq!(movie_files.len(), 1, "{movie_files:?}");
+    assert_eq!(movie_files[0].id, old_movie_id);
+    assert_eq!(
+        std::fs::read(&movie_path).expect("the movie keeps its file"),
+        b"the movie's own copy"
+    );
+    let record = fixture.record().await.expect("the pair is recorded");
+    assert_eq!(record.state, FilmFileLinkState::Broken);
+    assert_eq!(record.reason.as_deref(), Some(reason::NOT_SHARED));
+}
+
+/// Without a proof that the paired title's file is the original's hard
+/// link, a replacing transcode leaves that title untouched.
+#[tokio::test]
+async fn a_replacing_transcode_without_a_proven_link_leaves_the_paired_title() {
+    let fixture = PairFixture::new().await;
+    fixture.record_linked().await;
+    let (old_movie_id, movie_path, series_id, series_path, download) =
+        seed_linked_original(&fixture).await;
+    let (encode_id, _) = replace_series_original_with_encode(
+        &fixture,
+        &series_id,
+        &series_path,
+        crate::MediaFileSourceKind::Transcode,
+    )
+    .await;
+
+    follow_encode(&fixture, &encode_id, None).await;
+
+    let movie_files = fixture.files(&fixture.movie).await;
+    assert_eq!(movie_files.len(), 1, "{movie_files:?}");
+    assert_eq!(movie_files[0].id, old_movie_id);
+    assert_eq!(std::fs::read(&movie_path).expect("read"), b"the original");
+    assert_eq!(std::fs::read(&download).expect("read"), b"the original");
+    let record = fixture.record().await.expect("the pair is recorded");
+    assert_eq!(record.state, FilmFileLinkState::Broken);
+    assert_eq!(record.reason.as_deref(), Some(reason::SHARING_UNKNOWN));
+}
+
+/// An encode kept beside its original replaces nothing on either side and
+/// leaves the pair as it was.
+#[tokio::test]
+async fn a_kept_transcode_follows_nowhere() {
+    let fixture = PairFixture::new().await;
+    fixture.record_linked().await;
+    let (old_movie_id, movie_path, series_id, series_path, _download) =
+        seed_linked_original(&fixture).await;
+    let (encode_id, _) = replace_series_original_with_encode(
+        &fixture,
+        &series_id,
+        &series_path,
+        crate::MediaFileSourceKind::KeptTranscode,
+    )
+    .await;
+
+    follow_encode(&fixture, &encode_id, None).await;
+
+    let movie_files = fixture.files(&fixture.movie).await;
+    assert_eq!(movie_files.len(), 1, "{movie_files:?}");
+    assert_eq!(movie_files[0].id, old_movie_id);
+    assert_eq!(std::fs::read(&movie_path).expect("read"), b"the original");
+    assert_eq!(
+        fixture.record().await.map(|record| record.state),
+        Some(FilmFileLinkState::Linked)
+    );
 }

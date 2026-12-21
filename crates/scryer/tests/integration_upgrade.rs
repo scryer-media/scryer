@@ -16,7 +16,7 @@ use scryer_application::recycle_bin::{
 };
 use scryer_application::testing::{
     AppUseCaseTestExt, UpgradeForTestInput, execute_upgrade_for_test,
-    execute_upgrade_for_test_with_import_mode,
+    execute_upgrade_for_test_in_profile_slot, execute_upgrade_for_test_with_import_mode,
 };
 use scryer_application::upgrade::UpgradeResult;
 use scryer_application::{
@@ -200,6 +200,20 @@ impl MediaFileRepository for FailingPathUpdateMediaFileRepo {
         self.inner.restore_file_episode_links(reassignment).await
     }
 
+    async fn move_media_file_profile_slot(
+        &self,
+        request: &scryer_application::MediaFileProfileMoveRequest,
+    ) -> AppResult<scryer_application::MediaFileProfileMoveOutcome> {
+        self.inner.move_media_file_profile_slot(request).await
+    }
+
+    async fn restore_media_file_profile_slot(
+        &self,
+        moved: &scryer_application::MediaFileProfileMove,
+    ) -> AppResult<scryer_application::MediaFileProfileRestore> {
+        self.inner.restore_media_file_profile_slot(moved).await
+    }
+
     async fn link_file_to_series_movie(
         &self,
         file_id: &str,
@@ -230,6 +244,15 @@ impl MediaFileRepository for FailingPathUpdateMediaFileRepo {
     ) -> AppResult<Vec<EpisodeScopedMediaFile>> {
         self.inner
             .list_live_media_files_for_episode_ids(title_id, episode_ids)
+            .await
+    }
+
+    async fn list_episode_ids_with_files_for_title(
+        &self,
+        title_id: &str,
+    ) -> AppResult<Vec<String>> {
+        self.inner
+            .list_episode_ids_with_files_for_title(title_id)
             .await
     }
 
@@ -382,6 +405,7 @@ impl MediaFileRepository for FailingPathUpdateMediaFileRepo {
         old_file_id: &str,
         replacement_file_id: &str,
         replacement_file_path: &str,
+        superseded_file_ids: &[String],
     ) -> AppResult<()> {
         if replacement_file_path == self.fail_path {
             if let Some((path, bytes)) = &self.rollback_occupant {
@@ -399,7 +423,12 @@ impl MediaFileRepository for FailingPathUpdateMediaFileRepo {
         }
 
         self.inner
-            .replace_media_file_for_upgrade(old_file_id, replacement_file_id, replacement_file_path)
+            .replace_media_file_for_upgrade(
+                old_file_id,
+                replacement_file_id,
+                replacement_file_path,
+                superseded_file_ids,
+            )
             .await
     }
 
@@ -850,6 +879,243 @@ async fn upgrade_replaces_old_file_with_new() {
         existing.id.as_str(),
         Some(outcome.new_file_id.as_str()),
     );
+}
+
+/// Rebuilds the folder holding `dest` as a new folder whose entries are new
+/// files with the same bytes, so the folder and every file in it read with
+/// other numbers, as an Unraid user share shows them after a copy. With
+/// `placed_bytes`, the placed file holds those bytes instead.
+fn renumber_folder_of(dest: &Path, placed_bytes: Option<&[u8]>) {
+    let folder = dest.parent().expect("destination folder");
+    let rebuilt = folder.with_file_name(format!(
+        "{}.renumbered",
+        folder.file_name().unwrap().to_string_lossy()
+    ));
+    std::fs::create_dir(&rebuilt).expect("create renumbered folder");
+    for entry in std::fs::read_dir(folder).expect("list folder") {
+        let entry = entry.expect("entry");
+        let bytes = match placed_bytes {
+            Some(bytes) if entry.path() == dest => bytes.to_vec(),
+            _ => std::fs::read(entry.path()).expect("read entry"),
+        };
+        std::fs::write(rebuilt.join(entry.file_name()), bytes).expect("write entry");
+    }
+    std::fs::remove_dir_all(folder).expect("remove first folder");
+    std::fs::rename(&rebuilt, folder).expect("renumber folder");
+}
+
+/// A copied upgrade into a folder that a union mount renumbers while the
+/// copy runs, along with the placed file: the content proves the placement,
+/// the upgrade completes and the old file goes to the recycle bin.
+#[tokio::test]
+async fn upgrade_completes_when_the_mount_renumbers_the_folder_and_the_placed_file() {
+    let ctx = TestContext::new().await;
+    let app = app_with_real_fs(&ctx);
+    let title = seed_title(&ctx, "title-renumbered-mount").await;
+    let actor = test_actor();
+    let media_dir = tempfile::tempdir().expect("media dir");
+    let recycle_dir = tempfile::tempdir().expect("recycle dir");
+    let source_dir = tempfile::tempdir().expect("source dir");
+    let library = media_dir.path().join("Fixture Movie (2020)");
+    std::fs::create_dir(&library).expect("library folder");
+    let old_path = library.join("Fixture.Movie.720p.mkv");
+    std::fs::write(&old_path, b"old video content 720p").expect("write old");
+    let new_source = source_dir.path().join("Fixture.Movie.1080p.mkv");
+    std::fs::write(&new_source, b"new video content 1080p better quality").expect("write new");
+    let new_dest = library.join("Fixture.Movie.1080p.mkv");
+    let existing = seed_media_file(&ctx, &title.id, &old_path, 22, 400).await;
+    let recycle_config = make_recycle_config(recycle_dir.path(), media_dir.path());
+    scryer_infrastructure_workflow::workflow::file_importer::test_support::force_copies();
+    scryer_infrastructure_workflow::workflow::file_importer::test_support::on_placement(|dest| {
+        renumber_folder_of(dest, None)
+    });
+
+    let outcome = scryer_application::testing::execute_upgrade_for_test_with_import_mode(
+        &app,
+        UpgradeForTestInput {
+            actor: &actor,
+            title: &title,
+            existing_file: &existing,
+            source_path: &new_source,
+            dest_path: &new_dest,
+            parsed: scryer_application::parse_release_metadata("Fixture.Movie.1080p.WEB-DL.x264"),
+            final_score: 650,
+            target_episode_ids: &[],
+            media_root: Some(media_dir.path().to_string_lossy().as_ref()),
+            recycle_config: &recycle_config,
+        },
+        ImportMode::HardlinkOrCopy,
+    )
+    .await
+    .expect("execute_upgrade");
+
+    let UpgradeResult::Upgraded(outcome) = outcome else {
+        panic!("expected the upgrade to complete");
+    };
+    assert!(outcome.recycle_entry_committed);
+    assert_eq!(
+        std::fs::read(&new_dest).expect("read new file"),
+        b"new video content 1080p better quality"
+    );
+    assert!(!old_path.exists(), "the old file is recycled");
+    assert_eq!(
+        std::fs::read_dir(recycle_dir.path())
+            .unwrap()
+            .filter_map(Result::ok)
+            .filter(|entry| entry.path().is_dir())
+            .count(),
+        1,
+        "the old file has one recycle entry"
+    );
+    let files = ctx
+        .media_files
+        .list_media_files_for_title(&title.id)
+        .await
+        .unwrap();
+    assert_eq!(files.len(), 1);
+    assert_eq!(files[0].id, outcome.new_file_id);
+    assert!(new_source.exists(), "a copy keeps its source");
+}
+
+/// The same renumbering, with the placed file holding other bytes than the
+/// copy wrote: the upgrade is refused and nothing is removed. What the
+/// destination name holds is not proven to be this import's, so it is left
+/// where it is and not catalogued; the download's import is retried.
+#[tokio::test]
+async fn upgrade_is_refused_when_the_renumbered_placement_holds_other_content() {
+    let ctx = TestContext::new().await;
+    let app = app_with_real_fs(&ctx);
+    let title = seed_title(&ctx, "title-renumbered-mount-differs").await;
+    let actor = test_actor();
+    let media_dir = tempfile::tempdir().expect("media dir");
+    let recycle_dir = tempfile::tempdir().expect("recycle dir");
+    let source_dir = tempfile::tempdir().expect("source dir");
+    let library = media_dir.path().join("Fixture Movie (2020)");
+    std::fs::create_dir(&library).expect("library folder");
+    let old_path = library.join("Fixture.Movie.720p.mkv");
+    std::fs::write(&old_path, b"old video content 720p").expect("write old");
+    let new_source = source_dir.path().join("Fixture.Movie.1080p.mkv");
+    std::fs::write(&new_source, b"new video content 1080p better quality").expect("write new");
+    let new_dest = library.join("Fixture.Movie.1080p.mkv");
+    let existing = seed_media_file(&ctx, &title.id, &old_path, 22, 400).await;
+    let recycle_config = make_recycle_config(recycle_dir.path(), media_dir.path());
+    scryer_infrastructure_workflow::workflow::file_importer::test_support::force_copies();
+    scryer_infrastructure_workflow::workflow::file_importer::test_support::on_placement(|dest| {
+        renumber_folder_of(dest, Some(b"other bytes of the same length here!!!"))
+    });
+
+    let error = scryer_application::testing::execute_upgrade_for_test_with_import_mode(
+        &app,
+        UpgradeForTestInput {
+            actor: &actor,
+            title: &title,
+            existing_file: &existing,
+            source_path: &new_source,
+            dest_path: &new_dest,
+            parsed: scryer_application::parse_release_metadata("Fixture.Movie.1080p.WEB-DL.x264"),
+            final_score: 650,
+            target_episode_ids: &[],
+            media_root: Some(media_dir.path().to_string_lossy().as_ref()),
+            recycle_config: &recycle_config,
+        },
+        ImportMode::HardlinkOrCopy,
+    )
+    .await;
+    let Err(error) = error else {
+        panic!("a placement holding other content is refused");
+    };
+
+    assert!(
+        error.reason()
+            == Some(scryer_application::error_reasons::import::DESTINATION_PARENT_CHANGED),
+        "{error}"
+    );
+    assert_eq!(
+        std::fs::read(&old_path).expect("the old file is kept"),
+        b"old video content 720p"
+    );
+    assert!(new_source.exists(), "the source is kept");
+    assert_eq!(
+        std::fs::read(&new_dest).expect("the destination name is left in place"),
+        b"other bytes of the same length here!!!",
+        "what the destination name holds is neither removed nor replaced"
+    );
+    assert_eq!(std::fs::read_dir(recycle_dir.path()).unwrap().count(), 0);
+    let files = ctx
+        .media_files
+        .list_media_files_for_title(&title.id)
+        .await
+        .unwrap();
+    assert_eq!(files.len(), 1, "the destination file is not catalogued");
+    assert_eq!(files[0].id, existing.id);
+}
+
+/// An upgrade never replaces a file kept for another quality profile: it is
+/// refused before anything moves, and the incumbent stays where it is.
+#[tokio::test]
+async fn upgrade_refuses_an_incumbent_of_another_quality_profile() {
+    let ctx = TestContext::new().await;
+    let app = app_with_real_fs(&ctx);
+    let title = seed_title(&ctx, "title-other-profile-incumbent").await;
+    let actor = test_actor();
+    let media_dir = tempfile::tempdir().expect("media dir");
+    let recycle_dir = tempfile::tempdir().expect("recycle dir");
+    let source_dir = tempfile::tempdir().expect("source dir");
+    let old_path = media_dir.path().join("Movie.720p.mkv");
+    std::fs::write(&old_path, b"old video content 720p").expect("write old");
+    let new_source = source_dir.path().join("Movie.1080p.mkv");
+    std::fs::write(&new_source, b"new video content 1080p better quality").expect("write new");
+    let new_dest = media_dir.path().join("Movie.1080p.mkv");
+    let existing = seed_media_file(&ctx, &title.id, &old_path, 22, 400).await;
+    assert!(existing.profile_slot.is_main());
+    let recycle_config = make_recycle_config(recycle_dir.path(), media_dir.path());
+    let added = scryer_domain::ProfileSlot::new_added();
+
+    let result = execute_upgrade_for_test_in_profile_slot(
+        &app,
+        UpgradeForTestInput {
+            actor: &actor,
+            title: &title,
+            existing_file: &existing,
+            source_path: &new_source,
+            dest_path: &new_dest,
+            parsed: scryer_application::parse_release_metadata("Movie.1080p.WEB-DL.x264"),
+            final_score: 650,
+            target_episode_ids: &[],
+            media_root: Some(media_dir.path().to_string_lossy().as_ref()),
+            recycle_config: &recycle_config,
+        },
+        ImportMode::HardlinkOrCopy,
+        Some(&added),
+    )
+    .await
+    .expect("execute_upgrade");
+
+    let UpgradeResult::Rejected(rejection) = result else {
+        panic!("an incumbent of another quality profile is never replaced");
+    };
+    assert_eq!(
+        rejection.recycle_reason,
+        scryer_application::error_reasons::import::INCUMBENT_OTHER_QUALITY_PROFILE
+    );
+    assert_eq!(
+        std::fs::read(&old_path).expect("the incumbent stays"),
+        b"old video content 720p"
+    );
+    assert!(!new_dest.exists(), "nothing was placed");
+    assert!(new_source.exists(), "the source stays");
+    assert_eq!(
+        std::fs::read_dir(recycle_dir.path()).unwrap().count(),
+        0,
+        "nothing was recycled"
+    );
+    let files = ctx
+        .media_files
+        .list_media_files_for_title(&title.id)
+        .await
+        .unwrap();
+    assert_eq!(files.len(), 1);
+    assert_eq!(files[0].id, existing.id);
 }
 
 #[tokio::test]
@@ -2655,5 +2921,144 @@ async fn uncataloged_existing_upgrade_destination_survives_insert_failure() {
             .expect("load old row")
             .is_some(),
         "the incumbent must remain before a completed swap"
+    );
+}
+
+// ---------------------------------------------------------------------------
+// A title folder that is still a link
+// ---------------------------------------------------------------------------
+
+/// Every entry under `dir`, never followed, with each file's bytes.
+#[cfg(unix)]
+fn tree_of(dir: &Path) -> Vec<(PathBuf, Option<Vec<u8>>)> {
+    let mut tree = Vec::new();
+    let mut pending = vec![dir.to_path_buf()];
+    while let Some(folder) = pending.pop() {
+        for entry in std::fs::read_dir(&folder).expect("list") {
+            let path = entry.expect("entry").path();
+            let kind = std::fs::symlink_metadata(&path).expect("kind").file_type();
+            if kind.is_dir() {
+                pending.push(path.clone());
+                tree.push((path, None));
+            } else {
+                tree.push((path.clone(), Some(std::fs::read(&path).expect("bytes"))));
+            }
+        }
+    }
+    tree.sort();
+    tree
+}
+
+/// A library root holding a title folder that is a link to a folder
+/// outside it, the old file inside, and the root installed on the disk.
+#[cfg(unix)]
+struct LinkedTitleFolder {
+    _dirs: [tempfile::TempDir; 4],
+    root: PathBuf,
+    folder: PathBuf,
+    target: PathBuf,
+    source: PathBuf,
+    recycle: PathBuf,
+}
+
+#[cfg(unix)]
+impl LinkedTitleFolder {
+    fn new() -> Self {
+        let dirs = [(); 4].map(|()| tempfile::tempdir().expect("tempdir"));
+        let [root, outside, sources, recycle] =
+            [0, 1, 2, 3].map(|at| std::fs::canonicalize(dirs[at].path()).expect("resolve"));
+        let target = outside.join("store").join("Fixture Film (2024)");
+        std::fs::create_dir_all(&target).expect("target");
+        std::fs::write(target.join("Fixture.Film.720p.mkv"), b"old fixture film").expect("old");
+        let folder = root.join("Fixture Film (2024)");
+        std::os::unix::fs::symlink(&target, &folder).expect("link");
+        let source = sources.join("Fixture.Film.1080p.mkv");
+        std::fs::write(&source, b"new fixture film, better").expect("source");
+        scryer_application::disk::Disk::process().set_volumes([(
+            root.clone(),
+            scryer_application::disk::VolumeClass::LibraryRoot,
+        )]);
+        Self {
+            _dirs: dirs,
+            root,
+            folder,
+            target,
+            source,
+            recycle,
+        }
+    }
+
+    /// Convert the title folder into a real folder of links, as a library
+    /// scan does.
+    fn convert(&self) {
+        std::fs::remove_file(&self.folder).expect("unlink");
+        std::fs::create_dir(&self.folder).expect("folder");
+        for entry in std::fs::read_dir(&self.target).expect("list") {
+            let entry = entry.expect("entry");
+            std::os::unix::fs::symlink(entry.path(), self.folder.join(entry.file_name()))
+                .expect("file link");
+        }
+    }
+}
+
+/// An upgrade into a title folder that is still a link is refused with the
+/// link reason before anything moves; once the folder is converted the same
+/// upgrade goes through.
+#[cfg(unix)]
+#[tokio::test]
+async fn upgrade_into_a_linked_title_folder_is_refused_until_it_is_converted() {
+    let ctx = TestContext::new().await;
+    let app = app_with_real_fs(&ctx);
+    let title = seed_title(&ctx, "title-linked-folder").await;
+    let actor = test_actor();
+    let fixture = LinkedTitleFolder::new();
+    let old_path = fixture.folder.join("Fixture.Film.720p.mkv");
+    let new_dest = fixture.folder.join("Fixture.Film.1080p.mkv");
+    let existing = seed_media_file(&ctx, &title.id, &old_path, 16, 400).await;
+    let recycle_config = make_recycle_config(&fixture.recycle, &fixture.root);
+    let root = fixture.root.to_string_lossy().into_owned();
+    let before = tree_of(&fixture.target);
+    let upgrade = || {
+        execute_upgrade_for_test(
+            &app,
+            UpgradeForTestInput {
+                actor: &actor,
+                title: &title,
+                existing_file: &existing,
+                source_path: &fixture.source,
+                dest_path: &new_dest,
+                parsed: scryer_application::parse_release_metadata("Fixture.Film.1080p.WEB-DL"),
+                final_score: 650,
+                target_episode_ids: &[],
+                media_root: Some(&root),
+                recycle_config: &recycle_config,
+            },
+        )
+    };
+
+    let Err(error) = upgrade().await else {
+        panic!("an upgrade behind a link is refused");
+    };
+    assert_eq!(
+        error.reason(),
+        Some(scryer_application::disk::reason::DISK_LINK_NOT_FOLLOWED),
+        "{error:?}"
+    );
+    assert_eq!(tree_of(&fixture.target), before);
+    assert!(fixture.source.exists());
+    assert_eq!(tree_of(&fixture.recycle), Vec::new());
+
+    fixture.convert();
+    let upgraded = upgrade().await.expect("upgraded after conversion");
+    assert!(matches!(upgraded, UpgradeResult::Upgraded(_)));
+    assert_eq!(
+        std::fs::read(&new_dest).expect("placed"),
+        b"new fixture film, better"
+    );
+    assert!(std::fs::symlink_metadata(&new_dest).unwrap().is_file());
+    assert_eq!(
+        tree_of(&fixture.target),
+        before,
+        "the link's target keeps its file"
     );
 }

@@ -17,10 +17,12 @@ use futures_util::{
     stream::{self, BoxStream},
 };
 use scryer_application::{
-    API_KEY_PREFIX, AppError, AppResult, AppUseCase, AuthenticatedTokenClaims, JwtSessionScope,
-    OAuthAuthorizationSource,
+    AppError, AppResult, AppUseCase, AuthenticatedTokenClaims, CallerCredential,
+    CallerRequestFacts, IdentifiedCaller, JwtSessionScope, is_api_key_credential,
 };
-use scryer_domain::{ActorCapabilityMask, AppPermissionMask, Id};
+#[cfg(test)]
+use scryer_domain::{ActorCapabilityMask, AppPermissionMask};
+use scryer_domain::{CallerKind, Id};
 use scryer_interface::RequestLoaders;
 use scryer_interface::context::{
     ApiKeyManagementSession, AuthRuntimeStateHandle, AuthlessDefaultSession, ConnectionAuthEpoch,
@@ -72,7 +74,7 @@ pub(crate) const UNAUTHENTICATED_PUBLIC_ACCESS_ALLOWLIST_ENV: &str =
 const AUTHLESS_WEB_CLIENT_HEADER: &str = "x-scryer-web-client";
 const AUTHLESS_WEB_CLIENT_COOKIE: &str = "scryer_authless_client";
 const AUTHLESS_WEB_CLIENT_TTL_SECONDS: u64 = 5 * 60;
-const AUTHLESS_ACCESS_ALLOWLIST_DNS_CACHE_TTL: Duration = Duration::from_secs(5 * 60);
+const AUTHLESS_ACCESS_ALLOWLIST_DNS_CACHE_TTL: Duration = Duration::from_mins(5);
 const AUTHLESS_ACCESS_ALLOWLIST_DNS_NEGATIVE_CACHE_TTL: Duration = Duration::from_secs(30);
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -213,7 +215,7 @@ pub(crate) fn local_trust_allows_request_host(app: &AppUseCase, headers: &Header
 
 /// The `Host` a request named. A guard copies the URI authority into a
 /// missing `Host` (HTTP/2 carries it there) while the host check is on.
-fn request_host_header(headers: &HeaderMap) -> Option<&str> {
+pub(crate) fn request_host_header(headers: &HeaderMap) -> Option<&str> {
     headers
         .get(header::HOST)
         .and_then(|value| value.to_str().ok())
@@ -247,7 +249,12 @@ fn local_trust_host_check_exempt(request: &Request<Body>) -> bool {
     }
     matches!(
         request.uri().path(),
-        "/health" | "/health/ready" | "/oauth/token" | "/oauth/revoke" | "/graphql/ws"
+        "/health"
+            | "/health/ready"
+            | "/oauth/token"
+            | "/oauth/revoke"
+            | "/graphql/ws"
+            | crate::oidc_routes::OIDC_BACKCHANNEL_LOGOUT_PATH
     )
 }
 
@@ -750,17 +757,15 @@ fn request_is_secure(headers: &HeaderMap) -> bool {
     headers
         .get("x-forwarded-proto")
         .and_then(|value| value.to_str().ok())
-        .map(|value| {
+        .map_or_default(|value| {
             value
                 .split(',')
                 .any(|proto| proto.trim().eq_ignore_ascii_case("https"))
         })
-        .unwrap_or(false)
         || headers
             .get("forwarded")
             .and_then(|value| value.to_str().ok())
-            .map(forwarded_header_has_https_proto)
-            .unwrap_or(false)
+            .map_or_default(forwarded_header_has_https_proto)
 }
 
 fn forwarded_header_has_https_proto(value: &str) -> bool {
@@ -796,8 +801,7 @@ fn is_authless_cookie_nonce(value: &str) -> bool {
 fn unix_now() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
-        .map(|duration| duration.as_secs())
-        .unwrap_or(0)
+        .map_or_default(|duration| duration.as_secs())
 }
 
 fn hex_encode(bytes: &[u8]) -> String {
@@ -882,7 +886,7 @@ fn cors_allowed_origin(origin: &str) -> Option<String> {
 /// How long repeat rejections of one browser Origin log at debug after the
 /// first warning. A page left open on a disallowed origin reconnects every
 /// few seconds; one warning per origin per interval keeps the cause visible.
-const WS_ORIGIN_REJECTION_WARN_INTERVAL: Duration = Duration::from_secs(10 * 60);
+const WS_ORIGIN_REJECTION_WARN_INTERVAL: Duration = Duration::from_mins(10);
 /// Origins are client-supplied, so the remembered set is bounded.
 const WS_ORIGIN_REJECTION_LOG_CAPACITY: usize = 64;
 
@@ -930,8 +934,7 @@ impl WebSocketOriginPolicy {
         let origin = headers
             .get(header::ORIGIN)
             .and_then(|value| value.to_str().ok())
-            .map(str::trim)
-            .unwrap_or_default();
+            .map_or_default(str::trim);
         self.rejection_log.warning_due(origin, now)
     }
 
@@ -1320,7 +1323,7 @@ pub(crate) async fn graphql_ws_handler(
     if authorization_token_from_headers(&headers)
         .ok()
         .flatten()
-        .is_some_and(is_api_key_bearer)
+        .is_some_and(is_api_key_credential)
     {
         return (
             StatusCode::UNAUTHORIZED,
@@ -1790,7 +1793,7 @@ async fn validate_ws_oauth_session(
         .expect("OAuth session lock must not be poisoned")
         .clone();
     if let Some(oauth_session) = oauth_session {
-        app.validate_oauth_access_token(&oauth_session.client_id, &oauth_session.grant_id)
+        app.recheck_oauth_caller(&oauth_session.client_id, &oauth_session.grant_id)
             .await?;
     }
     Ok(())
@@ -2244,7 +2247,7 @@ pub(crate) async fn graphql_handler(
     let api_key_bearer = authorization_token_from_headers(&headers)
         .ok()
         .flatten()
-        .is_some_and(is_api_key_bearer);
+        .is_some_and(is_api_key_credential);
     // Public first-run metadata and the code-authorized choice must also work
     // when this browser retains a token from an earlier database.
     let actor_result = if setup.is_some()
@@ -2341,6 +2344,7 @@ pub(crate) async fn graphql_handler(
                 uri.authority()
                     .map(|authority| authority.as_str().to_string())
             }),
+        oidc_code_binding: crate::oidc_routes::code_binding_cookie(&headers),
     };
     let caller = actor.as_ref().zip(loaders.as_ref());
     let batch = match batch {
@@ -2421,6 +2425,8 @@ struct GraphqlRequestFacts {
     client_ip: IpAddr,
     /// The `Host` header, or the HTTP/2 authority when there is none.
     host: Option<String>,
+    /// The single sign-on code binding cookie, when the request brought one.
+    oidc_code_binding: Option<String>,
 }
 
 /// Attach the actor and request data an HTTP GraphQL operation runs with.
@@ -2457,6 +2463,9 @@ fn attach_graphql_request_data(
         .data(facts.login_attempt_limiter.clone())
         .data(RequestClientIp(facts.client_ip))
         .data(RequestHost(facts.host.clone()))
+        .data(scryer_interface::context::RequestOidcCodeBinding(
+            facts.oidc_code_binding.clone(),
+        ))
         .data(list_account_origin_policy.request_context())
 }
 
@@ -2487,6 +2496,11 @@ impl ApiKeyCaller {
     pub(crate) fn api_key_id(&self) -> Option<&str> {
         self.actor.api_key_id.as_deref()
     }
+
+    /// Whether the key's owner allowed it to use the MCP endpoint.
+    pub(crate) fn mcp_access(&self) -> bool {
+        self.actor.mcp_access
+    }
 }
 
 /// Why a request could not be admitted as an API-key caller.
@@ -2507,7 +2521,7 @@ pub(crate) enum ApiKeyCallerRefusal {
 
 /// Admit a request that authenticates with an API key and nothing else.
 ///
-/// Only a bearer token that carries the API-key prefix ([`API_KEY_PREFIX`]
+/// Only a bearer token that carries the API-key prefix ([`scryer_application::API_KEY_PREFIX`]
 /// followed by `_`) is resolved, so a request with no credentials never falls
 /// through to the authless default actor, and a refusal costs no database
 /// read.
@@ -2517,7 +2531,7 @@ pub(crate) async fn admit_api_key_caller(
     remote_addr: SocketAddr,
 ) -> Result<ApiKeyCaller, ApiKeyCallerRefusal> {
     match authorization_token_from_headers(headers) {
-        Ok(Some(token)) if is_api_key_bearer(token) => {}
+        Ok(Some(token)) if is_api_key_credential(token) => {}
         Ok(Some(_)) => return Err(ApiKeyCallerRefusal::NotApiKey),
         Ok(None) => return Err(ApiKeyCallerRefusal::Required),
         Err(_) => return Err(ApiKeyCallerRefusal::HeaderInvalid),
@@ -2605,6 +2619,7 @@ pub(crate) async fn execute_graphql_as_api_key_caller(
         login_attempt_limiter: login_attempt_limiter(state.rate_limiter.clone(), user_key),
         client_ip: caller.client_ip,
         host: caller.host.clone(),
+        oidc_code_binding: None,
     };
     let request = attach_graphql_request_data(
         request,
@@ -2899,6 +2914,7 @@ pub(crate) struct ResolvedActor {
     pub(crate) token_claims: AuthenticatedTokenClaims,
     source: ResolvedActorSource,
     api_key_id: Option<String>,
+    mcp_access: bool,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -3172,28 +3188,21 @@ async fn resolve_ws_connection_init_actor(
 
     if let Some(raw) = auth_value {
         return match parse_bearer_token(raw) {
-            Some(token) if is_api_key_bearer(token) => {
+            Some(token) if is_api_key_credential(token) => {
                 Err(to_gql_error(AppError::unauthorized_reason(
                     crate::error_reasons::HTTP_WEBSOCKET_API_KEY_UNSUPPORTED,
                     "API keys are not supported for WebSocket connections",
                 )))
             }
-            Some(token) => match app.authenticate_token_with_claims(token).await {
-                Ok((user, token_claims)) => attach_resolved_actor(
-                    app,
-                    user,
-                    token_claims,
-                    ResolvedActorSource::AuthenticatedToken,
-                    None,
-                )
+            Some(token) => app
+                .identify_websocket_token_caller(token)
                 .await
-                .map(|actor| {
+                .map(|caller| {
+                    let actor = ResolvedActor::from(caller);
                     touch_oauth_grant_last_used_background(app, &actor);
                     Some(actor)
                 })
                 .map_err(to_gql_error),
-                Err(error) => Err(to_gql_error(error)),
-            },
             None => Err(to_gql_error(AppError::unauthorized_reason(
                 crate::error_reasons::HTTP_AUTHORIZATION_HEADER_INVALID,
                 "invalid authorization header",
@@ -3230,143 +3239,88 @@ pub(crate) async fn resolve_actor(
 ) -> AppResult<Option<ResolvedActor>> {
     let snapshot = state.auth_runtime.snapshot();
     let local_trust = LocalTrustContext::from_app(&state.app).snapshot();
-    let local_bypass = local_ip_bypass_active_with(&snapshot, &local_trust, headers, remote_addr);
-    let actor = match authorization_token_from_headers(headers) {
-        Ok(Some(token)) if is_api_key_bearer(token) => {
-            match state.app.authenticate_api_key(token).await {
-                Ok(authentication) => {
-                    let mut user = authentication.user;
-                    user.username =
-                        format!("api ({}) obo {}", authentication.key_label, user.username);
-                    Some((
-                        user,
-                        AuthenticatedTokenClaims::default(),
-                        ResolvedActorSource::ApiKey,
-                        Some(authentication.key_id),
-                    ))
-                }
-                Err(error) => return Err(error),
+    let facts = CallerRequestFacts {
+        login_required: snapshot.effective_form_login_enabled,
+        host_allows_access_without_login: local_trust.allows_host(headers),
+        trusted_local_address: local_ip_bypass_active_with(
+            &snapshot,
+            &local_trust,
+            headers,
+            remote_addr,
+        ),
+    };
+    let credential = match authorization_token_from_headers(headers)? {
+        Some(token) => CallerCredential::Bearer(token),
+        None => CallerCredential::None,
+    };
+    Ok(state
+        .app
+        .identify_caller(credential, facts)
+        .await?
+        .map(ResolvedActor::from))
+}
+
+impl From<IdentifiedCaller> for ResolvedActor {
+    fn from(caller: IdentifiedCaller) -> Self {
+        let source = match caller.kind() {
+            CallerKind::ApiKey => ResolvedActorSource::ApiKey,
+            CallerKind::AccessWithoutLogin => ResolvedActorSource::AuthlessDefault,
+            CallerKind::Person
+            | CallerKind::OAuthClient
+            | CallerKind::IndexerClient
+            | CallerKind::Scryer => ResolvedActorSource::AuthenticatedToken,
+        };
+        Self {
+            user: caller.user,
+            token_claims: caller.token_claims,
+            source,
+            api_key_id: caller.api_key_id,
+            mcp_access: caller.mcp_access,
+        }
+    }
+}
+
+#[cfg(test)]
+mod test_callers {
+    use super::*;
+
+    /// Builds a caller the way the identity module admits one, for tests that
+    /// need an actor of a given source without a credential.
+    pub(super) async fn attach_resolved_actor(
+        app: &AppUseCase,
+        user: scryer_domain::User,
+        token_claims: AuthenticatedTokenClaims,
+        source: ResolvedActorSource,
+        api_key_id: Option<String>,
+    ) -> AppResult<ResolvedActor> {
+        use scryer_domain::{CallerAuthentication, CallerIdentity};
+        let caller = match source {
+            ResolvedActorSource::ApiKey => {
+                CallerIdentity::new(CallerKind::ApiKey, CallerAuthentication::ApiKey)
             }
-        }
-        Ok(Some(token)) => match state.app.authenticate_token_with_claims(token).await {
-            Ok((user, token_claims)) => {
-                if snapshot.effective_form_login_enabled
-                    && token_claims.oauth_authorization_source == OAuthAuthorizationSource::Authless
-                {
-                    None
-                } else {
-                    Some((
-                        user,
-                        token_claims,
-                        ResolvedActorSource::AuthenticatedToken,
-                        None,
-                    ))
-                }
+            ResolvedActorSource::AuthlessDefault => CallerIdentity::new(
+                CallerKind::AccessWithoutLogin,
+                CallerAuthentication::LoginDisabled,
+            ),
+            ResolvedActorSource::AuthenticatedToken | ResolvedActorSource::Explorer(_) => {
+                CallerIdentity::new(CallerKind::Person, CallerAuthentication::SessionToken)
             }
-            Err(error) => return Err(error),
-        },
-        Ok(None) if !snapshot.effective_form_login_enabled && !local_trust.allows_host(headers) => {
-            None
-        }
-        Ok(None) if !snapshot.effective_form_login_enabled => {
-            resolve_default_user(&state.app, true).await.map(|user| {
-                (
-                    anonymous_user(user),
-                    AuthenticatedTokenClaims::default(),
-                    ResolvedActorSource::AuthlessDefault,
-                    None,
-                )
-            })
-        }
-        Ok(None) if local_bypass => resolve_default_user(&state.app, false).await.map(|user| {
-            (
-                anonymous_user(user),
-                mfa_bypass_token_claims(),
-                ResolvedActorSource::AuthlessDefault,
-                None,
+        };
+        let mut actor = ResolvedActor::from(
+            app.admit_caller(
+                user,
+                token_claims,
+                caller,
+                api_key_id.map(scryer_application::AdmittedKey::full),
             )
-        }),
-        Ok(None) => None,
-        Err(error) => return Err(error),
-    };
-
-    match actor {
-        Some((user, token_claims, source, api_key_id)) => {
-            attach_resolved_actor(&state.app, user, token_claims, source, api_key_id)
-                .await
-                .map(Some)
-        }
-        None => Ok(None),
+            .await?,
+        );
+        actor.source = source;
+        Ok(actor)
     }
 }
-
-async fn attach_resolved_actor(
-    app: &AppUseCase,
-    user: scryer_domain::User,
-    token_claims: AuthenticatedTokenClaims,
-    source: ResolvedActorSource,
-    api_key_id: Option<String>,
-) -> AppResult<ResolvedActor> {
-    if token_claims.is_oauth_access_token() {
-        app.validate_oauth_access_token(
-            token_claims
-                .oauth_client_id
-                .as_deref()
-                .expect("OAuth token includes a client ID"),
-            token_claims
-                .oauth_grant_id
-                .as_deref()
-                .expect("OAuth token includes a grant ID"),
-        )
-        .await?;
-    }
-    let mut user = app.attach_user_authorization(user).await?;
-    user.authorization.actor_capabilities = match source {
-        ResolvedActorSource::AuthenticatedToken => token_claims.actor_capabilities,
-        ResolvedActorSource::ApiKey | ResolvedActorSource::Explorer(_) => ActorCapabilityMask::NONE,
-        ResolvedActorSource::AuthlessDefault => ActorCapabilityMask::MANAGE_OWN_ACCOUNT,
-    };
-    if source == ResolvedActorSource::ApiKey {
-        api_explorer::AccessMode::ApiKey.restrict(&mut user);
-    }
-    if token_claims.is_oauth_access_token() {
-        if token_claims.oauth_authorization_source == OAuthAuthorizationSource::Authless {
-            user = anonymous_user(user);
-        }
-        api_explorer::AccessMode::OAuth.restrict(&mut user);
-    }
-    Ok(ResolvedActor {
-        user,
-        token_claims,
-        source,
-        api_key_id,
-    })
-}
-
-async fn resolve_default_user(
-    app_use_case: &AppUseCase,
-    create_if_missing: bool,
-) -> Option<scryer_domain::User> {
-    match app_use_case.find_default_user().await {
-        Ok(Some(user)) => Some(user),
-        Ok(None) if create_if_missing => app_use_case.find_or_create_default_user().await.ok(),
-        Ok(None) => None,
-        Err(_) => None,
-    }
-}
-
-fn anonymous_user(mut user: scryer_domain::User) -> scryer_domain::User {
-    user.username = "Anonymous".to_string();
-    user
-}
-
-fn mfa_bypass_token_claims() -> AuthenticatedTokenClaims {
-    AuthenticatedTokenClaims {
-        mfa_verified_until: Some(i64::MAX),
-        mfa_step_up_verified_until: Some(i64::MAX),
-        ..AuthenticatedTokenClaims::default()
-    }
-}
+#[cfg(test)]
+use test_callers::attach_resolved_actor;
 
 fn authorization_token_from_headers(headers: &HeaderMap) -> Result<Option<&str>, AppError> {
     let Some(auth_header) = headers.get(header::AUTHORIZATION) else {
@@ -3387,12 +3341,6 @@ fn authorization_token_from_headers(headers: &HeaderMap) -> Result<Option<&str>,
     })?;
 
     Ok(Some(token))
-}
-
-fn is_api_key_bearer(token: &str) -> bool {
-    token
-        .strip_prefix(API_KEY_PREFIX)
-        .is_some_and(|suffix| suffix.starts_with('_'))
 }
 
 pub(crate) fn parse_bearer_token(raw: &str) -> Option<&str> {
@@ -3846,7 +3794,10 @@ async fn authless_access_decision_with_local_trust(
     AuthlessAccessDecision::Allow
 }
 
-fn request_client_ip(headers: &HeaderMap, remote_addr: Option<SocketAddr>) -> Option<IpAddr> {
+pub(crate) fn request_client_ip(
+    headers: &HeaderMap,
+    remote_addr: Option<SocketAddr>,
+) -> Option<IpAddr> {
     let peer_ip = remote_addr?.ip();
     if is_trusted_proxy_ip(peer_ip)
         && let Some(forwarded_ip) = forwarded_client_ip(headers)
@@ -4133,7 +4084,13 @@ fn classify_http_rate_limit(_method: &Method, path: &str) -> Option<HttpRateLimi
     if path == "/authless-client" {
         return Some(HttpRateLimitClass::AuthlessClient);
     }
-    if path == "/oauth/token" || path == "/oauth/authorize/decision" {
+    if path == crate::oidc_routes::OIDC_BACKCHANNEL_LOGOUT_PATH {
+        return Some(HttpRateLimitClass::OidcLogout);
+    }
+    if path == "/oauth/token"
+        || path == "/oauth/authorize/decision"
+        || crate::oidc_routes::is_endpoint(path)
+    {
         return Some(HttpRateLimitClass::OAuth);
     }
     if path.starts_with("/backups/")
@@ -4321,6 +4278,7 @@ pub(crate) mod integration_test_common;
 mod tests {
     use super::integration_test_common as common;
     use super::*;
+    use std::assert_matches;
 
     use axum::Router;
     use axum::body::to_bytes;
@@ -4459,6 +4417,8 @@ mod tests {
                 api_key: Some("emby-admin-key".into()),
                 emby_server_id: Some("emby-server".into()),
                 emby_connect_enabled: false,
+                silo_api_url: None,
+                silo_server_id: None,
                 path_mappings: Vec::new(),
                 created_at: now,
                 updated_at: now,
@@ -4584,13 +4544,25 @@ mod tests {
             .app
             .create_api_key(
                 &admin,
-                scryer_application::CreateApiKey {
-                    label: "local integration".into(),
-                    expiry: scryer_application::ApiKeyExpiryPreset::Never,
-                },
+                scryer_application::CreateApiKey::with_everything_offered(
+                    "local integration",
+                    scryer_application::ApiKeyExpiryPreset::Never,
+                ),
             )
             .await
             .expect("create API key");
+        // A full access key, as a key made before key permissions is: even
+        // it must not pass configuration MFA step-up below.
+        sqlx::query("UPDATE api_keys SET access_kind = 'full' WHERE id = ?")
+            .bind(&created.api_key.id)
+            .execute(context.db.pool())
+            .await
+            .expect("make the key full access");
+        sqlx::query("DELETE FROM permission_sets WHERE api_key_id = ?")
+            .bind(&created.api_key.id)
+            .execute(context.db.pool())
+            .await
+            .expect("drop the key's set");
         let mut headers = HeaderMap::new();
         headers.insert(
             header::AUTHORIZATION,
@@ -4620,10 +4592,10 @@ mod tests {
             actor.user.authorization.actor_capabilities,
             ActorCapabilityMask::NONE
         );
-        assert!(matches!(
+        assert_matches!(
             context.app.totp_enrollment_start(&actor.user).await,
             Err(AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. })
-        ));
+        );
 
         context
             .settings_store
@@ -4762,18 +4734,15 @@ mod tests {
 
     #[tokio::test]
     async fn background_restore_http_gate_blocks_aliases_fragments_batches_and_api_keys() {
-        tokio::time::timeout(Duration::from_secs(120), async {
-        use scryer_application::LibraryRepository;
+        tokio::time::timeout(Duration::from_mins(2), async {
         let context = common::TestContext::new().await;
         let administrator = context.app.find_or_create_default_user().await.unwrap();
         context
-            .libraries
-            .set_app_permission_mask_for_user(
+            .store_app_permissions(
                 &administrator.id,
                 scryer_domain::AppPermissionMask::MANAGE_SYSTEM_SETTINGS,
             )
-            .await
-            .unwrap();
+            .await;
         let proof = AuthlessWebClientProofState::new();
         let state = AuthState {
             app: context.app.clone(),
@@ -4990,10 +4959,10 @@ mod tests {
             .app
             .create_api_key(
                 &admin,
-                scryer_application::CreateApiKey {
-                    label: "WebSocket refusal fixture".into(),
-                    expiry: scryer_application::ApiKeyExpiryPreset::Never,
-                },
+                scryer_application::CreateApiKey::with_everything_offered(
+                    "WebSocket refusal fixture",
+                    scryer_application::ApiKeyExpiryPreset::Never,
+                ),
             )
             .await
             .expect("isolated API key");
@@ -5004,7 +4973,7 @@ mod tests {
                 .await
                 .is_ok()
         );
-        assert!(is_api_key_bearer(&issued_key.raw_key));
+        assert!(is_api_key_credential(&issued_key.raw_key));
         assert!(proof_state.validate_headers(&headers, Some(&proof)));
         assert!(!proof_state.validate_headers(&headers, None));
         let api_key = format!("Bearer {}", issued_key.raw_key);
@@ -5054,13 +5023,10 @@ mod tests {
 
     #[tokio::test]
     async fn account_link_origin_rejects_spoofed_http_headers_in_single_and_batch_requests() {
-        tokio::time::timeout(Duration::from_secs(60), async {
+        tokio::time::timeout(Duration::from_mins(1), async {
             let context = common::TestContext::new().await;
             let admin = context.app.find_or_create_default_user().await.expect("administrator");
-            let api_key = context.app.create_api_key(&admin, scryer_application::CreateApiKey {
-                label: "origin boundary".into(),
-                expiry: scryer_application::ApiKeyExpiryPreset::Never,
-            }).await.expect("API key");
+            let api_key = context.app.create_api_key(&admin, scryer_application::CreateApiKey::with_everything_offered("origin boundary", scryer_application::ApiKeyExpiryPreset::Never)).await.expect("API key");
             crate::settings_bootstrap::seed_service_setting_definitions(context.settings_store.clone())
                 .await
                 .expect("seed setting definitions");
@@ -5428,7 +5394,7 @@ mod tests {
             Duration::from_secs(310)
         );
         assert_eq!(
-            graphql_post_execution_timeout_for(Duration::from_secs(600)),
+            graphql_post_execution_timeout_for(Duration::from_mins(10)),
             Duration::from_secs(605)
         );
     }
@@ -5545,7 +5511,7 @@ mod tests {
     async fn temporary_unavailable_response_preserves_retry_after() {
         let response = map_app_error(AppError::temporary_unavailable(
             "subtitle provider is temporarily deferred",
-            Some(Duration::from_secs(120)),
+            Some(Duration::from_mins(2)),
         ));
 
         assert_eq!(response.status(), StatusCode::SERVICE_UNAVAILABLE);
@@ -6189,6 +6155,7 @@ mod tests {
             token_claims: AuthenticatedTokenClaims::default(),
             source: ResolvedActorSource::AuthlessDefault,
             api_key_id: None,
+            mcp_access: false,
         }
     }
 
@@ -6384,7 +6351,7 @@ mod tests {
         );
         *request.body_mut() = Body::from(r#"{"query":"{ titles { id } }"}"#);
         let response =
-            tokio::time::timeout(std::time::Duration::from_secs(60), graphql.oneshot(request))
+            tokio::time::timeout(std::time::Duration::from_mins(1), graphql.oneshot(request))
                 .await
                 .unwrap()
                 .unwrap();
@@ -6428,7 +6395,7 @@ mod tests {
                                 .insert("x-api-key", HeaderValue::from_str(&key.raw_key).unwrap());
                         }
                         let response = tokio::time::timeout(
-                            std::time::Duration::from_secs(60),
+                            std::time::Duration::from_mins(1),
                             mounted.clone().oneshot(request),
                         )
                         .await
@@ -6447,7 +6414,7 @@ mod tests {
             }
         }
         let response = tokio::time::timeout(
-            std::time::Duration::from_secs(60),
+            std::time::Duration::from_mins(1),
             router.oneshot(request_with_peer(
                 "/newznab/api/extra",
                 SocketAddr::from((Ipv4Addr::new(8, 8, 8, 8), 3000)),
@@ -6898,17 +6865,6 @@ mod tests {
             &missing_chain_headers,
             peer
         ));
-    }
-
-    #[test]
-    fn local_ip_bypass_claims_satisfy_step_up_checks() {
-        let claims = mfa_bypass_token_claims();
-
-        assert_eq!(claims.mfa_verified_until, Some(i64::MAX));
-        assert_eq!(
-            claims.session_scope,
-            scryer_application::JwtSessionScope::Full
-        );
     }
 
     #[test]
@@ -7577,6 +7533,25 @@ mod tests {
             Some(HttpRateLimitClass::OAuth)
         );
         assert!(skip_http_rate_limit(&Method::GET, "/oauth/authorize"));
+    }
+
+    #[test]
+    fn single_sign_on_routes_use_oauth_quota_and_logout_its_own() {
+        for (method, path) in [
+            (Method::GET, "/auth/oidc/start"),
+            (Method::GET, "/auth/oidc/callback"),
+        ] {
+            assert_eq!(
+                classify_http_rate_limit(&method, path),
+                Some(HttpRateLimitClass::OAuth),
+                "{path}"
+            );
+        }
+        assert_eq!(
+            classify_http_rate_limit(&Method::POST, "/auth/oidc/backchannel-logout"),
+            Some(HttpRateLimitClass::OidcLogout)
+        );
+        assert!(skip_http_rate_limit(&Method::GET, "/auth/oidc/elsewhere"));
     }
 
     #[test]

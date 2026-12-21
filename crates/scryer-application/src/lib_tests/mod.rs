@@ -17,6 +17,7 @@ use tokio::time::{Duration, Instant, sleep, timeout};
 
 mod acquisition_recovery;
 mod activity_read_paths;
+mod activity_runs;
 mod bridge_cour_titles;
 mod consolidation;
 mod cross_library_transfer;
@@ -28,6 +29,7 @@ mod downloads;
 pub(crate) use downloads::RecordingDownloadRegistry;
 mod episode_file_delete;
 mod episode_metadata_refresh;
+mod facet_disabled_jobs;
 mod file_privacy;
 mod film_file_link;
 mod folder_match;
@@ -35,11 +37,14 @@ mod full_hash_backfill;
 mod golden_resolution_corpus;
 mod grab_job;
 mod import_existing_score;
+mod import_job_runs;
 mod import_rejection_reopen;
 mod indexer_backoff_reset;
 mod indexer_download_client_mappings;
 mod indexer_monthly_limit_grabs;
 mod interactive_release_search;
+mod job_run_control;
+mod job_run_handle;
 mod job_run_terminal_write;
 mod landed_bar_memo;
 mod libraries;
@@ -50,6 +55,7 @@ mod lifecycle_claims;
 mod lifecycle_evaluation;
 mod lifecycle_execution;
 mod lifecycle_playback_watch;
+mod lifecycle_profile_evaluations;
 mod lifecycle_rules;
 mod lifecycle_safety;
 mod lifecycle_sequence_deletion;
@@ -67,9 +73,15 @@ mod list_provider_settings;
 mod list_user_events;
 mod media_analysis;
 mod media_requests;
+mod media_server_season_items;
 mod media_server_signals;
 mod metadata_search;
+mod multi_profile_acquisition;
 mod multilingual_title_matching;
+mod overlay_episode_switch;
+mod overlay_settings_store;
+mod plex_collection_order;
+mod profile_slots;
 mod queueing;
 mod recycle_bin_roots;
 mod recycle_purge_selection;
@@ -93,18 +105,27 @@ mod seeding_gate;
 mod seeding_profiles;
 mod series_metadata;
 mod series_title_hydration;
+mod service_runs;
 mod subtitle_circuit;
 mod subtitle_permissions;
+mod subtitle_upgrades;
+mod title_artwork_picker;
 mod title_catalog_reads;
 mod title_delete_missing_folder;
 mod title_hydration;
 mod title_image_cache;
 mod title_matcher_invalidation;
 mod title_updates;
+mod transcode_jobs;
+mod transcode_profiles;
+mod transcoding_executors;
+mod transcoding_settings;
+mod transcoding_workers;
 mod unconfirmed_grab_release;
 mod user_permissions;
 mod users_admin_titles;
 mod verification_settings;
+mod wanted_availability_hold;
 mod wanted_scope_lookup;
 
 mod request_rules_support;
@@ -118,12 +139,11 @@ mod support_library_show;
 mod support_settings_scan;
 pub(crate) use library_scan::{NestedDiscoveryGateway, bootstrap_nested_discovery_app};
 use support_acquisition_downloads::*;
-#[cfg(unix)]
 pub(crate) use support_bootstrap_fixtures::bootstrap_application_upgrade;
 use support_bootstrap_fixtures::*;
 #[cfg_attr(not(unix), allow(unused_imports))]
 pub(crate) use support_bootstrap_fixtures::{
-    bootstrap, bootstrap_import_tracking_spy, bootstrap_with_title_repo,
+    bootstrap, bootstrap_import_tracking_spy, bootstrap_with_title_repo, make_due_hydration_title,
 };
 pub(crate) use support_catalog::MockTitleRepo;
 use support_catalog::*;
@@ -215,6 +235,9 @@ pub(super) struct RecordingScopeIndexerCoverageRepo {
     rows: Mutex<Vec<(String, String, String, String)>>,
     /// How many times `list_coverage_for_scope_keys` was called.
     list_calls: AtomicUsize,
+    /// `searched_at` overrides by `(scope_key, indexer_id)`; other rows read
+    /// as searched now.
+    searched_at: std::sync::Mutex<HashMap<(String, String), String>>,
 }
 
 impl RecordingScopeIndexerCoverageRepo {
@@ -228,6 +251,23 @@ impl RecordingScopeIndexerCoverageRepo {
 
     pub(super) fn list_calls(&self) -> usize {
         self.list_calls.load(Ordering::SeqCst)
+    }
+
+    /// Report the receipt for `(scope_key, indexer_id)` as searched at
+    /// `searched_at` instead of now.
+    pub(super) fn backdate(
+        &self,
+        scope_key: &str,
+        indexer_id: &str,
+        searched_at: chrono::DateTime<chrono::Utc>,
+    ) {
+        self.searched_at
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .insert(
+                (scope_key.to_string(), indexer_id.to_string()),
+                searched_at.to_rfc3339(),
+            );
     }
 
     pub(super) async fn indexers_for_scope(&self, scope_key: &str) -> Vec<String> {
@@ -286,6 +326,15 @@ impl ScopeIndexerCoverageRepository for RecordingScopeIndexerCoverageRepo {
         Ok(())
     }
 
+    async fn prune_scopes(&self, scope_keys: &[String]) -> AppResult<()> {
+        let pruned: HashSet<&str> = scope_keys.iter().map(String::as_str).collect();
+        self.rows
+            .lock()
+            .await
+            .retain(|(sk, _, _, _)| !pruned.contains(sk.as_str()));
+        Ok(())
+    }
+
     async fn prune_scope_indexer(&self, scope_key: &str, indexer_id: &str) -> AppResult<()> {
         self.rows
             .lock()
@@ -300,6 +349,11 @@ impl ScopeIndexerCoverageRepository for RecordingScopeIndexerCoverageRepo {
     ) -> AppResult<Vec<ScopeCoverageRow>> {
         self.list_calls.fetch_add(1, Ordering::SeqCst);
         let wanted: HashSet<&str> = scope_keys.iter().map(String::as_str).collect();
+        let searched_at = self
+            .searched_at
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clone();
         Ok(self
             .rows
             .lock()
@@ -310,7 +364,10 @@ impl ScopeIndexerCoverageRepository for RecordingScopeIndexerCoverageRepo {
                 scope_key: scope_key.clone(),
                 indexer_id: indexer_id.clone(),
                 fingerprint: fingerprint.clone(),
-                searched_at: chrono::Utc::now().to_rfc3339(),
+                searched_at: searched_at
+                    .get(&(scope_key.clone(), indexer_id.clone()))
+                    .cloned()
+                    .unwrap_or_else(|| chrono::Utc::now().to_rfc3339()),
             })
             .collect())
     }
@@ -413,6 +470,16 @@ pub(crate) fn steps_source(
                 }
                 _ => panic!("move step without a target"),
             },
+            Kind::TranscodeKeep | Kind::TranscodeReplace => {
+                let LifecycleActionStepParameters::Transcode { profile } = &step.parameters else {
+                    panic!("transcode step without a profile");
+                };
+                if step.kind == Kind::TranscodeReplace {
+                    actions.transcode_replace = Some(profile.clone());
+                } else {
+                    actions.transcode_keep = Some(profile.clone());
+                }
+            }
         }
     }
     append_actions_to_match_source(source.as_ref(), &actions)
@@ -472,6 +539,12 @@ fn append_actions_to_match_source(
     }
     if let Some(root) = actions.move_to_root.as_deref() {
         heads.push(format!("move_to_root := {}", rego_string(root)));
+    }
+    if let Some(profile) = actions.transcode_keep.as_deref() {
+        heads.push(format!("transcode_keep := {}", rego_string(profile)));
+    }
+    if let Some(profile) = actions.transcode_replace.as_deref() {
+        heads.push(format!("transcode_replace := {}", rego_string(profile)));
     }
     if let Some(message) = actions.notify.as_deref() {
         heads.push(format!("notify := {}", rego_string(message)));

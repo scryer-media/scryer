@@ -514,12 +514,10 @@ impl DelayProfile {
             (Some(eligible_at), None) | (None, Some(eligible_at)) => Some(eligible_at),
             (None, None) => None,
         };
-        let min_age_hold_minutes = min_age_eligible_at
-            .map(|eligible_at| remaining_minutes(eligible_at, *now))
-            .unwrap_or(0);
-        let protocol_hold_minutes = protocol_eligible_at
-            .map(|eligible_at| remaining_minutes(eligible_at, *now))
-            .unwrap_or(0);
+        let min_age_hold_minutes =
+            min_age_eligible_at.map_or_default(|eligible_at| remaining_minutes(eligible_at, *now));
+        let protocol_hold_minutes =
+            protocol_eligible_at.map_or_default(|eligible_at| remaining_minutes(eligible_at, *now));
         let effective_delay_minutes = min_age_hold_minutes.max(protocol_hold_minutes);
         let reason = if protocol_hold_minutes > min_age_hold_minutes {
             DelayDecisionReason::PendingDelay

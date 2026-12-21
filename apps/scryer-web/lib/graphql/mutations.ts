@@ -1,4 +1,5 @@
 import {
+  ACTIVITY_JOB_RUN_FIELDS,
   BACKUP_INFO_FIELDS,
   INDEXER_SEARCH_EXTRA_RESULT_FIELDS,
   JOB_RUN_FIELDS,
@@ -9,6 +10,7 @@ import {
   LIFECYCLE_RULE_SET_DETAIL_FIELDS,
   LIFECYCLE_RULE_SET_FIELDS,
   MEDIA_SERVER_CONNECTION_FIELDS,
+  OIDC_PROVIDER_FIELDS,
   POST_PROCESSING_SCRIPT_FIELDS,
   PROVIDER_CONFIG_VALUE_FIELDS,
   RELEASE_SEARCH_RESULT_FIELDS,
@@ -165,8 +167,12 @@ export const revokeMyOauthAppMutation = `mutation RevokeMyOauthApp($grantId: ID!
 export const createMyApiKeyMutation = `mutation CreateMyApiKey($input: CreateMyApiKeyInput!) {
   createMyApiKey(input: $input) {
     apiKey
-    key { id label actor expiresAt revokedAt lastUsedAt createdAt provisioningSource }
+    key { id }
   }
+}`;
+
+export const updateMyApiKeyAccessMutation = `mutation UpdateMyApiKeyAccess($input: UpdateMyApiKeyAccessInput!) {
+  updateMyApiKeyAccess(input: $input) { id }
 }`;
 
 export const revokeMyApiKeyMutation = `mutation RevokeMyApiKey($id: ID!) {
@@ -320,6 +326,51 @@ export const setUserLibraryPermissionsMutation = `mutation SetUserLibraryPermiss
   }
 }`;
 
+const PERMISSION_GROUP_FIELDS = `
+    id
+    name
+    description
+    appPermissions
+    allLibrariesPermissions
+    libraryPermissions {
+      libraryId
+      permissions
+    }`;
+
+export const createPermissionGroupMutation = `mutation CreatePermissionGroup($input: PermissionGroupInput!) {
+  createPermissionGroup(input: $input) {${PERMISSION_GROUP_FIELDS}
+  }
+}`;
+
+export const updatePermissionGroupMutation = `mutation UpdatePermissionGroup($input: UpdatePermissionGroupInput!) {
+  updatePermissionGroup(input: $input) {${PERMISSION_GROUP_FIELDS}
+  }
+}`;
+
+export const deletePermissionGroupMutation = `mutation DeletePermissionGroup($id: ID!) {
+  deletePermissionGroup(id: $id) {
+    id
+  }
+}`;
+
+export const addPermissionGroupMembersMutation = `mutation AddPermissionGroupMembers($input: PermissionGroupMembersInput!) {
+  addPermissionGroupMembers(input: $input) {
+    groupId
+  }
+}`;
+
+export const removePermissionGroupMembersMutation = `mutation RemovePermissionGroupMembers($input: PermissionGroupMembersInput!) {
+  removePermissionGroupMembers(input: $input) {
+    groupId
+  }
+}`;
+
+export const setUserPermissionGroupsMutation = `mutation SetUserPermissionGroups($input: SetUserPermissionGroupsInput!) {
+  setUserPermissionGroups(input: $input) {
+    id
+  }
+}`;
+
 export const deleteUserMutation = `mutation DeleteUser($id: ID!) {
   deleteUser(id: $id) {
     id
@@ -430,6 +481,8 @@ export const createIndexerMutation = `mutation CreateIndexer($input: CreateIndex
     maxQueriesPerMinute
     maxRequestsPerMonth
     maxGrabsPerMonth
+    maxRequestsPerDay
+    maxGrabsPerDay
     disabledUntil
     isEnabled
     isManaged
@@ -462,6 +515,8 @@ export const updateIndexerMutation = `mutation UpdateIndexer($input: UpdateIndex
     maxQueriesPerMinute
     maxRequestsPerMonth
     maxGrabsPerMonth
+    maxRequestsPerDay
+    maxGrabsPerDay
     disabledUntil
     isEnabled
     isManaged
@@ -758,6 +813,54 @@ export const reassignEpisodeFileMutation = `mutation ReassignEpisodeFile($input:
   }
 }`;
 
+const LIBRARY_ADDED_QUALITY_PROFILE_FIELDS = `
+    key
+    qualityProfileId
+    qualityProfileName`;
+
+export const setLibraryAddedQualityProfileMutation = `mutation SetLibraryAddedQualityProfile($input: SetLibraryAddedQualityProfileInput!) {
+  setLibraryAddedQualityProfile(input: $input) {${LIBRARY_ADDED_QUALITY_PROFILE_FIELDS}
+  }
+}`;
+
+export const removeLibraryAddedQualityProfileMutation = `mutation RemoveLibraryAddedQualityProfile($libraryId: ID!, $key: String!) {
+  removeLibraryAddedQualityProfile(libraryId: $libraryId, key: $key) {${LIBRARY_ADDED_QUALITY_PROFILE_FIELDS}
+  }
+}`;
+
+const TITLE_QUALITY_PROFILE_FIELDS = `
+    key
+    isMain
+    qualityProfileId
+    qualityProfileName
+    origin
+    enabled
+    hasTitleChoice`;
+
+export const setTitleQualityProfileChoiceMutation = `mutation SetTitleQualityProfileChoice($input: SetTitleQualityProfileChoiceInput!) {
+  setTitleQualityProfileChoice(input: $input) {${TITLE_QUALITY_PROFILE_FIELDS}
+  }
+}`;
+
+export const clearTitleQualityProfileChoiceMutation = `mutation ClearTitleQualityProfileChoice($titleId: ID!, $key: String!) {
+  clearTitleQualityProfileChoice(titleId: $titleId, key: $key) {${TITLE_QUALITY_PROFILE_FIELDS}
+  }
+}`;
+
+export const moveMediaFileToQualityProfileMutation = `mutation MoveMediaFileToQualityProfile($input: MoveMediaFileToQualityProfileInput!) {
+  moveMediaFileToQualityProfile(input: $input) {
+    file {
+      id
+      filePath
+      role
+      qualityProfile { key isMain qualityProfileName titleHasMultipleQualityProfiles }
+    }
+    previousPath
+    arrivedAsPrimary
+    leftPrimary
+  }
+}`;
+
 export const deleteEpisodeFilesMutation = `mutation DeleteEpisodeFiles($input: DeleteEpisodeFilesInput!) {
   deleteEpisodeFiles(input: $input) {
     acceptedFileIds
@@ -919,8 +1022,76 @@ ${JOB_RUN_FIELDS}
   }
 }`;
 
+export const dismissFailedJobRunsMutation = `mutation DismissFailedJobRuns($ids: [ID!]!) {
+  dismissFailedJobRuns(ids: $ids)
+}`;
+
+export const cancelJobRunMutation = `mutation CancelJobRun($id: ID!) {
+  cancelJobRun(id: $id) {
+${ACTIVITY_JOB_RUN_FIELDS}
+  }
+}`;
+
+export const pauseJobRunMutation = `mutation PauseJobRun($id: ID!) {
+  pauseJobRun(id: $id) {
+${ACTIVITY_JOB_RUN_FIELDS}
+  }
+}`;
+
+export const resumeJobRunMutation = `mutation ResumeJobRun($id: ID!) {
+  resumeJobRun(id: $id) {
+${ACTIVITY_JOB_RUN_FIELDS}
+  }
+}`;
+
+export const activityCancelTranscodeJobMutation = `mutation ActivityCancelTranscodeJob($id: ID!) {
+  cancelTranscodeJob(id: $id) {
+    id
+  }
+}`;
+
+export const pauseTranscodeJobMutation = `mutation PauseTranscodeJob($id: ID!) {
+  pauseTranscodeJob(id: $id)
+}`;
+
+export const resumeTranscodeJobMutation = `mutation ResumeTranscodeJob($id: ID!) {
+  resumeTranscodeJob(id: $id)
+}`;
+
+/**
+ * Queue a failed or cancelled transcode job again, with the same file,
+ * profile, original choice and trigger.
+ */
+export const retryTranscodeJobMutation = `mutation RetryTranscodeJob($id: ID!) {
+  retryTranscodeJob(id: $id) {
+    id
+  }
+}`;
+
 export const updateSubtitleSettingsMutation = `mutation UpdateSubtitleSettings($input: UpdateSubtitleSettingsInput!) {
   updateSubtitleSettings(input: $input) {${SUBTITLE_SETTINGS_FIELDS}
+  }
+}`;
+
+export const createSubtitleLanguageProfileMutation = `mutation CreateSubtitleLanguageProfile($input: SubtitleLanguageProfileInput!) {
+  createSubtitleLanguageProfile(input: $input) {
+    id
+  }
+}`;
+
+export const updateSubtitleLanguageProfileMutation = `mutation UpdateSubtitleLanguageProfile($id: ID!, $input: SubtitleLanguageProfileInput!) {
+  updateSubtitleLanguageProfile(id: $id, input: $input) {
+    id
+  }
+}`;
+
+export const deleteSubtitleLanguageProfileMutation = `mutation DeleteSubtitleLanguageProfile($id: ID!) {
+  deleteSubtitleLanguageProfile(id: $id)
+}`;
+
+export const setLibrarySubtitleLanguageProfileMutation = `mutation SetLibrarySubtitleLanguageProfile($libraryId: ID!, $profileId: ID) {
+  setLibrarySubtitleLanguageProfile(libraryId: $libraryId, profileId: $profileId) {
+    id
   }
 }`;
 
@@ -968,6 +1139,14 @@ export const updateMovieAvailabilitySettingsMutation = `mutation UpdateMovieAvai
   }
 }`;
 
+export const updateSetupPrivacySettingsMutation = `mutation UpdateSetupPrivacySettings($input: UpdateGeneralSettingsInput!) {
+  updateGeneralSettings(input: $input) {
+    personalizedDiscoveryEnabled
+    srrdbFilenameRecoveryEnabled
+    thediscdbLookupEnabled
+  }
+}`;
+
 export const updateGeneralSettingsMutation = `mutation UpdateGeneralSettings($input: UpdateGeneralSettingsInput!) {
   updateGeneralSettings(input: $input) {
     disabledFacets
@@ -975,6 +1154,7 @@ export const updateGeneralSettingsMutation = `mutation UpdateGeneralSettings($in
     experimentalFeaturesEnabled
     personalizedDiscoveryEnabled
     srrdbFilenameRecoveryEnabled
+    thediscdbLookupEnabled
     keepHistoryForever
     historyRetentionDays
     imageCacheMaxSizeMb
@@ -986,6 +1166,7 @@ export const updateGeneralSettingsMutation = `mutation UpdateGeneralSettings($in
       fingerprintSha256
       pem
     }
+    metadataLanguage
   }
 }`;
 
@@ -993,6 +1174,7 @@ export const setMyUiSettingsMutation = `mutation SetMyUiSettings($input: SetMyUi
   setMyUiSettings(input: $input) {
     theme
     palette
+    style
     dateTimeFormat
     highlightColor
     secondaryColor
@@ -1005,6 +1187,7 @@ export const setMyUiSettingsMutation = `mutation SetMyUiSettings($input: SetMyUi
     sidebarMode
     defaultLandingView
     hiddenFacets
+    restoreLastCatalogFilters
     language
     tableColumns {
       deviceClass
@@ -1018,6 +1201,10 @@ export const setMyUiSettingsMutation = `mutation SetMyUiSettings($input: SetMyUi
       deviceClass
       facet
       viewMode
+      sort {
+        key
+        direction
+      }
     }
     tours {
       tourId
@@ -1042,6 +1229,7 @@ export const setMyCatalogViewMutation = `mutation SetMyCatalogView($input: SetMy
   setMyCatalogView(input: $input) {
     theme
     palette
+    style
     dateTimeFormat
     highlightColor
     secondaryColor
@@ -1054,6 +1242,7 @@ export const setMyCatalogViewMutation = `mutation SetMyCatalogView($input: SetMy
     sidebarMode
     defaultLandingView
     hiddenFacets
+    restoreLastCatalogFilters
     language
     tableColumns {
       deviceClass
@@ -1067,6 +1256,10 @@ export const setMyCatalogViewMutation = `mutation SetMyCatalogView($input: SetMy
       deviceClass
       facet
       viewMode
+      sort {
+        key
+        direction
+      }
     }
     tours {
       tourId
@@ -1090,6 +1283,7 @@ export const setMyCatalogViewMutation = `mutation SetMyCatalogView($input: SetMy
 const UI_SETTINGS_PAYLOAD_FIELDS = `
     theme
     palette
+    style
     dateTimeFormat
     highlightColor
     secondaryColor
@@ -1102,6 +1296,7 @@ const UI_SETTINGS_PAYLOAD_FIELDS = `
     sidebarMode
     defaultLandingView
     hiddenFacets
+    restoreLastCatalogFilters
     language
     tableColumns {
       deviceClass
@@ -1115,6 +1310,10 @@ const UI_SETTINGS_PAYLOAD_FIELDS = `
       deviceClass
       facet
       viewMode
+      sort {
+        key
+        direction
+      }
     }
     tours {
       tourId
@@ -1435,6 +1634,18 @@ export const updateTitleTagsMutation = `mutation UpdateTitleTags($input: UpdateT
   }
 }`;
 
+/// Switches one added quality profile on or off for every selected title in
+/// one call; titles it does not apply to come back counted by reason.
+export const setTitlesAddedQualityProfileEnabledMutation = `mutation SetTitlesAddedQualityProfileEnabled($input: SetTitlesAddedQualityProfileEnabledInput!) {
+  setTitlesAddedQualityProfileEnabled(input: $input) {
+    changed
+    skipped {
+      reason
+      count
+    }
+  }
+}`;
+
 /// The series-movie twin of `updateTitleTags`. A series movie is a link row,
 /// not a title, so its tags are patched by link id and read back off the link.
 export const updateSeriesMovieTagsMutation = `mutation UpdateSeriesMovieTags($input: UpdateSeriesMovieTagsInput!) {
@@ -1684,6 +1895,29 @@ export const beginManualImportSelectionMutation = `mutation BeginManualImportSel
         durationSeconds
         report { status warnings { code message } }
         disc { ${MEDIA_DISC_FIELDS} }
+      }
+      discFolder {
+        holdReasonCode
+        automaticTitleId
+        titleCount
+        titles {
+          id
+          durationSeconds
+          chapterCount
+          clipCount
+          angleCount
+          audioTracks {
+            language
+            codec
+            layout
+          }
+          subtitleTracks {
+            language
+          }
+          dolbyVision
+          sameClipsAs
+          sameClipsCopiedTitleId
+        }
       }
       quality
       parsedSeason
@@ -2453,6 +2687,11 @@ export const updateRecycleBinSettingsMutation = `mutation UpdateRecycleBinSettin
     enabled
     path
     retentionDays
+    freeSpace {
+      enabled
+      unit
+      value
+    }
     effectivePaths
     validationError
     relocation {
@@ -2755,8 +2994,8 @@ export const updateTrackedRulePackMutation = `mutation UpdateTrackedRulePack($pa
   }
 }`;
 
-export const setTrackedRulePackSettingsMutation = `mutation SetTrackedRulePackSettings($packId: String!, $enabledTemplateIds: [String!]!, $priorities: [TrackedRulePackPriorityInput!]!, $autoUpdate: Boolean!, $expectedRevision: Long!) {
-  setTrackedRulePackSettings(packId: $packId, enabledTemplateIds: $enabledTemplateIds, priorities: $priorities, autoUpdate: $autoUpdate, expectedRevision: $expectedRevision) {
+export const setTrackedRulePackSettingsMutation = `mutation SetTrackedRulePackSettings($packId: String!, $enabledTemplateIds: [String!]!, $priorities: [TrackedRulePackPriorityInput!]!, $autoUpdate: Boolean!, $expectedRevision: Long!, $tagFilters: [TrackedRulePackTagFilterInput!]) {
+  setTrackedRulePackSettings(packId: $packId, enabledTemplateIds: $enabledTemplateIds, priorities: $priorities, autoUpdate: $autoUpdate, expectedRevision: $expectedRevision, tagFilters: $tagFilters) {
     packId
     revision
   }
@@ -3273,6 +3512,7 @@ export const searchSubtitlesMutation = `mutation SearchSubtitles($input: SearchS
       uploader
       downloadCount
       hashMatched
+      providerConfigId
     }
   }
 }`;
@@ -3302,6 +3542,11 @@ export const blocklistExternalSubtitleMutation = `mutation BlocklistExternalSubt
 export const submitMediaIssueMutation = `mutation SubmitMediaIssue($input: SubmitMediaIssueInput!) {
   submitMediaIssue(input: $input) {
     id
+    status
+    remediation
+    authorizedRemediation
+    executionStatus
+    fileName
   }
 }`;
 
@@ -3417,6 +3662,15 @@ export const markTrackedDownloadFailedMutation = `mutation MarkTrackedDownloadFa
   }
 }`;
 
+export const retryTrackedDownloadImportMutation = `mutation RetryTrackedDownloadImport($input: RetryTrackedDownloadImportInput!) {
+  retryTrackedDownloadImport(input: $input) {
+    kind
+    downloadClientItemId
+    clientId
+    clientType
+  }
+}`;
+
 export const assignTrackedDownloadTitleMutation = `mutation AssignTrackedDownloadTitle($input: AssignTrackedDownloadTitleInput!) {
   assignTrackedDownloadTitle(input: $input) {
     kind
@@ -3467,6 +3721,7 @@ export type SubtitleSearchResult = {
   uploader: string | null;
   downloadCount: number | null;
   hashMatched: boolean;
+  providerConfigId: string | null;
 };
 
 export const setIndexerDownloadClientMappingMutation = `mutation SetIndexerDownloadClientMapping($input: SetIndexerDownloadClientMappingInput!) {
@@ -3638,9 +3893,200 @@ export const createFolderMutation = `mutation CreateFolder($parentPath: String!,
   }
 }`;
 
+export const setOverlayLibraryMutation = `mutation SetOverlayLibrary($input: SetOverlayLibraryInput!) {
+  setOverlayLibrary(input: $input)
+}`;
+
+export const updateOverlaySettingsMutation = `mutation UpdateOverlaySettings($input: UpdateOverlaySettingsInput!) {
+  updateOverlaySettings(input: $input) { reconcileIntervalSeconds }
+}`;
+
+export const setPosterPushConnectionMutation = `mutation SetPosterPushConnection($connectionId: ID!, $enabled: Boolean!) {
+  setPosterPushConnection(connectionId: $connectionId, enabled: $enabled)
+}`;
+
+export const saveOverlayTemplateMutation = `mutation SaveOverlayTemplate($input: SaveOverlayTemplateInput!) {
+  saveOverlayTemplate(input: $input) { id name shape contentHash isDefault }
+}`;
+
+export const deleteOverlayTemplateMutation = `mutation DeleteOverlayTemplate($id: ID!) {
+  deleteOverlayTemplate(id: $id)
+}`;
+
+export const setPlexCollectionListMutation = `mutation SetPlexCollectionList($subscriptionId: ID!, $enabled: Boolean!) {
+  setPlexCollectionList(subscriptionId: $subscriptionId, enabled: $enabled)
+}`;
+
+export const movePlexCollectionListMutation = `mutation MovePlexCollectionList($subscriptionId: ID!, $up: Boolean!) {
+  movePlexCollectionList(subscriptionId: $subscriptionId, up: $up)
+}`;
+
+export const movePlexCollectionProviderMutation = `mutation MovePlexCollectionProvider($provider: String!, $up: Boolean!) {
+  movePlexCollectionProvider(provider: $provider, up: $up)
+}`;
+
+export const setPlexCollectionPosterMutation = `mutation SetPlexCollectionPoster($input: PlexCollectionPosterInput!) {
+  setPlexCollectionPoster(input: $input)
+}`;
+
+export const uploadPlexCollectionLogoMutation = `mutation UploadPlexCollectionLogo($subscriptionId: ID!, $imageBase64: String!) {
+  uploadPlexCollectionLogo(subscriptionId: $subscriptionId, imageBase64: $imageBase64)
+}`;
+
+export const syncPlexCollectionsMutation = `mutation SyncPlexCollections {
+  syncPlexCollections
+}`;
+
+export const rebuildOverlaysMutation = `mutation RebuildOverlays {
+  rebuildOverlays
+}`;
+
+export const revertAllOverlaysMutation = `mutation RevertAllOverlays {
+  revertAllOverlays
+}`;
+
 export const setLibraryFullHashBackfillMutation = `mutation SetLibraryFullHashBackfill($input: SetLibraryFullHashBackfillInput!) {
   setLibraryFullHashBackfill(input: $input) {
     id
     fullHashBackfillEnabled
   }
+}`;
+
+const SAVED_FILTER_FIELDS = `
+    id
+    scope
+    name
+    conditions
+    view
+    defaultFor`;
+
+export const createMySavedFilterMutation = `mutation CreateMySavedFilter($input: CreateSavedFilterInput!) {
+  createMySavedFilter(input: $input) {${SAVED_FILTER_FIELDS}
+  }
+}`;
+
+export const updateMySavedFilterMutation = `mutation UpdateMySavedFilter($input: UpdateSavedFilterInput!) {
+  updateMySavedFilter(input: $input) {${SAVED_FILTER_FIELDS}
+  }
+}`;
+
+export const deleteMySavedFilterMutation = `mutation DeleteMySavedFilter($id: ID!) {
+  deleteMySavedFilter(id: $id)
+}`;
+
+export const setMyDefaultSavedFilterMutation = `mutation SetMyDefaultSavedFilter($input: SetDefaultSavedFilterInput!) {
+  setMyDefaultSavedFilter(input: $input) {${SAVED_FILTER_FIELDS}
+  }
+}`;
+
+const TOAST_HISTORY_FIELDS = `
+    unseenCount`;
+
+export const recordToastMutation = `mutation RecordToast($input: RecordToastInput!) {
+  recordToast(input: $input) {${TOAST_HISTORY_FIELDS}
+  }
+}`;
+
+export const markToastsSeenMutation = `mutation MarkToastsSeen($keys: [String!]!) {
+  markToastsSeen(keys: $keys) {${TOAST_HISTORY_FIELDS}
+  }
+}`;
+
+export const removeToastMutation = `mutation RemoveToast($key: String!) {
+  removeToast(key: $key) {${TOAST_HISTORY_FIELDS}
+  }
+}`;
+
+export const clearToastHistoryMutation = `mutation ClearToastHistory {
+  clearToastHistory {${TOAST_HISTORY_FIELDS}
+  }
+}`;
+
+export const setTitleArtworkMutation = `mutation SetTitleArtwork($input: SetTitleArtworkInput!) {
+  setTitleArtwork(input: $input) {
+    id
+  }
+}`;
+
+export const clearTitleArtworkChoiceMutation = `mutation ClearTitleArtworkChoice($input: ClearTitleArtworkChoiceInput!) {
+  clearTitleArtworkChoice(input: $input) {
+    id
+  }
+}`;
+
+export const setTitleSubtitleLanguageProfileMutation = `mutation SetTitleSubtitleLanguageProfile($titleId: ID!, $profileId: ID) {
+  setTitleSubtitleLanguageProfile(titleId: $titleId, profileId: $profileId) {
+    assignedProfileId
+    effectiveProfileId
+  }
+}`;
+
+/** Queue a subtitle search for files of the Wanted subtitles list. */
+export const startSubtitleGenerationMutation = `mutation StartSubtitleGeneration($input: StartSubtitleGenerationInput!) {
+  startSubtitleGeneration(input: $input) {
+    id
+  }
+}`;
+
+export const startSubtitleMissingSearchMutation = `mutation StartSubtitleMissingSearch($input: SubtitleMissingSearchInput!) {
+  startSubtitleMissingSearch(input: $input) {
+${JOB_RUN_FIELDS}
+  }
+}`;
+
+export const saveOidcProviderMutation = `mutation SaveOidcProvider($input: SaveOidcProviderInput!) {
+  saveOidcProvider(input: $input) {${OIDC_PROVIDER_FIELDS}
+  }
+}`;
+
+export const testOidcProviderMutation = `mutation TestOidcProvider($input: SaveOidcProviderInput!) {
+  testOidcProvider(input: $input) {
+    ok
+    failedStep
+    reason
+    message
+  }
+}`;
+
+export const addOidcGroupMappingMutation = `mutation AddOidcGroupMapping($input: OidcGroupMappingInput!) {
+  addOidcGroupMapping(input: $input) {${OIDC_PROVIDER_FIELDS}
+  }
+}`;
+
+export const removeOidcGroupMappingMutation = `mutation RemoveOidcGroupMapping($input: OidcGroupMappingInput!) {
+  removeOidcGroupMapping(input: $input) {${OIDC_PROVIDER_FIELDS}
+  }
+}`;
+
+export const deleteOidcProviderMutation = `mutation DeleteOidcProvider {
+  deleteOidcProvider
+}`;
+
+export const createOidcClaimLinkMutation = `mutation CreateOidcClaimLink($userId: ID!) {
+  createOidcClaimLink(userId: $userId) {
+    url
+    expiresAt
+  }
+}`;
+
+export const completeOidcSignInMutation = `mutation CompleteOidcSignIn($input: CompleteOidcSignInInput!) {
+  completeOidcSignIn(input: $input) {
+${LOGIN_PAYLOAD_FIELDS}
+  }
+}`;
+
+export const startOidcLinkMutation = `mutation StartOidcLink {
+  startOidcLink
+}`;
+
+export const completeOidcLinkMutation = `mutation CompleteOidcLink($code: String!) {
+  completeOidcLink(code: $code)
+}`;
+
+export const startOidcClaimMutation = `mutation StartOidcClaim($token: String!) {
+  startOidcClaim(token: $token)
+}`;
+
+export const startOidcStepUpMutation = `mutation StartOidcStepUp($returnTo: String) {
+  startOidcStepUp(returnTo: $returnTo)
 }`;

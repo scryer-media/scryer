@@ -103,6 +103,12 @@ pub(crate) fn for_title(
                 name: stream.name.clone(),
                 forced: stream.metadata.disposition.forced.unwrap_or(false),
                 default: stream.metadata.disposition.default.unwrap_or(false),
+                commentary: stream.metadata.disposition.commentary.unwrap_or(false),
+                hearing_impaired: stream
+                    .metadata
+                    .disposition
+                    .hearing_impaired
+                    .unwrap_or(false),
             })
             .collect(),
         ..Default::default()

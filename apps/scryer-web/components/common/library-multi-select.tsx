@@ -8,7 +8,11 @@ import { localizedFacetLabel } from "@/components/views/overview-localization";
 import { useTranslate } from "@/lib/context/translate-context";
 import { useFacets } from "@/lib/facets/use-facets";
 import type { LibraryRecord } from "@/lib/types";
-import { normalizeLibraryFilterSelection } from "@/lib/utils/library-filter";
+import {
+  checkedLibraryIds,
+  normalizeLibraryFilterSelection,
+  toggleAllLibraries,
+} from "@/lib/utils/library-filter";
 
 // eslint-disable-next-line no-restricted-syntax -- orders the libraries the user has; a library is a record, not a facet choice
 const FACET_ORDER: LibraryRecord["facet"][] = ["MOVIE", "SERIES", "ANIME"];
@@ -23,6 +27,13 @@ type LibraryMultiSelectProps = {
   allLibrariesButtonId?: string;
   triggerClassName?: string;
   contentClassName?: string;
+  /**
+   * Whether "All libraries" unchecks every library while all are checked, so
+   * a filter can be narrowed from nothing. A form that saves an empty
+   * selection as "every library" turns this off, so it never shows nothing
+   * checked for that value.
+   */
+  allowUncheckAll?: boolean;
 };
 
 function groupLibrariesByFacet(libraries: LibraryRecord[]) {
@@ -41,6 +52,7 @@ export function LibraryMultiSelect({
   allLibrariesButtonId,
   triggerClassName,
   contentClassName,
+  allowUncheckAll = true,
 }: LibraryMultiSelectProps) {
   const t = useTranslate();
 
@@ -94,15 +106,19 @@ export function LibraryMultiSelect({
     });
   }, [selectedLibraries, showFacetGroups, t]);
 
-  const implicitAllSelected =
-    libraries.length > 0 && normalizedSelectedLibraryIds.length === 0;
-  const allLibraryIds = React.useMemo(
-    () => libraries.map((library) => library.id),
-    [libraries],
+  // Set when the user unchecked every library through the all-libraries
+  // option; the filter still means every library until one is checked.
+  const [cleared, setCleared] = React.useState(false);
+  if (cleared && normalizedSelectedLibraryIds.length > 0) {
+    setCleared(false);
+  }
+  const effectiveSelectedLibraryIds = React.useMemo(
+    () => checkedLibraryIds(normalizedSelectedLibraryIds, libraries, cleared),
+    [cleared, libraries, normalizedSelectedLibraryIds],
   );
-  const effectiveSelectedLibraryIds = implicitAllSelected
-    ? allLibraryIds
-    : normalizedSelectedLibraryIds;
+  const allSelected =
+    libraries.length > 0 &&
+    effectiveSelectedLibraryIds.length === libraries.length;
   const optionGroups = React.useMemo<MultiSelectGroup[]>(
     () =>
       groupedLibraries.map((group) => ({
@@ -118,19 +134,32 @@ export function LibraryMultiSelect({
   );
 
   const selectAllLibraries = React.useCallback(() => {
-    onSelectedLibraryIdsChange([]);
-  }, [onSelectedLibraryIdsChange]);
+    const next = toggleAllLibraries(
+      normalizedSelectedLibraryIds,
+      libraries,
+      cleared,
+      allowUncheckAll,
+    );
+    setCleared(next.cleared);
+    onSelectedLibraryIdsChange(next.selectedLibraryIds);
+  }, [
+    allowUncheckAll,
+    cleared,
+    libraries,
+    normalizedSelectedLibraryIds,
+    onSelectedLibraryIdsChange,
+  ]);
 
   const handleSelectedLibraryIdsChange = React.useCallback(
     (nextSelection: string[]) => {
+      setCleared(false);
       onSelectedLibraryIdsChange(
-        nextSelection.length === 0 ||
-          nextSelection.length === allLibraryIds.length
+        nextSelection.length === 0 || nextSelection.length === libraries.length
           ? []
           : nextSelection,
       );
     },
-    [allLibraryIds.length, onSelectedLibraryIdsChange],
+    [libraries.length, onSelectedLibraryIdsChange],
   );
 
   return (
@@ -146,7 +175,7 @@ export function LibraryMultiSelect({
       allOption={{
         id: allLibrariesButtonId,
         label: t("libraryFilter.all"),
-        selected: implicitAllSelected,
+        selected: allSelected,
         onSelect: selectAllLibraries,
       }}
     />

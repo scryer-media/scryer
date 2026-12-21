@@ -44,6 +44,27 @@ pub struct EpisodeSubtitleSearchInput {
 }
 
 #[derive(InputObject)]
+/// Selects files missing a subtitle for a background automatic subtitle
+/// search.
+pub struct SubtitleMissingSearchInput {
+    /// Up to 1000 files from the missing list. Empty searches the first 1000
+    /// files of the list that the facet and library filters keep.
+    #[graphql(default)]
+    pub media_file_ids: Vec<ID>,
+    /// Facets to search when no files are given; empty means every facet.
+    #[graphql(default)]
+    pub facets: Vec<crate::types::MediaFacetValue>,
+    /// Libraries to search when no files are given; empty means every
+    /// library the viewer may manage subtitles in.
+    #[graphql(default)]
+    pub library_ids: Vec<ID>,
+    /// The image subtitle OCR state of the files to search when no files
+    /// are given; ANY keeps every file.
+    #[graphql(default)]
+    pub ocr_state: crate::types::SubtitleMissingOcrFilterValue,
+}
+
+#[derive(InputObject)]
 /// Selects a media file and language for subtitle provider searches.
 pub struct SearchSubtitlesInput {
     /// Media file ID whose release metadata is used for matching.
@@ -60,6 +81,11 @@ pub struct DownloadSubtitleInput {
     pub media_file_id: ID,
     /// Subtitle provider name; null defaults to OpenSubtitles.
     pub provider: Option<String>,
+    /// Provider configuration whose search returned the result
+    /// (`SubtitleSearchResult.providerConfigId`). The download goes through
+    /// that configuration while it is enabled; null or an unusable one falls
+    /// back to the first enabled configuration of the provider.
+    pub provider_config_id: Option<ID>,
     /// Provider-specific subtitle file ID.
     pub provider_file_id: String,
     /// Subtitle language code.
@@ -138,6 +164,9 @@ pub struct SubtitleSearchResult {
     pub download_count: Option<i64>,
     /// Whether the subtitle matched the media file hash.
     pub hash_matched: bool,
+    /// Provider configuration whose search returned this result; pass it back
+    /// in `DownloadSubtitleInput.providerConfigId`.
+    pub provider_config_id: Option<ID>,
 }
 
 /// Why a subtitle search returned the results it did.
@@ -200,6 +229,7 @@ fn from_subtitle_match(
         uploader: result.uploader,
         download_count: result.download_count,
         hash_matched: result.hash_matched,
+        provider_config_id: result.provider_config_id.map(ID),
     }
 }
 
@@ -219,6 +249,57 @@ impl SubtitleMutations {
                 &actor,
                 input.title_id.as_str(),
                 input.episode_ids.into_iter().map(String::from).collect(),
+            )
+            .await
+            .map_err(to_gql_error)?;
+        Ok(crate::mappers::from_job_run(run))
+    }
+
+    /// Make a text subtitle from an image subtitle of a media file, in the
+    /// background, with an installed generator plugin. The result is saved
+    /// beside the video, never over a file, and recorded as generated. Needs
+    /// Manage Subtitles on the file's library.
+    async fn start_subtitle_generation(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "The media file, the image subtitle and the language.")]
+        input: crate::types::StartSubtitleGenerationInput,
+    ) -> GqlResult<crate::types::JobRunPayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let run = app
+            .start_subtitle_generation(
+                &actor,
+                input.media_file_id.as_str(),
+                &input.source_id,
+                input.language,
+            )
+            .await
+            .map_err(to_gql_error)?;
+        Ok(crate::mappers::from_job_run(run))
+    }
+
+    /// Queue automatic subtitle search and download for files missing a
+    /// subtitle, the ones selected or the first 1000 of the list.
+    async fn start_subtitle_missing_search(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "The files, or the facets and libraries, to search.")]
+        input: SubtitleMissingSearchInput,
+    ) -> GqlResult<crate::types::JobRunPayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let run = app
+            .start_subtitle_missing_search(
+                &actor,
+                input.media_file_ids.into_iter().map(String::from).collect(),
+                input
+                    .facets
+                    .into_iter()
+                    .map(|facet| facet.into_domain())
+                    .collect(),
+                input.library_ids.into_iter().map(String::from).collect(),
+                input.ocr_state.into_application(),
             )
             .await
             .map_err(to_gql_error)?;
@@ -274,6 +355,7 @@ impl SubtitleMutations {
                 provider_name: input
                     .provider
                     .unwrap_or_else(|| "opensubtitles".to_string()),
+                provider_config_id: input.provider_config_id.map(|id| id.to_string()),
                 provider_file_id: provider_file_id.clone(),
                 language: input.language,
                 forced: input.forced.unwrap_or(false),
@@ -292,6 +374,130 @@ impl SubtitleMutations {
             provider_file_id,
             downloaded: true,
         })
+    }
+
+    /// Save an uploaded subtitle beside a media file. It is saved under
+    /// Scryer's subtitle name for its language and flags, never replaces a
+    /// file, and is never replaced by an upgrade. Accepts SRT, ASS, SSA and
+    /// WebVTT up to 8 MiB.
+    async fn upload_subtitle(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "Media file, language and flags of the subtitle.")]
+        input: crate::types::UploadSubtitleInput,
+        #[graphql(desc = "The subtitle file, through GraphQL multipart upload.")]
+        file: async_graphql::Upload,
+    ) -> GqlResult<crate::types::UploadSubtitlePayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let upload = file.value(ctx).map_err(|_| {
+            to_gql_error(AppError::validation_refused(
+                scryer_application::error_reasons::subtitles::UPLOAD_UNREADABLE,
+                "the upload could not be read",
+            ))
+        })?;
+        // The request body, this file included, is already held in memory by
+        // the GraphQL layer (bounded by the route's body limit). Refuse an
+        // oversized file before copying it.
+        if upload.content.len() > scryer_application::subtitles::manual::MAX_MANUAL_SUBTITLE_BYTES {
+            return Err(to_gql_error(AppError::validation_refused(
+                scryer_application::error_reasons::subtitles::UPLOAD_TOO_LARGE,
+                "the subtitle is larger than the upload limit",
+            )));
+        }
+        let record = app
+            .upload_subtitle(
+                &actor,
+                scryer_application::subtitles::manual::UploadSubtitleRequest {
+                    media_file_id: input.media_file_id.to_string(),
+                    language: input.language,
+                    forced: input.forced,
+                    hearing_impaired: input.hearing_impaired,
+                    file_name: upload.filename,
+                    content: upload.content.to_vec(),
+                },
+            )
+            .await
+            .map_err(to_gql_error)?;
+        Ok(crate::types::UploadSubtitlePayload {
+            external_subtitle_id: record.id.into(),
+            media_file_id: record.media_file_id.into(),
+            language: record.language,
+            file_path: record.file_path,
+        })
+    }
+
+    /// Shift every cue of an external subtitle and put the result in place
+    /// of the file, under the same name. The shift is worked out again from
+    /// the file as it is now, as `subtitleShiftPreview` does, and must give
+    /// the content that preview named. The old file
+    /// goes to the recycle bin; with the bin off nothing is changed. Needs
+    /// Manage Subtitles on the subtitle's library.
+    async fn apply_subtitle_shift(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "Subtitle and the shift to apply.")]
+        input: crate::types::ApplySubtitleShiftInput,
+    ) -> GqlResult<crate::types::AppliedSubtitlePayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let record = app
+            .apply_subtitle_shift(
+                &actor,
+                input.external_subtitle_id.as_str(),
+                i64::from(input.offset_ms),
+                &input.previewed_content_hash,
+            )
+            .await
+            .map_err(to_gql_error)?;
+        Ok(crate::types::AppliedSubtitlePayload::from_record(record))
+    }
+
+    /// Run an external SRT subtitle through the cleanup rules for its
+    /// language and put the result in place of the file, under the same
+    /// name. The rules run again on the file as it is now, as
+    /// `subtitleCleanupPreview` does, and must give the content that preview
+    /// named. The old file goes to the recycle bin; with the bin off nothing
+    /// is changed. Needs Manage Subtitles on the subtitle's library.
+    async fn apply_subtitle_cleanup(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "Subtitle and the cleanup preview applied.")]
+        input: crate::types::ApplySubtitleCleanupInput,
+    ) -> GqlResult<crate::types::AppliedSubtitlePayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let record = app
+            .apply_subtitle_cleanup(
+                &actor,
+                input.external_subtitle_id.as_str(),
+                &input.previewed_content_hash,
+            )
+            .await
+            .map_err(to_gql_error)?;
+        Ok(crate::types::AppliedSubtitlePayload::from_record(record))
+    }
+
+    /// Re-sync an external subtitle and put the result in place of the file,
+    /// under the same name. The sync engine runs again on the file as it is
+    /// now, with the inputs `subtitleResyncPreview` takes, and must give the
+    /// content that preview named. The old file goes
+    /// to the recycle bin; with the bin off nothing is changed. Needs the
+    /// subtitle sync plugin and Manage Subtitles on the subtitle's library.
+    async fn apply_subtitle_resync(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "Subtitle, what to align it against, and the preview applied.")]
+        input: crate::types::ApplySubtitleResyncInput,
+    ) -> GqlResult<crate::types::AppliedSubtitlePayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let request = input.resync.to_request().map_err(to_gql_error)?;
+        let record = app
+            .apply_subtitle_resync(&actor, request, &input.previewed_content_hash)
+            .await
+            .map_err(to_gql_error)?;
+        Ok(crate::types::AppliedSubtitlePayload::from_record(record))
     }
 
     /// Delete an external subtitle file and its tracked record.

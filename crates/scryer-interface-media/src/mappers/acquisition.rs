@@ -104,6 +104,7 @@ pub fn from_delete_titles_preview(
                 file_count: other.file_count,
                 size_bytes: other.size_bytes,
                 preview_fingerprint: other.preview_fingerprint,
+                file_id: other.file_id.map(Into::into),
             })
             .collect(),
         both_names_requires_typed_confirmation: preview.both_names_requires_typed_confirmation,
@@ -410,6 +411,7 @@ pub fn from_download_queue_item(item: DownloadQueueItem) -> DownloadQueueItemPay
             mark_failed: actions.mark_failed,
             dismiss_import_warning: actions.dismiss_import_warning,
             resume_import_tracking: actions.resume_import_tracking,
+            retry_import_now: actions.retry_import_now,
         },
         seeding_state,
         seed_ratio: seeding.seed_ratio,
@@ -465,6 +467,7 @@ pub fn from_download_queue_item(item: DownloadQueueItem) -> DownloadQueueItemPay
         attention_required: item.attention_required,
         attention_reason: item.attention_reason,
         attention_reason_code: item.attention_reason_code,
+        attention_declared_extent: item.attention_declared_extent.map(Into::into),
         download_client_item_id: item.download_client_item_id,
         download_id: item.download_id,
         import_status: item.import_status.map(ImportStatusValue::from_domain),
@@ -513,6 +516,7 @@ pub fn from_wanted_item_selecting(
 ) -> scryer_application::AppResult<WantedItemPayload> {
     let source_provider = source_provider_from_grabbed_release(item.grabbed_release.as_deref());
     Ok(WantedItemPayload {
+        profile_slot: item.profile_slot,
         id: item.id.into(),
         title_id: item.title_id.into(),
         title_name: item.title_name,
@@ -554,7 +558,21 @@ pub fn from_wanted_item_selecting(
             .map_err(scryer_application::AppError::Repository)?,
         updated_at: parse_datetime(&item.updated_at, "wanted item updated_at")
             .map_err(scryer_application::AppError::Repository)?,
+        movie_availability: None,
     })
+}
+
+pub fn from_movie_availability_projection(
+    projection: scryer_application::MovieAvailabilityProjection,
+) -> MovieAvailabilityPayload {
+    MovieAvailabilityPayload {
+        status: projection.status,
+        effective_date: projection.effective_date,
+        estimated: projection.estimated,
+        reason: projection.reason,
+        market: projection.release_market,
+        minimum_availability: projection.minimum_availability,
+    }
 }
 
 /// Map a derived Missing/Upgrades view row onto the shared `WantedItemPayload`
@@ -581,11 +599,13 @@ pub fn from_wanted_scope_view_selecting(
         .map(|state| state.id.clone())
         .unwrap_or_else(|| view.scope_key.clone());
     let state = view.state;
+    let profile_slot = view.profile_slot;
     let grabbed_release = state
         .as_ref()
         .and_then(|state| state.grabbed_release.clone());
     let source_provider = source_provider_from_grabbed_release(grabbed_release.as_deref());
     Ok(WantedItemPayload {
+        profile_slot,
         id: id.into(),
         title_id: view.title_id.into(),
         title_name: view.title_name,
@@ -643,6 +663,9 @@ pub fn from_wanted_scope_view_selecting(
             .as_ref()
             .and_then(|state| parse_datetime(&state.updated_at, "wanted view updated_at").ok())
             .unwrap_or_else(chrono::Utc::now),
+        movie_availability: view
+            .availability_hold
+            .map(from_movie_availability_projection),
     })
 }
 

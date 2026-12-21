@@ -33,10 +33,35 @@ const SCHEMA: RuleBuilderSchema = {
         fields: [
           { field: "flag", type: "bool", descKey: "sample.flag" },
           { field: "size", type: "number", descKey: "sample.size" },
-          { field: "name", type: "string", descKey: "sample.name" },
+          {
+            field: "name",
+            type: "string",
+            descKey: "sample.name",
+            values: ["first", "second"],
+          },
           { field: "seen_at", type: "string", descKey: "sample.seenAt" },
           { field: "labels", type: "string[]", descKey: "sample.labels" },
-          { field: "color", type: "string", descKey: "sample.color" },
+          {
+            field: "color",
+            type: "string",
+            descKey: "sample.color",
+            values: ["red"],
+          },
+          {
+            field: "tally",
+            type: "number",
+            descKey: "sample.tally",
+            min: 0,
+            max: 10,
+            whole: true,
+          },
+          { field: "title", type: "string", descKey: "sample.title" },
+          {
+            field: "due",
+            type: "string",
+            descKey: "sample.due",
+            format: "date",
+          },
           { field: "hidden", type: "string", descKey: "sample.hidden" },
           { field: "parts", type: "object[]", descKey: "sample.parts" },
           {
@@ -287,7 +312,7 @@ test("text values are escaped Rego literals and never read as placeholders", () 
     model({
       conditions: [
         {
-          field: "input.item.name",
+          field: "input.item.title",
           operator: "EQUALS",
           value: 'say "hi" \\ {path} {value}',
         },
@@ -302,7 +327,7 @@ test("text values are escaped Rego literals and never read as placeholders", () 
   );
   assert.ok(
     written.includes(
-      '\tinput.item.name == "say \\"hi\\" \\\\ {path} {value}"\n',
+      '\tinput.item.title == "say \\"hi\\" \\\\ {path} {value}"\n',
     ),
   );
   assert.ok(written.includes('\t"Ünïcødé 😀" in input.item.labels\n'));
@@ -350,6 +375,9 @@ test("fields come from the contract sections, kinds and overrides the schema nam
       ["input.item.seen_at", "seen_at", "time"],
       ["input.item.labels", "labels", "list"],
       ["input.item.color", "color", "choice"],
+      ["input.item.tally", "tally", "number"],
+      ["input.item.title", "title", "text"],
+      ["input.item.due", "due", "text"],
     ],
   );
   const wide = ruleBuilderFields(SCHEMA, "WIDE").map((field) => [
@@ -360,6 +388,16 @@ test("fields come from the contract sections, kinds and overrides the schema nam
     ["input.item.wide_only", "wide_only"],
     ["input.extra.count", "extra.count"],
   ]);
+});
+
+test("a field offers the contract's fixed values unless the schema overrides them", () => {
+  const fields = ruleBuilderFields(SCHEMA, null);
+  const values = (path: string) =>
+    fields.find((field) => field.path === path)?.values;
+  assert.deepEqual(values("input.item.name"), ["first", "second"]);
+  // The schema gives this field its own choices.
+  assert.equal(values("input.item.color"), undefined);
+  assert.equal(values("input.item.size"), undefined);
 });
 
 // ── Refusals ──────────────────────────────────────────────────────────
@@ -433,6 +471,58 @@ test("condition values that cannot be written are refused", () => {
       ["BUILDER_VALUE_NOT_NUMBER"],
       value,
     );
+  // A number compared with a bounded fact stays within the fact's bounds.
+  for (const value of ["-1", "11"])
+    assert.deepEqual(
+      condition("input.item.tally", "GREATER_THAN", value),
+      ["BUILDER_VALUE_OUT_OF_RANGE"],
+      value,
+    );
+  assert.deepEqual(condition("input.item.tally", "GREATER_THAN", "1.5"), [
+    "BUILDER_VALUE_NOT_WHOLE",
+  ]);
+  const written = (field: string, value: string) =>
+    generateRuleSource(
+      SCHEMA,
+      model({ conditions: [{ field, operator: "GREATER_THAN", value }] }),
+      "WIDE",
+    ).ok;
+  for (const value of ["0", "10"])
+    assert.equal(written("input.item.tally", value), true, value);
+  // Text is compared as typed, so space around it never matches, and it is
+  // held to a length no fact reaches.
+  for (const value of [" sample", "sample "])
+    assert.deepEqual(
+      condition("input.item.title", "EQUALS", value),
+      ["BUILDER_VALUE_INVALID"],
+      value,
+    );
+  assert.deepEqual(condition("input.item.title", "EQUALS", "s".repeat(1025)), [
+    "BUILDER_VALUE_TOO_LONG",
+  ]);
+  // A fact with fixed values is compared only with one of them.
+  assert.deepEqual(condition("input.item.name", "EQUALS", "third"), [
+    "BUILDER_VALUE_NOT_OFFERED",
+  ]);
+  // A date fact is compared with a real calendar date.
+  for (const value of ["2024-02-30", "2024-2-3", "2024-13-01", "tomorrow"])
+    assert.deepEqual(
+      condition("input.item.due", "EQUALS", value),
+      ["BUILDER_VALUE_INVALID"],
+      value,
+    );
+  const text = (field: string, value: string) =>
+    generateRuleSource(
+      SCHEMA,
+      model({ conditions: [{ field, operator: "EQUALS", value }] }),
+      "WIDE",
+    ).ok;
+  assert.equal(text("input.item.due", "2024-02-29"), true);
+  assert.equal(text("input.item.title", "s".repeat(1024)), true);
+  assert.equal(text("input.item.name", "second"), true);
+  // An unbounded fact still takes a negative number or a fraction.
+  for (const value of ["-1", "1.5"])
+    assert.equal(written("input.item.size", value), true, value);
   for (const value of ["-1", "1.5", "100001", "07"])
     assert.deepEqual(
       condition("input.item.seen_at", "MORE_THAN_DAYS_AGO", value),

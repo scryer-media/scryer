@@ -11,6 +11,7 @@
 //! from the actual device ids.
 
 use super::*;
+use std::assert_matches;
 
 use crate::location::classify::{DestinationRequest, TitleLocationClass};
 use crate::location::model::{
@@ -528,8 +529,7 @@ fn move_items(
     preview
         .plan
         .section(PlanItemKind::Move)
-        .map(|section| section.items.items.iter().collect())
-        .unwrap_or_default()
+        .map_or_default(|section| section.items.items.iter().collect())
 }
 
 // ── US2.1 ────────────────────────────────────────────────────────────────────
@@ -619,7 +619,7 @@ async fn confirming_a_move_relocates_the_files_and_then_the_catalog() {
         .services
         .identity
         .users
-        .create(fixture.user.clone())
+        .create(fixture.user.clone(), Default::default())
         .await
         .unwrap();
     let title = fixture
@@ -1898,8 +1898,9 @@ async fn abandoning_a_dead_operation_fails_it_releases_its_claims_and_leaves_ret
         )
         .await
         .expect("claim the title and root");
-    assert!(
-        matches!(claimed, crate::ports::LocationOwnershipOutcome::Claimed),
+    assert_matches!(
+        claimed,
+        crate::ports::LocationOwnershipOutcome::Claimed,
         "{claimed:?}"
     );
 
@@ -1917,8 +1918,8 @@ async fn abandoning_a_dead_operation_fails_it_releases_its_claims_and_leaves_ret
             .abandon_location_operation(&fixture.user, dead_id)
             .await
             .expect_err("a live operation must not be abandoned");
-        assert!(
-            matches!(&refused, crate::AppError::Validation(message) | crate::AppError::ValidationRefused { message, .. } | crate::AppError::ValidationRefusedWithCount { message, .. } if message.contains("cancel it instead")),
+        assert_matches!(
+            &refused, crate::AppError::Validation(message) | crate::AppError::ValidationRefused { message, .. } | crate::AppError::ValidationRefusedWithCount { message, .. } if message.contains("cancel it instead"),
             "{refused:?}"
         );
     }
@@ -1974,8 +1975,8 @@ async fn abandoning_a_dead_operation_fails_it_releases_its_claims_and_leaves_ret
         .abandon_location_operation(&fixture.user, dead_id)
         .await
         .expect("a second abandon is answered, not refused");
-    assert!(
-        matches!(&again, crate::location::operations::LocationAbandonDecision::NotAbandoned(reason) if reason.contains("already stopped")),
+    assert_matches!(
+        &again, crate::location::operations::LocationAbandonDecision::NotAbandoned(reason) if reason.contains("already stopped"),
         "{again:?}"
     );
     fixture
@@ -2164,7 +2165,7 @@ async fn a_bulk_move_spanning_two_source_roots_owns_every_root_it_reads_from() {
     }
 
     // A root nobody selected is untouched: there is no global lock.
-    assert!(matches!(
+    assert_matches!(
         fixture
             .app
             .services
@@ -2179,7 +2180,7 @@ async fn a_bulk_move_spanning_two_source_roots_owns_every_root_it_reads_from() {
             .await
             .expect("ask for an unrelated root"),
         crate::ports::LocationOwnershipOutcome::Claimed
-    ));
+    );
 
     // And the same holds for the entry points that are not themselves location
     // operations: retiring any of these roots is refused while they are held.
@@ -2249,7 +2250,7 @@ async fn a_finished_operations_leftover_ownership_claims_are_released_at_boot() 
         crate::location::ownership_guard::OwnedEntity::Title(title.id.clone()),
         crate::location::ownership_guard::OwnedEntity::Root(fixture.root_a_id.clone()),
     ];
-    assert!(matches!(
+    assert_matches!(
         fixture
             .app
             .services
@@ -2259,7 +2260,7 @@ async fn a_finished_operations_leftover_ownership_claims_are_released_at_boot() 
             .await
             .expect("claim for the settled operation"),
         crate::ports::LocationOwnershipOutcome::Claimed
-    ));
+    );
 
     // And an operation that really is still interrupted, whose claim must
     // survive the same pass.
@@ -2279,7 +2280,7 @@ async fn a_finished_operations_leftover_ownership_claims_are_released_at_boot() 
         .create_location_operation(&interrupted, None)
         .await
         .expect("persist the interrupted operation");
-    assert!(matches!(
+    assert_matches!(
         fixture
             .app
             .services
@@ -2294,7 +2295,7 @@ async fn a_finished_operations_leftover_ownership_claims_are_released_at_boot() 
             .await
             .expect("claim for the interrupted operation"),
         crate::ports::LocationOwnershipOutcome::Claimed
-    ));
+    );
     assert_eq!(fixture.operations.open_claim_count(), 3);
 
     // The interrupted operation has no stored plan, so nothing is resumed — the
@@ -2657,7 +2658,7 @@ async fn a_move_the_system_actor_starts_stores_no_user_id() {
             &[("System.Subject.2018.mkv", 1024)],
         )
         .await;
-    let actor = User::system_execution_actor();
+    let actor = crate::identity::scryer_caller();
     let request = RootMovePreviewRequest {
         title_ids: vec![title.id.clone()],
         destination: DestinationRequest::to_root(fixture.root_b_id.clone()),
@@ -2790,6 +2791,81 @@ async fn a_canceled_move_closes_its_activity_run_as_a_warning_rather_than_a_fail
             fixture.root_a_id.clone()
         }
     );
+}
+
+/// A cancel of the run that lands after the run opened and before the
+/// operation row was written still reaches the operation: the move does not
+/// run, and the run ends.
+#[tokio::test]
+async fn a_cancel_before_the_operation_row_is_written_still_stops_the_move() {
+    let fixture = RootMoveFixture::new().await;
+    let title = fixture
+        .seed_title(
+            "Early Cancel",
+            2003,
+            &fixture.root_a_id,
+            &fixture.root_a(),
+            "Early Cancel (2003)",
+            &[("Early.Cancel.2003.mkv", 512)],
+        )
+        .await;
+    let preview = fixture.preview(&[&title.id]).await;
+
+    let cancelled_run = Arc::new(std::sync::Mutex::new(None::<String>));
+    *fixture.operations.before_next_create.lock().unwrap() = Some(Box::new({
+        let app = fixture.app.clone();
+        let user = fixture.user.clone();
+        let cancelled_run = cancelled_run.clone();
+        move |run_id: Option<String>| {
+            Box::pin(async move {
+                let run_id = run_id.expect("the operation names its run");
+                let run = app
+                    .cancel_job_run(&user, &run_id)
+                    .await
+                    .expect("the open run takes the cancel");
+                assert_eq!(run.status, crate::JobRunStatus::Cancelling);
+                *cancelled_run.lock().unwrap() = Some(run_id);
+            })
+        }
+    }));
+
+    let accepted = fixture
+        .app
+        .start_root_move(
+            &fixture.user,
+            StartRootMoveRequest {
+                title_ids: vec![title.id.clone()],
+                destination: DestinationRequest::to_root(fixture.root_b_id.clone()),
+                confirmation: PlanConfirmationRequest {
+                    fingerprint: preview.plan.fingerprint.clone(),
+                    typed_confirmation: None,
+                },
+            },
+        )
+        .await
+        .expect("start root move");
+    let run_id = accepted
+        .operation
+        .job_run_id
+        .clone()
+        .expect("an accepted operation names its Activity run");
+    assert_eq!(
+        cancelled_run.lock().unwrap().as_deref(),
+        Some(run_id.as_str()),
+        "the cancel landed before the operation row existed"
+    );
+
+    let settled = fixture.settle(&accepted.operation.id).await;
+    assert_eq!(settled.state, LocationOperationState::Canceled);
+    assert!(settled.cancel_requested);
+    assert_eq!(
+        fixture.title(&title.id).await.root_folder_id,
+        fixture.root_a_id,
+        "nothing moved"
+    );
+    let closed = fixture.settled_job_run(&run_id).await;
+    assert!(closed.status.is_terminal());
+    assert_ne!(closed.status, crate::JobRunStatus::Failed);
 }
 
 /// T036 + FR-033: an execution that dies fails its own run, and the resume that
@@ -3042,13 +3118,11 @@ async fn the_generic_job_trigger_still_refuses_to_start_a_location_operation() {
         .trigger_job(&fixture.user, crate::JobKey::LocationOperation)
         .await
         .expect_err("the generic path refuses");
-    assert!(
-        matches!(
-            error,
-            crate::AppError::Validation(_)
-                | AppError::ValidationRefused { .. }
-                | AppError::ValidationRefusedWithCount { .. }
-        ),
+    assert_matches!(
+        error,
+        crate::AppError::Validation(_)
+            | AppError::ValidationRefused { .. }
+            | AppError::ValidationRefusedWithCount { .. },
         "refusing a manual trigger is a validation error, got {error:?}"
     );
 }
@@ -3330,10 +3404,6 @@ mod name_collisions {
             .with_path(path_to_stored_string(path))
     }
 
-    fn sample_of(bytes: &[u8]) -> String {
-        blake3::hash(bytes).to_hex().to_string()
-    }
-
     fn pair(dir: &Path, source_bytes: &[u8], destination_bytes: &[u8]) -> (PathBuf, PathBuf) {
         let source = dir.join("src").join("episode.mkv");
         let destination = dir.join("dst").join("episode.mkv");
@@ -3344,10 +3414,11 @@ mod name_collisions {
         (source, destination)
     }
 
-    /// FR-073: a same-sized pair under one name is sampled on both sides, and
-    /// identical content yields the same proof — the planner's "may merge".
+    /// FR-073: a same-sized pair under one name is checked by the disk
+    /// service, and identical content gives both sides one marker — the
+    /// planner's "may merge".
     #[tokio::test]
-    async fn a_same_sized_pair_is_sampled_on_both_sides() {
+    async fn a_same_sized_pair_is_checked_and_marked_alike() {
         let dir = tempfile::tempdir().unwrap();
         let (source, destination) = pair(dir.path(), b"same bytes", b"same bytes");
         let mut files = vec![source_file("mf-src", &source)];
@@ -3355,18 +3426,14 @@ mod name_collisions {
 
         quick_check_name_collisions(&mut files, &mut entries).await;
 
-        let proof = sample_of(b"same bytes");
-        assert_eq!(files[0].sampled_proof.as_deref(), Some(proof.as_str()));
-        assert_eq!(
-            entries[0].content.sampled_proof.as_deref(),
-            Some(proof.as_str())
-        );
+        assert!(files[0].sampled_proof.is_some());
+        assert_eq!(files[0].sampled_proof, entries[0].content.sampled_proof);
     }
 
-    /// Same size, different bytes: both sides are sampled and the proofs
+    /// Same size, different bytes: both sides are marked and the markers
     /// disagree, which is all the planner needs to rule the pair different.
     #[tokio::test]
-    async fn a_same_sized_pair_with_different_bytes_yields_different_proofs() {
+    async fn a_same_sized_pair_with_different_bytes_yields_different_markers() {
         let dir = tempfile::tempdir().unwrap();
         let (source, destination) = pair(dir.path(), b"same length", b"SAME LENGTH");
         let mut files = vec![source_file("mf-src", &source)];
@@ -3374,14 +3441,8 @@ mod name_collisions {
 
         quick_check_name_collisions(&mut files, &mut entries).await;
 
-        assert_eq!(
-            files[0].sampled_proof.as_deref(),
-            Some(sample_of(b"same length").as_str())
-        );
-        assert_eq!(
-            entries[0].content.sampled_proof.as_deref(),
-            Some(sample_of(b"SAME LENGTH").as_str())
-        );
+        assert!(files[0].sampled_proof.is_some());
+        assert!(entries[0].content.sampled_proof.is_some());
         assert_ne!(files[0].sampled_proof, entries[0].content.sampled_proof);
     }
 
@@ -3425,8 +3486,8 @@ mod name_collisions {
 
     /// Two source files that land on one destination name (the shape a
     /// case-sensitive volume produces under a case-insensitive rule): the
-    /// destination is sampled once, and the second file neither resets that
-    /// proof nor is sampled itself when its size rules it out.
+    /// first file's check marks the destination, and the second file neither
+    /// resets that marker nor is read itself when its size rules it out.
     #[tokio::test]
     async fn two_source_files_folding_to_one_destination_name_share_its_sample() {
         let dir = tempfile::tempdir().unwrap();
@@ -3447,12 +3508,8 @@ mod name_collisions {
 
         quick_check_name_collisions(&mut files, &mut entries).await;
 
-        let proof = sample_of(b"bytes");
-        assert_eq!(files[0].sampled_proof.as_deref(), Some(proof.as_str()));
-        assert_eq!(
-            entries[0].content.sampled_proof.as_deref(),
-            Some(proof.as_str())
-        );
+        assert!(files[0].sampled_proof.is_some());
+        assert_eq!(files[0].sampled_proof, entries[0].content.sampled_proof);
         assert_eq!(files[1].sampled_proof, None);
     }
 
@@ -3510,7 +3567,7 @@ async fn confirming_a_preview_reuses_its_plan_instead_of_walking_the_folders_aga
         .services
         .identity
         .users
-        .create(fixture.user.clone())
+        .create(fixture.user.clone(), Default::default())
         .await
         .unwrap();
     let title = fixture
@@ -3572,7 +3629,7 @@ async fn a_catalog_change_after_the_preview_refuses_the_confirmation_as_stale() 
         .services
         .identity
         .users
-        .create(fixture.user.clone())
+        .create(fixture.user.clone(), Default::default())
         .await
         .unwrap();
     let title = fixture
@@ -3610,14 +3667,12 @@ async fn a_catalog_change_after_the_preview_refuses_the_confirmation_as_stale() 
         .start_with(&[&title.id], &previewed.plan.fingerprint)
         .await
         .expect_err("a plan whose facts changed is never executed");
-    assert!(
-        matches!(
-            refused,
-            AppError::LocationPlanRefused {
-                code: crate::location::preview::PlanConfirmationError::Stale,
-                ..
-            }
-        ),
+    assert_matches!(
+        refused,
+        AppError::LocationPlanRefused {
+            code: crate::location::preview::PlanConfirmationError::Stale,
+            ..
+        },
         "expected a stale-plan refusal, got {refused:?}"
     );
     assert!(
@@ -3675,7 +3730,7 @@ mod lifecycle_moves {
         std::fs::write(&loose_destination, b"unrelated").expect("write loose destination file");
 
         // A trailing separator names the same configured root.
-        let root_b = format!("{}/", fixture.root_b().to_string_lossy());
+        let root_b = format!("{}/", fixture.root_b().display());
         let outcome = fixture
             .app
             .lifecycle_move_title(&title, LifecycleMoveTarget::Root(&root_b))

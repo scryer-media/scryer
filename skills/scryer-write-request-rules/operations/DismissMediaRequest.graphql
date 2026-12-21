@@ -1,0 +1,7 @@
+# Decline a pending media request; nothing is added. Side effect: confirm with the operator first.
+# Variables: {"requestId": "<request id>"}
+mutation DismissMediaRequest($requestId: ID!) {
+  dismissMediaRequest(requestId: $requestId) {
+    requestId
+  }
+}

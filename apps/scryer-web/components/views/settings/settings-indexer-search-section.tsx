@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 // Indexers › Search — the aggregate, title-less search surface (spec 0002).
 // Every row, health dot and facet count is re-derived from the snapshot the
 // interactive-search job hands back on each poll, so the table refines live
@@ -127,7 +128,7 @@ export type SettingsIndexerSearchSectionProps = {
   onToggleRow: (release: Release) => void;
   expandedRowKey: string | null;
   onToggleExpanded: (release: Release) => void;
-  /** WP5 owns the grab dialog; this pane only names the releases to grab. */
+  /** The container owns the grab dialog; this pane only names the releases to grab. */
   onGrab: (releases: Release[]) => void;
   /** Hand the raw file(s) to the browser instead of queueing anything (D17). */
   onDownload: (releases: Release[]) => void;
@@ -288,7 +289,10 @@ function AdvancedField({
       >
         {t(labelKey)}
       </label>
-      <div className="flex h-[38px] items-center gap-2 rounded-[9px] border border-[var(--scry-border2)] bg-[var(--scry-bg)] px-3">
+      <div
+        data-slot="input-group"
+        className="flex h-[38px] items-center gap-2 rounded-[9px] border border-[var(--scry-border2)] bg-well px-3"
+      >
         <Input
           id={id}
           type="number"
@@ -328,7 +332,8 @@ function QueryCard({
   onSearch,
   onCancelSearch,
   searching,
-}: Pick<
+  footer,
+}: { footer?: ReactNode } & Pick<
   SettingsIndexerSearchSectionProps,
   | "query"
   | "onQueryChange"
@@ -362,7 +367,10 @@ function QueryCard({
   return (
     <div className="mb-3.5 rounded-[14px] border border-[var(--scry-border2)] bg-[var(--scry-surf)] p-4">
       <div className="flex flex-wrap items-center gap-2.5">
-        <div className="flex h-[46px] min-w-[280px] flex-1 items-center gap-2.5 rounded-[11px] border border-[var(--scry-baccent)] bg-[var(--scry-bg)] px-3.5 shadow-[0_0_0_3px_rgba(var(--scry-accent-rgb),0.10)]">
+        <div
+          data-slot="input-group"
+          className="flex h-[46px] min-w-[280px] flex-1 items-center gap-2.5 rounded-[11px] border border-[var(--scry-baccent)] bg-well px-3.5 shadow-[0_0_0_3px_rgba(var(--scry-accent-rgb),0.10)]"
+        >
           <Search className="h-[17px] w-[17px] shrink-0 text-[var(--scry-accent-text)]" />
           <Input
             id="indexer-search-query"
@@ -405,7 +413,7 @@ function QueryCard({
             type="button"
             disabled={query.trim().length === 0}
             onClick={onSearch}
-            className="h-[46px] rounded-[11px] border-0 bg-[linear-gradient(135deg,var(--scry-accent),var(--scry-accent2))] px-[22px] text-[13.5px] font-semibold text-white hover:opacity-90"
+            className="h-[46px] rounded-[11px] border-0 bg-[linear-gradient(135deg,var(--scry-accent),var(--scry-accent2))] px-[22px] text-[13.5px] font-semibold text-primary-foreground hover:opacity-90"
           >
             <ScanSearch className="h-4 w-4" />
             {t("label.search")}
@@ -459,6 +467,8 @@ function QueryCard({
         <button
           id="indexer-search-advanced-toggle"
           type="button"
+          data-slot="button"
+          data-variant="outline"
           aria-expanded={advancedOpen}
           onClick={() => onAdvancedOpenChange(!advancedOpen)}
           className={cn(
@@ -476,6 +486,8 @@ function QueryCard({
             <button
               id="indexer-search-saved"
               type="button"
+              data-slot="button"
+              data-variant="outline"
               className={chipClassName}
             >
               <Bookmark className="h-3.5 w-3.5 text-[var(--scry-faint)]" />
@@ -582,6 +594,7 @@ function QueryCard({
           />
         </div>
       ) : null}
+      {footer}
     </div>
   );
 }
@@ -619,7 +632,7 @@ function HealthLine({
   const hasFailures = summary.failedIndexerIds.length > 0;
 
   return (
-    <div className="mb-3 flex flex-wrap items-center gap-3 px-0.5">
+    <div className="mt-3.5 flex flex-wrap items-center gap-3 border-t border-[var(--scry-line)] px-0.5 pt-3">
       <span className="flex items-center gap-1.5 whitespace-nowrap text-[12.5px] text-[var(--scry-muted2)]">
         <Activity className="h-3.5 w-3.5 text-[var(--scry-success-text-soft)]" />
         <strong className="font-semibold text-[var(--scry-ink2)]">
@@ -1163,8 +1176,10 @@ export function SettingsIndexerSearchSection(
 
   return (
     <div className="w-full min-w-0 max-w-full">
-      <QueryCard {...props} />
-      {hasSearched ? <HealthLine {...props} /> : null}
+      <QueryCard
+        {...props}
+        footer={hasSearched ? <HealthLine {...props} /> : null}
+      />
       <div className="flex w-full min-w-0 max-w-full flex-col items-start gap-4 lg:flex-row">
         {hasSearched && props.facetGroups.length > 0 ? (
           <RefineRail {...props} />
@@ -1266,7 +1281,7 @@ export function SettingsIndexerSearchSection(
                     >
                       <button
                         type="button"
-                        className="hover:text-foreground"
+                        className="uppercase hover:text-foreground"
                         onClick={() =>
                           onSortChange(
                             `${column}-${active && !descending ? "desc" : "asc"}`,

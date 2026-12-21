@@ -4,13 +4,13 @@
 
 use super::*;
 
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicI32, AtomicUsize, Ordering};
 
 use crate::subtitles::provider::{SubtitleFile, SubtitleQuery};
 use scryer_domain::{PluginHostBindingId, SubtitleProviderConfig};
 
 const FAILING_PROVIDER: &str = "brokensubs";
-const HEALTHY_PROVIDER: &str = "steadysubs";
+pub(super) const HEALTHY_PROVIDER: &str = "steadysubs";
 /// Every search runs into the plugin deadline.
 const SLOW_SEARCH_PROVIDER: &str = "slowsubs";
 /// Searches answer at once; every download runs into the plugin deadline.
@@ -51,6 +51,7 @@ fn offered_match(
         uploader: None,
         download_count: None,
         hash_matched: false,
+        provider_config_id: None,
     }
 }
 
@@ -174,6 +175,7 @@ impl crate::SubtitleProviderClient for FailingSubtitleClient {
 /// A provider that answers every search, with one match or with none.
 struct HealthySubtitleClient {
     offers_match: bool,
+    score_bonus: Arc<AtomicI32>,
     searches: Arc<AtomicUsize>,
     downloads: Arc<AtomicUsize>,
 }
@@ -197,7 +199,7 @@ impl crate::SubtitleProviderClient for HealthySubtitleClient {
                 .cloned()
                 .unwrap_or_else(|| "eng".to_string()),
             release_info: Some("Synthetic.Release.Group".to_string()),
-            score: 90,
+            score: 90 + self.score_bonus.load(Ordering::SeqCst),
             score_percent: 90,
             hearing_impaired: false,
             forced: false,
@@ -206,13 +208,15 @@ impl crate::SubtitleProviderClient for HealthySubtitleClient {
             uploader: None,
             download_count: None,
             hash_matched: false,
+            provider_config_id: None,
         }])
     }
 
-    async fn download(&self, _provider_file_id: &str) -> AppResult<SubtitleFile> {
+    async fn download(&self, provider_file_id: &str) -> AppResult<SubtitleFile> {
         self.downloads.fetch_add(1, Ordering::SeqCst);
         Ok(SubtitleFile {
-            content: b"1\n00:00:01,000 --> 00:00:02,000\nline\n".to_vec(),
+            content: format!("1\n00:00:01,000 --> 00:00:02,000\nline from {provider_file_id}\n")
+                .into_bytes(),
             format: "srt".to_string(),
             filename: None,
             content_type: None,
@@ -231,10 +235,12 @@ impl crate::SubtitleProviderClient for HealthySubtitleClient {
 }
 
 #[derive(Clone, Default)]
-struct ProviderCalls {
+pub(super) struct ProviderCalls {
     failing_searches: Arc<AtomicUsize>,
-    healthy_searches: Arc<AtomicUsize>,
-    healthy_downloads: Arc<AtomicUsize>,
+    pub(super) healthy_searches: Arc<AtomicUsize>,
+    pub(super) healthy_downloads: Arc<AtomicUsize>,
+    /// Added to the healthy provider's score of 90.
+    pub(super) healthy_score_bonus: Arc<AtomicI32>,
     scripted_searches: Arc<AtomicUsize>,
     scripted_downloads: Arc<AtomicUsize>,
 }
@@ -264,6 +270,7 @@ impl crate::SubtitlePluginProvider for CircuitPluginProvider {
             })),
             HEALTHY_PROVIDER => Some(Arc::new(HealthySubtitleClient {
                 offers_match: self.healthy_offers_match,
+                score_bonus: Arc::clone(&self.calls.healthy_score_bonus),
                 searches: Arc::clone(&self.calls.healthy_searches),
                 downloads: Arc::clone(&self.calls.healthy_downloads),
             })),
@@ -356,7 +363,7 @@ fn provider_config(provider_type: &str) -> SubtitleProviderConfig {
         name: provider_type.to_string(),
         provider_type: provider_type.to_string(),
         config_json: "{}".to_string(),
-        enabled_facets: vec!["movie".to_string()],
+        enabled_facets: vec!["movie".to_string(), "series".to_string()],
         is_enabled: true,
         last_health_status: None,
         last_error: None,
@@ -383,10 +390,26 @@ async fn circuit_fixture(
 
 /// `movies` monitored movies, each with one file and no subtitles, searched
 /// for English by the named providers.
-async fn circuit_fixture_with(
+pub(super) async fn circuit_fixture_with(
     movies: usize,
     healthy_offers_match: bool,
     providers: &[&str],
+) -> (AppUseCase, ProviderCalls, tempfile::TempDir) {
+    circuit_fixture_with_stores(movies, healthy_offers_match, providers, None).await
+}
+
+/// The subtitle download and wanted stores a fixture uses in place of the
+/// defaults, set before anything is saved.
+pub(super) type FixtureStores = (
+    Arc<dyn crate::SubtitleDownloadRepository>,
+    Arc<dyn crate::SubtitleWantedRepository>,
+);
+
+pub(super) async fn circuit_fixture_with_stores(
+    movies: usize,
+    healthy_offers_match: bool,
+    providers: &[&str],
+    stores: Option<FixtureStores>,
 ) -> (AppUseCase, ProviderCalls, tempfile::TempDir) {
     let tempdir = tempfile::tempdir().expect("tempdir");
     let movie_root = tempdir.path().join("movies");
@@ -404,11 +427,17 @@ async fn circuit_fixture_with(
         calls: calls.clone(),
     });
     let app = app.with_test_overrides(|services| {
-        services
+        let services = services
             .with_subtitle_provider_configs(Arc::new(CircuitProviderConfigs {
                 configs: providers.iter().map(|name| provider_config(name)).collect(),
             }))
-            .with_subtitle_plugin_provider(plugin_provider)
+            .with_subtitle_plugin_provider(plugin_provider);
+        match stores {
+            Some((downloads, wanted)) => services
+                .with_subtitle_downloads(downloads)
+                .with_subtitle_wanted(wanted),
+            None => services,
+        }
     });
 
     update_default_library_roots(
@@ -425,9 +454,10 @@ async fn circuit_fixture_with(
             enabled: true,
             languages: vec![crate::subtitles::wanted::SubtitleLanguagePref {
                 code: "eng".to_string(),
-                hearing_impaired: false,
+                hearing_impaired: crate::subtitles::wanted::SubtitleHearingImpaired::Exclude,
                 forced: false,
             }],
+            legacy_exclude_positions: Vec::new(),
             auto_download_on_import: false,
             minimum_score_series: 90,
             minimum_score_movie: 70,
@@ -438,6 +468,13 @@ async fn circuit_fixture_with(
             sync_threshold_series: 90,
             sync_threshold_movie: 70,
             sync_max_offset_seconds: 60,
+            count_embedded_image_subtitles: None,
+            upgrade_enabled: None,
+            upgrade_window_days: None,
+            clean_downloaded_subtitles: None,
+            ocr_enabled: None,
+            ocr_backlog_time: None,
+            ocr_backlog_hours: None,
         },
     )
     .await
@@ -491,7 +528,7 @@ async fn circuit_fixture_with(
 async fn subtitle_cycle_stops_calling_a_provider_after_three_failures_in_a_row() {
     let (app, calls, _tempdir) = circuit_fixture(5, false).await;
 
-    app.run_subtitle_search_job()
+    app.run_subtitle_search_job_settled()
         .await
         .expect("subtitle cycle runs");
 
@@ -510,12 +547,12 @@ async fn subtitle_cycle_stops_calling_a_provider_after_three_failures_in_a_row()
 #[tokio::test(start_paused = true)]
 async fn the_next_subtitle_cycle_tries_a_tripped_provider_once() {
     let (app, calls, _tempdir) = circuit_fixture(5, false).await;
-    app.run_subtitle_search_job()
+    app.run_subtitle_search_job_settled()
         .await
         .expect("first subtitle cycle runs");
     assert_eq!(calls.failing_searches.load(Ordering::SeqCst), 3);
 
-    app.run_subtitle_search_job()
+    app.run_subtitle_search_job_settled()
         .await
         .expect("second subtitle cycle runs");
 
@@ -531,7 +568,7 @@ async fn the_next_subtitle_cycle_tries_a_tripped_provider_once() {
 async fn a_tripped_provider_does_not_stop_downloads_from_a_healthy_one() {
     let (app, calls, _tempdir) = circuit_fixture(4, true).await;
 
-    app.run_subtitle_search_job()
+    app.run_subtitle_search_job_settled()
         .await
         .expect("subtitle cycle runs");
 
@@ -549,7 +586,7 @@ async fn searches_that_run_into_the_plugin_deadline_trip_the_circuit() {
     let (app, calls, _tempdir) =
         circuit_fixture_with(5, false, &[SLOW_SEARCH_PROVIDER, HEALTHY_PROVIDER]).await;
 
-    app.run_subtitle_search_job()
+    app.run_subtitle_search_job_settled()
         .await
         .expect("subtitle cycle runs");
 
@@ -566,7 +603,7 @@ async fn downloads_that_run_into_the_plugin_deadline_trip_the_circuit() {
     // The searches answer every time, so only the downloads can trip it.
     let (app, calls, _tempdir) = circuit_fixture_with(6, false, &[SLOW_DOWNLOAD_PROVIDER]).await;
 
-    app.run_subtitle_search_job()
+    app.run_subtitle_search_job_settled()
         .await
         .expect("subtitle cycle runs");
 
@@ -586,7 +623,7 @@ async fn downloads_that_run_into_the_plugin_deadline_trip_the_circuit() {
 async fn a_file_the_provider_says_is_gone_is_not_fetched_again_this_cycle() {
     let (app, calls, _tempdir) = circuit_fixture_with(4, false, &[DEAD_FILE_PROVIDER]).await;
 
-    app.run_subtitle_search_job()
+    app.run_subtitle_search_job_settled()
         .await
         .expect("subtitle cycle runs");
 
@@ -600,4 +637,259 @@ async fn a_file_the_provider_says_is_gone_is_not_fetched_again_this_cycle() {
         4,
         "a missing file is not the provider failing: it keeps being searched"
     );
+}
+
+/// The only title and file of a one-title fixture.
+pub(super) async fn only_file(app: &AppUseCase) -> (Title, crate::TitleMediaFile) {
+    let title = app
+        .services
+        .catalog
+        .titles
+        .list(None, None)
+        .await
+        .expect("list titles")
+        .remove(0);
+    let file = app
+        .services
+        .library
+        .media_files
+        .list_media_files_for_title(&title.id)
+        .await
+        .expect("list files")
+        .remove(0);
+    (title, file)
+}
+
+async fn search_file(
+    app: &AppUseCase,
+    title: &Title,
+    file: &crate::TitleMediaFile,
+    trigger: crate::SubtitleFileSearchTrigger,
+) {
+    crate::subtitles::orchestration::run_subtitle_search_for_file(
+        app, &title.id, &file.id, trigger,
+    )
+    .await
+    .expect("the file's search runs");
+}
+
+#[tokio::test(start_paused = true)]
+async fn an_import_into_a_disabled_facet_searches_no_subtitles() {
+    use crate::SubtitleFileSearchTrigger::{Import, LifecycleRule};
+    let (app, calls, _tempdir) = circuit_fixture_with(1, false, &[HEALTHY_PROVIDER]).await;
+    let (title, file) = only_file(&app).await;
+
+    super::facet_disabled_jobs::set_disabled_facets(&app, &[MediaFacet::Movie]).await;
+    search_file(&app, &title, &file, Import).await;
+    search_file(&app, &title, &file, LifecycleRule).await;
+    assert_eq!(calls.healthy_searches.load(Ordering::SeqCst), 0);
+
+    super::facet_disabled_jobs::set_disabled_facets(&app, &[]).await;
+    search_file(&app, &title, &file, Import).await;
+    assert_eq!(calls.healthy_searches.load(Ordering::SeqCst), 1);
+}
+
+#[tokio::test(start_paused = true)]
+async fn an_import_into_an_unmonitored_title_searches_no_subtitles() {
+    use crate::SubtitleFileSearchTrigger::{Import, LifecycleRule};
+    let (app, calls, _tempdir) = circuit_fixture_with(1, false, &[HEALTHY_PROVIDER]).await;
+    let (title, file) = only_file(&app).await;
+    app.services
+        .catalog
+        .titles
+        .update_monitored(&title.id, false)
+        .await
+        .expect("unmonitor the title");
+
+    search_file(&app, &title, &file, Import).await;
+    assert_eq!(calls.healthy_searches.load(Ordering::SeqCst), 0);
+
+    // A lifecycle rule picked the file itself.
+    search_file(&app, &title, &file, LifecycleRule).await;
+    assert_eq!(calls.healthy_searches.load(Ordering::SeqCst), 1);
+}
+
+/// Two files of one monitored series: one carries only an unmonitored episode,
+/// the other that episode and a monitored one.
+#[tokio::test(start_paused = true)]
+async fn files_with_only_unmonitored_episodes_are_not_searched() {
+    let (app, calls, tempdir) = circuit_fixture_with(0, false, &[HEALTHY_PROVIDER]).await;
+    let admin = test_admin_user();
+    let series_root = tempdir.path().join("series");
+    std::fs::create_dir_all(&series_root).expect("create series root");
+    update_default_library_roots(
+        &app,
+        &admin,
+        MediaFacet::Series,
+        vec![build_root_folder_entry(&series_root, true)],
+    )
+    .await
+    .expect("save roots");
+    let title = app
+        .add_title(
+            &admin,
+            NewTitle {
+                name: "Glass Harbor".to_string(),
+                facet: MediaFacet::Series,
+                monitored: true,
+                ..Default::default()
+            },
+        )
+        .await
+        .expect("create title");
+    app.services
+        .catalog
+        .titles
+        .set_folder_path(&title.id, series_root.to_str().unwrap())
+        .await
+        .expect("record title folder");
+    let season = app
+        .create_collection(
+            &admin,
+            title.id.clone(),
+            "season".into(),
+            "1".into(),
+            None,
+            None,
+            None,
+            None,
+        )
+        .await
+        .expect("create season");
+    let mut episodes = Vec::new();
+    for (number, monitored) in [("1", false), ("2", true)] {
+        let episode = app
+            .create_episode(
+                &admin,
+                title.id.clone(),
+                Some(season.id.clone()),
+                "standard".into(),
+                Some(number.into()),
+                Some("1".into()),
+                None,
+                None,
+                None,
+                None,
+                false,
+                false,
+            )
+            .await
+            .expect("create episode");
+        app.services
+            .catalog
+            .shows
+            .update_episode(
+                &episode.id,
+                crate::EpisodeUpdate {
+                    monitored: Some(monitored),
+                    ..Default::default()
+                },
+            )
+            .await
+            .expect("set monitoring");
+        episodes.push(episode.id);
+    }
+    let mut files = Vec::new();
+    for (name, carried) in [
+        ("unmonitored.mkv", &episodes[..1]),
+        ("both.mkv", &episodes[..]),
+    ] {
+        let path = series_root.join(name);
+        std::fs::write(&path, b"video").expect("write media file");
+        let id = app
+            .services
+            .library
+            .media_files
+            .insert_media_file(&InsertMediaFileInput {
+                title_id: title.id.clone(),
+                file_path: path.to_string_lossy().to_string(),
+                size_bytes: 5,
+                role: MediaFileRole::Primary,
+                ..Default::default()
+            })
+            .await
+            .expect("insert media file");
+        for episode in carried {
+            app.services
+                .library
+                .media_files
+                .link_file_to_episode(&id, episode)
+                .await
+                .expect("link episode");
+        }
+        files.push(id);
+    }
+    let search = |id: String, trigger| {
+        let (app, title_id) = (app.clone(), title.id.clone());
+        async move {
+            crate::subtitles::orchestration::run_subtitle_search_for_file(
+                &app, &title_id, &id, trigger,
+            )
+            .await
+            .expect("the file's search runs")
+        }
+    };
+    let searches = || calls.healthy_searches.swap(0, Ordering::SeqCst);
+
+    search(files[0].clone(), crate::SubtitleFileSearchTrigger::Import).await;
+    assert_eq!(searches(), 0, "no carried episode is monitored");
+    search(
+        files[0].clone(),
+        crate::SubtitleFileSearchTrigger::LifecycleRule,
+    )
+    .await;
+    assert_eq!(searches(), 1, "the rule picked this file");
+    search(files[1].clone(), crate::SubtitleFileSearchTrigger::Import).await;
+    assert_eq!(searches(), 1, "one carried episode is monitored");
+}
+
+#[tokio::test(start_paused = true)]
+async fn the_scheduled_cycle_skips_files_with_only_unmonitored_episodes() {
+    let (app, calls, _tempdir) = circuit_fixture_with(1, false, &[HEALTHY_PROVIDER]).await;
+    let (title, file) = only_file(&app).await;
+    let admin = test_admin_user();
+    let episode = app
+        .create_episode(
+            &admin,
+            title.id.clone(),
+            None,
+            "standard".into(),
+            Some("1".into()),
+            Some("1".into()),
+            None,
+            None,
+            None,
+            None,
+            false,
+            false,
+        )
+        .await
+        .expect("create episode");
+    app.services
+        .library
+        .media_files
+        .link_file_to_episode(&file.id, &episode.id)
+        .await
+        .expect("link episode");
+    let monitor = |monitored| {
+        app.services.catalog.shows.update_episode(
+            &episode.id,
+            crate::EpisodeUpdate {
+                monitored: Some(monitored),
+                ..Default::default()
+            },
+        )
+    };
+
+    monitor(false).await.expect("unmonitor the episode");
+    app.run_subtitle_search_job_settled()
+        .await
+        .expect("cycle runs");
+    assert_eq!(calls.healthy_searches.load(Ordering::SeqCst), 0);
+
+    monitor(true).await.expect("monitor the episode");
+    app.run_subtitle_search_job_settled()
+        .await
+        .expect("cycle runs");
+    assert_eq!(calls.healthy_searches.load(Ordering::SeqCst), 1);
 }

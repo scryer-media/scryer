@@ -117,59 +117,57 @@ fn representative_source_pages_and_shared_readers_fit_owned_storage_accounting()
         let pool = Arc::new(accounting::RawSearchBudget::default());
         let baseline = LIVE.get();
         HIGH.set(baseline);
-        let pages: Vec<Arc<Vec<IndexerSearchResult>>> = (0..sources)
-            .map(|source| {
-                Arc::new(
-                    (0..100)
-                        .map(|rank| IndexerSearchResult {
-                            indexer_id: Some(source.to_string()),
-                            source: format!("Source {source}"),
-                            title: format!("Fixture.{rank}.1080p.WEB-DL"),
-                            link: None,
-                            download_url: Some(format!("https://indexer.example/{source}/{rank}")),
-                            source_kind: None,
-                            size_bytes: Some(1024),
-                            published_at: Some("2026-01-01T00:00:00Z".into()),
-                            thumbs_up: None,
-                            thumbs_down: None,
-                            indexer_languages: None,
-                            indexer_subtitles: None,
-                            indexer_grabs: None,
-                            password_hint: Some("fixture-password".into()),
-                            parsed_release_metadata: None,
-                            quality_profile_decision: None,
-                            extra: Default::default(),
-                            response_attributes: scryer_application::IndexerResponseAttributes {
-                                original: (0..attributes)
-                                    .map(|_| scryer_plugin_sdk::PluginReleaseAttribute {
-                                        origin: scryer_plugin_sdk::PluginReleaseAttributeOrigin::Attribute,
-                                        name: "repeated-custom".into(),
-                                        value: "x".repeat(value_bytes),
-                                        namespace: Some("newznab".into()),
-                                        namespace_uri: Some(
-                                            "http://www.newznab.com/DTD/2010/feeds/attributes/"
-                                                .into(),
-                                        ),
-                                    })
-                                    .collect(),
-                                ..Default::default()
-                            },
-                            guid: Some(format!("{source}-{rank}")),
-                            info_url: None,
-                            provenance: None,
-                            candidate_token: None,
-                            queue_scope: None,
-                            coverage_scope: None,
-                            auto_eligible: None,
-                            auto_decision_code: None,
-                            auto_decision_summary: None,
-                            release_listing_json: None,
-                            http: None,
-                        })
-                        .collect(),
-                )
-            })
-            .collect();
+        let pages: Vec<Arc<Vec<IndexerSearchResult>>> = Vec::from_fn(sources, |source| {
+            Arc::new(
+                (0..100)
+                    .map(|rank| IndexerSearchResult {
+                        indexer_id: Some(source.to_string()),
+                        source: format!("Source {source}"),
+                        title: format!("Fixture.{rank}.1080p.WEB-DL"),
+                        link: None,
+                        download_url: Some(format!("https://indexer.example/{source}/{rank}")),
+                        source_kind: None,
+                        size_bytes: Some(1024),
+                        published_at: Some("2026-01-01T00:00:00Z".into()),
+                        thumbs_up: None,
+                        thumbs_down: None,
+                        indexer_languages: None,
+                        indexer_subtitles: None,
+                        indexer_grabs: None,
+                        password_hint: Some("fixture-password".into()),
+                        parsed_release_metadata: None,
+                        quality_profile_decision: None,
+                        extra: Default::default(),
+                        response_attributes: scryer_application::IndexerResponseAttributes {
+                            original: (0..attributes)
+                                .map(|_| scryer_plugin_sdk::PluginReleaseAttribute {
+                                    origin:
+                                        scryer_plugin_sdk::PluginReleaseAttributeOrigin::Attribute,
+                                    name: "repeated-custom".into(),
+                                    value: "x".repeat(value_bytes),
+                                    namespace: Some("newznab".into()),
+                                    namespace_uri: Some(
+                                        "http://www.newznab.com/DTD/2010/feeds/attributes/".into(),
+                                    ),
+                                })
+                                .collect(),
+                            ..Default::default()
+                        },
+                        guid: Some(format!("{source}-{rank}")),
+                        info_url: None,
+                        provenance: None,
+                        candidate_token: None,
+                        queue_scope: None,
+                        coverage_scope: None,
+                        auto_eligible: None,
+                        auto_decision_code: None,
+                        auto_decision_summary: None,
+                        release_listing_json: None,
+                        http: None,
+                    })
+                    .collect(),
+            )
+        });
         let charge = pages.capacity() * size_of::<Arc<Vec<IndexerSearchResult>>>()
             + pages
                 .iter()
@@ -192,7 +190,7 @@ fn representative_source_pages_and_shared_readers_fit_owned_storage_accounting()
             charge >= retained,
             "sources={sources} charged={charge} retained={retained}"
         );
-        let readers: Vec<_> = (0..16).map(|_| pages.clone()).collect();
+        let readers: Vec<_> = Vec::from_fn(16, |_| pages.clone());
         let reader_bytes = (LIVE.get() - baseline) as usize - retained;
         let reader_charge = readers.capacity() * size_of::<Vec<Arc<Vec<IndexerSearchResult>>>>()
             + readers

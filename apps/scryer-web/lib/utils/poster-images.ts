@@ -1,6 +1,6 @@
-export type LocalPosterVariant = "original" | "w250" | "w70";
-export type LocalBackdropVariant = "original" | "w1280";
-export type LocalEpisodeStillVariant = "original" | "w300";
+export type LocalPosterVariant = "w250" | "w70";
+export type LocalBackdropVariant = "w1280";
+export type LocalEpisodeStillVariant = "w300";
 export type MediaImageVariant =
   LocalPosterVariant | LocalBackdropVariant | LocalEpisodeStillVariant;
 

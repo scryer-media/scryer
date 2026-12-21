@@ -1,0 +1,26 @@
+# Read one lifecycle rule and the source of its revision in force. Read-only.
+# Variables: {"id": "<ruleSetId>"}
+query LifecycleRule($id: ID!) {
+  lifecycleRuleSet(id: $id) {
+    ruleSet {
+      id
+      name
+      description
+      state
+      libraryIds
+      maxTitlesPerRun
+      schedule {
+        kind
+        everySeconds
+        timeLocal
+        days
+        expression
+      }
+    }
+    revision {
+      revisionNumber
+      regoSource
+      graceDays
+    }
+  }
+}

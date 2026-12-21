@@ -10,12 +10,14 @@ Tell the operator plainly:
 - Sanitizing is **best-effort**. Scryer replaces secrets, URLs, email
   addresses, host names, IP addresses and values it knows are configured, but
   cannot promise it caught everything.
-- **Release names and file names are kept.** Default path policy
-  `keep_file_name` removes directories but keeps the last path component.
-  Release and file names can reveal what is in the library.
+- **Release names and file names become stand-ins.** Default path policy
+  `keep_file_kind` removes directories and replaces the last path component
+  with a stand-in that keeps its extension and part, volume and recovery
+  markers (`<name-2>.mkv`, `<name-2>.part01.rar`). Log fields that name a
+  title, release or file get the same stand-ins.
 - Titles, indexer names and other names in `summary.json` appear as
-  pseudonyms (`indexer-1(newznab)`, `quality-profile-2`), but log lines can
-  still mention titles.
+  pseudonyms (`indexer-1(newznab)`, `quality-profile-2`), but free log text
+  outside those fields and paths can still mention titles.
 
 ## 2. Show the sanitization section
 
@@ -26,7 +28,8 @@ jq '.sanitization, .omissions' "$B/manifest.json"
 Explain each field in one line:
 
 - `passes`: what was scrubbed, in order.
-- `path_policy`: `keep_file_name` (file names stay) or `redact_all`.
+- `path_policy`: `keep_file_kind` (file names become stand-ins that keep
+  their kind) or `redact_all`.
 - `known_values`: how many configured values were replaced.
 - `short_values_not_replaced`: configured values too short to replace
   safely; may still appear in the text.

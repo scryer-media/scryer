@@ -25,6 +25,7 @@ import { Button } from "@/components/ui/button";
 import { MovieAvailabilityBadge } from "@/components/common/movie-availability-badge";
 import { useTranslate } from "@/lib/context/translate-context";
 import { cn } from "@/lib/utils";
+import { formatByteCount } from "@/lib/utils/byte-size";
 import { ScoreLog, scoreToneClassName } from "@/components/common/score-log";
 import { formatScore, toScoreLogEntries } from "@/lib/utils/score-log";
 import { releaseCoversMultipleEpisodes } from "@/lib/utils/release-queue-scope";
@@ -47,6 +48,7 @@ import {
   type ReleaseSearchSortKey,
   type ReleaseSearchSortDirection,
 } from "@/lib/utils/release-search-sort";
+import { TABLE_FRAME_CLASS } from "@/lib/utils/panel-styles";
 export type {
   ReleaseSearchSortKey,
   ReleaseSearchSortDirection,
@@ -73,20 +75,10 @@ function bytesToWholeReadable(raw: number | null | undefined) {
   if (!raw || raw <= 0) {
     return "—";
   }
-  const gb = 1024 * 1024 * 1024;
-  const mb = 1024 * 1024;
-  const kb = 1024;
-
-  if (raw >= gb) {
-    return `${(raw / gb).toFixed(2)} GiB`;
-  }
-  if (raw >= mb) {
-    return `${(raw / mb).toFixed(1)} MiB`;
-  }
-  if (raw >= kb) {
-    return `${(raw / kb).toFixed(1)} KiB`;
-  }
-  return `${Math.floor(raw)} B`;
+  return formatByteCount(raw, {
+    fractionDigits: (_, unit) => (unit === "GiB" ? 2 : 1),
+    maxUnit: "GiB",
+  });
 }
 
 function ScoringLogPanel({
@@ -1089,7 +1081,8 @@ function SearchResultBucketsContent({
 
           <div
             className={cn(
-              "hidden overflow-x-auto rounded-md border border-border bg-background/30",
+              "hidden overflow-x-auto",
+              TABLE_FRAME_CLASS,
               !compact && "md:block",
             )}
           >

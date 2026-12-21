@@ -392,7 +392,9 @@ fn classify(error: &io::Error) -> &'static str {
     }
     if let Some(refusal) = super::backend::Refused::of(error) {
         return match refusal {
-            super::backend::Refused::Link => reason::DISK_LINK_NOT_FOLLOWED,
+            super::backend::Refused::Link | super::backend::Refused::BehindLink => {
+                reason::DISK_LINK_NOT_FOLLOWED
+            }
             super::backend::Refused::NotAFile => reason::DISK_WRONG_KIND,
             // Answered with the code a swapped or unconfirmed reopen had
             // before each was its own refusal, until each has a code.

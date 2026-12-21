@@ -57,9 +57,11 @@ import {
 import { ListCoverageBar } from "./list-coverage-bar";
 import { ListMembershipTitle } from "./list-membership-title";
 import { ListPreviewSummary } from "./list-preview-summary";
+import { PlexCollectionSetting } from "./plex-collection-setting";
 import { ProviderTile } from "./provider-tile";
 import { SimklAttribution } from "./simkl-attribution";
 import type { ListDetailState } from "./lists-view";
+import { TABLE_FRAME_CLASS } from "@/lib/utils/panel-styles";
 
 type ListDetailPanelProps = {
   detail: ListDetailState | null;
@@ -301,6 +303,10 @@ export function ListDetailPanel({
               ) : null}
             </LabeledFieldset>
 
+            {canManageLists && subscription.scope === "PUBLIC" ? (
+              <PlexCollectionSetting subscriptionId={subscription.id} />
+            ) : null}
+
             <LabeledFieldset label={t("lists.preview.nextSyncHeading")}>
               <Button
                 id="list-detail-preview"
@@ -336,7 +342,7 @@ export function ListDetailPanel({
                   <Table
                     id="list-detail-memberships"
                     density="dense"
-                    wrapperClassName="rounded-[12px] border border-[var(--scry-border3)]"
+                    wrapperClassName={TABLE_FRAME_CLASS}
                   >
                     <TableHeader>
                       <TableRow className={TITLE_TABLE_HEADER_ROW_CLASS}>

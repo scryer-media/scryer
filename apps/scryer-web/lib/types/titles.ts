@@ -1,5 +1,6 @@
 import type { CanonicalMediaTag } from "./canonical-tags";
 import type { DownloadClientRoutingEntry } from "./download-clients";
+import type { IndexerRoutingEntry } from "./indexers";
 import type { CatalogDiscoveryItem } from "./discovery";
 import type {
   MediaRequestLeaseRecord,
@@ -119,6 +120,10 @@ export type TitleMediaFileRecord = {
   sizeBytes?: number | null;
   qualityLabel?: string | null;
   scanStatus?: string | null;
+  /** The title's quality profile this file is kept under. */
+  qualityProfile?:
+    | import("@/lib/types/title-quality-profiles").QualityProfileAssignment
+    | null;
   createdAt?: string | null;
   videoCodec?: string | null;
   videoWidth?: number | null;
@@ -175,6 +180,27 @@ export type TitleMediaFileRecord = {
   originalFilePath?: string | null;
   releaseHash?: string | null;
   releaseListing?: MediaFileReleaseListing | null;
+  /** The file is an encode made from another file, named in `source`. */
+  transcoded?: boolean;
+  source?: MediaFileSource | null;
+};
+
+/** How an encode was made from its source. */
+export type MediaFileSourceKind = "TRANSCODE" | "EXTERNAL_ENCODE";
+
+/** The file an encode was made from, as its row held it at the encode. */
+export type MediaFileSource = {
+  kind: MediaFileSourceKind;
+  filePath: string;
+  sizeBytes: number;
+  qualityLabel?: string | null;
+  resolution?: string | null;
+  videoCodecParsed?: string | null;
+  /**
+   * The encode was kept beside its original, and that original has since
+   * been upgraded, replaced or deleted.
+   */
+  originalReplaced?: boolean;
 };
 
 /** Indexer listing facts frozen when Scryer grabbed the release a file came from. */
@@ -293,6 +319,19 @@ export type TitleRecord = {
   minAvailability?: string | null;
   movieAvailability?: MovieAvailabilityRecord | null;
   qualityProfileId?: string | null;
+  /** The main quality profile first, then each one the library adds. */
+  qualityProfiles?:
+    import("@/lib/types/title-quality-profiles").TitleQualityProfile[] | null;
+  /** The title's wanted scopes, each for one of its quality profiles. */
+  wantedItems?: {
+    items: {
+      id: string;
+      status: string;
+      qualityProfile?:
+        | import("@/lib/types/title-quality-profiles").QualityProfileAssignment
+        | null;
+    }[];
+  } | null;
   rootFolderId?: string;
   rootFolderPath?: string | null;
   /** Whether renaming is turned on for this title's media type. */
@@ -316,6 +355,8 @@ export type RootFolderOption = {
   id?: string;
   path: string;
   isDefault: boolean;
+  /** Bytes free on the root's volume when the source query selects it. */
+  availableBytes?: number | string | null;
 };
 
 export type TitleCatalogTagFilterOption = {
@@ -336,6 +377,11 @@ export type LibraryRootRecord = {
   isDefault: boolean;
   /** Titles currently under this root; read only where a query selects it. */
   titleCount?: number;
+  /**
+   * Bytes free on the root's volume, read only where a query selects it;
+   * null when the server has no current sample.
+   */
+  availableBytes?: number | string | null;
 };
 
 export type LibraryRecord = {
@@ -478,7 +524,7 @@ export type LibrarySettingsRecord = {
   movieReleaseMarket?: string | null;
   movieAvailabilityDelayDaysOverride?: number | null;
   movieAvailabilityDelayDays?: number | null;
-  indexerRoutingOverride: unknown[] | null;
+  indexerRoutingOverride: IndexerRoutingEntry[] | null;
   downloadClientRoutingOverride: DownloadClientRoutingEntry[] | null;
 };
 
@@ -510,7 +556,7 @@ export type LibrarySettingsDraft = {
   defaultMovieAvailability?: string | null;
   movieReleaseMarket?: string | null;
   movieAvailabilityDelayDays?: number | null;
-  indexerRouting?: unknown[] | null;
+  indexerRouting?: IndexerRoutingEntry[] | null;
   downloadClientRouting?: DownloadClientRoutingEntry[] | null;
 };
 

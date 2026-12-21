@@ -38,7 +38,7 @@ export function TitleWorkspaceHero({
           src={displayedBackgroundUrl}
           alt=""
           aria-hidden="true"
-          className="absolute inset-0 h-full w-full object-cover opacity-45 saturate-90"
+          className="absolute inset-0 h-full w-full object-cover opacity-25 saturate-90 dark:opacity-45"
           loading="lazy"
           decoding="async"
           onError={() => setFailedBackgroundUrl(displayedBackgroundUrl)}
@@ -104,6 +104,7 @@ export function TitleWorkspaceActionGrid({
   return (
     <div
       id={id}
+      data-slot="title-action-grid"
       className={cn(
         "mb-3 grid grid-cols-12 overflow-hidden rounded-[12px] border border-[var(--scry-border)] bg-[var(--scry-border)] [gap:1px]",
         columns === 6
@@ -317,7 +318,7 @@ export function TitleBulkPosterStack({
             {index === 0 ? (
               <span className="absolute right-3 top-3 flex h-[30px] w-[30px] items-center justify-center rounded-full bg-[var(--scry-accent)] shadow-[0_2px_8px_rgba(0,0,0,0.45)]">
                 <Check
-                  className="h-[18px] w-[18px] text-[#04121f]"
+                  className="h-[18px] w-[18px] text-primary-foreground"
                   strokeWidth={3.4}
                 />
               </span>

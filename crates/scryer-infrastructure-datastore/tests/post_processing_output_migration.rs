@@ -54,7 +54,7 @@ async fn upgrade_preserves_output_and_rolls_back_atomically() {
                 stdout
                     .as_deref()
                     .map(|value| decode_script_output_tail(value).unwrap()),
-                (index % 3 != 0).then(|| format!("{index}:日本語\n").repeat(100))
+                (!index.is_multiple_of(3)).then(|| format!("{index}:日本語\n").repeat(100))
             );
             assert_eq!(
                 decode_script_output_tail(&row.get::<Vec<u8>, _>("stderr_tail")).unwrap(),

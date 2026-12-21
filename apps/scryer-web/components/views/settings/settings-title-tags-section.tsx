@@ -1,4 +1,5 @@
 import * as React from "react";
+import { Panel } from "@/components/common/panel";
 import { AlertTriangle, Edit, Plus, Trash2 } from "lucide-react";
 
 import { AddNewButton } from "@/components/common/add-new-button";
@@ -22,6 +23,7 @@ import type {
   TitleTagDefinitionDraft,
 } from "@/lib/types/title-tags";
 import { selectorId } from "@/lib/utils/dom-ids";
+import { PANEL_BODY_CLASS } from "@/lib/utils/panel-styles";
 
 type SettingsTitleTagsSectionProps = {
   loading: boolean;
@@ -48,13 +50,6 @@ type SettingsTitleTagsSectionProps = {
   canManageCatalogSettings: boolean;
 };
 
-const TAG_PANEL_CLASS =
-  "overflow-hidden rounded-[14px] border border-[var(--scry-border)] bg-[var(--scry-surf)] shadow-[0_10px_24px_rgba(0,0,0,0.16)]";
-const TAG_PANEL_HEADER_CLASS =
-  "border-b border-[var(--scry-border3)] bg-[linear-gradient(180deg,rgba(255,255,255,0.035),rgba(255,255,255,0))] px-4 py-3";
-const TAG_PANEL_TITLE_CLASS =
-  "text-[15px] font-semibold text-[var(--scry-ink2)]";
-const TAG_PANEL_BODY_CLASS = "p-4 sm:p-5";
 const TAG_MUTED_TEXT_CLASS = "text-[var(--scry-muted3)]";
 
 export function SettingsTitleTagsSection({
@@ -117,25 +112,33 @@ export function SettingsTitleTagsSection({
         </div>
       ) : null}
 
-      <section className={TAG_PANEL_CLASS}>
-        <div className={TAG_PANEL_HEADER_CLASS}>
-          <h2 className={TAG_PANEL_TITLE_CLASS}>
-            {t("settings.titleTagsExisting")}
-          </h2>
-          <p className={`mt-1 text-[12.5px] ${TAG_MUTED_TEXT_CLASS}`}>
-            {t("settings.titleTagsHelp")}
-          </p>
-        </div>
+      <Panel
+        actions={
+          canManageCatalogSettings && (!isEditorOpen || isEditing) ? (
+            <AddNewButton
+              id="settings-title-tag-create"
+              size="header"
+              icon={Plus}
+              label={t("settings.titleTagCreateNew")}
+              onClick={startCreateDefinition}
+              disabled={saving}
+            />
+          ) : null
+        }
+        title={t("settings.titleTagsExisting")}
+        description={t("settings.titleTagsHelp")}
+        flush
+      >
         <div>
           {loading ? (
             <p
-              className={`${TAG_PANEL_BODY_CLASS} text-sm ${TAG_MUTED_TEXT_CLASS}`}
+              className={`${PANEL_BODY_CLASS} text-sm ${TAG_MUTED_TEXT_CLASS}`}
             >
               {t("label.loading")}
             </p>
           ) : definitions.length === 0 ? (
             <p
-              className={`${TAG_PANEL_BODY_CLASS} text-sm ${TAG_MUTED_TEXT_CLASS}`}
+              className={`${PANEL_BODY_CLASS} text-sm ${TAG_MUTED_TEXT_CLASS}`}
             >
               {t("settings.titleTagsNone")}
             </p>
@@ -228,105 +231,79 @@ export function SettingsTitleTagsSection({
             </div>
           )}
         </div>
-      </section>
+      </Panel>
 
       {!canManageCatalogSettings ? null : isEditorOpen ? (
         <>
-          <section className={TAG_PANEL_CLASS}>
-            <div className={TAG_PANEL_HEADER_CLASS}>
-              <h2 className={TAG_PANEL_TITLE_CLASS}>
-                {isEditing
-                  ? t("settings.titleTagEdit")
-                  : t("settings.titleTagCreate")}
-              </h2>
-            </div>
-            <div className={TAG_PANEL_BODY_CLASS}>
-              <form onSubmit={saveDefinition} className="space-y-4">
-                <div className="space-y-1.5">
-                  <Label
-                    className="text-[var(--scry-ink2)]"
-                    htmlFor="title-tag-label"
-                  >
-                    {t("settings.titleTagLabelLabel")}
-                  </Label>
-                  <Input
-                    id="title-tag-label"
-                    value={draft.label}
-                    onChange={(event) =>
-                      updateField("label", event.target.value)
-                    }
-                    placeholder={t("settings.titleTagLabelPlaceholder")}
-                    maxLength={64}
-                  />
-                  <p className={`text-xs ${TAG_MUTED_TEXT_CLASS}`}>
-                    {t("settings.titleTagLabelHelp")}
-                  </p>
-                </div>
+          <Panel
+            title={
+              isEditing
+                ? t("settings.titleTagEdit")
+                : t("settings.titleTagCreate")
+            }
+          >
+            <form onSubmit={saveDefinition} className="space-y-4">
+              <div className="space-y-1.5">
+                <Label
+                  className="text-[var(--scry-ink2)]"
+                  htmlFor="title-tag-label"
+                >
+                  {t("settings.titleTagLabelLabel")}
+                </Label>
+                <Input
+                  id="title-tag-label"
+                  value={draft.label}
+                  onChange={(event) => updateField("label", event.target.value)}
+                  placeholder={t("settings.titleTagLabelPlaceholder")}
+                  maxLength={64}
+                />
+                <p className={`text-xs ${TAG_MUTED_TEXT_CLASS}`}>
+                  {t("settings.titleTagLabelHelp")}
+                </p>
+              </div>
 
-                <div className="space-y-1.5">
-                  <Label
-                    className="text-[var(--scry-ink2)]"
-                    htmlFor="title-tag-description"
-                  >
-                    {t("settings.titleTagDescriptionLabel")}
-                  </Label>
-                  <Input
-                    id="title-tag-description"
-                    value={draft.description}
-                    onChange={(event) =>
-                      updateField("description", event.target.value)
-                    }
-                    placeholder={t("settings.titleTagDescriptionPlaceholder")}
-                  />
-                </div>
+              <div className="space-y-1.5">
+                <Label
+                  className="text-[var(--scry-ink2)]"
+                  htmlFor="title-tag-description"
+                >
+                  {t("settings.titleTagDescriptionLabel")}
+                </Label>
+                <Input
+                  id="title-tag-description"
+                  value={draft.description}
+                  onChange={(event) =>
+                    updateField("description", event.target.value)
+                  }
+                  placeholder={t("settings.titleTagDescriptionPlaceholder")}
+                />
+              </div>
 
-                <div className="flex flex-wrap gap-2 pt-2">
-                  <Button
-                    id="settings-title-tag-save"
-                    type="submit"
-                    disabled={saving}
-                  >
-                    {saving
-                      ? t("label.saving")
-                      : isEditing
-                        ? t("label.save")
-                        : t("settings.titleTagCreate")}
-                  </Button>
-                  <Button
-                    id="settings-title-tag-cancel"
-                    type="button"
-                    variant="outline"
-                    onClick={resetDraft}
-                  >
-                    {t("label.cancel")}
-                  </Button>
-                </div>
-              </form>
-            </div>
-          </section>
-          {isEditing ? (
-            <div className="flex justify-center">
-              <AddNewButton
-                id="settings-title-tag-create-new"
-                icon={Plus}
-                label={t("settings.titleTagCreateNew")}
-                onClick={startCreateDefinition}
-                disabled={saving}
-              />
-            </div>
-          ) : null}
+              <div className="flex flex-wrap gap-2 pt-2">
+                <Button
+                  id="settings-title-tag-save"
+                  type="submit"
+                  disabled={saving}
+                >
+                  {saving
+                    ? t("label.saving")
+                    : isEditing
+                      ? t("label.save")
+                      : t("settings.titleTagCreate")}
+                </Button>
+                <Button
+                  id="settings-title-tag-cancel"
+                  type="button"
+                  variant="outline"
+                  onClick={resetDraft}
+                >
+                  {t("label.cancel")}
+                </Button>
+              </div>
+            </form>
+          </Panel>
         </>
-      ) : (
-        <div className="flex justify-center">
-          <AddNewButton
-            id="settings-title-tag-create"
-            icon={Plus}
-            label={t("settings.titleTagCreateNew")}
-            onClick={startCreateDefinition}
-            disabled={saving}
-          />
-        </div>
-      )}
+      ) : null}
     </div>
   );
 }

@@ -10,6 +10,7 @@ use scryer_domain::{
     LifecycleRuleRevision, LifecycleRuleSet, LifecycleRuleState, LifecycleRuleSubjectKind,
 };
 use scryer_rules::lifecycle::LifecycleOutcome;
+use std::assert_matches;
 
 /// Matches every monitored title. The package line is deliberately wrong so
 /// every test also proves the service rewrites it to the assigned rule ID.
@@ -60,9 +61,16 @@ pub(super) struct InMemoryLifecycleRuleRepo {
     revisions: Mutex<Vec<LifecycleRuleRevision>>,
     read_fault: Mutex<Option<LifecycleRuleReadFault>>,
     single_read_state: Mutex<Option<(LifecycleRuleState, Option<i64>)>>,
+    list_unreachable: std::sync::atomic::AtomicBool,
 }
 
 impl InMemoryLifecycleRuleRepo {
+    /// Make every subsequent listing of the rules fail, or stop doing so.
+    pub(super) fn fail_listing(&self, fail: bool) {
+        self.list_unreachable
+            .store(fail, std::sync::atomic::Ordering::SeqCst);
+    }
+
     /// Make every subsequent single-rule read fail this way.
     pub(super) async fn fail_rule_set_reads(&self, fault: LifecycleRuleReadFault) {
         *self.read_fault.lock().await = Some(fault);
@@ -136,6 +144,14 @@ impl InMemoryLifecycleRuleRepo {
 #[async_trait]
 impl LifecycleRuleSetRepository for InMemoryLifecycleRuleRepo {
     async fn list_rule_sets(&self) -> AppResult<Vec<LifecycleRuleSet>> {
+        if self
+            .list_unreachable
+            .load(std::sync::atomic::Ordering::SeqCst)
+        {
+            return Err(AppError::Repository(
+                "lifecycle rule store is unreachable".to_string(),
+            ));
+        }
         Ok(self.rule_sets.lock().await.clone())
     }
 
@@ -324,7 +340,11 @@ impl LifecycleRuleSetRepository for InMemoryLifecycleRuleRepo {
         Ok(())
     }
 
-    async fn delete_rule_set_if_unused(&self, id: &str) -> AppResult<()> {
+    async fn delete_rule_set_if_unused(
+        &self,
+        id: &str,
+        _lease_stale_before: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<()> {
         // Application guard tests use the separate in-memory evaluation store;
         // SQL concurrency and atomic guard behavior are covered by store tests.
         self.delete_rule_set(id).await
@@ -410,6 +430,7 @@ fn action_run(rule_set_id: &str, title_id: &str) -> LifecycleActionRun {
         revision_number: 1,
         title_id: title_id.to_string(),
         subject_id: title_id.to_string(),
+        profile_slot: String::new(),
         subject_kind: "title".to_string(),
         action_kind: crate::lifecycle_rules::ACTION_SEQUENCE_KIND.to_string(),
         match_generation: 1,
@@ -436,6 +457,7 @@ fn active_candidate(rule_set_id: &str, title_id: &str) -> LifecycleCandidate {
         source_content_hash: "hash".to_string(),
         title_id: title_id.to_string(),
         subject_id: title_id.to_string(),
+        profile_slot: String::new(),
         library_id: "library-a".to_string(),
         facet: MediaFacet::Movie.as_str().to_string(),
         subject_kind: LifecycleRuleSubjectKind::Title.as_storage_str().to_string(),
@@ -1003,13 +1025,11 @@ async fn deleting_a_rule_that_has_executed_is_refused() {
         .await
         .expect_err("a rule with an execution history must not be deletable");
 
-    assert!(
-        matches!(
-            error,
-            AppError::Validation(_)
-                | AppError::ValidationRefused { .. }
-                | AppError::ValidationRefusedWithCount { .. }
-        ),
+    assert_matches!(
+        error,
+        AppError::Validation(_)
+            | AppError::ValidationRefused { .. }
+            | AppError::ValidationRefusedWithCount { .. },
         "{error:?}"
     );
     assert!(
@@ -1054,21 +1074,20 @@ async fn a_disabled_rule_with_a_history_is_still_refused() {
         .delete_lifecycle_rule_set(&user, &created.rule_set.id)
         .await
         .expect_err("disabling a rule does not make its history disposable");
-    assert!(
-        matches!(
-            error,
-            AppError::Validation(_)
-                | AppError::ValidationRefused { .. }
-                | AppError::ValidationRefusedWithCount { .. }
-        ),
+    assert_matches!(
+        error,
+        AppError::Validation(_)
+            | AppError::ValidationRefused { .. }
+            | AppError::ValidationRefusedWithCount { .. },
         "{error:?}"
     );
 }
 
-/// Live candidates are membership an operator can currently see; the cascade
-/// would drop them without a trace.
+/// A rule with no action history never acted on anything: its candidates
+/// only record what it matched, so they go with it. A Disabled rule, which
+/// never evaluates again, is deletable too.
 #[tokio::test]
-async fn deleting_a_rule_with_live_candidates_is_refused() {
+async fn a_rule_that_never_acted_is_deleted_with_its_live_candidates() {
     let LifecycleFixture {
         app,
         user,
@@ -1084,23 +1103,20 @@ async fn deleting_a_rule_with_live_candidates_is_refused() {
         .create_candidate(&active_candidate(&created.rule_set.id, "title-1"))
         .await
         .expect("open a candidate");
+    super::lifecycle_rules::set_rule_state(
+        &app,
+        &user,
+        &created.rule_set.id,
+        scryer_domain::LifecycleRuleState::Disabled,
+        None,
+    )
+    .await;
 
-    let error = app
-        .delete_lifecycle_rule_set(&user, &created.rule_set.id)
+    app.delete_lifecycle_rule_set(&user, &created.rule_set.id)
         .await
-        .expect_err("a rule still tracking subjects must not be deletable");
+        .expect("a rule that never acted is deletable whatever it tracks");
 
-    assert!(
-        matches!(
-            error,
-            AppError::Validation(_)
-                | AppError::ValidationRefused { .. }
-                | AppError::ValidationRefusedWithCount { .. }
-        ),
-        "{error:?}"
-    );
-    assert!(error.to_string().contains("tracking 1"), "{error}");
-    assert_eq!(rules.list_rule_sets().await.unwrap().len(), 1);
+    assert!(rules.list_rule_sets().await.unwrap().is_empty());
 }
 
 #[tokio::test]
@@ -1140,13 +1156,11 @@ async fn a_source_that_does_not_compile_is_rejected() {
         .await
         .expect_err("invalid rego must be rejected");
 
-    assert!(
-        matches!(
-            error,
-            AppError::Validation(_)
-                | AppError::ValidationRefused { .. }
-                | AppError::ValidationRefusedWithCount { .. }
-        ),
+    assert_matches!(
+        error,
+        AppError::Validation(_)
+            | AppError::ValidationRefused { .. }
+            | AppError::ValidationRefusedWithCount { .. },
         "{error:?}"
     );
     assert!(rules.list_rule_sets().await.unwrap().is_empty());
@@ -1166,13 +1180,11 @@ async fn a_source_reading_an_undocumented_fact_is_rejected() {
         .await
         .expect_err("unknown input paths must be rejected");
 
-    assert!(
-        matches!(
-            error,
-            AppError::Validation(_)
-                | AppError::ValidationRefused { .. }
-                | AppError::ValidationRefusedWithCount { .. }
-        ),
+    assert_matches!(
+        error,
+        AppError::Validation(_)
+            | AppError::ValidationRefused { .. }
+            | AppError::ValidationRefusedWithCount { .. },
         "{error:?}"
     );
     assert!(rules.list_rule_sets().await.unwrap().is_empty());
@@ -1226,13 +1238,11 @@ async fn a_negative_grace_period_is_rejected() {
         .await
         .expect_err("negative grace must be rejected");
 
-    assert!(
-        matches!(
-            error,
-            AppError::Validation(_)
-                | AppError::ValidationRefused { .. }
-                | AppError::ValidationRefusedWithCount { .. }
-        ),
+    assert_matches!(
+        error,
+        AppError::Validation(_)
+            | AppError::ValidationRefused { .. }
+            | AppError::ValidationRefusedWithCount { .. },
         "{error:?}"
     );
 }
@@ -1268,13 +1278,11 @@ async fn the_grace_period_is_bounded_at_ten_years() {
         )
         .await
         .expect_err("one day past the bound must be rejected");
-    assert!(
-        matches!(
-            error,
-            AppError::Validation(_)
-                | AppError::ValidationRefused { .. }
-                | AppError::ValidationRefusedWithCount { .. }
-        ),
+    assert_matches!(
+        error,
+        AppError::Validation(_)
+            | AppError::ValidationRefused { .. }
+            | AppError::ValidationRefusedWithCount { .. },
         "{error:?}"
     );
     assert!(
@@ -1298,13 +1306,11 @@ async fn the_grace_period_is_bounded_at_ten_years() {
         )
         .await
         .expect_err("the bound applies to matcher replacements too");
-    assert!(
-        matches!(
-            refused,
-            AppError::Validation(_)
-                | AppError::ValidationRefused { .. }
-                | AppError::ValidationRefusedWithCount { .. }
-        ),
+    assert_matches!(
+        refused,
+        AppError::Validation(_)
+            | AppError::ValidationRefused { .. }
+            | AppError::ValidationRefusedWithCount { .. },
         "{refused:?}"
     );
 }
@@ -1323,11 +1329,9 @@ async fn a_non_privileged_actor_cannot_author_or_preview() {
         .create_lifecycle_rule_set(&outsider, draft(MONITORED_SOURCE))
         .await
         .expect_err("create must require ManageSystemSettings");
-    assert!(
-        matches!(
-            create_error,
-            AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. }
-        ),
+    assert_matches!(
+        create_error,
+        AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. },
         "{create_error:?}"
     );
 
@@ -1335,11 +1339,9 @@ async fn a_non_privileged_actor_cannot_author_or_preview() {
         .list_lifecycle_rule_sets(&outsider)
         .await
         .expect_err("list must require ManageSystemSettings");
-    assert!(
-        matches!(
-            list_error,
-            AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. }
-        ),
+    assert_matches!(
+        list_error,
+        AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. },
         "{list_error:?}"
     );
 
@@ -1360,11 +1362,9 @@ async fn a_non_privileged_actor_cannot_author_or_preview() {
         )
         .await
         .expect_err("preview must require ManageSystemSettings");
-    assert!(
-        matches!(
-            preview_error,
-            AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. }
-        ),
+    assert_matches!(
+        preview_error,
+        AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. },
         "{preview_error:?}"
     );
 }
@@ -1384,12 +1384,10 @@ async fn catalog_settings_alone_cannot_read_edit_or_fire_a_lifecycle_rule() {
         ..Default::default()
     };
     let denied = |error: AppError| {
-        assert!(
-            matches!(
-                &error,
-                AppError::UnauthorizedReason { reason, .. }
-                    if *reason == crate::error_reasons::authorization::ACTION_PERMISSION_DENIED
-            ),
+        assert_matches!(
+            &error,
+            AppError::UnauthorizedReason { reason, .. }
+                if *reason == crate::error_reasons::authorization::ACTION_PERMISSION_DENIED,
             "{error:?}"
         );
     };
@@ -1636,13 +1634,11 @@ async fn preview_refuses_a_selection_above_the_cap() {
         .await
         .expect_err("over-cap selections must be rejected");
 
-    assert!(
-        matches!(
-            error,
-            AppError::Validation(_)
-                | AppError::ValidationRefused { .. }
-                | AppError::ValidationRefusedWithCount { .. }
-        ),
+    assert_matches!(
+        error,
+        AppError::Validation(_)
+            | AppError::ValidationRefused { .. }
+            | AppError::ValidationRefusedWithCount { .. },
         "{error:?}"
     );
 }
@@ -2065,4 +2061,68 @@ async fn a_move_target_that_does_not_exist_is_refused_with_its_position() {
     )
     .await
     .expect("a scope of the target's kind is accepted");
+}
+
+#[tokio::test]
+async fn a_transcode_profile_is_used_by_the_rules_whose_revision_in_force_names_it() {
+    let LifecycleFixture {
+        app, user, rules, ..
+    } = lifecycle_app();
+    let archive = app
+        .create_transcode_profile(
+            &user,
+            crate::transcode_profiles::tests::simple_draft("Archive"),
+        )
+        .await
+        .expect("profile created");
+    let other = app
+        .create_transcode_profile(
+            &user,
+            crate::transcode_profiles::tests::simple_draft("Other"),
+        )
+        .await
+        .expect("profile created");
+    let detail = app
+        .create_lifecycle_rule_set(&user, draft(MONITORED_SOURCE))
+        .await
+        .expect("create rule set");
+    let mut actions = crate::lifecycle_rules::declared_actions::LifecycleDeclaredActions::none();
+    actions.transcode_profiles = vec![
+        "Archive".to_string(),
+        "Archive".to_string(),
+        "Not a profile".to_string(),
+    ];
+    rules
+        .replace_revision_in_place(LifecycleRuleRevision {
+            declared_actions_json: serde_json::to_string(&actions).expect("encode actions"),
+            ..detail.revision.clone()
+        })
+        .await;
+
+    let usage = app
+        .transcode_profile_usage(&user, &[archive.clone(), other.clone()])
+        .await
+        .expect("usage");
+    assert_eq!(
+        usage[&archive.id].rules,
+        vec![crate::transcode_profiles::TranscodeProfileUser {
+            id: detail.rule_set.id.clone(),
+            name: "Stale movies".to_string(),
+        }]
+    );
+    assert!(usage[&archive.id].quality_profiles.is_empty());
+    assert_eq!(
+        usage[&other.id],
+        crate::transcode_profiles::TranscodeProfileUsage::default()
+    );
+
+    // Rules are listed only to someone who may see them.
+    let mut catalog_only = user.clone();
+    catalog_only.authorization.app =
+        AppPermissionMask::from_permissions([AppPermission::ManageCatalogSettings]);
+    let usage = app
+        .transcode_profile_usage(&catalog_only, std::slice::from_ref(&archive))
+        .await
+        .expect("usage");
+    assert!(usage[&archive.id].rules.is_empty());
 }

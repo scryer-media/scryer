@@ -1,0 +1,13 @@
+# Preview that also returns each subject's input document. Read-only.
+# Needs MANAGE_PERMISSIONS (facts is null otherwise). Project single paths; never print it whole.
+# Variables: as PreviewLifecycleRule.
+mutation PreviewLifecycleRuleFacts($input: PreviewLifecycleRuleInput!) {
+  previewLifecycleRule(input: $input) {
+    titles {
+      titleId
+      subjectId
+      outcome
+      facts
+    }
+  }
+}

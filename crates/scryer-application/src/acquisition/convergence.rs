@@ -16,10 +16,10 @@ use crate::app_usecase_discovery::QualityProfileLookup;
 use crate::quality_profile::QualityProfileCriteria;
 use scryer_domain::{IndexerConfig, Title};
 
-/// Per-tick evaluation cost ceiling for the convergence cursor (§D3): how many
+/// Per-tick evaluation cost ceiling for the convergence cursor: how many
 /// scopes the cursor may *evaluate* per cycle (coverage lookup, routing resolve,
 /// fingerprint compute). Sized above the scheduler's realistic per-tick
-/// admission capacity so plan-112 backpressure — never this count — is what
+/// admission capacity so the scheduler's backpressure — never this count — is what
 /// paces actual requests.
 pub(crate) const ACQUISITION_LONG_TAIL_BACKFILL_MAX_SCOPES_PER_CYCLE_KEY: &str =
     "acquisition.long_tail_backfill_max_scopes_per_cycle";
@@ -57,7 +57,7 @@ impl AppUseCase {
 }
 
 /// System-settings key persisting the cold-lane rotation position across
-/// cycles and restarts (§D3: the cursor is keyed on the last-considered
+/// cycles and restarts (the cursor is keyed on the last-considered
 /// scope_key, not a numeric offset, so it survives target-set changes).
 pub(crate) const BACKGROUND_ACQUISITION_RESUME_AFTER_KEY: &str =
     "acquisition.convergence_resume_after";
@@ -199,7 +199,7 @@ impl AppUseCase {
 const QUOTA_EXHAUSTED_REMAINING_FRACTION: f64 = 0.01;
 
 /// Per-cycle view of which scheduler hosts/accounts can take background work
-/// right now, derived from the plan-112 snapshot. A stale quota observation
+/// right now, derived from the scheduler snapshot. A stale quota observation
 /// counts as available so a wedged probe can never starve the lane. This is a
 /// *pre-skip* only — admission stays entirely the scheduler's inside the
 /// search; the cursor just declines to spend evaluation budget on scopes whose
@@ -334,7 +334,7 @@ impl AppUseCase {
             .collect()
     }
 
-    /// The persisted cold-lane rotation position (§D3), if any.
+    /// The persisted cold-lane rotation position, if any.
     pub(crate) async fn background_acquisition_resume_position(&self) -> Option<String> {
         self.acquisition_cursor_position(BACKGROUND_ACQUISITION_RESUME_AFTER_KEY)
             .await
@@ -404,7 +404,7 @@ impl AppUseCase {
         read: Option<&str>,
         position: Option<&str>,
     ) {
-        let value = position.map(str::trim).unwrap_or_default();
+        let value = position.map_or_default(str::trim);
         if read.unwrap_or_default() == value {
             return;
         }
@@ -526,9 +526,7 @@ fn provider_capabilities(
     provider: Option<&std::sync::Arc<dyn crate::IndexerPluginProvider>>,
     provider_type: &str,
 ) -> scryer_domain::IndexerProviderCapabilities {
-    provider
-        .map(|provider| provider.capabilities_for_provider(provider_type))
-        .unwrap_or_default()
+    provider.map_or_default(|provider| provider.capabilities_for_provider(provider_type))
 }
 
 /// Canonical identity of a scope's SMG match — its resolved external ids. A rematch
@@ -541,10 +539,7 @@ fn provider_capabilities(
 /// release settles. Released identities carry no suffix.
 pub(crate) fn scope_match_identity(subject: &ResolvedReleaseSearchSubject) -> String {
     fn part(label: &str, value: &Option<String>) -> String {
-        format!(
-            "{label}={}",
-            value.as_deref().map(str::trim).unwrap_or_default()
-        )
+        format!("{label}={}", value.as_deref().map_or_default(str::trim))
     }
     let identity = [
         part("imdb", &subject.imdb_id),
@@ -696,7 +691,7 @@ impl AppUseCase {
 
     /// The indexer configs keyed by id, read once per walk. A failed read is
     /// not memoized.
-    async fn walk_indexer_configs(
+    pub(crate) async fn walk_indexer_configs(
         &self,
         memo: &ConvergenceInputMemo,
     ) -> Option<std::sync::Arc<std::collections::HashMap<String, IndexerConfig>>> {
@@ -723,8 +718,9 @@ impl AppUseCase {
 
     /// The routed indexers `coverage_rows` do not cover under `fingerprint`,
     /// counting a receipt older than `stale_before` as missing. An indexer
-    /// with no config is uncovered.
-    fn uncovered_among(
+    /// with no config is uncovered. The wanted views count coverage with this
+    /// same decision, so a page and the walk never disagree.
+    pub(crate) fn uncovered_among(
         &self,
         fingerprint: &str,
         routed_indexer_ids: &[String],
@@ -753,11 +749,9 @@ impl AppUseCase {
                     row.indexer_id == **id
                         && (row.fingerprint == expected || row.fingerprint == expected_unsupported)
                         && stale_before.is_none_or(|cutoff| {
-                            chrono::DateTime::parse_from_rfc3339(&row.searched_at)
-                                .map(|searched_at| {
-                                    searched_at.with_timezone(&chrono::Utc) >= cutoff
-                                })
-                                .unwrap_or(false)
+                            chrono::DateTime::parse_from_rfc3339(&row.searched_at).map_or_default(
+                                |searched_at| searched_at.with_timezone(&chrono::Utc) >= cutoff,
+                            )
                         })
                 })
             })
@@ -817,6 +811,29 @@ pub(crate) struct ConvergenceInputMemo {
     pack_thresholds: std::sync::Mutex<
         std::collections::HashMap<QualityProfileContextKey, AcquisitionThresholds>,
     >,
+    /// Pack thresholds of a title's added quality profiles, by title id and
+    /// profile key. An added profile does not depend on the category lookup.
+    added_pack_thresholds: std::sync::Mutex<
+        std::collections::HashMap<(String, scryer_domain::ProfileSlot), AcquisitionThresholds>,
+    >,
+    /// Each title's quality profiles, read once per walk for its added
+    /// profiles' stages.
+    profile_slots: std::sync::Mutex<
+        std::collections::HashMap<String, std::sync::Arc<Vec<scryer_domain::EffectiveProfileSlot>>>,
+    >,
+}
+
+impl ConvergenceInputMemo {
+    /// Seed a title's quality profiles from a batch read that covers it.
+    pub(crate) fn seed_profile_slots(
+        &self,
+        title_id: &str,
+        slots: Vec<scryer_domain::EffectiveProfileSlot>,
+    ) {
+        memo_lock(&self.profile_slots)
+            .entry(title_id.to_string())
+            .or_insert_with(|| std::sync::Arc::new(slots));
+    }
 }
 
 /// Every title field the quality profile lookup reads
@@ -1050,7 +1067,10 @@ impl AppUseCase {
         title: &Title,
         subject: &ResolvedReleaseSearchSubject,
     ) -> Option<ScopeConvergence> {
-        let scope_key = convergence_scope_key(&subject.submission_scope, &subject.title_id)?;
+        let scope_key = subject.profile_slot.scope_key(&convergence_scope_key(
+            &subject.submission_scope,
+            &subject.title_id,
+        )?);
         self.resolve_scope_convergence_for_key(title, subject, scope_key, None)
             .await
     }
@@ -1065,21 +1085,78 @@ impl AppUseCase {
         subject: &ResolvedReleaseSearchSubject,
         memo: &ConvergenceInputMemo,
     ) -> Option<ScopeConvergence> {
-        let scope_key = convergence_scope_key(&subject.submission_scope, &subject.title_id)?;
+        let scope_key = subject.profile_slot.scope_key(&convergence_scope_key(
+            &subject.submission_scope,
+            &subject.title_id,
+        )?);
         self.resolve_scope_convergence_for_key(title, subject, scope_key, Some(memo))
             .await
     }
 
     /// Convergence coordinates for the series-pack title lane. The set key is
-    /// based on eligible collection membership, never `title:<id>`.
+    /// based on eligible collection membership, never `title:<id>`. An added
+    /// quality profile converges under its own key.
     pub(crate) async fn resolve_series_pack_convergence(
         &self,
         title: &Title,
         subject: &ResolvedReleaseSearchSubject,
         collection_ids: &[String],
     ) -> Option<ScopeConvergence> {
-        let scope_key = series_pack_set_scope_key(collection_ids)?;
+        let scope_key = subject
+            .profile_slot
+            .scope_key(&series_pack_set_scope_key(collection_ids)?);
         self.resolve_scope_convergence_for_key(title, subject, scope_key, None)
+            .await
+    }
+
+    /// The quality profile a convergence stage is fingerprinted under: main
+    /// as before, an added profile from the walk's memo of the title's
+    /// quality profiles when there is one.
+    async fn convergence_quality_profile(
+        &self,
+        title: &Title,
+        subject: &ResolvedReleaseSearchSubject,
+        memo: Option<&ConvergenceInputMemo>,
+    ) -> AppResult<crate::QualityProfile> {
+        let Some(memo) = memo.filter(|_| !subject.profile_slot.is_main()) else {
+            return self
+                .resolve_quality_profile_for_title_in_slot(
+                    title,
+                    Some(subject.category.as_str()),
+                    &subject.profile_slot,
+                )
+                .await;
+        };
+        self.added_quality_profile_from_memo(title, &subject.profile_slot, memo)
+            .await
+    }
+
+    /// An added quality profile of the title, through the walk's memo of the
+    /// title's quality profiles.
+    async fn added_quality_profile_from_memo(
+        &self,
+        title: &Title,
+        profile_slot: &scryer_domain::ProfileSlot,
+        memo: &ConvergenceInputMemo,
+    ) -> AppResult<crate::QualityProfile> {
+        let cached = memo_lock(&memo.profile_slots).get(&title.id).cloned();
+        let slots = match cached {
+            Some(slots) => slots,
+            None => {
+                let slots = std::sync::Arc::new(
+                    self.services
+                        .library
+                        .quality_profile_slots
+                        .effective_profile_slots_for_titles(std::slice::from_ref(&title.id))
+                        .await?
+                        .remove(&title.id)
+                        .unwrap_or_default(),
+                );
+                memo_lock(&memo.profile_slots).insert(title.id.clone(), slots.clone());
+                slots
+            }
+        };
+        self.added_quality_profile_from_slots(&slots, profile_slot)
             .await
     }
 
@@ -1097,10 +1174,7 @@ impl AppUseCase {
     ) -> Option<ScopeConvergence> {
         let facet = subject.owner_facet.as_str().to_string();
 
-        let profile = match self
-            .resolve_quality_profile_for_title_with_category(title, Some(subject.category.as_str()))
-            .await
-        {
+        let profile = match self.convergence_quality_profile(title, subject, memo).await {
             Ok(profile) => profile,
             Err(error) => {
                 tracing::warn!(
@@ -1111,11 +1185,19 @@ impl AppUseCase {
                 return None;
             }
         };
+        // The pack gates read these thresholds from the memo: main's under its
+        // lookup key, an added quality profile's under its own key.
         if let Some(memo) = memo {
-            memo_lock(&memo.pack_thresholds).insert(
-                QualityProfileContextKey::for_lookup(title, Some(subject.category.as_str())),
-                AcquisitionThresholds::for_profile(&profile.criteria),
-            );
+            let thresholds = AcquisitionThresholds::for_profile(&profile.criteria);
+            if subject.profile_slot.is_main() {
+                memo_lock(&memo.pack_thresholds).insert(
+                    QualityProfileContextKey::for_lookup(title, Some(subject.category.as_str())),
+                    thresholds,
+                );
+            } else {
+                memo_lock(&memo.added_pack_thresholds)
+                    .insert((title.id.clone(), subject.profile_slot.clone()), thresholds);
+            }
         }
         let required_audio_languages = match self
             .required_audio_languages_for_convergence(title, memo)
@@ -1186,13 +1268,27 @@ impl AppUseCase {
     /// The pack thresholds of the quality profile that governs `title` under
     /// `category_hint`, read at most once per walk. A memoized convergence
     /// resolved earlier in the walk for the same lookup has already recorded
-    /// them. Failed reads are not memoized.
+    /// them. Failed reads are not memoized. An added quality profile's
+    /// thresholds come from that profile, read once per walk.
     pub(crate) async fn pack_thresholds_for_walk(
         &self,
         title: &Title,
         category_hint: Option<&str>,
+        profile_slot: &scryer_domain::ProfileSlot,
         memo: &ConvergenceInputMemo,
     ) -> AppResult<AcquisitionThresholds> {
+        if !profile_slot.is_main() {
+            let key = (title.id.clone(), profile_slot.clone());
+            if let Some(hit) = memo_lock(&memo.added_pack_thresholds).get(&key) {
+                return Ok(hit.clone());
+            }
+            let profile = self
+                .added_quality_profile_from_memo(title, profile_slot, memo)
+                .await?;
+            let thresholds = AcquisitionThresholds::for_profile(&profile.criteria);
+            memo_lock(&memo.added_pack_thresholds).insert(key, thresholds.clone());
+            return Ok(thresholds);
+        }
         let key = QualityProfileContextKey::for_lookup(title, category_hint);
         if let Some(hit) = memo_lock(&memo.pack_thresholds).get(&key) {
             return Ok(hit.clone());
@@ -1413,12 +1509,12 @@ impl AppUseCase {
     }
 
     /// Record convergence coverage for a search of `subject`. A search is a
-    /// search (§D5): background, interactive, and season-pack searches all
+    /// search: background, interactive, and season-pack searches all
     /// record coverage, since any of them proves what the indexer's catalog
     /// holds for this scope. Records **only the indexers that actually fired a
     /// query and returned a response** (`fired_indexer_ids`, from the augmented
     /// search return) intersected with the scope's routed set — never a routed
-    /// indexer the scheduler deferred/skipped or whose query errored (§D2). An
+    /// indexer the scheduler deferred/skipped or whose query errored. An
     /// empty response still counts: "no results" is coverage. A no-op when the
     /// scope is not a convergence unit or when nothing fired. Best-effort: a
     /// failed write is logged, never propagated, so it can never break the
@@ -1654,6 +1750,27 @@ impl AppUseCase {
             );
         }
     }
+
+    /// Best-effort removal of the whole coverage of every scope key in
+    /// `scope_keys`, in one write. A failure is logged, not returned.
+    pub(crate) async fn prune_scope_keys_coverage(&self, scope_keys: &[String]) {
+        if scope_keys.is_empty() {
+            return;
+        }
+        if let Err(error) = self
+            .services
+            .integrations
+            .scope_indexer_coverage
+            .prune_scopes(scope_keys)
+            .await
+        {
+            tracing::warn!(
+                scope_keys = scope_keys.len(),
+                error = %error,
+                "failed to prune convergence coverage while re-opening acquisition scopes"
+            );
+        }
+    }
 }
 
 #[cfg(test)]
@@ -1696,6 +1813,8 @@ mod tests {
             max_queries_per_minute: None,
             max_requests_per_month: None,
             max_grabs_per_month: None,
+            max_requests_per_day: None,
+            max_grabs_per_day: None,
             disabled_until: None,
             is_enabled: true,
             enable_interactive_search: true,
@@ -2162,7 +2281,7 @@ mod tests {
     /// existed. Any future criteria field has to clear both.
     ///
     /// The constant has been re-pinned twice, both times for a deliberate change
-    /// to what is hashed: the SHA-256 → BLAKE3 switch (plan 149), and the
+    /// to what is hashed: the SHA-256 → BLAKE3 switch, and the
     /// narrowing of the hash input from the whole `QualityProfileCriteria` to the
     /// acceptance-only [`AcceptanceCriteria`] projection. Those are the only
     /// reasons it may ever change: a moved value with the hash input unchanged is

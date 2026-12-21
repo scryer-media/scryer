@@ -68,7 +68,8 @@ impl AppUseCase {
         item: &AcquisitionScopeState,
     ) -> AppResult<Vec<SubmissionScopeConflict>> {
         let scope = self.wanted_item_submission_scope(item).await?;
-        self.find_blocking_download_submissions(title, &scope).await
+        self.find_blocking_download_submissions(title, &scope, &item.profile_slot)
+            .await
     }
 }
 impl AppUseCase {
@@ -151,8 +152,7 @@ impl AppUseCase {
             .media_files
             .list_media_files_for_title(&title.id)
             .await
-            .map(|files| files.iter().any(|file| file.role.is_primary()))
-            .unwrap_or(false);
+            .map_or_default(|files| files.iter().any(|file| file.role.is_primary()));
 
         if has_file {
             return Ok(WantedSearchOutcome::default());
@@ -226,6 +226,7 @@ impl AppUseCase {
             grabbed_release: None,
             latest_release_decision: None,
             mismatch_recovery_eligible: false,
+            profile_slot: scryer_domain::ProfileSlot::main(),
             created_at: now.clone(),
             updated_at: now,
         }

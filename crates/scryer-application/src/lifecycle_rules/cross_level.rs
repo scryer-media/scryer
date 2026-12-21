@@ -192,6 +192,117 @@ pub(crate) fn cross_level_markers(
         .collect()
 }
 
+/// The marker each of one evaluation's decisions should carry from what
+/// another evaluation of the same title decided, by index into `decisions`,
+/// for the decisions that have a candidate.
+///
+/// A title that adds a quality profile is decided by a whole-title evaluation
+/// and one evaluation per quality profile. Their heads would have been one
+/// decision on a title with one quality profile, so each is paired with the
+/// other's: on the same subject, a partner whose own heads conflict, or whose
+/// heads conflict with this decision's, marks it, and across levels the
+/// enclosing and contained subjects pair as [`cross_level_markers`] pairs
+/// them. Only the heads `own_heads` keeps are paired on this side: the ones
+/// the evaluation acts on. Partners are indexed once, so the work is linear
+/// in the number of subjects. A decision whose own heads conflict carries no
+/// partner marker: its own actions already hold it.
+pub(crate) fn partner_markers(
+    decisions: &[LifecycleSubjectDecision],
+    own_heads: impl Fn(LifecycleActionHead) -> bool,
+    partners: &[LifecycleSubjectDecision],
+) -> Vec<(usize, Option<LifecycleActionsConflict>)> {
+    let mut titles: Vec<usize> = Vec::new();
+    let mut narrow: Vec<usize> = Vec::new();
+    let mut seasons: HashMap<&str, Vec<usize>> = HashMap::new();
+    let mut episodes_by_season: HashMap<&str, Vec<usize>> = HashMap::new();
+    let mut by_subject: HashMap<(Level, &str), Vec<usize>> = HashMap::new();
+    for (index, partner) in partners.iter().enumerate() {
+        by_subject
+            .entry((partner.level, partner.subject_id.as_str()))
+            .or_default()
+            .push(index);
+        match partner.level {
+            Level::Title => titles.push(index),
+            Level::Season => {
+                narrow.push(index);
+                if let Some(season) = partner.season_id.as_deref() {
+                    seasons.entry(season).or_default().push(index);
+                }
+            }
+            Level::Episode => {
+                narrow.push(index);
+                if let Some(season) = partner.season_id.as_deref() {
+                    episodes_by_season.entry(season).or_default().push(index);
+                }
+            }
+        }
+    }
+    narrow.sort_by_key(|index| (partners[*index].level != Level::Season, *index));
+    let marker = |head: LifecycleActionHead,
+                  other: &LifecycleSubjectDecision,
+                  other_head: LifecycleActionHead| LifecycleActionsConflict {
+        head: head.rule_name().to_string(),
+        other_subject_kind: level_storage_str(other.level).to_string(),
+        other_subject_id: other.subject_id.clone(),
+        other_head: other_head.rule_name().to_string(),
+    };
+
+    decisions
+        .iter()
+        .enumerate()
+        .filter(|(_, decision)| decision.candidate.is_some())
+        .map(|(index, decision)| {
+            let heads: Vec<LifecycleActionHead> = decision
+                .heads
+                .iter()
+                .copied()
+                .filter(|head| own_heads(*head))
+                .collect();
+            // A decision whose own heads conflict is held by its own actions.
+            if heads.is_empty() || first_conflict(&decision.heads, &decision.heads).is_some() {
+                return (index, None);
+            }
+            let pair = |other: usize| {
+                first_conflict(&heads, &partners[other].heads)
+                    .map(|(head, other_head)| marker(head, &partners[other], other_head))
+            };
+            let same_subject = by_subject
+                .get(&(decision.level, decision.subject_id.as_str()))
+                .into_iter()
+                .flatten()
+                .find_map(|other| {
+                    let partner = &partners[*other];
+                    match first_conflict(&partner.heads, &partner.heads) {
+                        Some((conflicting, _)) => Some(marker(
+                            LifecycleActionHead::EXECUTION_ORDER
+                                .into_iter()
+                                .find(|head| heads.contains(head))
+                                .unwrap_or(heads[0]),
+                            partner,
+                            conflicting,
+                        )),
+                        None => pair(*other),
+                    }
+                });
+            let season_of = decision.season_id.as_deref();
+            let found = same_subject.or_else(|| match decision.level {
+                Level::Title => narrow.iter().find_map(|other| pair(*other)),
+                Level::Season => titles.iter().find_map(|other| pair(*other)).or_else(|| {
+                    season_of
+                        .and_then(|season| episodes_by_season.get(season))
+                        .and_then(|episodes| episodes.iter().find_map(|other| pair(*other)))
+                }),
+                Level::Episode => titles.iter().find_map(|other| pair(*other)).or_else(|| {
+                    season_of
+                        .and_then(|season| seasons.get(season))
+                        .and_then(|seasons| seasons.iter().find_map(|other| pair(*other)))
+                }),
+            });
+            (index, found)
+        })
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -9,11 +9,12 @@
 //! and times everywhere. Each answer says when the platform's facts were not
 //! enough to tell.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use super::backend::RawStat;
 use super::reading::EntryKind;
+use super::{Check, ContentHashes, ContentSample, Depth};
 
 /// Whether two marks are one file.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -26,7 +27,7 @@ pub enum Sameness {
 }
 
 /// Whether two paths name one directory entry, as far as one cheap look
-/// tells. Only [`super::Disk::remove_source_beside_blocking`] settles it.
+/// tells. Only [`super::Disk::remove_source_beside_checked_blocking`] settles it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum EntryAlias {
     /// The paths are one as written, or both read as one file that the read
@@ -84,14 +85,207 @@ impl super::Disk {
     }
 }
 
-/// What became of a marked file, from the strongest finding down.
+/// What a caller holds that a marked file's content can be held to, once
+/// the file numbers do not say the name still holds that file.
+#[derive(Clone, Debug)]
+pub enum Witness {
+    /// Another file that holds the content the marked file held: the two
+    /// are compared, at the depth asked.
+    File(PathBuf),
+    /// What a copy streamed out of the marked file: its hashes, and the
+    /// sample taken of those bytes as they passed.
+    Streamed {
+        hashes: ContentHashes,
+        sample: ContentSample,
+    },
+    /// The sample an earlier read took of the marked file's content, with
+    /// no hashes of the whole: a live sample of the name is held to it at
+    /// every depth, since the witness holds no more than that sample.
+    Sampled(ContentSample),
+}
+
+/// Whether a name still holds a marked file.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Holding {
+    /// Its file numbers say it is the marked file. No content was read.
+    Numbered,
+    /// Its numbers do not say, and its content matched the witness at the
+    /// depth asked.
+    Verified,
+    /// Its content differs from the witness.
+    Differs,
+    /// Nothing is told: the name did not read, a file did not read whole or
+    /// changed while it was read. The words say why.
+    Unsettled(String),
+}
+
+impl Holding {
+    /// Whether the name was shown to hold the marked file.
+    pub fn holds(&self) -> bool {
+        matches!(self, Self::Numbered | Self::Verified)
+    }
+}
+
+impl super::Disk {
+    /// Whether `name` still holds the file `marked` was read of. One nonzero
+    /// file number on one named volume, with the length and modification
+    /// time `marked` recorded, says it does. Otherwise the numbers say
+    /// nothing, not even that it is another file, and the content settles
+    /// it: `name` is held to `witness` at `depth`, the operator's setting, by
+    /// [`Self::check_blocking`] against another file or by
+    /// [`Self::check_copy_source_blocking`] against what a copy streamed. A
+    /// length or modification time that moved never answers on its own: it
+    /// only sends one file's read to the content check. Nothing is changed.
+    ///
+    /// Probes: one read of `name`, links not followed. Where its numbers do
+    /// not say, one open of `name` (and of the witness file) and two stats of
+    /// each handle, each read whole at [`Depth::Full`] and sampled otherwise.
+    pub fn still_holds_blocking(
+        &self,
+        name: &Path,
+        marked: &Mark,
+        witness: &Witness,
+        depth: Depth,
+    ) -> Holding {
+        match self.fingerprint_blocking(name) {
+            Ok(now) => self.still_holds_read_blocking(name, marked, &now, witness, depth),
+            Err(reading) => Holding::Unsettled(format!(
+                "{} did not read: {}",
+                name.display(),
+                reading.describe_absence()
+            )),
+        }
+    }
+
+    /// [`Self::still_holds_blocking`] for a caller that has just read `name`
+    /// as `now`, links not followed. Where the numbers say, reads nothing.
+    pub fn still_holds_read_blocking(
+        &self,
+        name: &Path,
+        marked: &Mark,
+        now: &Mark,
+        witness: &Witness,
+        depth: Depth,
+    ) -> Holding {
+        if marked.numbered_unwritten(now) {
+            return Holding::Numbered;
+        }
+        let check = match witness {
+            Witness::File(other) => self.check_blocking(name, other, depth),
+            Witness::Streamed { hashes, sample } => {
+                self.check_copy_source_blocking(name, hashes, sample, depth)
+            }
+            Witness::Sampled(sample) => self.check_sample_blocking(name, sample),
+        };
+        match check {
+            Check::Same => Holding::Verified,
+            Check::Differs => Holding::Differs,
+            Check::Changed => {
+                Holding::Unsettled(format!("{} changed while it was checked", name.display()))
+            }
+            Check::Unread(said) => Holding::Unsettled(said),
+        }
+    }
+
+    /// [`Self::still_holds_blocking`] off the async runtime.
+    ///
+    /// Probes as [`Self::still_holds_blocking`], on a blocking thread.
+    pub async fn still_holds(
+        &self,
+        name: impl Into<PathBuf>,
+        marked: &Mark,
+        witness: Witness,
+        depth: Depth,
+    ) -> Holding {
+        let (disk, name, marked) = (self.clone(), name.into(), marked.clone());
+        tokio::task::spawn_blocking(move || {
+            disk.still_holds_blocking(&name, &marked, &witness, depth)
+        })
+        .await
+        .unwrap_or_else(|error| Holding::Unsettled(error.to_string()))
+    }
+}
+
+/// How two names stand, told apart in the order of evidence: their numbers
+/// first, then their content at the operator's depth.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Pair {
+    /// Their file numbers say one regular file, of one length and time. No
+    /// content was read.
+    OneFile,
+    /// Their content differs at the depth asked: two separate files. No
+    /// listing or rename is needed to say so.
+    Differs,
+    /// Their numbers do not say, and their content matched at the depth
+    /// asked. Whether they are two directory entries is still open: only a
+    /// listing or setting one aside settles that.
+    Matched,
+    /// Nothing is told: a name did not read, or a file changed while it was
+    /// read. The words say why.
+    Unsettled(String),
+}
+
+impl super::Disk {
+    /// How the names `left` and `right`, just read as `left_read` and
+    /// `right_read` (links not followed), stand. Equal numbers on regular
+    /// files whose length and time agree say one file; anything else is
+    /// settled by [`Self::check_blocking`] at `depth`, the operator's
+    /// setting. A length or time never answers on its own.
+    ///
+    /// Probes: none where the numbers say one file. Otherwise one open of
+    /// each name and two stats of each handle, each read whole at
+    /// [`Depth::Full`] and sampled otherwise.
+    pub fn tell_pair_blocking(
+        &self,
+        left: &Path,
+        left_read: &Mark,
+        right: &Path,
+        right_read: &Mark,
+        depth: Depth,
+    ) -> Pair {
+        if left_read.numbers_say_one_file(right_read) {
+            return Pair::OneFile;
+        }
+        match self.check_blocking(left, right, depth) {
+            Check::Same => Pair::Matched,
+            Check::Differs => Pair::Differs,
+            Check::Changed => Pair::Unsettled(format!(
+                "{} or {} changed while they were compared",
+                left.display(),
+                right.display()
+            )),
+            Check::Unread(said) => Pair::Unsettled(said),
+        }
+    }
+
+    /// [`Self::tell_pair_blocking`] off the async runtime, on a blocking
+    /// thread. Probes as that.
+    pub async fn tell_pair(
+        &self,
+        left: impl Into<PathBuf>,
+        left_read: &Mark,
+        right: impl Into<PathBuf>,
+        right_read: &Mark,
+        depth: Depth,
+    ) -> Pair {
+        let (disk, left, right) = (self.clone(), left.into(), right.into());
+        let (left_read, right_read) = (left_read.clone(), right_read.clone());
+        tokio::task::spawn_blocking(move || {
+            disk.tell_pair_blocking(&left, &left_read, &right, &right_read, depth)
+        })
+        .await
+        .unwrap_or_else(|error| Pair::Unsettled(error.to_string()))
+    }
+}
+
+/// What moved between two reads of one name, numbers aside: never which
+/// file it is. File numbers only ever say two reads are one file, so they
+/// take no part here; whether the name still holds a marked file is
+/// [`super::Disk::still_holds_blocking`]'s to settle.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Drift {
-    /// The same file, and nothing read about it differs.
-    Same,
-    /// Nothing read about it differs, but the platform could not tell
-    /// whether it is the same file.
-    SameFacts,
+    /// Nothing read about it differs.
+    Untouched,
     /// Its length, modification time and owner held; its change time or
     /// creation time did not.
     Touched,
@@ -99,28 +293,40 @@ pub enum Drift {
     Reowned,
     /// Its length or modification time differs.
     Rewritten,
-    /// A different file.
-    Replaced,
     /// One of the marks names a volume only, so there is nothing to compare.
     CannotTell,
 }
 
 impl Drift {
-    /// Nothing read about the file differs. `false` when that is not shown.
+    /// Nothing read about it differs. `false` when that is not shown.
     pub fn is_untouched(self) -> bool {
-        matches!(self, Self::Same | Self::SameFacts)
+        self == Self::Untouched
     }
 
-    /// Its length and modification time held, and it was not shown to be
-    /// another file. `false` when that is not shown.
+    /// Its length and modification time held. `false` when that is not
+    /// shown.
     pub fn is_unwritten(self) -> bool {
         self.is_unwritten_by_its_owner() || self == Self::Reowned
     }
 
     /// [`Self::is_unwritten`], and its owner held too.
     pub fn is_unwritten_by_its_owner(self) -> bool {
-        matches!(self, Self::Same | Self::SameFacts | Self::Touched)
+        matches!(self, Self::Untouched | Self::Touched)
     }
+}
+
+/// What two reads' file numbers say. They only ever say "one file": numbers
+/// that differ, or are missing, say nothing.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Numbers {
+    /// One nonzero file number on one named volume: one file.
+    OneFile,
+    /// One nonzero file number, on volumes that differ or one not named: a
+    /// second view of one folder can name another volume, and two volumes
+    /// can number a file alike, so this is the one answer that is neither.
+    OffVolume,
+    /// Nothing is said.
+    Unsaid,
 }
 
 /// What a new hard link's name must show to be the file it was made from.
@@ -128,10 +334,10 @@ impl Drift {
 pub(crate) enum LinkLane {
     /// One volume and one file number: it is the link.
     Identity,
-    /// No usable file number on either side, and the source's length and
-    /// modification time: its content must match the source's.
+    /// The numbers do not say: its content must match the source's.
     Content,
-    /// It is not the link.
+    /// Nothing here can prove it: a read the disk service did not take, or
+    /// not a regular file.
     No,
 }
 
@@ -259,80 +465,61 @@ impl Mark {
         self.volume != Volume::Unknown
     }
 
-    /// Whether both marks are one file. A volume either read did not name is
-    /// [`Sameness::CannotTell`]. Two named volumes that differ are
-    /// [`Sameness::Different`] before any file number is looked at, so two
-    /// marks without numbers on two volumes are two files. On one volume, a
-    /// missing file number or a zero number on both sides is
-    /// [`Sameness::CannotTell`], never [`Sameness::Same`]. No probe.
+    /// Whether both marks are one file, by their numbers alone:
+    /// [`Sameness::Same`] for one nonzero file number on one named volume,
+    /// and [`Sameness::CannotTell`] for everything else. Numbers never say
+    /// two marks are two files: a mount can renumber one file between two
+    /// reads, or give it another number under another spelling, and a file
+    /// reached through two mounts can read as on two volumes. Where the
+    /// answer is not [`Sameness::Same`], only a content check settles it:
+    /// [`super::Disk::still_holds_blocking`]. Never [`Sameness::Different`].
+    /// No probe.
     pub fn same_file(&self, other: &Self) -> Sameness {
-        match (self.volume, other.volume) {
-            (Volume::Unknown, _) | (_, Volume::Unknown) => return Sameness::CannotTell,
-            (left, right) if left != right => return Sameness::Different,
-            _ => {}
+        match self.numbers(other) {
+            Numbers::OneFile => Sameness::Same,
+            Numbers::OffVolume | Numbers::Unsaid => Sameness::CannotTell,
         }
+    }
+
+    /// Whether both reads carry a nonzero file number and they are not one
+    /// file's: the numbers moved. That says nothing about which file either
+    /// is; it tells a caller that numbers will not answer for it. No probe.
+    pub(crate) fn numbers_moved(&self, other: &Self) -> bool {
+        let numbered = |file: Option<u64>| file.is_some_and(|number| number != 0);
+        numbered(self.file) && numbered(other.file) && self.numbers(other) != Numbers::OneFile
+    }
+
+    /// What the two reads' file numbers say. No probe.
+    pub(crate) fn numbers(&self, other: &Self) -> Numbers {
         match (self.file, other.file) {
-            (None, _) | (_, None) | (Some(0), Some(0)) => Sameness::CannotTell,
-            (Some(left), Some(right)) if left == right => Sameness::Same,
-            _ => Sameness::Different,
+            (Some(here), Some(there)) if here != 0 && here == there => {
+                match self.same_volume(other) {
+                    Sameness::Same => Numbers::OneFile,
+                    Sameness::Different | Sameness::CannotTell => Numbers::OffVolume,
+                }
+            }
+            _ => Numbers::Unsaid,
         }
     }
 
     /// How this mark, read of a name just hard-linked, can be the file
-    /// `seen` was read as before the link. Where both reads give a usable
-    /// file number on named volumes, one volume and one number are the link.
-    /// Only where neither read gives one, a zero number on both sides or
-    /// none at all, can the content say, and only for a regular file with
-    /// `seen`'s length and modification time. Where one read has a number and
-    /// the other has none, or a volume one read does not name, nothing
-    /// proves: a volume that numbers its files answers by number. `seen`
-    /// and the link must both be the disk service's own reads: a stored
-    /// mark, a volume-only mark or one built from std metadata never proves.
-    /// No probe.
+    /// `seen` was read as before the link. One nonzero file number on one
+    /// named volume is the link. Anything else the numbers leave unsaid, so
+    /// the content must say: a mount can number the new name apart from the
+    /// file it names. `seen` and the link must both be the disk service's own
+    /// reads of a regular file: a stored mark, a volume-only mark or one
+    /// built from std metadata never proves. No probe.
     pub(crate) fn link_of(&self, seen: &Self) -> LinkLane {
-        let (Some(linked), Some(before)) = (self.facts, seen.facts) else {
+        let (Some(linked), Some(_)) = (self.facts, seen.facts) else {
             return LinkLane::No;
         };
-        if !self.fresh || !seen.fresh {
+        if !self.fresh || !seen.fresh || linked.kind != EntryKind::File {
             return LinkLane::No;
         }
-        if linked.kind != EntryKind::File {
-            return LinkLane::No;
+        match self.numbers(seen) {
+            Numbers::OneFile => LinkLane::Identity,
+            Numbers::OffVolume | Numbers::Unsaid => LinkLane::Content,
         }
-        let usable = |file: Option<u64>| file.filter(|&number| number != 0);
-        let numbers = (usable(self.file), usable(seen.file));
-        let one_volume = match (self.volume, seen.volume) {
-            (Volume::Unix(here), Volume::Unix(there)) => here == there,
-            (Volume::Windows(here), Volume::Windows(there)) => here == there,
-            // A read that names no volume has no number to compare.
-            (Volume::Unknown, _) | (_, Volume::Unknown) => true,
-            _ => false,
-        };
-        let named = self.volume != Volume::Unknown && seen.volume != Volume::Unknown;
-        let by_content = match linked.len == before.len && linked.modified == before.modified {
-            true => LinkLane::Content,
-            false => LinkLane::No,
-        };
-        match numbers {
-            _ if !one_volume => LinkLane::No,
-            (Some(here), Some(there)) if named => match here == there {
-                true => LinkLane::Identity,
-                false => LinkLane::No,
-            },
-            (None, None) => by_content,
-            _ => LinkLane::No,
-        }
-    }
-
-    /// Whether this mark and `seen` were both read in full and differ in
-    /// length or modification time. A hard link shares both with its source,
-    /// so a name that differs so is somebody else's file. No probe.
-    pub(crate) fn differs_in_content_facts(&self, seen: &Self) -> bool {
-        matches!(
-            (self.facts, seen.facts),
-            (Some(here), Some(there))
-                if here.len != there.len || here.modified != there.modified
-        )
     }
 
     /// The length read; `None` for a mark that names a volume only.
@@ -355,28 +542,22 @@ impl Mark {
         }
     }
 
-    /// What differs between this mark and a later one of the same path. No
-    /// probe. What kind of entry it is does not enter into it: one file
-    /// cannot change kind, and where the platform cannot tell files apart, a
-    /// caller that cares checks [`Self::kind`] itself.
+    /// What moved between this mark and a later read of the same name,
+    /// numbers aside: whether the file was written, reowned or touched
+    /// between the two, never whether it is the same file. No probe. What
+    /// kind of entry it is does not enter into it.
     pub fn compare(&self, later: &Self) -> Drift {
         let (Some(before), Some(after)) = (self.facts, later.facts) else {
             return Drift::CannotTell;
         };
-        let same = self.same_file(later);
-        if same == Sameness::Different {
-            return Drift::Replaced;
-        }
         if before.len != after.len || before.modified != after.modified {
             Drift::Rewritten
         } else if before.owner != after.owner {
             Drift::Reowned
         } else if before.changed != after.changed || before.created != after.created {
             Drift::Touched
-        } else if same == Sameness::Same {
-            Drift::Same
         } else {
-            Drift::SameFacts
+            Drift::Untouched
         }
     }
 
@@ -392,47 +573,29 @@ impl Mark {
         mark
     }
 
-    /// Whether `now`, a later read of the same path, is still the file this
-    /// mark was read of: the same file where the platform numbers files, and
-    /// otherwise an entry of the same kind whose length, modification time
-    /// and owner held. No probe.
+    /// Whether `now`, a later read of the same name, carries this mark's
+    /// nonzero file number on its named volume, and so is the file this mark
+    /// was read of. `false` says nothing: not that the name holds another
+    /// file. Where it is `false`, [`super::Disk::still_holds_blocking`]
+    /// settles it by content. No probe.
     pub fn still_marks(&self, now: &Self) -> bool {
-        match now.same_file(self) {
-            Sameness::Same => true,
-            Sameness::Different => false,
-            Sameness::CannotTell => {
-                now.kind().is_some()
-                    && now.kind() == self.kind()
-                    && self.compare(now).is_unwritten_by_its_owner()
-            }
-        }
+        self.numbers(now) == Numbers::OneFile
     }
 
-    /// Whether both reads give one nonzero file number and one length, and
-    /// so name one file: [`Sameness::Same`] only on one named volume. The same
-    /// number and length on another volume, or one not named, cannot tell: a
-    /// second view of one folder can name another volume, and two volumes
-    /// can each number a file alike. No probe.
-    pub(crate) fn numbered_as(&self, other: &Self) -> Sameness {
-        let numbered = matches!(
-            (self.file, other.file),
-            (Some(here), Some(there)) if here != 0 && here == there
-        ) && matches!(
-            (self.facts, other.facts),
-            (Some(here), Some(there)) if here.len == there.len
-        );
-        match (numbered, self.same_volume(other)) {
-            (false, _) => Sameness::Different,
-            (true, Sameness::Same) => Sameness::Same,
-            (true, _) => Sameness::CannotTell,
-        }
+    /// Whether `now` is the file this mark was read of by its numbers, and
+    /// its length and modification time have not moved since: the quick yes
+    /// of [`super::Disk::still_holds_blocking`]. `false` says nothing; it
+    /// only sends the question to a content check. No probe.
+    pub(crate) fn numbered_unwritten(&self, now: &Self) -> bool {
+        self.still_marks(now) && self.compare(now) != Drift::Rewritten
     }
 
-    /// Whether both reads give a nonzero file number on one named volume,
-    /// so their numbers can tell one file from another. No probe.
-    pub(crate) fn numbered_on_one_volume(&self, other: &Self) -> bool {
-        self.same_volume(other) == Sameness::Same
-            && matches!((self.file, other.file), (Some(here), Some(there)) if here != 0 && there != 0)
+    /// Whether this read and `other` are one regular file by their numbers,
+    /// with one length and time: the first step of
+    /// [`super::Disk::tell_pair_blocking`]. `false` says nothing about two
+    /// files; only their content can. No probe.
+    pub fn numbers_say_one_file(&self, other: &Self) -> bool {
+        self.kind() == Some(EntryKind::File) && self.numbered_unwritten(other)
     }
 
     /// The modification time read; `None` where the platform gave none or

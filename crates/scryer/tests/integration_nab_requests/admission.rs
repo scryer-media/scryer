@@ -49,7 +49,7 @@ impl IndexerClient for ControlledSource {
         tokio::select! {
             // Permit the aggregate's 75-second deadline while retaining the
             // existing indexer operation's 120-second failure bound.
-            result = tokio::time::timeout(Duration::from_secs(120), wait) => result.unwrap().unwrap(),
+            result = tokio::time::timeout(Duration::from_mins(2), wait) => result.unwrap().unwrap(),
             _ = cancel.cancelled() => panic!("HTTP disconnect cancelled a generation-owned source"),
         }
         Ok(IndexerSearchResponse {
@@ -89,7 +89,7 @@ impl IndexerPluginProvider for ControlledProvider {
 }
 
 async fn next_read(reads: &mut mpsc::Receiver<ObservedRead>) -> ObservedRead {
-    tokio::time::timeout(Duration::from_secs(60), reads.recv())
+    tokio::time::timeout(Duration::from_mins(1), reads.recv())
         .await
         .unwrap()
         .unwrap()
@@ -221,7 +221,7 @@ async fn twenty_five_sources_share_existing_admission_and_survive_http_disconnec
             .send(())
             .expect("continuation owns all remaining reads");
     }
-    let (status, body) = tokio::time::timeout(Duration::from_secs(60), continuation)
+    let (status, body) = tokio::time::timeout(Duration::from_mins(1), continuation)
         .await
         .unwrap()
         .unwrap();
@@ -243,7 +243,7 @@ async fn admitted_and_queued_reads_survive_deadline_then_expired_http_walk_rebui
     let initial = tokio::spawn({
         let router = router.clone();
         async move {
-            tokio::time::timeout(Duration::from_secs(180), router.oneshot(request))
+            tokio::time::timeout(Duration::from_mins(3), router.oneshot(request))
                 .await
                 .unwrap()
                 .unwrap()
@@ -263,13 +263,13 @@ async fn admitted_and_queued_reads_survive_deadline_then_expired_http_walk_rebui
     tokio::time::pause();
     tokio::time::advance(Duration::from_secs(75)).await;
     tokio::time::resume();
-    let response = tokio::time::timeout(Duration::from_secs(60), initial)
+    let response = tokio::time::timeout(Duration::from_mins(1), initial)
         .await
         .unwrap()
         .unwrap();
     assert_eq!(response.status(), StatusCode::OK);
     let body = tokio::time::timeout(
-        Duration::from_secs(60),
+        Duration::from_mins(1),
         to_bytes(response.into_body(), 1024 * 1024),
     )
     .await
@@ -304,7 +304,7 @@ async fn admitted_and_queued_reads_survive_deadline_then_expired_http_walk_rebui
     assert_eq!(journal.peak.load(std::sync::atomic::Ordering::SeqCst), 24);
 
     tokio::time::pause();
-    tokio::time::advance(Duration::from_secs(300)).await;
+    tokio::time::advance(Duration::from_mins(5)).await;
     tokio::time::resume();
     let rebuild = tokio::spawn({
         let router = router.clone();
@@ -318,7 +318,7 @@ async fn admitted_and_queued_reads_survive_deadline_then_expired_http_walk_rebui
         assert_eq!(request.limit, None);
         release.send(()).unwrap();
     }
-    let (status, _) = tokio::time::timeout(Duration::from_secs(60), rebuild)
+    let (status, _) = tokio::time::timeout(Duration::from_mins(1), rebuild)
         .await
         .unwrap()
         .unwrap();
@@ -332,7 +332,7 @@ async fn admitted_and_queued_reads_survive_deadline_then_expired_http_walk_rebui
 async fn all_backed_off_sources_return_http_429_without_dispatch() {
     let (_context, router, key, _reads, journal) = controlled_fixture_with_cooldown(true).await;
     let response = tokio::time::timeout(
-        Duration::from_secs(60),
+        Duration::from_mins(1),
         router.oneshot(
             Request::builder()
                 .uri("/newznab/api?t=search&q=cooldown")
@@ -354,13 +354,10 @@ async fn all_backed_off_sources_return_http_429_without_dispatch() {
             .unwrap()
             > 0
     );
-    let body = tokio::time::timeout(
-        Duration::from_secs(60),
-        to_bytes(response.into_body(), 4096),
-    )
-    .await
-    .unwrap()
-    .unwrap();
+    let body = tokio::time::timeout(Duration::from_mins(1), to_bytes(response.into_body(), 4096))
+        .await
+        .unwrap()
+        .unwrap();
     assert!(std::str::from_utf8(&body).unwrap().contains("code=\"500\""));
     assert_eq!(journal.total.load(std::sync::atomic::Ordering::SeqCst), 0);
 }

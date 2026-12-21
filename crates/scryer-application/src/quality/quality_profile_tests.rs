@@ -117,6 +117,28 @@ fn normalize_codec_passthrough() {
     );
 }
 
+/// The neutral parse reads a parenthesised episode-title part as part of
+/// the title, and a group after a tag as the group.
+#[test]
+fn parse_release_metadata_keeps_an_episode_title_part_out_of_the_group() {
+    for name in [
+        "Sample Show (2000) S01E04 Original Name (Translated Name).mkv",
+        "Sample Show S01E04 Long Way Home (Pt. 1).mkv",
+    ] {
+        assert_eq!(parse_release_metadata(name).release_group, None, "{name}");
+    }
+    for name in [
+        "Sample Show S01E04 Original Name 1080p WEB-DL (Grouply)",
+        "Sample Show S01 Complete (Grouply)",
+    ] {
+        assert_eq!(
+            parse_release_metadata(name).release_group.as_deref(),
+            Some("Grouply"),
+            "{name}"
+        );
+    }
+}
+
 #[test]
 fn parse_release_metadata_canonicalizes_video_codec_aliases() {
     assert_eq!(
@@ -1807,8 +1829,10 @@ fn size_scoring_treats_hevc_and_h265_identically() {
 
 #[test]
 fn size_scoring_treats_avc_and_h264_identically() {
-    let avc = parse_release_metadata("Movie.2024.1080p.BluRay.AVC.DTS-HD");
-    let h264 = parse_release_metadata("Movie.2024.1080p.BluRay.H.264.DTS-HD");
+    // `BluRay.AVC` with lossless audio names a full disc, so the pair is a WEB
+    // release.
+    let avc = parse_release_metadata("Movie.2024.1080p.WEB-DL.AVC.DTS-HD");
+    let h264 = parse_release_metadata("Movie.2024.1080p.WEB-DL.H.264.DTS-HD");
     let w = balanced_scoring_config();
     let size_12gb = 12 * 1024 * 1024 * 1024_i64;
 
@@ -2749,6 +2773,40 @@ fn tier_first_quality_cutoff_follows_the_cutoff_tier() {
         ..criteria
     };
     assert!(!no_cutoff.quality_cutoff_met(Some("2160P")));
+}
+
+/// An archival quality below the cutoff tier is where upgrades stop, so a
+/// file there has reached the cutoff and searches aim at that tier.
+#[test]
+fn an_archival_quality_below_the_cutoff_caps_it() {
+    let criteria = QualityProfileCriteria {
+        quality_tiers: vec!["2160P".into(), "1080P".into(), "720P".into()],
+        cutoff_tier: Some("2160P".into()),
+        archival_quality: Some("1080P".into()),
+        ..QualityProfileCriteria::default()
+    };
+    assert!(criteria.quality_cutoff_met(Some("1080P")));
+    assert!(!criteria.quality_cutoff_met(Some("720P")));
+    assert_eq!(criteria.search_cutoff_tier().as_deref(), Some("1080P"));
+    let no_cutoff = QualityProfileCriteria {
+        cutoff_tier: None,
+        ..criteria.clone()
+    };
+    // Without a cutoff, searches still stop at the cap, and same-tier
+    // upgrades stay open there as they do at the top tier.
+    assert!(!no_cutoff.quality_cutoff_met(Some("1080P")));
+    assert_eq!(no_cutoff.search_cutoff_tier().as_deref(), Some("1080P"));
+    // An archival quality at or above the cutoff changes nothing.
+    let archival_above = QualityProfileCriteria {
+        cutoff_tier: Some("1080P".into()),
+        archival_quality: Some("2160P".into()),
+        ..criteria
+    };
+    assert!(!archival_above.quality_cutoff_met(Some("720P")));
+    assert_eq!(
+        archival_above.search_cutoff_tier().as_deref(),
+        Some("1080P")
+    );
 }
 
 /// Without a quality tier step the cutoff tier does not apply: the quality

@@ -46,6 +46,32 @@ pub struct WalkedDirectory {
     symlinked_subdirs: HashSet<PathBuf>,
 }
 
+/// The linked folders a walk listed, outermost only: a link inside a linked
+/// folder is reproduced with the folder that holds it.
+#[derive(Clone, Debug, Default)]
+pub struct LinkedSubdirs(Vec<PathBuf>);
+
+impl LinkedSubdirs {
+    /// Keep the linked folders `walked` listed. Reads nothing.
+    pub fn note(&mut self, walked: &WalkedDirectory) {
+        self.0.extend(walked.symlinked_subdirs.iter().cloned());
+    }
+
+    /// The linked folders noted, sorted, without those inside another.
+    pub fn into_outermost(mut self) -> Vec<PathBuf> {
+        self.0.sort();
+        self.0.dedup();
+        let mut outermost: Vec<PathBuf> = Vec::with_capacity(self.0.len());
+        for path in self.0 {
+            // Sorted by component, a folder's descendants follow it at once.
+            if !outermost.last().is_some_and(|kept| path.starts_with(kept)) {
+                outermost.push(path);
+            }
+        }
+        outermost
+    }
+}
+
 #[derive(Clone, Debug)]
 pub struct FilesystemWalker {
     read_behavior: WalkReadBehavior,
@@ -54,6 +80,7 @@ pub struct FilesystemWalker {
     max_depth: Option<usize>,
     follow_symlinked_directories: bool,
     confine_to_root: bool,
+    files_by_name: bool,
 }
 
 impl Default for FilesystemWalker {
@@ -71,6 +98,7 @@ impl FilesystemWalker {
             max_depth: None,
             follow_symlinked_directories: true,
             confine_to_root: false,
+            files_by_name: false,
         }
     }
 
@@ -118,6 +146,16 @@ impl FilesystemWalker {
     /// within the canonical walk root.
     pub fn confine_to_root(mut self) -> Self {
         self.confine_to_root = true;
+        self
+    }
+
+    /// Take a listed regular file whose name says it is a file as a file,
+    /// without reading it, where the folder's listings hide links. A link so
+    /// named, a dead one included, is then listed as a file; only a name that
+    /// could be a linked folder is read. For library scans, which judge
+    /// a file they cannot read with the files they did not find.
+    pub fn decide_files_by_name(mut self) -> Self {
+        self.files_by_name = true;
         self
     }
 
@@ -264,7 +302,9 @@ impl FilesystemWalker {
         let mut failure = None;
         disk.visit_blocking(dir, |entry| {
             let kind = match entry {
-                Ok(entry) => match entry.kind() {
+                Ok(entry) => match entry.kind_by_name_first(|path| {
+                    self.files_by_name && crate::library::discovery::link_name_is_a_file(path)
+                }) {
                     Ok(kind) => Ok((entry.into_path(), kind)),
                     Err(error) => Err((
                         "failed to inspect filesystem entry",
@@ -761,5 +801,129 @@ mod tests {
                 "without archive support nothing is noted"
             );
         }
+    }
+
+    /// A library root whose listings show links as regular files, as macOS's
+    /// SMB client lists them: its files, sidecars, a live and a dead link to
+    /// a video, a real season folder and a linked one.
+    #[cfg(unix)]
+    fn link_hiding_show(
+        root: &Path,
+        outside: &Path,
+    ) -> (
+        crate::disk::test_support::InstalledVolumes,
+        crate::disk::test_support::RootReads,
+    ) {
+        use std::os::unix::fs::symlink;
+
+        for name in [
+            "Fixture.Show.S01E01.mkv",
+            "poster.jpg",
+            "Fixture.Show.S01E01.en.srt",
+            "tvshow.nfo",
+        ] {
+            fs::write(root.join(name), b"x").expect("file");
+        }
+        fs::create_dir(root.join("Season 01")).expect("season");
+        fs::write(root.join("Season 01/Fixture.Show.S01E04.mkv"), b"x").expect("video");
+        fs::write(outside.join("Fixture.Show.S01E02.mkv"), b"x").expect("target");
+        symlink(
+            outside.join("Fixture.Show.S01E02.mkv"),
+            root.join("Fixture.Show.S01E02.mkv"),
+        )
+        .expect("link");
+        symlink(
+            outside.join("gone.mkv"),
+            root.join("Fixture.Show.S01E03.mkv"),
+        )
+        .expect("dead link");
+        fs::create_dir(outside.join("season-two")).expect("linked season");
+        fs::write(outside.join("season-two/Fixture.Show.S02E01.mkv"), b"x").expect("video");
+        symlink(outside.join("season-two"), root.join("Season 02")).expect("folder link");
+
+        let disk = crate::disk::Disk::process();
+        let roots = crate::disk::test_support::install_volumes(
+            &disk,
+            [(root.to_path_buf(), crate::disk::VolumeClass::LibraryRoot)],
+        );
+        let hiding =
+            crate::disk::test_support::list_links_as_files(&disk, root).expect("a fresh root");
+        (roots, hiding)
+    }
+
+    #[cfg(unix)]
+    fn walked_files(walked: &[WalkedDirectory], root: &Path) -> Vec<PathBuf> {
+        let mut files: Vec<_> = walked
+            .iter()
+            .flat_map(|dir| dir.files.iter())
+            .map(|path| path.strip_prefix(root).unwrap().to_path_buf())
+            .collect();
+        files.sort();
+        files
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_walk_by_name_where_listings_hide_links_reads_only_a_name_that_could_be_a_folder() {
+        let root_dir = tempfile::tempdir().expect("tempdir");
+        let outside_dir = tempfile::tempdir().expect("tempdir");
+        let root = root_dir.path().canonicalize().unwrap();
+        let outside = outside_dir.path().canonicalize().unwrap();
+        let (_roots, hiding) = link_hiding_show(&root, &outside);
+
+        let walked = FilesystemWalker::new()
+            .decide_files_by_name()
+            .walk(&root)
+            .expect("walk");
+
+        // The linked season is the one name read; videos, art, subtitles
+        // and the NFO are taken as files by their names.
+        assert_eq!(hiding.own_kind_reads(), 1);
+        assert_eq!(
+            walked_files(&walked, &root),
+            [
+                "Fixture.Show.S01E01.en.srt",
+                "Fixture.Show.S01E01.mkv",
+                "Fixture.Show.S01E02.mkv",
+                "Fixture.Show.S01E03.mkv",
+                "Season 01/Fixture.Show.S01E04.mkv",
+                "Season 02/Fixture.Show.S02E01.mkv",
+                "poster.jpg",
+                "tvshow.nfo",
+            ]
+            .map(PathBuf::from)
+        );
+        let mut linked = LinkedSubdirs::default();
+        walked.iter().for_each(|dir| linked.note(dir));
+        assert_eq!(linked.into_outermost(), vec![root.join("Season 02")]);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_walk_not_by_name_where_listings_hide_links_reads_each_listed_file() {
+        let root_dir = tempfile::tempdir().expect("tempdir");
+        let outside_dir = tempfile::tempdir().expect("tempdir");
+        let root = root_dir.path().canonicalize().unwrap();
+        let outside = outside_dir.path().canonicalize().unwrap();
+        let (_roots, hiding) = link_hiding_show(&root, &outside);
+
+        let walked = FilesystemWalker::new().walk(&root).expect("walk");
+
+        // Every entry listed as a regular file is read: six at the top, the
+        // linked season, and one file in each season.
+        assert_eq!(hiding.own_kind_reads(), 9);
+        assert_eq!(
+            walked_files(&walked, &root),
+            [
+                "Fixture.Show.S01E01.en.srt",
+                "Fixture.Show.S01E01.mkv",
+                "Fixture.Show.S01E02.mkv",
+                "Season 01/Fixture.Show.S01E04.mkv",
+                "Season 02/Fixture.Show.S02E01.mkv",
+                "poster.jpg",
+                "tvshow.nfo",
+            ]
+            .map(PathBuf::from)
+        );
     }
 }

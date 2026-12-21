@@ -13,6 +13,7 @@ import {
   getAuthToken,
   getMfaEnrollmentToken,
   getPasswordChangeRequiredToken,
+  refreshSessionUser,
 } from "@/lib/hooks/use-auth";
 import { getRuntimeBasePath, getRuntimeGraphqlUrl } from "@/lib/runtime-config";
 import { isLongOperation } from "@/lib/graphql/long-operations";
@@ -97,7 +98,10 @@ function redirectToLogin() {
   const currentAppPath = redirectTarget ?? "/";
   clearClientAuthSession();
 
-  if (currentAppPath === "/login" || currentAppPath.startsWith("/login?")) {
+  // Already on the sign-in page, whatever its query or fragment: a single
+  // sign-on code arrives in the fragment and must stay where the page reads
+  // it.
+  if (/^\/login(?:[?#]|$)/.test(currentAppPath)) {
     return;
   }
 
@@ -295,6 +299,30 @@ const slowLaneExchange: Exchange = mapExchange({
   },
 });
 
+// Refusals that mean the signed-in user's permissions changed under the page.
+const PERMISSION_REFUSAL_REASONS = new Set([
+  "AUTHORIZATION_ACTION_PERMISSION_DENIED",
+  "AUTHORIZATION_LIBRARY_ACCESS_DENIED",
+]);
+
+// The page shows what the user's permissions allow. When the server refuses
+// an action for lack of permission, those permissions may have changed, so
+// they are read again (at most every few seconds).
+const permissionRefusalExchange: Exchange = mapExchange({
+  onResult(result) {
+    const refused = result.error?.graphQLErrors.some((error) => {
+      const reason = error.extensions?.reason;
+      return (
+        typeof reason === "string" && PERMISSION_REFUSAL_REASONS.has(reason)
+      );
+    });
+    if (refused) {
+      void refreshSessionUser();
+    }
+    return result;
+  },
+});
+
 // ---------------------------------------------------------------------------
 // Backend client — connects to the Rust GraphQL server at /graphql
 // ---------------------------------------------------------------------------
@@ -319,6 +347,7 @@ export const backendClient = new Client({
       },
     }),
     slowLaneExchange,
+    permissionRefusalExchange,
     fetchExchange,
   ],
   fetchOptions: () => {
@@ -332,6 +361,20 @@ export const backendClient = new Client({
     return { headers };
   },
 });
+
+/**
+ * Request options that send no session token. A single sign-on code starts
+ * a session of its own, and the session this browser holds may already have
+ * been ended by the provider; sending it would be answered with a 401
+ * before the code is read.
+ */
+export function withoutSessionToken(): {
+  fetchOptions: { headers: Record<string, string> };
+} {
+  return {
+    fetchOptions: { headers: { "x-scryer-language": currentLanguage } },
+  };
+}
 
 export const mfaEnrollmentClient = new Client({
   url: getRuntimeGraphqlUrl(),

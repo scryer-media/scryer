@@ -9,6 +9,7 @@ use scryer_domain::{
 };
 use scryer_rules::request::Observation;
 
+use crate::disk::Disk;
 use crate::recycle_bin::MediaIssueRemovalReceipt;
 use crate::{AppError, AppResult, AppUseCase, NewMediaIssue, TitleMediaFile, UnmarkedMediaIssue};
 
@@ -18,6 +19,14 @@ pub struct SubmitMediaIssueInput {
     pub reason: MediaIssueReason,
     pub details: Option<String>,
     pub remediation: MediaIssueRemediation,
+}
+
+/// The recycle preview a title manager confirmed for a file they mark bad
+/// and delete themselves.
+#[derive(Clone, Debug)]
+pub struct MediaFileRecycleConfirmation {
+    pub preview_fingerprint: String,
+    pub recycle_both_names: bool,
 }
 
 pub const MAX_MEDIA_ISSUE_DETAILS_LENGTH: usize = 4096;
@@ -62,18 +71,16 @@ pub(crate) struct ConfirmedDownloadCopy<'a> {
 }
 
 impl ConfirmedDownloadCopy<'_> {
-    /// Whether `copy`, found now, is still the copy this confirmation named.
-    /// A linked copy's change time moves when its other name is recycled,
-    /// so it is compared by device, file number, length and modification
-    /// time.
+    /// Whether `copy`, found now, is still the copy this confirmation named,
+    /// as the disk service holds a stored version. A linked copy's change
+    /// time moves when its other name is recycled, so it is held by length
+    /// and modification time alone; an unlinked copy is held whole where its
+    /// numbers say one file. File numbers that moved never refuse.
     pub(crate) fn still_names(&self, copy: &MediaIssueDownloadCopy) -> bool {
         if self.linked {
-            copy.linked
-                && crate::disk::StoredVersion::new(&copy.version)
-                    .same_content(crate::disk::StoredVersion::new(self.version))
-                    == crate::disk::Sameness::Same
+            copy.linked && Disk::process().version_fits(&copy.version, self.version)
         } else {
-            !copy.linked && copy.version == self.version
+            !copy.linked && Disk::process().version_holds(&copy.version, self.version)
         }
     }
 
@@ -81,10 +88,7 @@ impl ConfirmedDownloadCopy<'_> {
     /// linked copy has one name left by then, found as a separate file.
     pub(crate) fn is_last_name(&self, copy: &MediaIssueDownloadCopy) -> bool {
         if self.linked {
-            !copy.linked
-                && crate::disk::StoredVersion::new(&copy.version)
-                    .same_content(crate::disk::StoredVersion::new(self.version))
-                    == crate::disk::Sameness::Same
+            !copy.linked && Disk::process().version_fits(&copy.version, self.version)
         } else {
             self.still_names(copy)
         }
@@ -220,6 +224,7 @@ pub(crate) fn media_issue_event_data(issue: &MediaIssue) -> MediaIssueEventData 
         remediation: issue.remediation.as_str().to_string(),
         status: issue.status.as_str().to_string(),
         execution_status: issue.execution_status.as_str().to_string(),
+        reason: Some(issue.reason.as_str().to_string()),
     }
 }
 
@@ -269,6 +274,94 @@ pub(crate) fn content_matches_proof(
         && content.size_bytes == proof.size_bytes
         && content.sample_bytes == proof.sample_bytes
         && content.sample_blake3 == proof.sample_blake3
+}
+
+/// What the disk service said of a file held to a report's stored content.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum ReportedContent {
+    /// The file holds the reported content.
+    Held,
+    /// The file holds other content, the report's content is of a form the
+    /// disk service does not take, or the file moved while it was read.
+    NotHeld,
+}
+
+/// Holds the file at `path` to the content a report stored, through the
+/// disk service: a live sample of the file, taken through one open handle
+/// that is read again after the windows so a file that moved in between is
+/// not taken for the content, against the stored sample. Only the stored
+/// form [`crate::fs_integrity::IMPORT_CONTENT_PROOF_SCHEME`] can be held to;
+/// any other is never the content. A file that cannot be read is an error.
+/// Probes: one open, two stats of the handle and the two sampled windows; at
+/// either verification depth, since the report stores a sample and no
+/// whole-file hash.
+pub(crate) async fn reported_content_at(
+    path: &std::path::Path,
+    content: &BlocklistContentIdentity,
+) -> AppResult<ReportedContent> {
+    if content.scheme != crate::fs_integrity::IMPORT_CONTENT_PROOF_SCHEME {
+        return Ok(ReportedContent::NotHeld);
+    }
+    let sample = crate::disk::ContentSample {
+        size_bytes: content.size_bytes,
+        sample_bytes: content.sample_bytes,
+        sample_blake3: content.sample_blake3.clone(),
+    };
+    let path = path.to_path_buf();
+    let check = tokio::task::spawn_blocking(move || {
+        Disk::process()
+            .check_sample_or_error_blocking(&path, &sample)
+            .map_err(|error| crate::fs_integrity::import_io_failure(&error, error.to_string()))
+    })
+    .await
+    .map_err(|error| AppError::Repository(format!("content check failed to join: {error}")))??;
+    Ok(match check {
+        crate::disk::Check::Same => ReportedContent::Held,
+        _ => ReportedContent::NotHeld,
+    })
+}
+
+/// The first of `contents`, stored bad-file content, that the file at `path`
+/// holds, through the disk service: one live sample of the file, taken as
+/// [`reported_content_at`] takes it, held to each stored sample. Stored
+/// forms other than [`crate::fs_integrity::IMPORT_CONTENT_PROOF_SCHEME`] are
+/// never held, and a file that moved while it was read holds none. A file
+/// that cannot be read is an error. Probes: one open, two stats of the
+/// handle and the two sampled windows, for all of them together.
+pub(crate) async fn reported_content_among(
+    path: &std::path::Path,
+    contents: &[&BlocklistContentIdentity],
+) -> AppResult<Option<usize>> {
+    let (indexes, samples): (Vec<usize>, Vec<crate::disk::ContentSample>) = contents
+        .iter()
+        .enumerate()
+        .filter(|(_, content)| content.scheme == crate::fs_integrity::IMPORT_CONTENT_PROOF_SCHEME)
+        .map(|(index, content)| {
+            (
+                index,
+                crate::disk::ContentSample {
+                    size_bytes: content.size_bytes,
+                    sample_bytes: content.sample_bytes,
+                    sample_blake3: content.sample_blake3.clone(),
+                },
+            )
+        })
+        .unzip();
+    if samples.is_empty() {
+        return Ok(None);
+    }
+    let path = path.to_path_buf();
+    let held = tokio::task::spawn_blocking(move || {
+        Disk::process()
+            .held_sample_or_error_blocking(&path, &samples)
+            .map_err(|error| crate::fs_integrity::import_io_failure(&error, error.to_string()))
+    })
+    .await
+    .map_err(|error| AppError::Repository(format!("content check failed to join: {error}")))??;
+    Ok(match held {
+        crate::disk::HeldSample::At(at) => Some(indexes[at]),
+        crate::disk::HeldSample::None | crate::disk::HeldSample::Changed => None,
+    })
 }
 
 /// Whether the reporter asked for the media the reported file holds: an
@@ -461,18 +554,7 @@ fn can_report_in_library(
 /// Whether the actor can report a file in any library: one it is granted by
 /// name, or any other through its default library access.
 fn can_report_in_some_library(authorization: &scryer_domain::UserAuthorization) -> bool {
-    if authorization
-        .libraries
-        .keys()
-        .any(|library_id| can_report_in_library(authorization, library_id))
-    {
-        return true;
-    }
-    let unnamed = scryer_domain::UserAuthorization {
-        libraries: std::collections::HashMap::new(),
-        ..authorization.clone()
-    };
-    can_report_in_library(&unnamed, "")
+    crate::authorization::effective_library_access_anywhere(authorization, can_report_in_library)
 }
 
 impl AppUseCase {
@@ -547,6 +629,21 @@ impl AppUseCase {
         actor: &User,
         input: SubmitMediaIssueInput,
     ) -> AppResult<MediaIssue> {
+        self.submit_media_issue_confirmed(actor, input, None).await
+    }
+
+    /// Report a file bad. A title manager's own mark is their decision, not
+    /// a request: no rule runs and nothing waits for review. Marking it bad
+    /// applies at once; deleting it needs `confirmation`, the recycle
+    /// preview from [`Self::preview_media_file_bad_recycle`], and runs at
+    /// once. A pending report someone else made of the same file is decided
+    /// with it.
+    pub async fn submit_media_issue_confirmed(
+        &self,
+        actor: &User,
+        input: SubmitMediaIssueInput,
+        confirmation: Option<MediaFileRecycleConfirmation>,
+    ) -> AppResult<MediaIssue> {
         validate_media_issue_details(input.reason, input.details.as_deref())?;
         let details = input
             .details
@@ -555,6 +652,34 @@ impl AppUseCase {
         let (file, title, library, episode_ids) = self
             .resolve_media_issue_target(actor, &input.media_file_id)
             .await?;
+        let manages = self
+            .has_library_permission(actor, &title.library_id, LibraryPermission::ManageTitles)
+            .await?;
+        if confirmation.is_some() && !manages {
+            self.require_library_permission(
+                actor,
+                &title.library_id,
+                LibraryPermission::ManageTitles,
+            )
+            .await?;
+        }
+        let own_delete = match (manages, input.remediation, confirmation.as_ref()) {
+            (true, MediaIssueRemediation::RecycleAndSearch, None) => {
+                return Err(AppError::validation_refused(
+                    crate::error_reasons::media::RECYCLE_CONFIRMATION_REQUIRED,
+                    "confirm the recycle preview to delete the file",
+                ));
+            }
+            (true, MediaIssueRemediation::RecycleAndSearch, Some(confirmation)) => {
+                require_linked_copy_choice(
+                    split_media_issue_recycle_fingerprint(&confirmation.preview_fingerprint).1,
+                    confirmation.recycle_both_names,
+                )?;
+                Self::require_media_issue_recyclable()?;
+                Some(confirmation)
+            }
+            _ => None,
+        };
         let (file_version, proof) = self.inspect_media_issue_file(&file).await?;
         let provenance = media_issue_provenance(&file);
         let (issue, inserted) = self
@@ -576,6 +701,31 @@ impl AppUseCase {
                 affected_series_movie_link_ids: file.series_movie_link_ids.clone(),
             })
             .await?;
+        if manages {
+            let decided = match own_delete {
+                Some(confirmation) => {
+                    self.approve_media_issue_recycle_search(
+                        actor,
+                        &issue.id,
+                        &confirmation.preview_fingerprint,
+                        confirmation.recycle_both_names,
+                    )
+                    .await
+                }
+                None => self.approve_media_issue(actor, &issue.id).await,
+            };
+            if decided.is_err() && inserted {
+                // The mark did not go through, so the record written for it
+                // is withdrawn rather than left as a request.
+                let _ = self
+                    .services
+                    .workflow
+                    .blocklist_repo
+                    .reject_media_issue(&issue.id, Some(actor.id.as_str()))
+                    .await;
+            }
+            return decided;
+        }
         if !inserted {
             // A duplicate report returns the one already recorded; its rules
             // ran and its event was recorded when it was first submitted.
@@ -649,12 +799,12 @@ impl AppUseCase {
                     .await?;
                 let approved = self.load_media_issue(&issue.id).await?;
                 if confirmed {
-                    let event = crate::domain_events::new_global_domain_event(
-                        crate::domain_events::DomainEventActor::system(),
-                        scryer_domain::DomainEventPayload::MediaIssueApproved(
-                            media_issue_event_data(&approved),
-                        ),
-                    );
+                    let event = self
+                        .media_issue_approved_event(
+                            crate::domain_events::DomainEventActor::system(),
+                            &approved,
+                        )
+                        .await;
                     let _ = self.append_domain_event(event).await;
                 }
                 Ok(approved)
@@ -676,6 +826,39 @@ impl AppUseCase {
             .workflow
             .blocklist_repo
             .list_media_issues(library_id, status, limit, offset)
+            .await
+    }
+
+    pub async fn list_media_issue_queue(
+        &self,
+        actor: &User,
+        library_ids: &[String],
+        status: Option<MediaIssueStatus>,
+        reporter_user_id: Option<&str>,
+        limit: usize,
+        offset: usize,
+    ) -> AppResult<Vec<MediaIssue>> {
+        let context = self.library_permission_context(actor, None).await?;
+        if !context.has_any_library_with_any(&[LibraryPermission::ManageTitles]) {
+            return Err(AppError::unauthorized_reason(
+                crate::error_reasons::authorization::LIBRARY_ACCESS_DENIED,
+                "You do not have access to review bad-media reports",
+            ));
+        }
+        let requested: std::collections::HashSet<_> =
+            library_ids.iter().map(String::as_str).collect();
+        let authorized = context
+            .library_ids(LibraryPermission::ManageTitles)
+            .into_iter()
+            .filter(|id| requested.contains(id.as_str()))
+            .collect::<Vec<_>>();
+        if authorized.is_empty() {
+            return Ok(Vec::new());
+        }
+        self.services
+            .workflow
+            .blocklist_repo
+            .list_media_issue_queue(&authorized, status, reporter_user_id, limit, offset)
             .await
     }
 
@@ -705,12 +888,7 @@ impl AppUseCase {
             .await?;
         let approved = self.load_media_issue(issue_id).await?;
         if confirmed {
-            let event = crate::domain_events::new_global_domain_event(
-                actor,
-                scryer_domain::DomainEventPayload::MediaIssueApproved(media_issue_event_data(
-                    &approved,
-                )),
-            );
+            let event = self.media_issue_approved_event(actor, &approved).await;
             let _ = self.append_domain_event(event).await;
         }
         Ok(approved)
@@ -740,6 +918,30 @@ impl AppUseCase {
         );
         let _ = self.append_domain_event(event).await;
         Ok(rejected)
+    }
+
+    /// The event recording a report that marked its file bad. It carries the
+    /// title, so the mark shows in the title's history.
+    async fn media_issue_approved_event(
+        &self,
+        actor: impl Into<crate::domain_events::DomainEventActor>,
+        issue: &MediaIssue,
+    ) -> scryer_domain::NewDomainEvent {
+        let mut event = crate::domain_events::new_global_domain_event(
+            actor,
+            scryer_domain::DomainEventPayload::MediaIssueApproved(media_issue_event_data(issue)),
+        );
+        event.title_id = Some(issue.title_id.clone());
+        if let Ok(Some(title)) = self
+            .services
+            .catalog
+            .titles
+            .get_by_id(&issue.title_id)
+            .await
+        {
+            event.facet = Some(title.facet);
+        }
+        event
     }
 
     async fn load_media_issue(&self, issue_id: &str) -> AppResult<MediaIssue> {
@@ -775,18 +977,57 @@ impl AppUseCase {
         if !u64::try_from(file.size_bytes).is_ok_and(|size| mark.is_len(size)) {
             return Err(changed());
         }
-        let proof = crate::fs_integrity::import_content_proof_async(&path)
+        let proof = crate::fs_integrity::recorded_content_proof_async(&path)
             .await
             .map_err(|_| changed())?;
         let (after, _) = crate::location::resolution::regular_file_snapshot(&path)
             .await
             .map_err(|_| changed())?;
-        if crate::disk::StoredVersion::new(&before) != crate::disk::StoredVersion::new(&after)
-            || !mark.is_len(proof.size_bytes)
-        {
+        if !Disk::process().version_holds(&after, &before) || !mark.is_len(proof.size_bytes) {
             return Err(changed());
         }
         Ok((before, proof))
+    }
+
+    /// The reported file's version, read before and after the disk service
+    /// holds the file to the report's stored content; refused as changed
+    /// when the content is not the reported content or the file changes
+    /// while it is read. Probes: the file's read before and after, and those
+    /// of [`reported_content_at`].
+    async fn inspect_media_issue_file_held_to(
+        &self,
+        file: &TitleMediaFile,
+        issue: &MediaIssue,
+    ) -> AppResult<String> {
+        let path = crate::stored_paths::stored_path_to_path_buf(&file.file_path);
+        let changed = || {
+            AppError::validation_refused(
+                crate::error_reasons::media::SOURCE_CHANGED_DURING_INSPECTION,
+                "the reported media file identity changed before approval",
+            )
+        };
+        let (before, mark) = crate::location::resolution::regular_file_snapshot(&path)
+            .await
+            .map_err(|_| changed())?;
+        if !u64::try_from(file.size_bytes).is_ok_and(|size| mark.is_len(size))
+            || !mark.is_len(issue.content.size_bytes)
+        {
+            return Err(changed());
+        }
+        if reported_content_at(&path, &issue.content)
+            .await
+            .map_err(|_| changed())?
+            != ReportedContent::Held
+        {
+            return Err(changed());
+        }
+        let (after, _) = crate::location::resolution::regular_file_snapshot(&path)
+            .await
+            .map_err(|_| changed())?;
+        if !Disk::process().version_holds(&after, &before) {
+            return Err(changed());
+        }
+        Ok(before)
     }
 
     /// Prove the reported file is still the one reported, in the same place
@@ -830,8 +1071,8 @@ impl AppUseCase {
                 "the reported media file changed before approval",
             ));
         }
-        let (version, proof) = self.inspect_media_issue_file(&file).await?;
-        if version != issue.file_version || !content_matches_proof(&issue.content, &proof) {
+        let version = self.inspect_media_issue_file_held_to(&file, issue).await?;
+        if !Disk::process().version_holds(&version, &issue.file_version) {
             return Err(AppError::validation_refused(
                 crate::error_reasons::media::SOURCE_CHANGED_DURING_INSPECTION,
                 "the reported media file identity changed before approval",
@@ -861,6 +1102,7 @@ impl AppUseCase {
             .confirm_media_issue(crate::ConfirmMediaIssue {
                 issue_id: &issue.id,
                 reviewer_user_id: reviewer.map(|actor| actor.id.as_str()),
+                reviewer_limit: reviewer.and_then(User::permission_limit),
                 remediation,
                 title_id: &issue.title_id,
                 content: &issue.content,
@@ -908,10 +1150,7 @@ impl AppUseCase {
                 continue;
             }
             let path = crate::stored_paths::stored_path_to_path_buf(&file_path);
-            let Ok(proof) = crate::fs_integrity::import_content_proof_async(&path).await else {
-                continue;
-            };
-            if content_matches_proof(&issue.content, &proof) {
+            if let Ok(ReportedContent::Held) = reported_content_at(&path, &issue.content).await {
                 matched.push(file_id);
             }
         }
@@ -982,11 +1221,64 @@ impl AppUseCase {
         let issue = self.load_media_issue(issue_id).await?;
         self.require_library_permission(actor, &issue.library_id, LibraryPermission::ManageTitles)
             .await?;
+        self.media_issue_recycle_preview_for(actor, &issue).await
+    }
+
+    /// The recycle preview a title manager confirms before marking a file bad
+    /// and deleting it themselves. Nothing is recorded: the confirmation
+    /// sends this fingerprint with the mark.
+    pub async fn preview_media_file_bad_recycle(
+        &self,
+        actor: &User,
+        media_file_id: &str,
+    ) -> AppResult<MediaIssueRecyclePreview> {
+        let (file, title, _, episode_ids) = self
+            .resolve_media_issue_target(actor, media_file_id)
+            .await?;
+        self.require_library_permission(actor, &title.library_id, LibraryPermission::ManageTitles)
+            .await?;
+        Self::require_media_issue_recyclable()?;
+        let (file_version, proof) = self.inspect_media_issue_file(&file).await?;
+        // The report the confirmation will write, unsaved. The preview reads
+        // its file, title, library and content, never its id.
+        let draft = MediaIssue {
+            id: String::new(),
+            library_id: title.library_id.clone(),
+            title_id: title.id.clone(),
+            media_file_id: file.id.clone(),
+            file_path_snapshot: file.file_path.clone(),
+            file_version,
+            content: content_identity(&proof),
+            reporter_user_id: actor.id.clone(),
+            reason: MediaIssueReason::Other,
+            details: None,
+            remediation: MediaIssueRemediation::RecycleAndSearch,
+            authorized_remediation: None,
+            status: MediaIssueStatus::Pending,
+            affected_episode_ids: episode_ids,
+            affected_series_movie_link_ids: file.series_movie_link_ids.clone(),
+            rule_decision_id: None,
+            blocklist_id: None,
+            reviewed_by_user_id: None,
+            reviewed_at: None,
+            execution_status: MediaIssueExecutionStatus::None,
+            execution_error_code: None,
+            created_at: String::new(),
+            updated_at: String::new(),
+        };
+        self.media_issue_recycle_preview_for(actor, &draft).await
+    }
+
+    async fn media_issue_recycle_preview_for(
+        &self,
+        actor: &User,
+        issue: &MediaIssue,
+    ) -> AppResult<MediaIssueRecyclePreview> {
         Self::require_media_issue_recyclable()?;
         let path = crate::stored_paths::stored_path_to_path_buf(&issue.file_path_snapshot);
         let (_, library_mark) = crate::location::resolution::regular_file_snapshot(&path).await?;
         let copy = self
-            .media_issue_download_copy(&issue, Some(&library_mark))
+            .media_issue_download_copy(issue, Some(&library_mark))
             .await?;
         let linked = copy.as_ref().is_some_and(|copy| copy.linked);
         if !library_mark.has_one_name() && !linked {
@@ -1008,7 +1300,7 @@ impl AppUseCase {
         }
         // A bin that is on but cannot be used refuses; only a bin the
         // operator turned off makes the removal permanent.
-        let (config, _) = self.media_issue_bin_config(&issue).await?;
+        let (config, _) = self.media_issue_bin_config(issue).await?;
         if config.enabled && !config.cleanup_enabled {
             return Err(AppError::validation_refused(
                 crate::error_reasons::library::RECYCLE_BIN_PATH_UNSAFE,
@@ -1105,11 +1397,8 @@ impl AppUseCase {
         let Some(version) = version else {
             return Ok(None);
         };
-        if !linked {
-            let proof = crate::fs_integrity::import_content_proof_async(&path).await?;
-            if !content_matches_proof(&issue.content, &proof) {
-                return Ok(None);
-            }
+        if !linked && reported_content_at(&path, &issue.content).await? != ReportedContent::Held {
+            return Ok(None);
         }
         Ok(Some(MediaIssueDownloadCopy {
             path,
@@ -1237,12 +1526,7 @@ impl AppUseCase {
                 return self.load_media_issue(issue_id).await;
             }
             let approved = self.load_media_issue(issue_id).await?;
-            let event = crate::domain_events::new_global_domain_event(
-                actor,
-                scryer_domain::DomainEventPayload::MediaIssueApproved(media_issue_event_data(
-                    &approved,
-                )),
-            );
+            let event = self.media_issue_approved_event(actor, &approved).await;
             let _ = self.append_domain_event(event).await;
         }
         let confirmation = crate::DeleteExecutionConfirmation {
@@ -1300,11 +1584,10 @@ impl AppUseCase {
             .await?;
         for intent in intents {
             let issue = self.load_media_issue(&intent.issue_id).await?;
+            let owner = crate::WorkOwner::from_stored_user_id(Some(&intent.actor_id))
+                .with_limit(intent.actor_limit.clone());
             let actor = self
-                .services
-                .identity
-                .users
-                .get_by_id(&intent.actor_id)
+                .caller_for_work(&owner)
                 .await?
                 .filter(|actor| actor.login_status().is_enabled());
             let Some(actor) = actor else {
@@ -1396,10 +1679,7 @@ impl AppUseCase {
         }
         let confirmation = confirmation.ok_or_else(unavailable)?;
         let actor = self
-            .services
-            .identity
-            .users
-            .get_by_id(&actor.id)
+            .refreshed_caller(actor)
             .await?
             .filter(|actor| actor.login_status().is_enabled())
             .ok_or_else(unavailable)?;
@@ -1587,6 +1867,50 @@ fn media_issue_request_covers_episode_scopes(
 mod tests {
     use super::*;
     use scryer_domain::MonitorSelection;
+
+    /// A file is held to a report's stored sample through the disk service:
+    /// the reported content is held, other content of the same length is
+    /// not, a stored form other than the sample is never held, and a file
+    /// that cannot be read is an error. The sample stored by the
+    /// application's sampler is the one the disk service takes.
+    #[tokio::test]
+    async fn a_file_is_held_to_the_reported_content_by_the_disk_service() {
+        let dir = tempfile::tempdir().unwrap();
+        let reported = dir.path().join("reported.mkv");
+        let other = dir.path().join("other.mkv");
+        let bytes: Vec<u8> = (0..3 * 1024 * 1024).map(|index| index as u8).collect();
+        std::fs::write(&reported, &bytes).unwrap();
+        let mut changed = bytes.clone();
+        changed[10] ^= 0xff;
+        std::fs::write(&other, &changed).unwrap();
+        let content = content_identity(
+            &crate::fs_integrity::recorded_content_proof_async(&reported)
+                .await
+                .unwrap(),
+        );
+        assert_eq!(
+            reported_content_at(&reported, &content).await.unwrap(),
+            ReportedContent::Held
+        );
+        assert_eq!(
+            reported_content_at(&other, &content).await.unwrap(),
+            ReportedContent::NotHeld
+        );
+        let unknown_form = BlocklistContentIdentity {
+            scheme: "another_form".to_string(),
+            ..content.clone()
+        };
+        assert_eq!(
+            reported_content_at(&reported, &unknown_form).await.unwrap(),
+            ReportedContent::NotHeld
+        );
+        assert!(
+            reported_content_at(&dir.path().join("absent.mkv"), &content)
+                .await
+                .is_err()
+        );
+        assert_eq!(std::fs::read(&reported).unwrap(), bytes);
+    }
 
     #[test]
     fn approved_request_must_cover_every_affected_episode_season() {

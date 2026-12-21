@@ -1,8 +1,13 @@
 import * as React from "react";
-import { Ban, Trash2 } from "lucide-react";
-import { useClient } from "urql";
+import { Ban, FileText, ScanText, Trash2, Upload } from "lucide-react";
+import { useClient, useQuery } from "urql";
 
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
+import {
+  SubtitleGenerateDialog,
+  SubtitleToolsDialog,
+  SubtitleUploadDialog,
+} from "@/components/common/subtitle-tools-dialog";
 import { DeletePreviewSummary } from "@/components/common/delete-preview-summary";
 import { IconButton } from "@/components/ui/icon-button";
 import { useGlobalStatus } from "@/lib/context/global-status-context";
@@ -12,12 +17,18 @@ import {
   blocklistExternalSubtitleMutation,
   deleteExternalSubtitleMutation,
 } from "@/lib/graphql/mutations";
-import { deleteExternalSubtitlePreviewQuery } from "@/lib/graphql/queries";
+import {
+  deleteExternalSubtitlePreviewQuery,
+  subtitleGenerationAvailableQuery,
+} from "@/lib/graphql/queries";
 import { useDeletePreview } from "@/lib/hooks/use-delete-preview";
 import { useAuth } from "@/lib/hooks/use-auth";
 import { canManageLibrarySubtitles } from "@/lib/utils/permissions";
 import type { UiDateTimeFormat } from "@/lib/types/settings";
-import type { ExternalSubtitleRecord } from "@/lib/types/subtitles";
+import type {
+  ExternalSubtitleRecord,
+  SubtitleToolsMediaFile,
+} from "@/lib/types/subtitles";
 import { formatUiDateTime } from "@/lib/utils/date-format";
 import { deleteErrorMessage } from "@/lib/utils/delete-error-message";
 import { LoadingMark } from "@/components/common/loading-mark";
@@ -28,7 +39,7 @@ function formatDateTime(value: string, dateTimeFormat: UiDateTimeFormat) {
 
 function canBlocklistSubtitle(subtitle: ExternalSubtitleRecord) {
   return (
-    subtitle.sourceKind === "downloaded" &&
+    subtitle.sourceKind !== "discovered" &&
     typeof subtitle.provider === "string" &&
     subtitle.provider.trim().length > 0 &&
     typeof subtitle.providerFileId === "string" &&
@@ -62,12 +73,15 @@ export function ExternalSubtitleSection({
   libraryId,
   onChanged,
   allowBlocklist = false,
+  mediaFile = null,
 }: {
   downloads: ExternalSubtitleRecord[];
   /** Library the media file belongs to; gates the destructive controls. */
   libraryId: string | null;
   onChanged?: () => void | Promise<void>;
   allowBlocklist?: boolean;
+  /** The media file the subtitles belong to; enables upload and the tools. */
+  mediaFile?: SubtitleToolsMediaFile | null;
 }) {
   const t = useTranslate();
   const { user } = useAuth();
@@ -78,6 +92,10 @@ export function ExternalSubtitleSection({
     React.useState<PendingSubtitleAction>(null);
   const [typedConfirmation, setTypedConfirmation] = React.useState("");
   const [submitting, setSubmitting] = React.useState(false);
+  const [toolsSubtitle, setToolsSubtitle] =
+    React.useState<ExternalSubtitleRecord | null>(null);
+  const [uploadOpen, setUploadOpen] = React.useState(false);
+  const [generateOpen, setGenerateOpen] = React.useState(false);
 
   const deletePreviewVariables = React.useMemo(
     () =>
@@ -175,16 +193,44 @@ export function ExternalSubtitleSection({
   // them.
   const canManageSubtitles = canManageLibrarySubtitles(user, libraryId);
 
-  if (downloads.length === 0) {
+  const canUpload = canManageSubtitles && mediaFile !== null;
+  // One answer for every file on the page: the query is cached.
+  const [{ data: generationData }] = useQuery<{
+    subtitleGenerationAvailable: boolean;
+  }>({ query: subtitleGenerationAvailableQuery, pause: !canUpload });
+  const canGenerate =
+    canUpload && generationData?.subtitleGenerationAvailable === true;
+
+  if (downloads.length === 0 && !canUpload) {
     return null;
   }
 
   return (
     <>
       <div className="space-y-2">
-        <p className="text-sm font-medium text-muted-foreground">
-          {t("subtitle.external")}
-        </p>
+        <div className="flex items-center justify-between gap-2">
+          <p className="text-sm font-medium text-muted-foreground">
+            {t("subtitle.external")}
+          </p>
+          {canUpload ? (
+            <div className="flex items-center gap-1">
+              {canGenerate ? (
+                <IconButton
+                  label={t("subtitle.generate.title")}
+                  onClick={() => setGenerateOpen(true)}
+                >
+                  <ScanText className="h-3.5 w-3.5" />
+                </IconButton>
+              ) : null}
+              <IconButton
+                label={t("subtitle.tools.upload")}
+                onClick={() => setUploadOpen(true)}
+              >
+                <Upload className="h-3.5 w-3.5" />
+              </IconButton>
+            </div>
+          ) : null}
+        </div>
         <div className="space-y-2">
           {downloads.map((download) => {
             const canBlocklist =
@@ -212,6 +258,18 @@ export function ExternalSubtitleSection({
                       <span className="rounded-full border border-[var(--scry-success-border)] bg-[var(--scry-success-bg)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--scry-success-text)]">
                         {t("subtitle.onDisk")}
                       </span>
+                    ) : null}
+                    {download.sourceKind === "adjusted" ? (
+                      <SubtitleFlag
+                        label={t("subtitle.adjusted")}
+                        className="bg-[var(--scry-info-bg)] text-[var(--scry-info-text)]"
+                      />
+                    ) : null}
+                    {download.sourceKind === "generated" ? (
+                      <SubtitleFlag
+                        label={t("subtitle.generated")}
+                        className="bg-[var(--scry-info-bg)] text-[var(--scry-info-text)]"
+                      />
                     ) : null}
                     {download.synced ? (
                       <SubtitleFlag
@@ -251,8 +309,16 @@ export function ExternalSubtitleSection({
                       </span>
                     ) : null}
                   </div>
-                  {canDelete || canBlocklist ? (
+                  {canDelete || canBlocklist || canManageSubtitles ? (
                     <div className="flex shrink-0 items-center gap-2">
+                      {canManageSubtitles ? (
+                        <IconButton
+                          label={t("subtitle.tools.open")}
+                          onClick={() => setToolsSubtitle(download)}
+                        >
+                          <FileText className="h-3.5 w-3.5" />
+                        </IconButton>
+                      ) : null}
                       {canBlocklist ? (
                         <IconButton
                           label={t("subtitle.blocklist")}
@@ -299,6 +365,28 @@ export function ExternalSubtitleSection({
           })}
         </div>
       </div>
+      {toolsSubtitle ? (
+        <SubtitleToolsDialog
+          subtitle={toolsSubtitle}
+          siblings={downloads}
+          mediaFile={mediaFile}
+          onClose={() => setToolsSubtitle(null)}
+          onApplied={onChanged}
+        />
+      ) : null}
+      {generateOpen && mediaFile ? (
+        <SubtitleGenerateDialog
+          mediaFileId={mediaFile.id}
+          onClose={() => setGenerateOpen(false)}
+        />
+      ) : null}
+      {uploadOpen && mediaFile ? (
+        <SubtitleUploadDialog
+          mediaFileId={mediaFile.id}
+          onClose={() => setUploadOpen(false)}
+          onUploaded={onChanged}
+        />
+      ) : null}
       <ConfirmDialog
         open={pendingAction !== null}
         title={

@@ -38,7 +38,7 @@ impl TokenRange {
     }
 }
 
-/// Family selected by the beam parser for a candidate release interpretation.
+/// Family selected by the parser for a candidate release interpretation.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ParseFamily {
@@ -1051,7 +1051,7 @@ pub enum ReleaseIdentity {
     Unknown,
 }
 
-/// Candidate parse emitted by the beam search.
+/// Candidate parse emitted by the decoder.
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct ReleaseParseCandidate {
     pub family: ParseFamily,
@@ -1070,7 +1070,7 @@ pub struct ReleaseParseCandidate {
     pub projected: ParsedReleaseMetadata,
 }
 
-/// Explicit token zones handed off from the beam to metadata enrichment.
+/// Explicit token zones handed off from the decoder to metadata enrichment.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
 pub struct CandidateZones {
     pub title_zones: Vec<TokenRange>,
@@ -1122,7 +1122,6 @@ pub struct MetadataEnrichment {
     pub is_dubs_only: bool,
     pub edition: Option<String>,
     pub anime_version: Option<u32>,
-    pub normalized_source: Option<String>,
     pub parse_hints: Vec<String>,
 }
 

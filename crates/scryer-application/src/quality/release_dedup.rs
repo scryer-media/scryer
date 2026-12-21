@@ -26,8 +26,7 @@ pub fn build_release_dedup_key(parsed: &ParsedReleaseMetadata) -> String {
     let codec = parsed
         .video_codec
         .as_ref()
-        .map(ToString::to_string)
-        .unwrap_or_default()
+        .map_or_default(ToString::to_string)
         .to_ascii_lowercase();
 
     let episode_key = if let Some(ref ep) = parsed.episode {
@@ -91,9 +90,9 @@ pub fn build_release_dedup_key(parsed: &ParsedReleaseMetadata) -> String {
     format!(
         "{base}|stereo:{}:{}:{}:{}",
         stereo.presentation.as_str(),
-        stereo.layout.map_or("", |value| value.as_str()),
-        stereo.sampling.map_or("", |value| value.as_str()),
-        stereo.encoding.map_or("", |value| value.as_str())
+        stereo.layout.map_or_default(|value| value.as_str()),
+        stereo.sampling.map_or_default(|value| value.as_str()),
+        stereo.encoding.map_or_default(|value| value.as_str())
     )
 }
 

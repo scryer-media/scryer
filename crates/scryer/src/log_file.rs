@@ -700,7 +700,7 @@ fn run_worker(work: Arc<Work>) {
                     .changed
                     .wait_timeout_while(queue, delay, |q| !q.shutdown)
                     .unwrap();
-                delay = (delay * 2).min(Duration::from_secs(60));
+                delay = (delay * 2).min(Duration::from_mins(1));
             }
         }
     }

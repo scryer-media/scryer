@@ -30,18 +30,26 @@ runtime-plugin-trust = [
 ]
 
 [dependencies]
-application-updater = { git = "https://github.com/scryer-media/application-updater.git", tag = "v0.1.3" }
+application-updater = { git = "https://github.com/scryer-media/application-updater.git", tag = "v0.1.4" }
 # `application-updater` always builds the Sigstore verifier; `runtime-plugin-trust`
 # adds the plugin paths that use it.
 artifact-trust = { git = "https://github.com/scryer-media/artifact-trust.git", tag = "v0.1.4", default-features = false }
 scryer-media-types = { path = "../scryer-media-types" }
 scryer-domain = { path = "../scryer-domain" }
 scryer-disk = { path = "../scryer-disk" }
+# Checks a joined file's copied tracks against the source bytes served.
+scryer-matroska-join = { path = "../scryer-matroska-join" }
 scryer-plugin-sdk = { path = "../scryer-plugin-sdk" }
+# The worker link's reader of ffmpeg's listings, shared with the SSH hosts'
+# capability probe.
+scryer-transcode-command = { git = "https://github.com/scryer-media/scryer-transcode.git", rev = "c3fd34e97399c50139d7bfe1ffbf70d43eaaf7bb" }
+scryer-transcode-link = { git = "https://github.com/scryer-media/scryer-transcode.git", rev = "c3fd34e97399c50139d7bfe1ffbf70d43eaaf7bb" }
+scryer-transcode-run = { git = "https://github.com/scryer-media/scryer-transcode.git", rev = "c3fd34e97399c50139d7bfe1ffbf70d43eaaf7bb" }
 scryer-release-parser = { path = "../scryer-release-parser" }
 scryer-rules = { path = "../scryer-rules" }
 mediaprobe = { workspace = true, optional = true }
 scryer-outbound-http = { path = "../scryer-outbound-http" }
+scryer-oauth = { path = "../scryer-oauth" }
 scryer-tunnel = { workspace = true }
 scryer-logging = { path = "../scryer-logging" }
 scryer-runtime-info = { path = "../scryer-runtime-info" }
@@ -76,7 +84,12 @@ unicode-normalization = "0.1"
 whatlang = { version = "0.18.0", optional = true }
 regex = "1"
 blake3 = "1"
+# BLAKE3 through a wide NEON kernel on little-endian ARM64 (the blake3 crate
+# elsewhere); same output, for hashing whole rendered posters.
+blake3-scryer-media = "0.1"
 crc-turbo = { workspace = true }
+# TheDiscDB keys a disc by an MD5 over its clip sizes; the service defines it.
+md-5 = "0.11"
 rustls-pki-types = "1"
 url = "2"
 
@@ -87,7 +100,7 @@ libc = "0.2"
 windows-sys = { version = "0.61.2", features = ["Win32_Storage_FileSystem", "Win32_Security", "Win32_System_JobObjects", "Win32_System_Threading", "Win32_System_Diagnostics_ToolHelp"] }
 
 [dev-dependencies]
-application-updater = { git = "https://github.com/scryer-media/application-updater.git", tag = "v0.1.3", features = ["test-seams"] }
+application-updater = { git = "https://github.com/scryer-media/application-updater.git", tag = "v0.1.4", features = ["test-seams"] }
 tokio = { workspace = true, features = ["test-util"] }
 tempfile = "3"
 wiremock = { workspace = true }
@@ -95,20 +108,22 @@ wiremock = { workspace = true }
 # regardless of the host time zone.
 chrono-tz = "0.10.4"
 # Test-only reference for the in-house schedule evaluator.
-croner = "5.0.1"
+croner = "5.1.0"
 # Thread-local recorder for asserting emitted metric names, labels and values
 # without installing a global recorder.
-metrics-util = { version = "0.20", default-features = false, features = ["debugging"] }
+metrics-util = { version = "0.21", default-features = false, features = ["debugging"] }
 # The in-process SSH server double, so the end-to-end tunnel chain is tested
 # against a real SSH peer rather than a mock of one.
 scryer-tunnel = { workspace = true, features = ["test-support"] }
 # The disk service's test seams: a hand-moved clock and installed or
 # silenced roots.
 scryer-disk = { path = "../scryer-disk", features = ["test-support"] }
+# Synthetic Matroska sources.
+scryer-matroska-join = { path = "../scryer-matroska-join", features = ["test-support"] }
 # Local HTTP/3 CONNECT fixture, using the same approved transport and crypto.
 bytes = "1"
 http = "1"
 quinn = { version = "0.11", default-features = false, features = ["runtime-tokio", "rustls-aws-lc-rs"] }
 rustls = { version = "0.23", default-features = false, features = ["std", "aws_lc_rs"] }
-h3 = { git = "https://github.com/scryer-media/proxy-tunnels.git", tag = "v0.8.2" }
-h3-quinn = { git = "https://github.com/scryer-media/proxy-tunnels.git", tag = "v0.8.2" }
+h3 = { git = "https://github.com/scryer-media/proxy-tunnels.git", tag = "v0.8.11" }
+h3-quinn = { git = "https://github.com/scryer-media/proxy-tunnels.git", tag = "v0.8.11" }

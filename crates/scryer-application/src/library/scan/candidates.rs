@@ -363,6 +363,15 @@ async fn sync_movie_title_folder_path_for_scan_inner(
                 scan_folder_path,
             ));
         }
+        if let Some(folder_path) = scan_folder_path.as_deref()
+            && crate::stored_paths::folder_paths_match(&current_folder_path, folder_path)
+        {
+            crate::folder_ownership::adopt_recorded_folder_links(
+                app,
+                &stored_path_to_path_buf(folder_path),
+            )
+            .await?;
+        }
         return Ok((Some(current_folder_path), scan_folder_path));
     }
 
@@ -730,7 +739,7 @@ async fn check_new_scan_title_folder(app: &AppUseCase, folder_path: String) -> A
 /// root containing it is the root the candidate's files live under. Leaving
 /// `root_folder_id` unset would fall back to the library's *default* root
 /// (#224), which then makes every later rename propose a cross-root move.
-async fn create_title_without_hydration_for_library_scan(
+pub(crate) async fn create_title_without_hydration_for_library_scan(
     app: &AppUseCase,
     actor: &User,
     library_id: &str,
@@ -749,12 +758,33 @@ async fn create_title_without_hydration_for_library_scan(
             );
         }
     }
-    app.create_title_without_hydration_after_library_authorization(
-        actor,
-        request,
-        library_id.to_string(),
-    )
-    .await
+    // The candidate's linked folders are checked only now, after every check
+    // on the new title has passed, and converted once a title records the
+    // folder that holds them.
+    crate::library::linked_adoption::adopt_pending(app, None).await?;
+    let created = app
+        .create_title_without_hydration_after_library_authorization(
+            actor,
+            request,
+            library_id.to_string(),
+        )
+        .await?;
+    if let Some(folder) = created
+        .title
+        .folder_path
+        .as_deref()
+        .filter(|folder| !folder.is_empty())
+    {
+        let folder = crate::stored_paths::stored_path_to_path_buf(folder);
+        if let Err(error) = crate::library::linked_adoption::convert_adopted(Some(&folder)).await {
+            tracing::warn!(
+                folder = %folder.display(),
+                error = %error,
+                "a new title recorded its folder, but a linked folder in it stays a link"
+            );
+        }
+    }
+    Ok(created)
 }
 
 pub(super) fn movie_title_work(
@@ -771,6 +801,7 @@ pub(super) fn movie_title_work(
         mode,
         created_in_scan,
         judge_library_layout: true,
+        linked_folders: Vec::new(),
     }
 }
 
@@ -817,6 +848,7 @@ fn merge_movie_refresh_title_work(
         mode,
         created_in_scan,
         judge_library_layout: true,
+        linked_folders: Vec::new(),
     })
 }
 
@@ -844,6 +876,7 @@ pub(super) fn episodic_title_work(
         mode,
         created_in_scan,
         judge_library_layout: true,
+        linked_folders: Vec::new(),
     }
 }
 
@@ -859,6 +892,7 @@ fn deferred_episodic_title_work(
         mode,
         created_in_scan,
         judge_library_layout: true,
+        linked_folders: Vec::new(),
     }
 }
 
@@ -1184,6 +1218,13 @@ pub(super) async fn process_movie_full_scan_candidate(
             .map(|index| (index, folder_path.to_string()))
     }) {
         let title = existing_titles[index].clone();
+        // The title owns this folder: links in it left by an earlier
+        // conversion are converted now.
+        crate::folder_ownership::adopt_recorded_folder_links(
+            app,
+            &stored_path_to_path_buf(&owned_folder_path),
+        )
+        .await?;
         let queued = merge_default_movie_title_work(
             executor,
             title,
@@ -1597,6 +1638,12 @@ pub(super) async fn process_resolved_movie_full_scan_candidate(
             coordinator.mark_title_match_completed(1).await;
             Ok(())
         }
+        // A refused linked folder is the caller's to record, as for series.
+        MovieMetadataResolution::CreateFailed(error)
+            if crate::library::linked_adoption::is_refusal(&error) =>
+        {
+            Err(error)
+        }
         MovieMetadataResolution::CreateFailed(error) => {
             warn!(
                 file = %candidate.file.path,
@@ -1954,6 +2001,10 @@ pub(super) async fn process_resolved_series_full_scan_candidate(
             coordinator.mark_title_match_completed(1).await;
             timing.mark_completed_ms = elapsed_ms(stage);
         }
+        // A refused linked folder is the caller's to record, as for movies.
+        Err(error) if crate::library::linked_adoption::is_refusal(&error) => {
+            return Err(error);
+        }
         Err(error) => {
             warn!(
                 folder = %folder_name,
@@ -2025,6 +2076,7 @@ async fn refresh_existing_series_title_match(
         app,
         title,
         &folder_path,
+        session_id,
         executor,
         summary,
     )
@@ -2248,6 +2300,10 @@ pub(super) async fn process_resolved_series_refresh_candidate(
                 index,
             );
             summary.matched += 1;
+        }
+        // A refused linked folder is the caller's to record, as for movies.
+        Err(error) if crate::library::linked_adoption::is_refusal(&error) => {
+            return Err(error);
         }
         Err(error) => {
             warn!(
@@ -2487,6 +2543,12 @@ pub(super) async fn process_resolved_movie_refresh_candidate(
             }
             Ok(())
         }
+        // A refused linked folder is the caller's to record, as for series.
+        MovieMetadataResolution::CreateFailed(error)
+            if crate::library::linked_adoption::is_refusal(&error) =>
+        {
+            Err(error)
+        }
         MovieMetadataResolution::CreateFailed(error) => {
             warn!(
                 path = %representative_path,
@@ -2510,6 +2572,7 @@ mod tests {
     use async_trait::async_trait;
     use chrono::Utc;
     use scryer_domain::MediaFacet;
+    use std::assert_matches;
     use std::collections::VecDeque;
     use std::sync::{Arc, Mutex};
 
@@ -2580,6 +2643,7 @@ mod tests {
                 walk_ms: 1,
                 stat_ms: 0,
                 elapsed_ms: 1,
+                linked_folders: Vec::new(),
             })
         }
     }
@@ -2632,6 +2696,7 @@ mod tests {
                 walk_ms: 1,
                 stat_ms: 1,
                 elapsed_ms: 2,
+                linked_folders: Vec::new(),
             })
         }
 
@@ -2645,6 +2710,7 @@ mod tests {
                 walk_ms: 1,
                 stat_ms: 0,
                 elapsed_ms: 1,
+                linked_folders: Vec::new(),
             })
         }
     }
@@ -2731,6 +2797,7 @@ mod tests {
     ) -> PreparedSeriesLibraryScanCandidate {
         PreparedSeriesLibraryScanCandidate {
             folder_path: std::path::PathBuf::from("/library/Show"),
+            linked_folders: Vec::new(),
             folder_name: Some("Show".to_string()),
             nfo_meta: Some(nfo_meta),
             identity_hint: None,
@@ -2802,6 +2869,8 @@ mod tests {
     fn movie_candidate(query: &str, year_hint: Option<u32>) -> PreparedMovieLibraryScanCandidate {
         PreparedMovieLibraryScanCandidate {
             boundary_evidence: None,
+            linked_folders: Vec::new(),
+            linked_boundary: None,
             file: LibraryFile {
                 path: format!("/library/{query}/{query}.mkv"),
                 display_name: query.to_string(),
@@ -2827,6 +2896,7 @@ mod tests {
     fn series_candidate(query: &str, year_hint: Option<u32>) -> PreparedSeriesLibraryScanCandidate {
         PreparedSeriesLibraryScanCandidate {
             folder_path: std::path::PathBuf::from(format!("/library/{query}")),
+            linked_folders: Vec::new(),
             folder_name: Some(query.to_string()),
             nfo_meta: None,
             identity_hint: None,
@@ -3539,10 +3609,7 @@ mod tests {
         ));
 
         assert_eq!(queue.queued.len(), 1);
-        assert!(matches!(
-            queue.queued[0].scope,
-            LibraryScanTitleWorkScope::FullFolder
-        ));
+        assert_matches!(queue.queued[0].scope, LibraryScanTitleWorkScope::FullFolder);
     }
 
     #[test]

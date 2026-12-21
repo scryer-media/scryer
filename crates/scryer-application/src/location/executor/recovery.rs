@@ -20,7 +20,7 @@ pub(super) struct RecoverySchedule {
 impl RecoverySchedule {
     pub(super) const QUICK: Duration = Duration::from_secs(5);
     const QUICK_PROBES: u32 = 12;
-    pub(super) const CAP: Duration = Duration::from_secs(60);
+    pub(super) const CAP: Duration = Duration::from_mins(1);
 
     /// The delay to sleep before the next probe, advancing the schedule.
     pub(super) fn next_delay(&mut self) -> Duration {
@@ -211,7 +211,7 @@ mod tests {
     #[test]
     fn recovery_schedule_probes_quickly_then_settles_at_one_minute() {
         let mut schedule = RecoverySchedule::default();
-        let delays: Vec<u64> = (0..18).map(|_| schedule.next_delay().as_secs()).collect();
+        let delays: Vec<u64> = Vec::from_fn(18, |_| schedule.next_delay().as_secs());
         assert_eq!(
             delays,
             [5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 10, 20, 40, 60, 60, 60]

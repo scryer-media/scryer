@@ -8,9 +8,9 @@ use crate::ports::MediaRequestResolution;
 use scryer_domain::{
     DomainEvent, DomainEventFilter, DomainEventPayload, DomainEventType, LibraryPermission,
     LifecycleClaim, LifecycleClaimKind, LifecycleClaimProducer, LifecycleClaimState,
-    MONITOR_TYPE_ADVANCED, MONITOR_TYPE_ALL_SEASON_PILOTS, MONITOR_TYPE_PILOT, MediaRequestOrigin,
-    MediaRequestResolvedEventData, MediaRequestStatus, MediaRequestSubmittedEventData,
-    MonitorSelection, RequestDecisionOutcome,
+    MONITOR_TYPE_ADVANCED, MONITOR_TYPE_ALL_SEASON_PILOTS, MONITOR_TYPE_FIRST_SEASON,
+    MONITOR_TYPE_PILOT, MediaRequestOrigin, MediaRequestResolvedEventData, MediaRequestStatus,
+    MediaRequestSubmittedEventData, MonitorSelection, RequestDecisionOutcome,
 };
 use snapshot::{MediaRequestMetadataSnapshot, MediaRequestMetadataSnapshotExt};
 use std::collections::BTreeSet;
@@ -24,7 +24,7 @@ impl AppUseCase {
         actor: &User,
         request: NewTitle,
         library_id: String,
-    ) -> AppResult<(Title, tokio::sync::OwnedMutexGuard<()>)> {
+    ) -> AppResult<PreparedApprovalTitle> {
         let mut request = request;
         self.apply_library_default_title_tags(&mut request, &library_id)
             .await?;
@@ -83,8 +83,21 @@ impl AppUseCase {
                 "title changed during approval; retry",
             ));
         }
-        Ok((title, guard))
+        Ok(PreparedApprovalTitle {
+            title,
+            guard,
+            exists: existing_id.is_some(),
+        })
     }
+}
+
+/// The title an approval writes, held under its mutation guard.
+struct PreparedApprovalTitle {
+    title: Title,
+    guard: tokio::sync::OwnedMutexGuard<()>,
+    /// The library already has the title, so the approval leaves its choices
+    /// alone.
+    exists: bool,
 }
 
 #[derive(Clone, Debug)]
@@ -557,6 +570,11 @@ impl AppUseCase {
                 evaluation.decision_id.as_deref(),
                 &evaluation.deciding_rule_set_ids,
                 &evaluation.tags,
+                evaluation
+                    .resolved_shaping
+                    .disabled_quality_profiles
+                    .as_deref()
+                    .unwrap_or_default(),
             )
             .await
         {
@@ -704,12 +722,20 @@ impl AppUseCase {
             lease_days,
             tags,
             ApprovedAudioLanguages::default(),
+            None,
         )
         .await
     }
 
     /// [`Self::approve_media_request`] with the approver's audio language
-    /// decision for the title the request creates.
+    /// decision for the title the request creates, and the keys of the
+    /// library's added quality profiles the approver switches off for it.
+    /// Neither touches a title the approval finds already in the library.
+    ///
+    /// `None` keys apply what the request rules switched off. A list
+    /// replaces the rules' choice, and needs the same authority as setting a
+    /// title's quality profiles directly: Manage Library on the request's
+    /// library, or catalog settings.
     #[allow(clippy::too_many_arguments)]
     pub async fn approve_media_request_with_audio_languages(
         &self,
@@ -721,6 +747,7 @@ impl AppUseCase {
         lease_days: Option<Option<i64>>,
         tags: Option<Vec<String>>,
         audio_languages: ApprovedAudioLanguages,
+        disabled_quality_profile_keys: Option<Vec<String>>,
     ) -> AppResult<ApproveMediaRequestOutcome> {
         let request = self
             .load_manageable_pending_media_request(actor, request_id)
@@ -763,6 +790,12 @@ impl AppUseCase {
             LibraryPermission::ManageTitles,
         )
         .await?;
+        // Checked before the keys are, so a caller who may not choose learns
+        // nothing about which keys exist.
+        if disabled_quality_profile_keys.is_some() {
+            self.require_library_management_permission(actor, &request.library_id)
+                .await?;
+        }
         let (approved_quality_profile_id, approved_quality_profile_name) =
             self.quality_profile_snapshot(quality_profile_id).await?;
         let approved_monitor_type = self
@@ -791,9 +824,39 @@ impl AppUseCase {
         );
         self.apply_list_route_to_request_title(&request, &mut new_title)
             .await;
-        let (title, _title_guard) = self
+        let PreparedApprovalTitle {
+            title,
+            guard: _title_guard,
+            exists: title_exists,
+        } = self
             .prepare_request_approval_title(actor, new_title, request.library_id.clone())
             .await?;
+        // A title already in the library keeps its own choices, so the keys
+        // are checked only for a title this approval creates.
+        let profile_choices = match disabled_quality_profile_keys {
+            None => crate::ports::ApprovalProfileChoices::RequestRules,
+            Some(_) if title_exists => {
+                crate::ports::ApprovalProfileChoices::SwitchedOff(Vec::new())
+            }
+            Some(keys) => crate::ports::ApprovalProfileChoices::SwitchedOff(
+                self.library_added_profile_keys(&request.library_id, &keys)
+                    .await?,
+            ),
+        };
+        // What the title already monitors, so the seasons this approval adds
+        // can be monitored once it lands. Read under the title guard.
+        let previous_title_selection = if title_exists
+            && !request.is_list_series_movie()
+            && approved_monitor_selection.is_some()
+        {
+            self.services
+                .catalog
+                .titles
+                .get_title_monitor_selection(&title.id)
+                .await?
+        } else {
+            None
+        };
         let provenance = RequestDecisionProvenance {
             decision_id: request.decision_id.clone(),
             decided_by_rule_set_ids: request.decided_by_rule_set_ids.clone(),
@@ -826,9 +889,10 @@ impl AppUseCase {
                 &request,
                 title.clone(),
                 TitleOptionsPatch {
-                    monitor_selection: Some(approved_monitor_selection),
+                    monitor_selection: Some(approved_monitor_selection.clone()),
                     ..TitleOptionsPatch::default()
                 },
+                profile_choices,
                 MediaRequestResolution {
                     status: MediaRequestStatus::Approved,
                     resolved_by_user_id: Some(actor.id.clone()),
@@ -866,6 +930,12 @@ impl AppUseCase {
         }
         let outcome = self.finish_add_title_with_outcome(created).await?;
         let title_id = outcome.title.id.clone();
+        self.monitor_seasons_approval_added(
+            &outcome,
+            approved_monitor_selection.as_ref(),
+            previous_title_selection.as_ref(),
+        )
+        .await;
         if request.is_list_series_movie() {
             self.services
                 .catalog
@@ -908,6 +978,36 @@ impl AppUseCase {
             search_error: None,
             claim_error,
         })
+    }
+
+    /// Monitor what an approval added to the selection of an `advanced` title
+    /// already in the library: the added seasons and their episodes, the way a
+    /// fresh approval monitors its picks. The title's own monitored flag stays
+    /// as it is. The approval has committed by now, so a failure here is
+    /// logged rather than undoing it.
+    async fn monitor_seasons_approval_added(
+        &self,
+        outcome: &AddTitleOutcome,
+        approved: Option<&MonitorSelection>,
+        previous: Option<&MonitorSelection>,
+    ) {
+        let Some(approved) = approved.filter(|_| outcome.reused_existing_title) else {
+            return;
+        };
+        let added = approved.added_since(previous);
+        if added.is_empty() {
+            return;
+        }
+        if let Err(error) = self
+            .monitor_selection_added_to_existing_title(&outcome.title, &added)
+            .await
+        {
+            tracing::warn!(
+                title_id = %outcome.title.id,
+                error = %error,
+                "approved request seasons were added to the title's selection but not monitored"
+            );
+        }
     }
 
     /// Store the audio languages an approval grants on the title it created,
@@ -1351,9 +1451,25 @@ impl AppUseCase {
         );
         self.apply_list_route_to_request_title(&request, &mut new_title)
             .await;
-        let (title, _title_guard) = self
+        let PreparedApprovalTitle {
+            title,
+            guard: _title_guard,
+            exists: title_exists,
+        } = self
             .prepare_request_approval_title(actor, new_title, request.library_id.clone())
             .await?;
+        let previous_title_selection = if title_exists
+            && !request.is_list_series_movie()
+            && approved_monitor_selection.is_some()
+        {
+            self.services
+                .catalog
+                .titles
+                .get_title_monitor_selection(&title.id)
+                .await?
+        } else {
+            None
+        };
         let mut event_data = media_request_resolved_event_data(
             &request,
             Some(title.id.clone()),
@@ -1378,9 +1494,15 @@ impl AppUseCase {
                 &request,
                 title.clone(),
                 TitleOptionsPatch {
-                    monitor_selection: Some(approved_monitor_selection),
+                    monitor_selection: Some(approved_monitor_selection.clone()),
                     ..TitleOptionsPatch::default()
                 },
+                crate::ports::ApprovalProfileChoices::SwitchedOff(
+                    shaping
+                        .disabled_quality_profiles
+                        .clone()
+                        .unwrap_or_default(),
+                ),
                 MediaRequestResolution {
                     status: MediaRequestStatus::Approved,
                     resolved_by_user_id: Some(actor.id.clone()),
@@ -1414,6 +1536,12 @@ impl AppUseCase {
             self.publish_stored_domain_event(event).await;
         }
         let outcome = self.finish_add_title_with_outcome(created).await?;
+        self.monitor_seasons_approval_added(
+            &outcome,
+            approved_monitor_selection.as_ref(),
+            previous_title_selection.as_ref(),
+        )
+        .await;
         if let Some(event) = &resolution.event {
             self.publish_stored_domain_event(event).await;
         }
@@ -1512,7 +1640,7 @@ impl AppUseCase {
     ///
     /// A finite lease is created **dormant**: the window measures how long the
     /// requester keeps the media, and it starts at the title's first import,
-    /// not at the approval (WP6a's activation). A forever request is a keep,
+    /// not at the approval. A forever request is a keep,
     /// created active, because there is no clock to start.
     ///
     /// Returns a message when something failed. The approval is never rolled
@@ -3094,6 +3222,7 @@ pub(crate) fn normalize_requested_monitor_type(
         | "allepisodes"
         | MONITOR_TYPE_PILOT
         | MONITOR_TYPE_ALL_SEASON_PILOTS
+        | MONITOR_TYPE_FIRST_SEASON
         | "none"
         | MONITOR_TYPE_ADVANCED => Ok(Some(normalized)),
         _ => Err(AppError::validation_refused(crate::error_reasons::media_requests::REQUEST_MONITOR_TYPE_UNSUPPORTED, format!(

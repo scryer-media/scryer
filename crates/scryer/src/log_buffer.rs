@@ -150,6 +150,10 @@ mod file;
 pub(crate) use file::{LogFilePolicy, open_log_file};
 
 #[cfg(test)]
+#[path = "log_buffer_worker_logs_tests.rs"]
+mod worker_logs_tests;
+
+#[cfg(test)]
 mod tests {
     use super::*;
     #[test]

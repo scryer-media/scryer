@@ -13,6 +13,7 @@ export function ProviderRail({
   return (
     <nav
       aria-label={label}
+      data-slot="provider-rail"
       className="flex gap-1.5 overflow-x-auto md:flex-col md:overflow-visible"
     >
       {children}

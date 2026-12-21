@@ -924,8 +924,7 @@ impl IndexerPluginProvider for WasmIndexerPluginProvider {
         provider_type: &str,
     ) -> Vec<scryer_domain::ConfigFieldDef> {
         self.get_loaded(provider_type)
-            .map(|loaded| config_fields_to_domain(loaded.descriptor.config_fields()))
-            .unwrap_or_default()
+            .map_or_default(|loaded| config_fields_to_domain(loaded.descriptor.config_fields()))
     }
 
     fn dynamic_config_trigger_keys_for_provider(&self, provider_type: &str) -> Vec<String> {
@@ -936,8 +935,7 @@ impl IndexerPluginProvider for WasmIndexerPluginProvider {
                     .indexer()
                     .and_then(|indexer| indexer.capabilities.dynamic_config_fields.clone())
             })
-            .map(|capability| capability.trigger_keys)
-            .unwrap_or_default()
+            .map_or_default(|capability| capability.trigger_keys)
     }
 
     fn plugin_name_for_provider(&self, provider_type: &str) -> Option<String> {
@@ -972,8 +970,7 @@ impl IndexerPluginProvider for WasmIndexerPluginProvider {
                 loaded
                     .descriptor
                     .indexer()
-                    .map(|indexer| indexer_capabilities_to_domain(&indexer.capabilities))
-                    .unwrap_or_default()
+                    .map_or_default(|indexer| indexer_capabilities_to_domain(&indexer.capabilities))
             })
             .unwrap_or(scryer_domain::IndexerProviderCapabilities {
                 rss: true,
@@ -1637,7 +1634,7 @@ impl WasmDownloadClientPluginProvider {
         resolve_loaded_plugin(&self.plugins, &self.aliases, provider_type)
     }
 
-    fn create_download_client(
+    pub(crate) fn create_download_client(
         loaded: &LoadedPlugin,
         config: &DownloadClientConfig,
         archive_provider: Option<Arc<dyn ArchiveExtractorPluginProvider>>,
@@ -1686,8 +1683,13 @@ impl WasmDownloadClientPluginProvider {
         if let Some(base_url) = &computed_base_url {
             command_config.insert("base_url".to_string(), base_url.to_string());
         }
-        match parse_config_json_entries(&config.config_json) {
-            Ok(map) => command_config.extend(map),
+        let folders = match parse_config_json_entries(&config.config_json) {
+            Ok(map) => {
+                let folders =
+                    crate::download_client_adapter::client_folder_grants(&loaded.descriptor, &map);
+                command_config.extend(map);
+                folders
+            }
             Err(error) => {
                 warn!(
                     client = config.name.as_str(),
@@ -1696,7 +1698,7 @@ impl WasmDownloadClientPluginProvider {
                 );
                 return None;
             }
-        }
+        };
         let allowed_hosts = allowed_hosts_for_descriptor(
             &loaded.descriptor,
             computed_base_url.as_deref(),
@@ -1723,6 +1725,7 @@ impl WasmDownloadClientPluginProvider {
             config.id.clone(),
             config.name.clone(),
             command_host,
+            folders,
         )))
     }
 }
@@ -1770,8 +1773,7 @@ impl DownloadClientPluginProvider for WasmDownloadClientPluginProvider {
         provider_type: &str,
     ) -> Vec<scryer_domain::ConfigFieldDef> {
         self.get_loaded(provider_type)
-            .map(|loaded| config_fields_to_domain(loaded.descriptor.config_fields()))
-            .unwrap_or_default()
+            .map_or_default(|loaded| config_fields_to_domain(loaded.descriptor.config_fields()))
     }
 
     fn plugin_name_for_provider(&self, provider_type: &str) -> Option<String> {
@@ -1791,7 +1793,7 @@ impl DownloadClientPluginProvider for WasmDownloadClientPluginProvider {
     fn accepted_inputs_for_provider(&self, provider_type: &str) -> Vec<String> {
         self.get_loaded(provider_type)
             .and_then(|loaded| loaded.descriptor.download_client())
-            .map(|download_client| {
+            .map_or_default(|download_client| {
                 download_client
                     .accepted_inputs
                     .iter()
@@ -1799,7 +1801,12 @@ impl DownloadClientPluginProvider for WasmDownloadClientPluginProvider {
                     .filter_map(|value| value.as_str().map(ToOwned::to_owned))
                     .collect()
             })
-            .unwrap_or_default()
+    }
+
+    fn host_fs_required_for_provider(&self, provider_type: &str) -> bool {
+        self.get_loaded(provider_type)
+            .and_then(|loaded| loaded.descriptor.download_client())
+            .is_some_and(|download_client| download_client.capabilities.host_fs_required)
     }
 
     fn http_capabilities_for_provider(
@@ -1871,9 +1878,8 @@ impl DownloadClientPluginProvider for DynamicDownloadClientPluginProvider {
         // The proxy revision is part of the key for exactly the reason it is on
         // the indexer side: editing the proxy has to rebuild the client, and
         // unassigning it has to stop serving the proxied build.
-        let (proxy_id, proxy_revision) = proxy_config
-            .map(|proxy| (proxy.id.clone(), proxy.updated_at.to_rfc3339()))
-            .unwrap_or_else(|| (String::new(), String::new()));
+        let (proxy_id, proxy_revision) =
+            proxy_config.map_or_default(|proxy| (proxy.id.clone(), proxy.updated_at.to_rfc3339()));
         let cache_key = (
             provider_key.clone(),
             config.id.clone(),
@@ -1984,6 +1990,14 @@ impl DownloadClientPluginProvider for DynamicDownloadClientPluginProvider {
         guard.accepted_inputs_for_provider(provider_type)
     }
 
+    fn host_fs_required_for_provider(&self, provider_type: &str) -> bool {
+        let guard = self
+            .inner
+            .read()
+            .expect("DynamicDownloadClientPluginProvider lock poisoned");
+        guard.host_fs_required_for_provider(provider_type)
+    }
+
     fn http_capabilities_for_provider(
         &self,
         provider_type: &str,
@@ -2079,6 +2093,15 @@ pub(crate) fn validate_descriptor_for_type(
             );
             return false;
         }
+    }
+
+    if let Err(error) = scryer_plugin_sdk::validate_plugin_descriptor_resources(descriptor) {
+        warn!(
+            plugin = descriptor.name.as_str(),
+            error = error.as_str(),
+            "skipping plugin: invalid generator resources"
+        );
+        return false;
     }
 
     let provider_matches_kind = matches!(
@@ -2700,6 +2723,103 @@ impl SubtitlePluginProvider for WasmSubtitlePluginProvider {
             .and_then(Self::subtitle_sync_client_from_loaded)
     }
 
+    fn image_subtitle_generators(&self) -> Vec<scryer_application::ImageSubtitleGenerator> {
+        use scryer_application::subtitles::image_input::ImageSubtitleCodec;
+        let mut generators: Vec<_> = self
+            .plugins
+            .iter()
+            .filter_map(|(provider_type, loaded)| {
+                let capabilities = &loaded.descriptor.subtitle()?.capabilities;
+                if capabilities.mode != SubtitleProviderMode::Generator {
+                    return None;
+                }
+                let codecs: Vec<_> = [
+                    (
+                        crate::types::SubtitleImageCodec::Pgs,
+                        ImageSubtitleCodec::Pgs,
+                    ),
+                    (
+                        crate::types::SubtitleImageCodec::Vobsub,
+                        ImageSubtitleCodec::Vobsub,
+                    ),
+                ]
+                .into_iter()
+                .filter(|(sdk, _)| capabilities.generates_from_image_codec(*sdk))
+                .map(|(_, codec)| codec)
+                .collect();
+                if codecs.is_empty() {
+                    return None;
+                }
+                let mut languages: Vec<String> = capabilities
+                    .generator_resources
+                    .iter()
+                    .flat_map(|resource| resource.languages.iter().cloned())
+                    .collect();
+                languages.sort();
+                languages.dedup();
+                Some(scryer_application::ImageSubtitleGenerator {
+                    provider_type: provider_type.clone(),
+                    codecs,
+                    languages,
+                })
+            })
+            .collect();
+        generators.sort_by(|left, right| left.provider_type.cmp(&right.provider_type));
+        generators
+    }
+
+    fn generator_client(&self, provider_type: &str) -> Option<Arc<dyn SubtitleProviderClient>> {
+        let provider = provider_type.trim().to_ascii_lowercase();
+        let loaded = self.get_loaded(&provider)?;
+        let capabilities = &loaded.descriptor.subtitle()?.capabilities;
+        if capabilities.mode != SubtitleProviderMode::Generator
+            && !capabilities.supports_text_cleanup
+        {
+            return None;
+        }
+        // Generators and cleanup take no provider configuration: they run on
+        // the operator's own files, not against a catalog account.
+        let now = chrono::Utc::now();
+        let config = SubtitleProviderConfig {
+            id: format!("generator:{provider}"),
+            name: loaded.descriptor.name.clone(),
+            provider_type: provider.clone(),
+            config_json: "{}".to_string(),
+            enabled_facets: Vec::new(),
+            is_enabled: true,
+            last_health_status: None,
+            last_error: None,
+            last_error_at: None,
+            disabled_until: None,
+            created_at: now,
+            updated_at: now,
+        };
+        self.client_for_config(&config, &HashMap::new())
+    }
+
+    fn text_cleanup_client(&self, language: &str) -> Option<Arc<dyn SubtitleProviderClient>> {
+        let mut candidates: Vec<_> = self
+            .plugins
+            .iter()
+            .filter(|(_, loaded)| {
+                loaded.descriptor.subtitle().is_some_and(|subtitle| {
+                    let capabilities = &subtitle.capabilities;
+                    capabilities.supports_text_cleanup
+                        && (capabilities.text_cleanup_languages.is_empty()
+                            || capabilities
+                                .text_cleanup_languages
+                                .iter()
+                                .any(|candidate| candidate.eq_ignore_ascii_case(language)))
+                })
+            })
+            .map(|(provider_type, _)| provider_type.clone())
+            .collect();
+        candidates.sort();
+        candidates
+            .into_iter()
+            .find_map(|provider_type| self.generator_client(&provider_type))
+    }
+
     fn available_provider_types(&self) -> Vec<String> {
         self.plugins.keys().cloned().collect()
     }
@@ -2732,8 +2852,7 @@ impl SubtitlePluginProvider for WasmSubtitlePluginProvider {
     fn recommended_facets_for_provider(&self, provider_type: &str) -> Vec<String> {
         self.get_loaded(provider_type)
             .and_then(|loaded| loaded.descriptor.subtitle())
-            .map(|subtitle| subtitle.capabilities.recommended_facets.clone())
-            .unwrap_or_default()
+            .map_or_default(|subtitle| subtitle.capabilities.recommended_facets.clone())
     }
 
     fn config_fields_for_provider(
@@ -2741,8 +2860,7 @@ impl SubtitlePluginProvider for WasmSubtitlePluginProvider {
         provider_type: &str,
     ) -> Vec<scryer_domain::ConfigFieldDef> {
         self.get_loaded(provider_type)
-            .map(|loaded| config_fields_to_domain(loaded.descriptor.config_fields()))
-            .unwrap_or_default()
+            .map_or_default(|loaded| config_fields_to_domain(loaded.descriptor.config_fields()))
     }
 
     fn plugin_name_for_provider(&self, provider_type: &str) -> Option<String> {
@@ -2880,6 +2998,27 @@ impl SubtitlePluginProvider for DynamicSubtitlePluginProvider {
             .read()
             .expect("DynamicSubtitlePluginProvider lock poisoned");
         guard.subtitle_sync_client()
+    }
+
+    fn image_subtitle_generators(&self) -> Vec<scryer_application::ImageSubtitleGenerator> {
+        self.inner
+            .read()
+            .expect("DynamicSubtitlePluginProvider lock poisoned")
+            .image_subtitle_generators()
+    }
+
+    fn generator_client(&self, provider_type: &str) -> Option<Arc<dyn SubtitleProviderClient>> {
+        self.inner
+            .read()
+            .expect("DynamicSubtitlePluginProvider lock poisoned")
+            .generator_client(provider_type)
+    }
+
+    fn text_cleanup_client(&self, language: &str) -> Option<Arc<dyn SubtitleProviderClient>> {
+        self.inner
+            .read()
+            .expect("DynamicSubtitlePluginProvider lock poisoned")
+            .text_cleanup_client(language)
     }
 
     fn available_provider_types(&self) -> Vec<String> {
@@ -3156,8 +3295,7 @@ impl WasmArchiveExtractorPluginProvider {
         loaded
             .descriptor
             .archive_extractor()
-            .map(|descriptor| descriptor.capabilities.formats.contains(&format))
-            .unwrap_or(false)
+            .map_or_default(|descriptor| descriptor.capabilities.formats.contains(&format))
     }
 
     fn provider_for_format(&self, format: ArchivePluginFormat) -> AppResult<Option<&LoadedPlugin>> {
@@ -3188,8 +3326,7 @@ impl WasmArchiveExtractorPluginProvider {
                 loaded
                     .settings
                     .get("additional_passwords")
-                    .map(String::as_str)
-                    .unwrap_or_default(),
+                    .map_or_default(String::as_str),
             );
         }
         Ok(selection)
@@ -3758,7 +3895,7 @@ const STARTUP_COMPONENT_INIT_TIMEOUT: std::time::Duration = std::time::Duration:
 /// Unit tests only: an unoptimized build on a loaded runner can need well over
 /// five seconds to initialize a component.
 #[cfg(test)]
-const STARTUP_COMPONENT_INIT_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(60);
+const STARTUP_COMPONENT_INIT_TIMEOUT: std::time::Duration = std::time::Duration::from_mins(1);
 
 #[derive(Clone, Copy, Debug, Default)]
 pub struct WasmPluginDescriptorLoader;
@@ -4105,8 +4242,7 @@ impl NotificationPluginProvider for WasmNotificationPluginProvider {
         provider_type: &str,
     ) -> Vec<scryer_domain::ConfigFieldDef> {
         self.get_loaded(provider_type)
-            .map(|loaded| config_fields_to_domain(loaded.descriptor.config_fields()))
-            .unwrap_or_default()
+            .map_or_default(|loaded| config_fields_to_domain(loaded.descriptor.config_fields()))
     }
 
     fn plugin_name_for_provider(&self, provider_type: &str) -> Option<String> {
@@ -4123,14 +4259,12 @@ impl NotificationPluginProvider for WasmNotificationPluginProvider {
         provider_type: &str,
     ) -> Vec<scryer_domain::NotificationEventType> {
         self.get_loaded(provider_type)
-            .map(notification_supported_events_from_loaded)
-            .unwrap_or_default()
+            .map_or_default(notification_supported_events_from_loaded)
     }
 
     fn supports_test_for_provider(&self, provider_type: &str) -> bool {
         self.get_loaded(provider_type)
-            .map(notification_supports_test_from_loaded)
-            .unwrap_or(false)
+            .map_or_default(notification_supports_test_from_loaded)
     }
 
     fn reload_plugins(
@@ -4385,7 +4519,7 @@ fn notification_supported_events_from_loaded(
     loaded
         .descriptor
         .notification()
-        .map(|notification| {
+        .map_or_default(|notification| {
             notification
                 .capabilities
                 .supported_events
@@ -4393,15 +4527,13 @@ fn notification_supported_events_from_loaded(
                 .filter_map(|event| scryer_domain::NotificationEventType::parse(event.as_str()))
                 .collect()
         })
-        .unwrap_or_default()
 }
 
 fn notification_supports_test_from_loaded(loaded: &LoadedPlugin) -> bool {
     loaded
         .descriptor
         .notification()
-        .map(|notification| notification.capabilities.supports_test)
-        .unwrap_or(false)
+        .map_or_default(|notification| notification.capabilities.supports_test)
 }
 
 #[cfg(test)]
@@ -4414,6 +4546,7 @@ mod tests {
         DownloadClientDescriptor, IndexerDescriptor, IndexerSourceKind, NotificationCapabilities,
         NotificationDescriptor, PluginHostBindingId, SubtitleCapabilities, SubtitleDescriptor,
     };
+    use std::assert_matches;
 
     struct DummyIndexerClient;
 
@@ -4800,7 +4933,7 @@ mod tests {
         .unwrap();
         let loaded = &plugins["newznab"];
         assert!(loaded.stores_builtin_asset());
-        assert!(matches!(loaded.load_source, PluginLoadSource::Builtin));
+        assert_matches!(loaded.load_source, PluginLoadSource::Builtin);
         assert_eq!(loaded.settings.len(), 1);
         assert_eq!(loaded.settings["passwords"], "synthetic-saved");
         let snapshot = loaded.settings.clone();
@@ -4850,10 +4983,7 @@ mod tests {
             plugins["synthetic-external"].settings, before,
             "the external plugin keeps its own settings"
         );
-        assert!(matches!(
-            plugins["newznab"].load_source,
-            PluginLoadSource::Builtin
-        ));
+        assert_matches!(plugins["newznab"].load_source, PluginLoadSource::Builtin);
     }
 
     #[test]
@@ -4867,7 +4997,7 @@ mod tests {
             .unwrap();
         let guard = provider.inner.read().unwrap();
         let loaded = guard.get_loaded("newznab").unwrap();
-        assert!(matches!(loaded.load_source, PluginLoadSource::Builtin));
+        assert_matches!(loaded.load_source, PluginLoadSource::Builtin);
         assert!(loaded.stores_builtin_asset());
         assert!(guard.get_loaded("old-alias").is_none());
         assert_eq!(

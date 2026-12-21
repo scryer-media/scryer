@@ -4,6 +4,7 @@ use scryer_domain::{
     ListExclusion, ListExclusionScope, ListFilter, ListMembership, ListMembershipState, MediaFacet,
 };
 use scryer_plugin_sdk::{ListMediaKind, ListProviderRating};
+use std::assert_matches;
 
 use super::*;
 use crate::lists::test_support::{at, membership, resolved_item, subscription, tmdb};
@@ -123,7 +124,7 @@ fn filters_are_re_evaluated_so_a_relaxed_filter_lets_the_item_through() {
     )]);
 
     let first = evaluate(&strict, vec![item.clone()], &[], &previous);
-    assert!(matches!(first[0].decision, ItemDecision::Filtered { .. }));
+    assert_matches!(first[0].decision, ItemDecision::Filtered { .. });
 
     let mut relaxed = strict.clone();
     relaxed.filters.clear();
@@ -373,7 +374,7 @@ fn a_rating_filter_matches_only_a_rating_from_the_source_it_names() {
         &[],
         &HashMap::new(),
     );
-    assert!(matches!(low[0].decision, ItemDecision::Filtered { .. }));
+    assert_matches!(low[0].decision, ItemDecision::Filtered { .. });
 
     let other_source = evaluate(
         &subscription,
@@ -381,10 +382,7 @@ fn a_rating_filter_matches_only_a_rating_from_the_source_it_names() {
         &[],
         &HashMap::new(),
     );
-    assert!(matches!(
-        other_source[0].decision,
-        ItemDecision::Filtered { .. }
-    ));
+    assert_matches!(other_source[0].decision, ItemDecision::Filtered { .. });
 }
 
 #[test]
@@ -569,8 +567,8 @@ fn filter_changes_preserve_existing_linked_membership_protection() {
             ItemDecision::Keep { state }
         );
     }
-    assert!(matches!(
+    assert_matches!(
         evaluate(&list, vec![item], &[], &HashMap::new())[0].decision,
         ItemDecision::Filtered { .. }
-    ));
+    );
 }

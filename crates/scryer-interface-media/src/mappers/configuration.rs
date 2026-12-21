@@ -84,9 +84,7 @@ fn provider_config_value_payload(
                 .host_binding
                 .map(|binding| binding.as_str().to_string())
         }),
-        options: field
-            .map(provider_config_field_payload_options)
-            .unwrap_or_default(),
+        options: field.map_or_default(provider_config_field_payload_options),
         help_text: field.and_then(|field| field.help_text.clone()),
         value: typed_value,
     }
@@ -776,6 +774,8 @@ pub fn from_indexer_config_with_fields(
         max_queries_per_minute: config.max_queries_per_minute,
         max_requests_per_month: config.max_requests_per_month.map(Long),
         max_grabs_per_month: config.max_grabs_per_month.map(Long),
+        max_requests_per_day: config.max_requests_per_day.map(Long),
+        max_grabs_per_day: config.max_grabs_per_day.map(Long),
         disabled_until: config.disabled_until,
         rate_limited_until,
         is_enabled: config.is_enabled,
@@ -951,6 +951,7 @@ pub fn from_provider_type(
             .map(plugin_config_field_payload)
             .collect(),
         dynamic_config_trigger_keys: Vec::new(),
+        host_fs_required: false,
     }
 }
 
@@ -1076,7 +1077,7 @@ pub fn from_download_client_config_with_fields(
         last_error: config.last_error,
         last_seen_at: config.last_seen_at,
         disabled_until: status.and_then(|status| status.disabled_until),
-        escalation_level: status.map_or(0, |status| status.escalation_level as i32),
+        escalation_level: status.map_or_default(|status| status.escalation_level as i32),
         proxy_config_id: config.proxy_config_id.map(Into::into),
         created_at: config.created_at,
         updated_at: config.updated_at,
@@ -1107,7 +1108,7 @@ pub fn from_subtitle_provider_config(
             Value::Object(map) => Some(map),
             _ => None,
         })
-        .map(|map| {
+        .map_or_default(|map| {
             map.iter()
                 .filter_map(|(key, value)| {
                     let is_secret =
@@ -1122,8 +1123,7 @@ pub fn from_subtitle_provider_config(
                     }
                 })
                 .collect::<Vec<_>>()
-        })
-        .unwrap_or_default();
+        });
 
     SubtitleProviderConfigPayload {
         id: config.id.into(),

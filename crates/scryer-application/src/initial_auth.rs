@@ -5,7 +5,7 @@ use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 use aws_lc_rs::rand::{SecureRandom, SystemRandom};
-use scryer_domain::{ConfigurationChangeAction, User, UserAuthorization};
+use scryer_domain::{ConfigurationChangeAction, User};
 use serde::{Deserialize, Serialize};
 
 use crate::{AppError, AppResult, AppUseCase};
@@ -135,14 +135,13 @@ impl AppUseCase {
             }
             None
         };
-        let user = User {
-            id: "00000000000000000000000000000001".into(),
-            username: "admin".into(),
+        let user = crate::authorization::administrator_account(
+            "00000000000000000000000000000001".into(),
+            "admin".into(),
             password_hash,
-            password_change_required: false,
-            account_kind: Default::default(),
-            authorization: UserAuthorization::full_admin(),
-        };
+            false,
+            Default::default(),
+        );
         let bind_outcome = match network_access {
             Some(access) => self.apply_initial_network_access(access).await?,
             None => Default::default(),
@@ -256,7 +255,7 @@ impl SetupChallenge {
         state.failures.retain(|_, failures| {
             while failures
                 .front()
-                .is_some_and(|at| now.duration_since(*at) >= Duration::from_secs(60))
+                .is_some_and(|at| now.duration_since(*at) >= Duration::from_mins(1))
             {
                 failures.pop_front();
             }
@@ -376,7 +375,7 @@ mod tests {
             Some(refusal::CODE_RATE_LIMITED)
         );
         challenge
-            .verify_at(CLIENT, Some(&code), now + Duration::from_secs(60))
+            .verify_at(CLIENT, Some(&code), now + Duration::from_mins(1))
             .unwrap();
         assert!(challenge.state.lock().unwrap().failures.is_empty());
     }

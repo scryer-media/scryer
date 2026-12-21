@@ -62,31 +62,42 @@ fn a_fingerprint_is_one_probe_and_says_why_there_is_none() {
 }
 
 #[test]
-fn two_marks_are_one_file_only_when_the_platform_can_tell() {
+fn two_marks_are_one_file_only_when_their_numbers_say_so() {
     let at = |device, inode| mark(numbered(device, inode));
     let same = |left: &Mark, right: &Mark| left.same_file(right);
     assert_eq!(
         same(&at(Some(7), Some(9)), &at(Some(7), Some(9))),
         Sameness::Same
     );
+    // Numbers that differ never say two files: a mount can renumber one
+    // file, or show it on another volume.
     assert_eq!(
         same(&at(Some(7), Some(9)), &at(Some(7), Some(10))),
-        Sameness::Different
+        Sameness::CannotTell
     );
     assert_eq!(
         same(&at(Some(7), Some(9)), &at(Some(8), Some(9))),
-        Sameness::Different
+        Sameness::CannotTell
     );
     // A zero inode is carried, not dropped: two of them prove nothing, and
-    // one beside a real number is another file.
+    // one beside a real number says nothing either.
     assert_eq!(
         same(&at(Some(7), Some(0)), &at(Some(7), Some(0))),
         Sameness::CannotTell
     );
     assert_eq!(
         same(&at(Some(7), Some(0)), &at(Some(7), Some(9))),
-        Sameness::Different
+        Sameness::CannotTell
     );
+    for (left, right) in [
+        (at(Some(7), Some(9)), at(Some(7), Some(10))),
+        (at(Some(7), Some(9)), at(Some(8), Some(9))),
+        (at(Some(7), Some(0)), at(Some(7), Some(9))),
+        (at(None, None), at(None, None)),
+    ] {
+        assert!(!left.still_marks(&right), "{left:?} {right:?}");
+    }
+    assert!(at(Some(7), Some(9)).still_marks(&at(Some(7), Some(9))));
     assert_eq!(same(&at(None, None), &at(None, None)), Sameness::CannotTell);
     assert_eq!(
         same(&at(Some(7), Some(9)), &at(None, None)),
@@ -109,15 +120,17 @@ fn two_marks_are_one_file_only_when_the_platform_can_tell() {
 }
 
 #[test]
-fn a_later_mark_says_what_differs() {
+fn a_later_mark_says_what_moved_and_never_which_file() {
     let base = numbered(Some(7), Some(9));
     let with = |change: fn(&mut RawStat)| {
         let mut stat = base;
         change(&mut stat);
         mark(base).compare(&mark(stat))
     };
-    assert_eq!(with(|_| {}), Drift::Same);
-    assert_eq!(with(|stat| stat.extra.inode = Some(10)), Drift::Replaced);
+    assert_eq!(with(|_| {}), Drift::Untouched);
+    // Another number is not another file: nothing about the file moved.
+    assert_eq!(with(|stat| stat.extra.inode = Some(10)), Drift::Untouched);
+    assert_eq!(with(|stat| stat.extra.device = Some(8)), Drift::Untouched);
     assert_eq!(with(|stat| stat.len = 6), Drift::Rewritten);
     assert_eq!(
         with(|stat| stat.modified = Some(std::time::UNIX_EPOCH)),
@@ -132,18 +145,16 @@ fn a_later_mark_says_what_differs() {
         Drift::Touched
     );
     assert_eq!(with(|stat| stat.extra.owner = Some(501)), Drift::Reowned);
-    assert_eq!(with(|stat| stat.links = Some(2)), Drift::Same);
-    // Where the platform cannot tell the files apart, equal facts are
-    // reported as only that.
+    assert_eq!(with(|stat| stat.links = Some(2)), Drift::Untouched);
     let unnumbered = mark(numbered(Some(7), Some(0)));
-    assert_eq!(unnumbered.compare(&unnumbered), Drift::SameFacts);
-    assert!(Drift::SameFacts.is_untouched() && Drift::Same.is_untouched());
+    assert_eq!(unnumbered.compare(&unnumbered), Drift::Untouched);
+    assert!(Drift::Untouched.is_untouched());
     assert!(Drift::Touched.is_unwritten() && !Drift::Touched.is_untouched());
     // A new owner is not a rewrite, and is still told from none.
     assert!(Drift::Reowned.is_unwritten() && !Drift::Reowned.is_untouched());
     assert!(Drift::Touched.is_unwritten_by_its_owner());
     assert!(!Drift::Reowned.is_unwritten_by_its_owner());
-    for unshown in [Drift::Rewritten, Drift::Replaced, Drift::CannotTell] {
+    for unshown in [Drift::Rewritten, Drift::CannotTell] {
         assert!(!unshown.is_unwritten() && !unshown.is_untouched());
     }
     // A mark of a volume alone says nothing about a file on it.
@@ -231,11 +242,11 @@ fn a_stored_mark_reads_back_as_the_same_mark() {
     assert!(marks[3].names_volume() && !marks[5].names_volume());
     assert_eq!(marks[6].to_stored(), "mark1:f:5:-:-:-:w42:105:-");
     // A Windows mark stored before file indexes were read carries none, so
-    // against a fresh read of the same file it cannot tell, and its facts
-    // still match.
+    // against a fresh read of the same file its numbers say nothing, and
+    // nothing about the file moved.
     assert_eq!(marks[2].same_file(&marks[6]), Sameness::CannotTell);
-    assert_eq!(marks[2].compare(&marks[6]), Drift::SameFacts);
-    assert!(marks[2].still_marks(&marks[6]));
+    assert_eq!(marks[2].compare(&marks[6]), Drift::Untouched);
+    assert!(!marks[2].still_marks(&marks[6]));
     for unread in [
         "",
         "mark1",
@@ -322,14 +333,14 @@ fn real_links_and_handles_are_recognised() {
     let alone = read(&first);
     std::fs::hard_link(&first, &second).unwrap();
     assert_eq!(alone.same_file(&read(&second)), Sameness::Same);
-    assert_eq!(alone.same_file(&read(&other)), Sameness::Different);
+    assert_eq!(alone.same_file(&read(&other)), Sameness::CannotTell);
     assert_eq!(alone.same_volume(&read(&other)), Sameness::Same);
 
     // An open handle's own metadata gives the mark the path gives.
     let handle = std::fs::File::open(&first).unwrap();
     let opened = Mark::of(&handle.metadata().unwrap());
-    assert_eq!(opened.compare(&read(&second)), Drift::Same);
-    assert_eq!(opened.compare(&read(&other)), Drift::Replaced);
+    assert_eq!(opened.same_file(&read(&second)), Sameness::Same);
+    assert_eq!(opened.compare(&read(&second)), Drift::Untouched);
     std::fs::write(&first, b"synthetic, rewritten").unwrap();
     assert_eq!(opened.compare(&read(&first)), Drift::Rewritten);
 }
@@ -353,15 +364,18 @@ fn windows_reads_a_volume_and_a_file_number_from_one_handle() {
     let disk = Disk::with_seams(Arc::new(SystemBackend), ManualClock::at(at(0)));
     let plain = |path: &Path| disk.fingerprint_blocking(path).unwrap();
     assert_eq!(plain(&first).same_file(&plain(&second)), Sameness::Same);
-    assert_eq!(plain(&first).same_file(&plain(&other)), Sameness::Different);
+    assert_eq!(
+        plain(&first).same_file(&plain(&other)),
+        Sameness::CannotTell
+    );
     assert_eq!(plain(&first).same_volume(&plain(&other)), Sameness::Same);
-    assert_eq!(plain(&first).compare(&plain(&first)), Drift::Same);
+    assert_eq!(plain(&first).compare(&plain(&first)), Drift::Untouched);
     assert!(plain(&first).has_other_names() && !plain(&other).has_other_names());
     assert!(plain(&first).to_stored().contains(":w"));
 
     let opened = Mark::of(&std::fs::File::open(&first).unwrap().metadata().unwrap());
     assert_eq!(opened.same_file(&plain(&first)), Sameness::CannotTell);
-    assert_eq!(opened.compare(&plain(&first)), Drift::SameFacts);
+    assert_eq!(opened.compare(&plain(&first)), Drift::Untouched);
 
     let volume = disk.landing_volume_blocking(&first).expect("volume");
     let missing = temp.path().join("not-created/third.mkv");
@@ -569,10 +583,10 @@ fn the_early_look_leaves_separate_files_to_the_set_aside() {
 }
 
 /// A Windows read carries its volume serial and, where the volume keeps
-/// it, its file index: two reads of one index are one file, another index
-/// is another file, and an index the volume does not keep tells nothing.
+/// it, its file index: two reads of one kept index on one volume are one
+/// file, and anything else tells nothing.
 #[test]
-fn a_windows_read_tells_files_apart_only_by_a_kept_index() {
+fn a_windows_read_is_one_file_only_by_a_kept_index() {
     let read = |serial, inode, unnumbered| {
         let mut stat = on_serial(numbered(None, Some(inode)), Some(serial));
         stat.extra.unnumbered = unnumbered;
@@ -584,11 +598,11 @@ fn a_windows_read_tells_files_apart_only_by_a_kept_index() {
     );
     assert_eq!(
         read(7, 11, false).same_file(&read(7, 12, false)),
-        Sameness::Different
+        Sameness::CannotTell
     );
     assert_eq!(
         read(7, 11, false).same_file(&read(8, 11, false)),
-        Sameness::Different
+        Sameness::CannotTell
     );
     assert_eq!(
         read(7, 11, true).same_file(&read(7, 11, true)),
@@ -607,14 +621,14 @@ fn a_windows_read_tells_files_apart_only_by_a_kept_index() {
     let unnamed = mark(on_serial(numbered(None, Some(11)), None));
     assert_eq!(unnamed.same_file(&read(7, 11, false)), Sameness::CannotTell);
     assert!(!unnamed.names_volume());
-    // Two volumes are two files before any number is looked at, kept or not.
+    // Two volumes are two volumes, and still never two files.
     assert_eq!(
-        read(7, 11, true).same_file(&read(8, 11, true)),
+        read(7, 11, true).same_volume(&read(8, 11, true)),
         Sameness::Different
     );
     assert_eq!(
         read(7, 11, true).same_file(&read(8, 11, false)),
-        Sameness::Different
+        Sameness::CannotTell
     );
 }
 

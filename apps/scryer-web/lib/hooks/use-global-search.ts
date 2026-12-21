@@ -42,6 +42,7 @@ import {
   QUALITY_PROFILE_INHERIT_VALUE,
   REQUEST_QUALITY_PROFILE_IDS_KEY,
   REQUIRED_AUDIO_LANGUAGES_KEY,
+  SERIES_MONITOR_SPECIALS_KEY,
 } from "@/lib/constants/settings";
 import {
   coerceProfileSetting,
@@ -73,6 +74,7 @@ export type MetadataCatalogMonitorType =
   | "FUTURE_EPISODES"
   | "MISSING_AND_FUTURE_EPISODES"
   | "ALL_EPISODES"
+  | "FIRST_SEASON"
   | "PILOT"
   | "ALL_SEASON_PILOTS"
   | "NONE"
@@ -117,6 +119,8 @@ export type CatalogAddFeedback = {
    * has to yank the page out from under someone adding several titles.
    */
   onViewInCatalog?: (titleId: string) => void;
+  /** The new title's page, kept with the notification for later. */
+  titlePath?: (titleId: string) => string;
 };
 
 export type MetadataCatalogRequestOptions = {
@@ -134,9 +138,14 @@ export type MetadataCatalogRequestOptions = {
   requestedPreferredAudioLanguages?: string[];
 };
 
-export type AnimeCatalogDefaults = {
-  /** Null until the instance's anime settings have been read. */
-  monitorSpecials: boolean | null;
+/** Each facet's "Monitor specials" setting, null until it has been read. */
+export type MonitorSpecialsByFacet = {
+  SERIES: boolean | null;
+  ANIME: boolean | null;
+};
+
+export type CatalogAddDefaults = {
+  monitorSpecials: MonitorSpecialsByFacet;
   interSeasonMovies: boolean;
 };
 
@@ -373,10 +382,17 @@ export interface UseGlobalSearchResult {
   resetGlobalSearch: () => void;
   catalogQualityProfileOptions: CatalogQualityProfileOption[];
   catalogConfigLoading: boolean;
+  /** True once the libraries for the current sign-in have loaded. */
+  catalogConfigLoaded: boolean;
+  /**
+   * True when the libraries for the current sign-in could not be loaded at
+   * all; a page waiting on `catalogConfigLoaded` goes on without them.
+   */
+  catalogConfigFailed: boolean;
   ensureCatalogConfigReady: (facet: Facet) => Promise<void>;
   isCatalogConfigReady: (facet: Facet) => boolean;
   resolveDefaultQualityProfileIdForFacet: (facet: Facet) => string;
-  animeCatalogDefaults: AnimeCatalogDefaults;
+  catalogAddDefaults: CatalogAddDefaults;
   addMetadataSearchResultToCatalog: (
     result: MetadataTvdbSearchItem,
     facet: Facet,
@@ -615,9 +631,9 @@ export function useGlobalSearch({
   const [globalQualityProfileId, setGlobalQualityProfileId] = useState<string>(
     QUALITY_PROFILE_INHERIT_VALUE,
   );
-  const [animeCatalogDefaults, setAnimeCatalogDefaults] =
-    useState<AnimeCatalogDefaults>({
-      monitorSpecials: null,
+  const [catalogAddDefaults, setCatalogAddDefaults] =
+    useState<CatalogAddDefaults>({
+      monitorSpecials: { SERIES: null, ANIME: null },
       interSeasonMovies: true,
     });
   const [categoryQualityProfileOverrides, setCategoryQualityProfileOverrides] =
@@ -647,6 +663,15 @@ export function useGlobalSearch({
   ] = useState<string | null>(null);
   const catalogConfigMatchesAuthorization =
     catalogConfigAuthorizationSignature === catalogAuthorizationSignature;
+  // The sign-in whose libraries last failed to load, so a stale failure never
+  // speaks for a newer sign-in.
+  const [
+    catalogConfigFailedAuthorizationSignature,
+    setCatalogConfigFailedAuthorizationSignature,
+  ] = useState<string | null>(null);
+  const catalogConfigFailed =
+    !catalogConfigMatchesAuthorization &&
+    catalogConfigFailedAuthorizationSignature === catalogAuthorizationSignature;
   const visibleLibrariesByFacet = catalogConfigMatchesAuthorization
     ? librariesByFacet
     : EMPTY_LIBRARIES_BY_FACET;
@@ -817,15 +842,21 @@ export function useGlobalSearch({
         );
 
         if (canManageTitle) {
-          const nextAnimeDefaults: AnimeCatalogDefaults = {
-            monitorSpecials: data.animeSettings?.monitorSpecials ?? false,
+          const nextAddDefaults: CatalogAddDefaults = {
+            monitorSpecials: {
+              SERIES: data.seriesSettings?.monitorSpecials ?? false,
+              ANIME: data.animeSettings?.monitorSpecials ?? false,
+            },
             interSeasonMovies: data.animeSettings?.interSeasonMovies ?? true,
           };
-          setAnimeCatalogDefaults((previous) =>
-            previous.monitorSpecials === nextAnimeDefaults.monitorSpecials &&
-            previous.interSeasonMovies === nextAnimeDefaults.interSeasonMovies
+          setCatalogAddDefaults((previous) =>
+            previous.monitorSpecials.SERIES ===
+              nextAddDefaults.monitorSpecials.SERIES &&
+            previous.monitorSpecials.ANIME ===
+              nextAddDefaults.monitorSpecials.ANIME &&
+            previous.interSeasonMovies === nextAddDefaults.interSeasonMovies
               ? previous
-              : nextAnimeDefaults,
+              : nextAddDefaults,
           );
 
           const nextRootFolders: Record<Facet, RootFolderOption[]> = {
@@ -899,6 +930,9 @@ export function useGlobalSearch({
           setCatalogConfigAuthorizationSignature(catalogAuthorizationSignature);
         } catch (fallbackError) {
           if (isCurrentRefresh()) {
+            setCatalogConfigFailedAuthorizationSignature(
+              catalogAuthorizationSignature,
+            );
             setGlobalStatus(
               fallbackError instanceof Error
                 ? fallbackError.message
@@ -986,6 +1020,7 @@ export function useGlobalSearch({
         ...FACET_REGISTRY.map((f) => f.rootFoldersKey),
         ...FACET_REGISTRY.map((f) => f.folderSettingKey),
         ANIME_MONITOR_SPECIALS_KEY,
+        SERIES_MONITOR_SPECIALS_KEY,
         ANIME_INTER_SEASON_MOVIES_KEY,
       ]),
     [],
@@ -1833,6 +1868,8 @@ export function useGlobalSearch({
             titleId && feedback?.onViewInCatalog
               ? () => feedback.onViewInCatalog?.(titleId)
               : undefined,
+          titlePath:
+            titleId && feedback?.titlePath ? feedback.titlePath(titleId) : null,
         });
         // Whatever view is mounted behind the search panel still shows the
         // pre-add catalog, and nothing navigates now, so tell it to reload.
@@ -1945,10 +1982,12 @@ export function useGlobalSearch({
     resetGlobalSearch,
     catalogQualityProfileOptions,
     catalogConfigLoading,
+    catalogConfigLoaded: catalogConfigMatchesAuthorization,
+    catalogConfigFailed,
     ensureCatalogConfigReady,
     isCatalogConfigReady,
     resolveDefaultQualityProfileIdForFacet,
-    animeCatalogDefaults,
+    catalogAddDefaults,
     addMetadataSearchResultToCatalog,
     requestMetadataSearchResult,
     isMetadataSearchResultInCatalog,

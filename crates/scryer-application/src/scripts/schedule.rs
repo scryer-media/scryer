@@ -407,7 +407,7 @@ fn weekday_abbreviation(day: ScheduleWeekday) -> &'static str {
     }
 }
 
-fn to_chrono_weekday(day: ScheduleWeekday) -> Weekday {
+pub(crate) fn to_chrono_weekday(day: ScheduleWeekday) -> Weekday {
     match day {
         ScheduleWeekday::Monday => Weekday::Mon,
         ScheduleWeekday::Tuesday => Weekday::Tue,

@@ -32,15 +32,32 @@ export const SCORING_RULE_BUILDER_BASE: RuleBuilderBaseSchema = {
   helperRule: "rule_applies",
   contract: scoringContract as RuleBuilderContract,
   conditionSources: [
-    { section: "input.release", label: "path" },
+    {
+      section: "input.release",
+      label: "path",
+      fields: {
+        languages_audio: { options: "audioLanguageCodes" },
+        indexer_languages: { options: "audioLanguageCodes" },
+      },
+    },
     { section: "input.release.stereoscopy", label: "path" },
     {
       section: "input.profile",
       label: "path",
-      fields: { id: { options: "qualityProfileIds" } },
+      fields: {
+        id: { options: "qualityProfileIds" },
+        required_audio_languages: { options: "audioLanguageCodes" },
+      },
     },
     { section: "input.profile.scoring_overrides", label: "path" },
-    { section: "input.context", label: "path" },
+    {
+      section: "input.context",
+      label: "path",
+      fields: {
+        original_language: { options: "audioLanguageCodes" },
+        inferred_original_audio_language: { options: "audioLanguageCodes" },
+      },
+    },
     { section: "input.builtin_score", label: "path" },
     { section: "input.file", label: "path" },
   ],

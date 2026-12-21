@@ -11,6 +11,7 @@ import type {
   ScoringRulesSection,
   SettingsSection,
   SystemSection,
+  TranscodingSection,
   ViewId,
   WantedSection,
 } from "@/components/root/types";
@@ -41,6 +42,10 @@ export const SETTINGS_SECTION_PATH: Record<SettingsSection, string> = {
   notifications: "notifications",
   "post-processing": "post-processing",
   subtitles: "subtitles",
+  transcoding: "transcoding",
+  posterOverlays: "overlays",
+  posterOverlayCollections: "overlay-collections",
+  posterOverlaySync: "overlay-sync",
 };
 
 const AUTOMATION_SETTINGS_SECTION_PATH: Partial<
@@ -48,6 +53,7 @@ const AUTOMATION_SETTINGS_SECTION_PATH: Partial<
 > = {
   subtitles: "subtitles",
   "post-processing": "post-processing",
+  transcoding: "transcoding",
 };
 
 /// Panes of the Rules page. Scoring, lifecycle and request rules all hang off
@@ -128,20 +134,12 @@ const REQUEST_RULES_SECTION_BY_SEGMENT: Record<string, RequestRulesSection> = {
   decisions: "decisions",
 };
 
-/// Which kinds of rule the Rules page offers, in rail order. Lifecycle and
-/// request rules are in beta and badged as such, but no longer wait behind the
-/// experimental-features switch.
+/// Which kinds of rule the Rules page offers, in rail order.
 export const RULES_SECTIONS: readonly RulesSection[] = [
   "scoring",
   "request",
   "lifecycle",
 ];
-
-/// Rule kinds still in beta. The rail badges these.
-export const BETA_RULES_SECTIONS: ReadonlySet<RulesSection> = new Set([
-  "lifecycle",
-  "request",
-]);
 
 /// The `rules` settings section is the Scoring pane, `lifecycleRules` the
 /// Lifecycle pane and `requestRules` the Request pane. Which `SettingsSection`
@@ -391,6 +389,40 @@ export function indexerSettingsTabFromPath(
 /// Which panes the Indexers page offers on this instance.
 ///
 /// Indexer search stays available; client management requires the instance opt-in.
+/// Panes of the Transcoding page. Settings is the default pane and has no
+/// segment of its own, so `/automation/transcoding` opens it.
+export const TRANSCODING_SECTION_PATH: Record<TranscodingSection, string> = {
+  settings: "",
+  profiles: "profiles",
+};
+
+const TRANSCODING_SECTION_BY_SEGMENT: Record<string, TranscodingSection> = {
+  profiles: "profiles",
+};
+
+export function buildTranscodingPath(section: TranscodingSection): string {
+  const segment = TRANSCODING_SECTION_PATH[section];
+  return segment
+    ? `/automation/transcoding/${segment}`
+    : "/automation/transcoding";
+}
+
+export function transcodingSectionFromPath(
+  pathname: string,
+): TranscodingSection {
+  const segments = pathname.split("/").filter(Boolean);
+  const at = segments.findIndex(
+    (segment) => segment.toLowerCase() === "transcoding",
+  );
+  if (at < 0) {
+    return "settings";
+  }
+  return (
+    TRANSCODING_SECTION_BY_SEGMENT[segments[at + 1]?.toLowerCase() ?? ""] ??
+    "settings"
+  );
+}
+
 export const INDEXER_SETTINGS_TABS: readonly IndexerSettingsTab[] = [
   "indexers",
   "search",
@@ -410,8 +442,10 @@ export const CONTENT_SECTION_PATH: Record<ContentSettingsSection, string> = {
 
 export const WANTED_SECTION_PATH: Record<WantedSection, string> = {
   wanted: "items",
+  waiting: "waiting",
   cutoff: "cutoff-unmet",
   pending: "pending",
+  subtitles: "subtitles",
 };
 
 export const ACTIVITY_SECTION_PATH: Record<ActivitySection, string> = {
@@ -419,6 +453,22 @@ export const ACTIVITY_SECTION_PATH: Record<ActivitySection, string> = {
   import: "import",
   history: "history",
 };
+
+/** Query parameters that open one history row: its title and its event. */
+export const HISTORY_ROW_TITLE_PARAM = "title";
+export const HISTORY_ROW_EVENT_PARAM = "event";
+
+/**
+ * The activity history page filtered to one title with one row opened, as a
+ * notification about that event links to it.
+ */
+export function activityHistoryRowPath(titleId: string, eventId: string) {
+  const params = new URLSearchParams({
+    [HISTORY_ROW_TITLE_PARAM]: titleId,
+    [HISTORY_ROW_EVENT_PARAM]: eventId,
+  });
+  return `/activity/${ACTIVITY_SECTION_PATH.history}?${params.toString()}`;
+}
 
 export const LOGS_SECTION_PATH: Record<LogsSection, string> = {
   logs: "logs",
@@ -537,6 +587,33 @@ export function buildOverviewDetailPath(
   return `/${view}/${encodeURIComponent(normalizedLibrarySlug)}/${encodeURIComponent(normalizedTitleSlug)}`;
 }
 
+/**
+ * The link that opens a title's page: its slug route when the library slug is
+ * known, otherwise the facet page with the title's id.
+ */
+export function overviewTitlePath(
+  view: ViewId,
+  target: {
+    id: string;
+    slug?: string | null;
+    librarySlug?: string | null;
+  },
+  episodeId?: string | null,
+) {
+  const slug = target.slug?.trim() || null;
+  const librarySlug = target.librarySlug?.trim() || null;
+  const path = buildOverviewDetailPath(view, librarySlug, slug);
+  const params = new URLSearchParams();
+  if (!(slug && librarySlug)) {
+    params.set("id", target.id.trim());
+  }
+  if (episodeId) {
+    params.set("episodeId", episodeId);
+  }
+  const query = params.toString();
+  return query ? `${path}?${query}` : path;
+}
+
 export function isLocaleSupported(code: string): code is LocaleCode {
   return AVAILABLE_LANGUAGES.some((language) => language.code === code);
 }
@@ -579,6 +656,7 @@ const AUTOMATION_SETTINGS_BY_SEGMENT: Record<string, SettingsSection> = {
   subtitles: "subtitles",
   "post-processing": "post-processing",
   "post-procesing": "post-processing",
+  transcoding: "transcoding",
 };
 
 /// Segments that named the maintenance rules page, from before lifecycle
@@ -624,6 +702,10 @@ const LOCAL_SETTINGS_BY_SEGMENT: Record<string, SettingsSection> = {
   "title-tags": "titleTags",
   titletags: "titleTags",
   plugins: "plugins",
+  overlays: "posterOverlays",
+  "poster-overlays": "posterOverlays",
+  "overlay-collections": "posterOverlayCollections",
+  "overlay-sync": "posterOverlaySync",
   scripts: "scripts",
 };
 const SYSTEM_SETTINGS_BY_SEGMENT: Record<string, SettingsSection> = {
@@ -635,9 +717,11 @@ const WANTED_SECTION_BY_SEGMENT: Record<string, WantedSection> = {
   items: "wanted",
   "wanted-items": "wanted",
   wanted: "wanted",
+  waiting: "waiting",
   "cutoff-unmet": "cutoff",
   cutoff: "cutoff",
   pending: "pending",
+  subtitles: "subtitles",
 };
 
 function parsedRoute(
@@ -1046,6 +1130,21 @@ export function resolveAppRoute(
     }
 
     const settingsSection = AUTOMATION_SETTINGS_BY_SEGMENT[section];
+    // The Transcoding page carries its profiles pane as a third segment.
+    if (settingsSection === "transcoding" && rawSegments.length === 3) {
+      const pane = TRANSCODING_SECTION_BY_SEGMENT[normalizedSegments[2] ?? ""];
+      if (!pane) {
+        return { kind: "not-found" };
+      }
+      return canonicalOrRedirect(
+        currentPath,
+        parsedRoute(buildTranscodingPath(pane), "settings", {
+          settingsSection,
+        }),
+        search,
+        hash,
+      );
+    }
     if (!settingsSection || rawSegments.length !== 2) {
       return { kind: "not-found" };
     }
@@ -1274,4 +1373,20 @@ export function readEnableFormLoginIntent(state: unknown): boolean {
     state !== null &&
     (state as { enableFormLogin?: unknown }).enableFormLogin === true
   );
+}
+
+/// The query parameter that names one item a list page opens on arrival: the
+/// Quality Profiles page opens that profile's editor, the lifecycle rules
+/// list that rule's editor. An id the page does not hold leaves the list as
+/// it is.
+export const OPEN_ITEM_PARAM = "open";
+
+/// Address of the Quality Profiles page with one profile's editor open.
+export function qualityProfilePath(id: string): string {
+  return `${buildViewPath("settings", "qualityProfiles")}?${OPEN_ITEM_PARAM}=${encodeURIComponent(id)}`;
+}
+
+/// Address of the lifecycle rules list with one rule's editor open.
+export function lifecycleRulePath(id: string): string {
+  return `${buildRulesPath("lifecycle")}?${OPEN_ITEM_PARAM}=${encodeURIComponent(id)}`;
 }

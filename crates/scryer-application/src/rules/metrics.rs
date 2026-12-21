@@ -102,6 +102,7 @@ mod tests {
     use super::*;
     use metrics::with_local_recorder;
     use metrics_util::debugging::{DebugValue, DebuggingRecorder};
+    use std::assert_matches;
     use std::time::Duration;
 
     #[test]
@@ -176,7 +177,7 @@ mod tests {
                 .labels()
                 .any(|label| label.key() == "rule_set_id" && label.value() == "preview")
         );
-        assert!(matches!(&preview[0].3, DebugValue::Histogram(values) if values.len() == 2));
+        assert_matches!(&preview[0].3, DebugValue::Histogram(values) if values.len() == 2);
     }
 
     #[test]

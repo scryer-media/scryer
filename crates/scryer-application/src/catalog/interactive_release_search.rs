@@ -1,15 +1,15 @@
 //! In-memory interactive release-search jobs (hotfix 0.17.1).
 //!
-//! Deliberate deviation from the acquisition-job pattern: no `JobRunRecord`/`JobRunTracker`/`JobKey`.
-//! Those persist job history forever, enforce single-flight per key, and gate
-//! poll/cancel on `ManageSystemSettings` — all wrong for ephemeral, concurrent,
-//! per-user searches carrying heavy result payloads. Jobs here live in an
-//! owner-scoped in-memory registry with TTL eviction; results stream into the
-//! snapshot as each indexer completes so one slow or broken indexer no longer
-//! blanks or delays the whole interactive search.
+//! The searches themselves live in an owner-scoped in-memory registry with
+//! TTL eviction, not in the job-run store: they are concurrent, per user, and
+//! carry heavy result payloads. Results stream into the snapshot as each
+//! indexer completes so one slow or broken indexer no longer blanks or delays
+//! the whole interactive search. Each search is also recorded as a job run
+//! beside it (see `job_run`), which never holds the search up.
 
 use super::*;
 
+mod job_run;
 pub(crate) mod memory;
 mod raw;
 pub(crate) mod scope_filter;
@@ -349,6 +349,9 @@ pub struct InteractiveReleaseSearchRequest {
     pub indexer_ids: Option<Vec<String>>,
     /// Newznab categories a query subject sends; none when omitted.
     pub categories: Option<Vec<String>>,
+    /// The added quality profile a title search is scored for. None searches
+    /// for the title's main profile; ignored by a query search.
+    pub profile_slot: Option<String>,
 }
 
 /// What an unlinked grab reports back: the download the client accepted,
@@ -387,6 +390,9 @@ pub(crate) struct InteractiveReleaseSearchJobEntry {
     pub(crate) snapshot: InteractiveReleaseSearchSnapshot,
     pub(crate) principal: SearchPrincipal,
     pub(crate) scope_key: String,
+    /// The quality profile the search was scored for; the main one for a
+    /// query search. A candidate token is minted only for this profile.
+    pub(crate) profile_slot: scryer_domain::ProfileSlot,
     pub(crate) cancel: CancellationToken,
     pub(crate) raw: Option<Arc<raw::RawSearchGeneration>>,
     raw_page_request: u64,
@@ -441,13 +447,25 @@ fn interactive_release_search_scope_key(request: &InteractiveReleaseSearchReques
     indexer_ids.dedup();
     match request.query.as_deref() {
         Some(query) => format!("q|{}|{}", query.trim(), indexer_ids.join(",")),
-        None => format!(
-            "{}|{}|{}|{}",
-            request.title_id.as_deref().unwrap_or("-"),
-            request.series_movie_link_id.as_deref().unwrap_or("-"),
-            request.season.as_deref().unwrap_or("-"),
-            request.episode.as_deref().unwrap_or("-"),
-        ),
+        None => {
+            let base = format!(
+                "{}|{}|{}|{}",
+                request.title_id.as_deref().unwrap_or("-"),
+                request.series_movie_link_id.as_deref().unwrap_or("-"),
+                request.season.as_deref().unwrap_or("-"),
+                request.episode.as_deref().unwrap_or("-"),
+            );
+            // A search for an added profile is its own subject; the main
+            // profile keeps the key it always had.
+            match request
+                .profile_slot
+                .as_deref()
+                .filter(|key| !key.is_empty())
+            {
+                Some(key) => format!("{base}|{key}"),
+                None => base,
+            }
+        }
     }
 }
 
@@ -523,7 +541,7 @@ impl AppUseCase {
                     scryer_domain::LibraryPermission::ManageTitles,
                 )
                 .await?;
-                let (title_for_search, subject, preserve_subject_scope) = self
+                let (title_for_search, mut subject, preserve_subject_scope) = self
                     .resolve_interactive_search_title_subject(
                         &title,
                         request.series_movie_link_id.as_deref(),
@@ -531,6 +549,22 @@ impl AppUseCase {
                         request.episode.as_deref(),
                     )
                     .await?;
+                if let Some(key) = request
+                    .profile_slot
+                    .as_deref()
+                    .filter(|key| !key.is_empty())
+                {
+                    let profile_slot =
+                        scryer_domain::ProfileSlot::parse_added(key).ok_or_else(|| {
+                            AppError::validation_refused(
+                                crate::error_reasons::profile_slots::UNKNOWN_KEY,
+                                "This title has no such added quality profile.",
+                            )
+                        })?;
+                    self.ensure_title_profile_slot_exists(&title, &profile_slot)
+                        .await?;
+                    subject.profile_slot = profile_slot;
+                }
 
                 let lookup = QualityProfileLookup {
                     title_tags: &subject.title_tags,
@@ -627,6 +661,10 @@ impl AppUseCase {
         // routing-disabled indexers are omitted. Backoff is reported by the
         // search client.
         let is_query = matches!(subject, InteractiveReleaseSearchSubject::Query { .. });
+        let job_profile_slot = match &subject {
+            InteractiveReleaseSearchSubject::Title { subject, .. } => subject.profile_slot.clone(),
+            InteractiveReleaseSearchSubject::Query { .. } => scryer_domain::ProfileSlot::main(),
+        };
         let now = self.runtime.environment.now();
         let mut indexer_views = Vec::new();
         let mut dispatch = Vec::new();
@@ -778,7 +816,10 @@ impl AppUseCase {
                     .map(|view| {
                         view.indexer_id.capacity()
                             + view.name.capacity()
-                            + view.failure_reason.as_ref().map_or(0, String::capacity)
+                            + view
+                                .failure_reason
+                                .as_ref()
+                                .map_or_default(String::capacity)
                     })
                     .sum::<usize>();
             Some(
@@ -842,6 +883,7 @@ impl AppUseCase {
                         user_id: actor.id.clone(),
                     },
                     scope_key,
+                    profile_slot: job_profile_slot,
                     cancel: cancel.clone(),
                     raw: raw.clone(),
                     raw_page_request: 0,
@@ -851,6 +893,15 @@ impl AppUseCase {
             );
         }
 
+        // The run is recorded on its own task; the search never waits on it.
+        let (search_ended, search_ended_rx) = tokio::sync::oneshot::channel::<()>();
+        self.record_interactive_search_run(job_run::InteractiveSearchRunStart {
+            search_id: job_id.clone(),
+            owner_user_id: actor.id.clone(),
+            title_id: request.title_id.clone(),
+            search_ended: search_ended_rx,
+        });
+
         if let Some(raw) = raw {
             let page_size = request.aggregate_page_size.unwrap_or(100).clamp(1, 100) as usize;
             let app = self.clone();
@@ -858,6 +909,7 @@ impl AppUseCase {
             // and replace key, until this page task writes its outcome.
             self.restore_coordinator().spawn_task(async move {
                 app.run_raw_search_page(job_id, raw, 0, page_size, 0).await;
+                let _ = search_ended.send(());
             });
             return Ok(snapshot);
         }
@@ -879,7 +931,7 @@ impl AppUseCase {
                 ..
             } => (
                 Some(title_for_search.id.clone()),
-                subject.queries.first().map(String::as_str).unwrap_or(""),
+                subject.queries.first().map_or_default(String::as_str),
                 subject.category.as_str(),
             ),
             InteractiveReleaseSearchSubject::Query { query, .. } => (None, query.as_str(), "raw"),
@@ -925,6 +977,7 @@ impl AppUseCase {
         self.restore_coordinator().spawn_task(
             async move {
                 app.run_interactive_release_search_job(context).await;
+                let _ = search_ended.send(());
             }
             .instrument(log_span),
         );
@@ -1170,6 +1223,17 @@ impl AppUseCase {
         actor: &User,
         id: &str,
     ) -> AppResult<bool> {
+        Ok(self
+            .cancel_owned_interactive_release_search(&actor.id, id)
+            .await)
+    }
+
+    /// Cancel `owner_user_id`'s search `id`, as its owner's cancel does.
+    pub(crate) async fn cancel_owned_interactive_release_search(
+        &self,
+        owner_user_id: &str,
+        id: &str,
+    ) -> bool {
         let now = self.runtime.environment.now();
         let token = {
             let mut registry = self
@@ -1180,21 +1244,21 @@ impl AppUseCase {
                 .await;
             evict_stale_entries(&mut registry, now);
             let Some(entry) = registry.get_mut(id) else {
-                return Ok(false);
+                return false;
             };
-            if !entry.principal.is_user(&actor.id)
+            if !entry.principal.is_user(owner_user_id)
                 || entry.cancel.is_cancelled()
                 || (entry.raw.is_none()
                     && entry.snapshot.state != InteractiveReleaseSearchState::Running)
             {
-                return Ok(false);
+                return false;
             }
             entry.snapshot.state = InteractiveReleaseSearchState::Cancelled;
             entry.snapshot.completed_at = Some(now);
             entry.cancel.clone()
         };
         token.cancel();
-        Ok(true)
+        true
     }
 
     async fn run_interactive_release_search_job(
@@ -1697,10 +1761,44 @@ impl AppUseCase {
         season: Option<String>,
         episode: Option<String>,
     ) -> AppResult<IndexerSearchResult> {
+        self.issue_interactive_release_candidate_token_for_profile(
+            actor,
+            search_id,
+            download_url,
+            title_id,
+            season,
+            episode,
+            &scryer_domain::ProfileSlot::main(),
+        )
+        .await
+    }
+
+    /// [`Self::issue_interactive_release_candidate_token`] for one of the
+    /// title's quality profiles: the release is judged and its token minted
+    /// for that profile, so a grab of it lands there.
+    #[allow(clippy::too_many_arguments)]
+    pub async fn issue_interactive_release_candidate_token_for_profile(
+        &self,
+        actor: &User,
+        search_id: &str,
+        download_url: &str,
+        title_id: &str,
+        season: Option<String>,
+        episode: Option<String>,
+        profile_slot: &scryer_domain::ProfileSlot,
+    ) -> AppResult<IndexerSearchResult> {
         validate_interactive_search_subject_shape(None, season.as_deref(), episode.as_deref())?;
-        let mut result = self
-            .find_interactive_search_result(actor, search_id, download_url)
+        let (mut result, search_profile_slot) = self
+            .find_interactive_search_result_with_profile(actor, search_id, download_url)
             .await?;
+        // A release is judged for the profile its search was scored for; a
+        // token for another profile would grab what that profile never saw.
+        if &search_profile_slot != profile_slot {
+            return Err(AppError::validation_refused(
+                crate::error_reasons::profile_slots::KEY_MISMATCH,
+                "That release was found for another quality profile of this title.",
+            ));
+        }
 
         let title = self
             .services
@@ -1720,7 +1818,7 @@ impl AppUseCase {
             scryer_domain::LibraryPermission::ManageTitles,
         )
         .await?;
-        let (title_for_search, subject, preserve_subject_scope) = self
+        let (title_for_search, mut subject, preserve_subject_scope) = self
             .resolve_interactive_search_title_subject(
                 &title,
                 None,
@@ -1728,6 +1826,9 @@ impl AppUseCase {
                 episode.as_deref(),
             )
             .await?;
+        self.ensure_title_profile_slot_exists(&title, profile_slot)
+            .await?;
+        subject.profile_slot = profile_slot.clone();
         self.attach_candidate_tokens(
             actor,
             &title_for_search,
@@ -1936,6 +2037,7 @@ impl AppUseCase {
                     download_id: Some(submission.download_client_item_id.clone()),
                     episode_ids: Vec::new(),
                     release_facts: Some(release_facts),
+                    profile_slot: scryer_domain::ProfileSlot::main(),
                 }),
             ))
             .await?;
@@ -2052,6 +2154,7 @@ impl AppUseCase {
             release_listing_json: ReleaseListingSnapshot::capture_json_from_search_result(
                 &result, now,
             ),
+            profile_slot: scryer_domain::ProfileSlot::main(),
         };
         let wire_id = download_id.to_wire();
         let identity = crate::download_identity::accepted_download_submission_identity(
@@ -2129,6 +2232,7 @@ impl AppUseCase {
                 download_id: Some(grab.job_id.clone()),
                 episode_ids: Vec::new(),
                 release_facts: Some(release_facts),
+                profile_slot: scryer_domain::ProfileSlot::main(),
             }),
         ))
         .await?;
@@ -2306,6 +2410,7 @@ impl AppUseCase {
                         download_id: None,
                         episode_ids: Vec::new(),
                         release_facts: Some(artifact.release_facts),
+                        profile_slot: scryer_domain::ProfileSlot::main(),
                     }),
                 )
             })
@@ -2352,6 +2457,19 @@ impl AppUseCase {
         search_id: &str,
         download_url: &str,
     ) -> AppResult<IndexerSearchResult> {
+        self.find_interactive_search_result_with_profile(actor, search_id, download_url)
+            .await
+            .map(|(result, _)| result)
+    }
+
+    /// [`Self::find_interactive_search_result`] together with the quality
+    /// profile the search was scored for.
+    async fn find_interactive_search_result_with_profile(
+        &self,
+        actor: &User,
+        search_id: &str,
+        download_url: &str,
+    ) -> AppResult<(IndexerSearchResult, scryer_domain::ProfileSlot)> {
         let mut registry = self
             .runtime
             .acquisition
@@ -2388,7 +2506,7 @@ impl AppUseCase {
         if result.parsed_release_metadata.is_none() {
             result.parsed_release_metadata = Some(crate::parse_release_metadata(&result.title));
         }
-        Ok(result)
+        Ok((result, entry.profile_slot.clone()))
     }
 
     /// Resolve the title-subject search target for `(series_movie_link_id,
@@ -2484,7 +2602,7 @@ fn prefix_app_error(error: AppError, release_title: &str) -> AppError {
     }
     let reason = error.validation_reason();
     let rendered = error.to_string();
-    let detail = rendered.strip_prefix("validation: ").unwrap_or(&rendered);
+    let detail = rendered.trim_prefix("validation: ");
     let message = format!("{release_title}: {detail}");
     match reason {
         Some(reason) => AppError::validation_refused(reason, message),
@@ -2672,6 +2790,7 @@ fn validate_interactive_search_subject_shape(
 #[cfg(test)]
 mod subject_shape_tests {
     use super::*;
+    use std::assert_matches;
 
     #[test]
     fn a_season_alone_is_a_whole_season_subject() {
@@ -2686,13 +2805,11 @@ mod subject_shape_tests {
     fn an_episode_without_a_season_is_rejected() {
         let error = validate_interactive_search_subject_shape(None, None, Some("5"))
             .expect_err("episode without season");
-        assert!(
-            matches!(
-                error,
-                AppError::Validation(_)
-                    | AppError::ValidationRefused { .. }
-                    | AppError::ValidationRefusedWithCount { .. }
-            ),
+        assert_matches!(
+            error,
+            AppError::Validation(_)
+                | AppError::ValidationRefused { .. }
+                | AppError::ValidationRefusedWithCount { .. },
             "{error:?}"
         );
     }
@@ -2702,13 +2819,11 @@ mod subject_shape_tests {
         for (season, episode) in [(Some("1"), None), (Some("1"), Some("2")), (None, Some("2"))] {
             let error = validate_interactive_search_subject_shape(Some("link-1"), season, episode)
                 .expect_err("series movie with season or episode");
-            assert!(
-                matches!(
-                    error,
-                    AppError::Validation(_)
-                        | AppError::ValidationRefused { .. }
-                        | AppError::ValidationRefusedWithCount { .. }
-                ),
+            assert_matches!(
+                error,
+                AppError::Validation(_)
+                    | AppError::ValidationRefused { .. }
+                    | AppError::ValidationRefusedWithCount { .. },
                 "{error:?}"
             );
         }

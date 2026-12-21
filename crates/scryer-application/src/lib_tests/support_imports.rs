@@ -5,6 +5,11 @@ use super::*;
 #[derive(Default)]
 pub(super) struct MockUserRepo {
     pub(super) store: Arc<Mutex<Vec<User>>>,
+    /// Each user's own permission set, as the access store keeps it.
+    pub(super) permission_sets: Arc<Mutex<HashMap<String, scryer_domain::PermissionSet>>>,
+    /// How many times each user's permissions were read: one per
+    /// authorization load.
+    pub(super) permission_reads: Arc<std::sync::Mutex<HashMap<String, usize>>>,
     pub(super) auth_session_versions: Arc<Mutex<HashMap<String, String>>>,
     pub(super) get_by_id_calls: Arc<AtomicUsize>,
     pub(super) list_all_calls: Arc<AtomicUsize>,
@@ -41,9 +46,6 @@ pub(super) struct CopyingFileImporter;
 pub(super) fn test_import_source_snapshot(
     path: &Path,
 ) -> AppResult<scryer_domain::ImportSourceSnapshot> {
-    #[cfg(unix)]
-    use std::os::unix::fs::MetadataExt as _;
-
     let metadata = std::fs::metadata(path).map_err(|err| {
         AppError::Repository(format!(
             "failed to stat import source {}: {err}",
@@ -62,10 +64,11 @@ pub(super) fn test_import_source_snapshot(
             file: scryer_domain::ImportFileIdentity {
                 len: metadata.len(),
                 modified: metadata.modified().ok(),
+                // File numbers are never compared; the importer writes zero.
                 #[cfg(unix)]
-                dev: metadata.dev(),
+                dev: 0,
                 #[cfg(unix)]
-                ino: metadata.ino(),
+                ino: 0,
             },
             kind: scryer_domain::ImportSourceIdentityKind::Regular,
         },
@@ -93,14 +96,83 @@ impl FileImporter for CopyingFileImporter {
         mode: scryer_domain::ImportMode,
         expected_source: Option<&scryer_domain::ImportSourceSnapshot>,
     ) -> AppResult<scryer_domain::ImportFileResult> {
+        let actual = test_import_source_snapshot(source)?;
         if let Some(expected_source) = expected_source {
-            let actual = test_import_source_snapshot(source)?;
-            if &actual != expected_source {
+            // As the importer: the source must still be of the gate's kind
+            // and hold the gate's content sample. Its length, times and
+            // numbers do not decide.
+            let same_source = actual.identity.kind == expected_source.identity.kind
+                && actual.proof == expected_source.proof;
+            if !same_source {
                 return Err(AppError::Repository(format!(
                     "import source changed after validation: {}",
                     source.display()
                 )));
             }
+        }
+
+        // As the real importer: a file already at the destination is adopted
+        // when it holds the source's content and refused, both kept, when it
+        // does not. A kept source's adopted pair leaves open whether the two
+        // names are one file, for the download's cleanup to settle; a move
+        // adopts with the source's removal guarded by the adopted mark.
+        if let Ok(existing) = std::fs::read(dest) {
+            let source_bytes = std::fs::read(source).map_err(|err| {
+                AppError::Repository(format!(
+                    "failed to read import source {}: {err}",
+                    source.display()
+                ))
+            })?;
+            if existing != source_bytes {
+                return Err(AppError::ManualReconciliationRefused {
+                    message: format!(
+                        "import destination appeared with different content: {}",
+                        dest.display()
+                    ),
+                    reason: crate::error_reasons::import::DESTINATION_CONTENT_DIFFERS,
+                    facts: Vec::new(),
+                });
+            }
+            let moving = mode == scryer_domain::ImportMode::Move;
+            let source_cleanup = if moving {
+                let adopted = crate::disk::Disk::process()
+                    .fingerprint_blocking(dest)
+                    .map_err(|_| {
+                        AppError::Repository(format!(
+                            "failed to read import destination {}",
+                            dest.display()
+                        ))
+                    })?;
+                Some(scryer_domain::ImportSourceCleanupGuard {
+                    source_path: source.to_path_buf(),
+                    dest_path: dest.to_path_buf(),
+                    size_bytes: existing.len() as u64,
+                    source_identity: actual.identity.clone(),
+                    source_proof: None,
+                    dest_proof: None,
+                    depth: Some(scryer_domain::VerificationDepth::Quick),
+                    adopted_destination_mark: Some(adopted.to_stored()),
+                })
+            } else {
+                None
+            };
+            return Ok(scryer_domain::ImportFileResult {
+                strategy: if moving {
+                    scryer_domain::ImportStrategy::Move
+                } else {
+                    scryer_domain::ImportStrategy::Copy
+                },
+                source_path: source.to_path_buf(),
+                dest_path: dest.to_path_buf(),
+                size_bytes: existing.len() as u64,
+                destination_disposition:
+                    scryer_domain::ImportDestinationDisposition::AlreadyPresent,
+                source_disposition: scryer_domain::ImportSourceDisposition::Retained,
+                source_cleanup,
+                verification: None,
+                library_file_unsettled: !moving,
+                link_fallback: None,
+            });
         }
 
         if let Some(parent) = dest.parent() {
@@ -138,9 +210,7 @@ impl FileImporter for CopyingFileImporter {
                 scryer_domain::ImportStrategy::Move
             }
         };
-        let size_bytes = std::fs::metadata(dest)
-            .map(|metadata| metadata.len())
-            .unwrap_or(0);
+        let size_bytes = std::fs::metadata(dest).map_or_default(|metadata| metadata.len());
 
         Ok(scryer_domain::ImportFileResult {
             strategy,
@@ -202,9 +272,7 @@ impl FileImporter for ProgressReportingFileImporter {
         progress: Option<crate::ImportFileTransferProgressSender>,
         _permissions: &crate::ImportFilePermissions,
     ) -> AppResult<scryer_domain::ImportFileResult> {
-        let total_bytes = std::fs::metadata(source)
-            .map(|metadata| metadata.len())
-            .unwrap_or(0);
+        let total_bytes = std::fs::metadata(source).map_or_default(|metadata| metadata.len());
         if let Some(progress) = progress.as_ref() {
             for (phase, bytes) in [
                 (scryer_domain::ImportTransferPhase::Copying, 0),
@@ -234,6 +302,8 @@ impl FileImporter for ProgressReportingFileImporter {
 pub(crate) struct MockMediaFileRepo {
     pub(super) score_evaluations: Arc<Mutex<HashMap<String, crate::FileScoreEvaluation>>>,
     pub(super) store: Arc<Mutex<Vec<TitleMediaFile>>>,
+    /// The volume each file was last seen alive on, by file id.
+    pub(super) link_volumes: Arc<Mutex<HashMap<String, String>>>,
     /// Titles in a library with the full-hash backfill off: the SQL queue
     /// joins them out, so the double leaves them out too.
     pub(super) full_hash_off_title_ids: Arc<Mutex<std::collections::HashSet<String>>>,
@@ -288,6 +358,11 @@ pub(crate) struct MockMediaFileRepo {
     pub(super) grouped_path_write_error: Arc<Mutex<Option<String>>>,
     /// How many grouped path writes were attempted.
     pub(super) grouped_path_writes: Arc<std::sync::atomic::AtomicUsize>,
+    /// Each placed transcode's record, by file id, as its source row keeps it.
+    pub(super) transcode_records:
+        Arc<Mutex<HashMap<String, crate::transcoding::record::TranscodeRecord>>>,
+    /// Stands in for a store failure while recording what a file was made from.
+    pub(super) record_media_file_source_error: Arc<Mutex<Option<String>>>,
 }
 
 impl MockMediaFileRepo {
@@ -368,6 +443,7 @@ fn mock_media_file(id: String, input: &InsertMediaFileInput) -> TitleMediaFile {
         episode_id: None,
         series_movie_link_ids: Vec::new(),
         role: input.role,
+        profile_slot: input.profile_slot.clone(),
         file_path: input.file_path.clone(),
         size_bytes: input.size_bytes,
         announced_size_bytes: input.announced_size_bytes,
@@ -417,12 +493,32 @@ fn mock_media_file(id: String, input: &InsertMediaFileInput) -> TitleMediaFile {
         release_hash: input.release_hash.clone(),
         release_listing_json: input.release_listing_json.clone(),
         arr_file_evidence: input.arr_file_evidence.clone(),
+        source: None,
     }
     .with_arr_media_fallback()
 }
 
 #[async_trait]
 impl MediaFileRepository for MockMediaFileRepo {
+    async fn media_file_link_volumes(
+        &self,
+        file_ids: &[String],
+    ) -> AppResult<HashMap<String, String>> {
+        let volumes = self.link_volumes.lock().await;
+        Ok(file_ids
+            .iter()
+            .filter_map(|id| Some((id.clone(), volumes.get(id)?.clone())))
+            .collect())
+    }
+
+    async fn record_media_file_link_volumes(&self, volumes: &[(String, String)]) -> AppResult<()> {
+        self.link_volumes
+            .lock()
+            .await
+            .extend(volumes.iter().cloned());
+        Ok(())
+    }
+
     async fn get_score_evaluation(
         &self,
         file_id: &str,
@@ -504,6 +600,21 @@ impl MediaFileRepository for MockMediaFileRepo {
         associations: &MediaFileAssociations,
         hashes: Option<&crate::location::model::PersistedContentHashes>,
     ) -> AppResult<crate::ClaimedMediaFile> {
+        // Like the store, what the file was made from is written with the
+        // row, and a failure writes neither.
+        if input.produced_from.is_some()
+            && let Some(message) = self.record_media_file_source_error.lock().await.clone()
+        {
+            return Err(AppError::Repository(message));
+        }
+        let produced_from = |existing: Option<&TitleMediaFile>| {
+            existing.and_then(|file| file.source.clone()).or_else(|| {
+                input
+                    .produced_from
+                    .as_ref()
+                    .map(|source| Box::new(source.facts.clone()))
+            })
+        };
         let mut files = self.store.lock().await;
         if let Some(existing) = files
             .iter_mut()
@@ -557,6 +668,7 @@ impl MediaFileRepository for MockMediaFileRepo {
             if let Some(hashes) = hashes {
                 existing.content_hashes = Some(hashes.clone());
             }
+            existing.source = produced_from(Some(&*existing));
             return Ok(crate::ClaimedMediaFile {
                 media_file_id: existing.id.clone(),
                 disposition: crate::MediaFileCatalogDisposition::Reused,
@@ -568,6 +680,7 @@ impl MediaFileRepository for MockMediaFileRepo {
         file.episode_id = associations.episode_ids.first().cloned();
         file.series_movie_link_ids = associations.series_movie_link_ids.clone();
         file.content_hashes = hashes.cloned();
+        file.source = produced_from(None);
         // Like the store, every episode is linked: one row per link, the way
         // the title listing returns a file spanning several episodes.
         let further_links = associations
@@ -582,6 +695,16 @@ impl MediaFileRepository for MockMediaFileRepo {
         files.push(file);
         files.extend(further_links);
         self.title_roles.lock().await.insert(id.clone(), input.role);
+        if let Some(record) = input
+            .produced_from
+            .as_ref()
+            .and_then(|source| source.transcode_record.as_deref())
+        {
+            self.transcode_records
+                .lock()
+                .await
+                .insert(id.clone(), record.clone());
+        }
         Ok(crate::ClaimedMediaFile {
             media_file_id: id,
             disposition: crate::MediaFileCatalogDisposition::Created,
@@ -700,110 +823,77 @@ impl MediaFileRepository for MockMediaFileRepo {
     }
 
     async fn list_missing_scope_candidates(&self) -> AppResult<MissingScopeCandidates> {
-        self.missing_scope_sweeps
-            .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        if let Some(candidates) = &self.missing_scope_candidates_override {
-            return Ok(candidates.clone());
-        }
-        // Without a real library store, derive the missing-scope
-        // sweep from the seeded acquisition-state rows so the convergence cursor
-        // sees each monitored, fileless `wanted` scope as a target. Synthetic
-        // recency inputs (past air date, current add date) keep the scope inside
-        // its availability window and in the hot lane, matching a freshly wanted
-        // scope.
-        let Some(source) = self.missing_scope_source.as_ref() else {
-            return Ok(MissingScopeCandidates::default());
-        };
-        let now = Utc::now();
-        let past_air = (now - chrono::Duration::days(1)).to_rfc3339();
-        let created = now.to_rfc3339();
-        let mut candidates = MissingScopeCandidates::default();
-        for item in source.store.lock().await.iter() {
-            if item.status != AcquisitionScopeStatus::Wanted {
-                continue;
-            }
-            // Resolve the scope's real facet from the catalog (the thinned state
-            // row does not carry it); fall back to the row's facet, then to the
-            // media-type shape.
-            let facet = match self.missing_scope_titles.as_ref() {
-                Some(titles) => titles
-                    .get_by_id(&item.title_id)
-                    .await
-                    .ok()
-                    .flatten()
-                    .map(|title| title.facet.as_str().to_string()),
-                None => None,
-            }
-            .or_else(|| item.title_facet.clone())
-            .unwrap_or_else(|| {
-                if item.episode_id.is_some() {
-                    scryer_domain::MediaFacet::Series.as_str().to_string()
-                } else {
-                    scryer_domain::MediaFacet::Movie.as_str().to_string()
-                }
-            });
-            let library_id = item.library_id.clone().unwrap_or_default();
-            if let Some(link_id) = item.series_movie_link_id.clone() {
-                candidates
-                    .series_movie_links
-                    .push(MissingSeriesMovieLinkCandidate {
-                        series_movie_link_id: link_id,
-                        title_id: item.title_id.clone(),
-                        library_id,
-                        title_facet: facet,
-                        continuity_status: None,
-                        movie_digital_release_date: None,
-                        link_created_at: created.clone(),
-                    });
-            } else if let Some(episode_id) = item.episode_id.clone() {
-                candidates.episodes.push(MissingEpisodeCandidate {
-                    episode_id,
-                    title_id: item.title_id.clone(),
-                    library_id,
-                    title_facet: facet,
-                    collection_id: item.collection_id.clone(),
-                    season_number: item.season_number.clone(),
-                    episode_number: item.episode_number.clone(),
-                    air_date: Some(past_air.clone()),
-                    title_created_at: created.clone(),
-                });
-            } else {
-                candidates.titles.push(MissingTitleCandidate {
-                    title_id: item.title_id.clone(),
-                    library_id,
-                    title_facet: facet,
-                    // The double carries no title dates, so it holds the
-                    // threshold at announced rather than the instance default.
-                    min_availability: Some("announced".to_string()),
-                    first_aired: None,
-                    digital_release_date: None,
-                    metadata_fetched: false,
-                    movie_release_dates: None,
-                    created_at: created.clone(),
-                });
-            }
-        }
-        // Deterministic season/episode order for the derived episode set, so
-        // per-cycle season-pack grouping and grab ordering are stable in tests.
-        candidates.episodes.sort_by(|left, right| {
-            let key = |candidate: &MissingEpisodeCandidate| {
-                (
-                    candidate
-                        .season_number
-                        .as_deref()
-                        .and_then(|value| value.parse::<i64>().ok())
-                        .unwrap_or(i64::MAX),
-                    candidate
-                        .episode_number
-                        .as_deref()
-                        .and_then(|value| value.parse::<i64>().ok())
-                        .unwrap_or(i64::MAX),
-                    candidate.episode_id.clone(),
+        self.missing_candidates_for_key(&scryer_domain::ProfileSlot::main())
+            .await
+    }
+
+    async fn list_missing_scope_candidates_for_slot(
+        &self,
+        title_id: Option<&str>,
+        respect_title_monitoring: bool,
+        follow_linked_movies: bool,
+        profile_slot: &scryer_domain::ProfileSlot,
+    ) -> AppResult<MissingScopeCandidates> {
+        if profile_slot.is_main() {
+            return self
+                .list_missing_scope_candidates_for_search(
+                    title_id,
+                    respect_title_monitoring,
+                    follow_linked_movies,
                 )
-            };
-            key(left).cmp(&key(right))
-        });
+                .await;
+        }
+        let mut candidates = self.missing_candidates_for_key(profile_slot).await?;
+        if let Some(title_id) = title_id {
+            candidates
+                .titles
+                .retain(|candidate| candidate.title_id == title_id);
+            candidates
+                .episodes
+                .retain(|candidate| candidate.title_id == title_id);
+            candidates
+                .series_movie_links
+                .retain(|candidate| candidate.title_id == title_id);
+        }
         Ok(candidates)
+    }
+
+    /// Kept on the row, as the store reads it back with the row; a file
+    /// that already has a source keeps it.
+    async fn record_media_file_source(&self, source: &crate::MediaFileSource) -> AppResult<bool> {
+        if let Some(message) = self.record_media_file_source_error.lock().await.clone() {
+            return Err(AppError::Repository(message));
+        }
+        let mut store = self.store.lock().await;
+        let Some(file) = store
+            .iter_mut()
+            .find(|file| file.id == source.media_file_id)
+        else {
+            return Ok(false);
+        };
+        if file.source.is_some() {
+            return Ok(false);
+        }
+        file.source = Some(Box::new(source.facts.clone()));
+        if let Some(record) = source.transcode_record.as_deref() {
+            self.transcode_records
+                .lock()
+                .await
+                .insert(source.media_file_id.clone(), record.clone());
+        }
+        Ok(true)
+    }
+
+    async fn media_file_transcode_record(
+        &self,
+        media_file_id: &str,
+    ) -> AppResult<Option<crate::transcoding::record::TranscodeRecord>> {
+        Ok(self
+            .transcode_records
+            .lock()
+            .await
+            .get(media_file_id)
+            .cloned())
     }
 
     async fn list_media_files_for_title(&self, title_id: &str) -> AppResult<Vec<TitleMediaFile>> {
@@ -881,10 +971,7 @@ impl MediaFileRepository for MockMediaFileRepo {
                 .position(|(file, _, _)| file.id == entry.id)
             {
                 Some(index) => &mut spans[index],
-                None => {
-                    spans.push((entry.clone(), Vec::new(), Vec::new()));
-                    spans.last_mut().expect("span just pushed")
-                }
+                None => spans.push_mut((entry.clone(), Vec::new(), Vec::new())),
             };
             if !span.1.contains(&episode_id) {
                 span.1.push(episode_id.clone());
@@ -923,6 +1010,22 @@ impl MediaFileRepository for MockMediaFileRepo {
         _title_id: &str,
     ) -> AppResult<Vec<String>> {
         Ok(vec![])
+    }
+
+    async fn list_episode_ids_with_files_for_title(
+        &self,
+        title_id: &str,
+    ) -> AppResult<Vec<String>> {
+        let mut episode_ids = Vec::new();
+        for entry in self.store.lock().await.iter() {
+            if entry.title_id == title_id
+                && let Some(episode_id) = &entry.episode_id
+                && !episode_ids.contains(episode_id)
+            {
+                episode_ids.push(episode_id.clone());
+            }
+        }
+        Ok(episode_ids)
     }
 
     async fn list_title_media_size_summaries(
@@ -1015,6 +1118,7 @@ impl MediaFileRepository for MockMediaFileRepo {
                     season_number: None,
                     episode_number: None,
                     quality_tier: normalized,
+                    profile_slot: entry.profile_slot.clone(),
                 });
             }
         }
@@ -1124,6 +1228,27 @@ impl MediaFileRepository for MockMediaFileRepo {
         entry.duration_seconds = analysis.duration_seconds;
         entry.num_chapters = analysis.num_chapters;
         entry.container_format = analysis.container_format;
+        Ok(true)
+    }
+
+    async fn update_media_file_analysis_recording_source(
+        &self,
+        expected: &TitleMediaFile,
+        analysis: MediaFileAnalysis,
+        source: &crate::MediaFileSource,
+    ) -> AppResult<bool> {
+        if !self
+            .update_media_file_analysis_if_unchanged(expected, analysis)
+            .await?
+        {
+            return Ok(false);
+        }
+        let mut list = self.store.lock().await;
+        if let Some(entry) = list.iter_mut().find(|entry| entry.id == expected.id)
+            && entry.source.is_none()
+        {
+            entry.source = Some(Box::new(source.facts.clone()));
+        }
         Ok(true)
     }
 
@@ -1554,11 +1679,19 @@ pub(super) struct TrackingImportRepo {
     pub(super) retry_finished_states: Arc<Mutex<Vec<TrackedDownloadState>>>,
     /// Held-source reads of one download.
     pub(super) held_reads_per_download: Arc<std::sync::atomic::AtomicUsize>,
+    /// Refuse to mark a disc download kept, as a store that cannot would.
+    pub(super) keep_disc_download_fails: Arc<std::sync::atomic::AtomicBool>,
 }
 
 fn tracking_payload_has_hold(record: &ImportRecord) -> bool {
+    serde_json::from_str::<serde_json::Value>(&record.payload_json).is_ok_and(|payload| {
+        payload["archive_processing_pending"] == true || crate::disc_download_held(&payload)
+    })
+}
+
+fn tracking_payload_keeps_disc(record: &ImportRecord) -> bool {
     serde_json::from_str::<serde_json::Value>(&record.payload_json)
-        .is_ok_and(|payload| payload["archive_processing_pending"] == true)
+        .is_ok_and(|payload| crate::disc_download_held(&payload))
 }
 
 #[async_trait]
@@ -1586,6 +1719,51 @@ impl ImportRepository for TrackingImportRepo {
         }
         record.payload_json = payload.to_string();
         Ok(())
+    }
+
+    async fn keep_disc_download(&self, import_id: &str) -> AppResult<()> {
+        if self
+            .keep_disc_download_fails
+            .load(std::sync::atomic::Ordering::SeqCst)
+        {
+            return Err(AppError::Repository("disc download mark failed".into()));
+        }
+        let mut records = self.records.lock().await;
+        let record = records
+            .iter_mut()
+            .find(|record| record.id == import_id)
+            .ok_or_else(|| AppError::NotFound(format!("import record {import_id}")))?;
+        let mut payload: serde_json::Value =
+            serde_json::from_str(&record.payload_json).unwrap_or_else(|_| serde_json::json!({}));
+        payload[crate::DISC_DOWNLOAD_KEPT_PAYLOAD_KEY] = true.into();
+        if let Some(object) = payload.as_object_mut() {
+            object.remove(crate::DISC_DOWNLOAD_RELEASED_PAYLOAD_KEY);
+        }
+        record.payload_json = payload.to_string();
+        Ok(())
+    }
+
+    async fn release_disc_download(&self, import_id: &str) -> AppResult<bool> {
+        let mut records = self.records.lock().await;
+        let Some(record) = records.iter_mut().find(|record| record.id == import_id) else {
+            return Ok(false);
+        };
+        let mut payload: serde_json::Value =
+            serde_json::from_str(&record.payload_json).unwrap_or_else(|_| serde_json::json!({}));
+        if record.status != ImportStatus::Completed
+            || payload[crate::DISC_DOWNLOAD_KEPT_PAYLOAD_KEY] != true
+        {
+            return Ok(false);
+        }
+        if let Some(object) = payload.as_object_mut() {
+            object.remove("archive_processing_pending");
+            object.insert(
+                crate::DISC_DOWNLOAD_RELEASED_PAYLOAD_KEY.into(),
+                true.into(),
+            );
+        }
+        record.payload_json = payload.to_string();
+        Ok(true)
     }
 
     async fn record_archive_hold_reason(&self, import_id: &str, reason: &str) -> AppResult<()> {
@@ -1631,6 +1809,12 @@ impl ImportRepository for TrackingImportRepo {
                 ));
             }
             let listed = import_ids.contains(&record.id);
+            if tracking_payload_keeps_disc(record) {
+                return Err(AppError::validation_refused(
+                    "WORKFLOW_DISC_DOWNLOAD_KEPT",
+                    "a disc import of this download keeps its sources",
+                ));
+            }
             if listed && record.status != ImportStatus::Completed {
                 return Err(AppError::Validation("the import changed".into()));
             }
@@ -1688,9 +1872,7 @@ impl ImportRepository for TrackingImportRepo {
             .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let canonical_ids = self.canonical_ids.lock().await;
         Ok(self.records.lock().await.iter().any(|record| {
-            canonical_ids.get(&record.id) == Some(download_id)
-                && serde_json::from_str::<serde_json::Value>(&record.payload_json)
-                    .is_ok_and(|payload| payload["archive_processing_pending"] == true)
+            canonical_ids.get(&record.id) == Some(download_id) && tracking_payload_has_hold(record)
         }))
     }
 
@@ -1708,7 +1890,8 @@ impl ImportRepository for TrackingImportRepo {
             }
             let payload =
                 serde_json::from_str::<serde_json::Value>(&record.payload_json).unwrap_or_default();
-            answer.held |= payload["archive_processing_pending"] == true;
+            answer.held |= payload["archive_processing_pending"] == true
+                || crate::disc_download_held(&payload);
             answer.library_holds_payload |= payload[crate::LIBRARY_HOLDS_PAYLOAD_KEY] == true;
             for file in crate::UnsettledLibraryFile::from_payload(&payload) {
                 if !answer.library_file_unsettled.contains(&file) {
@@ -1803,14 +1986,22 @@ impl ImportRepository for TrackingImportRepo {
         identity: Option<DownloadSubmissionIdentity>,
         canonical: Option<&scryer_domain::download_identity::DownloadId>,
     ) -> AppResult<String> {
+        // As the store: an import found by its download id only takes an id
+        // it lacks; one queued by its source takes a supplied id, and keeps
+        // what it holds when none is supplied.
+        let by_download_id = identity
+            .as_ref()
+            .is_some_and(|identity| identity.download_id.is_some());
         let id = self
             .queue_import_request_with_identity(source, kind, payload, identity)
             .await?;
         if let Some(canonical) = canonical {
-            self.canonical_ids
-                .lock()
-                .await
-                .insert(id.clone(), *canonical);
+            let mut canonical_ids = self.canonical_ids.lock().await;
+            if by_download_id {
+                canonical_ids.entry(id.clone()).or_insert(*canonical);
+            } else {
+                canonical_ids.insert(id.clone(), *canonical);
+            }
         }
         Ok(id)
     }
@@ -2204,8 +2395,16 @@ impl UserRepository for MockUserRepo {
         Ok(users.iter().find(|user| user.id == id).cloned())
     }
 
-    async fn create(&self, user: User) -> AppResult<User> {
+    async fn create(
+        &self,
+        user: User,
+        permissions: scryer_domain::PermissionSet,
+    ) -> AppResult<User> {
         self.store.lock().await.push(user.clone());
+        self.permission_sets
+            .lock()
+            .await
+            .insert(user.id.clone(), permissions);
         Ok(user)
     }
 
@@ -2355,4 +2554,360 @@ impl UserRepository for MockUserRepo {
         self.auth_session_versions.lock().await.remove(id);
         Ok(())
     }
+}
+
+impl MockMediaFileRepo {
+    /// The missing scopes the seeded acquisition-state rows of one quality
+    /// profile key stand for.
+    async fn missing_candidates_for_key(
+        &self,
+        profile_slot: &scryer_domain::ProfileSlot,
+    ) -> AppResult<MissingScopeCandidates> {
+        self.missing_scope_sweeps
+            .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        if let Some(candidates) = &self.missing_scope_candidates_override {
+            return Ok(candidates.clone());
+        }
+        // Without a real library store, derive the missing-scope
+        // sweep from the seeded acquisition-state rows so the convergence cursor
+        // sees each monitored, fileless `wanted` scope as a target. Synthetic
+        // recency inputs (past air date, current add date) keep the scope inside
+        // its availability window and in the hot lane, matching a freshly wanted
+        // scope.
+        let Some(source) = self.missing_scope_source.as_ref() else {
+            return Ok(MissingScopeCandidates::default());
+        };
+        let now = Utc::now();
+        let past_air = (now - chrono::Duration::days(1)).to_rfc3339();
+        let created = now.to_rfc3339();
+        let mut candidates = MissingScopeCandidates::default();
+        for item in source.store.lock().await.iter() {
+            // Each quality profile key tracks only its own rows.
+            if item.status != AcquisitionScopeStatus::Wanted || item.profile_slot != *profile_slot {
+                continue;
+            }
+            // Resolve the scope's real facet from the catalog (the thinned state
+            // row does not carry it); fall back to the row's facet, then to the
+            // media-type shape.
+            let facet = match self.missing_scope_titles.as_ref() {
+                Some(titles) => titles
+                    .get_by_id(&item.title_id)
+                    .await
+                    .ok()
+                    .flatten()
+                    .map(|title| title.facet.as_str().to_string()),
+                None => None,
+            }
+            .or_else(|| item.title_facet.clone())
+            .unwrap_or_else(|| {
+                if item.episode_id.is_some() {
+                    scryer_domain::MediaFacet::Series.as_str().to_string()
+                } else {
+                    scryer_domain::MediaFacet::Movie.as_str().to_string()
+                }
+            });
+            let library_id = item.library_id.clone().unwrap_or_default();
+            if let Some(link_id) = item.series_movie_link_id.clone() {
+                candidates
+                    .series_movie_links
+                    .push(MissingSeriesMovieLinkCandidate {
+                        series_movie_link_id: link_id,
+                        title_id: item.title_id.clone(),
+                        library_id,
+                        title_facet: facet,
+                        continuity_status: None,
+                        movie_digital_release_date: None,
+                        link_created_at: created.clone(),
+                    });
+            } else if let Some(episode_id) = item.episode_id.clone() {
+                candidates.episodes.push(MissingEpisodeCandidate {
+                    episode_id,
+                    title_id: item.title_id.clone(),
+                    library_id,
+                    title_facet: facet,
+                    collection_id: item.collection_id.clone(),
+                    season_number: item.season_number.clone(),
+                    episode_number: item.episode_number.clone(),
+                    air_date: Some(past_air.clone()),
+                    title_created_at: created.clone(),
+                });
+            } else {
+                candidates.titles.push(MissingTitleCandidate {
+                    title_id: item.title_id.clone(),
+                    library_id,
+                    title_facet: facet,
+                    // The double carries no title dates, so it holds the
+                    // threshold at announced rather than the instance default.
+                    min_availability: Some("announced".to_string()),
+                    first_aired: None,
+                    digital_release_date: None,
+                    metadata_fetched: false,
+                    movie_release_dates: None,
+                    created_at: created.clone(),
+                });
+            }
+        }
+        // Deterministic season/episode order for the derived episode set, so
+        // per-cycle season-pack grouping and grab ordering are stable in tests.
+        candidates.episodes.sort_by(|left, right| {
+            let key = |candidate: &MissingEpisodeCandidate| {
+                (
+                    candidate
+                        .season_number
+                        .as_deref()
+                        .and_then(|value| value.parse::<i64>().ok())
+                        .unwrap_or(i64::MAX),
+                    candidate
+                        .episode_number
+                        .as_deref()
+                        .and_then(|value| value.parse::<i64>().ok())
+                        .unwrap_or(i64::MAX),
+                    candidate.episode_id.clone(),
+                )
+            };
+            key(left).cmp(&key(right))
+        });
+        Ok(candidates)
+    }
+}
+
+/// Access changes over the in-memory user store, with the administrator
+/// guard checked against the store before and after the change and the
+/// change undone when the guard refuses. Users here belong to no group.
+pub(super) struct InMemoryAccessRepo {
+    users: Arc<MockUserRepo>,
+    writer: Mutex<()>,
+}
+
+impl InMemoryAccessRepo {
+    pub(super) fn new(users: Arc<MockUserRepo>) -> Self {
+        Self {
+            users,
+            writer: Mutex::new(()),
+        }
+    }
+
+    async fn census(&self) -> crate::AdminCensus {
+        let users = self.users.store.lock().await.clone();
+        let sets = self.users.permission_sets.lock().await.clone();
+        let mut census = crate::AdminCensus::default();
+        for user in users {
+            let app = sets.get(&user.id).map(|set| set.app).unwrap_or_default();
+            if app.is_empty() {
+                continue;
+            }
+            census.add(
+                user.id.clone(),
+                user.login_status().is_enabled(),
+                user.account_kind.allows_local_credentials(),
+                user.password_hash.clone(),
+                app,
+            );
+        }
+        census
+    }
+
+    async fn apply(&self, change: &crate::AccessChange) -> AppResult<crate::AccessChangeOutcome> {
+        use crate::{AccessChange, AccessChangeOutcome};
+        let changed = |user_id: &String| AccessChangeOutcome {
+            affected_user_ids: vec![user_id.clone()],
+            user: None,
+        };
+        match change {
+            AccessChange::SetUserAppPermissions {
+                user_id,
+                permissions,
+            } => {
+                let mut sets = self.users.permission_sets.lock().await;
+                sets.entry(user_id.clone()).or_default().app = *permissions;
+                Ok(changed(user_id))
+            }
+            AccessChange::SetUserLibraryPermissions { user_id, libraries } => {
+                let mut sets = self.users.permission_sets.lock().await;
+                sets.entry(user_id.clone()).or_default().libraries = libraries.clone();
+                Ok(changed(user_id))
+            }
+            AccessChange::SetUserPermissions {
+                user_id,
+                permissions,
+            } => {
+                self.users
+                    .permission_sets
+                    .lock()
+                    .await
+                    .insert(user_id.clone(), permissions.clone());
+                Ok(changed(user_id))
+            }
+            AccessChange::SetUserLoginStatus {
+                user_id,
+                status,
+                auth_session_version,
+            } => {
+                let user = self
+                    .users
+                    .update_login_status_and_rotate_session(user_id, *status, auth_session_version)
+                    .await?;
+                Ok(AccessChangeOutcome {
+                    affected_user_ids: vec![user_id.clone()],
+                    user: Some(user),
+                })
+            }
+            AccessChange::DeleteUser { user_id } => {
+                self.users.delete(user_id).await?;
+                self.users.permission_sets.lock().await.remove(user_id);
+                Ok(changed(user_id))
+            }
+            _ => Err(AppError::Repository(
+                "groups are not stored by the in-memory test stores".into(),
+            )),
+        }
+    }
+}
+
+#[async_trait]
+impl crate::AccessRepository for InMemoryAccessRepo {
+    async fn permission_sets_for_users(
+        &self,
+        user_ids: &[String],
+    ) -> AppResult<HashMap<String, crate::UserPermissionSets>> {
+        let sets = self.users.permission_sets.lock().await;
+        let mut reads = self.users.permission_reads.lock().expect("read counter");
+        Ok(user_ids
+            .iter()
+            .filter_map(|user_id| {
+                *reads.entry(user_id.clone()).or_default() += 1;
+                sets.get(user_id).map(|own| {
+                    (
+                        user_id.clone(),
+                        crate::UserPermissionSets {
+                            own: own.clone(),
+                            groups: Default::default(),
+                        },
+                    )
+                })
+            })
+            .collect())
+    }
+
+    async fn list_groups(
+        &self,
+        _limit: usize,
+        _offset: usize,
+        _parts: crate::GroupListParts,
+    ) -> AppResult<crate::GroupPage> {
+        Ok(crate::GroupPage::default())
+    }
+
+    async fn groups_by_ids(
+        &self,
+        _group_ids: &[String],
+    ) -> AppResult<Vec<scryer_domain::PermissionGroup>> {
+        Ok(Vec::new())
+    }
+
+    async fn list_group_members(
+        &self,
+        _group_id: &str,
+        _limit: usize,
+        _offset: usize,
+        _parts: crate::MemberListParts,
+    ) -> AppResult<crate::GroupMemberPage> {
+        Ok(crate::GroupMemberPage::default())
+    }
+
+    async fn group_memberships_for_users(
+        &self,
+        _user_ids: &[String],
+    ) -> AppResult<HashMap<String, Vec<crate::UserGroupMembership>>> {
+        Ok(HashMap::new())
+    }
+
+    async fn admin_census(&self) -> AppResult<crate::AdminCensus> {
+        Ok(self.census().await)
+    }
+
+    async fn apply_access_change(
+        &self,
+        change: crate::AccessChange,
+        guard: crate::AccessGuard,
+    ) -> AppResult<crate::AccessChangeOutcome> {
+        let _writer = self.writer.lock().await;
+        let users_before = self.users.store.lock().await.clone();
+        let sessions_before = self.users.auth_session_versions.lock().await.clone();
+        let sets_before = self.users.permission_sets.lock().await.clone();
+        let before = self.census().await;
+        let outcome = self.apply(&change).await?;
+        let after = self.census().await;
+        if let Err(error) = guard(&before, &after) {
+            *self.users.store.lock().await = users_before;
+            *self.users.auth_session_versions.lock().await = sessions_before;
+            *self.users.permission_sets.lock().await = sets_before;
+            return Err(error);
+        }
+        Ok(outcome)
+    }
+}
+
+/// Store a user's own app permissions directly, as a test's starting state.
+pub(super) async fn set_test_app_permissions(
+    app: &AppUseCase,
+    user_id: &str,
+    permissions: AppPermissionMask,
+) -> AppResult<()> {
+    app.services
+        .identity
+        .access
+        .apply_access_change(
+            crate::AccessChange::SetUserAppPermissions {
+                user_id: user_id.to_string(),
+                permissions,
+            },
+            Arc::new(|_, _| Ok(())),
+        )
+        .await
+        .map(drop)
+}
+
+/// Store a user's own library rows directly, as a test's starting state.
+pub(super) async fn set_test_library_grants(
+    app: &AppUseCase,
+    user_id: &str,
+    grants: Vec<scryer_domain::LibraryGrant>,
+) -> AppResult<()> {
+    app.services
+        .identity
+        .access
+        .apply_access_change(
+            crate::AccessChange::SetUserLibraryPermissions {
+                user_id: user_id.to_string(),
+                libraries: grants
+                    .into_iter()
+                    .filter(|grant| !grant.permissions.is_empty())
+                    .map(|grant| (grant.library_id, grant.permissions))
+                    .collect(),
+            },
+            Arc::new(|_, _| Ok(())),
+        )
+        .await
+        .map(drop)
+}
+
+/// A user's own library rows as stored.
+pub(super) async fn test_library_grants(
+    app: &AppUseCase,
+    user_id: &str,
+) -> AppResult<Vec<scryer_domain::LibraryGrant>> {
+    let mut sets = app.user_permission_sets(&[user_id.to_string()]).await?;
+    Ok(sets
+        .remove(user_id)
+        .unwrap_or_default()
+        .own
+        .libraries
+        .into_iter()
+        .map(|(library_id, permissions)| scryer_domain::LibraryGrant {
+            user_id: user_id.to_string(),
+            library_id,
+            permissions,
+        })
+        .collect())
 }

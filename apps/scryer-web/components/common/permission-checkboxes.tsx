@@ -455,3 +455,77 @@ export function PermissionDropdowns({
     </div>
   );
 }
+
+/** Library permissions held on every library, including libraries created
+ *  later. Implied permissions show as selected and cannot be cleared on
+ *  their own, as in the per-library lists. */
+export function AllLibrariesPermissionDropdown({
+  label,
+  selected,
+  disabled,
+  idPrefix,
+  onChange,
+}: {
+  label: string;
+  selected: string[];
+  disabled?: boolean;
+  idPrefix?: string;
+  onChange: (next: string[]) => void;
+}) {
+  const t = useTranslate();
+  const options = permissionOptions(undefined, LIBRARY_PERMISSION_VALUES, t);
+  const effectiveSelected = libraryPermissionsWithRequestShadowing(selected);
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <PermissionDropdownTrigger
+          id={idPrefix ? `${idPrefix}-all-libraries-trigger` : undefined}
+          label={label}
+          count={effectiveSelected.length}
+          readOnly={disabled}
+        />
+      </PopoverTrigger>
+      <PopoverContent
+        align="start"
+        className="w-max min-w-[var(--radix-popover-trigger-width)] max-w-[calc(100vw-2rem)] p-2"
+      >
+        <MultiSelectOptionList
+          groups={[
+            {
+              options: options.map((permission) => {
+                const shadowSource = libraryPermissionShadowSource(
+                  selected,
+                  permission.value,
+                );
+                return {
+                  ...permission,
+                  id: idPrefix
+                    ? `${idPrefix}-all-libraries-${permissionIdToken(permission.value)}`
+                    : undefined,
+                  disabled: shadowSource !== null,
+                  title: shadowTitle(shadowSource),
+                };
+              }),
+            },
+          ]}
+          selectedValues={effectiveSelected}
+          onSelectedValuesChange={(next) => {
+            const permission = changedPermissionValue(effectiveSelected, next);
+            if (permission) {
+              onChange(togglePermissionValue(selected, permission));
+            }
+          }}
+          disabled={disabled}
+          optionClassName="min-w-max"
+          optionLabelClassName="whitespace-nowrap"
+        />
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+/** A permission's translated label. */
+export function usePermissionLabel() {
+  const t = useTranslate();
+  return (permission: string) => permissionLabel(permission, t);
+}

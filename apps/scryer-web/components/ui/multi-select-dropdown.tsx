@@ -256,6 +256,7 @@ function MultiSelectDropdown({
         <button
           id={id}
           type="button"
+          data-slot="select-trigger"
           aria-label={ariaLabel}
           disabled={disabled}
           className={selectTriggerClassName({

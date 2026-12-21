@@ -38,6 +38,7 @@ import {
   REQUEST_FILTER_ALL,
   requestRuleBuilder,
   REQUEST_SHAPING_MONITOR_TYPES,
+  requestMonitorTypeFactValue,
   requestMonitorTypeLabelKey,
   clampRequestLeaseDays,
   copyRequestRuleDraft,
@@ -206,6 +207,13 @@ export function SettingsRequestRulesContainer({
       monitorTypes: REQUEST_SHAPING_MONITOR_TYPES.map((value) => {
         const key = requestMonitorTypeLabelKey(value);
         return { value, label: key ? t(key) : value };
+      }),
+      requestedMonitorTypes: REQUEST_SHAPING_MONITOR_TYPES.map((value) => {
+        const key = requestMonitorTypeLabelKey(value);
+        return {
+          value: requestMonitorTypeFactValue(value),
+          label: key ? t(key) : value,
+        };
       }),
       audioLanguages: audioLanguageOptions(
         t("title.originalAudioLanguagePerTitle"),

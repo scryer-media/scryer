@@ -15,7 +15,7 @@ use tokio::time::Instant;
 use tokio_util::sync::CancellationToken;
 
 /// One accepted inspection or application gets this total work budget.
-pub const RESTORE_WORK_BUDGET: Duration = Duration::from_secs(3_600);
+pub const RESTORE_WORK_BUDGET: Duration = Duration::from_hours(1);
 
 pub mod refusal {
     /// The restore exhausted its total work budget.

@@ -3,6 +3,7 @@ import test from "node:test";
 
 import {
   MEDIA_ISSUE_HARD_LINKED_COPY_REASON,
+  mergeRequestQueue,
   mediaIssueReasonKey,
   mediaIssueDeleteVariables,
   mediaIssueDeleteOffered,
@@ -16,6 +17,20 @@ const issue = {
   executionStatus: "NONE",
 } as const;
 const preview = { fingerprint: "reviewed-fingerprint", mediaCount: 1 };
+
+test("the queue interleaves both types and deduplicates overlapping report pages", () => {
+  const request = { id: "shared", createdAt: "2026-12-01T08:30:00Z" };
+  const olderReport = { id: "old", createdAt: "2026-12-01T08:00:00Z" };
+  const newerReport = { id: "shared", createdAt: "2026-12-01T09:00:00Z" };
+  assert.deepEqual(
+    mergeRequestQueue([request], [newerReport, olderReport, olderReport]),
+    [
+      { kind: "report", record: newerReport },
+      { kind: "request", record: request },
+      { kind: "report", record: olderReport },
+    ],
+  );
+});
 
 test("delete submits the preview fingerprint", () => {
   assert.deepEqual(mediaIssueDeleteVariables(issue, preview), {

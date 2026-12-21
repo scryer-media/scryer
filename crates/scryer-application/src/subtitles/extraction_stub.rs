@@ -3,13 +3,16 @@ use std::sync::Arc;
 use super::provider::SubtitleFile;
 use crate::{AppError, AppResult, ArchiveExtractorPluginProvider};
 
-const SUPPORTED_SUBTITLE_FORMATS: &[&str] = &["srt", "ass", "ssa", "vtt", "sub", "idx"];
+pub(crate) const SUPPORTED_SUBTITLE_FORMATS: &[&str] = &["srt", "ass", "ssa", "vtt", "sub", "idx"];
 
 #[derive(Debug, Clone, Default)]
 pub struct SubtitleExtractionContext {
     pub language: Option<String>,
+    pub season: Option<i32>,
     pub episode: Option<i32>,
     pub absolute_episode: Option<i32>,
+    /// The season number the anime community gives the episode's entry.
+    pub community_season: Option<i32>,
     /// The episode's number inside its anime community entry, which is how a
     /// cour's subtitle archive usually numbers its members.
     pub community_episode: Option<i32>,

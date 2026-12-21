@@ -367,8 +367,6 @@ pub enum HashDomain {
     MediaRequestIdentity,
     /// Library-scan unmatched item row id.
     LibraryScanUnmatchedItem,
-    /// Authorization + session claim fingerprint.
-    AuthorizationFingerprint,
     /// User-delete preview confirmation fingerprint.
     DeletePreview,
     /// Rename-plan content hash.
@@ -402,6 +400,29 @@ pub enum HashDomain {
     McpConfirmationToken,
     /// Operation and variables covered by an MCP confirmation.
     McpConfirmationBinding,
+    /// Bytes of an image a poster overlay is drawn from: a title's original
+    /// poster or a collection poster's uploaded logo.
+    PosterOverlaySource,
+    /// Body of a poster overlay template.
+    PosterOverlayTemplate,
+    /// Everything one overlaid title poster is drawn from: its original,
+    /// its template version and the resolved field values.
+    PosterOverlayInput,
+    /// Bytes of a rendered overlay poster the web client is served.
+    PosterOverlayOutput,
+    /// Design of a mirrored list's collection poster.
+    PosterOverlayCollectionPoster,
+    /// Bytes of a poster copy pushed to a media server.
+    PosterOverlayPushedBytes,
+    /// What a lifecycle deletion badge on one poster or card shows.
+    LifecyclePosterBadgeState,
+    /// Upstream URL an episode master was fetched from.
+    EpisodeMasterSource,
+    /// Bytes of a stored episode master or its small copy.
+    EpisodeMasterBytes,
+    /// One artwork the metadata gateway lists for a title: the title, the
+    /// kind and the image's address.
+    TitleArtworkIdentity,
 }
 
 impl HashDomain {
@@ -416,7 +437,6 @@ impl HashDomain {
             Self::LibraryProbe => "scryer.library.probe.v1",
             Self::MediaRequestIdentity => "scryer.media-request.identity.v1",
             Self::LibraryScanUnmatchedItem => "scryer.library.scan-unmatched.v1",
-            Self::AuthorizationFingerprint => "scryer.auth.fingerprint.v1",
             Self::DeletePreview => "scryer.library.delete-preview.v1",
             Self::RenamePlan => "scryer.library.rename-plan.v1",
             Self::LocationPlan => "scryer.location.plan.v1",
@@ -433,6 +453,16 @@ impl HashDomain {
             Self::GatewayCompatibilityPollPhase => "scryer.metadata-gateway.poll-phase.v1",
             Self::McpConfirmationToken => "scryer.mcp.confirmation-token.v1",
             Self::McpConfirmationBinding => "scryer.mcp.confirmation-binding.v1",
+            Self::PosterOverlaySource => "scryer.poster-overlay.source.v1",
+            Self::PosterOverlayTemplate => "scryer.poster-overlay.template.v1",
+            Self::PosterOverlayInput => "scryer.poster-overlay.input.v1",
+            Self::PosterOverlayOutput => "scryer.poster-overlay.output.v1",
+            Self::PosterOverlayCollectionPoster => "scryer.poster-overlay.collection-poster.v1",
+            Self::PosterOverlayPushedBytes => "scryer.poster-overlay.pushed-bytes.v1",
+            Self::LifecyclePosterBadgeState => "scryer.lifecycle.poster-badge-state.v1",
+            Self::EpisodeMasterSource => "scryer.poster-overlay.episode-master-source.v1",
+            Self::EpisodeMasterBytes => "scryer.poster-overlay.episode-master.v1",
+            Self::TitleArtworkIdentity => "scryer.title-artwork.identity.v1",
         }
     }
 }
@@ -469,6 +499,12 @@ impl HashDomain {
 /// nobody outside Scryer computes or verifies it — it belongs here. If you think
 /// you need SHA-256 for something first-party, the answer is that you do not.
 pub fn blake3_identity_hex(domain: HashDomain, input: impl AsRef<str>) -> String {
+    blake3_identity_hex_of_bytes(domain, input.as_ref().as_bytes())
+}
+
+/// [`blake3_identity_hex`] over raw bytes, such as an image. A string input
+/// gives the same digest as its UTF-8 bytes.
+pub fn blake3_identity_hex_of_bytes(domain: HashDomain, input: impl AsRef<[u8]>) -> String {
     blake3_identity_hash(domain, input.as_ref())
         .to_hex()
         .to_string()
@@ -476,14 +512,30 @@ pub fn blake3_identity_hex(domain: HashDomain, input: impl AsRef<str>) -> String
 
 /// The domain-separated identity digest as fixed-size bytes.
 pub fn blake3_identity_bytes(domain: HashDomain, input: impl AsRef<str>) -> [u8; 32] {
-    *blake3_identity_hash(domain, input.as_ref()).as_bytes()
+    *blake3_identity_hash(domain, input.as_ref().as_bytes()).as_bytes()
 }
 
-fn blake3_identity_hash(domain: HashDomain, input: &str) -> blake3::Hash {
-    let mut hasher = blake3::Hasher::new();
+fn blake3_identity_hash(domain: HashDomain, input: &[u8]) -> blake3::Hash {
+    blake3_identity_hash_of_parts(domain, &[input])
+}
+
+/// [`blake3_identity_hex_of_bytes`] of `parts` laid end to end, without
+/// first copying them into one buffer.
+pub fn blake3_identity_hex_of_parts(domain: HashDomain, parts: &[&[u8]]) -> String {
+    blake3_identity_hash_of_parts(domain, parts)
+        .to_hex()
+        .to_string()
+}
+
+/// Through `blake3_scryer_media`: the same digest as the blake3 crate, with a
+/// wide NEON kernel on ARM64 for parts of 16 KiB or more.
+fn blake3_identity_hash_of_parts(domain: HashDomain, parts: &[&[u8]]) -> blake3::Hash {
+    let mut hasher = blake3_scryer_media::Hasher::new();
     hasher.update(domain.as_str().as_bytes());
     hasher.update(&[0u8]);
-    hasher.update(input.as_bytes());
+    for part in parts {
+        hasher.update(part);
+    }
     hasher.finalize()
 }
 
@@ -650,6 +702,59 @@ pub(crate) fn sanitize_ids(ids: Vec<ExternalId>) -> Vec<ExternalId> {
         .collect()
 }
 
+/// Run `work` to its end while `other` keeps being polled, its output kept in
+/// `finished`.
+///
+/// On sqlite a write holds the process-wide writer gate for its whole
+/// transaction. A future left unpolled while it holds the gate keeps it held,
+/// so a write awaited beside it waits forever, and every other write in the
+/// process with it. Any write awaited while a long-lived future is parked
+/// goes through here.
+pub(crate) async fn while_polling<W, O>(
+    work: W,
+    mut other: std::pin::Pin<&mut O>,
+    finished: &mut Option<O::Output>,
+) -> W::Output
+where
+    W: Future,
+    O: Future + ?Sized,
+{
+    tokio::pin!(work);
+    loop {
+        tokio::select! {
+            biased;
+            output = &mut work => return output,
+            output = other.as_mut(), if finished.is_none() => *finished = Some(output),
+        }
+    }
+}
+
+/// [`while_polling`] for a set of futures in flight: each that ends meanwhile
+/// is queued on `finished`.
+pub(crate) async fn while_polling_all<W, S>(
+    work: W,
+    in_flight: &mut S,
+    finished: &mut std::collections::VecDeque<S::Item>,
+) -> W::Output
+where
+    W: Future,
+    S: futures_util::Stream + Unpin,
+{
+    use futures_util::StreamExt;
+    tokio::pin!(work);
+    let mut open = true;
+    loop {
+        tokio::select! {
+            biased;
+            output = &mut work => return output,
+            item = in_flight.next(), if open => match item {
+                Some(item) => finished.push_back(item),
+                None => open = false,
+            },
+        }
+    }
+}
+
 pub(crate) async fn await_cancellable<T, F>(
     cancel_token: Option<&tokio_util::sync::CancellationToken>,
     future: F,
@@ -684,6 +789,126 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A long-lived future that takes the modeled writer gate and is in the
+    /// middle of its "transaction" when first parked: it holds the gate
+    /// until polled again.
+    async fn gate_holder(
+        gate: std::sync::Arc<tokio::sync::Mutex<()>>,
+        held: tokio::sync::oneshot::Sender<()>,
+    ) -> &'static str {
+        let hold = gate.lock().await;
+        let _ = held.send(());
+        tokio::task::yield_now().await;
+        drop(hold);
+        "held work done"
+    }
+
+    #[tokio::test]
+    async fn a_write_beside_a_parked_gate_holder_keeps_it_polled() {
+        let gate = std::sync::Arc::new(tokio::sync::Mutex::new(()));
+        let (held_tx, held_rx) = tokio::sync::oneshot::channel();
+        let holder = gate_holder(gate.clone(), held_tx);
+        tokio::pin!(holder);
+        // Park the holder with the gate taken, as a select! arm leaves it.
+        tokio::select! {
+            biased;
+            _ = &mut holder => panic!("the holder must still hold the gate"),
+            held = held_rx => held.unwrap(),
+        }
+        let mut finished = None;
+        let write = async {
+            let _gate = gate.lock().await;
+            "write done"
+        };
+        let written = crate::test_wait::within_deadline(
+            "a write while the gate holder is parked",
+            while_polling(write, holder.as_mut(), &mut finished),
+        )
+        .await;
+        assert_eq!(written, "write done");
+        assert_eq!(finished, Some("held work done"));
+    }
+
+    #[tokio::test]
+    async fn a_write_beside_parked_work_in_flight_keeps_it_polled() {
+        use futures_util::StreamExt;
+        let gate = std::sync::Arc::new(tokio::sync::Mutex::new(()));
+        let (held_tx, held_rx) = tokio::sync::oneshot::channel();
+        let mut in_flight = futures_util::stream::FuturesUnordered::new();
+        in_flight.push(futures_util::future::Either::Left(gate_holder(
+            gate.clone(),
+            held_tx,
+        )));
+        in_flight.push(futures_util::future::Either::Right(std::future::ready(
+            "ready work done",
+        )));
+        // Drive the set until the holder has the gate, then leave it parked.
+        let mut held_rx = held_rx;
+        let mut ended = Vec::new();
+        loop {
+            tokio::select! {
+                biased;
+                held = &mut held_rx => {
+                    held.unwrap();
+                    break;
+                }
+                item = in_flight.next() => ended.push(item.unwrap()),
+            }
+        }
+        assert!(!ended.contains(&"held work done"));
+        let mut finished = std::collections::VecDeque::new();
+        let write = async {
+            let _gate = gate.lock().await;
+            "write done"
+        };
+        let written = crate::test_wait::within_deadline(
+            "a write while work in flight holds the gate",
+            while_polling_all(write, &mut in_flight, &mut finished),
+        )
+        .await;
+        assert_eq!(written, "write done");
+        assert!(finished.contains(&"held work done"));
+    }
+
+    #[test]
+    fn identity_digests_are_unchanged_and_bytes_match_strings() {
+        // Reference values from an independent BLAKE3 tool over
+        // `label NUL input`.
+        for (domain, input, expected) in [
+            (
+                HashDomain::ReleaseSelection,
+                "movie:42",
+                "51694ee85e70ae9eb8314d511e1b520c88b146d8f862e5ac3df24624c9799ff1",
+            ),
+            (
+                HashDomain::RenamePlan,
+                "plan",
+                "04be81e2264dad25f0d93fb5bb5f6128cf70d51e5d3a5e4e805fc345b52079f6",
+            ),
+            (
+                HashDomain::McpConfirmationToken,
+                "token-abc",
+                "7b4760370a0bc3e5b29113bf0c67a53fcaf27de9840736e24b9e44376f5d4f1d",
+            ),
+        ] {
+            assert_eq!(blake3_identity_hex(domain, input), expected);
+            assert_eq!(
+                blake3_identity_hex_of_bytes(domain, input.as_bytes()),
+                expected
+            );
+            assert_eq!(
+                blake3::Hash::from(blake3_identity_bytes(domain, input))
+                    .to_hex()
+                    .as_str(),
+                expected
+            );
+        }
+        assert_ne!(
+            blake3_identity_hex_of_bytes(HashDomain::PosterOverlaySource, b"same"),
+            blake3_identity_hex_of_bytes(HashDomain::PosterOverlayOutput, b"same"),
+        );
+    }
 
     #[test]
     fn release_attempt_hint_drops_indexer_and_tracker_credentials() {

@@ -25,10 +25,7 @@ async fn graphql_get_handler(
     axum::extract::Query(params): axum::extract::Query<std::collections::HashMap<String, String>>,
 ) -> Json<Value> {
     let scenario = state.current_scenario();
-    let operation_name = params
-        .get("operationName")
-        .map(String::as_str)
-        .unwrap_or_default();
+    let operation_name = params.get("operationName").map_or_default(String::as_str);
     tracing::debug!(scenario = %scenario, "smg graphql GET (APQ)");
 
     fixture_response(operation_name, "")
@@ -121,13 +118,12 @@ mod tests {
         let tmdb_primary_series = |response: &serde_json::Value| {
             response["data"]["titles"]["series"]
                 .as_array()
-                .map(|series| {
+                .map_or_default(|series| {
                     series
                         .iter()
                         .filter(|item| item["tvdb_id"].is_null())
                         .count()
                 })
-                .unwrap_or_default()
         };
 
         assert_eq!(tmdb_primary_series(&fixture_response("Titles", "")), 1);

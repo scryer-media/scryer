@@ -44,6 +44,64 @@ test("only episode mappings that changed since their last request are asked abou
   );
 });
 
+test("a changed quality profile asks again about that file alone", () => {
+  const mappings = {
+    a: episodeTargetValue(["e1"]),
+    b: episodeTargetValue(["e2"]),
+  };
+  const requested = {
+    a: manualImportVerdictKey(["e1"]),
+    b: manualImportVerdictKey(["e2"]),
+  };
+  assert.deepEqual(
+    pendingManualImportVerdictRequests(mappings, requested, {
+      a: "q00000000000000a1",
+    }),
+    [
+      {
+        candidateId: "a",
+        episodeIds: ["e1"],
+        qualityProfileKey: "q00000000000000a1",
+      },
+    ],
+  );
+  assert.deepEqual(
+    pendingManualImportVerdictRequests(
+      mappings,
+      { ...requested, a: manualImportVerdictKey(["e1"], "") },
+      { a: "" },
+    ),
+    [],
+    "the main profile chosen and asked about is not asked again",
+  );
+  assert.deepEqual(
+    pendingManualImportVerdictRequests(
+      mappings,
+      { ...requested, a: manualImportVerdictKey(["e1"], "") },
+      {},
+    ),
+    [{ candidateId: "a", episodeIds: ["e1"] }],
+    "going back to the download's own profile asks again",
+  );
+  const estimate = {
+    key: manualImportVerdictKey(["e1"], "q00000000000000a1"),
+    verdict: "UPGRADE" as const,
+    episodeCount: 1,
+  };
+  assert.equal(
+    currentManualImportVerdict(
+      estimate,
+      episodeTargetValue(["e1"]),
+      "q00000000000000a1",
+    ),
+    estimate,
+  );
+  assert.equal(
+    currentManualImportVerdict(estimate, episodeTargetValue(["e1"])),
+    null,
+  );
+});
+
 test("an estimate is shown only for the mapping it was asked for", () => {
   const estimate = {
     key: manualImportVerdictKey(["e1", "e2"]),

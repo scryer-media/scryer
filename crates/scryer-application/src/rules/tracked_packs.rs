@@ -58,7 +58,7 @@ impl AppUseCase {
             installation.revision += 1;
             installation.last_updated = Utc::now();
             let engine = self.prospective_engine(&retired, &[]).await?;
-            let actor = User::system_execution_actor();
+            let actor = crate::identity::scryer_caller();
             let history = history_for(&retired, "builtin_policy_updated", &actor.id);
             if !self
                 .services
@@ -74,6 +74,19 @@ impl AppUseCase {
             {
                 return Err(stale_pack_revision());
             }
+            self.swap_user_rules_engine(engine);
+            return Ok(());
+        }
+        // An operator who uninstalled the pack keeps it uninstalled; it comes
+        // back only when they install it again.
+        if self
+            .services
+            .customization
+            .rule_sets
+            .is_rule_pack_dismissed(&pack.registry.id)
+            .await?
+        {
+            let engine = self.prospective_engine(&[], &[]).await?;
             self.swap_user_rules_engine(engine);
             return Ok(());
         }
@@ -104,7 +117,7 @@ impl AppUseCase {
         )?);
 
         let engine = self.prospective_engine(&changed, &[]).await?;
-        let actor = User::system_execution_actor();
+        let actor = crate::identity::scryer_caller();
         let mut history = history_for(&changed, "builtin_trash_seeded", &actor.id);
         for change in &mut history {
             if adopted_ids.contains(change.rule_set_id.as_str()) {
@@ -247,12 +260,14 @@ impl AppUseCase {
             .await
     }
 
+    #[allow(clippy::too_many_arguments)]
     pub async fn set_tracked_rule_pack_settings(
         &self,
         actor: &User,
         pack_id: &str,
         enabled_template_ids: &[String],
         priorities: &[(String, i32)],
+        tag_filters: &[(String, Vec<String>)],
         auto_update: bool,
         expected_revision: i64,
     ) -> AppResult<RulePackInstallation> {
@@ -287,6 +302,16 @@ impl AppUseCase {
                 "duplicate rule pack priority template ID".to_string(),
             ));
         }
+        let tag_filter_by_template: BTreeMap<_, _> = tag_filters
+            .iter()
+            .map(|(template_id, tags)| (template_id.clone(), normalized_tag_filter(tags)))
+            .collect();
+        if tag_filter_by_template.len() != tag_filters.len() {
+            return Err(AppError::validation_refused(
+                crate::error_reasons::rules::PACK_TAG_FILTER_TEMPLATE_ID_DUPLICATED,
+                "duplicate rule pack tag filter template ID".to_string(),
+            ));
+        }
         let active: BTreeSet<_> = installation
             .members
             .iter()
@@ -295,6 +320,9 @@ impl AppUseCase {
             .collect();
         if enabled.iter().any(|id| !active.contains(id.as_str()))
             || priority_by_template
+                .keys()
+                .any(|id| !active.contains(id.as_str()))
+            || tag_filter_by_template
                 .keys()
                 .any(|id| !active.contains(id.as_str()))
         {
@@ -329,11 +357,19 @@ impl AppUseCase {
                 .get(&member.template_id)
                 .copied()
                 .unwrap_or(rule.priority);
-            if rule.enabled == next_enabled && rule.priority == next_priority {
+            let next_tag_filter = tag_filter_by_template
+                .get(&member.template_id)
+                .cloned()
+                .unwrap_or_else(|| rule.managed_tag_filter.clone());
+            if rule.enabled == next_enabled
+                && rule.priority == next_priority
+                && rule.managed_tag_filter == next_tag_filter
+            {
                 continue;
             }
             rule.enabled = next_enabled;
             rule.priority = next_priority;
+            rule.managed_tag_filter = next_tag_filter;
             rule.updated_at = Utc::now();
             changed.push(rule);
         }
@@ -766,12 +802,24 @@ fn legacy_locale_template_id(managed_key: Option<&str>) -> Option<&'static str> 
 
 fn preserve_adopted_metadata(adopted: &mut RuleSet, legacy: &RuleSet) {
     adopted.created_at = legacy.created_at;
+    adopted.managed_tag_filter = legacy.managed_tag_filter.clone();
     if legacy.is_managed {
         adopted.is_managed = true;
         adopted.applied_facets = legacy.applied_facets.clone();
         adopted.managed_key = legacy.managed_key.clone();
-        adopted.managed_tag_filter = legacy.managed_tag_filter.clone();
     }
+}
+
+/// The stored form of a tag filter: lowercase, trimmed, without blanks or
+/// repeats, and `None` once nothing is left so the rule applies everywhere.
+fn normalized_tag_filter(tags: &[String]) -> Option<Vec<String>> {
+    let mut seen = BTreeSet::new();
+    let tags = tags
+        .iter()
+        .map(|tag| tag.trim().to_lowercase())
+        .filter(|tag| !tag.is_empty() && seen.insert(tag.clone()))
+        .collect::<Vec<_>>();
+    (!tags.is_empty()).then_some(tags)
 }
 
 fn retired_rules(existing: &[RuleSet]) -> AppResult<Vec<RuleSet>> {

@@ -115,7 +115,7 @@ async fn handle(
             let reference: IndexerClientArtifactReference =
                 serde_json::from_slice(&plaintext).map_err(|_| invalid_reference())?;
             if let Some(key) = request.key {
-                let authenticated = state.app.authenticate_indexer_client(&key).await?;
+                let authenticated = state.app.identify_indexer_client(&key).await?;
                 reference.require_authenticated_client(&authenticated, protocol)?;
             }
             return artifact_response(
@@ -129,7 +129,7 @@ async fn handle(
         let authenticated = Arc::new(
             state
                 .app
-                .authenticate_indexer_client(request.key.as_deref().ok_or_else(invalid_key)?)
+                .identify_indexer_client(request.key.as_deref().ok_or_else(invalid_key)?)
                 .await?,
         );
         usage = Some(authenticated.clone());

@@ -641,13 +641,11 @@ impl ExternalArrClient {
                 Ok(detail) => detail
                     .get("fields")
                     .and_then(Value::as_array)
-                    .map(|f| flatten_arr_fields(f))
-                    .unwrap_or_default(),
+                    .map_or_default(|f| flatten_arr_fields(f)),
                 Err(_) => item
                     .get("fields")
                     .and_then(Value::as_array)
-                    .map(|f| flatten_arr_fields(f))
-                    .unwrap_or_default(),
+                    .map_or_default(|f| flatten_arr_fields(f)),
             };
 
             results.push(ArrDownloadClient {
@@ -688,8 +686,7 @@ impl ExternalArrClient {
             let fields = item
                 .get("fields")
                 .and_then(Value::as_array)
-                .map(|fields| flatten_arr_fields(fields))
-                .unwrap_or_default();
+                .map_or_default(|fields| flatten_arr_fields(fields));
 
             results.push(ArrIndexer {
                 id,
@@ -760,8 +757,7 @@ impl ExternalArrClient {
                     fields: item
                         .get("fields")
                         .and_then(Value::as_array)
-                        .map(|fields| flatten_arr_fields(fields))
-                        .unwrap_or_default(),
+                        .map_or_default(|fields| flatten_arr_fields(fields)),
                 })
             })
             .collect())
@@ -802,7 +798,7 @@ impl ExternalArrClient {
                     format_items: item
                         .get("formatItems")
                         .and_then(Value::as_array)
-                        .map(|items| {
+                        .map_or_default(|items| {
                             items
                                 .iter()
                                 .filter_map(|entry| {
@@ -821,8 +817,7 @@ impl ExternalArrClient {
                                     })
                                 })
                                 .collect()
-                        })
-                        .unwrap_or_default(),
+                        }),
                 })
             })
             .collect())
@@ -907,7 +902,7 @@ impl ExternalArrClient {
                 let seasons = item
                     .get("seasons")
                     .and_then(Value::as_array)
-                    .map(|seasons| {
+                    .map_or_default(|seasons| {
                         seasons
                             .iter()
                             .filter_map(|season| {
@@ -925,8 +920,7 @@ impl ExternalArrClient {
                                 })
                             })
                             .collect()
-                    })
-                    .unwrap_or_default();
+                    });
 
                 Some(ArrSeries {
                     id,
@@ -952,14 +946,13 @@ impl ExternalArrClient {
                     statistics: item
                         .get("statistics")
                         .and_then(Value::as_object)
-                        .map(|statistics| ArrSeriesStatistics {
+                        .map_or_default(|statistics| ArrSeriesStatistics {
                             total_episode_count: value_i32(statistics.get("totalEpisodeCount"))
                                 .or_else(|| value_i32(statistics.get("episodeCount"))),
                             monitored_episode_count: value_i32(
                                 statistics.get("monitoredEpisodeCount"),
                             ),
-                        })
-                        .unwrap_or_default(),
+                        }),
                 })
             })
             .collect())
@@ -1462,19 +1455,16 @@ fn value_bool(value: Option<&Value>) -> Option<bool> {
 }
 
 fn value_i64_vec(value: Option<&Value>) -> Vec<i64> {
-    value
-        .and_then(Value::as_array)
-        .map(|values| {
-            values
-                .iter()
-                .filter_map(|value| match value {
-                    Value::Number(number) => number.as_i64(),
-                    Value::String(value) => value.trim().parse::<i64>().ok(),
-                    _ => None,
-                })
-                .collect()
-        })
-        .unwrap_or_default()
+    value.and_then(Value::as_array).map_or_default(|values| {
+        values
+            .iter()
+            .filter_map(|value| match value {
+                Value::Number(number) => number.as_i64(),
+                Value::String(value) => value.trim().parse::<i64>().ok(),
+                _ => None,
+            })
+            .collect()
+    })
 }
 
 fn value_trimmed_string(value: Option<&Value>) -> Option<String> {

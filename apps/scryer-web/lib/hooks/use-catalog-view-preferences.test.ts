@@ -17,6 +17,8 @@ function harness(
   experimentalFeaturesEnabled = false,
   // Whether the instance's switches have loaded; a test may flip it.
   instance = { featuresLoaded: true },
+  // The device class the hook sees; a test may flip it.
+  device = { mobile: false },
 ) {
   const slots: unknown[] = [];
   const effects: (() => void)[] = [];
@@ -82,7 +84,7 @@ function harness(
   const modules: Record<string, unknown> = {
     react,
     urql: { useClient: () => client },
-    sonner: { toast: { error() {} } },
+    "@/components/ui/sonner": { toast: { error() {} } },
     "@/lib/context/ui-settings-context": { useUiSettings: () => uiSettings },
     "@/lib/context/instance-features-context": {
       useInstanceFeatures: () => ({
@@ -93,13 +95,14 @@ function harness(
       useInstanceFeaturesLoaded: () => instance.featuresLoaded,
     },
     "@/lib/graphql/mutations": { setMyCatalogViewMutation: "mutation" },
-    "@/lib/hooks/use-mobile": { useIsMobile: () => false },
+    "@/lib/hooks/use-mobile": { useIsMobile: () => device.mobile },
     "@/lib/utils/catalog-view-preferences": preferences,
     "@/components/views/media-content/content-view-mode": contentViewMode,
     "@/components/views/media-content/title-table-shared": {
       TITLE_TABLE_COLUMN_KEYS: [],
       defaultTitleTableVisibleColumnsForView: () => ({}),
       isTitleTableColumnSupportedForView: () => true,
+      isTitleTableSortKey: (key: string) => ["name", "size"].includes(key),
     },
   };
   const code = ts.transpileModule(
@@ -130,6 +133,8 @@ function harness(
   return {
     mutations,
     settingsWrites,
+    // The profile the hook reads; a test may replace or unload it.
+    profile: uiSettings,
     render() {
       cursor = 0;
       const result = module.exports.useCatalogViewPreferences(
@@ -155,6 +160,9 @@ function installStorage(t: test.TestContext, stored: Record<string, string>) {
         setItem: (key: string, value: string) => {
           storage.set(key, value);
         },
+        removeItem: (key: string) => {
+          storage.delete(key);
+        },
       },
     },
   });
@@ -172,7 +180,12 @@ test("a saved graph view opens with experimental features off without rewriting 
   const storage = installStorage(t, {});
   const h = harness({
     catalogViews: [
-      { deviceClass: "DESKTOP", facet: "SERIES", viewMode: "GRAPH" },
+      {
+        deviceClass: "DESKTOP",
+        facet: "SERIES",
+        viewMode: "GRAPH",
+        sort: null,
+      },
     ],
     tableColumns: [],
   });
@@ -192,7 +205,12 @@ test("a saved graph view shows the graph while experimental features are on", as
   const h = harness(
     {
       catalogViews: [
-        { deviceClass: "DESKTOP", facet: "SERIES", viewMode: "GRAPH" },
+        {
+          deviceClass: "DESKTOP",
+          facet: "SERIES",
+          viewMode: "GRAPH",
+          sort: null,
+        },
       ],
       tableColumns: [],
     },
@@ -235,6 +253,7 @@ test("a saved graph view opens immediately before the instance switches load", a
         deviceClass: "DESKTOP" as const,
         facet: "SERIES" as const,
         viewMode: "GRAPH" as const,
+        sort: null,
       },
     ],
     tableColumns: [],
@@ -264,7 +283,12 @@ test("a non-graph choice never waits on the switches", (t) => {
   const rendered = harness(
     {
       catalogViews: [
-        { deviceClass: "DESKTOP", facet: "SERIES", viewMode: "COMPACT" },
+        {
+          deviceClass: "DESKTOP",
+          facet: "SERIES",
+          viewMode: "COMPACT",
+          sort: null,
+        },
       ],
       tableColumns: [],
     },
@@ -273,4 +297,221 @@ test("a non-graph choice never waits on the switches", (t) => {
   ).render();
   assert.equal(rendered.viewMode, "compact");
   assert.equal(rendered.viewModePending, false);
+});
+
+test("a saved sort is restored and a new one is saved with the view mode shown", async (t) => {
+  installStorage(t, {});
+  const h = harness({
+    catalogViews: [
+      {
+        deviceClass: "DESKTOP",
+        facet: "SERIES",
+        viewMode: "POSTER",
+        sort: { key: "size", direction: "DESC" },
+      },
+    ],
+    tableColumns: [],
+  });
+  const restored = h.render();
+  assert.deepEqual(restored.sort, { key: "size", direction: "desc" });
+
+  restored.setSort({ key: "name", direction: "asc" });
+  const sorted = h.render();
+  assert.deepEqual(sorted.sort, { key: "name", direction: "asc" });
+  await Promise.resolve();
+  assert.deepEqual(h.mutations, [
+    {
+      input: {
+        deviceClass: "DESKTOP",
+        facet: "SERIES",
+        viewMode: "POSTER",
+        sort: { key: "name", direction: "ASC" },
+      },
+    },
+  ]);
+});
+
+test("a saved sort this version cannot sort by is ignored", (t) => {
+  installStorage(t, {});
+  const rendered = harness({
+    catalogViews: [
+      {
+        deviceClass: "DESKTOP",
+        facet: "SERIES",
+        viewMode: "POSTER",
+        sort: { key: "retired", direction: "DESC" },
+      },
+    ],
+    tableColumns: [],
+  }).render();
+  assert.equal(rendered.sort, null);
+});
+
+test("a saved sort keeps its identity when the profile is replaced with equal content", (t) => {
+  installStorage(t, {});
+  const settings = (): Pick<UiSettings, "catalogViews" | "tableColumns"> => ({
+    catalogViews: [
+      {
+        deviceClass: "DESKTOP",
+        facet: "SERIES",
+        viewMode: "POSTER",
+        sort: { key: "size", direction: "DESC" },
+      },
+    ],
+    tableColumns: [],
+  });
+  const h = harness(settings());
+  const first = h.render().sort;
+  h.profile.uiSettings = settings() as UiSettings;
+  const second = h.render().sort;
+  assert.deepEqual(second, { key: "size", direction: "desc" });
+  assert.equal(second, first);
+
+  // A different saved sort is a new value.
+  h.profile.uiSettings = {
+    ...settings(),
+    catalogViews: [
+      {
+        deviceClass: "DESKTOP",
+        facet: "SERIES",
+        viewMode: "POSTER",
+        sort: { key: "size", direction: "ASC" },
+      },
+    ],
+  } as UiSettings;
+  assert.deepEqual(h.render().sort, { key: "size", direction: "asc" });
+});
+
+test("the sort this browser stored applies until the profile loads, then the profile's", async (t) => {
+  const storageKey = `${preferences.CATALOG_SORT_STORAGE_KEY}:DESKTOP:series`;
+  const storage = installStorage(t, {
+    [storageKey]: JSON.stringify({ key: "size", direction: "desc" }),
+  });
+  const h = harness({
+    catalogViews: [
+      {
+        deviceClass: "DESKTOP",
+        facet: "SERIES",
+        viewMode: "POSTER",
+        sort: { key: "name", direction: "DESC" },
+      },
+    ],
+    tableColumns: [],
+  });
+  h.profile.uiSettingsLoaded = false;
+  assert.deepEqual(h.render().sort, { key: "size", direction: "desc" });
+
+  h.profile.uiSettingsLoaded = true;
+  const loaded = h.render();
+  assert.deepEqual(loaded.sort, { key: "name", direction: "desc" });
+
+  // A new choice is stored in this browser as well as saved to the profile.
+  loaded.setSort({ key: "size", direction: "asc" });
+  assert.deepEqual(JSON.parse(storage.get(storageKey) ?? "null"), {
+    key: "size",
+    direction: "asc",
+  });
+  await Promise.resolve();
+  assert.equal(h.mutations.length, 1);
+});
+
+test("a stored sort this version cannot sort by is ignored", (t) => {
+  installStorage(t, {
+    [`${preferences.CATALOG_SORT_STORAGE_KEY}:DESKTOP:series`]: JSON.stringify({
+      key: "retired",
+      direction: "desc",
+    }),
+  });
+  const h = harness({ catalogViews: [], tableColumns: [] });
+  h.profile.uiSettingsLoaded = false;
+  assert.equal(h.render().sort, null);
+});
+
+test("a stored sort that differs from the loaded profile's is replaced with the profile's", (t) => {
+  const storageKey = `${preferences.CATALOG_SORT_STORAGE_KEY}:DESKTOP:series`;
+  const storage = installStorage(t, {
+    [storageKey]: JSON.stringify({ key: "size", direction: "desc" }),
+  });
+  const h = harness({
+    catalogViews: [
+      {
+        deviceClass: "DESKTOP",
+        facet: "SERIES",
+        viewMode: "POSTER",
+        sort: { key: "name", direction: "ASC" },
+      },
+    ],
+    tableColumns: [],
+  });
+  h.profile.uiSettingsLoaded = false;
+  assert.deepEqual(h.render().sort, { key: "size", direction: "desc" });
+  assert.deepEqual(JSON.parse(storage.get(storageKey) ?? "null"), {
+    key: "size",
+    direction: "desc",
+  });
+
+  h.profile.uiSettingsLoaded = true;
+  const loaded = h.render().sort;
+  assert.deepEqual(loaded, { key: "name", direction: "asc" });
+  assert.deepEqual(JSON.parse(storage.get(storageKey) ?? "null"), {
+    key: "name",
+    direction: "asc",
+  });
+  // Storing the profile's sort does not change the sort the hook returns.
+  assert.equal(h.render().sort, loaded);
+});
+
+test("a stored sort is cleared when the loaded profile has none", (t) => {
+  const storageKey = `${preferences.CATALOG_SORT_STORAGE_KEY}:DESKTOP:series`;
+  const storage = installStorage(t, {
+    [storageKey]: JSON.stringify({ key: "size", direction: "desc" }),
+  });
+  const h = harness({
+    catalogViews: [
+      {
+        deviceClass: "DESKTOP",
+        facet: "SERIES",
+        viewMode: "POSTER",
+        sort: null,
+      },
+    ],
+    tableColumns: [],
+  });
+  h.profile.uiSettingsLoaded = false;
+  assert.deepEqual(h.render().sort, { key: "size", direction: "desc" });
+
+  h.profile.uiSettingsLoaded = true;
+  assert.equal(h.render().sort, null);
+  assert.equal(storage.has(storageKey), false);
+});
+
+test("each device class keeps its own stored sort", (t) => {
+  const desktopKey = `${preferences.CATALOG_SORT_STORAGE_KEY}:DESKTOP:series`;
+  const mobileKey = `${preferences.CATALOG_SORT_STORAGE_KEY}:MOBILE:series`;
+  const storage = installStorage(t, {
+    [desktopKey]: JSON.stringify({ key: "size", direction: "desc" }),
+  });
+  const device = { mobile: true };
+  const h = harness(
+    { catalogViews: [], tableColumns: [] },
+    false,
+    { featuresLoaded: true },
+    device,
+  );
+  h.profile.uiSettingsLoaded = false;
+  const mobile = h.render();
+  assert.equal(mobile.sort, null);
+
+  mobile.setSort({ key: "name", direction: "asc" });
+  assert.deepEqual(JSON.parse(storage.get(mobileKey) ?? "null"), {
+    key: "name",
+    direction: "asc",
+  });
+  assert.deepEqual(JSON.parse(storage.get(desktopKey) ?? "null"), {
+    key: "size",
+    direction: "desc",
+  });
+
+  device.mobile = false;
+  assert.deepEqual(h.render().sort, { key: "size", direction: "desc" });
 });

@@ -41,11 +41,11 @@ pub(crate) use scryer_application::rss_poll_is_due;
 /// The scheduler honours that one value rather than parsing the env a second
 /// time and risking two answers in one process.
 pub(crate) use scryer_application::rss_target_interval;
-const LOW_QUOTA_RSS_TARGET_INTERVAL: Duration = Duration::from_secs(60 * 60);
-const QUOTA_OBSERVATION_STALE_AFTER: Duration = Duration::from_secs(24 * 60 * 60);
-const EXHAUSTED_QUOTA_PROBE_AFTER: Duration = Duration::from_secs(6 * 60 * 60);
-const SCHEDULER_STATE_RETENTION: Duration = Duration::from_secs(30 * 24 * 60 * 60);
-const SCHEDULER_PRUNE_INTERVAL: Duration = Duration::from_secs(24 * 60 * 60);
+const LOW_QUOTA_RSS_TARGET_INTERVAL: Duration = Duration::from_hours(1);
+const QUOTA_OBSERVATION_STALE_AFTER: Duration = Duration::from_hours(24);
+const EXHAUSTED_QUOTA_PROBE_AFTER: Duration = Duration::from_hours(6);
+const SCHEDULER_STATE_RETENTION: Duration = Duration::from_hours(24 * 30);
+const SCHEDULER_PRUNE_INTERVAL: Duration = Duration::from_hours(24);
 
 #[derive(Clone, Default)]
 pub struct InMemoryUpstreamScheduler {
@@ -160,10 +160,45 @@ impl InMemoryUpstreamScheduler {
         };
         flush_dirty_state(&store, &self.state).await
     }
+
+    async fn forget_cooldown(
+        &self,
+        destination_key: &str,
+        observed_at: DateTime<Utc>,
+    ) -> AppResult<bool> {
+        let store = self.persistence.clone();
+        let _cooldown_writes = match store.as_ref() {
+            Some(store) => Some(store.cooldown_writes.lock().await),
+            None => None,
+        };
+        let registry = RateLimitRegistry::indexers();
+        let destination = DestinationKey::from(destination_key);
+        if registry
+            .destination_cooldown_reason(&destination)
+            .is_none_or(|(_, latest)| latest != observed_at)
+        {
+            return Ok(false);
+        }
+        // The stored row first: if that fails the cooldown stays, to be tried
+        // again, and a restart cannot bring back one reported as lifted.
+        if let Some(store) = store.as_ref() {
+            store.delete_destination_cooldown(destination_key).await?;
+        }
+        // A refusal recorded meanwhile stays, and the next flush stores it.
+        Ok(registry.clear_destination_cooldown_if_observed(&destination, observed_at))
+    }
 }
 
 #[async_trait]
 impl UpstreamScheduler for InMemoryUpstreamScheduler {
+    async fn forget_destination_cooldown(
+        &self,
+        destination_key: &str,
+        observed_at: DateTime<Utc>,
+    ) -> AppResult<bool> {
+        self.forget_cooldown(destination_key, observed_at).await
+    }
+
     async fn admit_batch(
         &self,
         request: SchedulerBatchRequest,
@@ -580,11 +615,17 @@ fn apply_quota_observation(entry: &mut SchedulerStateEntry, feedback: &Scheduler
 #[derive(Clone)]
 struct SqlUpstreamSchedulerStore {
     datastore: StoreDatastore,
+    /// Held from draining the dirty cooldowns until they are written, and
+    /// while one is lifted: a flush already under way would restore its row.
+    cooldown_writes: Arc<tokio::sync::Mutex<()>>,
 }
 
 impl SqlUpstreamSchedulerStore {
     fn new(datastore: StoreDatastore) -> Self {
-        Self { datastore }
+        Self {
+            datastore,
+            cooldown_writes: Arc::default(),
+        }
     }
 
     async fn prune_stale_rows(&self, now: DateTime<Utc>) -> AppResult<()> {
@@ -718,7 +759,7 @@ impl SqlUpstreamSchedulerStore {
         let rows = SqlRuntime::fetch_all(
             self.datastore.read_exec(),
             "SELECT destination_key, cooldown_until, retry_after_seconds, source,
-                    status_code, message, observed_at
+                    status_code, message, reason_code, observed_at
              FROM upstream_destination_cooldowns",
             &[],
         )
@@ -743,6 +784,7 @@ impl SqlUpstreamSchedulerStore {
                 source,
                 status_code,
                 message: row.opt_text("message")?,
+                reason_code: row.opt_text("reason_code")?,
                 observed_at: row.opt_timestamp("observed_at")?.unwrap_or_else(Utc::now),
             });
         }
@@ -767,6 +809,27 @@ impl SqlUpstreamSchedulerStore {
         self.flush_upserts(
             "flush_upstream_scheduler_rss_cadence",
             vec![Self::rss_cadence_upserts(entries)],
+        )
+        .await
+    }
+
+    async fn delete_destination_cooldown(&self, destination_key: &str) -> AppResult<()> {
+        let destination_key = destination_key.to_string();
+        SqlRuntime::run_in_transaction(
+            &self.datastore,
+            "delete_upstream_destination_cooldown",
+            move |tx| {
+                let destination_key = destination_key.clone();
+                Box::pin(async move {
+                    tx.execute(
+                        "DELETE FROM upstream_destination_cooldowns
+                         WHERE destination_key = {}",
+                        &[SqlArg::Text(destination_key)],
+                    )
+                    .await?;
+                    Ok(())
+                })
+            },
         )
         .await
     }
@@ -858,8 +921,7 @@ impl SqlUpstreamSchedulerStore {
                     SqlArg::Text(
                         key.account_quota_key
                             .as_ref()
-                            .map(ToString::to_string)
-                            .unwrap_or_default(),
+                            .map_or_default(ToString::to_string),
                     ),
                     SqlArg::Text(key.rss_request_key.clone().unwrap_or_default()),
                     SqlArg::OptI64(entry.api_current.map(|value| value as i64)),
@@ -929,8 +991,7 @@ impl SqlUpstreamSchedulerStore {
                     SqlArg::Text(
                         key.account_quota_key
                             .as_ref()
-                            .map(ToString::to_string)
-                            .unwrap_or_default(),
+                            .map_or_default(ToString::to_string),
                     ),
                     SqlArg::Text(key.rss_request_key.clone().unwrap_or_default()),
                     SqlArg::OptTimestamp(entry.last_successful_poll_at),
@@ -954,9 +1015,9 @@ impl SqlUpstreamSchedulerStore {
     fn destination_cooldown_upserts(cooldowns: Vec<PersistedDestinationCooldown>) -> UpsertBatch {
         const UPSERT_COOLDOWN_SQL: &str = "INSERT INTO upstream_destination_cooldowns (
                     destination_key, cooldown_until, retry_after_seconds, source,
-                    status_code, message, observed_at, updated_at
+                    status_code, message, reason_code, observed_at, updated_at
                  )
-                 VALUES ({}, {}, {}, {}, {}, {}, {}, {})
+                 VALUES ({}, {}, {}, {}, {}, {}, {}, {}, {})
                  ON CONFLICT (destination_key)
                  DO UPDATE SET
                     cooldown_until = excluded.cooldown_until,
@@ -964,6 +1025,7 @@ impl SqlUpstreamSchedulerStore {
                     source = excluded.source,
                     status_code = excluded.status_code,
                     message = excluded.message,
+                    reason_code = excluded.reason_code,
                     observed_at = excluded.observed_at,
                     updated_at = excluded.updated_at";
 
@@ -981,6 +1043,7 @@ impl SqlUpstreamSchedulerStore {
                     SqlArg::Text(cooldown.source.as_persistent_str().to_string()),
                     SqlArg::OptI64(cooldown.status_code.map(i64::from)),
                     SqlArg::OptText(cooldown.message),
+                    SqlArg::OptText(cooldown.reason_code),
                     SqlArg::Timestamp(cooldown.observed_at),
                     SqlArg::Timestamp(updated_at),
                 ]
@@ -1023,6 +1086,7 @@ async fn flush_dirty_state(
     store: &SqlUpstreamSchedulerStore,
     state: &Arc<Mutex<SchedulerState>>,
 ) -> AppResult<()> {
+    let _cooldown_writes = store.cooldown_writes.lock().await;
     let (entries, rss_cadence) = drain_dirty_state(state);
     let destination_cooldowns = RateLimitRegistry::indexers().drain_dirty_destination_cooldowns();
     if entries.is_empty() && rss_cadence.is_empty() && destination_cooldowns.is_empty() {
@@ -1445,7 +1509,7 @@ fn retry_after_for_deferral(candidate: &SchedulerCandidate) -> Option<Duration> 
     {
         return Some(delay);
     }
-    Some(Duration::from_secs(60))
+    Some(Duration::from_mins(1))
 }
 
 fn candidate_score(candidate: &SchedulerCandidate, now: DateTime<Utc>) -> f64 {
@@ -1460,25 +1524,20 @@ fn candidate_score(candidate: &SchedulerCandidate, now: DateTime<Utc>) -> f64 {
     let learned = candidate
         .learning_context
         .as_ref()
-        .map(|context| {
+        .map_or_default(|context| {
             if context.historically_useful {
                 10.0
             } else {
                 0.0
             }
-        })
-        .unwrap_or_default();
-    let freshness = candidate
-        .freshness
-        .as_ref()
-        .map(|freshness| {
-            if now >= freshness.latest_safe_poll_at {
-                30.0
-            } else {
-                freshness.freshness_risk.clamp(0.0, 1.0) * 15.0
-            }
-        })
-        .unwrap_or_default();
+        });
+    let freshness = candidate.freshness.as_ref().map_or_default(|freshness| {
+        if now >= freshness.latest_safe_poll_at {
+            30.0
+        } else {
+            freshness.freshness_risk.clamp(0.0, 1.0) * 15.0
+        }
+    });
 
     intent + candidate.expected_value.score + learned + freshness
 }
@@ -1536,6 +1595,7 @@ fn api_remaining_fraction(entry: &SchedulerStateEntry) -> Option<f64> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::assert_matches;
     // The cadence knob itself now lives in `scryer-application`; these
     // assertions stay here because they pin the contract this scheduler's
     // deferral arithmetic is written against.
@@ -1582,7 +1642,7 @@ mod tests {
         );
         assert_eq!(
             parse_rss_target_interval(Some("7200")),
-            Duration::from_secs(7200)
+            Duration::from_hours(2)
         );
     }
 
@@ -1605,7 +1665,7 @@ mod tests {
             EXHAUSTED_QUOTA_PROBE_AFTER
         );
 
-        let very_long = Duration::from_secs(12 * 60 * 60);
+        let very_long = Duration::from_hours(12);
         assert_eq!(
             rss_target_interval_for_quota_with_default(very_long, Some(0.9), false),
             very_long
@@ -1669,15 +1729,16 @@ mod tests {
         // shared across tests.
         let dest = DestinationKey::from("interactive-cooldown-bypass.test");
         RateLimitRegistry::indexers()
-            .record_destination_cooldown(&dest, Duration::from_secs(300), RetryAfterSource::Seconds)
+            .record_destination_cooldown(&dest, Duration::from_mins(5), RetryAfterSource::Seconds)
             .await;
 
         let mut interactive = candidate(SchedulerIntent::InteractiveSearch, 10.0);
         interactive.host_key = HostKey::from("interactive-cooldown-bypass.test");
         interactive.destination_key = dest.clone();
         let decision = decide_candidate(interactive, Utc::now(), None, None);
-        assert!(
-            matches!(decision, SchedulerAdmission::Admit { .. }),
+        assert_matches!(
+            decision,
+            SchedulerAdmission::Admit { .. },
             "interactive search must attempt the wire during a destination cooldown: {decision:?}"
         );
 
@@ -1685,14 +1746,12 @@ mod tests {
         background.host_key = HostKey::from("interactive-cooldown-bypass.test");
         background.destination_key = dest;
         let decision = decide_candidate(background, Utc::now(), None, None);
-        assert!(
-            matches!(
-                decision,
-                SchedulerAdmission::Skip {
-                    reason: SkipReason::DestinationCooldown,
-                    ..
-                }
-            ),
+        assert_matches!(
+            decision,
+            SchedulerAdmission::Skip {
+                reason: SkipReason::DestinationCooldown,
+                ..
+            },
             "background work still honors the destination cooldown: {decision:?}"
         );
     }
@@ -1777,9 +1836,7 @@ mod tests {
     #[tokio::test]
     async fn equally_ranked_batch_decisions_preserve_input_order() {
         let scheduler = InMemoryUpstreamScheduler::new();
-        let candidates = (0..3)
-            .map(|_| candidate(SchedulerIntent::InteractiveSearch, 10.0))
-            .collect::<Vec<_>>();
+        let candidates = Vec::from_fn(3, |_| candidate(SchedulerIntent::InteractiveSearch, 10.0));
         let expected_ids = candidates
             .iter()
             .map(|candidate| candidate.candidate_id.clone())
@@ -1845,14 +1902,12 @@ mod tests {
             .await
             .expect("admission should succeed");
 
-        assert!(
-            matches!(
-                decision.decisions.as_slice(),
-                [SchedulerAdmission::Defer {
-                    reason: DeferralReason::AccountQuotaProbePending,
-                    ..
-                }]
-            ),
+        assert_matches!(
+            decision.decisions.as_slice(),
+            [SchedulerAdmission::Defer {
+                reason: DeferralReason::AccountQuotaProbePending,
+                ..
+            }],
             "unexpected decision: {:?}",
             decision.decisions
         );
@@ -1891,11 +1946,9 @@ mod tests {
             .await
             .expect("admission should succeed");
 
-        assert!(
-            matches!(
-                decision.decisions.as_slice(),
-                [SchedulerAdmission::Admit { .. }]
-            ),
+        assert_matches!(
+            decision.decisions.as_slice(),
+            [SchedulerAdmission::Admit { .. }],
             "unexpected decision: {:?}",
             decision.decisions
         );
@@ -1925,11 +1978,9 @@ mod tests {
             .await
             .expect("admission should succeed");
 
-        assert!(
-            matches!(
-                decision.decisions.as_slice(),
-                [SchedulerAdmission::Admit { .. }]
-            ),
+        assert_matches!(
+            decision.decisions.as_slice(),
+            [SchedulerAdmission::Admit { .. }],
             "unexpected decision: {:?}",
             decision.decisions
         );
@@ -1970,14 +2021,12 @@ mod tests {
             .await
             .expect("admission should succeed");
 
-        assert!(
-            matches!(
-                decision.decisions.as_slice(),
-                [SchedulerAdmission::Defer {
-                    reason: DeferralReason::AccountQuotaProbePending,
-                    ..
-                }]
-            ),
+        assert_matches!(
+            decision.decisions.as_slice(),
+            [SchedulerAdmission::Defer {
+                reason: DeferralReason::AccountQuotaProbePending,
+                ..
+            }],
             "unexpected decision: {:?}",
             decision.decisions
         );
@@ -2007,13 +2056,13 @@ mod tests {
             .await
             .expect("admission should succeed");
 
-        assert!(matches!(
+        assert_matches!(
             decision.decisions.as_slice(),
             [SchedulerAdmission::Admit {
                 reason: AdmissionReason::InteractiveDeadline,
                 ..
             }]
-        ));
+        );
     }
 
     #[tokio::test]
@@ -2028,13 +2077,13 @@ mod tests {
             .await
             .expect("admission should succeed");
 
-        assert!(matches!(
+        assert_matches!(
             decision.decisions.as_slice(),
             [SchedulerAdmission::Defer {
                 reason: DeferralReason::LowValueBackground,
                 ..
             }]
-        ));
+        );
     }
 
     #[tokio::test]
@@ -2074,7 +2123,7 @@ mod tests {
         candidate.freshness = Some(RssFreshnessContext {
             last_successful_poll_at: Some(now - chrono::Duration::minutes(20)),
             last_attempt_at: Some(now - chrono::Duration::minutes(10)),
-            target_interval: Duration::from_secs(900),
+            target_interval: Duration::from_mins(15),
             latest_safe_poll_at: now + chrono::Duration::minutes(30),
             estimated_feed_depth: Some(100),
             freshness_risk: 0.2,
@@ -2091,13 +2140,13 @@ mod tests {
             .await
             .expect("admission should succeed");
 
-        assert!(matches!(
+        assert_matches!(
             decision.decisions.as_slice(),
             [SchedulerAdmission::Defer {
                 reason: DeferralReason::RssCadence,
                 ..
             }]
-        ));
+        );
 
         let snapshot = scheduler
             .snapshot(SchedulerSnapshotFilter::default())
@@ -2110,7 +2159,7 @@ mod tests {
 
         assert_eq!(entry.deferred_count, 1);
         assert_eq!(entry.rss_last_attempt_at, None);
-        assert_eq!(entry.rss_target_interval, Some(Duration::from_secs(900)));
+        assert_eq!(entry.rss_target_interval, Some(Duration::from_mins(15)));
         assert_eq!(
             entry.rss_latest_safe_poll_at,
             Some(now + chrono::Duration::minutes(30))
@@ -2196,7 +2245,7 @@ mod tests {
                 observed_api_max: None,
                 observed_grab_current: None,
                 observed_grab_max: None,
-                retry_after: Some(Duration::from_secs(60)),
+                retry_after: Some(Duration::from_mins(1)),
                 cooldown_action: RateLimitCooldownAction::RecordFallback,
                 rss_last_seen_release_identity: None,
                 rss_last_seen_release_published_at: None,
@@ -2218,14 +2267,14 @@ mod tests {
             .await
             .expect("admission should succeed");
 
-        assert!(matches!(
+        assert_matches!(
             decision.decisions.as_slice(),
             [SchedulerAdmission::Skip {
                 reason: SkipReason::DestinationCooldown,
                 retry_after: Some(_),
                 ..
             }]
-        ));
+        );
     }
 
     #[tokio::test]
@@ -2251,7 +2300,7 @@ mod tests {
                 observed_api_max: None,
                 observed_grab_current: None,
                 observed_grab_max: None,
-                retry_after: Some(Duration::from_secs(60)),
+                retry_after: Some(Duration::from_mins(1)),
                 cooldown_action: RateLimitCooldownAction::AlreadyRecorded,
                 rss_last_seen_release_identity: None,
                 rss_last_seen_release_published_at: None,
@@ -2356,10 +2405,10 @@ mod tests {
             .await
             .expect("admission should succeed");
 
-        assert!(matches!(
+        assert_matches!(
             decision.decisions.as_slice(),
             [SchedulerAdmission::Admit { .. }]
-        ));
+        );
     }
 
     #[tokio::test]
@@ -2399,14 +2448,14 @@ mod tests {
             .await
             .expect("admission should succeed");
 
-        assert!(matches!(
+        assert_matches!(
             decision.decisions.as_slice(),
             [SchedulerAdmission::Defer {
                 reason: DeferralReason::AccountQuotaProbePending,
                 retry_after: Some(_),
                 ..
             }]
-        ));
+        );
     }
 
     #[tokio::test]
@@ -2447,13 +2496,13 @@ mod tests {
             .await
             .expect("admission should succeed");
 
-        assert!(matches!(
+        assert_matches!(
             decision.decisions.as_slice(),
             [SchedulerAdmission::Admit {
                 reason: AdmissionReason::InteractiveDeadline,
                 ..
             }]
-        ));
+        );
     }
 
     #[tokio::test]
@@ -2494,13 +2543,13 @@ mod tests {
             .await
             .expect("admission should succeed");
 
-        assert!(matches!(
+        assert_matches!(
             decision.decisions.as_slice(),
             [SchedulerAdmission::Admit {
                 reason: AdmissionReason::HighCapacity,
                 ..
             }]
-        ));
+        );
     }
 
     #[tokio::test]
@@ -2532,13 +2581,13 @@ mod tests {
             .await
             .expect("admission should succeed");
 
-        assert!(matches!(
+        assert_matches!(
             decision.decisions.as_slice(),
             [SchedulerAdmission::Admit {
                 reason: AdmissionReason::HighCapacity,
                 ..
             }]
-        ));
+        );
     }
 
     #[tokio::test]
@@ -2570,13 +2619,13 @@ mod tests {
             .await
             .expect("admission should succeed");
 
-        assert!(matches!(
+        assert_matches!(
             decision.decisions.as_slice(),
             [SchedulerAdmission::Admit {
                 reason: AdmissionReason::HighCapacity,
                 ..
             }]
-        ));
+        );
     }
 
     #[tokio::test]
@@ -2656,7 +2705,7 @@ mod tests {
         rss.freshness = Some(RssFreshnessContext {
             last_successful_poll_at: None,
             last_attempt_at: None,
-            target_interval: Duration::from_secs(900),
+            target_interval: Duration::from_mins(15),
             latest_safe_poll_at: now,
             estimated_feed_depth: None,
             freshness_risk: 1.0,
@@ -2673,13 +2722,13 @@ mod tests {
             .await
             .expect("admission should succeed");
 
-        assert!(matches!(
+        assert_matches!(
             decision.decisions.as_slice(),
             [SchedulerAdmission::Admit {
                 reason: AdmissionReason::RssFreshness,
                 ..
             }]
-        ));
+        );
     }
 
     #[tokio::test]
@@ -3291,11 +3340,9 @@ mod tests {
             .await
             .expect("admission should succeed");
 
-        assert!(
-            matches!(
-                decision.decisions.as_slice(),
-                [SchedulerAdmission::Admit { .. }]
-            ),
+        assert_matches!(
+            decision.decisions.as_slice(),
+            [SchedulerAdmission::Admit { .. }],
             "cold candidate should admit when quota is healthy: {:?}",
             decision.decisions
         );
@@ -3433,6 +3480,12 @@ mod tests {
                 .await
                 .expect("scheduler schema should apply");
         }
+        sqlx::query(include_str!(
+            "../../scryer/src/db/migrations/0386_upstream_cooldown_reason_code.sql"
+        ))
+        .execute(&pool)
+        .await
+        .expect("cooldown reason column should apply");
         if let Some(table) = fail_table {
             let trigger: &'static str = match table {
                 "upstream_scheduler_states" => {
@@ -3487,7 +3540,7 @@ mod tests {
         state.rss_cadence.insert(
             rss_key.clone(),
             RssCadenceEntry {
-                target_interval: Some(Duration::from_secs(900)),
+                target_interval: Some(Duration::from_mins(15)),
                 ..RssCadenceEntry::default()
             },
         );
@@ -3500,12 +3553,86 @@ mod tests {
         PersistedDestinationCooldown {
             destination_key: "ashgrove.test".into(),
             cooldown_until: now + chrono::Duration::minutes(10),
-            retry_after: Some(Duration::from_secs(600)),
+            retry_after: Some(Duration::from_mins(10)),
             source: RetryAfterSource::Seconds,
             status_code: Some(429),
             message: None,
+            reason_code: None,
             observed_at: now,
         }
+    }
+
+    #[tokio::test]
+    async fn a_lifted_cooldown_leaves_no_stored_row() {
+        let store = flush_fixture(None).await;
+        let mut refused = ashgrove_cooldown();
+        refused.reason_code = Some(scryer_outbound_http::INDEXER_PROWLARR_DISABLED.into());
+        store
+            .flush_destination_cooldowns(vec![refused])
+            .await
+            .expect("cooldown stores");
+        let stored = store.load_destination_cooldowns().await.expect("loads");
+        assert_eq!(
+            stored[0].reason_code.as_deref(),
+            Some(scryer_outbound_http::INDEXER_PROWLARR_DISABLED)
+        );
+
+        store
+            .delete_destination_cooldown("ashgrove.test")
+            .await
+            .expect("cooldown deletes");
+
+        assert!(
+            store
+                .load_destination_cooldowns()
+                .await
+                .expect("loads")
+                .is_empty()
+        );
+    }
+
+    #[tokio::test]
+    async fn a_flush_under_way_cannot_restore_a_lifted_cooldown() {
+        let store = Arc::new(flush_fixture(None).await);
+        let scheduler = InMemoryUpstreamScheduler {
+            persistence: Some(store.clone()),
+            ..InMemoryUpstreamScheduler::new()
+        };
+        let registry = RateLimitRegistry::indexers();
+        let destination = DestinationKey::from("flush-gate.test");
+        registry
+            .record_destination_cooldown(
+                &destination,
+                std::time::Duration::from_secs(3600),
+                scryer_outbound_http::RetryAfterSource::Seconds,
+            )
+            .await;
+        registry.annotate_destination_cooldown(&destination, 429, Some("test reason"));
+        let (_, observed_at) = registry
+            .destination_cooldown_reason(&destination)
+            .expect("a refusal to lift");
+        // A flush holds the gate with this cooldown drained and not yet written.
+        let flush = store.cooldown_writes.lock().await;
+        let mut lift = std::pin::pin!(scheduler.forget_cooldown("flush-gate.test", observed_at));
+        assert!(futures_util::poll!(lift.as_mut()).is_pending());
+        store
+            .flush_destination_cooldowns(vec![PersistedDestinationCooldown {
+                destination_key: "flush-gate.test".into(),
+                ..ashgrove_cooldown()
+            }])
+            .await
+            .expect("cooldown stores");
+        drop(flush);
+
+        assert!(lift.await.expect("cooldown lifts"));
+
+        assert!(
+            store
+                .load_destination_cooldowns()
+                .await
+                .expect("loads")
+                .is_empty()
+        );
     }
 
     async fn persisted_counts(store: &SqlUpstreamSchedulerStore) -> (usize, usize, usize) {

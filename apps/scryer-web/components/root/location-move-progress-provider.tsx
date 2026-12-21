@@ -9,6 +9,7 @@ import { LocationMoveProgressContext } from "@/lib/context/location-move-progres
 import { useTranslate } from "@/lib/context/translate-context";
 import { useLocationTransfer } from "@/lib/hooks/use-location-transfer";
 import { useIsMobile } from "@/lib/hooks/use-mobile";
+import { notificationCenter } from "@/lib/notification-center";
 import {
   locationOperationIdFromJobRun,
   moveToastVisualState,
@@ -38,7 +39,8 @@ function LiveLocationMoveToast({
 }: {
   operationId: string;
   autoDismissMs: number;
-  onRunInBackground: () => void;
+  /** Omitted in the notification flyout, where the card already is in the background. */
+  onRunInBackground?: () => void;
   onDismiss: () => void;
   onSeeInActivity: () => void;
   onSettled: () => void;
@@ -120,21 +122,12 @@ export function LocationMoveProgressProvider({
     }
   }, [runs, trackOperation]);
 
-  // Backgrounding only hides the toast — the move keeps running.
-  const hideToast = React.useCallback(
-    (operationId: string) => {
-      backgroundedIdsRef.current.add(operationId);
-      clearMobileHideTimer(operationId);
-      toast.dismiss(moveToastId(operationId));
-    },
-    [clearMobileHideTimer],
-  );
-
   // Dismissing a settled toast removes it and forgets the operation.
   const dismissToast = React.useCallback(
     (operationId: string) => {
       dismissedIdsRef.current.add(operationId);
       toast.dismiss(moveToastId(operationId));
+      notificationCenter.removeBackground(moveToastId(operationId));
       window.setTimeout(() => {
         setTrackedOperationIds((current) =>
           current.filter((id) => id !== operationId),
@@ -154,6 +147,39 @@ export function LocationMoveProgressProvider({
       clearMobileHideTimer(operationId);
     },
     [clearMobileHideTimer],
+  );
+
+  // Backgrounding only hides the toast — the move keeps running and its card
+  // moves to the notification flyout, where it listens only while shown.
+  // Opening Activity from the flyout leaves the card where it is.
+  const hideToast = React.useCallback(
+    (operationId: string) => {
+      backgroundedIdsRef.current.add(operationId);
+      clearMobileHideTimer(operationId);
+      toast.dismiss(moveToastId(operationId));
+      notificationCenter.putBackground({
+        key: moveToastId(operationId),
+        render: () => (
+          <LiveLocationMoveToast
+            operationId={operationId}
+            autoDismissMs={
+              isMobile ? AUTO_DISMISS_MOBILE_MS : AUTO_DISMISS_DESKTOP_MS
+            }
+            onDismiss={() => dismissToast(operationId)}
+            onSeeInActivity={() => {
+              void navigate(
+                `/activity?operation=${encodeURIComponent(operationId)}`,
+              );
+              if (settledIdsRef.current.has(operationId)) {
+                dismissToast(operationId);
+              }
+            }}
+            onSettled={() => markSettled(operationId)}
+          />
+        ),
+      });
+    },
+    [clearMobileHideTimer, dismissToast, isMobile, markSettled, navigate],
   );
 
   const seeInActivity = React.useCallback(
@@ -228,6 +254,9 @@ export function LocationMoveProgressProvider({
         clearTimeout(timer);
       }
       mobileHideTimersRef.current = {};
+      for (const operationId of backgroundedIdsRef.current) {
+        notificationCenter.removeBackground(moveToastId(operationId));
+      }
       shownIdsRef.current.clear();
       backgroundedIdsRef.current.clear();
       settledIdsRef.current.clear();

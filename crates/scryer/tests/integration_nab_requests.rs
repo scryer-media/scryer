@@ -75,7 +75,7 @@ async fn call(router: &Router, uri: &str, key: Option<(&str, &str)>) -> (StatusC
         request = request.header(name, value);
     }
     let response = tokio::time::timeout(
-        Duration::from_secs(60),
+        Duration::from_mins(1),
         router.clone().oneshot(request.body(Body::empty()).unwrap()),
     )
     .await
@@ -83,7 +83,7 @@ async fn call(router: &Router, uri: &str, key: Option<(&str, &str)>) -> (StatusC
     .unwrap();
     let status = response.status();
     let bytes = tokio::time::timeout(
-        Duration::from_secs(60),
+        Duration::from_mins(1),
         to_bytes(response.into_body(), 1024 * 1024),
     )
     .await
@@ -196,10 +196,10 @@ async fn keys_do_not_cross_protocol_grants_and_revocation_applies_to_both_routes
         .app
         .create_api_key(
             &actor,
-            scryer_application::CreateApiKey {
-                label: "Personal fixture".into(),
-                expiry: scryer_application::ApiKeyExpiryPreset::Days30,
-            },
+            scryer_application::CreateApiKey::with_everything_offered(
+                "Personal fixture",
+                scryer_application::ApiKeyExpiryPreset::Days30,
+            ),
         )
         .await
         .unwrap();

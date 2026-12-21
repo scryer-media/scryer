@@ -47,6 +47,8 @@ import type {
 } from "@/components/containers/series-overview-container";
 import type { DownloadQueueItem } from "@/lib/types/download-queue";
 import { TitleHistoryModal } from "@/components/common/title-history-modal";
+import { TitleQualityProfilesControl } from "@/components/common/title-quality-profiles-control";
+import { TitleSubtitleProfileControl } from "@/components/common/title-subtitle-profile-control";
 import { TitleSearchDownloadClientNotice } from "@/components/common/title-search-download-client-notice";
 import { TitleBlockedReleasesSection } from "@/components/common/title-blocked-releases-section";
 import {
@@ -85,6 +87,8 @@ import { titleCastOriginalCredits } from "@/lib/utils/title-cast";
 import { TitleRatingsStrip } from "../title-ratings-strip";
 import { TitleListProvenance } from "@/components/common/title-list-provenance";
 import { TitleSettingsPanel } from "../title-settings-panel";
+import { TitleOverviewPosterEdit } from "../title-overview-poster-edit";
+import { useTitleSettingsFocusRequest } from "@/lib/hooks/use-title-settings-focus";
 import { movieTitlePlacesByLink } from "@/lib/utils/same-film";
 import { SeasonSection, SeriesMovieTimelineSection } from "./season-section";
 import type { TitleOptionUpdates } from "@/lib/types/title-options";
@@ -168,6 +172,10 @@ type Props = {
   clearingReleaseBlocklistEntryId?: string | null;
   onClearReleaseBlocklistEntry?: (entryId: string) => Promise<void> | void;
   onTitleChanged?: () => Promise<void>;
+  /** Picks the quality profile searches look for; null for a main-only title. */
+  searchQualityProfilePicker?: React.ReactNode;
+  /** Key of the quality profile searches look for; omitted for the main one. */
+  searchQualityProfileKey?: string;
   onBackToList?: () => void;
   onSetCollectionMonitored?: (
     collectionId: string,
@@ -221,7 +229,10 @@ type Props = {
   onRequestDeleteTitle?: () => void;
   deleteLoading?: boolean;
   onDeleteFile?: (fileId: string) => void;
-  onMakePrimaryFile?: (fileId: string) => Promise<void> | void;
+  onMakePrimaryFile?: (
+    fileId: string,
+    episodeId?: string,
+  ) => Promise<void> | void;
   onAssignFileToEpisode?: (fileId: string) => void;
   primaryMovieFileUpdatingId?: string | null;
   /**
@@ -267,6 +278,8 @@ function SeriesOverviewViewImpl({
   clearingReleaseBlocklistEntryId,
   onClearReleaseBlocklistEntry,
   onTitleChanged,
+  searchQualityProfilePicker = null,
+  searchQualityProfileKey,
   onBackToList,
   onSetCollectionMonitored,
   onSetEpisodeMonitored,
@@ -906,11 +919,11 @@ function SeriesOverviewViewImpl({
 
       runIterativeReleaseSearch(
         client,
-        titleReleaseSearchInput(title.id, {
-          kind: "episode",
-          season: seasonNum,
-          episode: episodeNum,
-        }),
+        titleReleaseSearchInput(
+          title.id,
+          { kind: "episode", season: seasonNum, episode: episodeNum },
+          searchQualityProfileKey,
+        ),
         {
           signal: abortController.signal,
           onUpdate: (snapshot) => {
@@ -941,7 +954,7 @@ function SeriesOverviewViewImpl({
           }
         });
     },
-    [client, hasDownloadClients, title, collections],
+    [client, hasDownloadClients, searchQualityProfileKey, title, collections],
   );
 
   const handleQueueFromEpisodeSearch = React.useCallback(
@@ -1290,6 +1303,9 @@ function SeriesOverviewViewImpl({
     [hasDownloadClients, onAutoSearchSeriesMovie, setGlobalStatus, t],
   );
 
+  const settingsFocus = useTitleSettingsFocusRequest(title?.id ?? "");
+  const canEditTitleSettings = canManageTitle && Boolean(onUpdateTitleOptions);
+
   if (loading) {
     return (
       <div className="space-y-4">
@@ -1318,6 +1334,18 @@ function SeriesOverviewViewImpl({
   }
 
   const overviewBackdropUrl = title.backgroundUrl;
+  const seriesOverviewPoster = (
+    <TitlePosterSlot
+      id="title-overview-poster"
+      src={title.posterUrl}
+      metadataFetchedAt={title.metadataFetchedAt}
+      createdAt={title.createdAt}
+      alt={title.name}
+      className="block h-[300px] w-[200px] rounded-lg object-cover shadow-lg"
+      placeholderClassName="flex h-[300px] w-[200px] items-center justify-center rounded-lg bg-muted text-sm text-muted-foreground/60"
+      emptyLabel={t("title.noPoster")}
+    />
+  );
   const overviewBackdropGround = fullBleedHero
     ? "var(--scry-bg)"
     : "var(--card)";
@@ -1347,7 +1375,9 @@ function SeriesOverviewViewImpl({
               style={{ position: "absolute", inset: 0, zIndex: 0 }}
             >
               <div
-                className="absolute -inset-1 scale-[1.03] bg-cover bg-no-repeat blur-[2px] brightness-[0.82] saturate-[0.9]"
+                id="title-overview-backdrop"
+                data-backdrop-url={overviewBackdropUrl}
+                className="absolute -inset-1 scale-[1.03] bg-cover bg-no-repeat blur-[2px] saturate-[0.9] dark:brightness-[0.82]"
                 style={{
                   backgroundImage: `url(${overviewBackdropUrl})`,
                   backgroundPosition: "center top",
@@ -1358,9 +1388,9 @@ function SeriesOverviewViewImpl({
                 style={{
                   background: `linear-gradient(to top, ${
                     fullBleedHero
-                      ? `color-mix(in srgb, ${overviewBackdropGround} 70%, transparent)`
+                      ? `color-mix(in srgb, ${overviewBackdropGround} var(--scry-hero-scrim-strong), transparent)`
                       : `${overviewBackdropGround} 0%, ${overviewBackdropGround} 5%, color-mix(in srgb, ${overviewBackdropGround} 82%, transparent)`
-                  }, color-mix(in srgb, ${overviewBackdropGround} 52%, transparent)), linear-gradient(135deg, rgba(255, 255, 255, 0.03), rgba(255, 255, 255, 0.012) 40%, transparent 100%)`,
+                  }, color-mix(in srgb, ${overviewBackdropGround} var(--scry-hero-scrim), transparent)), linear-gradient(135deg, rgba(255, 255, 255, 0.03), rgba(255, 255, 255, 0.012) 40%, transparent 100%)`,
                 }}
               />
               {fullBleedHero ? (
@@ -1390,19 +1420,20 @@ function SeriesOverviewViewImpl({
               <div
                 className={
                   heroLeadingAction
-                    ? "mx-auto shrink-0 sm:mx-0 sm:mt-8"
-                    : "mx-auto shrink-0 sm:mx-0"
+                    ? "relative mx-auto shrink-0 sm:mx-0 sm:mt-8"
+                    : "relative mx-auto shrink-0 sm:mx-0"
                 }
               >
-                <TitlePosterSlot
-                  src={title.posterUrl}
-                  metadataFetchedAt={title.metadataFetchedAt}
-                  createdAt={title.createdAt}
-                  alt={title.name}
-                  className="block h-[300px] w-[200px] rounded-lg object-cover shadow-lg"
-                  placeholderClassName="flex h-[300px] w-[200px] items-center justify-center rounded-lg bg-muted text-sm text-muted-foreground/60"
-                  emptyLabel={t("title.noPoster")}
-                />
+                {canEditTitleSettings ? (
+                  <TitleOverviewPosterEdit
+                    className="rounded-lg"
+                    onEdit={() => settingsFocus.focusRow("artwork")}
+                  >
+                    {seriesOverviewPoster}
+                  </TitleOverviewPosterEdit>
+                ) : (
+                  seriesOverviewPoster
+                )}
               </div>
 
               <div className="relative min-w-0 flex-1 flex flex-col">
@@ -1556,12 +1587,15 @@ function SeriesOverviewViewImpl({
               refreshLoading={refreshAndScanLoading}
               onRefresh={() => void onRefreshAndScan?.()}
               onHistory={handleOpenTitleHistory}
+              openSettingsRequest={settingsFocus.request?.nonce ?? null}
               settingsPanel={
                 onUpdateTitleOptions ? (
                   <TitleSettingsPanel
                     id="series-overview-title-settings"
                     idPrefix="series-overview-settings"
                     title={title}
+                    focusRequest={settingsFocus.request}
+                    onFocusRequestHandled={settingsFocus.handled}
                     libraries={libraries ?? []}
                     onUpdateTitleOptions={onUpdateTitleOptions}
                     onTitleChanged={onTitleChanged}
@@ -1591,6 +1625,18 @@ function SeriesOverviewViewImpl({
             />
           </div>
         ) : null}
+
+        <TitleQualityProfilesControl
+          titleId={title.id}
+          libraryId={title.libraryId ?? null}
+          qualityProfiles={title.qualityProfiles}
+          onChanged={() => onTitleChanged?.()}
+        />
+        <TitleSubtitleProfileControl
+          titleId={title.id}
+          libraryId={title.libraryId ?? null}
+        />
+        {canManageTitle ? searchQualityProfilePicker : null}
 
         <div>
           <Card

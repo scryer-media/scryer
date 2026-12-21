@@ -1,5 +1,5 @@
 //! Round-trips for the batched requester lookup the lifecycle `requested`
-//! facts read (RFC 137 section 8).
+//! facts read.
 //!
 //! The invariant under test is that a title is a key in the result exactly when
 //! a media request created it: the facts builder reads key presence, not list
@@ -27,6 +27,7 @@ pub(super) async fn seed_user(services: &SqliteServices, id: &str) {
             account_kind: Default::default(),
             authorization: Default::default(),
         },
+        Default::default(),
     )
     .await
     .expect("seed user");

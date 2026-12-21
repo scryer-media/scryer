@@ -1,0 +1,10 @@
+# Approve a pending media request and add its title. Side effect: confirm with the operator first.
+# Variables: {"input": {"requestId": "<id>", "qualityProfileId": "<id>", "monitorType": null,
+#   "leaseDays": null, "disabledQualityProfileKeys": null}}. Null keys apply the rules' choice.
+mutation ApproveMediaRequest($input: ApproveMediaRequestInput!) {
+  approveMediaRequest(input: $input) {
+    titleId
+    searchError
+    claimError
+  }
+}

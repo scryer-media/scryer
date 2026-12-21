@@ -1,6 +1,8 @@
 //! Derived wanted/upgrades views. The Missing and Upgrades tabs
 //! read the SAME derived target set the convergence cursor rotates over
-//! (`derive_missing_targets` / `compute_cutoff_unmet_items`), joined to the
+//! (`derive_missing_targets_for_search` / `compute_cutoff_unmet_items`), and
+//! the Waiting tab the movies held behind their availability gate
+//! (`derive_held_movies`), each joined to the
 //! activity-driven state row when one exists and enriched with the per-scope
 //! convergence progress the UI shows instead of a search cadence. Convergence is
 //! derived for a whole page in ONE coverage round-trip (#12): resolve each scope's
@@ -21,8 +23,9 @@ use scryer_domain::{
 };
 
 use super::*;
+use crate::TitleCatalogFilter;
 use crate::acquisition::convergence::convergence_scope_key;
-use crate::acquisition::targets::AcquisitionTarget;
+use crate::acquisition::targets::{AcquisitionTarget, HeldMovie};
 use crate::contracts::{QueueDownloadOutcome, SubmissionConflictPolicy, SubmissionScope};
 use crate::ports::LifecycleSearchJobRunCreation;
 
@@ -48,6 +51,57 @@ pub struct WantedViewConvergence {
     pub indexers_routed: i32,
 }
 
+/// What the Wanted page can be narrowed to beyond its kind, facet, libraries
+/// and title search. A read-side view only: the wanted walk and searches
+/// never read it.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct WantedViewFilter {
+    /// Conditions on each item's title, the ones the catalog takes.
+    pub title: TitleCatalogFilter,
+    /// Item types to keep, any-of. Empty keeps every type.
+    pub item_types: Vec<WantedItemType>,
+    /// Item types to drop.
+    pub exclude_item_types: Vec<WantedItemType>,
+}
+
+impl WantedViewFilter {
+    fn keeps_item_type(&self, item_type: WantedItemType) -> bool {
+        (self.item_types.is_empty() || self.item_types.contains(&item_type))
+            && !self.exclude_item_types.contains(&item_type)
+    }
+}
+
+/// What a wanted item is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum WantedItemType {
+    /// A movie, including a movie that belongs to a series.
+    Movie,
+    /// An episode of a numbered season.
+    Episode,
+    /// An episode of season 0.
+    Special,
+}
+
+impl WantedItemType {
+    fn of(view: &WantedScopeView) -> Self {
+        Self::classify(&view.media_type, view.season_number.as_deref())
+    }
+
+    /// An episode whose season is stored as 0 is a special; one whose
+    /// season is missing or unreadable counts as an episode.
+    fn classify(media_type: &str, season_number: Option<&str>) -> Self {
+        if media_type != "episode" {
+            return Self::Movie;
+        }
+        let season = season_number.and_then(|season| season.trim().parse::<i64>().ok());
+        if season == Some(0) {
+            Self::Special
+        } else {
+            Self::Episode
+        }
+    }
+}
+
 /// One derived wanted/upgrades row: the target coordinates, the
 /// joined activity-state row (when one exists), title/library enrichment, the
 /// recency lane, and the batched convergence progress. `id`-identity is decided by
@@ -63,6 +117,8 @@ pub struct WantedScopeView {
     pub episode_id: Option<String>,
     pub collection_id: Option<String>,
     pub series_movie_link_id: Option<String>,
+    /// The quality profile the scope belongs to.
+    pub profile_slot: scryer_domain::ProfileSlot,
     pub season_number: Option<String>,
     pub episode_number: Option<String>,
     pub title_name: Option<String>,
@@ -85,20 +141,44 @@ pub struct WantedScopeView {
     /// Number of saved fallback candidates keyed to this scope.
     pub standby_count: i64,
     pub convergence: WantedViewConvergence,
+    /// Why automatic search is waiting on this movie, when it is: the
+    /// availability gate has not opened. Set on every row of the Waiting view
+    /// and `None` on every scope search acts on: a held movie is not a target.
+    pub availability_hold: Option<crate::types::MovieAvailabilityProjection>,
 }
 
-/// Resolved `(fingerprint, facet, routed indexers)` for one title — identical
-/// across all of a title's scopes (same profile, routing and match identity), so
-/// it is resolved once per title and reused for every scope of that title (#12).
+/// Resolved `(fingerprint, routed indexers)` for one [`ConvergenceContextKey`]:
+/// identical across the scopes that share it (same quality profile, routing
+/// and match identity), so it is resolved once per key and reused.
 #[derive(Clone)]
 struct TitleConvergenceContext {
     fingerprint: String,
     routed_indexer_ids: Vec<String>,
 }
 
+/// One scope a page shows convergence for.
+#[derive(Clone, Debug)]
+pub struct PageConvergenceScope {
+    pub title_id: String,
+    pub scope_key: String,
+    /// The quality profile the scope is searched under; an added profile's
+    /// coverage is recorded under its own fingerprint.
+    pub profile_slot: scryer_domain::ProfileSlot,
+    /// The episode the scope covers, whose search phase (before or after its
+    /// air date settles) is part of the walk's fingerprint.
+    pub episode_id: Option<String>,
+}
+
+/// What the walk's fingerprint for a scope depends on beyond the title:
+/// the quality profile slot and whether the search is pre-release.
+type ConvergenceContextKey = (String, scryer_domain::ProfileSlot, bool);
+
 fn wanted_projection_time_bucket(kind: WantedKind, now: chrono::DateTime<Utc>) -> Option<i64> {
     match kind {
-        WantedKind::Missing => Some(now.timestamp().div_euclid(60)),
+        // Both sides of the availability gate move with the clock.
+        WantedKind::Missing | WantedKind::AwaitingAvailability => {
+            Some(now.timestamp().div_euclid(60))
+        }
         WantedKind::CutoffUpgrade => None,
     }
 }
@@ -121,6 +201,10 @@ mod wanted_projection_time_bucket_tests {
             Some(2)
         );
         assert_eq!(
+            wanted_projection_time_bucket(WantedKind::AwaitingAvailability, after),
+            Some(2)
+        );
+        assert_eq!(
             wanted_projection_time_bucket(WantedKind::CutoffUpgrade, after),
             None
         );
@@ -131,7 +215,9 @@ impl AppUseCase {
     /// One page of the derived Missing/Upgrades view. Mirrors the
     /// cutoff-unmet authorization: results are limited to the actor's authorized
     /// libraries. `MISSING` derives from the same fileless-scope query the cursor
-    /// uses; `CUTOFF_UPGRADE` reuses the cutoff-unmet compute. Both join the state
+    /// uses; `CUTOFF_UPGRADE` reuses the cutoff-unmet compute;
+    /// `AWAITING_AVAILABILITY` lists the movies held behind their availability
+    /// gate, from the same query but only when asked for. All join the state
     /// row (excluding paused/grabbed-active scopes), enrich title/library names,
     /// sort deterministically, then slice — the convergence progress for the sliced
     /// page is derived in one batched coverage round-trip.
@@ -146,6 +232,7 @@ impl AppUseCase {
         facet: Option<MediaFacet>,
         library_ids: Vec<String>,
         title_search: Option<String>,
+        mut filter: WantedViewFilter,
         limit: i64,
         offset: i64,
     ) -> AppResult<(Vec<WantedScopeView>, i64)> {
@@ -190,7 +277,23 @@ impl AppUseCase {
                         .is_some_and(|name| name.to_ascii_lowercase().contains(needle))
                 })
             })
+            .filter(|view| filter.keeps_item_type(WantedItemType::of(view)))
             .collect::<Vec<_>>();
+        let filtered = if filter.title == TitleCatalogFilter::default() {
+            filtered
+        } else {
+            let mut library_ids = authorized_ids.iter().cloned().collect::<Vec<_>>();
+            library_ids.sort_unstable();
+            self.prepare_title_catalog_filter(&mut filter.title, &library_ids)
+                .await?;
+            let matching = self
+                .wanted_titles_matching(facet, &library_ids, &filtered, filter.title)
+                .await?;
+            filtered
+                .into_iter()
+                .filter(|view| matching.contains(&view.title_id))
+                .collect()
+        };
 
         let total = filtered.len() as i64;
         let offset = offset.max(0) as usize;
@@ -207,6 +310,42 @@ impl AppUseCase {
         self.attach_page_convergence(&mut page).await?;
 
         Ok((page, total))
+    }
+
+    /// The titles among `views` that pass the catalog conditions in `filter`.
+    /// The store splits the candidates across statements by its bind limit.
+    async fn wanted_titles_matching(
+        &self,
+        facet: Option<MediaFacet>,
+        library_ids: &[String],
+        views: &[&WantedScopeView],
+        filter: TitleCatalogFilter,
+    ) -> AppResult<HashSet<String>> {
+        let mut candidates = views
+            .iter()
+            .map(|view| view.title_id.clone())
+            .collect::<Vec<_>>();
+        candidates.sort_unstable();
+        candidates.dedup();
+        // No candidates would read as no id narrowing at all.
+        if candidates.is_empty() {
+            return Ok(HashSet::new());
+        }
+        Ok(self
+            .services
+            .catalog
+            .titles
+            .list_title_ids_matching_catalog_filter(
+                facet,
+                library_ids,
+                TitleCatalogFilter {
+                    title_ids: candidates,
+                    ..filter
+                },
+            )
+            .await?
+            .into_iter()
+            .collect())
     }
 
     async fn current_wanted_projection(
@@ -267,10 +406,16 @@ impl AppUseCase {
             let started_at = Instant::now();
             let mut rows = match kind {
                 WantedKind::Missing => self
-                    .derive_missing_targets(&now)
+                    .derive_missing_targets_for_search(&now, None, true)
                     .await?
                     .into_iter()
                     .map(missing_target_to_view)
+                    .collect::<Vec<_>>(),
+                WantedKind::AwaitingAvailability => self
+                    .derive_held_movies(&now)
+                    .await?
+                    .into_iter()
+                    .map(held_movie_to_view)
                     .collect::<Vec<_>>(),
                 WantedKind::CutoffUpgrade => self
                     .cutoff_unmet_items_under_build_lock()
@@ -435,8 +580,9 @@ impl AppUseCase {
                 item.series_movie_link_id,
                 None,
             );
+            // Keyed the way the projection keys each quality profile's view.
             if let Some(scope_key) = convergence_scope_key(&scope, &item.title_id) {
-                excluded.insert(scope_key);
+                excluded.insert(item.profile_slot.scope_key(&scope_key));
             }
         }
         Ok(excluded)
@@ -513,7 +659,9 @@ impl AppUseCase {
                 state.series_movie_link_id.clone(),
                 None,
             );
-            let Some(scope_key) = convergence_scope_key(&scope, &state.title_id) else {
+            let Some(scope_key) = convergence_scope_key(&scope, &state.title_id)
+                .map(|base| state.profile_slot.scope_key(&base))
+            else {
                 continue;
             };
             if wanted_scope_keys.contains(scope_key.as_str()) {
@@ -582,6 +730,7 @@ impl AppUseCase {
                 episode_id: view.episode_id.clone(),
                 collection_id: view.collection_id.clone(),
                 series_movie_link_id: view.series_movie_link_id.clone(),
+                profile_slot: view.profile_slot.clone(),
             })
             .collect();
         let bars = self.landed_bars_for_scopes(&scopes).await;
@@ -600,9 +749,16 @@ impl AppUseCase {
         if page.is_empty() {
             return Ok(());
         }
-        let scopes: Vec<(String, String)> = page
+        // A held movie is not searched, so it has no coverage to derive.
+        let scopes: Vec<PageConvergenceScope> = page
             .iter()
-            .map(|view| (view.title_id.clone(), view.scope_key.clone()))
+            .filter(|view| view.availability_hold.is_none())
+            .map(|view| PageConvergenceScope {
+                title_id: view.title_id.clone(),
+                scope_key: view.scope_key.clone(),
+                profile_slot: view.profile_slot.clone(),
+                episode_id: view.episode_id.clone(),
+            })
             .collect();
         let by_scope = self.page_convergence_by_scope_key(&scopes).await;
         for view in page.iter_mut() {
@@ -614,48 +770,136 @@ impl AppUseCase {
     }
 
     /// Batched per-scope convergence progress for a page, keyed by
-    /// scope key. Resolves `(fingerprint, routed indexers)` once per title, fetches
+    /// scope key. Resolves `(fingerprint, routed indexers)` once per title,
+    /// quality profile slot and search phase, the inputs the walk's
+    /// fingerprint depends on, reads the page's episodes once, fetches
     /// all coverage rows for the page's scope keys in one round-trip, computes
     /// covered/routed counts in memory, and folds in the scheduler availability
     /// snapshot to distinguish `Deferred` from `Queued`. Shared by the Missing /
     /// Upgrades views and the cutoff-unmet page so both show identical convergence.
     pub async fn page_convergence_by_scope_key(
         &self,
-        scopes: &[(String, String)],
+        scopes: &[PageConvergenceScope],
     ) -> HashMap<String, WantedViewConvergence> {
         let mut result = HashMap::new();
         if scopes.is_empty() {
             return result;
         }
 
-        // One (fingerprint, routed) resolution per unique title — identical across a
-        // title's scopes.
         let title_ids = scopes
             .iter()
-            .map(|(title_id, _)| title_id.clone())
+            .map(|scope| scope.title_id.clone())
             .collect::<HashSet<_>>()
             .into_iter()
             .collect::<Vec<_>>();
-        let titles = self
+        let titles: HashMap<String, scryer_domain::Title> = self
             .services
             .catalog
             .titles
             .get_by_ids(&title_ids)
             .await
-            .unwrap_or_default();
-        let mut title_context: HashMap<String, Option<TitleConvergenceContext>> = HashMap::new();
-        // Titles of one page mostly share their routing inputs, so the routed
-        // indexer set is resolved once per distinct input, not once per title.
+            .unwrap_or_default()
+            .into_iter()
+            .map(|title| (title.id.clone(), title))
+            .collect();
+        // An episode's search phase comes from its air date, as in the walk:
+        // one read for the page's episodes.
+        let episode_ids = scopes
+            .iter()
+            .filter_map(|scope| scope.episode_id.clone())
+            .collect::<HashSet<_>>()
+            .into_iter()
+            .collect::<Vec<_>>();
+        let now = Utc::now();
+        let pre_release_episodes: HashSet<String> = if episode_ids.is_empty() {
+            HashSet::new()
+        } else {
+            self.services
+                .catalog
+                .shows
+                .get_episodes_by_ids(&episode_ids)
+                .await
+                .unwrap_or_default()
+                .into_iter()
+                .filter(|episode| {
+                    crate::acquisition::release_search::episode_is_pre_release(
+                        episode.air_date.as_deref(),
+                        &now,
+                    )
+                })
+                .map(|episode| episode.id)
+                .collect()
+        };
+        let context_key = |scope: &PageConvergenceScope| -> ConvergenceContextKey {
+            (
+                scope.title_id.clone(),
+                scope.profile_slot.clone(),
+                scope
+                    .episode_id
+                    .as_ref()
+                    .is_some_and(|id| pre_release_episodes.contains(id)),
+            )
+        };
+        // One (fingerprint, routed) resolution per distinct key. Titles of
+        // one page mostly share their routing inputs, so the routed indexer
+        // set is resolved once per distinct input, not once per title.
         let memo = crate::acquisition::convergence::ConvergenceInputMemo::default();
-        for title in titles {
-            let context = self
-                .resolve_title_convergence_context_for_title(&title, &memo)
-                .await;
-            title_context.insert(title.id.clone(), context);
+        // The quality profiles of every title with a scope under an added
+        // profile, in one read for the page. A failed read seeds nothing,
+        // and each title then reads its own.
+        let added_profile_title_ids = scopes
+            .iter()
+            .filter(|scope| !scope.profile_slot.is_main() && titles.contains_key(&scope.title_id))
+            .map(|scope| scope.title_id.clone())
+            .collect::<HashSet<_>>()
+            .into_iter()
+            .collect::<Vec<_>>();
+        if !added_profile_title_ids.is_empty() {
+            match self
+                .services
+                .library
+                .quality_profile_slots
+                .effective_profile_slots_for_titles(&added_profile_title_ids)
+                .await
+            {
+                Ok(mut slots_by_title) => {
+                    for title_id in &added_profile_title_ids {
+                        memo.seed_profile_slots(
+                            title_id,
+                            slots_by_title.remove(title_id).unwrap_or_default(),
+                        );
+                    }
+                }
+                Err(error) => tracing::debug!(
+                    error = %error,
+                    "convergence: page quality profiles unavailable; titles read their own"
+                ),
+            }
+        }
+        let mut title_context: HashMap<ConvergenceContextKey, Option<TitleConvergenceContext>> =
+            HashMap::new();
+        for scope in scopes {
+            let key = context_key(scope);
+            if title_context.contains_key(&key) {
+                continue;
+            }
+            let context = match titles.get(&scope.title_id) {
+                Some(title) => {
+                    self.resolve_title_convergence_context_for_title(
+                        title,
+                        &scope.profile_slot,
+                        key.2,
+                        &memo,
+                    )
+                    .await
+                }
+                None => None,
+            };
+            title_context.insert(key, context);
         }
 
         // One coverage fetch for the whole page.
-        let scope_keys: Vec<String> = scopes.iter().map(|(_, key)| key.clone()).collect();
+        let scope_keys: Vec<String> = scopes.iter().map(|scope| scope.scope_key.clone()).collect();
         let coverage_rows = self
             .services
             .integrations
@@ -671,11 +915,23 @@ impl AppUseCase {
                 .push(row);
         }
 
+        // A coverage row holds its indexer's own coverage fingerprint, so the
+        // page counts coverage with the walk's decision: the same per-indexer
+        // fingerprints and the same long-tail staleness window.
+        let configs = self.walk_indexer_configs(&memo).await.unwrap_or_default();
+        let stale_before = self
+            .convergence_settings()
+            .await
+            .ok()
+            .and_then(|settings| settings.long_tail_reconverge)
+            .map(|window| chrono::Utc::now() - window);
+
         let availability = self.scheduler_availability().await;
         let destination_keys = self.indexer_scheduler_destination_keys().await;
 
-        for (title_id, scope_key) in scopes {
-            let Some(Some(context)) = title_context.get(title_id) else {
+        for scope in scopes {
+            let scope_key = &scope.scope_key;
+            let Some(Some(context)) = title_context.get(&context_key(scope)) else {
                 // No routing/profile resolvable — nothing to converge; present as
                 // converged (0/0) so the UI does not show a perpetual sweep.
                 result.insert(
@@ -689,24 +945,17 @@ impl AppUseCase {
                 continue;
             };
             let routed = &context.routed_indexer_ids;
-            let covered: HashSet<&str> = coverage_by_scope
-                .get(scope_key)
-                .map(|rows| {
-                    rows.iter()
-                        .filter(|row| row.fingerprint == context.fingerprint)
-                        .map(|row| row.indexer_id.as_str())
-                        .collect()
-                })
-                .unwrap_or_default();
-            let covered_count = routed
-                .iter()
-                .filter(|id| covered.contains(id.as_str()))
-                .count();
+            let uncovered = self.uncovered_among(
+                &context.fingerprint,
+                routed,
+                coverage_by_scope
+                    .get(scope_key)
+                    .map_or(&[][..], Vec::as_slice),
+                &configs,
+                stale_before,
+            );
             let routed_count = routed.len();
-            let uncovered: Vec<&String> = routed
-                .iter()
-                .filter(|id| !covered.contains(id.as_str()))
-                .collect();
+            let covered_count = routed_count - uncovered.len();
 
             let state = if uncovered.is_empty() {
                 WantedConvergenceState::Converged
@@ -734,18 +983,23 @@ impl AppUseCase {
         result
     }
 
-    /// Resolve `(fingerprint, routed indexers)` for a title via its title-level
-    /// search subject — the values every scope of the title shares. `None` when the
-    /// title is gone or nothing is routed.
+    /// Resolve `(fingerprint, routed indexers)` for a title's scopes under
+    /// `profile_slot`, via its title-level search subject in that slot and
+    /// search phase: the values the walk's own subject for each of those
+    /// scopes gives. `None` when nothing is routed.
     async fn resolve_title_convergence_context_for_title(
         &self,
         title: &scryer_domain::Title,
+        profile_slot: &scryer_domain::ProfileSlot,
+        episode_pre_release: bool,
         memo: &crate::acquisition::convergence::ConvergenceInputMemo,
     ) -> Option<TitleConvergenceContext> {
-        let subject = self
+        let mut subject = self
             .resolve_release_search_subject_for_title(title)
             .await
             .ok()?;
+        subject.profile_slot = profile_slot.clone();
+        subject.pre_release |= episode_pre_release;
         let convergence = self
             .resolve_scope_convergence_memoized(title, &subject, memo)
             .await?;
@@ -802,6 +1056,7 @@ fn missing_target_to_view(target: AcquisitionTarget) -> WantedScopeView {
         episode_id: target.episode_id,
         collection_id: target.collection_id,
         series_movie_link_id: target.series_movie_link_id,
+        profile_slot: target.profile_slot,
         season_number: target.season_number,
         episode_number: target.episode_number,
         title_name: None,
@@ -813,6 +1068,35 @@ fn missing_target_to_view(target: AcquisitionTarget) -> WantedScopeView {
         landed_bar: None,
         standby_count: 0,
         convergence: pending_convergence(),
+        availability_hold: None,
+    }
+}
+
+/// A movie held behind its availability gate as a view row. It is cold, and
+/// its convergence stays at the placeholder: nothing searches it.
+fn held_movie_to_view(movie: HeldMovie) -> WantedScopeView {
+    WantedScopeView {
+        scope_key: movie.scope_key,
+        title_id: movie.title_id,
+        library_id: movie.library_id,
+        facet: movie.facet,
+        media_type: "movie".to_string(),
+        episode_id: None,
+        collection_id: None,
+        series_movie_link_id: None,
+        profile_slot: scryer_domain::ProfileSlot::main(),
+        season_number: None,
+        episode_number: None,
+        title_name: None,
+        title_slug: None,
+        library_name: None,
+        library_slug: None,
+        is_hot: false,
+        state: None,
+        landed_bar: None,
+        standby_count: 0,
+        convergence: pending_convergence(),
+        availability_hold: Some(movie.availability),
     }
 }
 
@@ -821,7 +1105,9 @@ fn missing_target_to_view(target: AcquisitionTarget) -> WantedScopeView {
 fn cutoff_item_to_view(item: CutoffUnmetItem) -> Option<WantedScopeView> {
     let scope =
         SubmissionScope::from_persisted(&item.title_id, item.episode_id.clone(), None, None, None);
-    let scope_key = convergence_scope_key(&scope, &item.title_id)?;
+    let scope_key = item
+        .profile_slot
+        .scope_key(&convergence_scope_key(&scope, &item.title_id)?);
     let media_type = if item.episode_id.is_some() {
         "episode"
     } else {
@@ -836,6 +1122,7 @@ fn cutoff_item_to_view(item: CutoffUnmetItem) -> Option<WantedScopeView> {
         episode_id: item.episode_id,
         collection_id: None,
         series_movie_link_id: None,
+        profile_slot: item.profile_slot,
         season_number: item.season_number,
         episode_number: item.episode_number,
         title_name: Some(item.title_name),
@@ -847,6 +1134,7 @@ fn cutoff_item_to_view(item: CutoffUnmetItem) -> Option<WantedScopeView> {
         landed_bar: None,
         standby_count: 0,
         convergence: pending_convergence(),
+        availability_hold: None,
     })
 }
 
@@ -884,9 +1172,21 @@ pub(crate) struct AcquisitionSearchScope {
     /// The convergence scope key this row resolved to, so a plan that runs the
     /// staged walk can restrict the walk to exactly the scopes the request
     /// narrowed to.
-    scope_key: String,
+    pub(crate) scope_key: String,
+    /// The quality profile the scope is searched and grabbed for.
+    pub(crate) profile_slot: scryer_domain::ProfileSlot,
     /// Human label for the progress `currentTitle` field.
     label: String,
+}
+
+/// A wanted identifier resolved to its title, scope and quality profile.
+struct ResolvedScopeIdentifier {
+    title_id: String,
+    scope: SubmissionScope,
+    profile_slot: scryer_domain::ProfileSlot,
+    /// Whether the identifier itself names its quality profile, rather than
+    /// falling to the main one for want of a suffix.
+    names_profile: bool,
 }
 
 /// What an acquisition-search job will actually run.
@@ -949,6 +1249,9 @@ pub struct AcquisitionSearchRequest {
     pub title_id: Option<String>,
     pub season_number: Option<i32>,
     pub wanted_item_id: Option<String>,
+    /// The quality profile an automatic search acts for; `None` is the main
+    /// quality profile.
+    pub profile_slot: Option<scryer_domain::ProfileSlot>,
 }
 
 /// `Missing` is the default target set for the interactive search request — matching the `wantedItems` query default. Defined here because that's
@@ -1083,6 +1386,7 @@ fn acquisition_search_state_for_status(status: JobRunStatus, cancelled: bool) ->
         JobRunStatus::Completed => "completed",
         JobRunStatus::Failed => "failed",
         JobRunStatus::Warning => "completed",
+        JobRunStatus::Cancelled => "cancelled",
         _ => "running",
     }
 }
@@ -1302,6 +1606,7 @@ impl AppUseCase {
 
         let now = chrono::Utc::now();
         let mut run = JobRunRecord {
+            activity: Default::default(),
             id: Id::new().0,
             job_key: JobKey::AcquisitionSearch,
             operation_type: format!(
@@ -1364,21 +1669,16 @@ impl AppUseCase {
             return Ok(existing);
         }
         run = self.services.events.job_runs.create_job_run(&run).await?;
-        let run_payload = JobRun::from_record(&run, None);
-        self.runtime
-            .jobs
-            .job_run_tracker
-            .upsert_active_run(run_payload.clone())
+        let handle = self
+            .attach_job_run(
+                run.clone(),
+                crate::AttachedControls::new(DomainEventActor::from(actor)).cancellable(),
+                false,
+            )
             .await;
         drop(start_guard);
-
-        let cancellation = tokio_util::sync::CancellationToken::new();
-        self.runtime
-            .acquisition
-            .acquisition_search_cancellation_tokens
-            .lock()
-            .await
-            .insert(run.id.clone(), cancellation.clone());
+        let run_payload = self.registered_run_payload(&handle).await;
+        let cancellation = handle.cancellation();
 
         let actor_event = DomainEventActor::from(actor);
         let _ = self
@@ -1399,6 +1699,7 @@ impl AppUseCase {
         // Tracked by the restore coordinator so a restore waits for the
         // search instead of replacing the database under it.
         self.restore_coordinator().spawn_task(async move {
+            let run_handle = handle;
             // A panic inside the search is caught here, so it still ends the
             // job run and releases its cancellation entry instead of leaving
             // the run listed as running.
@@ -1458,6 +1759,8 @@ impl AppUseCase {
                 )
                 .await;
             }
+            // The search stored its own end.
+            run_handle.release();
         });
 
         Ok(run_payload)
@@ -1557,6 +1860,7 @@ impl AppUseCase {
 
         let now = chrono::Utc::now();
         let run = JobRunRecord {
+            activity: Default::default(),
             id: job_run_id,
             job_key: JobKey::AcquisitionSearch,
             operation_type: format!(
@@ -1568,7 +1872,7 @@ impl AppUseCase {
             trigger_source: JobTriggerSource::SystemInternal,
             // The synthetic system actor has no `users` row, and the job's
             // actor column references one. The summary records it instead.
-            actor_user_id: (!actor.is_system_execution_actor()).then(|| actor.id.clone()),
+            actor_user_id: crate::WorkOwner::of(actor).user_id().map(str::to_string),
             progress_json: serde_json::to_string(&AcquisitionSearchProgress {
                 state: "running".to_string(),
                 total: plan.scope_count(),
@@ -1578,10 +1882,11 @@ impl AppUseCase {
                 current_title: None,
             })
             .ok(),
-            summary_json: Some(
-                serde_json::json!({
+            summary_json: Some({
+                let mut summary = serde_json::json!({
                     "schema_version": 1,
-                    "system_actor": actor.is_system_execution_actor(),
+                    "system_actor": crate::WorkOwner::of(actor).is_scryer(),
+                    "permission_limit": crate::WorkOwner::of(actor).limit(),
                     "maintenance_action_request": {
                         "automatic": request.automatic,
                         "wanted_kind": request.wanted_kind.as_str(),
@@ -1591,9 +1896,17 @@ impl AppUseCase {
                         "season_number": request.season_number,
                         "wanted_item_id": request.wanted_item_id,
                     }
-                })
-                .to_string(),
-            ),
+                });
+                if let Some(profile_slot) = request
+                    .profile_slot
+                    .as_ref()
+                    .filter(|profile_slot| !profile_slot.is_main())
+                {
+                    summary["maintenance_action_request"]["profile_slot"] =
+                        serde_json::Value::String(profile_slot.as_str().to_string());
+                }
+                summary.to_string()
+            }),
             summary_text: None,
             error_text: None,
             started_at: now,
@@ -1612,31 +1925,17 @@ impl AppUseCase {
             LifecycleSearchJobRunCreation::Created { run, receipt } => (*run, receipt),
         };
 
-        self.runtime
-            .jobs
-            .job_run_tracker
-            .upsert_active_run(JobRun::from_record(&run, None))
-            .await;
-        let cancellation = tokio_util::sync::CancellationToken::new();
-        self.runtime
-            .acquisition
-            .acquisition_search_cancellation_tokens
-            .lock()
-            .await
-            .insert(run.id.clone(), cancellation.clone());
         let actor_event = DomainEventActor::from(actor);
-        let _ = self
-            .append_domain_event(crate::domain_events::new_job_run_domain_event(
-                actor_event.clone(),
-                run.id.clone(),
-                DomainEventPayload::JobRunStarted(JobRunStartedEventData {
-                    run_id: run.id.clone(),
-                    job_key: run.job_key.as_str().to_string(),
-                    operation_type: run.operation_type.clone(),
-                    trigger_source: run.trigger_source.as_str().to_string(),
-                }),
-            ))
+        // The row was created with its receipt in one step, so the run is
+        // attached rather than registered.
+        let handle = self
+            .attach_job_run(
+                run.clone(),
+                crate::AttachedControls::new(actor_event.clone()).cancellable(),
+                true,
+            )
             .await;
+        let cancellation = handle.cancellation();
         let app = self.clone();
         let actor = actor.clone();
         tokio::spawn(async move {
@@ -1649,6 +1948,8 @@ impl AppUseCase {
                 search_guard,
             )
             .await;
+            // The search stored its own end.
+            handle.release();
         });
         Ok(receipt)
     }
@@ -1658,23 +1959,27 @@ impl AppUseCase {
     pub async fn resume_interrupted_lifecycle_searches(&self) -> AppResult<Vec<String>> {
         let runs = self.services.events.job_runs.list_active_job_runs().await?;
         let mut reserved = Vec::new();
-        {
-            let mut tokens = self
-                .runtime
-                .acquisition
-                .acquisition_search_cancellation_tokens
-                .lock()
-                .await;
-            for run in runs {
-                if run.job_key == JobKey::AcquisitionSearch
-                    && run
-                        .operation_type
-                        .starts_with("maintenance_acquisition_search:")
-                    && !run.status.is_terminal()
-                    && !tokens.contains_key(&run.id)
+        for run in runs {
+            if run.job_key == JobKey::AcquisitionSearch
+                && run
+                    .operation_type
+                    .starts_with("maintenance_acquisition_search:")
+                && !run.status.is_terminal()
+            {
+                // The run's controls reserve it: a run that already has them
+                // is being searched, and a cancel during recovery reaches it.
+                let cancellation = tokio_util::sync::CancellationToken::new();
+                let entry = crate::jobs::definitions::JobRunControlEntry::cancellable(
+                    run.actor_user_id.clone(),
+                    cancellation.clone(),
+                );
+                if self
+                    .runtime
+                    .jobs
+                    .job_run_tracker
+                    .reserve_controls(&run.id, entry)
+                    .await
                 {
-                    let cancellation = tokio_util::sync::CancellationToken::new();
-                    tokens.insert(run.id.clone(), cancellation.clone());
                     reserved.push((run, cancellation));
                 }
             }
@@ -1715,6 +2020,8 @@ impl AppUseCase {
                         title_id: Option<String>,
                         season_number: Option<i32>,
                         wanted_item_id: Option<String>,
+                        #[serde(default)]
+                        profile_slot: Option<String>,
                     }
                     let summary: serde_json::Value =
                         serde_json::from_str(persisted.summary_json.as_deref().unwrap_or(""))
@@ -1746,6 +2053,11 @@ impl AppUseCase {
                         title_id: saved.title_id,
                         season_number: saved.season_number,
                         wanted_item_id: saved.wanted_item_id,
+                        profile_slot: saved
+                            .profile_slot
+                            .as_deref()
+                            .map(crate::library::profile_slots::parse_quality_profile_key)
+                            .transpose()?,
                     };
                     // A lifecycle sequence dispatches its Search step as the
                     // synthetic system actor, which has no persisted user row.
@@ -1756,26 +2068,28 @@ impl AppUseCase {
                     // `users`; the id form is still read for older rows.
                     let system_actor = summary["system_actor"].as_bool() == Some(true)
                         || persisted.actor_user_id.as_deref() == Some(User::SYSTEM_EXECUTION_ID);
-                    let actor = if system_actor {
-                        User::system_execution_actor()
+                    let owner = if system_actor {
+                        crate::WorkOwner::Scryer
                     } else {
                         let actor_id = persisted.actor_user_id.as_deref().ok_or_else(|| {
                             AppError::validation_refused(crate::error_reasons::acquisition::SEARCH_ACTOR_UNAVAILABLE, "search actor is unavailable")
                         })?;
-                        let actor = app
-                            .services
-                            .identity
-                            .users
-                            .get_by_id(actor_id)
-                            .await?
-                            .ok_or_else(|| {
-                                AppError::validation_refused(crate::error_reasons::acquisition::SEARCH_ACTOR_NO_LONGER_EXISTS, "search actor no longer exists")
-                            })?;
-                        if !actor.login_status().is_enabled() {
-                            return Err(AppError::unauthorized_reason(crate::error_reasons::acquisition::SEARCH_ACTOR_DISABLED, "search actor is disabled"));
-                        }
-                        actor
+                        // A search an API key queued keeps that key's limit.
+                        let stored_limit = summary
+                            .get("permission_limit")
+                            .cloned()
+                            .map(serde_json::from_value::<Option<scryer_domain::PermissionSet>>)
+                            .transpose()
+                            .map_err(|error| AppError::Repository(error.to_string()))?
+                            .flatten();
+                        crate::WorkOwner::from_stored_user_id(Some(actor_id)).with_limit(stored_limit)
                     };
+                    let actor = app.caller_for_work(&owner).await?.ok_or_else(|| {
+                        AppError::validation_refused(crate::error_reasons::acquisition::SEARCH_ACTOR_NO_LONGER_EXISTS, "search actor no longer exists")
+                    })?;
+                    if !owner.is_scryer() && !actor.login_status().is_enabled() {
+                        return Err(AppError::unauthorized_reason(crate::error_reasons::acquisition::SEARCH_ACTOR_DISABLED, "search actor is disabled"));
+                    }
                     app.authorize_acquisition_search(&actor, &request).await?;
                     let scopes = app
                         .resolve_acquisition_search_scopes(&actor, &request)
@@ -1817,11 +2131,10 @@ impl AppUseCase {
                     }
                     Ok(None) => {
                         app.runtime
-                            .acquisition
-                            .acquisition_search_cancellation_tokens
-                            .lock()
-                            .await
-                            .remove(&run.id);
+                            .jobs
+                            .job_run_tracker
+                            .release_controls(&run.id)
+                            .await;
                     }
                     Err(error) => {
                         run.status = JobRunStatus::Failed;
@@ -1839,11 +2152,10 @@ impl AppUseCase {
                             .upsert_active_run(JobRun::from_record(&run, None))
                             .await;
                         app.runtime
-                            .acquisition
-                            .acquisition_search_cancellation_tokens
-                            .lock()
-                            .await
-                            .remove(&run.id);
+                            .jobs
+                            .job_run_tracker
+                            .release_controls(&run.id)
+                            .await;
                     }
                 }
             }
@@ -1960,7 +2272,7 @@ impl AppUseCase {
             return Ok(self
                 .resolve_scope_identifier(identifier)
                 .await?
-                .map(|(title_id, _)| title_id));
+                .map(|(title_id, _, _)| title_id));
         }
         Ok(None)
     }
@@ -2026,6 +2338,12 @@ impl AppUseCase {
                     ));
                 }
             }
+            // No quality profile named searches every one the title keeps
+            // files for; a named one limits the search to it.
+            if let Some(profile_slot) = request.profile_slot.as_ref() {
+                self.ensure_title_profile_slot_exists(&title, profile_slot)
+                    .await?;
+            }
             let targets = self
                 .derive_acquisition_candidates_for_search(
                     &chrono::Utc::now(),
@@ -2037,6 +2355,12 @@ impl AppUseCase {
             let mut skipped = 0;
             let scopes: Vec<_> = targets
                 .into_iter()
+                .filter(|target| {
+                    request
+                        .profile_slot
+                        .as_ref()
+                        .is_none_or(|profile_slot| &target.profile_slot == profile_slot)
+                })
                 .filter(|target| {
                     request.season_number.is_none_or(|season| {
                         target
@@ -2065,6 +2389,7 @@ impl AppUseCase {
                         None,
                     ),
                     scope_key: target.scope_key,
+                    profile_slot: target.profile_slot,
                 })
                 .collect();
             if scopes.is_empty() && skipped > 0 {
@@ -2081,8 +2406,13 @@ impl AppUseCase {
             .map(str::trim)
             .filter(|value| !value.is_empty())
         {
-            let (title_id, scope) = self
-                .resolve_scope_identifier(identifier)
+            let ResolvedScopeIdentifier {
+                title_id,
+                scope,
+                mut profile_slot,
+                names_profile,
+            } = self
+                .resolve_scope_identifier_naming_profile(identifier)
                 .await?
                 .ok_or_else(|| {
                     AppError::not_found_reason(
@@ -2090,12 +2420,58 @@ impl AppUseCase {
                         format!("no acquisition scope for '{identifier}'"),
                     )
                 })?;
+            // The request was authorized for the title it names, so the
+            // wanted item has to be that title's.
+            if request
+                .title_id
+                .as_deref()
+                .map(str::trim)
+                .is_some_and(|requested| !requested.is_empty() && requested != title_id)
+            {
+                return Err(AppError::validation_refused(
+                    crate::error_reasons::acquisition::WANTED_ITEM_OTHER_TITLE,
+                    "That wanted item belongs to another title.",
+                ));
+            }
+            // A scope named without its quality profile searches for the one
+            // the request names; a scope that names its own keeps it, and a
+            // request naming any other is refused.
+            if let Some(requested) = request
+                .profile_slot
+                .as_ref()
+                .filter(|requested| **requested != profile_slot)
+            {
+                if names_profile {
+                    return Err(AppError::validation_refused(
+                        crate::error_reasons::profile_slots::KEY_MISMATCH,
+                        "That wanted item belongs to another quality profile of this title.",
+                    ));
+                }
+                let title = self
+                    .services
+                    .catalog
+                    .titles
+                    .get_by_id(&title_id)
+                    .await?
+                    .ok_or_else(|| {
+                        AppError::not_found_reason(
+                            crate::error_reasons::acquisition::TITLE_NO_LONGER_EXISTS_NOT_FOUND,
+                            "This title no longer exists.",
+                        )
+                    })?;
+                self.ensure_title_profile_slot_exists(&title, requested)
+                    .await?;
+                profile_slot = requested.clone();
+            }
             let label = self.acquisition_scope_label(&title_id, &scope).await;
-            let scope_key = convergence_scope_key(&scope, &title_id).unwrap_or_default();
+            let scope_key = convergence_scope_key(&scope, &title_id)
+                .map(|base| profile_slot.scope_key(&base))
+                .unwrap_or_default();
             return Ok(vec![AcquisitionSearchScope {
                 title_id,
                 scope,
                 scope_key,
+                profile_slot,
                 label,
             }]);
         }
@@ -2134,6 +2510,9 @@ impl AppUseCase {
         let excluded_scope_keys = self.non_wanted_state_scope_keys().await?;
         let scopes = current
             .iter()
+            // A movie held behind its availability gate is listed in the
+            // Waiting view, never searched by a bulk search over it.
+            .filter(|view| view.availability_hold.is_none())
             .filter(|view| !excluded_scope_keys.contains(&view.scope_key))
             .filter(|view| authorized_ids.contains(&view.library_id))
             .filter(|view| {
@@ -2162,6 +2541,7 @@ impl AppUseCase {
                     title_id: view.title_id.clone(),
                     scope,
                     scope_key: view.scope_key.clone(),
+                    profile_slot: scryer_domain::ProfileSlot::split_scope_key(&view.scope_key).1,
                 })
             })
             .collect();
@@ -2169,12 +2549,26 @@ impl AppUseCase {
     }
 
     /// Resolve a wanted identifier — a state-row id, else a convergence scope key —
-    /// into `(title_id, SubmissionScope)`. Scope-key prefixes are parsed directly;
-    /// an `episode:` key loads the episode to recover its title.
+    /// into `(title_id, SubmissionScope, quality profile)`. Scope-key prefixes are
+    /// parsed directly, after an added profile's `#key` suffix is split off; an
+    /// `episode:` key loads the episode to recover its title.
     pub(crate) async fn resolve_scope_identifier(
         &self,
         identifier: &str,
-    ) -> AppResult<Option<(String, SubmissionScope)>> {
+    ) -> AppResult<Option<(String, SubmissionScope, scryer_domain::ProfileSlot)>> {
+        Ok(self
+            .resolve_scope_identifier_naming_profile(identifier)
+            .await?
+            .map(|resolved| (resolved.title_id, resolved.scope, resolved.profile_slot)))
+    }
+
+    /// [`Self::resolve_scope_identifier`], also saying whether the identifier
+    /// itself names its quality profile: a state row always does, as does a
+    /// scope key with an added profile's suffix. A bare scope key names none.
+    async fn resolve_scope_identifier_naming_profile(
+        &self,
+        identifier: &str,
+    ) -> AppResult<Option<ResolvedScopeIdentifier>> {
         let identifier = identifier.trim();
         if identifier.is_empty() {
             return Ok(None);
@@ -2195,10 +2589,31 @@ impl AppUseCase {
                 item.series_movie_link_id.clone(),
                 None,
             );
-            return Ok(Some((item.title_id, scope)));
+            return Ok(Some(ResolvedScopeIdentifier {
+                title_id: item.title_id,
+                scope,
+                profile_slot: item.profile_slot,
+                names_profile: true,
+            }));
         }
 
-        // Otherwise a convergence scope key.
+        // Otherwise a convergence scope key, under the profile its suffix names.
+        let (identifier, profile_slot) = scryer_domain::ProfileSlot::split_scope_key(identifier);
+        let resolved = self.resolve_base_scope_key(identifier).await?;
+        Ok(resolved.map(|(title_id, scope)| ResolvedScopeIdentifier {
+            title_id,
+            scope,
+            names_profile: !profile_slot.is_main(),
+            profile_slot,
+        }))
+    }
+
+    /// A convergence scope key without a profile suffix, as
+    /// `(title_id, SubmissionScope)`.
+    async fn resolve_base_scope_key(
+        &self,
+        identifier: &str,
+    ) -> AppResult<Option<(String, SubmissionScope)>> {
         if let Some(episode_id) = identifier.strip_prefix("episode:") {
             let Some(episode) = self
                 .services
@@ -2275,7 +2690,9 @@ impl AppUseCase {
             return Ok(Some(item));
         }
 
-        let Some((title_id, scope)) = self.resolve_scope_identifier(identifier).await? else {
+        let Some((title_id, scope, profile_slot)) =
+            self.resolve_scope_identifier(identifier).await?
+        else {
             return Ok(None);
         };
         // Already a row for this scope? (e.g. an episode key whose row exists.)
@@ -2290,11 +2707,12 @@ impl AppUseCase {
             _ => (None, None, None),
         };
         if let Some(existing) = self
-            .find_wanted_state_for_scope(
+            .find_wanted_state_for_scope_in_slot(
                 &title_id,
                 episode_id.as_deref(),
                 collection_id.as_deref(),
                 series_movie_link_id.as_deref(),
+                &profile_slot,
             )
             .await?
         {
@@ -2304,6 +2722,9 @@ impl AppUseCase {
         let Some(title) = self.services.catalog.titles.get_by_id(&title_id).await? else {
             return Ok(None);
         };
+        // A row is created only under a profile the title still keeps.
+        self.ensure_title_profile_slot_exists(&title, &profile_slot)
+            .await?;
         let (media_type, season_number) = match &scope {
             SubmissionScope::Episode { episode_id } => {
                 let episode = self
@@ -2318,7 +2739,7 @@ impl AppUseCase {
             SubmissionScope::Collection { .. } => ("episode", None),
             _ => ("movie", None),
         };
-        let view = self.new_wanted_state_view(
+        let mut view = self.new_wanted_state_view(
             &title,
             media_type,
             episode_id,
@@ -2326,6 +2747,7 @@ impl AppUseCase {
             series_movie_link_id,
             season_number,
         );
+        view.profile_slot = profile_slot;
         let row_id = self
             .services
             .workflow
@@ -2423,11 +2845,12 @@ impl AppUseCase {
             // coverage via the search hook. A search that finds nothing grabbable is
             // a completed search, not a failure.
             match self
-                .queue_best_release(
+                .queue_best_release_in_slot(
                     &actor,
                     &scope.title_id,
                     scope.scope.clone(),
                     SubmissionConflictPolicy::Skip,
+                    &scope.profile_slot,
                 )
                 .await
             {
@@ -2719,12 +3142,12 @@ impl AppUseCase {
             }
         }
 
+        // Also when the end could not be stored: the run no longer runs.
         self.runtime
-            .acquisition
-            .acquisition_search_cancellation_tokens
-            .lock()
-            .await
-            .remove(&run.id);
+            .jobs
+            .job_run_tracker
+            .release_controls(&run.id)
+            .await;
     }
 
     /// The current state of an interactive acquisition-search job,
@@ -2758,16 +3181,10 @@ impl AppUseCase {
         AcquisitionSearchJobView {
             id: run.id.clone(),
             state,
-            total: progress.as_ref().map(|p| p.total as i32).unwrap_or(0),
-            processed: progress.as_ref().map(|p| p.processed as i32).unwrap_or(0),
-            grabbed_count: progress
-                .as_ref()
-                .map(|p| p.grabbed_count as i32)
-                .unwrap_or(0),
-            failed_count: progress
-                .as_ref()
-                .map(|p| p.failed_count as i32)
-                .unwrap_or(0),
+            total: progress.as_ref().map_or_default(|p| p.total as i32),
+            processed: progress.as_ref().map_or_default(|p| p.processed as i32),
+            grabbed_count: progress.as_ref().map_or_default(|p| p.grabbed_count as i32),
+            failed_count: progress.as_ref().map_or_default(|p| p.failed_count as i32),
             current_title: progress.and_then(|p| p.current_title),
             started_at: run.started_at.to_rfc3339(),
             finished_at: run.completed_at.map(|at| at.to_rfc3339()),
@@ -2775,26 +3192,13 @@ impl AppUseCase {
     }
 
     /// Cancel a running interactive acquisition-search job. Requires
-    /// `ManageSystemSettings` (the jobs surface); signals the job's cancellation
-    /// token so it stops between scopes. Returns whether a running job was signalled.
+    /// `ManageSystemSettings` (the jobs surface); cancels the run the way
+    /// `cancelJobRun` does, so it stops between scopes. Returns whether a
+    /// running job was signalled.
     pub async fn cancel_acquisition_search(&self, actor: &User, run_id: &str) -> AppResult<bool> {
         self.require_app_permission(actor, AppPermission::ManageSystemSettings)
             .await?;
-        let token = self
-            .runtime
-            .acquisition
-            .acquisition_search_cancellation_tokens
-            .lock()
-            .await
-            .get(run_id)
-            .cloned();
-        match token {
-            Some(token) => {
-                token.cancel();
-                Ok(true)
-            }
-            None => Ok(false),
-        }
+        self.request_job_run_cancel(run_id).await
     }
 }
 
@@ -2844,4 +3248,46 @@ fn sort_wanted_views(rows: &mut [WantedScopeView]) {
             })
             .then_with(|| left.scope_key.cmp(&right.scope_key))
     });
+}
+
+#[cfg(test)]
+mod wanted_item_type_tests {
+    use super::{WantedItemType, WantedViewFilter};
+
+    #[test]
+    fn item_type_reads_media_type_and_stored_season() {
+        use WantedItemType::*;
+        for (media_type, season, expected) in [
+            ("movie", None, Movie),
+            ("movie", Some("0"), Movie),
+            ("episode", Some("0"), Special),
+            ("episode", Some(" 0 "), Special),
+            ("episode", Some("00"), Special),
+            ("episode", Some("1"), Episode),
+            ("episode", None, Episode),
+            ("episode", Some("x"), Episode),
+        ] {
+            assert_eq!(
+                WantedItemType::classify(media_type, season),
+                expected,
+                "{media_type} {season:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn item_types_include_then_exclude() {
+        use WantedItemType::*;
+        let filter = |item_types: Vec<WantedItemType>, exclude_item_types| WantedViewFilter {
+            item_types,
+            exclude_item_types,
+            ..WantedViewFilter::default()
+        };
+        assert!(filter(vec![], vec![]).keeps_item_type(Special));
+        assert!(filter(vec![Episode], vec![]).keeps_item_type(Episode));
+        assert!(!filter(vec![Episode], vec![]).keeps_item_type(Special));
+        assert!(!filter(vec![], vec![Special]).keeps_item_type(Special));
+        assert!(filter(vec![], vec![Special]).keeps_item_type(Movie));
+        assert!(!filter(vec![Episode], vec![Episode]).keeps_item_type(Episode));
+    }
 }

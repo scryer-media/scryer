@@ -1,5 +1,4 @@
 use super::*;
-#[cfg(unix)]
 use std::path::PathBuf;
 
 use crate::lib_tests::request_rules_support::{
@@ -7,7 +6,6 @@ use crate::lib_tests::request_rules_support::{
 };
 
 use async_trait::async_trait;
-#[cfg(unix)]
 use scryer_runtime_info::BinaryLane;
 use tokio::sync::Mutex;
 
@@ -112,7 +110,6 @@ pub(crate) fn bootstrap() -> (AppUseCase, User) {
     bootstrap_with_user_repo(Arc::new(MockUserRepo::default()))
 }
 
-#[cfg(unix)]
 pub(crate) fn bootstrap_application_upgrade(
     config_dir: PathBuf,
 ) -> (AppUseCase, User, Arc<RecordingJobRunRepo>) {
@@ -276,13 +273,19 @@ fn bootstrap_with_services(
     // The returned admin's grants are persisted as a real account's are, so a
     // path that reloads current grants (title deletion) still finds them.
     let admin = test_admin_user();
-    let libraries = MockLibraryRepo::default();
-    libraries
-        .app_permissions
+    users
+        .permission_sets
         .try_lock()
         .expect("new fixture store")
-        .insert(admin.id.clone(), admin.authorization.app);
-    let linked_libraries = titles.share_library_roots(libraries);
+        .insert(
+            admin.id.clone(),
+            scryer_domain::PermissionSet {
+                app: admin.authorization.app,
+                ..Default::default()
+            },
+        );
+    let linked_libraries = titles.share_library_roots(MockLibraryRepo::default());
+    let access = Arc::new(InMemoryAccessRepo::new(users.clone()));
 
     let mut services_builder = AppServices::builder(
         titles.clone(),
@@ -298,7 +301,8 @@ fn bootstrap_with_services(
         String::new(),
     )
     .with_domain_events(Arc::new(MockDomainEventRepo::default()))
-    .with_libraries(linked_libraries);
+    .with_libraries(linked_libraries)
+    .with_access_store(access);
     if let Some(indexer_stats) = indexer_stats {
         services_builder = services_builder.with_indexer_stats(indexer_stats);
     }
@@ -435,6 +439,7 @@ pub(super) fn bootstrap_media_request_app_with_list_plugins(
         pending_releases,
         acquisition_scope_states: wanted_items,
     }))
+    .with_access_store(Arc::new(InMemoryAccessRepo::new(users.clone())))
     .build_partial_for_tests();
     let mut registry = FacetRegistry::new();
     registry.register(Arc::new(MovieFacetHandler));
@@ -544,6 +549,7 @@ pub(super) fn library_permission_user_with_grants(
         actor_capabilities: scryer_domain::ActorCapabilityMask::MANAGE_OWN_ACCOUNT,
         login_status: Default::default(),
         loaded: true,
+        caller: Default::default(),
     };
     user
 }
@@ -634,6 +640,7 @@ pub(super) fn bootstrap_with_metadata_gateway_settings_and_titles(
     .with_domain_events(Arc::new(MockDomainEventRepo::default()))
     .with_metadata_gateway(metadata_gateway)
     .with_libraries(linked_libraries)
+    .with_access_store(Arc::new(InMemoryAccessRepo::new(users.clone())))
     .build_partial_for_tests();
 
     let mut registry = FacetRegistry::new();
@@ -660,7 +667,7 @@ pub(super) fn bootstrap_with_metadata_gateway_settings_and_titles(
     (app, test_admin_user(), titles)
 }
 
-pub(super) fn make_due_hydration_title(id: &str, facet: MediaFacet, tvdb_id: i64) -> Title {
+pub(crate) fn make_due_hydration_title(id: &str, facet: MediaFacet, tvdb_id: i64) -> Title {
     Title {
         id: id.to_string(),
         name: format!("Title {id}"),
@@ -767,7 +774,7 @@ pub(super) fn bootstrap_with_cleanup_tracking_and_queue_commands(
     let services = AppServices::builder(
         titles,
         shows,
-        users,
+        users.clone(),
         indexer_configs,
         Arc::new(MockIndexerClient),
         download_client,
@@ -783,6 +790,7 @@ pub(super) fn bootstrap_with_cleanup_tracking_and_queue_commands(
     .with_download_queue_commands(download_queue_commands)
     .with_blocklist_repo(Arc::new(MockBlocklistRepo::default()))
     .with_libraries(linked_libraries)
+    .with_access_store(Arc::new(InMemoryAccessRepo::new(users.clone())))
     .build_partial_for_tests();
 
     let mut registry = FacetRegistry::new();
@@ -831,7 +839,7 @@ pub(super) fn bootstrap_with_cleanup_tracking_and_tracked_handle(
     let services = AppServices::builder(
         titles,
         shows,
-        users,
+        users.clone(),
         indexer_configs,
         Arc::new(MockIndexerClient),
         download_client,
@@ -847,6 +855,7 @@ pub(super) fn bootstrap_with_cleanup_tracking_and_tracked_handle(
     .with_blocklist_repo(Arc::new(MockBlocklistRepo::default()))
     .with_tracked_download_handle(tracked_download_handle)
     .with_libraries(linked_libraries)
+    .with_access_store(Arc::new(InMemoryAccessRepo::new(users.clone())))
     .build_partial_for_tests();
 
     let mut registry = FacetRegistry::new();
@@ -895,7 +904,7 @@ pub(super) fn bootstrap_with_cleanup_tracking_and_indexer(
     let services = AppServices::builder(
         titles,
         shows,
-        users,
+        users.clone(),
         indexer_configs,
         indexer_client,
         download_client,
@@ -911,6 +920,7 @@ pub(super) fn bootstrap_with_cleanup_tracking_and_indexer(
     .with_acquisition_scope_states(Arc::new(TrackingAcquisitionScopeStateRepo::default()))
     .with_blocklist_repo(Arc::new(MockBlocklistRepo::default()))
     .with_libraries(linked_libraries)
+    .with_access_store(Arc::new(InMemoryAccessRepo::new(users.clone())))
     .build_partial_for_tests();
 
     let mut registry = FacetRegistry::new();
@@ -989,20 +999,21 @@ pub(super) fn bootstrap_with_search_settings_indexer_configs_and_management(
     let services = AppServices::builder(
         titles,
         shows,
-        users,
+        users.clone(),
         indexer_configs,
         indexer_client,
         download_client,
         download_client_configs,
         release_attempts,
         settings,
-        Arc::new(MockQualityProfileRepo),
+        Arc::new(StoredQualityProfileRepo::default()),
         String::new(),
     )
     .with_plugin_provider(plugin_provider)
     .with_seeding_profiles(seeding_profiles)
     .with_domain_events(Arc::new(MockDomainEventRepo::default()))
     .with_libraries(linked_libraries)
+    .with_access_store(Arc::new(InMemoryAccessRepo::new(users.clone())))
     .build_partial_for_tests();
 
     let mut registry = FacetRegistry::new();
@@ -1063,7 +1074,7 @@ pub(super) fn bootstrap_with_settings_repo_and_profiles_and_libraries(
     let services = AppServices::builder(
         titles,
         shows,
-        users,
+        users.clone(),
         indexer_configs,
         indexer_client,
         download_client,
@@ -1076,6 +1087,7 @@ pub(super) fn bootstrap_with_settings_repo_and_profiles_and_libraries(
     .with_plugin_provider(plugin_provider)
     .with_domain_events(Arc::new(MockDomainEventRepo::default()))
     .with_libraries(libraries)
+    .with_access_store(Arc::new(InMemoryAccessRepo::new(users.clone())))
     .build_partial_for_tests();
 
     let mut registry = FacetRegistry::new();
@@ -1111,6 +1123,8 @@ pub(super) fn synthetic_direct_nab_indexer_config(id: &str, provider_type: &str)
         max_queries_per_minute: None,
         max_requests_per_month: None,
         max_grabs_per_month: None,
+        max_requests_per_day: None,
+        max_grabs_per_day: None,
         disabled_until: None,
         is_enabled: true,
         enable_interactive_search: true,
@@ -1150,13 +1164,18 @@ pub(super) fn bootstrap_with_cutoff_projection_state(
     let indexer_client = Arc::new(MockIndexerClient);
 
     let admin = test_admin_user();
-    let libraries = MockLibraryRepo::default();
-    libraries
-        .app_permissions
+    users
+        .permission_sets
         .try_lock()
         .expect("new fixture store")
-        .insert(admin.id.clone(), admin.authorization.app);
-    let linked_libraries = titles.share_library_roots(libraries);
+        .insert(
+            admin.id.clone(),
+            scryer_domain::PermissionSet {
+                app: admin.authorization.app,
+                ..Default::default()
+            },
+        );
+    let linked_libraries = titles.share_library_roots(MockLibraryRepo::default());
     let services = AppServices::builder(
         titles.clone(),
         shows,
@@ -1173,6 +1192,7 @@ pub(super) fn bootstrap_with_cutoff_projection_state(
     .with_domain_events(Arc::new(MockDomainEventRepo::default()))
     .with_media_files(media_files)
     .with_libraries(linked_libraries)
+    .with_access_store(Arc::new(InMemoryAccessRepo::new(users.clone())))
     .build_partial_for_tests();
 
     let mut registry = FacetRegistry::new();
@@ -1217,7 +1237,7 @@ pub(super) fn bootstrap_with_delete_queue(
     let services = AppServices::builder(
         titles,
         shows,
-        users,
+        users.clone(),
         indexer_configs,
         indexer_client,
         download_client,
@@ -1230,6 +1250,7 @@ pub(super) fn bootstrap_with_delete_queue(
     .with_domain_events(Arc::new(MockDomainEventRepo::default()))
     .with_download_queue_commands(download_queue_commands)
     .with_libraries(linked_libraries)
+    .with_access_store(Arc::new(InMemoryAccessRepo::new(users.clone())))
     .build_partial_for_tests();
 
     let mut registry = FacetRegistry::new();
@@ -1325,6 +1346,33 @@ pub(super) fn bootstrap_with_acquisition_tracking_and_indexer_and_repos(
     Arc<MockReleaseAttemptRepo>,
     AcquisitionBootstrapRepos,
 ) {
+    bootstrap_acquisition_tracking_with_profiles(
+        download_client,
+        download_submissions,
+        pending_releases,
+        acquisition_scope_states,
+        indexer_client,
+        Arc::new(StoredSettingsRepo::default()),
+        Arc::new(MockQualityProfileRepo),
+    )
+}
+
+/// [`bootstrap_with_acquisition_tracking_and_indexer_and_repos`] with the
+/// settings and quality profile catalog a test supplies.
+pub(super) fn bootstrap_acquisition_tracking_with_profiles(
+    download_client: Arc<StubDownloadClient>,
+    download_submissions: Arc<TrackingDownloadSubmissionRepo>,
+    pending_releases: Arc<TrackingPendingReleaseRepo>,
+    acquisition_scope_states: Arc<TrackingAcquisitionScopeStateRepo>,
+    indexer_client: Arc<dyn IndexerClient>,
+    settings: Arc<StoredSettingsRepo>,
+    quality_profiles: Arc<dyn QualityProfileRepository>,
+) -> (
+    AppUseCase,
+    User,
+    Arc<MockReleaseAttemptRepo>,
+    AcquisitionBootstrapRepos,
+) {
     let titles = Arc::new(MockTitleRepo::default());
     let shows = Arc::new(MockShowRepo {
         titles: Some(titles.clone()),
@@ -1361,8 +1409,6 @@ pub(super) fn bootstrap_with_acquisition_tracking_and_indexer_and_repos(
             proxy_config_id: None,
         });
     let release_attempts = Arc::new(MockReleaseAttemptRepo::default());
-    let settings = Arc::new(StoredSettingsRepo::default());
-    let quality_profiles = Arc::new(MockQualityProfileRepo);
     // The background acquisition cursor derives targets from library state.
     // With mock catalog stores, bridge the derivation to the seeded wanted rows
     // so `run_background_acquisition_cycle_once` reaches each seeded monitored
@@ -1395,6 +1441,7 @@ pub(super) fn bootstrap_with_acquisition_tracking_and_indexer_and_repos(
     // With mock catalog stores, bridge the derivation to the seeded wanted
     // rows so `run_background_acquisition_cycle_once` reaches each seeded monitored scope.
     .with_media_files(media_files.clone())
+    .with_access_store(Arc::new(InMemoryAccessRepo::new(users.clone())))
     .build_partial_for_tests();
 
     let mut registry = FacetRegistry::new();
@@ -1492,7 +1539,7 @@ pub(super) fn bootstrap_with_library_delete_repositories(
     let services = AppServices::builder(
         titles,
         shows,
-        users,
+        users.clone(),
         indexer_configs,
         indexer_client,
         download_client,
@@ -1510,6 +1557,7 @@ pub(super) fn bootstrap_with_library_delete_repositories(
     .with_pending_releases(pending_releases)
     .with_housekeeping(housekeeping)
     .with_libraries(linked_libraries)
+    .with_access_store(Arc::new(InMemoryAccessRepo::new(users.clone())))
     .build_partial_for_tests();
 
     let mut registry = FacetRegistry::new();
@@ -1615,6 +1663,7 @@ pub(super) fn bootstrap_with_scan_unmatched_and_metadata_tracking_and_repos(
     .with_media_files(media_files.clone())
     .with_library_scan_unmatched_items(unmatched_items)
     .with_libraries(linked_libraries)
+    .with_access_store(Arc::new(InMemoryAccessRepo::new(users.clone())))
     .build_partial_for_tests();
 
     let mut registry = FacetRegistry::new();
@@ -1767,10 +1816,7 @@ pub(super) async fn bootstrap_movie_scan_app(
         unmatched_items.clone(),
         metadata_gateway,
     );
-    app.services
-        .catalog
-        .libraries
-        .set_app_permission_mask_for_user(&user.id, user.authorization.app)
+    set_test_app_permissions(&app, &user.id, user.authorization.app)
         .await
         .expect("persist fixture administrator permissions");
     app.reconcile_default_library_roots()
@@ -1851,6 +1897,7 @@ pub(super) fn build_test_unmatched_item(
         error_message: None,
         search_attempts: vec![],
         size_bytes: None,
+        linked_target: None,
         created_at: timestamp.clone(),
         updated_at: timestamp,
     }
@@ -2121,7 +2168,9 @@ pub(super) fn queue_history_fixture_item(
         tracked_status: None,
         tracked_status_messages: Vec::new(),
         tracked_match_type: None,
+        tracked_import_retry_at: None,
         seeding: None,
+        attention_declared_extent: None,
     }
 }
 
@@ -2184,6 +2233,7 @@ pub(super) async fn insert_tracked_download_snapshot(
                 status_messages: vec![format!("tracked {}", state.as_str())],
                 match_type: scryer_domain::TitleMatchType::Submission,
                 import_hold: None,
+                import_retry_at: None,
             },
         );
 }
@@ -2281,7 +2331,9 @@ pub(super) fn failed_history_item(
         tracked_status: None,
         tracked_status_messages: Vec::new(),
         tracked_match_type: None,
+        tracked_import_retry_at: None,
         seeding: None,
+        attention_declared_extent: None,
     }
 }
 
@@ -2328,6 +2380,7 @@ pub(super) fn pending_movie_release(
         last_decision_code: None,
         release_age_unknown: false,
         release_listing_json: None,
+        profile_slot: scryer_domain::ProfileSlot::main(),
     }
 }
 
@@ -2381,6 +2434,7 @@ pub(super) async fn seed_movie_wanted_for_acquisition(
             landed_bar: None,
             latest_release_decision: None,
             mismatch_recovery_eligible: false,
+            profile_slot: scryer_domain::ProfileSlot::main(),
             created_at: Utc::now().to_rfc3339(),
             updated_at: Utc::now().to_rfc3339(),
         })
@@ -2494,6 +2548,7 @@ pub(super) async fn seed_anime_season_wanted_for_acquisition(
                 landed_bar: None,
                 latest_release_decision: None,
                 mismatch_recovery_eligible: false,
+                profile_slot: scryer_domain::ProfileSlot::main(),
                 created_at: Utc::now().to_rfc3339(),
                 updated_at: Utc::now().to_rfc3339(),
             })
@@ -2570,50 +2625,13 @@ pub(super) enum TestPermissionPreset {
     ConfigManagement,
 }
 
-/// Derive a per-user JWT signing key (mirrors `AppUseCase::derive_jwt_key`).
+/// Derive a per-user JWT signing key (mirrors `AppUseCase::derive_jwt_key`)
+/// for a user with no session version.
 // Mirrors the HMAC-SHA256 JWT key derivation the fixture signs tokens with.
 #[allow(clippy::disallowed_methods)]
-pub(super) fn test_derive_jwt_key(
-    salt: &str,
-    password_hash: &str,
-    permissions: &[TestPermissionPreset],
-) -> Vec<u8> {
+pub(super) fn test_derive_jwt_key(salt: &str, password_hash: &str) -> Vec<u8> {
     use aws_lc_rs::hmac;
-    let app_permissions = test_app_permissions_from_presets(permissions);
-    let library_grants = test_library_grants_from_presets(permissions);
-    let mut app_claims = app_permissions
-        .to_permissions()
-        .into_iter()
-        .map(AppUseCase::app_permission_claim_string)
-        .map(str::to_string)
-        .collect::<Vec<_>>();
-    app_claims.sort();
-    app_claims.dedup();
-    let mut library_claims = library_grants
-        .into_iter()
-        .map(|grant| {
-            let mut permissions = grant
-                .permissions
-                .to_permissions()
-                .into_iter()
-                .map(AppUseCase::library_permission_claim_string)
-                .map(str::to_string)
-                .collect::<Vec<_>>();
-            permissions.sort();
-            permissions.dedup();
-            format!("{}:{}", grant.library_id, permissions.join(","))
-        })
-        .collect::<Vec<_>>();
-    library_claims.sort();
-    let authorization_fingerprint = crate::helpers::blake3_identity_hex(
-        crate::helpers::HashDomain::AuthorizationFingerprint,
-        format!(
-            "app\n{}\nlibrary\n{}",
-            app_claims.join("\n"),
-            library_claims.join("\n")
-        ),
-    );
-    let signing_material = format!("{password_hash}\n{authorization_fingerprint}");
+    let signing_material = format!("{password_hash}\n");
     let hmac_key = hmac::Key::new(hmac::HMAC_SHA256, salt.as_bytes());
     hmac::sign(&hmac_key, signing_material.as_bytes())
         .as_ref()

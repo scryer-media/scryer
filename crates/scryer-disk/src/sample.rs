@@ -132,6 +132,96 @@ fn read_window<R: Read + Seek>(
 mod tests {
     use super::*;
 
+    /// A reader that records every seek and read made of its bytes.
+    struct RecordingReader {
+        bytes: Vec<u8>,
+        position: u64,
+        seeks: Vec<u64>,
+        reads: Vec<usize>,
+    }
+
+    impl RecordingReader {
+        fn new(bytes: Vec<u8>) -> Self {
+            Self {
+                bytes,
+                position: 0,
+                seeks: Vec::new(),
+                reads: Vec::new(),
+            }
+        }
+    }
+
+    impl Read for RecordingReader {
+        fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+            let start = usize::try_from(self.position).unwrap_or(usize::MAX);
+            if start >= self.bytes.len() {
+                return Ok(0);
+            }
+            let len = buf.len().min(self.bytes.len() - start);
+            buf[..len].copy_from_slice(&self.bytes[start..start + len]);
+            self.position = self.position.saturating_add(len as u64);
+            self.reads.push(len);
+            Ok(len)
+        }
+    }
+
+    impl Seek for RecordingReader {
+        fn seek(&mut self, pos: SeekFrom) -> io::Result<u64> {
+            let next = match pos {
+                SeekFrom::Start(offset) => offset,
+                SeekFrom::End(offset) => {
+                    let base = i128::try_from(self.bytes.len()).unwrap_or(i128::MAX);
+                    u64::try_from(base + i128::from(offset))
+                        .map_err(|_| io::Error::new(io::ErrorKind::InvalidInput, "invalid seek"))?
+                }
+                SeekFrom::Current(offset) => {
+                    let base = i128::from(self.position);
+                    u64::try_from(base + i128::from(offset))
+                        .map_err(|_| io::Error::new(io::ErrorKind::InvalidInput, "invalid seek"))?
+                }
+            };
+            self.position = next;
+            self.seeks.push(next);
+            Ok(next)
+        }
+    }
+
+    #[test]
+    fn a_small_file_is_read_in_one_window() {
+        let size = CONTENT_SAMPLE_BYTES / 2;
+        let mut reader = RecordingReader::new(vec![b'x'; size]);
+        let sample = sample_reader(&mut reader, size as u64).expect("sample");
+        assert_eq!(sample.size_bytes, size as u64);
+        assert_eq!(sample.sample_bytes, size as u64);
+        assert_eq!(reader.seeks, vec![0]);
+        assert_eq!(reader.reads, vec![size]);
+    }
+
+    #[test]
+    fn a_large_file_is_read_at_its_head_and_tail_only() {
+        let size = CONTENT_SAMPLE_BYTES * 3;
+        let mut reader = RecordingReader::new(vec![b'x'; size]);
+        let sample = sample_reader(&mut reader, size as u64).expect("sample");
+        assert_eq!(sample.size_bytes, size as u64);
+        assert_eq!(sample.sample_bytes, (CONTENT_SAMPLE_BYTES * 2) as u64);
+        assert_eq!(reader.seeks, vec![0, (size - CONTENT_SAMPLE_BYTES) as u64]);
+        assert_eq!(
+            reader.reads,
+            vec![CONTENT_SAMPLE_BYTES, CONTENT_SAMPLE_BYTES]
+        );
+    }
+
+    #[test]
+    fn a_file_between_one_and_two_windows_is_read_without_overlap() {
+        let size = CONTENT_SAMPLE_BYTES + 123;
+        let mut reader = RecordingReader::new(vec![b'x'; size]);
+        let sample = sample_reader(&mut reader, size as u64).expect("sample");
+        assert_eq!(sample.size_bytes, size as u64);
+        assert_eq!(sample.sample_bytes, size as u64);
+        assert_eq!(reader.seeks, vec![0, CONTENT_SAMPLE_BYTES as u64]);
+        assert_eq!(reader.reads, vec![CONTENT_SAMPLE_BYTES, 123]);
+    }
+
     /// The sample taken from a stream, in pieces of any size, is the sample
     /// read from a file of those bytes: empty, shorter than a window, between
     /// one and two windows, and past two.
@@ -147,7 +237,7 @@ mod tests {
             2 * window,
             3 * window + 5,
         ] {
-            let bytes: Vec<u8> = (0..len).map(|index| (index % 253) as u8).collect();
+            let bytes: Vec<u8> = Vec::from_fn(len, |index| (index % 253) as u8);
             let read = sample_reader(&mut io::Cursor::new(&bytes), len as u64).unwrap();
             for piece in [1usize << 12, window / 3 + 1, window, 2 * window + 1] {
                 let mut streamed = StreamedSample::default();

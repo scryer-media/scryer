@@ -32,7 +32,7 @@ use crate::postgres::{
 };
 use crate::queries::sql_runtime::StoreDatastore;
 use crate::{
-    AcquisitionStore, ArchiveExtractionStore, BlocklistStore, DomainEventStore,
+    AcquisitionStore, ArchiveExtractionStore, OidcStore, BlocklistStore, DomainEventStore,
     DownloadClientConfigStore, DownloadClientStatusStore, DownloadQueueCommandStore,
     DownloadRegistryStore, DownloadSubmissionStore, ExternalImportMonitorStore,
     ExternalImportSetupSecretDraftStore, FileSystemStagedNzbStore, HousekeepingStore, ImportStore,
@@ -41,11 +41,11 @@ use crate::{
     LifecycleRuleSetStore, ListStore, LocationOperationStore, MediaFileStore, MediaRequestStore,
     MediaServerConnectionStore, MediaServerSignalStore, MetadataGatewayClient, MigrationMode,
     NotificationStore, OAuthStore, PendingReleaseStore, PluginStore, PostProcessingScriptStore,
-    ProxyConfigStore, QualityProfileStore, ReleaseStore, RequestRuleDecisionStore,
-    RequestRuleSetStore, RuleSetStore, SeedingProfileStore, SettingsStore, ShowStore,
-    SmgEnrollmentConfig, SqliteLogicalBackupExporter, SqliteServices, SubtitleDownloadStore,
-    SubtitleProviderConfigStore, TitleImageStore, TitleMergeStore, TitleStore, TotpStore,
-    WantedStore, WebauthnStore, WorkflowOperationStore,
+    ProxyConfigStore, QualityProfileStore, ReferenceBundleStore, ReleaseStore,
+    RequestRuleDecisionStore, RequestRuleSetStore, RuleSetStore, SeedingProfileStore,
+    SettingsStore, ShowStore, SmgEnrollmentConfig, SqliteLogicalBackupExporter, SqliteServices,
+    SubtitleDownloadStore, SubtitleProviderConfigStore, SubtitleWantedStore, TitleImageStore,
+    TitleMergeStore, TitleStore, TotpStore, WantedStore, WebauthnStore, WorkflowOperationStore,
 };
 use crate::{LibraryStore, UserStore};
 
@@ -57,7 +57,8 @@ pub enum DatastoreEngine {
 
 #[cfg(feature = "image-processing")]
 fn title_image_processor() -> Arc<dyn TitleImageProcessor> {
-    Arc::new(HttpTitleImageProcessor::new())
+    // The shared processor, so poster overlays render on the same pool.
+    Arc::new(HttpTitleImageProcessor::shared())
 }
 
 #[cfg(not(feature = "image-processing"))]
@@ -155,6 +156,11 @@ impl DatastoreConfig {
 
     pub fn backup_dir(&self) -> PathBuf {
         self.data_dir.join("backups")
+    }
+
+    /// Where transcode jobs keep their pieces and joined output.
+    pub fn transcode_scratch_dir(&self) -> PathBuf {
+        self.data_dir.join("transcode-scratch")
     }
 
     pub fn scripts_dir(&self) -> PathBuf {
@@ -545,6 +551,10 @@ impl RuleSetRepository for DatastoreCustomizationStore {
             .await
     }
 
+    async fn is_rule_pack_dismissed(&self, pack_id: &str) -> AppResult<bool> {
+        self.rule_sets.is_rule_pack_dismissed(pack_id).await
+    }
+
     async fn copy_rule_pack_rule_set_to_custom(
         &self,
         pack_id: &str,
@@ -795,6 +805,7 @@ enum DatastoreStores {
         user_store: Arc<UserStore>,
         webauthn_store: Arc<WebauthnStore>,
         totp_store: Arc<TotpStore>,
+        oidc_store: Arc<OidcStore>,
         oauth_store: Arc<OAuthStore>,
         indexer_config_store: Arc<IndexerConfigStore>,
         indexer_error_store: Arc<IndexerErrorStore>,
@@ -842,6 +853,7 @@ enum DatastoreStores {
         user_store: Arc<UserStore>,
         webauthn_store: Arc<WebauthnStore>,
         totp_store: Arc<TotpStore>,
+        oidc_store: Arc<OidcStore>,
         oauth_store: Arc<OAuthStore>,
         indexer_config_store: Arc<IndexerConfigStore>,
         indexer_error_store: Arc<IndexerErrorStore>,
@@ -925,6 +937,7 @@ impl DatastoreAssembly {
         let user_store = Arc::new(UserStore::new(datastore.clone()));
         let webauthn_store = Arc::new(WebauthnStore::new(datastore.clone()));
         let totp_store = Arc::new(TotpStore::new(datastore.clone(), db.encryption_key_state()));
+        let oidc_store = Arc::new(OidcStore::new(datastore.clone(), db.encryption_key_state()));
         let oauth_store = Arc::new(OAuthStore::new(datastore.clone()));
         let indexer_config_store = Arc::new(IndexerConfigStore::new(
             datastore.clone(),
@@ -1011,6 +1024,7 @@ impl DatastoreAssembly {
             user_store,
             webauthn_store,
             totp_store,
+            oidc_store,
             oauth_store,
             indexer_config_store,
             indexer_error_store,
@@ -1088,6 +1102,7 @@ impl DatastoreAssembly {
         let user_store = Arc::new(UserStore::new(datastore.clone()));
         let webauthn_store = Arc::new(WebauthnStore::new(datastore.clone()));
         let totp_store = Arc::new(TotpStore::new(datastore.clone(), db.encryption_key_state()));
+        let oidc_store = Arc::new(OidcStore::new(datastore.clone(), db.encryption_key_state()));
         let oauth_store = Arc::new(OAuthStore::new(datastore.clone()));
         let indexer_config_store = Arc::new(IndexerConfigStore::new(
             datastore.clone(),
@@ -1172,6 +1187,7 @@ impl DatastoreAssembly {
             user_store,
             webauthn_store,
             totp_store,
+            oidc_store,
             oauth_store,
             indexer_config_store,
             indexer_error_store,
@@ -1219,6 +1235,10 @@ impl DatastoreAssembly {
 
     pub fn backup_dir(&self) -> PathBuf {
         self.config.backup_dir()
+    }
+
+    pub fn transcode_scratch_dir(&self) -> PathBuf {
+        self.config.transcode_scratch_dir()
     }
 
     pub fn scripts_dir(&self) -> PathBuf {
@@ -1273,7 +1293,7 @@ impl DatastoreAssembly {
         Arc::new(LifecycleClaimStore::new(self.datastore()))
     }
 
-    /// Media-server watch signals (RFC 137 §7.3, WP-M). Built on demand: the
+    /// Media-server watch signals. Built on demand: the
     /// store is written only by the signal sync job, which does nothing at all
     /// until a media-server connection with verified linked accounts exists.
     pub fn media_server_signal_store(&self) -> Arc<MediaServerSignalStore> {
@@ -1479,6 +1499,52 @@ impl DatastoreAssembly {
         Arc::new(crate::DelayProfileStore::new(self.datastore()))
     }
 
+    pub fn transcode_profiles(
+        &self,
+    ) -> Arc<dyn scryer_application::transcode_profiles::TranscodeProfileRepository> {
+        Arc::new(
+            scryer_infrastructure_configuration::settings::transcode_profile_store::TranscodeProfileStore::new(
+                self.datastore(),
+            ),
+        )
+    }
+
+    pub fn transcode_workers(
+        &self,
+    ) -> Arc<dyn scryer_application::transcoding::workers::TranscodeWorkerRepository> {
+        // The link identity seed is kept under the master key.
+        let encryption_key = match &self.stores {
+            DatastoreStores::Sqlite { db, .. } => db.encryption_key_state(),
+            DatastoreStores::Postgres { db, .. } => db.encryption_key_state(),
+        };
+        Arc::new(
+            scryer_infrastructure_configuration::settings::transcode_worker_store::TranscodeWorkerStore::new(
+                self.datastore(),
+            )
+            .with_encryption_key(encryption_key),
+        )
+    }
+
+    pub fn transcode_jobs(
+        &self,
+    ) -> Arc<dyn scryer_application::transcoding::jobs::TranscodeJobRepository> {
+        Arc::new(
+            scryer_infrastructure_configuration::settings::transcode_job_store::TranscodeJobStore::new(
+                self.datastore(),
+            ),
+        )
+    }
+
+    pub fn transcode_executors(
+        &self,
+    ) -> Arc<dyn scryer_application::transcoding::executors::TranscodeExecutorRepository> {
+        Arc::new(
+            scryer_infrastructure_configuration::settings::transcode_executor_store::TranscodeExecutorStore::new(
+                self.datastore(),
+            ),
+        )
+    }
+
     pub fn seeding_profiles(&self) -> Arc<dyn scryer_application::SeedingProfileRepository> {
         match &self.stores {
             DatastoreStores::Sqlite {
@@ -1637,6 +1703,19 @@ impl DatastoreAssembly {
         }
     }
 
+    fn quality_profile_slot_repository(
+        &self,
+    ) -> Arc<dyn scryer_application::QualityProfileSlotRepository> {
+        match &self.stores {
+            DatastoreStores::Sqlite { db, .. } => {
+                Arc::new(crate::QualityProfileSlotStore::new(db.datastore()))
+            }
+            DatastoreStores::Postgres { db, .. } => {
+                Arc::new(crate::QualityProfileSlotStore::new(db.datastore()))
+            }
+        }
+    }
+
     fn scope_indexer_coverage_repository(&self) -> Arc<dyn ScopeIndexerCoverageRepository> {
         match &self.stores {
             DatastoreStores::Sqlite { db, .. } => {
@@ -1700,6 +1779,7 @@ impl DatastoreAssembly {
                 user_store,
                 webauthn_store,
                 totp_store,
+                oidc_store,
                 oauth_store,
                 release_store,
                 library_probe_store,
@@ -1761,24 +1841,35 @@ impl DatastoreAssembly {
                 .with_user_ui_settings_store(ui_settings)
                 .with_external_account_store(external_accounts)
                 .with_oauth_store(oauth)
+                .with_access_store(user_store.clone())
                 .with_proxy_config_store(self.proxy_configs())
                 .with_seeding_profiles(self.seeding_profiles())
                 .with_delay_profiles(self.delay_profiles())
+                .with_transcode_profiles(self.transcode_profiles())
+                .with_transcode_workers(self.transcode_workers())
+                .with_transcode_jobs(self.transcode_jobs())
+                .with_transcode_scratch(Some(self.transcode_scratch_dir()))
+                .with_transcode_executors(self.transcode_executors())
                 .with_external_identity_verifier(Arc::new(HttpExternalIdentityVerifier::new()))
                 .with_media_server_connection_store(media_server_connection_store.clone())
                 // Lifecycle safety: live playback observation.
                 .with_media_server_playback_probe(Arc::new(HttpMediaServerPlaybackProbe::new(
                     media_server_connection_store.clone(),
                 )))
-                // Media-server watch signals (RFC 137 §7.3, WP-M).
+                // Media-server watch signals.
                 .with_media_server_signal_source(Arc::new(HttpMediaServerSignalSource::new()))
                 .with_media_server_signal_store(self.media_server_signal_store())
                 .with_list_store(self.list_store())
+                .with_reference_bundle_repository(Arc::new(ReferenceBundleStore::new(
+                    self.datastore(),
+                )))
                 .with_webauthn_store(webauthn)
                 .with_totp_store(totp)
+                .with_oidc_store(oidc_store.clone())
                 .with_media_files(media_file_store.clone())
                 .with_acquisition_scope_states(wanted_store.clone())
                 .with_scope_indexer_coverage_store(self.scope_indexer_coverage_repository())
+                .with_quality_profile_slot_store(self.quality_profile_slot_repository())
                 .with_pending_releases(pending_release_store.clone())
                 .with_blocklist_repo(blocklist_store.clone())
                 .with_library_probe_signatures(library_probe_store.clone())
@@ -1797,6 +1888,7 @@ impl DatastoreAssembly {
                 .with_image_proxy(image_proxy_store.clone())
                 .with_housekeeping(housekeeping_store.clone())
                 .with_subtitle_downloads(subtitle_download_store.clone())
+                .with_subtitle_wanted(Arc::new(SubtitleWantedStore::new(self.datastore())))
                 .with_rule_set_store(rule_set_store.clone())
                 .with_lifecycle_rule_set_store(self.lifecycle_rule_set_store())
                 .with_lifecycle_evaluation_store(self.lifecycle_evaluation_store())
@@ -1835,6 +1927,7 @@ impl DatastoreAssembly {
                 user_store,
                 webauthn_store,
                 totp_store,
+                oidc_store,
                 oauth_store,
                 rule_set_store,
                 post_processing_script_store,
@@ -1896,24 +1989,35 @@ impl DatastoreAssembly {
                 .with_user_ui_settings_store(ui_settings)
                 .with_external_account_store(external_accounts)
                 .with_oauth_store(oauth)
+                .with_access_store(user_store.clone())
                 .with_proxy_config_store(self.proxy_configs())
                 .with_seeding_profiles(self.seeding_profiles())
                 .with_delay_profiles(self.delay_profiles())
+                .with_transcode_profiles(self.transcode_profiles())
+                .with_transcode_workers(self.transcode_workers())
+                .with_transcode_jobs(self.transcode_jobs())
+                .with_transcode_scratch(Some(self.transcode_scratch_dir()))
+                .with_transcode_executors(self.transcode_executors())
                 .with_external_identity_verifier(Arc::new(HttpExternalIdentityVerifier::new()))
                 .with_media_server_connection_store(media_server_connection_store.clone())
                 // Lifecycle safety: live playback observation.
                 .with_media_server_playback_probe(Arc::new(HttpMediaServerPlaybackProbe::new(
                     media_server_connection_store.clone(),
                 )))
-                // Media-server watch signals (RFC 137 §7.3, WP-M).
+                // Media-server watch signals.
                 .with_media_server_signal_source(Arc::new(HttpMediaServerSignalSource::new()))
                 .with_media_server_signal_store(self.media_server_signal_store())
                 .with_list_store(self.list_store())
+                .with_reference_bundle_repository(Arc::new(ReferenceBundleStore::new(
+                    self.datastore(),
+                )))
                 .with_webauthn_store(webauthn)
                 .with_totp_store(totp)
+                .with_oidc_store(oidc_store.clone())
                 .with_media_files(media_file_store.clone())
                 .with_acquisition_scope_states(wanted_store.clone())
                 .with_scope_indexer_coverage_store(self.scope_indexer_coverage_repository())
+                .with_quality_profile_slot_store(self.quality_profile_slot_repository())
                 .with_pending_releases(pending_release_store.clone())
                 .with_blocklist_repo(blocklist_store.clone())
                 .with_library_probe_signatures(library_probe_store.clone())
@@ -1932,6 +2036,7 @@ impl DatastoreAssembly {
                 .with_image_proxy(image_proxy_store.clone())
                 .with_housekeeping(housekeeping_store.clone())
                 .with_subtitle_downloads(subtitle_download_store.clone())
+                .with_subtitle_wanted(Arc::new(SubtitleWantedStore::new(self.datastore())))
                 .with_rule_set_store(rule_set_store.clone())
                 .with_lifecycle_rule_set_store(self.lifecycle_rule_set_store())
                 .with_lifecycle_evaluation_store(self.lifecycle_evaluation_store())
@@ -2071,9 +2176,7 @@ pub async fn restore_backup_bundle_to_datastore_path(
 }
 
 pub fn datastore_file_path(database_url: &str) -> PathBuf {
-    let raw = database_url
-        .strip_prefix("sqlite://")
-        .unwrap_or(database_url);
+    let raw = database_url.trim_prefix("sqlite://");
     let raw = raw.split('?').next().unwrap_or(raw);
     PathBuf::from(raw)
 }
@@ -2834,12 +2937,15 @@ mod tests {
         for statement in [
             "INSERT INTO indexers
              (id, name, provider_type, base_url, is_enabled, enable_interactive_search,
-              enable_auto_search, max_requests_per_month, max_grabs_per_month, created_at, updated_at)
+              enable_auto_search, max_requests_per_month, max_grabs_per_month,
+              max_requests_per_day, max_grabs_per_day, created_at, updated_at)
              VALUES ('backup-indexer', 'Fixture indexer', 'newznab', 'https://example.invalid',
-                     1, 1, 1, 200, 20, '2026-01-01', '2026-01-01')",
+                     1, 1, 1, 200, 20, 30, 4, '2026-01-01', '2026-01-01')",
             "INSERT INTO indexer_monthly_usage
-             (indexer_id, month_start, request_count, grab_count, updated_at)
-             VALUES ('backup-indexer', '2026-01-01', 123, 7, '2026-01-02T03:04:05Z')",
+             (indexer_id, month_start, request_count, grab_count, day_start,
+              day_request_count, day_grab_count, updated_at)
+             VALUES ('backup-indexer', '2026-01-01', 123, 7, '2026-01-02', 11, 2,
+                     '2026-01-02T03:04:05Z')",
             "INSERT INTO indexer_api_clients
              (id, name, enabled, protocols_json, lookup_id, secret_hash, key_generation,
               revision, created_at, updated_at)
@@ -2892,11 +2998,14 @@ mod tests {
 
     async fn verify_backup_matrix_lists(pool: &sqlx::SqlitePool) -> AppResult<()> {
         for (query, expected) in [
-            ("SELECT max_requests_per_month || ':' || max_grabs_per_month
-              FROM indexers WHERE id = 'backup-indexer'", "200:20"),
-            ("SELECT month_start || ':' || request_count || ':' || grab_count || ':' || updated_at
+            ("SELECT max_requests_per_month || ':' || max_grabs_per_month || ':'
+                     || max_requests_per_day || ':' || max_grabs_per_day
+              FROM indexers WHERE id = 'backup-indexer'", "200:20:30:4"),
+            ("SELECT month_start || ':' || request_count || ':' || grab_count || ':'
+                     || day_start || ':' || day_request_count || ':' || day_grab_count || ':'
+                     || updated_at
               FROM indexer_monthly_usage WHERE indexer_id = 'backup-indexer'",
-             "2026-01-01:123:7:2026-01-02T03:04:05Z"),
+             "2026-01-01:123:7:2026-01-02:11:2:2026-01-02T03:04:05Z"),
             ("SELECT secret_hash FROM indexer_api_clients WHERE id = 'backup-client'",
              "fixture-hash"),
             ("SELECT categories_json FROM indexer_api_client_grants WHERE client_id = 'backup-client' AND indexer_id = 'backup-indexer'",
@@ -2995,7 +3104,12 @@ mod tests {
             )
             .await?;
 
-        UserRepository::create(users, User::new_admin("backup-matrix-admin")).await?;
+        UserRepository::create(
+            users,
+            User::new_admin("backup-matrix-admin"),
+            Default::default(),
+        )
+        .await?;
         TitleRepository::create(titles, backup_matrix_title()).await?;
         Ok(())
     }

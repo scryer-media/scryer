@@ -20,7 +20,7 @@ import {
   useUiSettings,
 } from "@/lib/context/ui-settings-context";
 import { parseLanguageFromParam } from "@/lib/utils/routing";
-import { toast } from "sonner";
+import { toast } from "@/components/ui/sonner";
 
 export const UI_LANGUAGE_STORAGE_KEY = "scryer.ui.language";
 /** A `?lang=` choice that keeps applying for the rest of the tab. */

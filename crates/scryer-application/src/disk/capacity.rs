@@ -44,6 +44,7 @@ use tracing::{info, warn};
 use super::{DiskClock, Offloaded, SystemClock, offload, read, reusable, write};
 use crate::AppUseCase;
 use crate::helpers::FilesystemSpace;
+pub use scryer_disk::capacity::CapacityCaveat;
 pub(crate) use scryer_disk::capacity::CapacityProbeReading;
 
 /// How often each library root is sampled. A root's free space moves when an
@@ -53,8 +54,24 @@ pub(crate) use scryer_disk::capacity::CapacityProbeReading;
 /// filesystem per hour while a rule's view of a root stays minutes old.
 /// Weaver samples every five seconds because a download writes continuously;
 /// a library root does not.
-pub const STORAGE_CAPACITY_SAMPLE_INTERVAL: std::time::Duration =
-    std::time::Duration::from_secs(5 * 60);
+pub const STORAGE_CAPACITY_SAMPLE_INTERVAL: std::time::Duration = std::time::Duration::from_mins(5);
+
+/// [`STORAGE_CAPACITY_SAMPLE_INTERVAL`], or the interval the e2e harness asks
+/// for.
+///
+/// The `SCRYER_STORAGE_CAPACITY_SAMPLE_INTERVAL_SECS` environment variable
+/// exists solely so the e2e harness can shrink the interval; production leaves
+/// it unset. Resolved once and cached for the process lifetime.
+fn storage_capacity_sample_interval() -> std::time::Duration {
+    static CACHED: std::sync::OnceLock<std::time::Duration> = std::sync::OnceLock::new();
+    *CACHED.get_or_init(|| {
+        let raw = std::env::var("SCRYER_STORAGE_CAPACITY_SAMPLE_INTERVAL_SECS").ok();
+        crate::app_usecase_integration::parse_poll_secs(
+            raw.as_deref(),
+            STORAGE_CAPACITY_SAMPLE_INTERVAL,
+        )
+    })
+}
 
 /// How old a sample may be and still be read: two sampling intervals, as in
 /// Weaver, so one late or failed pass does not make every root unknown while a
@@ -111,6 +128,14 @@ impl CapacityDisk for SystemDisk {
     }
 }
 
+/// Bytes free on `path`'s volume from the process sampler's newest current
+/// sample, read from its cache alone; `None` until one exists.
+pub fn sampled_available_bytes(path: &str, now: DateTime<Utc>) -> Option<i64> {
+    StorageCapacity::process()
+        .reading(path, now)
+        .available_bytes()
+}
+
 /// What may be said about a path's capacity at a given instant.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum StorageCapacityReading {
@@ -135,6 +160,16 @@ impl StorageCapacityReading {
             Self::Stale { .. } => Some(reason::STORAGE_SAMPLE_STALE),
             Self::Unreachable { .. } => Some(reason::STORAGE_CAPACITY_UNAVAILABLE),
             Self::Known { .. } => None,
+        }
+    }
+
+    /// Bytes free on the volume; `None` unless the reading is a figure.
+    pub fn available_bytes(self) -> Option<i64> {
+        match self {
+            Self::Known {
+                available_bytes, ..
+            } => Some(available_bytes),
+            _ => None,
         }
     }
 
@@ -302,6 +337,7 @@ impl StorageCapacity {
             .map(|space| CapacityProbeReading {
                 space,
                 filesystem_id: None,
+                caveat: None,
             })
             .ok_or_else(|| ProbeFailure {
                 kind: io::ErrorKind::Other,
@@ -463,6 +499,13 @@ impl StorageCapacity {
         }
     }
 
+    /// Why `path`'s figures may be another disk's, as its newest sample read
+    /// it, from the cache alone. `None` when there is no such reason, and
+    /// when no sample of the path has read the filesystem.
+    pub fn caveat(&self, path: &str) -> Option<CapacityCaveat> {
+        self.sample(&key_of(Path::new(path)))?.outcome.ok()?.caveat
+    }
+
     /// The newest current figure for the volume holding `path`, from the cache
     /// alone: the nearest of `path` and its ancestors with a known reading.
     /// For a guard whose own call for `path` just failed, so it can still go
@@ -484,6 +527,33 @@ impl StorageCapacity {
                 _ => None,
             },
         )
+    }
+
+    /// `path`'s figures and what identifies its disk, from its own newest
+    /// current sample and the cache alone. `None` when that sample is
+    /// missing, stale or could not read the filesystem; an ancestor's figure
+    /// is never used, since it can be another disk's.
+    pub(crate) fn current_bin_space(
+        &self,
+        path: &str,
+    ) -> Option<crate::jobs::housekeeping::free_space::BinSpace> {
+        let now = self.inner.clock.now();
+        let StorageCapacityReading::Known {
+            available_bytes,
+            total_bytes,
+            ..
+        } = self.reading(path, now)
+        else {
+            return None;
+        };
+        Some(crate::jobs::housekeeping::free_space::BinSpace {
+            total_bytes: total_bytes as u64,
+            available_bytes: available_bytes as u64,
+            filesystem: self
+                .sample(&key_of(Path::new(path)))
+                .as_ref()
+                .and_then(Sample::group),
+        })
     }
 
     /// Make `roots` the library roots the sampler keeps current. A root no
@@ -704,14 +774,32 @@ pub async fn start_storage_capacity_sampler(
 ) {
     info!("storage capacity sampler started");
     let capacity = app.runtime.health.storage_capacity.clone();
+    let services = app.runtime.jobs.service_tracker.clone();
+    services.register(crate::ServiceKey::StorageCapacity);
+    let free_space_clearing = Arc::new(tokio::sync::Mutex::new(
+        crate::jobs::housekeeping::free_space::FreeSpaceClearState::default(),
+    ));
     loop {
         match app.storage_capacity_roots().await {
             Ok(roots) => {
                 capacity.set_roots(&roots);
                 capacity.sample_roots().await;
+                services.idle(crate::ServiceKey::StorageCapacity, None);
+                // The figures just taken are what clearing the recycle bin
+                // for free space decides on. It does nothing while that
+                // setting is off or every disk is above its threshold. It
+                // runs beside the sampler so a long purge never delays the
+                // next sample, and never beside itself.
+                if let Ok(mut state) = free_space_clearing.clone().try_lock_owned() {
+                    let app = app.clone();
+                    tokio::spawn(async move {
+                        app.clear_recycle_bins_for_free_space(&mut state).await;
+                    });
+                }
             }
             Err(error) => {
                 warn!(error = %error, "storage capacity sampler could not read library roots");
+                services.failing(crate::ServiceKey::StorageCapacity, &error.to_string(), None);
             }
         }
         tokio::select! {
@@ -719,15 +807,37 @@ pub async fn start_storage_capacity_sampler(
                 info!("storage capacity sampler shutting down");
                 return;
             }
-            _ = tokio::time::sleep(STORAGE_CAPACITY_SAMPLE_INTERVAL) => {}
+            _ = tokio::time::sleep(storage_capacity_sample_interval()) => {}
         }
     }
 }
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn only_a_current_sample_gives_available_bytes() {
+        let sampled_at = DateTime::<Utc>::from_timestamp(1_700_000_000, 0).expect("instant");
+        assert_eq!(
+            StorageCapacityReading::Known {
+                sampled_at,
+                available_bytes: 42,
+                total_bytes: 100,
+            }
+            .available_bytes(),
+            Some(42)
+        );
+        for reading in [
+            StorageCapacityReading::NotSampled,
+            StorageCapacityReading::Stale { sampled_at },
+            StorageCapacityReading::Unreachable { sampled_at },
+        ] {
+            assert_eq!(reading.available_bytes(), None);
+        }
+    }
+
     use super::*;
     use crate::disk::test_support::ManualClock;
+    use std::assert_matches;
     use std::collections::VecDeque;
 
     fn at(seconds: i64) -> DateTime<Utc> {
@@ -755,13 +865,13 @@ mod tests {
                 available_bytes: 40,
             }),
         );
-        assert!(matches!(
+        assert_matches!(
             StorageCapacity::process().reading(path, at(0)),
             StorageCapacityReading::Known {
                 available_bytes: 40,
                 ..
             }
-        ));
+        );
     }
 
     type Answer = io::Result<CapacityProbeReading>;
@@ -784,6 +894,7 @@ mod tests {
                 CapacityProbeReading {
                     space,
                     filesystem_id,
+                    caveat: None,
                 },
             );
         }
@@ -917,10 +1028,10 @@ mod tests {
             .refresh_blocking(Path::new("/srv/fixture-media"))
             .unwrap();
         let bound = storage_sample_max_age();
-        assert!(matches!(
+        assert_matches!(
             capacity.reading("/srv/fixture-media", at(0) + bound),
             StorageCapacityReading::Known { .. }
-        ));
+        );
         assert_eq!(
             capacity.reading("/srv/fixture-media", at(1) + bound),
             StorageCapacityReading::Stale { sampled_at: at(0) }
@@ -1021,10 +1132,35 @@ mod tests {
         assert_eq!(capacity.disk_calls(), 2, "readers keep the reuse window");
     }
 
+    #[tokio::test]
+    async fn a_path_keeps_the_caveat_its_newest_sample_read() {
+        let clock = ManualClock::at(at(0));
+        let (capacity, disk) = owner(&clock);
+        let root = "/srv/fixture-media";
+        assert_eq!(capacity.caveat(root), None, "no sample yet");
+        disk.then(
+            root,
+            Ok(CapacityProbeReading {
+                caveat: Some(CapacityCaveat::DockerDesktopFileShare),
+                ..reading(40, 100, None)
+            }),
+        );
+        capacity
+            .refresh(PathBuf::from(root), STORAGE_CAPACITY_SAMPLE_TIMEOUT)
+            .await
+            .unwrap();
+        assert_eq!(
+            capacity.caveat(root),
+            Some(CapacityCaveat::DockerDesktopFileShare)
+        );
+        assert_eq!(capacity.caveat("/srv/fixture-other"), None);
+    }
+
     fn reading(available: u64, total: u64, id: Option<u64>) -> CapacityProbeReading {
         CapacityProbeReading {
             space: space(available, total),
             filesystem_id: id,
+            caveat: None,
         }
     }
 
@@ -1042,7 +1178,7 @@ mod tests {
             let capacity = capacity.clone();
             tokio::spawn(async move {
                 capacity
-                    .refresh("/srv/fixture-media", std::time::Duration::from_secs(86_400))
+                    .refresh("/srv/fixture-media", std::time::Duration::from_hours(24))
                     .await
             })
         };
@@ -1050,16 +1186,14 @@ mod tests {
         tokio::task::spawn_blocking(move || entered.recv().expect("first call entered"))
             .await
             .unwrap();
-        let rest: Vec<_> = (0..8)
-            .map(|_| {
-                let capacity = capacity.clone();
-                tokio::spawn(async move {
-                    capacity
-                        .refresh("/srv/fixture-media", std::time::Duration::from_secs(86_400))
-                        .await
-                })
+        let rest: Vec<_> = Vec::from_fn(8, |_| {
+            let capacity = capacity.clone();
+            tokio::spawn(async move {
+                capacity
+                    .refresh("/srv/fixture-media", std::time::Duration::from_hours(24))
+                    .await
             })
-            .collect();
+        });
         open.send(()).unwrap();
         drop(open);
         assert_eq!(first.await.unwrap().unwrap(), space(40, 100));
@@ -1078,10 +1212,10 @@ mod tests {
             .refresh_blocking(Path::new("/srv/fixture-media"))
             .unwrap();
         capacity.record_for_test("/srv/fixture-media", at(5), None);
-        assert!(matches!(
+        assert_matches!(
             capacity.reading("/srv/fixture-media", at(11)),
             StorageCapacityReading::Known { sampled_at, .. } if sampled_at == at(10)
-        ));
+        );
     }
 
     #[tokio::test]
@@ -1092,10 +1226,10 @@ mod tests {
         disk.always("/srv/fixture-b", space(20, 100), None);
         capacity.set_roots(&["/srv/fixture-a".into()]);
         assert_eq!(capacity.sample_roots().await, 1);
-        assert!(matches!(
+        assert_matches!(
             capacity.reading("/srv/fixture-a", at(0)),
             StorageCapacityReading::Known { .. }
-        ));
+        );
         assert_eq!(
             capacity.reading("/srv/fixture-b", at(0)),
             StorageCapacityReading::NotSampled
@@ -1111,13 +1245,13 @@ mod tests {
                 PathBuf::from("/srv/fixture-b")
             ]
         );
-        assert!(matches!(
+        assert_matches!(
             capacity.reading("/srv/fixture-b", at(300)),
             StorageCapacityReading::Known {
                 available_bytes: 20,
                 ..
             }
-        ));
+        );
     }
 
     #[tokio::test]

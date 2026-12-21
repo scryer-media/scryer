@@ -1,0 +1,21 @@
+# List lifecycle rules with state, scope, grace period and declared heads. Read-only. Variables: none.
+query LifecycleRules {
+  lifecycleRuleSets {
+    id
+    name
+    state
+    editedSinceEnabled
+    systemOwned
+    libraryIds
+    graceDays
+    currentRevisionNumber
+    loadRefusal
+    maxTitlesPerRun
+    nextRunAt
+    declaredActions {
+      heads
+      destructive
+      qualityProfiles
+    }
+  }
+}

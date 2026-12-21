@@ -230,7 +230,7 @@ impl AppUseCase {
             last_error_at: None,
             created_at: now,
             updated_at: now,
-            // A host key is pinned on the first successful connect (WP6), never
+            // A host key is pinned on the first successful connect, never
             // supplied by the operator, so a new row always starts unpinned.
             host_key_fingerprint: None,
             host_key_pinned_at: None,
@@ -284,6 +284,7 @@ impl AppUseCase {
             .get_for_edit(id)
             .await?
             .ok_or_else(|| AppError::not_found_reason(crate::error_reasons::integration::PROXY_CONFIG_NOT_FOUND, format!("proxy config '{id}' not found")))?;
+        let reached_before = crate::transcoding::ssh_workers::ssh_reach(&config);
         if let Some(name) = update.name {
             config.name = normalize_proxy_name(&name)?;
         }
@@ -391,6 +392,7 @@ impl AppUseCase {
         }
         if update.is_enabled == Some(false) && config.is_enabled {
             self.refuse_if_solvers_reach_through(id, true).await?;
+            self.refuse_if_transcode_ssh_hosts_use(id, true).await?;
             let assigned_count = self
                 .services
                 .integrations
@@ -443,6 +445,11 @@ impl AppUseCase {
             crate::tunnel_proxy::TunnelHostKeyLedger::shared()
                 .register(&config)
                 .map_err(AppError::Repository)?;
+            // Only a change to how the host is reached starts its worker
+            // again: a rename does not cut a running pass.
+            if crate::transcoding::ssh_workers::ssh_reach(&config) != reached_before {
+                self.restart_ssh_workers_after_proxy_change(&config.id).await;
+            }
         }
         Ok(config)
     }
@@ -486,6 +493,7 @@ impl AppUseCase {
             return Err(AppError::validation_refused(crate::error_reasons::integration::PROXY_CONFIG_ASSIGNED_ONE_MORE_DOWNLOAD_CLIENTS, "proxy config is assigned to one or more download clients"));
         }
         self.refuse_if_solvers_reach_through(id, false).await?;
+        self.refuse_if_transcode_ssh_hosts_use(id, false).await?;
         self.services.integrations.proxy_configs.delete(id).await?;
         drop(proxy_assignment);
         // Reject retained snapshots as well as closing the current front.
@@ -547,6 +555,7 @@ impl AppUseCase {
             .register(&config)
             .map_err(AppError::Repository)?;
         crate::tunnel_proxy::stop_tunnel(&config.id);
+        self.restart_ssh_workers_after_proxy_change(&config.id).await;
         Ok(config)
     }
 
@@ -1319,7 +1328,7 @@ fn normalize_proxy_private_key(raw: Option<String>) -> Option<String> {
 ///
 /// Rejecting something that is plainly not a PEM block first keeps the message
 /// for an obvious paste mistake simple; the engine's parser then decides
-/// whether what was pasted is a usable Ed25519 key.
+/// whether what was pasted is a usable Ed25519 or ML-DSA key.
 fn validate_private_key_pem(pem: &str) -> AppResult<()> {
     let trimmed = pem.trim();
     let malformed = || {
@@ -1407,10 +1416,10 @@ fn validate_ssh_tunnel_auth(fields: &TunnelAuthFields<'_>) -> AppResult<()> {
         return Err(AppError::validation_refused(crate::error_reasons::integration::SSH_TUNNELS_REQUIRE_USERNAME, "SSH tunnels require a username"));
     }
     if fields.password.is_some() {
-        return Err(AppError::validation_refused(crate::error_reasons::integration::SSH_TUNNELS_DO_NOT_ACCEPT_PASSWORDS, "SSH tunnels do not accept passwords; use an Ed25519 private key"));
+        return Err(AppError::validation_refused(crate::error_reasons::integration::SSH_TUNNELS_DO_NOT_ACCEPT_PASSWORDS, "SSH tunnels do not accept passwords; use an Ed25519 or ML-DSA private key"));
     }
     let Some(private_key) = fields.private_key else {
-        return Err(AppError::validation_refused(crate::error_reasons::integration::SSH_TUNNELS_REQUIRE_ED25519_PRIVATE_KEY, "SSH tunnels require an Ed25519 private key"));
+        return Err(AppError::validation_refused(crate::error_reasons::integration::SSH_TUNNELS_REQUIRE_ED25519_PRIVATE_KEY, "SSH tunnels require an Ed25519 or ML-DSA private key"));
     };
     validate_private_key_pem(private_key)?;
     // Parse with the engine so an unsupported key, unreadable paste or wrong
@@ -2302,6 +2311,44 @@ mod proxy_tests {
     }
 
     #[test]
+    fn ssh_tunnels_accept_an_mldsa_key_where_they_accept_an_ed25519_key() {
+        use scryer_tunnel::test_support::{
+            CLIENT_MLDSA_PEM, CLIENT_MLDSA_PEM_PASSPHRASE, CLIENT_MLDSA_PEM_WITH_PASSPHRASE,
+        };
+
+        validate_tunnel_auth(
+            Provider::SshTunnel,
+            &ssh_auth(Some("operator"), None, Some(CLIENT_MLDSA_PEM.as_str()), None),
+        )
+        .expect("an ML-DSA key is accepted");
+        validate_tunnel_auth(
+            Provider::SshTunnel,
+            &ssh_auth(
+                Some("operator"),
+                None,
+                Some(CLIENT_MLDSA_PEM_WITH_PASSPHRASE.as_str()),
+                Some(CLIENT_MLDSA_PEM_PASSPHRASE),
+            ),
+        )
+        .expect("an ML-DSA key with its passphrase is accepted");
+        // Without its passphrase it is refused, as an Ed25519 key would be.
+        let error = validate_tunnel_auth(
+            Provider::SshTunnel,
+            &ssh_auth(
+                Some("operator"),
+                None,
+                Some(CLIENT_MLDSA_PEM_WITH_PASSPHRASE.as_str()),
+                None,
+            ),
+        )
+        .expect_err("a protected key needs its passphrase");
+        assert_eq!(
+            error.validation_reason(),
+            Some(crate::error_reasons::integration::SSH_PRIVATE_KEY_INVALID)
+        );
+    }
+
+    #[test]
     fn only_tunnels_take_key_material() {
         const PEM: &str = scryer_tunnel::test_support::CLIENT_ED25519_PEM;
         for provider in [
@@ -2812,6 +2859,33 @@ mod proxy_tests {
         );
     }
 
+    /// An SSH host's worker is started again when how the host is reached
+    /// changes, and not when the configuration is only renamed or saved.
+    #[test]
+    fn renaming_an_ssh_tunnel_leaves_how_its_hosts_are_reached_alone() {
+        use crate::transcoding::ssh_workers::ssh_reach;
+        let mut config = transport_config(Provider::SshTunnel, "ssh://127.0.0.1:2222");
+        config.username_encrypted = Some("operator".into());
+        config.private_key_encrypted = Some("synthetic private key".into());
+        let before = ssh_reach(&config);
+        assert!(before.is_some());
+
+        let mut renamed = config.clone();
+        renamed.name = "Renamed".into();
+        renamed.updated_at = config.updated_at + chrono::Duration::seconds(5);
+        assert!(ssh_reach(&renamed) == before);
+
+        let mut slower = config.clone();
+        slower.request_timeout_seconds = 45;
+        assert!(ssh_reach(&slower) != before);
+        let mut moved = config.clone();
+        moved.base_url = "ssh://127.0.0.1:2223".into();
+        assert!(ssh_reach(&moved) != before);
+        let mut rekeyed = config.clone();
+        rekeyed.private_key_encrypted = Some("another private key".into());
+        assert!(ssh_reach(&rekeyed) != before);
+    }
+
     fn transport_config(provider_type: Provider, base_url: &str) -> scryer_domain::ProxyConfig {
         let now = Utc::now();
         scryer_domain::ProxyConfig {
@@ -2881,7 +2955,7 @@ mod proxy_tests {
         config
     }
 
-    /// The probe replaces WP4's "arrives with the tunnel engine" refusal: it
+    /// The probe replaces the earlier "arrives with the tunnel engine" refusal: it
     /// really handshakes, and it reports the fingerprint it learned so the
     /// operator can compare it against their server.
     #[tokio::test(flavor = "multi_thread")]

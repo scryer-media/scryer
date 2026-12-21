@@ -22,6 +22,8 @@ pub(crate) struct CanonicalDownloadSubmissionIntent {
     /// The HTTP-family release the indexer attached to the grabbed result.
     /// Submission resolves it and builds the client `http` block from it.
     pub http_release: Option<scryer_plugin_sdk::PluginHttpRelease>,
+    /// The quality profile the release is grabbed for.
+    pub profile_slot: scryer_domain::ProfileSlot,
 }
 
 pub(crate) enum CanonicalDownloadSubmissionOutcome {
@@ -29,6 +31,10 @@ pub(crate) enum CanonicalDownloadSubmissionOutcome {
     Conflict(SubmissionScopeConflict),
     /// Admission could not establish that another automatic grab is safe.
     Deferred,
+    /// The same release is already submitted for this scope under another of
+    /// the title's quality profiles. One release is never fetched twice for a
+    /// title, and that download is not this profile's grab.
+    HeldForOtherProfile,
 }
 
 pub(crate) struct CanonicalDownloadSubmission {
@@ -76,6 +82,7 @@ fn submission_for_grab(
         request_signature: intent.request_signature.clone(),
         purpose: request.purpose,
         scope: intent.scope.clone(),
+        profile_slot: intent.profile_slot.clone(),
     }
 }
 
@@ -151,6 +158,7 @@ fn submission_matches_intent(
         && submission.request_signature == intent.request_signature
         && submission.purpose == intent.request.purpose
         && submission.scope == intent.scope
+        && submission.profile_slot == intent.profile_slot
 }
 
 /// Whether an accepted grab that landed on a job the tracker only observed may
@@ -553,11 +561,11 @@ impl AppUseCase {
                 .store_title_state(&title_id, state.clone());
             state
         };
-        let existing = intent
-            .request_signature
-            .as_deref()
-            .and_then(|signature| {
-                state.submissions.iter().find(|submission| {
+        let matches_intent = |submission: &&DownloadSubmission| {
+            intent
+                .request_signature
+                .as_deref()
+                .is_some_and(|signature| {
                     submission.request_signature.as_deref() == Some(signature)
                         && (submission.purpose == intent.request.purpose
                             || (allow_concurrent
@@ -569,8 +577,22 @@ impl AppUseCase {
                                 )))
                         && submission.scope == intent.scope
                 })
-            })
+        };
+        let existing = state
+            .submissions
+            .iter()
+            .filter(matches_intent)
+            .find(|submission| submission.profile_slot == intent.profile_slot)
             .cloned();
+        // The same release for the same scope under another quality profile
+        // is that profile's download: it is neither reused nor replaced here.
+        if existing.is_none() && state.submissions.iter().any(|s| matches_intent(&s)) {
+            tracing::debug!(
+                title_id = %title_id,
+                "release already submitted for another quality profile of the title"
+            );
+            return Ok(CanonicalDownloadSubmissionOutcome::HeldForOtherProfile);
+        }
         let snapshot = if state.submissions.is_empty() {
             None
         } else {
@@ -669,6 +691,7 @@ impl AppUseCase {
             Self::find_blocking_download_submissions_in_state(
                 &intent.request.title,
                 &intent.scope,
+                &intent.profile_slot,
                 &state.submissions,
                 snapshot,
                 &state.episodes,
@@ -798,6 +821,7 @@ impl AppUseCase {
                 request_signature: intent.request_signature.clone(),
                 purpose: request.purpose,
                 scope: intent.scope.clone(),
+                profile_slot: intent.profile_slot.clone(),
             })
             .await?;
         // Retire cached ownership before any subsequent fallible write.
@@ -859,6 +883,7 @@ impl AppUseCase {
                             request_signature: intent.request_signature.clone(),
                             purpose: request.purpose,
                             scope: intent.scope.clone(),
+                            profile_slot: intent.profile_slot.clone(),
                         },
                     );
                     let persisted = if let Some(ambiguous) = ambiguous.as_ref() {
@@ -918,6 +943,7 @@ impl AppUseCase {
                 request_signature: intent.request_signature.clone(),
                 purpose: request.purpose,
                 scope: intent.scope.clone(),
+                profile_slot: intent.profile_slot.clone(),
             };
             if self
                 .services
@@ -1264,7 +1290,10 @@ fn grab_submission_result_label(
                 RESULT_REUSED
             }
         }
-        Ok(CanonicalDownloadSubmissionOutcome::Conflict(_)) => RESULT_CONFLICT,
+        Ok(
+            CanonicalDownloadSubmissionOutcome::Conflict(_)
+            | CanonicalDownloadSubmissionOutcome::HeldForOtherProfile,
+        ) => RESULT_CONFLICT,
         Ok(CanonicalDownloadSubmissionOutcome::Deferred) => RESULT_DEFERRED,
         Err(err) => grab_error_result_label(err),
     }
@@ -1493,6 +1522,7 @@ mod grab_metrics_tests {
                 scope: SubmissionScope::Title,
                 state: None,
                 replaceable: false,
+                profile_slot: scryer_domain::ProfileSlot::main(),
             },
         ))
     }

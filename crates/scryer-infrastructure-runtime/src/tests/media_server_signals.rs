@@ -1,4 +1,4 @@
-//! Store round-trips for the media-server watch-signal tables (RFC 137 §7.3).
+//! Store round-trips for the media-server watch-signal tables.
 //!
 //! The invariant under test is the generation swap: a sweep's rows survive, and
 //! anything the sweep did not report disappears. That behaviour is the only
@@ -41,6 +41,8 @@ async fn seed_connection(services: &SqliteServices) {
             api_key: Some("api-key".to_string()),
             emby_server_id: None,
             emby_connect_enabled: false,
+            silo_api_url: None,
+            silo_server_id: None,
             path_mappings: Vec::new(),
             created_at: now,
             updated_at: now,
@@ -290,7 +292,7 @@ async fn an_unmapped_observation_is_stored_and_stays_out_of_every_title_read() {
         )
         .await
         .expect("sweep");
-    // Retained (RFC identity-mapping rule 4) …
+    // Retained (identity-mapping rule 4) …
     assert_eq!(written, 1);
     // … but attributed to nothing, so no subject read can pick it up.
     assert!(
@@ -1327,9 +1329,7 @@ async fn a_favourite_title_read_past_the_bind_limit_is_chunked() {
         .await
         .expect("sweep");
 
-    let mut ids = (0..40_000)
-        .map(|index| format!("title-absent-{index}"))
-        .collect::<Vec<_>>();
+    let mut ids = Vec::from_fn(40_000, |index| format!("title-absent-{index}"));
     ids.push("title-movie".to_string());
     let favourites = store
         .audience_favorites_for_titles(&ids)

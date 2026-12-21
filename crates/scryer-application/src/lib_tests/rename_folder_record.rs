@@ -2,7 +2,7 @@ use super::*;
 
 /// Moves each planned file the way the library renamer does, without the
 /// collision handling a real one carries.
-struct MovingRenamer;
+pub(super) struct MovingRenamer;
 
 #[async_trait]
 impl LibraryRenamer for MovingRenamer {

@@ -6,14 +6,10 @@ import type { IndexerSettingsTab } from "@/components/root/types";
 /// them, so the two always show the same label and icon.
 export const INDEXER_SETTINGS_TAB_ITEMS: Record<
   IndexerSettingsTab,
-  { labelKey: string; icon: LucideIcon; beta: boolean }
+  { labelKey: string; icon: LucideIcon }
 > = {
-  indexers: { labelKey: "settings.indexers", icon: Database, beta: false },
-  search: { labelKey: "settings.indexerSearch", icon: Search, beta: true },
-  clients: { labelKey: "settings.indexerClients", icon: KeyRound, beta: true },
-  seedingProfiles: {
-    labelKey: "settings.seedingProfiles",
-    icon: Upload,
-    beta: false,
-  },
+  indexers: { labelKey: "settings.indexers", icon: Database },
+  search: { labelKey: "settings.indexerSearch", icon: Search },
+  clients: { labelKey: "settings.indexerClients", icon: KeyRound },
+  seedingProfiles: { labelKey: "settings.seedingProfiles", icon: Upload },
 };

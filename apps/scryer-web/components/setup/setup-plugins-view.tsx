@@ -25,6 +25,7 @@ import {
   SetupStepHeader,
 } from "./setup-chrome";
 import { LoadingMark } from "@/components/common/loading-mark";
+import { PANEL_INSET_CLASS } from "@/lib/utils/panel-styles";
 
 interface SetupPluginsViewProps {
   t: (
@@ -309,10 +310,10 @@ function SetupPluginCard({
   return (
     <div
       id={selectorId("setup-plugin-card", plugin.name)}
-      className="min-w-0 rounded-[12px] border border-[var(--scry-line2)] bg-[var(--scry-card2)] p-3"
+      className={`${PANEL_INSET_CLASS} min-w-0 p-3`}
     >
-      <div className="flex items-start justify-between gap-2">
-        <div className="flex min-w-0 flex-1 items-start gap-2">
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex min-w-0 flex-1 items-center gap-2">
           <PluginLogo
             id={plugin.id}
             name={plugin.name}
@@ -340,7 +341,7 @@ function SetupPluginCard({
             <SetupPluginBadges plugin={plugin} t={t} />
           </div>
         </div>
-        <div className="flex shrink-0 items-center self-start gap-1">
+        <div className="flex shrink-0 items-center gap-1">
           <SetupPluginAction
             plugin={plugin}
             t={t}
@@ -467,7 +468,7 @@ export function SetupPluginsView({
                 key={recommendation.key}
                 id={selectorId("setup-recommendation", recommendation.key)}
                 className={cn(
-                  "flex min-w-0 flex-col gap-2 rounded-[14px] border border-[var(--scry-line2)] bg-[var(--scry-page2)] p-4",
+                  "flex min-w-0 flex-col gap-2 rounded-[14px] border border-[var(--scry-line2)] bg-[var(--scry-card2)] p-4",
                   recommendation.plugins.length > 1 &&
                     "md:col-span-2 lg:col-span-3",
                 )}
@@ -521,7 +522,7 @@ export function SetupPluginsView({
               <div
                 key={pack.packId}
                 id={selectorId("setup-rule-pack", pack.packId)}
-                className="flex min-w-0 items-start justify-between gap-4 rounded-[14px] border border-[var(--scry-line2)] bg-[var(--scry-page2)] p-4"
+                className="flex min-w-0 items-start justify-between gap-4 rounded-[14px] border border-[var(--scry-line2)] bg-[var(--scry-card2)] p-4"
               >
                 <div className="min-w-0">
                   <label

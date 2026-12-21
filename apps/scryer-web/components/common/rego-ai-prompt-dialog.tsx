@@ -1,6 +1,6 @@
 import * as React from "react";
 import { Check, Copy, Sparkles } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/components/ui/sonner";
 import {
   Dialog,
   DialogContent,

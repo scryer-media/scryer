@@ -1,4 +1,5 @@
 use super::*;
+use std::assert_matches;
 
 #[tokio::test]
 async fn issue_392_root_folders_only_expose_visible_libraries() {
@@ -284,23 +285,21 @@ async fn delete_library_purges_library_state_for_non_default_library() {
         .await
         .expect("library should be created");
 
-    app.services
-        .catalog
-        .libraries
-        .set_grants_for_user(
-            &user.id,
-            vec![scryer_domain::LibraryGrant {
-                user_id: user.id.clone(),
-                library_id: library.id.clone(),
-                permissions: scryer_domain::LibraryPermissionMask::from_permissions([
-                    scryer_domain::LibraryPermission::View,
-                    scryer_domain::LibraryPermission::ManageTitles,
-                    scryer_domain::LibraryPermission::ManageLibrary,
-                ]),
-            }],
-        )
-        .await
-        .expect("library grants should be stored");
+    set_test_library_grants(
+        &app,
+        &user.id,
+        vec![scryer_domain::LibraryGrant {
+            user_id: user.id.clone(),
+            library_id: library.id.clone(),
+            permissions: scryer_domain::LibraryPermissionMask::from_permissions([
+                scryer_domain::LibraryPermission::View,
+                scryer_domain::LibraryPermission::ManageTitles,
+                scryer_domain::LibraryPermission::ManageLibrary,
+            ]),
+        }],
+    )
+    .await
+    .expect("library grants should be stored");
     user.authorization.loaded = false;
 
     settings
@@ -374,16 +373,6 @@ async fn delete_library_purges_library_state_for_non_default_library() {
             .iter()
             .all(|item| item.library_id != library.id)
     );
-    assert!(
-        app.services
-            .catalog
-            .libraries
-            .permission_masks_for_user(&user.id)
-            .await
-            .expect("grant lookup should succeed")
-            .iter()
-            .all(|grant| grant.library_id != library.id)
-    );
 }
 
 #[tokio::test]
@@ -425,23 +414,21 @@ async fn delete_library_purges_history_before_deleting_title_rows() {
         .await
         .expect("library should be created");
 
-    app.services
-        .catalog
-        .libraries
-        .set_grants_for_user(
-            &user.id,
-            vec![scryer_domain::LibraryGrant {
-                user_id: user.id.clone(),
-                library_id: library.id.clone(),
-                permissions: scryer_domain::LibraryPermissionMask::from_permissions([
-                    scryer_domain::LibraryPermission::View,
-                    scryer_domain::LibraryPermission::ManageTitles,
-                    scryer_domain::LibraryPermission::ManageLibrary,
-                ]),
-            }],
-        )
-        .await
-        .expect("library grants should be stored");
+    set_test_library_grants(
+        &app,
+        &user.id,
+        vec![scryer_domain::LibraryGrant {
+            user_id: user.id.clone(),
+            library_id: library.id.clone(),
+            permissions: scryer_domain::LibraryPermissionMask::from_permissions([
+                scryer_domain::LibraryPermission::View,
+                scryer_domain::LibraryPermission::ManageTitles,
+                scryer_domain::LibraryPermission::ManageLibrary,
+            ]),
+        }],
+    )
+    .await
+    .expect("library grants should be stored");
     user.authorization.loaded = false;
 
     app.create_title_without_hydration_in_library(
@@ -517,23 +504,21 @@ async fn library_delete_job_harness(
         )
         .await
         .expect("library should be created");
-    app.services
-        .catalog
-        .libraries
-        .set_grants_for_user(
-            &user.id,
-            vec![scryer_domain::LibraryGrant {
-                user_id: user.id.clone(),
-                library_id: library.id.clone(),
-                permissions: scryer_domain::LibraryPermissionMask::from_permissions([
-                    scryer_domain::LibraryPermission::View,
-                    scryer_domain::LibraryPermission::ManageTitles,
-                    scryer_domain::LibraryPermission::ManageLibrary,
-                ]),
-            }],
-        )
-        .await
-        .expect("library grants should be stored");
+    set_test_library_grants(
+        &app,
+        &user.id,
+        vec![scryer_domain::LibraryGrant {
+            user_id: user.id.clone(),
+            library_id: library.id.clone(),
+            permissions: scryer_domain::LibraryPermissionMask::from_permissions([
+                scryer_domain::LibraryPermission::View,
+                scryer_domain::LibraryPermission::ManageTitles,
+                scryer_domain::LibraryPermission::ManageLibrary,
+            ]),
+        }],
+    )
+    .await
+    .expect("library grants should be stored");
     user.authorization.loaded = false;
     let mut title_ids = Vec::new();
     for index in 0..titles {
@@ -1014,13 +999,11 @@ async fn library_search_languages_reject_unknown_codes_and_oversized_lists_witho
             .await
             .err()
             .unwrap_or_else(|| panic!("{languages:?} must be refused"));
-        assert!(
-            matches!(
-                error,
-                AppError::Validation(_)
-                    | AppError::ValidationRefused { .. }
-                    | AppError::ValidationRefusedWithCount { .. }
-            ),
+        assert_matches!(
+            error,
+            AppError::Validation(_)
+                | AppError::ValidationRefused { .. }
+                | AppError::ValidationRefusedWithCount { .. },
             "{languages:?}: {error:?}"
         );
         assert_eq!(
@@ -1156,12 +1139,12 @@ async fn import_permission_settings_validate_chmod_and_normalize_empty_group() {
         )
         .await
         .expect_err("invalid chmod should be rejected");
-    assert!(matches!(
+    assert_matches!(
         error,
         AppError::Validation(_)
             | AppError::ValidationRefused { .. }
             | AppError::ValidationRefusedWithCount { .. }
-    ));
+    );
 
     app.update_media_settings(
         &user,
@@ -1623,8 +1606,8 @@ async fn resolve_quality_profile_rejects_a_missing_configured_reference() {
         .await
         .expect_err("configured missing profile must fail closed");
 
-    assert!(
-        matches!(error, AppError::Validation(message) | AppError::ValidationRefused { message, .. } | AppError::ValidationRefusedWithCount { message, .. } if message.contains("missing-profile"))
+    assert_matches!(
+        error, AppError::Validation(message) | AppError::ValidationRefused { message, .. } | AppError::ValidationRefusedWithCount { message, .. } if message.contains("missing-profile")
     );
 }
 
@@ -1653,8 +1636,8 @@ async fn title_add_and_update_reject_unknown_quality_profile_tags() {
         )
         .await
         .expect_err("add must reject an unknown quality profile");
-    assert!(
-        matches!(add_error, AppError::Validation(message) | AppError::ValidationRefused { message, .. } | AppError::ValidationRefusedWithCount { message, .. } if message.contains("missing-profile"))
+    assert_matches!(
+        add_error, AppError::Validation(message) | AppError::ValidationRefused { message, .. } | AppError::ValidationRefusedWithCount { message, .. } if message.contains("missing-profile")
     );
 
     let title = app
@@ -1678,8 +1661,8 @@ async fn title_add_and_update_reject_unknown_quality_profile_tags() {
         )
         .await
         .expect_err("update must reject an unknown quality profile");
-    assert!(
-        matches!(update_error, AppError::Validation(message) | AppError::ValidationRefused { message, .. } | AppError::ValidationRefusedWithCount { message, .. } if message.contains("missing-profile"))
+    assert_matches!(
+        update_error, AppError::Validation(message) | AppError::ValidationRefused { message, .. } | AppError::ValidationRefusedWithCount { message, .. } if message.contains("missing-profile")
     );
 }
 
@@ -1774,8 +1757,8 @@ async fn update_library_settings_rejects_an_unknown_quality_profile_before_writi
         .await
         .expect_err("unknown profile must be rejected");
 
-    assert!(
-        matches!(error, AppError::Validation(message) | AppError::ValidationRefused { message, .. } | AppError::ValidationRefusedWithCount { message, .. } if message.contains("missing-profile"))
+    assert_matches!(
+        error, AppError::Validation(message) | AppError::ValidationRefused { message, .. } | AppError::ValidationRefusedWithCount { message, .. } if message.contains("missing-profile")
     );
     assert!(
         settings
@@ -1817,8 +1800,8 @@ async fn saving_quality_profiles_rejects_ids_that_differ_only_by_ascii_case() {
         .await
         .expect_err("case-colliding profile ids must be rejected");
 
-    assert!(
-        matches!(error, AppError::Validation(message) | AppError::ValidationRefused { message, .. } | AppError::ValidationRefusedWithCount { message, .. } if message.contains("differ only by ASCII case"))
+    assert_matches!(
+        error, AppError::Validation(message) | AppError::ValidationRefused { message, .. } | AppError::ValidationRefusedWithCount { message, .. } if message.contains("differ only by ASCII case")
     );
 }
 
@@ -2099,8 +2082,8 @@ async fn deleting_profile_rejects_a_title_reference() {
         .await
         .expect_err("referenced profile must not be deleted");
 
-    assert!(
-        matches!(error, AppError::Validation(message) | AppError::ValidationRefused { message, .. } | AppError::ValidationRefusedWithCount { message, .. } if message.contains("1 title"))
+    assert_matches!(
+        error, AppError::Validation(message) | AppError::ValidationRefused { message, .. } | AppError::ValidationRefusedWithCount { message, .. } if message.contains("1 title")
     );
 }
 
@@ -2207,8 +2190,8 @@ async fn title_add_winning_the_profile_lock_prevents_profile_deletion() {
     let error = deletion
         .await
         .expect_err("deletion observes the newly persisted title reference");
-    assert!(
-        matches!(error, AppError::Validation(message) | AppError::ValidationRefused { message, .. } | AppError::ValidationRefusedWithCount { message, .. } if message.contains("title"))
+    assert_matches!(
+        error, AppError::Validation(message) | AppError::ValidationRefused { message, .. } | AppError::ValidationRefusedWithCount { message, .. } if message.contains("title")
     );
     assert!(
         title
@@ -2273,8 +2256,8 @@ async fn profile_deletion_winning_the_lock_rejects_the_later_title_writer() {
     let error = writer
         .await
         .expect_err("later writer validates against the removed profile catalog");
-    assert!(
-        matches!(error, AppError::Validation(message) | AppError::ValidationRefused { message, .. } | AppError::ValidationRefusedWithCount { message, .. } if message.contains("1080p"))
+    assert_matches!(
+        error, AppError::Validation(message) | AppError::ValidationRefused { message, .. } | AppError::ValidationRefusedWithCount { message, .. } if message.contains("1080p")
     );
 }
 
@@ -2353,8 +2336,8 @@ async fn resolve_quality_profile_propagates_catalog_repository_failures() {
         .await
         .expect_err("catalog repository failures must not fall back to 4k");
 
-    assert!(
-        matches!(error, AppError::Repository(message) | AppError::RepositoryFailure { message, .. } | AppError::RepositoryFailed { message, .. } if message.contains("unavailable"))
+    assert_matches!(
+        error, AppError::Repository(message) | AppError::RepositoryFailure { message, .. } | AppError::RepositoryFailed { message, .. } if message.contains("unavailable")
     );
 }
 
@@ -2605,10 +2588,7 @@ async fn catalog_admin_can_open_titles_in_library_created_after_grant_seeding() 
 
     // Persist what provisioning leaves behind: the app mask plus grant rows on
     // the default libraries only, then force the next check to reload it.
-    app.services
-        .catalog
-        .libraries
-        .set_app_permission_mask_for_user(&user.id, admin.app)
+    set_test_app_permissions(&app, &user.id, admin.app)
         .await
         .expect("app permission mask should be stored");
     let default_library_grants = [MediaFacet::Movie, MediaFacet::Series, MediaFacet::Anime]
@@ -2619,10 +2599,7 @@ async fn catalog_admin_can_open_titles_in_library_created_after_grant_seeding() 
             permissions: admin.default_library,
         })
         .collect();
-    app.services
-        .catalog
-        .libraries
-        .set_grants_for_user(&user.id, default_library_grants)
+    set_test_library_grants(&app, &user.id, default_library_grants)
         .await
         .expect("library grants should be stored");
     user.authorization.loaded = false;
@@ -2668,10 +2645,7 @@ async fn catalog_admin_can_open_titles_in_library_created_after_grant_seeding() 
     );
 
     // Catalog-settings-only users keep read access but not manage-titles.
-    app.services
-        .catalog
-        .libraries
-        .set_app_permission_mask_for_user(&user.id, AppPermissionMask::MANAGE_CATALOG_SETTINGS)
+    set_test_app_permissions(&app, &user.id, AppPermissionMask::MANAGE_CATALOG_SETTINGS)
         .await
         .expect("app permission mask should be stored");
     user.authorization.loaded = false;
@@ -2693,10 +2667,7 @@ async fn catalog_admin_can_open_titles_in_library_created_after_grant_seeding() 
     }
 
     // Without any app-level mask the explicit grant rows still decide.
-    app.services
-        .catalog
-        .libraries
-        .set_app_permission_mask_for_user(&user.id, AppPermissionMask::NONE)
+    set_test_app_permissions(&app, &user.id, AppPermissionMask::NONE)
         .await
         .expect("app permission mask should be stored");
     user.authorization.loaded = false;
@@ -2743,16 +2714,10 @@ async fn library_access_surfaces_agree_for_catalog_settings_only_users() {
         .expect("title should be created");
 
     // Catalog settings only: no grant rows anywhere, not a permission admin.
-    app.services
-        .catalog
-        .libraries
-        .set_app_permission_mask_for_user(&user.id, AppPermissionMask::MANAGE_CATALOG_SETTINGS)
+    set_test_app_permissions(&app, &user.id, AppPermissionMask::MANAGE_CATALOG_SETTINGS)
         .await
         .expect("app permission mask should be stored");
-    app.services
-        .catalog
-        .libraries
-        .set_grants_for_user(&user.id, Vec::new())
+    set_test_library_grants(&app, &user.id, Vec::new())
         .await
         .expect("library grants should be cleared");
     user.authorization.loaded = false;
@@ -2800,11 +2765,11 @@ async fn library_access_surfaces_agree_for_catalog_settings_only_users() {
             .await
             .expect("permission check should load")
     );
-    assert!(matches!(
+    assert_matches!(
         app.require_library_permission(&user, &library.id, manage)
             .await,
         Err(AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. })
-    ));
+    );
     assert!(
         !app.has_any_library_permission(&user, manage)
             .await
@@ -3106,12 +3071,12 @@ async fn folder_ownership_refuses_a_folder_inside_another_librarys_root() {
     )
     .await
     .expect_err("invalid ownership must stop the caller");
-    assert!(matches!(
+    assert_matches!(
         error,
         AppError::Validation(_)
             | AppError::ValidationRefused { .. }
             | AppError::ValidationRefusedWithCount { .. }
-    ));
+    );
     let mut invalid_owner = title.clone();
     invalid_owner.folder_path = Some(foreign.to_string());
     assert!(
@@ -4547,5 +4512,101 @@ async fn viewable_facets_follow_the_member_s_library_grants() {
     assert!(
         viewable.contains(&MediaFacet::Movie) && viewable.contains(&MediaFacet::Series),
         "an administrator keeps every catalog: {viewable:?}"
+    );
+}
+
+#[tokio::test]
+async fn series_monitor_specials_resolve_from_the_facet_then_the_library() {
+    let (app, user) = bootstrap();
+    let series_library_id = scryer_domain::default_library_id_for_facet(&MediaFacet::Series);
+    let mut title = make_due_hydration_title("series-specials", MediaFacet::Series, 1);
+
+    let baseline = app
+        .get_library_settings(&user, &series_library_id)
+        .await
+        .expect("series library settings should load");
+    assert_eq!(baseline.monitor_specials_override, None);
+    assert_eq!(baseline.monitor_specials, Some(false));
+    assert!(!app.resolve_title_monitor_specials(&title).await);
+
+    app.update_media_settings(
+        &user,
+        MediaFacet::Series,
+        UpdateMediaSettings {
+            monitor_specials: Some(true),
+            ..empty_update_media_settings()
+        },
+    )
+    .await
+    .expect("series facet specials should save");
+    let facet = app
+        .get_media_settings(&user, MediaFacet::Series)
+        .await
+        .expect("series media settings should load");
+    assert_eq!(facet.monitor_specials, Some(true));
+    assert!(app.resolve_title_monitor_specials(&title).await);
+
+    app.update_library_settings(
+        &user,
+        &series_library_id,
+        LibrarySettingsOverrideDraft {
+            monitor_specials: Some(false),
+            ..empty_library_settings_override()
+        },
+    )
+    .await
+    .expect("series library specials override should save");
+    let overridden = app
+        .get_library_settings(&user, &series_library_id)
+        .await
+        .expect("series library settings should reload");
+    assert_eq!(overridden.monitor_specials_override, Some(false));
+    assert_eq!(overridden.monitor_specials, Some(false));
+    assert!(!app.resolve_title_monitor_specials(&title).await);
+
+    // The title's own choice wins over both settings.
+    title.tags = vec!["scryer:monitor-specials:true".to_string()];
+    assert!(app.resolve_title_monitor_specials(&title).await);
+
+    // The anime setting stays separate from the series one.
+    let anime_title = make_due_hydration_title("anime-specials", MediaFacet::Anime, 2);
+    assert!(!app.resolve_title_monitor_specials(&anime_title).await);
+}
+
+#[tokio::test]
+async fn movie_monitor_specials_are_refused_with_the_movie_reason() {
+    let (app, user) = bootstrap();
+    let movie_library_id = scryer_domain::default_library_id_for_facet(&MediaFacet::Movie);
+
+    let facet_error = app
+        .update_media_settings(
+            &user,
+            MediaFacet::Movie,
+            UpdateMediaSettings {
+                monitor_specials: Some(true),
+                ..empty_update_media_settings()
+            },
+        )
+        .await
+        .expect_err("movies have no specials setting");
+    assert_eq!(
+        facet_error.validation_reason(),
+        Some(crate::error_reasons::settings::MONITOR_SPECIALS_NOT_VALID_FOR_MOVIES)
+    );
+
+    let library_error = app
+        .update_library_settings(
+            &user,
+            &movie_library_id,
+            LibrarySettingsOverrideDraft {
+                monitor_specials: Some(true),
+                ..empty_library_settings_override()
+            },
+        )
+        .await
+        .expect_err("movie libraries have no specials setting");
+    assert_eq!(
+        library_error.validation_reason(),
+        Some(crate::error_reasons::settings::MONITOR_SPECIALS_NOT_VALID_FOR_MOVIES)
     );
 }

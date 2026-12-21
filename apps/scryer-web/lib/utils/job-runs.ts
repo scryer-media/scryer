@@ -47,6 +47,9 @@ export function normalizeJobRunStatus(value: unknown): JobRunStatus {
     case "COMPLETED":
     case "WARNING":
     case "FAILED":
+    case "PAUSED":
+    case "CANCELLING":
+    case "CANCELLED":
       return value;
     default:
       return "RUNNING";
@@ -109,13 +112,15 @@ function normalizeSection(value: unknown): JobSection {
   return value === "MAINTENANCE" ? "MAINTENANCE" : "PRIMARY";
 }
 
-function normalizeTriggerSource(value: unknown): JobTriggerSource {
+export function normalizeTriggerSource(value: unknown): JobTriggerSource {
   switch (value) {
     case "MANUAL":
     case "SCHEDULED_STARTUP":
     case "SCHEDULED_INTERVAL":
     case "SCHEDULED_DAILY":
     case "SYSTEM_INTERNAL":
+    case "RULE":
+    case "QUALITY_PROFILE":
       return value;
     default:
       return "MANUAL";
@@ -297,7 +302,12 @@ export function parseFullHashBackfillFailures(
 }
 
 export function isTerminalJobRunStatus(status: JobRunStatus): boolean {
-  return status === "COMPLETED" || status === "WARNING" || status === "FAILED";
+  return (
+    status === "COMPLETED" ||
+    status === "WARNING" ||
+    status === "FAILED" ||
+    status === "CANCELLED"
+  );
 }
 
 export function preferJobRunSnapshot(

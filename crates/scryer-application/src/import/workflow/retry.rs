@@ -423,8 +423,16 @@ pub(crate) async fn recover_import_retry(
 
 #[cfg(all(test, unix))]
 mod already_imported_entry_tests {
-    use super::library_file_is_import_source_blocking as already_imported_is_source_entry;
     use std::path::Path;
+
+    /// The check at quick depth, as an operator's default setting asks.
+    fn already_imported_is_source_entry(source: &Path, library: &Path) -> crate::AppResult<bool> {
+        super::library_file_is_import_source_blocking(
+            source,
+            library,
+            crate::VerificationDepth::Quick,
+        )
+    }
 
     fn download(root: &Path) -> std::path::PathBuf {
         let folder = root.join("downloads");
@@ -464,6 +472,9 @@ mod already_imported_entry_tests {
         std::os::unix::fs::symlink(&source, &pointer).expect("file link");
         let separate = library.join("Separate.mkv");
         std::fs::write(&separate, b"only video bytes").expect("separate");
+        // Other content is a separate file by its content alone.
+        let other = library.join("Other.mkv");
+        std::fs::write(&other, b"other video bytes").expect("other");
         // Last, since a second name of the download's file reads as another
         // entry wherever that file is read.
         let linked = library.join("Linked.mkv");
@@ -471,6 +482,7 @@ mod already_imported_entry_tests {
             (alias.join("sample.mkv"), true),
             (pointer, true),
             (separate, false),
+            (other, false),
             (linked.clone(), false),
         ] {
             if library_path == linked {

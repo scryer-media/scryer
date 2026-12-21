@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { UnderlineFilterButton } from "@/components/common/underline-filter-button";
 import { useTranslate } from "@/lib/context/translate-context";
 import type { TitleRecord } from "@/lib/types";
+import { catalogFilterToggleId } from "@/lib/utils/dom-ids";
 
 export type TitleQuickFilters = {
   monitored: boolean;
@@ -160,7 +161,7 @@ export function splitFilterSegmentClassName(
     "h-11 min-w-0 flex-1 justify-center rounded-none border-0 px-3",
     divider ? "border-l !border-l-[rgba(var(--scry-accent-rgb),0.35)]" : "",
     selected
-      ? "bg-[rgba(var(--scry-accent-rgb),0.38)] text-white [&>span:last-child]:hidden"
+      ? "bg-[rgba(var(--scry-accent-rgb),0.38)] text-foreground [&>span:last-child]:hidden"
       : "bg-[var(--scry-inset)] hover:bg-[var(--scry-surface2)]",
   ].join(" ");
 }
@@ -222,6 +223,7 @@ export function TitleQuickFilterBar({
         <div
           role="group"
           aria-label={t("label.filters")}
+          data-slot={panelAppearance ? undefined : "filter-tab-row"}
           className={
             panelAppearance
               ? "grid w-full min-w-0 grid-cols-2 gap-2"
@@ -232,6 +234,7 @@ export function TitleQuickFilterBar({
             <div className="col-span-2 flex w-full justify-center">
               <div className={SPLIT_FILTER_GROUP_CLASS_NAME}>
                 <UnderlineFilterButton
+                  id={catalogFilterToggleId("monitored")}
                   selected={filters.monitored}
                   onClick={() => onToggleMonitoring("monitored")}
                   icon={<Eye className="h-3.5 w-3.5" />}
@@ -241,6 +244,7 @@ export function TitleQuickFilterBar({
                   className={splitFilterSegmentClassName(filters.monitored)}
                 />
                 <UnderlineFilterButton
+                  id={catalogFilterToggleId("unmonitored")}
                   selected={filters.unmonitored}
                   onClick={() => onToggleMonitoring("unmonitored")}
                   icon={<EyeOff className="h-3.5 w-3.5" />}

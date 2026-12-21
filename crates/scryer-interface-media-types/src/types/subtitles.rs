@@ -1,9 +1,314 @@
-use super::{ActorKindValue, Long, MediaFacetValue, ReleaseDecidingStepValue};
+use super::{
+    ActorKindValue, Long, MediaFacetValue, QualityProfileAssignmentPayload,
+    ReleaseDecidingStepValue, TitleCatalogDateOperatorValue,
+};
 use async_graphql::{ComplexObject, Enum, ID, InputObject, Json, SimpleObject};
 use chrono::{DateTime, Utc};
 use scryer_domain::TitleHistoryEventType;
 
 // ── Subtitle downloads ──────────────────────────────────────────────────────
+
+#[derive(SimpleObject)]
+/// The text of an external subtitle, or of a timing change worked out for
+/// it. Nothing is written.
+pub struct SubtitleTextPreviewPayload {
+    /// External subtitle the text belongs to.
+    pub external_subtitle_id: ID,
+    /// File extension, lower case.
+    pub format: String,
+    /// Size of the text in bytes before it was cut.
+    pub size_bytes: i32,
+    /// The text, cut to 256 KiB.
+    pub text: String,
+    /// Whether the text was cut.
+    pub truncated: bool,
+    /// Cues a shift moved; null for a plain preview.
+    pub shifted_cues: Option<i32>,
+    /// Replacements a cleanup made; null unless this is a cleanup preview.
+    pub cleanup_changes: Option<i32>,
+    /// BLAKE3 of the whole content, not only the text shown. An apply sends
+    /// it back as `previewedContentHash`.
+    pub content_hash: String,
+}
+
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
+/// Where an image subtitle is stored.
+pub enum ImageSubtitleSourceKindValue {
+    /// A track of the Matroska video.
+    Embedded,
+    /// A `.sup` file beside the video.
+    Sup,
+    /// A stream of an `.idx` and `.sub` pair beside the video.
+    IdxSub,
+}
+
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
+/// An image subtitle codec.
+pub enum ImageSubtitleCodecValue {
+    /// Blu-ray presentation graphics (PGS, `.sup`).
+    Pgs,
+    /// DVD subpictures (VobSub, `.idx` and `.sub`).
+    Vobsub,
+}
+
+#[derive(SimpleObject)]
+/// An image subtitle of a media file that text subtitles can be made from.
+pub struct ImageSubtitleSourcePayload {
+    /// Names the source to `startSubtitleGeneration`.
+    pub source_id: String,
+    /// Whether the subtitle is a track of the file or a sidecar beside it.
+    pub kind: ImageSubtitleSourceKindValue,
+    /// The image codec of the subtitle.
+    pub codec: ImageSubtitleCodecValue,
+    /// The track title, or the file name of a sidecar.
+    pub label: Option<String>,
+    /// The language the track or `.idx` names, if any.
+    pub language: Option<String>,
+    /// The track is flagged forced.
+    pub forced: bool,
+    /// The track is flagged for the hearing impaired.
+    pub hearing_impaired: bool,
+    /// An installed plugin reads this codec.
+    pub generator_available: bool,
+}
+
+impl ImageSubtitleSourcePayload {
+    pub fn from_app(
+        option: scryer_application::subtitles::generation::ImageSubtitleSourceOption,
+    ) -> Self {
+        use scryer_application::subtitles::generation::ImageSubtitleSourceKind;
+        use scryer_application::subtitles::image_input::ImageSubtitleCodec;
+        Self {
+            source_id: option.source_id,
+            kind: match option.kind {
+                ImageSubtitleSourceKind::Embedded => ImageSubtitleSourceKindValue::Embedded,
+                ImageSubtitleSourceKind::Sup => ImageSubtitleSourceKindValue::Sup,
+                ImageSubtitleSourceKind::IdxSub => ImageSubtitleSourceKindValue::IdxSub,
+            },
+            codec: match option.codec {
+                ImageSubtitleCodec::Pgs => ImageSubtitleCodecValue::Pgs,
+                ImageSubtitleCodec::Vobsub => ImageSubtitleCodecValue::Vobsub,
+            },
+            label: option.label,
+            language: option.language,
+            forced: option.forced,
+            hearing_impaired: option.hearing_impaired,
+            generator_available: option.generator_available,
+        }
+    }
+}
+
+#[derive(SimpleObject)]
+/// An installed plugin that makes text subtitles from image subtitles.
+pub struct SubtitleOcrGeneratorPayload {
+    /// The plugin's provider type.
+    pub provider_type: String,
+    /// The image codecs it reads.
+    pub codecs: Vec<ImageSubtitleCodecValue>,
+    /// The languages it recognises, as subtitle language codes. Empty when
+    /// it takes any language.
+    pub languages: Vec<String>,
+}
+
+impl SubtitleOcrGeneratorPayload {
+    pub fn from_app(generator: scryer_application::ImageSubtitleGenerator) -> Self {
+        use scryer_application::subtitles::image_input::ImageSubtitleCodec;
+        Self {
+            provider_type: generator.provider_type,
+            codecs: generator
+                .codecs
+                .into_iter()
+                .map(|codec| match codec {
+                    ImageSubtitleCodec::Pgs => ImageSubtitleCodecValue::Pgs,
+                    ImageSubtitleCodec::Vobsub => ImageSubtitleCodecValue::Vobsub,
+                })
+                .collect(),
+            languages: generator.languages,
+        }
+    }
+}
+
+#[derive(InputObject)]
+/// Makes a text subtitle from an image subtitle of a media file, in the
+/// background. The result is saved beside the video and never replaces a
+/// file.
+pub struct StartSubtitleGenerationInput {
+    /// The media file the image subtitle belongs to.
+    pub media_file_id: ID,
+    /// A `sourceId` from `imageSubtitleSources`.
+    pub source_id: String,
+    /// The subtitle's language code; defaults to the source's own.
+    pub language: Option<String>,
+}
+
+#[derive(InputObject)]
+/// What to re-sync an external subtitle against. With no audio stream and no
+/// reference, the default audio track is used. The sync engine tries the
+/// audio first and the reference subtitle when the audio does not align.
+pub struct SubtitleResyncInput {
+    /// External subtitle to re-sync.
+    pub external_subtitle_id: ID,
+    /// Position in the media file's `audioStreams`; the stream needs a language.
+    pub audio_stream: Option<i32>,
+    /// Another external subtitle of the same media file to align against.
+    pub reference_subtitle_id: Option<ID>,
+    /// Position in the media file's `subtitleStreams`: a text track of a
+    /// Matroska file to align against. Not with `referenceSubtitleId`.
+    pub embedded_subtitle_stream: Option<i32>,
+}
+
+#[derive(SimpleObject)]
+/// A re-sync worked out by the sync engine. Nothing is written.
+pub struct SubtitleResyncPreviewPayload {
+    /// External subtitle that was aligned.
+    pub external_subtitle_id: ID,
+    /// Whether the engine found a new timing.
+    pub aligned: bool,
+    /// Offset the engine found, in milliseconds.
+    pub offset_ms: i32,
+    /// Why the engine left the timing alone, such as `weak_alignment`.
+    pub skipped_reason: Option<String>,
+    /// The re-timed subtitle when the engine aligned it.
+    pub preview: Option<SubtitleTextPreviewPayload>,
+}
+
+#[derive(InputObject)]
+/// A subtitle to save beside a media file. The file goes in the `file`
+/// upload; it is saved under Scryer's subtitle name and never replaces a file.
+pub struct UploadSubtitleInput {
+    /// Media file the subtitle belongs to.
+    pub media_file_id: ID,
+    /// Subtitle language code.
+    pub language: String,
+    /// Whether the subtitle is forced.
+    #[graphql(default)]
+    pub forced: bool,
+    /// Whether the subtitle is for hearing-impaired viewers.
+    #[graphql(default)]
+    pub hearing_impaired: bool,
+}
+
+#[derive(SimpleObject)]
+/// An uploaded subtitle as saved and recorded.
+pub struct UploadSubtitlePayload {
+    /// External subtitle record ID.
+    pub external_subtitle_id: ID,
+    /// Media file the subtitle belongs to.
+    pub media_file_id: ID,
+    /// Normalized language code.
+    pub language: String,
+    /// Where the subtitle was saved.
+    pub file_path: String,
+}
+
+#[derive(InputObject)]
+/// A cleanup to put in place of an external subtitle. The old file goes to
+/// the recycle bin; with the bin off nothing is changed.
+pub struct ApplySubtitleCleanupInput {
+    /// External subtitle to clean.
+    pub external_subtitle_id: ID,
+    /// `contentHash` of the cleanup preview this applies. The apply is
+    /// refused when the cleanup would now give anything else.
+    pub previewed_content_hash: String,
+}
+
+#[derive(InputObject)]
+/// A shift to put in place of an external subtitle. The old file goes to the
+/// recycle bin; with the bin off nothing is changed.
+pub struct ApplySubtitleShiftInput {
+    /// External subtitle to shift.
+    pub external_subtitle_id: ID,
+    /// Milliseconds to move every cue; negative is earlier. At most ten
+    /// hours either way.
+    pub offset_ms: i32,
+    /// `contentHash` of the shift preview this applies. The apply is
+    /// refused when the shift would now give anything else.
+    pub previewed_content_hash: String,
+}
+
+#[derive(InputObject)]
+/// A previewed re-sync to put in place.
+pub struct ApplySubtitleResyncInput {
+    /// The same inputs the preview took.
+    pub resync: SubtitleResyncInput,
+    /// `contentHash` of the re-sync preview this applies. The apply is
+    /// refused when the engine now gives anything else.
+    pub previewed_content_hash: String,
+}
+
+#[derive(SimpleObject)]
+/// An external subtitle after a shift or re-sync was put in place. The
+/// record, path and name are unchanged; the old file is in the recycle bin.
+pub struct AppliedSubtitlePayload {
+    /// External subtitle record ID.
+    pub external_subtitle_id: ID,
+    /// Where the subtitle is.
+    pub file_path: String,
+    /// Whether the subtitle's timing was set by the sync engine.
+    pub synced: bool,
+}
+
+impl AppliedSubtitlePayload {
+    pub fn from_record(record: scryer_domain::SubtitleDownload) -> Self {
+        Self {
+            external_subtitle_id: record.id.into(),
+            file_path: record.file_path,
+            synced: record.synced,
+        }
+    }
+}
+
+impl SubtitleResyncInput {
+    /// The application's request; a negative stream position is refused.
+    pub fn to_request(
+        &self,
+    ) -> Result<
+        scryer_application::subtitles::manual::SubtitleResyncRequest,
+        scryer_application::AppError,
+    > {
+        let position = |value: Option<i32>| {
+            value
+                .map(|value| {
+                    usize::try_from(value).map_err(|_| {
+                        scryer_application::AppError::validation_refused(
+                            scryer_application::error_reasons::subtitles::RESYNC_REFERENCE_INVALID,
+                            "a stream position cannot be negative",
+                        )
+                    })
+                })
+                .transpose()
+        };
+        Ok(
+            scryer_application::subtitles::manual::SubtitleResyncRequest {
+                subtitle_id: self.external_subtitle_id.to_string(),
+                audio_stream: position(self.audio_stream)?,
+                reference_subtitle_id: self.reference_subtitle_id.as_ref().map(|id| id.to_string()),
+                embedded_subtitle_stream: position(self.embedded_subtitle_stream)?,
+            },
+        )
+    }
+}
+
+impl SubtitleTextPreviewPayload {
+    pub fn from_app(preview: scryer_application::subtitles::manual::SubtitleTextPreview) -> Self {
+        Self {
+            external_subtitle_id: preview.subtitle_id.into(),
+            format: preview.format,
+            size_bytes: i32::try_from(preview.size_bytes).unwrap_or(i32::MAX),
+            text: preview.text,
+            truncated: preview.truncated,
+            shifted_cues: preview
+                .shifted_cues
+                .map(|cues| i32::try_from(cues).unwrap_or(i32::MAX)),
+            cleanup_changes: preview
+                .cleanup_changes
+                .map(|changes| i32::try_from(changes).unwrap_or(i32::MAX)),
+            content_hash: preview.content_hash,
+        }
+    }
+}
 
 #[derive(async_graphql::SimpleObject)]
 /// Subtitle file downloaded for a media file.
@@ -16,7 +321,9 @@ pub struct ExternalSubtitlePayload {
     pub title_id: ID,
     /// Episode ID, or null for movie or series-level subtitles.
     pub episode_id: Option<ID>,
-    /// Subtitle source category.
+    /// Subtitle source category: `downloaded` (saved from a provider),
+    /// `discovered` (found beside the video or uploaded) or `adjusted`
+    /// (downloaded, then shifted or re-synced by an operator).
     pub source_kind: String,
     /// Subtitle language code.
     pub language: String,
@@ -196,6 +503,14 @@ pub struct TitleHistoryEventPayload {
     /// How each imported file was placed, as the event recorded it.
     #[graphql(skip)]
     pub file_placements: Vec<scryer_domain::ImportFilePlacement>,
+    /// The quality profile of the title the event belongs to, when that is an
+    /// added quality profile. Null for the main quality profile, for events
+    /// with no title, and for a title no longer visible to the caller.
+    pub quality_profile: Option<QualityProfileAssignmentPayload>,
+    /// The quality profile key the event recorded; main for events recorded
+    /// before keys were. Named into `quality_profile` when that is selected.
+    #[graphql(skip)]
+    pub profile_slot: scryer_domain::ProfileSlot,
     /// Additional event data as JSON, or null when absent.
     pub data_json: Option<Json<serde_json::Value>>,
     /// Time the event occurred in UTC.
@@ -362,6 +677,8 @@ pub enum TitleHistoryEventTypeValue {
     SubtitleDeleted,
     /// A subtitle was deleted and its provider file blocklisted.
     SubtitleBlocklisted,
+    /// A library file was marked bad.
+    MarkedBad,
 }
 
 impl TitleHistoryEventTypeValue {
@@ -391,6 +708,7 @@ impl TitleHistoryEventTypeValue {
             Self::SubtitleFailed => TitleHistoryEventType::SubtitleFailed,
             Self::SubtitleDeleted => TitleHistoryEventType::SubtitleDeleted,
             Self::SubtitleBlocklisted => TitleHistoryEventType::SubtitleBlocklisted,
+            Self::MarkedBad => TitleHistoryEventType::MarkedBad,
         }
     }
 }
@@ -414,8 +732,31 @@ pub struct TitleHistoryFilterInput {
     pub collection_id: Option<ID>,
     /// Whether equivalent events should be grouped.
     pub group_by_event: Option<bool>,
+    /// When the event happened, or null for any time.
+    pub event_time: Option<TitleHistoryEventTimeInput>,
+    /// Who started the event: kept when any matches. A record with no recorded actor counts as `SYSTEM`.
+    pub actor_kinds: Option<Vec<ActorKindValue>>,
+    /// Who started the event: dropped when any matches.
+    pub exclude_actor_kinds: Option<Vec<ActorKindValue>>,
     /// Maximum number of events to return.
     pub limit: Option<i32>,
     /// Number of matching events to skip.
     pub offset: Option<i32>,
+}
+
+#[derive(InputObject, Clone)]
+/// When a history event happened. Days are whole days on the viewer's clock,
+/// set by `utcOffsetMinutes`, or UTC days without it.
+pub struct TitleHistoryEventTimeInput {
+    /// How days are picked.
+    pub operator: TitleCatalogDateOperatorValue,
+    /// Day count for the relative operators.
+    pub days: Option<i32>,
+    /// A `YYYY-MM-DD` day for `BEFORE`, `AFTER` and `BETWEEN`.
+    pub date: Option<String>,
+    /// The last `YYYY-MM-DD` day for `BETWEEN`.
+    pub end_date: Option<String>,
+    /// Minutes the viewer's clock is ahead of UTC, so today and each day
+    /// start at the viewer's midnight. Less than a day either way.
+    pub utc_offset_minutes: Option<i32>,
 }

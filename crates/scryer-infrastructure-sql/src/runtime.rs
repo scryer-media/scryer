@@ -23,7 +23,7 @@ const SQLITE_BUSY_RETRY_DELAYS: [Duration; 5] = [
     Duration::from_millis(500),
     Duration::from_millis(1000),
 ];
-const SQLITE_BUSY_RETRY_HARD_CAP: Duration = Duration::from_secs(120);
+const SQLITE_BUSY_RETRY_HARD_CAP: Duration = Duration::from_mins(2);
 
 #[derive(Clone)]
 pub enum StoreDatastore {
@@ -110,6 +110,15 @@ pub enum SqlExec<'tx, 'db> {
 }
 
 pub type TxFuture<'a, T> = Pin<Box<dyn Future<Output = AppResult<T>> + Send + 'a>>;
+
+/// A condition on `titles` with its binds in placeholder order, written by
+/// the title store and run by another store inside its own statement as
+/// `SELECT titles.id FROM titles WHERE {sql}`.
+#[derive(Clone, Debug)]
+pub struct TitleSqlCondition {
+    pub sql: String,
+    pub args: Vec<SqlArg>,
+}
 
 #[allow(dead_code)]
 #[derive(Clone, Debug)]
@@ -1435,14 +1444,12 @@ mod tests {
             2,
             "round-trip fixture must span two chunks"
         );
-        let rows: Vec<Vec<SqlArg>> = (0..row_count)
-            .map(|index| {
-                vec![
-                    SqlArg::I64(index as i64),
-                    SqlArg::Text(format!("row-{index}")),
-                ]
-            })
-            .collect();
+        let rows: Vec<Vec<SqlArg>> = Vec::from_fn(row_count, |index| {
+            vec![
+                SqlArg::I64(index as i64),
+                SqlArg::Text(format!("row-{index}")),
+            ]
+        });
 
         let affected =
             SqlRuntime::run_in_transaction(&datastore, "batch_probe_insert", move |tx| {

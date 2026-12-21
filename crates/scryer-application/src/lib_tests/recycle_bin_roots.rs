@@ -41,26 +41,6 @@ impl LibraryRepository for UnreadableLibraryRepo {
     async fn delete_library(&self, _library_id: &str) -> AppResult<bool> {
         Err(unreadable())
     }
-    async fn app_permission_mask_for_user(&self, _user_id: &str) -> AppResult<AppPermissionMask> {
-        Err(unreadable())
-    }
-    async fn set_app_permission_mask_for_user(
-        &self,
-        _user_id: &str,
-        _permissions: AppPermissionMask,
-    ) -> AppResult<()> {
-        Err(unreadable())
-    }
-    async fn permission_masks_for_user(&self, _user_id: &str) -> AppResult<Vec<LibraryGrant>> {
-        Err(unreadable())
-    }
-    async fn set_grants_for_user(
-        &self,
-        _user_id: &str,
-        _grants: Vec<LibraryGrant>,
-    ) -> AppResult<()> {
-        Err(unreadable())
-    }
     async fn title_library_id(&self, _title_id: &str) -> AppResult<Option<String>> {
         Err(unreadable())
     }
@@ -397,24 +377,6 @@ impl LibraryRepository for LibraryReadFailsAfterFirstList {
     }
     async fn delete_library(&self, library_id: &str) -> AppResult<bool> {
         self.inner.delete_library(library_id).await
-    }
-    async fn app_permission_mask_for_user(&self, user_id: &str) -> AppResult<AppPermissionMask> {
-        self.inner.app_permission_mask_for_user(user_id).await
-    }
-    async fn set_app_permission_mask_for_user(
-        &self,
-        user_id: &str,
-        permissions: AppPermissionMask,
-    ) -> AppResult<()> {
-        self.inner
-            .set_app_permission_mask_for_user(user_id, permissions)
-            .await
-    }
-    async fn permission_masks_for_user(&self, user_id: &str) -> AppResult<Vec<LibraryGrant>> {
-        self.inner.permission_masks_for_user(user_id).await
-    }
-    async fn set_grants_for_user(&self, user_id: &str, grants: Vec<LibraryGrant>) -> AppResult<()> {
-        self.inner.set_grants_for_user(user_id, grants).await
     }
     async fn title_library_id(&self, title_id: &str) -> AppResult<Option<String>> {
         self.inner.title_library_id(title_id).await
@@ -934,10 +896,7 @@ async fn title_delete_rechecks_revoked_permissions_before_purging_files() {
     fixture.seed_bin(&bin).await;
     let app = fixture.with_bin_setting(None);
     // The request actor still carries its old administrator projection.
-    app.services
-        .catalog
-        .libraries
-        .set_app_permission_mask_for_user(&fixture.user.id, AppPermissionMask::NONE)
+    set_test_app_permissions(&app, &fixture.user.id, AppPermissionMask::NONE)
         .await
         .unwrap();
     let before = snapshot_tree(&bin);
@@ -1319,6 +1278,7 @@ async fn a_custom_bin_that_links_into_a_library_root_is_refused_and_keeps_the_fi
                 enabled: None,
                 path: Some(Some(bin.to_string_lossy().to_string())),
                 retention_days: None,
+                free_space: None,
             },
         )
         .await
@@ -2248,7 +2208,7 @@ async fn restoring_a_file_marked_bad_needs_confirmation_and_clears_the_mark() {
     let scratch = tempfile::tempdir().unwrap();
     let same_bytes = scratch.path().join("same-bytes.mkv");
     std::fs::write(&same_bytes, "synthetic-other-feature content").unwrap();
-    let proof = crate::fs_integrity::import_content_proof_async(&same_bytes)
+    let proof = crate::fs_integrity::recorded_content_proof_async(&same_bytes)
         .await
         .unwrap();
     blocklist.entries.lock().await.push(BlocklistEntry {
@@ -2318,7 +2278,7 @@ async fn a_failed_confirmed_restore_keeps_the_bad_file_mark() {
     let folder = root_a.join("Synthetic Other Feature (2002)");
     let original = folder.join("synthetic-other-feature.mkv");
     std::fs::write(&original, "synthetic-other-feature content").unwrap();
-    let proof = crate::fs_integrity::import_content_proof_async(&original)
+    let proof = crate::fs_integrity::recorded_content_proof_async(&original)
         .await
         .unwrap();
     let mut manifest = removal_manifest(&original);
@@ -2836,7 +2796,7 @@ impl DownloadCopyFixture {
         ];
         std::fs::write(&download_neighbours[0], "synthetic download neighbour").unwrap();
         std::fs::write(&download_neighbours[1], "synthetic other content").unwrap();
-        let proof = crate::fs_integrity::import_content_proof_async(&library_file)
+        let proof = crate::fs_integrity::recorded_content_proof_async(&library_file)
             .await
             .unwrap();
         let (version, _) = crate::location::resolution::regular_file_snapshot(&library_file)
@@ -3562,6 +3522,7 @@ fn episode_scope(title_id: &str, episode_id: &str, updated_at: &str) -> Acquisit
         landed_bar: None,
         latest_release_decision: None,
         mismatch_recovery_eligible: false,
+        profile_slot: scryer_domain::ProfileSlot::main(),
         created_at: updated_at.to_string(),
         updated_at: updated_at.to_string(),
     }

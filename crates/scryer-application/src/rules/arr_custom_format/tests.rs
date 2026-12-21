@@ -688,6 +688,7 @@ fn synthetic_input() -> scryer_rules::UserRuleInput {
             coverage_member_runtime_minutes: None,
             coverage_member_count: None,
             is_filler: false,
+            profile_main: true,
         },
         None,
     )

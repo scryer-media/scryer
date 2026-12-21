@@ -424,7 +424,11 @@ impl LifecycleRuleSetRepository for LifecycleRuleSetStore {
         .await
     }
 
-    async fn delete_rule_set_if_unused(&self, id: &str) -> AppResult<()> {
+    async fn delete_rule_set_if_unused(
+        &self,
+        id: &str,
+        lease_stale_before: DateTime<Utc>,
+    ) -> AppResult<()> {
         let id = id.to_string();
         SqlRuntime::run_in_transaction(&self.datastore, "delete_unused_lifecycle_rule", move |tx| {
             let id = id.clone();
@@ -434,19 +438,73 @@ impl LifecycleRuleSetRepository for LifecycleRuleSetStore {
                 // child FK inserts take a conflicting key-share lock; SQLite
                 // serializes the transaction's writers. Either insertion wins
                 // and is observed here, or deletion wins and insertion fails.
-                SqlRuntime::execute(SqlExec::Tx(tx),
-                    "UPDATE lifecycle_rule_sets SET id = id WHERE id = {}", &args).await?;
-                let used = SqlRuntime::fetch_optional(SqlExec::Tx(tx),
-                    "SELECT id FROM lifecycle_action_runs WHERE rule_set_id = {} LIMIT 1", &args).await?.is_some()
-                    || SqlRuntime::fetch_optional(SqlExec::Tx(tx),
-                        "SELECT id FROM lifecycle_candidates WHERE rule_set_id = {} AND state NOT IN ('canceled', 'excluded', 'succeeded', 'failed') LIMIT 1", &args).await?.is_some();
-                if used {
-                    return Err(scryer_application::AppError::validation_refused(crate::error_reasons::CONFIGURATION_LIFECYCLE_RULE_HAS_HISTORY, "This lifecycle rule has live candidates or action history; disable it instead."));
+                SqlRuntime::execute(
+                    SqlExec::Tx(tx),
+                    "UPDATE lifecycle_rule_sets SET id = id WHERE id = {}",
+                    &args,
+                )
+                .await?;
+                // A candidate holding a fresh execution lease is acting on
+                // the library right now: its action run may not be written
+                // yet, so the history read below cannot see it. A lease the
+                // executor would reclaim as abandoned (a crash mid-action)
+                // does not count, so it never keeps a rule from deletion.
+                // On PostgreSQL the count runs over the rule's candidates
+                // locked, so a claim that is about to commit is either seen
+                // here or waits for this delete; SQLite's single writer
+                // already orders the two.
+                let executing_sql = if matches!(tx, SqlTx::Postgres(_)) {
+                    "SELECT COUNT(*) AS executing
+                       FROM (SELECT state, updated_at FROM lifecycle_candidates
+                              WHERE rule_set_id = {} FOR UPDATE) AS locked
+                      WHERE locked.state = 'executing' AND locked.updated_at >= {}"
+                } else {
+                    "SELECT COUNT(*) AS executing FROM lifecycle_candidates
+                      WHERE rule_set_id = {} AND state = 'executing' AND updated_at >= {}"
+                };
+                let executing = SqlRuntime::fetch_optional(
+                    SqlExec::Tx(tx),
+                    executing_sql,
+                    &[args[0].clone(), SqlArg::Timestamp(lease_stale_before)],
+                )
+                .await?
+                .map(|row| row.i64("executing"))
+                .transpose()?
+                .unwrap_or(0)
+                    > 0;
+                if executing {
+                    return Err(scryer_application::AppError::validation_refused(
+                        scryer_application::error_reasons::lifecycle::RULE_DELETE_HAS_ACTIVE_CANDIDATES,
+                        "This lifecycle rule is acting on a title right now; disable it, \
+                         then delete it once that action finishes.",
+                    ));
                 }
-                SqlRuntime::execute(SqlExec::Tx(tx), "DELETE FROM lifecycle_rule_sets WHERE id = {}", &args).await?;
+                let used = SqlRuntime::fetch_optional(
+                    SqlExec::Tx(tx),
+                    "SELECT id FROM lifecycle_action_runs WHERE rule_set_id = {} LIMIT 1",
+                    &args,
+                )
+                .await?
+                .is_some();
+                if used {
+                    return Err(scryer_application::AppError::validation_refused(
+                        crate::error_reasons::CONFIGURATION_LIFECYCLE_RULE_HAS_HISTORY,
+                        "This lifecycle rule has action history; disable it instead.",
+                    ));
+                }
+                // A rule that never acted has nothing to keep: its candidates,
+                // terminal or not, and their step rows go with it through the
+                // foreign keys' ON DELETE CASCADE, in this transaction.
+                SqlRuntime::execute(
+                    SqlExec::Tx(tx),
+                    "DELETE FROM lifecycle_rule_sets WHERE id = {}",
+                    &args,
+                )
+                .await?;
                 Ok(())
             })
-        }).await
+        })
+        .await
     }
 
     async fn update_rule_set_state(
@@ -613,7 +671,8 @@ const REVISION_KEY_CHUNK: usize = 400;
 
 const INSERT_RULE_SET_SQL: &str = "INSERT INTO lifecycle_rule_sets
         (id, name, description, state, edited_since_enabled, destructive_confirmed_revision,
-         system_owned, current_revision_number, schedule_json, max_titles_per_run, created_at, updated_at)
+         system_owned, current_revision_number, schedule_json, max_titles_per_run,
+         created_at, updated_at)
      VALUES ({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})";
 
 const INSERT_REVISION_SQL: &str = "INSERT INTO lifecycle_rule_revisions

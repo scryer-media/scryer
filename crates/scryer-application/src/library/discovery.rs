@@ -5,6 +5,7 @@ use std::time::{Instant, UNIX_EPOCH};
 
 use super::*;
 use crate::disk::{Disk, DiskError, EntryKind, Listed, PathReading, Visited};
+use crate::library::linked_adoption::{self, LinkedFolder};
 #[cfg(test)]
 use crate::library_filename_parser::library_title_walk;
 #[cfg(test)]
@@ -100,7 +101,13 @@ pub(crate) type MovieTopLevelEntryBatchReceiver =
 pub(crate) struct TitleFolderBoundary {
     pub(crate) path: PathBuf,
     pub(crate) rejection: Option<String>,
+    /// The reason code of a rejection a client tells apart; `None` for the
+    /// plain boundary rejections.
+    pub(crate) rejection_code: Option<&'static str>,
     pub(crate) evidence: Option<DiscoveredBoundaryEvidence>,
+    /// Linked folders of this boundary, its own path first when it is one:
+    /// converted into real folders of links once a title is matched to it.
+    pub(crate) linked: Vec<LinkedFolder>,
 }
 
 /// A complete leaf-directory inspection, carried only within one scan.
@@ -128,20 +135,33 @@ struct BoundaryStamp {
 /// Filesystem round trips made by boundary inspection, counted per folder in
 /// tests so a change that adds probes to the walk fails there.
 #[derive(Clone, Copy, Debug)]
-enum BoundaryProbe {
+pub(crate) enum BoundaryProbe {
     Lstat,
     Open,
     ReadDir,
     Canonicalize,
+    /// A read through a link, to tell a linked folder from a linked file.
+    Follow,
 }
 
 #[cfg(test)]
 static BOUNDARY_PROBES: std::sync::LazyLock<
-    std::sync::Mutex<std::collections::HashMap<PathBuf, [u32; 4]>>,
+    std::sync::Mutex<std::collections::HashMap<PathBuf, [u32; 5]>>,
 > = std::sync::LazyLock::new(Default::default);
 
+/// `[lstat, open, read_dir, canonicalize, follow]` recorded for one folder.
+#[cfg(test)]
+pub(crate) fn boundary_probes_for(folder: &Path) -> [u32; 5] {
+    BOUNDARY_PROBES
+        .lock()
+        .unwrap()
+        .get(folder)
+        .copied()
+        .unwrap_or_default()
+}
+
 #[cfg_attr(not(test), inline(always))]
-fn note_boundary_probe(folder: &Path, probe: BoundaryProbe) {
+pub(crate) fn note_boundary_probe(folder: &Path, probe: BoundaryProbe) {
     #[cfg(test)]
     {
         let mut probes = BOUNDARY_PROBES.lock().unwrap();
@@ -230,7 +250,7 @@ fn note_listed_sidecar(
     listed: &mut [ListedSidecar],
     names: &[&str],
     entry: &std::ffi::OsStr,
-    kind: Option<std::fs::FileType>,
+    kind: Option<ChildKind>,
 ) {
     let Some(entry) = entry.to_str() else {
         return;
@@ -658,9 +678,7 @@ impl BoundaryEvidence {
             crate::library_filename_parser::library_title_walk_with_id_conflicts(name);
         Self {
             conflict,
-            ids: walk
-                .map(|walk| [walk.imdb_id, walk.tmdb_id, walk.tvdb_id])
-                .unwrap_or_default(),
+            ids: walk.map_or_default(|walk| [walk.imdb_id, walk.tmdb_id, walk.tvdb_id]),
             ..Default::default()
         }
     }
@@ -668,7 +686,7 @@ impl BoundaryEvidence {
     /// The title a name carries. This runs the full release parser.
     fn title_from_name(name: &str) -> Option<String> {
         #[cfg(test)]
-        BOUNDARY_TITLE_PARSES.with(|count| count.set(count.get() + 1));
+        BOUNDARY_TITLE_PARSES.update(|count| count + 1);
         crate::helpers::parse_usable_release_title(name)
             .map(|parsed| crate::title_matching::canonical_lookup_key(&parsed.normalized_title))
             .filter(|title| !title.is_empty())
@@ -801,8 +819,56 @@ struct BoundaryEntries {
 }
 
 enum BoundaryChild {
-    Typed(PathBuf, std::fs::FileType),
+    Typed(PathBuf, ChildKind),
     Untyped(tokio::fs::DirEntry),
+}
+
+/// What a listed entry is, as the walk reads it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum ChildKind {
+    Dir,
+    Link,
+    File,
+    Other,
+}
+
+impl ChildKind {
+    fn is_dir(self) -> bool {
+        self == Self::Dir
+    }
+
+    fn is_symlink(self) -> bool {
+        self == Self::Link
+    }
+
+    fn is_file(self) -> bool {
+        self == Self::File
+    }
+}
+
+impl From<std::fs::FileType> for ChildKind {
+    fn from(kind: std::fs::FileType) -> Self {
+        if kind.is_symlink() {
+            Self::Link
+        } else if kind.is_dir() {
+            Self::Dir
+        } else if kind.is_file() {
+            Self::File
+        } else {
+            Self::Other
+        }
+    }
+}
+
+impl From<crate::disk::EntryKind> for ChildKind {
+    fn from(kind: crate::disk::EntryKind) -> Self {
+        match kind {
+            crate::disk::EntryKind::Symlink => Self::Link,
+            crate::disk::EntryKind::Directory => Self::Dir,
+            crate::disk::EntryKind::File => Self::File,
+            crate::disk::EntryKind::Other => Self::Other,
+        }
+    }
 }
 
 impl BoundaryEntries {
@@ -810,13 +876,15 @@ impl BoundaryEntries {
     #[allow(clippy::disallowed_methods)]
     async fn next_entry(
         &mut self,
-    ) -> std::io::Result<Option<(PathBuf, std::io::Result<std::fs::FileType>)>> {
+    ) -> std::io::Result<Option<(PathBuf, std::io::Result<ChildKind>)>> {
         let index = self.next;
         if index < self.children.len() {
             self.next += 1;
             return Ok(Some(match &self.children[index] {
                 BoundaryChild::Typed(path, kind) => (path.clone(), Ok(*kind)),
-                BoundaryChild::Untyped(entry) => (entry.path(), entry.file_type().await),
+                BoundaryChild::Untyped(entry) => {
+                    (entry.path(), entry.file_type().await.map(ChildKind::from))
+                }
             }));
         }
         if std::mem::take(&mut self.error_pending)
@@ -852,6 +920,16 @@ struct BoundaryFrame {
     skip_extras: bool,
     deferred_extras: bool,
     extras_pass: bool,
+    /// The frame's folder is itself a link.
+    linked_self: bool,
+    /// The frame was reached through a linked folder above it.
+    through_link: bool,
+    /// Linked folders this frame stands for: its own path when it is a link,
+    /// and each linked season or part folder folded into it.
+    links: Vec<LinkedFolder>,
+    /// Where the frame's folder resolves, when it was read through a link:
+    /// the walk refuses a link that leads back to a folder it is inside.
+    resolved: Option<PathBuf>,
 }
 
 fn conventional_season(path: &Path) -> bool {
@@ -885,7 +963,7 @@ pub(crate) fn is_title_part_folder_name(name: &str) -> bool {
     }
     ["disc", "disk", "cd", "dvd"].iter().any(|prefix| {
         name.strip_prefix(prefix).is_some_and(|rest| {
-            let digits = rest.strip_prefix([' ', '_', '-', '.']).unwrap_or(rest);
+            let digits = rest.trim_prefix([' ', '_', '-', '.']);
             (1..=2).contains(&digits.len()) && digits.bytes().all(|byte| byte.is_ascii_digit())
         })
     })
@@ -1021,6 +1099,10 @@ impl BoundaryFrame {
     /// `reusable` asks for evidence a later claim may reuse. Folded season and
     /// part frames never yield it, so they are never stamped.
     ///
+    /// `settle` lets the frame finish or undo a linked folder conversion cut
+    /// short in it. Only a real folder reached from the library root through
+    /// real folders settles one; anywhere else a conversion name is skipped.
+    ///
     /// `titles` asks for the names of the folder, its parent and its media
     /// files. Only a caller that reads them asks: the release parser is the
     /// costliest step of a walk, and a frame's ids come from the cheap id
@@ -1036,6 +1118,7 @@ impl BoundaryFrame {
         episodic: bool,
         reusable: bool,
         titles: bool,
+        settle: bool,
         cancel: &tokio_util::sync::CancellationToken,
     ) -> AppResult<Self> {
         #[cfg(test)]
@@ -1087,6 +1170,11 @@ impl BoundaryFrame {
         let mut matches_folder = false;
         let mut matches_parent = false;
         let mut inspection_error = None;
+        let mut has_links = false;
+        let mut leftovers = Vec::new();
+        // Whether this folder's listings show links as plain files, asked
+        // when a listed file first needs it.
+        let mut links_hidden: Option<bool> = None;
         // Inspect immediate entries from one listing. Only directories, links
         // and untyped entries are kept for child traversal, so the extras pass
         // replays them instead of listing the directory again.
@@ -1108,7 +1196,7 @@ impl BoundaryFrame {
                 }
             };
             let kind = match boundary_entry_file_type(&entry).await {
-                Ok(kind) => kind,
+                Ok(kind) => ChildKind::from(kind),
                 Err(error) => {
                     inspection_error.get_or_insert_with(|| error.to_string());
                     note_listed_sidecar(listed, sidecar_names, &entry.file_name(), None);
@@ -1117,22 +1205,75 @@ impl BoundaryFrame {
                 }
             };
             let child = entry.path();
+            // A listing that shows links as plain files is corrected for an
+            // entry whose name does not say it is a file: one read without
+            // following, where the folder's listings hide links.
+            let kind = if kind.is_file()
+                && !link_name_is_a_file(&child)
+                && *links_hidden.get_or_insert(
+                    crate::disk::Disk::process()
+                        .listings_hide_links_at(&path)
+                        .await,
+                ) {
+                note_boundary_probe(&path, BoundaryProbe::Lstat);
+                crate::disk::Disk::process()
+                    .uncached(&child)
+                    .await
+                    .kind()
+                    .map_or(kind, ChildKind::from)
+            } else {
+                kind
+            };
             note_listed_sidecar(listed, sidecar_names, &entry.file_name(), Some(kind));
             if kind.is_dir() {
                 crate::import::archive_extraction::note_pass_workspace_parent(&path, &child);
             }
-            if kind.is_dir() || kind.is_symlink() {
-                children.push(BoundaryChild::Typed(child.clone(), kind));
-            }
-            leaf &= !kind.is_dir() && !kind.is_symlink();
-            if kind.is_file()
-                && is_allowed_video_path(&child)
+            let media_name = is_allowed_video_path(&child)
                 && !should_skip_library_top_level_entry(&child, false)
                 && !child
                     .file_name()
                     .and_then(|n| n.to_str())
-                    .is_some_and(is_ignored_media_extra_file_name)
+                    .is_some_and(is_ignored_media_extra_file_name);
+            if (kind.is_symlink() || kind.is_dir())
+                && linked_adoption::is_leftover_name(&entry.file_name())
             {
+                if let Some(base) =
+                    linked_adoption::leftover_base_name(&entry.file_name()).filter(|_| settle)
+                    && !leftovers.contains(&base)
+                {
+                    leftovers.push(base);
+                }
+                continue;
+            }
+            if kind.is_symlink() {
+                // A link named as media is media evidence, and a link named
+                // as a subtitle, artwork or sidecar is none; neither is
+                // followed. Only a link whose name says nothing is followed
+                // once, to tell a linked folder from a linked file; a hidden
+                // one is skipped as the walk skips a hidden folder.
+                if !media_name {
+                    if link_name_is_a_file(&child)
+                        || child
+                            .file_name()
+                            .and_then(|name| name.to_str())
+                            .is_some_and(is_ignored_library_dir_name)
+                    {
+                        continue;
+                    }
+                    // What a followed link leads to can change without this
+                    // folder changing, so its evidence is never reused.
+                    has_links = true;
+                    if linked_child_is_folder(&path, &child).await {
+                        children.push(BoundaryChild::Typed(child, kind));
+                        leaf = false;
+                    }
+                    continue;
+                }
+            } else if kind.is_dir() {
+                children.push(BoundaryChild::Typed(child.clone(), kind));
+                leaf = false;
+            }
+            if (kind.is_file() || kind.is_symlink()) && media_name {
                 let stem = child.file_stem().unwrap_or_default().to_string_lossy();
                 let mut file = BoundaryEvidence::ids_from_name(&stem);
                 if titles {
@@ -1153,6 +1294,33 @@ impl BoundaryFrame {
             }
         }
         drop(listing);
+        if !leftovers.is_empty() && !cancel.is_cancelled() {
+            // A linked folder conversion cut short here is settled by the
+            // names Scryer built for it, and the folder it leaves is walked.
+            let settled = linked_adoption::settle_interrupted(&path, leftovers).await;
+            for base in settled {
+                let folder = path.join(&base);
+                children.retain(
+                    |child| !matches!(child, BoundaryChild::Typed(listed, _) if *listed == folder),
+                );
+                note_boundary_probe(&path, BoundaryProbe::Lstat);
+                let Some(kind) = crate::disk::Disk::process()
+                    .uncached(&folder)
+                    .await
+                    .kind()
+                    .map(ChildKind::from)
+                else {
+                    continue;
+                };
+                if kind.is_dir()
+                    || (kind.is_symlink() && linked_child_is_folder(&path, &folder).await)
+                {
+                    children.push(BoundaryChild::Typed(folder, kind));
+                    leaf = false;
+                }
+            }
+            has_links = true;
+        }
         if !listing_complete {
             for slot in listed.iter_mut() {
                 if *slot == ListedSidecar::Absent {
@@ -1160,8 +1328,12 @@ impl BoundaryFrame {
                 }
             }
         }
+        // A linked folder, a followed link or a settled conversion can change
+        // what the walk reads without changing this folder, so evidence read
+        // with one is never reused. A linked file is read by its name alone.
         let wants_stamps = directory_stamp.is_some()
             && leaf
+            && !has_links
             && inspection_error.is_none()
             && !cancel.is_cancelled();
         let mut read_stamps: [Option<SidecarStamp>; 2] = [None, None];
@@ -1231,7 +1403,39 @@ impl BoundaryFrame {
             skip_extras,
             deferred_extras: false,
             extras_pass: false,
+            linked_self: false,
+            through_link: false,
+            links: Vec::new(),
+            resolved: None,
         })
+    }
+}
+
+/// Whether a link's name says it is a file: a video, subtitle, artwork or
+/// title sidecar. Such a link is never followed to learn whether it is a
+/// folder, here or in a library scan's walk.
+pub(crate) fn link_name_is_a_file(path: &Path) -> bool {
+    scryer_domain::is_video_file(path)
+        || scryer_domain::is_subtitle_file(path)
+        || scryer_domain::is_image_file(path)
+        || path
+            .extension()
+            .and_then(|ext| ext.to_str())
+            .is_some_and(|ext| ext.eq_ignore_ascii_case("nfo"))
+        || path
+            .file_name()
+            .is_some_and(|name| name.eq_ignore_ascii_case(".plexmatch"))
+}
+
+/// Whether the link `child` listed in `folder` leads to a folder: one read
+/// through the link. A link whose target cannot be read is kept as a folder
+/// so the walk reports it rather than passing over it.
+async fn linked_child_is_folder(folder: &Path, child: &Path) -> bool {
+    note_boundary_probe(folder, BoundaryProbe::Follow);
+    let reading = crate::disk::Disk::process().follow(child).await;
+    match reading.kind() {
+        Some(kind) => kind == crate::disk::EntryKind::Directory,
+        None => reading.exists().is_none(),
     }
 }
 
@@ -1254,8 +1458,6 @@ pub(crate) fn stream_title_folder_boundaries(
     receiver
 }
 
-// disk-guard: a folder that cannot be resolved is reported with the system's error text.
-#[allow(clippy::disallowed_methods)]
 async fn discover_title_folder_boundaries(
     root: PathBuf,
     policy: TitleFolderBoundaryPolicy,
@@ -1269,13 +1471,22 @@ async fn discover_title_folder_boundaries(
             "batch size must be positive",
         ));
     }
-    let resolved_root = tokio::fs::canonicalize(&root)
+    let resolved_root = Disk::process()
+        .canonicalize(&root)
         .await
-        .map_err(|e| AppError::Repository(e.to_string()))?;
+        .map_err(|error| AppError::Repository(error.words().to_string()))?;
     let episodic = policy.facet != MediaFacet::Movie;
     let ownership_index = FolderOwnershipIndex::new(&policy);
-    let mut stack =
-        vec![BoundaryFrame::open(root, 0, false, false, episodic, false, false, cancel).await?];
+    let mut root_frame =
+        BoundaryFrame::open(root, 0, false, false, episodic, false, false, true, cancel).await?;
+    root_frame.resolved = Some(resolved_root.clone());
+    let mut stack = vec![root_frame];
+    // The library roots as resolved, read when the walk first meets a link.
+    let mut resolved_roots: Option<Vec<PathBuf>> = None;
+    // The folders the walk reached through links so far, as resolved: a
+    // linked folder that leads into one of them, or holds one, is not walked
+    // a second time.
+    let mut walked_links: Vec<PathBuf> = Vec::new();
     let mut batch = Vec::with_capacity(batch_size.min(256));
     let mut first_io_error = None;
     while let Some(frame) = stack.last_mut() {
@@ -1289,6 +1500,8 @@ async fn discover_title_folder_boundaries(
                 evidence: None,
                 path: frame.path.clone(),
                 rejection: Some(format!("cannot inspect title boundary: {error}")),
+                rejection_code: None,
+                linked: Vec::new(),
             });
             if batch.len() >= batch_size {
                 tokio::select! { _ = cancel.cancelled() => return Ok(()), result = sender.send(Ok(std::mem::take(&mut batch))) => if result.is_err() { return Ok(()); } }
@@ -1305,6 +1518,8 @@ async fn discover_title_folder_boundaries(
                         evidence: None,
                         path: frame.path.clone(),
                         rejection: Some(format!("cannot inspect title boundary: {error}")),
+                        rejection_code: None,
+                        linked: Vec::new(),
                     });
                 }
                 None
@@ -1321,6 +1536,8 @@ async fn discover_title_folder_boundaries(
                         evidence: None,
                         path,
                         rejection: Some(format!("cannot inspect title boundary: {error}")),
+                        rejection_code: None,
+                        linked: Vec::new(),
                     });
                     // Flush errors through the same bounded channel below.
                     if !batch.is_empty() {
@@ -1379,60 +1596,159 @@ async fn discover_title_folder_boundaries(
                 && title_part_folder(&path)
                 && !contains_owner;
             // A recorded title may own a linked folder. It is emitted, never
-            // walked, and must still resolve inside this library root.
-            let rejection = if kind.is_symlink() && !owned {
-                Some(
-                    "linked folder requires explicit ownership resolution before scanning"
-                        .to_owned(),
-                )
-            } else if depth > MAX_UNOWNED_TITLE_DEPTH
-                && !owned
-                && !contains_owner
-                && !season
-                && !part
-            {
-                Some("automatic title discovery depth limit reached".to_owned())
-            } else if !kind.is_symlink() {
-                // Every walked frame is a directory reached from the root
-                // through directories, never links, so a directory entry of
-                // one resolves strictly inside the root without a probe.
-                None
-            } else {
-                note_boundary_probe(&path, BoundaryProbe::Canonicalize);
-                match tokio::fs::canonicalize(&path).await {
-                    Ok(resolved)
-                        if resolved != resolved_root && resolved.starts_with(&resolved_root) =>
-                    {
-                        None
+            // walked, and must still resolve inside this library root. A
+            // linked folder no title owns is walked through its link; it is
+            // converted into a real folder once a title is matched to it.
+            let parent_reached_by_link = frame.linked_self || frame.through_link;
+            let parent_resolved = frame.resolved.clone();
+            // A recorded title's folder that is itself a link leading out of
+            // the root, as one whose conversion failed after the title
+            // recorded it: its owner's pass converts it.
+            let mut owned_link = None;
+            let mut rejection =
+                if depth > MAX_UNOWNED_TITLE_DEPTH && !owned && !contains_owner && !season && !part
+                {
+                    Some("automatic title discovery depth limit reached".to_owned())
+                } else if !owned || (!kind.is_symlink() && !parent_reached_by_link) {
+                    // An owned folder reached from the root through directories
+                    // resolves strictly inside the root without a probe. Unowned
+                    // candidates reached through a link are refused when they
+                    // are emitted.
+                    None
+                } else {
+                    note_boundary_probe(&path, BoundaryProbe::Canonicalize);
+                    match Disk::process().canonicalize(&path).await {
+                        Ok(resolved)
+                            if resolved != resolved_root
+                                && resolved.starts_with(&resolved_root) =>
+                        {
+                            None
+                        }
+                        Ok(resolved) if kind.is_symlink() && !parent_reached_by_link => {
+                            owned_link = Some(resolved);
+                            None
+                        }
+                        Ok(_) => Some("folder resolves outside its library root".to_owned()),
+                        Err(error) => {
+                            let error = error.words();
+                            first_io_error
+                                .get_or_insert_with(|| format!("{}: {error}", path.display()));
+                            Some(format!("cannot inspect title boundary: {error}"))
+                        }
                     }
-                    Ok(_) => Some("folder resolves outside its library root".to_owned()),
+                };
+            let mut rejection_code = None;
+            // A linked folder no title owns is resolved once before it is
+            // walked. One that leads into a library root, holds one, or leads
+            // back to a folder the walk is inside is refused, not walked; one
+            // whose target cannot be read is refused without failing the walk.
+            let mut child_resolved = parent_resolved
+                .as_ref()
+                .and_then(|parent| path.file_name().map(|name| parent.join(name)));
+            if rejection.is_none() && !owned && kind.is_symlink() {
+                child_resolved = None;
+                note_boundary_probe(&path, BoundaryProbe::Canonicalize);
+                match Disk::process().canonicalize(&path).await {
                     Err(error) => {
-                        first_io_error
-                            .get_or_insert_with(|| format!("{}: {error}", path.display()));
-                        Some(format!("cannot inspect title boundary: {error}"))
+                        rejection_code =
+                            Some(crate::error_reasons::library::LINKED_FOLDER_TARGET_UNAVAILABLE);
+                        rejection = Some(format!(
+                            "the folder this link points at cannot be read: {}",
+                            error.words()
+                        ));
+                    }
+                    Ok(resolved) => {
+                        let roots = match &resolved_roots {
+                            Some(roots) => roots,
+                            None => resolved_roots.insert({
+                                let mut roots =
+                                    linked_adoption::resolve_roots(policy.other_roots.clone())
+                                        .await;
+                                roots.push(resolved_root.clone());
+                                roots
+                            }),
+                        };
+                        if linked_adoption::overlaps_a_root(&resolved, roots) {
+                            rejection_code = Some(
+                                crate::error_reasons::library::LINKED_FOLDER_TARGET_IN_LIBRARY,
+                            );
+                            rejection = Some(
+                                "linked folder points at a library root or a folder inside one"
+                                    .to_owned(),
+                            );
+                        } else if stack.iter().any(|walked| {
+                            walked
+                                .resolved
+                                .as_ref()
+                                .is_some_and(|walked| walked.starts_with(&resolved))
+                        }) {
+                            rejection_code = Some(
+                                crate::error_reasons::library::LINKED_FOLDER_TARGET_IN_TITLE_FOLDER,
+                            );
+                            rejection = Some(
+                                "linked folder points back at a folder that holds it".to_owned(),
+                            );
+                        } else if walked_links.iter().any(|walked| {
+                            (walked.starts_with(&resolved) || resolved.starts_with(walked))
+                                && !stack
+                                    .iter()
+                                    .any(|frame| frame.resolved.as_ref() == Some(walked))
+                        }) {
+                            rejection_code = Some(
+                                crate::error_reasons::library::LINKED_FOLDER_TARGET_IN_TITLE_FOLDER,
+                            );
+                            rejection = Some(
+                                "linked folder points at a folder another linked folder here already leads to"
+                                    .to_owned(),
+                            );
+                        } else {
+                            walked_links.push(resolved.clone());
+                            child_resolved = Some(resolved);
+                        }
                     }
                 }
-            };
+            }
             if let Some(rejection) = rejection {
-                frame.blocked = true;
+                stack
+                    .last_mut()
+                    .expect("the walked folder is on the stack")
+                    .blocked = true;
                 batch.push(TitleFolderBoundary {
                     evidence: None,
                     path,
                     rejection: Some(rejection),
+                    rejection_code,
+                    linked: Vec::new(),
                 });
             } else if owned {
-                frame.child_titles = true;
+                stack
+                    .last_mut()
+                    .expect("the walked folder is on the stack")
+                    .child_titles = true;
+                let linked = owned_link
+                    .map(|resolved| {
+                        vec![LinkedFolder {
+                            path: path.clone(),
+                            resolved: Some(resolved),
+                        }]
+                    })
+                    .unwrap_or_default();
                 batch.push(TitleFolderBoundary {
                     evidence: None,
                     path,
                     rejection: contains_owner
                         .then(|| "folder contains another recorded title boundary".into()),
+                    rejection_code: None,
+                    linked,
                 });
             } else {
                 // Season and part file names are folded into their parent and
                 // never compared; every other frame may become a candidate
                 // whose names decide it.
                 let titles = !season && !part;
+                // Only a real folder reached through real folders settles a
+                // conversion cut short in it.
+                let settle = !kind.is_symlink() && !parent_reached_by_link;
                 match BoundaryFrame::open(
                     path.clone(),
                     depth,
@@ -1441,6 +1757,7 @@ async fn discover_title_folder_boundaries(
                     episodic,
                     true,
                     titles,
+                    settle,
                     cancel,
                 )
                 .await
@@ -1449,7 +1766,33 @@ async fn discover_title_folder_boundaries(
                         // A missing recorded descendant still owns its path;
                         // do not let discovery claim the ancestor around it.
                         child.child_titles |= contains_owner;
+                        child.through_link = parent_reached_by_link;
+                        child.linked_self = kind.is_symlink();
+                        if child.linked_self {
+                            child.links.push(LinkedFolder {
+                                path,
+                                resolved: child_resolved.clone(),
+                            });
+                        }
+                        child.resolved = child_resolved;
                         stack.push(child);
+                    }
+                    Err(error) if kind.is_symlink() => {
+                        stack
+                            .last_mut()
+                            .expect("the walked folder is on the stack")
+                            .blocked = true;
+                        batch.push(TitleFolderBoundary {
+                            evidence: None,
+                            path,
+                            rejection: Some(format!(
+                                "the folder this link points at cannot be read: {error}"
+                            )),
+                            rejection_code: Some(
+                                crate::error_reasons::library::LINKED_FOLDER_TARGET_UNAVAILABLE,
+                            ),
+                            linked: Vec::new(),
+                        });
                     }
                     Err(error) => {
                         stack.last_mut().unwrap().blocked = true;
@@ -1459,6 +1802,8 @@ async fn discover_title_folder_boundaries(
                             evidence: None,
                             path,
                             rejection: Some(format!("cannot inspect title boundary: {error}")),
+                            rejection_code: None,
+                            linked: Vec::new(),
                         });
                     }
                 }
@@ -1473,14 +1818,21 @@ async fn discover_title_folder_boundaries(
             let Some(parent) = stack.last_mut() else {
                 break;
             };
+            let folds_links = !(parent.linked_self || parent.through_link);
             if frame.part {
                 // Part file names such as `00001` or `NCOP1` are not title
                 // identities; fold presence of media only.
+                if folds_links {
+                    parent.links.extend(frame.links);
+                }
                 parent.skip_extras |= parent.depth > 0 && frame.evidence.has_media;
                 parent.evidence.has_media |= frame.evidence.has_media;
                 parent.child_titles |= frame.child_titles;
                 parent.blocked |= frame.blocked;
             } else if episodic && parent.depth > 0 && frame.is_episode_container_of(parent, None) {
+                if folds_links {
+                    parent.links.extend(frame.links);
+                }
                 parent.skip_extras |= parent.depth > 0 && frame.evidence.has_media;
                 parent.evidence.merge(frame.evidence);
                 parent.child_titles |= frame.child_titles;
@@ -1491,6 +1843,13 @@ async fn discover_title_folder_boundaries(
                 if is_candidate && !frame.rejection_emitted {
                     let rejection = if frame.blocked || frame.child_titles {
                         Some("folder contains another title boundary or an unreadable branch; select individual title folders".into())
+                    } else if frame.through_link {
+                        // Only a linked folder itself is converted into a
+                        // real folder; one found inside it is not a title
+                        // folder of this library.
+                        Some(
+                            "folder is inside a linked folder; link the title folder itself".into(),
+                        )
                     } else if frame.identity_conflicts() {
                         Some("media identity conflicts with the proposed title folder".into())
                     } else if !episodic && frame.evidence.names_differ {
@@ -1509,6 +1868,8 @@ async fn discover_title_folder_boundaries(
                         },
                         path: frame.path,
                         rejection,
+                        rejection_code: None,
+                        linked: frame.links,
                     });
                 }
             }
@@ -1590,7 +1951,7 @@ async fn directory_has_episode_layout(
     });
     found
         .await
-        .and_then(|found| found)
+        .flatten()
         .map_err(|error| AppError::Repository(error.to_string()))
 }
 
@@ -1812,6 +2173,20 @@ async fn verify_scan_boundary(
         frames_opened: 0,
         entries_seen: 0,
     };
+    // A folder that is itself a link is verified only while a scan converts
+    // it before a title claims it; any other caller refuses it, as it refuses
+    // a linked folder inside. One read without following.
+    if !linked_adoption::linked_child_accepted(path)
+        && Disk::process()
+            .uncached(path)
+            .await
+            .is(crate::disk::EntryKind::Symlink)
+    {
+        return Err(AppError::validation_refused(
+            crate::error_reasons::library::LINKED_FOLDER_REQUIRES_EXPLICIT_OWNERSHIP_RESOLUTION_BEFORE_SCANNING,
+            "linked folder requires explicit ownership resolution before scanning",
+        ));
+    }
     let episodic = *facet != MediaFacet::Movie;
     let cancel = tokio_util::sync::CancellationToken::new();
     timing.frames_opened += 1;
@@ -1822,6 +2197,7 @@ async fn verify_scan_boundary(
             false,
             false,
             episodic,
+            false,
             false,
             false,
             &cancel,
@@ -1867,10 +2243,17 @@ async fn verify_scan_boundary(
             {
                 continue;
             }
-            if kind.is_symlink() {
-                return Err(AppError::validation_refused(crate::error_reasons::library::LINKED_FOLDER_REQUIRES_EXPLICIT_OWNERSHIP_RESOLUTION_BEFORE_SCANNING, "linked folder requires explicit ownership resolution before scanning"));
+            // Only folders and linked folders are listed as children. A
+            // linked folder is inspected through its link only when the scan
+            // converts it before the title claims it; any other caller
+            // refuses it.
+            if kind.is_symlink() && !linked_adoption::linked_child_accepted(&child) {
+                return Err(AppError::validation_refused(
+                    crate::error_reasons::library::LINKED_FOLDER_REQUIRES_EXPLICIT_OWNERSHIP_RESOLUTION_BEFORE_SCANNING,
+                    "linked folder requires explicit ownership resolution before scanning",
+                ));
             }
-            if !kind.is_dir() {
+            if !kind.is_dir() && !kind.is_symlink() {
                 continue;
             }
             let depth = frame.depth + 1;
@@ -1889,8 +2272,10 @@ async fn verify_scan_boundary(
             let titles = episodic && !part && (!season || depth >= 2);
             timing.frames_opened += 1;
             stack.push(
-                BoundaryFrame::open(child, depth, season, part, episodic, false, titles, &cancel)
-                    .await?,
+                BoundaryFrame::open(
+                    child, depth, season, part, episodic, false, titles, false, &cancel,
+                )
+                .await?,
             );
         } else {
             let child = stack.pop().unwrap();
@@ -2186,13 +2571,11 @@ pub(crate) fn is_movie_feature_media_candidate(folder: &Path, path: &Path) -> bo
 }
 
 pub(crate) fn is_sample_video_candidate(path: &Path) -> bool {
-    path.file_stem()
-        .map(|stem| {
-            stem.to_string_lossy()
-                .to_ascii_lowercase()
-                .contains("sample")
-        })
-        .unwrap_or(false)
+    path.file_stem().map_or_default(|stem| {
+        stem.to_string_lossy()
+            .to_ascii_lowercase()
+            .contains("sample")
+    })
 }
 
 fn is_allowed_video_path(path: &Path) -> bool {
@@ -2402,24 +2785,27 @@ fn compute_library_probe_signature_blocking(path: PathBuf) -> AppResult<(String,
                 Some(EntryKind::Symlink) => followed.kind(),
                 kind => kind,
             };
-            let kind = match shown {
-                Some(EntryKind::Directory) => "dir",
-                Some(EntryKind::File) => "file",
+            // A linked folder reads apart from a real one, so a refresh walks
+            // a title whose folder holds one and converts it, and walks it
+            // again once it is a real folder. The listing already says so.
+            let kind = match (shown, listed.kind()) {
+                (Some(EntryKind::Directory), Some(EntryKind::Symlink)) => "linkdir",
+                (Some(EntryKind::Directory), _) => "dir",
+                (Some(EntryKind::File), _) => "file",
                 _ => continue,
             };
 
-            if kind == "dir" {
+            if kind != "file" {
                 crate::import::archive_extraction::note_pass_workspace_parent(&path, &child_path);
             }
-            if should_skip_library_top_level_entry(&child_path, kind == "dir") {
+            if should_skip_library_top_level_entry(&child_path, kind != "file") {
                 continue;
             }
 
             let marker = probe_marker(followed);
             let name = child_path
                 .file_name()
-                .map(|value| value.to_string_lossy().into_owned())
-                .unwrap_or_default();
+                .map_or_default(|value| value.to_string_lossy().into_owned());
             markers.push(format!("{name}|{kind}|{marker}"));
         }
         markers.sort();
@@ -2576,11 +2962,11 @@ mod tests {
             let pairwise_keys = std::cell::Cell::new(0usize);
             let indexed_keys = std::cell::Cell::new(0usize);
             let pairwise_key = |path: &str| {
-                pairwise_keys.set(pairwise_keys.get() + 1);
+                pairwise_keys.update(|count| count + 1);
                 crate::stored_paths::folder_path_identity_key_for_platform(path, windows)
             };
             let indexed_key = |path: &str| {
-                indexed_keys.set(indexed_keys.get() + 1);
+                indexed_keys.update(|count| count + 1);
                 crate::stored_paths::folder_path_identity_key_for_platform(path, windows)
             };
             let index = FolderOwnershipIndex::new_with(&policy, indexed_key);
@@ -2916,20 +3302,196 @@ mod tests {
 
     #[cfg(unix)]
     #[tokio::test]
-    async fn discovery_evidence_linked_entries_are_not_reusable() {
-        let root = tempfile::tempdir().unwrap();
-        write_discovery_fixture(root.path(), "Fixture/Fixture.mkv");
+    async fn discovery_evidence_of_linked_media_files_is_reusable() {
+        let plain = tempfile::tempdir().unwrap();
+        write_discovery_fixture(plain.path(), "Fixture/Fixture.mkv");
+        let linked = tempfile::tempdir().unwrap();
+        let outside = tempfile::tempdir().unwrap();
+        write_discovery_fixture(outside.path(), "Fixture.mkv");
+        std::fs::create_dir(linked.path().join("Fixture")).unwrap();
         std::os::unix::fs::symlink(
-            root.path().join("Fixture/Fixture.mkv"),
-            root.path().join("Fixture/link.mkv"),
+            outside.path().join("Fixture.mkv"),
+            linked.path().join("Fixture/Fixture.mkv"),
+        )
+        .unwrap();
+        let plain_rows =
+            collect_nested_boundaries(plain.path(), discovery_policy(MediaFacet::Movie)).await;
+        let linked_rows =
+            collect_nested_boundaries(linked.path(), discovery_policy(MediaFacet::Movie)).await;
+        // A link named as media is read by its name and never followed, so
+        // the folder's evidence is as reusable as without it.
+        assert_eq!(linked_rows.len(), 1, "{linked_rows:?}");
+        assert_eq!(
+            linked_rows[0].evidence.is_some(),
+            plain_rows[0].evidence.is_some(),
+            "{linked_rows:?}"
+        );
+        assert_eq!(probes_for(&linked.path().join("Fixture"))[4], 0);
+    }
+
+    /// A folder a conversion left behind: a real title folder of real season
+    /// folders holding links to files kept elsewhere.
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn discovery_rescans_a_converted_folder_without_following_links() {
+        let root = tempfile::tempdir().unwrap();
+        let root = std::fs::canonicalize(root.path()).unwrap();
+        let outside = tempfile::tempdir().unwrap();
+        write_discovery_fixture(outside.path(), "Season 01/Show.Theta.S01E01.mkv");
+        std::fs::write(outside.path().join("tvshow.nfo"), SHOW_NFO_111).unwrap();
+        std::fs::write(outside.path().join("poster.jpg"), b"poster").unwrap();
+        std::fs::write(outside.path().join("Season 01/Show.Theta.S01E01.srt"), b"1").unwrap();
+        let show = root.join("Show Theta");
+        std::fs::create_dir_all(show.join("Season 01")).unwrap();
+        for name in ["tvshow.nfo", "poster.jpg"] {
+            std::os::unix::fs::symlink(outside.path().join(name), show.join(name)).unwrap();
+        }
+        for name in ["Show.Theta.S01E01.mkv", "Show.Theta.S01E01.srt"] {
+            std::os::unix::fs::symlink(
+                outside.path().join("Season 01").join(name),
+                show.join("Season 01").join(name),
+            )
+            .unwrap();
+        }
+        for _ in 0..2 {
+            let before = [probes_for(&show), probes_for(&show.join("Season 01"))];
+            let boundaries =
+                collect_nested_boundaries(&root, discovery_policy(MediaFacet::Series)).await;
+            assert_eq!(boundaries.len(), 1, "{boundaries:?}");
+            assert!(boundaries[0].rejection.is_none(), "{boundaries:?}");
+            assert!(boundaries[0].linked.is_empty(), "{boundaries:?}");
+            assert_eq!(probes_since(&show, before[0])[4], 0);
+            assert_eq!(probes_since(&show.join("Season 01"), before[1])[4], 0);
+        }
+    }
+
+    /// The rejection a linked folder at `relative` under `root` gets.
+    #[cfg(unix)]
+    fn linked_rejection(boundaries: &[TitleFolderBoundary], path: &Path) -> Option<&'static str> {
+        boundaries
+            .iter()
+            .find(|boundary| boundary.path == path)
+            .and_then(|boundary| boundary.rejection_code)
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn discovery_refuses_a_linked_folder_into_its_own_library() {
+        let root = tempfile::tempdir().unwrap();
+        let root = std::fs::canonicalize(root.path()).unwrap();
+        write_discovery_fixture(&root, "Film Alpha (2020)/Film.Alpha.2020.mkv");
+        std::os::unix::fs::symlink(
+            root.join("Film Alpha (2020)"),
+            root.join("Film Beta (2021)"),
         )
         .unwrap();
         let boundaries =
-            collect_nested_boundaries(root.path(), discovery_policy(MediaFacet::Movie)).await;
+            collect_nested_boundaries(&root, discovery_policy(MediaFacet::Movie)).await;
+        assert_eq!(
+            linked_rejection(&boundaries, &root.join("Film Beta (2021)")),
+            Some(crate::error_reasons::library::LINKED_FOLDER_TARGET_IN_LIBRARY)
+        );
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn discovery_refuses_a_linked_folder_that_leads_back_up_its_walk() {
+        let root = tempfile::tempdir().unwrap();
+        let root = std::fs::canonicalize(root.path()).unwrap();
+        let outside = tempfile::tempdir().unwrap();
+        let outside = std::fs::canonicalize(outside.path()).unwrap();
+        write_discovery_fixture(&outside, "Show Theta/Season 01/Show.Theta.S01E01.mkv");
+        std::os::unix::fs::symlink(outside.join("Show Theta"), outside.join("Show Theta/Again"))
+            .unwrap();
+        std::os::unix::fs::symlink(outside.join("Show Theta"), root.join("Show Theta")).unwrap();
+        let boundaries =
+            collect_nested_boundaries(&root, discovery_policy(MediaFacet::Series)).await;
+        assert_eq!(
+            linked_rejection(&boundaries, &root.join("Show Theta/Again")),
+            Some(crate::error_reasons::library::LINKED_FOLDER_TARGET_IN_TITLE_FOLDER),
+            "{boundaries:?}"
+        );
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn discovery_refuses_an_unreadable_linked_folder_without_failing_the_walk() {
+        use std::os::unix::fs::PermissionsExt;
+        let root = tempfile::tempdir().unwrap();
+        let root = std::fs::canonicalize(root.path()).unwrap();
+        let outside = tempfile::tempdir().unwrap();
+        write_discovery_fixture(outside.path(), "Locked/Film.Gamma.2022.mkv");
+        write_discovery_fixture(&root, "Film Alpha (2020)/Film.Alpha.2020.mkv");
+        let locked = outside.path().join("Locked");
+        std::os::unix::fs::symlink(&locked, root.join("Film Gamma (2022)")).unwrap();
+        std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o000)).unwrap();
+        // A share that does not apply modes leaves the folder readable; the
+        // walk then reads it as any linked folder.
+        let unreadable = std::fs::read_dir(&locked).is_err();
+        let mut receiver = stream_title_folder_boundaries(
+            root.clone(),
+            discovery_policy(MediaFacet::Movie),
+            1,
+            Default::default(),
+        );
+        let mut entries = Vec::new();
+        let mut failed = None;
+        while let Some(batch) =
+            tokio::time::timeout(std::time::Duration::from_secs(30), receiver.recv())
+                .await
+                .unwrap()
+        {
+            match batch {
+                Ok(batch) => entries.extend(batch),
+                Err(error) => failed = Some(error),
+            }
+        }
+        std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o755)).unwrap();
+        assert!(failed.is_none(), "{failed:?}");
+        let unavailable = linked_rejection(&entries, &root.join("Film Gamma (2022)"))
+            == Some(crate::error_reasons::library::LINKED_FOLDER_TARGET_UNAVAILABLE);
+        assert_eq!(unavailable, unreadable, "{entries:?}");
         assert!(
-            boundaries
+            entries
                 .iter()
-                .all(|boundary| boundary.evidence.is_none())
+                .any(|entry| entry.path == root.join("Film Alpha (2020)")
+                    && entry.rejection.is_none())
+        );
+    }
+
+    /// Conversion names seen through a link are never settled: what they
+    /// belong to is outside the library.
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn discovery_settles_no_conversion_names_reached_through_a_link() {
+        let root = tempfile::tempdir().unwrap();
+        let root = std::fs::canonicalize(root.path()).unwrap();
+        let outside = tempfile::tempdir().unwrap();
+        let outside = std::fs::canonicalize(outside.path()).unwrap();
+        let show = outside.join("Show Theta");
+        write_discovery_fixture(&show, "Season 01/Show.Theta.S01E01.mkv");
+        write_discovery_fixture(
+            &show,
+            ".scryer-linked-staging-Season 02/Show.Theta.S02E01.mkv",
+        );
+        std::fs::create_dir_all(show.join(".scryer-linked-aside-Season 03")).unwrap();
+        std::os::unix::fs::symlink(&show, root.join("Show Theta")).unwrap();
+        let mut names_before = std::fs::read_dir(&show)
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name())
+            .collect::<Vec<_>>();
+        names_before.sort();
+        collect_nested_boundaries(&root, discovery_policy(MediaFacet::Series)).await;
+        let mut names_after = std::fs::read_dir(&show)
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name())
+            .collect::<Vec<_>>();
+        names_after.sort();
+        assert_eq!(names_after, names_before);
+        assert_eq!(
+            std::fs::read(show.join(".scryer-linked-staging-Season 02/Show.Theta.S02E01.mkv"))
+                .unwrap(),
+            b"synthetic media"
         );
     }
 
@@ -3967,7 +4529,7 @@ mod tests {
 
     #[cfg(unix)]
     #[tokio::test]
-    async fn nested_title_linked_folder_is_reported_without_walking_target() {
+    async fn nested_title_linked_folder_is_walked_and_reported_as_linked() {
         let root = tempfile::tempdir().unwrap();
         let outside = tempfile::tempdir().unwrap();
         std::fs::write(outside.path().join("movie.mkv"), b"outside").unwrap();
@@ -3985,12 +4547,23 @@ mod tests {
             .unwrap()
             .unwrap();
         assert_eq!(batch.len(), 1);
+        assert_eq!(batch[0].path, root.path().join("Linked"));
+        assert_eq!(batch[0].rejection, None);
+        // The link is resolved once by the walk, and carried to the
+        // conversion so it does not resolve it again.
+        assert_eq!(
+            batch[0].linked,
+            vec![LinkedFolder {
+                path: root.path().join("Linked"),
+                resolved: Some(std::fs::canonicalize(outside.path()).unwrap()),
+            }]
+        );
+        assert!(batch[0].evidence.is_none());
         assert!(
-            batch[0]
-                .rejection
-                .as_deref()
+            std::fs::symlink_metadata(root.path().join("Linked"))
                 .unwrap()
-                .contains("linked folder")
+                .file_type()
+                .is_symlink()
         );
         assert_eq!(
             std::fs::read(outside.path().join("movie.mkv")).unwrap(),
@@ -4002,11 +4575,21 @@ mod tests {
     #[tokio::test]
     async fn nested_title_owned_linked_folder_is_emitted_without_rejection() {
         let root = tempfile::tempdir().unwrap();
+        let outside = tempfile::tempdir().unwrap();
+        // An owned link must lead inside its root; one no title owns must
+        // lead outside every root.
         write_discovery_fixture(root.path(), ".store/Linked Target/Linked.S01E01.mkv");
+        write_discovery_fixture(outside.path(), "Linked Target/Linked.S01E01.mkv");
         let link = root.path().join("Network/Linked Show");
         std::fs::create_dir_all(link.parent().unwrap()).unwrap();
-        std::os::unix::fs::symlink(root.path().join(".store/Linked Target"), &link).unwrap();
         for owned in [true, false] {
+            let _ = std::fs::remove_file(&link);
+            let target = if owned {
+                root.path().join(".store")
+            } else {
+                outside.path().to_path_buf()
+            };
+            std::os::unix::fs::symlink(target.join("Linked Target"), &link).unwrap();
             let mut policy = discovery_policy(MediaFacet::Series);
             if owned {
                 policy.stored_folders.push(link.clone());
@@ -4014,19 +4597,24 @@ mod tests {
             let entries = collect_nested_boundaries(root.path(), policy).await;
             assert_eq!(entries.len(), 1, "{entries:?}");
             assert_eq!(entries[0].path, link);
+            assert!(entries[0].rejection.is_none(), "{entries:?}");
+            // An owned linked folder is emitted unwalked and stays as it is;
+            // one no title owns is walked and reported for conversion.
             if owned {
-                assert!(entries[0].rejection.is_none(), "{entries:?}");
+                assert!(entries[0].linked.is_empty());
             } else {
-                assert!(
+                assert_eq!(
                     entries[0]
-                        .rejection
-                        .as_deref()
-                        .is_some_and(|reason| reason.contains("linked folder"))
+                        .linked
+                        .iter()
+                        .map(|linked| linked.path.clone())
+                        .collect::<Vec<_>>(),
+                    vec![link.clone()]
                 );
             }
         }
         assert_eq!(
-            std::fs::read(root.path().join(".store/Linked Target/Linked.S01E01.mkv")).unwrap(),
+            std::fs::read(outside.path().join("Linked Target/Linked.S01E01.mkv")).unwrap(),
             b"synthetic media"
         );
     }
@@ -4587,17 +5175,11 @@ mod tests {
         );
     }
 
-    /// `[lstat, open, read_dir, canonicalize]` recorded for one folder.
-    fn probes_for(folder: &Path) -> [u32; 4] {
-        BOUNDARY_PROBES
-            .lock()
-            .unwrap()
-            .get(folder)
-            .copied()
-            .unwrap_or_default()
+    fn probes_for(folder: &Path) -> [u32; 5] {
+        boundary_probes_for(folder)
     }
 
-    fn probes_since(folder: &Path, before: [u32; 4]) -> [u32; 4] {
+    fn probes_since(folder: &Path, before: [u32; 5]) -> [u32; 5] {
         let after = probes_for(folder);
         std::array::from_fn(|index| after[index] - before[index])
     }
@@ -4678,10 +5260,10 @@ mod tests {
             probes_since(&show, before.0),
             probes_since(&season, before.1),
         );
-        // [lstat, open, read_dir, canonicalize]: the show is stamped once for
+        // [lstat, open, read_dir, canonicalize, follow]: the show is stamped once for
         // reusable evidence; the folded season is listed and nothing else.
-        assert_eq!(discovered, ([1, 0, 1, 0], [0, 0, 1, 0]));
-        assert_eq!(verified, ([0, 0, 1, 0], [0, 0, 1, 0]));
+        assert_eq!(discovered, ([1, 0, 1, 0, 0], [0, 0, 1, 0, 0]));
+        assert_eq!(verified, ([0, 0, 1, 0, 0], [0, 0, 1, 0, 0]));
     }
 
     #[tokio::test]
@@ -4725,8 +5307,8 @@ mod tests {
         );
         // Listed sidecars are opened once each; an unread `.plexmatch` beside
         // a usable `tvshow.nfo` is stamped only for the reusable leaf.
-        assert_eq!(discovered, ([2, 1, 1, 0], [1, 1, 1, 0]));
-        assert_eq!(verified, ([0, 2, 2, 0], [0, 2, 2, 0]));
+        assert_eq!(discovered, ([2, 1, 1, 0, 0], [1, 1, 1, 0, 0]));
+        assert_eq!(verified, ([0, 2, 2, 0, 0], [0, 2, 2, 0, 0]));
     }
 
     const PASS_WORKSPACE_NAME: &str = ".scryer-ax-0123456789abcdef";
@@ -4856,10 +5438,10 @@ mod tests {
                 .unwrap()
         );
         let verified = (probes_since(&delta, before.0), probes_since(&eta, before.1));
-        assert_eq!(discovered, ([1, 1, 1, 0], [1, 0, 1, 0]));
+        assert_eq!(discovered, ([1, 1, 1, 0, 0], [1, 0, 1, 0, 0]));
         // Evidence re-verification still stamps the directory and every
         // sidecar name: two checks of one folder, one of the other.
-        assert_eq!(verified, ([4, 0, 0, 0], [2, 0, 0, 0]));
+        assert_eq!(verified, ([4, 0, 0, 0, 0], [2, 0, 0, 0, 0]));
     }
 
     #[tokio::test]
@@ -4951,6 +5533,39 @@ mod tests {
         }
     }
 
+    /// A title folder that is itself a link is refused by any check of it
+    /// but the scan that converts it.
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn scan_verify_refuses_a_title_folder_that_is_itself_a_link() {
+        let root = tempfile::tempdir().unwrap();
+        let root = std::fs::canonicalize(root.path()).unwrap();
+        let outside = tempfile::tempdir().unwrap();
+        let outside = std::fs::canonicalize(outside.path()).unwrap();
+        write_discovery_fixture(&outside, "Film Kappa (2026)/Film.Kappa.2026.mkv");
+        let link = root.join("Film Kappa (2026)");
+        std::os::unix::fs::symlink(outside.join("Film Kappa (2026)"), &link).unwrap();
+
+        assert_eq!(
+            scan_verify_outcome(&link, "Film Kappa", MediaFacet::Movie, &[]).await,
+            Err(crate::error_reasons::library::LINKED_FOLDER_REQUIRES_EXPLICIT_OWNERSHIP_RESOLUTION_BEFORE_SCANNING.into())
+        );
+        assert_eq!(
+            linked_adoption::adopting(
+                vec![linked_adoption::LinkedFolder::unresolved(link.clone())],
+                &Default::default(),
+                scan_verify_outcome(&link, "Film Kappa", MediaFacet::Movie, &[]),
+            )
+            .await
+            .0,
+            Ok(())
+        );
+        assert_eq!(
+            std::fs::read_link(&link).unwrap(),
+            outside.join("Film Kappa (2026)")
+        );
+    }
+
     #[cfg(unix)]
     #[tokio::test]
     async fn boundary_walk_symlinks_results() {
@@ -4971,39 +5586,39 @@ mod tests {
             root.join("Show Iota/tvshow.nfo"),
         )
         .unwrap();
-        let rows = collect_nested_boundaries(&root, discovery_policy(MediaFacet::Series)).await;
-        let mut rows = boundary_rows(&root, &rows);
+        let boundaries =
+            collect_nested_boundaries(&root, discovery_policy(MediaFacet::Series)).await;
+        let mut rows = boundary_rows(&root, &boundaries);
         rows.sort();
+        // A linked season folds into its title like a real one, and a linked
+        // sidecar neither blocks its folder nor is read as its identity.
+        // Evidence read through a link is never reused.
         assert_eq!(
             rows,
             vec![
-                row(
-                    "Show Iota",
-                    Some(
-                        "folder contains another title boundary or an unreadable branch; select individual title folders"
-                    ),
-                    false
-                ),
-                row(
-                    "Show Iota/tvshow.nfo",
-                    Some("linked folder requires explicit ownership resolution before scanning"),
-                    false
-                ),
-                row(
-                    "Show Theta",
-                    Some(
-                        "folder contains another title boundary or an unreadable branch; select individual title folders"
-                    ),
-                    false
-                ),
-                row(
-                    "Show Theta/Season 1",
-                    Some("linked folder requires explicit ownership resolution before scanning"),
-                    false
-                ),
+                row("Show Iota", None, false),
+                row("Show Theta", None, false)
             ]
         );
-        let linked = Err(crate::error_reasons::library::LINKED_FOLDER_REQUIRES_EXPLICIT_OWNERSHIP_RESOLUTION_BEFORE_SCANNING.into());
+        let linked = |name: &str| {
+            boundaries
+                .iter()
+                .find(|boundary| boundary.path == root.join(name))
+                .unwrap()
+                .linked
+                .clone()
+        };
+        let theta_links = linked("Show Theta");
+        assert_eq!(
+            theta_links
+                .iter()
+                .map(|linked| linked.path.clone())
+                .collect::<Vec<_>>(),
+            vec![root.join("Show Theta/Season 1")]
+        );
+        assert!(linked("Show Iota").is_empty());
+        // Only the scan that converts the linked season accepts it; any
+        // other check of the folder refuses it.
         assert_eq!(
             scan_verify_outcome(
                 &root.join("Show Theta"),
@@ -5012,7 +5627,22 @@ mod tests {
                 &[]
             )
             .await,
-            linked
+            Err(crate::error_reasons::library::LINKED_FOLDER_REQUIRES_EXPLICIT_OWNERSHIP_RESOLUTION_BEFORE_SCANNING.into())
+        );
+        assert_eq!(
+            linked_adoption::adopting(
+                theta_links,
+                &Default::default(),
+                scan_verify_outcome(
+                    &root.join("Show Theta"),
+                    "Show Theta",
+                    MediaFacet::Series,
+                    &[]
+                ),
+            )
+            .await
+            .0,
+            Ok(())
         );
         assert_eq!(
             scan_verify_outcome(
@@ -5022,7 +5652,153 @@ mod tests {
                 &[("tvdb", "999")]
             )
             .await,
-            linked
+            Ok(())
+        );
+        // Nothing behind either link was changed.
+        assert_eq!(
+            std::fs::read(outside.path().join("Season 1/Show.Theta.S01E01.mkv")).unwrap(),
+            b"synthetic media"
+        );
+        assert_eq!(
+            std::fs::read_to_string(outside.path().join("iota.nfo")).unwrap(),
+            SHOW_NFO_111
+        );
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn boundary_walk_linked_files_are_media_evidence_with_probes() {
+        let root = tempfile::tempdir().unwrap();
+        let root = std::fs::canonicalize(root.path()).unwrap();
+        let outside = tempfile::tempdir().unwrap();
+        write_discovery_fixture(outside.path(), "Example.Film.Alpha.2026.1080p.mkv");
+        write_discovery_fixture(outside.path(), "Fixture.Show.S01E01.mkv");
+        std::fs::write(outside.path().join("movie.nfo"), "<movie/>").unwrap();
+        let film = root.join("Movies/Example Film Alpha (2026)");
+        std::fs::create_dir_all(&film).unwrap();
+        // A link named as media is read without following it; any other
+        // link is followed once to tell a linked folder from a linked file.
+        std::os::unix::fs::symlink(
+            outside.path().join("Example.Film.Alpha.2026.1080p.mkv"),
+            film.join("Example.Film.Alpha.2026.1080p.mkv"),
+        )
+        .unwrap();
+        std::os::unix::fs::symlink(outside.path().join("movie.nfo"), film.join("movie.nfo"))
+            .unwrap();
+        let before = probes_for(&film);
+        let rows = collect_nested_boundaries(&root, discovery_policy(MediaFacet::Movie)).await;
+        assert_eq!(
+            boundary_rows(&root, &rows),
+            vec![row("Movies/Example Film Alpha (2026)", None, false)]
+        );
+        // [lstat, open, read_dir, canonicalize, follow]: neither link is
+        // followed and the media link is read by its name. The folder's
+        // evidence may be reused, so the folder is stamped. A listing that
+        // shows links has the linked sidecar stamped as a link, which is not
+        // read; one that shows it as a plain file has it opened without
+        // following, as any listed sidecar is: one round trip either way.
+        let hidden = crate::disk::Disk::process()
+            .listings_hide_links_at(&film)
+            .await;
+        assert_eq!(
+            probes_since(&film, before),
+            if hidden {
+                [1, 1, 1, 0, 0]
+            } else {
+                [2, 0, 1, 0, 0]
+            }
+        );
+        assert_eq!(
+            scan_verify_outcome(&film, "Example Film Alpha", MediaFacet::Movie, &[]).await,
+            Ok(())
+        );
+
+        let shows = tempfile::tempdir().unwrap();
+        let shows = std::fs::canonicalize(shows.path()).unwrap();
+        let season = shows.join("Fixture Show/Season 01");
+        std::fs::create_dir_all(&season).unwrap();
+        std::os::unix::fs::symlink(
+            outside.path().join("Fixture.Show.S01E01.mkv"),
+            season.join("Fixture.Show.S01E01.mkv"),
+        )
+        .unwrap();
+        let before = probes_for(&season);
+        let rows = collect_nested_boundaries(&shows, discovery_policy(MediaFacet::Series)).await;
+        assert_eq!(
+            boundary_rows(&shows, &rows),
+            vec![row("Fixture Show", None, false)]
+        );
+        assert_eq!(probes_since(&season, before), [0, 0, 1, 0, 0]);
+        assert_eq!(
+            scan_verify_outcome(
+                &shows.join("Fixture Show"),
+                "Fixture Show",
+                MediaFacet::Series,
+                &[]
+            )
+            .await,
+            Ok(())
+        );
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn boundary_walk_finishes_a_linked_folder_conversion_cut_short() {
+        let root = tempfile::tempdir().unwrap();
+        let root = std::fs::canonicalize(root.path()).unwrap();
+        let outside = tempfile::tempdir().unwrap();
+        write_discovery_fixture(outside.path(), "Fixture Show/Fixture.Show.S01E01.mkv");
+        write_discovery_fixture(&root, "Neighbour Show/Neighbour.Show.S01E01.mkv");
+        // Cut short between the renames: the folder link is set aside and
+        // the filled folder has not yet taken its name.
+        std::os::unix::fs::symlink(
+            outside.path().join("Fixture Show"),
+            root.join(".scryer-linked-aside-Fixture Show"),
+        )
+        .unwrap();
+        let staging = root.join(".scryer-linked-staging-Fixture Show");
+        std::fs::create_dir(&staging).unwrap();
+        std::os::unix::fs::symlink(
+            outside.path().join("Fixture Show/Fixture.Show.S01E01.mkv"),
+            staging.join("Fixture.Show.S01E01.mkv"),
+        )
+        .unwrap();
+
+        let rows = collect_nested_boundaries(&root, discovery_policy(MediaFacet::Series)).await;
+        let mut rows = boundary_rows(&root, &rows);
+        rows.sort();
+
+        assert_eq!(
+            rows,
+            vec![
+                // The settled folder holds only links to files, so its
+                // evidence is reusable like any real folder's.
+                row("Fixture Show", None, true),
+                row("Neighbour Show", None, true)
+            ]
+        );
+        let mut names = std::fs::read_dir(&root)
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+            .collect::<Vec<_>>();
+        names.sort();
+        assert_eq!(names, vec!["Fixture Show", "Neighbour Show"]);
+        assert!(
+            std::fs::symlink_metadata(root.join("Fixture Show"))
+                .unwrap()
+                .is_dir()
+        );
+        assert_eq!(
+            std::fs::read(root.join("Fixture Show/Fixture.Show.S01E01.mkv")).unwrap(),
+            b"synthetic media"
+        );
+        assert_eq!(
+            std::fs::read(root.join("Neighbour Show/Neighbour.Show.S01E01.mkv")).unwrap(),
+            b"synthetic media"
+        );
+        assert_eq!(
+            std::fs::read(outside.path().join("Fixture Show/Fixture.Show.S01E01.mkv")).unwrap(),
+            b"synthetic media"
         );
     }
 

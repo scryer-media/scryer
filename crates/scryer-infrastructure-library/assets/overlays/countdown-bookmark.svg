@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1500" data-scryer-version="1">
+  <!-- Scryer lifecycle countdown, drawn over a poster whose template shows
+       no lifecycle field of its own. A bookmark hanging from the top edge
+       on the right, with the days left as a large number. -->
+  <g data-scryer-if="lifecycle_days_left">
+    <polygon points="790,0 950,0 950,400 870,350 790,400" fill="#b3261e" fill-opacity="0.95"/>
+    <text x="870" y="70" font-family="Inter" font-weight="700" fill="#ffffff" text-anchor="middle" font-size="26" letter-spacing="3">LEAVING</text>
+    <text data-scryer-if="lifecycle_days_left=0" x="870" y="200" font-family="Inter" font-weight="700" fill="#ffffff" text-anchor="middle" font-size="44" data-scryer-fit="800 150 140 80">TODAY</text>
+    <text data-scryer-unless="lifecycle_days_left=0" x="870" y="190" font-family="Inter" font-weight="700" fill="#ffffff" text-anchor="middle" font-size="110" data-scryer-fit="800 95 140 110">{{lifecycle_days_left}}</text>
+    <text data-scryer-if="lifecycle_days_left=1" x="870" y="250" font-family="Inter" font-weight="700" fill="#ffffff" text-anchor="middle" font-size="40">DAY</text>
+    <text data-scryer-unless="lifecycle_days_left=0|1" x="870" y="250" font-family="Inter" font-weight="700" fill="#ffffff" text-anchor="middle" font-size="40">DAYS</text>
+  </g>
+</svg>

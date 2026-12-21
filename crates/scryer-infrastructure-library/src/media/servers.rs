@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::{Arc, RwLock};
 
 use async_trait::async_trait;
@@ -37,6 +37,75 @@ impl MediaServerConnectionStore {
 
     fn encryption_key(&self) -> AppResult<Option<EncryptionKey>> {
         current_encryption_key(&self.encryption_key)
+    }
+
+    /// Mappings for `(kind, id)` pairs, on one connection when
+    /// `connection_id` is given, ordered by kind, id and connection.
+    async fn playback_items_for_entities(
+        &self,
+        connection_id: Option<&str>,
+        entities: &[(MediaServerPlaybackEntityKind, String)],
+    ) -> AppResult<Vec<MediaServerPlaybackItem>> {
+        if entities.is_empty() {
+            return Ok(Vec::new());
+        }
+        // One `entity_id IN (...)` list per kind, kinds in byte order.
+        let mut ids_by_kind: BTreeMap<&'static str, Vec<String>> = BTreeMap::new();
+        for (entity_kind, entity_id) in entities {
+            ids_by_kind
+                .entry(entity_kind.as_str())
+                .or_default()
+                .push(entity_id.clone());
+        }
+        let exec = self.datastore.read_exec();
+        let connection_binds = usize::from(connection_id.is_some());
+        let limit = max_binds(&exec);
+        let connection_arg = connection_id.map(|id| SqlArg::Text(id.to_string()));
+
+        // Everything fits: one statement, ordered by the database.
+        if entities.len() + ids_by_kind.len() + connection_binds <= limit {
+            let mut predicates = Vec::with_capacity(ids_by_kind.len());
+            let mut args = Vec::with_capacity(entities.len() + ids_by_kind.len() + 1);
+            args.extend(connection_arg.clone());
+            for (entity_kind, ids) in &ids_by_kind {
+                predicates.push(playback_kind_predicate(ids.len()));
+                args.push(SqlArg::Text((*entity_kind).to_string()));
+                args.extend(ids.iter().cloned().map(SqlArg::Text));
+            }
+            let sql = playback_items_sql(connection_id.is_some(), &predicates.join(" OR "));
+            let rows = SqlRuntime::fetch_all(exec, &sql, &args).await?;
+            return rows.iter().map(row_to_playback_item).collect();
+        }
+
+        // Past the bind limit each kind's ids are distinct, in byte order and
+        // split into consecutive chunks, so reading the kinds in order and each
+        // kind's chunks in order keeps `entity_kind, entity_id, connection_id`
+        // across the whole result.
+        let mut items = Vec::new();
+        for (entity_kind, ids) in &ids_by_kind {
+            let (ids, per_statement) = id_list_statements(
+                ids,
+                1,
+                1 + connection_binds,
+                limit,
+                PLAYBACK_ENTITY_ID_CHUNK,
+            );
+            for chunk in ids.chunks(per_statement) {
+                let sql = playback_items_sql(
+                    connection_id.is_some(),
+                    &playback_kind_predicate(chunk.len()),
+                );
+                let mut args = Vec::with_capacity(chunk.len() + 2);
+                args.extend(connection_arg.clone());
+                args.push(SqlArg::Text((*entity_kind).to_string()));
+                args.extend(chunk.iter().cloned().map(SqlArg::Text));
+                let rows = SqlRuntime::fetch_all(self.datastore.read_exec(), &sql, &args).await?;
+                for row in &rows {
+                    items.push(row_to_playback_item(row)?);
+                }
+            }
+        }
+        Ok(items)
     }
 }
 
@@ -158,79 +227,20 @@ impl MediaServerConnectionRepository for MediaServerConnectionStore {
         .await
     }
 
-    async fn list_playback_items_for_entity(
-        &self,
-        entity_kind: MediaServerPlaybackEntityKind,
-        entity_id: &str,
-    ) -> AppResult<Vec<MediaServerPlaybackItem>> {
-        let rows = SqlRuntime::fetch_all(
-            self.datastore.read_exec(),
-            "SELECT connection_id, entity_kind, entity_id, provider_item_id, last_seen_at
-               FROM media_server_playback_items
-              WHERE entity_kind = {}
-                AND entity_id = {}
-              ORDER BY connection_id",
-            &[
-                SqlArg::Text(entity_kind.as_str().to_string()),
-                SqlArg::Text(entity_id.to_string()),
-            ],
-        )
-        .await?;
-        rows.iter().map(row_to_playback_item).collect()
-    }
-
     async fn list_playback_items_for_entities(
         &self,
         entities: &[(MediaServerPlaybackEntityKind, String)],
     ) -> AppResult<Vec<MediaServerPlaybackItem>> {
-        if entities.is_empty() {
-            return Ok(Vec::new());
-        }
-        // One `entity_id IN (...)` list per kind, kinds in byte order.
-        let mut ids_by_kind: BTreeMap<&'static str, Vec<String>> = BTreeMap::new();
-        for (entity_kind, entity_id) in entities {
-            ids_by_kind
-                .entry(entity_kind.as_str())
-                .or_default()
-                .push(entity_id.clone());
-        }
-        let exec = self.datastore.read_exec();
-        let limit = max_binds(&exec);
+        self.playback_items_for_entities(None, entities).await
+    }
 
-        // Everything fits: one statement, ordered by the database.
-        if entities.len() + ids_by_kind.len() <= limit {
-            let mut predicates = Vec::with_capacity(ids_by_kind.len());
-            let mut args = Vec::with_capacity(entities.len() + ids_by_kind.len());
-            for (entity_kind, ids) in &ids_by_kind {
-                predicates.push(playback_kind_predicate(ids.len()));
-                args.push(SqlArg::Text((*entity_kind).to_string()));
-                args.extend(ids.iter().cloned().map(SqlArg::Text));
-            }
-            let sql = playback_items_sql(&predicates.join(" OR "));
-            let rows = SqlRuntime::fetch_all(exec, &sql, &args).await?;
-            return rows.iter().map(row_to_playback_item).collect();
-        }
-
-        // Past the bind limit each kind's ids are distinct, in byte order and
-        // split into consecutive chunks, so reading the kinds in order and each
-        // kind's chunks in order keeps `entity_kind, entity_id, connection_id`
-        // across the whole result.
-        let mut items = Vec::new();
-        for (entity_kind, ids) in &ids_by_kind {
-            let (ids, per_statement) =
-                id_list_statements(ids, 1, 1, limit, PLAYBACK_ENTITY_ID_CHUNK);
-            for chunk in ids.chunks(per_statement) {
-                let sql = playback_items_sql(&playback_kind_predicate(chunk.len()));
-                let mut args = Vec::with_capacity(chunk.len() + 1);
-                args.push(SqlArg::Text((*entity_kind).to_string()));
-                args.extend(chunk.iter().cloned().map(SqlArg::Text));
-                let rows = SqlRuntime::fetch_all(self.datastore.read_exec(), &sql, &args).await?;
-                for row in &rows {
-                    items.push(row_to_playback_item(row)?);
-                }
-            }
-        }
-        Ok(items)
+    async fn list_playback_items_for_entities_on_connection(
+        &self,
+        connection_id: Option<&str>,
+        entities: &[(MediaServerPlaybackEntityKind, String)],
+    ) -> AppResult<Vec<MediaServerPlaybackItem>> {
+        self.playback_items_for_entities(connection_id, entities)
+            .await
     }
 
     async fn list_playback_items_for_provider_items(
@@ -252,10 +262,13 @@ impl MediaServerConnectionRepository for MediaServerConnectionStore {
             ids.sort();
             ids.dedup();
             for chunk in ids.chunks(PLAYBACK_ENTITY_ID_CHUNK) {
-                let sql = playback_items_sql(&format!(
-                    "connection_id = {{}} AND provider_item_id IN ({})",
-                    vec!["{}"; chunk.len()].join(", ")
-                ));
+                let sql = playback_items_sql(
+                    false,
+                    &format!(
+                        "connection_id = {{}} AND provider_item_id IN ({})",
+                        vec!["{}"; chunk.len()].join(", ")
+                    ),
+                );
                 let mut args = Vec::with_capacity(chunk.len() + 1);
                 args.push(SqlArg::Text(connection_id.to_string()));
                 args.extend(chunk.iter().cloned().map(SqlArg::Text));
@@ -274,6 +287,27 @@ impl MediaServerConnectionRepository for MediaServerConnectionStore {
         items: Vec<MediaServerPlaybackItem>,
     ) -> AppResult<()> {
         validate_playback_item_connection_ids(connection_id, &items)?;
+        let items = last_playback_item_per_entity(items);
+        if items.is_empty() {
+            return Ok(());
+        }
+        // A batch that maps what is stored writes nothing; the check reads only
+        // the batch's own keys.
+        let keys = items
+            .iter()
+            .map(|item| (item.entity_kind, item.entity_id.clone()))
+            .collect::<Vec<_>>();
+        let stored = self
+            .playback_items_for_entities(Some(connection_id), &keys)
+            .await?
+            .into_iter()
+            .map(|item| ((item.entity_kind, item.entity_id), item.provider_item_id))
+            .collect::<HashMap<_, _>>();
+        if items.iter().all(|item| {
+            stored.get(&(item.entity_kind, item.entity_id.clone())) == Some(&item.provider_item_id)
+        }) {
+            return Ok(());
+        }
         let connection_id = connection_id.to_string();
         SqlRuntime::run_in_transaction(
             &self.datastore,
@@ -282,26 +316,8 @@ impl MediaServerConnectionRepository for MediaServerConnectionStore {
                 let connection_id = connection_id.clone();
                 let items = items.clone();
                 Box::pin(async move {
-                    for item in items {
-                        SqlRuntime::execute(
-                            SqlExec::Tx(tx),
-                            "INSERT INTO media_server_playback_items (
-                                connection_id, entity_kind, entity_id, provider_item_id, last_seen_at
-                             ) VALUES ({}, {}, {}, {}, {})
-                             ON CONFLICT (connection_id, entity_kind, entity_id) DO UPDATE SET
-                                provider_item_id = excluded.provider_item_id,
-                                last_seen_at = excluded.last_seen_at",
-                            &[
-                                SqlArg::Text(connection_id.clone()),
-                                SqlArg::Text(item.entity_kind.as_str().to_string()),
-                                SqlArg::Text(item.entity_id),
-                                SqlArg::Text(item.provider_item_id),
-                                SqlArg::Timestamp(item.last_seen_at),
-                            ],
-                        )
-                        .await?;
-                    }
-                    Ok(())
+                    let rows = items.iter().collect::<Vec<_>>();
+                    upsert_playback_rows(tx, &connection_id, &rows).await
                 })
             },
         )
@@ -314,6 +330,14 @@ impl MediaServerConnectionRepository for MediaServerConnectionStore {
         items: Vec<MediaServerPlaybackItem>,
     ) -> AppResult<()> {
         validate_playback_item_connection_ids(connection_id, &items)?;
+        validate_playback_items_distinct(&items)?;
+        // A rescan that maps what is stored writes nothing and opens no write
+        // transaction. Otherwise the difference is read again under the
+        // writer, so rows another writer stored meanwhile are judged too.
+        let stored = stored_playback_rows(self.datastore.read_exec(), connection_id).await?;
+        if PlaybackRowsDiff::between(&stored, &items).is_empty() {
+            return Ok(());
+        }
         let connection_id = connection_id.to_string();
         SqlRuntime::run_in_transaction(
             &self.datastore,
@@ -322,29 +346,10 @@ impl MediaServerConnectionRepository for MediaServerConnectionStore {
                 let connection_id = connection_id.clone();
                 let items = items.clone();
                 Box::pin(async move {
-                    SqlRuntime::execute(
-                        SqlExec::Tx(tx),
-                        "DELETE FROM media_server_playback_items WHERE connection_id = {}",
-                        &[SqlArg::Text(connection_id.clone())],
-                    )
-                    .await?;
-                    for item in items {
-                        SqlRuntime::execute(
-                            SqlExec::Tx(tx),
-                            "INSERT INTO media_server_playback_items (
-                                connection_id, entity_kind, entity_id, provider_item_id, last_seen_at
-                             ) VALUES ({}, {}, {}, {}, {})",
-                            &[
-                                SqlArg::Text(item.connection_id),
-                                SqlArg::Text(item.entity_kind.as_str().to_string()),
-                                SqlArg::Text(item.entity_id),
-                                SqlArg::Text(item.provider_item_id),
-                                SqlArg::Timestamp(item.last_seen_at),
-                            ],
-                        )
-                        .await?;
-                    }
-                    Ok(())
+                    let stored = stored_playback_rows(SqlExec::Tx(tx), &connection_id).await?;
+                    let diff = PlaybackRowsDiff::between(&stored, &items);
+                    delete_playback_rows(tx, &connection_id, &diff.gone).await?;
+                    upsert_playback_rows(tx, &connection_id, &diff.upserts).await
                 })
             },
         )
@@ -478,11 +483,14 @@ async fn replace_connection_details(
         MediaServerProvider::Jellyfin => {
             SqlRuntime::execute(
                 SqlExec::Tx(tx),
-                "INSERT INTO jellyfin_media_server_details (connection_id, api_key, created_at, updated_at)
-                 VALUES ({}, {}, {}, {})",
+                "INSERT INTO jellyfin_media_server_details (
+                     connection_id, api_key, silo_api_url, silo_server_id, created_at, updated_at
+                 ) VALUES ({}, {}, {}, {}, {}, {})",
                 &[
                     SqlArg::Text(connection.id.clone()),
                     encrypted_api_key_arg(encryption_key, connection.api_key.as_ref())?,
+                    SqlArg::OptText(connection.silo_api_url.clone()),
+                    SqlArg::OptText(connection.silo_server_id.clone()),
                     SqlArg::Timestamp(connection.created_at),
                     SqlArg::Timestamp(connection.updated_at),
                 ],
@@ -583,6 +591,171 @@ fn validate_playback_item_connection_ids(
     Ok(())
 }
 
+/// A replacement names each entity once, as the primary key holds it.
+fn validate_playback_items_distinct(items: &[MediaServerPlaybackItem]) -> AppResult<()> {
+    let mut seen = HashSet::with_capacity(items.len());
+    for item in items {
+        if !seen.insert((item.entity_kind.as_str(), item.entity_id.as_str())) {
+            return Err(AppError::Repository(format!(
+                "playback mapping names {} {} twice",
+                item.entity_kind.as_str(),
+                item.entity_id
+            )));
+        }
+    }
+    Ok(())
+}
+
+/// One row per entity, the last one named winning, as a row-by-row upsert
+/// leaves it; a multi-row statement cannot touch one row twice.
+fn last_playback_item_per_entity(
+    items: Vec<MediaServerPlaybackItem>,
+) -> Vec<MediaServerPlaybackItem> {
+    let mut positions = HashMap::<(MediaServerPlaybackEntityKind, String), usize>::new();
+    let mut rows = Vec::<MediaServerPlaybackItem>::with_capacity(items.len());
+    for item in items {
+        match positions.entry((item.entity_kind, item.entity_id.clone())) {
+            std::collections::hash_map::Entry::Occupied(slot) => rows[*slot.get()] = item,
+            std::collections::hash_map::Entry::Vacant(slot) => {
+                slot.insert(rows.len());
+                rows.push(item);
+            }
+        }
+    }
+    rows
+}
+
+/// A connection's stored mapping as `(kind, entity id) -> provider item id`:
+/// only the columns a replacement compares, read through the primary key.
+async fn stored_playback_rows(
+    exec: SqlExec<'_, '_>,
+    connection_id: &str,
+) -> AppResult<HashMap<(String, String), String>> {
+    let rows = SqlRuntime::fetch_all(
+        exec,
+        "SELECT entity_kind, entity_id, provider_item_id
+           FROM media_server_playback_items
+          WHERE connection_id = {}",
+        &[SqlArg::Text(connection_id.to_string())],
+    )
+    .await?;
+    rows.iter()
+        .map(|row| {
+            Ok((
+                (row.text("entity_kind")?, row.text("entity_id")?),
+                row.text("provider_item_id")?,
+            ))
+        })
+        .collect()
+}
+
+/// What turns a stored mapping into a wanted one: the rows to remove and the
+/// rows that are new or name another provider item. A row that is unchanged
+/// is in neither and keeps its stored `last_seen_at`.
+struct PlaybackRowsDiff<'a> {
+    /// `(kind, entity id)` of stored rows the wanted mapping lacks, in byte
+    /// order.
+    gone: Vec<(&'a str, &'a str)>,
+    upserts: Vec<&'a MediaServerPlaybackItem>,
+}
+
+impl<'a> PlaybackRowsDiff<'a> {
+    fn between(
+        stored: &'a HashMap<(String, String), String>,
+        wanted: &'a [MediaServerPlaybackItem],
+    ) -> Self {
+        let mut wanted_keys = HashSet::with_capacity(wanted.len());
+        let mut upserts = Vec::new();
+        for item in wanted {
+            let key = (
+                item.entity_kind.as_str().to_string(),
+                item.entity_id.clone(),
+            );
+            if stored.get(&key) != Some(&item.provider_item_id) {
+                upserts.push(item);
+            }
+            wanted_keys.insert(key);
+        }
+        let mut gone = stored
+            .keys()
+            .filter(|key| !wanted_keys.contains(*key))
+            .map(|(kind, id)| (kind.as_str(), id.as_str()))
+            .collect::<Vec<_>>();
+        gone.sort_unstable();
+        Self { gone, upserts }
+    }
+
+    fn is_empty(&self) -> bool {
+        self.gone.is_empty() && self.upserts.is_empty()
+    }
+}
+
+/// Removes `gone` rows of one connection: one `entity_id IN (...)` list per
+/// kind, split to stay under the bind limit.
+async fn delete_playback_rows(
+    tx: &mut crate::queries::sql_runtime::SqlTx<'_>,
+    connection_id: &str,
+    gone: &[(&str, &str)],
+) -> AppResult<()> {
+    let mut ids_by_kind: BTreeMap<&str, Vec<String>> = BTreeMap::new();
+    for (kind, id) in gone {
+        ids_by_kind.entry(kind).or_default().push((*id).to_string());
+    }
+    let limit = max_binds(&SqlExec::Tx(tx));
+    for (kind, ids) in ids_by_kind {
+        let (ids, per_statement) = id_list_statements(&ids, 1, 2, limit, PLAYBACK_ENTITY_ID_CHUNK);
+        for chunk in ids.chunks(per_statement) {
+            let sql = format!(
+                "DELETE FROM media_server_playback_items
+                  WHERE connection_id = {{}} AND entity_kind = {{}} AND entity_id IN ({})",
+                vec!["{}"; chunk.len()].join(", ")
+            );
+            let mut args = Vec::with_capacity(chunk.len() + 2);
+            args.push(SqlArg::Text(connection_id.to_string()));
+            args.push(SqlArg::Text(kind.to_string()));
+            args.extend(chunk.iter().cloned().map(SqlArg::Text));
+            SqlRuntime::execute(SqlExec::Tx(tx), &sql, &args).await?;
+        }
+    }
+    Ok(())
+}
+
+/// Binds per upserted row, and rows per statement once the bind limit allows.
+const PLAYBACK_ROW_BINDS: usize = 5;
+const PLAYBACK_UPSERT_ROWS: usize = 180;
+
+/// Writes `items` of one connection as multi-row upserts, each statement
+/// under the bind limit.
+async fn upsert_playback_rows(
+    tx: &mut crate::queries::sql_runtime::SqlTx<'_>,
+    connection_id: &str,
+    items: &[&MediaServerPlaybackItem],
+) -> AppResult<()> {
+    let per_statement =
+        (max_binds(&SqlExec::Tx(tx)) / PLAYBACK_ROW_BINDS).clamp(1, PLAYBACK_UPSERT_ROWS);
+    for chunk in items.chunks(per_statement) {
+        let sql = format!(
+            "INSERT INTO media_server_playback_items (
+                connection_id, entity_kind, entity_id, provider_item_id, last_seen_at
+             ) VALUES {}
+             ON CONFLICT (connection_id, entity_kind, entity_id) DO UPDATE SET
+                provider_item_id = excluded.provider_item_id,
+                last_seen_at = excluded.last_seen_at",
+            vec!["({}, {}, {}, {}, {})"; chunk.len()].join(", ")
+        );
+        let mut args = Vec::with_capacity(chunk.len() * PLAYBACK_ROW_BINDS);
+        for item in chunk {
+            args.push(SqlArg::Text(connection_id.to_string()));
+            args.push(SqlArg::Text(item.entity_kind.as_str().to_string()));
+            args.push(SqlArg::Text(item.entity_id.clone()));
+            args.push(SqlArg::Text(item.provider_item_id.clone()));
+            args.push(SqlArg::Timestamp(item.last_seen_at));
+        }
+        SqlRuntime::execute(SqlExec::Tx(tx), &sql, &args).await?;
+    }
+    Ok(())
+}
+
 /// Entity ids bound into one statement once a list is split past the bind limit.
 const PLAYBACK_ENTITY_ID_CHUNK: usize = 900;
 
@@ -595,11 +768,18 @@ fn playback_kind_predicate(ids: usize) -> String {
     )
 }
 
-fn playback_items_sql(predicate: &str) -> String {
+/// The mapping rows matching `predicate`, narrowed to one connection when
+/// `on_connection` is set (its bind comes first).
+fn playback_items_sql(on_connection: bool, predicate: &str) -> String {
+    let connection = if on_connection {
+        "connection_id = {} AND "
+    } else {
+        ""
+    };
     format!(
         "SELECT connection_id, entity_kind, entity_id, provider_item_id, last_seen_at
            FROM media_server_playback_items
-          WHERE {predicate}
+          WHERE {connection}({predicate})
           ORDER BY entity_kind, entity_id, connection_id"
     )
 }
@@ -674,6 +854,8 @@ async fn row_to_connection(
         api_key: None,
         emby_server_id: None,
         emby_connect_enabled: false,
+        silo_api_url: None,
+        silo_server_id: None,
         path_mappings: Vec::new(),
         created_at: row.timestamp("created_at")?,
         updated_at: row.timestamp("updated_at")?,
@@ -681,13 +863,11 @@ async fn row_to_connection(
 
     match provider {
         MediaServerProvider::Jellyfin => {
-            connection.api_key = load_api_key(
-                datastore,
-                "jellyfin_media_server_details",
-                &id,
-                encryption_key,
-            )
-            .await?;
+            let (api_key, silo_api_url, silo_server_id) =
+                load_jellyfin_details(datastore, &id, encryption_key).await?;
+            connection.api_key = api_key;
+            connection.silo_api_url = silo_api_url;
+            connection.silo_server_id = silo_server_id;
         }
         MediaServerProvider::Plex => {
             connection.machine_id = load_plex_machine_id(datastore, &id).await?;
@@ -743,6 +923,35 @@ async fn load_emby_details(
     row.map(|row| Ok((row.opt_text("server_id")?, row.bool("connect_enabled")?)))
         .transpose()
         .map(Option::unwrap_or_default)
+}
+
+/// A Jellyfin connection's key and, when its server is Silo, Silo's native
+/// address and identity, in one read.
+async fn load_jellyfin_details(
+    datastore: &StoreDatastore,
+    id: &str,
+    encryption_key: Option<&EncryptionKey>,
+) -> AppResult<(Option<String>, Option<String>, Option<String>)> {
+    let row = SqlRuntime::fetch_optional(
+        datastore.read_exec(),
+        "SELECT api_key, silo_api_url, silo_server_id
+           FROM jellyfin_media_server_details
+          WHERE connection_id = {}",
+        &[SqlArg::Text(id.to_string())],
+    )
+    .await?;
+    let Some(row) = row else {
+        return Ok((None, None, None));
+    };
+    let api_key = row
+        .opt_text("api_key")?
+        .map(|raw| decrypt_value(encryption_key, raw, "media server api_key", false))
+        .transpose()?;
+    Ok((
+        api_key,
+        row.opt_text("silo_api_url")?,
+        row.opt_text("silo_server_id")?,
+    ))
 }
 
 async fn load_plex_machine_id(datastore: &StoreDatastore, id: &str) -> AppResult<Option<String>> {

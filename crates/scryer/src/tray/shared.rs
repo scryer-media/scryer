@@ -479,7 +479,7 @@ pub(crate) fn popover_content_from_health(body: &str) -> Option<PopoverContent> 
             let rows = health
                 .migrations
                 .filter(|migrations| migrations.total > 0)
-                .map(|migrations| {
+                .map_or_default(|migrations| {
                     #[allow(
                         clippy::cast_precision_loss,
                         reason = "a migration count is far below the f64 integer range"
@@ -493,8 +493,7 @@ pub(crate) fn popover_content_from_health(body: &str) -> Option<PopoverContent> 
                         state: "Updating".to_string(),
                         progress_percent: clamp_percent(percent),
                     }]
-                })
-                .unwrap_or_default();
+                });
             let message = rows.is_empty().then(|| "Updating the database".to_string());
             Some(PopoverContent {
                 status: Some("Starting".to_string()),
@@ -562,7 +561,9 @@ pub(crate) struct HttpResponse {
 /// chunked — because a response with neither is one this wrapper did not ask
 /// for.
 pub(crate) fn parse_http_response(raw: &[u8]) -> Option<HttpResponse> {
-    let split = raw.windows(4).position(|window| window == b"\r\n\r\n")?;
+    let split = raw
+        .array_windows::<4>()
+        .position(|window| window == b"\r\n\r\n")?;
     let head = std::str::from_utf8(&raw[..split]).ok()?;
     let body = &raw[split + 4..];
 
@@ -604,7 +605,9 @@ pub(crate) fn decode_chunked(body: &[u8]) -> Option<Vec<u8>> {
     let mut decoded = Vec::new();
     let mut rest = body;
     loop {
-        let end = rest.windows(2).position(|window| window == b"\r\n")?;
+        let end = rest
+            .array_windows::<2>()
+            .position(|window| window == b"\r\n")?;
         let header = std::str::from_utf8(&rest[..end]).ok()?;
         // A chunk size may carry extensions after a semicolon; nothing here
         // uses them, but they are legal and must not be parsed as digits.
@@ -1443,7 +1446,7 @@ mod tests {
         let record = profile.path().join("restore-job.json");
         let started = std::time::Instant::now();
         let deadline = started + super::SERVER_READY_TIMEOUT;
-        let later = started + std::time::Duration::from_secs(7200);
+        let later = started + std::time::Duration::from_hours(2);
         let live_owner = std::process::id();
         let is_live = |pid: u32| pid == std::process::id();
         let supervisor = || {
@@ -1573,7 +1576,7 @@ mod tests {
             finished
         });
         let ready = ready_rx
-            .recv_timeout(std::time::Duration::from_secs(60))
+            .recv_timeout(std::time::Duration::from_mins(1))
             .is_ok();
         if !ready {
             let _ = child.kill();
@@ -1651,7 +1654,7 @@ mod tests {
             super::configure_server_console(&mut command, dir.path()).unwrap();
             super::configure_server_command(&mut command);
             let output = tokio::time::timeout(
-                std::time::Duration::from_secs(60),
+                std::time::Duration::from_mins(1),
                 tokio::process::Command::from(command)
                     .kill_on_drop(true)
                     .spawn()
@@ -1716,7 +1719,7 @@ mod tests {
         )
         .unwrap();
         let output = tokio::time::timeout(
-            std::time::Duration::from_secs(60),
+            std::time::Duration::from_mins(1),
             tokio::process::Command::from(command)
                 .kill_on_drop(true)
                 .output(),

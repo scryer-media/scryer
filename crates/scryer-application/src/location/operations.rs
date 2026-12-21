@@ -54,8 +54,8 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use scryer_domain::{
-    DomainEventPayload, JobRunCompletedEventData, JobRunFailedEventData, JobRunStartedEventData,
-    LibraryPermission, MediaFacet, Title, User,
+    DomainEventPayload, JobRunCompletedEventData, JobRunFailedEventData, LibraryPermission,
+    MediaFacet, Title, User,
 };
 
 use crate::disk::{Disk, EntryKind};
@@ -149,15 +149,13 @@ pub(super) fn source_folder_refusal(
         .as_deref()
         .map(str::trim)
         .filter(|path| !path.is_empty())?;
-    let library_roots = library
-        .map(|library| {
-            library
-                .roots
-                .iter()
-                .map(|root| root.path.clone())
-                .collect::<Vec<_>>()
-        })
-        .unwrap_or_default();
+    let library_roots = library.map_or_default(|library| {
+        library
+            .roots
+            .iter()
+            .map(|root| root.path.clone())
+            .collect::<Vec<_>>()
+    });
     // A library with no roots of its own falls back to the facet defaults
     // elsewhere; here the folder only has to be inside some configured root.
     let library_roots = if library_roots.is_empty() {
@@ -440,6 +438,7 @@ impl AppUseCase {
                 &operation_id,
                 titles_total,
                 LocationJobRunActor::Confirmed(actor),
+                true,
             )
             .await?;
 
@@ -542,6 +541,19 @@ impl AppUseCase {
             .await;
             return Err(error);
         }
+        // A cancel of the run that came before the operation row existed
+        // found nothing to cancel; carry it to the operation now.
+        if self
+            .runtime
+            .jobs
+            .job_run_tracker
+            .control_entry(&job_run.id)
+            .await
+            .is_some_and(|entry| entry.is_cancel_requested())
+        {
+            self.cancel_location_operation_unchecked(&operation.id)
+                .await?;
+        }
 
         self.runtime.library.location_runners.transfers.changed();
         if dispatch {
@@ -569,6 +581,18 @@ impl AppUseCase {
             })?;
         self.require_location_operation_permission(actor, &operation)
             .await?;
+        if let Some(job_run_id) = operation.job_run_id.as_deref() {
+            self.mark_job_run_cancel_requested(job_run_id).await;
+        }
+        self.cancel_location_operation_unchecked(operation_id).await
+    }
+
+    /// Cancel for a caller that already checked permission: the `cancelJobRun`
+    /// hook of an operation's run, and [`Self::cancel_location_operation`].
+    pub(super) async fn cancel_location_operation_unchecked(
+        &self,
+        operation_id: &str,
+    ) -> AppResult<bool> {
         let requested = self
             .services
             .library
@@ -1050,6 +1074,7 @@ impl AppUseCase {
                 operation_id,
                 operation.counters.titles_total,
                 LocationJobRunActor::Resumed(operation.initiated_by_user_id.clone()),
+                true,
             )
             .await?;
         self.point_location_operation_at_job_run(operation_id, &job_run)
@@ -1349,12 +1374,18 @@ impl AppUseCase {
                 .unwrap_or_else(|| "source".into());
             contexts.insert(title.title_id.clone(), label);
         }
+        // One memory of settled folder pairs for the whole operation.
+        let folders = super::execution::FolderPairs::default();
         let copy_mover = RootMoveFileMover::new(Disk::process(), permissions.clone())
             .with_catalog(Arc::new(AppUseCaseRootMoveCatalog { app: self.clone() }))
-            .with_resolver(Arc::new(super::resolution::ConflictResolver::new(
-                self.services.library.location_operations.clone(),
-                contexts,
-            )));
+            .with_folder_pairs(folders.clone())
+            .with_resolver(Arc::new(
+                super::resolution::ConflictResolver::new(
+                    self.services.library.location_operations.clone(),
+                    contexts,
+                )
+                .with_folder_pairs(folders.clone()),
+            ));
         let mover: &dyn crate::location::executor::TitleFileMover = &copy_mover;
         let admission = RootMoveAdmission::new(plan, &catalog);
         let reconciler = RootMoveReconciler::new(
@@ -1362,6 +1393,7 @@ impl AppUseCase {
             &catalog,
             self.services.library.location_operations.as_ref(),
         )
+        .with_folder_pairs(folders)
         .with_permissions(permissions)
         // US7: the merge engine, and the delete path the retired source title is
         // handed to once the merge transaction commits.
@@ -1486,17 +1518,28 @@ impl AppUseCase {
     }
 
     /// Open the run one execution of a location operation reports through.
+    ///
+    /// A `cancellable` run cancels the operation through `cancelJobRun`, the
+    /// same way `cancelLocationOperation` does.
     pub(super) async fn open_location_operation_job_run(
         &self,
         operation_id: &str,
         titles_total: i64,
         actor: LocationJobRunActor<'_>,
+        cancellable: bool,
     ) -> AppResult<crate::JobRunRecord> {
+        let hooks = cancellable.then(|| {
+            std::sync::Arc::new(LocationOperationCancel {
+                app: self.clone(),
+                operation_id: operation_id.to_string(),
+            }) as std::sync::Arc<dyn crate::JobRunControlHooks>
+        });
         self.open_location_job_run(
             operation_id,
             titles_total,
             actor,
             format!("location_operation:{operation_id}"),
+            hooks,
         )
         .await
     }
@@ -1507,16 +1550,18 @@ impl AppUseCase {
         titles_total: i64,
         actor: LocationJobRunActor<'_>,
         operation_type: String,
+        cancel_hooks: Option<std::sync::Arc<dyn crate::JobRunControlHooks>>,
     ) -> AppResult<crate::JobRunRecord> {
-        let now = chrono::Utc::now();
-        let mut run = crate::JobRunRecord {
-            id: scryer_domain::Id::new().0,
-            job_key: crate::JobKey::LocationOperation,
-            operation_type,
-            status: crate::JobRunStatus::Running,
-            trigger_source: actor.trigger_source(),
-            actor_user_id: actor.actor_user_id(),
-            progress_json: serde_json::to_string(&serde_json::json!({
+        let mut registration = crate::JobRunRegistration::new(
+            crate::JobKey::LocationOperation,
+            actor.trigger_source(),
+            actor.event_actor(),
+        )
+        .operation_type(operation_type)
+        .owner(actor.actor_user_id())
+        .initial_status(crate::JobRunStatus::Running)
+        .progress_json(
+            serde_json::to_string(&serde_json::json!({
                 "status": crate::JobRunStatus::Running.as_str(),
                 "phase": "queued",
                 "operationId": operation_id,
@@ -1524,33 +1569,15 @@ impl AppUseCase {
                 "titlesProcessed": 0,
             }))
             .ok(),
-            summary_json: None,
-            summary_text: None,
-            error_text: None,
-            started_at: now,
-            completed_at: None,
-            created_at: now,
-            updated_at: now,
-        };
-        run = self.services.events.job_runs.create_job_run(&run).await?;
-
-        self.runtime
-            .jobs
-            .job_run_tracker
-            .upsert_active_run(crate::JobRun::from_record(&run, None))
-            .await;
-        let _ = self
-            .append_domain_event(new_job_run_domain_event(
-                actor.event_actor(),
-                run.id.clone(),
-                DomainEventPayload::JobRunStarted(JobRunStartedEventData {
-                    run_id: run.id.clone(),
-                    job_key: run.job_key.as_str().to_string(),
-                    operation_type: run.operation_type.clone(),
-                    trigger_source: run.trigger_source.as_str().to_string(),
-                }),
-            ))
-            .await;
+        );
+        if let Some(hooks) = cancel_hooks {
+            registration = registration.cancel_hooks(hooks);
+        }
+        let handle = self.register_job_run(registration).await?;
+        let run = handle.record().clone();
+        // The operation's durable state ends this run, through the close
+        // functions below, including after a restart.
+        handle.release();
         Ok(run)
     }
 
@@ -1715,8 +1742,8 @@ impl AppUseCase {
             run.progress_json = serde_json::to_string(&serde_json::json!({
                 "status": status.as_str(),
                 "phase": "completed",
-                "titlesTotal": counters.map(|counters| counters.titles_total).unwrap_or_default(),
-                "titlesProcessed": counters.map(|counters| counters.titles_processed).unwrap_or_default(),
+                "titlesTotal": counters.map_or_default(|counters| counters.titles_total),
+                "titlesProcessed": counters.map_or_default(|counters| counters.titles_processed),
             }))
             .ok();
         }
@@ -2351,8 +2378,7 @@ impl AppUseCase {
             let media_files = media_files_by_title.entry(title.id.clone()).or_default();
             let library_name = libraries
                 .get(&title.library_id)
-                .map(|library| library.name.clone())
-                .unwrap_or_default();
+                .map_or_default(|library| library.name.clone());
             let owner = owners.get(&title.id).cloned();
 
             let mut fact = TitleClassificationFacts::new(
@@ -2923,7 +2949,7 @@ impl AppUseCase {
                         title.name
                     )));
                 };
-                if relative.as_os_str().is_empty()
+                if relative.is_empty()
                     || relative
                         .components()
                         .any(|component| !matches!(component, std::path::Component::Normal(_)))
@@ -3581,14 +3607,6 @@ pub(super) async fn collect_source_files(
     Ok((files, directories))
 }
 
-async fn sampled_proof_of(path: &Path) -> Option<scryer_domain::ImportContentProof> {
-    let path = path.to_path_buf();
-    tokio::task::spawn_blocking(move || crate::fs_integrity::import_content_proof(&path))
-        .await
-        .ok()?
-        .ok()
-}
-
 /// What already sits in the destination folder, for the collision planner
 /// (FR-072–075). An absent folder simply has nothing in it. Entries carry
 /// their size only; a sampled proof is read afterwards for the names that
@@ -3635,18 +3653,22 @@ pub(super) async fn read_destination_entries(
 
 /// The preview's quick check for every source file that collides by name
 /// with a destination entry (FR-072–FR-075): a `stat` on both sides, then the
-/// sampled head/tail proof of each when the sizes agree. Nothing is read end to
-/// end — a preview is an interactive screen, and identity is the transfer's
-/// call, proven in full while both copies still exist (FR-073, C4).
+/// disk service's quick check of the pair when the sizes agree. Nothing is
+/// read end to end — a preview is an interactive screen, and identity is the
+/// transfer's call, proven at the operator's depth while both copies still
+/// exist (FR-073, C4).
 ///
 /// For each colliding pair:
 ///
 /// - the same regular file on both sides (a case-only rename, a hardlink),
-///   proven by file numbers, is left unsampled, so it can never read as its
-///   own duplicate; a pair they cannot tell apart is sampled;
-/// - different sizes need no sample: the planner rules the pair out on size;
-/// - equal sizes get a sampled proof on each side; a side that cannot be read
-///   stays `None`, which the planner reports rather than guessing.
+///   proven by file numbers, is left unchecked, so it can never read as its
+///   own duplicate; a pair they cannot tell apart is checked;
+/// - different sizes need no check: the planner rules the pair out on size;
+/// - equal sizes get the disk service's check, its answer carried to the
+///   planner as one marker per side: the destination's own, which a source
+///   the check found the same takes too, and a marker of the source's own
+///   otherwise. A pair the check could not settle leaves the source `None`,
+///   which the planner reports rather than guessing.
 #[allow(clippy::disallowed_methods)] // disk-guard: raw dev/ino same-file check
 pub(crate) async fn quick_check_name_collisions(
     files: &mut [SourceFile],
@@ -3661,10 +3683,7 @@ pub(crate) async fn quick_check_name_collisions(
             .entry(case_rule.fold(&entry.name).into_owned())
             .or_insert(index);
     }
-    // A destination entry is sampled once, on its first collision: a second
-    // source file folding to the same name reuses the proof.
-    let mut sampled_destinations = std::collections::BTreeSet::new();
-    for file in files.iter_mut() {
+    for (position, file) in files.iter_mut().enumerate() {
         let name = file
             .relative_path
             .as_ref()
@@ -3685,46 +3704,60 @@ pub(crate) async fn quick_check_name_collisions(
         };
         let destination = stored_path_to_path_buf(stored_destination);
         file.sampled_proof = None;
-        let (Ok(source_metadata), Ok(destination_metadata)) = (
-            tokio::fs::symlink_metadata(&file.path).await,
-            tokio::fs::symlink_metadata(&destination).await,
+        // The disk service's read of each name, links not followed: one
+        // probe per name, as the std reads it replaces.
+        let (Ok(source_read), Ok(destination_read)) = (
+            Disk::process().fingerprint(&file.path).await,
+            Disk::process().fingerprint(&destination).await,
         ) else {
             continue;
         };
-        // One file earns no sampled proof: two names for one file are never
-        // a duplicate. A pair the file numbers cannot tell apart, or whose
-        // names the disk service could not read, is sampled like two files:
-        // a side that does not read stays `None` for the planner to report,
+        // One file earns no check: two names for one file are never a
+        // duplicate. A pair the file numbers cannot tell apart, or whose
+        // names the disk service could not read, is checked like two files:
+        // a pair the check cannot settle stays `None` for the planner to report,
         // and the transfer proves the pair in full, one entry refused. A
-        // sample never removes anything: a source beside an existing
+        // check here never removes anything: a source beside an existing
         // destination is dropped only as `Identical`, which only
         // `compare_existing` sets, and that refuses a pair the reads cannot
         // tell apart unless both names are listed in one folder.
-        let sameness = match (
-            super::execution::mark_beside(&file.path, &source_metadata).await,
-            super::execution::mark_beside(&destination, &destination_metadata).await,
-        ) {
-            (Ok(source_read), Ok(destination_read)) => {
-                super::execution::regular_file_sameness(&source_read, &destination_read)
-            }
-            _ => crate::disk::Sameness::CannotTell,
+        if super::execution::regular_file_sameness(&source_read, &destination_read)
+            == crate::disk::Sameness::Same
+        {
+            continue;
+        }
+        // The planner compares the sizes it is handed; a fresh read keeps
+        // the destination's honest, and rules the pair out before any read
+        // of content.
+        let (Some(source_len), Some(destination_len)) = (source_read.len(), destination_read.len())
+        else {
+            continue;
         };
-        if sameness == crate::disk::Sameness::Same {
+        existing.content.size_bytes = destination_len;
+        if source_len != destination_len {
             continue;
         }
-        // The planner compares the sizes it is handed; a fresh `stat` keeps
-        // the destination's honest, and rules the pair out before any read.
-        existing.content.size_bytes = destination_metadata.len();
-        if source_metadata.len() != destination_metadata.len() {
-            continue;
-        }
-        file.sampled_proof = sampled_proof_of(&file.path)
+        let destination_marker = format!("destination-{index}");
+        match Disk::process()
+            .check(
+                crate::disk::CheckSide::new(file.path.as_path()),
+                crate::disk::CheckSide::new(destination.as_path()),
+                crate::disk::Depth::Quick,
+            )
             .await
-            .map(|proof| proof.sample_blake3);
-        if sampled_destinations.insert(index) {
-            existing.content.sampled_proof = sampled_proof_of(&destination)
-                .await
-                .map(|proof| proof.sample_blake3);
+        {
+            crate::disk::Check::Same => {
+                file.sampled_proof = Some(destination_marker.clone());
+                existing.content.sampled_proof = Some(destination_marker);
+            }
+            crate::disk::Check::Differs => {
+                file.sampled_proof = Some(format!("source-{position}"));
+                existing
+                    .content
+                    .sampled_proof
+                    .get_or_insert(destination_marker);
+            }
+            crate::disk::Check::Changed | crate::disk::Check::Unread(_) => {}
         }
     }
 }
@@ -4057,4 +4090,20 @@ pub fn is_catalog_only(plan: &LocationPlan) -> bool {
 /// stamp (FR-043).
 pub fn verification_depth(plan: &LocationPlan) -> VerificationDepth {
     plan.verification.depth
+}
+
+/// Cancels a location operation for its run's `cancelJobRun`.
+struct LocationOperationCancel {
+    app: AppUseCase,
+    operation_id: String,
+}
+
+#[async_trait::async_trait]
+impl crate::JobRunControlHooks for LocationOperationCancel {
+    async fn cancel(&self) -> AppResult<()> {
+        self.app
+            .cancel_location_operation_unchecked(&self.operation_id)
+            .await
+            .map(|_| ())
+    }
 }

@@ -1,4 +1,5 @@
 import * as React from "react";
+import { Panel } from "@/components/common/panel";
 import { useFacets } from "@/lib/facets/use-facets";
 import {
   CircleAlert,
@@ -76,13 +77,6 @@ const SUBTITLE_FACETS = [
   { value: "ANIME", labelKey: "label.anime" },
 ] as const;
 
-const PROVIDER_PANEL_CLASS =
-  "overflow-hidden rounded-[14px] border border-[var(--scry-border)] bg-[var(--scry-surf)] shadow-[0_10px_24px_rgba(0,0,0,0.16)]";
-const PROVIDER_PANEL_HEADER_CLASS =
-  "border-b border-[var(--scry-border3)] bg-[linear-gradient(180deg,rgba(255,255,255,0.035),rgba(255,255,255,0))] px-4 py-3";
-const PROVIDER_PANEL_TITLE_CLASS =
-  "text-[15px] font-semibold text-[var(--scry-ink2)]";
-const PROVIDER_PANEL_BODY_CLASS = "p-4 sm:p-5";
 const PROVIDER_MUTED_TEXT_CLASS = "text-[var(--scry-muted3)]";
 const PROVIDER_TABLE_HEADER_CELL_CLASS =
   "text-center font-semibold text-[var(--scry-muted3)]";
@@ -512,15 +506,27 @@ export function SettingsSubtitleProvidersSection({
 
   return (
     <div id="settings-subtitle-providers-section" className="space-y-4">
-      <section className={PROVIDER_PANEL_CLASS}>
-        <div className={PROVIDER_PANEL_HEADER_CLASS}>
-          <h2
-            className={`flex items-center gap-2 ${PROVIDER_PANEL_TITLE_CLASS}`}
-          >
+      <Panel
+        actions={
+          !isEditorOpen || isEditing ? (
+            <AddNewButton
+              id="settings-subtitle-provider-create"
+              size="header"
+              icon={Plus}
+              label={t("settings.subtitleProviderCreateNew")}
+              onClick={startCreateProvider}
+              disabled={mutatingProviderId !== null}
+            />
+          ) : null
+        }
+        title={
+          <>
             <PlugZap className="h-4 w-4" />
             {t("settings.existingSubtitleProviders")}
-          </h2>
-        </div>
+          </>
+        }
+        flush
+      >
         <div className="overflow-hidden">
           <Table overflow="clip" layout="fixed" density="dense">
             <TableHeader>
@@ -657,27 +663,22 @@ export function SettingsSubtitleProvidersSection({
             </TableBody>
           </Table>
         </div>
-      </section>
+      </Panel>
 
       {isEditorOpen ? (
         <>
-          <form
-            id="settings-subtitle-provider-form"
-            className={PROVIDER_PANEL_CLASS}
-            onSubmit={submitProvider}
-          >
-            <div
-              className={`${PROVIDER_PANEL_HEADER_CLASS} flex items-center justify-between gap-3`}
-            >
-              <h2 className={PROVIDER_PANEL_TITLE_CLASS}>
-                {isEditing
+          <form id="settings-subtitle-provider-form" onSubmit={submitProvider}>
+            <Panel
+              title={
+                isEditing
                   ? t("settings.subtitleProviderEdit")
-                  : t("settings.subtitleProviderCreate")}
-              </h2>
-              {mutatingProviderId ? <LoadingMark className="h-4 w-4" /> : null}
-            </div>
-
-            <div className={`${PROVIDER_PANEL_BODY_CLASS} space-y-4`}>
+                  : t("settings.subtitleProviderCreate")
+              }
+              actions={
+                mutatingProviderId ? <LoadingMark className="h-4 w-4" /> : null
+              }
+              bodyClassName="space-y-4"
+            >
               <div className="grid gap-4 md:grid-cols-2">
                 <label>
                   <Label className="mb-2 block text-[var(--scry-ink2)]">
@@ -855,30 +856,10 @@ export function SettingsSubtitleProvidersSection({
                   {t("label.cancel")}
                 </Button>
               </div>
-            </div>
+            </Panel>
           </form>
-          {isEditing ? (
-            <div className="flex justify-center">
-              <AddNewButton
-                id="settings-subtitle-provider-create-new"
-                icon={Plus}
-                label={t("settings.subtitleProviderCreateNew")}
-                onClick={startCreateProvider}
-                disabled={mutatingProviderId !== null}
-              />
-            </div>
-          ) : null}
         </>
-      ) : (
-        <div className="flex justify-center">
-          <AddNewButton
-            id="settings-subtitle-provider-create"
-            icon={Plus}
-            label={t("settings.subtitleProviderCreateNew")}
-            onClick={startCreateProvider}
-          />
-        </div>
-      )}
+      ) : null}
     </div>
   );
 }

@@ -167,6 +167,7 @@ pub struct GeneralSettings {
     pub disabled_facets: Vec<MediaFacet>,
     pub personalized_discovery_enabled: bool,
     pub srrdb_filename_recovery_enabled: bool,
+    pub thediscdb_lookup_enabled: bool,
     pub keep_history_forever: bool,
     pub history_retention_days: i32,
     pub image_cache_max_size_mb: i32,
@@ -175,6 +176,9 @@ pub struct GeneralSettings {
     pub image_cache_max_size_env_override_active: bool,
     pub plugin_http_ca_bundle_pem: String,
     pub plugin_http_trusted_certificates: Vec<GeneralSettingsTrustedCertificate>,
+    /// Instance-wide metadata language (ISO 639-3) that discovery and
+    /// hydration fetch in. Changed only through metadata rehydration.
+    pub metadata_language: String,
 }
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GeneralSettingsTrustedCertificate {
@@ -203,6 +207,7 @@ pub struct UpdateGeneralSettings {
     pub disabled_facets: Option<Vec<MediaFacet>>,
     pub personalized_discovery_enabled: Option<bool>,
     pub srrdb_filename_recovery_enabled: Option<bool>,
+    pub thediscdb_lookup_enabled: Option<bool>,
     pub keep_history_forever: Option<bool>,
     pub history_retention_days: Option<i32>,
     pub image_cache_max_size_mb: Option<i32>,
@@ -273,6 +278,8 @@ pub struct InstanceFeatures {
     pub experimental_features_enabled: bool,
     pub personalized_discovery_enabled: bool,
     pub disabled_facets: Vec<MediaFacet>,
+    /// The host turned transcoding off with `SCRYER_DISABLE_TRANSCODING`.
+    pub transcoding_disabled_by_environment: bool,
 }
 
 const FACET_ORDER: [MediaFacet; 3] = [MediaFacet::Movie, MediaFacet::Series, MediaFacet::Anime];
@@ -289,6 +296,14 @@ fn normalize_disabled_facets(facets: &[MediaFacet]) -> Vec<MediaFacet> {
 /// The stored disabled facets. Unknown names are dropped, and a list that
 /// would turn off every facet reads as none, so a bad row never stops the
 /// whole instance.
+/// Whether a facet whose libraries can keep episode masters (series or
+/// anime) goes from turned off to on.
+fn episode_facet_turned_on(before: &[MediaFacet], after: &[MediaFacet]) -> bool {
+    before
+        .iter()
+        .any(|facet| matches!(facet, MediaFacet::Series | MediaFacet::Anime) && !after.contains(facet))
+}
+
 fn disabled_facets_from_stored(stored: &[String]) -> Vec<MediaFacet> {
     let facets = normalize_disabled_facets(
         &stored
@@ -369,18 +384,27 @@ impl AppUseCase {
             .unwrap_or(false))
     }
 
+    /// Instance-wide opt in for asking TheDiscDB which title of a Blu-ray is
+    /// the film. This is the single place the default lives.
+    pub async fn thediscdb_lookup_enabled(&self) -> AppResult<bool> {
+        Ok(self
+            .read_setting_bool_value(THEDISCDB_LOOKUP_ENABLED_KEY, None)
+            .await?
+            .unwrap_or(false))
+    }
+
     /// Read effective feature visibility for an authenticated actor. Public
     /// switches are shared; administrator-only surfaces also require permission.
     pub async fn instance_features(&self, actor: &User) -> AppResult<InstanceFeatures> {
         Ok(InstanceFeatures {
             api_explorer_enabled: actor
                 .authorization
-                .app
-                .contains(scryer_domain::AppPermissionMask::MANAGE_SYSTEM_SETTINGS)
+                .has_app_permission(scryer_domain::AppPermission::ManageSystemSettings)
                 && self.api_explorer_enabled().await?,
             experimental_features_enabled: self.experimental_features_enabled().await?,
             personalized_discovery_enabled: self.personalized_discovery_enabled().await?,
             disabled_facets: self.disabled_facets().await?,
+            transcoding_disabled_by_environment: self.transcoding_disabled_by_environment(),
         })
     }
 }
@@ -392,6 +416,7 @@ impl AppUseCase {
         let disabled_facets = self.disabled_facets().await?;
         let personalized_discovery_enabled = self.personalized_discovery_enabled().await?;
         let srrdb_filename_recovery_enabled = self.srrdb_filename_recovery_enabled().await?;
+        let thediscdb_lookup_enabled = self.thediscdb_lookup_enabled().await?;
         let keep_history_forever = self
             .read_setting_bool_value(HISTORY_KEEP_FOREVER_KEY, None)
             .await?
@@ -438,6 +463,7 @@ impl AppUseCase {
             disabled_facets,
             personalized_discovery_enabled,
             srrdb_filename_recovery_enabled,
+            thediscdb_lookup_enabled,
             keep_history_forever,
             history_retention_days,
             image_cache_max_size_mb,
@@ -446,6 +472,7 @@ impl AppUseCase {
             image_cache_max_size_env_override_active,
             plugin_http_ca_bundle_pem,
             plugin_http_trusted_certificates,
+            metadata_language: self.metadata_language().await,
         })
     }
 }
@@ -598,6 +625,9 @@ impl AppUseCase {
         let srrdb_filename_recovery_enabled = input
             .srrdb_filename_recovery_enabled
             .unwrap_or(current.srrdb_filename_recovery_enabled);
+        let thediscdb_lookup_enabled = input
+            .thediscdb_lookup_enabled
+            .unwrap_or(current.thediscdb_lookup_enabled);
         let keep_history_forever = input
             .keep_history_forever
             .unwrap_or(current.keep_history_forever);
@@ -664,6 +694,26 @@ impl AppUseCase {
             // A facet turned back on has work waiting; the walk and title
             // hydration pick it up on their next pass.
             self.runtime.catalog.title_hydration_wake.notify_one();
+            if episode_facet_turned_on(&current.disabled_facets, facets) {
+                // Its episodes were left out of every master request while
+                // it was off.
+                if let Some(overlays) = self.poster_overlays() {
+                    overlays.request_episode_masters(crate::overlays::EpisodeMasterScope::All);
+                }
+            }
+            if facets
+                .iter()
+                .any(|facet| !current.disabled_facets.contains(facet))
+            {
+                // A facet turned off has its queued transcodes cancelled at
+                // the dispatcher's next pass.
+                self.transcode_queue().ring();
+                // Its titles get their originals back on media servers and
+                // lose any countdown Scryer drew, in a library-wide pass.
+                if let Some(overlays) = self.poster_overlays() {
+                    overlays.request_pass();
+                }
+            }
         }
         if input.personalized_discovery_enabled.is_some() {
             self.upsert_system_setting_json(
@@ -682,6 +732,15 @@ impl AppUseCase {
             )
             .await?;
             changed_keys.push(SRRDB_FILENAME_RECOVERY_ENABLED_KEY.to_string());
+        }
+        if input.thediscdb_lookup_enabled.is_some() {
+            self.upsert_system_setting_json(
+                THEDISCDB_LOOKUP_ENABLED_KEY,
+                &thediscdb_lookup_enabled,
+                Some(actor.id.clone()),
+            )
+            .await?;
+            changed_keys.push(THEDISCDB_LOOKUP_ENABLED_KEY.to_string());
         }
         if input.keep_history_forever.is_some() {
             self.upsert_system_setting_json(
@@ -744,6 +803,7 @@ impl AppUseCase {
             disabled_facets,
             personalized_discovery_enabled,
             srrdb_filename_recovery_enabled,
+            thediscdb_lookup_enabled,
             keep_history_forever,
             history_retention_days,
             image_cache_max_size_mb,
@@ -752,6 +812,7 @@ impl AppUseCase {
             image_cache_max_size_env_override_active,
             plugin_http_ca_bundle_pem,
             plugin_http_trusted_certificates,
+            metadata_language: self.metadata_language().await,
         })
     }
 }
@@ -952,6 +1013,17 @@ mod tests {
             disabled_facets_from_stored(&["movie".into(), "series".into(), "anime".into()])
                 .is_empty()
         );
+    }
+
+    #[test]
+    fn only_a_series_or_anime_facet_turning_on_asks_for_masters() {
+        use MediaFacet::{Anime, Movie, Series};
+        assert!(episode_facet_turned_on(&[Anime], &[]));
+        assert!(episode_facet_turned_on(&[Series, Movie], &[Movie]));
+        // Turning one off, or a movie facet on, asks for nothing.
+        assert!(!episode_facet_turned_on(&[], &[Anime]));
+        assert!(!episode_facet_turned_on(&[Movie], &[]));
+        assert!(!episode_facet_turned_on(&[Anime], &[Anime]));
     }
 
     #[test]

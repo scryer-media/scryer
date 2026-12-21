@@ -850,6 +850,7 @@ fn normalize_url_path(path: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::assert_matches;
     use std::sync::OnceLock;
 
     use scryer_application::PluginDescriptorLoader;
@@ -1008,10 +1009,7 @@ mod tests {
         let config = serde_json::json!({"base_url": alias.url}).to_string();
         let error = resolve_newznab_profile(indexer, &indexer.provider_type, Some(&config))
             .expect_err("known invalid endpoint");
-        assert!(matches!(
-            error,
-            NewznabProfileError::InvalidKnownEndpoint { .. }
-        ));
+        assert_matches!(error, NewznabProfileError::InvalidKnownEndpoint { .. });
         assert!(
             error
                 .to_string()

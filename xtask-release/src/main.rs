@@ -76,7 +76,7 @@ const SIGSTORE_TRUST_ROOT_FILENAME: &str = "sigstore-trusted-root.json";
 const SIGSTORE_TRUST_ROOT_PROVENANCE_FILENAME: &str = "sigstore-trusted-root.provenance.json";
 const SIGSTORE_TRUST_ROOT_SOURCE: &str = "https://tuf-repo-cdn.sigstore.dev";
 const SIGSTORE_TRUST_ROOT_TARGET: &str = "trusted_root.json";
-const SIGSTORE_TRUST_ROOT_TIMEOUT: Duration = Duration::from_secs(120);
+const SIGSTORE_TRUST_ROOT_TIMEOUT: Duration = Duration::from_mins(2);
 const OFFICIAL_PLUGIN_REPO: &str = "scryer-media/scryer-plugins";
 const OFFICIAL_PLUGIN_V3_RELEASE_WORKFLOW: &str = ".github/workflows/release-plugin-v3.yml";
 const RELEASE_LOCAL_PATH_TOKENS: &[&str] = &["~/", "/Users/", "/home/", "C:\\Users\\", "C:/Users/"];
@@ -733,10 +733,7 @@ fn release_hygiene_violations(ctx: &TaskContext) -> Result<Vec<String>> {
             continue;
         }
 
-        let relative = path
-            .strip_prefix(&ctx.repo_root)
-            .unwrap_or(path.as_path())
-            .to_path_buf();
+        let relative = path.trim_prefix(&ctx.repo_root).to_path_buf();
         let content = String::from_utf8_lossy(&bytes);
         violations.extend(scan_release_hygiene_content(&relative, &content));
     }
@@ -1334,7 +1331,7 @@ fn run_ci_upgrade_manifest(ctx: &TaskContext, args: UpgradeManifestArgs) -> Resu
         }
     };
 
-    if let Some(parent) = output.parent().filter(|path| !path.as_os_str().is_empty()) {
+    if let Some(parent) = output.parent().filter(|path| !path.is_empty()) {
         fs::create_dir_all(parent)
             .with_context(|| format!("failed to create {}", parent.display()))?;
     }
@@ -1527,7 +1524,7 @@ fn sort_and_validate_archive_members(
 ) -> Result<()> {
     members.sort_by(|left, right| left.path.cmp(&right.path));
     if let Some(duplicate) = members
-        .windows(2)
+        .array_windows::<2>()
         .find(|pair| pair[0].path == pair[1].path)
         .map(|pair| &pair[0].path)
     {
@@ -1557,6 +1554,8 @@ fn upgrade_platform_name(platform: UpgradePlatform) -> &'static str {
 fn upgrade_architecture_name(architecture: UpgradeArchitecture) -> &'static str {
     match architecture {
         UpgradeArchitecture::Arm64 => "arm64",
+        UpgradeArchitecture::Armv7 => "armv7",
+        UpgradeArchitecture::I686 => "i686",
         UpgradeArchitecture::X86_64 => "x86_64",
     }
 }
@@ -1948,8 +1947,7 @@ fn builtin_cache_complete(cache_dir: &Path, builtins: &[PathBuf]) -> bool {
         && builtins.iter().all(|built_wasm| {
             built_wasm
                 .file_name()
-                .map(|file_name| cache_dir.join(file_name).is_file())
-                .unwrap_or(false)
+                .map_or_default(|file_name| cache_dir.join(file_name).is_file())
         })
 }
 
@@ -1976,8 +1974,7 @@ fn builtin_cache_matches_catalog_wasm_blake3(
             fs::read(cache_dir.join(&file_name))
                 .ok()
                 .and_then(|bytes| zstd::decode_all(bytes.as_slice()).ok())
-                .map(|wasm_bytes| blake3_hex(&wasm_bytes).eq_ignore_ascii_case(expected))
-                .unwrap_or(false)
+                .map_or_default(|wasm_bytes| blake3_hex(&wasm_bytes).eq_ignore_ascii_case(expected))
         })
 }
 
@@ -2316,10 +2313,7 @@ fn refresh_release_cargo_lockfile(ctx: &TaskContext) -> Result<()> {
         let cargo_dir = cargo_lock
             .parent()
             .context("tracked Cargo.lock did not have a parent directory")?;
-        let display_path = cargo_lock
-            .strip_prefix(&ctx.repo_root)
-            .unwrap_or(&cargo_lock)
-            .display();
+        let display_path = cargo_lock.trim_prefix(&ctx.repo_root).display();
         step(format!(
             "Re-locking bumped workspace packages in {display_path}"
         ));
@@ -3572,6 +3566,14 @@ fn run_clippy_windows(ctx: &TaskContext) -> Result<()> {
     add_ci_clippy_package_args(&mut command);
     command.args(["--exclude", WINDOWS_CLIPPY_EXCLUDED_PACKAGE]);
     command.args(&unoptimized);
+    // re_rav1d's build script picks nasm's debug format by the host, not the
+    // target, so a debug build cross-compiled for Windows asks nasm for DWARF
+    // in win64 objects, which it refuses. Without debug assertions it adds no
+    // debug format.
+    command.args([
+        "--config",
+        "profile.dev.package.re_rav1d.debug-assertions=false",
+    ]);
     command.args(["--", "-D", "warnings"]);
     // Clippy never links, so regorus's Spectre library lookup only needs a real directory.
     command.env(
@@ -4448,10 +4450,7 @@ fn run_scryer_rust_audit(ctx: &TaskContext, prefix: &'static str) -> Result<()> 
         ignores.join(" ")
     ));
     for cargo_lock in &cargo_lockfiles {
-        let display_path = cargo_lock
-            .strip_prefix(&ctx.repo_root)
-            .unwrap_or(cargo_lock)
-            .display();
+        let display_path = cargo_lock.trim_prefix(&ctx.repo_root).display();
         prefixed_step(prefix, format!("Running cargo audit ({display_path})"));
         let mut audit = ctx.release_command_in("cargo", &ctx.repo_root);
         audit.args(["audit", "--file"]);
