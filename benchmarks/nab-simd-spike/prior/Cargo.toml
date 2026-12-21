@@ -1,0 +1,25 @@
+[package]
+name="nab-runtime"
+version="0.1.0"
+edition="2024"
+[dependencies]
+wasmtime = { version = "=51.0.2", default-features = false, features = ["runtime", "cranelift", "std", "component-model-async", "cache", "parallel-compilation"] }
+wasmtime-wasi = { version = "=51.0.2", default-features = false, features = ["p2"] }
+futures="0.3"
+scryer-plugin-sdk="=3.20.0"
+scryer-plugin-pdk="=0.8.0"
+newznab-common={path="indexers/newznab-common"}
+serde_json="1"
+serde={version="1",features=["derive"]}
+host-sdk={package="scryer-plugin-sdk",path="host/crates/scryer-plugin-sdk"}
+
+[features]
+alloc-count = []
+
+[[bin]]
+name="audit"
+path="src/audit.rs"
+
+[[bin]]
+name="paired"
+path="src/paired.rs"

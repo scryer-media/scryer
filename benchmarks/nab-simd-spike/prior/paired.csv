@@ -1,0 +1,7 @@
+provider,operation,results,native_ms,prefilter_ms,tuned_quick_ms,scalar_ms,neon_ms,prefilter_pct_saved,neon_vs_scalar_pct_saved,neon_wins_per_100
+newznab,search,100,0.9118,0.7136,0.4404,0.3346,0.3015,21.61,10.0,99
+newznab,rss,100,0.8088,0.7074,0.4456,0.3381,0.3049,12.4,9.7,99
+newznab,rss,1000,8.2255,7.2201,4.5974,3.5173,3.1846,12.25,9.48,100
+torznab,search,100,1.0104,0.8104,0.5204,0.4105,0.3733,19.76,8.96,99
+torznab,rss,100,0.9026,0.8039,0.5158,0.412,0.3756,10.89,8.87,99
+torznab,rss,1000,9.1536,8.177,5.3125,4.2481,3.8544,10.76,9.24,100

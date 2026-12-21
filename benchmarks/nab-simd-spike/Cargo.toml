@@ -1,0 +1,31 @@
+[package]
+name = "nab-simd-spike"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+# Standalone: not a member of the Scryer workspace.
+[workspace]
+
+[features]
+count = []
+
+[dependencies]
+quick-xml = "=0.42.0"
+memchr = "2"
+simdxml = "=0.2.1"
+roxmltree = "0.21"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+simd-json = "=0.19.0"
+sonic-rs = "=0.5.12"
+libc = "0.2"
+
+[profile.release]
+debug = 1
+codegen-units = 1
+lto = "fat"
+
+[[bin]]
+name = "spike"
+path = "src/main.rs"
