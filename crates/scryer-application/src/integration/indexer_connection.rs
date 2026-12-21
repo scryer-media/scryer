@@ -1054,7 +1054,7 @@ async fn observed_preflight_test_flight_url(
     tally.note_response(&crate::CapturedIndexerHttpResponse {
         status: response.status().as_u16(),
         headers: Vec::new(),
-        body: Vec::new(),
+        body: bytes::Bytes::new(),
     });
 
     Ok(())

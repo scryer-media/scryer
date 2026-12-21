@@ -34,6 +34,7 @@ use serde::{Deserialize, Serialize};
 use unicode_normalization::{UnicodeNormalization, char::is_combining_mark};
 use url::Url;
 
+mod body;
 #[cfg(test)]
 mod cancellation_tests;
 mod codec;
@@ -43,7 +44,10 @@ mod feed;
 mod gates;
 pub mod providers;
 mod redact;
+#[cfg(test)]
+mod test_alloc;
 
+pub use body::{FeedBody, SharedHttpResponse};
 pub use context::{InvalidProviderProfile, LogLevel, NabContext, TransportError};
 pub use error::{NabError, NabErrorCode, StateError};
 pub use gates::{
@@ -54,7 +58,7 @@ use error::plugin_error;
 use error::{NabError as Error, NabErrorCode as Code};
 use feed::{
     ApiLimits, FeedFailure, FeedFormat, FeedOptions, FeedPage, ParsedFeed, ProviderError,
-    parse_feed, provider_error_of,
+    ReadCancelled, StopWhen, parse_feed, parse_feed_probed, provider_error_of,
 };
 
 /// Emit one diagnostic through the operation's context.
@@ -736,18 +740,47 @@ fn feed_options<C: NabContext>(
 }
 
 /// Read one search page's body once and decide it.
-fn read_search_page<C: NabContext>(
+async fn read_search_page<C: NabContext>(
     ctx: &C,
-    body: &str,
+    body: FeedBody,
     status: u16,
     options: FeedOptions<'_>,
-) -> Result<FeedPage, PageFault> {
-    decide_search_page(status, read_feed(ctx, body, options))
+) -> Result<Result<FeedPage, PageFault>, Error> {
+    Ok(decide_search_page(
+        status,
+        read_feed(ctx, body, options).await?,
+    ))
 }
 
-/// Read one response body once, letting the context observe the read.
-fn read_feed<C: NabContext>(ctx: &C, body: &str, options: FeedOptions<'_>) -> ParsedFeed {
-    ctx.observe_feed_read(body.len(), || parse_feed(body, options))
+/// Read one response body once, through the context: it may run the read
+/// off the caller's task, and a read it stops partway is
+/// [`Error::Cancelled`]. The body is moved in and released with the read.
+async fn read_feed<C: NabContext>(
+    ctx: &C,
+    body: FeedBody,
+    options: FeedOptions<'_>,
+) -> Result<ParsedFeed, Error> {
+    let FeedOptions {
+        limit,
+        extract,
+        profile,
+        keep_overflow,
+    } = options;
+    // The profile travels with the read from the context; a caller that
+    // read without one still does.
+    let with_profile = profile.is_some();
+    ctx.read_feed_body(body, move |body, profile, cancelled| {
+        let options = FeedOptions {
+            limit,
+            extract,
+            profile: profile.filter(|_| with_profile),
+            keep_overflow,
+        };
+        parse_feed_probed(body, options, &StopWhen(cancelled))
+    })
+    .await
+    .ok_or(Error::Cancelled)?
+    .map_err(|ReadCancelled| Error::Cancelled)
 }
 
 /// Decide a search page that was already read.
@@ -1366,13 +1399,8 @@ async fn raw_search_with_paging<C: NabContext>(
             }
         };
 
-        let page_result = read_search_page(
-            ctx,
-            &body,
-            status,
-            feed_options(ctx, page_limit, extract_fn),
-        );
-        drop(body);
+        let page_result =
+            read_search_page(ctx, body, status, feed_options(ctx, page_limit, extract_fn)).await?;
         let (page_results, limits, page_count) = match page_result {
             Ok(page) => (page.results, page.limits, page.item_count),
             Err(PageFault::Provider(error)) => {
@@ -1647,8 +1675,8 @@ async fn execute_rss_search<C: NabContext>(
             };
 
             let page_result =
-                read_search_page(ctx, &body, status, feed_options(ctx, page_size, extract_fn));
-            drop(body);
+                read_search_page(ctx, body, status, feed_options(ctx, page_size, extract_fn))
+                    .await?;
             let (page_results, limits, page_count) = match page_result {
                 Ok(page) => (page.results, page.limits, page.item_count),
                 Err(PageFault::Provider(error)) => {
@@ -2679,7 +2707,7 @@ async fn execute_exact_anime_search<C: NabContext>(
             false,
         )
         .await?;
-        return Ok((status, read_feed(ctx, &body, options)));
+        return Ok((status, read_feed(ctx, body, options).await?));
     }
 
     let mut text_plan = plan_nab_search(caps, "tvsearch", NabSearchIds::default(), season, episode);
@@ -2727,8 +2755,7 @@ async fn execute_exact_anime_search<C: NabContext>(
             false,
         )
         .await?;
-        let parsed = read_feed(ctx, &body, options);
-        drop(body);
+        let parsed = read_feed(ctx, body, options).await?;
         if is_success_status(status) && !parsed.looks_empty {
             return Ok((status, parsed));
         }
@@ -2824,13 +2851,13 @@ async fn execute_tiered_search<C: NabContext>(
         let judge_whole_answer = search_type == "movie";
         let mut parsed = read_feed(
             ctx,
-            &body,
+            body,
             FeedOptions {
                 keep_overflow: judge_whole_answer,
                 ..options
             },
-        );
-        drop(body);
+        )
+        .await?;
         let falls_back = search_response_needs_fallback(status, &parsed)
             || (judge_whole_answer
                 && movie_response_has_only_conflicts(status, &parsed, requested_ids));
@@ -2871,8 +2898,7 @@ async fn execute_tiered_search<C: NabContext>(
             )
             .await?;
 
-            let parsed = read_feed(ctx, &body, options);
-            drop(body);
+            let parsed = read_feed(ctx, body, options).await?;
             if !search_response_needs_fallback(status, &parsed) {
                 return Ok((status, parsed));
             }
@@ -2995,7 +3021,7 @@ async fn execute_search<C: NabContext>(
     additional_params: &str,
     behavior: &NewznabHttpBehavior,
     exact_values: bool,
-) -> Result<(u16, String), Error> {
+) -> Result<(u16, FeedBody), Error> {
     let url = build_search_url_with_values(
         endpoint,
         search_type,
@@ -3038,13 +3064,8 @@ pub async fn polite_http_get<C: NabContext>(
     accept: &str,
     behavior: &NewznabHttpBehavior,
 ) -> Result<(u16, String), Error> {
-    polite_http_get_redacting(ctx, url, accept, behavior, &[]).await
-}
-
-/// A response body as text, without a copy when it is valid UTF-8.
-fn body_text(body: Vec<u8>) -> String {
-    String::from_utf8(body)
-        .unwrap_or_else(|error| String::from_utf8_lossy(error.as_bytes()).into_owned())
+    let (status, body) = polite_http_get_redacting(ctx, url, accept, behavior, &[]).await?;
+    Ok((status, body.into_string()))
 }
 
 /// [`polite_http_get`], additionally keeping `secrets` (the plugin's own
@@ -3055,7 +3076,7 @@ async fn polite_http_get_redacting<C: NabContext>(
     accept: &str,
     behavior: &NewznabHttpBehavior,
     secrets: &[&str],
-) -> Result<(u16, String), Error> {
+) -> Result<(u16, FeedBody), Error> {
     let logged_url = redact_url_for_log_with_secrets(url, secrets);
     let mut total_wait = Duration::ZERO;
     let mut attempt = 1usize;
@@ -3116,7 +3137,7 @@ async fn polite_http_get_redacting<C: NabContext>(
             ("User-Agent".to_string(), behavior.user_agent.clone()),
         ]);
         let resp = match ctx
-            .http(PluginHttpRequest {
+            .http_shared(PluginHttpRequest {
                 method: Some("GET".to_string()),
                 url: url.to_string(),
                 headers,
@@ -3141,7 +3162,7 @@ async fn polite_http_get_redacting<C: NabContext>(
 
         let status = resp.status;
         let headers = capture_known_headers(&resp);
-        let body = body_text(resp.body);
+        let body = FeedBody::from(resp.body);
 
         log!(
             ctx,
@@ -3438,7 +3459,7 @@ fn snapshot_for_budget(
     )
 }
 
-fn capture_known_headers(response: &PluginHttpResponse) -> HashMap<String, String> {
+fn capture_known_headers(response: &SharedHttpResponse) -> HashMap<String, String> {
     let mut headers = HashMap::new();
     for name in [
         "date",
@@ -3507,31 +3528,29 @@ fn redact_url_for_log_with_secrets(url: &str, secrets: &[&str]) -> String {
     }
     let is_secret = |value: &str| known_secrets.contains(&value);
 
-    let path_start =
-        base.find("://")
-            .map(|scheme_end| scheme_end + 3)
-            .and_then(|authority_start| {
-                base[authority_start..]
-                    .find('/')
-                    .map(|slash| authority_start + slash)
-            });
-    let mut redacted = match path_start {
-        Some(path_start) => {
-            let path = base[path_start..]
-                .split('/')
-                .map(|segment| {
-                    if !segment.is_empty() && is_secret(segment) {
-                        "REDACTED"
-                    } else {
-                        segment
-                    }
-                })
-                .collect::<Vec<_>>()
-                .join("/");
-            format!("{}{path}", &base[..path_start])
+    // Userinfo (`https://user:pass@host`) is a credential wherever it
+    // appears, so the authority goes through the crate's one userinfo rule.
+    let mut redacted = String::with_capacity(url.len());
+    match base.find("://").map(|scheme_end| scheme_end + 3) {
+        Some(authority_start) => {
+            let path_start = base[authority_start..]
+                .find('/')
+                .map_or(base.len(), |slash| authority_start + slash);
+            redacted.push_str(&base[..authority_start]);
+            redact::push_authority(&mut redacted, &base[authority_start..path_start]);
+            for (index, segment) in base[path_start..].split('/').enumerate() {
+                if index > 0 {
+                    redacted.push('/');
+                }
+                if !segment.is_empty() && is_secret(segment) {
+                    redacted.push_str("REDACTED");
+                } else {
+                    redacted.push_str(segment);
+                }
+            }
         }
-        None => base.to_string(),
-    };
+        None => redacted.push_str(base),
+    }
 
     if let Some(query) = query {
         let redacted_query = query
@@ -4604,11 +4623,12 @@ async fn fetch_capabilities<C: NabContext>(
         params.push(("apikey".to_string(), config.api_key.clone()));
     }
     let url = append_query_pairs(endpoint, &params);
-    let (status, body) = polite_http_get(
+    let (status, body) = polite_http_get_redacting(
         ctx,
         &url,
         "application/rss+xml, application/xml, text/xml",
         &config.http_behavior,
+        &[],
     )
     .await?;
     if !(200..300).contains(&status) {
@@ -6164,6 +6184,23 @@ mod tests {
         assert_eq!(
             redacted,
             "https://example.test/getnzb/REDACTED/abc.nzb?apikey=REDACTED&i=12&sig=REDACTED#frag"
+        );
+    }
+
+    #[test]
+    fn redact_url_for_log_strips_userinfo_from_the_base_url() {
+        assert_eq!(
+            redact_url_for_log("https://operator:hunter2@example.test/api?t=search&apikey=k1"),
+            "https://<redacted>@example.test/api?t=search&apikey=REDACTED"
+        );
+        // Userinfo with no path, and a user name alone, are credentials too.
+        assert_eq!(
+            redact_url_for_log("https://operator:hunter2@example.test"),
+            "https://<redacted>@example.test"
+        );
+        assert_eq!(
+            redact_url_for_log_with_secrets("http://operator@example.test:8080/feed", &[]),
+            "http://<redacted>@example.test:8080/feed"
         );
     }
 

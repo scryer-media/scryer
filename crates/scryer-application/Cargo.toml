@@ -42,6 +42,8 @@ scryer-matroska-join = { path = "../scryer-matroska-join" }
 scryer-plugin-sdk = { path = "../scryer-plugin-sdk" }
 # The one JSON and XML codec.
 scryer-codec = { path = "../scryer-codec" }
+# A captured indexer response body, shared with the reader of the same response.
+bytes = "1"
 # The worker link's reader of ffmpeg's listings, shared with the SSH hosts'
 # capability probe.
 scryer-transcode-command = { git = "https://github.com/scryer-media/scryer-transcode.git", rev = "c3fd34e97399c50139d7bfe1ffbf70d43eaaf7bb" }
@@ -123,7 +125,6 @@ scryer-disk = { path = "../scryer-disk", features = ["test-support"] }
 # Synthetic Matroska sources.
 scryer-matroska-join = { path = "../scryer-matroska-join", features = ["test-support"] }
 # Local HTTP/3 CONNECT fixture, using the same approved transport and crypto.
-bytes = "1"
 http = "1"
 quinn = { version = "0.11", default-features = false, features = ["runtime-tokio", "rustls-aws-lc-rs"] }
 rustls = { version = "0.23", default-features = false, features = ["std", "aws_lc_rs"] }

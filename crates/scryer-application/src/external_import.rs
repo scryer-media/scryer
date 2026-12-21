@@ -551,6 +551,110 @@ impl SourceBody {
     fn decode<'a, T: Deserialize<'a>>(&'a self) -> AppResult<T> {
         parse_source_json(&self.body, &self.display_url, self.max_body_bytes)
     }
+
+    /// Runs `read` over this body through [`read_source_body`].
+    async fn read<R: Send + 'static>(
+        self,
+        read: impl FnOnce(&Self) -> AppResult<R> + Send + 'static,
+    ) -> AppResult<R> {
+        let len = self.body.len();
+        read_source_body(self, len, read).await
+    }
+}
+
+/// Bodies at or under this size decode on the calling task; a larger one
+/// decodes on the blocking pool, so a long movie, series or rule list does
+/// not stall the runtime.
+const INLINE_SOURCE_DECODE_MAX_BYTES: usize = 512 * 1024;
+
+/// Runs `read` over `body` (`len` bytes): on the calling task when it is
+/// small, on the blocking pool when it is large. The body moves into the
+/// blocking task, never copied; what `read` decodes may borrow from it and
+/// only the owned result comes back.
+async fn read_source_body<B, R>(
+    body: B,
+    len: usize,
+    read: impl FnOnce(&B) -> AppResult<R> + Send + 'static,
+) -> AppResult<R>
+where
+    B: Send + 'static,
+    R: Send + 'static,
+{
+    if len <= INLINE_SOURCE_DECODE_MAX_BYTES {
+        return read(&body);
+    }
+    tokio::task::spawn_blocking(move || read(&body))
+        .await
+        .map_err(|error| {
+            AppError::Repository(format!("external source decode did not finish: {error}"))
+        })?
+}
+
+fn root_folders_from(body: &SourceBody) -> AppResult<Vec<ArrRootFolder>> {
+    let folders = body
+        .decode::<wire::Array<wire::OptionalObject<wire::RootFolder<'_>>>>()?
+        .into_items()
+        .ok_or_else(|| unexpected_source_response("rootfolder response was not an array"))?;
+    Ok(folders
+        .into_iter()
+        .filter_map(wire::OptionalObject::into_inner)
+        .filter_map(|item| {
+            let id = wire::i64_field(&item.id)?;
+            let path = item.path.as_ref()?.as_str()?.to_string();
+            if path.is_empty() {
+                return None;
+            }
+            Some(ArrRootFolder { id, path })
+        })
+        .collect())
+}
+
+/// One provider (download client or indexer) as the list endpoint names it.
+struct ListedProvider {
+    id: i64,
+    name: String,
+    implementation: String,
+    fields: ProviderSettings,
+}
+
+/// The providers of a download-client or indexer list that carry an id, a
+/// name and an implementation.
+fn providers_from(body: &SourceBody, not_array: &'static str) -> AppResult<Vec<ListedProvider>> {
+    let items = body
+        .decode::<wire::Array<wire::OptionalObject<wire::Provider<'_>>>>()?
+        .into_items()
+        .ok_or_else(|| unexpected_source_response(not_array))?;
+    Ok(items
+        .into_iter()
+        .filter_map(wire::OptionalObject::into_inner)
+        .filter_map(|item| {
+            let id = wire::i64_field(&item.id)?;
+            let name = item
+                .name
+                .as_ref()
+                .and_then(wire::Scalar::as_str)?
+                .to_string();
+            let implementation = item
+                .implementation
+                .as_ref()
+                .and_then(wire::Scalar::as_str)?
+                .to_string();
+            Some(ListedProvider {
+                id,
+                name,
+                implementation,
+                fields: flatten_arr_fields(item.fields),
+            })
+        })
+        .collect())
+}
+
+/// The fields of one provider read on its own, unmasked.
+fn provider_detail_fields_from(body: &SourceBody) -> AppResult<ProviderSettings> {
+    let detail = body.decode::<wire::OptionalObject<wire::ProviderFields<'_>>>()?;
+    Ok(flatten_arr_fields(
+        detail.into_inner().and_then(|detail| detail.fields),
+    ))
 }
 
 /// HTTP client for Sonarr/Radarr APIs pinned to supported product-major buckets.
@@ -632,22 +736,7 @@ impl ExternalArrClient {
     /// Fetch root folders (media library paths).
     pub async fn list_root_folders(&self) -> AppResult<Vec<ArrRootFolder>> {
         let body = self.api_body("rootfolder").await?;
-        let folders = body
-            .decode::<wire::Array<wire::OptionalObject<wire::RootFolder<'_>>>>()?
-            .into_items()
-            .ok_or_else(|| unexpected_source_response("rootfolder response was not an array"))?;
-        Ok(folders
-            .into_iter()
-            .filter_map(wire::OptionalObject::into_inner)
-            .filter_map(|item| {
-                let id = wire::i64_field(&item.id)?;
-                let path = item.path.as_ref()?.as_str()?.to_string();
-                if path.is_empty() {
-                    return None;
-                }
-                Some(ArrRootFolder { id, path })
-            })
-            .collect())
+        body.read(root_folders_from).await
     }
 
     /// Fetch download client configurations.
@@ -657,47 +746,25 @@ impl ExternalArrClient {
     /// list endpoint response.
     pub async fn list_download_clients(&self) -> AppResult<Vec<ArrDownloadClient>> {
         let body = self.api_body("downloadclient").await?;
-        let clients = body
-            .decode::<wire::Array<wire::OptionalObject<wire::Provider<'_>>>>()?
-            .into_items()
-            .ok_or_else(|| {
-                unexpected_source_response("downloadclient response was not an array")
-            })?;
+        let listed = body
+            .read(|body| providers_from(body, "downloadclient response was not an array"))
+            .await?;
 
-        let mut results = Vec::new();
-        for item in clients
-            .into_iter()
-            .filter_map(wire::OptionalObject::into_inner)
-        {
-            let Some(id) = wire::i64_field(&item.id) else {
-                continue;
-            };
-            let Some(name) = item.name.as_ref().and_then(wire::Scalar::as_str) else {
-                continue;
-            };
-            let Some(implementation) = item.implementation.as_ref().and_then(wire::Scalar::as_str)
-            else {
-                continue;
-            };
-            let (name, implementation) = (name.to_string(), implementation.to_string());
-
+        let mut results = Vec::with_capacity(listed.len());
+        for listed in listed {
             // Re-fetch individually to get unmasked sensitive fields.
-            let detail = self.api_body(&format!("downloadclient/{id}")).await;
-            let fields = match detail
-                .as_ref()
-                .map(|detail| detail.decode::<wire::OptionalObject<wire::ProviderFields<'_>>>())
+            let detail = match self
+                .api_body(&format!("downloadclient/{}", listed.id))
+                .await
             {
-                Ok(Ok(detail)) => {
-                    flatten_arr_fields(detail.into_inner().and_then(|detail| detail.fields))
-                }
-                Ok(Err(_)) | Err(_) => flatten_arr_fields(item.fields),
+                Ok(detail) => detail.read(provider_detail_fields_from).await.ok(),
+                Err(_) => None,
             };
-
             results.push(ArrDownloadClient {
-                id,
-                name,
-                implementation,
-                fields,
+                id: listed.id,
+                name: listed.name,
+                implementation: listed.implementation,
+                fields: detail.unwrap_or(listed.fields),
             });
         }
         Ok(results)
@@ -709,38 +776,18 @@ impl ExternalArrClient {
     /// unmasked sensitive fields (e.g. `apiKey`).
     pub async fn list_indexers(&self) -> AppResult<Vec<ArrIndexer>> {
         let body = self.api_body("indexer").await?;
-        let indexers = body
-            .decode::<wire::Array<wire::OptionalObject<wire::Provider<'_>>>>()?
-            .into_items()
-            .ok_or_else(|| unexpected_source_response("indexer response was not an array"))?;
-
-        let mut results = Vec::new();
-        for item in indexers
+        let listed = body
+            .read(|body| providers_from(body, "indexer response was not an array"))
+            .await?;
+        Ok(listed
             .into_iter()
-            .filter_map(wire::OptionalObject::into_inner)
-        {
-            let Some(id) = wire::i64_field(&item.id) else {
-                continue;
-            };
-            let Some(name) = item.name.as_ref().and_then(wire::Scalar::as_str) else {
-                continue;
-            };
-            let Some(implementation) = item.implementation.as_ref().and_then(wire::Scalar::as_str)
-            else {
-                continue;
-            };
-            let (name, implementation) = (name.to_string(), implementation.to_string());
-
-            let fields = flatten_arr_fields(item.fields);
-
-            results.push(ArrIndexer {
-                id,
-                name,
-                implementation,
-                fields,
-            });
-        }
-        Ok(results)
+            .map(|listed| ArrIndexer {
+                id: listed.id,
+                name: listed.name,
+                implementation: listed.implementation,
+                fields: listed.fields,
+            })
+            .collect())
     }
 
     pub async fn get_naming_config(&self) -> AppResult<ArrNamingConfig> {
@@ -749,31 +796,35 @@ impl ExternalArrClient {
         let body = self
             .api_body_with_prefix(&api_prefix, self.api_bucket.naming_config_path(&api_prefix))
             .await?;
-        let json = body
-            .decode::<wire::OptionalObject<wire::NamingConfig<'_>>>()?
-            .into_inner()
-            .unwrap_or_default();
-        let (rename, standard, folder) = match self.api_bucket {
-            ExternalArrApiBucket::SonarrV4 => (
-                &json.rename_episodes,
-                &json.standard_episode_format,
-                &json.series_folder_format,
-            ),
-            ExternalArrApiBucket::RadarrV6 => (
-                &json.rename_movies,
-                &json.standard_movie_format,
-                &json.movie_folder_format,
-            ),
-        };
-        Ok(ArrNamingConfig {
-            rename_enabled: wire::bool_like(rename),
-            replace_illegal_characters: wire::bool_like(&json.replace_illegal_characters),
-            colon_replacement_format: wire::trimmed_string(&json.colon_replacement_format),
-            standard_format: wire::trimmed_string(standard),
-            folder_format: wire::trimmed_string(folder),
-            season_folder_format: wire::trimmed_string(&json.season_folder_format),
-            specials_folder_format: wire::trimmed_string(&json.specials_folder_format),
+        let api_bucket = self.api_bucket;
+        body.read(move |body| {
+            let json = body
+                .decode::<wire::OptionalObject<wire::NamingConfig<'_>>>()?
+                .into_inner()
+                .unwrap_or_default();
+            let (rename, standard, folder) = match api_bucket {
+                ExternalArrApiBucket::SonarrV4 => (
+                    &json.rename_episodes,
+                    &json.standard_episode_format,
+                    &json.series_folder_format,
+                ),
+                ExternalArrApiBucket::RadarrV6 => (
+                    &json.rename_movies,
+                    &json.standard_movie_format,
+                    &json.movie_folder_format,
+                ),
+            };
+            Ok(ArrNamingConfig {
+                rename_enabled: wire::bool_like(rename),
+                replace_illegal_characters: wire::bool_like(&json.replace_illegal_characters),
+                colon_replacement_format: wire::trimmed_string(&json.colon_replacement_format),
+                standard_format: wire::trimmed_string(standard),
+                folder_format: wire::trimmed_string(folder),
+                season_folder_format: wire::trimmed_string(&json.season_folder_format),
+                specials_folder_format: wire::trimmed_string(&json.specials_folder_format),
+            })
         })
+        .await
     }
 
     pub async fn get_media_management_config(&self) -> AppResult<ArrMediaManagementConfig> {
@@ -785,59 +836,68 @@ impl ExternalArrClient {
                 self.api_bucket.media_management_config_path(&api_prefix),
             )
             .await?;
-        let json = body
-            .decode::<wire::OptionalObject<wire::MediaManagementConfig<'_>>>()?
-            .into_inner()
-            .unwrap_or_default();
-        Ok(ArrMediaManagementConfig {
-            set_permissions_linux: wire::bool_like(&json.set_permissions_linux),
-            chmod_folder: wire::trimmed_string(&json.chmod_folder),
-            chown_group: wire::trimmed_string(&json.chown_group),
+        body.read(move |body| {
+            let json = body
+                .decode::<wire::OptionalObject<wire::MediaManagementConfig<'_>>>()?
+                .into_inner()
+                .unwrap_or_default();
+            Ok(ArrMediaManagementConfig {
+                set_permissions_linux: wire::bool_like(&json.set_permissions_linux),
+                chmod_folder: wire::trimmed_string(&json.chmod_folder),
+                chown_group: wire::trimmed_string(&json.chown_group),
+            })
         })
+        .await
     }
 
     pub async fn list_metadata_providers(&self) -> AppResult<Vec<ArrMetadataProvider>> {
         let body = self.api_body("metadata").await?;
-        let providers = body
-            .decode::<wire::Array<wire::OptionalObject<wire::Provider<'_>>>>()?
-            .into_items()
-            .ok_or_else(|| unexpected_source_response("metadata response was not an array"))?;
+        body.read(move |body| {
+            let providers = body
+                .decode::<wire::Array<wire::OptionalObject<wire::Provider<'_>>>>()?
+                .into_items()
+                .ok_or_else(|| unexpected_source_response("metadata response was not an array"))?;
 
-        Ok(providers
-            .into_iter()
-            .filter_map(wire::OptionalObject::into_inner)
-            .filter_map(|item| {
-                Some(ArrMetadataProvider {
-                    id: wire::i64_field(&item.id)?,
-                    name: wire::trimmed_string(&item.name)?,
-                    implementation: wire::trimmed_string(&item.implementation)?,
-                    enable: wire::bool_like(&item.enable).unwrap_or(false),
-                    fields: flatten_arr_fields(item.fields),
+            Ok(providers
+                .into_iter()
+                .filter_map(wire::OptionalObject::into_inner)
+                .filter_map(|item| {
+                    Some(ArrMetadataProvider {
+                        id: wire::i64_field(&item.id)?,
+                        name: wire::trimmed_string(&item.name)?,
+                        implementation: wire::trimmed_string(&item.implementation)?,
+                        enable: wire::bool_like(&item.enable).unwrap_or(false),
+                        fields: flatten_arr_fields(item.fields),
+                    })
                 })
-            })
-            .collect())
+                .collect())
+        })
+        .await
     }
 
     pub async fn list_quality_profiles(&self) -> AppResult<Vec<ArrQualityProfile>> {
         let body = self.api_body("qualityprofile").await?;
-        let profiles = body
-            .decode::<wire::Array<wire::OptionalObject<wire::QualityProfile<'_>>>>()?
-            .into_items()
-            .ok_or_else(|| {
-                unexpected_source_response("qualityprofile response was not an array")
-            })?;
+        body.read(move |body| {
+            let profiles = body
+                .decode::<wire::Array<wire::OptionalObject<wire::QualityProfile<'_>>>>()?
+                .into_items()
+                .ok_or_else(|| {
+                    unexpected_source_response("qualityprofile response was not an array")
+                })?;
 
-        Ok(profiles
-            .into_iter()
-            .filter_map(wire::OptionalObject::into_inner)
-            .filter_map(|item| {
-                Some(ArrQualityProfile {
-                    id: wire::i64_field(&item.id)?,
-                    name: wire::trimmed_string(&item.name)?,
-                    language: item.language.as_ref().and_then(wire::LanguageField::name),
+            Ok(profiles
+                .into_iter()
+                .filter_map(wire::OptionalObject::into_inner)
+                .filter_map(|item| {
+                    Some(ArrQualityProfile {
+                        id: wire::i64_field(&item.id)?,
+                        name: wire::trimmed_string(&item.name)?,
+                        language: item.language.as_ref().and_then(wire::LanguageField::name),
+                    })
                 })
-            })
-            .collect())
+                .collect())
+        })
+        .await
     }
 
     /// Quality profiles with the custom-format score each one assigns.
@@ -845,150 +905,166 @@ impl ExternalArrClient {
         &self,
     ) -> AppResult<Vec<ArrQualityProfileFormatScores>> {
         let body = self.api_body("qualityprofile").await?;
-        let profiles = body
-            .decode::<wire::Array<wire::OptionalObject<wire::QualityProfile<'_>>>>()?
-            .into_items()
-            .ok_or_else(|| {
-                unexpected_source_response("qualityprofile response was not an array")
-            })?;
-        Ok(profiles
-            .into_iter()
-            .filter_map(wire::OptionalObject::into_inner)
-            .filter_map(|item| {
-                Some(ArrQualityProfileFormatScores {
-                    id: wire::i64_field(&item.id)?,
-                    name: wire::trimmed_string(&item.name)?,
-                    format_items: wire::objects(item.format_items)
-                        .filter_map(|entry| {
-                            Some(ArrProfileFormatScore {
-                                format: wire::i64_field(&entry.format)?,
-                                name: entry
-                                    .name
-                                    .as_ref()
-                                    .and_then(wire::Scalar::as_str)
-                                    .unwrap_or_default()
-                                    .trim()
-                                    .to_string(),
-                                score: wire::i64_field(&entry.score).unwrap_or(0),
+        body.read(move |body| {
+            let profiles = body
+                .decode::<wire::Array<wire::OptionalObject<wire::QualityProfile<'_>>>>()?
+                .into_items()
+                .ok_or_else(|| {
+                    unexpected_source_response("qualityprofile response was not an array")
+                })?;
+            Ok(profiles
+                .into_iter()
+                .filter_map(wire::OptionalObject::into_inner)
+                .filter_map(|item| {
+                    Some(ArrQualityProfileFormatScores {
+                        id: wire::i64_field(&item.id)?,
+                        name: wire::trimmed_string(&item.name)?,
+                        format_items: wire::objects(item.format_items)
+                            .filter_map(|entry| {
+                                Some(ArrProfileFormatScore {
+                                    format: wire::i64_field(&entry.format)?,
+                                    name: entry
+                                        .name
+                                        .as_ref()
+                                        .and_then(wire::Scalar::as_str)
+                                        .unwrap_or_default()
+                                        .trim()
+                                        .to_string(),
+                                    score: wire::i64_field(&entry.score).unwrap_or(0),
+                                })
                             })
-                        })
-                        .collect(),
+                            .collect(),
+                    })
                 })
-            })
-            .collect())
+                .collect())
+        })
+        .await
     }
 
     /// Custom formats as the source returns them, read in one pass.
     pub async fn list_custom_formats(&self) -> AppResult<Vec<ArrCustomFormat>> {
         let body = self.api_body("customformat").await?;
-        ArrCustomFormat::list_from_body(&body.body)
-            .map_err(|err| source_non_json(&body.display_url, &err))?
-            .ok_or_else(|| unexpected_source_response("customformat response was not an array"))
+        body.read(move |body| {
+            ArrCustomFormat::list_from_body(&body.body)
+                .map_err(|err| source_non_json(&body.display_url, &err))?
+                .ok_or_else(|| unexpected_source_response("customformat response was not an array"))
+        })
+        .await
     }
 
     pub async fn list_movies(&self) -> AppResult<Vec<ArrMovie>> {
         // Peak: the body (capped by `max_body_bytes`) plus the kept fields of
         // each movie; fields the importer does not use are skipped unread.
         let body = self.api_body("movie").await?;
-        let movies = body
-            .decode::<wire::Array<wire::OptionalObject<wire::Movie<'_>>>>()?
-            .into_items()
-            .ok_or_else(|| unexpected_source_response("movie response was not an array"))?;
+        body.read(move |body| {
+            let movies = body
+                .decode::<wire::Array<wire::OptionalObject<wire::Movie<'_>>>>()?
+                .into_items()
+                .ok_or_else(|| unexpected_source_response("movie response was not an array"))?;
 
-        Ok(movies
-            .into_iter()
-            .filter_map(wire::OptionalObject::into_inner)
-            .filter_map(|item| {
-                let id = wire::i64_field(&item.id)?;
-                let root_folder_path = item.root_folder_path.as_ref()?.as_str()?.trim().to_string();
-                if root_folder_path.is_empty() {
-                    return None;
-                }
+            Ok(movies
+                .into_iter()
+                .filter_map(wire::OptionalObject::into_inner)
+                .filter_map(|item| {
+                    let id = wire::i64_field(&item.id)?;
+                    let root_folder_path =
+                        item.root_folder_path.as_ref()?.as_str()?.trim().to_string();
+                    if root_folder_path.is_empty() {
+                        return None;
+                    }
 
-                let path = wire::trimmed_string(&item.path);
-                Some(ArrMovie {
-                    id,
-                    root_folder_path,
-                    file_path: arr_nested_file_path(item.movie_file.as_ref(), path.as_deref()),
-                    file_evidence: files::embedded_file_parts(
-                        item.movie_file.as_ref(),
-                        wire::positive_id(&item.movie_file_id),
+                    let path = wire::trimmed_string(&item.path);
+                    Some(ArrMovie {
                         id,
-                        ExternalArrApiBucket::RadarrV6,
-                    ),
-                    path,
-                    tmdb_id: wire::str_or_number(&item.tmdb_id),
-                    imdb_id: wire::trimmed_string(&item.imdb_id),
-                    monitored: wire::bool_field(&item.monitored).unwrap_or(false),
-                    quality_profile_id: wire::i64_field(&item.quality_profile_id),
-                    minimum_availability: wire::trimmed_string(&item.minimum_availability),
-                    original_language: item
-                        .original_language
-                        .as_ref()
-                        .and_then(wire::LanguageField::name),
-                    tags: wire::i64_list(&item.tags),
+                        root_folder_path,
+                        file_path: arr_nested_file_path(item.movie_file.as_ref(), path.as_deref()),
+                        file_evidence: files::embedded_file_parts(
+                            item.movie_file.as_ref(),
+                            wire::positive_id(&item.movie_file_id),
+                            id,
+                            ExternalArrApiBucket::RadarrV6,
+                        ),
+                        path,
+                        tmdb_id: wire::str_or_number(&item.tmdb_id),
+                        imdb_id: wire::trimmed_string(&item.imdb_id),
+                        monitored: wire::bool_field(&item.monitored).unwrap_or(false),
+                        quality_profile_id: wire::i64_field(&item.quality_profile_id),
+                        minimum_availability: wire::trimmed_string(&item.minimum_availability),
+                        original_language: item
+                            .original_language
+                            .as_ref()
+                            .and_then(wire::LanguageField::name),
+                        tags: wire::i64_list(&item.tags),
+                    })
                 })
-            })
-            .collect())
+                .collect())
+        })
+        .await
     }
 
     pub async fn list_series(&self) -> AppResult<Vec<ArrSeries>> {
         // Peak: the body (capped by `max_body_bytes`) plus the kept fields of
         // each series; fields the importer does not use are skipped unread.
         let body = self.api_body("series").await?;
-        let series = body
-            .decode::<wire::Array<wire::OptionalObject<wire::Series<'_>>>>()?
-            .into_items()
-            .ok_or_else(|| unexpected_source_response("series response was not an array"))?;
+        body.read(move |body| {
+            let series = body
+                .decode::<wire::Array<wire::OptionalObject<wire::Series<'_>>>>()?
+                .into_items()
+                .ok_or_else(|| unexpected_source_response("series response was not an array"))?;
 
-        Ok(series
-            .into_iter()
-            .filter_map(wire::OptionalObject::into_inner)
-            .filter_map(|item| {
-                let id = wire::i64_field(&item.id)?;
-                let root_folder_path = item.root_folder_path.as_ref()?.as_str()?.trim().to_string();
-                if root_folder_path.is_empty() {
-                    return None;
-                }
+            Ok(series
+                .into_iter()
+                .filter_map(wire::OptionalObject::into_inner)
+                .filter_map(|item| {
+                    let id = wire::i64_field(&item.id)?;
+                    let root_folder_path =
+                        item.root_folder_path.as_ref()?.as_str()?.trim().to_string();
+                    if root_folder_path.is_empty() {
+                        return None;
+                    }
 
-                let seasons = wire::objects(item.seasons)
-                    .filter_map(|season| {
-                        Some(ArrSeriesSeason {
-                            season_number: wire::i32_field(&season.season_number)?,
-                            monitored: wire::bool_field(&season.monitored).unwrap_or(false),
+                    let seasons = wire::objects(item.seasons)
+                        .filter_map(|season| {
+                            Some(ArrSeriesSeason {
+                                season_number: wire::i32_field(&season.season_number)?,
+                                monitored: wire::bool_field(&season.monitored).unwrap_or(false),
+                            })
                         })
-                    })
-                    .collect();
+                        .collect();
 
-                Some(ArrSeries {
-                    id,
-                    root_folder_path,
-                    path: wire::trimmed_string(&item.path),
-                    tvdb_id: wire::str_or_number(&item.tvdb_id),
-                    monitored: wire::bool_field(&item.monitored).unwrap_or(false),
-                    quality_profile_id: wire::i64_field(&item.quality_profile_id),
-                    series_type: wire::trimmed_string(&item.series_type),
-                    season_folder: wire::bool_like(&item.season_folder),
-                    monitor_new_items: wire::trimmed_string(&item.monitor_new_items),
-                    original_language: item
-                        .original_language
-                        .as_ref()
-                        .and_then(wire::LanguageField::name),
-                    tags: wire::i64_list(&item.tags),
-                    seasons,
-                    statistics: item
-                        .statistics
-                        .and_then(wire::OptionalObject::into_inner)
-                        .map_or_default(|statistics| ArrSeriesStatistics {
-                            total_episode_count: wire::i32_field(&statistics.total_episode_count)
+                    Some(ArrSeries {
+                        id,
+                        root_folder_path,
+                        path: wire::trimmed_string(&item.path),
+                        tvdb_id: wire::str_or_number(&item.tvdb_id),
+                        monitored: wire::bool_field(&item.monitored).unwrap_or(false),
+                        quality_profile_id: wire::i64_field(&item.quality_profile_id),
+                        series_type: wire::trimmed_string(&item.series_type),
+                        season_folder: wire::bool_like(&item.season_folder),
+                        monitor_new_items: wire::trimmed_string(&item.monitor_new_items),
+                        original_language: item
+                            .original_language
+                            .as_ref()
+                            .and_then(wire::LanguageField::name),
+                        tags: wire::i64_list(&item.tags),
+                        seasons,
+                        statistics: item
+                            .statistics
+                            .and_then(wire::OptionalObject::into_inner)
+                            .map_or_default(|statistics| ArrSeriesStatistics {
+                                total_episode_count: wire::i32_field(
+                                    &statistics.total_episode_count,
+                                )
                                 .or_else(|| wire::i32_field(&statistics.episode_count)),
-                            monitored_episode_count: wire::i32_field(
-                                &statistics.monitored_episode_count,
-                            ),
-                        }),
+                                monitored_episode_count: wire::i32_field(
+                                    &statistics.monitored_episode_count,
+                                ),
+                            }),
+                    })
                 })
-            })
-            .collect())
+                .collect())
+        })
+        .await
     }
 
     pub async fn list_episodes_for_series(
@@ -1000,36 +1076,43 @@ impl ExternalArrClient {
         let api_prefix = self.ensure_supported_api_prefix().await?;
         let path = sonarr_episode_list_path(series_id, &api_prefix);
         let body = self.api_body_with_prefix(&api_prefix, &path).await?;
-        let episodes = body
-            .decode::<wire::Array<wire::OptionalObject<wire::Episode<'_>>>>()?
-            .into_items()
-            .ok_or_else(|| unexpected_source_response("episode response was not an array"))?;
+        let series_path = series_path.map(str::to_owned);
+        body.read(move |body| {
+            let episodes = body
+                .decode::<wire::Array<wire::OptionalObject<wire::Episode<'_>>>>()?
+                .into_items()
+                .ok_or_else(|| unexpected_source_response("episode response was not an array"))?;
 
-        Ok(episodes
-            .into_iter()
-            .filter_map(wire::OptionalObject::into_inner)
-            .filter_map(|item| {
-                let id = wire::i64_field(&item.id)?;
-                let season_number = wire::i32_field(&item.season_number)?;
-                let episode_number = wire::i32_field(&item.episode_number)?;
+            Ok(episodes
+                .into_iter()
+                .filter_map(wire::OptionalObject::into_inner)
+                .filter_map(|item| {
+                    let id = wire::i64_field(&item.id)?;
+                    let season_number = wire::i32_field(&item.season_number)?;
+                    let episode_number = wire::i32_field(&item.episode_number)?;
 
-                Some(ArrEpisode {
-                    id,
-                    series_id,
-                    tvdb_id: wire::str_or_number(&item.tvdb_id),
-                    season_number,
-                    episode_number,
-                    file_path: arr_nested_file_path(item.episode_file.as_ref(), series_path),
-                    file_evidence: files::embedded_file_parts(
-                        item.episode_file.as_ref(),
-                        wire::positive_id(&item.episode_file_id),
+                    Some(ArrEpisode {
+                        id,
                         series_id,
-                        ExternalArrApiBucket::SonarrV4,
-                    ),
-                    monitored: wire::bool_field(&item.monitored).unwrap_or(false),
+                        tvdb_id: wire::str_or_number(&item.tvdb_id),
+                        season_number,
+                        episode_number,
+                        file_path: arr_nested_file_path(
+                            item.episode_file.as_ref(),
+                            series_path.as_deref(),
+                        ),
+                        file_evidence: files::embedded_file_parts(
+                            item.episode_file.as_ref(),
+                            wire::positive_id(&item.episode_file_id),
+                            series_id,
+                            ExternalArrApiBucket::SonarrV4,
+                        ),
+                        monitored: wire::bool_field(&item.monitored).unwrap_or(false),
+                    })
                 })
-            })
-            .collect())
+                .collect())
+        })
+        .await
     }
 
     async fn api_body(&self, path: &str) -> AppResult<SourceBody> {
@@ -1221,18 +1304,15 @@ impl ExternalMaintainerrClient {
 
     /// Rule groups with their rules, read in one pass.
     pub async fn list_rule_groups(&self) -> AppResult<MaintainerrRuleGroups> {
-        let path = "api/rules";
-        let body = self.get_text(path).await?;
-        MaintainerrRuleGroups::from_body(&body)
-            .map_err(|error| self.non_json(path, &error))?
+        self.read_json("api/rules", MaintainerrRuleGroups::from_body)
+            .await?
             .ok_or_else(|| unexpected_source_response("rules response was not an array"))
     }
 
     /// The rule application and property catalogue rule ids refer to.
     pub async fn rule_constants(&self) -> AppResult<MaintainerrCatalogue> {
-        let path = "api/rules/constants";
-        let body = self.get_text(path).await?;
-        MaintainerrCatalogue::from_body(&body).map_err(|error| self.non_json(path, &error))
+        self.read_json("api/rules/constants", MaintainerrCatalogue::from_body)
+            .await
     }
 
     /// Quality profiles of the Radarr server Maintainerr knows by `settings_id`.
@@ -1248,16 +1328,24 @@ impl ExternalMaintainerrClient {
     }
 
     async fn profiles(&self, path: &str) -> AppResult<MaintainerrArrProfiles> {
-        let body = self.get_text(path).await?;
-        MaintainerrArrProfiles::from_body(&body).map_err(|error| self.non_json(path, &error))
+        self.read_json(path, MaintainerrArrProfiles::from_body)
+            .await
     }
 
-    fn non_json(&self, path: &str, error: &scryer_codec::json::JsonError) -> AppError {
-        source_non_json(&format!("{}/{path}", self.configured_base_url), error)
-    }
-
-    async fn get_text(&self, path: &str) -> AppResult<String> {
-        self.get_body(path).await.map(source_text)
+    /// Reads `path` and runs `read` over its body through
+    /// [`read_source_body`].
+    async fn read_json<R: Send + 'static>(
+        &self,
+        path: &str,
+        read: impl FnOnce(&str) -> Result<R, scryer_codec::json::JsonError> + Send + 'static,
+    ) -> AppResult<R> {
+        let body = source_text(self.get_body(path).await?);
+        let display_url = format!("{}/{path}", self.configured_base_url);
+        let len = body.len();
+        read_source_body(body, len, move |body: &String| {
+            read(body).map_err(|error| source_non_json(&display_url, &error))
+        })
+        .await
     }
 
     async fn get_body(&self, path: &str) -> AppResult<Vec<u8>> {
@@ -1506,7 +1594,7 @@ mod source_json_limit_tests {
     /// One movie as Radarr's `/api/v3/movie` lists it, with the fields a
     /// full library carries: alternate titles, images, ratings, a file with
     /// its media info, and statistics.
-    fn radarr_movie(id: u32) -> String {
+    pub(super) fn radarr_movie(id: u32) -> String {
         format!(
             r#"{{"title":"Synthetic Film {id}","originalTitle":"Synthetic Film {id}","originalLanguage":{{"id":1,"name":"English"}},"alternateTitles":[{{"sourceType":"tmdb","movieMetadataId":{id},"title":"Film {id}","id":{id}}}],"secondaryYearSourceId":0,"sortTitle":"synthetic film {id}","sizeOnDisk":4294967296,"status":"released","overview":"A synthetic film used to size a library listing.","inCinemas":"2020-01-01T00:00:00Z","physicalRelease":"2020-04-01T00:00:00Z","digitalRelease":"2020-03-01T00:00:00Z","images":[{{"coverType":"poster","url":"/MediaCover/{id}/poster.jpg","remoteUrl":"https://image.example/{id}/poster.jpg"}},{{"coverType":"fanart","url":"/MediaCover/{id}/fanart.jpg","remoteUrl":"https://image.example/{id}/fanart.jpg"}}],"website":"","year":2020,"youTubeTrailerId":"","studio":"Example Studio","path":"/movies/Synthetic Film {id} (2020)","qualityProfileId":4,"hasFile":true,"movieFileId":{id},"monitored":true,"minimumAvailability":"released","isAvailable":true,"folderName":"/movies/Synthetic Film {id} (2020)","runtime":110,"cleanTitle":"syntheticfilm{id}","imdbId":"tt{id:07}","tmdbId":{id},"titleSlug":"{id}","rootFolderPath":"/movies","certification":"PG-13","genres":["Drama","Comedy"],"tags":[1,2],"added":"2021-01-01T00:00:00Z","ratings":{{"imdb":{{"votes":1000,"value":7.1,"type":"user"}},"tmdb":{{"votes":800,"value":6.9,"type":"user"}}}},"movieFile":{{"movieId":{id},"relativePath":"Synthetic Film {id} (2020).mkv","path":"/movies/Synthetic Film {id} (2020)/Synthetic Film {id} (2020).mkv","size":4294967296,"dateAdded":"2021-01-01T00:00:00Z","languages":[{{"id":1,"name":"English"}}],"quality":{{"quality":{{"id":7,"name":"Bluray-1080p","source":"bluray","resolution":1080,"modifier":"none"}},"revision":{{"version":1,"real":0,"isRepack":false}}}},"mediaInfo":{{"audioBitrate":640000,"audioChannels":5.1,"audioCodec":"AC3","audioLanguages":"eng","audioStreamCount":1,"videoBitDepth":8,"videoBitrate":8000000,"videoCodec":"x264","videoFps":23.976,"resolution":"1920x1080","runTime":"1:50:00","scanType":"Progressive","subtitles":"eng"}},"id":{id}}},"popularity":12.5,"statistics":{{"movieFileCount":1,"sizeOnDisk":4294967296,"releaseGroups":["GRP"]}},"id":{id}}}"#
         )
@@ -2121,6 +2209,97 @@ mod source_client_tests {
 
     fn radarr(server: &MockServer) -> ExternalArrClient {
         ExternalArrClient::for_radarr_v6(server.uri(), "synthetic-key".into()).expect("client")
+    }
+
+    /// `body` followed by enough whitespace to pass the inline-decode size,
+    /// so the same records arrive in a body decoded on the blocking pool.
+    fn past_inline_decode(body: &str) -> String {
+        let mut padded = String::from(body);
+        padded.push_str(&" ".repeat(super::INLINE_SOURCE_DECODE_MAX_BYTES + 1));
+        padded
+    }
+
+    /// A small body decodes on the calling task and a large one on the
+    /// blocking pool; the body is handed over, not copied.
+    #[test]
+    fn a_large_body_decodes_off_the_calling_thread() {
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .build()
+            .expect("runtime");
+        let caller = std::thread::current().id();
+        let thread_of = |len: usize| {
+            let body = vec![0_u8; len];
+            let address = body.as_ptr() as usize;
+            runtime
+                .block_on(super::read_source_body(body, len, move |body| {
+                    Ok((
+                        std::thread::current().id(),
+                        body.as_ptr() as usize == address,
+                    ))
+                }))
+                .expect("read")
+        };
+        let (small_thread, small_same) = thread_of(super::INLINE_SOURCE_DECODE_MAX_BYTES);
+        assert_eq!(small_thread, caller);
+        assert!(small_same);
+        let (large_thread, large_same) = thread_of(super::INLINE_SOURCE_DECODE_MAX_BYTES + 1);
+        assert_ne!(large_thread, caller);
+        assert!(large_same, "the body moves into the blocking task");
+    }
+
+    #[tokio::test]
+    async fn small_and_large_movie_lists_read_alike() {
+        let body = format!(
+            "[{},{},{}]",
+            super::source_json_limit_tests::radarr_movie(1),
+            super::source_json_limit_tests::radarr_movie(2),
+            super::source_json_limit_tests::radarr_movie(3)
+        );
+        let read = |body: String| async move {
+            let server = radarr_server("Radarr").await;
+            Mock::given(method("GET"))
+                .and(path("/api/v3/movie"))
+                .respond_with(ResponseTemplate::new(200).set_body_string(body))
+                .mount(&server)
+                .await;
+            format!("{:?}", radarr(&server).list_movies().await.expect("movies"))
+        };
+        let small = read(body.clone()).await;
+        assert!(small.contains("tt0000003"));
+        assert_eq!(read(past_inline_decode(&body)).await, small);
+    }
+
+    #[tokio::test]
+    async fn small_and_large_maintainerr_bodies_read_alike() {
+        let groups = r#"[{"id": 3, "name": "Synthetic group", "rules": [], "collection": {"radarrSettingsId": 2}}]"#;
+        let profiles = r#"[{"id": 4, "name": "Synthetic Profile"}]"#;
+        let read = |groups: String, profiles: String| async move {
+            let server = maintainerr_server("").await;
+            for (route, body) in [
+                ("/api/rules", groups),
+                ("/api/servarr/radarr/2/profiles", profiles),
+            ] {
+                Mock::given(method("GET"))
+                    .and(path(route))
+                    .respond_with(ResponseTemplate::new(200).set_body_string(body))
+                    .mount(&server)
+                    .await;
+            }
+            let client = ExternalMaintainerrClient::new(server.uri()).expect("client");
+            let groups = client.list_rule_groups().await.expect("groups");
+            let profiles = client.radarr_profiles(2).await.expect("profiles");
+            (groups.len(), groups.radarr_settings_ids().clone(), profiles)
+        };
+        let small = read(groups.into(), profiles.into()).await;
+        assert_eq!(small.0, 1);
+        assert_eq!(
+            small.2,
+            MaintainerrArrProfiles::from_body(profiles).expect("valid JSON")
+        );
+        assert_eq!(
+            read(past_inline_decode(groups), past_inline_decode(profiles)).await,
+            small
+        );
     }
 
     fn unreachable_url() -> String {

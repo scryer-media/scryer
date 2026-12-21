@@ -98,9 +98,13 @@ fn runtime_plugin_load_from_validated(
         settings: Default::default(),
     }
 }
-#[expect(clippy::disallowed_methods, reason = "may be compared byte for byte")]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "compared byte for byte with the stored copy to tell whether a built-in plugin's descriptor changed"
+)]
 fn persisted_plugin_descriptor_json(descriptor: &PluginDescriptor) -> AppResult<String> {
-    // serde_json on purpose: may be compared byte for byte.
+    // serde_json on purpose: compared byte for byte with the stored copy to
+    // tell whether a built-in plugin's descriptor changed.
     serde_json::to_string(descriptor).map_err(|error| {
         AppError::Repository(format!(
             "failed to serialize plugin descriptor '{}': {error}",

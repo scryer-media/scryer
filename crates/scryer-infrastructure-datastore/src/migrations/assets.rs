@@ -488,12 +488,9 @@ fn compile_legacy_migrations(
     Ok(entries)
 }
 
-// disk-guard: this file is also compiled into the build script, which cannot depend on scryer-application.
+// disk-guard: this file is also compiled into the build script, which cannot depend on scryer-application
+// or link the codec; migration checksums are computed over the bytes written here.
 #[allow(clippy::disallowed_methods)]
-#[expect(
-    clippy::disallowed_methods,
-    reason = "shared with the build script, which does not link the codec; migration checksums are computed over these bytes"
-)]
 fn compile_explicit_migration(
     db_root: &Path,
     migration: &SourceExplicitMigration,

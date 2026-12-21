@@ -5,11 +5,14 @@
 //! capabilities a component's imports do, so egress policy, proxies,
 //! accounting, error capture, state and limits do not depend on the backend.
 
+use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Instant;
 
 use scryer_nab::providers::NabProvider;
 use scryer_nab::{
-    InvalidProviderProfile, LogLevel, NabContext, PluginNewznabProfile, TransportError,
+    FeedBody, InvalidProviderProfile, LogLevel, NabContext, PluginNewznabProfile,
+    SharedHttpResponse, TransportError,
 };
 use scryer_plugin_sdk::host::{PluginHttpRequest, PluginHttpResponse};
 
@@ -52,7 +55,9 @@ impl IndexerBackendKind {
 /// resolved for its configuration.
 pub(crate) struct NativeIndexer {
     pub(crate) provider: NabProvider,
-    pub(crate) profile: Option<PluginNewznabProfile>,
+    /// Shared with every large read, which runs away from the operation's
+    /// task and so cannot borrow it.
+    pub(crate) profile: Option<Arc<PluginNewznabProfile>>,
 }
 
 impl NativeIndexer {
@@ -61,15 +66,27 @@ impl NativeIndexer {
         NativeNabContext {
             host,
             profile: self.profile.as_ref(),
+            feed_bytes: AtomicUsize::new(0),
         }
     }
 }
 
-/// One operation's view of the host. Holds nothing of its own: two indexers
-/// never share a context, and nothing outlives the operation.
+/// One operation's view of the host. Holds nothing of its own but the bytes
+/// of the response bodies it has read: two indexers never share a context,
+/// and nothing outlives the operation.
 pub(crate) struct NativeNabContext<'a> {
     host: &'a ComponentHost,
-    profile: Option<&'a PluginNewznabProfile>,
+    profile: Option<&'a Arc<PluginNewznabProfile>>,
+    /// Sum of the response bodies this operation read, for its completion
+    /// log. Concurrent strategies of one plan share the context.
+    feed_bytes: AtomicUsize,
+}
+
+impl NativeNabContext<'_> {
+    /// Bytes of every response body the operation has read so far.
+    pub(crate) fn feed_bytes(&self) -> usize {
+        self.feed_bytes.load(Ordering::Relaxed)
+    }
 }
 
 impl NabContext for NativeNabContext<'_> {
@@ -77,6 +94,15 @@ impl NabContext for NativeNabContext<'_> {
         &self,
         request: PluginHttpRequest,
     ) -> impl Future<Output = Result<PluginHttpResponse, TransportError>> {
+        let response = self.host.native_http(request);
+        async move { response.await.map(PluginHttpResponse::from) }
+    }
+
+    /// The body is the buffer the host read, which error capture keeps too.
+    fn http_shared(
+        &self,
+        request: PluginHttpRequest,
+    ) -> impl Future<Output = Result<SharedHttpResponse, TransportError>> {
         self.host.native_http(request)
     }
 
@@ -106,7 +132,7 @@ impl NabContext for NativeNabContext<'_> {
     }
 
     fn provider_profile(&self) -> Result<Option<&PluginNewznabProfile>, InvalidProviderProfile> {
-        Ok(self.profile)
+        Ok(self.profile.map(Arc::as_ref))
     }
 
     fn state_get(&self, key: &str) -> Option<Vec<u8>> {
@@ -125,41 +151,51 @@ impl NabContext for NativeNabContext<'_> {
         self.host.native_is_cancelled()
     }
 
-    fn observe_feed_read<T>(&self, response_bytes: usize, read: impl FnOnce() -> T) -> T {
-        let started = Instant::now();
-        let output = off_the_async_runtime(response_bytes, read);
-        metrics::histogram!("scryer_indexer_feed_parse_seconds", "backend" => IndexerBackendKind::Native.as_str())
-            .record(started.elapsed().as_secs_f64());
-        metrics::counter!("scryer_indexer_feed_response_bytes_total", "backend" => IndexerBackendKind::Native.as_str())
-            .increment(u64::try_from(response_bytes).unwrap_or(u64::MAX));
-        output
+    /// A body of at least [`BLOCKING_READ_BYTES`] is moved to the blocking
+    /// pool and read there, so the operation's task, and every strategy of
+    /// its plan polled on that task, keeps running meanwhile. A smaller body
+    /// is read here, where the hand-off would cost more than the read.
+    ///
+    /// Cancel safety: dropping the returned future (the operation's
+    /// cancellation or timeout wins its `select!`) abandons the blocking
+    /// read without waiting for it. The read holds only owned values: the
+    /// body, a shared profile and the operation's [`NativeReadStop`], which
+    /// it asks every few hundred items, so an abandoned read ends at its next
+    /// check rather than running the body to the end. Nothing it produces is
+    /// kept.
+    ///
+    /// [`NativeReadStop`]: crate::wasmtime_host::component_host::NativeReadStop
+    fn read_feed_body<T: Send + 'static>(
+        &self,
+        body: FeedBody,
+        read: impl FnOnce(&str, Option<&PluginNewznabProfile>, &dyn Fn() -> bool) -> T + Send + 'static,
+    ) -> impl Future<Output = Option<T>> {
+        let response_bytes = body.len();
+        self.feed_bytes.fetch_add(response_bytes, Ordering::Relaxed);
+        let profile = self.profile.cloned();
+        let stop = self.host.native_read_stop();
+        async move {
+            let started = Instant::now();
+            let job = move || {
+                let should_stop = || stop.should_stop();
+                read(&body, profile.as_deref(), &should_stop)
+            };
+            let output = if response_bytes >= BLOCKING_READ_BYTES {
+                tokio::task::spawn_blocking(job).await.ok()
+            } else {
+                Some(job())
+            };
+            metrics::histogram!("scryer_indexer_feed_parse_seconds", "backend" => IndexerBackendKind::Native.as_str())
+                .record(started.elapsed().as_secs_f64());
+            metrics::counter!("scryer_indexer_feed_response_bytes_total", "backend" => IndexerBackendKind::Native.as_str())
+                .increment(u64::try_from(response_bytes).unwrap_or(u64::MAX));
+            output
+        }
     }
 }
 
-/// A body at least this large is read with the worker handed off.
-const BLOCKING_READ_BYTES: usize = 64 * 1024;
-
-/// Run one feed read without holding an async worker for a large body.
-///
-/// The read borrows the body, so it cannot move to the blocking pool without
-/// a copy; on the multi-threaded runtime Scryer runs on, `block_in_place`
-/// hands this worker's other tasks to another worker for the read instead.
-/// A current-thread runtime (tests, or any caller without a multi-threaded
-/// runtime) has no other worker to hand them to and reads inline, as does a
-/// small body, where the hand-off would cost more than the read.
-fn off_the_async_runtime<T>(response_bytes: usize, read: impl FnOnce() -> T) -> T {
-    let multi_threaded = tokio::runtime::Handle::try_current().is_ok_and(|handle| {
-        matches!(
-            handle.runtime_flavor(),
-            tokio::runtime::RuntimeFlavor::MultiThread
-        )
-    });
-    if multi_threaded && response_bytes >= BLOCKING_READ_BYTES {
-        tokio::task::block_in_place(read)
-    } else {
-        read()
-    }
-}
+/// A body at least this large is read on the blocking pool.
+pub(crate) const BLOCKING_READ_BYTES: usize = 64 * 1024;
 
 /// Count one operation by the backend that ran it.
 pub(crate) fn record_operation(backend: IndexerBackendKind, operation: &'static str) {
@@ -169,4 +205,116 @@ pub(crate) fn record_operation(backend: IndexerBackendKind, operation: &'static 
         "operation" => operation,
     )
     .increment(1);
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::BTreeMap;
+    use std::time::Duration;
+
+    use tokio_util::sync::CancellationToken;
+
+    use super::*;
+
+    fn host(timeout: Duration) -> ComponentHost {
+        let host = ComponentHost::for_indexer(BTreeMap::new(), Vec::new(), None, timeout, None)
+            .expect("component host should build");
+        host.begin_native_operation();
+        host
+    }
+
+    fn context(host: &ComponentHost) -> NativeNabContext<'_> {
+        NativeNabContext {
+            host,
+            profile: None,
+            feed_bytes: AtomicUsize::new(0),
+        }
+    }
+
+    #[tokio::test(flavor = "current_thread")]
+    async fn a_large_body_is_read_off_the_task_while_its_siblings_run() {
+        let host = host(Duration::from_secs(600));
+        let ctx = context(&host);
+        let caller = std::thread::current().id();
+        let (signal, signalled) = std::sync::mpsc::channel::<()>();
+        let read = ctx.read_feed_body("x".repeat(BLOCKING_READ_BYTES).into(), move |body, _, _| {
+            // The sibling signals only while this task is still polled; a read
+            // that held the task would wait out the bound and see nothing.
+            let heard = signalled.recv_timeout(Duration::from_secs(60)).is_ok();
+            (body.len(), heard, std::thread::current().id() != caller)
+        });
+        let sibling = async move { signal.send(()).expect("the read is listening") };
+        let (output, ()) = tokio::join!(read, sibling);
+        assert_eq!(output, Some((BLOCKING_READ_BYTES, true, true)));
+        assert_eq!(ctx.feed_bytes(), BLOCKING_READ_BYTES);
+    }
+
+    #[tokio::test(flavor = "current_thread")]
+    async fn a_small_body_is_read_in_place() {
+        let host = host(Duration::from_secs(600));
+        let ctx = context(&host);
+        let caller = std::thread::current().id();
+        let output = ctx
+            .read_feed_body(
+                "x".repeat(BLOCKING_READ_BYTES - 1).into(),
+                move |body, _, _| (body.len(), std::thread::current().id() == caller),
+            )
+            .await;
+        assert_eq!(output, Some((BLOCKING_READ_BYTES - 1, true)));
+    }
+
+    #[tokio::test(flavor = "current_thread")]
+    async fn a_read_off_the_task_sees_its_operation_cancelled() {
+        let host = host(Duration::from_secs(600));
+        let token = CancellationToken::new();
+        host.bind_cancellation(token.clone());
+        let ctx = context(&host);
+        let output = ctx
+            .read_feed_body(
+                "x".repeat(BLOCKING_READ_BYTES).into(),
+                move |_, _, should_stop| {
+                    let before = should_stop();
+                    token.cancel();
+                    (before, should_stop())
+                },
+            )
+            .await;
+        assert_eq!(output, Some((false, true)));
+    }
+
+    #[tokio::test(flavor = "current_thread")]
+    async fn a_read_past_its_operation_deadline_is_told_to_stop() {
+        let host = host(Duration::ZERO);
+        let ctx = context(&host);
+        let output = ctx
+            .read_feed_body(
+                "x".repeat(BLOCKING_READ_BYTES).into(),
+                |_, _, should_stop| should_stop(),
+            )
+            .await;
+        assert_eq!(output, Some(true));
+    }
+
+    #[tokio::test(flavor = "current_thread")]
+    async fn the_profile_travels_with_a_read_off_the_task() {
+        let host = host(Duration::from_secs(600));
+        let profile = Arc::new(crate::newznab_profiles::generic_profile());
+        let indexer_profile = Some(Arc::clone(&profile));
+        let ctx = NativeNabContext {
+            host: &host,
+            profile: indexer_profile.as_ref(),
+            feed_bytes: AtomicUsize::new(0),
+        };
+        let output = ctx
+            .read_feed_body(
+                "x".repeat(BLOCKING_READ_BYTES).into(),
+                |_, read_profile, _| {
+                    read_profile
+                        .map(|read_profile| read_profile as *const PluginNewznabProfile as usize)
+                },
+            )
+            .await;
+        // The read is handed the indexer's own profile, not a copy.
+        assert_eq!(output, Some(Some(Arc::as_ptr(&profile) as usize)));
+    }
 }

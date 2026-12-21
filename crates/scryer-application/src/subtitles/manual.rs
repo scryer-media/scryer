@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 
 use scryer_domain::{ExternalSubtitleSourceKind, LibraryPermission, SubtitleDownload, Title, User};
 
-use crate::disk::{Access, Disk, Drift, Mark, Open, Remove, Replace};
+use crate::disk::{Access, Disk, Mark, Open, Remove, Replace};
 use crate::error_reasons::subtitles as reasons;
 use crate::stored_paths::{path_to_stored_string, stored_path_to_path_buf};
 use crate::subtitles::download::build_subtitle_path;
@@ -858,7 +858,7 @@ pub(crate) async fn remove_unrecorded_upload(path: PathBuf, written_hash: blake3
         let Ok(now) = disk.fingerprint_blocking(&path) else {
             return false;
         };
-        if !opened.still_marks(&now) || opened.compare(&now) == Drift::Rewritten {
+        if !opened.numbers_say_one_file(&now) {
             return false;
         }
         disk.remove_blocking(&path, Remove::File).is_ok()

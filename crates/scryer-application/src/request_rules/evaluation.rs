@@ -741,10 +741,6 @@ impl AppUseCase {
     /// already happened; the warning is the operator's signal that traces are
     /// being lost. Returns the id of the record when it landed. A pre-flight
     /// writes nothing and returns `None`.
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "stored beside an input hash; may be compared byte for byte"
-    )]
     async fn record_request_decision(
         &self,
         purpose: &RequestEvaluationPurpose,
@@ -770,8 +766,7 @@ impl AppUseCase {
             // look. What actually lands is `evaluation.tags`.
             tags: evaluation.emitted_tags.clone(),
             shaping_json: (!evaluation.shaping.is_empty())
-                // serde_json on purpose: stored beside an input hash; may be compared byte for byte.
-                .then(|| serde_json::to_string(&evaluation.shaping).ok())
+                .then(|| scryer_codec::json::to_string(&evaluation.shaping).ok())
                 .flatten(),
             input_hash: input_hash.to_string(),
             input_schema_version: i64::from(REQUEST_INPUT_SCHEMA_VERSION),

@@ -28,7 +28,7 @@ use tracing::warn;
 
 use crate::loader::{allowed_hosts_for_descriptor, parse_config_json_entries};
 use crate::login_session_carry::{LoginSessionCarry, LoginSessionKey};
-use crate::native_indexer::{IndexerBackend, NativeIndexer, record_operation};
+use crate::native_indexer::{IndexerBackend, IndexerBackendKind, NativeIndexer, record_operation};
 use crate::plugin_http_host::{IndexerErrorCaptureContext, ProxyPolicy};
 use crate::types::{
     ConfigFieldRole, IndexerProtocol, IndexerSourceKind, PluginDescriptor, PluginSearchContext,
@@ -332,7 +332,7 @@ impl WasmIndexerClient {
         // A component reads the profile through its import; the native
         // engine is handed the resolved profile itself.
         let (native_profile, provider_profile) = match &artifact {
-            IndexerArtifact::Native(_) => (provider_profile, None),
+            IndexerArtifact::Native(_) => (provider_profile.map(Arc::new), None),
             IndexerArtifact::Component(_) => (
                 None,
                 provider_profile
@@ -584,23 +584,42 @@ impl WasmIndexerClient {
         if release.drops_actor() {
             actor.take();
         }
-        tracing::info!(
-            indexer_id = %self.indexer_id,
-            indexer = %self.indexer_name,
-            plugin = %self.descriptor.id,
-            operation,
-            context = context.as_str(),
-            backend = self.component.backend.kind().as_str(),
-            duration_ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX),
-            response_bytes,
-            guest_memory_bytes = usage.map_or_default(|usage| usage.resident_bytes),
-            guest_largest_memory_bytes = usage.map_or_default(|usage| usage.largest_memory_bytes),
-            guest_memory_cap_bytes = usage.map_or_default(|usage| usage.cap_bytes),
-            guest_memory_denied = usage.is_some_and(|usage| usage.denied),
-            retain_watermark_bytes = self.component.memory_policy.retain_watermark_bytes,
-            actor = release.as_str(),
-            "indexer component invocation finished"
-        );
+        let duration_ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
+        match self.component.backend.kind() {
+            // A component reports the bytes of its serialized answer and the
+            // memory of the guest that produced it.
+            IndexerBackendKind::Component => tracing::info!(
+                indexer_id = %self.indexer_id,
+                indexer = %self.indexer_name,
+                plugin = %self.descriptor.id,
+                operation,
+                context = context.as_str(),
+                backend = IndexerBackendKind::Component.as_str(),
+                duration_ms,
+                response_bytes,
+                guest_memory_bytes = usage.map_or_default(|usage| usage.resident_bytes),
+                guest_largest_memory_bytes =
+                    usage.map_or_default(|usage| usage.largest_memory_bytes),
+                guest_memory_cap_bytes = usage.map_or_default(|usage| usage.cap_bytes),
+                guest_memory_denied = usage.is_some_and(|usage| usage.denied),
+                retain_watermark_bytes = self.component.memory_policy.retain_watermark_bytes,
+                actor = release.as_str(),
+                "indexer component invocation finished"
+            ),
+            // The engine runs in-process: there is no guest whose memory to
+            // report, and the bytes are the response bodies it read.
+            IndexerBackendKind::Native => tracing::info!(
+                indexer_id = %self.indexer_id,
+                indexer = %self.indexer_name,
+                plugin = %self.descriptor.id,
+                operation,
+                context = context.as_str(),
+                backend = IndexerBackendKind::Native.as_str(),
+                duration_ms,
+                response_bytes,
+                "indexer component invocation finished"
+            ),
+        }
         usage
     }
 
@@ -805,13 +824,13 @@ impl WasmIndexerClient {
             }),
         };
         // No guest: the shared completion log and release decision run with
-        // no actor, so a native call is accounted like a component call.
+        // no actor; the bytes logged are the response bodies the engine read.
         self.finish_actor_invocation(
             &mut None,
             operation,
             context,
             started,
-            0,
+            ctx.feed_bytes(),
             result.is_err() || token.is_cancelled(),
         );
         if token.is_cancelled() {
@@ -869,6 +888,7 @@ impl WasmIndexerClient {
         let parallelism = usize::try_from(parallelism).unwrap_or(1);
         indexer.host.begin_native_operation();
         let ctx = native.context(&indexer.host);
+        let shared_ctx = &ctx;
         let started = std::time::Instant::now();
         let provider = native.provider;
         let run = async move {
@@ -880,7 +900,7 @@ impl WasmIndexerClient {
                     let Some(strategy) = pending.next() else {
                         break;
                     };
-                    running.push(run_native_strategy(provider, &ctx, strategy));
+                    running.push(run_native_strategy(provider, shared_ctx, strategy));
                 }
                 let Some(event) = running.next().await else {
                     break;
@@ -924,7 +944,7 @@ impl WasmIndexerClient {
             PLAN_OPERATION,
             context,
             started,
-            0,
+            ctx.feed_bytes(),
             result.is_err(),
         );
         result
@@ -2122,10 +2142,20 @@ fn generic_search_fallback_request(
     fallback
 }
 
+#[cfg(test)]
 fn merge_result_extra(
     result: &scryer_plugin_sdk::PluginSearchResult,
 ) -> std::collections::HashMap<String, serde_json::Value> {
-    let provider_extra = result.provider_extra.clone();
+    merge_result_extra_from(result, result.provider_extra.clone())
+}
+
+/// The result's typed fields as extra entries, with `provider_extra` (taken
+/// out of the result by the caller, never copied) filling every key the typed
+/// fields left unset.
+fn merge_result_extra_from(
+    result: &scryer_plugin_sdk::PluginSearchResult,
+    provider_extra: std::collections::HashMap<String, serde_json::Value>,
+) -> std::collections::HashMap<String, serde_json::Value> {
     let mut extra = std::collections::HashMap::new();
 
     insert_value(&mut extra, "source_kind", result.source_kind);
@@ -2451,8 +2481,9 @@ fn host_search_response(
     let results = response
         .results
         .into_iter()
-        .map(|result| {
-            let extra = merge_result_extra(&result);
+        .map(|mut result| {
+            let provider_extra = std::mem::take(&mut result.provider_extra);
+            let extra = merge_result_extra_from(&result, provider_extra);
             let mut response_attributes =
                 response_attributes(&extra, names_standard_categories(&client.descriptor));
             let password_hint = plugin_password_hint(&result, &extra);
@@ -3510,7 +3541,6 @@ fn decode_http_resolve_result(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::native_indexer::IndexerBackendKind;
     use std::assert_matches;
 
     fn endpoint_response(origins: Vec<String>) -> Vec<u8> {
@@ -5545,8 +5575,207 @@ mod tests {
         }
     }
 
+    /// How many releases the listing fixture holds: three provider pages.
+    const LISTING_ITEMS: usize = 250;
+
+    /// A provider listing of [`LISTING_ITEMS`] releases, a hundred per page.
+    async fn mount_listing(server: &wiremock::MockServer) {
+        use wiremock::{Mock, ResponseTemplate, matchers::query_param};
+        Mock::given(query_param("t", "caps"))
+            .respond_with(ResponseTemplate::new(200).set_body_raw(
+                r#"<caps><limits default="100" max="100"/><searching><search available="yes" supportedParams="q"/></searching></caps>"#,
+                "application/xml",
+            ))
+            .mount(server)
+            .await;
+        Mock::given(query_param("t", "search"))
+            .respond_with(|request: &wiremock::Request| {
+                let offset = search_offset(request);
+                let items = (offset..(offset + 100).min(LISTING_ITEMS)).map(|item| format!(
+                    "<item><title>Example.Result.{item}</title><guid>release-{item}</guid><enclosure url=\"https://indexer.invalid/{item}\" length=\"1000\" type=\"application/x-nzb\"/></item>"
+                )).collect::<String>();
+                ResponseTemplate::new(200).set_body_raw(format!(
+                    "<rss xmlns:newznab=\"http://www.newznab.com/DTD/2010/feeds/attributes/\"><channel><newznab:response offset=\"{offset}\" total=\"{LISTING_ITEMS}\"/>{items}</channel></rss>"
+                ), "application/xml")
+            })
+            .mount(server)
+            .await;
+    }
+
+    fn search_offset(request: &wiremock::Request) -> usize {
+        request
+            .url
+            .query_pairs()
+            .find(|(key, _)| key == "offset")
+            .map_or_default(|(_, value)| value.parse::<usize>().unwrap())
+    }
+
+    /// The offsets of the provider searches the server answered, in order.
+    async fn searched_offsets(server: &wiremock::MockServer) -> Vec<usize> {
+        server
+            .received_requests()
+            .await
+            .unwrap()
+            .iter()
+            .filter(|request| {
+                request
+                    .url
+                    .query_pairs()
+                    .any(|(key, value)| key == "t" && value == "search")
+            })
+            .map(search_offset)
+            .collect()
+    }
+
+    fn listing_strategy(
+        page_cursor: Option<String>,
+        page_budget: Option<u32>,
+    ) -> IndexerSearchStrategyRequest {
+        IndexerSearchStrategyRequest {
+            strategy_id: "listing".into(),
+            labels: vec!["freetext".into()],
+            query: "Example Result".into(),
+            ids: std::collections::HashMap::new(),
+            category: None,
+            facet: None,
+            id_search_facet: None,
+            newznab_categories: None,
+            season: None,
+            episode: None,
+            absolute_episode: None,
+            year: None,
+            tagged_aliases: vec![],
+            rss_catch_up: None,
+            page_cursor,
+            page_budget,
+            result_limit: None,
+            first_page_gate: None,
+        }
+    }
+
+    /// The application plans a strategy tier only for a client that offers a
+    /// plan. A paged built-in offers none on either backend, so its searches
+    /// come through `search_strategy`, which follows the cursor.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_strategy_search_gathers_every_page_on_both_backends() {
+        for backend in [IndexerBackendKind::Component, IndexerBackendKind::Native] {
+            for kind in ["newznab", "torznab"] {
+                let server = wiremock::MockServer::start().await;
+                mount_listing(&server).await;
+                let client = builtin_fixture_client(backend, kind, &server.uri());
+                assert_eq!(client.component.backend.kind(), backend);
+                assert_eq!(client.search_plan_capability(), None, "{backend:?} {kind}");
+
+                let search = async |cursor, budget| {
+                    tokio::time::timeout(
+                        std::time::Duration::from_mins(1),
+                        client.search_strategy(
+                            listing_strategy(cursor, budget),
+                            SearchMode::Auto,
+                            IndexerErrorOperation::AutomaticSearch,
+                            CancellationToken::new(),
+                        ),
+                    )
+                    .await
+                    .expect("search deadline")
+                    .expect("strategy search")
+                };
+
+                // With no page budget one search reads the whole listing.
+                let whole = search(None, None).await;
+                assert_eq!(whole.results.len(), 250, "{backend:?} {kind}");
+                assert_eq!(whole.completion, IndexerSearchCompletion::Complete);
+                assert_eq!(whole.next_cursor, None);
+                assert_eq!(searched_offsets(&server).await, [0, 100, 200]);
+
+                // A budget of two pages stops with the cursor of the third,
+                // and the resumed search reads only what is left.
+                let first = search(None, Some(2)).await;
+                assert_eq!(first.results.len(), 200, "{backend:?} {kind}");
+                assert_eq!(
+                    first.completion,
+                    IndexerSearchCompletion::Partial {
+                        reason: None,
+                        retry_after: None,
+                    }
+                );
+                assert_eq!(first.next_cursor.as_deref(), Some("offset:200"));
+                let rest = search(first.next_cursor, Some(2)).await;
+                assert_eq!(rest.results.len(), 50, "{backend:?} {kind}");
+                assert_eq!(rest.completion, IndexerSearchCompletion::Complete);
+                assert_eq!(rest.next_cursor, None);
+                assert_eq!(
+                    searched_offsets(&server).await,
+                    [0, 100, 200, 0, 100, 200],
+                    "{backend:?} {kind}"
+                );
+            }
+        }
+    }
+
+    /// Run directly, a plan answers each strategy with one provider page and
+    /// where the next one starts, the same from both backends.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_plan_answers_one_page_and_its_cursor_on_both_backends() {
+        for backend in [IndexerBackendKind::Component, IndexerBackendKind::Native] {
+            for kind in ["newznab", "torznab"] {
+                let server = wiremock::MockServer::start().await;
+                mount_listing(&server).await;
+                let client = builtin_fixture_client(backend, kind, &server.uri());
+                let (sender, mut receiver) = tokio::sync::mpsc::channel(8);
+                let plan = PluginSearchPlanRequest {
+                    plan_id: "plan-fixture".into(),
+                    strategies: vec![PluginSearchStrategyRequest {
+                        strategy_id: "listing".into(),
+                        labels: Vec::new(),
+                        request: PluginSearchRequest {
+                            query: "Example".into(),
+                            limit: 1000,
+                            ..Default::default()
+                        },
+                    }],
+                };
+                tokio::time::timeout(
+                    std::time::Duration::from_mins(1),
+                    client.invoke_component_search_plan(
+                        &plan,
+                        IndexerErrorOperation::AutomaticSearch,
+                        CancellationToken::new(),
+                        &IndexerSearchStrategyEventSink::new(sender),
+                    ),
+                )
+                .await
+                .expect("plan deadline")
+                .expect("plan summary");
+                let event = receiver.recv().await.expect("one event");
+                let response = event.response.expect("strategy result");
+                assert_eq!(response.results.len(), 100, "{backend:?} {kind}");
+                assert_eq!(
+                    response.completion,
+                    IndexerSearchCompletion::Partial {
+                        reason: None,
+                        retry_after: None,
+                    },
+                    "{backend:?} {kind}"
+                );
+                assert_eq!(response.next_cursor.as_deref(), Some("offset:100"));
+                assert!(receiver.recv().await.is_none(), "{backend:?} {kind}");
+                assert_eq!(searched_offsets(&server).await, [0], "{backend:?} {kind}");
+            }
+        }
+    }
+
     /// A built-in indexer on the native engine, against a local fixture.
     fn native_fixture_client(kind: &str, base_url: &str) -> WasmIndexerClient {
+        builtin_fixture_client(IndexerBackendKind::Native, kind, base_url)
+    }
+
+    /// A built-in indexer on `backend`, against a local fixture.
+    fn builtin_fixture_client(
+        backend: IndexerBackendKind,
+        kind: &str,
+        base_url: &str,
+    ) -> WasmIndexerClient {
         let asset = match kind {
             "torznab" => crate::builtins::TORZNAB,
             _ => crate::builtins::NEWZNAB,
@@ -5558,17 +5787,25 @@ mod tests {
         config.config_json = Some(
             serde_json::json!({"base_url": base_url, "api_key": "fake-key-0123456789"}).to_string(),
         );
+        let artifact = match backend {
+            IndexerBackendKind::Component => IndexerArtifact::Component(
+                crate::builtins::decode_builtin_wasm(asset).expect("bundled wasm"),
+            ),
+            IndexerBackendKind::Native => {
+                IndexerArtifact::Native(asset.native_indexer.expect("pinned built-in").provider)
+            }
+        };
         WasmIndexerClient::with_artifact(
-            IndexerArtifact::Native(asset.native_indexer.expect("pinned built-in").provider),
+            artifact,
             descriptor,
-            "Native fixture".into(),
+            "Built-in fixture".into(),
             config,
             None,
             Arc::new(scryer_application::NullIndexerErrorRecorder),
             &BTreeMap::new(),
             chrono::Utc::now(),
         )
-        .expect("native client")
+        .expect("built-in client")
     }
 
     async fn mount_fixture_feed(server: &wiremock::MockServer, body: &'static str) {
@@ -5774,6 +6011,81 @@ mod tests {
         assert_eq!(healthy.response.results[0].title, "Example.Result.One");
     }
 
+    /// Log lines written while a test holds the subscriber, as text.
+    #[derive(Clone, Default)]
+    struct CapturedLog(Arc<std::sync::Mutex<Vec<u8>>>);
+
+    impl std::io::Write for CapturedLog {
+        fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+            self.0.lock().expect("log buffer").extend_from_slice(bytes);
+            Ok(bytes.len())
+        }
+
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+
+    impl CapturedLog {
+        fn lines_containing(&self, needle: &str) -> Vec<String> {
+            String::from_utf8(self.0.lock().expect("log buffer").clone())
+                .expect("utf-8 log")
+                .lines()
+                .filter(|line| line.contains(needle))
+                .map(str::to_owned)
+                .collect()
+        }
+    }
+
+    // A current-thread runtime, so the thread-local subscriber sees every
+    // line the operation writes.
+    #[tokio::test]
+    async fn native_completion_log_reports_the_bodies_read_and_no_guest() {
+        let server = wiremock::MockServer::start().await;
+        mount_fixture_feed(&server, ONE_ITEM_FEED).await;
+        let client = native_fixture_client("newznab", &server.uri());
+        let log = CapturedLog::default();
+        let subscriber = tracing_subscriber::fmt()
+            .with_ansi(false)
+            .with_max_level(tracing::Level::INFO)
+            .with_writer({
+                let log = log.clone();
+                move || log.clone()
+            })
+            .finish();
+        let _subscriber = tracing::subscriber::set_default(subscriber);
+
+        let result = client
+            .call_search_request(
+                &fixture_search_request(),
+                IndexerErrorOperation::AutomaticSearch,
+                CancellationToken::new(),
+            )
+            .await
+            .expect("native search");
+        assert_eq!(result.response.results.len(), 1);
+
+        let searches = fixture_search_requests(&server).await;
+        assert!(searches >= 1);
+        let finished = log.lines_containing("indexer component invocation finished");
+        let search_line = finished
+            .iter()
+            .find(|line| line.contains("operation=\"indexer_search\""))
+            .unwrap_or_else(|| panic!("no search completion line in {finished:?}"));
+        assert!(search_line.contains("backend=\"native\""), "{search_line}");
+        assert!(
+            search_line.contains(&format!(
+                "response_bytes={}",
+                ONE_ITEM_FEED.len() * searches
+            )),
+            "{search_line}"
+        );
+        for line in &finished {
+            assert!(!line.contains("guest_"), "{line}");
+            assert!(!line.contains("retain_watermark_bytes"), "{line}");
+        }
+    }
+
     /// A native client whose operations get `timeout` instead of the
     /// configured budget, against a provider that never answers a search.
     async fn native_client_against_a_silent_provider(
@@ -5919,6 +6231,50 @@ mod tests {
             .expect("fresh component")
             .memory_policy = policy;
         client
+    }
+
+    #[tokio::test]
+    async fn host_results_carry_provider_extra_under_the_typed_fields() {
+        let client = native_fixture_client("torznab", "https://indexer.invalid");
+        let result = |title: &str| scryer_plugin_sdk::PluginSearchResult {
+            title: title.to_owned(),
+            seeders: Some(42),
+            provider_extra: std::collections::HashMap::from([
+                // A typed field wins over the provider's own value.
+                ("seeders".to_owned(), serde_json::Value::from(7)),
+                (
+                    "provider_specific".to_owned(),
+                    serde_json::Value::from("kept"),
+                ),
+            ]),
+            ..scryer_plugin_sdk::PluginSearchResult::default()
+        };
+        let response = host_search_response(
+            &client,
+            PluginSearchCallResponse {
+                response: PluginSearchResponse {
+                    results: vec![result("Example.One"), result("Example.Two")],
+                    ..PluginSearchResponse::default()
+                },
+                completion: IndexerSearchCompletion::Complete,
+            },
+        );
+        let expected = std::collections::HashMap::from([
+            ("seeders".to_owned(), serde_json::Value::from(42)),
+            (
+                "provider_specific".to_owned(),
+                serde_json::Value::from("kept"),
+            ),
+        ]);
+        assert_eq!(response.results.len(), 2);
+        for (host, title) in response.results.iter().zip(["Example.One", "Example.Two"]) {
+            assert_eq!(host.title, title);
+            assert_eq!(
+                host.source,
+                format!("Built-in fixture ({})", client.descriptor.provider_type())
+            );
+            assert_eq!(host.extra, expected);
+        }
     }
 
     #[tokio::test]
