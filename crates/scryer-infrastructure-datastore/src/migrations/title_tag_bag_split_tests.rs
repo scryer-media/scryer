@@ -88,7 +88,7 @@ async fn upgrade_splits_every_part_of_the_bag() {
             "scryer:release-numbering:dvd","scryer:library-numbering:community",
             "scryer:library-layout:applied","scryer:community-layout:available",
             "scryer:search-languages:","scryer:search-aliases:The Ashgrove Saga","scryer:search-aliases:ashgrove",
-            "scryer:mal-score:8.25","scryer:anime-media-type:tv","scryer:anime-status:finished_airing",
+            "scryer:mal-score:8.25","scryer:anime-media-type:TV Special","scryer:anime-status:Finished Airing",
             "scryer:retired-setting:x","root-folder:north","scryer:root-folder:/legacy","line\u0007break"]"#,
     )
     .await;
@@ -195,7 +195,7 @@ async fn upgrade_splits_every_part_of_the_bag() {
         anime,
         (
             Some(8.25),
-            Some("tv".to_string()),
+            Some("tv_special".to_string()),
             Some("finished_airing".to_string())
         )
     );

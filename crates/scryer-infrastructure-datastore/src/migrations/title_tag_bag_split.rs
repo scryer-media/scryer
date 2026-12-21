@@ -184,8 +184,18 @@ impl TitleBagPart {
                 }
                 vec![
                     Val::F64(parsed.anime_facts.mal_score),
-                    Val::Text(parsed.anime_facts.media_type.clone()),
-                    Val::Text(parsed.anime_facts.status.clone()),
+                    Val::Text(
+                        parsed
+                            .anime_facts
+                            .media_type
+                            .map(|value| value.code().to_owned()),
+                    ),
+                    Val::Text(
+                        parsed
+                            .anime_facts
+                            .status
+                            .map(|value| value.code().to_owned()),
+                    ),
                 ]
             }
         };

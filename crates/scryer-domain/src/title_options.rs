@@ -569,14 +569,166 @@ impl TitleOptions {
     }
 }
 
+/// A MyAnimeList word as one form for comparison: lower case, words joined by
+/// `_`. The site writes `TV Special`, its API `tv_special`.
+fn provider_word(text: &str) -> String {
+    text.trim().to_lowercase().replace([' ', '-'], "_")
+}
+
+/// The kind of anime MyAnimeList lists a title as.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum AnimeMediaType {
+    Tv,
+    TvSpecial,
+    Movie,
+    /// Original video animation: released on disc first.
+    Ova,
+    /// Original net animation: released online first.
+    Ona,
+    Special,
+    Music,
+    /// A commercial.
+    Cm,
+    /// A promotional video.
+    Pv,
+    /// Metadata named a type this build does not know.
+    Unknown,
+}
+
+impl AnimeMediaType {
+    pub const ALL: [Self; 10] = [
+        Self::Tv,
+        Self::TvSpecial,
+        Self::Movie,
+        Self::Ova,
+        Self::Ona,
+        Self::Special,
+        Self::Music,
+        Self::Cm,
+        Self::Pv,
+        Self::Unknown,
+    ];
+
+    /// The stored code.
+    #[must_use]
+    pub const fn code(self) -> &'static str {
+        match self {
+            Self::Tv => "tv",
+            Self::TvSpecial => "tv_special",
+            Self::Movie => "movie",
+            Self::Ova => "ova",
+            Self::Ona => "ona",
+            Self::Special => "special",
+            Self::Music => "music",
+            Self::Cm => "cm",
+            Self::Pv => "pv",
+            Self::Unknown => "unknown",
+        }
+    }
+
+    /// The type a stored code names.
+    #[must_use]
+    pub fn from_code(code: &str) -> Self {
+        Self::ALL
+            .into_iter()
+            .find(|value| value.code() == code)
+            .unwrap_or(Self::Unknown)
+    }
+
+    /// The type metadata names, in either of MyAnimeList's spellings; `None`
+    /// when it names none.
+    #[must_use]
+    pub fn from_provider(text: &str) -> Option<Self> {
+        let word = provider_word(text);
+        (!word.is_empty()).then(|| Self::from_code(&word))
+    }
+
+    /// MyAnimeList's own spelling, which the tag bag carried; `None` for a
+    /// type this build does not know.
+    const fn provider_text(self) -> Option<&'static str> {
+        Some(match self {
+            Self::Tv => "TV",
+            Self::TvSpecial => "TV Special",
+            Self::Movie => "Movie",
+            Self::Ova => "OVA",
+            Self::Ona => "ONA",
+            Self::Special => "Special",
+            Self::Music => "Music",
+            Self::Cm => "CM",
+            Self::Pv => "PV",
+            Self::Unknown => return None,
+        })
+    }
+}
+
+/// Whether an anime has aired, as MyAnimeList reports it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum AnimeStatus {
+    FinishedAiring,
+    CurrentlyAiring,
+    NotYetAired,
+    /// Metadata named a status this build does not know.
+    Unknown,
+}
+
+impl AnimeStatus {
+    pub const ALL: [Self; 4] = [
+        Self::FinishedAiring,
+        Self::CurrentlyAiring,
+        Self::NotYetAired,
+        Self::Unknown,
+    ];
+
+    /// The stored code.
+    #[must_use]
+    pub const fn code(self) -> &'static str {
+        match self {
+            Self::FinishedAiring => "finished_airing",
+            Self::CurrentlyAiring => "currently_airing",
+            Self::NotYetAired => "not_yet_aired",
+            Self::Unknown => "unknown",
+        }
+    }
+
+    /// The status a stored code names.
+    #[must_use]
+    pub fn from_code(code: &str) -> Self {
+        Self::ALL
+            .into_iter()
+            .find(|value| value.code() == code)
+            .unwrap_or(Self::Unknown)
+    }
+
+    /// The status metadata names, in either of MyAnimeList's spellings;
+    /// `None` when it names none.
+    #[must_use]
+    pub fn from_provider(text: &str) -> Option<Self> {
+        let word = provider_word(text);
+        (!word.is_empty()).then(|| Self::from_code(&word))
+    }
+
+    /// MyAnimeList's own spelling, which the tag bag carried; `None` for a
+    /// status this build does not know.
+    const fn provider_text(self) -> Option<&'static str> {
+        Some(match self {
+            Self::FinishedAiring => "Finished Airing",
+            Self::CurrentlyAiring => "Currently Airing",
+            Self::NotYetAired => "Not yet aired",
+            Self::Unknown => return None,
+        })
+    }
+}
+
 /// Facts about an anime title its metadata carries (MyAnimeList's score,
 /// media type and airing status). Written by hydration.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct AnimeFacts {
     pub mal_score: Option<f64>,
-    pub media_type: Option<String>,
-    pub status: Option<String>,
+    pub media_type: Option<AnimeMediaType>,
+    pub status: Option<AnimeStatus>,
 }
 
 impl AnimeFacts {
@@ -586,17 +738,17 @@ impl AnimeFacts {
     }
 
     /// The facts as the bag entries hydration wrote: score, media type,
-    /// status.
+    /// status. A type or status this build does not know has no entry.
     #[must_use]
     pub fn legacy_tag_entries(&self) -> Vec<String> {
         let mut entries = Vec::new();
         if let Some(score) = self.mal_score {
             entries.push(format!("{MAL_SCORE_TAG_PREFIX}{score}"));
         }
-        if let Some(media_type) = &self.media_type {
+        if let Some(media_type) = self.media_type.and_then(AnimeMediaType::provider_text) {
             entries.push(format!("{ANIME_MEDIA_TYPE_TAG_PREFIX}{media_type}"));
         }
-        if let Some(status) = &self.status {
+        if let Some(status) = self.status.and_then(AnimeStatus::provider_text) {
             entries.push(format!("{ANIME_STATUS_TAG_PREFIX}{status}"));
         }
         entries
@@ -801,15 +953,13 @@ pub fn parse_title_tag_bag(bag: &[String], source: TitleTagBagSource) -> ParsedT
                     value.parse::<f64>().ok().filter(|score| score.is_finite());
             }
         } else if let Some(value) = entry.strip_prefix(ANIME_MEDIA_TYPE_TAG_PREFIX) {
-            let value = value.trim();
-            if parsed.anime_facts.media_type.is_none() && !value.is_empty() {
-                parsed.anime_facts.media_type = Some(value.to_owned());
-            }
+            let facts = &mut parsed.anime_facts;
+            facts.media_type = facts
+                .media_type
+                .or_else(|| AnimeMediaType::from_provider(value));
         } else if let Some(value) = entry.strip_prefix(ANIME_STATUS_TAG_PREFIX) {
-            let value = value.trim();
-            if parsed.anime_facts.status.is_none() && !value.is_empty() {
-                parsed.anime_facts.status = Some(value.to_owned());
-            }
+            let facts = &mut parsed.anime_facts;
+            facts.status = facts.status.or_else(|| AnimeStatus::from_provider(value));
         } else {
             parsed.unknown_reserved.push(entry.to_owned());
         }
@@ -1296,9 +1446,93 @@ mod tests {
             parsed.anime_facts,
             AnimeFacts {
                 mal_score: Some(8.25),
-                media_type: Some("tv".to_owned()),
-                status: Some("finished_airing".to_owned()),
+                media_type: Some(AnimeMediaType::Tv),
+                status: Some(AnimeStatus::FinishedAiring),
             }
+        );
+    }
+
+    #[test]
+    fn anime_words_read_in_both_spellings_and_keep_the_sites_own_in_the_bag() {
+        for (word, media_type, entry) in [
+            ("TV", AnimeMediaType::Tv, Some("TV")),
+            ("tv", AnimeMediaType::Tv, Some("TV")),
+            ("TV Special", AnimeMediaType::TvSpecial, Some("TV Special")),
+            ("tv_special", AnimeMediaType::TvSpecial, Some("TV Special")),
+            ("MOVIE", AnimeMediaType::Movie, Some("Movie")),
+            ("OVA", AnimeMediaType::Ova, Some("OVA")),
+            (" ONA ", AnimeMediaType::Ona, Some("ONA")),
+            ("Special", AnimeMediaType::Special, Some("Special")),
+            ("Music", AnimeMediaType::Music, Some("Music")),
+            ("CM", AnimeMediaType::Cm, Some("CM")),
+            ("PV", AnimeMediaType::Pv, Some("PV")),
+            ("hologram", AnimeMediaType::Unknown, None),
+        ] {
+            let facts = stored(&[&format!("scryer:anime-media-type:{word}")]).anime_facts;
+            assert_eq!(facts.media_type, Some(media_type), "{word}");
+            assert_eq!(
+                facts.legacy_tag_entries(),
+                entry
+                    .map(|entry| format!("scryer:anime-media-type:{entry}"))
+                    .into_iter()
+                    .collect::<Vec<_>>(),
+                "{word}"
+            );
+        }
+        for (word, status, entry) in [
+            (
+                "Finished Airing",
+                AnimeStatus::FinishedAiring,
+                Some("Finished Airing"),
+            ),
+            (
+                "currently_airing",
+                AnimeStatus::CurrentlyAiring,
+                Some("Currently Airing"),
+            ),
+            (
+                "Not yet aired",
+                AnimeStatus::NotYetAired,
+                Some("Not yet aired"),
+            ),
+            ("paused", AnimeStatus::Unknown, None),
+        ] {
+            let facts = stored(&[&format!("scryer:anime-status:{word}")]).anime_facts;
+            assert_eq!(facts.status, Some(status), "{word}");
+            assert_eq!(
+                facts.legacy_tag_entries(),
+                entry
+                    .map(|entry| format!("scryer:anime-status:{entry}"))
+                    .into_iter()
+                    .collect::<Vec<_>>(),
+                "{word}"
+            );
+        }
+        let empty = stored(&["scryer:anime-media-type:", "scryer:anime-status: "]);
+        assert_eq!(empty.anime_facts, AnimeFacts::default());
+        assert_eq!(
+            AnimeMediaType::ALL.map(AnimeMediaType::code),
+            [
+                "tv",
+                "tv_special",
+                "movie",
+                "ova",
+                "ona",
+                "special",
+                "music",
+                "cm",
+                "pv",
+                "unknown",
+            ]
+        );
+        assert_eq!(
+            AnimeStatus::ALL.map(AnimeStatus::code),
+            [
+                "finished_airing",
+                "currently_airing",
+                "not_yet_aired",
+                "unknown",
+            ]
         );
     }
 

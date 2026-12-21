@@ -160,13 +160,9 @@ async fn saving_a_loaded_title_does_not_bring_a_deleted_tag_back() {
     .unwrap();
 
     let mut tx = SqlTx::Sqlite(pool.begin().await.unwrap());
-    super::replace_title_settings_rows_tx(
-        &mut tx,
-        &stale,
-        super::MissingLabels::LeaveOut,
-    )
-    .await
-    .expect("rows should save");
+    super::replace_title_settings_rows_tx(&mut tx, &stale, super::MissingLabels::LeaveOut)
+        .await
+        .expect("rows should save");
     match tx {
         SqlTx::Sqlite(tx) => tx.commit().await.unwrap(),
         SqlTx::Postgres(_) => unreachable!("the fixture is SQLite"),

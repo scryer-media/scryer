@@ -5279,8 +5279,14 @@ where
         options: decode_title_options(row)?,
         anime_facts: scryer_domain::AnimeFacts {
             mal_score: row.opt_f64("anime_mal_score")?,
-            media_type: row.opt_text("anime_media_type")?,
-            status: row.opt_text("anime_status")?,
+            media_type: row
+                .opt_text("anime_media_type")?
+                .as_deref()
+                .map(scryer_domain::AnimeMediaType::from_code),
+            status: row
+                .opt_text("anime_status")?
+                .as_deref()
+                .map(scryer_domain::AnimeStatus::from_code),
         },
     };
 
@@ -8350,8 +8356,18 @@ fn title_write_args(
         SqlArg::Bool(options.library_layout_applied),
         SqlArg::Bool(options.community_layout_available),
         SqlArg::OptF64(title.anime_facts.mal_score),
-        SqlArg::OptText(title.anime_facts.media_type.clone()),
-        SqlArg::OptText(title.anime_facts.status.clone()),
+        SqlArg::OptText(
+            title
+                .anime_facts
+                .media_type
+                .map(|value| value.code().to_owned()),
+        ),
+        SqlArg::OptText(
+            title
+                .anime_facts
+                .status
+                .map(|value| value.code().to_owned()),
+        ),
         SqlArg::OptTimestamp(metadata_hydration_next_attempt_at),
         SqlArg::I64(metadata_hydration_attempt_count),
     ]

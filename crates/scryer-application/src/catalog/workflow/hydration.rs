@@ -1668,8 +1668,7 @@ impl AppUseCase {
         title: &Title,
         bridge: Option<&scryer_domain::AnimeNumberingBridge>,
     ) {
-        if title.options.effective_library_numbering()
-            != scryer_domain::LibraryNumbering::Community
+        if title.options.effective_library_numbering() != scryer_domain::LibraryNumbering::Community
         {
             return;
         }
@@ -2029,9 +2028,8 @@ impl AppUseCase {
         {
             metadata_update.anime_facts = scryer_domain::AnimeFacts {
                 mal_score: primary.score.filter(|score| score.is_finite()),
-                media_type: (!primary.anime_media_type.is_empty())
-                    .then(|| primary.anime_media_type.clone()),
-                status: (!primary.status.is_empty()).then(|| primary.status.clone()),
+                media_type: scryer_domain::AnimeMediaType::from_provider(&primary.anime_media_type),
+                status: scryer_domain::AnimeStatus::from_provider(&primary.status),
             };
         }
         // Whether a community layout exists is read off the bridge this
@@ -2158,8 +2156,11 @@ impl AppUseCase {
         )
         .await;
         if has_episodes {
-            self.write_library_layout_after_hydration(&title, result.anime_numbering_bridge.as_ref())
-                .await;
+            self.write_library_layout_after_hydration(
+                &title,
+                result.anime_numbering_bridge.as_ref(),
+            )
+            .await;
         }
 
         tracing::debug!(
@@ -2606,7 +2607,10 @@ impl AppUseCase {
         let language = crate::normalize_metadata_language_code(language).ok_or_else(|| {
             AppError::validation_refused(
                 crate::error_reasons::catalog::METADATA_LANGUAGE_INVALID,
-                format!("metadata language must be one of {}", crate::metadata_language_choices()),
+                format!(
+                    "metadata language must be one of {}",
+                    crate::metadata_language_choices()
+                ),
             )
         })?;
 

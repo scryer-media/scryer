@@ -174,8 +174,8 @@ pub fn from_title_projected(
         search_languages,
         search_aliases,
         mal_score: anime_facts.mal_score,
-        anime_media_type: anime_facts.media_type,
-        anime_status: anime_facts.status,
+        anime_media_type: anime_facts.media_type.map(AnimeMediaTypeValue::from_domain),
+        anime_status: anime_facts.status.map(AnimeStatusValue::from_domain),
         external_ids: title
             .external_ids
             .into_iter()
