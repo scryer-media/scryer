@@ -269,7 +269,7 @@ fn resolve_allowed_commands(
 
     let mut commands = Vec::new();
     if let Some(config) =
-        config_json.and_then(|raw| crate::json_scalar::ConfigObject::parse(raw).ok())
+        config_json.and_then(|raw| scryer_codec::json::lenient::Fields::parse(raw).ok())
     {
         for key in ["path", "command", "executable", "script_path"] {
             if let Some(value) = config

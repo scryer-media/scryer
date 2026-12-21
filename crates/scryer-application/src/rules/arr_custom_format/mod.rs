@@ -18,7 +18,7 @@ mod translate;
 mod tests;
 
 use crate::error_reasons::arr_custom_formats as reasons;
-use crate::json_lenient::{ArrayOr, ObjectOr, Scalar};
+use scryer_codec::json::lenient::{Array, OptionalObject, Scalar};
 use crate::{AppError, RefusalFact};
 use scryer_codec::json::JsonError;
 use std::collections::HashMap;
@@ -297,7 +297,7 @@ pub struct ArrSingleFormatTranslation {
 /// One custom format as `GET /api/v3/customformat` lists it, read once and
 /// kept in memory for the run.
 #[derive(Debug, Clone)]
-pub struct ArrCustomFormat(ObjectOr<document::FormatDocument<'static>>);
+pub struct ArrCustomFormat(OptionalObject<document::FormatDocument<'static>>);
 
 impl ArrCustomFormat {
     /// Reads a list body in one pass. `Ok(None)` when it is not a list; the
@@ -305,11 +305,11 @@ impl ArrCustomFormat {
     /// reads, and translates as unreadable.
     pub fn list_from_body(body: &str) -> Result<Option<Vec<Self>>, JsonError> {
         let list =
-            scryer_codec::json::from_str::<ArrayOr<ObjectOr<document::FormatDocument<'_>>>>(body)?;
-        Ok(list.0.map(|formats| {
+            scryer_codec::json::from_str::<Array<OptionalObject<document::FormatDocument<'_>>>>(body)?;
+        Ok(list.into_items().map(|formats| {
             formats
                 .into_iter()
-                .map(|format| Self(ObjectOr(format.0.map(document::FormatDocument::into_owned))))
+                .map(|format| Self(OptionalObject(format.0.map(document::FormatDocument::into_owned))))
                 .collect()
         }))
     }

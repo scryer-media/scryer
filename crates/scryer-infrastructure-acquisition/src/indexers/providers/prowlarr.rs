@@ -33,7 +33,7 @@ use scryer_outbound_http::{
 use serde::{Deserialize, Serialize};
 use tokio::sync::RwLock;
 
-use crate::json_scalar::{ConfigObject, Scalar, owned_scalar};
+use scryer_codec::json::lenient::{Fields, Scalar, owned_scalar};
 use tracing::{debug, warn};
 
 pub const PROWLARR_PROVIDER_TYPE: &str = "prowlarr";
@@ -367,7 +367,7 @@ impl ProwlarrConfig {
         let value = config
             .config_json
             .as_deref()
-            .map(ConfigObject::parse)
+            .map(Fields::parse)
             .transpose()
             .map_err(|error| format!("Prowlarr config_json is invalid: {error}"))?
             .unwrap_or_default();
@@ -4345,7 +4345,7 @@ mod tests {
         assert_eq!(fields.len(), 8);
         assert_eq!(fields[4].value, Scalar::Composite);
         assert_eq!(fields[5].value, Scalar::Composite);
-        assert_eq!(fields[6].value, Scalar::Bool);
+        assert_eq!(fields[6].value, Scalar::Bool(true));
         assert_eq!(fields[7].value, Scalar::Null);
         assert_eq!(prowlarr_seed_ratio(fields), Some(2.5));
         assert_eq!(

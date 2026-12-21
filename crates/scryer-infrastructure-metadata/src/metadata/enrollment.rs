@@ -1152,7 +1152,7 @@ fn parse_string_json(raw: &str) -> Option<String> {
     if trimmed.is_empty() || trimmed == "null" {
         return None;
     }
-    match scryer_codec::json::from_str::<scryer_outbound_http::lenient::Text>(trimmed) {
+    match scryer_codec::json::from_str::<scryer_codec::json::lenient::Text>(trimmed) {
         Ok(text) => text.into_inner().filter(|s| !s.is_empty()),
         Err(_) => None,
     }

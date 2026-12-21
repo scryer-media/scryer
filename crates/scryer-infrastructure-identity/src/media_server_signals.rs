@@ -138,11 +138,12 @@ use scryer_application::{
 };
 use scryer_domain::{MediaServerConnection, MediaServerProvider, MediaServerSignalKind};
 use scryer_codec::xml;
-use scryer_outbound_http::lenient::{
-    Array, Entries, Flag, Id, IntegerOrString, Keyed, List, Object, OptionalObject, Scalar, Text,
+use scryer_codec::json::lenient::{
+    Array, Entries, Flag, Id, IntegerOrString, Keyed, List, Object, OptionalObject, StringOrNumber, Text,
     UnsignedOrString,
 };
-use scryer_outbound_http::{generic_reqwest_client, lenient_object, read_json, read_text};
+use scryer_codec::lenient_object;
+use scryer_outbound_http::{generic_reqwest_client, read_json, read_text};
 use serde::de::{self, DeserializeOwned, Deserializer, MapAccess, SeqAccess, Visitor};
 use serde::Deserialize;
 use tokio::sync::OnceCell;
@@ -263,16 +264,16 @@ lenient_object! {
     /// camel-cases its output does not turn every item unreadable.
     #[derive(Debug)]
     pub(crate) struct JellyfinItem (folded) {
-        pub(crate) id: Scalar = "Id",
-        pub(crate) kind: Scalar = "Type",
-        pub(crate) media_type: Scalar = "MediaType",
-        pub(crate) name: Scalar = "Name",
-        pub(crate) path: Scalar = "Path",
-        series_id: Scalar = "SeriesId",
-        season_id: Scalar = "SeasonId",
+        pub(crate) id: StringOrNumber = "Id",
+        pub(crate) kind: StringOrNumber = "Type",
+        pub(crate) media_type: StringOrNumber = "MediaType",
+        pub(crate) name: StringOrNumber = "Name",
+        pub(crate) path: StringOrNumber = "Path",
+        series_id: StringOrNumber = "SeriesId",
+        season_id: StringOrNumber = "SeasonId",
         season_number: IntegerOrString = "ParentIndexNumber",
         index_number: IntegerOrString = "IndexNumber",
-        provider_ids: Entries<Scalar> = "ProviderIds",
+        provider_ids: Entries<StringOrNumber> = "ProviderIds",
         user_data: OptionalObject<JellyfinUserData> = "UserData",
     }
 }
@@ -283,7 +284,7 @@ lenient_object! {
     pub(crate) struct JellyfinUserData (folded) {
         played: Flag = "Played",
         play_count: IntegerOrString = "PlayCount",
-        last_played_date: Scalar = "LastPlayedDate",
+        last_played_date: StringOrNumber = "LastPlayedDate",
         is_favorite: Flag = "IsFavorite",
     }
 }
@@ -374,7 +375,7 @@ lenient_object! {
     pub(crate) struct PlexItem (exact) {
         rating_key: Id = "ratingKey",
         pub(crate) kind: Text = "type",
-        pub(crate) title: Scalar = "title",
+        pub(crate) title: StringOrNumber = "title",
         view_count: IntegerOrString = "viewCount",
         last_viewed_at: IntegerOrString = "lastViewedAt",
         grandparent_rating_key: Id = "grandparentRatingKey",
@@ -384,7 +385,7 @@ lenient_object! {
         guid: Text = "guid",
         media: List<Object<PlexMedia>> = "Media",
         account_id: Id = "accountID",
-        viewed_at: Scalar = "viewedAt",
+        viewed_at: StringOrNumber = "viewedAt",
         pub(crate) user: Object<PlexUser> = "User",
     }
 }
@@ -2592,7 +2593,7 @@ fn apply_series_ids(
 
 /// A trimmed, non-empty string field of a Jellyfin or Emby item. A number
 /// is not read as one.
-fn keyed_string(field: &Keyed<Scalar>) -> Option<String> {
+fn keyed_string(field: &Keyed<StringOrNumber>) -> Option<String> {
     let value = field.get()?.as_str()?.trim();
     (!value.is_empty()).then(|| value.to_string())
 }
@@ -2612,7 +2613,7 @@ fn last_played_at(user_data: &JellyfinUserData) -> Option<DateTime<Utc>> {
     user_data
         .last_played_date
         .get()
-        .and_then(Scalar::as_str)
+        .and_then(StringOrNumber::as_str)
         .and_then(parse_timestamp)
 }
 
@@ -2623,22 +2624,22 @@ fn plex_id(value: &Id) -> Option<String> {
     (!text.is_empty()).then(|| text.to_string())
 }
 
-/// [`plex_id`] for a field kept as a [`Scalar`].
-fn scalar_string(value: &Scalar) -> Option<String> {
+/// [`plex_id`] for a field kept as a [`StringOrNumber`].
+fn scalar_string(value: &StringOrNumber) -> Option<String> {
     let text = value.as_text()?.trim();
     (!text.is_empty()).then(|| text.to_string())
 }
 
 /// An integer sent as a number or a numeric string: a float truncated, a
 /// number past `i64` saturated, as [`IntegerOrString`] reads one.
-fn scalar_integer(value: &Scalar) -> Option<i64> {
+fn scalar_integer(value: &StringOrNumber) -> Option<i64> {
     match value {
-        Scalar::String(text) => text.trim().parse().ok(),
-        Scalar::Number(text) => text
+        StringOrNumber::String(text) => text.trim().parse().ok(),
+        StringOrNumber::Number(text) => text
             .parse::<i64>()
             .ok()
             .or_else(|| text.parse::<f64>().ok().map(|number| number as i64)),
-        Scalar::Absent | Scalar::Other => None,
+        StringOrNumber::Absent | StringOrNumber::Other => None,
     }
 }
 

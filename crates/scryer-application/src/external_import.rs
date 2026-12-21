@@ -637,12 +637,12 @@ impl ExternalArrClient {
     pub async fn list_root_folders(&self) -> AppResult<Vec<ArrRootFolder>> {
         let body = self.api_body("rootfolder").await?;
         let folders = body
-            .decode::<wire::ArrayOr<wire::ObjectOr<wire::RootFolder<'_>>>>()?
-            .0
+            .decode::<wire::Array<wire::OptionalObject<wire::RootFolder<'_>>>>()?
+            .into_items()
             .ok_or_else(|| unexpected_source_response("rootfolder response was not an array"))?;
         Ok(folders
             .into_iter()
-            .filter_map(wire::ObjectOr::into_inner)
+            .filter_map(wire::OptionalObject::into_inner)
             .filter_map(|item| {
                 let id = wire::i64_field(&item.id)?;
                 let path = item.path.as_ref()?.as_str()?.to_string();
@@ -662,14 +662,14 @@ impl ExternalArrClient {
     pub async fn list_download_clients(&self) -> AppResult<Vec<ArrDownloadClient>> {
         let body = self.api_body("downloadclient").await?;
         let clients = body
-            .decode::<wire::ArrayOr<wire::ObjectOr<wire::Provider<'_>>>>()?
-            .0
+            .decode::<wire::Array<wire::OptionalObject<wire::Provider<'_>>>>()?
+            .into_items()
             .ok_or_else(|| {
                 unexpected_source_response("downloadclient response was not an array")
             })?;
 
         let mut results = Vec::new();
-        for item in clients.into_iter().filter_map(wire::ObjectOr::into_inner) {
+        for item in clients.into_iter().filter_map(wire::OptionalObject::into_inner) {
             let Some(id) = wire::i64_field(&item.id) else {
                 continue;
             };
@@ -686,7 +686,7 @@ impl ExternalArrClient {
             let detail = self.api_body(&format!("downloadclient/{id}")).await;
             let fields = match detail
                 .as_ref()
-                .map(|detail| detail.decode::<wire::ObjectOr<wire::ProviderFields<'_>>>())
+                .map(|detail| detail.decode::<wire::OptionalObject<wire::ProviderFields<'_>>>())
             {
                 Ok(Ok(detail)) => {
                     flatten_arr_fields(detail.into_inner().and_then(|detail| detail.fields))
@@ -711,12 +711,12 @@ impl ExternalArrClient {
     pub async fn list_indexers(&self) -> AppResult<Vec<ArrIndexer>> {
         let body = self.api_body("indexer").await?;
         let indexers = body
-            .decode::<wire::ArrayOr<wire::ObjectOr<wire::Provider<'_>>>>()?
-            .0
+            .decode::<wire::Array<wire::OptionalObject<wire::Provider<'_>>>>()?
+            .into_items()
             .ok_or_else(|| unexpected_source_response("indexer response was not an array"))?;
 
         let mut results = Vec::new();
-        for item in indexers.into_iter().filter_map(wire::ObjectOr::into_inner) {
+        for item in indexers.into_iter().filter_map(wire::OptionalObject::into_inner) {
             let Some(id) = wire::i64_field(&item.id) else {
                 continue;
             };
@@ -748,7 +748,7 @@ impl ExternalArrClient {
             .api_body_with_prefix(&api_prefix, self.api_bucket.naming_config_path(&api_prefix))
             .await?;
         let json = body
-            .decode::<wire::ObjectOr<wire::NamingConfig<'_>>>()?
+            .decode::<wire::OptionalObject<wire::NamingConfig<'_>>>()?
             .into_inner()
             .unwrap_or_default();
         let (rename, standard, folder) = match self.api_bucket {
@@ -784,7 +784,7 @@ impl ExternalArrClient {
             )
             .await?;
         let json = body
-            .decode::<wire::ObjectOr<wire::MediaManagementConfig<'_>>>()?
+            .decode::<wire::OptionalObject<wire::MediaManagementConfig<'_>>>()?
             .into_inner()
             .unwrap_or_default();
         Ok(ArrMediaManagementConfig {
@@ -797,13 +797,13 @@ impl ExternalArrClient {
     pub async fn list_metadata_providers(&self) -> AppResult<Vec<ArrMetadataProvider>> {
         let body = self.api_body("metadata").await?;
         let providers = body
-            .decode::<wire::ArrayOr<wire::ObjectOr<wire::Provider<'_>>>>()?
-            .0
+            .decode::<wire::Array<wire::OptionalObject<wire::Provider<'_>>>>()?
+            .into_items()
             .ok_or_else(|| unexpected_source_response("metadata response was not an array"))?;
 
         Ok(providers
             .into_iter()
-            .filter_map(wire::ObjectOr::into_inner)
+            .filter_map(wire::OptionalObject::into_inner)
             .filter_map(|item| {
                 Some(ArrMetadataProvider {
                     id: wire::i64_field(&item.id)?,
@@ -819,15 +819,15 @@ impl ExternalArrClient {
     pub async fn list_quality_profiles(&self) -> AppResult<Vec<ArrQualityProfile>> {
         let body = self.api_body("qualityprofile").await?;
         let profiles = body
-            .decode::<wire::ArrayOr<wire::ObjectOr<wire::QualityProfile<'_>>>>()?
-            .0
+            .decode::<wire::Array<wire::OptionalObject<wire::QualityProfile<'_>>>>()?
+            .into_items()
             .ok_or_else(|| {
                 unexpected_source_response("qualityprofile response was not an array")
             })?;
 
         Ok(profiles
             .into_iter()
-            .filter_map(wire::ObjectOr::into_inner)
+            .filter_map(wire::OptionalObject::into_inner)
             .filter_map(|item| {
                 Some(ArrQualityProfile {
                     id: wire::i64_field(&item.id)?,
@@ -844,14 +844,14 @@ impl ExternalArrClient {
     ) -> AppResult<Vec<ArrQualityProfileFormatScores>> {
         let body = self.api_body("qualityprofile").await?;
         let profiles = body
-            .decode::<wire::ArrayOr<wire::ObjectOr<wire::QualityProfile<'_>>>>()?
-            .0
+            .decode::<wire::Array<wire::OptionalObject<wire::QualityProfile<'_>>>>()?
+            .into_items()
             .ok_or_else(|| {
                 unexpected_source_response("qualityprofile response was not an array")
             })?;
         Ok(profiles
             .into_iter()
-            .filter_map(wire::ObjectOr::into_inner)
+            .filter_map(wire::OptionalObject::into_inner)
             .filter_map(|item| {
                 Some(ArrQualityProfileFormatScores {
                     id: wire::i64_field(&item.id)?,
@@ -889,13 +889,13 @@ impl ExternalArrClient {
         // each movie; fields the importer does not use are skipped unread.
         let body = self.api_body("movie").await?;
         let movies = body
-            .decode::<wire::ArrayOr<wire::ObjectOr<wire::Movie<'_>>>>()?
-            .0
+            .decode::<wire::Array<wire::OptionalObject<wire::Movie<'_>>>>()?
+            .into_items()
             .ok_or_else(|| unexpected_source_response("movie response was not an array"))?;
 
         Ok(movies
             .into_iter()
-            .filter_map(wire::ObjectOr::into_inner)
+            .filter_map(wire::OptionalObject::into_inner)
             .filter_map(|item| {
                 let id = wire::i64_field(&item.id)?;
                 let root_folder_path = item.root_folder_path.as_ref()?.as_str()?.trim().to_string();
@@ -935,13 +935,13 @@ impl ExternalArrClient {
         // each series; fields the importer does not use are skipped unread.
         let body = self.api_body("series").await?;
         let series = body
-            .decode::<wire::ArrayOr<wire::ObjectOr<wire::Series<'_>>>>()?
-            .0
+            .decode::<wire::Array<wire::OptionalObject<wire::Series<'_>>>>()?
+            .into_items()
             .ok_or_else(|| unexpected_source_response("series response was not an array"))?;
 
         Ok(series
             .into_iter()
-            .filter_map(wire::ObjectOr::into_inner)
+            .filter_map(wire::OptionalObject::into_inner)
             .filter_map(|item| {
                 let id = wire::i64_field(&item.id)?;
                 let root_folder_path = item.root_folder_path.as_ref()?.as_str()?.trim().to_string();
@@ -976,7 +976,7 @@ impl ExternalArrClient {
                     seasons,
                     statistics: item
                         .statistics
-                        .and_then(wire::ObjectOr::into_inner)
+                        .and_then(wire::OptionalObject::into_inner)
                         .map_or_default(|statistics| ArrSeriesStatistics {
                             total_episode_count: wire::i32_field(&statistics.total_episode_count)
                                 .or_else(|| wire::i32_field(&statistics.episode_count)),
@@ -999,13 +999,13 @@ impl ExternalArrClient {
         let path = sonarr_episode_list_path(series_id, &api_prefix);
         let body = self.api_body_with_prefix(&api_prefix, &path).await?;
         let episodes = body
-            .decode::<wire::ArrayOr<wire::ObjectOr<wire::Episode<'_>>>>()?
-            .0
+            .decode::<wire::Array<wire::OptionalObject<wire::Episode<'_>>>>()?
+            .into_items()
             .ok_or_else(|| unexpected_source_response("episode response was not an array"))?;
 
         Ok(episodes
             .into_iter()
-            .filter_map(wire::ObjectOr::into_inner)
+            .filter_map(wire::OptionalObject::into_inner)
             .filter_map(|item| {
                 let id = wire::i64_field(&item.id)?;
                 let season_number = wire::i32_field(&item.season_number)?;
@@ -1051,7 +1051,7 @@ impl ExternalArrClient {
             .api_body_with_prefix(&api_prefix, "system/status")
             .await?;
         let json = body
-            .decode::<wire::ObjectOr<wire::SystemStatus<'_>>>()?
+            .decode::<wire::OptionalObject<wire::SystemStatus<'_>>>()?
             .into_inner()
             .unwrap_or_default();
         let text = |field: &wire::Field<'_>| {
@@ -1109,7 +1109,7 @@ impl ExternalArrClient {
 
     async fn api_get_unversioned<T>(&self, path: &str) -> AppResult<T>
     where
-        T: serde::de::DeserializeOwned + Send + 'static,
+        T: serde::de::DeserializeOwned,
     {
         let path = path.trim_start_matches('/');
         let url = format!("{}/{}", self.effective_base_url, path);
@@ -1423,7 +1423,7 @@ fn same_base_url(left: &str, right: &str) -> bool {
 /// The path of an embedded file record: its `path`, or its `relativePath`
 /// under the parent's folder. Only an object has one.
 fn arr_nested_file_path(
-    value: Option<&wire::ObjectOr<wire::FileRecord<'_>>>,
+    value: Option<&wire::OptionalObject<wire::FileRecord<'_>>>,
     parent_path: Option<&str>,
 ) -> Option<String> {
     let file = value?.0.as_ref()?;

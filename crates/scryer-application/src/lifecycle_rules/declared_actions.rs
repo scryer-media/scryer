@@ -32,10 +32,10 @@ pub const LIFECYCLE_DECLARED_ACTIONS_SCHEMA_VERSION: u32 = 3;
 /// key skipped unread.
 #[derive(Default)]
 struct SchemaProbe<'a> {
-    schema_version: Option<crate::json_lenient::Scalar<'a>>,
+    schema_version: Option<scryer_codec::json::lenient::Scalar<'a>>,
 }
 
-crate::json_lenient::lenient_record!(SchemaProbe {
+scryer_codec::lenient_record!(SchemaProbe {
     "schema_version" => schema_version,
 });
 
@@ -133,7 +133,7 @@ impl LifecycleDeclaredActions {
     pub fn from_persisted_json(json: &str) -> Result<Option<Self>, LifecycleActionSequenceError> {
         // The schema is read first; only a current document is decoded whole.
         let probe =
-            scryer_codec::json::from_str::<crate::json_lenient::ObjectOr<SchemaProbe<'_>>>(json)
+            scryer_codec::json::from_str::<scryer_codec::json::lenient::OptionalObject<SchemaProbe<'_>>>(json)
                 .map_err(|error| {
                     LifecycleActionSequenceError::InvalidEnvelope(error.to_string())
                 })?;
@@ -142,15 +142,11 @@ impl LifecycleDeclaredActions {
                 "lifecycle action must be an object".into(),
             ));
         };
-        let current = match probe.schema_version {
-            Some(crate::json_lenient::Scalar::U64(version)) => {
-                version == u64::from(LIFECYCLE_DECLARED_ACTIONS_SCHEMA_VERSION)
-            }
-            Some(crate::json_lenient::Scalar::I64(version)) => {
-                version == i64::from(LIFECYCLE_DECLARED_ACTIONS_SCHEMA_VERSION)
-            }
-            _ => false,
-        };
+        let current = probe
+            .schema_version
+            .as_ref()
+            .and_then(scryer_codec::json::lenient::Scalar::as_i64)
+            == Some(i64::from(LIFECYCLE_DECLARED_ACTIONS_SCHEMA_VERSION));
         if !current {
             return Ok(None);
         }

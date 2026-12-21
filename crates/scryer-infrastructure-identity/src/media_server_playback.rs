@@ -35,8 +35,9 @@ use scryer_application::{
     MediaServerPlaybackProbe, PlaybackActivitySnapshot, PlaybackProbeStatus, PlayingMedia,
 };
 use scryer_domain::{MediaServerConnection, MediaServerProvider};
-use scryer_outbound_http::lenient::{Array, Id, Keyed, Object, Scalar};
-use scryer_outbound_http::{generic_reqwest_client, lenient_object, read_json};
+use scryer_codec::json::lenient::{Array, Id, Keyed, Object, StringOrNumber};
+use scryer_codec::lenient_object;
+use scryer_outbound_http::{generic_reqwest_client, read_json};
 use serde::de::DeserializeOwned;
 use url::Url;
 
@@ -50,7 +51,7 @@ lenient_object! {
     /// One Jellyfin or Emby session.
     struct Session (exact) {
         now_playing_item: Option<Object<JellyfinItem>> = "NowPlayingItem",
-        user_id: Scalar = "UserId",
+        user_id: StringOrNumber = "UserId",
     }
 }
 
@@ -386,13 +387,13 @@ fn jellyfin_playing_media(item: &JellyfinItem, account_id: Option<String>) -> Pl
     let audio = [&item.media_type, &item.kind].into_iter().any(|field| {
         field
             .exact()
-            .and_then(Scalar::as_str)
+            .and_then(StringOrNumber::as_str)
             .is_some_and(|value| value.eq_ignore_ascii_case("audio"))
     });
     if audio {
         return PlayingMedia::Audio;
     }
-    let exact_text = |field: &Keyed<Scalar>| {
+    let exact_text = |field: &Keyed<StringOrNumber>| {
         field.exact().and_then(scalar_text)
     };
     PlayingMedia::Other {
@@ -415,7 +416,7 @@ fn blank_play_state(
 }
 
 /// A trimmed, non-empty string or number.
-fn scalar_text(value: &Scalar) -> Option<String> {
+fn scalar_text(value: &StringOrNumber) -> Option<String> {
     let text = value.as_text()?.trim();
     (!text.is_empty()).then(|| text.to_string())
 }

@@ -6,7 +6,8 @@
 //! collection settings may sit at the top level or inside `collection`.
 
 use super::{MAX_MAINTAINERR_RULE_GROUPS, MaintainerrImportRefusal};
-use crate::json_lenient::{ArrayOr, ObjectOr, Scalar, lenient_record};
+use scryer_codec::json::lenient::{Array, OptionalObject, Scalar};
+use scryer_codec::lenient_record;
 use scryer_codec::json::JsonError;
 use serde::Deserialize;
 use serde::de::{self, Deserializer, IgnoredAny, MapAccess, SeqAccess, Visitor};
@@ -48,14 +49,14 @@ impl MediaLevel {
                 "episode" | "4" => Some(Self::Episode),
                 _ => None,
             },
-            Scalar::I64(_) | Scalar::U64(_) | Scalar::F64(_) => match as_i64(value)? {
+            Scalar::Int(_) | Scalar::UInt(_) | Scalar::Float(_) => match as_i64(value)? {
                 1 => Some(Self::Movie),
                 2 => Some(Self::Show),
                 3 => Some(Self::Season),
                 4 => Some(Self::Episode),
                 _ => None,
             },
-            Scalar::Bool(_) | Scalar::Other => None,
+            Scalar::Bool(_) | Scalar::Null | Scalar::Composite => None,
         }
     }
 }
@@ -90,7 +91,7 @@ pub(super) fn decode_catalogue(json: &str) -> Result<Catalogue, MaintainerrImpor
 pub(super) fn decode_catalogue_body(
     json: &str,
 ) -> Result<Result<Catalogue, MaintainerrImportRefusal>, JsonError> {
-    let document = scryer_codec::json::from_str::<ObjectOr<CatalogueDocument<'_>>>(json)?;
+    let document = scryer_codec::json::from_str::<OptionalObject<CatalogueDocument<'_>>>(json)?;
     Ok(document
         .into_inner()
         .ok_or(MaintainerrImportRefusal::ConstantsJsonInvalid)
@@ -101,7 +102,7 @@ pub(super) fn decode_catalogue_body(
 /// complete, so a mistyped one refuses the whole document.
 #[derive(Default)]
 struct CatalogueDocument<'a> {
-    applications: Option<ArrayOr<ObjectOr<ApplicationDocument<'a>>>>,
+    applications: Option<Array<OptionalObject<ApplicationDocument<'a>>>>,
 }
 
 lenient_record!(CatalogueDocument {
@@ -112,7 +113,7 @@ lenient_record!(CatalogueDocument {
 struct ApplicationDocument<'a> {
     id: Field<'a>,
     name: Field<'a>,
-    props: Option<ArrayOr<ObjectOr<PropertyDocument<'a>>>>,
+    props: Option<Array<OptionalObject<PropertyDocument<'a>>>>,
 }
 
 lenient_record!(ApplicationDocument {
@@ -126,7 +127,7 @@ struct PropertyDocument<'a> {
     id: Field<'a>,
     name: Field<'a>,
     human_name: Field<'a>,
-    kind: Option<ObjectOr<PropertyType<'a>>>,
+    kind: Option<OptionalObject<PropertyType<'a>>>,
 }
 
 lenient_record!(PropertyDocument {
@@ -149,7 +150,7 @@ fn catalogue_from(document: CatalogueDocument<'_>) -> Result<Catalogue, Maintain
     let invalid = MaintainerrImportRefusal::ConstantsJsonInvalid;
     let applications = document
         .applications
-        .and_then(|list| list.0)
+        .and_then(Array::into_items)
         .ok_or(invalid)?;
     let mut catalogue = Catalogue::default();
     for application in applications {
@@ -173,7 +174,7 @@ fn catalogue_from(document: CatalogueDocument<'_>) -> Result<Catalogue, Maintain
                 .to_string();
             let type_key = prop
                 .kind
-                .and_then(ObjectOr::into_inner)
+                .and_then(OptionalObject::into_inner)
                 .and_then(|kind| kind.key)
                 .as_ref()
                 .and_then(as_key)
@@ -270,11 +271,11 @@ pub(super) struct GroupsRead {
 /// Reads a rule-groups body in one pass; `None` when it is not a list.
 /// Every shape decodes, so the error is only ever invalid JSON.
 pub(super) fn decode_groups_body(json: &str) -> Result<Option<GroupsRead>, JsonError> {
-    let list = scryer_codec::json::from_str::<ArrayOr<ObjectOr<GroupDocument<'_>>>>(json)?;
-    Ok(list.0.map(read_groups))
+    let list = scryer_codec::json::from_str::<Array<OptionalObject<GroupDocument<'_>>>>(json)?;
+    Ok(list.into_items().map(read_groups))
 }
 
-fn read_groups(groups: Vec<ObjectOr<GroupDocument<'_>>>) -> GroupsRead {
+fn read_groups(groups: Vec<OptionalObject<GroupDocument<'_>>>) -> GroupsRead {
     let invalid = MaintainerrImportRefusal::GroupsJsonInvalid;
     let mut radarr_settings_ids = BTreeSet::new();
     let mut sonarr_settings_ids = BTreeSet::new();
@@ -330,8 +331,8 @@ pub(super) fn decode_profiles_body(
     json: &str,
 ) -> Result<Result<Vec<(i64, String)>, MaintainerrImportRefusal>, JsonError> {
     let invalid = MaintainerrImportRefusal::ProfilesJsonInvalid;
-    let list = scryer_codec::json::from_str::<ArrayOr<ObjectOr<ProfileDocument<'_>>>>(json)?;
-    Ok(list.0.ok_or(invalid).and_then(|profiles| {
+    let list = scryer_codec::json::from_str::<Array<OptionalObject<ProfileDocument<'_>>>>(json)?;
+    Ok(list.into_items().ok_or(invalid).and_then(|profiles| {
         profiles
             .into_iter()
             .map(|profile| {
@@ -363,7 +364,7 @@ struct GroupDocument<'a> {
     is_active: Field<'a>,
     use_rules: Field<'a>,
     data_type: Field<'a>,
-    collection: Option<ObjectOr<CollectionDocument<'a>>>,
+    collection: Option<OptionalObject<CollectionDocument<'a>>>,
     rules: Option<RuleList<'a>>,
     arr_action: Field<'a>,
     delete_after_days: Field<'a>,
@@ -414,7 +415,7 @@ lenient_record!(CollectionDocument {
 
 /// A group's `rules`: a list, or any other value (not a list).
 enum RuleList<'a> {
-    List(Vec<ObjectOr<RuleEntry<'a>>>),
+    List(Vec<OptionalObject<RuleEntry<'a>>>),
     NotList,
 }
 
@@ -476,7 +477,7 @@ struct RuleDto<'a> {
     last_val: Option<IdPair<'a>>,
     operator: Field<'a>,
     action: Field<'a>,
-    custom_val: Option<ObjectOr<CustomDocument<'a>>>,
+    custom_val: Option<OptionalObject<CustomDocument<'a>>>,
     username: Field<'a>,
     section: Field<'a>,
 }
@@ -501,7 +502,7 @@ struct RuleEntry<'a> {
     last_val: Option<IdPair<'a>>,
     operator: Field<'a>,
     action: Field<'a>,
-    custom_val: Option<ObjectOr<CustomDocument<'a>>>,
+    custom_val: Option<OptionalObject<CustomDocument<'a>>>,
     username: Field<'a>,
     section: Field<'a>,
 }
@@ -674,7 +675,7 @@ lenient_record!(CustomDocument {
 
 fn decode_group(group: GroupDocument<'_>) -> Option<DecodedGroup> {
     let id = group.id.as_ref().and_then(as_i64)?;
-    let collection = group.collection.and_then(ObjectOr::into_inner);
+    let collection = group.collection.and_then(OptionalObject::into_inner);
     let level = group
         .data_type
         .as_ref()
@@ -685,7 +686,7 @@ fn decode_group(group: GroupDocument<'_>) -> Option<DecodedGroup> {
         Some(RuleList::List(rules)) => {
             // Maintainerr evaluates a group's rules in row id order.
             let mut ordered: Vec<Option<RuleEntry<'_>>> =
-                rules.into_iter().map(ObjectOr::into_inner).collect();
+                rules.into_iter().map(OptionalObject::into_inner).collect();
             let rule_id = |rule: &Option<RuleEntry<'_>>| {
                 rule.as_ref()
                     .and_then(|rule| rule.id.as_ref())
@@ -761,7 +762,7 @@ fn decode_rule(entry: Option<RuleEntry<'_>>) -> Result<DecodedRule, String> {
     let mut entry = entry.ok_or_else(|| "the rule is not an object".to_string())?;
     match entry.rule_json.take() {
         Some(RuleJson::Text(text)) => {
-            let dto = scryer_codec::json::from_str::<ObjectOr<RuleDto<'_>>>(&text)
+            let dto = scryer_codec::json::from_str::<OptionalObject<RuleDto<'_>>>(&text)
                 .map_err(|_| "the rule's ruleJson is not valid JSON".to_string())?
                 .into_inner()
                 .ok_or_else(|| "the rule's ruleJson is not an object".to_string())?;
@@ -820,7 +821,7 @@ fn decode_dto(dto: RuleDto<'_>, entry_section: Field<'_>) -> Result<DecodedRule,
         .ok_or_else(|| "the rule has no comparison".to_string())?;
     let custom = match dto.custom_val {
         None => None,
-        Some(ObjectOr(Some(custom))) => {
+        Some(OptionalObject(Some(custom))) => {
             let rule_type_id = custom
                 .rule_type_id
                 .as_ref()
@@ -836,7 +837,7 @@ fn decode_dto(dto: RuleDto<'_>, entry_section: Field<'_>) -> Result<DecodedRule,
                 value,
             })
         }
-        Some(ObjectOr(None)) => return Err("the rule's custom value is not an object".to_string()),
+        Some(OptionalObject(None)) => return Err("the rule's custom value is not an object".to_string()),
     };
     // Maintainerr reads the section of the stored rule, not of its JSON.
     let section = entry_section
@@ -865,24 +866,24 @@ fn decode_dto(dto: RuleDto<'_>, entry_section: Field<'_>) -> Result<DecodedRule,
 /// An integer, an integral number below 9e15, or a string holding an integer.
 fn as_i64(value: &Scalar<'_>) -> Option<i64> {
     match value {
-        Scalar::I64(value) => Some(*value),
+        Scalar::Int(value) => Some(*value),
         // Past `i64::MAX` the float reading is past 9e15 too.
-        Scalar::U64(value) => i64::try_from(*value).ok(),
-        Scalar::F64(float) => Some(*float)
+        Scalar::UInt(value) => i64::try_from(*value).ok(),
+        Scalar::Float(float) => Some(*float)
             .filter(|float| float.fract() == 0.0 && float.abs() < 9.0e15)
             .map(|float| float as i64),
         Scalar::Str(text) => text.trim().parse().ok(),
-        Scalar::Bool(_) | Scalar::Other => None,
+        Scalar::Bool(_) | Scalar::Null | Scalar::Composite => None,
     }
 }
 
 fn as_f64(value: &Scalar<'_>) -> Option<f64> {
     match value {
-        Scalar::I64(value) => Some(*value as f64),
-        Scalar::U64(value) => Some(*value as f64),
-        Scalar::F64(value) => Some(*value),
+        Scalar::Int(value) => Some(*value as f64),
+        Scalar::UInt(value) => Some(*value as f64),
+        Scalar::Float(value) => Some(*value),
         Scalar::Str(text) => text.trim().parse().ok(),
-        Scalar::Bool(_) | Scalar::Other => None,
+        Scalar::Bool(_) | Scalar::Null | Scalar::Composite => None,
     }
     .filter(|float: &f64| float.is_finite())
 }
@@ -890,9 +891,9 @@ fn as_f64(value: &Scalar<'_>) -> Option<f64> {
 fn as_text(value: &Scalar<'_>) -> Option<String> {
     match value {
         Scalar::Str(text) => Some(text.to_string()),
-        Scalar::I64(_) | Scalar::U64(_) | Scalar::F64(_) => value.number_text(),
+        Scalar::Int(_) | Scalar::UInt(_) | Scalar::Float(_) => value.number_text(),
         Scalar::Bool(flag) => Some(flag.to_string()),
-        Scalar::Other => None,
+        Scalar::Null | Scalar::Composite => None,
     }
 }
 

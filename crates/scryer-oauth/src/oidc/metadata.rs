@@ -3,8 +3,8 @@
 use std::fmt;
 
 use reqwest::Url;
-use scryer_outbound_http::lenient::Text;
-use scryer_outbound_http::lenient_object;
+use scryer_codec::json::lenient::Text;
+use scryer_codec::lenient_object;
 use serde::de::{self, Deserialize, Deserializer, IgnoredAny, MapAccess, SeqAccess, Visitor};
 
 use crate::client::{AuthorizationServer, ClientAuthMethod};

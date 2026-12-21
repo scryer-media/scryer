@@ -15,7 +15,7 @@ use serde::de::{
 };
 use serde_json::Value;
 
-use super::super::json_scalar::{OwnedScalar, RawKey, Scalar, drain_map, drain_seq};
+use scryer_codec::json::lenient::{OwnedScalar, Scalar, Str, drain_map, drain_seq};
 
 /// A SABnzbd API mode: the `mode` request parameter.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -446,7 +446,7 @@ impl<'de> Deserialize<'de> for SabSlotElement {
 
             fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Self::Value, A::Error> {
                 let mut slot = SabSlot::default();
-                while let Some(key) = map.next_key::<RawKey<'de>>()? {
+                while let Some(key) = map.next_key::<Str<'de>>()? {
                     match slot.field(&key.0) {
                         Some(field) => *field = Some(map.next_value::<OwnedScalar>()?.0),
                         None => {
@@ -547,7 +547,7 @@ impl<'de> Deserialize<'de> for SabSection {
                 let mut slots = None;
                 let mut paused = None;
                 let mut noofslots_total = None;
-                while let Some(key) = map.next_key::<RawKey<'de>>()? {
+                while let Some(key) = map.next_key::<Str<'de>>()? {
                     match key.0.as_ref() {
                         "slots" => slots = Some(map.next_value::<SabSlotList>()?),
                         "paused" => paused = Some(map.next_value::<OwnedScalar>()?.0),
@@ -707,7 +707,7 @@ impl<'de> Deserialize<'de> for SabListing {
 
             fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Self::Value, A::Error> {
                 let mut listing = SabListing::default();
-                while let Some(key) = map.next_key::<RawKey<'de>>()? {
+                while let Some(key) = map.next_key::<Str<'de>>()? {
                     match key.0.as_ref() {
                         "queue" => listing.queue = Some(map.next_value()?),
                         "history" => listing.history = Some(map.next_value()?),

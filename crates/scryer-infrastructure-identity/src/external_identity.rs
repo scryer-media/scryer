@@ -14,8 +14,8 @@ use scryer_domain::{
     ExternalAccountProvider, ExternalId, MediaServerConnection, MediaServerProvider,
 };
 use scryer_codec::xml;
-use scryer_outbound_http::lenient_object;
-use scryer_outbound_http::lenient::{Id, List, Object, OptionalObject, Signed, Text};
+use scryer_codec::lenient_object;
+use scryer_codec::json::lenient::{Id, List, Object, OptionalObject, Signed, Text};
 use scryer_outbound_http::{generic_reqwest_client, no_redirect_reqwest_client};
 
 use crate::catalog_paging::{CatalogPager, CatalogScanLimits, read_catalog_json};
@@ -1913,7 +1913,7 @@ pub(crate) struct PlexAnswer<T> {
 impl<'de, T: Deserialize<'de> + Default> Deserialize<'de> for PlexAnswer<T> {
     fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         Ok(Self {
-            container: scryer_outbound_http::lenient::only_key(deserializer, "MediaContainer")?
+            container: scryer_codec::json::lenient::only_key(deserializer, "MediaContainer")?
                 .unwrap_or_default(),
         })
     }

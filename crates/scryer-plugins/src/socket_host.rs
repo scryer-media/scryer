@@ -426,7 +426,7 @@ fn resolve_socket_permissions(
     config_json: Option<&str>,
 ) -> Vec<ResolvedSocketPermission> {
     // An unreadable config grants no configured host.
-    let config = config_json.and_then(|raw| crate::json_scalar::ConfigObject::parse(raw).ok());
+    let config = config_json.and_then(|raw| scryer_codec::json::lenient::Fields::parse(raw).ok());
     descriptor
         .socket_permissions
         .iter()
@@ -450,7 +450,7 @@ fn resolve_socket_permissions(
 
 fn resolve_socket_host_pattern(
     pattern: &str,
-    config: Option<&crate::json_scalar::ConfigObject<'_>>,
+    config: Option<&scryer_codec::json::lenient::Fields<'_>>,
 ) -> Option<String> {
     let pattern = pattern.trim();
     let Some(key) = socket_host_pattern_config_key(pattern) else {

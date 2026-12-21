@@ -24,8 +24,9 @@ use std::marker::PhantomData;
 
 use serde::de::{Deserialize, Deserializer, IgnoredAny, MapAccess, SeqAccess, Visitor};
 
-use super::super::json_scalar::{RawKey, drain_map, drain_seq};
-pub(super) use super::super::json_scalar::{Scalar, lenient_f64, lenient_i64};
+pub(super) use super::super::{lenient_f64, lenient_i64};
+use scryer_codec::json::lenient::{Str, drain_map, drain_seq};
+pub(super) use scryer_codec::json::lenient::Scalar;
 
 macro_rules! nzbget_fields {
     ($($variant:ident => $key:literal),* $(,)?) => {
@@ -977,7 +978,7 @@ impl<'de, C: Collect<'de>, K: ListKeys> Visitor<'de> for ListVisitor<C, K> {
         let mut preferred = None;
         let mut lower = None;
         let mut items = None;
-        while let Some(key) = map.next_key::<RawKey<'de>>()? {
+        while let Some(key) = map.next_key::<Str<'de>>()? {
             let key = key.0;
             let slot = if key == K::PREFERRED {
                 &mut preferred
@@ -1076,7 +1077,7 @@ impl<'de> Deserialize<'de> for RpcFault<'de> {
 
             fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Self::Value, A::Error> {
                 let mut fault = RpcFault::default();
-                while let Some(key) = map.next_key::<RawKey<'de>>()? {
+                while let Some(key) = map.next_key::<Str<'de>>()? {
                     match key.0.as_ref() {
                         "code" => fault.code = Some(map.next_value()?),
                         "message" => fault.message = Some(map.next_value()?),
@@ -1162,7 +1163,7 @@ impl<'de, R: Deserialize<'de>> Deserialize<'de> for Reply<'de, R> {
 
             fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Self::Value, A::Error> {
                 let mut reply = Self::empty();
-                while let Some(key) = map.next_key::<RawKey<'de>>()? {
+                while let Some(key) = map.next_key::<Str<'de>>()? {
                     match key.0.as_ref() {
                         "error" => reply.error = Some(map.next_value()?),
                         "result" => reply.result = Some(map.next_value()?),

@@ -10,8 +10,8 @@ use std::collections::HashMap;
 use std::fmt;
 
 use reqwest::Url;
-use scryer_outbound_http::lenient::{Text, Unsigned};
-use scryer_outbound_http::lenient_object;
+use scryer_codec::json::lenient::{Text, Unsigned};
+use scryer_codec::lenient_object;
 
 use crate::error::{Endpoint, OAuthError, ProviderErrorCode, sanitize_description};
 use crate::http::{HttpClient, parse_client_url};

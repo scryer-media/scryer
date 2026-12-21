@@ -13,7 +13,7 @@ use serde::Deserialize;
 use serde::de::{Deserializer, IgnoredAny, MapAccess, SeqAccess, Visitor};
 use serde_json::Value;
 
-use super::super::json_scalar::{RawKey, Scalar};
+use scryer_codec::json::lenient::{Scalar, Str};
 use super::{
     QueueEventPayload, QueueSnapshotPayload, TORRENT_ROWS_SUBSCRIPTION_ID, TorrentRowUpdatePayload,
 };
@@ -89,7 +89,7 @@ impl<'de> Deserialize<'de> for FrameData {
 
             fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Self::Value, A::Error> {
                 let mut data = FrameData::default();
-                while let Some(key) = map.next_key::<RawKey<'de>>()? {
+                while let Some(key) = map.next_key::<Str<'de>>()? {
                     match key.0.as_ref() {
                         "queueSnapshots" => data.queue_snapshots = Some(map.next_value()?),
                         "queueEvents" => data.queue_events = Some(map.next_value()?),
@@ -225,7 +225,7 @@ impl<'de> Deserialize<'de> for DataPayload {
 
             fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Self::Value, A::Error> {
                 let mut data = None;
-                while let Some(key) = map.next_key::<RawKey<'de>>()? {
+                while let Some(key) = map.next_key::<Str<'de>>()? {
                     if key.0 == "data" {
                         data = map.next_value::<Option<FrameData>>()?;
                     } else {
@@ -272,7 +272,7 @@ impl<'de> Deserialize<'de> for FirstRead {
                 let mut payload = FramePayload::Absent;
                 let mut read_as = None;
                 let mut deferred = false;
-                while let Some(key) = map.next_key::<RawKey<'de>>()? {
+                while let Some(key) = map.next_key::<Str<'de>>()? {
                     match key.0.as_ref() {
                         "type" => {
                             let raw = map.next_value::<Scalar<'de>>()?;
@@ -381,7 +381,7 @@ fn read_late_payload<'de, D: Deserializer<'de>>(
 
         fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Self::Value, A::Error> {
             let mut payload = FramePayload::Absent;
-            while let Some(key) = map.next_key::<RawKey<'de>>()? {
+            while let Some(key) = map.next_key::<Str<'de>>()? {
                 if key.0 == "payload" {
                     payload = self.0.read(&mut map)?;
                 } else {

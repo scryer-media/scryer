@@ -9,7 +9,7 @@ use scryer_plugin_sdk::{
 };
 use url::Url;
 
-use crate::json_scalar::{ConfigObject, Scalar};
+use scryer_codec::json::lenient::{Fields, IntegerRule};
 
 const SUPPORTED_PROFILE_SCHEMA_VERSION: u32 = 1;
 const CUSTOM_PROFILE_ID: &str = "custom";
@@ -122,7 +122,7 @@ impl<'a> NewznabProfileCatalog<'a> {
     fn resolve_effective(
         &self,
         selected: Option<usize>,
-        config: &ConfigObject<'_>,
+        config: &Fields<'_>,
         configured_base_url: Option<String>,
         configured_api_path: Option<String>,
     ) -> Result<PluginNewznabProfile, NewznabProfileError> {
@@ -697,21 +697,21 @@ fn reject_credential_marker(value: &str, label: &str, profile_id: &str) -> Resul
     Ok(())
 }
 
-fn parse_config_json(raw: Option<&str>) -> Result<ConfigObject<'_>, NewznabProfileError> {
+fn parse_config_json(raw: Option<&str>) -> Result<Fields<'_>, NewznabProfileError> {
     let Some(raw) = raw.map(str::trim).filter(|raw| !raw.is_empty()) else {
-        return Ok(ConfigObject::Object(Default::default()));
+        return Ok(Fields::Object(Default::default()));
     };
-    match ConfigObject::parse(raw).map_err(|error| {
+    match Fields::parse(raw).map_err(|error| {
         NewznabProfileError::InvalidConfig(format!("invalid Newznab config JSON: {error}"))
     })? {
-        ConfigObject::NotObject => Err(NewznabProfileError::InvalidConfig(
+        Fields::NotObject => Err(NewznabProfileError::InvalidConfig(
             "Newznab config JSON must be an object".to_string(),
         )),
-        config @ ConfigObject::Object(_) => Ok(config),
+        config @ Fields::Object(_) => Ok(config),
     }
 }
 
-fn config_string(config: &ConfigObject<'_>, key: &str) -> Option<String> {
+fn config_string(config: &Fields<'_>, key: &str) -> Option<String> {
     config
         .str(key)
         .map(str::trim)
@@ -720,19 +720,16 @@ fn config_string(config: &ConfigObject<'_>, key: &str) -> Option<String> {
 }
 
 fn config_u64(
-    config: &ConfigObject<'_>,
+    config: &Fields<'_>,
     key: &str,
     positive: bool,
 ) -> Result<Option<u64>, NewznabProfileError> {
     let Some(value) = config.get(key) else {
         return Ok(None);
     };
-    let parsed = match value {
-        Scalar::Int(_) | Scalar::UInt(_) => value.as_u64(),
-        Scalar::Str(value) => value.trim().parse::<u64>().ok(),
-        Scalar::Null | Scalar::Other => None,
-    }
-    .filter(|value| !positive || *value > 0)
+    let parsed = value
+        .unsigned(IntegerRule::NUMBER_OR_TEXT)
+        .filter(|value| !positive || *value > 0)
     .ok_or_else(|| {
         let requirement = if positive {
             "a positive integer"
@@ -747,7 +744,7 @@ fn config_u64(
 }
 
 fn config_u32(
-    config: &ConfigObject<'_>,
+    config: &Fields<'_>,
     key: &str,
     positive: bool,
 ) -> Result<Option<u32>, NewznabProfileError> {

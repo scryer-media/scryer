@@ -22,7 +22,8 @@ use tokio::sync::{OnceCell, Semaphore};
 use tokio_util::io::ReaderStream;
 use tracing::{debug, info, warn};
 
-use super::json_scalar::{Scalar, lenient_f64, lenient_i64};
+use super::{lenient_f64, lenient_i64};
+use scryer_codec::json::lenient::Scalar;
 use super::{parse_duration_seconds, reply_text, resolve_staged_nzb_for_request};
 
 #[path = "sabnzbd_reply.rs"]

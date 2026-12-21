@@ -546,3 +546,86 @@ fn shaped_keeps_any_other_value_as_sent() {
         Shaped::Other(Sent::Scalar(Scalar::Str(Cow::Owned("text".into()))))
     );
 }
+
+#[test]
+fn edge_values_each_reader_takes() {
+    // Ids keep a float's fraction and a string's leading zeros.
+    assert_eq!(json::from_str::<Id>("1.0").unwrap().into_inner(), Some("1.0".into()));
+    assert_eq!(json::from_str::<Id>("-42").unwrap().into_inner(), Some("-42".into()));
+    assert_eq!(json::from_str::<Id>(r#""0042""#).unwrap().into_inner(), Some("0042".into()));
+    assert_eq!(json::from_str::<Id>("true").unwrap().into_inner(), None);
+    // Strict integers refuse a float, and a signed one refuses past i64.
+    assert_eq!(json::from_str::<Unsigned>("3.0").unwrap().get(), None);
+    assert_eq!(json::from_str::<Unsigned>("18446744073709551615").unwrap().get(), Some(u64::MAX));
+    assert_eq!(json::from_str::<Signed>("18446744073709551615").unwrap().get(), None);
+    assert_eq!(json::from_str::<Float>("3").unwrap().get(), Some(3.0));
+    // Loose integers truncate a number and refuse a word or a flag.
+    let loose = |text: &str| json::from_str::<IntegerOrString>(text).unwrap().get();
+    assert_eq!(loose("-4"), Some(-4));
+    assert_eq!(loose(r#"" 12 ""#), Some(12));
+    assert_eq!(loose("2.9"), Some(2));
+    assert_eq!(loose("18446744073709551615"), Some(i64::MAX));
+    assert_eq!(loose(r#""x""#), None);
+    assert_eq!(loose("false"), None);
+    let loose = |text: &str| json::from_str::<UnsignedOrString>(text).unwrap().get();
+    assert_eq!(loose("3"), Some(3));
+    assert_eq!(loose(r#""3""#), Some(3));
+    assert_eq!(loose("-3"), None);
+    assert_eq!(loose("3.0"), None);
+    // A string-or-number keeps which it was.
+    let either = |text: &str| json::from_str::<StringOrNumber>(text).unwrap();
+    assert_eq!(either(r#"" 7 ""#).as_str(), Some(" 7 "));
+    assert_eq!(either("7").as_str(), None);
+    assert_eq!(either("7").as_text(), Some("7"));
+    assert_eq!(either("true"), StringOrNumber::Other);
+}
+
+#[test]
+fn settings_documents_read_by_rule() {
+    let fields = Fields::parse(
+        r#"{"base_url":"https://example.invalid","nested":{"a":[1,2]},"count":"7","n":3,
+            "neg":-3,"frac":3.0,"big":18446744073709551615,"padded":" 9 ","flag":true}"#,
+    )
+    .unwrap();
+    assert_eq!(fields.str("base_url"), Some("https://example.invalid"));
+    assert_eq!(fields.str("count"), Some("7"));
+    assert_eq!(fields.str("n"), None);
+    assert_eq!(fields.get("n"), Some(&Scalar::Int(3)));
+    assert_eq!(fields.get("flag"), Some(&Scalar::Bool(true)));
+    // A count read from a number or a trimmed numeric string, never a
+    // negative, a float, a flag or a nested value.
+    let count = |key: &str| {
+        fields
+            .get(key)
+            .and_then(|value| value.unsigned(IntegerRule::NUMBER_OR_TEXT))
+    };
+    assert_eq!(count("count"), Some(7));
+    assert_eq!(count("n"), Some(3));
+    assert_eq!(count("padded"), Some(9));
+    assert_eq!(count("big"), Some(u64::MAX));
+    assert_eq!(count("neg"), None);
+    assert_eq!(count("frac"), None);
+    assert_eq!(count("flag"), None);
+    assert_eq!(count("nested"), None);
+    assert_eq!(count("missing"), None);
+    for text in ["\"text\"", "12", "true", "1.5"] {
+        assert_eq!(Fields::parse(text).unwrap(), Fields::NotObject, "{text}");
+    }
+    assert!(Fields::parse("not json").is_err());
+    assert!(Fields::parse(r#"{"base_url":"#).is_err());
+}
+
+#[test]
+fn download_client_numbers_read_as_text_or_number() {
+    let integer = |text: &str| scalar(text).integer(IntegerRule::NUMBER_OR_TEXT);
+    assert_eq!(integer("12"), Some(12));
+    assert_eq!(integer(r#"" 12 ""#), Some(12));
+    assert_eq!(integer("12.5"), None);
+    assert_eq!(integer(r#""12.5""#), None);
+    assert_eq!(integer("18446744073709551615"), None);
+    let float = |text: &str| scalar(text).float(FloatRule::NUMBER_OR_TEXT);
+    assert_eq!(float("12"), Some(12.0));
+    assert_eq!(float(r#"" 1.5 ""#), Some(1.5));
+    assert_eq!(float(r#""x""#), None);
+    assert_eq!(float("null"), None);
+}

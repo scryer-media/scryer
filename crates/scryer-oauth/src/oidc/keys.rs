@@ -3,8 +3,8 @@
 use base64::Engine as _;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use jsonwebtoken::DecodingKey;
-use scryer_outbound_http::lenient::{Array, OptionalObject, Scalar, Text};
-use scryer_outbound_http::lenient_object;
+use scryer_codec::json::lenient::{Array, OptionalObject, StringOrNumber, Text};
+use scryer_codec::lenient_object;
 
 use crate::error::{Endpoint, OAuthError};
 
@@ -191,10 +191,10 @@ lenient_object! {
     /// were sent at all, since a present value of the wrong type rules the
     /// key out; the key material reads as absent unless it is a string.
     struct JwkWire (exact) {
-        key_use: Scalar = "use",
-        key_ops: Array<Scalar> = "key_ops",
-        alg: Scalar = "alg",
-        kid: Scalar = "kid",
+        key_use: StringOrNumber = "use",
+        key_ops: Array<StringOrNumber> = "key_ops",
+        alg: StringOrNumber = "alg",
+        kid: StringOrNumber = "kid",
         kty: Text = "kty",
         n: Text = "n",
         e: Text = "e",
@@ -205,7 +205,7 @@ lenient_object! {
 }
 
 fn parse_key(jwk: JwkWire) -> Option<VerificationKey> {
-    if jwk.key_use != Scalar::Absent && jwk.key_use.as_str() != Some("sig") {
+    if jwk.key_use != StringOrNumber::Absent && jwk.key_use.as_str() != Some("sig") {
         return None;
     }
     match &jwk.key_ops {
@@ -219,13 +219,13 @@ fn parse_key(jwk: JwkWire) -> Option<VerificationKey> {
     }
     // A key that names an algorithm we do not allow is not ours to use.
     let alg = match &jwk.alg {
-        Scalar::Absent => None,
+        StringOrNumber::Absent => None,
         value => Some(SigningAlgorithm::from_protocol(value.as_str()?)?),
     };
     let kid = match jwk.kid {
-        Scalar::Absent => None,
-        Scalar::String(kid) => Some(kid),
-        Scalar::Number(_) | Scalar::Other => return None,
+        StringOrNumber::Absent => None,
+        StringOrNumber::String(kid) => Some(kid),
+        StringOrNumber::Number(_) | StringOrNumber::Other => return None,
     };
     let (kind, key) = match jwk.kty.as_deref()? {
         "RSA" => {

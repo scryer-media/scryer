@@ -7,7 +7,7 @@ use std::collections::HashSet;
 use base64::Engine as _;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use jsonwebtoken::DecodingKey;
-use scryer_outbound_http::lenient::Scalar;
+use scryer_codec::json::lenient::StringOrNumber;
 
 use crate::error::OAuthError;
 use crate::oidc::keys::SigningAlgorithm;
@@ -49,7 +49,7 @@ pub(crate) fn read_header(token: &str, allowed: &[SigningAlgorithm]) -> Result<H
         .map_err(|_| OAuthError::TokenMalformed)?;
     let header: HeaderWire =
         scryer_codec::json::from_slice(&raw).map_err(|_| OAuthError::TokenMalformed)?;
-    let Scalar::String(alg) = &header.alg else {
+    let StringOrNumber::String(alg) = &header.alg else {
         return Err(OAuthError::TokenMalformed);
     };
     let alg = SigningAlgorithm::from_protocol(alg)
@@ -58,10 +58,10 @@ pub(crate) fn read_header(token: &str, allowed: &[SigningAlgorithm]) -> Result<H
     if header.crit {
         return Err(OAuthError::TokenHeaderUnsupported);
     }
-    let optional_text = |member: Scalar| match member {
-        Scalar::Absent => Ok(None),
-        Scalar::String(value) => Ok(Some(value)),
-        Scalar::Number(_) | Scalar::Other => Err(OAuthError::TokenMalformed),
+    let optional_text = |member: StringOrNumber| match member {
+        StringOrNumber::Absent => Ok(None),
+        StringOrNumber::String(value) => Ok(Some(value)),
+        StringOrNumber::Number(_) | StringOrNumber::Other => Err(OAuthError::TokenMalformed),
     };
     Ok(Header {
         alg,
@@ -76,9 +76,9 @@ pub(crate) fn read_header(token: &str, allowed: &[SigningAlgorithm]) -> Result<H
 /// value; every other member is skipped unread.
 #[derive(Default)]
 struct HeaderWire {
-    alg: Scalar,
-    kid: Scalar,
-    typ: Scalar,
+    alg: StringOrNumber,
+    kid: StringOrNumber,
+    typ: StringOrNumber,
     crit: bool,
 }
 

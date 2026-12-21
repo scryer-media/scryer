@@ -9,8 +9,8 @@ use scryer_application::{
     MediaServerCatalogItemKind, VerifiedExternalIdentity,
 };
 use scryer_domain::{ExternalAccountProvider, ExternalId};
-use scryer_outbound_http::lenient_object;
-use scryer_outbound_http::lenient::{Entries, List, Object, Signed, Text, Unsigned};
+use scryer_codec::lenient_object;
+use scryer_codec::json::lenient::{Entries, List, Object, Signed, Text, Unsigned};
 use serde::{Deserialize, Serialize};
 use url::Url;
 

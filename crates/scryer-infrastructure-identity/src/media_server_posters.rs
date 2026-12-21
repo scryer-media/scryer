@@ -27,8 +27,8 @@ use scryer_application::overlays::{
 use scryer_application::{AppError, AppResult, ImageFormat};
 use scryer_domain::MediaServerConnection;
 use scryer_outbound_http::generic_reqwest_client;
-use scryer_outbound_http::lenient_object;
-use scryer_outbound_http::lenient::{Id, List, Object, Text};
+use scryer_codec::lenient_object;
+use scryer_codec::json::lenient::{Id, List, Object, Text};
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use url::Url;
@@ -207,7 +207,7 @@ struct PlexMetadataList<T> {
 impl<'de, T: Deserialize<'de> + Default> Deserialize<'de> for PlexMetadataList<T> {
     fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         Ok(Self {
-            metadata: scryer_outbound_http::lenient::only_key(deserializer, "Metadata")?
+            metadata: scryer_codec::json::lenient::only_key(deserializer, "Metadata")?
                 .unwrap_or_default(),
         })
     }

@@ -30,8 +30,8 @@ use scryer_application::overlays::{self, PosterOverlayJellyfinClient, reasons};
 use scryer_application::{AppError, AppResult, ImageFormat};
 use scryer_domain::{MediaServerConnection, MediaServerProvider};
 use scryer_outbound_http::generic_reqwest_client;
-use scryer_outbound_http::lenient_object;
-use scryer_outbound_http::lenient::{List, Object, Text};
+use scryer_codec::lenient_object;
+use scryer_codec::json::lenient::{List, Object, Text};
 use serde::Deserialize;
 use url::Url;
 

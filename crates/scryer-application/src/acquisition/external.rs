@@ -80,8 +80,8 @@ struct AnnouncementOf<'a> {
     log: std::marker::PhantomData<&'a str>,
 }
 
-crate::json_lenient::lenient_record!(AnnouncementOf {
-    "external_announcement" => external_announcement via crate::json_lenient::present_entry,
+scryer_codec::lenient_record!(AnnouncementOf {
+    "external_announcement" => external_announcement via scryer_codec::json::lenient::present_entry,
 });
 
 pub(super) fn restore_announcement(
@@ -92,7 +92,7 @@ pub(super) fn restore_announcement(
         .scoring_log_json
         .as_deref()
         .and_then(|value| {
-            scryer_codec::json::from_str::<crate::json_lenient::ObjectOr<AnnouncementOf<'_>>>(value)
+            scryer_codec::json::from_str::<scryer_codec::json::lenient::OptionalObject<AnnouncementOf<'_>>>(value)
                 .ok()
         })
         .and_then(|stored| stored.into_inner()?.external_announcement);
@@ -723,7 +723,7 @@ mod announcement_read_tests {
     use super::*;
 
     fn read(raw: &str) -> Option<serde_json::Value> {
-        scryer_codec::json::from_str::<crate::json_lenient::ObjectOr<AnnouncementOf<'_>>>(raw)
+        scryer_codec::json::from_str::<scryer_codec::json::lenient::OptionalObject<AnnouncementOf<'_>>>(raw)
             .ok()?
             .into_inner()?
             .external_announcement

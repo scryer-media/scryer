@@ -14,8 +14,9 @@ use serde::Deserialize;
 use serde::de::{self, Deserializer, IgnoredAny, MapAccess, SeqAccess, Visitor};
 
 use super::ArrSettingValue;
-pub(super) use crate::json_lenient::{ArrayOr, ObjectOr, Scalar, Sent, Shaped};
-use crate::json_lenient::{Leftovers, SentField, lenient_record, present, sent_owned, sent_scalar};
+pub(super) use scryer_codec::json::lenient::{Array, OptionalObject, Scalar, Sent, Shaped};
+use scryer_codec::json::lenient::{Leftovers, SentField, present, sent_owned, sent_scalar};
+use scryer_codec::lenient_record;
 
 pub(super) type Field<'a> = Option<Scalar<'a>>;
 
@@ -31,8 +32,8 @@ pub(super) fn trimmed_string(value: &Field<'_>) -> Option<String> {
 pub(super) fn str_or_number(value: &Field<'_>) -> Option<String> {
     match value.as_ref()? {
         Scalar::Str(text) if !text.trim().is_empty() => Some(text.trim().to_string()),
-        number @ (Scalar::I64(_) | Scalar::U64(_) | Scalar::F64(_)) => number.number_text(),
-        Scalar::Str(_) | Scalar::Bool(_) | Scalar::Other => None,
+        number @ (Scalar::Int(_) | Scalar::UInt(_) | Scalar::Float(_)) => number.number_text(),
+        Scalar::Str(_) | Scalar::Bool(_) | Scalar::Null | Scalar::Composite => None,
     }
 }
 
@@ -46,12 +47,12 @@ pub(super) fn bool_like(value: &Field<'_>) -> Option<bool> {
             "false" | "0" | "no" | "off" => Some(false),
             _ => None,
         },
-        number @ (Scalar::I64(_) | Scalar::U64(_)) => match number.as_i64() {
+        number @ (Scalar::Int(_) | Scalar::UInt(_)) => match number.as_i64() {
             Some(1) => Some(true),
             Some(0) => Some(false),
             _ => None,
         },
-        Scalar::F64(_) | Scalar::Other => None,
+        Scalar::Float(_) | Scalar::Null | Scalar::Composite => None,
     }
 }
 
@@ -68,8 +69,8 @@ pub(super) fn bool_field(value: &Field<'_>) -> Option<bool> {
 }
 
 /// Integers and integer strings of a list; anything else in it is skipped.
-pub(super) fn i64_list(values: &Option<ArrayOr<Field<'_>>>) -> Vec<i64> {
-    let Some(ArrayOr(Some(values))) = values else {
+pub(super) fn i64_list(values: &Option<Array<Field<'_>>>) -> Vec<i64> {
+    let Some(Array::Items(values)) = values else {
         return Vec::new();
     };
     values
@@ -118,7 +119,7 @@ lenient_record!(Named {
 
 impl<'de: 'a, 'a> Deserialize<'de> for LanguageField<'a> {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        match Scalar::deserialize_language(deserializer)? {
+        match deserialize_language(deserializer)? {
             LanguageShape::Text(text) => Ok(Self {
                 name: Some(Scalar::Str(text)),
                 is_text: true,
@@ -144,66 +145,64 @@ enum LanguageShape<'a, T> {
     Other,
 }
 
-impl Scalar<'_> {
-    fn deserialize_language<'de, D, T>(deserializer: D) -> Result<LanguageShape<'de, T>, D::Error>
-    where
-        D: Deserializer<'de>,
-        T: Deserialize<'de>,
-    {
-        struct LanguageVisitor<T>(PhantomData<T>);
+fn deserialize_language<'de, D, T>(deserializer: D) -> Result<LanguageShape<'de, T>, D::Error>
+where
+    D: Deserializer<'de>,
+    T: Deserialize<'de>,
+{
+    struct LanguageVisitor<T>(PhantomData<T>);
 
-        impl<'de, T: Deserialize<'de>> Visitor<'de> for LanguageVisitor<T> {
-            type Value = LanguageShape<'de, T>;
+    impl<'de, T: Deserialize<'de>> Visitor<'de> for LanguageVisitor<T> {
+        type Value = LanguageShape<'de, T>;
 
-            fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-                formatter.write_str("any JSON value")
-            }
-
-            fn visit_borrowed_str<E: de::Error>(self, value: &'de str) -> Result<Self::Value, E> {
-                Ok(LanguageShape::Text(Cow::Borrowed(value)))
-            }
-
-            fn visit_str<E: de::Error>(self, value: &str) -> Result<Self::Value, E> {
-                Ok(LanguageShape::Text(Cow::Owned(value.to_owned())))
-            }
-
-            fn visit_string<E: de::Error>(self, value: String) -> Result<Self::Value, E> {
-                Ok(LanguageShape::Text(Cow::Owned(value)))
-            }
-
-            fn visit_map<A: MapAccess<'de>>(self, map: A) -> Result<Self::Value, A::Error> {
-                T::deserialize(de::value::MapAccessDeserializer::new(map))
-                    .map(LanguageShape::Object)
-            }
-
-            fn visit_seq<A: SeqAccess<'de>>(self, mut seq: A) -> Result<Self::Value, A::Error> {
-                while seq.next_element::<IgnoredAny>()?.is_some() {}
-                Ok(LanguageShape::Other)
-            }
-
-            fn visit_bool<E: de::Error>(self, _: bool) -> Result<Self::Value, E> {
-                Ok(LanguageShape::Other)
-            }
-
-            fn visit_i64<E: de::Error>(self, _: i64) -> Result<Self::Value, E> {
-                Ok(LanguageShape::Other)
-            }
-
-            fn visit_u64<E: de::Error>(self, _: u64) -> Result<Self::Value, E> {
-                Ok(LanguageShape::Other)
-            }
-
-            fn visit_f64<E: de::Error>(self, _: f64) -> Result<Self::Value, E> {
-                Ok(LanguageShape::Other)
-            }
-
-            fn visit_unit<E: de::Error>(self) -> Result<Self::Value, E> {
-                Ok(LanguageShape::Other)
-            }
+        fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+            formatter.write_str("any JSON value")
         }
 
-        deserializer.deserialize_any(LanguageVisitor(PhantomData))
+        fn visit_borrowed_str<E: de::Error>(self, value: &'de str) -> Result<Self::Value, E> {
+            Ok(LanguageShape::Text(Cow::Borrowed(value)))
+        }
+
+        fn visit_str<E: de::Error>(self, value: &str) -> Result<Self::Value, E> {
+            Ok(LanguageShape::Text(Cow::Owned(value.to_owned())))
+        }
+
+        fn visit_string<E: de::Error>(self, value: String) -> Result<Self::Value, E> {
+            Ok(LanguageShape::Text(Cow::Owned(value)))
+        }
+
+        fn visit_map<A: MapAccess<'de>>(self, map: A) -> Result<Self::Value, A::Error> {
+            T::deserialize(de::value::MapAccessDeserializer::new(map))
+                .map(LanguageShape::Object)
+        }
+
+        fn visit_seq<A: SeqAccess<'de>>(self, mut seq: A) -> Result<Self::Value, A::Error> {
+            while seq.next_element::<IgnoredAny>()?.is_some() {}
+            Ok(LanguageShape::Other)
+        }
+
+        fn visit_bool<E: de::Error>(self, _: bool) -> Result<Self::Value, E> {
+            Ok(LanguageShape::Other)
+        }
+
+        fn visit_i64<E: de::Error>(self, _: i64) -> Result<Self::Value, E> {
+            Ok(LanguageShape::Other)
+        }
+
+        fn visit_u64<E: de::Error>(self, _: u64) -> Result<Self::Value, E> {
+            Ok(LanguageShape::Other)
+        }
+
+        fn visit_f64<E: de::Error>(self, _: f64) -> Result<Self::Value, E> {
+            Ok(LanguageShape::Other)
+        }
+
+        fn visit_unit<E: de::Error>(self) -> Result<Self::Value, E> {
+            Ok(LanguageShape::Other)
+        }
     }
+
+    deserializer.deserialize_any(LanguageVisitor(PhantomData))
 }
 
 /// A positive id given as an integer or an integer string.
@@ -215,14 +214,14 @@ pub(super) fn positive_id(value: &Field<'_>) -> Option<i64> {
     .filter(|id| *id > 0)
 }
 
-pub(super) type List<T> = Option<ArrayOr<ObjectOr<T>>>;
+pub(super) type List<T> = Option<Array<OptionalObject<T>>>;
 
 /// The objects of a lenient list, non-objects skipped.
-pub(super) fn objects<T>(list: Option<ArrayOr<ObjectOr<T>>>) -> impl Iterator<Item = T> {
-    list.and_then(|list| list.0)
+pub(super) fn objects<T>(list: Option<Array<OptionalObject<T>>>) -> impl Iterator<Item = T> {
+    list.and_then(Array::into_items)
         .into_iter()
         .flatten()
-        .filter_map(ObjectOr::into_inner)
+        .filter_map(OptionalObject::into_inner)
 }
 
 #[derive(Debug, Default)]
@@ -361,7 +360,7 @@ pub(super) struct Movie<'a> {
     pub(super) root_folder_path: Field<'a>,
     pub(super) path: Field<'a>,
     /// The embedded file record. Present (`null` included) or absent.
-    pub(super) movie_file: Option<ObjectOr<FileRecord<'a>>>,
+    pub(super) movie_file: Option<OptionalObject<FileRecord<'a>>>,
     pub(super) movie_file_id: Field<'a>,
     pub(super) tmdb_id: Field<'a>,
     pub(super) imdb_id: Field<'a>,
@@ -369,7 +368,7 @@ pub(super) struct Movie<'a> {
     pub(super) quality_profile_id: Field<'a>,
     pub(super) minimum_availability: Field<'a>,
     pub(super) original_language: Option<LanguageField<'a>>,
-    pub(super) tags: Option<ArrayOr<Field<'a>>>,
+    pub(super) tags: Option<Array<Field<'a>>>,
 }
 
 lenient_record!(Movie {
@@ -423,9 +422,9 @@ pub(super) struct Series<'a> {
     pub(super) season_folder: Field<'a>,
     pub(super) monitor_new_items: Field<'a>,
     pub(super) original_language: Option<LanguageField<'a>>,
-    pub(super) tags: Option<ArrayOr<Field<'a>>>,
+    pub(super) tags: Option<Array<Field<'a>>>,
     pub(super) seasons: List<Season<'a>>,
-    pub(super) statistics: Option<ObjectOr<SeriesStatistics<'a>>>,
+    pub(super) statistics: Option<OptionalObject<SeriesStatistics<'a>>>,
 }
 
 lenient_record!(Series {
@@ -451,7 +450,7 @@ pub(super) struct Episode<'a> {
     pub(super) episode_number: Field<'a>,
     pub(super) tvdb_id: Field<'a>,
     /// The embedded file record. Present (`null` included) or absent.
-    pub(super) episode_file: Option<ObjectOr<FileRecord<'a>>>,
+    pub(super) episode_file: Option<OptionalObject<FileRecord<'a>>>,
     pub(super) episode_file_id: Field<'a>,
     pub(super) monitored: Field<'a>,
 }
@@ -483,9 +482,9 @@ pub(super) struct FileRecord<'a> {
     pub(super) release_type: Field<'a>,
     pub(super) release_group: Field<'a>,
     pub(super) edition: Field<'a>,
-    pub(super) quality: Option<ObjectOr<QualityModel<'a>>>,
-    pub(super) media_info: Option<ObjectOr<MediaInfo<'a>>>,
-    pub(super) languages: Option<ArrayOr<LanguageField<'a>>>,
+    pub(super) quality: Option<OptionalObject<QualityModel<'a>>>,
+    pub(super) media_info: Option<OptionalObject<MediaInfo<'a>>>,
+    pub(super) languages: Option<Array<LanguageField<'a>>>,
 }
 
 lenient_record!(FileRecord {
@@ -776,13 +775,13 @@ mod tests {
             "text",
             {"id": "8"}
         ]"#;
-        let movies = decode::<ArrayOr<ObjectOr<Movie<'_>>>>(body)
-            .0
+        let movies = decode::<Array<OptionalObject<Movie<'_>>>>(body)
+            .into_items()
             .expect("an array");
         assert_eq!(movies.len(), 4);
         let objects = movies
             .into_iter()
-            .filter_map(ObjectOr::into_inner)
+            .filter_map(OptionalObject::into_inner)
             .collect::<Vec<_>>();
         assert_eq!(objects.len(), 2);
         let movie = &objects[0];
@@ -827,16 +826,16 @@ mod tests {
     #[test]
     fn a_body_that_is_not_an_array_reads_as_none() {
         assert!(
-            decode::<ArrayOr<ObjectOr<RootFolder<'_>>>>(r#"{"id": 1}"#)
-                .0
+            decode::<Array<OptionalObject<RootFolder<'_>>>>(r#"{"id": 1}"#)
+                .into_items()
                 .is_none()
         );
         assert!(
-            decode::<ArrayOr<ObjectOr<RootFolder<'_>>>>("null")
-                .0
+            decode::<Array<OptionalObject<RootFolder<'_>>>>("null")
+                .into_items()
                 .is_none()
         );
-        assert!(decode::<ObjectOr<SystemStatus<'_>>>("[1]").0.is_none());
+        assert!(decode::<OptionalObject<SystemStatus<'_>>>("[1]").0.is_none());
     }
 
     #[test]
@@ -876,7 +875,7 @@ mod tests {
     }
 
     fn fields(json: &str) -> Vec<Field<'_>> {
-        decode::<ArrayOr<Field<'_>>>(json).0.expect("an array")
+        decode::<Array<Field<'_>>>(json).into_items().expect("an array")
     }
 
     #[test]
@@ -966,15 +965,15 @@ mod tests {
     #[test]
     fn an_embedded_file_kept_as_sent_tells_null_from_missing() {
         let movie = decode::<Movie<'_>>(r#"{"movieFile": null}"#);
-        assert!(matches!(movie.movie_file, Some(ObjectOr(None))));
+        assert!(matches!(movie.movie_file, Some(OptionalObject(None))));
         let movie = decode::<Movie<'_>>(r#"{"movieFile": [1]}"#);
-        assert!(matches!(movie.movie_file, Some(ObjectOr(None))));
+        assert!(matches!(movie.movie_file, Some(OptionalObject(None))));
         let movie = decode::<Movie<'_>>("{}");
         assert!(movie.movie_file.is_none());
         let episode = decode::<Episode<'_>>(r#"{"episodeFile": {"id": "5", "path": " /a.mkv "}}"#);
         let file = episode
             .episode_file
-            .and_then(ObjectOr::into_inner)
+            .and_then(OptionalObject::into_inner)
             .expect("an object");
         assert_eq!(positive_id(&file.id), Some(5));
         assert_eq!(trimmed_string(&file.path), Some("/a.mkv".to_string()));
@@ -1040,7 +1039,7 @@ mod tests {
         assert_eq!(seasons, vec![(1, Some(true))]);
         let statistics = series
             .statistics
-            .and_then(ObjectOr::into_inner)
+            .and_then(OptionalObject::into_inner)
             .expect("statistics");
         assert_eq!(
             i32_field(&statistics.total_episode_count)

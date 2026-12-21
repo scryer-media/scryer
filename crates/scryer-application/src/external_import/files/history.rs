@@ -7,12 +7,13 @@ use std::marker::PhantomData;
 use serde::Deserialize;
 use serde::de::{Deserializer, IgnoredAny, MapAccess, Visitor};
 
-use crate::json_lenient::{Text, lenient_record, present};
+use scryer_codec::json::lenient::{Str, present};
+use scryer_codec::lenient_record;
 use crate::release_parser::{ParsedReleaseMetadata, parse_release_metadata};
 
 use super::super::ExternalArrClient;
 use super::super::wire::{
-    self, ArrayOr, Field, ObjectOr, QualityModel, Scalar, Sent, Shaped, owned,
+    self, Array, Field, OptionalObject, QualityModel, Scalar, Sent, Shaped, owned,
 };
 use super::facts::{facts_from_quality, label, name, prefer_named_revision, release_type};
 use super::{ArrFileOrigin, ArrSourceFile, FileApi, id_query};
@@ -32,7 +33,7 @@ enum HistoryRead {
 #[derive(Debug, Default)]
 struct HistoryPage<'a> {
     total_records: Field<'a>,
-    records: Option<ArrayOr<ObjectOr<HistoryRecord<'a>>>>,
+    records: Option<Array<OptionalObject<HistoryRecord<'a>>>>,
 }
 
 lenient_record!(HistoryPage {
@@ -57,7 +58,7 @@ struct HistoryRecord<'a> {
     date: Field<'a>,
     /// Present (`null` included) or absent, kept as sent.
     quality: Option<Shaped<'a, QualityModel<'a>>>,
-    data: Option<ObjectOr<HistoryData<'a>>>,
+    data: Option<OptionalObject<HistoryData<'a>>>,
 }
 
 lenient_record!(HistoryRecord {
@@ -89,7 +90,7 @@ impl HistoryRecord<'_> {
                 .map(|quality| quality.into_owned(QualityModel::into_owned)),
             data: self
                 .data
-                .map(|data| ObjectOr(data.0.map(HistoryData::into_owned))),
+                .map(|data| OptionalObject(data.0.map(HistoryData::into_owned))),
         }
     }
 }
@@ -187,7 +188,7 @@ impl<'de: 'a, 'a> Deserialize<'de> for HistoryData<'a> {
 
             fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Self::Value, A::Error> {
                 let mut data = HistoryData::default();
-                while let Some(key) = map.next_key::<Text<'de>>()? {
+                while let Some(key) = map.next_key::<Str<'de>>()? {
                     let key = key.0;
                     if key.eq_ignore_ascii_case("fileId") {
                         read_entry(&mut map, &mut data.file_id, key)?;
@@ -359,11 +360,11 @@ impl ExternalArrClient {
             };
             // Invalid JSON, an answer that is not an object, or one without
             // a `records` list is a failed read.
-            let Ok(ObjectOr(Some(response))) = body.decode::<ObjectOr<HistoryPage<'_>>>() else {
+            let Ok(OptionalObject(Some(response))) = body.decode::<OptionalObject<HistoryPage<'_>>>() else {
                 return HistoryRead::Failed;
             };
             let total = response.total_records.as_ref().and_then(Scalar::as_u64);
-            let Some(ArrayOr(Some(records))) = response.records else {
+            let Some(Array::Items(records)) = response.records else {
                 return HistoryRead::Failed;
             };
             let count = records.len();

@@ -1703,7 +1703,6 @@ impl AppError {
 
 #[cfg(test)]
 mod json_encoding_tests;
-mod json_lenient;
 #[cfg(test)]
 pub(crate) mod lib_tests;
 #[cfg(test)]

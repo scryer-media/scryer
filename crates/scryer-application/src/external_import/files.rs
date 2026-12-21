@@ -2,7 +2,7 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 
 use serde::{Deserialize, Serialize};
 
-use super::wire::{self, ArrayOr, Field, FileRecord, ObjectOr};
+use super::wire::{self, Array, Field, FileRecord, OptionalObject};
 use super::{
     ArrEpisode, ArrMovie, ExternalArrApiBucket, ExternalArrClient, join_arr_relative_path,
 };
@@ -85,7 +85,7 @@ pub(super) fn embedded_file(
 /// (`movieFile` / `episodeFile`, as sent) and the parent's own file id
 /// (`movieFileId` / `episodeFileId`).
 pub(super) fn embedded_file_parts(
-    embedded: Option<&ObjectOr<FileRecord<'_>>>,
+    embedded: Option<&OptionalObject<FileRecord<'_>>>,
     parent_file_id: Option<i64>,
     owner_id: i64,
     bucket: ExternalArrApiBucket,
@@ -279,7 +279,7 @@ impl ExternalArrClient {
             let Ok(body) = self.api_body(&query).await else {
                 continue;
             };
-            let Ok(ArrayOr(Some(response))) = body.decode::<ArrayOr<ObjectOr<FileRecord<'_>>>>()
+            let Ok(Array::Items(response)) = body.decode::<Array<OptionalObject<FileRecord<'_>>>>()
             else {
                 continue;
             };

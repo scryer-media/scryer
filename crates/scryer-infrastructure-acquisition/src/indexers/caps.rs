@@ -40,7 +40,7 @@ impl DirectNabConfig {
         let value = config
             .config_json
             .as_deref()
-            .map(crate::json_scalar::ConfigObject::parse)
+            .map(scryer_codec::json::lenient::Fields::parse)
             .transpose()
             .map_err(|error| {
                 AppError::validation_refused(

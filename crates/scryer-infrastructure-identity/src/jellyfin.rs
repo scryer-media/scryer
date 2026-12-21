@@ -7,8 +7,8 @@ use std::collections::HashSet;
 use reqwest::Client;
 use scryer_application::{AppError, AppResult, MediaServerCatalogItem, MediaServerCatalogItemKind};
 use scryer_domain::ExternalId;
-use scryer_outbound_http::lenient_object;
-use scryer_outbound_http::lenient::{Entries, List, Object, Signed, Text, Unsigned};
+use scryer_codec::lenient_object;
+use scryer_codec::json::lenient::{Entries, List, Object, Signed, Text, Unsigned};
 use serde::Serialize;
 use url::Url;
 

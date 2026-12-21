@@ -11,7 +11,7 @@ use super::{
     ArrDiagnostic, ArrDiagnosticSeverity, ArrImportRefusal, ArrSourceApplication,
     MAX_PASTED_JSON_BYTES,
 };
-use crate::json_lenient::{ArrayOr, ObjectOr, Scalar};
+use scryer_codec::json::lenient::{Array, OptionalObject, Scalar};
 use serde_json::Value;
 use std::collections::HashMap;
 
@@ -191,7 +191,7 @@ enum Normalized {
 }
 
 fn normalize_format(
-    raw: &ObjectOr<FormatDocument<'_>>,
+    raw: &OptionalObject<FormatDocument<'_>>,
     source: ArrSourceApplication,
     location: &str,
 ) -> Normalized {
@@ -210,7 +210,7 @@ fn normalize_format(
         ));
     };
     let raw_specifications = match &raw.specifications {
-        Some(ArrayOr(Some(items))) if !items.is_empty() => items,
+        Some(Array::Items(items)) if !items.is_empty() => items,
         _ => {
             return Normalized::Refused(error(
                 codes::FORMAT_SPECIFICATIONS_MISSING,
@@ -281,10 +281,10 @@ fn normalize_format(
         .find_map(Option::as_ref)
     {
         Some(Scalar::Str(text)) => text.to_string(),
-        Some(number @ (Scalar::I64(_) | Scalar::U64(_) | Scalar::F64(_))) => {
+        Some(number @ (Scalar::Int(_) | Scalar::UInt(_) | Scalar::Float(_))) => {
             js_number_to_string(number.as_f64().unwrap_or(f64::NAN))
         }
-        Some(Scalar::Bool(_) | Scalar::Other) | None => name.clone(),
+        Some(Scalar::Bool(_) | Scalar::Null | Scalar::Composite) | None => name.clone(),
     };
     let id = format!("{location}:{source_id}");
     let suggested_scores = normalize_scores(raw, &mut diagnostics, format!("{location}.score"));
@@ -304,7 +304,7 @@ fn normalize_format(
 
 /// Inspects one format read on its own, located at `$`.
 pub(super) fn inspect_format(
-    format: &ObjectOr<FormatDocument<'_>>,
+    format: &OptionalObject<FormatDocument<'_>>,
     source: ArrSourceApplication,
 ) -> Result<Inspection, ArrImportRefusal> {
     inspect_formats(vec![format], false, source)
@@ -322,7 +322,7 @@ fn inspect_document(
 }
 
 fn inspect_formats(
-    raw_formats: Vec<&ObjectOr<FormatDocument<'_>>>,
+    raw_formats: Vec<&OptionalObject<FormatDocument<'_>>>,
     is_array: bool,
     source: ArrSourceApplication,
 ) -> Result<Inspection, ArrImportRefusal> {

@@ -5,7 +5,7 @@ use crate::{
 };
 
 use super::super::wire::{
-    ArrayOr, FileRecord, LanguageField, MediaInfo, ObjectOr, QualityModel, Scalar,
+    Array, FileRecord, LanguageField, MediaInfo, OptionalObject, QualityModel, Scalar,
 };
 
 /// An integer that fits `i32`; floats are not integers.
@@ -14,7 +14,7 @@ fn int32(value: Option<&Scalar<'_>>) -> Option<i32> {
 }
 
 /// The object of a present field, when it is one.
-fn object<T>(value: &Option<ObjectOr<T>>) -> Option<&T> {
+fn object<T>(value: &Option<OptionalObject<T>>) -> Option<&T> {
     value.as_ref()?.0.as_ref()
 }
 
@@ -39,7 +39,7 @@ pub(super) fn file_facts(file: &FileRecord<'_>, origin: ArrFileOrigin) -> ArrFil
         (facts.media, facts.atmos) = media_info(media);
     }
     if facts.media.audio_languages.is_empty()
-        && let Some(ArrayOr(Some(languages))) = &file.languages
+        && let Some(Array::Items(languages)) = &file.languages
     {
         facts.media.audio_languages = languages.iter().filter_map(LanguageField::name).collect();
     }
@@ -308,11 +308,11 @@ fn media_info(media: &MediaInfo<'_>) -> (MediaFileAnalysis, Option<bool>) {
     // Whether each list is an array decides the fallbacks below, whatever
     // its elements are.
     let audio_tracks = match &media.audio_streams {
-        Some(ArrayOr(Some(tracks))) => Some(tracks),
+        Some(Array::Items(tracks)) => Some(tracks),
         _ => None,
     };
     let subtitle_tracks = match &media.subtitle_streams {
-        Some(ArrayOr(Some(tracks))) => Some(tracks),
+        Some(Array::Items(tracks)) => Some(tracks),
         _ => None,
     };
     let audio_objects = || {

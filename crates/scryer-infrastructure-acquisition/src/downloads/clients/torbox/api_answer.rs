@@ -12,7 +12,7 @@ use std::fmt;
 
 use serde::de::{Deserialize, Deserializer, Error as _, IgnoredAny, MapAccess, SeqAccess, Visitor};
 
-use super::super::super::json_scalar::{OwnedScalar, RawKey, Scalar, drain_map, drain_seq};
+use scryer_codec::json::lenient::{OwnedScalar, Scalar, Str, drain_map, drain_seq};
 use super::{TorboxFile, TorboxItem, TorboxPlan, TorboxUser};
 
 /// A number, or a string holding one; a fractional value truncates.
@@ -136,7 +136,7 @@ where
     A: MapAccess<'de>,
     F: FnMut(&mut T, &str, &mut A) -> Result<bool, A::Error>,
 {
-    while let Some(key) = map.next_key::<RawKey<'de>>()? {
+    while let Some(key) = map.next_key::<Str<'de>>()? {
         if !assign(&mut fields, key.0.as_ref(), &mut map)? {
             map.next_value::<IgnoredAny>()?;
         }
@@ -692,7 +692,7 @@ impl<'de, T: Deserialize<'de> + Default> Deserialize<'de> for Envelope<T> {
                 let mut error: Option<Option<Scalar<'de>>> = None;
                 let mut detail: Option<Option<Scalar<'de>>> = None;
                 let mut data: Option<T> = None;
-                while let Some(key) = map.next_key::<RawKey<'de>>()? {
+                while let Some(key) = map.next_key::<Str<'de>>()? {
                     // A repeated member refuses the envelope, as a derived
                     // struct does.
                     match key.0.as_ref() {

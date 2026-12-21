@@ -1016,7 +1016,7 @@ impl<'de, T: ProfileToken> Deserialize<'de> for TokenList<T> {
                 mut seq: A,
             ) -> Result<Self::Value, A::Error> {
                 let mut list = Ok(Vec::new());
-                while let Some(text) = seq.next_element::<crate::json_lenient::Text<'de>>()? {
+                while let Some(text) = seq.next_element::<scryer_codec::json::lenient::Str<'de>>()? {
                     if let Ok(values) = &mut list {
                         let trimmed = text.0.trim();
                         match T::parse_token(trimmed) {
