@@ -112,10 +112,10 @@ pub(super) fn facts_from_quality(facts: &mut ArrFileEvidence, model: Option<&Qua
         .map(str::to_owned);
     }
     if facts.revision.is_none() {
-        facts.revision = object(&model.revision).and_then(|revision| {
-            let reported_version = int32(revision.version.as_ref());
-            let real = int32(revision.real.as_ref());
-            let is_repack = revision.is_repack.as_ref().and_then(Scalar::as_bool);
+        facts.revision = model.revision().and_then(|revision| {
+            let reported_version = int32(revision.version());
+            let real = int32(revision.real());
+            let is_repack = revision.is_repack().and_then(Scalar::as_bool);
             if reported_version.is_none() && is_repack.is_none() && real.is_none() {
                 return None;
             }

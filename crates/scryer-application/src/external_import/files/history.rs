@@ -11,7 +11,9 @@ use crate::json_lenient::{Text, lenient_record, present};
 use crate::release_parser::{ParsedReleaseMetadata, parse_release_metadata};
 
 use super::super::ExternalArrClient;
-use super::super::wire::{self, ArrayOr, Field, ObjectOr, QualityModel, Scalar, owned};
+use super::super::wire::{
+    self, ArrayOr, Field, ObjectOr, QualityModel, Scalar, Sent, Shaped, owned,
+};
 use super::facts::{facts_from_quality, label, name, prefer_named_revision, release_type};
 use super::{ArrFileOrigin, ArrSourceFile, FileApi, id_query};
 use crate::ArrFileReleaseType;
@@ -53,8 +55,8 @@ struct HistoryRecord<'a> {
     download_id: Field<'a>,
     source_title: Field<'a>,
     date: Field<'a>,
-    /// Present (`null` included) or absent.
-    quality: Option<ObjectOr<QualityModel<'a>>>,
+    /// Present (`null` included) or absent, kept as sent.
+    quality: Option<Shaped<'a, QualityModel<'a>>>,
     data: Option<ObjectOr<HistoryData<'a>>>,
 }
 
@@ -84,7 +86,7 @@ impl HistoryRecord<'_> {
             date: owned(self.date),
             quality: self
                 .quality
-                .map(|quality| ObjectOr(quality.0.map(QualityModel::into_owned))),
+                .map(|quality| quality.into_owned(QualityModel::into_owned)),
             data: self
                 .data
                 .map(|data| ObjectOr(data.0.map(HistoryData::into_owned))),
@@ -101,10 +103,10 @@ impl<'a> HistoryRecord<'a> {
         }
     }
 
-    fn data_value(
+    fn data_value<V>(
         &self,
-        pick: for<'r> fn(&'r HistoryData<'a>) -> &'r Option<DataEntry<'a>>,
-    ) -> Option<&Field<'a>> {
+        pick: for<'r> fn(&'r HistoryData<'a>) -> &'r Option<DataEntry<'a, V>>,
+    ) -> Option<&V> {
         let data = self.data.as_ref()?.0.as_ref()?;
         pick(data).as_ref().map(|entry| &entry.value)
     }
@@ -114,7 +116,8 @@ impl<'a> HistoryRecord<'a> {
         self.data_value(|data| &data.file_id)
     }
 
-    fn data_release_group(&self) -> Option<&Field<'a>> {
+    /// `data.releaseGroup` as sent, present (`null` included) or absent.
+    fn data_release_group(&self) -> Option<&Sent<'a>> {
         self.data_value(|data| &data.release_group)
     }
 
@@ -128,15 +131,15 @@ impl<'a> HistoryRecord<'a> {
 
     /// The quality model, when it is an object.
     fn quality_model(&self) -> Option<&QualityModel<'a>> {
-        self.quality.as_ref()?.0.as_ref()
+        self.quality.as_ref()?.object()
     }
 }
 
 /// One `data` entry: the key as written and its value.
 #[derive(Debug)]
-struct DataEntry<'a> {
+struct DataEntry<'a, V = Field<'a>> {
     key: Cow<'a, str>,
-    value: Field<'a>,
+    value: V,
 }
 
 /// The `data` fields a record is read for. Keys match ignoring ASCII case,
@@ -145,24 +148,28 @@ struct DataEntry<'a> {
 #[derive(Debug, Default)]
 struct HistoryData<'a> {
     file_id: Option<DataEntry<'a>>,
-    release_group: Option<DataEntry<'a>>,
+    /// Kept as sent: the import history compares it as given.
+    release_group: Option<DataEntry<'a, Sent<'a>>>,
     release_type: Option<DataEntry<'a>>,
     dropped_path: Option<DataEntry<'a>>,
 }
 
 impl HistoryData<'_> {
     fn into_owned(self) -> HistoryData<'static> {
-        let entry = |entry: Option<DataEntry<'_>>| {
+        fn entry<'a, V, W>(
+            entry: Option<DataEntry<'a, V>>,
+            owned: fn(V) -> W,
+        ) -> Option<DataEntry<'static, W>> {
             entry.map(|entry| DataEntry {
                 key: Cow::Owned(entry.key.into_owned()),
                 value: owned(entry.value),
             })
-        };
+        }
         HistoryData {
-            file_id: entry(self.file_id),
-            release_group: entry(self.release_group),
-            release_type: entry(self.release_type),
-            dropped_path: entry(self.dropped_path),
+            file_id: entry(self.file_id, owned),
+            release_group: entry(self.release_group, Sent::into_owned),
+            release_type: entry(self.release_type, owned),
+            dropped_path: entry(self.dropped_path, owned),
         }
     }
 }
@@ -182,27 +189,16 @@ impl<'de: 'a, 'a> Deserialize<'de> for HistoryData<'a> {
                 let mut data = HistoryData::default();
                 while let Some(key) = map.next_key::<Text<'de>>()? {
                     let key = key.0;
-                    let slot = if key.eq_ignore_ascii_case("fileId") {
-                        &mut data.file_id
+                    if key.eq_ignore_ascii_case("fileId") {
+                        read_entry(&mut map, &mut data.file_id, key)?;
                     } else if key.eq_ignore_ascii_case("releaseGroup") {
-                        &mut data.release_group
+                        read_entry(&mut map, &mut data.release_group, key)?;
                     } else if key.eq_ignore_ascii_case("releaseType") {
-                        &mut data.release_type
+                        read_entry(&mut map, &mut data.release_type, key)?;
                     } else if key.eq_ignore_ascii_case("droppedPath") {
-                        &mut data.dropped_path
+                        read_entry(&mut map, &mut data.dropped_path, key)?;
                     } else {
                         map.next_value::<IgnoredAny>()?;
-                        continue;
-                    };
-                    if let Some(entry) = slot.as_mut() {
-                        if entry.key == key {
-                            entry.value = map.next_value::<Field<'a>>()?;
-                        } else {
-                            map.next_value::<IgnoredAny>()?;
-                        }
-                    } else {
-                        let value = map.next_value::<Field<'a>>()?;
-                        *slot = Some(DataEntry { key, value });
                     }
                 }
                 Ok(data)
@@ -211,6 +207,26 @@ impl<'de: 'a, 'a> Deserialize<'de> for HistoryData<'a> {
 
         deserializer.deserialize_map(DataVisitor(PhantomData))
     }
+}
+
+/// Reads one `data` value into its slot: the first spelling of the key is
+/// the one kept, and a later exact repeat of it replaces its value.
+fn read_entry<'de: 'a, 'a, A: MapAccess<'de>, V: Deserialize<'de>>(
+    map: &mut A,
+    slot: &mut Option<DataEntry<'a, V>>,
+    key: Cow<'de, str>,
+) -> Result<(), A::Error> {
+    match slot {
+        Some(entry) if entry.key == key => entry.value = map.next_value()?,
+        Some(_) => {
+            map.next_value::<IgnoredAny>()?;
+        }
+        None => {
+            let value = map.next_value()?;
+            *slot = Some(DataEntry { key, value });
+        }
+    }
+    Ok(())
 }
 
 #[derive(Clone, Copy, Eq, Hash, PartialEq)]
@@ -447,8 +463,7 @@ impl<'a> ImportHistory<'a> {
         }
         if !episode_pack {
             if imported.release_group.is_none() {
-                imported.release_group =
-                    label(import.data_release_group().and_then(Option::as_ref));
+                imported.release_group = label(import.data_release_group().and_then(Sent::scalar));
             }
             facts_from_quality(&mut imported, import.quality_model());
         }
@@ -506,7 +521,7 @@ impl<'a> ImportHistory<'a> {
             imported.grabbed_release_title = grabbed_title;
         }
         if imported.release_group.is_none() {
-            imported.release_group = label(grab.data_release_group().and_then(Option::as_ref));
+            imported.release_group = label(grab.data_release_group().and_then(Sent::scalar));
         }
         facts_from_quality(&mut imported, grab.quality_model());
         apply_history(file, imported);
@@ -638,5 +653,77 @@ fn grab_precedes_import(grab: &Record, import: &Record) -> bool {
     match (timestamp(grab), timestamp(import)) {
         (Some(grabbed), Some(imported)) => grabbed <= imported,
         _ => true,
+    }
+}
+
+#[cfg(test)]
+mod conflict_tests {
+    use super::super::super::ExternalArrApiBucket;
+    use super::*;
+
+    fn import(release_group: &str, quality: &str) -> Record {
+        let json = format!(
+            r#"{{"eventType": 3, "seriesId": 7, "episodeId": 70,
+                "sourceTitle": "Synthetic.Show.S01E01.1080p-GRP",
+                "data": {{"fileId": 5, "releaseGroup": {release_group}}},
+                "quality": {quality}}}"#
+        );
+        scryer_codec::json::from_str::<HistoryRecord<'_>>(&json)
+            .expect("valid JSON")
+            .into_owned()
+    }
+
+    fn conflicts(first: (&str, &str), second: (&str, &str)) -> bool {
+        let records = [import(first.0, first.1), import(second.0, second.1)];
+        let index = ImportHistory::new(
+            &records,
+            &[7],
+            FileApi::from(ExternalArrApiBucket::SonarrV4),
+        );
+        index.conflicting_files.contains(&(7, 5))
+    }
+
+    const QUALITY: &str =
+        r#"{"quality": {"id": 7, "name": "HDTV-1080p"}, "revision": {"version": 1, "real": 0}}"#;
+
+    #[test]
+    fn imports_of_one_file_conflict_exactly_when_their_values_as_sent_differ() {
+        let group = r#""GRP""#;
+        // The same content in another key order is the same import.
+        let reordered = r#"{"revision": {"real": 0, "version": 1}, "quality": {"name": "HDTV-1080p", "id": 7}}"#;
+        assert!(!conflicts((group, QUALITY), (group, reordered)));
+        assert!(!conflicts((group, r#""HD""#), (group, r#""HD""#)));
+        assert!(!conflicts(
+            (r#"{"a": 1, "b": [2]}"#, QUALITY),
+            (r#"{"b": [2], "a": 1}"#, QUALITY)
+        ));
+
+        // A key the model does not read still counts, at any depth.
+        let extra_inner = r#"{"quality": {"id": 7, "name": "HDTV-1080p", "extra": 1},
+            "revision": {"version": 1, "real": 0}}"#;
+        let extra_outer = r#"{"quality": {"id": 7, "name": "HDTV-1080p"},
+            "revision": {"version": 1, "real": 0, "extra": null}, "other": true}"#;
+        assert!(conflicts((group, QUALITY), (group, extra_inner)));
+        assert!(conflicts((group, QUALITY), (group, extra_outer)));
+
+        // Values of an unexpected shape are compared as sent.
+        assert!(conflicts((group, r#""HD""#), (group, "5")));
+        assert!(conflicts(
+            (r#"{"name": "One"}"#, QUALITY),
+            (r#"{"name": "Two"}"#, QUALITY)
+        ));
+        assert!(conflicts(("[1]", QUALITY), ("[2]", QUALITY)));
+        assert!(conflicts(("1", QUALITY), ("1.0", QUALITY)));
+        assert!(conflicts((group, QUALITY), ("null", QUALITY)));
+        let named_object = r#"{"quality": {"id": 7, "name": {"text": "HDTV-1080p"}},
+            "revision": {"version": 1, "real": 0}}"#;
+        let other_object = r#"{"quality": {"id": 7, "name": {"text": "WEBDL-1080p"}},
+            "revision": {"version": 1, "real": 0}}"#;
+        assert!(conflicts((group, named_object), (group, other_object)));
+        assert!(!conflicts((group, named_object), (group, named_object)));
+        let null_name = r#"{"quality": {"id": 7, "name": null},
+            "revision": {"version": 1, "real": 0}}"#;
+        let no_name = r#"{"quality": {"id": 7}, "revision": {"version": 1, "real": 0}}"#;
+        assert!(conflicts((group, null_name), (group, no_name)));
     }
 }

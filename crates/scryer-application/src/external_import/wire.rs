@@ -14,8 +14,9 @@ use serde::Deserialize;
 use serde::de::{self, Deserializer, IgnoredAny, MapAccess, SeqAccess, Visitor};
 use serde_json::Value;
 
-pub(super) use crate::json_lenient::{ArrayOr, ObjectOr, Scalar};
-use crate::json_lenient::{lenient_record, present, present_entry};
+use super::ArrSettingValue;
+pub(super) use crate::json_lenient::{ArrayOr, ObjectOr, Scalar, Sent, Shaped};
+use crate::json_lenient::{Leftovers, SentField, lenient_record, present, sent_owned, sent_scalar};
 
 pub(super) type Field<'a> = Option<Scalar<'a>>;
 
@@ -508,6 +509,11 @@ lenient_record!(FileRecord {
     "mediaInfo" => media_info,
     "languages" => languages,
 });
+///
+/// Every key is kept as sent, so two models are equal exactly when the
+/// objects they were read from are: a value of an unexpected shape is
+/// kept in its field, and a key the model does not read is kept in its
+/// leftovers. Neither allocates for a model of the usual shape.
 
 /// A quality model: `{ "quality": {...}, "revision": {...} }`, or the
 /// quality fields directly.
@@ -515,42 +521,44 @@ lenient_record!(FileRecord {
 pub(super) struct QualityModel<'a> {
     /// Present (`null` included) or absent. When present it is the quality,
     /// even if it is not an object.
-    pub(super) quality: Option<ObjectOr<QualityFields<'a>>>,
-    pub(super) id: Field<'a>,
-    pub(super) name: Field<'a>,
-    pub(super) source: Field<'a>,
-    pub(super) modifier: Field<'a>,
-    pub(super) resolution: Field<'a>,
-    pub(super) revision: Option<ObjectOr<Revision<'a>>>,
+    pub(super) quality: Option<Shaped<'a, QualityFields<'a>>>,
+    pub(super) id: SentField<'a>,
+    pub(super) name: SentField<'a>,
+    pub(super) source: SentField<'a>,
+    pub(super) modifier: SentField<'a>,
+    pub(super) resolution: SentField<'a>,
+    pub(super) revision: Option<Shaped<'a, Revision<'a>>>,
+    rest: Leftovers<'a>,
 }
 
 lenient_record!(QualityModel {
     "quality" => quality via present,
-    "id" => id,
-    "name" => name,
-    "source" => source,
-    "modifier" => modifier,
-    "resolution" => resolution,
-    "revision" => revision,
-});
+    "id" => id via present,
+    "name" => name via present,
+    "source" => source via present,
+    "modifier" => modifier via present,
+    "resolution" => resolution via present,
+    "revision" => revision via present,
+} rest => rest);
 
-/// The fields of a quality.
+/// The fields of a quality, kept as sent like [`QualityModel`]'s.
 #[derive(Debug, Default, Clone, PartialEq)]
 pub(super) struct QualityFields<'a> {
-    pub(super) id: Field<'a>,
-    pub(super) name: Field<'a>,
-    pub(super) source: Field<'a>,
-    pub(super) modifier: Field<'a>,
-    pub(super) resolution: Field<'a>,
+    pub(super) id: SentField<'a>,
+    pub(super) name: SentField<'a>,
+    pub(super) source: SentField<'a>,
+    pub(super) modifier: SentField<'a>,
+    pub(super) resolution: SentField<'a>,
+    rest: Leftovers<'a>,
 }
 
 lenient_record!(QualityFields {
-    "id" => id,
-    "name" => name,
-    "source" => source,
-    "modifier" => modifier,
-    "resolution" => resolution,
-});
+    "id" => id via present,
+    "name" => name via present,
+    "source" => source via present,
+    "modifier" => modifier via present,
+    "resolution" => resolution via present,
+} rest => rest);
 
 /// The quality a model names: its `quality` when that key is present,
 /// otherwise the model itself.
@@ -565,19 +573,24 @@ pub(super) struct QualityView<'r, 'a> {
 impl<'a> QualityModel<'a> {
     pub(super) fn view(&self) -> QualityView<'_, 'a> {
         match &self.quality {
-            Some(ObjectOr(Some(quality))) => QualityView {
-                name: quality.name.as_ref(),
-                source: quality.source.as_ref(),
-                modifier: quality.modifier.as_ref(),
-                resolution: quality.resolution.as_ref(),
+            Some(Shaped::Object(quality)) => QualityView {
+                name: sent_scalar(&quality.name),
+                source: sent_scalar(&quality.source),
+                modifier: sent_scalar(&quality.modifier),
+                resolution: sent_scalar(&quality.resolution),
             },
-            Some(ObjectOr(None)) => QualityView::default(),
+            Some(Shaped::Other(_)) => QualityView::default(),
             None => QualityView {
-                name: self.name.as_ref(),
-                source: self.source.as_ref(),
-                modifier: self.modifier.as_ref(),
-                resolution: self.resolution.as_ref(),
+                name: sent_scalar(&self.name),
+                source: sent_scalar(&self.source),
+                modifier: sent_scalar(&self.modifier),
+                resolution: sent_scalar(&self.resolution),
             },
+    /// The revision, when it is an object.
+    pub(super) fn revision(&self) -> Option<&Revision<'a>> {
+        self.revision.as_ref()?.object()
+    }
+
         }
     }
 
@@ -585,15 +598,16 @@ impl<'a> QualityModel<'a> {
         QualityModel {
             quality: self
                 .quality
-                .map(|quality| ObjectOr(quality.0.map(QualityFields::into_owned))),
-            id: owned(self.id),
-            name: owned(self.name),
-            source: owned(self.source),
-            modifier: owned(self.modifier),
-            resolution: owned(self.resolution),
+                .map(|quality| quality.into_owned(QualityFields::into_owned)),
+            id: sent_owned(self.id),
+            name: sent_owned(self.name),
+            source: sent_owned(self.source),
+            modifier: sent_owned(self.modifier),
+            resolution: sent_owned(self.resolution),
             revision: self
                 .revision
-                .map(|revision| ObjectOr(revision.0.map(Revision::into_owned))),
+                .map(|revision| revision.into_owned(Revision::into_owned)),
+            rest: self.rest.into_owned(),
         }
     }
 }
@@ -601,39 +615,55 @@ impl<'a> QualityModel<'a> {
 impl QualityFields<'_> {
     fn into_owned(self) -> QualityFields<'static> {
         QualityFields {
-            id: owned(self.id),
-            name: owned(self.name),
-            source: owned(self.source),
-            modifier: owned(self.modifier),
-            resolution: owned(self.resolution),
+            id: sent_owned(self.id),
+            name: sent_owned(self.name),
+            source: sent_owned(self.source),
+            modifier: sent_owned(self.modifier),
+            resolution: sent_owned(self.resolution),
+            rest: self.rest.into_owned(),
         }
     }
 }
 
 /// A field no longer borrowed from the body.
 pub(super) fn owned(field: Field<'_>) -> Field<'static> {
+/// A quality revision, kept as sent like [`QualityModel`]'s fields.
     field.map(Scalar::into_owned)
 }
 
 #[derive(Debug, Default, Clone, PartialEq)]
 pub(super) struct Revision<'a> {
-    pub(super) version: Field<'a>,
-    pub(super) real: Field<'a>,
-    pub(super) is_repack: Field<'a>,
+    pub(super) version: SentField<'a>,
+    pub(super) real: SentField<'a>,
+    pub(super) is_repack: SentField<'a>,
+    rest: Leftovers<'a>,
 }
 
 lenient_record!(Revision {
-    "version" => version,
-    "real" => real,
-    "isRepack" => is_repack,
-});
+    "version" => version via present,
+    "real" => real via present,
+    "isRepack" => is_repack via present,
+} rest => rest);
 
-impl Revision<'_> {
+impl<'a> Revision<'a> {
+    pub(super) fn version(&self) -> Option<&Scalar<'a>> {
+        sent_scalar(&self.version)
+    }
+
+    pub(super) fn real(&self) -> Option<&Scalar<'a>> {
+        sent_scalar(&self.real)
+    }
+
+    pub(super) fn is_repack(&self) -> Option<&Scalar<'a>> {
+        sent_scalar(&self.is_repack)
+    }
+
     fn into_owned(self) -> Revision<'static> {
         Revision {
-            version: owned(self.version),
-            real: owned(self.real),
-            is_repack: owned(self.is_repack),
+            version: sent_owned(self.version),
+            real: sent_owned(self.real),
+            is_repack: sent_owned(self.is_repack),
+            rest: self.rest.into_owned(),
         }
     }
 }
@@ -833,7 +863,7 @@ mod tests {
                     "host".to_string(),
                     Value::String("example.invalid".to_string())
                 ),
-                ("apiKey".to_string(), Value::Null),
+                ("apiKey".to_string(), ArrSettingValue::Null),
             ]
         );
     }
