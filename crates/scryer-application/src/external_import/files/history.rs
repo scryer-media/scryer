@@ -1,13 +1,19 @@
+use std::borrow::Cow;
 use std::collections::hash_map::Entry;
 use std::collections::{BTreeMap, HashMap, HashSet};
+use std::fmt;
+use std::marker::PhantomData;
 
-use serde_json::Value;
+use serde::Deserialize;
+use serde::de::{Deserializer, IgnoredAny, MapAccess, Visitor};
 
+use crate::json_lenient::{Text, lenient_record, present};
 use crate::release_parser::{ParsedReleaseMetadata, parse_release_metadata};
 
 use super::super::ExternalArrClient;
+use super::super::wire::{self, ArrayOr, Field, ObjectOr, QualityModel, Scalar, owned};
 use super::facts::{facts_from_quality, label, name, prefer_named_revision, release_type};
-use super::{ArrFileOrigin, ArrSourceFile, FileApi, id_query, positive_id};
+use super::{ArrFileOrigin, ArrSourceFile, FileApi, id_query};
 use crate::ArrFileReleaseType;
 
 const HISTORY_OWNERS_PER_REQUEST: usize = 32;
@@ -15,9 +21,196 @@ const HISTORY_PAGE_SIZE: usize = 100;
 const MAX_HISTORY_PAGES: usize = 20;
 
 enum HistoryRead {
-    Complete(Vec<Value>),
+    Complete(Vec<Record>),
     Overflow,
     Failed,
+}
+
+/// One page of `GET /api/v3/history`.
+#[derive(Debug, Default)]
+struct HistoryPage<'a> {
+    total_records: Field<'a>,
+    records: Option<ArrayOr<ObjectOr<HistoryRecord<'a>>>>,
+}
+
+lenient_record!(HistoryPage {
+    "totalRecords" => total_records,
+    "records" => records,
+});
+
+/// A history record kept across pages.
+type Record = HistoryRecord<'static>;
+
+/// One history record. A row that is not an object reads as an empty
+/// record: it counts toward its page and matches nothing.
+#[derive(Debug, Default)]
+struct HistoryRecord<'a> {
+    id: Field<'a>,
+    movie_id: Field<'a>,
+    series_id: Field<'a>,
+    episode_id: Field<'a>,
+    event_type: Field<'a>,
+    download_id: Field<'a>,
+    source_title: Field<'a>,
+    date: Field<'a>,
+    /// Present (`null` included) or absent.
+    quality: Option<ObjectOr<QualityModel<'a>>>,
+    data: Option<ObjectOr<HistoryData<'a>>>,
+}
+
+lenient_record!(HistoryRecord {
+    "id" => id,
+    "movieId" => movie_id,
+    "seriesId" => series_id,
+    "episodeId" => episode_id,
+    "eventType" => event_type,
+    "downloadId" => download_id,
+    "sourceTitle" => source_title,
+    "date" => date,
+    "quality" => quality via present,
+    "data" => data,
+});
+
+impl HistoryRecord<'_> {
+    fn into_owned(self) -> Record {
+        HistoryRecord {
+            id: owned(self.id),
+            movie_id: owned(self.movie_id),
+            series_id: owned(self.series_id),
+            episode_id: owned(self.episode_id),
+            event_type: owned(self.event_type),
+            download_id: owned(self.download_id),
+            source_title: owned(self.source_title),
+            date: owned(self.date),
+            quality: self
+                .quality
+                .map(|quality| ObjectOr(quality.0.map(QualityModel::into_owned))),
+            data: self
+                .data
+                .map(|data| ObjectOr(data.0.map(HistoryData::into_owned))),
+        }
+    }
+}
+
+impl<'a> HistoryRecord<'a> {
+    /// The id of the movie (Radarr) or series (Sonarr) the record is about.
+    fn owner(&self, origin: ArrFileOrigin) -> &Field<'a> {
+        match origin {
+            ArrFileOrigin::Radarr => &self.movie_id,
+            ArrFileOrigin::Sonarr => &self.series_id,
+        }
+    }
+
+    fn data_value(
+        &self,
+        pick: fn(&HistoryData<'a>) -> &Option<DataEntry<'a>>,
+    ) -> Option<&Field<'a>> {
+        let data = self.data.as_ref()?.0.as_ref()?;
+        pick(data).as_ref().map(|entry| &entry.value)
+    }
+
+    /// `data.fileId`, present (`null` included) or absent.
+    fn data_file_id(&self) -> Option<&Field<'a>> {
+        self.data_value(|data| &data.file_id)
+    }
+
+    fn data_release_group(&self) -> Option<&Field<'a>> {
+        self.data_value(|data| &data.release_group)
+    }
+
+    fn data_release_type(&self) -> Option<&Scalar<'a>> {
+        self.data_value(|data| &data.release_type)?.as_ref()
+    }
+
+    fn data_dropped_path(&self) -> Option<&Scalar<'a>> {
+        self.data_value(|data| &data.dropped_path)?.as_ref()
+    }
+
+    /// The quality model, when it is an object.
+    fn quality_model(&self) -> Option<&QualityModel<'a>> {
+        self.quality.as_ref()?.0.as_ref()
+    }
+}
+
+/// One `data` entry: the key as written and its value.
+#[derive(Debug)]
+struct DataEntry<'a> {
+    key: Cow<'a, str>,
+    value: Field<'a>,
+}
+
+/// The `data` fields a record is read for. Keys match ignoring ASCII case,
+/// and the first key that matches is the one read; a later exact repeat of
+/// that key replaces its value, as a JSON tree keeps it.
+#[derive(Debug, Default)]
+struct HistoryData<'a> {
+    file_id: Option<DataEntry<'a>>,
+    release_group: Option<DataEntry<'a>>,
+    release_type: Option<DataEntry<'a>>,
+    dropped_path: Option<DataEntry<'a>>,
+}
+
+impl HistoryData<'_> {
+    fn into_owned(self) -> HistoryData<'static> {
+        let entry = |entry: Option<DataEntry<'_>>| {
+            entry.map(|entry| DataEntry {
+                key: Cow::Owned(entry.key.into_owned()),
+                value: owned(entry.value),
+            })
+        };
+        HistoryData {
+            file_id: entry(self.file_id),
+            release_group: entry(self.release_group),
+            release_type: entry(self.release_type),
+            dropped_path: entry(self.dropped_path),
+        }
+    }
+}
+
+impl<'de: 'a, 'a> Deserialize<'de> for HistoryData<'a> {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        struct DataVisitor<'a>(PhantomData<HistoryData<'a>>);
+
+        impl<'de: 'a, 'a> Visitor<'de> for DataVisitor<'a> {
+            type Value = HistoryData<'a>;
+
+            fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+                formatter.write_str("a history data object")
+            }
+
+            fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Self::Value, A::Error> {
+                let mut data = HistoryData::default();
+                while let Some(key) = map.next_key::<Text<'de>>()? {
+                    let key = key.0;
+                    let slot = if key.eq_ignore_ascii_case("fileId") {
+                        &mut data.file_id
+                    } else if key.eq_ignore_ascii_case("releaseGroup") {
+                        &mut data.release_group
+                    } else if key.eq_ignore_ascii_case("releaseType") {
+                        &mut data.release_type
+                    } else if key.eq_ignore_ascii_case("droppedPath") {
+                        &mut data.dropped_path
+                    } else {
+                        map.next_value::<IgnoredAny>()?;
+                        continue;
+                    };
+                    if let Some(entry) = slot.as_mut() {
+                        if entry.key == key {
+                            entry.value = map.next_value::<Field<'a>>()?;
+                        } else {
+                            map.next_value::<IgnoredAny>()?;
+                        }
+                    } else {
+                        let value = map.next_value::<Field<'a>>()?;
+                        *slot = Some(DataEntry { key, value });
+                    }
+                }
+                Ok(data)
+            }
+        }
+
+        deserializer.deserialize_map(DataVisitor(PhantomData))
+    }
 }
 
 #[derive(Clone, Copy, Eq, Hash, PartialEq)]
@@ -112,7 +305,7 @@ impl ExternalArrClient {
         owners: &[i64],
         api: FileApi,
         event_type: i64,
-    ) -> (Vec<Value>, usize) {
+    ) -> (Vec<Record>, usize) {
         match self.read_history(owners, api, event_type).await {
             HistoryRead::Complete(records) => return (records, 0),
             HistoryRead::Overflow if owners.len() > 1 => {}
@@ -126,9 +319,9 @@ impl ExternalArrClient {
                 .await
             {
                 output.extend(
-                    records
-                        .into_iter()
-                        .filter(|record| positive_id(record.get(api.owner_key)) == Some(*owner)),
+                    records.into_iter().filter(|record| {
+                        wire::positive_id(record.owner(api.origin)) == Some(*owner)
+                    }),
                 );
             } else {
                 failed_owners += 1;
@@ -145,11 +338,16 @@ impl ExternalArrClient {
                 "history?page={page}&pageSize={HISTORY_PAGE_SIZE}&sortKey=date&sortDirection=descending&eventType={event_type}"
             );
             id_query(&mut query, api.history_owners_param, owners);
-            let Ok(mut response) = self.api_get::<Value>(&query).await else {
+            let Ok(body) = self.api_body(&query).await else {
                 return HistoryRead::Failed;
             };
-            let total = response.get("totalRecords").and_then(Value::as_u64);
-            let Some(records) = response.get_mut("records").and_then(Value::as_array_mut) else {
+            // Invalid JSON, an answer that is not an object, or one without
+            // a `records` list is a failed read.
+            let Ok(ObjectOr(Some(response))) = body.decode::<ObjectOr<HistoryPage<'_>>>() else {
+                return HistoryRead::Failed;
+            };
+            let total = response.total_records.as_ref().and_then(Scalar::as_u64);
+            let Some(ArrayOr(Some(records))) = response.records else {
                 return HistoryRead::Failed;
             };
             let count = records.len();
@@ -161,9 +359,13 @@ impl ExternalArrClient {
             }
             let output_count = output.len();
             output.extend(
-                records.drain(..).filter(|event| {
-                    positive_id(event.get("id")).is_none_or(|id| seen_ids.insert(id))
-                }),
+                records
+                    .into_iter()
+                    .map(|event| event.0.unwrap_or_default())
+                    .filter(|event| {
+                        wire::positive_id(&event.id).is_none_or(|id| seen_ids.insert(id))
+                    })
+                    .map(HistoryRecord::into_owned),
             );
             if total.is_some_and(|total| output.len() as u64 >= total)
                 || (total.is_none() && count < HISTORY_PAGE_SIZE)
@@ -183,13 +385,13 @@ impl ExternalArrClient {
 
 #[derive(Default)]
 struct ImportHistory<'a> {
-    imports: HashMap<FileKey, Option<&'a Value>>,
+    imports: HashMap<FileKey, Option<&'a Record>>,
     downloads: HashMap<String, Option<FileKey>>,
     conflicting_files: HashSet<(i64, i64)>,
 }
 
 impl<'a> ImportHistory<'a> {
-    fn new(records: &'a [Value], owners: &[i64], api: FileApi) -> Self {
+    fn new(records: &'a [Record], owners: &[i64], api: FileApi) -> Self {
         let mut index = Self::default();
         let mut episode_files = HashMap::new();
         for record in records {
@@ -199,7 +401,9 @@ impl<'a> ImportHistory<'a> {
             if history_event(record) != Some(3) || owners.binary_search(&owner.title).is_err() {
                 continue;
             }
-            let key = positive_id(history_data(record, "fileId"))
+            let key = record
+                .data_file_id()
+                .and_then(wire::positive_id)
                 .map(|file_id| FileKey { owner, file_id });
             if let Some(key) = key {
                 insert_unique(&mut index.imports, key, Some(record));
@@ -208,8 +412,8 @@ impl<'a> ImportHistory<'a> {
                     let pack = import_is_pack(record, owner.episode);
                     let facts = (
                         import_name(record, pack),
-                        history_data(record, "releaseGroup"),
-                        record.get("quality"),
+                        record.data_release_group(),
+                        record.quality.as_ref(),
                     );
                     match episode_files.entry(identity) {
                         Entry::Vacant(prior) => {
@@ -222,7 +426,7 @@ impl<'a> ImportHistory<'a> {
                     }
                 }
             }
-            if let Some(download) = label(record.get("downloadId")) {
+            if let Some(download) = label(record.download_id.as_ref()) {
                 insert_unique(&mut index.downloads, download, key);
             }
         }
@@ -243,9 +447,10 @@ impl<'a> ImportHistory<'a> {
         }
         if !episode_pack {
             if imported.release_group.is_none() {
-                imported.release_group = label(history_data(import, "releaseGroup"));
+                imported.release_group =
+                    label(import.data_release_group().and_then(Option::as_ref));
             }
-            facts_from_quality(&mut imported, import.get("quality"));
+            facts_from_quality(&mut imported, import.quality_model());
         }
         apply_history(file, imported);
     }
@@ -254,13 +459,13 @@ impl<'a> ImportHistory<'a> {
         &self,
         file: &ArrSourceFile,
         episode: Option<i64>,
-    ) -> Option<(&'a Value, String)> {
+    ) -> Option<(&'a Record, String)> {
         if self.conflicting_files.contains(&(file.owner_id, file.id)) {
             return None;
         }
         let key = file_key(file, episode);
         let import = self.imports.get(&key)?.as_ref()?;
-        let download = label(import.get("downloadId"))?;
+        let download = label(import.download_id.as_ref())?;
         (!import_is_pack(import, episode) && self.downloads.get(&download) == Some(&Some(key)))
             .then_some((*import, download))
     }
@@ -280,8 +485,8 @@ impl<'a> ImportHistory<'a> {
         if *owner != file_key(file, episode).owner || !grab_precedes_import(grab, import) {
             return;
         }
-        let grabbed_title = name(grab.get("sourceTitle"));
-        let release_type = history_data(grab, "releaseType").and_then(release_type);
+        let grabbed_title = name(grab.source_title.as_ref());
+        let release_type = grab.data_release_type().and_then(release_type);
         let corroborated_episode = release_type == Some(ArrFileReleaseType::SingleEpisode)
             || (matches!(release_type, None | Some(ArrFileReleaseType::Unknown))
                 && grabbed_title.is_some()
@@ -301,17 +506,17 @@ impl<'a> ImportHistory<'a> {
             imported.grabbed_release_title = grabbed_title;
         }
         if imported.release_group.is_none() {
-            imported.release_group = label(history_data(grab, "releaseGroup"));
+            imported.release_group = label(grab.data_release_group().and_then(Option::as_ref));
         }
-        facts_from_quality(&mut imported, grab.get("quality"));
+        facts_from_quality(&mut imported, grab.quality_model());
         apply_history(file, imported);
     }
 }
 
-type GrabIndex<'a> = HashMap<String, Option<(HistoryOwner, &'a Value)>>;
+type GrabIndex<'a> = HashMap<String, Option<(HistoryOwner, &'a Record)>>;
 
 fn grab_index<'a>(
-    records: &'a [Value],
+    records: &'a [Record],
     owners: &[i64],
     downloads: &HashSet<String>,
     api: FileApi,
@@ -321,7 +526,7 @@ fn grab_index<'a>(
         if history_event(record) == Some(1)
             && let Some(owner) = history_owner(record, api)
             && owners.binary_search(&owner.title).is_ok()
-            && let Some(download) = label(record.get("downloadId"))
+            && let Some(download) = label(record.download_id.as_ref())
             && downloads.contains(&download)
         {
             insert_unique(&mut grabs, download, Some((owner, record)));
@@ -358,10 +563,10 @@ fn usable_release_name(name: &str) -> Option<ParsedReleaseMetadata> {
     crate::ArrFileEvidence::usable_release_parse(&parsed).then_some(parsed)
 }
 
-fn import_is_pack(import: &Value, episode: Option<i64>) -> bool {
+fn import_is_pack(import: &Record, episode: Option<i64>) -> bool {
     episode.is_some()
         && matches!(
-            history_data(import, "releaseType").and_then(release_type),
+            import.data_release_type().and_then(release_type),
             Some(
                 ArrFileReleaseType::MultiEpisode
                     | ArrFileReleaseType::SeasonPack
@@ -370,12 +575,12 @@ fn import_is_pack(import: &Value, episode: Option<i64>) -> bool {
         )
 }
 
-fn import_name(import: &Value, episode_pack: bool) -> Option<String> {
-    let dropped_name = name(history_data(import, "droppedPath"));
+fn import_name(import: &Record, episode_pack: bool) -> Option<String> {
+    let dropped_name = name(import.data_dropped_path());
     if episode_pack {
         dropped_name
     } else {
-        name(import.get("sourceTitle")).or(dropped_name)
+        name(import.source_title.as_ref()).or(dropped_name)
     }
 }
 
@@ -406,17 +611,17 @@ fn insert_unique<K: Eq + std::hash::Hash, V>(
     }
 }
 
-fn history_owner(record: &Value, api: FileApi) -> Option<HistoryOwner> {
-    let title = positive_id(record.get(api.owner_key))?;
+fn history_owner(record: &Record, api: FileApi) -> Option<HistoryOwner> {
+    let title = wire::positive_id(record.owner(api.origin))?;
     let episode = match api.origin {
-        ArrFileOrigin::Sonarr => Some(positive_id(record.get("episodeId"))?),
+        ArrFileOrigin::Sonarr => Some(wire::positive_id(&record.episode_id)?),
         ArrFileOrigin::Radarr => None,
     };
     Some(HistoryOwner { title, episode })
 }
 
-fn history_event(record: &Value) -> Option<i64> {
-    let event = record.get("eventType")?;
+fn history_event(record: &Record) -> Option<i64> {
+    let event = record.event_type.as_ref()?;
     event
         .as_i64()
         .or_else(|| match event.as_str()?.to_ascii_lowercase().as_str() {
@@ -426,17 +631,10 @@ fn history_event(record: &Value) -> Option<i64> {
         })
 }
 
-fn history_data<'a>(record: &'a Value, field: &str) -> Option<&'a Value> {
-    record
-        .get("data")?
-        .as_object()?
-        .iter()
-        .find_map(|(key, value)| key.eq_ignore_ascii_case(field).then_some(value))
-}
-
-fn grab_precedes_import(grab: &Value, import: &Value) -> bool {
-    let timestamp =
-        |record: &Value| chrono::DateTime::parse_from_rfc3339(record.get("date")?.as_str()?).ok();
+fn grab_precedes_import(grab: &Record, import: &Record) -> bool {
+    let timestamp = |record: &Record| {
+        chrono::DateTime::parse_from_rfc3339(record.date.as_ref()?.as_str()?).ok()
+    };
     match (timestamp(grab), timestamp(import)) {
         (Some(grabbed), Some(imported)) => grabbed <= imported,
         _ => true,

@@ -2,6 +2,10 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Duration;
 
+use crate::arr_custom_format::{ArrCustomFormat, ArrSourceApplication};
+use crate::lifecycle_rules::maintainerr::{
+    MaintainerrArrProfiles, MaintainerrCatalogue, MaintainerrRuleGroups,
+};
 use crate::{AppError, AppResult};
 use scryer_outbound_http::{
     HostRpsProfile, OutboundHttpClient, OutboundHttpError, RateLimitRegistry, RequestPolicy,
@@ -176,11 +180,15 @@ enum ExternalArrApiBucket {
 }
 
 impl ExternalArrApiBucket {
-    const fn expected_app_name(self) -> &'static str {
+    const fn application(self) -> ArrSourceApplication {
         match self {
-            Self::SonarrV4 => "Sonarr",
-            Self::RadarrV6 => "Radarr",
+            Self::SonarrV4 => ArrSourceApplication::Sonarr,
+            Self::RadarrV6 => ArrSourceApplication::Radarr,
         }
+    }
+
+    const fn expected_app_name(self) -> &'static str {
+        self.application().product_name()
     }
 
     const fn minimum_supported_major(self) -> u64 {
@@ -220,7 +228,7 @@ impl ExternalArrApiBucket {
 
     fn validate_status(self, app_name: &str, version: &str) -> AppResult<()> {
         let app_name = app_name.trim();
-        if !app_name.eq_ignore_ascii_case(self.expected_app_name()) {
+        if ArrSourceApplication::from_reported_name(app_name) != Some(self.application()) {
             let message = if app_name.is_empty() {
                 format!(
                     "base_url responded but did not identify itself as {}",
@@ -510,12 +518,14 @@ fn parse_source_json<'a, T>(body: &'a str, display_url: &str) -> AppResult<T>
 where
     T: Deserialize<'a>,
 {
-    scryer_codec::json::from_str(body).map_err(|err| {
-        source_failure(
-            crate::error_reasons::external_import::SOURCE_UNEXPECTED_RESPONSE,
-            format!("external api call to {display_url} returned non-json: {err}"),
-        )
-    })
+    scryer_codec::json::from_str(body).map_err(|err| source_non_json(display_url, &err))
+}
+
+fn source_non_json(display_url: &str, err: &scryer_codec::json::JsonError) -> AppError {
+    source_failure(
+        crate::error_reasons::external_import::SOURCE_UNEXPECTED_RESPONSE,
+        format!("external api call to {display_url} returned non-json: {err}"),
+    )
 }
 
 /// A source's response body with the URL it came from, decoded on demand so
@@ -850,15 +860,12 @@ impl ExternalArrClient {
             .collect())
     }
 
-    /// Custom formats exactly as the source returns them.
-    pub async fn list_custom_formats(&self) -> AppResult<Vec<Value>> {
-        let json = self.api_get("customformat").await?;
-        match json {
-            Value::Array(formats) => Ok(formats),
-            _ => Err(unexpected_source_response(
-                "customformat response was not an array",
-            )),
-        }
+    /// Custom formats as the source returns them, read in one pass.
+    pub async fn list_custom_formats(&self) -> AppResult<Vec<ArrCustomFormat>> {
+        let body = self.api_body("customformat").await?;
+        ArrCustomFormat::list_from_body(&body.body)
+            .map_err(|err| source_non_json(&body.display_url, &err))?
+            .ok_or_else(|| unexpected_source_response("customformat response was not an array"))
     }
 
     pub async fn list_movies(&self) -> AppResult<Vec<ArrMovie>> {
@@ -1196,36 +1203,41 @@ impl ExternalMaintainerrClient {
         Ok(version.to_string())
     }
 
-    /// Rule groups with their rules, exactly as Maintainerr returns them.
-    pub async fn list_rule_groups(&self) -> AppResult<Vec<Value>> {
-        match self.get_json("api/rules").await? {
-            Value::Array(groups) => Ok(groups),
-            _ => Err(unexpected_source_response(
-                "rules response was not an array",
-            )),
-        }
+    /// Rule groups with their rules, read in one pass.
+    pub async fn list_rule_groups(&self) -> AppResult<MaintainerrRuleGroups> {
+        let path = "api/rules";
+        let body = self.get_text(path).await?;
+        MaintainerrRuleGroups::from_body(&body)
+            .map_err(|error| self.non_json(path, &error))?
+            .ok_or_else(|| unexpected_source_response("rules response was not an array"))
     }
 
     /// The rule application and property catalogue rule ids refer to.
-    pub async fn rule_constants(&self) -> AppResult<Value> {
-        self.get_json("api/rules/constants").await
+    pub async fn rule_constants(&self) -> AppResult<MaintainerrCatalogue> {
+        let path = "api/rules/constants";
+        let body = self.get_text(path).await?;
+        MaintainerrCatalogue::from_body(&body).map_err(|error| self.non_json(path, &error))
     }
 
     /// Quality profiles of the Radarr server Maintainerr knows by `settings_id`.
-    pub async fn radarr_profiles(&self, settings_id: i64) -> AppResult<Value> {
-        self.get_json(&format!("api/servarr/radarr/{settings_id}/profiles"))
+    pub async fn radarr_profiles(&self, settings_id: i64) -> AppResult<MaintainerrArrProfiles> {
+        self.profiles(&format!("api/servarr/radarr/{settings_id}/profiles"))
             .await
     }
 
     /// Quality profiles of the Sonarr server Maintainerr knows by `settings_id`.
-    pub async fn sonarr_profiles(&self, settings_id: i64) -> AppResult<Value> {
-        self.get_json(&format!("api/servarr/sonarr/{settings_id}/profiles"))
+    pub async fn sonarr_profiles(&self, settings_id: i64) -> AppResult<MaintainerrArrProfiles> {
+        self.profiles(&format!("api/servarr/sonarr/{settings_id}/profiles"))
             .await
     }
 
-    async fn get_json(&self, path: &str) -> AppResult<Value> {
+    async fn profiles(&self, path: &str) -> AppResult<MaintainerrArrProfiles> {
         let body = self.get_text(path).await?;
-        parse_source_json(&body, &format!("{}/{path}", self.configured_base_url))
+        MaintainerrArrProfiles::from_body(&body).map_err(|error| self.non_json(path, &error))
+    }
+
+    fn non_json(&self, path: &str, error: &scryer_codec::json::JsonError) -> AppError {
+        source_non_json(&format!("{}/{path}", self.configured_base_url), error)
     }
 
     async fn get_text(&self, path: &str) -> AppResult<String> {
@@ -1437,40 +1449,15 @@ pub fn field_bool(fields: &HashMap<String, Value>, key: &str) -> Option<bool> {
     })
 }
 
-fn value_str_or_number(value: Option<&Value>) -> Option<String> {
-    value.and_then(|value| match value {
-        Value::String(s) if !s.trim().is_empty() => Some(s.trim().to_string()),
-        Value::Number(number) => Some(number.to_string()),
-        _ => None,
-    })
-}
-
-fn value_trimmed_string(value: Option<&Value>) -> Option<String> {
-    value
-        .and_then(Value::as_str)
-        .map(str::trim)
-        .filter(|value| !value.is_empty())
-        .map(str::to_string)
-}
-
-fn value_language_name(value: Option<&Value>) -> Option<String> {
-    match value? {
-        Value::String(value) => {
-            let trimmed = value.trim();
-            (!trimmed.is_empty()).then(|| trimmed.to_string())
-        }
-        Value::Object(object) => value_trimmed_string(object.get("name"))
-            .or_else(|| value_trimmed_string(object.get("nameLower")))
-            .or_else(|| value_trimmed_string(object.get("id")))
-            .or_else(|| value_str_or_number(object.get("id"))),
-        _ => None,
-    }
-}
-
-fn arr_nested_file_path(value: Option<&Value>, parent_path: Option<&str>) -> Option<String> {
-    let object = value.and_then(Value::as_object)?;
-    value_trimmed_string(object.get("path")).or_else(|| {
-        let relative = value_trimmed_string(object.get("relativePath"))?;
+/// The path of an embedded file record: its `path`, or its `relativePath`
+/// under the parent's folder. Only an object has one.
+fn arr_nested_file_path(
+    value: Option<&wire::ObjectOr<wire::FileRecord<'_>>>,
+    parent_path: Option<&str>,
+) -> Option<String> {
+    let file = value?.0.as_ref()?;
+    wire::trimmed_string(&file.path).or_else(|| {
+        let relative = wire::trimmed_string(&file.relative_path)?;
         Some(join_arr_relative_path(parent_path?, &relative))
     })
 }
@@ -1489,12 +1476,6 @@ fn sonarr_episode_list_path(series_id: i64, api_prefix: &str) -> String {
     } else {
         format!("episode?seriesId={series_id}&includeEpisodeFile=true")
     }
-}
-
-fn value_i32(value: Option<&Value>) -> Option<i32> {
-    value
-        .and_then(Value::as_i64)
-        .and_then(|value| value.try_into().ok())
 }
 
 /// A provider's settings list as a name-to-value map. Entries without a
@@ -1802,6 +1783,37 @@ mod tests {
     }
 
     #[test]
+    fn the_reported_application_name_is_trimmed_and_ignores_ascii_case() {
+        use crate::error_reasons::external_import as reasons;
+        for name in ["Sonarr", " sonarr ", "SONARR"] {
+            ExternalArrApiBucket::SonarrV4
+                .validate_status(name, "4.0.17.2952")
+                .expect("Sonarr");
+        }
+        let refused = |name: &str| {
+            ExternalArrApiBucket::SonarrV4
+                .validate_status(name, "4.0.17.2952")
+                .expect_err("not Sonarr")
+        };
+        let empty = refused("  ");
+        assert_eq!(empty.reason(), Some(reasons::SOURCE_APPLICATION_MISMATCH));
+        assert!(
+            empty
+                .to_string()
+                .contains("did not identify itself as Sonarr")
+        );
+        for name in ["Radarr", "Sonarr2", "Lidarr"] {
+            let error = refused(name);
+            assert_eq!(error.reason(), Some(reasons::SOURCE_APPLICATION_MISMATCH));
+            assert!(
+                error
+                    .to_string()
+                    .contains(&format!("responded as '{name}', not Sonarr"))
+            );
+        }
+    }
+
+    #[test]
     fn sonarr_v4_bucket_accepts_sonarr_v4_status() {
         ExternalArrApiBucket::SonarrV4
             .validate_status("Sonarr", "4.0.17.2952")
@@ -2053,7 +2065,10 @@ mod tests {
 
 #[cfg(test)]
 mod source_client_tests {
-    use super::{ExternalArrClient, ExternalMaintainerrClient, MAINTAINERR_MAX_RESPONSE_BYTES};
+    use super::{
+        ExternalArrClient, ExternalMaintainerrClient, MAINTAINERR_MAX_RESPONSE_BYTES,
+        MaintainerrArrProfiles,
+    };
     use crate::error_reasons::external_import as reasons;
     use serde_json::json;
     use wiremock::matchers::{header, method, path};
@@ -2113,10 +2128,8 @@ mod source_client_tests {
         let client = radarr(&server);
         let formats = client.list_custom_formats().await.expect("formats");
         assert_eq!(formats.len(), 1);
-        assert_eq!(
-            formats[0]["specifications"][0]["implementation"],
-            "ReleaseTitleSpecification"
-        );
+        assert_eq!(formats[0].id(), Some(4));
+        assert_eq!(formats[0].name(), Some("Synthetic Format"));
         let profiles = client
             .list_quality_profile_format_scores()
             .await
@@ -2249,26 +2262,113 @@ mod source_client_tests {
         let client = ExternalMaintainerrClient::new(format!("{}/maintainerr/", server.uri()))
             .expect("client");
         assert_eq!(client.test_connection().await.expect("version"), "2.19.0");
+        let read = client.list_rule_groups().await.expect("groups");
+        assert_eq!(read.len(), 1);
         assert_eq!(
-            client.list_rule_groups().await.expect("groups"),
-            groups.as_array().unwrap().clone()
+            read.radarr_settings_ids()
+                .iter()
+                .copied()
+                .collect::<Vec<_>>(),
+            vec![2]
+        );
+        assert!(read.sonarr_settings_ids().is_empty());
+        assert!(
+            client
+                .rule_constants()
+                .await
+                .expect("constants")
+                .is_usable()
+        );
+        let profiles = |body: &str| MaintainerrArrProfiles::from_body(body).expect("valid JSON");
+        assert_eq!(
+            client.radarr_profiles(2).await.expect("radarr"),
+            profiles(r#"[{"id": 1, "name": "Any"}]"#)
         );
         assert_eq!(
-            client.rule_constants().await.expect("constants")["applications"],
-            json!([])
-        );
-        assert_eq!(
-            client.radarr_profiles(2).await.expect("radarr")[0]["name"],
-            "Any"
-        );
-        assert_eq!(
-            client.sonarr_profiles(5).await.expect("sonarr")[0]["name"],
-            "HD"
+            client.sonarr_profiles(5).await.expect("sonarr"),
+            profiles(r#"[{"id": 7, "name": "HD"}]"#)
         );
         for request in server.received_requests().await.expect("requests") {
             assert!(!request.headers.contains_key("x-api-key"));
             assert!(!request.headers.contains_key("authorization"));
         }
+    }
+
+    #[tokio::test]
+    async fn a_download_client_detail_that_is_not_an_object_has_no_fields() {
+        let list = json!([{
+            "id": 1, "name": "Synthetic Client", "implementation": "Sabnzbd",
+            "fields": [{"name": "host", "value": "list-host"}]
+        }]);
+        for (detail, expected) in [
+            (r#"[1]"#, Vec::<(&str, serde_json::Value)>::new()),
+            ("null", Vec::new()),
+            (r#"{"fields": "none"}"#, Vec::new()),
+            // Unreadable JSON falls back to the list's own fields.
+            ("not json", vec![("host", json!("list-host"))]),
+            (
+                r#"{"fields": [{"name": "host", "value": "first-host"},
+                               {"name": "apiKey", "value": null},
+                               {"name": "port"},
+                               {"name": "host", "value": "last-host"}]}"#,
+                vec![
+                    ("apiKey", serde_json::Value::Null),
+                    ("host", json!("last-host")),
+                ],
+            ),
+        ] {
+            let server = radarr_server("Radarr").await;
+            mount_json(&server, "/api/v3/downloadclient", list.clone()).await;
+            Mock::given(method("GET"))
+                .and(path("/api/v3/downloadclient/1"))
+                .respond_with(ResponseTemplate::new(200).set_body_string(detail))
+                .mount(&server)
+                .await;
+            let clients = radarr(&server)
+                .list_download_clients()
+                .await
+                .expect("clients");
+            assert_eq!(clients.len(), 1);
+            let mut fields = clients[0]
+                .fields
+                .iter()
+                .map(|(name, value)| (name.as_str(), value.clone()))
+                .collect::<Vec<_>>();
+            fields.sort_by(|a, b| a.0.cmp(b.0));
+            assert_eq!(fields, expected, "{detail}");
+        }
+    }
+
+    #[tokio::test]
+    async fn maintainerr_answers_of_the_wrong_shape_read_until_translation_refuses_them() {
+        let server = maintainerr_server("").await;
+        mount_json(&server, "/api/rules", json!({"id": 1})).await;
+        mount_json(&server, "/api/rules/constants", json!([1])).await;
+        mount_json(
+            &server,
+            "/api/servarr/radarr/1/profiles",
+            json!({"not": "a list"}),
+        )
+        .await;
+        let client = ExternalMaintainerrClient::new(server.uri()).expect("client");
+        let error = client.list_rule_groups().await.expect_err("not a list");
+        assert_eq!(error.reason(), Some(reasons::SOURCE_UNEXPECTED_RESPONSE));
+        assert!(
+            error
+                .to_string()
+                .contains("rules response was not an array")
+        );
+        assert!(
+            !client
+                .rule_constants()
+                .await
+                .expect("valid JSON reads")
+                .is_usable()
+        );
+        assert_eq!(
+            client.radarr_profiles(1).await.expect("valid JSON reads"),
+            MaintainerrArrProfiles::from_body("{}").expect("valid JSON")
+        );
     }
 
     #[tokio::test]

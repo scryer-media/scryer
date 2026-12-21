@@ -1,11 +1,10 @@
 use std::collections::{BTreeSet, HashMap, HashSet};
 
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
 
+use super::wire::{self, ArrayOr, Field, FileRecord, ObjectOr};
 use super::{
     ArrEpisode, ArrMovie, ExternalArrApiBucket, ExternalArrClient, join_arr_relative_path,
-    unexpected_source_response, value_trimmed_string,
 };
 use crate::{ArrFileEvidence, ArrFileOrigin};
 
@@ -32,13 +31,8 @@ pub struct ArrSourceFile {
 #[derive(Clone, Copy)]
 struct FileApi {
     origin: ArrFileOrigin,
-    #[cfg(test)]
-    embedded_key: &'static str,
-    #[cfg(test)]
-    embedded_id_key: &'static str,
     file_route: &'static str,
     file_ids_param: &'static str,
-    owner_key: &'static str,
     history_owners_param: &'static str,
 }
 
@@ -47,61 +41,63 @@ impl From<ExternalArrApiBucket> for FileApi {
         match bucket {
             ExternalArrApiBucket::RadarrV6 => Self {
                 origin: ArrFileOrigin::Radarr,
-                #[cfg(test)]
-                embedded_key: "movieFile",
-                #[cfg(test)]
-                embedded_id_key: "movieFileId",
                 file_route: "moviefile",
                 file_ids_param: "movieFileIds",
-                owner_key: "movieId",
                 history_owners_param: "movieIds",
             },
             ExternalArrApiBucket::SonarrV4 => Self {
                 origin: ArrFileOrigin::Sonarr,
-                #[cfg(test)]
-                embedded_key: "episodeFile",
-                #[cfg(test)]
-                embedded_id_key: "episodeFileId",
                 file_route: "episodefile",
                 file_ids_param: "episodeFileIds",
-                owner_key: "seriesId",
                 history_owners_param: "seriesIds",
             },
         }
     }
 }
 
-/// The file a movie or episode record embeds, read from its parent record.
+/// The file a movie or episode record embeds, read from its parent record
+/// the way the movie and episode lists read it.
 #[cfg(test)]
 pub(super) fn embedded_file(
-    parent: &Value,
+    parent: &serde_json::Value,
     owner_id: i64,
     bucket: ExternalArrApiBucket,
 ) -> Option<ArrSourceFile> {
-    let api = FileApi::from(bucket);
-    embedded_file_parts(
-        parent.get(api.embedded_key),
-        positive_id(parent.get(api.embedded_id_key)),
-        owner_id,
-        bucket,
-    )
+    let body = scryer_codec::json::to_string(parent).expect("serializes");
+    let (embedded, parent_file_id) = match bucket {
+        ExternalArrApiBucket::RadarrV6 => {
+            let movie: wire::Movie<'_> = scryer_codec::json::from_str(&body).expect("a movie");
+            (movie.movie_file, wire::positive_id(&movie.movie_file_id))
+        }
+        ExternalArrApiBucket::SonarrV4 => {
+            let episode: wire::Episode<'_> =
+                scryer_codec::json::from_str(&body).expect("an episode");
+            (
+                episode.episode_file,
+                wire::positive_id(&episode.episode_file_id),
+            )
+        }
+    };
+    embedded_file_parts(embedded.as_ref(), parent_file_id, owner_id, bucket)
 }
 
 /// The file a movie or episode record embeds: the embedded file record
-/// (`movieFile` / `episodeFile`) and the parent's own file id
+/// (`movieFile` / `episodeFile`, as sent) and the parent's own file id
 /// (`movieFileId` / `episodeFileId`).
 pub(super) fn embedded_file_parts(
-    embedded: Option<&Value>,
+    embedded: Option<&ObjectOr<FileRecord<'_>>>,
     parent_file_id: Option<i64>,
     owner_id: i64,
     bucket: ExternalArrApiBucket,
 ) -> Option<ArrSourceFile> {
     let api = FileApi::from(bucket);
-    let embedded_id = embedded.and_then(|file| positive_id(file.get("id")));
+    // Only an object has an id; any other value, `null` included, has none.
+    let embedded = embedded.and_then(|file| file.0.as_ref());
+    let embedded_id = embedded.and_then(|file| wire::positive_id(&file.id));
     let id = parent_file_id.or(embedded_id)?;
-    if let Some(file) = embedded.filter(|file| file.is_object())
+    if let Some(file) = embedded
         && embedded_id.is_none_or(|embedded_id| embedded_id == id)
-        && positive_id(file.get(api.owner_key)).is_none_or(|owner| owner == owner_id)
+        && wire::positive_id(file.owner(api.origin)).is_none_or(|owner| owner == owner_id)
     {
         let details = decode_file(file, api, id, owner_id);
         if details.details_loaded {
@@ -123,12 +119,13 @@ pub(super) fn embedded_file_parts(
     })
 }
 
-fn decode_file(file: &Value, api: FileApi, id: i64, owner_id: i64) -> ArrSourceFile {
-    let path = value_trimmed_string(file.get("path"));
-    let relative_path = value_trimmed_string(file.get("relativePath"));
+fn decode_file(file: &FileRecord<'_>, api: FileApi, id: i64, owner_id: i64) -> ArrSourceFile {
+    let path = wire::trimmed_string(&file.path);
+    let relative_path = wire::trimmed_string(&file.relative_path);
     let size_bytes = file
-        .get("size")
-        .and_then(Value::as_u64)
+        .size
+        .as_ref()
+        .and_then(wire::Scalar::as_u64)
         .filter(|size| *size > 0);
     ArrSourceFile {
         id,
@@ -142,13 +139,14 @@ fn decode_file(file: &Value, api: FileApi, id: i64, owner_id: i64) -> ArrSourceF
     }
 }
 
-pub(super) fn positive_id(value: Option<&Value>) -> Option<i64> {
-    match value? {
-        Value::Number(value) => value.as_i64(),
-        Value::String(value) => value.parse().ok(),
-        _ => None,
+impl<'a> FileRecord<'a> {
+    /// The id of the movie (Radarr) or series (Sonarr) the file belongs to.
+    fn owner(&self, origin: ArrFileOrigin) -> &Field<'a> {
+        match origin {
+            ArrFileOrigin::Radarr => &self.movie_id,
+            ArrFileOrigin::Sonarr => &self.series_id,
+        }
     }
-    .filter(|id| *id > 0)
 }
 
 fn id_query(path_and_query: &mut String, key: &str, ids: &[i64]) {
@@ -276,24 +274,21 @@ impl ExternalArrClient {
         for ids in ids.chunks(FILE_IDS_PER_REQUEST) {
             let mut query = api.file_route.to_owned();
             id_query(&mut query, api.file_ids_param, ids);
-            let Ok(response) = self
-                .api_get::<Value>(&query)
-                .await
-                .and_then(|value| match value {
-                    Value::Array(records) => Ok(records),
-                    _ => Err(unexpected_source_response(
-                        "Arr file response was not an array",
-                    )),
-                })
+            // A failed read, invalid JSON or an answer that is not a list
+            // leaves this batch's files missing.
+            let Ok(body) = self.api_body(&query).await else {
+                continue;
+            };
+            let Ok(ArrayOr(Some(response))) = body.decode::<ArrayOr<ObjectOr<FileRecord<'_>>>>()
             else {
                 continue;
             };
             let mut seen = BTreeSet::new();
-            for record in &response {
-                let Some(id) = positive_id(record.get("id")) else {
+            for record in response.iter().filter_map(|record| record.0.as_ref()) {
+                let Some(id) = wire::positive_id(&record.id) else {
                     continue;
                 };
-                let Some(owner_id) = positive_id(record.get(api.owner_key)) else {
+                let Some(owner_id) = wire::positive_id(record.owner(api.origin)) else {
                     continue;
                 };
                 let key = (id, owner_id);

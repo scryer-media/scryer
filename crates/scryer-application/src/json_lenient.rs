@@ -42,6 +42,37 @@ impl<'a> Scalar<'a> {
         }
     }
 
+    /// A non-negative integer; floats are not integers.
+    pub(crate) fn as_u64(&self) -> Option<u64> {
+        match self {
+            Self::I64(value) => u64::try_from(*value).ok(),
+            Self::U64(value) => Some(*value),
+            Self::Str(_) | Self::F64(_) | Self::Bool(_) | Self::Other => None,
+        }
+    }
+
+    /// Any number, as `f64`.
+    pub(crate) fn as_f64(&self) -> Option<f64> {
+        match self {
+            Self::I64(value) => Some(*value as f64),
+            Self::U64(value) => Some(*value as f64),
+            Self::F64(value) => Some(*value),
+            Self::Str(_) | Self::Bool(_) | Self::Other => None,
+        }
+    }
+
+    /// The same value, its text no longer borrowed from the input.
+    pub(crate) fn into_owned(self) -> Scalar<'static> {
+        match self {
+            Self::Str(text) => Scalar::Str(Cow::Owned(text.into_owned())),
+            Self::I64(value) => Scalar::I64(value),
+            Self::U64(value) => Scalar::U64(value),
+            Self::F64(value) => Scalar::F64(value),
+            Self::Bool(value) => Scalar::Bool(value),
+            Self::Other => Scalar::Other,
+        }
+    }
+
     pub(crate) fn as_bool(&self) -> Option<bool> {
         match self {
             Self::Bool(value) => Some(*value),
@@ -121,7 +152,7 @@ impl<'de: 'a, 'a> Deserialize<'de> for Scalar<'a> {
 }
 
 /// An object decoded as `T`, or `None` for any other JSON value (skipped).
-#[derive(Debug)]
+#[derive(Debug, Clone, PartialEq)]
 pub(crate) struct ObjectOr<T>(pub(crate) Option<T>);
 
 impl<T> ObjectOr<T> {
@@ -182,7 +213,7 @@ impl<'de, T: Deserialize<'de>> Deserialize<'de> for ObjectOr<T> {
 
 /// An array whose elements decode as `T` (each one lenient on its own), or
 /// `None` when the value is not an array.
-#[derive(Debug)]
+#[derive(Debug, Clone, PartialEq)]
 pub(crate) struct ArrayOr<T>(pub(crate) Option<Vec<T>>);
 
 impl<'de, T: Deserialize<'de>> Deserialize<'de> for ArrayOr<T> {
@@ -269,6 +300,14 @@ impl<'de> Deserialize<'de> for Text<'de> {
 
         deserializer.deserialize_str(TextVisitor)
     }
+}
+
+/// A present value, `null` included, read as `T`: for a record field that
+/// must tell a `null` from a missing key. For [`lenient_record`]'s `via`.
+pub(crate) fn present<'de, A: MapAccess<'de>, T: Deserialize<'de>>(
+    map: &mut A,
+) -> Result<Option<T>, A::Error> {
+    map.next_value::<T>().map(Some)
 }
 
 /// A present value as a tree, `null` included, for a record field whose

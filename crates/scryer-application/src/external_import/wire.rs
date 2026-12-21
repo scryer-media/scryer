@@ -15,7 +15,7 @@ use serde::de::{self, Deserializer, IgnoredAny, MapAccess, SeqAccess, Visitor};
 use serde_json::Value;
 
 pub(super) use crate::json_lenient::{ArrayOr, ObjectOr, Scalar};
-use crate::json_lenient::{lenient_record, present_entry};
+use crate::json_lenient::{lenient_record, present, present_entry};
 
 pub(super) type Field<'a> = Option<Scalar<'a>>;
 
@@ -362,8 +362,8 @@ pub(super) struct Movie<'a> {
     pub(super) id: Field<'a>,
     pub(super) root_folder_path: Field<'a>,
     pub(super) path: Field<'a>,
-    /// The embedded file record, read by the file-facts decoder.
-    pub(super) movie_file: Option<Value>,
+    /// The embedded file record. Present (`null` included) or absent.
+    pub(super) movie_file: Option<ObjectOr<FileRecord<'a>>>,
     pub(super) movie_file_id: Field<'a>,
     pub(super) tmdb_id: Field<'a>,
     pub(super) imdb_id: Field<'a>,
@@ -378,7 +378,7 @@ lenient_record!(Movie {
     "id" => id,
     "rootFolderPath" => root_folder_path,
     "path" => path,
-    "movieFile" => movie_file,
+    "movieFile" => movie_file via present,
     "movieFileId" => movie_file_id,
     "tmdbId" => tmdb_id,
     "imdbId" => imdb_id,
@@ -452,8 +452,8 @@ pub(super) struct Episode<'a> {
     pub(super) season_number: Field<'a>,
     pub(super) episode_number: Field<'a>,
     pub(super) tvdb_id: Field<'a>,
-    /// The embedded file record, read by the file-facts decoder.
-    pub(super) episode_file: Option<Value>,
+    /// The embedded file record. Present (`null` included) or absent.
+    pub(super) episode_file: Option<ObjectOr<FileRecord<'a>>>,
     pub(super) episode_file_id: Field<'a>,
     pub(super) monitored: Field<'a>,
 }
@@ -463,9 +463,269 @@ lenient_record!(Episode {
     "seasonNumber" => season_number,
     "episodeNumber" => episode_number,
     "tvdbId" => tvdb_id,
-    "episodeFile" => episode_file,
+    "episodeFile" => episode_file via present,
     "episodeFileId" => episode_file_id,
     "monitored" => monitored,
+});
+
+/// A movie or episode file, embedded in its parent record or listed by
+/// `moviefile` / `episodefile`.
+#[derive(Debug, Default)]
+pub(super) struct FileRecord<'a> {
+    pub(super) id: Field<'a>,
+    pub(super) movie_id: Field<'a>,
+    pub(super) series_id: Field<'a>,
+    pub(super) path: Field<'a>,
+    pub(super) relative_path: Field<'a>,
+    pub(super) size: Field<'a>,
+    pub(super) scene_name: Field<'a>,
+    pub(super) original_file_path: Field<'a>,
+    pub(super) date_added: Field<'a>,
+    pub(super) indexer_flags: Field<'a>,
+    pub(super) release_type: Field<'a>,
+    pub(super) release_group: Field<'a>,
+    pub(super) edition: Field<'a>,
+    pub(super) quality: Option<ObjectOr<QualityModel<'a>>>,
+    pub(super) media_info: Option<ObjectOr<MediaInfo<'a>>>,
+    pub(super) languages: Option<ArrayOr<LanguageField<'a>>>,
+}
+
+lenient_record!(FileRecord {
+    "id" => id,
+    "movieId" => movie_id,
+    "seriesId" => series_id,
+    "path" => path,
+    "relativePath" => relative_path,
+    "size" => size,
+    "sceneName" => scene_name,
+    "originalFilePath" => original_file_path,
+    "dateAdded" => date_added,
+    "indexerFlags" => indexer_flags,
+    "releaseType" => release_type,
+    "releaseGroup" => release_group,
+    "edition" => edition,
+    "quality" => quality,
+    "mediaInfo" => media_info,
+    "languages" => languages,
+});
+
+/// A quality model: `{ "quality": {...}, "revision": {...} }`, or the
+/// quality fields directly.
+#[derive(Debug, Default, Clone, PartialEq)]
+pub(super) struct QualityModel<'a> {
+    /// Present (`null` included) or absent. When present it is the quality,
+    /// even if it is not an object.
+    pub(super) quality: Option<ObjectOr<QualityFields<'a>>>,
+    pub(super) id: Field<'a>,
+    pub(super) name: Field<'a>,
+    pub(super) source: Field<'a>,
+    pub(super) modifier: Field<'a>,
+    pub(super) resolution: Field<'a>,
+    pub(super) revision: Option<ObjectOr<Revision<'a>>>,
+}
+
+lenient_record!(QualityModel {
+    "quality" => quality via present,
+    "id" => id,
+    "name" => name,
+    "source" => source,
+    "modifier" => modifier,
+    "resolution" => resolution,
+    "revision" => revision,
+});
+
+/// The fields of a quality.
+#[derive(Debug, Default, Clone, PartialEq)]
+pub(super) struct QualityFields<'a> {
+    pub(super) id: Field<'a>,
+    pub(super) name: Field<'a>,
+    pub(super) source: Field<'a>,
+    pub(super) modifier: Field<'a>,
+    pub(super) resolution: Field<'a>,
+}
+
+lenient_record!(QualityFields {
+    "id" => id,
+    "name" => name,
+    "source" => source,
+    "modifier" => modifier,
+    "resolution" => resolution,
+});
+
+/// The quality a model names: its `quality` when that key is present,
+/// otherwise the model itself.
+#[derive(Default)]
+pub(super) struct QualityView<'r, 'a> {
+    pub(super) name: Option<&'r Scalar<'a>>,
+    pub(super) source: Option<&'r Scalar<'a>>,
+    pub(super) modifier: Option<&'r Scalar<'a>>,
+    pub(super) resolution: Option<&'r Scalar<'a>>,
+}
+
+impl<'a> QualityModel<'a> {
+    pub(super) fn view(&self) -> QualityView<'_, 'a> {
+        match &self.quality {
+            Some(ObjectOr(Some(quality))) => QualityView {
+                name: quality.name.as_ref(),
+                source: quality.source.as_ref(),
+                modifier: quality.modifier.as_ref(),
+                resolution: quality.resolution.as_ref(),
+            },
+            Some(ObjectOr(None)) => QualityView::default(),
+            None => QualityView {
+                name: self.name.as_ref(),
+                source: self.source.as_ref(),
+                modifier: self.modifier.as_ref(),
+                resolution: self.resolution.as_ref(),
+            },
+        }
+    }
+
+    pub(super) fn into_owned(self) -> QualityModel<'static> {
+        QualityModel {
+            quality: self
+                .quality
+                .map(|quality| ObjectOr(quality.0.map(QualityFields::into_owned))),
+            id: owned(self.id),
+            name: owned(self.name),
+            source: owned(self.source),
+            modifier: owned(self.modifier),
+            resolution: owned(self.resolution),
+            revision: self
+                .revision
+                .map(|revision| ObjectOr(revision.0.map(Revision::into_owned))),
+        }
+    }
+}
+
+impl QualityFields<'_> {
+    fn into_owned(self) -> QualityFields<'static> {
+        QualityFields {
+            id: owned(self.id),
+            name: owned(self.name),
+            source: owned(self.source),
+            modifier: owned(self.modifier),
+            resolution: owned(self.resolution),
+        }
+    }
+}
+
+/// A field no longer borrowed from the body.
+pub(super) fn owned(field: Field<'_>) -> Field<'static> {
+    field.map(Scalar::into_owned)
+}
+
+#[derive(Debug, Default, Clone, PartialEq)]
+pub(super) struct Revision<'a> {
+    pub(super) version: Field<'a>,
+    pub(super) real: Field<'a>,
+    pub(super) is_repack: Field<'a>,
+}
+
+lenient_record!(Revision {
+    "version" => version,
+    "real" => real,
+    "isRepack" => is_repack,
+});
+
+impl Revision<'_> {
+    fn into_owned(self) -> Revision<'static> {
+        Revision {
+            version: owned(self.version),
+            real: owned(self.real),
+            is_repack: owned(self.is_repack),
+        }
+    }
+}
+
+/// A file's `mediaInfo`.
+#[derive(Debug, Default)]
+pub(super) struct MediaInfo<'a> {
+    pub(super) resolution: Field<'a>,
+    pub(super) audio_streams: List<AudioStream<'a>>,
+    pub(super) subtitle_streams: List<SubtitleStream<'a>>,
+    pub(super) audio_codec: Field<'a>,
+    pub(super) audio_profile: Field<'a>,
+    pub(super) audio_channels: Field<'a>,
+    pub(super) audio_bitrate: Field<'a>,
+    pub(super) audio_languages: Field<'a>,
+    pub(super) audio_stream_count: Field<'a>,
+    pub(super) subtitles: Field<'a>,
+    pub(super) atmos: Field<'a>,
+    pub(super) video_codec: Field<'a>,
+    pub(super) video_bitrate: Field<'a>,
+    pub(super) video_bit_depth: Field<'a>,
+    pub(super) video_dynamic_range_type: Field<'a>,
+    pub(super) video_dynamic_range: Field<'a>,
+    pub(super) dovi_profile: Field<'a>,
+    pub(super) dovi_bl_compat_id: Field<'a>,
+    pub(super) video_fps: Field<'a>,
+    pub(super) run_time: Field<'a>,
+}
+
+lenient_record!(MediaInfo {
+    "resolution" => resolution,
+    "audioStreams" => audio_streams,
+    "subtitleStreams" => subtitle_streams,
+    "audioCodec" => audio_codec,
+    "audioProfile" => audio_profile,
+    "audioChannels" => audio_channels,
+    "audioBitrate" => audio_bitrate,
+    "audioLanguages" => audio_languages,
+    "audioStreamCount" => audio_stream_count,
+    "subtitles" => subtitles,
+    "atmos" => atmos,
+    "videoCodec" => video_codec,
+    "videoBitrate" => video_bitrate,
+    "videoBitDepth" => video_bit_depth,
+    "videoDynamicRangeType" => video_dynamic_range_type,
+    "videoDynamicRange" => video_dynamic_range,
+    "doviProfile" => dovi_profile,
+    "doviBlCompatId" => dovi_bl_compat_id,
+    "videoFps" => video_fps,
+    "runTime" => run_time,
+});
+
+#[derive(Debug, Default)]
+pub(super) struct AudioStream<'a> {
+    pub(super) codec: Field<'a>,
+    pub(super) profile: Field<'a>,
+    pub(super) channels: Field<'a>,
+    pub(super) language: Field<'a>,
+    pub(super) title: Field<'a>,
+    pub(super) bitrate: Field<'a>,
+    pub(super) atmos: Field<'a>,
+    pub(super) additional_features: Field<'a>,
+}
+
+lenient_record!(AudioStream {
+    "codec" => codec,
+    "profile" => profile,
+    "channels" => channels,
+    "language" => language,
+    "title" => title,
+    "bitrate" => bitrate,
+    "atmos" => atmos,
+    "additionalFeatures" => additional_features,
+});
+
+#[derive(Debug, Default)]
+pub(super) struct SubtitleStream<'a> {
+    pub(super) format: Field<'a>,
+    pub(super) codec: Field<'a>,
+    pub(super) language: Field<'a>,
+    pub(super) title: Field<'a>,
+    pub(super) forced: Field<'a>,
+    pub(super) default: Field<'a>,
+}
+
+lenient_record!(SubtitleStream {
+    "format" => format,
+    "codec" => codec,
+    "language" => language,
+    "title" => title,
+    "forced" => forced,
+    "default" => default,
 });
 
 #[cfg(test)]
@@ -586,6 +846,151 @@ mod tests {
         assert_eq!(by_id.name(), Some("2".to_string()));
         let number = decode::<LanguageField<'_>>("5");
         assert_eq!(number.name(), None);
+    }
+
+    fn fields(json: &str) -> Vec<Field<'_>> {
+        decode::<ArrayOr<Field<'_>>>(json).0.expect("an array")
+    }
+
+    #[test]
+    fn a_switch_is_a_bool_the_integers_one_and_zero_or_a_named_string() {
+        let read = fields(
+            r#"[true, false, 1, 0, 1.0, 0.0, 2, -1, " TRUE ", "False", "1", "0",
+                "Yes", "no", " ON", "off ", "y", "", null, [], {}]"#,
+        )
+        .iter()
+        .map(bool_like)
+        .collect::<Vec<_>>();
+        let expected = [
+            Some(true),
+            Some(false),
+            Some(true),
+            Some(false),
+            None,
+            None,
+            None,
+            None,
+            Some(true),
+            Some(false),
+            Some(true),
+            Some(false),
+            Some(true),
+            Some(false),
+            Some(true),
+            Some(false),
+            None,
+            None,
+            None,
+            None,
+            None,
+        ];
+        assert_eq!(read, expected);
+    }
+
+    #[test]
+    fn listed_ids_are_integers_or_trimmed_integer_strings() {
+        let tags = |json: &str| {
+            let movie = decode::<Movie<'_>>(json);
+            i64_list(&movie.tags)
+        };
+        assert_eq!(
+            tags(
+                r#"{"tags": [1, " 2 ", "3", 4.0, 5.5, "6.0", "x", true, null, [7], {"id": 8}, -9]}"#
+            ),
+            vec![1, 2, 3, -9]
+        );
+        for not_a_list in [
+            r#"{"tags": "1,2"}"#,
+            r#"{"tags": 3}"#,
+            r#"{"tags": {"1": 1}}"#,
+            "{}",
+        ] {
+            assert!(tags(not_a_list).is_empty(), "{not_a_list}");
+        }
+    }
+
+    #[test]
+    fn a_file_id_is_a_positive_integer_or_an_untrimmed_integer_string() {
+        let read =
+            fields(r#"[7, "8", " 9", "10 ", 0, -3, "-4", "0", 11.0, "12.0", true, null, {}]"#)
+                .iter()
+                .map(positive_id)
+                .collect::<Vec<_>>();
+        assert_eq!(
+            read,
+            [
+                Some(7),
+                Some(8),
+                None,
+                None,
+                None,
+                None,
+                None,
+                None,
+                None,
+                None,
+                None,
+                None,
+                None
+            ]
+        );
+    }
+
+    #[test]
+    fn an_embedded_file_kept_as_sent_tells_null_from_missing() {
+        let movie = decode::<Movie<'_>>(r#"{"movieFile": null}"#);
+        assert!(matches!(movie.movie_file, Some(ObjectOr(None))));
+        let movie = decode::<Movie<'_>>(r#"{"movieFile": [1]}"#);
+        assert!(matches!(movie.movie_file, Some(ObjectOr(None))));
+        let movie = decode::<Movie<'_>>("{}");
+        assert!(movie.movie_file.is_none());
+        let episode = decode::<Episode<'_>>(r#"{"episodeFile": {"id": "5", "path": " /a.mkv "}}"#);
+        let file = episode
+            .episode_file
+            .and_then(ObjectOr::into_inner)
+            .expect("an object");
+        assert_eq!(positive_id(&file.id), Some(5));
+        assert_eq!(trimmed_string(&file.path), Some("/a.mkv".to_string()));
+    }
+
+    #[test]
+    fn a_language_is_read_by_name_then_lower_name_then_id() {
+        let name = |json: &str| decode::<LanguageField<'_>>(json).name();
+        assert_eq!(name(r#"" English ""#), Some("English".to_string()));
+        assert_eq!(name(r#""  ""#), None);
+        assert_eq!(
+            name(r#"{"name": "German", "nameLower": "german", "id": 4}"#),
+            Some("German".to_string())
+        );
+        assert_eq!(
+            name(r#"{"name": " ", "nameLower": "german", "id": 4}"#),
+            Some("german".to_string())
+        );
+        assert_eq!(name(r#"{"name": 3, "id": " fr "}"#), Some("fr".to_string()));
+        assert_eq!(name(r#"{"id": 4}"#), Some("4".to_string()));
+        assert_eq!(name(r#"{"id": 4.5}"#), Some("4.5".to_string()));
+        assert_eq!(name(r#"{"id": true}"#), None);
+        assert_eq!(name("7"), None);
+        assert_eq!(name("null"), None);
+        assert_eq!(name("[\"en\"]"), None);
+    }
+
+    #[test]
+    fn a_quality_key_replaces_the_model_even_when_it_is_not_an_object() {
+        let model = |json: &str| decode::<QualityModel<'_>>(json);
+        let nested = model(r#"{"quality": {"source": "bluray"}, "source": "tv"}"#);
+        assert_eq!(
+            nested.view().source.and_then(Scalar::as_str),
+            Some("bluray")
+        );
+        let flat = model(r#"{"source": "tv"}"#);
+        assert_eq!(flat.view().source.and_then(Scalar::as_str), Some("tv"));
+        for replaced in [
+            r#"{"quality": null, "source": "tv"}"#,
+            r#"{"quality": 5, "source": "tv"}"#,
+        ] {
+            assert!(model(replaced).view().source.is_none(), "{replaced}");
+        }
     }
 
     #[test]
