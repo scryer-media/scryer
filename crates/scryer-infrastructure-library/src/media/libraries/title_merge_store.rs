@@ -1259,7 +1259,7 @@ async fn carry_blocklist_and_media_issues(
     // file's episodes are compared with them later; the destination ids are
     // put back in that order.
     let remap = |json: &str, ids: &std::collections::BTreeMap<String, String>, sorted: bool| {
-        let Ok(mut values) = serde_json::from_str::<Vec<String>>(json) else {
+        let Ok(mut values) = scryer_codec::json::from_str::<Vec<String>>(json) else {
             return None;
         };
         let mut changed = false;
@@ -1273,7 +1273,7 @@ async fn carry_blocklist_and_media_issues(
             values.sort_unstable();
             values.dedup();
         }
-        changed.then(|| serde_json::to_string(&values).unwrap_or_else(|_| json.to_string()))
+        changed.then(|| scryer_codec::json::to_string(&values).unwrap_or_else(|_| json.to_string()))
     };
     let mut rewritten = 0u64;
     for issue in &issues {

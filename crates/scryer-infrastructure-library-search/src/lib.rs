@@ -6,6 +6,7 @@ use std::collections::{HashMap, HashSet};
 
 use scryer_application::{AppError, AppResult};
 use scryer_domain::{MediaFacet, TaggedAlias, Title, title_spelling};
+use scryer_infrastructure_sql::json::decode_stored_json;
 use sqlx::{Postgres, QueryBuilder, Row, Sqlite, SqlitePool, Transaction};
 
 const TERM_KIND_NAME: &str = "name";
@@ -77,16 +78,14 @@ impl ResolvedTitleSearch {
             }
             fuzzy::TermSourceDialect::Sqlite => "SELECT value FROM json_each({})",
         };
-        let ids = serde_json::Value::from(
-            self.ranks
-                .iter()
-                .map(|(id, _)| id.as_str())
-                .collect::<Vec<_>>(),
-        );
-        (
-            format!("{title_id_column} IN ({matched})"),
-            vec![ids.to_string()],
-        )
+        let ids = self
+            .ranks
+            .iter()
+            .map(|(id, _)| id.as_str())
+            .collect::<Vec<_>>();
+        // A list of strings always encodes.
+        let ids = scryer_codec::json::to_string(&ids).unwrap_or_else(|_| "[]".into());
+        (format!("{title_id_column} IN ({matched})"), vec![ids])
     }
 }
 
@@ -126,13 +125,9 @@ pub async fn resolve_title_match_ranks(
 /// [`resolve_title_match_ranks`]'s answer as one argument: an array of
 /// `[title_id, rank]` pairs.
 pub fn title_match_ranks_json(ranks: &[(String, i64)]) -> String {
-    serde_json::Value::from(
-        ranks
-            .iter()
-            .map(|(title_id, rank)| serde_json::json!([title_id, rank]))
-            .collect::<Vec<_>>(),
-    )
-    .to_string()
+    // Each pair encodes as a two-element array; strings and integers always
+    // encode.
+    scryer_codec::json::to_string(ranks).unwrap_or_else(|_| "[]".into())
 }
 
 /// A `SELECT` of `title_id, rank` rows over one [`title_match_ranks_json`]
@@ -745,7 +740,7 @@ fn bridge_cour_aliases_from_json(title_id: &str, seasons_json: Option<String>) -
     let Some(seasons_json) = seasons_json else {
         return Vec::new();
     };
-    match serde_json::from_str::<Vec<scryer_domain::AnimeCommunitySeason>>(&seasons_json) {
+    match decode_stored_json::<Vec<scryer_domain::AnimeCommunitySeason>>(&seasons_json) {
         Ok(seasons) => scryer_domain::AnimeNumberingBridge {
             seasons,
             ..Default::default()
@@ -2606,20 +2601,17 @@ fn projection_source_from_row(
         sort_title: row.try_get("sort_title").unwrap_or(None),
         slug: row.try_get("slug").unwrap_or(None),
         aliases: aliases_with_user_tags(
-            serde_json::from_str(&aliases_json)
-                .map_err(|err| AppError::Repository(err.to_string()))?,
-            serde_json::from_str(
+            decode_stored_json(&aliases_json)?,
+            decode_stored_json(
                 &row.try_get::<String, _>("tags")
                     .unwrap_or_else(|_| "[]".into()),
-            )
-            .map_err(|err| AppError::Repository(err.to_string()))?,
+            )?,
         )?,
-        tagged_aliases: serde_json::from_str(&tagged_aliases_json)
-            .map_err(|err| AppError::Repository(err.to_string()))?,
+        tagged_aliases: decode_stored_json(&tagged_aliases_json)?,
         metadata_language: row.try_get("metadata_language").unwrap_or(None),
         year: row.try_get("year").unwrap_or(None),
         tvdb_id: tvdb_id_of(
-            &serde_json::from_str::<Vec<scryer_domain::ExternalId>>(
+            &decode_stored_json::<Vec<scryer_domain::ExternalId>>(
                 &row.try_get::<String, _>("external_ids")
                     .unwrap_or_else(|_| "[]".into()),
             )
@@ -2629,15 +2621,19 @@ fn projection_source_from_row(
 }
 
 /// PostgreSQL keeps `aliases` and `tagged_aliases_json` as `jsonb`, so they
-/// decode as a JSON value rather than as a string.
+/// are read as the column's JSON text and decoded straight to `T`.
 fn pg_json_column<T: serde::de::DeserializeOwned + Default>(
     row: &sqlx::postgres::PgRow,
     column: &str,
 ) -> AppResult<T> {
-    let Ok(value) = row.try_get::<serde_json::Value, _>(column) else {
+    let Ok(raw) = row.try_get::<scryer_infrastructure_sql::json::JsonbRaw<'_>, _>(column) else {
         return Ok(T::default());
     };
-    serde_json::from_value(value).map_err(|err| AppError::Repository(err.to_string()))
+    scryer_codec::json::from_slice_bounded(
+        raw.0,
+        scryer_infrastructure_sql::json::STORED_JSON_LIMITS,
+    )
+    .map_err(|err| AppError::Repository(err.to_string()))
 }
 
 fn projection_source_from_pg_row(

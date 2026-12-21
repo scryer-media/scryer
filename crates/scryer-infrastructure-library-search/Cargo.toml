@@ -7,10 +7,11 @@ publish = false
 [dependencies]
 scryer-domain = { path = "../scryer-domain" }
 scryer-application = { path = "../scryer-application" }
+scryer-codec = { path = "../scryer-codec" }
+scryer-infrastructure-sql = { path = "../scryer-infrastructure-sql" }
 
 async-trait = { workspace = true }
 serde = { workspace = true }
-serde_json = { workspace = true }
 sqlx = { workspace = true }
 # The fuzzy lane. Default features pull in a zstd/brotli stack and the
 # directory watcher we do not use: mmap is the only directory this opens and

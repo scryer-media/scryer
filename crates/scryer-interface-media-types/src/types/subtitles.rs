@@ -512,6 +512,7 @@ pub struct TitleHistoryEventPayload {
     #[graphql(skip)]
     pub profile_slot: scryer_domain::ProfileSlot,
     /// Additional event data as JSON, or null when absent.
+    // async-graphql's JSON scalar is built on serde_json::Value.
     pub data_json: Option<Json<serde_json::Value>>,
     /// Time the event occurred in UTC.
     pub occurred_at: DateTime<Utc>,

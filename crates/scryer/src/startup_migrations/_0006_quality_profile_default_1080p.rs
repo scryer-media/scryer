@@ -46,12 +46,15 @@ async fn read_state(settings_store: Arc<SettingsStore>) -> String {
         .await
         .ok()
         .flatten()
-        .and_then(|record| serde_json::from_str::<String>(&record.effective_value_json).ok())
+        .and_then(|record| {
+            scryer_codec::json::from_str::<String>(&record.effective_value_json).ok()
+        })
         .unwrap_or_default()
 }
 
 async fn mark_completed(settings_store: Arc<SettingsStore>) -> Result<(), String> {
-    let value_json = serde_json::to_string(STATE_COMPLETED).map_err(|error| error.to_string())?;
+    let value_json =
+        scryer_codec::json::to_string(STATE_COMPLETED).map_err(|error| error.to_string())?;
     settings_store
         .upsert_setting_value(
             SETTINGS_SCOPE_SYSTEM,

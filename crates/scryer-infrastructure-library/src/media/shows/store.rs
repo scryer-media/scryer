@@ -356,10 +356,7 @@ impl ShowRepository for ShowStore {
                     tx.execute(
                         "UPDATE series_movie_links SET tags = {}, updated_at = {} WHERE id = {}",
                         &[
-                            SqlArg::Json(
-                                serde_json::to_value(&tags)
-                                    .unwrap_or_else(|_| serde_json::Value::Array(Vec::new())),
-                            ),
+                            scryer_infrastructure_sql::json::json_list_arg(&tags),
                             SqlArg::Timestamp(Utc::now()),
                             SqlArg::Text(link_id.clone()),
                         ],
@@ -1404,10 +1401,7 @@ async fn upsert_series_movie_link_tx(
             SqlArg::Bool(link.metadata_active),
             SqlArg::Bool(link.monitored),
             SqlArg::OptText(link.legacy_collection_id.clone()),
-            SqlArg::Json(
-                serde_json::to_value(&link.tags)
-                    .unwrap_or_else(|_| serde_json::Value::Array(Vec::new())),
-            ),
+            scryer_infrastructure_sql::json::json_list_arg(&link.tags),
             SqlArg::Timestamp(link.created_at),
             SqlArg::Timestamp(link.updated_at),
         ],
@@ -2364,8 +2358,8 @@ async fn get_anime_numbering_bridge_query(
     // back to TVDB numbering on an error, but a reader that trusts the
     // numbering completely (a scan replacing stored episode links) must be able
     // to tell "this title has no bridge" from "its bridge could not be read".
-    let seasons =
-        serde_json::from_str::<Vec<AnimeCommunitySeason>>(&seasons_json).map_err(|error| {
+    let seasons = scryer_codec::json::from_str::<Vec<AnimeCommunitySeason>>(&seasons_json)
+        .map_err(|error| {
             tracing::warn!(
                 title_id,
                 error = %error,
@@ -2406,7 +2400,7 @@ async fn replace_anime_numbering_bridge_tx(
     let Some(bridge) = bridge.filter(|bridge| !bridge.is_empty()) else {
         return Ok(());
     };
-    let seasons_json = serde_json::to_string(&bridge.seasons).map_err(|error| {
+    let seasons_json = scryer_codec::json::to_string(&bridge.seasons).map_err(|error| {
         AppError::Repository(format!("serialize anime numbering bridge seasons: {error}"))
     })?;
     tx.execute(
@@ -2995,10 +2989,30 @@ fn row_to_series_movie_link(row: &SqlRow) -> AppResult<SeriesMovieLink> {
 /// reason to fail the whole read: the link is still a real link, so it comes
 /// back untagged and the next tag write rewrites the column.
 fn decode_series_movie_link_tags(row: &SqlRow) -> AppResult<Vec<String>> {
-    Ok(row
-        .opt_json("link_tags")?
-        .and_then(|value| serde_json::from_value::<Vec<String>>(value).ok())
-        .unwrap_or_default())
+    decode_series_movie_link_tag_column(row, "link_tags")
+}
+
+/// A stored series-movie link tag bag as read from its column: an array of
+/// strings, or any other well-formed JSON value, which carries no tags.
+#[derive(serde::Deserialize)]
+#[serde(untagged)]
+enum StoredSeriesMovieLinkTagBag {
+    Tags(Vec<String>),
+    NotTags(serde::de::IgnoredAny),
+}
+
+/// A series-movie link tag column decoded to its tags. A column that cannot
+/// be read, or text that is not JSON, is an error returned to the caller; a
+/// well-formed value that is not an array of strings, NULL or blank text read
+/// as no tags.
+pub(crate) fn decode_series_movie_link_tag_column(
+    row: &SqlRow,
+    column: &str,
+) -> AppResult<Vec<String>> {
+    Ok(match row.json_as::<StoredSeriesMovieLinkTagBag>(column)? {
+        Some(StoredSeriesMovieLinkTagBag::Tags(tags)) => tags,
+        Some(StoredSeriesMovieLinkTagBag::NotTags(_)) | None => Vec::new(),
+    })
 }
 
 fn row_to_episode(row: &SqlRow) -> AppResult<Episode> {
@@ -3952,6 +3966,52 @@ mod tests {
                 ("ep-d".to_string(), false),
                 ("ep-e".to_string(), true),
             ]
+        );
+    }
+
+    #[tokio::test]
+    async fn series_movie_link_tag_column_returns_read_and_syntax_errors() {
+        let pool = SqlitePoolOptions::new()
+            .max_connections(1)
+            .connect("sqlite::memory:")
+            .await
+            .expect("open SQLite pool");
+        let read = |sql: &'static str| {
+            let pool = pool.clone();
+            async move {
+                let row = sqlx::query(sql)
+                    .fetch_one(&pool)
+                    .await
+                    .expect("select synthetic row");
+                super::decode_series_movie_link_tag_column(&super::SqlRow::Sqlite(row), "tags")
+            }
+        };
+
+        assert_eq!(
+            read(r#"SELECT '["synthetic-a","synthetic-b"]' AS tags"#)
+                .await
+                .expect("a list of strings decodes"),
+            vec!["synthetic-a".to_string(), "synthetic-b".to_string()]
+        );
+        for sql in [
+            r#"SELECT '{"synthetic":1}' AS tags"#,
+            r#"SELECT '[1,2]' AS tags"#,
+            "SELECT NULL AS tags",
+            "SELECT '' AS tags",
+        ] {
+            assert_eq!(
+                read(sql).await.expect("no tags, not an error"),
+                Vec::<String>::new(),
+                "{sql}"
+            );
+        }
+        assert!(
+            read("SELECT 'synthetic not json' AS tags").await.is_err(),
+            "text that is not JSON is returned as an error"
+        );
+        assert!(
+            read("SELECT 1 AS other").await.is_err(),
+            "a column that cannot be read is returned as an error"
         );
     }
 }

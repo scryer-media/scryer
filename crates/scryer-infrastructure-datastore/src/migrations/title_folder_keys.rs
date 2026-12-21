@@ -78,7 +78,7 @@ pub async fn repair_title_folder_keys_sqlite(
 
     let reader = &mut *tx;
     let changes = plan_changes(titles, &root_paths, |title_ids| async move {
-        let title_ids = serde_json::to_string(&title_ids).map_err(repo_err)?;
+        let title_ids = scryer_codec::json::to_string(&title_ids).map_err(repo_err)?;
         let rows = sqlx::query(
             "SELECT id, title_id, file_path FROM media_files \
              WHERE role = 'primary' AND title_id IN (SELECT value FROM json_each(?1))",

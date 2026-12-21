@@ -362,6 +362,8 @@ fn child<'a>(boxes: &[([u8; 4], &'a [u8])], kind: &[u8; 4]) -> &'a [u8] {
         matches.len(),
         1,
         "expected one {}",
+        // Lossy on purpose: a box type is four bytes shown in a failure
+        // message, not decoded.
         String::from_utf8_lossy(kind)
     );
     matches[0].1

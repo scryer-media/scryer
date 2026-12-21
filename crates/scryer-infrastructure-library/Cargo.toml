@@ -9,6 +9,7 @@ default = ["image-processing"]
 image-processing = ["dep:kamadak-exif", "dep:rayon", "dep:resvg", "dep:scryer-image-processing"]
 
 [dependencies]
+scryer-codec = { path = "../scryer-codec" }
 scryer-domain = { path = "../scryer-domain" }
 scryer-application = { path = "../scryer-application" }
 scryer-media-types = { path = "../scryer-media-types" }

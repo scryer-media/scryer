@@ -171,7 +171,7 @@ fn merge_option<T: Clone>(target: &mut Option<T>, child: &Option<T>) {
 
 /// Creates a span that supplies canonical context to all nested tracing events.
 pub fn context_span(context: LogContext) -> tracing::Span {
-    let encoded = serde_json::to_string(&context).expect("log context must serialize");
+    let encoded = encode_context(&context);
     tracing::span!(
         target: CONTEXT_TARGET,
         Level::TRACE,
@@ -185,8 +185,15 @@ pub fn context_span(context: LogContext) -> tracing::Span {
 /// This supports long-lived connections whose authenticated actor is only known
 /// after the connection has been accepted.
 pub fn update_context(span: &tracing::Span, context: LogContext) {
-    let encoded = serde_json::to_string(&context).expect("log context must serialize");
+    let encoded = encode_context(&context);
     span.record(CONTEXT_FIELD, encoded.as_str());
+}
+
+/// A context's span field text. The context holds only strings and plain
+/// values, so encoding does not fail; if it ever did, the span carries an
+/// empty field, which [`LogContextLayer`] ignores, instead of panicking.
+fn encode_context(context: &LogContext) -> String {
+    scryer_codec::json::to_string(context).unwrap_or_default()
 }
 
 #[derive(Clone, Debug)]
@@ -211,7 +218,7 @@ where
         let Some(encoded) = visitor.encoded else {
             return;
         };
-        let Ok(context) = serde_json::from_str::<LogContext>(&encoded) else {
+        let Ok(context) = scryer_codec::json::from_str::<LogContext>(&encoded) else {
             return;
         };
         if let Some(span) = ctx.span(id) {
@@ -225,7 +232,7 @@ where
         let Some(encoded) = visitor.encoded else {
             return;
         };
-        let Ok(context) = serde_json::from_str::<LogContext>(&encoded) else {
+        let Ok(context) = scryer_codec::json::from_str::<LogContext>(&encoded) else {
             return;
         };
         if let Some(span) = ctx.span(id) {
@@ -251,7 +258,9 @@ impl Visit for ContextFieldVisitor {
             return;
         }
         let rendered = format!("{value:?}");
-        self.encoded = serde_json::from_str(&rendered).ok().or(Some(rendered));
+        self.encoded = scryer_codec::json::from_str::<String>(&rendered)
+            .ok()
+            .or(Some(rendered));
     }
 }
 
@@ -299,21 +308,6 @@ where
         let mut fields = JsonFieldVisitor::for_level(*metadata.level());
         event.record(&mut fields);
 
-        let mut root = Map::new();
-        root.insert(
-            "timestamp".to_owned(),
-            Value::String(render_timestamp(Local::now(), SecondsFormat::Millis)),
-        );
-        root.insert(
-            "level".to_owned(),
-            Value::String(metadata.level().to_string()),
-        );
-        root.insert(
-            "target".to_owned(),
-            Value::String(metadata.target().to_owned()),
-        );
-        root.insert("fields".to_owned(), Value::Object(fields.fields));
-
         let mut context = LogContext::default();
         if let Some(scope) = ctx.event_scope() {
             for span in scope.from_root() {
@@ -323,20 +317,32 @@ where
                 }
             }
         }
-        if !context.is_empty() {
-            root.insert(
-                "context".to_owned(),
-                serde_json::to_value(context).map_err(|_| fmt::Error)?,
-            );
-        }
-
-        let rendered = serde_json::to_string(&Value::Object(root)).map_err(|_| fmt::Error)?;
+        let line = JsonLogLine {
+            timestamp: render_timestamp(Local::now(), SecondsFormat::Millis),
+            level: metadata.level().as_str(),
+            target: metadata.target(),
+            fields: &fields.fields,
+            context: (!context.is_empty()).then_some(&context),
+        };
+        let rendered = scryer_codec::json::to_string(&line).map_err(|_| fmt::Error)?;
         writer.write_str(&rendered)?;
         writer.write_char('\n')
     }
 }
 
+/// One JSON log line. Keys are written in declaration order.
+#[derive(Serialize)]
+struct JsonLogLine<'a> {
+    timestamp: String,
+    level: &'a str,
+    target: &'a str,
+    fields: &'a Map<String, Value>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    context: Option<&'a LogContext>,
+}
+
 struct JsonFieldVisitor {
+    // Event fields are named and typed by each call site, an open map.
     fields: Map<String, Value>,
     shows_search_text: bool,
 }

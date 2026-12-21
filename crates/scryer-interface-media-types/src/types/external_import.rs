@@ -725,6 +725,7 @@ pub struct ExternalRuleImportFactPayload {
     /// The server's sentence: the fallback for an unrecognized code.
     pub message: String,
     /// Values the code refers to, such as a settings id or a limit, or null.
+    // async-graphql's JSON scalar is built on serde_json::Value.
     pub details: Option<Json<serde_json::Value>>,
 }
 

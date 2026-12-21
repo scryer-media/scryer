@@ -12,6 +12,9 @@ use scryer_application::{
     BackupStagingTablesDir, BackupTableClassification, EXPORT_BATCH_SIZE, LogicalBackupExporter,
     backup_table_part_filename, prepare_backup_restore_payload,
 };
+// Backup rows are per-table column maps whose columns are known only at run
+// time, so a row is an open JSON object. Bytes are read and written through
+// the codec.
 use serde_json::{Map as JsonMap, Value as JsonValue};
 use sqlx::sqlite::{SqliteConnectOptions, SqlitePoolOptions, SqliteRow};
 use sqlx::{Column, Row, TypeInfo, ValueRef};
@@ -517,7 +520,7 @@ impl TablePartWriter {
             strip_nonportable_backup_fields(table, object);
         }
         self.line_buffer.clear();
-        serde_json::to_writer(&mut self.line_buffer, &value).map_err(|error| {
+        scryer_codec::json::to_writer(&mut self.line_buffer, &value).map_err(|error| {
             AppError::Repository(format!("failed to encode backup row for {table}: {error}"))
         })?;
         self.line_buffer.push(b'\n');

@@ -6,6 +6,8 @@ use scryer_infrastructure_library::media::libraries::state_store::ReleaseDecisio
 use scryer_infrastructure_sql::domain_event_payload::{
     DomainEventPayloadEncoder, derive_domain_event_projections,
 };
+// Restored rows are per-table column maps normalized key by key, so a row is
+// an open JSON object. Bytes are read through the codec.
 use serde_json::{Map as JsonMap, Value as JsonValue};
 use std::io::{BufRead as _, BufReader};
 use std::path::Path;
@@ -218,7 +220,7 @@ fn normalize_release_decision_import_object(
         .unwrap_or("<unknown>");
     let encoded = (|| -> AppResult<Vec<u8>> {
         let explanation = legacy_json_value(explanation, "release_decisions.explanation_json")?;
-        let compact = serde_json::to_string(&explanation).map_err(|error| {
+        let compact = scryer_codec::json::to_string(&explanation).map_err(|error| {
             AppError::validation_refused(
                 crate::error_reasons::DATASTORE_RESTORED_EXPLANATION_COMPACTION_FAILED,
                 format!("failed to compact restored release explanation: {error}"),
@@ -257,7 +259,7 @@ fn normalize_release_decision_import_object(
 
 fn legacy_json_value(value: JsonValue, field: &str) -> AppResult<JsonValue> {
     match value {
-        JsonValue::String(value) => serde_json::from_str(&value).map_err(|error| {
+        JsonValue::String(value) => scryer_codec::json::from_str(&value).map_err(|error| {
             AppError::validation_refused(
                 crate::error_reasons::DATASTORE_RESTORED_JSON_INVALID,
                 format!("restored {field} is invalid JSON: {error}"),
@@ -557,9 +559,10 @@ fn sqlite_bool_value(value: Option<&JsonValue>) -> Option<JsonValue> {
 fn logical_json_value(value: &JsonValue) -> Option<JsonValue> {
     match value {
         JsonValue::Null => None,
-        JsonValue::String(value) => {
-            Some(serde_json::from_str(value).unwrap_or_else(|_| JsonValue::String(value.clone())))
-        }
+        JsonValue::String(value) => Some(
+            scryer_codec::json::from_str(value)
+                .unwrap_or_else(|_| JsonValue::String(value.clone())),
+        ),
         value => Some(value.clone()),
     }
 }
@@ -672,7 +675,7 @@ impl RestoreRowReaderState {
                 if line.trim().is_empty() {
                     return Ok(None);
                 }
-                let value: JsonValue = serde_json::from_str(&line).map_err(|error| {
+                let value: JsonValue = scryer_codec::json::from_str(&line).map_err(|error| {
                     AppError::validation_refused(
                         crate::error_reasons::DATASTORE_BACKUP_ROW_INVALID,
                         format!("invalid backup row for {table}:{line_number}: {error}"),

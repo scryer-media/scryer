@@ -237,7 +237,7 @@ pub(super) fn item<'a>(
     let reference = IndexerClientArtifactReference::from_result(authenticated, protocol, result)
         .map_err(|_| io::Error::other("Artifact reference is unavailable"))?;
     let external_guid = reference.external_guid();
-    let payload = serde_json::to_vec(&reference).map_err(io::Error::other)?;
+    let payload = scryer_codec::json::to_vec(&reference).map_err(io::Error::other)?;
     let sealed = cipher
         .seal(&payload)
         .map_err(|_| io::Error::other("Artifact reference is unavailable"))?;

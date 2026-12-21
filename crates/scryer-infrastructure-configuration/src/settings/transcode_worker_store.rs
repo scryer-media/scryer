@@ -848,7 +848,7 @@ fn row_to_worker(row: &SqlRow) -> AppResult<TranscodeWorker> {
         // failing the whole list.
         check_in: row
             .opt_text("check_in_json")?
-            .and_then(|json| serde_json::from_str(&json).ok()),
+            .and_then(|json| scryer_codec::json::from_str(&json).ok()),
         cpu_threads: ExecutorThreads::from_stored(row.opt_i64("cpu_threads")?),
     })
 }

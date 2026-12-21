@@ -105,6 +105,7 @@ async fn tracked_rule_pack_payload(
 /// The builder-model change an input field asks for: omitted keeps the stored
 /// document, null clears it, and a value replaces it.
 pub(crate) fn builder_model_change(
+    // async-graphql's JSON scalar is built on serde_json::Value.
     field: MaybeUndefined<Json<serde_json::Value>>,
 ) -> scryer_application::BuilderModelChange {
     scryer_application::BuilderModelChange::from_input(match field {

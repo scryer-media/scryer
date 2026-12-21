@@ -10,6 +10,7 @@ image-processing = ["scryer-infrastructure-library/image-processing"]
 runtime-backups = ["scryer-application/runtime-backups"]
 
 [dependencies]
+scryer-codec = { path = "../scryer-codec" }
 scryer-domain = { path = "../scryer-domain" }
 scryer-application = { path = "../scryer-application" }
 scryer-outbound-http = { path = "../scryer-outbound-http" }

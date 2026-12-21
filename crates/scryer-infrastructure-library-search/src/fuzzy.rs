@@ -630,12 +630,16 @@ impl TitleFuzzyIndex {
     }
 
     fn write_meta(&self, stamp: &ProjectionStamp) -> AppResult<()> {
-        let payload = serde_json::json!({
-            "schema_version": FUZZY_SCHEMA_VERSION,
-            "stamp": stamp,
-        });
-        let bytes = serde_json::to_vec(&payload)
-            .map_err(|error| AppError::Repository(error.to_string()))?;
+        #[derive(serde::Serialize)]
+        struct Meta<'a> {
+            schema_version: u32,
+            stamp: &'a ProjectionStamp,
+        }
+        let bytes = scryer_codec::json::to_vec(&Meta {
+            schema_version: FUZZY_SCHEMA_VERSION,
+            stamp,
+        })
+        .map_err(|error| AppError::Repository(error.to_string()))?;
         // Never follow a symlink: the stamp must not land elsewhere.
         let path = self.meta_path();
         Disk::process()
@@ -990,7 +994,7 @@ fn read_meta_file(path: &Path) -> Option<ProjectionStamp> {
         stamp: ProjectionStamp,
     }
     let bytes = Disk::process().read_blocking(path).ok()?;
-    let meta = serde_json::from_slice::<Meta>(&bytes).ok()?;
+    let meta = scryer_codec::json::from_slice::<Meta>(&bytes).ok()?;
     (meta.schema_version == FUZZY_SCHEMA_VERSION).then_some(meta.stamp)
 }
 

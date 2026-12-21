@@ -52,7 +52,7 @@ pub(crate) async fn run_pass(
         bundled.push(RuntimePluginLoad {
             installation_id: None,
             settings: Default::default(),
-            descriptor: serde_json::from_str(asset.descriptor_json)
+            descriptor: scryer_codec::json::from_str(asset.descriptor_json)
                 .map_err(|error| error.to_string())?,
             wasm_bytes: scryer_plugins::builtins::decode_builtin_wasm(*asset)?,
             first_party: true,
@@ -72,7 +72,8 @@ pub(crate) async fn run_pass(
             .get_plugin_installation_wasm_payload(&installation.plugin_id)
             .await
             .map_err(|error| error.to_string())?;
-        let original = serde_json::to_string(&installation).map_err(|error| error.to_string())?;
+        let original =
+            scryer_codec::json::to_string(&installation).map_err(|error| error.to_string())?;
         // Builtin seeding refreshes updated_at on every boot. Retain that
         // timestamp in the first journal snapshot without treating it as a
         // change to the artifact or its compatibility contract.
@@ -86,7 +87,7 @@ pub(crate) async fn run_pass(
             .iter()
             .find(|plugin| plugin.descriptor.id == installation.plugin_id)
             .cloned();
-        let evidence = serde_json::to_vec(&(
+        let evidence = scryer_codec::json::to_vec(&(
             env!("CARGO_PKG_VERSION"),
             &compatibility_metadata,
             payload

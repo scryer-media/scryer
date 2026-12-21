@@ -1251,7 +1251,7 @@ pub fn from_import_record(record: scryer_domain::ImportRecord) -> ImportRecordPa
         overlay.dest_path,
     );
 
-    let payload = serde_json::from_str::<serde_json::Value>(&record.payload_json).ok();
+    let payload = scryer_codec::json::from_str::<serde_json::Value>(&record.payload_json).ok();
     let source_title = payload.as_ref().and_then(|payload| {
         import_source_title_from_payload(
             payload,
