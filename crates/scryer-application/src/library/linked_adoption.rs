@@ -1279,7 +1279,11 @@ mod tests {
             std::fs::read_to_string(staging.join("Season 01/notes.txt")).unwrap(),
             "operator notes"
         );
-        assert!(std::fs::symlink_metadata(staging.join("tvshow.nfo")).is_err());
+        // Not the shape a fill leaves: the links in it are kept too.
+        assert_eq!(
+            std::fs::read_link(staging.join("tvshow.nfo")).unwrap(),
+            show.join("tvshow.nfo")
+        );
         assert_eq!(std::fs::read_link(&link).unwrap(), show);
         // A staging folder already there is left for the next scan, and the
         // conversion does not start over it.
