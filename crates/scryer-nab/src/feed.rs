@@ -10,6 +10,7 @@ use std::borrow::Cow;
 use std::fmt;
 
 use quick_xml::events::Event;
+use scryer_codec::xml::XmlError;
 use serde::Deserialize;
 use serde::de::{self, Deserializer, MapAccess, SeqAccess, Visitor};
 
@@ -171,7 +172,7 @@ pub(crate) enum FeedFailureDetail {
     /// The XML document ended without its `rss` and `channel` elements.
     MissingXmlStructure,
     /// The XML reader rejected the document.
-    Xml(quick_xml::Error),
+    Xml(XmlError),
     /// The JSON document has no `channel`.
     MissingJsonChannel,
     /// The JSON decoder rejected the document.
@@ -607,7 +608,11 @@ fn read_xml<P: ReadProbe>(
             Ok(event) => event,
             Err(error) => {
                 if failure.is_none() {
-                    failure = Some(FeedFailureDetail::Xml(error));
+                    let at = reader.error_position();
+                    failure = Some(FeedFailureDetail::Xml(XmlError::from_quick_xml(
+                        error,
+                        Some(at),
+                    )));
                 }
                 break;
             }

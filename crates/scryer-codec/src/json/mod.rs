@@ -60,6 +60,7 @@
 //! [`Limits::max_nodes`] the error is `TooLarge`, `TooDeep` or `TooMany`
 //! whatever else is wrong.
 
+mod cause;
 mod depth;
 mod error;
 pub mod legacy;
@@ -70,6 +71,7 @@ mod write;
 use serde::Deserialize;
 use serde::de::{DeserializeSeed, IgnoredAny};
 
+pub use cause::{DeclaredName, ExpectedValue, FoundValue, JsonCause};
 pub use error::{CountLimit, JsonError, JsonErrorKind, StreamShape};
 pub use stream::{ArrayItems, array_items, array_items_at};
 pub use write::{to_string, to_string_pretty, to_vec, to_vec_pretty, to_writer, to_writer_pretty};

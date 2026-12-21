@@ -544,7 +544,7 @@ fn validate_nzb_reader<R: BufRead>(mut reader: Reader<R>) -> AppResult<Reader<R>
             | Ok(Event::PI(_))
             | Ok(Event::DocType(_)) => {}
             Ok(Event::Text(text)) if !saw_root => {
-                let text = quick_xml::escape::unescape(text.as_ref()).map_err(|err| {
+                let text = scryer_codec::xml::unescape(text.as_ref()).map_err(|err| {
                     AppError::validation_refused(
                         crate::error_reasons::ACQUISITION_NZB_TEXT_DECODE_FAILED,
                         format!("nzb XML text decode failed: {err}"),
@@ -603,6 +603,7 @@ fn validate_nzb_reader<R: BufRead>(mut reader: Reader<R>) -> AppResult<Reader<R>
             }
             Ok(_) => {}
             Err(error) => {
+                let error = scryer_codec::xml::XmlError::from(error);
                 return Err(AppError::validation_refused(
                     crate::error_reasons::ACQUISITION_NZB_XML_INVALID,
                     format!("nzb download payload was not valid xml: {error}"),
