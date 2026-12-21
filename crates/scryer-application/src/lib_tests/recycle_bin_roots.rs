@@ -1781,6 +1781,60 @@ fn bin_contents(bin: &Path) -> Vec<(String, Option<Vec<u8>>, Option<String>)> {
     contents
 }
 
+/// An expired entry that cannot be removed is left in place, and the other
+/// expired entries of its bin are still purged and counted. Nothing that is
+/// not due goes with them.
+#[cfg(unix)]
+#[tokio::test]
+async fn housekeeping_purges_past_an_expired_entry_it_cannot_remove() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let fixture = TitleDeleteFixture::new().await;
+    let root = fixture.fixture.root_a();
+    let bin = root.join(".scryer-recycle");
+    let title_id = fixture.kept.id.clone();
+    let days_ago = |days| (Utc::now() - chrono::Duration::days(days)).to_rfc3339();
+    // The stuck entry's age sits between the others', so whichever way the
+    // bin is read, one of them comes after it.
+    let newer = seed_entry(&bin, &root, &title_id, "synthetic-newer", |manifest| {
+        manifest.recycled_at = days_ago(50);
+    })
+    .await;
+    let stuck = seed_entry(&bin, &root, &title_id, "synthetic-stuck", |manifest| {
+        manifest.recycled_at = days_ago(60);
+    })
+    .await;
+    let older = seed_entry(&bin, &root, &title_id, "synthetic-older", |manifest| {
+        manifest.recycled_at = days_ago(70);
+    })
+    .await;
+    let not_due = seed_entry(&bin, &root, &title_id, "synthetic-not-due", |_| {}).await;
+    std::fs::write(bin.join("unrelated.txt"), "unrelated bin content").unwrap();
+    let stuck_before = snapshot_tree(&stuck);
+    let not_due_before = snapshot_tree(&not_due);
+    let app = fixture.with_bin_setting(None);
+
+    // The entry directory refuses changes, so nothing in it can be removed.
+    std::fs::set_permissions(&stuck, std::fs::Permissions::from_mode(0o555)).unwrap();
+    let purged = app.purge_recycle_bins_for_housekeeping().await;
+    std::fs::set_permissions(&stuck, std::fs::Permissions::from_mode(0o755)).unwrap();
+
+    assert_eq!(purged, 2, "both removable expired entries are counted");
+    assert!(!newer.exists());
+    assert!(!older.exists());
+    assert_eq!(snapshot_tree(&stuck), stuck_before);
+    assert_eq!(snapshot_tree(&not_due), not_due_before);
+    assert_untouched(&bin.join("unrelated.txt"), "unrelated bin content");
+
+    assert_eq!(
+        app.purge_recycle_bins_for_housekeeping().await,
+        1,
+        "a later pass takes the entry once it can be removed"
+    );
+    assert!(!stuck.exists());
+    assert_eq!(snapshot_tree(&not_due), not_due_before);
+}
+
 /// One housekeeping pass after a title delete purges exactly the deleted
 /// title's free entries in its own library's bins. The bins hold, for the
 /// deleted title, a plain removal, an upgrade whose replacement row is gone,
