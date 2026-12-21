@@ -138,7 +138,7 @@ impl CommandRun {
     fn from_row(row: &ArrCommandRunRow) -> Option<Self> {
         let queued_at = parse_time(Some(&row.created_at))?;
         Some(Self {
-            status: JobRunStatus::parse(&row.status)?,
+            status: row.status,
             queued_at,
             started_at: parse_time(row.started_at.as_deref()),
             completed_at: parse_time(row.completed_at.as_deref()),
@@ -228,13 +228,13 @@ impl AppUseCase {
             .collect();
         if ids.is_empty() {
             return Err(AppError::validation_refused(
-                refusal::COMMAND_IDS_REQUIRED,
+                refusal::ArrCompatRefusal::CommandIdsRequired.code(),
                 format!("{} must name at least one id", name.ids_field()),
             ));
         }
         if ids.len() > ARR_COMMAND_MAX_IDS {
             return Err(AppError::validation_refused(
-                refusal::COMMAND_TOO_MANY_IDS,
+                refusal::ArrCompatRefusal::CommandTooManyIds.code(),
                 format!(
                     "{} may name at most {ARR_COMMAND_MAX_IDS} ids",
                     name.ids_field()

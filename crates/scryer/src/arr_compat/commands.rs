@@ -60,7 +60,7 @@ async fn retain_active(state: &CompatState) {
 
 fn unsupported(name: &str) -> Response {
     arr_error(AppError::validation_refused(
-        refusal::COMMAND_UNSUPPORTED,
+        refusal::ArrCompatRefusal::CommandUnsupported.code(),
         format!("Unsupported command: {name}"),
     ))
 }

@@ -35,7 +35,8 @@ pub use history_failed::{ArrHistoryGrab, ArrHistoryGrabRecord, ArrHistoryTitleRe
 pub use queue::{
     ARR_QUEUE_DEFAULT_PAGE_SIZE, ARR_QUEUE_MAX_EPISODE_IDS, ARR_QUEUE_MAX_PAGE_SIZE,
     ArrQueueDetailsFilter, ArrQueuePage, ArrQueueProtocol, ArrQueueRequest, ArrQueueStates,
-    ArrQueueView, arr_queue_states, queue_record_key,
+    ArrQueueStatus, ArrQueueView, ArrTrackedDownloadState, ArrTrackedDownloadStatus,
+    arr_queue_states, queue_record_key,
 };
 
 /// The kind of record an Arr integer id names. The ids of all kinds come from
@@ -128,7 +129,7 @@ pub struct ArrCommandRecord {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ArrCommandRunRow {
     pub id: String,
-    pub status: String,
+    pub status: crate::JobRunStatus,
     pub actor_user_id: Option<String>,
     pub created_at: String,
     pub started_at: Option<String>,
