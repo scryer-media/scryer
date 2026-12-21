@@ -302,6 +302,14 @@ export type CollectionEpisode = {
       | "MISSING"
       | "UNMONITORED";
     primaryQualityLabel: string | null;
+    hasPrimaryFile?: boolean;
+    additionalFileCount?: number;
+    additionalQualityLabel?: string | null;
+    problemState?:
+      | "PENDING_SCAN"
+      | "SCAN_FAILED"
+      | "REVIEW_REQUIRED"
+      | null;
   };
   createdAt: string;
 };

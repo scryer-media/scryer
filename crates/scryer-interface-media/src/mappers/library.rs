@@ -925,10 +925,10 @@ pub fn from_episode(app: &AppUseCase, episode: Episode) -> EpisodePayload {
     }
 }
 
-pub fn from_episode_media_availability(
-    availability: EpisodeMediaAvailability,
-) -> EpisodeMediaAvailabilityPayload {
-    let state = match availability.state {
+fn availability_state_value(
+    state: EpisodeMediaAvailabilityState,
+) -> EpisodeMediaAvailabilityStateValue {
+    match state {
         EpisodeMediaAvailabilityState::Available => EpisodeMediaAvailabilityStateValue::Available,
         EpisodeMediaAvailabilityState::PendingScan => {
             EpisodeMediaAvailabilityStateValue::PendingScan
@@ -941,10 +941,20 @@ pub fn from_episode_media_availability(
         EpisodeMediaAvailabilityState::Unmonitored => {
             EpisodeMediaAvailabilityStateValue::Unmonitored
         }
-    };
+    }
+}
+
+pub fn from_episode_media_availability(
+    availability: EpisodeMediaAvailability,
+) -> EpisodeMediaAvailabilityPayload {
+    let state = availability_state_value(availability.state);
     EpisodeMediaAvailabilityPayload {
         state,
         primary_quality_label: availability.primary_quality_label,
+        has_primary_file: availability.has_primary_file,
+        additional_file_count: availability.additional_file_count,
+        additional_quality_label: availability.additional_quality_label,
+        problem_state: availability.problem_state.map(availability_state_value),
     }
 }
 
@@ -956,6 +966,10 @@ pub fn fallback_episode_media_availability(monitored: bool) -> EpisodeMediaAvail
             EpisodeMediaAvailabilityStateValue::Unmonitored
         },
         primary_quality_label: None,
+        has_primary_file: false,
+        additional_file_count: 0,
+        additional_quality_label: None,
+        problem_state: None,
     }
 }
 
