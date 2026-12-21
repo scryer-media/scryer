@@ -27,8 +27,8 @@ use tokio_util::sync::CancellationToken;
 use tracing::warn;
 
 use crate::loader::{allowed_hosts_for_descriptor, parse_config_json_entries};
-use crate::native_indexer::{IndexerBackend, IndexerBackendKind, NativeIndexer, record_operation};
 use crate::login_session_carry::{LoginSessionCarry, LoginSessionKey};
+use crate::native_indexer::{IndexerBackend, NativeIndexer, record_operation};
 use crate::plugin_http_host::{IndexerErrorCaptureContext, ProxyPolicy};
 use crate::types::{
     ConfigFieldRole, IndexerProtocol, IndexerSourceKind, PluginDescriptor, PluginSearchContext,
@@ -590,6 +590,7 @@ impl WasmIndexerClient {
             plugin = %self.descriptor.id,
             operation,
             context = context.as_str(),
+            backend = self.component.backend.kind().as_str(),
             duration_ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX),
             response_bytes,
             guest_memory_bytes = usage.map_or_default(|usage| usage.resident_bytes),
@@ -643,7 +644,7 @@ impl WasmIndexerClient {
         record_operation(indexer.backend.kind(), operation);
         if let IndexerBackend::Native(native) = &indexer.backend {
             return self
-                .invoke_native(native, command, operation, cancel_token)
+                .invoke_native(native, command, operation, context, cancel_token)
                 .await;
         }
         let (request, is_search) = match command {
@@ -767,6 +768,7 @@ impl WasmIndexerClient {
         native: &NativeIndexer,
         command: PluginIndexerCommand,
         operation: &'static str,
+        context: IndexerErrorOperation,
         cancel_token: Option<&CancellationToken>,
     ) -> AppResult<PluginIndexerCommandResult> {
         let indexer = &self.component;
@@ -802,17 +804,20 @@ impl WasmIndexerClient {
                 )
             }),
         };
-        tracing::debug!(
-            indexer_id = %self.indexer_id,
-            plugin = %self.descriptor.id,
+        // No guest: the shared completion log and release decision run with
+        // no actor, so a native call is accounted like a component call.
+        self.finish_actor_invocation(
+            &mut None,
             operation,
-            backend = IndexerBackendKind::Native.as_str(),
-            duration_ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX),
-            failed = result.is_err(),
-            "indexer native invocation finished"
+            context,
+            started,
+            0,
+            result.is_err() || token.is_cancelled(),
         );
         if token.is_cancelled() {
-            return Err(AppError::canceled("plugin indexer component search canceled"));
+            return Err(AppError::canceled(
+                "plugin indexer component search canceled",
+            ));
         }
         let result = result?;
         if let Some(key) = self.login_session.as_ref() {
@@ -832,6 +837,7 @@ impl WasmIndexerClient {
         native: &NativeIndexer,
         plan: &PluginSearchPlanRequest,
         attested: bool,
+        context: IndexerErrorOperation,
         cancel_token: &CancellationToken,
         event_sink: &IndexerSearchStrategyEventSink,
     ) -> AppResult<PluginSearchPlanSummary> {
@@ -893,11 +899,14 @@ impl WasmIndexerClient {
             _ = cancel_token.cancelled() => Err(AppError::canceled("plugin indexer strategy plan canceled")),
             result = tokio::time::timeout(indexer.timeout, run) => match result {
                 Ok(result) => result,
-                Err(_) => Err(AppError::Repository(format!(
-                    "indexer component {} strategy plan timed out after {} ms",
-                    self.descriptor.id,
-                    indexer.timeout.as_millis(),
-                ))),
+                Err(_) => Err(AppError::plugin_host_failed(
+                    PluginFailureReason::TimedOut,
+                    format!(
+                        "indexer component {} strategy plan timed out after {} ms",
+                        self.descriptor.id,
+                        indexer.timeout.as_millis(),
+                    ),
+                )),
             },
         };
         let result = if cancel_token.is_cancelled() {
@@ -910,14 +919,13 @@ impl WasmIndexerClient {
             // has stopped listening.
             cancel_token.cancel();
         }
-        tracing::debug!(
-            indexer_id = %self.indexer_id,
-            plugin = %self.descriptor.id,
-            operation = PLAN_OPERATION,
-            backend = IndexerBackendKind::Native.as_str(),
-            duration_ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX),
-            failed = result.is_err(),
-            "indexer native invocation finished"
+        self.finish_actor_invocation(
+            &mut None,
+            PLAN_OPERATION,
+            context,
+            started,
+            0,
+            result.is_err(),
         );
         result
     }
@@ -943,7 +951,14 @@ impl WasmIndexerClient {
                 .host
                 .begin_indexer_error_capture(self.indexer_error_capture(operation));
             let result = self
-                .run_native_search_plan(native, request, attested, &cancel_token, event_sink)
+                .run_native_search_plan(
+                    native,
+                    request,
+                    attested,
+                    operation,
+                    &cancel_token,
+                    event_sink,
+                )
                 .await;
             let result = indexer
                 .host
@@ -2928,14 +2943,11 @@ impl WasmIndexerClient {
         }
         let runtime = self.component_runtime()?;
         let call = async {
-            let mut actor = runtime
-                .instantiate(&indexer.host)
-                .await
-                .map_err(|error| {
-                    AppError::Repository(format!(
-                        "indexer component {plugin} config_fields initialization failed: {error}"
-                    ))
-                })?;
+            let mut actor = runtime.instantiate(&indexer.host).await.map_err(|error| {
+                AppError::Repository(format!(
+                    "indexer component {plugin} config_fields initialization failed: {error}"
+                ))
+            })?;
             actor
                 .action(request)
                 .await
@@ -2972,24 +2984,29 @@ impl WasmIndexerClient {
         let indexer = &self.component;
         let plugin = self.descriptor.id.as_str();
         let request = serde_json::from_slice::<PluginActionRequest>(request).map_err(|error| {
-            AppError::Repository(format!(
-                "indexer component {plugin} config_fields failed: {error}"
-            ))
+            AppError::plugin_host_failed(
+                PluginFailureReason::HostFailure,
+                format!("indexer component {plugin} config_fields failed: {error}"),
+            )
         })?;
         indexer.host.begin_native_operation();
         let ctx = native.context(&indexer.host);
         let result = tokio::time::timeout(indexer.timeout, native.provider.action(&ctx, request))
             .await
             .map_err(|_| {
-                AppError::Repository(format!(
-                    "indexer component {plugin} config_fields timed out after {} ms",
-                    indexer.timeout.as_millis()
-                ))
+                AppError::plugin_host_failed(
+                    PluginFailureReason::TimedOut,
+                    format!(
+                        "indexer component {plugin} config_fields timed out after {} ms",
+                        indexer.timeout.as_millis()
+                    ),
+                )
             })?;
         serde_json::to_vec(&native_plugin_result(result)).map_err(|error| {
-            AppError::Repository(format!(
-                "indexer component {plugin} config_fields failed: {error}"
-            ))
+            AppError::plugin_host_failed(
+                PluginFailureReason::HostFailure,
+                format!("indexer component {plugin} config_fields failed: {error}"),
+            )
         })
     }
 }
@@ -3490,6 +3507,7 @@ fn decode_http_resolve_result(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::native_indexer::IndexerBackendKind;
     use std::assert_matches;
 
     fn endpoint_response(origins: Vec<String>) -> Vec<u8> {
@@ -5387,8 +5405,7 @@ mod tests {
 
     #[tokio::test(flavor = "multi_thread")]
     async fn raw_search_page_reads_once_and_resumes_without_gaps() {
-        raw_search_page_reads_once_and_resumes_without_gaps_on(IndexerBackendKind::Component)
-            .await;
+        raw_search_page_reads_once_and_resumes_without_gaps_on(IndexerBackendKind::Component).await;
     }
 
     #[tokio::test(flavor = "multi_thread")]
@@ -5436,9 +5453,9 @@ mod tests {
                 IndexerBackendKind::Component => IndexerArtifact::Component(
                     crate::builtins::decode_builtin_wasm(asset).expect("bundled wasm"),
                 ),
-                IndexerBackendKind::Native => IndexerArtifact::Native(
-                    asset.native_indexer.expect("pinned built-in").provider,
-                ),
+                IndexerBackendKind::Native => {
+                    IndexerArtifact::Native(asset.native_indexer.expect("pinned built-in").provider)
+                }
             };
             let client = WasmIndexerClient::with_artifact(
                 artifact,
@@ -5752,6 +5769,119 @@ mod tests {
         };
         assert_eq!(healthy.response.results.len(), 1);
         assert_eq!(healthy.response.results[0].title, "Example.Result.One");
+    }
+
+    /// A native client whose operations get `timeout` instead of the
+    /// configured budget, against a provider that never answers a search.
+    async fn native_client_against_a_silent_provider(
+        timeout: std::time::Duration,
+    ) -> (wiremock::MockServer, WasmIndexerClient) {
+        use wiremock::{Mock, ResponseTemplate, matchers::query_param};
+        let server = wiremock::MockServer::start().await;
+        Mock::given(query_param("t", "caps"))
+            .respond_with(ResponseTemplate::new(200).set_body_raw(
+                r#"<caps><limits default="100" max="100"/><searching><search available="yes" supportedParams="q"/></searching></caps>"#,
+                "application/xml",
+            ))
+            .mount(&server)
+            .await;
+        Mock::given(query_param("t", "search"))
+            .respond_with(
+                ResponseTemplate::new(200)
+                    .set_body_raw(ONE_ITEM_FEED, "application/xml")
+                    .set_delay(std::time::Duration::from_hours(1)),
+            )
+            .mount(&server)
+            .await;
+        let mut client = native_fixture_client("newznab", &server.uri());
+        Arc::get_mut(&mut client.component)
+            .expect("the client is not shared yet")
+            .timeout = timeout;
+        (server, client)
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn native_search_past_its_budget_is_a_typed_timeout() {
+        let (_server, client) =
+            native_client_against_a_silent_provider(std::time::Duration::from_millis(50)).await;
+        let result = tokio::time::timeout(
+            std::time::Duration::from_mins(1),
+            client.call_search_request(
+                &fixture_search_request(),
+                IndexerErrorOperation::AutomaticSearch,
+                CancellationToken::new(),
+            ),
+        )
+        .await
+        .expect("the operation budget ends the search");
+        let Err(error) = result else {
+            panic!("a search past its budget must fail");
+        };
+        assert_eq!(
+            error.plugin_failure().map(|failure| failure.reason.clone()),
+            Some(PluginFailureReason::TimedOut),
+            "{error}"
+        );
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn native_plan_past_its_budget_is_a_typed_timeout() {
+        let (_server, client) =
+            native_client_against_a_silent_provider(std::time::Duration::from_millis(50)).await;
+        let (sender, _receiver) = tokio::sync::mpsc::channel(8);
+        let plan = PluginSearchPlanRequest {
+            plan_id: "plan-fixture".into(),
+            strategies: vec![PluginSearchStrategyRequest {
+                strategy_id: "only".into(),
+                labels: Vec::new(),
+                request: fixture_search_request(),
+            }],
+        };
+        let result = tokio::time::timeout(
+            std::time::Duration::from_mins(1),
+            client.invoke_component_search_plan(
+                &plan,
+                IndexerErrorOperation::AutomaticSearch,
+                CancellationToken::new(),
+                &IndexerSearchStrategyEventSink::new(sender),
+            ),
+        )
+        .await
+        .expect("the operation budget ends the plan");
+        let Err(error) = result else {
+            panic!("a plan past its budget must fail");
+        };
+        assert_eq!(
+            error.plugin_failure().map(|failure| failure.reason.clone()),
+            Some(PluginFailureReason::TimedOut),
+            "{error}"
+        );
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn native_quota_answer_surfaces_as_the_captured_quota_error() {
+        let server = wiremock::MockServer::start().await;
+        mount_fixture_feed(
+            &server,
+            r#"<?xml version="1.0" encoding="UTF-8"?><error code="500" description="Request limit reached"/>"#,
+        )
+        .await;
+        let client = native_fixture_client("newznab", &server.uri());
+        let result = client
+            .call_search_request(
+                &fixture_search_request(),
+                IndexerErrorOperation::AutomaticSearch,
+                CancellationToken::new(),
+            )
+            .await;
+        assert!(
+            matches!(
+                result,
+                Err(AppError::NewznabQuotaExceeded { code: 500, .. })
+            ),
+            "{:?}",
+            result.err()
+        );
     }
 
     /// The bundled Newznab component, configured against a closed local port.
