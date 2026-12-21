@@ -36,6 +36,7 @@ mod context;
 mod error;
 mod feed;
 mod gates;
+mod redact;
 pub mod providers;
 
 pub use context::{InvalidProviderProfile, LogLevel, NabContext, TransportError};

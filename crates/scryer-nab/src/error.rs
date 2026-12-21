@@ -224,8 +224,10 @@ pub(crate) struct PluginErrorBuilder {
 }
 
 impl PluginErrorBuilder {
+    /// Detail for the host log only, with every secret a URL in it carries
+    /// replaced. Every engine debug text passes through here.
     pub(crate) fn debug(mut self, message: impl fmt::Display) -> Self {
-        self.error.debug_message = Some(message.to_string());
+        self.error.debug_message = Some(crate::redact::redact_secrets(&message.to_string()));
         self
     }
 
