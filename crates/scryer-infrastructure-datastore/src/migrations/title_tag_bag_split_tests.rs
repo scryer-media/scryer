@@ -2,7 +2,10 @@ use sqlx::SqlitePool;
 use sqlx::sqlite::SqlitePoolOptions;
 
 use super::super::title_tag_definitions::title_tag_definition_id_for_label;
-use super::{MigrationProgress, TitleBagPart, convert_title_bag_part_sqlite};
+use super::{
+    AffectedOwners, LabelOwner, MigrationProgress, TitleBagPart, TitleBagSplitCounts,
+    convert_title_bag_part_sqlite,
+};
 
 /// The last migration before the split.
 const BEFORE_SPLIT: i64 = 398;
@@ -34,6 +37,19 @@ async fn insert_title(pool: &SqlitePool, id: &str, bag: &str) {
     .execute(pool)
     .await
     .expect("fixture title should insert");
+}
+
+async fn insert_link(pool: &SqlitePool, id: &str, bag: &str) {
+    sqlx::query(
+        "INSERT INTO series_movie_links (id, series_title_id, movie_entity_id, created_at, updated_at, tags)
+         VALUES (?1, 'title-x', 'movie-' || ?1, '2026-01-01T00:00:00Z',
+                 '2026-01-01T00:00:00Z', ?2)",
+    )
+    .bind(id)
+    .bind(bag)
+    .execute(pool)
+    .await
+    .expect("fixture link should insert");
 }
 
 async fn labels_of(pool: &SqlitePool, title_id: &str) -> Vec<String> {
@@ -261,6 +277,14 @@ async fn labels_step_counts_what_it_cannot_carry() {
     .await;
     insert_title(&pool, "title-garbage", "not json").await;
     insert_title(&pool, "title-numbers", "[1, 2]").await;
+    insert_title(&pool, "title-plain", r#"["fresh","scryer:mal-score:7"]"#).await;
+    insert_link(
+        &pool,
+        "link-ember",
+        r#"["scryer:retired-setting:y","fresh"]"#,
+    )
+    .await;
+    insert_link(&pool, "link-plain", "[]").await;
 
     let progress = MigrationProgress::default();
     progress.begin(crate::migrations::MigrationStage::Schema, 1);
@@ -271,34 +295,68 @@ async fn labels_step_counts_what_it_cannot_carry() {
         .expect("labels step should run");
     tx.commit().await.unwrap();
 
-    assert_eq!(counts.titles, 3);
+    assert_eq!(counts.titles, 4);
+    assert_eq!(counts.series_movie_links, 2);
     assert_eq!(counts.malformed_bags, 2);
-    assert_eq!(counts.unknown_reserved_entries, 1);
+    assert_eq!(counts.unknown_reserved_entries, 2);
+    assert_eq!(
+        counts.titles_not_fully_carried,
+        AffectedOwners {
+            count: 3,
+            first_ids: vec![
+                "title-counted".to_string(),
+                "title-garbage".to_string(),
+                "title-numbers".to_string(),
+            ],
+        }
+    );
+    assert_eq!(
+        counts.links_not_fully_carried,
+        AffectedOwners {
+            count: 1,
+            first_ids: vec!["link-ember".to_string()],
+        }
+    );
     assert_eq!(counts.legacy_root_folder_entries, 2);
     assert_eq!(counts.registered_labels, 3);
     assert_eq!(counts.registered_outside_label_rules, 1);
     assert_eq!(
         progress.snapshot().and_then(|snapshot| snapshot.rows),
         Some(crate::migrations::RowProgress {
-            completed: 3,
-            total: 3,
+            completed: 6,
+            total: 6,
         }),
-        "every title is reported"
+        "every title and link is reported"
     );
+}
+
+/// Every affected owner is counted; only the first fifty are named.
+#[test]
+fn affected_owners_are_counted_in_full_and_named_up_to_fifty() {
+    let mut counts = TitleBagSplitCounts::default();
+    for index in 0..120 {
+        counts.read_labels_bag(
+            &format!("title-{index:03}"),
+            r#"["scryer:retired-setting:x"]"#,
+            LabelOwner::Title,
+        );
+    }
+    assert_eq!(counts.titles_not_fully_carried.count, 120);
+    assert_eq!(counts.titles_not_fully_carried.first_ids.len(), 50);
+    assert_eq!(counts.titles_not_fully_carried.first_ids[0], "title-000");
+    assert_eq!(counts.titles_not_fully_carried.first_ids[49], "title-049");
+    assert_eq!(counts.links_not_fully_carried.count, 0);
 }
 
 #[tokio::test]
 async fn series_movie_link_labels_move_to_their_own_rows() {
     let pool = pool_before_split().await;
-    sqlx::query(
-        "INSERT INTO series_movie_links (id, series_title_id, movie_entity_id, created_at, updated_at, tags)
-         VALUES ('link-larkspur', 'title-x', 'movie-x', '2026-01-01T00:00:00Z',
-                 '2026-01-01T00:00:00Z', ?1)",
+    insert_link(
+        &pool,
+        "link-larkspur",
+        r#"["cinder","root-folder:north","ember","cinder"]"#,
     )
-    .bind(r#"["cinder","root-folder:north","ember","cinder"]"#)
-    .execute(&pool)
-    .await
-    .unwrap();
+    .await;
 
     super::super::run_migrations(&pool, crate::MigrationMode::Apply)
         .await

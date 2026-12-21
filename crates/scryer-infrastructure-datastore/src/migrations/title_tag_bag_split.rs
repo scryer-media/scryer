@@ -22,7 +22,8 @@
 //!
 //! Not carried: entries under a `scryer:` prefix no released build reads, and
 //! legacy `scryer:root-folder:` entries. A bag that is not a JSON list of strings
-//! yields nothing. The labels step counts all three and logs the counts.
+//! yields nothing. The labels step counts all three, logs the counts, and names
+//! the first titles and series movie links affected in a warning.
 //!
 //! A label the registry does not define is registered as it stands, so rules
 //! keep seeing exactly the labels they saw. The registry stores labels
@@ -54,6 +55,8 @@ const TITLE_BATCH: i64 = 1_000;
 /// Rows per multi-row statement. Kept under SQLite's 500-term compound
 /// select limit and well under either engine's bind limit.
 const ROWS_PER_STATEMENT: usize = 200;
+/// Owners named per kind of entry the split could not carry.
+const NAMED_OWNERS: usize = 50;
 /// Labels per registry lookup.
 const LABELS_PER_LOOKUP: usize = 500;
 
@@ -206,6 +209,48 @@ pub struct TitleBagSplitCounts {
     pub registered_labels: u64,
     /// Of those, labels today's label rules would refuse.
     pub registered_outside_label_rules: u64,
+    /// Titles whose bag could not be read or holds entries not carried.
+    pub titles_not_fully_carried: AffectedOwners,
+    /// The same for series movie links.
+    pub links_not_fully_carried: AffectedOwners,
+}
+
+/// How many owners a bag problem touched, and the ids of the first of them in
+/// id order.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct AffectedOwners {
+    pub count: u64,
+    /// At most [`NAMED_OWNERS`].
+    pub first_ids: Vec<String>,
+}
+
+impl AffectedOwners {
+    fn add(&mut self, id: &str) {
+        self.count += 1;
+        if self.first_ids.len() < NAMED_OWNERS {
+            self.first_ids.push(id.to_owned());
+        }
+    }
+}
+
+impl TitleBagSplitCounts {
+    /// Reads one owner's bag for the labels step, counting what it holds that
+    /// is not carried.
+    fn read_labels_bag(&mut self, id: &str, raw: &str, owner: LabelOwner) -> ParsedTitleTagBag {
+        let decoded = decode_bag(raw);
+        let malformed = decoded.is_none();
+        let parsed = parse_title_tag_bag(&decoded.unwrap_or_default(), TitleTagBagSource::Stored);
+        self.malformed_bags += u64::from(malformed);
+        self.unknown_reserved_entries += parsed.unknown_reserved.len() as u64;
+        self.legacy_root_folder_entries += parsed.legacy_root_folders as u64;
+        if malformed || !parsed.unknown_reserved.is_empty() || parsed.legacy_root_folders > 0 {
+            match owner {
+                LabelOwner::Title => self.titles_not_fully_carried.add(id),
+                LabelOwner::SeriesMovieLink => self.links_not_fully_carried.add(id),
+            }
+        }
+        parsed
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -516,20 +561,19 @@ async fn convert_title_bag_part(
         let parsed = batch
             .into_iter()
             .map(|(id, raw)| {
-                let bag = decode_bag(&raw).unwrap_or_else(|| {
-                    counts.malformed_bags += 1;
-                    Vec::new()
-                });
-                (id, parse_title_tag_bag(&bag, TitleTagBagSource::Stored))
+                let bag = if part == TitleBagPart::Labels {
+                    counts.read_labels_bag(&id, &raw, LabelOwner::Title)
+                } else {
+                    // The labels step has already reported an unreadable bag.
+                    let bag = decode_bag(&raw).unwrap_or_default();
+                    parse_title_tag_bag(&bag, TitleTagBagSource::Stored)
+                };
+                (id, bag)
             })
             .collect::<Vec<_>>();
         counts.titles += batch_len as u64;
         match part {
             TitleBagPart::Labels => {
-                for (_, bag) in &parsed {
-                    counts.unknown_reserved_entries += bag.unknown_reserved.len() as u64;
-                    counts.legacy_root_folder_entries += bag.legacy_root_folders as u64;
-                }
                 let owners = parsed
                     .into_iter()
                     .map(|(id, bag)| (id, bag.labels))
@@ -566,14 +610,10 @@ async fn convert_title_bag_part(
             let owners = batch
                 .into_iter()
                 .map(|(id, raw)| {
-                    let bag = decode_bag(&raw).unwrap_or_else(|| {
-                        counts.malformed_bags += 1;
-                        Vec::new()
-                    });
-                    (
-                        id,
-                        parse_title_tag_bag(&bag, TitleTagBagSource::Stored).labels,
-                    )
+                    let labels = counts
+                        .read_labels_bag(&id, &raw, LabelOwner::SeriesMovieLink)
+                        .labels;
+                    (id, labels)
                 })
                 .collect::<Vec<_>>();
             write_labels(tx, &owners, LabelOwner::SeriesMovieLink, &mut counts).await?;
@@ -589,6 +629,20 @@ async fn convert_title_bag_part(
             registered_outside_label_rules = counts.registered_outside_label_rules,
             "title tag bags split: labels"
         );
+        let titles = &counts.titles_not_fully_carried;
+        let links = &counts.links_not_fully_carried;
+        if titles.count + links.count > 0 {
+            tracing::warn!(
+                titles = titles.count,
+                first_title_ids = ?titles.first_ids,
+                series_movie_links = links.count,
+                first_series_movie_link_ids = ?links.first_ids,
+                malformed_bags = counts.malformed_bags,
+                unknown_reserved_entries = counts.unknown_reserved_entries,
+                legacy_root_folder_entries = counts.legacy_root_folder_entries,
+                "some stored title tags name no label or setting and were not carried; the old tags columns still hold them"
+            );
+        }
     } else {
         tracing::info!(
             titles = counts.titles,
@@ -599,7 +653,7 @@ async fn convert_title_bag_part(
     Ok(counts)
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug)]
 enum LabelOwner {
     Title,
     SeriesMovieLink,
