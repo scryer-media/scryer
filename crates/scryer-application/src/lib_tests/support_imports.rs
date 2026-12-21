@@ -2434,17 +2434,43 @@ impl ImportRepository for TrackingImportRepo {
         Ok(titles)
     }
 
+    /// The store's rule for a read whose unreadable files wait for the
+    /// operator, over what this double holds.
     async fn optical_import_summary(
         &self,
         id: &str,
     ) -> AppResult<Option<scryer_domain::OpticalImport>> {
-        Ok(self
+        use scryer_domain::{DiscImportTitleState, OpticalImportState, OpticalReadPhase};
+        let Some(mut row) = self
             .optical_rows
             .lock()
             .await
             .iter()
             .find(|row| row.id == id)
-            .cloned())
+            .cloned()
+        else {
+            return Ok(None);
+        };
+        let unreadable = row.reader_kind == Some(scryer_domain::OpticalReaderKind::MakeMkv)
+            || !self.optical_unreadable_files(id).await?.is_empty();
+        let titles = self.disc_titles.lock().await;
+        row.unreadable_pending = row.state == OpticalImportState::Open
+            && row.read_phase == OpticalReadPhase::Ready
+            && unreadable
+            && (row.selection_phase != scryer_domain::OpticalSelectionPhase::Confirmed
+                || titles.iter().any(|title| {
+                    Some(&title.import_id) == row.import_id.as_ref()
+                        && match title.state {
+                            DiscImportTitleState::Pending => !title.unreadable_accepted,
+                            DiscImportTitleState::Held => {
+                                title.reason_code.as_deref()
+                                    == Some(crate::optical::refusal::DISC_UNREADABLE)
+                                    && title.reason_facts_json.is_some()
+                            }
+                            _ => false,
+                        }
+                }));
+        Ok(Some(row))
     }
 
     async fn optical_import(&self, id: &str) -> AppResult<Option<scryer_domain::OpticalImport>> {
@@ -2523,6 +2549,16 @@ impl ImportRepository for TrackingImportRepo {
             .lock()
             .await
             .push((job_id.to_string(), report.clone()));
+        if let Some(row) = self
+            .optical_rows
+            .lock()
+            .await
+            .iter_mut()
+            .find(|row| row.read_job_id.as_deref() == Some(job_id))
+        {
+            row.reader_kind = report.reader;
+            row.hashes_unverified = report.hashes_unverified;
+        }
         Ok(true)
     }
 
@@ -2575,6 +2611,18 @@ impl ImportRepository for TrackingImportRepo {
         change: &scryer_domain::OpticalReadChange,
     ) -> AppResult<bool> {
         self.optical_reads.lock().await.push(change.clone());
+        if let Some(row) = self.optical_rows.lock().await.iter_mut().find(|row| {
+            row.id == change.id && row.read_job_id.as_deref() == Some(change.job_id.as_str())
+        }) {
+            row.state = change.state;
+            row.read_phase = change.read_phase;
+            row.attention_code = change.attention_code.clone();
+            row.attempt = change.attempt;
+            row.received_bytes = change.received_bytes;
+            row.reader_progress = change.reader_progress;
+            row.disc_eject = None;
+            row.disc_eject_code = None;
+        }
         Ok(true)
     }
 
@@ -2663,6 +2711,16 @@ impl ImportRepository for TrackingImportRepo {
             .lock()
             .await
             .push((id.to_owned(), eject, code.map(str::to_owned)));
+        if let Some(row) = self
+            .optical_rows
+            .lock()
+            .await
+            .iter_mut()
+            .find(|row| row.id == id)
+        {
+            row.disc_eject = Some(eject);
+            row.disc_eject_code = code.map(str::to_owned);
+        }
         Ok(true)
     }
 

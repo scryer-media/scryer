@@ -36,6 +36,28 @@ const COLUMNS: &str = "id, import_id, created_by, worker_id, drive_id,
     reserved_bytes, received_bytes, reader_read_bytes, reader_total_bytes, expires_at, title_id, library_id, quality_profile_id,
     attention_facts_json, disc_eject, disc_eject_code, created_at, updated_at";
 
+/// Whether the read of `optical_imports o` left files it could not read
+/// whole (any file, for a reader that cannot tell which) and a title that
+/// may play one waits for the operator: before the titles are confirmed any
+/// may, and after that one held for such files or not yet checked against
+/// them. Both reads are by primary key, and only for a ready import.
+fn unreadable_pending() -> String {
+    format!(
+        "CASE WHEN o.state = 'open' AND o.read_phase = 'ready'
+            AND (o.reader_kind = '{make_mkv}' OR EXISTS (
+                SELECT 1 FROM optical_unreadable_files u WHERE u.optical_import_id = o.id))
+            AND (o.selection_phase <> '{confirmed}' OR EXISTS (
+                SELECT 1 FROM disc_import_titles d WHERE d.import_id = o.import_id
+                  AND ((d.state = 'pending' AND NOT d.unreadable_accepted)
+                    OR (d.state = 'held' AND d.reason_code = '{unreadable}'
+                        AND d.reason_facts_json IS NOT NULL))))
+          THEN CAST(1 AS BIGINT) ELSE CAST(0 AS BIGINT) END AS unreadable_pending",
+        make_mkv = OpticalReaderKind::MakeMkv.as_str(),
+        confirmed = OpticalSelectionPhase::Confirmed.as_str(),
+        unreadable = scryer_application::optical::refusal::DISC_UNREADABLE,
+    )
+}
+
 /// [`COLUMNS`] of `optical_imports o`, with the library title's name and
 /// facet from `titles t`.
 fn joined_columns() -> String {
@@ -46,6 +68,7 @@ fn joined_columns() -> String {
     columns.push("t.name AS title_name".to_string());
     columns.push("t.facet AS title_facet".to_string());
     columns.push("qp.name AS quality_profile_name".to_string());
+    columns.push(unreadable_pending());
     columns.join(", ")
 }
 
@@ -56,7 +79,10 @@ const TITLE_JOIN: &str = "optical_imports o LEFT JOIN titles t ON t.id = o.title
 
 fn read_sql(selection: bool) -> String {
     let selection = if selection { ", selection_json" } else { "" };
-    format!("SELECT {COLUMNS}{selection} FROM optical_imports WHERE id = {{}}")
+    format!(
+        "SELECT {COLUMNS}, {}{selection} FROM optical_imports o WHERE id = {{}}",
+        unreadable_pending()
+    )
 }
 
 /// The ended states, as the ended listing index names them.
@@ -306,10 +332,12 @@ pub(super) async fn change_read(
 }
 
 /// Keep what became of the disc of an open import whose read ended with
-/// every file.
+/// every file. A disc that was ejected stays so: a second eject refused
+/// meanwhile does not take it back.
 const NOTE_DISC_EJECT: &str = "UPDATE optical_imports
     SET disc_eject = {}, disc_eject_code = {}, updated_at = {}
-    WHERE id = {} AND state = 'open' AND read_phase = 'ready'";
+    WHERE id = {} AND state = 'open' AND read_phase = 'ready'
+      AND (disc_eject IS NULL OR disc_eject <> 'ejected')";
 
 pub(super) async fn note_disc_eject(
     db: &StoreDatastore,
@@ -934,6 +962,7 @@ fn decode(row: SqlRow, selection: bool) -> AppResult<OpticalImport> {
             .map(|v| OpticalDiscEject::parse(&v).ok_or_else(|| invalid("disc eject")))
             .transpose()?,
         disc_eject_code: row.opt_text("disc_eject_code")?,
+        unreadable_pending: row.i64("unreadable_pending")? != 0,
         created_at: row.timestamp("created_at")?,
         updated_at: row.timestamp("updated_at")?,
         title_name: None,
@@ -962,6 +991,27 @@ mod tests {
         include_str!("../../../../scryer/src/db/migrations/0399_disc_import_titles.sql");
     const POSTGRES_DISC_TITLES: &str =
         include_str!("../../../../scryer/src/db/postgres/migrations/0399_disc_import_titles.sql");
+
+    /// The tables the optical import store reads, on a new database that has
+    /// its `imports`.
+    async fn create_sqlite(pool: &sqlx::SqlitePool) {
+        let titles = disc_titles_table(SQLITE_DISC_TITLES);
+        for sql in [
+            SQLITE,
+            SQLITE_READER_CHOICE,
+            SQLITE_HASHES,
+            SQLITE_DISC_EJECT,
+            SQLITE_READER_PROGRESS,
+            SQLITE_PROFILE,
+            &titles,
+            SQLITE_UNREADABLE,
+        ] {
+            sqlx::raw_sql(sqlx::AssertSqlSafe(sql))
+                .execute(pool)
+                .await
+                .expect("the tables are made");
+        }
+    }
 
     /// The disc titles table alone, without the migration's changes to the
     /// transcode jobs, and the transcode job columns expiry reads.
@@ -1044,13 +1094,7 @@ mod tests {
         tokio::time::timeout(std::time::Duration::from_secs(60), async {
             let pool = SqlitePoolOptions::new().max_connections(1).connect("sqlite::memory:").await.unwrap();
             sqlx::query("CREATE TABLE imports (id TEXT PRIMARY KEY NOT NULL)").execute(&pool).await.unwrap();
-            sqlx::raw_sql(SQLITE).execute(&pool).await.unwrap();
-            sqlx::raw_sql(SQLITE_READER_CHOICE).execute(&pool).await.unwrap();
-            sqlx::raw_sql(SQLITE_HASHES).execute(&pool).await.unwrap();
-            sqlx::raw_sql(SQLITE_DISC_EJECT).execute(&pool).await.unwrap();
-            sqlx::raw_sql(SQLITE_READER_PROGRESS).execute(&pool).await.unwrap();
-            sqlx::raw_sql(SQLITE_PROFILE).execute(&pool).await.unwrap();
-            sqlx::raw_sql(sqlx::AssertSqlSafe(disc_titles_table(SQLITE_DISC_TITLES))).execute(&pool).await.unwrap();
+            create_sqlite(&pool).await;
             sqlx::query("CREATE TABLE titles (id TEXT PRIMARY KEY NOT NULL, name TEXT NOT NULL, facet TEXT NOT NULL)").execute(&pool).await.unwrap();
             sqlx::query("CREATE TABLE quality_profiles (id TEXT PRIMARY KEY NOT NULL, name TEXT NOT NULL)").execute(&pool).await.unwrap();
             let store = ImportStore::new(StoreDatastore::sqlite(pool.clone(), Default::default()));
@@ -1118,13 +1162,7 @@ mod tests {
         tokio::time::timeout(std::time::Duration::from_secs(60), async {
             let pool = SqlitePoolOptions::new().max_connections(1).connect("sqlite::memory:").await.unwrap();
             sqlx::query("CREATE TABLE imports (id TEXT PRIMARY KEY NOT NULL)").execute(&pool).await.unwrap();
-            sqlx::raw_sql(SQLITE).execute(&pool).await.unwrap();
-            sqlx::raw_sql(SQLITE_READER_CHOICE).execute(&pool).await.unwrap();
-            sqlx::raw_sql(SQLITE_HASHES).execute(&pool).await.unwrap();
-            sqlx::raw_sql(SQLITE_DISC_EJECT).execute(&pool).await.unwrap();
-            sqlx::raw_sql(SQLITE_READER_PROGRESS).execute(&pool).await.unwrap();
-            sqlx::raw_sql(SQLITE_PROFILE).execute(&pool).await.unwrap();
-            sqlx::raw_sql(sqlx::AssertSqlSafe(disc_titles_table(SQLITE_DISC_TITLES))).execute(&pool).await.unwrap();
+            create_sqlite(&pool).await;
             let store = ImportStore::new(StoreDatastore::sqlite(pool.clone(), Default::default()));
             let now = chrono::DateTime::from_timestamp(1_750_000_000, 0).unwrap();
             // Each import read on its own drive, with its titles in the
@@ -1194,13 +1232,7 @@ mod tests {
         tokio::time::timeout(std::time::Duration::from_secs(60), async {
             let pool = SqlitePoolOptions::new().max_connections(1).connect("sqlite::memory:").await.unwrap();
             sqlx::query("CREATE TABLE imports (id TEXT PRIMARY KEY NOT NULL)").execute(&pool).await.unwrap();
-            sqlx::raw_sql(SQLITE).execute(&pool).await.unwrap();
-            sqlx::raw_sql(SQLITE_READER_CHOICE).execute(&pool).await.unwrap();
-            sqlx::raw_sql(SQLITE_HASHES).execute(&pool).await.unwrap();
-            sqlx::raw_sql(SQLITE_DISC_EJECT).execute(&pool).await.unwrap();
-            sqlx::raw_sql(SQLITE_READER_PROGRESS).execute(&pool).await.unwrap();
-            sqlx::raw_sql(SQLITE_PROFILE).execute(&pool).await.unwrap();
-            sqlx::raw_sql(sqlx::AssertSqlSafe(disc_titles_table(SQLITE_DISC_TITLES))).execute(&pool).await.unwrap();
+            create_sqlite(&pool).await;
             let store = ImportStore::new(StoreDatastore::sqlite(pool.clone(), Default::default()));
             let now = chrono::DateTime::from_timestamp(1_750_000_000, 0).unwrap();
             // Each import with its read phase, its read job and that job's
@@ -1262,14 +1294,12 @@ mod tests {
         tokio::time::timeout(std::time::Duration::from_secs(60), async {
             let pool = SqlitePoolOptions::new().max_connections(1).connect("sqlite::memory:").await.unwrap();
             sqlx::query("CREATE TABLE imports (id TEXT PRIMARY KEY NOT NULL)").execute(&pool).await.unwrap();
-            sqlx::raw_sql(SQLITE).execute(&pool).await.unwrap();
-            sqlx::raw_sql(SQLITE_READER_CHOICE).execute(&pool).await.unwrap();
-            sqlx::raw_sql(SQLITE_HASHES).execute(&pool).await.unwrap();
-            sqlx::raw_sql(SQLITE_DISC_EJECT).execute(&pool).await.unwrap();
-            sqlx::raw_sql(SQLITE_READER_PROGRESS).execute(&pool).await.unwrap();
-            sqlx::raw_sql(SQLITE_PROFILE).execute(&pool).await.unwrap();
-            sqlx::raw_sql(sqlx::AssertSqlSafe(disc_titles_table(SQLITE_DISC_TITLES))).execute(&pool).await.unwrap();
-            sqlx::raw_sql(SQLITE_UNREADABLE).execute(&pool).await.unwrap();
+            create_sqlite(&pool).await;
+            sqlx::raw_sql(
+                "CREATE TABLE titles (id TEXT PRIMARY KEY NOT NULL, name TEXT NOT NULL, facet TEXT NOT NULL);
+                 CREATE TABLE quality_profiles (id TEXT PRIMARY KEY NOT NULL, name TEXT NOT NULL);",
+            )
+            .execute(&pool).await.unwrap();
             let store = ImportStore::new(StoreDatastore::sqlite(pool.clone(), Default::default()));
             let now = chrono::DateTime::from_timestamp(1_750_000_000, 0).unwrap();
             let row = OpticalImport::navigating(
@@ -1325,8 +1355,52 @@ mod tests {
                 store.optical_unreadable_files("disc").await.unwrap(),
                 ["BDMV/STREAM/00001.m2ts", "BDMV/STREAM/00002.m2ts"]
             );
+            // Until its titles are confirmed any may play an unreadable
+            // file; after that, one not checked yet or held for such files
+            // keeps the disc needed, and one accepted does not.
+            sqlx::query("INSERT INTO imports (id) VALUES ('import-1')").execute(&pool).await.unwrap();
+            sqlx::query(
+                "UPDATE optical_imports SET read_phase = 'ready', import_id = 'import-1' WHERE id = 'disc'",
+            )
+            .execute(&pool).await.unwrap();
+            let needed = scryer_domain::OpticalDiscRelease::Needed;
+            let removable = scryer_domain::OpticalDiscRelease::Removable;
+            let release = || async {
+                let read = store.optical_import("disc").await.unwrap().unwrap();
+                let summary = store.optical_import_summary("disc").await.unwrap().unwrap();
+                assert_eq!(read.unreadable_pending, summary.unreadable_pending);
+                read.disc_release()
+            };
+            assert_eq!(release().await, needed);
+            sqlx::query("UPDATE optical_imports SET selection_phase = 'confirmed' WHERE id = 'disc'")
+                .execute(&pool).await.unwrap();
+            assert_eq!(release().await, removable, "no title plays an unreadable file");
+            sqlx::query(
+                "INSERT INTO disc_import_titles
+                 (import_id, disc_title_id, episode_ids_json, state, created_at, updated_at)
+                 VALUES ('import-1', '00001', '[]', 'pending', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')",
+            )
+            .execute(&pool).await.unwrap();
+            for (change, expected) in [
+                ("state = 'pending'", needed),
+                ("state = 'held', reason_code = 'OPTICAL_DISC_UNREADABLE', reason_facts_json = '{}'", needed),
+                ("state = 'pending', unreadable_accepted = 1, reason_code = NULL, reason_facts_json = NULL", removable),
+                ("state = 'placed', unreadable_accepted = 0", removable),
+            ] {
+                sqlx::query(sqlx::AssertSqlSafe(format!(
+                    "UPDATE disc_import_titles SET {change} WHERE import_id = 'import-1'"
+                )))
+                .execute(&pool).await.unwrap();
+                assert_eq!(release().await, expected, "{change}");
+            }
+            sqlx::query("UPDATE optical_imports SET read_phase = 'reading' WHERE id = 'disc'")
+                .execute(&pool).await.unwrap();
             // The next report replaces the files of the one before.
-            let clean = OpticalReadReport { unreadable: Vec::new(), ..report.clone() };
+            let clean = OpticalReadReport {
+                reader: Some(OpticalReaderKind::FreeMkv),
+                unreadable: Vec::new(),
+                ..report.clone()
+            };
             assert!(store.note_optical_read_report("job-1", &clean, now).await.unwrap());
             assert!(store.optical_unreadable_files("disc").await.unwrap().is_empty());
 
@@ -1343,6 +1417,12 @@ mod tests {
                 (read.disc_release(), read.disc_eject_code.as_deref()),
                 (scryer_domain::OpticalDiscRelease::EjectFailed, Some("OPTICAL_DRIVE_BUSY"))
             );
+            // Once ejected, an eject refused later does not take it back.
+            let ejected = scryer_domain::OpticalDiscEject::Ejected;
+            assert!(store.note_optical_disc_eject("disc", ejected, None, now).await.unwrap());
+            assert!(!store.note_optical_disc_eject("disc", eject, Some("OPTICAL_DRIVE_BUSY"), now).await.unwrap());
+            let read = store.optical_import("disc").await.unwrap().unwrap();
+            assert_eq!(read.disc_release(), scryer_domain::OpticalDiscRelease::Ejected);
             // The next change to the read forgets it.
             let change = OpticalReadChange {
                 id: "disc".into(),
@@ -1379,13 +1459,7 @@ mod tests {
                 .execute(&pool)
                 .await
                 .unwrap();
-            sqlx::raw_sql(SQLITE).execute(&pool).await.unwrap();
-            sqlx::raw_sql(SQLITE_READER_CHOICE).execute(&pool).await.unwrap();
-            sqlx::raw_sql(SQLITE_HASHES).execute(&pool).await.unwrap();
-            sqlx::raw_sql(SQLITE_DISC_EJECT).execute(&pool).await.unwrap();
-            sqlx::raw_sql(SQLITE_READER_PROGRESS).execute(&pool).await.unwrap();
-            sqlx::raw_sql(SQLITE_PROFILE).execute(&pool).await.unwrap();
-            sqlx::raw_sql(sqlx::AssertSqlSafe(disc_titles_table(SQLITE_DISC_TITLES))).execute(&pool).await.unwrap();
+            create_sqlite(&pool).await;
             sqlx::query("CREATE TABLE titles (id TEXT PRIMARY KEY NOT NULL, name TEXT NOT NULL, facet TEXT NOT NULL)").execute(&pool).await.unwrap();
             sqlx::query("CREATE TABLE quality_profiles (id TEXT PRIMARY KEY NOT NULL, name TEXT NOT NULL)").execute(&pool).await.unwrap();
             let store = ImportStore::new(StoreDatastore::sqlite(pool.clone(), Default::default()));
@@ -1569,13 +1643,7 @@ mod tests {
                 .execute(&pool)
                 .await
                 .unwrap();
-            sqlx::raw_sql(SQLITE).execute(&pool).await.unwrap();
-            sqlx::raw_sql(SQLITE_READER_CHOICE).execute(&pool).await.unwrap();
-            sqlx::raw_sql(SQLITE_HASHES).execute(&pool).await.unwrap();
-            sqlx::raw_sql(SQLITE_DISC_EJECT).execute(&pool).await.unwrap();
-            sqlx::raw_sql(SQLITE_READER_PROGRESS).execute(&pool).await.unwrap();
-            sqlx::raw_sql(SQLITE_PROFILE).execute(&pool).await.unwrap();
-            sqlx::raw_sql(sqlx::AssertSqlSafe(disc_titles_table(SQLITE_DISC_TITLES))).execute(&pool).await.unwrap();
+            create_sqlite(&pool).await;
             sqlx::query("CREATE TABLE titles (id TEXT PRIMARY KEY NOT NULL, name TEXT NOT NULL, facet TEXT NOT NULL)").execute(&pool).await.unwrap();
             sqlx::query("CREATE TABLE quality_profiles (id TEXT PRIMARY KEY NOT NULL, name TEXT NOT NULL)").execute(&pool).await.unwrap();
             let store = ImportStore::new(StoreDatastore::sqlite(pool.clone(), Default::default()));
@@ -1795,13 +1863,7 @@ mod tests {
                 .execute(&pool)
                 .await
                 .unwrap();
-            sqlx::raw_sql(SQLITE).execute(&pool).await.unwrap();
-            sqlx::raw_sql(SQLITE_READER_CHOICE).execute(&pool).await.unwrap();
-            sqlx::raw_sql(SQLITE_HASHES).execute(&pool).await.unwrap();
-            sqlx::raw_sql(SQLITE_DISC_EJECT).execute(&pool).await.unwrap();
-            sqlx::raw_sql(SQLITE_READER_PROGRESS).execute(&pool).await.unwrap();
-            sqlx::raw_sql(SQLITE_PROFILE).execute(&pool).await.unwrap();
-            sqlx::raw_sql(sqlx::AssertSqlSafe(disc_titles_table(SQLITE_DISC_TITLES))).execute(&pool).await.unwrap();
+            create_sqlite(&pool).await;
             sqlx::query("CREATE TABLE titles (id TEXT PRIMARY KEY NOT NULL, name TEXT NOT NULL, facet TEXT NOT NULL)").execute(&pool).await.unwrap();
             sqlx::query("CREATE TABLE quality_profiles (id TEXT PRIMARY KEY NOT NULL, name TEXT NOT NULL)").execute(&pool).await.unwrap();
             let store = ImportStore::new(StoreDatastore::sqlite(pool.clone(), Default::default()));

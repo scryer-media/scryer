@@ -208,6 +208,7 @@ impl AppUseCase {
         }
         self.announce_optical_import(&row.id).await;
         self.queue_optical_titles_if_ready(&row.id).await;
+        self.eject_disc_once_settled(&row);
         self.optical_import(actor, id).await
     }
 
@@ -248,6 +249,7 @@ impl AppUseCase {
         self.refresh_import_record_queue_snapshot(&import_id).await;
         self.announce_optical_import(&row.id).await;
         self.queue_optical_titles_if_ready(&row.id).await;
+        self.eject_disc_once_settled(&row);
         self.optical_import(actor, id).await
     }
 
@@ -290,6 +292,7 @@ impl AppUseCase {
         self.refresh_import_record_queue_snapshot(&import_id).await;
         self.announce_optical_import(&row.id).await;
         self.queue_optical_titles_if_ready(&row.id).await;
+        self.eject_disc_once_settled(&row);
         self.optical_import(actor, id).await
     }
 

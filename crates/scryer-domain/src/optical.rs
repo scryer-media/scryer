@@ -60,9 +60,11 @@ optical_codes!(OpticalDiscEject {
 /// Whether an import still needs its disc in the drive.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum OpticalDiscRelease {
-    /// The import may still read the disc.
+    /// The import may still read the disc: its read has not ended, or left
+    /// files unreadable that no one has accepted yet.
     Needed,
-    /// The read ended with every file: the disc can be removed.
+    /// The read ended and nothing more of the disc is needed: it can be
+    /// removed.
     Removable,
     /// The read ended and the disc was ejected.
     Ejected,
@@ -145,6 +147,10 @@ pub struct OpticalImport {
     pub disc_eject: Option<OpticalDiscEject>,
     /// Why ejecting failed, as an `OPTICAL_*` code.
     pub disc_eject_code: Option<String>,
+    /// The read left files it could not read whole, and a title that may
+    /// play one waits for the operator: to be chosen, or to accept the read
+    /// for it. Read with the import; not stored on it.
+    pub unreadable_pending: bool,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
     /// The library title's name and facet, read with the import when it
@@ -165,10 +171,12 @@ pub struct OpticalReaderTried {
 }
 
 impl OpticalImport {
-    /// Whether the import still needs its disc: only a read that ended with
-    /// every file lets it go.
+    /// Whether the import still needs its disc: a read that ended with
+    /// every file lets it go, once no title waits for the operator to accept
+    /// what could not be read or to read the disc again.
     pub fn disc_release(&self) -> OpticalDiscRelease {
         match self.read_phase {
+            OpticalReadPhase::Ready if self.unreadable_pending => OpticalDiscRelease::Needed,
             OpticalReadPhase::Ready => match self.disc_eject {
                 None => OpticalDiscRelease::Removable,
                 Some(OpticalDiscEject::Ejected) => OpticalDiscRelease::Ejected,
@@ -223,6 +231,7 @@ impl OpticalImport {
             attention_facts_json: None,
             disc_eject: None,
             disc_eject_code: None,
+            unreadable_pending: false,
             created_at: now,
             updated_at: now,
             title_name: None,

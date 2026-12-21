@@ -34,6 +34,56 @@ use crate::optical::{folder, refusal as optical_refusal};
 /// read runs, besides at every change of its phase.
 const RECEIVED_EVERY: StdDuration = StdDuration::from_secs(60);
 
+/// How long the dispatcher waits, once it stops, for the disc reads' own
+/// tasks to end.
+const TASKS_STOP: StdDuration = StdDuration::from_secs(10);
+
+impl TranscodeQueue {
+    /// Run `work` beside the queue as one of its own tasks: it is dropped
+    /// at its next wait when the dispatcher stops. Its waits must each be
+    /// safe to drop.
+    pub(crate) fn spawn_optical(&self, work: impl Future<Output = ()> + Send + 'static) {
+        let stop = self.optical_stop.clone();
+        self.optical_tasks.spawn(async move {
+            tokio::select! {
+                biased;
+                () = stop.cancelled() => {}
+                () = work => {}
+            }
+        });
+    }
+
+    /// Run `work` as one of the queue's own tasks without dropping it when
+    /// the dispatcher stops: it watches the token it is given and ends by
+    /// itself, writing what it must first.
+    pub(crate) fn spawn_optical_until<F>(&self, work: impl FnOnce(CancellationToken) -> F)
+    where
+        F: Future<Output = ()> + Send + 'static,
+    {
+        self.optical_tasks.spawn(work(self.optical_stop.clone()));
+    }
+
+    /// Wait until every task of the disc reads started so far has ended.
+    #[cfg(test)]
+    pub(crate) async fn optical_tasks_ended(&self) {
+        self.optical_tasks.close();
+        self.optical_tasks.wait().await;
+        self.optical_tasks.reopen();
+    }
+
+    /// End the disc reads' own tasks, and wait for them.
+    pub(super) async fn stop_optical_tasks(&self) {
+        self.optical_stop.cancel();
+        self.optical_tasks.close();
+        if tokio::time::timeout(TASKS_STOP, self.optical_tasks.wait())
+            .await
+            .is_err()
+        {
+            warn!("the disc reads' tasks did not end in time");
+        }
+    }
+}
+
 /// A running read's progress as the queue holds it between writes.
 #[derive(Debug, Default)]
 pub(super) struct OpticalReadNoted {
@@ -804,15 +854,23 @@ impl AppUseCase {
         {
             let (app, id) = (self.clone(), id.to_string());
             let (menu_app, menu_id) = (app.clone(), id.clone());
-            let (eject_app, eject_id) = (app.clone(), id.clone());
             let read = job.optical.clone();
-            tokio::spawn(async move { app.queue_optical_titles_if_ready(&id).await });
-            tokio::spawn(async move { menu_app.draw_optical_menu_after_read(&menu_id).await });
-            if let Some(read) = read {
-                tokio::spawn(
-                    async move { eject_app.eject_disc_after_read(&eject_id, &read).await },
-                );
-            }
+            self.transcode_queue().spawn_optical(async move {
+                menu_app.draw_optical_menu_after_read(&menu_id).await;
+            });
+            self.transcode_queue()
+                .spawn_optical_until(|stop| async move {
+                    // The titles are checked against what the read could not
+                    // read first: a disc a held title needs again stays in.
+                    tokio::select! {
+                        biased;
+                        () = stop.cancelled() => {}
+                        () = app.queue_optical_titles_if_ready(&id) => {}
+                    }
+                    if let Some(read) = read {
+                        app.eject_disc_after_read(&id, &read, &stop).await;
+                    }
+                });
         }
     }
 

@@ -8339,6 +8339,17 @@ async fn queue_disc_read_of(
     reports: Vec<scryer_transcode_link::checkin::Reader>,
     fingerprint: String,
 ) -> String {
+    queue_disc_read_into(f, readers, reports, fingerprint, "optical-1").await
+}
+
+/// [`queue_disc_read_of`] for the optical import `import`.
+async fn queue_disc_read_into(
+    f: &Fixture,
+    readers: Vec<scryer_domain::OpticalReaderKind>,
+    reports: Vec<scryer_transcode_link::checkin::Reader>,
+    fingerprint: String,
+    import: &str,
+) -> String {
     use scryer_transcode_link::checkin::{Drive, DriveState, OPTICAL_CONTRACT, Optical};
     let worker = f.worker("Drive", software_worker()).await;
     f.link
@@ -8365,7 +8376,7 @@ async fn queue_disc_read_of(
     let job = TranscodeJob {
         id: "read-job".into(),
         subject: crate::transcoding::jobs::TranscodeSubject::OpticalDisc {
-            optical_import_id: "optical-1".into(),
+            optical_import_id: import.into(),
         },
         title_id: "title-1".into(),
         facet: Some(scryer_domain::MediaFacet::Movie),
@@ -8408,7 +8419,7 @@ async fn queue_disc_read_of(
         finished_at: None,
         original: None,
         started_by: crate::JobTriggerSource::Manual,
-        started_by_ref_id: Some("optical-1".into()),
+        started_by_ref_id: Some(import.into()),
         placement_settle: false,
     };
     f.app.queue_optical_read_job(job).await.expect("queued");
@@ -10313,19 +10324,12 @@ async fn a_disc_swapped_during_a_read_places_nothing_and_another_disc_is_never_r
     );
 }
 
-/// A fixture whose read of `read-job` ran once at the drive's generation 4,
-/// with eject after read set to `eject`, and its import store.
-async fn read_once_for_eject(eject: bool) -> (Fixture, Arc<TrackingImportRepo>, String) {
-    let mut f = fixture();
-    let imports = Arc::new(TrackingImportRepo::default());
-    f.app = f
-        .app
-        .with_test_overrides(|services| services.with_imports(imports.clone()));
+/// Keep optical settings with eject after read set to `eject`.
+async fn set_eject_after_read(f: &mut Fixture, eject: bool) {
     f.app.services.config.settings = Arc::new(StoredSettingsRepo::default());
-    let admin = f.admin.clone();
     f.app
         .update_optical_settings(
-            &admin,
+            &f.admin,
             crate::optical::settings::OpticalSettings {
                 enabled: true,
                 eject_after_read: eject,
@@ -10334,6 +10338,32 @@ async fn read_once_for_eject(eject: bool) -> (Fixture, Arc<TrackingImportRepo>, 
         )
         .await
         .expect("settings kept");
+}
+
+/// A fixture whose read of `read-job` ran once at the drive's generation 4,
+/// with eject after read set to `eject`, and its import store.
+async fn read_once_for_eject(eject: bool) -> (Fixture, Arc<TrackingImportRepo>, String) {
+    let mut f = fixture();
+    let imports = Arc::new(TrackingImportRepo::default());
+    f.app = f
+        .app
+        .with_test_overrides(|services| services.with_imports(imports.clone()));
+    set_eject_after_read(&mut f, eject).await;
+    imports
+        .optical_rows
+        .lock()
+        .await
+        .push(scryer_domain::OpticalImport {
+            read_phase: scryer_domain::OpticalReadPhase::Ready,
+            read_job_id: Some("read-of-the-row".into()),
+            ..scryer_domain::OpticalImport::navigating(
+                "optical-1".into(),
+                f.admin.id.clone(),
+                "worker".into(),
+                "drive-1".into(),
+                Utc::now() + chrono::Duration::days(1),
+            )
+        });
     let worker =
         queue_disc_read_with(&f, vec![scryer_domain::OpticalReaderKind::FreeMkv], vec![]).await;
     f.pass().await;
@@ -10344,7 +10374,13 @@ async fn read_once_for_eject(eject: bool) -> (Fixture, Arc<TrackingImportRepo>, 
 async fn eject_read_job(f: &Fixture) {
     let read = f.job("read-job").await.optical.expect("a read");
     assert_eq!(read.read_generation, Some(4));
-    f.app.eject_disc_after_read("optical-1", &read).await;
+    f.app
+        .eject_disc_after_read(
+            "optical-1",
+            &read,
+            &tokio_util::sync::CancellationToken::new(),
+        )
+        .await;
 }
 
 /// With eject after read on, the disc the read's files came from is
@@ -10493,4 +10529,219 @@ async fn a_read_with_reader_progress_and_no_received_bytes_reports_that_progress
         changes.last().and_then(|change| change.reader_progress),
         None
     );
+}
+
+/// A confirmed import whose read runs as `read-job` with eject after read
+/// on, for [`end_seeded_read`].
+#[cfg(feature = "runtime-media-analysis")]
+struct RunningRead {
+    f: Fixture,
+    imports: Arc<TrackingImportRepo>,
+    scratch: tempfile::TempDir,
+    worker: String,
+}
+
+#[cfg(feature = "runtime-media-analysis")]
+const RUNNING_READ: &str = "7d2f4b5a-9e60-4c1d-84f8-3bafe52c6d94";
+
+#[cfg(feature = "runtime-media-analysis")]
+async fn running_read(reader: scryer_domain::OpticalReaderKind) -> RunningRead {
+    use scryer_domain::OpticalReadPhase;
+    let mut f = fixture();
+    let scratch = tempfile::tempdir().expect("scratch");
+    f.app.services.config.transcode_scratch = Some(scratch.path().to_path_buf());
+    let imports = Arc::new(TrackingImportRepo::default());
+    f.app = f
+        .app
+        .with_test_overrides(|services| services.with_imports(imports.clone()));
+    set_eject_after_read(&mut f, true).await;
+    seed_read_disc(
+        &f,
+        &imports,
+        scratch.path(),
+        RUNNING_READ,
+        reader,
+        &["00001", "00002"],
+    )
+    .await;
+    {
+        let mut rows = imports.optical_rows.lock().await;
+        let row = rows.last_mut().expect("the import");
+        row.read_phase = OpticalReadPhase::Queued;
+        row.read_job_id = Some("read-job".into());
+        row.reader_kind = None;
+    }
+    let worker =
+        queue_disc_read_into(&f, vec![reader], vec![], "ab".repeat(32), RUNNING_READ).await;
+    f.pass().await;
+    assert_eq!(disc_read_runs(&f, &worker), [(1, 4)]);
+    RunningRead {
+        f,
+        imports,
+        scratch,
+        worker,
+    }
+}
+
+#[cfg(feature = "runtime-media-analysis")]
+impl RunningRead {
+    /// Accept the read's one file, unless the disc delivered none.
+    async fn accept_file(&self) {
+        let from = self.scratch.path().join("r1-00800.m2ts");
+        std::fs::write(&from, vec![7u8; 6144]).expect("the piece");
+        assert!(
+            self.f
+                .app
+                .record_transcode_piece(
+                    &self.worker,
+                    "read-job",
+                    TranscodePiece {
+                        run: 1,
+                        segment: Some(0),
+                        path: from.to_string_lossy().into_owned(),
+                        size: 6144,
+                        crc: None,
+                        item: Some(0),
+                    },
+                )
+                .await
+                .expect("recorded")
+        );
+    }
+
+    /// End the read's run with `reason` and `report`, and wait for what its
+    /// end started.
+    async fn end(
+        &self,
+        outcome: TranscodePassOutcome,
+        code: &str,
+        reason: Option<crate::optical::refusal::PassReason>,
+        report: scryer_domain::OpticalReadReport,
+    ) {
+        self.f
+            .app
+            .optical_read_pass_ended(
+                &self.worker,
+                "read-job",
+                1,
+                pass_end(outcome, code),
+                reason,
+                &report,
+            )
+            .await
+            .expect("answered");
+        self.settled().await;
+    }
+
+    async fn settled(&self) {
+        tokio::time::timeout(
+            Duration::from_secs(60),
+            self.f.app.transcode_queue().optical_tasks_ended(),
+        )
+        .await
+        .expect("the read's tasks ended");
+    }
+
+    async fn release(&self) -> scryer_domain::OpticalDiscRelease {
+        use crate::ImportRepository;
+        self.imports
+            .optical_import_summary(RUNNING_READ)
+            .await
+            .expect("read")
+            .expect("the import")
+            .disc_release()
+    }
+
+    fn ejected(&self) -> usize {
+        self.f.link.ejects.lock().unwrap().len()
+    }
+}
+
+/// A read's end alone ejects its disc: one that delivered every file whole
+/// does, one that failed or waits for its disc does not.
+#[cfg(feature = "runtime-media-analysis")]
+#[tokio::test]
+async fn only_a_read_that_ended_whole_ejects_its_disc_at_its_end() {
+    use crate::optical::refusal::PassReason;
+    use scryer_domain::{OpticalDiscRelease, OpticalReadReport, OpticalReaderKind};
+    let whole = running_read(OpticalReaderKind::FreeMkv).await;
+    whole.accept_file().await;
+    let report = OpticalReadReport {
+        reader: Some(OpticalReaderKind::FreeMkv),
+        ..Default::default()
+    };
+    whole
+        .end(
+            TranscodePassOutcome::Done,
+            "PASS_DONE",
+            None,
+            report.clone(),
+        )
+        .await;
+    assert_eq!(whole.ejected(), 1);
+    assert_eq!(whole.release().await, OpticalDiscRelease::Ejected);
+
+    for (code, reason) in [
+        ("PASS_FAILED", PassReason::ReadIncomplete),
+        ("PASS_DISC_REMOVED", PassReason::DiscRemoved),
+    ] {
+        let other = running_read(OpticalReaderKind::FreeMkv).await;
+        other.accept_file().await;
+        other
+            .end(
+                TranscodePassOutcome::Failed,
+                code,
+                Some(reason),
+                report.clone(),
+            )
+            .await;
+        assert_eq!(other.ejected(), 0, "{code}");
+        assert_eq!(other.release().await, OpticalDiscRelease::Needed, "{code}");
+    }
+}
+
+/// A disc some titles still need stays in the drive and is said to be
+/// needed: while a title is held for a file the read could not read whole.
+/// Once every such title's read is accepted it is ejected.
+#[cfg(feature = "runtime-media-analysis")]
+#[tokio::test]
+async fn a_disc_with_titles_held_for_unreadable_files_is_ejected_only_once_they_are_accepted() {
+    use crate::optical::refusal::PassReason;
+    use scryer_domain::{
+        OpticalDiscRelease, OpticalReadReport, OpticalReaderKind, OpticalUnreadableFile,
+    };
+    for reader in [OpticalReaderKind::FreeMkv, OpticalReaderKind::MakeMkv] {
+        let read = running_read(reader).await;
+        read.accept_file().await;
+        read.end(
+            TranscodePassOutcome::Failed,
+            "PASS_DISC_UNREADABLE",
+            Some(PassReason::DiscUnreadable),
+            OpticalReadReport {
+                reader: Some(reader),
+                unreadable: vec![OpticalUnreadableFile {
+                    path: "BDMV/STREAM/00001.m2ts".into(),
+                    bytes: Some(4096),
+                }],
+                ..Default::default()
+            },
+        )
+        .await;
+        assert_eq!(read.ejected(), 0, "{reader:?}");
+        assert_eq!(read.release().await, OpticalDiscRelease::Needed);
+
+        for (title, ejected, release) in [
+            ("00001", 0, OpticalDiscRelease::Needed),
+            ("00002", 1, OpticalDiscRelease::Ejected),
+        ] {
+            read.f
+                .app
+                .accept_optical_read(&read.f.admin, RUNNING_READ, Some(title))
+                .await
+                .expect("the owner accepts the read");
+            read.settled().await;
+            assert_eq!(read.ejected(), ejected, "{reader:?} {title}");
+            assert_eq!(read.release().await, release, "{reader:?} {title}");
+        }
+    }
 }

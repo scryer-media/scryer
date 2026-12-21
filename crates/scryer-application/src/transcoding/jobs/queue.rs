@@ -253,6 +253,12 @@ pub struct TranscodeQueue {
     /// Counts the drive reports from those workers, so a pass decides again
     /// after one even when nothing else changed.
     disc_reports: std::sync::atomic::AtomicU64,
+    /// The work beside the queue's lock that a disc read's end or its
+    /// returned disc starts. The dispatcher ends it before it returns.
+    optical_tasks: tokio_util::task::TaskTracker,
+    /// Cancelled when the dispatcher stops: what [`Self::optical_tasks`]
+    /// waits for ends then.
+    optical_stop: CancellationToken,
     /// Each user's comparison of a profile's encode with its source.
     pub(crate) compares: crate::transcoding::compare::Comparisons,
     /// Each user's test of Expert arguments that has not ended.
@@ -3773,6 +3779,7 @@ impl AppUseCase {
             warn!(error = %error, "could not start the SSH hosts' transcode workers");
         }
         self.run_transcode_dispatch_loop(stop).await;
+        self.transcode_queue().stop_optical_tasks().await;
         watch.abort();
         self.stop_started_workers().await;
     }
