@@ -264,6 +264,44 @@ impl AppUseCase {
         }
     }
 
+    /// At start-up, remove the scratch folders of optical imports that have
+    /// ended. An import's row is closed before its folder is removed, so a
+    /// stop between the two, or a removal that failed, leaves a folder no
+    /// import uses again. Only a folder named by an id whose import has
+    /// ended is removed, as [`Self::remove_optical_folder`] removes it; a
+    /// name that is not an id, an open import's folder and an id no import
+    /// has are left. One listing and one read per 500 folders.
+    pub(crate) async fn remove_ended_optical_folders(&self) {
+        let Some(scratch) = self.transcode_scratch().map(Path::to_path_buf) else {
+            return;
+        };
+        let Ok(ids) =
+            tokio::task::spawn_blocking(move || folder::import_folder_ids_blocking(&scratch)).await
+        else {
+            return;
+        };
+        if ids.is_empty() {
+            return;
+        }
+        let ended = match self
+            .services
+            .workflow
+            .imports
+            .ended_optical_imports_among(&ids)
+            .await
+        {
+            Ok(ended) => ended,
+            Err(error) => {
+                warn!(error = %error, "could not read which optical imports with a scratch folder have ended");
+                return;
+            }
+        };
+        for id in ended {
+            debug!(optical_import_id = %id, "removing the scratch folder an ended optical import left");
+            self.remove_optical_folder(&id).await;
+        }
+    }
+
     /// Remove an optical import's own scratch folder, naming it. Previews
     /// of the import still open end first, with `OPTICAL_IMPORT_ENDED`
     /// unless the caller ended them with its own reason. Called once the
@@ -290,5 +328,72 @@ impl AppUseCase {
             warn!(optical_import_id = %id, reason, "could not remove an optical import's scratch folder");
         }
         self.forget_optical_previews(id).await;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::optical::folder;
+    use crate::optical::test_harness::{Harness, IMPORT_ID};
+    use scryer_domain::{OpticalImportState, OpticalReadPhase};
+
+    /// The folder names a sweep may meet, beside the ended import's own.
+    const OPEN_OR_UNKNOWN: &str = "5c1d7f3e-2a4b-4c6d-8e9f-0a1b2c3d4e5f";
+    const UPPER_CASE: &str = "7E2A9C14-3B5D-4F60-8A71-92C3D4E5F607";
+
+    fn fill(folder: &std::path::Path) {
+        std::fs::create_dir_all(folder.join("tree/BDMV/STREAM")).unwrap();
+        std::fs::write(folder.join("tree/BDMV/STREAM/00001.m2ts"), b"synthetic").unwrap();
+    }
+
+    #[test]
+    fn import_folders_are_listed_by_the_ids_scryer_writes_only() {
+        let scratch = tempfile::tempdir().unwrap();
+        assert!(folder::import_folder_ids_blocking(scratch.path()).is_empty());
+        let optical = folder::optical_root(scratch.path());
+        for name in [IMPORT_ID, OPEN_OR_UNKNOWN, UPPER_CASE, "not-an-id"] {
+            std::fs::create_dir_all(optical.join(name)).unwrap();
+        }
+        assert_eq!(
+            folder::import_folder_ids_blocking(scratch.path()),
+            vec![IMPORT_ID.to_owned(), OPEN_OR_UNKNOWN.to_owned()]
+        );
+    }
+
+    /// A folder left by an import that ended goes at start-up; the folder
+    /// of an import that is open, an id no import has, names Scryer does not
+    /// write and everything beside `optical` stay.
+    #[tokio::test]
+    async fn the_folder_an_ended_import_left_is_removed_and_its_neighbours_stay() {
+        let harness = Harness::new(OpticalReadPhase::Ready);
+        let ended = harness.import_folder();
+        fill(&ended);
+        let optical = folder::optical_root(harness.scratch());
+        for name in [OPEN_OR_UNKNOWN, UPPER_CASE, "not-an-id"] {
+            fill(&optical.join(name));
+        }
+        std::fs::write(optical.join("keep.txt"), b"synthetic").unwrap();
+        let job = harness.scratch().join("job-1");
+        std::fs::create_dir(&job).unwrap();
+        std::fs::write(job.join("title.mkv"), b"synthetic").unwrap();
+
+        // Open: nothing goes.
+        harness.app.remove_ended_optical_folders().await;
+        assert!(ended.join("tree/BDMV/STREAM/00001.m2ts").exists());
+
+        harness.imports.row.lock().unwrap().as_mut().unwrap().state = OpticalImportState::Completed;
+        harness.app.remove_ended_optical_folders().await;
+        assert!(!ended.exists());
+        for name in [OPEN_OR_UNKNOWN, UPPER_CASE, "not-an-id"] {
+            assert!(
+                optical
+                    .join(name)
+                    .join("tree/BDMV/STREAM/00001.m2ts")
+                    .exists(),
+                "{name}"
+            );
+        }
+        assert!(optical.join("keep.txt").exists());
+        assert!(job.join("title.mkv").exists());
     }
 }

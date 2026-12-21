@@ -284,6 +284,10 @@ impl ImportRepository for ImportStore {
         optical_import::ready(&self.datastore).await
     }
 
+    async fn ended_optical_imports_among(&self, ids: &[String]) -> AppResult<Vec<String>> {
+        optical_import::ended_among(&self.datastore, ids).await
+    }
+
     async fn disc_import_titles(
         &self,
         import_id: &str,

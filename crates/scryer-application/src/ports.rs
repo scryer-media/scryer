@@ -10757,6 +10757,15 @@ pub trait ImportRepository: Send + Sync {
         ))
     }
 
+    /// Of the optical import ids `ids`, those whose import has ended
+    /// (completed, cancelled, expired or failed). An id no import has is not
+    /// among them.
+    async fn ended_optical_imports_among(&self, _ids: &[String]) -> AppResult<Vec<String>> {
+        Err(AppError::Repository(
+            "optical inspections are unavailable".into(),
+        ))
+    }
+
     async fn set_archive_processing_pending(
         &self,
         _import_id: &str,

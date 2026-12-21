@@ -438,6 +438,28 @@ pub(super) async fn ready(db: &StoreDatastore) -> AppResult<Vec<(String, Option<
     Ok(ready)
 }
 
+/// The most folder ids one statement asks about; a longer list is asked in
+/// chunks of this many.
+const ENDED_AMONG_CHUNK: usize = 500;
+
+/// Of `ids`, those whose import has ended, sorted: each read by its primary
+/// key. An id no row has is not among them.
+pub(super) async fn ended_among(db: &StoreDatastore, ids: &[String]) -> AppResult<Vec<String>> {
+    let mut ended = Vec::new();
+    for chunk in ids.chunks(ENDED_AMONG_CHUNK) {
+        let marks = vec!["{}"; chunk.len()].join(", ");
+        let sql = format!(
+            "SELECT o.id FROM optical_imports o WHERE o.id IN ({marks}) AND {ENDED_STATES}"
+        );
+        let args: Vec<SqlArg> = chunk.iter().cloned().map(SqlArg::Text).collect();
+        for row in SqlRuntime::fetch_all(db.read_exec(), &sql, &args).await? {
+            ended.push(row.text("id")?);
+        }
+    }
+    ended.sort();
+    Ok(ended)
+}
+
 pub(super) async fn busy(db: &StoreDatastore, worker: &str, drive: &str) -> AppResult<bool> {
     Ok(SqlRuntime::fetch_optional(
         db.read_exec(),
@@ -1496,8 +1518,15 @@ mod tests {
                     .unwrap(),
                 Some(("b".into(), "operator".into(), OpticalReadPhase::Queued))
             );
+            let asked = ["a".to_owned(), "b".to_owned(), "none".to_owned()];
+            assert!(store.ended_optical_imports_among(&asked).await.unwrap().is_empty());
             assert!(store.cancel_optical_import("b", base).await.unwrap());
             assert!(!store.cancel_optical_import("b", base).await.unwrap());
+            // Only the ended import: an open one and an id no row has stay out.
+            assert_eq!(
+                store.ended_optical_imports_among(&asked).await.unwrap(),
+                ["b".to_owned()]
+            );
             let cancelled = store.optical_import("b").await.unwrap().unwrap();
             assert_eq!(
                 (cancelled.state, cancelled.reserved_bytes),

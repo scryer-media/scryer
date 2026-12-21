@@ -316,6 +316,33 @@ pub fn tree_holds_streams_blocking(scratch: &Path, id: &str) -> Result<bool, &'s
     Ok(true)
 }
 
+/// The most import folders [`import_folder_ids_blocking`] names.
+pub const MAX_LISTED_IMPORT_FOLDERS: usize = 10_000;
+
+/// The ids of the import folders in `<scratch>/optical`, sorted: the names
+/// written as Scryer writes an id (a UUID, hyphenated, lower case). Any
+/// other name is left out, and nothing is read but the one listing: no
+/// entry's kind is probed. At most [`MAX_LISTED_IMPORT_FOLDERS`]. Empty
+/// when `optical` is missing, is a link or not a folder, or cannot be read.
+pub fn import_folder_ids_blocking(scratch: &Path) -> Vec<String> {
+    let mut ids = Vec::new();
+    let _ = Disk::process().visit_folder_unfollowed_blocking(&optical_root(scratch), |entry| {
+        if let Ok(entry) = entry
+            && let Some(name) = entry.name().to_str()
+            && Uuid::try_parse(name).is_ok_and(|id| id.to_string() == name)
+        {
+            ids.push(name.to_owned());
+        }
+        if ids.len() < MAX_LISTED_IMPORT_FOLDERS {
+            std::ops::ControlFlow::Continue(())
+        } else {
+            std::ops::ControlFlow::Break(())
+        }
+    });
+    ids.sort();
+    ids
+}
+
 /// Remove an import's folder and everything in it, naming that folder.
 /// A folder already gone is not a failure.
 pub fn remove_import_folder_blocking(scratch: &Path, id: &str) -> Result<Removal, &'static str> {

@@ -29,8 +29,13 @@ pub(crate) enum DiscImportPlacement {
 }
 
 /// Place the copied title `output` of the disc import `import_id` in the
-/// title `title_id`. The file is Scryer's own, in its scratch, and is moved
-/// into the library. The download keeps its sources unless `original` lets
+/// title `title_id`. The file is Scryer's own, in the transcode job's scratch
+/// folder. A movie's file goes in as a move: linked or copied into the
+/// library, then removed from scratch by the import. A read disc's
+/// series title goes in by the library's import mode, so its file can stay
+/// in scratch after it is placed. Whatever is left of it there, the
+/// transcode job removes once it records the title placed, or once it ends
+/// without placing it. The download keeps its sources unless `original` lets
 /// them go once the title is placed.
 #[allow(clippy::too_many_arguments)]
 pub(crate) async fn complete_disc_import(
