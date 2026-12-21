@@ -27604,8 +27604,8 @@ enum OpticalDriveState {
 }
 
 """
-One episode TheDiscDB suggests for a disc title. A suggestion only:
-nothing is linked until the operator links it.
+The series episode TheDiscDB's record places on a disc title. A
+suggestion only: nothing is linked until the operator links it.
 """
 type OpticalEpisodeSuggestion {
 	"""
@@ -27613,13 +27613,9 @@ type OpticalEpisodeSuggestion {
 	"""
 	titleId: String!
 	"""
-	The season number TheDiscDB gives.
+	The series episode suggested for it.
 	"""
-	seasonNumber: Int!
-	"""
-	The episode number within that season TheDiscDB gives.
-	"""
-	episodeNumber: Int!
+	episodeId: ID!
 }
 
 """

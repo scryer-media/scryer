@@ -218,6 +218,9 @@ pub(crate) struct EpisodeSuggestion {
     pub(crate) title_id: String,
     pub(crate) season: u32,
     pub(crate) episode: u32,
+    /// The record's name for the episode; `None` when it gives none, or
+    /// gives the disc title two different names.
+    pub(crate) name: Option<String>,
 }
 
 /// The episodes `record` suggests for the titles of `disc`, in disc title
@@ -239,8 +242,10 @@ pub(crate) fn episode_suggestions(
     if record.media_kind != DiscDbMediaKind::Series || !record_is_for(record, tmdb_id, imdb_id) {
         return None;
     }
-    // Disc title id -> its episode, or `None` once two disagree.
-    let mut by_title: HashMap<&str, Option<(u32, u32)>> = HashMap::new();
+    // Disc title id -> its episode and the record's name for it, or `None`
+    // once two episodes disagree. Two different names leave no name.
+    type Numbered<'a> = Option<((u32, u32), Option<&'a str>)>;
+    let mut by_title: HashMap<&str, Numbered<'_>> = HashMap::new();
     for title in &record.titles {
         if title.item_kind != Some(DiscDbItemKind::Episode) {
             continue;
@@ -251,18 +256,26 @@ pub(crate) fn episode_suggestions(
         let Some(found) = disc_title_of(disc, title) else {
             continue;
         };
+        let name = title
+            .name
+            .as_deref()
+            .map(str::trim)
+            .filter(|name| !name.is_empty());
         by_title
             .entry(found.id.as_str())
-            .and_modify(|known| {
-                if *known != Some((season, episode)) {
-                    *known = None;
+            .and_modify(|known| match known {
+                Some((pair, known_name)) if *pair == (season, episode) => {
+                    if *known_name != name {
+                        *known_name = None;
+                    }
                 }
+                _ => *known = None,
             })
-            .or_insert(Some((season, episode)));
+            .or_insert(Some(((season, episode), name)));
     }
     let mut seen: HashSet<(u32, u32)> = HashSet::new();
     let mut twice: HashSet<(u32, u32)> = HashSet::new();
-    for pair in by_title.values().flatten() {
+    for (pair, _) in by_title.values().flatten() {
         if !seen.insert(*pair) {
             twice.insert(*pair);
         }
@@ -271,11 +284,12 @@ pub(crate) fn episode_suggestions(
         disc.titles
             .iter()
             .filter_map(|title| {
-                let (season, episode) = (*by_title.get(title.id.as_str())?)?;
+                let ((season, episode), name) = (*by_title.get(title.id.as_str())?)?;
                 (!twice.contains(&(season, episode))).then(|| EpisodeSuggestion {
                     title_id: title.id.clone(),
                     season,
                     episode,
+                    name: name.map(str::to_owned),
                 })
             })
             .collect(),

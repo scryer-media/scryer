@@ -87,7 +87,6 @@ import {
 } from "@/lib/utils/optical-mapping";
 import type { TitleListing } from "@/lib/utils/optical-menu-assign";
 import {
-  type NumberedEpisode,
   type OpticalEpisodeSuggestion,
   type OpticalEpisodeSuggestionStatus,
   suggestedEpisodes,
@@ -330,10 +329,6 @@ export function OpticalImportDialog({
   const [readingAgain, setReadingAgain] = useState(false);
   const [choosingReader, setChoosingReader] = useState(false);
   const [episodes, setEpisodes] = useState<OpticalMappingEpisode[]>([]);
-  // The same episodes with their numbers, to match suggestions on.
-  const [numberedEpisodes, setNumberedEpisodes] = useState<NumberedEpisode[]>(
-    [],
-  );
   // TheDiscDB's answer for the disc, asked once each time the dialog opens
   // a series import; null until asked.
   const [suggestionAnswer, setSuggestionAnswer] = useState<{
@@ -479,7 +474,6 @@ export function OpticalImportDialog({
       setImportTitles([]);
       setStartRefusal(null);
       setEpisodes([]);
-      setNumberedEpisodes([]);
       setSuggestionAnswer(null);
       setAssignments(new Map());
       setPickedTitle(null);
@@ -733,7 +727,6 @@ export function OpticalImportDialog({
   useEffect(() => {
     if (!episodesFor) {
       setEpisodes([]);
-      setNumberedEpisodes([]);
       return;
     }
     let current = true;
@@ -755,13 +748,6 @@ export function OpticalImportDialog({
         }
         const all = (data?.title?.collections ?? []).flatMap(
           (collection) => collection.episodes ?? [],
-        );
-        setNumberedEpisodes(
-          all.map(({ id, seasonNumber, episodeNumber }) => ({
-            id,
-            seasonNumber,
-            episodeNumber,
-          })),
         );
         setEpisodes(
           [...groupEpisodesBySeason(all)].flatMap(([season, group]) =>
@@ -819,10 +805,10 @@ export function OpticalImportDialog({
       status: suggestionAnswer.status,
       byTitle: suggestedEpisodes(
         suggestionAnswer.suggestions,
-        numberedEpisodes,
+        new Set(episodes.map((episode) => episode.id)),
       ),
     };
-  }, [suggestionAnswer, suggestionsFor, numberedEpisodes]);
+  }, [suggestionAnswer, suggestionsFor, episodes]);
 
   // A confirmed series selection shows again as its assignments.
   const confirmedKey = importTitles

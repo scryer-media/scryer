@@ -7739,6 +7739,10 @@ const sr: LocaleDictionary = {
     "Извор је HDR, али његова анализа не каже да ли је PQ или HLG, па не може да се конвертује у SDR.",
   "transcoding.job.reason.dolbyVisionNeedsMasteringDisplay":
     "x265 уписује Dolby Vision ове датотеке само са HDR10 мастеринг екраном, а извор га нема. Оригинал је задржан. За овај наслов изаберите профил транскодирања који задржава HDR и одбацује Dolby Vision, или профил који кодира AV1.",
+  "transcoding.job.reason.inputSeekFailed":
+    "ffmpeg није могао да у извору пређе на почетну тачку, па би излаз почео у погрешно време.",
+  "transcoding.job.reason.inputSeekLandedLate":
+    "Скок ffmpeg-а у извору је двапут завршио после траженог времена, па кадрови не би били они који су тражени.",
   "transcoding.job.reason.guardDolbyVision":
     "Кодер не може да упише Dolby Vision: уписују га само SVT-AV1, libaom и x265, у 10 бита.",
   "transcoding.job.phase.encoding": "Кодирање",

@@ -163,6 +163,18 @@ impl crate::ImportRepository for OneImport {
         row.state = scryer_domain::OpticalImportState::Cancelled;
         Ok(true)
     }
+    async fn ended_optical_imports_among(&self, ids: &[String]) -> AppResult<Vec<String>> {
+        Ok(self
+            .row
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|row| {
+                row.state != scryer_domain::OpticalImportState::Open && ids.contains(&row.id)
+            })
+            .map(|row| row.id.clone())
+            .collect())
+    }
     async fn expire_optical_imports(
         &self,
         _: chrono::DateTime<chrono::Utc>,

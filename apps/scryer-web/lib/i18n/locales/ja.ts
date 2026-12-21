@@ -8025,6 +8025,10 @@ const ja: LocaleDictionary = {
     "ソースは HDR ですが、解析結果から PQ か HLG かがわからないため、SDR に変換できません。",
   "transcoding.job.reason.dolbyVisionNeedsMasteringDisplay":
     "x265 はこのファイルの Dolby Vision を HDR10 のマスタリングディスプレイ情報がある場合にのみ書き出せますが、ソースにはありません。元のファイルは残しました。このタイトルには、HDR を保持して Dolby Vision を破棄するトランスコードプロファイルか、AV1 にエンコードするものを選んでください。",
+  "transcoding.job.reason.inputSeekFailed":
+    "ffmpeg がソースの開始位置へシークできなかったため、出力が誤った時刻から始まるところでした。",
+  "transcoding.job.reason.inputSeekLandedLate":
+    "ffmpeg のソース内シークが 2 回とも指定時刻より後に着地したため、フレームが指定されたものになりませんでした。",
   "transcoding.job.reason.guardDolbyVision":
     "エンコーダーは Dolby Vision を書き出せません。書き出せるのは SVT-AV1、libaom、x265 のみで、10 ビットに限ります。",
   "transcoding.job.phase.encoding": "エンコード中",

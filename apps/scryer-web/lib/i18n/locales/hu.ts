@@ -7763,6 +7763,10 @@ const hu: LocaleDictionary = {
     "A forrás HDR, de az elemzése nem mondja meg, hogy PQ vagy HLG, ezért nem konvertálható SDR-re.",
   "transcoding.job.reason.dolbyVisionNeedsMasteringDisplay":
     "Az x265 csak HDR10 mastering kijelző adataival írja ennek a fájlnak a Dolby Visionjét, a forrásban pedig nincs ilyen. Az eredeti megmaradt. Válasszon ehhez a címhez olyan átkódolási profilt, amely megtartja a HDR-t és elhagyja a Dolby Visiont, vagy olyat, amely AV1-et kódol.",
+  "transcoding.job.reason.inputSeekFailed":
+    "Az ffmpeg nem tudott a forrásban a kezdőpontra ugrani, így a kimenet rossz időpontban kezdődött volna.",
+  "transcoding.job.reason.inputSeekLandedLate":
+    "Az ffmpeg ugrása a forrásban kétszer is a kért időpont után ért célba, így a képkockák nem a kértek lettek volna.",
   "transcoding.job.reason.guardDolbyVision":
     "A kódoló nem tud Dolby Visiont írni: csak az SVT-AV1, a libaom és az x265 írja, 10 biten.",
   "transcoding.job.phase.encoding": "Kódolás",

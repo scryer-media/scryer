@@ -182,6 +182,7 @@ fn resolve(
         parsed_title_variants: variants,
         reference_date,
         forced_alternate_numbering: false,
+        uncorroborated_is_ambiguous: false,
     })
 }
 
@@ -1793,6 +1794,7 @@ mod alternate_order {
             parsed_title_variants: &[ALT_SERIES_NAME.to_string()],
             reference_date: None,
             forced_alternate_numbering: forced,
+            uncorroborated_is_ambiguous: false,
         })
     }
 
@@ -1921,6 +1923,7 @@ mod alternate_order {
             parsed_title_variants: &[SERIES_NAME.to_string()],
             reference_date: None,
             forced_alternate_numbering: false,
+            uncorroborated_is_ambiguous: false,
         });
         let candidate = resolution.resolved().expect("resolved");
         assert_eq!(candidate.kind, NumberingCandidateKind::Community);
@@ -2042,6 +2045,7 @@ fn anchored_index(
         parsed_title_variants: variants,
         reference_date: None,
         forced_alternate_numbering: false,
+        uncorroborated_is_ambiguous: false,
     })
     .map(|season| season.index)
 }
@@ -2320,6 +2324,7 @@ fn a_season_token_matching_the_named_cours_tvdb_season_keeps_the_anchor() {
         parsed_title_variants: &variants,
         reference_date: None,
         forced_alternate_numbering: false,
+        uncorroborated_is_ambiguous: false,
     };
 
     let anchored = title_anchored_candidates(&input);
@@ -2344,6 +2349,7 @@ fn a_season_token_matching_the_named_cours_tvdb_season_keeps_the_anchor() {
         parsed_title_variants: &["Lantern Verge Mein Star".to_string()],
         reference_date: None,
         forced_alternate_numbering: false,
+        uncorroborated_is_ambiguous: false,
     };
     assert!(title_anchored_candidates(&input).is_empty());
     assert_eq!(resolve_numbering(&input), NumberingResolution::Unchanged);
@@ -2869,6 +2875,7 @@ mod contested_community_index {
             parsed_title_variants: &[CONTESTED_SERIES_NAME.to_string()],
             reference_date: Some(date(2019, 2, 5)),
             forced_alternate_numbering: false,
+            uncorroborated_is_ambiguous: false,
         });
         assert_eq!(resolution, NumberingResolution::Unchanged);
     }

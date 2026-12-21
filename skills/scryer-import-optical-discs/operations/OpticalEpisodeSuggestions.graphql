@@ -1,12 +1,11 @@
-# TheDiscDB's season and episode for each title of a series Blu-ray, a page at a time.
+# The series episode TheDiscDB's record places on each title of a series Blu-ray, a page at a time.
 # Variables: {"importId": "...", "first": 50, "after": null}
 query OpticalEpisodeSuggestions($importId: ID!, $first: Int, $after: String) {
   opticalEpisodeSuggestions(importId: $importId, first: $first, after: $after) {
     status
     suggestions {
       titleId
-      seasonNumber
-      episodeNumber
+      episodeId
     }
     endCursor
     hasNextPage

@@ -8089,6 +8089,10 @@ const pt_BR: LocaleDictionary = {
     "A fonte é HDR, mas a análise não diz se é PQ ou HLG, então ela não pode ser convertida para SDR.",
   "transcoding.job.reason.dolbyVisionNeedsMasteringDisplay":
     "O x265 só grava o Dolby Vision deste arquivo com um display de masterização HDR10, e a origem não tem nenhum. O original foi mantido. Escolha para este título um perfil de transcodificação que mantenha o HDR e descarte o Dolby Vision, ou um que codifique AV1.",
+  "transcoding.job.reason.inputSeekFailed":
+    "O ffmpeg não conseguiu avançar até o ponto de início na origem, então a saída teria começado no momento errado.",
+  "transcoding.job.reason.inputSeekLandedLate":
+    "O avanço do ffmpeg na origem caiu duas vezes depois do momento pedido, então os quadros não seriam os pedidos.",
   "transcoding.job.reason.guardDolbyVision":
     "O codificador não consegue gravar Dolby Vision: só SVT-AV1, libaom e x265 o gravam, em 10 bits.",
   "transcoding.job.phase.encoding": "Codificando",

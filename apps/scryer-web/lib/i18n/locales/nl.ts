@@ -7954,6 +7954,10 @@ const nl: LocaleDictionary = {
     "De bron is HDR, maar de analyse zegt niet of het PQ of HLG is, dus hij kan niet naar SDR worden omgezet.",
   "transcoding.job.reason.dolbyVisionNeedsMasteringDisplay":
     "x265 schrijft de Dolby Vision van dit bestand alleen met een HDR10-masteringdisplay, en de bron heeft er geen. Het origineel is behouden. Kies voor deze titel een transcodeerprofiel dat HDR behoudt en Dolby Vision weglaat, of een dat AV1 codeert.",
+  "transcoding.job.reason.inputSeekFailed":
+    "ffmpeg kon in de bron niet naar het startpunt springen, dus de uitvoer zou op het verkeerde moment zijn begonnen.",
+  "transcoding.job.reason.inputSeekLandedLate":
+    "De sprong van ffmpeg in de bron kwam twee keer na het gevraagde tijdstip uit, dus de beelden zouden niet de gevraagde zijn geweest.",
   "transcoding.job.reason.guardDolbyVision":
     "De encoder kan geen Dolby Vision schrijven: alleen SVT-AV1, libaom en x265 schrijven het, op 10 bits.",
   "transcoding.job.phase.encoding": "Coderen",

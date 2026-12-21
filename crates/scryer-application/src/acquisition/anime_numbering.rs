@@ -164,6 +164,13 @@ pub(crate) struct NumberingInput<'a> {
     /// which licenses an alternate reading without further corroboration.
     /// Derived from the title's `release_numbering` setting.
     pub(crate) forced_alternate_numbering: bool,
+    /// What an uncorroborated bridge reading that disagrees with the literal
+    /// one means. `false` for releases: the literal reading stands, so an
+    /// ordinary release of a series whose alternate order differs behaves as
+    /// it did before a bridge existed. `true` for a reference whose numbering
+    /// order is not known, such as a disc record: the two readings are a
+    /// genuine ambiguity and nothing is placed.
+    pub(crate) uncorroborated_is_ambiguous: bool,
 }
 
 /// How near a reference date an episode has to have aired for that date to
@@ -1397,8 +1404,10 @@ fn select(
     // are only a genuine ambiguity among the ones that are corroborated. A
     // reading that agrees with the literal one stays; an uncorroborated one is
     // dropped, and if nothing is left the literal reading stands.
+    // Where doubt is an ambiguity, several readings at the top stay one.
     if top.len() > 1
         && best_kind == NumberingCandidateKind::Community
+        && !input.uncorroborated_is_ambiguous
         && let Some(official) = official
     {
         top.retain(|candidate| {
@@ -1444,7 +1453,20 @@ fn select(
                 // TVDB dvd/alternate order happens to differ — which is most of
                 // them. Unchanged leaves those releases behaving exactly as
                 // they did before a bridge existed.
-                NumberingResolution::Unchanged
+                //
+                // A reference that asks for doubt to be an ambiguity gets
+                // both readings back instead, unless its text names the
+                // literal reading's episode and not this one's.
+                match official {
+                    Some(official)
+                        if input.uncorroborated_is_ambiguous
+                            && !(reading_is_named(input, official)
+                                && !reading_is_named(input, &candidate)) =>
+                    {
+                        NumberingResolution::Ambiguous(vec![official.clone(), candidate])
+                    }
+                    _ => NumberingResolution::Unchanged,
+                }
             } else {
                 NumberingResolution::Resolved(candidate)
             }
@@ -1484,17 +1506,7 @@ fn bridge_reading_is_corroborated(
     let Some(official) = official else {
         return true;
     };
-    let named = |candidate: &NumberingCandidate| {
-        candidate.episode_ids.iter().any(|episode_id| {
-            input
-                .episodes
-                .iter()
-                .find(|episode| &episode.id == episode_id)
-                .and_then(|episode| episode.title.as_deref())
-                .is_some_and(|name| release_text_names(input.parsed, name))
-        })
-    };
-    if named(candidate) && !named(official) {
+    if reading_is_named(input, candidate) && !reading_is_named(input, official) {
         return true;
     }
     candidate.kind == NumberingCandidateKind::Community
@@ -1504,23 +1516,92 @@ fn bridge_reading_is_corroborated(
         })
 }
 
+/// Whether the release's text names the title of an episode `candidate`
+/// lands on.
+fn reading_is_named(input: &NumberingInput<'_>, candidate: &NumberingCandidate) -> bool {
+    candidate.episode_ids.iter().any(|episode_id| {
+        input
+            .episodes
+            .iter()
+            .find(|episode| &episode.id == episode_id)
+            .and_then(|episode| episode.title.as_deref())
+            .is_some_and(|name| release_text_names(input.parsed, name))
+    })
+}
+
 /// Whether the release's own text carries an episode title, as a whole run of
 /// words rather than an incidental substring.
 fn release_text_names(parsed: &ParsedEpisodeMetadata, episode_title: &str) -> bool {
+    parsed
+        .raw
+        .as_deref()
+        .is_some_and(|raw| text_names(raw, episode_title))
+}
+
+/// Whether `text` carries `episode_title` as a whole run of words, compared
+/// in the matching form release titles are compared in.
+fn text_names(text: &str, episode_title: &str) -> bool {
     let needle = crate::app_usecase_rss::normalize_for_matching(episode_title);
     // Very short episode titles ("Two", "Home") collide with ordinary release
     // vocabulary, so they prove nothing.
     if needle.chars().count() < 5 {
         return false;
     }
-    let Some(raw) = parsed.raw.as_deref() else {
-        return false;
-    };
-    let haystack = crate::app_usecase_rss::normalize_for_matching(raw);
+    let haystack = crate::app_usecase_rss::normalize_for_matching(text);
     haystack == needle
         || haystack.starts_with(&format!("{needle} "))
         || haystack.ends_with(&format!(" {needle}"))
         || haystack.contains(&format!(" {needle} "))
+}
+
+/// What a reference's own name for an episode says about a catalog episode.
+#[cfg_attr(not(feature = "runtime-media-analysis"), allow(dead_code))]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum EpisodeNameEvidence {
+    /// The two names are the same name, or one carries the other whole.
+    Agrees,
+    /// Both names say something, and they are different names.
+    Disagrees,
+    /// One name is missing or says only the episode's number.
+    Silent,
+}
+
+/// Compare a reference's name for an episode with the catalog's title for
+/// it. A name that is missing, or only a number ("Episode 5", "Part 2",
+/// "Chapter 3", "5"), is [`EpisodeNameEvidence::Silent`]. Otherwise the two
+/// agree when their matching forms are equal, or when one carries the other
+/// as a whole run of words of at least five letters; any other pair
+/// disagrees.
+#[cfg_attr(not(feature = "runtime-media-analysis"), allow(dead_code))]
+pub(crate) fn episode_name_evidence(
+    reference: Option<&str>,
+    catalog: Option<&str>,
+) -> EpisodeNameEvidence {
+    let specific = |name: Option<&str>| {
+        name.map(crate::app_usecase_rss::normalize_for_matching)
+            .filter(|form| !names_only_a_number(form))
+    };
+    let (Some(reference_form), Some(catalog_form)) = (specific(reference), specific(catalog))
+    else {
+        return EpisodeNameEvidence::Silent;
+    };
+    if reference_form == catalog_form
+        || text_names(&reference_form, &catalog_form)
+        || text_names(&catalog_form, &reference_form)
+    {
+        EpisodeNameEvidence::Agrees
+    } else {
+        EpisodeNameEvidence::Disagrees
+    }
+}
+
+/// Whether a name in matching form is empty or says only a number: every
+/// word is a number or one of the words that introduce one.
+#[cfg_attr(not(feature = "runtime-media-analysis"), allow(dead_code))]
+fn names_only_a_number(form: &str) -> bool {
+    const NUMBER_WORDS: [&str; 4] = ["episode", "ep", "chapter", "part"];
+    form.split_whitespace()
+        .all(|word| word.bytes().all(|byte| byte.is_ascii_digit()) || NUMBER_WORDS.contains(&word))
 }
 
 fn candidate_airs_near(
@@ -1771,6 +1852,7 @@ pub(crate) fn translate_parsed_episode_numbering(
         parsed_title_variants,
         reference_date,
         forced_alternate_numbering: title_forces_alternate_numbering(title),
+        uncorroborated_is_ambiguous: false,
     });
 
     match &resolution {

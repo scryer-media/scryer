@@ -502,6 +502,39 @@ async fn a_series_record_keeps_each_titles_kind_season_episode_and_name() {
 }
 
 #[test]
+fn a_suggestion_carries_the_records_name_unless_two_names_disagree() {
+    let named = |source: &str, clip: &str, number: u32, name: &str| DiscDbTitle {
+        name: Some(name.into()),
+        ..episode(source, clip, 1, number)
+    };
+    let found = episode_suggestions(
+        &series(vec![
+            named("00101.mpls(1)", "6", 2, "Cinder"),
+            named("00101.mpls(1)", "6", 2, "Cinder"),
+            named("00101.mpls(2)", "7", 3, "Ash"),
+            named("00101.mpls(2)", "7", 3, "Soot"),
+            episode("00102.mpls", "8", 1, 4),
+        ]),
+        &series_disc(),
+        Some("515151"),
+        None,
+    )
+    .unwrap();
+    let names: Vec<_> = found
+        .iter()
+        .map(|each| (each.title_id.as_str(), each.name.as_deref()))
+        .collect();
+    assert_eq!(
+        names,
+        [
+            ("00101.2", Some("Cinder")),
+            ("00101.3", None),
+            ("00102", None)
+        ]
+    );
+}
+
+#[test]
 fn item_numbers_and_names_out_of_bounds_are_dropped() {
     for (text, expected) in [("1", Some(1)), (" 12 ", Some(12)), ("9999", Some(9999))] {
         assert_eq!(
@@ -528,6 +561,7 @@ fn suggestions_need_a_series_record_for_this_series() {
         title_id: "00102".into(),
         season: 1,
         episode: 4,
+        name: None,
     }];
     assert_eq!(
         episode_suggestions(&good, &disc, Some("515151"), None).unwrap(),

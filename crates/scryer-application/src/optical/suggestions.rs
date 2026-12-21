@@ -32,12 +32,11 @@ pub enum OpticalEpisodeSuggestionStatus {
     Available,
 }
 
-/// One episode TheDiscDB suggests for a disc title.
+/// The series episode TheDiscDB's record places on a disc title.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct OpticalEpisodeSuggestion {
     pub title_id: String,
-    pub season_number: u32,
-    pub episode_number: u32,
+    pub episode_id: String,
 }
 
 /// A page of an import's episode suggestions, in disc title order.
@@ -159,16 +158,14 @@ impl AppUseCase {
         let Some(found) = thediscdb::episode_suggestions(&record, &disc, tmdb_id, imdb_id) else {
             return Ok((Status::OtherTitle, Vec::new()));
         };
+        // The record's numbers are read as a release's are: against the
+        // series' episodes and the numbering bridge stored for it.
+        let shows = &self.services.catalog.shows;
+        let episodes = shows.list_episodes_for_title(&title.id).await?;
+        let bridge = shows.get_anime_numbering_bridge(&title.id).await?;
         Ok((
             Status::Available,
-            found
-                .into_iter()
-                .map(|each| OpticalEpisodeSuggestion {
-                    title_id: each.title_id,
-                    season_number: each.season,
-                    episode_number: each.episode,
-                })
-                .collect(),
+            place_on_episodes(&found, &title, &episodes, bridge.as_ref()),
         ))
     }
 
@@ -221,6 +218,125 @@ impl AppUseCase {
             "This build of Scryer does not read discs.",
         ))
     }
+}
+
+/// A number held as text, `"03"`, as a number; `None` when it is not one.
+#[cfg(any(feature = "runtime-media-analysis", test))]
+fn whole_number(text: Option<&str>) -> Option<u32> {
+    let text = text?.trim();
+    (!text.is_empty() && text.len() <= 6 && text.bytes().all(|byte| byte.is_ascii_digit()))
+        .then(|| text.parse().ok())
+        .flatten()
+}
+
+/// The series episode each of `found` is placed on, in `found`'s order.
+///
+/// Each record (season, episode) is read as a release's numbers are, by the
+/// one numbering resolver, against `episodes` and the title's stored
+/// `bridge` when the title's numbering setting admits it; the record's name
+/// for the episode is the text that may corroborate a reading other than
+/// the literal one. A doubt between two readings places nothing. The
+/// episode a reading lands on is kept only when the record's name for it
+/// agrees with the episode's title. Then, across the disc: an episode two
+/// titles land on goes to neither, and a record that numbers one season
+/// whose titles land in two places nothing. Runtimes and episode counts are
+/// never read.
+#[cfg(any(feature = "runtime-media-analysis", test))]
+fn place_on_episodes(
+    found: &[crate::import::thediscdb::EpisodeSuggestion],
+    title: &scryer_domain::Title,
+    episodes: &[scryer_domain::Episode],
+    bridge: Option<&scryer_domain::AnimeNumberingBridge>,
+) -> Vec<OpticalEpisodeSuggestion> {
+    use crate::anime_numbering::{title_admits_bridge, title_forces_alternate_numbering};
+    use std::collections::{HashMap, HashSet};
+    let bridge = bridge.filter(|bridge| title_admits_bridge(title, bridge));
+    let forced = title_forces_alternate_numbering(title);
+    let mut placed: Vec<(&str, &scryer_domain::Episode)> = found
+        .iter()
+        .filter_map(|each| {
+            place_one(each, title, episodes, bridge, forced)
+                .map(|episode| (each.title_id.as_str(), episode))
+        })
+        .collect();
+    // Episode id -> how many disc titles landed on it; one is usable.
+    let mut claims: HashMap<&str, usize> = HashMap::new();
+    for (_, episode) in &placed {
+        *claims.entry(episode.id.as_str()).or_default() += 1;
+    }
+    placed.retain(|(_, episode)| claims.get(episode.id.as_str()) == Some(&1));
+    let record_seasons: HashSet<u32> = found.iter().map(|each| each.season).collect();
+    let placed_seasons: HashSet<Option<u32>> = placed
+        .iter()
+        .map(|(_, episode)| whole_number(episode.season_number.as_deref()))
+        .collect();
+    if record_seasons.len() == 1 && placed_seasons.len() > 1 {
+        return Vec::new();
+    }
+    placed
+        .into_iter()
+        .map(|(title_id, episode)| OpticalEpisodeSuggestion {
+            title_id: title_id.to_owned(),
+            episode_id: episode.id.clone(),
+        })
+        .collect()
+}
+
+/// The one episode the record's (season, episode) for a disc title lands
+/// on, or `None` when it lands on none, on several, on two by different
+/// readings with nothing to tell them apart, or on one whose title the
+/// record's name does not agree with.
+#[cfg(any(feature = "runtime-media-analysis", test))]
+fn place_one<'a>(
+    each: &crate::import::thediscdb::EpisodeSuggestion,
+    title: &scryer_domain::Title,
+    episodes: &'a [scryer_domain::Episode],
+    bridge: Option<&scryer_domain::AnimeNumberingBridge>,
+    forced_alternate_numbering: bool,
+) -> Option<&'a scryer_domain::Episode> {
+    use crate::anime_numbering::{
+        EpisodeNameEvidence, NumberingInput, NumberingResolution, episode_name_evidence,
+        resolve_numbering,
+    };
+    let parsed = crate::ParsedEpisodeMetadata {
+        season: Some(each.season),
+        episode_numbers: vec![each.episode],
+        raw: each.name.clone(),
+        ..Default::default()
+    };
+    let resolution = match bridge {
+        Some(bridge) => resolve_numbering(&NumberingInput {
+            bridge,
+            title,
+            episodes,
+            parsed: &parsed,
+            parsed_title_variants: &[],
+            reference_date: None,
+            forced_alternate_numbering,
+            uncorroborated_is_ambiguous: true,
+        }),
+        None => NumberingResolution::Unchanged,
+    };
+    let episode = match resolution {
+        NumberingResolution::Unchanged => {
+            let mut literal = episodes.iter().filter(|episode| {
+                whole_number(episode.season_number.as_deref()) == Some(each.season)
+                    && whole_number(episode.episode_number.as_deref()) == Some(each.episode)
+            });
+            let one = literal.next()?;
+            literal.next().is_none().then_some(one)?
+        }
+        NumberingResolution::Resolved(candidate) => {
+            let [episode_id] = candidate.episode_ids.as_slice() else {
+                return None;
+            };
+            episodes.iter().find(|episode| &episode.id == episode_id)?
+        }
+        NumberingResolution::Ambiguous(_) | NumberingResolution::UnresolvedPack => return None,
+    };
+    (episode_name_evidence(each.name.as_deref(), episode.title.as_deref())
+        == EpisodeNameEvidence::Agrees)
+        .then_some(episode)
 }
 
 /// The listing's `.m2ts` files directly under `BDMV/STREAM`, whatever the

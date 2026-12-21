@@ -7744,6 +7744,10 @@ const uk: LocaleDictionary = {
     "Джерело в HDR, але його аналіз не каже, PQ це чи HLG, тож конвертувати його в SDR не можна.",
   "transcoding.job.reason.dolbyVisionNeedsMasteringDisplay":
     "x265 записує Dolby Vision цього файлу лише з даними мастеринг-дисплея HDR10, а в джерелі їх немає. Оригінал збережено. Виберіть для цього тайтла профіль перекодування, який зберігає HDR і відкидає Dolby Vision, або профіль, який кодує AV1.",
+  "transcoding.job.reason.inputSeekFailed":
+    "ffmpeg не зміг перейти до початкової точки в джерелі, тож результат почався б не в той час.",
+  "transcoding.job.reason.inputSeekLandedLate":
+    "Перехід ffmpeg у джерелі двічі опинився пізніше запитаного часу, тож кадри були б не тими, що запитано.",
   "transcoding.job.reason.guardDolbyVision":
     "Кодувальник не може записати Dolby Vision: його записують лише SVT-AV1, libaom і x265, у 10 бітах.",
   "transcoding.job.phase.encoding": "Кодування",

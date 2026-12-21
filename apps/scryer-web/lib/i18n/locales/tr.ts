@@ -7603,6 +7603,10 @@ const tr: LocaleDictionary = {
     "Kaynak HDR, ancak analizi PQ mi HLG mi olduğunu söylemiyor; bu yüzden SDR'ye dönüştürülemez.",
   "transcoding.job.reason.dolbyVisionNeedsMasteringDisplay":
     "x265 bu dosyanın Dolby Vision'ını yalnızca HDR10 mastering ekranı bilgisiyle yazar ve kaynakta bu bilgi yok. Özgün dosya korundu. Bu başlık için HDR'yi koruyup Dolby Vision'ı bırakan ya da AV1 kodlayan bir dönüştürme profili seçin.",
+  "transcoding.job.reason.inputSeekFailed":
+    "ffmpeg kaynakta başlangıç noktasına atlayamadı; bu yüzden çıktı yanlış zamanda başlayacaktı.",
+  "transcoding.job.reason.inputSeekLandedLate":
+    "ffmpeg'in kaynaktaki atlaması iki kez de istenen zamandan sonraya düştü; bu yüzden kareler istenenler olmayacaktı.",
   "transcoding.job.reason.guardDolbyVision":
     "Kodlayıcı Dolby Vision yazamaz: bunu yalnızca SVT-AV1, libaom ve x265 10 bitte yazar.",
   "transcoding.job.phase.encoding": "Kodlanıyor",

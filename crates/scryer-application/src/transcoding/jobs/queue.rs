@@ -3715,6 +3715,8 @@ impl AppUseCase {
         self.reconcile_ready_optical_imports().await;
         // A read an earlier write left queued or reading with no job.
         self.fail_optical_reads_without_job().await;
+        // A folder an ended import left when Scryer stopped before removing it.
+        self.remove_ended_optical_folders().await;
         // No preview's pass outlives the process that started it.
         self.restore_optical_previews().await;
         // While the host turned transcoding off, nothing is dispatched. The
