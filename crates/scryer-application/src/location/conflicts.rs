@@ -118,6 +118,17 @@ pub struct ConflictRequest {
     pub leftovers: ConflictLeftovers,
 }
 
+/// The fingerprint a conflict resolution confirms: the request and, per
+/// pending import, its plan fingerprint or the reason it could not be planned.
+fn conflict_preview_fingerprint(
+    request: &ConflictRequest,
+    fingerprints: &[(String, String)],
+) -> Result<String, crate::helpers::IdentityEncodeError> {
+    // serde_json on purpose: hashed; the bytes are pinned by a golden test.
+    let bytes = serde_json::to_vec(&(request, fingerprints))?;
+    Ok(blake3::hash(&bytes).to_hex().to_string())
+}
+
 pub struct ResolveConflictRequest {
     pub request: ConflictRequest,
     pub plan_fingerprint: String,
@@ -248,6 +259,15 @@ struct ConflictTaskJournal {
 
 fn refused(reason: &'static str, message: impl Into<String>) -> AppError {
     AppError::validation_refused(reason, message)
+}
+
+/// A plan whose fingerprint cannot be taken can never be confirmed: refused as
+/// a changed plan, so nothing it describes is moved or removed.
+fn unconfirmable(_: crate::helpers::IdentityEncodeError) -> AppError {
+    refused(
+        refusal::PLAN_CHANGED,
+        "The folders changed; review a fresh preview",
+    )
 }
 
 fn unread(reading: PathReading) -> AppError {
@@ -1175,7 +1195,7 @@ impl AppUseCase {
                         .map_err(|e| AppError::Repository(e.to_string()))?,
                 ),
         );
-        let plan = builder.build();
+        let plan = builder.build().map_err(unconfirmable)?;
         let renamed_destinations = execution_files
             .iter()
             .filter(|file| {
@@ -2200,12 +2220,8 @@ impl AppUseCase {
                 }
             }
         }
-        let fingerprint = blake3::hash(
-            &serde_json::to_vec(&(request, fingerprints))
-                .map_err(|e| AppError::Repository(e.to_string()))?,
-        )
-        .to_hex()
-        .to_string();
+        let fingerprint =
+            conflict_preview_fingerprint(request, &fingerprints).map_err(unconfirmable)?;
         let actionable_count: i32 = plans.iter().map(|plan| plan.selected_count).sum();
         let preview = ConflictPreview {
             plan_fingerprint: fingerprint,
@@ -4353,5 +4369,50 @@ mod keep_one_rank_tests {
                 }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod preview_fingerprint_golden_tests {
+    use super::{ConflictLeftovers, ConflictPolicy, ConflictRequest, conflict_preview_fingerprint};
+
+    /// The preview fingerprint a resolution confirms before files move or are
+    /// removed; pinned for every policy and leftovers choice.
+    #[test]
+    fn conflict_preview_fingerprint_is_pinned() {
+        let request = ConflictRequest {
+            pending_import_ids: vec!["pending-2".to_string(), "pending-1".to_string()],
+            policy: ConflictPolicy::KeepOne,
+            leftovers: ConflictLeftovers::MediaOnly,
+        };
+        let fingerprints = vec![
+            ("pending-2".to_string(), "abc123".to_string()),
+            (
+                "pending-1".to_string(),
+                "LOCATION_CONFLICT_PLAN_FAILED".to_string(),
+            ),
+        ];
+        assert_eq!(
+            String::from_utf8(serde_json::to_vec(&(&request, &fingerprints)).unwrap()).unwrap(),
+            "__GOLDEN__"
+        );
+        assert_eq!(
+            conflict_preview_fingerprint(&request, &fingerprints).unwrap(),
+            "__GOLDEN__"
+        );
+        let adopt = ConflictRequest {
+            pending_import_ids: Vec::new(),
+            policy: ConflictPolicy::AdoptAll,
+            leftovers: ConflictLeftovers::PreserveAll,
+        };
+        assert_eq!(
+            String::from_utf8(serde_json::to_vec(&(&adopt, &[] as &[(String, String)])).unwrap())
+                .unwrap(),
+            "__GOLDEN__"
+        );
+        assert_eq!(
+            conflict_preview_fingerprint(&adopt, &[]).unwrap(),
+            "__GOLDEN__"
+        );
     }
 }

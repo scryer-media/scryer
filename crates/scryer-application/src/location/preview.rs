@@ -24,7 +24,7 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
-use crate::helpers::{HashDomain, blake3_identity_hex};
+use crate::helpers::{HashDomain, IdentityEncodeError, blake3_identity_hex};
 use crate::location::classify::ClassificationCounts;
 use crate::location::merge::summary::MergePreviewSummary;
 use crate::location::model::{LocationExecutionMode, LocationOperationType, VerificationDepth};
@@ -639,13 +639,16 @@ impl LocationPlanBuilder {
         self
     }
 
-    pub fn build(&self) -> LocationPlan {
+    /// Builds the plan. Fails only when the plan cannot be encoded for its
+    /// fingerprint; such a plan can never be confirmed, see
+    /// [`unconfirmable_plan`].
+    pub fn build(&self) -> Result<LocationPlan, IdentityEncodeError> {
         let fingerprint = build_plan_fingerprint(
             &self.header,
             &self.items,
             &self.merges,
             self.verification.depth,
-        );
+        )?;
         let counts = build_counts(&self.items);
         let sections = build_sections(&self.items, self.sample_limit);
         let verification = VerificationStatement {
@@ -654,7 +657,7 @@ impl LocationPlanBuilder {
             bytes: verified_byte_count(&self.items),
         };
 
-        LocationPlan {
+        Ok(LocationPlan {
             confirmation: PlanConfirmation::for_operation(self.header.operation_type),
             header: self.header.clone(),
             fingerprint,
@@ -664,8 +667,15 @@ impl LocationPlanBuilder {
             free_space: self.free_space.clone(),
             verification,
             merges: self.merges.clone(),
-        }
+        })
     }
+}
+
+/// A plan whose fingerprint cannot be taken is refused the way a plan that
+/// changed under the operator is: it can never be confirmed, so nothing it
+/// describes is moved or removed.
+pub(crate) fn unconfirmable_plan(_: IdentityEncodeError) -> crate::AppError {
+    super::operations::confirmation_error(PlanConfirmationError::Stale)
 }
 
 /// Fingerprint over the complete plan: header, selection, every item in the
@@ -692,11 +702,13 @@ pub fn build_plan_fingerprint(
     items: &[PlanItem],
     merges: &[MergePreviewSummary],
     verification_depth: VerificationDepth,
-) -> PlanFingerprint {
-    // serde_json on purpose: hashed.
-    let payload =
-        serde_json::to_string(&(header, items, merges, verification_depth)).unwrap_or_default();
-    PlanFingerprint(blake3_identity_hex(HashDomain::LocationPlan, payload))
+) -> Result<PlanFingerprint, IdentityEncodeError> {
+    // serde_json on purpose: hashed; the bytes are pinned by a golden test.
+    let payload = serde_json::to_string(&(header, items, merges, verification_depth))?;
+    Ok(PlanFingerprint(blake3_identity_hex(
+        HashDomain::LocationPlan,
+        payload,
+    )))
 }
 
 /// `files_total` counts **files**, not items that mention one.
@@ -1123,11 +1135,11 @@ mod tests {
         ];
         let mut builder = LocationPlanBuilder::new(header());
         builder.extend(items.clone());
-        let first = builder.build();
+        let first = builder.build().unwrap();
 
         let mut rebuilt = LocationPlanBuilder::new(header());
         rebuilt.extend(items);
-        assert_eq!(first.fingerprint, rebuilt.build().fingerprint);
+        assert_eq!(first.fingerprint, rebuilt.build().unwrap().fingerprint);
     }
 
     /// FR-081 for US7: the merge decision is catalog state no plan item spells
@@ -1146,17 +1158,17 @@ mod tests {
 
         let mut without = LocationPlanBuilder::new(header());
         without.extend(items.clone());
-        let without = without.build();
+        let without = without.build().unwrap();
 
         let mut with = LocationPlanBuilder::new(header());
         with.extend(items.clone());
         with.merge(summary(9));
-        let with = with.build();
+        let with = with.build().unwrap();
 
         let mut changed = LocationPlanBuilder::new(header());
         changed.extend(items);
         changed.merge(summary(11));
-        let changed = changed.build();
+        let changed = changed.build().unwrap();
 
         assert_ne!(without.fingerprint, with.fingerprint);
         assert_ne!(with.fingerprint, changed.fingerprint);
@@ -1169,22 +1181,28 @@ mod tests {
         let items = vec![move_item("title-1", "/src/a.mkv", "/dst/a.mkv", 10)];
         let mut builder = LocationPlanBuilder::new(header());
         builder.extend(items.clone());
-        let plan = builder.build();
+        let plan = builder.build().unwrap();
 
         let mut moved_destination = LocationPlanBuilder::new(
             header().with_destination(Some("library-a".to_string()), Some("root-3".to_string())),
         );
         moved_destination.extend(items.clone());
-        assert_ne!(plan.fingerprint, moved_destination.build().fingerprint);
+        assert_ne!(
+            plan.fingerprint,
+            moved_destination.build().unwrap().fingerprint
+        );
 
         let mut changed_selection =
             LocationPlanBuilder::new(header().with_selection(["title-1".to_string()]));
         changed_selection.extend(items.clone());
-        assert_ne!(plan.fingerprint, changed_selection.build().fingerprint);
+        assert_ne!(
+            plan.fingerprint,
+            changed_selection.build().unwrap().fingerprint
+        );
 
         let mut changed_item = LocationPlanBuilder::new(header());
         changed_item.push(move_item("title-1", "/src/a.mkv", "/dst/a.mkv", 11));
-        assert_ne!(plan.fingerprint, changed_item.build().fingerprint);
+        assert_ne!(plan.fingerprint, changed_item.build().unwrap().fingerprint);
     }
 
     #[test]
@@ -1198,7 +1216,10 @@ mod tests {
             header().with_selection(["title-2".to_string(), "title-1".to_string()]),
         );
         reversed.extend(items);
-        assert_eq!(forward.build().fingerprint, reversed.build().fingerprint);
+        assert_eq!(
+            forward.build().unwrap().fingerprint,
+            reversed.build().unwrap().fingerprint
+        );
     }
 
     #[test]
@@ -1214,11 +1235,11 @@ mod tests {
 
         let mut full = LocationPlanBuilder::new(header());
         full.extend(items.clone());
-        let full_plan = full.build();
+        let full_plan = full.build().unwrap();
 
         let mut sampled = LocationPlanBuilder::new(header());
         sampled.extend(items).sample_limit(5);
-        let sampled_plan = sampled.build();
+        let sampled_plan = sampled.build().unwrap();
 
         assert_eq!(full_plan.fingerprint, sampled_plan.fingerprint);
         assert_eq!(sampled_plan.counts.items_total, 80);
@@ -1249,7 +1270,7 @@ mod tests {
                 .with_title("title-2")
                 .with_detail("an import is running"),
         ]);
-        let plan = builder.build();
+        let plan = builder.build().unwrap();
 
         assert_eq!(plan.counts.for_kind(PlanItemKind::Move), 1);
         assert_eq!(plan.counts.for_kind(PlanItemKind::Dedup), 1);
@@ -1268,7 +1289,7 @@ mod tests {
                 move_item("title-2", "/src/b.mkv", "/dst/b.mkv", 20).with_same_volume(true),
                 PlanItem::new(PlanItemKind::CatalogChange).with_title("title-3"),
             ]);
-        let plan = builder.build();
+        let plan = builder.build().unwrap();
 
         assert_eq!(plan.verification.depth, VerificationDepth::Quick);
         assert_eq!(plan.verification.files, 1);
@@ -1281,7 +1302,7 @@ mod tests {
         let mut builder = LocationPlanBuilder::new(header());
         builder.push(move_item("title-1", "/src/a.mkv", "/dst/a.mkv", 10).with_same_volume(false));
         builder.verification_depth(VerificationDepth::Full);
-        let previewed = builder.build();
+        let previewed = builder.build().unwrap();
         let confirmation = PlanConfirmationRequest {
             fingerprint: previewed.fingerprint.clone(),
             typed_confirmation: None,
@@ -1289,7 +1310,7 @@ mod tests {
         assert_eq!(previewed.confirm(&confirmation), Ok(()));
 
         builder.verification_depth(VerificationDepth::Quick);
-        let changed = builder.build();
+        let changed = builder.build().unwrap();
         assert_ne!(previewed.fingerprint, changed.fingerprint);
         assert_eq!(
             changed.confirm(&confirmation),
@@ -1309,7 +1330,7 @@ mod tests {
             LocationExecutionMode::MoveWithScryer,
         ));
         builder.push(move_item("title-1", "/src/a.mkv", "/dst/a.mkv", 10));
-        let plan = builder.build();
+        let plan = builder.build().unwrap();
 
         assert!(plan.confirmation.requires_typed_confirmation());
         assert_eq!(
@@ -1352,7 +1373,7 @@ mod tests {
     fn a_plain_operation_confirms_without_a_phrase_but_not_while_blocked() {
         let mut builder = LocationPlanBuilder::new(header());
         builder.push(move_item("title-1", "/src/a.mkv", "/dst/a.mkv", 10));
-        let plan = builder.build();
+        let plan = builder.build().unwrap();
         let request = PlanConfirmationRequest {
             fingerprint: plan.fingerprint.clone(),
             typed_confirmation: None,
@@ -1366,7 +1387,7 @@ mod tests {
                 .with_title("title-2")
                 .with_detail("a download is active"),
         ]);
-        let blocked = blocked_builder.build();
+        let blocked = blocked_builder.build().unwrap();
         let blocked_request = PlanConfirmationRequest {
             fingerprint: blocked.fingerprint.clone(),
             typed_confirmation: None,
@@ -1398,7 +1419,7 @@ mod tests {
         let mut builder = LocationPlanBuilder::new(header());
         builder.push(move_item("title-1", "/src/a.mkv", "/dst/a.mkv", 10));
         builder.free_space(short);
-        let plan = builder.build();
+        let plan = builder.build().unwrap();
         assert_eq!(
             plan.confirm(&PlanConfirmationRequest {
                 fingerprint: plan.fingerprint.clone(),
@@ -1416,7 +1437,7 @@ mod tests {
         let mut unknown_builder = LocationPlanBuilder::new(header());
         unknown_builder.push(move_item("title-1", "/src/a.mkv", "/dst/a.mkv", 10));
         unknown_builder.free_space(FreeSpaceEstimate::unknown());
-        let unknown = unknown_builder.build();
+        let unknown = unknown_builder.build().unwrap();
         assert_eq!(unknown.free_space.sufficient(), None);
         assert_eq!(
             unknown.confirm(&PlanConfirmationRequest {
@@ -1632,5 +1653,235 @@ mod tests {
         let bounded =
             estimate_free_space_within(request, quick, crate::test_wait::TEST_WAIT_DEADLINE).await;
         assert_eq!(bounded, expected);
+    }
+}
+
+#[cfg(test)]
+mod fingerprint_golden_tests {
+    use super::*;
+
+    use crate::location::merge::MergedMediaRole;
+    use crate::location::merge::map::{MergeBlockReason, MergeBlockedRecord};
+    use crate::location::merge::roles::{MediaRoleChange, RoleChangeReason};
+    use crate::location::merge::summary::MergeQualityProfileBlock;
+
+    fn full_header() -> LocationPlanHeader {
+        LocationPlanHeader::new(
+            LocationOperationType::CrossLibraryTransfer,
+            LocationExecutionMode::MoveWithScryer,
+        )
+        .with_source(Some("library-a".to_string()), Some("root-1".to_string()))
+        .with_destination(Some("library-b".to_string()), Some("root-2".to_string()))
+        .with_selection(["title-2".to_string(), "title-1".to_string()])
+    }
+
+    fn full_item() -> PlanItem {
+        PlanItem {
+            kind: PlanItemKind::Rename,
+            title_id: Some("title-1".to_string()),
+            media_file_id: Some("file-1".to_string()),
+            source_path: Some("/src/Show/a.mkv".to_string()),
+            destination_path: Some("/dst/Show/a (2).mkv".to_string()),
+            size_bytes: 9_007_199_254_740_993,
+            same_volume: Some(false),
+            reason_code: Some("collision_rename".to_string()),
+            detail: Some("quote \" and \u{e9}".to_string()),
+            folder_scoped: true,
+        }
+    }
+
+    fn full_merge() -> MergePreviewSummary {
+        MergePreviewSummary {
+            source_title_id: "title-1".to_string(),
+            destination_title_id: "title-9".to_string(),
+            destination_title_name: Some("Destination".to_string()),
+            source_library_id: Some("library-a".to_string()),
+            destination_library_id: None,
+            media_files_repointed: 4,
+            role_changes: vec![
+                MediaRoleChange {
+                    file_id: "file-in".to_string(),
+                    source_episode_id: Some("s-e1".to_string()),
+                    destination_episode_id: Some("d-e1".to_string()),
+                    previous_role: MergedMediaRole::Primary,
+                    new_role: MergedMediaRole::Additional,
+                    reason: RoleChangeReason::DestinationPrimaryRetained,
+                    file_name: Some("Sample.S01E01.mkv".to_string()),
+                    episode_label: Some("S01E01".to_string()),
+                },
+                MediaRoleChange {
+                    file_id: "file-two".to_string(),
+                    source_episode_id: None,
+                    destination_episode_id: None,
+                    previous_role: MergedMediaRole::Additional,
+                    new_role: MergedMediaRole::Primary,
+                    reason: RoleChangeReason::CollapsedSourceEpisodes,
+                    file_name: None,
+                    episode_label: None,
+                },
+            ],
+            role_demotions: 1,
+            history_rows_carried: -3,
+            source_records_dropped: 2,
+            blocked: vec![MergeBlockedRecord {
+                table: "episodes".to_string(),
+                reason: MergeBlockReason::UnmappedEpisode,
+                source_id: "s-e2".to_string(),
+                detail: "no match".to_string(),
+            }],
+            quality_profile_blocks: vec![MergeQualityProfileBlock {
+                file_id: "file-q".to_string(),
+                file_name: Some("q.mkv".to_string()),
+                profile_slot: scryer_domain::ProfileSlot::parse_added("q0123456789abcdef")
+                    .expect("generated key form"),
+            }],
+        }
+    }
+
+    /// The plan fingerprint confirms a preview before files move or are
+    /// recycled. Pinned over a plan that sets every field, and over one that
+    /// leaves every optional field out.
+    #[test]
+    fn location_plan_fingerprint_is_pinned() {
+        let items = vec![full_item(), PlanItem::new(PlanItemKind::NoOp)];
+        let merges = vec![full_merge(), MergePreviewSummary::default()];
+        assert_eq!(
+            serde_json::to_string(&(&full_header(), &items, &merges, VerificationDepth::Full))
+                .unwrap(),
+            "__GOLDEN__"
+        );
+        assert_eq!(
+            build_plan_fingerprint(&full_header(), &items, &merges, VerificationDepth::Full)
+                .unwrap()
+                .0,
+            "__GOLDEN__"
+        );
+        let bare = LocationPlanHeader::new(
+            LocationOperationType::FolderConsolidation,
+            LocationExecutionMode::CatalogOnly,
+        );
+        assert_eq!(
+            build_plan_fingerprint(&bare, &[], &[], VerificationDepth::Quick)
+                .unwrap()
+                .0,
+            "__GOLDEN__"
+        );
+    }
+
+    /// Every enum variant that reaches the fingerprint is pinned to its token.
+    #[test]
+    fn location_plan_enum_tokens_are_pinned() {
+        fn token<T: Serialize>(value: T) -> String {
+            serde_json::to_string(&value).unwrap()
+        }
+        let operations = [
+            (
+                LocationOperationType::FolderConsolidation,
+                "folder_consolidation",
+            ),
+            (LocationOperationType::FolderKeepOne, "folder_keep_one"),
+            (
+                LocationOperationType::FolderReassignment,
+                "folder_reassignment",
+            ),
+            (
+                LocationOperationType::TitleFolderRecovery,
+                "title_folder_recovery",
+            ),
+            (LocationOperationType::RootMove, "root_move"),
+            (LocationOperationType::RootChange, "root_change"),
+            (
+                LocationOperationType::RootConsolidation,
+                "root_consolidation",
+            ),
+            (
+                LocationOperationType::CrossLibraryTransfer,
+                "cross_library_transfer",
+            ),
+        ];
+        for (value, expected) in operations {
+            assert_eq!(token(value), format!("\"{expected}\""));
+        }
+        let modes = [
+            (LocationExecutionMode::MoveWithScryer, "move_with_scryer"),
+            (
+                LocationExecutionMode::CopyPreserveSources,
+                "copy_preserve_sources",
+            ),
+            (LocationExecutionMode::UserMovedFiles, "user_moved_files"),
+            (LocationExecutionMode::CatalogOnly, "catalog_only"),
+        ];
+        for (value, expected) in modes {
+            assert_eq!(token(value), format!("\"{expected}\""));
+        }
+        let kinds = [
+            (PlanItemKind::Move, "move"),
+            (PlanItemKind::Rename, "rename"),
+            (PlanItemKind::Merge, "merge"),
+            (PlanItemKind::Dedup, "dedup"),
+            (PlanItemKind::CatalogChange, "catalog_change"),
+            (PlanItemKind::RoleChange, "role_change"),
+            (PlanItemKind::NoOp, "no_op"),
+            (PlanItemKind::Blocked, "blocked"),
+            (PlanItemKind::UnmanagedContent, "unmanaged_content"),
+            (PlanItemKind::Warning, "warning"),
+        ];
+        for (value, expected) in kinds {
+            assert_eq!(token(value), format!("\"{expected}\""));
+        }
+        assert_eq!(token(VerificationDepth::Full), "\"full\"");
+        assert_eq!(token(VerificationDepth::Quick), "\"quick\"");
+        assert_eq!(token(MergedMediaRole::Primary), "\"primary\"");
+        assert_eq!(token(MergedMediaRole::Additional), "\"additional\"");
+        let reasons = [
+            (
+                RoleChangeReason::DestinationPrimaryRetained,
+                "destination_primary_retained",
+            ),
+            (
+                RoleChangeReason::SourcePrimaryAlreadyClaimed,
+                "source_primary_already_claimed",
+            ),
+            (
+                RoleChangeReason::CollapsedSourceEpisodes,
+                "collapsed_source_episodes",
+            ),
+        ];
+        for (value, expected) in reasons {
+            assert_eq!(token(value), format!("\"{expected}\""));
+        }
+        let blocks = [
+            MergeBlockReason::UnmappedEpisode,
+            MergeBlockReason::AmbiguousDestinationEpisode,
+            MergeBlockReason::AmbiguousSourceEpisode,
+            MergeBlockReason::UnidentifiableEpisode,
+            MergeBlockReason::UnmappedCollection,
+            MergeBlockReason::AmbiguousDestinationCollection,
+            MergeBlockReason::AmbiguousSourceCollection,
+            MergeBlockReason::UnmappedSeriesMovieLink,
+            MergeBlockReason::AmbiguousDestinationSeriesMovieLink,
+            MergeBlockReason::AmbiguousSourceSeriesMovieLink,
+            MergeBlockReason::ResumableOperationHoldsSource,
+            MergeBlockReason::ActiveManualImportSelection,
+            MergeBlockReason::ActiveAcquisitionWork,
+        ];
+        let block_tokens = [
+            "unmapped_episode",
+            "ambiguous_destination_episode",
+            "ambiguous_source_episode",
+            "unidentifiable_episode",
+            "unmapped_collection",
+            "ambiguous_destination_collection",
+            "ambiguous_source_collection",
+            "unmapped_series_movie_link",
+            "ambiguous_destination_series_movie_link",
+            "ambiguous_source_series_movie_link",
+            "resumable_operation_holds_source",
+            "active_manual_import_selection",
+            "active_acquisition_work",
+        ];
+        for (value, expected) in blocks.into_iter().zip(block_tokens) {
+            assert_eq!(token(value), format!("\"{expected}\""));
+        }
     }
 }

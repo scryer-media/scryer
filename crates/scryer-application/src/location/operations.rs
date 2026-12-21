@@ -2633,7 +2633,8 @@ impl AppUseCase {
             free_space,
             case_rule,
             naming: CollisionNaming::from_source_library(source_library_label(&libraries)),
-        });
+        })
+        .map_err(super::preview::unconfirmable_plan)?;
 
         let planning = RootMovePlanning {
             planned,
