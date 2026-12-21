@@ -20,7 +20,7 @@ use super::super::{
 };
 use super::{TranscodeQueue, TranscodeRunAnswer, remove_scratch_file};
 use crate::disk::{Disk, Open};
-use crate::transcoding::workers::check_in::WorkerFfmpeg;
+use crate::transcoding::workers::check_in::{FfmpegSource, WorkerFfmpeg};
 use crate::{AppResult, AppUseCase};
 
 /// What a starting run keeps, and where it starts.
@@ -75,20 +75,29 @@ fn resume_basis_of(
 }
 
 /// The executor's ffmpeg as the basis takes it: its release, the fix level
-/// of Scryer's build and where it came from, each spelled out, so the basis
-/// does not follow how a type prints itself.
+/// of Scryer's build and where it came from. The text is the one stored
+/// bases were taken over, spelled out here so it no longer follows how the
+/// types print themselves.
 fn ffmpeg_basis(ffmpeg: &WorkerFfmpeg) -> String {
-    let release = ffmpeg.release.map_or_else(
-        || "none".to_string(),
-        |release| format!("{}.{}", release.major, release.minor),
-    );
-    let fork = ffmpeg
-        .fork_level
-        .map_or_else(|| "none".to_string(), |level| level.to_string());
-    format!(
-        "release={release};fork={fork};source={}",
-        ffmpeg.source.as_str()
-    )
+    let release = match ffmpeg.release {
+        Some(release) => format!(
+            "Some(FfmpegRelease {{ major: {}, minor: {} }})",
+            release.major, release.minor
+        ),
+        None => "None".to_string(),
+    };
+    let fork = match ffmpeg.fork_level {
+        Some(level) => format!("Some({level})"),
+        None => "None".to_string(),
+    };
+    let source = match ffmpeg.source {
+        FfmpegSource::Bundled => "Bundled",
+        FfmpegSource::Operator => "Operator",
+        FfmpegSource::Path => "Path",
+        FfmpegSource::Jellyfin => "Jellyfin",
+        FfmpegSource::Unknown => "Unknown",
+    };
+    format!("{release}/{fork}/{source}")
 }
 
 /// The path of a run's side stream upload, as every executor names it.
@@ -965,7 +974,6 @@ mod tests {
     /// and with each of the ffmpeg's optional parts both ways.
     #[test]
     fn resume_basis_is_pinned() {
-        use crate::transcoding::workers::check_in::FfmpegSource;
         use crate::transcoding::workers::ffmpeg::FfmpegRelease;
 
         let pass = crate::transcoding::jobs::pass_spec::tests::pass(
@@ -989,14 +997,17 @@ mod tests {
             source: FfmpegSource::Unknown,
             ..WorkerFfmpeg::default()
         };
-        assert_eq!(ffmpeg_basis(&full), "release=7.1;fork=3;source=bundled");
-        assert_eq!(ffmpeg_basis(&bare), "release=none;fork=none;source=unknown");
+        assert_eq!(
+            ffmpeg_basis(&full),
+            "Some(FfmpegRelease { major: 7, minor: 1 })/Some(3)/Bundled"
+        );
+        assert_eq!(ffmpeg_basis(&bare), "None/None/Unknown");
         for (source, token) in [
-            (FfmpegSource::Bundled, "bundled"),
-            (FfmpegSource::Operator, "operator"),
-            (FfmpegSource::Path, "path"),
-            (FfmpegSource::Jellyfin, "jellyfin"),
-            (FfmpegSource::Unknown, "unknown"),
+            (FfmpegSource::Bundled, "Bundled"),
+            (FfmpegSource::Operator, "Operator"),
+            (FfmpegSource::Path, "Path"),
+            (FfmpegSource::Jellyfin, "Jellyfin"),
+            (FfmpegSource::Unknown, "Unknown"),
         ] {
             let ffmpeg = WorkerFfmpeg {
                 source,
@@ -1004,7 +1015,7 @@ mod tests {
             };
             assert_eq!(
                 ffmpeg_basis(&ffmpeg),
-                format!("release=7.1;fork=3;source={token}")
+                format!("Some(FfmpegRelease {{ major: 7, minor: 1 }})/Some(3)/{token}")
             );
         }
         let source = "/media/Source Film (2001).mkv";
