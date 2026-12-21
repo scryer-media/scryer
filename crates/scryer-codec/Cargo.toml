@@ -1,0 +1,13 @@
+[package]
+name = "scryer-codec"
+version = "0.23.3"
+edition.workspace = true
+
+[dependencies]
+serde = { workspace = true }
+# The one JSON decoder and encoder.
+sonic-rs = { workspace = true }
+# Legacy path only: replies from legacy WASM plugins and library APIs that
+# demand `serde_json` itself. See `json::legacy`.
+serde_json = { workspace = true }
+quick-xml = { workspace = true }

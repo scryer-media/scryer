@@ -10,6 +10,7 @@ members = [
     "crates/scryer-webauthn",
     "crates/scryer-oauth",
     "crates/scryer-outbound-http",
+    "crates/scryer-codec",
     "crates/scryer-release-parser",
     "crates/scryer-image-processing",
     "crates/scryer-infrastructure-sql",
@@ -63,6 +64,7 @@ serde = { version = "1.0", features = ["derive"] }
 # turns on the parser with its `runtime-media-analysis` feature.
 mediaprobe = { version = "0.4.1", default-features = false }
 serde_json = { version = "1.0", features = ["float_roundtrip", "preserve_order"] }
+sonic-rs = "0.5.12"
 base64 = "0.23"
 dotenvy = "0.15"
 thiserror = "2.0"
