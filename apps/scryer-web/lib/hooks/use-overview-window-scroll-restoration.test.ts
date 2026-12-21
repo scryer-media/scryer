@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
+import ts from "typescript";
 
 import {
   anchoredScrollTop,
@@ -7,6 +9,7 @@ import {
   pickScrollAnchors,
   resolveAnchoredScrollTop,
   type ScrollTarget,
+  type useOverviewWindowScrollRestoration,
 } from "./use-overview-window-scroll-restoration.ts";
 
 const ROW_HEIGHT = 100;
@@ -156,4 +159,209 @@ test("window mode restores to the row found in the list's container", () => {
   } finally {
     css.CSS = previousCss;
   }
+});
+
+type EffectPhase = "layout" | "passive";
+type EffectSlot = {
+  phase: EffectPhase;
+  deps: unknown[];
+  run: (() => void | (() => void)) | null;
+  cleanup: (() => void) | undefined;
+};
+
+/**
+ * Runs the real hook against a page that scrolls. Effects commit in React's
+ * order: every changed layout cleanup, then the layout effects, then the
+ * passive cleanups and effects. The page reports a scroll as it happens, so a
+ * listener that is still attached while a layout effect scrolls is caught.
+ */
+function pageHarness(t: test.TestContext) {
+  const slots: unknown[] = [];
+  let cursor = 0;
+  let pathname = "/movies";
+  const scrollListeners = new Set<() => void>();
+  const storage = new Map<string, string>();
+  const frames = new Map<number, () => void>();
+  let nextFrame = 0;
+  const page = {
+    scrollY: 0,
+    innerHeight: 800,
+    addEventListener(type: string, listener: () => void) {
+      if (type === "scroll") scrollListeners.add(listener);
+    },
+    removeEventListener(type: string, listener: () => void) {
+      if (type === "scroll") scrollListeners.delete(listener);
+    },
+    scrollTo({ top }: { top: number }) {
+      page.scrollY = top;
+      for (const listener of [...scrollListeners]) listener();
+    },
+    sessionStorage: {
+      getItem: (key: string) => storage.get(key) ?? null,
+      setItem: (key: string, value: string) => {
+        storage.set(key, value);
+      },
+    },
+    requestAnimationFrame(callback: () => void) {
+      frames.set(++nextFrame, callback);
+      return nextFrame;
+    },
+    cancelAnimationFrame(id: number) {
+      frames.delete(id);
+    },
+  };
+  const globals: Record<string, unknown> = {
+    window: page,
+    document: { documentElement: { scrollHeight: 10_000 } },
+  };
+  for (const [name, value] of Object.entries(globals)) {
+    const previous = Object.getOwnPropertyDescriptor(globalThis, name);
+    Object.defineProperty(globalThis, name, { configurable: true, value });
+    t.after(() => {
+      if (previous) Object.defineProperty(globalThis, name, previous);
+      else Reflect.deleteProperty(globalThis, name);
+    });
+  }
+
+  const same = (a: unknown[], b: unknown[]) =>
+    a.length === b.length &&
+    a.every((value, index) => Object.is(value, b[index]));
+  const effectHook =
+    (phase: EffectPhase) =>
+    (run: () => void | (() => void), deps: unknown[]) => {
+      const index = cursor++;
+      const prior = slots[index] as EffectSlot | undefined;
+      if (prior && same(prior.deps, deps)) return;
+      slots[index] = { phase, deps, run, cleanup: prior?.cleanup };
+    };
+  const react = {
+    useRef(initial: unknown) {
+      const index = cursor++;
+      slots[index] ??= { current: initial };
+      return slots[index];
+    },
+    useMemo<T>(create: () => T, deps: unknown[]) {
+      const index = cursor++;
+      const prior = slots[index] as { deps: unknown[]; value: T } | undefined;
+      if (prior && same(prior.deps, deps)) return prior.value;
+      const value = create();
+      slots[index] = { deps, value };
+      return value;
+    },
+    useCallback<T>(callback: T, deps: unknown[]) {
+      return react.useMemo(() => callback, deps);
+    },
+    useLayoutEffect: effectHook("layout"),
+    useEffect: effectHook("passive"),
+  };
+  const commit = (phase: EffectPhase) => {
+    const changed = slots.filter(
+      (slot): slot is EffectSlot =>
+        (slot as Partial<EffectSlot>).phase === phase &&
+        (slot as EffectSlot).run !== null,
+    );
+    for (const slot of changed) {
+      slot.cleanup?.();
+      slot.cleanup = undefined;
+    }
+    for (const slot of changed) {
+      slot.cleanup = slot.run?.() ?? undefined;
+      slot.run = null;
+    }
+  };
+
+  const code = ts.transpileModule(
+    readFileSync(
+      new URL("./use-overview-window-scroll-restoration.ts", import.meta.url),
+      "utf8",
+    ),
+    {
+      compilerOptions: {
+        module: ts.ModuleKind.CommonJS,
+        target: ts.ScriptTarget.ES2022,
+      },
+    },
+  ).outputText;
+  const module = {
+    exports: {} as {
+      useOverviewWindowScrollRestoration: typeof useOverviewWindowScrollRestoration;
+    },
+  };
+  new Function("require", "module", "exports", code)(
+    (id: string) =>
+      id === "react" ? react : { useLocation: () => ({ pathname }) },
+    module,
+    module.exports,
+  );
+
+  return {
+    page,
+    savedOffset: (path: string) =>
+      storage.get(`scryer:overview-scroll:${path}:window`),
+    render(path: string, openTitleId: string | null, titleShowing: boolean) {
+      pathname = path;
+      cursor = 0;
+      module.exports.useOverviewWindowScrollRestoration({
+        enabled: true,
+        ready: true,
+        openTitleId,
+        titleShowing,
+      });
+      commit("layout");
+      commit("passive");
+    },
+  };
+}
+
+test("a title opens at the top, and going back returns to the grid's position", (t) => {
+  const { page, render, savedOffset } = pageHarness(t);
+  render("/movies", null, false);
+  page.scrollTo({ top: 2400 });
+
+  render("/movies/films/sample-title", "title-a", true);
+  assert.equal(page.scrollY, 0);
+  assert.equal(savedOffset("/movies"), "2400");
+
+  page.scrollTo({ top: 600 });
+  render("/movies", null, false);
+  assert.equal(page.scrollY, 2400);
+});
+
+test("the reset keeps the grid's offset when the title id opens without a new path", (t) => {
+  // A title without a slug opens by query parameter, so the grid and the
+  // title share a pathname, and with it the saved position.
+  const { page, render, savedOffset } = pageHarness(t);
+  render("/movies", null, false);
+  page.scrollTo({ top: 2400 });
+
+  render("/movies", "title-a", true);
+  assert.equal(page.scrollY, 0);
+  assert.equal(savedOffset("/movies"), "2400");
+
+  render("/movies", null, false);
+  assert.equal(page.scrollY, 2400);
+});
+
+test("scrolling while a title is still being looked up is not the grid's", (t) => {
+  const { page, render, savedOffset } = pageHarness(t);
+  render("/movies", null, false);
+  page.scrollTo({ top: 2400 });
+
+  render("/movies", null, true);
+  page.scrollTo({ top: 150 });
+  assert.equal(savedOffset("/movies"), "2400");
+});
+
+test("moving from one title to another starts the next one at the top", (t) => {
+  const { page, render } = pageHarness(t);
+  render("/movies/films/sample-title", "title-a", true);
+  page.scrollTo({ top: 900 });
+
+  render("/movies/films/other-title", "title-b", true);
+  assert.equal(page.scrollY, 0);
+
+  // Reading on in the same title is left alone.
+  page.scrollTo({ top: 500 });
+  render("/movies/films/other-title", "title-b", true);
+  assert.equal(page.scrollY, 500);
 });

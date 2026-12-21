@@ -349,6 +349,7 @@ function useOverviewScrollRestoration({
   React.useLayoutEffect(() => {
     if (!enabled || typeof window === "undefined") {
       pendingScrollTopRef.current = null;
+      pendingAnchorsRef.current = null;
       restoreAttemptsRef.current = 0;
       return;
     }
@@ -373,7 +374,10 @@ function useOverviewScrollRestoration({
     storageKeySuffix,
   ]);
 
-  React.useEffect(() => {
+  // A layout effect, so the listener is gone before any layout effect of the
+  // commit that disables it moves the target. A passive cleanup could still
+  // be waiting then, and would save that move as the list's own position.
+  React.useLayoutEffect(() => {
     if (!enabled || typeof window === "undefined") {
       return;
     }
@@ -596,15 +600,26 @@ function useOverviewScrollRestoration({
   ]);
 }
 
+/**
+ * Keeps the list's page scroll position. An open title takes over the page the
+ * list scrolled, so it starts at the top and its own scrolling is never saved
+ * as the list's.
+ */
 export function useOverviewWindowScrollRestoration({
   enabled,
   ready,
+  openTitleId,
+  titleShowing,
   storageKeySuffix = "window",
   anchorAttribute,
   anchorRootSelector,
 }: {
   enabled: boolean;
   ready: boolean;
+  /** The title the route has open, or null on the list. */
+  openTitleId: string | null;
+  /** A title covers the list, or is about to, whatever the route says yet. */
+  titleShowing: boolean;
   storageKeySuffix?: string;
   /**
    * The attribute whose value keys each row. When given, the position is
@@ -627,7 +642,7 @@ export function useOverviewWindowScrollRestoration({
   );
 
   useOverviewScrollRestoration({
-    enabled,
+    enabled: enabled && openTitleId === null && !titleShowing,
     ready,
     storageKeySuffix,
     kind: "window",
@@ -635,6 +650,13 @@ export function useOverviewWindowScrollRestoration({
     getAnchorRoot,
     getTarget,
   });
+
+  React.useLayoutEffect(() => {
+    if (openTitleId === null || typeof window === "undefined") {
+      return;
+    }
+    writeScrollTop(window, "window", 0);
+  }, [openTitleId]);
 }
 
 export function useOverviewElementScrollRestoration({
