@@ -65,13 +65,13 @@ fn now_text() -> String {
     due_text(Utc::now())
 }
 
-fn json_err(error: serde_json::Error) -> AppError {
+fn json_err(error: scryer_codec::json::JsonError) -> AppError {
     AppError::Repository(format!("subtitle profile JSON: {error}"))
 }
 
 fn profile_from_row(row: &SqlRow) -> AppResult<SubtitleLanguageProfile> {
     let items: Vec<SubtitleProfileItem> =
-        serde_json::from_str(&row.text("items_json")?).map_err(json_err)?;
+        scryer_codec::json::from_str(&row.text("items_json")?).map_err(json_err)?;
     Ok(SubtitleLanguageProfile {
         id: row.text("id")?,
         name: row.text("name")?,
@@ -85,7 +85,7 @@ fn profile_from_row(row: &SqlRow) -> AppResult<SubtitleLanguageProfile> {
 
 fn missing_from_row(row: &SqlRow) -> AppResult<SubtitleMissingRow> {
     let missing: Vec<SubtitleLanguagePref> =
-        serde_json::from_str(&row.text("missing_json")?).map_err(json_err)?;
+        scryer_codec::json::from_str(&row.text("missing_json")?).map_err(json_err)?;
     Ok(SubtitleMissingRow {
         media_file_id: row.text("media_file_id")?,
         title_id: row.text("title_id")?,
@@ -164,7 +164,7 @@ impl SubtitleWantedRepository for SubtitleWantedStore {
     }
 
     async fn save_subtitle_profile(&self, profile: &SubtitleLanguageProfile) -> AppResult<()> {
-        let items_json = serde_json::to_string(&profile.items).map_err(json_err)?;
+        let items_json = scryer_codec::json::to_string(&profile.items).map_err(json_err)?;
         let profile = profile.clone();
         let now = now_text();
         SqlRuntime::run_in_transaction(&self.datastore, "save_subtitle_profile", move |tx| {
@@ -360,7 +360,7 @@ impl SubtitleWantedRepository for SubtitleWantedStore {
                 facet: row.facet.clone(),
                 monitored: row.monitored,
                 sort_title: row.sort_title.clone(),
-                missing: serde_json::to_string(&row.missing).map_err(json_err)?,
+                missing: scryer_codec::json::to_string(&row.missing).map_err(json_err)?,
                 due_at: due_text(row.due_at),
                 ocr_state: row.ocr_state.map(SubtitleOcrState::as_str),
                 ocr_failure_reason: row.ocr_failure_reason.clone(),

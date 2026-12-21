@@ -617,9 +617,10 @@ fn row_to_library_scan_unmatched_item(row: &SqlRow) -> AppResult<LibraryScanUnma
         ))
     })?;
     let search_attempts_json = json_text_or(row, "search_attempts_json", "[]")?;
-    let search_attempts =
-        serde_json::from_str::<Vec<LibraryScanUnmatchedSearchAttempt>>(&search_attempts_json)
-            .map_err(repo_err)?;
+    let search_attempts = scryer_codec::json::from_str::<Vec<LibraryScanUnmatchedSearchAttempt>>(
+        &search_attempts_json,
+    )
+    .map_err(repo_err)?;
 
     Ok(LibraryScanUnmatchedItem {
         id: row.text("id")?,

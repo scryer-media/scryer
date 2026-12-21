@@ -16,6 +16,8 @@ use scryer_application::{
 use scryer_domain::{Id, ProfileSlot};
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
+// `JsonValue` is read only when a stored analysis fails the typed read: each
+// field then falls back to its default on its own, as released versions did.
 use serde_json::Value as JsonValue;
 use std::borrow::Cow;
 use std::collections::HashMap;
@@ -1587,7 +1589,7 @@ impl MediaFileRepository for MediaFileStore {
             return Ok(None);
         };
         let json = row.opt_text("current_score_evaluation")?;
-        json.map(|json| serde_json::from_str(&json).map_err(repo_err))
+        json.map(|json| scryer_codec::json::from_str(&json).map_err(repo_err))
             .transpose()
     }
 
@@ -1597,7 +1599,7 @@ impl MediaFileRepository for MediaFileStore {
         title_id: &str,
         evaluation: &scryer_application::FileScoreEvaluation,
     ) -> AppResult<()> {
-        let json = serde_json::to_string(evaluation).map_err(repo_err)?;
+        let json = scryer_codec::json::to_string(evaluation).map_err(repo_err)?;
         let changed = execute_write(
             &self.datastore,
             "save_score_evaluation",
@@ -2728,7 +2730,7 @@ impl MediaFileRepository for MediaFileStore {
                     metadata_fetched: row.opt_timestamp("metadata_fetched_at")?.is_some(),
                     movie_release_dates: row
                         .opt_text("movie_release_dates_json")?
-                        .map(|value| serde_json::from_str(&value).map_err(repo_err))
+                        .map(|value| scryer_codec::json::from_str(&value).map_err(repo_err))
                         .transpose()?,
                     created_at: row.timestamp_text("created_at")?,
                 })
@@ -2977,7 +2979,7 @@ impl MediaFileRepository for MediaFileStore {
             return Ok(None);
         };
         row.opt_text("transcode_record")?
-            .map(|stored| serde_json::from_str(&stored).map_err(repo_err))
+            .map(|stored| scryer_codec::json::from_str(&stored).map_err(repo_err))
             .transpose()
     }
 
@@ -3096,10 +3098,9 @@ impl MediaFileRepository for MediaFileStore {
                     }
                 })
             });
-        let json = serde_json::to_string(analysis)
+        let json = scryer_codec::json::to_string(analysis)
             .map_err(|error| AppError::Repository(error.to_string()))?;
-        let status = serde_json::to_value(analysis.details.report.status)
-            .map_err(|error| AppError::Repository(error.to_string()))?;
+        let status = probe_status_code(analysis.details.report.status);
         let sql = "UPDATE media_files SET analysis_attempt_revision = {},
                 analysis_attempted_at = {}, analysis_attempt_source =
                     CAST(size_bytes AS TEXT) || ':' || COALESCE(source_signature_scheme, '') || ':' || COALESCE(source_signature_value, ''),
@@ -3109,7 +3110,7 @@ impl MediaFileRepository for MediaFileStore {
         let args = vec![
             SqlArg::I64(i64::from(analysis.details.revision)),
             SqlArg::Text(chrono::Utc::now().to_rfc3339()),
-            SqlArg::Text(status.as_str().unwrap_or("unknown").to_string()),
+            SqlArg::Text(status),
             SqlArg::Text(json),
             SqlArg::I64(i64::from(selection_review)),
             SqlArg::Text(expected.id.clone()),
@@ -3870,9 +3871,8 @@ impl MediaFileRepository for MediaFileStore {
                 placeholders(chunk.len())
             );
             let args = chunk.iter().cloned().map(SqlArg::Text).collect::<Vec<_>>();
-            files.extend(
-                fetch_distinct_media_files(self.datastore.read_exec(), &sql, &args).await?,
-            );
+            files
+                .extend(fetch_distinct_media_files(self.datastore.read_exec(), &sql, &args).await?);
         }
         Ok(files)
     }
@@ -5031,7 +5031,8 @@ fn media_file_source_facts_from_row(
     let Some(json) = row.opt_text("source_facts").ok().flatten() else {
         return Ok(None);
     };
-    let stored: StoredMediaFileSourceFacts = serde_json::from_str(&json).map_err(repo_err)?;
+    let stored: StoredMediaFileSourceFacts =
+        scryer_codec::json::from_str(&json).map_err(repo_err)?;
     let kind =
         scryer_application::MediaFileSourceKind::from_stored(&stored.kind).ok_or_else(|| {
             repo_err(format!(
@@ -5046,7 +5047,7 @@ fn media_file_source_facts_from_row(
                 &stored,
                 ANALYSIS_MAX_BYTES,
             )?;
-            serde_json::from_str::<MediaFileAnalysis>(&json).map_err(repo_err)
+            scryer_codec::json::from_str::<MediaFileAnalysis>(&json).map_err(repo_err)
         })
         .transpose()?;
     Ok(Some(scryer_application::MediaFileSourceFacts {
@@ -5072,7 +5073,7 @@ fn media_file_source_facts_from_row(
         arr_file_evidence: stored
             .arr_file_evidence
             .as_deref()
-            .map(serde_json::from_str)
+            .map(scryer_codec::json::from_str)
             .transpose()
             .map_err(repo_err)?,
         acquisition_score: stored
@@ -5174,7 +5175,7 @@ fn media_file_source_insert_args(
             facts
                 .arr_file_evidence
                 .as_deref()
-                .map(serde_json::to_string)
+                .map(scryer_codec::json::to_string)
                 .transpose()
                 .map_err(repo_err)?,
         ),
@@ -5191,7 +5192,7 @@ fn media_file_source_insert_args(
             source
                 .transcode_record
                 .as_deref()
-                .map(serde_json::to_string)
+                .map(scryer_codec::json::to_string)
                 .transpose()
                 .map_err(repo_err)?,
         ),
@@ -5363,7 +5364,7 @@ fn media_analysis_attempt_from_row(
     } else {
         let document = row
             .opt_text("analysis_attempt_json")?
-            .and_then(|json| serde_json::from_str::<JsonValue>(&json).ok());
+            .and_then(|json| scryer_codec::json::from_str::<JsonValue>(&json).ok());
         let details = document
             .as_ref()
             .and_then(|document| document.get("details"));
@@ -5377,7 +5378,10 @@ fn media_analysis_attempt_from_row(
         )
     };
     let report = report.unwrap_or_else(|| scryer_media_types::ProbeReport {
-        status: serde_json::from_value(JsonValue::String(status)).unwrap_or_default(),
+        status: scryer_media_types::ProbeStatus::deserialize(serde::de::value::StrDeserializer::<
+            serde::de::value::Error,
+        >::new(&status))
+        .unwrap_or_default(),
         ..Default::default()
     });
     Ok(Some(scryer_media_types::AnalysisAttempt {
@@ -5459,6 +5463,34 @@ struct StoredAnalysisFields {
     dovi_bl_compat_id: Option<u8>,
 }
 
+/// Whether a stored analysis document carries `details.report`, read without
+/// building the document. A `null` report reads as absent, as it never
+/// deserializes into a report.
+#[derive(serde::Deserialize)]
+struct StoredReportPresence {
+    #[serde(default)]
+    details: Option<StoredDetailsReportPresence>,
+}
+
+#[derive(serde::Deserialize)]
+struct StoredDetailsReportPresence {
+    #[serde(default)]
+    report: Option<serde::de::IgnoredAny>,
+}
+
+/// The stored code of a probe status: its serde name, as the attempt status
+/// column has always held it. Unit variants serialize as a plain string.
+fn probe_status_code(status: scryer_media_types::ProbeStatus) -> String {
+    scryer_codec::json::to_string(&status)
+        .ok()
+        .and_then(|text| {
+            text.strip_prefix('"')
+                .and_then(|text| text.strip_suffix('"'))
+                .map(str::to_string)
+        })
+        .unwrap_or_else(|| "unknown".to_string())
+}
+
 impl AnalysisParts {
     /// Reads a stored analysis column value. A file without a stored analysis
     /// reads as the empty document, as a blank one always did; an unreadable
@@ -5482,18 +5514,20 @@ impl AnalysisParts {
 
     fn from_json(json: &str) -> Self {
         if json.trim_start().starts_with('{')
-            && let Ok(fields) = serde_json::from_str::<StoredAnalysisFields>(json)
+            && let Ok(fields) = scryer_codec::json::from_str::<StoredAnalysisFields>(json)
         {
             let (details, attempt_report) = match fields.details {
                 None => (Default::default(), None),
                 // A default report may also mean the details carry no report,
                 // which a succeeded attempt reads differently; settle it from
                 // the document itself.
+                // The details read, so a report that is present read as this
+                // default; only whether the key is there is left to settle.
                 Some(details) if details.report == scryer_media_types::ProbeReport::default() => {
-                    let attempt_report = serde_json::from_str::<JsonValue>(json)
+                    let attempt_report = scryer_codec::json::from_str::<StoredReportPresence>(json)
                         .ok()
-                        .as_ref()
-                        .and_then(attempt_report_from_value);
+                        .and_then(|presence| presence.details?.report)
+                        .map(|_| scryer_media_types::ProbeReport::default());
                     (details, attempt_report)
                 }
                 Some(details) => {
@@ -5515,7 +5549,7 @@ impl AnalysisParts {
                 attempt_disc,
             );
         }
-        Self::from_value(&serde_json::from_str(json).unwrap_or(JsonValue::Null))
+        Self::from_value(&scryer_codec::json::from_str(json).unwrap_or(JsonValue::Null))
     }
 
     /// Reads each field on its own, so one unreadable field falls back to its
@@ -5716,7 +5750,7 @@ fn title_media_file_columns(
         arr_file_evidence: row
             .opt_text("arr_file_evidence")?
             .as_deref()
-            .map(serde_json::from_str)
+            .map(scryer_codec::json::from_str)
             .transpose()
             .map_err(repo_err)?,
         source: media_file_source_facts_from_row(row)?.map(Box::new),
@@ -5778,7 +5812,7 @@ fn row_to_persisted_content_hashes(
 
 fn string_array_from_json_column(row: &SqlRow, column: &str, context: &str) -> Vec<String> {
     match row.opt_text(column) {
-        Ok(Some(json)) => match serde_json::from_str::<Vec<String>>(&json) {
+        Ok(Some(json)) => match scryer_codec::json::from_str::<Vec<String>>(&json) {
             Ok(mut values) => {
                 values.sort();
                 values.dedup();
@@ -5918,6 +5952,40 @@ mod source_tests;
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn probe_status_code_is_the_stored_snake_case_name_and_reads_back() {
+        use scryer_media_types::ProbeStatus;
+        for (status, code) in [
+            (ProbeStatus::Unknown, "unknown"),
+            (ProbeStatus::Complete, "complete"),
+            (ProbeStatus::Incomplete, "incomplete"),
+            (ProbeStatus::Encrypted, "encrypted"),
+        ] {
+            assert_eq!(super::probe_status_code(status), code);
+            let read = ProbeStatus::deserialize(serde::de::value::StrDeserializer::<
+                serde::de::value::Error,
+            >::new(code))
+            .unwrap();
+            assert_eq!(read, status);
+        }
+    }
+
+    #[test]
+    fn report_presence_reads_only_whether_details_carry_a_report() {
+        let present = |json: &str| {
+            scryer_codec::json::from_str::<super::StoredReportPresence>(json)
+                .ok()
+                .and_then(|presence| presence.details?.report)
+                .is_some()
+        };
+        assert!(present(
+            r#"{"details":{"report":{"status":"unknown"}},"audio_languages":[]}"#
+        ));
+        assert!(!present(r#"{"details":{"revision":1}}"#));
+        assert!(!present(r#"{"details":{"report":null}}"#));
+        assert!(!present(r#"{"audio_languages":["eng"]}"#));
+    }
+
     use super::*;
     use crate::media::shows::store::ShowStore;
     use crate::media::titles::store::TitleStore;

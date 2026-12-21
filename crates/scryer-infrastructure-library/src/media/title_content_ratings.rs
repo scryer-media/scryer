@@ -21,9 +21,10 @@ pub async fn replace_title_content_ratings_tx(
     delete_title_content_ratings_tx(tx, title_id).await?;
     let mut rows = Vec::with_capacity(ratings.len());
     for (sort_index, rating) in ratings.iter().enumerate() {
-        let certifications = serde_json::to_string(&rating.certifications).map_err(|error| {
-            AppError::Repository(format!("encode content certifications: {error}"))
-        })?;
+        let certifications =
+            scryer_codec::json::to_string(&rating.certifications).map_err(|error| {
+                AppError::Repository(format!("encode content certifications: {error}"))
+            })?;
         rows.push(vec![
             SqlArg::Text(title_id.to_string()),
             SqlArg::I32(sort_index as i32),
@@ -135,7 +136,7 @@ async fn load_chunk(
             continue;
         };
         let certifications: Vec<ContentCertification> =
-            serde_json::from_str(&row.text("certifications_json")?).map_err(|error| {
+            scryer_codec::json::from_str(&row.text("certifications_json")?).map_err(|error| {
                 AppError::Repository(format!("decode content certifications: {error}"))
             })?;
         ratings.push(ContentRating {

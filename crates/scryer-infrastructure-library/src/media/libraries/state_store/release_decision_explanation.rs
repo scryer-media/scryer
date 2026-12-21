@@ -76,7 +76,11 @@ impl ReleaseDecisionExplanationEncoder {
         serialized: &str,
     ) -> Result<Option<Vec<u8>>, ReleaseDecisionExplanationCodecError> {
         match check_value_parse(serialized.as_bytes()) {
-            Ok(ValueParseShape::Plain) => self.compress_canonical(serialized.as_bytes()).map(Some),
+            // Text holding a negative zero is still what serde_json wrote
+            // and is kept as written, as before.
+            Ok(ValueParseShape::Plain | ValueParseShape::MayHoldNegativeZero) => {
+                self.compress_canonical(serialized.as_bytes()).map(Some)
+            }
             Ok(ValueParseShape::ExpandsRawValue) | Err(_) => self.encode(Some(serialized)),
         }
     }
@@ -120,9 +124,9 @@ impl ReleaseDecisionExplanationEncoder {
 fn canonical_explanation(
     explanation_json: &str,
 ) -> Result<Vec<u8>, ReleaseDecisionExplanationCodecError> {
-    let value: Value = serde_json::from_str(explanation_json)
+    let value: Value = scryer_codec::json::from_str(explanation_json)
         .map_err(|error| codec_error(format!("explanation is not valid JSON: {error}")))?;
-    serde_json::to_vec(&value)
+    scryer_codec::json::to_vec(&value)
         .map_err(|error| codec_error(format!("failed to canonicalize explanation JSON: {error}")))
 }
 
@@ -148,9 +152,12 @@ pub(crate) fn decode_release_decision_explanation_record(
         return Ok(None);
     };
     match check_value_parse(&decoded).map_err(invalid_decoded_json)? {
-        ValueParseShape::Plain => {}
+        // Stored text holding a negative zero is returned as stored, as it
+        // always was; a codec reparse would read it as 0.0.
+        ValueParseShape::Plain | ValueParseShape::MayHoldNegativeZero => {}
         ValueParseShape::ExpandsRawValue => {
-            let value: Value = serde_json::from_slice(&decoded).map_err(invalid_decoded_json)?;
+            let value: Value =
+                scryer_codec::json::from_slice(&decoded).map_err(invalid_decoded_json)?;
             return Ok(Some(ReleaseDecisionExplanation::from_value(&value)));
         }
     }
@@ -163,7 +170,9 @@ pub(crate) fn decode_release_decision_explanation_record(
     Ok(Some(ReleaseDecisionExplanation::stored_canonical(text)))
 }
 
-fn invalid_decoded_json(error: serde_json::Error) -> ReleaseDecisionExplanationCodecError {
+fn invalid_decoded_json(
+    error: scryer_codec::json::JsonError,
+) -> ReleaseDecisionExplanationCodecError {
     codec_error(format!(
         "decompressed explanation is not valid JSON: {error}"
     ))
