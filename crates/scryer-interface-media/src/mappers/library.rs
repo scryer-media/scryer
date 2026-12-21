@@ -1,4 +1,3 @@
-use super::acquisition::{extract_tag_bool, extract_tag_string};
 use super::runtime::monitor_type_value_from_normalized;
 use super::*;
 
@@ -97,42 +96,41 @@ pub fn from_title_projected(
     title: Title,
     projection: scryer_application::TitleRowProjection,
 ) -> TitlePayload {
-    let quality_profile_id = extract_tag_string(&title.tags, "scryer:quality-profile:");
-    let monitor_type = extract_tag_string(&title.tags, "scryer:monitor-type:")
-        .as_deref()
-        .and_then(MonitorTypeValue::from_tag_value);
+    // The deprecated `tags` field is the labels followed by the settings and
+    // anime facts in their legacy entry form, in a fixed order.
+    let legacy_tags = title.legacy_tag_bag();
+    let options = &title.options;
+    let quality_profile_id = options.quality_profile_id.clone();
+    let monitor_type = options.monitor_type.map(MonitorTypeValue::from_domain);
     let use_season_folders = if title.facet == MediaFacet::Movie {
         None
     } else {
-        extract_tag_string(&title.tags, "scryer:season-folder:")
-            .map(|value| !value.eq_ignore_ascii_case("disabled"))
+        options.use_season_folders
     };
-    let monitor_specials = extract_tag_bool(&title.tags, "scryer:monitor-specials:");
-    let inter_season_movies = extract_tag_bool(&title.tags, "scryer:inter-season-movies:");
-    let filler_policy = extract_tag_string(&title.tags, "scryer:filler-policy:")
-        .as_deref()
-        .and_then(FillerPolicyValue::from_app_str);
-    let recap_policy = extract_tag_string(&title.tags, "scryer:recap-policy:")
-        .as_deref()
-        .and_then(RecapPolicyValue::from_app_str);
-    let release_numbering =
-        extract_tag_string(&title.tags, scryer_domain::RELEASE_NUMBERING_TAG_PREFIX)
-            .as_deref()
-            .and_then(ReleaseNumberingValue::from_app_str);
+    let monitor_specials = options.monitor_specials;
+    let inter_season_movies = options.inter_season_movies;
+    let filler_policy = options.filler_policy.map(FillerPolicyValue::from_domain);
+    let recap_policy = options.recap_policy.map(RecapPolicyValue::from_domain);
+    let release_numbering = options
+        .release_numbering
+        .map(ReleaseNumberingValue::from_domain);
+    let search_languages = options.search_languages.clone();
+    let search_aliases = options.search_aliases.clone();
     let (library_numbering, community_layout_available, library_layout_applied) =
         if title.facet == MediaFacet::Movie {
             (None, false, false)
         } else {
             (
-                extract_tag_string(&title.tags, scryer_domain::LIBRARY_NUMBERING_TAG_PREFIX)
-                    .as_deref()
-                    .and_then(LibraryNumberingValue::from_app_str),
-                scryer_domain::title_has_community_layout(&title.tags),
-                scryer_domain::LibraryNumbering::from_title_tags(&title.tags)
+                options
+                    .library_numbering
+                    .map(LibraryNumberingValue::from_domain),
+                options.community_layout_available,
+                options.effective_library_numbering()
                     == scryer_domain::LibraryNumbering::Community
-                    && scryer_domain::library_layout_applied(&title.tags),
+                    && options.library_layout_applied,
             )
         };
+    let anime_facts = title.anime_facts.clone();
     let poster_upstream = title.poster_source_url.as_deref().or(title
         .poster_url
         .as_deref()
@@ -172,7 +170,13 @@ pub fn from_title_projected(
         name: title.name,
         facet: MediaFacetValue::from_domain(title.facet),
         monitored: title.monitored,
-        tags: title.tags,
+        tags: legacy_tags,
+        labels: title.tags,
+        search_languages,
+        search_aliases,
+        mal_score: anime_facts.mal_score,
+        anime_media_type: anime_facts.media_type,
+        anime_status: anime_facts.status,
         external_ids: title
             .external_ids
             .into_iter()

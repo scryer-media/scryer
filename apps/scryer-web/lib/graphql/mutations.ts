@@ -1627,12 +1627,12 @@ export const deleteTitleTagDefinitionMutation = `mutation DeleteTitleTagDefiniti
   }
 }`;
 
-/// A patch, not a replacement: reserved `scryer:` entries survive untouched,
-/// and one denied library leaves the whole set unchanged.
+/// A patch, not a replacement: one denied library leaves the whole set
+/// unchanged. `tags` is read from the title's labels.
 export const updateTitleTagsMutation = `mutation UpdateTitleTags($input: UpdateTitleTagsInput!) {
   updateTitleTags(input: $input) {
     id
-    tags
+    tags: labels
   }
 }`;
 
@@ -2086,7 +2086,9 @@ export const updateTitleMutation = `mutation UpdateTitle($input: UpdateTitleInpu
     id
     name
     facet
-    tags
+    tags: labels
+    searchLanguages
+    searchAliases
     monitored
     minAvailability
     qualityProfileId

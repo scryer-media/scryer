@@ -11,15 +11,15 @@ pub(crate) struct ResolvedTitleOptionsInput {
     pub min_availability: Option<Option<String>>,
     pub quality_profile_id: Option<Option<String>>,
     pub root_folder_id: Option<Option<String>>,
-    pub monitor_type: Option<Option<String>>,
+    pub monitor_type: Option<Option<scryer_domain::MonitorType>>,
     pub use_season_folders: Option<Option<bool>>,
     pub metadata_language: Option<Option<String>>,
     pub monitor_specials: Option<Option<bool>>,
     pub inter_season_movies: Option<Option<bool>>,
-    pub filler_policy: Option<Option<String>>,
-    pub recap_policy: Option<Option<String>>,
-    pub release_numbering: Option<Option<String>>,
-    pub library_numbering: Option<Option<String>>,
+    pub filler_policy: Option<Option<scryer_domain::FillerPolicy>>,
+    pub recap_policy: Option<Option<scryer_domain::RecapPolicy>>,
+    pub release_numbering: Option<Option<scryer_domain::ReleaseNumbering>>,
+    pub library_numbering: Option<Option<scryer_domain::LibraryNumbering>>,
     pub monitor_selection: Option<Option<scryer_domain::MonitorSelection>>,
     /// Stored in the title's settings rather than on its row; validated.
     pub required_audio_languages: Option<Option<Vec<String>>>,
@@ -34,14 +34,14 @@ impl ResolvedTitleOptionsInput {
             search_aliases: self.search_aliases.clone(),
             quality_profile_id: self.quality_profile_id.clone(),
             root_folder_id: self.root_folder_id.clone(),
-            monitor_type: self.monitor_type.clone(),
+            monitor_type: self.monitor_type,
             use_season_folders: self.use_season_folders,
             monitor_specials: self.monitor_specials,
             inter_season_movies: self.inter_season_movies,
-            filler_policy: self.filler_policy.clone(),
-            recap_policy: self.recap_policy.clone(),
-            release_numbering: self.release_numbering.clone(),
-            library_numbering: self.library_numbering.clone(),
+            filler_policy: self.filler_policy,
+            recap_policy: self.recap_policy,
+            release_numbering: self.release_numbering,
+            library_numbering: self.library_numbering,
             monitor_selection: self.monitor_selection.clone(),
             required_audio_languages: self.required_audio_languages.clone(),
             preferred_audio_languages: self.preferred_audio_languages.clone(),
@@ -51,155 +51,56 @@ impl ResolvedTitleOptionsInput {
     }
 }
 
-fn push_structured_tag(tags: &mut Vec<String>, prefix: &str, value: Option<String>) {
-    let Some(value) = value else {
-        return;
+/// Reads a bag sent through the deprecated `tags` inputs into the title's
+/// labels and settings. The bag replaces the title's labels and every setting
+/// it can carry, as a whole-bag write did; settings the server records
+/// (layout state) and anime facts are not taken from it.
+///
+/// Refused with `INTERFACE_RESERVED_TAG`: search languages and aliases (set
+/// through the title options, which bound them), the layout mark the server
+/// records, and any other `scryer:` entry no setting reads.
+pub(crate) fn parse_submitted_title_tags(
+    tags: &[String],
+) -> GqlResult<scryer_domain::TitleSettings> {
+    let reserved = |reason: String| {
+        to_gql_error(scryer_application::AppError::validation_refused(
+            scryer_interface_core::refusal::INTERFACE_RESERVED_TAG,
+            reason,
+        ))
     };
-    let normalized = value.trim();
-    if normalized.is_empty() {
-        return;
-    }
-    tags.push(format!("{prefix}{normalized}"));
-}
-
-fn set_structured_tag(tags: &mut Vec<String>, prefix: &str, value: Option<String>) {
-    tags.retain(|tag| !tag.starts_with(prefix));
-    push_structured_tag(tags, prefix, value);
-}
-
-fn normalize_title_tag(tag: String) -> Option<String> {
-    let trimmed = tag.trim().to_string();
-    if trimmed.is_empty() {
-        return None;
-    }
-
-    Some(if trimmed.starts_with("scryer:") {
-        trimmed
-    } else {
-        trimmed.to_lowercase()
-    })
-}
-
-/// Search languages and aliases are bounded title options; the raw `tags`
-/// field must not carry them past the option validation.
-const OPTION_ONLY_TAG_PREFIXES: [&str; 2] = [
-    scryer_domain::SEARCH_LANGUAGES_TAG_PREFIX,
-    scryer_domain::SEARCH_ALIASES_TAG_PREFIX,
-];
-
-pub(crate) fn normalize_title_tags(tags: Vec<String>) -> GqlResult<Vec<String>> {
-    let tags: Vec<String> = tags.into_iter().filter_map(normalize_title_tag).collect();
-    if let Some(prefix) = OPTION_ONLY_TAG_PREFIXES
-        .into_iter()
-        .find(|prefix| tags.iter().any(|tag| tag.starts_with(prefix)))
-    {
-        return Err(to_gql_error(
-            scryer_application::AppError::validation_refused(
-                scryer_interface_core::refusal::INTERFACE_RESERVED_TAG,
-                format!("tags cannot set {prefix}*; use the title options instead"),
-            ),
-        ));
-    }
-    // Only the server records whether a title's files follow its layout. A
-    // `tags` write that leaves it out keeps it; one that names it is refused.
-    if tags
-        .iter()
-        .any(|tag| tag == scryer_domain::LIBRARY_LAYOUT_APPLIED_TAG)
-    {
-        return Err(to_gql_error(
-            scryer_application::AppError::validation_refused(
-                scryer_interface_core::refusal::INTERFACE_RESERVED_TAG,
-                format!(
-                    "tags cannot set {}; it is recorded by the server",
-                    scryer_domain::LIBRARY_LAYOUT_APPLIED_TAG
-                ),
-            ),
-        ));
-    }
-    Ok(tags)
-}
-
-pub(crate) fn apply_title_options(tags: &mut Vec<String>, options: ResolvedTitleOptionsInput) {
-    for (prefix, patch) in [
-        (
+    for raw in tags {
+        let tag = raw.trim().to_lowercase();
+        if let Some(prefix) = [
             scryer_domain::SEARCH_LANGUAGES_TAG_PREFIX,
-            options.search_languages,
-        ),
-        (
             scryer_domain::SEARCH_ALIASES_TAG_PREFIX,
-            options.search_aliases,
-        ),
-    ] {
-        if let Some(value) = patch {
-            scryer_domain::set_title_search_option(tags, prefix, value);
+        ]
+        .into_iter()
+        .find(|prefix| tag.starts_with(prefix))
+        {
+            return Err(reserved(format!(
+                "tags cannot set {prefix}*; use the title options instead"
+            )));
+        }
+        // Only the server records whether a title's files follow its layout.
+        if tag == scryer_domain::LIBRARY_LAYOUT_APPLIED_TAG {
+            return Err(reserved(format!(
+                "tags cannot set {}; it is recorded by the server",
+                scryer_domain::LIBRARY_LAYOUT_APPLIED_TAG
+            )));
         }
     }
-    if let Some(value) = options.quality_profile_id {
-        set_structured_tag(tags, "scryer:quality-profile:", value);
+    let parsed =
+        scryer_domain::parse_title_tag_bag(tags, scryer_domain::TitleTagBagSource::Submitted);
+    if let Some(tag) = scryer_domain::refused_submitted_tag(&parsed) {
+        return Err(reserved(format!("tags cannot set {tag}; no setting reads it")));
     }
-    if let Some(value) = options.monitor_type {
-        set_structured_tag(tags, "scryer:monitor-type:", value);
-    }
-    if let Some(value) = options.filler_policy {
-        set_structured_tag(tags, "scryer:filler-policy:", value);
-    }
-    if let Some(value) = options.recap_policy {
-        set_structured_tag(tags, "scryer:recap-policy:", value);
-    }
-    if let Some(value) = options.release_numbering {
-        set_structured_tag(tags, scryer_domain::RELEASE_NUMBERING_TAG_PREFIX, value);
-    }
-    if let Some(value) = options.library_numbering {
-        // `official` is the default; storing it would only add a tag.
-        set_structured_tag(
-            tags,
-            scryer_domain::LIBRARY_NUMBERING_TAG_PREFIX,
-            value.filter(|value| value != scryer_domain::LibraryNumbering::Official.as_str()),
-        );
-    }
-
-    if let Some(use_season_folders) = options.use_season_folders {
-        set_structured_tag(
-            tags,
-            "scryer:season-folder:",
-            use_season_folders.map(|use_season_folders| {
-                if use_season_folders {
-                    "enabled"
-                } else {
-                    "disabled"
-                }
-                .to_string()
-            }),
-        );
-    }
-
-    if let Some(monitor_specials) = options.monitor_specials {
-        set_structured_tag(
-            tags,
-            "scryer:monitor-specials:",
-            monitor_specials.map(|monitor_specials| {
-                if monitor_specials { "true" } else { "false" }.to_string()
-            }),
-        );
-    }
-
-    if let Some(inter_season_movies) = options.inter_season_movies {
-        set_structured_tag(
-            tags,
-            "scryer:inter-season-movies:",
-            inter_season_movies.map(|inter_season_movies| {
-                if inter_season_movies { "true" } else { "false" }.to_string()
-            }),
-        );
-    }
-}
-
-pub(crate) fn merge_title_option_tags(
-    mut tags: Vec<String>,
-    options: ResolvedTitleOptionsInput,
-) -> Vec<String> {
-    apply_title_options(&mut tags, options);
-    tags
+    let mut options = parsed.options;
+    options.library_layout_applied = false;
+    options.community_layout_available = false;
+    Ok(scryer_domain::TitleSettings {
+        labels: parsed.labels,
+        options,
+    })
 }
 
 pub(crate) fn map_add_input(
@@ -211,7 +112,7 @@ pub(crate) fn map_add_input(
         facet,
         library_id: _,
         monitored,
-        mut tags,
+        tags,
         options: _,
         external_ids,
         smg_id,
@@ -234,7 +135,9 @@ pub(crate) fn map_add_input(
     } = input;
 
     let parsed_facet = facet.into_domain();
-    tags = normalize_title_tags(tags)?;
+    let settings = parse_submitted_title_tags(&tags)?;
+    let tags = settings.labels;
+    let mut options = settings.options;
     let root_folder_id = resolved_options
         .as_ref()
         .and_then(|options| options.root_folder_id.clone().flatten());
@@ -242,8 +145,8 @@ pub(crate) fn map_add_input(
         .as_ref()
         .and_then(|options| options.min_availability.clone())
         .unwrap_or(min_availability);
-    if let Some(options) = resolved_options {
-        apply_title_options(&mut tags, options);
+    if let Some(resolved) = resolved_options {
+        resolved.to_application_patch().apply_to(&mut options);
     }
 
     let mut external_ids = external_ids
@@ -275,6 +178,7 @@ pub(crate) fn map_add_input(
         }
     }
     Ok(NewTitle {
+        options,
         name,
         facet: parsed_facet,
         monitored,
@@ -392,7 +296,65 @@ mod tests {
         let mut input = add_input(MediaFacetValue::Movie, Vec::new());
         input.tags = vec!["Keep".to_string(), "scryer:monitor-type:all".to_string()];
         let title = map_add_input(input, None).expect("ordinary tags map");
-        assert_eq!(title.tags, ["keep", "scryer:monitor-type:all"]);
+        assert_eq!(title.tags, ["keep"]);
+        // A garbage monitor value acted as monitoring every episode.
+        assert_eq!(
+            title.options.monitor_type,
+            Some(scryer_domain::MonitorType::AllEpisodes)
+        );
+    }
+
+    #[test]
+    fn map_add_input_reads_settings_entries_into_typed_options() {
+        let mut input = add_input(MediaFacetValue::Series, Vec::new());
+        input.tags = vec![
+            "Keep".to_string(),
+            " SCRYER:Monitor-Type:futureEpisodes ".to_string(),
+            "scryer:quality-profile:profile-fixture".to_string(),
+            "scryer:season-folder:disabled".to_string(),
+            "scryer:release-numbering:dvd".to_string(),
+            "scryer:mal-score:8.5".to_string(),
+            "keep".to_string(),
+        ];
+        let title = map_add_input(input, None).expect("settings entries map");
+        assert_eq!(title.tags, ["keep"]);
+        assert_eq!(
+            title.options.monitor_type,
+            Some(scryer_domain::MonitorType::FutureEpisodes)
+        );
+        assert_eq!(
+            title.options.quality_profile_id.as_deref(),
+            Some("profile-fixture")
+        );
+        assert_eq!(title.options.use_season_folders, Some(false));
+        assert_eq!(
+            title.options.release_numbering,
+            Some(scryer_domain::ReleaseNumbering::Dvd)
+        );
+    }
+
+    #[test]
+    fn map_add_input_refuses_reserved_entries_no_setting_reads() {
+        for tag in [
+            "scryer:unknown-setting:value",
+            "scryer:library-layout:applied",
+        ] {
+            let mut input = add_input(MediaFacetValue::Series, Vec::new());
+            input.tags = vec![tag.to_string()];
+            let error = map_add_input(input, None).expect_err(tag);
+            let code = error
+                .extensions
+                .as_ref()
+                .and_then(|extensions| extensions.get("reason"))
+                .cloned();
+            assert_eq!(
+                code,
+                Some(async_graphql::Value::from(
+                    scryer_interface_core::refusal::INTERFACE_RESERVED_TAG
+                )),
+                "{tag}"
+            );
+        }
     }
 
     #[test]

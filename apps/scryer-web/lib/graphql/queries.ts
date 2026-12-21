@@ -665,7 +665,9 @@ const MOVIE_SIDE_PANEL_TITLE_FIELDS = `
     libraryName
     librarySlug
     monitored
-    tags
+    tags: labels
+    searchLanguages
+    searchAliases
     playbackLinks {
       connectionId
       displayName
@@ -751,7 +753,9 @@ const SERIES_SIDE_PANEL_TITLE_FIELDS = `
     libraryId
     librarySlug
     monitored
-    tags
+    tags: labels
+    searchLanguages
+    searchAliases
     playbackLinks {
       connectionId
       displayName
@@ -816,7 +820,7 @@ export const TITLE_MUTATION_RESULT_FIELDS = `
     libraryName
     librarySlug
     monitored
-    tags
+    tags: labels
     externalIds {
       source
       value
@@ -1750,7 +1754,7 @@ export const TITLE_LIST_FIELDS = `
     libraryName
     librarySlug
     monitored
-    tags
+    tags: labels
     slug
     year
     posterUrl
@@ -1802,7 +1806,7 @@ const TITLE_CATALOG_BASE_FIELDS = `
     facet
     libraryId
     monitored
-    tags
+    tags: labels
     slug
     year
     posterUrl
@@ -1931,7 +1935,7 @@ export const TITLE_CATALOG_SEARCH_FIELDS = `
     libraryName
     librarySlug
     monitored
-    tags
+    tags: labels
     slug
     sortTitle
     year
