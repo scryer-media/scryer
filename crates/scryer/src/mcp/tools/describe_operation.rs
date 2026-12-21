@@ -12,9 +12,9 @@ use crate::error_reasons::{
     HTTP_MCP_SCHEMA_UNREADABLE,
 };
 use crate::mcp::catalog::{CATALOG, DENIED, Operation, Resolution, cut_line};
-use crate::mcp::schema_index::{InputField, NamedType, SchemaIndex, schema_index};
+use crate::mcp::schema_index::{InputField, NamedType, SchemaIndex, base_name, schema_index};
 use crate::mcp::server::json_result;
-use async_graphql::parser::types::Type;
+use async_graphql::parser::types::{BaseType, Type};
 use rmcp::ErrorData;
 use rmcp::model::CallToolResult;
 use serde_json::{Map, Value, json};
@@ -35,7 +35,14 @@ const RETURNS_FIELDS_MAX: usize = 80;
 /// Characters of an operation name.
 pub(super) const NAME_MAX_CHARS: usize = 100;
 
-const BUILT_IN_SCALARS: &[&str] = &["String", "Int", "Float", "Boolean", "ID"];
+const BUILT_IN_SCALARS: &[&str] = &["String", "Int", "Float", "Boolean", ID_SCALAR];
+
+/// The GraphQL scalar that names one record.
+const ID_SCALAR: &str = "ID";
+
+/// The note on an operation that acts on one id.
+const AT_SCALE: &str =
+    "For many ids, script this document (document: true) against /graphql with the API key.";
 
 pub(super) fn entry() -> ToolEntry {
     ToolEntry {
@@ -156,11 +163,57 @@ fn run(context: ToolContext, arguments: Arguments) -> ToolFuture {
         if !unexpanded.is_empty() {
             result.insert("unexpanded".into(), json!(unexpanded));
         }
+        let ids = one_ids(operation, &index);
+        if !ids.is_empty() {
+            result.insert("one_id".into(), json!(ids));
+            result.insert("at_scale".into(), json!(AT_SCALE));
+        }
         if with_document {
             result.insert("document".into(), json!(operation.text));
         }
         Ok(json_result(Value::Object(result)))
     })
+}
+
+/// The required single `ID` variables of `operation`, and the required
+/// single `ID` fields of its input-object variables as `variable.field`;
+/// none when any of those is a list of ids, which already acts on many.
+fn one_ids(operation: &Operation, index: &SchemaIndex) -> Vec<String> {
+    let one = |ty: &Type| !ty.nullable && matches!(ty.base, BaseType::Named(_));
+    let mut ids = Vec::new();
+    for variable in &operation.variables {
+        let Some(ty) = Type::new(&variable.ty) else {
+            continue;
+        };
+        let base = base_name(&ty);
+        if base == ID_SCALAR {
+            if !matches!(ty.base, BaseType::Named(_)) {
+                return Vec::new();
+            }
+            if one(&ty) {
+                ids.push(variable.name.clone());
+            }
+            continue;
+        }
+        let Some(NamedType::Input { fields, .. }) = index.named(base) else {
+            continue;
+        };
+        if !one(&ty) {
+            continue;
+        }
+        for field in fields.iter().filter(|field| field.base == ID_SCALAR) {
+            let Some(field_ty) = Type::new(&field.ty) else {
+                continue;
+            };
+            if !matches!(field_ty.base, BaseType::Named(_)) {
+                return Vec::new();
+            }
+            if one(&field_ty) {
+                ids.push(format!("{}.{}", variable.name, field.name));
+            }
+        }
+    }
+    ids
 }
 
 /// A root field's schema facts: its description, arguments, result type with

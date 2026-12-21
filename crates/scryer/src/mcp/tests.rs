@@ -1891,6 +1891,40 @@ async fn describe_operation_gives_variables_and_the_types_they_use() {
 }
 
 #[tokio::test]
+async fn single_id_operations_point_at_scripting_for_many_ids() {
+    let fixture = fixture().await;
+    let key = fixture.api_key.clone();
+    for (name, ids) in [
+        ("TitleDecisions", json!(["titleId"])),
+        ("TitleMediaAnalysis", json!(["id"])),
+        // A list of ids already acts on many; an optional id filters.
+        ("UpdateTitleTags", Value::Null),
+        ("DownloadQueuePage", Value::Null),
+        ("IndexerRouting", Value::Null),
+    ] {
+        let described = success(
+            "describe_operation",
+            &call(&fixture, &key, "describe_operation", json!({"name": name})).await,
+        );
+        match ids {
+            Value::Null => {
+                assert!(described.get("one_id").is_none(), "{described}");
+                assert!(described.get("at_scale").is_none(), "{described}");
+            }
+            ids => {
+                assert_eq!(described["one_id"], ids, "{described}");
+                assert!(
+                    described["at_scale"]
+                        .as_str()
+                        .is_some_and(|note| note.contains("/graphql")),
+                    "{described}"
+                );
+            }
+        }
+    }
+}
+
+#[tokio::test]
 async fn run_query_serves_catalog_queries_and_refuses_with_codes() {
     let fixture = fixture().await;
     seed_quality_profiles(&fixture).await;
