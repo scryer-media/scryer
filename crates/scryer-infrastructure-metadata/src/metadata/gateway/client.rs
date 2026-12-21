@@ -9,8 +9,7 @@ use aws_lc_rs::digest;
 use reqwest::Client;
 use scryer_application::{
     AnimeEpisodeMapping, AnimeMapping, AnimeMovie, AppError, AppResult, BulkArtworkUrlResult,
-    BulkMetadataResult, ContentCertification, ContentRating, DiscoveryCollectionCompletionInput,
-    DiscoveryCollectionCompletionResult, DiscoveryContextChangesInput,
+    BulkMetadataResult, ContentCertification, ContentRating, DiscoveryContextChangesInput,
     DiscoveryContextChangesResult, DiscoveryContextSnapshotAckResult,
     DiscoveryContextSnapshotPageResult, DiscoveryContextSnapshotStatusResult,
     DiscoveryContextSnapshotSubmitInput, DiscoveryContextSnapshotSubmitResult,
@@ -134,7 +133,6 @@ const OP_SEARCH_TITLES_MULTI: &str = "SearchTitlesMulti";
 const OP_SEARCH_TITLES_BATCH: &str = "SearchTitlesBatch";
 const OP_TITLE_RECOMMENDATIONS: &str = "TitleRecommendations";
 const OP_DISCOVER_PUBLIC_FEED: &str = "DiscoverPublicFeed";
-const OP_COLLECTION_COMPLETIONS: &str = "CollectionCompletions";
 const OP_SUBMIT_DISCOVERY_CONTEXT_SNAPSHOT: &str = "SubmitDiscoveryContextSnapshot";
 const OP_LIBRARY_GRAPH: &str = "LibraryGraph";
 const OP_DISCOVERY_CONTEXT_SNAPSHOT_STATUS: &str = "DiscoveryContextSnapshotStatus";
@@ -532,7 +530,6 @@ pub struct MetadataGatewayClient {
     search_titles_multi_hash: String,
     discover_public_feed_hash: String,
     title_recommendations_hash: String,
-    collection_completions_hash: String,
     submit_discovery_context_snapshot_hash: String,
     library_graph_hash: String,
     discovery_context_snapshot_status_hash: String,
@@ -558,7 +555,6 @@ impl MetadataGatewayClient {
         let search_titles_multi_hash = apq_hash(graphql_docs::SEARCH_TITLES_MULTI_QUERY);
         let discover_public_feed_hash = apq_hash(graphql_docs::DISCOVER_PUBLIC_FEED_QUERY);
         let title_recommendations_hash = apq_hash(graphql_docs::TITLE_RECOMMENDATIONS_QUERY);
-        let collection_completions_hash = apq_hash(graphql_docs::COLLECTION_COMPLETIONS_QUERY);
         let submit_discovery_context_snapshot_hash =
             apq_hash(graphql_docs::SUBMIT_DISCOVERY_CONTEXT_SNAPSHOT_QUERY);
         let library_graph_hash = apq_hash(graphql_docs::LIBRARY_GRAPH_QUERY);
@@ -589,7 +585,6 @@ impl MetadataGatewayClient {
             %search_multi_hash,
             %movie_hash,
             %title_recommendations_hash,
-            %collection_completions_hash,
             %submit_discovery_context_snapshot_hash,
             %library_graph_hash,
             %discovery_context_snapshot_status_hash,
@@ -624,7 +619,6 @@ impl MetadataGatewayClient {
             search_titles_multi_hash,
             discover_public_feed_hash,
             title_recommendations_hash,
-            collection_completions_hash,
             submit_discovery_context_snapshot_hash,
             library_graph_hash,
             discovery_context_snapshot_status_hash,
@@ -655,7 +649,6 @@ impl MetadataGatewayClient {
         let search_titles_multi_hash = apq_hash(graphql_docs::SEARCH_TITLES_MULTI_QUERY);
         let discover_public_feed_hash = apq_hash(graphql_docs::DISCOVER_PUBLIC_FEED_QUERY);
         let title_recommendations_hash = apq_hash(graphql_docs::TITLE_RECOMMENDATIONS_QUERY);
-        let collection_completions_hash = apq_hash(graphql_docs::COLLECTION_COMPLETIONS_QUERY);
         let submit_discovery_context_snapshot_hash =
             apq_hash(graphql_docs::SUBMIT_DISCOVERY_CONTEXT_SNAPSHOT_QUERY);
         let library_graph_hash = apq_hash(graphql_docs::LIBRARY_GRAPH_QUERY);
@@ -700,7 +693,6 @@ impl MetadataGatewayClient {
             search_titles_multi_hash,
             discover_public_feed_hash,
             title_recommendations_hash,
-            collection_completions_hash,
             submit_discovery_context_snapshot_hash,
             library_graph_hash,
             discovery_context_snapshot_status_hash,
@@ -3098,9 +3090,6 @@ mod tests {
             "title_recommendations" => {
                 json!({ "subject": { "key": "tvdb:series:1", "kind": "series" }, "query": "Fixture", "limit": 25, "language": "eng", "includeUnresolved": false })
             }
-            "collection_completions" => {
-                json!({ "input": { "librarySubjects": [{ "key": "tvdb:series:1", "kind": "series" }], "limit": 25, "includeFuture": false } })
-            }
             "submit_discovery_context_snapshot" => {
                 json!({ "input": { "subjects": (1..=30_000).map(|id| json!({ "key": format!("tvdb:series:{id}"), "kind": "series" })).collect::<Vec<_>>(), "region": "US", "language": "eng", "maxItems": 50, "includeOwned": true, "includeUnresolved": false } })
             }
@@ -3178,11 +3167,6 @@ mod tests {
                 "title_recommendations",
                 super::OP_TITLE_RECOMMENDATIONS,
                 graphql_docs::TITLE_RECOMMENDATIONS_QUERY,
-            ),
-            (
-                "collection_completions",
-                super::OP_COLLECTION_COMPLETIONS,
-                graphql_docs::COLLECTION_COMPLETIONS_QUERY,
             ),
             (
                 "submit_discovery_context_snapshot",
@@ -6543,12 +6527,6 @@ struct TitleRecommendationsResponse {
 }
 
 #[derive(Deserialize)]
-struct CollectionCompletionsResponse {
-    #[serde(rename = "collectionCompletions")]
-    collection_completions: DiscoveryCollectionCompletionResult,
-}
-
-#[derive(Deserialize)]
 struct LibraryGraphResponse {
     #[serde(rename = "libraryGraph")]
     library_graph: LibraryGraphGatewayResult,
@@ -8632,25 +8610,6 @@ impl MetadataGateway for MetadataGatewayClient {
             result.apply_rating_provenance();
         }
         Ok(title_recommendations)
-    }
-
-    async fn collection_completions(
-        &self,
-        input: &DiscoveryCollectionCompletionInput,
-    ) -> AppResult<DiscoveryCollectionCompletionResult> {
-        let data: CollectionCompletionsResponse = self
-            .execute_graphql_apq_post(
-                OP_COLLECTION_COMPLETIONS,
-                graphql_docs::COLLECTION_COMPLETIONS_QUERY,
-                &self.collection_completions_hash,
-                &InputVariables { input },
-            )
-            .await?;
-        let mut result = data.collection_completions;
-        for item in &mut result.results {
-            item.apply_rating_provenance();
-        }
-        Ok(result)
     }
 
     async fn library_graph(

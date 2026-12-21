@@ -733,9 +733,8 @@ pub use library::user_delete::{
 };
 pub use library_scan::{
     AnimeEpisodeMapping, AnimeMapping, AnimeMovie, BulkArtworkUrlResult, BulkMetadataResult,
-    DiscoveryChartSignal, DiscoveryCollectionCompletionInput, DiscoveryCollectionCompletionResult,
-    DiscoveryContentCertification, DiscoveryContentRating, DiscoveryContextChangeType,
-    DiscoveryContextChangedSubjectInput, DiscoveryContextChangesInput,
+    DiscoveryChartSignal, DiscoveryContentCertification, DiscoveryContentRating,
+    DiscoveryContextChangeType, DiscoveryContextChangedSubjectInput, DiscoveryContextChangesInput,
     DiscoveryContextChangesResult, DiscoveryContextMediumMixInput,
     DiscoveryContextSnapshotAckResult, DiscoveryContextSnapshotPageResult,
     DiscoveryContextSnapshotStatusResult, DiscoveryContextSnapshotSubmitInput,
