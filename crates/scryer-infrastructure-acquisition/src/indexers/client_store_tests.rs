@@ -1,5 +1,4 @@
 use super::*;
-use scryer_application::indexer_clients::IndexerClientProtocol;
 use std::sync::Arc;
 
 async fn store() -> IndexerClientStore {
@@ -17,6 +16,12 @@ async fn store() -> IndexerClientStore {
     .unwrap();
     sqlx::raw_sql(include_str!(
         "../../../scryer/src/db/migrations/0315_indexer_api_clients.sql"
+    ))
+    .execute(&pool)
+    .await
+    .unwrap();
+    sqlx::raw_sql(include_str!(
+        "../../../scryer/src/db/migrations/0408_indexer_client_protocol_bits.sql"
     ))
     .execute(&pool)
     .await

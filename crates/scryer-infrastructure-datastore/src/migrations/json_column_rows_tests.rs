@@ -359,3 +359,51 @@ async fn facet_learning_titles_move_to_rows() {
         "{details:#?}"
     );
 }
+
+#[tokio::test]
+async fn indexer_client_protocols_become_bits() {
+    let pool = pool_before().await;
+    for (id, document) in [
+        ("client-a", r#"["newznab"]"#),
+        ("client-b", r#"["torznab"]"#),
+        ("client-c", r#"["torznab","newznab"]"#),
+        ("client-d", "[]"),
+        ("client-e", "not json"),
+        ("client-f", r#"["newznab","gopher",3,"newznab"]"#),
+        ("client-g", ""),
+    ] {
+        sqlx::query(
+            "INSERT INTO indexer_api_clients
+                 (id, name, enabled, protocols_json, key_generation, revision, created_at, updated_at)
+             VALUES (?1, ?1, 1, ?2, 1, 1, '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')",
+        )
+        .bind(id)
+        .bind(document)
+        .execute(&pool)
+        .await
+        .unwrap();
+    }
+
+    upgrade(&pool).await;
+
+    let rows: Vec<(String, i64)> =
+        sqlx::query_as("SELECT id, protocols FROM indexer_api_clients ORDER BY id")
+            .fetch_all(&pool)
+            .await
+            .unwrap();
+    assert_eq!(
+        rows,
+        [
+            ("client-a", 1),
+            ("client-b", 2),
+            ("client-c", 3),
+            ("client-d", 0),
+            ("client-e", 0),
+            ("client-f", 1),
+            ("client-g", 0),
+        ]
+        .map(|(id, bits)| (id.to_string(), bits))
+        .to_vec(),
+        "what cannot be read grants nothing"
+    );
+}

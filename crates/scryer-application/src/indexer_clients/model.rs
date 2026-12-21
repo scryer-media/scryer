@@ -10,6 +10,55 @@ pub enum IndexerClientProtocol {
     Torznab,
 }
 
+impl IndexerClientProtocol {
+    const ALL: [Self; 2] = [Self::Newznab, Self::Torznab];
+
+    /// The protocol's bit in a stored set. Released bits keep their meaning.
+    const fn bit(self) -> i64 {
+        match self {
+            Self::Newznab => 1,
+            Self::Torznab => 1 << 1,
+        }
+    }
+
+    /// `protocols` as one stored number.
+    pub fn to_bits(protocols: &[Self]) -> i64 {
+        protocols
+            .iter()
+            .fold(0, |bits, protocol| bits | protocol.bit())
+    }
+
+    /// The protocols in a stored number, in declaration order. A bit this
+    /// version does not know grants nothing.
+    pub fn from_bits(bits: i64) -> Vec<Self> {
+        Self::ALL
+            .into_iter()
+            .filter(|protocol| bits & protocol.bit() != 0)
+            .collect()
+    }
+}
+
+#[cfg(test)]
+mod protocol_bits_tests {
+    use super::IndexerClientProtocol::{self, Newznab, Torznab};
+
+    #[test]
+    fn stored_protocol_sets_round_trip() {
+        for (protocols, bits) in [
+            (vec![], 0),
+            (vec![Newznab], 1),
+            (vec![Torznab], 2),
+            (vec![Newznab, Torznab], 3),
+        ] {
+            assert_eq!(IndexerClientProtocol::to_bits(&protocols), bits);
+            assert_eq!(IndexerClientProtocol::from_bits(bits), protocols);
+        }
+        assert_eq!(IndexerClientProtocol::to_bits(&[Torznab, Torznab]), 2);
+        assert_eq!(IndexerClientProtocol::from_bits(4), vec![]);
+        assert_eq!(IndexerClientProtocol::from_bits(6), vec![Torznab]);
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct IndexerClientGrant {
     /// One existing source identity, including an explicitly selected managed child.

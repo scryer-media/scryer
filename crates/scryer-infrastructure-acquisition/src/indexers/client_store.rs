@@ -1,7 +1,8 @@
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use scryer_application::indexer_clients::{
-    IndexerClientConfiguration, IndexerClientGrant, IndexerClientRecord, IndexerClientRepository,
+    IndexerClientConfiguration, IndexerClientGrant, IndexerClientProtocol, IndexerClientRecord,
+    IndexerClientRepository,
 };
 use scryer_application::{AppError, AppResult};
 
@@ -56,7 +57,7 @@ impl IndexerClientStore {
     }
 }
 
-const SELECT: &str = "SELECT client.id, client.name, client.enabled, client.protocols_json,
+const SELECT: &str = "SELECT client.id, client.name, client.enabled, client.protocols,
     client.lookup_id, client.secret_hash, client.key_generation, client.revision,
     client.last_used_at, client.last_outcome_code, client.created_at, client.updated_at,
     grant_row.indexer_id AS grant_indexer_id, grant_row.categories_json
@@ -80,8 +81,7 @@ fn decode_client(row: &SqlRow) -> AppResult<IndexerClientRecord> {
         configuration: IndexerClientConfiguration {
             name: row.text("name")?,
             enabled: row.bool("enabled")?,
-            protocols: scryer_codec::json::from_str(&row.text("protocols_json")?)
-                .map_err(repository_error)?,
+            protocols: IndexerClientProtocol::from_bits(row.i64("protocols")?),
             grants: Vec::new(),
         },
         lookup_id: row.opt_text("lookup_id")?,
@@ -129,10 +129,9 @@ impl IndexerClientRepository for IndexerClientStore {
         let mut args = vec![
             SqlArg::Text(record.configuration.name.clone()),
             SqlArg::Bool(record.configuration.enabled),
-            SqlArg::Text(
-                scryer_codec::json::to_string(&record.configuration.protocols)
-                    .map_err(repository_error)?,
-            ),
+            SqlArg::I64(IndexerClientProtocol::to_bits(
+                &record.configuration.protocols,
+            )),
             SqlArg::OptText(record.lookup_id.clone()),
             SqlArg::OptText(record.secret_hash.clone()),
             SqlArg::I64(counter(record.key_generation)?),
@@ -145,7 +144,7 @@ impl IndexerClientRepository for IndexerClientStore {
                 return Err(repository_error("revision must advance once"));
             }
             args.push(SqlArg::I64(counter(previous)?));
-            "UPDATE indexer_api_clients SET name = {}, enabled = {}, protocols_json = {},
+            "UPDATE indexer_api_clients SET name = {}, enabled = {}, protocols = {},
                 lookup_id = {}, secret_hash = {}, key_generation = {}, revision = {}, updated_at = {}
                 WHERE id = {} AND revision = {}"
         } else {
@@ -153,9 +152,10 @@ impl IndexerClientRepository for IndexerClientStore {
                 return Err(repository_error("new client counters must start at one"));
             }
             args.push(SqlArg::Timestamp(record.created_at));
-            "INSERT INTO indexer_api_clients (name, enabled, protocols_json, lookup_id, secret_hash,
-                key_generation, revision, updated_at, id, created_at)
-                VALUES ({}, {}, {}, {}, {}, {}, {}, {}, {}, {}) ON CONFLICT(id) DO NOTHING"
+            // `protocols_json` is unread, but takes no NULL and has no default.
+            "INSERT INTO indexer_api_clients (name, enabled, protocols, lookup_id, secret_hash,
+                key_generation, revision, updated_at, id, created_at, protocols_json)
+                VALUES ({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, '[]') ON CONFLICT(id) DO NOTHING"
         };
         let grants = record
             .configuration

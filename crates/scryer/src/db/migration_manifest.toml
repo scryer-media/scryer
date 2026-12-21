@@ -5262,3 +5262,26 @@ kind = "rust"
 hook_id = "convert_facet_learning_titles"
 engine = "all"
 scope = "all"
+
+[[migration]]
+version = 408
+description = "indexer client protocol bits"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0408_indexer_client_protocol_bits.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0408_indexer_client_protocol_bits.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration.steps]]
+kind = "rust"
+hook_id = "convert_indexer_client_protocols"
+engine = "all"
+scope = "all"

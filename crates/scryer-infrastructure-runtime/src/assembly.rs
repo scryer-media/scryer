@@ -3092,9 +3092,9 @@ mod tests {
              VALUES ('backup-indexer', '2026-01-01', 123, 7, '2026-01-02', 11, 2,
                      '2026-01-02T03:04:05Z')",
             "INSERT INTO indexer_api_clients
-             (id, name, enabled, protocols_json, lookup_id, secret_hash, key_generation,
+             (id, name, enabled, protocols_json, protocols, lookup_id, secret_hash, key_generation,
               revision, created_at, updated_at)
-             VALUES ('backup-client', 'Fixture client', 1, '[\"newznab\"]', 'fixture-lookup',
+             VALUES ('backup-client', 'Fixture client', 1, '[]', 1, 'fixture-lookup',
                      'fixture-hash', 1, 1, '2026-01-01', '2026-01-01')",
             "INSERT INTO indexer_api_client_grants (client_id, indexer_id, categories_json)
              VALUES ('backup-client', 'backup-indexer', '[2000]')",

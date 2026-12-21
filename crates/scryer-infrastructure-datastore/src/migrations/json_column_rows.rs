@@ -7,6 +7,8 @@
 //!   `discovery_title_content_certifications`.
 //! - 0407 `indexer_facet_learning.empty_title_ids` becomes
 //!   `indexer_facet_learning_titles`.
+//! - 0408 `indexer_api_clients.protocols_json` becomes the bit set in the
+//!   `protocols` column beside it.
 //!
 //! Source rows are read in key order, a batch at a time, and written with
 //! multi-row statements, so no table is loaded into memory and no write runs
@@ -18,9 +20,11 @@
 //! that is not the expected JSON shape holds nothing, and an entry of another
 //! shape is left out. Neither fails the upgrade; both are counted and logged.
 
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashSet};
 
 use scryer_application::AppResult;
+use scryer_application::indexer_clients::IndexerClientProtocol;
+use serde::Deserialize;
 use serde_json::Value;
 use sqlx::Row;
 
@@ -36,6 +40,7 @@ pub enum JsonColumn {
     TitleCertifications,
     DiscoveryContentRatings,
     FacetLearningTitles,
+    ClientProtocols,
 }
 
 /// The column a migration hook id converts, if it is one of these.
@@ -44,6 +49,7 @@ pub fn column_for_hook_id(hook_id: &str) -> Option<JsonColumn> {
         "convert_title_content_certifications" => JsonColumn::TitleCertifications,
         "convert_discovery_content_ratings" => JsonColumn::DiscoveryContentRatings,
         "convert_facet_learning_titles" => JsonColumn::FacetLearningTitles,
+        "convert_indexer_client_protocols" => JsonColumn::ClientProtocols,
         _ => return None,
     })
 }
@@ -75,6 +81,7 @@ impl JsonColumn {
             Self::TitleCertifications => "title_content_ratings",
             Self::DiscoveryContentRatings => "discovery_titles",
             Self::FacetLearningTitles => "indexer_facet_learning",
+            Self::ClientProtocols => "indexer_api_clients",
         }
     }
 
@@ -115,6 +122,16 @@ impl JsonColumn {
                 bind(2),
                 bind(3)
             ),
+            Self::ClientProtocols => format!(
+                "SELECT id AS owner, '' AS part, CAST(0 AS BIGINT) AS part_index,
+                        protocols_json AS document
+                   FROM indexer_api_clients
+                  WHERE id > {}
+                  ORDER BY id
+                  LIMIT {}",
+                bind(1),
+                bind(2)
+            ),
         }
     }
 
@@ -132,7 +149,9 @@ impl JsonColumn {
                 Bind::Text(after.map(|row| row.part.clone()).unwrap_or_default()),
                 Bind::I64(SOURCE_BATCH),
             ],
-            Self::DiscoveryContentRatings => vec![owner, Bind::I64(SOURCE_BATCH)],
+            Self::DiscoveryContentRatings | Self::ClientProtocols => {
+                vec![owner, Bind::I64(SOURCE_BATCH)]
+            }
         }
     }
 }
@@ -222,6 +241,9 @@ async fn convert_json_column(
             }
             JsonColumn::FacetLearningTitles => {
                 write_facet_learning_titles(tx, &batch, &mut counts).await?;
+            }
+            JsonColumn::ClientProtocols => {
+                write_client_protocols(tx, &batch, &mut counts).await?;
             }
         }
         after = batch.into_iter().last();
@@ -421,6 +443,47 @@ async fn write_facet_learning_titles(
         "",
     )
     .await
+}
+
+/// One statement per distinct set in the batch. A client with none keeps the
+/// column's default.
+async fn write_client_protocols(
+    tx: &mut SplitTx<'_, '_>,
+    batch: &[SourceRow],
+    counts: &mut JsonColumnCounts,
+) -> AppResult<()> {
+    let mut clients_by_bits = BTreeMap::<i64, Vec<&str>>::new();
+    for source in batch {
+        let mut protocols = Vec::new();
+        for entry in array_entries(source.document.as_deref(), counts) {
+            match IndexerClientProtocol::deserialize(&entry) {
+                Ok(protocol) => protocols.push(protocol),
+                Err(_) => counts.skipped_entries += 1,
+            }
+        }
+        let bits = IndexerClientProtocol::to_bits(&protocols);
+        if bits != 0 {
+            clients_by_bits.entry(bits).or_default().push(&source.owner);
+        }
+    }
+    for (bits, clients) in clients_by_bits {
+        let holders = (2..clients.len() + 2)
+            .map(|index| tx.placeholder(index))
+            .collect::<Vec<_>>()
+            .join(", ");
+        let sql = format!(
+            "UPDATE indexer_api_clients SET protocols = {} WHERE id IN ({holders})",
+            tx.placeholder(1)
+        );
+        let mut values = vec![Val::I64(bits)];
+        values.extend(
+            clients
+                .into_iter()
+                .map(|client| Val::Text(Some(client.to_owned()))),
+        );
+        tx.execute(sql, values).await?;
+    }
+    Ok(())
 }
 
 #[cfg(test)]
