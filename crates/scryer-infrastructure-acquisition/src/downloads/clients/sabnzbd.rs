@@ -483,9 +483,9 @@ impl SabnzbdDownloadClient {
 
         let paused = listing.queue_paused().unwrap_or(false);
         let total = lenient_i64(listing.queue_total());
-        let slots = listing.take_slots(SabMode::Queue).ok_or_else(|| {
-            AppError::Repository("invalid SABnzbd queue response".into())
-        })?;
+        let slots = listing
+            .take_slots(SabMode::Queue)
+            .ok_or_else(|| AppError::Repository("invalid SABnzbd queue response".into()))?;
         // A filtered read legitimately returns fewer slots than the queue
         // holds, and a backend that reports the unfiltered total alongside a
         // filtered page would otherwise look truncated, so the shortfall check
@@ -570,10 +570,7 @@ impl SabnzbdDownloadClient {
             ));
         }
         let mut seen = std::collections::HashSet::new();
-        if slots
-            .iter()
-            .any(|slot| !seen.insert(slot.nzo_id()))
-        {
+        if slots.iter().any(|slot| !seen.insert(slot.nzo_id())) {
             return Err(AppError::Repository(
                 "duplicate nzo_id in SABnzbd history response".into(),
             ));
@@ -661,10 +658,7 @@ impl SabnzbdDownloadClient {
                 return Ok(None);
             }
             let mut progressed = false;
-            for id in slots
-                .iter()
-                .filter_map(SabSlotElement::nzo_id)
-            {
+            for id in slots.iter().filter_map(SabSlotElement::nzo_id) {
                 progressed |= seen_ids.insert(id.to_string());
             }
             if !progressed {
@@ -2802,6 +2796,7 @@ mod tests {
         );
     }
 
+    use super::reply::{SabMode, SabSlot, SabSlotElement, SabSlotName};
     use super::{
         SAB_ADDFILE_UPLOAD_FIELD, SabAddfileOutcome, SabApiAuth, SabApiResponseEvaluation,
         SabnzbdDownloadClient, build_sab_api_urls, completed_downloads_from_sab_slots,
@@ -2810,7 +2805,6 @@ mod tests {
         reply_matches_mode, sab_addfile_query_params, sab_delete_removed_hinted_id,
         sab_reconcile_slot_nzo_id, sabnzbd_history_state, sabnzbd_queue_state,
     };
-    use super::reply::{SabMode, SabSlot, SabSlotElement, SabSlotName};
 
     /// One slot decoded the way a reply's slot array decodes it.
     fn sab_slot(value: Value) -> SabSlotElement {
@@ -3705,8 +3699,12 @@ mod tests {
 
     #[test]
     fn evaluate_sab_api_response_retries_non_auth_unsuccessful_statuses() {
-        let not_found =
-            evaluate_sab_api_response::<Value>("sabnzbd api", SabMode::Queue, StatusCode::NOT_FOUND, "");
+        let not_found = evaluate_sab_api_response::<Value>(
+            "sabnzbd api",
+            SabMode::Queue,
+            StatusCode::NOT_FOUND,
+            "",
+        );
         let server_error = evaluate_sab_api_response::<Value>(
             "sabnzbd api",
             SabMode::Queue,
@@ -3888,7 +3886,8 @@ mod tests {
             None
         );
 
-        let history_slot = sab_slot(json!({"nzo_id": "SABnzbd_nzo_2", "name": "My.Movie.2024.1080p"}));
+        let history_slot =
+            sab_slot(json!({"nzo_id": "SABnzbd_nzo_2", "name": "My.Movie.2024.1080p"}));
         assert_eq!(
             sab_reconcile_slot_nzo_id(&history_slot, SabSlotName::Name, &expected).as_deref(),
             Some("SABnzbd_nzo_2")

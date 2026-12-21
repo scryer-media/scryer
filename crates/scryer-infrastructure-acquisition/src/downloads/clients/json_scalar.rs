@@ -191,7 +191,6 @@ pub(super) fn drain_map<'de, A: MapAccess<'de>>(mut map: A) -> Result<(), A::Err
     Ok(())
 }
 
-
 /// An object key, borrowed from the body when it holds no escapes.
 pub(super) struct RawKey<'de>(pub(super) Cow<'de, str>);
 
@@ -218,4 +217,3 @@ impl<'de> Deserialize<'de> for RawKey<'de> {
         deserializer.deserialize_str(KeyVisitor)
     }
 }
-

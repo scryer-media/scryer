@@ -24,8 +24,8 @@ use std::marker::PhantomData;
 
 use serde::de::{Deserialize, Deserializer, IgnoredAny, MapAccess, SeqAccess, Visitor};
 
-pub(super) use super::super::json_scalar::{Scalar, lenient_f64, lenient_i64};
 use super::super::json_scalar::{RawKey, drain_map, drain_seq};
+pub(super) use super::super::json_scalar::{Scalar, lenient_f64, lenient_i64};
 
 macro_rules! nzbget_fields {
     ($($variant:ident => $key:literal),* $(,)?) => {

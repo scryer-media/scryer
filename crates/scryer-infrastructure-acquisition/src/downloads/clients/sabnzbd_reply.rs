@@ -10,7 +10,9 @@
 
 use std::fmt;
 
-use serde::de::{Deserialize, DeserializeOwned, Deserializer, IgnoredAny, MapAccess, SeqAccess, Visitor};
+use serde::de::{
+    Deserialize, DeserializeOwned, Deserializer, IgnoredAny, MapAccess, SeqAccess, Visitor,
+};
 use serde_json::Value;
 
 use super::super::json_scalar::{OwnedScalar, RawKey, Scalar, drain_map, drain_seq};
@@ -168,7 +170,11 @@ impl SabPriority {
             ("very low", SabPriority::Low),
         ];
         raw.map(str::trim)
-            .and_then(|raw| KNOWN.iter().find(|(wire, _)| wire.eq_ignore_ascii_case(raw)))
+            .and_then(|raw| {
+                KNOWN
+                    .iter()
+                    .find(|(wire, _)| wire.eq_ignore_ascii_case(raw))
+            })
             .map_or(Self::Low, |(_, priority)| *priority)
     }
 
@@ -253,9 +259,7 @@ impl SabReply for Value {
             Some(Value::Bool(true)) => SabStatusFlag::True,
             Some(Value::Bool(false)) => SabStatusFlag::False,
             Some(Value::String(text)) if text.eq_ignore_ascii_case("true") => SabStatusFlag::True,
-            Some(Value::String(text)) if text.eq_ignore_ascii_case("false") => {
-                SabStatusFlag::False
-            }
+            Some(Value::String(text)) if text.eq_ignore_ascii_case("false") => SabStatusFlag::False,
             Some(_) => SabStatusFlag::Other,
         }
     }

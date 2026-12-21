@@ -752,7 +752,9 @@ impl fmt::Debug for TorboxDownloadUrl {
 
 #[path = "api_answer.rs"]
 mod answer;
-use answer::{CreatedData, CreatedField, Envelope, ItemEntry, ItemsData, LinkData, Unread, UserData};
+use answer::{
+    CreatedData, CreatedField, Envelope, ItemEntry, ItemsData, LinkData, Unread, UserData,
+};
 
 struct Answer<T> {
     status: u16,
@@ -1368,4 +1370,3 @@ fn file_part(
 fn bool_text(value: bool) -> &'static str {
     if value { "true" } else { "false" }
 }
-

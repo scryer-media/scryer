@@ -10,9 +10,7 @@
 
 use std::fmt;
 
-use serde::de::{
-    Deserialize, Deserializer, Error as _, IgnoredAny, MapAccess, SeqAccess, Visitor,
-};
+use serde::de::{Deserialize, Deserializer, Error as _, IgnoredAny, MapAccess, SeqAccess, Visitor};
 
 use super::super::super::json_scalar::{OwnedScalar, RawKey, Scalar, drain_map, drain_seq};
 use super::{TorboxFile, TorboxItem, TorboxPlan, TorboxUser};
@@ -68,7 +66,9 @@ pub(super) fn scalar_string(value: &Scalar<'_>) -> Option<String> {
         Scalar::Str(text) => Some(text.to_string()),
         Scalar::Int(number) => Some(number.to_string()),
         Scalar::UInt(number) => Some(number.to_string()),
-        Scalar::Float(float) => serde_json::Number::from_f64(*float).map(|number| number.to_string()),
+        Scalar::Float(float) => {
+            serde_json::Number::from_f64(*float).map(|number| number.to_string())
+        }
         Scalar::Null | Scalar::Bool(_) | Scalar::Composite => None,
     }
 }
@@ -163,11 +163,7 @@ struct FileFields {
 }
 
 impl FileFields {
-    fn assign<'de, A: MapAccess<'de>>(
-        &mut self,
-        key: &str,
-        map: &mut A,
-    ) -> Result<bool, A::Error> {
+    fn assign<'de, A: MapAccess<'de>>(&mut self, key: &str, map: &mut A) -> Result<bool, A::Error> {
         let field = match key {
             "id" => &mut self.id,
             "name" => &mut self.name,
@@ -307,11 +303,7 @@ struct ItemFields {
 }
 
 impl ItemFields {
-    fn assign<'de, A: MapAccess<'de>>(
-        &mut self,
-        key: &str,
-        map: &mut A,
-    ) -> Result<bool, A::Error> {
+    fn assign<'de, A: MapAccess<'de>>(&mut self, key: &str, map: &mut A) -> Result<bool, A::Error> {
         let field = match key {
             "files" => {
                 self.files = Some(map.next_value::<FileList>()?.0);
@@ -548,16 +540,15 @@ impl<'de> Deserialize<'de> for UserData {
 
             fn visit_map<A: MapAccess<'de>>(self, map: A) -> Result<Self::Value, A::Error> {
                 let start: (Option<Scalar<'static>>, Option<Scalar<'static>>) = (None, None);
-                let (plan, email) =
-                    visit_fields(map, start, |(plan, email), key, map| {
-                        let field = match key {
-                            "plan" => plan,
-                            "email" => email,
-                            _ => return Ok(false),
-                        };
-                        *field = scalar_value(map)?;
-                        Ok(true)
-                    })?;
+                let (plan, email) = visit_fields(map, start, |(plan, email), key, map| {
+                    let field = match key {
+                        "plan" => plan,
+                        "email" => email,
+                        _ => return Ok(false),
+                    };
+                    *field = scalar_value(map)?;
+                    Ok(true)
+                })?;
                 Ok(UserData::User(TorboxUser {
                     plan: read(&plan, scalar_i64).map(TorboxPlan::from_number),
                     email: read(&email, scalar_string),
@@ -774,15 +765,24 @@ mod tests {
         assert_eq!(item.files.len(), 1);
         assert!(matches!(
             entries[1],
-            ItemEntry::Unreadable { id: Some(8), fault: Fault::BadFile }
+            ItemEntry::Unreadable {
+                id: Some(8),
+                fault: Fault::BadFile
+            }
         ));
         assert!(matches!(
             entries[2],
-            ItemEntry::Unreadable { id: None, fault: Fault::NoId }
+            ItemEntry::Unreadable {
+                id: None,
+                fault: Fault::NoId
+            }
         ));
         assert!(matches!(
             entries[3],
-            ItemEntry::Unreadable { id: None, fault: Fault::NotAnObject }
+            ItemEntry::Unreadable {
+                id: None,
+                fault: Fault::NotAnObject
+            }
         ));
     }
 
@@ -819,21 +819,35 @@ mod tests {
         assert_eq!(refused.detail.as_deref(), Some("42"));
         assert!(matches!(refused.data, ItemsData::Other));
 
-        assert!(matches!(decode::<ItemsData>(r#"{"success":1}"#).data, ItemsData::Null));
+        assert!(matches!(
+            decode::<ItemsData>(r#"{"success":1}"#).data,
+            ItemsData::Null
+        ));
         assert!(matches!(
             decode::<UserData>(r#"{"success":true,"data":[1,2]}"#).data,
             UserData::NotAnObject
         ));
-        assert!(decode::<LinkData>(r#"{"data":{"link":"x"}}"#).data.0.is_none());
+        assert!(
+            decode::<LinkData>(r#"{"data":{"link":"x"}}"#)
+                .data
+                .0
+                .is_none()
+        );
         assert_eq!(
-            decode::<LinkData>(r#"{"data":"https://example.invalid/d"}"#).data.0.as_deref(),
+            decode::<LinkData>(r#"{"data":"https://example.invalid/d"}"#)
+                .data
+                .0
+                .as_deref(),
             Some("https://example.invalid/d")
         );
     }
 
     #[test]
     fn a_repeated_envelope_member_or_a_non_object_is_not_an_envelope() {
-        assert!(scryer_codec::json::from_str::<Envelope<Unread>>(r#"{"success":true,"success":false}"#).is_err());
+        assert!(
+            scryer_codec::json::from_str::<Envelope<Unread>>(r#"{"success":true,"success":false}"#)
+                .is_err()
+        );
         assert!(scryer_codec::json::from_str::<Envelope<Unread>>("[]").is_err());
         assert!(scryer_codec::json::from_str::<Envelope<Unread>>("\"text\"").is_err());
     }
@@ -857,6 +871,11 @@ mod tests {
         assert_eq!(created.hash().as_deref(), Some("abc"));
         assert_eq!(created.auth_id().as_deref(), Some("5"));
         assert_eq!(created.cached(), Some(true));
-        assert_eq!(decode::<CreatedData>(r#"{"data":[1]}"#).data.id(CreatedField::Id), None);
+        assert_eq!(
+            decode::<CreatedData>(r#"{"data":[1]}"#)
+                .data
+                .id(CreatedField::Id),
+            None
+        );
     }
 }

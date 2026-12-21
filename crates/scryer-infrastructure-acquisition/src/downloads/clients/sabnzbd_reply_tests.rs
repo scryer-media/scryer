@@ -162,7 +162,8 @@ fn a_queue_slot_with_missing_fields_reads_with_defaults() {
 
 #[test]
 fn queue_rows_carry_encryption_and_post_processing_stages() {
-    let encrypted = slot(r#"{"nzo_id":"a","filename":"ENCRYPTED / Sample.Release","status":"Downloading"}"#);
+    let encrypted =
+        slot(r#"{"nzo_id":"a","filename":"ENCRYPTED / Sample.Release","status":"Downloading"}"#);
     let item = queue_item_from_sab_slot(&encrypted, false).expect("row");
     assert_eq!(item.title_name, "Sample.Release");
     assert!(item.attention_required);
@@ -196,8 +197,14 @@ fn a_global_pause_stops_download_phases_except_forced_jobs() {
     };
     assert_eq!(state("Downloading", "Normal"), DownloadQueueState::Paused);
     assert_eq!(state("queued", "High"), DownloadQueueState::Paused);
-    assert_eq!(state("Downloading", " FORCE "), DownloadQueueState::Downloading);
-    assert_eq!(state("Extracting", "Normal"), DownloadQueueState::Extracting);
+    assert_eq!(
+        state("Downloading", " FORCE "),
+        DownloadQueueState::Downloading
+    );
+    assert_eq!(
+        state("Extracting", "Normal"),
+        DownloadQueueState::Extracting
+    );
 }
 
 #[test]
@@ -246,7 +253,10 @@ fn completed_rows_read_destination_category_and_release_name() {
         .collect();
     assert_eq!(
         rows,
-        [("a", "/downloads/a", None), ("b", "/downloads/b", Some("tv"))],
+        [
+            ("a", "/downloads/a", None),
+            ("b", "/downloads/b", Some("tv"))
+        ],
         "`cat` wins over `category` when present, even as `*`"
     );
 
@@ -263,11 +273,13 @@ fn completed_rows_read_destination_category_and_release_name() {
 fn history_identity_is_checked_before_any_row_is_used() {
     let invalid = |body: &str| {
         repository_message(
-            SabnzbdDownloadClient::history_slots_from_response(listing(body))
-                .expect_err("refused"),
+            SabnzbdDownloadClient::history_slots_from_response(listing(body)).expect_err("refused"),
         )
     };
-    assert_eq!(invalid(r#"{"status":true}"#), "invalid SABnzbd history response");
+    assert_eq!(
+        invalid(r#"{"status":true}"#),
+        "invalid SABnzbd history response"
+    );
     assert_eq!(
         invalid(r#"{"history":{"slots":[{"nzo_id":""}]}}"#),
         "SABnzbd history contains an invalid job identity"
@@ -290,22 +302,53 @@ fn history_identity_is_checked_before_any_row_is_used() {
 
 #[test]
 fn listing_replies_match_their_mode_by_the_keys_present() {
-    assert!(reply_matches_mode(SabMode::Queue, &listing(r#"{"queue":null}"#)));
-    assert!(reply_matches_mode(SabMode::History, &listing(r#"{"slots":7}"#)));
-    assert!(reply_matches_mode(SabMode::History, &listing(r#"{"status":"TRUE"}"#)));
-    assert!(!reply_matches_mode(SabMode::Queue, &listing(r#"{"status":"ok"}"#)));
-    assert!(!reply_matches_mode(SabMode::Queue, &listing(r#"{"history":[]}"#)));
+    assert!(reply_matches_mode(
+        SabMode::Queue,
+        &listing(r#"{"queue":null}"#)
+    ));
+    assert!(reply_matches_mode(
+        SabMode::History,
+        &listing(r#"{"slots":7}"#)
+    ));
+    assert!(reply_matches_mode(
+        SabMode::History,
+        &listing(r#"{"status":"TRUE"}"#)
+    ));
+    assert!(!reply_matches_mode(
+        SabMode::Queue,
+        &listing(r#"{"status":"ok"}"#)
+    ));
+    assert!(!reply_matches_mode(
+        SabMode::Queue,
+        &listing(r#"{"history":[]}"#)
+    ));
     assert!(!reply_matches_mode(SabMode::Queue, &listing("[1,2]")));
-    assert!(reply_matches_mode(SabMode::Version, &listing(r#"{"version":"4.4.0"}"#)));
-    assert!(reply_matches_mode(SabMode::GetConfig, &listing(r#"{"status":false}"#)));
-    assert!(reply_matches_mode(SabMode::FullStatus, &listing(r#"{"status":{}}"#)));
-    assert!(reply_matches_mode(SabMode::AddFile, &listing(r#"{"nzo_ids":"x"}"#)));
+    assert!(reply_matches_mode(
+        SabMode::Version,
+        &listing(r#"{"version":"4.4.0"}"#)
+    ));
+    assert!(reply_matches_mode(
+        SabMode::GetConfig,
+        &listing(r#"{"status":false}"#)
+    ));
+    assert!(reply_matches_mode(
+        SabMode::FullStatus,
+        &listing(r#"{"status":{}}"#)
+    ));
+    assert!(reply_matches_mode(
+        SabMode::AddFile,
+        &listing(r#"{"nzo_ids":"x"}"#)
+    ));
     assert!(reply_matches_mode(SabMode::GetCats, &listing("{}")));
 
     let reply = listing(r#"{"status":"False","nzo_ids":[],"message":7}"#);
     assert_eq!(reply.status(), SabStatusFlag::False);
     assert!(reply.has(SabReplyKey::NzoIds));
-    assert_eq!(reply.error_message(), None, "a non-string message is no error");
+    assert_eq!(
+        reply.error_message(),
+        None,
+        "a non-string message is no error"
+    );
     assert!(reply_reports_empty_removal(&reply));
 
     let reply = listing(r#"{"status":false,"error":7,"message":"queue is paused"}"#);
@@ -338,11 +381,23 @@ fn a_listing_reply_decodes_typed_through_the_api_evaluator() {
 
 #[test]
 fn job_statuses_and_priorities_read_without_regard_to_case() {
-    assert_eq!(SabJobStatus::from_wire("quickcheck"), SabJobStatus::QuickCheck);
-    assert_eq!(SabJobStatus::from_wire("DownLoading"), SabJobStatus::Downloading);
+    assert_eq!(
+        SabJobStatus::from_wire("quickcheck"),
+        SabJobStatus::QuickCheck
+    );
+    assert_eq!(
+        SabJobStatus::from_wire("DownLoading"),
+        SabJobStatus::Downloading
+    );
     assert_eq!(SabJobStatus::from_wire(""), SabJobStatus::Missing);
-    assert_eq!(SabJobStatus::from_wire(" Completed"), SabJobStatus::Unrecognized);
-    assert_eq!(SabJobStatus::from_wire("FutureStatus"), SabJobStatus::Unrecognized);
+    assert_eq!(
+        SabJobStatus::from_wire(" Completed"),
+        SabJobStatus::Unrecognized
+    );
+    assert_eq!(
+        SabJobStatus::from_wire("FutureStatus"),
+        SabJobStatus::Unrecognized
+    );
 
     assert_eq!(SabPriority::from_wire(Some("Very High")).value(), 1);
     assert_eq!(SabPriority::from_wire(Some(" force ")).value(), 2);
@@ -406,7 +461,10 @@ fn reply_text_replaces_invalid_utf8_and_keeps_valid_text() {
 
 #[test]
 fn a_release_name_ending_in_a_multibyte_character_keeps_its_name() {
-    assert_eq!(super::strip_sab_nzb_extension("a\u{20ac}\u{20ac}"), "a\u{20ac}\u{20ac}");
+    assert_eq!(
+        super::strip_sab_nzb_extension("a\u{20ac}\u{20ac}"),
+        "a\u{20ac}\u{20ac}"
+    );
     assert_eq!(super::strip_sab_nzb_extension("Sample.NZB"), "Sample");
     assert_eq!(super::strip_sab_nzb_extension(".nzb"), ".nzb");
 }
