@@ -182,6 +182,8 @@ mod tests {
 
     fn title(id: &str, library: &str, year: i32) -> Title {
         Title {
+            options: Default::default(),
+            anime_facts: Default::default(),
             id: id.into(),
             name: "Tide Chart".into(),
             facet: MediaFacet::Movie,

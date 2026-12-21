@@ -2947,6 +2947,8 @@ async fn delete_media_file_honors_custom_library_permissions_after_library_refac
         .expect("custom library should expose its root");
 
     let title = Title {
+        options: Default::default(),
+        anime_facts: Default::default(),
         id: Id::new().0,
         name: "Scoped Delete Movie".to_string(),
         library_id: custom_library_id.clone(),
@@ -3322,6 +3324,8 @@ async fn subtitle_search_and_download_require_manage_subtitles() {
         .expect("subtitle library should expose its root");
 
     let title = Title {
+        options: Default::default(),
+        anime_facts: Default::default(),
         id: Id::new().0,
         name: "Harbor Lantern".to_string(),
         library_id: library_id.clone(),

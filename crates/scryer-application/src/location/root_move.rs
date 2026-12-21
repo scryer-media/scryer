@@ -224,8 +224,8 @@ pub struct RootMoveTitleExecution {
     /// still reads back.
     #[serde(default)]
     pub converted_facet: Option<MediaFacet>,
-    /// Reserved tag prefixes the facet conversion strips at the same write
-    /// (`REMATCH_DERIVED_TAG_PREFIXES` precedent, FR-057).
+    /// The settings and anime facts the facet conversion drops at the same
+    /// write, named by their tag-entry prefixes (FR-057).
     #[serde(default)]
     pub dropped_tag_prefixes: Vec<String>,
     /// The existing destination title this title merges into (US7, FR-055).

@@ -141,6 +141,8 @@ async fn background_series_refresh_skips_non_relinked_titles_and_completes_job_r
     let title = TitleRepository::create(
         &ctx.titles,
         Title {
+            options: Default::default(),
+            anime_facts: Default::default(),
             id: Id::new().0,
             name: "Pending Series".to_string(),
             facet: MediaFacet::Series,

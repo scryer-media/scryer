@@ -669,6 +669,8 @@ pub(super) fn bootstrap_with_metadata_gateway_settings_and_titles(
 
 pub(crate) fn make_due_hydration_title(id: &str, facet: MediaFacet, tvdb_id: i64) -> Title {
     Title {
+        options: Default::default(),
+        anime_facts: Default::default(),
         id: id.to_string(),
         name: format!("Title {id}"),
         library_id: scryer_domain::default_library_id_for_facet(&facet),

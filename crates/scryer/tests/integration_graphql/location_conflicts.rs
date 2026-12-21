@@ -2775,8 +2775,8 @@ async fn order_the_fixture_title(fixture: &ConflictFixture, decision_pipeline: O
     )
     .await;
     assert_no_errors(&saved);
-    sqlx::query("UPDATE titles SET tags = ? WHERE id = ?")
-        .bind(r#"["scryer:quality-profile:keeper-order"]"#)
+    sqlx::query("UPDATE titles SET quality_profile_id = ? WHERE id = ?")
+        .bind("keeper-order")
         .bind(&fixture.title.id)
         .execute(fixture.ctx.db.pool())
         .await

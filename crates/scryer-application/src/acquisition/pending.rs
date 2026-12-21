@@ -1848,7 +1848,7 @@ impl AppUseCase {
             let delay_profiles = self.load_delay_profiles().await;
             if let Some(delay_decision) = crate::delay_profile::grab_time_delay_decision(
                 &delay_profiles,
-                &title.tags,
+                &title.legacy_tag_bag(),
                 &title.facet,
                 &title.library_id,
                 source_kind,

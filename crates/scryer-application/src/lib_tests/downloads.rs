@@ -15996,6 +15996,7 @@ async fn list_download_history_page_includes_tracked_terminal_rows_when_client_h
         .add_title(
             &user,
             NewTitle {
+                options: Default::default(),
                 name: "Tracked History Fixture".to_string(),
                 facet: MediaFacet::Movie,
                 monitored: true,
@@ -16231,6 +16232,7 @@ async fn recent_activity_and_history_ignore_operational_domain_events() {
     app.add_title(
         &user,
         NewTitle {
+            options: Default::default(),
             name: "Activity Filter Fixture".to_string(),
             facet: MediaFacet::Movie,
             monitored: true,
@@ -22020,6 +22022,7 @@ async fn download_history_applies_permission_filtering_to_durable_rows() {
         .add_title(
             &admin,
             NewTitle {
+                options: Default::default(),
                 name: "Quiet Meridian".to_string(),
                 facet: MediaFacet::Movie,
                 monitored: true,
@@ -22043,6 +22046,7 @@ async fn download_history_applies_permission_filtering_to_durable_rows() {
         .add_title(
             &admin,
             NewTitle {
+                options: Default::default(),
                 name: "Salt and Signal".to_string(),
                 facet: MediaFacet::Series,
                 monitored: true,
@@ -23657,10 +23661,12 @@ async fn automatic_import_maps_a_double_episode_through_an_alternate_order_bridg
             &title.id,
             None,
             None,
-            Some(vec![format!(
-                "{}alternate",
-                scryer_domain::RELEASE_NUMBERING_TAG_PREFIX
-            )]),
+            Some({
+                let mut settings = title.settings();
+                settings.options.release_numbering =
+                    Some(scryer_domain::ReleaseNumbering::Alternate);
+                settings
+            }),
             None,
         )
         .await

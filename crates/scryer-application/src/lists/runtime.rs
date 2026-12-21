@@ -21,7 +21,7 @@ use super::fetch::ListFailure;
 use super::gateway::{GatewayListChartSource, GatewayListItemResolver, ListLibraryLookup};
 use super::rejection::remember_rejected_request;
 use super::resolve::ResolvedItem;
-use super::route_options::{route_monitor_type, route_option_tags};
+use super::route_options::{route_monitor_type, route_title_options};
 use super::sync::{ListSyncContext, ListSyncReport, sync_due_subscriptions};
 use crate::events::domain_events::{
     new_global_domain_event, new_title_domain_event, title_context_snapshot,
@@ -217,7 +217,7 @@ impl ListActions for AppListActions<'_> {
                 name: target.parent_name.clone(),
                 facet: route.kind.clone(),
                 monitored: true,
-                tags: route_option_tags(&parent_route),
+                options: route_title_options(&parent_route),
                 external_ids: series_movie_parent_ids(target),
                 root_folder_id: route.root_folder_id.clone(),
                 ..NewTitle::default()
@@ -302,21 +302,23 @@ impl ListActions for AppListActions<'_> {
             });
         }
         let monitor_type = route_monitor_type(route);
-        // A new title takes its options from its tags, as the add dialog's
-        // titles do; the patch below only reaches a title that already exists.
-        let mut tags = route_option_tags(route);
-        tags.extend(super::route_options::episode_policy_tags(
+        // A new title takes its options from the request; the patch below
+        // only reaches a title that already exists.
+        let mut options = route_title_options(route);
+        super::route_options::apply_episode_policy_options(
             &subscription.filters,
             &route.kind,
-        ));
-        tags.extend(route.tags.iter().cloned());
+            &mut options,
+        );
+        let tags = route.tags.clone();
         let request = NewTitle {
             name: item_name(item),
             facet: route.kind.clone(),
-            monitored: monitor_type
-                .as_deref()
-                .is_none_or(crate::media_requests::monitor_type_to_monitored),
+            monitored: monitor_type.is_none_or(|monitor_type| {
+                crate::media_requests::monitor_type_to_monitored(monitor_type.code())
+            }),
             tags,
+            options,
             external_ids: item.external_ids.clone(),
             root_folder_id: route.root_folder_id.clone(),
             min_availability: route.min_availability.clone(),
@@ -329,7 +331,7 @@ impl ListActions for AppListActions<'_> {
             use_season_folders: route.use_season_folders.map(Some),
             release_numbering: route.release_numbering.as_deref().map(|value| {
                 let numbering = ReleaseNumbering::from_str_or_default(value);
-                (numbering != ReleaseNumbering::Auto).then(|| numbering.as_str().to_string())
+                (numbering != ReleaseNumbering::Auto).then_some(numbering)
             }),
             // An inheriting route leaves the title's audio settings alone.
             required_audio_languages: route.required_audio_languages.clone().map(Some),

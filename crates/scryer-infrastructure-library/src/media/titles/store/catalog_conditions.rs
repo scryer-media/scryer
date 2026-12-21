@@ -25,12 +25,12 @@ use scryer_application::{
 };
 
 use super::{
-    TitleCatalogSqlDialect, sql_string_literal, title_catalog_bool_column_is_true,
-    title_catalog_content_status_values, title_catalog_live_media_file_predicate,
-    title_catalog_movie_media_resolution_expression,
+    TITLE_CATALOG_QUALITY_PROFILE_SQL, TitleCatalogSqlDialect, sql_string_literal,
+    title_catalog_bool_column_is_true, title_catalog_content_status_values,
+    title_catalog_live_media_file_predicate, title_catalog_movie_media_resolution_expression,
     title_catalog_normalized_rating_source_expression, title_catalog_profile_name_expression,
-    title_catalog_quality_facts, title_catalog_quality_profile_expression,
-    title_catalog_tag_filter_clause, title_catalog_user_tag_filter_clause,
+    title_catalog_quality_facts, title_catalog_tag_filter_clause,
+    title_catalog_user_tag_filter_clause,
 };
 use crate::media::episode_air::episode_aired_by_sql;
 use crate::queries::sql_runtime::SqlArg;
@@ -456,7 +456,7 @@ fn value_any_of(
             let Some(scopes) = conditions.quality_profile_ids.as_ref() else {
                 return "1 = 0".to_string();
             };
-            let expression = title_catalog_profile_name_expression(Some(scopes), dialect, args);
+            let expression = title_catalog_profile_name_expression(Some(scopes), args);
             // Profile ids are folded ASCII-only where the scopes are built.
             args.extend(
                 values
@@ -1111,7 +1111,7 @@ pub(super) fn value_options_sql(
         ),
         TitleCatalogValueField::QualityProfile => grouped(
             format!("titles WHERE {scope_sql}"),
-            title_catalog_quality_profile_expression(dialect),
+            TITLE_CATALOG_QUALITY_PROFILE_SQL.to_string(),
         ),
         TitleCatalogValueField::ReleaseGroup => {
             grouped(file_from(""), release_group_expression("catalog_file"))

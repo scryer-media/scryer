@@ -296,7 +296,7 @@ impl ConsolidationFixture {
             .services
             .catalog
             .titles
-            .replace_match_state(title_id, external_ids, Vec::new())
+            .replace_match_state(title_id, external_ids)
             .await
             .expect("share the destination title's identity");
         self.title(title_id).await

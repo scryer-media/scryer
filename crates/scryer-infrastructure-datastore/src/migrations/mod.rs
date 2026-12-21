@@ -102,6 +102,7 @@ mod title_lookup_and_download_seed_indexes_upgrade_tests;
 #[cfg(test)]
 mod title_release_days_upgrade_tests;
 pub mod title_root_folder_ids;
+pub mod title_tag_bag_split;
 pub mod title_tag_definitions;
 
 use crate::encryption::EncryptionKey;
@@ -156,6 +157,9 @@ pub struct MigrationProgress {
 struct MigrationProgressCounts {
     total: AtomicUsize,
     completed: AtomicUsize,
+    /// Rows the running migration will convert; 0 when it converts none.
+    rows_total: AtomicUsize,
+    rows_completed: AtomicUsize,
 }
 
 impl MigrationProgress {
@@ -179,6 +183,36 @@ impl MigrationProgress {
     /// Records one more migration applied.
     pub fn complete_one(&self) {
         self.counts.completed.fetch_add(1, Ordering::Relaxed);
+    }
+
+    /// `(completed, total)` rows of the migration running now, while one
+    /// that converts rows is running; `None` otherwise.
+    pub fn row_snapshot(&self) -> Option<(usize, usize)> {
+        let total = self.counts.rows_total.load(Ordering::Relaxed);
+        if total == 0 {
+            return None;
+        }
+        let completed = self.counts.rows_completed.load(Ordering::Relaxed);
+        Some((completed.min(total), total))
+    }
+
+    /// The running migration will convert `total` rows.
+    pub fn begin_rows(&self, total: usize) {
+        self.counts.rows_completed.store(0, Ordering::Relaxed);
+        self.counts.rows_total.store(total, Ordering::Relaxed);
+    }
+
+    /// Records `rows` more rows converted.
+    pub fn advance_rows(&self, rows: usize) {
+        self.counts
+            .rows_completed
+            .fetch_add(rows, Ordering::Relaxed);
+    }
+
+    /// The running migration has converted its rows.
+    pub fn finish_rows(&self) {
+        self.counts.rows_total.store(0, Ordering::Relaxed);
+        self.counts.rows_completed.store(0, Ordering::Relaxed);
     }
 }
 
@@ -1011,6 +1045,15 @@ async fn run_rust_hook(
     hook_context: &MigrationHookContext,
 ) -> AppResult<()> {
     migration_hook_ids::validate_migration_hook_id(&hook_id).map_err(AppError::Repository)?;
+    if let Some(part) = title_tag_bag_split::part_for_hook_id(&hook_id) {
+        return title_tag_bag_split::convert_title_bag_part_sqlite(
+            tx,
+            part,
+            &hook_context.progress,
+        )
+        .await
+        .map(drop);
+    }
     match hook_id.as_str() {
         "migrate_jellyfin_notification_channels_to_media_server_targets" => {
             notification_targets::migrate_jellyfin_notification_channels_to_media_server_targets_sqlite(

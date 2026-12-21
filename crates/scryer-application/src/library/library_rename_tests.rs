@@ -1079,7 +1079,7 @@ fn episode_rename_parent_uses_configured_season_folder_template() {
     );
     assert_eq!(specials, PathBuf::from("/library/series/Test Show/Extras"));
 
-    title.tags = vec!["scryer:season-folder:disabled".to_string()];
+    title.assign_from_tag_bag(&vec!["scryer:season-folder:disabled".to_string()]);
     let flat = episode_parent_path_for_renamed_file(
         &title,
         false,
@@ -1275,6 +1275,8 @@ fn apply_status_as_str() {
 
 fn test_movie_title(name: &str) -> Title {
     Title {
+        options: Default::default(),
+        anime_facts: Default::default(),
         id: "title-1".to_string(),
         name: name.to_string(),
         facet: MediaFacet::Movie,

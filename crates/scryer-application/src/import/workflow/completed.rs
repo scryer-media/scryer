@@ -1582,7 +1582,7 @@ async fn resolve_import_quality_profile(
     // blocked import; any other failure remains an execution-phase failure
     // and is retried by the phase policy.
     app.resolve_quality_profile(crate::app_usecase_discovery::QualityProfileLookup {
-        title_tags: &title.tags,
+        title_quality_profile_id: title.options.quality_profile_id.as_deref(),
         library_id: Some(title.library_id.as_str()),
         imdb_id: title.imdb_id.as_deref(),
         tvdb_id,

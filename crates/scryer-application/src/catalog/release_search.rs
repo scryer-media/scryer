@@ -2077,7 +2077,7 @@ impl AppUseCase {
             let delay_profiles = self.load_delay_profiles().await;
             let delay_profile = crate::delay_profile::resolve_delay_profile(
                 &delay_profiles,
-                &scored_title.tags,
+                &scored_title.legacy_tag_bag(),
                 &scored_title.facet,
                 &scored_title.library_id,
             );
@@ -2314,7 +2314,7 @@ impl AppUseCase {
             id_search_facet,
             newznab_categories,
             title_id,
-            title_tags,
+            title_quality_profile_id,
             library_id,
             caller_label,
             mode,
@@ -2344,7 +2344,7 @@ impl AppUseCase {
             return Err(AppError::canceled("indexer search canceled"));
         }
         let quality_profile_lookup = QualityProfileLookup {
-            title_tags,
+            title_quality_profile_id,
             library_id,
             imdb_id: imdb_id.as_deref(),
             tvdb_id: tvdb_id.as_deref(),
@@ -3169,7 +3169,7 @@ impl AppUseCase {
                 id_search_facet: subject.id_search_facet.clone(),
                 newznab_categories: subject.newznab_categories.clone(),
                 title_id: subject.title_id.as_str(),
-                title_tags: &subject.title_tags,
+                title_quality_profile_id: subject.title_quality_profile_id.as_deref(),
                 library_id: Some(title.library_id.as_str()),
                 caller_label,
                 mode,
@@ -3250,7 +3250,7 @@ impl AppUseCase {
             return Ok(Vec::new());
         }
         let quality_profile_lookup = QualityProfileLookup {
-            title_tags: &subject.title_tags,
+            title_quality_profile_id: subject.title_quality_profile_id.as_deref(),
             library_id: Some(title.library_id.as_str()),
             imdb_id: subject.imdb_id.as_deref(),
             tvdb_id: subject.tvdb_id.as_deref(),
@@ -3784,7 +3784,8 @@ pub(crate) fn is_release_blocklisted(
 
 #[derive(Clone, Copy)]
 pub(crate) struct QualityProfileLookup<'a> {
-    pub(crate) title_tags: &'a [String],
+    /// The title's own quality profile, if it names one.
+    pub(crate) title_quality_profile_id: Option<&'a str>,
     pub(crate) library_id: Option<&'a str>,
     pub(crate) imdb_id: Option<&'a str>,
     pub(crate) tvdb_id: Option<&'a str>,
@@ -3804,7 +3805,7 @@ pub(crate) struct ReleaseSearchRequest<'a> {
     pub(crate) id_search_facet: Option<MediaFacet>,
     pub(crate) newznab_categories: Vec<String>,
     pub(crate) title_id: &'a str,
-    pub(crate) title_tags: &'a [String],
+    pub(crate) title_quality_profile_id: Option<&'a str>,
     pub(crate) library_id: Option<&'a str>,
     pub(crate) caller_label: &'a str,
     pub(crate) mode: SearchMode,
@@ -3905,15 +3906,10 @@ impl AppUseCase {
         let category_scope_id = self.quality_profile_scope_id(lookup);
 
         let title_profile_id = lookup
-            .title_tags
-            .iter()
-            .find(|t| t.starts_with("scryer:quality-profile:"))
-            .map(|t| {
-                t.trim_start_matches("scryer:quality-profile:")
-                    .trim()
-                    .to_string()
-            })
-            .filter(|value| !value.is_empty() && value != QUALITY_PROFILE_INHERIT_VALUE);
+            .title_quality_profile_id
+            .map(str::trim)
+            .filter(|value| !value.is_empty() && *value != QUALITY_PROFILE_INHERIT_VALUE)
+            .map(str::to_owned);
 
         let category_profile_id = self
             .read_setting_string_value_explicit(
@@ -4626,6 +4622,8 @@ mod localized_query_tests {
 
     fn title_with(aliases: Vec<TaggedAlias>) -> Title {
         Title {
+            options: Default::default(),
+            anime_facts: Default::default(),
             id: "title-1".to_string(),
             name: "Harbor Lantern".to_string(),
             facet: MediaFacet::Anime,
@@ -4756,10 +4754,7 @@ mod localized_query_tests {
             alias("Ein Hafenlicht", "de-DE"),
             alias("ハーバーランタン", "ja"),
         ]);
-        title.tags = vec![format!(
-            "{}Harbor Lamp",
-            scryer_domain::SEARCH_ALIASES_TAG_PREFIX
-        )];
+        title.options.search_aliases = vec!["Harbor Lamp".to_string()];
         assert_eq!(
             localized_search_names(&title, &languages(&["deu", "eng", "fra"])),
             vec![

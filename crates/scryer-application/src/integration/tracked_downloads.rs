@@ -4724,7 +4724,7 @@ mod tests {
             _: &str,
             _: Option<String>,
             _: Option<MediaFacet>,
-            _: Option<Vec<String>>,
+            _: Option<scryer_domain::TitleSettings>,
             _: Option<String>,
         ) -> AppResult<Title> {
             Err(AppError::Repository("not needed in test".into()))
@@ -4742,7 +4742,6 @@ mod tests {
             &self,
             _: &str,
             _: Vec<scryer_domain::ExternalId>,
-            _: Vec<String>,
         ) -> AppResult<Title> {
             Err(AppError::Repository("not needed in test".into()))
         }
@@ -4899,7 +4898,7 @@ mod tests {
             _: &str,
             _: Option<String>,
             _: Option<MediaFacet>,
-            _: Option<Vec<String>>,
+            _: Option<scryer_domain::TitleSettings>,
             _: Option<String>,
         ) -> AppResult<Title> {
             Err(AppError::Repository("not needed in test".into()))
@@ -4917,7 +4916,6 @@ mod tests {
             &self,
             _: &str,
             _: Vec<scryer_domain::ExternalId>,
-            _: Vec<String>,
         ) -> AppResult<Title> {
             Err(AppError::Repository("not needed in test".into()))
         }
@@ -6777,6 +6775,8 @@ mod tests {
 
     fn build_title(name: &str, facet: MediaFacet, aliases: &[&str]) -> Title {
         Title {
+            options: Default::default(),
+            anime_facts: Default::default(),
             id: Id::new().0,
             name: name.to_string(),
             library_id: scryer_domain::default_library_id_for_facet(&facet),

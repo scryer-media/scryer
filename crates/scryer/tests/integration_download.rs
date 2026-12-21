@@ -356,6 +356,8 @@ async fn resolve_direct_nzb_request(
 
 fn test_title(name: &str) -> scryer_domain::Title {
     scryer_domain::Title {
+        options: Default::default(),
+        anime_facts: Default::default(),
         id: format!("title-{}", name.replace(' ', "-").to_ascii_lowercase()),
         name: name.to_string(),
         facet: scryer_domain::MediaFacet::Movie,

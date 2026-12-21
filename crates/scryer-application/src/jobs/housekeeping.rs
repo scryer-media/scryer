@@ -2556,7 +2556,7 @@ impl AppUseCase {
         let Ok(Some(title)) = self.services.catalog.titles.get_by_id(title_id).await else {
             return unchanged(original_path);
         };
-        let numbering = scryer_domain::LibraryNumbering::from_title_tags(&title.tags);
+        let numbering = title.options.effective_library_numbering();
         if numbering != scryer_domain::LibraryNumbering::Community {
             return unchanged(original_path);
         }

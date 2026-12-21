@@ -1475,7 +1475,7 @@ async fn resolve_quality_profile_uses_facet_settings_when_library_scope_only_coa
         let resolved = app
             .resolve_quality_profile_resolution(
                 crate::app_usecase_discovery::QualityProfileLookup {
-                    title_tags: &[],
+                    title_quality_profile_id: None,
                     library_id: Some(library_id.as_str()),
                     imdb_id: None,
                     tvdb_id: None,
@@ -1542,7 +1542,7 @@ async fn title_catalog_profile_names_resolve_override_then_library_then_facet_th
     let title = |facet: MediaFacet, library_id: &str, tags: &[&str]| {
         let mut title = make_due_hydration_title("title-profile-names", facet, 1);
         title.library_id = library_id.to_string();
-        title.tags = tags.iter().map(|tag| tag.to_string()).collect();
+        title.assign_from_tag_bag(&tags.iter().map(|tag| tag.to_string()).collect::<Vec<_>>());
         title
     };
     for (title, expected) in [
@@ -1597,7 +1597,7 @@ async fn resolve_quality_profile_rejects_a_missing_configured_reference() {
 
     let error = app
         .resolve_quality_profile(crate::app_usecase_discovery::QualityProfileLookup {
-            title_tags: &[],
+            title_quality_profile_id: None,
             library_id: None,
             imdb_id: None,
             tvdb_id: None,
@@ -1630,7 +1630,9 @@ async fn title_add_and_update_reject_unknown_quality_profile_tags() {
             NewTitle {
                 name: "Invalid Profile Add".to_string(),
                 facet: MediaFacet::Movie,
-                tags: vec!["scryer:quality-profile:missing-profile".to_string()],
+                options: scryer_domain::TitleOptions::from_tag_bag(&[
+                    "scryer:quality-profile:missing-profile".to_string(),
+                ]),
                 ..Default::default()
             },
         )
@@ -1657,7 +1659,13 @@ async fn title_add_and_update_reject_unknown_quality_profile_tags() {
             &title.id,
             None,
             None,
-            Some(vec!["scryer:quality-profile:missing-profile".to_string()]),
+            Some(scryer_domain::TitleSettings {
+                labels: Vec::new(),
+                options: scryer_domain::TitleOptions {
+                    quality_profile_id: Some("missing-profile".to_string()),
+                    ..Default::default()
+                },
+            }),
         )
         .await
         .expect_err("update must reject an unknown quality profile");
@@ -1685,21 +1693,22 @@ async fn title_add_and_update_canonicalize_legacy_case_quality_profile_tags() {
             NewTitle {
                 name: "Legacy Profile Case".to_string(),
                 facet: MediaFacet::Series,
-                tags: vec!["scryer:quality-profile:wizard-series".to_string()],
+                options: scryer_domain::TitleOptions {
+                    quality_profile_id: Some("wizard-series".to_string()),
+                    ..Default::default()
+                },
                 ..Default::default()
             },
         )
         .await
         .expect("legacy profile case should resolve");
-    assert!(
-        title
-            .tags
-            .iter()
-            .any(|tag| tag == "scryer:quality-profile:wizard-SERIES")
+    assert_eq!(
+        title.options.quality_profile_id.as_deref(),
+        Some("wizard-SERIES")
     );
     let legacy_resolution = app
         .resolve_quality_profile_resolution(crate::app_usecase_discovery::QualityProfileLookup {
-            title_tags: &["scryer:quality-profile:wizard-series".to_string()],
+            title_quality_profile_id: Some("wizard-series"),
             library_id: Some(&title.library_id),
             imdb_id: None,
             tvdb_id: None,
@@ -1721,13 +1730,19 @@ async fn title_add_and_update_canonicalize_legacy_case_quality_profile_tags() {
             &title.id,
             None,
             None,
-            Some(vec!["scryer:quality-profile:WIZARD-series".to_string()]),
+            Some(scryer_domain::TitleSettings {
+                labels: Vec::new(),
+                options: scryer_domain::TitleOptions {
+                    quality_profile_id: Some("WIZARD-series".to_string()),
+                    ..Default::default()
+                },
+            }),
         )
         .await
         .expect("metadata update should canonicalize profile case");
     assert_eq!(
-        updated.tags,
-        vec!["scryer:quality-profile:wizard-SERIES".to_string()]
+        updated.options.quality_profile_id.as_deref(),
+        Some("wizard-SERIES")
     );
 }
 
@@ -2070,7 +2085,9 @@ async fn deleting_profile_rejects_a_title_reference() {
         NewTitle {
             name: "Profile Reference".to_string(),
             facet: MediaFacet::Movie,
-            tags: vec!["scryer:quality-profile: 4k  ".to_string()],
+            options: scryer_domain::TitleOptions::from_tag_bag(&[
+                "scryer:quality-profile: 4k  ".to_string()
+            ]),
             ..Default::default()
         },
     )
@@ -2159,7 +2176,9 @@ async fn title_add_winning_the_profile_lock_prevents_profile_deletion() {
         NewTitle {
             name: "Locked Writer Wins".to_string(),
             facet: MediaFacet::Movie,
-            tags: vec!["scryer:quality-profile:1080p".to_string()],
+            options: scryer_domain::TitleOptions::from_tag_bag(&[
+                "scryer:quality-profile:1080p".to_string(),
+            ]),
             ..Default::default()
         },
     ));
@@ -2193,12 +2212,7 @@ async fn title_add_winning_the_profile_lock_prevents_profile_deletion() {
     assert_matches!(
         error, AppError::Validation(message) | AppError::ValidationRefused { message, .. } | AppError::ValidationRefusedWithCount { message, .. } if message.contains("title")
     );
-    assert!(
-        title
-            .tags
-            .iter()
-            .any(|tag| tag == "scryer:quality-profile:1080p")
-    );
+    assert_eq!(title.options.quality_profile_id.as_deref(), Some("1080p"));
 }
 
 #[tokio::test]
@@ -2238,7 +2252,9 @@ async fn profile_deletion_winning_the_lock_rejects_the_later_title_writer() {
         NewTitle {
             name: "Locked Delete Wins".to_string(),
             facet: MediaFacet::Movie,
-            tags: vec!["scryer:quality-profile:1080p".to_string()],
+            options: scryer_domain::TitleOptions::from_tag_bag(&[
+                "scryer:quality-profile:1080p".to_string(),
+            ]),
             ..Default::default()
         },
     ));
@@ -2271,7 +2287,7 @@ async fn resolve_quality_profile_uses_builtin_only_for_an_empty_unconfigured_cat
 
     let resolved = app
         .resolve_quality_profile_resolution(crate::app_usecase_discovery::QualityProfileLookup {
-            title_tags: &[],
+            title_quality_profile_id: None,
             library_id: None,
             imdb_id: None,
             tvdb_id: None,
@@ -2327,7 +2343,7 @@ async fn resolve_quality_profile_propagates_catalog_repository_failures() {
 
     let error = app
         .resolve_quality_profile(crate::app_usecase_discovery::QualityProfileLookup {
-            title_tags: &[],
+            title_quality_profile_id: None,
             library_id: None,
             imdb_id: None,
             tvdb_id: None,
@@ -3357,7 +3373,7 @@ async fn add_finished_series(
     app: &AppUseCase,
     user: &User,
     library_id: &str,
-    tags: Vec<String>,
+    monitor_type: Option<scryer_domain::MonitorType>,
     monitored: bool,
 ) -> (Title, Vec<Episode>) {
     let outcome = app
@@ -3367,7 +3383,10 @@ async fn add_finished_series(
                 name: "Lantern Hollow".into(),
                 facet: MediaFacet::Series,
                 monitored,
-                tags,
+                options: scryer_domain::TitleOptions {
+                    monitor_type,
+                    ..Default::default()
+                },
                 external_ids: vec![ExternalId::new("tvdb_id", "770000")],
                 ..Default::default()
             },
@@ -3441,19 +3460,17 @@ async fn add_title_without_monitor_type_applies_the_library_default() {
     );
     let (future, all) = series_libraries_with_defaults(&app, &user).await;
 
-    let (title, episodes) = add_finished_series(&app, &user, &future, vec![], true).await;
-    assert!(
-        title
-            .tags
-            .contains(&"scryer:monitor-type:futureepisodes".to_string())
+    let (title, episodes) = add_finished_series(&app, &user, &future, None, true).await;
+    assert_eq!(
+        title.options.monitor_type,
+        Some(scryer_domain::MonitorType::FutureEpisodes)
     );
     assert!(episodes.iter().all(|episode| !episode.monitored));
 
-    let (title, episodes) = add_finished_series(&app, &user, &all, vec![], true).await;
-    assert!(
-        title
-            .tags
-            .contains(&"scryer:monitor-type:allepisodes".to_string())
+    let (title, episodes) = add_finished_series(&app, &user, &all, None, true).await;
+    assert_eq!(
+        title.options.monitor_type,
+        Some(scryer_domain::MonitorType::AllEpisodes)
     );
     assert!(episodes.iter().all(|episode| episode.monitored));
 }
@@ -3471,32 +3488,28 @@ async fn add_title_keeps_an_explicit_monitor_type_and_unmonitored_flag() {
         &app,
         &user,
         &future,
-        vec!["scryer:monitor-type:allepisodes".into()],
+        Some(scryer_domain::MonitorType::AllEpisodes),
         true,
     )
     .await;
-    let monitor_tags: Vec<_> = title
-        .tags
-        .iter()
-        .filter(|tag| tag.starts_with("scryer:monitor-type:"))
-        .collect();
-    assert_eq!(monitor_tags, ["scryer:monitor-type:allepisodes"]);
+    assert_eq!(
+        title.options.monitor_type,
+        Some(scryer_domain::MonitorType::AllEpisodes)
+    );
     assert!(episodes.iter().all(|episode| episode.monitored));
 
     let (title, episodes) = add_finished_series(
         &app,
         &user,
         &all,
-        vec!["scryer:monitor-type:futureepisodes".into()],
+        Some(scryer_domain::MonitorType::FutureEpisodes),
         true,
     )
     .await;
-    let monitor_tags: Vec<_> = title
-        .tags
-        .iter()
-        .filter(|tag| tag.starts_with("scryer:monitor-type:"))
-        .collect();
-    assert_eq!(monitor_tags, ["scryer:monitor-type:futureepisodes"]);
+    assert_eq!(
+        title.options.monitor_type,
+        Some(scryer_domain::MonitorType::FutureEpisodes)
+    );
     assert!(episodes.iter().all(|episode| !episode.monitored));
 }
 
@@ -3509,7 +3522,7 @@ async fn add_title_unmonitored_in_an_all_episodes_library_monitors_nothing() {
     );
     let (_, all) = series_libraries_with_defaults(&app, &user).await;
 
-    let (title, episodes) = add_finished_series(&app, &user, &all, vec![], false).await;
+    let (title, episodes) = add_finished_series(&app, &user, &all, None, false).await;
     assert!(!title.monitored);
     assert!(episodes.iter().all(|episode| !episode.monitored));
 }
@@ -3522,7 +3535,7 @@ async fn re_adding_a_title_keeps_its_monitoring_and_episode_selections() {
         Arc::new(MockIndexerClient),
     );
     let (_, all) = series_libraries_with_defaults(&app, &user).await;
-    let (title, episodes) = add_finished_series(&app, &user, &all, vec![], true).await;
+    let (title, episodes) = add_finished_series(&app, &user, &all, None, true).await;
     app.set_episode_monitored(&user, &episodes[0].id, false)
         .await
         .expect("unmonitor one episode");
@@ -3554,13 +3567,10 @@ async fn re_adding_a_title_keeps_its_monitoring_and_episode_selections() {
         .expect("re-add series");
     assert!(again.reused_existing_title);
     assert_eq!(again.title.id, title.id);
-    let monitor_tags: Vec<_> = again
-        .title
-        .tags
-        .iter()
-        .filter(|tag| tag.starts_with("scryer:monitor-type:"))
-        .collect();
-    assert_eq!(monitor_tags, ["scryer:monitor-type:allepisodes"]);
+    assert_eq!(
+        again.title.options.monitor_type,
+        Some(scryer_domain::MonitorType::AllEpisodes)
+    );
 
     let stored = stored_title_episodes(&app, &user, &title.id).await;
     let monitored_by_id: HashMap<_, _> = stored
@@ -4565,7 +4575,7 @@ async fn series_monitor_specials_resolve_from_the_facet_then_the_library() {
     assert!(!app.resolve_title_monitor_specials(&title).await);
 
     // The title's own choice wins over both settings.
-    title.tags = vec!["scryer:monitor-specials:true".to_string()];
+    title.assign_from_tag_bag(&vec!["scryer:monitor-specials:true".to_string()]);
     assert!(app.resolve_title_monitor_specials(&title).await);
 
     // The anime setting stays separate from the series one.

@@ -3377,7 +3377,7 @@ async fn an_automatic_approval_applies_the_shaped_monitor_and_audio_languages() 
     assert!(!title.monitored);
     assert!(
         title
-            .tags
+            .legacy_tag_bag()
             .iter()
             .any(|tag| tag == "scryer:monitor-type:unmonitored"),
         "{:?}",
@@ -3789,7 +3789,7 @@ async fn an_automatic_approval_monitors_only_the_seasons_a_rule_picked() {
         .expect("title stored");
     assert!(
         title
-            .tags
+            .legacy_tag_bag()
             .iter()
             .any(|tag| tag == "scryer:monitor-type:advanced"),
         "{:?}",

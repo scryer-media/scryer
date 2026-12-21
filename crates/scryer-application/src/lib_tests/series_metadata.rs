@@ -926,7 +926,9 @@ async fn new_regular_season_without_episodes_is_not_monitored_when_monitor_type_
                 name: "Manual Season Show".into(),
                 facet: MediaFacet::Series,
                 monitored: true,
-                tags: vec!["scryer:monitor-type:none".into()],
+                options: scryer_domain::TitleOptions::from_tag_bag(&[
+                    "scryer:monitor-type:none".to_string()
+                ]),
                 external_ids: vec![],
                 min_availability: None,
                 ..Default::default()
@@ -1372,7 +1374,9 @@ async fn anime_movies_create_series_movie_links_without_collection_metadata() {
                 name: "Stoneguard".into(),
                 facet: MediaFacet::Anime,
                 monitored: true,
-                tags: vec!["scryer:monitor-specials:false".into()],
+                options: scryer_domain::TitleOptions::from_tag_bag(&[
+                    "scryer:monitor-specials:false".to_string(),
+                ]),
                 external_ids: vec![ExternalId::new("tvdb_id", "267440")],
                 min_availability: None,
                 ..Default::default()
@@ -1543,7 +1547,13 @@ async fn anime_movies_create_series_movie_links_without_collection_metadata() {
         &title.id,
         None,
         None,
-        Some(vec!["scryer:monitor-type:allepisodes".into()]),
+        Some(scryer_domain::TitleSettings {
+            labels: Vec::new(),
+            options: scryer_domain::TitleOptions {
+                monitor_type: Some(scryer_domain::MonitorType::AllEpisodes),
+                ..Default::default()
+            },
+        }),
     )
     .await
     .expect("set explicit all monitor mode");
@@ -1567,7 +1577,13 @@ async fn anime_movies_create_series_movie_links_without_collection_metadata() {
         &title.id,
         None,
         None,
-        Some(vec!["scryer:monitor-type:missingandfutureepisodes".into()]),
+        Some(scryer_domain::TitleSettings {
+            labels: Vec::new(),
+            options: scryer_domain::TitleOptions {
+                monitor_type: Some(scryer_domain::MonitorType::MissingAndFutureEpisodes),
+                ..Default::default()
+            },
+        }),
     )
     .await
     .expect("set explicit missing monitor mode");
@@ -1589,7 +1605,13 @@ async fn anime_movies_create_series_movie_links_without_collection_metadata() {
         &title.id,
         None,
         None,
-        Some(vec!["scryer:monitor-type:allepisodes".into()]),
+        Some(scryer_domain::TitleSettings {
+            labels: Vec::new(),
+            options: scryer_domain::TitleOptions {
+                monitor_type: Some(scryer_domain::MonitorType::AllEpisodes),
+                ..Default::default()
+            },
+        }),
     )
     .await
     .expect("refresh explicit all monitor mode");
@@ -2250,7 +2272,9 @@ async fn advanced_title(
             name: name.into(),
             facet,
             monitored: true,
-            tags: vec!["scryer:monitor-type:advanced".into()],
+            options: scryer_domain::TitleOptions::from_tag_bag(&[
+                "scryer:monitor-type:advanced".to_string()
+            ]),
             external_ids: vec![],
             min_availability: None,
             ..Default::default()
@@ -2491,7 +2515,9 @@ async fn pilot_monitoring_after_add(monitor_type: &str) -> Vec<(String, bool, Ve
                 name: "Synthetic Pilot Show".into(),
                 facet: MediaFacet::Series,
                 monitored: true,
-                tags: vec![format!("scryer:monitor-type:{monitor_type}")],
+                options: scryer_domain::TitleOptions::from_tag_bag(&[format!(
+                    "scryer:monitor-type:{monitor_type}"
+                )]),
                 external_ids: vec![],
                 min_availability: None,
                 ..Default::default()
@@ -2560,9 +2586,12 @@ async fn pilot_refresh_adds_an_episode(
     new_filler: bool,
 ) -> Vec<(i32, bool)> {
     let (app, user) = bootstrap();
-    let mut tags = vec![format!("scryer:monitor-type:{monitor_type}")];
+    let mut options = scryer_domain::TitleOptions {
+        monitor_type: scryer_domain::MonitorType::from_code(monitor_type),
+        ..Default::default()
+    };
     if facet == MediaFacet::Anime {
-        tags.push("scryer:filler-policy:skip_filler".to_string());
+        options.filler_policy = Some(scryer_domain::FillerPolicy::SkipFiller);
     }
     let title = app
         .add_title(
@@ -2571,7 +2600,7 @@ async fn pilot_refresh_adds_an_episode(
                 name: "Synthetic Pilot Refresh Show".into(),
                 facet,
                 monitored: true,
-                tags,
+                options,
                 external_ids: vec![],
                 min_availability: None,
                 ..Default::default()
@@ -2762,7 +2791,9 @@ async fn a_first_season_refresh_monitors_a_new_episode_of_an_opened_season() {
                 name: "Synthetic First Season Show".into(),
                 facet: MediaFacet::Series,
                 monitored: true,
-                tags: vec!["scryer:monitor-type:firstseason".to_string()],
+                options: scryer_domain::TitleOptions::from_tag_bag(&[
+                    "scryer:monitor-type:firstseason".to_string(),
+                ]),
                 external_ids: vec![],
                 min_availability: None,
                 ..Default::default()

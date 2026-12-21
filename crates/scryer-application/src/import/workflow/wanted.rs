@@ -15,7 +15,7 @@ async fn reused_episode_destination(
         .services
         .library
         .media_files
-        .get_media_file_by_path(&destination)
+        .get_media_file_summary_by_path(&destination)
         .await?
         .filter(|file| file.title_id == title_id && file.profile_slot == *profile_slot)
         .map(|file| (destination, file.id)))
@@ -182,7 +182,7 @@ async fn execute_resolved_episode_import(
     // numbers.
     let layout_targets = target_episodes.iter().collect::<Vec<_>>();
     let layout = scryer_domain::layout_placement(
-        scryer_domain::LibraryNumbering::from_title_tags(&title.tags),
+        title.options.effective_library_numbering(),
         &layout_targets,
     );
     let layout_episode_token = layout
@@ -209,7 +209,10 @@ async fn execute_resolved_episode_import(
             .collect();
         let targets: std::collections::BTreeSet<_> = target_episode_ids.iter().collect();
         if mapped.is_empty() || mapped != targets {
-            return Err(AppError::validation_refused(crate::error_reasons::import::DISC_IMPORT_TARGETS_INVALID, "disc import targets must exactly match its explicit episode mappings"));
+            return Err(AppError::validation_refused(
+                crate::error_reasons::import::DISC_IMPORT_TARGETS_INVALID,
+                "disc import targets must exactly match its explicit episode mappings",
+            ));
         }
     }
     let is_filler = target_episodes.iter().any(|episode| episode.is_filler);
@@ -220,10 +223,9 @@ async fn execute_resolved_episode_import(
         .list_live_media_files_for_episode_ids(&title.id, &target_episode_ids)
         .await?;
     // Another quality profile's files are never this import's incumbents.
-    let (existing_incumbents, other_profile_incumbents): (Vec<_>, Vec<_>) =
-        all_profile_incumbents
-            .into_iter()
-            .partition(|incumbent| incumbent.media_file.profile_slot == *profile_slot);
+    let (existing_incumbents, other_profile_incumbents): (Vec<_>, Vec<_>) = all_profile_incumbents
+        .into_iter()
+        .partition(|incumbent| incumbent.media_file.profile_slot == *profile_slot);
     let existing_files = existing_incumbents
         .iter()
         .map(|incumbent| incumbent.media_file.clone())
@@ -423,8 +425,8 @@ async fn execute_resolved_episode_import(
         }
 
         persist_title_folder_path_if_missing(app, title, title_folder_path).await?;
-        let destination_ownership = ImportDestinationOwnership::episodes(&target_episode_ids)
-            .in_profile_slot(profile_slot);
+        let destination_ownership =
+            ImportDestinationOwnership::episodes(&target_episode_ids).in_profile_slot(profile_slot);
         let file_result = import_file_with_record_progress(
             app,
             import_id,
@@ -975,12 +977,9 @@ async fn execute_resolved_episode_import(
             .collect();
         // A file an earlier pass of this same download placed is never an
         // incumbent to replace, whatever its bytes are now.
-        if let Some(own) = superseded
-            .iter()
-            .find(|incumbent| {
-                placed_files.placed_incumbent(completed, source_video, &incumbent.media_file.id)
-            })
-        {
+        if let Some(own) = superseded.iter().find(|incumbent| {
+            placed_files.placed_incumbent(completed, source_video, &incumbent.media_file.id)
+        }) {
             let rejection = crate::import_decide::placed_by_this_download_rejection(
                 "this episode",
                 &own.media_file.file_path,
@@ -1327,8 +1326,7 @@ async fn execute_resolved_episode_import(
             .await
             .is_ok();
     for episode in target_episodes.iter().filter(|_| !completion_batched) {
-        mark_wanted_completed_in_slot(app, &title.id, Some(&episode.id), profile_slot, true)
-            .await;
+        mark_wanted_completed_in_slot(app, &title.id, Some(&episode.id), profile_slot, true).await;
     }
 
     Ok(EpisodeImportOutcome::Imported {

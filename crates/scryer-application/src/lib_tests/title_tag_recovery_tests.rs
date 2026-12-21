@@ -31,7 +31,7 @@ async fn whole_bag_and_creation_tags_serialize_with_registry_rename() {
                     &title.id,
                     None,
                     None,
-                    Some(vec!["old label".into()]),
+                    Some(labels_settings(&["old label"])),
                 )
                 .await
             }

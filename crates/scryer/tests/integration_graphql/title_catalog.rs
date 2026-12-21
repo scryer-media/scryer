@@ -28,8 +28,7 @@ async fn graphql_catalog_projection_skips_unselected_row_decoding() {
 async fn graphql_catalog_projection_matches_full_title_fields_and_dependencies() {
     let ctx = TestContext::new().await;
     let id = add_test_title(&ctx, "Projection Series", "SERIES").await;
-    sqlx::query("UPDATE titles SET tags = ?, aliases = ?, tagged_aliases_json = ?, overview = 'Synopsis', poster_url = 'https://image.tmdb.org/t/p/original/poster.jpg', background_url = 'https://image.tmdb.org/t/p/original/background.jpg' WHERE id = ?")
-        .bind(r#"["scryer:season-folder:disabled","scryer:quality-profile:fixture","scryer:monitor-specials:true"]"#)
+    sqlx::query("UPDATE titles SET use_season_folders = 0, quality_profile_id = 'fixture', monitor_specials = 1, aliases = ?, tagged_aliases_json = ?, overview = 'Synopsis', poster_url = 'https://image.tmdb.org/t/p/original/poster.jpg', background_url = 'https://image.tmdb.org/t/p/original/background.jpg' WHERE id = ?")
         .bind(r#"["Alternate"]"#)
         .bind(r#"[{"name":"Alternative","language":"eng","country":null}]"#)
         .bind(&id).execute(ctx.db.pool()).await.unwrap();

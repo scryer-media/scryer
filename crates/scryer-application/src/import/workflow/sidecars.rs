@@ -339,7 +339,7 @@ impl SceneSubtitlePlan {
             .services
             .library
             .media_files
-            .get_media_file_by_path(&path_to_stored_string(destination))
+            .get_media_file_summary_by_path(&path_to_stored_string(destination))
             .await?
         {
             crate::subtitles::reconcile_external_subtitles_for_media_file(

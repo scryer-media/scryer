@@ -273,7 +273,9 @@ pub struct TitleClassificationFacts {
     /// default so plans persisted before FR-055 landed still deserialize.
     #[serde(default)]
     pub destination_identity: Option<DestinationIdentityOutcome>,
-    /// The title's tags, reserved `scryer:*` namespace included. Read only to
+    /// The title's labels and settings in tag form
+    /// ([`scryer_domain::Title::legacy_tag_bag`]), the shape persisted plans
+    /// hold. Read only to
     /// enumerate what a series↔anime facet conversion invalidates, resets, or
     /// gives a new meaning (FR-057).
     #[serde(default)]

@@ -935,11 +935,10 @@ impl AppUseCase {
         Ok(changed)
     }
 
-    /// The library's default monitoring as a `scryer:monitor-type:` tag
-    /// value, for a new series or anime title whose add names no monitor
-    /// type. Movies are monitored by the add's own `monitored` flag, so they
+    /// The library's default monitoring as a monitor type code, for a new
+    /// series or anime title whose add names no monitor type. Movies are monitored by the add's own `monitored` flag, so they
     /// have none.
-    pub(crate) async fn new_title_default_monitor_type_tag_value(
+    pub(crate) async fn new_title_default_monitor_type_code(
         &self,
         library_id: &str,
         facet: &MediaFacet,

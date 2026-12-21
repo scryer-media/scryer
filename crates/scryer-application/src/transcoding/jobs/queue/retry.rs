@@ -40,7 +40,7 @@ impl AppUseCase {
             .services
             .library
             .media_files
-            .get_media_file_by_id(media_file_id)
+            .get_media_file_summary_by_id(media_file_id)
             .await?
             .filter(|file| file.title_id == ended.title_id)
             .ok_or_else(|| {

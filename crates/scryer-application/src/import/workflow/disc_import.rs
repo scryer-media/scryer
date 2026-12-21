@@ -286,7 +286,7 @@ async fn placed_title(
         .services
         .library
         .media_files
-        .get_media_file_by_path(&placed)
+        .get_media_file_summary_by_path(&placed)
         .await?
         .is_some_and(|file| file.title_id == title_id);
     if !cataloged {

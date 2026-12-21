@@ -11,7 +11,12 @@ impl AppUseCase {
             .titles
             .get_by_id(title_id)
             .await?
-            .ok_or_else(|| AppError::not_found_reason(crate::error_reasons::acquisition::TITLE_NOT_FOUND, "title not found".to_string()))?;
+            .ok_or_else(|| {
+                AppError::not_found_reason(
+                    crate::error_reasons::acquisition::TITLE_NOT_FOUND,
+                    "title not found".to_string(),
+                )
+            })?;
         self.require_library_permission(
             actor,
             &title.library_id,
@@ -36,7 +41,12 @@ impl AppUseCase {
             .titles
             .get_by_id(title_id)
             .await?
-            .ok_or_else(|| AppError::not_found_reason(crate::error_reasons::acquisition::TITLE_NOT_FOUND, "title not found".to_string()))?;
+            .ok_or_else(|| {
+                AppError::not_found_reason(
+                    crate::error_reasons::acquisition::TITLE_NOT_FOUND,
+                    "title not found".to_string(),
+                )
+            })?;
 
         let now = Utc::now();
         let outcome = if let Some(handler) = self.facet_registry.get(&title.facet) {
@@ -150,7 +160,7 @@ impl AppUseCase {
             .services
             .library
             .media_files
-            .list_media_files_for_title(&title.id)
+            .list_media_file_summaries_for_title(&title.id)
             .await
             .map_or_default(|files| files.iter().any(|file| file.role.is_primary()));
 

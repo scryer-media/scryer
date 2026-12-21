@@ -8,15 +8,11 @@ use crate::ports::MediaRequestResolution;
 use scryer_domain::{
     DomainEvent, DomainEventFilter, DomainEventPayload, DomainEventType, LibraryPermission,
     LifecycleClaim, LifecycleClaimKind, LifecycleClaimProducer, LifecycleClaimState,
-    MONITOR_TYPE_ADVANCED, MONITOR_TYPE_ALL_SEASON_PILOTS, MONITOR_TYPE_FIRST_SEASON,
-    MONITOR_TYPE_PILOT, MediaRequestOrigin, MediaRequestResolvedEventData, MediaRequestStatus,
+    MONITOR_TYPE_ADVANCED, MediaRequestOrigin, MediaRequestResolvedEventData, MediaRequestStatus,
     MediaRequestSubmittedEventData, MonitorSelection, RequestDecisionOutcome,
 };
 use snapshot::{MediaRequestMetadataSnapshot, MediaRequestMetadataSnapshotExt};
 use std::collections::BTreeSet;
-
-pub(crate) const TITLE_QUALITY_PROFILE_TAG_PREFIX: &str = "scryer:quality-profile:";
-pub(crate) const TITLE_MONITOR_TYPE_TAG_PREFIX: &str = "scryer:monitor-type:";
 
 impl AppUseCase {
     async fn prepare_request_approval_title(
@@ -1345,7 +1341,7 @@ impl AppUseCase {
         match normalize_requested_monitor_type(&request.facet, chosen)? {
             Some(monitor_type) => Ok(Some(monitor_type)),
             None => {
-                self.new_title_default_monitor_type_tag_value(&request.library_id, &request.facet)
+                self.new_title_default_monitor_type_code(&request.library_id, &request.facet)
                     .await
             }
         }
@@ -3148,13 +3144,12 @@ fn media_request_to_new_title(
     policy_tags: &[String],
 ) -> NewTitle {
     let monitored = monitor_type.map(monitor_type_to_monitored).unwrap_or(true);
-    let mut tags = quality_profile_id
-        .map(|profile_id| format!("{TITLE_QUALITY_PROFILE_TAG_PREFIX}{profile_id}"))
-        .into_iter()
-        .collect::<Vec<_>>();
-    if let Some(monitor_type) = monitor_type {
-        tags.push(format!("{TITLE_MONITOR_TYPE_TAG_PREFIX}{monitor_type}"));
-    }
+    let options = scryer_domain::TitleOptions {
+        quality_profile_id: quality_profile_id.map(str::to_owned),
+        monitor_type: monitor_type.and_then(scryer_domain::MonitorType::from_code),
+        ..scryer_domain::TitleOptions::default()
+    };
+    let mut tags: Vec<String> = Vec::new();
     if request.is_list_series_movie() {
         // The request's facts and user tags describe the selected movie, not
         // the series container. Hydration supplies the parent's own metadata.
@@ -3163,14 +3158,13 @@ fn media_request_to_new_title(
             facet: request.facet.clone(),
             monitored,
             tags,
+            options,
             external_ids: request.external_ids.clone(),
             ..NewTitle::default()
         };
     }
-    // Policy and approver tags are plain labels beside the structured
-    // `scryer:`-prefixed ones. The tag validator refuses that prefix, so a rule
-    // can never mint a tag the resolver would read as a quality profile or a
-    // monitor type. Both have already been reduced to registry-defined labels
+    // Policy and approver tags are labels. Both have already been reduced to
+    // registry-defined labels
     // upstream — policy tags when the evaluation produced them, an approver's
     // own list by `require_registered_title_tags` — so title creation's own
     // registry gate cannot refuse them here.
@@ -3186,6 +3180,7 @@ fn media_request_to_new_title(
         facet: request.facet.clone(),
         monitored,
         tags,
+        options,
         external_ids: request.external_ids.clone(),
         root_folder_id: None,
         min_availability: None,
@@ -3214,19 +3209,10 @@ pub(crate) fn normalize_requested_monitor_type(
         .filter(|ch| !ch.is_whitespace() && *ch != '-' && *ch != '_')
         .collect::<String>()
         .to_ascii_lowercase();
-    match normalized.as_str() {
-        MONITOR_TYPE_ADVANCED if *facet == MediaFacet::Movie => Err(AppError::validation_refused(crate::error_reasons::media_requests::ADVANCED_MONITORING_ONLY_VALID_SERIES_ANIME_TITLES, "advanced monitoring is only valid for series and anime titles")),
-        "monitored"
-        | "unmonitored"
-        | "futureepisodes"
-        | "missingandfutureepisodes"
-        | "allepisodes"
-        | MONITOR_TYPE_PILOT
-        | MONITOR_TYPE_ALL_SEASON_PILOTS
-        | MONITOR_TYPE_FIRST_SEASON
-        | "none"
-        | MONITOR_TYPE_ADVANCED => Ok(Some(normalized)),
-        _ => Err(AppError::validation_refused(crate::error_reasons::media_requests::REQUEST_MONITOR_TYPE_UNSUPPORTED, format!(
+    match scryer_domain::MonitorType::from_code(&normalized) {
+        Some(scryer_domain::MonitorType::Advanced) if *facet == MediaFacet::Movie => Err(AppError::validation_refused(crate::error_reasons::media_requests::ADVANCED_MONITORING_ONLY_VALID_SERIES_ANIME_TITLES, "advanced monitoring is only valid for series and anime titles")),
+        Some(monitor_type) => Ok(Some(monitor_type.code().to_owned())),
+        None => Err(AppError::validation_refused(crate::error_reasons::media_requests::REQUEST_MONITOR_TYPE_UNSUPPORTED, format!(
             "unsupported request monitor type {value}"
         ))),
     }

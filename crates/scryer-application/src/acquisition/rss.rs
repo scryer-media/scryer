@@ -4215,7 +4215,7 @@ impl AppUseCase {
             };
             let Some(profile) = crate::delay_profile::resolve_delay_profile(
                 &profiles,
-                &title.tags,
+                &title.legacy_tag_bag(),
                 &title.facet,
                 &title.library_id,
             ) else {
@@ -4416,7 +4416,7 @@ impl AppUseCase {
                     title.imdb_id.clone(),
                     tvdb_id.clone(),
                     Some(category.clone()),
-                    &title.tags,
+                    title.options.quality_profile_id.as_deref(),
                     title.runtime_minutes,
                     &parse_context,
                     None,
@@ -4761,7 +4761,7 @@ impl AppUseCase {
                         title.imdb_id.clone(),
                         tvdb_id.clone(),
                         Some(category.clone()),
-                        &title.tags,
+                        title.options.quality_profile_id.as_deref(),
                         title.runtime_minutes,
                         &episode_parse_context,
                         episode_record
@@ -4978,7 +4978,7 @@ impl AppUseCase {
                 title.imdb_id.clone(),
                 tvdb_id.map(str::to_string),
                 Some(category.to_string()),
-                &title.tags,
+                title.options.quality_profile_id.as_deref(),
                 title.runtime_minutes,
                 &pack_parse_context,
                 season,
@@ -5171,7 +5171,7 @@ impl AppUseCase {
             }
 
             let quality_profile_lookup = crate::app_usecase_discovery::QualityProfileLookup {
-                title_tags: &subject.title_tags,
+                title_quality_profile_id: subject.title_quality_profile_id.as_deref(),
                 library_id: Some(title.library_id.as_str()),
                 imdb_id: subject.imdb_id.as_deref(),
                 tvdb_id: subject.tvdb_id.as_deref(),
@@ -5262,7 +5262,7 @@ impl AppUseCase {
         imdb_id: Option<String>,
         tvdb_id: Option<String>,
         category: Option<String>,
-        title_tags: &[String],
+        title_quality_profile_id: Option<&str>,
         runtime_minutes: Option<i32>,
         parse_context: &ReleaseParseContext,
         season: Option<u32>,
@@ -5273,7 +5273,7 @@ impl AppUseCase {
         now: DateTime<Utc>,
     ) -> AppResult<Vec<IndexerSearchResult>> {
         let quality_profile_lookup = crate::app_usecase_discovery::QualityProfileLookup {
-            title_tags,
+            title_quality_profile_id,
             library_id: Some(library_id),
             imdb_id: imdb_id.as_deref(),
             tvdb_id: tvdb_id.as_deref(),
@@ -5933,7 +5933,7 @@ impl AppUseCase {
                     if matches!(decision_code, ReleaseAutoDecisionCode::ReleaseAgeUnknown) {
                         crate::delay_profile::resolve_delay_profile(
                             delay_profiles,
-                            &title.tags,
+                            &title.legacy_tag_bag(),
                             &title.facet,
                             &title.library_id,
                         )
@@ -7011,7 +7011,9 @@ mod tests {
                     name: "Score Movie".into(),
                     facet: MediaFacet::Movie,
                     monitored: true,
-                    tags: vec!["scryer:quality-profile:1080p".into()],
+                    options: scryer_domain::TitleOptions::from_tag_bag(&[
+                        "scryer:quality-profile:1080p".to_string(),
+                    ]),
                     ..Default::default()
                 },
             )
@@ -7086,7 +7088,7 @@ mod tests {
                     None,
                     None,
                     Some("movie".into()),
-                    &title.tags,
+                    title.options.quality_profile_id.as_deref(),
                     title.runtime_minutes,
                     &parse_context,
                     None,
@@ -7272,6 +7274,8 @@ mod tests {
 
     fn make_title(id: &str, name: &str, year: Option<i32>) -> Title {
         Title {
+            options: Default::default(),
+            anime_facts: Default::default(),
             id: id.to_string(),
             name: name.to_string(),
             facet: MediaFacet::Movie,

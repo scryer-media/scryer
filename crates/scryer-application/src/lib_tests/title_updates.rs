@@ -1,4 +1,5 @@
 use super::*;
+use scryer_domain::MonitorType;
 
 #[path = "title_tag_recovery_tests.rs"]
 mod title_tag_recovery_tests;
@@ -408,7 +409,7 @@ async fn update_title_metadata_changes_name_and_tags() {
             &created.id,
             Some("Updated Name".into()),
             None,
-            Some(vec!["Action".into(), "Drama".into(), "Action".into()]),
+            Some(labels_settings(&["Action", "Drama", "Action"])),
         )
         .await
         .expect("update title metadata");
@@ -2490,6 +2491,10 @@ fn tagged_delay_profile(tags: Vec<String>) -> crate::DelayProfile {
 }
 
 async fn stored_title_tags(app: &AppUseCase, title_id: &str) -> Vec<String> {
+    stored_title(app, title_id).await.tags
+}
+
+async fn stored_title(app: &AppUseCase, title_id: &str) -> Title {
     app.services
         .catalog
         .titles
@@ -2497,7 +2502,25 @@ async fn stored_title_tags(app: &AppUseCase, title_id: &str) -> Vec<String> {
         .await
         .expect("title should load")
         .expect("title should exist")
-        .tags
+}
+
+/// Settings carrying only these labels, as a whole-bag tag write did.
+fn labels_settings(labels: &[&str]) -> scryer_domain::TitleSettings {
+    scryer_domain::TitleSettings {
+        labels: labels.iter().map(|label| (*label).to_string()).collect(),
+        options: scryer_domain::TitleOptions::default(),
+    }
+}
+
+/// Settings carrying only this monitor type and no labels.
+fn monitor_settings(monitor_type: MonitorType) -> scryer_domain::TitleSettings {
+    scryer_domain::TitleSettings {
+        labels: Vec::new(),
+        options: scryer_domain::TitleOptions {
+            monitor_type: Some(monitor_type),
+            ..Default::default()
+        },
+    }
 }
 
 /// Creation is the third door into the bag. A title that could be *born*
@@ -2534,15 +2557,18 @@ async fn creating_a_title_refuses_a_label_the_registry_does_not_define() {
                 name: "Born With Options".into(),
                 facet: MediaFacet::Movie,
                 monitored: true,
-                tags: vec!["scryer:monitor-type:all".to_string()],
+                options: scryer_domain::TitleOptions::from_tag_bag(&[
+                    "scryer:monitor-type:all".to_string()
+                ]),
                 ..Default::default()
             },
         )
         .await
         .expect("a reserved entry is not a user tag and is not gated");
+    assert!(with_options.tags.is_empty(), "{:?}", with_options.tags);
     assert_eq!(
-        with_options.tags,
-        vec!["scryer:monitor-type:all".to_string()]
+        with_options.options.monitor_type,
+        Some(MonitorType::AllEpisodes)
     );
 
     // The same creation succeeds once an administrator defines the tag.
@@ -2576,7 +2602,7 @@ async fn the_raw_tag_write_refuses_a_label_the_registry_does_not_define() {
             &title.id,
             None,
             None,
-            Some(vec!["not defined".to_string()]),
+            Some(labels_settings(&["not defined"])),
         )
         .await
         .expect_err("an unregistered label must be refused");
@@ -2596,7 +2622,7 @@ async fn the_raw_tag_write_refuses_a_label_the_registry_does_not_define() {
             &title.id,
             None,
             None,
-            Some(vec!["not defined".to_string()]),
+            Some(labels_settings(&["not defined"])),
         )
         .await
         .expect("a defined label is accepted");
@@ -2612,7 +2638,7 @@ async fn the_tag_patch_refuses_the_reserved_namespace_and_undefined_labels() {
         &title.id,
         None,
         None,
-        Some(vec!["scryer:monitor-type:all".to_string()]),
+        Some(monitor_settings(MonitorType::AllEpisodes)),
     )
     .await
     .expect("structured settings entries stay writable");
@@ -2641,10 +2667,9 @@ async fn the_tag_patch_refuses_the_reserved_namespace_and_undefined_labels() {
         .expect_err("an undefined label must be refused");
     assert!(undefined.to_string().contains("keep"), "{undefined}");
 
-    assert_eq!(
-        stored_title_tags(&app, &title.id).await,
-        vec!["scryer:monitor-type:all".to_string()]
-    );
+    let stored = stored_title(&app, &title.id).await;
+    assert!(stored.tags.is_empty(), "{:?}", stored.tags);
+    assert_eq!(stored.options.monitor_type, Some(MonitorType::AllEpisodes));
 }
 
 #[tokio::test]
@@ -2656,7 +2681,7 @@ async fn the_tag_patch_preserves_structured_entries_and_emits_one_event_per_titl
         &title.id,
         None,
         None,
-        Some(vec!["scryer:monitor-type:all".to_string()]),
+        Some(monitor_settings(MonitorType::AllEpisodes)),
     )
     .await
     .expect("set a structured entry");
@@ -2678,12 +2703,13 @@ async fn the_tag_patch_preserves_structured_entries_and_emits_one_event_per_titl
     assert_eq!(updated.len(), 1);
     assert_eq!(
         updated[0].tags,
-        vec![
-            "scryer:monitor-type:all".to_string(),
-            "keep".to_string(),
-            "needs review".to_string(),
-        ],
-        "the structured entry survives and the labels arrive normalized"
+        vec!["keep".to_string(), "needs review".to_string()],
+        "the labels arrive normalized"
+    );
+    assert_eq!(
+        updated[0].options.monitor_type,
+        Some(MonitorType::AllEpisodes),
+        "the setting survives a label patch"
     );
 
     // Removing one leaves the other and the structured entry alone.
@@ -2695,10 +2721,9 @@ async fn the_tag_patch_preserves_structured_entries_and_emits_one_event_per_titl
     )
     .await
     .expect("tags should be removed");
-    assert_eq!(
-        stored_title_tags(&app, &title.id).await,
-        vec!["scryer:monitor-type:all".to_string(), "keep".to_string()]
-    );
+    let stored = stored_title(&app, &title.id).await;
+    assert_eq!(stored.tags, vec!["keep".to_string()]);
+    assert_eq!(stored.options.monitor_type, Some(MonitorType::AllEpisodes));
 
     // One title-updated event per patch call, so the catalog refreshes once.
     let events = title_updated_events(&app, &title.id).await;
@@ -2889,11 +2914,14 @@ async fn the_series_movie_tag_patch_gates_on_the_registry_and_patches_the_link()
 
     // The series title itself is untouched: a series movie's tags are its own.
     // The series keeps only the monitoring default it was added with.
+    assert!(series.tags.is_empty(), "{:?}", series.tags);
     assert_eq!(
-        series.tags,
-        vec!["scryer:monitor-type:futureepisodes".to_string()]
+        series.options.monitor_type,
+        Some(MonitorType::FutureEpisodes)
     );
-    assert_eq!(stored_title_tags(&app, &series.id).await, series.tags);
+    let stored_series = stored_title(&app, &series.id).await;
+    assert_eq!(stored_series.tags, series.tags);
+    assert_eq!(stored_series.options, series.options);
 
     app.update_series_movie_tags(
         &user,
@@ -3191,7 +3219,7 @@ async fn deleting_a_tag_strips_it_from_titles_and_delay_profiles() {
         &title.id,
         None,
         None,
-        Some(vec!["scryer:monitor-type:all".to_string()]),
+        Some(monitor_settings(MonitorType::AllEpisodes)),
     )
     .await
     .expect("set a structured entry");
@@ -3217,10 +3245,12 @@ async fn deleting_a_tag_strips_it_from_titles_and_delay_profiles() {
     assert_eq!(counts.titles, 1);
     assert_eq!(counts.delay_profiles, 1);
 
+    let stored = stored_title(&app, &title.id).await;
+    assert!(stored.tags.is_empty(), "{:?}", stored.tags);
     assert_eq!(
-        stored_title_tags(&app, &title.id).await,
-        vec!["scryer:monitor-type:all".to_string()],
-        "deleting a tag must not disturb structured settings entries"
+        stored.options.monitor_type,
+        Some(MonitorType::AllEpisodes),
+        "deleting a tag must not disturb the title's settings"
     );
     let profiles = app
         .get_delay_profiles(&user)
@@ -3320,10 +3350,10 @@ async fn custom_release_names_survive_provider_hydration() {
             NewTitle {
                 name: "Primary Title".into(),
                 facet: MediaFacet::Series,
-                tags: vec![format!(
+                options: scryer_domain::TitleOptions::from_tag_bag(&[format!(
                     "{}Över Atlanten II",
                     scryer_domain::SEARCH_ALIASES_TAG_PREFIX
-                )],
+                )]),
                 ..Default::default()
             },
         )
@@ -4460,7 +4490,9 @@ async fn save_monitor_type(app: &AppUseCase, user: &User, title_id: &str, monito
         title_id,
         None,
         None,
-        Some(vec![format!("scryer:monitor-type:{monitor_type}")]),
+        Some(monitor_settings(
+            MonitorType::from_code(monitor_type).expect("a released monitor type code"),
+        )),
     )
     .await
     .expect("monitor type should be saved");
@@ -4474,17 +4506,12 @@ async fn change_monitor_type(
     monitor_type: &str,
 ) -> Title {
     let previous = app.get_title(user, title_id).await.unwrap().unwrap();
-    let mut tags = previous
-        .tags
-        .iter()
-        .filter(|tag| !tag.starts_with("scryer:monitor-type:"))
-        .cloned()
-        .collect::<Vec<_>>();
-    tags.push(format!("scryer:monitor-type:{monitor_type}"));
-    app.update_title_metadata(user, title_id, None, None, Some(tags))
+    let mut settings = previous.settings();
+    settings.options.monitor_type = scryer_domain::MonitorType::from_code(monitor_type);
+    app.update_title_metadata(user, title_id, None, None, Some(settings))
         .await
         .expect("monitor type should be saved");
-    app.apply_title_monitor_type_change(user, title_id, &previous.tags, false)
+    app.apply_title_monitor_type_change(user, title_id, previous.options.monitor_type, false)
         .await
         .expect("monitor type should be applied")
 }
@@ -4553,9 +4580,15 @@ async fn naming_a_monitor_type_on_a_title_without_one_applies_it() {
     let (app, user) = bootstrap();
     let (title, _, episodes) =
         series_with_season_episodes(&app, &user, "Policy Untagged", 3, true).await;
-    app.update_title_metadata(&user, &title.id, None, None, Some(Vec::new()))
-        .await
-        .expect("monitor type should be cleared");
+    app.update_title_metadata(
+        &user,
+        &title.id,
+        None,
+        None,
+        Some(scryer_domain::TitleSettings::default()),
+    )
+    .await
+    .expect("monitor type should be cleared");
     app.set_episodes_monitored(
         &user,
         &[episodes[0].id.clone(), episodes[2].id.clone()],
@@ -4564,11 +4597,8 @@ async fn naming_a_monitor_type_on_a_title_without_one_applies_it() {
     .await
     .expect("episodes should be unmonitored");
     let untagged = app.get_title(&user, &title.id).await.unwrap().unwrap();
-    assert!(
-        !untagged
-            .tags
-            .iter()
-            .any(|tag| tag.starts_with("scryer:monitor-type:")),
+    assert_eq!(
+        untagged.options.monitor_type, None,
         "the title stores no monitor type, as titles added before one was stored do"
     );
 
@@ -4623,7 +4653,7 @@ async fn edit_that_keeps_the_monitor_type_keeps_per_episode_choices() {
     app.update_title_metadata(&user, &title.id, Some("Policy Kept".into()), None, None)
         .await
         .unwrap();
-    app.apply_title_monitor_type_change(&user, &title.id, &previous.tags, false)
+    app.apply_title_monitor_type_change(&user, &title.id, previous.options.monitor_type, false)
         .await
         .unwrap();
     assert!(!stored_episode_monitored(&app, &episodes[1].id).await);

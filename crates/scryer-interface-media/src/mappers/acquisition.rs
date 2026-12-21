@@ -484,25 +484,6 @@ pub fn from_download_queue_item(item: DownloadQueueItem) -> DownloadQueueItemPay
     }
 }
 
-pub(super) fn extract_tag_string(tags: &[String], prefix: &str) -> Option<String> {
-    tags.iter().find_map(|tag| {
-        tag.strip_prefix(prefix).and_then(|value| {
-            let trimmed = value.trim();
-            if trimmed.is_empty() {
-                None
-            } else {
-                Some(trimmed.to_string())
-            }
-        })
-    })
-}
-
-pub(super) fn extract_tag_bool(tags: &[String], prefix: &str) -> Option<bool> {
-    tags.iter()
-        .find_map(|tag| tag.strip_prefix(prefix))
-        .map(|value| !value.trim().eq_ignore_ascii_case("false"))
-}
-
 pub fn from_wanted_item(
     item: scryer_application::AcquisitionScopeState,
 ) -> scryer_application::AppResult<WantedItemPayload> {
@@ -885,9 +866,15 @@ mod release_decision_tests {
                 Some(r#"{"auto_decision":{"decided_by":"quality_tier"}}"#),
                 Some(ReleaseDecidingStepValue::QualityTier),
             ),
-            (Some(r#"{"auto_decision":{"decided_by":"not_a_step"}}"#), None),
+            (
+                Some(r#"{"auto_decision":{"decided_by":"not_a_step"}}"#),
+                None,
+            ),
             (Some(r#"{"auto_decision":{"decided_by":null}}"#), None),
-            (Some(r#"{"candidate":{"guid":"g"},"auto_decision":{"code":"x"}}"#), None),
+            (
+                Some(r#"{"candidate":{"guid":"g"},"auto_decision":{"code":"x"}}"#),
+                None,
+            ),
             (Some("[]"), None),
             (
                 Some(r#"{"auto_decision":{"decided_by":"Score"},"parsed":null}"#),

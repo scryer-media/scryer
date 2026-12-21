@@ -5115,6 +5115,8 @@ mod tests {
     fn derive_movie_probe_path_ignores_stale_folder_path_from_other_root() {
         let root = Path::new("/Volumes/Media/Movies");
         let title = Title {
+            options: Default::default(),
+            anime_facts: Default::default(),
             id: "title-1".into(),
             name: "Existing Movie".into(),
             facet: MediaFacet::Movie,

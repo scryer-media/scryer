@@ -435,16 +435,15 @@ impl TransferFixture {
         library_id: &str,
         root_id: &str,
     ) -> Title {
-        // Creation is registry-gated, so whatever user labels a case asks for
-        // have to be defined before the title can be born carrying them.
-        // Reserved `scryer:` entries are settings and are not gated.
-        for tag in &tags {
-            if crate::is_reserved_title_tag(tag) {
-                continue;
-            }
+        // A case names labels, settings and anime facts as one tag bag.
+        // Creation is registry-gated, so the labels are defined first; the
+        // anime facts are hydrated values, written once the title exists.
+        let parsed =
+            scryer_domain::parse_title_tag_bag(&tags, scryer_domain::TitleTagBagSource::Stored);
+        for label in &parsed.labels {
             let _ = self
                 .app
-                .create_title_tag_definition(&self.user, tag, None)
+                .create_title_tag_definition(&self.user, label, None)
                 .await;
         }
         // The facet follows the library the title is created in: the catalog
@@ -463,7 +462,8 @@ impl TransferFixture {
                     facet,
                     monitored: true,
                     year: Some(year),
-                    tags,
+                    tags: parsed.labels,
+                    options: parsed.options,
                     external_ids,
                     root_folder_id: Some(root_id.to_string()),
                     ..Default::default()
@@ -473,6 +473,23 @@ impl TransferFixture {
             .await
             .expect("create movie title")
             .title;
+        if parsed.anime_facts != scryer_domain::AnimeFacts::default() {
+            self.app
+                .services
+                .catalog
+                .titles
+                .update_title_hydrated_metadata(
+                    &title.id,
+                    crate::TitleMetadataUpdate {
+                        name: Some(title.name.clone()),
+                        year: title.year,
+                        anime_facts: parsed.anime_facts,
+                        ..Default::default()
+                    },
+                )
+                .await
+                .expect("seed anime facts");
+        }
         self.app
             .services
             .catalog
@@ -688,17 +705,11 @@ async fn a_transfer_without_a_destination_match_carries_the_title_into_the_desti
     assert!(transferred.monitored, "monitored state is preserved");
     assert_eq!(
         transferred.tags, title.tags,
-        "title-specific settings and tags are preserved verbatim"
+        "title-specific tags are preserved verbatim"
     );
-    assert!(
-        transferred
-            .tags
-            .iter()
-            .filter(|tag| tag.starts_with("scryer:"))
-            .count()
-            == 1,
-        "nothing the title only inherited from the source library was frozen onto it: {:?}",
-        transferred.tags
+    assert_eq!(
+        transferred.options, title.options,
+        "nothing the title only inherited from the source library was frozen onto it"
     );
 
     // The filesystem: the destination naming policy calculated the folder, and
@@ -2281,17 +2292,17 @@ async fn a_series_into_an_anime_library_converts_its_facet_and_enumerates_the_co
     );
     assert!(
         transferred
-            .tags
+            .legacy_tag_bag()
             .contains(&"scryer:quality-profile:1080p".to_string()),
         "settings no facet gates are untouched: {:?}",
-        transferred.tags
+        transferred.legacy_tag_bag()
     );
     assert!(
         transferred
-            .tags
+            .legacy_tag_bag()
             .contains(&"scryer:filler-policy:skip_filler".to_string()),
         "a setting that merely becomes effective is not rewritten: {:?}",
-        transferred.tags
+        transferred.legacy_tag_bag()
     );
     assert!(
         transferred.tags.contains(&"favourites".to_string()),
@@ -2300,11 +2311,11 @@ async fn a_series_into_an_anime_library_converts_its_facet_and_enumerates_the_co
     );
     assert!(
         !transferred
-            .tags
+            .legacy_tag_bag()
             .iter()
             .any(|tag| tag.starts_with("scryer:mal-score:")),
         "metadata-derived anime values do not survive the conversion: {:?}",
-        transferred.tags
+        transferred.legacy_tag_bag()
     );
 
     // FR-058: the folder came from the anime policy — the post-conversion facet
@@ -2406,19 +2417,19 @@ async fn an_anime_into_a_series_library_invalidates_the_settings_only_anime_read
     assert_eq!(transferred.library_id, fixture.destination_library_id);
     assert!(
         transferred
-            .tags
+            .legacy_tag_bag()
             .contains(&"scryer:filler-policy:skip_filler".to_string()),
         "an invalidated setting is kept, not deleted: {:?}",
-        transferred.tags
+        transferred.legacy_tag_bag()
     );
     // The title's own specials choice survives and the series library honours
     // it, whatever the series facet's default says.
     assert!(
         transferred
-            .tags
+            .legacy_tag_bag()
             .contains(&"scryer:monitor-specials:true".to_string()),
         "{:?}",
-        transferred.tags
+        transferred.legacy_tag_bag()
     );
     assert!(
         fixture
@@ -2429,11 +2440,11 @@ async fn an_anime_into_a_series_library_invalidates_the_settings_only_anime_read
     );
     assert!(
         !transferred
-            .tags
+            .legacy_tag_bag()
             .iter()
             .any(|tag| tag.starts_with("scryer:anime-status:")),
         "the derived anime status does not survive: {:?}",
-        transferred.tags
+        transferred.legacy_tag_bag()
     );
 }
 

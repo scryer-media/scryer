@@ -1283,15 +1283,9 @@ impl TitleRepository for MockTitleRepo {
             .find(|existing| existing.id == outcome.title.id)
             .expect("reused title should remain stored");
         if let Some(profile_id) = options_patch.quality_profile_id {
-            existing
-                .tags
-                .retain(|tag| !tag.starts_with("scryer:quality-profile:"));
-            if let Some(profile_id) = profile_id.filter(|profile_id| !profile_id.trim().is_empty())
-            {
-                existing
-                    .tags
-                    .push(format!("scryer:quality-profile:{}", profile_id.trim()));
-            }
+            existing.options.quality_profile_id = profile_id
+                .map(|profile_id| profile_id.trim().to_string())
+                .filter(|profile_id| !profile_id.is_empty());
         }
 
         Ok(CreateTitleOutcome {
@@ -1521,7 +1515,7 @@ impl TitleRepository for MockTitleRepo {
         id: &str,
         name: Option<String>,
         facet: Option<MediaFacet>,
-        tags: Option<Vec<String>>,
+        settings: Option<scryer_domain::TitleSettings>,
         root_folder_id: Option<String>,
     ) -> AppResult<Title> {
         let mut list = self.store.lock().await;
@@ -1548,8 +1542,9 @@ impl TitleRepository for MockTitleRepo {
             title.facet = facet;
         }
 
-        if let Some(tags) = tags {
-            title.tags = tags;
+        if let Some(settings) = settings {
+            title.tags = settings.labels;
+            title.options = settings.options;
         }
 
         if let Some(root_folder_id) = root_folder_id {
@@ -1582,11 +1577,17 @@ impl TitleRepository for MockTitleRepo {
         // under the old facet go with it.
         if let Some(facet) = facet {
             title.facet = facet;
-            title.tags.retain(|tag| {
+            // The store drops by the legacy prefix the plan names, through the
+            // synthesised bag; the layout flag is the store's alone.
+            let library_layout_applied = title.options.library_layout_applied;
+            let mut bag = title.legacy_tag_bag();
+            bag.retain(|tag| {
                 !drop_tag_prefixes
                     .iter()
                     .any(|prefix| tag.starts_with(prefix))
             });
+            title.assign_from_tag_bag(&bag);
+            title.options.library_layout_applied = library_layout_applied;
         }
         Ok(())
     }
@@ -1655,25 +1656,18 @@ impl TitleRepository for MockTitleRepo {
                 .retain(|candidate| candidate.source != external_id.source);
             title.external_ids.push(external_id);
         }
-        // The community layout availability tag is the one hydration-derived
-        // reserved tag tests read back, so only it is merged here.
-        let layout_prefix = scryer_domain::COMMUNITY_LAYOUT_TAG_PREFIX;
-        if metadata
-            .removed_tag_prefixes
-            .iter()
-            .any(|prefix| prefix == layout_prefix)
-        {
-            title.tags.retain(|tag| !tag.starts_with(layout_prefix));
+        let facts = metadata.anime_facts;
+        if facts.mal_score.is_some() {
+            title.anime_facts.mal_score = facts.mal_score;
         }
-        for tag in metadata
-            .extra_tags
-            .iter()
-            .filter(|tag| tag.starts_with(layout_prefix))
-        {
-            title
-                .tags
-                .retain(|existing| !existing.starts_with(layout_prefix));
-            title.tags.push(tag.clone());
+        if facts.media_type.is_some() {
+            title.anime_facts.media_type = facts.media_type;
+        }
+        if facts.status.is_some() {
+            title.anime_facts.status = facts.status;
+        }
+        if let Some(available) = metadata.community_layout_available {
+            title.options.community_layout_available = available;
         }
         Ok(title.clone())
     }
@@ -1682,7 +1676,6 @@ impl TitleRepository for MockTitleRepo {
         &self,
         id: &str,
         external_ids: Vec<ExternalId>,
-        tags: Vec<String>,
     ) -> AppResult<Title> {
         let mut list = self.store.lock().await;
         let title = list
@@ -1690,7 +1683,7 @@ impl TitleRepository for MockTitleRepo {
             .find(|entry| entry.id == id)
             .ok_or_else(|| AppError::NotFound(format!("title {}", id)))?;
         title.external_ids = external_ids;
-        title.tags = tags;
+        title.anime_facts = scryer_domain::AnimeFacts::default();
         Ok(title.clone())
     }
 

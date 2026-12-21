@@ -192,8 +192,26 @@ pub struct TitlePayload {
     pub facet: MediaFacetValue,
     /// Whether acquisition and monitoring are enabled for the title.
     pub monitored: bool,
-    /// User-defined tags plus reserved `scryer:` settings entries.
+    /// The title's labels followed by its settings and anime facts as
+    /// reserved `scryer:` entries, in a fixed order.
+    #[graphql(
+        deprecation = "Read `labels` and the typed settings fields instead; settings are no longer stored as tags."
+    )]
     pub tags: Vec<String>,
+    /// Operator labels from the title tag registry, in the title's order.
+    pub labels: Vec<String>,
+    /// Languages the title's searches use instead of its library's, or null
+    /// when it inherits them. An empty list searches in no language.
+    pub search_languages: Option<Vec<String>>,
+    /// Extra names the title is searched and matched by, in order.
+    pub search_aliases: Vec<String>,
+    /// The title's MyAnimeList score, or null when unknown or not anime.
+    pub mal_score: Option<f64>,
+    /// The anime media type metadata reports (for example `tv` or `movie`),
+    /// or null when unknown.
+    pub anime_media_type: Option<String>,
+    /// The anime airing status metadata reports, or null when unknown.
+    pub anime_status: Option<String>,
     /// External catalog identifiers attached to the title.
     pub external_ids: Vec<ExternalIdPayload>,
     /// Time when the title record was created, in UTC.

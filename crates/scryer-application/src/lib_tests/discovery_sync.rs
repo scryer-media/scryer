@@ -8370,6 +8370,8 @@ fn test_active_library_scan_run(started_at: chrono::DateTime<Utc>) -> JobRun {
 
 fn test_title(id: &str, name: &str, facet: MediaFacet, external_ids: Vec<(&str, &str)>) -> Title {
     Title {
+        options: Default::default(),
+        anime_facts: Default::default(),
         id: id.to_string(),
         library_id: "library".to_string(),
         name: name.to_string(),

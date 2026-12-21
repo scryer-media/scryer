@@ -6168,7 +6168,7 @@ async fn process_single_target(
                     if matches!(decision_code, ReleaseAutoDecisionCode::ReleaseAgeUnknown) {
                         crate::delay_profile::resolve_delay_profile(
                             &delay_profiles,
-                            &search_title.tags,
+                            &search_title.legacy_tag_bag(),
                             &search_title.facet,
                             &search_title.library_id,
                         )

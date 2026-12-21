@@ -3139,10 +3139,10 @@ async fn localized_search_rounds_follow_acceptance_and_interactive_policy() {
                     // An unhydrated fixture has no release dates to wait on.
                     min_availability: Some("announced".into()),
                     year: Some(2019),
-                    tags: vec![format!(
+                    options: scryer_domain::TitleOptions::from_tag_bag(&[format!(
                         "{}Svensk Titel",
                         scryer_domain::SEARCH_ALIASES_TAG_PREFIX
-                    )],
+                    )]),
                     ..Default::default()
                 },
             )
@@ -3241,11 +3241,7 @@ async fn localized_search_languages_inherit_override_and_ignore_metadata_languag
         (Some(vec![]), false),
         (Some(vec!["swe".into()]), true),
     ] {
-        scryer_domain::set_title_search_option(
-            &mut title.tags,
-            scryer_domain::SEARCH_LANGUAGES_TAG_PREFIX,
-            override_languages,
-        );
+        title.options.search_languages = override_languages;
         indexer.searches.lock().await.clear();
         let subject = app
             .resolve_release_search_subject_for_title(&title)
@@ -3305,10 +3301,10 @@ async fn localized_search_failure_retains_primary_results() {
                 name: "Primary Title".into(),
                 facet: MediaFacet::Movie,
                 year: Some(2019),
-                tags: vec![format!(
+                options: scryer_domain::TitleOptions::from_tag_bag(&[format!(
                     "{}Svensk Titel",
                     scryer_domain::SEARCH_ALIASES_TAG_PREFIX
-                )],
+                )]),
                 ..Default::default()
             },
         )

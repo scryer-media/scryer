@@ -1655,7 +1655,9 @@ fn format_episode_list(numbers: &[u32]) -> String {
 
 /// Whether the operator pinned this title's releases to an alternate order.
 pub(crate) fn title_forces_alternate_numbering(title: &Title) -> bool {
-    scryer_domain::ReleaseNumbering::from_title_tags(&title.tags)
+    title
+        .options
+        .effective_release_numbering()
         .forced_season_type()
         .is_some()
 }
@@ -1666,7 +1668,9 @@ pub(crate) fn title_forces_alternate_numbering(title: &Title) -> bool {
 /// would otherwise read its old alternate bridge as though it were the DVD one,
 /// and a title switched to `official` would still translate releases.
 pub(crate) fn title_admits_bridge(title: &Title, bridge: &AnimeNumberingBridge) -> bool {
-    scryer_domain::ReleaseNumbering::from_title_tags(&title.tags)
+    title
+        .options
+        .effective_release_numbering()
         .admits_bridge_source(bridge.source)
 }
 

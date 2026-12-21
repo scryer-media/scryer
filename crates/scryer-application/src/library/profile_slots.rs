@@ -264,7 +264,7 @@ impl AppUseCase {
     ) -> AppResult<Option<String>> {
         match self
             .resolve_quality_profile_resolution(QualityProfileLookup {
-                title_tags: &[],
+                title_quality_profile_id: None,
                 library_id: Some(library.id.as_str()),
                 imdb_id: None,
                 tvdb_id: None,

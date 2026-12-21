@@ -306,8 +306,8 @@ mod tests {
                         awards: None,
                         artworks: None,
                         extra_external_ids: Vec::new(),
-                        extra_tags: Vec::new(),
-                        removed_tag_prefixes: Vec::new(),
+                        anime_facts: Default::default(),
+                        community_layout_available: None,
                     },
                 )
                 .await?;
@@ -1497,6 +1497,8 @@ mod tests {
 
     fn sample_title(id: &str) -> Title {
         Title {
+            options: Default::default(),
+            anime_facts: Default::default(),
             id: id.to_string(),
             library_id: "movie_default_library".to_string(),
             name: "Postgres Blank Install Smoke".to_string(),

@@ -10,7 +10,7 @@ use scryer_application::{
     AppError, AppResult, ClientJobLocator, DownloadClient, DownloadClientAddRequest,
     DownloadClientFeedbackScope, DownloadClientMarkImportedRequest, DownloadClientObservation,
     DownloadClientStatus, DownloadGrabResult, DownloadSourceKind, ResolvedDownloadArtifact,
-    StagedNzbRef, is_reserved_title_tag, plugin_codes,
+    StagedNzbRef, plugin_codes,
 };
 use scryer_domain::{
     CompletedDownload, DownloadQueueItem, DownloadQueueState, DownloadSeedingSnapshot,
@@ -1262,15 +1262,8 @@ fn build_plugin_add_request(
             year: request.title.year,
             language: request.title.language.clone(),
             network: request.title.network.clone(),
-            // Reserved `scryer:` entries are title settings (quality profile,
-            // monitor type, ...), not membership; clients only see user tags.
-            tags: request
-                .title
-                .tags
-                .iter()
-                .filter(|tag| !is_reserved_title_tag(tag))
-                .cloned()
-                .collect(),
+            // The title's labels; its settings are not membership.
+            tags: request.title.tags.clone(),
         },
         routing: PluginDownloadRouting {
             isolation_value: request.category.clone(),
@@ -2281,6 +2274,8 @@ mod tests {
             http: None,
             search_facet: None,
             title: scryer_domain::Title {
+                options: Default::default(),
+                anime_facts: Default::default(),
                 id: "title-1".to_string(),
                 name: "Example".to_string(),
                 facet: scryer_domain::MediaFacet::Series,
@@ -2690,12 +2685,12 @@ mod tests {
     #[test]
     fn build_plugin_add_request_sends_only_user_title_tags() {
         let mut request = sample_request();
-        request.title.tags = vec![
+        request.title.assign_from_tag_bag(&vec![
             "scryer:quality-profile:4k".to_string(),
             "favorites".to_string(),
             "scryer:monitor-type:all".to_string(),
             "needs review".to_string(),
-        ];
+        ]);
         let plugin_request = build_plugin_add_request(
             &request,
             DownloadSourceKind::MagnetUri,

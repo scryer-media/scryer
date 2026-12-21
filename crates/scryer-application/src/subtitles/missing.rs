@@ -26,12 +26,13 @@ use scryer_domain::{
 };
 use tokio_util::sync::CancellationToken;
 
+use super::orchestration::SubtitleFileFacts;
 use super::profiles::{
     DEFAULT_SUBTITLE_PROFILE_ID, SubtitleLanguageProfile, normalize_profile, resolve_profile_id,
 };
 use super::search_backoff::{SubtitleSearchBackoff, wanted_languages_key};
 use super::wanted::{EmbeddedSubtitlePolicy, SubtitleLanguagePref};
-use crate::{AppError, AppResult, AppUseCase, SubtitleWantedRepository, TitleMediaFile};
+use crate::{AppError, AppResult, AppUseCase, MediaFileSubtitleFacts, SubtitleWantedRepository};
 
 /// The event-log subscriber that keeps the list current.
 pub(crate) const SUBTITLE_MISSING_SUBSCRIBER: &str = "subtitle_missing";
@@ -176,10 +177,10 @@ pub struct SubtitleOcrOrigin {
 /// now, a row waiting or failed keeps its state, and anything else waits for
 /// the nightly run. A row OCR cannot serve, or any row while OCR is off, has
 /// none.
-pub(crate) fn assign_ocr_states(
+pub(crate) fn assign_ocr_states<F: SubtitleFileFacts>(
     computed: &mut [SubtitleMissingRow],
     current: &[SubtitleMissingRow],
-    files: &HashMap<&str, &TitleMediaFile>,
+    files: &HashMap<&str, &F>,
     origin: &SubtitleOcrOrigin,
     ocr_enabled: bool,
 ) {
@@ -192,7 +193,7 @@ pub(crate) fn assign_ocr_states(
             && files.get(row.media_file_id.as_str()).is_some_and(|file| {
                 row.missing
                     .iter()
-                    .any(|pref| super::generation::ocr_source_for(file, pref).is_some())
+                    .any(|pref| super::generation::ocr_source_for(*file, pref).is_some())
             });
         let (state, reason) = if !eligible {
             (None, None)
@@ -374,10 +375,10 @@ impl SubtitleProfileResolver {
 /// The rows of one title's files. `files` holds one row per episode a file
 /// carries; `unmonitored` the title's unmonitored episodes.
 #[allow(clippy::too_many_arguments)]
-pub(crate) fn missing_rows_for_title(
+pub(crate) fn missing_rows_for_title<F: SubtitleFileFacts>(
     title: &Title,
     profile: &SubtitleLanguageProfile,
-    files: &[&TitleMediaFile],
+    files: &[&F],
     unmonitored: &HashSet<String>,
     downloads: &HashMap<&str, Vec<SubtitleDownload>>,
     backoffs: &HashMap<&str, Vec<&SubtitleSearchBackoff>>,
@@ -389,11 +390,11 @@ pub(crate) fn missing_rows_for_title(
     }
     let wanted_key = wanted_languages_key(&profile.languages());
     let mut order = Vec::new();
-    let mut by_file: HashMap<&str, Vec<&TitleMediaFile>> = HashMap::new();
+    let mut by_file: HashMap<&str, Vec<&F>> = HashMap::new();
     for file in files {
-        let rows = by_file.entry(file.id.as_str()).or_default();
+        let rows = by_file.entry(file.id()).or_default();
         if rows.is_empty() {
-            order.push(file.id.as_str());
+            order.push(file.id());
         }
         rows.push(file);
     }
@@ -403,13 +404,12 @@ pub(crate) fn missing_rows_for_title(
         let file = rows[0];
         let existing = downloads.get(file_id).map(Vec::as_slice).unwrap_or(&[]);
         let embedded = super::orchestration::embedded_subtitle_streams(file);
-        let missing = profile.missing_for_file(&file.audio_languages, existing, &embedded, policy);
+        let missing = profile.missing_for_file(file.audio_languages(), existing, &embedded, policy);
         if missing.is_empty() {
             continue;
         }
         let carries_monitored_episode = rows.iter().any(|row| {
-            row.episode_id
-                .as_ref()
+            row.episode_id()
                 .is_none_or(|episode| !unmonitored.contains(episode))
         });
         let file_backoffs = backoffs.get(file_id).map(Vec::as_slice).unwrap_or(&[]);
@@ -425,7 +425,7 @@ pub(crate) fn missing_rows_for_title(
             .min()
             .unwrap_or_else(due_now);
         out.push(SubtitleMissingRow {
-            media_file_id: file.id.clone(),
+            media_file_id: file.id().to_string(),
             title_id: title.id.clone(),
             library_id: title.library_id.clone(),
             facet: title.facet.as_str().to_string(),
@@ -606,7 +606,7 @@ impl AppUseCase {
             self.services
                 .library
                 .media_files
-                .list_media_files_for_titles(&ids)
+                .list_media_file_subtitle_facts_for_titles(&ids)
                 .await?
         };
         let mut file_ids = files.iter().map(|file| file.id.clone()).collect::<Vec<_>>();
@@ -658,7 +658,7 @@ impl AppUseCase {
                 .or_default()
                 .push(row);
         }
-        let mut files_by_title: HashMap<&str, Vec<&TitleMediaFile>> = HashMap::new();
+        let mut files_by_title: HashMap<&str, Vec<&MediaFileSubtitleFacts>> = HashMap::new();
         for file in &files {
             files_by_title
                 .entry(file.title_id.as_str())
@@ -1789,6 +1789,7 @@ impl AppUseCase {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::TitleMediaFile;
     use scryer_domain::{DomainEventStream, FilmFileLinkEventData};
 
     fn ocr_file(id: &str) -> TitleMediaFile {

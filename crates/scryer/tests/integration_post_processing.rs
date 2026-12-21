@@ -114,6 +114,8 @@ async fn seed_title(ctx: &TestContext, id: &str, name: &str, facet: MediaFacet) 
     TitleRepository::create(
         &ctx.titles,
         scryer_domain::Title {
+            options: Default::default(),
+            anime_facts: Default::default(),
             id: id.to_string(),
             name: name.to_string(),
             facet: facet.clone(),

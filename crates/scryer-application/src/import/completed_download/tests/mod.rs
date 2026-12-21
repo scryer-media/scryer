@@ -218,7 +218,7 @@ impl TitleRepository for TestTitleRepo {
         _: &str,
         _: Option<String>,
         _: Option<MediaFacet>,
-        _: Option<Vec<String>>,
+        _: Option<scryer_domain::TitleSettings>,
         _: Option<String>,
     ) -> AppResult<Title> {
         Err(AppError::Repository("not needed in test".into()))
@@ -240,7 +240,6 @@ impl TitleRepository for TestTitleRepo {
         &self,
         _: &str,
         _: Vec<scryer_domain::ExternalId>,
-        _: Vec<String>,
     ) -> AppResult<Title> {
         Err(AppError::Repository("not needed in test".into()))
     }
@@ -1844,6 +1843,8 @@ fn test_facet_registry() -> FacetRegistry {
 
 fn build_title(id: &str, name: &str, facet: MediaFacet) -> Title {
     Title {
+        options: Default::default(),
+        anime_facts: Default::default(),
         id: id.to_string(),
         name: name.to_string(),
         library_id: scryer_domain::default_library_id_for_facet(&facet),

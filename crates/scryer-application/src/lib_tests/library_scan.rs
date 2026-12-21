@@ -10645,6 +10645,7 @@ fn pending_import_title_request(
     year: Option<i32>,
 ) -> NewTitle {
     NewTitle {
+        options: Default::default(),
         name: name.to_string(),
         facet,
         monitored: true,
@@ -11257,6 +11258,7 @@ async fn hydrate_titles_bulk_updates_title_name_for_selected_metadata_language()
         .create_title_without_hydration(
             &user,
             NewTitle {
+                options: Default::default(),
                 name: "Glass Harbor".to_string(),
                 facet: MediaFacet::Movie,
                 monitored: true,
@@ -11468,6 +11470,7 @@ async fn resolve_pending_import_rejects_existing_title_in_same_library() {
         .create_title_without_hydration(
             &user,
             NewTitle {
+                options: Default::default(),
                 name: "Existing Movie".to_string(),
                 facet: MediaFacet::Movie,
                 monitored: true,
@@ -11618,6 +11621,7 @@ async fn pending_movie_attachment_preserves_boundary(nested: bool) {
         .create_title_without_hydration(
             &user,
             NewTitle {
+                options: Default::default(),
                 name: "Existing Movie".to_string(),
                 facet: MediaFacet::Movie,
                 monitored: true,
@@ -12060,12 +12064,9 @@ async fn resolve_pending_import_creating_series_title_from_folder_claims_folder_
         Some(series_folder.to_string_lossy().as_ref()),
         "creating a title from a folder must claim the folder"
     );
-    assert!(
-        result
-            .title
-            .tags
-            .iter()
-            .any(|tag| tag == "scryer:monitor-type:futureepisodes"),
+    assert_eq!(
+        result.title.options.monitor_type,
+        Some(scryer_domain::MonitorType::FutureEpisodes),
         "a title created from a pending import takes the library's default monitoring"
     );
     let summary = result
@@ -14085,11 +14086,7 @@ async fn arr_snapshot_scan_skips_backfill_on_an_existing_episodic_disc_image() {
         .external_import_monitor_snapshots = snapshots.clone();
     let titles = &fixture.app.services.catalog.titles;
     titles
-        .replace_match_state(
-            &fixture.title_id,
-            vec![ExternalId::new("tvdb", "900001")],
-            vec![],
-        )
+        .replace_match_state(&fixture.title_id, vec![ExternalId::new("tvdb", "900001")])
         .await
         .expect("record series identity");
     titles

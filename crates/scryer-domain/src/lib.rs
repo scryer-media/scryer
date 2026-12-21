@@ -22,6 +22,12 @@ pub use profile_slot::{
 };
 mod season_numbering;
 pub use season_numbering::season_ordinal_from_title;
+pub mod title_options;
+pub use title_options::{
+    AnimeFacts, FillerPolicy, MonitorType, ParsedTitleTagBag, RecapPolicy, TitleOptions,
+    TitleSettings, TitleTagBagSource, is_reserved_title_tag, parse_title_tag_bag,
+    refused_submitted_tag,
+};
 mod title_sort;
 pub mod title_spelling;
 pub use title_sort::{
@@ -260,17 +266,8 @@ pub struct MediaRequestRequester {
     pub requested_at: DateTime<Utc>,
 }
 
-/// Monitor type tag value that turns on explicit season/series-movie selection.
-pub const MONITOR_TYPE_ADVANCED: &str = "advanced";
-
-/// Monitor type tag value that monitors the first episode of season 1 only.
-pub const MONITOR_TYPE_PILOT: &str = "pilot";
-
-/// Monitor type tag value that monitors the first episode of every season.
-pub const MONITOR_TYPE_ALL_SEASON_PILOTS: &str = "allseasonpilots";
-
-/// Monitor type tag value that monitors every episode of season 1 only.
-pub const MONITOR_TYPE_FIRST_SEASON: &str = "firstseason";
+/// [`MonitorType::Advanced`]'s code, as media requests and list routes store it.
+pub const MONITOR_TYPE_ADVANCED: &str = MonitorType::Advanced.code();
 
 /// External-id sources consulted, in order, when deriving a stable key for a
 /// selected series movie.
@@ -1393,14 +1390,6 @@ pub enum ReleaseNumbering {
 pub const RELEASE_NUMBERING_TAG_PREFIX: &str = "scryer:release-numbering:";
 
 impl ReleaseNumbering {
-    /// The setting a title's tag bag carries; `Auto` when it carries none.
-    #[must_use]
-    pub fn from_title_tags(tags: &[String]) -> Self {
-        tags.iter()
-            .find_map(|tag| tag.strip_prefix(RELEASE_NUMBERING_TAG_PREFIX))
-            .map_or(Self::Auto, Self::from_str_or_default)
-    }
-
     #[must_use]
     pub fn as_str(self) -> &'static str {
         match self {
@@ -1408,6 +1397,19 @@ impl ReleaseNumbering {
             Self::Official => "official",
             Self::Alternate => "alternate",
             Self::Dvd => "dvd",
+        }
+    }
+
+    /// The setting a stored code names; `None` for a code this build does
+    /// not know.
+    #[must_use]
+    pub fn from_code(code: &str) -> Option<Self> {
+        match code {
+            "auto" => Some(Self::Auto),
+            "official" => Some(Self::Official),
+            "alternate" => Some(Self::Alternate),
+            "dvd" => Some(Self::Dvd),
+            _ => None,
         }
     }
 
@@ -1479,19 +1481,22 @@ pub const COMMUNITY_LAYOUT_TAG_PREFIX: &str = "scryer:community-layout:";
 pub const COMMUNITY_LAYOUT_AVAILABLE: &str = "available";
 
 impl LibraryNumbering {
-    /// The setting a title's tag bag carries; `Official` when it carries none.
-    #[must_use]
-    pub fn from_title_tags(tags: &[String]) -> Self {
-        tags.iter()
-            .find_map(|tag| tag.strip_prefix(LIBRARY_NUMBERING_TAG_PREFIX))
-            .map_or(Self::Official, Self::from_str_or_default)
-    }
-
     #[must_use]
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Official => "official",
             Self::Community => "community",
+        }
+    }
+
+    /// The layout a stored code names; `None` for a code this build does
+    /// not know.
+    #[must_use]
+    pub fn from_code(code: &str) -> Option<Self> {
+        match code {
+            "official" => Some(Self::Official),
+            "community" => Some(Self::Community),
+            _ => None,
         }
     }
 
@@ -1515,12 +1520,6 @@ impl LibraryNumbering {
 /// files and planning renames; on an Official title it changes nothing. A
 /// first scan judges the files' names whether or not it is present.
 pub const LIBRARY_LAYOUT_APPLIED_TAG: &str = "scryer:library-layout:applied";
-
-/// Whether a title's files are known to follow its current library layout.
-#[must_use]
-pub fn library_layout_applied(tags: &[String]) -> bool {
-    tags.iter().any(|tag| tag == LIBRARY_LAYOUT_APPLIED_TAG)
-}
 
 /// What the files found on a title's first scan say about the numbering they
 /// were named in. See [`judge_library_layout_evidence`].
@@ -1619,15 +1618,6 @@ pub fn official_episode_pair(episode: &Episode) -> Option<(u32, u32)> {
         .parse::<u32>()
         .ok()?;
     (season > 0 && number > 0).then_some((season, number))
-}
-
-/// Whether a title's tag bag says SMG serves a community layout for it.
-#[must_use]
-pub fn title_has_community_layout(tags: &[String]) -> bool {
-    tags.iter().any(|tag| {
-        tag.strip_prefix(COMMUNITY_LAYOUT_TAG_PREFIX)
-            .is_some_and(|value| value == COMMUNITY_LAYOUT_AVAILABLE)
-    })
 }
 
 /// Where an episode sits in the title's chosen library layout, when that
@@ -2441,12 +2431,20 @@ pub struct Title {
     pub name: String,
     pub facet: MediaFacet,
     pub monitored: bool,
+    /// The operator's labels, in the order the title holds them. Settings
+    /// live in [`Self::options`].
     pub tags: Vec<String>,
+    /// The title's own settings.
+    #[serde(default)]
+    pub options: TitleOptions,
     pub external_ids: Vec<ExternalId>,
     pub root_folder_id: String,
     pub created_by: Option<String>,
     pub created_at: DateTime<Utc>,
     // rich metadata (hydrated from metadata gateway)
+    /// MyAnimeList facts hydration records for an anime title.
+    #[serde(default)]
+    pub anime_facts: AnimeFacts,
     pub year: Option<i32>,
     pub overview: Option<String>,
     pub poster_url: Option<String>,
@@ -2481,52 +2479,52 @@ pub const SEARCH_LANGUAGES_TAG_PREFIX: &str = "scryer:search-languages:";
 pub const SEARCH_ALIASES_TAG_PREFIX: &str = "scryer:search-aliases:";
 
 impl Title {
-    /// User-owned options live with the other structured title options, not
-    /// in provider metadata that a hydration may replace.
+    /// The languages the title's searches use instead of its library's;
+    /// `Some(vec![])` searches in none.
     pub fn search_languages_override(&self) -> Option<Vec<String>> {
-        let values: Vec<_> = self
-            .tags
-            .iter()
-            .filter_map(|tag| tag.strip_prefix(SEARCH_LANGUAGES_TAG_PREFIX))
-            .collect();
-        (!values.is_empty()).then(|| {
-            values
-                .into_iter()
-                .filter(|value| !value.is_empty())
-                .map(str::to_owned)
-                .collect()
-        })
+        self.options.search_languages.clone()
     }
 
     pub fn custom_search_aliases(&self) -> Vec<String> {
-        self.tags
-            .iter()
-            .filter_map(|tag| tag.strip_prefix(SEARCH_ALIASES_TAG_PREFIX))
-            .filter(|value| !value.is_empty())
-            .map(str::to_owned)
-            .collect()
+        self.options.search_aliases.clone()
     }
 
     pub fn with_custom_search_aliases(&self) -> Self {
         let mut title = self.clone();
-        for alias in self.custom_search_aliases() {
-            if !title.aliases.contains(&alias) {
-                title.aliases.push(alias);
+        for alias in &self.options.search_aliases {
+            if !title.aliases.contains(alias) {
+                title.aliases.push(alias.clone());
             }
         }
         title
     }
-}
 
-/// Replace a user-owned list while retaining an explicit empty override.
-pub fn set_title_search_option(tags: &mut Vec<String>, prefix: &str, values: Option<Vec<String>>) {
-    tags.retain(|tag| !tag.starts_with(prefix));
-    if let Some(values) = values {
-        if values.is_empty() {
-            tags.push(prefix.to_owned());
-        } else {
-            tags.extend(values.into_iter().map(|value| format!("{prefix}{value}")));
+    /// The title's labels and own settings.
+    pub fn settings(&self) -> TitleSettings {
+        TitleSettings {
+            labels: self.tags.clone(),
+            options: self.options.clone(),
         }
+    }
+
+    /// The labels followed by the settings and anime facts as tag entries:
+    /// the bag the deprecated `tags` field reports, and the strings delay
+    /// profiles and notification plugins match against.
+    pub fn legacy_tag_bag(&self) -> Vec<String> {
+        let mut bag = self.tags.clone();
+        bag.extend(self.options.legacy_tag_entries());
+        bag.extend(self.anime_facts.legacy_tag_entries());
+        bag
+    }
+
+    /// Take the labels, settings and anime facts a stored tag bag holds, the
+    /// way a row written before the split is read. Unknown reserved entries
+    /// are dropped.
+    pub fn assign_from_tag_bag(&mut self, bag: &[String]) {
+        let parsed = parse_title_tag_bag(bag, TitleTagBagSource::Stored);
+        self.tags = parsed.labels;
+        self.options = parsed.options;
+        self.anime_facts = parsed.anime_facts;
     }
 }
 
@@ -5519,7 +5517,11 @@ pub struct NewTitle {
     pub name: String,
     pub facet: MediaFacet,
     pub monitored: bool,
+    /// Operator labels. Settings go in [`Self::options`].
     pub tags: Vec<String>,
+    /// The new title's own settings.
+    #[serde(default)]
+    pub options: TitleOptions,
     pub external_ids: Vec<ExternalId>,
     #[serde(default)]
     pub root_folder_id: Option<String>,
@@ -5544,12 +5546,21 @@ pub struct NewTitle {
 }
 
 impl NewTitle {
+    /// Take the labels and settings a stored tag bag holds. Anime facts and
+    /// unknown reserved entries are dropped.
+    pub fn assign_from_tag_bag(&mut self, bag: &[String]) {
+        let parsed = parse_title_tag_bag(bag, TitleTagBagSource::Stored);
+        self.tags = parsed.labels;
+        self.options = parsed.options;
+    }
+
     pub fn with_defaults(name: impl Into<String>, facet: MediaFacet) -> Self {
         Self {
             name: name.into(),
             facet,
             monitored: true,
             tags: vec![],
+            options: TitleOptions::default(),
             external_ids: vec![],
             root_folder_id: None,
             min_availability: None,

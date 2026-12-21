@@ -487,7 +487,7 @@ pub(crate) fn render_episodes_nfo(
     // The episode's own provider id below still names the official episode.
     let layout_episodes = episodes.iter().collect::<Vec<_>>();
     let laid_out = scryer_domain::layout_placement(
-        scryer_domain::LibraryNumbering::from_title_tags(&title.tags),
+        title.options.effective_library_numbering(),
         &layout_episodes,
     )
     .is_some();
@@ -860,15 +860,14 @@ fn title_original_title(title: &Title) -> Option<&str> {
         .map(|alias| alias.name.as_str())
 }
 
-/// Operator-facing tags only. The `scryer:` namespace inside `Title::tags` is
-/// reserved for structured per-title settings and means nothing to a media
-/// server, so it never reaches the sidecar.
+/// The title's labels. The reserved `scryer:` namespace names settings and
+/// means nothing to a media server, so it never reaches the sidecar.
 fn operator_title_tags(title: &Title) -> Vec<String> {
     title
         .tags
         .iter()
         .map(|tag| tag.trim())
-        .filter(|tag| !tag.is_empty() && !tag.starts_with("scryer:"))
+        .filter(|tag| !tag.is_empty() && !scryer_domain::is_reserved_title_tag(tag))
         .map(str::to_string)
         .collect()
 }
@@ -1457,6 +1456,8 @@ mod tests {
 
     fn make_title() -> Title {
         Title {
+            options: Default::default(),
+            anime_facts: Default::default(),
             id: "t1".into(),
             name: "Glass Harbor".into(),
             facet: MediaFacet::Movie,
@@ -2078,10 +2079,8 @@ Pattern: Bonus/Bonus {sp,1-3,+4}.mp4
                 country: None,
             },
         ];
-        title.tags = vec![
-            "favourites".into(),
-            "scryer:release-numbering:official".into(),
-        ];
+        title.tags = vec!["favourites".into()];
+        title.options.release_numbering = Some(scryer_domain::ReleaseNumbering::Official);
         title.country = Some("Japan".into());
         title.studio = Some("Harbor Pals Studio".into());
         title.content_status = Some("Released".into());
@@ -2990,11 +2989,11 @@ Pattern: Bonus/Bonus {sp,1-3,+4}.mp4
     #[test]
     fn reserved_scryer_tags_never_reach_the_sidecar() {
         let mut title = populated_movie_title();
-        title.tags = vec![
+        title.assign_from_tag_bag(&vec![
             "scryer:filler-policy:skip".into(),
             "weeknight".into(),
             "  ".into(),
-        ];
+        ]);
         let xml = render_movie_nfo(&title, &NfoContext::default());
         assert!(xml.contains("<tag>weeknight</tag>"), "{xml}");
         assert!(!xml.contains("scryer:"), "{xml}");

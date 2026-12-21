@@ -1115,10 +1115,10 @@ impl MediaFileStore {
         )
     }
 
-    async fn list_media_files_for_titles_statement(
+    async fn list_media_files_for_titles_statement<F: MediaFileRead>(
         &self,
         title_ids: &[String],
-    ) -> AppResult<Vec<TitleMediaFile>> {
+    ) -> AppResult<Vec<F>> {
         if title_ids.is_empty() {
             return Ok(Vec::new());
         }
@@ -1127,12 +1127,13 @@ impl MediaFileStore {
         let placeholders = placeholders(title_ids.len());
         let sql = format!(
             "SELECT {}
-             FROM media_files mf
+             FROM media_files mf {}
              LEFT JOIN file_episode_map fem ON fem.file_id = mf.id
              WHERE mf.title_id IN ({placeholders})
                AND {}
              ORDER BY mf.title_id, mf.created_at DESC",
-            media_file_select_columns(dialect, "fem.episode_id", "COALESCE(fem.role, mf.role)"),
+            F::select_columns(dialect, "fem.episode_id", "COALESCE(fem.role, mf.role)"),
+            F::source_join(),
             live_media_file_predicate(dialect, "mf")
         );
         let args = title_ids
@@ -1141,6 +1142,43 @@ impl MediaFileStore {
             .map(SqlArg::Text)
             .collect::<Vec<_>>();
         fetch_media_files(self.datastore.read_exec(), &sql, &args).await
+    }
+
+    /// The rows of [`Self::list_media_files_for_titles_statement`], with only
+    /// the columns the subtitle facts read.
+    async fn list_media_file_subtitle_facts_statement(
+        &self,
+        title_ids: &[String],
+    ) -> AppResult<Vec<scryer_application::MediaFileSubtitleFacts>> {
+        if title_ids.is_empty() {
+            return Ok(Vec::new());
+        }
+
+        let dialect = dialect_for_datastore(&self.datastore);
+        let sql = format!(
+            "SELECT mf.id, mf.title_id, fem.episode_id AS episode_id, mf.file_path,
+                    mf.size_bytes, mf.scan_status, mf.container_format, mf.arr_file_evidence,
+                    (SELECT mfa.analysis FROM media_file_analyses mfa WHERE mfa.media_file_id = mf.id)
+                        AS analysis
+             FROM media_files mf
+             LEFT JOIN file_episode_map fem ON fem.file_id = mf.id
+             WHERE mf.title_id IN ({})
+               AND {}
+             ORDER BY mf.title_id, mf.created_at DESC",
+            placeholders(title_ids.len()),
+            live_media_file_predicate(dialect, "mf")
+        );
+        let args = title_ids
+            .iter()
+            .cloned()
+            .map(SqlArg::Text)
+            .collect::<Vec<_>>();
+        let mut decoder = SubtitleFactsRowDecoder::default();
+        SqlRuntime::fetch_all(self.datastore.read_exec(), &sql, &args)
+            .await?
+            .iter()
+            .map(|row| decoder.subtitle_facts(row))
+            .collect()
     }
 
     async fn list_series_movie_link_ids_with_files_for_titles_statement(
@@ -1520,6 +1558,408 @@ fn episode_progress_rows_sql(
         aired = episode_aired_by_sql("e", "{}"),
         live_file = live_media_file_predicate(dialect, "mf"),
     )
+}
+
+/// The media file reads, generic over what each row decodes to: the full
+/// file or its summary. Each trait read names one.
+impl MediaFileStore {
+    async fn read_media_files_for_title<F: MediaFileRead>(
+        &self,
+        title_id: &str,
+    ) -> AppResult<Vec<F>> {
+        let dialect = dialect_for_datastore(&self.datastore);
+        let sql = format!(
+            "SELECT {}
+             FROM media_files mf {}
+             LEFT JOIN file_episode_map fem ON fem.file_id = mf.id
+             WHERE mf.title_id = {{}}
+               AND {}
+             ORDER BY mf.created_at DESC",
+            F::select_columns(dialect, "fem.episode_id", "COALESCE(fem.role, mf.role)"),
+            F::source_join(),
+            live_media_file_predicate(dialect, "mf")
+        );
+        fetch_media_files(
+            self.datastore.read_exec(),
+            &sql,
+            &[SqlArg::Text(title_id.to_string())],
+        )
+        .await
+    }
+
+    async fn read_film_files_for_title<F: MediaFileRead>(
+        &self,
+        title_id: &str,
+        series_movie_link_id: Option<&str>,
+    ) -> AppResult<Vec<F>> {
+        let dialect = dialect_for_datastore(&self.datastore);
+        let mut args = vec![SqlArg::Text(title_id.to_string())];
+        let link_predicate = match series_movie_link_id {
+            Some(link_id) => {
+                args.push(SqlArg::Text(link_id.to_string()));
+                "EXISTS (SELECT 1 FROM file_series_movie_link_map fsmlm
+                          WHERE fsmlm.file_id = mf.id AND fsmlm.series_movie_link_id = {})"
+            }
+            None => {
+                "NOT EXISTS (SELECT 1 FROM file_series_movie_link_map fsmlm
+                              WHERE fsmlm.file_id = mf.id)"
+            }
+        };
+        let sql = format!(
+            "SELECT {}
+             FROM media_files mf {}
+             LEFT JOIN file_episode_map fem ON fem.file_id = mf.id
+             WHERE mf.title_id = {{}}
+               AND {link_predicate}
+               AND {}
+             ORDER BY mf.created_at DESC",
+            F::select_columns(dialect, "fem.episode_id", "COALESCE(fem.role, mf.role)"),
+            F::source_join(),
+            live_media_file_predicate(dialect, "mf")
+        );
+        fetch_media_files(self.datastore.read_exec(), &sql, &args).await
+    }
+
+    async fn read_media_files_for_titles<F: MediaFileRead>(
+        &self,
+        title_ids: &[String],
+    ) -> AppResult<Vec<F>> {
+        let (title_ids, per_statement) = self.title_id_statements(title_ids);
+        let mut files = Vec::new();
+        for chunk in title_ids.chunks(per_statement) {
+            files.extend(
+                self.list_media_files_for_titles_statement::<F>(chunk)
+                    .await?,
+            );
+        }
+        Ok(files)
+    }
+
+    async fn read_live_media_files_for_episode_ids<F: MediaFileRead>(
+        &self,
+        title_id: &str,
+        episode_ids: &[String],
+    ) -> AppResult<Vec<EpisodeScopedMediaFile<F>>> {
+        if episode_ids.is_empty() {
+            return Ok(Vec::new());
+        }
+
+        let episode_ids = episode_ids
+            .iter()
+            .collect::<std::collections::BTreeSet<_>>();
+        let dialect = dialect_for_datastore(&self.datastore);
+        let placeholders = placeholders(episode_ids.len());
+        let sql = format!(
+            "SELECT {},
+                    mf.role AS title_role,
+                    {} AS episode_ids_json,
+                    {} AS primary_episode_ids_json
+             FROM media_files mf {}
+             INNER JOIN (
+                 SELECT file_id, MAX(CASE WHEN role = 'primary' THEN 1 ELSE 0 END) AS has_primary
+                 FROM file_episode_map
+                 WHERE episode_id IN ({placeholders})
+                 GROUP BY file_id
+             ) fem_target ON fem_target.file_id = mf.id
+             LEFT JOIN file_episode_map fem_all ON fem_all.file_id = mf.id
+             WHERE mf.title_id = {{}}
+               AND {}
+             GROUP BY mf.id{}
+             ORDER BY mf.created_at DESC",
+            F::select_columns(
+                dialect,
+                "NULL",
+                "CASE WHEN MAX(fem_target.has_primary) = 1
+                      THEN 'primary' ELSE 'additional' END"
+            ),
+            episode_ids_aggregate(dialect),
+            primary_episode_ids_aggregate(dialect),
+            F::source_join(),
+            live_media_file_predicate(dialect, "mf"),
+            F::source_group_by()
+        );
+        let mut args = episode_ids
+            .into_iter()
+            .cloned()
+            .map(SqlArg::Text)
+            .collect::<Vec<_>>();
+        args.push(SqlArg::Text(title_id.to_string()));
+        let mut decoder = F::Decoder::default();
+        SqlRuntime::fetch_all(self.datastore.read_exec(), &sql, &args)
+            .await?
+            .iter()
+            .map(|row| row_to_episode_scoped_media_file(&mut decoder, row))
+            .collect()
+    }
+
+    async fn read_live_media_files_for_titles_episode_ids<F: MediaFileRead + Clone>(
+        &self,
+        requests: &[(String, Vec<String>)],
+    ) -> AppResult<Vec<(String, Vec<EpisodeScopedMediaFile<F>>)>> {
+        // Requested episodes per title; one title's list may span statements.
+        let mut wanted: Vec<(String, std::collections::BTreeSet<String>)> = Vec::new();
+        let mut index: HashMap<&str, usize> = HashMap::new();
+        for (title_id, episode_ids) in requests {
+            let slot = *index.entry(title_id.as_str()).or_insert_with(|| {
+                wanted.push((title_id.clone(), std::collections::BTreeSet::new()));
+                wanted.len() - 1
+            });
+            wanted[slot].1.extend(episode_ids.iter().cloned());
+        }
+
+        // One statement when every title and episode fits its binds. A longer
+        // list, which one statement would refuse, is read in statements of at
+        // most EPISODE_AVAILABILITY_ID_CHUNK binds, titles and episodes together.
+        let total_binds = wanted
+            .iter()
+            .map(|(_, episode_ids)| episode_ids.len() + 1)
+            .sum::<usize>();
+        let limit = max_binds(&self.datastore.read_exec());
+        let chunk = EPISODE_AVAILABILITY_ID_CHUNK.min(limit).max(2);
+        let mut statements: Vec<(Vec<String>, Vec<String>)> = Vec::new();
+        let mut current: (Vec<String>, Vec<String>) = (Vec::new(), Vec::new());
+        if total_binds <= limit {
+            let mut all_episode_ids = std::collections::BTreeSet::new();
+            for (title_id, episode_ids) in &wanted {
+                current.0.push(title_id.clone());
+                all_episode_ids.extend(episode_ids.iter().cloned());
+            }
+            current.1 = all_episode_ids.into_iter().collect();
+        } else {
+            for (title_id, episode_ids) in &wanted {
+                let episode_ids = episode_ids.iter().cloned().collect::<Vec<_>>();
+                for part in episode_ids.chunks(chunk - 1) {
+                    if current.0.len() + current.1.len() + part.len() + 1 > chunk {
+                        statements.push(std::mem::take(&mut current));
+                    }
+                    if !current.0.contains(title_id) {
+                        current.0.push(title_id.clone());
+                    }
+                    current.1.extend(part.iter().cloned());
+                }
+            }
+        }
+        if !current.1.is_empty() {
+            statements.push(current);
+        }
+
+        let dialect = dialect_for_datastore(&self.datastore);
+        let mut files_by_id: HashMap<String, EpisodeScopedMediaFile<F>> = HashMap::new();
+        let mut order: Vec<(String, String)> = Vec::new();
+        let statement_count = statements.len();
+        let mut decoder = F::Decoder::default();
+        for (title_ids, episode_ids) in statements {
+            let sql = format!(
+                "SELECT {},
+                        mf.role AS title_role,
+                        {} AS episode_ids_json,
+                        {} AS primary_episode_ids_json
+                 FROM media_files mf {}
+                 INNER JOIN (
+                     SELECT DISTINCT file_id
+                     FROM file_episode_map
+                     WHERE episode_id IN ({})
+                 ) fem_target ON fem_target.file_id = mf.id
+                 LEFT JOIN file_episode_map fem_all ON fem_all.file_id = mf.id
+                 WHERE mf.title_id IN ({})
+                   AND {}
+                 GROUP BY mf.id{}
+                 ORDER BY mf.created_at DESC",
+                F::select_columns(dialect, "NULL", "'additional'"),
+                episode_ids_aggregate(dialect),
+                primary_episode_ids_aggregate(dialect),
+                F::source_join(),
+                placeholders(episode_ids.len()),
+                placeholders(title_ids.len()),
+                live_media_file_predicate(dialect, "mf"),
+                F::source_group_by()
+            );
+            let args = episode_ids
+                .into_iter()
+                .chain(title_ids)
+                .map(SqlArg::Text)
+                .collect::<Vec<_>>();
+            for row in SqlRuntime::fetch_all(self.datastore.read_exec(), &sql, &args).await? {
+                let file = row_to_episode_scoped_media_file::<F>(&mut decoder, &row)?;
+                if !files_by_id.contains_key(file.media_file.id()) {
+                    order.push((
+                        file.media_file.created_at().to_string(),
+                        file.media_file.id().to_string(),
+                    ));
+                    files_by_id.insert(file.media_file.id().to_string(), file);
+                }
+            }
+        }
+        // Newest first, as the per-title read orders them. One statement keeps
+        // the database's order. Rows from several are merged on created_at the
+        // way the database compares it: the stored text on sqlite, the instant
+        // on postgres. The merge is stable, so rows the sort key ties keep the
+        // order they were read in; the per-title read has no tie-break either.
+        if statement_count > 1 {
+            match dialect {
+                SqlDialect::Postgres => order.sort_by(|left, right| {
+                    let instant = |stamp: &str| chrono::DateTime::parse_from_rfc3339(stamp).ok();
+                    instant(&right.0)
+                        .cmp(&instant(&left.0))
+                        .then_with(|| right.0.cmp(&left.0))
+                }),
+                SqlDialect::Sqlite => order.sort_by(|left, right| right.0.cmp(&left.0)),
+            }
+        }
+
+        let mut files_by_title: HashMap<&str, Vec<&EpisodeScopedMediaFile<F>>> = HashMap::new();
+        for (_, id) in &order {
+            if let Some(file) = files_by_id.get(id) {
+                files_by_title
+                    .entry(file.media_file.title_id())
+                    .or_default()
+                    .push(file);
+            }
+        }
+
+        Ok(wanted
+            .iter()
+            .map(|(title_id, episode_ids)| {
+                let files = files_by_title
+                    .get(title_id.as_str())
+                    .into_iter()
+                    .flatten()
+                    .filter(|file| file.episode_ids.iter().any(|id| episode_ids.contains(id)))
+                    .map(|file| {
+                        let mut file = (*file).clone();
+                        // The per-title read marks a file primary when it is
+                        // primary for any of that title's requested episodes.
+                        file.media_file.set_role(
+                            if file
+                                .primary_episode_ids
+                                .iter()
+                                .any(|id| episode_ids.contains(id))
+                            {
+                                scryer_application::MediaFileRole::Primary
+                            } else {
+                                scryer_application::MediaFileRole::Additional
+                            },
+                        );
+                        file
+                    })
+                    .collect();
+                (title_id.clone(), files)
+            })
+            .collect())
+    }
+
+    async fn read_media_file_by_id<F: MediaFileRead>(&self, file_id: &str) -> AppResult<Option<F>> {
+        let dialect = dialect_for_datastore(&self.datastore);
+        let sql = format!(
+            "SELECT {}
+             FROM media_files mf {}
+             WHERE mf.id = {{}}",
+            F::select_columns(dialect, "NULL", "mf.role"),
+            F::source_join()
+        );
+        fetch_optional_media_file(
+            self.datastore.read_exec(),
+            &sql,
+            &[SqlArg::Text(file_id.to_string())],
+        )
+        .await
+    }
+
+    async fn read_media_files_by_ids<F: MediaFileRead>(
+        &self,
+        file_ids: &[String],
+    ) -> AppResult<Vec<F>> {
+        if file_ids.is_empty() {
+            return Ok(Vec::new());
+        }
+        // Same id space and no liveness filter, as `get_media_file_by_id`.
+        let dialect = dialect_for_datastore(&self.datastore);
+        let columns = F::select_columns(dialect, "NULL", "mf.role");
+        let join = F::source_join();
+        let (file_ids, per_statement) = self.title_id_statements(file_ids);
+        let mut files = Vec::with_capacity(file_ids.len());
+        for chunk in file_ids.chunks(per_statement) {
+            let sql = format!(
+                "SELECT {columns} FROM media_files mf {join} WHERE mf.id IN ({})",
+                placeholders(chunk.len())
+            );
+            let args = chunk.iter().cloned().map(SqlArg::Text).collect::<Vec<_>>();
+            files.extend(
+                fetch_distinct_media_files::<F>(self.datastore.read_exec(), &sql, &args).await?,
+            );
+        }
+        Ok(files)
+    }
+
+    async fn read_media_file_by_path<F: MediaFileRead>(
+        &self,
+        file_path: &str,
+    ) -> AppResult<Option<F>> {
+        let dialect = dialect_for_datastore(&self.datastore);
+        let (where_clause, args) = media_file_path_predicate(file_path);
+        let sql = format!(
+            "SELECT {}
+             FROM media_files mf {}
+             WHERE {where_clause}
+             LIMIT 1",
+            F::select_columns(dialect, "NULL", "mf.role"),
+            F::source_join()
+        );
+        fetch_optional_media_file(self.datastore.read_exec(), &sql, &args).await
+    }
+
+    async fn read_media_files_by_paths<F: MediaFileRead + Clone>(
+        &self,
+        file_paths: &[String],
+    ) -> AppResult<Vec<(String, F)>> {
+        if file_paths.is_empty() {
+            return Ok(Vec::new());
+        }
+        let dialect = dialect_for_datastore(&self.datastore);
+        let mut media_files = Vec::new();
+        // Each path keeps the same predicate the single-path lookup uses, so
+        // Windows' stored-vs-plain path matching stays identical here.
+        for chunk in file_paths.chunks(MEDIA_FILE_PATH_LOOKUP_CHUNK) {
+            let mut predicates = Vec::with_capacity(chunk.len());
+            let mut args = Vec::new();
+            // Several requested paths can share a match key (Windows matches
+            // case- and separator-insensitively), and the predicate matches a
+            // row for each of them, so every one keeps its own result entry.
+            let mut requested_by_match_key: HashMap<String, Vec<String>> =
+                HashMap::with_capacity(chunk.len());
+            for file_path in chunk {
+                let (predicate, mut predicate_args) = media_file_path_predicate(file_path);
+                predicates.push(predicate);
+                args.append(&mut predicate_args);
+                requested_by_match_key
+                    .entry(media_file_path_match_key(file_path))
+                    .or_default()
+                    .push(file_path.clone());
+            }
+            let where_clause = predicates.join(" OR ");
+            let sql = format!(
+                "SELECT {}
+                 FROM media_files mf {}
+                 WHERE {where_clause}",
+                F::select_columns(dialect, "NULL", "mf.role"),
+                F::source_join()
+            );
+            for media_file in
+                fetch_distinct_media_files::<F>(self.datastore.read_exec(), &sql, &args).await?
+            {
+                // Attribute each row to the path the caller asked for, using the
+                // same equivalence the predicate above matched on.
+                if let Some(requested_paths) =
+                    requested_by_match_key.get(&media_file_path_match_key(media_file.file_path()))
+                {
+                    for requested in requested_paths {
+                        media_files.push((requested.clone(), media_file.clone()));
+                    }
+                }
+            }
+        }
+        Ok(media_files)
+    }
 }
 
 #[async_trait]
@@ -2062,23 +2502,14 @@ impl MediaFileRepository for MediaFileStore {
     }
 
     async fn list_media_files_for_title(&self, title_id: &str) -> AppResult<Vec<TitleMediaFile>> {
-        let dialect = dialect_for_datastore(&self.datastore);
-        let sql = format!(
-            "SELECT {}
-             FROM media_files mf
-             LEFT JOIN file_episode_map fem ON fem.file_id = mf.id
-             WHERE mf.title_id = {{}}
-               AND {}
-             ORDER BY mf.created_at DESC",
-            media_file_select_columns(dialect, "fem.episode_id", "COALESCE(fem.role, mf.role)"),
-            live_media_file_predicate(dialect, "mf")
-        );
-        fetch_media_files(
-            self.datastore.read_exec(),
-            &sql,
-            &[SqlArg::Text(title_id.to_string())],
-        )
-        .await
+        self.read_media_files_for_title(title_id).await
+    }
+
+    async fn list_media_file_summaries_for_title(
+        &self,
+        title_id: &str,
+    ) -> AppResult<Vec<scryer_application::MediaFileSummary>> {
+        self.read_media_files_for_title(title_id).await
     }
 
     async fn list_film_files_for_title(
@@ -2086,31 +2517,17 @@ impl MediaFileRepository for MediaFileStore {
         title_id: &str,
         series_movie_link_id: Option<&str>,
     ) -> AppResult<Vec<TitleMediaFile>> {
-        let dialect = dialect_for_datastore(&self.datastore);
-        let mut args = vec![SqlArg::Text(title_id.to_string())];
-        let link_predicate = match series_movie_link_id {
-            Some(link_id) => {
-                args.push(SqlArg::Text(link_id.to_string()));
-                "EXISTS (SELECT 1 FROM file_series_movie_link_map fsmlm
-                          WHERE fsmlm.file_id = mf.id AND fsmlm.series_movie_link_id = {})"
-            }
-            None => {
-                "NOT EXISTS (SELECT 1 FROM file_series_movie_link_map fsmlm
-                              WHERE fsmlm.file_id = mf.id)"
-            }
-        };
-        let sql = format!(
-            "SELECT {}
-             FROM media_files mf
-             LEFT JOIN file_episode_map fem ON fem.file_id = mf.id
-             WHERE mf.title_id = {{}}
-               AND {link_predicate}
-               AND {}
-             ORDER BY mf.created_at DESC",
-            media_file_select_columns(dialect, "fem.episode_id", "COALESCE(fem.role, mf.role)"),
-            live_media_file_predicate(dialect, "mf")
-        );
-        fetch_media_files(self.datastore.read_exec(), &sql, &args).await
+        self.read_film_files_for_title(title_id, series_movie_link_id)
+            .await
+    }
+
+    async fn list_film_file_summaries_for_title(
+        &self,
+        title_id: &str,
+        series_movie_link_id: Option<&str>,
+    ) -> AppResult<Vec<scryer_application::MediaFileSummary>> {
+        self.read_film_files_for_title(title_id, series_movie_link_id)
+            .await
     }
 
     async fn title_has_media_files(&self, title_id: &str) -> AppResult<bool> {
@@ -2178,10 +2595,24 @@ impl MediaFileRepository for MediaFileStore {
         &self,
         title_ids: &[String],
     ) -> AppResult<Vec<TitleMediaFile>> {
+        self.read_media_files_for_titles(title_ids).await
+    }
+
+    async fn list_media_file_summaries_for_titles(
+        &self,
+        title_ids: &[String],
+    ) -> AppResult<Vec<scryer_application::MediaFileSummary>> {
+        self.read_media_files_for_titles(title_ids).await
+    }
+
+    async fn list_media_file_subtitle_facts_for_titles(
+        &self,
+        title_ids: &[String],
+    ) -> AppResult<Vec<scryer_application::MediaFileSubtitleFacts>> {
         let (title_ids, per_statement) = self.title_id_statements(title_ids);
         let mut files = Vec::new();
         for chunk in title_ids.chunks(per_statement) {
-            files.extend(self.list_media_files_for_titles_statement(chunk).await?);
+            files.extend(self.list_media_file_subtitle_facts_statement(chunk).await?);
         }
         Ok(files)
     }
@@ -2191,206 +2622,38 @@ impl MediaFileRepository for MediaFileStore {
         title_id: &str,
         episode_ids: &[String],
     ) -> AppResult<Vec<EpisodeScopedMediaFile>> {
-        if episode_ids.is_empty() {
-            return Ok(Vec::new());
-        }
+        self.read_live_media_files_for_episode_ids(title_id, episode_ids)
+            .await
+    }
 
-        let episode_ids = episode_ids
-            .iter()
-            .collect::<std::collections::BTreeSet<_>>();
-        let dialect = dialect_for_datastore(&self.datastore);
-        let placeholders = placeholders(episode_ids.len());
-        let sql = format!(
-            "SELECT {},
-                    mf.role AS title_role,
-                    {} AS episode_ids_json,
-                    {} AS primary_episode_ids_json
-             FROM media_files mf
-             INNER JOIN (
-                 SELECT file_id, MAX(CASE WHEN role = 'primary' THEN 1 ELSE 0 END) AS has_primary
-                 FROM file_episode_map
-                 WHERE episode_id IN ({placeholders})
-                 GROUP BY file_id
-             ) fem_target ON fem_target.file_id = mf.id
-             LEFT JOIN file_episode_map fem_all ON fem_all.file_id = mf.id
-             WHERE mf.title_id = {{}}
-               AND {}
-             GROUP BY mf.id
-             ORDER BY mf.created_at DESC",
-            media_file_select_columns(
-                dialect,
-                "NULL",
-                "CASE WHEN MAX(fem_target.has_primary) = 1
-                      THEN 'primary' ELSE 'additional' END"
-            ),
-            episode_ids_aggregate(dialect),
-            primary_episode_ids_aggregate(dialect),
-            live_media_file_predicate(dialect, "mf")
-        );
-        let mut args = episode_ids
-            .into_iter()
-            .cloned()
-            .map(SqlArg::Text)
-            .collect::<Vec<_>>();
-        args.push(SqlArg::Text(title_id.to_string()));
-        let mut decoder = MediaFileRowDecoder::default();
-        SqlRuntime::fetch_all(self.datastore.read_exec(), &sql, &args)
-            .await?
-            .iter()
-            .map(|row| row_to_episode_scoped_media_file(&mut decoder, row))
-            .collect()
+    async fn list_live_media_file_summaries_for_episode_ids(
+        &self,
+        title_id: &str,
+        episode_ids: &[String],
+    ) -> AppResult<Vec<scryer_application::EpisodeScopedMediaFileSummary>> {
+        self.read_live_media_files_for_episode_ids(title_id, episode_ids)
+            .await
     }
 
     async fn list_live_media_files_for_titles_episode_ids(
         &self,
         requests: &[(String, Vec<String>)],
     ) -> AppResult<Vec<(String, Vec<EpisodeScopedMediaFile>)>> {
-        // Requested episodes per title; one title's list may span statements.
-        let mut wanted: Vec<(String, std::collections::BTreeSet<String>)> = Vec::new();
-        let mut index: HashMap<&str, usize> = HashMap::new();
-        for (title_id, episode_ids) in requests {
-            let slot = *index.entry(title_id.as_str()).or_insert_with(|| {
-                wanted.push((title_id.clone(), std::collections::BTreeSet::new()));
-                wanted.len() - 1
-            });
-            wanted[slot].1.extend(episode_ids.iter().cloned());
-        }
+        self.read_live_media_files_for_titles_episode_ids(requests)
+            .await
+    }
 
-        // One statement when every title and episode fits its binds. A longer
-        // list, which one statement would refuse, is read in statements of at
-        // most EPISODE_AVAILABILITY_ID_CHUNK binds, titles and episodes together.
-        let total_binds = wanted
-            .iter()
-            .map(|(_, episode_ids)| episode_ids.len() + 1)
-            .sum::<usize>();
-        let limit = max_binds(&self.datastore.read_exec());
-        let chunk = EPISODE_AVAILABILITY_ID_CHUNK.min(limit).max(2);
-        let mut statements: Vec<(Vec<String>, Vec<String>)> = Vec::new();
-        let mut current: (Vec<String>, Vec<String>) = (Vec::new(), Vec::new());
-        if total_binds <= limit {
-            let mut all_episode_ids = std::collections::BTreeSet::new();
-            for (title_id, episode_ids) in &wanted {
-                current.0.push(title_id.clone());
-                all_episode_ids.extend(episode_ids.iter().cloned());
-            }
-            current.1 = all_episode_ids.into_iter().collect();
-        } else {
-            for (title_id, episode_ids) in &wanted {
-                let episode_ids = episode_ids.iter().cloned().collect::<Vec<_>>();
-                for part in episode_ids.chunks(chunk - 1) {
-                    if current.0.len() + current.1.len() + part.len() + 1 > chunk {
-                        statements.push(std::mem::take(&mut current));
-                    }
-                    if !current.0.contains(title_id) {
-                        current.0.push(title_id.clone());
-                    }
-                    current.1.extend(part.iter().cloned());
-                }
-            }
-        }
-        if !current.1.is_empty() {
-            statements.push(current);
-        }
-
-        let dialect = dialect_for_datastore(&self.datastore);
-        let mut files_by_id: HashMap<String, EpisodeScopedMediaFile> = HashMap::new();
-        let mut order: Vec<(String, String)> = Vec::new();
-        let statement_count = statements.len();
-        let mut decoder = MediaFileRowDecoder::default();
-        for (title_ids, episode_ids) in statements {
-            let sql = format!(
-                "SELECT {},
-                        mf.role AS title_role,
-                        {} AS episode_ids_json,
-                        {} AS primary_episode_ids_json
-                 FROM media_files mf
-                 INNER JOIN (
-                     SELECT DISTINCT file_id
-                     FROM file_episode_map
-                     WHERE episode_id IN ({})
-                 ) fem_target ON fem_target.file_id = mf.id
-                 LEFT JOIN file_episode_map fem_all ON fem_all.file_id = mf.id
-                 WHERE mf.title_id IN ({})
-                   AND {}
-                 GROUP BY mf.id
-                 ORDER BY mf.created_at DESC",
-                media_file_select_columns(dialect, "NULL", "'additional'"),
-                episode_ids_aggregate(dialect),
-                primary_episode_ids_aggregate(dialect),
-                placeholders(episode_ids.len()),
-                placeholders(title_ids.len()),
-                live_media_file_predicate(dialect, "mf")
-            );
-            let args = episode_ids
-                .into_iter()
-                .chain(title_ids)
-                .map(SqlArg::Text)
-                .collect::<Vec<_>>();
-            for row in SqlRuntime::fetch_all(self.datastore.read_exec(), &sql, &args).await? {
-                let file = row_to_episode_scoped_media_file(&mut decoder, &row)?;
-                if !files_by_id.contains_key(&file.media_file.id) {
-                    order.push((
-                        file.media_file.created_at.clone(),
-                        file.media_file.id.clone(),
-                    ));
-                    files_by_id.insert(file.media_file.id.clone(), file);
-                }
-            }
-        }
-        // Newest first, as the per-title read orders them. One statement keeps
-        // the database's order. Rows from several are merged on created_at the
-        // way the database compares it: the stored text on sqlite, the instant
-        // on postgres. The merge is stable, so rows the sort key ties keep the
-        // order they were read in; the per-title read has no tie-break either.
-        if statement_count > 1 {
-            match dialect {
-                SqlDialect::Postgres => order.sort_by(|left, right| {
-                    let instant = |stamp: &str| chrono::DateTime::parse_from_rfc3339(stamp).ok();
-                    instant(&right.0)
-                        .cmp(&instant(&left.0))
-                        .then_with(|| right.0.cmp(&left.0))
-                }),
-                SqlDialect::Sqlite => order.sort_by(|left, right| right.0.cmp(&left.0)),
-            }
-        }
-
-        let mut files_by_title: HashMap<&str, Vec<&EpisodeScopedMediaFile>> = HashMap::new();
-        for (_, id) in &order {
-            if let Some(file) = files_by_id.get(id) {
-                files_by_title
-                    .entry(file.media_file.title_id.as_str())
-                    .or_default()
-                    .push(file);
-            }
-        }
-
-        Ok(wanted
-            .iter()
-            .map(|(title_id, episode_ids)| {
-                let files = files_by_title
-                    .get(title_id.as_str())
-                    .into_iter()
-                    .flatten()
-                    .filter(|file| file.episode_ids.iter().any(|id| episode_ids.contains(id)))
-                    .map(|file| {
-                        let mut file = (*file).clone();
-                        // The per-title read marks a file primary when it is
-                        // primary for any of that title's requested episodes.
-                        file.media_file.role = if file
-                            .primary_episode_ids
-                            .iter()
-                            .any(|id| episode_ids.contains(id))
-                        {
-                            scryer_application::MediaFileRole::Primary
-                        } else {
-                            scryer_application::MediaFileRole::Additional
-                        };
-                        file
-                    })
-                    .collect();
-                (title_id.clone(), files)
-            })
-            .collect())
+    async fn list_live_media_file_summaries_for_titles_episode_ids(
+        &self,
+        requests: &[(String, Vec<String>)],
+    ) -> AppResult<
+        Vec<(
+            String,
+            Vec<scryer_application::EpisodeScopedMediaFileSummary>,
+        )>,
+    > {
+        self.read_live_media_files_for_titles_episode_ids(requests)
+            .await
     }
 
     async fn list_series_movie_link_ids_with_files_for_title(
@@ -2992,14 +3255,11 @@ impl MediaFileRepository for MediaFileStore {
         if file_ids.is_empty() {
             return Ok(Vec::new());
         }
-        let dialect = dialect_for_datastore(&self.datastore);
-        let facts = media_file_source_facts_json(dialect);
         let (file_ids, per_statement) = self.title_id_statements(file_ids);
         let mut sources = Vec::new();
         for chunk in file_ids.chunks(per_statement) {
             let sql = format!(
-                "SELECT {MEDIA_FILE_SOURCE_COLUMNS}, {facts} AS source_facts,
-                        mfs.analysis AS source_analysis
+                "SELECT {MEDIA_FILE_SOURCE_COLUMNS}, {MEDIA_FILE_SOURCE_FACT_COLUMNS}
                    FROM media_file_sources mfs
                   WHERE mfs.media_file_id IN ({})",
                 placeholders(chunk.len())
@@ -3052,7 +3312,7 @@ impl MediaFileRepository for MediaFileStore {
     ) -> AppResult<Vec<TitleMediaFile>> {
         let dialect = dialect_for_datastore(&self.datastore);
         let query = format!(
-            "SELECT {} FROM media_files mf JOIN titles t ON t.id = mf.title_id
+            "SELECT {} FROM media_files mf {MEDIA_FILE_SOURCE_JOIN} JOIN titles t ON t.id = mf.title_id
              WHERE t.library_id = {{}} AND mf.analysis_revision < {{}}
                AND (mf.analysis_attempt_revision IS NULL OR mf.analysis_attempt_revision != {{}}
                  OR mf.analysis_attempted_at IS NULL OR mf.analysis_attempted_at <= {{}}
@@ -3102,30 +3362,35 @@ impl MediaFileRepository for MediaFileStore {
             });
         let json = scryer_codec::json::to_string(analysis)
             .map_err(|error| AppError::Repository(error.to_string()))?;
+        let attempt_args = vec![
+            SqlArg::Text(expected.id.clone()),
+            SqlArg::OptBytes(Some(encode_media_analysis(&json)?)),
+        ];
         let status = AnalysisAttemptStatus::Probe(analysis.details.report.status)
             .code()
             .to_owned();
         let sql = "UPDATE media_files SET analysis_attempt_revision = {},
                 analysis_attempted_at = {}, analysis_attempt_source =
                     CAST(size_bytes AS TEXT) || ':' || COALESCE(source_signature_scheme, '') || ':' || COALESCE(source_signature_value, ''),
-                analysis_attempt_status = {}, analysis_attempt_json = {},
+                analysis_attempt_status = {}, analysis_attempt_json = NULL,
                 scan_status = CASE WHEN {} = 1 THEN {} ELSE scan_status END
              WHERE id = {}";
         let args = vec![
             SqlArg::I64(i64::from(analysis.details.revision)),
             SqlArg::Text(chrono::Utc::now().to_rfc3339()),
             SqlArg::Text(status),
-            SqlArg::Text(json),
             SqlArg::I64(i64::from(selection_review)),
             MediaFileScanStatus::ReviewRequired.arg(),
             SqlArg::Text(expected.id.clone()),
         ];
         let dialect = dialect_for_datastore(&self.datastore);
         let query = format!(
-            "SELECT {} FROM media_files mf WHERE mf.id = {{}}{}",
+            "SELECT {} FROM media_files mf {MEDIA_FILE_SOURCE_JOIN} WHERE mf.id = {{}}{}",
             media_file_select_columns(dialect, "NULL", "mf.role"),
+            // Only the file row is locked, as before the source was joined;
+            // Postgres refuses to lock the nullable side of an outer join.
             if matches!(dialect, SqlDialect::Postgres) {
-                " FOR UPDATE"
+                " FOR UPDATE OF mf"
             } else {
                 ""
             }
@@ -3135,9 +3400,14 @@ impl MediaFileRepository for MediaFileStore {
             &self.datastore,
             "record_unchanged_media_analysis_attempt",
             move |tx| {
-                let (query, expected, args) = (query.clone(), expected.clone(), args.clone());
+                let (query, expected, args, attempt_args) = (
+                    query.clone(),
+                    expected.clone(),
+                    args.clone(),
+                    attempt_args.clone(),
+                );
                 Box::pin(async move {
-                    let Some(current) = fetch_optional_media_file(
+                    let Some(current) = fetch_optional_media_file::<TitleMediaFile>(
                         SqlExec::Tx(tx),
                         &query,
                         &[SqlArg::Text(expected.id.clone())],
@@ -3155,7 +3425,16 @@ impl MediaFileRepository for MediaFileStore {
                     {
                         return Ok(false);
                     }
-                    Ok(SqlRuntime::execute(SqlExec::Tx(tx), sql, &args).await? > 0)
+                    if SqlRuntime::execute(SqlExec::Tx(tx), sql, &args).await? == 0 {
+                        return Ok(false);
+                    }
+                    SqlRuntime::execute(
+                        SqlExec::Tx(tx),
+                        MEDIA_ANALYSIS_ATTEMPT_UPSERT,
+                        &attempt_args,
+                    )
+                    .await?;
+                    Ok(true)
                 })
             },
         )
@@ -3847,40 +4126,25 @@ impl MediaFileRepository for MediaFileStore {
     }
 
     async fn get_media_file_by_id(&self, file_id: &str) -> AppResult<Option<TitleMediaFile>> {
-        let dialect = dialect_for_datastore(&self.datastore);
-        let sql = format!(
-            "SELECT {}
-             FROM media_files mf
-             WHERE mf.id = {{}}",
-            media_file_select_columns(dialect, "NULL", "mf.role")
-        );
-        fetch_optional_media_file(
-            self.datastore.read_exec(),
-            &sql,
-            &[SqlArg::Text(file_id.to_string())],
-        )
-        .await
+        self.read_media_file_by_id(file_id).await
+    }
+
+    async fn get_media_file_summary_by_id(
+        &self,
+        file_id: &str,
+    ) -> AppResult<Option<scryer_application::MediaFileSummary>> {
+        self.read_media_file_by_id(file_id).await
     }
 
     async fn list_media_files_by_ids(&self, file_ids: &[String]) -> AppResult<Vec<TitleMediaFile>> {
-        if file_ids.is_empty() {
-            return Ok(Vec::new());
-        }
-        // Same id space and no liveness filter, as `get_media_file_by_id`.
-        let dialect = dialect_for_datastore(&self.datastore);
-        let columns = media_file_select_columns(dialect, "NULL", "mf.role");
-        let (file_ids, per_statement) = self.title_id_statements(file_ids);
-        let mut files = Vec::with_capacity(file_ids.len());
-        for chunk in file_ids.chunks(per_statement) {
-            let sql = format!(
-                "SELECT {columns} FROM media_files mf WHERE mf.id IN ({})",
-                placeholders(chunk.len())
-            );
-            let args = chunk.iter().cloned().map(SqlArg::Text).collect::<Vec<_>>();
-            files
-                .extend(fetch_distinct_media_files(self.datastore.read_exec(), &sql, &args).await?);
-        }
-        Ok(files)
+        self.read_media_files_by_ids(file_ids).await
+    }
+
+    async fn list_media_file_summaries_by_ids(
+        &self,
+        file_ids: &[String],
+    ) -> AppResult<Vec<scryer_application::MediaFileSummary>> {
+        self.read_media_files_by_ids(file_ids).await
     }
 
     async fn list_media_file_title_ids(
@@ -3952,68 +4216,28 @@ impl MediaFileRepository for MediaFileStore {
     }
 
     async fn get_media_file_by_path(&self, file_path: &str) -> AppResult<Option<TitleMediaFile>> {
-        let dialect = dialect_for_datastore(&self.datastore);
-        let (where_clause, args) = media_file_path_predicate(file_path);
-        let sql = format!(
-            "SELECT {}
-             FROM media_files mf
-             WHERE {where_clause}
-             LIMIT 1",
-            media_file_select_columns(dialect, "NULL", "mf.role")
-        );
-        fetch_optional_media_file(self.datastore.read_exec(), &sql, &args).await
+        self.read_media_file_by_path(file_path).await
+    }
+
+    async fn get_media_file_summary_by_path(
+        &self,
+        file_path: &str,
+    ) -> AppResult<Option<scryer_application::MediaFileSummary>> {
+        self.read_media_file_by_path(file_path).await
     }
 
     async fn list_media_files_by_paths(
         &self,
         file_paths: &[String],
     ) -> AppResult<Vec<(String, TitleMediaFile)>> {
-        if file_paths.is_empty() {
-            return Ok(Vec::new());
-        }
-        let dialect = dialect_for_datastore(&self.datastore);
-        let mut media_files = Vec::new();
-        // Each path keeps the same predicate the single-path lookup uses, so
-        // Windows' stored-vs-plain path matching stays identical here.
-        for chunk in file_paths.chunks(MEDIA_FILE_PATH_LOOKUP_CHUNK) {
-            let mut predicates = Vec::with_capacity(chunk.len());
-            let mut args = Vec::new();
-            // Several requested paths can share a match key (Windows matches
-            // case- and separator-insensitively), and the predicate matches a
-            // row for each of them, so every one keeps its own result entry.
-            let mut requested_by_match_key: HashMap<String, Vec<String>> =
-                HashMap::with_capacity(chunk.len());
-            for file_path in chunk {
-                let (predicate, mut predicate_args) = media_file_path_predicate(file_path);
-                predicates.push(predicate);
-                args.append(&mut predicate_args);
-                requested_by_match_key
-                    .entry(media_file_path_match_key(file_path))
-                    .or_default()
-                    .push(file_path.clone());
-            }
-            let where_clause = predicates.join(" OR ");
-            let sql = format!(
-                "SELECT {}
-                 FROM media_files mf
-                 WHERE {where_clause}",
-                media_file_select_columns(dialect, "NULL", "mf.role")
-            );
-            for media_file in
-                fetch_distinct_media_files(self.datastore.read_exec(), &sql, &args).await?
-            {
-                // Attribute each row to the path the caller asked for, using the
-                // same equivalence the predicate above matched on.
-                if let Some(requested_paths) =
-                    requested_by_match_key.get(&media_file_path_match_key(&media_file.file_path))
-                {
-                    for requested in requested_paths {
-                        media_files.push((requested.clone(), media_file.clone()));
-                    }
-                }
-            }
-        }
-        Ok(media_files)
+        self.read_media_files_by_paths(file_paths).await
+    }
+
+    async fn list_media_file_summaries_by_paths(
+        &self,
+        file_paths: &[String],
+    ) -> AppResult<Vec<(String, scryer_application::MediaFileSummary)>> {
+        self.read_media_files_by_paths(file_paths).await
     }
 
     async fn delete_media_file(&self, file_id: &str) -> AppResult<()> {
@@ -4771,10 +4995,12 @@ async fn publish_media_analysis_if_unchanged(
     let dialect = dialect_for_datastore(datastore);
     let update = media_analysis_update(&expected.id, analysis, dialect)?;
     let query = format!(
-        "SELECT {} FROM media_files mf WHERE mf.id = {{}}{}",
+        "SELECT {} FROM media_files mf {MEDIA_FILE_SOURCE_JOIN} WHERE mf.id = {{}}{}",
         media_file_select_columns(dialect, "NULL", "mf.role"),
+        // Only the file row is locked, as before the source was joined;
+        // Postgres refuses to lock the nullable side of an outer join.
         if matches!(dialect, SqlDialect::Postgres) {
-            " FOR UPDATE"
+            " FOR UPDATE OF mf"
         } else {
             ""
         }
@@ -4785,7 +5011,7 @@ async fn publish_media_analysis_if_unchanged(
             let disc_links = disc_links.clone();
             let source_args = source_args.clone();
             Box::pin(async move {
-                let Some(current) = fetch_optional_media_file(SqlExec::Tx(tx), &query, &[SqlArg::Text(expected.id.clone())]).await? else { return Ok(false); };
+                let Some(current) = fetch_optional_media_file::<TitleMediaFile>(SqlExec::Tx(tx), &query, &[SqlArg::Text(expected.id.clone())]).await? else { return Ok(false); };
                 if current.title_id != expected.title_id || current.file_path != expected.file_path
                     || current.size_bytes != expected.size_bytes
                     || current.source_signature_scheme != expected.source_signature_scheme
@@ -4832,6 +5058,12 @@ async fn apply_media_analysis_update_tx(
         SqlExec::Tx(tx),
         MEDIA_ANALYSIS_UPSERT,
         &update.analysis_args,
+    )
+    .await?;
+    SqlRuntime::execute(
+        SqlExec::Tx(tx),
+        MEDIA_ANALYSIS_ATTEMPT_CLEAR,
+        &update.analysis_args[..1],
     )
     .await?;
     Ok(true)
@@ -4945,7 +5177,10 @@ fn media_file_select_columns(dialect: SqlDialect, episode_expr: &str, role_expr:
             mf.duration_seconds, mf.num_chapters, mf.container_format,
             (SELECT mfa.analysis FROM media_file_analyses mfa WHERE mfa.media_file_id = mf.id)
                 AS analysis,
-            mf.analysis_attempt_revision, mf.analysis_attempted_at, mf.analysis_attempt_status, mf.analysis_attempt_json,
+            mf.analysis_attempt_revision, mf.analysis_attempted_at, mf.analysis_attempt_status,
+            (SELECT mfat.analysis FROM media_file_analysis_attempts mfat WHERE mfat.media_file_id = mf.id)
+                AS analysis_attempt,
+            mf.analysis_attempt_json,
             mf.has_multiaudio,
             mf.scene_name, mf.release_group, mf.source_type, mf.resolution,
             mf.video_codec_parsed, mf.audio_codec_parsed, mf.audio_channels_parsed,
@@ -4953,118 +5188,73 @@ fn media_file_select_columns(dialect: SqlDialect, episode_expr: &str, role_expr:
             mf.indexer_source, mf.grabbed_release_title, mf.grabbed_at,
             mf.edition, mf.original_file_path, mf.release_hash, mf.release_listing_json,
             mf.arr_file_evidence,
-            (SELECT {source_facts} FROM media_file_sources mfs WHERE mfs.media_file_id = mf.id)
-                AS source_facts,
-            (SELECT mfs.analysis FROM media_file_sources mfs WHERE mfs.media_file_id = mf.id)
-                AS source_analysis",
-        source_facts = media_file_source_facts_json(dialect),
+            {source_columns}",
+        source_columns = MEDIA_FILE_SOURCE_FACT_COLUMNS,
     )
 }
 
-/// The columns of a `media_file_sources` row (aliased `mfs`) that judge the
-/// file produced from it, as one JSON object. The analysis travels in its own
-/// column, compressed as it is stored.
-fn media_file_source_facts_json(dialect: SqlDialect) -> String {
-    const COLUMNS: [&str; 22] = [
-        "kind",
-        "file_path",
-        "size_bytes",
-        "announced_size_bytes",
-        "scan_status",
-        "quality_id",
-        "resolution",
-        "scene_name",
-        "release_group",
-        "source_type",
-        "video_codec_parsed",
-        "audio_codec_parsed",
-        "audio_channels_parsed",
-        "edition",
-        "grabbed_release_title",
-        "indexer_source",
-        "release_hash",
-        "release_listing_json",
-        "arr_file_evidence",
-        "acquisition_score",
-        "transcode_profile_id",
-        "transcode_profile_revision",
-    ];
-    let mut pairs = COLUMNS
-        .iter()
-        .map(|column| format!("'{column}', mfs.{column}"))
-        .collect::<Vec<_>>()
-        .join(", ");
-    // The producing profile's current name, by its primary key; only a file
-    // Scryer encoded from a profile has one to look up.
-    pairs.push_str(
-        ", 'transcode_profile_name', (SELECT tp.name FROM transcode_profiles tp \
-         WHERE tp.id = mfs.transcode_profile_id)",
-    );
-    // A kept transcode's original is still the title's while another of the
-    // title's files has the size its record holds; the title's rows come
-    // from the covering (title_id, file_path, size_bytes, id) index. Only a
-    // kept transcode is looked at.
-    pairs.push_str(
-        ", 'original_replaced', CASE WHEN mfs.kind = 'kept_transcode' THEN \
-         CASE WHEN EXISTS (SELECT 1 FROM media_files kept \
-           JOIN media_files sibling ON sibling.title_id = kept.title_id \
-          WHERE kept.id = mfs.media_file_id AND sibling.id <> kept.id \
-            AND sibling.size_bytes = mfs.size_bytes) THEN 0 ELSE 1 END END",
-    );
-    match dialect {
-        SqlDialect::Sqlite => format!("json_object({pairs})"),
-        SqlDialect::Postgres => format!("json_build_object({pairs})::text"),
-    }
-}
+/// Joins each media file row (`mf`) to its source (`mfs`), when it has one,
+/// for [`MEDIA_FILE_SOURCE_FACT_COLUMNS`]. A file has at most one source, so
+/// the join adds no rows.
+const MEDIA_FILE_SOURCE_JOIN: &str =
+    "LEFT JOIN media_file_sources mfs ON mfs.media_file_id = mf.id";
 
-/// The source columns of [`media_file_source_facts_json`], as decoded.
-#[derive(serde::Deserialize)]
-struct StoredMediaFileSourceFacts {
-    kind: String,
-    file_path: String,
-    size_bytes: i64,
-    announced_size_bytes: Option<i64>,
-    scan_status: String,
-    quality_id: Option<String>,
-    resolution: Option<String>,
-    scene_name: Option<String>,
-    release_group: Option<String>,
-    source_type: Option<String>,
-    video_codec_parsed: Option<String>,
-    audio_codec_parsed: Option<String>,
-    audio_channels_parsed: Option<String>,
-    edition: Option<String>,
-    grabbed_release_title: Option<String>,
-    indexer_source: Option<String>,
-    release_hash: Option<String>,
-    release_listing_json: Option<String>,
-    arr_file_evidence: Option<String>,
-    acquisition_score: Option<i64>,
-    #[serde(default)]
-    transcode_profile_id: Option<String>,
-    #[serde(default)]
-    transcode_profile_revision: Option<i64>,
-    #[serde(default)]
-    transcode_profile_name: Option<String>,
-    #[serde(default)]
-    original_replaced: Option<i64>,
-}
+/// The `GROUP BY` addition a grouped full read needs for the joined source:
+/// its primary key, so Postgres takes the other source columns as given by
+/// it.
+const MEDIA_FILE_SOURCE_GROUP_BY: &str = ", mfs.media_file_id";
+
+/// The columns of a `media_file_sources` row (aliased `mfs`) that judge the
+/// file produced from it, each as `source_<column>`. `source_media_file_id`
+/// is null when the file has no source. The analysis travels compressed, as
+/// it is stored.
+const MEDIA_FILE_SOURCE_FACT_COLUMNS: &str = "mfs.media_file_id AS source_media_file_id,
+            mfs.kind AS source_kind, mfs.file_path AS source_file_path,
+            mfs.size_bytes AS source_size_bytes,
+            mfs.announced_size_bytes AS source_announced_size_bytes,
+            mfs.scan_status AS source_scan_status, mfs.quality_id AS source_quality_id,
+            mfs.resolution AS source_resolution, mfs.scene_name AS source_scene_name,
+            mfs.release_group AS source_release_group, mfs.source_type AS source_source_type,
+            mfs.video_codec_parsed AS source_video_codec_parsed,
+            mfs.audio_codec_parsed AS source_audio_codec_parsed,
+            mfs.audio_channels_parsed AS source_audio_channels_parsed,
+            mfs.edition AS source_edition,
+            mfs.grabbed_release_title AS source_grabbed_release_title,
+            mfs.indexer_source AS source_indexer_source, mfs.release_hash AS source_release_hash,
+            mfs.release_listing_json AS source_release_listing_json,
+            mfs.arr_file_evidence AS source_arr_file_evidence,
+            mfs.acquisition_score AS source_acquisition_score,
+            mfs.transcode_profile_id AS source_transcode_profile_id,
+            mfs.transcode_profile_revision AS source_transcode_profile_revision,
+            (SELECT tp.name FROM transcode_profiles tp WHERE tp.id = mfs.transcode_profile_id)
+                AS source_transcode_profile_name,
+            CASE WHEN mfs.kind = 'kept_transcode' THEN
+                CASE WHEN EXISTS (SELECT 1 FROM media_files kept
+                                    JOIN media_files sibling ON sibling.title_id = kept.title_id
+                                   WHERE kept.id = mfs.media_file_id AND sibling.id <> kept.id
+                                     AND sibling.size_bytes = mfs.size_bytes)
+                     THEN 0 ELSE 1 END
+            END AS source_original_replaced,
+            mfs.analysis AS source_analysis";
+// The producing profile's current name is read by its primary key; only a
+// file Scryer encoded from a profile has one. A kept transcode's original is
+// still the title's while another of the title's files has the size its
+// record holds; the title's rows come from the covering (title_id,
+// file_path, size_bytes, id) index. Only a kept transcode is looked at.
 
 /// Reads the source facts a media file read selected, `None` when the file
 /// has no source.
 fn media_file_source_facts_from_row(
     row: &SqlRow,
 ) -> AppResult<Option<scryer_application::MediaFileSourceFacts>> {
-    let Some(json) = row.opt_text("source_facts").ok().flatten() else {
+    if row.opt_text("source_media_file_id")?.is_none() {
         return Ok(None);
-    };
-    let stored: StoredMediaFileSourceFacts =
-        scryer_codec::json::from_str(&json).map_err(repo_err)?;
+    }
+    let stored_kind = row.text("source_kind")?;
     let kind =
-        scryer_application::MediaFileSourceKind::from_stored(&stored.kind).ok_or_else(|| {
+        scryer_application::MediaFileSourceKind::from_stored(&stored_kind).ok_or_else(|| {
             repo_err(format!(
-                "invalid stored media file source kind {:?}",
-                stored.kind
+                "invalid stored media file source kind {stored_kind:?}"
             ))
         })?;
     let analysis = row
@@ -5079,39 +5269,39 @@ fn media_file_source_facts_from_row(
         .transpose()?;
     Ok(Some(scryer_application::MediaFileSourceFacts {
         kind,
-        file_path: stored.file_path,
-        size_bytes: stored.size_bytes,
-        announced_size_bytes: stored.announced_size_bytes,
-        scan_status: stored.scan_status,
+        file_path: row.text("source_file_path")?,
+        size_bytes: row.i64("source_size_bytes")?,
+        announced_size_bytes: row.opt_i64("source_announced_size_bytes")?,
+        scan_status: row.text("source_scan_status")?,
         analysis,
-        quality_label: stored.quality_id,
-        resolution: stored.resolution,
-        scene_name: stored.scene_name,
-        release_group: stored.release_group,
-        source_type: stored.source_type,
-        video_codec_parsed: parse_stored_video_codec(stored.video_codec_parsed)?,
-        audio_codec_parsed: stored.audio_codec_parsed,
-        audio_channels_parsed: stored.audio_channels_parsed,
-        edition: stored.edition,
-        grabbed_release_title: stored.grabbed_release_title,
-        indexer_source: stored.indexer_source,
-        release_hash: stored.release_hash,
-        release_listing_json: stored.release_listing_json,
-        arr_file_evidence: stored
-            .arr_file_evidence
+        quality_label: row.opt_text("source_quality_id")?,
+        resolution: row.opt_text("source_resolution")?,
+        scene_name: row.opt_text("source_scene_name")?,
+        release_group: row.opt_text("source_release_group")?,
+        source_type: row.opt_text("source_source_type")?,
+        video_codec_parsed: parse_stored_video_codec(row.opt_text("source_video_codec_parsed")?)?,
+        audio_codec_parsed: row.opt_text("source_audio_codec_parsed")?,
+        audio_channels_parsed: row.opt_text("source_audio_channels_parsed")?,
+        edition: row.opt_text("source_edition")?,
+        grabbed_release_title: row.opt_text("source_grabbed_release_title")?,
+        indexer_source: row.opt_text("source_indexer_source")?,
+        release_hash: row.opt_text("source_release_hash")?,
+        release_listing_json: row.opt_text("source_release_listing_json")?,
+        arr_file_evidence: row
+            .opt_text("source_arr_file_evidence")?
             .as_deref()
             .map(scryer_codec::json::from_str)
             .transpose()
             .map_err(repo_err)?,
-        acquisition_score: stored
-            .acquisition_score
+        acquisition_score: row
+            .opt_i64("source_acquisition_score")?
             .map(i32::try_from)
             .transpose()
             .map_err(repo_err)?,
-        transcode_profile_id: stored.transcode_profile_id,
-        transcode_profile_revision: stored.transcode_profile_revision,
-        transcode_profile_name: stored.transcode_profile_name,
-        original_replaced: stored.original_replaced == Some(1),
+        transcode_profile_id: row.opt_text("source_transcode_profile_id")?,
+        transcode_profile_revision: row.opt_i64("source_transcode_profile_revision")?,
+        transcode_profile_name: row.opt_text("source_transcode_profile_name")?,
+        original_replaced: row.opt_i64("source_original_replaced")? == Some(1),
     }))
 }
 
@@ -5324,45 +5514,229 @@ fn bool_column_is_true(dialect: SqlDialect, column: &str) -> String {
     }
 }
 
+/// What one media file read decodes each row to, and the columns it selects
+/// for that: the full [`TitleMediaFile`], or its [`MediaFileSummary`], which
+/// selects nothing from the stored analysis, attempt or source.
+///
+/// [`MediaFileSummary`]: scryer_application::MediaFileSummary
+trait MediaFileRead: Sized {
+    /// State kept across the rows of one read.
+    type Decoder: Default;
+
+    /// The select list, with the episode and role expressions the read's
+    /// joins give.
+    fn select_columns(dialect: SqlDialect, episode_expr: &str, role_expr: &str) -> String;
+
+    /// The joins the select list needs after `FROM media_files mf`.
+    fn source_join() -> &'static str;
+
+    /// What a read grouped by `mf.id` adds to its `GROUP BY` for those joins.
+    fn source_group_by() -> &'static str;
+
+    /// Decodes a row of a read that can return one file on several rows.
+    fn decode(decoder: &mut Self::Decoder, row: &SqlRow) -> AppResult<Self>;
+
+    /// Decodes a row of a read that returns each file at most once.
+    fn decode_one(row: &SqlRow) -> AppResult<Self>;
+
+    fn id(&self) -> &str;
+    fn title_id(&self) -> &str;
+    fn file_path(&self) -> &str;
+    fn created_at(&self) -> &str;
+    fn set_role(&mut self, role: scryer_application::MediaFileRole);
+}
+
+impl MediaFileRead for TitleMediaFile {
+    type Decoder = MediaFileRowDecoder;
+
+    fn select_columns(dialect: SqlDialect, episode_expr: &str, role_expr: &str) -> String {
+        media_file_select_columns(dialect, episode_expr, role_expr)
+    }
+
+    fn source_join() -> &'static str {
+        MEDIA_FILE_SOURCE_JOIN
+    }
+
+    fn source_group_by() -> &'static str {
+        MEDIA_FILE_SOURCE_GROUP_BY
+    }
+
+    fn decode(decoder: &mut Self::Decoder, row: &SqlRow) -> AppResult<Self> {
+        decoder.title_media_file(row)
+    }
+
+    fn decode_one(row: &SqlRow) -> AppResult<Self> {
+        row_to_title_media_file(row)
+    }
+
+    fn id(&self) -> &str {
+        &self.id
+    }
+
+    fn title_id(&self) -> &str {
+        &self.title_id
+    }
+
+    fn file_path(&self) -> &str {
+        &self.file_path
+    }
+
+    fn created_at(&self) -> &str {
+        &self.created_at
+    }
+
+    fn set_role(&mut self, role: scryer_application::MediaFileRole) {
+        self.role = role;
+    }
+}
+
+impl MediaFileRead for scryer_application::MediaFileSummary {
+    type Decoder = ();
+
+    fn select_columns(dialect: SqlDialect, episode_expr: &str, role_expr: &str) -> String {
+        media_file_summary_select_columns(dialect, episode_expr, role_expr)
+    }
+
+    fn source_join() -> &'static str {
+        ""
+    }
+
+    fn source_group_by() -> &'static str {
+        ""
+    }
+
+    fn decode((): &mut Self::Decoder, row: &SqlRow) -> AppResult<Self> {
+        media_file_summary_from_row(row)
+    }
+
+    fn decode_one(row: &SqlRow) -> AppResult<Self> {
+        media_file_summary_from_row(row)
+    }
+
+    fn id(&self) -> &str {
+        &self.id
+    }
+
+    fn title_id(&self) -> &str {
+        &self.title_id
+    }
+
+    fn file_path(&self) -> &str {
+        &self.file_path
+    }
+
+    fn created_at(&self) -> &str {
+        &self.created_at
+    }
+
+    fn set_role(&mut self, role: scryer_application::MediaFileRole) {
+        self.role = role;
+    }
+}
+
+/// The columns a [`scryer_application::MediaFileSummary`] reads: the media
+/// file row's own scalar columns and its series movie links, without the
+/// analysis, the attempt document, the source subselects or the release
+/// columns only the full read uses.
+fn media_file_summary_select_columns(
+    dialect: SqlDialect,
+    episode_expr: &str,
+    role_expr: &str,
+) -> String {
+    let series_movie_link_ids_json = series_movie_link_ids_aggregate(dialect);
+    format!(
+        "mf.id, mf.title_id, {episode_expr} AS episode_id,
+            {series_movie_link_ids_json} AS series_movie_link_ids_json,
+            mf.file_path,
+            mf.size_bytes, mf.announced_size_bytes, {role_expr} AS role, mf.profile_slot,
+            mf.source_signature_scheme, mf.source_signature_value,
+            mf.full_blake3, mf.move_crc, mf.move_crc_algorithm, mf.hash_computed_at, mf.full_hash_mark,
+            mf.quality_id, mf.scan_status, mf.created_at,
+            mf.scene_name, mf.release_group, mf.source_type, mf.edition,
+            mf.acquisition_score, mf.indexer_source, mf.grabbed_release_title, mf.grabbed_at,
+            mf.original_file_path, mf.release_hash"
+    )
+}
+
+/// The summary columns of a media file row, decoded as the full read
+/// decodes them; [`title_media_file_columns`] reads them through here.
+fn media_file_summary_from_row(row: &SqlRow) -> AppResult<scryer_application::MediaFileSummary> {
+    Ok(scryer_application::MediaFileSummary {
+        id: row.text("id")?,
+        title_id: row.text("title_id")?,
+        episode_id: row.opt_text("episode_id")?,
+        series_movie_link_ids: string_array_from_json_column(
+            row,
+            "series_movie_link_ids_json",
+            "media_files.series_movie_link_ids_json",
+        ),
+        file_path: row.text("file_path")?,
+        size_bytes: row.i64("size_bytes")?,
+        announced_size_bytes: row.opt_i64("announced_size_bytes")?,
+        role: row
+            .opt_text("role")?
+            .as_deref()
+            .map(scryer_application::MediaFileRole::from_label)
+            .unwrap_or_default(),
+        profile_slot: ProfileSlot::from_stored(row.text("profile_slot")?),
+        source_signature_scheme: row.opt_text("source_signature_scheme")?,
+        source_signature_value: row.opt_text("source_signature_value")?,
+        content_hashes: row_to_persisted_content_hashes(row)?,
+        quality_label: row.opt_text("quality_id")?,
+        scan_status: row.text("scan_status")?,
+        created_at: row.timestamp_text("created_at")?,
+        scene_name: row.opt_text("scene_name")?,
+        release_group: row.opt_text("release_group")?,
+        source_type: row.opt_text("source_type")?,
+        edition: row.opt_text("edition")?,
+        acquisition_score: row.opt_i32("acquisition_score")?,
+        indexer_source: row.opt_text("indexer_source")?,
+        grabbed_release_title: row.opt_text("grabbed_release_title")?,
+        grabbed_at: row.opt_timestamp_text("grabbed_at")?,
+        original_file_path: row.opt_text("original_file_path")?,
+        release_hash: row.opt_text("release_hash")?,
+    })
+}
+
 /// Reads media file rows from a statement that can return one file on several
 /// rows (one per linked episode), decoding each file's analysis once.
-async fn fetch_media_files(
+async fn fetch_media_files<F: MediaFileRead>(
     exec: SqlExec<'_, '_>,
     sql: &str,
     args: &[SqlArg],
-) -> AppResult<Vec<TitleMediaFile>> {
-    let mut decoder = MediaFileRowDecoder::default();
+) -> AppResult<Vec<F>> {
+    let mut decoder = F::Decoder::default();
     SqlRuntime::fetch_all(exec, sql, args)
         .await?
         .iter()
-        .map(|row| decoder.title_media_file(row))
+        .map(|row| F::decode(&mut decoder, row))
         .collect()
 }
 
 /// Reads media file rows from a statement that returns each file at most
 /// once. Every row's analysis is decoded and moved into its result, with
 /// nothing kept for later rows.
-async fn fetch_distinct_media_files(
+async fn fetch_distinct_media_files<F: MediaFileRead>(
     exec: SqlExec<'_, '_>,
     sql: &str,
     args: &[SqlArg],
-) -> AppResult<Vec<TitleMediaFile>> {
+) -> AppResult<Vec<F>> {
     SqlRuntime::fetch_all(exec, sql, args)
         .await?
         .iter()
-        .map(row_to_title_media_file)
+        .map(F::decode_one)
         .collect()
 }
 
-async fn fetch_optional_media_file(
+async fn fetch_optional_media_file<F: MediaFileRead>(
     exec: SqlExec<'_, '_>,
     sql: &str,
     args: &[SqlArg],
-) -> AppResult<Option<TitleMediaFile>> {
+) -> AppResult<Option<F>> {
     SqlRuntime::fetch_optional(exec, sql, args)
         .await?
         .as_ref()
-        .map(row_to_title_media_file)
+        .map(F::decode_one)
         .transpose()
 }
 
@@ -5391,19 +5765,11 @@ fn media_analysis_attempt_from_row(
     let (report, disc) = if succeeded {
         succeeded_parts()
     } else {
-        let document = row
-            .opt_text("analysis_attempt_json")?
-            .and_then(|json| scryer_codec::json::from_str::<JsonValue>(&json).ok());
-        let details = document
-            .as_ref()
-            .and_then(|document| document.get("details"));
+        let document = stored_attempt_document(row)?;
+        let document = document.as_deref();
         (
-            details
-                .and_then(|details| details.get("report"))
-                .and_then(|report| scryer_media_types::ProbeReport::deserialize(report).ok()),
-            details
-                .and_then(|details| details.get("disc"))
-                .and_then(|disc| scryer_media_types::DiscMetadata::deserialize(disc).ok()),
+            document.and_then(stored_attempt_part::<AttemptReportKey, _>),
+            document.and_then(stored_attempt_part::<AttemptDiscKey, _>),
         )
     };
     let report = report.unwrap_or_else(|| scryer_media_types::ProbeReport {
@@ -5422,6 +5788,189 @@ fn media_analysis_attempt_from_row(
         report,
         disc,
     }))
+}
+
+/// The stored document of a failed analysis attempt: its row in
+/// `media_file_analysis_attempts`, or, for a file the background move has not
+/// reached yet, the old `analysis_attempt_json` column. An unreadable frame
+/// reads as no document, as unparseable text always did.
+fn stored_attempt_document(row: &SqlRow) -> AppResult<Option<String>> {
+    if let Some(stored) = row.opt_bytes("analysis_attempt")? {
+        return Ok(scryer_infrastructure_sql::compressed_blob::decompress_text(
+            &stored,
+            ANALYSIS_MAX_BYTES,
+        )
+        .ok());
+    }
+    row.opt_text("analysis_attempt_json")
+}
+
+/// Stores a failed analysis attempt for a file whose row the same
+/// transaction just updated.
+const MEDIA_ANALYSIS_ATTEMPT_UPSERT: &str =
+    "INSERT INTO media_file_analysis_attempts (media_file_id, analysis) VALUES ({}, {})
+     ON CONFLICT(media_file_id) DO UPDATE SET analysis = excluded.analysis";
+
+/// A published analysis supersedes any failed attempt.
+const MEDIA_ANALYSIS_ATTEMPT_CLEAR: &str =
+    "DELETE FROM media_file_analysis_attempts WHERE media_file_id = {}";
+
+/// Reads `details.<K::KEY>` of a stored analysis attempt document. It is
+/// absent when the document does not parse, when `details` or the part is
+/// missing or not an object where one is needed, or when the part does not
+/// decode as `T`. A repeated `details` or part key yields its last value only
+/// when every occurrence decodes; one that does not makes the part absent,
+/// even when a later occurrence would decode. Each part is read on its own,
+/// so a bad report leaves the disc readable and the other way round.
+fn stored_attempt_part<K: ObjectKey, T: DeserializeOwned>(document: &str) -> Option<T> {
+    scryer_codec::json::from_str::<ObjectEntry<AttemptDetailsKey, ObjectEntry<K, T>>>(document)
+        .ok()?
+        .value?
+        .value
+}
+
+/// Names the one key an [`ObjectEntry`] reads.
+trait ObjectKey {
+    const KEY: &'static str;
+}
+
+struct AttemptDetailsKey;
+impl ObjectKey for AttemptDetailsKey {
+    const KEY: &'static str = "details";
+}
+
+struct AttemptReportKey;
+impl ObjectKey for AttemptReportKey {
+    const KEY: &'static str = "report";
+}
+
+struct AttemptDiscKey;
+impl ObjectKey for AttemptDiscKey {
+    const KEY: &'static str = "disc";
+}
+
+/// The value at `K::KEY` of a JSON object, decoded as `T`, skipping every
+/// other key. Any other JSON value, and an object without the key, read as
+/// absent. Every occurrence of a repeated key must decode as `T`: the last
+/// one is kept when all do, and one that does not fails the whole object.
+struct ObjectEntry<K, T> {
+    value: Option<T>,
+    key: std::marker::PhantomData<K>,
+}
+
+impl<'de, K: ObjectKey, T: Deserialize<'de>> Deserialize<'de> for ObjectEntry<K, T> {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        deserializer.deserialize_any(ObjectEntryVisitor(std::marker::PhantomData::<(K, T)>))
+    }
+}
+
+struct ObjectEntryVisitor<K, T>(std::marker::PhantomData<(K, T)>);
+
+impl<K, T> ObjectEntryVisitor<K, T> {
+    fn absent<E>(self) -> Result<ObjectEntry<K, T>, E> {
+        Ok(ObjectEntry {
+            value: None,
+            key: std::marker::PhantomData,
+        })
+    }
+}
+
+/// Whether a map key is `K::KEY`, without keeping the key.
+struct IsObjectKey<K>(std::marker::PhantomData<K>);
+
+impl<'de, K: ObjectKey> serde::de::DeserializeSeed<'de> for IsObjectKey<K> {
+    type Value = bool;
+
+    fn deserialize<D: serde::Deserializer<'de>>(self, deserializer: D) -> Result<bool, D::Error> {
+        deserializer.deserialize_str(self)
+    }
+}
+
+impl<'de, K: ObjectKey> serde::de::Visitor<'de> for IsObjectKey<K> {
+    type Value = bool;
+
+    fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
+        formatter.write_str("an object key")
+    }
+
+    fn visit_str<E: serde::de::Error>(self, key: &str) -> Result<bool, E> {
+        Ok(key == K::KEY)
+    }
+}
+
+impl<'de, K: ObjectKey, T: Deserialize<'de>> serde::de::Visitor<'de> for ObjectEntryVisitor<K, T> {
+    type Value = ObjectEntry<K, T>;
+
+    fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
+        formatter.write_str("any JSON value")
+    }
+
+    fn visit_map<A: serde::de::MapAccess<'de>>(self, mut map: A) -> Result<Self::Value, A::Error> {
+        let mut value = None;
+        while let Some(is_key) = map.next_key_seed(IsObjectKey::<K>(std::marker::PhantomData))? {
+            if is_key {
+                value = Some(map.next_value::<T>()?);
+            } else {
+                map.next_value::<serde::de::IgnoredAny>()?;
+            }
+        }
+        Ok(ObjectEntry {
+            value,
+            key: std::marker::PhantomData,
+        })
+    }
+
+    fn visit_seq<A: serde::de::SeqAccess<'de>>(self, mut seq: A) -> Result<Self::Value, A::Error> {
+        while seq.next_element::<serde::de::IgnoredAny>()?.is_some() {}
+        self.absent()
+    }
+
+    fn visit_some<D: serde::Deserializer<'de>>(
+        self,
+        deserializer: D,
+    ) -> Result<Self::Value, D::Error> {
+        deserializer.deserialize_any(self)
+    }
+
+    fn visit_none<E: serde::de::Error>(self) -> Result<Self::Value, E> {
+        self.absent()
+    }
+
+    fn visit_unit<E: serde::de::Error>(self) -> Result<Self::Value, E> {
+        self.absent()
+    }
+
+    fn visit_bool<E: serde::de::Error>(self, _: bool) -> Result<Self::Value, E> {
+        self.absent()
+    }
+
+    fn visit_i64<E: serde::de::Error>(self, _: i64) -> Result<Self::Value, E> {
+        self.absent()
+    }
+
+    fn visit_u64<E: serde::de::Error>(self, _: u64) -> Result<Self::Value, E> {
+        self.absent()
+    }
+
+    fn visit_i128<E: serde::de::Error>(self, _: i128) -> Result<Self::Value, E> {
+        self.absent()
+    }
+
+    fn visit_u128<E: serde::de::Error>(self, _: u128) -> Result<Self::Value, E> {
+        self.absent()
+    }
+
+    fn visit_f64<E: serde::de::Error>(self, _: f64) -> Result<Self::Value, E> {
+        self.absent()
+    }
+
+    fn visit_str<E: serde::de::Error>(self, _: &str) -> Result<Self::Value, E> {
+        self.absent()
+    }
+
+    fn visit_bytes<E: serde::de::Error>(self, _: &[u8]) -> Result<Self::Value, E> {
+        self.absent()
+    }
 }
 
 /// Decodes one media file row on its own, moving its decoded analysis into
@@ -5454,9 +6003,176 @@ fn row_to_title_media_file(row: &SqlRow) -> AppResult<TitleMediaFile> {
         subtitle_languages,
         subtitle_codecs,
         subtitle_streams,
-        ..title_media_file_columns(row, analysis_attempt)?
+        ..title_media_file_columns(
+            row,
+            analysis_attempt,
+            media_file_source_facts_from_row(row)?.map(Box::new),
+        )?
     }
     .with_arr_media_fallback())
+}
+
+/// The analysis fields the subtitle facts read, deserialized straight from
+/// the stored document; everything else in it, `details` included, is
+/// skipped unread. A document these fields do not deserialize from is read
+/// by [`AnalysisParts::from_json`], so it falls back exactly as the full read
+/// does.
+#[derive(Default, serde::Deserialize)]
+#[serde(default)]
+struct StoredSubtitleAnalysisFields {
+    audio_languages: Vec<String>,
+    subtitle_languages: Vec<String>,
+    subtitle_streams: Vec<scryer_application::SubtitleStreamDetail>,
+}
+
+/// What a file's stored analysis contributes to its subtitle facts, as
+/// [`AnalysisParts`] would give it.
+#[derive(Clone, Default)]
+struct SubtitleAnalysisParts {
+    /// `details.revision`; read only when the Arr fallback can apply.
+    revision: u32,
+    audio_languages: Vec<String>,
+    subtitle_languages: Vec<String>,
+    subtitle_streams: Vec<scryer_application::SubtitleStreamDetail>,
+}
+
+impl SubtitleAnalysisParts {
+    /// `with_details`: the whole analysis is read, for the revision the Arr
+    /// fallback decides on. Otherwise `details` is skipped and the revision
+    /// left at zero.
+    fn from_stored(stored: Option<Option<&[u8]>>, with_details: bool) -> Self {
+        let Some(Some(stored)) = stored else {
+            // No row, or a column that does not read: the full read's
+            // defaults.
+            return Self::from_parts(AnalysisParts::from_stored(stored));
+        };
+        let json = match scryer_infrastructure_sql::compressed_blob::decompress_text(
+            stored,
+            ANALYSIS_MAX_BYTES,
+        ) {
+            Ok(json) => json,
+            Err(_) => return Self::from_parts(AnalysisParts::from_value(&JsonValue::Null)),
+        };
+        if !with_details
+            && json.trim_start().starts_with('{')
+            && let Ok(fields) = scryer_codec::json::from_str::<StoredSubtitleAnalysisFields>(&json)
+        {
+            return Self {
+                revision: 0,
+                audio_languages: scryer_application::normalize_detected_audio_languages(
+                    fields.audio_languages.iter().map(String::as_str),
+                ),
+                subtitle_languages: scryer_application::normalize_detected_subtitle_languages(
+                    fields.subtitle_languages.iter().map(String::as_str),
+                ),
+                subtitle_streams: normalized_subtitle_streams(fields.subtitle_streams),
+            };
+        }
+        if json.trim().is_empty() {
+            return Self::from_parts(AnalysisParts::from_stored(Some(Some(stored))));
+        }
+        Self::from_parts(AnalysisParts::from_json(&json))
+    }
+
+    fn from_parts(parts: AnalysisParts) -> Self {
+        Self {
+            revision: parts.details.revision,
+            audio_languages: parts.audio_languages,
+            subtitle_languages: parts.subtitle_languages,
+            subtitle_streams: parts.subtitle_streams,
+        }
+    }
+}
+
+/// Subtitle streams with their languages normalized, as
+/// [`AnalysisParts::normalized`] leaves them.
+fn normalized_subtitle_streams(
+    mut streams: Vec<scryer_application::SubtitleStreamDetail>,
+) -> Vec<scryer_application::SubtitleStreamDetail> {
+    for stream in &mut streams {
+        stream.language = stream
+            .language
+            .as_deref()
+            .and_then(scryer_application::normalize_detected_subtitle_language_code);
+    }
+    streams
+}
+
+/// Decodes the rows of one subtitle facts read. A file on several rows, one
+/// per episode, has its stored analysis decoded once.
+#[derive(Default)]
+struct SubtitleFactsRowDecoder {
+    analyses: HashMap<String, (StoredAnalysis, bool, std::sync::Arc<SubtitleAnalysisParts>)>,
+}
+
+impl SubtitleFactsRowDecoder {
+    fn subtitle_facts(
+        &mut self,
+        row: &SqlRow,
+    ) -> AppResult<scryer_application::MediaFileSubtitleFacts> {
+        let id = row.text("id")?;
+        let scan_status = row.text("scan_status")?;
+        let arr_file_evidence = row.opt_text("arr_file_evidence")?;
+        // The full read replaces these facts with the Arr evidence while the
+        // file has no published local analysis: never for a scanned file or
+        // one without evidence. Only then is the analysis revision needed.
+        let fallback_possible = scan_status != "scanned" && arr_file_evidence.is_some();
+        let stored = row.opt_bytes("analysis").ok();
+        let analysis = match self.analyses.get(&id) {
+            Some((cached_stored, cached_with_details, parts))
+                if *cached_stored == stored && *cached_with_details == fallback_possible =>
+            {
+                parts.clone()
+            }
+            _ => {
+                let parts = std::sync::Arc::new(SubtitleAnalysisParts::from_stored(
+                    stored.as_ref().map(|stored| stored.as_deref()),
+                    fallback_possible,
+                ));
+                self.analyses
+                    .insert(id.clone(), (stored, fallback_possible, parts.clone()));
+                parts
+            }
+        };
+        let mut facts = scryer_application::MediaFileSubtitleFacts {
+            id,
+            title_id: row.text("title_id")?,
+            episode_id: row.opt_text("episode_id")?,
+            file_path: row.text("file_path")?,
+            size_bytes: row.i64("size_bytes")?,
+            container_format: row.opt_text("container_format")?,
+            audio_languages: analysis.audio_languages.clone(),
+            subtitle_languages: analysis.subtitle_languages.clone(),
+            subtitle_streams: analysis.subtitle_streams.clone(),
+        };
+        if fallback_possible {
+            let arr_file_evidence = arr_file_evidence
+                .as_deref()
+                .map(scryer_codec::json::from_str)
+                .transpose()
+                .map_err(repo_err)?;
+            // The full read's own fallback, over the fields these facts hold.
+            let file = TitleMediaFile {
+                analysis_details: scryer_media_types::AnalysisDetails {
+                    revision: analysis.revision,
+                    ..Default::default()
+                },
+                scan_status,
+                arr_file_evidence,
+                container_format: facts.container_format.take(),
+                audio_languages: std::mem::take(&mut facts.audio_languages),
+                subtitle_languages: std::mem::take(&mut facts.subtitle_languages),
+                subtitle_streams: std::mem::take(&mut facts.subtitle_streams),
+                ..Default::default()
+            }
+            .with_arr_media_fallback();
+            facts.container_format = file.container_format;
+            facts.audio_languages = file.audio_languages;
+            facts.subtitle_languages = file.subtitle_languages;
+            facts.subtitle_streams = file.subtitle_streams;
+        }
+        Ok(facts)
+    }
 }
 
 /// What a file's stored analysis contributes to a decoded media file row.
@@ -5689,7 +6405,7 @@ impl AnalysisParts {
         mut audio_streams: Vec<scryer_application::AudioStreamDetail>,
         subtitle_language_values: Vec<String>,
         subtitle_codecs: Vec<String>,
-        mut subtitle_streams: Vec<scryer_application::SubtitleStreamDetail>,
+        subtitle_streams: Vec<scryer_application::SubtitleStreamDetail>,
         dovi_profile: Option<u8>,
         dovi_bl_compat_id: Option<u8>,
         attempt_report: Option<scryer_media_types::ProbeReport>,
@@ -5707,12 +6423,7 @@ impl AnalysisParts {
         let subtitle_languages = scryer_application::normalize_detected_subtitle_languages(
             subtitle_language_values.iter().map(String::as_str),
         );
-        for stream in &mut subtitle_streams {
-            stream.language = stream
-                .language
-                .as_deref()
-                .and_then(scryer_application::normalize_detected_subtitle_language_code);
-        }
+        let subtitle_streams = normalized_subtitle_streams(subtitle_streams);
         Self {
             details,
             audio_languages,
@@ -5742,6 +6453,15 @@ type StoredAnalysis = Option<Option<Vec<u8>>>;
 #[derive(Default)]
 struct MediaFileRowDecoder {
     analyses: HashMap<String, (StoredAnalysis, std::sync::Arc<AnalysisParts>)>,
+    /// Each file's source facts, decoded once, with the stored source
+    /// analysis they were decoded from.
+    sources: HashMap<
+        String,
+        (
+            Option<Vec<u8>>,
+            Option<scryer_application::MediaFileSourceFacts>,
+        ),
+    >,
 }
 
 impl MediaFileRowDecoder {
@@ -5765,6 +6485,26 @@ impl MediaFileRowDecoder {
         parts
     }
 
+    /// The row's source facts; a file the read already decoded on an earlier
+    /// row, with the same stored source analysis, reuses that decode.
+    fn source(
+        &mut self,
+        row: &SqlRow,
+    ) -> AppResult<Option<Box<scryer_application::MediaFileSourceFacts>>> {
+        let Some(id) = row.opt_text("source_media_file_id")? else {
+            return Ok(None);
+        };
+        let stored = row.opt_bytes("source_analysis")?;
+        if let Some((cached_stored, facts)) = self.sources.get(&id)
+            && *cached_stored == stored
+        {
+            return Ok(facts.clone().map(Box::new));
+        }
+        let facts = media_file_source_facts_from_row(row)?;
+        self.sources.insert(id, (stored, facts.clone()));
+        Ok(facts.map(Box::new))
+    }
+
     fn title_media_file(&mut self, row: &SqlRow) -> AppResult<TitleMediaFile> {
         let analysis = self.analysis(row);
         let analysis_attempt = media_analysis_attempt_from_row(row, || {
@@ -5784,7 +6524,7 @@ impl MediaFileRowDecoder {
             subtitle_languages: analysis.subtitle_languages.clone(),
             subtitle_codecs: analysis.subtitle_codecs.clone(),
             subtitle_streams: analysis.subtitle_streams.clone(),
-            ..title_media_file_columns(row, analysis_attempt)?
+            ..title_media_file_columns(row, analysis_attempt, self.source(row)?)?
         }
         .with_arr_media_fallback())
     }
@@ -5796,32 +6536,52 @@ impl MediaFileRowDecoder {
 fn title_media_file_columns(
     row: &SqlRow,
     analysis_attempt: Option<scryer_media_types::AnalysisAttempt>,
+    source: Option<Box<scryer_application::MediaFileSourceFacts>>,
 ) -> AppResult<TitleMediaFile> {
+    let scryer_application::MediaFileSummary {
+        id,
+        title_id,
+        episode_id,
+        series_movie_link_ids,
+        file_path,
+        size_bytes,
+        announced_size_bytes,
+        role,
+        profile_slot,
+        source_signature_scheme,
+        source_signature_value,
+        content_hashes,
+        quality_label,
+        scan_status,
+        created_at,
+        scene_name,
+        release_group,
+        source_type,
+        edition,
+        acquisition_score,
+        indexer_source,
+        grabbed_release_title,
+        grabbed_at,
+        original_file_path,
+        release_hash,
+    } = media_file_summary_from_row(row)?;
     Ok(TitleMediaFile {
         analysis_attempt,
-        id: row.text("id")?,
-        title_id: row.text("title_id")?,
-        episode_id: row.opt_text("episode_id")?,
-        series_movie_link_ids: string_array_from_json_column(
-            row,
-            "series_movie_link_ids_json",
-            "media_files.series_movie_link_ids_json",
-        ),
-        file_path: row.text("file_path")?,
-        size_bytes: row.i64("size_bytes")?,
-        announced_size_bytes: row.opt_i64("announced_size_bytes")?,
-        role: row
-            .opt_text("role")?
-            .as_deref()
-            .map(scryer_application::MediaFileRole::from_label)
-            .unwrap_or_default(),
-        profile_slot: ProfileSlot::from_stored(row.text("profile_slot")?),
-        source_signature_scheme: row.opt_text("source_signature_scheme")?,
-        source_signature_value: row.opt_text("source_signature_value")?,
-        content_hashes: row_to_persisted_content_hashes(row)?,
-        quality_label: row.opt_text("quality_id")?,
-        scan_status: row.text("scan_status")?,
-        created_at: row.timestamp_text("created_at")?,
+        id,
+        title_id,
+        episode_id,
+        series_movie_link_ids,
+        file_path,
+        size_bytes,
+        announced_size_bytes,
+        role,
+        profile_slot,
+        source_signature_scheme,
+        source_signature_value,
+        content_hashes,
+        quality_label,
+        scan_status,
+        created_at,
         video_codec: parse_stored_video_codec(row.opt_text("video_codec")?)?,
         video_width: row.opt_i32("video_width")?,
         video_height: row.opt_i32("video_height")?,
@@ -5838,21 +6598,21 @@ fn title_media_file_columns(
         duration_seconds: row.opt_i32("duration_seconds")?,
         num_chapters: row.opt_i32("num_chapters")?,
         container_format: row.opt_text("container_format")?,
-        scene_name: row.opt_text("scene_name")?,
-        release_group: row.opt_text("release_group")?,
-        source_type: row.opt_text("source_type")?,
+        scene_name,
+        release_group,
+        source_type,
         resolution: row.opt_text("resolution")?,
         video_codec_parsed: parse_stored_video_codec(row.opt_text("video_codec_parsed")?)?,
         audio_codec_parsed: row.opt_text("audio_codec_parsed")?,
         audio_channels_parsed: row.opt_text("audio_channels_parsed")?,
-        acquisition_score: row.opt_i32("acquisition_score")?,
+        acquisition_score,
         scoring_log: row.opt_text("scoring_log")?,
-        indexer_source: row.opt_text("indexer_source")?,
-        grabbed_release_title: row.opt_text("grabbed_release_title")?,
-        grabbed_at: row.opt_timestamp_text("grabbed_at")?,
-        edition: row.opt_text("edition")?,
-        original_file_path: row.opt_text("original_file_path")?,
-        release_hash: row.opt_text("release_hash")?,
+        indexer_source,
+        grabbed_release_title,
+        grabbed_at,
+        edition,
+        original_file_path,
+        release_hash,
         release_listing_json: row.opt_text("release_listing_json")?,
         arr_file_evidence: row
             .opt_text("arr_file_evidence")?
@@ -5860,7 +6620,7 @@ fn title_media_file_columns(
             .map(scryer_codec::json::from_str)
             .transpose()
             .map_err(repo_err)?,
-        source: media_file_source_facts_from_row(row)?.map(Box::new),
+        source,
         ..Default::default()
     })
 }
@@ -5949,11 +6709,11 @@ fn parse_stored_video_codec(
     .transpose()
 }
 
-fn row_to_episode_scoped_media_file(
-    decoder: &mut MediaFileRowDecoder,
+fn row_to_episode_scoped_media_file<F: MediaFileRead>(
+    decoder: &mut F::Decoder,
     row: &SqlRow,
-) -> AppResult<EpisodeScopedMediaFile> {
-    let media_file = decoder.title_media_file(row)?;
+) -> AppResult<EpisodeScopedMediaFile<F>> {
+    let media_file = F::decode(decoder, row)?;
     let title_role = row
         .opt_text("title_role")?
         .as_deref()
@@ -6611,6 +7371,8 @@ mod tests {
 
     fn make_test_series_title(id: &str) -> Title {
         Title {
+            options: Default::default(),
+            anime_facts: Default::default(),
             id: id.to_string(),
             name: "Live Query Test".to_string(),
             facet: MediaFacet::Series,
@@ -13493,7 +14255,7 @@ mod tests {
         // One row per file and episode link, so linked files repeat.
         let sql = format!(
             "SELECT {}
-               FROM media_files mf
+               FROM media_files mf {MEDIA_FILE_SOURCE_JOIN}
                LEFT JOIN file_episode_map fem ON fem.file_id = mf.id
               ORDER BY mf.file_path, fem.episode_id",
             media_file_select_columns(SqlDialect::Sqlite, "fem.episode_id", "mf.role")
@@ -13502,7 +14264,7 @@ mod tests {
             .await
             .unwrap();
         let expected: Vec<String> = rows.iter().map(reference_decode::analysis_view).collect();
-        let decoded = fetch_media_files(files.datastore.read_exec(), &sql, &[])
+        let decoded = fetch_media_files::<TitleMediaFile>(files.datastore.read_exec(), &sql, &[])
             .await
             .unwrap();
         assert_eq!(decoded.len(), 20);
@@ -13520,9 +14282,10 @@ mod tests {
 
         // The uncached reader returns exactly what the cached one does, field
         // for field and in the same order, repeated file ids included.
-        let distinct = fetch_distinct_media_files(files.datastore.read_exec(), &sql, &[])
-            .await
-            .unwrap();
+        let distinct =
+            fetch_distinct_media_files::<TitleMediaFile>(files.datastore.read_exec(), &sql, &[])
+                .await
+                .unwrap();
         assert_eq!(
             distinct
                 .iter()
@@ -13661,5 +14424,988 @@ mod tests {
                 .await
                 .unwrap()
         );
+    }
+
+    /// A synthetic series with two titles' files, episode links and stored
+    /// timestamps that fix the newest-first order.
+    struct NarrowReadFixture {
+        _dir: tempfile::TempDir,
+        services: SqliteServices,
+        newest: String,
+        middle: String,
+        oldest: String,
+        recycled: String,
+        other_title: String,
+    }
+
+    async fn set_created_at(services: &SqliteServices, file_id: &str, created_at: &str) {
+        sqlx::query("UPDATE media_files SET created_at = ? WHERE id = ?")
+            .bind(created_at)
+            .bind(file_id)
+            .execute(services.pool())
+            .await
+            .unwrap();
+    }
+
+    async fn narrow_read_fixture(name: &str) -> NarrowReadFixture {
+        let dir = tempfile::tempdir().unwrap();
+        let services = SqliteServices::new(dir.path().join(format!("{name}.db")).to_string_lossy())
+            .await
+            .unwrap();
+        for title in ["narrow-a", "narrow-b"] {
+            title_store(&services)
+                .create(make_test_series_title(title))
+                .await
+                .unwrap();
+        }
+        let shows = show_store(&services);
+        for id in ["narrow-e1", "narrow-e2"] {
+            shows
+                .create_episode(Episode {
+                    layout: None,
+                    id: id.into(),
+                    title_id: "narrow-a".into(),
+                    collection_id: None,
+                    episode_type: scryer_domain::EpisodeType::Standard,
+                    episode_number: None,
+                    season_number: Some("1".into()),
+                    episode_label: None,
+                    title: None,
+                    air_date: None,
+                    duration_seconds: Some(1800),
+                    has_multi_audio: false,
+                    has_subtitle: false,
+                    is_filler: false,
+                    is_recap: false,
+                    absolute_number: None,
+                    contiguous_absolute_number: None,
+                    overview: None,
+                    tvdb_id: None,
+                    tmdb_id: None,
+                    image_url: None,
+                    monitored: true,
+                    created_at: Utc::now(),
+                })
+                .await
+                .unwrap();
+        }
+        let files = media_file_store(&services);
+        let insert = async |title: &str, path: &str, size: i64, created_at: &str| {
+            let id = files
+                .insert_media_file(&InsertMediaFileInput {
+                    title_id: title.into(),
+                    file_path: path.into(),
+                    size_bytes: size,
+                    announced_size_bytes: Some(size + 1),
+                    quality_label: Some("1080p".into()),
+                    scene_name: Some(format!("Synthetic.Scene.{size}")),
+                    release_group: Some("SYNTH".into()),
+                    source_type: Some("WEB-DL".into()),
+                    grabbed_release_title: Some(format!("Synthetic.Grab.{size}")),
+                    acquisition_score: Some(42),
+                    ..Default::default()
+                })
+                .await
+                .unwrap();
+            set_created_at(&services, &id, created_at).await;
+            id
+        };
+        let oldest = insert(
+            "narrow-a",
+            "/synthetic/narrow/Oldest.mkv",
+            100,
+            "2026-01-01T00:00:00Z",
+        )
+        .await;
+        let middle = insert(
+            "narrow-a",
+            "/synthetic/narrow/Middle.mkv",
+            200,
+            "2026-01-02T00:00:00Z",
+        )
+        .await;
+        let newest = insert(
+            "narrow-a",
+            "/synthetic/narrow/Newest.mkv",
+            300,
+            "2026-01-03T00:00:00Z",
+        )
+        .await;
+        let recycled = insert(
+            "narrow-a",
+            "/synthetic/narrow/.scryer-recycle/Recycled.mkv",
+            400,
+            "2026-01-04T00:00:00Z",
+        )
+        .await;
+        let other_title = insert(
+            "narrow-b",
+            "/synthetic/narrow-b/Other.mkv",
+            500,
+            "2026-01-05T00:00:00Z",
+        )
+        .await;
+        for (file, episode) in [
+            (&oldest, "narrow-e1"),
+            (&newest, "narrow-e1"),
+            (&newest, "narrow-e2"),
+            (&recycled, "narrow-e2"),
+        ] {
+            files.link_file_to_episode(file, episode).await.unwrap();
+        }
+        // One primary link per episode: the newest file is the first
+        // episode's, the recycled one the second's; every other link is
+        // additional.
+        for (file, episode, role) in [
+            (&newest, "narrow-e1", "primary"),
+            (&newest, "narrow-e2", "additional"),
+            (&oldest, "narrow-e1", "additional"),
+            (&recycled, "narrow-e2", "primary"),
+        ] {
+            sqlx::query(
+                "UPDATE file_episode_map SET role = ? WHERE file_id = ? AND episode_id = ?",
+            )
+            .bind(role)
+            .bind(file)
+            .bind(episode)
+            .execute(services.pool())
+            .await
+            .unwrap();
+        }
+        NarrowReadFixture {
+            _dir: dir,
+            services,
+            newest,
+            middle,
+            oldest,
+            recycled,
+            other_title,
+        }
+    }
+
+    fn summary_rows(
+        files: &[scryer_application::MediaFileSummary],
+    ) -> Vec<(String, Option<String>, MediaFileRole)> {
+        files
+            .iter()
+            .map(|file| (file.id.clone(), file.episode_id.clone(), file.role.clone()))
+            .collect()
+    }
+
+    fn full_rows(files: &[TitleMediaFile]) -> Vec<(String, Option<String>, MediaFileRole)> {
+        files
+            .iter()
+            .map(|file| (file.id.clone(), file.episode_id.clone(), file.role.clone()))
+            .collect()
+    }
+
+    /// Rows of one file that differ only by episode come back in either
+    /// order: the reads order by creation time alone.
+    fn sorted_within_file(
+        mut rows: Vec<(String, Option<String>, MediaFileRole)>,
+    ) -> Vec<(String, Option<String>, MediaFileRole)> {
+        let mut index = 0;
+        while index < rows.len() {
+            let end = rows[index..]
+                .iter()
+                .position(|row| row.0 != rows[index].0)
+                .map_or(rows.len(), |offset| index + offset);
+            rows[index..end].sort_by(|left, right| left.1.cmp(&right.1));
+            index = end;
+        }
+        rows
+    }
+
+    /// The narrow reads return the rows, order, links and roles the full
+    /// reads return, and the flat columns as stored, without decoding any
+    /// analysis.
+    #[tokio::test]
+    async fn media_file_summary_reads_return_the_full_reads_rows() {
+        let fixture = narrow_read_fixture("narrow-summary").await;
+        let files = media_file_store(&fixture.services);
+        let (newest, middle, oldest) = (&fixture.newest, &fixture.middle, &fixture.oldest);
+        let e = |id: &str| Some(id.to_string());
+
+        // One title: live files newest first, one row per episode link.
+        let expected_title = vec![
+            (newest.clone(), e("narrow-e1"), MediaFileRole::Primary),
+            (newest.clone(), e("narrow-e2"), MediaFileRole::Additional),
+            (middle.clone(), None, MediaFileRole::Primary),
+            (oldest.clone(), e("narrow-e1"), MediaFileRole::Additional),
+        ];
+        let summaries = files
+            .list_media_file_summaries_for_title("narrow-a")
+            .await
+            .unwrap();
+        assert_eq!(sorted_within_file(summary_rows(&summaries)), expected_title);
+        let full = files.list_media_files_for_title("narrow-a").await.unwrap();
+        assert_eq!(sorted_within_file(full_rows(&full)), expected_title);
+
+        // Several titles: grouped by title id, newest first within each.
+        let mut expected_titles = expected_title.clone();
+        expected_titles.push((fixture.other_title.clone(), None, MediaFileRole::Primary));
+        let summaries = files
+            .list_media_file_summaries_for_titles(&["narrow-b".into(), "narrow-a".into()])
+            .await
+            .unwrap();
+        assert_eq!(
+            sorted_within_file(summary_rows(&summaries)),
+            expected_titles
+        );
+        assert!(
+            files
+                .list_media_file_summaries_for_titles(&[])
+                .await
+                .unwrap()
+                .is_empty()
+        );
+
+        // The flat columns, as inserted.
+        let newest_summary = summaries.iter().find(|file| file.id == *newest).unwrap();
+        assert_eq!(newest_summary.title_id, "narrow-a");
+        assert_eq!(newest_summary.file_path, "/synthetic/narrow/Newest.mkv");
+        assert_eq!(newest_summary.size_bytes, 300);
+        assert_eq!(newest_summary.announced_size_bytes, Some(301));
+        assert_eq!(newest_summary.quality_label.as_deref(), Some("1080p"));
+        assert_eq!(
+            newest_summary.scene_name.as_deref(),
+            Some("Synthetic.Scene.300")
+        );
+        assert_eq!(newest_summary.release_group.as_deref(), Some("SYNTH"));
+        assert_eq!(newest_summary.source_type.as_deref(), Some("WEB-DL"));
+        assert_eq!(
+            newest_summary.grabbed_release_title.as_deref(),
+            Some("Synthetic.Grab.300")
+        );
+        assert_eq!(newest_summary.acquisition_score, Some(42));
+        assert_eq!(
+            chrono::DateTime::parse_from_rfc3339(&newest_summary.created_at)
+                .unwrap()
+                .timestamp(),
+            chrono::DateTime::parse_from_rfc3339("2026-01-03T00:00:00Z")
+                .unwrap()
+                .timestamp()
+        );
+
+        // Episodes: the live files linked to any asked episode, once each,
+        // primary when a primary link is among the asked episodes.
+        let scoped = files
+            .list_live_media_file_summaries_for_episode_ids("narrow-a", &["narrow-e2".into()])
+            .await
+            .unwrap();
+        assert_eq!(
+            scoped
+                .iter()
+                .map(|file| (
+                    file.media_file.id.clone(),
+                    file.media_file.role.clone(),
+                    file.episode_ids.clone(),
+                    file.primary_episode_ids.clone()
+                ))
+                .collect::<Vec<_>>(),
+            vec![(
+                newest.clone(),
+                MediaFileRole::Additional,
+                vec!["narrow-e1".to_string(), "narrow-e2".to_string()],
+                vec!["narrow-e1".to_string()],
+            )]
+        );
+        let scoped = files
+            .list_live_media_file_summaries_for_episode_ids(
+                "narrow-a",
+                &["narrow-e1".into(), "narrow-e2".into()],
+            )
+            .await
+            .unwrap();
+        assert_eq!(
+            scoped
+                .iter()
+                .map(|file| (file.media_file.id.clone(), file.media_file.role.clone()))
+                .collect::<Vec<_>>(),
+            vec![
+                (newest.clone(), MediaFileRole::Primary),
+                (oldest.clone(), MediaFileRole::Additional),
+            ]
+        );
+        let by_titles = files
+            .list_live_media_file_summaries_for_titles_episode_ids(&[(
+                "narrow-a".into(),
+                vec!["narrow-e2".into()],
+            )])
+            .await
+            .unwrap();
+        assert_eq!(by_titles.len(), 1);
+        assert_eq!(by_titles[0].0, "narrow-a");
+        assert_eq!(
+            by_titles[0]
+                .1
+                .iter()
+                .map(|file| file.media_file.id.clone())
+                .collect::<Vec<_>>(),
+            vec![newest.clone()]
+        );
+
+        // By id and by path: any row, recycled ones included, as the full
+        // reads.
+        let recycled = files
+            .get_media_file_summary_by_id(&fixture.recycled)
+            .await
+            .unwrap()
+            .expect("a recycled row is read by id");
+        assert_eq!(
+            recycled.file_path,
+            "/synthetic/narrow/.scryer-recycle/Recycled.mkv"
+        );
+        assert!(
+            files
+                .get_media_file_summary_by_id("no-such-file")
+                .await
+                .unwrap()
+                .is_none()
+        );
+        let mut by_ids = files
+            .list_media_file_summaries_by_ids(&[
+                oldest.clone(),
+                fixture.other_title.clone(),
+                "no-such-file".into(),
+            ])
+            .await
+            .unwrap()
+            .into_iter()
+            .map(|file| file.id)
+            .collect::<Vec<_>>();
+        by_ids.sort();
+        let mut expected_ids = vec![oldest.clone(), fixture.other_title.clone()];
+        expected_ids.sort();
+        assert_eq!(by_ids, expected_ids);
+        assert_eq!(
+            files
+                .get_media_file_summary_by_path("/synthetic/narrow/Middle.mkv")
+                .await
+                .unwrap()
+                .map(|file| file.id),
+            Some(middle.clone())
+        );
+        let by_paths = files
+            .list_media_file_summaries_by_paths(&[
+                "/synthetic/narrow/Middle.mkv".into(),
+                "/synthetic/narrow/Absent.mkv".into(),
+            ])
+            .await
+            .unwrap();
+        assert_eq!(
+            by_paths
+                .iter()
+                .map(|(path, file)| (path.clone(), file.id.clone()))
+                .collect::<Vec<_>>(),
+            vec![("/synthetic/narrow/Middle.mkv".to_string(), middle.clone())]
+        );
+    }
+
+    async fn store_raw_analysis(services: &SqliteServices, file_id: &str, stored: &[u8]) {
+        sqlx::query("INSERT INTO media_file_analyses (media_file_id, analysis) VALUES (?, ?)")
+            .bind(file_id)
+            .bind(stored)
+            .execute(services.pool())
+            .await
+            .unwrap();
+    }
+
+    fn zstd_frame(json: &str) -> Vec<u8> {
+        zstd::encode_all(json.as_bytes(), 3).unwrap()
+    }
+
+    /// The subtitle facts read each stored analysis document as the full read
+    /// does, written out here for every shape a stored document can take:
+    /// current and older documents, compressed and plain, fields of the
+    /// wrong type, a non-object document, an empty and a corrupt blob, no
+    /// document at all, and a file whose facts come from its Arr evidence.
+    #[tokio::test]
+    async fn subtitle_facts_read_stored_documents_as_the_full_read() {
+        let dir = tempfile::tempdir().unwrap();
+        let services = SqliteServices::new(dir.path().join("subtitle-facts.db").to_string_lossy())
+            .await
+            .unwrap();
+        title_store(&services)
+            .create(make_test_series_title("facts-title"))
+            .await
+            .unwrap();
+        let files = media_file_store(&services);
+        struct Case {
+            name: &'static str,
+            stored: Option<Vec<u8>>,
+            scan_status: &'static str,
+            arr_file_evidence: Option<&'static str>,
+            container_format: Option<&'static str>,
+            audio: Vec<&'static str>,
+            subtitle_languages: Vec<&'static str>,
+            subtitle_streams: Vec<(Option<&'static str>, Option<&'static str>, bool)>,
+            container: Option<&'static str>,
+        }
+        let current = r#"{"details":{"revision":3,"report":{"status":"complete"}},
+            "audio_languages":["en","ja"],
+            "subtitle_languages":["en","und","fr"],
+            "subtitle_streams":[{"codec":"subrip","language":"en","name":null,"forced":false,"default":true,"commentary":false,"hearing_impaired":true},
+                                {"codec":"ass","language":"und","name":"Signs","forced":true,"default":false}],
+            "video_width":1920}"#;
+        let cases = vec![
+            Case {
+                name: "current-zstd",
+                stored: Some(zstd_frame(current)),
+                scan_status: "scanned",
+                arr_file_evidence: None,
+                container_format: Some("matroska"),
+                audio: vec!["eng", "jpn"],
+                subtitle_languages: vec!["eng", "fra"],
+                subtitle_streams: vec![
+                    (Some("subrip"), Some("eng"), false),
+                    (Some("ass"), None, true),
+                ],
+                container: Some("matroska"),
+            },
+            Case {
+                name: "older-plain-without-streams",
+                stored: Some(
+                    br#"{"audio_languages":["deu"],"subtitle_languages":["deu"]}"#.to_vec(),
+                ),
+                scan_status: "scanned",
+                arr_file_evidence: None,
+                container_format: None,
+                audio: vec!["deu"],
+                subtitle_languages: vec!["deu"],
+                subtitle_streams: vec![],
+                container: None,
+            },
+            Case {
+                name: "streams-of-the-wrong-type",
+                stored: Some(zstd_frame(
+                    r#"{"audio_languages":["spa"],"subtitle_languages":["spa"],"subtitle_streams":"broken"}"#,
+                )),
+                scan_status: "scanned",
+                arr_file_evidence: None,
+                container_format: None,
+                audio: vec!["spa"],
+                subtitle_languages: vec!["spa"],
+                subtitle_streams: vec![],
+                container: None,
+            },
+            Case {
+                name: "null-fields",
+                stored: Some(zstd_frame(
+                    r#"{"audio_languages":null,"subtitle_languages":["ita"],"subtitle_streams":null}"#,
+                )),
+                scan_status: "scanned",
+                arr_file_evidence: None,
+                container_format: None,
+                audio: vec![],
+                subtitle_languages: vec!["ita"],
+                subtitle_streams: vec![],
+                container: None,
+            },
+            Case {
+                name: "non-object-document",
+                stored: Some(zstd_frame(r#"["eng"]"#)),
+                scan_status: "scanned",
+                arr_file_evidence: None,
+                container_format: None,
+                audio: vec![],
+                subtitle_languages: vec![],
+                subtitle_streams: vec![],
+                container: None,
+            },
+            Case {
+                name: "empty-blob",
+                stored: Some(Vec::new()),
+                scan_status: "scanned",
+                arr_file_evidence: None,
+                container_format: None,
+                audio: vec![],
+                subtitle_languages: vec![],
+                subtitle_streams: vec![],
+                container: None,
+            },
+            Case {
+                name: "corrupt-frame",
+                stored: Some(vec![0x28, 0xB5, 0x2F, 0xFD, 0xFF, 0x00, 0x13]),
+                scan_status: "scanned",
+                arr_file_evidence: None,
+                container_format: None,
+                audio: vec![],
+                subtitle_languages: vec![],
+                subtitle_streams: vec![],
+                container: None,
+            },
+            Case {
+                name: "no-document",
+                stored: None,
+                scan_status: "imported",
+                arr_file_evidence: None,
+                container_format: Some("mp4"),
+                audio: vec![],
+                subtitle_languages: vec![],
+                subtitle_streams: vec![],
+                container: Some("mp4"),
+            },
+            Case {
+                name: "arr-evidence-before-analysis",
+                stored: None,
+                scan_status: "imported",
+                arr_file_evidence: Some(
+                    r#"{"origin":"sonarr","media":{"audio_languages":["jpn"],"subtitle_languages":["eng"],
+                        "subtitle_streams":[{"codec":"ass","language":"eng","name":null,"forced":false,"default":true}],
+                        "container_format":"matroska"}}"#,
+                ),
+                container_format: Some("avi"),
+                audio: vec!["jpn"],
+                subtitle_languages: vec!["eng"],
+                subtitle_streams: vec![(Some("ass"), Some("eng"), false)],
+                container: Some("matroska"),
+            },
+            Case {
+                name: "arr-evidence-after-published-analysis",
+                stored: Some(zstd_frame(
+                    r#"{"details":{"revision":2},"audio_languages":["kor"],"subtitle_languages":["kor"]}"#,
+                )),
+                scan_status: "imported",
+                arr_file_evidence: Some(
+                    r#"{"origin":"radarr","media":{"audio_languages":["jpn"]}}"#,
+                ),
+                container_format: Some("matroska"),
+                audio: vec!["kor"],
+                subtitle_languages: vec!["kor"],
+                subtitle_streams: vec![],
+                container: Some("matroska"),
+            },
+            Case {
+                name: "arr-evidence-on-a-scanned-file",
+                stored: Some(zstd_frame(r#"{"audio_languages":["por"]}"#)),
+                scan_status: "scanned",
+                arr_file_evidence: Some(
+                    r#"{"origin":"sonarr","media":{"audio_languages":["jpn"]}}"#,
+                ),
+                container_format: None,
+                audio: vec!["por"],
+                subtitle_languages: vec![],
+                subtitle_streams: vec![],
+                container: None,
+            },
+        ];
+        let mut ids = Vec::new();
+        for (index, case) in cases.iter().enumerate() {
+            let id = files
+                .insert_media_file(&InsertMediaFileInput {
+                    title_id: "facts-title".into(),
+                    file_path: format!("/synthetic/facts/{}.mkv", case.name),
+                    size_bytes: 1_000 + index as i64,
+                    ..Default::default()
+                })
+                .await
+                .unwrap();
+            set_created_at(
+                &services,
+                &id,
+                &format!("2026-02-{:02}T00:00:00Z", 20 - index),
+            )
+            .await;
+            sqlx::query(
+                "UPDATE media_files SET scan_status = ?, arr_file_evidence = ?, container_format = ? WHERE id = ?",
+            )
+            .bind(case.scan_status)
+            .bind(case.arr_file_evidence)
+            .bind(case.container_format)
+            .bind(&id)
+            .execute(services.pool())
+            .await
+            .unwrap();
+            if let Some(stored) = &case.stored {
+                store_raw_analysis(&services, &id, stored).await;
+            }
+            ids.push(id);
+        }
+
+        let facts = files
+            .list_media_file_subtitle_facts_for_titles(&["facts-title".into()])
+            .await
+            .unwrap();
+        let full = files
+            .list_media_files_for_title("facts-title")
+            .await
+            .unwrap();
+        assert_eq!(
+            facts.iter().map(|file| file.id.clone()).collect::<Vec<_>>(),
+            ids
+        );
+        assert_eq!(
+            full.iter().map(|file| file.id.clone()).collect::<Vec<_>>(),
+            ids
+        );
+        let owned = |values: &[&str]| {
+            values
+                .iter()
+                .map(|value| value.to_string())
+                .collect::<Vec<_>>()
+        };
+        for ((case, fact), file) in cases.iter().zip(&facts).zip(&full) {
+            let streams = |streams: &[scryer_application::SubtitleStreamDetail]| {
+                streams
+                    .iter()
+                    .map(|stream| (stream.codec.clone(), stream.language.clone(), stream.forced))
+                    .collect::<Vec<_>>()
+            };
+            let expected_streams = case
+                .subtitle_streams
+                .iter()
+                .map(|(codec, language, forced)| {
+                    (
+                        codec.map(str::to_string),
+                        language.map(str::to_string),
+                        *forced,
+                    )
+                })
+                .collect::<Vec<_>>();
+            assert_eq!(
+                fact.audio_languages,
+                owned(&case.audio),
+                "{} facts",
+                case.name
+            );
+            assert_eq!(
+                file.audio_languages,
+                owned(&case.audio),
+                "{} full",
+                case.name
+            );
+            assert_eq!(
+                fact.subtitle_languages,
+                owned(&case.subtitle_languages),
+                "{} facts",
+                case.name
+            );
+            assert_eq!(
+                file.subtitle_languages,
+                owned(&case.subtitle_languages),
+                "{} full",
+                case.name
+            );
+            assert_eq!(
+                streams(&fact.subtitle_streams),
+                expected_streams,
+                "{} facts",
+                case.name
+            );
+            assert_eq!(
+                streams(&file.subtitle_streams),
+                expected_streams,
+                "{} full",
+                case.name
+            );
+            assert_eq!(
+                fact.container_format.as_deref(),
+                case.container,
+                "{} facts",
+                case.name
+            );
+            assert_eq!(
+                file.container_format.as_deref(),
+                case.container,
+                "{} full",
+                case.name
+            );
+            assert_eq!(
+                fact.file_path,
+                format!("/synthetic/facts/{}.mkv", case.name)
+            );
+        }
+        // The commentary and hearing-impaired flags of the current document
+        // come through as stored.
+        assert!(facts[0].subtitle_streams[0].hearing_impaired);
+        assert!(!facts[0].subtitle_streams[1].hearing_impaired);
+    }
+
+    /// A stored attempt document gives its report and disc each on its own;
+    /// anything that is not the object it should be reads as absent.
+    #[test]
+    fn stored_attempt_parts_read_each_part_on_its_own() {
+        use scryer_media_types::{DiscMetadata, ProbeReport, ProbeStatus};
+        let report = |json: &str| stored_attempt_part::<AttemptReportKey, ProbeReport>(json);
+        let disc = |json: &str| stored_attempt_part::<AttemptDiscKey, DiscMetadata>(json);
+
+        let both =
+            r#"{"revision":1,"details":{"revision":1,"report":{"status":"encrypted"},"disc":{}}}"#;
+        assert_eq!(
+            report(both).map(|report| report.status),
+            Some(ProbeStatus::Encrypted)
+        );
+        assert!(disc(both).is_some());
+
+        // A report that does not decode leaves the disc readable, and the
+        // other way round.
+        let bad_report = r#"{"details":{"report":{"status":7},"disc":{}}}"#;
+        assert!(report(bad_report).is_none());
+        assert!(disc(bad_report).is_some());
+        let bad_disc = r#"{"details":{"report":{"status":"incomplete"},"disc":"broken"}}"#;
+        assert_eq!(
+            report(bad_disc).map(|report| report.status),
+            Some(ProbeStatus::Incomplete)
+        );
+        assert!(disc(bad_disc).is_none());
+
+        // The last of repeated keys wins.
+        let repeated =
+            r#"{"details":{"report":{"status":"complete"},"report":{"status":"malformed"}}}"#;
+        assert_eq!(
+            report(repeated).map(|report| report.status),
+            Some(ProbeStatus::Malformed)
+        );
+        // An occurrence that does not decode makes the part absent, even
+        // when a later one would decode.
+        let undecodable_first =
+            r#"{"details":{"report":{"status":7},"report":{"status":"malformed"}}}"#;
+        assert!(report(undecodable_first).is_none());
+
+        for absent in [
+            "",
+            "not json",
+            "null",
+            "[]",
+            r#"[{"details":{"report":{"status":"complete"}}}]"#,
+            "7",
+            r#""details""#,
+            "{}",
+            r#"{"details":null}"#,
+            r#"{"details":[{"status":"complete"}]}"#,
+            r#"{"details":{"report":null,"disc":null}}"#,
+            r#"{"details":{"revision":2}}"#,
+            r#"{"details":{"report":{"status":"complete"}}} trailing"#,
+        ] {
+            assert!(report(absent).is_none(), "{absent:?}");
+            assert!(disc(absent).is_none(), "{absent:?}");
+        }
+    }
+
+    /// The title reads find their rows through the title index, the source
+    /// through its primary key, and never scan the media file table.
+    #[tokio::test]
+    async fn narrow_and_joined_reads_use_the_existing_indexes() {
+        let dir = tempfile::tempdir().unwrap();
+        let services = SqliteServices::new(dir.path().join("narrow-plan.db").to_string_lossy())
+            .await
+            .unwrap();
+        let live = live_media_file_predicate(SqlDialect::Sqlite, "mf");
+        let titles_read = |columns: String, join: &str| {
+            format!(
+                "SELECT {columns} FROM media_files mf {join}
+                 LEFT JOIN file_episode_map fem ON fem.file_id = mf.id
+                 WHERE mf.title_id IN ({{}}, {{}}, {{}}) AND {live}
+                 ORDER BY mf.title_id, mf.created_at DESC"
+            )
+        };
+        let statements = [
+            (
+                "full title read",
+                titles_read(
+                    media_file_select_columns(SqlDialect::Sqlite, "fem.episode_id", "mf.role"),
+                    MEDIA_FILE_SOURCE_JOIN,
+                ),
+                3,
+            ),
+            (
+                "summary title read",
+                titles_read(
+                    media_file_summary_select_columns(
+                        SqlDialect::Sqlite,
+                        "fem.episode_id",
+                        "mf.role",
+                    ),
+                    "",
+                ),
+                3,
+            ),
+            (
+                "subtitle facts read",
+                titles_read(
+                    "mf.id, mf.scan_status, mf.container_format, mf.arr_file_evidence,
+                     (SELECT mfa.analysis FROM media_file_analyses mfa
+                       WHERE mfa.media_file_id = mf.id) AS analysis"
+                        .to_string(),
+                    "",
+                ),
+                3,
+            ),
+            (
+                "full read by id",
+                format!(
+                    "SELECT {} FROM media_files mf {MEDIA_FILE_SOURCE_JOIN} WHERE mf.id = {{}}",
+                    media_file_select_columns(SqlDialect::Sqlite, "NULL", "mf.role")
+                ),
+                1,
+            ),
+        ];
+        let probe = "SEARCH mfs USING INDEX sqlite_autoindex_media_file_sources_1 (media_file_id=?) LEFT-JOIN";
+        for (name, sql, binds) in statements {
+            let args = (0..binds)
+                .map(|index| SqlArg::Text(format!("value-{index}")))
+                .collect::<Vec<_>>();
+            let plan = SqlRuntime::fetch_all(
+                services.datastore().read_exec(),
+                &format!("EXPLAIN QUERY PLAN {sql}"),
+                &args,
+            )
+            .await
+            .unwrap()
+            .iter()
+            .map(|row| row.text("detail").unwrap())
+            .collect::<Vec<_>>();
+            println!("{name}:\n  {}", plan.join("\n  "));
+            assert!(
+                !plan.iter().any(|line| line.starts_with("SCAN mf")),
+                "{name}: {plan:?}"
+            );
+            let probes = plan.iter().filter(|line| line.as_str() == probe).count();
+            assert_eq!(
+                probes,
+                usize::from(sql.contains(MEDIA_FILE_SOURCE_JOIN)),
+                "{name}: {plan:?}"
+            );
+        }
+    }
+
+    /// A failed attempt is stored compressed in its own table and clears the
+    /// old column; a file the background move has not reached reads its
+    /// attempt from the old column; a published analysis clears the attempt.
+    #[tokio::test]
+    async fn failed_attempts_live_in_their_own_table_until_a_success() {
+        let dir = tempfile::tempdir().unwrap();
+        let services = SqliteServices::new(dir.path().join("attempts.db").to_string_lossy())
+            .await
+            .unwrap();
+        let title = make_test_series_title("attempt-table");
+        title_store(&services).create(title.clone()).await.unwrap();
+        let files = media_file_store(&services);
+        let id = files
+            .insert_media_file(&InsertMediaFileInput {
+                title_id: title.id.clone(),
+                file_path: "/synthetic/attempts/Fixture.mkv".into(),
+                size_bytes: 100,
+                ..Default::default()
+            })
+            .await
+            .unwrap();
+        let stored = |services: &SqliteServices, id: &str| {
+            let (pool, id) = (services.pool().clone(), id.to_string());
+            async move {
+                let row: (Option<Vec<u8>>, Option<String>) = sqlx::query_as(
+                    "SELECT (SELECT analysis FROM media_file_analysis_attempts
+                              WHERE media_file_id = mf.id),
+                            mf.analysis_attempt_json
+                       FROM media_files mf WHERE mf.id = ?",
+                )
+                .bind(&id)
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+                row
+            }
+        };
+
+        let mut failed = MediaFileAnalysis::default();
+        failed.details.revision = 3;
+        failed.details.report.status = scryer_media_types::ProbeStatus::Malformed;
+        failed.details.report.warnings = vec![scryer_media_types::ProbeWarning {
+            code: "synthetic_warning".into(),
+            ..Default::default()
+        }];
+        let file = files.get_media_file_by_id(&id).await.unwrap().unwrap();
+        assert!(
+            files
+                .record_media_analysis_attempt(&file, &failed)
+                .await
+                .unwrap()
+        );
+        let (moved, old) = stored(&services, &id).await;
+        let moved = moved.expect("the attempt has its own row");
+        assert!(scryer_infrastructure_sql::compressed_blob::is_compressed_text(&moved));
+        assert_eq!(old, None);
+        let attempt = files
+            .get_media_file_by_id(&id)
+            .await
+            .unwrap()
+            .unwrap()
+            .analysis_attempt
+            .unwrap();
+        assert_eq!(attempt.revision, 3);
+        assert!(!attempt.succeeded);
+        assert_eq!(
+            attempt.report.status,
+            scryer_media_types::ProbeStatus::Malformed
+        );
+        assert_eq!(attempt.report.warnings[0].code, "synthetic_warning");
+
+        // As a file written before the move: the document in the old column
+        // and no attempt row. It reads the same.
+        let document =
+            scryer_infrastructure_sql::compressed_blob::decompress_text(&moved, ANALYSIS_MAX_BYTES)
+                .unwrap();
+        sqlx::query("DELETE FROM media_file_analysis_attempts WHERE media_file_id = ?")
+            .bind(&id)
+            .execute(services.pool())
+            .await
+            .unwrap();
+        sqlx::query("UPDATE media_files SET analysis_attempt_json = ? WHERE id = ?")
+            .bind(&document)
+            .bind(&id)
+            .execute(services.pool())
+            .await
+            .unwrap();
+        let file = files.get_media_file_by_id(&id).await.unwrap().unwrap();
+        assert_eq!(file.analysis_attempt.as_ref(), Some(&attempt));
+
+        // A new attempt moves it out of the old column.
+        assert!(
+            files
+                .record_media_analysis_attempt(&file, &failed)
+                .await
+                .unwrap()
+        );
+        let (moved, old) = stored(&services, &id).await;
+        assert!(moved.is_some());
+        assert_eq!(old, None);
+
+        // A published analysis supersedes the attempt.
+        let file = files.get_media_file_by_id(&id).await.unwrap().unwrap();
+        let mut analysis = MediaFileAnalysis::default();
+        analysis.details.revision = 3;
+        assert!(
+            files
+                .update_media_file_analysis_if_unchanged(&file, analysis)
+                .await
+                .unwrap()
+        );
+        assert_eq!(stored(&services, &id).await, (None, None));
+        let attempt = files
+            .get_media_file_by_id(&id)
+            .await
+            .unwrap()
+            .unwrap()
+            .analysis_attempt
+            .unwrap();
+        assert!(attempt.succeeded);
+
+        // Deleting the file takes its attempt row with it.
+        assert!(
+            files
+                .record_media_analysis_attempt(
+                    &files.get_media_file_by_id(&id).await.unwrap().unwrap(),
+                    &failed
+                )
+                .await
+                .unwrap()
+        );
+        files.delete_media_file(&id).await.unwrap();
+        let rows: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM media_file_analysis_attempts")
+            .fetch_one(services.pool())
+            .await
+            .unwrap();
+        assert_eq!(rows, 0);
     }
 }

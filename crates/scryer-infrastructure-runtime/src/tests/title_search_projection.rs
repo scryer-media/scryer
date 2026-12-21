@@ -180,11 +180,7 @@ async fn assert_multilingual_projection(
             ("Över Atlanten", "dan"),
         ],
     );
-    scryer_domain::set_title_search_option(
-        &mut swedish.tags,
-        scryer_domain::SEARCH_ALIASES_TAG_PREFIX,
-        Some(vec!["Sailing Together".into()]),
-    );
+    swedish.options.search_aliases = vec!["Sailing Together".into()];
     TitleRepository::create(catalog, swedish).await?;
     match datastore {
         StoreDatastore::Sqlite { pool, .. } => {

@@ -88,7 +88,7 @@ async fn recorded_at_a_library_root_with_media_in(
         .services
         .library
         .media_files
-        .list_media_files_for_title(&title.id)
+        .list_media_file_summaries_for_title(&title.id)
         .await?;
     Ok(!media_files.is_empty()
         && media_files.iter().all(|media_file| {
@@ -693,7 +693,7 @@ async fn load_existing_title_for_media_file_path(
         .services
         .library
         .media_files
-        .get_media_file_by_path(file_path)
+        .get_media_file_summary_by_path(file_path)
         .await?
     else {
         return Ok(None);
@@ -2752,6 +2752,8 @@ mod tests {
 
     fn build_series_title(id: &str) -> Title {
         Title {
+            options: Default::default(),
+            anime_facts: Default::default(),
             id: id.to_string(),
             library_id: "library".to_string(),
             name: "Test Series".to_string(),

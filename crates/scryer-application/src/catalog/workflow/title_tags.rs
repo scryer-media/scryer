@@ -445,9 +445,9 @@ impl AppUseCase {
     ///
     /// Every title's library is checked before the first write, so a bulk call
     /// that touches one library the actor cannot manage changes nothing at all
-    /// rather than half-applying. Reserved `scryer:` entries are untouched: the
-    /// patch is applied inside the store transaction, so a concurrent options
-    /// save cannot be clobbered by this write or clobber it.
+    /// rather than half-applying. The patch is applied inside the store
+    /// transaction, so a concurrent label save cannot be clobbered by this
+    /// write or clobber it.
     pub async fn update_title_tags(
         &self,
         actor: &User,
@@ -880,7 +880,7 @@ fn require_disjoint_tag_patch(add: &[String], remove: &[String]) -> AppResult<()
 fn preflight_user_tag_patch(tags: &[String], add: &[String], remove: &[String]) -> AppResult<()> {
     let mut remaining = tags
         .iter()
-        .filter(|tag| crate::is_reserved_title_tag(tag) || !remove.contains(tag))
+        .filter(|tag| !remove.contains(tag))
         .cloned()
         .collect::<Vec<_>>();
     for label in add {
@@ -888,10 +888,7 @@ fn preflight_user_tag_patch(tags: &[String], add: &[String], remove: &[String]) 
             remaining.push(label.clone());
         }
     }
-    let count = remaining
-        .iter()
-        .filter(|tag| !crate::is_reserved_title_tag(tag))
-        .count();
+    let count = remaining.len();
     if count > crate::MAX_USER_TAGS_PER_TITLE {
         return Err(AppError::validation_refused(crate::error_reasons::catalog::TITLE_CARRY_MOST_TAGS, format!(
             "a title can carry at most {} tags; this change would leave it with {count}",

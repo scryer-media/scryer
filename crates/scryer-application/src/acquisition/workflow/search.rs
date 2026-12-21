@@ -256,7 +256,12 @@ impl AppUseCase {
             .titles
             .get_by_id(title_id)
             .await?
-            .ok_or_else(|| AppError::not_found_reason(crate::error_reasons::catalog::TITLE_NOT_FOUND, format!("title {title_id}")))?;
+            .ok_or_else(|| {
+                AppError::not_found_reason(
+                    crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                    format!("title {title_id}"),
+                )
+            })?;
         self.require_library_permission(
             actor,
             &title.library_id,
@@ -328,7 +333,7 @@ impl AppUseCase {
             .services
             .library
             .media_files
-            .list_media_files_for_title(&title.id)
+            .list_media_file_summaries_for_title(&title.id)
             .await
             .unwrap_or_default()
             .into_iter()

@@ -36,6 +36,8 @@ async fn seed_title(ctx: &TestContext, id: &str) {
 
 async fn seed_title_in_library(ctx: &TestContext, id: &str, library_id: &str) {
     let title = Title {
+        options: Default::default(),
+        anime_facts: Default::default(),
         id: id.to_string(),
         name: "Test Title".to_string(),
         facet: MediaFacet::Movie,

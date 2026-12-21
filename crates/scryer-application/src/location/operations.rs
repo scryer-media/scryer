@@ -2392,7 +2392,7 @@ impl AppUseCase {
             )
             .with_name(title.name.clone())
             .with_library_name(library_name)
-            .with_tags(title.tags.clone())
+            .with_tags(title.legacy_tag_bag())
             .with_associations(
                 association_facts
                     .get(&title.id)
@@ -2932,7 +2932,7 @@ impl AppUseCase {
                     .services
                     .library
                     .media_files
-                    .list_media_files_for_title(&destination_title.id)
+                    .list_media_file_summaries_for_title(&destination_title.id)
                     .await?
                 {
                     mapped_paths.insert(
@@ -3902,7 +3902,7 @@ impl RootMoveCatalog for AppUseCaseRootMoveCatalog {
             .services
             .library
             .media_files
-            .list_media_files_for_title(title_id)
+            .list_media_file_summaries_for_title(title_id)
             .await?;
         Ok(Some(TitlePlacementSnapshot {
             root_folder_id: title.root_folder_id.clone(),

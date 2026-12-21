@@ -23,6 +23,8 @@ fn title(
     external_ids: &[(&str, &str)],
 ) -> Title {
     Title {
+        options: Default::default(),
+        anime_facts: Default::default(),
         id: id.to_string(),
         library_id: "library".to_string(),
         name: name.to_string(),

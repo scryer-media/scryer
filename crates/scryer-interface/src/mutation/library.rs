@@ -409,9 +409,7 @@ impl LibraryMutations {
         let app = app_from_ctx(ctx)?;
         let actor = actor_from_ctx(ctx)?;
         let pending_import_id = input.pending_import_id.to_string();
-        let numbering = scryer_domain::LibraryNumbering::from_str_or_default(
-            input.library_numbering.as_app_str(),
-        );
+        let numbering = input.library_numbering.into_domain();
         let result = app
             .choose_pending_import_library_numbering(&actor, &pending_import_id, numbering)
             .await
@@ -558,9 +556,7 @@ impl LibraryMutations {
                 "libraryNumbering is only valid for series and anime titles",
             )));
         }
-        let numbering = scryer_domain::LibraryNumbering::from_str_or_default(
-            input.library_numbering.as_app_str(),
-        );
+        let numbering = input.library_numbering.into_domain();
         let title_id = input.title_id.to_string();
         let facet_name = facet.as_str();
         let result = app

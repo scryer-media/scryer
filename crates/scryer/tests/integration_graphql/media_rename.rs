@@ -5099,7 +5099,7 @@ async fn layout_applied(ctx: &TestContext, title_id: &str) -> bool {
         .await
         .expect("load title")
         .expect("title exists");
-    scryer_domain::library_layout_applied(&title.tags)
+    title.options.library_layout_applied
 }
 
 #[tokio::test]

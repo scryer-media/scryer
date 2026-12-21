@@ -1109,7 +1109,7 @@ impl AppUseCase {
             .services
             .library
             .media_files
-            .get_media_file_by_id(media_file_id)
+            .get_media_file_summary_by_id(media_file_id)
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
@@ -2474,15 +2474,70 @@ fn build_subtitle_query(
     }
 }
 
-pub(crate) fn embedded_subtitle_streams(
-    media_file: &crate::TitleMediaFile,
+/// What the subtitle passes read about a media file: a fully read
+/// [`crate::TitleMediaFile`], or the [`crate::MediaFileSubtitleFacts`] the
+/// Wanted recompute reads.
+pub trait SubtitleFileFacts {
+    fn id(&self) -> &str;
+    fn episode_id(&self) -> Option<&str>;
+    fn file_path(&self) -> &str;
+    fn size_bytes(&self) -> i64;
+    fn container_format(&self) -> Option<&str>;
+    fn audio_languages(&self) -> &[String];
+    fn subtitle_languages(&self) -> &[String];
+    fn subtitle_streams(&self) -> &[crate::SubtitleStreamDetail];
+}
+
+macro_rules! subtitle_file_facts {
+    ($type:ty) => {
+        impl SubtitleFileFacts for $type {
+            fn id(&self) -> &str {
+                &self.id
+            }
+
+            fn episode_id(&self) -> Option<&str> {
+                self.episode_id.as_deref()
+            }
+
+            fn file_path(&self) -> &str {
+                &self.file_path
+            }
+
+            fn size_bytes(&self) -> i64 {
+                self.size_bytes
+            }
+
+            fn container_format(&self) -> Option<&str> {
+                self.container_format.as_deref()
+            }
+
+            fn audio_languages(&self) -> &[String] {
+                &self.audio_languages
+            }
+
+            fn subtitle_languages(&self) -> &[String] {
+                &self.subtitle_languages
+            }
+
+            fn subtitle_streams(&self) -> &[crate::SubtitleStreamDetail] {
+                &self.subtitle_streams
+            }
+        }
+    };
+}
+
+subtitle_file_facts!(crate::TitleMediaFile);
+subtitle_file_facts!(crate::MediaFileSubtitleFacts);
+
+pub(crate) fn embedded_subtitle_streams<F: SubtitleFileFacts + ?Sized>(
+    media_file: &F,
 ) -> Vec<crate::SubtitleStreamDetail> {
-    if !media_file.subtitle_streams.is_empty() {
-        return media_file.subtitle_streams.clone();
+    if !media_file.subtitle_streams().is_empty() {
+        return media_file.subtitle_streams().to_vec();
     }
 
     media_file
-        .subtitle_languages
+        .subtitle_languages()
         .iter()
         .map(|language| crate::SubtitleStreamDetail {
             codec: None,
@@ -4222,6 +4277,8 @@ mod tests {
 
     fn sample_title(facet: MediaFacet, year: Option<i32>) -> Title {
         Title {
+            options: Default::default(),
+            anime_facts: Default::default(),
             id: "title-1".into(),
             name: "Canonical Title".into(),
             library_id: scryer_domain::default_library_id_for_facet(&facet),
@@ -4402,10 +4459,7 @@ mod tests {
         assert_eq!(subtitle_community_entry(&title, &alternate, 1, 13), None);
 
         let mut official = sample_title(MediaFacet::Anime, None);
-        official.tags.push(format!(
-            "{}official",
-            scryer_domain::RELEASE_NUMBERING_TAG_PREFIX
-        ));
+        official.options.release_numbering = Some(scryer_domain::ReleaseNumbering::Official);
         let community = split_cour_bridge(NumberingBridgeSource::AnimeCommunity);
         assert_eq!(subtitle_community_entry(&official, &community, 1, 13), None);
     }

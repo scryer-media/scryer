@@ -130,20 +130,18 @@ pub struct TitleOptionsPatch {
     pub search_aliases: Option<Option<Vec<String>>>,
     pub quality_profile_id: Option<Option<String>>,
     pub root_folder_id: Option<Option<String>>,
-    pub monitor_type: Option<Option<String>>,
+    pub monitor_type: Option<Option<scryer_domain::MonitorType>>,
     pub use_season_folders: Option<Option<bool>>,
     pub monitor_specials: Option<Option<bool>>,
     pub inter_season_movies: Option<Option<bool>>,
-    pub filler_policy: Option<Option<String>>,
-    pub recap_policy: Option<Option<String>>,
-    /// Which episode numbering this title's releases are read in
-    /// (`auto`/`official`/`alternate`/`dvd`). `Some(None)` clears it back to
-    /// the `auto` default.
-    pub release_numbering: Option<Option<String>>,
-    /// How this title's episodes are laid out in the library
-    /// (`official`/`community`). `Some(None)` clears it back to the
-    /// `official` default.
-    pub library_numbering: Option<Option<String>>,
+    pub filler_policy: Option<Option<scryer_domain::FillerPolicy>>,
+    pub recap_policy: Option<Option<scryer_domain::RecapPolicy>>,
+    /// Which episode numbering this title's releases are read in.
+    /// `Some(None)` clears it back to the `auto` default.
+    pub release_numbering: Option<Option<scryer_domain::ReleaseNumbering>>,
+    /// How this title's episodes are laid out in the library. `Some(None)`
+    /// clears it back to the `official` default.
+    pub library_numbering: Option<Option<scryer_domain::LibraryNumbering>>,
     /// Explicit season/series-movie picks for the `advanced` monitor type.
     /// `Some(None)` clears the stored selection.
     pub monitor_selection: Option<Option<MonitorSelection>>,
@@ -161,6 +159,52 @@ pub struct TitleOptionsPatch {
 }
 
 impl TitleOptionsPatch {
+    /// Apply the patch's title settings to `options`. Choosing the official
+    /// library numbering clears the title's own value, as its default.
+    pub fn apply_to(&self, options: &mut scryer_domain::TitleOptions) {
+        if let Some(value) = &self.quality_profile_id {
+            options.quality_profile_id = value
+                .as_deref()
+                .map(str::trim)
+                .filter(|value| {
+                    !value.is_empty()
+                        && *value != scryer_domain::title_options::QUALITY_PROFILE_INHERIT_VALUE
+                })
+                .map(str::to_owned);
+        }
+        if let Some(value) = &self.search_languages {
+            options.search_languages = value.clone();
+        }
+        if let Some(value) = &self.search_aliases {
+            options.search_aliases = value.clone().unwrap_or_default();
+        }
+        if let Some(value) = self.monitor_type {
+            options.monitor_type = value;
+        }
+        if let Some(value) = self.filler_policy {
+            options.filler_policy = value;
+        }
+        if let Some(value) = self.recap_policy {
+            options.recap_policy = value;
+        }
+        if let Some(value) = self.release_numbering {
+            options.release_numbering = value;
+        }
+        if let Some(value) = self.library_numbering {
+            options.library_numbering =
+                value.filter(|numbering| *numbering != scryer_domain::LibraryNumbering::Official);
+        }
+        if let Some(value) = self.use_season_folders {
+            options.use_season_folders = value;
+        }
+        if let Some(value) = self.monitor_specials {
+            options.monitor_specials = value;
+        }
+        if let Some(value) = self.inter_season_movies {
+            options.inter_season_movies = value;
+        }
+    }
+
     /// Whether the patch sets either audio language override.
     pub fn carries_audio_language_overrides(&self) -> bool {
         self.required_audio_languages.is_some() || self.preferred_audio_languages.is_some()
@@ -2160,9 +2204,8 @@ pub trait TitleRepository: Send + Sync {
     }
     async fn list(&self, facet: Option<MediaFacet>, query: Option<String>)
     -> AppResult<Vec<Title>>;
-    /// Counts titles whose quality-profile structured tag resolves to the
-    /// supplied profile ID. The profile portion follows resolver semantics:
-    /// it is trimmed after the structured prefix is removed.
+    /// Counts titles whose own quality profile is the supplied profile ID,
+    /// compared without case after trimming.
     async fn count_by_quality_profile_id(&self, profile_id: &str) -> AppResult<u64> {
         let profile_id = profile_id.trim();
         if profile_id.is_empty() {
@@ -2173,10 +2216,11 @@ pub trait TitleRepository: Send + Sync {
             .await?
             .into_iter()
             .filter(|title| {
-                title.tags.iter().any(|tag| {
-                    tag.strip_prefix("scryer:quality-profile:")
-                        .is_some_and(|value| value.trim().eq_ignore_ascii_case(profile_id))
-                })
+                title
+                    .options
+                    .quality_profile_id
+                    .as_deref()
+                    .is_some_and(|value| value.trim().eq_ignore_ascii_case(profile_id))
             })
             .count() as u64)
     }
@@ -2221,9 +2265,9 @@ pub trait TitleRepository: Send + Sync {
         Err(title_tag_registry_unsupported())
     }
 
-    /// Rename and/or re-describe a registry row, rewriting every `titles.tags`
-    /// and `series_movie_links.tags` bag that carries the old label in the
-    /// *same* transaction, and return the row plus what was rewritten.
+    /// Rename and/or re-describe a registry row and return it with how many
+    /// titles and series movies carry it. Memberships point at the row, so a
+    /// rename reaches every holder without rewriting them.
     ///
     /// `label` of `None` leaves the label alone; `description` of `None` leaves
     /// the description alone, `Some(None)` clears it.
@@ -3440,7 +3484,7 @@ pub trait TitleRepository: Send + Sync {
         id: &str,
         name: Option<String>,
         facet: Option<MediaFacet>,
-        tags: Option<Vec<String>>,
+        settings: Option<scryer_domain::TitleSettings>,
         root_folder_id: Option<String>,
     ) -> AppResult<Title>;
     /// [`Self::update_metadata`] for the Library numbering switch, which
@@ -3451,10 +3495,10 @@ pub trait TitleRepository: Send + Sync {
         id: &str,
         name: Option<String>,
         facet: Option<MediaFacet>,
-        tags: Option<Vec<String>>,
+        settings: Option<scryer_domain::TitleSettings>,
         root_folder_id: Option<String>,
     ) -> AppResult<Title> {
-        self.update_metadata(id, name, facet, tags, root_folder_id)
+        self.update_metadata(id, name, facet, settings, root_folder_id)
             .await
     }
     async fn update_title_hydrated_metadata(
@@ -3466,7 +3510,6 @@ pub trait TitleRepository: Send + Sync {
         &self,
         id: &str,
         external_ids: Vec<ExternalId>,
-        tags: Vec<String>,
     ) -> AppResult<Title>;
     async fn delete(&self, id: &str) -> AppResult<()>;
     /// Delete these titles, with the rows a title delete removes once the
@@ -11674,6 +11717,88 @@ pub trait MediaFileRepository: Send + Sync {
         Ok(files)
     }
 
+    /// [`Self::list_media_files_for_title`] as summaries: the same rows in the
+    /// same order, with nothing read from the stored analysis, attempt or
+    /// source. SQL stores select only the summary's columns; the default
+    /// supports in-memory repositories.
+    async fn list_media_file_summaries_for_title(
+        &self,
+        title_id: &str,
+    ) -> AppResult<Vec<MediaFileSummary>> {
+        Ok(self
+            .list_media_files_for_title(title_id)
+            .await?
+            .into_iter()
+            .map(MediaFileSummary::from)
+            .collect())
+    }
+
+    /// [`Self::list_media_files_for_titles`] as summaries: the same rows in
+    /// the same order.
+    async fn list_media_file_summaries_for_titles(
+        &self,
+        title_ids: &[String],
+    ) -> AppResult<Vec<MediaFileSummary>> {
+        Ok(self
+            .list_media_files_for_titles(title_ids)
+            .await?
+            .into_iter()
+            .map(MediaFileSummary::from)
+            .collect())
+    }
+
+    /// [`Self::list_media_files_for_titles`] as the subtitle facts of each
+    /// row: the same rows in the same order. SQL stores read the analysis's
+    /// subtitle and audio fields without decoding the rest of it.
+    async fn list_media_file_subtitle_facts_for_titles(
+        &self,
+        title_ids: &[String],
+    ) -> AppResult<Vec<MediaFileSubtitleFacts>> {
+        Ok(self
+            .list_media_files_for_titles(title_ids)
+            .await?
+            .into_iter()
+            .map(MediaFileSubtitleFacts::from)
+            .collect())
+    }
+
+    /// [`Self::list_live_media_files_for_episode_ids`] as summaries: the same
+    /// rows in the same order.
+    async fn list_live_media_file_summaries_for_episode_ids(
+        &self,
+        title_id: &str,
+        episode_ids: &[String],
+    ) -> AppResult<Vec<EpisodeScopedMediaFileSummary>> {
+        Ok(self
+            .list_live_media_files_for_episode_ids(title_id, episode_ids)
+            .await?
+            .into_iter()
+            .map(EpisodeScopedMediaFileSummary::from)
+            .collect())
+    }
+
+    /// [`Self::list_live_media_files_for_titles_episode_ids`] as summaries:
+    /// the same titles and rows in the same order.
+    async fn list_live_media_file_summaries_for_titles_episode_ids(
+        &self,
+        requests: &[(String, Vec<String>)],
+    ) -> AppResult<Vec<(String, Vec<EpisodeScopedMediaFileSummary>)>> {
+        Ok(self
+            .list_live_media_files_for_titles_episode_ids(requests)
+            .await?
+            .into_iter()
+            .map(|(title_id, files)| {
+                (
+                    title_id,
+                    files
+                        .into_iter()
+                        .map(EpisodeScopedMediaFileSummary::from)
+                        .collect(),
+                )
+            })
+            .collect())
+    }
+
     async fn list_live_media_files_for_episode_ids(
         &self,
         title_id: &str,
@@ -11732,6 +11857,21 @@ pub trait MediaFileRepository: Send + Sync {
                 Some(link_id) => file.series_movie_link_ids.iter().any(|id| id == link_id),
                 None => file.series_movie_link_ids.is_empty(),
             })
+            .collect())
+    }
+
+    /// [`Self::list_film_files_for_title`] as summaries: the same rows in the
+    /// same order.
+    async fn list_film_file_summaries_for_title(
+        &self,
+        title_id: &str,
+        series_movie_link_id: Option<&str>,
+    ) -> AppResult<Vec<MediaFileSummary>> {
+        Ok(self
+            .list_film_files_for_title(title_id, series_movie_link_id)
+            .await?
+            .into_iter()
+            .map(MediaFileSummary::from)
             .collect())
     }
 
@@ -12228,6 +12368,30 @@ pub trait MediaFileRepository: Send + Sync {
         Ok(files)
     }
 
+    /// [`Self::get_media_file_by_id`] as a summary: the same row.
+    async fn get_media_file_summary_by_id(
+        &self,
+        file_id: &str,
+    ) -> AppResult<Option<MediaFileSummary>> {
+        Ok(self
+            .get_media_file_by_id(file_id)
+            .await?
+            .map(MediaFileSummary::from))
+    }
+
+    /// [`Self::list_media_files_by_ids`] as summaries: the same rows.
+    async fn list_media_file_summaries_by_ids(
+        &self,
+        file_ids: &[String],
+    ) -> AppResult<Vec<MediaFileSummary>> {
+        Ok(self
+            .list_media_files_by_ids(file_ids)
+            .await?
+            .into_iter()
+            .map(MediaFileSummary::from)
+            .collect())
+    }
+
     /// `(file id, title id)` for each of `file_ids` that has a row, the
     /// owner `get_media_file_by_id` reports. Order is not guaranteed. SQL
     /// stores read only the two columns; the default reads each row.
@@ -12295,6 +12459,31 @@ pub trait MediaFileRepository: Send + Sync {
             }
         }
         Ok(media_files)
+    }
+
+    /// [`Self::get_media_file_by_path`] as a summary: the same row.
+    async fn get_media_file_summary_by_path(
+        &self,
+        file_path: &str,
+    ) -> AppResult<Option<MediaFileSummary>> {
+        Ok(self
+            .get_media_file_by_path(file_path)
+            .await?
+            .map(MediaFileSummary::from))
+    }
+
+    /// [`Self::list_media_files_by_paths`] as summaries: the same pairs in
+    /// the same order.
+    async fn list_media_file_summaries_by_paths(
+        &self,
+        file_paths: &[String],
+    ) -> AppResult<Vec<(String, MediaFileSummary)>> {
+        Ok(self
+            .list_media_files_by_paths(file_paths)
+            .await?
+            .into_iter()
+            .map(|(path, file)| (path, MediaFileSummary::from(file)))
+            .collect())
     }
 
     async fn delete_media_file(&self, file_id: &str) -> AppResult<()>;

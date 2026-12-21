@@ -18,6 +18,7 @@ use serde::Serialize;
 use super::image_input::{
     ImageSubtitleCodec, ImageSubtitleSource, idx_streams_blocking, stage_image_input_blocking,
 };
+use super::orchestration::SubtitleFileFacts;
 use crate::disk::{Access, Disk, Replace};
 use crate::error_reasons::subtitles as reasons;
 use crate::stored_paths::{path_to_stored_string, stored_path_to_path_buf};
@@ -119,13 +120,13 @@ fn is_plain_name(name: &str) -> bool {
         && Path::new(name).file_name().is_some_and(|file| file == name)
 }
 
-fn is_matroska(media_file: &TitleMediaFile) -> bool {
-    match media_file.container_format.as_deref() {
+fn is_matroska<F: SubtitleFileFacts + ?Sized>(media_file: &F) -> bool {
+    match media_file.container_format() {
         Some(format) => {
             let format = format.to_ascii_lowercase();
             format.contains("matroska") || format == "webm" || format == "mkv"
         }
-        None => Path::new(&media_file.file_path)
+        None => Path::new(media_file.file_path())
             .extension()
             .and_then(|extension| extension.to_str())
             .is_some_and(|extension| {
@@ -139,15 +140,15 @@ fn is_matroska(media_file: &TitleMediaFile) -> bool {
 /// codec. Loose `.sup` files and `.idx` pairs are never chosen here: the
 /// first are not recorded, and a recorded pair already counts as its
 /// language.
-pub(crate) fn ocr_source_for(
-    media_file: &TitleMediaFile,
+pub(crate) fn ocr_source_for<F: SubtitleFileFacts + ?Sized>(
+    media_file: &F,
     wanted: &crate::subtitles::wanted::SubtitleLanguagePref,
 ) -> Option<(usize, ImageSubtitleCodec)> {
     if !is_matroska(media_file) {
         return None;
     }
     media_file
-        .subtitle_streams
+        .subtitle_streams()
         .iter()
         .enumerate()
         .find_map(|(ordinal, stream)| {

@@ -12,8 +12,8 @@ use crate::mappers::{
 };
 use crate::types::*;
 use crate::utils::{
-    ResolvedTitleOptionsInput, map_add_input, merge_title_option_tags, normalize_title_tags,
-    parse_download_source_kind,
+    ResolvedTitleOptionsInput, map_add_input, parse_download_source_kind,
+    parse_submitted_title_tags,
 };
 
 #[derive(Default)]
@@ -136,7 +136,7 @@ fn resolved_title_options(
     let release_numbering = match release_numbering {
         MaybeUndefined::Undefined => None,
         MaybeUndefined::Null => Some(None),
-        MaybeUndefined::Value(value) => Some(Some(value.as_app_str().to_string())),
+        MaybeUndefined::Value(value) => Some(Some(value.into_domain())),
     };
     if *facet == MediaFacet::Movie && release_numbering.is_some() {
         return Err(validation_error(
@@ -149,7 +149,7 @@ fn resolved_title_options(
     let library_numbering = match library_numbering {
         MaybeUndefined::Undefined => None,
         MaybeUndefined::Null => Some(None),
-        MaybeUndefined::Value(value) => Some(Some(value.as_app_str().to_string())),
+        MaybeUndefined::Value(value) => Some(Some(value.into_domain())),
     };
     if *facet == MediaFacet::Movie && library_numbering.is_some() {
         return Err(validation_error(
@@ -172,10 +172,10 @@ fn resolved_title_options(
     // ADVANCED is meaningless without picks, and picks are meaningless without
     // ADVANCED, so the pair has to agree whenever either half is supplied.
     let requested_monitor_type = match &monitor_type {
-        MaybeUndefined::Value(value) => Some(value.as_tag_value()),
+        MaybeUndefined::Value(value) => Some(value.into_domain()),
         _ => None,
     };
-    if requested_monitor_type == Some("advanced") {
+    if requested_monitor_type == Some(scryer_domain::MonitorType::Advanced) {
         let has_selection = monitor_selection
             .as_ref()
             .and_then(|value| value.as_ref())
@@ -211,7 +211,7 @@ fn resolved_title_options(
         monitor_type: match monitor_type {
             MaybeUndefined::Undefined => None,
             MaybeUndefined::Null => Some(None),
-            MaybeUndefined::Value(value) => Some(Some(value.as_tag_value().to_string())),
+            MaybeUndefined::Value(value) => Some(Some(value.into_domain())),
         },
         use_season_folders,
         metadata_language: match metadata_language {
@@ -239,16 +239,10 @@ fn resolved_title_options(
             MaybeUndefined::Null => Some(None),
             MaybeUndefined::Value(value) => Some(Some(value)),
         },
-        filler_policy: match filler_policy {
-            MaybeUndefined::Undefined => None,
-            MaybeUndefined::Null => Some(None),
-            MaybeUndefined::Value(value) => Some(Some(value.as_app_str().to_string())),
-        },
-        recap_policy: match recap_policy {
-            MaybeUndefined::Undefined => None,
-            MaybeUndefined::Null => Some(None),
-            MaybeUndefined::Value(value) => Some(Some(value.as_app_str().to_string())),
-        },
+        filler_policy: maybe_undefined_patch(filler_policy)
+            .map(|value| value.map(FillerPolicyValue::into_domain)),
+        recap_policy: maybe_undefined_patch(recap_policy)
+            .map(|value| value.map(RecapPolicyValue::into_domain)),
         release_numbering,
         library_numbering,
         monitor_selection,
@@ -597,13 +591,17 @@ impl TitleMutations {
         } = input;
         let title_id = title_id.to_string();
         let facet = facet.map(MediaFacetValue::into_domain);
-        let mut tags = tags.map(normalize_title_tags).transpose()?;
+        // A `tags` bag replaces the labels and every setting it can carry.
+        let mut settings = tags
+            .as_deref()
+            .map(parse_submitted_title_tags)
+            .transpose()?;
         let mut root_folder_id = None;
         let mut metadata_language_override = None;
         let mut monitor_selection_update = None;
         let mut min_availability_override = None;
         let mut audio_languages_update = TitleOptionsPatch::default();
-        // The tags before the edit and whether it supplied an advanced
+        // The monitor type before the edit and whether it supplied an advanced
         // selection, kept when the edit names a monitor type or selection.
         let mut monitor_policy_edit = None;
 
@@ -618,9 +616,9 @@ impl TitleMutations {
                         format!("title {title_id}"),
                     ))
                 })?;
-            let base_tags = match tags.take() {
-                Some(tags) => tags,
-                None => title.tags.clone(),
+            let mut base = match settings.take() {
+                Some(settings) => settings,
+                None => title.settings(),
             };
             let target_facet = facet.as_ref().unwrap_or(&title.facet);
             let resolved_options =
@@ -630,7 +628,7 @@ impl TitleMutations {
             min_availability_override = resolved_options.min_availability.clone();
             let selection_supplied = matches!(resolved_options.monitor_selection, Some(Some(_)));
             if resolved_options.monitor_type.is_some() || selection_supplied {
-                monitor_policy_edit = Some((title.tags.clone(), selection_supplied));
+                monitor_policy_edit = Some((title.options.monitor_type, selection_supplied));
             }
             // Applied after the tags land: whether the selection is kept or
             // cleared is decided by the monitor type the update just stored.
@@ -640,7 +638,10 @@ impl TitleMutations {
                 preferred_audio_languages: resolved_options.preferred_audio_languages.clone(),
                 ..TitleOptionsPatch::default()
             };
-            tags = Some(merge_title_option_tags(base_tags, resolved_options));
+            resolved_options
+                .to_application_patch()
+                .apply_to(&mut base.options);
+            settings = Some(base);
         }
 
         let mut title = app
@@ -649,7 +650,7 @@ impl TitleMutations {
                 &title_id,
                 name,
                 facet,
-                tags,
+                settings,
                 root_folder_id,
             )
             .await
@@ -659,12 +660,12 @@ impl TitleMutations {
                 .await
                 .map_err(to_gql_error)?;
         }
-        if let Some((previous_tags, selection_supplied)) = monitor_policy_edit {
+        if let Some((previous_monitor_type, selection_supplied)) = monitor_policy_edit {
             title = app
                 .apply_title_monitor_type_change(
                     &actor,
                     &title.id,
-                    &previous_tags,
+                    previous_monitor_type,
                     selection_supplied,
                 )
                 .await

@@ -3058,6 +3058,13 @@ mod tests {
                      'succeeded', '{\"added\":1}')",
             "INSERT INTO discovery_presentation_selection (scope_key, language, revision)
              VALUES ('fixture-scope', 'sv', 7)",
+            "INSERT INTO media_files (id, title_id, file_path, size_bytes, scan_status, created_at,
+                                      analysis_attempt_revision, analysis_attempted_at,
+                                      analysis_attempt_status)
+             SELECT 'backup-media-file', id, '/synthetic/backup/Fixture.mkv', 100, 'scanned',
+                    '2026-01-01', 4, '2026-01-02', 'malformed' FROM titles LIMIT 1",
+            "INSERT INTO media_file_analysis_attempts (media_file_id, analysis)
+             VALUES ('backup-media-file', x'28B52FFD00')",
         ] {
             sqlx::query(sqlx::AssertSqlSafe(statement))
                 .execute(pool)
@@ -3096,6 +3103,8 @@ mod tests {
               WHERE exclusion_id = 'backup-exclusion'", "tmdb:12345"),
             ("SELECT policy FROM user_list_policies", "approval"),
             ("SELECT counts_json FROM list_sync_runs WHERE id = 'backup-sync'", "{\"added\":1}"),
+            ("SELECT hex(analysis) FROM media_file_analysis_attempts
+              WHERE media_file_id = 'backup-media-file'", "28B52FFD00"),
         ] {
             let actual: String = sqlx::query_scalar(sqlx::AssertSqlSafe(query))
                 .fetch_one(pool)
@@ -3608,7 +3617,12 @@ mod tests {
         assert!(emby.bool("connect_enabled")?);
 
         let release_decisions = WantedStore::new(datastore.clone())
-            .list_release_decisions_for_title("backup-lattice-title", 10, 0, scryer_application::ExplanationRead::Read)
+            .list_release_decisions_for_title(
+                "backup-lattice-title",
+                10,
+                0,
+                scryer_application::ExplanationRead::Read,
+            )
             .await?;
         assert_eq!(release_decisions.len(), 1);
         let explanation = release_decisions[0]
@@ -4008,6 +4022,8 @@ mod tests {
 
     fn backup_matrix_title() -> Title {
         Title {
+            options: Default::default(),
+            anime_facts: Default::default(),
             id: "backup-lattice-title".to_string(),
             library_id: "movie_default_library".to_string(),
             name: "Backup Lattice Movie".to_string(),

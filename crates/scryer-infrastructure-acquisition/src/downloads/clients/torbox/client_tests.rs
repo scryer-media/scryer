@@ -335,6 +335,8 @@ fn settings_in(dir: &Path, cached_only: bool) -> TorboxSettings {
 fn title() -> Title {
     let facet = MediaFacet::Series;
     Title {
+        options: Default::default(),
+        anime_facts: Default::default(),
         id: "title-synthetic".to_string(),
         name: "Synthetic Show".to_string(),
         library_id: scryer_domain::default_library_id_for_facet(&facet),

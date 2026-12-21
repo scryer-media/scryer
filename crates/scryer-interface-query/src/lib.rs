@@ -803,6 +803,15 @@ impl TitlePayloadSelection {
                     "inheritsUseSeasonFolders",
                     "effectiveFillerPolicy",
                     "effectiveRecapPolicy",
+                    "labels",
+                    "searchLanguages",
+                    "searchAliases",
+                    "libraryNumbering",
+                    "communityLayoutAvailable",
+                    "libraryLayoutApplied",
+                    "malScore",
+                    "animeMediaType",
+                    "animeStatus",
                 ]
                 .into_iter()
                 .any(title_field_exists),
@@ -2156,9 +2165,7 @@ impl CatalogQueries {
                 "libraryNumbering is only valid for series and anime titles",
             )));
         }
-        let numbering = scryer_domain::LibraryNumbering::from_str_or_default(
-            input.library_numbering.as_app_str(),
-        );
+        let numbering = input.library_numbering.into_domain();
         let mut plan = app
             .preview_library_numbering_switch(&actor, input.title_id.as_str(), facet, numbering)
             .await

@@ -60,11 +60,15 @@ export type InlineTitleSettingsTitle = {
   facet: string;
   minAvailability?: string | null;
   movieAvailability?: MovieAvailabilityRecord | null;
-  /**
-   * The title's raw tag bag: user labels plus reserved `scryer:` settings
-   * entries. The picker shows only the user half and patches it by difference.
-   */
+  /** The title's labels. The picker patches them by difference. */
   tags?: string[] | null;
+  /**
+   * Languages the title's searches use instead of its library's; null
+   * inherits, an empty list searches in none.
+   */
+  searchLanguages?: string[] | null;
+  /** Extra names the title is searched and matched by. */
+  searchAliases?: string[] | null;
   metadataLanguage?: string | null;
   metadataLanguageOverride?: string | null;
   effectiveMetadataLanguage?: string | null;
@@ -234,17 +238,9 @@ export function TitleOptionsSettingsGrid({
         ? "enabled"
         : "disabled";
   const effectiveUseSeasonFolders = title.effectiveUseSeasonFolders ?? true;
-  const searchLanguages = (title.tags ?? [])
-    .filter((tag) => tag.startsWith("scryer:search-languages:"))
-    .map((tag) => tag.slice("scryer:search-languages:".length))
-    .filter(Boolean);
-  const inheritsSearchLanguages = !(title.tags ?? []).some((tag) =>
-    tag.startsWith("scryer:search-languages:"),
-  );
-  const searchAliases = (title.tags ?? [])
-    .filter((tag) => tag.startsWith("scryer:search-aliases:"))
-    .map((tag) => tag.slice("scryer:search-aliases:".length))
-    .filter(Boolean);
+  const searchLanguages = title.searchLanguages ?? [];
+  const inheritsSearchLanguages = title.searchLanguages == null;
+  const searchAliases = title.searchAliases ?? [];
   const currentMetadataLanguage =
     title.metadataLanguageOverride?.trim() || INHERIT_VALUE;
   const effectiveMetadataLanguage =

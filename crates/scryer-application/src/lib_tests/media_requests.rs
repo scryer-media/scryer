@@ -584,14 +584,9 @@ async fn series_request_without_monitor_type_gets_default_monitoring() {
         .find(|title| title.id == outcome.title_id)
         .expect("approved title should be stored");
     assert!(title.monitored);
-    let monitor_tags = title
-        .tags
-        .iter()
-        .filter(|tag| tag.starts_with("scryer:monitor-type:"))
-        .collect::<Vec<_>>();
     assert_eq!(
-        monitor_tags,
-        vec!["scryer:monitor-type:missingandfutureepisodes"],
+        title.options.monitor_type,
+        Some(scryer_domain::MonitorType::MissingAndFutureEpisodes),
         "an absent monitor type takes the library's default monitoring"
     );
 }
@@ -2029,7 +2024,7 @@ async fn approve_media_request_creates_title_and_resolves_overlapping_pending_re
     );
     assert!(
         title
-            .tags
+            .legacy_tag_bag()
             .iter()
             .any(|tag| tag == "scryer:quality-profile:1080p")
     );
@@ -2105,7 +2100,7 @@ async fn approve_media_request_accepts_legacy_case_profile_id_and_persists_canon
         .expect("approved title should exist");
     assert!(
         title
-            .tags
+            .legacy_tag_bag()
             .iter()
             .any(|tag| tag == "scryer:quality-profile:wizard-SERIES")
     );
@@ -2153,7 +2148,7 @@ async fn approve_series_media_request_applies_requested_monitor_type() {
     assert!(title.monitored);
     assert!(
         title
-            .tags
+            .legacy_tag_bag()
             .iter()
             .any(|tag| tag == "scryer:monitor-type:missingandfutureepisodes")
     );
@@ -2196,7 +2191,7 @@ async fn approve_series_media_request_can_override_requested_monitor_type() {
     assert!(!title.monitored);
     assert!(
         title
-            .tags
+            .legacy_tag_bag()
             .iter()
             .any(|tag| tag == "scryer:monitor-type:none")
     );
@@ -2740,7 +2735,7 @@ async fn approve_advanced_series_request_applies_the_selection_to_the_created_ti
         .expect("approved title should exist");
     assert!(
         title
-            .tags
+            .legacy_tag_bag()
             .iter()
             .any(|tag| tag == "scryer:monitor-type:advanced")
     );

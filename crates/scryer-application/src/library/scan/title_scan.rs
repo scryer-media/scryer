@@ -923,7 +923,7 @@ pub(crate) async fn movie_role_scoring_context(
 ) -> crate::quality::canonical_context::ResolvedScoringContext {
     let category = crate::post_download_gate::facet_to_category_hint(&title.facet);
     let profile_lookup = crate::catalog::release_search::QualityProfileLookup {
-        title_tags: &title.tags,
+        title_quality_profile_id: title.options.quality_profile_id.as_deref(),
         library_id: Some(title.library_id.as_str()),
         imdb_id: title_external_id(title, "imdb"),
         tvdb_id: title_external_id(title, "tvdb"),
@@ -2585,7 +2585,7 @@ async fn finalize_failed_title_scan_analysis(
         Ok(outcome.file_id)
     } else {
         files
-            .get_media_file_by_path(&file_path)
+            .get_media_file_summary_by_path(&file_path)
             .await
             .map(|file| file.map(|file| file.id))
     };
@@ -2919,7 +2919,7 @@ impl AppUseCase {
             .services
             .library
             .media_files
-            .list_media_files_for_title(&title.id)
+            .list_media_file_summaries_for_title(&title.id)
             .await?
             .into_iter()
             .map(|file| file.file_path)
@@ -4084,7 +4084,7 @@ impl AppUseCase {
                 // folder, so that is the folder the scan expects it in.
                 let layout_targets = target_episodes.iter().collect::<Vec<_>>();
                 let configured_folder_name = match scryer_domain::layout_placement(
-                    scryer_domain::LibraryNumbering::from_title_tags(&title.tags),
+                    title.options.effective_library_numbering(),
                     &layout_targets,
                 ) {
                     Some(placement) => Some(crate::render_episode_folder_name(
@@ -4434,7 +4434,7 @@ impl AppUseCase {
                 if mode != LibraryScanTitleWalkMode::FolderReconciliation
                     && matches!(title.facet, MediaFacet::Series | MediaFacet::Anime)
                     && let Some(use_season_folders) = layout_summary.inferred_use_season_folders()
-                    && crate::import_workflow::season_folder_tag_override(&title).is_none()
+                    && crate::import_workflow::season_folder_override(&title).is_none()
                     // A scan must not turn a layout observed under a previous
                     // policy into a title override that defeats an explicit
                     // library setting.
@@ -4444,9 +4444,10 @@ impl AppUseCase {
                         .is_none()
                     && self.resolve_use_season_folders(&title).await? != use_season_folders
                 {
-                    let tags = merge_title_scan_option_tags(title.tags.clone(), use_season_folders);
+                    let mut settings = title.settings();
+                    settings.options.use_season_folders = Some(use_season_folders);
                     let db_started = Instant::now();
-                    self.apply_title_metadata_update(actor, &title.id, None, None, Some(tags))
+                    self.apply_title_metadata_update(actor, &title.id, None, None, Some(settings))
                         .await?;
                     db_elapsed = db_elapsed.saturating_add(db_started.elapsed());
                     title_updated_after_scan = true;
@@ -4664,6 +4665,8 @@ mod tests {
 
     fn numeric_series_title() -> Title {
         Title {
+            options: Default::default(),
+            anime_facts: Default::default(),
             id: "title-13".into(),
             name: "13".into(),
             facet: MediaFacet::Series,

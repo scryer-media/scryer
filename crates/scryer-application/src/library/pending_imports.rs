@@ -953,6 +953,7 @@ impl AppUseCase {
         request.facet = item.facet.clone();
         request.monitored = false;
         request.tags.clear();
+        request.options = scryer_domain::TitleOptions::default();
         request.root_folder_id = None;
         request.min_availability = None;
 
@@ -1137,7 +1138,7 @@ impl AppUseCase {
                 .services
                 .library
                 .media_files
-                .list_media_files_for_title(&title.id)
+                .list_media_file_summaries_for_title(&title.id)
                 .await?
                 .into_iter()
                 .map(|media_file| media_file.file_path)
@@ -1714,15 +1715,16 @@ impl AppUseCase {
         .await?;
         self.ensure_facet_enabled(&title.facet, "Choosing library numbering")
             .await?;
-        if scryer_domain::LibraryNumbering::from_title_tags(&title.tags) != numbering {
-            let tags = crate::library::rename::tags_with_library_numbering(&title.tags, numbering);
+        if title.options.effective_library_numbering() != numbering {
+            let settings =
+                crate::library::rename::settings_with_library_numbering(&title, numbering);
             let updated = self
                 .update_title_metadata_checked(
                     actor,
                     &title.id,
                     None,
                     None,
-                    Some(tags),
+                    Some(settings),
                     None,
                     false,
                     true,

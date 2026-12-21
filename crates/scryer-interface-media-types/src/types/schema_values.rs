@@ -587,6 +587,38 @@ impl MonitorTypeValue {
             _ => None,
         }
     }
+
+    pub fn from_domain(value: scryer_domain::MonitorType) -> Self {
+        use scryer_domain::MonitorType;
+        match value {
+            MonitorType::Monitored => Self::Monitored,
+            MonitorType::Unmonitored => Self::Unmonitored,
+            MonitorType::FutureEpisodes => Self::FutureEpisodes,
+            MonitorType::MissingAndFutureEpisodes => Self::MissingAndFutureEpisodes,
+            MonitorType::AllEpisodes => Self::AllEpisodes,
+            MonitorType::Advanced => Self::Advanced,
+            MonitorType::Pilot => Self::Pilot,
+            MonitorType::AllSeasonPilots => Self::AllSeasonPilots,
+            MonitorType::FirstSeason => Self::FirstSeason,
+            MonitorType::None => Self::NoneSelected,
+        }
+    }
+
+    pub fn into_domain(self) -> scryer_domain::MonitorType {
+        use scryer_domain::MonitorType;
+        match self {
+            Self::Monitored => MonitorType::Monitored,
+            Self::Unmonitored => MonitorType::Unmonitored,
+            Self::FutureEpisodes => MonitorType::FutureEpisodes,
+            Self::MissingAndFutureEpisodes => MonitorType::MissingAndFutureEpisodes,
+            Self::AllEpisodes => MonitorType::AllEpisodes,
+            Self::Advanced => MonitorType::Advanced,
+            Self::Pilot => MonitorType::Pilot,
+            Self::AllSeasonPilots => MonitorType::AllSeasonPilots,
+            Self::FirstSeason => MonitorType::FirstSeason,
+            Self::NoneSelected => MonitorType::None,
+        }
+    }
 }
 
 /// Source form used to acquire a release.
@@ -1526,6 +1558,20 @@ impl FillerPolicyValue {
             _ => None,
         }
     }
+
+    pub fn from_domain(value: scryer_domain::FillerPolicy) -> Self {
+        match value {
+            scryer_domain::FillerPolicy::DownloadAll => Self::DownloadAll,
+            scryer_domain::FillerPolicy::SkipFiller => Self::SkipFiller,
+        }
+    }
+
+    pub fn into_domain(self) -> scryer_domain::FillerPolicy {
+        match self {
+            Self::DownloadAll => scryer_domain::FillerPolicy::DownloadAll,
+            Self::SkipFiller => scryer_domain::FillerPolicy::SkipFiller,
+        }
+    }
 }
 
 /// Which episode numbering a title's releases are read in.
@@ -1563,6 +1609,24 @@ impl ReleaseNumberingValue {
             _ => None,
         }
     }
+
+    pub fn from_domain(value: scryer_domain::ReleaseNumbering) -> Self {
+        match value {
+            scryer_domain::ReleaseNumbering::Auto => Self::Auto,
+            scryer_domain::ReleaseNumbering::Official => Self::Official,
+            scryer_domain::ReleaseNumbering::Alternate => Self::Alternate,
+            scryer_domain::ReleaseNumbering::Dvd => Self::Dvd,
+        }
+    }
+
+    pub fn into_domain(self) -> scryer_domain::ReleaseNumbering {
+        match self {
+            Self::Auto => scryer_domain::ReleaseNumbering::Auto,
+            Self::Official => scryer_domain::ReleaseNumbering::Official,
+            Self::Alternate => scryer_domain::ReleaseNumbering::Alternate,
+            Self::Dvd => scryer_domain::ReleaseNumbering::Dvd,
+        }
+    }
 }
 
 /// How a title's episodes are laid out in the library.
@@ -1594,6 +1658,20 @@ impl LibraryNumberingValue {
             _ => None,
         }
     }
+
+    pub fn from_domain(value: scryer_domain::LibraryNumbering) -> Self {
+        match value {
+            scryer_domain::LibraryNumbering::Official => Self::Official,
+            scryer_domain::LibraryNumbering::Community => Self::Community,
+        }
+    }
+
+    pub fn into_domain(self) -> scryer_domain::LibraryNumbering {
+        match self {
+            Self::Official => scryer_domain::LibraryNumbering::Official,
+            Self::Community => scryer_domain::LibraryNumbering::Community,
+        }
+    }
 }
 
 /// Policy for recap episodes or scenes.
@@ -1619,6 +1697,20 @@ impl RecapPolicyValue {
             "download_all" => Some(Self::DownloadAll),
             "skip_recap" => Some(Self::SkipRecap),
             _ => None,
+        }
+    }
+
+    pub fn from_domain(value: scryer_domain::RecapPolicy) -> Self {
+        match value {
+            scryer_domain::RecapPolicy::DownloadAll => Self::DownloadAll,
+            scryer_domain::RecapPolicy::SkipRecap => Self::SkipRecap,
+        }
+    }
+
+    pub fn into_domain(self) -> scryer_domain::RecapPolicy {
+        match self {
+            Self::DownloadAll => scryer_domain::RecapPolicy::DownloadAll,
+            Self::SkipRecap => scryer_domain::RecapPolicy::SkipRecap,
         }
     }
 }

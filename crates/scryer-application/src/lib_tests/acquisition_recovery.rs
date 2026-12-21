@@ -7099,10 +7099,10 @@ async fn rss_priority_skips_alias_queries_without_discarding_obtained_candidates
     });
     let (app, mut title, _, _) =
         seed_recent_failed_season_pack_fixture_with_indexer(indexer.clone()).await;
-    title.tags.push(format!(
-        "{}Alternate Series",
-        scryer_domain::SEARCH_ALIASES_TAG_PREFIX
-    ));
+    title
+        .options
+        .search_aliases
+        .push("Alternate Series".to_string());
     let mut subject = app
         .resolve_release_search_subject_for_title(&title)
         .await
@@ -7178,10 +7178,10 @@ async fn rss_priority_skips_alias_queries_without_discarding_obtained_candidates
 #[tokio::test]
 async fn title_walk_shared_scoring_matches_isolated_scopes_and_linked_movie_inputs() {
     let (app, mut title, indexer) = seed_recent_failed_season_pack_fixture().await;
-    title.tags.push(format!(
-        "{}Alternate Series",
-        scryer_domain::SEARCH_ALIASES_TAG_PREFIX
-    ));
+    title
+        .options
+        .search_aliases
+        .push("Alternate Series".to_string());
     let reads = Arc::new(crate::acquisition::title_reads::TitleCatalogReads::new(
         &title.id,
     ));
@@ -7313,7 +7313,7 @@ async fn title_walk_preparation_refreshes_changed_profile_routing_and_blocklist(
     let app = app.with_test_overrides(|builder| builder.with_blocklist_repo(blocklist.clone()));
     let mut profile = app
         .resolve_quality_profile(crate::app_usecase_discovery::QualityProfileLookup {
-            title_tags: &title.tags,
+            title_quality_profile_id: title.options.quality_profile_id.as_deref(),
             library_id: Some(&title.library_id),
             imdb_id: None,
             tvdb_id: None,
@@ -7559,7 +7559,7 @@ async fn chunked_scoring_decides_every_release_as_scoring_it_alone_does() {
     let (app, title, _) = seed_recent_failed_season_pack_fixture().await;
     let profile = app
         .resolve_quality_profile(crate::app_usecase_discovery::QualityProfileLookup {
-            title_tags: &title.tags,
+            title_quality_profile_id: title.options.quality_profile_id.as_deref(),
             library_id: Some(&title.library_id),
             imdb_id: None,
             tvdb_id: None,
@@ -7674,7 +7674,7 @@ async fn a_capped_walk_search_scores_a_round_from_every_indexer() {
     let (app, title, _) = seed_recent_failed_season_pack_fixture().await;
     let profile = app
         .resolve_quality_profile(crate::app_usecase_discovery::QualityProfileLookup {
-            title_tags: &title.tags,
+            title_quality_profile_id: title.options.quality_profile_id.as_deref(),
             library_id: Some(&title.library_id),
             imdb_id: None,
             tvdb_id: None,
@@ -7754,7 +7754,7 @@ async fn scoring_without_a_torrent_client_tallies_dropped_torrents_per_indexer()
     let (app, title, _) = seed_recent_failed_season_pack_fixture().await;
     let profile = app
         .resolve_quality_profile(crate::app_usecase_discovery::QualityProfileLookup {
-            title_tags: &title.tags,
+            title_quality_profile_id: title.options.quality_profile_id.as_deref(),
             library_id: Some(&title.library_id),
             imdb_id: None,
             tvdb_id: None,
@@ -7870,7 +7870,7 @@ async fn scoring_reports_an_unavailable_client_plugin_instead_of_a_missing_clien
         .unwrap();
     let profile = app
         .resolve_quality_profile(crate::app_usecase_discovery::QualityProfileLookup {
-            title_tags: &title.tags,
+            title_quality_profile_id: title.options.quality_profile_id.as_deref(),
             library_id: Some(&title.library_id),
             imdb_id: None,
             tvdb_id: None,
@@ -7931,7 +7931,7 @@ async fn auto_scoring_counts_releases_set_aside_at_the_grab_limit_per_indexer() 
     let (app, title, _) = seed_recent_failed_season_pack_fixture().await;
     let profile = app
         .resolve_quality_profile(crate::app_usecase_discovery::QualityProfileLookup {
-            title_tags: &title.tags,
+            title_quality_profile_id: title.options.quality_profile_id.as_deref(),
             library_id: Some(&title.library_id),
             imdb_id: None,
             tvdb_id: None,
@@ -14987,7 +14987,9 @@ async fn add_and_queue_reuse_reconciles_quality_profile_before_submission() {
         name: "Reconciled Queued Movie".into(),
         facet: MediaFacet::Movie,
         monitored: true,
-        tags: vec!["scryer:quality-profile:4k".to_string()],
+        options: scryer_domain::TitleOptions::from_tag_bag(&[
+            "scryer:quality-profile:4k".to_string()
+        ]),
         external_ids: vec![ExternalId::new("tvdb".to_string(), "765432".to_string())],
         ..Default::default()
     };
@@ -15024,19 +15026,9 @@ async fn add_and_queue_reuse_reconciles_quality_profile_before_submission() {
 
     assert!(outcome.reused_existing_title);
     assert_eq!(outcome.title.id, existing.title.id);
-    assert!(
-        outcome
-            .title
-            .tags
-            .iter()
-            .any(|tag| tag == "scryer:quality-profile:1080p")
-    );
-    assert!(
-        !outcome
-            .title
-            .tags
-            .iter()
-            .any(|tag| tag == "scryer:quality-profile:4k")
+    assert_eq!(
+        outcome.title.options.quality_profile_id.as_deref(),
+        Some("1080p")
     );
     assert_eq!(download_submissions.store.lock().await.len(), 1);
     assert_eq!(
@@ -15085,7 +15077,9 @@ async fn rss_reused_add_clears_4k_override_and_blocks_2160p_via_library_1080p() 
         slug: Some("reused-profiled-horizon".into()),
         facet: MediaFacet::Movie,
         monitored: true,
-        tags: vec!["scryer:quality-profile:4k".to_string()],
+        options: scryer_domain::TitleOptions::from_tag_bag(&[
+            "scryer:quality-profile:4k".to_string()
+        ]),
         external_ids: vec![ExternalId::new("tvdb".to_string(), "975310".to_string())],
         year: Some(2024),
         content_status: Some("Released".into()),
@@ -15122,13 +15116,7 @@ async fn rss_reused_add_clears_4k_override_and_blocks_2160p_via_library_1080p() 
         .expect("reuse should clear the explicit profile override");
     assert!(reused.reused_existing_title);
     assert_eq!(reused.title.id, existing.title.id);
-    assert!(
-        !reused
-            .title
-            .tags
-            .iter()
-            .any(|tag| tag.starts_with("scryer:quality-profile:"))
-    );
+    assert_eq!(reused.title.options.quality_profile_id, None);
     wanted_items
         .remember_title_facet(&reused.title.id, MediaFacet::Movie)
         .await;

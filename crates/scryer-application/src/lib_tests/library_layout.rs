@@ -94,7 +94,8 @@ async fn layout_fixture_with_user(
                 name: "Fixture Saga".into(),
                 facet: MediaFacet::Anime,
                 monitored: true,
-                tags,
+                tags: scryer_domain::TitleSettings::from_tag_bag(&tags).labels,
+                options: scryer_domain::TitleSettings::from_tag_bag(&tags).options,
                 ..Default::default()
             },
         )
@@ -206,9 +207,9 @@ async fn a_hydration_planned_before_a_switch_to_official_writes_nothing() {
         .await;
     let writes_before = shows.layout_writes.load(Ordering::SeqCst);
 
-    let mut official_tags = title.tags.clone();
-    official_tags.retain(|tag| tag != COMMUNITY_TAG);
-    app.update_title_metadata(&user, &title.id, None, None, Some(official_tags))
+    let mut official = title.settings();
+    official.options.library_numbering = None;
+    app.update_title_metadata(&user, &title.id, None, None, Some(official))
         .await
         .expect("switch to official");
     // A hydration that read the title while it was still on Community.

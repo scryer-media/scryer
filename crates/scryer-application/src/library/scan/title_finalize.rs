@@ -207,7 +207,7 @@ async fn series_movie_episode_is_covered(
         .services
         .library
         .media_files
-        .list_live_media_files_for_episode_ids(title_id, &[episode_id.to_string()])
+        .list_live_media_file_summaries_for_episode_ids(title_id, &[episode_id.to_string()])
         .await
     {
         Ok(files) => files

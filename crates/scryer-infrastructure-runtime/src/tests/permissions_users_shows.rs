@@ -389,6 +389,8 @@ async fn sqlite_show_queries_roundtrip() {
     let shows = show_store(&services);
 
     let title = Title {
+        options: Default::default(),
+        anime_facts: Default::default(),
         id: "title-show-1".into(),
         name: "Sample Show".into(),
         facet: MediaFacet::Series,

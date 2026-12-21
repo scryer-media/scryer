@@ -288,6 +288,8 @@ async fn configure_default_library_root(
 async fn add_movie_title(ctx: &TestContext, id: &str, name: &str, media_root: &str) -> Title {
     let root_folder_id = configure_default_library_root(ctx, MediaFacet::Movie, media_root).await;
     let title = Title {
+        options: Default::default(),
+        anime_facts: Default::default(),
         id: id.to_string(),
         name: name.to_string(),
         facet: MediaFacet::Movie,
@@ -354,6 +356,8 @@ async fn add_series_title_with_runtime(
 ) -> Title {
     let root_folder_id = configure_default_library_root(ctx, MediaFacet::Series, media_root).await;
     let title = Title {
+        options: Default::default(),
+        anime_facts: Default::default(),
         id: id.to_string(),
         name: name.to_string(),
         facet: MediaFacet::Series,

@@ -528,23 +528,21 @@ impl AppUseCase {
             .map(|_| ())
     }
 
-    pub(crate) async fn canonicalize_title_quality_profile_tags(
+    /// Rewrite a title's quality profile override to the profile's stored id.
+    /// A blank or `__inherit__` override is no override.
+    pub(crate) async fn canonicalize_title_quality_profile_id(
         &self,
-        tags: &mut [String],
+        profile_id: &mut Option<String>,
     ) -> AppResult<()> {
-        for tag in tags {
-            let Some(profile_id) = tag
-                .strip_prefix("scryer:quality-profile:")
-                .map(str::trim)
-                .filter(|profile_id| {
-                    !profile_id.is_empty() && *profile_id != QUALITY_PROFILE_INHERIT_VALUE
-                })
-            else {
-                continue;
-            };
-            let canonical_id = self.canonical_quality_profile_id(profile_id).await?;
-            *tag = format!("scryer:quality-profile:{canonical_id}");
-        }
+        let Some(requested) = profile_id
+            .as_deref()
+            .map(str::trim)
+            .filter(|requested| !requested.is_empty() && *requested != QUALITY_PROFILE_INHERIT_VALUE)
+        else {
+            *profile_id = None;
+            return Ok(());
+        };
+        *profile_id = Some(self.canonical_quality_profile_id(requested).await?);
         Ok(())
     }
 

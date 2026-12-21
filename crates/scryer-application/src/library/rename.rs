@@ -208,25 +208,14 @@ pub struct LibraryNumberingSwitchResult {
     pub rename: Option<RenameApplyResult>,
 }
 
-/// `tags` carrying `numbering`. Official is the default and is stored as no
-/// tag, as the title options store it.
-pub(crate) fn tags_with_library_numbering(
-    tags: &[String],
+/// `title`'s labels and settings with `numbering` chosen.
+pub(crate) fn settings_with_library_numbering(
+    title: &Title,
     numbering: scryer_domain::LibraryNumbering,
-) -> Vec<String> {
-    let mut tags = tags
-        .iter()
-        .filter(|tag| !tag.starts_with(scryer_domain::LIBRARY_NUMBERING_TAG_PREFIX))
-        .cloned()
-        .collect::<Vec<_>>();
-    if numbering != scryer_domain::LibraryNumbering::Official {
-        tags.push(format!(
-            "{}{}",
-            scryer_domain::LIBRARY_NUMBERING_TAG_PREFIX,
-            numbering.as_str()
-        ));
-    }
-    tags
+) -> scryer_domain::TitleSettings {
+    let mut settings = title.settings();
+    settings.options.set_library_numbering(numbering);
+    settings
 }
 
 /// Whether a plan item keeps a numbering switch from going ahead: a file the
@@ -897,7 +886,7 @@ impl AppUseCase {
                     &title.id,
                     None,
                     None,
-                    Some(tags_with_library_numbering(&title.tags, numbering)),
+                    Some(settings_with_library_numbering(&title, numbering)),
                     None,
                     false,
                     false,
@@ -949,7 +938,7 @@ impl AppUseCase {
                 &previous.id,
                 None,
                 None,
-                Some(tags_with_library_numbering(&previous.tags, numbering)),
+                Some(settings_with_library_numbering(&previous, numbering)),
                 None,
                 true,
                 true,
@@ -1046,12 +1035,10 @@ impl AppUseCase {
             ));
         }
         let mut proposed_title = title.clone();
-        proposed_title.tags = tags_with_library_numbering(&title.tags, numbering);
+        proposed_title.options.set_library_numbering(numbering);
         // A switch drops the mark, so the plan is the one a title without it
         // gets.
-        proposed_title
-            .tags
-            .retain(|tag| tag != scryer_domain::LIBRARY_LAYOUT_APPLIED_TAG);
+        proposed_title.options.library_layout_applied = false;
         let layouts = self.proposed_library_layouts(&title, numbering).await?;
         let settings = self.read_rename_plan_settings(&facet).await?;
         let effective_languages = self
@@ -2552,7 +2539,7 @@ impl AppUseCase {
                 self.services
                     .library
                     .media_files
-                    .get_media_file_by_id(media_file_id)
+                    .get_media_file_summary_by_id(media_file_id)
                     .await?
                     .map(|file| file.title_id)
             } else if let Some(collection_id) = owner.collection_id.as_deref() {
@@ -2822,7 +2809,7 @@ impl AppUseCase {
             .services
             .library
             .media_files
-            .list_media_files_for_title(&title.id)
+            .list_media_file_summaries_for_title(&title.id)
             .await?
             .into_iter()
             .filter(|file| file.role.is_primary() && counted_files.insert(file.id.clone()))
@@ -3059,7 +3046,7 @@ impl AppUseCase {
                         .services
                         .library
                         .media_files
-                        .list_media_files_for_title(&title.id)
+                        .list_media_file_summaries_for_title(&title.id)
                         .await
                         .unwrap_or_default()
                     {
@@ -3121,7 +3108,7 @@ impl AppUseCase {
             self.services
                 .library
                 .media_files
-                .get_media_file_by_id(media_file_id)
+                .get_media_file_summary_by_id(media_file_id)
                 .await?
                 .map(|file| file.title_id)
         } else if let Some(collection_id) = item.collection_id.as_deref() {
@@ -3620,7 +3607,7 @@ impl AppUseCase {
             .services
             .library
             .media_files
-            .list_media_files_for_title(&title.id)
+            .list_media_file_summaries_for_title(&title.id)
             .await?;
         if !files.iter().any(|file| file.role.is_primary())
             || !files.iter().all(|file| inside(&file.file_path))
@@ -3814,10 +3801,10 @@ impl AppUseCase {
         // The episodes of each file, for a move that waits on another file and
         // has to be skipped once the plan settles. Any series plan can chain
         // moves: a numbering switch in either direction, or names that swap.
-        let community = scryer_domain::LibraryNumbering::from_title_tags(&title.tags)
+        let community = title.options.effective_library_numbering()
             == scryer_domain::LibraryNumbering::Community;
         let chain_episode_ids = episode_ids_by_media_file(&media_files);
-        if community && !scryer_domain::library_layout_applied(&title.tags) {
+        if community && !title.options.library_layout_applied {
             layout_checks.push(RenameLayoutCheck::from_episodes(
                 &title.id,
                 &episodes,
@@ -7354,7 +7341,7 @@ fn render_series_media_file_name(
         episodes_by_id,
         source,
         &parsed,
-        scryer_domain::LibraryNumbering::from_title_tags(&title.tags),
+        title.options.effective_library_numbering(),
     );
     let mut tokens = series_media_file_rename_tokens(
         title,

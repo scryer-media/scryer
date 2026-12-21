@@ -129,23 +129,12 @@ fn title_policy_monitors_series_movie(
     if !continuity_status.eq_ignore_ascii_case("canon") {
         return false;
     }
-    let monitor_type = title
-        .tags
-        .iter()
-        .find_map(|tag| tag.strip_prefix("scryer:monitor-type:"))
-        .map(|value| value.trim().to_ascii_lowercase())
-        .unwrap_or_default();
-    if monitor_type == MONITOR_TYPE_ADVANCED {
-        // Advanced monitoring monitors exactly the movies the user picked; a
-        // movie that only shows up in a later metadata refresh is not in the
-        // stored selection and therefore stays unmonitored.
-        return monitor_selection
-            .is_some_and(|selection| selection.monitors_series_movie(movie_external_ids));
-    }
-    matches!(
-        monitor_type.as_str(),
-        "allepisodes" | "monitored" | "missing" | "missingandfutureepisodes"
-    )
+    // Advanced monitoring monitors exactly the movies the user picked; a
+    // movie that only shows up in a later metadata refresh is not in the
+    // stored selection and therefore stays unmonitored.
+    let selected = monitor_selection
+        .is_some_and(|selection| selection.monitors_series_movie(movie_external_ids));
+    title.options.monitors_series_movie(selected)
 }
 
 impl AppUseCase {
@@ -1713,101 +1702,6 @@ impl AppUseCase {
         Ok(episode)
     }
 }
-/// Extract the monitor type from title tags (e.g. "scryer:monitor-type:none").
-/// Defaults to "allEpisodes" when no tag is present for backward compatibility.
-fn extract_monitor_type(tags: &[String]) -> String {
-    // Tags are lowercased by normalize_tag(), so values like "futureEpisodes"
-    // become "futureepisodes". We return the lowercased value.
-    for tag in tags {
-        if let Some(value) = tag.strip_prefix("scryer:monitor-type:") {
-            let trimmed = value.trim();
-            if !trimmed.is_empty() {
-                return trimmed.to_string();
-            }
-        }
-    }
-    "allepisodes".to_string()
-}
-/// The monitor type stored on a title, or `None` when it has none.
-fn stored_monitor_type(tags: &[String]) -> Option<&str> {
-    tags.iter()
-        .filter_map(|tag| tag.strip_prefix("scryer:monitor-type:"))
-        .map(str::trim)
-        .find(|value| !value.is_empty())
-}
-/// Determine whether an individual episode should be monitored based on
-/// the user's monitor type selection and the episode's air date.
-///
-/// NOTE: All values are lowercase because tags go through `normalize_tag`
-/// which calls `.to_lowercase()`. The frontend sends camelCase values like
-/// "futureEpisodes" which become "futureepisodes" after normalization.
-fn should_monitor_season(
-    monitor_type: &str,
-    season_number: i32,
-    monitor_specials: bool,
-    monitor_selection: Option<&MonitorSelection>,
-) -> bool {
-    if monitor_type == MONITOR_TYPE_ADVANCED {
-        // Everything the user did not pick is unmonitored, specials included:
-        // under advanced the selection list replaces the monitor-specials rule.
-        // Seasons that only appear in a later metadata refresh are absent from
-        // the stored selection and are therefore created unmonitored.
-        return monitor_selection.is_some_and(|selection| selection.monitors_season(season_number));
-    }
-
-    if season_number == 0 {
-        return monitor_specials;
-    }
-
-    match monitor_type {
-        "none" | "unmonitored" => false,
-        // The season reads monitored while only its first episode is: that
-        // is the state hand-monitoring one episode already produces.
-        MONITOR_TYPE_PILOT | MONITOR_TYPE_FIRST_SEASON => season_number == 1,
-        _ => true,
-    }
-}
-fn should_monitor_episode(
-    monitor_type: &str,
-    season_number: i32,
-    episode_number: i32,
-    air_date: Option<&str>,
-    today: &str,
-    monitor_specials: bool,
-    monitor_selection: Option<&MonitorSelection>,
-) -> bool {
-    if monitor_type == MONITOR_TYPE_ADVANCED {
-        // Every episode of a selected season is monitored regardless of air
-        // date; filler/recap policies are applied by the caller.
-        return monitor_selection.is_some_and(|selection| selection.monitors_season(season_number));
-    }
-
-    if season_number == 0 {
-        return monitor_specials;
-    }
-
-    match monitor_type {
-        "none" | "unmonitored" => false,
-        "allepisodes" | "monitored" => true,
-        MONITOR_TYPE_PILOT => season_number == 1 && episode_number == 1,
-        MONITOR_TYPE_ALL_SEASON_PILOTS => episode_number == 1,
-        MONITOR_TYPE_FIRST_SEASON => season_number == 1,
-        "futureepisodes" => {
-            // Monitor only episodes that haven't aired yet
-            match air_date {
-                Some(date) if !date.is_empty() => date >= today,
-                _ => true, // no air date = assume future
-            }
-        }
-        "missingandfutureepisodes" => {
-            // Monitor episodes that haven't aired or are missing (not on disk).
-            // At add time, no episodes are on disk yet, so all are "missing" — monitor all.
-            true
-        }
-        _ => true,
-    }
-}
-
 impl AppUseCase {
     /// Whether `title` monitors its specials: its own setting, else its
     /// library's, else its facet's. Off unless set; movies have none.
@@ -1815,7 +1709,7 @@ impl AppUseCase {
         let Some(key_name) = crate::settings::keys::monitor_specials_key(&title.facet) else {
             return false;
         };
-        if let Some(per_title) = extract_tag_bool(&title.tags, "scryer:monitor-specials:") {
+        if let Some(per_title) = title.options.monitor_specials {
             return per_title;
         }
         self.resolve_library_bool_setting(
@@ -1850,7 +1744,7 @@ impl AppUseCase {
     /// unmonitored.
     ///
     /// It runs only on an explicit change: when the title's stored monitor
-    /// type now differs from the one in `previous_tags` (a title that had
+    /// type now differs from `previous_monitor_type` (a title that had
     /// none and now has one counts), or when the title is on
     /// advanced monitoring and the edit supplied a selection. An edit that
     /// leaves the policy alone keeps every per-episode choice.
@@ -1861,7 +1755,7 @@ impl AppUseCase {
         &self,
         actor: &User,
         title_id: &str,
-        previous_tags: &[String],
+        previous_monitor_type: Option<MonitorType>,
         selection_supplied: bool,
     ) -> AppResult<Title> {
         let title = self
@@ -1882,12 +1776,11 @@ impl AppUseCase {
             scryer_domain::LibraryPermission::ManageTitles,
         )
         .await?;
-        let monitor_type = extract_monitor_type(&title.tags);
+        let monitor_type = title.options.effective_monitor_type();
         // Compare what is stored, not the default it reads as: a title saved
         // before it carried a monitor type gets one now, and that is a change.
-        let explicit_change = stored_monitor_type(&title.tags)
-            != stored_monitor_type(previous_tags)
-            || (monitor_type == MONITOR_TYPE_ADVANCED && selection_supplied);
+        let explicit_change = title.options.monitor_type != previous_monitor_type
+            || (monitor_type == MonitorType::Advanced && selection_supplied);
         if title.facet == MediaFacet::Movie || !explicit_change {
             return Ok(title);
         }
@@ -1913,7 +1806,7 @@ impl AppUseCase {
         };
 
         let episode_ids_with_files: HashSet<String> =
-            if monitor_type == "missingandfutureepisodes" && !episodes.is_empty() {
+            if monitor_type.skips_aired_episodes_with_files() && !episodes.is_empty() {
                 self.services
                     .library
                     .media_files
@@ -1946,8 +1839,7 @@ impl AppUseCase {
             };
             seasons_with_episodes.insert(season_number);
             let desired = !skips.skips(episode)
-                && should_monitor_episode(
-                    &monitor_type,
+                && monitor_type.monitors_episode(
                     season_number,
                     episode_number,
                     episode.air_date.as_deref(),
@@ -1955,7 +1847,7 @@ impl AppUseCase {
                     monitor_specials,
                     monitor_selection.as_ref(),
                 )
-                && !(monitor_type == "missingandfutureepisodes"
+                && !(monitor_type.skips_aired_episodes_with_files()
                     && has_aired(episode)
                     && episode_ids_with_files.contains(&episode.id));
             if episode.monitored != desired {
@@ -1980,8 +1872,7 @@ impl AppUseCase {
             };
             // As at add time, an empty specials season is never monitored.
             let desired = (season_number != 0 || seasons_with_episodes.contains(&0))
-                && should_monitor_season(
-                    &monitor_type,
+                && monitor_type.monitors_season(
                     season_number,
                     monitor_specials,
                     monitor_selection.as_ref(),
@@ -2066,7 +1957,7 @@ impl AppUseCase {
         added: &MonitorSelection,
     ) -> AppResult<()> {
         if title.facet == MediaFacet::Movie
-            || extract_monitor_type(&title.tags) != MONITOR_TYPE_ADVANCED
+            || title.options.effective_monitor_type() != MonitorType::Advanced
             || added.is_empty()
         {
             return Ok(());
@@ -2155,7 +2046,7 @@ impl AppUseCase {
         &self,
         title: &Title,
     ) -> AppResult<Option<MonitorSelection>> {
-        if extract_monitor_type(&title.tags) != MONITOR_TYPE_ADVANCED {
+        if title.options.effective_monitor_type() != MonitorType::Advanced {
             return Ok(None);
         }
         self.services
@@ -2213,7 +2104,7 @@ impl AppUseCase {
         title: &Title,
         options_patch: &TitleOptionsPatch,
     ) -> AppResult<()> {
-        if extract_monitor_type(&title.tags) != MONITOR_TYPE_ADVANCED {
+        if title.options.effective_monitor_type() != MonitorType::Advanced {
             return self
                 .services
                 .catalog

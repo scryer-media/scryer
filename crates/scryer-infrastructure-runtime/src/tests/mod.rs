@@ -389,6 +389,8 @@ async fn assert_download_submission_orphan_precedence(
 
 fn make_test_title(id: &str, poster_url: Option<&str>) -> Title {
     Title {
+        options: Default::default(),
+        anime_facts: Default::default(),
         id: id.to_string(),
         name: "Poster Test".to_string(),
         facet: MediaFacet::Movie,

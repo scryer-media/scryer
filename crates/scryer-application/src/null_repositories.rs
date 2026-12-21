@@ -5221,7 +5221,7 @@ pub mod test_nulls {
             _: &str,
             _: Option<String>,
             _: Option<MediaFacet>,
-            _: Option<Vec<String>>,
+            _: Option<scryer_domain::TitleSettings>,
             _: Option<String>,
         ) -> AppResult<Title> {
             Err(AppError::Repository("not configured".into()))
@@ -5237,7 +5237,6 @@ pub mod test_nulls {
             &self,
             _: &str,
             _: Vec<scryer_domain::ExternalId>,
-            _: Vec<String>,
         ) -> AppResult<Title> {
             Err(AppError::Repository("not configured".into()))
         }

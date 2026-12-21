@@ -451,6 +451,8 @@ impl MediaFileRepository for FailingPathUpdateMediaFileRepo {
 
 async fn seed_title(ctx: &TestContext, id: &str) -> Title {
     let title = Title {
+        options: Default::default(),
+        anime_facts: Default::default(),
         id: id.to_string(),
         name: "Test Movie".to_string(),
         facet: MediaFacet::Movie,
@@ -515,6 +517,8 @@ async fn seed_title_for_library(
             .map(|root| root.id.clone())
             .expect("library should have a root at the seeded path");
     let title = Title {
+        options: Default::default(),
+        anime_facts: Default::default(),
         id: id.to_string(),
         name: name.to_string(),
         facet: MediaFacet::Movie,
@@ -1942,6 +1946,8 @@ async fn housekeeping_reconciles_same_path_guard_before_db_swap() {
         .expect("create library");
 
     let title = Title {
+        options: Default::default(),
+        anime_facts: Default::default(),
         id: "title-recovery".to_string(),
         name: "Recovery Movie".to_string(),
         facet: MediaFacet::Movie,
@@ -2092,6 +2098,8 @@ async fn housekeeping_old_moved_recovery_removes_staged_replacement_file() {
         .expect("create library");
 
     let title = Title {
+        options: Default::default(),
+        anime_facts: Default::default(),
         id: "title-old-moved-recovery".to_string(),
         name: "Old Moved Recovery Movie".to_string(),
         facet: MediaFacet::Movie,
@@ -2249,6 +2257,8 @@ async fn housekeeping_skips_recent_same_path_guard() {
         .expect("create library");
 
     let title = Title {
+        options: Default::default(),
+        anime_facts: Default::default(),
         id: "title-recent-recovery".to_string(),
         name: "Recent Recovery Movie".to_string(),
         facet: MediaFacet::Movie,
@@ -2392,6 +2402,8 @@ async fn housekeeping_disposes_db_swapped_guard_with_encoded_media_root() {
         .expect("create library");
 
     let title = Title {
+        options: Default::default(),
+        anime_facts: Default::default(),
         id: "title-encoded-recovery".to_string(),
         name: "Encoded Recovery Movie".to_string(),
         facet: MediaFacet::Movie,

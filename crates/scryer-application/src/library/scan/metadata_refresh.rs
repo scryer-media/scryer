@@ -367,6 +367,8 @@ mod tests {
 
     fn title(facet: MediaFacet) -> Title {
         Title {
+            options: Default::default(),
+            anime_facts: Default::default(),
             id: "title-1".to_string(),
             library_id: "library-1".to_string(),
             name: "Example Title".to_string(),

@@ -23,6 +23,8 @@ use tokio::sync::Mutex;
 
 fn test_title(facet: MediaFacet) -> Title {
     Title {
+        options: Default::default(),
+        anime_facts: Default::default(),
         id: "t1".to_string(),
         name: "Test Movie".to_string(),
         library_id: scryer_domain::default_library_id_for_facet(&facet),
@@ -1220,21 +1222,21 @@ fn use_season_folders_true_when_tag_absent() {
 #[test]
 fn use_season_folders_true_when_tag_enabled() {
     let mut title = test_title(MediaFacet::Series);
-    title.tags = vec!["scryer:season-folder:enabled".to_string()];
+    title.assign_from_tag_bag(&vec!["scryer:season-folder:enabled".to_string()]);
     assert!(use_season_folders(&title));
 }
 
 #[test]
 fn use_season_folders_false_when_tag_disabled() {
     let mut title = test_title(MediaFacet::Series);
-    title.tags = vec!["scryer:season-folder:disabled".to_string()];
+    title.assign_from_tag_bag(&vec!["scryer:season-folder:disabled".to_string()]);
     assert!(!use_season_folders(&title));
 }
 
 #[test]
 fn use_season_folders_false_case_insensitive() {
     let mut title = test_title(MediaFacet::Series);
-    title.tags = vec!["scryer:season-folder:DISABLED".to_string()];
+    title.assign_from_tag_bag(&vec!["scryer:season-folder:DISABLED".to_string()]);
     assert!(!use_season_folders(&title));
 }
 
@@ -1737,7 +1739,7 @@ fn episode_import_dest_path_uses_configured_regular_and_specials_folders() {
         std::path::PathBuf::from("/library/Test Show/Extras/Test.Show.S03E07.mkv")
     );
 
-    title.tags = vec!["scryer:season-folder:disabled".to_string()];
+    title.assign_from_tag_bag(&vec!["scryer:season-folder:disabled".to_string()]);
     let flat = episode_import_dest_path(
         &title,
         false,
@@ -2877,7 +2879,7 @@ impl TitleRepository for ManualImportCleanupTitleRepo {
         _: &str,
         _: Option<String>,
         _: Option<MediaFacet>,
-        _: Option<Vec<String>>,
+        _: Option<scryer_domain::TitleSettings>,
         _: Option<String>,
     ) -> AppResult<Title> {
         Err(AppError::Repository("not configured".into()))
@@ -2895,7 +2897,6 @@ impl TitleRepository for ManualImportCleanupTitleRepo {
         &self,
         _: &str,
         _: Vec<scryer_domain::ExternalId>,
-        _: Vec<String>,
     ) -> AppResult<Title> {
         Err(AppError::Repository("not configured".into()))
     }

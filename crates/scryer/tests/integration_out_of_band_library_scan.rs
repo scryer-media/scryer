@@ -36,6 +36,7 @@ fn admin() -> User {
 
 fn pending_import_title_request(facet: MediaFacet, name: &str, tvdb_id: &str) -> NewTitle {
     NewTitle {
+        options: Default::default(),
         name: name.to_string(),
         facet,
         monitored: false,
@@ -186,6 +187,8 @@ async fn seed_series_title(
 ) -> Title {
     let root_folder_id = default_library_root_id(ctx, &facet).await;
     let title = Title {
+        options: Default::default(),
+        anime_facts: Default::default(),
         id: id.to_string(),
         name: name.to_string(),
         library_id: scryer_domain::default_library_id_for_facet(&facet),
