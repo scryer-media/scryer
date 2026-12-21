@@ -1183,9 +1183,10 @@ fn row_to_saved_filter(
     let id = row.text("id")?;
     let scope = SavedFilterScope::parse(&row.text("scope")?)
         .ok_or_else(|| AppError::Repository("invalid saved filter scope".into()))?;
-    let conditions = scryer_codec::json::from_str(&row.text("conditions_json")?).map_err(|error| {
-        AppError::Repository(format!("invalid saved filter conditions: {error}"))
-    })?;
+    let conditions =
+        scryer_codec::json::from_str(&row.text("conditions_json")?).map_err(|error| {
+            AppError::Repository(format!("invalid saved filter conditions: {error}"))
+        })?;
     let view = match row.opt_text("view_json")? {
         Some(view) => Some(scryer_codec::json::from_str(&view).map_err(|error| {
             AppError::Repository(format!("invalid saved filter view: {error}"))
@@ -1727,6 +1728,8 @@ async fn transition_initial_auth_tx(
     expected: &scryer_application::initial_auth::SetupState,
     next: &scryer_application::initial_auth::SetupState,
 ) -> AppResult<bool> {
+    // serde_json: the SQL binding takes a `Value`, and `expected` is compared
+    // with the stored text, which the same `Value` rendering wrote.
     Ok(tx.execute(
         "UPDATE settings_values SET value_json = {}, updated_at = {} WHERE id = 'initial-authentication-setup' AND value_json = {}",
         &[SqlArg::Json(serde_json::to_value(next).map_err(|e| AppError::Repository(e.to_string()))?),
