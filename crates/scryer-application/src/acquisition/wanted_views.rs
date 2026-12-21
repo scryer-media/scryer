@@ -1365,7 +1365,7 @@ fn progress_with_search_context(
     if let Some(search) = previous.and_then(|value| value.get("search").cloned()) {
         value["search"] = search;
     }
-    serde_json::to_string(&value).ok()
+    scryer_codec::json::to_string(&value).ok()
 }
 
 fn summary_with_search_progress(previous: Option<&str>, progress: &serde_json::Value) -> String {
@@ -1622,7 +1622,7 @@ impl AppUseCase {
             },
             trigger_source: JobTriggerSource::Manual,
             actor_user_id: Some(actor.id.clone()),
-            progress_json: serde_json::to_string(&AcquisitionSearchProgress {
+            progress_json: scryer_codec::json::to_string(&AcquisitionSearchProgress {
                 state: "running".to_string(),
                 total: plan.scope_count(),
                 processed: 0,
@@ -1874,7 +1874,7 @@ impl AppUseCase {
             // The synthetic system actor has no `users` row, and the job's
             // actor column references one. The summary records it instead.
             actor_user_id: crate::WorkOwner::of(actor).user_id().map(str::to_string),
-            progress_json: serde_json::to_string(&AcquisitionSearchProgress {
+            progress_json: scryer_codec::json::to_string(&AcquisitionSearchProgress {
                 state: "running".to_string(),
                 total: plan.scope_count(),
                 processed: 0,

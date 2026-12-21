@@ -211,9 +211,7 @@ fn list_backup_files(backup_dir: &Path) -> Vec<BackupInfo> {
 
 fn write_backup_metadata(backup_dir: &Path, info: &BackupInfo) -> AppResult<()> {
     let path = metadata_path(backup_dir, &info.filename);
-    // serde_json on purpose: written indented beside the backup for people to
-    // read; the codec has no pretty writer.
-    let payload = serde_json::to_vec_pretty(info).map_err(|error| {
+    let payload = scryer_codec::json::to_vec_pretty(info).map_err(|error| {
         AppError::Repository(format!("failed to encode backup metadata: {error}"))
     })?;
     let (replace, access) = (Replace::Allowed, Access::OwnerOnly);

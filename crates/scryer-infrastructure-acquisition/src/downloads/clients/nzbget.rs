@@ -1679,7 +1679,7 @@ impl DownloadClient for NzbgetDownloadClient {
         let source_password = request.password_candidates().first().map(str::to_string);
 
         let facet_str =
-            serde_json::to_string(&title.facet).unwrap_or_else(|_| "\"other\"".to_string());
+            scryer_codec::json::to_string(&title.facet).unwrap_or_else(|_| "\"other\"".to_string());
         let facet_str = facet_str.trim_matches('"');
         // NZBGet append PPParameters: array of single-key objects where the
         // key is the parameter name and the value is the parameter value.

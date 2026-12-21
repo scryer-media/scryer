@@ -255,6 +255,7 @@ impl AppUseCase {
     }
 
     /// The trace write, best effort: a lost trace must not change the verdict.
+    #[expect(clippy::disallowed_methods, reason = "stored beside an input hash; may be compared byte for byte")]
     async fn record_report_decision(
         &self,
         issue: &MediaIssue,

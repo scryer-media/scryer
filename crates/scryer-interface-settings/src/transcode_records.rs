@@ -421,7 +421,7 @@ impl TranscodeRecordInputPayload {
     async fn pass_json(&self) -> Option<String> {
         self.pass
             .as_ref()
-            .and_then(|pass| serde_json::to_string_pretty(pass).ok())
+            .and_then(|pass| scryer_codec::json::to_string_pretty(pass).ok())
     }
 }
 

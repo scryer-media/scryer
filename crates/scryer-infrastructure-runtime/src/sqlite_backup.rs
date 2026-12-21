@@ -1648,7 +1648,7 @@ mod tests {
                         strip_nonportable_backup_fields(table, object);
                     }
                     line_buffer.clear();
-                    serde_json::to_writer(&mut line_buffer, &value).map_err(|error| {
+                    scryer_codec::json::to_writer(&mut line_buffer, &value).map_err(|error| {
                         AppError::Repository(format!(
                             "failed to encode backup row for {table}: {error}"
                         ))

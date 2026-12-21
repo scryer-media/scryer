@@ -3,6 +3,9 @@
 //! The public context types deliberately contain operational identifiers only.
 //! Callers must never place credentials, request bodies, GraphQL documents, or
 //! session material in a [`LogContext`].
+// disk-guard: test code may call the filesystem directly; the codec guard
+// exempts test code too.
+#![cfg_attr(test, allow(clippy::disallowed_methods))]
 
 use std::fmt;
 

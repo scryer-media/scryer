@@ -995,6 +995,7 @@ impl AppUseCase {
         Ok(self.derive_release_candidate_signing_key(&jwt_signing_key))
     }
 
+    #[expect(clippy::disallowed_methods, reason = "part of a signed claim")]
     fn submission_scope_claims(scope: &SubmissionScope) -> (&'static str, Option<String>) {
         match scope {
             SubmissionScope::Episode { episode_id } => ("episode", Some(episode_id.clone())),

@@ -803,7 +803,7 @@ async fn write_same_path_upgrade_guard(
                 ))
             })?;
     }
-    let bytes = serde_json::to_vec_pretty(manifest).map_err(|error| {
+    let bytes = scryer_codec::json::to_vec_pretty(manifest).map_err(|error| {
         AppError::Repository(format!(
             "failed to encode same-path upgrade guard {}: {}",
             guard_path.display(),

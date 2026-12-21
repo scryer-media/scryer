@@ -568,7 +568,7 @@ pub(crate) fn insert_loaded_plugin(
 pub(crate) fn parse_builtin_descriptor(
     asset: crate::builtins::BuiltinPluginAsset,
 ) -> Result<PluginDescriptor, String> {
-    serde_json::from_str(asset.descriptor_json)
+    scryer_codec::json::from_str(asset.descriptor_json)
         .map_err(|error| format!("built-in descriptor JSON is invalid: {error}"))
 }
 
@@ -3538,6 +3538,7 @@ fn cache_fingerprint(value: &str) -> String {
     format!("{:016x}", hasher.finish())
 }
 
+#[expect(clippy::disallowed_methods, reason = "hashed: the client revision must not change with the encoder")]
 fn indexer_client_revision(config: &IndexerConfig, now: chrono::DateTime<chrono::Utc>) -> String {
     let caps = scryer_application::cached_indexer_caps(config, now).snapshot;
     let caps = serde_json::to_string(&caps).expect("capabilities are JSON serializable");
@@ -3714,7 +3715,7 @@ fn load_single_plugin(wasm_path: &Path) -> Result<(PluginDescriptor, Vec<u8>), S
 
 pub(crate) fn parse_config_json_entries(json_str: &str) -> Result<HashMap<String, String>, String> {
     let parsed: serde_json::Value =
-        serde_json::from_str(json_str).map_err(|error| error.to_string())?;
+        scryer_codec::json::from_str(json_str).map_err(|error| error.to_string())?;
     let object = parsed
         .as_object()
         .ok_or_else(|| "config_json must be a JSON object".to_string())?;
@@ -3737,7 +3738,7 @@ pub(crate) fn parse_config_json_entries(json_str: &str) -> Result<HashMap<String
 
 /// Compute a base URL from host/port/use_ssl/url_base in config_json.
 fn compute_base_url_from_config_json(json_str: &str) -> Option<String> {
-    let parsed: serde_json::Value = serde_json::from_str(json_str).ok()?;
+    let parsed: serde_json::Value = scryer_codec::json::from_str(json_str).ok()?;
     let host = parsed
         .get("host")
         .and_then(|v| v.as_str())

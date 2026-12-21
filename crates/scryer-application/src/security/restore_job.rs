@@ -695,9 +695,7 @@ fn persist_status(path: &Path, status: &RestoreJobStatus) -> AppResult<()> {
     #[cfg(windows)]
     protect_restore_record(file.path())
         .map_err(|e| AppError::Repository(format!("could not protect restore status: {e}")))?;
-    // serde_json on purpose: streamed into the staged file; the codec has no
-    // writer.
-    serde_json::to_writer(&mut file, status)
+    scryer_codec::json::to_writer(&mut file, status)
         .map_err(|e| AppError::Repository(format!("could not encode restore status: {e}")))?;
     file.flush()
         .map_err(|e| AppError::Repository(format!("could not flush restore status: {e}")))?;

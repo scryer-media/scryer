@@ -231,7 +231,7 @@ impl TorboxRecordStore {
         let parent = self.path.parent().ok_or_else(|| {
             AppError::Repository("the TorBox client's record path has no parent".into())
         })?;
-        let bytes = serde_json::to_vec(&DocumentRef {
+        let bytes = scryer_codec::json::to_vec(&DocumentRef {
             version: RECORD_FORMAT_VERSION,
             jobs,
         })

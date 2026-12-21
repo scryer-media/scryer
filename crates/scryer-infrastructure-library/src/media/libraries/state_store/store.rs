@@ -398,7 +398,7 @@ fn opt_json_arg_for_datastore(
     match datastore {
         StoreDatastore::Sqlite { .. } => Ok(SqlArg::OptText(value.map(str::to_string))),
         StoreDatastore::Postgres { .. } => value
-            .map(serde_json::from_str)
+            .map(scryer_codec::json::from_str)
             .transpose()
             .map(SqlArg::OptJson)
             .map_err(repo_err),
@@ -2779,7 +2779,7 @@ fn decode_pending_release_http_release(
     json: Option<String>,
 ) -> AppResult<Option<scryer_plugin_sdk::PluginHttpRelease>> {
     json.map(|json| {
-        serde_json::from_str(&json).map_err(|error| {
+        scryer_codec::json::from_str(&json).map_err(|error| {
             scryer_application::AppError::Repository(format!(
                 "invalid pending release http_release_json: {error}"
             ))
@@ -2793,7 +2793,7 @@ fn encode_pending_release_http_release(
 ) -> AppResult<Option<String>> {
     release
         .map(|release| {
-            serde_json::to_string(release).map_err(|error| {
+            scryer_codec::json::to_string(release).map_err(|error| {
                 scryer_application::AppError::Repository(format!(
                     "failed to encode pending release http_release_json: {error}"
                 ))

@@ -613,6 +613,7 @@ fn validate_nzb_reader<R: BufRead>(mut reader: Reader<R>) -> AppResult<Reader<R>
     }
 }
 
+#[expect(clippy::disallowed_methods, reason = "streamed NZB validation: the NZB flows through the staging channel and is never held whole in memory")]
 fn stream_validate_and_compress_nzb(
     receiver: tokio::sync::mpsc::Receiver<Vec<u8>>,
     output_path: &Path,

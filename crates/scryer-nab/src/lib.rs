@@ -4,6 +4,9 @@
 //! operation runs against a [`NabContext`] the caller passes in: HTTP,
 //! clocks, the operation deadline, configuration, the provider profile,
 //! state and logging all come from there, never from a process-wide runtime.
+// disk-guard: test code may call the filesystem directly; the codec guard
+// exempts test code too.
+#![cfg_attr(test, allow(clippy::disallowed_methods))]
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::time::{Duration, UNIX_EPOCH};

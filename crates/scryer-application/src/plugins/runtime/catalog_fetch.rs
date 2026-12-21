@@ -1013,7 +1013,7 @@ impl AppUseCase {
             .iter()
             .map(|source| community_catalog_source_key(&source.id))
             .collect::<std::collections::HashSet<_>>();
-        let central_json = serde_json::to_string(&central).map_err(|error| {
+        let central_json = scryer_codec::json::to_string(&central).map_err(|error| {
             AppError::Repository(format!("failed to serialize plugin catalog cache: {error}"))
         })?;
         let now = Utc::now();
@@ -1076,7 +1076,7 @@ impl AppUseCase {
                 })??;
             match result {
                 Ok((catalog, actual_url)) => {
-                    let catalog_json = serde_json::to_string(&catalog).map_err(|error| {
+                    let catalog_json = scryer_codec::json::to_string(&catalog).map_err(|error| {
                         AppError::Repository(format!(
                             "failed to serialize community plugin catalog cache: {error}"
                         ))

@@ -472,6 +472,7 @@ pub(crate) fn compute_search_fingerprint(
 /// priority) is kept and the encoding is structured so delimiters in names
 /// cannot collide. Called only when a title has aliases, so unconfigured
 /// titles keep the coverage they converged under.
+#[expect(clippy::disallowed_methods, reason = "hashed; the bytes are pinned by a golden test")]
 pub(crate) fn search_fingerprint_with_aliases(
     fingerprint: &str,
     custom_aliases: &[String],
@@ -1043,6 +1044,7 @@ pub(crate) fn profile_criteria_version(criteria: &QualityProfileCriteria) -> Str
     )
 }
 
+#[expect(clippy::disallowed_methods, reason = "canonical text, hashed")]
 fn canonical_json_string(value: &serde_json::Value) -> String {
     match value {
         serde_json::Value::Object(map) => {

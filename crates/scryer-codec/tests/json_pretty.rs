@@ -1,4 +1,7 @@
 //! Pretty output, byte for byte against checked-in files and `serde_json`.
+// disk-guard: test code may call the filesystem directly; the codec guard
+// exempts test code too.
+#![allow(clippy::disallowed_methods)]
 
 use std::collections::BTreeMap;
 

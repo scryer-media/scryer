@@ -85,7 +85,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(unknown)?;
         let client_type = config.client_type.trim().to_lowercase();
-        let mut settings: Value = serde_json::from_str(&config.config_json).unwrap_or(Value::Null);
+        let mut settings: Value = scryer_codec::json::from_str(&config.config_json).unwrap_or(Value::Null);
         let saved = client_address(&settings);
         if !crate::NATIVE_DOWNLOAD_CLIENT_TYPES.contains(&client_type.as_str())
             || !settings.is_object()
@@ -213,7 +213,7 @@ fn client_view(
     routing: DownloadClientRoutingEntry,
     facet: &MediaFacet,
 ) -> ArrDownloadClientView {
-    let settings: Value = serde_json::from_str(&config.config_json).unwrap_or(Value::Null);
+    let settings: Value = scryer_codec::json::from_str(&config.config_json).unwrap_or(Value::Null);
     let address = client_address(&settings);
     ArrDownloadClientView {
         arr_id,

@@ -180,7 +180,7 @@ fn validate_network_endpoints(bytes: &[u8]) -> AppResult<Vec<String>> {
         return Err(endpoint_resolution_error());
     }
     let PluginResult::Ok(response) =
-        serde_json::from_slice::<PluginResult<PluginActionResponse>>(bytes)
+        scryer_codec::json::from_slice::<PluginResult<PluginActionResponse>>(bytes)
             .map_err(|_| endpoint_resolution_error())?
     else {
         return Err(endpoint_resolution_error());
@@ -302,7 +302,7 @@ impl WasmIndexerClient {
             .unwrap_or_else(|| config.base_url.clone());
         let provider_profile = if descriptor.provider_type() == "newznab" {
             let normalized_config_json =
-                serde_json::to_string(&inputs.config_entries).map_err(|error| {
+                scryer_codec::json::to_string(&inputs.config_entries).map_err(|error| {
                     AppError::Repository(format!(
                         "failed to serialize normalized Newznab configuration: {error}"
                     ))
@@ -337,7 +337,7 @@ impl WasmIndexerClient {
                 None,
                 provider_profile
                     .map(|profile| {
-                        serde_json::to_vec(&scryer_plugin_sdk::PluginProviderProfile::Newznab(
+                        scryer_codec::json::to_vec(&scryer_plugin_sdk::PluginProviderProfile::Newznab(
                             profile,
                         ))
                     })
@@ -536,7 +536,7 @@ impl WasmIndexerClient {
                         .instantiate(&resolver)
                         .await
                         .map_err(|_| endpoint_resolution_error())?;
-                    let request = serde_json::to_vec(&PluginActionRequest {
+                    let request = scryer_codec::json::to_vec(&PluginActionRequest {
                         action: "resolve_network_endpoints".into(),
                         payload: serde_json::Value::Null,
                     })
@@ -648,8 +648,8 @@ impl WasmIndexerClient {
                 .await;
         }
         let (request, is_search) = match command {
-            PluginIndexerCommand::Search(request) => (serde_json::to_vec(&request), true),
-            PluginIndexerCommand::Action(request) => (serde_json::to_vec(&request), false),
+            PluginIndexerCommand::Search(request) => (scryer_codec::json::to_vec(&request), true),
+            PluginIndexerCommand::Action(request) => (scryer_codec::json::to_vec(&request), false),
         };
         let request = request.map_err(|error| {
             AppError::Repository(format!(
@@ -736,10 +736,10 @@ impl WasmIndexerClient {
             }
         };
         let result = if is_search {
-            serde_json::from_slice::<PluginResult<PluginSearchResponse>>(&bytes)
+            scryer_codec::json::from_slice::<PluginResult<PluginSearchResponse>>(&bytes)
                 .map(PluginIndexerCommandResult::Search)
         } else {
-            serde_json::from_slice::<PluginResult<PluginActionResponse>>(&bytes)
+            scryer_codec::json::from_slice::<PluginResult<PluginActionResponse>>(&bytes)
                 .map(PluginIndexerCommandResult::Action)
         }
         .map_err(|error| {
@@ -968,7 +968,7 @@ impl WasmIndexerClient {
             indexer.host.finish_indexer_error_capture(result.is_err());
             return result;
         }
-        let request = serde_json::to_vec(request).map_err(|error| {
+        let request = scryer_codec::json::to_vec(request).map_err(|error| {
             AppError::Repository(format!(
                 "failed to encode indexer component strategy plan: {error}"
             ))
@@ -1114,7 +1114,7 @@ impl WasmIndexerClient {
                 ),
             )
         })?;
-        let summary = serde_json::from_slice::<PluginSearchPlanSummary>(&bytes).map_err(|error| {
+        let summary = scryer_codec::json::from_slice::<PluginSearchPlanSummary>(&bytes).map_err(|error| {
             AppError::Repository(format!(
                 "indexer component {} returned an invalid strategy summary: {error}",
                 self.descriptor.id
@@ -2520,7 +2520,7 @@ async fn forward_component_strategy_event(
     attested: bool,
     sink: &IndexerSearchStrategyEventSink,
 ) -> AppResult<()> {
-    let event = serde_json::from_slice::<PluginSearchStrategyEvent>(bytes).map_err(|error| {
+    let event = scryer_codec::json::from_slice::<PluginSearchStrategyEvent>(bytes).map_err(|error| {
         AppError::Repository(format!(
             "indexer component {} emitted an invalid strategy event: {error}",
             client.descriptor.id
@@ -2983,7 +2983,7 @@ impl WasmIndexerClient {
     ) -> AppResult<Vec<u8>> {
         let indexer = &self.component;
         let plugin = self.descriptor.id.as_str();
-        let request = serde_json::from_slice::<PluginActionRequest>(request).map_err(|error| {
+        let request = scryer_codec::json::from_slice::<PluginActionRequest>(request).map_err(|error| {
             AppError::plugin_host_failed(
                 PluginFailureReason::HostFailure,
                 format!("indexer component {plugin} config_fields failed: {error}"),
@@ -3002,7 +3002,7 @@ impl WasmIndexerClient {
                     ),
                 )
             })?;
-        serde_json::to_vec(&native_plugin_result(result)).map_err(|error| {
+        scryer_codec::json::to_vec(&native_plugin_result(result)).map_err(|error| {
             AppError::plugin_host_failed(
                 PluginFailureReason::HostFailure,
                 format!("indexer component {plugin} config_fields failed: {error}"),
@@ -3023,7 +3023,7 @@ fn decode_config_fields_response(
         )));
     }
     let result =
-        serde_json::from_slice::<PluginResult<PluginActionResponse>>(bytes).map_err(|error| {
+        scryer_codec::json::from_slice::<PluginResult<PluginActionResponse>>(bytes).map_err(|error| {
             AppError::Repository(format!(
                 "indexer component {plugin} config_fields returned invalid JSON response: {error}"
             ))
@@ -3064,7 +3064,7 @@ impl IndexerClient for WasmIndexerClient {
             values: values.clone(),
         })
         .map_err(|error| AppError::Repository(error.to_string()))?;
-        let request = serde_json::to_vec(&PluginActionRequest {
+        let request = scryer_codec::json::to_vec(&PluginActionRequest {
             action: CONFIG_FIELDS_ACTION.to_string(),
             payload,
         })

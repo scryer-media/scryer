@@ -5566,6 +5566,7 @@ impl RenamePlanningState {
 ///
 /// An item that cannot be encoded is an error, never an empty input: two
 /// plans must not share a fingerprint because neither could be encoded.
+#[expect(clippy::disallowed_methods, reason = "hashed; the bytes are pinned by a golden test")]
 pub fn build_rename_plan_fingerprint(
     items: &[RenamePlanItem],
     template: &str,
@@ -5587,6 +5588,7 @@ pub fn build_rename_plan_fingerprint(
 
 /// Folds a plan's naming context and title folders into its item
 /// fingerprint, so a plan whose folders or naming change is a different plan.
+#[expect(clippy::disallowed_methods, reason = "hashed; the bytes are pinned by a golden test")]
 pub(crate) fn rename_plan_context_fingerprint(
     item_fingerprint: &str,
     naming_context: &[RenameNamingContext],

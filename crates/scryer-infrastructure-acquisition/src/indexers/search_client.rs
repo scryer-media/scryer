@@ -2141,6 +2141,7 @@ struct CachedCapsSnapshot<'a> {
 /// reordered value yields a different digest, which only costs a reuse cache
 /// miss and a live search. The convergence ledger, where an order flap would
 /// force a re-sweep, canonicalizes instead.
+#[expect(clippy::disallowed_methods, reason = "hashed bytes; the digest must not change with the encoder")]
 fn digest_json(domain: HashDomain, value: &serde_json::Value) -> String {
     // codec exception: hashed bytes; the digest must not change with the encoder.
     let bytes = serde_json::to_vec(value).unwrap_or_default();

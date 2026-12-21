@@ -98,6 +98,7 @@ fn runtime_plugin_load_from_validated(
         settings: Default::default(),
     }
 }
+#[expect(clippy::disallowed_methods, reason = "may be compared byte for byte")]
 fn persisted_plugin_descriptor_json(descriptor: &PluginDescriptor) -> AppResult<String> {
     // serde_json on purpose: may be compared byte for byte.
     serde_json::to_string(descriptor).map_err(|error| {

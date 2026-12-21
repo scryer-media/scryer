@@ -14,6 +14,9 @@
 //! its callback is returned to the caller. Every refusal is an [`OAuthError`]
 //! with a stable reason code; secrets and tokens never appear in errors,
 //! `Debug` output or logs.
+// disk-guard: test code may call the filesystem directly; the codec guard
+// exempts test code too.
+#![cfg_attr(test, allow(clippy::disallowed_methods))]
 
 pub mod client;
 pub mod error;

@@ -5376,7 +5376,7 @@ fn item_from_row(row: &SqlRow) -> AppResult<DiscoveryItemRecord> {
         original_language: row.opt_text("original_language")?,
         origin_country: row.opt_text("origin_country")?,
         canonical_tags: Vec::new(),
-        affinity_signals: serde_json::from_str(&row.text("affinity_signals_json")?)
+        affinity_signals: scryer_codec::json::from_str(&row.text("affinity_signals_json")?)
             .map_err(repo_err)?,
         is_adult: row.bool("is_adult")?,
         content_ratings: discovery_content_ratings_from_json(&row.text("content_ratings_json")?)?,
@@ -5937,7 +5937,7 @@ fn submitted_subject_from_row(row: &SqlRow) -> AppResult<DiscoverySubmittedSubje
 
 fn json_text(row: &SqlRow, column: &str) -> AppResult<String> {
     row.opt_json(column)?
-        .map(|value| serde_json::to_string(&value).map_err(repo_err))
+        .map(|value| scryer_codec::json::to_string(&value).map_err(repo_err))
         .transpose()
         .map(|value| value.unwrap_or_else(|| JsonValue::Null.to_string()))
 }
@@ -6388,7 +6388,7 @@ async fn upsert_discovery_title_tx(
 }
 
 fn discovery_content_ratings_from_json(raw: &str) -> AppResult<Vec<DiscoveryContentRating>> {
-    serde_json::from_str(raw).map_err(repo_err)
+    scryer_codec::json::from_str(raw).map_err(repo_err)
 }
 
 fn title_args(
@@ -6397,7 +6397,7 @@ fn title_args(
     target_key_norm: &str,
     language: &str,
 ) -> AppResult<Vec<SqlArg>> {
-    let content_ratings_json = serde_json::to_string(&item.content_ratings).map_err(repo_err)?;
+    let content_ratings_json = scryer_codec::json::to_string(&item.content_ratings).map_err(repo_err)?;
     Ok(vec![
         SqlArg::Text(discovery_title_id.to_string()),
         SqlArg::Text(item.target_key.clone()),
@@ -6419,7 +6419,7 @@ fn title_args(
         SqlArg::OptText(item.origin_country.clone()),
         SqlArg::Bool(item.is_adult),
         SqlArg::Text(content_ratings_json),
-        SqlArg::Text(serde_json::to_string(&item.affinity_signals).map_err(repo_err)?),
+        SqlArg::Text(scryer_codec::json::to_string(&item.affinity_signals).map_err(repo_err)?),
         SqlArg::OptText(item.tmdb_collection_id.clone()),
         SqlArg::OptText(item.tmdb_collection_name.clone()),
         SqlArg::Timestamp(item.created_at),
@@ -7286,7 +7286,7 @@ fn library_provenance_row(
 fn json_arg(datastore: &StoreDatastore, raw: &str) -> AppResult<SqlArg> {
     match datastore {
         StoreDatastore::Sqlite { .. } => Ok(SqlArg::Text(raw.to_string())),
-        StoreDatastore::Postgres { .. } => serde_json::from_str::<JsonValue>(raw)
+        StoreDatastore::Postgres { .. } => scryer_codec::json::from_str::<JsonValue>(raw)
             .map(SqlArg::Json)
             .map_err(repo_err),
     }
@@ -7296,7 +7296,7 @@ fn opt_json_arg(datastore: &StoreDatastore, raw: Option<&str>) -> AppResult<SqlA
     match (datastore, raw) {
         (StoreDatastore::Sqlite { .. }, Some(raw)) => Ok(SqlArg::OptText(Some(raw.to_string()))),
         (StoreDatastore::Sqlite { .. }, None) => Ok(SqlArg::OptText(None)),
-        (StoreDatastore::Postgres { .. }, Some(raw)) => serde_json::from_str::<JsonValue>(raw)
+        (StoreDatastore::Postgres { .. }, Some(raw)) => scryer_codec::json::from_str::<JsonValue>(raw)
             .map(|value| SqlArg::OptJson(Some(value)))
             .map_err(repo_err),
         (StoreDatastore::Postgres { .. }, None) => Ok(SqlArg::OptJson(None)),

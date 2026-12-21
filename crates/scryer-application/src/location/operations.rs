@@ -2124,6 +2124,7 @@ impl RootMoveFactsPayload {
         self.0.push('\n');
     }
 
+    #[expect(clippy::disallowed_methods, reason = "hashed")]
     fn feed_json(&mut self, part: &impl serde::Serialize) {
         // serde_json on purpose: hashed.
         self.feed(&serde_json::to_string(part).unwrap_or_default());

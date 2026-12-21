@@ -1823,6 +1823,7 @@ impl AppUseCase {
         crate::fs_safety::remove_file_safely_if_exists(&copy.path).await
     }
 
+    #[expect(clippy::disallowed_methods, reason = "the receipt finishes a recycle that was cut short, and its writer stays the one every stored receipt was written with. Read back decoded, never compared as text")]
     async fn store_media_issue_recycle_receipt(
         &self,
         issue_id: &str,

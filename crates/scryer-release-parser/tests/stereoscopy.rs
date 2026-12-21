@@ -1,3 +1,6 @@
+// disk-guard: test code may call the filesystem directly; the codec guard
+// exempts test code too.
+#![allow(clippy::disallowed_methods)]
 use scryer_release_parser::{
     ContextAlias, ContextFacetHint, ContextTitle, ParseDisposition, ParsedReleaseMetadata,
     ReleaseParseContext, StereoEncoding, StereoLayout, StereoPresentation, StereoSampling,

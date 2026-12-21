@@ -9,6 +9,7 @@ mod arr_compat_bridge;
 /// Rows one page of the external pending-release read takes.
 const EXTERNAL_PENDING_PAGE_SIZE: usize = 500;
 
+#[expect(clippy::disallowed_methods, reason = "the read-back check above models serde_json's own reader (its raw-value marker and recursion limit)")]
 pub(super) fn pending_explanation_for(
     candidate: &IndexerSearchResult,
     decision_code: ReleaseAutoDecisionCode,

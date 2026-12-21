@@ -2239,9 +2239,7 @@ fn write_json_file(path: &Path, value: &impl Serialize) -> AppResult<()> {
             AppError::Repository(format!("failed to create {}: {error}", path.display()))
         })?;
     let writer = BufWriter::new(file);
-    // serde_json on purpose: streamed indented into the bundle; the codec has
-    // no writer.
-    serde_json::to_writer_pretty(writer, value).map_err(|error| {
+    scryer_codec::json::to_writer_pretty(writer, value).map_err(|error| {
         AppError::Repository(format!("failed to serialize {}: {error}", path.display()))
     })
 }
@@ -2669,6 +2667,7 @@ where
     AppError::Validation(format!("{fallback}: {error}"))
 }
 
+#[expect(clippy::disallowed_methods, reason = "streams the manifest from its file; the codec decodes only text held in memory")]
 fn load_manifest(root: &Path) -> AppResult<BackupBundleManifest> {
     let path = root.join(MANIFEST_FILENAME);
     let file = Disk::process()
@@ -2687,6 +2686,7 @@ fn load_manifest(root: &Path) -> AppResult<BackupBundleManifest> {
     })
 }
 
+#[expect(clippy::disallowed_methods, reason = "streams the secrets payload from its file; the codec decodes only text held in memory")]
 fn load_instance_secrets(root: &Path) -> AppResult<BackupInstanceSecrets> {
     let path = root.join(INSTANCE_SECRETS_FILENAME);
     let file = Disk::process()

@@ -154,8 +154,7 @@ pub fn rule_builder_schema(family: &str) -> Option<RuleBuilderSchema> {
 
 /// A builder schema as its checked-in JSON file holds it.
 pub fn rule_builder_schema_json(schema: &RuleBuilderSchema) -> String {
-    // The checked-in file is pretty-printed, which the shared codec does not write.
-    let mut json = serde_json::to_string_pretty(schema).expect("the builder schema serializes");
+    let mut json = scryer_codec::json::to_string_pretty(schema).expect("the builder schema serializes");
     json.push('\n');
     json
 }

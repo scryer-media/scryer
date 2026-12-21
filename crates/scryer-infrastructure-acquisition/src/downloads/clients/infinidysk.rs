@@ -757,7 +757,7 @@ impl DownloadClient for InfinidyskDownloadClient {
         let Ok(body) = read_reply_bytes(response, MAX_REPLY_BYTES).await else {
             return Ok(DownloadClientRetryOutcome::Uncertain);
         };
-        let new_id = serde_json::from_slice::<Value>(&body)
+        let new_id = scryer_codec::json::from_slice::<Value>(&body)
             .ok()
             .and_then(|json| {
                 json.get("nzo_id")
@@ -950,7 +950,7 @@ fn evaluate_add_reply(status: StatusCode, body: &[u8]) -> AddOutcome {
             ))),
         };
     }
-    let job_id = serde_json::from_slice::<Value>(body).ok().and_then(|json| {
+    let job_id = scryer_codec::json::from_slice::<Value>(body).ok().and_then(|json| {
         json.get("nzo_ids")
             .and_then(Value::as_array)
             .and_then(|ids| ids.first())
@@ -1042,7 +1042,7 @@ async fn read_api_reply(
     if !status.is_success() {
         return Err(response_error(operation, status, &body));
     }
-    let json: Value = serde_json::from_slice(&body).map_err(|error| {
+    let json: Value = scryer_codec::json::from_slice(&body).map_err(|error| {
         AppError::native_client_failed(
             PluginFailureReason::Permanent,
             format!("InfiniDysk {operation} did not answer with JSON: {error}"),
@@ -1070,7 +1070,7 @@ fn response_error(operation: &str, status: StatusCode, body: &[u8]) -> AppError 
 
 /// InfiniDysk's own words for a failure, for the sentence only.
 fn error_detail(body: &[u8]) -> String {
-    serde_json::from_slice::<Value>(body)
+    scryer_codec::json::from_slice::<Value>(body)
         .ok()
         .and_then(|json| {
             json.get("error")

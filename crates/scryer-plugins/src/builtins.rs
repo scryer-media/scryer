@@ -65,7 +65,7 @@ pub fn builtin_description_for_provider(provider_type: &str) -> Option<&'static 
         .chain(NOTIFICATION_BUILTINS.iter())
         .chain(LIST_BUILTINS.iter())
         .find_map(|asset| {
-            let descriptor: serde_json::Value = serde_json::from_str(asset.descriptor_json).ok()?;
+            let descriptor: serde_json::Value = scryer_codec::json::from_str(asset.descriptor_json).ok()?;
             let provider = descriptor.get("provider")?;
             let actual = provider.get("provider_type")?.as_str()?;
             (actual.eq_ignore_ascii_case(&key)).then_some(asset.description.trim())

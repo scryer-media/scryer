@@ -697,6 +697,7 @@ pub(crate) fn unconfirmable_plan(_: IdentityEncodeError) -> crate::AppError {
 /// between preview and start, the identity map changes, the summary changes,
 /// and the confirmation the user is holding is refused as stale rather than
 /// executing a merge nobody previewed.
+#[expect(clippy::disallowed_methods, reason = "hashed; the bytes are pinned by a golden test")]
 pub fn build_plan_fingerprint(
     header: &LocationPlanHeader,
     items: &[PlanItem],

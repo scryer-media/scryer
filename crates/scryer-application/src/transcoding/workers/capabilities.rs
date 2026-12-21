@@ -269,6 +269,7 @@ pub struct WorkerCapabilities {
 impl WorkerCapabilities {
     /// The document as stored, with the BLAKE3 digest that tells whether a
     /// later check-in changed it.
+    #[expect(clippy::disallowed_methods, reason = "hashed")]
     pub fn to_stored(&self) -> Option<StoredWorkerCapabilities> {
         // serde_json on purpose: hashed.
         let json = serde_json::to_string(self).ok()?;

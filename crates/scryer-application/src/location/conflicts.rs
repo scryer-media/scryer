@@ -120,6 +120,7 @@ pub struct ConflictRequest {
 
 /// The fingerprint a conflict resolution confirms: the request and, per
 /// pending import, its plan fingerprint or the reason it could not be planned.
+#[expect(clippy::disallowed_methods, reason = "hashed; the bytes are pinned by a golden test")]
 fn conflict_preview_fingerprint(
     request: &ConflictRequest,
     fingerprints: &[(String, String)],
@@ -2311,7 +2312,7 @@ impl AppUseCase {
             current_operation_id: None,
         };
         run.progress_json =
-            Some(serde_json::to_string(&journal).map_err(|e| AppError::Repository(e.to_string()))?);
+            Some(scryer_codec::json::to_string(&journal).map_err(|e| AppError::Repository(e.to_string()))?);
         self.services.events.job_runs.update_job_run(&run).await?;
         self.spawn_conflict_task(run.id);
         Ok(task)
@@ -2361,7 +2362,7 @@ impl AppUseCase {
                         journal.task.failed_count =
                             journal.task.total_count - journal.task.settled_count;
                         journal.task.completed = true;
-                        run.progress_json = serde_json::to_string(&journal).ok();
+                        run.progress_json = scryer_codec::json::to_string(&journal).ok();
                         if let Ok(updated) = app.services.events.job_runs.update_job_run(&run).await
                         {
                             run = updated;
@@ -2517,7 +2518,7 @@ impl AppUseCase {
                 }
                 journal.current_operation_id = Some(operation_id.clone());
                 run.progress_json = Some(
-                    serde_json::to_string(&journal)
+                    scryer_codec::json::to_string(&journal)
                         .map_err(|e| AppError::Repository(e.to_string()))?,
                 );
                 run = self.services.events.job_runs.update_job_run(&run).await?;
@@ -2596,7 +2597,7 @@ impl AppUseCase {
             journal.next += 1;
             journal.current_operation_id = None;
             run.progress_json = Some(
-                serde_json::to_string(&journal).map_err(|e| AppError::Repository(e.to_string()))?,
+                scryer_codec::json::to_string(&journal).map_err(|e| AppError::Repository(e.to_string()))?,
             );
             run.updated_at = chrono::Utc::now();
             run = self.services.events.job_runs.update_job_run(&run).await?;
@@ -2609,7 +2610,7 @@ impl AppUseCase {
         }
         journal.task.completed = true;
         run.progress_json =
-            Some(serde_json::to_string(&journal).map_err(|e| AppError::Repository(e.to_string()))?);
+            Some(scryer_codec::json::to_string(&journal).map_err(|e| AppError::Repository(e.to_string()))?);
         run = self.services.events.job_runs.update_job_run(&run).await?;
         let status = if journal.task.failed_count > 0 {
             crate::JobRunStatus::Warning

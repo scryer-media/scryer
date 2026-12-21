@@ -204,6 +204,7 @@ const fn vote_name(vote: RequestVote) -> &'static str {
 
 /// The hash a rule trace records of the input its rules saw. An input that
 /// cannot be encoded is an error, never the hash of an empty input.
+#[expect(clippy::disallowed_methods, reason = "hashed")]
 pub(crate) fn request_rule_input_hash(
     input: &scryer_rules::request::RequestInput,
 ) -> Result<String, crate::helpers::IdentityEncodeError> {
@@ -740,6 +741,7 @@ impl AppUseCase {
     /// already happened; the warning is the operator's signal that traces are
     /// being lost. Returns the id of the record when it landed. A pre-flight
     /// writes nothing and returns `None`.
+    #[expect(clippy::disallowed_methods, reason = "stored beside an input hash; may be compared byte for byte")]
     async fn record_request_decision(
         &self,
         purpose: &RequestEvaluationPurpose,

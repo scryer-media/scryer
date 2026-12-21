@@ -80,14 +80,14 @@ fn run_from_row(row: &SqlRow) -> AppResult<LibraryGraphRunRecord> {
 }
 
 fn string_list_json(values: &[String]) -> AppResult<String> {
-    serde_json::to_string(values).map_err(repo_err)
+    scryer_codec::json::to_string(values).map_err(repo_err)
 }
 
 fn string_list_from_json(raw: &str) -> AppResult<Vec<String>> {
     if raw.trim().is_empty() {
         return Ok(Vec::new());
     }
-    serde_json::from_str(raw).map_err(repo_err)
+    scryer_codec::json::from_str(raw).map_err(repo_err)
 }
 
 async fn insert_run_tx(tx: &mut SqlTx<'_>, run: &LibraryGraphRunRecord) -> AppResult<()> {

@@ -48,6 +48,7 @@ pub(crate) fn resume_basis(
     resume_basis_of(&job.source_path, job.source_size, pass, ffmpeg)
 }
 
+#[expect(clippy::disallowed_methods, reason = "hashed and stored as the basis of what a job holds; the bytes are pinned by a golden test")]
 fn resume_basis_of(
     source_path: &str,
     source_size: u64,
@@ -236,6 +237,7 @@ pub(crate) struct ResumeWanted {
 /// BLAKE3 of everything a start is decided from: the job and its run, what
 /// its ledger holds, and the basis. In memory only: it matches a plan read
 /// for the job to the job as it stands.
+#[expect(clippy::disallowed_methods, reason = "hashed")]
 fn resume_key(
     job: &TranscodeJob,
     pass: &TranscodePass,

@@ -518,7 +518,7 @@ impl HttpStateStore {
 
     pub(crate) async fn save(&self, document: &HttpQueueDocument) -> AppResult<()> {
         let parent = self.state_dir()?;
-        let bytes = serde_json::to_vec(&HttpQueueDocumentRef {
+        let bytes = scryer_codec::json::to_vec(&HttpQueueDocumentRef {
             version: STATE_FORMAT_VERSION,
             jobs: &document.jobs,
         })
@@ -554,7 +554,7 @@ impl HttpStateStore {
         progress: &HttpJobProgress,
     ) -> AppResult<()> {
         let path = self.progress_path(job_id);
-        let bytes = serde_json::to_vec(progress)
+        let bytes = scryer_codec::json::to_vec(progress)
             .map_err(|error| AppError::Repository(error.to_string()))?;
         let (replace, access) = (Replace::Allowed, Access::Default);
         Disk::process()

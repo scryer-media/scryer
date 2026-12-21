@@ -1583,7 +1583,7 @@ impl PrioritizedDownloadClientRouter {
     }
 
     fn parse_routing_object(raw_json: &str) -> Option<serde_json::Map<String, serde_json::Value>> {
-        serde_json::from_str::<serde_json::Value>(raw_json)
+        scryer_codec::json::from_str::<serde_json::Value>(raw_json)
             .ok()?
             .as_object()
             .cloned()
