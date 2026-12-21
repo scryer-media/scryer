@@ -744,13 +744,12 @@ fn source_result_nfo_write_signal(
         }
         match source_result.kind {
             AppArrSourceKind::Radarr => {
-                external_import::field_bool(&provider.fields, "movieMetadata").unwrap_or(false)
-                    || external_import::field_bool(&provider.fields, "useMovieNfo").unwrap_or(false)
+                provider.fields.switch("movieMetadata").unwrap_or(false)
+                    || provider.fields.switch("useMovieNfo").unwrap_or(false)
             }
             AppArrSourceKind::Sonarr => {
-                external_import::field_bool(&provider.fields, "seriesMetadata").unwrap_or(false)
-                    || external_import::field_bool(&provider.fields, "episodeMetadata")
-                        .unwrap_or(false)
+                provider.fields.switch("seriesMetadata").unwrap_or(false)
+                    || provider.fields.switch("episodeMetadata").unwrap_or(false)
             }
         }
     }))
@@ -2791,10 +2790,10 @@ async fn source_import_selections(
             continue;
         };
 
-        let host = external_import::field_str(&dc.fields, "host").unwrap_or_default();
-        let port = external_import::field_str_or_number(&dc.fields, "port").unwrap_or_default();
-        let use_ssl = external_import::field_bool(&dc.fields, "useSsl").unwrap_or(false);
-        let url_base = external_import::field_str(&dc.fields, "urlBase").unwrap_or_default();
+        let host = dc.fields.text("host").unwrap_or_default();
+        let port = dc.fields.text_or_number("port").unwrap_or_default();
+        let use_ssl = dc.fields.switch("useSsl").unwrap_or(false);
+        let url_base = dc.fields.text("urlBase").unwrap_or_default();
 
         let mut config_obj = imported_download_client_connection_config(
             scryer_type,
@@ -2812,7 +2811,7 @@ async fn source_import_selections(
                 .get(&dedup_key)
                 .cloned()
                 .filter(|value| !value.trim().is_empty())
-                .or_else(|| external_import::field_str_sensitive(&dc.fields, "apiKey"));
+                .or_else(|| dc.fields.secret_text("apiKey"));
             // A missing key does not refuse the batch: the item fails on its own
             // with a credential reason and can be retried with a correction.
             if let Some(api_key) = api_key {
@@ -2820,14 +2819,14 @@ async fn source_import_selections(
             }
         } else {
             let dedup_key = format!("{}:{}:{}", scryer_type, host, port);
-            if let Some(username) = external_import::field_str(&dc.fields, "username") {
+            if let Some(username) = dc.fields.text("username") {
                 config_obj.insert("username".into(), serde_json::Value::String(username));
             }
             let password = dc_password_overrides
                 .get(&dedup_key)
                 .cloned()
                 .filter(|value| !value.trim().is_empty())
-                .or_else(|| external_import::field_str_sensitive(&dc.fields, "password"));
+                .or_else(|| dc.fields.secret_text("password"));
             if let Some(password) = password {
                 config_obj.insert("password".into(), serde_json::Value::String(password));
             }
@@ -2893,18 +2892,17 @@ async fn source_import_selections(
         });
     }
     for (idx, _) in all_indexers {
-        let Some(provider_type) =
-            external_import::map_indexer_provider_type(&idx.implementation, &idx.fields)
+        let Some(provider_type) = external_import::map_indexer_provider_type(&idx.implementation)
         else {
             continue;
         };
-        let base_url = external_import::field_str(&idx.fields, "baseUrl").unwrap_or_default();
+        let base_url = idx.fields.text("baseUrl").unwrap_or_default();
         let key = format!("{}:{}", provider_type, base_url);
         let api_key = idx_api_key_overrides
             .get(&key)
             .cloned()
             .filter(|value| !value.trim().is_empty())
-            .or_else(|| external_import::field_str_sensitive(&idx.fields, "apiKey"));
+            .or_else(|| idx.fields.secret_text("apiKey"));
         selections.push(scryer_application::source_import::SourceImportSelection {
             key,
             name: idx.name.clone(),
@@ -2913,7 +2911,7 @@ async fn source_import_selections(
                 provider_type: provider_type.into(),
                 base_url,
                 api_key,
-                api_path: external_import::field_str(&idx.fields, "apiPath"),
+                api_path: idx.fields.text("apiPath"),
             },
         });
     }
@@ -4133,15 +4131,15 @@ fn map_download_client(
     source: &str,
 ) -> ExternalImportDownloadClientPayload {
     let scryer_type = external_import::map_download_client_type(&dc.implementation);
-    let host = external_import::field_str(&dc.fields, "host");
-    let port = external_import::field_str_or_number(&dc.fields, "port");
-    let use_ssl = external_import::field_bool(&dc.fields, "useSsl").unwrap_or(false);
-    let url_base = external_import::field_str(&dc.fields, "urlBase");
-    let username = external_import::field_str(&dc.fields, "username");
-    // Use field_str_sensitive so that Sonarr/Radarr's "********" mask becomes
+    let host = dc.fields.text("host");
+    let port = dc.fields.text_or_number("port");
+    let use_ssl = dc.fields.switch("useSsl").unwrap_or(false);
+    let url_base = dc.fields.text("urlBase");
+    let username = dc.fields.text("username");
+    // Use secret_text so that Sonarr/Radarr's "********" mask becomes
     // None — callers can then detect that the key must be entered manually.
-    let api_key_present = external_import::field_str_sensitive(&dc.fields, "apiKey").is_some();
-    let password = external_import::field_str_sensitive(&dc.fields, "password");
+    let api_key_present = dc.fields.secret_text("apiKey").is_some();
+    let password = dc.fields.secret_text("password");
 
     let dedup_key = format!(
         "{}:{}:{}",
@@ -4169,9 +4167,9 @@ fn map_download_client(
 }
 
 fn map_indexer(idx: &ArrIndexer, source: &str) -> ExternalImportIndexerPayload {
-    let scryer_type = external_import::map_indexer_provider_type(&idx.implementation, &idx.fields);
-    let base_url = external_import::field_str(&idx.fields, "baseUrl");
-    let api_key_present = external_import::field_str_sensitive(&idx.fields, "apiKey").is_some();
+    let scryer_type = external_import::map_indexer_provider_type(&idx.implementation);
+    let base_url = idx.fields.text("baseUrl");
+    let api_key_present = idx.fields.secret_text("apiKey").is_some();
 
     let dedup_key = format!(
         "{}:{}",
@@ -4202,7 +4200,7 @@ mod tests {
     use scryer_application::external_import::{
         ArrDownloadClient, ArrEpisode, ArrIndexer, ArrMediaManagementConfig, ArrMetadataProvider,
         ArrMovie, ArrNamingConfig, ArrQualityProfile, ArrSeries, ArrSeriesSeason,
-        ArrSeriesStatistics,
+        ArrSeriesStatistics, ArrSettingValue, ProviderSettings,
     };
     use scryer_application::{
         ExternalIdProvider, ExternalImportArrSourceKind, ExternalImportArrSourceWarmupResult,
@@ -4786,9 +4784,9 @@ mod tests {
                 name: "Kodi".into(),
                 implementation: "XbmcMetadata".into(),
                 enable: true,
-                fields: HashMap::from([
-                    ("seriesMetadata".into(), Value::Bool(true)),
-                    ("episodeMetadata".into(), Value::Bool(true)),
+                fields: ProviderSettings::from([
+                    ("seriesMetadata".into(), ArrSettingValue::Bool(true)),
+                    ("episodeMetadata".into(), ArrSettingValue::Bool(true)),
                 ]),
             }],
             quality_profiles: vec![ArrQualityProfile {
@@ -4930,9 +4928,9 @@ mod tests {
                 name: "Kodi".into(),
                 implementation: "XbmcMetadata".into(),
                 enable: true,
-                fields: HashMap::from([
-                    ("seriesMetadata".into(), Value::Bool(true)),
-                    ("episodeMetadata".into(), Value::Bool(true)),
+                fields: ProviderSettings::from([
+                    ("seriesMetadata".into(), ArrSettingValue::Bool(true)),
+                    ("episodeMetadata".into(), ArrSettingValue::Bool(true)),
                 ]),
             }],
             quality_profiles: vec![ArrQualityProfile {
@@ -5199,9 +5197,9 @@ mod tests {
                 id: 1,
                 name: "qBittorrent".into(),
                 implementation: "qBittorrent".into(),
-                fields: HashMap::from([
-                    ("host".into(), Value::String("qb.local".into())),
-                    ("port".into(), Value::String("8080".into())),
+                fields: ProviderSettings::from([
+                    ("host".into(), ArrSettingValue::Text("qb.local".into())),
+                    ("port".into(), ArrSettingValue::Text("8080".into())),
                 ]),
             },
             "sonarr",
@@ -5243,9 +5241,9 @@ mod tests {
                 id: 1,
                 name: "Torrent Indexer".into(),
                 implementation: "Torznab".into(),
-                fields: HashMap::from([(
+                fields: ProviderSettings::from([(
                     "baseUrl".into(),
-                    Value::String("https://torznab.example".into()),
+                    ArrSettingValue::Text("https://torznab.example".into()),
                 )]),
             },
             "sonarr",
@@ -5319,9 +5317,9 @@ mod tests {
                 id: 1,
                 name: "NZBGeek".into(),
                 implementation: "Newznab".into(),
-                fields: HashMap::from([(
+                fields: ProviderSettings::from([(
                     "baseUrl".into(),
-                    Value::String("https://api.nzbgeek.info".into()),
+                    ArrSettingValue::Text("https://api.nzbgeek.info".into()),
                 )]),
             },
             "sonarr",
@@ -5477,9 +5475,9 @@ mod tests {
                 id: 1,
                 name: "Torrent Child".into(),
                 implementation: "Torznab".into(),
-                fields: HashMap::from([(
+                fields: ProviderSettings::from([(
                     "baseUrl".into(),
-                    Value::String("http://prowlarr.local/12345".into()),
+                    ArrSettingValue::Text("http://prowlarr.local/12345".into()),
                 )]),
             },
             Some("http://prowlarr.local"),
@@ -5497,12 +5495,12 @@ mod tests {
                 id: 1,
                 name: "Torrent Child".into(),
                 implementation: "Torznab".into(),
-                fields: HashMap::from([
+                fields: ProviderSettings::from([
                     (
                         "baseUrl".into(),
-                        Value::String("http://other-prowlarr.local/12345".into()),
+                        ArrSettingValue::Text("http://other-prowlarr.local/12345".into()),
                     ),
-                    ("apiPath".into(), Value::String("/api".into())),
+                    ("apiPath".into(), ArrSettingValue::Text("/api".into())),
                 ]),
             },
             Some("http://prowlarr.local"),

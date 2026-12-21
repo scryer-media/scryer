@@ -12,7 +12,6 @@ use std::marker::PhantomData;
 
 use serde::Deserialize;
 use serde::de::{self, Deserializer, IgnoredAny, MapAccess, SeqAccess, Visitor};
-use serde_json::Value;
 
 use super::ArrSettingValue;
 pub(super) use crate::json_lenient::{ArrayOr, ObjectOr, Scalar, Sent, Shaped};
@@ -241,15 +240,13 @@ lenient_record!(RootFolder {
 #[derive(Debug, Default)]
 pub(super) struct SettingField<'a> {
     pub(super) name: Field<'a>,
-    /// Present (`null` included) or absent. The settings of a download
-    /// client or indexer take any JSON type, so the value stays generic; the
-    /// list is a few dozen entries.
-    pub(super) value: Option<Value>,
+    /// Present (`null` included) or absent.
+    pub(super) value: Option<ArrSettingValue>,
 }
 
 lenient_record!(SettingField {
     "name" => name,
-    "value" => value via present_entry,
+    "value" => value via present,
 });
 
 /// A download client, indexer or metadata provider.
@@ -509,14 +506,14 @@ lenient_record!(FileRecord {
     "mediaInfo" => media_info,
     "languages" => languages,
 });
+
+/// A quality model: `{ "quality": {...}, "revision": {...} }`, or the
+/// quality fields directly.
 ///
 /// Every key is kept as sent, so two models are equal exactly when the
 /// objects they were read from are: a value of an unexpected shape is
 /// kept in its field, and a key the model does not read is kept in its
 /// leftovers. Neither allocates for a model of the usual shape.
-
-/// A quality model: `{ "quality": {...}, "revision": {...} }`, or the
-/// quality fields directly.
 #[derive(Debug, Default, Clone, PartialEq)]
 pub(super) struct QualityModel<'a> {
     /// Present (`null` included) or absent. When present it is the quality,
@@ -586,12 +583,12 @@ impl<'a> QualityModel<'a> {
                 modifier: sent_scalar(&self.modifier),
                 resolution: sent_scalar(&self.resolution),
             },
+        }
+    }
+
     /// The revision, when it is an object.
     pub(super) fn revision(&self) -> Option<&Revision<'a>> {
         self.revision.as_ref()?.object()
-    }
-
-        }
     }
 
     pub(super) fn into_owned(self) -> QualityModel<'static> {
@@ -627,10 +624,10 @@ impl QualityFields<'_> {
 
 /// A field no longer borrowed from the body.
 pub(super) fn owned(field: Field<'_>) -> Field<'static> {
-/// A quality revision, kept as sent like [`QualityModel`]'s fields.
     field.map(Scalar::into_owned)
 }
 
+/// A quality revision, kept as sent like [`QualityModel`]'s fields.
 #[derive(Debug, Default, Clone, PartialEq)]
 pub(super) struct Revision<'a> {
     pub(super) version: SentField<'a>,
@@ -824,7 +821,7 @@ mod tests {
             Some("Dutch".to_string())
         );
         let field = decode::<SettingField<'_>>(r#"{"name": "host", "value": 1, "value": null}"#);
-        assert_eq!(field.value, Some(Value::Null));
+        assert_eq!(field.value, Some(ArrSettingValue::Null));
     }
 
     #[test]
@@ -861,7 +858,7 @@ mod tests {
             vec![
                 (
                     "host".to_string(),
-                    Value::String("example.invalid".to_string())
+                    ArrSettingValue::Text("example.invalid".to_string())
                 ),
                 ("apiKey".to_string(), ArrSettingValue::Null),
             ]

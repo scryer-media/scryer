@@ -1,4 +1,3 @@
-use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -12,12 +11,13 @@ use scryer_outbound_http::{
     external_arr_reqwest_client, validate_operator_http_url,
 };
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
 use tokio::sync::RwLock;
 
 mod files;
+mod provider_settings;
 mod wire;
 pub use files::ArrSourceFile;
+pub use provider_settings::{ArrSettingValue, ProviderSettings};
 
 pub const EXTERNAL_IMPORT_HOST_RPS_LANE: &str = "external_import";
 pub const EXTERNAL_IMPORT_HOST_RPS_PROFILE: HostRpsProfile = HostRpsProfile::limited(200.0, 200);
@@ -30,21 +30,21 @@ pub struct ArrRootFolder {
 }
 
 /// Download client discovered from a Sonarr/Radarr instance.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone)]
 pub struct ArrDownloadClient {
     pub id: i64,
     pub name: String,
     pub implementation: String,
-    pub fields: HashMap<String, Value>,
+    pub fields: ProviderSettings,
 }
 
 /// Indexer discovered from a Sonarr/Radarr instance.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone)]
 pub struct ArrIndexer {
     pub id: i64,
     pub name: String,
     pub implementation: String,
-    pub fields: HashMap<String, Value>,
+    pub fields: ProviderSettings,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -65,13 +65,13 @@ pub struct ArrMediaManagementConfig {
     pub chown_group: Option<String>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone)]
 pub struct ArrMetadataProvider {
     pub id: i64,
     pub name: String,
     pub implementation: String,
     pub enable: bool,
-    pub fields: HashMap<String, Value>,
+    pub fields: ProviderSettings,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -1306,10 +1306,7 @@ pub fn map_download_client_type(implementation: &str) -> Option<&'static str> {
 /// This intentionally maps Arr's *nab families to Scryer's generic *nab
 /// plugins only. Provider-specific plugin matching is deferred until catalog
 /// metadata can drive it.
-pub fn map_indexer_provider_type(
-    implementation: &str,
-    _fields: &HashMap<String, Value>,
-) -> Option<&'static str> {
+pub fn map_indexer_provider_type(implementation: &str) -> Option<&'static str> {
     match implementation.trim().to_ascii_lowercase().as_str() {
         "newznab" => Some("newznab"),
         "torznab" => Some("torznab"),
@@ -1323,15 +1320,15 @@ pub fn detect_prowlarr_proxy_indexer(indexer: &ArrIndexer) -> Option<DetectedPro
         return None;
     }
 
-    let api_path = field_str(&indexer.fields, "apiPath")?;
+    let api_path = indexer.fields.text("apiPath")?;
     if api_path.trim().trim_end_matches('/') != "/api" {
         return None;
     }
 
-    let base_url = prowlarr_parent_base_url(&field_str(&indexer.fields, "baseUrl")?)?;
+    let base_url = prowlarr_parent_base_url(&indexer.fields.text("baseUrl")?)?;
     Some(DetectedProwlarrIndexer {
         base_url,
-        api_key: field_str_sensitive(&indexer.fields, "apiKey"),
+        api_key: indexer.fields.secret_text("apiKey"),
         child_name: indexer.name.clone(),
     })
 }
@@ -1345,14 +1342,14 @@ pub fn detect_linked_prowlarr_proxy_indexer(
         return None;
     }
 
-    let base_url = prowlarr_parent_base_url(&field_str(&indexer.fields, "baseUrl")?)?;
+    let base_url = prowlarr_parent_base_url(&indexer.fields.text("baseUrl")?)?;
     if !same_base_url(&base_url, linked_prowlarr_base_url) {
         return None;
     }
 
     Some(DetectedProwlarrIndexer {
         base_url,
-        api_key: field_str_sensitive(&indexer.fields, "apiKey"),
+        api_key: indexer.fields.secret_text("apiKey"),
         child_name: indexer.name.clone(),
     })
 }
@@ -1363,7 +1360,7 @@ pub fn should_skip_imported_indexer(indexer: &ArrIndexer) -> bool {
         return false;
     }
 
-    let Some(base_url) = field_str(&indexer.fields, "baseUrl") else {
+    let Some(base_url) = indexer.fields.text("baseUrl") else {
         return false;
     };
 
@@ -1397,50 +1394,6 @@ fn same_base_url(left: &str, right: &str) -> bool {
         .eq_ignore_ascii_case(right.trim().trim_end_matches('/'))
 }
 
-/// Supported Sonarr v4+ / Radarr v6+ builds replace sensitive field values with this placeholder
-/// in all API responses (both list and individual GET endpoints).
-const ARR_MASKED_VALUE: &str = "********";
-
-/// Extract a string value from the flattened fields map.
-pub fn field_str(fields: &HashMap<String, Value>, key: &str) -> Option<String> {
-    fields.get(key).and_then(|v| match v {
-        Value::String(s) if !s.is_empty() => Some(s.clone()),
-        _ => None,
-    })
-}
-
-/// Like `field_str`, but returns `None` for values masked by Sonarr/Radarr
-/// (`"********"`). Use this for sensitive fields such as `apiKey` and
-/// `password` so that callers can detect when a real value was not returned.
-pub fn field_str_sensitive(fields: &HashMap<String, Value>, key: &str) -> Option<String> {
-    fields.get(key).and_then(|v| match v {
-        Value::String(s) if !s.is_empty() && s != ARR_MASKED_VALUE => Some(s.clone()),
-        _ => None,
-    })
-}
-
-/// Extract a string from the fields map, falling back to empty string for numeric values.
-pub fn field_str_or_number(fields: &HashMap<String, Value>, key: &str) -> Option<String> {
-    fields.get(key).and_then(|v| match v {
-        Value::String(s) if !s.is_empty() => Some(s.clone()),
-        Value::Number(n) => Some(n.to_string()),
-        _ => None,
-    })
-}
-
-/// Extract a boolean from the fields map.
-pub fn field_bool(fields: &HashMap<String, Value>, key: &str) -> Option<bool> {
-    fields.get(key).and_then(|v| match v {
-        Value::Bool(b) => Some(*b),
-        Value::String(s) => match s.to_ascii_lowercase().as_str() {
-            "true" | "1" => Some(true),
-            "false" | "0" => Some(false),
-            _ => None,
-        },
-        _ => None,
-    })
-}
-
 /// The path of an embedded file record: its `path`, or its `relativePath`
 /// under the parent's folder. Only an object has one.
 fn arr_nested_file_path(
@@ -1470,10 +1423,9 @@ fn sonarr_episode_list_path(series_id: i64, api_prefix: &str) -> String {
     }
 }
 
-/// A provider's settings list as a name-to-value map. Entries without a
-/// string name or without a `value` key are skipped; a repeated name keeps
-/// its last value.
-fn flatten_arr_fields(fields: wire::List<wire::SettingField<'_>>) -> HashMap<String, Value> {
+/// A provider's settings list by name. Entries without a string name or
+/// without a `value` key are skipped; a repeated name keeps its last value.
+fn flatten_arr_fields(fields: wire::List<wire::SettingField<'_>>) -> ProviderSettings {
     wire::objects(fields)
         .filter_map(|field| {
             let name = field.name.as_ref()?.as_str()?.to_string();
@@ -1484,7 +1436,6 @@ fn flatten_arr_fields(fields: wire::List<wire::SettingField<'_>>) -> HashMap<Str
 
 #[cfg(test)]
 mod tests {
-    use std::collections::HashMap;
     use std::net::TcpListener as StdTcpListener;
     use std::sync::Arc;
 
@@ -1494,10 +1445,11 @@ mod tests {
     use tokio::sync::Mutex;
 
     use super::{
-        ArrIndexer, EXTERNAL_IMPORT_HOST_RPS_LANE, EXTERNAL_IMPORT_HOST_RPS_PROFILE,
-        ExternalArrApiBucket, ExternalArrClient, detect_linked_prowlarr_proxy_indexer,
-        detect_prowlarr_proxy_indexer, field_str_sensitive, map_download_client_type,
-        map_indexer_provider_type, should_skip_imported_indexer, sonarr_episode_list_path,
+        ArrIndexer, ArrSettingValue, EXTERNAL_IMPORT_HOST_RPS_LANE,
+        EXTERNAL_IMPORT_HOST_RPS_PROFILE, ExternalArrApiBucket, ExternalArrClient,
+        ProviderSettings, detect_linked_prowlarr_proxy_indexer, detect_prowlarr_proxy_indexer,
+        map_download_client_type, map_indexer_provider_type, should_skip_imported_indexer,
+        sonarr_episode_list_path,
     };
 
     #[test]
@@ -1710,7 +1662,7 @@ mod tests {
         let indexers = client.list_indexers().await.expect("indexer list");
 
         assert_eq!(indexers.len(), 41);
-        assert!(field_str_sensitive(&indexers[0].fields, "apiKey").is_none());
+        assert!(indexers[0].fields.secret_text("apiKey").is_none());
         let detected = detect_prowlarr_proxy_indexer(&indexers[0])
             .expect("masked proxy indexer should still be detected");
         assert_eq!(detected.base_url, "https://media.example.test/prowlarr");
@@ -1890,48 +1842,18 @@ mod tests {
 
     #[test]
     fn map_indexer_provider_type_maps_newznab_presets_to_generic_provider() {
-        assert_eq!(
-            map_indexer_provider_type(
-                "Newznab",
-                &HashMap::from([(
-                    "baseUrl".into(),
-                    Value::String("https://api.nzbgeek.info".into()),
-                )]),
-            ),
-            Some("newznab")
-        );
-        assert_eq!(
-            map_indexer_provider_type(
-                "Newznab",
-                &HashMap::from([(
-                    "baseUrl".into(),
-                    Value::String("https://api.dognzb.cr".into()),
-                )]),
-            ),
-            Some("newznab")
-        );
+        assert_eq!(map_indexer_provider_type("Newznab"), Some("newznab"));
+        assert_eq!(map_indexer_provider_type("Newznab"), Some("newznab"));
     }
 
     #[test]
     fn map_indexer_provider_type_maps_torznab_to_generic_provider() {
-        assert_eq!(
-            map_indexer_provider_type(
-                "Torznab",
-                &HashMap::from([(
-                    "baseUrl".into(),
-                    Value::String("https://torznab.example.com".into()),
-                )]),
-            ),
-            Some("torznab")
-        );
+        assert_eq!(map_indexer_provider_type("Torznab"), Some("torznab"));
     }
 
     #[test]
     fn map_indexer_provider_type_keeps_unknown_implementation_unsupported() {
-        assert_eq!(
-            map_indexer_provider_type("TorrentRss", &HashMap::new()),
-            None
-        );
+        assert_eq!(map_indexer_provider_type("TorrentRss"), None);
     }
 
     #[test]
@@ -1940,18 +1862,18 @@ mod tests {
             id: 1,
             name: "AnimeTosho".into(),
             implementation: "Torznab".into(),
-            fields: HashMap::from([(
+            fields: ProviderSettings::from([(
                 "baseUrl".into(),
-                Value::String("https://feed.animetosho.org".into()),
+                ArrSettingValue::Text("https://feed.animetosho.org".into()),
             )]),
         }));
         assert!(should_skip_imported_indexer(&ArrIndexer {
             id: 2,
             name: "AnimeTosho".into(),
             implementation: "Newznab".into(),
-            fields: HashMap::from([(
+            fields: ProviderSettings::from([(
                 "baseUrl".into(),
-                Value::String("https://animetosho.org".into()),
+                ArrSettingValue::Text("https://animetosho.org".into()),
             )]),
         }));
     }
@@ -1962,9 +1884,9 @@ mod tests {
             id: 1,
             name: "NZBGeek".into(),
             implementation: "Newznab".into(),
-            fields: HashMap::from([(
+            fields: ProviderSettings::from([(
                 "baseUrl".into(),
-                Value::String("https://api.nzbgeek.info".into()),
+                ArrSettingValue::Text("https://api.nzbgeek.info".into()),
             )]),
         }));
     }
@@ -1975,13 +1897,13 @@ mod tests {
             id: 1,
             name: "NZBGeek".into(),
             implementation: "Newznab".into(),
-            fields: HashMap::from([
+            fields: ProviderSettings::from([
                 (
                     "baseUrl".into(),
-                    Value::String("https://media.example.test/prowlarr/12345/".into()),
+                    ArrSettingValue::Text("https://media.example.test/prowlarr/12345/".into()),
                 ),
-                ("apiPath".into(), Value::String("/api".into())),
-                ("apiKey".into(), Value::String("secret".into())),
+                ("apiPath".into(), ArrSettingValue::Text("/api".into())),
+                ("apiKey".into(), ArrSettingValue::Text("secret".into())),
             ]),
         })
         .expect("prowlarr proxy indexer");
@@ -1997,12 +1919,12 @@ mod tests {
             id: 1,
             name: "Large ID".into(),
             implementation: "Torznab".into(),
-            fields: HashMap::from([
+            fields: ProviderSettings::from([
                 (
                     "baseUrl".into(),
-                    Value::String("http://prowlarr.local/123456".into()),
+                    ArrSettingValue::Text("http://prowlarr.local/123456".into()),
                 ),
-                ("apiPath".into(), Value::String("/api/".into())),
+                ("apiPath".into(), ArrSettingValue::Text("/api/".into())),
             ]),
         })
         .expect("prowlarr proxy indexer");
@@ -2018,12 +1940,12 @@ mod tests {
                 id: 1,
                 name: "Torrent Child".into(),
                 implementation: "Torznab".into(),
-                fields: HashMap::from([
+                fields: ProviderSettings::from([
                     (
                         "baseUrl".into(),
-                        Value::String("https://media.example.test/prowlarr/98765".into()),
+                        ArrSettingValue::Text("https://media.example.test/prowlarr/98765".into()),
                     ),
-                    ("apiKey".into(), Value::String("secret".into())),
+                    ("apiKey".into(), ArrSettingValue::Text("secret".into())),
                 ]),
             },
             "https://media.example.test/prowlarr",
@@ -2042,12 +1964,12 @@ mod tests {
                 id: 1,
                 name: "Direct Newznab".into(),
                 implementation: "Newznab".into(),
-                fields: HashMap::from([
+                fields: ProviderSettings::from([
                     (
                         "baseUrl".into(),
-                        Value::String("https://indexer.example/api".into()),
+                        ArrSettingValue::Text("https://indexer.example/api".into()),
                     ),
-                    ("apiPath".into(), Value::String("/api".into())),
+                    ("apiPath".into(), ArrSettingValue::Text("/api".into())),
                 ]),
             })
             .is_none()
@@ -2058,8 +1980,8 @@ mod tests {
 #[cfg(test)]
 mod source_client_tests {
     use super::{
-        ExternalArrClient, ExternalMaintainerrClient, MAINTAINERR_MAX_RESPONSE_BYTES,
-        MaintainerrArrProfiles,
+        ArrSettingValue, ExternalArrClient, ExternalMaintainerrClient,
+        MAINTAINERR_MAX_RESPONSE_BYTES, MaintainerrArrProfiles,
     };
     use crate::error_reasons::external_import as reasons;
     use serde_json::json;
@@ -2293,19 +2215,22 @@ mod source_client_tests {
             "fields": [{"name": "host", "value": "list-host"}]
         }]);
         for (detail, expected) in [
-            (r#"[1]"#, Vec::<(&str, serde_json::Value)>::new()),
+            (r#"[1]"#, Vec::<(&str, ArrSettingValue)>::new()),
             ("null", Vec::new()),
             (r#"{"fields": "none"}"#, Vec::new()),
             // Unreadable JSON falls back to the list's own fields.
-            ("not json", vec![("host", json!("list-host"))]),
+            (
+                "not json",
+                vec![("host", ArrSettingValue::Text("list-host".into()))],
+            ),
             (
                 r#"{"fields": [{"name": "host", "value": "first-host"},
                                {"name": "apiKey", "value": null},
                                {"name": "port"},
                                {"name": "host", "value": "last-host"}]}"#,
                 vec![
-                    ("apiKey", serde_json::Value::Null),
-                    ("host", json!("last-host")),
+                    ("apiKey", ArrSettingValue::Null),
+                    ("host", ArrSettingValue::Text("last-host".into())),
                 ],
             ),
         ] {
@@ -2324,7 +2249,7 @@ mod source_client_tests {
             let mut fields = clients[0]
                 .fields
                 .iter()
-                .map(|(name, value)| (name.as_str(), value.clone()))
+                .map(|(name, value)| (name, value.clone()))
                 .collect::<Vec<_>>();
             fields.sort_by(|a, b| a.0.cmp(b.0));
             assert_eq!(fields, expected, "{detail}");
