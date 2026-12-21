@@ -59,7 +59,8 @@ impl ResolvedTitleOptionsInput {
 /// Refused with `INTERFACE_RESERVED_TAG`: search languages and aliases (set
 /// through the title options, which bound them) and the layout mark the server
 /// records. Any other `scryer:` entry no setting reads is accepted and left
-/// out: it is not stored and `tags` does not report it back.
+/// out: it is not stored and `tags` does not report it back. More labels than
+/// `updateTitleTags` lets a title carry are refused with its reason.
 pub(crate) fn parse_submitted_title_tags(
     tags: &[String],
 ) -> GqlResult<scryer_domain::TitleSettings> {
@@ -92,6 +93,18 @@ pub(crate) fn parse_submitted_title_tags(
     }
     let parsed =
         scryer_domain::parse_title_tag_bag(tags, scryer_domain::TitleTagBagSource::Submitted);
+    let label_count = parsed.labels.len();
+    if label_count > scryer_application::MAX_USER_TAGS_PER_TITLE {
+        return Err(to_gql_error(
+            scryer_application::AppError::validation_refused(
+                scryer_application::error_reasons::catalog::TITLE_CARRY_MOST_TAGS,
+                format!(
+                    "a title can carry at most {} tags; this change would leave it with {label_count}",
+                    scryer_application::MAX_USER_TAGS_PER_TITLE
+                ),
+            ),
+        ));
+    }
     let mut options = parsed.options;
     options.library_layout_applied = false;
     options.community_layout_available = false;
@@ -398,6 +411,37 @@ mod tests {
                 "{tag}"
             );
         }
+    }
+
+    #[test]
+    fn map_add_input_takes_fifty_labels_and_refuses_fifty_one() {
+        let bag = |count: usize| {
+            let mut tags = (0..count)
+                .map(|index| format!("label-{index}"))
+                .collect::<Vec<_>>();
+            // Neither a repeat nor a setting counts as a label.
+            tags.push("label-0".to_string());
+            tags.push("scryer:quality-profile:fixture".to_string());
+            tags
+        };
+        let mut input = add_input(MediaFacetValue::Series, Vec::new());
+        input.tags = bag(50);
+        let mapped = map_add_input(input, None).expect("fifty labels should map");
+        assert_eq!(mapped.tags.len(), 50);
+
+        let mut input = add_input(MediaFacetValue::Series, Vec::new());
+        input.tags = bag(51);
+        let error = map_add_input(input, None)
+            .err()
+            .expect("fifty-one labels should be refused");
+        assert_eq!(
+            error
+                .extensions
+                .as_ref()
+                .and_then(|extensions| extensions.get("reason"))
+                .cloned(),
+            Some(async_graphql::Value::from("CATALOG_TITLE_CARRY_MOST_TAGS"))
+        );
     }
 
     #[test]
