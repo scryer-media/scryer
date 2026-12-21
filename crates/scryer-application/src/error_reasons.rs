@@ -132,278 +132,835 @@ pub mod raw_search {
 }
 
 pub mod library {
-    /// A library scan is already running.
-    pub const SCAN_ALREADY_RUNNING: &str = "LIBRARY_SCAN_ALREADY_RUNNING";
-    /// Library roots must be unique within a library.
-    pub const ROOT_DUPLICATED: &str = "LIBRARY_ROOT_DUPLICATED";
-    /// This library root is already used by another library.
-    pub const ROOT_ALREADY_ASSIGNED: &str = "LIBRARY_ROOT_ALREADY_ASSIGNED";
-    /// This library root cannot be used.
-    pub const ROOT_CANNOT_USED: &str = "LIBRARY_ROOT_CANNOT_USED";
-    /// Library was not found.
-    pub const RESOURCE_NOT_FOUND: &str = "LIBRARY_RESOURCE_NOT_FOUND";
-    /// Library name is required.
-    pub const NAME_REQUIRED: &str = "LIBRARY_NAME_REQUIRED";
-    /// Libraries require at least one root folder.
-    pub const ROOT_REQUIRED: &str = "LIBRARY_ROOT_REQUIRED";
-    /// A title under a root being removed is held by a location operation or an in-flight deletion.
-    pub const ROOT_TITLES_BUSY: &str = "LIBRARY_ROOT_TITLES_BUSY";
-    /// A stored library root was resubmitted by path without its id.
-    pub const ROOT_ID_REQUIRED: &str = "LIBRARY_ROOT_ID_REQUIRED";
-    /// An edit drops stored roots it did not list as removed. Carries
-    /// [`ROOT_REMOVAL_UNACKNOWLEDGED_IDS_FACT`] and
-    /// [`ROOT_REMOVAL_UNACKNOWLEDGED_PATHS_FACT`].
-    pub const ROOT_REMOVAL_NOT_ACKNOWLEDGED: &str = "LIBRARY_ROOT_REMOVAL_NOT_ACKNOWLEDGED";
-    /// An edit lists as removed a root it keeps or the library does not have.
-    /// Carries [`ROOT_REMOVAL_MISMATCHED_IDS_FACT`].
-    pub const ROOT_REMOVAL_MISMATCH: &str = "LIBRARY_ROOT_REMOVAL_MISMATCH";
-    /// One edit names the same stored root id more than once.
-    pub const ROOT_ID_DUPLICATED: &str = "LIBRARY_ROOT_ID_DUPLICATED";
-    /// Another library of the same facet already has this name.
-    pub const NAME_TAKEN: &str = "LIBRARY_NAME_TAKEN";
-    /// Default libraries cannot be deleted.
-    pub const DEFAULT_LIBRARIES_CANNOT_DELETED: &str = "LIBRARY_DEFAULT_LIBRARIES_CANNOT_DELETED";
-    /// The library is already being deleted by a running job.
-    pub const DELETION_ALREADY_RUNNING: &str = "LIBRARY_DELETION_ALREADY_RUNNING";
-    /// Library scan session was not found.
-    pub const SCAN_SESSION_NOT_FOUND: &str = "LIBRARY_SCAN_SESSION_NOT_FOUND";
-    /// Library scan session is not cancelable.
-    pub const SCAN_CANCEL_UNAVAILABLE: &str = "LIBRARY_SCAN_CANCEL_UNAVAILABLE";
-    /// No library roots are configured for this media type.
-    pub const ROOTS_NOT_CONFIGURED: &str = "LIBRARY_ROOTS_NOT_CONFIGURED";
-    /// Library path is not a directory.
-    pub const PATH_NOT_DIRECTORY: &str = "LIBRARY_PATH_NOT_DIRECTORY";
-    /// Default  library was not found.
-    pub const DEFAULT_LIBRARY_NOT_FOUND: &str = "LIBRARY_DEFAULT_LIBRARY_NOT_FOUND";
-    /// Requested facet does not match title facet.
+    /// A condition a library request is refused on: one variant per condition, each with its stable wire code.
+    #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+    pub enum LibraryReason {
+        /// The library keeps an added quality profile's files beside the main profile's, so its file name template must use the quality profile token.
+        TemplateQualityProfileTokenRequired,
+        /// The file name template puts the quality profile token, or the optional group holding it, directly after a dot.
+        TemplateQualityProfileTokenAfterDot,
+        /// A library scan is already running.
+        ScanAlreadyRunning,
+        /// Library roots must be unique within a library.
+        RootDuplicated,
+        /// This library root is already used by another library.
+        RootAlreadyAssigned,
+        /// This library root cannot be used.
+        RootCannotUsed,
+        /// Library was not found.
+        ResourceNotFound,
+        /// Library name is required.
+        NameRequired,
+        /// Libraries require at least one root folder.
+        RootRequired,
+        /// A title under a root being removed is held by a location operation or an in-flight deletion.
+        RootTitlesBusy,
+        /// A stored library root was resubmitted by path without its id.
+        RootIdRequired,
+        /// An edit drops stored roots it did not list as removed. Carries
+        /// [`ROOT_REMOVAL_UNACKNOWLEDGED_IDS_FACT`] and
+        /// [`ROOT_REMOVAL_UNACKNOWLEDGED_PATHS_FACT`].
+        RootRemovalNotAcknowledged,
+        /// An edit lists as removed a root it keeps or the library does not have.
+        /// Carries [`ROOT_REMOVAL_MISMATCHED_IDS_FACT`].
+        RootRemovalMismatch,
+        /// One edit names the same stored root id more than once.
+        RootIdDuplicated,
+        /// Another library of the same facet already has this name.
+        NameTaken,
+        /// Default libraries cannot be deleted.
+        DefaultLibrariesCannotDeleted,
+        /// The library is already being deleted by a running job.
+        DeletionAlreadyRunning,
+        /// Library scan session was not found.
+        ScanSessionNotFound,
+        /// Library scan session is not cancelable.
+        ScanCancelUnavailable,
+        /// No library roots are configured for this media type.
+        RootsNotConfigured,
+        /// Library path is not a directory.
+        PathNotDirectory,
+        /// Default  library was not found.
+        DefaultLibraryNotFound,
+        /// Requested facet does not match title facet.
+        RequestedFacetDoesNotMatchTitleFacet,
+        /// Renamer_disabled.
+        RenamerDisabled,
+        /// Rename_stale_plan.
+        RenameStalePlan,
+        /// A title with files changes Library numbering only together with the
+        /// rename that moves its files to the new numbering.
+        NumberingChangeRequiresRename,
+        /// The rename for the new Library numbering has a file it cannot move, so
+        /// the numbering is left as it was.
+        NumberingSwitchPlanBlocked,
+        /// The episode layout for the title's new Library numbering could not be
+        /// written, so its files are not recorded as following it.
+        LayoutNotWritten,
+        /// The episode layout for the title's new Library numbering could not be
+        /// written, and putting the previous numbering back failed too: the new
+        /// numbering stays saved without its layout, and no file moved.
+        NumberingRestoreFailed,
+        /// The pending import is not a first scan waiting for its Library
+        /// numbering to be chosen.
+        NumberingChoiceNotPending,
+        /// Destination folder already contains other title folders; it is an organizing folder, not a title folder.
+        FolderNotTitleBoundary,
+        /// Refusing to delete or restore this path because it is outside the configured media roots.
+        PathOutsideLibraryRoot,
+        /// The path or naming template contains an invalid path component; use only relative, non-empty components other than . and ..
+        PathComponentInvalid,
+        /// The naming template must include an identity token.
+        TemplateIdentityTokenRequired,
+        /// Invalid episode folder optional group.
+        EpisodeFolderOptionalGroupInvalid,
+        /// Unclosed episode folder token.
+        UnclosedEpisodeFolderToken,
+        /// Invalid episode folder pattern.
+        EpisodeFolderPatternInvalid,
+        /// The naming template contains an unmatched brace.
+        TemplateBracesUnbalanced,
+        /// The naming template uses an unsupported token.
+        TemplateTokenUnsupported,
+        /// Rename template is required.
+        TemplateRequired,
+        /// Pending import path is missing or invalid.
+        PendingImportPathInvalid,
+        /// Pending import file is unavailable.
+        PendingImportFileUnavailable,
+        /// Pending import path is not a file.
+        PendingImportPathNotFile,
+        /// Folder ownership conflicts cannot be bound or adopted.
+        FolderOwnershipConflict,
+        /// This pending import is already being resolved.
+        PendingImportAlreadyBeingResolved,
+        /// Pending import path is a folder, not a file, so it cannot be bound to episodes; its stale title link was cleared, so reload pending imports and attach the folder to a title again.
+        PendingImportPathFolderNotFileSoCannotBoundEpisodes,
+        /// Pending import id is required.
+        PendingImportIdRequired,
+        /// One bulk ignore names more distinct pending imports than it accepts.
+        /// Carries [`PENDING_IMPORT_IGNORE_MAX_IDS_FACT`] and
+        /// [`PENDING_IMPORT_IGNORE_REQUESTED_IDS_FACT`].
+        PendingImportIgnoreBatchTooLarge,
+        /// Pending import was not found.
+        PendingImportNotFound,
+        /// Pending import requires explicit episode binding.
+        PendingImportRequiresExplicitEpisodeBinding,
+        /// A title identity is required.
+        TitleIdentityRequired,
+        /// Title already exists in this library.
+        TitleAlreadyExistsLibrary,
+        /// Pending import path is unavailable.
+        PendingImportPathUnavailable,
+        /// Pending import path is not a file or directory.
+        PendingImportPathNotFileDirectory,
+        /// Pending import directory contains no files to attach.
+        PendingImportDirectoryContainsNoFilesAttach,
+        /// Pending import path has no parent folder.
+        PendingImportPathNoParentFolder,
+        /// Failed to attach pending import file to selected movie.
+        FailedAttachPendingImportFileSelectedMovie,
+        /// Pending import does not have a known title.
+        PendingImportDoesNotKnownTitle,
+        /// The collection does not belong to this title.
+        CollectionDoesNotBelongTitle,
+        /// At least one episode must be selected.
+        EpisodeSelectionRequired,
+        /// One or more selected episodes do not belong to the target title.
+        OneMoreSelectedEpisodesDoNotBelongTargetTitle,
+        /// Failed to bind pending import file to selected episodes.
+        FailedBindPendingImportFileSelectedEpisodes,
+        /// Recycle entry id is not a valid opaque id.
+        RecycleEntryIdNotValidOpaqueId,
+        /// Refusing to delete or restore this file because it is a symlink.
+        SymlinkRefused,
+        /// Refusing to delete or restore this file because it is not a regular file.
+        RegularFileRequired,
+        /// Refusing to recycle this file because the recycle bin path is unsafe.
+        RecycleBinPathUnsafe,
+        /// Refusing to delete or restore this file because no configured media roots are available.
+        MediaRootRequired,
+        /// Refusing to restore this recycled file because its destination is occupied.
+        DestinationOccupied,
+        /// At least one episode id is required.
+        EpisodeIdRequired,
+        /// Scoped policy deletion cannot remove directories.
+        ScopedPolicyDeletionCannotRemoveDirectories,
+        /// Lifecycle deletion targets changed; re-evaluation required.
+        LifecycleDeletionTargetsChanged,
+        /// Lifecycle deletion file changed; re-evaluation required.
+        LifecycleDeletionFileChanged,
+        /// Lifecycle deletion fingerprint changed.
+        LifecycleDeletionFingerprintChanged,
+        /// External subtitle was not found.
+        ExternalSubtitleNotFound,
+        /// Only provider-backed downloaded subtitles can be blocklisted.
+        OnlyProviderBackedDownloadedSubtitlesBlocklisted,
+        /// Media file was not found.
+        MediaFileNotFound,
+        /// Recorded media path is outside its title's owned folder.
+        RecordedMediaPathOutsideTitleSOwnedFolder,
+        /// Title folder overlaps another title; refusing media deletion.
+        TitleFolderOverlapsAnotherTitle,
+        /// Recorded subtitle path is outside its title's owned folder.
+        RecordedSubtitlePathOutsideTitleSOwnedFolder,
+        /// Recorded media path has no folder.
+        RecordedMediaPathNoFolder,
+        /// Title has no recorded media.
+        TitleNoRecordedMedia,
+        /// Batch size must be positive.
+        BatchSizeOutOfRange,
+        /// Title directory is not a directory.
+        TitleDirectoryNotDirectory,
+        /// Title has no owned folder.
+        TitleNoOwnedFolder,
+        /// Owned folder is unavailable.
+        OwnedFolderUnavailable,
+        /// Library scan is not supported for this facet.
+        ScanUnsupported,
+        /// Title library scan is only supported for episodic titles.
+        TitleLibraryScanOnlySupportedEpisodicTitles,
+        /// Selected folder is an organizing folder or mixed title layout; select the title folder containing its media.
+        SelectedFolderOrganizingFolderMixedTitleLayout,
+        /// Media identity conflicts with the proposed title folder.
+        MediaIdentityConflictsProposedTitleFolder,
+        /// Linked folder requires explicit ownership resolution before scanning.
+        LinkedFolderRequiresExplicitOwnershipResolutionBeforeScanning,
+        /// A linked title folder points at a library root, at a folder that holds
+        /// one, or at a folder inside one, so it is not converted.
+        LinkedFolderTargetInLibrary,
+        /// A linked title folder points at a title's recorded folder, at a folder
+        /// inside one, or at a folder that holds one, so it is not converted.
+        LinkedFolderTargetInTitleFolder,
+        /// The folder a linked title folder points at cannot be read.
+        LinkedFolderTargetUnavailable,
+        /// The library's filesystem cannot hold the links a linked title folder
+        /// is converted into.
+        LinkedFolderLinksNotSupported,
+        /// Converting a linked title folder failed and was undone.
+        LinkedFolderConversionFailed,
+        /// Automatic title discovery depth limit reached.
+        AutomaticTitleDiscoveryDepthLimitReached,
+        /// Destination folder contains an independent or unresolved title boundary.
+        DestinationFolderContainsIndependentUnresolvedTitleBoundary,
+        /// At least one title is required for renaming.
+        TitleRequired,
+        /// Duplicate title id in rename request.
+        TitleIdRenameRequestDuplicated,
+        /// A rename is already running for this title.
+        RenameAlreadyRunning,
+        /// Refusing to delete this path because it has no parent directory.
+        DeleteTargetParentRequired,
+        /// Refusing to delete this path because it is outside the configured root folders.
+        DeleteTargetOutsideRoots,
+        /// A configured root folder is invalid.
+        ConfiguredRootFolderInvalid,
+        /// No configured root folders are available for safe deletion.
+        NoRootFoldersUnavailable,
+        /// Path must be absolute.
+        PathInvalid,
+        /// Path cannot escape its root.
+        PathCannotEscapeRoot,
+        /// Refusing to delete a directory from a single-file delete.
+        DeleteTargetNotFile,
+        /// The proposed rename path lies outside its library root.
+        RenamePathOutsideRoot,
+        /// The selected title folders overlap.
+        RenameFoldersOverlap,
+        /// An Additional movie or its companion cannot safely follow a folder rename.
+        RenameAdditionalFolderMoveBlocked,
+        /// The template optional group is invalid.
+        TemplateOptionalGroupInvalid,
+        /// The folder is not a valid title boundary for scanning.
+        ScanFolderBoundaryInvalid,
+        /// The requested default monitoring choice is not supported for the library's facet.
+        DefaultMonitorTypeInvalid,
+    }
+
+    impl LibraryReason {
+        /// Every variant, in the order the codes are listed.
+        pub const ALL: [Self; 113] = [
+            Self::TemplateQualityProfileTokenRequired,
+            Self::TemplateQualityProfileTokenAfterDot,
+            Self::ScanAlreadyRunning,
+            Self::RootDuplicated,
+            Self::RootAlreadyAssigned,
+            Self::RootCannotUsed,
+            Self::ResourceNotFound,
+            Self::NameRequired,
+            Self::RootRequired,
+            Self::RootTitlesBusy,
+            Self::RootIdRequired,
+            Self::RootRemovalNotAcknowledged,
+            Self::RootRemovalMismatch,
+            Self::RootIdDuplicated,
+            Self::NameTaken,
+            Self::DefaultLibrariesCannotDeleted,
+            Self::DeletionAlreadyRunning,
+            Self::ScanSessionNotFound,
+            Self::ScanCancelUnavailable,
+            Self::RootsNotConfigured,
+            Self::PathNotDirectory,
+            Self::DefaultLibraryNotFound,
+            Self::RequestedFacetDoesNotMatchTitleFacet,
+            Self::RenamerDisabled,
+            Self::RenameStalePlan,
+            Self::NumberingChangeRequiresRename,
+            Self::NumberingSwitchPlanBlocked,
+            Self::LayoutNotWritten,
+            Self::NumberingRestoreFailed,
+            Self::NumberingChoiceNotPending,
+            Self::FolderNotTitleBoundary,
+            Self::PathOutsideLibraryRoot,
+            Self::PathComponentInvalid,
+            Self::TemplateIdentityTokenRequired,
+            Self::EpisodeFolderOptionalGroupInvalid,
+            Self::UnclosedEpisodeFolderToken,
+            Self::EpisodeFolderPatternInvalid,
+            Self::TemplateBracesUnbalanced,
+            Self::TemplateTokenUnsupported,
+            Self::TemplateRequired,
+            Self::PendingImportPathInvalid,
+            Self::PendingImportFileUnavailable,
+            Self::PendingImportPathNotFile,
+            Self::FolderOwnershipConflict,
+            Self::PendingImportAlreadyBeingResolved,
+            Self::PendingImportPathFolderNotFileSoCannotBoundEpisodes,
+            Self::PendingImportIdRequired,
+            Self::PendingImportIgnoreBatchTooLarge,
+            Self::PendingImportNotFound,
+            Self::PendingImportRequiresExplicitEpisodeBinding,
+            Self::TitleIdentityRequired,
+            Self::TitleAlreadyExistsLibrary,
+            Self::PendingImportPathUnavailable,
+            Self::PendingImportPathNotFileDirectory,
+            Self::PendingImportDirectoryContainsNoFilesAttach,
+            Self::PendingImportPathNoParentFolder,
+            Self::FailedAttachPendingImportFileSelectedMovie,
+            Self::PendingImportDoesNotKnownTitle,
+            Self::CollectionDoesNotBelongTitle,
+            Self::EpisodeSelectionRequired,
+            Self::OneMoreSelectedEpisodesDoNotBelongTargetTitle,
+            Self::FailedBindPendingImportFileSelectedEpisodes,
+            Self::RecycleEntryIdNotValidOpaqueId,
+            Self::SymlinkRefused,
+            Self::RegularFileRequired,
+            Self::RecycleBinPathUnsafe,
+            Self::MediaRootRequired,
+            Self::DestinationOccupied,
+            Self::EpisodeIdRequired,
+            Self::ScopedPolicyDeletionCannotRemoveDirectories,
+            Self::LifecycleDeletionTargetsChanged,
+            Self::LifecycleDeletionFileChanged,
+            Self::LifecycleDeletionFingerprintChanged,
+            Self::ExternalSubtitleNotFound,
+            Self::OnlyProviderBackedDownloadedSubtitlesBlocklisted,
+            Self::MediaFileNotFound,
+            Self::RecordedMediaPathOutsideTitleSOwnedFolder,
+            Self::TitleFolderOverlapsAnotherTitle,
+            Self::RecordedSubtitlePathOutsideTitleSOwnedFolder,
+            Self::RecordedMediaPathNoFolder,
+            Self::TitleNoRecordedMedia,
+            Self::BatchSizeOutOfRange,
+            Self::TitleDirectoryNotDirectory,
+            Self::TitleNoOwnedFolder,
+            Self::OwnedFolderUnavailable,
+            Self::ScanUnsupported,
+            Self::TitleLibraryScanOnlySupportedEpisodicTitles,
+            Self::SelectedFolderOrganizingFolderMixedTitleLayout,
+            Self::MediaIdentityConflictsProposedTitleFolder,
+            Self::LinkedFolderRequiresExplicitOwnershipResolutionBeforeScanning,
+            Self::LinkedFolderTargetInLibrary,
+            Self::LinkedFolderTargetInTitleFolder,
+            Self::LinkedFolderTargetUnavailable,
+            Self::LinkedFolderLinksNotSupported,
+            Self::LinkedFolderConversionFailed,
+            Self::AutomaticTitleDiscoveryDepthLimitReached,
+            Self::DestinationFolderContainsIndependentUnresolvedTitleBoundary,
+            Self::TitleRequired,
+            Self::TitleIdRenameRequestDuplicated,
+            Self::RenameAlreadyRunning,
+            Self::DeleteTargetParentRequired,
+            Self::DeleteTargetOutsideRoots,
+            Self::ConfiguredRootFolderInvalid,
+            Self::NoRootFoldersUnavailable,
+            Self::PathInvalid,
+            Self::PathCannotEscapeRoot,
+            Self::DeleteTargetNotFile,
+            Self::RenamePathOutsideRoot,
+            Self::RenameFoldersOverlap,
+            Self::RenameAdditionalFolderMoveBlocked,
+            Self::TemplateOptionalGroupInvalid,
+            Self::ScanFolderBoundaryInvalid,
+            Self::DefaultMonitorTypeInvalid,
+        ];
+
+        /// The stable wire code.
+        pub const fn code(self) -> &'static str {
+            match self {
+                Self::TemplateQualityProfileTokenRequired => {
+                    "LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_REQUIRED"
+                }
+                Self::TemplateQualityProfileTokenAfterDot => {
+                    "LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_AFTER_DOT"
+                }
+                Self::ScanAlreadyRunning => "LIBRARY_SCAN_ALREADY_RUNNING",
+                Self::RootDuplicated => "LIBRARY_ROOT_DUPLICATED",
+                Self::RootAlreadyAssigned => "LIBRARY_ROOT_ALREADY_ASSIGNED",
+                Self::RootCannotUsed => "LIBRARY_ROOT_CANNOT_USED",
+                Self::ResourceNotFound => "LIBRARY_RESOURCE_NOT_FOUND",
+                Self::NameRequired => "LIBRARY_NAME_REQUIRED",
+                Self::RootRequired => "LIBRARY_ROOT_REQUIRED",
+                Self::RootTitlesBusy => "LIBRARY_ROOT_TITLES_BUSY",
+                Self::RootIdRequired => "LIBRARY_ROOT_ID_REQUIRED",
+                Self::RootRemovalNotAcknowledged => "LIBRARY_ROOT_REMOVAL_NOT_ACKNOWLEDGED",
+                Self::RootRemovalMismatch => "LIBRARY_ROOT_REMOVAL_MISMATCH",
+                Self::RootIdDuplicated => "LIBRARY_ROOT_ID_DUPLICATED",
+                Self::NameTaken => "LIBRARY_NAME_TAKEN",
+                Self::DefaultLibrariesCannotDeleted => "LIBRARY_DEFAULT_LIBRARIES_CANNOT_DELETED",
+                Self::DeletionAlreadyRunning => "LIBRARY_DELETION_ALREADY_RUNNING",
+                Self::ScanSessionNotFound => "LIBRARY_SCAN_SESSION_NOT_FOUND",
+                Self::ScanCancelUnavailable => "LIBRARY_SCAN_CANCEL_UNAVAILABLE",
+                Self::RootsNotConfigured => "LIBRARY_ROOTS_NOT_CONFIGURED",
+                Self::PathNotDirectory => "LIBRARY_PATH_NOT_DIRECTORY",
+                Self::DefaultLibraryNotFound => "LIBRARY_DEFAULT_LIBRARY_NOT_FOUND",
+                Self::RequestedFacetDoesNotMatchTitleFacet => {
+                    "LIBRARY_REQUESTED_FACET_DOES_NOT_MATCH_TITLE_FACET"
+                }
+                Self::RenamerDisabled => "LIBRARY_RENAMER_DISABLED",
+                Self::RenameStalePlan => "LIBRARY_RENAME_STALE_PLAN",
+                Self::NumberingChangeRequiresRename => "LIBRARY_NUMBERING_CHANGE_REQUIRES_RENAME",
+                Self::NumberingSwitchPlanBlocked => "LIBRARY_NUMBERING_SWITCH_PLAN_BLOCKED",
+                Self::LayoutNotWritten => "LIBRARY_LAYOUT_NOT_WRITTEN",
+                Self::NumberingRestoreFailed => "LIBRARY_NUMBERING_RESTORE_FAILED",
+                Self::NumberingChoiceNotPending => "LIBRARY_NUMBERING_CHOICE_NOT_PENDING",
+                Self::FolderNotTitleBoundary => "LIBRARY_FOLDER_NOT_TITLE_BOUNDARY",
+                Self::PathOutsideLibraryRoot => "LIBRARY_PATH_OUTSIDE_LIBRARY_ROOT",
+                Self::PathComponentInvalid => "LIBRARY_PATH_COMPONENT_INVALID",
+                Self::TemplateIdentityTokenRequired => "LIBRARY_TEMPLATE_IDENTITY_TOKEN_REQUIRED",
+                Self::EpisodeFolderOptionalGroupInvalid => {
+                    "LIBRARY_EPISODE_FOLDER_OPTIONAL_GROUP_INVALID"
+                }
+                Self::UnclosedEpisodeFolderToken => "LIBRARY_UNCLOSED_EPISODE_FOLDER_TOKEN",
+                Self::EpisodeFolderPatternInvalid => "LIBRARY_EPISODE_FOLDER_PATTERN_INVALID",
+                Self::TemplateBracesUnbalanced => "LIBRARY_TEMPLATE_BRACES_UNBALANCED",
+                Self::TemplateTokenUnsupported => "LIBRARY_TEMPLATE_TOKEN_UNSUPPORTED",
+                Self::TemplateRequired => "LIBRARY_TEMPLATE_REQUIRED",
+                Self::PendingImportPathInvalid => "LIBRARY_PENDING_IMPORT_PATH_INVALID",
+                Self::PendingImportFileUnavailable => "LIBRARY_PENDING_IMPORT_FILE_UNAVAILABLE",
+                Self::PendingImportPathNotFile => "LIBRARY_PENDING_IMPORT_PATH_NOT_FILE",
+                Self::FolderOwnershipConflict => "LIBRARY_FOLDER_OWNERSHIP_CONFLICT",
+                Self::PendingImportAlreadyBeingResolved => {
+                    "LIBRARY_PENDING_IMPORT_ALREADY_BEING_RESOLVED"
+                }
+                Self::PendingImportPathFolderNotFileSoCannotBoundEpisodes => {
+                    "LIBRARY_PENDING_IMPORT_PATH_FOLDER_NOT_FILE_SO_CANNOT_BOUND_EPISODES"
+                }
+                Self::PendingImportIdRequired => "LIBRARY_PENDING_IMPORT_ID_REQUIRED",
+                Self::PendingImportIgnoreBatchTooLarge => {
+                    "LIBRARY_PENDING_IMPORT_IGNORE_BATCH_TOO_LARGE"
+                }
+                Self::PendingImportNotFound => "LIBRARY_PENDING_IMPORT_NOT_FOUND",
+                Self::PendingImportRequiresExplicitEpisodeBinding => {
+                    "LIBRARY_PENDING_IMPORT_REQUIRES_EXPLICIT_EPISODE_BINDING"
+                }
+                Self::TitleIdentityRequired => "LIBRARY_TITLE_IDENTITY_REQUIRED",
+                Self::TitleAlreadyExistsLibrary => "LIBRARY_TITLE_ALREADY_EXISTS_LIBRARY",
+                Self::PendingImportPathUnavailable => "LIBRARY_PENDING_IMPORT_PATH_UNAVAILABLE",
+                Self::PendingImportPathNotFileDirectory => {
+                    "LIBRARY_PENDING_IMPORT_PATH_NOT_FILE_DIRECTORY"
+                }
+                Self::PendingImportDirectoryContainsNoFilesAttach => {
+                    "LIBRARY_PENDING_IMPORT_DIRECTORY_CONTAINS_NO_FILES_ATTACH"
+                }
+                Self::PendingImportPathNoParentFolder => {
+                    "LIBRARY_PENDING_IMPORT_PATH_NO_PARENT_FOLDER"
+                }
+                Self::FailedAttachPendingImportFileSelectedMovie => {
+                    "LIBRARY_FAILED_ATTACH_PENDING_IMPORT_FILE_SELECTED_MOVIE"
+                }
+                Self::PendingImportDoesNotKnownTitle => {
+                    "LIBRARY_PENDING_IMPORT_DOES_NOT_KNOWN_TITLE"
+                }
+                Self::CollectionDoesNotBelongTitle => "LIBRARY_COLLECTION_DOES_NOT_BELONG_TITLE",
+                Self::EpisodeSelectionRequired => "LIBRARY_EPISODE_SELECTION_REQUIRED",
+                Self::OneMoreSelectedEpisodesDoNotBelongTargetTitle => {
+                    "LIBRARY_ONE_MORE_SELECTED_EPISODES_DO_NOT_BELONG_TARGET_TITLE"
+                }
+                Self::FailedBindPendingImportFileSelectedEpisodes => {
+                    "LIBRARY_FAILED_BIND_PENDING_IMPORT_FILE_SELECTED_EPISODES"
+                }
+                Self::RecycleEntryIdNotValidOpaqueId => {
+                    "LIBRARY_RECYCLE_ENTRY_ID_NOT_VALID_OPAQUE_ID"
+                }
+                Self::SymlinkRefused => "LIBRARY_SYMLINK_REFUSED",
+                Self::RegularFileRequired => "LIBRARY_REGULAR_FILE_REQUIRED",
+                Self::RecycleBinPathUnsafe => "LIBRARY_RECYCLE_BIN_PATH_UNSAFE",
+                Self::MediaRootRequired => "LIBRARY_MEDIA_ROOT_REQUIRED",
+                Self::DestinationOccupied => "LIBRARY_DESTINATION_OCCUPIED",
+                Self::EpisodeIdRequired => "LIBRARY_EPISODE_ID_REQUIRED",
+                Self::ScopedPolicyDeletionCannotRemoveDirectories => {
+                    "LIBRARY_SCOPED_POLICY_DELETION_CANNOT_REMOVE_DIRECTORIES"
+                }
+                Self::LifecycleDeletionTargetsChanged => {
+                    "LIBRARY_LIFECYCLE_DELETION_TARGETS_CHANGED"
+                }
+                Self::LifecycleDeletionFileChanged => "LIBRARY_LIFECYCLE_DELETION_FILE_CHANGED",
+                Self::LifecycleDeletionFingerprintChanged => {
+                    "LIBRARY_LIFECYCLE_DELETION_FINGERPRINT_CHANGED"
+                }
+                Self::ExternalSubtitleNotFound => "LIBRARY_EXTERNAL_SUBTITLE_NOT_FOUND",
+                Self::OnlyProviderBackedDownloadedSubtitlesBlocklisted => {
+                    "LIBRARY_ONLY_PROVIDER_BACKED_DOWNLOADED_SUBTITLES_BLOCKLISTED"
+                }
+                Self::MediaFileNotFound => "LIBRARY_MEDIA_FILE_NOT_FOUND",
+                Self::RecordedMediaPathOutsideTitleSOwnedFolder => {
+                    "LIBRARY_RECORDED_MEDIA_PATH_OUTSIDE_TITLE_S_OWNED_FOLDER"
+                }
+                Self::TitleFolderOverlapsAnotherTitle => {
+                    "LIBRARY_TITLE_FOLDER_OVERLAPS_ANOTHER_TITLE"
+                }
+                Self::RecordedSubtitlePathOutsideTitleSOwnedFolder => {
+                    "LIBRARY_RECORDED_SUBTITLE_PATH_OUTSIDE_TITLE_S_OWNED_FOLDER"
+                }
+                Self::RecordedMediaPathNoFolder => "LIBRARY_RECORDED_MEDIA_PATH_NO_FOLDER",
+                Self::TitleNoRecordedMedia => "LIBRARY_TITLE_NO_RECORDED_MEDIA",
+                Self::BatchSizeOutOfRange => "LIBRARY_BATCH_SIZE_OUT_OF_RANGE",
+                Self::TitleDirectoryNotDirectory => "LIBRARY_TITLE_DIRECTORY_NOT_DIRECTORY",
+                Self::TitleNoOwnedFolder => "LIBRARY_TITLE_NO_OWNED_FOLDER",
+                Self::OwnedFolderUnavailable => "LIBRARY_OWNED_FOLDER_UNAVAILABLE",
+                Self::ScanUnsupported => "LIBRARY_SCAN_UNSUPPORTED",
+                Self::TitleLibraryScanOnlySupportedEpisodicTitles => {
+                    "LIBRARY_TITLE_LIBRARY_SCAN_ONLY_SUPPORTED_EPISODIC_TITLES"
+                }
+                Self::SelectedFolderOrganizingFolderMixedTitleLayout => {
+                    "LIBRARY_SELECTED_FOLDER_ORGANIZING_FOLDER_MIXED_TITLE_LAYOUT"
+                }
+                Self::MediaIdentityConflictsProposedTitleFolder => {
+                    "LIBRARY_MEDIA_IDENTITY_CONFLICTS_PROPOSED_TITLE_FOLDER"
+                }
+                Self::LinkedFolderRequiresExplicitOwnershipResolutionBeforeScanning => {
+                    "LIBRARY_LINKED_FOLDER_REQUIRES_EXPLICIT_OWNERSHIP_RESOLUTION_BEFORE_SCANNING"
+                }
+                Self::LinkedFolderTargetInLibrary => "LIBRARY_LINKED_FOLDER_TARGET_IN_LIBRARY",
+                Self::LinkedFolderTargetInTitleFolder => {
+                    "LIBRARY_LINKED_FOLDER_TARGET_IN_TITLE_FOLDER"
+                }
+                Self::LinkedFolderTargetUnavailable => "LIBRARY_LINKED_FOLDER_TARGET_UNAVAILABLE",
+                Self::LinkedFolderLinksNotSupported => "LIBRARY_LINKED_FOLDER_LINKS_NOT_SUPPORTED",
+                Self::LinkedFolderConversionFailed => "LIBRARY_LINKED_FOLDER_CONVERSION_FAILED",
+                Self::AutomaticTitleDiscoveryDepthLimitReached => {
+                    "LIBRARY_AUTOMATIC_TITLE_DISCOVERY_DEPTH_LIMIT_REACHED"
+                }
+                Self::DestinationFolderContainsIndependentUnresolvedTitleBoundary => {
+                    "LIBRARY_DESTINATION_FOLDER_CONTAINS_INDEPENDENT_UNRESOLVED_TITLE_BOUNDARY"
+                }
+                Self::TitleRequired => "LIBRARY_TITLE_REQUIRED",
+                Self::TitleIdRenameRequestDuplicated => {
+                    "LIBRARY_TITLE_ID_RENAME_REQUEST_DUPLICATED"
+                }
+                Self::RenameAlreadyRunning => "LIBRARY_RENAME_ALREADY_RUNNING",
+                Self::DeleteTargetParentRequired => "LIBRARY_DELETE_TARGET_PARENT_REQUIRED",
+                Self::DeleteTargetOutsideRoots => "LIBRARY_DELETE_TARGET_OUTSIDE_ROOTS",
+                Self::ConfiguredRootFolderInvalid => "LIBRARY_CONFIGURED_ROOT_FOLDER_INVALID",
+                Self::NoRootFoldersUnavailable => "LIBRARY_NO_ROOT_FOLDERS_UNAVAILABLE",
+                Self::PathInvalid => "LIBRARY_PATH_INVALID",
+                Self::PathCannotEscapeRoot => "LIBRARY_PATH_CANNOT_ESCAPE_ROOT",
+                Self::DeleteTargetNotFile => "LIBRARY_DELETE_TARGET_NOT_FILE",
+                Self::RenamePathOutsideRoot => "LIBRARY_RENAME_PATH_OUTSIDE_ROOT",
+                Self::RenameFoldersOverlap => "LIBRARY_RENAME_FOLDERS_OVERLAP",
+                Self::RenameAdditionalFolderMoveBlocked => {
+                    "LIBRARY_RENAME_ADDITIONAL_FOLDER_MOVE_BLOCKED"
+                }
+                Self::TemplateOptionalGroupInvalid => "LIBRARY_TEMPLATE_OPTIONAL_GROUP_INVALID",
+                Self::ScanFolderBoundaryInvalid => "LIBRARY_SCAN_FOLDER_BOUNDARY_INVALID",
+                Self::DefaultMonitorTypeInvalid => "LIBRARY_DEFAULT_MONITOR_TYPE_INVALID",
+            }
+        }
+
+        /// The variant a code names; `None` for a code this build does not know.
+        pub fn from_code(code: &str) -> Option<Self> {
+            Self::ALL.into_iter().find(|variant| variant.code() == code)
+        }
+    }
+
+    /// The code of [`LibraryReason::ScanAlreadyRunning`].
+    pub const SCAN_ALREADY_RUNNING: &str = LibraryReason::ScanAlreadyRunning.code();
+    /// The code of [`LibraryReason::RootDuplicated`].
+    pub const ROOT_DUPLICATED: &str = LibraryReason::RootDuplicated.code();
+    /// The code of [`LibraryReason::RootAlreadyAssigned`].
+    pub const ROOT_ALREADY_ASSIGNED: &str = LibraryReason::RootAlreadyAssigned.code();
+    /// The code of [`LibraryReason::RootCannotUsed`].
+    pub const ROOT_CANNOT_USED: &str = LibraryReason::RootCannotUsed.code();
+    /// The code of [`LibraryReason::ResourceNotFound`].
+    pub const RESOURCE_NOT_FOUND: &str = LibraryReason::ResourceNotFound.code();
+    /// The code of [`LibraryReason::NameRequired`].
+    pub const NAME_REQUIRED: &str = LibraryReason::NameRequired.code();
+    /// The code of [`LibraryReason::RootRequired`].
+    pub const ROOT_REQUIRED: &str = LibraryReason::RootRequired.code();
+    /// The code of [`LibraryReason::RootTitlesBusy`].
+    pub const ROOT_TITLES_BUSY: &str = LibraryReason::RootTitlesBusy.code();
+    /// The code of [`LibraryReason::RootIdRequired`].
+    pub const ROOT_ID_REQUIRED: &str = LibraryReason::RootIdRequired.code();
+    /// The code of [`LibraryReason::RootRemovalNotAcknowledged`].
+    pub const ROOT_REMOVAL_NOT_ACKNOWLEDGED: &str =
+        LibraryReason::RootRemovalNotAcknowledged.code();
+    /// The code of [`LibraryReason::RootRemovalMismatch`].
+    pub const ROOT_REMOVAL_MISMATCH: &str = LibraryReason::RootRemovalMismatch.code();
+    /// The code of [`LibraryReason::RootIdDuplicated`].
+    pub const ROOT_ID_DUPLICATED: &str = LibraryReason::RootIdDuplicated.code();
+    /// The code of [`LibraryReason::NameTaken`].
+    pub const NAME_TAKEN: &str = LibraryReason::NameTaken.code();
+    /// The code of [`LibraryReason::DefaultLibrariesCannotDeleted`].
+    pub const DEFAULT_LIBRARIES_CANNOT_DELETED: &str =
+        LibraryReason::DefaultLibrariesCannotDeleted.code();
+    /// The code of [`LibraryReason::DeletionAlreadyRunning`].
+    pub const DELETION_ALREADY_RUNNING: &str = LibraryReason::DeletionAlreadyRunning.code();
+    /// The code of [`LibraryReason::ScanSessionNotFound`].
+    pub const SCAN_SESSION_NOT_FOUND: &str = LibraryReason::ScanSessionNotFound.code();
+    /// The code of [`LibraryReason::ScanCancelUnavailable`].
+    pub const SCAN_CANCEL_UNAVAILABLE: &str = LibraryReason::ScanCancelUnavailable.code();
+    /// The code of [`LibraryReason::RootsNotConfigured`].
+    pub const ROOTS_NOT_CONFIGURED: &str = LibraryReason::RootsNotConfigured.code();
+    /// The code of [`LibraryReason::PathNotDirectory`].
+    pub const PATH_NOT_DIRECTORY: &str = LibraryReason::PathNotDirectory.code();
+    /// The code of [`LibraryReason::DefaultLibraryNotFound`].
+    pub const DEFAULT_LIBRARY_NOT_FOUND: &str = LibraryReason::DefaultLibraryNotFound.code();
+    /// The code of [`LibraryReason::RequestedFacetDoesNotMatchTitleFacet`].
     pub const REQUESTED_FACET_DOES_NOT_MATCH_TITLE_FACET: &str =
-        "LIBRARY_REQUESTED_FACET_DOES_NOT_MATCH_TITLE_FACET";
-    /// Renamer_disabled.
-    pub const RENAMER_DISABLED: &str = "LIBRARY_RENAMER_DISABLED";
-    /// Rename_stale_plan.
-    pub const RENAME_STALE_PLAN: &str = "LIBRARY_RENAME_STALE_PLAN";
-    /// A title with files changes Library numbering only together with the
-    /// rename that moves its files to the new numbering.
-    pub const NUMBERING_CHANGE_REQUIRES_RENAME: &str = "LIBRARY_NUMBERING_CHANGE_REQUIRES_RENAME";
-    /// The rename for the new Library numbering has a file it cannot move, so
-    /// the numbering is left as it was.
-    pub const NUMBERING_SWITCH_PLAN_BLOCKED: &str = "LIBRARY_NUMBERING_SWITCH_PLAN_BLOCKED";
-    /// The episode layout for the title's new Library numbering could not be
-    /// written, so its files are not recorded as following it.
-    pub const LAYOUT_NOT_WRITTEN: &str = "LIBRARY_LAYOUT_NOT_WRITTEN";
-    /// The episode layout for the title's new Library numbering could not be
-    /// written, and putting the previous numbering back failed too: the new
-    /// numbering stays saved without its layout, and no file moved.
-    pub const NUMBERING_RESTORE_FAILED: &str = "LIBRARY_NUMBERING_RESTORE_FAILED";
-    /// The pending import is not a first scan waiting for its Library
-    /// numbering to be chosen.
-    pub const NUMBERING_CHOICE_NOT_PENDING: &str = "LIBRARY_NUMBERING_CHOICE_NOT_PENDING";
-    /// Destination folder already contains other title folders; it is an organizing folder, not a title folder.
-    pub const FOLDER_NOT_TITLE_BOUNDARY: &str = "LIBRARY_FOLDER_NOT_TITLE_BOUNDARY";
-    /// Refusing to delete or restore this path because it is outside the configured media roots.
-    pub const PATH_OUTSIDE_LIBRARY_ROOT: &str = "LIBRARY_PATH_OUTSIDE_LIBRARY_ROOT";
-    /// The path or naming template contains an invalid path component; use only relative, non-empty components other than . and ..
-    pub const PATH_COMPONENT_INVALID: &str = "LIBRARY_PATH_COMPONENT_INVALID";
-    /// The naming template must include an identity token.
-    pub const TEMPLATE_IDENTITY_TOKEN_REQUIRED: &str = "LIBRARY_TEMPLATE_IDENTITY_TOKEN_REQUIRED";
-    /// Invalid episode folder optional group.
+        LibraryReason::RequestedFacetDoesNotMatchTitleFacet.code();
+    /// The code of [`LibraryReason::RenamerDisabled`].
+    pub const RENAMER_DISABLED: &str = LibraryReason::RenamerDisabled.code();
+    /// The code of [`LibraryReason::RenameStalePlan`].
+    pub const RENAME_STALE_PLAN: &str = LibraryReason::RenameStalePlan.code();
+    /// The code of [`LibraryReason::NumberingChangeRequiresRename`].
+    pub const NUMBERING_CHANGE_REQUIRES_RENAME: &str =
+        LibraryReason::NumberingChangeRequiresRename.code();
+    /// The code of [`LibraryReason::NumberingSwitchPlanBlocked`].
+    pub const NUMBERING_SWITCH_PLAN_BLOCKED: &str =
+        LibraryReason::NumberingSwitchPlanBlocked.code();
+    /// The code of [`LibraryReason::LayoutNotWritten`].
+    pub const LAYOUT_NOT_WRITTEN: &str = LibraryReason::LayoutNotWritten.code();
+    /// The code of [`LibraryReason::NumberingRestoreFailed`].
+    pub const NUMBERING_RESTORE_FAILED: &str = LibraryReason::NumberingRestoreFailed.code();
+    /// The code of [`LibraryReason::NumberingChoiceNotPending`].
+    pub const NUMBERING_CHOICE_NOT_PENDING: &str = LibraryReason::NumberingChoiceNotPending.code();
+    /// The code of [`LibraryReason::FolderNotTitleBoundary`].
+    pub const FOLDER_NOT_TITLE_BOUNDARY: &str = LibraryReason::FolderNotTitleBoundary.code();
+    /// The code of [`LibraryReason::PathOutsideLibraryRoot`].
+    pub const PATH_OUTSIDE_LIBRARY_ROOT: &str = LibraryReason::PathOutsideLibraryRoot.code();
+    /// The code of [`LibraryReason::PathComponentInvalid`].
+    pub const PATH_COMPONENT_INVALID: &str = LibraryReason::PathComponentInvalid.code();
+    /// The code of [`LibraryReason::TemplateIdentityTokenRequired`].
+    pub const TEMPLATE_IDENTITY_TOKEN_REQUIRED: &str =
+        LibraryReason::TemplateIdentityTokenRequired.code();
+    /// The code of [`LibraryReason::EpisodeFolderOptionalGroupInvalid`].
     pub const EPISODE_FOLDER_OPTIONAL_GROUP_INVALID: &str =
-        "LIBRARY_EPISODE_FOLDER_OPTIONAL_GROUP_INVALID";
-    /// Unclosed episode folder token.
-    pub const UNCLOSED_EPISODE_FOLDER_TOKEN: &str = "LIBRARY_UNCLOSED_EPISODE_FOLDER_TOKEN";
-    /// Invalid episode folder pattern.
-    pub const EPISODE_FOLDER_PATTERN_INVALID: &str = "LIBRARY_EPISODE_FOLDER_PATTERN_INVALID";
-    /// The naming template contains an unmatched brace.
-    pub const TEMPLATE_BRACES_UNBALANCED: &str = "LIBRARY_TEMPLATE_BRACES_UNBALANCED";
-    /// The naming template uses an unsupported token.
-    pub const TEMPLATE_TOKEN_UNSUPPORTED: &str = "LIBRARY_TEMPLATE_TOKEN_UNSUPPORTED";
-    /// Rename template is required.
-    pub const TEMPLATE_REQUIRED: &str = "LIBRARY_TEMPLATE_REQUIRED";
-    /// Pending import path is missing or invalid.
-    pub const PENDING_IMPORT_PATH_INVALID: &str = "LIBRARY_PENDING_IMPORT_PATH_INVALID";
-    /// Pending import file is unavailable.
-    pub const PENDING_IMPORT_FILE_UNAVAILABLE: &str = "LIBRARY_PENDING_IMPORT_FILE_UNAVAILABLE";
-    /// Pending import path is not a file.
-    pub const PENDING_IMPORT_PATH_NOT_FILE: &str = "LIBRARY_PENDING_IMPORT_PATH_NOT_FILE";
-    /// Folder ownership conflicts cannot be bound or adopted.
-    pub const FOLDER_OWNERSHIP_CONFLICT: &str = "LIBRARY_FOLDER_OWNERSHIP_CONFLICT";
-    /// This pending import is already being resolved.
+        LibraryReason::EpisodeFolderOptionalGroupInvalid.code();
+    /// The code of [`LibraryReason::UnclosedEpisodeFolderToken`].
+    pub const UNCLOSED_EPISODE_FOLDER_TOKEN: &str =
+        LibraryReason::UnclosedEpisodeFolderToken.code();
+    /// The code of [`LibraryReason::EpisodeFolderPatternInvalid`].
+    pub const EPISODE_FOLDER_PATTERN_INVALID: &str =
+        LibraryReason::EpisodeFolderPatternInvalid.code();
+    /// The code of [`LibraryReason::TemplateBracesUnbalanced`].
+    pub const TEMPLATE_BRACES_UNBALANCED: &str = LibraryReason::TemplateBracesUnbalanced.code();
+    /// The code of [`LibraryReason::TemplateTokenUnsupported`].
+    pub const TEMPLATE_TOKEN_UNSUPPORTED: &str = LibraryReason::TemplateTokenUnsupported.code();
+    /// The code of [`LibraryReason::TemplateRequired`].
+    pub const TEMPLATE_REQUIRED: &str = LibraryReason::TemplateRequired.code();
+    /// The code of [`LibraryReason::PendingImportPathInvalid`].
+    pub const PENDING_IMPORT_PATH_INVALID: &str = LibraryReason::PendingImportPathInvalid.code();
+    /// The code of [`LibraryReason::PendingImportFileUnavailable`].
+    pub const PENDING_IMPORT_FILE_UNAVAILABLE: &str =
+        LibraryReason::PendingImportFileUnavailable.code();
+    /// The code of [`LibraryReason::PendingImportPathNotFile`].
+    pub const PENDING_IMPORT_PATH_NOT_FILE: &str = LibraryReason::PendingImportPathNotFile.code();
+    /// The code of [`LibraryReason::FolderOwnershipConflict`].
+    pub const FOLDER_OWNERSHIP_CONFLICT: &str = LibraryReason::FolderOwnershipConflict.code();
+    /// The code of [`LibraryReason::PendingImportAlreadyBeingResolved`].
     pub const PENDING_IMPORT_ALREADY_BEING_RESOLVED: &str =
-        "LIBRARY_PENDING_IMPORT_ALREADY_BEING_RESOLVED";
-    /// Pending import path is a folder, not a file, so it cannot be bound to episodes; its stale title link was cleared, so reload pending imports and attach the folder to a title again.
+        LibraryReason::PendingImportAlreadyBeingResolved.code();
+    /// The code of [`LibraryReason::PendingImportPathFolderNotFileSoCannotBoundEpisodes`].
     pub const PENDING_IMPORT_PATH_FOLDER_NOT_FILE_SO_CANNOT_BOUND_EPISODES: &str =
-        "LIBRARY_PENDING_IMPORT_PATH_FOLDER_NOT_FILE_SO_CANNOT_BOUND_EPISODES";
-    /// Pending import id is required.
-    pub const PENDING_IMPORT_ID_REQUIRED: &str = "LIBRARY_PENDING_IMPORT_ID_REQUIRED";
-    /// One bulk ignore names more distinct pending imports than it accepts.
-    /// Carries [`PENDING_IMPORT_IGNORE_MAX_IDS_FACT`] and
-    /// [`PENDING_IMPORT_IGNORE_REQUESTED_IDS_FACT`].
+        LibraryReason::PendingImportPathFolderNotFileSoCannotBoundEpisodes.code();
+    /// The code of [`LibraryReason::PendingImportIdRequired`].
+    pub const PENDING_IMPORT_ID_REQUIRED: &str = LibraryReason::PendingImportIdRequired.code();
+    /// The code of [`LibraryReason::PendingImportIgnoreBatchTooLarge`].
     pub const PENDING_IMPORT_IGNORE_BATCH_TOO_LARGE: &str =
-        "LIBRARY_PENDING_IMPORT_IGNORE_BATCH_TOO_LARGE";
-    /// Pending import was not found.
-    pub const PENDING_IMPORT_NOT_FOUND: &str = "LIBRARY_PENDING_IMPORT_NOT_FOUND";
-    /// Pending import requires explicit episode binding.
+        LibraryReason::PendingImportIgnoreBatchTooLarge.code();
+    /// The code of [`LibraryReason::PendingImportNotFound`].
+    pub const PENDING_IMPORT_NOT_FOUND: &str = LibraryReason::PendingImportNotFound.code();
+    /// The code of [`LibraryReason::PendingImportRequiresExplicitEpisodeBinding`].
     pub const PENDING_IMPORT_REQUIRES_EXPLICIT_EPISODE_BINDING: &str =
-        "LIBRARY_PENDING_IMPORT_REQUIRES_EXPLICIT_EPISODE_BINDING";
-    /// A title identity is required.
-    pub const TITLE_IDENTITY_REQUIRED: &str = "LIBRARY_TITLE_IDENTITY_REQUIRED";
-    /// Title already exists in this library.
-    pub const TITLE_ALREADY_EXISTS_LIBRARY: &str = "LIBRARY_TITLE_ALREADY_EXISTS_LIBRARY";
-    /// Pending import path is unavailable.
-    pub const PENDING_IMPORT_PATH_UNAVAILABLE: &str = "LIBRARY_PENDING_IMPORT_PATH_UNAVAILABLE";
-    /// Pending import path is not a file or directory.
+        LibraryReason::PendingImportRequiresExplicitEpisodeBinding.code();
+    /// The code of [`LibraryReason::TitleIdentityRequired`].
+    pub const TITLE_IDENTITY_REQUIRED: &str = LibraryReason::TitleIdentityRequired.code();
+    /// The code of [`LibraryReason::TitleAlreadyExistsLibrary`].
+    pub const TITLE_ALREADY_EXISTS_LIBRARY: &str = LibraryReason::TitleAlreadyExistsLibrary.code();
+    /// The code of [`LibraryReason::PendingImportPathUnavailable`].
+    pub const PENDING_IMPORT_PATH_UNAVAILABLE: &str =
+        LibraryReason::PendingImportPathUnavailable.code();
+    /// The code of [`LibraryReason::PendingImportPathNotFileDirectory`].
     pub const PENDING_IMPORT_PATH_NOT_FILE_DIRECTORY: &str =
-        "LIBRARY_PENDING_IMPORT_PATH_NOT_FILE_DIRECTORY";
-    /// Pending import directory contains no files to attach.
+        LibraryReason::PendingImportPathNotFileDirectory.code();
+    /// The code of [`LibraryReason::PendingImportDirectoryContainsNoFilesAttach`].
     pub const PENDING_IMPORT_DIRECTORY_CONTAINS_NO_FILES_ATTACH: &str =
-        "LIBRARY_PENDING_IMPORT_DIRECTORY_CONTAINS_NO_FILES_ATTACH";
-    /// Pending import path has no parent folder.
+        LibraryReason::PendingImportDirectoryContainsNoFilesAttach.code();
+    /// The code of [`LibraryReason::PendingImportPathNoParentFolder`].
     pub const PENDING_IMPORT_PATH_NO_PARENT_FOLDER: &str =
-        "LIBRARY_PENDING_IMPORT_PATH_NO_PARENT_FOLDER";
-    /// Failed to attach pending import file to selected movie.
+        LibraryReason::PendingImportPathNoParentFolder.code();
+    /// The code of [`LibraryReason::FailedAttachPendingImportFileSelectedMovie`].
     pub const FAILED_ATTACH_PENDING_IMPORT_FILE_SELECTED_MOVIE: &str =
-        "LIBRARY_FAILED_ATTACH_PENDING_IMPORT_FILE_SELECTED_MOVIE";
-    /// Pending import does not have a known title.
+        LibraryReason::FailedAttachPendingImportFileSelectedMovie.code();
+    /// The code of [`LibraryReason::PendingImportDoesNotKnownTitle`].
     pub const PENDING_IMPORT_DOES_NOT_KNOWN_TITLE: &str =
-        "LIBRARY_PENDING_IMPORT_DOES_NOT_KNOWN_TITLE";
-    /// The collection does not belong to this title.
-    pub const COLLECTION_DOES_NOT_BELONG_TITLE: &str = "LIBRARY_COLLECTION_DOES_NOT_BELONG_TITLE";
-    /// At least one episode must be selected.
-    pub const EPISODE_SELECTION_REQUIRED: &str = "LIBRARY_EPISODE_SELECTION_REQUIRED";
-    /// One or more selected episodes do not belong to the target title.
+        LibraryReason::PendingImportDoesNotKnownTitle.code();
+    /// The code of [`LibraryReason::CollectionDoesNotBelongTitle`].
+    pub const COLLECTION_DOES_NOT_BELONG_TITLE: &str =
+        LibraryReason::CollectionDoesNotBelongTitle.code();
+    /// The code of [`LibraryReason::EpisodeSelectionRequired`].
+    pub const EPISODE_SELECTION_REQUIRED: &str = LibraryReason::EpisodeSelectionRequired.code();
+    /// The code of [`LibraryReason::OneMoreSelectedEpisodesDoNotBelongTargetTitle`].
     pub const ONE_MORE_SELECTED_EPISODES_DO_NOT_BELONG_TARGET_TITLE: &str =
-        "LIBRARY_ONE_MORE_SELECTED_EPISODES_DO_NOT_BELONG_TARGET_TITLE";
-    /// Failed to bind pending import file to selected episodes.
+        LibraryReason::OneMoreSelectedEpisodesDoNotBelongTargetTitle.code();
+    /// The code of [`LibraryReason::FailedBindPendingImportFileSelectedEpisodes`].
     pub const FAILED_BIND_PENDING_IMPORT_FILE_SELECTED_EPISODES: &str =
-        "LIBRARY_FAILED_BIND_PENDING_IMPORT_FILE_SELECTED_EPISODES";
-    /// Recycle entry id is not a valid opaque id.
+        LibraryReason::FailedBindPendingImportFileSelectedEpisodes.code();
+    /// The code of [`LibraryReason::RecycleEntryIdNotValidOpaqueId`].
     pub const RECYCLE_ENTRY_ID_NOT_VALID_OPAQUE_ID: &str =
-        "LIBRARY_RECYCLE_ENTRY_ID_NOT_VALID_OPAQUE_ID";
-    /// Refusing to delete or restore this file because it is a symlink.
-    pub const SYMLINK_REFUSED: &str = "LIBRARY_SYMLINK_REFUSED";
-    /// Refusing to delete or restore this file because it is not a regular file.
-    pub const REGULAR_FILE_REQUIRED: &str = "LIBRARY_REGULAR_FILE_REQUIRED";
-    /// Refusing to recycle this file because the recycle bin path is unsafe.
-    pub const RECYCLE_BIN_PATH_UNSAFE: &str = "LIBRARY_RECYCLE_BIN_PATH_UNSAFE";
-    /// Refusing to delete or restore this file because no configured media roots are available.
-    pub const MEDIA_ROOT_REQUIRED: &str = "LIBRARY_MEDIA_ROOT_REQUIRED";
-    /// Refusing to restore this recycled file because its destination is occupied.
-    pub const DESTINATION_OCCUPIED: &str = "LIBRARY_DESTINATION_OCCUPIED";
-    /// At least one episode id is required.
-    pub const EPISODE_ID_REQUIRED: &str = "LIBRARY_EPISODE_ID_REQUIRED";
-    /// Scoped policy deletion cannot remove directories.
+        LibraryReason::RecycleEntryIdNotValidOpaqueId.code();
+    /// The code of [`LibraryReason::SymlinkRefused`].
+    pub const SYMLINK_REFUSED: &str = LibraryReason::SymlinkRefused.code();
+    /// The code of [`LibraryReason::RegularFileRequired`].
+    pub const REGULAR_FILE_REQUIRED: &str = LibraryReason::RegularFileRequired.code();
+    /// The code of [`LibraryReason::RecycleBinPathUnsafe`].
+    pub const RECYCLE_BIN_PATH_UNSAFE: &str = LibraryReason::RecycleBinPathUnsafe.code();
+    /// The code of [`LibraryReason::MediaRootRequired`].
+    pub const MEDIA_ROOT_REQUIRED: &str = LibraryReason::MediaRootRequired.code();
+    /// The code of [`LibraryReason::DestinationOccupied`].
+    pub const DESTINATION_OCCUPIED: &str = LibraryReason::DestinationOccupied.code();
+    /// The code of [`LibraryReason::EpisodeIdRequired`].
+    pub const EPISODE_ID_REQUIRED: &str = LibraryReason::EpisodeIdRequired.code();
+    /// The code of [`LibraryReason::ScopedPolicyDeletionCannotRemoveDirectories`].
     pub const SCOPED_POLICY_DELETION_CANNOT_REMOVE_DIRECTORIES: &str =
-        "LIBRARY_SCOPED_POLICY_DELETION_CANNOT_REMOVE_DIRECTORIES";
-    /// Lifecycle deletion targets changed; re-evaluation required.
+        LibraryReason::ScopedPolicyDeletionCannotRemoveDirectories.code();
+    /// The code of [`LibraryReason::LifecycleDeletionTargetsChanged`].
     pub const LIFECYCLE_DELETION_TARGETS_CHANGED: &str =
-        "LIBRARY_LIFECYCLE_DELETION_TARGETS_CHANGED";
-    /// Lifecycle deletion file changed; re-evaluation required.
-    pub const LIFECYCLE_DELETION_FILE_CHANGED: &str = "LIBRARY_LIFECYCLE_DELETION_FILE_CHANGED";
-    /// Lifecycle deletion fingerprint changed.
+        LibraryReason::LifecycleDeletionTargetsChanged.code();
+    /// The code of [`LibraryReason::LifecycleDeletionFileChanged`].
+    pub const LIFECYCLE_DELETION_FILE_CHANGED: &str =
+        LibraryReason::LifecycleDeletionFileChanged.code();
+    /// The code of [`LibraryReason::LifecycleDeletionFingerprintChanged`].
     pub const LIFECYCLE_DELETION_FINGERPRINT_CHANGED: &str =
-        "LIBRARY_LIFECYCLE_DELETION_FINGERPRINT_CHANGED";
-    /// External subtitle was not found.
-    pub const EXTERNAL_SUBTITLE_NOT_FOUND: &str = "LIBRARY_EXTERNAL_SUBTITLE_NOT_FOUND";
-    /// Only provider-backed downloaded subtitles can be blocklisted.
+        LibraryReason::LifecycleDeletionFingerprintChanged.code();
+    /// The code of [`LibraryReason::ExternalSubtitleNotFound`].
+    pub const EXTERNAL_SUBTITLE_NOT_FOUND: &str = LibraryReason::ExternalSubtitleNotFound.code();
+    /// The code of [`LibraryReason::OnlyProviderBackedDownloadedSubtitlesBlocklisted`].
     pub const ONLY_PROVIDER_BACKED_DOWNLOADED_SUBTITLES_BLOCKLISTED: &str =
-        "LIBRARY_ONLY_PROVIDER_BACKED_DOWNLOADED_SUBTITLES_BLOCKLISTED";
-    /// Media file was not found.
-    pub const MEDIA_FILE_NOT_FOUND: &str = "LIBRARY_MEDIA_FILE_NOT_FOUND";
-    /// Recorded media path is outside its title's owned folder.
+        LibraryReason::OnlyProviderBackedDownloadedSubtitlesBlocklisted.code();
+    /// The code of [`LibraryReason::MediaFileNotFound`].
+    pub const MEDIA_FILE_NOT_FOUND: &str = LibraryReason::MediaFileNotFound.code();
+    /// The code of [`LibraryReason::RecordedMediaPathOutsideTitleSOwnedFolder`].
     pub const RECORDED_MEDIA_PATH_OUTSIDE_TITLE_S_OWNED_FOLDER: &str =
-        "LIBRARY_RECORDED_MEDIA_PATH_OUTSIDE_TITLE_S_OWNED_FOLDER";
-    /// Title folder overlaps another title; refusing media deletion.
+        LibraryReason::RecordedMediaPathOutsideTitleSOwnedFolder.code();
+    /// The code of [`LibraryReason::TitleFolderOverlapsAnotherTitle`].
     pub const TITLE_FOLDER_OVERLAPS_ANOTHER_TITLE: &str =
-        "LIBRARY_TITLE_FOLDER_OVERLAPS_ANOTHER_TITLE";
-    /// Recorded subtitle path is outside its title's owned folder.
+        LibraryReason::TitleFolderOverlapsAnotherTitle.code();
+    /// The code of [`LibraryReason::RecordedSubtitlePathOutsideTitleSOwnedFolder`].
     pub const RECORDED_SUBTITLE_PATH_OUTSIDE_TITLE_S_OWNED_FOLDER: &str =
-        "LIBRARY_RECORDED_SUBTITLE_PATH_OUTSIDE_TITLE_S_OWNED_FOLDER";
-    /// Recorded media path has no folder.
-    pub const RECORDED_MEDIA_PATH_NO_FOLDER: &str = "LIBRARY_RECORDED_MEDIA_PATH_NO_FOLDER";
-    /// Title has no recorded media.
-    pub const TITLE_NO_RECORDED_MEDIA: &str = "LIBRARY_TITLE_NO_RECORDED_MEDIA";
-    /// Batch size must be positive.
-    pub const BATCH_SIZE_OUT_OF_RANGE: &str = "LIBRARY_BATCH_SIZE_OUT_OF_RANGE";
-    /// Title directory is not a directory.
-    pub const TITLE_DIRECTORY_NOT_DIRECTORY: &str = "LIBRARY_TITLE_DIRECTORY_NOT_DIRECTORY";
-    /// Title has no owned folder.
-    pub const TITLE_NO_OWNED_FOLDER: &str = "LIBRARY_TITLE_NO_OWNED_FOLDER";
-    /// Owned folder is unavailable.
-    pub const OWNED_FOLDER_UNAVAILABLE: &str = "LIBRARY_OWNED_FOLDER_UNAVAILABLE";
-    /// Library scan is not supported for this facet.
-    pub const SCAN_UNSUPPORTED: &str = "LIBRARY_SCAN_UNSUPPORTED";
-    /// Title library scan is only supported for episodic titles.
+        LibraryReason::RecordedSubtitlePathOutsideTitleSOwnedFolder.code();
+    /// The code of [`LibraryReason::RecordedMediaPathNoFolder`].
+    pub const RECORDED_MEDIA_PATH_NO_FOLDER: &str = LibraryReason::RecordedMediaPathNoFolder.code();
+    /// The code of [`LibraryReason::TitleNoRecordedMedia`].
+    pub const TITLE_NO_RECORDED_MEDIA: &str = LibraryReason::TitleNoRecordedMedia.code();
+    /// The code of [`LibraryReason::BatchSizeOutOfRange`].
+    pub const BATCH_SIZE_OUT_OF_RANGE: &str = LibraryReason::BatchSizeOutOfRange.code();
+    /// The code of [`LibraryReason::TitleDirectoryNotDirectory`].
+    pub const TITLE_DIRECTORY_NOT_DIRECTORY: &str =
+        LibraryReason::TitleDirectoryNotDirectory.code();
+    /// The code of [`LibraryReason::TitleNoOwnedFolder`].
+    pub const TITLE_NO_OWNED_FOLDER: &str = LibraryReason::TitleNoOwnedFolder.code();
+    /// The code of [`LibraryReason::OwnedFolderUnavailable`].
+    pub const OWNED_FOLDER_UNAVAILABLE: &str = LibraryReason::OwnedFolderUnavailable.code();
+    /// The code of [`LibraryReason::ScanUnsupported`].
+    pub const SCAN_UNSUPPORTED: &str = LibraryReason::ScanUnsupported.code();
+    /// The code of [`LibraryReason::TitleLibraryScanOnlySupportedEpisodicTitles`].
     pub const TITLE_LIBRARY_SCAN_ONLY_SUPPORTED_EPISODIC_TITLES: &str =
-        "LIBRARY_TITLE_LIBRARY_SCAN_ONLY_SUPPORTED_EPISODIC_TITLES";
-    /// Selected folder is an organizing folder or mixed title layout; select the title folder containing its media.
+        LibraryReason::TitleLibraryScanOnlySupportedEpisodicTitles.code();
+    /// The code of [`LibraryReason::SelectedFolderOrganizingFolderMixedTitleLayout`].
     pub const SELECTED_FOLDER_ORGANIZING_FOLDER_MIXED_TITLE_LAYOUT: &str =
-        "LIBRARY_SELECTED_FOLDER_ORGANIZING_FOLDER_MIXED_TITLE_LAYOUT";
-    /// Media identity conflicts with the proposed title folder.
+        LibraryReason::SelectedFolderOrganizingFolderMixedTitleLayout.code();
+    /// The code of [`LibraryReason::MediaIdentityConflictsProposedTitleFolder`].
     pub const MEDIA_IDENTITY_CONFLICTS_PROPOSED_TITLE_FOLDER: &str =
-        "LIBRARY_MEDIA_IDENTITY_CONFLICTS_PROPOSED_TITLE_FOLDER";
-    /// Linked folder requires explicit ownership resolution before scanning.
+        LibraryReason::MediaIdentityConflictsProposedTitleFolder.code();
+    /// The code of [`LibraryReason::LinkedFolderRequiresExplicitOwnershipResolutionBeforeScanning`].
     pub const LINKED_FOLDER_REQUIRES_EXPLICIT_OWNERSHIP_RESOLUTION_BEFORE_SCANNING: &str =
-        "LIBRARY_LINKED_FOLDER_REQUIRES_EXPLICIT_OWNERSHIP_RESOLUTION_BEFORE_SCANNING";
-    /// A linked title folder points at a library root, at a folder that holds
-    /// one, or at a folder inside one, so it is not converted.
-    pub const LINKED_FOLDER_TARGET_IN_LIBRARY: &str = "LIBRARY_LINKED_FOLDER_TARGET_IN_LIBRARY";
-    /// A linked title folder points at a title's recorded folder, at a folder
-    /// inside one, or at a folder that holds one, so it is not converted.
+        LibraryReason::LinkedFolderRequiresExplicitOwnershipResolutionBeforeScanning.code();
+    /// The code of [`LibraryReason::LinkedFolderTargetInLibrary`].
+    pub const LINKED_FOLDER_TARGET_IN_LIBRARY: &str =
+        LibraryReason::LinkedFolderTargetInLibrary.code();
+    /// The code of [`LibraryReason::LinkedFolderTargetInTitleFolder`].
     pub const LINKED_FOLDER_TARGET_IN_TITLE_FOLDER: &str =
-        "LIBRARY_LINKED_FOLDER_TARGET_IN_TITLE_FOLDER";
-    /// The folder a linked title folder points at cannot be read.
-    pub const LINKED_FOLDER_TARGET_UNAVAILABLE: &str = "LIBRARY_LINKED_FOLDER_TARGET_UNAVAILABLE";
-    /// The library's filesystem cannot hold the links a linked title folder
-    /// is converted into.
-    pub const LINKED_FOLDER_LINKS_NOT_SUPPORTED: &str = "LIBRARY_LINKED_FOLDER_LINKS_NOT_SUPPORTED";
-    /// Converting a linked title folder failed and was undone.
-    pub const LINKED_FOLDER_CONVERSION_FAILED: &str = "LIBRARY_LINKED_FOLDER_CONVERSION_FAILED";
-    /// Automatic title discovery depth limit reached.
+        LibraryReason::LinkedFolderTargetInTitleFolder.code();
+    /// The code of [`LibraryReason::LinkedFolderTargetUnavailable`].
+    pub const LINKED_FOLDER_TARGET_UNAVAILABLE: &str =
+        LibraryReason::LinkedFolderTargetUnavailable.code();
+    /// The code of [`LibraryReason::LinkedFolderLinksNotSupported`].
+    pub const LINKED_FOLDER_LINKS_NOT_SUPPORTED: &str =
+        LibraryReason::LinkedFolderLinksNotSupported.code();
+    /// The code of [`LibraryReason::LinkedFolderConversionFailed`].
+    pub const LINKED_FOLDER_CONVERSION_FAILED: &str =
+        LibraryReason::LinkedFolderConversionFailed.code();
+    /// The code of [`LibraryReason::AutomaticTitleDiscoveryDepthLimitReached`].
     pub const AUTOMATIC_TITLE_DISCOVERY_DEPTH_LIMIT_REACHED: &str =
-        "LIBRARY_AUTOMATIC_TITLE_DISCOVERY_DEPTH_LIMIT_REACHED";
-    /// Destination folder contains an independent or unresolved title boundary.
+        LibraryReason::AutomaticTitleDiscoveryDepthLimitReached.code();
+    /// The code of [`LibraryReason::DestinationFolderContainsIndependentUnresolvedTitleBoundary`].
     pub const DESTINATION_FOLDER_CONTAINS_INDEPENDENT_UNRESOLVED_TITLE_BOUNDARY: &str =
-        "LIBRARY_DESTINATION_FOLDER_CONTAINS_INDEPENDENT_UNRESOLVED_TITLE_BOUNDARY";
-    /// At least one title is required for renaming.
-    pub const TITLE_REQUIRED: &str = "LIBRARY_TITLE_REQUIRED";
-    /// Duplicate title id in rename request.
+        LibraryReason::DestinationFolderContainsIndependentUnresolvedTitleBoundary.code();
+    /// The code of [`LibraryReason::TitleRequired`].
+    pub const TITLE_REQUIRED: &str = LibraryReason::TitleRequired.code();
+    /// The code of [`LibraryReason::TitleIdRenameRequestDuplicated`].
     pub const TITLE_ID_RENAME_REQUEST_DUPLICATED: &str =
-        "LIBRARY_TITLE_ID_RENAME_REQUEST_DUPLICATED";
-    /// A rename is already running for this title.
-    pub const RENAME_ALREADY_RUNNING: &str = "LIBRARY_RENAME_ALREADY_RUNNING";
-    /// Refusing to delete this path because it has no parent directory.
-    pub const DELETE_TARGET_PARENT_REQUIRED: &str = "LIBRARY_DELETE_TARGET_PARENT_REQUIRED";
-    /// Refusing to delete this path because it is outside the configured root folders.
-    pub const DELETE_TARGET_OUTSIDE_ROOTS: &str = "LIBRARY_DELETE_TARGET_OUTSIDE_ROOTS";
-    /// A configured root folder is invalid.
-    pub const CONFIGURED_ROOT_FOLDER_INVALID: &str = "LIBRARY_CONFIGURED_ROOT_FOLDER_INVALID";
-    /// No configured root folders are available for safe deletion.
-    pub const NO_ROOT_FOLDERS_UNAVAILABLE: &str = "LIBRARY_NO_ROOT_FOLDERS_UNAVAILABLE";
-    /// Path must be absolute.
-    pub const PATH_INVALID: &str = "LIBRARY_PATH_INVALID";
-    /// Path cannot escape its root.
-    pub const PATH_CANNOT_ESCAPE_ROOT: &str = "LIBRARY_PATH_CANNOT_ESCAPE_ROOT";
-    /// Refusing to delete a directory from a single-file delete.
-    pub const DELETE_TARGET_NOT_FILE: &str = "LIBRARY_DELETE_TARGET_NOT_FILE";
-    /// The proposed rename path lies outside its library root.
-    pub const RENAME_PATH_OUTSIDE_ROOT: &str = "LIBRARY_RENAME_PATH_OUTSIDE_ROOT";
-    /// The selected title folders overlap.
-    pub const RENAME_FOLDERS_OVERLAP: &str = "LIBRARY_RENAME_FOLDERS_OVERLAP";
-    /// An Additional movie or its companion cannot safely follow a folder rename.
+        LibraryReason::TitleIdRenameRequestDuplicated.code();
+    /// The code of [`LibraryReason::RenameAlreadyRunning`].
+    pub const RENAME_ALREADY_RUNNING: &str = LibraryReason::RenameAlreadyRunning.code();
+    /// The code of [`LibraryReason::DeleteTargetParentRequired`].
+    pub const DELETE_TARGET_PARENT_REQUIRED: &str =
+        LibraryReason::DeleteTargetParentRequired.code();
+    /// The code of [`LibraryReason::DeleteTargetOutsideRoots`].
+    pub const DELETE_TARGET_OUTSIDE_ROOTS: &str = LibraryReason::DeleteTargetOutsideRoots.code();
+    /// The code of [`LibraryReason::ConfiguredRootFolderInvalid`].
+    pub const CONFIGURED_ROOT_FOLDER_INVALID: &str =
+        LibraryReason::ConfiguredRootFolderInvalid.code();
+    /// The code of [`LibraryReason::NoRootFoldersUnavailable`].
+    pub const NO_ROOT_FOLDERS_UNAVAILABLE: &str = LibraryReason::NoRootFoldersUnavailable.code();
+    /// The code of [`LibraryReason::PathInvalid`].
+    pub const PATH_INVALID: &str = LibraryReason::PathInvalid.code();
+    /// The code of [`LibraryReason::PathCannotEscapeRoot`].
+    pub const PATH_CANNOT_ESCAPE_ROOT: &str = LibraryReason::PathCannotEscapeRoot.code();
+    /// The code of [`LibraryReason::DeleteTargetNotFile`].
+    pub const DELETE_TARGET_NOT_FILE: &str = LibraryReason::DeleteTargetNotFile.code();
+    /// The code of [`LibraryReason::RenamePathOutsideRoot`].
+    pub const RENAME_PATH_OUTSIDE_ROOT: &str = LibraryReason::RenamePathOutsideRoot.code();
+    /// The code of [`LibraryReason::RenameFoldersOverlap`].
+    pub const RENAME_FOLDERS_OVERLAP: &str = LibraryReason::RenameFoldersOverlap.code();
+    /// The code of [`LibraryReason::RenameAdditionalFolderMoveBlocked`].
     pub const RENAME_ADDITIONAL_FOLDER_MOVE_BLOCKED: &str =
-        "LIBRARY_RENAME_ADDITIONAL_FOLDER_MOVE_BLOCKED";
-    /// The template optional group is invalid.
-    pub const TEMPLATE_OPTIONAL_GROUP_INVALID: &str = "LIBRARY_TEMPLATE_OPTIONAL_GROUP_INVALID";
-    /// The folder is not a valid title boundary for scanning.
-    pub const SCAN_FOLDER_BOUNDARY_INVALID: &str = "LIBRARY_SCAN_FOLDER_BOUNDARY_INVALID";
-    /// The requested default monitoring choice is not supported for the library's facet.
-    pub const DEFAULT_MONITOR_TYPE_INVALID: &str = "LIBRARY_DEFAULT_MONITOR_TYPE_INVALID";
-    /// The library keeps an added quality profile's files beside the main profile's, so its file name template must use the quality profile token.
+        LibraryReason::RenameAdditionalFolderMoveBlocked.code();
+    /// The code of [`LibraryReason::TemplateOptionalGroupInvalid`].
+    pub const TEMPLATE_OPTIONAL_GROUP_INVALID: &str =
+        LibraryReason::TemplateOptionalGroupInvalid.code();
+    /// The code of [`LibraryReason::ScanFolderBoundaryInvalid`].
+    pub const SCAN_FOLDER_BOUNDARY_INVALID: &str = LibraryReason::ScanFolderBoundaryInvalid.code();
+    /// The code of [`LibraryReason::DefaultMonitorTypeInvalid`].
+    pub const DEFAULT_MONITOR_TYPE_INVALID: &str = LibraryReason::DefaultMonitorTypeInvalid.code();
+    /// The code of [`LibraryReason::TemplateQualityProfileTokenRequired`].
     pub const TEMPLATE_QUALITY_PROFILE_TOKEN_REQUIRED: &str =
-        "LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_REQUIRED";
-    /// The file name template puts the quality profile token, or the optional group holding it, directly after a dot.
+        LibraryReason::TemplateQualityProfileTokenRequired.code();
+    /// The code of [`LibraryReason::TemplateQualityProfileTokenAfterDot`].
     pub const TEMPLATE_QUALITY_PROFILE_TOKEN_AFTER_DOT: &str =
-        "LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_AFTER_DOT";
+        LibraryReason::TemplateQualityProfileTokenAfterDot.code();
     /// Every reason owned by this policy area.
     pub const ALL: &[&str] = &[
         TEMPLATE_QUALITY_PROFILE_TOKEN_REQUIRED,
@@ -3374,52 +3931,160 @@ pub mod ports {
 }
 
 pub mod folder_ownership {
-    /// Title folder must be an absolute path without parent traversal.
-    pub const TITLE_FOLDER_INVALID: &str = "FOLDER_OWNERSHIP_TITLE_FOLDER_INVALID";
-    /// Cannot resolve the title folder.
-    pub const CANNOT_RESOLVE_TITLE_FOLDER: &str = "FOLDER_OWNERSHIP_CANNOT_RESOLVE_TITLE_FOLDER";
-    /// The drive or volume of the title folder is missing.
+    /// A condition folder ownership refuses on: one variant per condition, each with its stable wire code.
+    #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+    pub enum FolderOwnershipReason {
+        /// Title folder must be an absolute path without parent traversal.
+        TitleFolderInvalid,
+        /// Cannot resolve the title folder.
+        CannotResolveTitleFolder,
+        /// The drive or volume of the title folder is missing.
+        TitleFolderNoExistingAncestor,
+        /// Cannot inspect the title folder.
+        CannotInspectTitleFolder,
+        /// Cannot claim a title folder outside its library roots.
+        PathOutsideLibraryRoot,
+        /// The title's recorded folder is a library root, not a title folder; correct the title's folder first.
+        FolderNotTitleBoundary,
+        /// Cannot inspect a folder owned by another title.
+        CannotInspectFolderOwnedAnotherTitle,
+        /// Title folder path is required.
+        TitleFolderPathRequired,
+        /// Cannot compare the folder with a folder owned by another title.
+        CannotCompareFolderFolderOwnedTitle,
+        /// The folder overlaps a folder owned by another title.
+        FolderOverlapsFolderOwnedTitle,
+        /// Recycle restore path is outside the title's current owned folder; resolve the folder change before restoring.
+        RecycleRestorePathOutsideTitleSCurrentOwnedFolder,
+        /// Recycle restore destination overlaps another title's owned folder; recycled files were preserved.
+        RecycleRestoreDestinationOverlapsAnotherTitleSOwnedFolder,
+        /// The folder is already owned by another title.
+        FolderAlreadyOwnedTitle,
+        /// This title already owns another folder.
+        TitleAlreadyOwnsAnotherFolder,
+        /// Cannot claim a library root as a title folder.
+        CannotClaimLibraryRootTitleFolder,
+        /// The title's recorded folder changed between reading it and writing a new one.
+        TitleFolderChanged,
+    }
+
+    impl FolderOwnershipReason {
+        /// Every variant, in the order the codes are listed.
+        pub const ALL: [Self; 16] = [
+            Self::TitleFolderInvalid,
+            Self::CannotResolveTitleFolder,
+            Self::TitleFolderNoExistingAncestor,
+            Self::CannotInspectTitleFolder,
+            Self::PathOutsideLibraryRoot,
+            Self::FolderNotTitleBoundary,
+            Self::CannotInspectFolderOwnedAnotherTitle,
+            Self::TitleFolderPathRequired,
+            Self::CannotCompareFolderFolderOwnedTitle,
+            Self::FolderOverlapsFolderOwnedTitle,
+            Self::RecycleRestorePathOutsideTitleSCurrentOwnedFolder,
+            Self::RecycleRestoreDestinationOverlapsAnotherTitleSOwnedFolder,
+            Self::FolderAlreadyOwnedTitle,
+            Self::TitleAlreadyOwnsAnotherFolder,
+            Self::CannotClaimLibraryRootTitleFolder,
+            Self::TitleFolderChanged,
+        ];
+
+        /// The stable wire code.
+        pub const fn code(self) -> &'static str {
+            match self {
+                Self::TitleFolderInvalid => "FOLDER_OWNERSHIP_TITLE_FOLDER_INVALID",
+                Self::CannotResolveTitleFolder => "FOLDER_OWNERSHIP_CANNOT_RESOLVE_TITLE_FOLDER",
+                Self::TitleFolderNoExistingAncestor => {
+                    "FOLDER_OWNERSHIP_TITLE_FOLDER_NO_EXISTING_ANCESTOR"
+                }
+                Self::CannotInspectTitleFolder => "FOLDER_OWNERSHIP_CANNOT_INSPECT_TITLE_FOLDER",
+                Self::PathOutsideLibraryRoot => "FOLDER_OWNERSHIP_PATH_OUTSIDE_LIBRARY_ROOT",
+                Self::FolderNotTitleBoundary => "FOLDER_OWNERSHIP_FOLDER_NOT_TITLE_BOUNDARY",
+                Self::CannotInspectFolderOwnedAnotherTitle => {
+                    "FOLDER_OWNERSHIP_CANNOT_INSPECT_FOLDER_OWNED_ANOTHER_TITLE"
+                }
+                Self::TitleFolderPathRequired => "FOLDER_OWNERSHIP_TITLE_FOLDER_PATH_REQUIRED",
+                Self::CannotCompareFolderFolderOwnedTitle => {
+                    "FOLDER_OWNERSHIP_CANNOT_COMPARE_FOLDER_FOLDER_OWNED_TITLE"
+                }
+                Self::FolderOverlapsFolderOwnedTitle => {
+                    "FOLDER_OWNERSHIP_FOLDER_OVERLAPS_FOLDER_OWNED_TITLE"
+                }
+                Self::RecycleRestorePathOutsideTitleSCurrentOwnedFolder => {
+                    "FOLDER_OWNERSHIP_RECYCLE_RESTORE_PATH_OUTSIDE_TITLE_S_CURRENT_OWNED_FOLDER"
+                }
+                Self::RecycleRestoreDestinationOverlapsAnotherTitleSOwnedFolder => {
+                    "FOLDER_OWNERSHIP_RECYCLE_RESTORE_DESTINATION_OVERLAPS_ANOTHER_TITLE_S_OWNED_FOLDER"
+                }
+                Self::FolderAlreadyOwnedTitle => "FOLDER_OWNERSHIP_FOLDER_ALREADY_OWNED_TITLE",
+                Self::TitleAlreadyOwnsAnotherFolder => {
+                    "FOLDER_OWNERSHIP_TITLE_ALREADY_OWNS_ANOTHER_FOLDER"
+                }
+                Self::CannotClaimLibraryRootTitleFolder => {
+                    "FOLDER_OWNERSHIP_CANNOT_CLAIM_LIBRARY_ROOT_TITLE_FOLDER"
+                }
+                Self::TitleFolderChanged => "FOLDER_OWNERSHIP_TITLE_FOLDER_CHANGED",
+            }
+        }
+
+        /// The variant a code names; `None` for a code this build does not know.
+        pub fn from_code(code: &str) -> Option<Self> {
+            Self::ALL.into_iter().find(|variant| variant.code() == code)
+        }
+    }
+
+    /// The code of [`FolderOwnershipReason::TitleFolderInvalid`].
+    pub const TITLE_FOLDER_INVALID: &str = FolderOwnershipReason::TitleFolderInvalid.code();
+    /// The code of [`FolderOwnershipReason::CannotResolveTitleFolder`].
+    pub const CANNOT_RESOLVE_TITLE_FOLDER: &str =
+        FolderOwnershipReason::CannotResolveTitleFolder.code();
+    /// The code of [`FolderOwnershipReason::TitleFolderNoExistingAncestor`].
     pub const TITLE_FOLDER_NO_EXISTING_ANCESTOR: &str =
-        "FOLDER_OWNERSHIP_TITLE_FOLDER_NO_EXISTING_ANCESTOR";
+        FolderOwnershipReason::TitleFolderNoExistingAncestor.code();
     /// The extension naming the title folder on a
     /// [`TITLE_FOLDER_NO_EXISTING_ANCESTOR`] refusal.
     pub const MISSING_DRIVE_TITLE_FOLDER_FACT: &str = "titleFolder";
     /// The extension naming the missing drive or volume on a
     /// [`TITLE_FOLDER_NO_EXISTING_ANCESTOR`] refusal.
     pub const MISSING_DRIVE_FACT: &str = "missingDrive";
-    /// Cannot inspect the title folder.
-    pub const CANNOT_INSPECT_TITLE_FOLDER: &str = "FOLDER_OWNERSHIP_CANNOT_INSPECT_TITLE_FOLDER";
-    /// Cannot claim a title folder outside its library roots.
-    pub const PATH_OUTSIDE_LIBRARY_ROOT: &str = "FOLDER_OWNERSHIP_PATH_OUTSIDE_LIBRARY_ROOT";
-    /// The title's recorded folder is a library root, not a title folder; correct the title's folder first.
-    pub const FOLDER_NOT_TITLE_BOUNDARY: &str = "FOLDER_OWNERSHIP_FOLDER_NOT_TITLE_BOUNDARY";
-    /// Cannot inspect a folder owned by another title.
+    /// The code of [`FolderOwnershipReason::CannotInspectTitleFolder`].
+    pub const CANNOT_INSPECT_TITLE_FOLDER: &str =
+        FolderOwnershipReason::CannotInspectTitleFolder.code();
+    /// The code of [`FolderOwnershipReason::PathOutsideLibraryRoot`].
+    pub const PATH_OUTSIDE_LIBRARY_ROOT: &str =
+        FolderOwnershipReason::PathOutsideLibraryRoot.code();
+    /// The code of [`FolderOwnershipReason::FolderNotTitleBoundary`].
+    pub const FOLDER_NOT_TITLE_BOUNDARY: &str =
+        FolderOwnershipReason::FolderNotTitleBoundary.code();
+    /// The code of [`FolderOwnershipReason::CannotInspectFolderOwnedAnotherTitle`].
     pub const CANNOT_INSPECT_FOLDER_OWNED_ANOTHER_TITLE: &str =
-        "FOLDER_OWNERSHIP_CANNOT_INSPECT_FOLDER_OWNED_ANOTHER_TITLE";
-    /// Title folder path is required.
-    pub const TITLE_FOLDER_PATH_REQUIRED: &str = "FOLDER_OWNERSHIP_TITLE_FOLDER_PATH_REQUIRED";
-    /// Cannot compare the folder with a folder owned by another title.
+        FolderOwnershipReason::CannotInspectFolderOwnedAnotherTitle.code();
+    /// The code of [`FolderOwnershipReason::TitleFolderPathRequired`].
+    pub const TITLE_FOLDER_PATH_REQUIRED: &str =
+        FolderOwnershipReason::TitleFolderPathRequired.code();
+    /// The code of [`FolderOwnershipReason::CannotCompareFolderFolderOwnedTitle`].
     pub const CANNOT_COMPARE_FOLDER_FOLDER_OWNED_TITLE: &str =
-        "FOLDER_OWNERSHIP_CANNOT_COMPARE_FOLDER_FOLDER_OWNED_TITLE";
-    /// The folder overlaps a folder owned by another title.
+        FolderOwnershipReason::CannotCompareFolderFolderOwnedTitle.code();
+    /// The code of [`FolderOwnershipReason::FolderOverlapsFolderOwnedTitle`].
     pub const FOLDER_OVERLAPS_FOLDER_OWNED_TITLE: &str =
-        "FOLDER_OWNERSHIP_FOLDER_OVERLAPS_FOLDER_OWNED_TITLE";
-    /// Recycle restore path is outside the title's current owned folder; resolve the folder change before restoring.
+        FolderOwnershipReason::FolderOverlapsFolderOwnedTitle.code();
+    /// The code of [`FolderOwnershipReason::RecycleRestorePathOutsideTitleSCurrentOwnedFolder`].
     pub const RECYCLE_RESTORE_PATH_OUTSIDE_TITLE_S_CURRENT_OWNED_FOLDER: &str =
-        "FOLDER_OWNERSHIP_RECYCLE_RESTORE_PATH_OUTSIDE_TITLE_S_CURRENT_OWNED_FOLDER";
-    /// Recycle restore destination overlaps another title's owned folder; recycled files were preserved.
+        FolderOwnershipReason::RecycleRestorePathOutsideTitleSCurrentOwnedFolder.code();
+    /// The code of [`FolderOwnershipReason::RecycleRestoreDestinationOverlapsAnotherTitleSOwnedFolder`].
     pub const RECYCLE_RESTORE_DESTINATION_OVERLAPS_ANOTHER_TITLE_S_OWNED_FOLDER: &str =
-        "FOLDER_OWNERSHIP_RECYCLE_RESTORE_DESTINATION_OVERLAPS_ANOTHER_TITLE_S_OWNED_FOLDER";
-    /// The folder is already owned by another title.
-    pub const FOLDER_ALREADY_OWNED_TITLE: &str = "FOLDER_OWNERSHIP_FOLDER_ALREADY_OWNED_TITLE";
-    /// This title already owns another folder.
+        FolderOwnershipReason::RecycleRestoreDestinationOverlapsAnotherTitleSOwnedFolder.code();
+    /// The code of [`FolderOwnershipReason::FolderAlreadyOwnedTitle`].
+    pub const FOLDER_ALREADY_OWNED_TITLE: &str =
+        FolderOwnershipReason::FolderAlreadyOwnedTitle.code();
+    /// The code of [`FolderOwnershipReason::TitleAlreadyOwnsAnotherFolder`].
     pub const TITLE_ALREADY_OWNS_ANOTHER_FOLDER: &str =
-        "FOLDER_OWNERSHIP_TITLE_ALREADY_OWNS_ANOTHER_FOLDER";
-    /// Cannot claim a library root as a title folder.
+        FolderOwnershipReason::TitleAlreadyOwnsAnotherFolder.code();
+    /// The code of [`FolderOwnershipReason::CannotClaimLibraryRootTitleFolder`].
     pub const CANNOT_CLAIM_LIBRARY_ROOT_TITLE_FOLDER: &str =
-        "FOLDER_OWNERSHIP_CANNOT_CLAIM_LIBRARY_ROOT_TITLE_FOLDER";
-    /// The title's recorded folder changed between reading it and writing a new one.
-    pub const TITLE_FOLDER_CHANGED: &str = "FOLDER_OWNERSHIP_TITLE_FOLDER_CHANGED";
+        FolderOwnershipReason::CannotClaimLibraryRootTitleFolder.code();
+    /// The code of [`FolderOwnershipReason::TitleFolderChanged`].
+    pub const TITLE_FOLDER_CHANGED: &str = FolderOwnershipReason::TitleFolderChanged.code();
     /// Every reason owned by this policy area.
     pub const ALL: &[&str] = &[
         TITLE_FOLDER_INVALID,
@@ -7160,6 +7825,188 @@ pub mod maintainerr_import {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn folder_ownership_reasons_read_back_and_keep_their_released_codes() {
+        assert_eq!(
+            folder_ownership::FolderOwnershipReason::ALL.len(),
+            folder_ownership::ALL.len()
+        );
+        for (reason, code) in folder_ownership::FolderOwnershipReason::ALL
+            .into_iter()
+            .zip(folder_ownership::ALL)
+        {
+            assert_eq!(reason.code(), *code);
+            assert_eq!(
+                folder_ownership::FolderOwnershipReason::from_code(code),
+                Some(reason)
+            );
+        }
+        assert_eq!(
+            folder_ownership::FolderOwnershipReason::from_code("SYNTHETIC_UNKNOWN_REASON"),
+            None
+        );
+        let codes: Vec<&str> = folder_ownership::FolderOwnershipReason::ALL
+            .into_iter()
+            .map(folder_ownership::FolderOwnershipReason::code)
+            .collect();
+        assert_eq!(
+            codes,
+            [
+                "FOLDER_OWNERSHIP_TITLE_FOLDER_INVALID",
+                "FOLDER_OWNERSHIP_CANNOT_RESOLVE_TITLE_FOLDER",
+                "FOLDER_OWNERSHIP_TITLE_FOLDER_NO_EXISTING_ANCESTOR",
+                "FOLDER_OWNERSHIP_CANNOT_INSPECT_TITLE_FOLDER",
+                "FOLDER_OWNERSHIP_PATH_OUTSIDE_LIBRARY_ROOT",
+                "FOLDER_OWNERSHIP_FOLDER_NOT_TITLE_BOUNDARY",
+                "FOLDER_OWNERSHIP_CANNOT_INSPECT_FOLDER_OWNED_ANOTHER_TITLE",
+                "FOLDER_OWNERSHIP_TITLE_FOLDER_PATH_REQUIRED",
+                "FOLDER_OWNERSHIP_CANNOT_COMPARE_FOLDER_FOLDER_OWNED_TITLE",
+                "FOLDER_OWNERSHIP_FOLDER_OVERLAPS_FOLDER_OWNED_TITLE",
+                "FOLDER_OWNERSHIP_RECYCLE_RESTORE_PATH_OUTSIDE_TITLE_S_CURRENT_OWNED_FOLDER",
+                "FOLDER_OWNERSHIP_RECYCLE_RESTORE_DESTINATION_OVERLAPS_ANOTHER_TITLE_S_OWNED_FOLDER",
+                "FOLDER_OWNERSHIP_FOLDER_ALREADY_OWNED_TITLE",
+                "FOLDER_OWNERSHIP_TITLE_ALREADY_OWNS_ANOTHER_FOLDER",
+                "FOLDER_OWNERSHIP_CANNOT_CLAIM_LIBRARY_ROOT_TITLE_FOLDER",
+                "FOLDER_OWNERSHIP_TITLE_FOLDER_CHANGED",
+            ]
+        );
+    }
+
+    #[test]
+    fn library_reasons_read_back_and_keep_their_released_codes() {
+        assert_eq!(library::LibraryReason::ALL.len(), library::ALL.len());
+        for (reason, code) in library::LibraryReason::ALL.into_iter().zip(library::ALL) {
+            assert_eq!(reason.code(), *code);
+            assert_eq!(library::LibraryReason::from_code(code), Some(reason));
+        }
+        assert_eq!(
+            library::LibraryReason::from_code("SYNTHETIC_UNKNOWN_REASON"),
+            None
+        );
+        let codes: Vec<&str> = library::LibraryReason::ALL
+            .into_iter()
+            .map(library::LibraryReason::code)
+            .collect();
+        assert_eq!(
+            codes,
+            [
+                "LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_REQUIRED",
+                "LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_AFTER_DOT",
+                "LIBRARY_SCAN_ALREADY_RUNNING",
+                "LIBRARY_ROOT_DUPLICATED",
+                "LIBRARY_ROOT_ALREADY_ASSIGNED",
+                "LIBRARY_ROOT_CANNOT_USED",
+                "LIBRARY_RESOURCE_NOT_FOUND",
+                "LIBRARY_NAME_REQUIRED",
+                "LIBRARY_ROOT_REQUIRED",
+                "LIBRARY_ROOT_TITLES_BUSY",
+                "LIBRARY_ROOT_ID_REQUIRED",
+                "LIBRARY_ROOT_REMOVAL_NOT_ACKNOWLEDGED",
+                "LIBRARY_ROOT_REMOVAL_MISMATCH",
+                "LIBRARY_ROOT_ID_DUPLICATED",
+                "LIBRARY_NAME_TAKEN",
+                "LIBRARY_DEFAULT_LIBRARIES_CANNOT_DELETED",
+                "LIBRARY_DELETION_ALREADY_RUNNING",
+                "LIBRARY_SCAN_SESSION_NOT_FOUND",
+                "LIBRARY_SCAN_CANCEL_UNAVAILABLE",
+                "LIBRARY_ROOTS_NOT_CONFIGURED",
+                "LIBRARY_PATH_NOT_DIRECTORY",
+                "LIBRARY_DEFAULT_LIBRARY_NOT_FOUND",
+                "LIBRARY_REQUESTED_FACET_DOES_NOT_MATCH_TITLE_FACET",
+                "LIBRARY_RENAMER_DISABLED",
+                "LIBRARY_RENAME_STALE_PLAN",
+                "LIBRARY_NUMBERING_CHANGE_REQUIRES_RENAME",
+                "LIBRARY_NUMBERING_SWITCH_PLAN_BLOCKED",
+                "LIBRARY_LAYOUT_NOT_WRITTEN",
+                "LIBRARY_NUMBERING_RESTORE_FAILED",
+                "LIBRARY_NUMBERING_CHOICE_NOT_PENDING",
+                "LIBRARY_FOLDER_NOT_TITLE_BOUNDARY",
+                "LIBRARY_PATH_OUTSIDE_LIBRARY_ROOT",
+                "LIBRARY_PATH_COMPONENT_INVALID",
+                "LIBRARY_TEMPLATE_IDENTITY_TOKEN_REQUIRED",
+                "LIBRARY_EPISODE_FOLDER_OPTIONAL_GROUP_INVALID",
+                "LIBRARY_UNCLOSED_EPISODE_FOLDER_TOKEN",
+                "LIBRARY_EPISODE_FOLDER_PATTERN_INVALID",
+                "LIBRARY_TEMPLATE_BRACES_UNBALANCED",
+                "LIBRARY_TEMPLATE_TOKEN_UNSUPPORTED",
+                "LIBRARY_TEMPLATE_REQUIRED",
+                "LIBRARY_PENDING_IMPORT_PATH_INVALID",
+                "LIBRARY_PENDING_IMPORT_FILE_UNAVAILABLE",
+                "LIBRARY_PENDING_IMPORT_PATH_NOT_FILE",
+                "LIBRARY_FOLDER_OWNERSHIP_CONFLICT",
+                "LIBRARY_PENDING_IMPORT_ALREADY_BEING_RESOLVED",
+                "LIBRARY_PENDING_IMPORT_PATH_FOLDER_NOT_FILE_SO_CANNOT_BOUND_EPISODES",
+                "LIBRARY_PENDING_IMPORT_ID_REQUIRED",
+                "LIBRARY_PENDING_IMPORT_IGNORE_BATCH_TOO_LARGE",
+                "LIBRARY_PENDING_IMPORT_NOT_FOUND",
+                "LIBRARY_PENDING_IMPORT_REQUIRES_EXPLICIT_EPISODE_BINDING",
+                "LIBRARY_TITLE_IDENTITY_REQUIRED",
+                "LIBRARY_TITLE_ALREADY_EXISTS_LIBRARY",
+                "LIBRARY_PENDING_IMPORT_PATH_UNAVAILABLE",
+                "LIBRARY_PENDING_IMPORT_PATH_NOT_FILE_DIRECTORY",
+                "LIBRARY_PENDING_IMPORT_DIRECTORY_CONTAINS_NO_FILES_ATTACH",
+                "LIBRARY_PENDING_IMPORT_PATH_NO_PARENT_FOLDER",
+                "LIBRARY_FAILED_ATTACH_PENDING_IMPORT_FILE_SELECTED_MOVIE",
+                "LIBRARY_PENDING_IMPORT_DOES_NOT_KNOWN_TITLE",
+                "LIBRARY_COLLECTION_DOES_NOT_BELONG_TITLE",
+                "LIBRARY_EPISODE_SELECTION_REQUIRED",
+                "LIBRARY_ONE_MORE_SELECTED_EPISODES_DO_NOT_BELONG_TARGET_TITLE",
+                "LIBRARY_FAILED_BIND_PENDING_IMPORT_FILE_SELECTED_EPISODES",
+                "LIBRARY_RECYCLE_ENTRY_ID_NOT_VALID_OPAQUE_ID",
+                "LIBRARY_SYMLINK_REFUSED",
+                "LIBRARY_REGULAR_FILE_REQUIRED",
+                "LIBRARY_RECYCLE_BIN_PATH_UNSAFE",
+                "LIBRARY_MEDIA_ROOT_REQUIRED",
+                "LIBRARY_DESTINATION_OCCUPIED",
+                "LIBRARY_EPISODE_ID_REQUIRED",
+                "LIBRARY_SCOPED_POLICY_DELETION_CANNOT_REMOVE_DIRECTORIES",
+                "LIBRARY_LIFECYCLE_DELETION_TARGETS_CHANGED",
+                "LIBRARY_LIFECYCLE_DELETION_FILE_CHANGED",
+                "LIBRARY_LIFECYCLE_DELETION_FINGERPRINT_CHANGED",
+                "LIBRARY_EXTERNAL_SUBTITLE_NOT_FOUND",
+                "LIBRARY_ONLY_PROVIDER_BACKED_DOWNLOADED_SUBTITLES_BLOCKLISTED",
+                "LIBRARY_MEDIA_FILE_NOT_FOUND",
+                "LIBRARY_RECORDED_MEDIA_PATH_OUTSIDE_TITLE_S_OWNED_FOLDER",
+                "LIBRARY_TITLE_FOLDER_OVERLAPS_ANOTHER_TITLE",
+                "LIBRARY_RECORDED_SUBTITLE_PATH_OUTSIDE_TITLE_S_OWNED_FOLDER",
+                "LIBRARY_RECORDED_MEDIA_PATH_NO_FOLDER",
+                "LIBRARY_TITLE_NO_RECORDED_MEDIA",
+                "LIBRARY_BATCH_SIZE_OUT_OF_RANGE",
+                "LIBRARY_TITLE_DIRECTORY_NOT_DIRECTORY",
+                "LIBRARY_TITLE_NO_OWNED_FOLDER",
+                "LIBRARY_OWNED_FOLDER_UNAVAILABLE",
+                "LIBRARY_SCAN_UNSUPPORTED",
+                "LIBRARY_TITLE_LIBRARY_SCAN_ONLY_SUPPORTED_EPISODIC_TITLES",
+                "LIBRARY_SELECTED_FOLDER_ORGANIZING_FOLDER_MIXED_TITLE_LAYOUT",
+                "LIBRARY_MEDIA_IDENTITY_CONFLICTS_PROPOSED_TITLE_FOLDER",
+                "LIBRARY_LINKED_FOLDER_REQUIRES_EXPLICIT_OWNERSHIP_RESOLUTION_BEFORE_SCANNING",
+                "LIBRARY_LINKED_FOLDER_TARGET_IN_LIBRARY",
+                "LIBRARY_LINKED_FOLDER_TARGET_IN_TITLE_FOLDER",
+                "LIBRARY_LINKED_FOLDER_TARGET_UNAVAILABLE",
+                "LIBRARY_LINKED_FOLDER_LINKS_NOT_SUPPORTED",
+                "LIBRARY_LINKED_FOLDER_CONVERSION_FAILED",
+                "LIBRARY_AUTOMATIC_TITLE_DISCOVERY_DEPTH_LIMIT_REACHED",
+                "LIBRARY_DESTINATION_FOLDER_CONTAINS_INDEPENDENT_UNRESOLVED_TITLE_BOUNDARY",
+                "LIBRARY_TITLE_REQUIRED",
+                "LIBRARY_TITLE_ID_RENAME_REQUEST_DUPLICATED",
+                "LIBRARY_RENAME_ALREADY_RUNNING",
+                "LIBRARY_DELETE_TARGET_PARENT_REQUIRED",
+                "LIBRARY_DELETE_TARGET_OUTSIDE_ROOTS",
+                "LIBRARY_CONFIGURED_ROOT_FOLDER_INVALID",
+                "LIBRARY_NO_ROOT_FOLDERS_UNAVAILABLE",
+                "LIBRARY_PATH_INVALID",
+                "LIBRARY_PATH_CANNOT_ESCAPE_ROOT",
+                "LIBRARY_DELETE_TARGET_NOT_FILE",
+                "LIBRARY_RENAME_PATH_OUTSIDE_ROOT",
+                "LIBRARY_RENAME_FOLDERS_OVERLAP",
+                "LIBRARY_RENAME_ADDITIONAL_FOLDER_MOVE_BLOCKED",
+                "LIBRARY_TEMPLATE_OPTIONAL_GROUP_INVALID",
+                "LIBRARY_SCAN_FOLDER_BOUNDARY_INVALID",
+                "LIBRARY_DEFAULT_MONITOR_TYPE_INVALID",
+            ]
+        );
+    }
     #[test]
     fn every_area_reason_is_distinct_and_screaming_snake() {
         let areas: &[(&str, &[&str])] = &[

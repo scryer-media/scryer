@@ -17313,7 +17313,8 @@ async fn a_title_scan_converts_the_linked_series_folder_its_title_records() {
         .await
         .into_iter()
         .filter(|item| {
-            crate::library::linked_adoption::REFUSALS.contains(&item.reason_code.as_str())
+            crate::error_reasons::library::LibraryReason::from_code(&item.reason_code)
+                .is_some_and(|reason| crate::library::linked_adoption::REFUSALS.contains(&reason))
         })
         .collect::<Vec<_>>();
     assert!(refusals.is_empty(), "{refusals:?}");
@@ -17497,7 +17498,10 @@ async fn a_linked_season_folder_of_an_owned_series_folder_is_converted() {
         let items = fixture.unmatched_items.items().await;
         assert!(
             items.iter().all(|item| {
-                !crate::library::linked_adoption::REFUSALS.contains(&item.reason_code.as_str())
+                !crate::error_reasons::library::LibraryReason::from_code(&item.reason_code)
+                    .is_some_and(|reason| {
+                        crate::library::linked_adoption::REFUSALS.contains(&reason)
+                    })
             }),
             "{scan:?}: {items:?}"
         );

@@ -424,9 +424,7 @@ pub(super) async fn recorded_linked_folder_refusals(
     // link of a boundary with such a refusal.
     let lasting = stored
         .into_iter()
-        .filter(|item| {
-            crate::library::linked_adoption::LASTING_REFUSALS.contains(&item.reason_code.as_str())
-        })
+        .filter(|item| crate::library::linked_adoption::is_lasting_refusal_code(&item.reason_code))
         .filter_map(|item| {
             Some((
                 crate::library_scan_unmatched::normalize_library_scan_item_path(&item.item_path),

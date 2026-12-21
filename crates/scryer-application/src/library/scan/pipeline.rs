@@ -1099,11 +1099,10 @@ async fn handle_candidate_job_event(
                     display_name: &display_name,
                     query: &display_name,
                     year_hint: None,
-                    reason_code: if let Some(linked) = error
-                        .validation_reason()
-                        .filter(|reason| crate::library::linked_adoption::REFUSALS.contains(reason))
+                    reason_code: if let Some(linked) =
+                        crate::library::linked_adoption::refusal_of(&error)
                     {
-                        linked
+                        linked.code()
                     } else if invalid_boundary {
                         LIBRARY_SCAN_INVALID_TITLE_BOUNDARY
                     } else {
@@ -2709,9 +2708,8 @@ async fn persist_linked_folder_refusal(
     linked: &[crate::library::linked_adoption::LinkedFolder],
     error: &AppError,
 ) -> bool {
-    let Some(reason) = error
-        .validation_reason()
-        .filter(|reason| crate::library::linked_adoption::REFUSALS.contains(reason))
+    let Some(reason) =
+        crate::library::linked_adoption::refusal_of(error).map(|reason| reason.code())
     else {
         return false;
     };
