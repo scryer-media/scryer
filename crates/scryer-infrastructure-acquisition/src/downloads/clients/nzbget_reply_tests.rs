@@ -279,13 +279,17 @@ fn history_selection_holds_flat_memory_as_the_history_grows() {
     let large = history(40_000);
     assert!(large.len() > small.len() * 15);
 
+    // The one thing the decode keeps per entry is the job id, four bytes in
+    // a hash set that may be mid-resize: allow 16 bytes per added entry. A
+    // decoded entry is hundreds of bytes, so holding rows would blow this.
+    let added_entries = 40_000 - 2_000;
+    let per_entry_allowance = 16;
+    assert!(large.len() / 40_000 > per_entry_allowance * 8);
     for selection in [HistorySelection::Newest(10), HistorySelection::Job(1_500)] {
         let small_peak = decode_peak(&small, selection);
         let large_peak = decode_peak(&large, selection);
-        // Twenty times the entries; what the decode holds stays the same
-        // apart from allocator noise, far below one entry per row.
         assert!(
-            large_peak <= small_peak + 64 * 1024,
+            large_peak <= small_peak + added_entries * per_entry_allowance,
             "{selection:?}: {small_peak} bytes for 2,000 entries, {large_peak} for 40,000"
         );
     }
