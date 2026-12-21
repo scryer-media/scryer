@@ -77,6 +77,8 @@ pub enum NabError {
     State(StateError),
     /// The search endpoint could not be built into a URL.
     InvalidEndpoint(url::ParseError),
+    /// The caller abandoned the operation before a further request.
+    Cancelled,
 }
 
 impl NabError {
@@ -94,7 +96,8 @@ impl NabError {
             | Self::CapabilitiesStatus { .. }
             | Self::HitBudgetExhausted(_)
             | Self::State(_)
-            | Self::InvalidEndpoint(_) => None,
+            | Self::InvalidEndpoint(_)
+            | Self::Cancelled => None,
         }
     }
 
@@ -147,6 +150,11 @@ impl NabError {
             }
             .debug(debug)
             .build(),
+            Self::Cancelled => {
+                plugin_error(PluginErrorCode::Temporary, "the request was cancelled")
+                    .debug(debug)
+                    .build()
+            }
             Self::CapabilitiesStatus { .. }
             | Self::HitBudgetExhausted(_)
             | Self::State(_)
@@ -190,6 +198,7 @@ impl fmt::Display for NabError {
                 write!(formatter, "failed to encode hit budget state: {error}")
             }
             Self::InvalidEndpoint(error) => write!(formatter, "invalid endpoint: {error}"),
+            Self::Cancelled => formatter.write_str("the operation was cancelled"),
         }
     }
 }

@@ -31,13 +31,15 @@ use serde::{Deserialize, Serialize};
 use unicode_normalization::{UnicodeNormalization, char::is_combining_mark};
 use url::Url;
 
+#[cfg(test)]
+mod cancellation_tests;
 mod codec;
 mod context;
 mod error;
 mod feed;
 mod gates;
-mod redact;
 pub mod providers;
+mod redact;
 
 pub use context::{InvalidProviderProfile, LogLevel, NabContext, TransportError};
 pub use error::{NabError, NabErrorCode, StateError};
@@ -1124,6 +1126,8 @@ async fn search_with_paging<C: NabContext>(
                     error.to_string(),
                 ));
             }
+            // A cancel is the caller's, not the indexer's: never a partial.
+            Err(Error::Cancelled) => return Err(Error::Cancelled),
             Err(error) => {
                 return Err(incomplete_newznab_search_error(
                     newznab_search_response(all_results, &last_limits),
@@ -1345,6 +1349,8 @@ async fn raw_search_with_paging<C: NabContext>(
                     error.to_string(),
                 ));
             }
+            // A cancel is the caller's, not the indexer's: never a partial.
+            Err(Error::Cancelled) => return Err(Error::Cancelled),
             Err(error) => {
                 return Err(incomplete_newznab_search_error(
                     newznab_search_response(all_results, &last_limits),
@@ -1623,6 +1629,8 @@ async fn execute_rss_search<C: NabContext>(
                         error.to_string(),
                     ));
                 }
+                // A cancel is the caller's, not the indexer's: never a partial.
+                Err(Error::Cancelled) => return Err(Error::Cancelled),
                 Err(error) => {
                     return Err(incomplete_newznab_search_error(
                         newznab_search_response(all_results, &last_limits),
@@ -3062,6 +3070,11 @@ async fn polite_http_get_redacting<C: NabContext>(
     let cooldown = CooldownGate::new(format!("{}.http.cooldown", behavior.plugin_id));
 
     loop {
+        // Every request of an operation leaves through here: further pages,
+        // RSS catch-up, tier fallbacks and plan strategies all stop at once.
+        if ctx.is_cancelled() {
+            return Err(Error::Cancelled);
+        }
         cooldown.wait(ctx).await.map_err(deadline_deferred_error)?;
         start_gate
             .acquire(ctx)
@@ -4711,7 +4724,9 @@ async fn resolve_search_caps<C: NabContext>(
             );
             Ok(caps.searching)
         }
-        Err(error @ (Error::Plugin(_) | Error::HitBudgetExhausted(_))) => Err(error),
+        Err(error @ (Error::Plugin(_) | Error::HitBudgetExhausted(_) | Error::Cancelled)) => {
+            Err(error)
+        }
         Err(error) => {
             log!(
                 ctx,
@@ -4743,7 +4758,7 @@ async fn resolve_search_caps_for_search<C: NabContext>(
 ) -> Result<Option<NewznabSearchCaps>, Error> {
     match resolve_search_caps(ctx, config, endpoint).await {
         Ok(caps) => Ok(caps),
-        Err(error @ Error::Plugin(_)) => Err(error),
+        Err(error @ (Error::Plugin(_) | Error::Cancelled)) => Err(error),
         Err(error) => {
             let rate_limited = is_hit_budget_exhausted_error(&error);
             let retry_after_seconds = if rate_limited {
