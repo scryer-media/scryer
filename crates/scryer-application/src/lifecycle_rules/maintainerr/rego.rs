@@ -16,6 +16,7 @@ use super::{
     MaintainerrDiagnostic, MaintainerrDiagnosticSeverity, MaintainerrRuleStatus,
     MaintainerrTranslateContext, MaintainerrTranslatedRule,
 };
+use crate::json_lenient::{ArrayOr, Scalar};
 use crate::lifecycle_rules::LIFECYCLE_MAX_GRACE_DAYS;
 use scryer_rules::lifecycle::{PERSON_TARGETED_LIFECYCLE_FACTS, rewrite_package_declaration};
 use scryer_rules::lifecycle_actions::LifecycleActionHead;
@@ -1453,8 +1454,8 @@ fn decode_custom(custom: &CustomValue, first_is_date: bool) -> Result<Custom, &'
             Ok(Custom::Instant(ns))
         }
         CUSTOM_TEXT | CUSTOM_TEXT_LIST => {
-            if let Ok(serde_json::Value::Array(items)) =
-                scryer_codec::json::from_str::<serde_json::Value>(value)
+            if let Ok(ArrayOr(Some(items))) =
+                scryer_codec::json::from_str::<ArrayOr<Scalar<'_>>>(value)
             {
                 if items.is_empty() {
                     return Err("is an empty list");
