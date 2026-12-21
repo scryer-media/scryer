@@ -11,7 +11,7 @@ const EXTERNAL_PENDING_PAGE_SIZE: usize = 500;
 
 #[expect(
     clippy::disallowed_methods,
-    reason = "the read-back check above models serde_json's own reader (its raw-value marker and recursion limit)"
+    reason = "`explanation_reads_back_as_written` models serde_json's own reader (its raw-value marker and recursion limit)"
 )]
 pub(super) fn pending_explanation_for(
     candidate: &IndexerSearchResult,
@@ -22,7 +22,7 @@ pub(super) fn pending_explanation_for(
         return Some(explanation.to_owned());
     };
     if !explanation_reads_back_as_written(explanation) {
-        // serde_json on purpose: the read-back check above models
+        // serde_json on purpose: `explanation_reads_back_as_written` models
         // serde_json's own reader (its raw-value marker and recursion limit).
         let value = serde_json::from_str(explanation).ok();
         return Some(with_announcement(value, announcement));

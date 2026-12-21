@@ -255,10 +255,6 @@ impl AppUseCase {
     }
 
     /// The trace write, best effort: a lost trace must not change the verdict.
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "stored beside an input hash; may be compared byte for byte"
-    )]
     async fn record_report_decision(
         &self,
         issue: &MediaIssue,
@@ -276,8 +272,7 @@ impl AppUseCase {
             effective_outcome: outcome,
             policy_outcome: outcome,
             fallback_reason: arbitration.fallback_reason.map(str::to_string),
-            // serde_json on purpose: stored beside an input hash; may be compared byte for byte.
-            votes_json: serde_json::to_string(&recorded_votes(votes, errors))
+            votes_json: scryer_codec::json::to_string(&recorded_votes(votes, errors))
                 .unwrap_or_else(|_| "[]".to_string()),
             tags: Vec::new(),
             shaping_json: None,
