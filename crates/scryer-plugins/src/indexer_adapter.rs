@@ -2142,10 +2142,20 @@ fn generic_search_fallback_request(
     fallback
 }
 
+#[cfg(test)]
 fn merge_result_extra(
     result: &scryer_plugin_sdk::PluginSearchResult,
 ) -> std::collections::HashMap<String, serde_json::Value> {
-    let provider_extra = result.provider_extra.clone();
+    merge_result_extra_from(result, result.provider_extra.clone())
+}
+
+/// The result's typed fields as extra entries, with `provider_extra` (taken
+/// out of the result by the caller, never copied) filling every key the typed
+/// fields left unset.
+fn merge_result_extra_from(
+    result: &scryer_plugin_sdk::PluginSearchResult,
+    provider_extra: std::collections::HashMap<String, serde_json::Value>,
+) -> std::collections::HashMap<String, serde_json::Value> {
     let mut extra = std::collections::HashMap::new();
 
     insert_value(&mut extra, "source_kind", result.source_kind);
@@ -2471,8 +2481,9 @@ fn host_search_response(
     let results = response
         .results
         .into_iter()
-        .map(|result| {
-            let extra = merge_result_extra(&result);
+        .map(|mut result| {
+            let provider_extra = std::mem::take(&mut result.provider_extra);
+            let extra = merge_result_extra_from(&result, provider_extra);
             let mut response_attributes =
                 response_attributes(&extra, names_standard_categories(&client.descriptor));
             let password_hint = plugin_password_hint(&result, &extra);
@@ -6011,6 +6022,44 @@ mod tests {
             .expect("fresh component")
             .memory_policy = policy;
         client
+    }
+
+    #[tokio::test]
+    async fn host_results_carry_provider_extra_under_the_typed_fields() {
+        let client = native_fixture_client("torznab", "https://indexer.invalid");
+        let result = |title: &str| scryer_plugin_sdk::PluginSearchResult {
+            title: title.to_owned(),
+            seeders: Some(42),
+            provider_extra: std::collections::HashMap::from([
+                // A typed field wins over the provider's own value.
+                ("seeders".to_owned(), serde_json::Value::from(7)),
+                ("provider_specific".to_owned(), serde_json::Value::from("kept")),
+            ]),
+            ..scryer_plugin_sdk::PluginSearchResult::default()
+        };
+        let response = host_search_response(
+            &client,
+            PluginSearchCallResponse {
+                response: PluginSearchResponse {
+                    results: vec![result("Example.One"), result("Example.Two")],
+                    ..PluginSearchResponse::default()
+                },
+                completion: IndexerSearchCompletion::Complete,
+            },
+        );
+        let expected = std::collections::HashMap::from([
+            ("seeders".to_owned(), serde_json::Value::from(42)),
+            ("provider_specific".to_owned(), serde_json::Value::from("kept")),
+        ]);
+        assert_eq!(response.results.len(), 2);
+        for (host, title) in response.results.iter().zip(["Example.One", "Example.Two"]) {
+            assert_eq!(host.title, title);
+            assert_eq!(
+                host.source,
+                format!("Native fixture ({})", client.descriptor.provider_type())
+            );
+            assert_eq!(host.extra, expected);
+        }
     }
 
     #[tokio::test]
