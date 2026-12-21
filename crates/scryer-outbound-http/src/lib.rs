@@ -1,3 +1,5 @@
+#![cfg_attr(test, allow(clippy::disallowed_methods))]
+
 use std::borrow::Cow;
 use std::collections::HashMap;
 use std::convert::Infallible;
