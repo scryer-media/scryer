@@ -17612,6 +17612,8 @@ const el: LocaleDictionary = {
     "Αναπαράγει τα {{count}} στοιχεία του διαδοχικά",
   "optical.mapping.playAllNotOffered":
     "Αναπαραγωγή όλων: παίζει άλλους τίτλους του δίσκου τον έναν μετά τον άλλον και δεν εισάγεται. Αντιστοιχίστε τα επεισόδια σε αυτούς τους τίτλους.",
+  "optical.mapping.possiblePlayAll":
+    "Αναπαράγει δύο από τους τίτλους της λίστας τον έναν μετά τον άλλο. Συνδέστε είτε αυτόν τον τίτλο είτε εκείνους τους δύο.",
   "optical.mapping.menuButton": "Κουμπί μενού για {{title}}",
   "optical.mapping.chooseEpisodes": "Επεισόδια για {{title}}",
   "optical.mapping.chooseEpisodesPlaceholder": "Επιλογή επεισοδίων",

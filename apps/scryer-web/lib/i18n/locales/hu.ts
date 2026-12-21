@@ -17254,6 +17254,8 @@ const hu: LocaleDictionary = {
   "optical.mapping.playsParts": "Egymás után lejátssza {{count}} elemét",
   "optical.mapping.playAllNotOffered":
     "Összes lejátszása: egymás után játssza le a lemez más címeit, ezért nem kerül importálásra. Az epizódokat azokhoz a címekhez rendelje.",
+  "optical.mapping.possiblePlayAll":
+    "A felsorolt címek közül kettőt játszik le egymás után. Vagy ezt a címet, vagy azt a kettőt kapcsolja össze.",
   "optical.mapping.menuButton": "Menügomb ehhez: {{title}}",
   "optical.mapping.chooseEpisodes": "Epizódok ehhez: {{title}}",
   "optical.mapping.chooseEpisodesPlaceholder": "Epizódok kiválasztása",

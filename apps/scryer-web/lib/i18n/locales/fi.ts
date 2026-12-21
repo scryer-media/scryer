@@ -17185,6 +17185,8 @@ const fi: LocaleDictionary = {
   "optical.mapping.playsParts": "Toistaa {{count}} kohdettaan peräkkäin",
   "optical.mapping.playAllNotOffered":
     "Toista kaikki: toistaa levyn muut nimikkeet peräkkäin, eikä sitä tuoda. Anna jaksot niille nimikkeille.",
+  "optical.mapping.possiblePlayAll":
+    "Toistaa kaksi luettelon nimikettä peräkkäin. Linkitä joko tämä nimike tai ne kaksi.",
   "optical.mapping.menuButton": "Valikkopainike nimikkeelle {{title}}",
   "optical.mapping.chooseEpisodes": "Jaksot nimikkeelle {{title}}",
   "optical.mapping.chooseEpisodesPlaceholder": "Valitse jaksot",

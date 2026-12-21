@@ -191,7 +191,7 @@ fn a_film_title_carries_no_episodes() {
 }
 
 #[test]
-fn a_play_all_the_disc_lists_the_episodes_of_holds_several_episodes_alone() {
+fn a_title_the_disc_lists_the_parts_of_is_chosen_alone() {
     // The disc reader lists 00801..00803 as the items of 00800.
     let play_alls = HashSet::from(["00800"]);
     let check = |titles: &[OpticalSelectedTitle]| {
@@ -202,10 +202,8 @@ fn a_play_all_the_disc_lists_the_episodes_of_holds_several_episodes_alone() {
             &HashSet::new(),
         ))
     };
-    assert_eq!(
-        check(&[chosen("00800", &["e1"])]),
-        Some(refusal::TITLE_PLAY_ALL)
-    );
+    // One long episode the disc also lists in parts.
+    assert_eq!(check(&[chosen("00800", &["e1"])]), None);
     assert_eq!(
         check(&[chosen("00800", &["e1", "e2"]), chosen("00803", &["e3"])]),
         Some(refusal::TITLE_PLAY_ALL)

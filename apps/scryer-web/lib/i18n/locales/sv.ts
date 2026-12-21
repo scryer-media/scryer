@@ -17262,6 +17262,8 @@ const sv: LocaleDictionary = {
     "Spelar upp sina {{count}} objekt i tur och ordning",
   "optical.mapping.playAllNotOffered":
     "Spela alla: den spelar skivans andra titlar efter varandra och importeras inte. Ge avsnitten till de titlarna.",
+  "optical.mapping.possiblePlayAll":
+    "Spelar två av titlarna i listan efter varandra. Koppla antingen den här titeln eller de två.",
   "optical.mapping.menuButton": "Menyknapp för {{title}}",
   "optical.mapping.chooseEpisodes": "Avsnitt för {{title}}",
   "optical.mapping.chooseEpisodesPlaceholder": "Välj avsnitt",

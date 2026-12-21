@@ -17390,6 +17390,8 @@ const ru: LocaleDictionary = {
     "Воспроизводит свои элементы по очереди: {{count}}",
   "optical.mapping.playAllNotOffered":
     "Воспроизвести всё: проигрывает другие тайтлы диска один за другим и не импортируется. Назначьте эпизоды этим тайтлам.",
+  "optical.mapping.possiblePlayAll":
+    "Воспроизводит подряд два заголовка из списка. Свяжите либо этот заголовок, либо те два.",
   "optical.mapping.menuButton": "Кнопка меню для {{title}}",
   "optical.mapping.chooseEpisodes": "Эпизоды для {{title}}",
   "optical.mapping.chooseEpisodesPlaceholder": "Выбрать эпизоды",

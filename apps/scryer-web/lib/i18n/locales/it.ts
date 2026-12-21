@@ -17457,6 +17457,8 @@ const it: LocaleDictionary = {
     "Riproduce i suoi {{count}} elementi uno dopo l'altro",
   "optical.mapping.playAllNotOffered":
     "Riproduci tutto: riproduce altri titoli del disco uno dopo l'altro e non viene importato. Assegna gli episodi a quei titoli.",
+  "optical.mapping.possiblePlayAll":
+    "Riproduce due dei titoli elencati uno dopo l'altro. Collega questo titolo oppure quei due.",
   "optical.mapping.menuButton": "Pulsante del menu per {{title}}",
   "optical.mapping.chooseEpisodes": "Episodi per {{title}}",
   "optical.mapping.chooseEpisodesPlaceholder": "Scegli gli episodi",

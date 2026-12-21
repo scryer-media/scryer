@@ -17413,6 +17413,8 @@ const pt_BR: LocaleDictionary = {
   "optical.mapping.playsParts": "Reproduz seus {{count}} itens em sequência",
   "optical.mapping.playAllNotOffered":
     "Reproduzir tudo: reproduz outros títulos do disco um após o outro e não é importado. Atribua os episódios a esses títulos.",
+  "optical.mapping.possiblePlayAll":
+    "Reproduz dois dos títulos listados em sequência. Vincule este título ou aqueles dois.",
   "optical.mapping.menuButton": "Botão do menu para {{title}}",
   "optical.mapping.chooseEpisodes": "Episódios de {{title}}",
   "optical.mapping.chooseEpisodesPlaceholder": "Escolher episódios",

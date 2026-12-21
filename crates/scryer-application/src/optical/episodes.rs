@@ -21,8 +21,8 @@ fn refused(code: &'static str, message: &str, fact: &'static str, ids: Vec<Strin
 /// two or more of them, or a duplicate of one. `ranges` are the clip ranges
 /// each chosen title plays, by its id. `play_alls` are the chosen titles
 /// whose play items the disc reader also lists as titles of their own: one
-/// of them holds several episodes or none, and is never chosen with a title
-/// it plays. `not_offered` are the disc's play-alls the series list does
+/// of them is never chosen with a title it plays. Alone it may be one long
+/// episode the disc lists in halves. `not_offered` are the disc's play-alls the series list does
 /// not offer ([`crate::media::disc_selection::series_play_alls`]): none of
 /// them is ever chosen.
 pub(crate) fn check_series_assignment(
@@ -84,9 +84,7 @@ pub(crate) fn check_series_assignment(
             .filter(|other| other.disc_title_id != title.disc_title_id)
             .filter(|other| covers(outer, played(&other.disc_title_id)))
             .collect();
-        if play_alls.contains(title.disc_title_id.as_str())
-            && (title.episode_ids.len() == 1 || !covered.is_empty())
-        {
+        if play_alls.contains(title.disc_title_id.as_str()) && !covered.is_empty() {
             return Err(refused(
                 refusal::TITLE_PLAY_ALL,
                 "A chosen title plays the disc's episode titles one after another; choose the episode's own title.",

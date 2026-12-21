@@ -17214,6 +17214,8 @@ const da: LocaleDictionary = {
     "Afspiller sine {{count}} elementer efter hinanden",
   "optical.mapping.playAllNotOffered":
     "Afspil alle: den afspiller diskens andre titler efter hinanden og importeres ikke. Giv episoderne til de titler.",
+  "optical.mapping.possiblePlayAll":
+    "Afspiller to af de viste titler efter hinanden. Tilknyt enten denne titel eller de to.",
   "optical.mapping.menuButton": "Menuknap til {{title}}",
   "optical.mapping.chooseEpisodes": "Afsnit for {{title}}",
   "optical.mapping.chooseEpisodesPlaceholder": "Vælg afsnit",

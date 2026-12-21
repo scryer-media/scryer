@@ -17358,6 +17358,8 @@ const pl: LocaleDictionary = {
   "optical.mapping.playsParts": "Odtwarza kolejno swoje elementy ({{count}})",
   "optical.mapping.playAllNotOffered":
     "Odtwórz wszystko: odtwarza inne tytuły płyty jeden po drugim i nie jest importowany. Przypisz odcinki tym tytułom.",
+  "optical.mapping.possiblePlayAll":
+    "Odtwarza po kolei dwa z wymienionych tytułów. Połącz albo ten tytuł, albo tamte dwa.",
   "optical.mapping.menuButton": "Przycisk menu dla {{title}}",
   "optical.mapping.chooseEpisodes": "Odcinki dla {{title}}",
   "optical.mapping.chooseEpisodesPlaceholder": "Wybierz odcinki",

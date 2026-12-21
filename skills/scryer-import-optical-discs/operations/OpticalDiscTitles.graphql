@@ -26,6 +26,7 @@ query OpticalDiscTitles($importId: ID!, $first: Int, $after: String, $ids: [Stri
       }
       partCount
       playAll
+      possiblePlayAll
     }
     endCursor
     hasNextPage

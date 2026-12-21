@@ -17558,6 +17558,8 @@ const ro: LocaleDictionary = {
   "optical.mapping.playsParts": "Redă pe rând cele {{count}} elemente ale sale",
   "optical.mapping.playAllNotOffered":
     "Redă tot: redă alte titluri ale discului unul după altul și nu este importat. Atribuie episoadele acelor titluri.",
+  "optical.mapping.possiblePlayAll":
+    "Redă două dintre titlurile din listă unul după altul. Asociați fie acest titlu, fie pe celelalte două.",
   "optical.mapping.menuButton": "Butonul de meniu pentru {{title}}",
   "optical.mapping.chooseEpisodes": "Episoade pentru {{title}}",
   "optical.mapping.chooseEpisodesPlaceholder": "Alege episoadele",

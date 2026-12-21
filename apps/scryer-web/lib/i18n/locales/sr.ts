@@ -17227,6 +17227,8 @@ const sr: LocaleDictionary = {
   "optical.mapping.playsParts": "Пушта своје ставке редом: {{count}}",
   "optical.mapping.playAllNotOffered":
     "Пусти све: пушта друге наслове диска један за другим и не увози се. Доделите епизоде тим насловима.",
+  "optical.mapping.possiblePlayAll":
+    "Пушта два наслова са списка један за другим. Повежите или овај наслов или та два.",
   "optical.mapping.menuButton": "Дугме менија за {{title}}",
   "optical.mapping.chooseEpisodes": "Епизоде за {{title}}",
   "optical.mapping.chooseEpisodesPlaceholder": "Изабери епизоде",

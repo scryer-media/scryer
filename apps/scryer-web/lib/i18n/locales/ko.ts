@@ -16812,6 +16812,8 @@ const ko: LocaleDictionary = {
   "optical.mapping.playsParts": "{{count}}개 항목을 차례로 재생합니다",
   "optical.mapping.playAllNotOffered":
     "모두 재생: 디스크의 다른 타이틀을 차례로 재생하며 가져오지 않습니다. 에피소드는 해당 타이틀에 지정하세요.",
+  "optical.mapping.possiblePlayAll":
+    "목록의 타이틀 두 개를 이어서 재생합니다. 이 타이틀 또는 그 두 개 중 하나만 연결하세요.",
   "optical.mapping.menuButton": "{{title}}의 메뉴 버튼",
   "optical.mapping.chooseEpisodes": "{{title}}의 에피소드",
   "optical.mapping.chooseEpisodesPlaceholder": "에피소드 선택",

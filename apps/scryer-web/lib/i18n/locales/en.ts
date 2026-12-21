@@ -16902,6 +16902,8 @@ const en: LocaleDictionary = {
   "optical.mapping.playsParts": "Plays its {{count}} items in turn",
   "optical.mapping.playAllNotOffered":
     "Play-all: it plays other titles of the disc one after another and is not imported. Give the episodes to those titles.",
+  "optical.mapping.possiblePlayAll":
+    "Plays two of the listed titles one after another. Link either this title or those two.",
   "optical.mapping.menuButton": "Menu button for {{title}}",
   "optical.mapping.chooseEpisodes": "Episodes for {{title}}",
   "optical.mapping.chooseEpisodesPlaceholder": "Choose episodes",

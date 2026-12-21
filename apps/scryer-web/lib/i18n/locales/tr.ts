@@ -16956,6 +16956,8 @@ const tr: LocaleDictionary = {
   "optical.mapping.playsParts": "{{count}} parçasını sırayla oynatır",
   "optical.mapping.playAllNotOffered":
     "Tümünü oynat: diskin diğer başlıklarını art arda oynatır ve içe aktarılmaz. Bölümleri o başlıklara atayın.",
+  "optical.mapping.possiblePlayAll":
+    "Listedeki başlıklardan ikisini art arda oynatır. Ya bu başlığı ya da o ikisini bağlayın.",
   "optical.mapping.menuButton": "{{title}} için menü düğmesi",
   "optical.mapping.chooseEpisodes": "{{title}} için bölümler",
   "optical.mapping.chooseEpisodesPlaceholder": "Bölümleri seçin",

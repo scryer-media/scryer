@@ -216,6 +216,7 @@ export const opticalDiscTitlesQuery = `query OpticalDiscTitles($importId: ID!, $
       partOf { titleId item }
       partCount
       playAll
+      possiblePlayAll
     }
     endCursor
     hasNextPage

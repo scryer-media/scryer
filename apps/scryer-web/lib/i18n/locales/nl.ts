@@ -17309,6 +17309,8 @@ const nl: LocaleDictionary = {
   "optical.mapping.playsParts": "Speelt zijn {{count}} onderdelen na elkaar af",
   "optical.mapping.playAllNotOffered":
     "Alles afspelen: speelt andere titels van de schijf na elkaar af en wordt niet geïmporteerd. Wijs de afleveringen toe aan die titels.",
+  "optical.mapping.possiblePlayAll":
+    "Speelt twee van de vermelde titels na elkaar af. Koppel deze titel of die twee.",
   "optical.mapping.menuButton": "Menuknop voor {{title}}",
   "optical.mapping.chooseEpisodes": "Afleveringen voor {{title}}",
   "optical.mapping.chooseEpisodesPlaceholder": "Afleveringen kiezen",

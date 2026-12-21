@@ -17241,6 +17241,8 @@ const nb: LocaleDictionary = {
     "Spiller av sine {{count}} elementer etter hverandre",
   "optical.mapping.playAllNotOffered":
     "Spill alle: den spiller diskens andre titler etter hverandre og importeres ikke. Gi episodene til de titlene.",
+  "optical.mapping.possiblePlayAll":
+    "Spiller av to av titlene i listen etter hverandre. Koble enten denne tittelen eller de to.",
   "optical.mapping.menuButton": "Menyknapp for {{title}}",
   "optical.mapping.chooseEpisodes": "Episoder for {{title}}",
   "optical.mapping.chooseEpisodesPlaceholder": "Velg episoder",

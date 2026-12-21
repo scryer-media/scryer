@@ -17467,6 +17467,8 @@ const de: LocaleDictionary = {
     "Spielt seine {{count}} Elemente nacheinander ab",
   "optical.mapping.playAllNotOffered":
     "Alle abspielen: Dieser Titel spielt andere Titel der Disc nacheinander ab und wird nicht importiert. Ordne die Episoden diesen Titeln zu.",
+  "optical.mapping.possiblePlayAll":
+    "Spielt zwei der aufgeführten Titel nacheinander ab. Verknüpfen Sie entweder diesen Titel oder die beiden anderen.",
   "optical.mapping.menuButton": "Menüschaltfläche für {{title}}",
   "optical.mapping.chooseEpisodes": "Episoden für {{title}}",
   "optical.mapping.chooseEpisodesPlaceholder": "Episoden wählen",

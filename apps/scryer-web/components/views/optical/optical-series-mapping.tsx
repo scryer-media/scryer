@@ -77,6 +77,9 @@ export type OpticalMappingTitle = DiscMenuTitle & {
   partCount?: number;
   /** A play-all: it plays listed titles one after another, not offered. */
   playAll?: boolean;
+  /** It plays two listed titles: a play-all of two episodes, or one long
+      episode the disc also lists in halves. */
+  possiblePlayAll?: boolean;
 };
 
 /** An episode of the series, with the season it belongs to. */
@@ -258,6 +261,14 @@ export function OpticalMappingTable({
                       {t("optical.mapping.playsParts", {
                         count: title.partCount ?? 0,
                       })}
+                    </div>
+                  ) : null}
+                  {title.possiblePlayAll ? (
+                    <div
+                      id={selectorId(rowId, "possible-play-all")}
+                      className="text-xs text-muted-foreground"
+                    >
+                      {t("optical.mapping.possiblePlayAll")}
                     </div>
                   ) : null}
                   {button ? (

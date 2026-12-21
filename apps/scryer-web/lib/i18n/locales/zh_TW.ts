@@ -15535,6 +15535,8 @@ const zh_TW: LocaleDictionary = {
   "optical.mapping.playsParts": "依序播放其 {{count}} 個項目",
   "optical.mapping.playAllNotOffered":
     "全部播放：依序播放光碟的其他標題，不會匯入。請將劇集指派給這些標題。",
+  "optical.mapping.possiblePlayAll":
+    "依序播放清單中的兩個標題。請連結此標題，或連結那兩個標題。",
   "optical.mapping.menuButton": "{{title}} 的選單按鈕",
   "optical.mapping.chooseEpisodes": "{{title}} 的集數",
   "optical.mapping.chooseEpisodesPlaceholder": "選擇集數",

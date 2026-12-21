@@ -17226,6 +17226,8 @@ const ja: LocaleDictionary = {
   "optical.mapping.playsParts": "{{count}} 個の項目を順に再生します",
   "optical.mapping.playAllNotOffered":
     "すべて再生: ディスクの他のタイトルを順に再生するもので、インポートされません。エピソードはそれらのタイトルに割り当ててください。",
+  "optical.mapping.possiblePlayAll":
+    "一覧のタイトルのうち 2 つを続けて再生します。このタイトルか、その 2 つのどちらかをリンクしてください。",
   "optical.mapping.menuButton": "{{title}} のメニューボタン",
   "optical.mapping.chooseEpisodes": "{{title}} のエピソード",
   "optical.mapping.chooseEpisodesPlaceholder": "エピソードを選択",

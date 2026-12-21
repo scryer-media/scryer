@@ -874,57 +874,144 @@ pub(crate) fn covers(outer: &[PlayedRange], inner: &[PlayedRange]) -> bool {
         })
 }
 
-/// The play-alls among `offered`, the titles a series disc offers, by id:
-/// a playlist two or more of whose play items the disc reader lists as
-/// offered titles of their own, or a title whose ranges hold those of two
-/// or more other offered titles. A play-all is never offered: its episodes
-/// are the titles it plays. Titles are compared only with those that play
-/// one of the same clips; a disc names at most a few hundred titles.
-pub(crate) fn series_play_alls<'a>(offered: &[&'a DiscTitle]) -> HashSet<&'a str> {
-    let mut parts: HashMap<&str, usize> = HashMap::new();
-    for title in offered {
-        if let Some(of) = &title.part_of {
-            *parts.entry(of.title_id.as_str()).or_default() += 1;
-        }
-    }
+/// The titles of a series disc that play its other titles one after
+/// another, by id.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub(crate) struct SeriesPlayAlls<'a> {
+    /// Three titles or more: never offered, as its episodes are the titles
+    /// it plays.
+    pub sure: HashSet<&'a str>,
+    /// Two titles: a play-all of two episodes, or one long episode the disc
+    /// also lists in two halves. The disc cannot tell; the operator does.
+    pub possible: HashSet<&'a str>,
+}
+
+/// The most of a play-all's length no title it plays accounts for: a logo or
+/// a warning between two episodes.
+const PLAY_ALL_UNACCOUNTED: f64 = 0.1;
+
+/// The most range comparisons one disc's play-alls are looked for with. A
+/// disc made of thousands of playlists of the same clips is left unmarked
+/// past them; nothing is refused for it.
+const PLAY_ALL_COMPARISONS: usize = 4_000_000;
+
+/// The titles among `offered`, the titles a series disc offers, that play
+/// two or more others whole, in order and without overlap, with next to
+/// nothing left over. Two titles that play the same are duplicates, not a
+/// play-all of each other.
+pub(crate) fn series_play_alls<'a>(offered: &[&'a DiscTitle]) -> SeriesPlayAlls<'a> {
     let ranges: Vec<Vec<PlayedRange>> = offered.iter().map(|title| played_ranges(title)).collect();
-    let mut by_clip: HashMap<&str, Vec<usize>> = HashMap::new();
+    let mut by_first_clip: HashMap<&str, Vec<usize>> = HashMap::new();
     for (at, played) in ranges.iter().enumerate() {
-        for range in played {
-            let on_clip = by_clip.entry(range.clip.as_str()).or_default();
-            if on_clip.last() != Some(&at) {
-                on_clip.push(at);
+        if let Some(first) = played.first() {
+            by_first_clip
+                .entry(first.clip.as_str())
+                .or_default()
+                .push(at);
+        }
+    }
+    let mut found = SeriesPlayAlls::default();
+    let mut left = PLAY_ALL_COMPARISONS;
+    for (at, title) in offered.iter().enumerate() {
+        let Some(played) = titles_played(at, &ranges, &by_first_clip, &mut left) else {
+            break;
+        };
+        match played {
+            0 | 1 => {}
+            2 => {
+                found.possible.insert(title.id.as_str());
+            }
+            _ => {
+                found.sure.insert(title.id.as_str());
             }
         }
     }
-    offered
-        .iter()
-        .enumerate()
-        .filter(|(at, title)| {
-            if parts.get(title.id.as_str()).copied().unwrap_or(0) >= 2 {
-                return true;
+    found
+}
+
+/// How many other titles the title at `at` plays one after another, when
+/// they account for it; 0 when they do not. `None` once `left` is used up.
+fn titles_played(
+    at: usize,
+    ranges: &[Vec<PlayedRange>],
+    by_first_clip: &HashMap<&str, Vec<usize>>,
+    left: &mut usize,
+) -> Option<usize> {
+    let outer = &ranges[at];
+    let ticks = |seconds: f64| (seconds * 1000.0).round() as i64;
+    // Where each range starts on the title's own timeline.
+    let mut starts = Vec::with_capacity(outer.len());
+    let mut length = 0;
+    for range in outer {
+        starts.push(length);
+        length += ticks(range.out_seconds - range.in_seconds).max(0);
+    }
+    let same = ticks(SAME_TIME_SECONDS);
+    // Each title it plays whole, as the stretch of its timeline it fills.
+    // Its ends are taken from the title's own ranges where they meet, so
+    // stretches that follow one another touch.
+    let mut stretches: Vec<(i64, i64)> = Vec::new();
+    for (from, range) in outer.iter().enumerate() {
+        let Some(others) = by_first_clip.get(range.clip.as_str()) else {
+            continue;
+        };
+        for other in others {
+            if *other == at {
+                continue;
             }
-            let outer = &ranges[*at];
-            let mut near: Vec<usize> = outer
-                .iter()
-                .filter_map(|range| by_clip.get(range.clip.as_str()))
-                .flatten()
-                .copied()
-                .filter(|other| other != at)
-                .collect();
-            near.sort_unstable();
-            near.dedup();
-            near.iter()
-                .filter(|other| {
-                    // Two titles that play the same are duplicates, not a
-                    // play-all of each other.
-                    covers(outer, &ranges[**other]) && !covers(&ranges[**other], outer)
-                })
-                .nth(1)
-                .is_some()
-        })
-        .map(|(_, title)| title.id.as_str())
-        .collect()
+            let inner = &ranges[*other];
+            *left = left.checked_sub(1)?;
+            let Some(within) = outer.get(from..from + inner.len()) else {
+                continue;
+            };
+            let last = inner.len() - 1;
+            let mut whole = true;
+            for (step, (around, part)) in within.iter().zip(inner).enumerate() {
+                *left = left.checked_sub(1)?;
+                let (begins, ends) = (
+                    part.in_seconds - around.in_seconds,
+                    around.out_seconds - part.out_seconds,
+                );
+                whole = around.clip == part.clip
+                    && begins >= -SAME_TIME_SECONDS
+                    && ends >= -SAME_TIME_SECONDS
+                    && (step == 0 || begins <= SAME_TIME_SECONDS)
+                    && (step == last || ends <= SAME_TIME_SECONDS);
+                if !whole {
+                    break;
+                }
+            }
+            if !whole {
+                continue;
+            }
+            let end_of = |range: usize| starts.get(range + 1).copied().unwrap_or(length);
+            let begins = ticks(inner[0].in_seconds - range.in_seconds);
+            let start = starts[from] + if begins <= same { 0 } else { begins };
+            let short = ticks(within[last].out_seconds - inner[last].out_seconds);
+            let end = end_of(from + last) - if short <= same { 0 } else { short };
+            if end > start && (start, end) != (0, length) {
+                stretches.push((start, end));
+            }
+        }
+    }
+    // The stretches without overlap that account for the most of the title,
+    // and among those the most of them.
+    stretches.sort_unstable_by_key(|(start, end)| (*end, *start));
+    stretches.dedup();
+    let mut best: Vec<(i64, usize)> = vec![(0, 0)];
+    for (nth, (start, end)) in stretches.iter().enumerate() {
+        let before = stretches[..nth].partition_point(|(_, earlier)| *earlier <= start + same);
+        let (accounted, count) = best[before];
+        let taken = (accounted + (end - start), count + 1);
+        best.push(taken.max(best[nth]));
+    }
+    let (accounted, count) = best[stretches.len()];
+    let unaccounted = (length - accounted) as f64;
+    Some(if unaccounted <= length as f64 * PLAY_ALL_UNACCOUNTED {
+        count
+    } else {
+        0
+    })
 }
 
 fn seconds(title: &DiscTitle) -> f64 {

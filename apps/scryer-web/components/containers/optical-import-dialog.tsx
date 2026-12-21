@@ -1005,6 +1005,7 @@ export function OpticalImportDialog({
             partOf: title.partOf ?? null,
             partCount: title.partCount ?? 0,
             playAll: title.playAll ?? false,
+            possiblePlayAll: title.possiblePlayAll ?? false,
           }))
         : [],
     [folder, t],

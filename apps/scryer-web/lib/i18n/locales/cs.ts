@@ -17010,6 +17010,8 @@ const cs: LocaleDictionary = {
   "optical.mapping.playsParts": "Přehraje postupně svých {{count}} položek",
   "optical.mapping.playAllNotOffered":
     "Přehrát vše: přehrává jiné tituly disku jeden po druhém a neimportuje se. Přiřaďte epizody těmto titulům.",
+  "optical.mapping.possiblePlayAll":
+    "Přehraje dva z uvedených titulů po sobě. Propojte buď tento titul, nebo ty dva.",
   "optical.mapping.menuButton": "Tlačítko nabídky pro {{title}}",
   "optical.mapping.chooseEpisodes": "Epizody pro {{title}}",
   "optical.mapping.chooseEpisodesPlaceholder": "Vybrat epizody",

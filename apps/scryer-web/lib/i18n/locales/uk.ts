@@ -17254,6 +17254,8 @@ const uk: LocaleDictionary = {
   "optical.mapping.playsParts": "Відтворює свої елементи по черзі: {{count}}",
   "optical.mapping.playAllNotOffered":
     "Відтворити все: відтворює інші тайтли диска один за одним і не імпортується. Призначте епізоди цим тайтлам.",
+  "optical.mapping.possiblePlayAll":
+    "Відтворює поспіль два заголовки зі списку. Пов’яжіть або цей заголовок, або ті два.",
   "optical.mapping.menuButton": "Кнопка меню для {{title}}",
   "optical.mapping.chooseEpisodes": "Епізоди для {{title}}",
   "optical.mapping.chooseEpisodesPlaceholder": "Вибрати епізоди",

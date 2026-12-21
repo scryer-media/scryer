@@ -90,10 +90,12 @@ turns on the fallback to it, or asks about it.
    - A series play-all is often listed with one title per episode after it:
      those have `partOf` (the play-all's id and the item, from 0), and the
      play-all has `partCount`. Choose the episode titles. A title with
-     `playAll: true` plays two or more listed titles one after another and
-     is refused with `OPTICAL_TITLE_PLAY_ALL`; give its episodes to the
-     titles it plays. Any other play-all is refused for a single episode or
-     beside its own episode titles.
+     `playAll: true` plays three or more listed titles one after another
+     and is refused with `OPTICAL_TITLE_PLAY_ALL`; give its episodes to the
+     titles it plays. One with `possiblePlayAll: true` plays two: it is a
+     play-all of two episodes or one long episode the disc also lists in
+     two halves, so ask which. Either way a title is refused beside a title
+     it plays.
    - A shorter title is not listed but can still be chosen: pass its id in
      `ids` to see its facts.
    - `OpticalDiscMenu.graphql` (when `status` is `AVAILABLE`) says which

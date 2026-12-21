@@ -15493,6 +15493,8 @@ const zh_CN: LocaleDictionary = {
   "optical.mapping.playsParts": "依次播放其 {{count}} 个项目",
   "optical.mapping.playAllNotOffered":
     "全部播放：依次播放光碟的其他标题，不会导入。请将剧集分配给这些标题。",
+  "optical.mapping.possiblePlayAll":
+    "依次播放列表中的两个标题。请关联此标题，或关联那两个标题。",
   "optical.mapping.menuButton": "{{title}} 的菜单按钮",
   "optical.mapping.chooseEpisodes": "{{title}} 的剧集",
   "optical.mapping.chooseEpisodesPlaceholder": "选择剧集",
