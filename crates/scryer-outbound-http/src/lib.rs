@@ -1416,6 +1416,20 @@ pub enum BoundedBodyError {
     Read(#[source] reqwest::Error),
 }
 
+/// The most a response body's buffer reserves before any of the body arrives.
+const BODY_FIRST_RESERVATION_BYTES: usize = 64 * 1024;
+
+/// How much to reserve for a body the server says is `declared` bytes long.
+/// The figure is the server's claim, so it never reserves more than
+/// [`BODY_FIRST_RESERVATION_BYTES`]; the rest is reserved as bytes arrive.
+fn first_body_reservation(declared: Option<u64>) -> usize {
+    declared.map_or_default(|length| {
+        usize::try_from(length).map_or(BODY_FIRST_RESERVATION_BYTES, |length| {
+            length.min(BODY_FIRST_RESERVATION_BYTES)
+        })
+    })
+}
+
 /// Reads a response body whole, refusing it as soon as it passes `limit`
 /// bytes.
 ///
@@ -1432,7 +1446,7 @@ pub async fn read_body_bounded(
     if declared.is_some_and(|length| length > limit as u64) {
         return Err(BoundedBodyError::TooLarge { limit });
     }
-    let mut body = Vec::with_capacity(declared.map_or_default(|length| length as usize));
+    let mut body = Vec::with_capacity(first_body_reservation(declared));
     while let Some(chunk) = response.chunk().await.map_err(BoundedBodyError::Read)? {
         if body.len().saturating_add(chunk.len()) > limit {
             return Err(BoundedBodyError::TooLarge { limit });
@@ -6488,6 +6502,33 @@ mod tests {
             let body = read_body_bounded(response, 8).await.expect("fits exactly");
             assert_eq!(body, b"abcdefgh");
         }
+    }
+
+    #[test]
+    fn a_declared_body_length_reserves_no_more_than_the_first_figure() {
+        for (declared, reserved) in [
+            (None, 0),
+            (Some(0), 0),
+            (Some(512), 512),
+            (Some(65_536), 65_536),
+            (Some(65_537), 65_536),
+            (Some(256 * 1024 * 1024), 65_536),
+            (Some(u64::MAX), 65_536),
+        ] {
+            assert_eq!(first_body_reservation(declared), reserved, "{declared:?}");
+        }
+    }
+
+    #[tokio::test]
+    async fn bounded_body_grows_past_its_first_reservation() {
+        let sent: Vec<u8> = (0..=u8::MAX).cycle().take(300_000).collect();
+        let url = spawn_raw_http_server(sent.clone()).await;
+        let response = generic_reqwest_client().get(&url).send().await.unwrap();
+        assert_eq!(response.content_length(), Some(300_000));
+        let body = read_body_bounded(response, 300_000)
+            .await
+            .expect("fits exactly");
+        assert!(body == sent, "the body arrives whole");
     }
 
     #[tokio::test]
