@@ -1495,6 +1495,7 @@ fn episode_progress_rows_sql(
     countable_prefix: &str,
     scope: &str,
 ) -> String {
+    let review_required = MediaFileScanStatus::ReviewRequired.code();
     format!(
         "SELECT {owner} AS owner_id,
                 CASE WHEN {monitored} THEN 1 ELSE 0 END AS monitored,
@@ -1505,7 +1506,7 @@ fn episode_progress_rows_sql(
                        JOIN media_files mf ON mf.id = fem.file_id
                       WHERE fem.episode_id = e.id
                         AND fem.role = 'primary'
-                        AND mf.scan_status <> 'review_required'
+                        AND mf.scan_status <> '{review_required}'
                         AND {live_file}
                 ) THEN 1 ELSE 0 END AS has_file,
                 CASE WHEN {countable_prefix}trim(COALESCE(e.title, '')) <> ''
@@ -1766,6 +1767,7 @@ impl MediaFileRepository for MediaFileStore {
                 "incoming.evidence::text",
             ),
         };
+        let scanned = MediaFileScanStatus::Scanned.code();
         let query = format!(
             "WITH incoming AS ({incoming})
              UPDATE media_files AS media SET
@@ -1776,7 +1778,7 @@ impl MediaFileRepository for MediaFileStore {
                quality_id = COALESCE(NULLIF(media.quality_id, ''), incoming.quality_label, media.quality_id),
                resolution = COALESCE(NULLIF(media.resolution, ''), incoming.resolution, media.resolution),
                arr_file_evidence = CASE
-                   WHEN media.scan_status = 'scanned' OR media.analysis_revision > 0 THEN {release_only}
+                   WHEN media.scan_status = '{scanned}' OR media.analysis_revision > 0 THEN {release_only}
                    ELSE {full_evidence}
                END
              FROM incoming
@@ -3107,7 +3109,7 @@ impl MediaFileRepository for MediaFileStore {
                 analysis_attempted_at = {}, analysis_attempt_source =
                     CAST(size_bytes AS TEXT) || ':' || COALESCE(source_signature_scheme, '') || ':' || COALESCE(source_signature_value, ''),
                 analysis_attempt_status = {}, analysis_attempt_json = {},
-                scan_status = CASE WHEN {} = 1 THEN 'review_required' ELSE scan_status END
+                scan_status = CASE WHEN {} = 1 THEN {} ELSE scan_status END
              WHERE id = {}";
         let args = vec![
             SqlArg::I64(i64::from(analysis.details.revision)),
@@ -3115,6 +3117,7 @@ impl MediaFileRepository for MediaFileStore {
             SqlArg::Text(status),
             SqlArg::Text(json),
             SqlArg::I64(i64::from(selection_review)),
+            MediaFileScanStatus::ReviewRequired.arg(),
             SqlArg::Text(expected.id.clone()),
         ];
         let dialect = dialect_for_datastore(&self.datastore);
@@ -3832,8 +3835,9 @@ impl MediaFileRepository for MediaFileStore {
         execute_write(
             &self.datastore,
             "mark_scan_failed",
-            "UPDATE media_files SET scan_status = 'scan_failed', scan_error = {} WHERE id = {}",
+            "UPDATE media_files SET scan_status = {}, scan_error = {} WHERE id = {}",
             vec![
+                MediaFileScanStatus::ScanFailed.arg(),
                 SqlArg::Text(error.to_string()),
                 SqlArg::Text(file_id.to_string()),
             ],
@@ -4281,6 +4285,7 @@ async fn list_episode_media_availability_query(
         EpisodeAvailabilityScope::Titles => "title_id",
         EpisodeAvailabilityScope::Episodes => "id",
     };
+    let review_required = MediaFileScanStatus::ReviewRequired.code();
     let sql = format!(
         "WITH requested_episodes AS (
             SELECT id, title_id, monitored
@@ -4295,7 +4300,7 @@ async fn list_episode_media_availability_query(
                    mf.resolution,
                    ROW_NUMBER() OVER (
                        PARTITION BY fem.episode_id
-                       ORDER BY CASE WHEN mf.scan_status = 'review_required' THEN 1 ELSE 0 END,
+                       ORDER BY CASE WHEN mf.scan_status = '{review_required}' THEN 1 ELSE 0 END,
                                 CASE WHEN fem.role = 'primary' THEN 0 ELSE 1 END,
                                 CASE WHEN fem.profile_slot = '' THEN 0 ELSE 1 END,
                                 CASE WHEN fem.role = 'primary' THEN 0 ELSE mf.size_bytes END DESC,
@@ -4326,11 +4331,21 @@ async fn list_episode_media_availability_query(
         .iter()
         .map(|row| {
             let scan_status = row.opt_text("scan_status")?;
-            let state = match scan_status.as_deref() {
-                Some("imported") => EpisodeMediaAvailabilityState::PendingScan,
-                Some("scan_failed") => EpisodeMediaAvailabilityState::ScanFailed,
-                Some("review_required") => EpisodeMediaAvailabilityState::ReviewRequired,
-                Some(_) => EpisodeMediaAvailabilityState::Available,
+            let state = match scan_status.as_deref().map(MediaFileScanStatus::parse) {
+                Some(Some(MediaFileScanStatus::Imported)) => {
+                    EpisodeMediaAvailabilityState::PendingScan
+                }
+                Some(Some(MediaFileScanStatus::ScanFailed)) => {
+                    EpisodeMediaAvailabilityState::ScanFailed
+                }
+                Some(Some(MediaFileScanStatus::ReviewRequired)) => {
+                    EpisodeMediaAvailabilityState::ReviewRequired
+                }
+                // A status this build does not know reads as available, as
+                // every other status does.
+                Some(Some(MediaFileScanStatus::Pending | MediaFileScanStatus::Scanned) | None) => {
+                    EpisodeMediaAvailabilityState::Available
+                }
                 None if row.bool("monitored")? => EpisodeMediaAvailabilityState::Missing,
                 None => EpisodeMediaAvailabilityState::Unmonitored,
             };
@@ -4531,6 +4546,7 @@ fn title_quality_summaries_sql(
 ) -> String {
     let normalized_quality = normalized_quality_expression(facts);
     let quality_rank = quality_rank_expression(facts);
+    let review_required = MediaFileScanStatus::ReviewRequired.code();
     format!(
         "SELECT title_id, quality_tier
          FROM (
@@ -4548,7 +4564,7 @@ fn title_quality_summaries_sql(
                AND {}
                AND media_files.profile_slot = ''
                AND media_files.role IN ('primary', 'additional')
-               AND media_files.scan_status <> 'review_required'
+               AND media_files.scan_status <> '{review_required}'
                AND {normalized_quality} IS NOT NULL
          ) ranked
          WHERE quality_row = 1
@@ -4570,6 +4586,7 @@ fn title_movie_media_summaries_sql(
     let resolution_expression = normalized_quality_expression(facts);
     let audio_codec_expression = "COALESCE(NULLIF(TRIM(media_files.audio_codec_parsed), ''), NULLIF(TRIM(media_files.audio_codec), ''))";
     let hdr_expression = "NULLIF(TRIM(media_files.video_hdr_format), '')";
+    let review_required = MediaFileScanStatus::ReviewRequired.code();
     format!(
         "SELECT title_id, resolution, hdr_format, audio_codec
          FROM (
@@ -4589,7 +4606,7 @@ fn title_movie_media_summaries_sql(
                AND titles.facet = 'movie'
                AND {}
                AND media_files.profile_slot = ''
-               AND media_files.role = 'primary' AND media_files.scan_status <> 'review_required'
+               AND media_files.role = 'primary' AND media_files.scan_status <> '{review_required}'
          ) ranked
          WHERE media_row = 1",
         facts.source_join("media_files"),
@@ -4867,7 +4884,7 @@ fn media_analysis_update(
                 analysis_attempt_json = NULL,
                 analysis_attempt_source = NULL,
                 has_multiaudio = {{}},
-                scan_status = 'scanned'
+                scan_status = {{}}
              WHERE id = {{}}"
         ),
         args: vec![
@@ -4895,6 +4912,7 @@ fn media_analysis_update(
             SqlArg::Text(chrono::Utc::now().to_rfc3339()),
             SqlArg::Text(AnalysisAttemptStatus::Succeeded.code().to_owned()),
             SqlArg::Bool(analysis.has_multiaudio),
+            MediaFileScanStatus::Scanned.arg(),
             SqlArg::Text(file_id.to_string()),
         ],
     })
@@ -5485,6 +5503,54 @@ struct StoredDetailsReportPresence {
     report: Option<serde::de::IgnoredAny>,
 }
 
+/// Where a media file stands in scanning, as `media_files.scan_status`
+/// stores it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum MediaFileScanStatus {
+    /// Recorded, not yet scanned.
+    Pending,
+    /// Imported, waiting for its scan.
+    Imported,
+    /// Scanned and analysed.
+    Scanned,
+    /// The scan failed.
+    ScanFailed,
+    /// Held for the operator's review.
+    ReviewRequired,
+}
+
+impl MediaFileScanStatus {
+    /// The stored code. Codes are plain lowercase words, so a query may also
+    /// carry one as a literal where a partial index or the plan needs it.
+    const fn code(self) -> &'static str {
+        match self {
+            Self::Pending => "pending",
+            Self::Imported => "imported",
+            Self::Scanned => "scanned",
+            Self::ScanFailed => "scan_failed",
+            Self::ReviewRequired => "review_required",
+        }
+    }
+
+    /// The status a stored code names; `None` for a code this build does not
+    /// know.
+    fn parse(code: &str) -> Option<Self> {
+        Some(match code {
+            "pending" => Self::Pending,
+            "imported" => Self::Imported,
+            "scanned" => Self::Scanned,
+            "scan_failed" => Self::ScanFailed,
+            "review_required" => Self::ReviewRequired,
+            _ => return None,
+        })
+    }
+
+    /// The stored code as a bind argument.
+    fn arg(self) -> SqlArg {
+        SqlArg::Text(self.code().to_owned())
+    }
+}
+
 /// What `analysis_attempt_status` holds: `succeeded` for an attempt whose
 /// analysis was stored, otherwise how the failed attempt's probe ended, by the
 /// probe status's snake_case name.
@@ -6023,6 +6089,31 @@ mod tests {
         }
         for unknown in ["", "Succeeded", "complete ", "probing"] {
             assert_eq!(AnalysisAttemptStatus::parse(unknown), None, "{unknown:?}");
+        }
+    }
+
+    /// The stored scan-status codes, byte for byte; each reads back as its
+    /// status, and is a plain lowercase word a query may carry as a literal.
+    #[test]
+    fn scan_status_codes_are_the_stored_names_and_read_back() {
+        use super::MediaFileScanStatus;
+        for (status, code) in [
+            (MediaFileScanStatus::Pending, "pending"),
+            (MediaFileScanStatus::Imported, "imported"),
+            (MediaFileScanStatus::Scanned, "scanned"),
+            (MediaFileScanStatus::ScanFailed, "scan_failed"),
+            (MediaFileScanStatus::ReviewRequired, "review_required"),
+        ] {
+            assert_eq!(status.code(), code);
+            assert_eq!(MediaFileScanStatus::parse(code), Some(status));
+            assert!(
+                code.bytes()
+                    .all(|byte| byte.is_ascii_lowercase() || byte == b'_'),
+                "{code:?}"
+            );
+        }
+        for unknown in ["", "Scanned", "scanned ", "failed"] {
+            assert_eq!(MediaFileScanStatus::parse(unknown), None, "{unknown:?}");
         }
     }
 
