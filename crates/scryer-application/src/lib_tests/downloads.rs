@@ -22789,8 +22789,8 @@ async fn manual_import_preview_matches_foreign_series_movie_before_numeric_title
         "ambiguous movie titles must not fall back to episode 3"
     );
     use crate::library::filename_parser::{
-        LibraryFilenameFallbackPolicy, LibraryFilenameParseInput, LibraryFilenameParseMode,
-        parse_library_filename,
+        LibraryEntryKind, LibraryFilenameFallbackPolicy, LibraryFilenameParseInput,
+        LibraryFilenameParseMode, parse_library_filename,
     };
     let links = app
         .services
@@ -22801,6 +22801,7 @@ async fn manual_import_preview_matches_foreign_series_movie_before_numeric_title
         .unwrap();
     let parsed = parse_library_filename(&LibraryFilenameParseInput {
         path: &source_dir.path().join(filename),
+        kind: LibraryEntryKind::File,
         display_name: None,
         library_root: None,
         title: Some(&title),

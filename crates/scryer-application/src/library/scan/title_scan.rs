@@ -9,9 +9,9 @@ use crate::disk::{Disk, EntryKind, MissingPath, MissingPathPass, VolumeToken};
 use crate::domain_events::DomainEventActor;
 use crate::library::movie_scan_scope::MovieScanScope;
 use crate::library_filename_parser::{
-    LibraryFilenameExistingRecord, LibraryFilenameFallbackPolicy, LibraryFilenameParseInput,
-    LibraryFilenameParseMode, LibraryFilenameParseStrategy, LibraryFilenameTitleIndex,
-    parse_library_filename_with_index,
+    LibraryEntryKind, LibraryFilenameExistingRecord, LibraryFilenameFallbackPolicy,
+    LibraryFilenameParseInput, LibraryFilenameParseMode, LibraryFilenameParseStrategy,
+    LibraryFilenameTitleIndex, parse_library_filename_with_index,
 };
 use crate::library_scan_unmatched::{
     ClearedLibraryScanUnmatchedItems, IgnoredLibraryScanItemArgs,
@@ -3901,6 +3901,7 @@ impl AppUseCase {
                 let matching_started = Instant::now();
                 let parse_input = LibraryFilenameParseInput {
                     path: &source_path,
+                    kind: LibraryEntryKind::File,
                     display_name: Some(file.display_name.as_str()),
                     library_root: None,
                     title: Some(&title),
@@ -4897,6 +4898,7 @@ mod tests {
 
         let parsed = parse_library_filename(&LibraryFilenameParseInput {
             path,
+            kind: LibraryEntryKind::File,
             display_name: Some("13 (2024) - S02E01"),
             library_root: Some(Path::new("/library")),
             title: Some(&title),
