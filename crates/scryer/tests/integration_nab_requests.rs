@@ -75,7 +75,7 @@ async fn call(router: &Router, uri: &str, key: Option<(&str, &str)>) -> (StatusC
         request = request.header(name, value);
     }
     let response = tokio::time::timeout(
-        Duration::from_secs(60),
+        Duration::from_mins(1),
         router.clone().oneshot(request.body(Body::empty()).unwrap()),
     )
     .await
@@ -83,7 +83,7 @@ async fn call(router: &Router, uri: &str, key: Option<(&str, &str)>) -> (StatusC
     .unwrap();
     let status = response.status();
     let bytes = tokio::time::timeout(
-        Duration::from_secs(60),
+        Duration::from_mins(1),
         to_bytes(response.into_body(), 1024 * 1024),
     )
     .await

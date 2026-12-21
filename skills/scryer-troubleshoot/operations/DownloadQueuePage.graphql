@@ -27,6 +27,12 @@ query DownloadQueuePage($limit: Int!, $offset: Int!, $titleId: ID) {
       progressPercent
       attentionRequired
       attentionReasonCode
+      attentionDeclaredExtent {
+        structure
+        declaredEnd
+        fileLength
+        missingBytes
+      }
       attentionReason
       passwordFailureCode
       importStatus

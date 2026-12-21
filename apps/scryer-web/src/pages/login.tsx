@@ -1,3 +1,4 @@
+import { publicAssetUrl } from "@/lib/runtime-config";
 import { userFacingGraphQlErrorMessage } from "../../lib/graphql/error-message.ts";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
@@ -183,7 +184,7 @@ function AuthBrand() {
     <div className="flex flex-col items-center gap-3">
       <img
         id="login-brand-logo"
-        src={`${import.meta.env.BASE_URL}scryer-icon-512.png`}
+        src={publicAssetUrl("scryer-icon-512.png")}
         alt=""
         width={256}
         height={256}
@@ -191,7 +192,7 @@ function AuthBrand() {
       />
       <img
         id="login-brand-wordmark"
-        src={`${import.meta.env.BASE_URL}scryer-wordmark-simple.svg`}
+        src={publicAssetUrl("scryer-wordmark-simple.svg")}
         alt="Scryer"
         className={cn(
           "h-auto w-56 max-w-full",
@@ -1598,7 +1599,7 @@ export default function LoginPage() {
               className={AUTH_SECONDARY_BUTTON_CLASS}
             >
               <img
-                src="/auth-providers/jellyfin.svg"
+                src={publicAssetUrl("/auth-providers/jellyfin.svg")}
                 alt=""
                 aria-hidden="true"
                 className="h-4 w-4"
@@ -1618,7 +1619,7 @@ export default function LoginPage() {
               className={AUTH_SECONDARY_BUTTON_CLASS}
             >
               <img
-                src="/auth-providers/emby.svg"
+                src={publicAssetUrl("/auth-providers/emby.svg")}
                 alt=""
                 aria-hidden="true"
                 className="h-4 w-4"
@@ -1683,7 +1684,7 @@ export default function LoginPage() {
                   <LoadingMark className="h-4 w-4" />
                 ) : (
                   <img
-                    src="/auth-providers/plex.svg"
+                    src={publicAssetUrl("/auth-providers/plex.svg")}
                     alt=""
                     aria-hidden="true"
                     className="h-4 w-4"

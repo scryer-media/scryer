@@ -2,6 +2,8 @@
 #![cfg_attr(test, allow(clippy::disallowed_methods))]
 
 pub mod media;
+#[cfg(test)]
+mod test_alloc;
 
 pub use media::*;
 

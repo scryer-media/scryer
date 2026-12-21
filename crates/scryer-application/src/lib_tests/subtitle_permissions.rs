@@ -280,6 +280,8 @@ struct StubSearchControl {
     /// When set, only these languages have a subtitle; the default finds every
     /// language.
     found_languages: Arc<std::sync::Mutex<Option<HashSet<String>>>>,
+    /// An installed sync plugin that offers no client, as one too old does.
+    outdated_sync_plugin: Arc<std::sync::atomic::AtomicBool>,
 }
 
 impl StubSearchControl {
@@ -387,7 +389,15 @@ impl crate::SubtitlePluginProvider for StubSubtitlePluginProvider {
     }
 
     fn available_provider_types(&self) -> Vec<String> {
-        vec![STUB_PROVIDER_TYPE.to_string()]
+        let mut types = vec![STUB_PROVIDER_TYPE.to_string()];
+        if self
+            .control
+            .outdated_sync_plugin
+            .load(std::sync::atomic::Ordering::SeqCst)
+        {
+            types.push("enhanced-subtitle-sync".to_string());
+        }
+        types
     }
 
     fn supports_catalog_search_for_provider(&self, provider_type: &str) -> bool {
@@ -1457,7 +1467,7 @@ async fn wait_subtitle_batch(
     receiver: &mut tokio::sync::broadcast::Receiver<crate::JobRun>,
     id: &str,
 ) -> crate::JobRun {
-    tokio::time::timeout(std::time::Duration::from_secs(60), async {
+    tokio::time::timeout(std::time::Duration::from_mins(1), async {
         loop {
             let run = receiver.recv().await.expect("job event");
             if run.id == id && run.completed_at.is_some() {
@@ -1835,6 +1845,10 @@ async fn subtitle_batch_reports_sync_warning_when_configured_engine_is_unavailab
         .upsert_system_setting_json("subtitles.sync_threshold_series", &100, None)
         .await
         .unwrap();
+    fixture
+        .search_control
+        .outdated_sync_plugin
+        .store(true, std::sync::atomic::Ordering::SeqCst);
     let mut events = fixture.app.runtime.jobs.job_run_tracker.subscribe();
     let run = fixture
         .app
@@ -1851,6 +1865,34 @@ async fn subtitle_batch_reports_sync_warning_when_configured_engine_is_unavailab
         summary["items"][0]["sync_reasons"][0],
         "subtitle_sync_plugin_required"
     );
+}
+
+#[cfg(feature = "runtime-media-analysis")]
+#[tokio::test]
+async fn subtitle_batch_without_the_optional_sync_plugin_has_no_warning() {
+    let (fixture, title_id, episodes) = seed_subtitle_batch().await;
+    fixture
+        .app
+        .upsert_system_setting_json("subtitles.sync_enabled", &true, None)
+        .await
+        .unwrap();
+    fixture
+        .app
+        .upsert_system_setting_json("subtitles.sync_threshold_series", &100, None)
+        .await
+        .unwrap();
+    let mut events = fixture.app.runtime.jobs.job_run_tracker.subscribe();
+    let run = fixture
+        .app
+        .start_episode_subtitle_search(&fixture.admin, &title_id, episodes[..2].to_vec())
+        .await
+        .unwrap();
+    let done = wait_subtitle_batch(&mut events, &run.id).await;
+    assert_eq!(done.status, crate::JobRunStatus::Completed);
+    let summary: serde_json::Value =
+        serde_json::from_str(done.summary_json.as_deref().unwrap()).unwrap();
+    assert_eq!(summary["downloaded"], 1);
+    assert_eq!(summary["items"][0]["sync_warnings"], 0);
 }
 
 #[tokio::test]
@@ -1893,7 +1935,7 @@ async fn subtitle_batch_and_periodic_cycle_share_file_deduplication() {
     drop(guard);
     let done = wait_subtitle_batch(&mut events, &run.id).await;
     assert_eq!(done.status, crate::JobRunStatus::Completed);
-    tokio::time::timeout(std::time::Duration::from_secs(60), periodic)
+    tokio::time::timeout(std::time::Duration::from_mins(1), periodic)
         .await
         .unwrap()
         .unwrap()
@@ -2014,7 +2056,7 @@ async fn subtitle_batch_reloads_provider_facets_between_files() {
         .start_episode_subtitle_search(&fixture.admin, &title_id, episodes)
         .await
         .unwrap();
-    tokio::time::timeout(std::time::Duration::from_secs(60), async {
+    tokio::time::timeout(std::time::Duration::from_mins(1), async {
         loop {
             let progress = events.recv().await.unwrap();
             if progress.id == run.id

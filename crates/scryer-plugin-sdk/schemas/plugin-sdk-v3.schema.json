@@ -5063,6 +5063,13 @@
               "type": "null"
             }
           ]
+        },
+        "quality_profile_name": {
+          "description": "Name of the added quality profile a grab, import, upgrade or file\ndeletion belongs to. Absent for the title's main quality profile and\nfor every other event.",
+          "type": [
+            "string",
+            "null"
+          ]
         }
       },
       "required": [
@@ -5183,6 +5190,38 @@
           ]
         },
         "original_country": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "release_date": {
+          "description": "Title metadata used by media-server plugins to enrich an item. All are\noptional so older hosts (and snapshot-only events) stay compatible.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "runtime_minutes": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "int32"
+        },
+        "studio": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "network": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "content_status": {
           "type": [
             "string",
             "null"

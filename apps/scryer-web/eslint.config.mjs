@@ -2,6 +2,15 @@ import js from "@eslint/js";
 import tseslint from "typescript-eslint";
 import reactHooks from "eslint-plugin-react-hooks";
 
+// Toasts go through the app's wrapper so the header's notification flyout
+// can list them once they leave the screen.
+const SONNER_IMPORT_RESTRICTION = {
+  name: "sonner",
+  importNames: ["toast"],
+  message:
+    "Import toast from @/components/ui/sonner so the notification flyout records it.",
+};
+
 export default tseslint.config(
   { ignores: ["node_modules/**", "dist/**"] },
   js.configs.recommended,
@@ -55,6 +64,7 @@ export default tseslint.config(
         "error",
         {
           paths: [
+            SONNER_IMPORT_RESTRICTION,
             {
               name: "@/lib/facets/registry",
               importNames: ["FACET_REGISTRY", "FACET_IDS", "MEDIA_VIEW_IDS"],
@@ -71,6 +81,15 @@ export default tseslint.config(
             },
           ],
         },
+      ],
+    },
+  },
+  {
+    files: ["lib/**/*.{ts,tsx}", "src/**/*.{ts,tsx}"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        { paths: [SONNER_IMPORT_RESTRICTION] },
       ],
     },
   },

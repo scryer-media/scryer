@@ -13,6 +13,7 @@ use tokio::sync::{broadcast, watch};
 
 pub mod loaders;
 pub mod refusal;
+pub mod toast_history;
 
 const AUTHENTICATION_REQUIRED_MESSAGE: &str = "authentication required";
 const AUTHENTICATION_REQUIRED_CODE: &str = "AUTHENTICATION_REQUIRED";
@@ -1291,8 +1292,7 @@ pub fn account_security_actor_from_ctx(ctx: &Context<'_>) -> GqlResult<User> {
         .is_some_and(|expires_at| {
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
-                .map(|now| expires_at > now.as_secs() as i64)
-                .unwrap_or(false)
+                .map_or_default(|now| expires_at > now.as_secs() as i64)
         })
     {
         return Ok(actor);
@@ -1419,6 +1419,7 @@ pub fn mfa_verification_from_ctx(ctx: &Context<'_>) -> MfaVerification {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::assert_matches;
 
     fn example_auth_runtime() -> AuthRuntimeStateHandle {
         AuthRuntimeStateHandle::new(AuthRuntimeStateSnapshot {
@@ -1511,9 +1512,9 @@ mod tests {
     fn user_revocation_state_holds_only_watched_users() {
         let auth = example_auth_runtime();
         let mark = auth.user_revocation_mark();
-        let watches = (0..50)
-            .map(|index| auth.watch_user_revocation(&format!("user-{index}"), mark))
-            .collect::<Vec<_>>();
+        let watches = Vec::from_fn(50, |index| {
+            auth.watch_user_revocation(&format!("user-{index}"), mark)
+        });
         assert_eq!(auth.lock_user_revocations().users.len(), 50);
         drop(watches);
 
@@ -1599,8 +1600,8 @@ mod tests {
             assert_eq!(graphql_error_code(&gql), Some(code));
             assert_eq!(graphql_error_extension_string(&gql, "reason"), Some(reason));
             if reason == "LIFECYCLE_ARM_COUNT_MISMATCH" {
-                assert!(
-                    matches!(gql.extensions.as_ref().and_then(|e| e.get("currentCount")), Some(async_graphql::Value::Number(value)) if value.as_i64() == Some(17))
+                assert_matches!(
+                    gql.extensions.as_ref().and_then(|e| e.get("currentCount")), Some(async_graphql::Value::Number(value)) if value.as_i64() == Some(17)
                 );
             }
         }
@@ -2021,7 +2022,7 @@ mod tests {
     fn temporary_unavailable_graphql_error_preserves_retry_after() {
         let error = to_gql_error(AppError::temporary_unavailable(
             "subtitle provider is temporarily deferred",
-            Some(std::time::Duration::from_secs(120)),
+            Some(std::time::Duration::from_mins(2)),
         ));
 
         assert_eq!(error.message, "subtitle provider is temporarily deferred");

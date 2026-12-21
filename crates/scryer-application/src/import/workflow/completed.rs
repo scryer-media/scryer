@@ -8,10 +8,14 @@ fn maybe_trigger_subtitle_search(app: &AppUseCase, title_id: &str, media_file_id
             .subtitle_settings()
             .await
             .ok()
-            .map(|settings| settings.auto_download_on_import)
-            .unwrap_or(false);
+            .map_or_default(|settings| settings.auto_download_on_import);
         if auto {
-            crate::spawn_subtitle_search_for_file(app, title_id, media_file_id);
+            crate::spawn_subtitle_search_for_file(
+                app,
+                title_id,
+                media_file_id,
+                crate::SubtitleFileSearchTrigger::Import,
+            );
         }
     });
 }
@@ -702,6 +706,39 @@ pub(crate) async fn sources_held_by_import(
         .map_err(|error| error.to_string())
 }
 
+/// [`sources_held_by_import`] for a download Scryer holds no canonical id
+/// for, read from the imports of its client entry. An import whose payload
+/// does not read holds the sources.
+pub(crate) async fn sources_held_by_import_for_entry(
+    app: &AppUseCase,
+    locator: &crate::ClientJobLocator,
+) -> Result<crate::DownloadImportSources, String> {
+    let records = app
+        .services
+        .workflow
+        .imports
+        .list_imports_for_identities(std::slice::from_ref(locator))
+        .await
+        .map_err(|error| error.to_string())?;
+    let mut answer = crate::DownloadImportSources::default();
+    for record in records {
+        let Ok(payload) = serde_json::from_str::<serde_json::Value>(&record.payload_json) else {
+            answer.held = true;
+            continue;
+        };
+        answer.held |= payload["archive_processing_pending"].as_bool() == Some(true)
+            || crate::disc_download_held(&payload);
+        answer.library_holds_payload |=
+            payload[crate::LIBRARY_HOLDS_PAYLOAD_KEY].as_bool() == Some(true);
+        for file in crate::UnsettledLibraryFile::from_payload(&payload) {
+            if !answer.library_file_unsettled.contains(&file) {
+                answer.library_file_unsettled.push(file);
+            }
+        }
+    }
+    Ok(answer)
+}
+
 /// `cleanup_routing_scope_for_title_id`, answering from the tick cache when the
 /// same title has already been resolved in this tick.
 async fn cleanup_routing_scope_for_title_id_cached(
@@ -1195,9 +1232,7 @@ pub(crate) async fn run_claimed_download_cleanup(
                 && !(active.as_ref().is_some_and(|binding| binding.download_id == record.download_id)
                     && (torrent_hash_matches == Some(true)
                         || record.source_title.as_deref().is_some_and(|name|
-                            cleanup_job_names_match(name, &item.title_name)
-                                || (record.client_type == "sabnzbd"
-                                    && cleanup_sab_job_names_match(name, &item.title_name))))))
+                            cleanup_names_match_for_client(&record.client_type, name, &item.title_name)))))
         {
             return Err(AppError::validation_refused(crate::error_reasons::import::CLEANUP_LOCATOR_REUSED_IDENTITY_AMBIGUOUS, "cleanup locator is reused or identity is ambiguous"));
         }
@@ -1365,6 +1400,16 @@ pub(crate) fn cleanup_job_names_match(source_title: &str, job_name: &str) -> boo
     !source.is_empty() && source == words(job_name)
 }
 
+/// Whether `job_name`, as a client of `client_type` reports it, still names
+/// the submitted release. SABnzbd and InfiniDysk also replace the characters
+/// a file system refuses, so for them the release name is compared after the
+/// same replacement.
+fn cleanup_names_match_for_client(client_type: &str, source_title: &str, job_name: &str) -> bool {
+    cleanup_job_names_match(source_title, job_name)
+        || (matches!(client_type, "sabnzbd" | "infinidysk")
+            && cleanup_sab_job_names_match(source_title, job_name))
+}
+
 fn cleanup_sab_job_names_match(source_title: &str, job_name: &str) -> bool {
     let sanitize = |name: &str| -> String {
         name.trim()
@@ -1510,10 +1555,20 @@ async fn finish_cleanup_attempt(
         }
     }
 }
+/// The quality profile an import into `profile_slot` of `title` is judged
+/// by. Main resolves as it always has and reads nothing more. An added key
+/// resolves to the profile the title's library or its own choice fills it
+/// with; a key the title does not have, or has switched off, is refused with
+/// [`crate::error_reasons::import::QUALITY_PROFILE_NOT_ON_TITLE`], so the
+/// import is held for an operator and never falls back to main.
 async fn resolve_import_quality_profile(
     app: &AppUseCase,
     title: &scryer_domain::Title,
+    profile_slot: &scryer_domain::ProfileSlot,
 ) -> crate::AppResult<crate::QualityProfile> {
+    if !profile_slot.is_main() {
+        return resolve_added_import_quality_profile(app, title, profile_slot).await;
+    }
     let tvdb_id = title
         .external_ids
         .iter()
@@ -1542,6 +1597,52 @@ async fn resolve_import_quality_profile(
             "quality profile resolution temporarily unavailable: {other}"
         )),
     })
+}
+
+async fn resolve_added_import_quality_profile(
+    app: &AppUseCase,
+    title: &scryer_domain::Title,
+    profile_slot: &scryer_domain::ProfileSlot,
+) -> crate::AppResult<crate::QualityProfile> {
+    let slots = app
+        .services
+        .library
+        .quality_profile_slots
+        .effective_profile_slots_for_titles(std::slice::from_ref(&title.id))
+        .await
+        .map_err(|error| {
+            crate::AppError::Repository(format!(
+                "quality profile resolution temporarily unavailable: {error}"
+            ))
+        })?
+        .remove(&title.id)
+        .unwrap_or_default();
+    let profile_id = slots
+        .iter()
+        .find_map(|slot| match slot {
+            scryer_domain::EffectiveProfileSlot::Added {
+                profile_slot: key,
+                quality_profile_id,
+                ..
+            } if key == profile_slot => Some(quality_profile_id.clone()),
+            _ => None,
+        })
+        .ok_or_else(|| {
+            crate::AppError::validation_refused(
+                crate::error_reasons::import::QUALITY_PROFILE_NOT_ON_TITLE,
+                "This download was grabbed for a quality profile the title no longer has, so it is held for manual import.",
+            )
+        })?;
+    app.quality_profile_by_catalog_id(&profile_id)
+        .await
+        .map_err(|error| match error {
+            crate::AppError::Validation(_)
+            | AppError::ValidationRefused { .. }
+            | AppError::ValidationRefusedWithCount { .. } => error,
+            other => crate::AppError::Repository(format!(
+                "quality profile resolution temporarily unavailable: {other}"
+            )),
+        })
 }
 /// "Not media at all" — a sample, a promo, a zero-length placeholder. Owned by
 /// the import pipeline alone: scoring no longer has a floor to keep in step with
@@ -1700,5 +1801,28 @@ mod settlement_tests {
                 CleanupSettlement::PayloadAndEntryRemoved
             );
         }
+    }
+}
+
+#[cfg(test)]
+mod cleanup_name_tests {
+    use super::cleanup_names_match_for_client;
+
+    /// A release name with characters a file system refuses matches the job
+    /// name only for the clients that replace them; a different release never
+    /// matches for any client.
+    #[test]
+    fn sanitized_job_names_match_only_for_clients_that_sanitize() {
+        let release = "Quiet.Harbour.S01E02.What:.Now?.1080p.WEB-GRP";
+        let job = "Quiet.Harbour.S01E02.What_.Now_.1080p.WEB-GRP";
+        for client in ["sabnzbd", "infinidysk"] {
+            assert!(cleanup_names_match_for_client(client, release, job), "{client}");
+            assert!(
+                !cleanup_names_match_for_client(client, release, "Paper.Lantern.2019.1080p.WEB-GRP"),
+                "{client}"
+            );
+        }
+        assert!(!cleanup_names_match_for_client("nzbget", release, job));
+        assert!(cleanup_names_match_for_client("nzbget", release, release));
     }
 }

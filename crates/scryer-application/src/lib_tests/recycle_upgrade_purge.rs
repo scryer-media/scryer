@@ -1021,3 +1021,672 @@ async fn housekeeping_purges_an_entry_an_earlier_version_quarantined_mid_chain()
     assert!(!a.exists() && !b.exists());
     assert!(c.exists(), "the live file is untouched");
 }
+
+// Clearing the bin for free space: the oldest entries go first, only as many
+// as the shortfall needs, and only through the checks every purge makes.
+
+use crate::jobs::housekeeping::free_space::{
+    BinSpace, BinSpaceSource, FreeSpaceClearOutcome, FreeSpaceClearState,
+};
+use crate::{RecycleBinFreeSpaceClearing, RecycleBinFreeSpaceUnit};
+
+/// A disk of `total` bytes that reads `available` when the pass decides, and
+/// then each of `after` in turn every time the pass measures again. With
+/// `after` used up, a further measurement cannot be read.
+struct ScriptedDisk {
+    total: u64,
+    available: u64,
+    after: std::sync::Mutex<std::collections::VecDeque<u64>>,
+    measured_again: std::sync::atomic::AtomicU32,
+}
+
+impl ScriptedDisk {
+    fn new(total: u64, available: u64, after: &[u64]) -> Self {
+        Self {
+            total,
+            available,
+            after: std::sync::Mutex::new(after.iter().copied().collect()),
+            measured_again: std::sync::atomic::AtomicU32::new(0),
+        }
+    }
+
+    fn measured_again(&self) -> u32 {
+        self.measured_again
+            .load(std::sync::atomic::Ordering::SeqCst)
+    }
+
+    fn space(&self, available: u64) -> BinSpace {
+        BinSpace {
+            total_bytes: self.total,
+            available_bytes: available,
+            filesystem: Some((7, self.total)),
+        }
+    }
+}
+
+#[async_trait::async_trait]
+impl BinSpaceSource for ScriptedDisk {
+    async fn current(&self, _media_root: &str, _base_path: &Path) -> Option<BinSpace> {
+        Some(self.space(self.available))
+    }
+
+    async fn after_clearing(&self, _media_root: &str, _base_path: &Path) -> Option<BinSpace> {
+        self.measured_again
+            .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        let next = self.after.lock().unwrap().pop_front()?;
+        Some(self.space(next))
+    }
+}
+
+/// Keep 30% of the disk free.
+fn keep_thirty_percent() -> RecycleBinFreeSpaceClearing {
+    RecycleBinFreeSpaceClearing {
+        enabled: true,
+        unit: RecycleBinFreeSpaceUnit::Percent,
+        value: 30,
+    }
+}
+
+/// Dates the entry `days_ago` and says it holds `size_bytes`.
+fn aged(recycled: &Path, days_ago: i64, size_bytes: u64) {
+    rewrite_manifest(recycled, |manifest| {
+        manifest.recycled_at = (Utc::now() - chrono::Duration::hours(days_ago * 24)).to_rfc3339();
+        manifest.size_bytes = size_bytes;
+    });
+}
+
+impl UpgradeFixture {
+    /// Four removed files, the first the oldest, each said to hold 100 bytes.
+    async fn four_aged_entries(&self) -> [PathBuf; 4] {
+        let mut entries = Vec::new();
+        for (index, days_ago) in [4, 3, 2, 1].into_iter().enumerate() {
+            let entry = self
+                .removal_entry(&format!("Lanternfall.cut-{index}.mkv"))
+                .await;
+            aged(&entry, days_ago, 100);
+            entries.push(entry);
+        }
+        entries.try_into().expect("four entries")
+    }
+}
+
+/// A disk 150 bytes short loses its two oldest entries, is measured once
+/// more, reads enough, and loses nothing else.
+#[tokio::test]
+async fn free_space_clearing_purges_the_oldest_entries_and_stops_at_the_threshold() {
+    let fixture = UpgradeFixture::new().await;
+    let neighbour = fixture
+        .live_file(
+            "synthetic-file-live",
+            &fixture.title.id,
+            "Lanternfall.live.mkv",
+        )
+        .await;
+    let [first, second, third, fourth] = fixture.four_aged_entries().await;
+    let disk = ScriptedDisk::new(1_000, 150, &[350]);
+
+    let outcome = fixture
+        .app
+        .clear_recycle_bins_below(
+            keep_thirty_percent(),
+            &disk,
+            &mut FreeSpaceClearState::default(),
+        )
+        .await;
+
+    assert_eq!(
+        outcome,
+        FreeSpaceClearOutcome {
+            purged: 2,
+            freed_bytes: 200,
+            disks_still_short: 0,
+        }
+    );
+    assert!(!first.exists(), "the oldest entry is purged");
+    assert!(!second.exists(), "the next oldest entry is purged");
+    assert!(third.exists(), "a newer entry is kept");
+    assert!(fourth.exists(), "the newest entry is kept");
+    assert!(neighbour.exists(), "a library file is untouched");
+    assert_eq!(disk.measured_again(), 1);
+}
+
+/// The order is the manifests' times, not the order entries were written or
+/// are named in.
+#[tokio::test]
+async fn free_space_clearing_orders_by_recycled_time() {
+    let fixture = UpgradeFixture::new().await;
+    let [first, second, third, fourth] = fixture.four_aged_entries().await;
+    // The entry written last becomes the oldest.
+    aged(&fourth, 30, 100);
+    let disk = ScriptedDisk::new(1_000, 250, &[350]);
+
+    let outcome = fixture
+        .app
+        .clear_recycle_bins_below(
+            keep_thirty_percent(),
+            &disk,
+            &mut FreeSpaceClearState::default(),
+        )
+        .await;
+
+    assert_eq!(outcome.purged, 1);
+    assert!(!fourth.exists(), "the oldest by time is purged");
+    assert!(first.exists() && second.exists() && third.exists());
+}
+
+/// A disk at or above the threshold lists no bin and removes nothing.
+#[tokio::test]
+async fn free_space_clearing_leaves_a_disk_at_the_threshold_alone() {
+    let fixture = UpgradeFixture::new().await;
+    let entries = fixture.four_aged_entries().await;
+    let bin = fixture.root().join(".scryer-recycle");
+    let calls_before = crate::recycle_bin::test_bin_calls::count(&bin);
+    let disk = ScriptedDisk::new(1_000, 300, &[]);
+
+    let outcome = fixture
+        .app
+        .clear_recycle_bins_below(
+            keep_thirty_percent(),
+            &disk,
+            &mut FreeSpaceClearState::default(),
+        )
+        .await;
+
+    assert_eq!(outcome, FreeSpaceClearOutcome::default());
+    assert!(entries.iter().all(|entry| entry.exists()));
+    assert_eq!(
+        crate::recycle_bin::test_bin_calls::count(&bin),
+        calls_before,
+        "the bin is neither listed nor purged"
+    );
+    assert_eq!(disk.measured_again(), 0);
+}
+
+/// With the setting as it ships, a pass over a disk the sampler read as
+/// nearly full removes nothing.
+#[tokio::test]
+async fn free_space_clearing_is_off_until_an_operator_turns_it_on() {
+    let fixture = UpgradeFixture::new().await;
+    let entries = fixture.four_aged_entries().await;
+    fixture.app.runtime.health.storage_capacity.record_for_test(
+        &fixture.root().to_string_lossy(),
+        Utc::now(),
+        Some(crate::helpers::FilesystemSpace {
+            total_bytes: 1_000,
+            available_bytes: 1,
+        }),
+    );
+    let bin = fixture.root().join(".scryer-recycle");
+    let calls_before = crate::recycle_bin::test_bin_calls::count(&bin);
+
+    let stored = fixture.app.recycle_bin_free_space_clearing().await;
+    assert_eq!(stored, RecycleBinFreeSpaceClearing::default());
+    assert!(!stored.enabled);
+    let outcome = fixture
+        .app
+        .clear_recycle_bins_for_free_space(&mut FreeSpaceClearState::default())
+        .await;
+
+    assert_eq!(outcome, FreeSpaceClearOutcome::default());
+    assert!(entries.iter().all(|entry| entry.exists()));
+    assert_eq!(
+        crate::recycle_bin::test_bin_calls::count(&bin),
+        calls_before
+    );
+}
+
+/// An upgrade's entry the library no longer covers is passed over, exactly
+/// as it is, and the next oldest entry is taken in its place.
+#[tokio::test]
+async fn free_space_clearing_keeps_an_upgrade_entry_the_library_does_not_cover() {
+    let fixture = UpgradeFixture::new().await;
+    let gone = fixture.library_path("Lanternfall.1080p.mkv");
+    let uncovered = fixture
+        .upgrade_entry(
+            "Lanternfall.720p.mkv",
+            ORIGINAL_ID,
+            Some((REPLACEMENT_ID, &gone)),
+        )
+        .await;
+    aged(&uncovered, 50, 100);
+    let before = manifest_bytes(&uncovered);
+    let [first, second, ..] = fixture.four_aged_entries().await;
+    let disk = ScriptedDisk::new(1_000, 250, &[350]);
+
+    let outcome = fixture
+        .app
+        .clear_recycle_bins_below(
+            keep_thirty_percent(),
+            &disk,
+            &mut FreeSpaceClearState::default(),
+        )
+        .await;
+
+    assert_eq!(outcome.purged, 1);
+    assert!(uncovered.exists(), "the uncovered file is kept");
+    assert_eq!(
+        manifest_bytes(&uncovered),
+        before,
+        "it is not quarantined or rewritten"
+    );
+    assert!(!first.exists(), "the oldest entry that may go is purged");
+    assert!(second.exists());
+}
+
+/// An upgrade's entry the library covers is cleared like any other.
+#[tokio::test]
+async fn free_space_clearing_purges_an_upgrade_entry_the_library_covers() {
+    let fixture = UpgradeFixture::new().await;
+    let live = fixture
+        .live_file(REPLACEMENT_ID, &fixture.title.id, "Lanternfall.1080p.mkv")
+        .await;
+    let covered = fixture
+        .upgrade_entry(
+            "Lanternfall.720p.mkv",
+            ORIGINAL_ID,
+            Some((REPLACEMENT_ID, &live)),
+        )
+        .await;
+    aged(&covered, 50, 100);
+    let disk = ScriptedDisk::new(1_000, 250, &[350]);
+
+    let outcome = fixture
+        .app
+        .clear_recycle_bins_below(
+            keep_thirty_percent(),
+            &disk,
+            &mut FreeSpaceClearState::default(),
+        )
+        .await;
+
+    assert_eq!(outcome.purged, 1);
+    assert!(!covered.exists(), "the covered entry is purged");
+    assert!(live.exists(), "its replacement is untouched");
+}
+
+/// A recycled link frees nothing and is never taken for space.
+#[tokio::test]
+async fn free_space_clearing_never_takes_a_recycled_link() {
+    let fixture = UpgradeFixture::new().await;
+    let [first, second, ..] = fixture.four_aged_entries().await;
+    rewrite_manifest(&first, |manifest| {
+        manifest.link_target = Some("/srv/fixture-store/Lanternfall.mkv".to_string());
+    });
+    let disk = ScriptedDisk::new(1_000, 250, &[350]);
+
+    let outcome = fixture
+        .app
+        .clear_recycle_bins_below(
+            keep_thirty_percent(),
+            &disk,
+            &mut FreeSpaceClearState::default(),
+        )
+        .await;
+
+    assert_eq!(outcome.purged, 1);
+    assert!(first.exists(), "the link entry is kept");
+    assert!(!second.exists(), "the next entry is purged in its place");
+}
+
+/// Entries that free less than they say: the disk is still short when it is
+/// measured, but its free space rose, so the pass goes on by the new figure
+/// and stops when it reads enough.
+#[tokio::test]
+async fn free_space_clearing_goes_on_while_free_space_rises_and_the_disk_reads_short() {
+    let fixture = UpgradeFixture::new().await;
+    let [first, second, third, fourth] = fixture.four_aged_entries().await;
+    aged(&first, 4, 60);
+    aged(&second, 3, 60);
+    // 50 short; one entry should cover it, the disk says 15 are still
+    // missing, and one more entry settles it.
+    let disk = ScriptedDisk::new(1_000, 250, &[285, 320]);
+
+    let outcome = fixture
+        .app
+        .clear_recycle_bins_below(
+            keep_thirty_percent(),
+            &disk,
+            &mut FreeSpaceClearState::default(),
+        )
+        .await;
+
+    assert_eq!(outcome.purged, 2);
+    assert_eq!(outcome.disks_still_short, 0);
+    assert!(!first.exists() && !second.exists());
+    assert!(third.exists() && fourth.exists());
+    assert_eq!(disk.measured_again(), 2);
+}
+
+/// A disk that does not give back what was removed (a snapshot, a second
+/// link, another disk's figure): the pass stops at the first measurement
+/// that shows it, and later passes leave the disk alone.
+#[tokio::test]
+async fn free_space_clearing_stops_when_removing_entries_does_not_raise_free_space() {
+    let fixture = UpgradeFixture::new().await;
+    let [first, second, third, fourth] = fixture.four_aged_entries().await;
+    let disk = ScriptedDisk::new(1_000, 250, &[250; 8]);
+    let mut state = FreeSpaceClearState::default();
+
+    let outcome = fixture
+        .app
+        .clear_recycle_bins_below(keep_thirty_percent(), &disk, &mut state)
+        .await;
+
+    assert_eq!(outcome.purged, 1);
+    assert_eq!(outcome.disks_still_short, 1);
+    assert_eq!(disk.measured_again(), 1);
+    assert!(!first.exists());
+    assert!(second.exists() && third.exists() && fourth.exists());
+
+    // The passes that follow remove nothing and do not list the bin.
+    let bin = fixture.root().join(".scryer-recycle");
+    let calls_before = crate::recycle_bin::test_bin_calls::count(&bin);
+    for _ in 0..11 {
+        let later = fixture
+            .app
+            .clear_recycle_bins_below(keep_thirty_percent(), &disk, &mut state)
+            .await;
+        assert_eq!(later.purged, 0);
+        assert_eq!(later.disks_still_short, 1);
+    }
+    assert_eq!(
+        crate::recycle_bin::test_bin_calls::count(&bin),
+        calls_before
+    );
+    assert!(second.exists() && third.exists() && fourth.exists());
+
+    // After the wait it tries once more, one entry, and waits twice as long.
+    let retried = fixture
+        .app
+        .clear_recycle_bins_below(keep_thirty_percent(), &disk, &mut state)
+        .await;
+    assert_eq!(retried.purged, 1);
+    assert!(!second.exists());
+    for _ in 0..23 {
+        let later = fixture
+            .app
+            .clear_recycle_bins_below(keep_thirty_percent(), &disk, &mut state)
+            .await;
+        assert_eq!(later.purged, 0);
+    }
+    assert!(third.exists() && fourth.exists());
+}
+
+/// An entry that records no size is followed by a measurement, so a bin of
+/// such entries is never emptied on figures that say nothing.
+#[tokio::test]
+async fn free_space_clearing_measures_after_each_entry_of_unknown_size() {
+    let fixture = UpgradeFixture::new().await;
+    let [first, second, third, fourth] = fixture.four_aged_entries().await;
+    for (entry, days_ago) in [(&first, 4), (&second, 3), (&third, 2), (&fourth, 1)] {
+        aged(entry, days_ago, 0);
+    }
+    let disk = ScriptedDisk::new(1_000, 250, &[320]);
+
+    let outcome = fixture
+        .app
+        .clear_recycle_bins_below(
+            keep_thirty_percent(),
+            &disk,
+            &mut FreeSpaceClearState::default(),
+        )
+        .await;
+
+    assert_eq!(outcome.purged, 1);
+    assert_eq!(disk.measured_again(), 1);
+    assert!(!first.exists());
+    assert!(second.exists() && third.exists() && fourth.exists());
+}
+
+/// A short disk whose bin holds nothing that can be cleared is listed once,
+/// then left unlisted for the passes that follow.
+#[tokio::test]
+async fn free_space_clearing_does_not_relist_a_bin_with_nothing_to_clear() {
+    let fixture = UpgradeFixture::new().await;
+    let gone = fixture.library_path("Lanternfall.1080p.mkv");
+    let uncovered = fixture
+        .upgrade_entry(
+            "Lanternfall.720p.mkv",
+            ORIGINAL_ID,
+            Some((REPLACEMENT_ID, &gone)),
+        )
+        .await;
+    aged(&uncovered, 50, 100);
+    let disk = ScriptedDisk::new(1_000, 250, &[]);
+    let mut state = FreeSpaceClearState::default();
+    let bin = fixture.root().join(".scryer-recycle");
+
+    let first_pass = fixture
+        .app
+        .clear_recycle_bins_below(keep_thirty_percent(), &disk, &mut state)
+        .await;
+    assert_eq!(first_pass.purged, 0);
+    let calls_after_first = crate::recycle_bin::test_bin_calls::count(&bin);
+    for _ in 0..11 {
+        fixture
+            .app
+            .clear_recycle_bins_below(keep_thirty_percent(), &disk, &mut state)
+            .await;
+    }
+
+    assert_eq!(
+        crate::recycle_bin::test_bin_calls::count(&bin),
+        calls_after_first
+    );
+    assert!(uncovered.exists());
+}
+
+/// An entry an operator is restoring or purging holds its guard and is
+/// passed over.
+#[tokio::test]
+async fn free_space_clearing_passes_over_an_entry_that_is_in_use() {
+    let fixture = UpgradeFixture::new().await;
+    let [first, second, ..] = fixture.four_aged_entries().await;
+    let entry_id = first
+        .parent()
+        .and_then(Path::file_name)
+        .expect("entry directory")
+        .to_string_lossy()
+        .to_string();
+    let _held = fixture
+        .app
+        .runtime
+        .jobs
+        .interactive_operation_guards
+        .try_acquire(&format!("recycle-entry:{entry_id}"))
+        .await
+        .expect("hold the entry's guard");
+    let disk = ScriptedDisk::new(1_000, 250, &[350]);
+
+    let outcome = fixture
+        .app
+        .clear_recycle_bins_below(
+            keep_thirty_percent(),
+            &disk,
+            &mut FreeSpaceClearState::default(),
+        )
+        .await;
+
+    assert_eq!(outcome.purged, 1);
+    assert!(first.exists(), "the entry in use is kept");
+    assert!(!second.exists());
+}
+
+/// A threshold the disk is too small to ever meet clears nothing.
+#[tokio::test]
+async fn free_space_clearing_ignores_a_threshold_larger_than_the_disk() {
+    let fixture = UpgradeFixture::new().await;
+    let entries = fixture.four_aged_entries().await;
+    let bin = fixture.root().join(".scryer-recycle");
+    let calls_before = crate::recycle_bin::test_bin_calls::count(&bin);
+    let disk = ScriptedDisk::new(1_000, 10, &[]);
+    let one_gigabyte = RecycleBinFreeSpaceClearing {
+        enabled: true,
+        unit: RecycleBinFreeSpaceUnit::Gigabytes,
+        value: 1,
+    };
+
+    let outcome = fixture
+        .app
+        .clear_recycle_bins_below(one_gigabyte, &disk, &mut FreeSpaceClearState::default())
+        .await;
+
+    assert_eq!(outcome, FreeSpaceClearOutcome::default());
+    assert!(entries.iter().all(|entry| entry.exists()));
+    assert_eq!(
+        crate::recycle_bin::test_bin_calls::count(&bin),
+        calls_before
+    );
+}
+
+/// A disk that cannot be measured again loses nothing more: the pass never
+/// removes entries on a figure it could not read.
+#[tokio::test]
+async fn free_space_clearing_stops_when_the_disk_cannot_be_measured_again() {
+    let fixture = UpgradeFixture::new().await;
+    let [first, second, third, fourth] = fixture.four_aged_entries().await;
+    let disk = ScriptedDisk::new(1_000, 250, &[]);
+
+    let outcome = fixture
+        .app
+        .clear_recycle_bins_below(
+            keep_thirty_percent(),
+            &disk,
+            &mut FreeSpaceClearState::default(),
+        )
+        .await;
+
+    assert_eq!(outcome.purged, 1);
+    assert_eq!(outcome.disks_still_short, 1);
+    assert!(!first.exists());
+    assert!(second.exists() && third.exists() && fourth.exists());
+}
+
+/// A disk whose free space rises but never reaches the threshold is measured
+/// a bounded number of times in one pass, and what is left stays for the
+/// next.
+#[tokio::test]
+async fn free_space_clearing_measures_a_disk_a_bounded_number_of_times() {
+    let fixture = UpgradeFixture::new().await;
+    let mut entries = Vec::new();
+    for (index, size) in [1_000, 1_000, 1_000, 500, 250, 250, 250]
+        .into_iter()
+        .enumerate()
+    {
+        let entry = fixture
+            .removal_entry(&format!("Lanternfall.part-{index}.mkv"))
+            .await;
+        aged(&entry, 20 - index as i64, size);
+        entries.push(entry);
+    }
+    // 2,000 short of 3,000. Each round gives back at least half of what it
+    // removed and still reads short.
+    let disk = ScriptedDisk::new(10_000, 1_000, &[2_000, 2_500, 2_750, 2_900, 2_950]);
+
+    let outcome = fixture
+        .app
+        .clear_recycle_bins_below(
+            keep_thirty_percent(),
+            &disk,
+            &mut FreeSpaceClearState::default(),
+        )
+        .await;
+
+    assert_eq!(outcome.purged, 5);
+    assert_eq!(outcome.disks_still_short, 1);
+    assert_eq!(disk.measured_again(), 4);
+    assert!(entries[..5].iter().all(|entry| !entry.exists()));
+    assert!(entries[5..].iter().all(|entry| entry.exists()));
+}
+
+/// The stored choice is one value; anything short of a complete, in-range
+/// choice reads as nothing, which is off.
+#[test]
+fn free_space_clearing_reads_only_a_complete_stored_choice() {
+    let chosen = RecycleBinFreeSpaceClearing {
+        enabled: true,
+        unit: RecycleBinFreeSpaceUnit::Gigabytes,
+        value: 50,
+    };
+    assert_eq!(
+        RecycleBinFreeSpaceClearing::from_stored(&chosen.to_stored().to_string()),
+        Some(chosen)
+    );
+    for unusable in [
+        "",
+        "true",
+        r#"{"enabled":true,"value":50}"#,
+        r#"{"enabled":true,"unit":"percent"}"#,
+        r#"{"enabled":true,"unit":"percent","value":96}"#,
+        r#"{"enabled":true,"unit":"furlongs","value":5}"#,
+        r#"{"unit":"gigabytes","value":50}"#,
+    ] {
+        assert_eq!(RecycleBinFreeSpaceClearing::from_stored(unusable), None);
+    }
+}
+
+/// The threshold is saved with its switch and unit, and a value its unit
+/// does not allow is refused without changing what is stored.
+#[tokio::test]
+async fn free_space_clearing_settings_round_trip_and_refuse_values_out_of_range() {
+    let fixture = UpgradeFixture::new().await;
+    let chosen = RecycleBinFreeSpaceClearing {
+        enabled: true,
+        unit: RecycleBinFreeSpaceUnit::Gigabytes,
+        value: 250,
+    };
+    let saved = fixture
+        .app
+        .update_recycle_bin_settings(
+            &fixture.user,
+            UpdateRecycleBinSettings {
+                free_space: Some(chosen),
+                ..Default::default()
+            },
+        )
+        .await
+        .expect("save the choice");
+    assert_eq!(saved.free_space, chosen);
+    assert_eq!(fixture.app.recycle_bin_free_space_clearing().await, chosen);
+
+    for refused in [
+        RecycleBinFreeSpaceClearing { value: 0, ..chosen },
+        RecycleBinFreeSpaceClearing {
+            unit: RecycleBinFreeSpaceUnit::Percent,
+            value: 96,
+            ..chosen
+        },
+    ] {
+        let error = fixture
+            .app
+            .update_recycle_bin_settings(
+                &fixture.user,
+                UpdateRecycleBinSettings {
+                    free_space: Some(refused),
+                    ..Default::default()
+                },
+            )
+            .await
+            .expect_err("a value out of range is refused");
+        assert_eq!(
+            error.validation_reason(),
+            Some(crate::error_reasons::settings::RECYCLE_BIN_FREE_SPACE_THRESHOLD_OUT_OF_RANGE)
+        );
+    }
+    assert_eq!(fixture.app.recycle_bin_free_space_clearing().await, chosen);
+}
+
+#[test]
+fn free_space_shortfall_follows_the_unit() {
+    let percent = keep_thirty_percent();
+    assert_eq!(percent.shortfall_bytes(1_000, 100), 200);
+    assert_eq!(percent.shortfall_bytes(1_000, 300), 0);
+    assert_eq!(percent.shortfall_bytes(1_000, 900), 0);
+    let gigabytes = RecycleBinFreeSpaceClearing {
+        enabled: true,
+        unit: RecycleBinFreeSpaceUnit::Gigabytes,
+        value: 2,
+    };
+    assert_eq!(gigabytes.shortfall_bytes(u64::MAX, 1 << 30), 1 << 30);
+    assert_eq!(gigabytes.shortfall_bytes(u64::MAX, 3 << 30), 0);
+}

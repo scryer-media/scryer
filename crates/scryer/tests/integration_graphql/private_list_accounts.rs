@@ -205,7 +205,7 @@ async fn execute(fixture: &MatrixFixture, actor: &User, query: &str) -> Value {
 
 #[tokio::test]
 async fn graphql_private_list_reads_are_owner_only_even_for_admin() {
-    tokio::time::timeout(std::time::Duration::from_secs(60), async {
+    tokio::time::timeout(std::time::Duration::from_mins(1), async {
         let fixture = fixture().await;
         let query = r#"{ myListAccounts { id provider externalUserId username displayName status } myListSubscriptions { id name scope } }"#;
         let owner = execute(&fixture, &fixture.owner, query).await;
@@ -248,7 +248,7 @@ async fn graphql_private_list_reads_are_owner_only_even_for_admin() {
 
 #[tokio::test]
 async fn graphql_private_list_mutations_reject_nonowners_and_preserve_rows() {
-    tokio::time::timeout(std::time::Duration::from_secs(60), async {
+    tokio::time::timeout(std::time::Duration::from_mins(1), async {
         let fixture = fixture().await;
         for actor in [&fixture.member, &fixture.admin] {
             for (field, query) in [
@@ -291,7 +291,7 @@ async fn graphql_private_list_mutations_reject_nonowners_and_preserve_rows() {
 
 #[tokio::test]
 async fn graphql_key_link_keeps_the_key_on_the_members_account_and_never_returns_it() {
-    tokio::time::timeout(std::time::Duration::from_secs(60), async {
+    tokio::time::timeout(std::time::Duration::from_mins(1), async {
         const KEY: &str = "synthetic-member-key-7Q";
         let fixture = fixture_with(ListAccountFixtureProvider::with_member_key()).await;
         let providers = execute(&fixture, &fixture.member, "{ listProviders { providerType memberKey { label helpText helpUrl approval } } }").await;

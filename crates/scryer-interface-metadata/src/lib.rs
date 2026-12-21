@@ -1,7 +1,9 @@
 use std::collections::HashMap;
 
 use async_graphql::{Context, ID, Object, Result as GqlResult};
-use scryer_application::{AppError, AppUseCase, ImageProxyKind, MovieTitleRef, SeriesTitleRef};
+use scryer_application::{
+    AppError, AppUseCase, ImageProxyKind, ImageProxyOwnerType, MovieTitleRef, SeriesTitleRef,
+};
 use scryer_domain::MediaServerPlaybackEntityKind;
 use scryer_interface_core::{actor_from_ctx, app_from_ctx, to_gql_error};
 use scryer_interface_media::mappers::{from_calendar_episode, parse_iso_date};
@@ -15,7 +17,7 @@ pub struct MetadataQueries;
 fn title_backdrop_url(
     app: &AppUseCase,
     upstream_url: Option<&str>,
-    owner_type: &str,
+    owner_type: ImageProxyOwnerType,
     owner_id: Option<&str>,
 ) -> Option<String> {
     let upstream_url = upstream_url.map(str::trim).filter(|url| !url.is_empty())?;
@@ -64,7 +66,7 @@ fn from_metadata_search_item(
         .and_then(|url| {
             app.media_image_url(
                 Some(url),
-                Some("metadata_search"),
+                Some(ImageProxyOwnerType::MetadataSearch),
                 Some(&owner_id),
                 ImageProxyKind::Poster,
                 "w250",
@@ -304,7 +306,7 @@ impl MetadataQueries {
             .get_metadata_movie_by_ref(&actor, &movie_ref, &language)
             .await
             .map_err(to_gql_error)?;
-        let tvdb_id = movie.tvdb_id.map(|id| id.to_string()).unwrap_or_default();
+        let tvdb_id = movie.tvdb_id.map_or_default(|id| id.to_string());
         let owner_id = movie
             .smg_id
             .map(|id| id.to_string())
@@ -314,7 +316,7 @@ impl MetadataQueries {
         let poster_url = app
             .media_image_url(
                 Some(movie.poster_url.as_str()),
-                Some("metadata_movie"),
+                Some(ImageProxyOwnerType::MetadataMovie),
                 owner_id.as_deref(),
                 ImageProxyKind::Poster,
                 "w250",
@@ -323,7 +325,7 @@ impl MetadataQueries {
         let background_url = title_backdrop_url(
             &app,
             movie.background_url.as_deref(),
-            "metadata_movie",
+            ImageProxyOwnerType::MetadataMovie,
             owner_id.as_deref(),
         );
         Ok(MetadataMoviePayload {
@@ -402,12 +404,11 @@ impl MetadataQueries {
             .smg_id
             .or(series_tvdb_id)
             .or(series.tmdb_id)
-            .map(|id| id.to_string())
-            .unwrap_or_default();
+            .map_or_default(|id| id.to_string());
         let poster_url = app
             .media_image_url(
                 Some(series.poster_url.as_str()),
-                Some("metadata_series"),
+                Some(ImageProxyOwnerType::MetadataSeries),
                 Some(&series_owner_id),
                 ImageProxyKind::Poster,
                 "w250",
@@ -429,14 +430,14 @@ impl MetadataQueries {
                     };
                     let image_url = app.media_image_url(
                         Some(e.image_url.as_str()),
-                        Some("metadata_episode"),
+                        Some(ImageProxyOwnerType::MetadataEpisode),
                         Some(&owner_id),
                         ImageProxyKind::EpisodeStill,
                         "w300",
                     )
                     .expect("metadata episode image registration with an owner always returns a URL");
                     MetadataEpisodePayload {
-                        tvdb_id: episode_tvdb_id.map(|id| id.to_string()).unwrap_or_default(),
+                        tvdb_id: episode_tvdb_id.map_or_default(|id| id.to_string()),
                         tmdb_id: e.tmdb_id,
                         episode_number: e.episode_number,
                         season_number: e.season_number,
@@ -455,14 +456,14 @@ impl MetadataQueries {
         let background_url = title_backdrop_url(
             &app,
             series.background_url.as_deref(),
-            "metadata_series",
+            ImageProxyOwnerType::MetadataSeries,
             Some(&series_owner_id),
         );
         Ok(MetadataSeriesPayload {
             background_url,
             external_ratings: external_ratings_payload(series.ratings.external_ratings),
             genres_and_themes: canonical_tag_names(series.canonical_tags),
-            tvdb_id: series_tvdb_id.map(|id| id.to_string()).unwrap_or_default(),
+            tvdb_id: series_tvdb_id.map_or_default(|id| id.to_string()),
             smg_id: series.smg_id,
             tmdb_id: series.tmdb_id,
             name: series.name,
@@ -520,6 +521,10 @@ impl MetadataQueries {
             desc = "Optional library IDs; omitted, null, or an empty list includes all accessible libraries."
         )]
         library_ids: Option<Vec<ID>>,
+        #[graphql(
+            desc = "Optional conditions narrowing what the calendar shows; null shows every entry. The calendar feed is not affected."
+        )]
+        filter: Option<CalendarFilterInput>,
     ) -> GqlResult<Vec<CalendarEpisodePayload>> {
         let app = app_from_ctx(ctx)?;
         let actor = actor_from_ctx(ctx)?;
@@ -527,8 +532,13 @@ impl MetadataQueries {
         let end_date = end_date.to_iso_string();
         let library_ids =
             library_ids.map(|ids| ids.into_iter().map(String::from).collect::<Vec<String>>());
+        let filter =
+            scryer_interface_media::mappers::title_catalog_filter::calendar_filter_from_input(
+                filter,
+            )
+            .map_err(to_gql_error)?;
         let episodes = app
-            .list_calendar_episodes(&actor, &start_date, &end_date, library_ids)
+            .list_calendar_episodes(&actor, &start_date, &end_date, library_ids, filter)
             .await
             .map_err(to_gql_error)?;
         if episodes.is_empty() {

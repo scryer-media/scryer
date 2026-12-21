@@ -481,8 +481,7 @@ impl AppUseCase {
                 } else {
                     let media_files = media_files_by_title
                         .get(&title.id)
-                        .map(Vec::as_slice)
-                        .unwrap_or_default();
+                        .map_or_default(Vec::as_slice);
                     self.title_move_facts(
                         source_folder_path.as_deref(),
                         media_files,

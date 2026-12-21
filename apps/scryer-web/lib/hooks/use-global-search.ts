@@ -73,6 +73,7 @@ export type MetadataCatalogMonitorType =
   | "FUTURE_EPISODES"
   | "MISSING_AND_FUTURE_EPISODES"
   | "ALL_EPISODES"
+  | "FIRST_SEASON"
   | "PILOT"
   | "ALL_SEASON_PILOTS"
   | "NONE"
@@ -108,6 +109,8 @@ export type MetadataCatalogAddOptions = {
   preferredAudioLanguages?: string[];
   /** A series movie of the same film whose file the new movie shares on disk. */
   linkSameFilm?: string;
+  /** Keys of the library's added quality profiles the new title starts with switched off. */
+  disabledQualityProfileKeys?: string[];
 };
 
 export type CatalogAddFeedback = {
@@ -117,6 +120,8 @@ export type CatalogAddFeedback = {
    * has to yank the page out from under someone adding several titles.
    */
   onViewInCatalog?: (titleId: string) => void;
+  /** The new title's page, kept with the notification for later. */
+  titlePath?: (titleId: string) => string;
 };
 
 export type MetadataCatalogRequestOptions = {
@@ -373,6 +378,13 @@ export interface UseGlobalSearchResult {
   resetGlobalSearch: () => void;
   catalogQualityProfileOptions: CatalogQualityProfileOption[];
   catalogConfigLoading: boolean;
+  /** True once the libraries for the current sign-in have loaded. */
+  catalogConfigLoaded: boolean;
+  /**
+   * True when the libraries for the current sign-in could not be loaded at
+   * all; a page waiting on `catalogConfigLoaded` goes on without them.
+   */
+  catalogConfigFailed: boolean;
   ensureCatalogConfigReady: (facet: Facet) => Promise<void>;
   isCatalogConfigReady: (facet: Facet) => boolean;
   resolveDefaultQualityProfileIdForFacet: (facet: Facet) => string;
@@ -647,6 +659,15 @@ export function useGlobalSearch({
   ] = useState<string | null>(null);
   const catalogConfigMatchesAuthorization =
     catalogConfigAuthorizationSignature === catalogAuthorizationSignature;
+  // The sign-in whose libraries last failed to load, so a stale failure never
+  // speaks for a newer sign-in.
+  const [
+    catalogConfigFailedAuthorizationSignature,
+    setCatalogConfigFailedAuthorizationSignature,
+  ] = useState<string | null>(null);
+  const catalogConfigFailed =
+    !catalogConfigMatchesAuthorization &&
+    catalogConfigFailedAuthorizationSignature === catalogAuthorizationSignature;
   const visibleLibrariesByFacet = catalogConfigMatchesAuthorization
     ? librariesByFacet
     : EMPTY_LIBRARIES_BY_FACET;
@@ -899,6 +920,9 @@ export function useGlobalSearch({
           setCatalogConfigAuthorizationSignature(catalogAuthorizationSignature);
         } catch (fallbackError) {
           if (isCurrentRefresh()) {
+            setCatalogConfigFailedAuthorizationSignature(
+              catalogAuthorizationSignature,
+            );
             setGlobalStatus(
               fallbackError instanceof Error
                 ? fallbackError.message
@@ -1801,6 +1825,12 @@ export function useGlobalSearch({
               ...(facet === "MOVIE" && options.linkSameFilm
                 ? { linkSameFilm: options.linkSameFilm }
                 : {}),
+              ...(options.disabledQualityProfileKeys?.length
+                ? {
+                    disabledQualityProfileKeys:
+                      options.disabledQualityProfileKeys,
+                  }
+                : {}),
             },
           })
           .toPromise();
@@ -1833,6 +1863,8 @@ export function useGlobalSearch({
             titleId && feedback?.onViewInCatalog
               ? () => feedback.onViewInCatalog?.(titleId)
               : undefined,
+          titlePath:
+            titleId && feedback?.titlePath ? feedback.titlePath(titleId) : null,
         });
         // Whatever view is mounted behind the search panel still shows the
         // pre-add catalog, and nothing navigates now, so tell it to reload.
@@ -1945,6 +1977,8 @@ export function useGlobalSearch({
     resetGlobalSearch,
     catalogQualityProfileOptions,
     catalogConfigLoading,
+    catalogConfigLoaded: catalogConfigMatchesAuthorization,
+    catalogConfigFailed,
     ensureCatalogConfigReady,
     isCatalogConfigReady,
     resolveDefaultQualityProfileIdForFacet,

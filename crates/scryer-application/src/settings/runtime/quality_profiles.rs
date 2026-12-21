@@ -242,11 +242,84 @@ impl AppUseCase {
         &self,
         library_ids: &[String],
     ) -> AppResult<crate::TitleCatalogProfileNames> {
+        self.title_catalog_profile_scopes(library_ids, |profile| profile.name.clone())
+            .await
+    }
+
+    /// Every profile id a title in `library_ids` can resolve to, by scope,
+    /// lowercased: the same scopes as [`Self::title_catalog_profile_names`]
+    /// with the id in place of the name.
+    pub(crate) async fn title_catalog_profile_ids(
+        &self,
+        library_ids: &[String],
+    ) -> AppResult<crate::TitleCatalogProfileNames> {
+        self.title_catalog_profile_scopes(library_ids, |profile| {
+            profile.id.to_ascii_lowercase()
+        })
+        .await
+    }
+
+    /// The quality profiles a title in `library_ids` and `facet` can resolve
+    /// to through a library, facet or global default, plus `override_ids`
+    /// (title-level choices), as `(id, name)` sorted by name. Unknown ids
+    /// drop out.
+    pub(crate) async fn title_catalog_profile_choices(
+        &self,
+        library_ids: &[String],
+        facets: &[MediaFacet],
+        override_ids: &[String],
+    ) -> AppResult<Vec<(String, String)>> {
         let settings = self.load_quality_profile_settings().await?;
+        let scopes = self
+            .title_catalog_profile_scopes_with(&settings, library_ids, |profile| {
+                profile.id.to_ascii_lowercase()
+            })
+            .await?;
+        let mut reachable = scopes
+            .by_library_id
+            .values()
+            .cloned()
+            .collect::<std::collections::BTreeSet<_>>();
+        for facet in facets {
+            reachable.extend(scopes.by_facet.get(facet.as_str()).cloned());
+        }
+        reachable.extend(scopes.global);
+        reachable.extend(override_ids.iter().map(|id| id.trim().to_ascii_lowercase()));
+        let mut choices = settings
+            .profiles
+            .iter()
+            .filter(|profile| reachable.contains(&profile.id.to_ascii_lowercase()))
+            .map(|profile| (profile.id.clone(), profile.name.clone()))
+            .collect::<Vec<_>>();
+        choices.sort_by(|left, right| {
+            left.1
+                .to_lowercase()
+                .cmp(&right.1.to_lowercase())
+                .then_with(|| left.0.cmp(&right.0))
+        });
+        Ok(choices)
+    }
+
+    async fn title_catalog_profile_scopes(
+        &self,
+        library_ids: &[String],
+        value_of: impl Fn(&crate::QualityProfile) -> String,
+    ) -> AppResult<crate::TitleCatalogProfileNames> {
+        let settings = self.load_quality_profile_settings().await?;
+        self.title_catalog_profile_scopes_with(&settings, library_ids, value_of)
+            .await
+    }
+
+    async fn title_catalog_profile_scopes_with(
+        &self,
+        settings: &QualityProfileSettings,
+        library_ids: &[String],
+        value_of: impl Fn(&crate::QualityProfile) -> String,
+    ) -> AppResult<crate::TitleCatalogProfileNames> {
         let by_profile_id = settings
             .profiles
             .iter()
-            .map(|profile| (profile.id.to_ascii_lowercase(), profile.name.clone()))
+            .map(|profile| (profile.id.to_ascii_lowercase(), value_of(profile)))
             .collect::<BTreeMap<_, _>>();
         let name_for_id = |profile_id: &str| {
             normalize_optional_string(Some(profile_id.to_string()))
@@ -556,6 +629,39 @@ impl AppUseCase {
             return Err(AppError::validation_refused(crate::error_reasons::settings::CANNOT_REMOVE_QUALITY_PROFILE_LIBRARY_ALLOWS_REQUESTS, format!(
                 "cannot remove quality profile '{profile_id}' because library '{library_id}' allows it for requests"
             )));
+        }
+
+        if let Some(reference) = self
+            .services
+            .library
+            .quality_profile_slots
+            .quality_profile_slot_references()
+            .await?
+            .into_iter()
+            .find(|reference| referenced(&reference.quality_profile_id))
+        {
+            use crate::error_reasons::settings as reasons;
+            let mut facts = vec![crate::RefusalFact::new(
+                reasons::ADDED_PROFILE_REFERENCE_QUALITY_PROFILE_ID_FACT,
+                reference.quality_profile_id.as_str(),
+            )];
+            let message = match reference.library_id.as_deref() {
+                Some(library_id) => {
+                    facts.push(crate::RefusalFact::new(
+                        reasons::ADDED_PROFILE_REFERENCE_LIBRARY_ID_FACT,
+                        library_id,
+                    ));
+                    "This quality profile cannot be removed while a library adds it beside its main quality profile."
+                }
+                None => {
+                    "This quality profile cannot be removed while a title keeps files under it as an added quality profile."
+                }
+            };
+            return Err(AppError::validation_refused_with_facts(
+                reasons::CANNOT_REMOVE_QUALITY_PROFILE_ADDED_PROFILE_REFERENCES,
+                message,
+                facts,
+            ));
         }
 
         for profile_id in removed_profile_ids {

@@ -146,7 +146,7 @@ pub fn from_title_projected(
         .then(|| {
             app.media_image_url(
                 poster_upstream,
-                Some("title"),
+                Some(ImageProxyOwnerType::Title),
                 Some(&title.id),
                 ImageProxyKind::Poster,
                 "w250",
@@ -158,7 +158,7 @@ pub fn from_title_projected(
         .then(|| {
             app.media_image_url(
                 background_upstream,
-                Some("title"),
+                Some(ImageProxyOwnerType::Title),
                 Some(&title.id),
                 ImageProxyKind::Fanart,
                 "w1280",
@@ -274,7 +274,7 @@ pub fn from_title_credit(
     title_id: &str,
     credit: TitleCredit,
 ) -> TitleCreditPayload {
-    from_credit(app, "title", title_id, credit)
+    from_credit(app, ImageProxyOwnerType::Title, title_id, credit)
 }
 
 pub fn from_movie_entity_credit(
@@ -282,12 +282,12 @@ pub fn from_movie_entity_credit(
     movie_entity_id: &str,
     credit: TitleCredit,
 ) -> TitleCreditPayload {
-    from_credit(app, "movie", movie_entity_id, credit)
+    from_credit(app, ImageProxyOwnerType::Movie, movie_entity_id, credit)
 }
 
 fn from_credit(
     app: &AppUseCase,
-    owner_type: &str,
+    owner_type: ImageProxyOwnerType,
     owner_id: &str,
     credit: TitleCredit,
 ) -> TitleCreditPayload {
@@ -330,7 +330,7 @@ pub fn from_media_request(
     let owner_id = request.id.to_string();
     let poster_url = app.media_image_url(
         request.poster_url.as_deref(),
-        Some("media_request"),
+        Some(ImageProxyOwnerType::MediaRequest),
         Some(&owner_id),
         ImageProxyKind::Poster,
         "w250",
@@ -345,7 +345,7 @@ pub fn from_media_request(
         .and_then(|url| {
             app.media_image_url(
                 Some(url),
-                Some("media_request"),
+                Some(ImageProxyOwnerType::MediaRequest),
                 Some(&owner_id),
                 ImageProxyKind::Fanart,
                 "w1280",
@@ -466,6 +466,11 @@ pub fn from_library(
                 title_count: root_title_counts
                     .get(&root.id)
                     .map_or(0, |count| i32::try_from(*count).unwrap_or(i32::MAX)),
+                available_bytes: scryer_application::sampled_available_bytes(
+                    &root.path,
+                    Utc::now(),
+                )
+                .map(Long::from),
                 id: root.id.into(),
                 path: root.path,
                 is_default: root.is_default,
@@ -517,13 +522,20 @@ pub fn from_dashboard_activity_stats(
 
 pub fn from_storage_root_usage(usage: StorageRootUsage) -> StorageRootUsagePayload {
     StorageRootUsagePayload {
+        root_id: usage.root_id,
         path: usage.path,
         library_id: usage.library_id.into(),
         library_name: usage.library_name,
         facet: MediaFacetValue::from_domain(usage.facet),
         used_bytes: usage.used_bytes.map(Long::from),
         total_bytes: usage.total_bytes.map(Long::from),
+        capacity_caveat: usage.capacity_caveat.map(|caveat| match caveat {
+            CapacityCaveat::DockerDesktopFileShare => {
+                StorageCapacityCaveatValue::DockerDesktopFileShare
+            }
+        }),
         library_bytes: None,
+        root_bytes: None,
     }
 }
 
@@ -693,6 +705,10 @@ pub fn from_job_definition(definition: JobDefinition) -> JobDefinitionPayload {
 pub fn from_job_run(run: JobRun) -> JobRunPayload {
     let custom_job_id = run.custom_job_id().map(|id| id.to_string().into());
     JobRunPayload {
+        service_pass: run.job_key.is_service_pass(),
+        long_running: run.job_key.is_long_running(),
+        title_id: run.activity.subject.title_id,
+        episode_id: run.activity.subject.episode_id,
         id: run.id.into(),
         job_key: JobKeyValue::from_application(run.job_key),
         custom_job_id,
@@ -708,6 +724,51 @@ pub fn from_job_run(run: JobRun) -> JobRunPayload {
         error_text: run.error_text,
         progress_json: run.progress_json.map(json_string_to_value),
         library_scan_progress: run.library_scan_progress.map(from_library_scan_session),
+        trigger_ref_id: run.activity.trigger_ref_id.map(Into::into),
+        runs_on: JobRunsOnPayload {
+            worker: run.activity.runs_on.worker().map(str::to_owned),
+        },
+        progress: JobRunProgressPayload {
+            done: run.activity.progress.done.map(Long),
+            total: run.activity.progress.total.map(Long),
+            unit: run
+                .activity
+                .progress
+                .unit
+                .map(JobProgressUnitValue::from_application),
+            rate: run.activity.progress.rate,
+            estimated_finish_at: run.activity.progress.estimated_finish_at,
+            phase: run.activity.progress.phase,
+        },
+        queue: run.activity.queue.map(|slot| JobRunQueuePayload {
+            position: slot
+                .position
+                .map(|position| i32::try_from(position).unwrap_or(i32::MAX)),
+            waiting_for: slot.waiting_for,
+            reason_facts: slot.reason_facts.into_iter().map(Into::into).collect(),
+        }),
+        source_read: run
+            .activity
+            .source_read
+            .map(|read| JobRunSourceReadPayload {
+                mode: match read.mode {
+                    scryer_application::JobRunSourceMode::Link => JobRunSourceModeValue::Link,
+                    scryer_application::JobRunSourceMode::Mapped => JobRunSourceModeValue::Mapped,
+                },
+                fallback: read.fallback,
+            }),
+        transcode_job_id: run.activity.transcode_job_id.map(Into::into),
+        outcome_reason: run.activity.outcome_reason,
+        outcome_facts: run
+            .activity
+            .outcome_facts
+            .into_iter()
+            .map(Into::into)
+            .collect(),
+        controls: JobRunControlsPayload {
+            cancellable: run.controls.cancellable && !run.status.is_terminal(),
+            pausable: run.controls.pausable && !run.status.is_terminal(),
+        },
     }
 }
 
@@ -845,7 +906,7 @@ pub fn from_movie_entity(
     let ratings = from_title_rating_summary(movie.ratings.unwrap_or_default());
     let poster_url = app.media_image_url(
         movie.poster_url.as_deref(),
-        Some("movie"),
+        Some(ImageProxyOwnerType::Movie),
         Some(&owner_id),
         ImageProxyKind::Poster,
         "w250",
@@ -894,7 +955,7 @@ pub fn from_series_movie_link(
 pub fn from_episode(app: &AppUseCase, episode: Episode) -> EpisodePayload {
     let image_url = app.media_image_url(
         episode.image_url.as_deref(),
-        Some("episode"),
+        Some(ImageProxyOwnerType::Episode),
         Some(&episode.id),
         ImageProxyKind::EpisodeStill,
         "w300",
@@ -971,7 +1032,11 @@ pub fn from_calendar_episode(
     let is_movie = ep.title_facet == "movie";
     let image_url = app.media_image_url(
         ep.image_url.as_deref(),
-        Some(if is_movie { "title" } else { "episode" }),
+        Some(if is_movie {
+            ImageProxyOwnerType::Title
+        } else {
+            ImageProxyOwnerType::Episode
+        }),
         Some(if is_movie { &ep.title_id } else { &ep.id }),
         if is_movie {
             ImageProxyKind::Poster
@@ -988,7 +1053,7 @@ pub fn from_calendar_episode(
         .and_then(|url| {
             app.media_image_url(
                 Some(url).filter(|url| url.starts_with("http")),
-                Some("title"),
+                Some(ImageProxyOwnerType::Title),
                 Some(&ep.title_id),
                 ImageProxyKind::Fanart,
                 "w1280",
@@ -1033,6 +1098,7 @@ pub fn from_reassign_episode_file_result(
 
 pub fn from_title_media_file(file: scryer_application::TitleMediaFile) -> TitleMediaFilePayload {
     TitleMediaFilePayload {
+        profile_slot: file.profile_slot,
         analysis: file.analysis_details.into(),
         analysis_attempt: file.analysis_attempt.map(Into::into),
         id: file.id.into(),
@@ -1112,6 +1178,44 @@ pub fn from_title_media_file(file: scryer_application::TitleMediaFile) -> TitleM
             .release_listing_json
             .as_deref()
             .and_then(release_listing_payload),
+        source: file.source,
+    }
+}
+
+pub fn from_media_file_source(
+    source: &scryer_application::MediaFileSourceFacts,
+) -> crate::types::MediaFileSourcePayload {
+    use crate::types::MediaFileSourceKindValue;
+    use scryer_application::MediaFileSourceKind;
+    let analysis = source.analysis.as_ref();
+    crate::types::MediaFileSourcePayload {
+        kind: match source.kind {
+            MediaFileSourceKind::Transcode | MediaFileSourceKind::KeptTranscode => {
+                MediaFileSourceKindValue::Transcode
+            }
+            MediaFileSourceKind::ExternalEncode => MediaFileSourceKindValue::ExternalEncode,
+        },
+        file_path: source.file_path.clone(),
+        size_bytes: Long::from(source.size_bytes),
+        quality_label: source.quality_label.clone(),
+        resolution: source.resolution.clone(),
+        scene_name: source.scene_name.clone(),
+        release_group: source.release_group.clone(),
+        source_type: source.source_type.clone(),
+        video_codec_parsed: source.video_codec_parsed.map(|codec| codec.to_string()),
+        audio_codec_parsed: source.audio_codec_parsed.clone(),
+        edition: source.edition.clone(),
+        grabbed_release_title: source.grabbed_release_title.clone(),
+        indexer_source: source.indexer_source.clone(),
+        release_hash: source.release_hash.clone(),
+        acquisition_score: source.acquisition_score,
+        video_codec: analysis
+            .and_then(|analysis| analysis.video_codec)
+            .map(|codec| codec.to_string()),
+        video_width: analysis.and_then(|analysis| analysis.video_width),
+        video_height: analysis.and_then(|analysis| analysis.video_height),
+        duration_seconds: analysis.and_then(|analysis| analysis.duration_seconds),
+        original_replaced: source.original_replaced,
     }
 }
 

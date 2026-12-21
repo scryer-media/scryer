@@ -158,6 +158,8 @@ impl AppUseCase {
                     id: id.clone(),
                     state: InteractiveReleaseSearchState::Running,
                     results: Vec::new(),
+                    profile_results: Vec::new(),
+                    main_profile_name: None,
                     raw_page: None,
                     raw_failure_reason: None,
                     indexers: Vec::new(),

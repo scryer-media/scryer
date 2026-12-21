@@ -35,6 +35,13 @@ import {
 } from "@/components/common/release-search-status";
 import { deriveInteractiveSearchPresentation } from "@/lib/utils/interactive-search-presentation";
 import { TitleSearchDownloadClientNotice } from "@/components/common/title-search-download-client-notice";
+import { QualityProfileSearchMenu } from "@/components/common/quality-profile-search-menu";
+import { distinctReleaseCount } from "@/lib/graphql/release-search-profiles";
+import {
+  qualityProfileDisplayName,
+  selectableQualityProfiles,
+  type TitleQualityProfile,
+} from "@/lib/types/title-quality-profiles";
 import { useTranslate } from "@/lib/context/translate-context";
 import type { InteractiveSearchIndexerProgress } from "@/lib/graphql/release-search";
 import type { Release } from "@/lib/types";
@@ -165,7 +172,10 @@ type SeasonSectionProps = {
   seasonSearchResults?: Release[];
   seasonSearchLoading?: boolean;
   searchBlocked?: boolean;
-  onRunSeasonSearch?: () => void;
+  /** `qualityProfileKey` is undefined for the main quality profile. */
+  onRunSeasonSearch?: (qualityProfileKey?: string) => void;
+  /** The title's quality profiles; more than one lets Search pick which. */
+  qualityProfiles?: readonly TitleQualityProfile[] | null;
   seasonInteractiveSearchLoading?: boolean;
   seasonSearchIndexerProgress?: InteractiveSearchIndexerProgress[];
   /** Interactive search of the whole season, listed under this header. */
@@ -302,6 +312,7 @@ function SeasonSectionImpl({
   seasonSearchLoading,
   searchBlocked = false,
   onRunSeasonSearch,
+  qualityProfiles,
   seasonInteractiveSearchLoading = false,
   seasonSearchIndexerProgress = EMPTY_INDEXER_PROGRESS,
   onRunSeasonInteractiveSearch,
@@ -318,12 +329,15 @@ function SeasonSectionImpl({
   seasonSelectionQueued = false,
 }: SeasonSectionProps) {
   const t = useTranslate();
+  const seasonSearchProfiles = selectableQualityProfiles(qualityProfiles);
   const seasonSearchPresentation = React.useMemo(
     () =>
       deriveInteractiveSearchPresentation({
         hasSnapshot: seasonSearchResults !== undefined,
         loading: seasonInteractiveSearchLoading,
-        resultCount: seasonSearchResults?.length ?? 0,
+        resultCount: seasonSearchResults
+          ? distinctReleaseCount(seasonSearchResults)
+          : 0,
         indexers: seasonSearchIndexerProgress,
       }),
     [
@@ -654,7 +668,31 @@ function SeasonSectionImpl({
                       {t("history.title")}
                     </SeasonActionsMenuItem>
                   ) : null}
-                  {onRunSeasonSearch ? (
+                  {onRunSeasonSearch && seasonSearchProfiles.length > 1
+                    ? seasonSearchProfiles.map((profile) => (
+                        <SeasonActionsMenuItem
+                          key={profile.key || "main"}
+                          id={`${seriesOverviewSeasonSearchId(collection.id)}-quality-profile-${profile.key || "main"}`}
+                          disabled={seasonSearchLoading === true}
+                          onClick={() => {
+                            setActionsMenuOpen(false);
+                            onRunSeasonSearch(
+                              profile.isMain ? undefined : profile.key,
+                            );
+                          }}
+                        >
+                          {seasonSearchLoading === true ? (
+                            <LoadingMark className="h-4 w-4" />
+                          ) : (
+                            <Zap className="h-4 w-4" />
+                          )}
+                          {t("qualityProfiles.autoSearch.forProfile", {
+                            name: qualityProfileDisplayName(profile, t),
+                          })}
+                        </SeasonActionsMenuItem>
+                      ))
+                    : null}
+                  {onRunSeasonSearch && seasonSearchProfiles.length <= 1 ? (
                     <SeasonActionsMenuItem
                       id={seriesOverviewSeasonSearchId(collection.id)}
                       disabled={seasonSearchLoading === true}
@@ -715,27 +753,38 @@ function SeasonSectionImpl({
               </IconButton>
             ) : null}
             {onRunSeasonSearch && !actionsInMenu ? (
-              <EpisodeTableActionButton
+              <QualityProfileSearchMenu
                 id={seriesOverviewSeasonSearchId(collection.id)}
-                tone="auto"
-                aria-label={t("series.searchSeason")}
-                showTitleAttribute={false}
-                disabled={seasonSearchLoading === true}
-                onClick={(event) => {
-                  event.stopPropagation();
-                  onRunSeasonSearch();
-                }}
-                label={t("series.searchSeason")}
-                tooltip={t("help.seasonSearchTooltip")}
-                tooltipSide="left"
-                tooltipClassName="w-auto text-left"
+                qualityProfiles={qualityProfiles}
+                onSearch={onRunSeasonSearch}
+                anchorClassName="inline-flex"
               >
-                {seasonSearchLoading === true ? (
-                  <LoadingMark className="h-4 w-4" />
-                ) : (
-                  <Zap className="h-4 w-4" />
+                {(trigger) => (
+                  <EpisodeTableActionButton
+                    id={seriesOverviewSeasonSearchId(collection.id)}
+                    tone="auto"
+                    aria-label={t("series.searchSeason")}
+                    aria-expanded={trigger.expanded}
+                    aria-controls={trigger.controlsId}
+                    showTitleAttribute={false}
+                    disabled={seasonSearchLoading === true}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      trigger.onClick();
+                    }}
+                    label={t("series.searchSeason")}
+                    tooltip={t("help.seasonSearchTooltip")}
+                    tooltipSide="left"
+                    tooltipClassName="w-auto text-left"
+                  >
+                    {seasonSearchLoading === true ? (
+                      <LoadingMark className="h-4 w-4" />
+                    ) : (
+                      <Zap className="h-4 w-4" />
+                    )}
+                  </EpisodeTableActionButton>
                 )}
-              </EpisodeTableActionButton>
+              </QualityProfileSearchMenu>
             ) : null}
             {onRunSeasonInteractiveSearch &&
             onQueueFromSeasonSearch &&

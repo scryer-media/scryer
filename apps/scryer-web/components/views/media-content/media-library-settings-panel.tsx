@@ -17,6 +17,7 @@ import {
   FolderPlus,
   HardDrive,
   Import as ImportIcon,
+  Layers,
   Pencil,
   Plus,
   RefreshCw,
@@ -38,6 +39,7 @@ import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { LibraryFullHashBackfillToggle } from "@/components/views/media-content/library-full-hash-backfill-toggle";
+import { LibraryAddedQualityProfiles } from "@/components/views/media-content/library-added-quality-profiles";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -200,18 +202,23 @@ type SectionIcon = React.ComponentType<{ className?: string }>;
 /** Titled settings card matching the Library settings design (icon + heading,
  * optional description, then content). Used to group each section. */
 function LibrarySettingsSection({
+  id,
   icon: Icon,
   title,
   description,
   children,
 }: {
+  id?: string;
   icon: SectionIcon;
   title: string;
   description?: React.ReactNode;
   children: React.ReactNode;
 }) {
   return (
-    <section className="min-w-0 rounded-[16px] border border-[var(--scry-border)] bg-[var(--scry-surf)] p-5 sm:p-6">
+    <section
+      id={id}
+      className="min-w-0 rounded-[16px] border border-[var(--scry-border)] bg-[var(--scry-surf)] p-5 sm:p-6"
+    >
       <div className="flex items-center gap-2.5">
         <Icon className="h-[17px] w-[17px] text-[var(--scry-accent-text)]" />
         <h2 className="text-[16px] font-bold text-[var(--scry-ink2)]">
@@ -1502,15 +1509,34 @@ export const MediaLibrarySettingsPanel = React.memo(
         })
       : null;
 
+    const scanButton = (
+      <Button
+        id="media-library-scan"
+        type="button"
+        variant="outline"
+        onClick={handleScan}
+        disabled={libraryScanDisabled}
+      >
+        {scanLoading ? (
+          <LoadingMark className="mr-1.5 h-4 w-4" />
+        ) : (
+          <RefreshCw className="mr-1.5 h-4 w-4" />
+        )}
+        {scanLoading
+          ? t("settings.libraryScanRunning")
+          : t("settings.libraryScanButton")}
+      </Button>
+    );
+
     return (
       <>
         {secondaryNavTarget
           ? createPortal(
-              <div className="flex flex-wrap items-center gap-2 @6xl/facet-shell:block">
-                <div className="w-full px-1 text-[11px] font-bold uppercase tracking-[0.05em] text-[var(--scry-faint2)] @6xl/facet-shell:mb-2">
+              <div className="flex flex-wrap items-center gap-2 @3xl/facet-shell:block">
+                <div className="w-full px-1 text-[11px] font-bold uppercase tracking-[0.05em] text-[var(--scry-faint2)] @3xl/facet-shell:sr-only">
                   {t("settings.librariesLabel")}
                 </div>
-                <ul className="flex flex-wrap gap-2 @6xl/facet-shell:block @6xl/facet-shell:space-y-1">
+                <ul className="flex flex-wrap gap-2 @3xl/facet-shell:block @3xl/facet-shell:space-y-1">
                   {libraries.map((library) => {
                     const active =
                       mode !== "new" && selectedValue === library.id;
@@ -1523,7 +1549,7 @@ export const MediaLibrarySettingsPanel = React.memo(
                           disabled={actionBusy}
                           aria-current={active ? "true" : undefined}
                           className={cn(
-                            "flex w-full items-center gap-2 rounded-[10px] border border-transparent px-3 py-2 text-left text-[13px] font-medium text-[var(--scry-muted)] transition hover:bg-[var(--scry-hover)] hover:text-[var(--scry-ink2)] disabled:opacity-60",
+                            "flex w-full items-center gap-2 rounded-[9px] border border-transparent px-2.5 py-1.5 text-left text-[13px] font-medium text-[var(--scry-muted)] transition hover:bg-[var(--scry-hover)] hover:text-[var(--scry-ink2)] disabled:opacity-60",
                             active &&
                               "border-[var(--scry-baccent)] bg-[rgba(var(--scry-accent-rgb),0.12)] text-[var(--scry-ink2)]",
                           )}
@@ -1553,10 +1579,11 @@ export const MediaLibrarySettingsPanel = React.memo(
                     icon={Plus}
                     label={t("settings.libraryNewButton")}
                     onClick={handleNewLibrary}
+                    size="header"
                     disabled={actionBusy}
                     aria-current={mode === "new" ? "true" : undefined}
                     className={cn(
-                      "justify-start @6xl/facet-shell:mt-2 @6xl/facet-shell:w-full",
+                      "justify-start @3xl/facet-shell:mt-1.5 @3xl/facet-shell:w-full",
                       mode === "new" &&
                         "bg-[rgba(var(--scry-accent-rgb),0.16)]",
                     )}
@@ -1566,27 +1593,8 @@ export const MediaLibrarySettingsPanel = React.memo(
               secondaryNavTarget,
             )
           : null}
-        {headerActionsTarget && activeLibrary && mode !== "new"
-          ? createPortal(
-              <Button
-                id="media-library-scan"
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={handleScan}
-                disabled={libraryScanDisabled}
-              >
-                {scanLoading ? (
-                  <LoadingMark className="mr-1.5 h-4 w-4" />
-                ) : (
-                  <RefreshCw className="mr-1.5 h-4 w-4" />
-                )}
-                {scanLoading
-                  ? t("settings.libraryScanRunning")
-                  : t("settings.libraryScanButton")}
-              </Button>,
-              headerActionsTarget,
-            )
+        {headerActionsTarget && !footerTarget && activeLibrary && mode !== "new"
+          ? createPortal(scanButton, headerActionsTarget)
           : null}
         <div id="media-library-settings-panel" className="space-y-[18px]">
           {scanSummary ? (
@@ -1671,7 +1679,7 @@ export const MediaLibrarySettingsPanel = React.memo(
                           id={selectorId("media-library-root-row", rf.path)}
                           className="space-y-1"
                         >
-                          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-2 rounded-[11px] border border-[var(--scry-border2)] bg-[var(--scry-bg)] py-2 pl-3.5 pr-2 @xl/facet-page:flex-nowrap @xl/facet-page:py-1.5">
+                          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-2 rounded-[11px] border border-[var(--scry-border2)] bg-well py-2 pl-3.5 pr-2 @xl/facet-page:flex-nowrap @xl/facet-page:py-1.5">
                             <div className="flex min-w-0 flex-1 items-center gap-2.5">
                               <FolderOpen className="h-4 w-4 shrink-0 text-[var(--scry-faint)]" />
                               <span
@@ -2032,7 +2040,7 @@ export const MediaLibrarySettingsPanel = React.memo(
                             "flex h-[42px] cursor-pointer items-center gap-2.5 rounded-[10px] border px-3.5 text-[13px] font-semibold transition",
                             checked
                               ? "border-[var(--scry-baccent)] bg-[rgba(var(--scry-accent-rgb),0.1)] text-[var(--scry-ink2)]"
-                              : "border-[var(--scry-border2)] bg-[var(--scry-bg)] text-[var(--scry-text2)]",
+                              : "border-[var(--scry-border2)] bg-well text-[var(--scry-text2)]",
                           )}
                         >
                           <Checkbox
@@ -2058,6 +2066,26 @@ export const MediaLibrarySettingsPanel = React.memo(
                   </p>
                 </div>
               </LibrarySettingsSection>
+
+              {mode === "existing" && activeLibrary ? (
+                <LibrarySettingsSection
+                  id="library-additional-quality-profiles"
+                  icon={Layers}
+                  title={t("qualityProfiles.library.heading")}
+                  description={t("qualityProfiles.library.help")}
+                >
+                  <LibraryAddedQualityProfiles
+                    key={activeLibrary.id}
+                    libraryId={activeLibrary.id}
+                    facet={activeLibrary.facet}
+                    mainQualityProfileId={
+                      savedSettings?.qualityProfileId ?? null
+                    }
+                    qualityProfiles={qualityProfiles}
+                    disabled={settingsBusy}
+                  />
+                </LibrarySettingsSection>
+              ) : null}
 
               {isMovieFacet ? (
                 <LibrarySettingsSection
@@ -2784,6 +2812,7 @@ export const MediaLibrarySettingsPanel = React.memo(
                         {t("settings.libraryDeleteButton")}
                       </Button>
                     ) : null}
+                    {mode !== "new" && activeLibrary ? scanButton : null}
                     {hasDraftChanges ? (
                       <span className="text-xs text-[var(--scry-muted3)]">
                         {t("settings.libraryUnsavedChanges")}

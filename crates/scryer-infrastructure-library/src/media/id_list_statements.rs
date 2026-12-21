@@ -82,6 +82,7 @@ impl Drop for MaxBindsForTests {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::assert_matches;
 
     fn ids(values: &[&str]) -> Vec<String> {
         values.iter().map(|value| (*value).to_string()).collect()
@@ -91,7 +92,7 @@ mod tests {
     fn a_list_that_fits_is_one_statement_as_given() {
         let list = ids(&["c", "a", "c", "b"]);
         let (statement_ids, per_statement) = id_list_statements(&list, 3, 1, 13, 2);
-        assert!(matches!(statement_ids, Cow::Borrowed(_)));
+        assert_matches!(statement_ids, Cow::Borrowed(_));
         assert_eq!(statement_ids.chunks(per_statement).count(), 1);
         assert_eq!(statement_ids.as_ref(), list.as_slice());
     }

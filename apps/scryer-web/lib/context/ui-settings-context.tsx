@@ -1,8 +1,14 @@
 import { userFacingGraphQlErrorMessage } from "../graphql/error-message.ts";
 import * as React from "react";
 import { useTheme } from "next-themes";
-import { useClient, type OperationResult } from "urql";
+import { useClient } from "urql";
 import { setMyUiSettingsMutation } from "@/lib/graphql/mutations";
+import {
+  UiSettingsContext,
+  type AppearanceChange,
+  type UiSettingsContextValue,
+  type UiSettingsSaveResult,
+} from "@/lib/context/ui-settings-react-context";
 import { myUiSettingsQuery } from "@/lib/graphql/queries";
 import { AUTH_SESSION_CHANGED_EVENT, getAuthToken } from "@/lib/hooks/use-auth";
 import { getRuntimeBasePath } from "@/lib/runtime-config";
@@ -12,12 +18,22 @@ import {
   isDarkTheme,
   toUiThemeValue,
 } from "@/lib/theme";
-import { effectiveTheme, normalizePalette } from "@/lib/palettes";
+import {
+  effectiveTheme,
+  normalizePalette,
+  normalizeStyle,
+} from "@/lib/palettes";
 import type { SetMyUiSettingsInput, UiSettings } from "@/lib/types/settings";
+import {
+  appearanceHintFromSettings,
+  readAppearanceHint,
+  writeAppearanceHint,
+} from "@/lib/appearance-hint";
 
 export const DEFAULT_UI_SETTINGS: UiSettings = {
   theme: "DARK",
   palette: "CLASSIC",
+  style: "STANDARD",
   dateTimeFormat: "LOCALE",
   highlightColor: null,
   secondaryColor: null,
@@ -30,41 +46,13 @@ export const DEFAULT_UI_SETTINGS: UiSettings = {
   sidebarMode: "EXPANDED",
   defaultLandingView: "MOVIES",
   hiddenFacets: [],
+  restoreLastCatalogFilters: true,
   language: null,
   tableColumns: [],
   catalogViews: [],
   dashboardLayouts: [],
   tours: [],
 };
-
-type AppearanceChange = Partial<
-  Pick<UiSettings, "palette" | "theme" | "highlightColor">
->;
-
-type UiSettingsContextValue = {
-  appearanceSettings: UiSettings;
-  appearanceSaving: boolean;
-  changeAppearance: (
-    change: AppearanceChange,
-  ) => Promise<"saved" | "failed" | "cancelled">;
-  uiSettings: UiSettings;
-  uiSettingsLoading: boolean;
-  uiSettingsLoaded: boolean;
-  uiSettingsLoadError: string | null;
-  setUiSettings: (settings: UiSettings) => void;
-  refreshUiSettings: () => Promise<void>;
-  saveUiSettings: (
-    build: (latest: UiSettings) => SetMyUiSettingsInput,
-  ) => Promise<UiSettingsSaveResult>;
-};
-
-export type UiSettingsSaveResult = OperationResult<
-  { setMyUiSettings?: UiSettings },
-  { input: SetMyUiSettingsInput }
->;
-
-export const UiSettingsContext =
-  React.createContext<UiSettingsContextValue | null>(null);
 
 function normalizeUiSettings(
   settings: Partial<UiSettings> | null | undefined,
@@ -74,7 +62,9 @@ function normalizeUiSettings(
     ...settings,
     theme: toUiThemeValue(fromUiThemeValue(settings?.theme)),
     palette: normalizePalette(settings?.palette),
+    style: normalizeStyle(settings?.style),
     hiddenFacets: settings?.hiddenFacets ?? [],
+    restoreLastCatalogFilters: settings?.restoreLastCatalogFilters ?? true,
     language: settings?.language ?? null,
     tableColumns: settings?.tableColumns ?? [],
     catalogViews: settings?.catalogViews ?? [],
@@ -96,6 +86,19 @@ export function isSignedOutLoginSurface(): boolean {
   return window.location.pathname.startsWith(loginPath);
 }
 
+/**
+ * The settings shown until the profile loads: the defaults, in the
+ * appearance of the last profile loaded in this browser. The signed-out
+ * login page has no profile, so it keeps the defaults.
+ */
+function fallbackUiSettings(): UiSettings {
+  if (typeof window === "undefined" || isSignedOutLoginSurface()) {
+    return DEFAULT_UI_SETTINGS;
+  }
+  const hint = readAppearanceHint();
+  return hint ? { ...DEFAULT_UI_SETTINGS, ...hint } : DEFAULT_UI_SETTINGS;
+}
+
 function uiSettingsErrorMessage(error: unknown): string {
   return userFacingGraphQlErrorMessage(error, "Failed to load UI settings");
 }
@@ -113,6 +116,7 @@ export function uiSettingsInputFromSettings(
     ...(language === undefined ? {} : { language }),
     theme: toUiThemeValue(fromUiThemeValue(settings.theme)),
     palette: settings.palette,
+    style: settings.style,
     dateTimeFormat: settings.dateTimeFormat,
     highlightColor: settings.highlightColor,
     secondaryColor: settings.secondaryColor,
@@ -133,7 +137,7 @@ export function UiSettingsProvider({
   const client = useClient();
   const { resolvedTheme, theme, setTheme } = useTheme();
   const [storedSettings, setUiSettingsState] =
-    React.useState<UiSettings>(DEFAULT_UI_SETTINGS);
+    React.useState<UiSettings>(fallbackUiSettings);
   const [appearancePreview, setAppearancePreview] =
     React.useState<AppearanceChange | null>(null);
   const appearancePendingRef = React.useRef(false);
@@ -143,7 +147,7 @@ export function UiSettingsProvider({
   );
   // The settings as last set, ahead of the render that shows them, so a
   // queued save builds its input from every change made before it ran.
-  const latestUiSettingsRef = React.useRef<UiSettings>(DEFAULT_UI_SETTINGS);
+  const latestUiSettingsRef = React.useRef<UiSettings>(storedSettings);
   const setUiSettings = React.useCallback((settings: UiSettings) => {
     latestUiSettingsRef.current = settings;
     setUiSettingsState(settings);
@@ -164,7 +168,7 @@ export function UiSettingsProvider({
 
       if (options?.resetToFallback) {
         sessionSequenceRef.current += 1;
-        setUiSettings(DEFAULT_UI_SETTINGS);
+        setUiSettings(fallbackUiSettings());
         setAppearancePreview(null);
         appearancePendingRef.current = false;
       }
@@ -195,7 +199,7 @@ export function UiSettingsProvider({
         setUiSettingsLoaded(true);
       } catch (error) {
         if (requestSequenceRef.current !== requestId) return;
-        setUiSettings(DEFAULT_UI_SETTINGS);
+        setUiSettings(fallbackUiSettings());
         setUiSettingsLoaded(false);
         setUiSettingsLoadError(uiSettingsErrorMessage(error));
       } finally {
@@ -310,13 +314,22 @@ export function UiSettingsProvider({
     };
   }, [loadUiSettings]);
 
+  // Saved appearance changes reach storedSettings too, so the hint follows
+  // them; previews never do.
+  React.useEffect(() => {
+    if (uiSettingsLoaded) {
+      writeAppearanceHint(appearanceHintFromSettings(storedSettings));
+    }
+  }, [uiSettingsLoaded, storedSettings]);
+
   const activeTheme = effectiveTheme(uiSettings);
   React.useLayoutEffect(() => {
     document.documentElement.dataset.palette = normalizePalette(
       uiSettings.palette,
     );
+    document.documentElement.dataset.style = normalizeStyle(uiSettings.style);
     if (theme !== activeTheme) setTheme(activeTheme);
-  }, [uiSettings.palette, activeTheme, theme, setTheme]);
+  }, [uiSettings.palette, uiSettings.style, activeTheme, theme, setTheme]);
 
   // Apply the user's highlight color to the accent CSS variables on bootstrap,
   // whenever it changes (live), and when the active theme flips (so on-accent
@@ -349,6 +362,7 @@ export function UiSettingsProvider({
         setUiSettings({
           ...settings,
           palette: latest.palette,
+          style: latest.style,
           theme: latest.theme,
           highlightColor: latest.highlightColor,
         });

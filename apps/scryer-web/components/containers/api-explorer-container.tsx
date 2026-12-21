@@ -10,6 +10,9 @@ import { useTheme } from "next-themes";
 import { useTranslate } from "@/lib/context/translate-context";
 import { useRefreshInstanceFeatures } from "@/lib/context/instance-features-context";
 import { SingleSelectField } from "@/components/ui/select";
+import { PageHeader } from "@/components/common/page-header";
+import { cn } from "@/lib/utils";
+import { PANEL_CLASS } from "@/lib/utils/panel-styles";
 import { ViewLoadingFallback } from "@/components/common/view-loading-fallback";
 import { getAuthToken } from "@/lib/hooks/use-auth";
 import { getAuthlessWebClientProof } from "@/lib/authless-web-client";
@@ -84,40 +87,43 @@ export default function ApiExplorerContainer() {
   const [mode, setMode] = useState<ApiExplorerMode>("api-key");
   return (
     <section
-      className="scryer-api-explorer flex h-[calc(100dvh-5rem)] min-h-[32rem] flex-col gap-4 p-4 sm:p-6"
+      className="scryer-api-explorer flex h-[calc(100dvh-5rem)] min-h-[32rem] flex-col px-4 py-5 sm:px-6 md:px-[30px] md:py-[26px]"
       aria-label={t("uiAttr.API_explorer")}
     >
-      <div className="flex flex-wrap items-center gap-x-6 gap-y-4 rounded-xl border border-border bg-card px-5 py-4">
-        <div className="flex items-center gap-3">
-          <span className="flex size-10 items-center justify-center rounded-xl border border-primary/25 bg-primary/10 text-primary">
-            <SquareTerminal className="size-5" aria-hidden="true" />
-          </span>
-          <h1 className="text-xl font-semibold tracking-tight">API</h1>
-        </div>
-        <SingleSelectField
-          label={t("apiExplorer.accessMode")}
-          value={mode}
-          onValueChange={(value) => {
-            if (value === "api-key" || value === "oauth") setMode(value);
-          }}
-          options={[
-            { value: "api-key", label: t("apiExplorer.apiKey") },
-            { value: "oauth", label: t("apiExplorer.oauth") },
-          ]}
-          triggerClassName="w-48"
-        />
-        <div className="min-w-0 flex-1 space-y-1 text-sm text-muted-foreground">
-          <p>
+      <PageHeader
+        trail={[t("nav.group.system")]}
+        icon={SquareTerminal}
+        title={t("uiAttr.API_explorer")}
+        description={
+          <>
             {t(
               mode === "api-key"
                 ? "apiExplorer.apiKeyHelp"
                 : "apiExplorer.oauthHelp",
-            )}
-          </p>
-          <p className="text-xs">{t("apiExplorer.sessionHelp")}</p>
-        </div>
-      </div>
-      <div className="min-h-0 flex-1 overflow-hidden rounded-xl border border-border bg-card shadow-sm">
+            )}{" "}
+            {t("apiExplorer.sessionHelp")}
+          </>
+        }
+        actions={
+          <SingleSelectField
+            id="api-explorer-access-mode"
+            label={t("apiExplorer.accessMode")}
+            value={mode}
+            onValueChange={(value) => {
+              if (value === "api-key" || value === "oauth") setMode(value);
+            }}
+            options={[
+              { value: "api-key", label: t("apiExplorer.apiKey") },
+              { value: "oauth", label: t("apiExplorer.oauth") },
+            ]}
+            className="flex-row items-center gap-2.5"
+            labelClassName="whitespace-nowrap text-[var(--scry-muted)]"
+            triggerClassName="w-44"
+          />
+        }
+        className="mb-5"
+      />
+      <div className={cn(PANEL_CLASS, "min-h-0 flex-1")}>
         {/* Replace the transport on mode changes without remounting unsaved editor tabs. */}
         <Editor mode={mode} />
       </div>

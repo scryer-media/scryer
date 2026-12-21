@@ -171,8 +171,7 @@ impl RenameOverlapContext {
             .lock()
             .await
             .as_ref()
-            .map(|facts| facts.counts)
-            .unwrap_or_default()
+            .map_or_default(|facts| facts.counts)
     }
 }
 

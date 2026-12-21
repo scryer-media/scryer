@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { useNavigate } from "react-router";
 import { useClient } from "urql";
 
 import { showCatalogAddToast } from "@/components/root/catalog-add-toast";
@@ -8,6 +9,7 @@ import { viewFromFacet } from "@/lib/facets/helpers";
 import { titleAutocompleteSelectionQuery } from "@/lib/graphql/queries";
 import { useActivityEventStream } from "@/lib/hooks/use-activity-event-stream";
 import type { TitleRecord } from "@/lib/types";
+import { activityHistoryRowPath, overviewTitlePath } from "@/lib/utils/routing";
 
 const TITLE_ACTIVITY_KINDS = new Set([
   "acquisition_candidate_accepted",
@@ -28,6 +30,7 @@ export function GrabbedReleaseToastListener({
   onOpenOverview,
 }: GrabbedReleaseToastListenerProps) {
   const client = useClient();
+  const navigate = useNavigate();
   const t = useTranslate();
   const mountedAtRef = useRef<number | null>(null);
   const shownEventIdsRef = useRef(new Set<string>());
@@ -71,15 +74,19 @@ export function GrabbedReleaseToastListener({
             activity.episodeIds?.length === 1
               ? activity.episodeIds[0]
               : undefined;
+          const isGrab = activity.kind === "acquisition_candidate_accepted";
+          // The release name replaces the message, which only repeats it
+          // beside the title already shown above.
+          const releaseName = isGrab ? activity.releaseName : null;
           showCatalogAddToast({
             titleName: title.name,
             year: title.year,
             posterUrl: title.posterUrl,
-            headline:
-              activity.kind === "acquisition_candidate_accepted"
-                ? t("toast.releaseGrabbed")
-                : t("toast.titleImported"),
-            note: activity.message,
+            headline: isGrab
+              ? t("toast.releaseGrabbed")
+              : t("toast.titleImported"),
+            releaseName,
+            note: releaseName ? null : activity.message,
             posterEmptyLabel: t("label.noArt"),
             viewLabel: t("toast.viewInCatalog"),
             dismissLabel: t("label.dismiss"),
@@ -95,6 +102,23 @@ export function GrabbedReleaseToastListener({
                     },
                     episodeId,
                   )
+              : undefined,
+            titlePath: overviewTitlePath(
+              viewFromFacet(title.facet),
+              {
+                id: title.id,
+                slug: title.slug,
+                librarySlug: title.librarySlug,
+              },
+              episodeId,
+            ),
+            activityPath: isGrab
+              ? activityHistoryRowPath(title.id, activity.id)
+              : null,
+            viewActivityLabel: t("toast.viewInActivity"),
+            onViewActivity: isGrab
+              ? () =>
+                  void navigate(activityHistoryRowPath(title.id, activity.id))
               : undefined,
           });
         });

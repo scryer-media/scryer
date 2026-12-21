@@ -21,7 +21,7 @@ pub(crate) fn category_contains(allowed: &str, candidate: &str) -> bool {
         (Ok(allowed), Ok(candidate)) => {
             allowed == candidate
                 || ((1000..10000).contains(&allowed)
-                    && allowed % 1000 == 0
+                    && allowed.is_multiple_of(1000)
                     && candidate / 1000 == allowed / 1000)
         }
         _ => allowed == candidate,
@@ -30,7 +30,7 @@ pub(crate) fn category_contains(allowed: &str, candidate: &str) -> bool {
 
 impl RawSearchResultScope {
     pub(super) fn heap_bytes(&self) -> usize {
-        self.categories.as_ref().map_or(0, |values| {
+        self.categories.as_ref().map_or_default(|values| {
             values.capacity() * std::mem::size_of::<String>()
                 + values.iter().map(String::capacity).sum::<usize>()
         })

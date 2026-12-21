@@ -311,8 +311,7 @@ pub(crate) fn anime_movie_after_season(
             .iter()
             .filter(|(_, last)| last.as_str() <= release_date)
             .max_by_key(|(season, _)| *season)
-            .map(|(season, _)| *season)
-            .unwrap_or(0);
+            .map_or_default(|(season, _)| *season);
     }
 
     if let Some(year) = movie.year {
@@ -324,8 +323,7 @@ pub(crate) fn anime_movie_after_season(
                     .is_some_and(|aired_year| aired_year <= year)
             })
             .max_by_key(|(season, _)| *season)
-            .map(|(season, _)| *season)
-            .unwrap_or(0);
+            .map_or_default(|(season, _)| *season);
     }
 
     0

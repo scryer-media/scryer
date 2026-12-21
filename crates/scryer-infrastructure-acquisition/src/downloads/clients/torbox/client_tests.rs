@@ -1155,6 +1155,13 @@ async fn each_job_reports_whether_it_can_be_paused_and_resumed_as_it_stands() {
     runtime.poll_once().await.unwrap();
     let done = wait_for_engine_job(&runtime, &finished.id, |job| job.state.is_terminal()).await;
     assert_eq!(done.state, HttpJobState::Completed, "{:?}", done.error);
+    assert!(!record_of(&runtime, &finished.id).await.fetch_completed);
+    let refusal = client.pause_queue_item(&finished.id).await.unwrap_err();
+    assert_eq!(
+        refusal.validation_reason(),
+        Some(torbox_refusal::ACTION_UNSUPPORTED),
+        "the engine's refusal to pause a completed fetch is TorBox's"
+    );
     let queue = client.list_queue().await.unwrap();
     let history = client.list_history().await.unwrap();
     let capability = |id: &str| {
@@ -1177,6 +1184,13 @@ async fn each_job_reports_whether_it_can_be_paused_and_resumed_as_it_stands() {
         "a finished fetch has nothing left to pause or resume"
     );
     let refusal = client.pause_queue_item(&torrent.id).await.unwrap_err();
+    assert_eq!(
+        refusal.validation_reason(),
+        Some(torbox_refusal::ACTION_UNSUPPORTED)
+    );
+    // A finished torrent TorBox seeds cannot be stopped by pausing the
+    // finished fetch; the refusal says so instead of an engine error.
+    let refusal = client.pause_queue_item(&finished.id).await.unwrap_err();
     assert_eq!(
         refusal.validation_reason(),
         Some(torbox_refusal::ACTION_UNSUPPORTED)
@@ -2213,8 +2227,60 @@ async fn private_torrent_without_seed_goal_holds_after_a_restart() {
     );
     assert_eq!(seeding.seed_goal_ratio, None);
     assert_eq!(seeding.seed_goal_seconds, None);
+    assert!(!seeding.torrent_gone);
+}
+
+#[tokio::test]
+async fn private_torrent_without_seed_goal_is_watched_until_torbox_drops_it() {
+    let fixture = Fixture::new().await;
+    fixture.mount_torrent_create(101).await;
+    let mut private = item(101, "uploading", true, season_files());
+    private["private"] = json!(true);
+    fixture.mount_list("torrents", vec![private.clone()]).await;
+    fixture.mount_links("torrents").await;
+    let first = fixture.runtime();
+    let job_id =
+        run_torrent_to_completion(&fixture, &first, &magnet_request("Synthetic.Show.S01.WEB"))
+            .await;
+    assert_eq!(record_of(&first, &job_id).await.private, Some(true));
+
+    // After a restart the held torrent is still read while TorBox holds it.
+    fixture.server.reset().await;
+    fixture.mount_list("torrents", vec![private]).await;
+    let second = fixture.restarted(first);
     second.poll_once().await.unwrap();
-    assert!(fixture.server.received_requests().await.unwrap().is_empty());
+    second.poll_once().await.unwrap();
+    assert_eq!(
+        fixture.requests_to("/v1/api/torrents/mylist").await.len(),
+        2,
+        "read on every poll while held"
+    );
+    let client = TorboxDownloadClient::with_runtime(Arc::clone(&second));
+    let seeding = client.list_history().await.unwrap()[0]
+        .seeding
+        .clone()
+        .unwrap();
+    assert_eq!(seeding.is_private, Some(true));
+    assert!(!seeding.torrent_gone, "TorBox still holds the item");
+
+    // TorBox drops the item: the hold can end.
+    fixture.server.reset().await;
+    fixture.mount_list("torrents", vec![]).await;
+    second.poll_once().await.unwrap();
+    let seeding = client.list_history().await.unwrap()[0]
+        .seeding
+        .clone()
+        .unwrap();
+    assert_eq!(seeding.is_private, Some(true));
+    assert!(seeding.torrent_gone, "TorBox confirmed the item is gone");
+
+    // Gone is final: nothing more is read.
+    let reads = fixture.requests_to("/v1/api/torrents/mylist").await.len();
+    second.poll_once().await.unwrap();
+    assert_eq!(
+        fixture.requests_to("/v1/api/torrents/mylist").await.len(),
+        reads
+    );
 }
 
 #[tokio::test]
@@ -3495,7 +3561,8 @@ async fn a_torrent_refused_after_torbox_finished_follows_the_privacy_rule() {
         "TorBox may be seeding a private torrent"
     );
 
-    // The poller reads it once for its privacy, then leaves it alone.
+    // The poller reads its privacy, then keeps reading the private torrent
+    // the seeding gate holds while TorBox holds it.
     fixture.server.reset().await;
     let mut private = silent;
     private["private"] = json!(true);
@@ -3504,7 +3571,7 @@ async fn a_torrent_refused_after_torbox_finished_follows_the_privacy_rule() {
     runtime.poll_once().await.unwrap();
     assert_eq!(
         fixture.requests_to("/v1/api/torrents/mylist").await.len(),
-        1
+        2
     );
     assert_eq!(record_of(&runtime, &grab.job_id).await.private, Some(true));
     let seeding = seeding_of(&runtime, &grab.job_id).await;

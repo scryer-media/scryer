@@ -17,8 +17,8 @@ use crate::{
 
 pub(crate) const LIBRARY_SCAN_SKIPPED_UNUSABLE_TITLE_EVIDENCE: &str =
     "skipped_unusable_title_evidence";
-/// The scanned folder is an organizing folder, a mixed layout, or a link; it
-/// cannot be bound to a title as-is.
+/// The scanned folder is an organizing folder, a mixed layout, or lies inside
+/// a linked folder; it cannot be bound to a title as-is.
 pub(crate) const LIBRARY_SCAN_INVALID_TITLE_BOUNDARY: &str = "library_scan_invalid_title_boundary";
 pub(crate) const LIBRARY_SCAN_SKIPPED_FILE_METADATA_UNREADABLE: &str =
     "skipped_file_metadata_unreadable";
@@ -113,6 +113,7 @@ fn build_library_scan_unmatched_item(
         error_message: args.error_message,
         search_attempts: args.search_attempts,
         size_bytes: args.size_bytes,
+        linked_target: None,
         created_at: timestamp.clone(),
         updated_at: timestamp,
     }
@@ -392,6 +393,7 @@ fn unmatched_item_write_changes_row(
         || stored.error_message != item.error_message
         || stored.search_attempts != item.search_attempts
         || stored.status != *status
+        || stored.linked_target != item.linked_target
         || item
             .size_bytes
             .is_some_and(|size| stored.size_bytes != Some(size))

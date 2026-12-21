@@ -183,7 +183,7 @@ impl ListAccountRuntime {
         if backoffs.len() >= MAX_REFRESH_BACKOFFS && !backoffs.contains_key(id) {
             backoffs.retain(|_, backoff| backoff.next_attempt_at > now);
         }
-        let failures = backoffs.get(id).map_or(0, |backoff| backoff.failures);
+        let failures = backoffs.get(id).map_or_default(|backoff| backoff.failures);
         let backoff = RefreshBackoff {
             failures,
             next_attempt_at: now + Duration::seconds(LOCAL_FAILURE_PAUSE_SECONDS),

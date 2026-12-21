@@ -18,6 +18,7 @@ import {
   type NetworkReach,
 } from "@/lib/utils/network-bind";
 import type { ConfigValueSource, ServiceSettings } from "@/lib/types/settings";
+import { PANEL_INSET_CLASS } from "@/lib/utils/panel-styles";
 
 const SOURCE_KEYS: Record<ConfigValueSource, string> = {
   ENVIRONMENT: "settings.publicUrlSourceEnvironment",
@@ -124,7 +125,7 @@ export function NetworkBindPanel({ onSaved }: { onSaved?: () => void }) {
 
   return (
     <section
-      className="space-y-4 rounded-[12px] border border-[var(--scry-line2)] bg-[var(--scry-card2)] p-4"
+      className={`${PANEL_INSET_CLASS} space-y-4 p-4`}
       aria-busy={busy || restarting}
     >
       <div className="-mx-4 -mt-4 mb-4 flex flex-wrap items-center gap-2 border-b border-[var(--scry-line2)] px-4 py-3">
@@ -225,7 +226,7 @@ export function NetworkBindPanel({ onSaved }: { onSaved?: () => void }) {
                 setReach("custom");
                 setSaved(false);
               }}
-              className="w-full rounded-md border border-[var(--scry-border)] bg-[var(--scry-bg)] p-3 font-mono text-sm disabled:opacity-50"
+              className="w-full rounded-md border border-[var(--scry-border)] bg-well p-3 font-mono text-sm disabled:opacity-50"
             />
             <p className="text-[var(--scry-muted)]">
               {t("settings.networkCustomHelp")}

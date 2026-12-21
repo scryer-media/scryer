@@ -1,0 +1,8 @@
+# Libraries with their ids and facets, to choose a rule's scope. Read-only. Variables: none.
+query RuleLibraries {
+  libraries {
+    id
+    name
+    facet
+  }
+}

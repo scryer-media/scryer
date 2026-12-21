@@ -10,11 +10,13 @@ import {
   Zap,
 } from "lucide-react";
 
+import { QualityProfileSearchMenu } from "@/components/common/quality-profile-search-menu";
 import {
   TitleWorkspaceActionButton,
   TitleWorkspaceActionGrid,
 } from "@/components/views/media-content/title-workspace-primitives";
 import { useTranslate } from "@/lib/context/translate-context";
+import type { TitleQualityProfile } from "@/lib/types/title-quality-profiles";
 
 export const TITLE_OVERVIEW_CONTROL_PANEL_ID = "title-overview-control-panel";
 export const TITLE_OVERVIEW_SEARCH_MONITORED_ID =
@@ -43,12 +45,14 @@ export function TitleOverviewActions({
   searchButtonId = TITLE_OVERVIEW_SEARCH_MONITORED_ID,
   searchLoading,
   onSearch,
+  qualityProfiles,
   searchNotice,
   interactiveSearch,
   refreshLoading,
   onRefresh,
   onHistory,
   settingsPanel,
+  openSettingsRequest = null,
   deleteLoading,
   onDelete,
   busy = false,
@@ -58,7 +62,10 @@ export function TitleOverviewActions({
   onToggleMonitoring?: () => void;
   searchButtonId?: string;
   searchLoading: boolean;
-  onSearch: () => void;
+  /** `undefined` searches for the main quality profile. */
+  onSearch: (qualityProfileKey: string | undefined) => void;
+  /** The title's quality profiles; more than one lets Search pick which. */
+  qualityProfiles?: readonly TitleQualityProfile[] | null;
   /** Shown below the actions, e.g. when searching needs a download client. */
   searchNotice?: React.ReactNode;
   interactiveSearch?: TitleOverviewInteractiveSearchAction;
@@ -66,6 +73,11 @@ export function TitleOverviewActions({
   onRefresh: () => void;
   onHistory: () => void;
   settingsPanel?: React.ReactNode;
+  /**
+   * Opens the settings panel each time it changes to a new number, for
+   * controls elsewhere on the overview that lead into it.
+   */
+  openSettingsRequest?: number | null;
   deleteLoading: boolean;
   onDelete?: () => void;
   /** Another action on this title is running; hold the rest until it ends. */
@@ -73,6 +85,11 @@ export function TitleOverviewActions({
 }) {
   const t = useTranslate();
   const [settingsOpen, setSettingsOpen] = React.useState(false);
+  React.useEffect(() => {
+    if (openSettingsRequest !== null) {
+      setSettingsOpen(true);
+    }
+  }, [openSettingsRequest]);
   const interactiveOpen = interactiveSearch?.open === true;
 
   return (
@@ -93,14 +110,24 @@ export function TitleOverviewActions({
           disabled={busy || !onToggleMonitoring}
           onClick={() => onToggleMonitoring?.()}
         />
-        <TitleWorkspaceActionButton
+        <QualityProfileSearchMenu
           id={searchButtonId}
-          icon={Zap}
-          label={t("label.search")}
-          loading={searchLoading}
-          disabled={busy}
-          onClick={onSearch}
-        />
+          qualityProfiles={qualityProfiles}
+          onSearch={onSearch}
+        >
+          {(trigger) => (
+            <TitleWorkspaceActionButton
+              id={searchButtonId}
+              icon={Zap}
+              label={t("label.search")}
+              loading={searchLoading}
+              disabled={busy}
+              expanded={trigger.expanded}
+              controlsId={trigger.controlsId}
+              onClick={trigger.onClick}
+            />
+          )}
+        </QualityProfileSearchMenu>
         {interactiveSearch ? (
           <TitleWorkspaceActionButton
             id="title-overview-interactive-search"

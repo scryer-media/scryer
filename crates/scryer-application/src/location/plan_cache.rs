@@ -14,7 +14,7 @@ use std::time::Duration;
 use tokio::time::Instant;
 
 /// How long a previewed plan stays reusable.
-pub const LOCATION_PLAN_CACHE_TTL: Duration = Duration::from_secs(10 * 60);
+pub const LOCATION_PLAN_CACHE_TTL: Duration = Duration::from_mins(10);
 
 /// How many previewed plans are held at once, across actors. A plan for a
 /// large selection carries every file it moves, so this stays small.

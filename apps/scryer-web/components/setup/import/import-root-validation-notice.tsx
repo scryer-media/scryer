@@ -26,7 +26,7 @@ export function ImportRootValidationNotice({
         data-slot="mapped-root-validation-loading"
         role="status"
         aria-live="polite"
-        className="mt-3.5 flex items-center gap-2.5 rounded-[11px] border border-[var(--scry-border2)] bg-[rgba(10,17,32,0.5)] px-3.5 py-3 text-[12.5px] text-[var(--scry-muted2)]"
+        className="mt-3.5 flex items-center gap-2.5 rounded-[11px] border border-[var(--scry-border2)] bg-well px-3.5 py-3 text-[12.5px] text-[var(--scry-muted2)]"
       >
         <LoadingMark className="size-[16px]" />
         {t("setup.mappedPathValidationChecking")}
@@ -64,7 +64,7 @@ export function ImportRootValidationNotice({
                 name: root.name,
                 path: root.path,
               })}
-              className="inline-flex h-8 min-w-0 max-w-full cursor-pointer items-center gap-2 rounded-lg border border-[var(--scry-warning-border)] bg-[var(--scry-bg)] px-2.5 text-xs text-[var(--scry-warning-text)]"
+              className="inline-flex h-8 min-w-0 max-w-full cursor-pointer items-center gap-2 rounded-lg border border-[var(--scry-warning-border)] bg-well px-2.5 text-xs text-[var(--scry-warning-text)]"
             >
               <strong className="shrink-0">{root.name}</strong>
               <span

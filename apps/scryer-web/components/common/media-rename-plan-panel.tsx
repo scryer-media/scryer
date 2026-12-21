@@ -51,6 +51,20 @@ export function renamePlanHasWork(plan: {
   return plan.renamable > 0 || (plan.folderRepairs ?? 0) > 0;
 }
 
+/** Rename plan item reasons that are not GraphQL error reasons. */
+const RENAME_PLAN_REASON_KEYS: Readonly<Record<string, string>> = {
+  quality_profile_names_unavailable:
+    "rename.blocked.qualityProfileNamesUnavailable",
+};
+
+/** The copy for a blocked item's reason, or undefined for a code without one. */
+function renamePlanReasonKey(
+  reasonCode: string | null | undefined,
+): string | undefined {
+  if (!reasonCode) return undefined;
+  return RENAME_PLAN_REASON_KEYS[reasonCode] ?? ERROR_REASON_KEYS[reasonCode];
+}
+
 /** What a rename would change: the summary and each file's old and new path. */
 export function MediaRenamePlanDetails({
   plan,
@@ -134,16 +148,20 @@ export function MediaRenamePlanDetails({
                 </div>
                 {/* A blocked item names why, from its reason code; unknown
                   codes stay silent rather than showing server text. */}
-                {item.writeAction === "error" &&
-                item.reasonCode &&
-                ERROR_REASON_KEYS[item.reasonCode] ? (
-                  <p
-                    data-ui="media-rename-plan-blocked-reason"
-                    className="mt-1 text-xs text-[var(--scry-warning-text)]"
-                  >
-                    {t(ERROR_REASON_KEYS[item.reasonCode])}
-                  </p>
-                ) : null}
+                {(() => {
+                  const blockedReasonKey =
+                    item.writeAction === "error"
+                      ? renamePlanReasonKey(item.reasonCode)
+                      : undefined;
+                  return blockedReasonKey ? (
+                    <p
+                      data-ui="media-rename-plan-blocked-reason"
+                      className="mt-1 text-xs text-[var(--scry-warning-text)]"
+                    >
+                      {t(blockedReasonKey)}
+                    </p>
+                  ) : null;
+                })()}
               </li>
             ))}
           </ul>

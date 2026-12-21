@@ -2255,8 +2255,10 @@ pub fn weaver_item_to_queue_item(job: &WeaverQueueItem) -> DownloadQueueItem {
         tracked_status: None,
         tracked_status_messages: Vec::new(),
         tracked_match_type: None,
+        tracked_import_retry_at: None,
         seeding: weaver_seeding_snapshot(job),
         client_job_protocol: weaver_client_job_protocol(job),
+        attention_declared_extent: None,
     }
 }
 
@@ -2420,12 +2422,19 @@ fn weaver_client_request_id(
         })
 }
 
-/// The torrent's own seeding terms. Each goal is Scryer's resolved goal, or,
-/// when Scryer has none on that axis, the tracker's declared minimum; an axis
-/// with neither is left out, so it inherits Weaver's category and global
-/// terms. Meeting the goals stops the torrent: Scryer's seeding gate, not
-/// Weaver, decides when it is removed.
-fn weaver_seeding_policy_input(request: &DownloadClientAddRequest) -> Value {
+/// The torrent's own seeding terms, or `None` when Scryer resolved no goal
+/// for the grab. With none, nothing is set on the torrent, so Weaver's tracker
+/// rule, category and global terms hold it, goals and action alike: terms set
+/// on the torrent would win over all of them.
+///
+/// With a goal, each axis is Scryer's resolved goal, or, when Scryer has none
+/// on that axis, the tracker's declared minimum; an axis with neither is left
+/// out and inherits. Meeting the goals stops the torrent: Scryer's seeding
+/// gate, not Weaver, decides when it is removed.
+fn weaver_seeding_policy_input(request: &DownloadClientAddRequest) -> Option<Value> {
+    if request.seed_goal_ratio.is_none() && request.seed_goal_seconds.is_none() {
+        return None;
+    }
     let season_pack = request.season_pack.unwrap_or(false);
     let tracker_min_ratio = if season_pack {
         request
@@ -2463,7 +2472,7 @@ fn weaver_seeding_policy_input(request: &DownloadClientAddRequest) -> Value {
         );
     }
     policy.insert("action".into(), json!({"state": "SET", "value": "STOP"}));
-    Value::Object(policy)
+    Some(Value::Object(policy))
 }
 
 fn compat_job_to_queue_item(job: PublishedWeaverJob) -> WeaverQueueItem {
@@ -5993,6 +6002,27 @@ mod tests {
         );
     }
 
+    // With no Scryer goal the torrent gets no terms of its own, a tracker
+    // minimum included, so Weaver's rule, category and global terms hold it.
+    #[tokio::test]
+    async fn magnet_submit_without_a_scryer_goal_sets_no_terms_on_the_torrent() {
+        let server = MockServer::start().await;
+        mount_torrent_support(&server, true).await;
+        mount_submit_torrent(&server, "ACCEPTED", 1).await;
+        let client = WeaverDownloadClient::new(server.uri(), None);
+        let mut request = magnet_request();
+        request.tracker_min_seed_ratio = Some(1.0);
+        request.tracker_min_seed_time_minutes = Some(600);
+
+        client
+            .submit_download(&request)
+            .await
+            .expect("an accepted magnet");
+
+        let body = submit_torrent_body(&request_bodies(&server).await);
+        assert_eq!(body["variables"]["input"]["seeding"], json!(null));
+    }
+
     #[tokio::test]
     async fn torrent_file_submit_uploads_the_metainfo_as_multipart() {
         let server = MockServer::start().await;
@@ -6075,10 +6105,21 @@ mod tests {
     }
 
     #[test]
-    fn seeding_policy_leaves_missing_goals_to_inherit_and_always_stops() {
+    fn seeding_policy_is_sent_only_with_a_scryer_goal_and_then_stops() {
+        // No Scryer goal: nothing is set on the torrent, so Weaver's own
+        // terms and action hold it, a tracker minimum or not.
         assert_eq!(
             super::weaver_seeding_policy_input(&request_with_goals(None, None, None, None)),
-            json!({ "action": { "state": "SET", "value": "STOP" } })
+            None
+        );
+        assert_eq!(
+            super::weaver_seeding_policy_input(&request_with_goals(
+                None,
+                None,
+                Some(1.0),
+                Some(600)
+            )),
+            None
         );
         // Scryer's goal wins over the tracker minimum on each axis.
         assert_eq!(
@@ -6088,39 +6129,40 @@ mod tests {
                 Some(1.0),
                 Some(600)
             )),
-            json!({
+            Some(json!({
                 "ratioGoal": { "state": "SET", "value": 2.0 },
                 "seedTimeGoalMinutes": { "state": "SET", "value": 1 },
                 "action": { "state": "SET", "value": "STOP" }
-            })
+            }))
         );
-        // With no goal, the tracker minimum is the term.
+        // A goal on one axis takes the tracker minimum on the other.
         assert_eq!(
             super::weaver_seeding_policy_input(&request_with_goals(
-                None,
+                Some(2.0),
                 None,
                 Some(1.0),
                 Some(600)
             )),
-            json!({
-                "ratioGoal": { "state": "SET", "value": 1.0 },
+            Some(json!({
+                "ratioGoal": { "state": "SET", "value": 2.0 },
                 "seedTimeGoalMinutes": { "state": "SET", "value": 600 },
                 "action": { "state": "SET", "value": "STOP" }
-            })
+            }))
         );
         // Seconds round up to whole minutes, so a goal is never cut short.
         let policy =
-            super::weaver_seeding_policy_input(&request_with_goals(None, Some(61), None, None));
+            super::weaver_seeding_policy_input(&request_with_goals(None, Some(61), None, None))
+                .expect("policy");
         assert_eq!(policy["seedTimeGoalMinutes"]["value"], json!(2));
         assert!(policy.get("ratioGoal").is_none());
         // The season-pack minimum applies to a season pack.
-        let mut season_pack = request_with_goals(None, None, Some(1.0), Some(600));
+        let mut season_pack = request_with_goals(None, Some(60), Some(1.0), Some(600));
         season_pack.season_pack = Some(true);
         season_pack.season_pack_seed_ratio = Some(3.0);
         season_pack.season_pack_seed_time_minutes = Some(1440);
-        let policy = super::weaver_seeding_policy_input(&season_pack);
+        let policy = super::weaver_seeding_policy_input(&season_pack).expect("policy");
         assert_eq!(policy["ratioGoal"]["value"], json!(3.0));
-        assert_eq!(policy["seedTimeGoalMinutes"]["value"], json!(1440));
+        assert_eq!(policy["seedTimeGoalMinutes"]["value"], json!(1));
     }
 
     fn torrent_job(

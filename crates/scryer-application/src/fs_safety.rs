@@ -124,6 +124,7 @@ pub(crate) async fn promote_recovery_staged_file(staged: &Path, dest: &Path) -> 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::assert_matches;
 
     #[test]
     fn root_availability_requires_content_for_user_disk_delete_policy() {
@@ -132,13 +133,11 @@ mod tests {
         let roots = vec![tempdir.path().to_path_buf()];
 
         let empty_result = resolve_available_root_for_path(&target, &roots);
-        assert!(
-            matches!(
-                empty_result,
-                Err(AppError::Validation(_)
-                    | AppError::ValidationRefused { .. }
-                    | AppError::ValidationRefusedWithCount { .. })
-            ),
+        assert_matches!(
+            empty_result,
+            Err(AppError::Validation(_)
+                | AppError::ValidationRefused { .. }
+                | AppError::ValidationRefusedWithCount { .. }),
             "empty roots should fail closed for destructive user disk deletes"
         );
 
@@ -154,13 +153,11 @@ mod tests {
         let roots = vec![tempdir.path().to_path_buf()];
 
         let result = resolve_available_root_for_path(&target, &roots);
-        assert!(
-            matches!(
-                result,
-                Err(AppError::Validation(_)
-                    | AppError::ValidationRefused { .. }
-                    | AppError::ValidationRefusedWithCount { .. })
-            ),
+        assert_matches!(
+            result,
+            Err(AppError::Validation(_)
+                | AppError::ValidationRefused { .. }
+                | AppError::ValidationRefusedWithCount { .. }),
             "DB-only housekeeping must also fail closed for empty roots"
         );
     }

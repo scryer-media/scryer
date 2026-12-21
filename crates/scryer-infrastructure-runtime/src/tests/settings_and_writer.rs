@@ -1,4 +1,5 @@
 use super::*;
+use std::assert_matches;
 
 #[tokio::test]
 async fn plugin_settings_encrypt_reject_stale_saves_and_reinstall_empty() {
@@ -602,19 +603,19 @@ async fn serialized_writer_handles_notification_channel_and_subscription_round_t
     NotificationSubscriptionRepository::delete_subscription(&store, &later_subscription.id)
         .await
         .expect("second subscription should delete");
-    assert!(matches!(
+    assert_matches!(
         NotificationSubscriptionRepository::delete_subscription(&store, &subscription.id).await,
         Err(scryer_application::AppError::NotFound(_)
             | scryer_application::AppError::NotFoundReason { .. })
-    ));
+    );
     NotificationChannelRepository::delete_channel(&store, &updated.id)
         .await
         .expect("channel should delete");
-    assert!(matches!(
+    assert_matches!(
         NotificationChannelRepository::delete_channel(&store, &updated.id).await,
         Err(scryer_application::AppError::NotFound(_)
             | scryer_application::AppError::NotFoundReason { .. })
-    ));
+    );
 
     let remaining =
         NotificationSubscriptionRepository::list_subscriptions_for_channel(&store, &updated.id)
@@ -800,6 +801,7 @@ async fn source_password_writes_are_encrypted_at_rest_sqlite() {
         release_age_unknown: false,
         release_listing_json: None,
         http_release: None,
+        profile_slot: scryer_domain::ProfileSlot::main(),
     };
     PendingReleaseRepository::insert_pending_release(&pending_store, &pending_release)
         .await

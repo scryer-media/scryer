@@ -149,10 +149,7 @@ fn audit_sanitized_value(value: &Value, path: &str) -> Result<(), String> {
 }
 
 fn is_placeholder(value: &str) -> bool {
-    let Some(inner) = value
-        .strip_prefix('<')
-        .and_then(|value| value.strip_suffix('>'))
-    else {
+    let Some(inner) = value.strip_circumfix('<', '>') else {
         return false;
     };
     let Some((field, bucket)) = inner.rsplit_once(':') else {
@@ -200,9 +197,7 @@ mod tests {
 
     #[test]
     fn content_hash_split_is_exact_and_input_order_independent() {
-        let samples = (0..10)
-            .map(|index| format!("sample-{index}").into_bytes())
-            .collect::<Vec<_>>();
+        let samples = Vec::from_fn(10, |index| format!("sample-{index}").into_bytes());
         let expected = split_sanitized_samples(samples.clone()).unwrap();
         let actual = split_sanitized_samples(samples.into_iter().rev().collect()).unwrap();
 

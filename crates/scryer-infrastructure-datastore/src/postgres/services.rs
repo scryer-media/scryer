@@ -306,6 +306,7 @@ mod tests {
                         credits: None,
                         content_ratings: None,
                         awards: None,
+                        artworks: None,
                         extra_external_ids: Vec::new(),
                         extra_tags: Vec::new(),
                         removed_tag_prefixes: Vec::new(),
@@ -578,15 +579,13 @@ mod tests {
             // $-placeholders restart at $1; a correct multi-chunk insert proves
             // per-statement renumbering lands every bind in the right slot.
             let row_count = 700usize;
-            let rows: Vec<Vec<SqlArg>> = (0..row_count)
-                .map(|index| {
+            let rows: Vec<Vec<SqlArg>> = Vec::from_fn(row_count, |index| {
                     vec![
                         SqlArg::I32(index as i32),
                         SqlArg::Text(format!("row-{index}")),
                         SqlArg::Text(format!("note-{index}")),
                     ]
-                })
-                .collect();
+                });
 
             let datastore = StoreDatastore::Postgres { pool: pool.clone() };
             let affected =
@@ -1110,6 +1109,7 @@ mod tests {
                     top_results: vec!["Test Movie (2024)".to_string()],
                 }],
                 size_bytes: Some(4_294_967_296),
+                linked_target: None,
                 created_at: now.clone(),
                 updated_at: now,
             };
@@ -1321,6 +1321,14 @@ mod tests {
         // 0360 replaces the title-only index with the title and release-name index.
         assert!(indexes.remove("idx_blocklist_title_id"));
         assert!(indexes.insert("idx_blocklist_title_release_name".to_string()));
+        // 0385 serves the compatibility API's history reads.
+        for added in [
+            "idx_download_submission_episode_links_episode_download",
+            "idx_download_submissions_episode_submitted_at",
+            "idx_download_submissions_submitted_at",
+        ] {
+            assert!(indexes.insert(added.to_string()), "{added} is new in 0385");
+        }
         // 0376 replaces the title-and-path index with one that also covers
         // the file's size and id.
         assert!(indexes.remove("idx_media_files_title_path"));

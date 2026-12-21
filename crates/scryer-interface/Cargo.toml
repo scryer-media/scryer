@@ -1,6 +1,6 @@
 [package]
 name = "scryer-interface"
-version = "0.23.3"
+version = "0.24.0"
 edition.workspace = true
 
 [dependencies]
@@ -17,6 +17,7 @@ scryer-interface-settings = { path = "../scryer-interface-settings" }
 scryer-interface-subscription = { path = "../scryer-interface-subscription" }
 scryer-interface-system = { path = "../scryer-interface-system" }
 async-graphql = { workspace = true }
+base64 = { workspace = true }
 chrono = { workspace = true }
 metrics = { workspace = true }
 serde_json = { workspace = true }
@@ -25,5 +26,5 @@ tokio-util = { workspace = true }
 tracing = { workspace = true }
 
 [dev-dependencies]
-metrics-util = { version = "0.20", default-features = false, features = ["debugging"] }
+metrics-util = { version = "0.21", default-features = false, features = ["debugging"] }
 wiremock = { workspace = true }

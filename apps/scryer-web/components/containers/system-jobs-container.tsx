@@ -172,6 +172,8 @@ export const SystemJobsContainer = memo(function SystemJobsContainer() {
     useJobRunToasts();
   const [searchParams, setSearchParams] = useSearchParams();
   const selectedJobRunId = searchParams.get("jobRun")?.trim() || null;
+  const linkedJobKey = (searchParams.get("job")?.trim() ||
+    null) as JobKey | null;
   const [jobs, setJobs] = useState<JobDefinition[]>([]);
   const [activeRunsById, setActiveRunsById] = useState<Record<string, JobRun>>(
     {},
@@ -273,8 +275,11 @@ export const SystemJobsContainer = memo(function SystemJobsContainer() {
     );
     if (run) {
       setSelectedJob(jobTargetOf(run));
+    } else if (linkedJobKey) {
+      // The run is older than the recent ones; its job's history has it.
+      setSelectedJob({ jobKey: linkedJobKey, customJobId: null });
     }
-  }, [recentRuns, selectedJobRunId]);
+  }, [linkedJobKey, recentRuns, selectedJobRunId]);
 
   useEffect(() => {
     const refreshSchedule = () => void refreshJobs();
@@ -445,6 +450,7 @@ export const SystemJobsContainer = memo(function SystemJobsContainer() {
       if (selectedJobRunId && nextKey !== selectedInstanceKey) {
         const next = new URLSearchParams(searchParams.toString());
         next.delete("jobRun");
+        next.delete("job");
         setSearchParams(next, { replace: true });
       }
       setSelectedJob(target);
@@ -538,6 +544,7 @@ export const SystemJobsContainer = memo(function SystemJobsContainer() {
           activeRuns,
           lastRunsByJob,
           selectedInstanceKey,
+          selectedJobKey,
           selectedJobRunId,
           selectedJobHistory: selectedInstanceKey
             ? (jobHistoryByKey[selectedInstanceKey] ?? [])

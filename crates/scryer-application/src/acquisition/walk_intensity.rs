@@ -152,7 +152,7 @@ mod tests {
 
     #[test]
     fn the_slice_and_the_rest_give_the_intensity_its_share() {
-        let rest = Duration::from_secs(300);
+        let rest = Duration::from_mins(5);
         for intensity in AcquisitionWalkIntensity::ALL {
             let slice = intensity.walk_slice(rest);
             let share = slice.as_secs_f64() / (slice + rest).as_secs_f64();

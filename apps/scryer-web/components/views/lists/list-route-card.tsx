@@ -197,6 +197,7 @@ export function ListRouteCard({
             label: t("search.monitorType.missingAndFutureEpisodes"),
           },
           { value: "ALL_EPISODES", label: t("search.monitorType.allEpisodes") },
+          { value: "FIRST_SEASON", label: t("search.monitorType.firstSeason") },
           { value: "PILOT", label: t("search.monitorType.pilot") },
           {
             value: "ALL_SEASON_PILOTS",

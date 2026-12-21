@@ -207,6 +207,9 @@ jobs:
           retention-days: 14
 
   winget-xtask-build:
+    environment:
+      name: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/scryer-v') && needs.release-trust.result == 'success' && 'release-build' || 'ci' }}
+      deployment: false
     name: winget-xtask-build
     runs-on: ubuntu-26.04
     timeout-minutes: 50
@@ -251,22 +254,22 @@ jobs:
       - uses: dtolnay/rust-toolchain@6c977a6ca4077a0ceb28ffbe03f59d46e9ac8772 # v1
         if: steps.scope.outputs.run == 'true'
         with:
-          toolchain: "1.99.1"
+          toolchain: "1.100.1"
 
       - name: Install sccache
         if: steps.scope.outputs.run == 'true'
         uses: mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba # v0.0.11
         with:
-          version: v0.17.0
+          version: v0.20.1
 
       - name: Configure trusted tag sccache
         if: steps.scope.outputs.run == 'true'
         uses: ./.github/actions/configure-sccache-r2
         with:
-          endpoint: ${{ secrets.SCCACHE_ENDPOINT }}
-          access-key-id: ${{ secrets.SCCACHE_S3_ACCESS_ID }}
-          secret-access-key: ${{ secrets.SCCACHE_S3_SECRET }}
-          key-prefix: scryer/trusted-release/v1/rust-1.99.1/x86_64-unknown-linux-gnu/
+          endpoint: ${{ secrets.TRUSTED_SCCACHE_ENDPOINT }}
+          access-key-id: ${{ secrets.TRUSTED_SCCACHE_S3_ACCESS_ID }}
+          secret-access-key: ${{ secrets.TRUSTED_SCCACHE_S3_SECRET }}
+          key-prefix: scryer/trusted-release/v1/rust-1.100.1/x86_64-unknown-linux-gnu/
 
       - name: Prime sccache server
         if: steps.scope.outputs.run == 'true'
@@ -349,6 +352,8 @@ jobs:
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         if: steps.scope.outputs.run == 'true'
+        with:
+          submodules: true
 
       - uses: ./.github/actions/download-builtins
         if: steps.scope.outputs.run == 'true'
@@ -358,14 +363,14 @@ jobs:
       - uses: dtolnay/rust-toolchain@6c977a6ca4077a0ceb28ffbe03f59d46e9ac8772 # v1
         if: steps.scope.outputs.run == 'true'
         with:
-          toolchain: "1.99.1"
+          toolchain: "1.100.1"
           components: clippy
 
       - name: Install sccache
         if: steps.scope.outputs.run == 'true'
         uses: mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba # v0.0.11
         with:
-          version: v0.17.0
+          version: v0.20.1
 
       - name: Configure internal PR sccache
         if: ${{ steps.scope.outputs.run == 'true' && (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) }}
@@ -375,7 +380,7 @@ jobs:
           endpoint: ${{ secrets.SCCACHE_PR_ENDPOINT }}
           access-key-id: ${{ secrets.SCCACHE_PR_S3_ACCESS_ID }}
           secret-access-key: ${{ secrets.SCCACHE_PR_S3_SECRET }}
-          key-prefix: scryer/trusted-pr/v1/rust-1.99.1/x86_64-unknown-linux-musl/
+          key-prefix: scryer/trusted-pr/v1/rust-1.100.1/x86_64-unknown-linux-musl/
 
       - name: Configure fork PR sccache
         if: ${{ steps.scope.outputs.run == 'true' && (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository) }}
@@ -459,6 +464,7 @@ jobs:
             --exclude xtask-support \
             --all-targets \
             --all-features \
+            --keep-going \
             -- -D warnings 2>&1 | tee rust-clippy.log
 
       - name: Show ending disk usage
@@ -536,6 +542,8 @@ jobs:
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         if: steps.scope.outputs.run == 'true'
+        with:
+          submodules: true
       - uses: ./.github/actions/download-builtins
         if: steps.scope.outputs.run == 'true'
         with:
@@ -543,12 +551,12 @@ jobs:
       - uses: dtolnay/rust-toolchain@6c977a6ca4077a0ceb28ffbe03f59d46e9ac8772 # v1
         if: steps.scope.outputs.run == 'true'
         with:
-          toolchain: "1.99.1-x86_64-pc-windows-msvc"
+          toolchain: "1.100.1-x86_64-pc-windows-msvc"
           components: clippy
       - uses: mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba # v0.0.11
         if: steps.scope.outputs.run == 'true'
         with:
-          version: v0.17.0
+          version: v0.20.1
       - name: Configure internal PR sccache
         if: ${{ steps.scope.outputs.run == 'true' && (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) }}
         uses: ./.github/actions/configure-sccache-r2
@@ -557,7 +565,7 @@ jobs:
           endpoint: ${{ secrets.SCCACHE_PR_ENDPOINT }}
           access-key-id: ${{ secrets.SCCACHE_PR_S3_ACCESS_ID }}
           secret-access-key: ${{ secrets.SCCACHE_PR_S3_SECRET }}
-          key-prefix: scryer/trusted-pr/v1/rust-1.99.1/x86_64-pc-windows-msvc/
+          key-prefix: scryer/trusted-pr/v1/rust-1.100.1/x86_64-pc-windows-msvc/
       - name: Configure compiler and linker
         if: steps.scope.outputs.run == 'true'
         shell: pwsh
@@ -624,7 +632,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: dtolnay/rust-toolchain@6c977a6ca4077a0ceb28ffbe03f59d46e9ac8772 # v1
         with:
-          toolchain: "1.99.1"
+          toolchain: "1.100.1"
       - name: Validate and generate target matrix
         id: matrix
         run: |
@@ -656,6 +664,8 @@ jobs:
       SCRYER_WASMTIME_TEST_CACHE_ROOT: /home/runner/.cache/scryer-wasmtime-test
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          submodules: true
 
       - uses: ./.github/actions/download-builtins
         with:
@@ -677,7 +687,7 @@ jobs:
 
       - uses: dtolnay/rust-toolchain@6c977a6ca4077a0ceb28ffbe03f59d46e9ac8772 # v1
         with:
-          toolchain: "1.99.1"
+          toolchain: "1.100.1"
 
       - name: Install sccache
         uses: ./.github/actions/install-ci-sccache
@@ -690,7 +700,7 @@ jobs:
           endpoint: ${{ secrets.SCCACHE_PR_ENDPOINT }}
           access-key-id: ${{ secrets.SCCACHE_PR_S3_ACCESS_ID }}
           secret-access-key: ${{ secrets.SCCACHE_PR_S3_SECRET }}
-          key-prefix: scryer/trusted-pr/v1/rust-1.99.1/x86_64-unknown-linux-gnu/
+          key-prefix: scryer/trusted-pr/v1/rust-1.100.1/x86_64-unknown-linux-gnu/
 
       - name: Configure fork PR sccache
         if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}
@@ -825,6 +835,9 @@ jobs:
         run: python3 .github/scripts/nextest_matrix.py verify nextest-artifacts
 
   launcher-build:
+    environment:
+      name: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/scryer-v') && needs.release-trust.result == 'success' && 'release-build' || 'ci' }}
+      deployment: false
     name: launcher-${{ matrix.arch }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 50
@@ -891,7 +904,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@6c977a6ca4077a0ceb28ffbe03f59d46e9ac8772 # v1
         if: steps.scope.outputs.run == 'true'
         with:
-          toolchain: "1.99.1"
+          toolchain: "1.100.1"
 
       - name: Install system dependencies
         if: steps.scope.outputs.run == 'true'
@@ -937,7 +950,7 @@ jobs:
         if: steps.scope.outputs.run == 'true'
         uses: mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba # v0.0.11
         with:
-          version: v0.17.0
+          version: v0.20.1
 
       - name: Configure sccache
         if: ${{ steps.scope.outputs.run == 'true' && (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository) }}
@@ -956,16 +969,16 @@ jobs:
           endpoint: ${{ secrets.SCCACHE_PR_ENDPOINT }}
           access-key-id: ${{ secrets.SCCACHE_PR_S3_ACCESS_ID }}
           secret-access-key: ${{ secrets.SCCACHE_PR_S3_SECRET }}
-          key-prefix: scryer/trusted-pr/v1/rust-1.99.1/${{ matrix.target }}/
+          key-prefix: scryer/trusted-pr/v1/rust-1.100.1/${{ matrix.target }}/
 
       - name: Configure trusted tag sccache
         if: ${{ steps.scope.outputs.run == 'true' && (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/scryer-v')) }}
         uses: ./.github/actions/configure-sccache-r2
         with:
-          endpoint: ${{ secrets.SCCACHE_ENDPOINT }}
-          access-key-id: ${{ secrets.SCCACHE_S3_ACCESS_ID }}
-          secret-access-key: ${{ secrets.SCCACHE_S3_SECRET }}
-          key-prefix: scryer/trusted-release/v1/rust-1.99.1/${{ matrix.target }}/
+          endpoint: ${{ secrets.TRUSTED_SCCACHE_ENDPOINT }}
+          access-key-id: ${{ secrets.TRUSTED_SCCACHE_S3_ACCESS_ID }}
+          secret-access-key: ${{ secrets.TRUSTED_SCCACHE_S3_SECRET }}
+          key-prefix: scryer/trusted-release/v1/rust-1.100.1/${{ matrix.target }}/
 
       - name: Prime sccache server
         if: steps.scope.outputs.run == 'true'
@@ -1056,6 +1069,9 @@ jobs:
           retention-days: 14
 
   linux-build:
+    environment:
+      name: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/scryer-v') && needs.release-trust.result == 'success' && 'release-build' || 'ci' }}
+      deployment: false
     name: linux-${{ matrix.arch }}-${{ matrix.variant }}
     runs-on: ${{ github.event_name == 'pull_request' && matrix.runner || matrix.release_runner }}
     timeout-minutes: 90
@@ -1130,6 +1146,8 @@ jobs:
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         if: steps.scope.outputs.run == 'true'
+        with:
+          submodules: true
 
       - uses: ./.github/actions/download-builtins
         if: steps.scope.outputs.run == 'true'
@@ -1149,7 +1167,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@6c977a6ca4077a0ceb28ffbe03f59d46e9ac8772 # v1
         if: steps.scope.outputs.run == 'true'
         with:
-          toolchain: "1.99.1"
+          toolchain: "1.100.1"
 
       - name: Install system dependencies
         if: steps.scope.outputs.run == 'true'
@@ -1181,7 +1199,7 @@ jobs:
         if: steps.scope.outputs.run == 'true'
         uses: mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba # v0.0.11
         with:
-          version: v0.17.0
+          version: v0.20.1
 
       - name: Configure sccache
         if: ${{ steps.scope.outputs.run == 'true' && (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository) }}
@@ -1200,16 +1218,16 @@ jobs:
           endpoint: ${{ secrets.SCCACHE_PR_ENDPOINT }}
           access-key-id: ${{ secrets.SCCACHE_PR_S3_ACCESS_ID }}
           secret-access-key: ${{ secrets.SCCACHE_PR_S3_SECRET }}
-          key-prefix: scryer/trusted-pr/v1/rust-1.99.1/${{ matrix.target }}/
+          key-prefix: scryer/trusted-pr/v1/rust-1.100.1/${{ matrix.target }}/
 
       - name: Configure trusted tag sccache
         if: ${{ steps.scope.outputs.run == 'true' && (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/scryer-v')) }}
         uses: ./.github/actions/configure-sccache-r2
         with:
-          endpoint: ${{ secrets.SCCACHE_ENDPOINT }}
-          access-key-id: ${{ secrets.SCCACHE_S3_ACCESS_ID }}
-          secret-access-key: ${{ secrets.SCCACHE_S3_SECRET }}
-          key-prefix: scryer/trusted-release/v1/rust-1.99.1/${{ matrix.target }}/
+          endpoint: ${{ secrets.TRUSTED_SCCACHE_ENDPOINT }}
+          access-key-id: ${{ secrets.TRUSTED_SCCACHE_S3_ACCESS_ID }}
+          secret-access-key: ${{ secrets.TRUSTED_SCCACHE_S3_SECRET }}
+          key-prefix: scryer/trusted-release/v1/rust-1.100.1/${{ matrix.target }}/
 
       - name: Download embedded web artifact
         if: steps.scope.outputs.run == 'true'
@@ -1384,6 +1402,9 @@ jobs:
           retention-days: 14
 
   macos-build:
+    environment:
+      name: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/scryer-v') && needs.release-trust.result == 'success' && 'macos-signing' || 'ci' }}
+      deployment: false
     name: macos-${{ matrix.arch }}-${{ matrix.variant }}
     runs-on: ${{ github.event_name == 'pull_request' && matrix.runner || matrix.release_runner }}
     timeout-minutes: 120
@@ -1452,6 +1473,8 @@ jobs:
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         if: steps.scope.outputs.run == 'true'
+        with:
+          submodules: true
 
       - uses: ./.github/actions/download-builtins
         if: steps.scope.outputs.run == 'true'
@@ -1471,7 +1494,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@6c977a6ca4077a0ceb28ffbe03f59d46e9ac8772 # v1
         if: steps.scope.outputs.run == 'true'
         with:
-          toolchain: "1.99.1"
+          toolchain: "1.100.1"
           targets: ${{ matrix.target }}
 
       - name: Restore sccache directory
@@ -1489,7 +1512,7 @@ jobs:
         if: steps.scope.outputs.run == 'true'
         uses: mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba # v0.0.11
         with:
-          version: v0.17.0
+          version: v0.20.1
 
       - name: Configure sccache
         if: ${{ steps.scope.outputs.run == 'true' && (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository) }}
@@ -1508,16 +1531,16 @@ jobs:
           endpoint: ${{ secrets.SCCACHE_PR_ENDPOINT }}
           access-key-id: ${{ secrets.SCCACHE_PR_S3_ACCESS_ID }}
           secret-access-key: ${{ secrets.SCCACHE_PR_S3_SECRET }}
-          key-prefix: scryer/trusted-pr/v1/rust-1.99.1/${{ matrix.target }}/
+          key-prefix: scryer/trusted-pr/v1/rust-1.100.1/${{ matrix.target }}/
 
       - name: Configure trusted tag sccache
         if: ${{ steps.scope.outputs.run == 'true' && (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/scryer-v')) }}
         uses: ./.github/actions/configure-sccache-r2
         with:
-          endpoint: ${{ secrets.SCCACHE_ENDPOINT }}
-          access-key-id: ${{ secrets.SCCACHE_S3_ACCESS_ID }}
-          secret-access-key: ${{ secrets.SCCACHE_S3_SECRET }}
-          key-prefix: scryer/trusted-release/v1/rust-1.99.1/${{ matrix.target }}/
+          endpoint: ${{ secrets.TRUSTED_SCCACHE_ENDPOINT }}
+          access-key-id: ${{ secrets.TRUSTED_SCCACHE_S3_ACCESS_ID }}
+          secret-access-key: ${{ secrets.TRUSTED_SCCACHE_S3_SECRET }}
+          key-prefix: scryer/trusted-release/v1/rust-1.100.1/${{ matrix.target }}/
 
       - name: Download embedded web artifact
         if: steps.scope.outputs.run == 'true'
@@ -1678,111 +1701,23 @@ jobs:
             --tray "$CARGO_TARGET_DIR/${{ matrix.target }}/${SCRYER_CARGO_PROFILE}/scryer-tray" \
             --output dist/app
 
-      # The secrets context is not readable from a step `if:`, so whether a real
-      # Developer ID is available has to be decided in a step body and published
-      # as an output. Every signing and signature-verifying step below is gated
-      # on it; with no identity configured they are skipped outright and the
-      # unsigned, ad-hoc-signed image is what ships.
-      - name: Detect macOS signing identity
-        id: signing
-        if: ${{ steps.scope.outputs.run == 'true' && (github.event_name != 'pull_request') }}
+      - name: Sign and notarize macOS artifacts
+        if: steps.scope.outputs.run == 'true' && github.event_name == 'push'
         env:
-          CERT_P12: ${{ secrets.APPLE_SIGNING_CERT_P12 }}
-          CERT_PASSWORD: ${{ secrets.APPLE_SIGNING_CERT_PASSWORD }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          if [ -n "${CERT_P12}" ] && [ -n "${CERT_PASSWORD}" ]; then
-            echo "signed=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "Apple signing secrets are not configured; shipping the ad-hoc signed bundle."
-            echo "signed=false" >> "$GITHUB_OUTPUT"
-          fi
-
-      - name: Codesign binary
-        if: ${{ steps.scope.outputs.run == 'true' && steps.signing.outputs.signed == 'true' }}
-        env:
-          CERT_P12: ${{ secrets.APPLE_SIGNING_CERT_P12 }}
-          CERT_PASSWORD: ${{ secrets.APPLE_SIGNING_CERT_PASSWORD }}
-        run: |
-          KEYCHAIN="build.keychain-db"
-          KEYCHAIN_PASS="ci-ephemeral"
-          security create-keychain -p "$KEYCHAIN_PASS" "$KEYCHAIN"
-          security set-keychain-settings -lut 900 "$KEYCHAIN"
-          security unlock-keychain -p "$KEYCHAIN_PASS" "$KEYCHAIN"
-          echo -n "$CERT_P12" | base64 --decode > /tmp/cert.p12
-          security import /tmp/cert.p12 -k "$KEYCHAIN" -P "$CERT_PASSWORD" -T /usr/bin/codesign
-          security set-key-partition-list -S apple-tool:,apple: -s -k "$KEYCHAIN_PASS" "$KEYCHAIN"
-          security list-keychains -d user -s "$KEYCHAIN" login.keychain-db
-          codesign --sign "Scryer Media Signing" --identifier media.scryer.app --force "$CARGO_TARGET_DIR/${{ matrix.target }}/${SCRYER_CARGO_PROFILE}/scryer"
-          codesign --verify --verbose "$CARGO_TARGET_DIR/${{ matrix.target }}/${SCRYER_CARGO_PROFILE}/scryer"
-          # The bundle carries its own copies, made before the signature above,
-          # so each executable is signed where it will actually be shipped and
-          # the bundle is sealed around them last, replacing the ad-hoc seal.
-          # Hardened runtime and a secure timestamp are preconditions for
-          # notarization. Only the server needs the Wasmtime executable-memory exemption.
-          codesign --sign "Scryer Media Signing" --identifier media.scryer.app --options runtime --entitlements packaging/macos/server-entitlements.plist --timestamp --force dist/app/Scryer.app/Contents/MacOS/scryer
-          codesign --sign "Scryer Media Signing" --identifier media.scryer.app --options runtime --timestamp --force dist/app/Scryer.app/Contents/MacOS/scryer-tray
-          codesign --sign "Scryer Media Signing" --identifier media.scryer.app --options runtime --timestamp --force dist/app/Scryer.app
-          codesign --verify --deep --verbose dist/app/Scryer.app
-          rm /tmp/cert.p12
-          # The keychain stays for the disk-image signature below and is removed
-          # by the dedicated cleanup step.
+          APPLE_SIGNING_CERT_P12: ${{ secrets.RELEASE_APPLE_SIGNING_CERT_P12 }}
+          APPLE_SIGNING_CERT_PASSWORD: ${{ secrets.RELEASE_APPLE_SIGNING_CERT_PASSWORD }}
+          APPLE_NOTARY_KEY: ${{ secrets.RELEASE_APPLE_NOTARY_KEY }}
+          APPLE_NOTARY_KEY_ID: ${{ secrets.APPLE_NOTARY_KEY_ID }}
+          APPLE_NOTARY_ISSUER: ${{ secrets.APPLE_NOTARY_ISSUER }}
+        run: python3 packaging/macos/sign-macos.py "$CARGO_TARGET_DIR/${{ matrix.target }}/${SCRYER_CARGO_PROFILE}/scryer" scryer-darwin-${{ matrix.arch }}.dmg
 
       - name: Package tarball
         if: steps.scope.outputs.run == 'true'
         run: tar -czf ${{ matrix.artifact_name }}.tar.gz -C "$CARGO_TARGET_DIR/${{ matrix.target }}/${SCRYER_CARGO_PROFILE}" scryer
 
-      # Built from dist/app as it stands, so on a signed build the image wraps
-      # the already-signed bundle. Re-signing anything after this point would
-      # break the seal the image carries.
-      - name: Build disk image
-        if: steps.scope.outputs.run == 'true'
-        shell: bash
-        run: |
-          set -euo pipefail
-          packaging/macos/build-dmg.sh \
-            --app dist/app/Scryer.app \
-            --output scryer-darwin-${{ matrix.arch }}.dmg
-
-      - name: Codesign disk image
-        if: ${{ steps.scope.outputs.run == 'true' && steps.signing.outputs.signed == 'true' }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          security unlock-keychain -p "ci-ephemeral" build.keychain-db
-          codesign --sign "Scryer Media Signing" --timestamp --force scryer-darwin-${{ matrix.arch }}.dmg
-          codesign --verify --verbose scryer-darwin-${{ matrix.arch }}.dmg
-
-      # Optional lane on top of the optional signing lane. It needs an App Store
-      # Connect API key published as APPLE_NOTARY_KEY (base64 of the .p8),
-      # APPLE_NOTARY_KEY_ID and APPLE_NOTARY_ISSUER. Without them the release
-      # still ships a signed but unnotarized image.
-      - name: Notarize disk image
-        if: ${{ steps.scope.outputs.run == 'true' && steps.signing.outputs.signed == 'true' }}
-        env:
-          NOTARY_KEY: ${{ secrets.APPLE_NOTARY_KEY }}
-          NOTARY_KEY_ID: ${{ secrets.APPLE_NOTARY_KEY_ID }}
-          NOTARY_ISSUER: ${{ secrets.APPLE_NOTARY_ISSUER }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          # The secrets context is not readable from a step `if:`, so the
-          # absent-secret no-op has to be decided here.
-          if [ -z "$NOTARY_KEY" ] || [ -z "$NOTARY_KEY_ID" ] || [ -z "$NOTARY_ISSUER" ]; then
-            echo "notary key not configured; shipping the image unnotarized"
-            exit 0
-          fi
-          key_file="$(mktemp)"
-          trap 'rm -f "$key_file"' EXIT
-          printf '%s' "$NOTARY_KEY" | base64 --decode > "$key_file"
-          xcrun notarytool submit scryer-darwin-${{ matrix.arch }}.dmg \
-            --key "$key_file" \
-            --key-id "$NOTARY_KEY_ID" \
-            --issuer "$NOTARY_ISSUER" \
-            --wait
-          xcrun stapler staple scryer-darwin-${{ matrix.arch }}.dmg
-          xcrun stapler validate scryer-darwin-${{ matrix.arch }}.dmg
+      - name: Build disk image without Apple credentials
+        if: steps.scope.outputs.run == 'true' && github.event_name != 'push'
+        run: packaging/macos/build-dmg.sh --app dist/app/Scryer.app --output scryer-darwin-${{ matrix.arch }}.dmg
 
       # The upgrade artifact for an `.app` install. Archived after every step
       # that touches the bundle, so what ships carries the bundle's final
@@ -1823,10 +1758,6 @@ jobs:
           python3 packaging/macos/smoke-test-app.py "$extracted/Scryer.app" \
             2>&1 | tee "${{ matrix.artifact_name }}-startup-smoke.log"
 
-      - name: Remove signing keychain
-        if: ${{ steps.scope.outputs.run == 'true' && (always() && steps.signing.outputs.signed == 'true') }}
-        run: security delete-keychain build.keychain-db || true
-
       # Mounting is the only check that sees what a user sees: the layout is
       # baked into a .DS_Store the build wrote, not into any file list. The
       # bundle is native to this runner, so the tray binary is actually run.
@@ -1835,7 +1766,7 @@ jobs:
       - name: Validate disk image
         if: steps.scope.outputs.run == 'true'
         env:
-          SIGNED: ${{ steps.signing.outputs.signed }}
+          SIGNED: ${{ github.event_name == 'push' }}
         shell: bash
         run: |
           set -euo pipefail
@@ -1897,6 +1828,9 @@ jobs:
           retention-days: 14
 
   windows-build:
+    environment:
+      name: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/scryer-v') && needs.release-trust.result == 'success' && 'release-build' || 'ci' }}
+      deployment: false
     name: windows-${{ matrix.arch }}
     runs-on: ${{ github.event_name == 'pull_request' && matrix.runner || matrix.release_runner }}
     timeout-minutes: 120
@@ -1910,27 +1844,35 @@ jobs:
             msi_arch: x64
             runner: windows-2025
             release_runner: windows-2025
-            toolchain: 1.99.1-x86_64-pc-windows-msvc
+            toolchain: 1.100.1-x86_64-pc-windows-msvc
             target: x86_64-pc-windows-msvc
             sccache_lane: scryer-windows-x86_64-msvc
             sccache_writer_id: scryer-windows-x86_64
             artifact_name: scryer-windows-x86_64
             release_profile: release
+            # Release builds keep this profile's opt-level and codegen units
+            # and change only its LTO mode.
+            release_lto: thin
             install_nasm: true
             use_clang_cl: false
+            vs_clang_c: false
             use_lld_link: true
           - arch: arm64
             msi_arch: arm64
             runner: windows-11-vs2026-arm
             release_runner: windows-11-vs2026-arm
-            toolchain: 1.99.1-aarch64-pc-windows-msvc
+            toolchain: 1.100.1-aarch64-pc-windows-msvc
             target: aarch64-pc-windows-msvc
             sccache_lane: scryer-windows-arm64-msvc
             sccache_writer_id: scryer-windows-arm64
             artifact_name: scryer-windows-arm64
             release_profile: release-thin
+            release_lto: ""
             install_nasm: false
             use_clang_cl: false
+            # rav1d's and rav1e's ARM64 assembly is GNU syntax, which only
+            # clang assembles; cl.exe cannot.
+            vs_clang_c: true
             use_lld_link: true
     env:
       CARGO_INCREMENTAL: "0"
@@ -1967,6 +1909,8 @@ jobs:
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         if: steps.scope.outputs.run == 'true'
+        with:
+          submodules: true
 
       - uses: ./.github/actions/download-builtins
         if: steps.scope.outputs.run == 'true'
@@ -2004,7 +1948,7 @@ jobs:
         if: steps.scope.outputs.run == 'true'
         uses: mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba # v0.0.11
         with:
-          version: v0.17.0
+          version: v0.20.1
 
       - name: Configure sccache
         if: ${{ steps.scope.outputs.run == 'true' && (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository) }}
@@ -2021,16 +1965,16 @@ jobs:
           endpoint: ${{ secrets.SCCACHE_PR_ENDPOINT }}
           access-key-id: ${{ secrets.SCCACHE_PR_S3_ACCESS_ID }}
           secret-access-key: ${{ secrets.SCCACHE_PR_S3_SECRET }}
-          key-prefix: scryer/trusted-pr/v1/rust-1.99.1/${{ matrix.target }}/
+          key-prefix: scryer/trusted-pr/v1/rust-1.100.1/${{ matrix.target }}/
 
       - name: Configure trusted tag sccache
         if: ${{ steps.scope.outputs.run == 'true' && (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/scryer-v')) }}
         uses: ./.github/actions/configure-sccache-r2
         with:
-          endpoint: ${{ secrets.SCCACHE_ENDPOINT }}
-          access-key-id: ${{ secrets.SCCACHE_S3_ACCESS_ID }}
-          secret-access-key: ${{ secrets.SCCACHE_S3_SECRET }}
-          key-prefix: scryer/trusted-release/v1/rust-1.99.1/${{ matrix.target }}/
+          endpoint: ${{ secrets.TRUSTED_SCCACHE_ENDPOINT }}
+          access-key-id: ${{ secrets.TRUSTED_SCCACHE_S3_ACCESS_ID }}
+          secret-access-key: ${{ secrets.TRUSTED_SCCACHE_S3_SECRET }}
+          key-prefix: scryer/trusted-release/v1/rust-1.100.1/${{ matrix.target }}/
 
       - name: Download embedded web artifact
         if: steps.scope.outputs.run == 'true'
@@ -2057,6 +2001,43 @@ jobs:
           Expand-Archive nasm.zip -DestinationPath C:\nasm
           $dir = (Get-ChildItem C:\nasm -Directory | Select-Object -First 1).FullName
           $dir | Out-File -Append -Encoding utf8 $env:GITHUB_PATH
+
+      - name: Use Visual Studio's clang-cl for C
+        if: ${{ steps.scope.outputs.run == 'true' && matrix.vs_clang_c }}
+        shell: pwsh
+        run: |
+          # The clang-cl on the runner's PATH is older than the hosted
+          # Visual Studio headers accept. Visual Studio's own Clang
+          # component ships the clang-cl those headers are released with,
+          # so C for this target is compiled with it. C++ stays on cl.exe.
+          $ErrorActionPreference = "Stop"
+          $installerDir = Join-Path ${env:ProgramFiles(x86)} "Microsoft Visual Studio\Installer"
+          $vswhere = Join-Path $installerDir "vswhere.exe"
+          $component = "Microsoft.VisualStudio.Component.VC.Llvm.Clang"
+          $vs = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.ARM64 -property installationPath
+          if (-not $vs) {
+            throw "no Visual Studio with the ARM64 C++ tools"
+          }
+          if (-not (& $vswhere -latest -products * -requires $component -property installationPath)) {
+            $setup = Start-Process (Join-Path $installerDir "setup.exe") -Wait -PassThru -ArgumentList @(
+              "modify", "--installPath", "`"$vs`"", "--add", $component, "--quiet", "--norestart", "--nocache"
+            )
+            if ($setup.ExitCode -notin @(0, 3010)) {
+              throw "Visual Studio installer could not add ${component}: exit $($setup.ExitCode)"
+            }
+          }
+          $clang = @("ARM64", "x64") |
+            ForEach-Object { Join-Path $vs "VC\Tools\Llvm\$_\bin\clang-cl.exe" } |
+            Where-Object { Test-Path $_ } |
+            Select-Object -First 1
+          if (-not $clang) {
+            throw "Visual Studio's clang-cl was not found under $vs"
+          }
+          & $clang --version
+          $targetEnvSuffix = "${{ matrix.target }}".Replace("-", "_")
+          # An exact path is taken whole, spaces and all, and still gets
+          # sccache through RUSTC_WRAPPER where that is set.
+          "CC_$targetEnvSuffix=$clang" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
 
       - name: Exclude build dir from Windows Defender
         if: steps.scope.outputs.run == 'true'
@@ -2153,8 +2134,10 @@ jobs:
           }
           $cFlagsValue = (Get-Item -Path "Env:$cFlagsName").Value
           $cxxFlagsValue = (Get-Item -Path "Env:$cxxFlagsName").Value
+          $targetCcName = "CC_$targetEnvSuffix"
           $nativeDiagnostics = @(
             "CC=$env:CC"
+            "${targetCcName}=$((Get-Item -Path "Env:$targetCcName" -ErrorAction SilentlyContinue).Value)"
             "CXX=$env:CXX"
             "${cFlagsName}=$cFlagsValue"
             "${cxxFlagsName}=$cxxFlagsValue"
@@ -2172,6 +2155,11 @@ jobs:
             cargo build --timings -p scryer --bin scryer --bin scryer-tray --bin scryer-setup --profile $env:SCRYER_CARGO_PROFILE --locked --target ${{ matrix.target }} 2>&1 | Tee-Object -FilePath "${{ matrix.artifact_name }}-build.log"
             $cargoExitCode = $LASTEXITCODE
           } else {
+            if ("${{ matrix.release_lto }}" -ne "") {
+              $profileEnv = $env:SCRYER_CARGO_PROFILE.ToUpperInvariant().Replace("-", "_")
+              Set-Item -Path "Env:CARGO_PROFILE_${profileEnv}_LTO" -Value "${{ matrix.release_lto }}"
+              "CARGO_PROFILE_${profileEnv}_LTO=${{ matrix.release_lto }}" | Tee-Object -FilePath "${{ matrix.artifact_name }}-native-build-env.txt" -Append
+            }
             & python .github/scripts/build_heartbeat.py `
               --output "${{ matrix.artifact_name }}-heartbeat.log" `
               --build-log "${{ matrix.artifact_name }}-build.log" `
@@ -2308,151 +2296,52 @@ jobs:
             throw "scryer-tray --webview-smoke failed with exit code $LASTEXITCODE"
           }
 
-      - name: Create README.txt
-        if: steps.scope.outputs.run == 'true'
+      - name: Collect release executables
+        if: steps.scope.outputs.run == 'true' && github.event_name == 'push' && needs.release-trust.result == 'success'
         shell: pwsh
         run: |
-          @"
-          scryer for Windows
-          ==================
-
-          Desktop Quick Start
-          -------------------
-          1. Double-click scryer-tray.exe.
-          2. Scryer starts locally and opens http://localhost:8080.
-          3. The tray menu can open, stop, restart, or exit Scryer.
-
-          The tray keeps desktop data, logs, and runtime state in:
-
-              %LOCALAPPDATA%\ScryerMedia\Scryer
-
-          It uses the ScryerMedia.Scryer.Desktop.v1 Credential Manager namespace.
-          It never reads or changes legacy portable Scryer data.
-
-          Command-Line Use
-          ----------------
-          scryer.exe remains available for terminals and automation. It uses its
-          existing default data directory unless you pass --data-dir:
-
-              scryer.exe --data-dir C:\scryer-data
-
-          Unsigned Windows Build
-          ----------------------
-          These files are deliberately unsigned. Windows may show a browser download
-          warning, a SmartScreen "More info" prompt, and an "Unknown publisher" UAC
-          prompt for the MSI. Verify the SHA-256 checksum and GitHub build provenance
-          published with the release before proceeding.
-
-          Encryption Key
-          --------------
-          Scryer encrypts passwords and API keys stored in its database.
-          On first run an encryption key is auto-generated and stored
-          securely by Windows. No manual key management is needed.
-
-          To override the key (advanced), set the environment variable
-          SCRYER_ENCRYPTION_KEY before starting scryer.
-
-          Long Paths
-          ----------
-          scryer.exe is long-path-aware. Windows must also have long paths
-          enabled system-wide (LongPathsEnabled=1) for paths beyond the
-          legacy 260-character limit to work reliably.
-
-          Environment Variables
-          ---------------------
-          SCRYER_MOVIES_PATH      Movies directory
-          SCRYER_SERIES_PATH      Series directory
-          SCRYER_BIND             Listen address (default: 127.0.0.1:8080)
-          SCRYER_OPEN_BROWSER     Set to "false" to disable auto-open
-          SCRYER_DB_PATH          Override database path (advanced)
-          "@ | Set-Content -Path README.txt -Encoding UTF8
-
-      - name: Package graphical Windows setup
-        if: steps.scope.outputs.run == 'true'
-        shell: pwsh
-        run: |
-          Copy-Item "$env:CARGO_TARGET_DIR\${{ matrix.target }}\$env:SCRYER_CARGO_PROFILE\scryer-setup.exe" "${{ matrix.artifact_name }}-setup.exe"
-
-      - name: Package zip
-        if: steps.scope.outputs.run == 'true'
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = "Stop"
-          $stage = "${{ matrix.artifact_name }}-stage"
-          New-Item -ItemType Directory -Force -Path $stage | Out-Null
-          Copy-Item `
-            "$env:CARGO_TARGET_DIR\${{ matrix.target }}\$env:SCRYER_CARGO_PROFILE\scryer.exe", `
-            "$env:CARGO_TARGET_DIR\${{ matrix.target }}\$env:SCRYER_CARGO_PROFILE\scryer-tray.exe", `
-            LICENSE, README.txt `
-            -Destination $stage -Force
-          # The human-facing download. Built with the runner's own zip tooling so
-          # no Rust ZIP crate is needed anywhere in the workspace.
-          Compress-Archive -Path "$stage\*" -DestinationPath "${{ matrix.artifact_name }}.zip"
-
-      # The upgrade channel consumes tar.gz on every platform, Windows included,
-      # so the in-app upgrade engine only ever walks one container format. Member
-      # names are passed explicitly: bsdtar would otherwise prefix them with "./",
-      # which the signed manifest's member paths do not use.
-      - name: Package portable tarball
-        if: steps.scope.outputs.run == 'true'
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = "Stop"
-          $stage = "${{ matrix.artifact_name }}-stage"
-          tar --create --gzip `
-            --file "${{ matrix.artifact_name }}-portable.tar.gz" `
-            --directory $stage `
-            scryer.exe scryer-tray.exe LICENSE README.txt
-          if ($LASTEXITCODE -ne 0) {
-            throw "tar failed to package the portable upgrade artifact"
-          }
-
+          $bin = "$env:CARGO_TARGET_DIR\${{ matrix.target }}\$env:SCRYER_CARGO_PROFILE"
+          New-Item -ItemType Directory -Path windows-input | Out-Null
+          Copy-Item -LiteralPath "$bin\scryer.exe", "$bin\scryer-tray.exe", "$bin\scryer-setup.exe" -Destination windows-input
+      - name: Pass unsigned executables to signing
+        if: steps.scope.outputs.run == 'true' && github.event_name == 'push' && needs.release-trust.result == 'success'
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: windows-input-${{ matrix.arch }}-${{ github.run_id }}
+          path: |
+            windows-input/scryer.exe
+            windows-input/scryer-tray.exe
+            windows-input/scryer-setup.exe
+          if-no-files-found: error
+          retention-days: 1
       - name: Install WiX v4
-        if: steps.scope.outputs.run == 'true'
+        if: steps.scope.outputs.run == 'true' && github.event_name != 'push'
         shell: pwsh
         run: |
-          $ErrorActionPreference = "Stop"
           $toolPath = Join-Path $env:RUNNER_TEMP "wix"
           dotnet tool install --tool-path $toolPath wix --version 4.0.5
+          if ($LASTEXITCODE -ne 0) { throw "WiX installation failed" }
           $toolPath | Out-File -Append -Encoding utf8 $env:GITHUB_PATH
-
-      - name: Package unsigned MSI
-        if: steps.scope.outputs.run == 'true'
+      - name: Package and validate unsigned CI build
+        if: steps.scope.outputs.run == 'true' && github.event_name != 'push'
         shell: pwsh
         run: |
-          $ErrorActionPreference = "Stop"
-          $metadata = cargo metadata --format-version 1 --no-deps | ConvertFrom-Json
-          $version = ($metadata.packages | Where-Object { $_.name -eq "scryer" } | Select-Object -First 1).version
-          Copy-Item crates\scryer\resources\windows\scryer.ico "${{ matrix.artifact_name }}-stage\scryer.ico" -Force
-          .\packaging\windows\build-msi.ps1 `
-            -Architecture ${{ matrix.msi_arch }} `
-            -StageDir "${{ matrix.artifact_name }}-stage" `
-            -Version $version `
-            -OutputPath "${{ matrix.artifact_name }}.msi" `
-            -DistributionOwner msi
-          .\packaging\windows\build-msi.ps1 `
-            -Architecture ${{ matrix.msi_arch }} `
-            -StageDir "${{ matrix.artifact_name }}-stage" `
-            -Version $version `
-            -OutputPath "${{ matrix.artifact_name }}-winget.msi" `
-            -DistributionOwner winget
-
-      - name: Validate packaged Windows artifact
-        if: steps.scope.outputs.run == 'true'
-        shell: pwsh
-        run: |
+          $metadata = cargo metadata --locked --format-version 1 --no-deps | ConvertFrom-Json
+          $version = ($metadata.packages | Where-Object name -eq "scryer" | Select-Object -First 1).version
+          ./.github/scripts/package-windows.ps1 -Architecture ${{ matrix.arch }} `
+            -BinaryDir "$env:CARGO_TARGET_DIR\${{ matrix.target }}\$env:SCRYER_CARGO_PROFILE" -Version $version
           .\.github\scripts\test-windows-startup-auth.ps1
           .\.github\scripts\validate-windows-package.ps1 `
             -Architecture ${{ matrix.arch }} `
-            -ZipPath "${{ matrix.artifact_name }}.zip" `
-            -TarballPath "${{ matrix.artifact_name }}-portable.tar.gz" `
-            -MsiPath "${{ matrix.artifact_name }}.msi" `
-            -MsiMetadataPath "${{ matrix.artifact_name }}.msi.json" `
-            -WingetMsiPath "${{ matrix.artifact_name }}-winget.msi" `
-            -WingetMsiMetadataPath "${{ matrix.artifact_name }}-winget.msi.json" `
+            -ZipPath "scryer-windows-${{ matrix.arch }}.zip" `
+            -TarballPath "scryer-windows-${{ matrix.arch }}-portable.tar.gz" `
+            -MsiPath "scryer-windows-${{ matrix.arch }}.msi" `
+            -MsiMetadataPath "scryer-windows-${{ matrix.arch }}.msi.json" `
+            -WingetMsiPath "scryer-windows-${{ matrix.arch }}-winget.msi" `
+            -WingetMsiMetadataPath "scryer-windows-${{ matrix.arch }}-winget.msi.json" `
+            -SetupPath "scryer-windows-${{ matrix.arch }}-setup.exe" `
             -BuiltExePath "$env:CARGO_TARGET_DIR\${{ matrix.target }}\$env:SCRYER_CARGO_PROFILE\scryer.exe" `
             -BuiltTrayPath "$env:CARGO_TARGET_DIR\${{ matrix.target }}\$env:SCRYER_CARGO_PROFILE\scryer-tray.exe"
-
       - name: Show sccache stats
         if: ${{ steps.scope.outputs.run == 'true' && (always()) }}
         shell: pwsh
@@ -2464,8 +2353,8 @@ jobs:
             "sccache not installed; skipping stats" | Tee-Object -FilePath "${{ matrix.artifact_name }}-sccache-stats.txt"
           }
 
-      - name: Upload release package
-        if: ${{ steps.scope.outputs.run == 'true' && (success()) }}
+      - name: Upload unsigned CI package
+        if: steps.scope.outputs.run == 'true' && github.event_name != 'push'
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         with:
           name: ${{ matrix.artifact_name }}-${{ github.run_id }}
@@ -2507,6 +2396,262 @@ jobs:
         with:
           name: cargo-timings-${{ matrix.artifact_name }}-${{ github.run_id }}
           path: ${{ github.event_name == 'pull_request' && format('{0}/target/cargo-timings/*', github.workspace) || format('{0}/{1}/cargo-timings/*', runner.temp, env.RELEASE_TARGET_NAME) }}
+          if-no-files-found: warn
+          retention-days: 14
+
+  # Only these two isolated x64 jobs can sign. Neither checks out source,
+  # builds software or runs downloaded binaries. Intermediate artifact names
+  # stay outside the release and WinGet download patterns.
+  windows-sign-exes:
+    needs: [release-trust, windows-build]
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/scryer-v') && needs.release-trust.result == 'success'
+    runs-on: windows-2025
+    timeout-minutes: 20
+    environment: windows-release
+    permissions:
+      contents: read
+      id-token: write # Exchange this trusted tag job's identity for Azure CLI access.
+    env:
+      AZURE_CORE_OUTPUT: none
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [x86_64, arm64]
+    steps:
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+        with:
+          name: windows-input-${{ matrix.arch }}-${{ github.run_id }}
+          path: payload
+      - name: Check signing configuration
+        if: >-
+          vars.SIGNING_ENDPOINT != 'https://eus.codesigning.azure.net' &&
+          vars.SIGNING_ENDPOINT != 'https://eus.codesigning.azure.net/' ||
+          vars.SIGNING_ACCOUNT != 'scryermediasigning' ||
+          !vars.SIGNING_PROFILE || !vars.AZURE_CLIENT_ID ||
+          !vars.AZURE_TENANT_ID || !vars.AZURE_SUBSCRIPTION_ID
+        shell: pwsh
+        run: throw 'Missing or unexpected signing configuration'
+
+      - name: Log in through GitHub OIDC
+        uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+          audience: api://AzureADTokenExchange
+
+      - name: Sign release executables
+        uses: azure/artifact-signing-action@c7ab2a863ab5f9a846ddb8265964877ef296ee82 # v2.0.0
+        with:
+          endpoint: ${{ vars.SIGNING_ENDPOINT }}
+          signing-account-name: ${{ vars.SIGNING_ACCOUNT }}
+          certificate-profile-name: ${{ vars.SIGNING_PROFILE }}
+          files: |-
+            ${{ github.workspace }}\payload\scryer.exe
+            ${{ github.workspace }}\payload\scryer-tray.exe
+            ${{ github.workspace }}\payload\scryer-setup.exe
+          file-digest: SHA256
+          timestamp-rfc3161: http://timestamp.acs.microsoft.com
+          timestamp-digest: SHA256
+          cache-dependencies: false
+          exclude-environment-credential: true
+          exclude-azure-cli-credential: false
+          trace: false
+
+      - name: Pass signed executables to packaging
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: windows-exes-${{ matrix.arch }}-${{ github.run_id }}
+          path: |
+            payload/scryer.exe
+            payload/scryer-tray.exe
+            payload/scryer-setup.exe
+          if-no-files-found: error
+          retention-days: 1
+
+  windows-package:
+    needs: [release-trust, windows-sign-exes]
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/scryer-v') && needs.release-trust.result == 'success'
+    runs-on: windows-2025
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [x86_64, arm64]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+        with:
+          name: windows-exes-${{ matrix.arch }}-${{ github.run_id }}
+          path: payload
+      - name: Install WiX v4
+        shell: pwsh
+        run: |
+          $toolPath = Join-Path $env:RUNNER_TEMP "wix"
+          dotnet tool install --tool-path $toolPath wix --version 4.0.5
+          if ($LASTEXITCODE -ne 0) { throw "WiX installation failed" }
+          $toolPath | Out-File -Append -Encoding utf8 $env:GITHUB_PATH
+      - name: Package verified executables
+        shell: pwsh
+        run: |
+          foreach ($file in @("payload/scryer.exe", "payload/scryer-tray.exe", "payload/scryer-setup.exe")) {
+            & ./.github/scripts/verify-windows-signature.ps1 -Path $file -RequireSignature
+          }
+          ./.github/scripts/package-windows.ps1 -Architecture ${{ matrix.arch }} -BinaryDir payload `
+            -Version ($env:GITHUB_REF_NAME -replace "^scryer-v", "")
+      - name: Pass packages to installer signing
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: windows-packages-${{ matrix.arch }}-${{ github.run_id }}
+          path: |
+            scryer-windows-${{ matrix.arch }}.zip
+            scryer-windows-${{ matrix.arch }}-portable.tar.gz
+            scryer-windows-${{ matrix.arch }}.msi
+            scryer-windows-${{ matrix.arch }}.msi.json
+            scryer-windows-${{ matrix.arch }}-setup.exe
+            scryer-windows-${{ matrix.arch }}-winget.msi
+            scryer-windows-${{ matrix.arch }}-winget.msi.json
+          if-no-files-found: error
+          retention-days: 1
+
+  windows-sign-msis:
+    needs: [release-trust, windows-package]
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/scryer-v') && needs.release-trust.result == 'success'
+    runs-on: windows-2025
+    timeout-minutes: 20
+    environment: windows-release
+    permissions:
+      contents: read
+      id-token: write # Exchange this trusted tag job's identity for Azure CLI access.
+    env:
+      AZURE_CORE_OUTPUT: none
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [x86_64, arm64]
+    steps:
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+        with:
+          name: windows-packages-${{ matrix.arch }}-${{ github.run_id }}
+          path: payload
+      - name: Check signing configuration
+        if: >-
+          vars.SIGNING_ENDPOINT != 'https://eus.codesigning.azure.net' &&
+          vars.SIGNING_ENDPOINT != 'https://eus.codesigning.azure.net/' ||
+          vars.SIGNING_ACCOUNT != 'scryermediasigning' ||
+          !vars.SIGNING_PROFILE || !vars.AZURE_CLIENT_ID ||
+          !vars.AZURE_TENANT_ID || !vars.AZURE_SUBSCRIPTION_ID
+        shell: pwsh
+        run: throw 'Missing or unexpected signing configuration'
+
+      - name: Log in through GitHub OIDC
+        uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+          audience: api://AzureADTokenExchange
+
+      - name: Sign release installers
+        uses: azure/artifact-signing-action@c7ab2a863ab5f9a846ddb8265964877ef296ee82 # v2.0.0
+        with:
+          endpoint: ${{ vars.SIGNING_ENDPOINT }}
+          signing-account-name: ${{ vars.SIGNING_ACCOUNT }}
+          certificate-profile-name: ${{ vars.SIGNING_PROFILE }}
+          files: |-
+            ${{ github.workspace }}\payload\scryer-windows-${{ matrix.arch }}.msi
+            ${{ github.workspace }}\payload\scryer-windows-${{ matrix.arch }}-winget.msi
+          file-digest: SHA256
+          timestamp-rfc3161: http://timestamp.acs.microsoft.com
+          timestamp-digest: SHA256
+          cache-dependencies: false
+          exclude-environment-credential: true
+          exclude-azure-cli-credential: false
+          trace: false
+
+      - name: Pass signed packages to native validation
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: windows-signed-${{ matrix.arch }}-${{ github.run_id }}
+          path: |
+            payload/scryer-windows-${{ matrix.arch }}.zip
+            payload/scryer-windows-${{ matrix.arch }}-portable.tar.gz
+            payload/scryer-windows-${{ matrix.arch }}.msi
+            payload/scryer-windows-${{ matrix.arch }}.msi.json
+            payload/scryer-windows-${{ matrix.arch }}-setup.exe
+            payload/scryer-windows-${{ matrix.arch }}-winget.msi
+            payload/scryer-windows-${{ matrix.arch }}-winget.msi.json
+          if-no-files-found: error
+          retention-days: 1
+
+  windows-release-validation:
+    needs: [release-trust, windows-sign-msis]
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/scryer-v') && needs.release-trust.result == 'success'
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            runner: windows-2025
+          - arch: arm64
+            runner: windows-11-vs2026-arm
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+        with:
+          name: windows-exes-${{ matrix.arch }}-${{ github.run_id }}
+          path: payload
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+        with:
+          name: windows-signed-${{ matrix.arch }}-${{ github.run_id }}
+          path: .
+      - name: Validate signed Windows packages on the target architecture
+        shell: pwsh
+        run: |
+          .\.github\scripts\test-windows-startup-auth.ps1
+          .\.github\scripts\validate-windows-package.ps1 `
+            -Architecture ${{ matrix.arch }} `
+            -ZipPath "scryer-windows-${{ matrix.arch }}.zip" `
+            -TarballPath "scryer-windows-${{ matrix.arch }}-portable.tar.gz" `
+            -MsiPath "scryer-windows-${{ matrix.arch }}.msi" `
+            -MsiMetadataPath "scryer-windows-${{ matrix.arch }}.msi.json" `
+            -WingetMsiPath "scryer-windows-${{ matrix.arch }}-winget.msi" `
+            -WingetMsiMetadataPath "scryer-windows-${{ matrix.arch }}-winget.msi.json" `
+            -SetupPath "scryer-windows-${{ matrix.arch }}-setup.exe" `
+            -BuiltExePath "payload\scryer.exe" `
+            -BuiltTrayPath "payload\scryer-tray.exe" `
+            -RequireSignature
+      - name: Upload validated Windows release package
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: scryer-windows-${{ matrix.arch }}-${{ github.run_id }}
+          path: |
+            scryer-windows-${{ matrix.arch }}.zip
+            scryer-windows-${{ matrix.arch }}-portable.tar.gz
+            scryer-windows-${{ matrix.arch }}.msi
+            scryer-windows-${{ matrix.arch }}.msi.json
+            scryer-windows-${{ matrix.arch }}-setup.exe
+            scryer-windows-${{ matrix.arch }}-winget.msi
+            scryer-windows-${{ matrix.arch }}-winget.msi.json
+          if-no-files-found: error
+          retention-days: 14
+      - name: Upload native validation diagnostics
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: windows-validation-logs-${{ matrix.arch }}-${{ github.run_id }}
+          path: |
+            scryer-windows-${{ matrix.arch }}-*.log
           if-no-files-found: warn
           retention-days: 14
 
@@ -2587,6 +2732,8 @@ jobs:
           git config gpg.format ssh
           git config gpg.ssh.allowedSignersFile "$GITHUB_WORKSPACE/.github/release-signing/allowed_signers"
           git verify-tag "$RELEASE_TAG"
+          # Bind the verified tag to the exact commit used by the build jobs.
+          test "$(git rev-parse "$RELEASE_TAG^{commit}")" = "$GITHUB_SHA"
           git fetch origin \
             "refs/heads/main:refs/remotes/origin/main" \
             "refs/heads/$release_branch:refs/remotes/origin/$release_branch"
@@ -2723,17 +2870,26 @@ jobs:
     name: container-slsa-provenance
     needs: [docker-publish]
     if: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/scryer-v') }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
     permissions:
-      actions: read
+      attestations: write
+      contents: read
       id-token: write
       packages: write
-    uses: slsa-framework/slsa-github-generator/.github/workflows/generator_container_slsa3.yml@v2.1.0
-    with:
-      image: ${{ needs.docker-publish.outputs.image }}
-      digest: ${{ needs.docker-publish.outputs.digest }}
-      registry-username: ${{ github.actor }}
-    secrets:
-      registry-password: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4.6.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Attest the image's build provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ${{ needs.docker-publish.outputs.image }}
+          subject-digest: ${{ needs.docker-publish.outputs.digest }}
+          push-to-registry: true
 
   oci-verify:
     name: verify-oci-release-trust
@@ -2742,20 +2898,20 @@ jobs:
     runs-on: ubuntu-26.04
     timeout-minutes: 15
     permissions:
+      attestations: read
       contents: read
       packages: read
     steps:
+      - uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4.6.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
       - name: Install Cosign
         uses: sigstore/cosign-installer@6f9f17788090df1f26f669e9d70d6ae9567deba6 # v4.1.2
         with:
           cosign-release: v3.1.3
-
-      - name: Install SLSA verifier
-        shell: bash
-        run: |
-          set -euo pipefail
-          GOBIN="$RUNNER_TEMP/bin" go install github.com/slsa-framework/slsa-verifier/v2/cli/slsa-verifier@v2.7.1
-          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
 
       - name: Verify OCI signature, provenance, and SBOM
         shell: bash
@@ -2770,19 +2926,11 @@ jobs:
             --certificate-identity "https://github.com/${{ github.repository }}/.github/workflows/scryer.yml@refs/tags/${{ github.ref_name }}" \
             --certificate-oidc-issuer "https://token.actions.githubusercontent.com" \
             "$immutable_image"
-          # The SLSA generator still attaches its provenance as a legacy
-          # `.att` attestation. Cosign v3 would only search the new-format
-          # bundles once the image carries one (its own signature), so ask for
-          # the legacy lookup explicitly.
-          cosign verify-attestation \
-            --new-bundle-format=false \
-            --type slsaprovenance \
-            --certificate-identity "https://github.com/slsa-framework/slsa-github-generator/.github/workflows/generator_container_slsa3.yml@refs/tags/v2.1.0" \
-            --certificate-oidc-issuer "https://token.actions.githubusercontent.com" \
-            "$immutable_image"
-          slsa-verifier verify-image "$immutable_image" \
-            --source-uri "github.com/${{ github.repository }}" \
-            --source-tag "${{ github.ref_name }}"
+          gh attestation verify "oci://$immutable_image" \
+            --repo "${{ github.repository }}" \
+            --signer-workflow "${{ github.repository }}/.github/workflows/scryer.yml" \
+            --source-ref "${{ github.ref }}" \
+            --predicate-type https://slsa.dev/provenance/v1 > /dev/null
           index="$(docker buildx imagetools inspect --raw "$immutable_image")"
           for platform in linux/amd64 linux/arm64; do
             os="${platform%/*}"
@@ -2806,7 +2954,7 @@ jobs:
     name: publish-release
     runs-on: ubuntu-26.04
     timeout-minutes: 20
-    needs: [release-trust, rust-clippy, rust-nextest, linux-build, macos-build, windows-build, oci-verify, archive-provenance]
+    needs: [release-trust, rust-clippy, rust-nextest, linux-build, macos-build, windows-build, windows-release-validation, oci-verify, archive-provenance]
     environment:
       name: release-credentials
     permissions:
@@ -2836,25 +2984,17 @@ jobs:
       - name: Download SLSA archive provenance
         uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
         with:
-          name: scryer-provenance.intoto.jsonl
+          name: scryer-provenance.sigstore.json
           path: release-artifacts
-
-      - name: Install SLSA verifier
-        shell: bash
-        run: |
-          set -euo pipefail
-          GOBIN="$RUNNER_TEMP/bin" go install github.com/slsa-framework/slsa-verifier/v2/cli/slsa-verifier@v2.7.1
-          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
 
       - name: Verify every release subject with SLSA provenance
         working-directory: release-artifacts
         shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          slsa-verifier verify-artifact \
-            --provenance-path scryer-provenance.intoto.jsonl \
-            --source-uri "github.com/${{ github.repository }}" \
-            --source-tag "${{ github.ref_name }}" \
+          for subject in \
             scryer-darwin-arm64-portable.tar.gz \
             scryer-darwin-x86_64-portable.tar.gz \
             scryer-darwin-arm64.app.tar.gz \
@@ -2873,7 +3013,14 @@ jobs:
             scryer-windows-x86_64.msi \
             scryer-windows-arm64-winget.msi \
             scryer-windows-x86_64-winget.msi \
-            scryer-winget-manifests.tar.gz
+            scryer-winget-manifests.tar.gz; do
+            gh attestation verify "$subject" \
+              --bundle scryer-provenance.sigstore.json \
+              --repo "${{ github.repository }}" \
+              --signer-workflow "${{ github.repository }}/.github/workflows/scryer.yml" \
+              --source-ref "${{ github.ref }}" \
+              --predicate-type https://slsa.dev/provenance/v1 > /dev/null
+          done
 
       - name: Generate deterministic checksums
         working-directory: release-artifacts
@@ -3026,12 +3173,12 @@ jobs:
             release-artifacts/scryer-upgrade-manifest.v2.json
             release-artifacts/scryer-upgrade-manifest.v2.json.sigstore.json
             release-artifacts/scryer-upgrade-manifest.v2.json.cosign-v3.sigstore.json
-            release-artifacts/scryer-provenance.intoto.jsonl
+            release-artifacts/scryer-provenance.sigstore.json
           fail_on_unmatched_files: true
 
       - name: Update Homebrew tap
         env:
-          TAP_TOKEN: ${{ secrets.TAP_PUSH_TOKEN }}
+          TAP_TOKEN: ${{ secrets.RELEASE_TAP_PUSH_TOKEN }}
         run: |
           if [ -z "$TAP_TOKEN" ]; then
             echo "::error::TAP_PUSH_TOKEN is not set; the Homebrew tap was not updated."
@@ -3159,37 +3306,30 @@ jobs:
         if: ${{ !cancelled() && steps.publish_release.outcome == 'success' }}
         continue-on-error: true
         env:
-          WEB_TOKEN: ${{ secrets.WEB_DISPATCH_TOKEN }}
+          WEB_DEPLOY_HOOK: ${{ secrets.RELEASE_WEB_DEPLOY_HOOK }}
+        shell: bash
         run: |
-          if [ -z "$WEB_TOKEN" ]; then
-            echo "WEB_DISPATCH_TOKEN not set; skipping site rebuild."
+          set -euo pipefail
+          if [[ -z "$WEB_DEPLOY_HOOK" ]]; then
+            echo "::notice::WEB_DEPLOY_HOOK is unset. Skipping site rebuild."
             exit 0
           fi
-          git clone "https://${WEB_TOKEN}@github.com/scryer-media/web.git" web-repo
-          cd web-repo
-          git config user.name "github-actions[bot]"
-          git config user.email "133935777+NZBMan@users.noreply.github.com"
-          git commit --allow-empty -m "rebuild: ${{ github.ref_name }}"
-          for attempt in 1 2 3; do
-            if git push origin HEAD:main; then
-              echo "Website rebuild commit pushed for ${{ github.ref_name }}."
-              exit 0
-            fi
-
-            if [ "$attempt" -eq 3 ]; then
-              echo "Unable to push website rebuild commit after ${attempt} attempts." >&2
-              exit 1
-            fi
-
-            echo "Website main advanced; rebasing rebuild commit before retrying." >&2
-            git pull --rebase origin main
-          done
+          if [[ ! "$WEB_DEPLOY_HOOK" =~ ^https://api\.cloudflare\.com/client/v4/workers/builds/deploy_hooks/[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$ ]]; then
+            echo "::error::Invalid website deploy hook."
+            exit 1
+          fi
+          if ! printf 'url = "%s"\n' "$WEB_DEPLOY_HOOK" |
+            curl -q --silent --fail --max-time 30 --request POST --config - |
+            jq -e '.success == true' >/dev/null 2>&1; then
+            echo "::error::Cloudflare did not confirm the website rebuild."
+            exit 1
+          fi
 
   winget-prep:
     name: winget-prep
     runs-on: ubuntu-26.04
     timeout-minutes: 20
-    needs: [release-trust, windows-build, winget-xtask-build]
+    needs: [release-trust, windows-build, windows-release-validation, winget-xtask-build]
     permissions:
       contents: read
     if: ${{ github.ref_type == 'tag' && startsWith(github.ref_name, 'scryer-v') }}
@@ -3246,14 +3386,12 @@ jobs:
 
   release-subjects:
     name: prepare-release-subjects
-    needs: [release-trust, linux-build, macos-build, windows-build, winget-prep]
+    needs: [release-trust, linux-build, macos-build, windows-build, windows-release-validation, winget-prep]
     if: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/scryer-v') }}
     runs-on: ubuntu-26.04
     timeout-minutes: 10
     permissions:
       contents: read
-    outputs:
-      base64_subjects: ${{ steps.subjects.outputs.base64_subjects }}
     steps:
       - name: Download release subjects
         uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
@@ -3287,20 +3425,50 @@ jobs:
             scryer-windows-x86_64-winget.msi \
             scryer-winget-manifests.tar.gz > scryer-subjects.sha256
           sha256sum scryer-windows-arm64-setup.exe scryer-windows-x86_64-setup.exe >> scryer-subjects.sha256
-          echo "base64_subjects=$(base64 < scryer-subjects.sha256 | tr -d '\n')" >> "$GITHUB_OUTPUT"
+
+      - name: Upload the subject list
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: scryer-release-subjects
+          path: release-artifacts/scryer-subjects.sha256
+          if-no-files-found: error
+          retention-days: 5
 
   archive-provenance:
     name: archive-slsa-provenance
     needs: [release-subjects]
     if: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/scryer-v') }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
     permissions:
-      actions: read
-      contents: write
+      attestations: write
+      contents: read
       id-token: write
-    uses: slsa-framework/slsa-github-generator/.github/workflows/generator_generic_slsa3.yml@v2.1.0
-    with:
-      base64-subjects: ${{ needs.release-subjects.outputs.base64_subjects }}
-      provenance-name: scryer-provenance.intoto.jsonl
+    steps:
+      - name: Download the subject list
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: scryer-release-subjects
+
+      - name: Attest the release assets' build provenance
+        id: attest
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-checksums: scryer-subjects.sha256
+
+      - name: Keep the provenance bundle
+        shell: bash
+        env:
+          BUNDLE: ${{ steps.attest.outputs.bundle-path }}
+        run: cp "$BUNDLE" scryer-provenance.sigstore.json
+
+      - name: Upload the provenance bundle
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: scryer-provenance.sigstore.json
+          path: scryer-provenance.sigstore.json
+          if-no-files-found: error
+          retention-days: 5
 
   winget-published-install:
     name: winget-published-install
@@ -3348,7 +3516,7 @@ jobs:
 
       - name: Submit WinGet manifest pull request
         env:
-          GH_TOKEN: ${{ secrets.WINGET_TOKEN }}
+          GH_TOKEN: ${{ secrets.RELEASE_WINGET_TOKEN }}
         shell: bash
         run: |
           set -euo pipefail

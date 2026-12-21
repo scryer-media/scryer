@@ -25,6 +25,7 @@ import { Button } from "@/components/ui/button";
 import { MovieAvailabilityBadge } from "@/components/common/movie-availability-badge";
 import { useTranslate } from "@/lib/context/translate-context";
 import { cn } from "@/lib/utils";
+import { formatByteCount } from "@/lib/utils/byte-size";
 import { ScoreLog, scoreToneClassName } from "@/components/common/score-log";
 import { formatScore, toScoreLogEntries } from "@/lib/utils/score-log";
 import { releaseCoversMultipleEpisodes } from "@/lib/utils/release-queue-scope";
@@ -38,6 +39,11 @@ import {
 import { DecidedByBadge } from "@/components/common/decided-by-badge";
 import type { Release } from "@/lib/types";
 import {
+  releasesForSearchQualityProfile,
+  searchQualityProfileOptions,
+} from "@/lib/graphql/release-search-profiles";
+import { qualityProfileDisplayName } from "@/lib/types/title-quality-profiles";
+import {
   runReleaseQueueAction,
   type ReleaseQueueState,
 } from "@/lib/utils/release-queue-request";
@@ -47,6 +53,7 @@ import {
   type ReleaseSearchSortKey,
   type ReleaseSearchSortDirection,
 } from "@/lib/utils/release-search-sort";
+import { TABLE_FRAME_CLASS } from "@/lib/utils/panel-styles";
 export type {
   ReleaseSearchSortKey,
   ReleaseSearchSortDirection,
@@ -73,20 +80,10 @@ function bytesToWholeReadable(raw: number | null | undefined) {
   if (!raw || raw <= 0) {
     return "—";
   }
-  const gb = 1024 * 1024 * 1024;
-  const mb = 1024 * 1024;
-  const kb = 1024;
-
-  if (raw >= gb) {
-    return `${(raw / gb).toFixed(2)} GiB`;
-  }
-  if (raw >= mb) {
-    return `${(raw / mb).toFixed(1)} MiB`;
-  }
-  if (raw >= kb) {
-    return `${(raw / kb).toFixed(1)} KiB`;
-  }
-  return `${Math.floor(raw)} B`;
+  return formatByteCount(raw, {
+    fractionDigits: (_, unit) => (unit === "GiB" ? 2 : 1),
+    maxUnit: "GiB",
+  });
 }
 
 function ScoringLogPanel({
@@ -989,11 +986,55 @@ function SearchResultBucketsContent({
   const sortKey = controlledSortKey ?? localSortKey;
   const sortDirection = controlledSortDirection ?? localSortDirection;
 
+  // A title search judged for several quality profiles lists one profile at
+  // a time, the main one first; each row's token grabs for its profile.
+  const profileOptions = React.useMemo(
+    () => searchQualityProfileOptions(results),
+    [results],
+  );
+  const [chosenProfileKey, setChosenProfileKey] = React.useState("");
+  const activeProfileKey = profileOptions.some(
+    (profile) => profile.key === chosenProfileKey,
+  )
+    ? chosenProfileKey
+    : (profileOptions[0]?.key ?? "");
+  const visibleResults = React.useMemo(
+    () =>
+      profileOptions.length > 0
+        ? releasesForSearchQualityProfile(results, activeProfileKey)
+        : results,
+    [activeProfileKey, profileOptions.length, results],
+  );
+  const profileFilter =
+    profileOptions.length > 1 ? (
+      <div
+        role="group"
+        aria-label={t("qualityProfiles.searchResults.filterLabel")}
+        className="flex flex-wrap items-center gap-2"
+      >
+        <span className="text-xs font-medium text-muted-foreground">
+          {t("qualityProfiles.searchResults.filterLabel")}
+        </span>
+        {profileOptions.map((profile) => (
+          <Button
+            key={profile.key || "main"}
+            type="button"
+            size="xs"
+            variant={profile.key === activeProfileKey ? "secondary" : "outline"}
+            aria-pressed={profile.key === activeProfileKey}
+            onClick={() => setChosenProfileKey(profile.key)}
+          >
+            {qualityProfileDisplayName(profile, t)}
+          </Button>
+        ))}
+      </div>
+    ) : null;
+
   // Interactive releases are explicit operator choices. Score blocks remain
   // visible as diagnostics, but never prevent manual queueing.
   const sortedResults = React.useMemo(
-    () => sortBy(results, sortKey, sortDirection),
-    [results, sortDirection, sortKey],
+    () => sortBy(visibleResults, sortKey, sortDirection),
+    [visibleResults, sortDirection, sortKey],
   );
 
   const handleSort = React.useCallback(
@@ -1089,7 +1130,8 @@ function SearchResultBucketsContent({
 
           <div
             className={cn(
-              "hidden overflow-x-auto rounded-md border border-border bg-background/30",
+              "hidden overflow-x-auto",
+              TABLE_FRAME_CLASS,
               !compact && "md:block",
             )}
           >
@@ -1206,7 +1248,10 @@ function SearchResultBucketsContent({
   if (presentation === "selected-title") {
     return (
       <div>
-        {results.length === 0 ? (
+        {profileFilter ? (
+          <div className="px-4 pb-2">{profileFilter}</div>
+        ) : null}
+        {visibleResults.length === 0 ? (
           <p className="p-4 text-sm text-muted-foreground">
             {t("nzb.noConsideredResults")}
           </p>
@@ -1220,7 +1265,8 @@ function SearchResultBucketsContent({
   if (showBlockedInline) {
     return (
       <div className="space-y-3">
-        {results.length === 0 ? (
+        {profileFilter}
+        {visibleResults.length === 0 ? (
           <p className="text-sm text-muted-foreground">
             {t("nzb.noConsideredResults")}
           </p>
@@ -1233,7 +1279,8 @@ function SearchResultBucketsContent({
 
   return (
     <div className="space-y-3">
-      {results.length === 0 ? (
+      {profileFilter}
+      {visibleResults.length === 0 ? (
         <p className="text-sm text-muted-foreground">
           {t("nzb.noConsideredResults")}
         </p>

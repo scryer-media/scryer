@@ -810,7 +810,9 @@ impl NzbgetDownloadClient {
                     tracked_status: None,
                     tracked_status_messages: Vec::new(),
                     tracked_match_type: None,
+                    tracked_import_retry_at: None,
                     seeding: None,
+                    attention_declared_extent: None,
                 })
             })
             .collect();
@@ -1013,7 +1015,9 @@ impl NzbgetDownloadClient {
                     tracked_status: None,
                     tracked_status_messages: Vec::new(),
                     tracked_match_type: None,
+                    tracked_import_retry_at: None,
                     seeding: None,
+                    attention_declared_extent: None,
                 });
                 let next_index = items.len() - 1;
                 item_index_by_id.insert(id, next_index);
@@ -1241,7 +1245,9 @@ fn history_queue_item_from_nzbget_entry(entry: &Value) -> Option<DownloadQueueIt
         tracked_status: None,
         tracked_status_messages: Vec::new(),
         tracked_match_type: None,
+        tracked_import_retry_at: None,
         seeding: None,
+        attention_declared_extent: None,
     })
 }
 
@@ -1384,8 +1390,7 @@ impl DownloadClient for NzbgetDownloadClient {
                 .filter(|entry| {
                     entry
                         .name
-                        .strip_prefix("Category")
-                        .and_then(|suffix| suffix.strip_suffix(".Name"))
+                        .strip_circumfix("Category", ".Name")
                         .is_some_and(|number| {
                             !number.is_empty() && number.chars().all(|c| c.is_ascii_digit())
                         })
@@ -1404,8 +1409,7 @@ impl DownloadClient for NzbgetDownloadClient {
         let source_hint = request
             .source_hint
             .as_deref()
-            .map(str::trim)
-            .unwrap_or_default()
+            .map_or_default(str::trim)
             .to_string();
 
         let normalized_source_title = request.source_title_without_password().and_then(|value| {
@@ -1960,7 +1964,7 @@ fn completed_download_from_nzbget_history_entry(
         .get("Parameters")
         .or_else(|| entry.get("parameters"))
         .and_then(Value::as_array)
-        .map(|params| {
+        .map_or_default(|params| {
             params
                 .iter()
                 .filter_map(|parameter| {
@@ -1978,8 +1982,7 @@ fn completed_download_from_nzbget_history_entry(
                     Some((key, value))
                 })
                 .collect::<Vec<_>>()
-        })
-        .unwrap_or_default();
+        });
     let completed_at =
         history_ts.map(|timestamp| DateTime::from_timestamp(timestamp, 0).unwrap_or_else(Utc::now));
     let observed_identity = scryer_application::observed_download_identity(
@@ -2693,15 +2696,13 @@ fn parse_numeric_prefix(segment: &str) -> Option<u32> {
 }
 
 fn supports_nzbget_append_auto_category(version: &str) -> bool {
-    parse_nzbget_version(version)
-        .map(|parsed| {
-            parsed
-                >= NzbgetVersion {
-                    major: 25,
-                    minor: 3,
-                }
-        })
-        .unwrap_or(false)
+    parse_nzbget_version(version).map_or_default(|parsed| {
+        parsed
+            >= NzbgetVersion {
+                major: 25,
+                minor: 3,
+            }
+    })
 }
 
 fn build_nzbget_append_payload(append_request: &NzbgetAppendRequest<'_>, dupe_mode: &str) -> Value {
@@ -3357,7 +3358,9 @@ mod tests {
             tracked_status: None,
             tracked_status_messages: Vec::new(),
             tracked_match_type: None,
+            tracked_import_retry_at: None,
             seeding: None,
+            attention_declared_extent: None,
         };
         let wrong_release = DownloadQueueItem {
             attention_reason_code: None,

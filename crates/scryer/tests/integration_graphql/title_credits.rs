@@ -150,8 +150,7 @@ async fn graphql_title_credit_portraits_use_the_opaque_media_image_route() {
         .as_str()
         .expect("cached portraits resolve to a proxied URL");
     let token = image_url
-        .strip_prefix("/images/media/")
-        .and_then(|value| value.strip_suffix("/w185"))
+        .strip_circumfix("/images/media/", "/w185")
         .expect("credit portraits should use Scryer's media route at the person variant");
     assert_eq!(token.len(), 64);
     assert!(token.bytes().all(|byte| byte.is_ascii_hexdigit()));

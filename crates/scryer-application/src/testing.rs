@@ -15,15 +15,12 @@ pub struct UpgradeForTestInput<'a> {
     pub recycle_config: &'a crate::recycle_bin::RecycleBinConfig,
 }
 
-// disk-guard: test support; the snapshot records the raw device and inode
-// numbers, which the owner's readings keep opaque.
+// disk-guard: test support; the snapshot is read straight from the fixture,
+// as a test writes it.
 #[allow(clippy::disallowed_methods)]
 fn import_source_snapshot_for_test(
     path: &Path,
 ) -> crate::AppResult<scryer_domain::ImportSourceSnapshot> {
-    #[cfg(unix)]
-    use std::os::unix::fs::MetadataExt as _;
-
     let metadata = std::fs::metadata(path).map_err(|err| {
         crate::AppError::Repository(format!(
             "failed to stat test import source {}: {err}",
@@ -42,10 +39,11 @@ fn import_source_snapshot_for_test(
             file: scryer_domain::ImportFileIdentity {
                 len: metadata.len(),
                 modified: metadata.modified().ok(),
+                // File numbers are never compared; the importer writes zero.
                 #[cfg(unix)]
-                dev: metadata.dev(),
+                dev: 0,
                 #[cfg(unix)]
-                ino: metadata.ino(),
+                ino: 0,
             },
             kind: scryer_domain::ImportSourceIdentityKind::Regular,
         },
@@ -64,7 +62,7 @@ pub async fn bad_file_gate_refuses_for_test(
     title_id: &str,
     path: &Path,
 ) -> crate::AppResult<bool> {
-    let proof = crate::fs_integrity::import_content_proof_async(path).await?;
+    let proof = crate::fs_integrity::recorded_content_proof_async(path).await?;
     crate::post_download_gate::TitleBadFiles::for_title(title_id)
         .matches(app, title_id, &proof)
         .await
@@ -95,6 +93,17 @@ pub async fn execute_upgrade_for_test_with_import_mode(
     input: UpgradeForTestInput<'_>,
     import_mode: scryer_domain::ImportMode,
 ) -> crate::AppResult<crate::upgrade::UpgradeResult> {
+    execute_upgrade_for_test_in_profile_slot(app, input, import_mode, None).await
+}
+
+/// [`execute_upgrade_for_test_with_import_mode`] for an import filed under
+/// `import_profile_slot`; `None` imports under the incumbent's own profile.
+pub async fn execute_upgrade_for_test_in_profile_slot(
+    app: &AppUseCase,
+    input: UpgradeForTestInput<'_>,
+    import_mode: scryer_domain::ImportMode,
+    import_profile_slot: Option<&scryer_domain::ProfileSlot>,
+) -> crate::AppResult<crate::upgrade::UpgradeResult> {
     let UpgradeForTestInput {
         actor,
         title,
@@ -114,10 +123,13 @@ pub async fn execute_upgrade_for_test_with_import_mode(
             scan_error: None,
             rule_file_doc: None,
             audio_language_warning: None,
+            container_truncation: None,
         }),
         rescore_changes: Vec::new(),
         source_snapshot: import_source_snapshot_for_test(source_path)?,
         release_listing_json: None,
+        produced_from: None,
+        paired_link_proof: None,
     };
     let old_score = existing_file.acquisition_score.unwrap_or(0);
     let old_file_media_root = crate::fs_safety::most_specific_containing_root(
@@ -134,6 +146,7 @@ pub async fn execute_upgrade_for_test_with_import_mode(
         "upgrade-for-test",
         title,
         existing_file,
+        import_profile_slot.unwrap_or(&existing_file.profile_slot),
         source_path,
         dest_path,
         &prepared,
@@ -142,6 +155,7 @@ pub async fn execute_upgrade_for_test_with_import_mode(
         old_score,
         None,
         target_episode_ids,
+        &[],
         media_root,
         old_file_media_root.as_deref().or(media_root),
         recycle_config,

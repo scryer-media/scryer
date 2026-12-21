@@ -54,7 +54,7 @@ impl GrabResults {
         let own_count = self
             .oldest_first_by_actor
             .get(actor_user_id)
-            .map_or(0, VecDeque::len);
+            .map_or_default(VecDeque::len);
         let make_room = own_count >= per_actor || self.by_run_id.len() >= total;
         if make_room {
             let evicted = self

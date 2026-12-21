@@ -548,8 +548,9 @@ async fn seed_sort_fixtures(datastore: &StoreDatastore) {
 
 /// The movie-media join as it was: every primary movie file in the database.
 fn previous_movie_media_subquery(dialect: TitleCatalogSqlDialect) -> String {
-    let resolution = title_catalog_movie_media_resolution_expression("mf");
-    let resolution_rank = title_catalog_movie_media_resolution_rank_expression("mf");
+    let resolution = title_catalog_movie_media_resolution_expression(QualityFacts::Own("mf"));
+    let resolution_rank =
+        title_catalog_movie_media_resolution_rank_expression(QualityFacts::Own("mf"));
     let hdr_rank = title_catalog_movie_media_hdr_rank_expression("mf");
     format!(
         "SELECT title_id, resolution, hdr_format, audio_codec, resolution_rank, hdr_rank
@@ -982,4 +983,339 @@ async fn postgres_catalog_sorts_match_the_queries_they_replaced() {
         .execute(&admin)
         .await
         .unwrap();
+}
+
+/// What the catalog's media columns read for one title: the movie media row and
+/// the quality rank, as the catalog subqueries and the title summaries pick them.
+async fn catalog_media_columns(datastore: &StoreDatastore, title_id: &str) -> Vec<String> {
+    let dialect = title_catalog_dialect_for_datastore(datastore);
+    let media = SqlRuntime::fetch_all(
+        datastore.read_exec(),
+        &format!(
+            "SELECT resolution, hdr_format, audio_codec, resolution_rank, hdr_rank
+               FROM ({}) media WHERE media.title_id = {{}}",
+            title_catalog_movie_media_subquery_scoped(dialect, "")
+        ),
+        &[SqlArg::Text(title_id.into())],
+    )
+    .await
+    .unwrap();
+    let quality = SqlRuntime::fetch_all(
+        datastore.read_exec(),
+        &format!(
+            "SELECT quality_rank FROM ({}) quality WHERE quality.title_id = {{}}",
+            title_catalog_media_quality_subquery_scoped(dialect, "")
+        ),
+        &[SqlArg::Text(title_id.into())],
+    )
+    .await
+    .unwrap();
+    use scryer_application::MediaFileRepository as _;
+    let files = crate::media::search::media_file_store::MediaFileStore::new(datastore.clone());
+    let ids = [title_id.to_string()];
+    let mut columns = Vec::new();
+    for row in &media {
+        columns.push(format!(
+            "media {:?} {:?} {:?} {:?} {:?}",
+            row.opt_text("resolution").unwrap(),
+            row.opt_text("hdr_format").unwrap(),
+            row.opt_text("audio_codec").unwrap(),
+            row.i64("resolution_rank").unwrap(),
+            row.i64("hdr_rank").unwrap(),
+        ));
+    }
+    for row in &quality {
+        columns.push(format!("quality {:?}", row.i64("quality_rank").unwrap()));
+    }
+    for summary in files.list_title_quality_summaries(&ids).await.unwrap() {
+        columns.push(format!("tier {}", summary.quality_tier));
+    }
+    for summary in files.list_title_movie_media_summaries(&ids).await.unwrap() {
+        columns.push(format!(
+            "summary {:?} {:?} {:?}",
+            summary.resolution, summary.hdr_format, summary.audio_codec
+        ));
+    }
+    columns
+}
+
+/// A title's quality columns describe its main quality profile's file: an added
+/// quality profile's larger, better file does not take them over, and the title
+/// reads exactly as a title holding only the main file.
+#[tokio::test]
+async fn catalog_media_columns_describe_the_main_quality_profiles_file() {
+    let pool = sqlx::sqlite::SqlitePoolOptions::new()
+        .max_connections(1)
+        .connect("sqlite::memory:")
+        .await
+        .unwrap();
+    scryer_infrastructure_datastore::migrations::replay_source_catalog_for_fresh_install(
+        &pool, None, true,
+    )
+    .await
+    .unwrap();
+    let datastore = StoreDatastore::sqlite(pool, Arc::new(tokio::sync::Mutex::new(())));
+    let library = scryer_domain::default_library_id_for_facet(&MediaFacet::Movie);
+    let root = SqlRuntime::fetch_optional(
+        datastore.read_exec(),
+        "SELECT id FROM library_roots WHERE library_id = {} LIMIT 1",
+        &[SqlArg::Text(library.clone())],
+    )
+    .await
+    .unwrap()
+    .unwrap()
+    .text("id")
+    .unwrap();
+    let store = TitleStore::new(datastore.clone());
+    for (id, name) in [
+        ("m-tidewell", "Tidewell"),
+        ("m-tidewell-main-only", "Tidewell Main Only"),
+    ] {
+        let mut title = fixture_title(id, name, Some(2001));
+        title.library_id = library.clone();
+        title.facet = MediaFacet::Movie;
+        title.root_folder_id = root.clone();
+        TitleRepository::create(&store, title).await.unwrap();
+        insert_file(
+            &datastore,
+            MovieFile {
+                path: if id == "m-tidewell" {
+                    "/media/Movies/Tidewell/Tidewell.mkv"
+                } else {
+                    "/media/Movies/Tidewell Main Only/Tidewell.mkv"
+                },
+                hdr: Some("HDR10"),
+                audio: Some("ac3"),
+                quality_id: "720p",
+                ..movie_file(
+                    if id == "m-tidewell" {
+                        "f-tidewell-main"
+                    } else {
+                        "f-tidewell-main-only"
+                    },
+                    id,
+                    100,
+                    (1280, 720),
+                )
+            },
+        )
+        .await;
+    }
+    insert_file(
+        &datastore,
+        MovieFile {
+            path: "/media/Movies/Tidewell/Tidewell (UHD).mkv",
+            hdr: Some("Dolby Vision"),
+            audio: Some("TrueHD"),
+            quality_id: "2160p",
+            ..movie_file("f-tidewell-added", "m-tidewell", 9_000, (3840, 2160))
+        },
+    )
+    .await;
+    exec(
+        &datastore,
+        "UPDATE media_files SET profile_slot = {} WHERE id = {}",
+        vec![
+            SqlArg::Text("q00000000000000c1".into()),
+            SqlArg::Text("f-tidewell-added".into()),
+        ],
+    )
+    .await;
+
+    let with_added = catalog_media_columns(&datastore, "m-tidewell").await;
+    let main_only = catalog_media_columns(&datastore, "m-tidewell-main-only").await;
+    assert_eq!(with_added.len(), 4, "{with_added:?}");
+    assert_eq!(with_added, main_only);
+}
+
+/// A file made from another file sorts, filters and shows by the quality it
+/// came from, through one probe of the source's key; its HDR format, audio codec
+/// and size stay its own, and a title without a source reads as it did.
+#[tokio::test]
+async fn catalog_quality_follows_a_files_source() {
+    let pool = sqlx::sqlite::SqlitePoolOptions::new()
+        .max_connections(1)
+        .connect("sqlite::memory:")
+        .await
+        .unwrap();
+    scryer_infrastructure_datastore::migrations::replay_source_catalog_for_fresh_install(
+        &pool, None, true,
+    )
+    .await
+    .unwrap();
+    let datastore = StoreDatastore::sqlite(pool, Arc::new(tokio::sync::Mutex::new(())));
+    let library = scryer_domain::default_library_id_for_facet(&MediaFacet::Movie);
+    let root = SqlRuntime::fetch_optional(
+        datastore.read_exec(),
+        "SELECT id FROM library_roots WHERE library_id = {} LIMIT 1",
+        &[SqlArg::Text(library.clone())],
+    )
+    .await
+    .unwrap()
+    .unwrap()
+    .text("id")
+    .unwrap();
+    let store = TitleStore::new(datastore.clone());
+    // (title, file, quality label, picture size): the encode and its plain twin
+    // hold the same 720p file; the third holds the 2160p file the encode came from.
+    let seeds = [
+        (
+            "m-ashfall-encoded",
+            "f-ashfall-encoded",
+            "720p",
+            (1280, 720),
+        ),
+        ("m-ashfall-plain", "f-ashfall-plain", "720p", (1280, 720)),
+        ("m-ashfall-uhd", "f-ashfall-uhd", "2160p", (3840, 2160)),
+    ];
+    for (title_id, file_id, quality_id, dims) in seeds {
+        let mut title = fixture_title(title_id, title_id, Some(2004));
+        title.library_id = library.clone();
+        title.facet = MediaFacet::Movie;
+        title.root_folder_id = root.clone();
+        TitleRepository::create(&store, title).await.unwrap();
+        let path = format!("/media/Movies/{title_id}/{file_id}.mkv");
+        insert_file(
+            &datastore,
+            MovieFile {
+                path: &path,
+                hdr: Some("HDR10"),
+                audio: Some("ac3"),
+                quality_id,
+                ..movie_file(file_id, title_id, 700, dims)
+            },
+        )
+        .await;
+    }
+
+    let resolution_filter = TitleCatalogFilter {
+        conditions: scryer_application::TitleCatalogConditions {
+            values: vec![scryer_application::TitleCatalogValueCondition {
+                field: TitleCatalogValueField::Resolution,
+                include: vec!["2160P".into()],
+                exclude: Vec::new(),
+            }],
+            ..Default::default()
+        },
+        ..TitleCatalogFilter::default()
+    };
+    let filtered = || async {
+        let (where_sql, args) = build_title_catalog_where_sql(
+            Some(MediaFacet::Movie),
+            std::slice::from_ref(&library),
+            None,
+            &resolution_filter,
+            TitleCatalogSqlDialect::Sqlite,
+        );
+        let sql =
+            format!("SELECT titles.id AS id FROM titles WHERE {where_sql} ORDER BY titles.id");
+        (
+            ids(&datastore, &sql, &args, "resolution filter").await,
+            sql,
+            args,
+        )
+    };
+    let options = || async {
+        TitleRepository::title_catalog_value_options(
+            &store,
+            None,
+            std::slice::from_ref(&library),
+            &[],
+            TitleCatalogValueField::Resolution,
+        )
+        .await
+        .unwrap()
+    };
+
+    let plain_before = catalog_media_columns(&datastore, "m-ashfall-plain").await;
+    let uhd = catalog_media_columns(&datastore, "m-ashfall-uhd").await;
+    assert_eq!(plain_before.len(), 4, "{plain_before:?}");
+    assert_eq!(
+        catalog_media_columns(&datastore, "m-ashfall-encoded").await,
+        plain_before
+    );
+    assert_eq!(filtered().await.0, vec!["m-ashfall-uhd".to_string()]);
+    assert_eq!(
+        options().await,
+        vec!["2160P".to_string(), "720P".to_string()]
+    );
+
+    // The encode records the 2160p file it was made from, with other HDR and
+    // audio and a larger size than its own.
+    exec(
+        &datastore,
+        "INSERT INTO media_file_sources (media_file_id, kind, file_path, size_bytes,
+                                         scan_status, video_width, video_height,
+                                         quality_id, audio_codec_parsed, recorded_at)
+         VALUES ({}, 'transcode', {}, 90000, 'complete', 3840, 2160, '2160p', 'TrueHD',
+                 '2026-01-02T00:00:00Z')",
+        vec![
+            SqlArg::Text("f-ashfall-encoded".into()),
+            SqlArg::Text("/media/Movies/m-ashfall-encoded/source.mkv".into()),
+        ],
+    )
+    .await;
+
+    assert_eq!(
+        catalog_media_columns(&datastore, "m-ashfall-encoded").await,
+        uhd,
+        "the encode reads as the 2160p file, with its own HDR format and audio"
+    );
+    assert_eq!(
+        catalog_media_columns(&datastore, "m-ashfall-plain").await,
+        plain_before
+    );
+    let (matched, filter_sql, filter_args) = filtered().await;
+    assert_eq!(
+        matched,
+        vec!["m-ashfall-encoded".to_string(), "m-ashfall-uhd".to_string()]
+    );
+    assert_eq!(
+        options().await,
+        vec!["2160P".to_string(), "720P".to_string()]
+    );
+
+    // Each read reaches the source through its key, once, and scans no file.
+    let probe =
+        "SEARCH mfs USING INDEX sqlite_autoindex_media_file_sources_1 (media_file_id=?) LEFT-JOIN";
+    let page = |key| {
+        build_title_catalog_page_sql(
+            Some(MediaFacet::Movie),
+            std::slice::from_ref(&library),
+            None,
+            &TitleCatalogFilter::default(),
+            TitleCatalogSort {
+                key,
+                direction: SortDirection::Desc,
+                ..Default::default()
+            },
+            50,
+            0,
+            TitleCatalogSqlDialect::Sqlite,
+            TitleListProjection::default(),
+        )
+    };
+    let mut reads = vec![("resolution filter".to_string(), filter_sql, filter_args)];
+    for key in [
+        TitleCatalogSortKey::Quality,
+        TitleCatalogSortKey::MediaResolution,
+    ] {
+        let (sql, args) = page(key);
+        reads.push((format!("{key:?} sort"), sql, args));
+    }
+    for (name, sql, args) in reads {
+        let plan = sqlite_plan(&datastore, &sql, &args).await;
+        println!("{name}:\n  {}", plan.join("\n  "));
+        assert_eq!(
+            plan.iter()
+                .filter(|detail| detail.as_str() == probe)
+                .count(),
+            1,
+            "{name}: {plan:?}"
+        );
+        assert!(
+            !plan.iter().any(|detail| detail.starts_with("SCAN mf")),
+            "{name}: should not scan files or sources: {plan:?}"
+        );
+    }
 }

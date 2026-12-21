@@ -1170,7 +1170,7 @@ fn looks_like_utc_timestamp(value: &str) -> bool {
     let valid_suffix = suffix == "Z"
         || (value.as_bytes().get(10) == Some(&b' ') && suffix.is_empty())
         || suffix.strip_prefix('.').is_some_and(|fraction| {
-            let digits = fraction.strip_suffix('Z').unwrap_or(fraction);
+            let digits = fraction.trim_suffix('Z');
             !digits.is_empty() && digits.bytes().all(|byte| byte.is_ascii_digit())
         });
     value.len() >= 19

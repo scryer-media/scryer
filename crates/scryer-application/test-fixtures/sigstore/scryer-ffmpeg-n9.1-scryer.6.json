@@ -1,0 +1,61 @@
+{
+  "schema": "scryer.ffmpeg.release.v1",
+  "version": "9.1-scryer.6",
+  "tag": "n9.1-scryer.6",
+  "commit": "9a16c5a57ef5a84b3e9c06f44454b2cadf57a852",
+  "version_line": "n9.1-scryer.6-scryer",
+  "artifacts": [
+    {
+      "target": "linux-x86_64",
+      "os": "linux",
+      "arch": "x86_64",
+      "libc": "glibc",
+      "libc_min": "2.28",
+      "archive": "scryer-ffmpeg-9.1-scryer.6-linux-x86_64.tar.zst",
+      "size": 12991412,
+      "blake3": "8e75dc54f8cbb5152ed1e5e3af27bc1c9a7a9e26a3be8be48119cfe4ebf965cc",
+      "sha256": "c3fa05cb28739ae3fad38f419712e018eb446d55471bb602044ff2ca721d4b76",
+      "binary": "ffmpeg",
+      "binary_size": 58021440,
+      "binary_blake3": "bea8e20c57ce557ecf9ca6e353094e741829ed4e4642edd3dab0a87bec968c61"
+    },
+    {
+      "target": "linux-aarch64",
+      "os": "linux",
+      "arch": "aarch64",
+      "libc": "glibc",
+      "libc_min": "2.28",
+      "archive": "scryer-ffmpeg-9.1-scryer.6-linux-aarch64.tar.zst",
+      "size": 11269853,
+      "blake3": "ce61885c9acf4b35e8980f744f6b922bee401cbd3c0782d213ca8f093b801042",
+      "sha256": "494b5be6adbaee11def3428142207a0089632d42e9a64a0398cc48ada2d542d4",
+      "binary": "ffmpeg",
+      "binary_size": 34204016,
+      "binary_blake3": "6b35d148aa53e6375c9126b5e2be3b1ef5b5f3a473ee84417435a699e64387c4"
+    },
+    {
+      "target": "macos-aarch64",
+      "os": "macos",
+      "arch": "aarch64",
+      "archive": "scryer-ffmpeg-9.1-scryer.6-macos-aarch64.tar.zst",
+      "size": 9932406,
+      "blake3": "099cc37bc3bf9bcfeaedbcd90639aaf465acfcdccc49c2ae8ad1ea418d331c26",
+      "sha256": "e915d63fa55b3c7f5c3383aa3e6c1cc10f07981174e8a806c5604c15bf52d0de",
+      "binary": "ffmpeg",
+      "binary_size": 33480792,
+      "binary_blake3": "fd3fe98ea74b7fe94042407b5c9a2cec1828f0c4ce6a85dd04c8f32df21410c0"
+    },
+    {
+      "target": "windows-x86_64",
+      "os": "windows",
+      "arch": "x86_64",
+      "archive": "scryer-ffmpeg-9.1-scryer.6-windows-x86_64.tar.zst",
+      "size": 12599795,
+      "blake3": "072e93ffcfe7fc24c4f9933cb09be5db9f4a088cc5e67b1ff7254d168c9fedae",
+      "sha256": "f36cb116194b79637e488703f281b4f18750807da60fc22c5f2dbb6549aa17a3",
+      "binary": "ffmpeg.exe",
+      "binary_size": 54593024,
+      "binary_blake3": "08f2006942382dc3471d31480adabde03cd7dc49a177a45651e8fe3b62166a49"
+    }
+  ]
+}

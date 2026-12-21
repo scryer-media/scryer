@@ -30,6 +30,7 @@ fn scope_row(
         landed_bar: None,
         latest_release_decision: None,
         mismatch_recovery_eligible: false,
+        profile_slot: scryer_domain::ProfileSlot::main(),
         created_at: updated_at.to_string(),
         updated_at: updated_at.to_string(),
     }

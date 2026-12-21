@@ -7,7 +7,7 @@ use std::process::{Command, Stdio};
 // Must match `IMPORT_FILE_WORKER_PROTOCOL_VERSION` in
 // `scryer-infrastructure-workflow::workflow::file_importer`; the worker refuses
 // any other version before it reads the request.
-const PROTOCOL_VERSION: u16 = 5;
+const PROTOCOL_VERSION: u16 = 6;
 
 fn run_worker(request: &serde_json::Value) -> Vec<serde_json::Value> {
     let mut child = Command::new(env!("CARGO_BIN_EXE_scryer"))
@@ -114,4 +114,28 @@ fn hidden_import_file_worker_reuses_prepared_state_for_copy() {
         std::fs::read(destination).expect("read destination"),
         b"prepared-copy-payload"
     );
+}
+
+/// Scryer's executable runs the transcode worker in its hidden worker mode,
+/// before any of Scryer's own start-up, and ends with the worker's codes.
+#[test]
+fn hidden_transcode_worker_mode_runs_the_worker_command_line() {
+    let version = Command::new(env!("CARGO_BIN_EXE_scryer"))
+        .args(["__transcode-worker", "--version"])
+        .output()
+        .expect("start hidden transcode worker");
+    assert!(version.status.success(), "{version:?}");
+    let banner = String::from_utf8(version.stdout).expect("banner UTF-8");
+    assert!(
+        banner.starts_with("scryer-transcode-worker "),
+        "the worker's banner, not Scryer's: {banner}"
+    );
+
+    // A stdio link with no core fingerprint is a usage error.
+    let usage = Command::new(env!("CARGO_BIN_EXE_scryer"))
+        .args(["__transcode-worker", "--link-stdio", "--scratch", "unused"])
+        .stdin(Stdio::null())
+        .output()
+        .expect("start hidden transcode worker");
+    assert_eq!(usage.status.code(), Some(2), "{usage:?}");
 }

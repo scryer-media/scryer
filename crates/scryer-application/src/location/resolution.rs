@@ -23,11 +23,17 @@ pub struct FileResolution {
 }
 
 /// How a resolution row's stored file versions are held to the files now.
+///
+/// A version's file numbers only ever say "the same file". Where they do,
+/// the rest of the version is compared as this says; where they moved or are
+/// missing, nothing is decided from the version, and the row's content proof
+/// at the operator's depth settles it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum VersionCheck {
     /// Every stored version compared whole, change time included: a file
-    /// touched since the proof, even with its length and modification time
-    /// put back, no longer holds it.
+    /// whose numbers still say it is the one recorded, touched since the
+    /// proof even with its length and modification time put back, no longer
+    /// holds it.
     Exact,
     /// The change time set aside: this pass renamed the source back from its
     /// set-aside name, which moves the change time of the file, and of the
@@ -35,12 +41,53 @@ pub enum VersionCheck {
     SourcePutBack,
 }
 
+/// What one stored version says of a file read now.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Standing {
+    /// The numbers say the file recorded, compared as the check says.
+    Held,
+    /// The numbers do not say: the content proof settles it.
+    Unsettled,
+    /// The file is gone or unreadable, a symlink's text moved, a row that
+    /// recorded no file now finds one, or the file the numbers name was
+    /// written since (or, for an exact check, touched at all).
+    Broken,
+}
+
 impl VersionCheck {
-    /// The comparison of one file's version read now with the stored one.
-    pub fn holds(self) -> fn(Option<&str>, &str) -> bool {
-        match self {
-            Self::Exact => |actual, expected| actual == Some(expected),
-            Self::SourcePutBack => version_holds,
+    /// Whether `actual`, read now, may still hold what `expected` recorded:
+    /// held by its numbers, or left to a content check. `false` only where
+    /// the version shows the file moved on. No probe.
+    pub(super) fn may_hold(self, actual: Option<&str>, expected: &str) -> bool {
+        self.standing(actual, expected) != Standing::Broken
+    }
+
+    /// What `actual`, read now, says against `expected`. No probe.
+    fn standing(self, actual: Option<&str>, expected: &str) -> Standing {
+        use crate::disk::{Since, StoredVersion};
+        let Some(actual) = actual else {
+            return Standing::Broken;
+        };
+        let (now, then) = (StoredVersion::new(actual), StoredVersion::new(expected));
+        let since = now.since(then);
+        if now.is_symlink() || then.is_symlink() {
+            return match actual == expected
+                || (self == Self::SourcePutBack && since == Since::Unchanged)
+            {
+                true => Standing::Held,
+                false => Standing::Broken,
+            };
+        }
+        // Numbers that still name the file recorded let the rest of the
+        // version speak: a length or time that moved there is the file
+        // written since the proof, which a content sample cannot be trusted
+        // to see, so the proof is spent. Only numbers that do not say leave
+        // it to the content proof.
+        match (self, since) {
+            (_, Since::Unsaid) => Standing::Unsettled,
+            (Self::Exact, Since::Unchanged) if actual == expected => Standing::Held,
+            (Self::SourcePutBack, Since::Unchanged) => Standing::Held,
+            _ => Standing::Broken,
         }
     }
 }
@@ -50,6 +97,14 @@ impl VersionCheck {
 enum SourceName {
     Present,
     Gone,
+}
+
+/// A proof that held: what was at the source's name, and whether the
+/// content proof already settled it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct Held {
+    source: SourceName,
+    by_content: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -68,34 +123,47 @@ impl FileResolution {
         matches!(self.disposition, ResolutionDisposition::Disposal(_))
     }
 
-    /// Whether both files still hold the content this row recorded, as the
-    /// disk service judges a stored version: the same file, length and
-    /// modification time. A rename, a permission change or another link's
-    /// removal moves a file's change time without changing its content, so a
-    /// change time alone does not stale the proof. For a gate that removes
-    /// nothing; one that removes a file asks [`Self::proof_holds_by`].
-    pub async fn proof_is_current(&self) -> bool {
-        self.proof_holds_by(VersionCheck::SourcePutBack).await
+    /// Whether both files still hold the content this row recorded: each
+    /// stored version whose file numbers still name its file, at the same
+    /// length and modification time. A rename, a permission change or another
+    /// link's removal moves a file's change time without changing its
+    /// content, so a change time alone does not stale the proof. Numbers that
+    /// moved or are missing leave it to the content proof at `depth`. For a
+    /// gate that removes nothing; one that removes a file asks
+    /// [`Self::proof_supports_disposal`].
+    ///
+    /// Probes: a read of each name, and where the numbers do not say, the
+    /// content proof's reads at `depth` (see
+    /// [`Self::proof_supports_disposal`]).
+    pub async fn proof_is_current(&self, depth: VerificationDepth) -> bool {
+        self.proof_holds_by(VersionCheck::SourcePutBack, depth)
+            .await
     }
 
     /// [`Self::proof_is_current`] with every stored version compared whole,
     /// change time included, for a caller that reads an unexplained change
     /// time as a change to the file's links.
-    pub async fn proof_is_unchanged(&self) -> bool {
-        self.proof_holds_by(VersionCheck::Exact).await
+    pub async fn proof_is_unchanged(&self, depth: VerificationDepth) -> bool {
+        self.proof_holds_by(VersionCheck::Exact, depth).await
     }
 
     /// Whether both files still hold what this row recorded, each stored
-    /// version compared as `check` says.
-    pub async fn proof_holds_by(&self, check: VersionCheck) -> bool {
-        self.proof_holds(check.holds()).await.is_some()
+    /// version compared as `check` says. A content proof that could not read
+    /// a file does not hold.
+    pub async fn proof_holds_by(&self, check: VersionCheck, depth: VerificationDepth) -> bool {
+        matches!(self.proof_holds(check, depth).await, Ok(Some(_)))
     }
 
     /// `None` when the proof does not hold; otherwise whether it held with
-    /// the source name gone, so a caller needs no second read of it.
-    async fn proof_holds(&self, holds: fn(Option<&str>, &str) -> bool) -> Option<SourceName> {
+    /// the source name gone, so a caller needs no second read of it, and
+    /// whether the content proof settled it.
+    async fn proof_holds(
+        &self,
+        check: VersionCheck,
+        depth: VerificationDepth,
+    ) -> AppResult<Option<Held>> {
         if !self.completed || self.is_disposal() {
-            return None;
+            return Ok(None);
         }
         let source = stored_path_to_path_buf(&self.source_path);
         let destination = stored_path_to_path_buf(&self.destination_path);
@@ -104,59 +172,102 @@ impl FileResolution {
         // compares with the destination's.
         let source_read = Disk::process().fingerprint(&source).await;
         let destination_version = file_version(&destination).await.ok();
-        let expected = self.destination_version.as_deref()?;
-        let held = |held: bool, source: SourceName| held.then_some(source);
+        let Some(expected) = self.destination_version.as_deref() else {
+            return Ok(None);
+        };
+        let destination_standing = check.standing(destination_version.as_deref(), expected);
         if source_read
             .as_ref()
             .is_err_and(|reading| reading.exists() == Some(false))
         {
             // Cleanup may have committed before its title checkpoint. Unlinking
-            // a hardlink changes ctime, but not its identity, length or mtime.
-            return held(
-                holds(destination_version.as_deref(), expected)
-                    || (self.disposition == ResolutionDisposition::Hardlink
-                        && destination_version.as_deref().is_some_and(|actual| {
-                            crate::disk::StoredVersion::new(actual)
-                                .same_content(crate::disk::StoredVersion::new(expected))
-                                == crate::disk::Sameness::Same
-                        })),
-                SourceName::Gone,
-            );
+            // a hardlink changes ctime, but not its numbers, length or mtime.
+            let standing = match destination_standing {
+                Standing::Broken if self.disposition == ResolutionDisposition::Hardlink => {
+                    VersionCheck::SourcePutBack.standing(destination_version.as_deref(), expected)
+                }
+                standing => standing,
+            };
+            return self.settle(standing, SourceName::Gone, depth).await;
         }
         if self.disposition == ResolutionDisposition::Hardlink {
             let (Ok(source_read), Ok(destination_read)) =
                 (source_read, Disk::process().fingerprint(&destination).await)
             else {
-                return None;
+                return Ok(None);
             };
-            return held(
-                super::execution::same_regular_file(&source_read, &destination_read),
-                SourceName::Present,
-            );
+            let standing =
+                match super::execution::regular_file_sameness(&source_read, &destination_read) {
+                    crate::disk::Sameness::Same => Standing::Held,
+                    crate::disk::Sameness::CannotTell => Standing::Unsettled,
+                    crate::disk::Sameness::Different => Standing::Broken,
+                };
+            return self.settle(standing, SourceName::Present, depth).await;
         }
-        if !holds(destination_version.as_deref(), expected) {
-            return None;
+        if destination_standing == Standing::Broken {
+            return Ok(None);
         }
         let source_version = file_version(&source).await.ok();
-        held(
-            match self.source_version.as_deref() {
-                Some(source_expected) => holds(source_version.as_deref(), source_expected),
-                None => source_version.is_none(),
-            },
-            SourceName::Present,
-        )
+        let source_standing = match self.source_version.as_deref() {
+            Some(source_expected) => check.standing(source_version.as_deref(), source_expected),
+            None if source_version.is_none() => Standing::Held,
+            None => Standing::Broken,
+        };
+        let standing = match (destination_standing, source_standing) {
+            (Standing::Broken, _) | (_, Standing::Broken) => Standing::Broken,
+            (Standing::Held, Standing::Held) => Standing::Held,
+            _ => Standing::Unsettled,
+        };
+        // A link that names nothing holds no bytes to compare, so the
+        // destination is held to the recorded hash alone, as it is when the
+        // source is gone. One more probe, for a link the versions left
+        // unsettled only.
+        let source_name = match standing == Standing::Unsettled
+            && source_read.is_ok_and(|mark| mark.kind() == Some(EntryKind::Symlink))
+            && Disk::process().follow(&source).await.exists() == Some(false)
+        {
+            true => SourceName::Gone,
+            false => SourceName::Present,
+        };
+        self.settle(standing, source_name, depth).await
+    }
+
+    /// The proof as `standing` leaves it: a version the numbers did not
+    /// settle is held to the row's content proof at `depth`.
+    async fn settle(
+        &self,
+        standing: Standing,
+        source: SourceName,
+        depth: VerificationDepth,
+    ) -> AppResult<Option<Held>> {
+        match standing {
+            Standing::Broken => Ok(None),
+            Standing::Held => Ok(Some(Held {
+                source,
+                by_content: false,
+            })),
+            Standing::Unsettled => {
+                Ok(self
+                    .content_holds(source, depth, false)
+                    .await?
+                    .then_some(Held {
+                        source,
+                        by_content: true,
+                    }))
+            }
+        }
     }
 
     /// Whether this record proves enough to dispose of the source.
     ///
-    /// [`Self::proof_is_current`] is the fast negative and stays the first
-    /// question: a `file_version` mismatch short-circuits without reading a
-    /// byte. It is not, however, an answer about *content*. A version is length
-    /// and timestamps, and a destination can be rewritten between the copy and
-    /// the resume in a way that preserves them — a same-length rewrite, a
-    /// restore from backup on a filesystem whose signature cannot tell the two
-    /// apart. Disposal is irreversible, so past the fast negative the bytes
-    /// themselves have to agree with what was recorded.
+    /// The stored versions come first: where their file numbers still name
+    /// the files recorded, a version that moved is the fast negative and
+    /// short-circuits without reading a byte. Numbers that moved or are
+    /// missing decide nothing, and the content proof below settles the
+    /// versions instead. A version is not an answer about *content* either:
+    /// a destination can be rewritten between the copy and the resume in a
+    /// way that keeps its length and times. Disposal is irreversible, so the
+    /// bytes themselves have to agree with what was recorded.
     ///
     /// The destination's full hash, the disk service's answer, is compared
     /// against the record's `identity_hash`, the full-file BLAKE3 the
@@ -171,7 +282,8 @@ impl FileResolution {
     /// A hardlink this operation placed whose source name is already gone,
     /// removed by this operation's own cleanup, leaves one name to judge: the
     /// retained name holding the recorded version is the proof at quick
-    /// depth, and a recorded hash is still held to at either depth.
+    /// depth, and a recorded hash is still held to at either depth. With its
+    /// numbers moved and no hash, nothing proves it.
     ///
     /// The stored versions are compared as `versions` says: whole, unless
     /// this cleanup has just put the source back from its set-aside name.
@@ -180,49 +292,82 @@ impl FileResolution {
         depth: VerificationDepth,
         versions: VersionCheck,
     ) -> AppResult<bool> {
-        let Some(source_name) = self.proof_holds(versions.holds()).await else {
-            return Ok(false);
-        };
+        match self.proof_holds(versions, depth).await? {
+            None => Ok(false),
+            Some(held) if held.by_content => Ok(true),
+            Some(held) => self.content_holds(held.source, depth, true).await,
+        }
+    }
+
+    /// The row's content proof at `depth`, as
+    /// [`Self::proof_supports_disposal`] describes it. `versions_held` is
+    /// whether the file numbers settled the stored versions: where they did
+    /// not, a source still present is held to the recorded hash as well at
+    /// full depth, since it is the file a disposal removes.
+    ///
+    /// Probes: at quick depth a sample of both files, or of the destination
+    /// alone against its recorded hash where the source is gone; at full
+    /// depth a whole read of the destination, and of the source where it is
+    /// compared.
+    async fn content_holds(
+        &self,
+        source_name: SourceName,
+        depth: VerificationDepth,
+        versions_held: bool,
+    ) -> AppResult<bool> {
+        let source = stored_path_to_path_buf(&self.source_path);
         let destination = stored_path_to_path_buf(&self.destination_path);
-        let linked_and_gone =
-            self.disposition == ResolutionDisposition::Hardlink && source_name == SourceName::Gone;
-        let check = match self.identity_hash.as_deref() {
-            None if linked_and_gone && depth != VerificationDepth::Full => return Ok(true),
-            Some(identity_hash) if linked_and_gone => {
-                Disk::process()
-                    .check_against(
-                        crate::disk::CheckSide::new(destination.as_path()),
-                        Some(identity_hash),
-                    )
-                    .await
+        let disk = Disk::process();
+        let check = match (self.identity_hash.as_deref(), source_name) {
+            (None, SourceName::Gone) => {
+                return Ok(versions_held
+                    && self.disposition == ResolutionDisposition::Hardlink
+                    && depth != VerificationDepth::Full);
+            }
+            (Some(identity_hash), SourceName::Gone) => {
+                disk.check_against(
+                    crate::disk::CheckSide::new(destination.as_path()),
+                    Some(identity_hash),
+                )
+                .await
             }
             _ if depth != VerificationDepth::Full => {
-                let source = stored_path_to_path_buf(&self.source_path);
-                Disk::process()
-                    .check(
-                        crate::disk::CheckSide::new(source.as_path()),
-                        crate::disk::CheckSide::new(destination.as_path()),
-                        crate::disk::Depth::Quick,
-                    )
-                    .await
+                disk.check(
+                    crate::disk::CheckSide::new(source.as_path()),
+                    crate::disk::CheckSide::new(destination.as_path()),
+                    crate::disk::Depth::Quick,
+                )
+                .await
             }
-            Some(identity_hash) => {
-                Disk::process()
-                    .check_against(
-                        crate::disk::CheckSide::new(destination.as_path()),
-                        Some(identity_hash),
-                    )
-                    .await
+            (Some(identity_hash), SourceName::Present) => {
+                if !versions_held {
+                    match disk
+                        .check_against(
+                            crate::disk::CheckSide::new(source.as_path()),
+                            Some(identity_hash),
+                        )
+                        .await
+                    {
+                        crate::disk::Check::Same => {}
+                        crate::disk::Check::Differs | crate::disk::Check::Changed => {
+                            return Ok(false);
+                        }
+                        crate::disk::Check::Unread(why) => return Err(file_error(&source, why)),
+                    }
+                }
+                disk.check_against(
+                    crate::disk::CheckSide::new(destination.as_path()),
+                    Some(identity_hash),
+                )
+                .await
             }
-            None => {
-                let source = stored_path_to_path_buf(&self.source_path);
-                Disk::process()
-                    .check(
-                        crate::disk::CheckSide::new(source.as_path()),
-                        crate::disk::CheckSide::new(destination.as_path()),
-                        crate::disk::Depth::Full,
-                    )
-                    .await
+            (None, SourceName::Present) => {
+                disk.check(
+                    crate::disk::CheckSide::new(source.as_path()),
+                    crate::disk::CheckSide::new(destination.as_path()),
+                    crate::disk::Depth::Full,
+                )
+                .await
             }
         };
         match check {
@@ -282,6 +427,8 @@ pub struct ConflictResolver {
     pub contexts: BTreeMap<String, String>,
     claims: Mutex<BTreeMap<PathBuf, Arc<tokio::sync::Mutex<()>>>>,
     media_results: Mutex<BTreeMap<(String, String, PathBuf), MediaResultSender>>,
+    /// What this operation has settled about its pairs of folders.
+    folders: super::execution::FolderPairs,
 }
 
 impl ConflictResolver {
@@ -294,7 +441,15 @@ impl ConflictResolver {
             contexts,
             claims: Mutex::new(BTreeMap::new()),
             media_results: Mutex::new(BTreeMap::new()),
+            folders: super::execution::FolderPairs::default(),
         }
+    }
+
+    /// Share `folders` with the rest of the operation; see
+    /// [`super::execution::RootMoveFileMover::with_folder_pairs`].
+    pub(crate) fn with_folder_pairs(mut self, folders: super::execution::FolderPairs) -> Self {
+        self.folders = folders;
+        self
     }
 
     pub async fn resolve(
@@ -374,7 +529,7 @@ impl ConflictResolver {
             .lock()
             .unwrap_or_else(|e| e.into_inner())
             .get(&(operation_id.into(), title_id.into(), source.to_path_buf()))
-            .map_or(0, MediaResultSender::receiver_count)
+            .map_or_default(MediaResultSender::receiver_count)
     }
 
     async fn companion_destination(
@@ -405,7 +560,7 @@ impl ConflictResolver {
                 )
                 .await?;
             let resolved = if let Some(row) = saved.first()
-                && row.proof_is_current().await
+                && row.proof_is_current(request.depth).await
             {
                 stored_path_to_path_buf(&row.destination_path)
             } else {
@@ -514,12 +669,13 @@ impl ConflictResolver {
                                 compared_before.saturating_add(total),
                             );
                         });
-                    let proof = compare_existing(
+                    let proof = compare_existing_in(
                         source,
                         &destination,
                         &comparison,
                         request.file.source_content.as_ref(),
                         request.depth,
+                        &self.folders,
                     )
                     .await?;
                     // Distinct occupied names are additional work, not retries.
@@ -592,8 +748,13 @@ impl ConflictResolver {
             if !verified.permits_source_removal() {
                 return Ok(verified);
             }
-            if record.destination_version.is_some()
-                && record.destination_version != Some(file_version(&destination).await?)
+            // The versions recorded before the comparison or the copy are held
+            // as a put-back source's are: the comparison may have set the
+            // source aside and back, which moves only its change time. Numbers
+            // that no longer say leave it to the content proof just made.
+            if let Some(expected) = record.destination_version.as_deref()
+                && !VersionCheck::SourcePutBack
+                    .may_hold(Some(file_version(&destination).await?.as_str()), expected)
             {
                 return Err(AppError::validation_refused(
                     crate::error_reasons::location::DESTINATION_CHANGED_DURING_COMPARISON,
@@ -618,7 +779,10 @@ impl ConflictResolver {
                 // Nothing is read for this: both hashes are already in hand.
                 let disagrees_with_stored_hash = match probed.as_ref() {
                     Ok(version) => {
-                        record.source_version.as_deref() == Some(version.as_str())
+                        record
+                            .source_version
+                            .as_deref()
+                            .is_some_and(|recorded| version_still_holds(version, recorded))
                             && copy_disagrees_with_stored_hash(
                                 request.depth,
                                 request.file.source_content.as_ref(),
@@ -645,7 +809,9 @@ impl ConflictResolver {
                         .await;
                 }
                 let source_version = probed?;
-                if record.source_version != Some(source_version) {
+                if !record.source_version.as_deref().is_some_and(|expected| {
+                    VersionCheck::SourcePutBack.may_hold(Some(source_version.as_str()), expected)
+                }) {
                     return Err(AppError::validation_refused(
                         crate::error_reasons::location::SOURCE_CHANGED_DURING_TRANSFER,
                         "The source changed during transfer. It was preserved; try again when the file is no longer changing.",
@@ -687,8 +853,18 @@ impl ConflictResolver {
                 let hashes = hash_existing_file_with_progress(&destination, CopyProgress::none())
                     .await
                     .map_err(|error| file_error(&destination, error))?;
-                if record.source_version != Some(file_version(source).await?)
-                    || record.destination_version != Some(file_version(&destination).await?)
+                let held = |recorded: &Option<String>, path: &Path| {
+                    let recorded = recorded.clone();
+                    let path = path.to_path_buf();
+                    async move {
+                        match recorded {
+                            Some(recorded) => still_holds_version(&path, &recorded).await,
+                            None => false,
+                        }
+                    }
+                };
+                if !held(&record.source_version, source).await
+                    || !held(&record.destination_version, &destination).await
                 {
                     return Err(AppError::validation_refused(
                         super::conflicts::refusal::FILE_CHANGED,
@@ -794,8 +970,49 @@ fn file_error(path: &Path, error: impl std::fmt::Display) -> AppError {
     )
 }
 
+/// The version a location row stores for the entry at `path`, read without
+/// following links: a regular file's from the disk service's read, and a
+/// symlink's from its target and its own time. The text is the one every
+/// earlier build wrote, so rows of either age read alike. Callers never
+/// compare it as text: [`version_still_holds`] asks the disk service.
+///
+/// Probes: one read of the name; one more to read a symlink's target.
 pub async fn file_version(path: &Path) -> AppResult<String> {
-    Ok(file_version_and_metadata(path).await?.0)
+    let disk = Disk::process();
+    let mark = disk
+        .fingerprint(path)
+        .await
+        .map_err(|reading| file_error(path, reading.absence()))?;
+    if mark.kind() == Some(crate::disk::EntryKind::Symlink) {
+        let target = disk
+            .read_link(path)
+            .await
+            .map_err(|error| file_error(path, error.words()))?;
+        let modified = mark
+            .modified()
+            .ok_or_else(|| std::io::Error::other("modification time unavailable"));
+        return Ok(format!(
+            "symlink:{}:{modified:?}",
+            path_to_stored_string(&target)
+        ));
+    }
+    file_version_of(path, &mark)
+}
+
+/// Whether `actual`, a version read now, still holds `recorded`, as the disk
+/// service judges it: file numbers that do not say one file are set aside
+/// and the record's length and time decide. No probe.
+pub(crate) fn version_still_holds(actual: &str, recorded: &str) -> bool {
+    Disk::process().version_holds(actual, recorded)
+}
+
+/// Whether the entry at `path`, read now, still holds `recorded`; see
+/// [`version_still_holds`]. A name that does not read does not hold.
+/// Probes: [`file_version`]'s.
+pub(crate) async fn still_holds_version(path: &Path, recorded: &str) -> bool {
+    file_version(path)
+        .await
+        .is_ok_and(|actual| version_still_holds(&actual, recorded))
 }
 
 /// Read a regular file and its persisted version without following links.
@@ -804,6 +1021,12 @@ pub(crate) async fn regular_file_snapshot(path: &Path) -> AppResult<(String, cra
         .fingerprint(path)
         .await
         .map_err(|reading| file_error(path, reading.absence()))?;
+    let version = file_version_of(path, &mark)?;
+    Ok((version, mark))
+}
+
+/// A regular file's stored version from the disk service's read of it.
+pub(super) fn file_version_of(path: &Path, mark: &crate::disk::Mark) -> AppResult<String> {
     if mark.kind() != Some(crate::disk::EntryKind::File) {
         return Err(file_error(path, "not a regular file"));
     }
@@ -817,22 +1040,7 @@ pub(crate) async fn regular_file_snapshot(path: &Path) -> AppResult<(String, cra
                 .and_then(crate::file_source_signature::file_source_signature_from_modified),
         )
         .map(|(len, signature)| format!("{len}:{}:{}", signature.scheme, signature.value));
-    Ok((
-        version.ok_or_else(|| file_error(path, "file version is unavailable"))?,
-        mark,
-    ))
-}
-
-/// Whether a file read now as `actual` still holds the content a row stored
-/// as `expected`: the same text, or the disk service's answer that both name
-/// one file with the same length and modification time. No probe.
-pub(super) fn version_holds(actual: Option<&str>, expected: &str) -> bool {
-    actual.is_some_and(|actual| {
-        actual == expected
-            || crate::disk::StoredVersion::new(actual)
-                .same_content(crate::disk::StoredVersion::new(expected))
-                == crate::disk::Sameness::Same
-    })
+    version.ok_or_else(|| file_error(path, "file version is unavailable"))
 }
 
 /// Whether a full-depth copy's streamed hash contradicts the full hash the
@@ -865,63 +1073,22 @@ async fn copy_disagrees_with_stored_hash(
     }
 }
 
-/// [`file_version`] together with the metadata it was read from, for a caller
-/// that needs both from the one probe.
-#[allow(clippy::disallowed_methods)] // disk-guard: raw dev/ino/ctime versions
-async fn file_version_and_metadata(path: &Path) -> AppResult<(String, std::fs::Metadata)> {
-    let metadata = tokio::fs::symlink_metadata(path)
-        .await
-        .map_err(|error| file_error(path, error))?;
-    let version = file_version_from_metadata(path, &metadata).await?;
-    Ok((version, metadata))
-}
-
-#[allow(clippy::disallowed_methods)] // disk-guard: symlink target versions
-async fn file_version_from_metadata(
-    path: &Path,
-    metadata: &std::fs::Metadata,
-) -> AppResult<String> {
-    if metadata.file_type().is_symlink() {
-        let target = tokio::fs::read_link(path)
-            .await
-            .map_err(|error| file_error(path, error))?;
-        return Ok(format!(
-            "symlink:{}:{:?}",
-            path_to_stored_string(&target),
-            metadata.modified()
-        ));
-    }
-    if !metadata.is_file() {
-        return Err(file_error(path, "not a regular file"));
-    }
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::MetadataExt;
-        Ok(format!(
-            "{}:{}:{}:{}:{}:{}:{}",
-            metadata.dev(),
-            metadata.ino(),
-            metadata.len(),
-            metadata.mtime(),
-            metadata.mtime_nsec(),
-            metadata.ctime(),
-            metadata.ctime_nsec()
-        ))
-    }
-    #[cfg(not(unix))]
-    {
-        let signature =
-            crate::file_source_signature::file_source_signature_from_metadata(metadata)?;
-        Ok(format!(
-            "{}:{}:{}",
-            metadata.len(),
-            signature.scheme,
-            signature.value
-        ))
-    }
-}
-
-#[allow(clippy::disallowed_methods)] // disk-guard: raw dev/ino and link count guard
+/// Compares a source with a file already at its destination, in the order of
+/// evidence. Equal file numbers say one file: the same path or one entry is
+/// refused, and a proven second link is a rename. Otherwise the disk
+/// service checks their content at `depth`; content that differs proves two
+/// files and nothing more is read. Only a pair whose content matches is then
+/// shown to be two directory entries, by listing, or by setting the source
+/// aside where a listing cannot tell; a pair not shown two is refused.
+///
+/// Probes, ordinary case (two files of other content): one read of each
+/// name, and the quick check's open, two handle stats and two sampled
+/// windows of each. Matching content adds, at full depth, each file read
+/// whole (the source's answered from its record while it still fits it),
+/// then two resolutions, two follow-reads of the folders and at most one
+/// listing of each; renamed aside where those do not tell. Numbers that say
+/// one file: two resolutions, and for a second name the folder reads and
+/// listings.
 pub async fn compare_existing(
     source: &Path,
     destination: &Path,
@@ -929,62 +1096,76 @@ pub async fn compare_existing(
     known: Option<&KnownSourceContent>,
     depth: VerificationDepth,
 ) -> AppResult<VerifiedFile> {
-    let (_, source_metadata) = file_version_and_metadata(source).await?;
-    let (_, destination_metadata) = file_version_and_metadata(destination).await?;
+    let folders = super::execution::FolderPairs::default();
+    compare_existing_in(source, destination, progress, known, depth, &folders).await
+}
+
+/// [`compare_existing`] within an operation that keeps what it has settled
+/// about its pairs of folders in `folders`.
+pub(crate) async fn compare_existing_in(
+    source: &Path,
+    destination: &Path,
+    progress: &CopyProgress,
+    known: Option<&KnownSourceContent>,
+    depth: VerificationDepth,
+    folders: &super::execution::FolderPairs,
+) -> AppResult<VerifiedFile> {
     // A source that is a symbolic link was copied as the file it names, so
     // it is compared as that file: the disk service reads it through the
-    // link, on every platform alike, so that every later read of the source
-    // is held to the same file. The destination is held to its own name.
-    // std's metadata names no file on Windows, so there the disk service
-    // reads each unlinked name once more; on unix the metadata's own mark is
-    // used.
-    let source_read = match source_metadata.file_type().is_symlink() {
-        true => Disk::process().fingerprint_followed(source).await,
-        false => super::execution::mark_beside(source, &source_metadata).await,
+    // link, so that every later read of the source is held to the same
+    // file. The destination is held to its own name.
+    let source_read = match Disk::process().fingerprint(source).await {
+        Ok(read) if read.kind() == Some(EntryKind::Symlink) => {
+            Disk::process().fingerprint_followed(source).await
+        }
+        read => read,
     }
     .map_err(|reading| unread(source, reading))?;
-    let destination_read = super::execution::mark_beside(destination, &destination_metadata)
+    let destination_read = Disk::process()
+        .fingerprint(destination)
         .await
         .map_err(|reading| unread(destination, reading))?;
-    if source_read.kind() != Some(EntryKind::File) || !destination_metadata.is_file() {
+    if source_read.kind() != Some(EntryKind::File)
+        || destination_read.kind() != Some(EntryKind::File)
+    {
         return Err(AppError::validation_refused(
             crate::error_reasons::location::EXISTING_PATH_NOT_REGULAR_FILE,
             "An existing path is not a regular file. Resolve the conflicting path and try again; the source was preserved.",
         ));
     }
     let source_len = source_read.len().unwrap_or_default();
-    // A pair that cannot be told apart is checked as one file would be: the
-    // same path or one entry is refused, and two entries are compared below.
-    if super::execution::regular_file_sameness(&source_read, &destination_read)
-        != crate::disk::Sameness::Different
-    {
-        let resolved = super::execution::Resolved::of(source, destination).await;
-        if resolved.one_path() {
-            return Err(AppError::validation_refused(
-                crate::error_reasons::location::SOURCE_DESTINATION_SAME_PATH,
-                "The source and destination are the same path.",
-            ));
-        }
-        match super::execution::shared_inode(source, destination, &source_read, &destination_read)
+    let same_path = || {
+        AppError::validation_refused(
+            crate::error_reasons::location::SOURCE_DESTINATION_SAME_PATH,
+            "The source and destination are the same path.",
+        )
+    };
+    let disk_depth = super::verify::disk_depth(depth);
+    if source_read.numbers_say_one_file(&destination_read) {
+        if super::execution::Resolved::of(source, destination)
             .await
+            .one_path()
         {
-            super::execution::SharedInode::SecondLink => {
-                return Ok(VerifiedFile::same_filesystem_rename(
-                    source.to_path_buf(),
-                    destination.to_path_buf(),
-                    VerificationDepth::Full,
-                ));
-            }
-            super::execution::SharedInode::OneEntry => {
-                return Err(super::execution::one_entry_refusal());
-            }
-            // Synthesized inodes: prove the pair by content below.
-            super::execution::SharedInode::Distinct => {}
+            return Err(same_path());
         }
+        return match super::execution::shared_inode(
+            source,
+            destination,
+            &source_read,
+            &destination_read,
+            disk_depth,
+            folders,
+        )
+        .await?
+        {
+            super::execution::SharedInode::SecondLink => Ok(VerifiedFile::same_filesystem_rename(
+                source.to_path_buf(),
+                destination.to_path_buf(),
+                VerificationDepth::Full,
+            )),
+            _ => Err(super::execution::one_entry_refusal()),
+        };
     }
-    // A file read here must still be the one first stat'ed above: a change
-    // between that stat and the read is as much a change while being
-    // compared as one during the read.
     let changed = || {
         AppError::validation_refused(
             crate::error_reasons::location::FILE_CHANGED_WHILE_BEING_COMPARED,
@@ -1009,7 +1190,17 @@ pub async fn compare_existing(
         crate::disk::Check::Changed => return Err(changed()),
         crate::disk::Check::Unread(why) => return Err(file_error(destination, why)),
     }
+    // A matched pair is two files only once shown two entries.
     if depth != VerificationDepth::Full {
+        super::execution::tell_entries_apart(
+            source,
+            &source_read,
+            destination,
+            &destination_read,
+            disk_depth,
+            folders,
+        )
+        .await?;
         return Ok(VerifiedFile {
             source_path: source.to_path_buf(),
             destination_path: destination.to_path_buf(),
@@ -1025,7 +1216,8 @@ pub async fn compare_existing(
     // from what its catalog row recorded while the file still fits that
     // record, and then only the destination is read; otherwise both are.
     // Every read is held to the file it began on, and one that saw its file
-    // change refuses the comparison.
+    // change refuses the comparison. The hashes are the evidence; the first
+    // reads of the names only say which names were compared.
     let recorded = match known {
         Some(known) => Disk::process()
             .full_hash(known.ask(source).recorded_only())
@@ -1037,17 +1229,13 @@ pub async fn compare_existing(
         Some(_) => 0,
         None => source_len,
     };
-    let total = source_size.saturating_add(destination_metadata.len());
+    let total = source_size.saturating_add(destination_read.len().unwrap_or_default());
     progress.comparison(0, total);
     let source_hash = match (recorded, known) {
         (Some(recorded), _) => recorded,
         (None, known) => {
             let ask = known.map_or_else(|| HashAsk::new(source), |known| known.ask(source));
-            let read = compared_full_hash(source, ask, progress, 0, total).await?;
-            if !source_read.compare(&read.mark).is_untouched() {
-                return Err(changed());
-            }
-            read
+            compared_full_hash(source, ask, progress, 0, total).await?
         }
     };
     let destination_hash = compared_full_hash(
@@ -1058,12 +1246,6 @@ pub async fn compare_existing(
         total,
     )
     .await?;
-    if !destination_read
-        .compare(&destination_hash.mark)
-        .is_untouched()
-    {
-        return Err(changed());
-    }
     let identical = source_hash.blake3 == destination_hash.blake3
         && source_hash.size_bytes == destination_hash.size_bytes;
     if !identical {
@@ -1072,6 +1254,15 @@ pub async fn compare_existing(
     let hashes = streamed_hashes(&destination_hash)
         .or_else(|| streamed_hashes(&source_hash))
         .ok_or_else(|| file_error(destination, "no whole-file CRC was taken of it"))?;
+    super::execution::tell_entries_apart(
+        source,
+        &source_read,
+        destination,
+        &destination_read,
+        disk_depth,
+        folders,
+    )
+    .await?;
     Ok(VerifiedFile {
         source_path: source.to_path_buf(),
         destination_path: destination.to_path_buf(),

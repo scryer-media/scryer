@@ -6,6 +6,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { Panel } from "@/components/common/panel";
 import { createPortal } from "react-dom";
 import { useClient } from "urql";
 import {
@@ -86,6 +87,7 @@ import {
   type IndexerClientSort,
   type IndexerClientSortKey,
 } from "@/lib/utils/indexer-client-sort";
+import { TABLE_FRAME_CLASS } from "@/lib/utils/panel-styles";
 
 /** Below 1279px these tables become one card per row, like the indexers table. */
 const NARROW_TABLE =
@@ -484,16 +486,11 @@ export function SettingsIndexerClientsContainer() {
           )
         : null}
 
-      <div
+      <Panel
         id="settings-indexer-client-endpoints"
-        className="rounded border border-border"
+        title={t("indexerClients.endpoints")}
       >
-        <div className="border-b border-border px-3 py-2">
-          <CardTitle className="text-base">
-            {t("indexerClients.endpoints")}
-          </CardTitle>
-        </div>
-        <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-4 gap-y-2 p-3">
+        <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-4 gap-y-2">
           {PROTOCOLS.map((protocol) => (
             <Fragment key={protocol}>
               <span className="font-medium text-[var(--scry-ink2)]">
@@ -516,7 +513,7 @@ export function SettingsIndexerClientsContainer() {
             </Fragment>
           ))}
         </div>
-      </div>
+      </Panel>
 
       {error ? (
         <div
@@ -539,30 +536,40 @@ export function SettingsIndexerClientsContainer() {
         </div>
       ) : null}
 
-      <div
+      <Panel
         id="settings-indexer-clients-table-card"
-        className="rounded border border-border"
+        title={t("indexerClients.existing")}
+        actions={
+          <>
+            <IconButton
+              id="settings-indexer-clients-refresh"
+              label={t("label.refresh")}
+              disabled={busy || loading}
+              onClick={() => {
+                setError(null);
+                void load();
+              }}
+            >
+              {loading ? (
+                <LoadingMark className="h-4 w-4" />
+              ) : (
+                <RefreshCw className="h-4 w-4" />
+              )}
+            </IconButton>
+            {clients !== null && !(editorOpen && editing === null) ? (
+              <AddNewButton
+                id="settings-indexer-client-create"
+                size="header"
+                icon={Plus}
+                label={t("indexerClients.create")}
+                onClick={startCreate}
+                disabled={busy}
+              />
+            ) : null}
+          </>
+        }
+        flush
       >
-        <div className="flex items-center justify-between gap-3 border-b border-border px-3 py-2">
-          <CardTitle className="text-base">
-            {t("indexerClients.existing")}
-          </CardTitle>
-          <IconButton
-            id="settings-indexer-clients-refresh"
-            label={t("label.refresh")}
-            disabled={busy || loading}
-            onClick={() => {
-              setError(null);
-              void load();
-            }}
-          >
-            {loading ? (
-              <LoadingMark className="h-4 w-4" />
-            ) : (
-              <RefreshCw className="h-4 w-4" />
-            )}
-          </IconButton>
-        </div>
         {accessRefusal && clients === null ? (
           <div
             id="settings-indexer-clients-access"
@@ -833,7 +840,7 @@ export function SettingsIndexerClientsContainer() {
             </TableBody>
           </Table>
         )}
-      </div>
+      </Panel>
 
       {clients !== null && editorOpen ? (
         <Card aria-busy={busy}>
@@ -929,7 +936,7 @@ export function SettingsIndexerClientsContainer() {
                 <legend className="mb-1 text-sm font-medium">
                   {t("indexerClients.grants")}
                 </legend>
-                <div className="rounded border border-border">
+                <div className={TABLE_FRAME_CLASS}>
                   <Table
                     id="indexer-client-grants"
                     overflow="clip"
@@ -1099,6 +1106,17 @@ export function SettingsIndexerClientsContainer() {
                           </TableRow>
                         );
                       })}
+                      {sources.length === 0 ? (
+                        <TableRow>
+                          <TableCell
+                            id="indexer-client-grants-empty"
+                            colSpan={5}
+                            className="py-3 text-[var(--scry-muted3)]"
+                          >
+                            {t("settings.noIndexersFound")}
+                          </TableCell>
+                        </TableRow>
+                      ) : null}
                     </TableBody>
                   </Table>
                 </div>
@@ -1125,18 +1143,6 @@ export function SettingsIndexerClientsContainer() {
             </CardContent>
           </form>
         </Card>
-      ) : null}
-
-      {clients !== null && !(editorOpen && editing === null) ? (
-        <div className="flex justify-center">
-          <AddNewButton
-            id="settings-indexer-client-create"
-            icon={Plus}
-            label={t("indexerClients.create")}
-            onClick={startCreate}
-            disabled={busy}
-          />
-        </div>
       ) : null}
 
       <ConfirmDialog

@@ -17,6 +17,7 @@ export const DEFAULT_INSTANCE_FEATURES: InstanceFeatures = {
   apiExplorerEnabled: false,
   experimentalFeaturesEnabled: false,
   personalizedDiscoveryEnabled: true,
+  transcodingDisabledByEnvironment: false,
   disabledFacets: [],
   viewableFacets: null,
 };
@@ -42,6 +43,8 @@ function normalizeInstanceFeatures(
     personalizedDiscoveryEnabled:
       features?.personalizedDiscoveryEnabled ??
       DEFAULT_INSTANCE_FEATURES.personalizedDiscoveryEnabled,
+    transcodingDisabledByEnvironment:
+      features?.transcodingDisabledByEnvironment ?? false,
     disabledFacets: features?.disabledFacets ?? [],
     viewableFacets: features?.viewableFacets ?? null,
   };

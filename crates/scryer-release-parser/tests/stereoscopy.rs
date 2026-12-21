@@ -64,6 +64,7 @@ fn stereo_prefix_source_and_identity_recovery_boundaries() {
     }
     let mut target = context("Known Title 3D");
     target.aliases.push(ContextAlias {
+        season: None,
         name: "Another Title".into(),
     });
     assert!(
@@ -267,6 +268,7 @@ fn stereo_title_alias_and_group_collisions_are_protected() {
     }
     let mut target = context("Known Title");
     target.aliases.push(ContextAlias {
+        season: None,
         name: "3D Another Title".into(),
     });
     let parsed = best_parse_for_target(

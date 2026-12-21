@@ -1440,8 +1440,7 @@ impl AppUseCase {
             provider: subscription.source.provider,
             owner_is_requester: subscription.owner_user_id == actor.id,
             owner_list_policy: policy
-                .map(|policy| policy.policy)
-                .unwrap_or_default()
+                .map_or_default(|policy| policy.policy)
                 .as_str()
                 .to_string(),
             rank: draft.list_rank,

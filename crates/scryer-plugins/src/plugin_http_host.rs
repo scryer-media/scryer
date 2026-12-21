@@ -17,7 +17,7 @@ use scryer_application::{
 
 const DEFAULT_MAX_HTTP_RESPONSE_BYTES: u64 = 50 * 1024 * 1024;
 const PLUGIN_HTTP_WORKER_RESPONSE_GRACE: Duration = Duration::from_secs(1);
-const PINNED_REQUEST_CLIENT_TTL: Duration = Duration::from_secs(5 * 60);
+const PINNED_REQUEST_CLIENT_TTL: Duration = Duration::from_mins(5);
 /// Most origin dispatchers one host keeps alive at once. A plugin talks to a
 /// handful of origins; past this the least recently used idle dispatcher is
 /// let go so a plugin that walks many ports cannot pile up threads. A request
@@ -884,11 +884,10 @@ impl PluginHttpHost {
         let session_headers = proxy_policy
             .as_ref()
             .filter(|policy| request_is_get && policy.config.is_challenge_solver())
-            .map(|policy| {
+            .map_or_default(|policy| {
                 solver::SolvedSessionCache::shared()
                     .session_headers(&solver::solved_session_scope(&policy.config), &request.url)
-            })
-            .unwrap_or_default();
+            });
         let tally = Self::request_tally(state);
         let redirect_context = DirectPluginRedirects {
             runtime: &runtime,
@@ -1051,8 +1050,7 @@ impl PluginHttpHost {
         Ok(host_state
             .last_responses
             .get(plugin_id)
-            .map(|response| response.status_code)
-            .unwrap_or(0))
+            .map_or_default(|response| response.status_code))
     }
 
     pub(crate) fn headers(&self, plugin_id: &str) -> HostResult<Option<BTreeMap<String, String>>> {
@@ -1293,9 +1291,7 @@ pub(crate) fn enforce_allowed_hosts(
     let matches = allowed_hosts.is_some_and(|patterns| {
         patterns.iter().any(|pattern| {
             pattern == host
-                || Pattern::new(pattern)
-                    .map(|compiled| compiled.matches(host))
-                    .unwrap_or(false)
+                || Pattern::new(pattern).map_or_default(|compiled| compiled.matches(host))
         })
     });
 
@@ -2106,7 +2102,10 @@ mod tests {
                                 break;
                             }
                             received.extend_from_slice(&buffer[..read]);
-                            if received.windows(4).any(|window| window == b"\r\n\r\n") {
+                            if received
+                                .array_windows::<4>()
+                                .any(|window| window == b"\r\n\r\n")
+                            {
                                 break;
                             }
                         }
@@ -2253,7 +2252,7 @@ mod tests {
         let url = format!("{}/start", origin.uri());
         let stats = Arc::new(CountingIndexerStatsTracker::default());
         let result = tokio::time::timeout(
-            Duration::from_secs(60),
+            Duration::from_mins(1),
             tokio::task::spawn_blocking({
                 let stats = Arc::clone(&stats);
                 move || {
@@ -2362,7 +2361,7 @@ mod tests {
             let url = format!("{}/start", origin.uri());
             let stats = Arc::new(CountingIndexerStatsTracker::default());
             let result = tokio::time::timeout(
-                Duration::from_secs(60),
+                Duration::from_mins(1),
                 tokio::task::spawn_blocking({
                     let stats = Arc::clone(&stats);
                     move || {
@@ -2440,7 +2439,7 @@ mod tests {
                 .await;
             let url = format!("{}/start", origin.uri());
             let body = tokio::time::timeout(
-                Duration::from_secs(60),
+                Duration::from_mins(1),
                 tokio::task::spawn_blocking(move || {
                     let host = PluginHttpHost::new(
                         vec!["127.0.0.1".into()],
@@ -2500,7 +2499,7 @@ mod tests {
                 .await;
             let url = format!("{}/start", origin.uri());
             let (result, last_status, headers, rate_limit) = tokio::time::timeout(
-                Duration::from_secs(60),
+                Duration::from_mins(1),
                 tokio::task::spawn_blocking(move || {
                     let host = PluginHttpHost::new(
                         vec!["127.0.0.1".into()],
@@ -2559,7 +2558,7 @@ mod tests {
             .await;
         let url = format!("{}/start", origin.uri());
         let result = tokio::time::timeout(
-            Duration::from_secs(60),
+            Duration::from_mins(1),
             tokio::task::spawn_blocking(move || {
                 let host = PluginHttpHost::new(
                     vec!["127.0.0.1".into()],
@@ -2729,8 +2728,9 @@ mod tests {
                                 return;
                             }
                             received.extend_from_slice(&buffer[..read]);
-                            if let Some(at) =
-                                received.windows(4).position(|window| window == b"\r\n\r\n")
+                            if let Some(at) = received
+                                .array_windows::<4>()
+                                .position(|window| window == b"\r\n\r\n")
                             {
                                 break at + 4;
                             }
@@ -3908,7 +3908,10 @@ mod tests {
             let (mut stream, _) = listener.accept().expect("accept fixture request");
             let mut buffer = [0_u8; 4096];
             let mut seen = Vec::new();
-            while !seen.windows(4).any(|window| window == b"\r\n\r\n") {
+            while !seen
+                .array_windows::<4>()
+                .any(|window| window == b"\r\n\r\n")
+            {
                 let read = stream.read(&mut buffer).expect("read fixture request");
                 assert!(read > 0, "client closed before sending its request");
                 seen.extend_from_slice(&buffer[..read]);
@@ -3936,7 +3939,7 @@ mod tests {
                         headers: BTreeMap::new(),
                     },
                     None,
-                    Duration::from_secs(60),
+                    Duration::from_mins(1),
                 )
             }
         });
@@ -3945,7 +3948,7 @@ mod tests {
             let host = host.clone();
             move || {
                 received_rx
-                    .recv_timeout(Duration::from_secs(60))
+                    .recv_timeout(Duration::from_mins(1))
                     .expect("fixture request should arrive");
                 // Every other dispatcher is busy too, so the oldest one, the
                 // origin with the request in flight, is the one let go.
@@ -3968,7 +3971,7 @@ mod tests {
         .expect("eviction task should join");
         assert!(evicted, "the in-flight origin should have been evicted");
 
-        let body = tokio::time::timeout(Duration::from_secs(60), request)
+        let body = tokio::time::timeout(Duration::from_mins(1), request)
             .await
             .expect("request should answer")
             .expect("blocking task should join")

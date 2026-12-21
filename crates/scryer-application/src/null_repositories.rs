@@ -245,6 +245,416 @@ impl ProxyConfigRepository for NullProxyConfigRepository {
     }
 }
 
+/// No library adds a quality profile: every title keeps only its main one.
+#[derive(Default)]
+pub struct NullQualityProfileSlotRepository;
+
+#[async_trait]
+impl crate::ports::QualityProfileSlotRepository for NullQualityProfileSlotRepository {
+    async fn list_library_profile_slots(
+        &self,
+        _library_id: &str,
+    ) -> AppResult<Vec<scryer_domain::LibraryProfileSlot>> {
+        Ok(Vec::new())
+    }
+
+    async fn upsert_library_profile_slot(
+        &self,
+        _slot: &scryer_domain::LibraryProfileSlot,
+    ) -> AppResult<()> {
+        Err(AppError::Repository(
+            "added quality profiles are not available".to_string(),
+        ))
+    }
+
+    async fn delete_library_profile_slot(
+        &self,
+        _library_id: &str,
+        _profile_slot: &scryer_domain::ProfileSlot,
+    ) -> AppResult<bool> {
+        Ok(false)
+    }
+
+    async fn list_title_profile_slot_overrides(
+        &self,
+        _title_id: &str,
+    ) -> AppResult<Vec<scryer_domain::TitleProfileSlotOverride>> {
+        Ok(Vec::new())
+    }
+
+    async fn upsert_title_profile_slot_override(
+        &self,
+        _choice: &scryer_domain::TitleProfileSlotOverride,
+    ) -> AppResult<()> {
+        Err(AppError::Repository(
+            "added quality profiles are not available".to_string(),
+        ))
+    }
+
+    async fn delete_title_profile_slot_override(
+        &self,
+        _title_id: &str,
+        _profile_slot: &scryer_domain::ProfileSlot,
+    ) -> AppResult<bool> {
+        Ok(false)
+    }
+
+    async fn effective_profile_slots_for_titles(
+        &self,
+        title_ids: &[String],
+    ) -> AppResult<std::collections::HashMap<String, Vec<scryer_domain::EffectiveProfileSlot>>>
+    {
+        Ok(title_ids
+            .iter()
+            .map(|title_id| {
+                (
+                    title_id.clone(),
+                    vec![scryer_domain::EffectiveProfileSlot::Main],
+                )
+            })
+            .collect())
+    }
+
+    async fn title_profile_slot_rows(
+        &self,
+        _title_ids: &[String],
+    ) -> AppResult<std::collections::HashMap<String, crate::ports::TitleProfileSlotRows>> {
+        Ok(std::collections::HashMap::new())
+    }
+
+    async fn list_all_library_profile_slots(
+        &self,
+    ) -> AppResult<Vec<scryer_domain::LibraryProfileSlot>> {
+        Ok(Vec::new())
+    }
+
+    async fn retire_profile_slot_state(
+        &self,
+        _scope: &crate::ports::ProfileSlotRetireScope,
+        _profile_slot: &scryer_domain::ProfileSlot,
+    ) -> AppResult<crate::ports::ProfileSlotRetirement> {
+        Ok(crate::ports::ProfileSlotRetirement::default())
+    }
+
+    async fn quality_profile_slot_references(
+        &self,
+    ) -> AppResult<Vec<crate::ports::QualityProfileSlotReference>> {
+        Ok(Vec::new())
+    }
+
+    async fn libraries_by_added_quality_profile_count(&self) -> AppResult<Vec<(u64, u64)>> {
+        Ok(Vec::new())
+    }
+
+    async fn quality_profile_slot_counts(
+        &self,
+    ) -> AppResult<crate::ports::QualityProfileSlotCounts> {
+        Ok(crate::ports::QualityProfileSlotCounts::default())
+    }
+}
+
+/// Test double: added quality profiles held in memory. Titles are placed in
+/// their library with [`Self::place_title`]; an unplaced title keeps only its
+/// main quality profile, as the store does for an unknown id.
+#[cfg(test)]
+#[derive(Default)]
+pub struct InMemoryQualityProfileSlotRepository {
+    state: std::sync::Mutex<InMemoryQualityProfileSlots>,
+    /// Every `effective_profile_slots_for_titles` call.
+    pub effective_reads: std::sync::atomic::AtomicUsize,
+    /// Every `set_titles_profile_slot_enabled` call.
+    pub bulk_switch_writes: std::sync::atomic::AtomicUsize,
+}
+
+#[cfg(test)]
+#[derive(Default)]
+struct InMemoryQualityProfileSlots {
+    title_libraries: std::collections::HashMap<String, String>,
+    library_slots: Vec<scryer_domain::LibraryProfileSlot>,
+    overrides: Vec<scryer_domain::TitleProfileSlotOverride>,
+}
+
+#[cfg(test)]
+impl InMemoryQualityProfileSlotRepository {
+    pub fn place_title(&self, title_id: &str, library_id: &str) {
+        self.state
+            .lock()
+            .expect("profile slot test state")
+            .title_libraries
+            .insert(title_id.to_string(), library_id.to_string());
+    }
+}
+
+#[cfg(test)]
+#[async_trait]
+impl crate::ports::QualityProfileSlotRepository for InMemoryQualityProfileSlotRepository {
+    async fn list_library_profile_slots(
+        &self,
+        library_id: &str,
+    ) -> AppResult<Vec<scryer_domain::LibraryProfileSlot>> {
+        let state = self.state.lock().expect("profile slot test state");
+        let mut slots = state
+            .library_slots
+            .iter()
+            .filter(|slot| slot.library_id == library_id)
+            .cloned()
+            .collect::<Vec<_>>();
+        slots.sort_by(|left, right| {
+            (left.position, &left.profile_slot).cmp(&(right.position, &right.profile_slot))
+        });
+        Ok(slots)
+    }
+
+    async fn upsert_library_profile_slot(
+        &self,
+        slot: &scryer_domain::LibraryProfileSlot,
+    ) -> AppResult<()> {
+        let mut state = self.state.lock().expect("profile slot test state");
+        state.library_slots.retain(|existing| {
+            !(existing.library_id == slot.library_id && existing.profile_slot == slot.profile_slot)
+        });
+        state.library_slots.push(slot.clone());
+        Ok(())
+    }
+
+    async fn delete_library_profile_slot(
+        &self,
+        library_id: &str,
+        profile_slot: &scryer_domain::ProfileSlot,
+    ) -> AppResult<bool> {
+        let mut state = self.state.lock().expect("profile slot test state");
+        let before = state.library_slots.len();
+        state.library_slots.retain(|existing| {
+            !(existing.library_id == library_id && &existing.profile_slot == profile_slot)
+        });
+        let removed = state.library_slots.len() != before;
+        if removed {
+            let titles = state
+                .title_libraries
+                .iter()
+                .filter(|(_, library)| library.as_str() == library_id)
+                .map(|(title, _)| title.clone())
+                .collect::<std::collections::HashSet<_>>();
+            state.overrides.retain(|choice| {
+                !(titles.contains(&choice.title_id) && &choice.profile_slot == profile_slot)
+            });
+        }
+        Ok(removed)
+    }
+
+    async fn list_title_profile_slot_overrides(
+        &self,
+        title_id: &str,
+    ) -> AppResult<Vec<scryer_domain::TitleProfileSlotOverride>> {
+        let state = self.state.lock().expect("profile slot test state");
+        let mut overrides = state
+            .overrides
+            .iter()
+            .filter(|choice| choice.title_id == title_id)
+            .cloned()
+            .collect::<Vec<_>>();
+        overrides.sort_by(|left, right| left.profile_slot.cmp(&right.profile_slot));
+        Ok(overrides)
+    }
+
+    async fn upsert_title_profile_slot_override(
+        &self,
+        choice: &scryer_domain::TitleProfileSlotOverride,
+    ) -> AppResult<()> {
+        let mut state = self.state.lock().expect("profile slot test state");
+        state.overrides.retain(|existing| {
+            !(existing.title_id == choice.title_id && existing.profile_slot == choice.profile_slot)
+        });
+        state.overrides.push(choice.clone());
+        Ok(())
+    }
+
+    async fn delete_title_profile_slot_override(
+        &self,
+        title_id: &str,
+        profile_slot: &scryer_domain::ProfileSlot,
+    ) -> AppResult<bool> {
+        let mut state = self.state.lock().expect("profile slot test state");
+        let before = state.overrides.len();
+        state.overrides.retain(|existing| {
+            !(existing.title_id == title_id && &existing.profile_slot == profile_slot)
+        });
+        Ok(state.overrides.len() != before)
+    }
+
+    async fn effective_profile_slots_for_titles(
+        &self,
+        title_ids: &[String],
+    ) -> AppResult<std::collections::HashMap<String, Vec<scryer_domain::EffectiveProfileSlot>>>
+    {
+        self.effective_reads
+            .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        let state = self.state.lock().expect("profile slot test state");
+        Ok(title_ids
+            .iter()
+            .map(|title_id| {
+                let library_slots = state
+                    .title_libraries
+                    .get(title_id)
+                    .map(|library_id| {
+                        state
+                            .library_slots
+                            .iter()
+                            .filter(|slot| &slot.library_id == library_id)
+                            .cloned()
+                            .collect::<Vec<_>>()
+                    })
+                    .unwrap_or_default();
+                let overrides = state
+                    .overrides
+                    .iter()
+                    .filter(|choice| &choice.title_id == title_id)
+                    .cloned()
+                    .collect::<Vec<_>>();
+                (
+                    title_id.clone(),
+                    scryer_domain::effective_profile_slots(&library_slots, &overrides),
+                )
+            })
+            .collect())
+    }
+
+    async fn title_profile_slot_rows(
+        &self,
+        title_ids: &[String],
+    ) -> AppResult<std::collections::HashMap<String, crate::ports::TitleProfileSlotRows>> {
+        self.effective_reads
+            .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        let state = self.state.lock().expect("profile slot test state");
+        Ok(title_ids
+            .iter()
+            .filter_map(|title_id| {
+                let library_id = state.title_libraries.get(title_id)?;
+                let library_slots = state
+                    .library_slots
+                    .iter()
+                    .filter(|slot| &slot.library_id == library_id)
+                    .cloned()
+                    .collect::<Vec<_>>();
+                if library_slots.is_empty() {
+                    return None;
+                }
+                let title_choices = state
+                    .overrides
+                    .iter()
+                    .filter(|choice| &choice.title_id == title_id)
+                    .cloned()
+                    .collect::<Vec<_>>();
+                Some((
+                    title_id.clone(),
+                    crate::ports::TitleProfileSlotRows {
+                        library_slots,
+                        title_choices,
+                    },
+                ))
+            })
+            .collect())
+    }
+
+    async fn set_titles_profile_slot_enabled(
+        &self,
+        profile_slot: &scryer_domain::ProfileSlot,
+        title_ids: &[String],
+        enabled: bool,
+    ) -> AppResult<u64> {
+        self.bulk_switch_writes
+            .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        let mut state = self.state.lock().expect("profile slot test state");
+        let mut changed = 0;
+        for title_id in title_ids {
+            let adds_key = state.title_libraries.get(title_id).is_some_and(|library| {
+                state
+                    .library_slots
+                    .iter()
+                    .any(|slot| &slot.library_id == library && &slot.profile_slot == profile_slot)
+            });
+            if !adds_key {
+                continue;
+            }
+            let existing = state.overrides.iter_mut().find(|choice| {
+                &choice.title_id == title_id && &choice.profile_slot == profile_slot
+            });
+            match (existing, enabled) {
+                (Some(choice), true) if !choice.enabled => {
+                    choice.enabled = true;
+                    changed += 1;
+                }
+                (Some(_), true) | (None, true) => {}
+                (Some(choice), false) => {
+                    choice.enabled = false;
+                    changed += 1;
+                }
+                (None, false) => {
+                    state
+                        .overrides
+                        .push(scryer_domain::TitleProfileSlotOverride {
+                            title_id: title_id.clone(),
+                            profile_slot: profile_slot.clone(),
+                            enabled: false,
+                            quality_profile_id: None,
+                        });
+                    changed += 1;
+                }
+            }
+        }
+        Ok(changed)
+    }
+
+    async fn list_all_library_profile_slots(
+        &self,
+    ) -> AppResult<Vec<scryer_domain::LibraryProfileSlot>> {
+        Ok(self
+            .state
+            .lock()
+            .expect("profile slot test state")
+            .library_slots
+            .clone())
+    }
+
+    /// Acquisition state lives in the other test doubles; retiring it is
+    /// exercised against the real store.
+    async fn retire_profile_slot_state(
+        &self,
+        _scope: &crate::ports::ProfileSlotRetireScope,
+        _profile_slot: &scryer_domain::ProfileSlot,
+    ) -> AppResult<crate::ports::ProfileSlotRetirement> {
+        Ok(crate::ports::ProfileSlotRetirement::default())
+    }
+
+    async fn quality_profile_slot_references(
+        &self,
+    ) -> AppResult<Vec<crate::ports::QualityProfileSlotReference>> {
+        let state = self.state.lock().expect("profile slot test state");
+        let mut references = state
+            .library_slots
+            .iter()
+            .map(|slot| crate::ports::QualityProfileSlotReference {
+                quality_profile_id: slot.quality_profile_id.clone(),
+                library_id: Some(slot.library_id.clone()),
+            })
+            .collect::<Vec<_>>();
+        let mut title_profiles = state
+            .overrides
+            .iter()
+            .filter_map(|choice| choice.quality_profile_id.clone())
+            .collect::<Vec<_>>();
+        title_profiles.sort();
+        title_profiles.dedup();
+        references.extend(title_profiles.into_iter().map(|quality_profile_id| {
+            crate::ports::QualityProfileSlotReference {
+                quality_profile_id,
+                library_id: None,
+            }
+        }));
+        Ok(references)
+    }
+}
+
 #[derive(Default)]
 pub struct NullScopeIndexerCoverageRepository;
 
@@ -271,6 +681,10 @@ impl ScopeIndexerCoverageRepository for NullScopeIndexerCoverageRepository {
     }
 
     async fn prune_scope(&self, _scope_key: &str) -> AppResult<()> {
+        Ok(())
+    }
+
+    async fn prune_scopes(&self, _scope_keys: &[String]) -> AppResult<()> {
         Ok(())
     }
 
@@ -871,6 +1285,7 @@ impl DownloadQueueCommandRepository for NullDownloadQueueCommandRepository {
         _: &str,
         _: &str,
         _: bool,
+        _: bool,
         _: Option<&str>,
     ) -> AppResult<DownloadQueueCommandRecord> {
         Err(AppError::Repository(
@@ -1101,6 +1516,19 @@ impl MediaFileRepository for NullMediaFileRepository {
         ))
     }
 
+    async fn record_media_file_source(&self, _source: &crate::MediaFileSource) -> AppResult<bool> {
+        Err(AppError::Repository(
+            "media file repository is not configured".to_string(),
+        ))
+    }
+
+    async fn list_media_file_sources(
+        &self,
+        _file_ids: &[String],
+    ) -> AppResult<Vec<crate::MediaFileSource>> {
+        Ok(Vec::new())
+    }
+
     async fn claim_import_destination(
         &self,
         _input: &InsertMediaFileInput,
@@ -1156,6 +1584,13 @@ impl MediaFileRepository for NullMediaFileRepository {
     }
 
     async fn list_series_movie_link_ids_with_files_for_title(
+        &self,
+        _title_id: &str,
+    ) -> AppResult<Vec<String>> {
+        Ok(Vec::new())
+    }
+
+    async fn list_episode_ids_with_files_for_title(
         &self,
         _title_id: &str,
     ) -> AppResult<Vec<String>> {
@@ -1345,7 +1780,7 @@ impl TitleImageRepository for NullTitleImageRepository {
         _title_id: &str,
         _result: TitleImageSourceResult,
         _event: Option<NewDomainEvent>,
-    ) -> AppResult<Option<DomainEvent>> {
+    ) -> AppResult<crate::TitleImageUpsert> {
         Err(AppError::Repository(
             "title image repository is not configured".to_string(),
         ))
@@ -1359,6 +1794,16 @@ impl TitleImageRepository for NullTitleImageRepository {
     ) -> AppResult<Option<TitleImageBlob>> {
         Ok(None)
     }
+
+    async fn get_title_image_blob_for_source(
+        &self,
+        title_id: &str,
+        kind: TitleImageKind,
+        variant_key: &str,
+        _source_url: &str,
+    ) -> AppResult<Option<TitleImageBlob>> {
+        self.get_title_image_blob(title_id, kind, variant_key).await
+    }
 }
 
 #[derive(Default)]
@@ -1369,7 +1814,7 @@ impl ImageProxyRepository for NullImageProxyRepository {
     fn register_image_source(&self, registration: ImageProxyRegistration) -> String {
         let token = crate::image_proxy_source_token(
             registration.upstream_url.as_deref(),
-            registration.owner_type.as_deref(),
+            registration.owner_type,
             registration.owner_id.as_deref(),
             registration.image_kind,
         );
@@ -1418,6 +1863,10 @@ impl ImageProxyRepository for NullImageProxyRepository {
         Ok(())
     }
 
+    async fn delete_image_proxy_cache_entries(&self, _keys: &[(String, String)]) -> AppResult<()> {
+        Ok(())
+    }
+
     async fn list_image_proxy_cache_entries_lru(
         &self,
     ) -> AppResult<Vec<ImageProxyCacheEntryRecord>> {
@@ -1427,6 +1876,14 @@ impl ImageProxyRepository for NullImageProxyRepository {
     async fn list_image_proxy_cache_entries_lru_oldest(
         &self,
         _limit: u32,
+    ) -> AppResult<Vec<ImageProxyCacheEntryRecord>> {
+        Ok(Vec::new())
+    }
+
+    async fn list_cached_jpegs(
+        &self,
+        _limit: usize,
+        _after: Option<(&str, &str)>,
     ) -> AppResult<Vec<ImageProxyCacheEntryRecord>> {
         Ok(Vec::new())
     }
@@ -1463,6 +1920,27 @@ impl ImageProxyCacheControl for NullImageProxyCacheControl {
     async fn set_configured_max_bytes(&self, _value: u64) -> AppResult<()> {
         Ok(())
     }
+
+    async fn list_cached_jpegs(
+        &self,
+        _limit: usize,
+        _after: Option<(&str, &str)>,
+    ) -> AppResult<Vec<ImageProxyCacheEntryRecord>> {
+        Ok(Vec::new())
+    }
+
+    async fn optimize_cached_jpeg(
+        &self,
+        _entry: ImageProxyCacheEntryRecord,
+        _processor: std::sync::Arc<dyn TitleImageProcessor>,
+    ) -> AppResult<bool> {
+        Ok(false)
+    }
+
+    /// Nothing is ever cached, so this never resolves.
+    async fn wait_for_cached_jpeg(&self) {
+        std::future::pending::<()>().await;
+    }
 }
 
 #[derive(Default)]
@@ -1470,6 +1948,18 @@ pub struct NullTitleImageProcessor;
 
 #[async_trait]
 impl TitleImageProcessor for NullTitleImageProcessor {
+    async fn encode_cached_jpeg(&self, _bytes: Vec<u8>, _width: u32) -> AppResult<Vec<u8>> {
+        Err(AppError::validation_refused(
+            crate::error_reasons::ports::CACHED_JPEG_ENCODING_UNAVAILABLE,
+            "cached JPEG encoding is unavailable",
+        ))
+    }
+
+    /// There are no workers to start.
+    async fn start_encoding_workers(&self) -> AppResult<()> {
+        Ok(())
+    }
+
     async fn fetch_and_process_image(
         &self,
         _kind: TitleImageKind,
@@ -1775,6 +2265,7 @@ impl crate::ports::LifecycleCandidateRepository for NullLifecycleEvaluationRepos
         _rule_set_id: &str,
         _subject_kind: &str,
         _subject_id: &str,
+        _profile_slot: &str,
     ) -> AppResult<Option<scryer_domain::LifecycleCandidate>> {
         Ok(None)
     }
@@ -2054,6 +2545,7 @@ impl crate::ports::LifecycleSequenceCompletionRepository for NullLifecycleEvalua
         _revision_number: i64,
         _subject_kind: &str,
         _subject_id: &str,
+        _profile_slot: &str,
     ) -> AppResult<Option<scryer_domain::LifecycleSequenceTerminalMembership>> {
         Ok(None)
     }
@@ -2078,6 +2570,7 @@ impl crate::ports::LifecycleSequenceCompletionRepository for NullLifecycleEvalua
         _revision_number: i64,
         _subject_kind: &str,
         _subject_id: &str,
+        _profile_slots: &[&str],
         _released_at: DateTime<Utc>,
     ) -> AppResult<bool> {
         Err(AppError::Repository(
@@ -2627,6 +3120,7 @@ impl DomainEventRepository for NullDomainEventRepository {
         _: Option<crate::TitleHistoryTitleScope<'_>>,
         _: bool,
         _: Option<&str>,
+        _: &crate::TitleHistoryConditions,
         _: usize,
         _: usize,
     ) -> AppResult<Vec<DomainEvent>> {
@@ -3004,6 +3498,9 @@ impl PendingReleaseRepository for NullPendingReleaseRepository {
     async fn update_pending_release_delay_until(&self, _: &str, _: &str) -> AppResult<()> {
         Ok(())
     }
+    async fn defer_waiting_pending_release(&self, _: &str, _: &str, _: &str) -> AppResult<()> {
+        Ok(())
+    }
     async fn list_standby_pending_releases_for_wanted_item(
         &self,
         _: &str,
@@ -3212,6 +3709,23 @@ pub struct NullJobRunRepository;
 
 #[async_trait]
 impl JobRunRepository for NullJobRunRepository {
+    async fn list_undismissed_failed_job_runs(
+        &self,
+        _job_keys: &[JobKey],
+        _actor_user_id: Option<&str>,
+        _limit: usize,
+    ) -> AppResult<Vec<JobRunRecord>> {
+        Ok(Vec::new())
+    }
+
+    async fn dismiss_failed_job_runs(
+        &self,
+        _run_ids: &[String],
+        _actor_user_id: Option<&str>,
+    ) -> AppResult<u64> {
+        Ok(0)
+    }
+
     async fn create_job_run(&self, run: &JobRunRecord) -> AppResult<JobRunRecord> {
         Ok(run.clone())
     }
@@ -3570,6 +4084,7 @@ impl MediaRequestRepository for NullMediaRequestRepository {
         _decision_id: Option<&str>,
         _rule_set_ids: &[String],
         _tags: &[String],
+        _switched_off_profiles: &[scryer_domain::ProfileSlot],
     ) -> AppResult<()> {
         Ok(())
     }
@@ -4256,10 +4771,12 @@ impl UserUiSettingsRepository for NullUserUiSettingsRepository {
         current.highlight_color = settings.highlight_color;
         current.secondary_color = settings.secondary_color;
         current.high_contrast_mode = settings.high_contrast_mode;
+        current.style = settings.style;
         current.reduce_motion = settings.reduce_motion;
         current.hide_sponsor_button = settings.hide_sponsor_button;
         current.discovery_grid_hide_owned = settings.discovery_grid_hide_owned;
         current.discovery_grid_hide_requested = settings.discovery_grid_hide_requested;
+        current.restore_last_catalog_filters = settings.restore_last_catalog_filters;
         current.density = settings.density;
         current.sidebar_mode = settings.sidebar_mode;
         current.default_landing_view = settings.default_landing_view;
@@ -4280,6 +4797,7 @@ impl UserUiSettingsRepository for NullUserUiSettingsRepository {
                 device_class: update.device_class,
                 facet: update.facet,
                 view_mode,
+                sort: update.sort,
             });
         }
         current.table_columns = update.columns.unwrap_or_default();
@@ -4321,6 +4839,67 @@ impl UserUiSettingsRepository for NullUserUiSettingsRepository {
             .collect();
         Ok(current)
     }
+
+    async fn list_saved_filters(
+        &self,
+        _user_id: &str,
+        _scope: Option<crate::SavedFilterScope>,
+    ) -> AppResult<Vec<crate::SavedFilter>> {
+        Ok(Vec::new())
+    }
+
+    async fn count_saved_filters(
+        &self,
+        _user_id: &str,
+        _scope: crate::SavedFilterScope,
+    ) -> AppResult<usize> {
+        Ok(0)
+    }
+
+    async fn create_saved_filter(
+        &self,
+        user_id: &str,
+        draft: crate::SavedFilterDraft,
+    ) -> AppResult<crate::SavedFilter> {
+        let now = chrono::Utc::now();
+        Ok(crate::SavedFilter {
+            id: scryer_domain::Id::new().0,
+            user_id: user_id.to_string(),
+            scope: draft.scope,
+            name: draft.name,
+            conditions: draft.conditions,
+            default_for: if draft.is_default {
+                vec![draft.scope]
+            } else {
+                Vec::new()
+            },
+            view: draft.view,
+            created_at: now,
+            updated_at: now,
+        })
+    }
+
+    async fn update_saved_filter(
+        &self,
+        _user_id: &str,
+        _id: &str,
+        _update: crate::SavedFilterUpdate,
+    ) -> AppResult<Option<crate::SavedFilter>> {
+        Ok(None)
+    }
+
+    async fn delete_saved_filter(&self, _user_id: &str, _id: &str) -> AppResult<bool> {
+        Ok(false)
+    }
+
+    async fn set_default_saved_filter(
+        &self,
+        _user_id: &str,
+        _scope: crate::SavedFilterScope,
+        id: Option<&str>,
+    ) -> AppResult<bool> {
+        Ok(id.is_none())
+    }
 }
 
 #[derive(Default)]
@@ -4353,10 +4932,9 @@ impl MediaServerConnectionRepository for NullMediaServerConnectionRepository {
         Err(AppError::Repository("not configured".into()))
     }
 
-    async fn list_playback_items_for_entity(
+    async fn list_playback_items_for_entities(
         &self,
-        _: scryer_domain::MediaServerPlaybackEntityKind,
-        _: &str,
+        _: &[(scryer_domain::MediaServerPlaybackEntityKind, String)],
     ) -> AppResult<Vec<scryer_domain::MediaServerPlaybackItem>> {
         Ok(Vec::new())
     }
@@ -4823,6 +5401,7 @@ pub mod test_nulls {
             _: &str,
             _: &str,
             _: &[String],
+            _: &crate::CalendarFilter,
         ) -> AppResult<Vec<CalendarEpisode>> {
             Ok(vec![])
         }

@@ -156,6 +156,20 @@ impl WantedMutations {
         let app = app_from_ctx(ctx)?;
         let actor = actor_from_ctx(ctx)?;
         let automatic = input.intent == Some(AcquisitionSearchIntentValue::Automatic);
+        let profile_slot = input
+            .quality_profile_key
+            .as_deref()
+            .map(scryer_application::parse_quality_profile_key)
+            .transpose()
+            .map_err(to_gql_error)?;
+        if !automatic && profile_slot.is_some() && input.wanted_item_id.is_none() {
+            return Err(to_gql_error(
+                scryer_application::AppError::validation_refused(
+                    scryer_interface_core::refusal::INTERFACE_ACQUISITION_SCOPE_INVALID,
+                    "A quality profile is chosen only for an automatic search or for one Wanted item",
+                ),
+            ));
+        }
         if automatic
             && (input.wanted_kind.is_some()
                 || input.wanted_item_id.is_some()
@@ -176,16 +190,19 @@ impl WantedMutations {
                 .map(|kind| match kind {
                     WantedKindValue::Missing => scryer_application::WantedKind::Missing,
                     WantedKindValue::CutoffUpgrade => scryer_application::WantedKind::CutoffUpgrade,
+                    WantedKindValue::AwaitingAvailability => {
+                        scryer_application::WantedKind::AwaitingAvailability
+                    }
                 })
                 .unwrap_or(scryer_application::WantedKind::Missing),
             facet: input.facet.map(MediaFacetValue::into_domain),
             library_ids: input
                 .library_ids
-                .map(|ids| ids.into_iter().map(String::from).collect())
-                .unwrap_or_default(),
+                .map_or_default(|ids| ids.into_iter().map(String::from).collect()),
             title_id: input.title_id.map(String::from),
             season_number: input.season_number,
             wanted_item_id: input.wanted_item_id.map(String::from),
+            profile_slot,
         };
         let run = app
             .start_acquisition_search_job(&actor, request)

@@ -68,6 +68,7 @@ import {
 } from "@/lib/utils/location-title-refusal";
 import { selectPosterVariantUrl } from "@/lib/utils/poster-images";
 import { LoadingMark } from "@/components/common/loading-mark";
+import { TABLE_FRAME_CLASS } from "@/lib/utils/panel-styles";
 
 type Props = { operationId: string; onDismiss?: () => void };
 export function LocationOperationPanel(props: Props) {
@@ -481,7 +482,7 @@ function OperationPanel({ operationId, onDismiss }: Props) {
                 layout="fixed"
                 density="dense"
                 className="min-w-[800px]"
-                wrapperClassName="rounded-[14px] border border-[var(--scry-border2)] bg-[var(--scry-surfC)]"
+                wrapperClassName={TABLE_FRAME_CLASS}
               >
                 <TableHeader>
                   <TableRow>
@@ -654,7 +655,7 @@ function TitleFiles({
           <Table
             density="dense"
             layout="fixed"
-            wrapperClassName="rounded-lg border border-border"
+            wrapperClassName={TABLE_FRAME_CLASS}
           >
             <TableHeader>
               <TableRow>

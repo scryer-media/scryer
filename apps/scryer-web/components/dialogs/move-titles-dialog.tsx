@@ -1,3 +1,4 @@
+import { publicAssetUrl } from "@/lib/runtime-config";
 import * as React from "react";
 import { useClient } from "urql";
 import {
@@ -805,7 +806,7 @@ export function MoveTitlesDialog({
               onClick={() => chooseMethod("MOVE_WITH_SCRYER")}
             >
               <img
-                src={`${import.meta.env.BASE_URL}scryer-icon-192.png`}
+                src={publicAssetUrl("scryer-icon-192.png")}
                 alt=""
                 aria-hidden="true"
                 className="size-10"
@@ -1354,7 +1355,18 @@ function SummaryCell({ label, value }: { label: string; value: string }) {
   );
 }
 
+/** Plan item reasons the dialog explains in the reader's language. */
+const PLAN_ITEM_REASON_KEYS: Record<string, string> = {
+  merge_quality_profile_not_on_destination:
+    "qualityProfiles.merge.planItemBlocked",
+};
+
 function PlanItemRow({ item }: { item: LocationPlanItem }) {
+  const t = useTranslate();
+  const reasonKey = item.reasonCode
+    ? PLAN_ITEM_REASON_KEYS[item.reasonCode]
+    : undefined;
+  const detail = reasonKey ? t(reasonKey) : item.detail;
   return (
     <li className="min-w-0 text-xs text-muted-foreground">
       <span className="font-[family-name:var(--font-code)] break-all">
@@ -1368,7 +1380,7 @@ function PlanItemRow({ item }: { item: LocationPlanItem }) {
           </span>
         </>
       ) : null}
-      {item.detail ? <span className="block">{item.detail}</span> : null}
+      {detail ? <span className="block">{detail}</span> : null}
     </li>
   );
 }
@@ -1635,6 +1647,23 @@ function MergeNote({
           {summary.blockedRecords.map((record) => (
             <p key={`${record.table}-${record.sourceId}`} className="ml-3">
               {record.detail}
+            </p>
+          ))}
+        </div>
+      ) : null}
+
+      {summary.qualityProfileBlocks.length > 0 ? (
+        <div
+          id={`move-titles-merge-quality-profile-blocks-${titleId}`}
+          className="space-y-0.5 text-[var(--scry-danger-text)]"
+        >
+          <p>{t("qualityProfiles.merge.blockedHeading")}</p>
+          {summary.qualityProfileBlocks.map((block) => (
+            <p
+              key={block.fileId}
+              className="ml-3 break-all font-[family-name:var(--font-code)]"
+            >
+              {block.fileName ?? t("qualityProfiles.merge.unnamedFile")}
             </p>
           ))}
         </div>

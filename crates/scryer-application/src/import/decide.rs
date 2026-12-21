@@ -577,6 +577,7 @@ pub(crate) fn disposition_for(
         | Reason::LostAtStep { .. }
         | Reason::QueuedEqualOrBetter { .. }
         | Reason::QueuedSameRelease { .. }
+        | Reason::HeldForOtherProfile { .. }
         // Grab-only: import never consults the queue. Skipping is the queued
         // refusals' answer, and it burns nothing.
         | Reason::QueuedItemBlocksUpgrade { .. } => RejectionDisposition::Skip,
@@ -617,6 +618,7 @@ pub(crate) fn better_library_copy(
         | Reason::LostAtStep { .. } => {}
         Reason::QueuedEqualOrBetter { .. }
         | Reason::QueuedSameRelease { .. }
+        | Reason::HeldForOtherProfile { .. }
         | Reason::QueuedItemBlocksUpgrade { .. }
         | Reason::FormatCutoffReached { .. }
         | Reason::UpgradesDisabled
@@ -651,6 +653,7 @@ pub(crate) fn lost_library_comparison(reason: &crate::admission::AdmissionReject
         | Reason::LostAtStep { .. } => true,
         Reason::QueuedEqualOrBetter { .. }
         | Reason::QueuedSameRelease { .. }
+        | Reason::HeldForOtherProfile { .. }
         | Reason::QueuedItemBlocksUpgrade { .. }
         | Reason::FormatCutoffReached { .. }
         | Reason::UpgradesDisabled
@@ -776,6 +779,7 @@ pub(crate) fn admission_rejection_to_import(
         ),
         Reason::QueuedEqualOrBetter { .. }
         | Reason::QueuedSameRelease { .. }
+        | Reason::HeldForOtherProfile { .. }
         | Reason::QueuedItemBlocksUpgrade { .. } => (
             "already_imported",
             ImportSkipReason::AlreadyImported,
@@ -798,6 +802,7 @@ pub(crate) fn admission_rejection_to_import(
         recycle_reason,
         skip_reason: Some(skip_reason),
         blocking_rule_codes: Vec::new(),
+        declared_extent: None,
     }
 }
 
@@ -812,6 +817,7 @@ pub(crate) fn missing_incumbent_rejection(scope_label: &str) -> ImportedFileReje
         recycle_reason: "policy_mismatch",
         skip_reason: Some(ImportSkipReason::PolicyMismatch),
         blocking_rule_codes: Vec::new(),
+        declared_extent: None,
     }
 }
 
@@ -828,6 +834,7 @@ pub(crate) fn identical_incumbent_rejection(
         recycle_reason: "already_imported",
         skip_reason: Some(ImportSkipReason::AlreadyImported),
         blocking_rule_codes: Vec::new(),
+        declared_extent: None,
     }
 }
 
@@ -845,6 +852,7 @@ pub(crate) fn placed_by_this_download_rejection(
         recycle_reason: crate::error_reasons::import::INCUMBENT_PLACED_BY_THIS_DOWNLOAD,
         skip_reason: Some(ImportSkipReason::AlreadyImported),
         blocking_rule_codes: Vec::new(),
+        declared_extent: None,
     }
 }
 
@@ -885,6 +893,7 @@ mod tests {
             recycle_reason: "language_mismatch",
             skip_reason: Some(ImportSkipReason::PolicyMismatch),
             blocking_rule_codes: Vec::new(),
+            declared_extent: None,
         }
     }
 

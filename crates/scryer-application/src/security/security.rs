@@ -96,7 +96,7 @@ impl AppUseCase {
             jwt_signing_keys: Arc::new(RwLock::new(HashMap::new())),
             jwt_signing_keys_loaded: Arc::new(OnceCell::new()),
             jwt_signing_keys_seed_lock: Arc::new(Mutex::new(())),
-            webauthn: webauthn.map(RuntimeFeature::enabled).unwrap_or_default(),
+            webauthn: webauthn.map_or_default(RuntimeFeature::enabled),
         }
     }
 
@@ -1187,6 +1187,7 @@ impl AppUseCase {
         title_id: &str,
         scope: &SubmissionScope,
         selection: &QueuedReleaseSelection,
+        profile_slot: &scryer_domain::ProfileSlot,
         listing: Option<ReleaseListingSnapshot>,
         http_release: Option<scryer_plugin_sdk::PluginHttpRelease>,
         signing_key: &[u8],
@@ -1259,6 +1260,7 @@ impl AppUseCase {
             info_hash_hint: selection.info_hash_hint.clone(),
             size_bytes: selection.size_bytes,
             seeders: selection.seeders,
+            profile_slot: profile_slot.as_str().to_string(),
         };
         let header = jsonwebtoken::Header::new(jsonwebtoken::Algorithm::HS256);
         let key = jsonwebtoken::EncodingKey::from_secret(signing_key)
@@ -1321,6 +1323,7 @@ impl AppUseCase {
             title_id,
             scope,
             selection,
+            &scryer_domain::ProfileSlot::main(),
             // No indexer listing in hand, so the token carries no ticket.
             None,
             None,
@@ -1490,6 +1493,16 @@ impl AppUseCase {
 
         let claimed_scope =
             Self::submission_scope_from_claims(&claims.scope_kind, claims.scope_id.clone())?;
+        let profile_slot = if claims.profile_slot.is_empty() {
+            scryer_domain::ProfileSlot::main()
+        } else {
+            scryer_domain::ProfileSlot::parse_added(&claims.profile_slot).ok_or_else(|| {
+                AppError::unauthorized_reason(
+                    crate::error_reasons::security::RELEASE_TOKEN_INVALID,
+                    "invalid release candidate token",
+                )
+            })?
+        };
         // Re-judge admission here rather than trusting the verdict made when the
         // candidate was offered. This path exists so the API cannot be used to
         // queue something the UI refused, and the threshold may have changed
@@ -1542,6 +1555,7 @@ impl AppUseCase {
                 seeders: claims.seeders,
             },
             scope: claimed_scope,
+            profile_slot,
             listing,
             http_release,
         })
@@ -1879,6 +1893,8 @@ impl AppUseCase {
 pub(crate) struct VerifiedReleaseCandidate {
     pub selection: QueuedReleaseSelection,
     pub scope: SubmissionScope,
+    /// The quality profile key the candidate was searched for.
+    pub profile_slot: scryer_domain::ProfileSlot,
     pub listing: Option<ReleaseListingSnapshot>,
     /// The HTTP-family release the offered result carried, when any.
     pub http_release: Option<scryer_plugin_sdk::PluginHttpRelease>,

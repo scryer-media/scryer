@@ -44,7 +44,12 @@ def main() -> None:
     parser.add_argument("--build-only", action="store_true",
                         help="build for execution on separate hardware; does not validate runtime")
     args = parser.parse_args()
-    archives = sorted(args.build_dir.glob("aws-lc-sys-*/out/**/libaws_lc*.a"))
+    # Cargo puts a build script's output under <crate>/<hash>/out; releases
+    # before 1.100 used <crate>-<hash>/out.
+    archives = sorted({
+        *args.build_dir.glob("aws-lc-sys/*/out/**/libaws_lc*.a"),
+        *args.build_dir.glob("aws-lc-sys-*/out/**/libaws_lc*.a"),
+    })
     if not archives:
         raise RuntimeError(f"no built AWS-LC archives under {args.build_dir}")
     args.output_dir.mkdir(parents=True, exist_ok=True)

@@ -10,6 +10,7 @@
 //!   that unmapped observations are still written.
 
 use super::*;
+use std::assert_matches;
 
 use std::collections::BTreeMap;
 
@@ -58,6 +59,8 @@ pub(super) fn named_jellyfin_connection(id: &str, enabled: bool) -> MediaServerC
         api_key: Some("api-key".to_string()),
         emby_server_id: None,
         emby_connect_enabled: false,
+        silo_api_url: None,
+        silo_server_id: None,
         path_mappings: Vec::new(),
         created_at: Utc::now(),
         updated_at: Utc::now(),
@@ -338,17 +341,20 @@ impl MediaServerConnectionRepository for StubSignalConnections {
         Ok(connection)
     }
 
-    async fn list_playback_items_for_entity(
+    async fn list_playback_items_for_entities(
         &self,
-        entity_kind: MediaServerPlaybackEntityKind,
-        entity_id: &str,
+        entities: &[(MediaServerPlaybackEntityKind, String)],
     ) -> AppResult<Vec<MediaServerPlaybackItem>> {
         Ok(self
             .playback_items
             .lock()
             .expect("playback items")
             .iter()
-            .filter(|item| item.entity_kind == entity_kind && item.entity_id == entity_id)
+            .filter(|item| {
+                entities
+                    .iter()
+                    .any(|(kind, id)| item.entity_kind == *kind && item.entity_id == *id)
+            })
             .cloned()
             .collect())
     }
@@ -1136,12 +1142,12 @@ async fn an_unmapped_observation_is_retained_with_no_subject() {
         .await
         .unwrap();
     let context = fixture.app.lifecycle_watch_context().await.unwrap();
-    assert!(matches!(
+    assert_matches!(
         context.freshness,
         crate::lifecycle_rules::facts::WatchSignalFreshness::Unavailable(
             crate::lifecycle_rules::facts::unknown_reason::SIGNAL_SYNC_INCOMPLETE
         )
-    ));
+    );
 }
 
 /// A connection that was turned off and back on has not swept since it came
@@ -1162,16 +1168,14 @@ async fn a_re_enabled_connection_reports_never_swept_until_it_sweeps_again() {
         .expect("sweep");
     let swept = fixture.signals.state_for(CONNECTION_ID).await.unwrap();
     assert!(swept.last_success_at.is_some());
-    assert!(
-        matches!(
-            fixture
-                .app
-                .lifecycle_watch_context()
-                .await
-                .unwrap()
-                .freshness,
-            crate::lifecycle_rules::facts::WatchSignalFreshness::Fresh
-        ),
+    assert_matches!(
+        fixture
+            .app
+            .lifecycle_watch_context()
+            .await
+            .unwrap()
+            .freshness,
+        crate::lifecycle_rules::facts::WatchSignalFreshness::Fresh,
         "a connection that has swept cleanly is the baseline this test moves away from"
     );
 
@@ -1187,12 +1191,10 @@ async fn a_re_enabled_connection_reports_never_swept_until_it_sweeps_again() {
         .unwrap();
 
     let context = fixture.app.lifecycle_watch_context().await.unwrap();
-    assert!(
-        matches!(
-            context.freshness,
-            crate::lifecycle_rules::facts::WatchSignalFreshness::Unavailable(
-                crate::lifecycle_rules::facts::unknown_reason::SIGNAL_SYNC_NEVER_SUCCEEDED
-            )
+    assert_matches!(
+        context.freshness,
+        crate::lifecycle_rules::facts::WatchSignalFreshness::Unavailable(
+            crate::lifecycle_rules::facts::unknown_reason::SIGNAL_SYNC_NEVER_SUCCEEDED
         ),
         "a pre-disable success is not evidence that the re-enabled connection has swept: {:?}",
         context.freshness

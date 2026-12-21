@@ -139,7 +139,7 @@ impl AppUseCase {
             .integrations
             .subtitle_plugin_provider
             .available()
-            .map(|provider| {
+            .map_or_default(|provider| {
                 provider
                     .available_provider_types()
                     .into_iter()
@@ -148,7 +148,6 @@ impl AppUseCase {
                     })
                     .collect()
             })
-            .unwrap_or_default()
     }
 
     pub fn subtitle_provider_config_fields(
@@ -159,8 +158,7 @@ impl AppUseCase {
             .integrations
             .subtitle_plugin_provider
             .available()
-            .map(|provider| provider.config_fields_for_provider(provider_type))
-            .unwrap_or_default()
+            .map_or_default(|provider| provider.config_fields_for_provider(provider_type))
     }
 
     pub fn subtitle_provider_name(&self, provider_type: &str) -> Option<String> {
@@ -176,12 +174,11 @@ impl AppUseCase {
             .integrations
             .subtitle_plugin_provider
             .available()
-            .map(|provider| {
+            .map_or_default(|provider| {
                 normalize_subtitle_provider_facets(
                     provider.recommended_facets_for_provider(provider_type),
                 )
             })
-            .unwrap_or_default()
     }
 
     pub async fn test_subtitle_provider_connection(

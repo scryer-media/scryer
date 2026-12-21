@@ -2,7 +2,9 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 use async_trait::async_trait;
-use scryer_application::disk::{Disk, EntryKind, Parents, PlaceRefusal, ReadBefore, placement};
+use scryer_application::disk::{
+    Disk, EntryKind, Parents, PlaceRefusal, ReadBefore, Refused, placement, reason,
+};
 use scryer_application::stored_paths::stored_path_to_path_buf;
 use scryer_application::{
     AppError, AppResult, ImportFilePermissions, LibraryRenamer, RenameApplyItemResult,
@@ -54,7 +56,7 @@ impl LibraryRenamer for FileSystemLibraryRenamer {
         // into their original plan positions so callers can still pair a result
         // with its item by index (#224).
         let mut slots: Vec<Option<RenameApplyItemResult>> =
-            (0..plan.items.len()).map(|_| None).collect();
+            Vec::from_fn(plan.items.len(), |_| None);
         let mut primary_outcomes: HashMap<&str, RenameApplyStatus> = HashMap::new();
         let primary_indexes = plan
             .items
@@ -181,7 +183,11 @@ impl LibraryRenamer for FileSystemLibraryRenamer {
                         }
                         Err(err) => {
                             result.status = RenameApplyStatus::Failed;
-                            result.reason_code = "rename_io_failed".into();
+                            result.reason_code = match err.refused {
+                                Refused::LinkNotFollowed => reason::DISK_LINK_NOT_FOLLOWED,
+                                _ => "rename_io_failed",
+                            }
+                            .into();
                             result.error_message = Some(err.to_string());
                         }
                     }
@@ -258,11 +264,14 @@ async fn prepare_move_target(
         let created =
             crate::workflow::file_importer::missing_destination_dirs_off_runtime(parent).await;
         let made = Disk::process().create_dir(parent, Parents::Create).await;
-        made.map_err(std::io::Error::from).map_err(|err| {
-            (
-                "target_parent_unwritable".to_string(),
-                format!("could not create {}: {err}", parent.display()),
-            )
+        made.map_err(|err| {
+            // A title folder still a link keeps the disk's own reason: the
+            // rename waits for a library scan or refresh to convert it.
+            let code = match err.reason() {
+                reason::DISK_LINK_NOT_FOLLOWED => reason::DISK_LINK_NOT_FOLLOWED,
+                _ => "target_parent_unwritable",
+            };
+            (code.to_string(), format!("could not create {err}"))
         })?;
         for directory in &created {
             crate::workflow::file_importer::apply_directory_permissions_best_effort(
@@ -517,6 +526,76 @@ mod tests {
             naming_context: Vec::new(),
             layout_checks: Vec::new(),
         }
+    }
+
+    /// Every entry under `dir`, never followed, with each file's bytes.
+    #[cfg(unix)]
+    fn tree_of(dir: &std::path::Path) -> Vec<(std::path::PathBuf, Option<Vec<u8>>)> {
+        let mut tree = Vec::new();
+        let mut pending = vec![dir.to_path_buf()];
+        while let Some(folder) = pending.pop() {
+            for entry in std::fs::read_dir(&folder).expect("list") {
+                let path = entry.expect("entry").path();
+                if std::fs::symlink_metadata(&path).expect("kind").is_dir() {
+                    pending.push(path.clone());
+                    tree.push((path, None));
+                } else {
+                    tree.push((path.clone(), Some(std::fs::read(&path).expect("bytes"))));
+                }
+            }
+        }
+        tree.sort();
+        tree
+    }
+
+    /// A rename inside a title folder that is still a link below the library
+    /// root fails with the link reason and moves nothing through the link;
+    /// once the folder is converted the same plan applies.
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn apply_plan_refuses_a_linked_title_folder_until_it_is_converted() {
+        let dirs = [(); 2].map(|()| tempfile::tempdir().expect("tempdir"));
+        let [root, outside] =
+            [0, 1].map(|at| std::fs::canonicalize(dirs[at].path()).expect("resolve"));
+        let target = outside.join("store").join("Fixture Film (2026)");
+        std::fs::create_dir_all(&target).expect("target");
+        std::fs::write(target.join("fixture.film.mkv"), b"fixture film").expect("film");
+        let folder = root.join("Fixture Film (2026)");
+        std::os::unix::fs::symlink(&target, &folder).expect("link");
+        Disk::process().set_volumes([(
+            root.clone(),
+            scryer_application::disk::VolumeClass::LibraryRoot,
+        )]);
+        let before = tree_of(&target);
+        let current = folder.join("fixture.film.mkv");
+        let in_place = folder.join("Fixture Film (2026).mkv");
+        let in_season = folder.join("Extras").join("Fixture Film (2026).mkv");
+
+        for proposed in [&in_place, &in_season] {
+            let plan = chained_plan(&[(&current, proposed, None)]);
+            let results = FileSystemLibraryRenamer::new()
+                .apply_plan(&plan, &ImportFilePermissions::default())
+                .await
+                .expect("per-item outcomes");
+            assert_eq!(results[0].status, RenameApplyStatus::Failed);
+            assert_eq!(results[0].reason_code, reason::DISK_LINK_NOT_FOLLOWED);
+            let message = results[0].error_message.as_deref().unwrap_or_default();
+            assert!(message.contains("library scan or refresh"), "{message}");
+        }
+        assert_eq!(tree_of(&target), before);
+
+        // Converted as a scan does: a real folder holding a link.
+        std::fs::remove_file(&folder).expect("unlink");
+        std::fs::create_dir(&folder).expect("folder");
+        std::os::unix::fs::symlink(target.join("fixture.film.mkv"), &current).expect("file link");
+        let plan = chained_plan(&[(&current, &in_place, None)]);
+        let results = FileSystemLibraryRenamer::new()
+            .apply_plan(&plan, &ImportFilePermissions::default())
+            .await
+            .expect("per-item outcomes");
+        assert_eq!(results[0].status, RenameApplyStatus::Applied);
+        assert_eq!(std::fs::read(&in_place).expect("renamed"), b"fixture film");
+        assert_eq!(tree_of(&target), before);
     }
 
     /// Each file moves onto the path the previous link just left, in plan

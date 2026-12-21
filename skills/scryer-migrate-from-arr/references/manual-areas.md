@@ -87,9 +87,9 @@ jq -c '{standardEpisodeFormat, animeEpisodeFormat, seriesFolderFormat, seasonFol
 
 Scryer default `renameTemplate` per scope (often close enough to keep):
 
-- MOVIE: `{title} ({year}) - {quality}.{ext}`
-- SERIES: `{title} - S{season:2}E{episode:2} - {quality}.{ext}`
-- ANIME: `{title} - S{season_order:2}E{episode:2}{?absolute_episode: ({absolute_episode})}{?episode_title: - {episode_title|truncate:64}} - {quality}.{ext}`
+- MOVIE: `{title} ({year}) - {quality}{?quality_profile: - {quality_profile}}.{ext}`
+- SERIES: `{title} - S{season:2}E{episode:2} - {quality}{?quality_profile: - {quality_profile}}.{ext}`
+- ANIME: `{title} - S{season_order:2}E{episode:2}{?absolute_episode: ({absolute_episode})}{?episode_title: - {episode_title|truncate:64}} - {quality}{?quality_profile: - {quality_profile}}.{ext}`
 
 Folders: `folderTemplate` `{title} ({year})`, `seasonFolderTemplate`
 `Season {season}`, `specialsFolderTemplate` `Specials`.
@@ -97,11 +97,19 @@ Folders: `folderTemplate` `{title} ({year})`, `seasonFolderTemplate`
 Tokens: `title`, `title_with_year`, `title_without_year`, `title_with_article`,
 `title_first_character`, `year`, `quality`, `edition`, `source`,
 `dynamic_range`, `revision`, `is_3d`, `video_codec`, `audio_codec`,
-`audio_channels`, `group`, `ext`, `season`, `season_order`, `season_name`,
-`episode`, `episode_title`, `absolute_episode`, and `imdb_id`, `tmdb_id`,
-`tvdb_id`, `anidb_id`, `mal_id`, `anilist_id`. `season_name` (series and
+`audio_channels`, `audio_languages`, `video_bit_depth`, `group`, `ext`,
+`quality_profile`, `season`, `season_order`, `season_name`, `episode`,
+`episode_title`, `absolute_episode`, and `imdb_id`, `tmdb_id`, `tvdb_id`, `anidb_id`, `mal_id`,
+`anilist_id`. `audio_languages` is the audio track languages as upper-case
+codes joined by `+` (`JPN+ENG`; arr `{MediaInfo AudioLanguages}`), and
+`video_bit_depth` is the bit depth as a number (`10`; arr
+`{MediaInfo VideoBitDepth}`); both are empty when unknown. `season_name` (series and
 anime, file and season folder templates) is the community season's title for
-a title whose Library numbering is Community, and empty otherwise. Some are
+a title whose Library numbering is Community, and empty otherwise.
+`quality_profile` is the name of the added quality profile a file is kept for
+and empty for the main one; a library with additional quality profiles needs
+it in its file template, for example `{?quality_profile: - {quality_profile}}`.
+Arr has no equivalent. Some are
 facet-specific; server refuses a token the scope cannot use. Syntax: `{season:2}` zero-pads to 2 digits,
 `{?token:text}` emits `text` only when token has a value, `{token|truncate:N}`
 shortens, `{{` and `}}` are literal braces.

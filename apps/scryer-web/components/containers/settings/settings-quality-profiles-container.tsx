@@ -1,6 +1,7 @@
 import { SettingsQualityProfilesSection } from "@/components/views/settings/settings-quality-profiles-section";
 import { useQualityProfilesManager } from "@/lib/hooks/use-quality-profiles-manager";
 import { QUALITY_PROFILE_INHERIT_VALUE } from "@/lib/constants/settings";
+import { useOpenItemParam } from "@/lib/hooks/use-open-item-param";
 
 export function SettingsQualityProfilesContainer() {
   const {
@@ -48,9 +49,12 @@ export function SettingsQualityProfilesContainer() {
     saveCategoryScoringPersona,
     toProfileOptions,
   } = useQualityProfilesManager();
+  const [openProfileId, clearOpenProfileId] = useOpenItemParam();
 
   return (
     <SettingsQualityProfilesSection
+      openProfileId={openProfileId}
+      onOpenProfileHandled={clearOpenProfileId}
       qualityProfiles={qualityProfiles}
       qualityProfileParseError={qualityProfileParseError}
       getQualityProfileCriteria={getQualityProfileCriteria}

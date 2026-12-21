@@ -54,7 +54,7 @@ const accentTileStyle: CSSProperties = {
 const cardStyle: CSSProperties = {
   border: "1px solid var(--scry-border)",
   borderRadius: 16,
-  background: "rgba(10, 17, 32, 0.5)",
+  background: "var(--scry-well, var(--scry-bg))",
   padding: "14px 22px",
 };
 
@@ -323,7 +323,7 @@ export default function SetupImportSummaryView({
                   style={{
                     fontSize: 14.5,
                     fontWeight: 600,
-                    color: "#f1f5ff",
+                    color: "var(--scry-ink2)",
                   }}
                 >
                   {row.title}
@@ -343,7 +343,7 @@ export default function SetupImportSummaryView({
                   fontFamily: "var(--font-space-grotesk)",
                   fontWeight: 700,
                   fontSize: 22,
-                  color: "#fff",
+                  color: "var(--scry-ink2)",
                   letterSpacing: "-0.02em",
                 }}
               >
@@ -371,7 +371,11 @@ export default function SetupImportSummaryView({
               </div>
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div
-                  style={{ fontSize: 14.5, fontWeight: 600, color: "#f1f5ff" }}
+                  style={{
+                    fontSize: 14.5,
+                    fontWeight: 600,
+                    color: "var(--scry-ink2)",
+                  }}
                 >
                   {failureTitle}
                 </div>
@@ -420,7 +424,7 @@ export default function SetupImportSummaryView({
                   style={{
                     fontSize: 14.5,
                     fontWeight: 600,
-                    color: "#f1f5ff",
+                    color: "var(--scry-ink2)",
                   }}
                 >
                   {warmupComplete
@@ -446,7 +450,7 @@ export default function SetupImportSummaryView({
                   fontSize: 22,
                   color: warmupComplete
                     ? "var(--scry-success-text-soft)"
-                    : "#fff",
+                    : "var(--scry-ink2)",
                   letterSpacing: "-0.02em",
                 }}
               >
@@ -537,7 +541,11 @@ export default function SetupImportSummaryView({
               </div>
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div
-                  style={{ fontSize: 14.5, fontWeight: 600, color: "#f1f5ff" }}
+                  style={{
+                    fontSize: 14.5,
+                    fontWeight: 600,
+                    color: "var(--scry-ink2)",
+                  }}
                 >
                   {t("setup.importFinalizeFailedTitle")}
                 </div>
@@ -563,7 +571,7 @@ export default function SetupImportSummaryView({
                     style={{
                       fontSize: 14.5,
                       fontWeight: 600,
-                      color: "#f1f5ff",
+                      color: "var(--scry-ink2)",
                     }}
                   >
                     {finalizeDone
@@ -584,7 +592,7 @@ export default function SetupImportSummaryView({
                     fontSize: 22,
                     color: finalizeDone
                       ? "var(--scry-success-text-soft)"
-                      : "#fff",
+                      : "var(--scry-ink2)",
                     letterSpacing: "-0.02em",
                   }}
                 >

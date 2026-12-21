@@ -577,6 +577,7 @@ async fn full_rescan_preserves_existing_match_for_loose_series_file() {
             size_bytes: 16,
             announced_size_bytes: None,
             role: MediaFileRole::Primary,
+            profile_slot: scryer_domain::ProfileSlot::main(),
             source_signature_scheme: None,
             source_signature_value: None,
             quality_label: Some("720p".to_string()),
@@ -597,6 +598,7 @@ async fn full_rescan_preserves_existing_match_for_loose_series_file() {
             release_hash: None,
             release_listing_json: None,
             arr_file_evidence: None,
+            produced_from: None,
         })
         .await
         .expect("insert media file");
@@ -802,6 +804,7 @@ async fn resolve_pending_import_creates_title_and_clears_movie_row_without_scann
         error_message: None,
         search_attempts: Vec::new(),
         size_bytes: None,
+        linked_target: None,
         created_at: now.clone(),
         updated_at: now,
     };
@@ -893,6 +896,7 @@ async fn resolve_pending_import_refuses_a_new_title_in_a_disabled_facet() {
         error_message: None,
         search_attempts: Vec::new(),
         size_bytes: None,
+        linked_target: None,
         created_at: now.clone(),
         updated_at: now,
     };
@@ -972,6 +976,7 @@ async fn resolve_pending_import_rejects_stale_movie_row_already_bound_to_title()
             size_bytes: 24,
             announced_size_bytes: None,
             role: MediaFileRole::Primary,
+            profile_slot: scryer_domain::ProfileSlot::main(),
             source_signature_scheme: None,
             source_signature_value: None,
             quality_label: Some("1080p".to_string()),
@@ -992,6 +997,7 @@ async fn resolve_pending_import_rejects_stale_movie_row_already_bound_to_title()
             release_hash: None,
             release_listing_json: None,
             arr_file_evidence: None,
+            produced_from: None,
         })
         .await
         .expect("insert movie media file");
@@ -1013,6 +1019,7 @@ async fn resolve_pending_import_rejects_stale_movie_row_already_bound_to_title()
         error_message: None,
         search_attempts: Vec::new(),
         size_bytes: None,
+        linked_target: None,
         created_at: now.clone(),
         updated_at: now,
     };
@@ -1101,6 +1108,7 @@ async fn resolving_existing_title_pending_import_does_not_clear_existing_title_f
         error_message: None,
         search_attempts: Vec::new(),
         size_bytes: None,
+        linked_target: None,
         created_at: now.clone(),
         updated_at: now,
     };
@@ -1182,6 +1190,7 @@ async fn seed_tracked_series_file(
             size_bytes: 16,
             announced_size_bytes: None,
             role: MediaFileRole::Primary,
+            profile_slot: scryer_domain::ProfileSlot::main(),
             source_signature_scheme: None,
             source_signature_value: None,
             quality_label: Some("1080p".to_string()),
@@ -1202,6 +1211,7 @@ async fn seed_tracked_series_file(
             release_hash: None,
             release_listing_json: None,
             arr_file_evidence: None,
+            produced_from: None,
         })
         .await
         .expect("insert media file");

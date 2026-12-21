@@ -48,6 +48,30 @@ impl LanguageRules for RussianRomanization {
     fn fold_observed(&self, value: &str) -> String {
         value.to_string()
     }
+
+    /// The catalog key spells `ё` as `e` (the lookup form reads it as `е`),
+    /// while release names write it `e` or `yo`. A `yo` after a consonant
+    /// is also read as `e`, so both spellings meet the key.
+    fn observed_variants(&self, value: &str) -> Vec<String> {
+        let chars = value.chars().collect::<Vec<_>>();
+        let mut variant = String::with_capacity(value.len());
+        let mut changed = false;
+        let mut index = 0;
+        while index < chars.len() {
+            let after_consonant = index > 0
+                && chars[index - 1].is_ascii_alphabetic()
+                && !matches!(chars[index - 1], 'a' | 'e' | 'i' | 'o' | 'u' | 'y');
+            if after_consonant && chars[index] == 'y' && chars.get(index + 1) == Some(&'o') {
+                variant.push('e');
+                changed = true;
+                index += 2;
+            } else {
+                variant.push(chars[index]);
+                index += 1;
+            }
+        }
+        if changed { vec![variant] } else { Vec::new() }
+    }
 }
 
 /// Probes run through the fold for the index fingerprint. Between them they
@@ -132,7 +156,9 @@ fn is_cyrillic(character: char) -> bool {
 /// * Each letter has one Latin spelling: `а` a, `б` b, `в` v, `г` g, `д` d,
 ///   `е` e, `ё` yo, `ж` zh, `з` z, `и` i, `й` y, `к` k, `л` l, `м` m, `н` n,
 ///   `о` o, `п` p, `р` r, `с` s, `т` t, `у` u, `ф` f, `х` kh, `ц` ts, `ч` ch,
-///   `ш` sh, `щ` shch, `ы` y, `э` e, `ю` yu, `я` ya.
+///   `ш` sh, `щ` shch, `ы` y, `э` e, `ю` yu, `я` ya. The lookup form
+///   already reads `ё` as `е`, so a name reaches the table with `е` there and
+///   is spelled `e`, the way catalogs and release names write it most often.
 /// * The hard sign `ъ` and the soft sign `ь` are dropped.
 /// * Words stay words and a doubled letter stays doubled; digits pass
 ///   through.
@@ -143,8 +169,9 @@ fn is_cyrillic(character: char) -> bool {
 ///
 /// This is one transliteration, not a phonetic match. The Latin side is
 /// compared as written, so a release that spells `х` as `h`, `ю` as `ju`,
-/// `щ` as `sch`, `ц` as `c`, `ё` as `e`, or a final `ий` as `ii` or `j` does
-/// not agree. An apostrophe written for a sign is not a variant: the lookup
+/// `щ` as `sch`, `ц` as `c`, or a final `ий` as `ii` or `j` does not agree.
+/// The one variant read is `ё`: a release name's `yo` after a consonant also
+/// meets the catalog's `e` (see `observed_variants`). An apostrophe written for a sign is not a variant: the lookup
 /// form drops apostrophes before any rule runs, as this fold drops the sign.
 /// Spelling variants are added only from measured release names.
 ///
@@ -155,7 +182,9 @@ fn is_cyrillic(character: char) -> bool {
 /// * A dropped sign leaves no trace: `мел` and `мель` are one key.
 /// * A letter spelled with two Latin letters meets the two letters that
 ///   spell them one by one: `ц` and `тс`, `щ` and `шч`, `я` and `йа` or
-///   `ыа`, `ю` and `йу` or `ыу`, `ё` and `йо` or `ыо`.
+///   `ыа`, `ю` and `йу` or `ыу`.
+/// * `ё` and `е` are one letter in the lookup form: `ёлка` and `елка` are one
+///   key.
 ///
 /// The caller still has to prove no other library identity answers to the
 /// key. The title search index persists this output, so
@@ -278,6 +307,7 @@ impl LanguageRules for FoldedWith {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::title_normalization::observed_keys;
     use crate::title_spelling::{title_lookup_form, title_spelling_fingerprint};
 
     fn key(value: &str) -> String {
@@ -324,6 +354,8 @@ mod tests {
     fn every_letter_has_its_one_latin_spelling() {
         assert_eq!(TABLE.len(), 31);
         for (letter, latin) in TABLE {
+            // The lookup form reads `ё` as `е` before the table runs.
+            let latin = if *letter == 'ё' { "e" } else { latin };
             // Between two plain letters, so the spelling is read in place.
             assert_eq!(
                 key(&format!("ба{letter}ам")),
@@ -333,7 +365,7 @@ mod tests {
             // And it is that letter's spelling, not a neighbour's left as is.
             assert_ne!(key(&format!("ба{letter}ам")), "baam", "{letter}");
         }
-        assert_eq!(key("Бавагадо Ежёзик"), "bavagado ezhyozik");
+        assert_eq!(key("Бавагадо Ежёзик"), "bavagado ezhezik");
         assert_eq!(key("Йолмун Пирс"), "yolmun pirs");
         assert_eq!(key("Тафух Цочеш"), "tafukh tsochesh");
         assert_eq!(key("Щубем Сыр Эюя"), "shchubem syr eyuya");
@@ -346,6 +378,7 @@ mod tests {
             ("Жухарь Дожжа", "Zhukhar Dozhzha"),
             ("Тихий Чащук", "Tikhiy Chashchuk"),
             ("Юрная Цыпь", "Yurnaya Tsyp"),
+            ("Ежёзик", "Ezhezik"),
         ] {
             assert_eq!(key(catalog), observed(written), "{catalog} / {written}");
         }
@@ -359,10 +392,22 @@ mod tests {
             ("Юрная", "Jurnaja"),
             ("Чащук", "Chaschuk"),
             ("Цыпь", "Cyp"),
-            ("Ежёзик", "Ezhezik"),
         ] {
             assert_ne!(key(catalog), observed(variant), "{catalog} / {variant}");
         }
+        // `ё` written `e` or `yo` both meet the catalog key; a `yo` that
+        // opens a word stays `yo`.
+        for written in ["Ezhezik", "Ezhyozik"] {
+            assert!(
+                observed_keys(&RussianRomanization, &title_lookup_form(written))
+                    .contains(&key("Ежёзик")),
+                "{written}"
+            );
+        }
+        assert_eq!(
+            observed_keys(&RussianRomanization, &title_lookup_form("Yolmun Obyom")),
+            vec!["yolmun obyom".to_string(), "yolmun obem".to_string()]
+        );
         // The lookup form drops an apostrophe, as the fold drops the sign.
         assert_eq!(key("Цыпь"), observed("Tsyp'"));
     }
@@ -377,7 +422,7 @@ mod tests {
 
     #[test]
     fn the_signs_are_dropped_and_nothing_else_is() {
-        assert_eq!(key("Объём"), "obyom");
+        assert_eq!(key("Объём"), "obem");
         assert_eq!(key("Сырь"), "syr");
         // Documented collision: a dropped sign leaves no trace.
         assert_eq!(key("Мел"), key("Мель"));
@@ -395,7 +440,7 @@ mod tests {
             ("Щук", "Шчук"),
             ("Яр", "Йар"),
             ("Юр", "Йур"),
-            ("Ёр", "Йор"),
+            ("Ёлка", "Елка"),
         ] {
             assert_eq!(key(left), key(right), "{left} / {right}");
         }
@@ -407,7 +452,7 @@ mod tests {
             ("Щар", "Шар"),
             ("Юла", "Ула"),
             ("Яма", "Ама"),
-            ("Ёлка", "Елка"),
+            ("Ёр", "Йор"),
             ("Иск", "Йск"),
         ] {
             assert_ne!(key(left), key(right), "{left} / {right}");

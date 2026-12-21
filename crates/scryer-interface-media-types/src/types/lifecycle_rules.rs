@@ -122,6 +122,18 @@ pub enum LifecycleActionHead {
     FetchEpisodeSubtitles,
     /// `notify_episode`: send a notification naming the rule and the episode.
     NotifyEpisode,
+    /// `transcode_keep`: encode the subject's files with a transcode profile, by name, and keep the originals.
+    TranscodeKeep,
+    /// `transcode_replace`: encode the subject's files with a transcode profile, by name, and replace the originals once the encodes are placed.
+    TranscodeReplace,
+    /// `transcode_season_keep`: encode one season's files and keep the originals.
+    TranscodeSeasonKeep,
+    /// `transcode_season_replace`: encode one season's files and replace the originals.
+    TranscodeSeasonReplace,
+    /// `transcode_episode_keep`: encode one episode's files and keep the originals.
+    TranscodeEpisodeKeep,
+    /// `transcode_episode_replace`: encode one episode's files and replace the originals.
+    TranscodeEpisodeReplace,
 }
 
 /// What a matcher decided for one subject.
@@ -234,6 +246,8 @@ pub struct LifecycleDeclaredActions {
     pub roots: Vec<String>,
     /// Every notification text written for `notify`.
     pub notifications: Vec<String>,
+    /// Every transcode profile name written for a transcode head.
+    pub transcode_profiles: Vec<String>,
 }
 
 /// What a rule decided for one subject, in the order the actions run.
@@ -254,6 +268,9 @@ pub struct LifecycleDecidedActions {
     pub root: Option<String>,
     /// Notification text to send, or null.
     pub notification: Option<String>,
+    /// Transcode profile name to encode the subject's files with, or null.
+    /// Whether the originals are kept or replaced is in `heads`.
+    pub transcode_profile: Option<String>,
 }
 
 /// One typed parameter set for a sequence step. The action catalog decides
@@ -275,6 +292,8 @@ pub struct LifecycleActionStepParameters {
     pub target_library: Option<String>,
     /// Root folder path a move-to-root step sends the title to.
     pub target_root: Option<String>,
+    /// Transcode profile name a transcode step encodes with.
+    pub transcode_profile: Option<String>,
 }
 
 /// The closed catalog of sequence step kinds. These kinds are intentionally
@@ -305,6 +324,11 @@ pub enum LifecycleActionStepKind {
     MoveToLibrary,
     /// Move the selected title to another root folder of its library.
     MoveToRoot,
+    /// Queue encodes of the selected scope's files and keep the originals.
+    TranscodeKeep,
+    /// Queue encodes of the selected scope's files that replace the
+    /// originals once placed.
+    TranscodeReplace,
 }
 
 /// The explicit condition a search step applies before requesting work.

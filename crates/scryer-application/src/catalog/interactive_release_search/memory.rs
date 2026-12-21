@@ -88,7 +88,7 @@ impl Drop for MemoryCharge {
 }
 
 fn optional(value: &Option<String>) -> usize {
-    value.as_ref().map_or(0, String::capacity)
+    value.as_ref().map_or_default(String::capacity)
 }
 
 fn strings(values: &Vec<String>) -> usize {

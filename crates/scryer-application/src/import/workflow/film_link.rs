@@ -54,7 +54,9 @@ pub(crate) fn is_film_file(
     series_movie_link_id: &str,
     file: &TitleMediaFile,
 ) -> bool {
-    if !file.role.is_primary() {
+    // Only the main quality profile's file pairs, follows or is replaced
+    // across titles; an added profile's file stays its own title's.
+    if !file.role.is_primary() || !file.profile_slot.is_main() {
         return false;
     }
     match side {
@@ -106,19 +108,42 @@ pub(crate) async fn following_series_movie_link_ids(
     app: &AppUseCase,
     series_title_id: &str,
 ) -> AppResult<HashSet<String>> {
+    Ok(
+        following_series_movie_link_ids_for_titles(app, &[series_title_id.to_string()])
+            .await?
+            .remove(series_title_id)
+            .unwrap_or_default(),
+    )
+}
+
+/// [`following_series_movie_link_ids`] for many series at once, keyed by
+/// series title id; a series with none is left out. One read of the pairs,
+/// and one of their movie titles only when any pair is linked.
+pub(crate) async fn following_series_movie_link_ids_for_titles(
+    app: &AppUseCase,
+    series_title_ids: &[String],
+) -> AppResult<HashMap<String, HashSet<String>>> {
+    if series_title_ids.is_empty() {
+        return Ok(HashMap::new());
+    }
+    let wanted = series_title_ids
+        .iter()
+        .map(String::as_str)
+        .collect::<HashSet<_>>();
     let records = app
         .services
         .catalog
         .shows
-        .list_film_file_links_for_titles(&[series_title_id.to_string()])
+        .list_film_file_links_for_titles(series_title_ids)
         .await?
         .into_iter()
         .filter(|record| {
-            record.series_title_id == series_title_id && record.state == FilmFileLinkState::Linked
+            wanted.contains(record.series_title_id.as_str())
+                && record.state == FilmFileLinkState::Linked
         })
         .collect::<Vec<_>>();
     if records.is_empty() {
-        return Ok(HashSet::new());
+        return Ok(HashMap::new());
     }
     let mut movie_ids = records
         .iter()
@@ -136,11 +161,16 @@ pub(crate) async fn following_series_movie_link_ids(
         .filter(|title| title.monitored)
         .map(|title| title.id)
         .collect::<HashSet<_>>();
-    Ok(records
-        .into_iter()
-        .filter(|record| monitored.contains(&record.movie_title_id))
-        .map(|record| record.series_movie_link_id)
-        .collect())
+    let mut following = HashMap::<String, HashSet<String>>::new();
+    for record in records {
+        if monitored.contains(&record.movie_title_id) {
+            following
+                .entry(record.series_title_id)
+                .or_default()
+                .insert(record.series_movie_link_id);
+        }
+    }
+    Ok(following)
 }
 
 /// Load the series movie and both titles of a pair, without a permission
@@ -279,8 +309,15 @@ fn is_same_film(pair: &FilmPair) -> bool {
 /// a reason.
 ///
 /// Costs one read of the source, which the proof needs, and the disk
-/// service's own read of the new name.
-pub(crate) async fn place_film_link(source: &Path, destination: &Path) -> AppResult<()> {
+/// service's own read of the new name. Where that read gives the new name
+/// other file numbers, its content is held to the source's at `depth`, the
+/// operator's setting: one open and two handle stats of each name, read
+/// whole at full depth.
+pub(crate) async fn place_film_link(
+    source: &Path,
+    destination: &Path,
+    depth: crate::VerificationDepth,
+) -> AppResult<()> {
     let seen = Disk::process()
         .fingerprint(source)
         .await
@@ -303,6 +340,7 @@ pub(crate) async fn place_film_link(source: &Path, destination: &Path) -> AppRes
             crate::disk::placement::proven_link(),
             seen,
             LinkProof::Name,
+            crate::location::verify::disk_depth(depth),
         )
         .await;
     let refusal = match placed {
@@ -411,6 +449,8 @@ pub(crate) fn linked_row_input(
         size_bytes: source.size_bytes,
         announced_size_bytes: source.announced_size_bytes,
         role: source.role,
+        // The other title's main quality profile: its added ones are its own.
+        profile_slot: crate::ProfileSlot::main(),
         // One file under two names: the same length and modification time.
         source_signature_scheme: source.source_signature_scheme.clone(),
         source_signature_value: source.source_signature_value.clone(),
@@ -432,6 +472,9 @@ pub(crate) fn linked_row_input(
         release_hash: source.release_hash.clone(),
         release_listing_json: source.release_listing_json.clone(),
         arr_file_evidence: source.arr_file_evidence.clone(),
+        // The same bytes are judged by the same source: an encode's link is
+        // judged by the file the encode was made from.
+        produced_from: crate::MediaFileSource::shared_with_link(source, chrono::Utc::now()),
     }
 }
 
@@ -499,7 +542,8 @@ pub(crate) async fn link_into_other_side(
             })?;
     }
     let _permit = try_follow_destination(app, &destination).await?;
-    place_film_link(&source_path, &destination).await?;
+    let depth = app.resolve_verification_depth().await;
+    place_film_link(&source_path, &destination, depth).await?;
 
     let input = linked_row_input(source, &target.id, &destination);
     let claimed = app
@@ -525,15 +569,23 @@ pub(crate) async fn link_into_other_side(
 
     match target_side {
         FilmSide::Series => {
-            if let Some(episode_id) = linked_episode_id.as_deref()
-                && let Err(error) = app
+            if let Some(episode_id) = linked_episode_id.as_deref() {
+                match app
                     .services
                     .library
                     .media_files
                     .set_media_file_roles_for_episode(&target.id, episode_id, &file_id, &[])
                     .await
-            {
-                tracing::warn!(error = %error, file_id = %file_id, "failed to promote the linked series movie file");
+                {
+                    // The series title's episode now has its primary file;
+                    // the film link event names the other title.
+                    Ok(()) => {
+                        app.request_episode_masters_for_titles(std::slice::from_ref(&target.id))
+                    }
+                    Err(error) => {
+                        tracing::warn!(error = %error, file_id = %file_id, "failed to promote the linked series movie file");
+                    }
+                }
             }
             mark_wanted_completed_for_series_movie_link(app, &target.id, &pair.link.id, true).await;
         }
@@ -704,26 +756,48 @@ pub(crate) async fn linked_pair_for_file(
     }))
 }
 
-/// Whether two names hold one file. Two reads, both needed for the answer.
-/// None when the answer is unknown: a name could not be read, or the disk
-/// cannot tell whether the two are one file. A name that is gone answers
-/// false.
-pub(crate) async fn names_share_file(first: &str, second: &str) -> Option<bool> {
+/// Whether two names hold one file, told in the order of evidence: numbers
+/// that say one file answer true; otherwise their content at `depth`, where
+/// content that differs proves two files and answers false. None when the
+/// answer is unknown: a name could not be read or changed while it was
+/// checked, or the content matched where the numbers cannot say whether the
+/// two are one file. A name that is gone answers false.
+///
+/// Probes: one read of each name; where the numbers do not say, one open
+/// and two handle stats of each, read whole at full depth and sampled
+/// otherwise.
+pub(crate) async fn names_share_file(
+    first: &str,
+    second: &str,
+    depth: crate::disk::Depth,
+) -> Option<bool> {
     let disk = Disk::process();
     let read = |reading: Result<crate::disk::Mark, crate::disk::PathReading>| match reading {
         Ok(mark) => Some(Some(mark)),
         Err(crate::disk::PathReading::Missing { .. }) => Some(None),
         Err(_) => None,
     };
-    let first = read(disk.fingerprint(&stored_path_to_path_buf(first)).await)?;
-    let second = read(disk.fingerprint(&stored_path_to_path_buf(second)).await)?;
-    let (Some(first), Some(second)) = (first, second) else {
+    let (first, second) = (
+        stored_path_to_path_buf(first),
+        stored_path_to_path_buf(second),
+    );
+    let first_read = read(disk.fingerprint(&first).await)?;
+    let second_read = read(disk.fingerprint(&second).await)?;
+    let (Some(first_read), Some(second_read)) = (first_read, second_read) else {
         return Some(false);
     };
-    match first.same_regular_file(&second) {
-        Sameness::Same => Some(true),
-        Sameness::Different => Some(false),
-        Sameness::CannotTell => None,
+    if first_read.kind() != Some(crate::disk::EntryKind::File)
+        || second_read.kind() != Some(crate::disk::EntryKind::File)
+    {
+        return Some(false);
+    }
+    match disk
+        .tell_pair(first, &first_read, second, &second_read, depth)
+        .await
+    {
+        crate::disk::Pair::OneFile => Some(true),
+        crate::disk::Pair::Differs => Some(false),
+        crate::disk::Pair::Matched | crate::disk::Pair::Unsettled(_) => None,
     }
 }
 
@@ -779,6 +853,105 @@ async fn side_takes_file(
     Ok(rank(candidate) <= rank(current))
 }
 
+/// What was proven, before a transcode replaced a film file, about the
+/// paired title's one film file: that it was the pair's hard link of the
+/// file being replaced, that it held another file, or that the disk could
+/// not say.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum PairedLinkProof {
+    /// The paired title's file `file_id` at `file_path` was one file with
+    /// the replaced original.
+    Shared {
+        file_id: String,
+        file_path: String,
+        size_bytes: i64,
+    },
+    NotShared,
+    Unknown,
+}
+
+impl PairedLinkProof {
+    /// Whether this proves `current`, the paired title's file now, to be
+    /// the hard link of the file the transcode replaced.
+    fn proves(&self, current: &TitleMediaFile) -> bool {
+        matches!(self, Self::Shared { file_id, file_path, size_bytes }
+            if *file_id == current.id
+                && *file_path == current.file_path
+                && *size_bytes == current.size_bytes)
+    }
+}
+
+/// Before a transcode replaces `file` in `title`: whether the paired
+/// title's one film file is the same file, through the pair's hard link.
+/// `None` when `file` is not a linked film file or the paired title holds
+/// no single film file, so there is nothing for a follow to replace.
+///
+/// Probes: none unless the file is in a linked pair whose other side holds
+/// one film file; then one read of each name, as [`names_share_file`].
+pub(crate) async fn prove_paired_link(
+    app: &AppUseCase,
+    title: &Title,
+    file: &TitleMediaFile,
+) -> Option<PairedLinkProof> {
+    let (record, side) = linked_pair_for_file(app, title, file).await.ok()??;
+    let pair = load_film_pair(app, &record.series_movie_link_id, &record.movie_title_id)
+        .await
+        .ok()?;
+    let SideFile::One(current) = side_film_file(app, &pair, side.other()).await.ok()? else {
+        return None;
+    };
+    if current.id == file.id {
+        return None;
+    }
+    let depth = crate::location::verify::disk_depth(app.resolve_verification_depth().await);
+    Some(
+        match names_share_file(&file.file_path, &current.file_path, depth).await {
+            Some(true) => PairedLinkProof::Shared {
+                file_id: current.id.clone(),
+                file_path: current.file_path.clone(),
+                size_bytes: current.size_bytes,
+            },
+            Some(false) => PairedLinkProof::NotShared,
+            None => PairedLinkProof::Unknown,
+        },
+    )
+}
+
+/// The kind of encode `file` is, when Scryer placed it as a transcode.
+fn transcode_kind(file: &TitleMediaFile) -> Option<crate::MediaFileSourceKind> {
+    file.source
+        .as_deref()
+        .map(|source| source.kind)
+        .filter(|kind| {
+            matches!(
+                kind,
+                crate::MediaFileSourceKind::Transcode | crate::MediaFileSourceKind::KeptTranscode
+            )
+        })
+}
+
+/// Why a transcode that replaced its original does not replace `current`,
+/// the paired title's file: only a file proven to be the pair's hard link of
+/// that original is replaced.
+fn unproven_transcode_follow(
+    proof: Option<&PairedLinkProof>,
+    current: &TitleMediaFile,
+) -> Option<AppError> {
+    match proof {
+        Some(proof) if proof.proves(current) => None,
+        Some(PairedLinkProof::Shared { .. } | PairedLinkProof::NotShared) => {
+            Some(AppError::validation_refused(
+                reason::NOT_SHARED,
+                "the paired title's file is not the file the transcode replaced",
+            ))
+        }
+        Some(PairedLinkProof::Unknown) | None => Some(AppError::validation_refused(
+            reason::SHARING_UNKNOWN,
+            "whether the paired title's file is the file the transcode replaced could not be read",
+        )),
+    }
+}
+
 /// Whether follows into `title` are skipped because its facet is turned off.
 async fn facet_frozen(app: &AppUseCase, title: &Title) -> bool {
     app.disabled_facets()
@@ -825,7 +998,21 @@ pub(crate) async fn follow_placed_film_file_into_paired_title(
     title: &Title,
     file: &TitleMediaFile,
 ) {
-    if let Err(error) = follow_inner(app, actor, import_id, title, file).await {
+    follow_placed_film_file_with_proof(app, actor, import_id, title, file, None).await;
+}
+
+/// [`follow_placed_film_file_into_paired_title`] for a transcode that
+/// replaced its original, with what was proven about the paired title's
+/// file before the original went.
+pub(crate) async fn follow_placed_film_file_with_proof(
+    app: &AppUseCase,
+    actor: &User,
+    import_id: &str,
+    title: &Title,
+    file: &TitleMediaFile,
+    proof: Option<&PairedLinkProof>,
+) {
+    if let Err(error) = follow_inner(app, actor, import_id, title, file, proof).await {
         tracing::warn!(error = %error, title_id = %title.id, file_id = %file.id, "the paired title of the same film kept its file");
     }
 }
@@ -836,7 +1023,13 @@ async fn follow_inner(
     import_id: &str,
     title: &Title,
     file: &TitleMediaFile,
+    proof: Option<&PairedLinkProof>,
 ) -> AppResult<()> {
+    // An encode kept beside its original replaces nothing on either side.
+    let transcode = transcode_kind(file);
+    if transcode == Some(crate::MediaFileSourceKind::KeptTranscode) {
+        return Ok(());
+    }
     let Some((record, side)) = linked_pair_for_file(app, title, file).await? else {
         return Ok(());
     };
@@ -876,6 +1069,15 @@ async fn follow_inner(
             code,
             "the paired title's bad files keep the film file from following",
         ));
+    }
+    // A transcode replaces the paired title's file only when that file was
+    // proven to be the pair's hard link of the original it replaced.
+    if transcode.is_some()
+        && let SideFile::One(current) = &current
+        && let Some(refusal) = unproven_transcode_follow(proof, current)
+    {
+        mark_film_link_broken(app, &record, film_link_failure_code(&refusal)).await;
+        return Err(refusal);
     }
     let outcome = match current {
         SideFile::None => {
@@ -924,6 +1126,33 @@ async fn follow_inner(
             mark_film_link_broken(app, &record, film_link_failure_code(&error)).await;
             Err(error)
         }
+    }
+}
+
+/// Refuses placing `file`, held by `side`, into the other title when that
+/// title's bad files refuse it, the same check a follow makes. Nothing is
+/// retired, so only the file's content is judged.
+async fn refuse_bad_film_file_for_other_side(
+    app: &AppUseCase,
+    pair: &FilmPair,
+    file: &TitleMediaFile,
+    side: FilmSide,
+) -> AppResult<()> {
+    let bad_files =
+        crate::post_download_gate::TitleBadFiles::for_title(&pair.title(side.other()).id);
+    match bad_files
+        .follow_refusal(
+            app,
+            None,
+            &crate::stored_paths::stored_path_to_path_buf(&file.file_path),
+        )
+        .await
+    {
+        Some(code) => Err(AppError::validation_refused(
+            code,
+            "the paired title's bad files keep the film file from being linked into it",
+        )),
+        None => Ok(()),
     }
 }
 
@@ -999,7 +1228,9 @@ impl AppUseCase {
             // Both names already hold one file (a pair recorded again after it
             // was stopped or broken): record it without touching either name.
             (SideFile::One(series), SideFile::One(movie)) => {
-                match names_share_file(&series.file_path, &movie.file_path).await {
+                let depth =
+                    crate::location::verify::disk_depth(self.resolve_verification_depth().await);
+                match names_share_file(&series.file_path, &movie.file_path, depth).await {
                     Some(true) => {}
                     Some(false) => {
                         return Err(AppError::validation_refused(
@@ -1016,9 +1247,11 @@ impl AppUseCase {
                 }
             }
             (SideFile::One(file), SideFile::None) => {
+                refuse_bad_film_file_for_other_side(self, &pair, &file, FilmSide::Series).await?;
                 link_into_other_side(self, actor, &pair, &file, FilmSide::Series).await?;
             }
             (SideFile::None, SideFile::One(file)) => {
+                refuse_bad_film_file_for_other_side(self, &pair, &file, FilmSide::Movie).await?;
                 link_into_other_side(self, actor, &pair, &file, FilmSide::Movie).await?;
             }
             (SideFile::None, SideFile::None) => {}
@@ -1552,6 +1785,7 @@ impl AppUseCase {
             },
         };
         let mut seen = HashSet::new();
+        let depth = crate::location::verify::disk_depth(self.resolve_verification_depth().await);
         for record in records {
             let side = if record.series_title_id == title_id {
                 FilmSide::Series
@@ -1582,7 +1816,7 @@ impl AppUseCase {
             };
             let bytes_shared = match (&this_file, &other_file) {
                 (SideFile::One(this), Some(other)) => {
-                    names_share_file(&this.file_path, &other.file_path).await
+                    names_share_file(&this.file_path, &other.file_path, depth).await
                 }
                 _ => Some(false),
             };
@@ -1677,7 +1911,12 @@ impl AppUseCase {
         let mut both_paths = this_paths.clone();
         let other_preview = if visible {
             let bytes_shared = match &other_file {
-                Some(file) => names_share_file(&media_file.file_path, &file.file_path).await,
+                Some(file) => {
+                    let depth = crate::location::verify::disk_depth(
+                        self.resolve_verification_depth().await,
+                    );
+                    names_share_file(&media_file.file_path, &file.file_path, depth).await
+                }
                 None => Some(false),
             };
             let other_preview = match (&other_file, other_previews) {
@@ -2087,5 +2326,36 @@ impl AppUseCase {
             .shows
             .list_film_file_links_for_titles(title_ids)
             .await
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_the_main_quality_profiles_primary_is_the_film_file() {
+        let movie_side = TitleMediaFile::default();
+        let series_side = TitleMediaFile {
+            series_movie_link_ids: vec!["link-1".to_string()],
+            ..Default::default()
+        };
+        assert!(is_film_file(FilmSide::Movie, "link-1", &movie_side));
+        assert!(is_film_file(FilmSide::Series, "link-1", &series_side));
+
+        let added = scryer_domain::ProfileSlot::new_added();
+        for (side, file) in [
+            (FilmSide::Movie, movie_side),
+            (FilmSide::Series, series_side),
+        ] {
+            let added_file = TitleMediaFile {
+                profile_slot: added.clone(),
+                ..file
+            };
+            assert!(
+                !is_film_file(side, "link-1", &added_file),
+                "an added quality profile's file never pairs across titles"
+            );
+        }
     }
 }

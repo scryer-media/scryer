@@ -11,6 +11,7 @@ use scryer_application::{
     ShowRepository, TitleCatalogFilter, TitleCatalogSort, TitleListProjection,
 };
 use scryer_infrastructure_library::media::shows::store::ShowStore;
+use std::assert_matches;
 
 fn tag_definition(id: &str, label: &str) -> scryer_domain::TitleTagDefinition {
     let now = Utc::now();
@@ -112,8 +113,8 @@ async fn assert_title_tag_registry_behaviour(
     let duplicate =
         TitleRepository::create_title_tag_definition(catalog, &tag_definition("tag-other", "keep"))
             .await;
-    assert!(
-        matches!(duplicate, Err(AppError::ValidationRefused { ref message, reason: "TAG_ALREADY_EXISTS", .. }) if message.contains("keep")),
+    assert_matches!(
+        duplicate, Err(AppError::ValidationRefused { ref message, reason: "TAG_ALREADY_EXISTS", .. }) if message.contains("keep"),
         "{duplicate:?}"
     );
 
@@ -314,10 +315,10 @@ async fn assert_title_tag_registry_behaviour(
     );
 
     // A missing row is a not-found, not a silent success.
-    assert!(matches!(
+    assert_matches!(
         TitleRepository::delete_title_tag_definition(catalog, "tag-absent").await,
         Err(AppError::NotFound(_) | AppError::NotFoundReason { .. })
-    ));
+    );
 
     Ok(())
 }

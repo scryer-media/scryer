@@ -1,13 +1,18 @@
 import * as React from "react";
 import { createPortal } from "react-dom";
 import { FileText, Folder, Save } from "lucide-react";
+import { ActionTooltip } from "@/components/ui/tooltip";
 import { useTranslate } from "@/lib/context/translate-context";
 import type { Translate } from "@/components/root/types";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
+import {
+  TemplateTokenInput,
+  updateInputValue,
+  type TemplateTokenSuggestions,
+} from "@/components/common/template-token-input";
 import { SettingsToggleSwitch } from "@/components/common/settings-toggle-switch";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -16,7 +21,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { cn } from "@/lib/utils";
 import {
   applyRenameTemplatePreview,
   renameTemplateWritesToken,
@@ -60,10 +64,13 @@ const COMMON_RENAME_TOKENS = [
   "video_codec",
   "audio_codec",
   "audio_channels",
+  "audio_languages",
+  "video_bit_depth",
   "group",
   "ext",
   "title_with_article",
   "title_first_character",
+  "quality_profile",
 ];
 const EXTERNAL_ID_RENAME_TOKENS = [
   "imdb_id",
@@ -162,7 +169,19 @@ const SHARED_RENAME_TOKEN_DESCRIPTIONS: { token: string; labelKey: string }[] =
     { token: "video_codec", labelKey: "settings.renameTokenVideoCodec" },
     { token: "audio_codec", labelKey: "settings.renameTokenAudioCodec" },
     { token: "audio_channels", labelKey: "settings.renameTokenAudioChannels" },
+    {
+      token: "audio_languages",
+      labelKey: "settings.renameTokenAudioLanguages",
+    },
+    {
+      token: "video_bit_depth",
+      labelKey: "settings.renameTokenVideoBitDepth",
+    },
     { token: "group", labelKey: "settings.renameTokenGroup" },
+    {
+      token: "quality_profile",
+      labelKey: "settings.renameTokenQualityProfile",
+    },
     { token: "ext", labelKey: "settings.renameTokenExt" },
   ];
 
@@ -276,14 +295,6 @@ function getValidRenameTokens(scopeId: ViewCategoryId): ReadonlySet<string> {
   return scopeId === "MOVIE"
     ? VALID_MOVIE_RENAME_TOKENS
     : VALID_EPISODE_RENAME_TOKENS;
-}
-
-function getFolderTokenDescriptions(
-  scopeId: ViewCategoryId,
-): TokenDescription[] {
-  return scopeId === "MOVIE"
-    ? MOVIE_FOLDER_TOKEN_DESCRIPTIONS
-    : FOLDER_TOKEN_DESCRIPTIONS;
 }
 
 function getRenameReferenceTokens(
@@ -433,6 +444,8 @@ const RENAME_PREVIEW_MOVIE_SAMPLE: Record<string, string> = {
   video_codec: "x265",
   audio_codec: "DTS-HD MA",
   audio_channels: "5.1",
+  audio_languages: "ENG",
+  video_bit_depth: "10",
   group: "FraMeSToR",
   ext: "mkv",
   imdb_id: "tt0468569",
@@ -460,6 +473,8 @@ const RENAME_PREVIEW_SERIES_SAMPLE: Record<string, string> = {
   video_codec: "x264",
   audio_codec: "AAC",
   audio_channels: "2.0",
+  audio_languages: "ENG",
+  video_bit_depth: "8",
   group: "NTb",
   ext: "mkv",
   imdb_id: "tt0108778",
@@ -490,6 +505,8 @@ const RENAME_PREVIEW_ANIME_SAMPLE: Record<string, string> = {
   video_codec: "x265",
   audio_codec: "AAC",
   audio_channels: "2.0",
+  audio_languages: "JPN+ENG",
+  video_bit_depth: "10",
   group: "SubsPlease",
   ext: "mkv",
   imdb_id: "tt0388629",
@@ -557,11 +574,6 @@ function splitRenameInputSegments(
   return splitRenameTemplateSegments(template, getValidRenameTokens(scopeId));
 }
 
-type HighlightedTemplateInputProps = React.ComponentProps<typeof Input> & {
-  value: string;
-  getSegments?: (value: string) => RenameTemplateSegment[];
-};
-
 type TemplateTokenContext = {
   kind: "token" | "filter";
   key: string;
@@ -570,27 +582,6 @@ type TemplateTokenContext = {
   replaceEnd: number;
   shouldCloseBrace: boolean;
 };
-
-function updateInputValue(
-  input: HTMLInputElement,
-  nextValue: string,
-  selectionStart: number,
-  selectionEnd = selectionStart,
-) {
-  const nativeInputValueSetter = Object.getOwnPropertyDescriptor(
-    HTMLInputElement.prototype,
-    "value",
-  )?.set;
-  if (!nativeInputValueSetter) {
-    return;
-  }
-  nativeInputValueSetter.call(input, nextValue);
-  input.dispatchEvent(new Event("input", { bubbles: true }));
-  requestAnimationFrame(() => {
-    input.setSelectionRange(selectionStart, selectionEnd);
-    input.focus();
-  });
-}
 
 function insertTemplateToken(
   input: HTMLInputElement,
@@ -689,331 +680,67 @@ function resolveTemplateTokenContext(
   };
 }
 
-function applyAutocompleteToken(
-  input: HTMLInputElement,
-  currentValue: string,
-  context: TemplateTokenContext,
-  token: string,
-  options: { selectionStart?: number; selectionEnd?: number } = {},
-) {
+/** What completes the token or filter at the cursor of a naming template. */
+function suggestRenameTokens(
+  value: string,
+  cursor: number,
+  tokenDescriptions: TokenDescription[],
+  t: Translate,
+): TemplateTokenSuggestions | null {
+  const context = resolveTemplateTokenContext(value, cursor, tokenDescriptions);
+  if (!context) {
+    return null;
+  }
+  const { key, query, replaceStart: start, replaceEnd: end } = context;
   const suffix = context.shouldCloseBrace ? "}" : "";
-  const nextValue =
-    currentValue.slice(0, context.replaceStart) +
-    token +
-    suffix +
-    currentValue.slice(context.replaceEnd);
-  const selectionStart =
-    context.replaceStart +
-    (options.selectionStart ?? token.length + suffix.length);
-  const selectionEnd =
-    context.replaceStart +
-    (options.selectionEnd ??
-      options.selectionStart ??
-      token.length + suffix.length);
-  updateInputValue(input, nextValue, selectionStart, selectionEnd);
-}
+  const matchOrder = (left: string, right: string) => {
+    const leftStarts = left.toLowerCase().startsWith(query) ? 0 : 1;
+    const rightStarts = right.toLowerCase().startsWith(query) ? 0 : 1;
+    return leftStarts - rightStarts || left.localeCompare(right);
+  };
 
-const HighlightedTemplateInput = React.forwardRef<
-  HTMLInputElement,
-  HighlightedTemplateInputProps
->(({ className, value, getSegments, onScroll, ...props }, ref) => {
-  const [scrollLeft, setScrollLeft] = React.useState(0);
-  const segments = React.useMemo(
-    () =>
-      getSegments
-        ? getSegments(value)
-        : splitRenameTemplateSegments(value, VALID_EPISODE_RENAME_TOKENS),
-    [getSegments, value],
-  );
-  const showOverlay = value.length > 0;
-
-  return (
-    <div className="relative">
-      {showOverlay ? (
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 z-10 flex items-center overflow-hidden rounded-md px-3 py-1 text-base md:text-sm"
-        >
-          <div
-            className="min-w-full whitespace-pre"
-            style={{ transform: `translateX(-${scrollLeft}px)` }}
-          >
-            {segments.map((segment, index) => (
-              <span
-                key={`${index}-${segment.text}`}
-                className={
-                  segment.isToken
-                    ? "text-[var(--scry-accent-text)]"
-                    : "text-foreground"
-                }
-              >
-                {segment.text}
-              </span>
-            ))}
-          </div>
-        </div>
-      ) : null}
-      <Input
-        {...props}
-        ref={ref}
-        value={value}
-        onScroll={(event) => {
-          setScrollLeft(event.currentTarget.scrollLeft);
-          onScroll?.(event);
-        }}
-        className={cn(
-          showOverlay &&
-            "text-transparent caret-foreground selection:text-transparent",
-          className,
-        )}
-      />
-    </div>
-  );
-});
-
-HighlightedTemplateInput.displayName = "HighlightedTemplateInput";
-
-type TokenAutocompleteInputProps = Omit<
-  HighlightedTemplateInputProps,
-  "ref"
-> & {
-  inputRef: React.RefObject<HTMLInputElement | null>;
-  tokenDescriptions: TokenDescription[];
-  onAutocompleteToken: (token: string) => void;
-  translateLabel: Translate;
-};
-
-type TemplateAutocompleteSuggestion = {
-  key: string;
-  kind: "token" | "filter";
-  code: string;
-  labelKey: string;
-  token?: string;
-  insert?: string;
-  selectStart?: number;
-  selectEnd?: number;
-};
-
-function TokenAutocompleteInput({
-  inputRef,
-  value,
-  tokenDescriptions,
-  onAutocompleteToken,
-  translateLabel,
-  onBlur,
-  onChange,
-  onClick,
-  onFocus,
-  onKeyDown,
-  onSelect,
-  ...props
-}: TokenAutocompleteInputProps) {
-  const [isFocused, setIsFocused] = React.useState(false);
-  const [cursor, setCursor] = React.useState(0);
-  const [highlightedIndex, setHighlightedIndex] = React.useState(0);
-  const [dismissedKey, setDismissedKey] = React.useState<string | null>(null);
-
-  const syncCursor = React.useCallback(() => {
-    const input = inputRef.current;
-    if (!input) {
-      return;
+  if (context.kind === "filter") {
+    const matches = RENAME_FILTER_AUTOCOMPLETE_SUGGESTIONS.filter(
+      (item) =>
+        item.code.toLowerCase().includes(query) ||
+        item.aliases?.some((alias) => alias.includes(query)),
+    );
+    if (query) {
+      matches.sort((left, right) => matchOrder(left.code, right.code));
     }
-    setCursor(input.selectionStart ?? value.length);
-  }, [inputRef, value.length]);
+    return {
+      key,
+      items: matches.map((item) => ({
+        key: `filter:${item.code}`,
+        code: `|${item.code}`,
+        label: t(item.labelKey),
+        insert: {
+          text: item.insert + suffix,
+          start,
+          end,
+          selectionStart:
+            item.selectStart === undefined
+              ? undefined
+              : start + item.selectStart,
+          selectionEnd:
+            item.selectEnd === undefined ? undefined : start + item.selectEnd,
+        },
+      })),
+    };
+  }
 
-  const tokenContext = React.useMemo(
-    () =>
-      isFocused
-        ? resolveTemplateTokenContext(value, cursor, tokenDescriptions)
-        : null,
-    [cursor, isFocused, tokenDescriptions, value],
-  );
-
-  const suggestions = React.useMemo(() => {
-    if (!tokenContext || tokenContext.key === dismissedKey) {
-      return [];
-    }
-
-    if (tokenContext.kind === "filter") {
-      return RENAME_FILTER_AUTOCOMPLETE_SUGGESTIONS.map((item, index) => ({
-        item,
-        index,
-      }))
-        .filter(({ item }) => {
-          const code = item.code.toLowerCase();
-          return (
-            code.includes(tokenContext.query) ||
-            item.aliases?.some((alias) => alias.includes(tokenContext.query))
-          );
-        })
-        .sort((left, right) => {
-          if (!tokenContext.query) {
-            return left.index - right.index;
-          }
-          const leftCode = left.item.code.toLowerCase();
-          const rightCode = right.item.code.toLowerCase();
-          const leftStarts = leftCode.startsWith(tokenContext.query) ? 0 : 1;
-          const rightStarts = rightCode.startsWith(tokenContext.query) ? 0 : 1;
-          return leftStarts - rightStarts || leftCode.localeCompare(rightCode);
-        })
-        .map(({ item }): TemplateAutocompleteSuggestion => ({
-          key: `filter:${item.code}`,
-          kind: "filter",
-          code: `|${item.code}`,
-          labelKey: item.labelKey,
-          insert: item.insert,
-          selectStart: item.selectStart,
-          selectEnd: item.selectEnd,
-        }));
-    }
-
-    return tokenDescriptions
-      .filter(({ token }) => token.toLowerCase().includes(tokenContext.query))
-      .sort((left, right) => {
-        const leftToken = left.token.toLowerCase();
-        const rightToken = right.token.toLowerCase();
-        const leftStarts = leftToken.startsWith(tokenContext.query) ? 0 : 1;
-        const rightStarts = rightToken.startsWith(tokenContext.query) ? 0 : 1;
-        return leftStarts - rightStarts || leftToken.localeCompare(rightToken);
-      })
-      .map((item): TemplateAutocompleteSuggestion => ({
+  return {
+    key,
+    items: tokenDescriptions
+      .filter(({ token }) => token.toLowerCase().includes(query))
+      .sort((left, right) => matchOrder(left.token, right.token))
+      .map((item) => ({
         key: `token:${item.token}`,
-        kind: "token",
         code: `{${item.token}}`,
-        labelKey: item.labelKey,
-        token: item.token,
-      }));
-  }, [dismissedKey, tokenContext, tokenDescriptions]);
-
-  const applySuggestion = React.useCallback(
-    (suggestion: TemplateAutocompleteSuggestion | undefined) => {
-      if (!suggestion || !tokenContext) {
-        return;
-      }
-      if (suggestion.kind === "token") {
-        onAutocompleteToken(suggestion.token ?? suggestion.code);
-        return;
-      }
-      const input = inputRef.current;
-      if (!input || !suggestion.insert) {
-        return;
-      }
-      applyAutocompleteToken(input, value, tokenContext, suggestion.insert, {
-        selectionStart: suggestion.selectStart,
-        selectionEnd: suggestion.selectEnd,
-      });
-    },
-    [inputRef, onAutocompleteToken, tokenContext, value],
-  );
-
-  React.useEffect(() => {
-    setHighlightedIndex(0);
-  }, [tokenContext?.key]);
-
-  React.useEffect(() => {
-    if (tokenContext && tokenContext.key !== dismissedKey) {
-      return;
-    }
-    setDismissedKey(null);
-  }, [dismissedKey, tokenContext]);
-
-  return (
-    <div className="relative">
-      <HighlightedTemplateInput
-        {...props}
-        ref={inputRef}
-        value={value}
-        onChange={(event) => {
-          onChange?.(event);
-          requestAnimationFrame(syncCursor);
-        }}
-        onFocus={(event) => {
-          setIsFocused(true);
-          syncCursor();
-          onFocus?.(event);
-        }}
-        onBlur={(event) => {
-          setIsFocused(false);
-          setDismissedKey(null);
-          onBlur?.(event);
-        }}
-        onClick={(event) => {
-          syncCursor();
-          onClick?.(event);
-        }}
-        onSelect={(event) => {
-          syncCursor();
-          onSelect?.(event);
-        }}
-        onKeyDown={(event) => {
-          if (suggestions.length > 0) {
-            if (event.key === "ArrowDown") {
-              event.preventDefault();
-              setHighlightedIndex(
-                (current) => (current + 1) % suggestions.length,
-              );
-              return;
-            }
-            if (event.key === "ArrowUp") {
-              event.preventDefault();
-              setHighlightedIndex(
-                (current) =>
-                  (current - 1 + suggestions.length) % suggestions.length,
-              );
-              return;
-            }
-            if (event.key === "Enter" || event.key === "Tab") {
-              event.preventDefault();
-              applySuggestion(suggestions[highlightedIndex] ?? suggestions[0]);
-              setDismissedKey(null);
-              return;
-            }
-            if (event.key === "Escape") {
-              event.preventDefault();
-              if (tokenContext) {
-                setDismissedKey(tokenContext.key);
-              }
-              return;
-            }
-          }
-          onKeyDown?.(event);
-        }}
-      />
-      {isFocused && suggestions.length > 0 ? (
-        <div className="absolute left-0 right-0 top-[calc(100%+0.375rem)] z-20 rounded-md border border-border/80 bg-popover shadow-lg">
-          <div className="max-h-56 overflow-auto p-1">
-            {suggestions.map((item, index) => {
-              const isActive = index === highlightedIndex;
-              return (
-                <button
-                  key={item.key}
-                  type="button"
-                  className={cn(
-                    "flex w-full items-center justify-between gap-3 rounded-sm px-2 py-1.5 text-left text-sm transition-colors",
-                    isActive
-                      ? "bg-accent text-accent-foreground"
-                      : "text-popover-foreground hover:bg-accent/70",
-                  )}
-                  onMouseDown={(event) => {
-                    event.preventDefault();
-                    applySuggestion(item);
-                    setDismissedKey(null);
-                  }}
-                >
-                  <code className="font-[family-name:var(--font-code)] text-[var(--scry-accent-text)]">
-                    {item.code}
-                  </code>
-                  <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
-                    {translateLabel(item.labelKey)}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      ) : null}
-    </div>
-  );
+        label: t(item.labelKey),
+        insert: { text: item.token + suffix, start, end },
+      })),
+  };
 }
 
 function RenameTokenReferenceList({
@@ -1027,6 +754,10 @@ function RenameTokenReferenceList({
   onFolderTokenClick: (token: string) => void;
   t: Translate;
 }) {
+  const applicabilityIcons: Record<TokenApplicability, typeof Folder> = {
+    files: FileText,
+    folders: Folder,
+  };
   const applicabilityLabels: Record<TokenApplicability, string> = {
     files: t("settings.renameReferenceFiles"),
     folders: t("settings.renameReferenceFolders"),
@@ -1059,16 +790,24 @@ function RenameTokenReferenceList({
               </p>
             </div>
             <div className="flex shrink-0 flex-wrap justify-end gap-1.5">
-              {item.appliesTo.map((scope) => (
-                <button
-                  key={`${item.token}-${scope}`}
-                  type="button"
-                  className="rounded-full border border-border bg-background/70 px-2 py-0.5 text-[10px] font-semibold uppercase text-muted-foreground transition-colors hover:border-[var(--scry-accent)] hover:bg-accent hover:text-foreground"
-                  onClick={() => applicabilityActions[scope](item.token)}
-                >
-                  {applicabilityLabels[scope]}
-                </button>
-              ))}
+              {item.appliesTo.map((scope) => {
+                const Icon = applicabilityIcons[scope];
+                return (
+                  <ActionTooltip
+                    key={`${item.token}-${scope}`}
+                    content={applicabilityLabels[scope]}
+                  >
+                    <button
+                      type="button"
+                      aria-label={applicabilityLabels[scope]}
+                      className="inline-flex size-7 items-center justify-center rounded-full border border-border bg-background/70 text-muted-foreground transition-colors hover:border-[var(--scry-accent)] hover:bg-accent hover:text-foreground"
+                      onClick={() => applicabilityActions[scope](item.token)}
+                    >
+                      <Icon className="size-3.5" aria-hidden="true" />
+                    </button>
+                  </ActionTooltip>
+                );
+              })}
             </div>
           </div>
         ))}
@@ -1105,6 +844,18 @@ function RenameFunctionReference({ t }: { t: Translate }) {
           </code>
           <p className="mt-1 text-xs leading-snug text-muted-foreground">
             {t("settings.renameOptionalGroupDescription")}
+          </p>
+        </div>
+
+        <div className="rounded-md border border-border/70 bg-muted/40 px-3 py-2.5">
+          <p className="text-sm font-medium text-card-foreground">
+            {t("settings.renameFunctionQualityProfileTitle")}
+          </p>
+          <code className="mt-1 block break-all font-[family-name:var(--font-code)] text-xs text-[var(--scry-accent-text)]">
+            {"{?quality_profile: - {quality_profile}}"}
+          </code>
+          <p className="mt-1 text-xs leading-snug text-muted-foreground">
+            {t("settings.renameQualityProfileGroupDescription")}
           </p>
         </div>
 
@@ -1256,7 +1007,7 @@ function TemplateExample({
           </p>
         </div>
       ) : (
-        <div className="rounded-[12px] border border-dashed border-[var(--scry-border2)] bg-[var(--scry-bg)] px-3.5 py-2.5">
+        <div className="rounded-[12px] border border-dashed border-[var(--scry-border2)] bg-well px-3.5 py-2.5">
           <p className="text-[13px] text-[var(--scry-faint)]">&mdash;</p>
         </div>
       )}
@@ -1455,91 +1206,6 @@ export function RenameSettingsPanel({
     [templateValue],
   );
 
-  const autocompleteFolderToken = React.useCallback(
-    (token: string) => {
-      const input = folderInputRef.current;
-      if (!input) {
-        return;
-      }
-      const cursor = input.selectionStart ?? folderTemplateValue.length;
-      const context = resolveTemplateTokenContext(
-        folderTemplateValue,
-        cursor,
-        getFolderTokenDescriptions(activeQualityScopeId),
-      );
-      if (!context) {
-        insertTemplateToken(input, folderTemplateValue, token);
-        return;
-      }
-      applyAutocompleteToken(input, folderTemplateValue, context, token);
-    },
-    [activeQualityScopeId, folderTemplateValue],
-  );
-
-  const autocompleteSeasonFolderToken = React.useCallback(
-    (token: string) => {
-      const input = seasonFolderInputRef.current;
-      if (!input) return;
-      const cursor = input.selectionStart ?? seasonFolderTemplateValue.length;
-      const context = resolveTemplateTokenContext(
-        seasonFolderTemplateValue,
-        cursor,
-        SEASON_FOLDER_TOKEN_DESCRIPTIONS,
-      );
-      if (!context) {
-        insertTemplateToken(input, seasonFolderTemplateValue, token);
-        return;
-      }
-      applyAutocompleteToken(input, seasonFolderTemplateValue, context, token);
-    },
-    [seasonFolderTemplateValue],
-  );
-
-  const autocompleteSpecialsFolderToken = React.useCallback(
-    (token: string) => {
-      const input = specialsFolderInputRef.current;
-      if (!input) return;
-      const cursor = input.selectionStart ?? specialsFolderTemplateValue.length;
-      const context = resolveTemplateTokenContext(
-        specialsFolderTemplateValue,
-        cursor,
-        SEASON_FOLDER_TOKEN_DESCRIPTIONS,
-      );
-      if (!context) {
-        insertTemplateToken(input, specialsFolderTemplateValue, token);
-        return;
-      }
-      applyAutocompleteToken(
-        input,
-        specialsFolderTemplateValue,
-        context,
-        token,
-      );
-    },
-    [specialsFolderTemplateValue],
-  );
-
-  const autocompleteRenameToken = React.useCallback(
-    (token: string) => {
-      const input = templateInputRef.current;
-      if (!input) {
-        return;
-      }
-      const cursor = input.selectionStart ?? templateValue.length;
-      const context = resolveTemplateTokenContext(
-        templateValue,
-        cursor,
-        renameTokenDescriptions,
-      );
-      if (!context) {
-        insertTemplateToken(input, templateValue, token);
-        return;
-      }
-      applyAutocompleteToken(input, templateValue, context, token);
-    },
-    [renameTokenDescriptions, templateValue],
-  );
-
   // A file template without the extension token still saves, but only after
   // the person confirms it. The held submit event is replayed on confirm.
   const [pendingNoExtensionSubmit, setPendingNoExtensionSubmit] =
@@ -1569,14 +1235,19 @@ export function RenameSettingsPanel({
               <Label className="text-sm text-card-foreground">
                 {t("settings.folderTemplateLabel")}
               </Label>
-              <TokenAutocompleteInput
+              <TemplateTokenInput
                 inputRef={folderInputRef}
                 value={folderTemplateValue}
                 onChange={handleFolderTemplateChange}
-                tokenDescriptions={FOLDER_TOKEN_DESCRIPTIONS}
-                onAutocompleteToken={autocompleteFolderToken}
-                translateLabel={t}
-                getSegments={splitFolderTemplateSegments}
+                getSuggestions={(value, cursor) =>
+                  suggestRenameTokens(
+                    value,
+                    cursor,
+                    FOLDER_TOKEN_DESCRIPTIONS,
+                    t,
+                  )
+                }
+                getSegments={(value) => splitFolderTemplateSegments(value)}
                 placeholder={t("settings.folderTemplatePlaceholder")}
                 disabled={mediaSettingsLoading}
                 className={
@@ -1625,13 +1296,18 @@ export function RenameSettingsPanel({
                       <Label className="text-sm text-card-foreground">
                         {t("settings.seasonFolderTemplateLabel")}
                       </Label>
-                      <TokenAutocompleteInput
+                      <TemplateTokenInput
                         inputRef={seasonFolderInputRef}
                         value={seasonFolderTemplateValue}
                         onChange={handleSeasonFolderTemplateChange}
-                        tokenDescriptions={SEASON_FOLDER_TOKEN_DESCRIPTIONS}
-                        onAutocompleteToken={autocompleteSeasonFolderToken}
-                        translateLabel={t}
+                        getSuggestions={(value, cursor) =>
+                          suggestRenameTokens(
+                            value,
+                            cursor,
+                            SEASON_FOLDER_TOKEN_DESCRIPTIONS,
+                            t,
+                          )
+                        }
                         getSegments={(value) =>
                           splitFolderTemplateSegments(
                             value,
@@ -1664,13 +1340,18 @@ export function RenameSettingsPanel({
                       <Label className="text-sm text-card-foreground">
                         {t("settings.specialsFolderTemplateLabel")}
                       </Label>
-                      <TokenAutocompleteInput
+                      <TemplateTokenInput
                         inputRef={specialsFolderInputRef}
                         value={specialsFolderTemplateValue}
                         onChange={handleSpecialsFolderTemplateChange}
-                        tokenDescriptions={SEASON_FOLDER_TOKEN_DESCRIPTIONS}
-                        onAutocompleteToken={autocompleteSpecialsFolderToken}
-                        translateLabel={t}
+                        getSuggestions={(value, cursor) =>
+                          suggestRenameTokens(
+                            value,
+                            cursor,
+                            SEASON_FOLDER_TOKEN_DESCRIPTIONS,
+                            t,
+                          )
+                        }
                         getSegments={(value) =>
                           splitFolderTemplateSegments(
                             value,
@@ -1725,14 +1406,19 @@ export function RenameSettingsPanel({
                   <Label className="text-sm text-card-foreground">
                     {t("settings.renameTemplateLabel")}
                   </Label>
-                  <TokenAutocompleteInput
+                  <TemplateTokenInput
                     id="rename-settings-template-input"
                     inputRef={templateInputRef}
                     value={templateValue}
                     onChange={handleRenameTemplateChange}
-                    tokenDescriptions={renameTokenDescriptions}
-                    onAutocompleteToken={autocompleteRenameToken}
-                    translateLabel={t}
+                    getSuggestions={(value, cursor) =>
+                      suggestRenameTokens(
+                        value,
+                        cursor,
+                        renameTokenDescriptions,
+                        t,
+                      )
+                    }
                     getSegments={(value) =>
                       splitRenameInputSegments(value, activeQualityScopeId)
                     }

@@ -1,5 +1,6 @@
 import type {
   SetMyCatalogViewInput,
+  UiCatalogSort,
   UiCatalogViewMode,
   UiDeviceClass,
   UiSettings,
@@ -85,6 +86,99 @@ export function savedCatalogViewMode(
     (entry) => entry.deviceClass === deviceClass && entry.facet === facet,
   );
   return saved ? catalogViewModeFromProfile(saved.viewMode) : null;
+}
+
+/**
+ * The sort saved on the profile for this device class and facet, or null when
+ * none is saved or the saved key is not one this version sorts by.
+ */
+export function savedCatalogSort<K extends string>(
+  settings: Pick<UiSettings, "catalogViews">,
+  deviceClass: UiDeviceClass,
+  facet: CatalogFacet,
+  isSortKey: (key: string) => key is K,
+): { key: K; direction: "asc" | "desc" } | null {
+  const saved = settings.catalogViews.find(
+    (entry) => entry.deviceClass === deviceClass && entry.facet === facet,
+  )?.sort;
+  if (!saved || !isSortKey(saved.key)) {
+    return null;
+  }
+  return {
+    key: saved.key,
+    direction: saved.direction === "DESC" ? "desc" : "asc",
+  };
+}
+
+/** The saved form of a sort. */
+export function catalogSortInput(sort: {
+  key: string;
+  direction: "asc" | "desc";
+}): UiCatalogSort {
+  return {
+    key: sort.key,
+    direction: sort.direction === "desc" ? "DESC" : "ASC",
+  };
+}
+
+export const CATALOG_SORT_STORAGE_KEY = "scryer:catalog-sort";
+
+/**
+ * The sort this browser holds for a catalog scope (device class and view), or
+ * null when none is stored or the stored key is not one this version sorts by.
+ */
+export function readStoredCatalogSort<K extends string>(
+  scope: string,
+  isSortKey: (key: string) => key is K,
+): { key: K; direction: "asc" | "desc" } | null {
+  if (typeof window === "undefined") {
+    return null;
+  }
+
+  try {
+    const stored: unknown = JSON.parse(
+      window.localStorage.getItem(`${CATALOG_SORT_STORAGE_KEY}:${scope}`) ??
+        "null",
+    );
+    if (!stored || typeof stored !== "object") {
+      return null;
+    }
+    const { key, direction } = stored as { key?: unknown; direction?: unknown };
+    if (
+      typeof key !== "string" ||
+      !isSortKey(key) ||
+      (direction !== "asc" && direction !== "desc")
+    ) {
+      return null;
+    }
+    return { key, direction };
+  } catch {
+    return null;
+  }
+}
+
+/** Store the sort for a catalog scope, or forget it when `sort` is null. */
+export function writeStoredCatalogSort(
+  scope: string,
+  sort: { key: string; direction: "asc" | "desc" } | null,
+) {
+  if (typeof window === "undefined") {
+    return;
+  }
+
+  const storageKey = `${CATALOG_SORT_STORAGE_KEY}:${scope}`;
+  try {
+    if (sort) {
+      window.localStorage.setItem(
+        storageKey,
+        JSON.stringify({ key: sort.key, direction: sort.direction }),
+      );
+    } else {
+      window.localStorage.removeItem(storageKey);
+    }
+  } catch {
+    // Ignore persistence failures.
+  }
 }
 
 /**

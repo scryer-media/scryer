@@ -28,6 +28,7 @@ use scryer_domain::{
     LifecycleActionStepKey, LifecycleActionStepRun, LifecycleActionStepState,
     LifecycleCandidateState, LifecycleRuleState, MediaFacet,
 };
+use std::assert_matches;
 use std::collections::HashMap;
 
 pub(super) const ALWAYS_SOURCE: &str = "match := true\n";
@@ -208,14 +209,14 @@ async fn seed_stale_running_step(
         updated_at: abandoned_at,
         finished_at: None,
     };
-    assert!(matches!(
+    assert_matches!(
         fixture
             .evaluation
             .claim_action_step(&run, Utc::now(), "crashed-sequence-worker", abandoned_at)
             .await
             .expect("persist stale intent"),
         crate::ports::LifecycleActionStepClaim::Claimed(_)
-    ));
+    );
     assert!(
         fixture
             .evaluation
@@ -984,7 +985,7 @@ async fn completed_job_adapter_holds_without_leasing_then_reconciles_unknown_onc
     stale_step.updated_at = abandoned_at;
     stale_step.finished_at = None;
     stale_step.hold_reason = None;
-    assert!(matches!(
+    assert_matches!(
         fixture
             .evaluation
             .claim_action_step(
@@ -996,7 +997,7 @@ async fn completed_job_adapter_holds_without_leasing_then_reconciles_unknown_onc
             .await
             .expect("seed stale running step"),
         crate::ports::LifecycleActionStepClaim::Claimed(_)
-    ));
+    );
 
     // A process restart gets a new runtime and coordination locks while
     // retaining only the durable repositories. It must reconcile the accepted

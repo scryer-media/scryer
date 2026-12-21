@@ -6,6 +6,7 @@ use super::*;
 use crate::rules::workflow::tests::TestRuleSetRepo;
 use crate::{RuleSetTestDraft, RuleSetTestListingInput, RuleSetTestRequest};
 use chrono::TimeZone;
+use std::assert_matches;
 
 const RELEASE_NAME: &str = "Synthetic.Feature.2024.1080p.WEB-DL.DDP5.1-SYNGRP";
 
@@ -215,13 +216,11 @@ async fn an_unparseable_publish_time_is_rejected() {
         .test_rule_set(&user, request)
         .await
         .expect_err("publish time must be RFC 3339");
-    assert!(
-        matches!(
-            error,
-            AppError::Validation(_)
-                | AppError::ValidationRefused { .. }
-                | AppError::ValidationRefusedWithCount { .. }
-        ),
+    assert_matches!(
+        error,
+        AppError::Validation(_)
+            | AppError::ValidationRefused { .. }
+            | AppError::ValidationRefusedWithCount { .. },
         "{error}"
     );
 }
@@ -379,11 +378,9 @@ async fn a_stored_file_of_another_title_is_not_found() {
         .test_rule_set(&user, stored_file_request(&title.id, &file_id))
         .await
         .expect_err("another title's file is not reachable through this title");
-    assert!(
-        matches!(
-            error,
-            AppError::NotFound(_) | AppError::NotFoundReason { .. }
-        ),
+    assert_matches!(
+        error,
+        AppError::NotFound(_) | AppError::NotFoundReason { .. },
         "{error}"
     );
 }
@@ -425,13 +422,11 @@ async fn a_preview_needs_exactly_one_of_a_release_name_and_a_stored_file() {
         ("stored with size", stored_with_size),
     ] {
         let error = app.test_rule_set(&user, request).await.expect_err(case);
-        assert!(
-            matches!(
-                error,
-                AppError::Validation(_)
-                    | AppError::ValidationRefused { .. }
-                    | AppError::ValidationRefusedWithCount { .. }
-            ),
+        assert_matches!(
+            error,
+            AppError::Validation(_)
+                | AppError::ValidationRefused { .. }
+                | AppError::ValidationRefusedWithCount { .. },
             "{case}: {error}"
         );
     }
@@ -467,13 +462,11 @@ async fn negative_votes_are_rejected() {
             .test_rule_set(&user, request)
             .await
             .expect_err("votes cannot be negative");
-        assert!(
-            matches!(
-                error,
-                AppError::Validation(_)
-                    | AppError::ValidationRefused { .. }
-                    | AppError::ValidationRefusedWithCount { .. }
-            ),
+        assert_matches!(
+            error,
+            AppError::Validation(_)
+                | AppError::ValidationRefused { .. }
+                | AppError::ValidationRefusedWithCount { .. },
             "{error}"
         );
     }
@@ -717,4 +710,63 @@ async fn a_stored_file_bound_to_no_episode_scores_the_whole_file() {
         .expect("an unbound file needs no episode");
     assert_eq!(result.media_file_id.as_deref(), Some(file_id.as_str()));
     assert_eq!(result.listing, None);
+}
+
+/// A stored file kept for an added quality profile is tested under that
+/// profile and its key, so a draft reading `input.profile.main` sees what
+/// the file's import saw.
+#[tokio::test]
+async fn a_stored_file_of_an_added_profile_is_tested_under_that_profile() {
+    use crate::null_repositories::InMemoryQualityProfileSlotRepository;
+    use crate::ports::QualityProfileSlotRepository;
+
+    let (app, user, media_files) = tester_app(at(2026, 6, 1));
+    let slots = Arc::new(InMemoryQualityProfileSlotRepository::default());
+    let app =
+        app.with_test_overrides(|services| services.with_quality_profile_slot_store(slots.clone()));
+    let title = synthetic_movie(&app, &user).await;
+    let added =
+        scryer_domain::ProfileSlot::parse_added("q00000000000000d1").expect("generated form");
+    slots
+        .upsert_library_profile_slot(&scryer_domain::LibraryProfileSlot {
+            library_id: title.library_id.clone(),
+            profile_slot: added.clone(),
+            quality_profile_id: "4k".to_string(),
+            position: 1,
+            placement: scryer_domain::ProfileSlotPlacement::SameFolder,
+        })
+        .await
+        .unwrap();
+    slots.place_title(&title.id, &title.library_id);
+    let file_id = seed_stored_file(&media_files, &title.id, None).await;
+    media_files
+        .store
+        .lock()
+        .await
+        .iter_mut()
+        .find(|file| file.id == file_id)
+        .unwrap()
+        .profile_slot = added;
+
+    let request = RuleSetTestRequest {
+        draft: Some(draft(
+            "import rego.v1\nscore_entry[\"added_profile\"] := 3 if { not input.profile.main }\n",
+        )),
+        ..stored_file_request(&title.id, &file_id)
+    };
+    let result = app
+        .test_rule_set(&user, request)
+        .await
+        .expect("stored-file preview");
+
+    assert_eq!(draft_codes(&result), ["added_profile"]);
+    let added_profile = app
+        .resolve_quality_profile_for_title_in_slot(
+            &title,
+            Some("movie"),
+            &scryer_domain::ProfileSlot::parse_added("q00000000000000d1").unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(result.profile_name, added_profile.name);
 }

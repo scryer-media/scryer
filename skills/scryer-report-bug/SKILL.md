@@ -66,8 +66,8 @@ issue. The agent does not submit, post or upload anything.
    Show the operator the full draft.
 
 6. **Run the sharing checklist.** Load `references/sharing-checklist.md`; go
-   through every item: best-effort sanitizing, release and file names kept,
-   the manifest's `sanitization` section, the term scan with
+   through every item: best-effort sanitizing, release and file names as
+   stand-ins, the manifest's `sanitization` section, the term scan with
    `scripts/scan-bundle.sh`, where the bundle should and should not go.
 
 7. **Revise** for any matches or corrections the operator asks for; show the

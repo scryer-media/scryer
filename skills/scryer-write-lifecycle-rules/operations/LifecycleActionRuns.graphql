@@ -1,0 +1,16 @@
+# Attempts the action handler made, newest first. Read-only.
+# Variables: {"ruleSetId": "<id>", "candidateId": null, "limit": 20}
+query LifecycleActionRuns($ruleSetId: ID, $candidateId: ID, $limit: Int) {
+  lifecycleActionRuns(ruleSetId: $ruleSetId, candidateId: $candidateId, limit: $limit) {
+    id
+    candidateId
+    titleName
+    subjectLabel
+    status
+    holdReason
+    causeCode
+    error
+    startedAt
+    finishedAt
+  }
+}

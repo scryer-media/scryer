@@ -64,16 +64,13 @@ fn assert_no_errors(body: &Value) {
 }
 
 fn error_messages(body: &Value) -> String {
-    body["errors"]
-        .as_array()
-        .map(|errors| {
-            errors
-                .iter()
-                .filter_map(|error| error["message"].as_str())
-                .collect::<Vec<_>>()
-                .join("; ")
-        })
-        .unwrap_or_default()
+    body["errors"].as_array().map_or_default(|errors| {
+        errors
+            .iter()
+            .filter_map(|error| error["message"].as_str())
+            .collect::<Vec<_>>()
+            .join("; ")
+    })
 }
 
 fn assert_error_contains(body: &Value, expected: &str) {

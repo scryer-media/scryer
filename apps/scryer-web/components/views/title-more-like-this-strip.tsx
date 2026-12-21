@@ -1,6 +1,10 @@
 import { Sparkles } from "lucide-react";
 
 import { HorizontalRail } from "@/components/common/horizontal-scroll-fade";
+import {
+  TitleWorkspaceSectionCard,
+  TitleWorkspaceSectionHeader,
+} from "@/components/views/media-content/title-workspace-primitives";
 import { TitleCard } from "@/components/title-card";
 import { useTranslate } from "@/lib/context/translate-context";
 import type { CatalogDiscoveryItem } from "@/lib/types/discovery";
@@ -34,16 +38,12 @@ export function TitleMoreLikeThisStrip({
   }
 
   return (
-    <section className="space-y-3 rounded-lg border border-border/70 bg-card/60 p-4">
-      <div className="flex items-center gap-2">
-        <span className="flex size-8 items-center justify-center rounded-lg bg-primary/15 text-primary">
-          <Sparkles className="h-4 w-4" />
-        </span>
-        <h2 className="text-sm font-semibold uppercase tracking-[0.08em] text-muted-foreground">
-          {t("title.contextMoreLikeThis")}
-        </h2>
-      </div>
-      <HorizontalRail className="flex gap-3 overflow-x-auto pb-1">
+    <TitleWorkspaceSectionCard className="rounded-[14px] bg-[var(--scry-surf)]">
+      <TitleWorkspaceSectionHeader
+        icon={Sparkles}
+        title={t("title.contextMoreLikeThis")}
+      />
+      <HorizontalRail className="flex gap-[11px] overflow-x-auto pb-1">
         {items.map((item) => {
           const year =
             typeof item.year === "number" && Number.isFinite(item.year)
@@ -76,6 +76,6 @@ export function TitleMoreLikeThisStrip({
           );
         })}
       </HorizontalRail>
-    </section>
+    </TitleWorkspaceSectionCard>
   );
 }

@@ -30,6 +30,8 @@ pub struct LibraryRootPayload {
     pub is_default: bool,
     /// Titles in this library whose root is this root; removing the root takes them out of the catalog.
     pub title_count: i32,
+    /// Bytes free on the root's volume, from the newest storage sample; null when no current sample exists.
+    pub available_bytes: Option<Long>,
 }
 
 #[derive(SimpleObject, Clone)]
@@ -432,6 +434,17 @@ pub struct IgnoreTrackedDownloadInput {
 }
 
 #[derive(InputObject)]
+/// Identifies a tracked download whose automatic import should run now instead of waiting out its retry backoff.
+pub struct RetryTrackedDownloadImportInput {
+    /// Download-client ID, or null when the provider identity is sufficient.
+    pub client_id: Option<ID>,
+    /// Download-client provider type.
+    pub client_type: String,
+    /// Provider-issued download item ID.
+    pub download_client_item_id: String,
+}
+
+#[derive(InputObject)]
 /// Marks a tracked download failed and optionally prevents reacquisition.
 pub struct MarkTrackedDownloadFailedInput {
     /// Download-client ID, or null when the provider identity is sufficient.
@@ -552,9 +565,22 @@ pub struct DashboardActivityStatsPayload {
     pub previous: ActivityWindowCountsPayload,
 }
 
+/// A known reason a root folder's usage figures are those of another disk.
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
+pub enum StorageCapacityCaveatValue {
+    /// The folder is shared from a Mac by Docker Desktop, whose VirtioFS file
+    /// sharing reports the Mac's main disk for every shared folder, whatever
+    /// disk the folder is on.
+    DockerDesktopFileShare,
+}
+
 #[derive(SimpleObject, Clone)]
 /// Filesystem usage of the volume backing one library root folder.
 pub struct StorageRootUsagePayload {
+    /// The root folder's id, used to attribute `rootBytes`; not exposed.
+    #[graphql(skip)]
+    pub root_id: String,
     /// Configured root-folder path as stored on the library.
     pub path: String,
     /// ID of the library that owns this root folder.
@@ -567,11 +593,19 @@ pub struct StorageRootUsagePayload {
     pub used_bytes: Option<Long>,
     /// Total bytes on the backing filesystem; null when it cannot be inspected.
     pub total_bytes: Option<Long>,
+    /// Why the usage figures may be those of another disk; null when no such
+    /// reason is known.
+    pub capacity_caveat: Option<StorageCapacityCaveatValue>,
     /// Bytes of the tracked media files of the library that owns this root
     /// folder, across all of its root folders: the managed bytes its catalog
     /// reports. Read from the catalog, not the filesystem, and only when
     /// selected.
     pub library_bytes: Option<Long>,
+    /// Bytes of the tracked media files of the owning library's titles that
+    /// live in this root folder: this folder's part of `usedBytes`. A library
+    /// with one root folder reports its whole `libraryBytes` here. Read from
+    /// the catalog, not the filesystem, and only when selected.
+    pub root_bytes: Option<Long>,
 }
 
 #[derive(SimpleObject, Clone)]
@@ -828,6 +862,22 @@ pub struct DeletePreviewPayload {
     /// Set when what this delete removes shares a film file with another
     /// title. A delete from disk then needs a `linkedFilmChoice`.
     pub linked_film: Option<LinkedFilmPreviewPayload>,
+    /// Whether the recycle bin of the file's library root is turned on, so a
+    /// delete may choose `RECYCLE`. Set only by `deleteMediaFilePreview`;
+    /// null for every other preview.
+    pub recycle_bin_enabled: Option<bool>,
+}
+
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
+/// What a single media-file delete does with the file on disk.
+pub enum MediaFileDisposalValue {
+    /// Remove the file, its `.nfo` and its recorded subtitles for good.
+    Permanent,
+    /// Move the file into its library root's recycle bin, where it can be
+    /// restored. Its `.nfo` and subtitles stay in place. Refused while the
+    /// recycle bin is turned off.
+    Recycle,
 }
 
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]
@@ -929,6 +979,8 @@ pub struct LinkedFilmOtherTitlePreviewPayload {
     pub size_bytes: Option<i64>,
     /// Film file preview fingerprint to send back in `linkedFilmOthers` for `BOTH_NAMES`, or null when the other film file cannot be removed.
     pub preview_fingerprint: Option<String>,
+    /// The other title's film file, the id to send back with `previewFingerprint` in `linkedFilmOthers` for `BOTH_NAMES`; or null when hidden or when it holds more than one film file.
+    pub file_id: Option<ID>,
 }
 
 #[derive(SimpleObject, Clone)]
@@ -1224,6 +1276,14 @@ pub struct AddTitleInput {
     /// through a hard link once the title exists. A refusal does not undo the
     /// add; it comes back in `linkRefusal`.
     pub link_same_film: Option<ID>,
+    /// Keys of the library's added quality profiles to switch off for the
+    /// title this add creates. Omitted or null keeps them all on. A list needs
+    /// Manage Library on the library or the catalog settings permission. The
+    /// main quality profile cannot be switched off: a key the library does not
+    /// add is refused with `PROFILE_SLOTS_UNKNOWN_KEY`, and an empty or
+    /// malformed key with `PROFILE_SLOTS_INVALID_KEY`. A title already in the
+    /// library keeps its own choices.
+    pub disabled_quality_profile_keys: Option<Vec<String>>,
 }
 
 #[derive(InputObject)]
@@ -1725,6 +1785,8 @@ pub struct DeleteMediaFileInput {
     pub linked_film_choice: Option<LinkedFilmChoiceValue>,
     /// For `BOTH_NAMES`: each other side and its confirmed preview fingerprint.
     pub linked_film_others: Option<Vec<LinkedFilmOtherInput>>,
+    /// What a delete from disk does with the file. Omitted means `PERMANENT`.
+    pub disposal: Option<MediaFileDisposalValue>,
 }
 
 #[derive(InputObject)]
@@ -1891,4 +1953,90 @@ pub struct ApplyTitleFolderChangeInput {
     /// How to settle ownership. Defaults to ASSIGN, which is refused when
     /// another title already owns the folder.
     pub resolution: Option<FolderMatchResolutionValue>,
+}
+
+#[derive(Enum, Copy, Clone, Eq, PartialEq, Debug)]
+#[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
+/// Which of a title's artworks: its poster or its background.
+pub enum TitleArtworkKindValue {
+    /// The title's poster.
+    Poster,
+    /// The title's background (fanart).
+    Background,
+}
+
+impl TitleArtworkKindValue {
+    pub fn into_application(self) -> scryer_application::TitleImageKind {
+        match self {
+            Self::Poster => scryer_application::TitleImageKind::Poster,
+            Self::Background => scryer_application::TitleImageKind::Fanart,
+        }
+    }
+
+    pub fn from_application(kind: scryer_application::TitleImageKind) -> Self {
+        match kind {
+            scryer_application::TitleImageKind::Poster => Self::Poster,
+            scryer_application::TitleImageKind::Fanart => Self::Background,
+        }
+    }
+}
+
+#[derive(SimpleObject, Clone)]
+/// One artwork the metadata gateway lists for a title, as a choice.
+pub struct TitleArtworkOption {
+    /// Opaque identity of the artwork, for `setTitleArtwork`.
+    pub id: ID,
+    /// Small preview of the artwork, served by Scryer's image proxy.
+    pub thumbnail_url: String,
+    /// Where the artwork comes from, such as `tvdb` or `tmdb`; `unknown`
+    /// when the gateway does not say.
+    pub source: String,
+    /// The artwork's language code as the gateway gives it; null when it has
+    /// no language.
+    pub language: Option<String>,
+    /// Width in pixels, when known.
+    pub width: Option<i32>,
+    /// Height in pixels, when known.
+    pub height: Option<i32>,
+    /// Whether this is the artwork Scryer picks on its own right now.
+    pub automatic: bool,
+    /// Whether this is the artwork chosen for the title.
+    pub chosen: bool,
+    /// Whether the image host answered that this artwork is gone.
+    pub unavailable: bool,
+    /// Whether the gateway still lists it. Only a chosen artwork is kept
+    /// after the gateway stops listing it.
+    pub listed: bool,
+}
+
+#[derive(SimpleObject, Clone)]
+/// A title's artworks of one kind and whether one is chosen.
+pub struct TitleArtworkPayload {
+    /// The kind of artwork listed.
+    pub kind: TitleArtworkKindValue,
+    /// The artworks, best first, at most 500 plus a chosen artwork the
+    /// gateway no longer lists. Read only when selected.
+    pub options: Vec<TitleArtworkOption>,
+    /// Whether an artwork is chosen; false means Scryer picks.
+    pub has_choice: bool,
+}
+
+#[derive(InputObject)]
+/// Choose the artwork a title presents.
+pub struct SetTitleArtworkInput {
+    /// Title to change.
+    pub title_id: ID,
+    /// Poster or background.
+    pub kind: TitleArtworkKindValue,
+    /// One of the title's artworks of that kind, from `titleArtwork`.
+    pub artwork_id: ID,
+}
+
+#[derive(InputObject)]
+/// Go back to the artwork Scryer picks for a title.
+pub struct ClearTitleArtworkChoiceInput {
+    /// Title to change.
+    pub title_id: ID,
+    /// Poster or background.
+    pub kind: TitleArtworkKindValue,
 }

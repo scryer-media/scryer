@@ -22,6 +22,11 @@ pub struct ContextTitle {
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ContextAlias {
     pub name: String,
+    /// The season this name stands for, when the catalog names one season
+    /// on its own (`Title Ember` for season 2). A bare range written under
+    /// this name numbers in that season.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub season: Option<u32>,
 }
 
 /// Episode metadata for target-aware parsing.

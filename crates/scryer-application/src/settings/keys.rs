@@ -92,6 +92,10 @@ pub const DISCOVERY_RAIL_ORDER_LEGACY: &str = "legacy";
 // during automatic SABnzbd/NZBGet imports. Absent row means disabled, so no
 // install talks to the third-party service until an administrator opts in.
 pub const SRRDB_FILENAME_RECOVERY_ENABLED_KEY: &str = "imports.srrdb_filename_recovery.enabled";
+// Instance-wide opt in for asking TheDiscDB which title of a Blu-ray is the
+// film. Absent row means disabled, so no install talks to the third-party
+// service until an administrator opts in.
+pub const THEDISCDB_LOOKUP_ENABLED_KEY: &str = "imports.thediscdb_lookup.enabled";
 pub const HISTORY_KEEP_FOREVER_KEY: &str = "history.keep_forever";
 pub const HISTORY_RETENTION_DAYS_KEY: &str = "history.retention_days";
 pub const IMAGE_CACHE_MAX_SIZE_MB_KEY: &str = "images.cache.max_size_mb";
@@ -149,6 +153,10 @@ pub const LIFECYCLE_GATE_DESTRUCTIVE_EFFECTS_KEY: &str = "lifecycle.gate.destruc
 pub const RECYCLE_BIN_ENABLED_KEY: &str = "recycle_bin.enabled";
 pub const RECYCLE_BIN_PATH_KEY: &str = "recycle_bin.path";
 pub const RECYCLE_BIN_RETENTION_DAYS_KEY: &str = "recycle_bin.retention_days";
+/// Whether, and below how much free space, the oldest recycled items are
+/// purged early. One JSON value, so the switch, unit and amount can never be
+/// read from two different saves.
+pub const RECYCLE_BIN_FREE_SPACE_CLEARING_KEY: &str = "recycle_bin.free_space_clearing";
 pub const VERIFICATION_DEPTH_KEY: &str = "verification.depth";
 /// Where the full-hash backfill job resumes (FR-047). Internal bookkeeping, not
 /// an operator-facing preference: it holds the media-file id the last run
@@ -233,10 +241,11 @@ pub const SETUP_COMPLETE_KEY: &str = "setup.complete";
 pub const DEFAULT_MOVIE_LIBRARY_PATH: &str = "/data/movies";
 pub const DEFAULT_SERIES_LIBRARY_PATH: &str = "/data/series";
 pub const DEFAULT_ANIME_LIBRARY_PATH: &str = "/data/anime";
-pub const DEFAULT_RENAME_TEMPLATE_MOVIE: &str = "{title} ({year}) - {quality}.{ext}";
+pub const DEFAULT_RENAME_TEMPLATE_MOVIE: &str =
+    "{title} ({year}) - {quality}{?quality_profile: - {quality_profile}}.{ext}";
 pub const DEFAULT_RENAME_TEMPLATE_SERIES: &str =
-    "{title} - S{season:2}E{episode:2} - {quality}.{ext}";
-pub const DEFAULT_RENAME_TEMPLATE_ANIME: &str = "{title} - S{season_order:2}E{episode:2}{?absolute_episode: ({absolute_episode})}{?episode_title: - {episode_title|truncate:64}} - {quality}.{ext}";
+    "{title} - S{season:2}E{episode:2} - {quality}{?quality_profile: - {quality_profile}}.{ext}";
+pub const DEFAULT_RENAME_TEMPLATE_ANIME: &str = "{title} - S{season_order:2}E{episode:2}{?absolute_episode: ({absolute_episode})}{?episode_title: - {episode_title|truncate:64}} - {quality}{?quality_profile: - {quality_profile}}.{ext}";
 pub const DEFAULT_FOLDER_TEMPLATE_MOVIE: &str = "{title} ({year})";
 pub const DEFAULT_FOLDER_TEMPLATE_SERIES: &str = "{title} ({year})";
 pub const DEFAULT_FOLDER_TEMPLATE_ANIME: &str = "{title} ({year})";

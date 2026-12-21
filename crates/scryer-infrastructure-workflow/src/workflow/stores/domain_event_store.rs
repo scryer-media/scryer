@@ -3,8 +3,8 @@ use super::*;
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use scryer_application::{
-    AppError, AppResult, DashboardActivityStats, DomainEventRepository, TitleHistoryTitleScope,
-    UnfinishedLibraryScanSession,
+    AppError, AppResult, DashboardActivityStats, DomainEventRepository, TitleHistoryConditions,
+    TitleHistoryTitleScope, UnfinishedLibraryScanSession,
 };
 use scryer_domain::{
     DomainEvent, DomainEventFilter, DomainEventType, NewDomainEvent, TitleHistoryEventType,
@@ -233,6 +233,7 @@ impl DomainEventRepository for DomainEventStore {
         title_scope: Option<TitleHistoryTitleScope<'_>>,
         include_titleless: bool,
         download_id: Option<&str>,
+        conditions: &TitleHistoryConditions,
         limit: usize,
         offset: usize,
     ) -> AppResult<Vec<DomainEvent>> {
@@ -242,6 +243,7 @@ impl DomainEventRepository for DomainEventStore {
             title_scope,
             include_titleless,
             download_id,
+            conditions,
             page_size,
             offset,
         ) {
@@ -253,6 +255,7 @@ impl DomainEventRepository for DomainEventStore {
             title_scope,
             include_titleless,
             download_id,
+            conditions,
         );
         args.push(SqlArg::I64(page_size as i64));
         args.push(SqlArg::I64(offset as i64));
@@ -376,6 +379,14 @@ impl DomainEventRepository for DomainEventStore {
             })
         })
         .await
+    }
+
+    /// SQLite has one writer, and an event's sequence is drawn inside its
+    /// write transaction, so a committed sequence has every lower one
+    /// committed or rolled back for good. Postgres draws sequences from a
+    /// shared counter in concurrent transactions that commit in any order.
+    fn sequences_commit_in_order(&self) -> bool {
+        matches!(self.datastore, StoreDatastore::Sqlite { .. })
     }
 }
 
@@ -537,6 +548,7 @@ mod title_history_filter_tests {
                     size_bytes: None,
                     import_id: None,
                     source_ref: None,
+                    profile_slot: scryer_domain::ProfileSlot::main(),
                 })
             } else {
                 DomainEventPayload::ImportCompleted(scryer_domain::ImportCompletedEventData {
@@ -554,6 +566,7 @@ mod title_history_filter_tests {
                     size_bytes: None,
                     upgrade: false,
                     file_placements: Vec::new(),
+                    profile_slot: scryer_domain::ProfileSlot::main(),
                 })
             };
             let mut event = event_with_payload(id, payload);
@@ -626,6 +639,7 @@ mod title_history_filter_tests {
                     Some(TitleHistoryTitleScope::Titles(&["title-1".into()])),
                     false,
                     None,
+                    &TitleHistoryConditions::default(),
                     50,
                     0,
                 )
@@ -634,7 +648,15 @@ mod title_history_filter_tests {
             assert_eq!(page, vec![first.clone()]);
             assert_eq!(
                 store
-                    .list_title_history_page_events(filter, None, false, None, 500, 0)
+                    .list_title_history_page_events(
+                        filter,
+                        None,
+                        false,
+                        None,
+                        &TitleHistoryConditions::default(),
+                        500,
+                        0
+                    )
                     .await
                     .unwrap()
                     .len() as i64,
@@ -642,7 +664,15 @@ mod title_history_filter_tests {
             );
             assert!(
                 store
-                    .list_title_history_page_events(filter, None, false, None, 50, 1)
+                    .list_title_history_page_events(
+                        filter,
+                        None,
+                        false,
+                        None,
+                        &TitleHistoryConditions::default(),
+                        50,
+                        1
+                    )
                     .await
                     .unwrap()
                     .is_empty()
@@ -679,6 +709,7 @@ mod title_history_filter_tests {
                 download_id: Some("download-1".to_string()),
                 episode_ids: vec!["episode-1".to_string(), "episode-2".to_string()],
                 release_facts: None,
+                profile_slot: scryer_domain::ProfileSlot::main(),
             }),
         );
         grabbed.title_id = None;
@@ -710,6 +741,7 @@ mod title_history_filter_tests {
                 size_bytes: Some(5_000_000_000),
                 import_id: Some("import-1".to_string()),
                 source_ref: None,
+                profile_slot: scryer_domain::ProfileSlot::main(),
             }),
         );
 
@@ -730,6 +762,7 @@ mod title_history_filter_tests {
                 size_bytes: None,
                 upgrade: true,
                 file_placements: Vec::new(),
+                profile_slot: scryer_domain::ProfileSlot::main(),
             }),
         );
         completed.stream = DomainEventStream::JobRun {
@@ -748,7 +781,7 @@ mod title_history_filter_tests {
         }
         assert!(
             appended
-                .windows(2)
+                .array_windows::<2>()
                 .all(|pair| pair[0].sequence < pair[1].sequence),
             "a batch is stored in the order it was given"
         );
@@ -783,60 +816,61 @@ mod title_history_filter_tests {
     #[tokio::test]
     async fn a_multi_chunk_batch_stores_what_per_event_encoding_stores() {
         let store = store().await;
-        let events = (0..600)
-            .map(|index| {
-                let event_id = format!("event-batch-{index:04}");
-                let payload = match index % 5 {
-                    0 => DomainEventPayload::ReleaseGrabbed(ReleaseGrabbedEventData {
+        let events = Vec::from_fn(600, |index| {
+            let event_id = format!("event-batch-{index:04}");
+            let payload = match index % 5 {
+                0 => DomainEventPayload::ReleaseGrabbed(ReleaseGrabbedEventData {
+                    title: title_snapshot(),
+                    source_title: Some(format!("Synthetic.Release.{index}.1080p.WEB-DL")),
+                    source_hint: None,
+                    source_provider: Some("Configured Indexer".to_string()),
+                    download_id: Some(format!("download-{index}")),
+                    episode_ids: (0..index % 7).map(|e| format!("episode-{e}")).collect(),
+                    release_facts: None,
+                    profile_slot: scryer_domain::ProfileSlot::main(),
+                }),
+                1 => DomainEventPayload::ImportRejected(ImportRejectedEventData {
+                    title: Some(title_snapshot()),
+                    status: ImportStatus::Failed,
+                    import_id: None,
+                    source_system: None,
+                    source_ref: None,
+                    source_title: Some("x".repeat(index * 40)),
+                    source_path: None,
+                    dest_path: None,
+                    quality: None,
+                    reason: Some(format!("synthetic reason {index}")),
+                    skip_reason: Some(ImportSkipReason::PostDownloadRuleBlocked),
+                    episode_ids: Vec::new(),
+                    reason_code: None,
+                }),
+                2 => DomainEventPayload::MediaFileDeleted(MediaFileDeletedEventData {
+                    title: title_snapshot(),
+                    media_updates: Vec::new(),
+                    file_id: Some(format!("file-{index}")),
+                    reason: MediaFileDeletedReason::UpgradeCleanup,
+                    episode_ids: Vec::new(),
+                    profile_slot: scryer_domain::ProfileSlot::main(),
+                }),
+                3 => DomainEventPayload::MediaFileUpgraded(
+                    scryer_domain::MediaFileUpgradedEventData {
                         title: title_snapshot(),
-                        source_title: Some(format!("Synthetic.Release.{index}.1080p.WEB-DL")),
-                        source_hint: None,
-                        source_provider: Some("Configured Indexer".to_string()),
-                        download_id: Some(format!("download-{index}")),
-                        episode_ids: (0..index % 7).map(|e| format!("episode-{e}")).collect(),
-                        release_facts: None,
-                    }),
-                    1 => DomainEventPayload::ImportRejected(ImportRejectedEventData {
-                        title: Some(title_snapshot()),
-                        status: ImportStatus::Failed,
+                        media_updates: vec![],
+                        episode_ids: vec![format!("episode-{index}")],
+                        previous_file_id: None,
+                        current_file_id: Some(format!("file-{index}")),
+                        old_score: Some(-(index as i32)),
+                        new_score: Some(index as i32),
+                        size_bytes: Some(index as i64 * 1_000_003),
                         import_id: None,
-                        source_system: None,
                         source_ref: None,
-                        source_title: Some("x".repeat(index * 40)),
-                        source_path: None,
-                        dest_path: None,
-                        quality: None,
-                        reason: Some(format!("synthetic reason {index}")),
-                        skip_reason: Some(ImportSkipReason::PostDownloadRuleBlocked),
-                        episode_ids: Vec::new(),
-                        reason_code: None,
-                    }),
-                    2 => DomainEventPayload::MediaFileDeleted(MediaFileDeletedEventData {
-                        title: title_snapshot(),
-                        media_updates: Vec::new(),
-                        file_id: Some(format!("file-{index}")),
-                        reason: MediaFileDeletedReason::UpgradeCleanup,
-                        episode_ids: Vec::new(),
-                    }),
-                    3 => DomainEventPayload::MediaFileUpgraded(
-                        scryer_domain::MediaFileUpgradedEventData {
-                            title: title_snapshot(),
-                            media_updates: vec![],
-                            episode_ids: vec![format!("episode-{index}")],
-                            previous_file_id: None,
-                            current_file_id: Some(format!("file-{index}")),
-                            old_score: Some(-(index as i32)),
-                            new_score: Some(index as i32),
-                            size_bytes: Some(index as i64 * 1_000_003),
-                            import_id: None,
-                            source_ref: None,
-                        },
-                    ),
-                    _ => download_ignored_event().payload,
-                };
-                event_with_payload(&event_id, payload)
-            })
-            .collect::<Vec<_>>();
+                        profile_slot: scryer_domain::ProfileSlot::main(),
+                    },
+                ),
+                _ => download_ignored_event().payload,
+            };
+            event_with_payload(&event_id, payload)
+        });
         let appended = store
             .append_many(events.clone())
             .await
@@ -844,7 +878,7 @@ mod title_history_filter_tests {
         assert_eq!(appended.len(), events.len());
         assert!(
             appended
-                .windows(2)
+                .array_windows::<2>()
                 .all(|pair| pair[0].sequence < pair[1].sequence)
         );
         let StoreDatastore::Sqlite { pool, .. } = &store.datastore else {
@@ -906,7 +940,15 @@ mod title_history_filter_tests {
             .expect("event should append");
 
         let unfiltered = store
-            .list_title_history_page_events(None, None, false, None, 50, 0)
+            .list_title_history_page_events(
+                None,
+                None,
+                false,
+                None,
+                &TitleHistoryConditions::default(),
+                50,
+                0,
+            )
             .await
             .expect("unfiltered page should load");
         assert_eq!(unfiltered.len(), 1, "the row is on the unfiltered page");
@@ -917,6 +959,7 @@ mod title_history_filter_tests {
                 None,
                 false,
                 None,
+                &TitleHistoryConditions::default(),
                 50,
                 0,
             )
@@ -932,6 +975,7 @@ mod title_history_filter_tests {
                     None,
                     false,
                     None,
+                    &TitleHistoryConditions::default(),
                     500,
                     0
                 )
@@ -961,6 +1005,7 @@ mod title_history_filter_tests {
                 download_id: Some("download-1".to_string()),
                 episode_ids: Vec::new(),
                 release_facts: None,
+                profile_slot: scryer_domain::ProfileSlot::main(),
             }),
         );
         untitled.title_id = None;
@@ -973,7 +1018,15 @@ mod title_history_filter_tests {
             .expect("titled event should append");
 
         let unfiltered = store
-            .list_title_history_page_events(None, None, false, None, 50, 0)
+            .list_title_history_page_events(
+                None,
+                None,
+                false,
+                None,
+                &TitleHistoryConditions::default(),
+                50,
+                0,
+            )
             .await
             .expect("unfiltered page should load");
         assert_eq!(
@@ -989,7 +1042,15 @@ mod title_history_filter_tests {
         );
         assert_eq!(
             store
-                .list_title_history_page_events(None, None, false, None, 500, 0)
+                .list_title_history_page_events(
+                    None,
+                    None,
+                    false,
+                    None,
+                    &TitleHistoryConditions::default(),
+                    500,
+                    0
+                )
                 .await
                 .expect("unfiltered count should load")
                 .len() as i64,
@@ -1002,6 +1063,7 @@ mod title_history_filter_tests {
                 None,
                 false,
                 None,
+                &TitleHistoryConditions::default(),
                 50,
                 0,
             )
@@ -1016,6 +1078,7 @@ mod title_history_filter_tests {
                 Some(TitleHistoryTitleScope::Titles(&["title-1".into()])),
                 false,
                 None,
+                &TitleHistoryConditions::default(),
                 50,
                 0,
             )
@@ -1027,6 +1090,31 @@ mod title_history_filter_tests {
             "a title filter still excludes it: it has no catalog title to match"
         );
         assert_eq!(title_scoped[0].event_id, "event-1");
+
+        // A list too long for one bind per id travels as one JSON array and
+        // keeps the same rows.
+        let long_list = std::iter::once("title-1".to_string())
+            .chain((0..40_000).map(|index| format!("absent-title-{index}")))
+            .collect::<Vec<_>>();
+        let long_scoped = store
+            .list_title_history_page_events(
+                None,
+                Some(TitleHistoryTitleScope::Titles(&long_list)),
+                false,
+                None,
+                &TitleHistoryConditions::default(),
+                50,
+                0,
+            )
+            .await
+            .expect("a title list past the bind limit should load");
+        assert_eq!(
+            long_scoped
+                .iter()
+                .map(|event| event.event_id.as_str())
+                .collect::<Vec<_>>(),
+            vec!["event-1"]
+        );
         assert_eq!(
             store
                 .list_title_history_page_events(
@@ -1034,6 +1122,7 @@ mod title_history_filter_tests {
                     Some(TitleHistoryTitleScope::Titles(&["title-1".into()])),
                     false,
                     None,
+                    &TitleHistoryConditions::default(),
                     500,
                     0
                 )
@@ -1052,6 +1141,7 @@ mod title_history_filter_tests {
                 Some(TitleHistoryTitleScope::Titles(&["title-1".into()])),
                 true,
                 None,
+                &TitleHistoryConditions::default(),
                 50,
                 0,
             )
@@ -1065,6 +1155,7 @@ mod title_history_filter_tests {
                     Some(TitleHistoryTitleScope::Titles(&["title-1".into()])),
                     true,
                     None,
+                    &TitleHistoryConditions::default(),
                     500,
                     0
                 )
@@ -1091,6 +1182,7 @@ mod title_history_filter_tests {
                 None,
                 false,
                 None,
+                &TitleHistoryConditions::default(),
                 50,
                 0,
             )
@@ -1214,6 +1306,7 @@ mod title_history_filter_tests {
                         file_id: None,
                         reason: MediaFileDeletedReason::UpgradeCleanup,
                         episode_ids: Vec::new(),
+                        profile_slot: scryer_domain::ProfileSlot::main(),
                     }),
                 ),
                 event_with_payload(
@@ -1226,6 +1319,7 @@ mod title_history_filter_tests {
                         download_id: Some("download-1".to_string()),
                         episode_ids: Vec::new(),
                         release_facts: None,
+                        profile_slot: scryer_domain::ProfileSlot::main(),
                     }),
                 ),
             ])
@@ -1291,8 +1385,12 @@ mod title_history_filter_tests {
                 file_id: None,
                 reason,
                 episode_ids: Vec::new(),
+                profile_slot: scryer_domain::ProfileSlot::main(),
             })
         };
+        let history_base = chrono::DateTime::parse_from_rfc3339("2031-04-01T00:00:00Z")
+            .unwrap()
+            .with_timezone(&Utc);
         let mut events = Vec::new();
         for n in 0..140usize {
             let payload = match n % 7 {
@@ -1305,6 +1403,7 @@ mod title_history_filter_tests {
                     download_id: Some(format!("download-{}", n % 3)),
                     episode_ids: Vec::new(),
                     release_facts: None,
+                    profile_slot: scryer_domain::ProfileSlot::main(),
                 }),
                 2 => rejection(
                     ImportStatus::Failed,
@@ -1323,10 +1422,17 @@ mod title_history_filter_tests {
                     download_id: None,
                     episode_ids: Vec::new(),
                     release_facts: None,
+                    profile_slot: scryer_domain::ProfileSlot::main(),
                 }),
                 _ => deleted(MediaFileDeletedReason::Deleted),
             };
             let mut event = event_with_payload(&format!("event-{n:03}"), payload);
+            event.occurred_at = history_base + chrono::Duration::hours(n as i64);
+            event.actor_kind = match n % 3 {
+                0 => DomainEventActorKind::User,
+                1 => DomainEventActorKind::Anonymous,
+                _ => DomainEventActorKind::System,
+            };
             match n % 5 {
                 0 | 1 => {}
                 2 | 3 => {
@@ -1377,47 +1483,76 @@ mod title_history_filter_tests {
             Some(TitleHistoryTitleScope::Libraries(&unknown)),
         ];
 
+        let in_days = TitleHistoryConditions {
+            occurred_from: Some(history_base + chrono::Duration::days(2)),
+            occurred_until: Some(history_base + chrono::Duration::days(4)),
+            ..TitleHistoryConditions::default()
+        };
+        let condition_choices = [
+            TitleHistoryConditions::default(),
+            TitleHistoryConditions {
+                actor_kinds: vec![DomainEventActorKind::User],
+                ..TitleHistoryConditions::default()
+            },
+            TitleHistoryConditions {
+                exclude_actor_kinds: vec![DomainEventActorKind::System],
+                ..TitleHistoryConditions::default()
+            },
+            in_days.clone(),
+            TitleHistoryConditions {
+                occurred_negate: true,
+                actor_kinds: vec![
+                    DomainEventActorKind::System,
+                    DomainEventActorKind::Anonymous,
+                ],
+                ..in_days.clone()
+            },
+        ];
+
         let mut compared = 0usize;
         let mut non_empty = 0usize;
-        for event_types in type_choices {
-            for title_scope in scope_choices {
-                for include_titleless in [false, true] {
-                    for (page_size, offset) in [
-                        (1, 0),
-                        (1, 1),
-                        (7, 3),
-                        (20, 19),
-                        (50, 0),
-                        (50, 120),
-                        (500, 0),
-                        (10, 1_000),
-                    ] {
-                        let (merged_sql, merged_args) = build_title_history_merged_page_sql(
-                            event_types,
-                            title_scope,
-                            include_titleless,
-                            None,
-                            page_size,
-                            offset,
-                        )
-                        .expect("a page of several history types is merged");
-                        let merged = fetch_domain_events(
-                            store.datastore.read_exec(),
-                            &merged_sql,
-                            &merged_args,
-                        )
-                        .await
-                        .expect("merged page");
-                        let (where_sql, mut args) = build_title_history_filter_sql(
-                            &store.datastore,
-                            event_types,
-                            title_scope,
-                            include_titleless,
-                            None,
-                        );
-                        args.push(SqlArg::I64(page_size as i64));
-                        args.push(SqlArg::I64(offset as i64));
-                        let single = fetch_domain_events(
+        for conditions in &condition_choices {
+            for event_types in type_choices {
+                for title_scope in scope_choices {
+                    for include_titleless in [false, true] {
+                        for (page_size, offset) in [
+                            (1, 0),
+                            (1, 1),
+                            (7, 3),
+                            (20, 19),
+                            (50, 0),
+                            (50, 120),
+                            (500, 0),
+                            (10, 1_000),
+                        ] {
+                            let (merged_sql, merged_args) = build_title_history_merged_page_sql(
+                                event_types,
+                                title_scope,
+                                include_titleless,
+                                None,
+                                conditions,
+                                page_size,
+                                offset,
+                            )
+                            .expect("a page of several history types is merged");
+                            let merged = fetch_domain_events(
+                                store.datastore.read_exec(),
+                                &merged_sql,
+                                &merged_args,
+                            )
+                            .await
+                            .expect("merged page");
+                            let (where_sql, mut args) = build_title_history_filter_sql(
+                                &store.datastore,
+                                event_types,
+                                title_scope,
+                                include_titleless,
+                                None,
+                                conditions,
+                            );
+                            args.push(SqlArg::I64(page_size as i64));
+                            args.push(SqlArg::I64(offset as i64));
+                            let single = fetch_domain_events(
                             store.datastore.read_exec(),
                             &format!(
                                 "SELECT {DOMAIN_EVENT_COLUMNS} FROM domain_events{where_sql} ORDER BY sequence DESC LIMIT {{}} OFFSET {{}}"
@@ -1426,26 +1561,28 @@ mod title_history_filter_tests {
                         )
                         .await
                         .expect("single statement page");
-                        let label = format!(
-                            "{event_types:?} {title_scope:?} titleless={include_titleless} {page_size}/{offset}"
-                        );
-                        assert_eq!(merged, single, "{label}");
-                        // The store serves this page through the merged read.
-                        let served = store
-                            .list_title_history_page_events(
-                                event_types,
-                                title_scope,
-                                include_titleless,
-                                None,
-                                page_size,
-                                offset,
-                            )
-                            .await
-                            .expect("served page");
-                        assert_eq!(served, single, "{label}");
-                        compared += 1;
-                        if !single.is_empty() {
-                            non_empty += 1;
+                            let label = format!(
+                                "{conditions:?} {event_types:?} {title_scope:?} titleless={include_titleless} {page_size}/{offset}"
+                            );
+                            assert_eq!(merged, single, "{label}");
+                            // The store serves this page through the merged read.
+                            let served = store
+                                .list_title_history_page_events(
+                                    event_types,
+                                    title_scope,
+                                    include_titleless,
+                                    None,
+                                    conditions,
+                                    page_size,
+                                    offset,
+                                )
+                                .await
+                                .expect("served page");
+                            assert_eq!(served, single, "{label}");
+                            compared += 1;
+                            if !single.is_empty() {
+                                non_empty += 1;
+                            }
                         }
                     }
                 }
@@ -1469,12 +1606,122 @@ mod title_history_filter_tests {
                     title_scope,
                     false,
                     download_id,
+                    &TitleHistoryConditions::default(),
                     50,
                     0
                 )
                 .is_none()
             );
         }
+    }
+
+    /// Event time keeps `from` and drops `until`; a negated range keeps the
+    /// rest. Actor kinds include and exclude by the recorded kind.
+    #[tokio::test]
+    async fn history_conditions_bound_event_time_and_actor_kind() {
+        let store = store().await;
+        let base = chrono::DateTime::parse_from_rfc3339("2031-04-01T00:00:00Z")
+            .unwrap()
+            .with_timezone(&Utc);
+        let mut events = Vec::new();
+        for (id, at, actor_kind) in [
+            (
+                "before",
+                base - chrono::Duration::nanoseconds(1),
+                DomainEventActorKind::User,
+            ),
+            ("at-from", base, DomainEventActorKind::System),
+            (
+                "inside",
+                base + chrono::Duration::hours(12),
+                DomainEventActorKind::Anonymous,
+            ),
+            (
+                "last-instant",
+                base + chrono::Duration::days(1) - chrono::Duration::microseconds(1),
+                DomainEventActorKind::User,
+            ),
+            (
+                "at-until",
+                base + chrono::Duration::days(1),
+                DomainEventActorKind::System,
+            ),
+        ] {
+            let mut event = event_with_payload(id, download_ignored_event().payload);
+            event.occurred_at = at;
+            event.actor_kind = actor_kind;
+            event.title_id = None;
+            event.facet = None;
+            event.stream = DomainEventStream::Global;
+            events.push(event);
+        }
+        store.append_many(events).await.expect("events append");
+        let ids = |conditions: TitleHistoryConditions| {
+            let store = &store;
+            async move {
+                let mut ids = store
+                    .list_title_history_page_events(None, None, true, None, &conditions, 50, 0)
+                    .await
+                    .expect("history page")
+                    .into_iter()
+                    .map(|event| event.event_id)
+                    .collect::<Vec<_>>();
+                ids.sort();
+                ids
+            }
+        };
+        let day = TitleHistoryConditions {
+            occurred_from: Some(base),
+            occurred_until: Some(base + chrono::Duration::days(1)),
+            ..TitleHistoryConditions::default()
+        };
+        assert_eq!(
+            ids(day.clone()).await,
+            vec!["at-from", "inside", "last-instant"]
+        );
+        assert_eq!(
+            ids(TitleHistoryConditions {
+                occurred_negate: true,
+                ..day.clone()
+            })
+            .await,
+            vec!["at-until", "before"]
+        );
+        assert_eq!(
+            ids(TitleHistoryConditions {
+                occurred_from: None,
+                ..day.clone()
+            })
+            .await,
+            vec!["at-from", "before", "inside", "last-instant"]
+        );
+        assert_eq!(
+            ids(TitleHistoryConditions {
+                actor_kinds: vec![DomainEventActorKind::User],
+                ..TitleHistoryConditions::default()
+            })
+            .await,
+            vec!["before", "last-instant"]
+        );
+        assert_eq!(
+            ids(TitleHistoryConditions {
+                exclude_actor_kinds: vec![
+                    DomainEventActorKind::User,
+                    DomainEventActorKind::System,
+                ],
+                ..TitleHistoryConditions::default()
+            })
+            .await,
+            vec!["inside"]
+        );
+        assert_eq!(
+            ids(TitleHistoryConditions {
+                actor_kinds: vec![DomainEventActorKind::System],
+                ..day
+            })
+            .await,
+            vec!["at-from"]
+        );
     }
 
     #[tokio::test]
@@ -1526,7 +1773,15 @@ mod title_history_filter_tests {
             let store = store.clone();
             async move {
                 let mut ids = store
-                    .list_title_history_page_events(Some(&[event_type]), None, false, None, 50, 0)
+                    .list_title_history_page_events(
+                        Some(&[event_type]),
+                        None,
+                        false,
+                        None,
+                        &TitleHistoryConditions::default(),
+                        50,
+                        0,
+                    )
                     .await
                     .expect("history should load")
                     .into_iter()

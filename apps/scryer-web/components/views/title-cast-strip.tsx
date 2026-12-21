@@ -16,15 +16,8 @@ import {
   type TitleCastDisplayCredit,
 } from "@/lib/utils/title-cast";
 
-/**
- * `"panel"` matches the series-overview page chrome, `"workspace"` the title
- * context panel's section cards. The rail itself is identical either way.
- */
-export type TitleCastStripVariant = "panel" | "workspace";
-
 type Props = {
   credits?: TitleCastDisplayCredit[] | null;
-  variant?: TitleCastStripVariant;
   /** i18n heading key; the dub rail passes `title.dubCast`. */
   titleKey?: string;
   /** Rendered beside the heading; the dub rail passes its language picker. */
@@ -47,14 +40,13 @@ type Props = {
  */
 export function TitleCastStrip({
   credits,
-  variant = "panel",
   titleKey = "title.topBilledCast",
   headerAccessory,
   keepPlaceholders = false,
 }: Props) {
   const t = useTranslate();
   const cast = keepPlaceholders ? (credits ?? []) : titleCastCredits(credits);
-  const cardGapPx = variant === "workspace" ? 11 : 12;
+  const cardGapPx = 11;
 
   if (cast.length === 0) {
     return null;
@@ -62,13 +54,7 @@ export function TitleCastStrip({
 
   const heading = t(titleKey);
   const cards = (
-    <HorizontalRail
-      className={
-        variant === "workspace"
-          ? "flex gap-[11px] overflow-x-auto pb-1"
-          : "flex gap-3 overflow-x-auto pb-1"
-      }
-    >
+    <HorizontalRail className="flex gap-[11px] overflow-x-auto pb-1">
       {cast.map((credit, index) => (
         <TitleCastCard
           key={titleCastCreditKey(credit, index)}
@@ -80,33 +66,14 @@ export function TitleCastStrip({
     </HorizontalRail>
   );
 
-  if (variant === "workspace") {
-    return (
-      <TitleWorkspaceSectionCard className="rounded-[14px] bg-[var(--scry-surf)]">
-        <div className="flex items-center justify-between gap-3">
-          <TitleWorkspaceSectionHeader icon={Users} title={heading} />
-          {headerAccessory}
-        </div>
-        {cards}
-      </TitleWorkspaceSectionCard>
-    );
-  }
-
   return (
-    <section className="space-y-3 rounded-lg border border-border/70 bg-card/60 p-4">
-      <div className="flex items-center gap-2">
-        <span className="flex size-8 items-center justify-center rounded-lg bg-primary/15 text-primary">
-          <Users className="h-4 w-4" />
-        </span>
-        <h2 className="text-sm font-semibold uppercase tracking-[0.08em] text-muted-foreground">
-          {heading}
-        </h2>
-        {headerAccessory ? (
-          <div className="ml-auto">{headerAccessory}</div>
-        ) : null}
+    <TitleWorkspaceSectionCard className="rounded-[14px] bg-[var(--scry-surf)]">
+      <div className="flex items-center justify-between gap-3">
+        <TitleWorkspaceSectionHeader icon={Users} title={heading} />
+        {headerAccessory}
       </div>
       {cards}
-    </section>
+    </TitleWorkspaceSectionCard>
   );
 }
 

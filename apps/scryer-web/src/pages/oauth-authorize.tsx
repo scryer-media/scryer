@@ -398,7 +398,9 @@ export default function OAuthAuthorizePage() {
                 ? t("oauth.authorizeClient", { name: clientName })
                 : t("oauth.authorizeIntegration")}
             </h1>
-            <p className={OAUTH_URI_CLASS}>{request.redirectUri}</p>
+            {request.redirectUri ? (
+              <p className={OAUTH_URI_CLASS}>{request.redirectUri}</p>
+            ) : null}
           </div>
         </div>
         <div className="grid gap-3 rounded-[9px] border border-[var(--scry-border3)] bg-[var(--scry-inset)] p-4 text-sm text-[var(--scry-ink2)]">
@@ -408,7 +410,7 @@ export default function OAuthAuthorizePage() {
           <ul className="grid gap-2" aria-label={t("uiAttr.Granted_scopes")}>
             <li className="flex items-center gap-2">
               <CheckCircle2
-                className="h-4 w-4 text-emerald-500"
+                className="h-4 w-4 text-[var(--scry-success-text-soft)]"
                 aria-hidden="true"
               />
               {t("uiText.libraryAccess")}
@@ -417,7 +419,7 @@ export default function OAuthAuthorizePage() {
             grantedScopes.includes("jellyfin-link") ? (
               <li className="flex items-center gap-2">
                 <CheckCircle2
-                  className="h-4 w-4 text-emerald-500"
+                  className="h-4 w-4 text-[var(--scry-success-text-soft)]"
                   aria-hidden="true"
                 />
                 {t("uiText.jellyfinAccountLinking")}
@@ -446,7 +448,9 @@ export default function OAuthAuthorizePage() {
             onClick={() => decide(true)}
           >
             {busy ? <LoadingMark className="h-4 w-4" /> : null}
-            {authlessAuthorization ? "Authorize as Anonymous" : "Authorize"}
+            {authlessAuthorization
+              ? t("oauth.authorizeAsAnonymous")
+              : t("oauth.authorize")}
           </Button>
           {actorValidationRetryAvailable ? (
             <Button

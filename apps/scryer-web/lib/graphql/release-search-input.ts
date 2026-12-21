@@ -25,7 +25,8 @@ export type TitleReleaseSearchScope =
 
 /**
  * The start input for a title-subject search. A season scope names the season
- * and no episode, which the server reads as "search the whole season".
+ * and no episode, which the server reads as "search the whole season". The
+ * search judges its results for every quality profile of the title.
  */
 export function titleReleaseSearchInput(
   titleId: string,

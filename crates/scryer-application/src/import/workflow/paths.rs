@@ -85,10 +85,19 @@ pub(crate) enum ReleaseEvidence {
         release_listing_json: Option<String>,
         purpose: crate::DownloadSubmissionPurpose,
         scope: SubmissionScope,
+        /// The quality profile of the title the grab was made for. Main is
+        /// left out of the stored form, so evidence persisted before added
+        /// quality profiles existed reads back as main.
+        #[serde(default, skip_serializing_if = "scryer_domain::ProfileSlot::is_main")]
+        profile_slot: scryer_domain::ProfileSlot,
     },
     DownloaderObservation {
         #[serde(default)]
         release_name: Option<String>,
+        /// The quality profile an operator chose for a manual import of a
+        /// download Scryer did not grab; main otherwise.
+        #[serde(default, skip_serializing_if = "scryer_domain::ProfileSlot::is_main")]
+        profile_slot: scryer_domain::ProfileSlot,
     },
 }
 
@@ -149,13 +158,35 @@ impl ReleaseEvidence {
             release_listing_json: submission.release_listing_json.clone(),
             purpose: submission.purpose,
             scope: submission.scope.clone(),
+            profile_slot: submission.profile_slot.clone(),
         }
     }
 
     fn from_completed_observation(completed: &CompletedDownload) -> Self {
         Self::DownloaderObservation {
             release_name: completed_observed_release_name(completed),
+            profile_slot: scryer_domain::ProfileSlot::main(),
         }
+    }
+
+    /// The quality profile of the title this import fills: the grab's own,
+    /// or the operator's pick for a manual import; main otherwise.
+    pub(crate) fn profile_slot(&self) -> &scryer_domain::ProfileSlot {
+        match self {
+            Self::ScryerSubmission { profile_slot, .. }
+            | Self::DownloaderObservation { profile_slot, .. } => profile_slot,
+        }
+    }
+
+    /// The same evidence for another quality profile of the title, as an
+    /// operator picks it for one file of a manual import.
+    pub(crate) fn for_profile_slot(&self, slot: &scryer_domain::ProfileSlot) -> Self {
+        let mut evidence = self.clone();
+        match &mut evidence {
+            Self::ScryerSubmission { profile_slot, .. }
+            | Self::DownloaderObservation { profile_slot, .. } => *profile_slot = slot.clone(),
+        }
+        evidence
     }
 
     pub(crate) fn title_id(&self) -> Option<&str> {
@@ -244,7 +275,7 @@ impl ReleaseEvidence {
                 .clone()
                 .or_else(|| observed_release_name.clone())
                 .or_else(|| source_video_stem(source_video)),
-            Self::DownloaderObservation { release_name } => release_name
+            Self::DownloaderObservation { release_name, .. } => release_name
                 .clone()
                 .or_else(|| source_video_stem(source_video)),
         }
@@ -345,6 +376,12 @@ async fn resolve_completed_download_submission(
             .await?;
 
         if download_id_submissions.is_empty() {
+            if let Some(submission) =
+                hash_keyed_round_trip_submission(app, completed, item).await?
+            {
+                return matched_completed_download_submission(app, submission, &observed_identity)
+                    .await;
+            }
             return Ok(CompletedDownloadSubmissionResolution::MissingDownloadId {
                 identity: observed_identity,
             });
@@ -418,6 +455,52 @@ async fn submission_identity_for_submission(
         .unwrap_or_default())
 }
 
+// A Weaver or TorBox torrent grabbed before the download id the client
+// reports back became its identity was recorded under the torrent's hash,
+// so a lookup by the reported id misses it. Such a grab is found by the
+// client job it was handed to, and taken only when it is that kind of grab:
+// one whose recorded identity is the torrent hash it recorded.
+async fn hash_keyed_round_trip_submission(
+    app: &AppUseCase,
+    completed: &CompletedDownload,
+    item: Option<&DownloadQueueItem>,
+) -> AppResult<Option<DownloadSubmission>> {
+    if !crate::download_identity::client_round_trips_download_id(Some(&completed.client_type)) {
+        return Ok(None);
+    }
+    let mut source_identities = vec![completed_download_identity(completed)];
+    if let Some(item) = item {
+        source_identities.push(ClientJobLocator::new(
+            Some(item.client_id.as_str()),
+            &item.client_type,
+            &item.download_client_item_id,
+        ));
+    }
+    for source_identity in source_identities {
+        let Some(submission) = app
+            .services
+            .workflow
+            .download_submissions
+            .find_by_client_item_id(&source_identity)
+            .await?
+        else {
+            continue;
+        };
+        let Some(recorded_hash) =
+            crate::normalize_torrent_info_hash(submission.info_hash.as_deref())
+        else {
+            continue;
+        };
+        let stored_identity = submission_identity_for_submission(app, &submission).await?;
+        if crate::normalize_torrent_info_hash(stored_identity.download_id.as_deref())
+            == Some(recorded_hash)
+        {
+            return Ok(Some(submission));
+        }
+    }
+    Ok(None)
+}
+
 async fn matched_completed_download_submission(
     app: &AppUseCase,
     submission: DownloadSubmission,
@@ -438,6 +521,7 @@ async fn matched_completed_download_submission(
     )))
 }
 
+#[allow(clippy::large_enum_variant)]
 pub(crate) enum ResolvedCompletedDownloadOriginForImport {
     Ready {
         completed: Box<CompletedDownload>,
@@ -798,8 +882,7 @@ pub(crate) fn pick_largest_file(files: &[PathBuf]) -> AppResult<PathBuf> {
 fn parsed_release_from_file_stem(path: &Path) -> ParsedReleaseMetadata {
     let fallback = path
         .file_name()
-        .map(|value| value.to_string_lossy().into_owned())
-        .unwrap_or_default();
+        .map_or_default(|value| value.to_string_lossy().into_owned());
     let stem = path
         .file_stem()
         .map(|value| value.to_string_lossy().into_owned())
@@ -825,8 +908,7 @@ fn parsed_usable_release_from_parent_folder(path: &Path) -> Option<ParsedRelease
 fn parsed_usable_release_from_file_stem(path: &Path) -> Option<ParsedReleaseMetadata> {
     let fallback = path
         .file_name()
-        .map(|value| value.to_string_lossy().into_owned())
-        .unwrap_or_default();
+        .map_or_default(|value| value.to_string_lossy().into_owned());
     let stem = path
         .file_stem()
         .map(|value| value.to_string_lossy().into_owned())
@@ -882,8 +964,7 @@ fn probe_video_content(
                 use crate::media::analysis_summary as summary;
                 let video = details.selected_video();
                 let (video_width, video_height) = video
-                    .map(scryer_media_types::StreamDetail::picture_size)
-                    .unwrap_or_default();
+                    .map_or_default(scryer_media_types::StreamDetail::picture_size);
                 Ok(Some(ManualImportVideoFacts {
                     video_codec: video
                         .and_then(|video| video.codec.as_ref())
@@ -1029,6 +1110,9 @@ pub(crate) struct ImportVideoFile {
     pub(crate) logical_name: Option<String>,
     pub(crate) disc_selection: Option<scryer_media_types::DiscSelection>,
     pub(crate) content_qualified: Option<ContentQualifiedVideo>,
+    /// The file is one Scryer made in its own scratch, not the download's: it
+    /// is always moved into the library, whatever the import mode.
+    pub(crate) working_file: bool,
 }
 
 impl ImportVideoFile {
@@ -1040,6 +1124,16 @@ impl ImportVideoFile {
             logical_name: None,
             disc_selection: None,
             content_qualified: None,
+            working_file: false,
+        }
+    }
+
+    /// A file Scryer made in its own scratch, parsed as `logical_name`.
+    pub(crate) fn working_file(physical: PathBuf, logical_name: Option<String>) -> Self {
+        Self {
+            logical_name,
+            working_file: true,
+            ..Self::physical(physical)
         }
     }
 

@@ -579,8 +579,7 @@ fn build_library_query_evidence(
     let root = library_root.map(Path::to_path_buf);
     let stem = path
         .file_stem()
-        .map(|stem| stem.to_string_lossy().into_owned())
-        .unwrap_or_default();
+        .map_or_default(|stem| stem.to_string_lossy().into_owned());
     let file_walk = library_title_walk(stem.as_str());
     let parsed = allow_release_fallback
         .then(|| normalize_release_title_signal(crate::parse_release_metadata(stem.as_str())));
@@ -589,14 +588,13 @@ fn build_library_query_evidence(
     let parsed_queries = parsed
         .as_ref()
         .filter(|_| parsed_has_usable_title_signal)
-        .map(|parsed| {
+        .map_or_default(|parsed| {
             if parsed.normalized_title_variants.is_empty() {
                 vec![parsed.normalized_title.clone()]
             } else {
                 parsed.normalized_title_variants.clone()
             }
-        })
-        .unwrap_or_default();
+        });
 
     let mut queries = Vec::new();
     let mut seen_normalized = HashSet::new();
@@ -902,6 +900,35 @@ fn resolve_episodes_from_identity_with_season(
             }
         }
         lanes.push(absolute_lane);
+    }
+
+    // `Title - 01 - OVA`: the number beside an OVA marker is the OVA's own. A
+    // catalog that does not place it on the absolute track files it as a
+    // season 0 special of that number, as import does.
+    if resolved.is_empty()
+        && ep_meta.season.is_none()
+        && ep_meta.episode_numbers.is_empty()
+        && matches!(
+            ep_meta.special_kind,
+            Some(crate::ParsedSpecialKind::Ova | crate::ParsedSpecialKind::Oad)
+        )
+    {
+        let special_numbers = distinct_numbers(&ep_meta.absolute_episode_numbers);
+        let mut special_lane = LaneOutcome {
+            named: special_numbers.len(),
+            ..LaneOutcome::default()
+        };
+        for special_number in &special_numbers {
+            let key = ("0".to_string(), special_number.to_string());
+            if let Some(episode) = lookup.by_collection_episode.get(&key) {
+                special_lane.resolved += 1;
+                special_lane.ambiguous |= lookup.ambiguous_collection_episodes.contains(&key);
+                if seen.insert(episode.id.clone()) {
+                    resolved.push(episode.clone());
+                }
+            }
+        }
+        lanes.push(special_lane);
     }
 
     ResolvedEpisodes {
@@ -1792,6 +1819,7 @@ mod tests {
     use super::*;
     use chrono::Utc;
     use scryer_domain::{EpisodeType, ExternalId};
+    use std::assert_matches;
 
     /// The allocation-free check replaces this padded-string expression. Keep
     /// it in the test as the reference oracle so any semantic drift is caught.
@@ -2451,13 +2479,11 @@ mod tests {
         let parse = scan_re_zero(&episodes, &bridge, "[Group] Re:ZERO - 51.mkv");
 
         assert!(target_ids(&parse).is_empty());
-        assert!(
-            matches!(
-                parse.target,
-                LibraryFilenameTarget::Unmatched {
-                    reason: "episode_lookup_failed"
-                }
-            ),
+        assert_matches!(
+            parse.target,
+            LibraryFilenameTarget::Unmatched {
+                reason: "episode_lookup_failed"
+            },
             "unexpected target: {:?}",
             parse.target
         );
@@ -2533,6 +2559,7 @@ mod tests {
             resolved.title.as_deref(),
             None,
             None,
+            "",
         );
         let imported_name = imported
             .file_name()
@@ -2564,6 +2591,7 @@ mod tests {
             "Specials",
             template,
             &crate::library_rename::RenameMissingMetadataPolicy::default(),
+            &Default::default(),
             &mut planning,
         );
         assert_eq!(items.len(), 1);
@@ -2716,6 +2744,33 @@ mod tests {
                 .collect::<Vec<_>>(),
             vec!["ep-2-3"]
         );
+    }
+
+    #[test]
+    fn title_scan_files_a_numbered_ova_as_its_season_zero_special() {
+        let title = title("Special Scan Show", MediaFacet::Series);
+        let episodes = vec![episode("sp-1", "0", "1")];
+        let input = LibraryFilenameParseInput {
+            path: Path::new(
+                "/library/Special Scan Show/Specials/Special Scan Show - 01 - OVA 1080p WEB-DL.mkv",
+            ),
+            display_name: None,
+            library_root: Some(Path::new("/library")),
+            title: Some(&title),
+            facet: Some(&title.facet),
+            collections: &[],
+            series_movie_links: &[],
+            episodes: &episodes,
+            existing_record: None,
+            anime_numbering_bridge: None,
+            mode: LibraryFilenameParseMode::TitleScan,
+            fallback_policy: LibraryFilenameFallbackPolicy::NeedReleaseMetadata,
+        };
+
+        let parse = parse_library_filename(&input);
+
+        assert_eq!(target_ids(&parse), vec!["sp-1".to_string()]);
+        assert_eq!(confident_ids(&parse), Some(vec!["sp-1".to_string()]));
     }
 
     #[test]
@@ -3796,6 +3851,7 @@ mod tests {
             "Specials",
             LAYOUT_TEMPLATE,
             &crate::library_rename::RenameMissingMetadataPolicy::default(),
+            &Default::default(),
             &mut planning,
         )
     }
@@ -3901,6 +3957,7 @@ mod tests {
             None,
             None,
             placement.season_name,
+            "",
         );
         assert_eq!(
             imported,

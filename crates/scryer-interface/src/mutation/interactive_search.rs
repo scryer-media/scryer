@@ -110,15 +110,21 @@ impl InteractiveSearchMutations {
             title_id,
             season,
             episode,
+            quality_profile_key,
         } = input;
+        let profile_slot = scryer_application::parse_quality_profile_key(
+            quality_profile_key.as_deref().unwrap_or_default(),
+        )
+        .map_err(to_gql_error)?;
         let result = app
-            .issue_interactive_release_candidate_token(
+            .issue_interactive_release_candidate_token_for_profile(
                 &actor,
                 search_id.as_ref(),
                 &download_url,
                 title_id.as_ref(),
                 season,
                 episode,
+                &profile_slot,
             )
             .await
             .map_err(to_gql_error)?;

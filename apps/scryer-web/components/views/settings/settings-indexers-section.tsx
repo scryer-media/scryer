@@ -1,4 +1,5 @@
 import * as React from "react";
+import { Panel } from "@/components/common/panel";
 import { useFacets } from "@/lib/facets/use-facets";
 import {
   ChevronRight,
@@ -99,6 +100,7 @@ import {
   indexerMonthlyRequestLimitDraftValue,
   indexerMonthlyGrabLimitDraftValue,
 } from "@/lib/utils/indexer-payload";
+import { TABLE_FRAME_CLASS } from "@/lib/utils/panel-styles";
 
 type SettingsIndexersSectionProps = {
   /// Which pane of the Indexers page to render; the page's rail owns the choice.
@@ -1115,7 +1117,7 @@ function IndexerRoutingDisclosure({
       overflow="clip"
       layout="fixed"
       density="dense"
-      wrapperClassName="rounded-[14px] border border-[var(--scry-border2)] bg-[var(--scry-surfC)]"
+      wrapperClassName={TABLE_FRAME_CLASS}
       className="[&_td]:align-middle [&_th]:align-middle"
     >
       <TableHeader>
@@ -1475,24 +1477,34 @@ export function SettingsIndexersSection({
     <div id="settings-indexers-section" className="flex flex-col gap-4 text-sm">
       {showIndexers ? (
         <>
-          <div
+          <Panel
             id="settings-indexers-table-card"
-            className="rounded border border-border"
+            title={t("settings.existingIndexers")}
+            actions={
+              <>
+                <Input
+                  id="settings-indexers-filter"
+                  value={settingsIndexerFilter}
+                  onChange={(event) =>
+                    setSettingsIndexerFilter(event.target.value)
+                  }
+                  placeholder={t("settings.indexerFilterPlaceholder")}
+                  className="w-56 max-w-full"
+                />
+                {!isEditorOpen || isEditing ? (
+                  <AddNewButton
+                    id="settings-indexer-create"
+                    size="header"
+                    icon={Plus}
+                    label={t("settings.indexerCreateNew")}
+                    onClick={startCreateIndexer}
+                    disabled={mutatingIndexerId !== null}
+                  />
+                ) : null}
+              </>
+            }
+            flush
           >
-            <div className="flex items-center justify-between border-b border-border px-3 py-2">
-              <CardTitle className="text-base">
-                {t("settings.existingIndexers")}
-              </CardTitle>
-              <Input
-                id="settings-indexers-filter"
-                value={settingsIndexerFilter}
-                onChange={(event) =>
-                  setSettingsIndexerFilter(event.target.value)
-                }
-                placeholder={t("settings.indexerFilterPlaceholder")}
-                className="max-w-64"
-              />
-            </div>
             <div className="min-w-0">
               <Table
                 id="settings-indexers-table"
@@ -1951,7 +1963,7 @@ export function SettingsIndexersSection({
                 </TableBody>
               </Table>
             </div>
-          </div>
+          </Panel>
 
           {isEditorOpen ? (
             <>
@@ -2410,28 +2422,8 @@ export function SettingsIndexersSection({
                   </div>
                 ) : null}
               </div>
-              {isEditing ? (
-                <div className="flex justify-center">
-                  <AddNewButton
-                    id="settings-indexer-create"
-                    icon={Plus}
-                    label={t("settings.indexerCreateNew")}
-                    onClick={startCreateIndexer}
-                    disabled={mutatingIndexerId !== null}
-                  />
-                </div>
-              ) : null}
             </>
-          ) : (
-            <div className="flex justify-center">
-              <AddNewButton
-                id="settings-indexer-create"
-                icon={Plus}
-                label={t("settings.indexerCreateNew")}
-                onClick={startCreateIndexer}
-              />
-            </div>
-          )}
+          ) : null}
         </>
       ) : null}
       <IndexerErrorHistoryModal

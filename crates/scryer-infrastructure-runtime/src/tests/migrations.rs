@@ -8100,3 +8100,450 @@ fn migration_0346_is_registered_for_sqlite_and_postgres() {
         assert!(sql.contains("EXISTS (SELECT 1 FROM titles)"), "{file}");
     }
 }
+
+/// A database at 0.23.3's last migration, with foreign keys enforced.
+async fn pool_at_release_0_23_3(directory: &tempfile::TempDir, name: &str) -> sqlx::SqlitePool {
+    let db = directory.path().join(name);
+    let pool = SqlitePoolOptions::new()
+        .max_connections(1)
+        .connect(&sqlite_url_with_create(db.to_string_lossy().as_ref()))
+        .await
+        .expect("migration test database should open");
+    crate::migrations::replay_source_catalog_for_fresh_install(&pool, Some(376), true)
+        .await
+        .expect("0376 fixture schema should install");
+    sqlx::query("PRAGMA foreign_keys = ON")
+        .execute(&pool)
+        .await
+        .expect("enforce foreign keys");
+    pool
+}
+
+const RELEASE_0_23_4_MIGRATION: &str =
+    include_str!("../../../scryer/src/db/migrations/0377_release_0_23_4.sql");
+
+#[tokio::test]
+async fn migration_0377_keeps_saved_preferences_and_saved_filters_follow_their_user() {
+    let directory = tempfile::tempdir().expect("synthetic schema fixture");
+    let pool = pool_at_release_0_23_3(&directory, "saved-filters-0377.db").await;
+    for statement in [
+        "INSERT INTO users (id, username, status, created_at, updated_at)
+         VALUES ('filter-user', 'filter-user', 'active',
+                 '2026-11-01T00:00:00Z', '2026-11-01T00:00:00Z')",
+        "INSERT INTO user_ui_settings (user_id, hide_sponsor_button) VALUES ('filter-user', 1)",
+    ] {
+        sqlx::query(statement)
+            .execute(&pool)
+            .await
+            .expect("seed a user with saved preferences");
+    }
+
+    sqlx::raw_sql(RELEASE_0_23_4_MIGRATION)
+        .execute(&pool)
+        .await
+        .expect("0377 should apply");
+
+    let preferences: (i64, i64) = sqlx::query_as(
+        "SELECT hide_sponsor_button, restore_last_catalog_filters
+           FROM user_ui_settings WHERE user_id = 'filter-user'",
+    )
+    .fetch_one(&pool)
+    .await
+    .expect("read preferences");
+    assert_eq!(preferences, (1, 1), "the new preference starts on");
+
+    let insert = "INSERT INTO user_saved_filters (
+                      id, user_id, scope, name, name_key, conditions_json,
+                      created_at, updated_at
+                  ) VALUES (?, 'filter-user', 'movies', ?, ?, '{}',
+                            '2026-11-01T00:00:00Z', '2026-11-01T00:00:00Z')";
+    for (id, name) in [("one", "Alpha"), ("two", "Bravo")] {
+        sqlx::query(insert)
+            .bind(id)
+            .bind(name)
+            .bind(name.to_lowercase())
+            .execute(&pool)
+            .await
+            .expect("save a filter");
+    }
+    assert!(
+        sqlx::query(insert)
+            .bind("four")
+            .bind("ALPHA")
+            .bind("alpha")
+            .execute(&pool)
+            .await
+            .is_err(),
+        "names are unique per user and scope"
+    );
+
+    // One default per page, replaced in place; a filter saved on Movies may
+    // be the Wanted default too.
+    let set_default = "INSERT INTO user_saved_filter_defaults (user_id, surface, saved_filter_id)
+         VALUES ('filter-user', ?, ?)
+         ON CONFLICT (user_id, surface) DO UPDATE SET saved_filter_id = excluded.saved_filter_id";
+    for (surface, filter) in [("movies", "one"), ("wanted", "one"), ("wanted", "two")] {
+        sqlx::query(set_default)
+            .bind(surface)
+            .bind(filter)
+            .execute(&pool)
+            .await
+            .expect("set a default");
+    }
+    let defaults: Vec<(String, String)> = sqlx::query_as(
+        "SELECT surface, saved_filter_id FROM user_saved_filter_defaults ORDER BY surface",
+    )
+    .fetch_all(&pool)
+    .await
+    .expect("read defaults");
+    assert_eq!(
+        defaults,
+        vec![
+            ("movies".to_string(), "one".to_string()),
+            ("wanted".to_string(), "two".to_string())
+        ]
+    );
+    sqlx::query("DELETE FROM user_saved_filters WHERE id = 'two'")
+        .execute(&pool)
+        .await
+        .expect("delete the filter");
+    let remaining: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM user_saved_filter_defaults")
+        .fetch_one(&pool)
+        .await
+        .expect("count defaults");
+    assert_eq!(remaining, 1, "a deleted filter stops being a default");
+
+    sqlx::query("DELETE FROM users WHERE id = 'filter-user'")
+        .execute(&pool)
+        .await
+        .expect("delete the user");
+    for table in ["user_saved_filters", "user_saved_filter_defaults"] {
+        let remaining: i64 =
+            sqlx::query_scalar(sqlx::AssertSqlSafe(format!("SELECT COUNT(*) FROM {table}")))
+                .fetch_one(&pool)
+                .await
+                .expect("count rows");
+        assert_eq!(remaining, 0, "{table} rows go with their user");
+    }
+}
+
+#[tokio::test]
+async fn migration_0377_media_file_sources_follow_their_media_file() {
+    let directory = tempfile::tempdir().expect("synthetic schema fixture");
+    let pool = pool_at_release_0_23_3(&directory, "media-file-sources-0377.db").await;
+    // The media file stands alone; only the source's own key is under test.
+    sqlx::query("PRAGMA foreign_keys = OFF")
+        .execute(&pool)
+        .await
+        .expect("relax foreign keys for the seed");
+    sqlx::query(
+        "INSERT INTO media_files (id, title_id, file_path, size_bytes, scan_status, created_at)
+         VALUES ('encode-file', 'synthetic-title', '/synthetic/Sample.Film.2001.mkv', 8000,
+                 'scanned', '2026-11-01T00:00:00Z')",
+    )
+    .execute(&pool)
+    .await
+    .expect("seed a media file");
+    sqlx::raw_sql(RELEASE_0_23_4_MIGRATION)
+        .execute(&pool)
+        .await
+        .expect("0377 should apply");
+    sqlx::query("PRAGMA foreign_keys = ON")
+        .execute(&pool)
+        .await
+        .expect("enforce foreign keys");
+
+    let insert = "INSERT INTO media_file_sources (
+                      media_file_id, kind, file_path, size_bytes, scan_status, recorded_at
+                  ) VALUES (?, 'external_encode', '/synthetic/Sample.Film.2001.mkv', 30000,
+                            'scanned', '2026-11-02T00:00:00Z')";
+    sqlx::query(insert)
+        .bind("encode-file")
+        .execute(&pool)
+        .await
+        .expect("record a source");
+    assert!(
+        sqlx::query(insert)
+            .bind("encode-file")
+            .execute(&pool)
+            .await
+            .is_err(),
+        "a file has at most one source"
+    );
+    assert!(
+        sqlx::query(insert)
+            .bind("missing-file")
+            .execute(&pool)
+            .await
+            .is_err(),
+        "a source needs its media file"
+    );
+
+    sqlx::query("DELETE FROM media_files WHERE id = 'encode-file'")
+        .execute(&pool)
+        .await
+        .expect("delete the media file");
+    let remaining: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM media_file_sources")
+        .fetch_one(&pool)
+        .await
+        .expect("count sources");
+    assert_eq!(remaining, 0, "a source goes with its media file");
+}
+
+#[test]
+fn migration_0377_builds_transcode_jobs_and_run_facts_whole_on_both_engines() {
+    let manifest_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    let db = manifest_dir
+        .parent()
+        .expect("crate should live under crates")
+        .join("scryer/src/db");
+    for file in [
+        "migrations/0377_release_0_23_4.sql",
+        "postgres/migrations/0377_release_0_23_4.sql",
+    ] {
+        let sql = std::fs::read_to_string(db.join(file)).expect("migration should load");
+        for expected in [
+            "import_id",
+            "disc_json",
+            "(media_file_id IS NULL) <> (import_id IS NULL)",
+            "CREATE UNIQUE INDEX idx_transcode_jobs_open_import",
+            "ALTER TABLE workflow_operations ADD COLUMN outcome_facts_json TEXT",
+            "ALTER TABLE workflow_operations ADD COLUMN transcode_job_id TEXT",
+            "idx_workflow_operations_transcode_job",
+        ] {
+            assert!(sql.contains(expected), "{file}: {expected}");
+        }
+        // The tables 0377 creates are built whole, not altered after.
+        for table in [
+            "transcode_jobs",
+            "transcode_workers",
+            "transcode_ssh_hosts",
+            "transcode_profiles",
+        ] {
+            assert!(
+                !sql.contains(&format!("ALTER TABLE {table} ")),
+                "{file}: {table} is altered"
+            );
+            assert!(
+                !sql.contains(&format!("ALTER TABLE {table}\n")),
+                "{file}: {table} is altered"
+            );
+        }
+    }
+}
+
+#[test]
+fn migration_0377_is_registered_for_sqlite_and_postgres() {
+    let manifest_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    let repo_root = manifest_dir
+        .parent()
+        .and_then(std::path::Path::parent)
+        .expect("crate should live under repo/crates");
+    let manifest =
+        std::fs::read_to_string(repo_root.join("crates/scryer/src/db/migration_manifest.toml"))
+            .expect("migration manifest should load");
+    for file in [
+        "migrations/0377_release_0_23_4.sql",
+        "postgres/migrations/0377_release_0_23_4.sql",
+    ] {
+        assert!(
+            manifest.contains(&format!("file = \"{file}\"")),
+            "{file} should be registered"
+        );
+        let sql = std::fs::read_to_string(repo_root.join("crates/scryer/src/db").join(file))
+            .unwrap_or_else(|error| panic!("{file} should load: {error}"));
+        for expected in [
+            "CREATE TABLE user_saved_filters",
+            "ON DELETE CASCADE",
+            "restore_last_catalog_filters",
+            "CREATE TABLE user_saved_filter_defaults",
+            "PRIMARY KEY (user_id, surface)",
+            "DROP COLUMN is_default",
+            "CREATE TABLE media_file_sources",
+            "REFERENCES media_files(id) ON DELETE CASCADE",
+        ] {
+            assert!(sql.contains(expected), "{file}: {expected}");
+        }
+    }
+}
+
+#[test]
+fn migration_0378_dismisses_old_failures_on_both_engines() {
+    let manifest_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    let db = manifest_dir
+        .parent()
+        .expect("crate should live under crates")
+        .join("scryer/src/db");
+    let manifest =
+        std::fs::read_to_string(db.join("migration_manifest.toml")).expect("manifest should load");
+    for file in [
+        "migrations/0378_job_run_failure_dismissal.sql",
+        "postgres/migrations/0378_job_run_failure_dismissal.sql",
+    ] {
+        assert!(manifest.contains(&format!("file = \"{file}\"")), "{file}");
+        let sql = std::fs::read_to_string(db.join(file)).expect("migration should load");
+        for expected in [
+            "ADD COLUMN dismissed_at",
+            "SET dismissed_at = updated_at",
+            "idx_workflow_operations_undismissed_failures",
+        ] {
+            assert!(sql.contains(expected), "{file} should contain {expected}");
+        }
+    }
+}
+
+#[tokio::test]
+async fn migration_0378_counts_earlier_failures_as_dismissed() {
+    let directory = tempfile::tempdir().expect("temp dir");
+    let pool = pool_at_release_0_23_3(&directory, "failure-dismissal-0378.db").await;
+    sqlx::raw_sql(RELEASE_0_23_4_MIGRATION)
+        .execute(&pool)
+        .await
+        .expect("0377 should apply");
+    for (id, status) in [("old-failure", "failed"), ("old-success", "completed")] {
+        sqlx::query(
+            "INSERT INTO workflow_operations
+                 (id, operation_type, status, job_key, started_at, created_at, updated_at)
+             VALUES (?, 'transcode', ?, 'transcode', ?, ?, ?)",
+        )
+        .bind(id)
+        .bind(status)
+        .bind("2026-12-01T00:00:00+00:00")
+        .bind("2026-12-01T00:00:00+00:00")
+        .bind("2026-12-01T00:05:00+00:00")
+        .execute(&pool)
+        .await
+        .expect("seed run");
+    }
+    sqlx::raw_sql(include_str!(
+        "../../../scryer/src/db/migrations/0378_job_run_failure_dismissal.sql"
+    ))
+    .execute(&pool)
+    .await
+    .expect("0378 should apply");
+    let rows: Vec<(String, Option<String>)> =
+        sqlx::query_as("SELECT id, dismissed_at FROM workflow_operations ORDER BY id")
+            .fetch_all(&pool)
+            .await
+            .expect("read runs");
+    assert_eq!(
+        rows,
+        [
+            (
+                "old-failure".to_string(),
+                Some("2026-12-01T00:05:00+00:00".to_string())
+            ),
+            ("old-success".to_string(), None),
+        ]
+    );
+}
+
+#[test]
+fn migration_0377_gives_transcode_profiles_a_kind_on_both_engines() {
+    let manifest_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    let db = manifest_dir
+        .parent()
+        .expect("crate should live under crates")
+        .join("scryer/src/db");
+    for (file, expected) in [
+        (
+            "migrations/0377_release_0_23_4.sql",
+            ["kind TEXT NOT NULL", "level TEXT,", "expert_json TEXT,"],
+        ),
+        (
+            "postgres/migrations/0377_release_0_23_4.sql",
+            ["kind text NOT NULL", "level text,", "expert_json text,"],
+        ),
+    ] {
+        let sql = std::fs::read_to_string(db.join(file)).expect("migration should load");
+        let start = sql
+            .find("-- section: transcode_profiles\n")
+            .expect("the transcode_profiles section");
+        let section = &sql[start..];
+        let section = &section[..section
+            .find("-- section: transcode_workers\n")
+            .expect("the next section")];
+        for expected in expected {
+            assert!(section.contains(expected), "{file}: {expected}");
+        }
+    }
+}
+
+#[tokio::test]
+async fn migration_0377_keeps_a_remux_profile_without_a_level() {
+    let directory = tempfile::tempdir().expect("temp dir");
+    let pool = pool_at_release_0_23_3(&directory, "transcode-profile-kind-0377.db").await;
+    sqlx::raw_sql(RELEASE_0_23_4_MIGRATION)
+        .execute(&pool)
+        .await
+        .expect("0377 should apply");
+    for statement in [
+        "INSERT INTO transcode_profiles
+             (id, name, kind, level, video_json, audio_json, expert_json, revision,
+              created_at, updated_at)
+         VALUES ('synthetic-expert', 'Synthetic', 'encode', 'expert', NULL,
+                 NULL, '{}', 3, '2026-12-01T00:00:00Z', '2026-12-02T00:00:00Z')",
+        "INSERT INTO transcode_profiles
+             (id, name, kind, level, revision, created_at, updated_at)
+         VALUES ('synthetic-remux', 'Remux', 'remux', NULL, 1,
+                 '2026-12-03T00:00:00Z', '2026-12-03T00:00:00Z')",
+        "INSERT INTO quality_profile_transcoding
+             (quality_profile_id, transcode_profile_id, original, updated_at)
+         VALUES ('synthetic-quality', 'synthetic-remux', 'keep', '2026-12-03T00:00:00Z')",
+    ] {
+        sqlx::query(statement)
+            .execute(&pool)
+            .await
+            .expect("seed profiles and a choice");
+    }
+
+    let profiles: Vec<(String, String, Option<String>, Option<String>)> =
+        sqlx::query_as("SELECT id, kind, level, expert_json FROM transcode_profiles ORDER BY id")
+            .fetch_all(&pool)
+            .await
+            .expect("read profiles");
+    assert_eq!(
+        profiles,
+        [
+            (
+                "synthetic-expert".to_string(),
+                "encode".to_string(),
+                Some("expert".to_string()),
+                Some("{}".to_string()),
+            ),
+            (
+                "synthetic-remux".to_string(),
+                "remux".to_string(),
+                None,
+                None
+            ),
+        ]
+    );
+
+    let without_kind = sqlx::query(
+        "INSERT INTO transcode_profiles
+             (id, name, level, revision, created_at, updated_at)
+         VALUES ('synthetic-kindless', 'Kindless', 'simple', 1,
+                 '2026-12-03T00:00:00Z', '2026-12-03T00:00:00Z')",
+    )
+    .execute(&pool)
+    .await;
+    assert!(without_kind.is_err(), "every profile has a kind");
+    let missing = sqlx::query(
+        "INSERT INTO quality_profile_transcoding
+             (quality_profile_id, transcode_profile_id, original, updated_at)
+         VALUES ('other-quality', 'no-such-profile', 'keep', '2026-12-03T00:00:00Z')",
+    )
+    .execute(&pool)
+    .await;
+    assert!(missing.is_err(), "the reference is enforced");
+    let duplicate = sqlx::query(
+        "INSERT INTO transcode_profiles
+             (id, name, kind, level, revision, created_at, updated_at)
+         VALUES ('synthetic-other', 'SYNTHETIC', 'encode', 'simple', 1,
+                 '2026-12-03T00:00:00Z', '2026-12-03T00:00:00Z')",
+    )
+    .execute(&pool)
+    .await;
+    assert!(duplicate.is_err(), "names stay unique ignoring case");
+}

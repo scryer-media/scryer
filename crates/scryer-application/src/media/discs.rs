@@ -6,11 +6,12 @@ use scryer_domain::User;
 #[derive(Clone, Debug)]
 pub(crate) struct MediaSourceVersion(crate::disk::Mark);
 
-/// Equal while the source was not shown to be another file and its length
-/// and modification time held.
+/// Equal while the disk service holds the source unchanged around the read.
+/// File numbers that moved between the two reads say nothing either way, so
+/// they never make the source another file. No probe.
 impl PartialEq for MediaSourceVersion {
     fn eq(&self, other: &Self) -> bool {
-        self.0.compare(&other.0).is_unwritten()
+        crate::disk::Disk::process().held_between_reads(&self.0, &other.0)
     }
 }
 
@@ -75,8 +76,7 @@ impl AppUseCase {
             .analysis_details
             .disc
             .as_ref()
-            .map(|disc| disc.selection.clone())
-            .unwrap_or_default();
+            .map_or_default(|disc| disc.selection.clone());
         let result = self
             .services
             .library
@@ -126,8 +126,7 @@ impl AppUseCase {
         let selection = expected
             .as_ref()
             .and_then(|file| file.analysis_details.disc.as_ref())
-            .map(|disc| disc.selection.clone())
-            .unwrap_or_default();
+            .map_or_default(|disc| disc.selection.clone());
         let source = MediaSourceVersion::read(&path).await?;
         let outcome = self
             .services
@@ -388,8 +387,7 @@ impl AppUseCase {
             .analysis_details
             .disc
             .as_ref()
-            .map(|disc| disc.selection.clone())
-            .unwrap_or_default();
+            .map_or_default(|disc| disc.selection.clone());
         selection.episode_mappings = mappings;
         let source = MediaSourceVersion::read(&path).await?;
         let outcome = self
@@ -486,8 +484,7 @@ impl AppUseCase {
             .analysis_details
             .disc
             .as_ref()
-            .map(|disc| disc.selection.clone())
-            .unwrap_or_default();
+            .map_or_default(|disc| disc.selection.clone());
         selection.title_id = title_id;
         let source = MediaSourceVersion::read(&path).await?;
         let outcome = self

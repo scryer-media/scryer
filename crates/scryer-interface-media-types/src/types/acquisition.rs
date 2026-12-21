@@ -869,6 +869,12 @@ pub struct IssueInteractiveReleaseCandidateTokenInput {
     pub season: Option<String>,
     /// Optional episode label or number for an episode target; requires `season`.
     pub episode: Option<String>,
+    /// Key of the title's quality profile the release is grabbed for; omitted
+    /// or empty grabs it for the main quality profile. A title search scores
+    /// every enabled profile: pass the key of the list the release was
+    /// picked from (`results` is the main profile's, each
+    /// `qualityProfileResults` entry names its own).
+    pub quality_profile_key: Option<String>,
 }
 
 #[derive(InputObject)]
@@ -983,6 +989,11 @@ pub struct TriggerAcquisitionSearchInput {
     pub season_number: Option<i32>,
     /// Optional wanted-scope identity for searching exactly one scope.
     pub wanted_item_id: Option<ID>,
+    /// Key of the title's quality profile an automatic search, or a search
+    /// of one `wantedItemId`, acts for; omitted or empty acts for the main
+    /// quality profile. A wanted item that already names another quality
+    /// profile is refused with `PROFILE_SLOTS_UNKNOWN_KEY`.
+    pub quality_profile_key: Option<String>,
 }
 
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]
@@ -1058,6 +1069,8 @@ pub enum DownloadQueueActionKindValue {
     IgnoredTrackedDownload,
     /// A tracked download was marked failed.
     MarkedTrackedDownloadFailed,
+    /// A tracked download's waiting automatic import was set to run now.
+    RetriedTrackedDownloadImport,
     /// A title was assigned to a tracked download.
     AssignedTrackedDownloadTitle,
     /// A tracked download was paused.
@@ -1538,6 +1551,31 @@ pub struct DeleteDownloadInput {
     pub download_client_item_id: String,
     /// Whether deletion should use the provider's history path.
     pub is_history: bool,
+    /// Whether the download client should delete the download's files along
+    /// with its entry. Omitted or false keeps the files on disk.
+    pub remove_data: Option<bool>,
+}
+
+#[derive(InputObject)]
+/// Identity of a download whose removal options are read.
+pub struct DownloadRemovalOptionsInput {
+    /// Download-client identity, when the item is scoped to a configured client.
+    pub client_id: Option<ID>,
+    /// Download-client provider type.
+    pub client_type: String,
+    /// Provider-specific download item identity.
+    pub download_client_item_id: String,
+}
+
+#[derive(SimpleObject, Clone)]
+/// What removing one download from its client may do with its files.
+pub struct DownloadRemovalOptionsPayload {
+    /// Whether the download client can be asked to delete the download's files with it.
+    pub delete_files_available: bool,
+    /// Reason code when the files cannot be deleted with the removal, or null.
+    pub delete_files_unavailable_reason: Option<String>,
+    /// Whether deleting the files starts selected, from the download client's "remove completed" setting.
+    pub delete_files_by_default: bool,
 }
 
 // --- Manual Import ---
@@ -1563,6 +1601,176 @@ pub struct ManualImportVideoFactsPayload {
     pub report: super::MediaProbeReportPayload,
 }
 
+#[derive(Enum, Copy, Clone, Eq, PartialEq, Debug)]
+/// The codec of a Blu-ray audio stream, by the coding type the disc declares.
+pub enum ManualImportDiscAudioCodecValue {
+    /// Linear PCM.
+    #[graphql(name = "LPCM")]
+    Lpcm,
+    /// Dolby Digital.
+    #[graphql(name = "AC3")]
+    Ac3,
+    /// DTS.
+    #[graphql(name = "DTS")]
+    Dts,
+    /// Dolby TrueHD.
+    #[graphql(name = "TRUEHD")]
+    TrueHd,
+    /// Dolby Digital Plus.
+    #[graphql(name = "EAC3")]
+    Eac3,
+    /// DTS-HD High Resolution Audio.
+    #[graphql(name = "DTS_HD_HRA")]
+    DtsHdHra,
+    /// DTS-HD Master Audio.
+    #[graphql(name = "DTS_HD_MA")]
+    DtsHdMa,
+    /// A coding type not listed here.
+    #[graphql(name = "OTHER")]
+    Other,
+}
+
+impl From<scryer_application::DiscAudioCodec> for ManualImportDiscAudioCodecValue {
+    fn from(value: scryer_application::DiscAudioCodec) -> Self {
+        use scryer_application::DiscAudioCodec as Codec;
+        match value {
+            Codec::Lpcm => Self::Lpcm,
+            Codec::Ac3 => Self::Ac3,
+            Codec::Dts => Self::Dts,
+            Codec::TrueHd => Self::TrueHd,
+            Codec::Eac3 => Self::Eac3,
+            Codec::DtsHdHra => Self::DtsHdHra,
+            Codec::DtsHdMa => Self::DtsHdMa,
+            Codec::Other => Self::Other,
+        }
+    }
+}
+
+#[derive(Enum, Copy, Clone, Eq, PartialEq, Debug)]
+/// The channel layout a Blu-ray clip declares for an audio stream.
+pub enum ManualImportDiscAudioLayoutValue {
+    /// One channel.
+    Mono,
+    /// Two channels.
+    Stereo,
+    /// More than two channels; the disc does not state how many.
+    MultiChannel,
+    /// A stereo and a multi-channel presentation in one stream.
+    StereoAndMultiChannel,
+}
+
+impl From<scryer_application::DiscAudioLayout> for ManualImportDiscAudioLayoutValue {
+    fn from(value: scryer_application::DiscAudioLayout) -> Self {
+        use scryer_application::DiscAudioLayout as Layout;
+        match value {
+            Layout::Mono => Self::Mono,
+            Layout::Stereo => Self::Stereo,
+            Layout::MultiChannel => Self::MultiChannel,
+            Layout::StereoAndMultiChannel => Self::StereoAndMultiChannel,
+        }
+    }
+}
+
+#[derive(SimpleObject, Clone)]
+/// An audio stream of a Blu-ray title, as its stream list and clip declare it.
+pub struct ManualImportDiscAudioTrackPayload {
+    /// ISO 639-2 language code, or null when the disc states none.
+    pub language: Option<String>,
+    /// The stream's codec.
+    pub codec: ManualImportDiscAudioCodecValue,
+    /// Channel count, when the clip declares a mono or stereo layout; null otherwise.
+    pub channels: Option<i32>,
+    /// The channel layout the clip declares, or null when it declares none Scryer knows.
+    pub layout: Option<ManualImportDiscAudioLayoutValue>,
+}
+
+#[derive(SimpleObject, Clone)]
+/// A subtitle stream of a Blu-ray title.
+pub struct ManualImportDiscSubtitleTrackPayload {
+    /// ISO 639-2 language code, or null when the disc states none.
+    pub language: Option<String>,
+}
+
+#[derive(SimpleObject, Clone)]
+/// A title of a Blu-ray folder that can be picked as the film.
+pub struct ManualImportDiscFolderTitlePayload {
+    /// The title's playlist id; send it as the disc selection's titleId.
+    pub id: String,
+    /// The title's length in seconds, or null when the disc did not establish one.
+    pub duration_seconds: Option<f64>,
+    /// Number of chapters.
+    pub chapter_count: i32,
+    /// Number of clips the title plays, one per play item.
+    pub clip_count: i32,
+    /// Number of camera angles.
+    pub angle_count: i32,
+    /// Audio streams of the title's first stream list, in player order.
+    pub audio_tracks: Vec<ManualImportDiscAudioTrackPayload>,
+    /// Subtitle streams of the title's first stream list, in player order.
+    pub subtitle_tracks: Vec<ManualImportDiscSubtitleTrackPayload>,
+    /// The title plays a Dolby Vision enhancement layer.
+    pub dolby_vision: bool,
+    /// Ids of the other listed titles that play exactly the same clips.
+    pub same_clips_as: Vec<String>,
+    /// Among this title and those in sameClipsAs, the one whose streams hold every other's, which automatic import copies; null when no listed title does or the title shares its clips with none.
+    pub same_clips_copied_title_id: Option<String>,
+}
+
+#[derive(SimpleObject, Clone)]
+/// The titles of a Blu-ray folder in a manual import, to pick the film from.
+pub struct ManualImportDiscFolderPayload {
+    /// Why automatic import holds this disc, as an import reason code; null when the disc names its film on its own.
+    pub hold_reason_code: Option<String>,
+    /// The title automatic selection chooses, or null when it holds the disc.
+    pub automatic_title_id: Option<String>,
+    /// How many titles the disc has, listed or not.
+    pub title_count: i32,
+    /// Every title that could be the film (long enough, not a still, not a loop), longest first, at most 20; the automatic choice is always among them.
+    pub titles: Vec<ManualImportDiscFolderTitlePayload>,
+}
+
+impl From<scryer_application::DiscFolderTitles> for ManualImportDiscFolderPayload {
+    fn from(value: scryer_application::DiscFolderTitles) -> Self {
+        let count = |n: usize| i32::try_from(n).unwrap_or(i32::MAX);
+        Self {
+            hold_reason_code: value.hold_reason.map(str::to_owned),
+            automatic_title_id: value.automatic_title_id,
+            title_count: count(value.title_count),
+            titles: value
+                .titles
+                .into_iter()
+                .map(|title| ManualImportDiscFolderTitlePayload {
+                    id: title.id,
+                    duration_seconds: title.duration_seconds,
+                    chapter_count: count(title.chapter_count),
+                    clip_count: count(title.clip_count),
+                    angle_count: i32::try_from(title.angle_count).unwrap_or(i32::MAX),
+                    audio_tracks: title
+                        .audio
+                        .into_iter()
+                        .map(|track| ManualImportDiscAudioTrackPayload {
+                            language: track.language,
+                            codec: track.codec.into(),
+                            channels: track.channels.map(i32::from),
+                            layout: track.layout.map(Into::into),
+                        })
+                        .collect(),
+                    subtitle_tracks: title
+                        .subtitles
+                        .into_iter()
+                        .map(|track| ManualImportDiscSubtitleTrackPayload {
+                            language: track.language,
+                        })
+                        .collect(),
+                    dolby_vision: title.dolby_vision,
+                    same_clips_as: title.same_clips_as,
+                    same_clips_copied_title_id: title.same_clips_copied_title_id,
+                })
+                .collect(),
+        }
+    }
+}
+
 #[derive(SimpleObject, Clone)]
 /// Candidate file details used to preview a manual import selection.
 pub struct ManualImportFilePreviewPayload {
@@ -1574,6 +1782,8 @@ pub struct ManualImportFilePreviewPayload {
     pub size_bytes: Long,
     /// Media facts when the native content probe can identify the file.
     pub video_facts: Option<ManualImportVideoFactsPayload>,
+    /// For a movie, on the largest clip of a Blu-ray folder: the folder's titles to pick the film from; that clip stands for the disc. Null for every other file.
+    pub disc_folder: Option<ManualImportDiscFolderPayload>,
     /// Parsed quality label, or null when unavailable.
     pub quality: Option<String>,
     /// Parsed season number, or null when unavailable.
@@ -1610,6 +1820,9 @@ pub struct ManualImportVerdictRequestInput {
     pub candidate_id: ID,
     /// Episode IDs the candidate is mapped to; IDs outside the selection's title are ignored.
     pub episode_ids: Vec<ID>,
+    /// Key of the title's quality profile the candidate would be imported
+    /// for; omitted keeps the download's own.
+    pub quality_profile_key: Option<String>,
 }
 
 #[derive(SimpleObject, Clone)]
@@ -1668,6 +1881,10 @@ pub struct ManualImportCandidateMappingInput {
     pub series_movie_link_id: Option<ID>,
     /// Explicit playback title and episode mappings for one intact ISO image.
     pub disc_selection: Option<super::MediaDiscSelectionInput>,
+    /// Key of the title's quality profile the file is imported for; omitted
+    /// keeps the download's own: the profile it was grabbed for, or the main
+    /// one.
+    pub quality_profile_key: Option<String>,
 }
 
 // --- Wanted Items / Acquisition ---
@@ -1732,6 +1949,9 @@ pub struct CutoffUnmetItemPayload {
     pub indexers_covered: i32,
     /// Number of indexers selected by routing.
     pub indexers_routed: i32,
+    /// Quality profile whose cutoff the target falls short of, or null when
+    /// the title is no longer visible to the caller.
+    pub quality_profile: Option<crate::QualityProfileAssignmentPayload>,
 }
 
 #[derive(SimpleObject, Clone)]
@@ -1946,8 +2166,16 @@ pub struct InteractiveReleaseSearchPayload {
     pub id: ID,
     /// Current search lifecycle state.
     pub state: InteractiveReleaseSearchStateValue,
-    /// Scored, cross-indexer-deduped snapshot of the merged results so far.
+    /// Scored, cross-indexer-deduped snapshot of the merged results so far,
+    /// judged for the title's main quality profile.
     pub results: Vec<IndexerSearchResultPayload>,
+    /// The same releases judged for each added quality profile the title has
+    /// switched on, in the library's order. Empty for a query search and for
+    /// a title with only its main profile. No indexer is asked twice.
+    pub quality_profile_results: Vec<InteractiveReleaseSearchProfileResultsPayload>,
+    /// Name of the main quality profile `results` were judged for; set only
+    /// when `qualityProfileResults` is not empty and the name could be read.
+    pub main_quality_profile_name: Option<String>,
     /// Per-indexer progress states.
     pub indexers: Vec<InteractiveReleaseSearchIndexerPayload>,
     /// UTC search start time.
@@ -1965,6 +2193,20 @@ pub struct InteractiveReleaseSearchPayload {
     pub failure_reason: Option<String>,
     /// Stable failure condition separate from the human-readable reason.
     pub failure_reason_code: Option<String>,
+}
+
+#[derive(SimpleObject, Clone)]
+/// An interactive title search's results judged for one added quality profile.
+pub struct InteractiveReleaseSearchProfileResultsPayload {
+    /// Key of the added quality profile these results were judged for. Each
+    /// result's `candidateToken` already grabs for it; pass the key to
+    /// `issueInteractiveReleaseCandidateToken` otherwise.
+    pub quality_profile_key: String,
+    /// The quality profile's name, or null when it could not be read.
+    pub quality_profile_name: Option<String>,
+    /// Scored, cross-indexer-deduped results for that profile, at most the
+    /// search's result limit.
+    pub results: Vec<IndexerSearchResultPayload>,
 }
 
 #[derive(SimpleObject, Clone)]

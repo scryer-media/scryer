@@ -8,7 +8,6 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { TitleCastStrip } from "@/components/views/title-cast-strip";
-import type { TitleCastStripVariant } from "@/components/views/title-cast-strip";
 import { useTranslate } from "@/lib/context/translate-context";
 import type { TitleCreditRecord } from "@/lib/types/titles";
 import {
@@ -21,7 +20,6 @@ import {
 
 type Props = {
   credits?: TitleCreditRecord[] | null;
-  variant?: TitleCastStripVariant;
 };
 
 /**
@@ -30,7 +28,7 @@ type Props = {
  * a German or Spanish dub appears here on its own once SMG's VA languages are
  * widened, with no change to this component.
  */
-export function TitleDubCastStrip({ credits, variant = "panel" }: Props) {
+export function TitleDubCastStrip({ credits }: Props) {
   const t = useTranslate();
   const languages = titleCastDubLanguages(credits);
   const [requestedLanguage, setRequestedLanguage] = React.useState<
@@ -75,7 +73,6 @@ export function TitleDubCastStrip({ credits, variant = "panel" }: Props) {
         selectedLanguage,
         titleCastOriginalCredits(credits),
       )}
-      variant={variant}
       titleKey="title.dubCast"
       headerAccessory={picker}
       keepPlaceholders

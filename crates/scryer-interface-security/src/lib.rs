@@ -47,6 +47,7 @@ fn to_oauth_jellyfin_link_gql_error(error: scryer_application::AppError) -> Erro
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::assert_matches;
 
     #[test]
     fn oauth_jellyfin_link_conflict_masks_both_sentence_and_reason() {
@@ -62,11 +63,11 @@ mod tests {
                 ));
             assert_eq!(error.message, "Jellyfin account could not be linked");
             let extensions = error.extensions.as_ref().expect("public error extensions");
-            assert!(
-                matches!(extensions.get("code"), Some(async_graphql::Value::String(code)) if code == "REQUEST_CONFLICT")
+            assert_matches!(
+                extensions.get("code"), Some(async_graphql::Value::String(code)) if code == "REQUEST_CONFLICT"
             );
-            assert!(
-                matches!(extensions.get("reason"), Some(async_graphql::Value::String(code)) if code == "EXTERNAL_ACCOUNT_LINK_FAILED")
+            assert_matches!(
+                extensions.get("reason"), Some(async_graphql::Value::String(code)) if code == "EXTERNAL_ACCOUNT_LINK_FAILED"
             );
             assert_eq!(extensions.get("detail"), None);
         }

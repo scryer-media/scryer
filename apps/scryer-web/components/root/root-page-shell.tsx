@@ -39,6 +39,7 @@ import { useSmgNotices } from "@/lib/hooks/use-smg-notices";
 import { useNavigationBadges } from "@/lib/hooks/use-navigation-badges";
 import { useAutoBackupNotice } from "@/lib/hooks/use-auto-backup-notice";
 import { useConfigStepUp } from "@/lib/hooks/use-config-step-up";
+import { useTranscodingAvailable } from "@/lib/hooks/use-transcoding-available";
 
 import { TranslateContext } from "@/lib/context/translate-context";
 import { GlobalStatusContext } from "@/lib/context/global-status-context";
@@ -342,7 +343,7 @@ function SmgScryerUpdateBanner({
     <div
       data-slot="root-shell-notice"
       role="status"
-      className="border-b border-[var(--scry-accent-dark)] bg-[image:var(--scry-accent-grad)] bg-[var(--scry-accent)] text-white shadow-[0_10px_30px_rgba(var(--scry-accent-rgb),0.35)]"
+      className="border-b border-[var(--scry-accent-dark)] bg-[image:var(--scry-accent-grad)] bg-[var(--scry-accent)] text-primary-foreground shadow-[0_10px_30px_rgba(var(--scry-accent-rgb),0.35)]"
     >
       <div className="mx-auto flex w-full max-w-[1480px] flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
         <span className="relative flex h-10 w-10 flex-none items-center justify-center">
@@ -358,7 +359,7 @@ function SmgScryerUpdateBanner({
           <div className="text-base font-bold leading-tight tracking-tight">
             {t("smgUpdate.title")}
           </div>
-          <div className="mt-0.5 text-sm font-medium text-white/90">
+          <div className="mt-0.5 text-sm font-medium text-primary-foreground/90">
             {t("smgUpdate.body", {
               current: currentVersion || t("label.unknown"),
               latest: latestVersion || t("label.unknown"),
@@ -370,7 +371,7 @@ function SmgScryerUpdateBanner({
             href={releaseUrl}
             target="_blank"
             rel="noreferrer"
-            className="flex-none rounded-[10px] border border-white/60 px-3.5 py-2 text-sm font-semibold text-white transition hover:bg-white/15"
+            className="flex-none rounded-[10px] border border-primary-foreground/60 px-3.5 py-2 text-sm font-semibold text-primary-foreground transition hover:bg-primary-foreground/15"
           >
             {t("smgUpdate.releaseNotes")}
           </a>
@@ -530,6 +531,7 @@ function MainContent({
       <ActivityContainer
         key={`activity-${activitySection}`}
         activitySection={activitySection}
+        canManageSystemSettings={canManageSystemSettings}
       />
     );
   }
@@ -1438,6 +1440,7 @@ function AuthenticatedHomePage({
   }, [refreshSmgNotices, updateNoticeMatchesRunningVersion]);
   const viewingBackupsSettings =
     view === "settings" && settingsSection === "backups";
+  const transcodingAvailable = useTranscodingAvailable();
   const globalSearchRouteCommands = useMemo(
     () =>
       buildRouteCommands({
@@ -1445,6 +1448,7 @@ function AuthenticatedHomePage({
         user: authenticatedUser,
         facets: facetVisibility.facets,
         personalListsRefused,
+        transcodingAvailable,
         activityImportCount: manualImportRequiredCount,
         onNavigate: navigateTo,
         onNavigatePath: (path: string) => navigate(path),
@@ -1457,6 +1461,7 @@ function AuthenticatedHomePage({
       navigateTo,
       personalListsRefused,
       t,
+      transcodingAvailable,
     ],
   );
 
@@ -1997,7 +2002,11 @@ function AuthenticatedHomePage({
                           >
                             <RootSidebar
                               topNav={topNav}
-                              view={view}
+                              view={
+                                routeResolution.kind === "not-found"
+                                  ? null
+                                  : view
+                              }
                               settingsSection={settingsSection}
                               contentSettingsSection={contentSettingsSection}
                               systemSection={systemSection}

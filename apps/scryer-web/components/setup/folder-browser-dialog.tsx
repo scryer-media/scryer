@@ -27,6 +27,7 @@ import { cn } from "@/lib/utils";
 import { selectorId } from "@/lib/utils/dom-ids";
 import { LoadingMark } from "@/components/common/loading-mark";
 import { useFolderBrowserHistory } from "@/lib/hooks/use-folder-browser-history";
+import { PANEL_INSET_CLASS } from "@/lib/utils/panel-styles";
 
 interface DirectoryEntry {
   name: string;
@@ -266,7 +267,7 @@ export function FolderBrowserDialog({
         </DialogHeader>
 
         <div className="min-w-0 max-w-full space-y-3 overflow-hidden p-4 sm:p-5">
-          <div className="min-w-0 max-w-full rounded-[12px] border border-[var(--scry-line2)] bg-[var(--scry-card2)] p-3">
+          <div className={`${PANEL_INSET_CLASS} min-w-0 max-w-full p-3`}>
             <div
               ref={breadcrumbRef}
               className="flex min-w-0 max-w-full items-center gap-1 overflow-x-auto pb-1 text-sm"
@@ -428,7 +429,9 @@ export function FolderBrowserDialog({
             ) : null}
           </div>
 
-          <div className="h-[22rem] min-w-0 max-w-full overflow-hidden rounded-[12px] border border-[var(--scry-line2)] bg-[var(--scry-card2)]">
+          <div
+            className={`${PANEL_INSET_CLASS} h-[22rem] min-w-0 max-w-full overflow-hidden`}
+          >
             {loading ? (
               <div className="flex h-full items-center justify-center">
                 <div className="flex items-center gap-3 rounded-[12px] border border-[var(--scry-border2)] bg-[var(--scry-inset)] px-4 py-3 text-sm text-[var(--scry-muted3)]">

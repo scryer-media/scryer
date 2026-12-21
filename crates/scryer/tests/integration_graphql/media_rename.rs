@@ -1,4 +1,5 @@
 use super::*;
+use std::assert_matches;
 
 #[tokio::test]
 async fn flatten_rename_records_the_planned_title_folder() {
@@ -2719,12 +2720,10 @@ async fn apply_media_rename_refuses_two_titles_planned_into_one_folder() {
         .apply_rename_for_facet(&actor, MediaFacet::Movie, &preview.fingerprint)
         .await
         .expect_err("a plan sharing one folder between titles is refused");
-    assert!(
-        matches!(
-            error,
-            scryer_application::AppError::Validation(_)
-                | scryer_application::AppError::ValidationRefused { .. }
-        ),
+    assert_matches!(
+        error,
+        scryer_application::AppError::Validation(_)
+            | scryer_application::AppError::ValidationRefused { .. },
         "unexpected error: {error}"
     );
 
@@ -2891,12 +2890,10 @@ async fn assert_move_beside_an_untouched_titles_record_is_refused(
         }
     };
     let error = applied.expect_err("a move into another title's folder is refused");
-    assert!(
-        matches!(
-            error,
-            scryer_application::AppError::Validation(_)
-                | scryer_application::AppError::ValidationRefused { .. }
-        ),
+    assert_matches!(
+        error,
+        scryer_application::AppError::Validation(_)
+            | scryer_application::AppError::ValidationRefused { .. },
         "unexpected error: {error}"
     );
 
@@ -4086,9 +4083,7 @@ async fn apply_media_rename_rolls_companions_back_with_their_primary_on_a_db_fai
     assert!(source_srt.is_file(), "the subtitle is back");
     assert!(source_nfo.is_file(), "the sidecar is back");
     let new_dir = media_root.path().join("Pellucid Quarry (2024)");
-    let leftovers = std::fs::read_dir(&new_dir)
-        .map(|entries| entries.count())
-        .unwrap_or(0);
+    let leftovers = std::fs::read_dir(&new_dir).map_or_default(|entries| entries.count());
     assert_eq!(leftovers, 0, "nothing was left at the new location");
     let stored = ctx
         .media_files

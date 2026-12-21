@@ -310,8 +310,8 @@ impl AppUseCase {
                     last_success_at: prior.and_then(|state| state.last_success_at),
                     last_error: None,
                     last_error_code: None,
-                    participant_count: prior.map_or(0, |state| state.participant_count),
-                    signal_count: prior.map_or(0, |state| state.signal_count),
+                    participant_count: prior.map_or_default(|state| state.participant_count),
+                    signal_count: prior.map_or_default(|state| state.signal_count),
                     updated_at: started_at,
                 })
                 .await;

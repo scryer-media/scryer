@@ -1,6 +1,6 @@
 //! Stable reasons for conditions raised at this infrastructure boundary.
 
-/// artwork worker count must be two or four
+/// artwork worker count must be between one and four
 pub const MEDIA_ARTWORK_WORKER_COUNT_INVALID: &str = "MEDIA_ARTWORK_WORKER_COUNT_INVALID";
 
 /// batch size must be greater than 0
@@ -9,8 +9,13 @@ pub const MEDIA_SCAN_BATCH_SIZE_INVALID: &str = "MEDIA_SCAN_BATCH_SIZE_INVALID";
 /// cached image is not a JPEG
 pub const MEDIA_CACHED_IMAGE_NOT_JPEG: &str = "MEDIA_CACHED_IMAGE_NOT_JPEG";
 
-/// cached JPEG encoder returned invalid AVIF
+/// cached JPEG encoder returned invalid AVIF. A released code that is no
+/// longer raised; it stays so clients that know it keep translating it.
+#[cfg_attr(not(test), allow(dead_code))]
 pub const MEDIA_CACHED_AVIF_INVALID: &str = "MEDIA_CACHED_AVIF_INVALID";
+
+/// cached JPEG encoder returned invalid WebP
+pub const MEDIA_CACHED_WEBP_INVALID: &str = "MEDIA_CACHED_WEBP_INVALID";
 
 /// cached JPEG exceeds source size limit
 pub const MEDIA_CACHED_JPEG_TOO_LARGE: &str = "MEDIA_CACHED_JPEG_TOO_LARGE";
@@ -56,6 +61,12 @@ pub const MEDIA_IMAGE_DIMENSIONS_EMPTY: &str = "MEDIA_IMAGE_DIMENSIONS_EMPTY";
 
 /// image declares more pixels than artwork may have
 pub const MEDIA_IMAGE_DIMENSIONS_TOO_LARGE: &str = "MEDIA_IMAGE_DIMENSIONS_TOO_LARGE";
+
+/// progressive JPEG samples another component more finely across than its first component
+pub const MEDIA_IMAGE_JPEG_SAMPLING_UNSUPPORTED: &str = "MEDIA_IMAGE_JPEG_SAMPLING_UNSUPPORTED";
+
+/// JPEG data ends before the last pixel
+pub const MEDIA_IMAGE_TRUNCATED: &str = "MEDIA_IMAGE_TRUNCATED";
 
 /// image proxy response bytes do not match its image content type
 pub const MEDIA_IMAGE_PROXY_CONTENT_TYPE_MISMATCH: &str = "MEDIA_IMAGE_PROXY_CONTENT_TYPE_MISMATCH";
@@ -277,6 +288,7 @@ pub const MEDIA_TITLE_IMAGE_HOST_UNAPPROVED: &str = "MEDIA_TITLE_IMAGE_HOST_UNAP
 /// A title tag with the normalized label already exists.
 pub const TAG_ALREADY_EXISTS: &str = "TAG_ALREADY_EXISTS";
 
+/// Every reason above, for the tests that keep them listed and distinct.
 #[cfg(test)]
 const ALL: &[&str] = &[
     TAG_ALREADY_EXISTS,
@@ -287,6 +299,7 @@ const ALL: &[&str] = &[
     MEDIA_SCAN_BATCH_SIZE_INVALID,
     MEDIA_CACHED_IMAGE_NOT_JPEG,
     MEDIA_CACHED_AVIF_INVALID,
+    MEDIA_CACHED_WEBP_INVALID,
     MEDIA_CACHED_JPEG_TOO_LARGE,
     MEDIA_TITLE_FACET_CHANGE_UNSUPPORTED,
     MEDIA_CLAIM_EXTENSION_NOT_FUTURE,
@@ -302,6 +315,8 @@ const ALL: &[&str] = &[
     MEDIA_IMAGE_FORMAT_DETECTION_FAILED,
     MEDIA_IMAGE_DIMENSIONS_EMPTY,
     MEDIA_IMAGE_DIMENSIONS_TOO_LARGE,
+    MEDIA_IMAGE_JPEG_SAMPLING_UNSUPPORTED,
+    MEDIA_IMAGE_TRUNCATED,
     MEDIA_IMAGE_PROXY_CONTENT_TYPE_MISMATCH,
     MEDIA_IMAGE_PROXY_RESPONSE_TOO_LARGE,
     MEDIA_CACHED_JPEG_DIMENSIONS_INVALID,
@@ -373,6 +388,15 @@ const ALL: &[&str] = &[
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn every_declared_reason_is_listed() {
+        let declared = include_str!("error_reasons.rs")
+            .lines()
+            .filter(|line| line.starts_with("pub const "))
+            .count();
+        assert_eq!(declared, super::ALL.len());
+    }
+
     #[test]
     fn reason_codes_are_distinct_and_stable_format() {
         let mut seen = std::collections::HashSet::new();

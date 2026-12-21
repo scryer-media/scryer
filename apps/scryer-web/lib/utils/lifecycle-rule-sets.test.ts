@@ -70,6 +70,7 @@ function declared(
     libraries: [],
     roots: [],
     notifications: [],
+    transcodeProfiles: [],
     ...overrides,
   };
 }
@@ -505,8 +506,40 @@ test("season and episode notify heads carry their notification text like the tit
       library: null,
       root: null,
       notification: "Episode removed",
+      transcodeProfile: null,
     }),
     [{ head: "NOTIFY_EPISODE", values: ["Episode removed"] }],
+  );
+});
+
+test("a transcode head shows the transcode profile it names", () => {
+  assert.deepEqual(
+    declaredActionEntries(
+      declared({
+        heads: ["TRANSCODE_KEEP", "TRANSCODE_SEASON_REPLACE"],
+        transcodeProfiles: ["Sample compact", "Sample archive"],
+      }),
+    ),
+    [
+      { head: "TRANSCODE_KEEP", values: ["Sample compact", "Sample archive"] },
+      {
+        head: "TRANSCODE_SEASON_REPLACE",
+        values: ["Sample compact", "Sample archive"],
+      },
+    ],
+  );
+  assert.deepEqual(
+    decidedActionEntries({
+      heads: ["TRANSCODE_EPISODE_REPLACE"],
+      qualityProfile: null,
+      addTags: [],
+      removeTags: [],
+      library: null,
+      root: null,
+      notification: null,
+      transcodeProfile: "Sample archive",
+    }),
+    [{ head: "TRANSCODE_EPISODE_REPLACE", values: ["Sample archive"] }],
   );
 });
 
@@ -525,6 +558,7 @@ test("a subject's decided actions keep the server's order and single values", ()
     library: "Archive",
     root: null,
     notification: "Moved to the archive",
+    transcodeProfile: null,
   });
 
   assert.deepEqual(entries, [
@@ -537,7 +571,7 @@ test("a subject's decided actions keep the server's order and single values", ()
   assert.deepEqual(decidedActionEntries(null), []);
 });
 
-test("every served action head has a translated label and only deletions are destructive", () => {
+test("every served action head has a translated label and only deletions and replacements are destructive", () => {
   for (const descriptor of DESCRIPTORS) {
     assert.equal(
       typeof (en as Record<string, string>)[descriptor.labelKey],
@@ -552,6 +586,9 @@ test("every served action head has a translated label and only deletions are des
         "DELETE_TITLE",
         "DELETE_SEASON_FILES",
         "DELETE_EPISODE_FILES",
+        "TRANSCODE_REPLACE",
+        "TRANSCODE_SEASON_REPLACE",
+        "TRANSCODE_EPISODE_REPLACE",
       ].includes(descriptor.id),
       descriptor.id,
     );

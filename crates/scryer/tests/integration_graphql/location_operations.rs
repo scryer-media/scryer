@@ -2389,6 +2389,7 @@ async fn graphql_conflict_resolution_requires_both_import_and_title_permissions(
         error_message: None,
         search_attempts: Vec::new(),
         size_bytes: None,
+        linked_target: None,
         created_at: now.clone(),
         updated_at: now,
     };

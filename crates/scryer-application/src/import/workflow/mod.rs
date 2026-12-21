@@ -1,4 +1,6 @@
+pub(crate) mod disc_import;
 pub(crate) mod film_link;
+pub(crate) mod job_run;
 mod sidecars;
 
 use crate::disk::{Disk, EntryKind, PathReading, Removal, Remove, reason};
@@ -94,6 +96,11 @@ fn should_persist_import_transfer_heartbeat(last_emit: Option<Instant>) -> bool 
 pub(crate) struct ImportDestinationOwnership {
     episode_ids: Vec<String>,
     series_movie_link_ids: Vec<String>,
+    /// The quality profile of the title the placed file is kept for. Every
+    /// import catalog write goes through
+    /// [`CoordinatedImportFileResult::insert_or_reuse_media_file`], which
+    /// files the row under this key.
+    profile_slot: scryer_domain::ProfileSlot,
 }
 
 impl ImportDestinationOwnership {
@@ -101,6 +108,7 @@ impl ImportDestinationOwnership {
         Self {
             episode_ids: Vec::new(),
             series_movie_link_ids: Vec::new(),
+            profile_slot: scryer_domain::ProfileSlot::main(),
         }
     }
 
@@ -108,6 +116,7 @@ impl ImportDestinationOwnership {
         Self {
             episode_ids: episode_ids.to_vec(),
             series_movie_link_ids: Vec::new(),
+            profile_slot: scryer_domain::ProfileSlot::main(),
         }
     }
 
@@ -118,6 +127,7 @@ impl ImportDestinationOwnership {
         Self {
             episode_ids: linked_episode_id.map(str::to_string).into_iter().collect(),
             series_movie_link_ids: vec![series_movie_link_id.to_string()],
+            profile_slot: scryer_domain::ProfileSlot::main(),
         }
     }
 
@@ -130,7 +140,14 @@ impl ImportDestinationOwnership {
         Self {
             episode_ids,
             series_movie_link_ids: existing_file.series_movie_link_ids.clone(),
+            profile_slot: existing_file.profile_slot.clone(),
         }
+    }
+
+    /// The same ownership for one quality profile of the title.
+    pub(crate) fn in_profile_slot(mut self, profile_slot: &scryer_domain::ProfileSlot) -> Self {
+        self.profile_slot = profile_slot.clone();
+        self
     }
 
     fn associations(&self) -> crate::MediaFileAssociations {
@@ -266,8 +283,8 @@ pub(crate) async fn import_file_with_record_progress(
     });
 
     let execution_context = crate::ImportFileExecutionContext::new(
-        completed.map_or("", |item| item.client_id.as_str()),
-        completed.map_or("", |item| item.client_type.as_str()),
+        completed.map_or_default(|item| item.client_id.as_str()),
+        completed.map_or_default(|item| item.client_type.as_str()),
     )
     .with_active_import_stream(active_stream.clone())
     .with_archive_workspace_source(crate::archive_extractor::is_archive_workspace_output(
@@ -293,7 +310,9 @@ pub(crate) async fn import_file_with_record_progress(
         )
         .await;
 
-    if matches!(&result, Err(AppError::Canceled(_))) {
+    // A stream cancelled before it left its queued point placed nothing, so
+    // the staged names beside its destination are not its own: leave them.
+    if matches!(&result, Err(AppError::Canceled(_))) && active_stream.started().await {
         for temporary_destination in cancelled_import_staging_paths(dest) {
             if let Err(error) = Disk::process()
                 .remove(&temporary_destination, Remove::File)
@@ -453,11 +472,12 @@ pub(crate) async fn settle_already_imported_source(
     source: &Path,
     library_path: &Path,
 ) -> AppResult<LibraryFileSameness> {
+    let depth = app.resolve_verification_depth().await;
     let sameness = app
         .services
         .workflow
         .file_importer
-        .library_file_sameness_without_set_aside(source, library_path)
+        .library_file_sameness_without_set_aside(source, library_path, depth)
         .await?;
     if sameness == LibraryFileSameness::Same {
         record_library_file_for_download(app, import_id, source, library_path).await?;
@@ -478,14 +498,16 @@ pub enum LibraryFileSameness {
 }
 
 /// Whether the library file at `library_path` is the download's file
-/// `source` itself, as [`settle_already_imported_source`] asks. The caller
-/// keeps any other work on `source` in this process from running meanwhile:
-/// the set-aside test moves the source for a moment.
+/// `source` itself, as [`settle_already_imported_source`] asks, content
+/// checked at `depth`, the operator's setting. The caller keeps any other
+/// work on `source` in this process from running meanwhile: the set-aside
+/// test moves the source for a moment.
 pub fn library_file_is_import_source_blocking(
     source: &Path,
     library_path: &Path,
+    depth: crate::VerificationDepth,
 ) -> AppResult<bool> {
-    library_file_sameness_blocking(source, library_path, true)
+    library_file_sameness_blocking(source, library_path, depth, true)
         .map(|sameness| sameness == LibraryFileSameness::Same)
 }
 
@@ -498,16 +520,27 @@ pub fn library_file_is_import_source_blocking(
 pub fn library_file_sameness_without_set_aside_blocking(
     source: &Path,
     library_path: &Path,
+    depth: crate::VerificationDepth,
 ) -> AppResult<LibraryFileSameness> {
-    library_file_sameness_blocking(source, library_path, false)
+    library_file_sameness_blocking(source, library_path, depth, false)
 }
 
+/// The two files told apart in the order of evidence: numbers that say one
+/// file with no other name are one entry; otherwise their content at
+/// `depth`, where content that differs proves two files with no rename;
+/// only a pair whose content matches goes on to the set-aside test.
+///
+/// Probes: one read of each file; where the numbers do not say, one open and
+/// two handle stats of each, read whole at full depth and sampled otherwise;
+/// for a matched pair, the set-aside test's two renames, one read and one
+/// listing.
 fn library_file_sameness_blocking(
     source: &Path,
     library_path: &Path,
+    depth: crate::VerificationDepth,
     set_aside: bool,
 ) -> AppResult<LibraryFileSameness> {
-    use crate::disk::{AsideRemoval, PutBackAside, Sameness};
+    use crate::disk::{AsideRemoval, Pair, PutBackAside, Sameness};
     use LibraryFileSameness::{Apart, Same, Unsettled};
     let unknown = |why: &str| AppError::RepositoryFailed {
         message: format!(
@@ -575,13 +608,22 @@ fn library_file_sameness_blocking(
     if !kept.has_other_names() && source_mark.same_file(&kept) == Sameness::Same {
         return Ok(Same);
     }
-    if !disk.adoption_needs_set_aside(source, &source_mark, library_path, &kept) {
-        return Ok(Apart);
+    let depth = crate::location::verify::disk_depth(depth);
+    match disk.tell_pair_blocking(source, &source_mark, library_path, &kept, depth) {
+        Pair::Differs => return Ok(Apart),
+        Pair::Unsettled(why) => return Err(unknown(&why)),
+        Pair::OneFile | Pair::Matched => {}
     }
     if !set_aside {
         return Ok(Unsettled);
     }
-    match disk.tell_apart_by_set_aside_blocking(source, &source_mark, library_path, &kept) {
+    match disk.tell_apart_by_set_aside_checked_blocking(
+        source,
+        &source_mark,
+        library_path,
+        &kept,
+        depth,
+    ) {
         AsideRemoval::Apart => Ok(Apart),
         AsideRemoval::SameEntry => Ok(Same),
         AsideRemoval::PutBackFailed { at, .. } | AsideRemoval::SetAsideMoved { at, .. } => {
@@ -685,7 +727,8 @@ impl CoordinatedImportFileResult {
             self.result.destination_disposition,
             scryer_domain::ImportDestinationDisposition::Created
         );
-        let (input, hashes) = self.with_landed_facts(input);
+        let (mut input, hashes) = self.with_landed_facts(input);
+        input.profile_slot = self.ownership.profile_slot.clone();
         let claimed = app
             .services
             .library

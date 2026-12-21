@@ -613,7 +613,8 @@ const REVISION_KEY_CHUNK: usize = 400;
 
 const INSERT_RULE_SET_SQL: &str = "INSERT INTO lifecycle_rule_sets
         (id, name, description, state, edited_since_enabled, destructive_confirmed_revision,
-         system_owned, current_revision_number, schedule_json, max_titles_per_run, created_at, updated_at)
+         system_owned, current_revision_number, schedule_json, max_titles_per_run,
+         created_at, updated_at)
      VALUES ({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})";
 
 const INSERT_REVISION_SQL: &str = "INSERT INTO lifecycle_rule_revisions

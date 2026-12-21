@@ -50,6 +50,8 @@ import type {
   LibraryRootRecord,
   MovieAvailabilityRecord,
 } from "@/lib/types/titles";
+import { TABLE_FRAME_CLASS } from "@/lib/utils/panel-styles";
+import { cn } from "@/lib/utils";
 
 const INHERIT_VALUE = "__inherit__";
 
@@ -91,6 +93,8 @@ export type InlineTitleSettingsTitle = {
 type Props = {
   title: InlineTitleSettingsTitle;
   qualityProfiles: { id: string; name: string }[];
+  /** The profile the title uses when it has none of its own, when known. */
+  inheritedQualityProfileId?: string | null;
   defaultRootFolder: string;
   rootFolders: LibraryRootRecord[];
   onUpdateTitleOptions: (options: TitleOptionUpdates) => Promise<void>;
@@ -110,6 +114,10 @@ type Props = {
    */
   rootFolderReadOnly?: boolean;
   onOpenMove?: () => void;
+  /** Rows shown above the title's options, such as its artwork. */
+  leadingRows?: React.ReactNode;
+  /** Rows shown right under the main quality profile, for added ones. */
+  qualityProfileRows?: React.ReactNode;
   footer?: React.ReactNode;
 };
 
@@ -119,17 +127,32 @@ type SettingsRowProps = {
   help?: string;
   effective: React.ReactNode;
   children: React.ReactNode;
+  id?: string;
+  className?: string;
+  rowRef?: React.Ref<HTMLTableRowElement>;
+  /** `data-*` attributes for the row, such as the ones tests find it by. */
+  rowAttributes?: Record<`data-${string}`, string>;
 };
 
-function SettingsRow({
+/** One row of the title settings table: what it is, what applies, the control. */
+export function SettingsRow({
   icon: Icon,
   label,
   help,
   effective,
   children,
+  id,
+  className,
+  rowRef,
+  rowAttributes,
 }: SettingsRowProps) {
   return (
-    <tr className="border-b border-border/70 last:border-b-0">
+    <tr
+      {...rowAttributes}
+      ref={rowRef}
+      id={id}
+      className={cn("border-b border-border/70 last:border-b-0", className)}
+    >
       <th
         scope="row"
         className="w-[24%] px-4 py-3 text-left align-middle sm:px-5"
@@ -173,6 +196,7 @@ function MoveTitleButton({ id, onOpen }: { id: string; onOpen: () => void }) {
 export function TitleOptionsSettingsGrid({
   title,
   qualityProfiles,
+  inheritedQualityProfileId,
   defaultRootFolder,
   rootFolders,
   onUpdateTitleOptions,
@@ -181,6 +205,8 @@ export function TitleOptionsSettingsGrid({
   currentLibraryName,
   rootFolderReadOnly = false,
   onOpenMove,
+  leadingRows,
+  qualityProfileRows,
   footer,
 }: Props) {
   const t = useTranslate();
@@ -399,8 +425,16 @@ export function TitleOptionsSettingsGrid({
   const currentRootFolderLabel = currentRoot?.isDefault
     ? t("title.defaultRootFolder", { path: currentRootPath })
     : currentRootPath;
+  const inheritedQualityProfileName = inheritedQualityProfileId
+    ? qualityProfiles.find(
+        (profile) => profile.id === inheritedQualityProfileId,
+      )?.name
+    : undefined;
   const effectiveQualityProfile =
-    qualityProfiles.find((profile) => profile.id === currentProfileId)?.name ??
+    (currentProfileId === INHERIT_VALUE
+      ? inheritedQualityProfileName
+      : qualityProfiles.find((profile) => profile.id === currentProfileId)
+          ?.name) ??
     title.qualityTier ??
     "—";
   const effectiveAudioLanguages =
@@ -435,14 +469,15 @@ export function TitleOptionsSettingsGrid({
       : t("settings.recapPolicyDownloadAll");
 
   return (
-    <div className="overflow-x-auto rounded-xl border border-border bg-card">
-      <table className="w-full min-w-[760px] table-fixed border-collapse align-middle">
+    <div className={`overflow-x-auto ${TABLE_FRAME_CLASS}`}>
+      <table className="w-full min-w-[560px] table-fixed border-collapse align-middle">
         <colgroup>
           <col className="w-[24%]" />
           <col className="w-[38%]" />
           <col className="w-[38%]" />
         </colgroup>
         <tbody>
+          {leadingRows}
           {title.facet === "MOVIE" ? (
             <SettingsRow
               icon={Popcorn}
@@ -467,7 +502,7 @@ export function TitleOptionsSettingsGrid({
               >
                 <SelectTrigger
                   id={`${idPrefix}-minimum-availability`}
-                  className="ml-auto h-9 w-[70%]"
+                  className="ml-auto h-9 w-full max-w-72"
                 >
                   <SelectValue />
                 </SelectTrigger>
@@ -501,13 +536,17 @@ export function TitleOptionsSettingsGrid({
             >
               <SelectTrigger
                 id={`${idPrefix}-quality-profile`}
-                className="ml-auto h-9 w-[70%]"
+                className="ml-auto h-9 w-full max-w-72"
               >
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value={INHERIT_VALUE}>
-                  {t("title.inheritDefault")}
+                  {inheritedQualityProfileName
+                    ? t("title.inheritQualityProfile", {
+                        name: inheritedQualityProfileName,
+                      })
+                    : t("title.inheritDefault")}
                 </SelectItem>
                 {qualityProfiles.map((profile) => (
                   <SelectItem key={profile.id} value={profile.id}>
@@ -517,6 +556,7 @@ export function TitleOptionsSettingsGrid({
               </SelectContent>
             </Select>
           </SettingsRow>
+          {qualityProfileRows}
 
           {rootFolderReadOnly ? (
             <SettingsRow
@@ -570,7 +610,7 @@ export function TitleOptionsSettingsGrid({
               >
                 <SelectTrigger
                   id={`${idPrefix}-root-folder`}
-                  className="ml-auto h-9 w-[70%] font-[family-name:var(--font-code)] text-sm"
+                  className="ml-auto h-9 w-full max-w-72 font-[family-name:var(--font-code)] text-sm"
                 >
                   <SelectValue />
                 </SelectTrigger>
@@ -613,7 +653,7 @@ export function TitleOptionsSettingsGrid({
               >
                 <SelectTrigger
                   id={`${idPrefix}-season-folder`}
-                  className="ml-auto h-9 w-[70%]"
+                  className="ml-auto h-9 w-full max-w-72"
                 >
                   <SelectValue />
                 </SelectTrigger>
@@ -647,7 +687,7 @@ export function TitleOptionsSettingsGrid({
                 compact
                 disabled={audioSaving}
                 className="!flex w-full justify-end"
-                buttonClassName="w-[70%]"
+                buttonClassName="w-full max-w-72"
               />
             </div>
           </SettingsRow>
@@ -662,7 +702,7 @@ export function TitleOptionsSettingsGrid({
                 : effectivePreferredAudioLanguages
             }
           >
-            <div className="space-y-2">
+            <div className="ml-auto w-full max-w-72 space-y-1">
               <PreferredAudioLanguageList
                 value={preferredAudioLanguages}
                 onChange={(codes) =>
@@ -671,17 +711,25 @@ export function TitleOptionsSettingsGrid({
                 disabled={saving}
                 triggerId={selectorId(idPrefix, "preferred-audio-languages")}
               />
-              <Button
-                id={selectorId(idPrefix, "preferred-audio-languages-inherit")}
-                variant="ghost"
-                size="sm"
-                disabled={saving || inheritsPreferredAudioLanguages}
-                onClick={() =>
-                  void saveTitleOptions({ preferredAudioLanguages: null })
-                }
-              >
-                {t("title.inheritDefault")}
-              </Button>
+              {/* Offered only while the title overrides the default. */}
+              {inheritsPreferredAudioLanguages ? null : (
+                <div className="flex justify-end">
+                  <Button
+                    id={selectorId(
+                      idPrefix,
+                      "preferred-audio-languages-inherit",
+                    )}
+                    variant="ghost"
+                    size="sm"
+                    disabled={saving}
+                    onClick={() =>
+                      void saveTitleOptions({ preferredAudioLanguages: null })
+                    }
+                  >
+                    {t("title.inheritDefault")}
+                  </Button>
+                </div>
+              )}
             </div>
           </SettingsRow>
 
@@ -695,7 +743,7 @@ export function TitleOptionsSettingsGrid({
                 : formatSearchLanguageLabels(searchLanguages)
             }
           >
-            <div className="space-y-2">
+            <div className="ml-auto w-full max-w-72 space-y-1">
               <SearchLanguagePicker
                 value={searchLanguages}
                 onChange={(codes) =>
@@ -703,14 +751,20 @@ export function TitleOptionsSettingsGrid({
                 }
                 disabled={saving}
               />
-              <Button
-                variant="ghost"
-                size="sm"
-                disabled={saving || inheritsSearchLanguages}
-                onClick={() => void saveTitleOptions({ searchLanguages: null })}
-              >
-                {t("title.inheritDefault")}
-              </Button>
+              {inheritsSearchLanguages ? null : (
+                <div className="flex justify-end">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    disabled={saving}
+                    onClick={() =>
+                      void saveTitleOptions({ searchLanguages: null })
+                    }
+                  >
+                    {t("title.inheritDefault")}
+                  </Button>
+                </div>
+              )}
             </div>
           </SettingsRow>
           <SettingsRow
@@ -721,6 +775,7 @@ export function TitleOptionsSettingsGrid({
             <Input
               key={searchAliases.join("\n")}
               defaultValue={searchAliases.join("; ")}
+              className="ml-auto block h-9 w-full max-w-72"
               disabled={saving}
               aria-label={t("settings.searchAliases")}
               placeholder={t("settings.searchAliasesHelp")}
@@ -752,7 +807,7 @@ export function TitleOptionsSettingsGrid({
             >
               <SelectTrigger
                 id={`${idPrefix}-metadata-language`}
-                className="ml-auto h-9 w-[70%]"
+                className="ml-auto h-9 w-full max-w-72"
               >
                 <SelectValue />
               </SelectTrigger>
@@ -791,7 +846,7 @@ export function TitleOptionsSettingsGrid({
               >
                 <SelectTrigger
                   id={`${idPrefix}-release-numbering`}
-                  className="ml-auto h-9 w-[70%]"
+                  className="ml-auto h-9 w-full max-w-72"
                 >
                   <SelectValue />
                 </SelectTrigger>
@@ -839,7 +894,7 @@ export function TitleOptionsSettingsGrid({
               >
                 <SelectTrigger
                   id={`${idPrefix}-library-numbering`}
-                  className="ml-auto h-9 w-[70%]"
+                  className="ml-auto h-9 w-full max-w-72"
                 >
                   <SelectValue />
                 </SelectTrigger>
@@ -877,7 +932,7 @@ export function TitleOptionsSettingsGrid({
                 >
                   <SelectTrigger
                     id={`${idPrefix}-filler-policy`}
-                    className="ml-auto h-9 w-[70%]"
+                    className="ml-auto h-9 w-full max-w-72"
                   >
                     <SelectValue />
                   </SelectTrigger>
@@ -911,7 +966,7 @@ export function TitleOptionsSettingsGrid({
                 >
                   <SelectTrigger
                     id={`${idPrefix}-recap-policy`}
-                    className="ml-auto h-9 w-[70%]"
+                    className="ml-auto h-9 w-full max-w-72"
                   >
                     <SelectValue />
                   </SelectTrigger>

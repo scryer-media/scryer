@@ -43,6 +43,8 @@ const scheduleTextKeys: Record<string, string> = {
     "jobs.builtinText.Scheduler_paced_per_indexer_15_minute_target",
   "Based on subtitle settings interval":
     "jobs.builtinText.Based_on_subtitle_settings_interval",
+  "Based on overlay sync settings, 03:00–09:00 host local time":
+    "jobs.builtinText.Based_on_overlay_sync_settings_03_00_09_00_host_local_time",
 };
 
 /** Artwork encoding's description carries its current wait state. */

@@ -115,7 +115,7 @@ fn iron_vale_post_hydration_title_scan_subprocess_probe_child() {
         .expect("build tokio runtime for stack probe");
 
     runtime.block_on(async {
-        tokio::time::timeout(Duration::from_secs(60), run_iron_vale_stack_probe())
+        tokio::time::timeout(Duration::from_mins(1), run_iron_vale_stack_probe())
             .await
             .expect("stack probe should finish within timeout");
     });

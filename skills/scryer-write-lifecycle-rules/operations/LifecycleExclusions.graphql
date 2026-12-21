@@ -1,0 +1,12 @@
+# Exclusions that stop a rule acting: its own and every global one. Read-only.
+# Variables: {"ruleSetId": "<id>"}
+query LifecycleExclusions($ruleSetId: ID) {
+  lifecycleExclusions(ruleSetId: $ruleSetId) {
+    id
+    ruleSetId
+    titleName
+    subjectKind
+    subjectLabel
+    reason
+  }
+}
