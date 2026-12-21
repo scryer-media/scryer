@@ -34,7 +34,7 @@ use tokio_util::sync::CancellationToken;
 use tracing::{info, warn};
 
 use crate::AppUseCase;
-use crate::transcoding::local_ffmpeg::{LOCAL_EXECUTOR_ID, available_on};
+use crate::transcoding::local_ffmpeg::LOCAL_EXECUTOR_ID;
 use crate::transcoding::started_workers::{
     RunOnce, STOP_GRACE, StartedKeyPolicy, StartedWorkerExit, StartedWorkerRunner,
     StartedWorkerSeat,
@@ -406,14 +406,10 @@ fn launch_key(wanted: &LocalWorkerWanted) -> String {
 }
 
 impl AppUseCase {
-    /// What the local worker would be started with now: on a host that is
-    /// not small, switched on, with a managed ffmpeg installed, a scratch
+    /// What the local worker would be started with now: switched on, with a managed ffmpeg installed, a scratch
     /// folder and an executable to start. `None` when it is not wanted.
     pub(crate) async fn local_worker_wanted(&self) -> crate::AppResult<Option<LocalWorkerWanted>> {
         let queue = self.transcode_queue();
-        if available_on(queue.local.host_tier()).is_err() {
-            return Ok(None);
-        }
         let (Some(executable), Some(ffmpeg), Some(scratch)) = (
             self.services.config.transcode_worker_executable.clone(),
             self.managed_ffmpeg(),
