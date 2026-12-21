@@ -1309,18 +1309,10 @@ fn selected_headers(response: &reqwest::Response) -> Option<serde_json::Value> {
     }
     (!map.is_empty()).then_some(serde_json::Value::Object(map))
 }
-async fn read_body(mut response: reqwest::Response, max: usize) -> Result<Vec<u8>, ()> {
-    if response.content_length().is_some_and(|n| n > max as u64) {
-        return Err(());
-    }
-    let mut out = Vec::new();
-    while let Some(chunk) = response.chunk().await.map_err(|_| ())? {
-        if out.len().checked_add(chunk.len()).ok_or(())? > max {
-            return Err(());
-        }
-        out.extend_from_slice(&chunk);
-    }
-    Ok(out)
+async fn read_body(response: reqwest::Response, max: usize) -> Result<Vec<u8>, ()> {
+    scryer_outbound_http::read_body_bounded(response, max)
+        .await
+        .map_err(|_| ())
 }
 fn artifact_domain_matches(base: &str, raw: &str) -> bool {
     let Ok(url) = url::Url::parse(raw) else {
