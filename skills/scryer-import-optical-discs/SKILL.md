@@ -114,7 +114,11 @@ turns on the fallback to it, or asks about it.
    `background`. `OpticalPreviews.graphql` shows when each is `READY`.
    Pictures and clips are for the operator's eyes: point them to the
    import in the web UI, where the disc dialog shows them. Previews are a
-   selection aid only; they change nothing.
+   selection aid only; they change nothing. For a series, the dialog also
+   links episodes from the menu: the operator picks an episode, then
+   clicks through the menu to the button that plays it, and the dialog
+   moves on to the next unlinked episode. A play-all button links nothing.
+   The links are confirmed with the dialog's Confirm, the same as step 8.
 
 8. **Choose and confirm.** Agree on the titles in plain terms, then
    `ConfirmOpticalImport.graphql`:

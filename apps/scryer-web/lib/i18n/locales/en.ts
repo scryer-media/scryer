@@ -16847,7 +16847,7 @@ const en: LocaleDictionary = {
   "optical.read.hashesUnverified":
     "This disc's checksums could not be checked on this read, so its files were read without that check.",
   "optical.mapping.intro":
-    "Give each disc title you want to import its episodes. Click a button in the disc menu to see which title it plays. Titles without an episode are not imported.",
+    "Give each disc title you want to import its episodes. Titles without an episode are not imported.",
   "optical.mapping.season": "Season",
   "optical.mapping.allSeasons": "All seasons",
   "optical.import.cancelDescription":
@@ -16859,6 +16859,26 @@ const en: LocaleDictionary = {
     "These episodes are confirmed for the disc's titles.",
   "optical.mapping.change": "Change",
   "optical.mapping.notImported": "Not imported",
+  "optical.assign.episode": "Episode to link",
+  "optical.assign.choose": "Choose an episode",
+  "optical.assign.allLinked": "Every episode is linked",
+  "optical.assign.instructions":
+    "Choose an episode, then click through the menu to the button that plays it. Each click links it and moves on to the next unlinked episode.",
+  "optical.assign.onTitle": "· on {{title}}",
+  "optical.assign.unlink": "Unlink",
+  "optical.assign.undo": "Undo",
+  "optical.assign.linked": "{{episode}} is linked to {{title}}.",
+  "optical.assign.added":
+    "{{title}} now holds {{others}} and {{episode}} together, as one file.",
+  "optical.assign.moved": "{{episode}} moved from {{from}} to {{title}}.",
+  "optical.assign.already": "{{title}} already holds {{episode}}.",
+  "optical.assign.otherSeason":
+    "{{title}} holds episodes of another season, and one title is one file in one season folder. Nothing was linked.",
+  "optical.assign.playAllHint":
+    "Nothing was linked; click the button for the episode itself.",
+  "optical.assign.unlinked": "{{episode}} is no longer linked.",
+  "optical.assign.undone": "Undone: {{episode}} is back where it was.",
+  "optical.assign.buttonHolds": "{{action}}; holds {{episodes}}",
 };
 
 export default en;

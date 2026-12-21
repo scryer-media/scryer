@@ -17098,7 +17098,8 @@ const nb: LocaleDictionary = {
   "optical.mapping.episodes": "Episoder",
   "optical.mapping.overlap": "Episoden er også på en annen tittel",
   "optical.mapping.partOf": "Element {{number}} av {{title}}",
-  "optical.mapping.playsParts": "Spiller av sine {{count}} elementer etter hverandre",
+  "optical.mapping.playsParts":
+    "Spiller av sine {{count}} elementer etter hverandre",
   "optical.mapping.menuButton": "Menyknapp for {{title}}",
   "optical.mapping.chooseEpisodes": "Episoder for {{title}}",
   "optical.mapping.chooseEpisodesPlaceholder": "Velg episoder",
@@ -17186,7 +17187,7 @@ const nb: LocaleDictionary = {
   "optical.read.hashesUnverified":
     "Platens kontrollsummer kunne ikke kontrolleres ved denne lesingen, så filene ble lest uten den kontrollen.",
   "optical.mapping.intro":
-    "Gi hver platetittel du vil importere, episodene sine. Klikk på en knapp i platemenyen for å se hvilken tittel den spiller av. Titler uten episode importeres ikke.",
+    "Gi hver platetittel du vil importere, episodene sine. Titler uten episode importeres ikke.",
   "optical.mapping.season": "Sesong",
   "optical.mapping.allSeasons": "Alle sesonger",
   "optical.import.cancelDescription":
@@ -17198,6 +17199,26 @@ const nb: LocaleDictionary = {
     "Disse episodene er bekreftet for platens titler.",
   "optical.mapping.change": "Endre",
   "optical.mapping.notImported": "Importeres ikke",
+  "optical.assign.episode": "Episode som skal kobles",
+  "optical.assign.choose": "Velg en episode",
+  "optical.assign.allLinked": "Alle episodene er koblet",
+  "optical.assign.instructions":
+    "Velg en episode, og klikk deg gjennom menyen til knappen som spiller den av. Hvert klikk kobler den og går videre til neste episode som ikke er koblet.",
+  "optical.assign.onTitle": "· på {{title}}",
+  "optical.assign.unlink": "Fjern kobling",
+  "optical.assign.undo": "Angre",
+  "optical.assign.linked": "{{episode}} er koblet til {{title}}.",
+  "optical.assign.added":
+    "{{title}} inneholder nå {{others}} og {{episode}} sammen, som én fil.",
+  "optical.assign.moved": "{{episode}} ble flyttet fra {{from}} til {{title}}.",
+  "optical.assign.already": "{{title}} inneholder allerede {{episode}}.",
+  "optical.assign.otherSeason":
+    "{{title}} inneholder episoder fra en annen sesong, og én tittel er én fil i én sesongmappe. Ingenting ble koblet.",
+  "optical.assign.playAllHint":
+    "Ingenting ble koblet; klikk på knappen for selve episoden.",
+  "optical.assign.unlinked": "{{episode}} er ikke lenger koblet.",
+  "optical.assign.undone": "Angret: {{episode}} er tilbake der den var.",
+  "optical.assign.buttonHolds": "{{action}}; inneholder {{episodes}}",
 };
 
 export default nb;

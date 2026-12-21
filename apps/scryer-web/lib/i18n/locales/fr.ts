@@ -17537,7 +17537,7 @@ const fr: LocaleDictionary = {
   "optical.read.hashesUnverified":
     "Les sommes de contrôle du disque n'ont pas pu être vérifiées lors de cette lecture ; ses fichiers ont donc été lus sans cette vérification.",
   "optical.mapping.intro":
-    "Attribuez à chaque titre du disque à importer ses épisodes. Cliquez sur un bouton du menu du disque pour voir quel titre il lit. Les titres sans épisode ne sont pas importés.",
+    "Attribuez à chaque titre du disque à importer ses épisodes. Les titres sans épisode ne sont pas importés.",
   "optical.mapping.season": "Saison",
   "optical.mapping.allSeasons": "Toutes les saisons",
   "optical.import.cancelDescription":
@@ -17549,6 +17549,27 @@ const fr: LocaleDictionary = {
     "Ces épisodes sont confirmés pour les titres du disque.",
   "optical.mapping.change": "Modifier",
   "optical.mapping.notImported": "Non importé",
+  "optical.assign.episode": "Épisode à lier",
+  "optical.assign.choose": "Choisir un épisode",
+  "optical.assign.allLinked": "Tous les épisodes sont liés",
+  "optical.assign.instructions":
+    "Choisissez un épisode, puis parcourez le menu jusqu'au bouton qui le lit. Chaque clic le lie et passe à l'épisode suivant non lié.",
+  "optical.assign.onTitle": "· sur {{title}}",
+  "optical.assign.unlink": "Délier",
+  "optical.assign.undo": "Annuler",
+  "optical.assign.linked": "{{episode}} est lié à {{title}}.",
+  "optical.assign.added":
+    "{{title}} contient maintenant {{others}} et {{episode}} ensemble, en un seul fichier.",
+  "optical.assign.moved":
+    "{{episode}} a été déplacé de {{from}} vers {{title}}.",
+  "optical.assign.already": "{{title}} contient déjà {{episode}}.",
+  "optical.assign.otherSeason":
+    "{{title}} contient des épisodes d'une autre saison, et un titre est un fichier dans un dossier de saison. Rien n'a été lié.",
+  "optical.assign.playAllHint":
+    "Rien n'a été lié ; cliquez sur le bouton de l'épisode lui-même.",
+  "optical.assign.unlinked": "{{episode}} n'est plus lié.",
+  "optical.assign.undone": "Annulé : {{episode}} est revenu à sa place.",
+  "optical.assign.buttonHolds": "{{action}} ; contient {{episodes}}",
 };
 
 export default fr;

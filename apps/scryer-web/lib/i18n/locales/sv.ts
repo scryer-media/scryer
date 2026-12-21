@@ -17118,7 +17118,8 @@ const sv: LocaleDictionary = {
   "optical.mapping.episodes": "Avsnitt",
   "optical.mapping.overlap": "Avsnittet finns även på en annan titel",
   "optical.mapping.partOf": "Objekt {{number}} av {{title}}",
-  "optical.mapping.playsParts": "Spelar upp sina {{count}} objekt i tur och ordning",
+  "optical.mapping.playsParts":
+    "Spelar upp sina {{count}} objekt i tur och ordning",
   "optical.mapping.menuButton": "Menyknapp för {{title}}",
   "optical.mapping.chooseEpisodes": "Avsnitt för {{title}}",
   "optical.mapping.chooseEpisodesPlaceholder": "Välj avsnitt",
@@ -17206,7 +17207,7 @@ const sv: LocaleDictionary = {
   "optical.read.hashesUnverified":
     "Skivans kontrollsummor kunde inte kontrolleras vid den här läsningen, så filerna lästes utan den kontrollen.",
   "optical.mapping.intro":
-    "Ge varje skivtitel du vill importera dess avsnitt. Klicka på en knapp i skivmenyn för att se vilken titel den spelar. Titlar utan avsnitt importeras inte.",
+    "Ge varje skivtitel du vill importera dess avsnitt. Titlar utan avsnitt importeras inte.",
   "optical.mapping.season": "Säsong",
   "optical.mapping.allSeasons": "Alla säsonger",
   "optical.import.cancelDescription":
@@ -17218,6 +17219,26 @@ const sv: LocaleDictionary = {
     "Dessa avsnitt är bekräftade för skivans titlar.",
   "optical.mapping.change": "Ändra",
   "optical.mapping.notImported": "Importeras inte",
+  "optical.assign.episode": "Avsnitt att länka",
+  "optical.assign.choose": "Välj ett avsnitt",
+  "optical.assign.allLinked": "Alla avsnitt är länkade",
+  "optical.assign.instructions":
+    "Välj ett avsnitt och klicka dig sedan genom menyn till knappen som spelar det. Varje klick länkar det och går vidare till nästa olänkade avsnitt.",
+  "optical.assign.onTitle": "· på {{title}}",
+  "optical.assign.unlink": "Ta bort länk",
+  "optical.assign.undo": "Ångra",
+  "optical.assign.linked": "{{episode}} är länkat till {{title}}.",
+  "optical.assign.added":
+    "{{title}} innehåller nu {{others}} och {{episode}} tillsammans, som en fil.",
+  "optical.assign.moved": "{{episode}} flyttades från {{from}} till {{title}}.",
+  "optical.assign.already": "{{title}} innehåller redan {{episode}}.",
+  "optical.assign.otherSeason":
+    "{{title}} innehåller avsnitt från en annan säsong, och en titel är en fil i en säsongsmapp. Inget länkades.",
+  "optical.assign.playAllHint":
+    "Inget länkades; klicka på knappen för själva avsnittet.",
+  "optical.assign.unlinked": "{{episode}} är inte längre länkat.",
+  "optical.assign.undone": "Ångrat: {{episode}} är tillbaka där det var.",
+  "optical.assign.buttonHolds": "{{action}}; innehåller {{episodes}}",
 };
 
 export default sv;

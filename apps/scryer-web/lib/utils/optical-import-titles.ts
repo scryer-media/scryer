@@ -4,7 +4,10 @@ import type {
   OpticalImportTitleProgress,
   OpticalImportTitleState,
 } from "../graphql/optical.ts";
-import { OPTICAL_REFUSAL_KEYS } from "./optical-error-message.ts";
+import {
+  OPTICAL_REFUSAL_KEYS,
+  isOpticalRefusalReason,
+} from "./optical-error-message.ts";
 
 /**
  * How long to wait between reads of the copying titles' progress. The
@@ -96,7 +99,7 @@ export function opticalTitleReasonKey(
   code: string,
   importHoldKey: (code: string) => string | null,
 ): string | null {
-  if (Object.hasOwn(OPTICAL_REFUSAL_KEYS, code)) {
+  if (isOpticalRefusalReason(code)) {
     return OPTICAL_REFUSAL_KEYS[code];
   }
   return importHoldKey(code);

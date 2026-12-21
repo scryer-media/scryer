@@ -60,6 +60,7 @@ import {
 import {
   type EpisodeTargetEpisode,
   episodeTargetLabel,
+  episodeTargetTag,
   groupEpisodesBySeason,
   seasonGroupNumber,
 } from "@/lib/utils/episode-target";
@@ -683,6 +684,7 @@ export function OpticalImportDialog({
             group.map((episode) => ({
               id: episode.id,
               label: episodeTargetLabel(episode, t),
+              tag: episodeTargetTag(episode),
               season: t("episodeAssign.seasonGroup", {
                 season: seasonGroupNumber(season),
               }),

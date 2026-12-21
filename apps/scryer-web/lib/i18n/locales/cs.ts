@@ -16954,7 +16954,7 @@ const cs: LocaleDictionary = {
   "optical.read.hashesUnverified":
     "Kontrolní součty disku nebylo možné při tomto čtení ověřit, proto byly jeho soubory přečteny bez této kontroly.",
   "optical.mapping.intro":
-    "Každému titulu disku, který chcete importovat, přiřaďte jeho epizody. Kliknutím na tlačítko v nabídce disku zjistíte, který titul přehrává. Tituly bez epizody se neimportují.",
+    "Každému titulu disku, který chcete importovat, přiřaďte jeho epizody. Tituly bez epizody se neimportují.",
   "optical.mapping.season": "Řada",
   "optical.mapping.allSeasons": "Všechny řady",
   "optical.import.cancelDescription":
@@ -16965,6 +16965,26 @@ const cs: LocaleDictionary = {
   "optical.mapping.confirmed": "Tyto díly jsou pro tituly disku potvrzeny.",
   "optical.mapping.change": "Změnit",
   "optical.mapping.notImported": "Neimportuje se",
+  "optical.assign.episode": "Epizoda k propojení",
+  "optical.assign.choose": "Vyberte epizodu",
+  "optical.assign.allLinked": "Všechny epizody jsou propojené",
+  "optical.assign.instructions":
+    "Vyberte epizodu a pak proklikejte nabídku až k tlačítku, které ji přehrává. Každé kliknutí ji propojí a přejde na další nepropojenou epizodu.",
+  "optical.assign.onTitle": "· v {{title}}",
+  "optical.assign.unlink": "Zrušit propojení",
+  "optical.assign.undo": "Zpět",
+  "optical.assign.linked": "{{episode}} je propojena s {{title}}.",
+  "optical.assign.added":
+    "{{title}} nyní obsahuje {{others}} a {{episode}} společně, jako jeden soubor.",
+  "optical.assign.moved": "{{episode}} byla přesunuta z {{from}} do {{title}}.",
+  "optical.assign.already": "{{title}} už obsahuje {{episode}}.",
+  "optical.assign.otherSeason":
+    "{{title}} obsahuje epizody jiné řady a jeden titul je jeden soubor v jedné složce řady. Nic nebylo propojeno.",
+  "optical.assign.playAllHint":
+    "Nic nebylo propojeno; klikněte na tlačítko samotné epizody.",
+  "optical.assign.unlinked": "{{episode}} už není propojena.",
+  "optical.assign.undone": "Vráceno: {{episode}} je zpět tam, kde byla.",
+  "optical.assign.buttonHolds": "{{action}}; obsahuje {{episodes}}",
 };
 
 export default cs;

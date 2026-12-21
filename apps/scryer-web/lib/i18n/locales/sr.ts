@@ -17170,7 +17170,7 @@ const sr: LocaleDictionary = {
   "optical.read.hashesUnverified":
     "Контролни збирови диска нису могли да се провере при овом читању, па су његове датотеке прочитане без те провере.",
   "optical.mapping.intro":
-    "Сваком наслову диска који желите да увезете доделите његове епизоде. Кликните на дугме у менију диска да видите који наслов пушта. Наслови без епизоде се не увозе.",
+    "Сваком наслову диска који желите да увезете доделите његове епизоде. Наслови без епизоде се не увозе.",
   "optical.mapping.season": "Сезона",
   "optical.mapping.allSeasons": "Све сезоне",
   "optical.import.cancelDescription":
@@ -17181,6 +17181,26 @@ const sr: LocaleDictionary = {
   "optical.mapping.confirmed": "Ове епизоде су потврђене за наслове диска.",
   "optical.mapping.change": "Промени",
   "optical.mapping.notImported": "Не увози се",
+  "optical.assign.episode": "Епизода за повезивање",
+  "optical.assign.choose": "Изаберите епизоду",
+  "optical.assign.allLinked": "Све епизоде су повезане",
+  "optical.assign.instructions":
+    "Изаберите епизоду, а затим прођите кроз мени до дугмета које је пушта. Сваки клик је повезује и прелази на следећу неповезану епизоду.",
+  "optical.assign.onTitle": "· на {{title}}",
+  "optical.assign.unlink": "Уклони везу",
+  "optical.assign.undo": "Опозови",
+  "optical.assign.linked": "{{episode}} је повезана са {{title}}.",
+  "optical.assign.added":
+    "{{title}} сада садржи {{others}} и {{episode}} заједно, као једну датотеку.",
+  "optical.assign.moved": "{{episode}} је премештена са {{from}} на {{title}}.",
+  "optical.assign.already": "{{title}} већ садржи {{episode}}.",
+  "optical.assign.otherSeason":
+    "{{title}} садржи епизоде друге сезоне, а један наслов је једна датотека у једној фасцикли сезоне. Ништа није повезано.",
+  "optical.assign.playAllHint":
+    "Ништа није повезано; кликните на дугме саме епизоде.",
+  "optical.assign.unlinked": "{{episode}} више није повезана.",
+  "optical.assign.undone": "Опозвано: {{episode}} је поново где је била.",
+  "optical.assign.buttonHolds": "{{action}}; садржи {{episodes}}",
 };
 
 export default sr;

@@ -16760,7 +16760,7 @@ const ko: LocaleDictionary = {
   "optical.read.hashesUnverified":
     "이번 읽기에서는 디스크의 체크섬을 확인할 수 없어 파일을 확인 없이 읽었습니다.",
   "optical.mapping.intro":
-    "가져올 디스크 타이틀마다 에피소드를 지정하세요. 디스크 메뉴의 버튼을 클릭하면 어떤 타이틀을 재생하는지 볼 수 있습니다. 에피소드가 없는 타이틀은 가져오지 않습니다.",
+    "가져올 디스크 타이틀마다 에피소드를 지정하세요. 에피소드가 없는 타이틀은 가져오지 않습니다.",
   "optical.mapping.season": "시즌",
   "optical.mapping.allSeasons": "모든 시즌",
   "optical.import.cancelDescription":
@@ -16772,6 +16772,28 @@ const ko: LocaleDictionary = {
     "이 에피소드들은 디스크 타이틀에 확정되었습니다.",
   "optical.mapping.change": "변경",
   "optical.mapping.notImported": "가져오지 않음",
+  "optical.assign.episode": "연결할 에피소드",
+  "optical.assign.choose": "에피소드 선택",
+  "optical.assign.allLinked": "모든 에피소드가 연결되었습니다",
+  "optical.assign.instructions":
+    "에피소드를 선택한 다음 메뉴를 따라가 그 에피소드를 재생하는 버튼을 클릭하세요. 클릭할 때마다 연결되고 연결되지 않은 다음 에피소드로 넘어갑니다.",
+  "optical.assign.onTitle": "· {{title}}에 연결됨",
+  "optical.assign.unlink": "연결 해제",
+  "optical.assign.undo": "실행 취소",
+  "optical.assign.linked": "{{episode}}이(가) {{title}}에 연결되었습니다.",
+  "optical.assign.added":
+    "이제 {{title}}에 {{others}}와(과) {{episode}}이(가) 하나의 파일로 함께 들어 있습니다.",
+  "optical.assign.moved":
+    "{{episode}}을(를) {{from}}에서 {{title}}(으)로 옮겼습니다.",
+  "optical.assign.already": "{{title}}에 이미 {{episode}}이(가) 있습니다.",
+  "optical.assign.otherSeason":
+    "{{title}}에는 다른 시즌의 에피소드가 있으며, 타이틀 하나는 시즌 폴더 하나에 들어가는 파일 하나입니다. 아무것도 연결하지 않았습니다.",
+  "optical.assign.playAllHint":
+    "아무것도 연결하지 않았습니다. 에피소드 자체의 버튼을 클릭하세요.",
+  "optical.assign.unlinked": "{{episode}}의 연결이 해제되었습니다.",
+  "optical.assign.undone":
+    "실행 취소됨: {{episode}}이(가) 원래 자리로 돌아갔습니다.",
+  "optical.assign.buttonHolds": "{{action}}; {{episodes}} 포함",
 };
 
 export default ko;

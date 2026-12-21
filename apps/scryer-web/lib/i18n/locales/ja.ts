@@ -17172,7 +17172,7 @@ const ja: LocaleDictionary = {
   "optical.read.hashesUnverified":
     "今回の読み取りではディスクのチェックサムを確認できなかったため、ファイルは確認なしで読み取られました。",
   "optical.mapping.intro":
-    "インポートするディスクのタイトルごとにエピソードを割り当ててください。ディスクメニューのボタンをクリックすると、どのタイトルを再生するかがわかります。エピソードのないタイトルはインポートされません。",
+    "インポートするディスクのタイトルごとにエピソードを割り当ててください。エピソードのないタイトルはインポートされません。",
   "optical.mapping.season": "シーズン",
   "optical.mapping.allSeasons": "すべてのシーズン",
   "optical.import.cancelDescription":
@@ -17184,6 +17184,28 @@ const ja: LocaleDictionary = {
     "これらのエピソードはディスクのタイトルに確定済みです。",
   "optical.mapping.change": "変更",
   "optical.mapping.notImported": "インポートしない",
+  "optical.assign.episode": "リンクするエピソード",
+  "optical.assign.choose": "エピソードを選択",
+  "optical.assign.allLinked": "すべてのエピソードがリンク済みです",
+  "optical.assign.instructions":
+    "エピソードを選び、メニューをたどってそれを再生するボタンをクリックしてください。クリックごとにリンクされ、次の未リンクのエピソードに進みます。",
+  "optical.assign.onTitle": "· {{title}} に割り当て済み",
+  "optical.assign.unlink": "リンク解除",
+  "optical.assign.undo": "元に戻す",
+  "optical.assign.linked": "{{episode}} を {{title}} にリンクしました。",
+  "optical.assign.added":
+    "{{title}} には {{others}} と {{episode}} が 1 つのファイルとしてまとめて入ります。",
+  "optical.assign.moved":
+    "{{episode}} を {{from}} から {{title}} に移動しました。",
+  "optical.assign.already": "{{title}} にはすでに {{episode}} があります。",
+  "optical.assign.otherSeason":
+    "{{title}} には別のシーズンのエピソードがあります。1 つのタイトルは 1 つのシーズンフォルダー内の 1 ファイルです。何もリンクしていません。",
+  "optical.assign.playAllHint":
+    "何もリンクしていません。エピソード自体のボタンをクリックしてください。",
+  "optical.assign.unlinked": "{{episode}} のリンクを解除しました。",
+  "optical.assign.undone":
+    "元に戻しました: {{episode}} は元の場所に戻りました。",
+  "optical.assign.buttonHolds": "{{action}}、{{episodes}} を含む",
 };
 
 export default ja;

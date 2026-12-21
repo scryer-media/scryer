@@ -17201,7 +17201,7 @@ const uk: LocaleDictionary = {
   "optical.read.hashesUnverified":
     "Контрольні суми диска не вдалося перевірити під час цього читання, тому його файли прочитано без цієї перевірки.",
   "optical.mapping.intro":
-    "Призначте кожному заголовку диска, який хочете імпортувати, його епізоди. Натисніть кнопку в меню диска, щоб побачити, який заголовок вона відтворює. Заголовки без епізоду не імпортуються.",
+    "Призначте кожному заголовку диска, який хочете імпортувати, його епізоди. Заголовки без епізоду не імпортуються.",
   "optical.mapping.season": "Сезон",
   "optical.mapping.allSeasons": "Усі сезони",
   "optical.import.cancelDescription":
@@ -17212,6 +17212,26 @@ const uk: LocaleDictionary = {
   "optical.mapping.confirmed": "Ці епізоди підтверджено для тайтлів диска.",
   "optical.mapping.change": "Змінити",
   "optical.mapping.notImported": "Не імпортується",
+  "optical.assign.episode": "Епізод для прив'язки",
+  "optical.assign.choose": "Виберіть епізод",
+  "optical.assign.allLinked": "Усі епізоди прив'язано",
+  "optical.assign.instructions":
+    "Виберіть епізод, потім пройдіть меню до кнопки, яка його відтворює. Кожне натискання прив'язує його й переходить до наступного неприв'язаного епізоду.",
+  "optical.assign.onTitle": "· у {{title}}",
+  "optical.assign.unlink": "Відв'язати",
+  "optical.assign.undo": "Скасувати",
+  "optical.assign.linked": "{{episode}} прив'язано до {{title}}.",
+  "optical.assign.added":
+    "{{title}} тепер містить {{others}} і {{episode}} разом, одним файлом.",
+  "optical.assign.moved": "{{episode}} переміщено з {{from}} до {{title}}.",
+  "optical.assign.already": "{{title}} уже містить {{episode}}.",
+  "optical.assign.otherSeason":
+    "{{title}} містить епізоди іншого сезону, а один заголовок — це один файл в одній теці сезону. Нічого не прив'язано.",
+  "optical.assign.playAllHint":
+    "Нічого не прив'язано; натисніть кнопку самого епізоду.",
+  "optical.assign.unlinked": "{{episode}} більше не прив'язано.",
+  "optical.assign.undone": "Скасовано: {{episode}} знову там, де був.",
+  "optical.assign.buttonHolds": "{{action}}; містить {{episodes}}",
 };
 
 export default uk;

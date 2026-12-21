@@ -17502,7 +17502,7 @@ const ro: LocaleDictionary = {
   "optical.read.hashesUnverified":
     "Sumele de control ale discului nu au putut fi verificate la această citire, deci fișierele au fost citite fără această verificare.",
   "optical.mapping.intro":
-    "Atribuiți fiecărui titlu de pe disc pe care vreți să-l importați episoadele sale. Faceți clic pe un buton din meniul discului pentru a vedea ce titlu redă. Titlurile fără episod nu sunt importate.",
+    "Atribuiți fiecărui titlu de pe disc pe care vreți să-l importați episoadele sale. Titlurile fără episod nu sunt importate.",
   "optical.mapping.season": "Sezon",
   "optical.mapping.allSeasons": "Toate sezoanele",
   "optical.import.cancelDescription":
@@ -17514,6 +17514,27 @@ const ro: LocaleDictionary = {
     "Aceste episoade sunt confirmate pentru titlurile discului.",
   "optical.mapping.change": "Modifică",
   "optical.mapping.notImported": "Nu se importă",
+  "optical.assign.episode": "Episod de legat",
+  "optical.assign.choose": "Alegeți un episod",
+  "optical.assign.allLinked": "Toate episoadele sunt legate",
+  "optical.assign.instructions":
+    "Alegeți un episod, apoi parcurgeți meniul până la butonul care îl redă. Fiecare clic îl leagă și trece la următorul episod nelegat.",
+  "optical.assign.onTitle": "· pe {{title}}",
+  "optical.assign.unlink": "Dezleagă",
+  "optical.assign.undo": "Anulează",
+  "optical.assign.linked": "{{episode}} este legat de {{title}}.",
+  "optical.assign.added":
+    "{{title}} conține acum {{others}} și {{episode}} împreună, ca un singur fișier.",
+  "optical.assign.moved":
+    "{{episode}} a fost mutat de pe {{from}} pe {{title}}.",
+  "optical.assign.already": "{{title}} conține deja {{episode}}.",
+  "optical.assign.otherSeason":
+    "{{title}} conține episoade din alt sezon, iar un titlu este un fișier într-un dosar de sezon. Nu s-a legat nimic.",
+  "optical.assign.playAllHint":
+    "Nu s-a legat nimic; faceți clic pe butonul episodului însuși.",
+  "optical.assign.unlinked": "{{episode}} nu mai este legat.",
+  "optical.assign.undone": "Anulat: {{episode}} este din nou unde era.",
+  "optical.assign.buttonHolds": "{{action}}; conține {{episodes}}",
 };
 
 export default ro;

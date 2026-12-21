@@ -17302,7 +17302,7 @@ const pl: LocaleDictionary = {
   "optical.read.hashesUnverified":
     "Sum kontrolnych płyty nie udało się sprawdzić przy tym odczycie, więc jej pliki odczytano bez tej kontroli.",
   "optical.mapping.intro":
-    "Przypisz każdemu tytułowi płyty, który chcesz zaimportować, jego odcinki. Kliknij przycisk w menu płyty, aby zobaczyć, który tytuł odtwarza. Tytuły bez odcinka nie są importowane.",
+    "Przypisz każdemu tytułowi płyty, który chcesz zaimportować, jego odcinki. Tytuły bez odcinka nie są importowane.",
   "optical.mapping.season": "Sezon",
   "optical.mapping.allSeasons": "Wszystkie sezony",
   "optical.import.cancelDescription":
@@ -17313,6 +17313,27 @@ const pl: LocaleDictionary = {
   "optical.mapping.confirmed": "Te odcinki są potwierdzone dla tytułów płyty.",
   "optical.mapping.change": "Zmień",
   "optical.mapping.notImported": "Nie będzie importowany",
+  "optical.assign.episode": "Odcinek do powiązania",
+  "optical.assign.choose": "Wybierz odcinek",
+  "optical.assign.allLinked": "Wszystkie odcinki są powiązane",
+  "optical.assign.instructions":
+    "Wybierz odcinek, a następnie przejdź przez menu do przycisku, który go odtwarza. Każde kliknięcie go wiąże i przechodzi do następnego niepowiązanego odcinka.",
+  "optical.assign.onTitle": "· w {{title}}",
+  "optical.assign.unlink": "Odłącz",
+  "optical.assign.undo": "Cofnij",
+  "optical.assign.linked": "{{episode}} jest powiązany z {{title}}.",
+  "optical.assign.added":
+    "{{title}} zawiera teraz {{others}} i {{episode}} razem, jako jeden plik.",
+  "optical.assign.moved": "{{episode}} przeniesiono z {{from}} do {{title}}.",
+  "optical.assign.already": "{{title}} już zawiera {{episode}}.",
+  "optical.assign.otherSeason":
+    "{{title}} zawiera odcinki innego sezonu, a jeden tytuł to jeden plik w jednym folderze sezonu. Nic nie powiązano.",
+  "optical.assign.playAllHint":
+    "Nic nie powiązano; kliknij przycisk samego odcinka.",
+  "optical.assign.unlinked": "{{episode}} nie jest już powiązany.",
+  "optical.assign.undone":
+    "Cofnięto: {{episode}} jest z powrotem tam, gdzie był.",
+  "optical.assign.buttonHolds": "{{action}}; zawiera {{episodes}}",
 };
 
 export default pl;

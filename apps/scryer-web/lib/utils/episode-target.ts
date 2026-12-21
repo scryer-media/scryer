@@ -30,17 +30,24 @@ export function episodeTargetLabel(
   ep: EpisodeTargetEpisode,
   t?: (key: string) => string,
 ): string {
-  const season = ep.seasonNumber?.replace(/\D/g, "") ?? "";
-  const episode = ep.episodeNumber?.replace(/\D/g, "") ?? "";
-  const seasonTag = season ? season.padStart(2, "0") : "??";
-  const episodeTag = episode ? episode.padStart(2, "0") : "??";
-  const tag = `S${seasonTag}E${episodeTag}`;
+  const tag = episodeTargetTag(ep);
   const absolute = ep.absoluteNumber?.trim();
   const title = t ? episodeTitleOrTba(ep.title, t) : ep.title?.trim();
   if (absolute) {
     return title ? `${tag} (${absolute}) ${title}` : `${tag} (${absolute})`;
   }
   return title ? `${tag} - ${title}` : tag;
+}
+
+/** An episode's short tag, `S01E03`, with `??` for a number not known. */
+export function episodeTargetTag(
+  ep: Pick<EpisodeTargetEpisode, "seasonNumber" | "episodeNumber">,
+): string {
+  const season = ep.seasonNumber?.replace(/\D/g, "") ?? "";
+  const episode = ep.episodeNumber?.replace(/\D/g, "") ?? "";
+  const seasonTag = season ? season.padStart(2, "0") : "??";
+  const episodeTag = episode ? episode.padStart(2, "0") : "??";
+  return `S${seasonTag}E${episodeTag}`;
 }
 
 export function seriesMovieTargetLabel(

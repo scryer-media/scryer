@@ -17355,7 +17355,7 @@ const pt_BR: LocaleDictionary = {
   "optical.read.hashesUnverified":
     "As somas de verificação do disco não puderam ser conferidas nesta leitura, então seus arquivos foram lidos sem essa verificação.",
   "optical.mapping.intro":
-    "Atribua a cada título do disco que você quer importar os seus episódios. Clique em um botão do menu do disco para ver qual título ele reproduz. Títulos sem episódio não são importados.",
+    "Atribua a cada título do disco que você quer importar os seus episódios. Títulos sem episódio não são importados.",
   "optical.mapping.season": "Temporada",
   "optical.mapping.allSeasons": "Todas as temporadas",
   "optical.import.cancelDescription":
@@ -17367,6 +17367,26 @@ const pt_BR: LocaleDictionary = {
     "Estes episódios estão confirmados para os títulos do disco.",
   "optical.mapping.change": "Alterar",
   "optical.mapping.notImported": "Não importado",
+  "optical.assign.episode": "Episódio a vincular",
+  "optical.assign.choose": "Escolha um episódio",
+  "optical.assign.allLinked": "Todos os episódios estão vinculados",
+  "optical.assign.instructions":
+    "Escolha um episódio e navegue pelo menu até o botão que o reproduz. Cada clique o vincula e passa para o próximo episódio não vinculado.",
+  "optical.assign.onTitle": "· em {{title}}",
+  "optical.assign.unlink": "Desvincular",
+  "optical.assign.undo": "Desfazer",
+  "optical.assign.linked": "{{episode}} está vinculado a {{title}}.",
+  "optical.assign.added":
+    "{{title}} agora contém {{others}} e {{episode}} juntos, como um único arquivo.",
+  "optical.assign.moved": "{{episode}} foi movido de {{from}} para {{title}}.",
+  "optical.assign.already": "{{title}} já contém {{episode}}.",
+  "optical.assign.otherSeason":
+    "{{title}} contém episódios de outra temporada, e um título é um arquivo em uma pasta de temporada. Nada foi vinculado.",
+  "optical.assign.playAllHint":
+    "Nada foi vinculado; clique no botão do próprio episódio.",
+  "optical.assign.unlinked": "{{episode}} não está mais vinculado.",
+  "optical.assign.undone": "Desfeito: {{episode}} voltou para onde estava.",
+  "optical.assign.buttonHolds": "{{action}}; contém {{episodes}}",
 };
 
 export default pt_BR;

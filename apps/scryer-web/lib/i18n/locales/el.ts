@@ -17465,7 +17465,8 @@ const el: LocaleDictionary = {
   "optical.mapping.episodes": "Επεισόδια",
   "optical.mapping.overlap": "Το επεισόδιο υπάρχει και σε άλλο τίτλο",
   "optical.mapping.partOf": "Στοιχείο {{number}} του {{title}}",
-  "optical.mapping.playsParts": "Αναπαράγει τα {{count}} στοιχεία του διαδοχικά",
+  "optical.mapping.playsParts":
+    "Αναπαράγει τα {{count}} στοιχεία του διαδοχικά",
   "optical.mapping.menuButton": "Κουμπί μενού για {{title}}",
   "optical.mapping.chooseEpisodes": "Επεισόδια για {{title}}",
   "optical.mapping.chooseEpisodesPlaceholder": "Επιλογή επεισοδίων",
@@ -17554,7 +17555,7 @@ const el: LocaleDictionary = {
   "optical.read.hashesUnverified":
     "Τα αθροίσματα ελέγχου του δίσκου δεν ελέγχθηκαν σε αυτή την ανάγνωση, οπότε τα αρχεία του διαβάστηκαν χωρίς αυτόν τον έλεγχο.",
   "optical.mapping.intro":
-    "Δώστε σε κάθε τίτλο του δίσκου που θέλετε να εισαγάγετε τα επεισόδιά του. Κάντε κλικ σε ένα κουμπί του μενού του δίσκου για να δείτε ποιον τίτλο αναπαράγει. Τίτλοι χωρίς επεισόδιο δεν εισάγονται.",
+    "Δώστε σε κάθε τίτλο του δίσκου που θέλετε να εισαγάγετε τα επεισόδιά του. Τίτλοι χωρίς επεισόδιο δεν εισάγονται.",
   "optical.mapping.season": "Σεζόν",
   "optical.mapping.allSeasons": "Όλες οι σεζόν",
   "optical.import.cancelDescription":
@@ -17566,6 +17567,28 @@ const el: LocaleDictionary = {
     "Αυτά τα επεισόδια έχουν επιβεβαιωθεί για τους τίτλους του δίσκου.",
   "optical.mapping.change": "Αλλαγή",
   "optical.mapping.notImported": "Δεν εισάγεται",
+  "optical.assign.episode": "Επεισόδιο προς σύνδεση",
+  "optical.assign.choose": "Επιλέξτε επεισόδιο",
+  "optical.assign.allLinked": "Όλα τα επεισόδια έχουν συνδεθεί",
+  "optical.assign.instructions":
+    "Επιλέξτε ένα επεισόδιο και περιηγηθείτε στο μενού μέχρι το κουμπί που το αναπαράγει. Κάθε κλικ το συνδέει και περνά στο επόμενο ασύνδετο επεισόδιο.",
+  "optical.assign.onTitle": "· στο {{title}}",
+  "optical.assign.unlink": "Αποσύνδεση",
+  "optical.assign.undo": "Αναίρεση",
+  "optical.assign.linked": "Το {{episode}} συνδέθηκε με το {{title}}.",
+  "optical.assign.added":
+    "Το {{title}} περιέχει πλέον τα {{others}} και {{episode}} μαζί, ως ένα αρχείο.",
+  "optical.assign.moved":
+    "Το {{episode}} μετακινήθηκε από το {{from}} στο {{title}}.",
+  "optical.assign.already": "Το {{title}} περιέχει ήδη το {{episode}}.",
+  "optical.assign.otherSeason":
+    "Το {{title}} περιέχει επεισόδια άλλης σεζόν, και ένας τίτλος είναι ένα αρχείο σε έναν φάκελο σεζόν. Δεν συνδέθηκε τίποτα.",
+  "optical.assign.playAllHint":
+    "Δεν συνδέθηκε τίποτα· κάντε κλικ στο κουμπί του ίδιου του επεισοδίου.",
+  "optical.assign.unlinked": "Το {{episode}} δεν είναι πλέον συνδεδεμένο.",
+  "optical.assign.undone":
+    "Αναιρέθηκε: το {{episode}} είναι ξανά εκεί που ήταν.",
+  "optical.assign.buttonHolds": "{{action}}· περιέχει {{episodes}}",
 };
 
 export default el;

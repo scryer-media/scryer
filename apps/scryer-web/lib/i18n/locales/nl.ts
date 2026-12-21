@@ -17256,7 +17256,7 @@ const nl: LocaleDictionary = {
   "optical.read.hashesUnverified":
     "De controlesommen van de schijf konden bij deze keer lezen niet worden gecontroleerd, dus de bestanden zijn zonder die controle gelezen.",
   "optical.mapping.intro":
-    "Geef elke schijftitel die je wilt importeren zijn afleveringen. Klik op een knop in het schijfmenu om te zien welke titel die afspeelt. Titels zonder aflevering worden niet geïmporteerd.",
+    "Geef elke schijftitel die je wilt importeren zijn afleveringen. Titels zonder aflevering worden niet geïmporteerd.",
   "optical.mapping.season": "Seizoen",
   "optical.mapping.allSeasons": "Alle seizoenen",
   "optical.import.cancelDescription":
@@ -17268,6 +17268,28 @@ const nl: LocaleDictionary = {
     "Deze afleveringen zijn bevestigd voor de titels van de schijf.",
   "optical.mapping.change": "Wijzigen",
   "optical.mapping.notImported": "Wordt niet geïmporteerd",
+  "optical.assign.episode": "Te koppelen aflevering",
+  "optical.assign.choose": "Kies een aflevering",
+  "optical.assign.allLinked": "Alle afleveringen zijn gekoppeld",
+  "optical.assign.instructions":
+    "Kies een aflevering en klik door het menu naar de knop die haar afspeelt. Elke klik koppelt haar en gaat door naar de volgende niet-gekoppelde aflevering.",
+  "optical.assign.onTitle": "· op {{title}}",
+  "optical.assign.unlink": "Ontkoppelen",
+  "optical.assign.undo": "Ongedaan maken",
+  "optical.assign.linked": "{{episode}} is gekoppeld aan {{title}}.",
+  "optical.assign.added":
+    "{{title}} bevat nu {{others}} en {{episode}} samen, als één bestand.",
+  "optical.assign.moved":
+    "{{episode}} is verplaatst van {{from}} naar {{title}}.",
+  "optical.assign.already": "{{title}} bevat {{episode}} al.",
+  "optical.assign.otherSeason":
+    "{{title}} bevat afleveringen van een ander seizoen, en één titel is één bestand in één seizoensmap. Er is niets gekoppeld.",
+  "optical.assign.playAllHint":
+    "Er is niets gekoppeld; klik op de knop van de aflevering zelf.",
+  "optical.assign.unlinked": "{{episode}} is niet meer gekoppeld.",
+  "optical.assign.undone":
+    "Ongedaan gemaakt: {{episode}} staat weer waar het stond.",
+  "optical.assign.buttonHolds": "{{action}}; bevat {{episodes}}",
 };
 
 export default nl;

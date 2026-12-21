@@ -17129,7 +17129,7 @@ const fi: LocaleDictionary = {
   "optical.read.hashesUnverified":
     "Levyn tarkistussummia ei voitu tarkistaa tällä luvulla, joten sen tiedostot luettiin ilman tätä tarkistusta.",
   "optical.mapping.intro":
-    "Anna jokaiselle tuotavalle levyn nimikkeelle sen jaksot. Napsauta levyvalikon painiketta nähdäksesi, minkä nimikkeen se toistaa. Nimikkeitä ilman jaksoa ei tuoda.",
+    "Anna jokaiselle tuotavalle levyn nimikkeelle sen jaksot. Nimikkeitä ilman jaksoa ei tuoda.",
   "optical.mapping.season": "Kausi",
   "optical.mapping.allSeasons": "Kaikki kaudet",
   "optical.import.cancelDescription":
@@ -17140,6 +17140,27 @@ const fi: LocaleDictionary = {
   "optical.mapping.confirmed": "Nämä jaksot on vahvistettu levyn nimikkeille.",
   "optical.mapping.change": "Muuta",
   "optical.mapping.notImported": "Ei tuoda",
+  "optical.assign.episode": "Linkitettävä jakso",
+  "optical.assign.choose": "Valitse jakso",
+  "optical.assign.allLinked": "Kaikki jaksot on linkitetty",
+  "optical.assign.instructions":
+    "Valitse jakso ja napsauta valikon läpi painikkeeseen, joka toistaa sen. Jokainen napsautus linkittää sen ja siirtyy seuraavaan linkittämättömään jaksoon.",
+  "optical.assign.onTitle": "· nimikkeessä {{title}}",
+  "optical.assign.unlink": "Poista linkitys",
+  "optical.assign.undo": "Kumoa",
+  "optical.assign.linked": "{{episode}} on linkitetty nimikkeeseen {{title}}.",
+  "optical.assign.added":
+    "{{title}} sisältää nyt jaksot {{others}} ja {{episode}} yhdessä, yhtenä tiedostona.",
+  "optical.assign.moved":
+    "{{episode}} siirrettiin nimikkeestä {{from}} nimikkeeseen {{title}}.",
+  "optical.assign.already": "{{title}} sisältää jo jakson {{episode}}.",
+  "optical.assign.otherSeason":
+    "{{title}} sisältää toisen kauden jaksoja, ja yksi nimike on yksi tiedosto yhdessä kausikansiossa. Mitään ei linkitetty.",
+  "optical.assign.playAllHint":
+    "Mitään ei linkitetty; napsauta itse jakson painiketta.",
+  "optical.assign.unlinked": "{{episode}} ei ole enää linkitetty.",
+  "optical.assign.undone": "Kumottu: {{episode}} on taas siellä, missä se oli.",
+  "optical.assign.buttonHolds": "{{action}}; sisältää {{episodes}}",
 };
 
 export default fi;

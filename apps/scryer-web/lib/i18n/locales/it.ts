@@ -17313,7 +17313,8 @@ const it: LocaleDictionary = {
   "optical.mapping.episodes": "Episodi",
   "optical.mapping.overlap": "Episodio anche su un altro titolo",
   "optical.mapping.partOf": "Elemento {{number}} di {{title}}",
-  "optical.mapping.playsParts": "Riproduce i suoi {{count}} elementi uno dopo l'altro",
+  "optical.mapping.playsParts":
+    "Riproduce i suoi {{count}} elementi uno dopo l'altro",
   "optical.mapping.menuButton": "Pulsante del menu per {{title}}",
   "optical.mapping.chooseEpisodes": "Episodi per {{title}}",
   "optical.mapping.chooseEpisodesPlaceholder": "Scegli gli episodi",
@@ -17402,7 +17403,7 @@ const it: LocaleDictionary = {
   "optical.read.hashesUnverified":
     "Non è stato possibile verificare i checksum del disco in questa lettura, quindi i file sono stati letti senza tale verifica.",
   "optical.mapping.intro":
-    "Assegna a ogni titolo del disco da importare i suoi episodi. Fai clic su un pulsante del menu del disco per vedere quale titolo riproduce. I titoli senza episodio non vengono importati.",
+    "Assegna a ogni titolo del disco da importare i suoi episodi. I titoli senza episodio non vengono importati.",
   "optical.mapping.season": "Stagione",
   "optical.mapping.allSeasons": "Tutte le stagioni",
   "optical.import.cancelDescription":
@@ -17414,6 +17415,27 @@ const it: LocaleDictionary = {
     "Questi episodi sono confermati per i titoli del disco.",
   "optical.mapping.change": "Modifica",
   "optical.mapping.notImported": "Non importato",
+  "optical.assign.episode": "Episodio da collegare",
+  "optical.assign.choose": "Scegli un episodio",
+  "optical.assign.allLinked": "Tutti gli episodi sono collegati",
+  "optical.assign.instructions":
+    "Scegli un episodio, poi naviga nel menu fino al pulsante che lo riproduce. Ogni clic lo collega e passa al prossimo episodio non collegato.",
+  "optical.assign.onTitle": "· su {{title}}",
+  "optical.assign.unlink": "Scollega",
+  "optical.assign.undo": "Annulla",
+  "optical.assign.linked": "{{episode}} è collegato a {{title}}.",
+  "optical.assign.added":
+    "{{title}} ora contiene {{others}} e {{episode}} insieme, come un unico file.",
+  "optical.assign.moved":
+    "{{episode}} è stato spostato da {{from}} a {{title}}.",
+  "optical.assign.already": "{{title}} contiene già {{episode}}.",
+  "optical.assign.otherSeason":
+    "{{title}} contiene episodi di un'altra stagione, e un titolo è un file in una cartella di stagione. Non è stato collegato nulla.",
+  "optical.assign.playAllHint":
+    "Non è stato collegato nulla; fai clic sul pulsante dell'episodio stesso.",
+  "optical.assign.unlinked": "{{episode}} non è più collegato.",
+  "optical.assign.undone": "Annullato: {{episode}} è tornato dov'era.",
+  "optical.assign.buttonHolds": "{{action}}; contiene {{episodes}}",
 };
 
 export default it;

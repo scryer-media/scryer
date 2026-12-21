@@ -17246,7 +17246,8 @@ const ru: LocaleDictionary = {
   "optical.mapping.episodes": "Эпизоды",
   "optical.mapping.overlap": "Эпизод есть и у другого названия",
   "optical.mapping.partOf": "Элемент {{number}} из {{title}}",
-  "optical.mapping.playsParts": "Воспроизводит свои элементы по очереди: {{count}}",
+  "optical.mapping.playsParts":
+    "Воспроизводит свои элементы по очереди: {{count}}",
   "optical.mapping.menuButton": "Кнопка меню для {{title}}",
   "optical.mapping.chooseEpisodes": "Эпизоды для {{title}}",
   "optical.mapping.chooseEpisodesPlaceholder": "Выбрать эпизоды",
@@ -17336,7 +17337,7 @@ const ru: LocaleDictionary = {
   "optical.read.hashesUnverified":
     "Контрольные суммы диска не удалось проверить при этом чтении, поэтому его файлы прочитаны без этой проверки.",
   "optical.mapping.intro":
-    "Назначьте каждому заголовку диска, который хотите импортировать, его эпизоды. Нажмите кнопку в меню диска, чтобы увидеть, какой заголовок она воспроизводит. Заголовки без эпизода не импортируются.",
+    "Назначьте каждому заголовку диска, который хотите импортировать, его эпизоды. Заголовки без эпизода не импортируются.",
   "optical.mapping.season": "Сезон",
   "optical.mapping.allSeasons": "Все сезоны",
   "optical.import.cancelDescription":
@@ -17347,6 +17348,26 @@ const ru: LocaleDictionary = {
   "optical.mapping.confirmed": "Эти эпизоды подтверждены для тайтлов диска.",
   "optical.mapping.change": "Изменить",
   "optical.mapping.notImported": "Не импортируется",
+  "optical.assign.episode": "Эпизод для привязки",
+  "optical.assign.choose": "Выберите эпизод",
+  "optical.assign.allLinked": "Все эпизоды привязаны",
+  "optical.assign.instructions":
+    "Выберите эпизод, затем пройдите по меню до кнопки, которая его воспроизводит. Каждый щелчок привязывает его и переходит к следующему непривязанному эпизоду.",
+  "optical.assign.onTitle": "· в {{title}}",
+  "optical.assign.unlink": "Отвязать",
+  "optical.assign.undo": "Отменить",
+  "optical.assign.linked": "{{episode}} привязан к {{title}}.",
+  "optical.assign.added":
+    "{{title}} теперь содержит {{others}} и {{episode}} вместе, одним файлом.",
+  "optical.assign.moved": "{{episode}} перемещён из {{from}} в {{title}}.",
+  "optical.assign.already": "{{title}} уже содержит {{episode}}.",
+  "optical.assign.otherSeason":
+    "{{title}} содержит эпизоды другого сезона, а один заголовок — это один файл в одной папке сезона. Ничего не привязано.",
+  "optical.assign.playAllHint":
+    "Ничего не привязано; нажмите кнопку самого эпизода.",
+  "optical.assign.unlinked": "{{episode}} больше не привязан.",
+  "optical.assign.undone": "Отменено: {{episode}} снова там, где был.",
+  "optical.assign.buttonHolds": "{{action}}; содержит {{episodes}}",
 };
 
 export default ru;

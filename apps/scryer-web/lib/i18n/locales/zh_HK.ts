@@ -15456,7 +15456,7 @@ const zh_HK: LocaleDictionary = {
   "optical.read.hashesUnverified":
     "今次讀取無法校驗光碟的校驗和，因此其檔案在未校驗的情況下讀取。",
   "optical.mapping.intro":
-    "為每個要匯入的光碟標題指定其集數。點擊光碟選單中的按鈕可查看它播放哪個標題。沒有集數的標題不會匯入。",
+    "為每個要匯入的光碟標題指定其集數。沒有集數的標題不會匯入。",
   "optical.mapping.season": "季",
   "optical.mapping.allSeasons": "所有季",
   "optical.import.cancelDescription":
@@ -15467,6 +15467,25 @@ const zh_HK: LocaleDictionary = {
   "optical.mapping.confirmed": "這些劇集已為光碟的標題確認。",
   "optical.mapping.change": "更改",
   "optical.mapping.notImported": "不匯入",
+  "optical.assign.episode": "要連結的集數",
+  "optical.assign.choose": "選擇集數",
+  "optical.assign.allLinked": "所有集數均已連結",
+  "optical.assign.instructions":
+    "選擇一集，然後在選單中點到播放它的按鈕。每次點擊都會連結它，並轉到下一個未連結的集數。",
+  "optical.assign.onTitle": "· 在 {{title}}",
+  "optical.assign.unlink": "取消連結",
+  "optical.assign.undo": "還原",
+  "optical.assign.linked": "{{episode}} 已連結到 {{title}}。",
+  "optical.assign.added":
+    "{{title}} 現在將 {{others}} 和 {{episode}} 合為一個檔案。",
+  "optical.assign.moved": "{{episode}} 已由 {{from}} 移到 {{title}}。",
+  "optical.assign.already": "{{title}} 已包含 {{episode}}。",
+  "optical.assign.otherSeason":
+    "{{title}} 包含另一季的集數，而一個標題是一個季資料夾中的一個檔案。未有連結任何內容。",
+  "optical.assign.playAllHint": "未有連結任何內容；請點擊該集本身的按鈕。",
+  "optical.assign.unlinked": "{{episode}} 已取消連結。",
+  "optical.assign.undone": "已還原：{{episode}} 已回到原處。",
+  "optical.assign.buttonHolds": "{{action}}；包含 {{episodes}}",
 };
 
 export default zh_HK;

@@ -16901,7 +16901,7 @@ const tr: LocaleDictionary = {
   "optical.read.hashesUnverified":
     "Bu okumada diskin sağlama toplamları denetlenemedi, bu yüzden dosyaları bu denetim olmadan okundu.",
   "optical.mapping.intro":
-    "İçe aktarmak istediğiniz her disk başlığına bölümlerini atayın. Hangi başlığı oynattığını görmek için disk menüsündeki bir düğmeye tıklayın. Bölümü olmayan başlıklar içe aktarılmaz.",
+    "İçe aktarmak istediğiniz her disk başlığına bölümlerini atayın. Bölümü olmayan başlıklar içe aktarılmaz.",
   "optical.mapping.season": "Sezon",
   "optical.mapping.allSeasons": "Tüm sezonlar",
   "optical.import.cancelDescription":
@@ -16912,6 +16912,27 @@ const tr: LocaleDictionary = {
   "optical.mapping.confirmed": "Bu bölümler diskin başlıkları için onaylandı.",
   "optical.mapping.change": "Değiştir",
   "optical.mapping.notImported": "İçe aktarılmaz",
+  "optical.assign.episode": "Bağlanacak bölüm",
+  "optical.assign.choose": "Bir bölüm seçin",
+  "optical.assign.allLinked": "Tüm bölümler bağlandı",
+  "optical.assign.instructions":
+    "Bir bölüm seçin, ardından menüde onu oynatan düğmeye kadar ilerleyin. Her tıklama onu bağlar ve bağlanmamış sonraki bölüme geçer.",
+  "optical.assign.onTitle": "· {{title}} üzerinde",
+  "optical.assign.unlink": "Bağlantıyı kaldır",
+  "optical.assign.undo": "Geri al",
+  "optical.assign.linked": "{{episode}}, {{title}} ile bağlandı.",
+  "optical.assign.added":
+    "{{title}} artık {{others}} ve {{episode}} bölümlerini tek dosya olarak birlikte içeriyor.",
+  "optical.assign.moved":
+    "{{episode}}, {{from}} başlığından {{title}} başlığına taşındı.",
+  "optical.assign.already": "{{title}} zaten {{episode}} bölümünü içeriyor.",
+  "optical.assign.otherSeason":
+    "{{title}} başka bir sezonun bölümlerini içeriyor ve bir başlık, bir sezon klasöründe bir dosyadır. Hiçbir şey bağlanmadı.",
+  "optical.assign.playAllHint":
+    "Hiçbir şey bağlanmadı; bölümün kendi düğmesine tıklayın.",
+  "optical.assign.unlinked": "{{episode}} artık bağlı değil.",
+  "optical.assign.undone": "Geri alındı: {{episode}} eski yerinde.",
+  "optical.assign.buttonHolds": "{{action}}; {{episodes}} içeriyor",
 };
 
 export default tr;
