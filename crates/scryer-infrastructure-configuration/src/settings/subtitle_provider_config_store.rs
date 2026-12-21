@@ -8,7 +8,7 @@ use scryer_application::{
 use scryer_domain::SubtitleProviderConfig;
 
 use crate::config_store::{
-    current_encryption_key, decrypt_value, enabled_facets_from_json, maybe_encrypt_value,
+    StoredEnabledFacets, current_encryption_key, decrypt_value, maybe_encrypt_value,
 };
 use crate::encryption::EncryptionKey;
 use crate::queries::sql_runtime::{SqlArg, SqlExec, SqlRow, SqlRuntime, StoreDatastore};
@@ -272,11 +272,10 @@ fn row_to_subtitle_provider_config(
     row: &SqlRow,
     encryption_key: Option<&EncryptionKey>,
 ) -> AppResult<SubtitleProviderConfig> {
-    // `enabled_facets_from_json` (scryer-infrastructure-crypto) takes a value.
     let enabled_facets = row
-        .opt_json("enabled_facets")?
-        .ok_or_else(|| AppError::Repository("enabled_facets must be a JSON array".to_string()))
-        .and_then(enabled_facets_from_json)?;
+        .json_as::<StoredEnabledFacets>("enabled_facets")?
+        .ok_or_else(|| AppError::Repository("enabled_facets must be a JSON array".to_string()))?
+        .0;
 
     Ok(SubtitleProviderConfig {
         id: row.text("id")?,
