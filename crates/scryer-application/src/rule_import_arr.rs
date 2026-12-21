@@ -14,12 +14,12 @@ use crate::arr_custom_format::{
 };
 use crate::rule_import::{
     FetchedArrRules, MAX_ITEMS, PlannedRuleImportItem, PlannedRuleImportTranslation,
-    RuleImportFact, RuleImportItemState, RuleImportPlanContext, RuleImportSaveContext,
-    RuleImportSaveOutcome, StagedRuleImportRuleSet, refusal,
+    RuleImportFact, RuleImportFactDetails, RuleImportFactSeverity, RuleImportItemState,
+    RuleImportPlanContext, RuleImportProfileScore, RuleImportSaveContext, RuleImportSaveOutcome,
+    StagedRuleImportRuleSet, refusal,
 };
 use crate::{AppError, AppResult, NewRuleSet};
 use scryer_domain::MediaFacet;
-use serde_json::{Value, json};
 use std::collections::{HashMap, HashSet};
 
 pub mod reasons {
@@ -104,24 +104,26 @@ fn clean_text(value: &str) -> String {
 
 fn diagnostic_fact(diagnostic: ArrDiagnostic) -> RuleImportFact {
     let severity = match diagnostic.severity {
-        ArrDiagnosticSeverity::Error => "ERROR",
-        ArrDiagnosticSeverity::Warning => "WARNING",
-        ArrDiagnosticSeverity::Info => "INFO",
+        ArrDiagnosticSeverity::Error => RuleImportFactSeverity::Error,
+        ArrDiagnosticSeverity::Warning => RuleImportFactSeverity::Warning,
+        ArrDiagnosticSeverity::Info => RuleImportFactSeverity::Info,
     };
-    RuleImportFact::new(diagnostic.code, diagnostic.message).with_details(json!({
-        "severity": severity,
-        "location": diagnostic.location,
-        "specificationIndex": diagnostic.specification_index,
-    }))
+    RuleImportFact::new(diagnostic.code, diagnostic.message).with_details(RuleImportFactDetails {
+        severity: Some(severity),
+        location: Some(diagnostic.location),
+        specification_index: Some(diagnostic.specification_index),
+        ..RuleImportFactDetails::default()
+    })
 }
 
-fn scores_details(scores: &[(String, i32)]) -> Value {
-    Value::Array(
-        scores
-            .iter()
-            .map(|(profile, score)| json!({ "profile": profile, "score": score }))
-            .collect(),
-    )
+fn scores_details(scores: &[(String, i32)]) -> Vec<RuleImportProfileScore> {
+    scores
+        .iter()
+        .map(|(profile, score)| RuleImportProfileScore {
+            profile: profile.clone(),
+            score: *score,
+        })
+        .collect()
 }
 
 /// How the instance's profiles score one format. `scores` carry the source's
@@ -336,7 +338,10 @@ pub fn plan_arr_rule_import(
                         reasons::PROFILE_SCORES_APPLIED,
                         "the score follows the Scryer quality profile of the same name",
                     )
-                    .with_details(json!({ "scores": scores_details(scores) })),
+                    .with_details(RuleImportFactDetails {
+                        scores: Some(scores_details(scores)),
+                        ..RuleImportFactDetails::default()
+                    }),
                 ],
             ),
             Scoring::Unmatched {
@@ -353,11 +358,12 @@ pub fn plan_arr_rule_import(
                         reasons::PROFILE_SCORES_UNMATCHED,
                         "some quality profiles cannot be matched to one Scryer quality profile with the same name",
                     )
-                    .with_details(json!({
-                        "unmatchedProfiles": unmatched,
-                        "duplicateProfiles": duplicates,
-                        "scores": scores_details(scores),
-                    })),
+                    .with_details(RuleImportFactDetails {
+                        unmatched_profiles: Some(unmatched.clone()),
+                        duplicate_profiles: Some(duplicates.clone()),
+                        scores: Some(scores_details(scores)),
+                        ..RuleImportFactDetails::default()
+                    }),
                 ],
             ),
         };

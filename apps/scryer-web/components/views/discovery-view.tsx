@@ -40,6 +40,7 @@ import { TitleRatingsStrip } from "@/components/views/title-ratings-strip";
 import { facetById } from "@/lib/facets/registry";
 import {
   discoveryItemDisplayTitle,
+  discoveryTopReasonKey,
   usefulDiscoveryTitle,
 } from "@/lib/utils/discovery-display";
 import { discoveryItemFacet } from "@/lib/utils/discovery-actions";
@@ -491,6 +492,8 @@ function DiscoveryRailCard({
   const itemFacet = useDiscoveryItemFacet();
   const facet = itemFacet(item);
   const subtitle = upcoming ? itemCalendarBadgeLabel(item) : item.year;
+  const t = useTranslate();
+  const topReasonKey = discoveryTopReasonKey(item.topReason);
   const handleAction = React.useCallback(
     () => onAction(item),
     [onAction, item],
@@ -513,6 +516,7 @@ function DiscoveryRailCard({
       <TitleCard
         title={discoveryItemDisplayTitle(item)}
         year={subtitle}
+        caption={topReasonKey ? t(topReasonKey) : null}
         facet={facet}
         facetLabel={itemTypeLabel(item, facet)}
         posterUrl={selectPosterVariantUrl(item.posterUrl, "w250")}

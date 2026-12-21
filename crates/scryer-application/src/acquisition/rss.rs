@@ -12,7 +12,7 @@ use crate::acquisition_release_search::title_with_bridge_cour_titles;
 use crate::acquisition_release_search::{
     AutoCandidateEvaluationContext, CandidateTitleMatch, ReleaseAutoDecisionCode,
     candidate_presents_identity_disambiguator, context_free_identity_anchor_keys,
-    decision_explanation_value_for, evaluate_auto_candidate_with_step, external_id_agreement,
+    evaluate_auto_candidate_with_step, external_id_agreement,
     parsed_release_matches_title_evidence, release_decision_explanation_for,
     series_movie_search_title,
 };
@@ -5787,13 +5787,7 @@ impl AppUseCase {
             .zip(&explanations)
             .map(|((_, _, candidate, decision_code, _), explanation)| {
                 rss_decision_parks(*decision_code)
-                    .then(|| {
-                        external::pending_explanation_for(
-                            candidate.as_ref(),
-                            *decision_code,
-                            explanation.as_str(),
-                        )
-                    })
+                    .then(|| external::pending_explanation_for(candidate.as_ref(), explanation))
                     .flatten()
             })
             .collect::<Vec<_>>();

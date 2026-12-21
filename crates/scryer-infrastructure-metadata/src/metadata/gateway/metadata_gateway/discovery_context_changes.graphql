@@ -21,7 +21,6 @@ fragment DiscoveryContextChangesTitleFields on DiscoveryContextChangesTitle {
   target_key
   target_kind
   resolved
-  resolved_title_id
   display_title
   original_title
   original_language
@@ -97,7 +96,8 @@ fragment DiscoveryContextChangesTitleFields on DiscoveryContextChangesTitle {
     key
   }
   rank_components {
-    name
+    kind
+    source
     value
   }
   source_count

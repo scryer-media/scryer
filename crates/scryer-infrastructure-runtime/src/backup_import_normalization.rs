@@ -227,7 +227,7 @@ fn normalize_release_decision_import_object(
             )
         })?;
         encoder
-            .encode_serialized(&compact)
+            .encode(Some(&compact))
             .map_err(|error| {
                 AppError::validation_refused(
                     crate::error_reasons::DATASTORE_RESTORED_EXPLANATION_INVALID,
@@ -743,7 +743,7 @@ mod tests {
 
     use super::{
         DomainEventPayloadEncoder, ImportColumnKind, ImportColumnRule,
-        ReleaseDecisionExplanationEncoder, blob_value, legacy_json_value,
+        ReleaseDecisionExplanationEncoder, blob_value,
         normalize_domain_event_import_object, normalize_import_object_for_target,
         normalize_release_decision_import_object, normalize_title_import_object,
         strip_nonportable_backup_fields, validate_restore_manifest_table_set,
@@ -1304,8 +1304,8 @@ mod tests {
             .unwrap()
             .unwrap();
         assert_eq!(
-            serde_json::from_str::<JsonValue>(&decoded).unwrap(),
-            explanation
+            decoded,
+            r#"{"quality_profile_decision":{"scoring_log":[{"code":"quality_tier","delta":10}]}}"#
         );
     }
 
@@ -1359,13 +1359,20 @@ mod tests {
             JsonValue::String("not-json".to_string()),
         ];
         let mut shared = ReleaseDecisionExplanationEncoder::new();
-        for explanation in explanations {
-            let expected = legacy_json_value(explanation.clone(), "explanation_json")
-                .ok()
-                .and_then(|value| serde_json::to_string(&value).ok())
-                .and_then(|compact| encode_release_decision_explanation(Some(&compact)).ok())
-                .flatten()
-                .map_or(JsonValue::Null, |bytes| blob_value(&bytes));
+        for (index, explanation) in explanations.into_iter().enumerate() {
+            // Only the explanation-shaped document restores; every other
+            // one is not an explanation and restores as null.
+            let expected = if index == 1 {
+                blob_value(
+                    &encode_release_decision_explanation(Some(
+                        r#"{"quality_profile_decision":{"scoring_log":[{"code":"quality_tier","delta":10}]}}"#,
+                    ))
+                    .unwrap()
+                    .unwrap(),
+                )
+            } else {
+                JsonValue::Null
+            };
             let mut object =
                 JsonMap::from_iter([("explanation_json".to_string(), explanation.clone())]);
             normalize_release_decision_import_object(&mut object, &mut shared).unwrap();

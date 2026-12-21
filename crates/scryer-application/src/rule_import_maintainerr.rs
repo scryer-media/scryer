@@ -16,13 +16,12 @@ use crate::lifecycle_rules::maintainerr::{
 use crate::lifecycle_rules::service::LifecycleRuleDraft;
 use crate::rule_import::{
     FetchedMaintainerrRules, MAX_ITEMS, PlannedRuleImportItem, PlannedRuleImportTranslation,
-    RuleImportFact, RuleImportItemState, RuleImportPlanContext, RuleImportSaveContext,
-    RuleImportSaveOutcome, refusal,
+    RuleImportFact, RuleImportFactDetails, RuleImportFactSeverity, RuleImportItemState,
+    RuleImportPlanContext, RuleImportSaveContext, RuleImportSaveOutcome, refusal,
 };
 use crate::rules::builder_model::BuilderModelChange;
 use crate::{AppError, AppResult, AppUseCase};
 use scryer_domain::User;
-use serde_json::json;
 
 pub mod reasons {
     /// The rule group could not be translated, so it was saved as a disabled
@@ -50,13 +49,14 @@ pub struct PlannedMaintainerrLifecycleRule {
 
 fn diagnostic_fact(diagnostic: MaintainerrDiagnostic) -> RuleImportFact {
     let severity = match diagnostic.severity {
-        MaintainerrDiagnosticSeverity::Error => "ERROR",
-        MaintainerrDiagnosticSeverity::Warning => "WARNING",
+        MaintainerrDiagnosticSeverity::Error => RuleImportFactSeverity::Error,
+        MaintainerrDiagnosticSeverity::Warning => RuleImportFactSeverity::Warning,
     };
-    RuleImportFact::new(diagnostic.code, diagnostic.message).with_details(json!({
-        "severity": severity,
-        "ruleIndex": diagnostic.rule_index,
-    }))
+    RuleImportFact::new(diagnostic.code, diagnostic.message).with_details(RuleImportFactDetails {
+        severity: Some(severity),
+        rule_index: Some(diagnostic.rule_index),
+        ..RuleImportFactDetails::default()
+    })
 }
 
 /// The warning that a group tied to one media-server library imports as a

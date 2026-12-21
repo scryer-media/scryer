@@ -3,6 +3,7 @@ impl AppUseCase {
         &self,
         actor: &User,
         title_id: &str,
+        explanation: crate::ExplanationRead,
     ) -> AppResult<TitleAcquisitionDiagnostics> {
         let title = self
             .services
@@ -18,7 +19,7 @@ impl AppUseCase {
             .services
             .workflow
             .acquisition_scope_states
-            .list_release_decisions_for_title(title_id, 25, 0)
+            .list_release_decisions_for_title(title_id, 25, 0, explanation)
             .await?;
         // Counted in the store, so a title with any number of scopes reads
         // one row per status.

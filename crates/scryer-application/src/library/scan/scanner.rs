@@ -617,21 +617,13 @@ pub struct DiscoveryProviderSignal {
     pub key: String,
 }
 
-/// One named contribution to SMG's ranking of a discovery title:
-/// SMG's `DiscoveryRankComponent`. Names are SMG's diagnostic labels and
-/// carry free parts (target keys, sources), so they stay text.
-#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
-pub struct DiscoveryRankComponent {
-    pub name: String,
-    pub value: f64,
-}
+pub use crate::discovery_rank::DiscoveryRankComponent;
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
 pub struct DiscoveryTitle {
     pub target_key: String,
     pub target_kind: String,
     pub resolved: bool,
-    pub resolved_title_id: String,
     pub display_title: String,
     pub original_title: String,
     /// The target's original language as SMG reports it. Only the public

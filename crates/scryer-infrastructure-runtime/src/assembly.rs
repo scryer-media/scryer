@@ -3194,6 +3194,15 @@ mod tests {
         Ok(())
     }
 
+    /// The explanation the backup matrix seeds, carrying the source's
+    /// fingerprint as the candidate's guid.
+    fn backup_matrix_explanation(fingerprint: &str) -> String {
+        format!(
+            r#"{{"candidate":{{"guid":{}}},"quality_profile_decision":{{"scoring_log":[{{"code":"backup_matrix","delta":100}}]}}}}"#,
+            scryer_codec::json::to_string(fingerprint).unwrap_or_default()
+        )
+    }
+
     async fn seed_backup_matrix_runtime_state(
         datastore: &StoreDatastore,
         coverage_fingerprint: &str,
@@ -3236,14 +3245,10 @@ mod tests {
                 candidate_score: 100,
                 current_score: None,
                 score_delta: None,
-                explanation_json: Some(scryer_application::ReleaseDecisionExplanation::from_value(
-                    &serde_json::json!({
-                        "quality_profile_decision": {
-                            "scoring_log": [{"code": "backup_matrix", "delta": 100}],
-                        },
-                        "fingerprint": coverage_fingerprint,
-                    }),
-                )),
+                explanation_json: Some(
+                    scryer_codec::json::from_str(&backup_matrix_explanation(coverage_fingerprint))
+                        .map_err(|error| AppError::Repository(error.to_string()))?,
+                ),
                 created_at: now.to_rfc3339(),
             })
             .await?;
@@ -3612,17 +3617,17 @@ mod tests {
         assert!(emby.bool("connect_enabled")?);
 
         let release_decisions = WantedStore::new(datastore.clone())
-            .list_release_decisions_for_title("backup-lattice-title", 10, 0)
+            .list_release_decisions_for_title("backup-lattice-title", 10, 0, scryer_application::ExplanationRead::Read)
             .await?;
         assert_eq!(release_decisions.len(), 1);
         let explanation = release_decisions[0]
             .explanation_json
-            .as_deref()
+            .as_ref()
             .expect("restored release decision should retain its explanation");
         assert_eq!(
-            serde_json::from_str::<serde_json::Value>(explanation)
-                .map_err(|error| AppError::Repository(error.to_string()))?["fingerprint"],
-            "source-fingerprint",
+            scryer_codec::json::to_string(explanation)
+                .map_err(|error| AppError::Repository(error.to_string()))?,
+            backup_matrix_explanation("source-fingerprint"),
             "compressed release-decision explanations should survive logical backup restore"
         );
 

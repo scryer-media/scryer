@@ -5004,6 +5004,23 @@ engine = "postgres"
 scope = "all"
 
 [[migration]]
+version = 398
+description = "discovery item rank blobs"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0398_discovery_item_rank_blobs.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0398_discovery_item_rank_blobs.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
 version = 399
 description = "title labels"
 checksum_algo = "blake3"

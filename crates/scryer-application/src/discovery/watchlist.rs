@@ -858,6 +858,7 @@ fn discovery_watchlist_row_card(
         chart_signals: Vec::new(),
         provider_signals: Vec::new(),
         rank_components: Vec::new(),
+        top_reason: None,
         source_count: None,
         edge_count: None,
         relation_count: None,

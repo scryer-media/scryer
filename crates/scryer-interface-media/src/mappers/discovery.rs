@@ -625,6 +625,7 @@ fn from_discovery_home_card(
         content_type,
         is_adult: item.is_adult,
         owned_in_input: item.owned_in_input,
+        top_reason: item.top_reason.map(from_discovery_top_reason),
     })
 }
 
@@ -835,6 +836,7 @@ pub fn from_discovery_item(app: &AppUseCase, item: DiscoveryItemRecord) -> Disco
         relation_count: item.relation_count,
         source_subject_count: item.source_subject_count,
         rank_score: item.rank_score,
+        top_reason: item.top_reason.map(from_discovery_top_reason),
         matched_subject_titles: item.matched_subject_titles,
         matched_subject_count: item.matched_subject_count,
         tmdb_collection_id: item.tmdb_collection_id,
@@ -846,6 +848,99 @@ pub fn from_discovery_item(app: &AppUseCase, item: DiscoveryItemRecord) -> Disco
         context_terms: item.context_terms,
         group_id: None,
     }
+}
+
+/// The wire value of a discovery item's top reason.
+pub fn from_discovery_top_reason(
+    reason: scryer_application::DiscoveryTopReason,
+) -> DiscoveryTopReasonValue {
+    use scryer_application::DiscoveryTopReason as Reason;
+    match reason {
+        Reason::DirectRelation => DiscoveryTopReasonValue::DirectRelation,
+        Reason::AudienceOverlap => DiscoveryTopReasonValue::AudienceOverlap,
+        Reason::SameCollection => DiscoveryTopReasonValue::SameCollection,
+        Reason::SharedCollectionOrCreators => DiscoveryTopReasonValue::SharedCollectionOrCreators,
+        Reason::SimilarTaste => DiscoveryTopReasonValue::SimilarTaste,
+        Reason::SharedGenresAndTags => DiscoveryTopReasonValue::SharedGenresAndTags,
+        Reason::SimilarStory => DiscoveryTopReasonValue::SimilarStory,
+        Reason::Popular => DiscoveryTopReasonValue::Popular,
+        Reason::Charting => DiscoveryTopReasonValue::Charting,
+        Reason::NewRelease => DiscoveryTopReasonValue::NewRelease,
+        Reason::Curated => DiscoveryTopReasonValue::Curated,
+    }
+}
+
+fn from_discovery_rank_component_kind(
+    kind: scryer_application::DiscoveryRankComponentKind,
+) -> DiscoveryRankComponentKindValue {
+    use DiscoveryRankComponentKindValue as Value;
+    use scryer_application::DiscoveryRankComponentKind as Kind;
+    match kind {
+        Kind::RelatedScore => Value::RelatedScore,
+        Kind::RelatedEdge => Value::RelatedEdge,
+        Kind::RelatedStructural => Value::RelatedStructural,
+        Kind::RelatedTaste => Value::RelatedTaste,
+        Kind::RelatedOverlap => Value::RelatedOverlap,
+        Kind::RelatedSemantic => Value::RelatedSemantic,
+        Kind::RelatedPopularity => Value::RelatedPopularity,
+        Kind::RelatedEvidence => Value::RelatedEvidence,
+        Kind::TasteNarrative => Value::TasteNarrative,
+        Kind::TasteExperience => Value::TasteExperience,
+        Kind::TasteGrade => Value::TasteGrade,
+        Kind::TasteTierWeight => Value::TasteTierWeight,
+        Kind::DiversifySlot => Value::DiversifySlot,
+        Kind::DiversifyObjective => Value::DiversifyObjective,
+        Kind::DiversifyMaxRedundancy => Value::DiversifyMaxRedundancy,
+        Kind::DiversifyRedundantWith => Value::DiversifyRedundantWith,
+        Kind::BaseRank => Value::BaseRank,
+        Kind::Assertion => Value::Assertion,
+        Kind::PopularityDiscount => Value::PopularityDiscount,
+        Kind::CollectionMemberRank => Value::CollectionMemberRank,
+        Kind::ChartHeat => Value::ChartHeat,
+        Kind::MalStatisticsTotal => Value::MalStatisticsTotal,
+        Kind::MalStatisticsPlanToWatch => Value::MalStatisticsPlanToWatch,
+        Kind::MalStatisticsDroppedPenalty => Value::MalStatisticsDroppedPenalty,
+        Kind::MatchConfidence => Value::MatchConfidence,
+        Kind::ReleaseWindow => Value::ReleaseWindow,
+        Kind::Curated => Value::Curated,
+        Kind::ImdbRating => Value::ImdbRating,
+        Kind::Demand => Value::Demand,
+        Kind::RelationStrength => Value::RelationStrength,
+        Kind::SourceAgreement => Value::SourceAgreement,
+        Kind::Unknown => Value::Unknown,
+    }
+}
+
+fn from_discovery_rank_component_source(
+    source: scryer_application::DiscoveryRankComponentSource,
+) -> DiscoveryRankComponentSourceValue {
+    use DiscoveryRankComponentSourceValue as Value;
+    use scryer_application::DiscoveryRankComponentSource as Source;
+    match source {
+        Source::Target => Value::Target,
+        Source::TmdbCollection => Value::TmdbCollection,
+        Source::Anidb => Value::Anidb,
+        Source::Anilist => Value::Anilist,
+        Source::Mal => Value::Mal,
+        Source::Tmdb => Value::Tmdb,
+        Source::Tvdb => Value::Tvdb,
+        Source::Trakt => Value::Trakt,
+        Source::Other => Value::Other,
+    }
+}
+
+/// The wire form of one item's rank components.
+pub fn from_discovery_rank_components(
+    components: Vec<scryer_application::DiscoveryRankComponent>,
+) -> Vec<DiscoveryRankComponentPayload> {
+    components
+        .into_iter()
+        .map(|component| DiscoveryRankComponentPayload {
+            kind: from_discovery_rank_component_kind(component.kind),
+            source: component.source.map(from_discovery_rank_component_source),
+            value: component.value,
+        })
+        .collect()
 }
 
 pub fn from_discovery_neighbors(

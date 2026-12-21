@@ -17,6 +17,11 @@ pub mod diagnostics;
 #[cfg(feature = "runtime-media-analysis")]
 pub use mediaprobe::probe as probe_media_file;
 mod discovery;
+pub mod discovery_rank;
+pub use discovery_rank::{
+    DiscoveryRankComponentKind, DiscoveryRankComponentSource, DiscoveryTopReason,
+    derive_discovery_top_reason,
+};
 pub mod disk;
 pub use discovery::{
     CatalogOwnershipDecisions, DISCOVERY_CREDIBLE_RATING_MIN_VOTES,
@@ -151,6 +156,7 @@ mod oauth;
 pub mod overlays;
 pub mod persisted_records;
 pub mod plugin_failure;
+pub(crate) mod present_or_null;
 pub mod reference_bundle;
 pub use plugin_failure::{PluginFailure, PluginFailureReason, plugin_codes};
 mod plugins;
@@ -237,6 +243,9 @@ pub use acquisition::match_facts::{
 };
 pub(crate) use acquisition::policy as acquisition_policy;
 pub(crate) use acquisition::release_search as acquisition_release_search;
+pub use acquisition::decision_explanation::{
+    Recorded, RecordedName, ReleaseDecisionExplanation, ReleaseExplanation,
+};
 pub(crate) use acquisition::rss as app_usecase_rss;
 pub(crate) use acquisition::search_queries as acquisition_search_queries;
 pub(crate) use catalog::catalog as catalog_workflow;
@@ -302,7 +311,7 @@ pub use ports::{
     DiscoveryItemsQuery, DiscoveryItemsResult, DiscoveryItemsStorageQuery,
     DiscoveryNeighborCacheRecord, DiscoveryNeighborItemRecord, DiscoveryNumberCondition,
     DiscoveryNumberField, DiscoveryPendingContextChangeRecord, DiscoveryPruneReport,
-    DiscoveryPublicFeedCommit, DiscoveryRankComponentRecord, DiscoveryRepository,
+    DiscoveryPublicFeedCommit, DiscoveryRepository,
     DiscoverySectionItemsQuery, DiscoverySectionItemsRecord, DiscoverySectionRecord,
     DiscoverySectionResult, DiscoverySectionSort, DiscoverySourceTagRecord,
     DiscoverySubmittedSubjectRecord, DiscoverySyncRunRecord, DiscoverySyncStateRecord,
@@ -314,7 +323,7 @@ pub use ports::{
     MediaRequestUpdateResult, SeriesMovieExternalIdLookupMatch, SeriesMovieTmdbMatch,
     SubtitleSyncClient, SubtitleSyncJob, TitleArtworkUrlUpdate, TitleDeletePreviewInfo,
     TitleExternalIdLookup, TitleExternalIdLookupMatch, TitleExternalIdPresence,
-    TitleExternalIdPresenceLookup, UserUiSettingsRepository, parse_legacy_rank_component_value,
+    TitleExternalIdPresenceLookup, UserUiSettingsRepository,
 };
 pub(crate) mod normalize;
 pub use acquisition::submission::describe_acquisition_metrics;
@@ -511,7 +520,7 @@ pub use contracts::{
     ObservationResolution, ObservedClientJob, PendingReleasePageSort, PendingReleasesPageQuery,
     PendingStagedNzb, PersistedSeedGoals, PreparedIndexerArtifact, ProxyConfigUpdate,
     ProxyTestResult, QueueDownloadOutcome, QueuedDownloadResult, QueuedManualImport,
-    QueuedReleaseSelection, ReleaseDecisionsQuery, ResolvedDownloadArtifact, SearchMode,
+    ExplanationRead, QueuedReleaseSelection, ReleaseDecisionsQuery, ResolvedDownloadArtifact, SearchMode,
     SeedingProfileUpdate, StagedNzbRef, StandbyQueueChoice, StandbyQueueOutcome, StorageRootUsage,
     SubmissionConflictPolicy, SubmissionScope, SubmissionScopeConflict, SubtitleCleanupInput,
     SubtitleCleanupOrigin, SubtitleCleanupOutput, SubtitleGenerationImage, SubtitleGenerationInput,
@@ -1005,7 +1014,7 @@ pub use types::{
     PrimaryCollectionSummary, ReassignEpisodeFileResult, RecycleBinBatchJobAccepted,
     RecycleBinFreeSpaceClearing, RecycleBinFreeSpaceUnit, RecycleBinSettings,
     RecycleRestoreConflictPolicy, RecycleRestorePreview, RecycleRestorePreviewItem, RecycledItem,
-    RecycledItemHistory, ReleaseDecision, ReleaseDecisionExplanation,
+    RecycledItemHistory, ReleaseDecision,
     ReleaseDownloadAttemptOutcome, ReleaseDownloadFailureRecord, ReleaseDownloadFailureSignature,
     ResolvePendingImportResult, RuntimePathStyle, SavedFilter, SavedFilterDraft, SavedFilterScope,
     SavedFilterUpdate, ScopedExternalId, SortDirection, SystemHealth, TITLE_ARTWORK_LIMIT_PER_KIND,

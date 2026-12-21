@@ -376,6 +376,8 @@ pub struct DiscoveryHomeCardPayload {
     pub is_adult: bool,
     /// Whether the target is already owned in the input scope.
     pub owned_in_input: bool,
+    /// Why the item is recommended, or null when its ranking gives no reason.
+    pub top_reason: Option<DiscoveryTopReasonValue>,
 }
 
 #[derive(SimpleObject, Clone)]
@@ -691,6 +693,8 @@ pub struct DiscoveryItemPayload {
     pub source_subject_count: Option<i32>,
     /// Ranking score used for ordering, or null when not computed.
     pub rank_score: Option<f64>,
+    /// Why the item is recommended, or null when its ranking gives no reason.
+    pub top_reason: Option<DiscoveryTopReasonValue>,
     /// Titles of matched subjects contributing to this item.
     pub matched_subject_titles: Vec<String>,
     /// Number of matched subjects contributing to this item.
@@ -711,6 +715,139 @@ pub struct DiscoveryItemPayload {
     pub context_terms: Vec<String>,
     /// The `DiscoveryNeighborGroup` this related title belongs to; set only on `discoveryNeighbors` items, and null there when the related titles were not grouped.
     pub group_id: Option<i32>,
+}
+
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
+/// Why a discovery item is recommended: the strongest reason its ranking gives.
+pub enum DiscoveryTopReasonValue {
+    /// A metadata provider relates it to a title in the library.
+    DirectRelation,
+    /// People who watch a title in the library also watch it.
+    AudienceOverlap,
+    /// It belongs to a collection a library title belongs to.
+    SameCollection,
+    /// It shares a collection, creators or studio with the title it is related to.
+    SharedCollectionOrCreators,
+    /// It matches the library's taste.
+    SimilarTaste,
+    /// It shares genres and tags with the title it is related to.
+    SharedGenresAndTags,
+    /// Its story resembles the title it is related to.
+    SimilarStory,
+    /// It is popular.
+    Popular,
+    /// It is on a chart.
+    Charting,
+    /// It was released recently.
+    NewRelease,
+    /// It is on a curated list.
+    Curated,
+}
+
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
+/// What one discovery rank component measures.
+pub enum DiscoveryRankComponentKindValue {
+    /// Final blended score of a related-title candidate.
+    RelatedScore,
+    /// Related-title evidence lane: a provider relation edge, 0 to 1.
+    RelatedEdge,
+    /// Related-title evidence lane: shared collection, creators or studio, 0 to 1.
+    RelatedStructural,
+    /// Related-title evidence lane: taste similarity, 0 to 1.
+    RelatedTaste,
+    /// Related-title evidence lane: shared tags and genres, 0 to 1.
+    RelatedOverlap,
+    /// Related-title evidence lane: semantic similarity of the descriptions, 0 to 1.
+    RelatedSemantic,
+    /// Related-title popularity tilt, 0 to 1; not evidence of relation.
+    RelatedPopularity,
+    /// Combined related-title evidence before the popularity tilt, 0 to 1.
+    RelatedEvidence,
+    /// Narrative-axis taste score.
+    TasteNarrative,
+    /// Experience-axis taste score.
+    TasteExperience,
+    /// Taste grade.
+    TasteGrade,
+    /// Taste tier multiplier.
+    TasteTierWeight,
+    /// Slot the diversification pass placed the candidate in.
+    DiversifySlot,
+    /// Objective value the candidate won its slot with.
+    DiversifyObjective,
+    /// Largest redundancy with an already-placed candidate.
+    DiversifyMaxRedundancy,
+    /// Redundancy with one already-placed title.
+    DiversifyRedundantWith,
+    /// The target's own popularity base rank.
+    BaseRank,
+    /// Score of a relation assertion linking the target to a library title.
+    Assertion,
+    /// Popularity discount applied to a co-watch relation, 0 to 1.
+    PopularityDiscount,
+    /// Rank of the target within a collection a library title belongs to.
+    CollectionMemberRank,
+    /// Chart heat of a charted title.
+    ChartHeat,
+    /// MyAnimeList member count.
+    MalStatisticsTotal,
+    /// MyAnimeList plan-to-watch count.
+    MalStatisticsPlanToWatch,
+    /// Penalty for a high MyAnimeList dropped ratio.
+    MalStatisticsDroppedPenalty,
+    /// Confidence of a chart entry's title match.
+    MatchConfidence,
+    /// Recency score of a newly released title.
+    ReleaseWindow,
+    /// Position on a curated list.
+    Curated,
+    /// IMDb rating signal.
+    ImdbRating,
+    /// Demand signal.
+    Demand,
+    /// Strength of a relation edge.
+    RelationStrength,
+    /// Agreement bonus for several sources asserting a relation.
+    SourceAgreement,
+    /// A component this server does not classify.
+    Unknown,
+}
+
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
+/// Where the evidence behind a discovery rank component came from.
+pub enum DiscoveryRankComponentSourceValue {
+    /// The target's own signals.
+    Target,
+    /// A TMDB collection a library title belongs to.
+    TmdbCollection,
+    /// AniDB.
+    Anidb,
+    /// AniList.
+    Anilist,
+    /// MyAnimeList.
+    Mal,
+    /// TMDB.
+    Tmdb,
+    /// TheTVDB.
+    Tvdb,
+    /// Trakt.
+    Trakt,
+    /// A source this server does not classify.
+    Other,
+}
+
+#[derive(SimpleObject, Clone)]
+/// One contribution to a discovery item's ranking, from the metadata gateway.
+pub struct DiscoveryRankComponentPayload {
+    /// What the component measures.
+    pub kind: DiscoveryRankComponentKindValue,
+    /// Where its evidence came from, or null when it names no source.
+    pub source: Option<DiscoveryRankComponentSourceValue>,
+    /// The component's value, on the scale its kind describes.
+    pub value: f64,
 }
 
 #[derive(SimpleObject, Clone)]

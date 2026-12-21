@@ -109,7 +109,7 @@ pub(crate) async fn record_release_decisions(
 
 /// One decision to record, with the explanation its row stores already
 /// built: `release_decision_explanation_for(candidate, decision_code)`, or
-/// text proven equal to it.
+/// one equal to it.
 pub(crate) struct ExplainedReleaseDecision<'a> {
     pub(crate) candidate: &'a IndexerSearchResult,
     pub(crate) decision_code: ReleaseAutoDecisionCode,
@@ -272,10 +272,13 @@ pub(crate) async fn record_pending_release_decision(
         candidate_score,
         current_score: incumbent_bar,
         score_delta: incumbent_bar.map(|bar| candidate_score - bar),
+        // What the parked row stored: a full explanation, or a scoring log
+        // alone for rows parked before it kept one. Text that is neither is
+        // not recorded, as the store refused it before.
         explanation_json: pending
             .scoring_log_json
-            .clone()
-            .map(crate::ReleaseDecisionExplanation::untrusted),
+            .as_deref()
+            .and_then(|stored| scryer_codec::json::from_str(stored).ok()),
         created_at: now.to_rfc3339(),
     };
 
@@ -318,7 +321,12 @@ impl AppUseCase {
                 .services
                 .workflow
                 .acquisition_scope_states
-                .list_release_decisions_for_acquisition_scope_state(wid, query.limit, query.offset)
+                .list_release_decisions_for_acquisition_scope_state(
+                    wid,
+                    query.limit,
+                    query.offset,
+                    query.explanation,
+                )
                 .await?;
             let total = if query.skip_total {
                 0
@@ -345,7 +353,7 @@ impl AppUseCase {
                 .services
                 .workflow
                 .acquisition_scope_states
-                .list_release_decisions_for_title(tid, query.limit, query.offset)
+                .list_release_decisions_for_title(tid, query.limit, query.offset, query.explanation)
                 .await?;
             let total = if query.skip_total {
                 0

@@ -3850,6 +3850,22 @@ impl JobAndDownloadQueries {
         Ok(item.map(|item| from_discovery_item(&app, item)))
     }
 
+    /// The ranking components of one discovery item, read only for that item, in the order the metadata gateway gave them. Returns null when `discoveryItemDetail` would return null for the same input, and an empty list when the item has none stored.
+    async fn discovery_item_rank_components(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "Discovery item identity and scope used for the lookup.")]
+        input: DiscoveryItemDetailInput,
+    ) -> GqlResult<Option<Vec<DiscoveryRankComponentPayload>>> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let components = app
+            .discovery_item_rank_components(&actor, discovery_item_detail_query_from_input(input))
+            .await
+            .map_err(to_gql_error)?;
+        Ok(components.map(mappers::from_discovery_rank_components))
+    }
+
     /// Return catalog discovery results for the requested target and filters.
     async fn catalog_discovery(
         &self,
@@ -4793,6 +4809,11 @@ impl AcquisitionQueries {
             item_types: wanted_item_types(item_types),
             exclude_item_types: wanted_item_types(exclude_item_types),
         };
+        let selection = ExplanationSelection::of(
+            ctx.look_ahead()
+                .field("items")
+                .field("latestReleaseDecision"),
+        );
         let (views, total) = app
             .list_wanted_scope_views(
                 &actor,
@@ -4803,14 +4824,10 @@ impl AcquisitionQueries {
                 filter,
                 limit,
                 offset,
+                selection.read(),
             )
             .await
             .map_err(to_gql_error)?;
-        let selection = ExplanationSelection::of(
-            ctx.look_ahead()
-                .field("items")
-                .field("latestReleaseDecision"),
-        );
         let items = views
             .into_iter()
             .map(|view| from_wanted_scope_view_selecting(view, selection))
@@ -4890,11 +4907,11 @@ impl AcquisitionQueries {
     ) -> GqlResult<TitleAcquisitionDiagnosticsPayload> {
         let app = app_from_ctx(ctx)?;
         let actor = actor_from_ctx(ctx)?;
+        let selection = ExplanationSelection::of(ctx.look_ahead().field("recentDecisions"));
         let diagnostics = app
-            .title_acquisition_diagnostics(&actor, title_id.as_ref())
+            .title_acquisition_diagnostics(&actor, title_id.as_ref(), selection.read())
             .await
             .map_err(to_gql_error)?;
-        let selection = ExplanationSelection::of(ctx.look_ahead().field("recentDecisions"));
         Ok(
             from_title_acquisition_diagnostics_selecting(diagnostics, selection)
                 .map_err(to_gql_error)?,

@@ -1234,6 +1234,20 @@ pub struct ReleaseDecisionsQuery {
     pub offset: i64,
     /// The caller reads no total, so it is not counted and comes back as 0.
     pub skip_total: bool,
+    /// Whether the decisions come back with their recorded explanations.
+    pub explanation: ExplanationRead,
+}
+
+/// Whether a read of release decisions loads and decodes each decision's
+/// recorded explanation. A skipped explanation reads as `None`; every other
+/// field of the decision is the same either way.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum ExplanationRead {
+    /// The explanation is read and decoded with the decision.
+    #[default]
+    Read,
+    /// The explanation is left in storage.
+    Skip,
 }
 
 /// Ordering for a paged pending-releases read. Preserves the historic per-call

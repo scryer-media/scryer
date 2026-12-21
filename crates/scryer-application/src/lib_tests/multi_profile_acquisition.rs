@@ -1349,6 +1349,7 @@ async fn the_wanted_list_keeps_each_profile_view_and_row_apart() {
             crate::WantedViewFilter::default(),
             50,
             0,
+            crate::ExplanationRead::Read,
         )
         .await
         .expect("wanted list");
@@ -1374,6 +1375,7 @@ async fn missing_view_keys(fixture: &MultiProfileFixture) -> Vec<String> {
             crate::WantedViewFilter::default(),
             50,
             0,
+            crate::ExplanationRead::Read,
         )
         .await
         .expect("wanted list");

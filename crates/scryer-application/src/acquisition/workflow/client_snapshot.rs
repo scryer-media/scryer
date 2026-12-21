@@ -2868,13 +2868,13 @@ fn standby_row(
         .quality_profile_decision
         .as_ref()
         .and_then(|decision| {
-            scryer_codec::json::to_string(
-                &decision
+            scryer_codec::json::to_string(&crate::ReleaseDecisionExplanation::ScoringLog(
+                decision
                     .scoring_log
                     .iter()
-                    .map(|entry| serde_json::json!({"code": entry.code, "delta": entry.delta, "kind": entry.kind}))
-                    .collect::<Vec<_>>(),
-            )
+                    .map(crate::acquisition::decision_explanation::RecordedScoringEntry::of)
+                    .collect(),
+            ))
             .ok()
         });
 

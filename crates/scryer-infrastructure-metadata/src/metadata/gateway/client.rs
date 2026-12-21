@@ -5132,6 +5132,21 @@ mod tests {
         }
     }
 
+    /// SMG's own title id on a discovery target is never stored or shown, so
+    /// no discovery document asks for it.
+    #[test]
+    fn discovery_documents_leave_out_the_gateway_title_id() {
+        for query in [
+            graphql_docs::DISCOVER_PUBLIC_FEED_QUERY,
+            graphql_docs::DISCOVERY_CONTEXT_SNAPSHOT_PAGE_QUERY,
+            graphql_docs::DISCOVERY_CONTEXT_CHANGES_QUERY,
+            graphql_docs::COLLECTION_COMPLETIONS_QUERY,
+            graphql_docs::TITLE_RECOMMENDATIONS_QUERY,
+        ] {
+            assert!(!query.contains("resolved_title_id"));
+        }
+    }
+
     #[test]
     fn discovery_title_applies_rating_provenance_as_external_ratings() {
         let mut item = scryer_application::DiscoveryTitle {

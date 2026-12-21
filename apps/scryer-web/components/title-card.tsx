@@ -60,6 +60,8 @@ export type TitleCardProps = {
   title: string;
   /** Release year (or any short subtitle), shown under the title. */
   year?: number | string | null;
+  /** One short line under the year, e.g. why a discovery item is shown (already localized). */
+  caption?: string | null;
   /** Facet drives the top-left badge label + color. */
   facet?: Facet | null;
   /** Override the badge text (already localized). Defaults to the facet label. */
@@ -142,6 +144,7 @@ export type TitleCardProps = {
 function TitleCardImpl({
   title,
   year,
+  caption,
   facet,
   facetLabel,
   posterUrl,
@@ -472,6 +475,16 @@ function TitleCardImpl({
             )}
           >
             {year}
+          </p>
+        ) : null}
+        {caption ? (
+          <p
+            className={cn(
+              "mt-0.5 line-clamp-1 font-medium text-white/60",
+              compact ? "text-[10.5px]" : "text-[11.5px]",
+            )}
+          >
+            {caption}
           </p>
         ) : null}
       </div>

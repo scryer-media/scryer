@@ -2592,38 +2592,29 @@ pub(crate) fn candidate_carries_auto_decision(
 }
 
 pub(crate) fn serialize_decision_explanation(candidate: &IndexerSearchResult) -> Option<String> {
-    scryer_codec::json::to_string(&decision_explanation_value(candidate)).ok()
+    scryer_codec::json::to_string(&decision_explanation(candidate)).ok()
 }
 
-/// The explanation a release decision records, serialized once into the
-/// form the store compresses as it is.
+/// The explanation a release decision records for `candidate` as annotated.
 #[cfg(test)]
 pub(crate) fn release_decision_explanation(
     candidate: &IndexerSearchResult,
 ) -> crate::ReleaseDecisionExplanation {
-    crate::ReleaseDecisionExplanation::from_value(&decision_explanation_value(candidate))
+    decision_explanation(candidate)
 }
 
 /// The explanation `candidate` records once annotated with `code` — what
-/// [`annotate_auto_decision`] on a copy of the candidate and then serializing
+/// [`annotate_auto_decision`] on a copy of the candidate and then building
 /// its explanation produce — without copying the candidate.
 pub(crate) fn release_decision_explanation_for(
     candidate: &IndexerSearchResult,
     code: ReleaseAutoDecisionCode,
 ) -> crate::ReleaseDecisionExplanation {
-    crate::ReleaseDecisionExplanation::from_value(&decision_explanation_value_for(candidate, code))
-}
-
-/// [`release_decision_explanation_for`] as a value.
-pub(crate) fn decision_explanation_value_for(
-    candidate: &IndexerSearchResult,
-    code: ReleaseAutoDecisionCode,
-) -> serde_json::Value {
-    explanation_value(
+    release_explanation(
         candidate,
         AutoDecisionAnnotation {
             eligible: Some(code.is_eligible()),
-            code: Some(code.as_str()),
+            code: Some(crate::Recorded::Known(code)),
             summary: Some(code.summary()),
         },
     )
@@ -2633,7 +2624,7 @@ pub(crate) fn decision_explanation_value_for(
 /// [`annotate_auto_decision`] sets them on a candidate.
 struct AutoDecisionAnnotation<'a> {
     eligible: Option<bool>,
-    code: Option<&'a str>,
+    code: Option<crate::Recorded<ReleaseAutoDecisionCode>>,
     summary: Option<&'a str>,
 }
 
@@ -2641,71 +2632,86 @@ impl<'a> AutoDecisionAnnotation<'a> {
     fn of(candidate: &'a IndexerSearchResult) -> Self {
         Self {
             eligible: candidate.auto_eligible,
-            code: candidate.auto_decision_code.as_deref(),
+            code: candidate
+                .auto_decision_code
+                .as_deref()
+                .map(crate::Recorded::from_name),
             summary: candidate.auto_decision_summary.as_deref(),
         }
     }
 }
 
-fn decision_explanation_value(candidate: &IndexerSearchResult) -> serde_json::Value {
-    explanation_value(candidate, AutoDecisionAnnotation::of(candidate))
+fn decision_explanation(candidate: &IndexerSearchResult) -> crate::ReleaseDecisionExplanation {
+    release_explanation(candidate, AutoDecisionAnnotation::of(candidate))
 }
 
-fn explanation_value(
+fn release_explanation(
     candidate: &IndexerSearchResult,
     auto_decision: AutoDecisionAnnotation<'_>,
-) -> serde_json::Value {
+) -> crate::ReleaseDecisionExplanation {
+    use crate::acquisition::decision_explanation::{
+        RecordedAutoDecision, RecordedCandidate, RecordedExternalIdConflict, RecordedParse,
+        RecordedQualityDecision, RecordedScoringEntry,
+    };
     let quality = candidate.quality_profile_decision.as_ref();
-    let scoring_log = quality
-        .map_or_default(|decision| {
-            decision
-                .scoring_log
-                .iter()
-                .map(|entry| serde_json::json!({"code": entry.code, "delta": entry.delta, "kind": entry.kind}))
-                .collect::<Vec<_>>()
+    let parsed = candidate
+        .parsed_release_metadata
+        .as_ref()
+        .map(|parsed| RecordedParse {
+            raw_title: Some(parsed.raw_title.clone()),
+            normalized_title: Some(parsed.normalized_title.clone()),
+            normalized_title_variants: Some(parsed.normalized_title_variants.clone()),
+            year: Some(parsed.year),
+            quality: Some(parsed.quality.clone()),
+            source: Some(parsed.source.map(crate::Recorded::Known)),
+            release_group: Some(parsed.release_group.clone()),
+            disposition: Some(crate::Recorded::Known(parsed.disposition)),
+            parse_family: Some(crate::Recorded::Known(parsed.parse_family)),
+            parse_confidence: Some(f64::from(parsed.parse_confidence)),
+            is_ambiguous: Some(parsed.is_ambiguous),
+            parse_hints: Some(parsed.parse_hints.clone()),
         });
-    let parsed = candidate.parsed_release_metadata.as_ref().map(|parsed| {
-        serde_json::json!({
-            "raw_title": parsed.raw_title.as_str(),
-            "normalized_title": parsed.normalized_title.as_str(),
-            "normalized_title_variants": &parsed.normalized_title_variants,
-            "year": parsed.year,
-            "quality": parsed.quality.as_deref(),
-            "source": parsed.source.as_ref().map(|source| format!("{source:?}")),
-            "release_group": parsed.release_group.as_deref(),
-            "disposition": format!("{:?}", parsed.disposition),
-            "parse_family": format!("{:?}", parsed.parse_family),
-            "parse_confidence": parsed.parse_confidence,
-            "is_ambiguous": parsed.is_ambiguous,
-            "parse_hints": &parsed.parse_hints,
-        })
-    });
-    serde_json::json!({
-        "candidate": {
-            "source": candidate.source.as_str(),
-            "source_kind": candidate.source_kind.map(|kind| kind.as_str()),
-            "guid": candidate.guid.as_deref(),
-            "download_url_present": candidate.download_url.as_deref().is_some_and(|value| !value.trim().is_empty()),
-            "link_present": candidate.link.as_deref().is_some_and(|value| !value.trim().is_empty()),
-            "external_id_conflicts": candidate.extra.get(EXTERNAL_ID_CONFLICTS_EXTRA_KEY),
-        },
-        "auto_decision": {
-            "eligible": auto_decision.eligible,
-            "code": auto_decision.code,
-            "summary": auto_decision.summary,
-            "decided_by": quality
-                .and_then(|decision| decision.decided_by)
-                .map(crate::ReleaseDecidingStep::as_str),
-        },
-        "quality_profile_decision": {
-            "allowed": quality.map(|decision| decision.allowed),
-            "block_codes": quality.map(|decision| &decision.block_codes),
-            "release_score": quality.map(|decision| decision.release_score),
-            "preference_score": quality.map(|decision| decision.preference_score),
-            "scoring_log": scoring_log,
-        },
-        "parsed": parsed,
-    })
+    let not_blank = |value: Option<&str>| value.is_some_and(|value| !value.trim().is_empty());
+    crate::ReleaseDecisionExplanation::Release(Box::new(crate::ReleaseExplanation {
+        candidate: Some(RecordedCandidate {
+            source: Some(candidate.source.clone()),
+            source_kind: Some(candidate.source_kind.map(crate::Recorded::Known)),
+            guid: Some(candidate.guid.clone()),
+            download_url_present: Some(not_blank(candidate.download_url.as_deref())),
+            link_present: Some(not_blank(candidate.link.as_deref())),
+            external_id_conflicts: Some(
+                candidate
+                    .extra
+                    .get(EXTERNAL_ID_CONFLICTS_EXTRA_KEY)
+                    .map(RecordedExternalIdConflict::list_from_extra),
+            ),
+        }),
+        auto_decision: Some(RecordedAutoDecision {
+            eligible: Some(auto_decision.eligible),
+            code: Some(auto_decision.code),
+            summary: Some(auto_decision.summary.map(str::to_owned)),
+            decided_by: Some(
+                quality
+                    .and_then(|decision| decision.decided_by)
+                    .map(crate::Recorded::Known),
+            ),
+        }),
+        quality_profile_decision: Some(RecordedQualityDecision {
+            allowed: Some(quality.map(|decision| decision.allowed)),
+            block_codes: Some(quality.map(|decision| decision.block_codes.clone())),
+            release_score: Some(quality.map(|decision| decision.release_score)),
+            preference_score: Some(quality.map(|decision| decision.preference_score)),
+            scoring_log: Some(quality.map_or_default(|decision| {
+                decision
+                    .scoring_log
+                    .iter()
+                    .map(RecordedScoringEntry::of)
+                    .collect()
+            })),
+        }),
+        parsed: Some(parsed),
+        external_announcement: None,
+    }))
 }
 
 /// Sonarr-style episode anchoring for numbering-scoped subjects: an episode or
@@ -6038,11 +6044,10 @@ mod tests {
                 let serialized = serialize_decision_explanation(&candidate)
                     .expect("explanation should serialize");
                 let recorded = release_decision_explanation(&candidate);
-                assert_eq!(recorded.as_str(), serialized);
-                assert_eq!(recorded.canonical_text(), Some(serialized.as_str()));
-                let reparsed: serde_json::Value =
+                let reparsed: crate::ReleaseDecisionExplanation =
                     scryer_codec::json::from_str(&serialized).unwrap();
-                assert_eq!(serde_json::to_string(&reparsed).unwrap(), serialized);
+                assert_eq!(reparsed, recorded);
+                assert_eq!(scryer_codec::json::to_string(&reparsed).unwrap(), serialized);
             }
         }
     }
@@ -6107,18 +6112,16 @@ mod tests {
                 annotate_auto_decision(&mut annotated, code);
                 let expected = release_decision_explanation(&annotated);
                 let built = release_decision_explanation_for(candidate, code);
-                assert_eq!(built.as_str(), expected.as_str(), "code {}", code.as_str());
-                assert_eq!(built.canonical_text(), expected.canonical_text());
-                assert_eq!(
-                    decision_explanation_value_for(candidate, code),
-                    decision_explanation_value(&annotated)
-                );
+                assert_eq!(built, expected, "code {}", code.as_str());
                 // A candidate that already carries the annotation shares one
                 // text between its review park and its decision row.
                 assert!(candidate_carries_auto_decision(&annotated, code));
                 assert_eq!(
-                    serialize_decision_explanation(&annotated).as_deref(),
-                    Some(release_decision_explanation_for(&annotated, code).as_str())
+                    serialize_decision_explanation(&annotated),
+                    scryer_codec::json::to_string(&release_decision_explanation_for(
+                        &annotated, code
+                    ))
+                    .ok()
                 );
                 if candidate.auto_decision_code.is_some() {
                     assert!(!candidate_carries_auto_decision(candidate, code));

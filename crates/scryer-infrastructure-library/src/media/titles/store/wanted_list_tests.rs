@@ -159,7 +159,7 @@ const DECISIONS: &[DecisionFixture] = &[
         40,
         Some(10),
         Some(30),
-        Explanation::Encoded(r#"{"reason":"synthetic","score":40}"#),
+        Explanation::Encoded(r#"{"candidate":{"guid":"synthetic"},"quality_profile_decision":{"release_score":40}}"#),
         "2031-02-01T00:00:02+00:00",
     ),
     (
@@ -566,8 +566,9 @@ async fn sqlite_wanted_list_filters_pages_and_counts_in_sql() {
         decision
             .explanation_json
             .as_ref()
-            .map(|value| value.as_str()),
-        Some(r#"{"reason":"synthetic","score":40}"#)
+            .map(|value| scryer_codec::json::to_string(value).unwrap())
+            .as_deref(),
+        Some(r#"{"candidate":{"guid":"synthetic"},"quality_profile_decision":{"release_score":40}}"#)
     );
 
     // An explanation that cannot be decoded reads as none; the decision stays.
@@ -627,7 +628,7 @@ async fn seed_series_with_many_episodes(
         .unwrap();
         for k in 0..(n % 3) {
             let explanation = encode_release_decision_explanation(Some(&format!(
-                r#"{{"reason":"synthetic","episode":{n},"attempt":{k}}}"#
+                r#"{{"candidate":{{"guid":"synthetic-{n}-{k}"}}}}"#
             )))
             .unwrap();
             SqlRuntime::execute(
@@ -702,9 +703,27 @@ async fn sqlite_latest_decisions_for_kept_scopes_match_the_full_title_read() {
         assert!(lean.iter().all(|row| row.latest_release_decision.is_none()));
         let ids = lean.iter().map(|row| row.id.clone()).collect::<Vec<_>>();
         let mut decisions = wanted
-            .list_latest_release_decisions_for_acquisition_scope_states(&ids)
+            .list_latest_release_decisions_for_acquisition_scope_states(
+                &ids,
+                scryer_application::ExplanationRead::Read,
+            )
             .await
             .unwrap();
+        // Without explanations: the same decisions, each with no explanation.
+        let unexplained = wanted
+            .list_latest_release_decisions_for_acquisition_scope_states(
+                &ids,
+                scryer_application::ExplanationRead::Skip,
+            )
+            .await
+            .unwrap();
+        assert_eq!(unexplained.len(), decisions.len(), "{max_binds:?}");
+        assert!(decisions.values().any(|decision| decision.explanation_json.is_some()));
+        for (scope, decision) in &unexplained {
+            let mut expected = decisions[scope].clone();
+            expected.explanation_json = None;
+            assert_eq!(format!("{decision:?}"), format!("{expected:?}"), "{max_binds:?}");
+        }
         for row in &mut lean {
             row.latest_release_decision = decisions.remove(&row.id);
         }
@@ -714,7 +733,10 @@ async fn sqlite_latest_decisions_for_kept_scopes_match_the_full_title_read() {
         // A subset gets exactly its own decisions.
         let kept = ["wl-many-w-2", "wl-many-w-3", "w3", "w2", "missing-scope"].map(str::to_string);
         let subset = wanted
-            .list_latest_release_decisions_for_acquisition_scope_states(&kept)
+            .list_latest_release_decisions_for_acquisition_scope_states(
+                &kept,
+                scryer_application::ExplanationRead::Read,
+            )
             .await
             .unwrap();
         let mut subset_ids = subset

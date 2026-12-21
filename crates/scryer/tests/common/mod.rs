@@ -403,9 +403,10 @@ impl AcquisitionScopeStateRepository for TestLibraryStateStore {
     async fn list_latest_release_decisions_for_acquisition_scope_states(
         &self,
         ids: &[String],
+        explanation: scryer_application::ExplanationRead,
     ) -> AppResult<std::collections::HashMap<String, scryer_application::ReleaseDecision>> {
         self.wanted
-            .list_latest_release_decisions_for_acquisition_scope_states(ids)
+            .list_latest_release_decisions_for_acquisition_scope_states(ids, explanation)
             .await
     }
 
@@ -423,9 +424,10 @@ impl AcquisitionScopeStateRepository for TestLibraryStateStore {
         title_id: &str,
         limit: i64,
         offset: i64,
+        explanation: scryer_application::ExplanationRead,
     ) -> AppResult<Vec<scryer_application::ReleaseDecision>> {
         self.wanted
-            .list_release_decisions_for_title(title_id, limit, offset)
+            .list_release_decisions_for_title(title_id, limit, offset, explanation)
             .await
     }
 
@@ -434,9 +436,15 @@ impl AcquisitionScopeStateRepository for TestLibraryStateStore {
         wanted_item_id: &str,
         limit: i64,
         offset: i64,
+        explanation: scryer_application::ExplanationRead,
     ) -> AppResult<Vec<scryer_application::ReleaseDecision>> {
         self.wanted
-            .list_release_decisions_for_acquisition_scope_state(wanted_item_id, limit, offset)
+            .list_release_decisions_for_acquisition_scope_state(
+                wanted_item_id,
+                limit,
+                offset,
+                explanation,
+            )
             .await
     }
 

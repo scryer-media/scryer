@@ -559,6 +559,7 @@ fn pool_item(
         chart_signals: Vec::new(),
         provider_signals: Vec::new(),
         rank_components: Vec::new(),
+        top_reason: None,
         source_count: Some(1 + (index % 4) as i32),
         edge_count: Some(1),
         relation_count: Some(1),

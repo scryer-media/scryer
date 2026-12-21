@@ -1567,9 +1567,7 @@ async fn graphql_traverses_core_graph_relationships() {
         candidate_score: 90,
         current_score: Some(120),
         score_delta: Some(-30),
-        explanation_json: Some(scryer_application::ReleaseDecisionExplanation::from_value(
-            &json!({ "auto_decision": { "decided_by": "quality_tier" } }),
-        )),
+        explanation_json: Some(scryer_codec::json::from_str::<scryer_application::ReleaseDecisionExplanation>(r#"{"auto_decision":{"decided_by":"quality_tier"}}"#).expect("an explanation")),
         created_at: "2026-03-20T00:04:00Z".to_string(),
     };
     let decision_store =
@@ -2068,9 +2066,7 @@ async fn graphql_wanted_latest_decision_explanation_follows_the_selection() {
         candidate_score: 90,
         current_score: None,
         score_delta: None,
-        explanation_json: Some(scryer_application::ReleaseDecisionExplanation::from_value(
-            &json!({ "auto_decision": { "decided_by": "quality_tier" } }),
-        )),
+        explanation_json: Some(scryer_codec::json::from_str::<scryer_application::ReleaseDecisionExplanation>(r#"{"auto_decision":{"decided_by":"quality_tier"}}"#).expect("an explanation")),
         created_at: "2026-03-20T00:04:00Z".to_string(),
     };
     scryer_infrastructure_library::media::libraries::state_store::WantedStore::new(

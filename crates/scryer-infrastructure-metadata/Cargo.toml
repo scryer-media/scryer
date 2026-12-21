@@ -30,6 +30,8 @@ uuid = { workspace = true }
 [dev-dependencies]
 scryer-infrastructure-datastore = { path = "../scryer-infrastructure-datastore" }
 wiremock = { workspace = true }
+# Dictionary training for the rank-blob size measurement only.
+zstd = { version = "0.14", default-features = false, features = ["zdict_builder"] }
 
 [build-dependencies]
 # Build-time validation of the GraphQL documents, with the parser the server

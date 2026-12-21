@@ -624,7 +624,7 @@ async fn repeated_identical_release_decisions_update_in_place() {
         "a repeat of the same verdict addresses the row that already holds it"
     );
     let stored = workflow
-        .list_release_decisions_for_acquisition_scope_state(&wanted.id, 50, 0)
+        .list_release_decisions_for_acquisition_scope_state(&wanted.id, 50, 0, scryer_application::ExplanationRead::Read)
         .await
         .expect("decisions should load");
     assert_eq!(
@@ -765,9 +765,10 @@ async fn release_decision_explanations_are_compressed_and_hydrated_across_read_p
             candidate_score: 1050,
             current_score: Some(1000),
             score_delta: Some(50),
-            explanation_json: Some(scryer_application::ReleaseDecisionExplanation::from_value(
-                &explanation,
-            )),
+            explanation_json: Some(
+                scryer_codec::json::from_str(&explanation_json)
+                    .expect("the explanation document reads"),
+            ),
             created_at: now.to_rfc3339(),
         })
         .await
@@ -788,19 +789,28 @@ async fn release_decision_explanations_are_compressed_and_hydrated_across_read_p
     assert!(encoded.len() < explanation_json.len());
 
     let decisions = workflow
-        .list_release_decisions_for_title(&title.id, 10, 0)
+        .list_release_decisions_for_title(&title.id, 10, 0, scryer_application::ExplanationRead::Read)
         .await
         .expect("decisions should list");
     assert_eq!(decisions.len(), 1);
+    let unexplained = workflow
+        .list_release_decisions_for_title(&title.id, 10, 0, scryer_application::ExplanationRead::Skip)
+        .await
+        .expect("decisions should list without explanations");
+    assert_eq!(unexplained.len(), 1);
+    assert!(unexplained[0].explanation_json.is_none());
+    assert_eq!(unexplained[0].id, decisions[0].id);
+    assert_eq!(unexplained[0].decision_code, decisions[0].decision_code);
+    assert_eq!(unexplained[0].created_at, decisions[0].created_at);
     assert_eq!(
-        serde_json::from_str::<serde_json::Value>(
+        scryer_codec::json::to_string(
             decisions[0]
                 .explanation_json
-                .as_deref()
+                .as_ref()
                 .expect("listed explanation should decode")
         )
-        .expect("listed explanation should remain JSON"),
-        explanation
+        .expect("listed explanation writes"),
+        explanation_json
     );
 
     let wanted_items = workflow
@@ -816,14 +826,14 @@ async fn release_decision_explanations_are_compressed_and_hydrated_across_read_p
         .as_ref()
         .expect("latest decision should hydrate");
     assert_eq!(
-        serde_json::from_str::<serde_json::Value>(
+        scryer_codec::json::to_string(
             latest
                 .explanation_json
-                .as_deref()
+                .as_ref()
                 .expect("latest explanation should decode")
         )
-        .expect("latest explanation should remain JSON"),
-        explanation
+        .expect("latest explanation writes"),
+        explanation_json
     );
 
     sqlx::query("UPDATE release_decisions SET explanation_json = x'0200' WHERE id = ?")
@@ -832,7 +842,7 @@ async fn release_decision_explanations_are_compressed_and_hydrated_across_read_p
         .await
         .expect("explanation should corrupt for the read-path test");
     let corrupt = workflow
-        .list_release_decisions_for_title(&title.id, 10, 0)
+        .list_release_decisions_for_title(&title.id, 10, 0, scryer_application::ExplanationRead::Read)
         .await
         .expect("corrupt explanation must not fail the decision list");
     assert_eq!(corrupt.len(), 1);
@@ -851,35 +861,6 @@ async fn release_decision_explanations_are_compressed_and_hydrated_across_read_p
         .expect("corruption must preserve the latest decision");
     assert_eq!(corrupt_latest.id, "decision-explanation");
     assert_eq!(corrupt_latest.explanation_json, None);
-
-    workflow
-        .insert_release_decision(&ReleaseDecision {
-            id: "decision-invalid-explanation".to_string(),
-            wanted_item_id: wanted.id.clone(),
-            title_id: title.id.clone(),
-            release_title: "Invalid Explanation".to_string(),
-            release_url: None,
-            release_size_bytes: None,
-            decision_code: "episode_mismatch".to_string(),
-            candidate_score: 0,
-            current_score: None,
-            score_delta: None,
-            explanation_json: Some(scryer_application::ReleaseDecisionExplanation::untrusted(
-                "not-json",
-            )),
-            created_at: (now + chrono::Duration::seconds(1)).to_rfc3339(),
-        })
-        .await
-        .expect("invalid explanation should not suppress its decision row");
-    let invalid_stored = sqlx::query("SELECT explanation_json FROM release_decisions WHERE id = ?")
-        .bind("decision-invalid-explanation")
-        .fetch_one(services.pool())
-        .await
-        .expect("invalid-explanation decision should remain stored");
-    assert_eq!(
-        invalid_stored.get::<Option<Vec<u8>>, _>("explanation_json"),
-        None
-    );
 
     let _ = std::fs::remove_file(db);
 }
@@ -1676,16 +1657,14 @@ async fn release_decision_batch_with_explanations_matches_per_row_across_chunks(
             };
             let explanation_json = match index % 11 {
                 0 => None,
-                5 => Some(scryer_application::ReleaseDecisionExplanation::untrusted(
-                    "not-json",
-                )),
-                // Foreign text with whitespace is canonicalized before storing.
-                8 => Some(scryer_application::ReleaseDecisionExplanation::untrusted(
-                    serde_json::to_string_pretty(&explanation()).unwrap(),
-                )),
-                _ => Some(scryer_application::ReleaseDecisionExplanation::from_value(
-                    &explanation(),
-                )),
+                // A scoring log alone, as a parked release records it.
+                5 => Some(
+                    scryer_codec::json::from_str(
+                        r#"[{"code":"rule_0","delta":0,"kind":"score_contribution"}]"#,
+                    )
+                    .unwrap(),
+                ),
+                _ => Some(scryer_codec::json::from_str(&explanation().to_string()).unwrap()),
             };
             scryer_application::ReleaseDecision {
                 id: format!("decision-{index:04}"),

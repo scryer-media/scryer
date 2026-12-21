@@ -3303,12 +3303,18 @@ impl DownloadClient for PrioritizedDownloadClientRouter {
                     // failure (a rejected key, an unreachable host); the next
                     // client may still take the release, as it did when those
                     // failures were untyped.
+                    // An unreadable Weaver reply fails over as it did
+                    // before it carried a reason.
                     let should_failover = matches!(
                         error,
                         AppError::Repository(_)
                             | AppError::RepositoryFailure { .. }
                             | AppError::DownloadSubmitUnavailable(_)
                             | AppError::PluginFailed { .. }
+                    ) || matches!(
+                        &error,
+                        AppError::RepositoryFailed { reason, .. }
+                            if super::weaver::WeaverReplyFault::from_reason(reason).is_some()
                     );
                     warn!(
                         client_id = config.id.as_str(),
