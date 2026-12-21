@@ -15585,6 +15585,12 @@ const zh_HK: LocaleDictionary = {
     "讀取的部分內容與光碟本身的校驗和不符。再讀取一次通常即可解決。",
   "optical.refusal.readerAuthRefused":
     "光碟機不允許讀取器解鎖此光碟。請再讀取一次，或在下方選擇其他讀取器。",
+  "optical.refusal.readerDriveUnresolved":
+    "MakeMKV 無法確定此光碟在哪部光碟機中，因此未讀取任何內容。請再讀取一次，或在下方選擇其他讀取器。",
+  "optical.refusal.titleNotMapped":
+    "MakeMKV 不單獨提供此標題。請複製整張光碟以匯入它。",
+  "optical.refusal.titleTooLarge":
+    "此標題超出了為其預留的空間，因此未傳送。請重新讀取。",
   "optical.read.stoppedTitle": "讀取在完結前停止了",
   "optical.read.stoppedUnknown": "讀取因 Scryer 無法確定的原因停止。",
   "optical.read.nothingLost":

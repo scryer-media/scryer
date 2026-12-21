@@ -17292,6 +17292,12 @@ const da: LocaleDictionary = {
     "En del af det læste passede ikke med diskens egne kontrolsummer. Det hjælper som regel at læse disken igen.",
   "optical.refusal.readerAuthRefused":
     "Drevet ville ikke lade læseren låse disken op. Læs den igen, eller vælg en anden læser nedenfor.",
+  "optical.refusal.readerDriveUnresolved":
+    "MakeMKV kunne ikke afgøre, hvilket drev der indeholder denne disk, så intet blev læst. Læs den igen, eller vælg en anden læser nedenfor.",
+  "optical.refusal.titleNotMapped":
+    "MakeMKV tilbyder ikke denne titel for sig. Kopiér hele disken for at importere den.",
+  "optical.refusal.titleTooLarge":
+    "Denne titel blev større end den plads, der var afsat til den, så den blev ikke sendt. Læs den igen.",
   "optical.read.stoppedTitle": "Læsningen stoppede før slutningen",
   "optical.read.stoppedUnknown":
     "Læsningen stoppede af en grund, Scryer ikke kunne angive.",

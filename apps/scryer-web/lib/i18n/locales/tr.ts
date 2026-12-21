@@ -17035,6 +17035,12 @@ const tr: LocaleDictionary = {
     "Okunanların bir kısmı diskin sağlama toplamlarıyla eşleşmedi. Diski yeniden okumak genellikle bunu düzeltir.",
   "optical.refusal.readerAuthRefused":
     "Sürücü, okuyucunun bu diskin kilidini açmasına izin vermedi. Yeniden okuyun veya aşağıdan başka bir okuyucu seçin.",
+  "optical.refusal.readerDriveUnresolved":
+    "MakeMKV bu diskin hangi sürücüde olduğunu belirleyemedi, bu yüzden hiçbir şey okunmadı. Yeniden okuyun veya aşağıdan başka bir okuyucu seçin.",
+  "optical.refusal.titleNotMapped":
+    "MakeMKV bu başlığı tek başına sunmuyor. İçe aktarmak için diskin tamamını kopyalayın.",
+  "optical.refusal.titleTooLarge":
+    "Bu başlık kendisi için ayrılan alandan büyük çıktı, bu yüzden gönderilmedi. Yeniden okuyun.",
   "optical.read.stoppedTitle": "Okuma sona ermeden durdu",
   "optical.read.stoppedUnknown":
     "Okuma, Scryer'ın belirleyemediği bir nedenle durdu.",

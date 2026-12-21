@@ -17536,6 +17536,12 @@ const it: LocaleDictionary = {
     "Una parte di ciò che è stato letto non corrisponde ai checksum del disco. Rileggere il disco di solito risolve.",
   "optical.refusal.readerAuthRefused":
     "L'unità non ha permesso al lettore di sbloccare questo disco. Leggilo di nuovo o scegli un altro lettore qui sotto.",
+  "optical.refusal.readerDriveUnresolved":
+    "MakeMKV non è riuscito a stabilire quale unità contiene questo disco, quindi non è stato letto nulla. Rileggilo o scegli un altro lettore qui sotto.",
+  "optical.refusal.titleNotMapped":
+    "MakeMKV non offre questo titolo da solo. Copia l'intero disco per importarlo.",
+  "optical.refusal.titleTooLarge":
+    "Questo titolo è risultato più grande dello spazio riservato, quindi non è stato inviato. Rileggilo.",
   "optical.read.stoppedTitle": "La lettura si è fermata prima della fine",
   "optical.read.stoppedUnknown":
     "La lettura si è fermata per un motivo che Scryer non è riuscito a identificare.",

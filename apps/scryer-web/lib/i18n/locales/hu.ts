@@ -17333,6 +17333,12 @@ const hu: LocaleDictionary = {
     "A beolvasott adatok egy része nem egyezett a lemez saját ellenőrzőösszegeivel. Az újraolvasás ezt általában megoldja.",
   "optical.refusal.readerAuthRefused":
     "A meghajtó nem engedte, hogy az olvasó feloldja ezt a lemezt. Olvassa be újra, vagy válasszon lent másik olvasót.",
+  "optical.refusal.readerDriveUnresolved":
+    "A MakeMKV nem tudta megállapítani, melyik meghajtóban van ez a lemez, ezért semmi sem lett beolvasva. Olvassa be újra, vagy válasszon másik olvasót alább.",
+  "optical.refusal.titleNotMapped":
+    "A MakeMKV ezt a címet nem kínálja önállóan. Az importálásához másolja át az egész lemezt.",
+  "optical.refusal.titleTooLarge":
+    "Ez a cím nagyobb lett a számára fenntartott helynél, ezért nem lett elküldve. Olvassa be újra.",
   "optical.read.stoppedTitle": "Az olvasás a vége előtt leállt",
   "optical.read.stoppedUnknown":
     "Az olvasás olyan okból állt le, amelyet a Scryer nem tudott megnevezni.",

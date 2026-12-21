@@ -86,6 +86,7 @@ fn pass(job: &str) -> Push {
             disc_read: None,
             stills: None,
             preview_clip: None,
+            title_read: None,
         }),
         keep_from: None,
         mapped: None,

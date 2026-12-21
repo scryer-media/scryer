@@ -318,6 +318,7 @@ pub fn disc_read_spec(
         }),
         stills: None,
         preview_clip: None,
+        title_read: None,
     }
 }
 

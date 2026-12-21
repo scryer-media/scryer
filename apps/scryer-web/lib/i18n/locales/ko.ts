@@ -16891,6 +16891,12 @@ const ko: LocaleDictionary = {
     "읽은 내용의 일부가 디스크의 체크섬과 일치하지 않았습니다. 디스크를 다시 읽으면 대개 해결됩니다.",
   "optical.refusal.readerAuthRefused":
     "드라이브가 리더의 디스크 잠금 해제를 허용하지 않았습니다. 다시 읽거나 아래에서 다른 리더를 선택하세요.",
+  "optical.refusal.readerDriveUnresolved":
+    "MakeMKV가 이 디스크가 든 드라이브를 확인하지 못해 아무것도 읽지 않았습니다. 다시 읽거나 아래에서 다른 리더를 선택하세요.",
+  "optical.refusal.titleNotMapped":
+    "MakeMKV가 이 타이틀을 단독으로 제공하지 않습니다. 가져오려면 디스크 전체를 복사하세요.",
+  "optical.refusal.titleTooLarge":
+    "이 타이틀이 확보해 둔 공간보다 커서 전송되지 않았습니다. 다시 읽으세요.",
   "optical.read.stoppedTitle": "읽기가 끝나기 전에 멈췄습니다",
   "optical.read.stoppedUnknown":
     "Scryer가 알 수 없는 이유로 읽기가 멈췄습니다.",

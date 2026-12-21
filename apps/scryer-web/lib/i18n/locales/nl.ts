@@ -17387,6 +17387,12 @@ const nl: LocaleDictionary = {
     "Een deel van wat gelezen is, klopte niet met de controlesommen van de schijf. Opnieuw lezen lost dit meestal op.",
   "optical.refusal.readerAuthRefused":
     "De drive liet de lezer deze schijf niet ontgrendelen. Lees hem opnieuw of kies hieronder een andere lezer.",
+  "optical.refusal.readerDriveUnresolved":
+    "MakeMKV kon niet bepalen in welke drive deze schijf zit, dus er is niets gelezen. Lees de schijf opnieuw of kies hieronder een andere lezer.",
+  "optical.refusal.titleNotMapped":
+    "MakeMKV biedt deze titel niet afzonderlijk aan. Kopieer de hele schijf om hem te importeren.",
+  "optical.refusal.titleTooLarge":
+    "Deze titel werd groter dan de ruimte die ervoor was gereserveerd en is dus niet verzonden. Lees hem opnieuw.",
   "optical.read.stoppedTitle": "Het lezen stopte voor het einde",
   "optical.read.stoppedUnknown":
     "Het lezen stopte om een reden die Scryer niet kon benoemen.",

@@ -229,6 +229,7 @@ pub fn pass_spec(pass: &TranscodePass) -> command::PassSpec {
         disc_read: None,
         stills: None,
         preview_clip: None,
+        title_read: None,
         compare: None,
     }
 }
@@ -304,6 +305,7 @@ fn remux_spec(
         disc_read: None,
         stills: None,
         preview_clip: None,
+        title_read: None,
         compare: None,
     }
 }

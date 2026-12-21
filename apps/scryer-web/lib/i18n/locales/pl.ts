@@ -17436,6 +17436,12 @@ const pl: LocaleDictionary = {
     "Część odczytanych danych nie zgadza się z sumami kontrolnymi płyty. Ponowny odczyt zwykle to naprawia.",
   "optical.refusal.readerAuthRefused":
     "Napęd nie pozwolił czytnikowi odblokować tej płyty. Odczytaj ją ponownie lub wybierz poniżej inny czytnik.",
+  "optical.refusal.readerDriveUnresolved":
+    "MakeMKV nie mógł ustalić, w którym napędzie jest ta płyta, więc nic nie odczytano. Odczytaj ją ponownie lub wybierz poniżej inny czytnik.",
+  "optical.refusal.titleNotMapped":
+    "MakeMKV nie oferuje tego tytułu osobno. Skopiuj całą płytę, aby go zaimportować.",
+  "optical.refusal.titleTooLarge":
+    "Ten tytuł okazał się większy niż zarezerwowane dla niego miejsce, więc nie został przesłany. Odczytaj go ponownie.",
   "optical.read.stoppedTitle": "Odczyt zatrzymał się przed końcem",
   "optical.read.stoppedUnknown":
     "Odczyt zatrzymał się z powodu, którego Scryer nie potrafił określić.",

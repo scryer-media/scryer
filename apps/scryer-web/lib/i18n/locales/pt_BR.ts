@@ -17491,6 +17491,12 @@ const pt_BR: LocaleDictionary = {
     "Parte do que foi lido não confere com as somas de verificação do disco. Ler o disco de novo costuma resolver.",
   "optical.refusal.readerAuthRefused":
     "A unidade não deixou o leitor desbloquear este disco. Leia de novo ou escolha outro leitor abaixo.",
+  "optical.refusal.readerDriveUnresolved":
+    "O MakeMKV não conseguiu identificar em qual unidade está este disco, então nada foi lido. Leia de novo ou escolha outro leitor abaixo.",
+  "optical.refusal.titleNotMapped":
+    "O MakeMKV não oferece este título separadamente. Copie o disco inteiro para importá-lo.",
+  "optical.refusal.titleTooLarge":
+    "Este título ficou maior que o espaço reservado para ele, então não foi enviado. Leia de novo.",
   "optical.read.stoppedTitle": "A leitura parou antes do fim",
   "optical.read.stoppedUnknown":
     "A leitura parou por um motivo que o Scryer não conseguiu identificar.",

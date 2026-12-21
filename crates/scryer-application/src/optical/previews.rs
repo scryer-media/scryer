@@ -832,6 +832,7 @@ fn empty_spec(source: command::Source) -> command::PassSpec {
         disc_read: None,
         stills: None,
         preview_clip: None,
+        title_read: None,
     }
 }
 

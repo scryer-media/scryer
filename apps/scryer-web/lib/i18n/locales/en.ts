@@ -16980,6 +16980,12 @@ const en: LocaleDictionary = {
     "Part of what was read did not match the disc's own checksums. Reading the disc again usually fixes this.",
   "optical.refusal.readerAuthRefused":
     "The drive would not let the reader unlock this disc. Read it again, or choose another reader below.",
+  "optical.refusal.readerDriveUnresolved":
+    "MakeMKV could not tell which drive holds this disc, so nothing was read. Read it again, or choose another reader below.",
+  "optical.refusal.titleNotMapped":
+    "MakeMKV does not offer this title on its own. Copy the whole disc to import it.",
+  "optical.refusal.titleTooLarge":
+    "This title came out larger than the space set aside for it, so it was not sent. Read it again.",
   "optical.read.stoppedTitle": "The read stopped before the end",
   "optical.read.stoppedUnknown":
     "The read stopped for a reason Scryer could not name.",

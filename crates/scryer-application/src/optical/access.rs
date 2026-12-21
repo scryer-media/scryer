@@ -181,6 +181,7 @@ pub fn optical_attention_facts(row: &OpticalImport) -> Vec<RefusalFact> {
         refusal::DISC_UNREADABLE,
         refusal::DRIVE_READ_ERROR,
         refusal::READER_AUTH_REFUSED,
+        refusal::READER_DRIVE_UNRESOLVED,
     ];
     if names_drive.contains(&code) && !has(&facts, "driveId") {
         facts.push(RefusalFact::new(

@@ -15567,6 +15567,12 @@ const zh_CN: LocaleDictionary = {
     "读取的部分内容与光盘自身的校验和不符。再读取一次通常即可解决。",
   "optical.refusal.readerAuthRefused":
     "光驱不允许读取器解锁此光盘。请再读取一次，或在下方选择其他读取器。",
+  "optical.refusal.readerDriveUnresolved":
+    "MakeMKV 无法确定此光盘在哪个光驱中，因此未读取任何内容。请再读取一次，或在下方选择其他读取器。",
+  "optical.refusal.titleNotMapped":
+    "MakeMKV 不单独提供此标题。请复制整张光盘以导入它。",
+  "optical.refusal.titleTooLarge":
+    "此标题超出了为其预留的空间，因此未发送。请重新读取。",
   "optical.read.stoppedTitle": "读取在结束前停止了",
   "optical.read.stoppedUnknown": "读取因 Scryer 无法确定的原因停止。",
   "optical.read.nothingLost":

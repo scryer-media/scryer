@@ -17636,6 +17636,12 @@ const ro: LocaleDictionary = {
     "O parte din ce s-a citit nu corespunde sumelor de control ale discului. O nouă citire rezolvă de obicei problema.",
   "optical.refusal.readerAuthRefused":
     "Unitatea nu a permis cititorului să deblocheze acest disc. Citiți-l din nou sau alegeți mai jos alt cititor.",
+  "optical.refusal.readerDriveUnresolved":
+    "MakeMKV nu a putut stabili în ce unitate se află acest disc, așa că nu s-a citit nimic. Citiți-l din nou sau alegeți alt cititor mai jos.",
+  "optical.refusal.titleNotMapped":
+    "MakeMKV nu oferă acest titlu separat. Copiați întregul disc pentru a-l importa.",
+  "optical.refusal.titleTooLarge":
+    "Acest titlu a ieșit mai mare decât spațiul rezervat pentru el, așa că nu a fost trimis. Citiți-l din nou.",
   "optical.read.stoppedTitle": "Citirea s-a oprit înainte de final",
   "optical.read.stoppedUnknown":
     "Citirea s-a oprit dintr-un motiv pe care Scryer nu l-a putut identifica.",

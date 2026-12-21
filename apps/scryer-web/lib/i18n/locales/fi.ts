@@ -17263,6 +17263,12 @@ const fi: LocaleDictionary = {
     "Osa luetusta ei vastannut levyn omia tarkistussummia. Levyn lukeminen uudelleen korjaa tämän yleensä.",
   "optical.refusal.readerAuthRefused":
     "Asema ei antanut lukijan avata tätä levyä. Lue se uudelleen tai valitse alta toinen lukija.",
+  "optical.refusal.readerDriveUnresolved":
+    "MakeMKV ei pystynyt tunnistamaan, missä asemassa tämä levy on, joten mitään ei luettu. Lue se uudelleen tai valitse alta toinen lukija.",
+  "optical.refusal.titleNotMapped":
+    "MakeMKV ei tarjoa tätä nimikettä erikseen. Tuo se kopioimalla koko levy.",
+  "optical.refusal.titleTooLarge":
+    "Tästä nimikkeestä tuli suurempi kuin sille varattu tila, joten sitä ei lähetetty. Lue se uudelleen.",
   "optical.read.stoppedTitle": "Luku pysähtyi ennen loppua",
   "optical.read.stoppedUnknown":
     "Luku pysähtyi syystä, jota Scryer ei pystynyt nimeämään.",

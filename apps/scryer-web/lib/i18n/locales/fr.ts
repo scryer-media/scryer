@@ -17670,6 +17670,12 @@ const fr: LocaleDictionary = {
     "Une partie de ce qui a été lu ne correspond pas aux sommes de contrôle du disque. Relire le disque règle généralement le problème.",
   "optical.refusal.readerAuthRefused":
     "Le lecteur n'a pas laissé le programme de lecture déverrouiller ce disque. Relisez-le, ou choisissez un autre programme de lecture ci-dessous.",
+  "optical.refusal.readerDriveUnresolved":
+    "MakeMKV n'a pas pu déterminer quel lecteur contient ce disque, donc rien n'a été lu. Relisez-le ou choisissez un autre logiciel de lecture ci-dessous.",
+  "optical.refusal.titleNotMapped":
+    "MakeMKV ne propose pas ce titre séparément. Copiez le disque entier pour l'importer.",
+  "optical.refusal.titleTooLarge":
+    "Ce titre est plus volumineux que l'espace qui lui était réservé, il n'a donc pas été envoyé. Relisez-le.",
   "optical.read.stoppedTitle": "La lecture s'est arrêtée avant la fin",
   "optical.read.stoppedUnknown":
     "La lecture s'est arrêtée pour une raison que Scryer n'a pas pu identifier.",

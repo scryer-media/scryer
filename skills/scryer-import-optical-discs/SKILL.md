@@ -203,7 +203,8 @@ turns on the fallback to it, or asks about it.
   (MakeMKV is not registered on that worker), `OPTICAL_READER_UNSUITED`
   (MakeMKV and a DVD), `OPTICAL_READER_CANNOT_OPEN`, `OPTICAL_READER_FAILED`,
   `OPTICAL_READER_AUTH_REFUSED` (the drive refused the reader; may be
-  started again).
+  started again), `OPTICAL_READER_DRIVE_UNRESOLVED` (MakeMKV could not tell
+  which drive holds the disc; start again or name another reader).
 - Reading: `OPTICAL_DRIVE_READ_ERROR` (scratch, dirt or drive fault; clean
   the disc and start again), `OPTICAL_READ_HASH_MISMATCH` (start again),
   `OPTICAL_READ_INCOMPLETE`, `OPTICAL_UPLOAD_VERIFICATION_FAILED`,

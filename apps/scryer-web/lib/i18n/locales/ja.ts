@@ -17305,6 +17305,12 @@ const ja: LocaleDictionary = {
     "読み取った内容の一部がディスクのチェックサムと一致しませんでした。通常はもう一度読み取ると解決します。",
   "optical.refusal.readerAuthRefused":
     "ドライブがリーダーにこのディスクのロック解除を許可しませんでした。もう一度読み取るか、下で別のリーダーを選択してください。",
+  "optical.refusal.readerDriveUnresolved":
+    "MakeMKV はこのディスクが入っているドライブを特定できなかったため、何も読み取られませんでした。もう一度読み取るか、下で別のリーダーを選んでください。",
+  "optical.refusal.titleNotMapped":
+    "MakeMKV はこのタイトルを単独では提供していません。インポートするにはディスク全体をコピーしてください。",
+  "optical.refusal.titleTooLarge":
+    "このタイトルは確保した容量より大きくなったため、送信されませんでした。もう一度読み取ってください。",
   "optical.read.stoppedTitle": "読み取りが最後まで終わる前に止まりました",
   "optical.read.stoppedUnknown":
     "Scryer が特定できない理由で読み取りが止まりました。",

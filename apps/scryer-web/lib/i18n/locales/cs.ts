@@ -17088,6 +17088,12 @@ const cs: LocaleDictionary = {
     "Část přečtených dat neodpovídá kontrolním součtům disku. Opětovné čtení to obvykle vyřeší.",
   "optical.refusal.readerAuthRefused":
     "Mechanika nedovolila čtečce tento disk odemknout. Přečtěte ho znovu, nebo níže zvolte jinou čtečku.",
+  "optical.refusal.readerDriveUnresolved":
+    "MakeMKV nedokázal určit, ve které mechanice tento disk je, takže se nic nepřečetlo. Přečtěte ho znovu, nebo níže zvolte jinou čtečku.",
+  "optical.refusal.titleNotMapped":
+    "MakeMKV tento titul samostatně nenabízí. Chcete-li ho importovat, zkopírujte celý disk.",
+  "optical.refusal.titleTooLarge":
+    "Tento titul vyšel větší než místo, které pro něj bylo vyhrazeno, takže nebyl odeslán. Přečtěte ho znovu.",
   "optical.read.stoppedTitle": "Čtení se zastavilo před koncem",
   "optical.read.stoppedUnknown":
     "Čtení se zastavilo z důvodu, který Scryer nedokázal určit.",

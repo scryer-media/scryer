@@ -39,6 +39,15 @@ pub const READ_HASH_MISMATCH: &str = "OPTICAL_READ_HASH_MISMATCH";
 /// The drive refused the reader the disc's volume id, and no other
 /// reader was left to try. The read may be started again.
 pub const READER_AUTH_REFUSED: &str = "OPTICAL_READER_AUTH_REFUSED";
+/// MakeMKV did not list the drive exactly once, so it could not be told
+/// which drive to read; nothing was read. The read may be started again.
+pub const READER_DRIVE_UNRESOLVED: &str = "OPTICAL_READER_DRIVE_UNRESOLVED";
+/// MakeMKV offers no single title of its own that is the disc title, so
+/// reading only chosen titles cannot deliver it.
+pub const TITLE_NOT_MAPPED: &str = "OPTICAL_TITLE_NOT_MAPPED";
+/// A title MakeMKV read is larger than the space set aside for it, so it
+/// was not sent.
+pub const TITLE_TOO_LARGE: &str = "OPTICAL_TITLE_TOO_LARGE";
 /// The worker lacks scratch space for this disc.
 pub const WORKER_SCRATCH_INSUFFICIENT: &str = "OPTICAL_WORKER_SCRATCH_INSUFFICIENT";
 /// The core lacks scratch space for this import.
@@ -206,6 +215,9 @@ pub const ALL: &[&str] = &[
     DRIVE_READ_ERROR,
     READ_HASH_MISMATCH,
     READER_AUTH_REFUSED,
+    READER_DRIVE_UNRESOLVED,
+    TITLE_NOT_MAPPED,
+    TITLE_TOO_LARGE,
     MENU_PICTURE_NOT_FOUND,
     PREVIEW_NOT_FOUND,
     PREVIEW_TIMED_OUT,
@@ -246,6 +258,13 @@ pub enum PassReason {
     ReadHashMismatch,
     /// The drive refused the reader's authentication: `OPTICAL_READER_AUTH_REFUSED`.
     ReaderAuthRefused,
+    /// The reader could not name the drive in its own terms:
+    /// `OPTICAL_READER_DRIVE_UNRESOLVED`.
+    ReaderDriveUnresolved,
+    /// A title read's title is none of MakeMKV's: `OPTICAL_TITLE_NOT_MAPPED`.
+    TitleNotMapped,
+    /// A title read's title outgrew its limit: `OPTICAL_TITLE_TOO_LARGE`.
+    TitleTooLarge,
     /// The worker did not hold the job: `OPTICAL_WORKER_DISCONNECTED`.
     WorkerDisconnected,
     /// The worker's scratch fell short: `OPTICAL_WORKER_SCRATCH_INSUFFICIENT`.
@@ -257,7 +276,7 @@ pub enum PassReason {
 }
 
 impl PassReason {
-    pub const ALL: [Self; 15] = [
+    pub const ALL: [Self; 18] = [
         Self::DiscRemoved,
         Self::DiscChanged,
         Self::DiscUnreadable,
@@ -270,6 +289,9 @@ impl PassReason {
         Self::DriveReadError,
         Self::ReadHashMismatch,
         Self::ReaderAuthRefused,
+        Self::ReaderDriveUnresolved,
+        Self::TitleNotMapped,
+        Self::TitleTooLarge,
         Self::WorkerDisconnected,
         Self::WorkerScratchInsufficient,
         Self::ReadIncomplete,
@@ -290,6 +312,9 @@ impl PassReason {
             Self::DriveReadError => DRIVE_READ_ERROR,
             Self::ReadHashMismatch => READ_HASH_MISMATCH,
             Self::ReaderAuthRefused => READER_AUTH_REFUSED,
+            Self::ReaderDriveUnresolved => READER_DRIVE_UNRESOLVED,
+            Self::TitleNotMapped => TITLE_NOT_MAPPED,
+            Self::TitleTooLarge => TITLE_TOO_LARGE,
             Self::WorkerDisconnected => WORKER_DISCONNECTED,
             Self::WorkerScratchInsufficient => WORKER_SCRATCH_INSUFFICIENT,
             Self::ReadIncomplete => READ_INCOMPLETE,
@@ -321,6 +346,9 @@ impl PassReason {
             PassEnd::PassReaderReadError => Self::DriveReadError,
             PassEnd::PassReaderHashMismatch => Self::ReadHashMismatch,
             PassEnd::PassReaderAuthRefused => Self::ReaderAuthRefused,
+            PassEnd::PassReaderDriveUnresolved => Self::ReaderDriveUnresolved,
+            PassEnd::PassTitleNotMapped => Self::TitleNotMapped,
+            PassEnd::PassTitleTooLarge => Self::TitleTooLarge,
             PassEnd::PassNotHeld => Self::WorkerDisconnected,
             PassEnd::PassScratchLow => Self::WorkerScratchInsufficient,
             // Ends of the pass machinery, not of the disc or a reader.
@@ -339,9 +367,9 @@ impl PassReason {
     }
 
     /// Whether the next reader of a read's list may try the same disc after
-    /// a reader ended this way (plan 194, 4.2): a reader that is missing,
-    /// lacks keys, cannot open the disc, failed on its own, or was refused
-    /// authentication by the drive. A read error, a hash mismatch, a
+    /// a reader ended this way: a reader that is missing,
+    /// lacks keys, cannot open the disc, failed on its own, was refused
+    /// authentication by the drive, or could not tell which drive to read. A read error, a hash mismatch, a
     /// damaged, removed or changed disc and a missing registration end the
     /// read instead.
     pub fn lets_next_reader_try(self) -> bool {
@@ -350,7 +378,8 @@ impl PassReason {
             | Self::ReaderKeysMissing
             | Self::ReaderCannotOpen
             | Self::ReaderFailed
-            | Self::ReaderAuthRefused => true,
+            | Self::ReaderAuthRefused
+            | Self::ReaderDriveUnresolved => true,
             Self::DiscRemoved
             | Self::DiscChanged
             | Self::DiscUnreadable
@@ -358,6 +387,8 @@ impl PassReason {
             | Self::ReaderRegistrationRequired
             | Self::DriveReadError
             | Self::ReadHashMismatch
+            | Self::TitleNotMapped
+            | Self::TitleTooLarge
             | Self::WorkerDisconnected
             | Self::WorkerScratchInsufficient
             | Self::ReadIncomplete => false,
@@ -469,6 +500,13 @@ mod tests {
                 Some(R::ReadIncomplete),
                 false,
             ),
+            (
+                PassEnd::PassReaderDriveUnresolved,
+                Some(R::ReaderDriveUnresolved),
+                true,
+            ),
+            (PassEnd::PassTitleNotMapped, Some(R::TitleNotMapped), false),
+            (PassEnd::PassTitleTooLarge, Some(R::TitleTooLarge), false),
             (PassEnd::Unknown, Some(R::ReadIncomplete), false),
         ];
         assert_eq!(expected.len(), PassEnd::ALL.len(), "every end is listed");

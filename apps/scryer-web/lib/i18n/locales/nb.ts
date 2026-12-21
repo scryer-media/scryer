@@ -17319,6 +17319,12 @@ const nb: LocaleDictionary = {
     "En del av det som ble lest, stemte ikke med platens egne kontrollsummer. Det hjelper som regel å lese platen på nytt.",
   "optical.refusal.readerAuthRefused":
     "Stasjonen lot ikke leseren låse opp denne platen. Les den på nytt, eller velg en annen leser nedenfor.",
+  "optical.refusal.readerDriveUnresolved":
+    "MakeMKV kunne ikke avgjøre hvilken stasjon denne platen ligger i, så ingenting ble lest. Les den på nytt, eller velg en annen leser nedenfor.",
+  "optical.refusal.titleNotMapped":
+    "MakeMKV tilbyr ikke denne tittelen for seg selv. Kopier hele platen for å importere den.",
+  "optical.refusal.titleTooLarge":
+    "Denne tittelen ble større enn plassen som var satt av til den, så den ble ikke sendt. Les den på nytt.",
   "optical.read.stoppedTitle": "Lesingen stoppet før slutten",
   "optical.read.stoppedUnknown":
     "Lesingen stoppet av en grunn Scryer ikke kunne angi.",

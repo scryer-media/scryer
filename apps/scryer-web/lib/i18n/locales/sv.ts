@@ -17340,6 +17340,12 @@ const sv: LocaleDictionary = {
     "En del av det som lästes stämde inte med skivans egna kontrollsummor. Att läsa skivan igen brukar lösa det.",
   "optical.refusal.readerAuthRefused":
     "Enheten lät inte läsaren låsa upp skivan. Läs den igen, eller välj en annan läsare nedan.",
+  "optical.refusal.readerDriveUnresolved":
+    "MakeMKV kunde inte avgöra vilken enhet som innehåller den här skivan, så ingenting lästes. Läs den igen eller välj en annan läsare nedan.",
+  "optical.refusal.titleNotMapped":
+    "MakeMKV erbjuder inte den här titeln för sig. Kopiera hela skivan för att importera den.",
+  "optical.refusal.titleTooLarge":
+    "Den här titeln blev större än utrymmet som avsatts för den, så den skickades inte. Läs den igen.",
   "optical.read.stoppedTitle": "Läsningen stannade före slutet",
   "optical.read.stoppedUnknown":
     "Läsningen stannade av ett skäl som Scryer inte kunde ange.",

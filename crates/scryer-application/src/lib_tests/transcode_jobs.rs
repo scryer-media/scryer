@@ -8486,6 +8486,8 @@ async fn a_reader_failing_after_a_file_was_accepted_falls_back_in_a_new_run() {
         version: None,
         ready: false,
         missing: ReaderMissing::Registration,
+        registration: None,
+        title_read: false,
     }];
     let accept = |f: &Fixture, worker: String, run: u32| {
         let app = f.app.clone();
@@ -8919,12 +8921,16 @@ async fn an_operator_names_the_reader_of_a_disc_read_unless_it_cannot_read_it() 
                         version: None,
                         ready: true,
                         missing: ReaderMissing::None,
+                        registration: None,
+                        title_read: false,
                     },
                     Reader {
                         kind: ReaderKind::MakeMkv,
                         version: None,
                         ready: false,
                         missing: ReaderMissing::Registration,
+                        registration: None,
+                        title_read: false,
                     },
                 ],
                 drives: vec![],

@@ -17546,6 +17546,12 @@ const de: LocaleDictionary = {
     "Ein Teil des Gelesenen passte nicht zu den Prüfsummen der Disc. Erneutes Lesen behebt das meist.",
   "optical.refusal.readerAuthRefused":
     "Das Laufwerk ließ den Reader diese Disc nicht entsperren. Lesen Sie sie erneut oder wählen Sie unten einen anderen Reader.",
+  "optical.refusal.readerDriveUnresolved":
+    "MakeMKV konnte nicht feststellen, in welchem Laufwerk diese Disc liegt, daher wurde nichts gelesen. Lesen Sie sie erneut oder wählen Sie unten einen anderen Reader.",
+  "optical.refusal.titleNotMapped":
+    "MakeMKV bietet diesen Titel nicht einzeln an. Kopieren Sie die ganze Disc, um ihn zu importieren.",
+  "optical.refusal.titleTooLarge":
+    "Dieser Titel wurde größer als der dafür reservierte Platz und wurde daher nicht übertragen. Lesen Sie ihn erneut.",
   "optical.read.stoppedTitle": "Das Lesen hat vor dem Ende aufgehört",
   "optical.read.stoppedUnknown":
     "Das Lesen hat aus einem Grund aufgehört, den Scryer nicht benennen konnte.",
