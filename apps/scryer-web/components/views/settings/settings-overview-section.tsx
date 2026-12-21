@@ -8,6 +8,10 @@ import {
   Upload,
 } from "lucide-react";
 import { Link } from "react-router";
+import {
+  FeatureToggleCard,
+  FeatureToggleGrid,
+} from "@/components/common/feature-toggle-card";
 import { InfoHelp } from "@/components/common/info-help";
 import { Panel } from "@/components/common/panel";
 import { SettingsToggleSwitch } from "@/components/common/settings-toggle-switch";
@@ -30,6 +34,8 @@ import { useTranslate } from "@/lib/context/translate-context";
 // eslint-disable-next-line no-restricted-imports -- the instance switch lists every facet so a turned-off one can be turned back on
 import { FACET_REGISTRY } from "@/lib/facets/registry";
 import { useTranscodingDisabledByEnvironment } from "@/lib/hooks/use-transcoding-available";
+import { facetStyle } from "@/lib/facets/style";
+import { SUBSYSTEM_ICONS } from "@/lib/subsystems/subsystem-icons";
 import { SUBSYSTEM_REGISTRY } from "@/lib/subsystems/subsystems";
 import type { LocaleCode, LanguageOption } from "@/lib/i18n";
 import {
@@ -317,7 +323,7 @@ export function SettingsOverviewSection({
               />
             </div>
 
-            <div className="flex flex-wrap items-center gap-3">
+            <div className="space-y-3">
               <div className="flex min-w-0 items-center gap-1.5">
                 <Label>{t("settings.disabledFacetsLabel")}</Label>
                 <InfoHelp
@@ -325,29 +331,32 @@ export function SettingsOverviewSection({
                   ariaLabel={t("settings.disabledFacetsLabel")}
                 />
               </div>
-              {FACET_REGISTRY.map((facet) => {
-                const disabledFacets = generalSettings.disabledFacets;
-                const enabled = !disabledFacets.includes(facet.id);
-                const lastEnabled =
-                  enabled && FACET_REGISTRY.length - disabledFacets.length <= 1;
-                return (
-                  <div
-                    key={facet.id}
-                    className="flex items-center gap-2"
-                    title={
-                      lastEnabled
-                        ? t("settings.disabledFacetsLastEnabled")
-                        : undefined
-                    }
-                  >
-                    <span className="text-sm text-[var(--scry-body)]">
-                      {t(facet.navLabelKey)}
-                    </span>
-                    <SettingsToggleSwitch
+              <FeatureToggleGrid>
+                {FACET_REGISTRY.map((facet) => {
+                  const disabledFacets = generalSettings.disabledFacets;
+                  const enabled = !disabledFacets.includes(facet.id);
+                  const lastEnabled =
+                    enabled &&
+                    FACET_REGISTRY.length - disabledFacets.length <= 1;
+                  const style = facetStyle(facet.id);
+                  return (
+                    <FeatureToggleCard
+                      key={facet.id}
                       id={`settings-general-facet-${facet.viewId}`}
+                      icon={facet.icon}
+                      label={t(facet.navLabelKey)}
                       checked={enabled}
-                      ariaLabel={t(facet.navLabelKey)}
                       disabled={generalSaving || lastEnabled}
+                      lockedReason={
+                        lastEnabled
+                          ? t("settings.disabledFacetsLastEnabled")
+                          : undefined
+                      }
+                      tone={{
+                        color: style.dot,
+                        background: style.bg,
+                        border: style.border,
+                      }}
                       onChange={(nextValue) => {
                         const next = FACET_REGISTRY.map(
                           (item) => item.id,
@@ -360,12 +369,12 @@ export function SettingsOverviewSection({
                         onGeneralSettingsCommit({ disabledFacets: next });
                       }}
                     />
-                  </div>
-                );
-              })}
+                  );
+                })}
+              </FeatureToggleGrid>
             </div>
 
-            <div className="flex flex-wrap items-center gap-3">
+            <div className="space-y-3">
               <div className="flex min-w-0 items-center gap-1.5">
                 <Label>{t("settings.hiddenSubsystemsLabel")}</Label>
                 <InfoHelp
@@ -373,35 +382,31 @@ export function SettingsOverviewSection({
                   ariaLabel={t("settings.hiddenSubsystemsLabel")}
                 />
               </div>
-              {SUBSYSTEM_REGISTRY.map((subsystem) => {
-                const hiddenSubsystems = generalSettings.hiddenSubsystems;
-                // The host's switch wins: while it is set, transcoding shows
-                // as off here and cannot be turned on.
-                const lockedOff =
-                  subsystem.id === "TRANSCODING" &&
-                  transcodingDisabledByEnvironment;
-                const shown =
-                  !lockedOff && !hiddenSubsystems.includes(subsystem.id);
-                return (
-                  <div
-                    key={subsystem.id}
-                    className="flex items-center gap-2"
-                    title={
-                      lockedOff
-                        ? t("transcoding.disabledByEnvironment", {
-                            variable: "SCRYER_DISABLE_TRANSCODING",
-                          })
-                        : undefined
-                    }
-                  >
-                    <span className="text-sm text-[var(--scry-body)]">
-                      {t(subsystem.labelKey)}
-                    </span>
-                    <SettingsToggleSwitch
+              <FeatureToggleGrid>
+                {SUBSYSTEM_REGISTRY.map((subsystem) => {
+                  const hiddenSubsystems = generalSettings.hiddenSubsystems;
+                  // The host's switch wins: while it is set, transcoding
+                  // shows as off here and cannot be turned on.
+                  const lockedOff =
+                    subsystem.id === "TRANSCODING" &&
+                    transcodingDisabledByEnvironment;
+                  return (
+                    <FeatureToggleCard
+                      key={subsystem.id}
                       id={`settings-general-subsystem-${subsystem.id.toLowerCase()}`}
-                      checked={shown}
-                      ariaLabel={t(subsystem.labelKey)}
+                      icon={SUBSYSTEM_ICONS[subsystem.id]}
+                      label={t(subsystem.labelKey)}
+                      checked={
+                        !lockedOff && !hiddenSubsystems.includes(subsystem.id)
+                      }
                       disabled={generalSaving || lockedOff}
+                      lockedReason={
+                        lockedOff
+                          ? t("transcoding.disabledByEnvironment", {
+                              variable: "SCRYER_DISABLE_TRANSCODING",
+                            })
+                          : undefined
+                      }
                       onChange={(nextValue) => {
                         const next = SUBSYSTEM_REGISTRY.map(
                           (item) => item.id,
@@ -414,9 +419,9 @@ export function SettingsOverviewSection({
                         onGeneralSettingsCommit({ hiddenSubsystems: next });
                       }}
                     />
-                  </div>
-                );
-              })}
+                  );
+                })}
+              </FeatureToggleGrid>
             </div>
 
             <div className="flex items-center gap-3">

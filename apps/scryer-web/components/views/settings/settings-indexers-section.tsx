@@ -52,6 +52,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { useTranslate } from "@/lib/context/translate-context";
+import { useSubsystemOffered } from "@/lib/subsystems/use-subsystems";
 import { visibleIndexerConfigFields } from "@/lib/types";
 import type {
   IndexerRecord,
@@ -1306,7 +1307,12 @@ export function SettingsIndexersSection({
   const isManagedSyncProvider = normalizedProviderType === "prowlarr";
   const isEditing = editorMode === "edit";
   const isSavingEditor = mutatingIndexerId === (editingIndexerId ?? "new");
-  const showProxyColumn = proxyConfigs.length > 0;
+  // Hidden proxies drop the column unless an indexer already uses one.
+  const proxiesOffered = useSubsystemOffered("PROXIES");
+  const showProxyColumn =
+    proxyConfigs.length > 0 &&
+    (proxiesOffered ||
+      settingsIndexers.some((indexer) => indexer.proxyConfigId));
   const toggleIndexerRouting = React.useCallback(
     (indexerId: string) => {
       const isOpening = !expandedRoutingIndexerIds.has(indexerId);
