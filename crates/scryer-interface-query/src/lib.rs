@@ -3837,6 +3837,22 @@ impl JobAndDownloadQueries {
         Ok(item.map(|item| from_discovery_item(&app, item)))
     }
 
+    /// The ranking components of one discovery item, read only for that item, in the order the metadata gateway gave them. Returns null when `discoveryItemDetail` would return null for the same input, and an empty list when the item has none stored.
+    async fn discovery_item_rank_components(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "Discovery item identity and scope used for the lookup.")]
+        input: DiscoveryItemDetailInput,
+    ) -> GqlResult<Option<Vec<DiscoveryRankComponentPayload>>> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let components = app
+            .discovery_item_rank_components(&actor, discovery_item_detail_query_from_input(input))
+            .await
+            .map_err(to_gql_error)?;
+        Ok(components.map(mappers::from_discovery_rank_components))
+    }
+
     /// Return catalog discovery results for the requested target and filters.
     async fn catalog_discovery(
         &self,
