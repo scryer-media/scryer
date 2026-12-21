@@ -2025,6 +2025,55 @@ async fn run_query_serves_catalog_queries_and_refuses_with_codes() {
 }
 
 #[tokio::test]
+async fn title_media_analysis_reads_a_titles_stored_file_facts() {
+    use scryer_application::{InsertMediaFileInput, MediaFileRepository as _, MediaFileRole};
+    let fixture = fixture().await;
+    let key = fixture.api_key.clone();
+    let title = within(
+        "create title",
+        fixture
+            .context
+            .titles
+            .create(fixture_title("Fixture Analysis Film")),
+    )
+    .await
+    .expect("create title");
+    let file_id = within(
+        "catalog file",
+        fixture
+            .context
+            .media_files
+            .insert_media_file(&InsertMediaFileInput {
+                title_id: title.id.clone(),
+                file_path: "/data/movies/Fixture Analysis Film (2024)/fixture.mkv".into(),
+                size_bytes: 1,
+                role: MediaFileRole::Primary,
+                ..Default::default()
+            }),
+    )
+    .await
+    .expect("catalog file");
+    let body = call(
+        &fixture,
+        &key,
+        "run_query",
+        json!({"name": "TitleMediaAnalysis", "variables": {"id": title.id}}),
+    )
+    .await;
+    let content = success("run_query", &body);
+    let files = content["title"]["mediaFiles"].as_array().expect("files");
+    assert_eq!(files.len(), 1, "{content}");
+    let file = &files[0];
+    assert_eq!(file["id"], file_id, "{content}");
+    assert!(file["audioStreams"].is_array(), "{content}");
+    for field in ["videoWidth", "videoHeight", "videoCodec", "scanStatus"] {
+        assert!(file.get(field).is_some(), "{field}: {content}");
+    }
+    // One file is a small fraction of the result cap.
+    assert!(content.to_string().len() < 1024, "{content}");
+}
+
+#[tokio::test]
 async fn run_mutation_saves_a_configuration_change_end_to_end() {
     let fixture = fixture().await;
     seed_quality_profiles(&fixture).await;
