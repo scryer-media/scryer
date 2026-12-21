@@ -402,14 +402,9 @@ fn a_read_report_names_its_unreadable_files_by_path_and_says_the_hashes_went_unc
             index: 1,
             bytes: Some(4096),
         },
-        // Named twice, and past the read's files: each is said once, and
-        // one the read does not have is left out.
+        // Named twice: said once.
         Unreadable {
             index: 1,
-            bytes: None,
-        },
-        Unreadable {
-            index: 7,
             bytes: None,
         },
         Unreadable {
@@ -432,6 +427,14 @@ fn a_read_report_names_its_unreadable_files_by_path_and_says_the_hashes_went_unc
             },
         ]
     );
+
+    // One the read does not have: which files are unreadable is not known.
+    report.unreadable.push(Unreadable {
+        index: 7,
+        bytes: None,
+    });
+    let read = super::super::optical_read_report(&report, &files);
+    assert!(read.unreadable.is_empty());
 }
 
 #[tokio::test]

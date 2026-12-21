@@ -5025,13 +5025,15 @@ impl AppUseCase {
         run: u32,
         end: TranscodePassEnd,
     ) -> AppResult<TranscodeRunAnswer> {
-        self.transcode_pass_ended_as(worker_id, job_id, run, end, None, None)
+        self.transcode_pass_ended_as(worker_id, job_id, run, end, None)
             .await
     }
 
     /// [`Self::transcode_pass_ended`] for a disc read's pass, with the
     /// import's reason for how it ended: `None` for a read that ended well.
-    /// What `report` says of the readers is kept on the import first.
+    /// What `report` says of the readers and of the files they could not
+    /// read is kept on the import first, for the read's current run alone: a
+    /// report sent again, or of an earlier run, changes nothing.
     pub async fn optical_read_pass_ended(
         &self,
         worker_id: &str,
@@ -5041,15 +5043,14 @@ impl AppUseCase {
         reason: Option<crate::optical::refusal::PassReason>,
         report: &scryer_domain::OpticalReadReport,
     ) -> AppResult<TranscodeRunAnswer> {
-        self.services
-            .workflow
-            .imports
-            .note_optical_read_report(job_id, report, chrono::Utc::now())
-            .await?;
-        // The reader the pass ended on: the last one it tried.
-        let failed_reader = report.tried.last().map(|tried| tried.reader);
-        self.transcode_pass_ended_as(worker_id, job_id, run, end, Some(reason), failed_reader)
-            .await
+        self.transcode_pass_ended_as(
+            worker_id,
+            job_id,
+            run,
+            end,
+            Some(optical_read::OpticalPassEnd { reason, report }),
+        )
+        .await
     }
 
     async fn transcode_pass_ended_as(
@@ -5058,8 +5059,7 @@ impl AppUseCase {
         job_id: &str,
         run: u32,
         end: TranscodePassEnd,
-        optical_reason: Option<Option<crate::optical::refusal::PassReason>>,
-        failed_reader: Option<scryer_domain::OpticalReaderKind>,
+        optical: Option<optical_read::OpticalPassEnd<'_>>,
     ) -> AppResult<TranscodeRunAnswer> {
         if crate::transcoding::compare::is_compare_job(job_id) {
             return Ok(self.comparison_pass_ended(worker_id, job_id, &end));
@@ -5106,14 +5106,8 @@ impl AppUseCase {
             return Ok(TranscodeRunAnswer::Nothing);
         }
         if job.optical.is_some() {
-            // A read's end that came without the import's reason: only a
-            // pass that ended well has none.
-            let reason = optical_reason.unwrap_or_else(|| {
-                (end.outcome != TranscodePassOutcome::Done)
-                    .then_some(crate::optical::refusal::PassReason::ReadIncomplete)
-            });
             return self
-                .optical_read_ended(&mut state, worker_id, job, &end, reason, failed_reader)
+                .optical_read_ended(&mut state, worker_id, job, &end, optical)
                 .await;
         }
         debug!(job_id, worker_id, run, end = %end.code, "a transcode pass ended");

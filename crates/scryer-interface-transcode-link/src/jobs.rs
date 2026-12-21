@@ -530,8 +530,9 @@ fn mapped_source(source: &MappedSource) -> link_mapped::MappedSource {
 /// reader with the import's code for its end, `None` for the one whose
 /// files were used. A reader this build does not know is left out. The
 /// files it could not read whole are named by their path among `files`,
-/// the read's files in the order the worker was given them; an index past
-/// them is left out, and each file is named once.
+/// the read's files in the order the worker was given them, each once. When
+/// one is none of them, which files are unreadable is not known: none is
+/// named, which an unreadable disc's end takes as every file.
 fn optical_read_report(
     report: &PassReport,
     files: &[scryer_application::transcoding::jobs::OpticalReadFile],
@@ -561,14 +562,15 @@ fn optical_read_report(
                 .unreadable
                 .iter()
                 .filter(|file| seen.insert(file.index))
-                .filter_map(|file| {
+                .map(|file| {
                     let read = files.get(usize::try_from(file.index).ok()?)?;
                     Some(OpticalUnreadableFile {
                         path: read.path.clone(),
                         bytes: file.bytes,
                     })
                 })
-                .collect()
+                .collect::<Option<Vec<_>>>()
+                .unwrap_or_default()
         },
         hashes_unverified: report.hashes_unverified,
     }

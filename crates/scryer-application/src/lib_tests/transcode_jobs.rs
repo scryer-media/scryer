@@ -8339,16 +8339,22 @@ async fn queue_disc_read_of(
     reports: Vec<scryer_transcode_link::checkin::Reader>,
     fingerprint: String,
 ) -> String {
-    queue_disc_read_into(f, readers, reports, fingerprint, "optical-1").await
+    let file = crate::transcoding::jobs::OpticalReadFile {
+        path: "BDMV/STREAM/00800.m2ts".into(),
+        length: 6144,
+    };
+    queue_disc_read_into(f, readers, reports, fingerprint, "optical-1", file).await
 }
 
-/// [`queue_disc_read_of`] for the optical import `import`.
+/// [`queue_disc_read_of`] for the optical import `import`, of the one
+/// stream file `file`.
 async fn queue_disc_read_into(
     f: &Fixture,
     readers: Vec<scryer_domain::OpticalReaderKind>,
     reports: Vec<scryer_transcode_link::checkin::Reader>,
     fingerprint: String,
     import: &str,
+    file: crate::transcoding::jobs::OpticalReadFile,
 ) -> String {
     use scryer_transcode_link::checkin::{Drive, DriveState, OPTICAL_CONTRACT, Optical};
     let worker = f.worker("Drive", software_worker()).await;
@@ -8397,10 +8403,7 @@ async fn queue_disc_read_into(
             "drive-1".into(),
             fingerprint,
             readers,
-            vec![crate::transcoding::jobs::OpticalReadFile {
-                path: "BDMV/STREAM/00800.m2ts".into(),
-                length: 6144,
-            }],
+            vec![file],
         )),
         source_path: String::new(),
         source_size: 0,
@@ -10539,6 +10542,8 @@ struct RunningRead {
     imports: Arc<TrackingImportRepo>,
     scratch: tempfile::TempDir,
     worker: String,
+    /// The disc's one stream file.
+    clip: Vec<u8>,
 }
 
 #[cfg(feature = "runtime-media-analysis")]
@@ -10571,8 +10576,25 @@ async fn running_read(reader: scryer_domain::OpticalReaderKind) -> RunningRead {
         row.read_job_id = Some("read-job".into());
         row.reader_kind = None;
     }
-    let worker =
-        queue_disc_read_into(&f, vec![reader], vec![], "ab".repeat(32), RUNNING_READ).await;
+    let path = "BDMV/STREAM/00001.m2ts";
+    let (files, _) = crate::optical::titles::tests::disc();
+    let (_, clip) = files
+        .into_iter()
+        .find(|(name, _)| *name == path)
+        .expect("the clip");
+    let file = crate::transcoding::jobs::OpticalReadFile {
+        path: path.into(),
+        length: clip.len() as u64,
+    };
+    let worker = queue_disc_read_into(
+        &f,
+        vec![reader],
+        vec![],
+        "ab".repeat(32),
+        RUNNING_READ,
+        file,
+    )
+    .await;
     f.pass().await;
     assert_eq!(disc_read_runs(&f, &worker), [(1, 4)]);
     RunningRead {
@@ -10580,6 +10602,7 @@ async fn running_read(reader: scryer_domain::OpticalReaderKind) -> RunningRead {
         imports,
         scratch,
         worker,
+        clip,
     }
 }
 
@@ -10587,8 +10610,8 @@ async fn running_read(reader: scryer_domain::OpticalReaderKind) -> RunningRead {
 impl RunningRead {
     /// Accept the read's one file, unless the disc delivered none.
     async fn accept_file(&self) {
-        let from = self.scratch.path().join("r1-00800.m2ts");
-        std::fs::write(&from, vec![7u8; 6144]).expect("the piece");
+        let from = self.scratch.path().join("r1-00001.m2ts");
+        std::fs::write(&from, &self.clip).expect("the piece");
         assert!(
             self.f
                 .app
@@ -10599,7 +10622,7 @@ impl RunningRead {
                         run: 1,
                         segment: Some(0),
                         path: from.to_string_lossy().into_owned(),
-                        size: 6144,
+                        size: self.clip.len() as u64,
                         crc: None,
                         item: Some(0),
                     },
@@ -10771,4 +10794,56 @@ async fn an_unreadable_disc_that_delivered_no_file_fails_its_read_as_unreadable(
         )
     );
     assert_eq!(read.ejected(), 0);
+}
+
+/// An unreadable disc whose report names no file, or whose reader it does
+/// not name, leaves open which files are damaged: every title that plays a
+/// file of the read is held, none is placed.
+#[cfg(feature = "runtime-media-analysis")]
+#[tokio::test]
+async fn an_unreadable_read_that_names_no_file_holds_every_title() {
+    use crate::optical::refusal::{self, PassReason};
+    use scryer_domain::{DiscImportTitleState, OpticalReadReport, OpticalReaderKind};
+    let read = running_read(OpticalReaderKind::FreeMkv).await;
+    read.accept_file().await;
+    read.end(
+        TranscodePassOutcome::Failed,
+        "PASS_DISC_UNREADABLE",
+        Some(PassReason::DiscUnreadable),
+        OpticalReadReport::default(),
+    )
+    .await;
+    let titles = disc_title_holds(&read.imports, &format!("import-{RUNNING_READ}")).await;
+    assert_eq!(titles.len(), 2);
+    for (id, state, reason, facts, accepted) in titles {
+        assert_eq!(state, DiscImportTitleState::Held, "{id}");
+        assert_eq!(reason.as_deref(), Some(refusal::DISC_UNREADABLE), "{id}");
+        assert_eq!(
+            facts,
+            Some(serde_json::json!({ "files": ["BDMV/STREAM/00001.m2ts"] })),
+            "{id}"
+        );
+        assert!(!accepted, "{id}");
+    }
+}
+
+/// A read's end sent again once the read ended changes nothing: neither
+/// what was kept of its files nor a title already accepted.
+#[cfg(feature = "runtime-media-analysis")]
+#[tokio::test]
+async fn a_read_end_sent_again_does_not_replace_its_report() {
+    use crate::optical::refusal::PassReason;
+    use scryer_domain::{OpticalReadReport, OpticalReaderKind};
+    let read = running_read(OpticalReaderKind::FreeMkv).await;
+    read.accept_file().await;
+    for _ in 0..2 {
+        read.end(
+            TranscodePassOutcome::Failed,
+            "PASS_DISC_UNREADABLE",
+            Some(PassReason::DiscUnreadable),
+            OpticalReadReport::default(),
+        )
+        .await;
+    }
+    assert_eq!(read.imports.read_reports.lock().await.len(), 1);
 }

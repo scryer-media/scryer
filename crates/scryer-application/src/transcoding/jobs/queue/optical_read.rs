@@ -17,11 +17,12 @@
 //! one of the automatic runs; like any new run, it reads every file again,
 //! as the files accepted before the disc left are discarded when it starts.
 
+use std::borrow::Cow;
 use std::path::{Path, PathBuf};
 
 use scryer_domain::{
-    OpticalImportState, OpticalReadChange, OpticalReadPhase, OpticalReaderKind,
-    OpticalReaderProgress,
+    OpticalImportState, OpticalReadChange, OpticalReadPhase, OpticalReadReport, OpticalReaderKind,
+    OpticalReaderProgress, OpticalUnreadableFile,
 };
 use scryer_transcode_link::checkin::DriveState;
 
@@ -449,17 +450,37 @@ impl AppUseCase {
         }
     }
 
-    /// A read's pass ended with `reason`, `None` for a pass that ended well.
+    /// A read's current run ended, with what its worker said of it when
+    /// that came with the end.
     pub(super) async fn optical_read_ended(
         &self,
         state: &mut QueueState,
         worker_id: &str,
         job: TranscodeJob,
         end: &TranscodePassEnd,
-        reason: Option<PassReason>,
-        failed_reader: Option<OpticalReaderKind>,
+        said: Option<OpticalPassEnd<'_>>,
     ) -> AppResult<TranscodeRunAnswer> {
         let job_id = job.id.clone();
+        // Without the import's reason, only a pass that ended well has none.
+        let reason = match &said {
+            Some(said) => said.reason,
+            None => {
+                (end.outcome != TranscodePassOutcome::Done).then_some(PassReason::ReadIncomplete)
+            }
+        };
+        if let Some(said) = &said {
+            let report = unreadable_files_named(&job, reason, said.report);
+            self.services
+                .workflow
+                .imports
+                .note_optical_read_report(&job_id, &report, Utc::now())
+                .await?;
+        }
+        // The reader the pass ended on: the last one it tried.
+        let failed_reader = said
+            .as_ref()
+            .and_then(|said| said.report.tried.last())
+            .map(|tried| tried.reader);
         let drop = TranscodeRunAnswer::Drop {
             job_id: job_id.clone(),
         };
@@ -954,6 +975,37 @@ impl AppUseCase {
             }
         }
     }
+}
+
+/// How a disc read's pass ended, as its worker said it.
+pub(super) struct OpticalPassEnd<'a> {
+    /// The import's reason; `None` for a pass that ended well.
+    pub(super) reason: Option<PassReason>,
+    pub(super) report: &'a OpticalReadReport,
+}
+
+/// `report` with the files its read could not read whole. An unreadable
+/// disc whose report names none leaves it unknown which, so every file of
+/// the read is one.
+fn unreadable_files_named<'a>(
+    job: &TranscodeJob,
+    reason: Option<PassReason>,
+    report: &'a OpticalReadReport,
+) -> Cow<'a, OpticalReadReport> {
+    if reason != Some(PassReason::DiscUnreadable) || !report.unreadable.is_empty() {
+        return Cow::Borrowed(report);
+    }
+    let files = job.optical.as_ref().map_or(&[][..], |read| &read.files);
+    Cow::Owned(OpticalReadReport {
+        unreadable: files
+            .iter()
+            .map(|file| OpticalUnreadableFile {
+                path: file.path.clone(),
+                bytes: None,
+            })
+            .collect(),
+        ..report.clone()
+    })
 }
 
 /// What the check of a waiting read's drive found.

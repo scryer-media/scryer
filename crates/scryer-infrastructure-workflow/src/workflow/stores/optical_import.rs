@@ -435,29 +435,41 @@ const UNREADABLE_CHUNK: usize = 500;
 const UNREADABLE_FILES: &str = "SELECT path FROM optical_unreadable_files
     WHERE optical_import_id = {} ORDER BY path LIMIT {}";
 
-/// The most unreadable files read back for one import: a disc's stream
-/// files number in the low thousands at most.
-const MAX_UNREADABLE_FILES: i64 = 10_000;
+/// The most unreadable files one import can have: the most files a disc
+/// read may name to its worker.
+const MAX_UNREADABLE_FILES: usize = 100_000;
 
 /// The paths of the stream files the last read of `optical_id` delivered
 /// with bytes it could not read, in path order. Served by the table's
-/// primary key.
+/// primary key. More than [`MAX_UNREADABLE_FILES`] is an error, never a
+/// shortened list: a title that plays one left out would be placed.
 pub(super) async fn unreadable_files(
     db: &StoreDatastore,
     optical_id: &str,
 ) -> AppResult<Vec<String>> {
-    SqlRuntime::fetch_all(
+    unreadable_files_up_to(db, optical_id, MAX_UNREADABLE_FILES).await
+}
+
+async fn unreadable_files_up_to(
+    db: &StoreDatastore,
+    optical_id: &str,
+    most: usize,
+) -> AppResult<Vec<String>> {
+    let rows = SqlRuntime::fetch_all(
         db.read_exec(),
         UNREADABLE_FILES,
         &[
             SqlArg::Text(optical_id.to_owned()),
-            SqlArg::I64(MAX_UNREADABLE_FILES),
+            SqlArg::I64(i64::try_from(most).unwrap_or(i64::MAX - 1) + 1),
         ],
     )
-    .await?
-    .into_iter()
-    .map(|row| row.text("path"))
-    .collect()
+    .await?;
+    if rows.len() > most {
+        return Err(AppError::Repository(format!(
+            "an optical import has more than {most} unreadable files"
+        )));
+    }
+    rows.into_iter().map(|row| row.text("path")).collect()
 }
 
 pub(super) async fn expire(
@@ -1355,6 +1367,11 @@ mod tests {
                 store.optical_unreadable_files("disc").await.unwrap(),
                 ["BDMV/STREAM/00001.m2ts", "BDMV/STREAM/00002.m2ts"]
             );
+            // More files than may be read back is an error, not a shorter
+            // list.
+            let db = StoreDatastore::sqlite(pool.clone(), Default::default());
+            assert_eq!(unreadable_files_up_to(&db, "disc", 2).await.unwrap().len(), 2);
+            assert!(unreadable_files_up_to(&db, "disc", 1).await.is_err());
             // Until its titles are confirmed any may play an unreadable
             // file; after that, one not checked yet or held for such files
             // keeps the disc needed, and one accepted does not.
