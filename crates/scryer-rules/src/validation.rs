@@ -1171,7 +1171,7 @@ pub fn lifecycle_referenced_facts(
 ) -> Result<BTreeSet<String>, RulesError> {
     let qualified =
         lifecycle_fact_references(rego_source, &lifecycle::user_policy_path(rule_set_id))
-            .map_err(RulesError::Compilation)?;
+            .map_err(|detail| RulesError::SourceUnparsed { detail })?;
     let bare: Vec<String> = qualified
         .iter()
         .filter_map(|fact| fact.split_once('.').map(|(_, name)| name.to_string()))

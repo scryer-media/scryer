@@ -18,8 +18,8 @@ use super::PolicyFamily;
 use super::PolicyRecord;
 use super::observation::held_reason_codes;
 use super::telemetry::{PolicyObserver, PolicyTimer};
-use crate::RulesError;
 use crate::runtime::{self, RuntimeLimits};
+use crate::{PolicyPart, RulesError};
 
 /// One loaded policy, with everything the evaluator needs to decide whether to
 /// consult it and how to attribute what it says.
@@ -186,22 +186,23 @@ impl<F: PolicyFamily> PolicyEngine<F> {
 
             let policy_path = F::user_policy_path(policy.id());
             let source = policy.engine_source(&mut engine)?;
+            let refused = |part| policy_refused(policy.id(), part);
             engine
                 .add_policy(policy_path.clone(), source)
-                .map_err(|e| RulesError::Compilation(format!("{}: {e}", policy.id())))?;
+                .map_err(refused(PolicyPart::Source))?;
             let policy_module_index = engine.get_modules().len() - 1;
             let policy_module = engine.get_modules()[policy_module_index].clone();
             for (path, source) in F::support_modules(policy, &policy_module) {
                 engine
                     .add_policy(path, source)
-                    .map_err(|e| RulesError::Compilation(format!("{}: {e}", policy.id())))?;
+                    .map_err(refused(PolicyPart::SupportModule))?;
             }
             engine
                 .add_policy(
                     F::wrapper_policy_path(policy.id()),
                     F::wrapper_source(policy.id()),
                 )
-                .map_err(|e| RulesError::Compilation(format!("{}: {e}", policy.id())))?;
+                .map_err(refused(PolicyPart::Wrapper))?;
 
             // A policy whose fact dependencies cannot be read off its source
             // must not load at all: the host could not then tell whether it is
@@ -211,7 +212,10 @@ impl<F: PolicyFamily> PolicyEngine<F> {
                 &policy_path,
                 &engine.get_modules()[policy_module_index],
             )
-            .map_err(|e| RulesError::Compilation(format!("{}: {e}", policy.id())))?;
+            .map_err(|detail| RulesError::FactReferencesUnreadable {
+                policy_id: policy.id().to_owned(),
+                detail,
+            })?;
             let load_refusal = F::load_refusal(policy, &engine.get_modules()[policy_module_index]);
             reads_clock |=
                 crate::validation::module_reads_clock(&engine.get_modules()[policy_module_index]);
@@ -540,5 +544,17 @@ impl<F: PolicyFamily> PolicyEvaluator<F> {
         }
 
         Ok(outcome)
+    }
+}
+
+/// The engine's refusal of one part of a policy, in its own words.
+fn policy_refused<E: core::fmt::Display>(
+    policy_id: &str,
+    part: PolicyPart,
+) -> impl FnOnce(E) -> RulesError + '_ {
+    move |error| RulesError::PolicyRefused {
+        policy_id: policy_id.to_owned(),
+        part,
+        detail: error.to_string(),
     }
 }

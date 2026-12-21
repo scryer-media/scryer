@@ -1103,7 +1103,7 @@ pub fn scan_request_action_heads(
         &crate::request::user_policy_path(rule_set_id),
         &RuntimeLimits::request_defaults(),
     )
-    .map_err(RulesError::Compilation)?;
+    .map_err(|detail| RulesError::SourceUnparsed { detail })?;
     Ok(scan_request_module(&module))
 }
 

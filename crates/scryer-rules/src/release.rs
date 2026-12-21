@@ -12,14 +12,54 @@ use regorus::Engine;
 
 // ── Errors ──────────────────────────────────────────────────────────────────
 
+/// Why a rule set could not be loaded or evaluated. Each cause is its own
+/// variant; the operator text is written from it here and nowhere else.
 #[derive(Debug, thiserror::Error)]
 pub enum RulesError {
-    #[error("policy compilation failed: {0}")]
-    Compilation(String),
+    /// The engine refused one part of a policy. `detail` is the engine's own
+    /// words.
+    #[error("policy compilation failed: {policy_id}: {detail}")]
+    PolicyRefused {
+        policy_id: String,
+        part: PolicyPart,
+        detail: String,
+    },
+    /// The facts a policy reads could not be read off its source, so it must
+    /// not load.
+    #[error("policy compilation failed: {policy_id}: {detail}")]
+    FactReferencesUnreadable { policy_id: String, detail: String },
+    /// A rule source did not parse. `detail` is the parser's own words.
+    #[error("policy compilation failed: {detail}")]
+    SourceUnparsed { detail: String },
+    /// A baseline rule id names no loaded policy.
+    #[error("policy compilation failed: unknown baseline rule identity")]
+    UnknownBaselineRule,
+    /// A baseline rule reads a rule outside the baseline.
+    #[error("policy compilation failed: {policy_id}: {detail}")]
+    BaselineDependency { policy_id: String, detail: String },
+    /// Tag filter metadata names no loaded policy.
+    #[error("policy compilation failed: unknown rule identity in tag filter metadata")]
+    UnknownTagFilterRule,
+    /// A managed rule did not validate, so it must not load.
+    #[error("invalid rule output: {}", errors.join("; "))]
+    ManagedRuleInvalid { errors: Vec<String> },
+    /// A title subject was handed in as the season or episode beside its own
+    /// title document.
+    #[error("evaluation failed: a title subject is not evaluated beside its own document")]
+    TitleSubjectBesideTitle,
+    /// The release input has no `builtin_score` field the scoring pass fills.
+    #[error("evaluation failed: builtin score has no {field}")]
+    BuiltinScoreFieldMissing { field: &'static str },
+    /// The release input's `builtin_score.codes` is not a list.
+    #[error("evaluation failed: builtin score codes are not a list")]
+    BuiltinScoreCodesNotList,
+    /// The baseline rules' score deltas overflow.
+    #[error("evaluation failed: baseline score overflow")]
+    BaselineScoreOverflow,
+    /// An evaluation failure raised by a caller outside this crate with its
+    /// own text. Nothing in this crate raises it.
     #[error("evaluation failed: {0}")]
     Evaluation(String),
-    #[error("invalid rule output: {0}")]
-    InvalidOutput(String),
     #[error("serialization error: {0}")]
     Serialization(#[from] serde_json::Error),
     /// A JSON document read or written through the shared codec failed.
@@ -27,6 +67,19 @@ pub enum RulesError {
     Json(#[from] scryer_codec::json::JsonError),
     #[error("input document too large: {size} bytes exceeds limit of {limit}")]
     InputTooLarge { size: usize, limit: usize },
+}
+
+/// The part of a policy the engine refused.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PolicyPart {
+    /// The policy's own source.
+    Source,
+    /// A host-authored module loaded beside it.
+    SupportModule,
+    /// The host's wrapper around it.
+    Wrapper,
+    /// Data lifted out of its source.
+    Data,
 }
 
 // ── Public types ────────────────────────────────────────────────────────────
@@ -314,9 +367,9 @@ pub struct BuiltinScoreDoc {
 /// the input object and its `builtin_score`.
 fn builtin_score_field<'a>(
     document: &'a mut Value,
-    field: &str,
+    field: &'static str,
 ) -> Result<&'a mut Value, RulesError> {
-    let missing = || RulesError::Evaluation(format!("builtin score has no {field}"));
+    let missing = || RulesError::BuiltinScoreFieldMissing { field };
     document
         .as_object_mut()
         .ok()
@@ -501,7 +554,11 @@ impl PolicyRecord for UserPolicy {
         engine
             .clone()
             .add_policy(ReleaseFamily::user_policy_path(&self.id), source.clone())
-            .map_err(|e| RulesError::Compilation(format!("{}: {e}", self.id)))?;
+            .map_err(|e| RulesError::PolicyRefused {
+                policy_id: self.id.clone(),
+                part: PolicyPart::Source,
+                detail: e.to_string(),
+            })?;
         let (header, rest) = source
             .split_once("trash_group_exact := ")
             .expect("verified group rule");
@@ -527,7 +584,11 @@ impl PolicyRecord for UserPolicy {
         });
         engine
             .add_data(data)
-            .map_err(|e| RulesError::Compilation(format!("{}: {e}", self.id)))?;
+            .map_err(|e| RulesError::PolicyRefused {
+                policy_id: self.id.clone(),
+                part: PolicyPart::Data,
+                detail: e.to_string(),
+            })?;
         // Import at the original public path. Other rules can still read the
         // table, and diagnostics below it retain their original line numbers.
         let padding = "\n".repeat(literal.bytes().filter(|&byte| byte == b'\n').count());
@@ -595,7 +656,9 @@ impl PolicyFamily for ReleaseFamily {
         if policy.origin == PolicyOrigin::System {
             let validation = validation::validate_managed_rule(&policy.rego_source, &policy.id)?;
             if !validation.valid {
-                return Err(RulesError::InvalidOutput(validation.errors.join("; ")));
+                return Err(RulesError::ManagedRuleInvalid {
+                    errors: validation.errors,
+                });
             }
         }
         Ok(())
@@ -699,9 +762,7 @@ impl UserRulesEngine {
             .iter()
             .any(|id| !policies.iter().any(|policy| &policy.id == id))
         {
-            return Err(RulesError::Compilation(
-                "unknown baseline rule identity".into(),
-            ));
+            return Err(RulesError::UnknownBaselineRule);
         }
         let additional_ids = policies
             .iter()
@@ -713,15 +774,16 @@ impl UserRulesEngine {
             .filter(|policy| baseline_ids.contains(&policy.id))
         {
             validation::validate_baseline_dependencies(&policy.rego_source, &additional_ids)
-                .map_err(|error| RulesError::Compilation(format!("{}: {error}", policy.id)))?;
+                .map_err(|detail| RulesError::BaselineDependency {
+                    policy_id: policy.id.clone(),
+                    detail,
+                })?;
         }
         if tag_filters
             .keys()
             .any(|id| !policies.iter().any(|policy| &policy.id == id))
         {
-            return Err(RulesError::Compilation(
-                "unknown rule identity in tag filter metadata".into(),
-            ));
+            return Err(RulesError::UnknownTagFilterRule);
         }
         // Configuration stays in Rego so references between rules see the same
         // scope as direct evaluation. Locale rules declare an empty default.
@@ -827,7 +889,7 @@ impl UserRulesEvaluator {
                 .iter()
                 .flat_map(|record| &record.decision)
                 .try_fold(0_i64, |sum, entry| sum.checked_add(i64::from(entry.delta)))
-                .ok_or_else(|| RulesError::Evaluation("baseline score overflow".into()))?;
+                .ok_or(RulesError::BaselineScoreOverflow)?;
             let total = subtotal.clamp(i64::from(i32::MIN), i64::from(i32::MAX)) as i32;
             let baseline_codes: Vec<Value> = baseline
                 .records
@@ -844,9 +906,7 @@ impl UserRulesEvaluator {
                     *builtin_score_field(&mut second, "total")? = engine_integer(i64::from(total));
                     builtin_score_field(&mut second, "codes")?
                         .as_array_mut()
-                        .map_err(|_| {
-                            RulesError::Evaluation("builtin score codes are not a list".into())
-                        })?
+                        .map_err(|_| RulesError::BuiltinScoreCodesNotList)?
                         .extend(baseline_codes);
                     Ok((second, unobservable))
                 },
@@ -976,6 +1036,74 @@ fn validate_managed_entries(entries: &[UserRuleEntry]) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Each cause writes the text it was written with before it was typed.
+    #[test]
+    fn rules_errors_write_their_operator_text() {
+        let cases = [
+            (
+                RulesError::PolicyRefused {
+                    policy_id: "synthetic".into(),
+                    part: PolicyPart::Wrapper,
+                    detail: "engine words".into(),
+                },
+                "policy compilation failed: synthetic: engine words",
+            ),
+            (
+                RulesError::FactReferencesUnreadable {
+                    policy_id: "synthetic".into(),
+                    detail: "dynamic path".into(),
+                },
+                "policy compilation failed: synthetic: dynamic path",
+            ),
+            (
+                RulesError::SourceUnparsed {
+                    detail: "parser words".into(),
+                },
+                "policy compilation failed: parser words",
+            ),
+            (
+                RulesError::UnknownBaselineRule,
+                "policy compilation failed: unknown baseline rule identity",
+            ),
+            (
+                RulesError::BaselineDependency {
+                    policy_id: "synthetic".into(),
+                    detail: "reads other".into(),
+                },
+                "policy compilation failed: synthetic: reads other",
+            ),
+            (
+                RulesError::UnknownTagFilterRule,
+                "policy compilation failed: unknown rule identity in tag filter metadata",
+            ),
+            (
+                RulesError::ManagedRuleInvalid {
+                    errors: vec!["first".into(), "second".into()],
+                },
+                "invalid rule output: first; second",
+            ),
+            (
+                RulesError::TitleSubjectBesideTitle,
+                "evaluation failed: a title subject is not evaluated beside its own document",
+            ),
+            (
+                RulesError::BuiltinScoreFieldMissing { field: "total" },
+                "evaluation failed: builtin score has no total",
+            ),
+            (
+                RulesError::BuiltinScoreCodesNotList,
+                "evaluation failed: builtin score codes are not a list",
+            ),
+            (
+                RulesError::BaselineScoreOverflow,
+                "evaluation failed: baseline score overflow",
+            ),
+        ];
+        for (error, text) in cases {
+            assert_eq!(error.to_string(), text);
+        }
+    }
 
     #[test]
     fn numeric_revision_is_available_to_custom_rules() {

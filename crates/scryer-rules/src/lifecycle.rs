@@ -1104,9 +1104,7 @@ impl LifecycleRulesEvaluator {
             LifecycleSubjectKind::Season => "season",
             LifecycleSubjectKind::Episode => "episode",
             LifecycleSubjectKind::Title => {
-                return Err(RulesError::Evaluation(
-                    "a title subject is not evaluated beside its own document".to_string(),
-                ));
+                return Err(RulesError::TitleSubjectBesideTitle);
             }
         };
         self.evaluate_prepared_where(
