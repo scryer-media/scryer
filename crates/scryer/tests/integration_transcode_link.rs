@@ -1203,6 +1203,7 @@ fn report_with(end: PassEnd, source: Option<SourceUse>, attachments: Option<u32>
         fault: None,
         hashes_unverified: false,
         carried: None,
+        fields: None,
     }
     .encode()
     .expect("report")
