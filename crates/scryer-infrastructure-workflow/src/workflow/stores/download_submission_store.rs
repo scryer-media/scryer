@@ -3050,6 +3050,28 @@ fn seed_goals_from_row(row: &SqlRow) -> AppResult<Option<PersistedSeedGoals>> {
 }
 
 #[cfg(test)]
+mod password_reason_tests {
+    use super::PasswordReason;
+
+    /// The stored password reasons, byte for byte, each read back as itself;
+    /// any other reason is none of them.
+    #[test]
+    fn password_reason_codes_are_the_stored_names_and_read_back() {
+        for (reason, code) in [
+            (PasswordReason::Retry, "download_password_retry"),
+            (PasswordReason::Required, "archive_password_required"),
+            (PasswordReason::Ambiguous, "archive_password_or_corruption"),
+        ] {
+            assert_eq!(reason.code(), code);
+            assert_eq!(PasswordReason::parse(code), Some(reason));
+        }
+        for other in ["", "import_retry", "ARCHIVE_PASSWORD_REQUIRED", "archive_password"] {
+            assert_eq!(PasswordReason::parse(other), None, "{other:?}");
+        }
+    }
+}
+
+#[cfg(test)]
 mod seed_goal_tests {
     use std::assert_matches;
     use std::sync::Arc;
