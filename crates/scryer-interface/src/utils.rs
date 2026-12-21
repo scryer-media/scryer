@@ -57,8 +57,9 @@ impl ResolvedTitleOptionsInput {
 /// (layout state) and anime facts are not taken from it.
 ///
 /// Refused with `INTERFACE_RESERVED_TAG`: search languages and aliases (set
-/// through the title options, which bound them), the layout mark the server
-/// records, and any other `scryer:` entry no setting reads.
+/// through the title options, which bound them) and the layout mark the server
+/// records. Any other `scryer:` entry no setting reads is accepted and left
+/// out: it is not stored and `tags` does not report it back.
 pub(crate) fn parse_submitted_title_tags(
     tags: &[String],
 ) -> GqlResult<scryer_domain::TitleSettings> {
@@ -91,11 +92,6 @@ pub(crate) fn parse_submitted_title_tags(
     }
     let parsed =
         scryer_domain::parse_title_tag_bag(tags, scryer_domain::TitleTagBagSource::Submitted);
-    if let Some(tag) = scryer_domain::refused_submitted_tag(&parsed) {
-        return Err(reserved(format!(
-            "tags cannot set {tag}; no setting reads it"
-        )));
-    }
     let mut options = parsed.options;
     options.library_layout_applied = false;
     options.community_layout_available = false;
@@ -365,9 +361,25 @@ mod tests {
     }
 
     #[test]
-    fn map_add_input_refuses_reserved_entries_no_setting_reads() {
+    fn map_add_input_leaves_out_reserved_entries_no_setting_reads() {
+        let mut input = add_input(MediaFacetValue::Series, Vec::new());
+        input.tags = vec![
+            "ember".to_string(),
+            "scryer:unknown-setting:value".to_string(),
+            "scryer:root-folder:/library/north".to_string(),
+            "scryer:".to_string(),
+            "root-folder:north".to_string(),
+        ];
+        let title = map_add_input(input, None).expect("unread entries are accepted");
+        assert_eq!(title.tags, ["ember", "root-folder:north"]);
+        assert_eq!(title.options, scryer_domain::TitleOptions::default());
+    }
+
+    #[test]
+    fn map_add_input_refuses_the_entries_with_an_owner_of_their_own() {
         for tag in [
-            "scryer:unknown-setting:value",
+            "scryer:search-languages:deu",
+            "scryer:search-aliases:Fixture Alias",
             "scryer:library-layout:applied",
         ] {
             let mut input = add_input(MediaFacetValue::Series, Vec::new());

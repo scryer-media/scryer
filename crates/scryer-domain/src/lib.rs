@@ -26,7 +26,6 @@ pub mod title_options;
 pub use title_options::{
     AnimeFacts, FillerPolicy, MonitorType, ParsedTitleTagBag, RecapPolicy, TitleOptions,
     TitleSettings, TitleTagBagSource, is_reserved_title_tag, parse_title_tag_bag,
-    refused_submitted_tag,
 };
 mod title_sort;
 pub mod title_spelling;

@@ -818,13 +818,6 @@ pub fn parse_title_tag_bag(bag: &[String], source: TitleTagBagSource) -> ParsedT
     parsed
 }
 
-/// A reserved prefix the deprecated `tags` inputs may not set: one the
-/// server owns, or one no released build reads.
-#[must_use]
-pub fn refused_submitted_tag(parsed: &ParsedTitleTagBag) -> Option<&str> {
-    parsed.unknown_reserved.first().map(String::as_str)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
