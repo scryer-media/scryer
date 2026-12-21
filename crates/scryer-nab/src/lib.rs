@@ -1,9 +1,10 @@
 //! Newznab and Torznab protocol engine.
 //!
-//! The engine behind Scryer's native Newznab and Torznab indexers. Every
-//! operation runs against a [`NabContext`] the caller passes in: HTTP,
-//! clocks, the operation deadline, configuration, the provider profile,
-//! state and logging all come from there, never from a process-wide runtime.
+//! One engine serves Scryer's native indexer backend and the indexer plugins
+//! built on it. Every operation runs against a [`NabContext`] the caller
+//! passes in: HTTP, clocks, the operation deadline, configuration, the
+//! provider profile, state and logging all come from there, never from a
+//! process-wide runtime.
 // disk-guard: test code may call the filesystem directly; the codec guard
 // exempts test code too.
 #![cfg_attr(test, allow(clippy::disallowed_methods))]
@@ -389,6 +390,12 @@ fn request_interval_from_config(value: Option<&str>) -> Duration {
         .filter(|interval_ms| *interval_ms > 0)
         .map(Duration::from_millis)
         .unwrap_or_else(|| Duration::from_millis(DEFAULT_REQUEST_INTERVAL_MS))
+}
+
+pub fn encode_request_parameters(parameters: &BTreeMap<String, String>) -> String {
+    url::form_urlencoded::Serializer::new(String::new())
+        .extend_pairs(parameters)
+        .finish()
 }
 
 /// Returns the standard config field declarations for Newznab-family plugins.
@@ -1219,6 +1226,22 @@ async fn search_with_paging<C: NabContext>(
     }
 
     completed_search_response(ctx, config, all_results, &last_limits, None)
+}
+
+/// Run a plain `t=search` with the request's text and categories, one request
+/// per page.
+///
+/// The text goes out as the user wrote it apart from whitespace and `&`: the
+/// categories only filter, they never change the search mode, and no title
+/// cleaning or context stripping applies. This is the shape Prowlarr's manual
+/// search sends.
+pub async fn execute_raw_search<C: NabContext>(
+    ctx: &C,
+    config: &NewznabConfig,
+    req: &SearchRequest,
+    extract_fn: MetadataExtractor,
+) -> Result<SearchResponse, Error> {
+    raw_search_with_paging(ctx, config, req, extract_fn, SearchPaging::Accumulate).await
 }
 
 fn raw_query_for_request(req: &SearchRequest) -> String {
@@ -4534,6 +4557,14 @@ async fn newznab_categories<C: NabContext>(ctx: &C) -> serde_json::Value {
     serde_json::json!({
         "options": category_options(categories),
     })
+}
+
+/// Fetch category options using the owning plugin's normalized configuration.
+pub async fn newznab_categories_with_config<C: NabContext>(
+    ctx: &C,
+    config: &NewznabConfig,
+) -> serde_json::Value {
+    serde_json::json!({ "options": category_options(fetch_categories(ctx, config).await.ok()) })
 }
 
 async fn fetch_categories<C: NabContext>(
