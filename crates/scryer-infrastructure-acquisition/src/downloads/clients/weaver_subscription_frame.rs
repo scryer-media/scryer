@@ -442,12 +442,41 @@ pub(super) fn missing_root(field: &'static str) -> String {
 
 #[cfg(test)]
 mod tests {
+    use super::super::WeaverQueueEventKind;
     use super::{FramePayload, SubscriptionId, WsFrameType, decode_frame};
+
+    /// Each kind Weaver sends reads as its variant; any other reads as
+    /// `Unknown`.
+    #[test]
+    fn queue_event_kinds_read_from_their_wire_names() {
+        for (wire, kind) in [
+            ("ITEM_CREATED", WeaverQueueEventKind::ItemCreated),
+            ("ITEM_STATE_CHANGED", WeaverQueueEventKind::ItemStateChanged),
+            ("ITEM_PROGRESS", WeaverQueueEventKind::ItemProgress),
+            ("ITEM_ATTENTION", WeaverQueueEventKind::ItemAttention),
+            ("ITEM_COMPLETED", WeaverQueueEventKind::ItemCompleted),
+            ("ITEM_REMOVED", WeaverQueueEventKind::ItemRemoved),
+            ("GLOBAL_STATE_CHANGED", WeaverQueueEventKind::GlobalStateChanged),
+            ("ITEM_TELEPORTED", WeaverQueueEventKind::Unknown),
+            ("item_removed", WeaverQueueEventKind::Unknown),
+        ] {
+            let text = format!(
+                r#"{{"type":"next","id":"events","payload":{{"data":{{"queueEvents":{{"cursor":"1","kind":"{wire}","itemId":4,"item":null}}}}}}}}"#
+            );
+            let event = decode_frame(&text)
+                .expect("frame")
+                .payload
+                .into_data()
+                .and_then(|data| data.queue_events)
+                .expect("queueEvents");
+            assert_eq!(event.kind, kind, "{wire}");
+        }
+    }
 
     #[test]
     fn a_next_frame_decodes_its_data_whatever_the_key_order() {
         let frame = decode_frame(
-            r#"{"payload":{"data":{"queueEvents":{"cursor":"9","kind":"REMOVED","itemId":4,"item":null}}},
+            r#"{"payload":{"data":{"queueEvents":{"cursor":"9","kind":"ITEM_REMOVED","itemId":4,"item":null}}},
                 "id":"events","type":"next"}"#,
         )
         .expect("frame");
@@ -459,7 +488,7 @@ mod tests {
             .and_then(|data| data.queue_events)
             .expect("queueEvents");
         assert_eq!(event.cursor, "9");
-        assert_eq!(event.kind, "REMOVED");
+        assert_eq!(event.kind, WeaverQueueEventKind::ItemRemoved);
         assert_eq!(event.item_id, Some(4));
         assert!(event.item.is_none());
     }

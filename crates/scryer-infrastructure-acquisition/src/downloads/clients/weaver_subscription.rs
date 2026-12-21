@@ -106,10 +106,35 @@ struct QueueSnapshotPayload {
 #[serde(rename_all = "camelCase")]
 struct QueueEventPayload {
     cursor: String,
-    kind: String,
+    kind: WeaverQueueEventKind,
     #[serde(default)]
     item_id: Option<u64>,
     item: Option<WeaverQueueItem>,
+}
+
+/// What one Weaver queue event reports, as Weaver's `QueueEventKind` names it.
+/// A kind this build does not know reads as `Unknown` and is handled like a
+/// change to the item it carries.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Deserialize)]
+#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+enum WeaverQueueEventKind {
+    /// A job was added to the queue.
+    ItemCreated,
+    /// A job changed state.
+    ItemStateChanged,
+    /// A job made progress.
+    ItemProgress,
+    /// A job needs attention.
+    ItemAttention,
+    /// A job finished.
+    ItemCompleted,
+    /// A job left the queue; the event may carry only its id.
+    ItemRemoved,
+    /// The global state changed, or many jobs changed at once.
+    GlobalStateChanged,
+    /// A kind newer than this build.
+    #[serde(other)]
+    Unknown,
 }
 
 #[derive(Debug, serde::Deserialize)]
@@ -595,13 +620,22 @@ impl<'a> WsMessageState<'a> {
     /// Apply one queue event; true when the set of held torrent jobs changed.
     fn apply_event(
         &mut self,
-        kind: &str,
+        kind: WeaverQueueEventKind,
         item_id: Option<u64>,
         item: Option<&WeaverQueueItem>,
     ) -> bool {
-        if kind == "ITEM_REMOVED" {
-            let id = item.map(|item| item.id).or(item_id);
-            return id.is_some_and(|id| self.torrent_jobs.remove(&id).is_some());
+        match kind {
+            WeaverQueueEventKind::ItemRemoved => {
+                let id = item.map(|item| item.id).or(item_id);
+                return id.is_some_and(|id| self.torrent_jobs.remove(&id).is_some());
+            }
+            WeaverQueueEventKind::ItemCreated
+            | WeaverQueueEventKind::ItemStateChanged
+            | WeaverQueueEventKind::ItemProgress
+            | WeaverQueueEventKind::ItemAttention
+            | WeaverQueueEventKind::ItemCompleted
+            | WeaverQueueEventKind::GlobalStateChanged
+            | WeaverQueueEventKind::Unknown => {}
         }
         let Some(item) = item else {
             return false;
@@ -937,7 +971,7 @@ where
                             mark_nzb_only(item);
                         }
                         state.stream.last_cursor = Some(event.cursor.clone());
-                        let kind = event.kind.as_str();
+                        let kind = event.kind;
                         let item = event.item.as_ref();
                         if let Some(item) = item
                             && should_publish_weaver_terminal_delta(kind, item)
@@ -1018,14 +1052,23 @@ fn mark_nzb_only(item: &mut WeaverQueueItem) {
 
 /// A torrent whose content is ready is complete for import while it seeds,
 /// so its state changes publish like a completion.
-fn should_publish_weaver_terminal_delta(kind: &str, item: &WeaverQueueItem) -> bool {
-    kind == "ITEM_COMPLETED"
-        || (kind == "ITEM_STATE_CHANGED"
-            && (item.state == WeaverQueueState::Failed
+fn should_publish_weaver_terminal_delta(kind: WeaverQueueEventKind, item: &WeaverQueueItem) -> bool {
+    match kind {
+        WeaverQueueEventKind::ItemCompleted => true,
+        WeaverQueueEventKind::ItemStateChanged => {
+            item.state == WeaverQueueState::Failed
                 || item
                     .torrent
                     .as_ref()
-                    .is_some_and(|torrent| torrent.content_ready)))
+                    .is_some_and(|torrent| torrent.content_ready)
+        }
+        WeaverQueueEventKind::ItemCreated
+        | WeaverQueueEventKind::ItemProgress
+        | WeaverQueueEventKind::ItemAttention
+        | WeaverQueueEventKind::ItemRemoved
+        | WeaverQueueEventKind::GlobalStateChanged
+        | WeaverQueueEventKind::Unknown => false,
+    }
 }
 
 /// The stamped completed rows of the content-ready torrents among `jobs`.
@@ -1294,15 +1337,15 @@ mod tests {
     #[test]
     fn failed_item_state_change_is_a_terminal_delta() {
         assert!(should_publish_weaver_terminal_delta(
-            "ITEM_STATE_CHANGED",
+            WeaverQueueEventKind::ItemStateChanged,
             &queue_item(42, WeaverQueueState::Failed),
         ));
         assert!(!should_publish_weaver_terminal_delta(
-            "ITEM_STATE_CHANGED",
+            WeaverQueueEventKind::ItemStateChanged,
             &queue_item(42, WeaverQueueState::Downloading),
         ));
         assert!(should_publish_weaver_terminal_delta(
-            "ITEM_COMPLETED",
+            WeaverQueueEventKind::ItemCompleted,
             &queue_item(42, WeaverQueueState::Completed),
         ));
     }
@@ -1780,21 +1823,25 @@ mod tests {
     fn the_torrent_row_set_follows_queue_events_and_is_capped() {
         let mut stream = BridgeStreamState::default();
         let mut state = WsMessageState::new(&mut stream);
-        assert!(state.apply_event("ITEM_ADDED", None, Some(&torrent_queue_item(9, false))));
+        assert!(state.apply_event(
+            WeaverQueueEventKind::ItemCreated,
+            None,
+            Some(&torrent_queue_item(9, false))
+        ));
         // The same torrent again does not change the set.
         assert!(!state.apply_event(
-            "ITEM_STATE_CHANGED",
+            WeaverQueueEventKind::ItemStateChanged,
             None,
             Some(&torrent_queue_item(9, true))
         ));
         // NZB jobs never enter it.
         assert!(!state.apply_event(
-            "ITEM_ADDED",
+            WeaverQueueEventKind::Unknown,
             None,
             Some(&queue_item(10, WeaverQueueState::Queued))
         ));
         // A removal carries the id alone.
-        assert!(state.apply_event("ITEM_REMOVED", Some(9), None));
+        assert!(state.apply_event(WeaverQueueEventKind::ItemRemoved, Some(9), None));
         assert!(state.wanted_torrent_ids().is_empty());
 
         let jobs = (1..=600)
@@ -1811,11 +1858,11 @@ mod tests {
     #[test]
     fn a_content_ready_torrent_state_change_publishes_like_a_completion() {
         assert!(should_publish_weaver_terminal_delta(
-            "ITEM_STATE_CHANGED",
+            WeaverQueueEventKind::ItemStateChanged,
             &torrent_queue_item(9, true)
         ));
         assert!(!should_publish_weaver_terminal_delta(
-            "ITEM_STATE_CHANGED",
+            WeaverQueueEventKind::ItemStateChanged,
             &torrent_queue_item(9, false)
         ));
     }
