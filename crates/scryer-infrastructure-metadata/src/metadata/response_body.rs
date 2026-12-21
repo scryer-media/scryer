@@ -21,6 +21,16 @@ impl ResponseBodyPreview {
         )
     }
 
+    /// A preview of a body already read whole, for logging a decode failure.
+    pub fn from_body(body: &[u8]) -> Self {
+        Self::from_bytes(
+            body,
+            None,
+            None,
+            body.len() > RESPONSE_BODY_PREVIEW_LIMIT_BYTES,
+        )
+    }
+
     fn from_bytes(
         bytes: &[u8],
         content_length: Option<u64>,
@@ -28,6 +38,8 @@ impl ResponseBodyPreview {
         truncated: bool,
     ) -> Self {
         let preview_len = bytes.len().min(RESPONSE_BODY_PREVIEW_LIMIT_BYTES);
+        // Lossy on purpose: a log preview of a refused answer, cut at a byte
+        // limit that may split a character, must show whatever was sent.
         let text = String::from_utf8_lossy(&bytes[..preview_len]).into_owned();
         let truncated = truncated
             || bytes.len() > RESPONSE_BODY_PREVIEW_LIMIT_BYTES
@@ -48,7 +60,7 @@ impl ResponseBodyPreview {
 }
 
 pub async fn read_response_body_preview(
-    mut response: reqwest::Response,
+    response: reqwest::Response,
     read_context: &str,
 ) -> AppResult<ResponseBodyPreview> {
     let content_length = response.content_length();
@@ -58,41 +70,16 @@ pub async fn read_response_body_preview(
         .and_then(|value| value.to_str().ok())
         .map(str::to_owned);
 
-    let mut bytes = Vec::new();
-    let mut truncated = false;
-
-    while bytes.len() < RESPONSE_BODY_PREVIEW_LIMIT_BYTES {
-        let Some(chunk) = response
-            .chunk()
+    let prefix =
+        scryer_outbound_http::read_body_prefix(response, RESPONSE_BODY_PREVIEW_LIMIT_BYTES)
             .await
-            .map_err(|error| AppError::Repository(format!("{read_context}: {error}")))?
-        else {
-            break;
-        };
-
-        let remaining = RESPONSE_BODY_PREVIEW_LIMIT_BYTES - bytes.len();
-        if chunk.len() > remaining {
-            bytes.extend_from_slice(&chunk[..remaining]);
-            truncated = true;
-            break;
-        }
-
-        bytes.extend_from_slice(&chunk);
-    }
-
-    if bytes.len() == RESPONSE_BODY_PREVIEW_LIMIT_BYTES
-        && content_length
-            .map(|len| len > RESPONSE_BODY_PREVIEW_LIMIT_BYTES as u64)
-            .unwrap_or(true)
-    {
-        truncated = true;
-    }
+            .map_err(|error| AppError::Repository(format!("{read_context}: {error}")))?;
 
     Ok(ResponseBodyPreview::from_bytes(
-        &bytes,
+        &prefix.bytes,
         content_length,
         content_type,
-        truncated,
+        prefix.truncated,
     ))
 }
 

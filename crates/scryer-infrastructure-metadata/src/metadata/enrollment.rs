@@ -121,6 +121,36 @@ pub struct EnrollmentState {
     pub pq_enrollment_generation: Option<i64>,
 }
 
+/// Largest enrollment answer read from SMG: a challenge, or a key id with a
+/// few client ids. Far above either.
+const ENROLLMENT_RESPONSE_MAX_BYTES: usize = 1024 * 1024;
+
+/// The `error` code SMG puts on a version compatibility refusal.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+pub(crate) enum VersionCompatibilityErrorCode {
+    #[serde(rename = "version_incompatible")]
+    VersionIncompatible,
+    #[serde(other)]
+    Other,
+}
+
+/// A refused registration answer, read for a version incompatibility.
+#[derive(Deserialize)]
+struct RegistrationErrorBody {
+    #[serde(default)]
+    error: Option<VersionCompatibilityErrorCode>,
+    #[serde(default)]
+    status: Option<String>,
+    #[serde(default)]
+    minimum_version: Option<String>,
+    #[serde(default)]
+    your_version: Option<String>,
+    #[serde(default)]
+    message: Option<String>,
+    #[serde(default)]
+    upgrade_deadline: Option<String>,
+}
+
 #[derive(Deserialize)]
 struct PqChallengeResponse {
     challenge_id: String,
@@ -272,9 +302,12 @@ async fn enroll_pq_with_smg(
         return Err(registration_response_error(challenge_response, "SMG PQ challenge").await);
     }
 
-    let challenge: PqChallengeResponse = challenge_response.json().await.map_err(|e| {
-        EnrollmentError::Other(format!("failed to parse SMG PQ challenge response: {e}"))
-    })?;
+    let challenge: PqChallengeResponse =
+        scryer_outbound_http::read_json(challenge_response, ENROLLMENT_RESPONSE_MAX_BYTES)
+            .await
+            .map_err(|e| {
+                EnrollmentError::Other(format!("failed to parse SMG PQ challenge response: {e}"))
+            })?;
     let nonce = base64::engine::general_purpose::STANDARD
         .decode(challenge.nonce.as_bytes())
         .map_err(|e| EnrollmentError::Other(format!("invalid PQ challenge nonce: {e}")))?;
@@ -321,9 +354,12 @@ async fn enroll_pq_with_smg(
         return Err(registration_response_error(response, "SMG PQ registration").await);
     }
 
-    let reg: PqRegisterResponse = response.json().await.map_err(|e| {
-        EnrollmentError::Other(format!("failed to parse SMG PQ registration response: {e}"))
-    })?;
+    let reg: PqRegisterResponse =
+        scryer_outbound_http::read_json(response, ENROLLMENT_RESPONSE_MAX_BYTES)
+            .await
+            .map_err(|e| {
+                EnrollmentError::Other(format!("failed to parse SMG PQ registration response: {e}"))
+            })?;
     if reg.key_id != pq_key.key_id {
         return Err(EnrollmentError::Other(
             "SMG PQ registration returned mismatched key_id".to_string(),
@@ -400,11 +436,14 @@ pub async fn rotate_pq_enrollment(
         );
     }
 
-    let challenge: PqChallengeResponse = challenge_response.json().await.map_err(|e| {
-        EnrollmentError::Other(format!(
-            "failed to parse SMG PQ rotation challenge response: {e}"
-        ))
-    })?;
+    let challenge: PqChallengeResponse =
+        scryer_outbound_http::read_json(challenge_response, ENROLLMENT_RESPONSE_MAX_BYTES)
+            .await
+            .map_err(|e| {
+                EnrollmentError::Other(format!(
+                    "failed to parse SMG PQ rotation challenge response: {e}"
+                ))
+            })?;
     let nonce = base64::engine::general_purpose::STANDARD
         .decode(challenge.nonce.as_bytes())
         .map_err(|e| EnrollmentError::Other(format!("invalid PQ rotation challenge nonce: {e}")))?;
@@ -443,9 +482,12 @@ pub async fn rotate_pq_enrollment(
         return Err(registration_response_error(response, "SMG PQ rotation").await);
     }
 
-    let reg: PqRegisterResponse = response.json().await.map_err(|e| {
-        EnrollmentError::Other(format!("failed to parse SMG PQ rotation response: {e}"))
-    })?;
+    let reg: PqRegisterResponse =
+        scryer_outbound_http::read_json(response, ENROLLMENT_RESPONSE_MAX_BYTES)
+            .await
+            .map_err(|e| {
+                EnrollmentError::Other(format!("failed to parse SMG PQ rotation response: {e}"))
+            })?;
     if reg.key_id != next_key.key_id {
         return Err(EnrollmentError::Other(
             "SMG PQ rotation returned mismatched key_id".to_string(),
@@ -796,34 +838,19 @@ pub async fn registration_response_error(
 
     if status.as_u16() == 422
         && !preview.truncated
-        && let Ok(parsed) = serde_json::from_str::<serde_json::Value>(&preview.text)
-        && parsed.get("error").and_then(|v| v.as_str()) == Some("version_incompatible")
+        && let Ok(parsed) =
+            scryer_codec::json::from_slice::<RegistrationErrorBody>(preview.text.as_bytes())
+        && parsed.error == Some(VersionCompatibilityErrorCode::VersionIncompatible)
     {
         return EnrollmentError::VersionIncompatible(VersionIncompatible {
-            status: parsed
-                .get("status")
-                .and_then(|v| v.as_str())
-                .unwrap_or("blocked")
-                .to_string(),
+            status: parsed.status.unwrap_or_else(|| "blocked".to_string()),
             minimum_version: parsed
-                .get("minimum_version")
-                .and_then(|v| v.as_str())
-                .unwrap_or("unknown")
-                .to_string(),
-            your_version: parsed
-                .get("your_version")
-                .and_then(|v| v.as_str())
-                .unwrap_or("unknown")
-                .to_string(),
-            message: parsed
-                .get("message")
-                .and_then(|v| v.as_str())
-                .unwrap_or("")
-                .to_string(),
+                .minimum_version
+                .unwrap_or_else(|| "unknown".to_string()),
+            your_version: parsed.your_version.unwrap_or_else(|| "unknown".to_string()),
+            message: parsed.message.unwrap_or_default(),
             upgrade_deadline: parsed
-                .get("upgrade_deadline")
-                .and_then(|v| v.as_str())
-                .map(str::to_string)
+                .upgrade_deadline
                 .filter(|value| !value.trim().is_empty()),
         });
     }

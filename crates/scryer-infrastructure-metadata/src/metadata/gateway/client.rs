@@ -37,7 +37,8 @@ use tracing::{debug, info, warn};
 
 struct ApqCacheEntry {
     etag: String,
-    body: String,
+    /// The answer as sent, shared so a 304 decodes it without a copy.
+    body: Arc<Vec<u8>>,
 }
 
 struct ApqCache {
@@ -278,6 +279,13 @@ fn canonical_request_path_and_query(url: &reqwest::Url) -> String {
 /// Minimum interval between cert-rejection re-enrollment attempts.
 const REENROLLMENT_COOLDOWN: Duration = Duration::from_mins(1);
 const METADATA_GATEWAY_MAX_RETRIES: u32 = 3;
+/// Largest GraphQL answer read from the gateway. The biggest legitimate
+/// answers are discovery pages and context snapshot pages (up to 30,000
+/// subjects), which stay in the tens of megabytes; this only stops an answer
+/// that never ends.
+const METADATA_GATEWAY_RESPONSE_MAX_BYTES: usize = 256 * 1024 * 1024;
+/// The version compatibility answer is a few small objects.
+const METADATA_GATEWAY_VERSION_CHECK_MAX_BYTES: usize = 1024 * 1024;
 const METADATA_GATEWAY_RATE_LIMIT_BASE_DELAY: Duration = Duration::from_secs(2);
 const METADATA_GATEWAY_RATE_LIMIT_MAX_DELAY: Duration = Duration::from_secs(30);
 const METADATA_GATEWAY_TRANSIENT_BASE_DELAY: Duration = Duration::from_secs(1);
@@ -306,6 +314,8 @@ struct VersionCompatibilitySuccessResponse {
 
 #[derive(Deserialize)]
 struct VersionCompatibilityErrorResponse {
+    #[serde(default)]
+    error: Option<smg_enrollment::VersionCompatibilityErrorCode>,
     compatibility: Option<VersionCompatibilityDecisionPayload>,
     update: Option<VersionCompatibilityUpdatePayload>,
     #[serde(default)]
@@ -394,8 +404,8 @@ struct VersionCompatibilityCheckResult {
 }
 
 fn parse_version_compatibility_success(body: &[u8]) -> AppResult<VersionCompatibilityCheckResult> {
-    let parsed: VersionCompatibilitySuccessResponse =
-        serde_json::from_slice(body).map_err(|error| {
+    let parsed: VersionCompatibilitySuccessResponse = scryer_codec::json::from_slice(body)
+        .map_err(|error| {
             AppError::Repository(format!(
                 "failed to decode SMG version compatibility response: {error}"
             ))
@@ -410,15 +420,23 @@ fn parse_version_compatibility_success(body: &[u8]) -> AppResult<VersionCompatib
     })
 }
 
+/// Decodes a 422 answer once. `None` when it is not a version
+/// incompatibility the gateway reported.
 fn parse_version_compatibility_incompatible(
     body: &[u8],
+) -> Option<AppResult<VersionCompatibilityCheckResult>> {
+    let parsed: VersionCompatibilityErrorResponse = scryer_codec::json::from_slice(body).ok()?;
+    match parsed.error {
+        Some(smg_enrollment::VersionCompatibilityErrorCode::VersionIncompatible) => {
+            Some(version_compatibility_incompatible_result(parsed))
+        }
+        Some(smg_enrollment::VersionCompatibilityErrorCode::Other) | None => None,
+    }
+}
+
+fn version_compatibility_incompatible_result(
+    parsed: VersionCompatibilityErrorResponse,
 ) -> AppResult<VersionCompatibilityCheckResult> {
-    let parsed: VersionCompatibilityErrorResponse =
-        serde_json::from_slice(body).map_err(|error| {
-            AppError::Repository(format!(
-                "failed to decode SMG version compatibility error response: {error}"
-            ))
-        })?;
     let compatibility =
         parsed
             .compatibility
@@ -441,18 +459,6 @@ fn parse_version_compatibility_incompatible(
             .update
             .and_then(VersionCompatibilityUpdatePayload::into_notice),
     })
-}
-
-fn is_version_incompatible_response(body: &[u8]) -> bool {
-    serde_json::from_slice::<serde_json::Value>(body)
-        .ok()
-        .and_then(|parsed| {
-            parsed
-                .get("error")
-                .and_then(|value| value.as_str())
-                .map(str::to_string)
-        })
-        .is_some_and(|error| error == "version_incompatible")
 }
 
 fn compatibility_poll_phase(instance_id: &str) -> Duration {
@@ -1022,12 +1028,17 @@ impl MetadataGatewayClient {
             }
 
             if status.is_success() {
-                let body = response.bytes().await.map_err(|error| {
+                let check = scryer_outbound_http::read_body_with(
+                    response,
+                    METADATA_GATEWAY_VERSION_CHECK_MAX_BYTES,
+                    parse_version_compatibility_success,
+                )
+                .await
+                .map_err(|error| {
                     AppError::Repository(format!(
                         "SMG version compatibility response read failed: {error}"
                     ))
-                })?;
-                let check = parse_version_compatibility_success(&body)?;
+                })??;
                 self.store_version_compatibility_state(
                     check.compatibility_notice.clone(),
                     check.update_notice,
@@ -1042,7 +1053,12 @@ impl MetadataGatewayClient {
                     "SMG version compatibility response read failed",
                 )
                 .await?;
-                if preview.truncated || !is_version_incompatible_response(preview.text.as_bytes()) {
+                let incompatible = if preview.truncated {
+                    None
+                } else {
+                    parse_version_compatibility_incompatible(preview.text.as_bytes())
+                };
+                let Some(check) = incompatible else {
                     warn!(
                         status = %status,
                         body_preview = %preview.escaped_text(),
@@ -1055,8 +1071,8 @@ impl MetadataGatewayClient {
                     return Err(AppError::Repository(format!(
                         "SMG version compatibility check failed (HTTP {status})"
                     )));
-                }
-                let check = parse_version_compatibility_incompatible(preview.text.as_bytes())?;
+                };
+                let check = check?;
                 self.store_version_compatibility_state(
                     check.compatibility_notice.clone(),
                     check.update_notice,
@@ -1095,7 +1111,7 @@ impl MetadataGatewayClient {
     ///    Sends `If-None-Match` if we have a cached ETag; on 304 returns cached body.
     /// 2. If the server returns `PersistedQueryNotFound`, POST with full query + hash to register.
     /// 3. Subsequent GETs for the same hash will hit Cloudflare edge cache.
-    async fn execute_graphql_apq<T: serde::de::DeserializeOwned>(
+    async fn execute_graphql_apq<T: serde::de::DeserializeOwned + Send + 'static>(
         &self,
         operation_name: &'static str,
         query: &str,
@@ -1183,10 +1199,11 @@ impl MetadataGatewayClient {
                     .read()
                     .unwrap()
                     .get(&cache_key)
-                    .map(|e| e.body.clone())
+                    .map(|e| Arc::clone(&e.body))
                     .ok_or_else(|| AppError::Repository("APQ 304 but no cached body".into()))?;
                 debug!(hash, "APQ 304 — serving from ETag cache");
-                let parsed: GraphqlResponse<T> = serde_json::from_str(&body)
+                let parsed: GraphqlResponse<T> = scryer_outbound_http::decode_json_body(body)
+                    .await
                     .map_err(|e| AppError::Repository(format!("APQ cache: invalid JSON: {e}")))?;
                 parsed
                     .data
@@ -1200,23 +1217,20 @@ impl MetadataGatewayClient {
                     .get(reqwest::header::ETAG)
                     .and_then(|v| v.to_str().ok())
                     .map(|s| s.to_string());
-                let raw = resp
-                    .text()
-                    .await
-                    .map_err(|e| AppError::Repository(e.to_string()))?;
+                let raw = Arc::new(
+                    Self::read_graphql_body(resp, METADATA_GATEWAY_RESPONSE_MAX_BYTES).await?,
+                );
 
-                let parsed: GraphqlResponse<T> = serde_json::from_str(&raw)
-                    .map_err(|e| AppError::Repository(format!("APQ GET: invalid JSON: {e}")))?;
+                let parsed: GraphqlResponse<T> =
+                    scryer_outbound_http::decode_json_body(Arc::clone(&raw))
+                        .await
+                        .map_err(|e| AppError::Repository(format!("APQ GET: invalid JSON: {e}")))?;
 
                 // Check for PersistedQueryNotFound before caching
                 if let Some(ref errors) = parsed.errors {
-                    let is_not_found = errors.iter().any(|e| {
-                        e.extensions
-                            .as_ref()
-                            .and_then(|extensions| extensions.get("code"))
-                            .and_then(serde_json::Value::as_str)
-                            == Some("PERSISTED_QUERY_NOT_FOUND")
-                    });
+                    let is_not_found = errors
+                        .iter()
+                        .any(|e| e.code() == Some(GraphqlErrorCode::PersistedQueryNotFound));
                     if is_not_found {
                         debug!(hash, "APQ cache miss, registering via POST");
                         return self
@@ -1292,7 +1306,7 @@ impl MetadataGatewayClient {
     }
 
     /// POST with full query + extensions to register the hash, then return the result.
-    async fn execute_graphql_apq_register<T: serde::de::DeserializeOwned>(
+    async fn execute_graphql_apq_register<T: serde::de::DeserializeOwned + Send + 'static>(
         &self,
         operation_name: &'static str,
         query: &str,
@@ -1309,7 +1323,7 @@ impl MetadataGatewayClient {
         self.execute_graphql(payload).await
     }
 
-    async fn execute_graphql_apq_post<T: serde::de::DeserializeOwned>(
+    async fn execute_graphql_apq_post<T: serde::de::DeserializeOwned + Send + 'static>(
         &self,
         operation_name: &'static str,
         query: &str,
@@ -1327,7 +1341,9 @@ impl MetadataGatewayClient {
             .await
     }
 
-    async fn execute_authenticated_graphql_apq_post<T: serde::de::DeserializeOwned>(
+    async fn execute_authenticated_graphql_apq_post<
+        T: serde::de::DeserializeOwned + Send + 'static,
+    >(
         &self,
         operation_name: &'static str,
         query: &str,
@@ -1344,18 +1360,20 @@ impl MetadataGatewayClient {
             .await
     }
 
-    async fn execute_graphql<T: serde::de::DeserializeOwned>(
+    async fn execute_graphql<T: serde::de::DeserializeOwned + Send + 'static>(
         &self,
         payload: serde_json::Value,
     ) -> AppResult<T> {
-        self.execute_graphql_with_response_limit(payload, None)
+        self.execute_graphql_with_response_limit(payload, METADATA_GATEWAY_RESPONSE_MAX_BYTES)
             .await
     }
 
-    async fn execute_graphql_with_response_limit<T: serde::de::DeserializeOwned>(
+    async fn execute_graphql_with_response_limit<
+        T: serde::de::DeserializeOwned + Send + 'static,
+    >(
         &self,
         payload: serde_json::Value,
-        response_limit: Option<usize>,
+        response_limit: usize,
     ) -> AppResult<T> {
         debug!(endpoint = %self.endpoint, "sending metadata gateway request");
         let response = self.send_with_retry(&payload).await?;
@@ -1408,8 +1426,8 @@ impl MetadataGatewayClient {
                     preview.escaped_text()
                 )));
             }
-            let retry_text = Self::read_graphql_body(retry_resp, response_limit).await?;
-            return self.parse_graphql_response(&retry_text);
+            let retry_body = Self::read_graphql_body(retry_resp, response_limit).await?;
+            return self.parse_graphql_response(retry_body).await;
         }
 
         if !status.is_success() {
@@ -1431,43 +1449,25 @@ impl MetadataGatewayClient {
             )));
         }
 
-        let raw_text = Self::read_graphql_body(response, response_limit).await?;
+        let body = Self::read_graphql_body(response, response_limit).await?;
 
-        debug!(status = %status, body_len = raw_text.len(), "metadata gateway response");
+        debug!(status = %status, body_len = body.len(), "metadata gateway response");
 
-        self.parse_graphql_response(&raw_text)
+        self.parse_graphql_response(body).await
     }
 
-    async fn read_graphql_body(
-        mut response: reqwest::Response,
-        limit: Option<usize>,
-    ) -> AppResult<String> {
-        let Some(limit) = limit else {
-            return response
-                .text()
-                .await
-                .map_err(|err| AppError::Repository(err.to_string()));
-        };
-        let oversized =
-            || AppError::Repository("metadata gateway response exceeds size limit".into());
-        if response
-            .content_length()
-            .is_some_and(|length| length > limit as u64)
-        {
-            return Err(oversized());
-        }
-        let mut bytes = Vec::new();
-        while let Some(chunk) = response
-            .chunk()
+    /// Reads one gateway answer within `limit` bytes.
+    async fn read_graphql_body(response: reqwest::Response, limit: usize) -> AppResult<Vec<u8>> {
+        scryer_outbound_http::read_body_bounded(response, limit)
             .await
-            .map_err(|err| AppError::Repository(err.to_string()))?
-        {
-            if chunk.len() > limit.saturating_sub(bytes.len()) {
-                return Err(oversized());
-            }
-            bytes.extend_from_slice(&chunk);
-        }
-        String::from_utf8(bytes).map_err(|err| AppError::Repository(err.to_string()))
+            .map_err(|error| match error {
+                scryer_outbound_http::BoundedBodyError::TooLarge { .. } => {
+                    AppError::Repository("metadata gateway response exceeds size limit".into())
+                }
+                scryer_outbound_http::BoundedBodyError::Read(error) => {
+                    AppError::Repository(error.to_string())
+                }
+            })
     }
 
     /// The `titles` flow shared by movies and series.
@@ -1723,12 +1723,16 @@ impl MetadataGatewayClient {
         Ok(resolutions)
     }
 
-    fn parse_graphql_response<T: serde::de::DeserializeOwned>(
+    async fn parse_graphql_response<T: serde::de::DeserializeOwned + Send + 'static>(
         &self,
-        raw_text: &str,
+        body: Vec<u8>,
     ) -> AppResult<T> {
-        let parsed: GraphqlResponse<T> = serde_json::from_str(raw_text).map_err(|err| {
-            let preview = ResponseBodyPreview::from_text(raw_text);
+        let body = Arc::new(body);
+        let decoded =
+            scryer_outbound_http::decode_json_body::<GraphqlResponse<T>, _>(Arc::clone(&body))
+                .await;
+        let parsed = decoded.map_err(|err| {
+            let preview = ResponseBodyPreview::from_body(&body);
             warn!(
                 body_preview = %preview.escaped_text(),
                 body_preview_bytes = preview.preview_bytes,
@@ -1755,7 +1759,7 @@ impl MetadataGatewayClient {
         }
 
         if parsed.data.is_none() {
-            let preview = ResponseBodyPreview::from_text(raw_text);
+            let preview = ResponseBodyPreview::from_body(&body);
             warn!(
                 body_preview = %preview.escaped_text(),
                 body_preview_bytes = preview.preview_bytes,
@@ -2112,11 +2116,7 @@ impl MetadataGatewayClient {
                     preview.escaped_text()
                 )));
             }
-            let body2 = resp2
-                .text()
-                .await
-                .map_err(|e| AppError::Repository(format!("bulk metadata read body: {e}")))?;
-            return self.parse_partial_response(&body2);
+            return Self::read_partial_response(resp2).await;
         }
 
         if !status.is_success() {
@@ -2138,40 +2138,42 @@ impl MetadataGatewayClient {
             )));
         }
 
-        let body = resp
-            .text()
-            .await
-            .map_err(|e| AppError::Repository(format!("bulk metadata read body: {e}")))?;
-        self.parse_partial_response(&body)
+        Self::read_partial_response(resp).await
     }
 
-    fn parse_partial_response(&self, body: &str) -> AppResult<serde_json::Value> {
-        let parsed: serde_json::Value = serde_json::from_str(body)
+    /// Reads a batched answer that may carry errors beside partial data.
+    async fn read_partial_response(resp: reqwest::Response) -> AppResult<serde_json::Value> {
+        let body =
+            scryer_outbound_http::read_body_bounded(resp, METADATA_GATEWAY_RESPONSE_MAX_BYTES)
+                .await
+                .map_err(|e| AppError::Repository(format!("bulk metadata read body: {e}")))?;
+        let parsed: PartialGraphqlResponse = scryer_outbound_http::decode_json_body(body)
+            .await
             .map_err(|e| AppError::Repository(format!("bulk metadata invalid JSON: {e}")))?;
+        Self::partial_response_data(parsed)
+    }
 
-        if let Some(errors) = parsed.get("errors")
-            && let Some(arr) = errors.as_array()
-        {
-            if parsed.get("data").is_none_or(serde_json::Value::is_null) {
-                let msg = arr
-                    .first()
-                    .and_then(|err| err.get("message"))
-                    .and_then(|v| v.as_str())
-                    .unwrap_or("bulk metadata returned errors without data");
-                return Err(AppError::Repository(msg.to_string()));
+    fn partial_response_data(parsed: PartialGraphqlResponse) -> AppResult<serde_json::Value> {
+        if let Some(errors) = parsed.errors.and_then(Lenient::expected) {
+            if parsed.data.as_ref().is_none_or(serde_json::Value::is_null) {
+                let msg = errors
+                    .into_iter()
+                    .next()
+                    .and_then(PartialGraphqlError::message)
+                    .unwrap_or_else(|| "bulk metadata returned errors without data".to_string());
+                return Err(AppError::Repository(msg));
             }
-            for err in arr {
-                let msg = err
-                    .get("message")
-                    .and_then(|v| v.as_str())
-                    .unwrap_or("unknown");
-                debug!("bulk metadata partial error: {msg}");
+            for err in errors {
+                let msg = err.message();
+                debug!(
+                    "bulk metadata partial error: {}",
+                    msg.as_deref().unwrap_or("unknown")
+                );
             }
         }
 
         parsed
-            .get("data")
-            .cloned()
+            .data
             .ok_or_else(|| AppError::Repository("bulk metadata: no data in response".into()))
     }
 
@@ -2325,11 +2327,11 @@ fn build_bulk_metadata_alias_requests(
 }
 
 fn merge_bulk_artwork_url_partial(
-    data: &serde_json::Value,
+    data: serde_json::Value,
     movies: &mut HashMap<i64, TitleArtworkUrls>,
     series: &mut HashMap<i64, SeriesArtworkUrls>,
 ) {
-    let Some(obj) = data.as_object() else {
+    let serde_json::Value::Object(obj) = data else {
         return;
     };
 
@@ -2338,7 +2340,7 @@ fn merge_bulk_artwork_url_partial(
             continue;
         }
         if alias.starts_with('m') {
-            if let Ok(movie_result) = serde_json::from_value::<ArtworkMovieResult>(value.clone()) {
+            if let Ok(movie_result) = serde_json::from_value::<ArtworkMovieResult>(value) {
                 let movie = movie_result.movie;
                 movies.insert(
                     movie.tvdb_id,
@@ -2349,7 +2351,7 @@ fn merge_bulk_artwork_url_partial(
                 );
             }
         } else if alias.starts_with('s')
-            && let Ok(series_result) = serde_json::from_value::<ArtworkSeriesResult>(value.clone())
+            && let Ok(series_result) = serde_json::from_value::<ArtworkSeriesResult>(value)
         {
             let item = series_result.series;
             series.insert(
@@ -2694,9 +2696,8 @@ mod tests {
         SmgEnrollmentConfig, TaggedAliasItem, apply_instance_auth_headers_with_nonce,
         apq_cache_key, apq_hash, build_bulk_artwork_url_query, build_search_tvdb_batch_query,
         canonical_request_host, canonical_request_path_and_query, compatibility_poll_phase,
-        enrollment_retry_delay, external_ids_from_gateway, is_version_incompatible_response,
-        map_metadata_gateway_outbound_error, movie_metadata_from_item,
-        next_version_compatibility_poll_delay_at, normalize_artwork_url,
+        enrollment_retry_delay, external_ids_from_gateway, map_metadata_gateway_outbound_error,
+        movie_metadata_from_item, next_version_compatibility_poll_delay_at, normalize_artwork_url,
         normalize_optional_artwork_url, parse_version_compatibility_incompatible,
         parse_version_compatibility_success, pick_artwork_url, series_metadata_from_item,
         sha256_hex, validate_search_tvdb_batch_echo,
@@ -3305,7 +3306,7 @@ mod tests {
             });
             let response = scryer_outbound_http::smg_reqwest_client().get(format!("http://{address}")).send().await.unwrap();
             assert_eq!(response.content_length(), None);
-            let error = MetadataGatewayClient::read_graphql_body(response, Some(8)).await.unwrap_err();
+            let error = MetadataGatewayClient::read_graphql_body(response, 8).await.unwrap_err();
             assert!(error.to_string().contains("response exceeds size limit"));
             server.await.unwrap();
         }).await.expect("chunked fixture completed");
@@ -3325,10 +3326,10 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(
-            MetadataGatewayClient::read_graphql_body(response, Some(8))
+            MetadataGatewayClient::read_graphql_body(response, 8)
                 .await
                 .unwrap(),
-            "12345678"
+            b"12345678"
         );
     }
 
@@ -5203,8 +5204,9 @@ mod tests {
             }
         }"#;
 
-        let check =
-            parse_version_compatibility_incompatible(body).expect("parse incompatible response");
+        let check = parse_version_compatibility_incompatible(body)
+            .expect("a version incompatibility")
+            .expect("parse incompatible response");
         let notice = check.compatibility_notice.expect("compatibility notice");
         let update = check.update_notice.expect("update notice");
 
@@ -5223,10 +5225,11 @@ mod tests {
             "message": "version is required"
         }"#;
 
-        assert!(!is_version_incompatible_response(body));
-        assert!(is_version_incompatible_response(
-            br#"{ "error": "version_incompatible" }"#
-        ));
+        assert!(parse_version_compatibility_incompatible(body).is_none());
+        assert!(
+            parse_version_compatibility_incompatible(br#"{ "error": "version_incompatible" }"#)
+                .is_some()
+        );
     }
 
     #[test]
@@ -6061,28 +6064,115 @@ struct GraphqlResponse<T> {
     errors: Option<Vec<GraphqlError>>,
 }
 
+/// A field read as loose JSON before: a value of another shape is kept aside
+/// instead of failing the whole answer.
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum Lenient<T> {
+    Expected(T),
+    Other(serde::de::IgnoredAny),
+}
+
+impl<T> Lenient<T> {
+    fn expected(self) -> Option<T> {
+        match self {
+            Self::Expected(value) => Some(value),
+            Self::Other(_) => None,
+        }
+    }
+
+    fn as_expected(&self) -> Option<&T> {
+        match self {
+            Self::Expected(value) => Some(value),
+            Self::Other(_) => None,
+        }
+    }
+}
+
 #[derive(Deserialize)]
 struct GraphqlError {
     message: String,
     #[serde(default)]
-    extensions: Option<serde_json::Value>,
+    extensions: Option<Lenient<GraphqlErrorExtensions>>,
 }
 
-/// `extensions.code` the gateway serves when every slot for an operation is
-/// busy, next to `extensions.retry_after_seconds`.
-const GRAPHQL_ERROR_CODE_QUEUE_FULL: &str = "QUEUE_FULL";
+impl GraphqlError {
+    fn extensions(&self) -> Option<&GraphqlErrorExtensions> {
+        self.extensions.as_ref()?.as_expected()
+    }
+
+    fn code(&self) -> Option<GraphqlErrorCode> {
+        self.extensions()?.code.as_ref()?.as_expected().copied()
+    }
+}
+
+#[derive(Deserialize)]
+struct GraphqlErrorExtensions {
+    #[serde(default)]
+    code: Option<Lenient<GraphqlErrorCode>>,
+    #[serde(default)]
+    retry_after_seconds: Option<Lenient<u64>>,
+}
+
+/// The `extensions.code` values the gateway sends that Scryer acts on.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+enum GraphqlErrorCode {
+    /// Every slot for the operation is busy; `retry_after_seconds` beside it.
+    #[serde(rename = "QUEUE_FULL")]
+    QueueFull,
+    /// The APQ hash is not registered yet; send the full query.
+    #[serde(rename = "PERSISTED_QUERY_NOT_FOUND")]
+    PersistedQueryNotFound,
+    /// Any other code, handled as a generic error.
+    #[serde(other)]
+    Other,
+}
+
+/// A batched answer read as an envelope: `data` stays loose because each
+/// alias in it has its own shape.
+#[derive(Deserialize)]
+struct PartialGraphqlResponse {
+    /// `Some(Value::Null)` for an explicit `null`, `None` when absent.
+    #[serde(default, deserialize_with = "present_json_value")]
+    data: Option<serde_json::Value>,
+    #[serde(default)]
+    errors: Option<Lenient<Vec<PartialGraphqlError>>>,
+}
+
+#[derive(Deserialize)]
+#[serde(transparent)]
+struct PartialGraphqlError(Lenient<PartialGraphqlErrorFields>);
+
+#[derive(Deserialize)]
+struct PartialGraphqlErrorFields {
+    #[serde(default)]
+    message: Option<Lenient<String>>,
+}
+
+impl PartialGraphqlError {
+    fn message(self) -> Option<String> {
+        self.0.expected()?.message?.expected()
+    }
+}
+
+fn present_json_value<'de, D>(deserializer: D) -> Result<Option<serde_json::Value>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    serde_json::Value::deserialize(deserializer).map(Some)
+}
 
 /// Maps a GraphQL error the gateway tags with a known `extensions.code` to a
 /// typed error. Errors without a known code stay with the caller's generic
 /// handling.
 fn classify_graphql_error(error: &GraphqlError) -> Option<AppError> {
-    let extensions = error.extensions.as_ref()?;
-    let code = extensions.get("code")?.as_str()?;
-    match code {
-        GRAPHQL_ERROR_CODE_QUEUE_FULL => {
-            let retry_after = extensions
-                .get("retry_after_seconds")
-                .and_then(serde_json::Value::as_u64)
+    match error.code()? {
+        GraphqlErrorCode::QueueFull => {
+            let retry_after = error
+                .extensions()
+                .and_then(|extensions| extensions.retry_after_seconds.as_ref())
+                .and_then(Lenient::as_expected)
+                .copied()
                 .filter(|seconds| *seconds > 0)
                 .map(Duration::from_secs);
             Some(AppError::temporary_unavailable_reason(
@@ -6091,7 +6181,7 @@ fn classify_graphql_error(error: &GraphqlError) -> Option<AppError> {
                 retry_after,
             ))
         }
-        _ => None,
+        GraphqlErrorCode::PersistedQueryNotFound | GraphqlErrorCode::Other => None,
     }
 }
 
@@ -7933,10 +8023,11 @@ impl MetadataGateway for MetadataGatewayClient {
         struct Response {
             canonical_tag_vocabulary: scryer_application::lists::vocabulary::VocabularyReply,
         }
+        // The vocabulary is a few thousand short entries.
         let response: Response = self.execute_graphql_with_response_limit(serde_json::json!({
             "query": "query CanonicalTagVocabulary($knownVersion: String) { canonicalTagVocabulary(knownVersion: $knownVersion) { version unchanged entries { key category name aliases } } }",
             "variables": { "knownVersion": known_version }
-        }), Some(2 * 1024 * 1024)).await?;
+        }), 2 * 1024 * 1024).await?;
         Ok(response.canonical_tag_vocabulary)
     }
 
@@ -8322,7 +8413,7 @@ impl MetadataGateway for MetadataGatewayClient {
 
             let query = build_bulk_artwork_url_query(&chunk_movie_ids, &chunk_series_ids, language);
             let data = self.post_batched_graphql_partial(&query).await?;
-            merge_bulk_artwork_url_partial(&data, &mut movies, &mut series);
+            merge_bulk_artwork_url_partial(data, &mut movies, &mut series);
         }
 
         debug!(

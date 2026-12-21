@@ -153,10 +153,8 @@ impl HttpResponse {
         &self,
         endpoint: Endpoint,
     ) -> Result<serde_json::Map<String, serde_json::Value>, OAuthError> {
-        match serde_json::from_slice(&self.body) {
-            Ok(serde_json::Value::Object(map)) => Ok(map),
-            _ => Err(OAuthError::ResponseMalformed { endpoint }),
-        }
+        scryer_codec::json::from_slice(&self.body)
+            .map_err(|_| OAuthError::ResponseMalformed { endpoint })
     }
 
     pub(crate) fn content_type_is(&self, media_type: &str) -> bool {

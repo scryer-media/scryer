@@ -114,7 +114,7 @@ impl HttpListAccountAuthGateway {
         {
             return Err(failure("invalid_request"));
         }
-        let mut response = self
+        let response = self
             .http
             .execute(request)
             .await
@@ -133,23 +133,14 @@ impl HttpListAccountAuthGateway {
             status = status.as_u16(),
             "list OAuth response"
         );
-        if response
-            .content_length()
-            .is_some_and(|len| len > RESPONSE_LIMIT as u64)
-        {
-            return Err(failure("invalid_provider_response"));
-        }
-        let mut body = Vec::new();
-        while let Some(chunk) = response
-            .chunk()
+        let body = scryer_outbound_http::read_body_bounded(response, RESPONSE_LIMIT)
             .await
-            .map_err(|_| failure("transport_unavailable"))?
-        {
-            if chunk.len() > RESPONSE_LIMIT.saturating_sub(body.len()) {
-                return Err(failure("invalid_provider_response"));
-            }
-            body.extend_from_slice(&chunk);
-        }
+            .map_err(|error| match error {
+                scryer_outbound_http::BoundedBodyError::TooLarge { .. } => {
+                    failure("invalid_provider_response")
+                }
+                scryer_outbound_http::BoundedBodyError::Read(_) => failure("transport_unavailable"),
+            })?;
         Ok(Reply {
             status,
             body,
@@ -166,7 +157,8 @@ impl HttpListAccountAuthGateway {
     ) -> AppResult<T> {
         let reply = self.send(request, provider, operation).await?;
         ensure_success(&reply, source)?;
-        serde_json::from_slice(&reply.body).map_err(|_| failure("invalid_provider_response"))
+        scryer_codec::json::from_slice(&reply.body)
+            .map_err(|_| failure("invalid_provider_response"))
     }
 
     async fn relay(&self, provider: &str, operation: &str, body: Value) -> AppResult<Reply> {
@@ -180,7 +172,7 @@ impl HttpListAccountAuthGateway {
             self.endpoints.relay
         ))
         .map_err(|_| failure("transport_unavailable"))?;
-        let body = serde_json::to_vec(&body).map_err(|_| failure("invalid_request"))?;
+        let body = scryer_codec::json::to_vec(&body).map_err(|_| failure("invalid_request"))?;
         if body.len() > REQUEST_LIMIT {
             return Err(failure("invalid_request"));
         }
@@ -214,7 +206,8 @@ impl HttpListAccountAuthGateway {
     ) -> AppResult<T> {
         let reply = self.relay(provider, operation, body).await?;
         ensure_success(&reply, Source::Relay)?;
-        serde_json::from_slice(&reply.body).map_err(|_| failure("invalid_provider_response"))
+        scryer_codec::json::from_slice(&reply.body)
+            .map_err(|_| failure("invalid_provider_response"))
     }
 
     fn token_request(
@@ -420,13 +413,13 @@ impl ListAccountAuthGateway for HttpListAccountAuthGateway {
                 if matches!(
                     answer.status,
                     StatusCode::UNPROCESSABLE_ENTITY | StatusCode::UNAUTHORIZED
-                ) && serde_json::from_slice::<TmdbAccessToken>(&answer.body)
+                ) && scryer_codec::json::from_slice::<TmdbAccessToken>(&answer.body)
                     .is_ok_and(|reply| reply.status_code == Some(41))
                 {
                     return Ok(None);
                 }
                 ensure_success(&answer, Source::Provider)?;
-                let reply: TmdbAccessToken = serde_json::from_slice(&answer.body)
+                let reply: TmdbAccessToken = scryer_codec::json::from_slice(&answer.body)
                     .map_err(|_| failure("invalid_provider_response"))?;
                 if !reply.success {
                     return Err(failure("authorization_failed"));
@@ -801,9 +794,9 @@ fn ensure_success(reply: &Reply, source: Source) -> AppResult<()> {
     if status == StatusCode::TOO_MANY_REQUESTS {
         return Err(rate_limited_failure(reply.retry_after));
     }
-    let error = serde_json::from_slice::<Value>(&reply.body)
+    let error = scryer_codec::json::from_slice::<OAuthErrorBody>(&reply.body)
         .ok()
-        .and_then(|body| body.get("error").and_then(Value::as_str).map(str::to_owned));
+        .and_then(|body| body.error);
     let code = match error.as_deref() {
         Some("invalid_grant" | "invalid_refresh_handle" | "expired_token") => {
             Some(RECONNECT_REQUIRED)
@@ -864,8 +857,15 @@ fn ensure_success(reply: &Reply, source: Source) -> AppResult<()> {
     };
     Err(failure(code))
 }
+/// The `error` code of an OAuth or relay refusal; any other field is ignored.
+#[derive(Deserialize)]
+struct OAuthErrorBody {
+    #[serde(default)]
+    error: Option<String>,
+}
+
 fn encode<T: Serialize>(value: &T) -> AppResult<String> {
-    serde_json::to_vec(value)
+    scryer_codec::json::to_vec(value)
         .map(|v| URL_SAFE_NO_PAD.encode(v))
         .map_err(|_| failure("invalid_request"))
 }
@@ -876,7 +876,7 @@ fn decode<T: DeserializeOwned>(value: &str) -> AppResult<T> {
     let bytes = URL_SAFE_NO_PAD
         .decode(value)
         .map_err(|_| failure("invalid_request"))?;
-    serde_json::from_slice(&bytes).map_err(|_| failure("invalid_request"))
+    scryer_codec::json::from_slice(&bytes).map_err(|_| failure("invalid_request"))
 }
 fn tmdb_app_token(app: Option<&ListProviderAppConfig>) -> AppResult<&str> {
     let token = app
