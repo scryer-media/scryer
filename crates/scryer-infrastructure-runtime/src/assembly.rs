@@ -3139,6 +3139,15 @@ mod tests {
                     '2026-01-01', 4, '2026-01-02', 'malformed' FROM titles LIMIT 1",
             "INSERT INTO media_file_analysis_attempts (media_file_id, analysis)
              VALUES ('backup-media-file', x'28B52FFD00')",
+            "INSERT INTO movie_entities (id, title, created_at, updated_at)
+             VALUES ('backup-movie-entity', 'Fixture movie', '2026-01-01', '2026-01-01')",
+            "INSERT INTO series_movie_links
+             (id, series_title_id, movie_entity_id, created_at, updated_at)
+             SELECT 'backup-link', id, 'backup-movie-entity', '2026-01-01', '2026-01-01'
+             FROM titles LIMIT 1",
+            "INSERT INTO series_movie_link_tags (series_movie_link_id, tag_id, position)
+             SELECT 'backup-link', id, CASE label WHEN 'lattice' THEN 0 ELSE 1 END
+             FROM title_tag_definitions WHERE label IN ('backup', 'lattice')",
         ] {
             sqlx::query(sqlx::AssertSqlSafe(statement))
                 .execute(pool)
@@ -3179,6 +3188,8 @@ mod tests {
             ("SELECT counts_json FROM list_sync_runs WHERE id = 'backup-sync'", "{\"added\":1}"),
             ("SELECT hex(analysis) FROM media_file_analysis_attempts
               WHERE media_file_id = 'backup-media-file'", "28B52FFD00"),
+            ("SELECT labels FROM series_movie_link_label_lists
+              WHERE series_movie_link_id = 'backup-link'", "[\"lattice\",\"backup\"]"),
         ] {
             let actual: String = sqlx::query_scalar(sqlx::AssertSqlSafe(query))
                 .fetch_one(pool)
@@ -4013,6 +4024,8 @@ mod tests {
             Some("https://image.tmdb.org/t/p/original/poster.jpg"),
             "durable remote artwork URL should survive restore"
         );
+        assert_eq!(title.tags, vec!["backup", "lattice"]);
+        assert_eq!(title.options, backup_matrix_title().options);
         Ok(())
     }
 
@@ -4096,7 +4109,13 @@ mod tests {
 
     fn backup_matrix_title() -> Title {
         Title {
-            options: Default::default(),
+            options: scryer_domain::TitleOptions {
+                quality_profile_id: Some("backup-profile".to_string()),
+                use_season_folders: Some(false),
+                search_languages: Some(vec!["swe".to_string(), "eng".to_string()]),
+                search_aliases: vec!["Second Lattice".to_string(), "First Lattice".to_string()],
+                ..Default::default()
+            },
             anime_facts: Default::default(),
             id: "backup-lattice-title".to_string(),
             library_id: "movie_default_library".to_string(),
