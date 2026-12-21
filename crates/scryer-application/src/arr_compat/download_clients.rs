@@ -40,10 +40,50 @@ pub struct ArrDownloadClientView {
     pub use_ssl: bool,
     pub url_base: Option<String>,
     /// The category the flavor's downloads are filed under: the routing
-    /// entry's, else the facet's own name, as a grab chooses it.
+    /// entry's, else the facet's default category, as a grab chooses it.
     pub category: Option<String>,
     pub remove_completed: bool,
     pub remove_failed: bool,
+}
+
+/// Whose routing entries a list is read from.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum ArrRoutingScope {
+    Library,
+    Facet,
+}
+
+/// The routing entries a grab would read, by client id.
+#[derive(Debug)]
+struct ArrClientRouting {
+    scope: ArrRoutingScope,
+    entries: HashMap<String, DownloadClientRoutingEntry>,
+}
+
+impl ArrClientRouting {
+    fn parse(scope: ArrRoutingScope, raw_json: &str) -> Option<Self> {
+        let entries = parse_download_client_routing_map(raw_json)?
+            .into_iter()
+            .map(|(client_id, config)| (client_id, parse_download_client_routing_entry(&config)))
+            .collect();
+        Some(Self { scope, entries })
+    }
+
+    /// The entry a grab uses for `client_id`. A client a facet's routing does
+    /// not name takes grabs; one a library's own routing does not name takes
+    /// none.
+    fn entry(&self, client_id: &str) -> DownloadClientRoutingEntry {
+        self.entries
+            .get(client_id)
+            .cloned()
+            .unwrap_or_else(|| DownloadClientRoutingEntry {
+                enabled: match self.scope {
+                    ArrRoutingScope::Library => false,
+                    ArrRoutingScope::Facet => true,
+                },
+                ..default_download_client_routing_entry()
+            })
+    }
 }
 
 /// A download client test as an Arr posts it: the client and the address it
@@ -118,8 +158,8 @@ impl AppUseCase {
     /// Every configured download client, as the compatibility API of `facet`
     /// reports it. Routing is read as a grab reads it: the library's own
     /// override when `library_id` names a library that has one, else the
-    /// facet's. Costs one client list read, at most two routing reads, and
-    /// one id read (with one allocation when a client is new).
+    /// facet's. Costs one client list read, the routing and default category
+    /// settings, and one id read (with one allocation when a client is new).
     pub async fn arr_compat_download_clients(
         &self,
         facet: &MediaFacet,
@@ -137,6 +177,7 @@ impl AppUseCase {
                 .then_with(|| left.id.cmp(&right.id))
         });
         let routing = self.arr_compat_routing(facet, library_id).await?;
+        let default_category = self.derive_download_category(facet).await;
         let client_ids: Vec<String> = configs.iter().map(|config| config.id.clone()).collect();
         let ids = self
             .arr_compat()
@@ -159,50 +200,47 @@ impl AppUseCase {
                             provider,
                         ))
                     });
-                let entry = routing
-                    .get(&config.id)
-                    .cloned()
-                    .unwrap_or_else(default_download_client_routing_entry);
+                let entry = routing.entry(&config.id);
                 Ok(client_view(
                     arr_id_of(&ids, &config.id)?,
                     config,
                     protocol,
                     entry,
-                    facet,
+                    &default_category,
                 ))
             })
             .collect()
     }
 
-    /// The routing entries a grab for `facet` in `library_id` would read.
+    /// The routing entries a grab for `facet` in `library_id` would read. A
+    /// library's routing that cannot be read is passed over for the facet's.
     async fn arr_compat_routing(
         &self,
         facet: &MediaFacet,
         library_id: Option<&str>,
-    ) -> AppResult<HashMap<String, DownloadClientRoutingEntry>> {
-        let mut raw = None;
-        if let Some(library_id) = library_id {
-            raw = self
+    ) -> AppResult<ArrClientRouting> {
+        if let Some(library_id) = library_id
+            && let Some(raw) = self
                 .load_explicit_download_client_routing_json(library_id)
-                .await?;
+                .await?
+        {
+            if let Some(routing) = ArrClientRouting::parse(ArrRoutingScope::Library, &raw) {
+                return Ok(routing);
+            }
+            tracing::warn!(
+                library_id,
+                "ignoring invalid library-scoped download client routing override"
+            );
         }
-        if raw.is_none() {
-            raw = self
-                .load_download_client_routing_json(facet.as_str())
-                .await?;
-        }
-        Ok(raw
+        Ok(self
+            .load_download_client_routing_json(facet.as_str())
+            .await?
             .as_deref()
-            .and_then(parse_download_client_routing_map)
-            .map(|entries| {
-                entries
-                    .into_iter()
-                    .map(|(client_id, config)| {
-                        (client_id, parse_download_client_routing_entry(&config))
-                    })
-                    .collect()
-            })
-            .unwrap_or_default())
+            .and_then(|raw| ArrClientRouting::parse(ArrRoutingScope::Facet, raw))
+            .unwrap_or_else(|| ArrClientRouting {
+                scope: ArrRoutingScope::Facet,
+                entries: HashMap::new(),
+            }))
     }
 }
 
@@ -211,7 +249,7 @@ fn client_view(
     config: DownloadClientConfig,
     protocol: ArrQueueProtocol,
     routing: DownloadClientRoutingEntry,
-    facet: &MediaFacet,
+    default_category: &str,
 ) -> ArrDownloadClientView {
     let settings: Value = serde_json::from_str(&config.config_json).unwrap_or(Value::Null);
     let address = client_address(&settings);
@@ -228,7 +266,7 @@ fn client_view(
         url_base: address.url_base,
         category: routing
             .category
-            .or_else(|| Some(facet.as_str().to_string())),
+            .or_else(|| Some(default_category.to_string())),
         remove_completed: routing.remove_completed,
         remove_failed: routing.remove_failed,
     }

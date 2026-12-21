@@ -1,5 +1,5 @@
 use chrono::Utc;
-use scryer_domain::{DownloadClientConfig, DownloadClientStatus, MediaFacet};
+use scryer_domain::{DownloadClientConfig, DownloadClientStatus};
 
 use super::*;
 
@@ -30,7 +30,7 @@ fn a_client_reports_its_address_and_no_secret() {
         ),
         ArrQueueProtocol::Usenet,
         default_download_client_routing_entry(),
-        &MediaFacet::Series,
+        "series",
     );
     assert_eq!(view.arr_id, 7);
     assert_eq!(view.implementation, "Sabnzbd");
@@ -44,7 +44,7 @@ fn a_client_reports_its_address_and_no_secret() {
 }
 
 #[test]
-fn the_category_is_the_routing_entrys_else_the_facets() {
+fn the_category_is_the_routing_entrys_else_the_default() {
     let mut routing = default_download_client_routing_entry();
     routing.category = Some("tv-sonarr".to_string());
     let routed = client_view(
@@ -52,7 +52,7 @@ fn the_category_is_the_routing_entrys_else_the_facets() {
         config("sabnzbd", "{}"),
         ArrQueueProtocol::Usenet,
         routing,
-        &MediaFacet::Series,
+        "series",
     );
     assert_eq!(routed.category.as_deref(), Some("tv-sonarr"));
 
@@ -61,12 +61,9 @@ fn the_category_is_the_routing_entrys_else_the_facets() {
         config("sabnzbd", "{}"),
         ArrQueueProtocol::Usenet,
         default_download_client_routing_entry(),
-        &MediaFacet::Movie,
+        "films-default",
     );
-    assert_eq!(
-        unrouted.category.as_deref(),
-        Some(MediaFacet::Movie.as_str())
-    );
+    assert_eq!(unrouted.category.as_deref(), Some("films-default"));
 }
 
 #[test]
@@ -78,7 +75,7 @@ fn a_client_off_for_the_facet_is_reported_disabled() {
         config("nzbget", r#"{"host":"nzbget","port":6789}"#),
         ArrQueueProtocol::Usenet,
         routing,
-        &MediaFacet::Series,
+        "series",
     );
     assert!(!view.enabled);
     assert_eq!(view.implementation, "Nzbget");
@@ -92,7 +89,7 @@ fn unreadable_settings_report_no_address() {
         config("weaver", "not json"),
         ArrQueueProtocol::Unknown,
         default_download_client_routing_entry(),
-        &MediaFacet::Series,
+        "series",
     );
     assert_eq!(view.implementation, "weaver");
     assert_eq!(view.host, None);
@@ -111,11 +108,35 @@ fn a_client_saved_with_a_base_url_reports_its_parts() {
         ),
         ArrQueueProtocol::Usenet,
         default_download_client_routing_entry(),
-        &MediaFacet::Series,
+        "series",
     );
     assert_eq!(view.host.as_deref(), Some("downloads.invalid"));
     assert_eq!(view.port, Some(8443));
     assert!(view.use_ssl);
     assert_eq!(view.url_base.as_deref(), Some("/sab"));
     assert!(!format!("{view:?}").contains("secret"));
+}
+
+#[test]
+fn a_client_the_routing_does_not_name_is_off_only_in_library_scope() {
+    let raw = r#"{"client-a":{"enabled":true,"category":"tv-a"},"client-b":{"enabled":false}}"#;
+    for (scope, unnamed_enabled) in [
+        (ArrRoutingScope::Library, false),
+        (ArrRoutingScope::Facet, true),
+    ] {
+        let routing = ArrClientRouting::parse(scope, raw).unwrap();
+        assert!(routing.entry("client-a").enabled, "{scope:?}");
+        assert_eq!(routing.entry("client-a").category.as_deref(), Some("tv-a"));
+        assert!(!routing.entry("client-b").enabled, "{scope:?}");
+        assert_eq!(
+            routing.entry("client-c"),
+            DownloadClientRoutingEntry {
+                enabled: unnamed_enabled,
+                ..default_download_client_routing_entry()
+            },
+            "{scope:?}"
+        );
+    }
+    assert!(ArrClientRouting::parse(ArrRoutingScope::Library, "[]").is_none());
+    assert!(ArrClientRouting::parse(ArrRoutingScope::Library, "not json").is_none());
 }
