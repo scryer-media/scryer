@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import {
   CheckIcon,
   ChevronRightIcon,
-  MoreHorizontalIcon,
+  EllipsisVertical,
   type LucideIcon,
 } from "lucide-react";
 import { DropdownMenu as MenuPrimitive } from "radix-ui";
@@ -30,6 +30,10 @@ export type ItemMenuEntry =
       kind: "action";
       id: string;
       label: string;
+      /**
+       * The icon this action's button carries on the same screen, passed as
+       * that same component, so the menu and the button never disagree.
+       */
       icon?: LucideIcon;
       tone?: "default" | "danger";
       disabled?: boolean;
@@ -576,7 +580,7 @@ export function ItemMenuButton({
       }}
       {...props}
     >
-      <MoreHorizontalIcon className="size-4" />
+      <EllipsisVertical className="size-4" />
     </IconButton>
   );
 }
