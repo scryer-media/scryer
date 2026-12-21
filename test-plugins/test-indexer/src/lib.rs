@@ -135,10 +135,12 @@ impl Guest for TestIndexer {
                 .map_err(|_| InvocationError::Failed)?;
             emitted_strategy_ids.push(strategy.strategy_id);
         }
-        serde_json::to_vec(&PluginResult::Ok(PluginSearchPlanSummary {
+        // Unlike a search, a plan returns its summary bare: failures travel
+        // in the events.
+        serde_json::to_vec(&PluginSearchPlanSummary {
             plan_id: plan.plan_id,
             emitted_strategy_ids,
-        }))
+        })
         .map_err(|_| InvocationError::Failed)
     }
 
