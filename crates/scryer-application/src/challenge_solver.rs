@@ -202,7 +202,7 @@ pub fn parse_solver_solution(
     body: &[u8],
 ) -> Result<ChallengeSolverSolution, ChallengeSolverParseError> {
     let parsed: ChallengeSolverResponse =
-        serde_json::from_slice(body).map_err(|_| ChallengeSolverParseError::Malformed)?;
+        scryer_codec::json::from_slice(body).map_err(|_| ChallengeSolverParseError::Malformed)?;
     if parsed
         .status
         .as_deref()
