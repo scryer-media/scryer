@@ -6406,6 +6406,9 @@ const it: LocaleDictionary = {
   "settings.personalizedDiscoveryLabel": "Scoperta personalizzata",
   "settings.personalizedDiscoveryHelp":
     "Invia un riepilogo della tua libreria al gateway dei metadati in modo che Scoperta possa consigliare titoli in base a ciò che possiedi. Disattivala per limitare Scoperta ai feed pubblici.",
+  "settings.hiddenSubsystemsLabel": "Funzionalità",
+  "settings.hiddenSubsystemsHelp":
+    "Disattiva una funzionalità che qui nessuno usa per rimuoverla dai menu e dalla ricerca per tutti. Cambia solo ciò che viene mostrato: quello che è già configurato continua a funzionare e nulla viene eliminato.",
   "settings.disabledFacetsLabel": "Tipi di media",
   "settings.disabledFacetsHelp":
     "Disattiva un tipo di media per tutti. Scompare da navigazione, Scopri, ricerca e selettori, e le sue ricerche, scansioni e aggiornamenti si fermano. I titoli che hai già restano raggiungibili.",

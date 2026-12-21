@@ -4403,6 +4403,11 @@ impl SystemQueries {
                 .into_iter()
                 .map(MediaFacetValue::from_domain)
                 .collect(),
+            hidden_subsystems: features
+                .hidden_subsystems
+                .into_iter()
+                .map(SubsystemValue::from_domain)
+                .collect(),
         })
     }
 

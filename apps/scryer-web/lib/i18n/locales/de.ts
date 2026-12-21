@@ -6415,6 +6415,9 @@ const de: LocaleDictionary = {
   "settings.personalizedDiscoveryLabel": "Personalisierte Entdeckung",
   "settings.personalizedDiscoveryHelp":
     "Sendet eine Zusammenfassung Ihrer Bibliothek an das Metadaten-Gateway, damit die Entdeckung Titel auf Basis Ihres Bestands empfehlen kann. Deaktivieren Sie dies, um die Entdeckung auf öffentliche Feeds zu beschränken.",
+  "settings.hiddenSubsystemsLabel": "Funktionen",
+  "settings.hiddenSubsystemsHelp":
+    "Schalte eine Funktion aus, die hier niemand nutzt, um sie für alle aus den Menüs und der Suche zu entfernen. Das ändert nur, was angezeigt wird: Alles bereits Eingerichtete läuft weiter, und nichts wird gelöscht.",
   "settings.disabledFacetsLabel": "Medientypen",
   "settings.disabledFacetsHelp":
     "Schaltet einen Medientyp für alle aus. Er verschwindet aus Navigation, Entdecken, Suche und Auswahlen, und seine Suchen, Scans und Aktualisierungen stoppen. Titel, die du bereits hast, bleiben erreichbar.",

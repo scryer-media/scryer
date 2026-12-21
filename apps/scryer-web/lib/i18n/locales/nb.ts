@@ -6548,6 +6548,9 @@ const nb: LocaleDictionary = {
   "settings.personalizedDiscoveryLabel": "Personlig tilpasset Utforsk",
   "settings.personalizedDiscoveryHelp":
     "Sender et sammendrag av biblioteket ditt til metadata-gatewayen, slik at Utforsk kan anbefale titler ut fra det du eier. Slå av for å begrense Utforsk til offentlige feeder.",
+  "settings.hiddenSubsystemsLabel": "Funksjoner",
+  "settings.hiddenSubsystemsHelp":
+    "Slå av en funksjon ingen her bruker, for å fjerne den fra menyene og søket for alle. Dette endrer bare hva som vises: alt som allerede er satt opp, fortsetter å kjøre, og ingenting slettes.",
   "settings.disabledFacetsLabel": "Medietyper",
   "settings.disabledFacetsHelp":
     "Slå av en medietype for alle. Den forsvinner fra navigasjon, Utforsk, søk og velgere, og søk, skanninger og oppdateringer for den stopper. Titler du allerede har, er fortsatt tilgjengelige.",

@@ -2952,6 +2952,9 @@ const zh_HK: LocaleDictionary = {
   "settings.personalizedDiscoveryLabel": "個性化發現",
   "settings.personalizedDiscoveryHelp":
     "將你的媒體庫摘要發送到元數據網關，讓發現頁可以根據你擁有的內容推薦條目。關閉後，發現頁僅使用公共資訊流。",
+  "settings.hiddenSubsystemsLabel": "功能",
+  "settings.hiddenSubsystemsHelp":
+    "關閉這裡沒有人使用的功能，它會從所有人的選單和搜尋中移除。這只改變顯示的內容：已設定的一切會繼續運作，不會刪除任何內容。",
   "settings.disabledFacetsLabel": "媒體類型",
   "settings.disabledFacetsHelp":
     "為所有人關閉某個媒體類型。它會從導覽、探索、搜尋與選擇器中消失，其搜尋、掃描與重新整理也會停止。已擁有的作品仍可存取。",

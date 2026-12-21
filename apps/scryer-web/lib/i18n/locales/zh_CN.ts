@@ -6013,6 +6013,9 @@ const zh_CN: LocaleDictionary = {
   "settings.personalizedDiscoveryLabel": "个性化发现",
   "settings.personalizedDiscoveryHelp":
     "将你的媒体库摘要发送到元数据网关，让发现页可以根据你拥有的内容推荐条目。关闭后，发现页仅使用公共信息流。",
+  "settings.hiddenSubsystemsLabel": "功能",
+  "settings.hiddenSubsystemsHelp":
+    "关闭这里没人使用的功能，它会从所有人的菜单和搜索中移除。这只改变显示的内容：已设置的一切会继续运行，不会删除任何内容。",
   "settings.disabledFacetsLabel": "媒体类型",
   "settings.disabledFacetsHelp":
     "为所有人关闭某个媒体类型。它会从导览、探索、搜索与选择器中消失，其搜索、扫描与刷新也会停止。已拥有的作品仍可访问。",

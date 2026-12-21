@@ -1791,6 +1791,110 @@ async fn graphql_instance_features_report_transcoding_turned_off_by_the_environm
 }
 
 #[tokio::test]
+async fn graphql_hidden_subsystems_round_trip_and_reach_every_signed_in_user() {
+    let ctx = TestContext::new().await;
+    seed_typed_settings_definitions(&ctx).await;
+
+    let update_mutation = r#"
+        mutation UpdateGeneralSettings($input: UpdateGeneralSettingsInput!) {
+          updateGeneralSettings(input: $input) {
+            hiddenSubsystems
+            disabledFacets
+          }
+        }
+        "#;
+    let read =
+        r#"query { generalSettings { hiddenSubsystems } instanceFeatures { hiddenSubsystems } }"#;
+
+    let defaults = gql(&ctx, read, json!({})).await;
+    assert_no_errors(&defaults);
+    assert_eq!(
+        defaults["data"]["generalSettings"]["hiddenSubsystems"],
+        json!([])
+    );
+    assert_eq!(
+        defaults["data"]["instanceFeatures"]["hiddenSubsystems"],
+        json!([])
+    );
+
+    // Saved in registry order without duplicates, whatever order was sent.
+    let update = gql(
+        &ctx,
+        update_mutation,
+        json!({"input": {"hiddenSubsystems": ["PROXIES", "SUBTITLES", "PROXIES"]}}),
+    )
+    .await;
+    assert_no_errors(&update);
+    assert_eq!(
+        update["data"]["updateGeneralSettings"]["hiddenSubsystems"],
+        json!(["SUBTITLES", "PROXIES"])
+    );
+
+    let saved = gql(&ctx, read, json!({})).await;
+    assert_no_errors(&saved);
+    assert_eq!(
+        saved["data"]["generalSettings"]["hiddenSubsystems"],
+        json!(["SUBTITLES", "PROXIES"])
+    );
+    assert_eq!(
+        saved["data"]["instanceFeatures"]["hiddenSubsystems"],
+        json!(["SUBTITLES", "PROXIES"])
+    );
+
+    // Saving another general setting leaves the list alone.
+    let other = gql(
+        &ctx,
+        update_mutation,
+        json!({"input": {"keepHistoryForever": true}}),
+    )
+    .await;
+    assert_no_errors(&other);
+    assert_eq!(
+        other["data"]["updateGeneralSettings"]["hiddenSubsystems"],
+        json!(["SUBTITLES", "PROXIES"])
+    );
+
+    // Every subsystem may be hidden at once, and an empty list shows them all.
+    let all = gql(
+        &ctx,
+        update_mutation,
+        json!({"input": {"hiddenSubsystems": [
+            "LISTS", "PROXIES", "POST_PROCESSING", "TRANSCODING", "POSTER_OVERLAYS", "SUBTITLES"
+        ]}}),
+    )
+    .await;
+    assert_no_errors(&all);
+    assert_eq!(
+        all["data"]["updateGeneralSettings"]["hiddenSubsystems"],
+        json!([
+            "SUBTITLES",
+            "POSTER_OVERLAYS",
+            "TRANSCODING",
+            "POST_PROCESSING",
+            "LISTS",
+            "PROXIES"
+        ])
+    );
+    // Hiding is display only: no facet is turned off by it.
+    assert_eq!(
+        all["data"]["updateGeneralSettings"]["disabledFacets"],
+        json!([])
+    );
+
+    let restore = gql(
+        &ctx,
+        update_mutation,
+        json!({"input": {"hiddenSubsystems": []}}),
+    )
+    .await;
+    assert_no_errors(&restore);
+    assert_eq!(
+        restore["data"]["updateGeneralSettings"]["hiddenSubsystems"],
+        json!([])
+    );
+}
+
+#[tokio::test]
 async fn graphql_disabled_facets_round_trip_and_freeze_the_facet() {
     let ctx = TestContext::new().await;
     seed_typed_settings_definitions(&ctx).await;

@@ -165,6 +165,9 @@ pub struct GeneralSettings {
     pub experimental_features_enabled: bool,
     /// Facets turned off for the whole instance, in facet order.
     pub disabled_facets: Vec<MediaFacet>,
+    /// Subsystems hidden in the web app for the whole instance, in
+    /// [`Subsystem::ALL`] order.
+    pub hidden_subsystems: Vec<Subsystem>,
     pub personalized_discovery_enabled: bool,
     pub srrdb_filename_recovery_enabled: bool,
     pub thediscdb_lookup_enabled: bool,
@@ -205,6 +208,8 @@ pub struct UpdateGeneralSettings {
     pub experimental_features_enabled: Option<bool>,
     /// Replaces the disabled facets; `None` keeps the saved list.
     pub disabled_facets: Option<Vec<MediaFacet>>,
+    /// Replaces the hidden subsystems; `None` keeps the saved list.
+    pub hidden_subsystems: Option<Vec<Subsystem>>,
     pub personalized_discovery_enabled: Option<bool>,
     pub srrdb_filename_recovery_enabled: Option<bool>,
     pub thediscdb_lookup_enabled: Option<bool>,
@@ -278,8 +283,75 @@ pub struct InstanceFeatures {
     pub experimental_features_enabled: bool,
     pub personalized_discovery_enabled: bool,
     pub disabled_facets: Vec<MediaFacet>,
+    pub hidden_subsystems: Vec<Subsystem>,
     /// The host turned transcoding off with `SCRYER_DISABLE_TRANSCODING`.
     pub transcoding_disabled_by_environment: bool,
+}
+
+/// A part of Scryer an administrator can hide in the web app for the whole
+/// instance because nobody there uses it. Hiding is a display choice only:
+/// the API, the background work and everything saved stay exactly as they
+/// are, so a hidden subsystem that is set up keeps running.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum Subsystem {
+    /// External subtitle search, download and sync.
+    Subtitles,
+    /// Poster overlays and their collections and media-server sync.
+    PosterOverlays,
+    /// Transcoding and its workers.
+    Transcoding,
+    /// Scripts that run after an import.
+    PostProcessing,
+    /// List subscriptions.
+    Lists,
+    /// Outbound proxies.
+    Proxies,
+}
+
+impl Subsystem {
+    pub const ALL: [Self; 6] = [
+        Self::Subtitles,
+        Self::PosterOverlays,
+        Self::Transcoding,
+        Self::PostProcessing,
+        Self::Lists,
+        Self::Proxies,
+    ];
+
+    /// The stored code.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Subtitles => "subtitles",
+            Self::PosterOverlays => "poster_overlays",
+            Self::Transcoding => "transcoding",
+            Self::PostProcessing => "post_processing",
+            Self::Lists => "lists",
+            Self::Proxies => "proxies",
+        }
+    }
+
+    /// The subsystem a stored code names, if any.
+    pub fn parse(value: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|subsystem| subsystem.as_str() == value)
+    }
+}
+
+/// Subsystems in [`Subsystem::ALL`] order without duplicates.
+fn normalize_hidden_subsystems(subsystems: &[Subsystem]) -> Vec<Subsystem> {
+    Subsystem::ALL
+        .into_iter()
+        .filter(|subsystem| subsystems.contains(subsystem))
+        .collect()
+}
+
+/// The stored hidden subsystems; unknown codes are dropped.
+fn hidden_subsystems_from_stored(stored: &[String]) -> Vec<Subsystem> {
+    normalize_hidden_subsystems(
+        &stored
+            .iter()
+            .filter_map(|value| Subsystem::parse(value))
+            .collect::<Vec<_>>(),
+    )
 }
 
 const FACET_ORDER: [MediaFacet; 3] = [MediaFacet::Movie, MediaFacet::Series, MediaFacet::Anime];
@@ -338,6 +410,18 @@ impl AppUseCase {
             .await?
             .unwrap_or_default();
         Ok(disabled_facets_from_stored(&stored))
+    }
+
+    /// Subsystems an administrator hid in the web app for the whole
+    /// instance. Only the web app reads this, to decide what to offer; no
+    /// server work consults it. This is the single place the default (nothing
+    /// hidden) lives.
+    pub async fn hidden_subsystems(&self) -> AppResult<Vec<Subsystem>> {
+        let stored = self
+            .read_setting_json_value::<Vec<String>>(HIDDEN_SUBSYSTEMS_KEY, None)
+            .await?
+            .unwrap_or_default();
+        Ok(hidden_subsystems_from_stored(&stored))
     }
 
     /// Whether `facet` is turned off for the whole instance.
@@ -404,6 +488,7 @@ impl AppUseCase {
             experimental_features_enabled: self.experimental_features_enabled().await?,
             personalized_discovery_enabled: self.personalized_discovery_enabled().await?,
             disabled_facets: self.disabled_facets().await?,
+            hidden_subsystems: self.hidden_subsystems().await?,
             transcoding_disabled_by_environment: self.transcoding_disabled_by_environment(),
         })
     }
@@ -414,6 +499,7 @@ impl AppUseCase {
         let api_explorer_enabled = self.api_explorer_enabled().await?;
         let experimental_features_enabled = self.experimental_features_enabled().await?;
         let disabled_facets = self.disabled_facets().await?;
+        let hidden_subsystems = self.hidden_subsystems().await?;
         let personalized_discovery_enabled = self.personalized_discovery_enabled().await?;
         let srrdb_filename_recovery_enabled = self.srrdb_filename_recovery_enabled().await?;
         let thediscdb_lookup_enabled = self.thediscdb_lookup_enabled().await?;
@@ -461,6 +547,7 @@ impl AppUseCase {
             api_explorer_enabled,
             experimental_features_enabled,
             disabled_facets,
+            hidden_subsystems,
             personalized_discovery_enabled,
             srrdb_filename_recovery_enabled,
             thediscdb_lookup_enabled,
@@ -619,6 +706,13 @@ impl AppUseCase {
         let disabled_facets = disabled_facets_update
             .clone()
             .unwrap_or_else(|| current.disabled_facets.clone());
+        let hidden_subsystems_update = input
+            .hidden_subsystems
+            .as_deref()
+            .map(normalize_hidden_subsystems);
+        let hidden_subsystems = hidden_subsystems_update
+            .clone()
+            .unwrap_or_else(|| current.hidden_subsystems.clone());
         let personalized_discovery_enabled = input
             .personalized_discovery_enabled
             .unwrap_or(current.personalized_discovery_enabled);
@@ -715,6 +809,22 @@ impl AppUseCase {
                 }
             }
         }
+        if let Some(subsystems) = hidden_subsystems_update
+            .as_ref()
+            .filter(|subsystems| **subsystems != current.hidden_subsystems)
+        {
+            let stored = subsystems
+                .iter()
+                .map(|subsystem| subsystem.as_str().to_string())
+                .collect::<Vec<_>>();
+            self.upsert_system_setting_json(
+                HIDDEN_SUBSYSTEMS_KEY,
+                &stored,
+                Some(actor.id.clone()),
+            )
+            .await?;
+            changed_keys.push(HIDDEN_SUBSYSTEMS_KEY.to_string());
+        }
         if input.personalized_discovery_enabled.is_some() {
             self.upsert_system_setting_json(
                 DISCOVERY_PERSONALIZED_ENABLED_KEY,
@@ -801,6 +911,7 @@ impl AppUseCase {
             api_explorer_enabled,
             experimental_features_enabled,
             disabled_facets,
+            hidden_subsystems,
             personalized_discovery_enabled,
             srrdb_filename_recovery_enabled,
             thediscdb_lookup_enabled,
@@ -998,6 +1109,22 @@ mod tests {
         "dlYNMnHca3kyT/MHY4oX5MmPsHY8ANxBBz0XSKw5ysN4cNpK/Q==\n",
         "-----END CERTIFICATE-----\n",
     );
+
+    #[test]
+    fn hidden_subsystems_from_stored_drops_unknown_codes_and_keeps_order() {
+        assert_eq!(
+            hidden_subsystems_from_stored(&[
+                "proxies".into(),
+                "bogus".into(),
+                "subtitles".into(),
+                "proxies".into(),
+            ]),
+            vec![Subsystem::Subtitles, Subsystem::Proxies]
+        );
+        for subsystem in Subsystem::ALL {
+            assert_eq!(Subsystem::parse(subsystem.as_str()), Some(subsystem));
+        }
+    }
 
     #[test]
     fn disabled_facets_from_stored_drops_unknown_values_and_never_disables_all() {

@@ -6554,6 +6554,9 @@ const sv: LocaleDictionary = {
   "settings.personalizedDiscoveryLabel": "Personligt Upptäck",
   "settings.personalizedDiscoveryHelp":
     "Skickar en sammanfattning av ditt bibliotek till metadatagatewayen så att Upptäck kan rekommendera titlar utifrån vad du äger. Stäng av för att begränsa Upptäck till offentliga flöden.",
+  "settings.hiddenSubsystemsLabel": "Funktioner",
+  "settings.hiddenSubsystemsHelp":
+    "Stäng av en funktion som ingen här använder för att ta bort den från menyerna och sökningen för alla. Det ändrar bara vad som visas: allt som redan är inställt fortsätter att köras och inget tas bort.",
   "settings.disabledFacetsLabel": "Medietyper",
   "settings.disabledFacetsHelp":
     "Stäng av en medietyp för alla. Den försvinner från navigering, Upptäck, sökning och väljare, och dess sökningar, genomsökningar och uppdateringar stoppas. Titlar du redan har går fortfarande att nå.",

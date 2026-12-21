@@ -6256,6 +6256,9 @@ const ko: LocaleDictionary = {
   "settings.personalizedDiscoveryLabel": "개인화된 발견",
   "settings.personalizedDiscoveryHelp":
     "라이브러리 요약을 메타데이터 게이트웨이로 보내 보유한 작품을 기준으로 발견이 타이틀을 추천할 수 있게 합니다. 끄면 발견은 공개 피드만 사용합니다.",
+  "settings.hiddenSubsystemsLabel": "기능",
+  "settings.hiddenSubsystemsHelp":
+    "여기서 아무도 쓰지 않는 기능을 끄면 모든 사용자의 메뉴와 검색에서 사라집니다. 표시되는 내용만 바뀝니다. 이미 설정된 것은 계속 실행되고 아무것도 삭제되지 않습니다.",
   "settings.disabledFacetsLabel": "미디어 유형",
   "settings.disabledFacetsHelp":
     "모든 사용자에게 미디어 유형을 끕니다. 탐색, 추천, 검색, 선택 목록에서 사라지고 해당 유형의 검색, 스캔, 새로 고침이 멈춥니다. 이미 있는 타이틀은 계속 열 수 있습니다.",

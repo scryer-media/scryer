@@ -6446,6 +6446,9 @@ const tr: LocaleDictionary = {
   "settings.personalizedDiscoveryLabel": "Kişiselleştirilmiş keşif",
   "settings.personalizedDiscoveryHelp":
     "Keşif'in sahip olduklarınıza göre yapım önerebilmesi için kitaplığınızın bir özetini üst veri ağ geçidine gönderir. Keşif'i yalnızca genel akışlarla sınırlı tutmak için kapatın.",
+  "settings.hiddenSubsystemsLabel": "Özellikler",
+  "settings.hiddenSubsystemsHelp":
+    "Burada kimsenin kullanmadığı bir özelliği kapatarak herkes için menülerden ve aramadan kaldırın. Bu yalnızca gösterileni değiştirir: zaten ayarlanmış olan her şey çalışmaya devam eder ve hiçbir şey silinmez.",
   "settings.disabledFacetsLabel": "Medya türleri",
   "settings.disabledFacetsHelp":
     "Bir medya türünü herkes için kapatın. Gezinmeden, keşiften, aramadan ve seçicilerden kalkar; aramaları, taramaları ve yenilemeleri durur. Zaten sahip olduğunuz yapımlara yine ulaşılabilir.",

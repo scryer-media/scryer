@@ -2,7 +2,7 @@ use super::{
     ContentScopeValue, DelayProfilePreferredProtocolValue, FillerPolicyValue, ImportModeValue,
     Long, MediaFacetValue, QualityDecisionGateValue, RecapPolicyValue, RenameCollisionPolicyValue,
     RenameMissingMetadataPolicyValue, RootFolderPayload, ScoringPersonaValue, SortDirectionValue,
-    VerificationDepthValue,
+    SubsystemValue, VerificationDepthValue,
 };
 use async_graphql::{Enum, ID, InputObject, Json, MaybeUndefined, SimpleObject};
 use chrono::{DateTime, Utc};
@@ -363,6 +363,8 @@ pub struct GeneralSettingsPayload {
     pub experimental_features_enabled: bool,
     /// Facets turned off for the whole instance. They are hidden for every user and their background work does not run; their titles and files stay.
     pub disabled_facets: Vec<MediaFacetValue>,
+    /// Subsystems hidden in the web app for the whole instance. Hiding changes what the web app offers and nothing else.
+    pub hidden_subsystems: Vec<SubsystemValue>,
     /// Whether this instance sends its library context to the metadata gateway for personalized discovery.
     pub personalized_discovery_enabled: bool,
     /// Whether automatic SABnzbd and NZBGet imports may ask srrdb.com to recover obfuscated filenames.
@@ -2075,6 +2077,8 @@ pub struct UpdateGeneralSettingsInput {
     pub experimental_features_enabled: Option<bool>,
     /// Facets to turn off for the whole instance; at least one must stay on. Omission preserves the saved list.
     pub disabled_facets: Option<Vec<MediaFacetValue>>,
+    /// Subsystems to hide in the web app for the whole instance. Omission preserves the saved list.
+    pub hidden_subsystems: Option<Vec<SubsystemValue>>,
     /// Whether this instance sends its library context to the metadata gateway for personalized discovery. Omission preserves the saved setting.
     pub personalized_discovery_enabled: Option<bool>,
     /// Whether automatic SABnzbd and NZBGet imports may ask srrdb.com to recover obfuscated filenames. Omission preserves the saved setting.

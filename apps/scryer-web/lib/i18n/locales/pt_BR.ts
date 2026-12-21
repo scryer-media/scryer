@@ -6417,6 +6417,9 @@ const pt_BR: LocaleDictionary = {
   "settings.personalizedDiscoveryLabel": "Descoberta personalizada",
   "settings.personalizedDiscoveryHelp":
     "Envia um resumo da sua biblioteca para o gateway de metadados para que a Descoberta possa recomendar títulos com base no que você tem. Desative para limitar a Descoberta aos feeds públicos.",
+  "settings.hiddenSubsystemsLabel": "Recursos",
+  "settings.hiddenSubsystemsHelp":
+    "Desative um recurso que ninguém usa aqui para removê-lo dos menus e da busca para todos. Isso só muda o que é exibido: o que já está configurado continua funcionando e nada é excluído.",
   "settings.disabledFacetsLabel": "Tipos de mídia",
   "settings.disabledFacetsHelp":
     "Desliga um tipo de mídia para todos. Ele sai da navegação, da descoberta, da busca e dos seletores, e as buscas, verificações e atualizações dele param. Os títulos que você já tem continuam acessíveis.",

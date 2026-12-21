@@ -6464,6 +6464,9 @@ const en: LocaleDictionary = {
   "settings.personalizedDiscoveryLabel": "Personalized discovery",
   "settings.personalizedDiscoveryHelp":
     "Sends a summary of your library to the metadata gateway so Discovery can recommend titles based on what you own. Turn off to keep Discovery to public feeds only.",
+  "settings.hiddenSubsystemsLabel": "Features",
+  "settings.hiddenSubsystemsHelp":
+    "Turn off a feature nobody here uses to remove it from the menus and search for everyone. This only changes what is shown: anything already set up keeps running, and nothing is deleted.",
   "settings.disabledFacetsLabel": "Media types",
   "settings.disabledFacetsHelp":
     "Turn a media type off for everyone. It leaves navigation, discovery, search and pickers, and its searches, scans and refreshes stop. Titles you already have stay reachable.",

@@ -1150,6 +1150,7 @@ export const updateSetupPrivacySettingsMutation = `mutation UpdateSetupPrivacySe
 export const updateGeneralSettingsMutation = `mutation UpdateGeneralSettings($input: UpdateGeneralSettingsInput!) {
   updateGeneralSettings(input: $input) {
     disabledFacets
+    hiddenSubsystems
     apiExplorerEnabled
     experimentalFeaturesEnabled
     personalizedDiscoveryEnabled

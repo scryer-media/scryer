@@ -125,6 +125,11 @@ fn from_general_settings(settings: scryer_application::GeneralSettings) -> Gener
             .into_iter()
             .map(MediaFacetValue::from_domain)
             .collect(),
+        hidden_subsystems: settings
+            .hidden_subsystems
+            .into_iter()
+            .map(SubsystemValue::from_domain)
+            .collect(),
         personalized_discovery_enabled: settings.personalized_discovery_enabled,
         srrdb_filename_recovery_enabled: settings.srrdb_filename_recovery_enabled,
         thediscdb_lookup_enabled: settings.thediscdb_lookup_enabled,
@@ -1327,6 +1332,12 @@ impl SettingsMutations {
                         facets
                             .into_iter()
                             .map(MediaFacetValue::into_domain)
+                            .collect()
+                    }),
+                    hidden_subsystems: input.hidden_subsystems.map(|subsystems| {
+                        subsystems
+                            .into_iter()
+                            .map(SubsystemValue::into_domain)
                             .collect()
                     }),
                     personalized_discovery_enabled: input.personalized_discovery_enabled,

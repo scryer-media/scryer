@@ -3815,6 +3815,7 @@ export const setupPrivacySettingsQuery = `query SetupPrivacySettings {
 export const generalSettingsQuery = `query GeneralSettings {
   generalSettings {
     disabledFacets
+    hiddenSubsystems
     apiExplorerEnabled
     experimentalFeaturesEnabled
     personalizedDiscoveryEnabled
@@ -4599,6 +4600,7 @@ export const instanceFeaturesQuery = `query InstanceFeatures {
     personalizedDiscoveryEnabled
     transcodingDisabledByEnvironment
     disabledFacets
+    hiddenSubsystems
     viewableFacets
   }
 }`;

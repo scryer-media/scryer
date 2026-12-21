@@ -6685,6 +6685,9 @@ const ro: LocaleDictionary = {
   "settings.personalizedDiscoveryLabel": "Descoperire personalizată",
   "settings.personalizedDiscoveryHelp":
     "Trimite un rezumat al bibliotecii dvs. la gateway-ul de metadate, astfel încât Descoperirea să poată recomanda titluri pe baza a ceea ce dețineți. Opriți-o pentru a limita Descoperirea la fluxurile publice.",
+  "settings.hiddenSubsystemsLabel": "Funcții",
+  "settings.hiddenSubsystemsHelp":
+    "Dezactivează o funcție pe care nu o folosește nimeni aici pentru a o elimina din meniuri și din căutare pentru toți. Se schimbă doar ce este afișat: tot ce este deja configurat continuă să ruleze și nimic nu se șterge.",
   "settings.disabledFacetsLabel": "Tipuri media",
   "settings.disabledFacetsHelp":
     "Opriți un tip media pentru toată lumea. Dispare din navigare, descoperire, căutare și selectoare, iar căutările, scanările și reîmprospătările lui se opresc. Titlurile pe care le aveți deja rămân accesibile.",

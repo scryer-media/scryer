@@ -6627,6 +6627,9 @@ const pl: LocaleDictionary = {
   "settings.personalizedDiscoveryLabel": "Spersonalizowane odkrywanie",
   "settings.personalizedDiscoveryHelp":
     "Wysyła podsumowanie twojej biblioteki do bramy metadanych, aby Odkrywanie mogło polecać tytuły na podstawie tego, co masz. Wyłącz, aby Odkrywanie korzystało tylko z publicznych kanałów.",
+  "settings.hiddenSubsystemsLabel": "Funkcje",
+  "settings.hiddenSubsystemsHelp":
+    "Wyłącz funkcję, której nikt tutaj nie używa, aby usunąć ją z menu i wyszukiwania u wszystkich. Zmienia to tylko to, co jest wyświetlane: wszystko, co już skonfigurowano, działa dalej i nic nie jest usuwane.",
   "settings.disabledFacetsLabel": "Typy mediów",
   "settings.disabledFacetsHelp":
     "Wyłącz typ mediów dla wszystkich. Znika on z nawigacji, odkrywania, wyszukiwania i list wyboru, a jego wyszukiwania, skanowania i odświeżania się zatrzymują. Tytuły, które już masz, pozostają dostępne.",

@@ -9253,6 +9253,10 @@ type GeneralSettingsPayload {
 	"""
 	disabledFacets: [MediaFacetValue!]!
 	"""
+	Subsystems hidden in the web app for the whole instance. Hiding changes what the web app offers and nothing else.
+	"""
+	hiddenSubsystems: [SubsystemValue!]!
+	"""
 	Whether this instance sends its library context to the metadata gateway for personalized discovery.
 	"""
 	personalizedDiscoveryEnabled: Boolean!
@@ -11304,6 +11308,10 @@ type InstanceFeaturesPayload {
 	Facets an administrator turned off for the whole instance.
 	"""
 	disabledFacets: [MediaFacetValue!]!
+	"""
+	Subsystems an administrator hid in the web app for the whole instance.
+	"""
+	hiddenSubsystems: [SubsystemValue!]!
 	"""
 	Facets the current user can view, request into, add titles to or
 	manage a library of.
@@ -38886,6 +38894,36 @@ type SubscriptionRoot {
 }
 
 """
+A part of Scryer an administrator can hide in the web app for the whole instance. Hiding changes what the web app offers and nothing else: the API, background work and saved data are unaffected.
+"""
+enum SubsystemValue {
+	"""
+	External subtitle search, download and sync.
+	"""
+	SUBTITLES
+	"""
+	Poster overlays, their collections and media-server sync.
+	"""
+	POSTER_OVERLAYS
+	"""
+	Transcoding and its workers.
+	"""
+	TRANSCODING
+	"""
+	Scripts that run after an import.
+	"""
+	POST_PROCESSING
+	"""
+	List subscriptions.
+	"""
+	LISTS
+	"""
+	Outbound proxies.
+	"""
+	PROXIES
+}
+
+"""
 When a language of a subtitle profile is wanted, given the file's audio.
 """
 enum SubtitleAudioConditionValue {
@@ -46820,6 +46858,10 @@ input UpdateGeneralSettingsInput {
 	Facets to turn off for the whole instance; at least one must stay on. Omission preserves the saved list.
 	"""
 	disabledFacets: [MediaFacetValue!]
+	"""
+	Subsystems to hide in the web app for the whole instance. Omission preserves the saved list.
+	"""
+	hiddenSubsystems: [SubsystemValue!]
 	"""
 	Whether this instance sends its library context to the metadata gateway for personalized discovery. Omission preserves the saved setting.
 	"""

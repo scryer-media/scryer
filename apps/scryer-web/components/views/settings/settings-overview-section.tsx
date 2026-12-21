@@ -29,6 +29,8 @@ import { SingleSelectField } from "@/components/ui/select";
 import { useTranslate } from "@/lib/context/translate-context";
 // eslint-disable-next-line no-restricted-imports -- the instance switch lists every facet so a turned-off one can be turned back on
 import { FACET_REGISTRY } from "@/lib/facets/registry";
+import { useTranscodingDisabledByEnvironment } from "@/lib/hooks/use-transcoding-available";
+import { SUBSYSTEM_REGISTRY } from "@/lib/subsystems/subsystems";
 import type { LocaleCode, LanguageOption } from "@/lib/i18n";
 import {
   TrustedCertificateUploadError,
@@ -99,6 +101,8 @@ export function SettingsOverviewSection({
   onVerificationDepthChange,
 }: SettingsOverviewSectionProps) {
   const t = useTranslate();
+  const transcodingDisabledByEnvironment =
+    useTranscodingDisabledByEnvironment();
   const [advancedTrustOpen, setAdvancedTrustOpen] = React.useState(false);
   const [trustedCertUploadError, setTrustedCertUploadError] = React.useState<
     string | null
@@ -354,6 +358,60 @@ export function SettingsOverviewSection({
                         );
                         updateGeneralSettings({ disabledFacets: next });
                         onGeneralSettingsCommit({ disabledFacets: next });
+                      }}
+                    />
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="flex min-w-0 items-center gap-1.5">
+                <Label>{t("settings.hiddenSubsystemsLabel")}</Label>
+                <InfoHelp
+                  text={t("settings.hiddenSubsystemsHelp")}
+                  ariaLabel={t("settings.hiddenSubsystemsLabel")}
+                />
+              </div>
+              {SUBSYSTEM_REGISTRY.map((subsystem) => {
+                const hiddenSubsystems = generalSettings.hiddenSubsystems;
+                // The host's switch wins: while it is set, transcoding shows
+                // as off here and cannot be turned on.
+                const lockedOff =
+                  subsystem.id === "TRANSCODING" &&
+                  transcodingDisabledByEnvironment;
+                const shown =
+                  !lockedOff && !hiddenSubsystems.includes(subsystem.id);
+                return (
+                  <div
+                    key={subsystem.id}
+                    className="flex items-center gap-2"
+                    title={
+                      lockedOff
+                        ? t("transcoding.disabledByEnvironment", {
+                            variable: "SCRYER_DISABLE_TRANSCODING",
+                          })
+                        : undefined
+                    }
+                  >
+                    <span className="text-sm text-[var(--scry-body)]">
+                      {t(subsystem.labelKey)}
+                    </span>
+                    <SettingsToggleSwitch
+                      id={`settings-general-subsystem-${subsystem.id.toLowerCase()}`}
+                      checked={shown}
+                      ariaLabel={t(subsystem.labelKey)}
+                      disabled={generalSaving || lockedOff}
+                      onChange={(nextValue) => {
+                        const next = SUBSYSTEM_REGISTRY.map(
+                          (item) => item.id,
+                        ).filter((id) =>
+                          id === subsystem.id
+                            ? !nextValue
+                            : hiddenSubsystems.includes(id),
+                        );
+                        updateGeneralSettings({ hiddenSubsystems: next });
+                        onGeneralSettingsCommit({ hiddenSubsystems: next });
                       }}
                     />
                   </div>

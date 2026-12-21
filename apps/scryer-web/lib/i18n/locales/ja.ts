@@ -6384,6 +6384,9 @@ const ja: LocaleDictionary = {
   "settings.personalizedDiscoveryLabel": "パーソナライズされたディスカバリー",
   "settings.personalizedDiscoveryHelp":
     "ライブラリの概要をメタデータゲートウェイに送信し、所有している作品に基づいてディスカバリーがタイトルを推薦できるようにします。オフにすると、ディスカバリーは公開フィードのみを使用します。",
+  "settings.hiddenSubsystemsLabel": "機能",
+  "settings.hiddenSubsystemsHelp":
+    "ここで誰も使わない機能をオフにすると、全員のメニューと検索から消えます。変わるのは表示だけです。設定済みのものは動き続け、何も削除されません。",
   "settings.disabledFacetsLabel": "メディアタイプ",
   "settings.disabledFacetsHelp":
     "メディアタイプを全員に対してオフにします。ナビゲーション、ディスカバリー、検索、選択肢から外れ、その検索、スキャン、更新は停止します。すでにあるタイトルには引き続きアクセスできます。",

@@ -1,3 +1,4 @@
+import type { Subsystem } from "@/lib/subsystems/subsystems";
 import type { Facet } from "./titles";
 
 /** Which hearing-impaired subtitles satisfy a wanted language. */
@@ -102,6 +103,8 @@ export type GeneralSettings = {
   pluginHttpTrustedCertificates: TrustedCertificateEntry[];
   /** Facets turned off for every user; they run no background work. */
   disabledFacets: Facet[];
+  /** Subsystems hidden in the web app for every user; display only. */
+  hiddenSubsystems: Subsystem[];
   /**
    * Instance-wide metadata language (ISO 639-3). Read-only here; it changes
    * through `rehydrateAllMetadata`.
@@ -113,6 +116,7 @@ export type GeneralSettingsUpdate = Partial<
   Pick<
     GeneralSettings,
     | "disabledFacets"
+    | "hiddenSubsystems"
     | "apiExplorerEnabled"
     | "experimentalFeaturesEnabled"
     | "personalizedDiscoveryEnabled"
@@ -142,6 +146,8 @@ export type InstanceFeatures = {
   transcodingDisabledByEnvironment: boolean;
   /** Facets an administrator turned off for every user of the instance. */
   disabledFacets: Facet[];
+  /** Subsystems an administrator hid in the web app for the instance. */
+  hiddenSubsystems: Subsystem[];
   /**
    * Facets the signed-in user can view, request into, add to or manage a
    * library of. Null until read, when every catalog entry is shown.

@@ -6582,6 +6582,9 @@ const hu: LocaleDictionary = {
   "settings.personalizedDiscoveryLabel": "Személyre szabott felfedezés",
   "settings.personalizedDiscoveryHelp":
     "A könyvtára összefoglalóját elküldi a metaadat-átjárónak, hogy a Felfedezés a meglévő tartalmai alapján ajánlhasson címeket. Kapcsolja ki, ha a Felfedezés csak nyilvános hírfolyamokat használjon.",
+  "settings.hiddenSubsystemsLabel": "Funkciók",
+  "settings.hiddenSubsystemsHelp":
+    "Kapcsolj ki egy funkciót, amelyet itt senki sem használ, és mindenkinél eltűnik a menükből és a keresésből. Ez csak a megjelenítést változtatja meg: ami már be van állítva, tovább működik, és semmi sem törlődik.",
   "settings.disabledFacetsLabel": "Médiatípusok",
   "settings.disabledFacetsHelp":
     "Médiatípus kikapcsolása mindenki számára. Eltűnik a navigációból, a felfedezésből, a keresésből és a választókból, keresései, átvizsgálásai és frissítései leállnak. A már meglévő címek elérhetők maradnak.",

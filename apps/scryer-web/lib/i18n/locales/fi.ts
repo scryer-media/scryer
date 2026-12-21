@@ -6550,6 +6550,9 @@ const fi: LocaleDictionary = {
   "settings.personalizedDiscoveryLabel": "Henkilökohtaiset löydöt",
   "settings.personalizedDiscoveryHelp":
     "Lähettää yhteenvedon kirjastostasi metatietoyhdyskäytävään, jotta Löydä voi suositella nimikkeitä omistamiesi perusteella. Poista käytöstä, jos haluat Löydä-näkymän käyttävän vain julkisia syötteitä.",
+  "settings.hiddenSubsystemsLabel": "Ominaisuudet",
+  "settings.hiddenSubsystemsHelp":
+    "Poista käytöstä ominaisuus, jota kukaan täällä ei käytä, niin se poistuu kaikilta valikoista ja hausta. Tämä muuttaa vain sitä, mitä näytetään: kaikki jo määritetty toimii edelleen, eikä mitään poisteta.",
   "settings.disabledFacetsLabel": "Mediatyypit",
   "settings.disabledFacetsHelp":
     "Poista mediatyyppi käytöstä kaikilta. Se poistuu navigoinnista, löydöistä, hausta ja valitsimista, ja sen haut, tarkistukset ja päivitykset pysähtyvät. Jo olemassa olevat nimikkeet pysyvät saatavilla.",
