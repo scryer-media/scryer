@@ -27,6 +27,7 @@ use tokio_util::sync::CancellationToken;
 use tracing::warn;
 
 use crate::loader::{allowed_hosts_for_descriptor, parse_config_json_entries};
+use crate::native_indexer::{IndexerBackend, IndexerBackendKind, NativeIndexer, record_operation};
 use crate::login_session_carry::{LoginSessionCarry, LoginSessionKey};
 use crate::plugin_http_host::{IndexerErrorCaptureContext, ProxyPolicy};
 use crate::types::{
@@ -64,7 +65,7 @@ pub struct WasmIndexerClient {
 /// serialized at this boundary, while the component may drive as much
 /// upstream HTTP fanout as its own policy allows.
 struct ComponentIndexer {
-    runtime: Arc<ComponentRuntime>,
+    backend: IndexerBackend,
     host: ComponentHost,
     timeout: std::time::Duration,
     /// Store cap (already applied to `host`) and the retention watermark
@@ -130,6 +131,35 @@ impl ActorRelease {
 struct PluginSearchCallResponse {
     response: PluginSearchResponse,
     completion: IndexerSearchCompletion,
+}
+
+/// What one configured indexer runs.
+enum IndexerArtifact {
+    /// A `scryer:indexer` component's bytes.
+    Component(Vec<u8>),
+    /// The native engine of an embedded built-in artifact.
+    Native(scryer_nab::providers::NabProvider),
+}
+
+/// One strategy of a native plan, as the plugin runtime runs it.
+async fn run_native_strategy(
+    provider: scryer_nab::providers::NabProvider,
+    ctx: &crate::native_indexer::NativeNabContext<'_>,
+    strategy: &scryer_plugin_sdk::PluginSearchStrategyRequest,
+) -> PluginSearchStrategyEvent {
+    PluginSearchStrategyEvent {
+        strategy_id: strategy.strategy_id.clone(),
+        result: native_plugin_result(provider.search(ctx, &strategy.request).await),
+    }
+}
+
+/// An engine result in the shape a component returns, classified the way
+/// the plugin runtime classifies a guest error.
+fn native_plugin_result<T>(result: Result<T, scryer_nab::NabError>) -> PluginResult<T> {
+    match result {
+        Ok(value) => PluginResult::Ok(value),
+        Err(error) => PluginResult::Err(error.into_plugin_error()),
+    }
 }
 
 fn endpoint_resolution_error() -> AppError {
@@ -212,6 +242,61 @@ impl WasmIndexerClient {
         settings: &BTreeMap<String, String>,
         now: chrono::DateTime<chrono::Utc>,
     ) -> Result<Self, AppError> {
+        Self::with_artifact(
+            IndexerArtifact::Component(wasm_bytes),
+            descriptor,
+            indexer_name,
+            config,
+            proxy_config,
+            indexer_error_recorder,
+            settings,
+            now,
+        )
+    }
+
+    /// Build an indexer that runs the in-process engine of an embedded
+    /// built-in artifact. Everything around the search operation is the
+    /// component client's: only how one operation runs differs.
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "construction requires the engine, indexer configuration, and host context"
+    )]
+    pub(crate) fn new_native_with_plugin_settings(
+        provider: scryer_nab::providers::NabProvider,
+        descriptor: PluginDescriptor,
+        indexer_name: String,
+        config: IndexerConfig,
+        proxy_config: Option<ProxyConfig>,
+        indexer_error_recorder: Arc<dyn IndexerErrorRecorder>,
+        settings: &BTreeMap<String, String>,
+        now: chrono::DateTime<chrono::Utc>,
+    ) -> Result<Self, AppError> {
+        Self::with_artifact(
+            IndexerArtifact::Native(provider),
+            descriptor,
+            indexer_name,
+            config,
+            proxy_config,
+            indexer_error_recorder,
+            settings,
+            now,
+        )
+    }
+
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "construction requires the artifact, indexer configuration, and host context"
+    )]
+    fn with_artifact(
+        artifact: IndexerArtifact,
+        descriptor: PluginDescriptor,
+        indexer_name: String,
+        config: IndexerConfig,
+        proxy_config: Option<ProxyConfig>,
+        indexer_error_recorder: Arc<dyn IndexerErrorRecorder>,
+        settings: &BTreeMap<String, String>,
+        now: chrono::DateTime<chrono::Utc>,
+    ) -> Result<Self, AppError> {
         let inputs = build_runtime_inputs(&descriptor, &indexer_name, &config, proxy_config);
         let indexer_base_url = resolve_connection_url(&descriptor, Some(&inputs.config_entries))
             .unwrap_or_else(|| config.base_url.clone());
@@ -244,14 +329,26 @@ impl WasmIndexerClient {
         let credential_parameter = provider_profile
             .as_ref()
             .map(|profile| profile.api_key_parameter.clone());
-        let provider_profile = provider_profile
-            .map(|profile| {
-                serde_json::to_vec(&scryer_plugin_sdk::PluginProviderProfile::Newznab(profile))
-            })
-            .transpose()
-            .map_err(|error| {
-                AppError::Repository(format!("failed to serialize Newznab profile: {error}"))
-            })?;
+        // A component reads the profile through its import; the native
+        // engine is handed the resolved profile itself.
+        let (native_profile, provider_profile) = match &artifact {
+            IndexerArtifact::Native(_) => (provider_profile, None),
+            IndexerArtifact::Component(_) => (
+                None,
+                provider_profile
+                    .map(|profile| {
+                        serde_json::to_vec(&scryer_plugin_sdk::PluginProviderProfile::Newznab(
+                            profile,
+                        ))
+                    })
+                    .transpose()
+                    .map_err(|error| {
+                        AppError::Repository(format!(
+                            "failed to serialize Newznab profile: {error}"
+                        ))
+                    })?,
+            ),
+        };
         let mut host_config = inputs
             .config_entries
             .into_iter()
@@ -300,13 +397,22 @@ impl WasmIndexerClient {
         {
             host.seed_state(carried);
         }
-        let runtime = ComponentRuntime::new(engine::shared_async_engine(), &wasm_bytes)
-            .map_err(AppError::Repository)?;
+        let backend = match artifact {
+            IndexerArtifact::Component(wasm_bytes) => IndexerBackend::Component(Arc::new(
+                ComponentRuntime::new(engine::shared_async_engine(), &wasm_bytes)
+                    .map_err(AppError::Repository)?,
+            )),
+            IndexerArtifact::Native(provider) => IndexerBackend::Native(NativeIndexer {
+                provider,
+                profile: native_profile,
+            }),
+        };
 
         tracing::debug!(
             indexer = indexer_name.as_str(),
             plugin = descriptor.name.as_str(),
-            "WASI Preview 2 indexer component registered"
+            backend = backend.kind().as_str(),
+            "indexer registered"
         );
 
         let host_caps = if config.is_direct_nab() || config.is_prowlarr_nab_proxy() {
@@ -335,7 +441,7 @@ impl WasmIndexerClient {
             indexer_stats: Arc::new(NullIndexerStatsTracker),
             login_session,
             component: Arc::new(ComponentIndexer {
-                runtime: Arc::new(runtime),
+                backend,
                 host,
                 timeout: inputs.timeout,
                 memory_policy,
@@ -397,8 +503,20 @@ impl WasmIndexerClient {
         }
     }
 
+    /// The component runtime; the native backend has none to instantiate.
+    fn component_runtime(&self) -> AppResult<&Arc<ComponentRuntime>> {
+        match &self.component.backend {
+            IndexerBackend::Component(runtime) => Ok(runtime),
+            IndexerBackend::Native(_) => Err(AppError::Repository(format!(
+                "indexer {} runs natively and has no component to instantiate",
+                self.descriptor.id
+            ))),
+        }
+    }
+
     async fn initialize_component(&self, token: &CancellationToken) -> AppResult<ComponentActor> {
         let indexer = &self.component;
+        let runtime = self.component_runtime()?;
         let resolve = self
             .descriptor
             .indexer()
@@ -414,8 +532,7 @@ impl WasmIndexerClient {
                         .endpoint_resolver()
                         .map_err(|_| endpoint_resolution_error())?;
                     resolver.bind_cancellation(token.clone());
-                    let mut actor = indexer
-                        .runtime
+                    let mut actor = runtime
                         .instantiate(&resolver)
                         .await
                         .map_err(|_| endpoint_resolution_error())?;
@@ -436,7 +553,7 @@ impl WasmIndexerClient {
                 .await
                 .map_err(|_| endpoint_resolution_error())??;
             }
-            tokio::time::timeout_at(deadline, indexer.runtime.instantiate(&indexer.host))
+            tokio::time::timeout_at(deadline, runtime.instantiate(&indexer.host))
                 .await
                 .map_err(|_| {
                     AppError::Repository("Indexer component initialization timed out".into())
@@ -523,6 +640,12 @@ impl WasmIndexerClient {
         cancel_token: Option<&CancellationToken>,
     ) -> AppResult<PluginIndexerCommandResult> {
         let indexer = &self.component;
+        record_operation(indexer.backend.kind(), operation);
+        if let IndexerBackend::Native(native) = &indexer.backend {
+            return self
+                .invoke_native(native, command, operation, cancel_token)
+                .await;
+        }
         let (request, is_search) = match command {
             PluginIndexerCommand::Search(request) => (serde_json::to_vec(&request), true),
             PluginIndexerCommand::Action(request) => (serde_json::to_vec(&request), false),
@@ -637,6 +760,168 @@ impl WasmIndexerClient {
         Ok(result)
     }
 
+    /// Run one operation on the native engine, under the same cancellation,
+    /// time budget and sign-in carry as a component invocation.
+    async fn invoke_native(
+        &self,
+        native: &NativeIndexer,
+        command: PluginIndexerCommand,
+        operation: &'static str,
+        cancel_token: Option<&CancellationToken>,
+    ) -> AppResult<PluginIndexerCommandResult> {
+        let indexer = &self.component;
+        let token = cancel_token.cloned().unwrap_or_else(CancellationToken::new);
+        indexer.host.bind_cancellation(token.clone());
+        indexer.host.begin_native_operation();
+        let ctx = native.context(&indexer.host);
+        let started = std::time::Instant::now();
+        let call = async {
+            match command {
+                PluginIndexerCommand::Search(request) => PluginIndexerCommandResult::Search(
+                    native_plugin_result(native.provider.search(&ctx, &request).await),
+                ),
+                PluginIndexerCommand::Action(request) => PluginIndexerCommandResult::Action(
+                    native_plugin_result(native.provider.action(&ctx, request).await),
+                ),
+            }
+        };
+        // The host answers HTTP with a transport error once the token fires,
+        // so the engine can finish first; a canceled operation still reports
+        // cancellation, as a component's does.
+        let result = tokio::select! {
+            biased;
+            _ = token.cancelled() => Err(AppError::canceled("plugin indexer component search canceled")),
+            result = tokio::time::timeout(indexer.timeout, call) => result.map_err(|_| {
+                AppError::plugin_host_failed(
+                    PluginFailureReason::TimedOut,
+                    format!(
+                        "indexer component {} {operation} timed out after {} ms",
+                        self.descriptor.id,
+                        indexer.timeout.as_millis(),
+                    ),
+                )
+            }),
+        };
+        tracing::debug!(
+            indexer_id = %self.indexer_id,
+            plugin = %self.descriptor.id,
+            operation,
+            backend = IndexerBackendKind::Native.as_str(),
+            duration_ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX),
+            failed = result.is_err(),
+            "indexer native invocation finished"
+        );
+        if token.is_cancelled() {
+            return Err(AppError::canceled("plugin indexer component search canceled"));
+        }
+        let result = result?;
+        if let Some(key) = self.login_session.as_ref() {
+            LoginSessionCarry::shared().refresh(
+                key,
+                indexer.host.state_snapshot(),
+                std::time::Instant::now(),
+            );
+        }
+        Ok(result)
+    }
+
+    /// Run a strategy plan on the native engine: the strategies in a rolling
+    /// window of the declared parallelism, each handed on as it finishes.
+    async fn run_native_search_plan(
+        &self,
+        native: &NativeIndexer,
+        plan: &PluginSearchPlanRequest,
+        attested: bool,
+        cancel_token: &CancellationToken,
+        event_sink: &IndexerSearchStrategyEventSink,
+    ) -> AppResult<PluginSearchPlanSummary> {
+        use futures_util::StreamExt as _;
+
+        const PLAN_OPERATION: &str = "strategy_plan";
+        let indexer = &self.component;
+        let invalid_plan = || {
+            AppError::plugin_host_failed(
+                PluginFailureReason::HostFailure,
+                format!(
+                    "indexer component {} strategy plan returned invocation error InvalidResponse",
+                    self.descriptor.id
+                ),
+            )
+        };
+        let mut strategy_ids = std::collections::BTreeSet::new();
+        if plan.plan_id.trim().is_empty()
+            || plan.strategies.iter().any(|strategy| {
+                strategy.strategy_id.trim().is_empty()
+                    || !strategy_ids.insert(strategy.strategy_id.as_str())
+            })
+        {
+            return Err(invalid_plan());
+        }
+        let parallelism = self
+            .declared_search_plan_capability()
+            .map_or(1, |capability| capability.max_parallel_strategies.max(1));
+        let parallelism = usize::try_from(parallelism).unwrap_or(1);
+        indexer.host.begin_native_operation();
+        let ctx = native.context(&indexer.host);
+        let started = std::time::Instant::now();
+        let provider = native.provider;
+        let run = async move {
+            let mut pending = plan.strategies.iter();
+            let mut running = futures_util::stream::FuturesUnordered::new();
+            let mut emitted_strategy_ids = Vec::with_capacity(plan.strategies.len());
+            loop {
+                while running.len() < parallelism {
+                    let Some(strategy) = pending.next() else {
+                        break;
+                    };
+                    running.push(run_native_strategy(provider, &ctx, strategy));
+                }
+                let Some(event) = running.next().await else {
+                    break;
+                };
+                let strategy_id = event.strategy_id.clone();
+                forward_strategy_event(self, event, attested, event_sink).await?;
+                emitted_strategy_ids.push(strategy_id);
+            }
+            Ok(PluginSearchPlanSummary {
+                plan_id: plan.plan_id.clone(),
+                emitted_strategy_ids,
+            })
+        };
+        let result = tokio::select! {
+            biased;
+            _ = cancel_token.cancelled() => Err(AppError::canceled("plugin indexer strategy plan canceled")),
+            result = tokio::time::timeout(indexer.timeout, run) => match result {
+                Ok(result) => result,
+                Err(_) => Err(AppError::Repository(format!(
+                    "indexer component {} strategy plan timed out after {} ms",
+                    self.descriptor.id,
+                    indexer.timeout.as_millis(),
+                ))),
+            },
+        };
+        let result = if cancel_token.is_cancelled() {
+            Err(AppError::canceled("plugin indexer strategy plan canceled"))
+        } else {
+            result
+        };
+        if result.is_err() {
+            // A strategy left unfinished must not run on once the caller
+            // has stopped listening.
+            cancel_token.cancel();
+        }
+        tracing::debug!(
+            indexer_id = %self.indexer_id,
+            plugin = %self.descriptor.id,
+            operation = PLAN_OPERATION,
+            backend = IndexerBackendKind::Native.as_str(),
+            duration_ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX),
+            failed = result.is_err(),
+            "indexer native invocation finished"
+        );
+        result
+    }
+
     async fn invoke_component_search_plan(
         &self,
         request: &PluginSearchPlanRequest,
@@ -645,17 +930,34 @@ impl WasmIndexerClient {
         event_sink: &IndexerSearchStrategyEventSink,
     ) -> AppResult<PluginSearchPlanSummary> {
         let indexer = &self.component;
-        let request = serde_json::to_vec(request).map_err(|error| {
-            AppError::Repository(format!(
-                "failed to encode indexer component strategy plan: {error}"
-            ))
-        })?;
         let attested = matches!(
             &self.descriptor.provider,
             ProviderDescriptor::Indexer(descriptor)
                 if descriptor.search_semantics_version.is_some()
         );
         let _operation_guard = indexer.invocation_lock.lock().await;
+        record_operation(indexer.backend.kind(), "strategy_plan");
+        if let IndexerBackend::Native(native) = &indexer.backend {
+            indexer.host.bind_cancellation(cancel_token.clone());
+            indexer
+                .host
+                .begin_indexer_error_capture(self.indexer_error_capture(operation));
+            let result = self
+                .run_native_search_plan(native, request, attested, &cancel_token, event_sink)
+                .await;
+            let result = indexer
+                .host
+                .captured_host_policy_error()
+                .or_else(|| indexer.host.captured_local_dispatch_refusal())
+                .map_or(result, Err);
+            indexer.host.finish_indexer_error_capture(result.is_err());
+            return result;
+        }
+        let request = serde_json::to_vec(request).map_err(|error| {
+            AppError::Repository(format!(
+                "failed to encode indexer component strategy plan: {error}"
+            ))
+        })?;
         let mut actor = indexer.actor.lock().await;
         indexer.host.bind_cancellation(cancel_token.clone());
         indexer
@@ -2209,6 +2511,16 @@ async fn forward_component_strategy_event(
             client.descriptor.id
         ))
     })?;
+    forward_strategy_event(client, event, attested, sink).await
+}
+
+/// Hand one finished strategy to the caller, decoded as a search result.
+async fn forward_strategy_event(
+    client: &WasmIndexerClient,
+    event: PluginSearchStrategyEvent,
+    attested: bool,
+    sink: &IndexerSearchStrategyEventSink,
+) -> AppResult<()> {
     let response = decode_search_result(
         event.result,
         attested,
@@ -2465,8 +2777,11 @@ impl WasmIndexerClient {
     /// The strategy-plan capability the plugin declares, whether or not the
     /// host routes searches through it.
     fn declared_search_plan_capability(&self) -> Option<IndexerSearchPlanCapability> {
-        let component = &self.component;
-        if component.runtime.contract_version() != ComponentContractVersion::V1_1 {
+        // The native engine serves the 1.1 world its built-in artifact
+        // targets; a component reports its own.
+        if let IndexerBackend::Component(runtime) = &self.component.backend
+            && runtime.contract_version() != ComponentContractVersion::V1_1
+        {
             return None;
         }
         let ProviderDescriptor::Indexer(descriptor) = &self.descriptor.provider else {
@@ -2608,9 +2923,12 @@ impl WasmIndexerClient {
         let token = CancellationToken::new();
         indexer.host.bind_cancellation(token);
         let plugin = self.descriptor.id.as_str();
+        if let IndexerBackend::Native(native) = &indexer.backend {
+            return self.native_config_fields_action(native, &request).await;
+        }
+        let runtime = self.component_runtime()?;
         let call = async {
-            let mut actor = indexer
-                .runtime
+            let mut actor = runtime
                 .instantiate(&indexer.host)
                 .await
                 .map_err(|error| {
@@ -2640,6 +2958,39 @@ impl WasmIndexerClient {
                     indexer.timeout.as_millis()
                 ))
             })?
+    }
+}
+
+impl WasmIndexerClient {
+    /// The `config_fields` action on the native engine, answered in the
+    /// bytes a component returns so one decoder reads both.
+    async fn native_config_fields_action(
+        &self,
+        native: &NativeIndexer,
+        request: &[u8],
+    ) -> AppResult<Vec<u8>> {
+        let indexer = &self.component;
+        let plugin = self.descriptor.id.as_str();
+        let request = serde_json::from_slice::<PluginActionRequest>(request).map_err(|error| {
+            AppError::Repository(format!(
+                "indexer component {plugin} config_fields failed: {error}"
+            ))
+        })?;
+        indexer.host.begin_native_operation();
+        let ctx = native.context(&indexer.host);
+        let result = tokio::time::timeout(indexer.timeout, native.provider.action(&ctx, request))
+            .await
+            .map_err(|_| {
+                AppError::Repository(format!(
+                    "indexer component {plugin} config_fields timed out after {} ms",
+                    indexer.timeout.as_millis()
+                ))
+            })?;
+        serde_json::to_vec(&native_plugin_result(result)).map_err(|error| {
+            AppError::Repository(format!(
+                "indexer component {plugin} config_fields failed: {error}"
+            ))
+        })
     }
 }
 
@@ -5036,6 +5387,16 @@ mod tests {
 
     #[tokio::test(flavor = "multi_thread")]
     async fn raw_search_page_reads_once_and_resumes_without_gaps() {
+        raw_search_page_reads_once_and_resumes_without_gaps_on(IndexerBackendKind::Component)
+            .await;
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn native_raw_search_page_reads_once_and_resumes_without_gaps() {
+        raw_search_page_reads_once_and_resumes_without_gaps_on(IndexerBackendKind::Native).await;
+    }
+
+    async fn raw_search_page_reads_once_and_resumes_without_gaps_on(backend: IndexerBackendKind) {
         use scryer_application::{RawTextSearchPage, RawTextSearchRequest};
         use wiremock::{Mock, MockServer, ResponseTemplate, matchers::query_param};
 
@@ -5065,15 +5426,22 @@ mod tests {
                 })
                 .mount(&server)
                 .await;
-            let wasm = crate::builtins::decode_builtin_wasm(asset).expect("bundled wasm");
             let descriptor: PluginDescriptor = serde_json::from_str(asset.descriptor_json).unwrap();
             let mut config = sample_indexer_config(kind, None);
             config.base_url = server.uri();
             config.config_json = Some(
                 serde_json::json!({"base_url": server.uri(), "api_key": "fixture-key"}).to_string(),
             );
-            let client = WasmIndexerClient::new_component_with_plugin_settings(
-                wasm,
+            let artifact = match backend {
+                IndexerBackendKind::Component => IndexerArtifact::Component(
+                    crate::builtins::decode_builtin_wasm(asset).expect("bundled wasm"),
+                ),
+                IndexerBackendKind::Native => IndexerArtifact::Native(
+                    asset.native_indexer.expect("pinned built-in").provider,
+                ),
+            };
+            let client = WasmIndexerClient::with_artifact(
+                artifact,
                 descriptor,
                 "Raw page fixture".into(),
                 config,
@@ -5083,6 +5451,7 @@ mod tests {
                 chrono::Utc::now(),
             )
             .expect("bundled client");
+            assert_eq!(client.component.backend.kind(), backend);
             let mut cursor = None;
             let mut seen = std::collections::HashSet::new();
             // A large limit must not accumulate pages. Nab adapters bound a
@@ -5154,6 +5523,235 @@ mod tests {
                 "{kind}: no skipped results across page sizes"
             );
         }
+    }
+
+    /// A built-in indexer on the native engine, against a local fixture.
+    fn native_fixture_client(kind: &str, base_url: &str) -> WasmIndexerClient {
+        let asset = match kind {
+            "torznab" => crate::builtins::TORZNAB,
+            _ => crate::builtins::NEWZNAB,
+        };
+        let descriptor: PluginDescriptor =
+            serde_json::from_str(asset.descriptor_json).expect("built-in descriptor");
+        let mut config = sample_indexer_config(kind, None);
+        config.base_url = base_url.to_string();
+        config.config_json = Some(
+            serde_json::json!({"base_url": base_url, "api_key": "fake-key-0123456789"}).to_string(),
+        );
+        WasmIndexerClient::with_artifact(
+            IndexerArtifact::Native(asset.native_indexer.expect("pinned built-in").provider),
+            descriptor,
+            "Native fixture".into(),
+            config,
+            None,
+            Arc::new(scryer_application::NullIndexerErrorRecorder),
+            &BTreeMap::new(),
+            chrono::Utc::now(),
+        )
+        .expect("native client")
+    }
+
+    async fn mount_fixture_feed(server: &wiremock::MockServer, body: &'static str) {
+        use wiremock::{Mock, ResponseTemplate, matchers::query_param};
+        Mock::given(query_param("t", "caps"))
+            .respond_with(ResponseTemplate::new(200).set_body_raw(
+                r#"<caps><limits default="100" max="100"/><searching><search available="yes" supportedParams="q"/></searching></caps>"#,
+                "application/xml",
+            ))
+            .mount(server)
+            .await;
+        Mock::given(query_param("t", "search"))
+            .respond_with(ResponseTemplate::new(200).set_body_raw(body, "application/xml"))
+            .mount(server)
+            .await;
+    }
+
+    const ONE_ITEM_FEED: &str = r#"<rss><channel><item><title>Example.Result.One</title><guid>one</guid><enclosure url="https://indexer.invalid/one" length="1000" type="application/x-nzb"/></item></channel></rss>"#;
+
+    fn fixture_search_request() -> PluginSearchRequest {
+        PluginSearchRequest {
+            query: "Example".into(),
+            limit: 50,
+            ..Default::default()
+        }
+    }
+
+    async fn fixture_search_requests(server: &wiremock::MockServer) -> usize {
+        server
+            .received_requests()
+            .await
+            .unwrap_or_default()
+            .iter()
+            .filter(|request| {
+                request
+                    .url
+                    .query_pairs()
+                    .any(|(key, value)| key == "t" && value == "search")
+            })
+            .count()
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn native_search_plan_emits_each_strategy_once() {
+        let server = wiremock::MockServer::start().await;
+        mount_fixture_feed(&server, ONE_ITEM_FEED).await;
+        let client = native_fixture_client("newznab", &server.uri());
+        let strategy = |id: &str| PluginSearchStrategyRequest {
+            strategy_id: id.to_string(),
+            labels: Vec::new(),
+            request: fixture_search_request(),
+        };
+        let (sender, mut receiver) = tokio::sync::mpsc::channel(8);
+        let sink = IndexerSearchStrategyEventSink::new(sender);
+        let plan = PluginSearchPlanRequest {
+            plan_id: "plan-fixture".into(),
+            strategies: vec![strategy("first"), strategy("second")],
+        };
+        let summary = tokio::time::timeout(
+            std::time::Duration::from_mins(1),
+            client.invoke_component_search_plan(
+                &plan,
+                IndexerErrorOperation::AutomaticSearch,
+                CancellationToken::new(),
+                &sink,
+            ),
+        )
+        .await
+        .expect("plan deadline")
+        .expect("plan summary");
+        assert_eq!(summary.plan_id, "plan-fixture");
+        let mut emitted = summary.emitted_strategy_ids.clone();
+        emitted.sort();
+        assert_eq!(emitted, ["first", "second"]);
+        drop(sink);
+        let mut events = Vec::new();
+        while let Some(event) = receiver.recv().await {
+            let response = event.response.expect("strategy result");
+            assert_eq!(response.results.len(), 1);
+            events.push(event.strategy_id);
+        }
+        events.sort();
+        assert_eq!(events, ["first", "second"]);
+
+        // A plan with a repeated strategy is refused before any request.
+        let before = fixture_search_requests(&server).await;
+        let (sender, _receiver) = tokio::sync::mpsc::channel(8);
+        let duplicate = PluginSearchPlanRequest {
+            plan_id: "plan-fixture".into(),
+            strategies: vec![strategy("same"), strategy("same")],
+        };
+        let refused = client
+            .invoke_component_search_plan(
+                &duplicate,
+                IndexerErrorOperation::AutomaticSearch,
+                CancellationToken::new(),
+                &IndexerSearchStrategyEventSink::new(sender),
+            )
+            .await;
+        assert!(refused.is_err());
+        assert_eq!(fixture_search_requests(&server).await, before);
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn native_search_canceled_before_dispatch_sends_nothing() {
+        let server = wiremock::MockServer::start().await;
+        mount_fixture_feed(&server, ONE_ITEM_FEED).await;
+        let client = native_fixture_client("newznab", &server.uri());
+        let token = CancellationToken::new();
+        token.cancel();
+        let result = client
+            .call_search_request(
+                &fixture_search_request(),
+                IndexerErrorOperation::AutomaticSearch,
+                token,
+            )
+            .await;
+        assert!(matches!(result, Err(ref error) if error.is_canceled()));
+        assert_eq!(fixture_search_requests(&server).await, 0);
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn native_search_canceled_during_http_returns_canceled() {
+        use wiremock::{Mock, ResponseTemplate, matchers::query_param};
+        let server = wiremock::MockServer::start().await;
+        Mock::given(query_param("t", "caps"))
+            .respond_with(ResponseTemplate::new(200).set_body_raw(
+                r#"<caps><limits default="100" max="100"/><searching><search available="yes" supportedParams="q"/></searching></caps>"#,
+                "application/xml",
+            ))
+            .mount(&server)
+            .await;
+        // The provider never answers within the test; the search must end on
+        // cancellation, not on the response.
+        Mock::given(query_param("t", "search"))
+            .respond_with(
+                ResponseTemplate::new(200)
+                    .set_body_raw(ONE_ITEM_FEED, "application/xml")
+                    .set_delay(std::time::Duration::from_hours(1)),
+            )
+            .mount(&server)
+            .await;
+        let client = Arc::new(native_fixture_client("newznab", &server.uri()));
+        let token = CancellationToken::new();
+        let search = tokio::spawn({
+            let client = Arc::clone(&client);
+            let token = token.clone();
+            async move {
+                client
+                    .call_search_request(
+                        &fixture_search_request(),
+                        IndexerErrorOperation::AutomaticSearch,
+                        token,
+                    )
+                    .await
+            }
+        });
+        tokio::time::timeout(std::time::Duration::from_mins(1), async {
+            while fixture_search_requests(&server).await == 0 {
+                tokio::task::yield_now().await;
+            }
+        })
+        .await
+        .expect("search reached the provider");
+        token.cancel();
+        let result = tokio::time::timeout(std::time::Duration::from_mins(1), search)
+            .await
+            .expect("cancellation ends the search")
+            .expect("search task");
+        assert!(
+            matches!(result, Err(ref error) if error.is_canceled()),
+            "{:?}",
+            result.err()
+        );
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn native_malformed_feed_fails_alone() {
+        let broken = wiremock::MockServer::start().await;
+        mount_fixture_feed(&broken, "<rss><channel><item><title>Cut").await;
+        let healthy = wiremock::MockServer::start().await;
+        mount_fixture_feed(&healthy, ONE_ITEM_FEED).await;
+        let broken_client = native_fixture_client("newznab", &broken.uri());
+        let healthy_client = native_fixture_client("torznab", &healthy.uri());
+        let request = fixture_search_request();
+        let (broken_result, healthy_result) = tokio::join!(
+            broken_client.call_search_request(
+                &request,
+                IndexerErrorOperation::AutomaticSearch,
+                CancellationToken::new(),
+            ),
+            healthy_client.call_search_request(
+                &request,
+                IndexerErrorOperation::AutomaticSearch,
+                CancellationToken::new(),
+            ),
+        );
+        assert!(broken_result.is_err());
+        let Ok(healthy) = healthy_result else {
+            panic!("healthy feed failed");
+        };
+        assert_eq!(healthy.response.results.len(), 1);
+        assert_eq!(healthy.response.results[0].title, "Example.Result.One");
     }
 
     /// The bundled Newznab component, configured against a closed local port.

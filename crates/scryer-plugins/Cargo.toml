@@ -8,6 +8,7 @@ scryer-application = { path = "../scryer-application" }
 scryer-domain = { path = "../scryer-domain" }
 scryer-outbound-http = { path = "../scryer-outbound-http" }
 scryer-plugin-sdk = { path = "../scryer-plugin-sdk" }
+scryer-nab = { path = "../scryer-nab" }
 scryer-rules = { path = "../scryer-rules" }
 semver = { workspace = true }
 serde = { workspace = true }
@@ -16,7 +17,9 @@ postcard = { version = "1", default-features = false, features = ["use-std"] }
 tokio = { workspace = true }
 tokio-util = { workspace = true }
 tracing = { workspace = true }
+metrics = { workspace = true }
 async-trait = { workspace = true }
+futures-util = "0.3"
 chrono = { workspace = true }
 aws-lc-rs = { workspace = true }
 crc-turbo = "1.13.1"
