@@ -1,37 +1,29 @@
 use anyhow::{Context, Result, anyhow, bail};
-use base64::Engine;
 use chrono::{DateTime, NaiveDate, Utc};
 use clap::{Args, Parser, Subcommand, ValueEnum};
 use flate2::read::GzDecoder;
-use rustls_pki_types::CertificateDer;
+use scryer_application::application_upgrade::manifest::{
+    UPGRADE_MANIFEST_SCHEMA_VERSION, UPGRADE_MANIFEST_V2_SCHEMA_VERSION, UpgradeArchitecture,
+    UpgradeArchive, UpgradeArtifact, UpgradeArtifactMember, UpgradeChannel, UpgradeManifest,
+    UpgradePlatform,
+};
 #[cfg(test)]
 use scryer_application::application_upgrade::manifest::{
     parse_and_validate_upgrade_manifest, parse_and_validate_upgrade_manifest_v2,
 };
-use scryer_application::{
-    PluginDescriptorLoader,
-    application_upgrade::manifest::{
-        UPGRADE_MANIFEST_SCHEMA_VERSION, UPGRADE_MANIFEST_V2_SCHEMA_VERSION, UpgradeArchitecture,
-        UpgradeArchive, UpgradeArtifact, UpgradeArtifactMember, UpgradeChannel, UpgradeManifest,
-        UpgradePlatform,
-    },
-};
-use scryer_plugins::WasmPluginDescriptorLoader;
-use semver::{Version, VersionReq};
+use semver::Version;
 use serde::{Deserialize, Serialize};
-// Release artifact digests are published as SHA-256 (winget manifests, Sigstore trust root).
+// Release artifact digests are published as SHA-256 (winget manifests).
 #[allow(clippy::disallowed_types)]
 use sha2::{Digest, Sha256};
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 use std::ffi::OsStr;
 use std::fs;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-use std::time::Duration;
 use toml::Value as TomlValue;
 use toml_edit::{DocumentMut, value};
-use x509_cert::{Certificate, der::Decode};
 use xtask_support::{
     BOLD, GREEN, RESET, TaskContext, YELLOW, command_available, ok, prefixed_ok, prefixed_step,
     require_command, run_capture, run_checked, run_streaming, step, warn,
@@ -64,21 +56,7 @@ const SCRYER_PROD_PACKAGES: &[&str] = &[
     "scryer-rules",
 ];
 const RELEASE_DRY_RUN_CACHE_FILE: &str = "tmp/xtask-release-dry-run.json";
-const RELEASE_DRY_RUN_BUILTINS_DIR: &str = "tmp/xtask-release-dry-run-builtins";
 const RELEASE_NOTES_DIR: &str = "release-notes";
-const OFFICIAL_PLUGIN_CATALOG_V3_REDIRECT_URL: &str =
-    "https://cdn.scryer.media/scryer/catalog/v3/catalog-v3.modern.redirect.json";
-const OFFICIAL_PLUGIN_CATALOG_V3_REDIRECT_BUNDLE_URL: &str =
-    "https://cdn.scryer.media/scryer/catalog/v3/catalog-v3.modern.redirect.bundle.json";
-const BUILTIN_ASSET_DIR: &str = "crates/scryer-plugins/builtins";
-const BUILTIN_VERSION_MANIFEST: &str = "crates/scryer-plugins/builtin-versions.json";
-const SIGSTORE_TRUST_ROOT_FILENAME: &str = "sigstore-trusted-root.json";
-const SIGSTORE_TRUST_ROOT_PROVENANCE_FILENAME: &str = "sigstore-trusted-root.provenance.json";
-const SIGSTORE_TRUST_ROOT_SOURCE: &str = "https://tuf-repo-cdn.sigstore.dev";
-const SIGSTORE_TRUST_ROOT_TARGET: &str = "trusted_root.json";
-const SIGSTORE_TRUST_ROOT_TIMEOUT: Duration = Duration::from_mins(2);
-const OFFICIAL_PLUGIN_REPO: &str = "scryer-media/scryer-plugins";
-const OFFICIAL_PLUGIN_V3_RELEASE_WORKFLOW: &str = ".github/workflows/release-plugin-v3.yml";
 const RELEASE_LOCAL_PATH_TOKENS: &[&str] = &["~/", "/Users/", "/home/", "C:\\Users\\", "C:/Users/"];
 const RELEASE_MACOS_HOME_PATH_COMPONENTS: &[&str] = &[
     "Applications",
@@ -120,118 +98,11 @@ const WINGET_WINDOWS_ARM64_METADATA: &str = "scryer-windows-arm64-winget.msi.jso
 const REQUIRED_SCRYER_DRY_RUN_STEPS: &[&str] = &[
     "application_version_bump",
     "release_container_contract",
-    "builtin_refresh",
     "web_validation",
     "web_format",
     "rust_validation",
     GRAPHQL_API_COMPAT_STEP,
     "release_hygiene",
-];
-
-struct BuiltinPluginSpec {
-    plugin_id: &'static str,
-    artifact_stem: &'static str,
-}
-
-/// One built-in's pin: the version *and* the content.
-///
-/// The digest is TOFU'd from the signed catalog at sync time and asserted on
-/// every materialization thereafter. The signature chain proves who built
-/// the bytes; this proves they are the bytes the repo reviewed — a catalog
-/// that re-points the same version at new artifacts fails the build instead
-/// of materializing silently. `cargo xtask builtins sync` refreshes both
-/// fields together, so a bump is always a visible diff.
-#[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
-struct BuiltinVersionPin {
-    version: String,
-    /// Bare lowercase blake3 hex of the decompressed WASM artifact.
-    wasm_blake3: String,
-}
-
-#[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
-struct BuiltinVersionManifest {
-    #[serde(rename = "schemaVersion")]
-    schema_version: u32,
-    plugins: BTreeMap<String, BuiltinVersionPin>,
-}
-
-/// Digest equality across the two spellings in play: the catalog and
-/// `sync_builtin_plugin` carry `blake3:<hex>`, the manifest pins bare hex.
-fn builtin_wasm_digest_matches(pinned: &str, actual: &str) -> bool {
-    let normalize = |value: &str| {
-        value
-            .trim()
-            .trim_start_matches("blake3:")
-            .to_ascii_lowercase()
-    };
-    normalize(pinned) == normalize(actual)
-}
-
-#[derive(Clone, Debug, Deserialize)]
-struct RequiredSigner {
-    github_repository: String,
-    #[serde(default)]
-    github_workflow: Option<String>,
-}
-
-#[derive(Clone, Debug, Deserialize)]
-struct CatalogV3Redirect {
-    artifacts: Vec<CatalogV3CatalogArtifact>,
-}
-
-#[derive(Clone, Debug, Deserialize)]
-struct CatalogV3CatalogArtifact {
-    url: String,
-    signature_url: String,
-}
-
-#[derive(Clone, Debug, Deserialize)]
-struct CatalogV3 {
-    plugins: Vec<CatalogV3PluginEntry>,
-}
-
-#[derive(Clone, Debug, Deserialize)]
-struct CatalogV3PluginEntry {
-    id: String,
-    description: String,
-    required_signer: RequiredSigner,
-    releases: Vec<CatalogV3Release>,
-}
-
-#[derive(Clone, Debug, Deserialize)]
-struct CatalogV3Release {
-    version: String,
-    #[serde(default)]
-    min_scryer_version: Option<String>,
-    #[serde(default)]
-    max_scryer_version: Option<String>,
-    #[serde(default)]
-    sdk_constraint: Option<String>,
-    artifacts: Vec<CatalogV3PluginArtifact>,
-}
-
-#[derive(Clone, Debug, Deserialize)]
-struct CatalogV3PluginArtifact {
-    runtime: String,
-    #[serde(default)]
-    required_features: Vec<String>,
-    url: String,
-    signature_url: String,
-    #[serde(default)]
-    digests: Vec<String>,
-    #[serde(default)]
-    wasm_digests: Vec<String>,
-}
-
-const BUILTIN_PLUGINS: &[BuiltinPluginSpec] = &[
-    BuiltinPluginSpec {
-        plugin_id: "newznab",
-        artifact_stem: "newznab_indexer",
-    },
-    BuiltinPluginSpec {
-        plugin_id: "torznab",
-        artifact_stem: "torznab_indexer",
-    },
 ];
 
 #[derive(Parser)]
@@ -244,21 +115,8 @@ struct Cli {
 #[derive(Subcommand)]
 enum Commands {
     Release(ReleaseArgs),
-    Builtins(BuiltinsArgs),
     Sdk(SdkArgs),
     Ci(CiArgs),
-}
-
-#[derive(Args)]
-struct BuiltinsArgs {
-    #[command(subcommand)]
-    command: BuiltinsCommand,
-}
-
-#[derive(Subcommand)]
-enum BuiltinsCommand {
-    Sync,
-    Materialize,
 }
 
 #[derive(Args)]
@@ -455,15 +313,11 @@ struct ReleaseDryRunCache {
     latest_tag_seen: Option<String>,
     next_version: String,
     tag_name: String,
-    catalog_url: String,
     validated_steps: Vec<String>,
-    cached_builtins_dir: Option<String>,
     #[serde(default)]
     release_notes_path: Option<String>,
     #[serde(default)]
     release_notes_sha256: Option<String>,
-    #[serde(default)]
-    catalog_builtin_wasm_blake3: BTreeMap<String, String>,
     failure_message: Option<String>,
 }
 
@@ -485,19 +339,6 @@ fn main() -> Result<()> {
 
     match cli.command {
         Commands::Release(args) => run_release(&ctx, args),
-        Commands::Builtins(args) => match args.command {
-            BuiltinsCommand::Sync => {
-                let scryer_version = package_version(&ctx.path("crates/scryer/Cargo.toml"))?;
-                refresh_builtin_plugins(&ctx, &scryer_version, None, true)?;
-                Ok(())
-            }
-            BuiltinsCommand::Materialize => {
-                let scryer_version = package_version(&ctx.path("crates/scryer/Cargo.toml"))?;
-                let manifest = load_builtin_version_manifest(&ctx)?;
-                refresh_builtin_plugins(&ctx, &scryer_version, Some(&manifest), false)?;
-                Ok(())
-            }
-        },
         Commands::Sdk(args) => match args.command {
             SdkCommand::Release(args) => run_sdk_release(&ctx, args),
         },
@@ -860,47 +701,6 @@ fn release_dry_run_cache_path(ctx: &TaskContext) -> PathBuf {
     ctx.path(RELEASE_DRY_RUN_CACHE_FILE)
 }
 
-fn release_dry_run_builtins_root(ctx: &TaskContext) -> PathBuf {
-    ctx.path(RELEASE_DRY_RUN_BUILTINS_DIR)
-}
-
-fn release_dry_run_cache_fingerprint(
-    git_commit: &str,
-    release_args: &str,
-    latest_tag_seen: Option<&str>,
-    next_version: &Version,
-    tag_name: &str,
-) -> String {
-    sha256_hex(
-        format!(
-            "{}\n{}\n{}\n{}\n{}",
-            git_commit,
-            release_args,
-            latest_tag_seen.unwrap_or(""),
-            next_version,
-            tag_name
-        )
-        .as_bytes(),
-    )
-}
-
-fn release_dry_run_cache_dir(
-    ctx: &TaskContext,
-    git_commit: &str,
-    release_args: &str,
-    latest_tag_seen: Option<&str>,
-    next_version: &Version,
-    tag_name: &str,
-) -> PathBuf {
-    release_dry_run_builtins_root(ctx).join(release_dry_run_cache_fingerprint(
-        git_commit,
-        release_args,
-        latest_tag_seen,
-        next_version,
-        tag_name,
-    ))
-}
-
 fn relative_to_repo_root(ctx: &TaskContext, path: &Path) -> Result<String> {
     path.strip_prefix(&ctx.repo_root)
         .with_context(|| format!("{} is not under repo root", path.display()))
@@ -912,12 +712,6 @@ fn clear_release_dry_run_cache(ctx: &TaskContext) -> Result<()> {
     if cache_path.exists() {
         fs::remove_file(&cache_path)
             .with_context(|| format!("failed to remove {}", cache_path.display()))?;
-    }
-
-    let builtins_root = release_dry_run_builtins_root(ctx);
-    if builtins_root.exists() {
-        fs::remove_dir_all(&builtins_root)
-            .with_context(|| format!("failed to remove {}", builtins_root.display()))?;
     }
 
     Ok(())
@@ -933,31 +727,6 @@ fn write_release_dry_run_cache(ctx: &TaskContext, cache: &ReleaseDryRunCache) ->
         .with_context(|| format!("failed to write {}", path.display()))
 }
 
-fn canonicalize_json_value(value: serde_json::Value) -> serde_json::Value {
-    match value {
-        serde_json::Value::Array(values) => {
-            serde_json::Value::Array(values.into_iter().map(canonicalize_json_value).collect())
-        }
-        serde_json::Value::Object(map) => {
-            let ordered = map
-                .into_iter()
-                .map(|(key, value)| (key, canonicalize_json_value(value)))
-                .collect::<std::collections::BTreeMap<_, _>>();
-            let mut canonical = serde_json::Map::with_capacity(ordered.len());
-            for (key, value) in ordered {
-                canonical.insert(key, value);
-            }
-            serde_json::Value::Object(canonical)
-        }
-        other => other,
-    }
-}
-
-fn canonical_pretty_json<T: Serialize>(value: &T) -> Result<String> {
-    let canonical = canonicalize_json_value(serde_json::to_value(value)?);
-    Ok(serde_json::to_string_pretty(&canonical)? + "\n")
-}
-
 fn load_release_dry_run_cache(ctx: &TaskContext) -> Result<ReleaseDryRunCache> {
     let path = release_dry_run_cache_path(ctx);
     let raw =
@@ -965,7 +734,7 @@ fn load_release_dry_run_cache(ctx: &TaskContext) -> Result<ReleaseDryRunCache> {
     serde_json::from_str(&raw).with_context(|| format!("failed to parse {}", path.display()))
 }
 
-// Release artifact digests are published as SHA-256 (winget manifests, Sigstore trust root).
+// Release artifact digests are published as SHA-256 (winget manifests).
 #[allow(clippy::disallowed_types)]
 fn sha256_hex(bytes: &[u8]) -> String {
     let digest = Sha256::digest(bytes);
@@ -1850,220 +1619,6 @@ ManifestVersion: {WINGET_MANIFEST_VERSION}\n"
     )
 }
 
-fn cache_builtin_artifacts(cache_dir: &Path, builtins: &[PathBuf]) -> Result<()> {
-    if cache_dir.exists() {
-        fs::remove_dir_all(cache_dir)
-            .with_context(|| format!("failed to clear {}", cache_dir.display()))?;
-    }
-    fs::create_dir_all(cache_dir)
-        .with_context(|| format!("failed to create {}", cache_dir.display()))?;
-
-    for built_wasm in builtins {
-        let file_name = built_wasm
-            .file_name()
-            .ok_or_else(|| anyhow!("missing builtin file name for {}", built_wasm.display()))?;
-        let file_name = file_name.to_string_lossy().into_owned();
-        let bytes = fs::read(built_wasm)
-            .with_context(|| format!("failed to read builtin {}", built_wasm.display()))?;
-        let cached = cache_dir.join(file_name);
-        fs::write(&cached, bytes).with_context(|| {
-            format!(
-                "failed to cache builtin {} to {}",
-                built_wasm.display(),
-                cached.display()
-            )
-        })?;
-    }
-
-    Ok(())
-}
-
-fn builtin_version_manifest_path(ctx: &TaskContext) -> PathBuf {
-    ctx.path(BUILTIN_VERSION_MANIFEST)
-}
-
-fn load_builtin_version_manifest(ctx: &TaskContext) -> Result<BuiltinVersionManifest> {
-    let path = builtin_version_manifest_path(ctx);
-    let manifest: BuiltinVersionManifest = serde_json::from_slice(
-        &fs::read(&path).with_context(|| format!("failed to read {}", path.display()))?,
-    )
-    .with_context(|| format!("failed to parse {}", path.display()))?;
-    validate_builtin_version_manifest(&manifest)
-        .with_context(|| format!("invalid {}", path.display()))?;
-    Ok(manifest)
-}
-
-fn validate_builtin_version_manifest(manifest: &BuiltinVersionManifest) -> Result<()> {
-    if manifest.schema_version != 2 {
-        bail!(
-            "unsupported schemaVersion {} (2 pins version and wasm_blake3; run `cargo xtask builtins sync`)",
-            manifest.schema_version
-        );
-    }
-    let expected = BUILTIN_PLUGINS
-        .iter()
-        .map(|spec| spec.plugin_id)
-        .collect::<BTreeSet<_>>();
-    let actual = manifest
-        .plugins
-        .keys()
-        .map(String::as_str)
-        .collect::<BTreeSet<_>>();
-    if actual != expected {
-        bail!("must select exactly the supported built-in plugins");
-    }
-    for (plugin_id, pin) in &manifest.plugins {
-        Version::parse(pin.version.trim_start_matches('v'))
-            .with_context(|| format!("has invalid version {} for {plugin_id}", pin.version))?;
-        if pin.wasm_blake3.len() != 64
-            || !pin
-                .wasm_blake3
-                .chars()
-                .all(|ch| ch.is_ascii_hexdigit() && !ch.is_ascii_uppercase())
-        {
-            bail!("has invalid wasm_blake3 for {plugin_id}: expected 64 lowercase hex characters");
-        }
-    }
-    Ok(())
-}
-
-fn write_builtin_version_manifest(
-    ctx: &TaskContext,
-    plugins: BTreeMap<String, BuiltinVersionPin>,
-) -> Result<()> {
-    let path = builtin_version_manifest_path(ctx);
-    fs::write(
-        &path,
-        canonical_pretty_json(&BuiltinVersionManifest {
-            schema_version: 2,
-            plugins,
-        })?,
-    )
-    .with_context(|| format!("failed to write {}", path.display()))
-}
-
-fn builtin_cache_complete(cache_dir: &Path, builtins: &[PathBuf]) -> bool {
-    cache_dir.is_dir()
-        && builtins.iter().all(|built_wasm| {
-            built_wasm
-                .file_name()
-                .map_or_default(|file_name| cache_dir.join(file_name).is_file())
-        })
-}
-
-fn builtin_cache_matches_catalog_wasm_blake3(
-    ctx: &TaskContext,
-    cache_dir: &Path,
-    expected_digests: &BTreeMap<String, String>,
-) -> bool {
-    let builtins = builtin_plugin_paths(ctx);
-    !expected_digests.is_empty()
-        && builtin_cache_complete(cache_dir, &builtins)
-        && BUILTIN_PLUGINS.iter().all(|spec| {
-            let paths = builtin_asset_paths(ctx, spec);
-            let Some(file_name) = paths
-                .wasm
-                .file_name()
-                .map(|name| name.to_string_lossy().into_owned())
-            else {
-                return false;
-            };
-            let Some(expected) = expected_digests.get(spec.plugin_id) else {
-                return false;
-            };
-            fs::read(cache_dir.join(&file_name))
-                .ok()
-                .and_then(|bytes| zstd::decode_all(bytes.as_slice()).ok())
-                .map_or_default(|wasm_bytes| blake3_hex(&wasm_bytes).eq_ignore_ascii_case(expected))
-        })
-}
-
-fn validate_sigstore_trust_root_receipt(root_bytes: &[u8], receipt_bytes: &[u8]) -> Result<()> {
-    let receipt: SigstoreTrustRootProvenance = serde_json::from_slice(receipt_bytes)
-        .context("failed to parse Sigstore trust-root provenance receipt")?;
-    if receipt.schema_version != 1 {
-        bail!(
-            "unsupported Sigstore trust-root provenance schema {}",
-            receipt.schema_version
-        );
-    }
-    if receipt.source != SIGSTORE_TRUST_ROOT_SOURCE {
-        bail!(
-            "unexpected Sigstore trust-root provenance source '{}'",
-            receipt.source
-        );
-    }
-    if receipt.target != SIGSTORE_TRUST_ROOT_TARGET {
-        bail!(
-            "unexpected Sigstore trust-root provenance target '{}'",
-            receipt.target
-        );
-    }
-    let actual_sha256 = sha256_hex(root_bytes);
-    if receipt.sha256 != actual_sha256 {
-        bail!(
-            "Sigstore trust-root provenance digest mismatch: expected {}, got {actual_sha256}",
-            receipt.sha256
-        );
-    }
-    validate_runtime_sigstore_trust_root_document(root_bytes)
-}
-
-fn validate_cached_sigstore_trust_root(cache_dir: &Path) -> Result<()> {
-    let root_path = cache_dir.join(SIGSTORE_TRUST_ROOT_FILENAME);
-    let receipt_path = cache_dir.join(SIGSTORE_TRUST_ROOT_PROVENANCE_FILENAME);
-    let root_bytes = fs::read(&root_path)
-        .with_context(|| format!("failed to read cached {}", root_path.display()))?;
-    let receipt_bytes = fs::read(&receipt_path)
-        .with_context(|| format!("failed to read cached {}", receipt_path.display()))?;
-    validate_sigstore_trust_root_receipt(&root_bytes, &receipt_bytes)
-}
-
-fn restore_builtin_artifacts_from_cache(
-    ctx: &TaskContext,
-    cache_dir: &Path,
-    expected_digests: &BTreeMap<String, String>,
-) -> Result<()> {
-    let builtins = builtin_materialized_paths(ctx);
-    if !builtin_cache_complete(cache_dir, &builtins) {
-        bail!(
-            "cached builtin artifacts are missing or incomplete under {}",
-            cache_dir.display()
-        );
-    }
-    if !builtin_cache_matches_catalog_wasm_blake3(ctx, cache_dir, expected_digests) {
-        bail!(
-            "cached builtin artifacts under {} differ from catalog wasm digests",
-            cache_dir.display()
-        );
-    }
-    validate_cached_sigstore_trust_root(cache_dir).with_context(|| {
-        format!(
-            "cached Sigstore trust material under {} is invalid",
-            cache_dir.display()
-        )
-    })?;
-
-    for output_wasm in builtins {
-        let file_name = output_wasm
-            .file_name()
-            .ok_or_else(|| anyhow!("missing builtin file name for {}", output_wasm.display()))?;
-        let cached = cache_dir.join(file_name);
-        if let Some(parent) = output_wasm.parent() {
-            fs::create_dir_all(parent)?;
-        }
-        fs::copy(&cached, &output_wasm).with_context(|| {
-            format!(
-                "failed to restore cached builtin {} to {}",
-                cached.display(),
-                output_wasm.display()
-            )
-        })?;
-    }
-
-    Ok(())
-}
-
 /// Whether every changed path is one the cached validation never read.
 ///
 /// The release tool's own sources are deliberately excluded: they hold the
@@ -2118,7 +1673,6 @@ fn release_dry_run_product_inputs_match(
 fn release_dry_run_cache_rejection_reason(
     cache: &ReleaseDryRunCache,
     expected: &ReleaseDryRunExpectations<'_>,
-    builtins_present: bool,
 ) -> Option<String> {
     if !cache.success {
         return Some("previous dry run did not complete successfully".to_string());
@@ -2161,9 +1715,6 @@ fn release_dry_run_cache_rejection_reason(
             "dry run did not record required release-blocking validations: {}",
             missing_steps.join(", ")
         ));
-    }
-    if !builtins_present {
-        return Some("cached builtin artifacts are missing or BLAKE3-mismatched".to_string());
     }
     None
 }
@@ -2563,970 +2114,6 @@ fn add_ci_clippy_package_args(command: &mut Command) {
     command.args(ci_clippy_selection_args());
 }
 
-struct BuiltinAssetPaths {
-    wasm: PathBuf,
-    descriptor_json: PathBuf,
-    description: PathBuf,
-}
-
-struct BuiltinRefresh {
-    paths: Vec<PathBuf>,
-    catalog_wasm_blake3: BTreeMap<String, String>,
-}
-
-#[derive(Debug, Deserialize, Serialize)]
-#[serde(rename_all = "camelCase")]
-struct SigstoreTrustRootProvenance {
-    schema_version: u32,
-    source: String,
-    target: String,
-    sha256: String,
-    retrieved_at: String,
-    sigstore_version: String,
-    source_commit: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    github_repository: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    github_workflow_ref: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    github_run_id: Option<String>,
-}
-
-#[derive(Debug, Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct MaterializedTrustedRootDocument {
-    media_type: String,
-    certificate_authorities: Vec<MaterializedCertificateAuthority>,
-    timestamp_authorities: Vec<MaterializedCertificateAuthority>,
-    tlogs: Vec<MaterializedTrustedLog>,
-    ctlogs: Vec<MaterializedTrustedLog>,
-}
-
-#[derive(Debug, Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct MaterializedCertificateAuthority {
-    cert_chain: MaterializedCertificateChain,
-    valid_for: MaterializedTimeRange,
-}
-
-#[derive(Debug, Deserialize)]
-struct MaterializedCertificateChain {
-    certificates: Vec<MaterializedCertificate>,
-}
-
-#[derive(Debug, Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct MaterializedCertificate {
-    raw_bytes: String,
-}
-
-#[derive(Debug, Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct MaterializedTrustedLog {
-    log_id: MaterializedLogId,
-    public_key: MaterializedPublicKey,
-}
-
-#[derive(Debug, Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct MaterializedLogId {
-    key_id: String,
-}
-
-#[derive(Debug, Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct MaterializedPublicKey {
-    raw_bytes: String,
-    valid_for: MaterializedTimeRange,
-}
-
-#[derive(Debug, Deserialize)]
-struct MaterializedTimeRange {
-    start: String,
-    #[serde(default)]
-    end: Option<String>,
-}
-
-struct VerifiedDownload {
-    bytes: Vec<u8>,
-    signature_bundle: Vec<u8>,
-}
-
-struct BuiltinPluginMaterialization {
-    version: String,
-    wasm_digest: String,
-    catalog_url: String,
-    catalog_redirect_bundle_sha256: String,
-    catalog_bundle_sha256: String,
-    provenance: serde_json::Value,
-}
-
-fn builtin_asset_paths_in(dir: &Path, spec: &BuiltinPluginSpec) -> BuiltinAssetPaths {
-    BuiltinAssetPaths {
-        wasm: dir.join(format!("{}.wasm.zst", spec.artifact_stem)),
-        descriptor_json: dir.join(format!("{}.descriptor.json", spec.artifact_stem)),
-        description: dir.join(format!("{}.description.txt", spec.artifact_stem)),
-    }
-}
-
-fn builtin_asset_paths(ctx: &TaskContext, spec: &BuiltinPluginSpec) -> BuiltinAssetPaths {
-    builtin_asset_paths_in(&ctx.path(BUILTIN_ASSET_DIR), spec)
-}
-
-fn builtin_plugin_paths(ctx: &TaskContext) -> Vec<PathBuf> {
-    BUILTIN_PLUGINS
-        .iter()
-        .flat_map(|spec| {
-            let paths = builtin_asset_paths(ctx, spec);
-            [paths.wasm, paths.descriptor_json, paths.description]
-        })
-        .collect()
-}
-
-fn builtin_materialized_paths(ctx: &TaskContext) -> Vec<PathBuf> {
-    let output_dir = ctx.path(BUILTIN_ASSET_DIR);
-    let mut paths = builtin_plugin_paths(ctx);
-    let (trust_root, trust_provenance) = sigstore_trust_root_paths(ctx);
-    paths.extend([
-        trust_root,
-        trust_provenance,
-        output_dir.join("provenance.json"),
-    ]);
-    paths.extend([
-        output_dir.join("provenance/catalog-v3.redirect.bundle.json"),
-        output_dir.join("provenance/catalog-v3.bundle.sigstore"),
-    ]);
-    paths.extend(BUILTIN_PLUGINS.iter().map(|spec| {
-        output_dir.join(format!(
-            "provenance/{}.wasm.zst.sigstore",
-            spec.artifact_stem
-        ))
-    }));
-    paths
-}
-
-fn sigstore_trust_root_paths_in(dir: &Path) -> (PathBuf, PathBuf) {
-    (
-        dir.join(SIGSTORE_TRUST_ROOT_FILENAME),
-        dir.join(SIGSTORE_TRUST_ROOT_PROVENANCE_FILENAME),
-    )
-}
-
-fn sigstore_trust_root_paths(ctx: &TaskContext) -> (PathBuf, PathBuf) {
-    sigstore_trust_root_paths_in(&ctx.path(BUILTIN_ASSET_DIR))
-}
-
-fn decode_materialized_trust_base64(value: &str, label: &str) -> Result<Vec<u8>> {
-    base64::engine::general_purpose::STANDARD
-        .decode(value)
-        .with_context(|| format!("failed to decode Sigstore {label}"))
-}
-
-fn validate_materialized_time_range(range: &MaterializedTimeRange, label: &str) -> Result<()> {
-    let start = DateTime::parse_from_rfc3339(&range.start)
-        .with_context(|| format!("invalid Sigstore {label} validity start"))?;
-    if let Some(end) = range.end.as_deref() {
-        let end = DateTime::parse_from_rfc3339(end)
-            .with_context(|| format!("invalid Sigstore {label} validity end"))?;
-        if end < start {
-            bail!("Sigstore {label} validity ends before it starts");
-        }
-    }
-    Ok(())
-}
-
-fn validate_materialized_trusted_logs(logs: &[MaterializedTrustedLog], label: &str) -> Result<()> {
-    if logs.is_empty() {
-        bail!("Sigstore {label} trust root is empty");
-    }
-    let mut key_ids = BTreeSet::new();
-    for log in logs {
-        let key_id =
-            decode_materialized_trust_base64(&log.log_id.key_id, &format!("{label} log ID"))?;
-        if key_id.is_empty() {
-            bail!("Sigstore {label} log ID is empty");
-        }
-        if !key_ids.insert(key_id) {
-            bail!("Sigstore trust root contains a duplicate {label} log ID");
-        }
-        let key_der = decode_materialized_trust_base64(
-            &log.public_key.raw_bytes,
-            &format!("{label} public key"),
-        )?;
-        validate_materialized_public_key(&key_der)
-            .with_context(|| format!("failed to parse Sigstore {label} public key"))?;
-        validate_materialized_time_range(
-            &log.public_key.valid_for,
-            &format!("{label} public key"),
-        )?;
-    }
-    Ok(())
-}
-
-/// A log key must be a SubjectPublicKeyInfo of a type the verifier can use:
-/// ECDSA, RSA or Ed25519.
-fn validate_materialized_public_key(key_der: &[u8]) -> Result<()> {
-    const SUPPORTED_KEY_ALGORITHMS: [&str; 3] = [
-        "1.2.840.10045.2.1",    // id-ecPublicKey
-        "1.2.840.113549.1.1.1", // rsaEncryption
-        "1.3.101.112",          // id-Ed25519
-    ];
-    let spki = x509_cert::spki::SubjectPublicKeyInfoOwned::from_der(key_der)
-        .map_err(|error| anyhow!("not a SubjectPublicKeyInfo: {error}"))?;
-    let algorithm = spki.algorithm.oid.to_string();
-    if !SUPPORTED_KEY_ALGORITHMS.contains(&algorithm.as_str()) {
-        bail!("unsupported public key algorithm {algorithm}");
-    }
-    Ok(())
-}
-
-fn validate_materialized_certificate_authorities(
-    authorities: &[MaterializedCertificateAuthority],
-    label: &str,
-) -> Result<()> {
-    if authorities.is_empty() {
-        bail!("Sigstore {label} trust root is empty");
-    }
-    for (authority_index, authority) in authorities.iter().enumerate() {
-        validate_materialized_time_range(
-            &authority.valid_for,
-            &format!("{label} authority {authority_index}"),
-        )?;
-        let mut certificate_ders = Vec::new();
-        for (certificate_index, certificate) in authority.cert_chain.certificates.iter().enumerate()
-        {
-            let der = decode_materialized_trust_base64(
-                &certificate.raw_bytes,
-                &format!("{label} authority {authority_index} certificate {certificate_index}"),
-            )?;
-            Certificate::from_der(&der).with_context(|| {
-                format!(
-                    "failed to parse Sigstore {label} authority {authority_index} certificate {certificate_index}"
-                )
-            })?;
-            certificate_ders.push(der);
-        }
-        let anchor_der = certificate_ders.last().ok_or_else(|| {
-            anyhow!("Sigstore {label} authority {authority_index} has an empty certificate chain")
-        })?;
-        webpki::anchor_from_trusted_cert(&CertificateDer::from(anchor_der.as_slice()))
-            .with_context(|| {
-                format!("failed to parse Sigstore {label} authority {authority_index} anchor")
-            })?;
-    }
-    Ok(())
-}
-
-fn validate_runtime_sigstore_trust_root_document(raw: &[u8]) -> Result<()> {
-    let root: MaterializedTrustedRootDocument = serde_json::from_slice(raw)
-        .context("failed to parse materialized Sigstore trusted_root.json")?;
-    if !root
-        .media_type
-        .starts_with("application/vnd.dev.sigstore.trustedroot")
-    {
-        bail!(
-            "unsupported Sigstore trusted-root media type '{}'",
-            root.media_type
-        );
-    }
-    validate_materialized_trusted_logs(&root.tlogs, "Rekor")?;
-    validate_materialized_trusted_logs(&root.ctlogs, "CT")?;
-    validate_materialized_certificate_authorities(&root.certificate_authorities, "Fulcio")?;
-    validate_materialized_certificate_authorities(
-        &root.timestamp_authorities,
-        "timestamp-authority",
-    )?;
-    Ok(())
-}
-
-fn resolved_cargo_package_version(ctx: &TaskContext, package_name: &str) -> Result<String> {
-    let lock_path = ctx.path("Cargo.lock");
-    let lock: TomlValue = toml::from_str(
-        &fs::read_to_string(&lock_path)
-            .with_context(|| format!("failed to read {}", lock_path.display()))?,
-    )
-    .with_context(|| format!("failed to parse {}", lock_path.display()))?;
-    let versions = lock
-        .get("package")
-        .and_then(TomlValue::as_array)
-        .into_iter()
-        .flatten()
-        .filter(|package| package.get("name").and_then(TomlValue::as_str) == Some(package_name))
-        .filter_map(|package| package.get("version").and_then(TomlValue::as_str))
-        .map(str::to_string)
-        .collect::<BTreeSet<_>>();
-    if versions.len() != 1 {
-        bail!(
-            "expected exactly one resolved {package_name} version in {}, found {:?}",
-            lock_path.display(),
-            versions
-        );
-    }
-    Ok(versions.into_iter().next().expect("one version checked"))
-}
-
-fn write_materialized_file(path: &Path, bytes: &[u8]) -> Result<()> {
-    let parent = path
-        .parent()
-        .ok_or_else(|| anyhow!("materialized path has no parent: {}", path.display()))?;
-    fs::create_dir_all(parent)?;
-    let temporary = path.with_extension(format!(
-        "{}.tmp-{}",
-        path.extension().and_then(OsStr::to_str).unwrap_or("file"),
-        std::process::id()
-    ));
-    fs::write(&temporary, bytes)
-        .with_context(|| format!("failed to write {}", temporary.display()))?;
-    if path.exists() {
-        fs::remove_file(path).with_context(|| format!("failed to replace {}", path.display()))?;
-    }
-    fs::rename(&temporary, path)
-        .with_context(|| format!("failed to activate {}", path.display()))?;
-    Ok(())
-}
-
-// Release artifact digests are published as SHA-256 (winget manifests, Sigstore trust root).
-#[allow(clippy::disallowed_types)]
-fn materialize_sigstore_trust_root(ctx: &TaskContext, output_dir: &Path) -> Result<()> {
-    step("Materializing TUF-verified Sigstore trust root");
-    // The refreshed root also becomes the one artifact-trust verifies the
-    // built-in downloads against, so they are checked with what gets embedded.
-    let root_bytes = sigstore_runtime()?
-        .block_on(async {
-            tokio::time::timeout(
-                SIGSTORE_TRUST_ROOT_TIMEOUT,
-                artifact_trust::refresh_sigstore_trusted_root(),
-            )
-            .await
-        })
-        .map_err(|_| {
-            anyhow!(
-                "timed out after {} seconds loading the Sigstore trust root",
-                SIGSTORE_TRUST_ROOT_TIMEOUT.as_secs()
-            )
-        })?
-        .map_err(|error| anyhow!("failed to load Sigstore trust root: {error}"))?;
-    validate_runtime_sigstore_trust_root_document(&root_bytes)?;
-
-    let sha256 = Sha256::digest(&root_bytes)
-        .iter()
-        .map(|byte| format!("{byte:02x}"))
-        .collect::<String>();
-    let provenance = SigstoreTrustRootProvenance {
-        schema_version: 1,
-        source: SIGSTORE_TRUST_ROOT_SOURCE.to_string(),
-        target: SIGSTORE_TRUST_ROOT_TARGET.to_string(),
-        sha256: sha256.clone(),
-        retrieved_at: Utc::now().to_rfc3339(),
-        sigstore_version: format!(
-            "artifact-trust {}",
-            resolved_cargo_package_version(ctx, "artifact-trust")?
-        ),
-        source_commit: current_head_commit(ctx)?,
-        github_repository: std::env::var("GITHUB_REPOSITORY").ok(),
-        github_workflow_ref: std::env::var("GITHUB_WORKFLOW_REF").ok(),
-        github_run_id: std::env::var("GITHUB_RUN_ID").ok(),
-    };
-    let provenance_bytes = canonical_pretty_json(&provenance)?.into_bytes();
-    let parsed: SigstoreTrustRootProvenance = serde_json::from_slice(&provenance_bytes)
-        .context("failed to validate Sigstore trust-root provenance")?;
-    if parsed.sha256 != sha256 {
-        bail!("Sigstore trust-root provenance digest mismatch");
-    }
-
-    let (root_path, provenance_path) = sigstore_trust_root_paths_in(output_dir);
-    write_materialized_file(&root_path, &root_bytes)?;
-    if let Err(error) = write_materialized_file(&provenance_path, &provenance_bytes) {
-        let _ = fs::remove_file(&root_path);
-        return Err(error);
-    }
-    ok(format!("Materialized Sigstore trust root sha256:{sha256}"));
-    Ok(())
-}
-
-fn fetch_url_bytes(url: &str) -> Result<Vec<u8>> {
-    let response = reqwest::blocking::get(url)
-        .with_context(|| format!("failed to fetch {url}"))?
-        .error_for_status()
-        .with_context(|| format!("request returned error status for {url}"))?;
-    Ok(response
-        .bytes()
-        .with_context(|| format!("failed to read response body for {url}"))?
-        .to_vec())
-}
-
-fn decode_possibly_zstd_bytes(url: &str, bytes: Vec<u8>) -> Result<Vec<u8>> {
-    if url.ends_with(".zst") {
-        return zstd::decode_all(bytes.as_slice())
-            .with_context(|| format!("failed to decompress {url}"));
-    }
-    Ok(bytes)
-}
-
-fn verify_signed_blob(
-    raw: &[u8],
-    bundle_raw: &[u8],
-    required_signer: &RequiredSigner,
-) -> Result<()> {
-    sigstore_runtime()?
-        .block_on(artifact_trust::verify_signed_blob(
-            raw.to_vec(),
-            bundle_raw.to_vec(),
-            artifact_trust::RequiredSigner {
-                github_repository: required_signer.github_repository.clone(),
-                github_workflow: required_signer.github_workflow.clone(),
-                github_ref: None,
-            },
-        ))
-        .map_err(|error| anyhow!("Sigstore blob verification failed: {error}"))
-}
-
-/// artifact-trust verifies and refreshes on Tokio, and reaches the network
-/// through a rustls client that expects the process to have picked its crypto
-/// provider.
-fn sigstore_runtime() -> Result<tokio::runtime::Runtime> {
-    let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
-    tokio::runtime::Builder::new_current_thread()
-        .enable_all()
-        .build()
-        .context("failed to build Sigstore verification runtime")
-}
-
-fn fetch_verified_bytes(
-    _ctx: &TaskContext,
-    required_signer: &RequiredSigner,
-    url: &str,
-    bundle_url: &str,
-) -> Result<VerifiedDownload> {
-    let blob_bytes = fetch_url_bytes(url)?;
-    let bundle_bytes = fetch_url_bytes(bundle_url)?;
-    let decoded_bundle = decode_possibly_zstd_bytes(bundle_url, bundle_bytes.clone())?;
-    verify_signed_blob(&blob_bytes, &decoded_bundle, required_signer)?;
-    Ok(VerifiedDownload {
-        bytes: blob_bytes,
-        signature_bundle: bundle_bytes,
-    })
-}
-
-fn blake3_hex(bytes: &[u8]) -> String {
-    format!("blake3:{}", blake3::hash(bytes).to_hex())
-}
-
-fn require_blake3_bytes(label: &str, expected: &str, bytes: &[u8]) -> Result<()> {
-    let actual = blake3_hex(bytes);
-    if !actual.eq_ignore_ascii_case(expected) {
-        bail!("{label} digest mismatch: expected {expected}, got {actual}");
-    }
-    Ok(())
-}
-
-fn required_blake3_digest<'a>(label: &str, digests: &'a [String]) -> Result<&'a str> {
-    digests
-        .iter()
-        .find(|digest| digest.starts_with("blake3:"))
-        .map(String::as_str)
-        .ok_or_else(|| anyhow!("{label} is missing a blake3 digest"))
-}
-
-fn official_plugin_v3_signer() -> RequiredSigner {
-    RequiredSigner {
-        github_repository: OFFICIAL_PLUGIN_REPO.to_string(),
-        github_workflow: Some(OFFICIAL_PLUGIN_V3_RELEASE_WORKFLOW.to_string()),
-    }
-}
-
-fn require_official_plugin_v3_signer(plugin_id: &str, signer: &RequiredSigner) -> Result<()> {
-    if signer.github_repository != OFFICIAL_PLUGIN_REPO
-        || signer.github_workflow.as_deref() != Some(OFFICIAL_PLUGIN_V3_RELEASE_WORKFLOW)
-    {
-        bail!(
-            "{plugin_id}: catalog-v3 entry requires unexpected signer {} workflow {:?}",
-            signer.github_repository,
-            signer.github_workflow
-        );
-    }
-    Ok(())
-}
-
-fn latest_catalog_v3_release<'a>(
-    plugin_id: &str,
-    releases: &'a [CatalogV3Release],
-) -> Result<&'a CatalogV3Release> {
-    releases
-        .iter()
-        .max_by_key(|release| Version::parse(release.version.trim_start_matches('v')).ok())
-        .ok_or_else(|| anyhow!("{plugin_id}: catalog-v3 entry has no releases"))
-}
-
-fn catalog_release_sdk_matches_host(plugin_id: &str, release: &CatalogV3Release) -> Result<bool> {
-    let Some(constraint) = release
-        .sdk_constraint
-        .as_deref()
-        .map(str::trim)
-        .filter(|constraint| !constraint.is_empty())
-    else {
-        return Ok(false);
-    };
-    let req = VersionReq::parse(constraint).with_context(|| {
-        format!(
-            "{plugin_id} {} has invalid sdk_constraint {constraint}",
-            release.version
-        )
-    })?;
-    let host_sdk = Version::parse(scryer_plugin_sdk::SDK_VERSION)?;
-    Ok(req.matches(&host_sdk))
-}
-
-fn catalog_release_supports_scryer_version(
-    plugin_id: &str,
-    release: &CatalogV3Release,
-    scryer_version: &Version,
-) -> Result<bool> {
-    let Some(min_scryer_version) = release
-        .min_scryer_version
-        .as_deref()
-        .map(str::trim)
-        .filter(|version| !version.is_empty())
-    else {
-        return Ok(false);
-    };
-    let min_scryer_version = Version::parse(min_scryer_version).with_context(|| {
-        format!(
-            "{plugin_id} {} has invalid min_scryer_version {}",
-            release.version, min_scryer_version
-        )
-    })?;
-    let max_scryer_version = release
-        .max_scryer_version
-        .as_deref()
-        .map(str::trim)
-        .filter(|version| !version.is_empty())
-        .map(Version::parse)
-        .transpose()
-        .with_context(|| {
-            format!(
-                "{plugin_id} {} has invalid max_scryer_version",
-                release.version
-            )
-        })?;
-    Ok(scryer_version >= &min_scryer_version
-        && max_scryer_version
-            .as_ref()
-            .is_none_or(|max| scryer_version <= max))
-}
-
-fn catalog_release_is_builtin_compatible(
-    plugin_id: &str,
-    release: &CatalogV3Release,
-    scryer_version: &Version,
-) -> Result<bool> {
-    Ok(catalog_release_sdk_matches_host(plugin_id, release)?
-        && catalog_release_supports_scryer_version(plugin_id, release, scryer_version)?)
-}
-
-fn latest_compatible_catalog_v3_release<'a>(
-    plugin_id: &str,
-    releases: &'a [CatalogV3Release],
-    scryer_version: &Version,
-) -> Result<Option<&'a CatalogV3Release>> {
-    let mut compatible = Vec::new();
-    for release in releases {
-        if catalog_release_is_builtin_compatible(plugin_id, release, scryer_version)? {
-            compatible.push(release);
-        }
-    }
-    compatible.sort_by_key(|release| Version::parse(release.version.trim_start_matches('v')).ok());
-    Ok(compatible.pop())
-}
-
-fn baseline_catalog_v3_zstd_artifact<'a>(
-    plugin_id: &str,
-    release: &'a CatalogV3Release,
-) -> Result<&'a CatalogV3PluginArtifact> {
-    ["wasm32-wasip2", "wasm32-wasip1"]
-        .into_iter()
-        .find_map(|runtime| {
-            release.artifacts.iter().find(|artifact| {
-                artifact.runtime == runtime
-                    && artifact.required_features.is_empty()
-                    && artifact.url.ends_with(".wasm.zst")
-            })
-        })
-        .ok_or_else(|| {
-            anyhow!(
-                "{plugin_id} {} has no baseline WASI .wasm.zst artifact",
-                release.version
-            )
-        })
-}
-
-fn require_builtin_descriptor_sdk_contract(
-    plugin_id: &str,
-    sdk_version: &str,
-    sdk_constraint: &str,
-) -> Result<()> {
-    scryer_plugin_sdk::validate_sdk_contract(
-        plugin_id,
-        sdk_version,
-        sdk_constraint,
-        scryer_plugin_sdk::SDK_VERSION,
-    )
-    .map_err(|error| anyhow!(error))
-}
-
-fn release_builtin_descriptor_loader(ctx: &TaskContext) -> Result<WasmPluginDescriptorLoader> {
-    let cache_dir = ctx.path("tmp/xtask-release-wasmtime");
-    scryer_plugins::initialize_wasm_runtime_at(&cache_dir).map_err(|error| {
-        anyhow!(
-            "failed to initialize release WASM plugin cache at {}: {error}",
-            cache_dir.display()
-        )
-    })?;
-    Ok(WasmPluginDescriptorLoader)
-}
-
-fn sync_builtin_plugin(
-    ctx: &TaskContext,
-    output_dir: &Path,
-    spec: &BuiltinPluginSpec,
-    scryer_version: &Version,
-    requested_version: Option<&str>,
-) -> Result<BuiltinPluginMaterialization> {
-    let catalog_signer = official_plugin_v3_signer();
-    let redirect_download = fetch_verified_bytes(
-        ctx,
-        &catalog_signer,
-        OFFICIAL_PLUGIN_CATALOG_V3_REDIRECT_URL,
-        OFFICIAL_PLUGIN_CATALOG_V3_REDIRECT_BUNDLE_URL,
-    )?;
-    let redirect: CatalogV3Redirect = serde_json::from_slice(&redirect_download.bytes)
-        .context("failed to parse official plugin catalog-v3 redirect")?;
-    let catalog_artifact = redirect
-        .artifacts
-        .last()
-        .ok_or_else(|| anyhow!("official plugin catalog-v3 redirect has no artifacts"))?;
-    let catalog_download = fetch_verified_bytes(
-        ctx,
-        &catalog_signer,
-        &catalog_artifact.url,
-        &catalog_artifact.signature_url,
-    )?;
-    let catalog_bytes = decode_possibly_zstd_bytes(&catalog_artifact.url, catalog_download.bytes)?;
-    let catalog: CatalogV3 = serde_json::from_slice(&catalog_bytes)
-        .context("failed to parse official plugin catalog-v3")?;
-    let entry = catalog
-        .plugins
-        .iter()
-        .find(|entry| entry.id == spec.plugin_id)
-        .ok_or_else(|| {
-            anyhow!(
-                "builtin plugin '{}' missing from official catalog",
-                spec.plugin_id
-            )
-        })?;
-    require_official_plugin_v3_signer(spec.plugin_id, &entry.required_signer)?;
-    latest_catalog_v3_release(spec.plugin_id, &entry.releases)?;
-    let release = if let Some(requested_version) = requested_version {
-        let release = entry
-            .releases
-            .iter()
-            .find(|release| {
-                release.version.trim_start_matches('v') == requested_version.trim_start_matches('v')
-            })
-            .ok_or_else(|| {
-                anyhow!(
-                    "catalog-v3 no longer contains pinned builtin {} version {}",
-                    spec.plugin_id,
-                    requested_version
-                )
-            })?;
-        if !catalog_release_is_builtin_compatible(spec.plugin_id, release, scryer_version)? {
-            bail!(
-                "pinned builtin {} {} is incompatible with Scryer {} and SDK {}",
-                spec.plugin_id,
-                requested_version,
-                scryer_version,
-                scryer_plugin_sdk::SDK_VERSION
-            );
-        }
-        release
-    } else {
-        latest_compatible_catalog_v3_release(spec.plugin_id, &entry.releases, scryer_version)?
-            .ok_or_else(|| {
-                anyhow!(
-                    "no catalog-v3 release for builtin {} is compatible with Scryer {} and SDK {}",
-                    spec.plugin_id,
-                    scryer_version,
-                    scryer_plugin_sdk::SDK_VERSION
-                )
-            })?
-    };
-    let artifact = baseline_catalog_v3_zstd_artifact(spec.plugin_id, release)?;
-    let artifact_download = fetch_verified_bytes(
-        ctx,
-        &entry.required_signer,
-        &artifact.url,
-        &artifact.signature_url,
-    )?;
-    require_blake3_bytes(
-        "compressed builtin artifact",
-        required_blake3_digest("compressed builtin artifact", &artifact.digests)?,
-        &artifact_download.bytes,
-    )?;
-    let wasm_bytes = zstd::decode_all(artifact_download.bytes.as_slice()).with_context(|| {
-        format!(
-            "failed to decompress builtin artifact for {}",
-            spec.plugin_id
-        )
-    })?;
-    let wasm_digest = required_blake3_digest("builtin wasm", &artifact.wasm_digests)?;
-    require_blake3_bytes("builtin wasm", wasm_digest, &wasm_bytes)?;
-    let descriptor = release_builtin_descriptor_loader(ctx)?
-        .load_descriptor_from_wasm_bytes(&wasm_bytes)
-        .map_err(|error| anyhow!("failed to describe builtin {}: {error}", spec.plugin_id))?;
-    if descriptor.id != spec.plugin_id {
-        bail!(
-            "descriptor id mismatch for {}: got {}",
-            spec.plugin_id,
-            descriptor.id
-        );
-    }
-    if descriptor.version != release.version {
-        bail!(
-            "descriptor version mismatch for {}: got {}, expected {}",
-            spec.plugin_id,
-            descriptor.version,
-            release.version
-        );
-    }
-    require_builtin_descriptor_sdk_contract(
-        spec.plugin_id,
-        &descriptor.sdk_version,
-        &descriptor.sdk_constraint,
-    )?;
-    // The descriptor is written as the guest reports it. The host compares the
-    // initialized component against this JSON on every boot, so restamping the
-    // SDK fields made the two disagree once the host SDK passed the plugin's.
-
-    let paths = builtin_asset_paths_in(output_dir, spec);
-    for path in [&paths.wasm, &paths.descriptor_json, &paths.description] {
-        if let Some(parent) = path.parent() {
-            fs::create_dir_all(parent)?;
-        }
-    }
-    fs::write(&paths.wasm, &artifact_download.bytes)
-        .with_context(|| format!("failed to write {}", paths.wasm.display()))?;
-    let descriptor_json = canonical_pretty_json(&descriptor)?;
-    fs::write(&paths.descriptor_json, descriptor_json.as_bytes())
-        .with_context(|| format!("failed to write {}", paths.descriptor_json.display()))?;
-    fs::write(
-        &paths.description,
-        format!("{}\n", entry.description.trim()),
-    )
-    .with_context(|| format!("failed to write {}", paths.description.display()))?;
-
-    ok(format!(
-        "synced builtin {} {} from official catalog-v3",
-        spec.plugin_id, release.version
-    ));
-    let provenance_dir = output_dir.join("provenance");
-    fs::create_dir_all(&provenance_dir)?;
-    write_materialized_file(
-        &provenance_dir.join("catalog-v3.redirect.bundle.json"),
-        &redirect_download.signature_bundle,
-    )?;
-    write_materialized_file(
-        &provenance_dir.join("catalog-v3.bundle.sigstore"),
-        &catalog_download.signature_bundle,
-    )?;
-    write_materialized_file(
-        &provenance_dir.join(format!("{}.wasm.zst.sigstore", spec.artifact_stem)),
-        &artifact_download.signature_bundle,
-    )?;
-
-    Ok(BuiltinPluginMaterialization {
-        version: release.version.clone(),
-        wasm_digest: wasm_digest.to_string(),
-        catalog_url: catalog_artifact.url.clone(),
-        catalog_redirect_bundle_sha256: sha256_hex(&redirect_download.signature_bundle),
-        catalog_bundle_sha256: sha256_hex(&catalog_download.signature_bundle),
-        provenance: serde_json::json!({
-            "version": release.version,
-            "artifact_url": artifact.url,
-            "signature_url": artifact.signature_url,
-            "compressed_blake3": required_blake3_digest(
-                "compressed builtin artifact",
-                &artifact.digests,
-            )?.trim_start_matches("blake3:"),
-            "wasm_blake3": wasm_digest.trim_start_matches("blake3:"),
-            "descriptor_sha256": sha256_hex(descriptor_json.as_bytes()),
-            "signature_bundle_sha256": sha256_hex(&artifact_download.signature_bundle),
-        }),
-    })
-}
-
-fn publish_materialized_builtin_dir(staging_dir: &Path, output_dir: &Path) -> Result<()> {
-    let parent = output_dir
-        .parent()
-        .ok_or_else(|| anyhow!("builtins output has no parent: {}", output_dir.display()))?;
-    fs::create_dir_all(parent)?;
-    let previous_dir = staging_dir
-        .parent()
-        .ok_or_else(|| anyhow!("builtins staging path has no parent"))?
-        .join("previous");
-    let had_previous = output_dir.exists();
-    if had_previous {
-        fs::rename(output_dir, &previous_dir).with_context(|| {
-            format!(
-                "failed to stage previous builtins directory {}",
-                output_dir.display()
-            )
-        })?;
-    }
-    if let Err(activate_error) = fs::rename(staging_dir, output_dir) {
-        if had_previous && let Err(restore_error) = fs::rename(&previous_dir, output_dir) {
-            bail!(
-                "failed to activate materialized builtins ({activate_error}) and failed to restore the previous directory ({restore_error})"
-            );
-        }
-        return Err(activate_error).with_context(|| {
-            format!(
-                "failed to activate materialized builtins at {}",
-                output_dir.display()
-            )
-        });
-    }
-    Ok(())
-}
-
-fn refresh_builtin_plugins(
-    ctx: &TaskContext,
-    scryer_version: &Version,
-    pinned_versions: Option<&BuiltinVersionManifest>,
-    update_manifest: bool,
-) -> Result<BuiltinRefresh> {
-    step(if pinned_versions.is_some() {
-        "Materializing pinned embedded plugin builtins from the official catalog"
-    } else {
-        "Syncing embedded plugin builtins from the official catalog"
-    });
-    let output_dir = ctx.path(BUILTIN_ASSET_DIR);
-    let output_parent = output_dir
-        .parent()
-        .ok_or_else(|| anyhow!("builtins output has no parent: {}", output_dir.display()))?;
-    fs::create_dir_all(output_parent)?;
-    let staging = tempfile::Builder::new()
-        .prefix(".builtins-materializing-")
-        .tempdir_in(output_parent)
-        .context("failed to create builtins materialization directory")?;
-    let staging_dir = staging.path().join("builtins");
-    fs::create_dir_all(&staging_dir)?;
-    materialize_sigstore_trust_root(ctx, &staging_dir)?;
-    let mut catalog_wasm_blake3 = BTreeMap::new();
-    let mut selected_versions = BTreeMap::new();
-    let mut plugin_provenance = serde_json::Map::new();
-    let mut catalog_provenance: Option<(String, String, String)> = None;
-    for spec in BUILTIN_PLUGINS {
-        let pin = pinned_versions
-            .map(|manifest| {
-                manifest.plugins.get(spec.plugin_id).ok_or_else(|| {
-                    anyhow!(
-                        "built-in manifest is missing version for {}",
-                        spec.plugin_id
-                    )
-                })
-            })
-            .transpose()?;
-        let materialized = sync_builtin_plugin(
-            ctx,
-            &staging_dir,
-            spec,
-            scryer_version,
-            pin.map(|pin| pin.version.as_str()),
-        )
-        .with_context(|| format!("failed to sync builtin {}", spec.plugin_id))?;
-        let version = materialized.version;
-        let wasm_digest = materialized.wasm_digest;
-        let candidate_catalog = (
-            materialized.catalog_url,
-            materialized.catalog_redirect_bundle_sha256,
-            materialized.catalog_bundle_sha256,
-        );
-        if let Some(catalog) = catalog_provenance.as_ref()
-            && catalog != &candidate_catalog
-        {
-            bail!("built-in plugins were resolved from inconsistent catalog material");
-        }
-        catalog_provenance = Some(candidate_catalog);
-        plugin_provenance.insert(spec.plugin_id.to_string(), materialized.provenance);
-        // The version pin names a release; the digest pin names its bytes. A
-        // catalog that re-points the pinned version at different content is a
-        // hard failure, never a silent re-materialization — the only way past
-        // it is a reviewed manifest bump via `cargo xtask builtins sync`.
-        if let Some(pin) = pin
-            && !builtin_wasm_digest_matches(&pin.wasm_blake3, &wasm_digest)
-        {
-            bail!(
-                "builtin {} {} WASM digest does not match the pinned wasm_blake3 in \
-                 builtin-versions.json (pinned {}, catalog {}); if this change is intended, \
-                 refresh the pin with `cargo xtask builtins sync`",
-                spec.plugin_id,
-                version,
-                pin.wasm_blake3,
-                wasm_digest
-            );
-        }
-        selected_versions.insert(
-            spec.plugin_id.to_string(),
-            BuiltinVersionPin {
-                version,
-                wasm_blake3: wasm_digest
-                    .trim_start_matches("blake3:")
-                    .to_ascii_lowercase(),
-            },
-        );
-        catalog_wasm_blake3.insert(spec.plugin_id.to_string(), wasm_digest);
-    }
-    let (catalog_url, catalog_redirect_sha256, catalog_sha256) =
-        catalog_provenance.ok_or_else(|| anyhow!("no built-in plugins were materialized"))?;
-    let provenance = serde_json::json!({
-        "schemaVersion": 1,
-        "host": {
-            "scryer_version": scryer_version.to_string(),
-            "sdk_version": scryer_plugin_sdk::SDK_VERSION,
-            "sdk_constraint": scryer_plugin_sdk::current_sdk_constraint(),
-        },
-        "catalog_redirect_url": OFFICIAL_PLUGIN_CATALOG_V3_REDIRECT_URL,
-        "catalog_url": catalog_url,
-        "verified_bundles": {
-            "catalog_redirect_sha256": catalog_redirect_sha256,
-            "catalog_sha256": catalog_sha256,
-        },
-        "signer": {
-            "repository": OFFICIAL_PLUGIN_REPO,
-            "workflow": OFFICIAL_PLUGIN_V3_RELEASE_WORKFLOW,
-        },
-        "plugins": plugin_provenance,
-    });
-    write_materialized_file(
-        &staging_dir.join("provenance.json"),
-        canonical_pretty_json(&provenance)?.as_bytes(),
-    )?;
-    publish_materialized_builtin_dir(&staging_dir, &output_dir)?;
-    if update_manifest {
-        write_builtin_version_manifest(ctx, selected_versions)?;
-    }
-    ok(if update_manifest {
-        "Embedded plugin builtins refreshed and manifest updated"
-    } else {
-        "Pinned embedded plugin builtins materialized"
-    });
-    Ok(BuiltinRefresh {
-        paths: builtin_materialized_paths(ctx),
-        catalog_wasm_blake3,
-    })
-}
-
 fn run_clippy_ci(ctx: &TaskContext) -> Result<()> {
     run_clippy_host(ctx)?;
     run_clippy_windows(ctx)
@@ -3618,7 +2205,6 @@ fn run_release(ctx: &TaskContext, args: ReleaseArgs) -> Result<()> {
     let release_args = release_args_signature(explicit.as_ref(), bump, args.allow_breaking_api);
     let next_version = explicit.unwrap_or_else(|| next_version(&current_version, bump));
     let tag_name = format!("scryer-v{next_version}");
-    let catalog_url = OFFICIAL_PLUGIN_CATALOG_V3_REDIRECT_URL.to_string();
 
     println!(
         "   Latest tag : {}",
@@ -3669,16 +2255,6 @@ fn run_release(ctx: &TaskContext, args: ReleaseArgs) -> Result<()> {
     run_scryer_release_container_contract_validation(ctx, "[release] ")?;
     ok("Pre-flight OK");
 
-    let builtin_plugin_paths = builtin_plugin_paths(ctx);
-    let initial_cache_dir = release_dry_run_cache_dir(
-        ctx,
-        &git_commit,
-        &release_args,
-        latest_tag.as_deref(),
-        &next_version,
-        &tag_name,
-    );
-    let initial_cache_dir_relative = relative_to_repo_root(ctx, &initial_cache_dir)?;
     let expected_release_notes_path = release_notes_path_relative(&tag_name);
     let expected_release_notes_file = ctx.path(&expected_release_notes_path);
     let expected_release_notes_sha256 = if args.dry_run {
@@ -3704,12 +2280,9 @@ fn run_release(ctx: &TaskContext, args: ReleaseArgs) -> Result<()> {
                 latest_tag_seen: latest_tag.clone(),
                 next_version: next_version.to_string(),
                 tag_name: tag_name.clone(),
-                catalog_url: catalog_url.clone(),
                 validated_steps: Vec::new(),
-                cached_builtins_dir: Some(initial_cache_dir_relative.clone()),
                 release_notes_path: None,
                 release_notes_sha256: None,
-                catalog_builtin_wasm_blake3: BTreeMap::new(),
                 failure_message: Some("dry run did not complete".to_string()),
             },
         )?;
@@ -3723,17 +2296,6 @@ fn run_release(ctx: &TaskContext, args: ReleaseArgs) -> Result<()> {
                 let next_version_text = next_version.to_string();
                 let expected_release_notes_sha256 =
                     expected_release_notes_sha256.as_deref().unwrap_or_default();
-                let cached_builtins_dir = cache
-                    .cached_builtins_dir
-                    .as_deref()
-                    .map(|dir| ctx.path(dir));
-                let builtins_present = cached_builtins_dir.as_ref().is_some_and(|dir| {
-                    builtin_cache_matches_catalog_wasm_blake3(
-                        ctx,
-                        dir,
-                        &cache.catalog_builtin_wasm_blake3,
-                    ) && validate_cached_sigstore_trust_root(dir).is_ok()
-                });
                 let tooling_only_changes = cache.git_commit != git_commit
                     && release_dry_run_product_inputs_match(ctx, &cache.git_commit, &git_commit)?;
                 let expected = ReleaseDryRunExpectations {
@@ -3750,9 +2312,7 @@ fn run_release(ctx: &TaskContext, args: ReleaseArgs) -> Result<()> {
                     release_notes_path: &expected_release_notes_path,
                     release_notes_sha256: expected_release_notes_sha256,
                 };
-                if let Some(reason) =
-                    release_dry_run_cache_rejection_reason(&cache, &expected, builtins_present)
-                {
+                if let Some(reason) = release_dry_run_cache_rejection_reason(&cache, &expected) {
                     println!("   {YELLOW}Skipping dry-run cache reuse: {reason}{RESET}");
                 } else {
                     require_scryer_release_versions(ctx, &next_version)?;
@@ -3771,16 +2331,7 @@ fn run_release(ctx: &TaskContext, args: ReleaseArgs) -> Result<()> {
                         run_scryer_release_hygiene_validation(ctx, "[hygiene] ")?;
                         ok("Application inputs unchanged since dry run");
                     }
-                    let cached_builtins_dir = cached_builtins_dir.ok_or_else(|| {
-                        anyhow!("dry-run cache did not record builtin artifact directory")
-                    })?;
-                    step("Restoring bundled plugins from dry-run cache");
-                    restore_builtin_artifacts_from_cache(
-                        ctx,
-                        &cached_builtins_dir,
-                        &cache.catalog_builtin_wasm_blake3,
-                    )?;
-                    ok("Reused dry-run cache; skipping builtin rebuild and validations");
+                    ok("Reused dry-run cache; skipping validations");
                     reused_dry_run_cache = true;
                 }
             }
@@ -3798,9 +2349,6 @@ fn run_release(ctx: &TaskContext, args: ReleaseArgs) -> Result<()> {
     }
 
     if !reused_dry_run_cache {
-        let builtin_manifest = load_builtin_version_manifest(ctx)?;
-        let refreshed_builtins =
-            refresh_builtin_plugins(ctx, &next_version, Some(&builtin_manifest), false)?;
         let validation_result = match validation_scope {
             ReleaseValidationScope::Full => {
                 run_scryer_validation(
@@ -3811,14 +2359,13 @@ fn run_release(ctx: &TaskContext, args: ReleaseArgs) -> Result<()> {
                     args.allow_breaking_api,
                 )?;
                 ok("Full release validation passed");
-                Ok::<(BuiltinRefresh, Vec<String>), anyhow::Error>((
-                    refreshed_builtins,
+                Ok::<Vec<String>, anyhow::Error>(
                     validation_scope
                         .required_steps()
                         .iter()
                         .map(|step| (*step).to_string())
                         .collect(),
-                ))
+                )
             }
             ReleaseValidationScope::WebOnly => {
                 step("Running web-only release validation");
@@ -3830,14 +2377,11 @@ fn run_release(ctx: &TaskContext, args: ReleaseArgs) -> Result<()> {
                     args.allow_breaking_api,
                 )?;
                 ok("Web-only release validation passed");
-                Ok((
-                    refreshed_builtins,
-                    validation_scope
-                        .required_steps()
-                        .iter()
-                        .map(|step| (*step).to_string())
-                        .collect(),
-                ))
+                Ok(validation_scope
+                    .required_steps()
+                    .iter()
+                    .map(|step| (*step).to_string())
+                    .collect())
             }
             ReleaseValidationScope::MetaOnly => {
                 step("Skipping application validation for CI/docs-only release");
@@ -3849,18 +2393,15 @@ fn run_release(ctx: &TaskContext, args: ReleaseArgs) -> Result<()> {
                     args.allow_breaking_api,
                 )?;
                 ok("CI/docs-only release validation passed");
-                Ok((
-                    refreshed_builtins,
-                    validation_scope
-                        .required_steps()
-                        .iter()
-                        .map(|step| (*step).to_string())
-                        .collect(),
-                ))
+                Ok(validation_scope
+                    .required_steps()
+                    .iter()
+                    .map(|step| (*step).to_string())
+                    .collect())
             }
         };
 
-        let (refreshed_builtins, validated_steps) = validation_result?;
+        let validated_steps = validation_result?;
         step("Validating release notes");
         let release_notes_path = require_release_notes(
             ctx,
@@ -3898,16 +2439,6 @@ fn run_release(ctx: &TaskContext, args: ReleaseArgs) -> Result<()> {
         };
 
         if args.dry_run {
-            let final_cache_dir = release_dry_run_cache_dir(
-                ctx,
-                &final_git_commit,
-                &release_args,
-                latest_tag.as_deref(),
-                &next_version,
-                &tag_name,
-            );
-            let final_cache_dir_relative = relative_to_repo_root(ctx, &final_cache_dir)?;
-            cache_builtin_artifacts(&final_cache_dir, &refreshed_builtins.paths)?;
             write_release_dry_run_cache(
                 ctx,
                 &ReleaseDryRunCache {
@@ -3920,12 +2451,9 @@ fn run_release(ctx: &TaskContext, args: ReleaseArgs) -> Result<()> {
                     latest_tag_seen: latest_tag.clone(),
                     next_version: next_version.to_string(),
                     tag_name: tag_name.clone(),
-                    catalog_url: catalog_url.clone(),
                     validated_steps,
-                    cached_builtins_dir: Some(final_cache_dir_relative),
                     release_notes_path: Some(release_notes_path_relative),
                     release_notes_sha256: Some(release_notes_sha256),
-                    catalog_builtin_wasm_blake3: refreshed_builtins.catalog_wasm_blake3,
                     failure_message: None,
                 },
             )?;
@@ -3984,11 +2512,6 @@ fn run_release(ctx: &TaskContext, args: ReleaseArgs) -> Result<()> {
         changed.push(npm_lock.clone());
     }
     maybe_add_changed_graphql_schema_artifact(ctx, &mut changed)?;
-    for path in &builtin_plugin_paths {
-        if changed_file(ctx, path)? {
-            changed.push(path.clone());
-        }
-    }
     if !changed.is_empty() {
         let mut add = ctx.release_command_in("git", &ctx.repo_root);
         add.arg("add");
@@ -5450,212 +3973,6 @@ merge :2
         ));
     }
 
-    fn catalog_v3_plugin_artifact(
-        url: &str,
-        runtime: &str,
-        required_features: Vec<&str>,
-    ) -> CatalogV3PluginArtifact {
-        CatalogV3PluginArtifact {
-            runtime: runtime.to_string(),
-            required_features: required_features.into_iter().map(str::to_string).collect(),
-            url: url.to_string(),
-            signature_url: format!("{url}.bundle.zst"),
-            digests: vec!["blake3:compressed".to_string()],
-            wasm_digests: vec!["sha256:ignored".to_string(), "blake3:wasm".to_string()],
-        }
-    }
-
-    #[test]
-    fn catalog_v3_signer_uses_release_plugin_v3_workflow() {
-        let signer = official_plugin_v3_signer();
-
-        assert_eq!(signer.github_repository, OFFICIAL_PLUGIN_REPO);
-        assert_eq!(
-            signer.github_workflow.as_deref(),
-            Some(OFFICIAL_PLUGIN_V3_RELEASE_WORKFLOW)
-        );
-    }
-
-    #[test]
-    fn baseline_catalog_v3_zstd_artifact_selects_unfeatured_wasip1_zstd() {
-        let release = CatalogV3Release {
-            version: "0.2.15".to_string(),
-            min_scryer_version: Some("0.16.0".to_string()),
-            max_scryer_version: None,
-            sdk_constraint: Some(">=3.0.0, <4.0.0".to_string()),
-            artifacts: vec![
-                catalog_v3_plugin_artifact(
-                    "https://cdn.example/newznab.wasm.br",
-                    "wasm32-wasip1",
-                    vec![],
-                ),
-                catalog_v3_plugin_artifact(
-                    "https://cdn.example/newznab-simd.wasm.zst",
-                    "wasm32-wasip1",
-                    vec!["simd128"],
-                ),
-                catalog_v3_plugin_artifact(
-                    "https://cdn.example/newznab.wasm.zst",
-                    "wasm32-wasip1",
-                    vec![],
-                ),
-            ],
-        };
-
-        let artifact = baseline_catalog_v3_zstd_artifact("newznab", &release).unwrap();
-
-        assert_eq!(artifact.url, "https://cdn.example/newznab.wasm.zst");
-    }
-
-    #[test]
-    fn baseline_catalog_v3_zstd_artifact_prefers_wasip2() {
-        let release = CatalogV3Release {
-            version: "2.0.4".to_string(),
-            min_scryer_version: Some("0.18.22".to_string()),
-            max_scryer_version: None,
-            sdk_constraint: Some(">=3.9.0, <4.0.0".to_string()),
-            artifacts: vec![
-                catalog_v3_plugin_artifact(
-                    "https://cdn.example/newznab-legacy.wasm.zst",
-                    "wasm32-wasip1",
-                    vec![],
-                ),
-                catalog_v3_plugin_artifact(
-                    "https://cdn.example/newznab-component.wasm.zst",
-                    "wasm32-wasip2",
-                    vec![],
-                ),
-            ],
-        };
-
-        let artifact = baseline_catalog_v3_zstd_artifact("newznab", &release).unwrap();
-
-        assert_eq!(
-            artifact.url,
-            "https://cdn.example/newznab-component.wasm.zst"
-        );
-    }
-
-    #[test]
-    fn required_blake3_digest_ignores_other_digest_algorithms() {
-        let digests = vec!["sha256:ignored".to_string(), "blake3:expected".to_string()];
-
-        assert_eq!(
-            required_blake3_digest("test artifact", &digests).unwrap(),
-            "blake3:expected"
-        );
-        assert!(required_blake3_digest("test artifact", &[]).is_err());
-    }
-
-    #[test]
-    fn builtin_descriptor_sdk_contract_must_support_host_sdk() {
-        assert!(
-            require_builtin_descriptor_sdk_contract(
-                "newznab",
-                scryer_plugin_sdk::SDK_VERSION,
-                &scryer_plugin_sdk::current_sdk_constraint(),
-            )
-            .is_ok()
-        );
-
-        let current_sdk = Version::parse(scryer_plugin_sdk::SDK_VERSION).unwrap();
-        let mismatched_sdk = Version::new(current_sdk.major, current_sdk.minor + 1, 0).to_string();
-        let error = require_builtin_descriptor_sdk_contract("newznab", &mismatched_sdk, "")
-            .expect_err("newer catalog SDK must be rejected");
-        assert!(error.to_string().contains("host sdk_version"), "{error:#}");
-    }
-
-    #[test]
-    fn builtin_version_manifest_requires_exact_builtin_set() {
-        let pin = |digest: char| BuiltinVersionPin {
-            version: "2.0.1".to_string(),
-            wasm_blake3: std::iter::repeat_n(digest, 64).collect(),
-        };
-        let valid = BuiltinVersionManifest {
-            schema_version: 2,
-            plugins: BTreeMap::from([
-                ("newznab".to_string(), pin('a')),
-                ("torznab".to_string(), pin('b')),
-            ]),
-        };
-        assert!(validate_builtin_version_manifest(&valid).is_ok());
-
-        let incomplete = BuiltinVersionManifest {
-            schema_version: 2,
-            plugins: BTreeMap::from([("newznab".to_string(), pin('a'))]),
-        };
-        assert!(validate_builtin_version_manifest(&incomplete).is_err());
-
-        let mut bad_digest = valid.clone();
-        bad_digest
-            .plugins
-            .get_mut("newznab")
-            .expect("newznab pin")
-            .wasm_blake3 = "not-hex".to_string();
-        assert!(validate_builtin_version_manifest(&bad_digest).is_err());
-    }
-
-    #[test]
-    fn builtin_wasm_digest_comparison_tolerates_the_prefix_spelling() {
-        assert!(builtin_wasm_digest_matches(
-            "b9a72d60fb1ea0a933e5c5b3caee581133e562394fc705c75c8e58c5124b9c67",
-            "blake3:B9A72D60FB1EA0A933E5C5B3CAEE581133E562394FC705C75C8E58C5124B9C67",
-        ));
-        assert!(!builtin_wasm_digest_matches(
-            "b9a72d60fb1ea0a933e5c5b3caee581133e562394fc705c75c8e58c5124b9c67",
-            "blake3:d8cb9d017659a50241b9831164662851b4393718c0f1524b2059f48f909d54c4",
-        ));
-    }
-
-    #[test]
-    fn catalog_builtin_release_must_support_target_scryer_and_sdk() {
-        let current_sdk = Version::parse(scryer_plugin_sdk::SDK_VERSION).unwrap();
-        let next_sdk_minor_constraint = format!(
-            ">={}.{}.0, <{}.0.0",
-            current_sdk.major,
-            current_sdk.minor + 1,
-            current_sdk.major + 1
-        );
-        let compatible = CatalogV3Release {
-            version: "0.2.16".to_string(),
-            min_scryer_version: Some("0.16.0".to_string()),
-            max_scryer_version: Some("0.16.6".to_string()),
-            sdk_constraint: Some(">=3.0.0, <4.0.0".to_string()),
-            artifacts: vec![],
-        };
-        let too_new_scryer = CatalogV3Release {
-            version: "0.2.18".to_string(),
-            min_scryer_version: Some("0.17.0".to_string()),
-            max_scryer_version: None,
-            sdk_constraint: Some(">=3.0.0, <4.0.0".to_string()),
-            artifacts: vec![],
-        };
-        let retired_scryer = CatalogV3Release {
-            version: "0.2.17".to_string(),
-            min_scryer_version: Some("0.16.0".to_string()),
-            max_scryer_version: Some("0.16.5".to_string()),
-            sdk_constraint: Some(">=3.0.0, <4.0.0".to_string()),
-            artifacts: vec![],
-        };
-        let too_new_sdk = CatalogV3Release {
-            version: "0.2.19".to_string(),
-            min_scryer_version: Some("0.16.0".to_string()),
-            max_scryer_version: None,
-            sdk_constraint: Some(next_sdk_minor_constraint),
-            artifacts: vec![],
-        };
-        let target = Version::parse("0.16.6").unwrap();
-
-        assert!(catalog_release_is_builtin_compatible("newznab", &compatible, &target).unwrap());
-        assert!(
-            !catalog_release_is_builtin_compatible("newznab", &too_new_scryer, &target).unwrap()
-        );
-        assert!(
-            !catalog_release_is_builtin_compatible("newznab", &retired_scryer, &target).unwrap()
-        );
-        assert!(!catalog_release_is_builtin_compatible("newznab", &too_new_sdk, &target).unwrap());
-    }
-
     fn sample_release_dry_run_cache() -> ReleaseDryRunCache {
         ReleaseDryRunCache {
             success: true,
@@ -5667,16 +3984,10 @@ merge :2
             latest_tag_seen: Some("scryer-v0.13.1".to_string()),
             next_version: "0.13.2".to_string(),
             tag_name: "scryer-v0.13.2".to_string(),
-            catalog_url: OFFICIAL_PLUGIN_CATALOG_V3_REDIRECT_URL.to_string(),
             validated_steps: REQUIRED_SCRYER_DRY_RUN_STEPS
                 .iter()
                 .map(|step| (*step).to_string())
                 .collect(),
-            cached_builtins_dir: Some("tmp/cache".to_string()),
-            catalog_builtin_wasm_blake3: BTreeMap::from([
-                ("newznab".to_string(), "blake3:newznab".to_string()),
-                ("torznab".to_string(), "blake3:torznab".to_string()),
-            ]),
             release_notes_path: Some("release-notes/scryer-v0.13.2.md".to_string()),
             release_notes_sha256: Some("sha256:release-notes".to_string()),
             failure_message: None,
@@ -6159,46 +4470,6 @@ merge :2
     }
 
     #[test]
-    fn canonical_pretty_json_sorts_nested_object_keys() {
-        let value = serde_json::json!({
-            "version": "1.0.0",
-            "provider": {
-                "supported_ids": {
-                    "series": ["tvdb_id"],
-                    "anime": ["tvdb_id"],
-                    "movie": ["imdb_id"]
-                },
-                "rss": true
-            },
-            "id": "plugin.example"
-        });
-
-        assert_eq!(
-            canonical_pretty_json(&value).unwrap(),
-            concat!(
-                "{\n",
-                "  \"id\": \"plugin.example\",\n",
-                "  \"provider\": {\n",
-                "    \"rss\": true,\n",
-                "    \"supported_ids\": {\n",
-                "      \"anime\": [\n",
-                "        \"tvdb_id\"\n",
-                "      ],\n",
-                "      \"movie\": [\n",
-                "        \"imdb_id\"\n",
-                "      ],\n",
-                "      \"series\": [\n",
-                "        \"tvdb_id\"\n",
-                "      ]\n",
-                "    }\n",
-                "  },\n",
-                "  \"version\": \"1.0.0\"\n",
-                "}\n"
-            )
-        );
-    }
-
-    #[test]
     fn release_dry_run_cache_requires_target_version_validation() {
         for scope in [
             ReleaseValidationScope::Full,
@@ -6212,7 +4483,7 @@ merge :2
             let mut expected = sample_release_dry_run_expectations();
             expected.validation_scope = scope;
             assert_eq!(
-                release_dry_run_cache_rejection_reason(&cache, &expected, true).as_deref(),
+                release_dry_run_cache_rejection_reason(&cache, &expected).as_deref(),
                 Some(
                     "dry run did not record required release-blocking validations: application_version_bump"
                 ),
@@ -6272,7 +4543,7 @@ merge :2
             let mut expected = sample_release_dry_run_expectations();
             expected.validation_scope = scope;
             assert_eq!(
-                release_dry_run_cache_rejection_reason(&cache, &expected, true).as_deref(),
+                release_dry_run_cache_rejection_reason(&cache, &expected).as_deref(),
                 Some("dry run did not record required release-blocking validations: web_format"),
             );
         }
@@ -6282,11 +4553,8 @@ merge :2
     fn release_dry_run_cache_rejects_unsuccessful_prior_run() {
         let mut cache = sample_release_dry_run_cache();
         cache.success = false;
-        let reason = release_dry_run_cache_rejection_reason(
-            &cache,
-            &sample_release_dry_run_expectations(),
-            true,
-        );
+        let reason =
+            release_dry_run_cache_rejection_reason(&cache, &sample_release_dry_run_expectations());
         assert_eq!(
             reason.as_deref(),
             Some("previous dry run did not complete successfully")
@@ -6297,11 +4565,8 @@ merge :2
     fn release_dry_run_cache_allows_dirty_start_when_other_inputs_match() {
         let mut cache = sample_release_dry_run_cache();
         cache.worktree_clean_at_start = false;
-        let reason = release_dry_run_cache_rejection_reason(
-            &cache,
-            &sample_release_dry_run_expectations(),
-            true,
-        );
+        let reason =
+            release_dry_run_cache_rejection_reason(&cache, &sample_release_dry_run_expectations());
         assert!(reason.is_none());
     }
 
@@ -6309,11 +4574,8 @@ merge :2
     fn release_dry_run_cache_rejects_commit_mismatch() {
         let mut cache = sample_release_dry_run_cache();
         cache.git_commit = "def456".to_string();
-        let reason = release_dry_run_cache_rejection_reason(
-            &cache,
-            &sample_release_dry_run_expectations(),
-            true,
-        );
+        let reason =
+            release_dry_run_cache_rejection_reason(&cache, &sample_release_dry_run_expectations());
         assert_eq!(reason.as_deref(), Some("HEAD commit changed since dry run"));
     }
 
@@ -6353,11 +4615,8 @@ merge :2
     fn release_dry_run_cache_rejects_args_mismatch() {
         let mut cache = sample_release_dry_run_cache();
         cache.release_args = "bump:minor".to_string();
-        let reason = release_dry_run_cache_rejection_reason(
-            &cache,
-            &sample_release_dry_run_expectations(),
-            true,
-        );
+        let reason =
+            release_dry_run_cache_rejection_reason(&cache, &sample_release_dry_run_expectations());
         assert_eq!(
             reason.as_deref(),
             Some("release arguments changed since dry run")
@@ -6368,11 +4627,8 @@ merge :2
     fn release_dry_run_cache_rejects_latest_tag_mismatch() {
         let mut cache = sample_release_dry_run_cache();
         cache.latest_tag_seen = Some("scryer-v0.13.0".to_string());
-        let reason = release_dry_run_cache_rejection_reason(
-            &cache,
-            &sample_release_dry_run_expectations(),
-            true,
-        );
+        let reason =
+            release_dry_run_cache_rejection_reason(&cache, &sample_release_dry_run_expectations());
         assert_eq!(
             reason.as_deref(),
             Some("latest release tag changed since dry run")
@@ -6383,11 +4639,8 @@ merge :2
     fn release_dry_run_cache_rejects_next_tag_mismatch() {
         let mut cache = sample_release_dry_run_cache();
         cache.tag_name = "scryer-v0.13.3".to_string();
-        let reason = release_dry_run_cache_rejection_reason(
-            &cache,
-            &sample_release_dry_run_expectations(),
-            true,
-        );
+        let reason =
+            release_dry_run_cache_rejection_reason(&cache, &sample_release_dry_run_expectations());
         assert_eq!(
             reason.as_deref(),
             Some("computed release tag changed since dry run")
@@ -6398,11 +4651,8 @@ merge :2
     fn release_dry_run_cache_rejects_release_notes_path_mismatch() {
         let mut cache = sample_release_dry_run_cache();
         cache.release_notes_path = Some("release-notes/scryer-v0.13.3.md".to_string());
-        let reason = release_dry_run_cache_rejection_reason(
-            &cache,
-            &sample_release_dry_run_expectations(),
-            true,
-        );
+        let reason =
+            release_dry_run_cache_rejection_reason(&cache, &sample_release_dry_run_expectations());
         assert_eq!(
             reason.as_deref(),
             Some("release notes path changed since dry run")
@@ -6413,11 +4663,8 @@ merge :2
     fn release_dry_run_cache_rejects_release_notes_hash_mismatch() {
         let mut cache = sample_release_dry_run_cache();
         cache.release_notes_sha256 = Some("sha256:changed".to_string());
-        let reason = release_dry_run_cache_rejection_reason(
-            &cache,
-            &sample_release_dry_run_expectations(),
-            true,
-        );
+        let reason =
+            release_dry_run_cache_rejection_reason(&cache, &sample_release_dry_run_expectations());
         assert_eq!(
             reason.as_deref(),
             Some("release notes changed since dry run")
@@ -6430,11 +4677,8 @@ merge :2
         cache
             .validated_steps
             .retain(|step| step != GRAPHQL_API_COMPAT_STEP);
-        let reason = release_dry_run_cache_rejection_reason(
-            &cache,
-            &sample_release_dry_run_expectations(),
-            true,
-        );
+        let reason =
+            release_dry_run_cache_rejection_reason(&cache, &sample_release_dry_run_expectations());
         assert_eq!(
             reason.as_deref(),
             Some(
@@ -6453,7 +4697,7 @@ merge :2
             .collect();
         let mut expectations = sample_release_dry_run_expectations();
         expectations.validation_scope = ReleaseValidationScope::MetaOnly;
-        assert!(release_dry_run_cache_rejection_reason(&cache, &expectations, true).is_none());
+        assert!(release_dry_run_cache_rejection_reason(&cache, &expectations).is_none());
     }
 
     #[test]
@@ -6471,149 +4715,11 @@ merge :2
     }
 
     #[test]
-    fn release_dry_run_cache_rejects_missing_cached_builtins() {
-        let cache = sample_release_dry_run_cache();
-        let reason = release_dry_run_cache_rejection_reason(
-            &cache,
-            &sample_release_dry_run_expectations(),
-            false,
-        );
-        assert_eq!(
-            reason.as_deref(),
-            Some("cached builtin artifacts are missing or BLAKE3-mismatched")
-        );
-    }
-
-    #[test]
     fn release_dry_run_cache_accepts_matching_inputs() {
         let cache = sample_release_dry_run_cache();
-        let reason = release_dry_run_cache_rejection_reason(
-            &cache,
-            &sample_release_dry_run_expectations(),
-            true,
-        );
+        let reason =
+            release_dry_run_cache_rejection_reason(&cache, &sample_release_dry_run_expectations());
         assert!(reason.is_none());
-    }
-
-    fn write_test_builtin_cache(ctx: &TaskContext, cache_dir: &Path) -> BTreeMap<String, String> {
-        let mut digests = BTreeMap::new();
-        for spec in BUILTIN_PLUGINS {
-            let paths = builtin_asset_paths(ctx, spec);
-            let wasm_bytes = format!("{} wasm", spec.plugin_id).into_bytes();
-            let compressed = zstd::encode_all(wasm_bytes.as_slice(), 0).unwrap();
-            let wasm_file = paths.wasm.file_name().unwrap();
-            fs::write(cache_dir.join(wasm_file), compressed).unwrap();
-            digests.insert(spec.plugin_id.to_string(), blake3_hex(&wasm_bytes));
-
-            for sidecar in [paths.descriptor_json, paths.description] {
-                let file_name = sidecar.file_name().unwrap();
-                fs::write(cache_dir.join(file_name), b"sidecar").unwrap();
-            }
-        }
-        digests
-    }
-
-    #[test]
-    fn builtin_cache_matches_catalog_wasm_blake3_from_decompressed_wasm() {
-        let ctx = TaskContext::new();
-        let temp = tempfile::tempdir().unwrap();
-        let digests = write_test_builtin_cache(&ctx, temp.path());
-
-        assert!(builtin_cache_matches_catalog_wasm_blake3(
-            &ctx,
-            temp.path(),
-            &digests
-        ));
-    }
-
-    #[test]
-    fn builtin_cache_rejects_catalog_wasm_blake3_mismatch() {
-        let ctx = TaskContext::new();
-        let temp = tempfile::tempdir().unwrap();
-        let mut digests = write_test_builtin_cache(&ctx, temp.path());
-        digests.insert("newznab".to_string(), "blake3:wrong".to_string());
-
-        assert!(!builtin_cache_matches_catalog_wasm_blake3(
-            &ctx,
-            temp.path(),
-            &digests
-        ));
-    }
-
-    fn test_materialized_trust_root(ctx: &TaskContext) -> Vec<u8> {
-        fs::read(
-            ctx.path(BUILTIN_ASSET_DIR)
-                .join(SIGSTORE_TRUST_ROOT_FILENAME),
-        )
-        .expect("read materialized Sigstore trust root")
-    }
-
-    fn test_trust_root_receipt(root_bytes: &[u8]) -> Vec<u8> {
-        serde_json::to_vec(&SigstoreTrustRootProvenance {
-            schema_version: 1,
-            source: SIGSTORE_TRUST_ROOT_SOURCE.to_string(),
-            target: SIGSTORE_TRUST_ROOT_TARGET.to_string(),
-            sha256: sha256_hex(root_bytes),
-            retrieved_at: Utc::now().to_rfc3339(),
-            sigstore_version: "sigstore-rs test".to_string(),
-            source_commit: "0".repeat(40),
-            github_repository: None,
-            github_workflow_ref: None,
-            github_run_id: None,
-        })
-        .expect("serialize trust-root receipt")
-    }
-
-    #[test]
-    fn materialized_trust_root_matches_runtime_requirements() {
-        let ctx = TaskContext::new();
-        validate_runtime_sigstore_trust_root_document(&test_materialized_trust_root(&ctx))
-            .expect("materialized root should satisfy runtime requirements");
-    }
-
-    #[test]
-    fn materialized_trust_root_rejects_missing_ct_and_timestamp_material() {
-        let ctx = TaskContext::new();
-        let root = test_materialized_trust_root(&ctx);
-        for field in ["ctlogs", "timestampAuthorities"] {
-            let mut document: serde_json::Value = serde_json::from_slice(&root).unwrap();
-            document[field] = serde_json::Value::Array(Vec::new());
-            let error = validate_runtime_sigstore_trust_root_document(
-                &serde_json::to_vec(&document).unwrap(),
-            )
-            .unwrap_err();
-            assert!(
-                error.to_string().contains("trust root is empty"),
-                "unexpected error for {field}: {error:#}"
-            );
-        }
-    }
-
-    #[test]
-    fn cached_trust_root_rejects_receipt_digest_mismatch() {
-        let ctx = TaskContext::new();
-        let root = test_materialized_trust_root(&ctx);
-        let valid_receipt = test_trust_root_receipt(&root);
-        validate_sigstore_trust_root_receipt(&root, &valid_receipt)
-            .expect("matching trust-root receipt should validate");
-        let mut receipt: serde_json::Value = serde_json::from_slice(&valid_receipt).unwrap();
-        receipt["sha256"] = serde_json::Value::String("0".repeat(64));
-
-        let error =
-            validate_sigstore_trust_root_receipt(&root, &serde_json::to_vec(&receipt).unwrap())
-                .unwrap_err();
-        assert!(
-            error.to_string().contains("provenance digest mismatch"),
-            "unexpected error: {error:#}"
-        );
-    }
-
-    #[test]
-    fn sigstore_provenance_uses_the_resolved_lockfile_version() {
-        let ctx = TaskContext::new();
-        let version = resolved_cargo_package_version(&ctx, "artifact-trust")
-            .expect("resolve artifact-trust from Cargo.lock");
-        Version::parse(&version).expect("resolved artifact-trust version should be semver");
     }
 
     #[test]
@@ -6746,28 +4852,5 @@ merge :2
         );
 
         assert!(violations.is_empty());
-    }
-
-    #[test]
-    fn materialized_builtin_directory_replaces_the_previous_set_atomically() {
-        let tempdir = tempfile::tempdir().expect("create tempdir");
-        let output_dir = tempdir.path().join("builtins");
-        fs::create_dir_all(&output_dir).expect("create previous output");
-        fs::write(output_dir.join("old"), b"old").expect("write previous output");
-
-        let staging_parent = tempdir.path().join("staging");
-        let staging_dir = staging_parent.join("builtins");
-        fs::create_dir_all(&staging_dir).expect("create staged output");
-        fs::write(staging_dir.join("new"), b"new").expect("write staged output");
-
-        publish_materialized_builtin_dir(&staging_dir, &output_dir)
-            .expect("publish staged builtins");
-
-        assert_eq!(fs::read(output_dir.join("new")).unwrap(), b"new");
-        assert!(!output_dir.join("old").exists());
-        assert_eq!(
-            fs::read(staging_parent.join("previous/old")).unwrap(),
-            b"old"
-        );
     }
 }
