@@ -171,10 +171,10 @@ impl LifecycleDeclaredActions {
                 .all(|head| head.base() == LifecycleActionHead::Notify)
     }
 
-    /// The document as a revision stores it.
-    pub fn to_persisted_json(&self) -> String {
-        // serde_json on purpose: stored revision text, compared byte for byte.
-        serde_json::to_string(self).expect("declared lifecycle actions always serialize")
+    /// The document as a revision stores it. Read back only through
+    /// [`Self::from_persisted_json`], never compared as text.
+    pub fn to_persisted_json(&self) -> Result<String, scryer_codec::json::JsonError> {
+        scryer_codec::json::to_string(self)
     }
 
     pub fn defines(&self, head: LifecycleActionHead) -> bool {
@@ -435,10 +435,12 @@ pub fn decided_actions_from_json(json: Option<&str>) -> Option<LifecycleActions>
     json.and_then(|json| scryer_codec::json::from_str(json).ok())
 }
 
-/// The decided actions as stored on a candidate.
-pub fn decided_actions_to_json(actions: &LifecycleActions) -> String {
-    // serde_json on purpose: stored revision text, compared byte for byte.
-    serde_json::to_string(actions).expect("lifecycle actions always serialize")
+/// The decided actions as stored on a candidate. Read back only through
+/// [`decided_actions_from_json`] and compared decoded, never as text.
+pub fn decided_actions_to_json(
+    actions: &LifecycleActions,
+) -> Result<String, scryer_codec::json::JsonError> {
+    scryer_codec::json::to_string(actions)
 }
 
 fn step(
@@ -908,7 +910,55 @@ mod tests {
             .expect("reads")
             .expect("current schema");
         assert!(declared.libraries.is_empty());
-        assert_eq!(declared.to_persisted_json(), stored);
+        assert_eq!(declared.to_persisted_json().unwrap(), stored);
+    }
+
+    /// The stored text is the same bytes the earlier encoder wrote, for
+    /// every field and for text that needs escaping, so rows written before
+    /// read and compare the same.
+    #[test]
+    fn stored_action_documents_keep_their_bytes() {
+        let text = "tag \"q\" \\ \u{1}\u{1f}\u{7f} é 日本 \u{1F600}\n\t/";
+        let declared = LifecycleDeclaredActions {
+            schema_version: 3,
+            heads: vec![LifecycleActionHead::Unmonitor, LifecycleActionHead::Notify],
+            destructive: true,
+            quality_profiles: vec![text.into()],
+            add_tags: vec![text.into(), String::new()],
+            remove_tags: vec!["old".into()],
+            libraries: vec!["lib-1".into()],
+            roots: vec!["root-1".into()],
+            notifications: vec![text.into()],
+            transcode_profiles: vec!["tp-1".into()],
+        };
+        assert_eq!(
+            declared.to_persisted_json().unwrap(),
+            serde_json::to_string(&declared).unwrap()
+        );
+        let decided = LifecycleActions {
+            unmonitor: true,
+            delete_files: true,
+            delete_title: false,
+            search: true,
+            set_quality_profile: Some(text.into()),
+            add_tags: vec![text.into()],
+            remove_tags: vec!["old".into()],
+            monitor: true,
+            fetch_subtitles: true,
+            move_to_library: Some("lib-1".into()),
+            move_to_root: Some("root-1".into()),
+            notify: Some(text.into()),
+            transcode_keep: Some("tp-keep".into()),
+            transcode_replace: Some("tp-replace".into()),
+        };
+        assert_eq!(
+            decided_actions_to_json(&decided).unwrap(),
+            serde_json::to_string(&decided).unwrap()
+        );
+        assert_eq!(
+            decided_actions_to_json(&LifecycleActions::default()).unwrap(),
+            serde_json::to_string(&LifecycleActions::default()).unwrap()
+        );
     }
 
     #[test]
@@ -1068,7 +1118,7 @@ mod tests {
             add_tags: vec!["stale".into()],
             ..LifecycleActions::default()
         };
-        let json = decided_actions_to_json(&actions);
+        let json = decided_actions_to_json(&actions).unwrap();
         assert_eq!(decided_actions_from_json(Some(&json)), Some(actions));
         assert_eq!(decided_actions_from_json(None), None);
     }

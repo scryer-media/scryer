@@ -2078,7 +2078,12 @@ pub(crate) fn prepare_source(
     })?;
 
     let declared = LifecycleDeclaredActions::from_scan(&scan);
-    let declared_actions_json = declared.to_persisted_json();
+    let declared_actions_json = declared.to_persisted_json().map_err(|e| {
+        AppError::validation_refused(
+            crate::error_reasons::lifecycle::RULE_VALIDATION_FAILED,
+            format!("rule validation failed: the declared actions could not be stored: {e}"),
+        )
+    })?;
 
     Ok(PreparedSource {
         content_hash: content_hash(&rewritten),
