@@ -127,6 +127,13 @@ fn removal_manifest(source: &Path) -> crate::recycle_bin::RecycleManifest {
     }
 }
 
+/// Root changes any folder, so one locked by its mode would refuse nothing.
+#[cfg(unix)]
+fn runs_as_root() -> bool {
+    // SAFETY: geteuid has no preconditions.
+    unsafe { libc::geteuid() == 0 }
+}
+
 fn assert_untouched(path: &Path, content: &str) {
     assert_eq!(
         std::fs::read_to_string(path).expect("file is still in place"),
@@ -1789,13 +1796,18 @@ fn bin_contents(bin: &Path) -> Vec<(String, Option<Vec<u8>>, Option<String>)> {
 async fn housekeeping_purges_past_an_expired_entry_it_cannot_remove() {
     use std::os::unix::fs::PermissionsExt;
 
+    if runs_as_root() {
+        return;
+    }
     let fixture = TitleDeleteFixture::new().await;
     let root = fixture.fixture.root_a();
     let bin = root.join(".scryer-recycle");
     let title_id = fixture.kept.id.clone();
     let days_ago = |days| (Utc::now() - chrono::Duration::days(days)).to_rfc3339();
-    // The stuck entry's age sits between the others', so whichever way the
-    // bin is read, one of them comes after it.
+    // A bin is read in directory order, which the filesystem picks. The stuck
+    // entry sits between the others in age and in name, and the count below
+    // holds for any other order too: a pass the entry ends reports nothing
+    // purged, even when the others went before it.
     let newer = seed_entry(&bin, &root, &title_id, "synthetic-newer", |manifest| {
         manifest.recycled_at = days_ago(50);
     })
@@ -1833,6 +1845,182 @@ async fn housekeeping_purges_past_an_expired_entry_it_cannot_remove() {
     );
     assert!(!stuck.exists());
     assert_eq!(snapshot_tree(&not_due), not_due_before);
+}
+
+/// An entry that cannot be removed holds back no other title's record. Of two
+/// deleted titles sharing a bin with a living title's stuck entry, the one
+/// whose entries are all gone is cleared, and the one with an entry left stays
+/// recorded until a later pass takes it.
+#[cfg(unix)]
+#[tokio::test]
+async fn housekeeping_keeps_only_the_record_of_a_title_with_an_entry_left() {
+    use std::os::unix::fs::PermissionsExt;
+
+    if runs_as_root() {
+        return;
+    }
+    let fixture = TitleDeleteFixture::new().await;
+    let root = fixture.fixture.root_a();
+    let bin = root.join(".scryer-recycle");
+    let held_folder = root.join("Synthetic Held Feature (2003)");
+    std::fs::create_dir_all(&held_folder).unwrap();
+    let held = create_movie_title_with_folder(
+        &fixture.app,
+        &fixture.user,
+        "Synthetic Held Feature",
+        &held_folder,
+    )
+    .await;
+    let cleared = fixture.deleted.id.clone();
+    let living = fixture.kept.id.clone();
+
+    let cleared_entry = seed_entry(&bin, &root, &cleared, "synthetic-cleared", |_| {}).await;
+    let living_stuck = seed_entry(&bin, &root, &living, "synthetic-stuck", |manifest| {
+        manifest.recycled_at = (Utc::now() - chrono::Duration::days(60)).to_rfc3339();
+    })
+    .await;
+    let held_free = seed_entry(&bin, &root, &held.id, "synthetic-held-free", |_| {}).await;
+    let held_stuck = seed_entry(&bin, &root, &held.id, "synthetic-held-stuck", |_| {}).await;
+    let living_recent = seed_entry(&bin, &root, &living, "synthetic-recent", |_| {}).await;
+    std::fs::write(bin.join("unrelated.txt"), "unrelated bin content").unwrap();
+    let stays = [&living_stuck, &held_stuck, &living_recent];
+    let before = stays.map(|entry| snapshot_tree(entry));
+
+    let app = fixture.with_bin_setting(None);
+    for title_id in [&cleared, &held.id] {
+        app.delete_title(&fixture.user, title_id, false, None)
+            .await
+            .unwrap();
+    }
+    let mut recorded = recorded_recycle_purges(&app).await;
+    recorded.sort();
+    let mut both = vec![cleared.clone(), held.id.clone()];
+    both.sort();
+    assert_eq!(recorded, both);
+
+    let stuck = [&living_stuck, &held_stuck];
+    for entry in stuck {
+        std::fs::set_permissions(entry, std::fs::Permissions::from_mode(0o555)).unwrap();
+    }
+    let purged = app.purge_recycle_bins_for_housekeeping().await;
+    for entry in stuck {
+        std::fs::set_permissions(entry, std::fs::Permissions::from_mode(0o755)).unwrap();
+    }
+
+    assert_eq!(purged, 2);
+    assert!(!cleared_entry.exists());
+    assert!(!held_free.exists());
+    assert_eq!(stays.map(|entry| snapshot_tree(entry)), before);
+    assert_untouched(&bin.join("unrelated.txt"), "unrelated bin content");
+    assert_eq!(
+        recorded_recycle_purges(&app).await,
+        vec![held.id.clone()],
+        "only the title with an entry left stays recorded"
+    );
+
+    assert_eq!(app.purge_recycle_bins_for_housekeeping().await, 2);
+    assert!(!living_stuck.exists());
+    assert!(!held_stuck.exists());
+    assert_eq!(snapshot_tree(&living_recent), before[2]);
+    assert_untouched(&bin.join("unrelated.txt"), "unrelated bin content");
+    assert!(recorded_recycle_purges(&app).await.is_empty());
+}
+
+/// Entries that fail to purge, of a recorded deleted title and of a living
+/// one alike, and entries quarantined by validation share one bound on the
+/// warnings a pass logs for their bin. Every entry is still handled.
+#[cfg(unix)]
+#[tokio::test]
+async fn housekeeping_bounds_its_warnings_about_one_bin() {
+    use std::os::unix::fs::PermissionsExt;
+
+    if runs_as_root() {
+        return;
+    }
+    let fixture = TitleDeleteFixture::new().await;
+    let root = fixture.fixture.root_a();
+    let bin = root.join(".scryer-recycle");
+    let long_ago = (Utc::now() - chrono::Duration::days(60)).to_rfc3339();
+    let mut stuck = Vec::new();
+    let mut unsafe_upgrades = Vec::new();
+    for index in 0..5 {
+        for (title_id, name) in [(&fixture.deleted.id, "deleted"), (&fixture.kept.id, "kept")] {
+            let name = format!("synthetic-{name}-{index}");
+            stuck.push(
+                seed_entry(&bin, &root, title_id, &name, |manifest| {
+                    manifest.recycled_at = long_ago.clone();
+                })
+                .await,
+            );
+        }
+        let name = format!("synthetic-upgraded-{index}");
+        unsafe_upgrades.push(
+            seed_entry(&bin, &root, &fixture.kept.id, &name, |manifest| {
+                manifest.recycled_at = long_ago.clone();
+                manifest.reason = "upgrade_replaced".to_string();
+            })
+            .await,
+        );
+    }
+    let stuck_before = stuck
+        .iter()
+        .map(|entry| snapshot_tree(entry))
+        .collect::<Vec<_>>();
+    let app = fixture.with_bin_setting(None);
+    app.delete_title(&fixture.user, &fixture.deleted.id, false, None)
+        .await
+        .unwrap();
+
+    for entry in &stuck {
+        std::fs::set_permissions(entry, std::fs::Permissions::from_mode(0o555)).unwrap();
+    }
+    let captured = super::security_auth::CapturedEvents::default();
+    // The test runtime is single-threaded, so the thread-local default
+    // subscriber sees every event the pass emits.
+    let guard = tracing::subscriber::set_default(captured.clone());
+    let purged = app.purge_recycle_bins_for_housekeeping().await;
+    drop(guard);
+    for entry in &stuck {
+        std::fs::set_permissions(entry, std::fs::Permissions::from_mode(0o755)).unwrap();
+    }
+
+    assert_eq!(purged, 0);
+    let events = captured.0.lock().unwrap().clone();
+    let logged = |message: &str| {
+        events
+            .iter()
+            .filter(|fields| fields.get("message").is_some_and(|text| text == message))
+            .collect::<Vec<_>>()
+    };
+    let named = [
+        "cannot purge title recycle entry",
+        "failed to purge an expired recycle entry",
+        "quarantining recycle entry that failed purge validation",
+    ]
+    .map(|message| logged(message).len());
+    assert_eq!(named.iter().sum::<usize>(), 10, "{named:?}");
+    let summary = logged("more recycle purge warnings were raised than were logged");
+    assert_eq!(summary.len(), 1);
+    assert_eq!(summary[0].get("unlogged").map(String::as_str), Some("5"));
+
+    let stuck_after = stuck
+        .iter()
+        .map(|entry| snapshot_tree(entry))
+        .collect::<Vec<_>>();
+    assert_eq!(stuck_after, stuck_before);
+    for entry in &unsafe_upgrades {
+        let manifest: crate::recycle_bin::RecycleManifest =
+            serde_json::from_slice(&std::fs::read(entry.join("manifest.json")).unwrap()).unwrap();
+        assert_eq!(
+            manifest.status.as_deref(),
+            Some(crate::recycle_bin::RECYCLE_STATUS_QUARANTINED),
+            "an entry is quarantined whether or not its warning was logged"
+        );
+    }
+    assert_eq!(
+        recorded_recycle_purges(&app).await,
+        vec![fixture.deleted.id.clone()]
+    );
 }
 
 /// One housekeeping pass after a title delete purges exactly the deleted

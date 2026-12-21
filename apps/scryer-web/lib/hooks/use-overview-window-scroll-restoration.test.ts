@@ -88,6 +88,7 @@ test("the anchored offset never goes above the top", () => {
 });
 
 const ANCHOR_ATTRIBUTE = "data-catalog-title-id";
+const GRID_SELECTOR = "[data-catalog-poster-grid='true']";
 
 /** A container holding rows laid out like `gridRows`, as the DOM reports them. */
 function fakeRowRoot(keys: string[], firstTop: number) {
@@ -183,6 +184,8 @@ function pageHarness(t: test.TestContext) {
   const storage = new Map<string, string>();
   const frames = new Map<number, () => void>();
   let nextFrame = 0;
+  const timers = new Map<number, () => void>();
+  let nextTimer = 0;
   const page = {
     scrollY: 0,
     innerHeight: 800,
@@ -209,10 +212,29 @@ function pageHarness(t: test.TestContext) {
     cancelAnimationFrame(id: number) {
       frames.delete(id);
     },
+    setTimeout(callback: () => void) {
+      timers.set(++nextTimer, callback);
+      return nextTimer;
+    },
+    clearTimeout(id: number) {
+      timers.delete(id);
+    },
+    performance: { now: () => 0 },
   };
+  // The grid's rows on the page, when a test lays them out.
+  let gridTop: number | null = null;
   const globals: Record<string, unknown> = {
     window: page,
-    document: { documentElement: { scrollHeight: 10_000 } },
+    document: {
+      documentElement: { scrollHeight: 10_000 },
+      querySelector: (selector: string) => {
+        assert.equal(selector, GRID_SELECTOR);
+        return gridTop === null
+          ? null
+          : fakeRowRoot(["a", "b", "c", "d", "e", "f"], gridTop - page.scrollY);
+      },
+    },
+    CSS: { escape: (value: string) => value },
   };
   for (const [name, value] of Object.entries(globals)) {
     const previous = Object.getOwnPropertyDescriptor(globalThis, name);
@@ -301,14 +323,25 @@ function pageHarness(t: test.TestContext) {
     render(path: string, openTitleId: string | null, titleShowing: boolean) {
       pathname = path;
       cursor = 0;
-      module.exports.useOverviewWindowScrollRestoration({
+      const saveScroll = module.exports.useOverviewWindowScrollRestoration({
         enabled: true,
         ready: true,
         openTitleId,
         titleShowing,
+        anchorAttribute: ANCHOR_ATTRIBUTE,
+        anchorRootSelector: GRID_SELECTOR,
       });
       commit("layout");
       commit("passive");
+      return saveScroll;
+    },
+    layOutGrid(top: number | null) {
+      gridTop = top;
+    },
+    runTimers() {
+      const due = [...timers.values()];
+      timers.clear();
+      for (const callback of due) callback();
     },
   };
 }
@@ -364,4 +397,41 @@ test("moving from one title to another starts the next one at the top", (t) => {
   page.scrollTo({ top: 500 });
   render("/movies/films/other-title", "title-b", true);
   assert.equal(page.scrollY, 500);
+});
+
+test("opening a title from another title's list keeps the grid's offset", (t) => {
+  // The open title shares the grid's pathname, and the list drawer over it
+  // holds the same posters, which save the position as they open a title.
+  const { page, render, savedOffset } = pageHarness(t);
+  const saveScroll = render("/movies", null, false);
+  page.scrollTo({ top: 2400 });
+  page.scrollY = 2500;
+  saveScroll();
+  assert.equal(savedOffset("/movies"), "2500", "the grid's own tap is saved");
+
+  assert.equal(render("/movies", "title-a", true), saveScroll);
+  page.scrollTo({ top: 700 });
+  saveScroll();
+  assert.equal(savedOffset("/movies"), "2500");
+
+  render("/movies", "title-b", true);
+  render("/movies", null, false);
+  assert.equal(page.scrollY, 2500);
+});
+
+test("going back returns to the same row after the rows above it grew", (t) => {
+  const { page, render, layOutGrid, runTimers } = pageHarness(t);
+  layOutGrid(2300);
+  render("/movies", null, false);
+  page.scrollTo({ top: 2450 });
+  runTimers();
+
+  // Row "d" sat 50px above the top of the page. The title replaces the grid,
+  // whose rows sit 120px lower when it comes back.
+  layOutGrid(null);
+  render("/movies/films/sample-title", "title-a", true);
+  assert.equal(page.scrollY, 0);
+  layOutGrid(2420);
+  render("/movies", null, false);
+  assert.equal(page.scrollY, 2570);
 });

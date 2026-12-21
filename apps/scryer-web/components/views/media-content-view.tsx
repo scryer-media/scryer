@@ -208,7 +208,6 @@ import {
 } from "@/lib/utils/catalog-popular-groups";
 import { titleGenreLabels } from "@/lib/utils/title-genres";
 import { cn } from "@/lib/utils";
-import { persistOverviewWindowScroll } from "@/lib/hooks/use-overview-window-scroll-restoration";
 import { releaseSupportsAdditionalFileQueue } from "@/lib/utils/release-queue-scope";
 import type { LocalPathStyle } from "@/lib/utils/local-path-style";
 import type { ContentViewMode } from "./media-content/content-view-mode";
@@ -2314,6 +2313,8 @@ export function MediaContentView({
     selectedOverviewDetailLoading: boolean;
     routeOverviewPending: boolean;
     routeOverviewEpisodeId: string | null;
+    /** Saves the list's page position, unless a title has the page. */
+    saveCatalogPageScroll: () => void;
     selectedOverviewBlocklistEntries: TitleReleaseBlocklistEntry[];
     reloadSelectedOverviewBlocklist: (titleId: string) => Promise<void> | void;
     selectedOverviewExternalSubtitles: ExternalSubtitleRecord[];
@@ -2542,6 +2543,7 @@ export function MediaContentView({
     selectedOverviewDetailLoading,
     routeOverviewPending,
     routeOverviewEpisodeId,
+    saveCatalogPageScroll,
     selectedOverviewBlocklistEntries,
     reloadSelectedOverviewBlocklist,
     selectedOverviewExternalSubtitles,
@@ -3120,18 +3122,11 @@ export function MediaContentView({
   const onSelectTitleForContextPanel = handleSelectOverviewTitle;
   const handleOpenOverviewFromContext = React.useCallback(
     (targetView: ViewId, overviewTarget: OverviewTitleTarget) => {
-      if (effectiveViewMode === "poster") {
-        persistOverviewWindowScroll(location.pathname);
-      }
+      saveCatalogPageScroll();
       setSelectedOverviewTitleId(overviewTarget.id);
       onOpenOverview(targetView, overviewTarget);
     },
-    [
-      effectiveViewMode,
-      location.pathname,
-      onOpenOverview,
-      setSelectedOverviewTitleId,
-    ],
+    [onOpenOverview, saveCatalogPageScroll, setSelectedOverviewTitleId],
   );
   const showInitialScanAction =
     canManageLibrarySettings && catalogSurfacePhase === "empty";
@@ -4311,6 +4306,7 @@ export function MediaContentView({
                       selectedTitleId={contextPanelSelectedTitleId}
                       contextPanelId={selectedTitleContextPanelId}
                       onSelectTitle={onSelectTitleForContextPanel}
+                      saveCatalogPageScroll={saveCatalogPageScroll}
                       onDelete={handleDeleteCatalogTitle}
                       onAutoQueue={queueExisting}
                       isDeletingById={isDeletingCatalogTitleById}

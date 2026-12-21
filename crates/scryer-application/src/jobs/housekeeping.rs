@@ -27,9 +27,9 @@ const DISCOVERY_DIAGNOSTIC_RETENTION_DAYS: i64 = 30;
 const TITLE_IMAGE_BLOB_GC_BATCH_SIZE: u32 = 100;
 const TITLE_IMAGE_BLOB_GC_MAX_BATCHES: usize = 10;
 const RECYCLE_BIN_BATCH_MAX_ITEMS: usize = 250;
-/// Entries of one bin named in the log when their purge fails. A pass that
-/// fails more of them reports the rest as one count.
-const RECYCLE_PURGE_FAILURE_LOG_LIMIT: u32 = 10;
+/// Warnings about single entries one purge pass logs for one bin. Any more are
+/// reported as one count.
+const RECYCLE_PURGE_WARNING_LIMIT: u32 = 10;
 /// Pre-flight traces left by older builds, removed per transaction.
 const PREFLIGHT_TRACE_PURGE_BATCH_SIZE: usize = 500;
 /// Batches per housekeeping pass, so one pass holds the writer for a bounded
@@ -525,7 +525,7 @@ impl AppUseCase {
             }
         }
         let mut purged = 0u32;
-        let mut failed = 0u32;
+        let mut warnings = RecyclePurgeWarnings::default();
         for entry in entries {
             if let Some(title_id) = entry
                 .manifest
@@ -540,6 +540,7 @@ impl AppUseCase {
                     entry,
                     DomainEventActor::system(),
                     &mut outcome,
+                    &mut warnings,
                 )
                 .await;
                 purged += outcome.purged as u32;
@@ -552,10 +553,12 @@ impl AppUseCase {
                 continue;
             }
             let Some(entry_id) = entry.manifest.entry_id.as_deref() else {
-                warn!(
-                    path = %entry.entry_dir.display(),
-                    "skipping recycle entry with no identifier during expiry sweep"
-                );
+                if warnings.admit() {
+                    warn!(
+                        path = %entry.entry_dir.display(),
+                        "skipping recycle entry with no identifier during expiry sweep"
+                    );
+                }
                 continue;
             };
             let guard_key = format!("recycle-entry:{entry_id}");
@@ -579,14 +582,14 @@ impl AppUseCase {
                     &entry,
                     DomainEventActor::system(),
                     &mut upgrades,
+                    &mut warnings,
                 )
                 .await
             {
                 Ok(true) => purged += 1,
                 Ok(false) => {}
                 Err(error) => {
-                    failed += 1;
-                    if failed <= RECYCLE_PURGE_FAILURE_LOG_LIMIT {
+                    if warnings.admit() {
                         warn!(
                             media_root = %media_root,
                             path = %entry.entry_dir.display(),
@@ -612,8 +615,7 @@ impl AppUseCase {
                 Ok(true) => purged += 1,
                 Ok(false) => {}
                 Err(error) => {
-                    failed += 1;
-                    if failed <= RECYCLE_PURGE_FAILURE_LOG_LIMIT {
+                    if warnings.admit() {
                         warn!(
                             media_root = %media_root,
                             path = %entry.entry_dir.display(),
@@ -624,14 +626,7 @@ impl AppUseCase {
                 }
             }
         }
-        if failed > RECYCLE_PURGE_FAILURE_LOG_LIMIT {
-            warn!(
-                media_root = %media_root,
-                failed,
-                logged = RECYCLE_PURGE_FAILURE_LOG_LIMIT,
-                "more recycle entries failed to purge than were logged"
-            );
-        }
+        warnings.finish(media_root);
         Ok(purged)
     }
 
@@ -726,21 +721,25 @@ impl AppUseCase {
         entry: &crate::recycle_bin::CommittedRecycleEntry,
         actor: impl Into<DomainEventActor>,
         upgrades: &mut UpgradePurgeContext,
+        warnings: &mut RecyclePurgeWarnings,
     ) -> AppResult<bool> {
         let actor = actor.into();
         if let Err(reason) = self
             .validate_recycle_entry_before_permanent_delete(&entry.manifest, upgrades)
             .await
         {
-            warn!(
-                media_root = %media_root,
-                path = %entry.entry_dir.display(),
-                reason = %reason,
-                "quarantining recycle entry that failed purge validation"
-            );
+            if warnings.admit() {
+                warn!(
+                    media_root = %media_root,
+                    path = %entry.entry_dir.display(),
+                    reason = %reason,
+                    "quarantining recycle entry that failed purge validation"
+                );
+            }
             if let Err(error) =
                 crate::recycle_bin::quarantine_entry(&entry.entry_dir, &entry.manifest, &reason)
                     .await
+                && warnings.admit()
             {
                 warn!(
                     media_root = %media_root,
@@ -3807,6 +3806,7 @@ impl AppUseCase {
                         upgrades
                             .entry(config.base_path.clone())
                             .or_insert_with(|| UpgradePurgeContext::unlisted(&config)),
+                        &mut RecyclePurgeWarnings::default(),
                     )
                     .await;
             }
@@ -3904,6 +3904,7 @@ impl AppUseCase {
             match crate::recycle_bin::list_committed_entries_with_upgrade_links(&config).await {
                 Ok(listing) => {
                     let mut upgrades = UpgradePurgeContext::listed(listing.upgrade_links);
+                    let mut warnings = RecyclePurgeWarnings::default();
                     for entry in listing.committed {
                         let entry_id = entry
                             .entry_dir
@@ -3931,18 +3932,24 @@ impl AppUseCase {
                                 &entry,
                                 actor,
                                 &mut upgrades,
+                                &mut warnings,
                             )
                             .await
                         {
                             Ok(true) => total += 1,
                             Ok(false) => {}
-                            Err(error) => warn!(
-                                path = %entry.entry_dir.display(),
-                                error = %error,
-                                "failed to empty recycle entry"
-                            ),
+                            Err(error) => {
+                                if warnings.admit() {
+                                    warn!(
+                                        path = %entry.entry_dir.display(),
+                                        error = %error,
+                                        "failed to empty recycle entry"
+                                    );
+                                }
+                            }
                         }
                     }
+                    warnings.finish(&media_root);
                 }
                 Err(e) => {
                     info!(error = %e, media_root = %media_root, "failed to empty recycle bin")
@@ -3950,6 +3957,33 @@ impl AppUseCase {
             }
         }
         Ok(total)
+    }
+}
+
+/// Bounds the warnings one purge pass logs about the entries of one bin.
+/// Logging only: nothing about an entry is decided from it.
+#[derive(Debug, Default)]
+pub(crate) struct RecyclePurgeWarnings {
+    raised: u32,
+}
+
+impl RecyclePurgeWarnings {
+    /// Counts a warning, and says whether it is still one to log.
+    pub(crate) fn admit(&mut self) -> bool {
+        self.raised = self.raised.saturating_add(1);
+        self.raised <= RECYCLE_PURGE_WARNING_LIMIT
+    }
+
+    /// Reports how many warnings were counted but not logged, if any were.
+    pub(crate) fn finish(self, media_root: &str) {
+        let unlogged = self.raised.saturating_sub(RECYCLE_PURGE_WARNING_LIMIT);
+        if unlogged > 0 {
+            warn!(
+                media_root = %media_root,
+                unlogged,
+                "more recycle purge warnings were raised than were logged"
+            );
+        }
     }
 }
 

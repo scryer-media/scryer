@@ -226,13 +226,6 @@ export function readOverviewSavedScroll(
   return parsed;
 }
 
-export function persistOverviewWindowScroll(
-  pathname: string,
-  storageKeySuffix = "window",
-) {
-  persistOverviewScrollValue(pathname, storageKeySuffix, window.scrollY);
-}
-
 export function persistOverviewScrollValue(
   pathname: string,
   storageKeySuffix: string,
@@ -604,6 +597,9 @@ function useOverviewScrollRestoration({
  * Keeps the list's page scroll position. An open title takes over the page the
  * list scrolled, so it starts at the top and its own scrolling is never saved
  * as the list's.
+ *
+ * Returns a stable callback that saves the position at once, for the moment
+ * before a title opens. It saves nothing while the page is not the list's.
  */
 export function useOverviewWindowScrollRestoration({
   enabled,
@@ -641,8 +637,10 @@ export function useOverviewWindowScrollRestoration({
     [anchorRootSelector],
   );
 
+  const { pathname } = useLocation();
+  const listScrollsPage = enabled && openTitleId === null && !titleShowing;
   useOverviewScrollRestoration({
-    enabled: enabled && openTitleId === null && !titleShowing,
+    enabled: listScrollsPage,
     ready,
     storageKeySuffix,
     kind: "window",
@@ -657,6 +655,21 @@ export function useOverviewWindowScrollRestoration({
     }
     writeScrollTop(window, "window", 0);
   }, [openTitleId]);
+
+  const listRef = React.useRef<{ pathname: string; suffix: string } | null>(
+    null,
+  );
+  React.useLayoutEffect(() => {
+    listRef.current = listScrollsPage
+      ? { pathname, suffix: storageKeySuffix }
+      : null;
+  }, [listScrollsPage, pathname, storageKeySuffix]);
+  return React.useCallback(() => {
+    const list = listRef.current;
+    if (list) {
+      persistOverviewScrollValue(list.pathname, list.suffix, window.scrollY);
+    }
+  }, []);
 }
 
 export function useOverviewElementScrollRestoration({
