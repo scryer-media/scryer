@@ -574,6 +574,15 @@ impl OpticalRead {
     /// worker restarted or the link was lost. The operator starts the first.
     pub const MOST_AUTOMATIC_RUNS: u32 = 2;
 
+    /// Most runs Scryer starts by itself because the read's disc came back.
+    /// A drive that keeps losing its disc ends the read after them.
+    pub const MOST_DISC_RETURNS: u32 = 5;
+
+    /// Whether the read may wait for its disc once more.
+    pub fn may_wait_for_disc(&self) -> bool {
+        self.disc_returns < Self::MOST_DISC_RETURNS
+    }
+
     /// Whether the job's run `run` may start: the first, one started
     /// because the read's disc came back, or one of the automatic ones.
     pub fn may_start(&self, run: u32) -> bool {

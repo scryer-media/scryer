@@ -607,7 +607,8 @@ impl AppUseCase {
     }
 
     /// Hold a read whose run stopped for `cause`: it goes back to the queue,
-    /// keeps its space reserved, and waits there for its disc.
+    /// keeps its space reserved, and waits there for its disc. One that lost
+    /// its disc too often ends failed instead, for the operator to restart.
     async fn hold_optical_read_for_disc(
         &self,
         state: &mut QueueState,
@@ -615,6 +616,14 @@ impl AppUseCase {
         cause: DiscHoldCause,
     ) -> AppResult<()> {
         let job_id = job.id.clone();
+        if job
+            .optical
+            .as_ref()
+            .is_some_and(|read| !read.may_wait_for_disc())
+        {
+            info!(job_id = %job_id, run = job.run, reason = cause.code(), "an optical read lost its disc more times than it may start again");
+            return self.end_optical_read(state, &job_id, cause.code()).await;
+        }
         info!(job_id = %job_id, run = job.run, reason = cause.code(), "an optical read waits for its disc");
         if let Some(read) = job.optical.as_mut() {
             read.disc_hold = Some(DiscHold { cause });

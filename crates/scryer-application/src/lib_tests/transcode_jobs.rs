@@ -11091,3 +11091,57 @@ async fn two_reads_held_on_one_drive_check_its_disc_in_turn() {
     assert!(other.is_some());
     assert_eq!(f.job("read-job-2").await.state, TranscodeJobState::Queued);
 }
+
+/// A drive that loses its disc again and again does not restart the read
+/// without end: after its last automatic return the read fails.
+#[tokio::test]
+async fn a_read_that_keeps_losing_its_disc_ends_failed() {
+    use crate::optical::refusal;
+    use crate::transcoding::jobs::OpticalRead;
+    use scryer_transcode_link::checkin::DriveState;
+    let mut f = fixture();
+    f.app = f.app.with_test_overrides(|services| {
+        services.with_imports(Arc::new(TrackingImportRepo::default()))
+    });
+    let (own, fingerprint) = synthetic_disc_frame(1);
+    let worker = queue_disc_read_of(
+        &f,
+        vec![scryer_domain::OpticalReaderKind::FreeMkv],
+        vec![],
+        fingerprint,
+    )
+    .await;
+    f.pass().await;
+    for lost in 1..=OpticalRead::MOST_DISC_RETURNS {
+        end_read_with_disc_gone(
+            &f,
+            &worker,
+            lost,
+            "PASS_DISC_REMOVED",
+            refusal::PassReason::DiscRemoved,
+        )
+        .await;
+        set_disc_drive(
+            &f,
+            &worker,
+            4 + u64::from(lost),
+            DriveState::Ready,
+            Some(own.clone()),
+        );
+        f.pass().await;
+        assert_eq!(disc_hold_once(&f, |hold| hold.is_none()).await, None);
+        f.pass().await;
+        assert_eq!(f.job("read-job").await.run, lost + 1);
+    }
+    end_read_with_disc_gone(
+        &f,
+        &worker,
+        OpticalRead::MOST_DISC_RETURNS + 1,
+        "PASS_DISC_REMOVED",
+        refusal::PassReason::DiscRemoved,
+    )
+    .await;
+    let ended = f.job("read-job").await;
+    assert_eq!(ended.state, TranscodeJobState::Failed);
+    assert_eq!(ended.reason.as_deref(), Some(refusal::DISC_REMOVED));
+}
