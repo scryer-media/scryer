@@ -20,11 +20,14 @@
 //! [`JsonErrorKind::Syntax`](super::JsonErrorKind::Syntax) (`serde_json` does
 //! not tell it apart from other string errors); and the depth cap is 126, one
 //! below `serde_json`'s own 127, so the codec reports nesting as `TooDeep`.
+//! Item counts and the broken-or-wrong-shape check apply as in the parent
+//! module, the check using `serde_json`'s own skipper.
 
 use serde::Deserialize;
+use serde::de::IgnoredAny;
 
-use super::depth::{Depth, Guarded};
-use super::{JsonError, Limits, check_size};
+use super::depth::Guarded;
+use super::{JsonError, JsonErrorKind, Limits, check_size};
 
 /// `serde_json` refuses a 128th nested level itself, before any visitor
 /// runs; one below its 127 keeps the refusal in the codec's guard.
@@ -46,7 +49,15 @@ pub fn from_slice_bounded<'a, T: Deserialize<'a>>(
     limits: Limits,
 ) -> Result<T, JsonError> {
     check_size(bytes.len(), limits)?;
-    decode(serde_json::Deserializer::from_slice(bytes), limits)
+    decode(serde_json::Deserializer::from_slice(bytes), limits).map_err(|error| {
+        match std::str::from_utf8(bytes) {
+            Ok(text) => classified(error, serde_json::from_str::<IgnoredAny>(text)),
+            // `serde_json` does not check UTF-8 in values it skips, so the
+            // check cannot vouch for these bytes: the decode's own report
+            // stands.
+            Err(_) => error.into_error(),
+        }
+    })
 }
 
 /// Decode `T` from JSON text with `serde_json` within `limits`.
@@ -56,22 +67,54 @@ pub fn from_str_bounded<'a, T: Deserialize<'a>>(
 ) -> Result<T, JsonError> {
     check_size(text.len(), limits)?;
     decode(serde_json::Deserializer::from_str(text), limits)
+        .map_err(|error| classified(error, serde_json::from_str::<IgnoredAny>(text)))
+}
+
+/// The failed decode's error, or the first fault in the input when the
+/// input is not well-formed. Bounds are kept as they are.
+fn classified(error: Failure, check: Result<IgnoredAny, serde_json::Error>) -> JsonError {
+    match error {
+        Failure::Settled(error) => error,
+        Failure::Decode(error) => match check {
+            Ok(IgnoredAny) => error.reclassified(JsonErrorKind::Data),
+            Err(broken) => JsonError::from_serde_json(broken),
+        },
+    }
+}
+
+impl Failure {
+    fn into_error(self) -> JsonError {
+        match self {
+            Failure::Settled(error) | Failure::Decode(error) => error,
+        }
+    }
+}
+
+enum Failure {
+    /// A codec bound was passed, or trailing characters follow the value;
+    /// reported as it is.
+    Settled(JsonError),
+    /// The decode itself failed; still to be checked against the input.
+    Decode(JsonError),
 }
 
 fn decode<'a, R: serde_json::de::Read<'a>, T: Deserialize<'a>>(
     mut de: serde_json::Deserializer<R>,
     limits: Limits,
-) -> Result<T, JsonError> {
-    let depth = Depth::new(limits.max_depth.min(SERDE_JSON_MAX_DEPTH));
-    let value = match T::deserialize(Guarded::new(&mut de, &depth)) {
+) -> Result<T, Failure> {
+    let budget = limits.budget(SERDE_JSON_MAX_DEPTH, 0);
+    let value = match T::deserialize(Guarded::new(&mut de, &budget)) {
         Ok(value) => value,
-        Err(error) if depth.exceeded() => {
-            let line = (error.line() != 0).then_some(error.line());
-            let column = line.and((error.column() != 0).then_some(error.column()));
-            return Err(JsonError::too_deep(depth.limit(), line, column));
+        Err(error) => {
+            let error = JsonError::from_serde_json(error);
+            return Err(match budget.refusal(error.line(), error.column(), None) {
+                Some(refusal) => Failure::Settled(refusal),
+                None => Failure::Decode(error),
+            });
         }
-        Err(error) => return Err(JsonError::from_serde_json(error)),
     };
-    de.end().map_err(JsonError::from_serde_json)?;
+    // Trailing characters are broken input whatever the check would say.
+    de.end()
+        .map_err(|error| Failure::Settled(JsonError::from_serde_json(error)))?;
     Ok(value)
 }

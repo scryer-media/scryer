@@ -248,10 +248,7 @@ fn invalid_utf8_in_a_skipped_field() {
 
 #[test]
 fn size_limit_is_checked_before_parsing() {
-    let limits = Limits {
-        max_bytes: 8,
-        max_depth: 16,
-    };
+    let limits = Limits::DEFAULT.with_max_bytes(8).with_max_depth(16);
     // Not even valid JSON: the size check fires first.
     let error = json::from_slice_bounded::<OnlyId>(b"{{{{{{{{{{", limits).unwrap_err();
     assert_eq!(error.kind(), JsonErrorKind::TooLarge);
@@ -277,10 +274,7 @@ fn size_limit_is_checked_before_parsing() {
 
 #[test]
 fn depth_limit_on_typed_decode() {
-    let limits = Limits {
-        max_bytes: 1 << 20,
-        max_depth: 4,
-    };
+    let limits = Limits::DEFAULT.with_max_bytes(1 << 20).with_max_depth(4);
     let ok: Nested = json::from_str_bounded(&nested_objects(4), limits).unwrap();
     assert!(ok.child.is_some());
     let error = json::from_str_bounded::<Nested>(&nested_objects(5), limits).unwrap_err();
@@ -327,10 +321,9 @@ fn default_depth_limit() {
     assert_eq!(error.kind(), JsonErrorKind::TooDeep);
     assert_eq!(error.limit(), Some(126));
     // A requested bound above sonic-rs's own cap is held below it.
-    let wide = Limits {
-        max_bytes: 1 << 20,
-        max_depth: 10_000,
-    };
+    let wide = Limits::DEFAULT
+        .with_max_bytes(1 << 20)
+        .with_max_depth(10_000);
     assert!(json::from_str_bounded::<serde_json::Value>(&nested_arrays(253), wide).is_ok());
     let error = json::from_str_bounded::<serde_json::Value>(&nested_arrays(254), wide).unwrap_err();
     assert_eq!(error.kind(), JsonErrorKind::TooDeep);
@@ -339,10 +332,7 @@ fn default_depth_limit() {
 
 #[test]
 fn skipped_values_are_not_depth_counted() {
-    let limits = Limits {
-        max_bytes: 1 << 20,
-        max_depth: 2,
-    };
+    let limits = Limits::DEFAULT.with_max_bytes(1 << 20).with_max_depth(2);
     let input = format!(r#"{{"ignored":{},"id":9}}"#, nested_arrays(200));
     assert_eq!(
         json::from_str_bounded::<OnlyId>(&input, limits).unwrap(),
