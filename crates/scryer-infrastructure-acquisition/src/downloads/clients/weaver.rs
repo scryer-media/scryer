@@ -1331,7 +1331,7 @@ impl WeaverDownloadClient {
             return Err(weaver_http_failure(status, body).into());
         }
 
-        let json: GraphqlResponse<T> = serde_json::from_str(body).map_err(|err| {
+        let json: GraphqlResponse<T> = scryer_codec::json::from_str(body).map_err(|err| {
             AppError::Repository(format!("weaver returned non-json response: {err}"))
         })?;
 
@@ -1819,20 +1819,21 @@ impl WeaverDownloadClient {
         document: &str,
         id: i32,
     ) -> AppResult<Option<WeaverQueueItem>> {
-        let data = self
+        let mut data = self
             .graphql_request::<serde_json::Value>(document, json!({ "id": id }))
             .await?;
-        let item = data.get("historyItem").ok_or_else(|| {
-            AppError::Repository("weaver historyItem response is missing its result".into())
-        })?;
+        let item = data
+            .get_mut("historyItem")
+            .map(Value::take)
+            .ok_or_else(|| {
+                AppError::Repository("weaver historyItem response is missing its result".into())
+            })?;
         if item.is_null() {
             return Ok(None);
         }
-        serde_json::from_value(item.clone())
-            .map(Some)
-            .map_err(|error| {
-                AppError::Repository(format!("invalid weaver historyItem response: {error}"))
-            })
+        serde_json::from_value(item).map(Some).map_err(|error| {
+            AppError::Repository(format!("invalid weaver historyItem response: {error}"))
+        })
     }
 
     async fn query_completed_download_recent_fallback(
@@ -2603,7 +2604,7 @@ fn weaver_transport_failure(operation: &str, error: &reqwest::Error) -> AppError
 /// older Weaver does for a bad bearer key (a bare 401 and no body), so the
 /// sentences here are Scryer's own.
 fn weaver_http_failure(status: reqwest::StatusCode, body: &str) -> AppError {
-    let refusal: Option<WeaverHttpRefusal> = serde_json::from_str(body.trim()).ok();
+    let refusal: Option<WeaverHttpRefusal> = scryer_codec::json::from_str(body.trim()).ok();
     let coded = match refusal.as_ref().and_then(|refusal| refusal.code.as_deref()) {
         Some(weaver_http_refusal::INVALID_API_KEY) => Some((
             PluginFailureReason::AuthFailed,

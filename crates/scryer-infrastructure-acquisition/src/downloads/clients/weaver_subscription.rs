@@ -786,7 +786,7 @@ async fn run_subscription(
             );
         }
     };
-    let ack_json: Value = match serde_json::from_str(ack_text) {
+    let ack_json: Value = match scryer_codec::json::from_str(ack_text) {
         Ok(v) => v,
         Err(e) => return SubscriptionOutcome::ConnectError(format!("invalid ack json: {e}")),
     };
@@ -875,7 +875,7 @@ where
     <S as futures_util::Sink<Message>>::Error: std::fmt::Display,
 {
     let json: Value =
-        serde_json::from_str(text).map_err(|e| format!("invalid ws message json: {e}"))?;
+        scryer_codec::json::from_str(text).map_err(|e| format!("invalid ws message json: {e}"))?;
     let msg_type = json.get("type").and_then(Value::as_str).unwrap_or("");
 
     match msg_type {

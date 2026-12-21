@@ -1283,7 +1283,7 @@ impl TorboxApi {
         }
         let status = status.as_u16();
         let body = self.read_answer(operation, status, response).await?;
-        let envelope = serde_json::from_slice::<Envelope>(&body).ok();
+        let envelope = scryer_codec::json::from_slice::<Envelope>(&body).ok();
         match envelope {
             Some(envelope) if (200..300).contains(&status) && envelope.success == Some(true) => {
                 Ok(Answer {
