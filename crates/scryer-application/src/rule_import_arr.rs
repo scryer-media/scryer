@@ -269,16 +269,12 @@ pub fn plan_arr_rule_import(
 
     let mut planned = Vec::with_capacity(fetched.custom_formats.len());
     for (index, raw) in fetched.custom_formats.iter().enumerate() {
-        let format_id = raw.get("id").and_then(Value::as_i64);
+        let format_id = raw.id();
         let key = match format_id {
             Some(id) => format!("customformat:{id}"),
             None => format!("customformat:#{index}"),
         };
-        let raw_name = raw
-            .get("name")
-            .and_then(Value::as_str)
-            .map(clean_text)
-            .filter(|name| !name.is_empty());
+        let raw_name = raw.name().map(clean_text).filter(|name| !name.is_empty());
         let by_profile = format_id.and_then(|id| listed.get(&id)).unwrap_or(&empty);
         let mut out_of_range = false;
         let by_profile: HashMap<usize, i32> = by_profile
