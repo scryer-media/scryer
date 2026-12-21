@@ -59,10 +59,40 @@ impl ResponseBodyPreview {
     }
 }
 
-pub async fn read_response_body_preview(
+/// The first [`RESPONSE_BODY_PREVIEW_LIMIT_BYTES`] of a refused answer, kept
+/// as sent so a caller can decode it and log a preview from the one buffer.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ResponseBodyPrefix {
+    pub bytes: Vec<u8>,
+    pub content_length: Option<u64>,
+    pub content_type: Option<String>,
+    read_truncated: bool,
+}
+
+impl ResponseBodyPrefix {
+    /// Whether the bytes are the whole body, judged as the preview judges it.
+    pub fn is_complete(&self) -> bool {
+        !(self.read_truncated
+            || self.bytes.len() > RESPONSE_BODY_PREVIEW_LIMIT_BYTES
+            || self.content_length.is_some_and(|len| {
+                len > self.bytes.len().min(RESPONSE_BODY_PREVIEW_LIMIT_BYTES) as u64
+            }))
+    }
+
+    pub fn preview(&self) -> ResponseBodyPreview {
+        ResponseBodyPreview::from_bytes(
+            &self.bytes,
+            self.content_length,
+            self.content_type.clone(),
+            self.read_truncated,
+        )
+    }
+}
+
+pub async fn read_response_body_prefix(
     response: reqwest::Response,
     read_context: &str,
-) -> AppResult<ResponseBodyPreview> {
+) -> AppResult<ResponseBodyPrefix> {
     let content_length = response.content_length();
     let content_type = response
         .headers()
@@ -75,17 +105,26 @@ pub async fn read_response_body_preview(
             .await
             .map_err(|error| AppError::Repository(format!("{read_context}: {error}")))?;
 
-    Ok(ResponseBodyPreview::from_bytes(
-        &prefix.bytes,
+    Ok(ResponseBodyPrefix {
+        bytes: prefix.bytes,
         content_length,
         content_type,
-        prefix.truncated,
-    ))
+        read_truncated: prefix.truncated,
+    })
+}
+
+pub async fn read_response_body_preview(
+    response: reqwest::Response,
+    read_context: &str,
+) -> AppResult<ResponseBodyPreview> {
+    Ok(read_response_body_prefix(response, read_context)
+        .await?
+        .preview())
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{RESPONSE_BODY_PREVIEW_LIMIT_BYTES, ResponseBodyPreview};
+    use super::{RESPONSE_BODY_PREVIEW_LIMIT_BYTES, ResponseBodyPrefix, ResponseBodyPreview};
 
     #[test]
     fn preview_escapes_multiline_html_for_single_line_logging() {
@@ -96,6 +135,29 @@ mod tests {
             "<!DOCTYPE html>\\n<html>bad gateway</html>"
         );
         assert!(!preview.truncated);
+    }
+
+    #[test]
+    fn a_prefix_is_complete_exactly_when_its_preview_is_not_truncated() {
+        for (bytes, content_length, read_truncated) in [
+            (b"{}".to_vec(), Some(2), false),
+            (b"{}".to_vec(), None, false),
+            (b"{}".to_vec(), Some(3), false),
+            (b"{}".to_vec(), None, true),
+            (
+                vec![b'x'; RESPONSE_BODY_PREVIEW_LIMIT_BYTES],
+                Some(RESPONSE_BODY_PREVIEW_LIMIT_BYTES as u64 + 1),
+                false,
+            ),
+        ] {
+            let prefix = ResponseBodyPrefix {
+                bytes,
+                content_length,
+                content_type: None,
+                read_truncated,
+            };
+            assert_eq!(prefix.is_complete(), !prefix.preview().truncated);
+        }
     }
 
     #[test]

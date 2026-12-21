@@ -22,7 +22,7 @@ use scryer_outbound_http::{
 use serde::{Deserialize, Serialize};
 use tracing::{debug, info, warn};
 
-use crate::metadata::response_body::read_response_body_preview;
+use crate::metadata::response_body::read_response_body_prefix;
 
 const SETTINGS_SCOPE_SYSTEM: &str = "system";
 const PQ_CLIENT_FAMILY: &str = "scryer-stable";
@@ -878,8 +878,8 @@ pub async fn registration_response_error(
         .and_then(|header| header.to_str().ok())
         .and_then(parse_retry_after)
         .map(|(delay, _source)| delay);
-    let preview = match read_response_body_preview(response, operation).await {
-        Ok(preview) => preview,
+    let prefix = match read_response_body_prefix(response, operation).await {
+        Ok(prefix) => prefix,
         Err(error) => {
             return EnrollmentError::Other(format!(
                 "{operation} failed (HTTP {status}): response body read failed: {error}"
@@ -888,9 +888,8 @@ pub async fn registration_response_error(
     };
 
     if status.as_u16() == 422
-        && !preview.truncated
-        && let Ok(parsed) =
-            scryer_codec::json::from_slice::<RegistrationErrorBody>(preview.text.as_bytes())
+        && prefix.is_complete()
+        && let Ok(parsed) = scryer_codec::json::from_slice::<RegistrationErrorBody>(&prefix.bytes)
         && parsed.error == Some(VersionCompatibilityErrorCode::VersionIncompatible)
     {
         return EnrollmentError::VersionIncompatible(VersionIncompatible {
@@ -906,6 +905,7 @@ pub async fn registration_response_error(
         });
     }
 
+    let preview = prefix.preview();
     warn!(
         operation,
         status = %status,
