@@ -324,7 +324,11 @@ impl Registry {
 
     /// Keep connection `id`'s check-in when it says the worker makes
     /// previews, and forget it when it does not.
-    pub fn note_previews(&self, id: ConnectionId, check_in: &scryer_transcode_link::checkin::CheckIn) {
+    pub fn note_previews(
+        &self,
+        id: ConnectionId,
+        check_in: &scryer_transcode_link::checkin::CheckIn,
+    ) {
         if let Some(conn) = self.lock().connections.get_mut(&id) {
             conn.preview_check_in = check_in.previews.then(|| Arc::new(check_in.clone()));
         }
@@ -483,8 +487,10 @@ impl Registry {
         &self,
     ) -> HashMap<String, Arc<scryer_transcode_link::checkin::CheckIn>> {
         let inner = self.lock();
-        let mut latest: HashMap<&str, (u64, Option<&Arc<scryer_transcode_link::checkin::CheckIn>>)> =
-            HashMap::new();
+        let mut latest: HashMap<
+            &str,
+            (u64, Option<&Arc<scryer_transcode_link::checkin::CheckIn>>),
+        > = HashMap::new();
         for conn in inner.connections.values() {
             let open = conn
                 .control
