@@ -44,10 +44,6 @@ fragment DiscoveryCollectionCompletionTitleFields on DiscoveryCollectionCompleti
     category
     key
     name
-    rank
-    weight
-    is_adult
-    is_spoiler
   }
   affinity_signals {
     affinity_key

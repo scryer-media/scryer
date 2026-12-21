@@ -1,8 +1,10 @@
 use crate::library_scan::{
-    DiscoveryContextChangeType, DiscoveryContextChangedSubjectInput, DiscoveryContextChangesInput,
-    DiscoveryContextMediumMixInput, DiscoveryContextSnapshotPageResult,
-    DiscoveryContextSnapshotSubmitInput, DiscoveryDashboardResult, DiscoveryDashboardSection,
-    DiscoveryExternalIdInput, DiscoveryPublicFeedInput, DiscoverySubjectInput, DiscoveryTitle,
+    DiscoveryChartSignal, DiscoveryContextChangeType, DiscoveryContextChangedSubjectInput,
+    DiscoveryContextChangesInput, DiscoveryContextMediumMixInput,
+    DiscoveryContextSnapshotPageResult, DiscoveryContextSnapshotSubmitInput,
+    DiscoveryDashboardResult, DiscoveryDashboardSection, DiscoveryExternalIdInput,
+    DiscoveryProviderSignal, DiscoveryPublicFeedInput, DiscoveryRankComponent,
+    DiscoverySnapshotFacetGroup, DiscoverySourceTag, DiscoverySubjectInput, DiscoveryTitle,
 };
 use crate::ports::{
     CatalogDiscoveryGroup, CatalogDiscoveryGroupKind, CatalogDiscoveryQuery,
@@ -29,7 +31,6 @@ use scryer_domain::{
     LibraryPermission, MediaFacet, Title, TitleContextSnapshot, User, title_catalog_sort_input,
 };
 use serde::{Deserialize, Serialize};
-use serde_json::Value as JsonValue;
 use std::cmp::Ordering;
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::time::Instant;
@@ -269,13 +270,13 @@ pub(crate) use catalog::discovery_library_growth_warrants_snapshot;
 pub use catalog::{
     CatalogOwnershipDecisions, catalog_owned_probe_for_targets, catalog_ownership_decisions,
 };
-#[cfg(test)]
-pub(crate) use context::build_discovery_library_context;
 pub(crate) use context::{
-    build_projected_discovery_library_context, coalesce_pending_context_change,
+    SnapshotRecords, build_projected_discovery_library_context, coalesce_pending_context_change,
     incremental_item_records, pending_context_change_from_domain_event, public_feed_item_records,
-    public_feed_section_records, snapshot_item_records,
+    public_feed_section_records,
 };
+#[cfg(test)]
+pub(crate) use context::{build_discovery_library_context, snapshot_item_records};
 #[cfg(test)]
 pub(crate) use library_graph::{
     LIBRARY_GRAPH_AXIS, LIBRARY_GRAPH_MIN_COSINE, LIBRARY_GRAPH_NEIGHBORS_PER_NODE,
@@ -290,8 +291,8 @@ pub use neighbors::{
 };
 pub(crate) use records::{
     pending_context_changes_need_snapshot_reconciliation,
-    pending_context_changes_resolved_key_count, snapshot_facet_records,
-    title_more_like_this_item_records, title_recommendations_subject,
+    pending_context_changes_resolved_key_count, title_more_like_this_item_records,
+    title_recommendations_subject,
 };
 
 /// How the viewer's library holds one discovery item.

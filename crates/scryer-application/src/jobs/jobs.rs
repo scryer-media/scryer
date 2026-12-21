@@ -1,11 +1,11 @@
 use super::*;
 use crate::discovery::{
-    DiscoveryContextDefaults, DiscoveryLibraryContext, LibraryGraphRebuildSummary,
+    DiscoveryContextDefaults, DiscoveryLibraryContext, LibraryGraphRebuildSummary, SnapshotRecords,
     build_projected_discovery_library_context, coalesce_pending_context_change,
     discovery_library_growth_warrants_snapshot, incremental_item_records,
     library_graph_facets_for_changes, pending_context_change_from_domain_event,
     pending_context_changes_need_snapshot_reconciliation, public_feed_item_records,
-    public_feed_section_records, snapshot_facet_records, snapshot_item_records,
+    public_feed_section_records,
 };
 use crate::domain_events::{DomainEventActor, new_job_run_domain_event};
 use crate::scheduler;
@@ -3836,7 +3836,8 @@ impl AppUseCase {
             });
         }
 
-        let mut pages = Vec::new();
+        let subject_provenance = library_context.subject_provenance_by_key();
+        let mut snapshot_records = SnapshotRecords::new(&run_id, &subject_provenance);
         for page_number in 1..=status_result.page_count.max(0) {
             let page = match self
                 .services
@@ -3874,7 +3875,7 @@ impl AppUseCase {
                     });
                 }
             };
-            pages.push(page);
+            snapshot_records.push_page(page)?;
         }
 
         if !self.renew_discovery_sync_lease(lease_owner_id).await? {
@@ -3904,19 +3905,7 @@ impl AppUseCase {
         }
 
         let completed_at = self.runtime.environment.now();
-        let snapshot_titles = pages
-            .iter()
-            .flat_map(|page| page.items.iter().cloned())
-            .collect::<Vec<_>>();
-        let subject_provenance = library_context.subject_provenance_by_key();
-        let items = snapshot_item_records(
-            &run_id,
-            &run_id,
-            &snapshot_titles,
-            &subject_provenance,
-            completed_at,
-        )?;
-        let facets = snapshot_facet_records(&run_id, &pages)?;
+        let (items, facets) = snapshot_records.finish(completed_at);
         let submitted_subjects = library_context.submitted_subject_records(&run_id)?;
 
         run.status = "complete".to_string();

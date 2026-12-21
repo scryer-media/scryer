@@ -595,6 +595,7 @@ pub(super) fn discovery_context_fingerprint(
     format!("blake3:{}", blake3::hash(&bytes).to_hex())
 }
 
+#[cfg(test)]
 pub(crate) fn snapshot_item_records(
     run_id: &str,
     base_generation_id: &str,
@@ -618,6 +619,67 @@ pub(crate) fn snapshot_item_records(
             )
         })
         .collect()
+}
+
+/// A context snapshot's item and facet records, built page by page as the
+/// pages arrive. A sync holds these records and the one page being read,
+/// never every decoded page: the snapshot commits as one transaction, so the
+/// records themselves must all be in hand when it does.
+pub(crate) struct SnapshotRecords<'a> {
+    run_id: &'a str,
+    provenance_by_subject_key: &'a HashMap<String, Vec<DiscoveryLibraryProvenance>>,
+    items: Vec<DiscoveryItemRecord>,
+    facets: Vec<DiscoveryFacetRecord>,
+}
+
+impl<'a> SnapshotRecords<'a> {
+    pub(crate) fn new(
+        run_id: &'a str,
+        provenance_by_subject_key: &'a HashMap<String, Vec<DiscoveryLibraryProvenance>>,
+    ) -> Self {
+        Self {
+            run_id,
+            provenance_by_subject_key,
+            items: Vec::new(),
+            facets: Vec::new(),
+        }
+    }
+
+    /// Converts one page and drops it. Items keep the snapshot-wide index
+    /// they would have had with every page read first, so ids and order are
+    /// the same.
+    pub(crate) fn push_page(&mut self, page: DiscoveryContextSnapshotPageResult) -> AppResult<()> {
+        let DiscoveryContextSnapshotPageResult { items, facets, .. } = page;
+        self.items.reserve(items.len());
+        for item in &items {
+            let index = self.items.len();
+            self.items.push(discovery_item_record(
+                self.run_id,
+                self.run_id,
+                "context_snapshot",
+                None,
+                index,
+                item,
+                self.provenance_by_subject_key,
+                DateTime::<Utc>::UNIX_EPOCH,
+            )?);
+        }
+        append_snapshot_page_facet_records(self.run_id, facets, &mut self.facets);
+        Ok(())
+    }
+
+    /// The records to commit, stamped with the time the snapshot completed.
+    pub(crate) fn finish(
+        self,
+        completed_at: DateTime<Utc>,
+    ) -> (Vec<DiscoveryItemRecord>, Vec<DiscoveryFacetRecord>) {
+        let mut items = self.items;
+        for item in &mut items {
+            item.created_at = completed_at;
+            item.updated_at = completed_at;
+        }
+        (items, self.facets)
+    }
 }
 
 pub(crate) fn incremental_item_records(

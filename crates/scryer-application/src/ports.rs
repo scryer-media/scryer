@@ -989,11 +989,52 @@ pub struct DiscoveryExternalIdRecord {
     pub key: String,
 }
 
-#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize, PartialEq)]
 pub struct DiscoveryRankComponentRecord {
     pub component_index: i32,
     pub component_name: Option<String>,
-    pub component_value: Option<String>,
+    /// SMG's numeric contribution. `None` only for a row stored before the
+    /// value was kept as a number whose text does not read as one.
+    #[serde(default, deserialize_with = "deserialize_rank_component_value")]
+    pub component_value: Option<f64>,
+}
+
+/// The stored form of a rank component's value, read back from the neighbour
+/// cache: a number, or the text that rows written before the value was typed
+/// carry.
+#[derive(serde::Deserialize)]
+#[serde(untagged)]
+enum StoredRankComponentValue {
+    Number(f64),
+    Text(String),
+}
+
+impl StoredRankComponentValue {
+    fn into_value(self) -> Option<f64> {
+        match self {
+            Self::Number(value) => Some(value),
+            Self::Text(text) => parse_legacy_rank_component_value(&text),
+        }
+    }
+}
+
+/// Reads a rank component value stored as text before it was kept as a
+/// number. The one conversion for that legacy form; empty or non-numeric text
+/// reads as no value.
+pub fn parse_legacy_rank_component_value(text: &str) -> Option<f64> {
+    text.trim()
+        .parse::<f64>()
+        .ok()
+        .filter(|value| value.is_finite())
+}
+
+fn deserialize_rank_component_value<'de, D>(deserializer: D) -> Result<Option<f64>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    let stored =
+        <Option<StoredRankComponentValue> as serde::Deserialize>::deserialize(deserializer)?;
+    Ok(stored.and_then(StoredRankComponentValue::into_value))
 }
 
 #[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize, PartialEq, Eq)]

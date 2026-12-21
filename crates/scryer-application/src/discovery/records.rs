@@ -34,25 +34,24 @@ pub(super) fn public_feed_section_record(
     })
 }
 
-pub(crate) fn snapshot_facet_records(
+/// Appends one snapshot page's facet values, in page order, to `facets`. The
+/// page's facet groups are consumed, not copied.
+pub(crate) fn append_snapshot_page_facet_records(
     run_id: &str,
-    pages: &[DiscoveryContextSnapshotPageResult],
-) -> AppResult<Vec<DiscoveryFacetRecord>> {
-    let mut facets = Vec::new();
-    for page in pages {
-        for group in &page.facets {
-            for value in &group.values {
-                facets.push(DiscoveryFacetRecord {
-                    run_id: run_id.to_string(),
-                    facet_name: group.name.clone(),
-                    facet_value: value.value.clone(),
-                    smg_count: Some(i64::from(value.count)),
-                    local_count: None,
-                });
-            }
+    page_facets: Vec<DiscoverySnapshotFacetGroup>,
+    facets: &mut Vec<DiscoveryFacetRecord>,
+) {
+    for group in page_facets {
+        for value in group.values {
+            facets.push(DiscoveryFacetRecord {
+                run_id: run_id.to_string(),
+                facet_name: group.name.clone(),
+                facet_value: value.value,
+                smg_count: Some(i64::from(value.count)),
+                local_count: None,
+            });
         }
     }
-    Ok(facets)
 }
 
 #[expect(
@@ -93,7 +92,7 @@ pub(super) fn discovery_item_record(
         background_url: non_empty_string(&item.background_url),
         overview: non_empty_string(&item.overview),
         content_type: non_empty_string(&item.content_type),
-        canonical_tags: discovery_canonical_tags(item),
+        canonical_tags: item.canonical_tags.clone(),
         affinity_signals: item.affinity_signals.clone(),
         is_adult: item.is_adult,
         content_ratings: item.content_ratings.clone(),
@@ -107,8 +106,8 @@ pub(super) fn discovery_item_record(
         best_source: non_empty_string(&item.best_source),
         relation_types: item.relation_types.clone(),
         relation_subtypes: item.relation_subtypes.clone(),
-        chart_signals: discovery_json_signal_values(&item.chart_signals),
-        provider_signals: discovery_json_signal_values(&item.provider_signals),
+        chart_signals: discovery_chart_signal_terms(&item.chart_signals),
+        provider_signals: discovery_provider_signal_terms(&item.provider_signals),
         rank_components: discovery_rank_component_records(&item.rank_components),
         source_count: Some(item.source_count),
         edge_count: Some(item.edge_count),
@@ -405,17 +404,16 @@ pub(super) fn discovery_item_library_provenance_records(
     provenance
 }
 
-pub(super) fn discovery_source_tag_records(values: &[JsonValue]) -> Vec<DiscoverySourceTagRecord> {
-    values
-        .iter()
-        .map(|value| {
-            let category = json_object_string(value, &["category", "type"]);
-            let name = json_object_string(value, &["name", "label", "value"]);
-            DiscoverySourceTagRecord {
-                category,
-                name,
-                values: unique_json_text_values(value),
-            }
+/// A source tag's record: its category and name, and as values the provider
+/// that tagged the title and the tag's own key, trimmed, empty ones dropped.
+pub(super) fn discovery_source_tag_records(
+    tags: &[DiscoverySourceTag],
+) -> Vec<DiscoverySourceTagRecord> {
+    tags.iter()
+        .map(|tag| DiscoverySourceTagRecord {
+            category: non_empty_string(&tag.category),
+            name: non_empty_string(&tag.name),
+            values: unique_discovery_text_terms(vec![tag.source.clone(), tag.key.clone()]),
         })
         .collect()
 }
@@ -450,38 +448,33 @@ pub(super) fn discovery_canonical_facet_terms(item: &DiscoveryTitle) -> Vec<Stri
     unique_discovery_text_terms(values)
 }
 
-pub(super) fn discovery_canonical_tags(
-    item: &DiscoveryTitle,
-) -> Vec<scryer_domain::CanonicalMediaTag> {
-    item.canonical_tags
-        .iter()
-        .filter_map(|value| serde_json::from_value(value.clone()).ok())
-        .collect()
-}
-
-pub(super) fn canonical_discovery_terms_from_canonical_tag(value: &JsonValue) -> Vec<String> {
-    let mut terms = unique_json_text_values(value)
-        .into_iter()
-        .filter_map(|value| canonical_discovery_term(&value).map(str::to_string))
+/// The canonical genre and theme facet terms a canonical tag gives a
+/// discovery title.
+///
+/// A key (or source tag key, source or name) already in the
+/// `canonical:genre:…` / `canonical:theme:…` form is the term. Otherwise a
+/// genre or theme tag yields `canonical:{category}:{slug}` from the tail of
+/// its key, or of its name when the key is empty.
+pub(super) fn canonical_discovery_terms_from_canonical_tag(tag: &CanonicalMediaTag) -> Vec<String> {
+    let terms = std::iter::once(tag.key.as_str())
+        .chain(std::iter::once(tag.name.as_str()))
+        .chain(tag.sources.iter().map(String::as_str))
+        .chain(tag.source_tag_keys.iter().map(String::as_str))
+        .filter_map(canonical_discovery_term)
+        .map(str::to_string)
         .collect::<Vec<_>>();
     if !terms.is_empty() {
         return unique_discovery_text_terms(terms);
     }
 
-    if !value.is_object() {
-        return Vec::new();
-    }
-    let Some(category) = json_object_string(value, &["category", "type"]) else {
-        return Vec::new();
-    };
-    let category = category.trim().to_ascii_lowercase();
+    let category = tag.category.trim().to_ascii_lowercase();
     if category != "genre" && category != "theme" {
         return Vec::new();
     }
-    let Some(label) = json_object_string(value, &["key", "name", "label", "value"]) else {
-        return Vec::new();
-    };
-    let label = label.trim();
+    let label = [tag.key.trim(), tag.name.trim()]
+        .into_iter()
+        .find(|label| !label.is_empty())
+        .unwrap_or_default();
     if label.is_empty() {
         return Vec::new();
     }
@@ -499,8 +492,7 @@ pub(super) fn canonical_discovery_terms_from_canonical_tag(value: &JsonValue) ->
     if tail.is_empty() {
         return Vec::new();
     }
-    terms.push(format!("canonical:{category}:{tail}"));
-    unique_discovery_text_terms(terms)
+    vec![format!("canonical:{category}:{tail}")]
 }
 
 pub(super) fn unique_discovery_text_terms(values: Vec<String>) -> Vec<String> {
@@ -570,71 +562,33 @@ pub(super) fn format_canonical_discovery_label(value: &str) -> String {
         .join(" ")
 }
 
-pub(super) fn discovery_json_signal_values(values: &[JsonValue]) -> Vec<String> {
-    let mut signals = Vec::new();
-    let mut seen = HashSet::new();
-    for value in values {
-        for signal in unique_json_text_values(value) {
-            let key = normalize_discovery_filter_value(&signal);
-            if !key.is_empty() && seen.insert(key) {
-                signals.push(signal);
-            }
-        }
-    }
-    signals
+/// The charts a title appears on, as their chart keys in SMG's order, once
+/// each.
+pub(super) fn discovery_chart_signal_terms(signals: &[DiscoveryChartSignal]) -> Vec<String> {
+    unique_discovery_text_terms(
+        signals
+            .iter()
+            .map(|signal| signal.chart_key.clone())
+            .collect(),
+    )
+}
+
+/// The watch providers offering a title, as their provider keys in SMG's
+/// order, once each.
+pub(super) fn discovery_provider_signal_terms(signals: &[DiscoveryProviderSignal]) -> Vec<String> {
+    unique_discovery_text_terms(signals.iter().map(|signal| signal.key.clone()).collect())
 }
 
 pub(super) fn discovery_rank_component_records(
-    values: &[JsonValue],
+    components: &[DiscoveryRankComponent],
 ) -> Vec<DiscoveryRankComponentRecord> {
-    values
+    components
         .iter()
         .enumerate()
-        .map(|(index, value)| DiscoveryRankComponentRecord {
+        .map(|(index, component)| DiscoveryRankComponentRecord {
             component_index: index as i32,
-            component_name: json_object_string(value, &["name", "key", "component", "type"]),
-            component_value: json_object_string(
-                value,
-                &["value", "score", "weight", "contribution"],
-            )
-            .or_else(|| unique_json_text_values(value).first().cloned()),
-        })
-        .collect()
-}
-
-pub(super) fn json_object_string(value: &JsonValue, keys: &[&str]) -> Option<String> {
-    let object = value.as_object()?;
-    keys.iter().find_map(|key| {
-        object
-            .get(*key)
-            .and_then(json_scalar_string)
-            .map(|value| value.trim().to_string())
-            .filter(|value| !value.is_empty())
-    })
-}
-
-pub(super) fn json_scalar_string(value: &JsonValue) -> Option<String> {
-    match value {
-        JsonValue::String(value) => Some(value.clone()),
-        JsonValue::Number(value) => Some(value.to_string()),
-        JsonValue::Bool(value) => Some(value.to_string()),
-        JsonValue::Null | JsonValue::Array(_) | JsonValue::Object(_) => None,
-    }
-}
-
-pub(super) fn unique_json_text_values(value: &JsonValue) -> Vec<String> {
-    let mut values = Vec::new();
-    collect_json_text_values(value, &mut values);
-    let mut seen = HashSet::new();
-    values
-        .into_iter()
-        .filter_map(|value| {
-            let value = value.trim().to_string();
-            if value.is_empty() {
-                return None;
-            }
-            let key = normalize_discovery_filter_value(&value);
-            seen.insert(key).then_some(value)
+            component_name: non_empty_string(&component.name),
+            component_value: Some(component.value).filter(|value| value.is_finite()),
         })
         .collect()
 }
