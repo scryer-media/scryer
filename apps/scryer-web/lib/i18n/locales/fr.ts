@@ -17487,6 +17487,7 @@ const fr: LocaleDictionary = {
   "optical.refusal.menuTimedOut": "Le menu n’a pas pu être dessiné à temps.",
   "optical.drive.import": "Importer",
   "optical.drive.viewImport": "Voir l'importation",
+  "optical.drive.viewTitleImport": "Voir l'importation de ce titre",
   "optical.drive.eject": "Éjecter",
   "optical.ejected": "Le tiroir du lecteur a été ouvert.",
   "optical.importCancelled": "L'importation du disque a été annulée.",

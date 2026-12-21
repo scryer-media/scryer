@@ -17084,6 +17084,7 @@ const fi: LocaleDictionary = {
   "optical.refusal.menuTimedOut": "Valikkoa ei saatu piirrettyä ajoissa.",
   "optical.drive.import": "Tuo",
   "optical.drive.viewImport": "Näytä tuonti",
+  "optical.drive.viewTitleImport": "Näytä tämän nimikkeen tuonti",
   "optical.drive.eject": "Poista levy",
   "optical.ejected": "Aseman levykelkka avattiin.",
   "optical.importCancelled": "Levyn tuonti peruttiin.",

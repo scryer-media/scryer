@@ -17288,6 +17288,7 @@ const ru: LocaleDictionary = {
   "optical.refusal.menuTimedOut": "Не удалось вовремя отрисовать меню.",
   "optical.drive.import": "Импортировать",
   "optical.drive.viewImport": "Открыть импорт",
+  "optical.drive.viewTitleImport": "Открыть импорт этого названия",
   "optical.drive.eject": "Извлечь",
   "optical.ejected": "Лоток привода открыт.",
   "optical.importCancelled": "Импорт диска отменён.",

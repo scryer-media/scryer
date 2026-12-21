@@ -17155,6 +17155,7 @@ const uk: LocaleDictionary = {
   "optical.refusal.menuTimedOut": "Не вдалося вчасно намалювати меню.",
   "optical.drive.import": "Імпортувати",
   "optical.drive.viewImport": "Переглянути імпорт",
+  "optical.drive.viewTitleImport": "Переглянути імпорт цієї назви",
   "optical.drive.eject": "Вийняти",
   "optical.ejected": "Лоток приводу відкрито.",
   "optical.importCancelled": "Імпорт диска скасовано.",

@@ -15401,6 +15401,7 @@ const zh_CN: LocaleDictionary = {
   "optical.refusal.menuTimedOut": "未能及时绘制菜单。",
   "optical.drive.import": "导入",
   "optical.drive.viewImport": "查看导入",
+  "optical.drive.viewTitleImport": "查看此标题的导入",
   "optical.drive.eject": "弹出",
   "optical.ejected": "光驱托盘已打开。",
   "optical.importCancelled": "光盘导入已取消。",

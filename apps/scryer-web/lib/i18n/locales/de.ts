@@ -17365,6 +17365,7 @@ const de: LocaleDictionary = {
     "Das Menü konnte nicht rechtzeitig gezeichnet werden.",
   "optical.drive.import": "Importieren",
   "optical.drive.viewImport": "Import anzeigen",
+  "optical.drive.viewTitleImport": "Import dieses Titels anzeigen",
   "optical.drive.eject": "Auswerfen",
   "optical.ejected": "Die Schublade des Laufwerks wurde geöffnet.",
   "optical.importCancelled": "Der Disc-Import wurde abgebrochen.",

@@ -17162,6 +17162,7 @@ const sv: LocaleDictionary = {
   "optical.refusal.menuTimedOut": "Menyn kunde inte ritas i tid.",
   "optical.drive.import": "Importera",
   "optical.drive.viewImport": "Visa import",
+  "optical.drive.viewTitleImport": "Visa den här titelns import",
   "optical.drive.eject": "Mata ut",
   "optical.ejected": "Enhetens lucka öppnades.",
   "optical.importCancelled": "Skivimporten avbröts.",

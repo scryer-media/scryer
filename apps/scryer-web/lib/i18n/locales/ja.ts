@@ -17127,6 +17127,7 @@ const ja: LocaleDictionary = {
   "optical.refusal.menuTimedOut": "メニューを時間内に描画できませんでした。",
   "optical.drive.import": "インポート",
   "optical.drive.viewImport": "インポートを表示",
+  "optical.drive.viewTitleImport": "このタイトルのインポートを表示",
   "optical.drive.eject": "取り出し",
   "optical.ejected": "ドライブのトレイを開きました。",
   "optical.importCancelled": "ディスクのインポートをキャンセルしました。",

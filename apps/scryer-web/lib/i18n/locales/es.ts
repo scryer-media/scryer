@@ -17414,6 +17414,7 @@ const es: LocaleDictionary = {
   "optical.refusal.menuTimedOut": "No se pudo dibujar el menú a tiempo.",
   "optical.drive.import": "Importar",
   "optical.drive.viewImport": "Ver importación",
+  "optical.drive.viewTitleImport": "Ver la importación de este título",
   "optical.drive.eject": "Expulsar",
   "optical.ejected": "Se abrió la bandeja de la unidad.",
   "optical.importCancelled": "Se canceló la importación del disco.",

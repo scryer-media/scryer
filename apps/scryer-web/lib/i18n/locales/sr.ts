@@ -17130,6 +17130,7 @@ const sr: LocaleDictionary = {
   "optical.refusal.menuTimedOut": "Мени није могао да се исцрта на време.",
   "optical.drive.import": "Увези",
   "optical.drive.viewImport": "Прикажи увоз",
+  "optical.drive.viewTitleImport": "Прикажи увоз овог наслова",
   "optical.drive.eject": "Избаци",
   "optical.ejected": "Фиока уређаја је отворена.",
   "optical.importCancelled": "Увоз диска је отказан.",

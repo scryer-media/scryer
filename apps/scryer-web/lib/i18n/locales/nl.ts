@@ -17208,6 +17208,7 @@ const nl: LocaleDictionary = {
   "optical.refusal.menuTimedOut": "Het menu kon niet op tijd worden getekend.",
   "optical.drive.import": "Importeren",
   "optical.drive.viewImport": "Import bekijken",
+  "optical.drive.viewTitleImport": "Import van deze titel bekijken",
   "optical.drive.eject": "Uitwerpen",
   "optical.ejected": "De lade van het station is geopend.",
   "optical.importCancelled": "De schijfimport is geannuleerd.",

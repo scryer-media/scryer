@@ -17141,6 +17141,7 @@ const nb: LocaleDictionary = {
   "optical.refusal.menuTimedOut": "Menyen kunne ikke tegnes i tide.",
   "optical.drive.import": "Importer",
   "optical.drive.viewImport": "Vis import",
+  "optical.drive.viewTitleImport": "Vis importen for denne tittelen",
   "optical.drive.eject": "Løs ut",
   "optical.ejected": "Skuffen i stasjonen ble åpnet.",
   "optical.importCancelled": "Plateimporten ble avbrutt.",

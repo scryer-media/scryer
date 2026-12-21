@@ -17113,6 +17113,7 @@ const da: LocaleDictionary = {
   "optical.refusal.menuTimedOut": "Menuen kunne ikke tegnes i tide.",
   "optical.drive.import": "Importér",
   "optical.drive.viewImport": "Vis import",
+  "optical.drive.viewTitleImport": "Vis denne titels import",
   "optical.drive.eject": "Skub ud",
   "optical.ejected": "Drevets skuffe blev åbnet.",
   "optical.importCancelled": "Diskimporten blev annulleret.",

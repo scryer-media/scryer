@@ -16857,6 +16857,7 @@ const tr: LocaleDictionary = {
   "optical.refusal.menuTimedOut": "Menü zamanında çizilemedi.",
   "optical.drive.import": "İçe aktar",
   "optical.drive.viewImport": "İçe aktarmayı görüntüle",
+  "optical.drive.viewTitleImport": "Bu başlığın içe aktarmasını görüntüle",
   "optical.drive.eject": "Çıkar",
   "optical.ejected": "Sürücünün tepsisi açıldı.",
   "optical.importCancelled": "Disk içe aktarması iptal edildi.",

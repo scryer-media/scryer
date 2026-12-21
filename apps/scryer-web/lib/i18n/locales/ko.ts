@@ -16714,6 +16714,7 @@ const ko: LocaleDictionary = {
   "optical.refusal.menuTimedOut": "메뉴를 제시간에 그리지 못했습니다.",
   "optical.drive.import": "가져오기",
   "optical.drive.viewImport": "가져오기 보기",
+  "optical.drive.viewTitleImport": "이 타이틀의 가져오기 보기",
   "optical.drive.eject": "꺼내기",
   "optical.ejected": "드라이브 트레이가 열렸습니다.",
   "optical.importCancelled": "디스크 가져오기가 취소되었습니다.",

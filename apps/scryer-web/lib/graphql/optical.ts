@@ -180,15 +180,20 @@ export const opticalImportsQuery = `query OpticalImports($first: Int, $after: St
   }
 }`;
 
-// The open imports, to offer a drive's import where a disc is chosen. A
-// drive holds at most one open import.
-export const opticalOpenImportsQuery = `query OpticalOpenImports {
-  opticalImports(first: 200, state: OPEN) {
+// The open imports, to offer a drive's import where a disc is chosen. Read
+// page by page: a drive can have several, of which at most one holds it.
+export const opticalOpenImportsQuery = `query OpticalOpenImports($after: String) {
+  opticalImports(first: 200, after: $after, state: OPEN) {
     items {
       id
       driveId
       state
+      readPhase
+      titleId
+      discLabel
     }
+    endCursor
+    hasNextPage
   }
 }`;
 

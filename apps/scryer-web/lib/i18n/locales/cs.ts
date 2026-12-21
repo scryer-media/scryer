@@ -16912,6 +16912,7 @@ const cs: LocaleDictionary = {
   "optical.refusal.menuTimedOut": "Nabídku se nepodařilo včas vykreslit.",
   "optical.drive.import": "Importovat",
   "optical.drive.viewImport": "Zobrazit import",
+  "optical.drive.viewTitleImport": "Zobrazit import tohoto titulu",
   "optical.drive.eject": "Vysunout",
   "optical.ejected": "Mechanika disku byla otevřena.",
   "optical.importCancelled": "Import disku byl zrušen.",

@@ -17507,6 +17507,7 @@ const el: LocaleDictionary = {
     "Δεν ήταν δυνατή η σχεδίαση του μενού εγκαίρως.",
   "optical.drive.import": "Εισαγωγή",
   "optical.drive.viewImport": "Προβολή εισαγωγής",
+  "optical.drive.viewTitleImport": "Προβολή εισαγωγής αυτού του τίτλου",
   "optical.drive.eject": "Εξαγωγή δίσκου",
   "optical.ejected": "Η θήκη της μονάδας άνοιξε.",
   "optical.importCancelled": "Η εισαγωγή δίσκου ακυρώθηκε.",

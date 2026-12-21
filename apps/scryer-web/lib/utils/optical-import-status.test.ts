@@ -17,6 +17,7 @@ import {
 } from "./optical-import-status.ts";
 import {
   opticalDriveActions,
+  opticalDriveChoices,
   opticalOpenImportsByDrive,
 } from "./optical-drives.ts";
 import {
@@ -212,7 +213,10 @@ test("a reader reading on the worker shows its stage, then the copy", () => {
     /^Reading the disc on the worker: \S+ \S+ of \S+ \S+$/,
   );
   // A reader that sends as it reads: its own stage, the bytes not added.
-  const streaming = opticalReadProgress({ ...reading, receivedBytes: 8_000_000_000 });
+  const streaming = opticalReadProgress({
+    ...reading,
+    receivedBytes: 8_000_000_000,
+  });
   assert.equal(streaming?.fraction, 0.2);
   // The reader is done: the copy to Scryer.
   const copy = opticalReadProgress({
@@ -330,14 +334,58 @@ test("a drive imports a ready disc, and opens or cancels its open import", () =>
     },
   );
   // Someone else's import opens for viewing but is not cancelled here.
+  // It holds no drive while it waits, so another disc can be imported.
   assert.deepEqual(opticalDriveActions({ state: "READY" }, open.get("w:2")!), {
-    import: false,
+    import: true,
     view: true,
     cancel: false,
     eject: true,
   });
   assert.equal(opticalDriveActions({ state: "EMPTY" }, null).eject, true);
   assert.equal(opticalDriveActions({ state: "FAULTED" }, null).eject, false);
+});
+
+test("a drive offers a new disc beside an import that no longer holds it", () => {
+  const row = (
+    id: string,
+    driveId: string,
+    readPhase: "READING" | "QUEUED" | "READY" | "HELD_FOR_DISC",
+    titleId: string,
+  ) => ({ id, driveId, readPhase, titleId, state: "OPEN" as const });
+  const drives = [
+    { id: "w:1", state: "READY" as const },
+    { id: "w:2", state: "READING" as const },
+    { id: "w:3", state: "EMPTY" as const },
+    { id: "w:4", state: "READY" as const },
+  ];
+  const { byDrive, elsewhere } = opticalDriveChoices(
+    drives,
+    [
+      row("other", "w:1", "READY", "t2"),
+      row("own", "w:1", "READY", "t1"),
+      row("waiting", "w:2", "READY", "t1"),
+      row("reading", "w:2", "READING", "t2"),
+      row("held", "w:3", "HELD_FOR_DISC", "t1"),
+      row("gone", "w:9", "READY", "t1"),
+      row("gone-other", "w:9", "READY", "t2"),
+    ],
+    "t1",
+  );
+  const offered = (drive: string) => {
+    const choice = byDrive.get(drive);
+    return [choice?.inspect, choice?.view?.id ?? null];
+  };
+  // A finished read keeps its import, not the drive: this title's first.
+  assert.deepEqual(offered("w:1"), [true, "own"]);
+  // The import that reads the disc holds the drive.
+  assert.deepEqual(offered("w:2"), [false, "reading"]);
+  assert.deepEqual(offered("w:3"), [false, "held"]);
+  assert.deepEqual(offered("w:4"), [true, null]);
+  // This title's import on a drive no worker reports now is still offered.
+  assert.deepEqual(
+    elsewhere.map((each) => each.id),
+    ["gone"],
+  );
 });
 
 test("only an inspected import without a title waits for its read to start", () => {

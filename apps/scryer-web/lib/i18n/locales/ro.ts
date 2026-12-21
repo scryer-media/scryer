@@ -17459,6 +17459,7 @@ const ro: LocaleDictionary = {
   "optical.refusal.menuTimedOut": "Meniul nu a putut fi desenat la timp.",
   "optical.drive.import": "Importă",
   "optical.drive.viewImport": "Vezi importul",
+  "optical.drive.viewTitleImport": "Vezi importul acestui titlu",
   "optical.drive.eject": "Scoate",
   "optical.ejected": "Sertarul unității a fost deschis.",
   "optical.importCancelled": "Importul discului a fost anulat.",

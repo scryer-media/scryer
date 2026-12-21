@@ -17152,6 +17152,7 @@ const hu: LocaleDictionary = {
   "optical.refusal.menuTimedOut": "A menüt nem sikerült időben megrajzolni.",
   "optical.drive.import": "Importálás",
   "optical.drive.viewImport": "Importálás megtekintése",
+  "optical.drive.viewTitleImport": "E cím importálásának megtekintése",
   "optical.drive.eject": "Kiadás",
   "optical.ejected": "A meghajtó tálcája kinyílt.",
   "optical.importCancelled": "A lemezimportálás megszakítva.",

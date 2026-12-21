@@ -15443,6 +15443,7 @@ const zh_TW: LocaleDictionary = {
   "optical.refusal.menuTimedOut": "未能及時繪製選單。",
   "optical.drive.import": "匯入",
   "optical.drive.viewImport": "檢視匯入",
+  "optical.drive.viewTitleImport": "檢視此標題的匯入",
   "optical.drive.eject": "退出",
   "optical.ejected": "光碟機托盤已開啟。",
   "optical.importCancelled": "光碟匯入已取消。",
