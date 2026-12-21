@@ -3130,7 +3130,7 @@ mod tests {
         assert_eq!(errors.len(), 1);
         assert_eq!(errors[0].response.as_ref().unwrap().status, 429);
         assert_eq!(
-            errors[0].response.as_ref().unwrap().body,
+            errors[0].response.as_ref().unwrap().body.as_ref(),
             b"rate limited body"
         );
         assert_eq!(errors[0].operation, IndexerErrorOperation::ConnectionTest);

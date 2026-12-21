@@ -1399,13 +1399,8 @@ async fn raw_search_with_paging<C: NabContext>(
             }
         };
 
-        let page_result = read_search_page(
-            ctx,
-            body,
-            status,
-            feed_options(ctx, page_limit, extract_fn),
-        )
-        .await?;
+        let page_result =
+            read_search_page(ctx, body, status, feed_options(ctx, page_limit, extract_fn)).await?;
         let (page_results, limits, page_count) = match page_result {
             Ok(page) => (page.results, page.limits, page.item_count),
             Err(PageFault::Provider(error)) => {

@@ -168,13 +168,10 @@ impl NabContext for NativeNabContext<'_> {
     fn read_feed_body<T: Send + 'static>(
         &self,
         body: FeedBody,
-        read: impl FnOnce(&str, Option<&PluginNewznabProfile>, &dyn Fn() -> bool) -> T
-        + Send
-        + 'static,
+        read: impl FnOnce(&str, Option<&PluginNewznabProfile>, &dyn Fn() -> bool) -> T + Send + 'static,
     ) -> impl Future<Output = Option<T>> {
         let response_bytes = body.len();
-        self.feed_bytes
-            .fetch_add(response_bytes, Ordering::Relaxed);
+        self.feed_bytes.fetch_add(response_bytes, Ordering::Relaxed);
         let profile = self.profile.cloned();
         let stop = self.host.native_read_stop();
         async move {
@@ -258,9 +255,10 @@ mod tests {
         let ctx = context(&host);
         let caller = std::thread::current().id();
         let output = ctx
-            .read_feed_body("x".repeat(BLOCKING_READ_BYTES - 1).into(), move |body, _, _| {
-                (body.len(), std::thread::current().id() == caller)
-            })
+            .read_feed_body(
+                "x".repeat(BLOCKING_READ_BYTES - 1).into(),
+                move |body, _, _| (body.len(), std::thread::current().id() == caller),
+            )
             .await;
         assert_eq!(output, Some((BLOCKING_READ_BYTES - 1, true)));
     }
@@ -272,11 +270,14 @@ mod tests {
         host.bind_cancellation(token.clone());
         let ctx = context(&host);
         let output = ctx
-            .read_feed_body("x".repeat(BLOCKING_READ_BYTES).into(), move |_, _, should_stop| {
-                let before = should_stop();
-                token.cancel();
-                (before, should_stop())
-            })
+            .read_feed_body(
+                "x".repeat(BLOCKING_READ_BYTES).into(),
+                move |_, _, should_stop| {
+                    let before = should_stop();
+                    token.cancel();
+                    (before, should_stop())
+                },
+            )
             .await;
         assert_eq!(output, Some((false, true)));
     }
@@ -286,9 +287,10 @@ mod tests {
         let host = host(Duration::ZERO);
         let ctx = context(&host);
         let output = ctx
-            .read_feed_body("x".repeat(BLOCKING_READ_BYTES).into(), |_, _, should_stop| {
-                should_stop()
-            })
+            .read_feed_body(
+                "x".repeat(BLOCKING_READ_BYTES).into(),
+                |_, _, should_stop| should_stop(),
+            )
             .await;
         assert_eq!(output, Some(true));
     }
@@ -304,9 +306,13 @@ mod tests {
             feed_bytes: AtomicUsize::new(0),
         };
         let output = ctx
-            .read_feed_body("x".repeat(BLOCKING_READ_BYTES).into(), |_, read_profile, _| {
-                read_profile.map(|read_profile| read_profile as *const PluginNewznabProfile as usize)
-            })
+            .read_feed_body(
+                "x".repeat(BLOCKING_READ_BYTES).into(),
+                |_, read_profile, _| {
+                    read_profile
+                        .map(|read_profile| read_profile as *const PluginNewznabProfile as usize)
+                },
+            )
             .await;
         // The read is handed the indexer's own profile, not a copy.
         assert_eq!(output, Some(Some(Arc::as_ptr(&profile) as usize)));

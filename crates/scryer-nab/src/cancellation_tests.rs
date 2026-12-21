@@ -221,7 +221,11 @@ fn a_cancel_during_a_long_page_ends_its_read() {
         urls: RefCell::new(Vec::new()),
     };
     let outcome = run(&short, &request);
-    assert!(outcome.is_ok(), "{:?}", outcome.err().map(|e| e.to_string()));
+    assert!(
+        outcome.is_ok(),
+        "{:?}",
+        outcome.err().map(|e| e.to_string())
+    );
 
     // A long page is asked during its read and stops there.
     let long = CancellingIndexer {
@@ -246,5 +250,9 @@ fn a_cancel_during_a_long_page_ends_its_read() {
         urls: RefCell::new(Vec::new()),
     };
     let outcome = run(&uncancelled, &request);
-    assert!(outcome.is_ok(), "{:?}", outcome.err().map(|e| e.to_string()));
+    assert!(
+        outcome.is_ok(),
+        "{:?}",
+        outcome.err().map(|e| e.to_string())
+    );
 }

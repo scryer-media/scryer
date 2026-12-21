@@ -1470,6 +1470,7 @@ fn native_transport_error(error: TransportError) -> scryer_nab::TransportError {
 
 /// One answered attempt. The body is the buffer it was read into, shared with
 /// the captured response, so a caller that keeps it shared holds no copy.
+#[derive(Debug)]
 struct HostHttpResponse {
     status: u16,
     headers: Vec<Header>,
@@ -3862,7 +3863,10 @@ mod tests {
             .expect("terminal solver response should remain supported");
 
         assert_eq!(response.status, 200);
-        assert_eq!(response.body.as_ref(), b"<rss>terminal-solver-response</rss>");
+        assert_eq!(
+            response.body.as_ref(),
+            b"<rss>terminal-solver-response</rss>"
+        );
         assert_eq!(
             server
                 .received_requests()

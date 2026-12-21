@@ -130,9 +130,7 @@ pub trait NabContext {
     fn read_feed_body<T: Send + 'static>(
         &self,
         body: FeedBody,
-        read: impl FnOnce(&str, Option<&PluginNewznabProfile>, &dyn Fn() -> bool) -> T
-        + Send
-        + 'static,
+        read: impl FnOnce(&str, Option<&PluginNewznabProfile>, &dyn Fn() -> bool) -> T + Send + 'static,
     ) -> impl Future<Output = Option<T>> {
         let profile = self.provider_profile().ok().flatten();
         std::future::ready(Some(read(&body, profile, &|| self.is_cancelled())))

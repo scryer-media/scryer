@@ -613,11 +613,17 @@ fn xml_items_past_the_limit_are_counted_without_decoding_their_fields() {
     assert_eq!(overflow.item_count, 10_000);
     assert_eq!(overflow.results.len(), 100);
     assert_eq!(overflow.overflow.len(), 9_900);
-    assert_eq!(overflow.overflow[0].title, "Example.Result.100.1080p & More");
+    assert_eq!(
+        overflow.overflow[0].title,
+        "Example.Result.100.1080p & More"
+    );
 
     // A malformed item past the limit still fails the page.
     let mut broken = wide_xml_page(200);
-    broken.insert_str(broken.len() - "</channel></rss>".len(), "<item><title>Cut</item>");
+    broken.insert_str(
+        broken.len() - "</channel></rss>".len(),
+        "<item><title>Cut</item>",
+    );
     assert!(parse_feed(&broken, options(100)).page.is_err());
 }
 
