@@ -54,7 +54,7 @@ impl From<NabErrorCode> for PluginErrorCode {
 #[derive(Debug)]
 pub enum StateError {
     /// The stored hit-budget window is not valid JSON of the expected shape.
-    DecodeHitBudget(serde_json::Error),
+    DecodeHitBudget(sonic_rs::Error),
     /// The hit-budget window could not be encoded.
     EncodeHitBudget(serde_json::Error),
 }

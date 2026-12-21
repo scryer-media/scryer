@@ -9,9 +9,9 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::time::{Duration, UNIX_EPOCH};
 
+use quick_xml::XmlVersion;
 use quick_xml::escape::resolve_predefined_entity;
 use quick_xml::events::{BytesRef, Event, attributes::Attribute};
-use quick_xml::{Reader, XmlVersion};
 pub use scryer_plugin_sdk::command::{PluginActionRequest, PluginActionResponse};
 pub use scryer_plugin_sdk::host::{PluginHttpRequest, PluginHttpResponse};
 pub use scryer_plugin_sdk::{
@@ -31,6 +31,7 @@ use serde::{Deserialize, Serialize};
 use unicode_normalization::{UnicodeNormalization, char::is_combining_mark};
 use url::Url;
 
+mod codec;
 mod context;
 mod error;
 mod feed;
@@ -314,11 +315,11 @@ impl NewznabConfig {
             http_behavior.pre_request_delay = request_interval_from_config(Some(&interval));
         }
         http_behavior.canonical_imdb_ids = ctx.config_get("imdb_id_format").is_some_and(|value| {
-            matches!(
-                value.trim().to_ascii_lowercase().as_str(),
-                "canonical" | "tt"
-            )
-        });
+        matches!(
+            value.trim().to_ascii_lowercase().as_str(),
+            "canonical" | "tt"
+        )
+    });
         Ok(Self {
             base_url,
             api_key,
@@ -1350,8 +1351,12 @@ async fn raw_search_with_paging<C: NabContext>(
             }
         };
 
-        let page_result =
-            read_search_page(ctx, &body, status, feed_options(ctx, page_limit, extract_fn));
+        let page_result = read_search_page(
+            ctx,
+            &body,
+            status,
+            feed_options(ctx, page_limit, extract_fn),
+        );
         drop(body);
         let (page_results, limits, page_count) = match page_result {
             Ok(page) => (page.results, page.limits, page.item_count),
@@ -3330,7 +3335,7 @@ pub fn reserve_hit_budget_uses<C: NabContext>(
         let stored = expected
             .as_deref()
             .map(|raw| {
-                serde_json::from_slice(raw)
+                codec::decode_json_slice(raw)
                     .map_err(|error| Error::State(StateError::DecodeHitBudget(error)))
             })
             .transpose()?
@@ -3382,7 +3387,7 @@ fn load_hit_budget_state<C: NabContext>(
     let Some(raw) = ctx.state_get(&budget.var_key) else {
         return Ok(StoredHitBudget::default());
     };
-    serde_json::from_slice(&raw).map_err(|error| Error::State(StateError::DecodeHitBudget(error)))
+    codec::decode_json_slice(&raw).map_err(|error| Error::State(StateError::DecodeHitBudget(error)))
 }
 
 fn snapshot_for_budget(
@@ -4626,7 +4631,7 @@ fn cached_search_caps(
     endpoint: &str,
     now: u64,
 ) -> Option<Option<NewznabSearchCaps>> {
-    let stored: StoredSearchCaps = serde_json::from_slice(raw?).ok()?;
+    let stored: StoredSearchCaps = codec::decode_json_slice(raw?).ok()?;
     if stored.endpoint != endpoint || now >= stored.expires_at || stored.fetched_at > now {
         return None;
     }
@@ -4770,8 +4775,7 @@ fn append_query_pairs(base_url: &str, params: &[(String, String)]) -> String {
 }
 
 fn parse_capabilities(body: &[u8]) -> NewznabCapabilities {
-    let mut reader = Reader::from_reader(body);
-    reader.config_mut().trim_text(true);
+    let mut reader = codec::caps_reader(body);
     let mut categories = Vec::new();
     let mut current_category: Option<NewznabCategoryOption> = None;
     let mut in_categories = false;

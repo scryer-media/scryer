@@ -490,7 +490,7 @@ fn read_xml(
     // Text is not trimmed per event: an element's content arrives as several
     // events split at every entity, so the whitespace around `&amp;` belongs
     // to the value. It is trimmed once, when the element closes.
-    let mut reader = quick_xml::NsReader::from_str(body);
+    let mut reader = crate::codec::feed_reader(body);
     let mut provider_error: Option<ProviderError> = None;
     // Set once the document is known not to be a feed; the read then only
     // looks for a provider error.
@@ -713,7 +713,7 @@ fn apply_enclosure(element: &quick_xml::events::BytesStart<'_>, item: &mut XmlIt
 ///
 /// The only JSON decoder entry point for feed bodies.
 fn decode_json<'a, T: Deserialize<'a>>(body: &'a str) -> Result<T, String> {
-    sonic_rs::from_str(body).map_err(|error| error.to_string())
+    crate::codec::decode_json_str(body).map_err(|error| error.to_string())
 }
 
 /// A value the provider writes either alone or as an array of them.
