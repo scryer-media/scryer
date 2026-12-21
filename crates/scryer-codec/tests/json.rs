@@ -389,7 +389,9 @@ fn writer_failure_is_io() {
 #[test]
 fn errors_display_and_source() {
     let error = json::from_str::<OnlyId>(r#"{"id":"x"}"#).unwrap_err();
-    assert!(std::error::Error::source(&error).is_some());
+    // The parser's own error quotes the input, so it is never a source.
+    assert!(std::error::Error::source(&error).is_none());
+    assert!(error.cause().is_some());
     assert!(!error.to_string().is_empty());
 }
 
