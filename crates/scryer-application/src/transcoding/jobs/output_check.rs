@@ -80,8 +80,9 @@ pub enum EdgeFormat {
 }
 
 impl SourceTiming {
-    /// The timing of `source`, whose stream `video` is its main video.
-    pub fn of(source: &AnalysisDetails, video: Option<u32>) -> Self {
+    /// The timing of `source`, read as `format`, whose stream `video` is
+    /// its main video.
+    pub fn of(source: &AnalysisDetails, format: PlannedSourceFormat, video: Option<u32>) -> Self {
         let ns = |seconds: f64| {
             (seconds.is_finite() && seconds > 0.0).then(|| (seconds * 1e9).round() as u64)
         };
@@ -90,14 +91,16 @@ impl SourceTiming {
             .and_then(|stream| stream.metadata.declared_frame_rate.as_ref())
             .filter(|rate| rate.numerator > 0 && rate.denominator > 0)
             .map(|rate| (1e9 * rate.denominator as f64 / rate.numerator as f64).round() as u64);
-        let edge_format = match source
-            .container_format
-            .as_deref()
-            .and_then(PlannedSourceFormat::from_container)
-        {
-            Some(PlannedSourceFormat::Matroska) => Some(EdgeFormat::Matroska),
-            Some(PlannedSourceFormat::Mov) => Some(EdgeFormat::Mp4),
-            _ => None,
+        let edge_format = match format {
+            PlannedSourceFormat::Matroska => Some(EdgeFormat::Matroska),
+            PlannedSourceFormat::Mov => Some(EdgeFormat::Mp4),
+            PlannedSourceFormat::Mpegts
+            | PlannedSourceFormat::Avi
+            | PlannedSourceFormat::Flv
+            | PlannedSourceFormat::Asf
+            | PlannedSourceFormat::Ogg
+            | PlannedSourceFormat::Mxf
+            | PlannedSourceFormat::Mpeg => None,
         };
         let indexed = || {
             source
@@ -726,13 +729,12 @@ mod tests {
         sound.metadata.duration_seconds = Some(59.5);
         sound.metadata.id = Some("2".into());
         sound.metadata.id_source = Some(StreamIdSource::Container);
-        let mut source = AnalysisDetails {
-            container_format: Some("matroska".into()),
+        let source = AnalysisDetails {
             duration_seconds: Some(60.0),
             streams: vec![picture, sound],
             ..AnalysisDetails::default()
         };
-        let timing = SourceTiming::of(&source, Some(0));
+        let timing = SourceTiming::of(&source, PlannedSourceFormat::Matroska, Some(0));
         assert_eq!(timing.duration_ns, Some(60 * SECOND as u64));
         assert_eq!(
             timing.stream_durations_ns,
@@ -742,12 +744,10 @@ mod tests {
         assert_eq!(timing.video_streams, BTreeSet::from([0]));
         assert_eq!(timing.edge_format, Some(EdgeFormat::Matroska));
         assert_eq!(timing.track_numbers, BTreeMap::from([(0, 1), (1, 2)]));
-        source.container_format = Some("mp4".into());
-        let mp4 = SourceTiming::of(&source, Some(0));
+        let mp4 = SourceTiming::of(&source, PlannedSourceFormat::Mov, Some(0));
         assert_eq!(mp4.edge_format, Some(EdgeFormat::Mp4));
         assert_eq!(mp4.track_numbers, BTreeMap::from([(0, 1), (1, 2)]));
-        source.container_format = Some("avi".into());
-        let avi = SourceTiming::of(&source, Some(0));
+        let avi = SourceTiming::of(&source, PlannedSourceFormat::Avi, Some(0));
         assert_eq!((avi.edge_format, avi.track_numbers.len()), (None, 0));
     }
 }

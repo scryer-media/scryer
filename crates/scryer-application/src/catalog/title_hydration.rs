@@ -48,7 +48,7 @@ impl AppUseCase {
             )
             .await?;
         Ok(value_json
-            .and_then(|value_json| serde_json::from_str::<String>(&value_json).ok())
+            .and_then(|value_json| scryer_codec::json::from_str::<String>(&value_json).ok())
             .map(|value| value.trim().to_string())
             .filter(|value| !value.is_empty()))
     }
@@ -57,7 +57,7 @@ impl AppUseCase {
         &self,
         position: Option<&str>,
     ) -> AppResult<()> {
-        let value_json = serde_json::to_string(position.unwrap_or_default())
+        let value_json = scryer_codec::json::to_string(position.unwrap_or_default())
             .map_err(|error| crate::AppError::Repository(error.to_string()))?;
         self.services
             .config

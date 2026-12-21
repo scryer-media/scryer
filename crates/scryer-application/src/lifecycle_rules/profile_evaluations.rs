@@ -307,7 +307,8 @@ pub(crate) fn own_profile_switch_off(
     {
         return None;
     }
-    let provenance = serde_json::from_str::<serde_json::Value>(&run.provenance_json).ok()?;
+    let provenance =
+        scryer_codec::json::from_str::<serde_json::Value>(&run.provenance_json).ok()?;
     if provenance
         .get("profile_switched_off")
         .and_then(serde_json::Value::as_bool)
@@ -315,7 +316,7 @@ pub(crate) fn own_profile_switch_off(
     {
         return None;
     }
-    let before = serde_json::from_str::<serde_json::Value>(&run.before_state_json).ok()?;
+    let before = scryer_codec::json::from_str::<serde_json::Value>(&run.before_state_json).ok()?;
     if before
         .get("profile_slot")
         .and_then(serde_json::Value::as_str)

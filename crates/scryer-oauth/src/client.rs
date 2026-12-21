@@ -10,6 +10,8 @@ use std::collections::HashMap;
 use std::fmt;
 
 use reqwest::Url;
+use scryer_codec::json::lenient::{Text, Unsigned};
+use scryer_codec::lenient_object;
 
 use crate::error::{Endpoint, OAuthError, ProviderErrorCode, sanitize_description};
 use crate::http::{HttpClient, parse_client_url};
@@ -241,28 +243,43 @@ pub fn read_callback(
     }
 }
 
-/// A successful token response (RFC 6749 section 5.1). Fields this client
-/// does not interpret stay in `extra`; `Debug` shows only their names.
+/// A successful token response (RFC 6749 section 5.1), with the OpenID
+/// Connect `id_token` when the provider sent one as a string.
 pub struct TokenResponse {
     pub access_token: Secret,
     pub token_type: String,
     pub expires_in: Option<u64>,
     pub refresh_token: Option<Secret>,
     pub scope: Option<String>,
-    extra: serde_json::Map<String, serde_json::Value>,
+    id_token: Option<Secret>,
 }
 
 impl TokenResponse {
-    /// A string field this client does not interpret, such as `id_token`.
-    pub fn take_extra_string(&mut self, name: &str) -> Option<Secret> {
-        match self.extra.remove(name) {
-            Some(serde_json::Value::String(value)) => Some(Secret::new(value)),
-            _ => None,
-        }
+    /// The OpenID Connect `id_token`, taken out of the response.
+    pub fn take_id_token(&mut self) -> Option<Secret> {
+        self.id_token.take()
     }
+}
 
-    pub fn has_extra(&self, name: &str) -> bool {
-        self.extra.contains_key(name)
+lenient_object! {
+    /// A token endpoint answer as sent. A field of another JSON type reads
+    /// as absent, so [`parse_token_response`] judges each one itself; any
+    /// other field is skipped without being decoded.
+    struct TokenResponseWire (exact) {
+        access_token: Text = "access_token",
+        token_type: Text = "token_type",
+        expires_in: Unsigned = "expires_in",
+        refresh_token: Text = "refresh_token",
+        scope: Text = "scope",
+        id_token: Text = "id_token",
+    }
+}
+
+lenient_object! {
+    /// A token endpoint refusal (RFC 6749 section 5.2).
+    struct TokenErrorWire (exact) {
+        error: Text = "error",
+        error_description: Text = "error_description",
     }
 }
 
@@ -274,7 +291,7 @@ impl fmt::Debug for TokenResponse {
             .field("expires_in", &self.expires_in)
             .field("refresh_token", &self.refresh_token)
             .field("scope", &self.scope)
-            .field("extra", &self.extra.keys().collect::<Vec<_>>())
+            .field("id_token", &self.id_token)
             .finish()
     }
 }
@@ -316,16 +333,13 @@ pub async fn exchange_code(
 
     if response.status != 200 {
         if matches!(response.status, 400 | 401)
-            && let Ok(body) = response.json_object(Endpoint::Token)
-            && let Some(serde_json::Value::String(error)) = body.get("error")
+            && let Ok(body) = response.json::<TokenErrorWire>(Endpoint::Token)
+            && let Some(error) = body.error.as_deref()
         {
             return Err(OAuthError::TokenRequestRefused {
                 code: ProviderErrorCode::from_protocol(error),
                 status: response.status,
-                description: sanitize_description(
-                    body.get("error_description")
-                        .and_then(serde_json::Value::as_str),
-                ),
+                description: sanitize_description(body.error_description.as_deref()),
             });
         }
         return Err(OAuthError::ProviderHttpStatus {
@@ -334,36 +348,29 @@ pub async fn exchange_code(
         });
     }
 
-    parse_token_response(response.json_object(Endpoint::Token)?)
+    parse_token_response(response.json(Endpoint::Token)?)
 }
 
-fn parse_token_response(
-    mut body: serde_json::Map<String, serde_json::Value>,
-) -> Result<TokenResponse, OAuthError> {
-    let access_token = match body.remove("access_token") {
-        Some(serde_json::Value::String(token)) if !token.is_empty() => Secret::new(token),
+fn parse_token_response(body: TokenResponseWire) -> Result<TokenResponse, OAuthError> {
+    let access_token = match body.access_token.into_inner() {
+        Some(token) if !token.is_empty() => Secret::new(token),
         _ => return Err(OAuthError::TokenResponseInvalid),
     };
-    let token_type = match body.remove("token_type") {
-        Some(serde_json::Value::String(kind)) if kind.eq_ignore_ascii_case("bearer") => kind,
+    let token_type = match body.token_type.into_inner() {
+        Some(kind) if kind.eq_ignore_ascii_case("bearer") => kind,
         _ => return Err(OAuthError::TokenResponseInvalid),
     };
-    let expires_in = body.remove("expires_in").and_then(|value| value.as_u64());
-    let refresh_token = match body.remove("refresh_token") {
-        Some(serde_json::Value::String(token)) if !token.is_empty() => Some(Secret::new(token)),
-        _ => None,
-    };
-    let scope = match body.remove("scope") {
-        Some(serde_json::Value::String(scope)) => Some(scope),
+    let refresh_token = match body.refresh_token.into_inner() {
+        Some(token) if !token.is_empty() => Some(Secret::new(token)),
         _ => None,
     };
     Ok(TokenResponse {
         access_token,
         token_type,
-        expires_in,
+        expires_in: body.expires_in.get(),
         refresh_token,
-        scope,
-        extra: body,
+        scope: body.scope.into_inner(),
+        id_token: body.id_token.into_inner().map(Secret::new),
     })
 }
 
@@ -603,8 +610,10 @@ mod tests {
 
     #[test]
     fn token_response_parsing() {
-        let parse =
-            |value: serde_json::Value| parse_token_response(value.as_object().cloned().unwrap());
+        let parse = |value: serde_json::Value| {
+            let body = serde_json::to_vec(&value).unwrap();
+            parse_token_response(scryer_codec::json::from_slice(&body).unwrap())
+        };
         let mut ok = parse(serde_json::json!({
             "access_token": "at", "token_type": "bearer", "expires_in": 300,
             "id_token": "a.b.c", "refresh_token": "rt"
@@ -613,13 +622,26 @@ mod tests {
         assert_eq!(ok.expires_in, Some(300));
         let debug = format!("{ok:?}");
         assert!(!debug.contains("a.b.c") && !debug.contains("rt\"") && debug.contains("id_token"));
-        assert_eq!(ok.take_extra_string("id_token").unwrap().expose(), "a.b.c");
+        assert_eq!(ok.take_id_token().unwrap().expose(), "a.b.c");
+        assert!(ok.take_id_token().is_none());
+
+        // A field of another type reads as absent; an unknown one is skipped.
+        let ok = parse(serde_json::json!({
+            "access_token": "at", "token_type": "Bearer", "expires_in": "300",
+            "refresh_token": 5, "scope": ["a"], "id_token": 1, "other": {"x": 1}
+        }))
+        .unwrap();
+        assert_eq!(ok.expires_in, None);
+        assert!(ok.refresh_token.is_none() && ok.scope.is_none());
+        let mut ok = ok;
+        assert!(ok.take_id_token().is_none());
 
         for bad in [
             serde_json::json!({"token_type": "Bearer"}),
             serde_json::json!({"access_token": "", "token_type": "Bearer"}),
             serde_json::json!({"access_token": "at"}),
             serde_json::json!({"access_token": "at", "token_type": "mac"}),
+            serde_json::json!({"access_token": 7, "token_type": "Bearer"}),
         ] {
             assert_eq!(parse(bad).unwrap_err(), OAuthError::TokenResponseInvalid);
         }

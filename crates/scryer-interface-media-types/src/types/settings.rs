@@ -2,7 +2,7 @@ use super::{
     ContentScopeValue, DelayProfilePreferredProtocolValue, FillerPolicyValue, ImportModeValue,
     Long, MediaFacetValue, QualityDecisionGateValue, RecapPolicyValue, RenameCollisionPolicyValue,
     RenameMissingMetadataPolicyValue, RootFolderPayload, ScoringPersonaValue, SortDirectionValue,
-    VerificationDepthValue,
+    SubsystemValue, VerificationDepthValue,
 };
 use async_graphql::{Enum, ID, InputObject, Json, MaybeUndefined, SimpleObject};
 use chrono::{DateTime, Utc};
@@ -363,6 +363,8 @@ pub struct GeneralSettingsPayload {
     pub experimental_features_enabled: bool,
     /// Facets turned off for the whole instance. They are hidden for every user and their background work does not run; their titles and files stay.
     pub disabled_facets: Vec<MediaFacetValue>,
+    /// Subsystems hidden in the web app for the whole instance. Hiding changes what the web app offers and nothing else.
+    pub hidden_subsystems: Vec<SubsystemValue>,
     /// Whether this instance sends its library context to the metadata gateway for personalized discovery.
     pub personalized_discovery_enabled: bool,
     /// Whether automatic SABnzbd and NZBGet imports may ask srrdb.com to recover obfuscated filenames.
@@ -853,6 +855,7 @@ pub struct UiDashboardLayoutItem {
     pub h: i32,
     /// The panel's own settings as saved by the web client, a JSON object, or
     /// null when the panel has none.
+    // async-graphql's JSON scalar is built on serde_json::Value.
     pub settings: Option<Json<serde_json::Value>>,
 }
 
@@ -1003,6 +1006,7 @@ pub struct UiDashboardLayoutItemInput {
     /// The panel's own settings: a JSON object of at most 2048 bytes when
     /// serialized, stored as given. Omitted or null saves the panel without
     /// settings.
+    // async-graphql's JSON scalar is built on serde_json::Value.
     pub settings: Option<Json<serde_json::Value>>,
 }
 
@@ -1047,9 +1051,11 @@ pub struct SavedFilterPayload {
     /// Name the user gave the filter; unique per scope, ignoring case.
     pub name: String,
     /// The filter as the web client saved it, a JSON object.
+    // async-graphql's JSON scalar is built on serde_json::Value.
     pub conditions: Json<serde_json::Value>,
     /// The sort and layout saved with the filter, a JSON object, or null when
     /// the filter keeps the catalog's current view.
+    // async-graphql's JSON scalar is built on serde_json::Value.
     pub view: Option<Json<serde_json::Value>>,
     /// The pages that open with this filter. Each page has at most one default.
     pub default_for: Vec<SavedFilterScopeValue>,
@@ -1067,9 +1073,11 @@ pub struct CreateSavedFilterInput {
     /// Name, 1 to 120 characters after trimming; unique per scope, ignoring case.
     pub name: String,
     /// The catalog filter, a JSON object of at most 64 KiB when serialized.
+    // async-graphql's JSON scalar is built on serde_json::Value.
     pub conditions: Json<serde_json::Value>,
     /// The sort and layout to restore with the filter, a JSON object of at most
     /// 8 KiB when serialized. Omitted or null keeps the catalog's view.
+    // async-graphql's JSON scalar is built on serde_json::Value.
     pub view: Option<Json<serde_json::Value>>,
     /// Whether the page it is saved on opens with this filter; replaces that
     /// page's previous default. Omitted means false.
@@ -1084,8 +1092,10 @@ pub struct UpdateSavedFilterInput {
     /// New name; omitted or null keeps the current name.
     pub name: Option<String>,
     /// New catalog filter; omitted or null keeps the current conditions.
+    // async-graphql's JSON scalar is built on serde_json::Value.
     pub conditions: Option<Json<serde_json::Value>>,
     /// New view; omitted keeps it, null stops restoring a view.
+    // async-graphql's JSON scalar is built on serde_json::Value.
     pub view: MaybeUndefined<Json<serde_json::Value>>,
 }
 
@@ -2075,6 +2085,8 @@ pub struct UpdateGeneralSettingsInput {
     pub experimental_features_enabled: Option<bool>,
     /// Facets to turn off for the whole instance; at least one must stay on. Omission preserves the saved list.
     pub disabled_facets: Option<Vec<MediaFacetValue>>,
+    /// Subsystems to hide in the web app for the whole instance. Omission preserves the saved list.
+    pub hidden_subsystems: Option<Vec<SubsystemValue>>,
     /// Whether this instance sends its library context to the metadata gateway for personalized discovery. Omission preserves the saved setting.
     pub personalized_discovery_enabled: Option<bool>,
     /// Whether automatic SABnzbd and NZBGet imports may ask srrdb.com to recover obfuscated filenames. Omission preserves the saved setting.

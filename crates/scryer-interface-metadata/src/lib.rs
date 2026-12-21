@@ -1,7 +1,9 @@
 use std::collections::HashMap;
 
 use async_graphql::{Context, ID, Object, Result as GqlResult};
-use scryer_application::{AppError, AppUseCase, ImageProxyKind, MovieTitleRef, SeriesTitleRef};
+use scryer_application::{
+    AppError, AppUseCase, ImageProxyKind, ImageProxyOwnerType, MovieTitleRef, SeriesTitleRef,
+};
 use scryer_domain::MediaServerPlaybackEntityKind;
 use scryer_interface_core::{actor_from_ctx, app_from_ctx, to_gql_error};
 use scryer_interface_media::mappers::{from_calendar_episode, parse_iso_date};
@@ -15,7 +17,7 @@ pub struct MetadataQueries;
 fn title_backdrop_url(
     app: &AppUseCase,
     upstream_url: Option<&str>,
-    owner_type: &str,
+    owner_type: ImageProxyOwnerType,
     owner_id: Option<&str>,
 ) -> Option<String> {
     let upstream_url = upstream_url.map(str::trim).filter(|url| !url.is_empty())?;
@@ -64,7 +66,7 @@ fn from_metadata_search_item(
         .and_then(|url| {
             app.media_image_url(
                 Some(url),
-                Some("metadata_search"),
+                Some(ImageProxyOwnerType::MetadataSearch),
                 Some(&owner_id),
                 ImageProxyKind::Poster,
                 "w250",
@@ -314,7 +316,7 @@ impl MetadataQueries {
         let poster_url = app
             .media_image_url(
                 Some(movie.poster_url.as_str()),
-                Some("metadata_movie"),
+                Some(ImageProxyOwnerType::MetadataMovie),
                 owner_id.as_deref(),
                 ImageProxyKind::Poster,
                 "w250",
@@ -323,7 +325,7 @@ impl MetadataQueries {
         let background_url = title_backdrop_url(
             &app,
             movie.background_url.as_deref(),
-            "metadata_movie",
+            ImageProxyOwnerType::MetadataMovie,
             owner_id.as_deref(),
         );
         Ok(MetadataMoviePayload {
@@ -406,7 +408,7 @@ impl MetadataQueries {
         let poster_url = app
             .media_image_url(
                 Some(series.poster_url.as_str()),
-                Some("metadata_series"),
+                Some(ImageProxyOwnerType::MetadataSeries),
                 Some(&series_owner_id),
                 ImageProxyKind::Poster,
                 "w250",
@@ -428,7 +430,7 @@ impl MetadataQueries {
                     };
                     let image_url = app.media_image_url(
                         Some(e.image_url.as_str()),
-                        Some("metadata_episode"),
+                        Some(ImageProxyOwnerType::MetadataEpisode),
                         Some(&owner_id),
                         ImageProxyKind::EpisodeStill,
                         "w300",
@@ -454,7 +456,7 @@ impl MetadataQueries {
         let background_url = title_backdrop_url(
             &app,
             series.background_url.as_deref(),
-            "metadata_series",
+            ImageProxyOwnerType::MetadataSeries,
             Some(&series_owner_id),
         );
         Ok(MetadataSeriesPayload {

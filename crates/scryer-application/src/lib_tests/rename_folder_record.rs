@@ -141,7 +141,8 @@ async fn rename_fixture() -> RenameFixture {
             episode_collision: None,
             moves_after: None,
         }],
-    );
+    )
+    .expect("plan builds");
     plan.title_folders = vec![RenamePlanTitleFolder {
         title_id: title_id.clone(),
         folder_path: new_folder.to_string_lossy().into_owned(),
@@ -335,7 +336,8 @@ async fn apply_three_file_rename(
         RenameCollisionPolicy::Skip,
         RenameMissingMetadataPolicy::FallbackTitle,
         items,
-    );
+    )
+    .expect("plan builds");
     plan.title_folders = vec![RenamePlanTitleFolder {
         title_id: title_id.clone(),
         folder_path: new_folder.to_string_lossy().into_owned(),

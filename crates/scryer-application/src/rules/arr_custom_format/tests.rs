@@ -936,10 +936,19 @@ fn sample_table() -> Vec<(String, i32)> {
     ]
 }
 
+/// One format as a fetched list would hold it.
+fn fetched_format(raw: &Value) -> ArrCustomFormat {
+    ArrCustomFormat::list_from_body(&Value::Array(vec![raw.clone()]).to_string())
+        .expect("valid JSON")
+        .expect("a list")
+        .pop()
+        .expect("one format")
+}
+
 fn translate_one(raw: &Value, scoring: &ArrFormatScoring) -> ArrSingleFormatTranslation {
     translate_arr_custom_format(
         ArrSourceApplication::Radarr,
-        raw,
+        &fetched_format(raw),
         scoring,
         &["Imported from Radarr 6.0.4. Saved disabled; enable it once reviewed.".to_string()],
         &["REVIEW: check it.".to_string()],
@@ -1068,7 +1077,7 @@ fn hostile_names_stay_inert_in_strings_and_comments() {
     ] {
         let result = translate_arr_custom_format(
             ArrSourceApplication::Radarr,
-            &raw,
+            &fetched_format(&raw),
             &scoring,
             &notes,
             &notes,
@@ -1121,4 +1130,62 @@ fn unreadable_and_disabled_formats_produce_no_module() {
     assert_eq!(disabled.status, Some(ArrFormatStatus::Disabled));
     assert_eq!(disabled.rego_source, None);
     assert!(!disabled.diagnostics.is_empty());
+}
+
+#[test]
+fn a_pasted_format_reads_like_a_parsed_object() {
+    // A `null` id falls through to the next candidate, a repeated key keeps
+    // its last value at the position of its first, and a field list entry
+    // keeps a `null` value as sent.
+    let paste = r#"{
+        "trash_id": null, "id": 12, "name": "First", "name": " Synthetic Format ",
+        "trash_scores": null, "scores": {"b": 1, "a": 2, "b": 3, "1": 4},
+        "specifications": [
+            {"implementation": "ReleaseTitleSpecification", "negate": false,
+             "fields": {"value": "first", "other": 1, "value": "last"}},
+            {"implementation": "ReleaseTitleSpecification", "required": true,
+             "fields": [{"key": "value", "value": null}]}
+        ]
+    }"#;
+    let inspected = inspection::inspect(paste, ArrSourceApplication::Radarr).unwrap();
+    let format = &inspected.formats[0];
+    assert_eq!(format.id, "$:12");
+    assert_eq!(format.name, "Synthetic Format");
+    assert_eq!(
+        format.suggested_scores,
+        [
+            ("1".to_string(), 4.0),
+            ("b".to_string(), 3.0),
+            ("a".to_string(), 2.0)
+        ]
+    );
+    assert_eq!(
+        format.specifications[0].fields,
+        [
+            ("value".to_string(), json!("last")),
+            ("other".to_string(), json!(1))
+        ]
+    );
+    assert!(format.specifications[1].required);
+    assert_eq!(
+        format.specifications[1].fields,
+        [("value".to_string(), Value::Null)]
+    );
+
+    for flag in ["null", "1", "\"true\""] {
+        let paste = format!(
+            r#"{{"name": "Synthetic", "specifications": [
+                {{"implementation": "ReleaseTitleSpecification", "negate": {flag},
+                  "fields": {{"value": "x"}}}}]}}"#
+        );
+        let inspected = inspection::inspect(&paste, ArrSourceApplication::Radarr).unwrap();
+        assert!(
+            inspected
+                .diagnostics
+                .iter()
+                .any(|diagnostic| diagnostic.code == codes::SPECIFICATION_INVALID),
+            "{flag}: {:?}",
+            inspected.diagnostics
+        );
+    }
 }

@@ -1508,7 +1508,8 @@ impl AppUseCase {
                     })
                     .and_then(|profile| completed.get(&profile.id))
                     .and_then(|profile| {
-                        serde_json::from_str::<serde_json::Value>(&profile.provenance_json).ok()
+                        scryer_codec::json::from_str::<serde_json::Value>(&profile.provenance_json)
+                            .ok()
                     })
                     .and_then(|provenance| {
                         provenance
@@ -2064,7 +2065,7 @@ impl AppUseCase {
         run: &LifecycleActionStepRun,
         title: &Title,
     ) -> AppResult<bool> {
-        let provenance = serde_json::from_str::<serde_json::Value>(&run.provenance_json)
+        let provenance = scryer_codec::json::from_str::<serde_json::Value>(&run.provenance_json)
             .map_err(|error| AppError::Repository(error.to_string()))?;
         match (&step.kind, &step.parameters) {
             (
@@ -2228,7 +2229,7 @@ impl AppUseCase {
                     profile_slot: added_profile.clone(),
                 };
                 intent.search_request = Some(request.clone());
-                run.intent_json = serde_json::to_string(&intent)
+                run.intent_json = scryer_codec::json::to_string(&intent)
                     .map_err(|error| AppError::Repository(error.to_string()))?;
                 request
             }
@@ -2246,13 +2247,8 @@ impl AppUseCase {
                 "lifecycle Search request targets a different quality profile".to_string(),
             ));
         }
-        let request_hash = blake3::hash(
-            serde_json::to_vec(&request_intent)
-                .map_err(|error| AppError::Repository(error.to_string()))?
-                .as_slice(),
-        )
-        .to_hex()
-        .to_string();
+        let request_hash = sequence_search_request_hash(&request_intent)
+            .map_err(|error| AppError::Repository(error.to_string()))?;
         let receipts = self
             .services
             .customization
@@ -2739,19 +2735,21 @@ impl AppUseCase {
             .lifecycle_deletion_checkpoint_for_step(candidate, Some(&step.id))
             .await?;
         let mut deletion_run = if saved_checkpoint.is_some() {
-            let saved_run_id = serde_json::from_str::<serde_json::Value>(&run.target_identity_json)
-                .ok()
-                .and_then(|target| {
-                    target
-                        .get("scoped_deletion_action_run_id")
-                        .and_then(serde_json::Value::as_str)
-                        .map(str::to_string)
-                })
-                .ok_or_else(|| {
-                    AppError::Repository(
-                        "sequence deletion checkpoint lacks its action-run identity".to_string(),
-                    )
-                })?;
+            let saved_run_id =
+                scryer_codec::json::from_str::<serde_json::Value>(&run.target_identity_json)
+                    .ok()
+                    .and_then(|target| {
+                        target
+                            .get("scoped_deletion_action_run_id")
+                            .and_then(serde_json::Value::as_str)
+                            .map(str::to_string)
+                    })
+                    .ok_or_else(|| {
+                        AppError::Repository(
+                            "sequence deletion checkpoint lacks its action-run identity"
+                                .to_string(),
+                        )
+                    })?;
             let existing = self
                 .services
                 .customization
@@ -2906,7 +2904,7 @@ impl AppUseCase {
 }
 
 fn sequence_target_with(run: &LifecycleActionStepRun, detail: serde_json::Value) -> String {
-    let mut target = serde_json::from_str::<serde_json::Value>(&run.target_identity_json)
+    let mut target = scryer_codec::json::from_str::<serde_json::Value>(&run.target_identity_json)
         .unwrap_or_else(|_| serde_json::json!({"schema_version": 1}));
     if let (Some(target), Some(detail)) = (target.as_object_mut(), detail.as_object()) {
         target.extend(detail.clone());
@@ -2915,7 +2913,7 @@ fn sequence_target_with(run: &LifecycleActionStepRun, detail: serde_json::Value)
 }
 
 fn terminal_title_absence_is_proven(run: &LifecycleActionStepRun) -> bool {
-    serde_json::from_str::<serde_json::Value>(&run.target_identity_json)
+    scryer_codec::json::from_str::<serde_json::Value>(&run.target_identity_json)
         .ok()
         .and_then(|target| {
             target
@@ -2925,7 +2923,7 @@ fn terminal_title_absence_is_proven(run: &LifecycleActionStepRun) -> bool {
                 .map(|_| ())
         })
         .is_some()
-        && serde_json::from_str::<serde_json::Value>(&run.provenance_json)
+        && scryer_codec::json::from_str::<serde_json::Value>(&run.provenance_json)
             .ok()
             .is_some_and(|provenance| {
                 provenance
@@ -2946,7 +2944,8 @@ fn sequence_step_before_state_holds(
     run: &LifecycleActionStepRun,
     title: &Title,
 ) -> bool {
-    let Ok(before) = serde_json::from_str::<serde_json::Value>(&run.before_state_json) else {
+    let Ok(before) = scryer_codec::json::from_str::<serde_json::Value>(&run.before_state_json)
+    else {
         return false;
     };
     match (&step.kind, &step.parameters) {
@@ -3070,7 +3069,8 @@ fn unmonitor_before_state_matches_input(
     input: &scryer_rules::lifecycle::LifecycleInput,
 ) -> bool {
     use scryer_rules::lifecycle::Observation;
-    let Ok(before) = serde_json::from_str::<serde_json::Value>(&run.before_state_json) else {
+    let Ok(before) = scryer_codec::json::from_str::<serde_json::Value>(&run.before_state_json)
+    else {
         return false;
     };
     let Some(before_monitored) = before
@@ -3119,7 +3119,8 @@ fn sequence_step_run(
         subject_id: candidate.subject_id.clone(),
         sequence_content_hash: sequence_hash.to_string(),
         step_kind: step.kind.as_wire_str().to_string(),
-        intent_json: serde_json::to_string(&SequenceStepIntent {
+        // Decoded later, never compared as text; the content hash is its own field.
+        intent_json: scryer_codec::json::to_string(&SequenceStepIntent {
             step: step.clone(),
             search_request: None,
         })
@@ -3162,7 +3163,7 @@ fn sequence_step_run(
 /// How many subtitle searches an earlier attempt of a fetch-subtitles step
 /// recorded starting, if it got that far.
 fn subtitle_searches_already_started(run: &LifecycleActionStepRun) -> Option<u64> {
-    serde_json::from_str::<serde_json::Value>(&run.provenance_json)
+    scryer_codec::json::from_str::<serde_json::Value>(&run.provenance_json)
         .ok()?
         .get("searches_started")?
         .as_u64()
@@ -3217,11 +3218,12 @@ pub(super) fn persisted_sequence_step_is_compatible(
     {
         return false;
     }
-    let target = match serde_json::from_str::<serde_json::Value>(&run.target_identity_json) {
+    let target = match scryer_codec::json::from_str::<serde_json::Value>(&run.target_identity_json)
+    {
         Ok(target) => target,
         Err(_) => return false,
     };
-    let provenance = match serde_json::from_str::<serde_json::Value>(&run.provenance_json) {
+    let provenance = match scryer_codec::json::from_str::<serde_json::Value>(&run.provenance_json) {
         Ok(provenance) => provenance,
         Err(_) => return false,
     };
@@ -3271,9 +3273,23 @@ pub(super) fn persisted_sequence_step_is_compatible(
         && provenance_matches("step_kind", step.kind.as_wire_str())
 }
 
+/// The hash a Search step's job receipts are keyed by: the request it made.
+#[expect(
+    clippy::disallowed_methods,
+    reason = "hashed and stored with each receipt; the bytes are pinned by a golden test"
+)]
+fn sequence_search_request_hash(
+    request: &SequenceSearchRequest,
+) -> Result<String, crate::helpers::IdentityEncodeError> {
+    // serde_json on purpose: hashed and stored with each receipt; the bytes are
+    // pinned by a golden test.
+    let bytes = serde_json::to_vec(request)?;
+    Ok(blake3::hash(&bytes).to_hex().to_string())
+}
+
 fn sequence_step_intent(intent_json: &str) -> Option<SequenceStepIntent> {
-    serde_json::from_str(intent_json).ok().or_else(|| {
-        serde_json::from_str::<LifecycleActionStep>(intent_json)
+    scryer_codec::json::from_str(intent_json).ok().or_else(|| {
+        scryer_codec::json::from_str::<LifecycleActionStep>(intent_json)
             .ok()
             .map(|step| SequenceStepIntent {
                 step,
@@ -3310,4 +3326,42 @@ fn sequence_terminal_membership(
         created_at: Utc::now(),
         released_at: None,
     })
+}
+
+#[cfg(test)]
+mod request_hash_golden_tests {
+    use super::{SequenceSearchRequest, sequence_search_request_hash};
+
+    /// Pins the bytes and hash of a Search step's request. Receipts already
+    /// stored are keyed by this hash; a change to either side strands them.
+    #[test]
+    fn request_hash_is_pinned_with_and_without_a_profile_slot() {
+        let main = SequenceSearchRequest {
+            wanted_kind: "missing".to_string(),
+            title_id: "title-0001".to_string(),
+            profile_slot: None,
+        };
+        assert_eq!(
+            String::from_utf8(serde_json::to_vec(&main).unwrap()).unwrap(),
+            r#"{"wanted_kind":"missing","title_id":"title-0001"}"#
+        );
+        assert_eq!(
+            sequence_search_request_hash(&main).unwrap(),
+            "43c8c42a8f5a8a25fb053272965fc12678a70a5e58a58012d573a1367aab670c"
+        );
+
+        let added = SequenceSearchRequest {
+            wanted_kind: "cutoff_upgrade".to_string(),
+            title_id: "title-0001".to_string(),
+            profile_slot: Some("slot-4k".to_string()),
+        };
+        assert_eq!(
+            String::from_utf8(serde_json::to_vec(&added).unwrap()).unwrap(),
+            r#"{"wanted_kind":"cutoff_upgrade","title_id":"title-0001","profile_slot":"slot-4k"}"#
+        );
+        assert_eq!(
+            sequence_search_request_hash(&added).unwrap(),
+            "120b85eb80bcc4cabbe2ffc664f49f54a82b242136ea4c0ed2e4184b50924df8"
+        );
+    }
 }

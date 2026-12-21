@@ -686,6 +686,22 @@ impl AppUseCase {
     /// is not one of the library's added quality profiles, including the
     /// main quality profile's, is refused. Reads nothing for an empty list,
     /// else the library's added profiles once.
+    /// The added quality profiles a title being added to `library_id` starts
+    /// with switched off, from the keys a client sent. Choosing them needs
+    /// Manage Library on the library or the catalog settings permission,
+    /// checked before the keys are so a caller who may not choose learns
+    /// nothing about which exist.
+    pub async fn switched_off_profiles_for_new_title(
+        &self,
+        actor: &User,
+        library_id: &str,
+        keys: &[String],
+    ) -> AppResult<Vec<ProfileSlot>> {
+        self.require_library_management_permission(actor, library_id)
+            .await?;
+        self.library_added_profile_keys(library_id, keys).await
+    }
+
     pub(crate) async fn library_added_profile_keys(
         &self,
         library_id: &str,
@@ -714,7 +730,7 @@ impl AppUseCase {
         if parsed.iter().any(|key| !library_keys.contains(key)) {
             return Err(AppError::validation_refused(
                 reasons::UNKNOWN_KEY,
-                "The request's library does not add a quality profile under that key.",
+                "The library does not add a quality profile under that key.",
             ));
         }
         Ok(parsed)

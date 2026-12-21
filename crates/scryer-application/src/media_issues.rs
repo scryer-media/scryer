@@ -1331,6 +1331,7 @@ impl AppUseCase {
                 // in the library and is refused above; the recycle never
                 // reaches the other title.
                 linked_film: None,
+                recycle_bin_enabled: None,
             },
             hard_link_reason: linked
                 .then_some(crate::error_reasons::media::RECYCLE_HARDLINKED_DOWNLOAD_COPY),
@@ -1701,7 +1702,7 @@ impl AppUseCase {
             .get_media_issue_recycle_receipt(issue_id)
             .await?
             .map(|json| {
-                serde_json::from_str::<MediaIssueRemovalReceipt>(&json).map_err(|error| {
+                scryer_codec::json::from_str::<MediaIssueRemovalReceipt>(&json).map_err(|error| {
                     AppError::Repository(format!("invalid recycle receipt: {error}"))
                 })
             })

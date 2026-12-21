@@ -3007,9 +3007,18 @@ impl AppUseCase {
                 // except when the decision deletes something the stored one
                 // did not, which restarts both so every delete waits out the
                 // full grace.
-                let decided_json = Some(super::declared_actions::decided_actions_to_json(
+                let decided_json = match super::declared_actions::decided_actions_to_json(
                     &decision.actions,
-                ));
+                ) {
+                    Ok(json) => Some(json),
+                    Err(error) => {
+                        // Left for the next pass to decide again, never
+                        // stored without the actions it decided.
+                        warn!(title_id = %title.id, %error, "lifecycle decided actions could not be encoded");
+                        *incomplete = true;
+                        return Ok(None);
+                    }
+                };
                 let mut carried_clock = None;
                 let mut carried_attempts = 0;
                 if let Some(candidate) = active.as_ref() {

@@ -36,6 +36,8 @@ const es: LocaleDictionary = {
     "Los bytes del NZB resuelto no son válidos.",
   "error.reason.ACQUISITION_ROUTED_DOWNLOAD_CLIENT_NOT_FOUND":
     "No se encontró el cliente de descarga enrutado.",
+  "error.reason.ACQUISITION_INFINIDYSK_API_KEY_REQUIRED":
+    "InfiniDysk requiere una clave de API.",
   "error.reason.ACQUISITION_SABNZBD_CREDENTIALS_REQUIRED":
     "SABnzbd requiere una clave de API o un usuario y contraseña.",
   "error.reason.ACQUISITION_SCOPE_NOT_FOUND":
@@ -4136,6 +4138,10 @@ const es: LocaleDictionary = {
     "Se eliminó el título, pero no se pudieron purgar algunas entradas de la papelera.",
   "titleDelete.refusal.retry":
     "Falló la limpieza del catálogo. Obtén otra vista previa antes de reintentar.",
+  "titleDelete.refusal.recycleBinChanged":
+    "La papelera de reciclaje se activó o desactivó. Vuelve a ver la vista previa y confirma.",
+  "titleDelete.refusal.recycleBinDisabled":
+    "La papelera de reciclaje está desactivada, así que no se eliminó nada. Vuelve a ver la vista previa.",
   "settings.downloadClientHttpDownloadDir": "Carpeta de descargas",
   "settings.downloadClientHttpDownloadDirHelp":
     "Donde se escriben los archivos terminados y sus partes, tal como Scryer ve la ruta. Scryer guarda la cola de este descargador en una carpeta .scryer-http dentro de ella.",
@@ -4150,6 +4156,8 @@ const es: LocaleDictionary = {
   "settings.downloadClientHttpBandwidthLimitHelp":
     "Limita la descarga a este equipo, compartido por todas las descargas de este cliente. Vacío o 0 significa sin límite.",
   "settings.downloadClientTorboxApiKey": "Token de API",
+  "settings.downloadClientInfinidyskApiKeyHelp":
+    "Copia el host, el puerto y la clave de API desde Ajustes → Cliente de descargas en InfiniDysk. Scryer debe ver la carpeta de completados y el montaje de InfiniDysk en las mismas rutas, o mediante una asignación de rutas. Quitar un trabajo de InfiniDysk nunca borra sus archivos del montaje.",
   "settings.downloadClientTorboxApiKeyHelp":
     "El token de API de la cuenta de TorBox.",
   "settings.downloadClientTorboxCachedOnly": "Solo en caché",
@@ -6438,6 +6446,9 @@ const es: LocaleDictionary = {
   "settings.personalizedDiscoveryLabel": "Descubrimiento personalizado",
   "settings.personalizedDiscoveryHelp":
     "Envía un resumen de tu biblioteca a la pasarela de metadatos para que Descubrimiento pueda recomendar títulos según lo que tienes. Desactívalo para limitar Descubrimiento a los feeds públicos.",
+  "settings.hiddenSubsystemsLabel": "Funciones",
+  "settings.hiddenSubsystemsHelp":
+    "Desactiva una función que nadie usa aquí para quitarla de los menús y de la búsqueda para todos. Solo cambia lo que se muestra: lo que ya esté configurado sigue funcionando y no se elimina nada.",
   "settings.disabledFacetsLabel": "Tipos de contenido",
   "settings.disabledFacetsHelp":
     "Desactiva un tipo de contenido para todos. Sale de la navegación, el descubrimiento, la búsqueda y los selectores, y se detienen sus búsquedas, escaneos y actualizaciones. Los títulos que ya tienes siguen accesibles.",
@@ -9598,6 +9609,9 @@ const es: LocaleDictionary = {
     "Se omitieron algunos rangos o advertencias porque se alcanzó el límite del informe.",
   "mediaFile.subtitleCount": "{{count}} subtítulos",
   "mediaFile.delete": "Eliminar archivo",
+  "mediaFile.deletePermanently": "Eliminar permanentemente",
+  "mediaFile.deleteRecycleHint":
+    "Eliminar mueve el archivo a la papelera de reciclaje, desde donde se puede restaurar. Sus archivos .nfo y de subtítulos se quedan en su lugar.",
   "mediaFile.markBad": "Marcar como defectuoso",
   "mediaFile.markBadFile": "Marcar como defectuoso: {{file}}",
   "mediaFile.numberedVersion": "Versión de archivo {{number}}",
@@ -15340,6 +15354,7 @@ const es: LocaleDictionary = {
   "settings.overlays.badgeKindHdr": "HDR",
   "settings.overlays.badgeKindAudio": "Sonido",
   "settings.overlays.badgeKindEdition": "Edición",
+  "settings.overlays.badgeKindGenre": "Género",
   "settings.overlays.badgeKindStatus": "Estado de la serie",
   "settings.overlays.badgeKindRatings": "Valoraciones",
   "settings.overlays.ratingSources": "Fuentes",
@@ -15414,6 +15429,8 @@ const es: LocaleDictionary = {
   "settings.overlays.conditionNever": "Nunca",
   "settings.overlays.editionValuesHelp":
     "Nombres de edición separados por comas, por ejemplo Director's Cut, Extended. Deja Mostrar cuando vacío para mostrarla en todas las ediciones. Ocultar tiene prioridad.",
+  "settings.overlays.genreValuesHelp":
+    "Nombres de género tal como los muestra Scryer, separados por comas, por ejemplo Science Fiction, Comedy. Deja Mostrar cuando vacío para mostrarla en todos los géneros. Ocultar tiene prioridad.",
   "settings.overlays.positionX": "X",
   "settings.overlays.positionY": "Y",
   "settings.overlays.width": "Ancho",
@@ -15759,8 +15776,6 @@ const es: LocaleDictionary = {
     "Ese elemento buscado pertenece a otro título. Recarga la página e inténtalo de nuevo.",
   "error.reason.SETTINGS_CANNOT_REMOVE_QUALITY_PROFILE_ADDED_PROFILE_REFERENCES":
     "No se puede eliminar este perfil de calidad porque una biblioteca lo añade junto a su perfil de calidad principal o un título guarda archivos para él.",
-  "error.reason.INTERFACE_RELEASE_SEARCH_QUALITY_PROFILE_UNSUPPORTED":
-    "Esta búsqueda no puede elegir un perfil de calidad. Usa la búsqueda interactiva en su lugar.",
   "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_AFTER_DOT":
     "La plantilla de renombrado pone {quality_profile}, o el grupo opcional que lo contiene, justo después de un punto. Pon un espacio o un guion delante en su lugar.",
   "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_REQUIRED":
@@ -15856,15 +15871,23 @@ const es: LocaleDictionary = {
     "Este título no tiene el perfil de calidad {{name}}, o está desactivado para este título.",
   "qualityProfiles.refusal.moveNotOnTitleNamed":
     "Este título no tiene el perfil de calidad {{name}}, o está desactivado para este título.",
-  "qualityProfiles.search.label": "Perfil de calidad que buscar",
-  "qualityProfiles.title.heading": "Perfiles de calidad",
   "qualityProfiles.title.help":
     "Elige para qué perfiles de calidad añadidos guarda archivos este título. El perfil de calidad principal se aplica siempre.",
   "qualityProfiles.title.keepFiles": "Guardar archivos para {{name}}",
-  "qualityProfiles.title.offConfirm": "Dejar de guardar",
+  "qualityProfiles.newTitle.mainAlwaysOn": "Siempre activado",
+  "qualityProfiles.newTitle.help":
+    "El título se añade con su perfil de calidad principal y cada perfil que añade su biblioteca, y guarda un archivo para cada uno. Desactiva los que no deba guardar archivos.",
+  "qualityProfiles.newTitle.heading":
+    "Perfiles de calidad para los que este título guarda archivos",
+  "qualityProfiles.title.fromLibrary": "De la biblioteca",
+  "qualityProfiles.searchResults.filterLabel": "Resultados para",
+  "qualityProfiles.mainBadge": "Principal",
+  "qualityProfiles.autoSearch.forProfile": "Buscar para {{name}}",
+  "qualityProfiles.autoSearch.menuLabel": "Buscar para qué perfil de calidad",
+  "qualityProfiles.title.offConfirm": "Desactivar",
   "qualityProfiles.title.offDescription":
-    "Este título deja de buscar {{name}}. Sus elementos buscados y lanzamientos pendientes para él se descartan, y una descarga aún en curso para él espera una importación manual. Los archivos ya guardados para él se quedan en el disco; no se elimina nada.",
-  "qualityProfiles.title.offTitle": "¿Dejar de guardar archivos para {{name}}?",
+    "Este título deja de buscar {{name}}. Sus elementos buscados y lanzamientos pendientes para él se descartan, y una descarga aún en curso para él espera una importación manual. Puedes volver a activarlo en cualquier momento.",
+  "qualityProfiles.title.offTitle": "¿Desactivar {{name}} para este título?",
   "qualityProfiles.title.ownChoice": "Definido para este título",
   "qualityProfiles.title.saveFailed":
     "No se pudo guardar la elección de perfil de calidad.",

@@ -12,12 +12,12 @@ use scryer_application::overlays::{
     EpisodeMasterCandidate, EpisodeMasterDueRetry, EpisodeMasterFetch, EpisodeMasterLibraryCounts,
     EpisodeMasterOutcome, EpisodeMasterServed, EpisodeMasterState, EpisodeOverlayCandidate,
     EpisodeOverlayRender, EpisodePreviewMaster, ItemArtworkKind, ItemArtworkState, ItemBadgeCounts,
-    LogoChoice, OverlayMediaFacts, OverlayTemplateShape, PlexCollectionList, PlexCollectionMember,
-    PlexCollectionTitle, PosterCountdownStyle, PosterOverlayInputs, PosterOverlayLibraryConfig,
-    PosterOverlayLibraryUpdate, PosterOverlayPreviewPoster, PosterOverlayRepository,
-    PosterOverlaySettings, PosterOverlayState, PosterOverlayStatusCounts, PosterOverlayTemplate,
-    PosterPushConnection, PosterPushConnectionCounts, PosterPushState, PushImageFormat,
-    StoredTemplateDrawing,
+    LogoChoice, OverlayGenre, OverlayMediaFacts, OverlayTemplateShape, PlexCollectionList,
+    PlexCollectionMember, PlexCollectionTitle, PosterCountdownStyle, PosterOverlayInputs,
+    PosterOverlayLibraryConfig, PosterOverlayLibraryUpdate, PosterOverlayPreviewPoster,
+    PosterOverlayRepository, PosterOverlaySettings, PosterOverlayState, PosterOverlayStatusCounts,
+    PosterOverlayTemplate, PosterPushConnection, PosterPushConnectionCounts, PosterPushState,
+    PushImageFormat, StoredTemplateDrawing,
 };
 use scryer_application::{AppResult, TitleImageKind};
 
@@ -835,6 +835,27 @@ impl PosterOverlayRepository for PosterOverlayStore {
                 .push(media_facts_from_row(&row)?);
         }
         let mut ratings = load_title_metadata_ratings(self.read(), &found).await?;
+        // Genres only: the key and name, primary first. The tags' primary key
+        // leads with `title_id`, so each title reads its own few rows.
+        let mut genres: HashMap<String, Vec<OverlayGenre>> = HashMap::new();
+        for row in self
+            .fetch_by_ids(
+                "SELECT title_id, tag_key, name
+                   FROM title_metadata_tags
+                  WHERE LOWER(tag_key) LIKE {} AND title_id IN ({ids})
+                  ORDER BY title_id, sort_index, tag_key",
+                &[SqlArg::Text("canonical:genre:%".to_string())],
+                &found,
+            )
+            .await?
+        {
+            if let Some(genre) = OverlayGenre::from_tag(&row.text("tag_key")?, &row.text("name")?) {
+                let known = genres.entry(row.text("title_id")?).or_default();
+                if !known.iter().any(|existing| existing.token == genre.token) {
+                    known.push(genre);
+                }
+            }
+        }
         // Keep the caller's order.
         let mut by_id = titles
             .into_iter()
@@ -868,6 +889,7 @@ impl PosterOverlayRepository for PosterOverlayStore {
                         .remove(&title_id)
                         .map(|summary| summary.external_ratings)
                         .unwrap_or_default(),
+                    genres: genres.remove(&title_id).unwrap_or_default(),
                     title_name: title.opt_text("name")?,
                     tmdb_id: title.opt_text("tmdb_id")?,
                     tvdb_id: title.opt_text("tvdb_id")?,

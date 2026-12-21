@@ -287,7 +287,7 @@ impl WorkerCheckIn {
 
     /// The check-in as stored, or `None` when even bounded it is too large.
     pub fn to_stored_json(&self) -> Option<String> {
-        serde_json::to_string(self)
+        scryer_codec::json::to_string(self)
             .ok()
             .filter(|json| json.len() <= MAX_CHECK_IN_JSON_BYTES)
     }

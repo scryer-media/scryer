@@ -7,8 +7,7 @@ use scryer_application::{
     AppError, AppResult, AudioCodec, QualityProfile, QualityProfileCriteria,
     QualityProfileRepository, ReleaseSource, ScoringConfig, VideoCodec,
 };
-use serde_json::{Value as JsonValue, json};
-use sqlx::{Row, types::Json};
+use sqlx::Row;
 
 use crate::queries::sql_runtime::{
     SqlArg, SqlExec, SqlRow, SqlRuntime, SqlTx, StoreDatastore, repo_err,
@@ -317,15 +316,9 @@ fn decode_quality_profile(
         let value = value.trim().to_string();
         if value.is_empty() { None } else { Some(value) }
     });
-    let required_audio_languages: Vec<String> = serde_json::from_value(row_json_or_default(
-        row,
-        "required_audio_languages",
-        json!([]),
-    )?)
-    .unwrap_or_default();
-    let scoring_config: ScoringConfig =
-        serde_json::from_value(row_json_or_default(row, "scoring_config", json!({}))?)
-            .unwrap_or_default();
+    let required_audio_languages: Vec<String> =
+        row_json_typed_or_default(row, "required_audio_languages", "[]")?;
+    let scoring_config: ScoringConfig = row_json_typed_or_default(row, "scoring_config", "{}")?;
 
     let mut criteria = QualityProfileCriteria {
         quality_tiers,
@@ -422,9 +415,9 @@ async fn upsert_quality_profile_tx(
     let video_codec_blocklist = normalize_profile_display_values(criteria.video_codec_blocklist);
     let audio_codec_allowlist = normalize_profile_display_values(criteria.audio_codec_allowlist);
     let audio_codec_blocklist = normalize_profile_display_values(criteria.audio_codec_blocklist);
-    let required_audio_languages = serde_json::to_value(&criteria.required_audio_languages)
-        .map_err(|error| AppError::Repository(error.to_string()))?;
-    let scoring_config = serde_json::to_value(ScoringConfig {
+    let required_audio_languages =
+        scryer_infrastructure_sql::json::json_arg(&criteria.required_audio_languages)?;
+    let scoring_config = scryer_infrastructure_sql::json::json_arg(&ScoringConfig {
         ignore_proper_repack: criteria.ignore_proper_repack,
         scoring_persona: criteria.scoring_persona,
         scoring_overrides: criteria.scoring_overrides,
@@ -436,8 +429,7 @@ async fn upsert_quality_profile_tx(
         min_missing_percent_for_series_pack: criteria.min_missing_percent_for_series_pack,
         decision_pipeline,
         facet_persona_overrides: criteria.facet_persona_overrides,
-    })
-    .map_err(|error| AppError::Repository(error.to_string()))?;
+    })?;
 
     clear_quality_profile_value_rows(tx, &id).await?;
 
@@ -478,8 +470,8 @@ async fn upsert_quality_profile_tx(
             SqlArg::Bool(criteria.allow_bd_disk),
             SqlArg::Bool(criteria.allow_upgrades),
             SqlArg::Bool(criteria.prefer_dual_audio),
-            SqlArg::Json(required_audio_languages),
-            SqlArg::Json(scoring_config),
+            required_audio_languages,
+            scoring_config,
             SqlArg::Timestamp(Utc::now()),
         ],
     )
@@ -627,20 +619,40 @@ async fn list_quality_profile_values(
     rows.iter().map(|row| row.text("value")).collect()
 }
 
-fn row_json_or_default(row: &SqlRow, column: &str, default: JsonValue) -> AppResult<JsonValue> {
-    match row {
+/// Decodes a stored JSON column straight into `T`. A NULL or malformed
+/// column reads as `empty_json` decoded into `T`; a well-formed value of the
+/// wrong shape reads as `T::default()`, as the value-then-convert read this
+/// replaces did.
+fn row_json_typed_or_default<T>(row: &SqlRow, column: &str, empty_json: &str) -> AppResult<T>
+where
+    T: serde::de::DeserializeOwned + Default,
+{
+    let raw: Option<&[u8]> = match row {
         SqlRow::Sqlite(row) => {
-            let raw: Option<String> = row.try_get(column).map_err(repo_err)?;
-            let Some(raw) = raw else {
-                return Ok(default);
-            };
-            serde_json::from_str(&raw).or(Ok(default))
+            let raw: Option<&str> = row.try_get(column).map_err(repo_err)?;
+            raw.map(str::as_bytes)
         }
         SqlRow::Postgres(row) => {
-            let raw: Option<Json<JsonValue>> = row.try_get(column).map_err(repo_err)?;
-            Ok(raw.map(|value| value.0).unwrap_or(default))
+            let raw: Option<scryer_infrastructure_sql::json::JsonbRaw<'_>> =
+                row.try_get(column).map_err(repo_err)?;
+            raw.map(|raw| raw.0)
         }
-    }
+    };
+    let empty = || scryer_codec::json::from_str(empty_json).unwrap_or_default();
+    let Some(raw) = raw else {
+        return Ok(empty());
+    };
+    let limits = scryer_infrastructure_sql::json::STORED_JSON_LIMITS;
+    // The codec reports a shape error only for well-formed input, so its
+    // kind decides: well-formed JSON of the wrong shape takes the type's
+    // default; anything else is malformed.
+    Ok(
+        match scryer_codec::json::from_slice_bounded::<T>(raw, limits) {
+            Ok(value) => value,
+            Err(error) if error.kind() == scryer_codec::json::JsonErrorKind::Data => T::default(),
+            Err(_) => empty(),
+        },
+    )
 }
 
 fn normalize_profile_string_values(values: Vec<String>) -> Vec<String> {
@@ -681,6 +693,7 @@ fn normalize_scope_id(value: Option<String>) -> Option<String> {
 mod tests {
     use std::sync::Arc;
 
+    use serde_json::Value as JsonValue;
     use sqlx::sqlite::{SqlitePool, SqlitePoolOptions};
 
     use super::*;
@@ -1415,5 +1428,54 @@ mod tests {
             names(&store.list_quality_profiles(SCOPE, None).await.unwrap()),
             ["Fixture Alpha"]
         );
+    }
+
+    /// Stands in for a stored config whose empty document decodes to
+    /// something other than its `Default`, so the two fallbacks differ.
+    #[derive(Debug, PartialEq, serde::Deserialize)]
+    struct SyntheticStoredConfig {
+        #[serde(default = "synthetic_empty_document_count")]
+        count: u32,
+    }
+
+    fn synthetic_empty_document_count() -> u32 {
+        7
+    }
+
+    impl Default for SyntheticStoredConfig {
+        fn default() -> Self {
+            Self { count: 0 }
+        }
+    }
+
+    #[tokio::test]
+    async fn stored_json_fallback_separates_malformed_text_from_wrong_shape() {
+        let pool = SqlitePoolOptions::new()
+            .max_connections(1)
+            .connect("sqlite::memory:")
+            .await
+            .expect("open SQLite pool");
+        let cases: &[(&'static str, u32)] = &[
+            (r#"SELECT '{"count":3}' AS config"#, 3),
+            (r#"SELECT '{}' AS config"#, 7),
+            ("SELECT NULL AS config", 7),
+            ("SELECT 'synthetic not json' AS config", 7),
+            // Wrong shape met before the syntax error: still malformed text.
+            (r#"SELECT '{"count":"synthetic"} trailing' AS config"#, 7),
+            (r#"SELECT '{"count":"synthetic"' AS config"#, 7),
+            // Well-formed JSON of the wrong shape takes the type's default.
+            (r#"SELECT '{"count":"synthetic"}' AS config"#, 0),
+            (r#"SELECT '[1,2]' AS config"#, 0),
+        ];
+        for &(sql, expected) in cases {
+            let row = sqlx::query(sql)
+                .fetch_one(&pool)
+                .await
+                .expect("select synthetic row");
+            let decoded: SyntheticStoredConfig =
+                row_json_typed_or_default(&SqlRow::Sqlite(row), "config", "{}")
+                    .expect("fallbacks are values, not errors");
+            assert_eq!(decoded.count, expected, "{sql}");
+        }
     }
 }

@@ -314,7 +314,7 @@ pub(crate) async fn recover_import_retry(
         .await?
         .ok_or_else(|| AppError::not_found_reason(crate::error_reasons::import::RETRY_IMPORT_RECORD_NOT_FOUND, "retry import record"))?;
     let payload: StoredCompletedImportRequestPayload =
-        serde_json::from_str(&record.payload_json)
+        scryer_codec::json::from_str(&record.payload_json)
             .map_err(|e| AppError::Repository(format!("invalid completed import payload: {e}")))?;
     let (completed, evidence, target_title_id) = match payload {
         StoredCompletedImportRequestPayload::Current(payload) => (
@@ -389,7 +389,7 @@ pub(crate) async fn recover_import_retry(
         if tracked.is_none() { tracked = retry_tracked_snapshot(app, &claim.import_id, &completed).await?; }
         let td = tracked.as_mut().ok_or_else(|| AppError::Repository("retry snapshot unavailable".into()))?;
         // Claiming cleared the old result, so any recorded result belongs to this execution.
-        let result = record.result_json.as_deref().and_then(|json| serde_json::from_str::<ImportResult>(json).ok());
+        let result = record.result_json.as_deref().and_then(|json| scryer_codec::json::from_str::<ImportResult>(json).ok());
         let result = match result {
             Some(result) => result,
             None => {
@@ -405,7 +405,7 @@ pub(crate) async fn recover_import_retry(
                     title_id: evidence.title_id().map(str::to_string).or_else(|| target_title_id.clone()),
                     ..base_completed_import_result(&claim.import_id, &completed, &evidence, claim.started_at)
                 };
-                app.update_import_status_and_notify(&claim.import_id, ImportStatus::Failed, serde_json::to_string(&result).ok()).await?;
+                app.update_import_status_and_notify(&claim.import_id, ImportStatus::Failed, scryer_codec::json::to_string(&result).ok()).await?;
                 result
             }
         };

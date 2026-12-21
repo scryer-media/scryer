@@ -20,6 +20,25 @@ Report server-side request forgery only when there is a concrete exploit that cr
 
 Redirect limits, redirect loops, credential forwarding, method or body replay, response-size limits, and timeouts remain valid security-review concerns when they have a concrete impact under this threat model.
 
+## Access control: rules for every change and review
+
+These rules apply to every change. A review checks the diff against each one it touches, and a change that breaks one is a defect.
+
+- **One path.** Authentication, sessions, API keys, local-network trust, permissions, roles and user management live in one security module and are reached only through it. Nothing else checks a login, reads a session, parses a key, hashes a password or token, holds a role table or tests a permission. A new need extends that path.
+- **Every entry point is guarded.** This covers every resolver, mutation, subscription, REST route, webhook, socket, MCP tool, background job acting for a user, and plugin host call. The default is deny. A new entry point with no explicit decision is a defect.
+- **The guard is declared.** An entry point states the permission it needs through the shared guard, beside its definition. No inline administrator check, and no decision taken from a string, a UI flag or the shape of the request.
+- **The object is checked, not only the type.** Permission to act on some records is checked against the record asked for: its library, owner or facet. An id from a client is never assumed to belong to the caller.
+- **Permissions are a closed set.** They are typed from storage to the web, and one place maps roles to permissions. A new permission arrives with its guard uses, its default for each role, its place in user management, its translation and its operator skill update.
+- **Filtering happens in the query.** What a caller may not see is excluded in SQL, with the same paging and counts. It is never loaded and dropped afterwards, and never hidden only by the web.
+- **The web hides, the server decides.** A hidden control is a convenience. The server refuses the call with a reason code either way.
+- **User management uses the same path.** Creating, inviting, changing roles or permissions, disabling, deleting, and changing passwords or keys are each authorized and audited, and take effect for live sessions and keys at once. A caller grants nothing it lacks, cannot edit a user above it, and cannot remove the last administrator.
+- **Credentials.** Passwords are hashed with the one approved routine. Tokens and API keys are stored hashed, shown once, compared in constant time and revocable. Sessions expire, and are revoked on password change, disable and delete. Secrets never appear in logs, errors, events, URLs or diagnostics.
+- **Trust by network path is decided in one place.** Open admin mode, skipping sign-in for local addresses, trusted proxies and allowed host names are evaluated only in the security module. No other code reads a peer or forwarded address to grant anything.
+- **Security events are audited.** Sign-in and its failure, key creation and revocation, role and permission changes, and user creation, disabling and deletion are recorded with who, what and when, and with no secrets.
+- **Fail closed.** An error, a timeout, a missing row or an unknown role or permission value denies.
+- **Each permission is tested** for the allowed case, the denied case and the wrong-object case, through the real entry point.
+- **Plugins are untrusted.** A plugin gets only the host capabilities it declared, under resource limits, through a versioned interface. It never receives a user's session, a key or another plugin's data.
+
 ## Trust based on the network path
 
 Open admin mode (form login off) and **Skip for local IPs** admit a request because of the address it arrives from. They trust the network path between the caller and Scryer. Two cases are the operator's to mitigate:

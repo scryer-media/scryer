@@ -18,7 +18,7 @@ use scryer_domain::{
     NewDomainEvent, TitleHistoryEventType,
 };
 use scryer_infrastructure_sql::domain_event_payload::{
-    DomainEventPayloadEncoder, decode_domain_event_payload, derive_domain_event_projections,
+    DomainEventPayloadEncoder, decode_domain_event_payload_as,
 };
 use serde_json::Value as JsonValue;
 use sqlx::{Row, types::Json};
@@ -191,29 +191,22 @@ pub fn prepare_domain_event(event: &NewDomainEvent) -> AppResult<PreparedDomainE
     prepare_domain_event_with(event, &mut DomainEventPayloadEncoder::new())
 }
 
-/// The payload is serialized to a value once; its compact bytes are written
-/// once and compressed through `encoder`, and the stored payload is read back
-/// from that same value whenever a parse of the bytes would read it unchanged.
+/// The typed payload is serialized once to compact bytes, which are
+/// compressed through `encoder`, read for the projections, and decoded back
+/// into the stored payload a later read returns. No JSON value is built.
 fn prepare_domain_event_with(
     event: &NewDomainEvent,
     encoder: &mut DomainEventPayloadEncoder,
 ) -> AppResult<PreparedDomainEvent> {
-    let payload = serde_json::to_value(&event.payload).map_err(repo_err)?;
     let event_type = event.payload.event_type().as_str();
-    let projections = derive_domain_event_projections(event_type, &payload);
-    let (encoded_payload, stored_json) =
-        encoder.encode_with_stored_json(payload).map_err(|error| {
+    let (encoded_payload, stored_payload, projections) = encoder
+        .encode_typed(event_type, &event.payload)
+        .map_err(|error| {
             AppError::Repository(format!(
                 "failed to encode domain event {} ({event_type}): {error}",
                 event.event_id
             ))
         })?;
-    let stored_payload = serde_json::from_value(stored_json).map_err(|error| {
-        AppError::Repository(format!(
-            "failed to deserialize domain event {} ({event_type}): {error}",
-            event.event_id
-        ))
-    })?;
     Ok(PreparedDomainEvent {
         event_id: event.event_id.clone(),
         insert_args: vec![
@@ -1141,7 +1134,7 @@ fn payload_keeping_library_holds_mark(
     let previous_text = previous.payload_json.clone();
     let previous = previous_text
         .as_deref()
-        .and_then(|json| serde_json::from_str::<JsonValue>(json).ok());
+        .and_then(|json| scryer_codec::json::from_str::<JsonValue>(json).ok());
     let holds = previous.as_ref().is_some_and(|previous| {
         previous[scryer_application::LIBRARY_HOLDS_PAYLOAD_KEY].as_bool() == Some(true)
     });
@@ -1169,7 +1162,7 @@ fn payload_keeping_library_holds_mark(
     if !holds && unsettled.is_none() && !disc_kept {
         return Ok(None);
     }
-    let mut payload: JsonValue = serde_json::from_str(payload_json)
+    let mut payload: JsonValue = scryer_codec::json::from_str(payload_json)
         .map_err(|_| AppError::Repository("import payload is unavailable".into()))?;
     let object = payload
         .as_object_mut()
@@ -1192,7 +1185,7 @@ fn payload_keeping_library_holds_mark(
             JsonValue::Bool(true),
         );
     }
-    serde_json::to_string(&payload)
+    scryer_codec::json::to_string(&payload)
         .map(Some)
         .map_err(|error| AppError::Repository(error.to_string()))
 }
@@ -2121,13 +2114,11 @@ fn title_history_scope_clauses(
                 format!("title_id IN ({})", placeholders(title_ids.len()))
             }
             TitleHistoryTitleScope::Titles(title_ids) => {
-                args.push(SqlArg::Json(serde_json::Value::Array(
-                    title_ids
-                        .iter()
-                        .cloned()
-                        .map(serde_json::Value::String)
-                        .collect(),
-                )));
+                // A list of strings always serializes; an empty list (no
+                // title matches) is the fail-closed answer if it did not.
+                args.push(SqlArg::JsonText(
+                    scryer_codec::json::to_string(title_ids).unwrap_or_else(|_| "[]".to_string()),
+                ));
                 if postgres {
                     "title_id IN (SELECT scope_title.value \
                      FROM jsonb_array_elements_text(CAST({} AS JSONB)) AS scope_title(value))"
@@ -2559,14 +2550,9 @@ pub fn domain_event_from_row(row: &SqlRow) -> AppResult<DomainEvent> {
             "domain event {event_id} ({event_type}) payload is null"
         ))
     })?;
-    let decoded_payload = decode_domain_event_payload(&encoded_payload).map_err(|error| {
+    let payload = decode_domain_event_payload_as(&encoded_payload).map_err(|error| {
         AppError::Repository(format!(
             "failed to decode domain event {event_id} ({event_type}): {error}"
-        ))
-    })?;
-    let payload = serde_json::from_value(decoded_payload).map_err(|error| {
-        AppError::Repository(format!(
-            "failed to deserialize domain event {event_id} ({event_type}): {error}"
         ))
     })?;
     domain_event_from_envelope_row(row, payload)
@@ -3072,14 +3058,17 @@ pub fn json_arg_for_tx(tx: &SqlTx<'_>, value: Option<&str>) -> AppResult<SqlArg>
 }
 
 pub fn postgres_json_value(value: &str) -> AppResult<JsonValue> {
-    Ok(serde_json::from_str(value).unwrap_or_else(|_| JsonValue::String(value.to_string())))
+    Ok(
+        scryer_codec::json::from_str(value)
+            .unwrap_or_else(|_| JsonValue::String(value.to_string())),
+    )
 }
 
 pub fn json_from_row(row: &SqlRow, column: &str) -> AppResult<JsonValue> {
     match row {
         SqlRow::Sqlite(row) => {
             let raw: String = row.try_get(column).map_err(repo_err)?;
-            serde_json::from_str(&raw).map_err(repo_err)
+            scryer_codec::json::from_str(&raw).map_err(repo_err)
         }
         SqlRow::Postgres(row) => {
             let raw: Json<JsonValue> = row.try_get(column).map_err(repo_err)?;
@@ -3088,6 +3077,10 @@ pub fn json_from_row(row: &SqlRow, column: &str) -> AppResult<JsonValue> {
     }
 }
 
+/// The column as compact JSON text. Postgres renders JSONB with spaces and
+/// a JSONB string column holds the stored text itself, so the Postgres arm
+/// reads a value through sqlx and writes it back compact, as released
+/// versions returned it.
 pub fn json_text_from_row(row: &SqlRow, column: &str) -> AppResult<Option<String>> {
     match row {
         SqlRow::Sqlite(row) => row.try_get(column).map_err(repo_err),

@@ -167,6 +167,8 @@ export type OverlaySample = {
   audio: string;
   audioChannels: string;
   edition: string;
+  /** Genre names, comma separated, primary first. */
+  genre: string;
   seriesStatus: string;
   videoCodec: string;
   source: string;

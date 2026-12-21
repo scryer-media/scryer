@@ -450,7 +450,7 @@ async fn fetch_media_partitions(
         .fetch_fingerprint
         .as_deref()
         .and_then(|value| value.strip_prefix(&prefix))
-        .and_then(|value| serde_json::from_str(value).ok())
+        .and_then(|value| scryer_codec::json::from_str(value).ok())
         .unwrap_or_default();
     let same_selection = previous
         .keys()
@@ -549,7 +549,9 @@ async fn fetch_media_partitions(
     }
     out.fingerprint = Some(format!(
         "{prefix}{}",
-        serde_json::to_string(&fingerprints).map_err(|_| failure())?
+        // Decoded when read back; the fingerprints are compared decoded,
+        // never as this text.
+        scryer_codec::json::to_string(&fingerprints).map_err(|_| failure())?
     ));
     out.dedupe();
     Ok(out)

@@ -601,7 +601,8 @@ impl AppUseCase {
             same_volume,
             case_rule,
             naming,
-        });
+        })
+        .map_err(super::preview::unconfirmable_plan)?;
 
         let assigned_title_ids: Vec<String> = titles.iter().map(|title| title.id.clone()).collect();
         planned.execution.root_change = Some(match &destination_root {

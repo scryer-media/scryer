@@ -66,6 +66,9 @@ pub const API_EXPLORER_ENABLED_KEY: &str = "ui.api_explorer_enabled";
 // Facets an administrator turned off for the whole instance. Absent row or an
 // empty list means every facet is on.
 pub const DISABLED_FACETS_KEY: &str = "ui.disabled_facets";
+// Subsystems an administrator hid in the web app for the whole instance.
+// Absent row or an empty list means nothing is hidden.
+pub const HIDDEN_SUBSYSTEMS_KEY: &str = "ui.hidden_subsystems";
 // Instance-wide opt out for sending the library context to the metadata
 // gateway. Stored in the positive sense; absent row means enabled, so existing
 // installs keep personalized discovery working with no data change.
@@ -278,7 +281,7 @@ mod tests {
         // the number; if these ever disagree, a fresh install and a lost
         // settings row would enforce different floors.
         assert_eq!(
-            serde_json::from_str::<i32>(MINIMUM_SEEDERS_FLOOR_DEFAULT_JSON).unwrap(),
+            scryer_codec::json::from_str::<i32>(MINIMUM_SEEDERS_FLOOR_DEFAULT_JSON).unwrap(),
             MINIMUM_SEEDERS_FLOOR_DEFAULT
         );
     }

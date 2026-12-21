@@ -569,6 +569,8 @@ const sr: LocaleDictionary = {
     "Разрешени NZB бајтови нису важећи.",
   "error.reason.ACQUISITION_ROUTED_DOWNLOAD_CLIENT_NOT_FOUND":
     "Рутирани клијент за преузимање није пронађен.",
+  "error.reason.ACQUISITION_INFINIDYSK_API_KEY_REQUIRED":
+    "InfiniDysk захтева API кључ.",
   "error.reason.ACQUISITION_SABNZBD_CREDENTIALS_REQUIRED":
     "SABnzbd захтева API кључ или корисничко име и лозинку.",
   "error.reason.ACQUISITION_SCOPE_NOT_FOUND":
@@ -4672,6 +4674,10 @@ const sr: LocaleDictionary = {
     "Наслов је обрисан, али неке ставке у корпи за отпатке нису могле да се трајно уклоне.",
   "titleDelete.refusal.retry":
     "Чишћење каталога није успело. Набавите нов преглед пре поновног покушаја.",
+  "titleDelete.refusal.recycleBinChanged":
+    "Корпа за отпатке је укључена или искључена. Поново прегледајте и потврдите.",
+  "titleDelete.refusal.recycleBinDisabled":
+    "Корпа за отпатке је искључена, па ништа није обрисано. Поново прегледајте.",
   "settings.downloadClientHttpDownloadDir": "Фасцикла за преузимања",
   "settings.downloadClientHttpDownloadDirHelp":
     "Где се уписују завршене датотеке и њихови делимични делови, онако како их види Scryer. Scryer у њој држи ред чекања овог преузимача у фасцикли .scryer-http.",
@@ -4686,6 +4692,8 @@ const sr: LocaleDictionary = {
   "settings.downloadClientHttpBandwidthLimitHelp":
     "Ограничава преузимање на овој машини, заједничко за сва преузимања овог клијента. Празно или 0 значи без ограничења.",
   "settings.downloadClientTorboxApiKey": "API токен",
+  "settings.downloadClientInfinidyskApiKeyHelp":
+    "Копирајте хост, порт и API кључ из Подешавања → Клијент за преузимање у програму InfiniDysk. Scryer мора да види фасциклу завршених преузимања програма InfiniDysk и његово монтирање на истим путањама или преко мапирања путање. Уклањање посла из програма InfiniDysk никада не брише његове датотеке са монтирања.",
   "settings.downloadClientTorboxApiKeyHelp": "API токен TorBox налога.",
   "settings.downloadClientTorboxCachedOnly": "Само кеширано",
   "settings.downloadClientTorboxCachedOnlyHelp":
@@ -6574,6 +6582,9 @@ const sr: LocaleDictionary = {
   "settings.personalizedDiscoveryLabel": "Персонализовано откривање",
   "settings.personalizedDiscoveryHelp":
     "Шаље сажетак ваше библиотеке мрежном пролазу за метаподатке да би Откривање могло да препоручује наслове на основу онога што имате. Искључите да би Откривање користило само јавне фидове.",
+  "settings.hiddenSubsystemsLabel": "Функције",
+  "settings.hiddenSubsystemsHelp":
+    "Искључите функцију коју овде нико не користи да бисте је свима уклонили из менија и претраге. Мења се само оно што се приказује: све што је већ подешено наставља да ради и ништа се не брише.",
   "settings.disabledFacetsLabel": "Врсте медија",
   "settings.disabledFacetsHelp":
     "Искључује врсту медија за све кориснике. Она нестаје из навигације, откривања, претраге и бирача, а њене претраге, скенирања и освежавања се заустављају. Наслови које већ имате остају доступни.",
@@ -8831,6 +8842,7 @@ const sr: LocaleDictionary = {
   "settings.overlays.badgeKindHdr": "HDR",
   "settings.overlays.badgeKindAudio": "Звук",
   "settings.overlays.badgeKindEdition": "Верзија",
+  "settings.overlays.badgeKindGenre": "Жанр",
   "settings.overlays.badgeKindStatus": "Статус серије",
   "settings.overlays.badgeKindRatings": "Оцене",
   "settings.overlays.ratingSources": "Извори",
@@ -8907,6 +8919,8 @@ const sr: LocaleDictionary = {
   "settings.overlays.conditionNever": "Никада",
   "settings.overlays.editionValuesHelp":
     "Називи верзија, одвојени зарезима, на пример Director's Cut, Extended. Оставите „Прикажи када“ празно да се приказује за сваку верзију. Сакривање има предност.",
+  "settings.overlays.genreValuesHelp":
+    "Називи жанрова онако како их Scryer приказује, одвојени зарезима, на пример Science Fiction, Comedy. Оставите „Прикажи када“ празно да се приказује за сваки жанр. Сакривање има предност.",
   "settings.overlays.positionX": "X",
   "settings.overlays.positionY": "Y",
   "settings.overlays.width": "Ширина",
@@ -9505,6 +9519,9 @@ const sr: LocaleDictionary = {
     "Неки опсези или упозорења су изостављени јер је достигнуто ограничење извештаја.",
   "mediaFile.subtitleCount": "Титлови: {{count}}",
   "mediaFile.delete": "Обриши датотеку",
+  "mediaFile.deletePermanently": "Обриши трајно",
+  "mediaFile.deleteRecycleHint":
+    "Брисање премешта датотеку у корпу за отпатке, одакле може да се врати. Њене .nfo датотеке и датотеке титлова остају на месту.",
   "mediaFile.markBad": "Означи као лошу",
   "mediaFile.markBadFile": "Означи као лошу: {{file}}",
   "mediaFile.numberedVersion": "Верзија датотеке {{number}}",
@@ -15518,8 +15535,6 @@ const sr: LocaleDictionary = {
     "Та тражена ставка припада другом наслову. Поново учитајте страницу и покушајте опет.",
   "error.reason.SETTINGS_CANNOT_REMOVE_QUALITY_PROFILE_ADDED_PROFILE_REFERENCES":
     "Овај профил квалитета не може да се уклони јер га нека библиотека додаје поред свог главног профила квалитета или неки наслов чува датотеке под њим.",
-  "error.reason.INTERFACE_RELEASE_SEARCH_QUALITY_PROFILE_UNSUPPORTED":
-    "Ова претрага не може да бира профил квалитета. Уместо тога користите интерактивну претрагу.",
   "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_AFTER_DOT":
     "Шаблон преименовања ставља {quality_profile}, или опциону групу која га садржи, одмах после тачке. Уместо тога ставите размак или цртицу испред.",
   "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_REQUIRED":
@@ -15614,15 +15629,23 @@ const sr: LocaleDictionary = {
     "Овај наслов нема профил квалитета {{name}} или је он искључен за овај наслов.",
   "qualityProfiles.refusal.moveNotOnTitleNamed":
     "Овај наслов нема профил квалитета {{name}} или је он искључен за овај наслов.",
-  "qualityProfiles.search.label": "Профил квалитета за претрагу",
-  "qualityProfiles.title.heading": "Профили квалитета",
   "qualityProfiles.title.help":
     "Изаберите за које додате профиле квалитета овај наслов чува датотеке. Главни профил квалитета се увек примењује.",
   "qualityProfiles.title.keepFiles": "Чувај датотеке за {{name}}",
-  "qualityProfiles.title.offConfirm": "Прекини чување датотека",
+  "qualityProfiles.newTitle.mainAlwaysOn": "Увек укључено",
+  "qualityProfiles.newTitle.help":
+    "Наслов се додаје са својим главним профилом квалитета и сваким профилом који додаје његова библиотека, и чува по једну датотеку за сваки. Искључите оне за које не треба да чува датотеке.",
+  "qualityProfiles.newTitle.heading":
+    "Профили квалитета за које овај наслов чува датотеке",
+  "qualityProfiles.title.fromLibrary": "Из библиотеке",
+  "qualityProfiles.searchResults.filterLabel": "Резултати за",
+  "qualityProfiles.mainBadge": "Главни",
+  "qualityProfiles.autoSearch.forProfile": "Тражи за {{name}}",
+  "qualityProfiles.autoSearch.menuLabel": "За који профил квалитета тражити",
+  "qualityProfiles.title.offConfirm": "Искључи",
   "qualityProfiles.title.offDescription":
-    "Овај наслов престаје да тражи {{name}}. Тражене ставке и издања на чекању овог наслова за њега се отказују, а преузимање које је за њега још у току чека ручни увоз. Датотеке које се већ чувају за њега остају на диску; ништа се не брише.",
-  "qualityProfiles.title.offTitle": "Престати са чувањем датотека за {{name}}?",
+    "Овај наслов престаје да тражи {{name}}. Тражене ставке и издања на чекању овог наслова за њега се отказују, а преузимање које је за њега још у току чека ручни увоз. Можете га поново укључити у било ком тренутку.",
+  "qualityProfiles.title.offTitle": "Искључити {{name}} за овај наслов?",
   "qualityProfiles.title.ownChoice": "Подешено за овај наслов",
   "qualityProfiles.title.saveFailed":
     "Избор профила квалитета није могао да се сачува.",

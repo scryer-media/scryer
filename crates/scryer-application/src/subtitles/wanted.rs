@@ -785,7 +785,7 @@ mod tests {
 
     #[test]
     fn saved_boolean_hearing_impaired_reads_as_exclude_or_require() {
-        let saved: Vec<SubtitleLanguagePref> = serde_json::from_str(
+        let saved: Vec<SubtitleLanguagePref> = scryer_codec::json::from_str(
             r#"[{"code":"eng","hearing_impaired":false,"forced":false},
                 {"code":"fra","hearing_impaired":true,"forced":false},
                 {"code":"deu","hearing_impaired":"accept","forced":true}]"#,

@@ -35,6 +35,8 @@ const cs: LocaleDictionary = {
     "Přeložená data NZB jsou neplatná.",
   "error.reason.ACQUISITION_ROUTED_DOWNLOAD_CLIENT_NOT_FOUND":
     "Klienta pro stahování určeného směrováním se nepodařilo najít.",
+  "error.reason.ACQUISITION_INFINIDYSK_API_KEY_REQUIRED":
+    "InfiniDysk vyžaduje klíč API.",
   "error.reason.ACQUISITION_SABNZBD_CREDENTIALS_REQUIRED":
     "SABnzbd vyžaduje klíč API nebo uživatelské jméno a heslo.",
   "error.reason.ACQUISITION_SCOPE_NOT_FOUND":
@@ -1560,6 +1562,10 @@ const cs: LocaleDictionary = {
     "Titul byl smazán, ale některé záznamy v koši se nepodařilo vyprázdnit.",
   "titleDelete.refusal.retry":
     "Vyčištění katalogu selhalo. Před dalším pokusem vytvořte nový náhled.",
+  "titleDelete.refusal.recycleBinChanged":
+    "Koš byl zapnut nebo vypnut. Znovu zobrazte náhled a potvrďte.",
+  "titleDelete.refusal.recycleBinDisabled":
+    "Koš je vypnutý, proto nebylo nic smazáno. Znovu zobrazte náhled.",
   "settings.downloadClientHttpDownloadDir": "Složka pro stahování",
   "settings.downloadClientHttpDownloadDirHelp":
     "Kam se zapisují dokončené soubory a jejich rozpracované části, jak je vidí Scryer. Scryer si frontu tohoto downloaderu ukládá ve složce .scryer-http uvnitř této složky.",
@@ -1574,6 +1580,8 @@ const cs: LocaleDictionary = {
   "settings.downloadClientHttpBandwidthLimitHelp":
     "Omezuje stahování do tohoto počítače a sdílí ho všechna stahování tohoto klienta. Prázdné nebo 0 znamená bez omezení.",
   "settings.downloadClientTorboxApiKey": "Token API",
+  "settings.downloadClientInfinidyskApiKeyHelp":
+    "Hostitele, port a klíč API zkopírujte v InfiniDysk z Nastavení → Klient pro stahování. Scryer musí vidět složku dokončených stahování a připojení InfiniDysk na stejných cestách, nebo přes mapování cest. Odebrání úlohy z InfiniDysk nikdy nesmaže její soubory z připojení.",
   "settings.downloadClientTorboxApiKeyHelp": "API token účtu TorBox.",
   "settings.downloadClientTorboxCachedOnly": "Jen z mezipaměti",
   "settings.downloadClientTorboxCachedOnlyHelp":
@@ -3427,6 +3435,9 @@ const cs: LocaleDictionary = {
   "settings.personalizedDiscoveryLabel": "Personalizované objevování",
   "settings.personalizedDiscoveryHelp":
     "Odesílá přehled vaší knihovny do brány metadat, aby mohlo Objevování doporučovat tituly podle toho, co vlastníte. Vypněte, aby Objevování zůstalo jen u veřejných zdrojů.",
+  "settings.hiddenSubsystemsLabel": "Funkce",
+  "settings.hiddenSubsystemsHelp":
+    "Vypněte funkci, kterou tu nikdo nepoužívá, a zmizí všem z nabídek a z vyhledávání. Mění se jen to, co se zobrazuje: vše, co je už nastavené, běží dál a nic se nesmaže.",
   "settings.disabledFacetsLabel": "Typy médií",
   "settings.disabledFacetsHelp":
     "Vypne typ média pro všechny. Zmizí z navigace, objevování, hledání a výběrů a jeho hledání, skenování a obnovy se zastaví. Tituly, které už máte, zůstanou dostupné.",
@@ -6344,6 +6355,9 @@ const cs: LocaleDictionary = {
     "Některé rozsahy nebo upozornění byly vynechány, protože byl dosažen limit hlášení.",
   "mediaFile.subtitleCount": "Titulky: {{count}}",
   "mediaFile.delete": "Smazat soubor",
+  "mediaFile.deletePermanently": "Smazat trvale",
+  "mediaFile.deleteRecycleHint":
+    "Smazání přesune soubor do koše, odkud jej lze obnovit. Jeho soubor .nfo a titulky zůstanou na místě.",
   "mediaFile.markBad": "Označit jako vadné",
   "mediaFile.markBadFile": "Označit jako vadné: {{file}}",
   "mediaFile.numberedVersion": "Verze souboru {{number}}",
@@ -14886,6 +14900,7 @@ const cs: LocaleDictionary = {
   "settings.overlays.badgeKindHdr": "HDR",
   "settings.overlays.badgeKindAudio": "Zvuk",
   "settings.overlays.badgeKindEdition": "Edice",
+  "settings.overlays.badgeKindGenre": "Žánr",
   "settings.overlays.badgeKindStatus": "Stav seriálu",
   "settings.overlays.badgeKindRatings": "Hodnocení",
   "settings.overlays.ratingSources": "Zdroje",
@@ -14959,6 +14974,8 @@ const cs: LocaleDictionary = {
   "settings.overlays.conditionNever": "Nikdy",
   "settings.overlays.editionValuesHelp":
     "Názvy edic oddělené čárkami, například Director's Cut, Extended. Ponechte Zobrazit, když prázdné, aby se odznak zobrazil pro každou edici. Skrytí má přednost.",
+  "settings.overlays.genreValuesHelp":
+    "Názvy žánrů tak, jak je Scryer zobrazuje, oddělené čárkami, například Science Fiction, Comedy. Ponechte Zobrazit, když prázdné, aby se odznak zobrazil pro každý žánr. Skrytí má přednost.",
   "settings.overlays.positionX": "X",
   "settings.overlays.positionY": "Y",
   "settings.overlays.width": "Šířka",
@@ -15299,8 +15316,6 @@ const cs: LocaleDictionary = {
     "Tato požadovaná položka patří k jinému titulu. Načtěte stránku znovu a zkuste to znovu.",
   "error.reason.SETTINGS_CANNOT_REMOVE_QUALITY_PROFILE_ADDED_PROFILE_REFERENCES":
     "Tento profil kvality nelze odebrat, protože ho knihovna přidává vedle svého hlavního profilu kvality nebo pro něj titul uchovává soubory.",
-  "error.reason.INTERFACE_RELEASE_SEARCH_QUALITY_PROFILE_UNSUPPORTED":
-    "Toto vyhledávání nemůže zvolit profil kvality. Použijte místo toho interaktivní vyhledávání.",
   "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_AFTER_DOT":
     "Šablona přejmenování umisťuje {quality_profile} nebo volitelnou skupinu, která ho obsahuje, hned za tečku. Vložte před něj místo toho mezeru nebo pomlčku.",
   "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_REQUIRED":
@@ -15395,15 +15410,23 @@ const cs: LocaleDictionary = {
     "Tento titul nemá profil kvality {{name}}, nebo je pro tento titul vypnutý.",
   "qualityProfiles.refusal.moveNotOnTitleNamed":
     "Tento titul nemá profil kvality {{name}}, nebo je pro tento titul vypnutý.",
-  "qualityProfiles.search.label": "Profil kvality pro hledání",
-  "qualityProfiles.title.heading": "Profily kvality",
   "qualityProfiles.title.help":
     "Zvolte, pro které přidané profily kvality tento titul uchovává soubory. Hlavní profil kvality platí vždy.",
   "qualityProfiles.title.keepFiles": "Uchovávat soubory pro {{name}}",
-  "qualityProfiles.title.offConfirm": "Přestat uchovávat",
+  "qualityProfiles.newTitle.mainAlwaysOn": "Vždy zapnuto",
+  "qualityProfiles.newTitle.help":
+    "Titul se přidá se svým hlavním profilem kvality a s každým profilem, který přidává jeho knihovna, a pro každý uchová soubor. Vypněte ty, pro které soubory uchovávat nemá.",
+  "qualityProfiles.newTitle.heading":
+    "Profily kvality, pro které tento titul uchovává soubory",
+  "qualityProfiles.title.fromLibrary": "Z knihovny",
+  "qualityProfiles.searchResults.filterLabel": "Výsledky pro",
+  "qualityProfiles.mainBadge": "Hlavní",
+  "qualityProfiles.autoSearch.forProfile": "Hledat pro {{name}}",
+  "qualityProfiles.autoSearch.menuLabel": "Pro který profil kvality hledat",
+  "qualityProfiles.title.offConfirm": "Vypnout",
   "qualityProfiles.title.offDescription":
-    "Tento titul přestane hledat {{name}}. Jeho požadované položky a čekající vydání pro tento titul se zruší a stahování, které pro něj ještě probíhá, počká na ruční import. Soubory, které už pro něj jsou uložené, zůstanou na disku; nic se nesmaže.",
-  "qualityProfiles.title.offTitle": "Přestat uchovávat soubory pro {{name}}?",
+    "Tento titul přestane hledat {{name}}. Jeho požadované položky a čekající vydání pro tento profil se zruší a stahování, které pro něj ještě probíhá, počká na ruční import. Kdykoli ho můžete znovu zapnout.",
+  "qualityProfiles.title.offTitle": "Vypnout {{name}} pro tento titul?",
   "qualityProfiles.title.ownChoice": "Nastaveno pro tento titul",
   "qualityProfiles.title.saveFailed":
     "Volbu profilu kvality se nepodařilo uložit.",

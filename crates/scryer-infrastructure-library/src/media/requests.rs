@@ -1220,9 +1220,10 @@ async fn insert_media_request_tx(
     request: &NewMediaRequest,
     now: chrono::DateTime<Utc>,
 ) -> AppResult<()> {
-    let rating_summary_json = serde_json::to_string(&request.rating_summary).map_err(|error| {
-        AppError::Repository(format!("serialize media request rating summary: {error}"))
-    })?;
+    let rating_summary_json =
+        scryer_codec::json::to_string(&request.rating_summary).map_err(|error| {
+            AppError::Repository(format!("serialize media request rating summary: {error}"))
+        })?;
     // The column is NOT NULL with a `{}` default; an empty snapshot string from
     // a caller that captured nothing must land as that same empty object rather
     // than as invalid JSON.
@@ -1910,7 +1911,7 @@ fn row_to_media_request(row: &SqlRow) -> AppResult<MediaRequest> {
         runtime_minutes: row.opt_i32("runtime_minutes")?,
         language: row.opt_text("language")?,
         content_status: row.opt_text("content_status")?,
-        rating_summary: serde_json::from_str(&row.text("rating_summary_json")?).map_err(
+        rating_summary: scryer_codec::json::from_str(&row.text("rating_summary_json")?).map_err(
             |error| AppError::Repository(format!("parse media request rating summary: {error}")),
         )?,
         requested_quality_profile_id: row.opt_text("requested_quality_profile_id")?,
@@ -1968,12 +1969,12 @@ fn audio_languages_json(languages: Option<&[String]>) -> AppResult<Option<String
 fn parse_audio_languages(row: &SqlRow, column: &str) -> AppResult<Option<Vec<String>>> {
     Ok(row
         .opt_text(column)?
-        .and_then(|raw| serde_json::from_str::<Vec<String>>(&raw).ok()))
+        .and_then(|raw| scryer_codec::json::from_str::<Vec<String>>(&raw).ok()))
 }
 
 fn parse_json_array(row: &SqlRow, column: &str) -> AppResult<Vec<String>> {
     let raw = json_text_or(row, column, "[]")?;
-    Ok(serde_json::from_str(&raw).unwrap_or_default())
+    Ok(scryer_codec::json::from_str(&raw).unwrap_or_default())
 }
 
 #[cfg(test)]

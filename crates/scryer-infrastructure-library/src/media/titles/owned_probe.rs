@@ -3,7 +3,6 @@
 //! the ones migration 0328 indexes, so they must keep the same spelling.
 
 use scryer_application::CatalogOwnedProbe;
-use serde_json::Value as JsonValue;
 
 use crate::queries::sql_runtime::SqlArg;
 
@@ -40,29 +39,9 @@ pub(crate) fn probe_ctes(postgres: bool) -> &'static str {
 /// The three arguments [`probe_ctes`] reads.
 pub(crate) fn probe_args(probe: &CatalogOwnedProbe) -> [SqlArg; 3] {
     [
-        SqlArg::Json(JsonValue::Array(
-            probe
-                .values
-                .iter()
-                .cloned()
-                .map(JsonValue::String)
-                .collect(),
-        )),
-        SqlArg::Json(JsonValue::Array(
-            probe
-                .numeric_values
-                .iter()
-                .map(|value| JsonValue::from(*value))
-                .collect(),
-        )),
-        SqlArg::Json(JsonValue::Array(
-            probe
-                .title_ids
-                .iter()
-                .cloned()
-                .map(JsonValue::String)
-                .collect(),
-        )),
+        scryer_infrastructure_sql::json::json_list_arg(&probe.values),
+        scryer_infrastructure_sql::json::json_list_arg(&probe.numeric_values),
+        scryer_infrastructure_sql::json::json_list_arg(&probe.title_ids),
     ]
 }
 

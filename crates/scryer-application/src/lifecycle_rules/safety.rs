@@ -660,7 +660,7 @@ impl LifecyclePlaybackCache {
 /// title is resolved from release evidence at execution time. The caller must
 /// treat that as unknown, never as "not this title".
 pub(crate) fn queued_import_title_id(record: &ImportRecord) -> Option<String> {
-    let payload = serde_json::from_str::<serde_json::Value>(&record.payload_json).ok()?;
+    let payload = scryer_codec::json::from_str::<serde_json::Value>(&record.payload_json).ok()?;
 
     let direct = ["title_id", "target_title_id", "manual_title_id"]
         .into_iter()

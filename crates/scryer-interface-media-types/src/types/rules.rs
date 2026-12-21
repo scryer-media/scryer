@@ -45,6 +45,7 @@ pub struct RuleSetPayload {
     /// The simple builder's document for this rule, or null when the rule was
     /// written by hand. Loaded only by `ruleSet(id)`, which is the editor's
     /// one reader; lists and mutation payloads return null.
+    // async-graphql's JSON scalar is built on serde_json::Value.
     pub builder_model: Option<Json<serde_json::Value>>,
 }
 
@@ -150,6 +151,7 @@ pub struct RuleSetTestListingInput {
     pub indexer_languages: Option<Vec<String>>,
     /// Indexer-specific attributes as a flat JSON object. Nested values are
     /// dropped and the map is size-bounded, as for a live listing.
+    // async-graphql's JSON scalar is built on serde_json::Value.
     pub extra: Option<Json<serde_json::Value>>,
 }
 
@@ -305,6 +307,7 @@ pub struct RuleSetTestListingPayload {
     /// Audio languages the indexer reported.
     pub indexer_languages: Vec<String>,
     /// Bounded indexer-specific attributes rules read as `input.release.extra`.
+    // async-graphql's JSON scalar is built on serde_json::Value.
     pub extra: Json<serde_json::Value>,
     /// When the facts were captured: the grab for a stored file, now for a
     /// tested release name. Release age is measured at this instant.
@@ -362,6 +365,7 @@ pub struct CreateRuleSetInput {
     pub enabled: Option<bool>,
     /// The simple builder's document for the source, or omitted for a rule
     /// written by hand.
+    // async-graphql's JSON scalar is built on serde_json::Value.
     pub builder_model: MaybeUndefined<Json<serde_json::Value>>,
 }
 
@@ -386,6 +390,7 @@ pub struct UpdateRuleSetInput {
     pub managed_tag_filter: Option<Vec<String>>,
     /// The simple builder's document. Omit to keep the stored one, pass null
     /// to clear it, or pass a document to replace it.
+    // async-graphql's JSON scalar is built on serde_json::Value.
     pub builder_model: MaybeUndefined<Json<serde_json::Value>>,
 }
 

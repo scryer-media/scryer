@@ -406,6 +406,28 @@ impl WasmDownloadClient {
         items
     }
 
+    /// The history projection of rows the caller keeps for another use.
+    fn history_items_from_completed_rows(
+        &self,
+        items: &[PluginCompletedDownload],
+    ) -> Vec<DownloadQueueItem> {
+        let mut rows = items
+            .iter()
+            .map(|item| {
+                history_item_from_completed(
+                    item,
+                    item.name.clone(),
+                    item.completed_at.clone(),
+                    &self.client_id,
+                    &self.client_name,
+                    self.descriptor.provider_type(),
+                )
+            })
+            .collect::<Vec<_>>();
+        self.seeding_observations.apply(&mut rows);
+        rows
+    }
+
     async fn invoke_command(
         &self,
         command: PluginDownloadClientCommand,
@@ -912,8 +934,45 @@ fn map_completed_download(
     }
 }
 
+/// The first `limit` rows, in order, without the capacity of the rest.
+fn first_rows<T>(mut rows: Vec<T>, limit: usize) -> Vec<T> {
+    rows.truncate(limit);
+    rows.shrink_to_fit();
+    rows
+}
+
+/// Rows `offset..offset + limit`, in order, in a vector of their own size; the
+/// rest are dropped with `rows`.
+fn page_rows<T>(mut rows: Vec<T>, offset: usize, limit: usize) -> Vec<T> {
+    let start = offset.min(rows.len());
+    let end = start.saturating_add(limit).min(rows.len());
+    rows.drain(start..end).collect()
+}
+
 fn map_history_item_from_completed(
-    item: PluginCompletedDownload,
+    mut item: PluginCompletedDownload,
+    client_id: &str,
+    client_name: &str,
+    client_type: &str,
+) -> DownloadQueueItem {
+    let title_name = std::mem::take(&mut item.name);
+    let completed_at = item.completed_at.take();
+    history_item_from_completed(
+        &item,
+        title_name,
+        completed_at,
+        client_id,
+        client_name,
+        client_type,
+    )
+}
+
+/// The history row of a completed download, given its name and completion
+/// time already owned.
+fn history_item_from_completed(
+    item: &PluginCompletedDownload,
+    title_name: String,
+    completed_at: Option<String>,
     client_id: &str,
     client_name: &str,
     client_type: &str,
@@ -936,7 +995,7 @@ fn map_history_item_from_completed(
         id: format!("{client_type}:{download_client_item_id}"),
         title_id: None,
         episode_id: None,
-        title_name: item.name,
+        title_name,
         facet: None,
         category: item
             .category
@@ -957,7 +1016,7 @@ fn map_history_item_from_completed(
         size_bytes: item.size_bytes,
         remaining_seconds: Some(0),
         queued_at: None,
-        last_updated_at: item.completed_at,
+        last_updated_at: completed_at,
         attention_required: false,
         attention_reason: None,
         download_client_item_id,
@@ -1496,17 +1555,15 @@ impl DownloadClient for WasmDownloadClient {
         if limit == 0 {
             return Ok((Vec::new(), Some(Vec::new())));
         }
-        let items = self.history_completed_items(Some(scope)).await?;
-        let mut completed = items
-            .iter()
-            .cloned()
+        // Both projections keep the plugin's first `limit` rows.
+        let items = first_rows(self.history_completed_items(Some(scope)).await?, limit);
+        let activity = self.history_items_from_completed_rows(&items);
+        let completed = items
+            .into_iter()
             .map(|item| {
                 map_completed_download(item, &self.client_id, self.descriptor.provider_type())
             })
             .collect::<Vec<_>>();
-        completed.truncate(limit);
-        let mut activity = self.history_items_from_completed(items);
-        activity.truncate(limit);
         Ok((activity, Some(completed)))
     }
 
@@ -1519,13 +1576,12 @@ impl DownloadClient for WasmDownloadClient {
         if limit == 0 {
             return Ok(Vec::new());
         }
-        Ok(self
-            .list_history_with_feedback_scope(scope)
-            .await?
-            .into_iter()
-            .skip(offset)
-            .take(limit)
-            .collect())
+        let page = page_rows(
+            self.history_completed_items(Some(scope)).await?,
+            offset,
+            limit,
+        );
+        Ok(self.history_items_from_completed(page))
     }
 
     async fn list_recent_activity_with_feedback_scope(
@@ -2870,6 +2926,71 @@ mod tests {
                 "/downloads/series/Example.Episode.deu.srt".to_string(),
             ]
         );
+    }
+
+    #[test]
+    fn first_rows_keeps_the_leading_rows_in_order_without_spare_capacity() {
+        let rows: Vec<u32> = (0..10_000).collect();
+        let kept = first_rows(rows, 3);
+        assert_eq!(kept, vec![0, 1, 2]);
+        assert_eq!(kept.capacity(), 3);
+        assert_eq!(first_rows(vec![7, 8], 5), vec![7, 8]);
+        assert!(first_rows(vec![7, 8], 0).is_empty());
+    }
+
+    #[test]
+    fn page_rows_returns_the_window_in_order() {
+        let rows: Vec<u32> = (0..10).collect();
+        assert_eq!(page_rows(rows.clone(), 0, 3), vec![0, 1, 2]);
+        assert_eq!(page_rows(rows.clone(), 4, 3), vec![4, 5, 6]);
+        assert_eq!(page_rows(rows.clone(), 8, 5), vec![8, 9]);
+        assert!(page_rows(rows.clone(), 10, 5).is_empty());
+        assert!(page_rows(rows.clone(), 50, 5).is_empty());
+        assert_eq!(page_rows(rows, 2, usize::MAX), (2..10).collect::<Vec<_>>());
+    }
+
+    #[test]
+    fn row_projection_matches_the_owned_projection() {
+        let row = PluginCompletedDownload {
+            client_item_id: "native-7".to_string(),
+            download_id: Some("scryer-download:sample".to_string()),
+            info_hash: None,
+            name: "Sample.Release".to_string(),
+            release_name: None,
+            dest_dir: "/downloads/sample".to_string(),
+            category: Some("movies".to_string()),
+            output_kind: None,
+            content_paths: Vec::new(),
+            size_bytes: Some(42),
+            completed_at: Some("2026-05-02T00:00:00Z".to_string()),
+            parameters: vec![],
+            subtitle_paths: Vec::new(),
+        };
+        let borrowed = history_item_from_completed(
+            &row,
+            row.name.clone(),
+            row.completed_at.clone(),
+            "client-1",
+            "Sample",
+            "sample",
+        );
+        let owned = map_history_item_from_completed(row, "client-1", "Sample", "sample");
+        for item in [&borrowed, &owned] {
+            assert_eq!(item.id, "sample:native-7");
+            assert_eq!(item.download_client_item_id, "native-7");
+            assert_eq!(item.title_name, "Sample.Release");
+            assert_eq!(
+                item.last_updated_at.as_deref(),
+                Some("2026-05-02T00:00:00Z")
+            );
+            assert_eq!(item.download_id.as_deref(), Some("scryer-download:sample"));
+            assert_eq!(item.category.as_deref(), Some("movies"));
+            assert_eq!(item.size_bytes, Some(42));
+            assert_eq!(item.client_id, "client-1");
+            assert_eq!(item.client_name, "Sample");
+            assert_eq!(item.client_type, "sample");
+            assert_eq!(item.state, DownloadQueueState::Completed);
+        }
     }
 
     #[test]

@@ -125,6 +125,11 @@ fn from_general_settings(settings: scryer_application::GeneralSettings) -> Gener
             .into_iter()
             .map(MediaFacetValue::from_domain)
             .collect(),
+        hidden_subsystems: settings
+            .hidden_subsystems
+            .into_iter()
+            .map(SubsystemValue::from_domain)
+            .collect(),
         personalized_discovery_enabled: settings.personalized_discovery_enabled,
         srrdb_filename_recovery_enabled: settings.srrdb_filename_recovery_enabled,
         thediscdb_lookup_enabled: settings.thediscdb_lookup_enabled,
@@ -1329,6 +1334,12 @@ impl SettingsMutations {
                             .map(MediaFacetValue::into_domain)
                             .collect()
                     }),
+                    hidden_subsystems: input.hidden_subsystems.map(|subsystems| {
+                        subsystems
+                            .into_iter()
+                            .map(SubsystemValue::into_domain)
+                            .collect()
+                    }),
                     personalized_discovery_enabled: input.personalized_discovery_enabled,
                     srrdb_filename_recovery_enabled: input.srrdb_filename_recovery_enabled,
                     thediscdb_lookup_enabled: input.thediscdb_lookup_enabled,
@@ -2317,7 +2328,7 @@ impl SettingsMutations {
         app.webauthn_register_complete(
             &actor,
             input.challenge_id.as_ref(),
-            &serde_json::to_string(&input.response_json.0).unwrap_or_default(),
+            &scryer_codec::json::to_string(&input.response_json.0).unwrap_or_default(),
             input.friendly_name,
             auth_runtime.snapshot().effective_form_login_enabled,
         )
@@ -2359,7 +2370,7 @@ impl SettingsMutations {
             .webauthn_login_enrollment_complete(
                 &actor,
                 input.challenge_id.as_ref(),
-                &serde_json::to_string(&input.response_json.0).unwrap_or_default(),
+                &scryer_codec::json::to_string(&input.response_json.0).unwrap_or_default(),
                 input.friendly_name,
                 form_login_enabled,
             )
@@ -2536,7 +2547,7 @@ impl SettingsMutations {
         app.account_security_passkey_complete(
             &actor,
             input.challenge_id.as_ref(),
-            &serde_json::to_string(&input.response_json.0).unwrap_or_default(),
+            &scryer_codec::json::to_string(&input.response_json.0).unwrap_or_default(),
             form_login_enabled,
         )
         .await
@@ -2657,7 +2668,7 @@ impl SettingsMutations {
         let (user, auth_session_version) = match app
             .webauthn_authenticate_complete(
                 input.challenge_id.as_ref(),
-                &serde_json::to_string(&input.response_json.0).unwrap_or_default(),
+                &scryer_codec::json::to_string(&input.response_json.0).unwrap_or_default(),
                 form_login_enabled,
             )
             .await
@@ -2732,7 +2743,7 @@ impl SettingsMutations {
             .login_verification_passkey_complete(
                 input.login_challenge_id.as_ref(),
                 input.webauthn_challenge_id.as_ref(),
-                &serde_json::to_string(&input.response_json.0).unwrap_or_default(),
+                &scryer_codec::json::to_string(&input.response_json.0).unwrap_or_default(),
                 form_login_enabled,
             )
             .await

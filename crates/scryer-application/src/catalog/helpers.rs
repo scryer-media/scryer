@@ -114,7 +114,7 @@ pub(crate) fn parse_download_client_routing_entry(
 pub(crate) fn parse_download_client_routing_map(
     raw_json: &str,
 ) -> Option<serde_json::Map<String, serde_json::Value>> {
-    serde_json::from_str::<serde_json::Value>(raw_json)
+    scryer_codec::json::from_str::<serde_json::Value>(raw_json)
         .ok()?
         .as_object()
         .cloned()

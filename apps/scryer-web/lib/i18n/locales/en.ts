@@ -564,6 +564,8 @@ const en: LocaleDictionary = {
     "Resolved invalid NZB bytes.",
   "error.reason.ACQUISITION_ROUTED_DOWNLOAD_CLIENT_NOT_FOUND":
     "The routed download client could not be found.",
+  "error.reason.ACQUISITION_INFINIDYSK_API_KEY_REQUIRED":
+    "InfiniDysk requires an API key.",
   "error.reason.ACQUISITION_SABNZBD_CREDENTIALS_REQUIRED":
     "SABnzbd requires an API key or username/password.",
   "error.reason.ACQUISITION_SCOPE_NOT_FOUND":
@@ -4632,6 +4634,10 @@ const en: LocaleDictionary = {
     "The title was deleted, but some recycle entries could not be purged.",
   "titleDelete.refusal.retry":
     "Catalog cleanup failed. Get a fresh preview before retrying.",
+  "titleDelete.refusal.recycleBinChanged":
+    "The recycle bin was turned on or off. Preview again and confirm.",
+  "titleDelete.refusal.recycleBinDisabled":
+    "The recycle bin is turned off, so nothing was deleted. Preview again.",
   "settings.downloadClientHttpDownloadDir": "Download folder",
   "settings.downloadClientHttpDownloadDirHelp":
     "Where finished files and their partials are written, as seen by Scryer. Scryer keeps this downloader's queue in a .scryer-http folder inside it.",
@@ -4645,6 +4651,8 @@ const en: LocaleDictionary = {
   "settings.downloadClientHttpBandwidthLimitHelp":
     "Limits the download to this machine, shared by all downloads of this client. Empty or 0 means unlimited.",
   "settings.downloadClientTorboxApiKey": "API token",
+  "settings.downloadClientInfinidyskApiKeyHelp":
+    "Copy the host, port and API key from Settings → Download client in InfiniDysk. Scryer must see InfiniDysk's completed folder and its mount at the same paths, or through a path mapping. Removing a job from InfiniDysk never deletes its files from the mount.",
   "settings.downloadClientTorboxApiKeyHelp":
     "The API token of the TorBox account.",
   "settings.downloadClientTorboxCachedOnly": "Cached only",
@@ -6475,6 +6483,9 @@ const en: LocaleDictionary = {
   "settings.personalizedDiscoveryLabel": "Personalized discovery",
   "settings.personalizedDiscoveryHelp":
     "Sends a summary of your library to the metadata gateway so Discovery can recommend titles based on what you own. Turn off to keep Discovery to public feeds only.",
+  "settings.hiddenSubsystemsLabel": "Features",
+  "settings.hiddenSubsystemsHelp":
+    "Turn off a feature nobody here uses to remove it from the menus and search for everyone. This only changes what is shown: anything already set up keeps running, and nothing is deleted.",
   "settings.disabledFacetsLabel": "Media types",
   "settings.disabledFacetsHelp":
     "Turn a media type off for everyone. It leaves navigation, discovery, search and pickers, and its searches, scans and refreshes stop. Titles you already have stay reachable.",
@@ -8677,6 +8688,7 @@ const en: LocaleDictionary = {
   "settings.overlays.badgeKindHdr": "HDR",
   "settings.overlays.badgeKindAudio": "Audio",
   "settings.overlays.badgeKindEdition": "Edition",
+  "settings.overlays.badgeKindGenre": "Genre",
   "settings.overlays.badgeKindStatus": "Series status",
   "settings.overlays.badgeKindRatings": "Ratings",
   "settings.overlays.ratingSources": "Sources",
@@ -8751,6 +8763,8 @@ const en: LocaleDictionary = {
   "settings.overlays.conditionNever": "Never",
   "settings.overlays.editionValuesHelp":
     "Edition names, separated by commas, for example Director's Cut, Extended. Leave Show when empty to show for every edition. Hide wins.",
+  "settings.overlays.genreValuesHelp":
+    "Genre names as Scryer shows them, separated by commas, for example Science Fiction, Comedy. Leave Show when empty to show for every genre. Hide wins.",
   "settings.overlays.positionX": "X",
   "settings.overlays.positionY": "Y",
   "settings.overlays.width": "Width",
@@ -9332,6 +9346,9 @@ const en: LocaleDictionary = {
     "Some ranges or warnings were omitted because the report limit was reached.",
   "mediaFile.subtitleCount": "{{count}} Subs",
   "mediaFile.delete": "Delete file",
+  "mediaFile.deletePermanently": "Delete permanently",
+  "mediaFile.deleteRecycleHint":
+    "Delete moves the file to the recycle bin, where it can be restored. Its .nfo and subtitle files stay in place.",
   "mediaFile.markBad": "Mark bad",
   "mediaFile.markBadFile": "Mark bad: {{file}}",
   "mediaFile.numberedVersion": "File version {{number}}",
@@ -15195,8 +15212,6 @@ const en: LocaleDictionary = {
     "That wanted item belongs to another title. Reload the page and try again.",
   "error.reason.SETTINGS_CANNOT_REMOVE_QUALITY_PROFILE_ADDED_PROFILE_REFERENCES":
     "Cannot remove this quality profile because a library adds it beside its main quality profile, or a title keeps files under it.",
-  "error.reason.INTERFACE_RELEASE_SEARCH_QUALITY_PROFILE_UNSUPPORTED":
-    "This search cannot choose a quality profile. Use interactive search instead.",
   "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_AFTER_DOT":
     "The rename template puts {quality_profile}, or the optional group holding it, directly after a dot. Put a space or a dash before it instead.",
   "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_REQUIRED":
@@ -15292,15 +15307,23 @@ const en: LocaleDictionary = {
     "This title does not have the quality profile {{name}}, or it is switched off for this title.",
   "qualityProfiles.refusal.moveNotOnTitleNamed":
     "This title does not have the quality profile {{name}}, or it is switched off for this title.",
-  "qualityProfiles.search.label": "Quality profile to search for",
-  "qualityProfiles.title.heading": "Quality profiles",
   "qualityProfiles.title.help":
     "Choose which added quality profiles this title keeps files for. The main quality profile always applies.",
   "qualityProfiles.title.keepFiles": "Keep files for {{name}}",
-  "qualityProfiles.title.offConfirm": "Stop keeping files",
+  "qualityProfiles.newTitle.mainAlwaysOn": "Always on",
+  "qualityProfiles.newTitle.help":
+    "The title is added with its main quality profile and each one its library adds, and keeps a file for each. Switch off any it should not keep files for.",
+  "qualityProfiles.newTitle.heading":
+    "Quality profiles this title keeps files for",
+  "qualityProfiles.title.fromLibrary": "From the library",
+  "qualityProfiles.searchResults.filterLabel": "Results for",
+  "qualityProfiles.mainBadge": "Main",
+  "qualityProfiles.autoSearch.forProfile": "Search for {{name}}",
+  "qualityProfiles.autoSearch.menuLabel": "Search for which quality profile",
+  "qualityProfiles.title.offConfirm": "Turn off",
   "qualityProfiles.title.offDescription":
-    "This title stops searching for {{name}}. The title's wanted items and pending releases for it are cancelled, and a download still in progress for it waits for manual import. Files already kept for it stay on disk; nothing is deleted.",
-  "qualityProfiles.title.offTitle": "Stop keeping files for {{name}}?",
+    "This title stops searching for {{name}}. Its wanted items and pending releases for it are cancelled, and a download still in progress for it waits for manual import. You can turn it back on at any time.",
+  "qualityProfiles.title.offTitle": "Turn off {{name}} for this title?",
   "qualityProfiles.title.ownChoice": "Set for this title",
   "qualityProfiles.title.saveFailed":
     "Could not save the quality profile choice.",

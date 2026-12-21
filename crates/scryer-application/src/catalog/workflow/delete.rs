@@ -85,6 +85,17 @@ pub(crate) enum MediaFileDiskDeletion {
     Keep,
     /// Delete from disk after validating this file's own preview fingerprint.
     DeleteConfirmed(DeleteExecutionConfirmation),
+    /// Remove from disk the way a single-file delete confirmation chose,
+    /// after validating this file's own preview fingerprint (the manifest
+    /// part, without the bin state) and that the recycle bin still allows
+    /// `disposal`.
+    DisposeConfirmed {
+        confirmation: DeleteExecutionConfirmation,
+        disposal: crate::MediaFileDisposal,
+        /// The bin state the preview recorded; `None` for a paired film
+        /// file whose own preview did not record one.
+        previewed_recycle_bin: Option<bool>,
+    },
     DeleteByPolicy {
         plan: crate::library::user_delete::PolicyMediaFileDeletePlan,
         authorization: crate::PolicyDeleteAuthorization,
@@ -92,6 +103,21 @@ pub(crate) enum MediaFileDiskDeletion {
     /// Delete from disk; an aggregate preview covering this file was already
     /// validated by the caller.
     DeletePreapproved,
+    /// Remove strictly the media file with no preview, into the recycle bin
+    /// when the bin of its root is on and outright when it is off; see
+    /// [`crate::AppUseCase::start_remove_media_file_only_job`].
+    RemoveFileOnly,
+}
+
+/// How a single media-file delete job takes the file off the disk.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum MediaFileJobDisposal {
+    /// As the confirmed delete preview says.
+    Confirmed,
+    /// As the confirmed single-file preview says, disposed of as chosen.
+    Disposed(crate::MediaFileDisposal),
+    /// Strictly the media file, by the bin state read when it runs.
+    FileOnly,
 }
 
 /// One media file that could not be deleted during a batch episode-file delete.
@@ -616,7 +642,7 @@ impl AppUseCase {
                 .operation_type(format!("title_deletion:{}", accepted_title_ids.len()))
                 .owner(Some(actor.id.clone()))
                 .progress_json(
-                    serde_json::to_string(&TitleDeletionProgress {
+                    scryer_codec::json::to_string(&TitleDeletionProgress {
                         status: JobRunStatus::Running.as_str().to_string(),
                         phase: "queued".to_string(),
                         total: accepted_title_ids.len(),
@@ -1363,7 +1389,7 @@ impl AppUseCase {
         run: &mut JobRunRecord,
         progress: TitleDeletionProgress,
     ) -> AppResult<()> {
-        run.progress_json = serde_json::to_string(&progress).ok();
+        run.progress_json = scryer_codec::json::to_string(&progress).ok();
         run.updated_at = chrono::Utc::now();
         // Live updates remain available even if a checkpoint write fails.
         self.runtime
@@ -1401,7 +1427,7 @@ impl AppUseCase {
             .to_string(),
         );
         run.summary_text = Some(summary_text);
-        run.summary_json = serde_json::to_string(&summary).ok();
+        run.summary_json = scryer_codec::json::to_string(&summary).ok();
         run.error_text =
             (status == JobRunStatus::Failed).then(|| "all title deletions failed".to_string());
         run.completed_at = Some(completed_at);
@@ -1603,6 +1629,80 @@ impl AppUseCase {
             delete_confirmation,
             linked,
             None,
+            MediaFileJobDisposal::Confirmed,
+        )
+        .await
+    }
+
+    /// Start the delete of one media file from disk confirmed against
+    /// [`Self::preview_delete_single_media_file`], whose fingerprint records
+    /// the recycle bin state. `disposal` chooses between a permanent delete
+    /// and a move into the recycle bin; a bin turned on or off since the
+    /// preview, or a recycle while it is off, is refused before the job
+    /// starts and again when it runs. With
+    /// [`crate::LinkedFilmChoice::BothNames`] the other title's film file is
+    /// disposed of the same way.
+    pub async fn start_dispose_media_file_job(
+        &self,
+        actor: &User,
+        file_id: &str,
+        delete_confirmation: DeleteExecutionConfirmation,
+        linked: Option<crate::LinkedFilmDelete>,
+        disposal: crate::MediaFileDisposal,
+    ) -> AppResult<DeleteMediaFileJobAccepted> {
+        self.start_media_file_deletion_job(
+            actor,
+            file_id,
+            true,
+            Some(delete_confirmation),
+            linked,
+            None,
+            MediaFileJobDisposal::Disposed(disposal),
+        )
+        .await
+    }
+
+    /// Start a background job that takes one media file off the disk with no
+    /// preview and no dialog, for an API caller deleting a file by id.
+    ///
+    /// Contract:
+    /// - The actor needs `ManageTitles` on the file's library. An unknown
+    ///   file id is refused with `CATALOG_MEDIA_FILE_NOT_FOUND`.
+    /// - Only the media file leaves the disk. With the recycle bin of its
+    ///   library root turned on it moves into that bin (and can be restored
+    ///   from there); with the bin off it is removed outright. Its `.nfo`,
+    ///   subtitles, any download-folder copy and every other file stay. This
+    ///   is strictly less than a confirmed permanent delete removes.
+    /// - The bin state is read when the job runs; the caller passes none.
+    /// - A media path that is a library link in the title's folder leaves as
+    ///   a link, even when it names a file outside that folder; the file it
+    ///   names is never read, moved or removed. A path whose own location is
+    ///   outside the title's folder is refused with
+    ///   `LIBRARY_RECORDED_MEDIA_PATH_OUTSIDE_TITLE_S_OWNED_FOLDER`.
+    /// - A film file another title shares is refused with
+    ///   `FILM_LINK_FILE_ONLY_DELETE_SHARED_FILE` and nothing changes; which
+    ///   names go is the delete dialog's choice.
+    /// - A second delete of the same file while one runs is refused with
+    ///   `CATALOG_MEDIA_FILE_DELETION_ALREADY_RUNNING`.
+    /// - These checks run before the job starts and again when it runs.
+    /// - A file already gone from disk still has its row removed. The row
+    ///   goes after the file, and `MediaFileDeleted` is published as for any
+    ///   delete from disk.
+    ///
+    /// Returns the started job run; its outcome is the job's status.
+    pub async fn start_remove_media_file_only_job(
+        &self,
+        actor: &User,
+        file_id: &str,
+    ) -> AppResult<DeleteMediaFileJobAccepted> {
+        self.start_media_file_deletion_job(
+            actor,
+            file_id,
+            true,
+            None,
+            None,
+            None,
+            MediaFileJobDisposal::FileOnly,
         )
         .await
     }
@@ -1625,10 +1725,12 @@ impl AppUseCase {
             delete_confirmation,
             None,
             recycle_issue,
+            MediaFileJobDisposal::Confirmed,
         )
         .await
     }
 
+    #[allow(clippy::too_many_arguments)] // Each entry point fixes a different subset.
     async fn start_media_file_deletion_job(
         &self,
         actor: &User,
@@ -1637,6 +1739,7 @@ impl AppUseCase {
         delete_confirmation: Option<DeleteExecutionConfirmation>,
         linked: Option<crate::LinkedFilmDelete>,
         recycle_issue: Option<scryer_domain::MediaIssue>,
+        disposal: MediaFileJobDisposal,
     ) -> AppResult<DeleteMediaFileJobAccepted> {
         let guard_key = format!("media-file:{file_id}");
         let deletion_guard = self
@@ -1668,6 +1771,7 @@ impl AppUseCase {
                 delete_from_disk,
                 delete_confirmation.as_ref(),
                 linked.as_ref(),
+                disposal,
             )
             .await?
         };
@@ -1713,6 +1817,7 @@ impl AppUseCase {
                 delete_confirmation,
                 linked,
                 recycle_issue,
+                disposal,
                 deletion_guard,
             )
             .await;
@@ -1728,6 +1833,7 @@ impl AppUseCase {
         delete_from_disk: bool,
         delete_confirmation: Option<&DeleteExecutionConfirmation>,
         linked: Option<&crate::LinkedFilmDelete>,
+        disposal: MediaFileJobDisposal,
     ) -> AppResult<String> {
         let media_file = self
             .services
@@ -1760,19 +1866,47 @@ impl AppUseCase {
         )
         .await?;
 
+        if disposal == MediaFileJobDisposal::FileOnly {
+            self.validate_remove_media_file_only(file_id).await?;
+            self.refuse_shared_film_file_only(actor, &media_file)
+                .await?;
+            return Ok(library_id);
+        }
         if let Some(DeleteExecutionConfirmation {
             preview_fingerprint,
             typed_confirmation,
         }) = delete_confirmation.filter(|_| delete_from_disk)
         {
-            self.validate_delete_media_file(
-                file_id,
-                preview_fingerprint,
-                typed_confirmation.as_deref(),
-            )
-            .await?;
-            self.linked_film_file_to_delete(actor, &media_file, linked, typed_confirmation.clone())
+            match disposal {
+                MediaFileJobDisposal::Confirmed | MediaFileJobDisposal::FileOnly => {
+                    self.validate_delete_media_file(
+                        file_id,
+                        preview_fingerprint,
+                        typed_confirmation.as_deref(),
+                    )
+                    .await?;
+                }
+                MediaFileJobDisposal::Disposed(disposal) => {
+                    let (manifest_fingerprint, previewed_recycle_bin) =
+                        crate::library::user_delete::split_recycle_bin_state(preview_fingerprint)?;
+                    self.validate_dispose_media_file(
+                        file_id,
+                        manifest_fingerprint,
+                        typed_confirmation.as_deref(),
+                        disposal,
+                        Some(previewed_recycle_bin),
+                    )
+                    .await?;
+                }
+            }
+            let other = self
+                .linked_film_file_to_delete(actor, &media_file, linked, typed_confirmation.clone())
                 .await?;
+            if disposal == MediaFileJobDisposal::Disposed(crate::MediaFileDisposal::Recycle)
+                && let Some((other, _, _)) = other.as_ref()
+            {
+                self.ensure_paired_film_file_recyclable(other).await?;
+            }
         } else if delete_from_disk {
             return Err(AppError::validation_refused(crate::error_reasons::catalog::DELETE_PREVIEW_CONFIRMATION_REQUIRED_BEFORE_DELETING_FILES_DISK, "delete preview confirmation is required before deleting files on disk"));
         }
@@ -1791,18 +1925,20 @@ impl AppUseCase {
         delete_confirmation: Option<DeleteExecutionConfirmation>,
         linked: Option<crate::LinkedFilmDelete>,
         recycle_issue: Option<scryer_domain::MediaIssue>,
+        disposal: MediaFileJobDisposal,
         _deletion_guard: tokio::sync::OwnedMutexGuard<()>,
     ) {
         let result = if let Some(issue) = recycle_issue {
             self.run_media_issue_recycle(&actor, &issue, delete_confirmation.as_ref())
                 .await
         } else {
-            self.delete_media_file_with_linked_film(
+            self.delete_media_file_disposing(
                 &actor,
                 &file_id,
                 delete_from_disk,
                 delete_confirmation,
                 linked,
+                disposal,
             )
             .await
         };
@@ -1926,6 +2062,66 @@ impl AppUseCase {
         delete_confirmation: Option<DeleteExecutionConfirmation>,
         linked: Option<crate::LinkedFilmDelete>,
     ) -> AppResult<()> {
+        self.delete_media_file_disposing(
+            actor,
+            file_id,
+            delete_from_disk,
+            delete_confirmation,
+            linked,
+            MediaFileJobDisposal::Confirmed,
+        )
+        .await
+    }
+
+    /// Refuse a file-only delete of a film file another title shares: which
+    /// names go is the delete dialog's choice, never made for the caller.
+    async fn refuse_shared_film_file_only(
+        &self,
+        actor: &User,
+        media_file: &TitleMediaFile,
+    ) -> AppResult<()> {
+        match self
+            .linked_film_file_to_delete(actor, media_file, None, None)
+            .await
+        {
+            Err(error)
+                if error.validation_reason()
+                    == Some(crate::error_reasons::film_link::DELETE_CHOICE_REQUIRED) =>
+            {
+                Err(AppError::validation_refused(
+                    crate::error_reasons::film_link::FILE_ONLY_DELETE_SHARED_FILE,
+                    "this film file is shared with another title; delete it from the delete dialog, which asks which names go",
+                ))
+            }
+            result => result.map(|_| ()),
+        }
+    }
+
+    /// Refuse to recycle a paired film file whose library root has its
+    /// recycle bin turned off.
+    async fn ensure_paired_film_file_recyclable(&self, other: &TitleMediaFile) -> AppResult<()> {
+        let enabled = self.media_file_recycle_bin_enabled(other).await?;
+        crate::library::user_delete::ensure_disposal_allowed(
+            None,
+            enabled,
+            crate::MediaFileDisposal::Recycle,
+        )
+    }
+
+    /// [`Self::delete_media_file_with_linked_film`]. With `disposal`, the
+    /// confirmation is the single-file preview's, its fingerprint records the
+    /// recycle bin state, and `disposal` chooses how the file (and, for
+    /// [`crate::LinkedFilmChoice::BothNames`], the other title's film file)
+    /// leaves the disk.
+    async fn delete_media_file_disposing(
+        &self,
+        actor: &User,
+        file_id: &str,
+        delete_from_disk: bool,
+        delete_confirmation: Option<DeleteExecutionConfirmation>,
+        linked: Option<crate::LinkedFilmDelete>,
+        disposal: MediaFileJobDisposal,
+    ) -> AppResult<()> {
         let media_file = self
             .services
             .library
@@ -1956,15 +2152,37 @@ impl AppUseCase {
             scryer_domain::LibraryPermission::ManageTitles,
         )
         .await?;
-        let disk_deletion = if delete_from_disk {
-            MediaFileDiskDeletion::DeleteConfirmed(delete_confirmation.ok_or_else(|| {
+        let disk_deletion = if delete_from_disk && disposal == MediaFileJobDisposal::FileOnly {
+            MediaFileDiskDeletion::RemoveFileOnly
+        } else if delete_from_disk {
+            let confirmation = delete_confirmation.ok_or_else(|| {
                 AppError::validation_refused(crate::error_reasons::catalog::DELETE_PREVIEW_CONFIRMATION_REQUIRED_BEFORE_DELETING_FILES_DISK, "delete preview confirmation is required before deleting files on disk")
-            })?)
+            })?;
+            match disposal {
+                MediaFileJobDisposal::Confirmed | MediaFileJobDisposal::FileOnly => {
+                    MediaFileDiskDeletion::DeleteConfirmed(confirmation)
+                }
+                MediaFileJobDisposal::Disposed(disposal) => {
+                    let (manifest_fingerprint, previewed_recycle_bin) =
+                        crate::library::user_delete::split_recycle_bin_state(
+                            &confirmation.preview_fingerprint,
+                        )?;
+                    MediaFileDiskDeletion::DisposeConfirmed {
+                        confirmation: DeleteExecutionConfirmation {
+                            preview_fingerprint: manifest_fingerprint.to_string(),
+                            typed_confirmation: confirmation.typed_confirmation,
+                        },
+                        disposal,
+                        previewed_recycle_bin: Some(previewed_recycle_bin),
+                    }
+                }
+            }
         } else {
             MediaFileDiskDeletion::Keep
         };
         let other_name = match &disk_deletion {
-            MediaFileDiskDeletion::DeleteConfirmed(confirmation) => {
+            MediaFileDiskDeletion::DeleteConfirmed(confirmation)
+            | MediaFileDiskDeletion::DisposeConfirmed { confirmation, .. } => {
                 self.linked_film_file_to_delete(
                     actor,
                     &media_file,
@@ -1973,8 +2191,19 @@ impl AppUseCase {
                 )
                 .await?
             }
+            MediaFileDiskDeletion::RemoveFileOnly => {
+                self.refuse_shared_film_file_only(actor, &media_file)
+                    .await?;
+                None
+            }
             _ => None,
         };
+        let recycle = disposal == MediaFileJobDisposal::Disposed(crate::MediaFileDisposal::Recycle);
+        // The other name is checked before this one moves, so a bin that is
+        // off for the other title's root refuses with nothing removed.
+        if recycle && let Some((other, _, _)) = other_name.as_ref() {
+            self.ensure_paired_film_file_recyclable(other).await?;
+        }
         // An Additional file left behind stays Additional: only the operator
         // makes a file Primary.
         self.delete_media_file_authorized(actor, media_file, disk_deletion)
@@ -1984,12 +2213,19 @@ impl AppUseCase {
         // title, and a broken one stays broken.
         if let Some((other, confirmation, record)) = other_name {
             let other_title_id = other.title_id.clone();
-            self.delete_media_file_authorized(
-                actor,
-                other,
-                MediaFileDiskDeletion::DeleteConfirmed(confirmation),
-            )
-            .await
+            // A recycle recycles the other name too; nothing is deleted for
+            // good. Its own preview recorded no bin state.
+            let other_deletion = if recycle {
+                MediaFileDiskDeletion::DisposeConfirmed {
+                    confirmation,
+                    disposal: crate::MediaFileDisposal::Recycle,
+                    previewed_recycle_bin: None,
+                }
+            } else {
+                MediaFileDiskDeletion::DeleteConfirmed(confirmation)
+            };
+            self.delete_media_file_authorized(actor, other, other_deletion)
+                .await
             .map_err(|error| {
                 crate::import_workflow::film_link::second_delete_failed(&other_title_id, error)
             })?;
@@ -2067,6 +2303,24 @@ impl AppUseCase {
                 )
                 .await?;
             }
+            MediaFileDiskDeletion::DisposeConfirmed {
+                confirmation:
+                    DeleteExecutionConfirmation {
+                        preview_fingerprint,
+                        typed_confirmation,
+                    },
+                disposal,
+                previewed_recycle_bin,
+            } => {
+                self.execute_dispose_media_file(
+                    &media_file,
+                    &preview_fingerprint,
+                    typed_confirmation.as_deref(),
+                    disposal,
+                    previewed_recycle_bin,
+                )
+                .await?;
+            }
             MediaFileDiskDeletion::DeleteByPolicy {
                 plan,
                 authorization,
@@ -2076,6 +2330,9 @@ impl AppUseCase {
             }
             MediaFileDiskDeletion::DeletePreapproved => {
                 self.execute_delete_media_file_preapproved(file_id).await?;
+            }
+            MediaFileDiskDeletion::RemoveFileOnly => {
+                self.execute_remove_media_file_only(&media_file).await?;
             }
         }
 
@@ -2230,7 +2487,7 @@ impl AppUseCase {
                 .operation_type(format!("media_file_deletion:{library_id}:episodes:{total}"))
                 .owner(Some(actor.id.clone()))
                 .progress_json(
-                    serde_json::to_string(&EpisodeFileDeletionProgress {
+                    scryer_codec::json::to_string(&EpisodeFileDeletionProgress {
                         status: JobRunStatus::Running.as_str().to_string(),
                         phase: "queued".to_string(),
                         title_id: title_id.to_string(),
@@ -2555,7 +2812,7 @@ impl AppUseCase {
         run: &mut JobRunRecord,
         progress: EpisodeFileDeletionProgress,
     ) -> AppResult<()> {
-        run.progress_json = serde_json::to_string(&progress).ok();
+        run.progress_json = scryer_codec::json::to_string(&progress).ok();
         run.updated_at = chrono::Utc::now();
         let updated = self.services.events.job_runs.update_job_run(run).await?;
         *run = updated.clone();
@@ -2580,7 +2837,7 @@ impl AppUseCase {
     ) -> AppResult<()> {
         let completed_at = chrono::Utc::now();
         run.status = status;
-        run.progress_json = serde_json::to_string(&EpisodeFileDeletionProgress {
+        run.progress_json = scryer_codec::json::to_string(&EpisodeFileDeletionProgress {
             status: status.as_str().to_string(),
             phase: "completed".to_string(),
             title_id: summary.title_id.clone(),
@@ -2593,7 +2850,7 @@ impl AppUseCase {
         })
         .ok();
         run.summary_text = Some(summary_text);
-        run.summary_json = serde_json::to_string(&summary).ok();
+        run.summary_json = scryer_codec::json::to_string(&summary).ok();
         run.error_text = error_text;
         run.completed_at = Some(completed_at);
         run.updated_at = completed_at;

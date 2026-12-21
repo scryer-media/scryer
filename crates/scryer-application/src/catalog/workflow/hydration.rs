@@ -2619,7 +2619,7 @@ impl AppUseCase {
                 SETTINGS_SCOPE_SYSTEM,
                 METADATA_LANGUAGE_KEY,
                 None,
-                serde_json::to_string(&language)
+                scryer_codec::json::to_string(&language)
                     .map_err(|error| AppError::Repository(error.to_string()))?,
                 "rehydrate_metadata",
                 Some(actor.id.clone()),

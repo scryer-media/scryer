@@ -1,4 +1,7 @@
 //! Release-language tags checked against annotated, anonymized release shapes.
+// disk-guard: test code may call the filesystem directly; the codec guard
+// exempts test code too.
+#![allow(clippy::disallowed_methods)]
 
 use scryer_release_parser::{ReleaseParseContext, best_parse_for_target};
 use serde_json::Value;

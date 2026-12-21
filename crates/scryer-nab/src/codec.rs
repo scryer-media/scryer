@@ -1,0 +1,42 @@
+//! The engine's JSON decoders and XML reader constructors, all through the
+//! workspace codec.
+//!
+//! Every response body, capability document and stored state value is
+//! decoded through these functions, so the decoder and reader configuration
+//! are chosen in one place.
+
+use scryer_codec::json::{JsonError, Limits};
+use serde::Deserialize;
+use serde::de::DeserializeSeed;
+
+/// Decode one JSON document held as text through `seed`, which may borrow
+/// from it and may consume parts of it (a feed's items) as they are read.
+pub(crate) fn decode_json_str_seed<'a, S: DeserializeSeed<'a>>(
+    body: &'a str,
+    seed: S,
+) -> Result<S::Value, JsonError> {
+    scryer_codec::json::from_str_seed_bounded(body, seed, Limits::DEFAULT)
+}
+
+/// Decode one JSON document held as bytes, borrowing from it where `T` does.
+pub(crate) fn decode_json_slice<'a, T: Deserialize<'a>>(body: &'a [u8]) -> Result<T, JsonError> {
+    scryer_codec::json::from_slice(body)
+}
+
+/// Encode one stored state value.
+pub(crate) fn encode_json<T: serde::Serialize + ?Sized>(value: &T) -> Result<Vec<u8>, JsonError> {
+    scryer_codec::json::to_vec(value)
+}
+
+/// A namespace-aware reader over a feed body. Text is not trimmed per event:
+/// an element's content arrives in several events split at every entity.
+pub(crate) fn feed_reader(body: &str) -> quick_xml::NsReader<&[u8]> {
+    scryer_codec::xml::ns_reader(body.as_bytes())
+}
+
+/// A reader over a capabilities document, with text trimmed per event.
+pub(crate) fn caps_reader(body: &[u8]) -> quick_xml::Reader<&[u8]> {
+    let mut reader = scryer_codec::xml::reader(body);
+    reader.config_mut().trim_text(true);
+    reader
+}

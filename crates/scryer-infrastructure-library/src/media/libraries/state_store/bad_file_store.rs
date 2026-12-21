@@ -61,7 +61,7 @@ fn media_issue_row(row: &SqlRow) -> AppResult<MediaIssue> {
     let execution_status = text_enum("execution_status")?;
     let decode_ids = |column: &str| -> AppResult<Vec<String>> {
         let json = row.text(column)?;
-        serde_json::from_str(&json).map_err(|_| invalid(column, &json))
+        scryer_codec::json::from_str(&json).map_err(|_| invalid(column, &json))
     };
     Ok(MediaIssue {
         id: row.text("id")?,
@@ -559,7 +559,7 @@ pub(super) async fn confirm_media_issue(
         SqlArg::OptText(
             confirm
                 .reviewer_limit
-                .map(serde_json::to_string)
+                .map(scryer_codec::json::to_string)
                 .transpose()
                 .map_err(|error| AppError::Repository(error.to_string()))?,
         ),
@@ -911,7 +911,7 @@ pub(super) async fn interrupted_media_issue_recycles(
             actor_id: row.text("reviewed_by_user_id")?,
             actor_limit: row
                 .opt_text("reviewed_by_limit_json")?
-                .map(|json| serde_json::from_str(&json))
+                .map(|json| scryer_codec::json::from_str(&json))
                 .transpose()
                 .map_err(|error| AppError::Repository(error.to_string()))?,
             preview_fingerprint: row.text("recycle_preview_fingerprint")?,

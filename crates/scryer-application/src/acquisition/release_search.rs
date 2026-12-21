@@ -2591,7 +2591,7 @@ pub(crate) fn candidate_carries_auto_decision(
 }
 
 pub(crate) fn serialize_decision_explanation(candidate: &IndexerSearchResult) -> Option<String> {
-    serde_json::to_string(&decision_explanation_value(candidate)).ok()
+    scryer_codec::json::to_string(&decision_explanation_value(candidate)).ok()
 }
 
 /// The explanation a release decision records, serialized once into the
@@ -6037,7 +6037,8 @@ mod tests {
                 let recorded = release_decision_explanation(&candidate);
                 assert_eq!(recorded.as_str(), serialized);
                 assert_eq!(recorded.canonical_text(), Some(serialized.as_str()));
-                let reparsed: serde_json::Value = serde_json::from_str(&serialized).unwrap();
+                let reparsed: serde_json::Value =
+                    scryer_codec::json::from_str(&serialized).unwrap();
                 assert_eq!(serde_json::to_string(&reparsed).unwrap(), serialized);
             }
         }

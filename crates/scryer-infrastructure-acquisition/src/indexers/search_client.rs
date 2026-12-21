@@ -34,7 +34,7 @@ use scryer_domain::{
     IndexerCapsSearchNode, IndexerCapsSnapshot, IndexerConfig, IndexerProviderCapabilities,
     IndexerSearchInputCapability, NabTransportKind,
 };
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use tokio::sync::{Mutex, OwnedSemaphorePermit, Semaphore};
 use tokio_util::sync::CancellationToken;
 use tracing::{debug, info, warn};
@@ -2124,6 +2124,16 @@ impl SearchDiagnosticsContext {
     }
 }
 
+/// A caps snapshot as the search path hands it on, stamped with when it was
+/// fetched when it is fresh.
+#[derive(Serialize)]
+struct CachedCapsSnapshot<'a> {
+    #[serde(flatten)]
+    snapshot: &'a scryer_domain::IndexerCapsSnapshot,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    cache_fetched_at: Option<String>,
+}
+
 /// Domain-separated BLAKE3 digest of a JSON value.
 ///
 /// Note the serialization is `serde_json::to_vec`, which with the workspace's
@@ -2131,7 +2141,12 @@ impl SearchDiagnosticsContext {
 /// reordered value yields a different digest, which only costs a reuse cache
 /// miss and a live search. The convergence ledger, where an order flap would
 /// force a re-sweep, canonicalizes instead.
+#[expect(
+    clippy::disallowed_methods,
+    reason = "hashed bytes; the digest must not change with the encoder"
+)]
 fn digest_json(domain: HashDomain, value: &serde_json::Value) -> String {
+    // codec exception: hashed bytes; the digest must not change with the encoder.
     let bytes = serde_json::to_vec(value).unwrap_or_default();
     blake3_identity_hex(domain, String::from_utf8_lossy(&bytes))
 }
@@ -5058,16 +5073,18 @@ impl MultiIndexerSearchClient {
                 "search proceeding with cached or permissive indexer capabilities");
         }
         if let Some(snapshot) = resolved.snapshot {
-            let mut snapshot =
-                serde_json::to_value(snapshot).expect("capabilities are JSON serializable");
-            if matches!(
+            let cache_fetched_at = matches!(
                 resolved.source,
                 scryer_application::IndexerCapsSource::Fresh
                     | scryer_application::IndexerCapsSource::Refreshed
-            ) {
-                snapshot["cache_fetched_at"] = serde_json::json!(Utc::now().to_rfc3339());
-            }
-            resolved_config.caps_snapshot_json = serde_json::to_string(&snapshot).ok();
+            )
+            .then(|| Utc::now().to_rfc3339());
+            resolved_config.caps_snapshot_json =
+                scryer_codec::json::to_string(&CachedCapsSnapshot {
+                    snapshot: &snapshot,
+                    cache_fetched_at,
+                })
+                .ok();
         }
         (resolved_config, diagnostic)
     }
@@ -5709,14 +5726,23 @@ impl MultiIndexerSearchClient {
         if !config.enable_auto_search {
             return false;
         }
-        if config.last_error_code.as_deref() == Some("INDEXER_CAPS_REFRESH_FAILED") {
-            return false;
+        // A failed caps refresh keeps the indexer out of automatic search
+        // until its health recovers.
+        match super::last_error_code::IndexerLastErrorCode::of(config) {
+            Some(super::last_error_code::IndexerLastErrorCode::CapsRefreshFailed) => {
+                return false;
+            }
+            Some(
+                super::last_error_code::IndexerLastErrorCode::CapsRefreshDeferred
+                | super::last_error_code::IndexerLastErrorCode::Unknown,
+            )
+            | None => {}
         }
 
         let Some(raw) = config.managed_metadata_json.as_deref() else {
             return true;
         };
-        let Ok(metadata) = serde_json::from_str::<ManagedIndexerMetadata>(raw) else {
+        let Ok(metadata) = scryer_codec::json::from_str::<ManagedIndexerMetadata>(raw) else {
             return true;
         };
 
@@ -15629,7 +15655,8 @@ mod tests {
         let calls = Arc::new(AtomicUsize::new(0));
         let mut unhealthy = mock_indexer_config();
         unhealthy.last_error_message = Some("diagnostic wording may change".into());
-        unhealthy.last_error_code = Some("INDEXER_CAPS_REFRESH_FAILED".into());
+        unhealthy.last_error_code =
+            Some(scryer_application::error_reasons::indexer_caps::REFRESH_FAILED.into());
         let client = MultiIndexerSearchClient::new(
             Arc::new(MockIndexerConfigRepository {
                 configs: vec![unhealthy],

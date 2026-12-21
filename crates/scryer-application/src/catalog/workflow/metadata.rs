@@ -502,7 +502,7 @@ impl AppUseCase {
                     SETTINGS_SCOPE_SYSTEM,
                     TITLE_METADATA_LANGUAGE_OVERRIDE_KEY,
                     Some(title.id.clone()),
-                    serde_json::to_string(&language)
+                    scryer_codec::json::to_string(&language)
                         .map_err(|error| AppError::Repository(error.to_string()))?,
                     SETTINGS_SOURCE_TYPED_GRAPHQL,
                     Some(actor.id.clone()),

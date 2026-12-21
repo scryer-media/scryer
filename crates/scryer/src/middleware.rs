@@ -1809,7 +1809,7 @@ fn oauth_access_revoked_response() -> GraphQLResponse {
 
 fn oauth_access_revoked_graphql_response() -> Response {
     let batch = async_graphql::BatchResponse::Single(oauth_access_revoked_response());
-    let body = serde_json::to_vec(&batch).unwrap_or_else(|_| b"{}".to_vec());
+    let body = scryer_codec::json::to_vec(&batch).unwrap_or_else(|_| b"{}".to_vec());
     Response::builder()
         .status(StatusCode::UNAUTHORIZED)
         .header(header::CONTENT_TYPE, "application/json")
@@ -1823,7 +1823,7 @@ fn api_key_unauthorized_graphql_response() -> Response {
     let mut error = ServerError::new("API key is invalid or no longer authorized", None);
     error.extensions = Some(extensions);
     let batch = async_graphql::BatchResponse::Single(GraphQLResponse::from_errors(vec![error]));
-    let body = serde_json::to_vec(&batch).unwrap_or_else(|_| b"{}".to_vec());
+    let body = scryer_codec::json::to_vec(&batch).unwrap_or_else(|_| b"{}".to_vec());
     Response::builder()
         .status(StatusCode::UNAUTHORIZED)
         .header(header::CONTENT_TYPE, "application/json")
@@ -1833,7 +1833,7 @@ fn api_key_unauthorized_graphql_response() -> Response {
 
 fn rate_limited_graphql_http_response(decision: &crate::rate_limit::RateLimitDecision) -> Response {
     let batch_response = rate_limited_graphql_response(decision);
-    let body = serde_json::to_vec(&batch_response).unwrap_or_else(|_| b"{}".to_vec());
+    let body = scryer_codec::json::to_vec(&batch_response).unwrap_or_else(|_| b"{}".to_vec());
     Response::builder()
         .status(StatusCode::OK)
         .header(header::CONTENT_TYPE, "application/json")
@@ -1855,7 +1855,7 @@ fn authentication_mutation_single_field_response() -> GraphQLResponse {
 fn authentication_mutation_single_field_http_response() -> Response {
     let batch =
         async_graphql::BatchResponse::Single(authentication_mutation_single_field_response());
-    let body = serde_json::to_vec(&batch).unwrap_or_else(|_| b"{}".to_vec());
+    let body = scryer_codec::json::to_vec(&batch).unwrap_or_else(|_| b"{}".to_vec());
     Response::builder()
         .status(StatusCode::OK)
         .header(header::CONTENT_TYPE, "application/json")
@@ -2398,7 +2398,7 @@ pub(crate) async fn graphql_handler(
         // in the log, and use the same masked GraphQL mapping as repository failures.
         let error =
             unpositioned_graphql_error(to_gql_error(AppError::Repository(error.to_string())));
-        let body = serde_json::to_vec(&serde_json::json!({
+        let body = scryer_codec::json::to_vec(&serde_json::json!({
             "errors": [error]
         }))
         .unwrap_or_else(|_| b"{}".to_vec());
@@ -2409,7 +2409,7 @@ pub(crate) async fn graphql_handler(
             .unwrap();
     }
     let response_status = graphql_response_status(&batch_response);
-    let body = serde_json::to_vec(&batch_response).unwrap_or_else(|_| b"{}".to_vec());
+    let body = scryer_codec::json::to_vec(&batch_response).unwrap_or_else(|_| b"{}".to_vec());
 
     Response::builder()
         .status(response_status)
@@ -2885,7 +2885,7 @@ fn graphql_batch_limit_response(max_operations: usize) -> Response {
     error.extensions = Some(extensions);
     let batch_response =
         async_graphql::BatchResponse::Single(GraphQLResponse::from_errors(vec![error]));
-    let body = serde_json::to_vec(&batch_response).unwrap_or_else(|_| b"{}".to_vec());
+    let body = scryer_codec::json::to_vec(&batch_response).unwrap_or_else(|_| b"{}".to_vec());
 
     Response::builder()
         .status(StatusCode::BAD_REQUEST)

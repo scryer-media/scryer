@@ -6,6 +6,8 @@ use scryer_infrastructure_library::media::libraries::state_store::ReleaseDecisio
 use scryer_infrastructure_sql::domain_event_payload::{
     DomainEventPayloadEncoder, derive_domain_event_projections,
 };
+// Restored rows are per-table column maps normalized key by key, so a row is
+// an open JSON object. Bytes are read through the codec.
 use serde_json::{Map as JsonMap, Value as JsonValue};
 use std::io::{BufRead as _, BufReader};
 use std::path::Path;
@@ -218,7 +220,7 @@ fn normalize_release_decision_import_object(
         .unwrap_or("<unknown>");
     let encoded = (|| -> AppResult<Vec<u8>> {
         let explanation = legacy_json_value(explanation, "release_decisions.explanation_json")?;
-        let compact = serde_json::to_string(&explanation).map_err(|error| {
+        let compact = scryer_codec::json::to_string(&explanation).map_err(|error| {
             AppError::validation_refused(
                 crate::error_reasons::DATASTORE_RESTORED_EXPLANATION_COMPACTION_FAILED,
                 format!("failed to compact restored release explanation: {error}"),
@@ -257,7 +259,7 @@ fn normalize_release_decision_import_object(
 
 fn legacy_json_value(value: JsonValue, field: &str) -> AppResult<JsonValue> {
     match value {
-        JsonValue::String(value) => serde_json::from_str(&value).map_err(|error| {
+        JsonValue::String(value) => scryer_codec::json::from_str(&value).map_err(|error| {
             AppError::validation_refused(
                 crate::error_reasons::DATASTORE_RESTORED_JSON_INVALID,
                 format!("restored {field} is invalid JSON: {error}"),
@@ -557,9 +559,10 @@ fn sqlite_bool_value(value: Option<&JsonValue>) -> Option<JsonValue> {
 fn logical_json_value(value: &JsonValue) -> Option<JsonValue> {
     match value {
         JsonValue::Null => None,
-        JsonValue::String(value) => {
-            Some(serde_json::from_str(value).unwrap_or_else(|_| JsonValue::String(value.clone())))
-        }
+        JsonValue::String(value) => Some(
+            scryer_codec::json::from_str(value)
+                .unwrap_or_else(|_| JsonValue::String(value.clone())),
+        ),
         value => Some(value.clone()),
     }
 }
@@ -672,7 +675,7 @@ impl RestoreRowReaderState {
                 if line.trim().is_empty() {
                     return Ok(None);
                 }
-                let value: JsonValue = serde_json::from_str(&line).map_err(|error| {
+                let value: JsonValue = scryer_codec::json::from_str(&line).map_err(|error| {
                     AppError::validation_refused(
                         crate::error_reasons::DATASTORE_BACKUP_ROW_INVALID,
                         format!("invalid backup row for {table}:{line_number}: {error}"),
@@ -842,7 +845,7 @@ mod tests {
             "settings_values".to_string(),
         ];
 
-        let error = validate_restore_manifest_table_set(&row_counts, &export_tables, None)
+        let error = validate_restore_manifest_table_set(&row_counts, &export_tables)
             .expect_err("non-export catalog tables should invalidate the bundle");
         assert!(error.to_string().contains("title_image_blobs"));
         assert!(error.to_string().contains("title_image_variants"));
@@ -860,108 +863,27 @@ mod tests {
             "settings_values".to_string(),
         ];
 
-        let error = validate_restore_manifest_table_set(&row_counts, &export_tables, None)
+        let error = validate_restore_manifest_table_set(&row_counts, &export_tables)
             .expect_err("unknown tables should stay invalid");
         assert!(error.to_string().contains("mystery_cache"));
     }
 
     #[test]
-    fn restore_manifest_validation_dates_missing_tables_and_combines_legacy_changes() {
-        let introduced = [
-            ("rule_pack_installations", 225),
-            ("rule_pack_members", 225),
-            ("location_transfer_progress", 234),
-            ("location_transfer_titles", 234),
-            ("location_file_resolutions", 235),
-            ("user_list_accounts", 259),
-            ("list_subscriptions", 259),
-            ("list_subscription_routes", 259),
-            ("list_memberships", 259),
-            ("list_exclusions", 259),
-            ("list_exclusion_external_ids", 259),
-            ("user_list_policies", 259),
-            ("list_sync_runs", 259),
-            ("poster_overlay_libraries", 378),
-            ("poster_overlay_settings", 378),
-            ("poster_overlay_templates", 378),
-            ("poster_overlay_push_connections", 378),
-            ("plex_collection_lists", 378),
-            ("plex_collection_providers", 378),
-            ("poster_overlay_item_state", 380),
-            ("user_saved_filters", 382),
-            ("user_saved_filter_defaults", 383),
-            ("library_quality_profile_slots", 384),
-            ("title_quality_profile_slots", 384),
-            ("permission_groups", 384),
-            ("permission_group_members", 384),
-            ("permission_sets", 384),
-            ("permission_set_libraries", 384),
-            ("oidc_providers", 386),
-            ("oidc_provider_starting_groups", 386),
-            ("oidc_group_mappings", 386),
-        ];
-        let mut export_tables = vec!["titles".to_string()];
-        export_tables.extend(introduced.iter().map(|(table, _)| table.to_string()));
-        for source_version in [
-            224, 225, 233, 234, 235, 236, 258, 259, 260, 264, 265, 267, 268, 376, 377, 378, 379,
-            380, 381, 382, 383, 384, 385, 386, 387,
-        ] {
-            let mut row_counts = BTreeMap::from_iter([("titles".to_string(), 1)]);
-            row_counts.extend(
-                introduced
-                    .iter()
-                    .filter(|(_, version)| source_version >= *version)
-                    .map(|(table, _)| (table.to_string(), 0)),
-            );
-            let key = format!("{source_version:04}_fixture");
-            validate_restore_manifest_table_set(&row_counts, &export_tables, Some(&key))
-                .expect("only tables introduced after this backup may be absent");
-            for (table, version) in introduced {
-                if source_version >= version {
-                    let mut incomplete = row_counts.clone();
-                    incomplete.remove(table);
-                    assert!(
-                        validate_restore_manifest_table_set(
-                            &incomplete,
-                            &export_tables,
-                            Some(&key)
-                        )
-                        .is_err(),
-                        "{table} must be present at migration {source_version}"
-                    );
-                }
-            }
-            row_counts.remove("titles");
-            assert!(
-                validate_restore_manifest_table_set(&row_counts, &export_tables, Some(&key))
-                    .is_err()
-            );
-        }
-    }
-
-    #[test]
-    fn restore_manifest_validation_allows_only_pre_0225_missing_rule_pack_tables() {
+    fn restore_manifest_validation_rejects_a_bundle_missing_an_export_table() {
         let row_counts = BTreeMap::from_iter([("settings_values".to_string(), 1)]);
         let export_tables = vec![
             "rule_pack_installations".to_string(),
-            "rule_pack_members".to_string(),
             "settings_values".to_string(),
         ];
 
-        validate_restore_manifest_table_set(&row_counts, &export_tables, Some("0224_prior_change"))
-            .expect("known pre-0225 bundles should restore into the newer schema");
-
-        let error = validate_restore_manifest_table_set(
-            &row_counts,
-            &export_tables,
-            Some("0225_tracked_rule_packs"),
-        )
-        .expect_err("new bundles must include the rule pack tables");
+        let error = validate_restore_manifest_table_set(&row_counts, &export_tables)
+            .expect_err("a bundle from another schema version is refused");
+        assert!(matches!(
+            &error,
+            scryer_application::AppError::ValidationRefused { reason, .. }
+                if *reason == scryer_application::error_reasons::security::BACKUP_BUNDLE_TABLE_SET_DOES_NOT_MATCH_CURRENT_RESTORE_CATALOG
+        ));
         assert!(error.to_string().contains("rule_pack_installations"));
-
-        let error = validate_restore_manifest_table_set(&row_counts, &export_tables, None)
-            .expect_err("bundles without migration metadata remain strict");
-        assert!(error.to_string().contains("rule_pack_members"));
     }
 
     #[test]

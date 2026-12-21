@@ -169,7 +169,7 @@ fn subtitle_scheduler_keys(config: &SubtitleProviderConfig) -> (HostKey, Destina
 }
 
 fn subtitle_config_host(config_json: &str) -> Option<String> {
-    let value: serde_json::Value = serde_json::from_str(config_json).ok()?;
+    let value: serde_json::Value = scryer_codec::json::from_str(config_json).ok()?;
     let object = value.as_object()?;
     object.values().find_map(|value| {
         let raw = value.as_str()?.trim();

@@ -61,6 +61,7 @@ dependencies = [
  "cfg-if",
  "getrandom 0.4.4",
  "once_cell",
+ "serde",
  "version_check",
  "zerocopy 0.8.66",
 ]
@@ -2042,6 +2043,18 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "da7c62ceae207dd37ea5b845da6a0696c799f85e97da1ab5b7910be3c1c80223"
 
 [[package]]
+name = "faststr"
+version = "0.2.34"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "1ca7d44d22004409a61c393afb3369c8f7bb74abcae49fe249ee01dcc3002113"
+dependencies = [
+ "bytes",
+ "rkyv",
+ "serde",
+ "simdutf8",
+]
+
+[[package]]
 name = "fdeflate"
 version = "0.3.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3956,6 +3969,26 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "743fb55ba31b18fb1ecef6bdc9aa2743314978ac084044301a7eee33fb99a20d"
 
 [[package]]
+name = "munge"
+version = "0.4.7"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "5e17401f259eba956ca16491461b6e8f72913a0a114e39736ce404410f915a0c"
+dependencies = [
+ "munge_macro",
+]
+
+[[package]]
+name = "munge_macro"
+version = "0.4.7"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4568f25ccbd45ab5d5603dc34318c1ec56b117531781260002151b8530a9f931"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 2.0.119",
+]
+
+[[package]]
 name = "murmurhash32"
 version = "0.4.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4792,6 +4825,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "ptr_meta"
+version = "0.3.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "743da816b98c921cdbe8628ef7381b76f25ecf4da599fc80aca90eae7ef70cc0"
+dependencies = [
+ "ptr_meta_derive",
+]
+
+[[package]]
+name = "ptr_meta_derive"
+version = "0.3.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "1c8d9ca532f185d5d4db7a7c9d51420b452168ea1c2b913953281bd6fe1fcbd0"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 3.0.10",
+]
+
+[[package]]
 name = "pulley-interpreter"
 version = "51.0.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4929,6 +4982,15 @@ name = "r-efi"
 version = "7.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "985ede7b27e96936c369ba18787c9178af0ef38d130792fc88e936242a7071c4"
+
+[[package]]
+name = "rancor"
+version = "0.1.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9b534442d0fcdb55d66f373d9cac6d33b6293a2335bc2136dbd06ce0e87d2572"
+dependencies = [
+ "ptr_meta",
+]
 
 [[package]]
 name = "rand"
@@ -5237,6 +5299,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "rend"
+version = "0.5.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "663ba70707f96e871406fe10d68128412e619b06d1d47cb91c3a4c6501176240"
+
+[[package]]
 name = "reqwest"
 version = "0.13.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5322,6 +5390,35 @@ dependencies = [
  "libc",
  "untrusted 0.9.0",
  "windows-sys 0.52.0",
+]
+
+[[package]]
+name = "rkyv"
+version = "0.8.18"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d9776093b7ca170454ab1406954f7b7d97a57c51dc6c0642957fb2ef25c2d399"
+dependencies = [
+ "bytes",
+ "hashbrown 0.17.2",
+ "indexmap",
+ "munge",
+ "ptr_meta",
+ "rancor",
+ "rend",
+ "rkyv_derive",
+ "tinyvec",
+ "uuid",
+]
+
+[[package]]
+name = "rkyv_derive"
+version = "0.8.18"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "1c25ef604ac7dd839d44d64648952ea23c97866f124ff671b0ed2cf3ad9bb06e"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 3.0.10",
 ]
 
 [[package]]
@@ -5643,7 +5740,7 @@ checksum = "94143f37725109f92c262ed2cf5e59bce7498c01bcc1502d7b9afe439a4e9f49"
 
 [[package]]
 name = "scryer"
-version = "0.23.3"
+version = "0.24.0"
 dependencies = [
  "application-updater",
  "async-graphql",
@@ -5679,6 +5776,7 @@ dependencies = [
  "rmcp",
  "rustls",
  "scryer-application",
+ "scryer-codec",
  "scryer-domain",
  "scryer-infrastructure-acquisition",
  "scryer-infrastructure-configuration",
@@ -5724,7 +5822,7 @@ dependencies = [
 
 [[package]]
 name = "scryer-application"
-version = "0.23.3"
+version = "0.24.0"
 dependencies = [
  "application-updater",
  "argon2",
@@ -5761,6 +5859,7 @@ dependencies = [
  "reqwest",
  "rustls",
  "rustls-pki-types",
+ "scryer-codec",
  "scryer-disk",
  "scryer-domain",
  "scryer-logging",
@@ -5796,8 +5895,18 @@ dependencies = [
 ]
 
 [[package]]
-name = "scryer-disk"
+name = "scryer-codec"
 version = "0.23.3"
+dependencies = [
+ "quick-xml",
+ "serde",
+ "serde_json",
+ "sonic-rs",
+]
+
+[[package]]
+name = "scryer-disk"
+version = "0.24.0"
 dependencies = [
  "blake3",
  "chrono",
@@ -5814,7 +5923,7 @@ dependencies = [
 
 [[package]]
 name = "scryer-domain"
-version = "0.23.3"
+version = "0.24.0"
 dependencies = [
  "blake3",
  "chrono",
@@ -5833,7 +5942,7 @@ dependencies = [
 
 [[package]]
 name = "scryer-image-processing"
-version = "0.23.3"
+version = "0.24.0"
 dependencies = [
  "avif-parse",
  "image",
@@ -5850,7 +5959,7 @@ dependencies = [
 
 [[package]]
 name = "scryer-infrastructure-acquisition"
-version = "0.23.3"
+version = "0.24.0"
 dependencies = [
  "async-compression",
  "async-graphql-parser",
@@ -5867,6 +5976,7 @@ dependencies = [
  "quick-xml",
  "reqwest",
  "scryer-application",
+ "scryer-codec",
  "scryer-domain",
  "scryer-infrastructure-crypto",
  "scryer-infrastructure-sql",
@@ -5891,11 +6001,12 @@ dependencies = [
 
 [[package]]
 name = "scryer-infrastructure-configuration"
-version = "0.23.3"
+version = "0.24.0"
 dependencies = [
  "async-trait",
  "chrono",
  "scryer-application",
+ "scryer-codec",
  "scryer-domain",
  "scryer-infrastructure-crypto",
  "scryer-infrastructure-sql",
@@ -5909,17 +6020,18 @@ dependencies = [
 
 [[package]]
 name = "scryer-infrastructure-crypto"
-version = "0.23.3"
+version = "0.24.0"
 dependencies = [
  "aws-lc-rs",
  "base64 0.23.1",
  "scryer-application",
- "serde_json",
+ "scryer-codec",
+ "serde",
 ]
 
 [[package]]
 name = "scryer-infrastructure-datastore"
-version = "0.23.3"
+version = "0.24.0"
 dependencies = [
  "async-trait",
  "base64 0.23.1",
@@ -5928,6 +6040,7 @@ dependencies = [
  "keyring-core",
  "libsqlite3-sys",
  "scryer-application",
+ "scryer-codec",
  "scryer-domain",
  "scryer-infrastructure-configuration",
  "scryer-infrastructure-crypto",
@@ -5955,7 +6068,7 @@ dependencies = [
 
 [[package]]
 name = "scryer-infrastructure-identity"
-version = "0.23.3"
+version = "0.24.0"
 dependencies = [
  "async-trait",
  "aws-lc-rs",
@@ -5966,6 +6079,7 @@ dependencies = [
  "quick-xml",
  "reqwest",
  "scryer-application",
+ "scryer-codec",
  "scryer-domain",
  "scryer-infrastructure-crypto",
  "scryer-infrastructure-sql",
@@ -5982,7 +6096,7 @@ dependencies = [
 
 [[package]]
 name = "scryer-infrastructure-library"
-version = "0.23.3"
+version = "0.24.0"
 dependencies = [
  "async-trait",
  "blake3",
@@ -5995,6 +6109,7 @@ dependencies = [
  "reqwest",
  "resvg",
  "scryer-application",
+ "scryer-codec",
  "scryer-domain",
  "scryer-image-processing",
  "scryer-infrastructure-crypto",
@@ -6019,13 +6134,14 @@ dependencies = [
 
 [[package]]
 name = "scryer-infrastructure-library-search"
-version = "0.23.3"
+version = "0.24.0"
 dependencies = [
  "async-trait",
  "scryer-application",
+ "scryer-codec",
  "scryer-domain",
+ "scryer-infrastructure-sql",
  "serde",
- "serde_json",
  "sqlx",
  "tantivy",
  "tempfile",
@@ -6036,7 +6152,7 @@ dependencies = [
 
 [[package]]
 name = "scryer-infrastructure-metadata"
-version = "0.23.3"
+version = "0.24.0"
 dependencies = [
  "async-graphql-parser",
  "async-trait",
@@ -6046,6 +6162,7 @@ dependencies = [
  "chrono",
  "reqwest",
  "scryer-application",
+ "scryer-codec",
  "scryer-domain",
  "scryer-infrastructure-datastore",
  "scryer-infrastructure-library",
@@ -6064,7 +6181,7 @@ dependencies = [
 
 [[package]]
 name = "scryer-infrastructure-notifications"
-version = "0.23.3"
+version = "0.24.0"
 dependencies = [
  "async-trait",
  "chrono",
@@ -6072,8 +6189,6 @@ dependencies = [
  "scryer-domain",
  "scryer-infrastructure-crypto",
  "scryer-infrastructure-sql",
- "serde",
- "serde_json",
  "sqlx",
  "tokio",
  "tracing",
@@ -6081,7 +6196,7 @@ dependencies = [
 
 [[package]]
 name = "scryer-infrastructure-runtime"
-version = "0.23.3"
+version = "0.24.0"
 dependencies = [
  "async-trait",
  "aws-lc-rs",
@@ -6089,6 +6204,7 @@ dependencies = [
  "blake3",
  "chrono",
  "scryer-application",
+ "scryer-codec",
  "scryer-domain",
  "scryer-infrastructure-acquisition",
  "scryer-infrastructure-configuration",
@@ -6117,13 +6233,14 @@ dependencies = [
 
 [[package]]
 name = "scryer-infrastructure-sql"
-version = "0.23.3"
+version = "0.24.0"
 dependencies = [
  "blake3",
  "chrono",
  "metrics",
  "metrics-util",
  "scryer-application",
+ "scryer-codec",
  "serde",
  "serde_json",
  "sqlx",
@@ -6134,13 +6251,14 @@ dependencies = [
 
 [[package]]
 name = "scryer-infrastructure-workflow"
-version = "0.23.3"
+version = "0.24.0"
 dependencies = [
  "async-trait",
  "chrono",
  "libc",
  "metrics",
  "scryer-application",
+ "scryer-codec",
  "scryer-domain",
  "scryer-infrastructure-crypto",
  "scryer-infrastructure-sql",
@@ -6156,7 +6274,7 @@ dependencies = [
 
 [[package]]
 name = "scryer-interface"
-version = "0.23.3"
+version = "0.24.0"
 dependencies = [
  "async-graphql",
  "base64 0.23.1",
@@ -6164,6 +6282,7 @@ dependencies = [
  "metrics",
  "metrics-util",
  "scryer-application",
+ "scryer-codec",
  "scryer-domain",
  "scryer-interface-acquisition",
  "scryer-interface-core",
@@ -6184,7 +6303,7 @@ dependencies = [
 
 [[package]]
 name = "scryer-interface-acquisition"
-version = "0.23.3"
+version = "0.24.0"
 dependencies = [
  "async-graphql",
  "chrono",
@@ -6196,7 +6315,7 @@ dependencies = [
 
 [[package]]
 name = "scryer-interface-core"
-version = "0.23.3"
+version = "0.24.0"
 dependencies = [
  "async-graphql",
  "scryer-application",
@@ -6207,11 +6326,12 @@ dependencies = [
 
 [[package]]
 name = "scryer-interface-import"
-version = "0.23.3"
+version = "0.24.0"
 dependencies = [
  "async-graphql",
  "chrono",
  "scryer-application",
+ "scryer-codec",
  "scryer-domain",
  "scryer-interface-core",
  "scryer-interface-media",
@@ -6225,11 +6345,12 @@ dependencies = [
 
 [[package]]
 name = "scryer-interface-media"
-version = "0.23.3"
+version = "0.24.0"
 dependencies = [
  "async-graphql",
  "chrono",
  "scryer-application",
+ "scryer-codec",
  "scryer-domain",
  "scryer-interface-core",
  "scryer-interface-media-types",
@@ -6241,7 +6362,7 @@ dependencies = [
 
 [[package]]
 name = "scryer-interface-media-types"
-version = "0.23.3"
+version = "0.24.0"
 dependencies = [
  "async-graphql",
  "chrono",
@@ -6254,7 +6375,7 @@ dependencies = [
 
 [[package]]
 name = "scryer-interface-metadata"
-version = "0.23.3"
+version = "0.24.0"
 dependencies = [
  "async-graphql",
  "scryer-application",
@@ -6265,7 +6386,7 @@ dependencies = [
 
 [[package]]
 name = "scryer-interface-query"
-version = "0.23.3"
+version = "0.24.0"
 dependencies = [
  "async-graphql",
  "base64 0.23.1",
@@ -6283,7 +6404,7 @@ dependencies = [
 
 [[package]]
 name = "scryer-interface-security"
-version = "0.23.3"
+version = "0.24.0"
 dependencies = [
  "async-graphql",
  "chrono",
@@ -6295,11 +6416,12 @@ dependencies = [
 
 [[package]]
 name = "scryer-interface-settings"
-version = "0.23.3"
+version = "0.24.0"
 dependencies = [
  "async-graphql",
  "chrono",
  "scryer-application",
+ "scryer-codec",
  "scryer-domain",
  "scryer-interface-core",
  "scryer-interface-media",
@@ -6308,7 +6430,7 @@ dependencies = [
 
 [[package]]
 name = "scryer-interface-subscription"
-version = "0.23.3"
+version = "0.24.0"
 dependencies = [
  "async-graphql",
  "chrono",
@@ -6322,7 +6444,7 @@ dependencies = [
 
 [[package]]
 name = "scryer-interface-system"
-version = "0.23.3"
+version = "0.24.0"
 dependencies = [
  "async-graphql",
  "chrono",
@@ -6335,7 +6457,7 @@ dependencies = [
 
 [[package]]
 name = "scryer-interface-transcode-link"
-version = "0.23.3"
+version = "0.24.0"
 dependencies = [
  "async-trait",
  "base64 0.23.1",
@@ -6354,23 +6476,24 @@ dependencies = [
 
 [[package]]
 name = "scryer-launcher"
-version = "0.23.3"
+version = "0.24.0"
 dependencies = [
  "libc",
 ]
 
 [[package]]
 name = "scryer-libwebp-sys"
-version = "0.23.3"
+version = "0.24.0"
 dependencies = [
  "cc",
 ]
 
 [[package]]
 name = "scryer-logging"
-version = "0.23.3"
+version = "0.24.0"
 dependencies = [
  "chrono",
+ "scryer-codec",
  "serde",
  "serde_json",
  "tracing",
@@ -6379,7 +6502,7 @@ dependencies = [
 
 [[package]]
 name = "scryer-matroska-join"
-version = "0.23.3"
+version = "0.24.0"
 dependencies = [
  "blake3",
  "crc-turbo",
@@ -6389,14 +6512,14 @@ dependencies = [
 
 [[package]]
 name = "scryer-media-types"
-version = "0.23.3"
+version = "0.24.0"
 dependencies = [
  "mediaprobe",
 ]
 
 [[package]]
 name = "scryer-mock-apis"
-version = "0.23.3"
+version = "0.24.0"
 dependencies = [
  "axum",
  "serde",
@@ -6407,6 +6530,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "scryer-nab"
+version = "0.1.0"
+dependencies = [
+ "http",
+ "httpdate",
+ "quick-xml",
+ "scryer-codec",
+ "scryer-plugin-sdk",
+ "serde",
+ "serde_json",
+ "unicode-normalization",
+ "url",
+]
+
+[[package]]
 name = "scryer-oauth"
 version = "0.23.3"
 dependencies = [
@@ -6414,6 +6552,7 @@ dependencies = [
  "base64 0.23.1",
  "jsonwebtoken",
  "reqwest",
+ "scryer-codec",
  "scryer-outbound-http",
  "serde",
  "serde_json",
@@ -6424,7 +6563,7 @@ dependencies = [
 
 [[package]]
 name = "scryer-outbound-http"
-version = "0.23.3"
+version = "0.24.0"
 dependencies = [
  "chrono",
  "governor",
@@ -6433,6 +6572,8 @@ dependencies = [
  "reqwest",
  "rustls",
  "rustls-platform-verifier",
+ "scryer-codec",
+ "serde",
  "thiserror 2.0.21",
  "tokio",
  "tracing",
@@ -6452,7 +6593,7 @@ dependencies = [
 
 [[package]]
 name = "scryer-plugins"
-version = "0.23.3"
+version = "0.24.0"
 dependencies = [
  "async-trait",
  "aws-lc-rs",
@@ -6460,7 +6601,9 @@ dependencies = [
  "blake3",
  "chrono",
  "crc-turbo",
+ "futures-util",
  "glob",
+ "metrics",
  "postcard",
  "proxy-tunnels",
  "quick-xml",
@@ -6468,7 +6611,9 @@ dependencies = [
  "rustls",
  "rustls-native-certs",
  "scryer-application",
+ "scryer-codec",
  "scryer-domain",
+ "scryer-nab",
  "scryer-outbound-http",
  "scryer-plugin-sdk",
  "scryer-rules",
@@ -6492,7 +6637,7 @@ dependencies = [
 
 [[package]]
 name = "scryer-release-parser"
-version = "0.23.3"
+version = "0.24.0"
 dependencies = [
  "aho-corasick",
  "chrono",
@@ -6506,11 +6651,12 @@ dependencies = [
 
 [[package]]
 name = "scryer-rules"
-version = "0.23.3"
+version = "0.24.0"
 dependencies = [
  "blake3",
  "chrono",
  "regorus",
+ "scryer-codec",
  "serde",
  "serde_json",
  "thiserror 2.0.21",
@@ -6519,7 +6665,7 @@ dependencies = [
 
 [[package]]
 name = "scryer-runtime-info"
-version = "0.23.3"
+version = "0.24.0"
 
 [[package]]
 name = "scryer-transcode-command"
@@ -6589,13 +6735,14 @@ dependencies = [
 
 [[package]]
 name = "scryer-webauthn"
-version = "0.23.3"
+version = "0.24.0"
 dependencies = [
  "aws-lc-rs",
  "base64 0.23.1",
  "ciborium",
  "coset",
  "passkey-types",
+ "scryer-codec",
  "serde",
  "serde_json",
  "thiserror 2.0.21",
@@ -6993,6 +7140,45 @@ checksum = "6c82ecb6d3ec0fdcb95f7888314ae961077031c05fb6977ed0f27dab5433f17b"
 dependencies = [
  "libc",
  "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "sonic-number"
+version = "0.1.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d7c350a05f295f922fc153a3af8b443c10db70904a9291a624ddb6058c6110d0"
+dependencies = [
+ "cfg-if",
+]
+
+[[package]]
+name = "sonic-rs"
+version = "0.5.12"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "79a57e1ba7bd7c1b0f0901130b9a331669153e3fb16e4124a5cb2da7a36ad74d"
+dependencies = [
+ "ahash",
+ "bumpalo",
+ "bytes",
+ "cfg-if",
+ "faststr",
+ "itoa",
+ "ref-cast",
+ "serde",
+ "simdutf8",
+ "sonic-number",
+ "sonic-simd",
+ "thiserror 2.0.21",
+ "zmij",
+]
+
+[[package]]
+name = "sonic-simd"
+version = "0.1.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f99e664ecd2d85a68c87e3c7a3cfe691f647ea9e835de984aba4d54a41f817d4"
+dependencies = [
+ "cfg-if",
 ]
 
 [[package]]

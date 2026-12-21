@@ -34,6 +34,7 @@ import {
   downloadClientConfigFieldValue,
   downloadClientConnectionTestBlocker,
   hasMissingRequiredDownloadClientConfigValue,
+  isApiKeyDownloadClientType,
   isBetaDownloadClientType,
   isHostlessDownloadClient,
   localizedDownloadClientConfigFields,
@@ -130,7 +131,7 @@ export function SetupDownloadClientView({
     selectedFieldKeys.has("username") || selectedFieldKeys.has("password");
   const showApiKey =
     !hasDescriptorApiKeyField &&
-    (normalizedClientType === "sabnzbd" || normalizedClientType === "weaver");
+    isApiKeyDownloadClientType(normalizedClientType);
   const showCredentials =
     !hasDescriptorCredentialFields &&
     (normalizedClientType === "nzbget" ||
@@ -308,6 +309,10 @@ export function SetupDownloadClientView({
                 <p>{t("settings.downloadClientSabnzbdAuthHelp")}</p>
                 <p>{t("settings.downloadClientSabnzbdNzbdavHelp")}</p>
               </div>
+            ) : normalizedClientType === "infinidysk" ? (
+              <p className="text-xs text-muted-foreground">
+                {t("settings.downloadClientInfinidyskApiKeyHelp")}
+              </p>
             ) : null}
           </div>
         )}

@@ -5,7 +5,8 @@ use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use scryer_application::{
     AppError, AppResult, ImageFormat, ImageProxyCacheEntryRecord, ImageProxyCacheUsage,
-    ImageProxyRegistration, ImageProxyRepository, ImageProxySourceRecord, image_proxy_source_token,
+    ImageProxyKind, ImageProxyOwnerType, ImageProxyRegistration, ImageProxyRepository,
+    ImageProxySourceRecord, image_proxy_source_token,
 };
 
 use crate::storage::sql::runtime::{SqlArg, SqlRuntime, StoreDatastore};
@@ -107,7 +108,7 @@ impl ImageProxyRepository for ImageProxyStore {
 
         let token = image_proxy_source_token(
             upstream_url.as_deref(),
-            registration.owner_type.as_deref(),
+            registration.owner_type,
             registration.owner_id.as_deref(),
             registration.image_kind,
         );
@@ -116,8 +117,7 @@ impl ImageProxyRepository for ImageProxyStore {
             upstream_url,
             owner_type: registration.owner_type,
             owner_id: registration.owner_id,
-            image_kind: registration.image_kind.as_str().to_string(),
-            fallback_class: registration.fallback_class,
+            image_kind: registration.image_kind,
             last_seen_at: Utc::now(),
         };
         let already_registered = self.memory_source(&token).filter(|existing| {
@@ -125,7 +125,6 @@ impl ImageProxyRepository for ImageProxyStore {
                 && existing.owner_type == record.owner_type
                 && existing.owner_id == record.owner_id
                 && existing.image_kind == record.image_kind
-                && existing.fallback_class == record.fallback_class
         });
         if let Some(existing) = already_registered {
             self.touch_source_if_stale(existing);
@@ -208,7 +207,7 @@ impl ImageProxyRepository for ImageProxyStore {
             vec![
                 SqlArg::Text(entry.token.clone()),
                 SqlArg::Text(entry.variant.clone()),
-                SqlArg::Text(entry.content_type.clone()),
+                SqlArg::Text(entry.content_type.content_type().to_string()),
                 SqlArg::I64(entry.byte_size),
                 SqlArg::OptText(entry.upstream_etag.clone()),
                 SqlArg::OptText(entry.upstream_last_modified.clone()),
@@ -412,12 +411,14 @@ impl ImageProxyRepository for ImageProxyStore {
             &self.datastore,
             "prune_orphaned_discovery_image_proxy_sources",
             "DELETE FROM image_proxy_sources
-              WHERE owner_type = 'discovery'
+              WHERE owner_type = {}
                 AND owner_id IS NOT NULL
                 AND NOT EXISTS (
                     SELECT 1 FROM discovery_items i WHERE i.id = image_proxy_sources.owner_id
                 )",
-            Vec::new(),
+            vec![SqlArg::Text(
+                ImageProxyOwnerType::Discovery.as_str().to_string(),
+            )],
         )
         .await?;
         if removed > 0 {
@@ -427,7 +428,7 @@ impl ImageProxyRepository for ImageProxyStore {
             if let Ok(mut memory) = self.memory.lock() {
                 memory
                     .records
-                    .retain(|_, record| record.owner_type.as_deref() != Some("discovery"));
+                    .retain(|_, record| record.owner_type != Some(ImageProxyOwnerType::Discovery));
                 let retained = memory
                     .records
                     .keys()
@@ -537,10 +538,10 @@ fn source_upsert_args(record: &ImageProxySourceRecord) -> Vec<SqlArg> {
     vec![
         SqlArg::Text(record.token.clone()),
         SqlArg::OptText(record.upstream_url.clone()),
-        SqlArg::OptText(record.owner_type.clone()),
+        SqlArg::OptText(record.owner_type.map(|owner| owner.as_str().to_string())),
         SqlArg::OptText(record.owner_id.clone()),
-        SqlArg::Text(record.image_kind.clone()),
-        SqlArg::Text(record.fallback_class.clone()),
+        SqlArg::Text(record.image_kind.as_str().to_string()),
+        SqlArg::Text(record.image_kind.fallback_class().as_str().to_string()),
         SqlArg::Timestamp(record.last_seen_at),
     ]
 }
@@ -558,13 +559,23 @@ async fn fetch_source(
     )
     .await?
     .map(|row| {
+        let owner_type = row
+            .opt_text("owner_type")?
+            .map(|code| {
+                ImageProxyOwnerType::from_code(&code).ok_or_else(|| {
+                    AppError::Repository(format!("unknown stored image owner type {code:?}"))
+                })
+            })
+            .transpose()?;
+        let kind = row.text("image_kind")?;
+        let image_kind = ImageProxyKind::from_code(&kind)
+            .ok_or_else(|| AppError::Repository(format!("unknown stored image kind {kind:?}")))?;
         Ok(ImageProxySourceRecord {
             token: row.text("token")?,
             upstream_url: row.opt_text("upstream_url")?,
-            owner_type: row.opt_text("owner_type")?,
+            owner_type,
             owner_id: row.opt_text("owner_id")?,
-            image_kind: row.text("image_kind")?,
-            fallback_class: row.text("fallback_class")?,
+            image_kind,
             last_seen_at: row.timestamp("last_seen_at")?,
         })
     })
@@ -574,10 +585,14 @@ async fn fetch_source(
 fn cache_entry_from_row(
     row: crate::storage::sql::runtime::SqlRow,
 ) -> AppResult<ImageProxyCacheEntryRecord> {
+    let stored_type = row.text("content_type")?;
+    let content_type = ImageFormat::from_content_type(&stored_type).ok_or_else(|| {
+        AppError::Repository(format!("unknown stored image content type {stored_type:?}"))
+    })?;
     Ok(ImageProxyCacheEntryRecord {
         token: row.text("token")?,
         variant: row.text("variant")?,
-        content_type: row.text("content_type")?,
+        content_type,
         byte_size: row.i64("byte_size")?,
         upstream_etag: row.opt_text("upstream_etag")?,
         upstream_last_modified: row.opt_text("upstream_last_modified")?,
@@ -592,8 +607,9 @@ mod tests {
 
     use chrono::Utc;
     use scryer_application::{
-        ImageProxyCacheEntryRecord, ImageProxyKind, ImageProxyRegistration, ImageProxyRepository,
-        ImageProxySourceRecord, image_proxy_source_token,
+        ImageFormat, ImageProxyCacheEntryRecord, ImageProxyKind, ImageProxyOwnerType,
+        ImageProxyRegistration, ImageProxyRepository, ImageProxySourceRecord,
+        image_proxy_source_token,
     };
     use sqlx::sqlite::SqlitePoolOptions;
 
@@ -661,10 +677,9 @@ mod tests {
         );
         let route = store.register_image_source(ImageProxyRegistration {
             upstream_url: Some("https://image.tmdb.org/t/p/w500/poster.jpg".to_string()),
-            owner_type: Some("title".to_string()),
+            owner_type: Some(ImageProxyOwnerType::Title),
             owner_id: Some("title-1".to_string()),
             image_kind: ImageProxyKind::Poster,
-            fallback_class: "portrait".to_string(),
             default_variant: "w250".to_string(),
         });
         assert!(route.starts_with("/media/images/media/"), "{route}");
@@ -722,10 +737,9 @@ mod tests {
         );
         let route = store.register_image_source(ImageProxyRegistration {
             upstream_url: Some("http://image.tmdb.org/t/p/w500/poster.jpg".to_string()),
-            owner_type: Some("title".to_string()),
+            owner_type: Some(ImageProxyOwnerType::Title),
             owner_id: Some("title-1".to_string()),
             image_kind: ImageProxyKind::Poster,
-            fallback_class: "portrait".to_string(),
             default_variant: "w250".to_string(),
         });
         let route_parts = route.split('/').collect::<Vec<_>>();
@@ -764,8 +778,8 @@ mod tests {
             rehydrated.upstream_url.as_deref(),
             Some("https://image.tmdb.org/t/p/w500/poster.jpg")
         );
-        assert_eq!(rehydrated.owner_type.as_deref(), Some("title"));
-        assert_eq!(rehydrated.image_kind, "poster");
+        assert_eq!(rehydrated.owner_type, Some(ImageProxyOwnerType::Title));
+        assert_eq!(rehydrated.image_kind, ImageProxyKind::Poster);
 
         let fetched_at = chrono::DateTime::<Utc>::from_timestamp(1_800_000_000, 0)
             .expect("fixed fetched timestamp");
@@ -774,7 +788,7 @@ mod tests {
             .upsert_image_proxy_cache_entry(&ImageProxyCacheEntryRecord {
                 token: token.clone(),
                 variant: "w250".to_string(),
-                content_type: "image/jpeg".to_string(),
+                content_type: ImageFormat::Jpeg,
                 byte_size: 10,
                 upstream_etag: Some("etag".to_string()),
                 upstream_last_modified: None,
@@ -813,7 +827,7 @@ mod tests {
         );
         let mut avif = jpeg_batch[0].clone();
         avif.variant = "w70".into();
-        avif.content_type = "image/avif".into();
+        avif.content_type = ImageFormat::Avif;
         store.upsert_image_proxy_cache_entry(&avif).await.unwrap();
         assert_eq!(store.list_cached_jpegs(4, None).await.unwrap().len(), 1);
         store
@@ -836,10 +850,9 @@ mod tests {
 
         let rejected_route = store.register_image_source(ImageProxyRegistration {
             upstream_url: Some("https://image.tmdb.org.evil.test/poster.jpg".to_string()),
-            owner_type: Some("title".to_string()),
+            owner_type: Some(ImageProxyOwnerType::Title),
             owner_id: Some("title-rejected".to_string()),
             image_kind: ImageProxyKind::Poster,
-            fallback_class: "portrait".to_string(),
             default_variant: "w250".to_string(),
         });
         let rejected_parts = rejected_route.split('/').collect::<Vec<_>>();
@@ -861,17 +874,16 @@ mod tests {
 
         let old_token = image_proxy_source_token(
             Some("https://artworks.thetvdb.com/banners/old.jpg"),
-            Some("episode"),
+            Some(ImageProxyOwnerType::Episode),
             Some("old-episode"),
             ImageProxyKind::EpisodeStill,
         );
         let old_record = ImageProxySourceRecord {
             token: old_token.clone(),
             upstream_url: Some("https://artworks.thetvdb.com/banners/old.jpg".to_string()),
-            owner_type: Some("episode".to_string()),
+            owner_type: Some(ImageProxyOwnerType::Episode),
             owner_id: Some("old-episode".to_string()),
-            image_kind: "episode_still".to_string(),
-            fallback_class: "landscape".to_string(),
+            image_kind: ImageProxyKind::EpisodeStill,
             last_seen_at: Utc::now() - chrono::Duration::days(31),
         };
         store.remember(old_record.clone());
@@ -899,10 +911,9 @@ mod tests {
             store.remember(ImageProxySourceRecord {
                 token: format!("{index:064x}"),
                 upstream_url: None,
-                owner_type: Some("title".to_string()),
+                owner_type: Some(ImageProxyOwnerType::Title),
                 owner_id: Some(index.to_string()),
-                image_kind: "poster".to_string(),
-                fallback_class: "portrait".to_string(),
+                image_kind: ImageProxyKind::Poster,
                 last_seen_at: Utc::now(),
             });
         }
@@ -967,18 +978,18 @@ mod tests {
         let store = ImageProxyStore::new(datastore.clone());
 
         let now = Utc::now();
-        let source = |token: &str, owner_type: &str, owner_id: &str| ImageProxySourceRecord {
-            token: token.to_string(),
-            upstream_url: Some(format!("https://image.tmdb.org/t/p/w500/{token}.jpg")),
-            owner_type: Some(owner_type.to_string()),
-            owner_id: Some(owner_id.to_string()),
-            image_kind: "poster".to_string(),
-            fallback_class: "portrait".to_string(),
-            last_seen_at: now,
-        };
-        let live = source(&"a".repeat(64), "discovery", "live-item");
-        let orphan = source(&"b".repeat(64), "discovery", "gone-item");
-        let title = source(&"c".repeat(64), "title", "gone-item");
+        let source =
+            |token: &str, owner_type: ImageProxyOwnerType, owner_id: &str| ImageProxySourceRecord {
+                token: token.to_string(),
+                upstream_url: Some(format!("https://image.tmdb.org/t/p/w500/{token}.jpg")),
+                owner_type: Some(owner_type),
+                owner_id: Some(owner_id.to_string()),
+                image_kind: ImageProxyKind::Poster,
+                last_seen_at: now,
+            };
+        let live = source(&"a".repeat(64), ImageProxyOwnerType::Discovery, "live-item");
+        let orphan = source(&"b".repeat(64), ImageProxyOwnerType::Discovery, "gone-item");
+        let title = source(&"c".repeat(64), ImageProxyOwnerType::Title, "gone-item");
         for record in [&live, &orphan, &title] {
             store.remember(record.clone());
             store.queue_source(record.clone());
@@ -994,7 +1005,7 @@ mod tests {
                 .upsert_image_proxy_cache_entry(&ImageProxyCacheEntryRecord {
                     token: record.token.clone(),
                     variant: "w250".to_string(),
-                    content_type: "image/jpeg".to_string(),
+                    content_type: ImageFormat::Jpeg,
                     byte_size,
                     upstream_etag: None,
                     upstream_last_modified: None,
@@ -1067,7 +1078,7 @@ mod tests {
             .upsert_image_proxy_cache_entry(&ImageProxyCacheEntryRecord {
                 token: title.token.clone(),
                 variant: "original".to_string(),
-                content_type: "image/jpeg".to_string(),
+                content_type: ImageFormat::Jpeg,
                 byte_size: 2_147_483_648,
                 upstream_etag: None,
                 upstream_last_modified: None,
@@ -1092,10 +1103,9 @@ mod tests {
         let older = ImageProxySourceRecord {
             token: token.clone(),
             upstream_url: Some("https://image.tmdb.org/t/p/original/poster.jpg".to_string()),
-            owner_type: Some("title".to_string()),
+            owner_type: Some(ImageProxyOwnerType::Title),
             owner_id: Some("title-1".to_string()),
-            image_kind: "poster".to_string(),
-            fallback_class: "portrait".to_string(),
+            image_kind: ImageProxyKind::Poster,
             last_seen_at: Utc::now(),
         };
         let newer = ImageProxySourceRecord {
@@ -1137,10 +1147,9 @@ mod tests {
                 upstream_url: Some(format!(
                     "https://image.tmdb.org/t/p/original/poster-{index}.jpg"
                 )),
-                owner_type: Some("title".to_string()),
+                owner_type: Some(ImageProxyOwnerType::Title),
                 owner_id: Some(format!("title-{index}")),
                 image_kind: ImageProxyKind::Poster,
-                fallback_class: "portrait".to_string(),
                 default_variant: "w250".to_string(),
             });
             tokens.push(
@@ -1233,10 +1242,9 @@ mod tests {
                 upstream_url: Some(format!(
                     "https://image.tmdb.org/t/p/original/poster-{index}.jpg"
                 )),
-                owner_type: Some("title".to_string()),
+                owner_type: Some(ImageProxyOwnerType::Title),
                 owner_id: Some(format!("title-{index}")),
                 image_kind: ImageProxyKind::Poster,
-                fallback_class: "portrait".to_string(),
                 default_variant: "w250".to_string(),
             });
         }
@@ -1292,7 +1300,7 @@ mod tests {
                     .upsert_image_proxy_cache_entry(&ImageProxyCacheEntryRecord {
                         token: token.clone(),
                         variant: variant.to_string(),
-                        content_type: "image/png".to_string(),
+                        content_type: ImageFormat::Png,
                         byte_size: 4,
                         upstream_etag: None,
                         upstream_last_modified: None,

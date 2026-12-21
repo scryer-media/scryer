@@ -39,7 +39,7 @@ impl IndexerClientStore {
             if let Some(indexer_id) = row.opt_text("grant_indexer_id")? {
                 let categories = row
                     .opt_text("categories_json")?
-                    .map(|value| serde_json::from_str(&value).map_err(repository_error))
+                    .map(|value| scryer_codec::json::from_str(&value).map_err(repository_error))
                     .transpose()?;
                 clients
                     .last_mut()
@@ -80,7 +80,7 @@ fn decode_client(row: &SqlRow) -> AppResult<IndexerClientRecord> {
         configuration: IndexerClientConfiguration {
             name: row.text("name")?,
             enabled: row.bool("enabled")?,
-            protocols: serde_json::from_str(&row.text("protocols_json")?)
+            protocols: scryer_codec::json::from_str(&row.text("protocols_json")?)
                 .map_err(repository_error)?,
             grants: Vec::new(),
         },
@@ -130,7 +130,8 @@ impl IndexerClientRepository for IndexerClientStore {
             SqlArg::Text(record.configuration.name.clone()),
             SqlArg::Bool(record.configuration.enabled),
             SqlArg::Text(
-                serde_json::to_string(&record.configuration.protocols).map_err(repository_error)?,
+                scryer_codec::json::to_string(&record.configuration.protocols)
+                    .map_err(repository_error)?,
             ),
             SqlArg::OptText(record.lookup_id.clone()),
             SqlArg::OptText(record.secret_hash.clone()),
@@ -168,7 +169,7 @@ impl IndexerClientRepository for IndexerClientStore {
                         grant
                             .categories
                             .as_ref()
-                            .map(serde_json::to_string)
+                            .map(scryer_codec::json::to_string)
                             .transpose()
                             .map_err(repository_error)?,
                     ),

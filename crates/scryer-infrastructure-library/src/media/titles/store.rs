@@ -26,7 +26,6 @@ use scryer_domain::{
     title_catalog_name_tie_key, title_catalog_sort_key,
 };
 use serde::de::DeserializeOwned;
-use serde_json::Value as JsonValue;
 use sqlx::{QueryBuilder, Row, Sqlite, postgres::PgRow};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -4894,9 +4893,9 @@ impl TitleProjectionRow for SelectedTitleRow<'_> {
             Ok(None)
         }
     }
-    fn opt_json_value(&self, column: &str) -> AppResult<Option<serde_json::Value>> {
+    fn opt_json_as<T: DeserializeOwned>(&self, column: &str) -> AppResult<Option<T>> {
         if title_column_selected(column, self.projection) {
-            TitleProjectionRow::opt_json_value(self.row, column)
+            TitleProjectionRow::opt_json_as(self.row, column)
         } else {
             Ok(None)
         }
@@ -4911,7 +4910,7 @@ trait TitleProjectionRow {
     fn opt_timestamp(&self, column: &str) -> AppResult<Option<DateTime<Utc>>>;
     fn opt_i32(&self, column: &str) -> AppResult<Option<i32>>;
     fn opt_f64(&self, column: &str) -> AppResult<Option<f64>>;
-    fn opt_json_value(&self, column: &str) -> AppResult<Option<serde_json::Value>>;
+    fn opt_json_as<T: DeserializeOwned>(&self, column: &str) -> AppResult<Option<T>>;
 }
 
 impl TitleProjectionRow for sqlx::sqlite::SqliteRow {
@@ -4949,12 +4948,8 @@ impl TitleProjectionRow for sqlx::sqlite::SqliteRow {
         self.try_get(column).map_err(repo_err)
     }
 
-    fn opt_json_value(&self, column: &str) -> AppResult<Option<serde_json::Value>> {
-        let raw: Option<String> = self.try_get(column).map_err(repo_err)?;
-        match raw {
-            Some(raw) => serde_json::from_str(&raw).map(Some).map_err(repo_err),
-            None => Ok(None),
-        }
+    fn opt_json_as<T: DeserializeOwned>(&self, column: &str) -> AppResult<Option<T>> {
+        decode_sqlite_title_json(self, column)
     }
 }
 
@@ -4987,8 +4982,8 @@ impl TitleProjectionRow for PgRow {
         self.try_get(column).map_err(repo_err)
     }
 
-    fn opt_json_value(&self, column: &str) -> AppResult<Option<serde_json::Value>> {
-        self.try_get(column).map_err(repo_err)
+    fn opt_json_as<T: DeserializeOwned>(&self, column: &str) -> AppResult<Option<T>> {
+        scryer_infrastructure_sql::runtime::postgres_row_json_as(self, column)
     }
 }
 
@@ -5038,16 +5033,26 @@ impl TitleProjectionRow for SqlRow {
         SqlRow::opt_f64(self, column)
     }
 
-    fn opt_json_value(&self, column: &str) -> AppResult<Option<serde_json::Value>> {
+    fn opt_json_as<T: DeserializeOwned>(&self, column: &str) -> AppResult<Option<T>> {
         match self {
-            SqlRow::Sqlite(row) => {
-                let raw: Option<String> = row.try_get(column).map_err(repo_err)?;
-                raw.map(|value| serde_json::from_str(&value).map_err(repo_err))
-                    .transpose()
+            SqlRow::Sqlite(row) => decode_sqlite_title_json(row, column),
+            SqlRow::Postgres(row) => {
+                scryer_infrastructure_sql::runtime::postgres_row_json_as(row, column)
             }
-            SqlRow::Postgres(row) => row.try_get(column).map_err(repo_err),
         }
     }
+}
+
+/// A title JSON column on SQLite: NULL reads as absent, and any other text,
+/// blank included, must be JSON. Every title writer binds a serialized value,
+/// so blank text is a corrupt row and is returned as an error.
+fn decode_sqlite_title_json<T: DeserializeOwned>(
+    row: &sqlx::sqlite::SqliteRow,
+    column: &str,
+) -> AppResult<Option<T>> {
+    let raw: Option<&str> = row.try_get(column).map_err(repo_err)?;
+    raw.map(scryer_infrastructure_sql::json::decode_stored_json)
+        .transpose()
 }
 
 fn decode_title_json_or_default<T, R>(row: &R, column: &str) -> AppResult<T>
@@ -5055,10 +5060,7 @@ where
     T: DeserializeOwned + Default,
     R: TitleProjectionRow,
 {
-    match row.opt_json_value(column)? {
-        Some(value) => serde_json::from_value(value).map_err(repo_err),
-        None => Ok(T::default()),
-    }
+    Ok(row.opt_json_as(column)?.unwrap_or_default())
 }
 
 fn decode_runtime_title_rows(
@@ -5136,7 +5138,7 @@ where
         digital_release_date: row.opt_text("digital_release_date")?,
         movie_release_dates: row
             .opt_text("movie_release_dates_json")?
-            .map(|value| serde_json::from_str(&value).map_err(repo_err))
+            .map(|value| scryer_codec::json::from_str(&value).map_err(repo_err))
             .transpose()?,
         folder_path: row.opt_text("folder_path")?,
     };
@@ -5514,14 +5516,11 @@ async fn rewrite_series_movie_link_tag_label_tx(
     Ok(rewritten)
 }
 
-/// One series-movie link's stored bag. A malformed value reads as empty rather
-/// than failing the whole rename: the rewrite's job is to remove a label, and a
-/// bag that cannot be parsed does not carry one.
+/// One series-movie link's stored bag. A well-formed value that is not a list
+/// of strings reads as empty rather than failing the whole rename: the
+/// rewrite's job is to remove a label, and such a bag does not carry one.
 fn decode_series_movie_link_tag_bag(row: &SqlRow) -> AppResult<Vec<String>> {
-    Ok(row
-        .opt_json("tags")?
-        .and_then(|value| serde_json::from_value::<Vec<String>>(value).ok())
-        .unwrap_or_default())
+    crate::media::shows::store::decode_series_movie_link_tag_column(row, "tags")
 }
 
 async fn write_series_movie_link_tag_bag_tx(
@@ -5532,9 +5531,7 @@ async fn write_series_movie_link_tag_bag_tx(
     tx.execute(
         "UPDATE series_movie_links SET tags = {}, updated_at = {} WHERE id = {}",
         &[
-            SqlArg::Json(
-                serde_json::to_value(tags).unwrap_or_else(|_| JsonValue::Array(Vec::new())),
-            ),
+            scryer_infrastructure_sql::json::json_list_arg(tags),
             SqlArg::Timestamp(Utc::now()),
             SqlArg::Text(link_id.to_string()),
         ],
@@ -7692,6 +7689,15 @@ pub(crate) async fn create_or_get_title_tx(
         });
     }
     create_title_tx(tx, proof, title).await?;
+    if let Some(switched_off) = options_patch.switched_off_profiles.as_deref() {
+        crate::media::libraries::profile_slot_store::insert_switched_off_profiles_tx(
+            tx,
+            &title.id,
+            &title.library_id,
+            switched_off,
+        )
+        .await?;
+    }
     Ok(CreateTitleOutcome {
         title: load_title_tx_or_not_found(tx, &title.id, true).await?,
         reused_existing: false,
@@ -8382,10 +8388,8 @@ fn title_write_args(
         SqlArg::Text(title.name.clone()),
         SqlArg::Text(title.facet.as_str().to_string()),
         SqlArg::Bool(title.monitored),
-        SqlArg::Json(serde_json::to_value(&title.tags).unwrap_or(JsonValue::Array(Vec::new()))),
-        SqlArg::Json(
-            serde_json::to_value(&title.external_ids).unwrap_or(JsonValue::Array(Vec::new())),
-        ),
+        scryer_infrastructure_sql::json::json_list_arg(&title.tags),
+        scryer_infrastructure_sql::json::json_list_arg(&title.external_ids),
         SqlArg::Text(title.root_folder_id.clone()),
         SqlArg::OptText(title.created_by.clone()),
         SqlArg::Timestamp(title.created_at),
@@ -8409,7 +8413,7 @@ fn title_write_args(
         SqlArg::OptText(title.network.clone()),
         SqlArg::OptText(title.studio.clone()),
         SqlArg::OptText(title.country.clone()),
-        SqlArg::Json(serde_json::to_value(&title.aliases).unwrap_or(JsonValue::Array(Vec::new()))),
+        scryer_infrastructure_sql::json::json_list_arg(&title.aliases),
         SqlArg::OptText(title.metadata_language.clone()),
         SqlArg::OptTimestamp(title.metadata_fetched_at),
         SqlArg::OptText(title.min_availability.clone()),
@@ -8418,11 +8422,9 @@ fn title_write_args(
             title
                 .movie_release_dates
                 .as_ref()
-                .and_then(|dates| serde_json::to_string(dates).ok()),
+                .and_then(|dates| scryer_codec::json::to_string(dates).ok()),
         ),
-        SqlArg::Json(
-            serde_json::to_value(&title.tagged_aliases).unwrap_or(JsonValue::Array(Vec::new())),
-        ),
+        scryer_infrastructure_sql::json::json_list_arg(&title.tagged_aliases),
         SqlArg::OptTimestamp(metadata_hydration_next_attempt_at),
         SqlArg::I64(metadata_hydration_attempt_count),
     ]
@@ -8917,6 +8919,8 @@ mod affinity_revision_tests;
 mod folder_write_tests;
 #[cfg(test)]
 mod owned_probe_tests;
+#[cfg(test)]
+mod profile_choice_tests;
 
 #[cfg(test)]
 mod tests {
@@ -12094,5 +12098,45 @@ mod tests {
                 .any(|row| row.contains("'synthetic renamed title'")),
             "the renamed spelling is projected: {after:?}"
         );
+    }
+
+    #[tokio::test]
+    async fn sqlite_title_json_columns_reject_blank_text() {
+        let pool = SqlitePoolOptions::new()
+            .max_connections(1)
+            .connect("sqlite::memory:")
+            .await
+            .expect("open SQLite pool");
+        let row = sqlx::query(
+            r#"SELECT '["synthetic-tag"]' AS tags, NULL AS aliases, '' AS external_ids,
+                      '  ' AS genres"#,
+        )
+        .fetch_one(&pool)
+        .await
+        .expect("select synthetic row");
+
+        let tags: Vec<String> =
+            decode_title_json_or_default(&row, "tags").expect("stored list decodes");
+        assert_eq!(tags, vec!["synthetic-tag".to_string()]);
+        let aliases: Vec<String> =
+            decode_title_json_or_default(&row, "aliases").expect("NULL reads as the default");
+        assert!(aliases.is_empty());
+        assert!(
+            decode_title_json_or_default::<Vec<String>, _>(&row, "external_ids").is_err(),
+            "blank text is a corrupt row"
+        );
+        assert!(
+            decode_title_json_or_default::<Vec<String>, _>(&row, "genres").is_err(),
+            "whitespace-only text is a corrupt row"
+        );
+
+        let wrapped = SqlRow::Sqlite(row);
+        assert!(
+            decode_title_json_or_default::<Vec<String>, _>(&wrapped, "external_ids").is_err(),
+            "blank text is a corrupt row through the shared row type too"
+        );
+        let tags: Vec<String> =
+            decode_title_json_or_default(&wrapped, "tags").expect("stored list decodes");
+        assert_eq!(tags, vec!["synthetic-tag".to_string()]);
     }
 }

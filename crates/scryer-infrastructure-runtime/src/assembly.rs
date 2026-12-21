@@ -32,7 +32,7 @@ use crate::postgres::{
 };
 use crate::queries::sql_runtime::StoreDatastore;
 use crate::{
-    AcquisitionStore, ArchiveExtractionStore, OidcStore, BlocklistStore, DomainEventStore,
+    AcquisitionStore, ArchiveExtractionStore, ArrCompatStore, BlocklistStore, DomainEventStore,
     DownloadClientConfigStore, DownloadClientStatusStore, DownloadQueueCommandStore,
     DownloadRegistryStore, DownloadSubmissionStore, ExternalImportMonitorStore,
     ExternalImportSetupSecretDraftStore, FileSystemStagedNzbStore, HousekeepingStore, ImportStore,
@@ -40,9 +40,9 @@ use crate::{
     LibraryProbeStore, LibraryScanUnmatchedStore, LifecycleClaimStore, LifecycleEvaluationStore,
     LifecycleRuleSetStore, ListStore, LocationOperationStore, MediaFileStore, MediaRequestStore,
     MediaServerConnectionStore, MediaServerSignalStore, MetadataGatewayClient, MigrationMode,
-    NotificationStore, OAuthStore, PendingReleaseStore, PluginStore, PostProcessingScriptStore,
-    ProxyConfigStore, QualityProfileStore, ReferenceBundleStore, ReleaseStore,
-    RequestRuleDecisionStore, RequestRuleSetStore, RuleSetStore, SeedingProfileStore,
+    NotificationStore, OAuthStore, OidcStore, PendingReleaseStore, PluginStore,
+    PostProcessingScriptStore, ProxyConfigStore, QualityProfileStore, ReferenceBundleStore,
+    ReleaseStore, RequestRuleDecisionStore, RequestRuleSetStore, RuleSetStore, SeedingProfileStore,
     SettingsStore, ShowStore, SmgEnrollmentConfig, SqliteLogicalBackupExporter, SqliteServices,
     SubtitleDownloadStore, SubtitleProviderConfigStore, SubtitleWantedStore, TitleImageStore,
     TitleMergeStore, TitleStore, TotpStore, WantedStore, WebauthnStore, WorkflowOperationStore,
@@ -1875,6 +1875,7 @@ impl DatastoreAssembly {
                 .with_library_probe_signatures(library_probe_store.clone())
                 .with_library_scan_unmatched_items(library_scan_unmatched_store.clone())
                 .with_location_operation_repository(location_operation_store.clone())
+                .with_arr_compat_repository(Arc::new(ArrCompatStore::new(self.datastore())))
                 // The US7 merge store needs only the datastore and the show
                 // store's bridge cache, so it is built here rather than
                 // threaded through both store variants: nothing else in the
@@ -2023,6 +2024,7 @@ impl DatastoreAssembly {
                 .with_library_probe_signatures(library_probe_store.clone())
                 .with_library_scan_unmatched_items(library_scan_unmatched_store.clone())
                 .with_location_operation_repository(location_operation_store.clone())
+                .with_arr_compat_repository(Arc::new(ArrCompatStore::new(self.datastore())))
                 // The US7 merge store needs only the datastore and the show
                 // store's bridge cache, so it is built here rather than
                 // threaded through both store variants: nothing else in the
@@ -2800,6 +2802,7 @@ mod tests {
                 .await?;
             seed_backup_matrix_data(&settings, &titles, &users).await?;
             seed_backup_matrix_lists(services.pool()).await?;
+            seed_backup_matrix_subtitle_profile(services.pool()).await?;
             seed_backup_matrix_title_image(&images).await?;
             seed_backup_matrix_runtime_state(
                 &datastore,
@@ -2896,6 +2899,7 @@ mod tests {
                     "target-discovery-generation",
                 )
                 .await?;
+                seed_stale_missing_subtitle_state(services.pool()).await?;
                 services.pool().close().await;
             }
             Ok(())
@@ -2914,6 +2918,7 @@ mod tests {
             let users = UserStore::new(datastore.clone());
             verify_backup_matrix_data(&settings, &titles, &users).await?;
             verify_backup_matrix_lists(services.pool()).await?;
+            verify_backup_matrix_subtitles(services.pool()).await?;
             let presentation_rows: i64 =
                 sqlx::query_scalar("SELECT COUNT(*) FROM discovery_presentation_selection")
                     .fetch_one(services.pool())
@@ -2931,6 +2936,72 @@ mod tests {
         async fn cleanup(self) -> AppResult<()> {
             cleanup_postgres_schema(self.admin_pool, self.schema).await
         }
+    }
+
+    /// A subtitle language profile the operator made, on the source.
+    async fn seed_backup_matrix_subtitle_profile(pool: &sqlx::SqlitePool) -> AppResult<()> {
+        sqlx::query(
+            "INSERT INTO subtitle_language_profiles
+             (id, name, items_json, cutoff_kind, cutoff_position, created_at, updated_at)
+             VALUES ('backup-subtitle-profile', 'Fixture profile', '[]', 'any', NULL,
+                     '2026-01-01', '2026-01-01')",
+        )
+        .execute(pool)
+        .await
+        .map(|_| ())
+        .map_err(|error| AppError::Repository(error.to_string()))
+    }
+
+    /// The target's own missing-subtitle state before the restore: a row and a
+    /// mark for its old catalog, a profile the backup does not hold, and no
+    /// rebuild left to run.
+    async fn seed_stale_missing_subtitle_state(pool: &sqlx::SqlitePool) -> AppResult<()> {
+        for statement in [
+            "DELETE FROM subtitle_missing_rebuilds",
+            "INSERT INTO subtitle_language_profiles
+             (id, name, items_json, cutoff_kind, cutoff_position, created_at, updated_at)
+             VALUES ('target-only-profile', 'Target profile', '[]', 'none', NULL,
+                     '2026-01-01', '2026-01-01')",
+            "INSERT INTO subtitle_missing
+             (media_file_id, title_id, library_id, facet, monitored, sort_title, missing_json,
+              due_at, updated_at)
+             VALUES ('target-file', 'target-title', 'target-library', 'movie', 1, 'target',
+                     '[]', '2026-01-01T00:00:00.000Z', '2026-01-01')",
+            "INSERT INTO subtitle_missing_marks (title_id, version) VALUES ('target-title', 7)",
+        ] {
+            sqlx::query(statement)
+                .execute(pool)
+                .await
+                .map_err(|error| AppError::Repository(error.to_string()))?;
+        }
+        Ok(())
+    }
+
+    /// Profiles come from the backup, the list and its marks are cleared, and
+    /// one full rebuild is waiting for the worker.
+    async fn verify_backup_matrix_subtitles(pool: &sqlx::SqlitePool) -> AppResult<()> {
+        let profiles: Vec<String> =
+            sqlx::query_scalar("SELECT id FROM subtitle_language_profiles ORDER BY id")
+                .fetch_all(pool)
+                .await
+                .map_err(|error| AppError::Repository(error.to_string()))?;
+        assert_eq!(profiles, ["backup-subtitle-profile", "default"]);
+        for table in ["subtitle_missing", "subtitle_missing_marks"] {
+            let rows: i64 =
+                sqlx::query_scalar(sqlx::AssertSqlSafe(format!("SELECT COUNT(*) FROM {table}")))
+                    .fetch_one(pool)
+                    .await
+                    .map_err(|error| AppError::Repository(error.to_string()))?;
+            assert_eq!(rows, 0, "{table} must be cleared by a restore");
+        }
+        let rebuilds: Vec<(String, Option<String>, Option<String>)> = sqlx::query_as(
+            "SELECT scope, library_id, after_title_id FROM subtitle_missing_rebuilds",
+        )
+        .fetch_all(pool)
+        .await
+        .map_err(|error| AppError::Repository(error.to_string()))?;
+        assert_eq!(rebuilds, [("all".to_string(), None, None)]);
+        Ok(())
     }
 
     async fn seed_backup_matrix_lists(pool: &sqlx::SqlitePool) -> AppResult<()> {

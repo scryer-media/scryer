@@ -2392,7 +2392,9 @@ struct ArrSourceShape {
 /// Seeds a completed arr warm-up session of `shape` owned by the admin and
 /// returns its id.
 async fn seed_arr_source(fixture: &Fixture, shape: &ArrSourceShape) -> String {
-    use scryer_application::external_import::{ArrDownloadClient, ArrIndexer, ArrRootFolder};
+    use scryer_application::external_import::{
+        ArrDownloadClient, ArrIndexer, ArrRootFolder, ArrSettingValue as Setting,
+    };
     use scryer_application::{
         ExternalImportArrSourceKind, ExternalImportArrSourceWarmupResult,
         ExternalImportMonitorWarmupPhase, ExternalImportMonitorWarmupStatus,
@@ -2427,7 +2429,6 @@ async fn seed_arr_source(fixture: &Fixture, shape: &ArrSourceShape) -> String {
         .collect::<Vec<_>>();
     title_root_paths
         .extend((0..shape.stray_parents).map(|id| format!("/arr-data/loose/shelf-{id:04}")));
-    let field = |value: Value| value;
     let clients = Vec::from_fn(shape.clients, |id| {
         let (implementation, port) = if id.is_multiple_of(2) {
             ("Sabnzbd", 8080)
@@ -2441,11 +2442,11 @@ async fn seed_arr_source(fixture: &Fixture, shape: &ArrSourceShape) -> String {
             fields: [
                 (
                     "host".to_string(),
-                    field(json!(format!("client-{id}.fixture.test"))),
+                    Setting::Text(format!("client-{id}.fixture.test")),
                 ),
-                ("port".to_string(), json!(port)),
-                ("apiKey".to_string(), json!("********")),
-                ("password".to_string(), json!("********")),
+                ("port".to_string(), Setting::Integer(port)),
+                ("apiKey".to_string(), Setting::Text("********".into())),
+                ("password".to_string(), Setting::Text("********".into())),
             ]
             .into_iter()
             .collect(),
@@ -2458,10 +2459,10 @@ async fn seed_arr_source(fixture: &Fixture, shape: &ArrSourceShape) -> String {
         fields: [
             (
                 "baseUrl".to_string(),
-                json!(format!("https://indexer-{id}.fixture.test")),
+                Setting::Text(format!("https://indexer-{id}.fixture.test")),
             ),
-            ("apiPath".to_string(), json!("/api")),
-            ("apiKey".to_string(), json!("********")),
+            ("apiPath".to_string(), Setting::Text("/api".into())),
+            ("apiKey".to_string(), Setting::Text("********".into())),
         ]
         .into_iter()
         .collect(),
@@ -2474,10 +2475,10 @@ async fn seed_arr_source(fixture: &Fixture, shape: &ArrSourceShape) -> String {
             fields: [
                 (
                     "baseUrl".to_string(),
-                    json!(format!("http://prowlarr.fixture.test:9696/{}/", id + 1)),
+                    Setting::Text(format!("http://prowlarr.fixture.test:9696/{}/", id + 1)),
                 ),
-                ("apiPath".to_string(), json!("/api")),
-                ("apiKey".to_string(), json!("********")),
+                ("apiPath".to_string(), Setting::Text("/api".into())),
+                ("apiKey".to_string(), Setting::Text("********".into())),
             ]
             .into_iter()
             .collect(),

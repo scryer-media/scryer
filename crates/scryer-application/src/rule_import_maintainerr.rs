@@ -11,7 +11,7 @@
 use crate::lifecycle_rules::maintainerr::{
     ArrKind, MAINTAINERR_FAILED_NAME_PREFIX, MAINTAINERR_NAME_PREFIX, MaintainerrDiagnostic,
     MaintainerrDiagnosticSeverity, MaintainerrRuleStatus, MaintainerrTranslateContext,
-    MaintainerrTranslatedRule, codes, translate_maintainerr_rule_group_values,
+    MaintainerrTranslatedRule, codes, translate_decoded_maintainerr_rule_groups,
 };
 use crate::lifecycle_rules::service::LifecycleRuleDraft;
 use crate::rule_import::{
@@ -139,11 +139,11 @@ pub fn plan_maintainerr_rule_import(
     ] {
         for (settings_id, body) in profiles {
             translate
-                .add_arr_profile_values(kind, *settings_id, body)
+                .add_decoded_arr_profiles(kind, *settings_id, body)
                 .map_err(|refusal| refusal.into_app_error())?;
         }
     }
-    let translated = translate_maintainerr_rule_group_values(
+    let translated = translate_decoded_maintainerr_rule_groups(
         &fetched.rule_groups,
         &fetched.constants,
         &translate,

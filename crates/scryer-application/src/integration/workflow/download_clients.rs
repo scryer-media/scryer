@@ -53,13 +53,14 @@ impl AppUseCase {
             return Ok("{}".to_string());
         }
 
-        let parsed: serde_json::Value = serde_json::from_str(raw).map_err(|error| {
+        let parsed: serde_json::Value = scryer_codec::json::from_str(raw).map_err(|error| {
             AppError::validation_refused(
                 crate::error_reasons::integration::DOWNLOAD_CLIENT_CONFIG_INVALID,
                 error.to_string(),
             )
         })?;
-        serde_json::to_string(&parsed).map_err(|error| AppError::Repository(error.to_string()))
+        scryer_codec::json::to_string(&parsed)
+            .map_err(|error| AppError::Repository(error.to_string()))
     }
 }
 impl AppUseCase {

@@ -14,6 +14,7 @@ pub fn from_delete_preview(preview: DeletePreview) -> DeletePreviewPayload {
         target_label: preview.target_label,
         sample_paths: preview.sample_paths,
         linked_film: preview.linked_film.map(from_linked_film_preview),
+        recycle_bin_enabled: preview.recycle_bin_enabled,
     }
 }
 
@@ -670,7 +671,7 @@ pub fn from_wanted_scope_view_selecting(
 }
 
 fn source_provider_from_grabbed_release(grabbed_release: Option<&str>) -> Option<String> {
-    let grabbed_release = serde_json::from_str::<Value>(grabbed_release?).ok()?;
+    let grabbed_release = scryer_codec::json::from_str::<Value>(grabbed_release?).ok()?;
     let source_provider = grabbed_release
         .get("source_provider")
         .or_else(|| grabbed_release.get("indexer"))
@@ -731,7 +732,9 @@ pub fn from_release_decision_selecting(
     let explanation = (selection.explanation_json || selection.decided_by)
         .then_some(decision.explanation_json.as_ref())
         .flatten()
-        .map(|explanation| serde_json::from_str::<serde_json::Value>(explanation.as_str()).ok());
+        .map(|explanation| {
+            scryer_codec::json::from_str::<serde_json::Value>(explanation.as_str()).ok()
+        });
     let decided_by = if selection.decided_by {
         explanation
             .as_ref()

@@ -669,14 +669,14 @@ fn managed_tag_filter(row: &SqlRow) -> AppResult<Option<Vec<String>>> {
     let Some(raw) = opt_json_text(row, "managed_tag_filter")? else {
         return Ok(None);
     };
-    Ok(serde_json::from_str::<Vec<String>>(&raw)
+    Ok(scryer_codec::json::from_str::<Vec<String>>(&raw)
         .ok()
         .filter(|tags| !tags.is_empty()))
 }
 
 fn applied_facets(row: &SqlRow) -> AppResult<Vec<MediaFacet>> {
     let raw = json_text_or(row, "applied_facets", "[]")?;
-    Ok(serde_json::from_str(&raw).unwrap_or_default())
+    Ok(scryer_codec::json::from_str(&raw).unwrap_or_default())
 }
 
 fn rule_pack_installation_args(installation: &RulePackInstallation) -> Vec<SqlArg> {

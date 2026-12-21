@@ -99,7 +99,7 @@ impl AppUseCase {
     ) -> AppResult<()> {
         let mut current = run.clone();
         current.progress_json = Some(
-            serde_json::to_string(summary)
+            scryer_codec::json::to_string(summary)
                 .map_err(|error| AppError::Repository(error.to_string()))?,
         );
         current.summary_text = Some(summary.text());
@@ -146,7 +146,11 @@ impl AppUseCase {
         tokio::spawn(async move {
             // The artwork pool has one worker per image the tier encodes at
             // once, so the run admits that many.
-            let tier = crate::host_tier::host_tier();
+            let tier = app
+                .services
+                .config
+                .host_tier
+                .unwrap_or_else(crate::host_tier::host_tier);
             let workers = tier.artwork_workers();
             info!(
                 host_tier = tier.as_str(),

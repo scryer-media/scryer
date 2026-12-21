@@ -324,6 +324,16 @@ pub(crate) fn service_setting_seeds() -> &'static [ServiceSettingSeed] {
             default_value_json: "[]",
             is_sensitive: false,
         },
+        // Subsystems hidden in the web app for the whole instance. Seeded
+        // empty so nothing is hidden.
+        ServiceSettingSeed {
+            category: SETTINGS_CATEGORY_GENERAL,
+            scope: SETTINGS_SCOPE_SYSTEM,
+            key_name: scryer_application::HIDDEN_SUBSYSTEMS_KEY,
+            data_type: "json",
+            default_value_json: "[]",
+            is_sensitive: false,
+        },
         ServiceSettingSeed {
             category: SETTINGS_CATEGORY_GENERAL,
             scope: SETTINGS_SCOPE_SYSTEM,
@@ -1676,14 +1686,18 @@ pub(crate) async fn load_or_create_plex_client_identifier(
     .await
     .map_err(|error| format!("failed to read the Plex client identifier: {error}"))?;
     if let Some(existing) = stored
-        .and_then(|raw| serde_json::from_str::<Option<String>>(&raw).ok().flatten())
+        .and_then(|raw| {
+            scryer_codec::json::from_str::<Option<String>>(&raw)
+                .ok()
+                .flatten()
+        })
         .filter(|value| uuid::Uuid::parse_str(value).is_ok())
     {
         return Ok(existing);
     }
 
     let identifier = uuid::Uuid::new_v4().to_string();
-    let value_json = serde_json::to_string(&identifier)
+    let value_json = scryer_codec::json::to_string(&identifier)
         .map_err(|error| format!("failed to encode the Plex client identifier: {error}"))?;
     SettingsRepository::upsert_setting_json(
         &*store,
@@ -2089,7 +2103,7 @@ pub(crate) async fn sync_quality_profile_catalog_setting(
         })
         .collect();
 
-    let catalog_json = serde_json::to_string(&catalog).map_err(|error| {
+    let catalog_json = scryer_codec::json::to_string(&catalog).map_err(|error| {
         format!("failed to serialize quality profile catalog for settings: {error}")
     })?;
 
@@ -2377,7 +2391,7 @@ pub(crate) fn parse_quality_profile_id(raw_value: impl AsRef<str>) -> Option<Str
         return None;
     }
 
-    match serde_json::from_str::<Value>(trimmed) {
+    match scryer_codec::json::from_str::<Value>(trimmed) {
         Ok(Value::String(value)) => {
             let normalized = value.trim();
             if normalized.is_empty() {

@@ -237,7 +237,9 @@ impl LifecycleActionSequence {
 
     /// Computes the revision-bound identity from ordered content. A reorder is
     /// a new hash even when it contains the same individual steps.
+    #[expect(clippy::disallowed_methods, reason = "hashed")]
     pub fn content_hash(&self) -> Result<String, LifecycleActionSequenceError> {
+        // serde_json on purpose: hashed.
         let bytes = serde_json::to_vec(self)
             .map_err(|error| LifecycleActionSequenceError::Serialization(error.to_string()))?;
         Ok(blake3::hash(&bytes).to_hex().to_string())
@@ -745,7 +747,7 @@ mod tests {
         let json = sequence_json(&sequence);
         assert_eq!(json, r#"{"schema_version":2,"steps":[]}"#);
         assert_eq!(
-            serde_json::from_str::<LifecycleActionSequence>(&json).unwrap(),
+            scryer_codec::json::from_str::<LifecycleActionSequence>(&json).unwrap(),
             sequence
         );
     }
@@ -916,7 +918,7 @@ mod tests {
             Err(LifecycleActionSequenceError::OpposingTagOperations { .. })
         );
         assert!(
-            serde_json::from_str::<LifecycleActionSequence>(
+            scryer_codec::json::from_str::<LifecycleActionSequence>(
                 r#"{"schema_version":2,"steps":[],"extra":true}"#
             )
             .is_err()
@@ -1106,7 +1108,7 @@ mod tests {
     fn a_stored_sequence_of_the_original_kinds_reads_and_hashes_unchanged() {
         let stored = r#"{"schema_version":2,"steps":[{"id":"unmonitor","kind":"unmonitor","parameters":{"unmonitor":{"include_descendants":true}}},{"id":"delete_files","kind":"delete_files"}]}"#;
         let sequence: LifecycleActionSequence =
-            serde_json::from_str(stored).expect("stored sequence reads");
+            scryer_codec::json::from_str(stored).expect("stored sequence reads");
         assert_eq!(
             serde_json::to_string(&sequence).expect("serializes"),
             stored

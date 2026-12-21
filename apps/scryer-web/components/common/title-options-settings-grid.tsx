@@ -116,6 +116,8 @@ type Props = {
   onOpenMove?: () => void;
   /** Rows shown above the title's options, such as its artwork. */
   leadingRows?: React.ReactNode;
+  /** Rows shown right under the main quality profile, for added ones. */
+  qualityProfileRows?: React.ReactNode;
   footer?: React.ReactNode;
 };
 
@@ -128,6 +130,8 @@ type SettingsRowProps = {
   id?: string;
   className?: string;
   rowRef?: React.Ref<HTMLTableRowElement>;
+  /** `data-*` attributes for the row, such as the ones tests find it by. */
+  rowAttributes?: Record<`data-${string}`, string>;
 };
 
 /** One row of the title settings table: what it is, what applies, the control. */
@@ -140,9 +144,11 @@ export function SettingsRow({
   id,
   className,
   rowRef,
+  rowAttributes,
 }: SettingsRowProps) {
   return (
     <tr
+      {...rowAttributes}
       ref={rowRef}
       id={id}
       className={cn("border-b border-border/70 last:border-b-0", className)}
@@ -200,6 +206,7 @@ export function TitleOptionsSettingsGrid({
   rootFolderReadOnly = false,
   onOpenMove,
   leadingRows,
+  qualityProfileRows,
   footer,
 }: Props) {
   const t = useTranslate();
@@ -549,6 +556,7 @@ export function TitleOptionsSettingsGrid({
               </SelectContent>
             </Select>
           </SettingsRow>
+          {qualityProfileRows}
 
           {rootFolderReadOnly ? (
             <SettingsRow

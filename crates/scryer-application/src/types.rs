@@ -359,7 +359,7 @@ impl RecycleBinFreeSpaceClearing {
     /// Reads the stored form. `None` for anything that is not a complete,
     /// in-range choice.
     pub(crate) fn from_stored(stored: &str) -> Option<Self> {
-        let stored: serde_json::Value = serde_json::from_str(stored).ok()?;
+        let stored: serde_json::Value = scryer_codec::json::from_str(stored).ok()?;
         let unit = RecycleBinFreeSpaceUnit::parse(stored.get("unit")?.as_str()?)?;
         let value = u32::try_from(stored.get("value")?.as_u64()?).ok()?;
         (1..=unit.max_value()).contains(&value).then_some(Self {
@@ -3745,7 +3745,7 @@ mod canonical_download_source_tests {
 /// dispatch or the returned corpus. Health and display-only metadata must not
 /// reopen convergence.
 pub fn search_relevant_indexer_caps(raw: Option<&str>) -> serde_json::Value {
-    let value = raw.and_then(|raw| serde_json::from_str::<serde_json::Value>(raw).ok());
+    let value = raw.and_then(|raw| scryer_codec::json::from_str::<serde_json::Value>(raw).ok());
     project_search_relevant_caps(value.as_ref())
 }
 
@@ -3778,7 +3778,7 @@ fn project_search_relevant_caps(value: Option<&serde_json::Value>) -> serde_json
 /// elsewhere (or are intentionally irrelevant) in the search fingerprint.
 pub fn search_relevant_managed_indexer_metadata(raw: Option<&str>) -> serde_json::Value {
     let Some(object) = raw
-        .and_then(|raw| serde_json::from_str::<serde_json::Value>(raw).ok())
+        .and_then(|raw| scryer_codec::json::from_str::<serde_json::Value>(raw).ok())
         .and_then(|value| value.as_object().cloned())
     else {
         return serde_json::Value::Null;
@@ -3800,7 +3800,7 @@ pub fn indexer_search_identity(
     let config_json = config
         .config_json
         .as_deref()
-        .and_then(|raw| serde_json::from_str::<serde_json::Value>(raw).ok())
+        .and_then(|raw| scryer_codec::json::from_str::<serde_json::Value>(raw).ok())
         .unwrap_or(serde_json::Value::Null);
     let secret_fingerprint = config.api_key_encrypted.as_deref().map(|secret| {
         crate::helpers::blake3_identity_hex(crate::helpers::HashDomain::IndexerSecret, secret)
@@ -3808,11 +3808,11 @@ pub fn indexer_search_identity(
     let direct_caps = config
         .caps_snapshot_json
         .as_deref()
-        .and_then(|raw| serde_json::from_str::<serde_json::Value>(raw).ok());
+        .and_then(|raw| scryer_codec::json::from_str::<serde_json::Value>(raw).ok());
     let managed_caps = config
         .managed_metadata_json
         .as_deref()
-        .and_then(|raw| serde_json::from_str::<serde_json::Value>(raw).ok())
+        .and_then(|raw| scryer_codec::json::from_str::<serde_json::Value>(raw).ok())
         .and_then(|value| value.get("caps_snapshot").cloned());
     let caps = project_search_relevant_caps(direct_caps.as_ref().or(managed_caps.as_ref()));
     serde_json::json!({
@@ -5495,11 +5495,94 @@ pub struct SystemHealth {
 
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
 pub struct SmgVersionCompatibilityNotice {
-    pub status: String,
+    pub status: SmgVersionCompatibilityStatus,
     pub minimum_version: String,
     pub your_version: String,
     pub message: String,
     pub upgrade_deadline: Option<String>,
+}
+
+/// SMG's compatibility verdict for this Scryer version, as SMG sends it and
+/// as the stored notice keeps it. Read without regard to ASCII case; a value
+/// this release does not know keeps its text.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum SmgVersionCompatibilityStatus {
+    Supported,
+    Deprecated,
+    Blocked,
+    Unknown,
+    Unrecognized(String),
+}
+
+impl SmgVersionCompatibilityStatus {
+    pub fn from_wire(value: &str) -> Self {
+        const KNOWN: [(&str, SmgVersionCompatibilityStatus); 4] = [
+            ("supported", SmgVersionCompatibilityStatus::Supported),
+            ("deprecated", SmgVersionCompatibilityStatus::Deprecated),
+            ("blocked", SmgVersionCompatibilityStatus::Blocked),
+            ("unknown", SmgVersionCompatibilityStatus::Unknown),
+        ];
+        KNOWN
+            .into_iter()
+            .find(|(wire, _)| value.eq_ignore_ascii_case(wire))
+            .map_or_else(
+                || Self::Unrecognized(value.to_owned()),
+                |(_, status)| status,
+            )
+    }
+
+    /// The wire text: the lower-case name of a known verdict, or the text
+    /// sent for one this release does not know.
+    pub fn as_wire(&self) -> &str {
+        match self {
+            Self::Supported => "supported",
+            Self::Deprecated => "deprecated",
+            Self::Blocked => "blocked",
+            Self::Unknown => "unknown",
+            Self::Unrecognized(text) => text,
+        }
+    }
+
+    pub fn into_wire(self) -> String {
+        match self {
+            Self::Unrecognized(text) => text,
+            known @ (Self::Supported | Self::Deprecated | Self::Blocked | Self::Unknown) => {
+                known.as_wire().to_owned()
+            }
+        }
+    }
+}
+
+impl std::fmt::Display for SmgVersionCompatibilityStatus {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(self.as_wire())
+    }
+}
+
+impl Serialize for SmgVersionCompatibilityStatus {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_str(self.as_wire())
+    }
+}
+
+impl<'de> Deserialize<'de> for SmgVersionCompatibilityStatus {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        struct StatusVisitor;
+
+        impl serde::de::Visitor<'_> for StatusVisitor {
+            type Value = SmgVersionCompatibilityStatus;
+
+            fn expecting(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                f.write_str("a compatibility status string")
+            }
+
+            fn visit_str<E: serde::de::Error>(self, value: &str) -> Result<Self::Value, E> {
+                Ok(SmgVersionCompatibilityStatus::from_wire(value))
+            }
+        }
+
+        deserializer.deserialize_str(StatusVisitor)
+    }
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]

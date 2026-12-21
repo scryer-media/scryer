@@ -35,6 +35,8 @@ const de: LocaleDictionary = {
     "Die aufgelösten NZB-Bytes sind ungültig.",
   "error.reason.ACQUISITION_ROUTED_DOWNLOAD_CLIENT_NOT_FOUND":
     "Der zugewiesene Download-Client wurde nicht gefunden.",
+  "error.reason.ACQUISITION_INFINIDYSK_API_KEY_REQUIRED":
+    "InfiniDysk benötigt einen API-Schlüssel.",
   "error.reason.ACQUISITION_SABNZBD_CREDENTIALS_REQUIRED":
     "SABnzbd benötigt einen API-Schlüssel oder Benutzername und Passwort.",
   "error.reason.ACQUISITION_SCOPE_NOT_FOUND":
@@ -4137,6 +4139,10 @@ const de: LocaleDictionary = {
     "Der Titel wurde gelöscht, aber einige Papierkorbeinträge konnten nicht entfernt werden.",
   "titleDelete.refusal.retry":
     "Katalogbereinigung fehlgeschlagen. Vor dem erneuten Versuch eine neue Vorschau laden.",
+  "titleDelete.refusal.recycleBinChanged":
+    "Der Papierkorb wurde ein- oder ausgeschaltet. Vorschau erneut anzeigen und bestätigen.",
+  "titleDelete.refusal.recycleBinDisabled":
+    "Der Papierkorb ist ausgeschaltet, daher wurde nichts gelöscht. Vorschau erneut anzeigen.",
   "settings.downloadClientHttpDownloadDir": "Download-Ordner",
   "settings.downloadClientHttpDownloadDirHelp":
     "Hier werden fertige Dateien und Teildownloads abgelegt, so wie Scryer den Pfad sieht. Scryer führt die Warteschlange dieses Downloaders im Unterordner .scryer-http.",
@@ -4151,6 +4157,8 @@ const de: LocaleDictionary = {
   "settings.downloadClientHttpBandwidthLimitHelp":
     "Begrenzt den Download auf diesen Rechner und gilt gemeinsam für alle Downloads dieses Clients. Leer oder 0 bedeutet unbegrenzt.",
   "settings.downloadClientTorboxApiKey": "API-Token",
+  "settings.downloadClientInfinidyskApiKeyHelp":
+    "Host, Port und API-Schlüssel stehen in InfiniDysk unter Einstellungen → Download-Client. Scryer muss den Ordner für fertige Downloads und das Mount von InfiniDysk unter denselben Pfaden sehen oder über eine Pfadzuordnung. Das Entfernen eines Auftrags in InfiniDysk löscht nie dessen Dateien im Mount.",
   "settings.downloadClientTorboxApiKeyHelp": "Das API-Token des TorBox-Kontos.",
   "settings.downloadClientTorboxCachedOnly": "Nur zwischengespeicherte",
   "settings.downloadClientTorboxCachedOnlyHelp":
@@ -6415,6 +6423,9 @@ const de: LocaleDictionary = {
   "settings.personalizedDiscoveryLabel": "Personalisierte Entdeckung",
   "settings.personalizedDiscoveryHelp":
     "Sendet eine Zusammenfassung Ihrer Bibliothek an das Metadaten-Gateway, damit die Entdeckung Titel auf Basis Ihres Bestands empfehlen kann. Deaktivieren Sie dies, um die Entdeckung auf öffentliche Feeds zu beschränken.",
+  "settings.hiddenSubsystemsLabel": "Funktionen",
+  "settings.hiddenSubsystemsHelp":
+    "Schalte eine Funktion aus, die hier niemand nutzt, um sie für alle aus den Menüs und der Suche zu entfernen. Das ändert nur, was angezeigt wird: Alles bereits Eingerichtete läuft weiter, und nichts wird gelöscht.",
   "settings.disabledFacetsLabel": "Medientypen",
   "settings.disabledFacetsHelp":
     "Schaltet einen Medientyp für alle aus. Er verschwindet aus Navigation, Entdecken, Suche und Auswahlen, und seine Suchen, Scans und Aktualisierungen stoppen. Titel, die du bereits hast, bleiben erreichbar.",
@@ -9551,6 +9562,9 @@ const de: LocaleDictionary = {
     "Einige Bereiche oder Warnungen wurden weggelassen, weil das Berichtslimit erreicht war.",
   "mediaFile.subtitleCount": "{{count}} Untertitel",
   "mediaFile.delete": "Datei löschen",
+  "mediaFile.deletePermanently": "Endgültig löschen",
+  "mediaFile.deleteRecycleHint":
+    "Löschen verschiebt die Datei in den Papierkorb, aus dem sie wiederhergestellt werden kann. Ihre .nfo- und Untertiteldateien bleiben erhalten.",
   "mediaFile.markBad": "Als fehlerhaft markieren",
   "mediaFile.markBadFile": "Als fehlerhaft markieren: {{file}}",
   "mediaFile.numberedVersion": "Dateiversion {{number}}",
@@ -15280,6 +15294,7 @@ const de: LocaleDictionary = {
   "settings.overlays.badgeKindHdr": "HDR",
   "settings.overlays.badgeKindAudio": "Ton",
   "settings.overlays.badgeKindEdition": "Edition",
+  "settings.overlays.badgeKindGenre": "Genre",
   "settings.overlays.badgeKindStatus": "Serienstatus",
   "settings.overlays.badgeKindRatings": "Bewertungen",
   "settings.overlays.ratingSources": "Quellen",
@@ -15355,6 +15370,8 @@ const de: LocaleDictionary = {
   "settings.overlays.conditionNever": "Nie",
   "settings.overlays.editionValuesHelp":
     "Editionsnamen, durch Kommas getrennt, zum Beispiel Director's Cut, Extended. Lass Anzeigen bei leer, um es für jede Edition anzuzeigen. Ausblenden hat Vorrang.",
+  "settings.overlays.genreValuesHelp":
+    "Genrenamen, wie Scryer sie anzeigt, durch Kommas getrennt, zum Beispiel Science Fiction, Comedy. Lass Anzeigen bei leer, um es für jedes Genre anzuzeigen. Ausblenden hat Vorrang.",
   "settings.overlays.positionX": "X",
   "settings.overlays.positionY": "Y",
   "settings.overlays.width": "Breite",
@@ -15704,8 +15721,6 @@ const de: LocaleDictionary = {
     "Dieser gesuchte Eintrag gehört zu einem anderen Titel. Lade die Seite neu und versuche es erneut.",
   "error.reason.SETTINGS_CANNOT_REMOVE_QUALITY_PROFILE_ADDED_PROFILE_REFERENCES":
     "Dieses Qualitätsprofil kann nicht entfernt werden, weil eine Bibliothek es neben ihrem Hauptqualitätsprofil hinzufügt oder ein Titel Dateien dafür behält.",
-  "error.reason.INTERFACE_RELEASE_SEARCH_QUALITY_PROFILE_UNSUPPORTED":
-    "Diese Suche kann kein Qualitätsprofil wählen. Verwende stattdessen die interaktive Suche.",
   "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_AFTER_DOT":
     "Die Umbenennungsvorlage setzt {quality_profile} oder die optionale Gruppe, die es enthält, direkt hinter einen Punkt. Setze stattdessen ein Leerzeichen oder einen Bindestrich davor.",
   "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_REQUIRED":
@@ -15802,15 +15817,23 @@ const de: LocaleDictionary = {
     "Dieser Titel hat das Qualitätsprofil {{name}} nicht, oder es ist für diesen Titel ausgeschaltet.",
   "qualityProfiles.refusal.moveNotOnTitleNamed":
     "Dieser Titel hat das Qualitätsprofil {{name}} nicht, oder es ist für diesen Titel ausgeschaltet.",
-  "qualityProfiles.search.label": "Zu suchendes Qualitätsprofil",
-  "qualityProfiles.title.heading": "Qualitätsprofile",
   "qualityProfiles.title.help":
     "Wähle, für welche hinzugefügten Qualitätsprofile dieser Titel Dateien behält. Das Hauptqualitätsprofil gilt immer.",
   "qualityProfiles.title.keepFiles": "Dateien für {{name}} behalten",
-  "qualityProfiles.title.offConfirm": "Nicht mehr behalten",
+  "qualityProfiles.newTitle.mainAlwaysOn": "Immer an",
+  "qualityProfiles.newTitle.help":
+    "Der Titel wird mit seinem Hauptqualitätsprofil und jedem Profil hinzugefügt, das seine Bibliothek hinzufügt, und behält für jedes eine Datei. Schalten Sie die aus, für die er keine Dateien behalten soll.",
+  "qualityProfiles.newTitle.heading":
+    "Qualitätsprofile, für die dieser Titel Dateien behält",
+  "qualityProfiles.title.fromLibrary": "Aus der Bibliothek",
+  "qualityProfiles.searchResults.filterLabel": "Ergebnisse für",
+  "qualityProfiles.mainBadge": "Haupt",
+  "qualityProfiles.autoSearch.forProfile": "Nach {{name}} suchen",
+  "qualityProfiles.autoSearch.menuLabel": "Nach welchem Qualitätsprofil suchen",
+  "qualityProfiles.title.offConfirm": "Ausschalten",
   "qualityProfiles.title.offDescription":
-    "Dieser Titel sucht nicht mehr nach {{name}}. Die gesuchten Einträge und ausstehenden Releases des Titels dafür werden verworfen, und ein noch laufender Download dafür wartet auf einen manuellen Import. Bereits dafür behaltene Dateien bleiben auf dem Datenträger; nichts wird gelöscht.",
-  "qualityProfiles.title.offTitle": "Keine Dateien mehr für {{name}} behalten?",
+    "Dieser Titel sucht nicht mehr nach {{name}}. Seine gesuchten Einträge und ausstehenden Releases dafür werden verworfen, und ein noch laufender Download dafür wartet auf einen manuellen Import. Sie können es jederzeit wieder einschalten.",
+  "qualityProfiles.title.offTitle": "{{name}} für diesen Titel ausschalten?",
   "qualityProfiles.title.ownChoice": "Für diesen Titel festgelegt",
   "qualityProfiles.title.saveFailed":
     "Die Wahl des Qualitätsprofils konnte nicht gespeichert werden.",

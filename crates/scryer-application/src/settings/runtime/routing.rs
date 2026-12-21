@@ -397,7 +397,7 @@ impl AppUseCase {
     }
 }
 impl AppUseCase {
-    async fn load_explicit_download_client_routing_json(
+    pub(crate) async fn load_explicit_download_client_routing_json(
         &self,
         scope_id: &str,
     ) -> AppResult<Option<String>> {

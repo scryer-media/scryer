@@ -21,6 +21,10 @@ type RunConnectionFeedbackOptions = {
    * Without it every failure shows the server's sentence.
    */
   t?: Translate;
+  /** Stable element id on the success toast. */
+  successToastId?: string;
+  /** Stable element id on the failure toast. */
+  failureToastId?: string;
   run: () => Promise<string | void | null | undefined>;
 };
 
@@ -31,6 +35,8 @@ export async function runConnectionFeedback({
   failureFallbackMessage,
   announceSuccess = true,
   t,
+  successToastId,
+  failureToastId,
   run,
 }: RunConnectionFeedbackOptions): Promise<void> {
   if (startMessage) {
@@ -40,7 +46,10 @@ export async function runConnectionFeedback({
   try {
     const nextSuccessMessage = (await run()) ?? successMessage;
     if (announceSuccess) {
-      setGlobalStatus(nextSuccessMessage, { level: "SUCCESS" });
+      setGlobalStatus(nextSuccessMessage, {
+        level: "SUCCESS",
+        toastId: successToastId,
+      });
     }
   } catch (error) {
     // urql prefixes `CombinedError.message` with "[GraphQL] " and the server
@@ -50,7 +59,7 @@ export async function runConnectionFeedback({
     const message = t
       ? pluginErrorMessage(error, t, failureFallbackMessage)
       : userFacingGraphQlErrorMessage(error, failureFallbackMessage, t);
-    setGlobalStatus(message, { level: "ERROR" });
+    setGlobalStatus(message, { level: "ERROR", toastId: failureToastId });
     throw new ReportedConnectionFeedbackError(message);
   }
 }

@@ -1136,7 +1136,7 @@ pub(crate) fn encode_missing_cursor(row: &SubtitleMissingRow) -> String {
     use base64::Engine as _;
     let cursor = SubtitleMissingPageCursor::from(row);
     base64::engine::general_purpose::URL_SAFE_NO_PAD
-        .encode(serde_json::to_vec(&cursor).unwrap_or_default())
+        .encode(scryer_codec::json::to_vec(&cursor).unwrap_or_default())
 }
 
 /// A cursor a client sent back, refused when the server did not make it.
@@ -1145,7 +1145,7 @@ pub(crate) fn decode_missing_cursor(text: &str) -> AppResult<SubtitleMissingPage
     base64::engine::general_purpose::URL_SAFE_NO_PAD
         .decode(text.trim())
         .ok()
-        .and_then(|bytes| serde_json::from_slice(&bytes).ok())
+        .and_then(|bytes| scryer_codec::json::from_slice(&bytes).ok())
         .ok_or_else(|| {
             AppError::validation_refused(
                 crate::error_reasons::subtitles::MISSING_CURSOR_INVALID,

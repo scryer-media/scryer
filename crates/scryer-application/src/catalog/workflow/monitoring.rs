@@ -22,11 +22,11 @@ const MONITOR_APPLY_TITLE_ACTIVITY_LIMIT: usize = 200;
 fn parse_external_import_monitor_snapshot_line<T: serde::de::DeserializeOwned>(
     line: &str,
 ) -> AppResult<T> {
-    serde_json::from_str(line).map_err(|err| {
+    scryer_codec::json::from_str(line).map_err(|err| {
         AppError::validation_refused(crate::error_reasons::catalog::SNAPSHOT_JSON_COLUMN_INVALID, format!(
             "invalid snapshot JSON ({:?}, column {})",
-            err.classify(),
-            err.column()
+            err.kind(),
+            err.column().unwrap_or(0)
         ))
     })
 }

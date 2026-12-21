@@ -222,27 +222,23 @@ impl AppUseCase {
             let Some(existing) = existing_by_key.get(&desired.child_key) else {
                 continue;
             };
-            let caps_snapshot_json =
-                match serde_json::from_str::<scryer_domain::IndexerCapsSnapshot>(
-                    &provider_snapshot_json,
-                )
-                .map_err(|error| AppError::Repository(error.to_string()))
-                .and_then(|snapshot| {
-                    crate::integration::indexer_caps_cache::serialize_snapshot(
-                        &snapshot,
-                        Utc::now(),
-                    )
-                }) {
-                    Ok(snapshot_json) => snapshot_json,
-                    Err(error) => {
-                        tracing::warn!(
-                            config_id = %existing.id,
-                            error = %error,
-                            "managed child caps snapshot could not be stored"
-                        );
-                        continue;
-                    }
-                };
+            let caps_snapshot_json = match scryer_codec::json::from_str::<
+                scryer_domain::IndexerCapsSnapshot,
+            >(&provider_snapshot_json)
+            .map_err(|error| AppError::Repository(error.to_string()))
+            .and_then(|snapshot| {
+                crate::integration::indexer_caps_cache::serialize_snapshot(&snapshot, Utc::now())
+            }) {
+                Ok(snapshot_json) => snapshot_json,
+                Err(error) => {
+                    tracing::warn!(
+                        config_id = %existing.id,
+                        error = %error,
+                        "managed child caps snapshot could not be stored"
+                    );
+                    continue;
+                }
+            };
             let managed_metadata_json = merge_managed_child_metadata(
                 existing.managed_metadata_json.as_deref(),
                 desired.managed_metadata_json.as_deref(),

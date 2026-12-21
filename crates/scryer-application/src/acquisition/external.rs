@@ -9,6 +9,10 @@ mod arr_compat_bridge;
 /// Rows one page of the external pending-release read takes.
 const EXTERNAL_PENDING_PAGE_SIZE: usize = 500;
 
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the read-back check above models serde_json's own reader (its raw-value marker and recursion limit)"
+)]
 pub(super) fn pending_explanation_for(
     candidate: &IndexerSearchResult,
     decision_code: ReleaseAutoDecisionCode,
@@ -18,6 +22,8 @@ pub(super) fn pending_explanation_for(
         return Some(explanation.to_owned());
     };
     if !explanation_reads_back_as_written(explanation) {
+        // serde_json on purpose: the read-back check above models
+        // serde_json's own reader (its raw-value marker and recursion limit).
         let value = serde_json::from_str(explanation).ok();
         return Some(with_announcement(value, announcement));
     }
@@ -69,6 +75,19 @@ fn explanation_reads_back_as_written(text: &str) -> bool {
     true
 }
 
+/// The announcement a stored scoring log carries, every other key skipped.
+#[derive(Default)]
+struct AnnouncementOf<'a> {
+    /// `Value` on purpose: the announcement goes back into the release's
+    /// `extra` map as given. `null` is kept.
+    external_announcement: Option<serde_json::Value>,
+    log: std::marker::PhantomData<&'a str>,
+}
+
+scryer_codec::lenient_record!(AnnouncementOf {
+    "external_announcement" => external_announcement via scryer_codec::json::lenient::present_entry,
+});
+
 pub(super) fn restore_announcement(
     pending: &PendingRelease,
     extra: &mut HashMap<String, serde_json::Value>,
@@ -76,8 +95,13 @@ pub(super) fn restore_announcement(
     let announcement = pending
         .scoring_log_json
         .as_deref()
-        .and_then(|value| serde_json::from_str::<serde_json::Value>(value).ok())
-        .and_then(|value| value.get("external_announcement").cloned());
+        .and_then(|value| {
+            scryer_codec::json::from_str::<
+                scryer_codec::json::lenient::OptionalObject<AnnouncementOf<'_>>,
+            >(value)
+            .ok()
+        })
+        .and_then(|stored| stored.into_inner()?.external_announcement);
     let Some(announcement) = announcement else {
         return IndexerResponseAttributes::default();
     };
@@ -603,7 +627,7 @@ mod pending_explanation_tests {
         };
         let mut value: serde_json::Value = explanation
             .as_deref()
-            .and_then(|value| serde_json::from_str(value).ok())
+            .and_then(|value| scryer_codec::json::from_str(value).ok())
             .unwrap_or_else(|| serde_json::json!({}));
         value["external_announcement"] = announcement.clone();
         Some(value.to_string())
@@ -697,5 +721,38 @@ mod pending_explanation_tests {
                 }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod announcement_read_tests {
+    use super::*;
+
+    fn read(raw: &str) -> Option<serde_json::Value> {
+        scryer_codec::json::from_str::<
+            scryer_codec::json::lenient::OptionalObject<AnnouncementOf<'_>>,
+        >(raw)
+        .ok()?
+        .into_inner()?
+        .external_announcement
+    }
+
+    #[test]
+    fn a_stored_log_yields_its_announcement_as_given() {
+        assert_eq!(
+            read(r#"{"score":1.5,"external_announcement":{"flags":["internal"]},"rest":[1]}"#),
+            Some(serde_json::json!({"flags": ["internal"]}))
+        );
+        assert_eq!(
+            read(r#"{"external_announcement":null}"#),
+            Some(serde_json::Value::Null)
+        );
+        assert_eq!(
+            read(r#"{"external_announcement":1,"external_announcement":"last"}"#),
+            Some(serde_json::json!("last"))
+        );
+        assert_eq!(read(r#"{"score":1}"#), None);
+        assert_eq!(read(r#"[{"external_announcement":1}]"#), None);
+        assert_eq!(read("not json"), None);
     }
 }

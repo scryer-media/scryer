@@ -11,7 +11,20 @@ export type ReleaseQueueScope =
   | { __typename: "TitleScopePayload"; wholeTitle: boolean }
   | { __typename: "OrphanScopePayload"; orphaned: boolean };
 
+/** The quality profile a title search judged a row for. */
+export type SearchQualityProfileTag = {
+  /** The profile's key; empty for the main one. */
+  key: string;
+  isMain: boolean;
+  qualityProfileName: string | null;
+};
+
 export type Release = {
+  /**
+   * Set on the rows of a title search that judged its answer for more than
+   * one quality profile: the profile this row was judged for. Client only.
+   */
+  searchQualityProfile?: SearchQualityProfileTag;
   source: string | null;
   /** Indexer configuration that returned the release; null when the indexer is unknown. */
   indexerId?: string | null;

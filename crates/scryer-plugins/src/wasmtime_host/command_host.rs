@@ -1799,12 +1799,23 @@ mod tests {
     #[test]
     fn the_process_arm_runs_an_allowlisted_command() {
         let descriptor = notification_descriptor(Vec::new(), true);
-        let host = notification_host(&descriptor, Some(r#"{"path":"/bin/echo"}"#));
+        // The test executable is available without assuming an FHS layout or
+        // an external utility. Listing a test does not execute it recursively.
+        let executable = std::env::current_exe().expect("test executable path");
+        let command = executable.to_str().expect("UTF-8 test executable path");
+        let config = serde_json::json!({ "path": command }).to_string();
+        let host = notification_host(&descriptor, Some(&config));
+        let test_name =
+            "wasmtime_host::command_host::tests::the_process_arm_runs_an_allowlisted_command";
 
         let PluginHostResponse::ProcessExec(PluginResult::Ok(response)) =
             host.service_request(PluginHostRequest::ProcessExec(PluginProcessExecRequest {
-                command: "/bin/echo".to_string(),
-                args: vec!["scryer".to_string()],
+                command: command.to_string(),
+                args: vec![
+                    "--list".to_string(),
+                    "--exact".to_string(),
+                    test_name.to_string(),
+                ],
                 env: BTreeMap::new(),
                 cwd: None,
                 stdin: Vec::new(),
@@ -1814,7 +1825,9 @@ mod tests {
             panic!("an allowlisted command must run");
         };
         assert_eq!(response.exit_code, 0);
-        assert_eq!(response.stdout, b"scryer\n".to_vec());
+        let stdout = String::from_utf8(response.stdout).expect("UTF-8 test listing");
+        let expected = format!("{test_name}: test");
+        assert!(stdout.lines().any(|line| line == expected), "{stdout}");
         assert!(response.stderr.is_empty());
     }
 

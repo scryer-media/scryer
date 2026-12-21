@@ -37,7 +37,7 @@ const SMG_IDENTITY_SETTING_KEYS: &[&str] = &["smg.instance_id", "smg.pq_key_id"]
 /// A setting stored as a JSON string (or a bare value); `None` when unset.
 fn setting_string(raw: &str) -> Option<String> {
     let raw = raw.trim();
-    let value = match serde_json::from_str::<Value>(raw) {
+    let value = match scryer_codec::json::from_str::<Value>(raw) {
         Ok(Value::String(text)) => text,
         Ok(Value::Null) => return None,
         _ => raw.to_string(),
@@ -1008,7 +1008,7 @@ pub(super) fn download_roots(config_json: &str) -> Vec<String> {
                 .map(|mapping| mapping.local_root().to_string()),
         );
     }
-    if let Ok(Value::Object(map)) = serde_json::from_str::<Value>(config_json) {
+    if let Ok(Value::Object(map)) = scryer_codec::json::from_str::<Value>(config_json) {
         for (key, value) in map {
             if super::sanitize::classify_field(&key) != super::sanitize::FieldClass::Path {
                 continue;

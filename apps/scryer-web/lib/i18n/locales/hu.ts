@@ -574,6 +574,8 @@ const hu: LocaleDictionary = {
     "A feloldott NZB-bájtok érvénytelenek.",
   "error.reason.ACQUISITION_ROUTED_DOWNLOAD_CLIENT_NOT_FOUND":
     "Az útválasztott letöltőkliens nem található.",
+  "error.reason.ACQUISITION_INFINIDYSK_API_KEY_REQUIRED":
+    "Az InfiniDysk API-kulcsot igényel.",
   "error.reason.ACQUISITION_SABNZBD_CREDENTIALS_REQUIRED":
     "A SABnzbd-hez API-kulcs vagy felhasználónév/jelszó kell.",
   "error.reason.ACQUISITION_SCOPE_NOT_FOUND":
@@ -4696,6 +4698,10 @@ const hu: LocaleDictionary = {
     "A Scryer törölte a címet, de néhány lomtárbejegyzést nem sikerült véglegesen törölni.",
   "titleDelete.refusal.retry":
     "A katalógus takarítása sikertelen. Újrapróbálás előtt kérjen friss előnézetet.",
+  "titleDelete.refusal.recycleBinChanged":
+    "A lomtárat be- vagy kikapcsolták. Kérjen újra előnézetet, és erősítse meg.",
+  "titleDelete.refusal.recycleBinDisabled":
+    "A lomtár ki van kapcsolva, így semmi sem törlődött. Kérjen újra előnézetet.",
   "settings.downloadClientHttpDownloadDir": "Letöltési mappa",
   "settings.downloadClientHttpDownloadDirHelp":
     "Ide kerülnek a kész fájlok és a részleges fájljaik, a Scryer szemszögéből nézve. A Scryer ennek a letöltőnek a sorát egy benne lévő .scryer-http mappában tárolja.",
@@ -4710,6 +4716,8 @@ const hu: LocaleDictionary = {
   "settings.downloadClientHttpBandwidthLimitHelp":
     "Erre a gépre korlátozza a letöltést, a kliens összes letöltése között megosztva. Üres vagy 0 esetén korlátlan.",
   "settings.downloadClientTorboxApiKey": "API-token",
+  "settings.downloadClientInfinidyskApiKeyHelp":
+    "Másolja ki a gazdagépet, a portot és az API-kulcsot az InfiniDysk Beállítások → Letöltőkliens részéből. A Scryernek ugyanazokon az útvonalakon, vagy útvonal-leképezésen keresztül kell látnia az InfiniDysk befejezett letöltéseinek mappáját és a csatolását. Ha egy feladatot eltávolít az InfiniDyskből, annak fájljai sosem törlődnek a csatolásról.",
   "settings.downloadClientTorboxApiKeyHelp": "A TorBox-fiók API-tokenje.",
   "settings.downloadClientTorboxCachedOnly": "Csak gyorsítótárazott",
   "settings.downloadClientTorboxCachedOnlyHelp":
@@ -6593,6 +6601,9 @@ const hu: LocaleDictionary = {
   "settings.personalizedDiscoveryLabel": "Személyre szabott felfedezés",
   "settings.personalizedDiscoveryHelp":
     "A könyvtára összefoglalóját elküldi a metaadat-átjárónak, hogy a Felfedezés a meglévő tartalmai alapján ajánlhasson címeket. Kapcsolja ki, ha a Felfedezés csak nyilvános hírfolyamokat használjon.",
+  "settings.hiddenSubsystemsLabel": "Funkciók",
+  "settings.hiddenSubsystemsHelp":
+    "Kapcsolj ki egy funkciót, amelyet itt senki sem használ, és mindenkinél eltűnik a menükből és a keresésből. Ez csak a megjelenítést változtatja meg: ami már be van állítva, tovább működik, és semmi sem törlődik.",
   "settings.disabledFacetsLabel": "Médiatípusok",
   "settings.disabledFacetsHelp":
     "Médiatípus kikapcsolása mindenki számára. Eltűnik a navigációból, a felfedezésből, a keresésből és a választókból, keresései, átvizsgálásai és frissítései leállnak. A már meglévő címek elérhetők maradnak.",
@@ -8870,6 +8881,7 @@ const hu: LocaleDictionary = {
   "settings.overlays.badgeKindHdr": "HDR",
   "settings.overlays.badgeKindAudio": "Hang",
   "settings.overlays.badgeKindEdition": "Változat",
+  "settings.overlays.badgeKindGenre": "Műfaj",
   "settings.overlays.badgeKindStatus": "Sorozat állapota",
   "settings.overlays.badgeKindRatings": "Értékelések",
   "settings.overlays.ratingSources": "Források",
@@ -8942,6 +8954,8 @@ const hu: LocaleDictionary = {
   "settings.overlays.conditionNever": "Soha",
   "settings.overlays.editionValuesHelp":
     "Változatnevek vesszővel elválasztva, például Director's Cut, Extended. Ha a Megjelenítés, ha mezőt üresen hagyja, minden változatnál megjelenik. Az elrejtés az erősebb.",
+  "settings.overlays.genreValuesHelp":
+    "Műfajnevek úgy, ahogy a Scryer megjeleníti őket, vesszővel elválasztva, például Science Fiction, Comedy. Ha a Megjelenítés, ha mezőt üresen hagyja, minden műfajnál megjelenik. Az elrejtés az erősebb.",
   "settings.overlays.positionX": "X",
   "settings.overlays.positionY": "Y",
   "settings.overlays.width": "Szélesség",
@@ -9541,6 +9555,9 @@ const hu: LocaleDictionary = {
     "Néhány tartomány vagy figyelmeztetés kimaradt, mert a jelentés elérte a korlátját.",
   "mediaFile.subtitleCount": "{{count}} felirat",
   "mediaFile.delete": "Fájl törlése",
+  "mediaFile.deletePermanently": "Végleges törlés",
+  "mediaFile.deleteRecycleHint":
+    "A törlés a lomtárba helyezi a fájlt, ahonnan visszaállítható. A hozzá tartozó .nfo- és feliratfájlok a helyükön maradnak.",
   "mediaFile.markBad": "Hibásnak jelölés",
   "mediaFile.markBadFile": "Hibásnak jelölés: {{file}}",
   "mediaFile.numberedVersion": "{{number}}. fájlváltozat",
@@ -15512,8 +15529,6 @@ const hu: LocaleDictionary = {
     "Ez a keresett elem egy másik címhez tartozik. Töltse be újra az oldalt, és próbálja újra.",
   "error.reason.SETTINGS_CANNOT_REMOVE_QUALITY_PROFILE_ADDED_PROFILE_REFERENCES":
     "Ez a minőségi profil nem távolítható el, mert egy könyvtár a fő minőségi profilja mellé hozzáadja, vagy egy cím fájlokat tart alatta.",
-  "error.reason.INTERFACE_RELEASE_SEARCH_QUALITY_PROFILE_UNSUPPORTED":
-    "Ez a keresés nem tud minőségi profilt választani. Használja helyette az interaktív keresést.",
   "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_AFTER_DOT":
     "Az átnevezési sablon a {quality_profile} tokent, vagy az azt tartalmazó opcionális csoportot, közvetlenül egy pont után helyezi el. Tegyen elé inkább szóközt vagy kötőjelet.",
   "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_REQUIRED":
@@ -15609,16 +15624,23 @@ const hu: LocaleDictionary = {
     "Ennek a címnek nincs {{name}} minőségi profilja, vagy ki van kapcsolva ennél a címnél.",
   "qualityProfiles.refusal.moveNotOnTitleNamed":
     "Ennek a címnek nincs {{name}} minőségi profilja, vagy ki van kapcsolva ennél a címnél.",
-  "qualityProfiles.search.label": "Keresett minőségi profil",
-  "qualityProfiles.title.heading": "Minőségi profilok",
   "qualityProfiles.title.help":
     "Válassza ki, mely hozzáadott minőségi profilokhoz tartson fájlt ez a cím. A fő minőségi profil mindig érvényes.",
   "qualityProfiles.title.keepFiles": "Fájlok megtartása ehhez: {{name}}",
-  "qualityProfiles.title.offConfirm": "Fájlok megtartásának leállítása",
+  "qualityProfiles.newTitle.mainAlwaysOn": "Mindig bekapcsolva",
+  "qualityProfiles.newTitle.help":
+    "A cím a fő minőségi profiljával és minden olyan profillal kerül be, amelyet a könyvtára hozzáad, és mindegyikhez megtart egy fájlt. Kapcsolja ki azokat, amelyekhez nem kell fájlt megtartania.",
+  "qualityProfiles.newTitle.heading":
+    "Minőségi profilok, amelyekhez ez a cím fájlokat tart meg",
+  "qualityProfiles.title.fromLibrary": "A könyvtárból",
+  "qualityProfiles.searchResults.filterLabel": "Találatok ehhez:",
+  "qualityProfiles.mainBadge": "Fő",
+  "qualityProfiles.autoSearch.forProfile": "Keresés ehhez: {{name}}",
+  "qualityProfiles.autoSearch.menuLabel": "Melyik minőségi profilhoz keressen",
+  "qualityProfiles.title.offConfirm": "Kikapcsolás",
   "qualityProfiles.title.offDescription":
-    "Ez a cím abbahagyja a keresést ehhez: {{name}}. A cím ehhez tartozó keresett elemei és függő kiadásai megszakadnak, a hozzá még folyamatban lévő letöltés pedig kézi importálásra vár. A hozzá már megtartott fájlok a lemezen maradnak; semmi sem törlődik.",
-  "qualityProfiles.title.offTitle":
-    "Leállítja a fájlok megtartását ehhez: {{name}}?",
+    "Ez a cím abbahagyja a keresést ehhez: {{name}}. A cím ehhez tartozó keresett elemei és függő kiadásai megszakadnak, a hozzá még folyamatban lévő letöltés pedig kézi importálásra vár. Bármikor újra bekapcsolhatja.",
+  "qualityProfiles.title.offTitle": "Kikapcsolja ehhez a címhez ezt: {{name}}?",
   "qualityProfiles.title.ownChoice": "Beállítás ennél a címnél",
   "qualityProfiles.title.saveFailed":
     "Nem sikerült menteni a minőségiprofil-választást.",

@@ -154,6 +154,10 @@ pub struct TitleOptionsPatch {
     /// The title's own preferred audio languages, in order. `Some(None)` and
     /// an empty list both inherit. Kept in settings, not on the title row.
     pub preferred_audio_languages: Option<Option<Vec<String>>>,
+    /// The library's added quality profiles a title this add creates starts
+    /// with switched off, checked against the library before the add. A title
+    /// the add reuses keeps its own choices.
+    pub switched_off_profiles: Option<Vec<scryer_domain::ProfileSlot>>,
 }
 
 impl TitleOptionsPatch {
@@ -4746,6 +4750,8 @@ pub trait TitleImageRepository: Send + Sync {
     }
 }
 
+/// A kind of image the proxy serves. Its code is stored with each source and
+/// is part of the source's token.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ImageProxyKind {
     Poster,
@@ -4755,6 +4761,9 @@ pub enum ImageProxyKind {
 }
 
 impl ImageProxyKind {
+    pub const ALL: [Self; 4] = [Self::Poster, Self::Fanart, Self::EpisodeStill, Self::Person];
+
+    /// The kind's stored code.
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Poster => "poster",
@@ -4763,15 +4772,104 @@ impl ImageProxyKind {
             Self::Person => "person",
         }
     }
+
+    /// The kind a stored code names; `None` for a code this version does not
+    /// know.
+    pub fn from_code(code: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|kind| kind.as_str() == code)
+    }
+
+    /// The shape of the placeholder shown when the image is missing.
+    pub fn fallback_class(self) -> ImageProxyFallbackClass {
+        match self {
+            Self::Poster | Self::Person => ImageProxyFallbackClass::Portrait,
+            Self::Fanart | Self::EpisodeStill => ImageProxyFallbackClass::Landscape,
+        }
+    }
+}
+
+/// The shape of a missing image's placeholder, which follows from its kind.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ImageProxyFallbackClass {
+    Portrait,
+    Landscape,
+}
+
+impl ImageProxyFallbackClass {
+    /// The class's stored code.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Portrait => "portrait",
+            Self::Landscape => "landscape",
+        }
+    }
+}
+
+/// What an image source belongs to. Its code is stored with each source and
+/// is part of the source's token, so a code never changes.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
+pub enum ImageProxyOwnerType {
+    /// A title in the library.
+    Title,
+    /// An episode in the library.
+    Episode,
+    /// A movie entity, for its credits.
+    Movie,
+    /// A discovery item not yet in the library.
+    Discovery,
+    /// A media request.
+    MediaRequest,
+    /// A metadata search result.
+    MetadataSearch,
+    /// A movie looked up in metadata.
+    MetadataMovie,
+    /// A series looked up in metadata.
+    MetadataSeries,
+    /// An episode of a series looked up in metadata.
+    MetadataEpisode,
+}
+
+impl ImageProxyOwnerType {
+    pub const ALL: [Self; 9] = [
+        Self::Title,
+        Self::Episode,
+        Self::Movie,
+        Self::Discovery,
+        Self::MediaRequest,
+        Self::MetadataSearch,
+        Self::MetadataMovie,
+        Self::MetadataSeries,
+        Self::MetadataEpisode,
+    ];
+
+    /// The owner type's stored code.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Title => "title",
+            Self::Episode => "episode",
+            Self::Movie => "movie",
+            Self::Discovery => "discovery",
+            Self::MediaRequest => "media_request",
+            Self::MetadataSearch => "metadata_search",
+            Self::MetadataMovie => "metadata_movie",
+            Self::MetadataSeries => "metadata_series",
+            Self::MetadataEpisode => "metadata_episode",
+        }
+    }
+
+    /// The owner type a stored code names; `None` for a code this version
+    /// does not know.
+    pub fn from_code(code: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|owner| owner.as_str() == code)
+    }
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ImageProxyRegistration {
     pub upstream_url: Option<String>,
-    pub owner_type: Option<String>,
+    pub owner_type: Option<ImageProxyOwnerType>,
     pub owner_id: Option<String>,
     pub image_kind: ImageProxyKind,
-    pub fallback_class: String,
     pub default_variant: String,
 }
 
@@ -4779,10 +4877,9 @@ pub struct ImageProxyRegistration {
 pub struct ImageProxySourceRecord {
     pub token: String,
     pub upstream_url: Option<String>,
-    pub owner_type: Option<String>,
+    pub owner_type: Option<ImageProxyOwnerType>,
     pub owner_id: Option<String>,
-    pub image_kind: String,
-    pub fallback_class: String,
+    pub image_kind: ImageProxyKind,
     pub last_seen_at: chrono::DateTime<chrono::Utc>,
 }
 
@@ -4790,7 +4887,7 @@ pub struct ImageProxySourceRecord {
 pub struct ImageProxyCacheEntryRecord {
     pub token: String,
     pub variant: String,
-    pub content_type: String,
+    pub content_type: crate::ImageFormat,
     pub byte_size: i64,
     pub upstream_etag: Option<String>,
     pub upstream_last_modified: Option<String>,
@@ -10339,7 +10436,7 @@ impl UnsettledLibraryFile {
             .map(|entries| {
                 entries
                     .iter()
-                    .filter_map(|entry| serde_json::from_value(entry.clone()).ok())
+                    .filter_map(|entry| <Self as serde::Deserialize>::deserialize(entry).ok())
                     .collect()
             })
             .unwrap_or_default()
@@ -16597,6 +16694,9 @@ pub trait DownloadClient: Send + Sync {
         self.list_history().await
     }
 
+    /// One page of the history, newest first. A client whose service can page
+    /// its history overrides this; the default reads the whole history and
+    /// keeps only the page, without holding the rest.
     async fn list_history_page(
         &self,
         offset: usize,
@@ -16606,8 +16706,10 @@ pub trait DownloadClient: Send + Sync {
             return Ok(Vec::new());
         }
 
-        let items = self.list_history().await?;
-        Ok(items.into_iter().skip(offset).take(limit).collect())
+        let mut items = self.list_history().await?;
+        let start = offset.min(items.len());
+        let end = start.saturating_add(limit).min(items.len());
+        Ok(items.drain(start..end).collect())
     }
 
     async fn list_history_page_with_feedback_scope(

@@ -118,7 +118,7 @@ pub fn checked_builder_model(
             "the builder document must carry a positive integer version".into(),
         ));
     }
-    let text = serde_json::to_string(value).map_err(|error| {
+    let text = scryer_codec::json::to_string(value).map_err(|error| {
         AppError::validation_refused(
             crate::error_reasons::rules::BUILDER_MODEL_INVALID,
             format!("the builder document could not be stored: {error}"),
@@ -149,7 +149,7 @@ pub fn resolved_builder_model(
 /// Parse stored text back into the document the client reads. A stored value
 /// that no longer parses reads as no document, so the rule opens as Rego.
 pub fn stored_builder_model(text: Option<&str>) -> Option<serde_json::Value> {
-    text.and_then(|text| serde_json::from_str(text).ok())
+    text.and_then(|text| scryer_codec::json::from_str(text).ok())
 }
 
 #[cfg(test)]
@@ -180,7 +180,7 @@ mod tests {
         )
         .expect("valid document");
         assert_eq!(
-            serde_json::from_str::<serde_json::Value>(&text).unwrap(),
+            scryer_codec::json::from_str::<serde_json::Value>(&text).unwrap(),
             json!({ "family": "lifecycle", "join": "ALL", "version": 2 })
         );
     }

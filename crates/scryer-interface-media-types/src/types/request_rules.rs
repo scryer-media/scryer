@@ -332,6 +332,7 @@ pub struct RequestRuleSetDetail {
     pub revision: RequestRuleRevision,
     /// The visual builder's stored document, or null when the rule was not
     /// written with the builder. Read only by the single rule set query.
+    // async-graphql's JSON scalar is built on serde_json::Value.
     pub builder_model: Option<Json<serde_json::Value>>,
 }
 
@@ -465,6 +466,7 @@ pub struct RequestRulePreviewPayload {
     /// everything the rule emitted.
     pub undefined_tags: Vec<String>,
     /// The exact document the rule saw.
+    // async-graphql's JSON scalar is built on serde_json::Value.
     pub input_document: Json<serde_json::Value>,
     /// What a report rule said about the sample report; null for a request
     /// rule.
@@ -609,6 +611,7 @@ pub struct CreateRequestRuleSetInput {
     pub library_ids: Option<Vec<String>>,
     /// The visual builder's document, stored as given: a JSON object of at
     /// most 64 KiB. Omitted or null stores none.
+    // async-graphql's JSON scalar is built on serde_json::Value.
     pub builder_model: Option<Json<serde_json::Value>>,
 }
 
@@ -621,6 +624,7 @@ pub struct UpdateRequestRuleSourceInput {
     pub rego_source: String,
     /// The visual builder's document: a JSON object of at most 64 KiB.
     /// Omitted keeps the stored one; null clears it.
+    // async-graphql's JSON scalar is built on serde_json::Value.
     pub builder_model: async_graphql::MaybeUndefined<Json<serde_json::Value>>,
 }
 

@@ -84,5 +84,6 @@ pub struct DomainEventEnvelopePayload {
     /// ID of the stream target, or null for the global stream.
     pub stream_id: Option<ID>,
     /// Event-specific JSON payload.
+    // async-graphql's JSON scalar is built on serde_json::Value.
     pub payload_json: Json<serde_json::Value>,
 }

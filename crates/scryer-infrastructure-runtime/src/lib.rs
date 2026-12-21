@@ -1,3 +1,6 @@
+// disk-guard: test code may call the filesystem directly; the codec guard
+// exempts test code too.
+#![cfg_attr(test, allow(clippy::disallowed_methods))]
 pub mod assembly;
 pub mod backup_import_normalization;
 pub mod postgres_backup;
@@ -123,6 +126,7 @@ pub(crate) use scryer_infrastructure_identity::{
 #[cfg(feature = "image-processing")]
 pub(crate) use scryer_infrastructure_library::media::images::processor::HttpTitleImageProcessor;
 pub(crate) use scryer_infrastructure_library::media::{
+    arr_compat_store::ArrCompatStore,
     images::title_image_store::TitleImageStore,
     libraries::{
         location_operation_store::LocationOperationStore,

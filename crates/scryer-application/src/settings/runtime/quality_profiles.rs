@@ -100,13 +100,13 @@ fn ensure_unique_quality_profile_ids(profiles: &[crate::QualityProfile]) -> AppR
 }
 
 fn profile_id_from_setting_json(raw: &str) -> Option<String> {
-    let value = serde_json::from_str::<String>(raw).unwrap_or_else(|_| raw.trim().to_string());
+    let value = scryer_codec::json::from_str::<String>(raw).unwrap_or_else(|_| raw.trim().to_string());
     normalize_optional_string(Some(value))
         .filter(|profile_id| profile_id != QUALITY_PROFILE_INHERIT_VALUE)
 }
 
 fn request_profile_ids_from_setting_json(raw: &str) -> Vec<String> {
-    serde_json::from_str::<Vec<String>>(raw)
+    scryer_codec::json::from_str::<Vec<String>>(raw)
         .unwrap_or_default()
         .into_iter()
         .filter_map(|profile_id| normalize_optional_string(Some(profile_id)))
@@ -346,7 +346,7 @@ impl AppUseCase {
             .await?
             .into_iter()
             .filter_map(|(library_id, raw_value)| {
-                serde_json::from_str::<String>(&raw_value)
+                scryer_codec::json::from_str::<String>(&raw_value)
                     .ok()
                     .and_then(|profile_id| name_for_id(&profile_id))
                     .map(|name| (library_id, name))

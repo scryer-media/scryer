@@ -41,10 +41,10 @@ fn parse_bootstrap_bool_token(raw: &str) -> Option<bool> {
 }
 
 fn parse_bootstrap_bool(value_json: &str) -> Option<bool> {
-    serde_json::from_str::<bool>(value_json)
+    scryer_codec::json::from_str::<bool>(value_json)
         .ok()
         .or_else(|| {
-            serde_json::from_str::<String>(value_json)
+            scryer_codec::json::from_str::<String>(value_json)
                 .ok()
                 .as_deref()
                 .and_then(parse_bootstrap_bool_token)
@@ -79,15 +79,17 @@ async fn read_bootstrap_system_string(
     else {
         return Ok(default.to_string());
     };
-    Ok(serde_json::from_str::<String>(&record.effective_value_json)
-        .unwrap_or_else(|_| record.effective_value_json.trim().to_string()))
+    Ok(
+        scryer_codec::json::from_str::<String>(&record.effective_value_json)
+            .unwrap_or_else(|_| record.effective_value_json.trim().to_string()),
+    )
 }
 
 async fn set_enhanced_subsync_016_migration_state(
     settings_store: Arc<SettingsStore>,
     state: &str,
 ) -> Result<(), String> {
-    let value_json = serde_json::to_string(state).map_err(|error| error.to_string())?;
+    let value_json = scryer_codec::json::to_string(state).map_err(|error| error.to_string())?;
     settings_store
         .upsert_setting_value(
             SETTINGS_SCOPE_SYSTEM,

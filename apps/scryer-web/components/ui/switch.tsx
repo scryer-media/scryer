@@ -4,15 +4,22 @@ import { Switch as SwitchPrimitive } from "radix-ui";
 import { cn } from "@/lib/utils";
 
 type SwitchProps = React.ComponentProps<typeof SwitchPrimitive.Root> & {
-  size?: "default" | "lg";
+  size?: "default" | "lg" | "xl";
 };
 
 function Switch({ className, size = "default", ...props }: SwitchProps) {
-  const track = size === "lg" ? "h-8 w-14 p-1" : "h-6 w-11 p-0.5";
+  const track =
+    size === "xl"
+      ? "h-10 w-[4.5rem] p-1"
+      : size === "lg"
+        ? "h-8 w-14 p-1"
+        : "h-6 w-11 p-0.5";
   const thumb =
-    size === "lg"
-      ? "size-6 data-[state=checked]:translate-x-6"
-      : "size-5 data-[state=checked]:translate-x-5";
+    size === "xl"
+      ? "size-8 data-[state=checked]:translate-x-8"
+      : size === "lg"
+        ? "size-6 data-[state=checked]:translate-x-6"
+        : "size-5 data-[state=checked]:translate-x-5";
 
   return (
     <SwitchPrimitive.Root

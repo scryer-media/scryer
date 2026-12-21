@@ -17,7 +17,10 @@ use crate::mappers::{
 use crate::types::*;
 
 fn should_seed_download_client_routing(client_type: &str) -> bool {
-    matches!(client_type, "nzbget" | "sabnzbd" | "weaver" | "torbox")
+    matches!(
+        client_type,
+        "nzbget" | "sabnzbd" | "weaver" | "torbox" | "infinidysk"
+    )
 }
 
 fn optional_long_input(value: MaybeUndefined<Long>) -> Option<Option<i64>> {
@@ -158,18 +161,19 @@ fn merge_omitted_provider_secrets(
     config_fields: &[scryer_domain::ConfigFieldDef],
 ) -> scryer_application::AppResult<String> {
     let mut incoming =
-        serde_json::from_str::<serde_json::Value>(&incoming_json).map_err(|error| {
+        scryer_codec::json::from_str::<serde_json::Value>(&incoming_json).map_err(|error| {
             scryer_application::AppError::validation_refused(
                 scryer_interface_core::refusal::INTERFACE_CONFIG_JSON_INVALID,
                 error.to_string(),
             )
         })?;
-    let existing = serde_json::from_str::<serde_json::Value>(existing_json).map_err(|error| {
-        scryer_application::AppError::validation_refused(
-            scryer_interface_core::refusal::INTERFACE_CONFIG_JSON_INVALID,
-            error.to_string(),
-        )
-    })?;
+    let existing =
+        scryer_codec::json::from_str::<serde_json::Value>(existing_json).map_err(|error| {
+            scryer_application::AppError::validation_refused(
+                scryer_interface_core::refusal::INTERFACE_CONFIG_JSON_INVALID,
+                error.to_string(),
+            )
+        })?;
     let Some(incoming_object) = incoming.as_object_mut() else {
         return Ok(incoming_json);
     };
@@ -190,7 +194,7 @@ fn merge_omitted_provider_secrets(
         }
     }
 
-    serde_json::to_string(&incoming).map_err(|error| {
+    scryer_codec::json::to_string(&incoming).map_err(|error| {
         scryer_application::AppError::validation_refused(
             scryer_interface_core::refusal::INTERFACE_CONFIG_JSON_INVALID,
             error.to_string(),

@@ -16,8 +16,6 @@ query MetadataBulk(
     series {
       ...SeriesFields
     }
-    missing_movie_tvdb_ids
-    missing_series_tvdb_ids
   }
 }
 
@@ -28,7 +26,6 @@ fragment MovieFields on TvdbMovie {
     source
     kind
     id
-    key
   }
   name
   slug

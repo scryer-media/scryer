@@ -8,6 +8,7 @@ import {
   ReleaseSearchSummary,
 } from "@/components/common/release-search-status";
 import { TitleSearchDownloadClientNotice } from "@/components/common/title-search-download-client-notice";
+import { distinctReleaseCount } from "@/lib/graphql/release-search-profiles";
 import { useTranslate } from "@/lib/context/translate-context";
 import type { InteractiveSearchIndexerProgress } from "@/lib/graphql/release-search";
 import type { Release } from "@/lib/types";
@@ -139,6 +140,7 @@ export const EpisodePanelContent = React.memo(function EpisodePanelContent({
       </TabsContent>
       <TabsContent value="blocklist">
         <EpisodeBlocklistPanel
+          episodeId={episode.id}
           entries={filteredBlocklistEntries}
           canClear={canClearBlocklistEntries}
           clearingEntryId={clearingReleaseBlocklistEntryId}
@@ -189,15 +191,10 @@ export function EpisodeSearchResults({
       deriveInteractiveSearchPresentation({
         hasSnapshot: hasSearchResults,
         loading: episodeLoading,
-        resultCount: episodeResults.length,
+        resultCount: distinctReleaseCount(episodeResults),
         indexers: episodeIndexerProgress,
       }),
-    [
-      episodeIndexerProgress,
-      episodeLoading,
-      episodeResults.length,
-      hasSearchResults,
-    ],
+    [episodeIndexerProgress, episodeLoading, episodeResults, hasSearchResults],
   );
   return (
     <>

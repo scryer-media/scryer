@@ -176,8 +176,7 @@ pub struct ManagedFfmpegStatus {
     /// Whether Scryer's own ffmpeg takes transcode jobs. Installing it never
     /// turns this on.
     pub enabled: bool,
-    /// `false` on a small host: Scryer's own ffmpeg cannot be turned on
-    /// there.
+    /// Always `true`: every host may turn Scryer's own ffmpeg on.
     pub available: bool,
 }
 
@@ -436,11 +435,7 @@ impl AppUseCase {
             last_checked_at,
             last_failure,
             enabled: self.local_ffmpeg_enabled().await?,
-            available: self
-                .transcode_queue()
-                .local
-                .host_tier()
-                .transcodes_locally(),
+            available: true,
         })
     }
 
@@ -473,7 +468,6 @@ impl AppUseCase {
         self.require_transcode_executor_admin(actor, &ExecutorRef::LocalFfmpeg)
             .await?;
         self.ensure_transcoding_allowed()?;
-        super::available_on(self.transcode_queue().local.host_tier())?;
         let target = Self::this_platform()?;
         // Decided while holding the flight: no other install can change the
         // record before this one runs.
@@ -589,7 +583,7 @@ impl AppUseCase {
         if enabled {
             self.ensure_transcoding_allowed()?;
         }
-        let value = serde_json::to_string(&enabled)
+        let value = scryer_codec::json::to_string(&enabled)
             .map_err(|error| AppError::Repository(error.to_string()))?;
         self.services
             .config
@@ -796,7 +790,7 @@ impl AppUseCase {
             version: version.to_string(),
             target: target.to_string(),
         };
-        let value = serde_json::to_string(&record)
+        let value = scryer_codec::json::to_string(&record)
             .map_err(|error| AppError::Repository(error.to_string()))?;
         self.services
             .config

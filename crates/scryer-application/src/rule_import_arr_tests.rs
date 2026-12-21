@@ -51,7 +51,11 @@ fn fetched(formats: Vec<Value>, profiles: Vec<ArrQualityProfileFormatScores>) ->
     FetchedArrRules {
         app_name: "Radarr".into(),
         version: "6.0.4.10291".into(),
-        custom_formats: formats,
+        custom_formats: crate::arr_custom_format::ArrCustomFormat::list_from_body(
+            &Value::Array(formats).to_string(),
+        )
+        .expect("valid JSON")
+        .expect("a list"),
         quality_profiles: profiles,
     }
 }

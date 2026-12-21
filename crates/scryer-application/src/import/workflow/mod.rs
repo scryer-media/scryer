@@ -819,7 +819,8 @@ pub(crate) async fn completed_import_download_dir(
     record: &ImportRecord,
 ) -> Option<PathBuf> {
     let payload =
-        serde_json::from_str::<StoredCompletedImportRequestPayload>(&record.payload_json).ok()?;
+        scryer_codec::json::from_str::<StoredCompletedImportRequestPayload>(&record.payload_json)
+            .ok()?;
     let mut completed = match payload {
         StoredCompletedImportRequestPayload::Current(payload) => payload.completed,
         StoredCompletedImportRequestPayload::Legacy(completed) => completed,

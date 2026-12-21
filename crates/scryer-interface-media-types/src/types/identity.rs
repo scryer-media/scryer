@@ -196,6 +196,7 @@ pub struct WebauthnCompleteInput {
     /// ID of the WebAuthn challenge to complete.
     pub challenge_id: ID,
     /// Browser assertion JSON; credential material is consumed for verification and not echoed.
+    // async-graphql's JSON scalar is built on serde_json::Value.
     pub response_json: Json<serde_json::Value>,
     /// Whether the returned session should persist; absent or null uses the request policy.
     pub persist_session: Option<bool>,
@@ -218,6 +219,7 @@ pub struct LoginVerificationPasskeyCompleteInput {
     /// ID returned by `loginVerificationPasskeyStart`.
     pub webauthn_challenge_id: ID,
     /// Browser assertion JSON; credential material is consumed for verification and not echoed.
+    // async-graphql's JSON scalar is built on serde_json::Value.
     pub response_json: Json<serde_json::Value>,
 }
 
@@ -227,6 +229,7 @@ pub struct WebauthnRegisterCompleteInput {
     /// ID of the WebAuthn registration challenge.
     pub challenge_id: ID,
     /// Browser registration JSON; credential material is consumed for verification and not echoed.
+    // async-graphql's JSON scalar is built on serde_json::Value.
     pub response_json: Json<serde_json::Value>,
     /// Optional display name for the new passkey; absent or null leaves it unset.
     pub friendly_name: Option<String>,
@@ -343,6 +346,7 @@ pub struct WebauthnChallengePayload {
     /// ID of the short-lived WebAuthn challenge.
     pub challenge_id: ID,
     /// Browser options JSON; it contains challenge data and should not be persisted as a credential.
+    // async-graphql's JSON scalar is built on serde_json::Value.
     pub options_json: Json<serde_json::Value>,
     /// UTC time when the challenge expires.
     pub expires_at: DateTime<Utc>,

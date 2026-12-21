@@ -209,3 +209,29 @@ test("only in-app paths are followed", () => {
   assert.equal(appPath("javascript:alert(1)"), undefined);
   assert.equal(appPath(undefined), undefined);
 });
+
+test("a change of signed-in account drops the previous account's entries", () => {
+  const center = createNotificationCenter(() => 1);
+  const { calls, remote } = recordingRemote();
+  center.attachRemote(remote);
+  center.adoptAccount("user-a");
+  center.recordDismissed({ key: "1", tone: "success", title: "Synthetic" });
+  center.putBackground({ key: "task", render: () => null });
+
+  center.adoptAccount("user-a");
+  assert.equal(center.getSnapshot().dismissed.length, 1, "same account keeps");
+
+  center.adoptAccount(null);
+  assert.deepEqual(center.getSnapshot(), { dismissed: [], background: [] });
+  assert.ok(
+    !calls.some(([kind]) => kind === "clear"),
+    "the server's history is not cleared",
+  );
+});
+
+test("the first account a page sees keeps what was recorded before it", () => {
+  const center = createNotificationCenter(() => 1);
+  center.recordDismissed({ key: "1", tone: "success", title: "Synthetic" });
+  center.adoptAccount("user-a");
+  assert.equal(center.getSnapshot().dismissed.length, 1);
+});

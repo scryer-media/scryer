@@ -388,7 +388,7 @@ fn script_args(script: &PostProcessingScript) -> AppResult<Vec<SqlArg>> {
             script
                 .schedule
                 .as_ref()
-                .map(serde_json::to_string)
+                .map(scryer_codec::json::to_string)
                 .transpose()
                 .map_err(repo_err)?,
         ),
@@ -518,7 +518,7 @@ fn row_to_run(row: &SqlRow) -> AppResult<PostProcessingScriptRun> {
 
 fn applied_facets(row: &SqlRow) -> AppResult<Vec<String>> {
     let raw = json_text_or(row, "applied_facets", "[]")?;
-    Ok(serde_json::from_str(&raw).unwrap_or_default())
+    Ok(scryer_codec::json::from_str(&raw).unwrap_or_default())
 }
 
 /// An undecodable schedule reads as no schedule, so the script stays visible
@@ -530,7 +530,7 @@ fn schedule(row: &SqlRow) -> AppResult<Option<ScriptSchedule>> {
     else {
         return Ok(None);
     };
-    match serde_json::from_str(&raw) {
+    match scryer_codec::json::from_str(&raw) {
         Ok(schedule) => Ok(Some(schedule)),
         Err(error) => {
             tracing::warn!(

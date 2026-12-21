@@ -588,6 +588,7 @@ pub struct RegisterPublicKeyCredential {
     pub response: AuthenticatorAttestationResponseRaw,
     #[serde(rename = "type")]
     pub type_: String,
+    // Client extension results are an open map defined per extension.
     #[serde(default, alias = "clientExtensionResults", alias = "extensions")]
     pub extensions: serde_json::Value,
 }
@@ -608,6 +609,7 @@ pub struct PublicKeyCredential {
     #[serde(rename = "rawId")]
     pub raw_id: Base64UrlSafeData,
     pub response: AuthenticatorAssertionResponseRaw,
+    // Client extension results are an open map defined per extension.
     #[serde(default, alias = "clientExtensionResults")]
     pub extensions: serde_json::Value,
     #[serde(rename = "type")]
@@ -763,8 +765,11 @@ impl<'de> Deserialize<'de> for Passkey {
     where
         D: Deserializer<'de>,
     {
+        // A stored passkey is either the current wire record or a legacy one
+        // whose fields are read leniently one by one, so the record is held
+        // as a value while the current shape is tried against it in place.
         let value = serde_json::Value::deserialize(deserializer)?;
-        if let Ok(wire) = serde_json::from_value::<PasskeyWire>(value.clone()) {
+        if let Ok(wire) = PasskeyWire::deserialize(&value) {
             return Ok(Self {
                 version: wire.version,
                 cred_id: wire.cred_id.into(),
@@ -897,14 +902,24 @@ struct ClientData {
     cross_origin: Option<bool>,
 }
 
+/// Bounds on the browser's `clientDataJSON`.
+const CLIENT_DATA_JSON_LIMITS: scryer_codec::json::Limits = scryer_codec::json::Limits {
+    max_bytes: 64 * 1024,
+    max_depth: 8,
+    ..scryer_codec::json::Limits::DEFAULT
+};
+
 fn validate_client_data_json(
     client_data_json: &[u8],
     expected_type: &str,
     expected_challenge: &[u8],
     expected_origin: &str,
 ) -> WebauthnResult<()> {
+    // Sent by the browser: bounded well above any real client data, which is
+    // a small flat object.
     let client_data: ClientData =
-        serde_json::from_slice(client_data_json).map_err(|_| WebauthnError::InvalidClientData)?;
+        scryer_codec::json::from_slice_bounded(client_data_json, CLIENT_DATA_JSON_LIMITS)
+            .map_err(|_| WebauthnError::InvalidClientData)?;
     if client_data.ty != expected_type {
         return Err(WebauthnError::InvalidClientData);
     }
@@ -1197,7 +1212,7 @@ fn decode_json_base64_url_field(value: &serde_json::Value, field: &str) -> Resul
     let raw = value
         .get(field)
         .ok_or_else(|| format!("missing legacy field {field}"))?;
-    serde_json::from_value::<Base64UrlSafeData>(raw.clone())
+    Base64UrlSafeData::deserialize(raw)
         .map(Vec::from)
         .map_err(|error| format!("invalid legacy byte field {field}: {error}"))
 }

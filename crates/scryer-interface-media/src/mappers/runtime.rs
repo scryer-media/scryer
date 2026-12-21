@@ -64,7 +64,7 @@ pub fn from_smg_version_compatibility_notice(
     notice: SmgVersionCompatibilityNotice,
 ) -> SmgVersionCompatibilityNoticePayload {
     SmgVersionCompatibilityNoticePayload {
-        status: notice.status,
+        status: notice.status.into_wire(),
         minimum_version: notice.minimum_version,
         your_version: notice.your_version,
         message: notice.message,
@@ -579,7 +579,7 @@ pub fn from_pp_script_run(
 }
 
 fn history_scoring(json: Option<&str>) -> Option<HistoryScoringPayload> {
-    let value: serde_json::Value = serde_json::from_str(json?).ok()?;
+    let value: serde_json::Value = scryer_codec::json::from_str(json?).ok()?;
     let data = value.get("data").unwrap_or(&value);
     let snapshot = data
         .get("release_facts")
@@ -639,7 +639,8 @@ fn history_scoring(json: Option<&str>) -> Option<HistoryScoringPayload> {
 /// The quality profile key a history event recorded. Events of the main
 /// quality profile, and events recorded before keys were, carry none.
 fn history_profile_slot(json: Option<&str>) -> scryer_domain::ProfileSlot {
-    let Some(value) = json.and_then(|json| serde_json::from_str::<serde_json::Value>(json).ok())
+    let Some(value) =
+        json.and_then(|json| scryer_codec::json::from_str::<serde_json::Value>(json).ok())
     else {
         return scryer_domain::ProfileSlot::main();
     };
@@ -772,8 +773,9 @@ pub(super) fn monitor_type_value_from_normalized(value: &str) -> Option<MonitorT
 
 /// Boundary conversion for JSON persisted as text in the application layer:
 /// the wire carries real JSON, never a string-encoded document.
+// async-graphql's JSON scalar is built on serde_json::Value.
 pub fn json_string_to_value(raw: String) -> async_graphql::Json<serde_json::Value> {
-    async_graphql::Json(serde_json::from_str(&raw).unwrap_or(serde_json::Value::Null))
+    async_graphql::Json(scryer_codec::json::from_str(&raw).unwrap_or(serde_json::Value::Null))
 }
 
 pub fn from_script_interpreter_config(

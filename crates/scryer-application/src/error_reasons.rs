@@ -7370,6 +7370,9 @@ pub mod film_link {
     pub const NOT_SHARED: &str = "FILM_LINK_NOT_SHARED";
     /// Deleting a linked file or title with its files needs a choice of which names go.
     pub const DELETE_CHOICE_REQUIRED: &str = "FILM_LINK_DELETE_CHOICE_REQUIRED";
+    /// A file-only delete named a film file another title shares; which names
+    /// go is a choice the caller has no way to make there.
+    pub const FILE_ONLY_DELETE_SHARED_FILE: &str = "FILM_LINK_FILE_ONLY_DELETE_SHARED_FILE";
     /// Deleting both names needs the delete permission on the other title too.
     pub const DELETE_OTHER_PERMISSION_DENIED: &str = "FILM_LINK_DELETE_OTHER_PERMISSION_DENIED";
     /// The first removal was done, but the other title's file was kept.
@@ -7401,6 +7404,7 @@ pub mod film_link {
         MOVED_ACROSS_VOLUMES,
         NOT_SHARED,
         DELETE_CHOICE_REQUIRED,
+        FILE_ONLY_DELETE_SHARED_FILE,
         DELETE_OTHER_PERMISSION_DENIED,
         SECOND_DELETE_FAILED,
         OTHER_TITLE_BUSY,

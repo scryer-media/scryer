@@ -46,7 +46,7 @@ pub(crate) async fn migrate(datastore: &StoreDatastore) -> Result<(), String> {
                     cursor = row.text("id")?;
                     // TEXT on SQLite, jsonb on Postgres.
                     let ids: Vec<ExternalId> =
-                        serde_json::from_str(&json_text_or(&row, "external_ids", "[]")?)
+                        scryer_codec::json::from_str(&json_text_or(&row, "external_ids", "[]")?)
                             .map_err(|error| AppError::Repository(error.to_string()))?;
                     let has_tmdb = ids.iter().any(|id| {
                         id.source.trim().eq_ignore_ascii_case("tmdb")

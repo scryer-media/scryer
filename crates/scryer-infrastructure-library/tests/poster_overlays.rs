@@ -25,8 +25,8 @@ use scryer_application::overlays::{
     image_content_type, overlay_title_for_proxy_source, reasons,
 };
 use scryer_application::{
-    AppError, AppResult, ImageProxyKind, ImageProxyRegistration, ImageProxyRepository,
-    TitleExternalRating, TitleRatingSummary,
+    AppError, AppResult, ImageProxyKind, ImageProxyOwnerType, ImageProxyRegistration,
+    ImageProxyRepository, TitleExternalRating, TitleRatingSummary,
 };
 use scryer_domain::{
     AppPermissionMask, MediaServerConnection, MediaServerPlaybackEntityKind,
@@ -506,6 +506,33 @@ async fn render_then_rebuild_only_when_inputs_change(
         overlays.reconcile_in(&plain_pass()).await.unwrap().rendered,
         1
     );
+
+    // Genres are read primary first, other tags left out, and a template
+    // that names no genre field is not redrawn when they arrive.
+    exec(
+        &datastore,
+        "INSERT INTO title_metadata_tags
+            (title_id, tag_key, category, name, confidence, affinity_signals_json, is_adult, is_spoiler, sort_index)
+         VALUES
+            ('title-1', 'canonical:genre:drama', 'genre', 'Drama', NULL, '[]', 0, 0, 1),
+            ('title-1', 'canonical:theme:space', 'theme', 'Space', NULL, '[]', 0, 0, 0),
+            ('title-1', 'canonical:genre:science-fiction', 'genre', 'Science Fiction', NULL, '[]', 0, 0, 0)",
+        vec![],
+    )
+    .await;
+    let inputs = store.load_inputs(TITLE).await.unwrap().unwrap();
+    assert_eq!(
+        inputs
+            .genres
+            .iter()
+            .map(|genre| (genre.token.as_str(), genre.name.as_str()))
+            .collect::<Vec<_>>(),
+        [("science-fiction", "Science Fiction"), ("drama", "Drama")]
+    );
+    assert_eq!(
+        overlays.reconcile_in(&plain_pass()).await.unwrap().rendered,
+        0
+    );
     let state = store.state_of(TITLE).await.unwrap().unwrap();
     let current = state.output_hash.clone().unwrap();
 
@@ -959,20 +986,19 @@ async fn renders_from_the_title_poster_url_when_the_image_cache_is_empty(
     // title's poster exactly as the GraphQL mapper does, then follow its
     // token back to the overlay the media route serves.
     let proxy = ImageProxyStore::new(datastore.clone());
-    let register = |owner_type: &str, kind: ImageProxyKind| {
+    let register = |owner_type: ImageProxyOwnerType, kind: ImageProxyKind| {
         proxy.register_image_source(ImageProxyRegistration {
             upstream_url: Some("https://image.tmdb.org/t/p/w500/b.jpg".into()),
-            owner_type: Some(owner_type.into()),
+            owner_type: Some(owner_type),
             owner_id: Some(TITLE.into()),
             image_kind: kind,
-            fallback_class: "portrait".into(),
             default_variant: "w250".into(),
         })
     };
     let token_of = |url: String| url.split('/').rev().nth(1).unwrap().to_string();
-    let poster_token = token_of(register("title", ImageProxyKind::Poster));
-    let fanart_token = token_of(register("title", ImageProxyKind::Fanart));
-    let movie_token = token_of(register("movie", ImageProxyKind::Poster));
+    let poster_token = token_of(register(ImageProxyOwnerType::Title, ImageProxyKind::Poster));
+    let fanart_token = token_of(register(ImageProxyOwnerType::Title, ImageProxyKind::Fanart));
+    let movie_token = token_of(register(ImageProxyOwnerType::Movie, ImageProxyKind::Poster));
     proxy.flush_image_proxy_sources().await.unwrap();
     proxy.clear_image_proxy_memory();
     let source = proxy

@@ -2674,7 +2674,7 @@ fn serialize_post_download_scoring_log(
             })
         })
         .collect::<Vec<_>>();
-    serde_json::to_string(&serde_json::json!({
+    scryer_codec::json::to_string(&serde_json::json!({
         "kind": "post_download_acquisition_score",
         "release_score": decision.release_score,
         "preference_score": decision.preference_score,

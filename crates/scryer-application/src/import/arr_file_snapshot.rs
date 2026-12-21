@@ -101,10 +101,14 @@ struct ArrReadyLine {
     arr_files_ready: String,
 }
 
+/// The two fields the index reads from each staged file line; both borrow
+/// from the line unless JSON escapes force a copy.
 #[derive(Deserialize)]
-struct ArrFileIndexFields {
-    run_id: String,
-    path: String,
+struct ArrFileIndexFields<'a> {
+    #[serde(borrow)]
+    run_id: std::borrow::Cow<'a, str>,
+    #[serde(borrow)]
+    path: std::borrow::Cow<'a, str>,
 }
 
 fn is_arr_file_line(line: &str) -> bool {
@@ -206,7 +210,7 @@ async fn ready_run_id(
         .pop();
     chunk
         .map(|chunk| {
-            serde_json::from_str::<ArrReadyLine>(&chunk.payload_ndjson)
+            scryer_codec::json::from_str::<ArrReadyLine>(&chunk.payload_ndjson)
                 .map(|line| line.arr_files_ready)
                 .map_err(|error| {
                     AppError::Repository(format!("invalid Arr scan snapshot marker: {error}"))
@@ -263,7 +267,7 @@ impl ArrFileSnapshot {
                     let file = chunk
                         .and_then(|chunk| chunk.get(offset.bytes.clone()))
                         .and_then(|line| {
-                            serde_json::from_str::<ArrFileLine<ArrSnapshotFile>>(line).ok()
+                            scryer_codec::json::from_str::<ArrFileLine<ArrSnapshotFile>>(line).ok()
                         })
                         .map(|line| line.arr_file)
                         .filter(|file| {
@@ -351,10 +355,10 @@ fn index_chunk(
     for line in chunk.payload_ndjson.split_inclusive('\n') {
         let end = start + line.len();
         if is_arr_file_line(line) {
-            match serde_json::from_str::<ArrFileLine<ArrFileIndexFields>>(line) {
+            match scryer_codec::json::from_str::<ArrFileLine<ArrFileIndexFields<'_>>>(line) {
                 Ok(line) if line.arr_file.run_id == run_id => {
                     indexed.push((
-                        line.arr_file.path.into_boxed_str(),
+                        line.arr_file.path.into_owned().into_boxed_str(),
                         FileOffset {
                             chunk: chunk.chunk_index,
                             bytes: start..end,

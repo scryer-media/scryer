@@ -212,6 +212,12 @@ impl Drop for StrategyPlanScope {
     }
 }
 
+/// The reason in a Prowlarr refusal body. Read lossily, so a body with an
+/// invalid byte elsewhere still yields its reason; valid UTF-8 is borrowed.
+fn prowlarr_refusal_in(body: &[u8]) -> Option<&'static str> {
+    scryer_outbound_http::prowlarr_refusal_reason(&scryer_codec::text::utf8_lossy(body))
+}
+
 impl ComponentHost {
     #[cfg(test)]
     pub(crate) fn for_indexer(
@@ -297,9 +303,7 @@ impl ComponentHost {
             return;
         }
         let registry = scryer_outbound_http::RateLimitRegistry::indexers();
-        let Some(reason) =
-            scryer_outbound_http::prowlarr_refusal_reason(&String::from_utf8_lossy(&response.body))
-        else {
+        let Some(reason) = prowlarr_refusal_in(&response.body) else {
             // Not Prowlarr's refusal of a disabled indexer: a limit's wait
             // carries no reason, so a lift never ends it.
             registry.annotate_destination_cooldown(destination, response.status, None);
@@ -1286,6 +1290,161 @@ impl ComponentHost {
         state.bytes = total;
         true
     }
+
+    /// Milliseconds since this host was built, the guest's monotonic clock.
+    fn monotonic_now_ms(&self) -> u64 {
+        self.inner
+            .clock_origin
+            .elapsed()
+            .as_millis()
+            .try_into()
+            .unwrap_or(u64::MAX)
+    }
+
+    /// The current operation's deadline on the guest's monotonic clock.
+    fn operation_deadline_monotonic_ms(&self) -> u64 {
+        let deadline = self
+            .inner
+            .operation_deadline
+            .lock()
+            .map(|deadline| *deadline)
+            .unwrap_or_else(|poisoned| *poisoned.into_inner());
+        deadline
+            .saturating_duration_since(self.inner.clock_origin)
+            .as_millis()
+            .try_into()
+            .unwrap_or(u64::MAX)
+    }
+
+    /// A message the indexer's own code logs, at the guest log target. Kept
+    /// quiet while resolving endpoints and once a host policy refused the
+    /// operation.
+    fn log_guest_message(&self, level: scryer_nab::LogLevel, message: &str) {
+        if self.inner.endpoint_resolution || self.captured_host_policy_error().is_some() {
+            return;
+        }
+        match level {
+            scryer_nab::LogLevel::Trace => {
+                tracing::trace!(target: "scryer_plugins::component", "{message}")
+            }
+            scryer_nab::LogLevel::Debug => {
+                tracing::debug!(target: "scryer_plugins::component", "{message}")
+            }
+            scryer_nab::LogLevel::Info => {
+                tracing::info!(target: "scryer_plugins::component", "{message}")
+            }
+            scryer_nab::LogLevel::Warn => {
+                tracing::warn!(target: "scryer_plugins::component", "{message}")
+            }
+            scryer_nab::LogLevel::Error => {
+                tracing::error!(target: "scryer_plugins::component", "{message}")
+            }
+        }
+    }
+
+    /// Sleep for `duration_ms`, ending early when the operation is cancelled.
+    async fn guest_sleep(&self, duration_ms: u64) {
+        let cancellation = self.cancellation();
+        tokio::select! {
+            _ = cancellation.cancelled() => (),
+            _ = tokio::time::sleep(Duration::from_millis(duration_ms)) => (),
+        }
+    }
+}
+
+/// The capabilities a built-in indexer running natively reaches: the very
+/// functions the component imports use, so policy, egress, accounting and
+/// limits are the same on both backends.
+impl ComponentHost {
+    /// Start a native operation's time budget, as entering the guest does.
+    pub(crate) fn begin_native_operation(&self) {
+        if let Ok(mut operation_deadline) = self.inner.operation_deadline.lock() {
+            *operation_deadline = std::time::Instant::now() + self.inner.timeout;
+        }
+    }
+
+    /// One HTTP attempt through [`ComponentHost::http`]. Repeated response
+    /// fields keep their last value, as the plugin runtime merges them.
+    pub(crate) async fn native_http(
+        &self,
+        request: scryer_plugin_sdk::host::PluginHttpRequest,
+    ) -> Result<scryer_plugin_sdk::host::PluginHttpResponse, scryer_nab::TransportError> {
+        let response = self
+            .http(HttpRequest {
+                method: request.method.unwrap_or_else(|| "GET".to_string()),
+                url: request.url,
+                headers: request
+                    .headers
+                    .into_iter()
+                    .map(|(name, value)| Header { name, value })
+                    .collect(),
+                body: request.body,
+            })
+            .await
+            .map_err(native_transport_error)?;
+        Ok(scryer_plugin_sdk::host::PluginHttpResponse {
+            status: response.status,
+            headers: response
+                .headers
+                .into_iter()
+                .map(|header| (header.name, header.value))
+                .collect(),
+            body: response.body,
+        })
+    }
+
+    pub(crate) async fn native_sleep(&self, duration_ms: u64) {
+        self.guest_sleep(duration_ms).await;
+    }
+
+    pub(crate) fn native_monotonic_now_ms(&self) -> u64 {
+        self.monotonic_now_ms()
+    }
+
+    pub(crate) fn native_operation_deadline_monotonic_ms(&self) -> u64 {
+        self.operation_deadline_monotonic_ms()
+    }
+
+    pub(crate) fn native_config_get(&self, key: &str) -> Option<String> {
+        self.inner.config.get(key).cloned()
+    }
+
+    pub(crate) fn native_state_get(&self, key: &str) -> Option<Vec<u8>> {
+        self.state_get(key)
+    }
+
+    pub(crate) fn native_state_cas(
+        &self,
+        key: &str,
+        expected: Option<&[u8]>,
+        replacement: Option<&[u8]>,
+    ) -> bool {
+        self.state_cas(
+            key.to_string(),
+            expected.map(<[u8]>::to_vec),
+            replacement.map(<[u8]>::to_vec),
+        )
+    }
+
+    pub(crate) fn native_log(&self, level: scryer_nab::LogLevel, message: &str) {
+        self.log_guest_message(level, message);
+    }
+
+    pub(crate) fn native_is_cancelled(&self) -> bool {
+        self.cancellation().is_cancelled()
+    }
+}
+
+fn native_transport_error(error: TransportError) -> scryer_nab::TransportError {
+    match error {
+        TransportError::InvalidRequest => scryer_nab::TransportError::InvalidRequest,
+        TransportError::ForbiddenOrigin => scryer_nab::TransportError::ForbiddenOrigin,
+        TransportError::Timeout => scryer_nab::TransportError::Timeout,
+        TransportError::Cancelled => scryer_nab::TransportError::Cancelled,
+        TransportError::ResponseTooLarge => scryer_nab::TransportError::ResponseTooLarge,
+        TransportError::Capacity => scryer_nab::TransportError::Capacity,
+        TransportError::Transport => scryer_nab::TransportError::Transport,
+    }
 }
 
 struct ComponentHttpResult {
@@ -1437,13 +1596,7 @@ impl WasiView for ComponentCtx {
 
 impl Host for ComponentCtx {
     fn monotonic_now_ms(&mut self) -> u64 {
-        self.host
-            .inner
-            .clock_origin
-            .elapsed()
-            .as_millis()
-            .try_into()
-            .unwrap_or(u64::MAX)
+        self.host.monotonic_now_ms()
     }
 
     fn wall_now_ms(&mut self) -> u64 {
@@ -1456,18 +1609,7 @@ impl Host for ComponentCtx {
     }
 
     fn operation_deadline_monotonic_ms(&mut self) -> u64 {
-        let deadline = self
-            .host
-            .inner
-            .operation_deadline
-            .lock()
-            .map(|deadline| *deadline)
-            .unwrap_or_else(|poisoned| *poisoned.into_inner());
-        deadline
-            .saturating_duration_since(self.host.inner.clock_origin)
-            .as_millis()
-            .try_into()
-            .unwrap_or(u64::MAX)
+        self.host.operation_deadline_monotonic_ms()
     }
 
     fn config_get(&mut self, key: String) -> Option<String> {
@@ -1488,28 +1630,20 @@ impl Host for ComponentCtx {
     }
 
     fn log(&mut self, level: LogLevel, message: String) {
-        if self.host.inner.endpoint_resolution || self.host.captured_host_policy_error().is_some() {
-            return;
-        }
-        match level {
-            LogLevel::Trace => tracing::trace!(target: "scryer_plugins::component", "{message}"),
-            LogLevel::Debug => tracing::debug!(target: "scryer_plugins::component", "{message}"),
-            LogLevel::Info => tracing::info!(target: "scryer_plugins::component", "{message}"),
-            LogLevel::Warn => tracing::warn!(target: "scryer_plugins::component", "{message}"),
-            LogLevel::Error => tracing::error!(target: "scryer_plugins::component", "{message}"),
-        }
+        let level = match level {
+            LogLevel::Trace => scryer_nab::LogLevel::Trace,
+            LogLevel::Debug => scryer_nab::LogLevel::Debug,
+            LogLevel::Info => scryer_nab::LogLevel::Info,
+            LogLevel::Warn => scryer_nab::LogLevel::Warn,
+            LogLevel::Error => scryer_nab::LogLevel::Error,
+        };
+        self.host.log_guest_message(level, &message);
     }
 }
 
 impl contract_v1_1::scryer::indexer::host::Host for ComponentCtx {
     fn monotonic_now_ms(&mut self) -> u64 {
-        self.host
-            .inner
-            .clock_origin
-            .elapsed()
-            .as_millis()
-            .try_into()
-            .unwrap_or(u64::MAX)
+        self.host.monotonic_now_ms()
     }
 
     fn wall_now_ms(&mut self) -> u64 {
@@ -1522,18 +1656,7 @@ impl contract_v1_1::scryer::indexer::host::Host for ComponentCtx {
     }
 
     fn operation_deadline_monotonic_ms(&mut self) -> u64 {
-        let deadline = self
-            .host
-            .inner
-            .operation_deadline
-            .lock()
-            .map(|deadline| *deadline)
-            .unwrap_or_else(|poisoned| *poisoned.into_inner());
-        deadline
-            .saturating_duration_since(self.host.inner.clock_origin)
-            .as_millis()
-            .try_into()
-            .unwrap_or(u64::MAX)
+        self.host.operation_deadline_monotonic_ms()
     }
 
     fn config_get(&mut self, key: String) -> Option<String> {
@@ -1558,18 +1681,16 @@ impl contract_v1_1::scryer::indexer::host::Host for ComponentCtx {
     }
 
     fn log(&mut self, level: contract_v1_1::scryer::indexer::host::LogLevel, message: String) {
-        if self.host.inner.endpoint_resolution || self.host.captured_host_policy_error().is_some() {
-            return;
-        }
         use contract_v1_1::scryer::indexer::host::LogLevel as V1LogLevel;
 
-        match level {
-            V1LogLevel::Trace => tracing::trace!(target: "scryer_plugins::component", "{message}"),
-            V1LogLevel::Debug => tracing::debug!(target: "scryer_plugins::component", "{message}"),
-            V1LogLevel::Info => tracing::info!(target: "scryer_plugins::component", "{message}"),
-            V1LogLevel::Warn => tracing::warn!(target: "scryer_plugins::component", "{message}"),
-            V1LogLevel::Error => tracing::error!(target: "scryer_plugins::component", "{message}"),
-        }
+        let level = match level {
+            V1LogLevel::Trace => scryer_nab::LogLevel::Trace,
+            V1LogLevel::Debug => scryer_nab::LogLevel::Debug,
+            V1LogLevel::Info => scryer_nab::LogLevel::Info,
+            V1LogLevel::Warn => scryer_nab::LogLevel::Warn,
+            V1LogLevel::Error => scryer_nab::LogLevel::Error,
+        };
+        self.host.log_guest_message(level, &message);
     }
 }
 
@@ -1586,13 +1707,8 @@ impl HostWithStore<ComponentCtx> for HasSelf<ComponentCtx> {
         accessor: &wasmtime::component::Accessor<ComponentCtx, Self>,
         duration_ms: u64,
     ) -> impl std::future::Future<Output = ()> + Send {
-        let cancellation = accessor.with(|mut access| access.get().host.cancellation());
-        async move {
-            tokio::select! {
-                _ = cancellation.cancelled() => (),
-                _ = tokio::time::sleep(Duration::from_millis(duration_ms)) => (),
-            }
-        }
+        let host = accessor.with(|mut access| access.get().host.clone());
+        async move { host.guest_sleep(duration_ms).await }
     }
 }
 
@@ -1645,13 +1761,8 @@ impl contract_v1_1::scryer::indexer::host::HostWithStore<ComponentCtx> for HasSe
         accessor: &wasmtime::component::Accessor<ComponentCtx, Self>,
         duration_ms: u64,
     ) -> impl std::future::Future<Output = ()> + Send {
-        let cancellation = accessor.with(|mut access| access.get().host.cancellation());
-        async move {
-            tokio::select! {
-                _ = cancellation.cancelled() => (),
-                _ = tokio::time::sleep(Duration::from_millis(duration_ms)) => (),
-            }
-        }
+        let host = accessor.with(|mut access| access.get().host.clone());
+        async move { host.guest_sleep(duration_ms).await }
     }
 
     fn emit_strategy_event(
@@ -2015,6 +2126,19 @@ mod tests {
         );
         host.finish_indexer_error_capture(true);
         assert_eq!(recorder.0.load(Ordering::SeqCst), 0);
+    }
+
+    #[test]
+    fn prowlarr_refusal_is_found_in_valid_and_damaged_bodies() {
+        let phrase = b"Indexer is disabled till 1/1/2099 due to recent failures.";
+        assert!(super::prowlarr_refusal_in(phrase).is_some());
+        let mut damaged = vec![0xff, 0xfe];
+        damaged.extend_from_slice(phrase);
+        assert_eq!(
+            super::prowlarr_refusal_in(&damaged),
+            super::prowlarr_refusal_in(phrase)
+        );
+        assert_eq!(super::prowlarr_refusal_in(b"\xffQuery Limit reached"), None);
     }
 
     #[tokio::test]

@@ -729,21 +729,41 @@ impl LibraryMutations {
             input.linked_film_choice,
             input.linked_film_others,
         );
-        let accepted = app
-            .start_delete_media_file_job_with_linked_film(
-                &actor,
-                &file_id,
-                input.delete_from_disk.unwrap_or(false),
-                input
-                    .preview_fingerprint
-                    .map(|preview_fingerprint| DeleteExecutionConfirmation {
-                        preview_fingerprint,
-                        typed_confirmation: input.typed_confirmation,
-                    }),
-                linked,
-            )
-            .await
-            .map_err(to_gql_error)?;
+        let delete_from_disk = input.delete_from_disk.unwrap_or(false);
+        let confirmation =
+            input
+                .preview_fingerprint
+                .map(|preview_fingerprint| DeleteExecutionConfirmation {
+                    preview_fingerprint,
+                    typed_confirmation: input.typed_confirmation,
+                });
+        let accepted = match confirmation {
+            // A confirmed delete from disk checks the recycle bin state the
+            // preview recorded; an omitted disposal is permanent.
+            Some(confirmation) if delete_from_disk => {
+                let disposal = match input.disposal {
+                    Some(MediaFileDisposalValue::Recycle) => {
+                        scryer_application::MediaFileDisposal::Recycle
+                    }
+                    Some(MediaFileDisposalValue::Permanent) | None => {
+                        scryer_application::MediaFileDisposal::Permanent
+                    }
+                };
+                app.start_dispose_media_file_job(&actor, &file_id, confirmation, linked, disposal)
+                    .await
+            }
+            confirmation => {
+                app.start_delete_media_file_job_with_linked_film(
+                    &actor,
+                    &file_id,
+                    delete_from_disk,
+                    confirmation,
+                    linked,
+                )
+                .await
+            }
+        }
+        .map_err(to_gql_error)?;
         Ok(DeleteMediaFilePayload {
             id: ID::from(file_id),
             job_run: from_job_run(accepted.job_run),

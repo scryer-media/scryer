@@ -696,8 +696,8 @@ fn discovery_image_urls(
     let (owner_type, owner_id) = item
         .resolved_title_id
         .as_deref()
-        .map(|title_id| ("title", title_id))
-        .unwrap_or(("discovery", item.id.as_str()));
+        .map(|title_id| (ImageProxyOwnerType::Title, title_id))
+        .unwrap_or((ImageProxyOwnerType::Discovery, item.id.as_str()));
     let poster_source =
         preferred_discovery_poster_source(item.poster_path.as_deref(), item.poster_url.as_deref());
     let poster = app.media_image_url(

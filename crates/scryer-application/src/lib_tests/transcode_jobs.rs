@@ -3033,6 +3033,58 @@ async fn jobs_whose_sources_scryer_moved_together_follow_in_one_write() {
     }
 }
 
+/// A job joining its pieces follows a move of its source even when no other
+/// job is open, so it places from the new path.
+#[tokio::test]
+async fn a_joining_job_alone_follows_its_moved_source() {
+    let mut w = source_watch().await;
+    w.f.app.services.config.transcode_assembler =
+        Arc::new(crate::transcoding::jobs::UnavailableTranscodeAssembler);
+    let mut failed = w.f.job(&w.running.id).await;
+    failed.state = TranscodeJobState::Failed;
+    failed.worker_id = None;
+    w.f.jobs.inner.update(&failed, None).await.expect("stored");
+    let mut assembling = w.f.job(&w.kept.id).await;
+    assembling.state = TranscodeJobState::Assembling;
+    assembling.output_path = Some("/synthetic-scratch/joined.mkv".to_string());
+    w.f.jobs
+        .inner
+        .update(&assembling, None)
+        .await
+        .expect("stored");
+    w.f.jobs
+        .inner
+        .mark_clean_stops(std::slice::from_ref(&w.kept.id))
+        .await
+        .expect("marked");
+    w.f.app = restarted(&w.f);
+    w.f.app
+        .transcode_dispatch_pass()
+        .await
+        .expect("dispatch pass");
+    assert_eq!(
+        w.f.job(&w.kept.id).await.state,
+        TranscodeJobState::Assembling
+    );
+
+    let file = stored_file(&w.f, "file-c").await;
+    let to = "/synthetic-library/moved/file-c renamed.mkv";
+    move_stored_file(&w.f, "file-c", to).await;
+    w.watch(vec![crate::library_rename::media_file_renamed_payload(
+        &synthetic_title(),
+        &[
+            crate::activity::NotificationMediaUpdate::deleted(file.file_path.clone()),
+            crate::activity::NotificationMediaUpdate::created(to),
+        ],
+        Vec::new(),
+    )])
+    .await;
+
+    let joined = w.f.job(&w.kept.id).await;
+    assert_eq!(joined.state, TranscodeJobState::Assembling);
+    assert_eq!(joined.source_path, to);
+}
+
 #[tokio::test]
 async fn a_rename_onto_a_path_ends_no_job_reading_that_path() {
     let w = source_watch().await;
@@ -7929,4 +7981,111 @@ async fn a_caller_that_goes_away_keeps_the_worker_held_until_the_trial_ends() {
     }
     f.pass().await;
     assert_eq!(f.link.started_on(&job.id).len(), 1);
+}
+
+/// A file analysed before analyses named the container: its streams, no
+/// container in the analysis, and the container its row records.
+async fn file_analysed_before_container(f: &Fixture, id: &str, stored: Option<&str>) -> String {
+    let mut details = analysed_source();
+    details.revision = 3;
+    details.container_format = None;
+    f.files.store.lock().await.push(TitleMediaFile {
+        id: id.to_string(),
+        title_id: format!("title-of-{id}"),
+        file_path: format!("/synthetic-library/{id}.mkv"),
+        size_bytes: 4_000_000,
+        container_format: stored.map(str::to_string),
+        analysis_details: details,
+        ..Default::default()
+    });
+    id.to_string()
+}
+
+#[tokio::test]
+async fn a_file_analysed_before_containers_were_named_is_planned_by_its_stored_container() {
+    use crate::transcoding::jobs::plan::PlannedSourceFormat;
+    let f = fixture();
+    let profile_id = f.profile("Archive", TranscodeHardware::PreferGpu).await;
+
+    let file =
+        file_analysed_before_container(&f, "synthetic-revision-three", Some("matroska")).await;
+    let job = f.queue(&file, &profile_id).await;
+    assert_eq!(job.plan.source_format, PlannedSourceFormat::Matroska);
+
+    let profile = f
+        .app
+        .list_transcode_profiles(&f.admin)
+        .await
+        .expect("profiles")
+        .into_iter()
+        .find(|profile| profile.id == profile_id)
+        .expect("profile");
+    let mut rule_file = f.files.store.lock().await[0].clone();
+    rule_file.id = "synthetic-revision-three-mp4".to_string();
+    rule_file.container_format = Some("mp4".to_string());
+    let queued = f
+        .app
+        .queue_rule_transcode_jobs(
+            std::slice::from_ref(&rule_file),
+            &profile,
+            crate::transcoding::jobs::TranscodeJobOrigin {
+                queued_by: None,
+                original: None,
+                trigger: JobTriggerSource::Rule,
+                trigger_ref_id: Some("synthetic-rule".to_string()),
+            },
+        )
+        .await
+        .expect("queued");
+    assert_eq!(
+        queued.queued,
+        vec![rule_file.id.clone()],
+        "{:?}",
+        queued.refused
+    );
+
+    // A comparison plans the file too, and only then looks for its machine.
+    let compared = file_analysed_before_container(&f, "synthetic-compared", Some("mp4")).await;
+    let error = f
+        .app
+        .start_transcode_comparison(
+            &f.admin,
+            crate::transcoding::compare::ComparisonRequest {
+                media_file_id: compared,
+                profile: TranscodeProfileDraft {
+                    name: String::new(),
+                    kind: profile.kind,
+                    level: profile.level,
+                    video: profile.video.clone(),
+                    audio: profile.audio.clone(),
+                    expert: None,
+                },
+                start_seconds: 0.0,
+                machine: crate::transcode_profiles::arguments_test::TestMachine::RemoteWorker(
+                    "synthetic-absent-worker".to_string(),
+                ),
+            },
+        )
+        .await
+        .expect_err("no such worker");
+    assert_eq!(
+        error.validation_reason(),
+        Some(crate::transcode_profiles::arguments_test::refusal::MACHINE_NOT_FOUND)
+    );
+}
+
+#[tokio::test]
+async fn a_file_whose_container_nothing_names_is_still_refused() {
+    let f = fixture();
+    let profile = f.profile("Archive", TranscodeHardware::PreferGpu).await;
+    let file = file_analysed_before_container(&f, "synthetic-no-container", None).await;
+    let error = f
+        .app
+        .queue_transcode_job(&f.admin, &file, &profile)
+        .await
+        .expect_err("no container");
+    assert_eq!(
+        error.validation_reason(),
+        Some(refusal::SOURCE_FORMAT_UNSUPPORTED)
+    );
 }
