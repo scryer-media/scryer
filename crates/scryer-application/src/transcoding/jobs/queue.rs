@@ -1133,7 +1133,7 @@ fn state_conflict(job: &TranscodeJob) -> AppError {
 /// write that starts each part records it: a join has its output path
 /// stored and no digest yet, and a placement follows the digest's write.
 /// Passes run on workers, Scryer's own included, and are not counted.
-pub(crate) fn in_process_phase(job: &TranscodeJob) -> Option<&'static str> {
+pub(crate) fn in_process_phase(job: &TranscodeJob) -> Option<refusal::TranscodePhase> {
     match job.state {
         // Adding a disc's piece goes on from its progress record; a copied
         // title is placed through its import.
@@ -1145,9 +1145,11 @@ pub(crate) fn in_process_phase(job: &TranscodeJob) -> Option<&'static str> {
             None
         }
         TranscodeJobState::Assembling if job.output_blake3.is_some() => {
-            Some(refusal::PHASE_PLACEMENT)
+            Some(refusal::TranscodePhase::Placement)
         }
-        TranscodeJobState::Assembling if job.output_path.is_some() => Some(refusal::PHASE_JOIN),
+        TranscodeJobState::Assembling if job.output_path.is_some() => {
+            Some(refusal::TranscodePhase::Join)
+        }
         _ => None,
     }
 }
@@ -1523,7 +1525,7 @@ fn died_while_placing(detail: Option<String>) -> super::place::PlacementFailure 
         code: TranscodeJobReason::DiedWithScryer,
         facts: vec![RefusalFact::new(
             refusal::PHASE_FACT,
-            refusal::PHASE_PLACEMENT,
+            refusal::TranscodePhase::Placement.code(),
         )],
         detail,
         message: "Scryer stopped while it placed this transcode, and its file was not found in the library",
@@ -2542,7 +2544,7 @@ impl AppUseCase {
                 // A placement an earlier start left unchecked is settled by
                 // the next start that transcodes; until then it is not
                 // cancelled under that check.
-                if in_process_phase(&job) == Some(refusal::PHASE_PLACEMENT) {
+                if in_process_phase(&job) == Some(refusal::TranscodePhase::Placement) {
                     state.placing.insert(job.id.clone());
                 }
                 if job.state == TranscodeJobState::Queued && !state.runs.contains_key(&job.id) {
@@ -2575,7 +2577,7 @@ impl AppUseCase {
             // An earlier load of this process counted and wrote this death
             // before it failed: the job is taken up as that load left it.
             if state.counted_deaths.contains(&job.id) {
-                if phase == Some(refusal::PHASE_PLACEMENT) && job.placement_settle {
+                if phase == Some(refusal::TranscodePhase::Placement) && job.placement_settle {
                     settle.insert(job.id.clone());
                 }
                 continue;
@@ -2584,7 +2586,8 @@ impl AppUseCase {
             // and never finished: the check may be what took Scryer down, so
             // it counts as a death under the placement, clean-stop mark or
             // not.
-            let settle_died = job.placement_settle && phase == Some(refusal::PHASE_PLACEMENT);
+            let settle_died =
+                job.placement_settle && phase == Some(refusal::TranscodePhase::Placement);
             if !settle_died && clean_stops.contains(&job.id) {
                 continue;
             }
@@ -2595,7 +2598,7 @@ impl AppUseCase {
             // Each death under a part counts; the first few are let pass.
             let (deaths, past) = run_losses::count_scryer_death(job, phase);
             if !past {
-                if phase == refusal::PHASE_PLACEMENT {
+                if phase == refusal::TranscodePhase::Placement {
                     warn!(
                         job_id,
                         deaths,
@@ -2606,7 +2609,7 @@ impl AppUseCase {
                 } else {
                     warn!(
                         job_id,
-                        phase,
+                        phase = phase.code(),
                         deaths,
                         "Scryer stopped while it ran part of this transcode job itself; the job is taken up again"
                     );
@@ -2616,7 +2619,7 @@ impl AppUseCase {
             }
             warn!(
                 job_id,
-                phase,
+                phase = phase.code(),
                 deaths,
                 "Scryer stopped too many times while it ran part of this transcode job itself; the job fails instead of starting again"
             );
@@ -2644,7 +2647,7 @@ impl AppUseCase {
                     TranscodeJobState::Failed,
                     Some(TranscodeJobReason::DiedWithScryer),
                     vec![
-                        RefusalFact::new(refusal::PHASE_FACT, phase),
+                        RefusalFact::new(refusal::PHASE_FACT, phase.code()),
                         RefusalFact::new(refusal::DEATHS_FACT, deaths.to_string()),
                     ],
                     None,
@@ -2838,7 +2841,7 @@ impl AppUseCase {
                     reason_facts: Vec::new(),
                 });
             }
-            let controls = if in_process_phase(job) == Some(refusal::PHASE_PLACEMENT) {
+            let controls = if in_process_phase(job) == Some(refusal::TranscodePhase::Placement) {
                 AttachedControls::new(DomainEventActor::from(record.actor_user_id.clone()))
             } else {
                 self.transcode_run_controls(&record, &job.id)
@@ -5270,9 +5273,9 @@ impl AppUseCase {
             .filter(|job| job.state == TranscodeJobState::Assembling)
             .map(|job| {
                 if job.output_blake3.is_some() {
-                    refusal::PHASE_PLACEMENT
+                    refusal::TranscodePhase::Placement
                 } else {
-                    refusal::PHASE_JOIN
+                    refusal::TranscodePhase::Join
                 }
             })
         else {
@@ -5284,7 +5287,7 @@ impl AppUseCase {
                 job_id,
                 TranscodeJobState::Failed,
                 Some(TranscodeJobReason::RunPanicked),
-                vec![RefusalFact::new(refusal::PHASE_FACT, phase)],
+                vec![RefusalFact::new(refusal::PHASE_FACT, phase.code())],
                 bounded_detail(&detail),
                 "the transcode's join or placement stopped unexpectedly",
             )
@@ -5994,10 +5997,11 @@ impl AppUseCase {
             vec![RefusalFact::new(
                 refusal::ORIGINAL_FACT,
                 if released {
-                    refusal::ORIGINAL_LEFT_TO_CLEANUP
+                    refusal::TranscodeOriginalOutcome::LeftToCleanup
                 } else {
-                    refusal::ORIGINAL_KEPT
-                },
+                    refusal::TranscodeOriginalOutcome::Kept
+                }
+                .code(),
             )]
         };
         let original = DiscOriginalChoice {
@@ -6304,7 +6308,10 @@ fn offered_source_read(job: &TranscodeJob) -> Option<JobRunSourceRead> {
     choice
         .unavailable
         .as_deref()
-        .filter(|code| *code != storage_mappings::refusal::unavailable::NO_MAPPING)
+        .filter(|code| {
+            storage_mappings::refusal::unavailable::MappedSourceReason::from_code(code)
+                != Some(storage_mappings::refusal::unavailable::MappedSourceReason::NoMapping)
+        })
         .map(|code| JobRunSourceRead {
             mode: JobRunSourceMode::Link,
             fallback: Some(code.to_string()),

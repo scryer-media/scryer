@@ -196,12 +196,17 @@ pub enum MappedSourceUnavailable {
 }
 
 impl MappedSourceUnavailable {
-    pub fn code(self) -> &'static str {
+    pub fn reason(self) -> refusal::unavailable::MappedSourceReason {
+        use refusal::unavailable::MappedSourceReason;
         match self {
-            Self::NoMapping => refusal::unavailable::NO_MAPPING,
-            Self::SourceUnreadable(_) => refusal::unavailable::SOURCE_UNREADABLE,
-            Self::ProofMalformed => refusal::unavailable::PROOF_MALFORMED,
+            Self::NoMapping => MappedSourceReason::NoMapping,
+            Self::SourceUnreadable(_) => MappedSourceReason::SourceUnreadable,
+            Self::ProofMalformed => MappedSourceReason::ProofMalformed,
         }
+    }
+
+    pub fn code(self) -> &'static str {
+        self.reason().code()
     }
 }
 

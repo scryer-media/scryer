@@ -4054,7 +4054,7 @@ async fn a_restart_fails_work_scryer_ran_itself_and_the_queue_goes_on() {
     died.state = TranscodeJobState::Assembling;
     died.worker_id = None;
     died.output_path = Some("/synthetic-scratch/joined.mkv".to_string());
-    deaths_spent(&mut died, refusal::PHASE_JOIN);
+    deaths_spent(&mut died, refusal::TranscodePhase::Join);
     f.jobs.inner.update(&died, None).await.expect("stored");
     let kept = f.job(&remote.id).await;
     assert_eq!(kept.state, TranscodeJobState::Running);
@@ -4071,7 +4071,7 @@ async fn a_restart_fails_work_scryer_ran_itself_and_the_queue_goes_on() {
     );
     assert_eq!(
         fact(&failed, refusal::PHASE_FACT),
-        Some(refusal::PHASE_JOIN)
+        Some(refusal::TranscodePhase::Join.code())
     );
     assert_eq!(
         f.link.started_on(&local.id).len(),
@@ -4169,7 +4169,7 @@ async fn a_restart_fails_a_placement_whose_check_died_and_the_queue_goes_on() {
     cut_off.output_size = Some(1024);
     cut_off.output_blake3 = Some(blake3::hash(b"synthetic joined").to_hex().to_string());
     cut_off.placement_settle = true;
-    deaths_spent(&mut cut_off, refusal::PHASE_PLACEMENT);
+    deaths_spent(&mut cut_off, refusal::TranscodePhase::Placement);
     f.jobs.inner.update(&cut_off, None).await.expect("stored");
 
     let app = restarted(&f);
@@ -4183,7 +4183,7 @@ async fn a_restart_fails_a_placement_whose_check_died_and_the_queue_goes_on() {
     );
     assert_eq!(
         fact(&failed, refusal::PHASE_FACT),
-        Some(refusal::PHASE_PLACEMENT)
+        Some(refusal::TranscodePhase::Placement.code())
     );
     assert!(!failed.placement_settle);
 
@@ -4233,7 +4233,10 @@ async fn a_few_deaths_of_scryer_under_a_job_are_let_pass_and_counted() {
                 after.reason.map(TranscodeJobReason::code),
                 Some(refusal::DIED_WITH_SCRYER)
             );
-            assert_eq!(fact(&after, refusal::PHASE_FACT), Some(refusal::PHASE_JOIN));
+            assert_eq!(
+                fact(&after, refusal::PHASE_FACT),
+                Some(refusal::TranscodePhase::Join.code())
+            );
             let deaths = death.to_string();
             assert_eq!(fact(&after, refusal::DEATHS_FACT), Some(deaths.as_str()));
         }
@@ -4338,14 +4341,14 @@ fn checking_placement(job: &mut TranscodeJob) {
     job.output_size = Some(1024);
     job.output_blake3 = Some(blake3::hash(b"synthetic joined").to_hex().to_string());
     job.placement_settle = true;
-    deaths_spent(job, refusal::PHASE_PLACEMENT);
+    deaths_spent(job, refusal::TranscodePhase::Placement);
 }
 
 /// Spend the job's allowance of Scryer deaths under `phase`: the next one
 /// fails it.
-fn deaths_spent(job: &mut TranscodeJob, phase: &str) {
+fn deaths_spent(job: &mut TranscodeJob, phase: refusal::TranscodePhase) {
     job.ledger.scryer_deaths = vec![crate::transcoding::jobs::TranscodePhaseDeaths {
-        phase: phase.to_string(),
+        phase: phase.code().to_string(),
         count: crate::transcoding::jobs::SCRYER_DEATHS_ALLOWED,
     }];
 }
@@ -6142,7 +6145,7 @@ async fn a_copy_only_disc_job_ends_placed_when_its_import_already_placed_it() {
         job.reason_facts,
         vec![RefusalFact::new(
             crate::transcoding::jobs::refusal::ORIGINAL_FACT,
-            crate::transcoding::jobs::refusal::ORIGINAL_KEPT,
+            crate::transcoding::jobs::refusal::TranscodeOriginalOutcome::Kept.code(),
         )]
     );
     // The import placed it before a stop; its download reads as imported.

@@ -708,138 +708,403 @@ pub fn for_ffmpeg_fault(fault: &str) -> Option<&'static str> {
         .then_some(DOLBY_VISION_NEEDS_MASTERING_DISPLAY)
 }
 
-/// The profile setting a transcode cannot carry out yet.
-pub const SETTING_FACT: &str = "setting";
-/// The end code of the pass a job failed or was refused on.
-pub const PASS_END_FACT: &str = "passEnd";
-/// ffmpeg's exit status in the pass a job failed on, when it exited with one.
-pub const EXIT_CODE_FACT: &str = "exitCode";
-/// The worker's guard code for a refused pass.
-pub const GUARD_FACT: &str = "guard";
-/// The ffmpeg filter a refused pass needed that the worker's ffmpeg lacks.
-pub const FILTER_FACT: &str = "filter";
-/// How many runs a job may start before it fails.
-pub const MAX_RUNS_FACT: &str = "maxRuns";
-/// The most jobs the queue holds.
-pub const MAX_OPEN_JOBS_FACT: &str = "maxOpenJobs";
-/// The job's state when a request did not fit it.
-pub const STATE_FACT: &str = "state";
-/// The join's own reason code for a failed assembly.
-pub const JOIN_REASON_FACT: &str = "joinReason";
-/// Which check of the joined file failed.
-pub const CHECK_FACT: &str = "check";
-/// The source's value the joined file was checked against.
-pub const SOURCE_VALUE_FACT: &str = "sourceValue";
-/// The joined file's value.
-pub const OUTPUT_VALUE_FACT: &str = "outputValue";
-/// The source's size, in bytes, when the job was queued.
-pub const EXPECTED_SIZE_FACT: &str = "expectedSize";
-/// The source's size, in bytes, as found when it was read.
-pub const FOUND_SIZE_FACT: &str = "foundSize";
-/// How many attachments the source has.
-pub const EXPECTED_ATTACHMENTS_FACT: &str = "expectedAttachments";
-/// How many attachments a pass's side stream held, when it was read.
-pub const FOUND_ATTACHMENTS_FACT: &str = "foundAttachments";
+/// A refusal fact key: the name of the GraphQL error extension that carries one fact of a transcode job refusal.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum TranscodeJobFact {
+    /// The profile setting a transcode cannot carry out yet.
+    Setting,
+    /// The end code of the pass a job failed or was refused on.
+    PassEnd,
+    /// ffmpeg's exit status in the pass a job failed on, when it exited with one.
+    ExitCode,
+    /// The worker's guard code for a refused pass.
+    Guard,
+    /// The ffmpeg filter a refused pass needed that the worker's ffmpeg lacks.
+    Filter,
+    /// How many runs a job may start before it fails.
+    MaxRuns,
+    /// The most jobs the queue holds.
+    MaxOpenJobs,
+    /// The job's state when a request did not fit it.
+    State,
+    /// The join's own reason code for a failed assembly.
+    JoinReason,
+    /// Which check of the joined file failed.
+    Check,
+    /// The source's value the joined file was checked against.
+    SourceValue,
+    /// The joined file's value.
+    OutputValue,
+    /// The source's size, in bytes, when the job was queued.
+    ExpectedSize,
+    /// The source's size, in bytes, as found when it was read.
+    FoundSize,
+    /// How many attachments the source has.
+    ExpectedAttachments,
+    /// How many attachments a pass's side stream held, when it was read.
+    FoundAttachments,
+    /// The source stream a refusal is about, by its index among the source's
+    /// streams.
+    Stream,
+    /// The stream a worker's guard named: its container id when the pass named
+    /// it by id, else its index.
+    GuardStream,
+    /// The codec of the stream a refusal is about, by mediaprobe's name.
+    Codec,
+    /// A file's container, by mediaprobe's name.
+    Container,
+    /// The source video's width and height, for a setting its size rules out.
+    Width,
+    /// See [`WIDTH_FACT`].
+    Height,
+    /// Free bytes on the transcode scratch's volume when it was read.
+    AvailableBytes,
+    /// Free bytes the job needs there: in scratch, what it writes next and the
+    /// floor kept; in the library, the joined file's size.
+    RequiredBytes,
+    /// The code of the failure a waiting placement tries again after.
+    PlacementCause,
+    /// When a waiting placement is tried again at the latest, RFC 3339 in UTC.
+    RetryAt,
+    /// How many times a waiting placement has been tried.
+    PlacementAttempts,
+    ImportReason,
+    /// The import check's code for a rejected output.
+    /// With [`DESTINATION_TAKEN`]: the library path another file holds.
+    Destination,
+    /// The media file a placed transcode became.
+    PlacedMediaFile,
+    /// What happened to the original once its transcode was placed:
+    /// a [`TranscodeOriginalOutcome`].
+    Original,
+    /// The part of a job Scryer runs itself that panicked or was running when
+    /// Scryer stopped: a [`TranscodePhase`].
+    Phase,
+    /// The times Scryer stopped without shutting down while it ran the part of
+    /// the job the `phase` fact names.
+    Deaths,
+    /// The job's runs lost to their host or connection in a row without new
+    /// finished segments.
+    LostRuns,
+    /// How long, in seconds, Scryer waited for a job's worker to come back.
+    AwaySeconds,
+    /// The signal that ended ffmpeg, by its name without `SIG`: one of
+    /// [`CRASH_SIGNALS`].
+    Signal,
+    /// The play item of a disc job a refusal is about, by its position in the
+    /// title's playlist from 0.
+    DiscItem,
+    /// The track of a disc job's piece a refusal is about, by its position in
+    /// the piece from 0.
+    DiscTrack,
+    /// The clip of a disc job a refusal is about, by its path in the disc
+    /// folder (`BDMV/STREAM/00010.m2ts`).
+    DiscClip,
+    /// A Dolby Vision profile number, as a record states it.
+    DoviProfile,
+    /// The Dolby Vision profile a job's output was to have.
+    ExpectedDoviProfile,
+    /// A Dolby Vision record's base-layer signal compatibility id.
+    DoviCompatibility,
+    /// The source video's field order, as the analysis gives it:
+    /// `interlaced`, `top_first` or `bottom_first`.
+    FieldOrder,
+    /// How many of the source video's pictures the analysis read.
+    Pictures,
+    /// How many of the pictures read were interlaced.
+    InterlacedPictures,
+    /// The profile field a refusal is about, by its path in the profile input.
+    Field,
+    /// An ffmpeg encoder name.
+    Encoder,
+    /// One argument of an Expert profile's arguments, as written.
+    Argument,
+    /// The spelling an Expert option must be written in, beside the
+    /// [`ARGUMENT_FACT`] that used another.
+    Accepted,
+}
 
-/// The stream a worker's guard named: its container id when the pass named
-/// it by id, else its index.
-pub const GUARD_STREAM_FACT: &str = "guardStream";
-/// The source stream a refusal is about, by its index among the source's
-/// streams.
-pub const STREAM_FACT: &str = "stream";
-/// The codec of the stream a refusal is about, by mediaprobe's name.
-pub const CODEC_FACT: &str = "codec";
-/// A file's container, by mediaprobe's name.
-pub const CONTAINER_FACT: &str = "container";
-/// The source video's field order, as the analysis gives it:
-/// `interlaced`, `top_first` or `bottom_first`.
-pub const FIELD_ORDER_FACT: &str = "fieldOrder";
-/// How many of the source video's pictures the analysis read.
-pub const PICTURES_FACT: &str = "pictures";
-/// How many of the pictures read were interlaced.
-pub const INTERLACED_PICTURES_FACT: &str = "interlacedPictures";
-/// The source video's width and height, for a setting its size rules out.
-pub const WIDTH_FACT: &str = "width";
-/// See [`WIDTH_FACT`].
-pub const HEIGHT_FACT: &str = "height";
-/// Free bytes on the transcode scratch's volume when it was read.
-pub const AVAILABLE_BYTES_FACT: &str = "availableBytes";
-/// Free bytes the job needs there: in scratch, what it writes next and the
-/// floor kept; in the library, the joined file's size.
-pub const REQUIRED_BYTES_FACT: &str = "requiredBytes";
-/// The code of the failure a waiting placement tries again after.
-pub const PLACEMENT_CAUSE_FACT: &str = "placementCause";
-/// When a waiting placement is tried again at the latest, RFC 3339 in UTC.
-pub const RETRY_AT_FACT: &str = "retryAt";
-/// How many times a waiting placement has been tried.
-pub const PLACEMENT_ATTEMPTS_FACT: &str = "placementAttempts";
+impl TranscodeJobFact {
+    /// Every variant, in the order the codes are listed.
+    pub const ALL: [Self; 49] = [
+        Self::Setting,
+        Self::PassEnd,
+        Self::ExitCode,
+        Self::Guard,
+        Self::Filter,
+        Self::MaxRuns,
+        Self::MaxOpenJobs,
+        Self::State,
+        Self::JoinReason,
+        Self::Check,
+        Self::SourceValue,
+        Self::OutputValue,
+        Self::ExpectedSize,
+        Self::FoundSize,
+        Self::ExpectedAttachments,
+        Self::FoundAttachments,
+        Self::Stream,
+        Self::GuardStream,
+        Self::Codec,
+        Self::Container,
+        Self::Width,
+        Self::Height,
+        Self::AvailableBytes,
+        Self::RequiredBytes,
+        Self::PlacementCause,
+        Self::RetryAt,
+        Self::PlacementAttempts,
+        Self::ImportReason,
+        Self::Destination,
+        Self::PlacedMediaFile,
+        Self::Original,
+        Self::Phase,
+        Self::Deaths,
+        Self::LostRuns,
+        Self::AwaySeconds,
+        Self::Signal,
+        Self::DiscItem,
+        Self::DiscTrack,
+        Self::DiscClip,
+        Self::DoviProfile,
+        Self::ExpectedDoviProfile,
+        Self::DoviCompatibility,
+        Self::FieldOrder,
+        Self::Pictures,
+        Self::InterlacedPictures,
+        Self::Field,
+        Self::Encoder,
+        Self::Argument,
+        Self::Accepted,
+    ];
 
-/// The import check's code for a rejected output.
-/// With [`DESTINATION_TAKEN`]: the library path another file holds.
-pub const DESTINATION_FACT: &str = "destination";
-pub const IMPORT_REASON_FACT: &str = "importReason";
-/// The media file a placed transcode became.
-pub const PLACED_MEDIA_FILE_FACT: &str = "placedMediaFile";
-/// What happened to the original once its transcode was placed:
-/// [`ORIGINAL_KEPT`], [`ORIGINAL_REMOVED`] or [`ORIGINAL_LEFT_TO_CLEANUP`].
-pub const ORIGINAL_FACT: &str = "original";
-/// [`ORIGINAL_FACT`]: the original stays next to its transcode.
-pub const ORIGINAL_KEPT: &str = "KEPT";
-/// [`ORIGINAL_FACT`]: the original was removed the way a replaced file is,
-/// through the recycle bin when it is on.
-pub const ORIGINAL_REMOVED: &str = "REMOVED";
-/// [`ORIGINAL_FACT`]: the original is a disc download, which the download
-/// cleanup removes when the removal settings and the seeding goal allow it.
-pub const ORIGINAL_LEFT_TO_CLEANUP: &str = "LEFT_TO_CLEANUP";
+    /// The stable wire code.
+    pub const fn code(self) -> &'static str {
+        match self {
+            Self::Setting => "setting",
+            Self::PassEnd => "passEnd",
+            Self::ExitCode => "exitCode",
+            Self::Guard => "guard",
+            Self::Filter => "filter",
+            Self::MaxRuns => "maxRuns",
+            Self::MaxOpenJobs => "maxOpenJobs",
+            Self::State => "state",
+            Self::JoinReason => "joinReason",
+            Self::Check => "check",
+            Self::SourceValue => "sourceValue",
+            Self::OutputValue => "outputValue",
+            Self::ExpectedSize => "expectedSize",
+            Self::FoundSize => "foundSize",
+            Self::ExpectedAttachments => "expectedAttachments",
+            Self::FoundAttachments => "foundAttachments",
+            Self::Stream => "stream",
+            Self::GuardStream => "guardStream",
+            Self::Codec => "codec",
+            Self::Container => "container",
+            Self::Width => "width",
+            Self::Height => "height",
+            Self::AvailableBytes => "availableBytes",
+            Self::RequiredBytes => "requiredBytes",
+            Self::PlacementCause => "placementCause",
+            Self::RetryAt => "retryAt",
+            Self::PlacementAttempts => "placementAttempts",
+            Self::ImportReason => "importReason",
+            Self::Destination => "destination",
+            Self::PlacedMediaFile => "placedMediaFile",
+            Self::Original => "original",
+            Self::Phase => "phase",
+            Self::Deaths => "scryerDeaths",
+            Self::LostRuns => "lostRuns",
+            Self::AwaySeconds => "awaySeconds",
+            Self::Signal => "signal",
+            Self::DiscItem => "discItem",
+            Self::DiscTrack => "discTrack",
+            Self::DiscClip => "discClip",
+            Self::DoviProfile => "doviProfile",
+            Self::ExpectedDoviProfile => "expectedDoviProfile",
+            Self::DoviCompatibility => "doviCompatibilityId",
+            Self::FieldOrder => "fieldOrder",
+            Self::Pictures => "pictures",
+            Self::InterlacedPictures => "interlacedPictures",
+            Self::Field => "field",
+            Self::Encoder => "encoder",
+            Self::Argument => "argument",
+            Self::Accepted => "accepted",
+        }
+    }
 
-/// The part of a job Scryer runs itself that panicked or was running when
-/// Scryer stopped: [`PHASE_JOIN`] or [`PHASE_PLACEMENT`].
-pub const PHASE_FACT: &str = "phase";
-/// The times Scryer stopped without shutting down while it ran the part of
-/// the job the `phase` fact names.
-pub const DEATHS_FACT: &str = "scryerDeaths";
-/// The job's runs lost to their host or connection in a row without new
-/// finished segments.
-pub const LOST_RUNS_FACT: &str = "lostRuns";
-/// How long, in seconds, Scryer waited for a job's worker to come back.
-pub const AWAY_SECONDS_FACT: &str = "awaySeconds";
-/// [`PHASE_FACT`]: the join of the job's pieces.
-pub const PHASE_JOIN: &str = "JOIN";
-/// [`PHASE_FACT`]: the verification and placement of the joined file.
-pub const PHASE_PLACEMENT: &str = "PLACEMENT";
-/// The signal that ended ffmpeg, by its name without `SIG`: one of
-/// [`CRASH_SIGNALS`].
-pub const SIGNAL_FACT: &str = "signal";
+    /// The variant a code names; `None` for a code this build does not know.
+    pub fn from_code(code: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|variant| variant.code() == code)
+    }
+}
+
+/// The code of [`TranscodeJobFact::Setting`].
+pub const SETTING_FACT: &str = TranscodeJobFact::Setting.code();
+/// The code of [`TranscodeJobFact::PassEnd`].
+pub const PASS_END_FACT: &str = TranscodeJobFact::PassEnd.code();
+/// The code of [`TranscodeJobFact::ExitCode`].
+pub const EXIT_CODE_FACT: &str = TranscodeJobFact::ExitCode.code();
+/// The code of [`TranscodeJobFact::Guard`].
+pub const GUARD_FACT: &str = TranscodeJobFact::Guard.code();
+/// The code of [`TranscodeJobFact::Filter`].
+pub const FILTER_FACT: &str = TranscodeJobFact::Filter.code();
+/// The code of [`TranscodeJobFact::MaxRuns`].
+pub const MAX_RUNS_FACT: &str = TranscodeJobFact::MaxRuns.code();
+/// The code of [`TranscodeJobFact::MaxOpenJobs`].
+pub const MAX_OPEN_JOBS_FACT: &str = TranscodeJobFact::MaxOpenJobs.code();
+/// The code of [`TranscodeJobFact::State`].
+pub const STATE_FACT: &str = TranscodeJobFact::State.code();
+/// The code of [`TranscodeJobFact::JoinReason`].
+pub const JOIN_REASON_FACT: &str = TranscodeJobFact::JoinReason.code();
+/// The code of [`TranscodeJobFact::Check`].
+pub const CHECK_FACT: &str = TranscodeJobFact::Check.code();
+/// The code of [`TranscodeJobFact::SourceValue`].
+pub const SOURCE_VALUE_FACT: &str = TranscodeJobFact::SourceValue.code();
+/// The code of [`TranscodeJobFact::OutputValue`].
+pub const OUTPUT_VALUE_FACT: &str = TranscodeJobFact::OutputValue.code();
+/// The code of [`TranscodeJobFact::ExpectedSize`].
+pub const EXPECTED_SIZE_FACT: &str = TranscodeJobFact::ExpectedSize.code();
+/// The code of [`TranscodeJobFact::FoundSize`].
+pub const FOUND_SIZE_FACT: &str = TranscodeJobFact::FoundSize.code();
+/// The code of [`TranscodeJobFact::ExpectedAttachments`].
+pub const EXPECTED_ATTACHMENTS_FACT: &str = TranscodeJobFact::ExpectedAttachments.code();
+/// The code of [`TranscodeJobFact::FoundAttachments`].
+pub const FOUND_ATTACHMENTS_FACT: &str = TranscodeJobFact::FoundAttachments.code();
+
+/// The code of [`TranscodeJobFact::GuardStream`].
+pub const GUARD_STREAM_FACT: &str = TranscodeJobFact::GuardStream.code();
+/// The code of [`TranscodeJobFact::Stream`].
+pub const STREAM_FACT: &str = TranscodeJobFact::Stream.code();
+/// The code of [`TranscodeJobFact::Codec`].
+pub const CODEC_FACT: &str = TranscodeJobFact::Codec.code();
+/// The code of [`TranscodeJobFact::Container`].
+pub const CONTAINER_FACT: &str = TranscodeJobFact::Container.code();
+/// The code of [`TranscodeJobFact::FieldOrder`].
+pub const FIELD_ORDER_FACT: &str = TranscodeJobFact::FieldOrder.code();
+/// The code of [`TranscodeJobFact::Pictures`].
+pub const PICTURES_FACT: &str = TranscodeJobFact::Pictures.code();
+/// The code of [`TranscodeJobFact::InterlacedPictures`].
+pub const INTERLACED_PICTURES_FACT: &str = TranscodeJobFact::InterlacedPictures.code();
+/// The code of [`TranscodeJobFact::Width`].
+pub const WIDTH_FACT: &str = TranscodeJobFact::Width.code();
+/// The code of [`TranscodeJobFact::Height`].
+pub const HEIGHT_FACT: &str = TranscodeJobFact::Height.code();
+/// The code of [`TranscodeJobFact::AvailableBytes`].
+pub const AVAILABLE_BYTES_FACT: &str = TranscodeJobFact::AvailableBytes.code();
+/// The code of [`TranscodeJobFact::RequiredBytes`].
+pub const REQUIRED_BYTES_FACT: &str = TranscodeJobFact::RequiredBytes.code();
+/// The code of [`TranscodeJobFact::PlacementCause`].
+pub const PLACEMENT_CAUSE_FACT: &str = TranscodeJobFact::PlacementCause.code();
+/// The code of [`TranscodeJobFact::RetryAt`].
+pub const RETRY_AT_FACT: &str = TranscodeJobFact::RetryAt.code();
+/// The code of [`TranscodeJobFact::PlacementAttempts`].
+pub const PLACEMENT_ATTEMPTS_FACT: &str = TranscodeJobFact::PlacementAttempts.code();
+
+/// The code of [`TranscodeJobFact::Destination`].
+pub const DESTINATION_FACT: &str = TranscodeJobFact::Destination.code();
+/// The code of [`TranscodeJobFact::ImportReason`].
+pub const IMPORT_REASON_FACT: &str = TranscodeJobFact::ImportReason.code();
+/// The code of [`TranscodeJobFact::PlacedMediaFile`].
+pub const PLACED_MEDIA_FILE_FACT: &str = TranscodeJobFact::PlacedMediaFile.code();
+/// The code of [`TranscodeJobFact::Original`].
+pub const ORIGINAL_FACT: &str = TranscodeJobFact::Original.code();
+/// What happened to the original once its transcode was placed, as the
+/// [`ORIGINAL_FACT`] states it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum TranscodeOriginalOutcome {
+    /// The original stays next to its transcode.
+    Kept,
+    /// The original was removed the way a replaced file is, through the
+    /// recycle bin when it is on.
+    Removed,
+    /// The original is a disc download, which the download cleanup removes
+    /// when the removal settings and the seeding goal allow it.
+    LeftToCleanup,
+}
+
+impl TranscodeOriginalOutcome {
+    /// Every variant, in the order the codes are listed.
+    pub const ALL: [Self; 3] = [Self::Kept, Self::Removed, Self::LeftToCleanup];
+
+    /// The stable wire value.
+    pub const fn code(self) -> &'static str {
+        match self {
+            Self::Kept => "KEPT",
+            Self::Removed => "REMOVED",
+            Self::LeftToCleanup => "LEFT_TO_CLEANUP",
+        }
+    }
+
+    /// The variant a value names; `None` for a value this build does not know.
+    pub fn from_code(code: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|variant| variant.code() == code)
+    }
+}
+
+/// The code of [`TranscodeJobFact::Phase`].
+pub const PHASE_FACT: &str = TranscodeJobFact::Phase.code();
+/// The code of [`TranscodeJobFact::Deaths`].
+pub const DEATHS_FACT: &str = TranscodeJobFact::Deaths.code();
+/// The code of [`TranscodeJobFact::LostRuns`].
+pub const LOST_RUNS_FACT: &str = TranscodeJobFact::LostRuns.code();
+/// The code of [`TranscodeJobFact::AwaySeconds`].
+pub const AWAY_SECONDS_FACT: &str = TranscodeJobFact::AwaySeconds.code();
+/// The part of a job Scryer runs itself, as the [`PHASE_FACT`] and the
+/// job's stored death counts name it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum TranscodePhase {
+    /// The join of the job's pieces.
+    Join,
+    /// The verification and placement of the joined file.
+    Placement,
+}
+
+impl TranscodePhase {
+    /// Every variant, in the order the codes are listed.
+    pub const ALL: [Self; 2] = [Self::Join, Self::Placement];
+
+    /// The stable wire and stored value.
+    pub const fn code(self) -> &'static str {
+        match self {
+            Self::Join => "JOIN",
+            Self::Placement => "PLACEMENT",
+        }
+    }
+
+    /// The variant a value names; `None` for a value this build does not know.
+    pub fn from_code(code: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|variant| variant.code() == code)
+    }
+}
+/// The code of [`TranscodeJobFact::Signal`].
+pub const SIGNAL_FACT: &str = TranscodeJobFact::Signal.code();
 /// The signals that mean ffmpeg crashed, as opposed to being stopped: a
 /// fault, an abort or a trap. A job whose ffmpeg one of these ends fails
 /// with [`FFMPEG_CRASHED`]; any other signal is an ordinary failed pass.
 pub const CRASH_SIGNALS: &[&str] = &["SEGV", "ILL", "ABRT", "BUS", "FPE", "SYS", "TRAP"];
 
-/// The play item of a disc job a refusal is about, by its position in the
-/// title's playlist from 0.
-pub const DISC_ITEM_FACT: &str = "discItem";
-/// The track of a disc job's piece a refusal is about, by its position in
-/// the piece from 0.
-pub const DISC_TRACK_FACT: &str = "discTrack";
-/// The clip of a disc job a refusal is about, by its path in the disc
-/// folder (`BDMV/STREAM/00010.m2ts`).
-pub const DISC_CLIP_FACT: &str = "discClip";
-/// A Dolby Vision profile number, as a record states it.
-pub const DOVI_PROFILE_FACT: &str = "doviProfile";
-/// The Dolby Vision profile a job's output was to have.
-pub const EXPECTED_DOVI_PROFILE_FACT: &str = "expectedDoviProfile";
-/// A Dolby Vision record's base-layer signal compatibility id.
-pub const DOVI_COMPATIBILITY_FACT: &str = "doviCompatibilityId";
+/// The code of [`TranscodeJobFact::DiscItem`].
+pub const DISC_ITEM_FACT: &str = TranscodeJobFact::DiscItem.code();
+/// The code of [`TranscodeJobFact::DiscTrack`].
+pub const DISC_TRACK_FACT: &str = TranscodeJobFact::DiscTrack.code();
+/// The code of [`TranscodeJobFact::DiscClip`].
+pub const DISC_CLIP_FACT: &str = TranscodeJobFact::DiscClip.code();
+/// The code of [`TranscodeJobFact::DoviProfile`].
+pub const DOVI_PROFILE_FACT: &str = TranscodeJobFact::DoviProfile.code();
+/// The code of [`TranscodeJobFact::ExpectedDoviProfile`].
+pub const EXPECTED_DOVI_PROFILE_FACT: &str = TranscodeJobFact::ExpectedDoviProfile.code();
+/// The code of [`TranscodeJobFact::DoviCompatibility`].
+pub const DOVI_COMPATIBILITY_FACT: &str = TranscodeJobFact::DoviCompatibility.code();
 
-/// The profile field a refusal is about, by its path in the profile input.
-pub const FIELD_FACT: &str = "field";
-/// An ffmpeg encoder name.
-pub const ENCODER_FACT: &str = "encoder";
-/// One argument of an Expert profile's arguments, as written.
-pub const ARGUMENT_FACT: &str = "argument";
-/// The spelling an Expert option must be written in, beside the
-/// [`ARGUMENT_FACT`] that used another.
-pub const ACCEPTED_FACT: &str = "accepted";
+/// The code of [`TranscodeJobFact::Field`].
+pub const FIELD_FACT: &str = TranscodeJobFact::Field.code();
+/// The code of [`TranscodeJobFact::Encoder`].
+pub const ENCODER_FACT: &str = TranscodeJobFact::Encoder.code();
+/// The code of [`TranscodeJobFact::Argument`].
+pub const ARGUMENT_FACT: &str = TranscodeJobFact::Argument.code();
+/// The code of [`TranscodeJobFact::Accepted`].
+pub const ACCEPTED_FACT: &str = TranscodeJobFact::Accepted.code();
 
 /// Every refusal fact key this area publishes.
 pub const ALL_FACTS: &[&str] = &[
@@ -965,5 +1230,89 @@ mod tests {
             assert!(key.chars().all(|c| c.is_ascii_alphanumeric()), "{key}");
             assert!(!matches!(*key, "code" | "reason"), "{key}");
         }
+    }
+
+    /// Released fact keys and values are kept byte for byte.
+    #[test]
+    fn fact_keys_and_values_keep_their_wire_spelling() {
+        let keys = TranscodeJobFact::ALL.map(TranscodeJobFact::code);
+        assert_eq!(
+            keys,
+            [
+                "setting",
+                "passEnd",
+                "exitCode",
+                "guard",
+                "filter",
+                "maxRuns",
+                "maxOpenJobs",
+                "state",
+                "joinReason",
+                "check",
+                "sourceValue",
+                "outputValue",
+                "expectedSize",
+                "foundSize",
+                "expectedAttachments",
+                "foundAttachments",
+                "stream",
+                "guardStream",
+                "codec",
+                "container",
+                "width",
+                "height",
+                "availableBytes",
+                "requiredBytes",
+                "placementCause",
+                "retryAt",
+                "placementAttempts",
+                "importReason",
+                "destination",
+                "placedMediaFile",
+                "original",
+                "phase",
+                "scryerDeaths",
+                "lostRuns",
+                "awaySeconds",
+                "signal",
+                "discItem",
+                "discTrack",
+                "discClip",
+                "doviProfile",
+                "expectedDoviProfile",
+                "doviCompatibilityId",
+                "fieldOrder",
+                "pictures",
+                "interlacedPictures",
+                "field",
+                "encoder",
+                "argument",
+                "accepted",
+            ]
+        );
+        assert_eq!(keys, *ALL_FACTS);
+        for fact in TranscodeJobFact::ALL {
+            assert_eq!(TranscodeJobFact::from_code(fact.code()), Some(fact));
+        }
+        assert_eq!(TranscodeJobFact::from_code("syntheticFact"), None);
+        assert_eq!(
+            TranscodeOriginalOutcome::ALL.map(TranscodeOriginalOutcome::code),
+            ["KEPT", "REMOVED", "LEFT_TO_CLEANUP"]
+        );
+        for outcome in TranscodeOriginalOutcome::ALL {
+            assert_eq!(
+                TranscodeOriginalOutcome::from_code(outcome.code()),
+                Some(outcome)
+            );
+        }
+        assert_eq!(TranscodeOriginalOutcome::from_code("SYNTHETIC"), None);
+        assert_eq!(
+            TranscodePhase::ALL.map(TranscodePhase::code),
+            ["JOIN", "PLACEMENT"]
+        );
+        for phase in TranscodePhase::ALL {
+            assert_eq!(TranscodePhase::from_code(phase.code()), Some(phase));
+        }
+        assert_eq!(TranscodePhase::from_code("SYNTHETIC"), None);
     }
 }

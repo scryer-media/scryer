@@ -1003,9 +1003,9 @@ async fn a_placement_cut_off_by_a_crash_after_the_file_landed_ends_placed() {
         assert_eq!(
             job_fact(&job, job_refusal::ORIGINAL_FACT),
             Some(if placed.original_removed {
-                job_refusal::ORIGINAL_REMOVED
+                job_refusal::TranscodeOriginalOutcome::Removed.code()
             } else {
-                job_refusal::ORIGINAL_KEPT
+                job_refusal::TranscodeOriginalOutcome::Kept.code()
             }),
             "{name}"
         );
@@ -1071,7 +1071,7 @@ async fn a_placement_cut_off_by_a_crash_before_the_file_landed_fails() {
         );
         assert_eq!(
             job_fact(&job, job_refusal::PHASE_FACT),
-            Some(job_refusal::PHASE_PLACEMENT),
+            Some(job_refusal::TranscodePhase::Placement.code()),
             "{name}"
         );
         assert_original_kept(&placement).await;
@@ -1140,7 +1140,7 @@ async fn a_placement_whose_check_died_with_scryer_fails_without_checking_again()
         held.placement_settle = true;
         // The deaths a job is let pass under its placement are spent.
         held.ledger.scryer_deaths = vec![crate::transcoding::jobs::TranscodePhaseDeaths {
-            phase: job_refusal::PHASE_PLACEMENT.to_string(),
+            phase: job_refusal::TranscodePhase::Placement.code().to_string(),
             count: crate::transcoding::jobs::SCRYER_DEATHS_ALLOWED,
         }];
         jobs.update(&held, None).await.expect("check recorded");
@@ -1167,7 +1167,7 @@ async fn a_placement_whose_check_died_with_scryer_fails_without_checking_again()
         );
         assert_eq!(
             job_fact(&job, job_refusal::PHASE_FACT),
-            Some(job_refusal::PHASE_PLACEMENT),
+            Some(job_refusal::TranscodePhase::Placement.code()),
             "{name}"
         );
         assert_eq!(job_fact(&job, job_refusal::PLACED_MEDIA_FILE_FACT), None);

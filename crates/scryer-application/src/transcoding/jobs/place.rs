@@ -109,10 +109,11 @@ impl PlacedTranscode {
             RefusalFact::new(
                 refusal::ORIGINAL_FACT,
                 if self.original_removed {
-                    refusal::ORIGINAL_REMOVED
+                    refusal::TranscodeOriginalOutcome::Removed
                 } else {
-                    refusal::ORIGINAL_KEPT
-                },
+                    refusal::TranscodeOriginalOutcome::Kept
+                }
+                .code(),
             ),
         ]
     }

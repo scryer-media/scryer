@@ -56,13 +56,47 @@ pub const ALL_FACTS: &[&str] = &[
 /// are not refusals of an operator's request: they travel with the pass, so a
 /// log or a worker report can say why the mapping was not used.
 pub mod unavailable {
-    /// No mapping of the executor holds the source, or a name below the
-    /// mapped prefix cannot be written on the executor's side.
-    pub const NO_MAPPING: &str = "TRANSCODE_MAPPED_SOURCE_NO_MAPPING";
-    /// Scryer could not open or read the source to take its content proof.
-    pub const SOURCE_UNREADABLE: &str = "TRANSCODE_MAPPED_SOURCE_SOURCE_UNREADABLE";
-    /// The stored content proof's digest is not 64 hex digits.
-    pub const PROOF_MALFORMED: &str = "TRANSCODE_MAPPED_SOURCE_PROOF_MALFORMED";
+    /// Why a pass gets no mapped source and reads its source over the link.
+    #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+    pub enum MappedSourceReason {
+        /// No mapping of the executor holds the source, or a name below the
+        /// mapped prefix cannot be written on the executor's side.
+        NoMapping,
+        /// Scryer could not open or read the source to take its content proof.
+        SourceUnreadable,
+        /// The stored content proof's digest is not 64 hex digits.
+        ProofMalformed,
+    }
+
+    impl MappedSourceReason {
+        /// Every variant, in the order the codes are listed.
+        pub const ALL: [Self; 3] = [
+            Self::NoMapping,
+            Self::SourceUnreadable,
+            Self::ProofMalformed,
+        ];
+
+        /// The stable wire code.
+        pub const fn code(self) -> &'static str {
+            match self {
+                Self::NoMapping => "TRANSCODE_MAPPED_SOURCE_NO_MAPPING",
+                Self::SourceUnreadable => "TRANSCODE_MAPPED_SOURCE_SOURCE_UNREADABLE",
+                Self::ProofMalformed => "TRANSCODE_MAPPED_SOURCE_PROOF_MALFORMED",
+            }
+        }
+
+        /// The variant a code names; `None` for a code this build does not know.
+        pub fn from_code(code: &str) -> Option<Self> {
+            Self::ALL.into_iter().find(|variant| variant.code() == code)
+        }
+    }
+
+    /// The code of [`MappedSourceReason::NoMapping`].
+    pub const NO_MAPPING: &str = MappedSourceReason::NoMapping.code();
+    /// The code of [`MappedSourceReason::SourceUnreadable`].
+    pub const SOURCE_UNREADABLE: &str = MappedSourceReason::SourceUnreadable.code();
+    /// The code of [`MappedSourceReason::ProofMalformed`].
+    pub const PROOF_MALFORMED: &str = MappedSourceReason::ProofMalformed.code();
 
     /// Every reason a mapped source is unavailable.
     pub const ALL: &[&str] = &[NO_MAPPING, SOURCE_UNREADABLE, PROOF_MALFORMED];
@@ -111,5 +145,28 @@ mod tests {
             assert!(key.chars().all(|c| c.is_ascii_alphanumeric()), "{key}");
             assert!(!matches!(*key, "code" | "reason"), "{key}");
         }
+    }
+
+    /// Released codes are kept byte for byte.
+    #[test]
+    fn mapped_source_reasons_keep_their_codes() {
+        use unavailable::MappedSourceReason;
+        let codes = MappedSourceReason::ALL.map(MappedSourceReason::code);
+        assert_eq!(
+            codes,
+            [
+                "TRANSCODE_MAPPED_SOURCE_NO_MAPPING",
+                "TRANSCODE_MAPPED_SOURCE_SOURCE_UNREADABLE",
+                "TRANSCODE_MAPPED_SOURCE_PROOF_MALFORMED",
+            ]
+        );
+        assert_eq!(codes, *unavailable::ALL);
+        for reason in MappedSourceReason::ALL {
+            assert_eq!(MappedSourceReason::from_code(reason.code()), Some(reason));
+        }
+        assert_eq!(
+            MappedSourceReason::from_code("TRANSCODE_MAPPED_SOURCE_SYNTHETIC"),
+            None
+        );
     }
 }

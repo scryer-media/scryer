@@ -243,16 +243,22 @@ pub(super) fn worker_away_reason(away: StdDuration) -> RequeueReason {
 
 /// Count one more death of Scryer under `phase` on the job. Returns the
 /// count, and whether it is past [`SCRYER_DEATHS_ALLOWED`].
-pub(super) fn count_scryer_death(job: &mut TranscodeJob, phase: &str) -> (u32, bool) {
+pub(super) fn count_scryer_death(
+    job: &mut TranscodeJob,
+    phase: refusal::TranscodePhase,
+) -> (u32, bool) {
     let deaths = &mut job.ledger.scryer_deaths;
-    let count = match deaths.iter_mut().find(|deaths| deaths.phase == phase) {
+    let count = match deaths
+        .iter_mut()
+        .find(|deaths| refusal::TranscodePhase::from_code(&deaths.phase) == Some(phase))
+    {
         Some(held) => {
             held.count = held.count.saturating_add(1);
             held.count
         }
         None => {
             deaths.push(TranscodePhaseDeaths {
-                phase: phase.to_string(),
+                phase: phase.code().to_string(),
                 count: 1,
             });
             1
