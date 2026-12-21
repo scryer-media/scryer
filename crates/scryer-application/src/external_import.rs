@@ -1014,14 +1014,6 @@ impl ExternalArrClient {
             .collect())
     }
 
-    async fn api_get<T>(&self, path: &str) -> AppResult<T>
-    where
-        T: for<'de> Deserialize<'de>,
-    {
-        let body = self.api_body(path).await?;
-        body.decode()
-    }
-
     async fn api_body(&self, path: &str) -> AppResult<SourceBody> {
         self.ensure_supported_system_status().await?;
         let api_prefix = self.ensure_supported_api_prefix().await?;

@@ -103,7 +103,7 @@ impl<'a> HistoryRecord<'a> {
 
     fn data_value(
         &self,
-        pick: fn(&HistoryData<'a>) -> &Option<DataEntry<'a>>,
+        pick: for<'r> fn(&'r HistoryData<'a>) -> &'r Option<DataEntry<'a>>,
     ) -> Option<&Field<'a>> {
         let data = self.data.as_ref()?.0.as_ref()?;
         pick(data).as_ref().map(|entry| &entry.value)

@@ -977,7 +977,9 @@ mod tests {
 
     #[test]
     fn a_quality_key_replaces_the_model_even_when_it_is_not_an_object() {
-        let model = |json: &str| decode::<QualityModel<'_>>(json);
+        fn model(json: &str) -> QualityModel<'_> {
+            decode(json)
+        }
         let nested = model(r#"{"quality": {"source": "bluray"}, "source": "tv"}"#);
         assert_eq!(
             nested.view().source.and_then(Scalar::as_str),

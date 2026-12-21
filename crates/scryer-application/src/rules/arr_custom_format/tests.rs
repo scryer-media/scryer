@@ -1149,7 +1149,7 @@ fn a_pasted_format_reads_like_a_parsed_object() {
     }"#;
     let inspected = inspection::inspect(paste, ArrSourceApplication::Radarr).unwrap();
     let format = &inspected.formats[0];
-    assert_eq!(format.id, "12");
+    assert_eq!(format.id, "$:12");
     assert_eq!(format.name, "Synthetic Format");
     assert_eq!(
         format.suggested_scores,
