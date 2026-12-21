@@ -4940,7 +4940,7 @@ const nl: LocaleDictionary = {
   "discovery.topReason.popular": "Populair",
   "discovery.topReason.charting": "In de hitlijsten",
   "discovery.topReason.newRelease": "Nieuwe release",
-  "discovery.topReason.curated": "Keuze van de redactie",
+  "discovery.topReason.curated": "Samengestelde lijst",
   "discovery.hiddenTitles": "Verborgen titels",
   "discovery.showHidden": "Verborgen tonen",
   "discovery.updatePending": "Update in behandeling",

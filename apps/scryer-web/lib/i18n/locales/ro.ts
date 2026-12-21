@@ -5358,7 +5358,7 @@ const ro: LocaleDictionary = {
   "discovery.topReason.popular": "Popular",
   "discovery.topReason.charting": "În topuri",
   "discovery.topReason.newRelease": "Lansare nouă",
-  "discovery.topReason.curated": "Alegerea redacției",
+  "discovery.topReason.curated": "Listă selectată",
   "discovery.hiddenTitles": "Titluri ascunse",
   "discovery.showHidden": "Afișează ascunsele",
   "discovery.updatePending": "Actualizare în așteptare",

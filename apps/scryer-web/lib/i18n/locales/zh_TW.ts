@@ -1806,7 +1806,7 @@ const zh_TW: LocaleDictionary = {
   "discovery.topReason.popular": "熱門",
   "discovery.topReason.charting": "登上排行榜",
   "discovery.topReason.newRelease": "新發行",
-  "discovery.topReason.curated": "編輯精選",
+  "discovery.topReason.curated": "精選片單",
   "discovery.hiddenTitles": "已隱藏作品",
   "discovery.showHidden": "顯示已隱藏",
   "discovery.updatePending": "等待更新",

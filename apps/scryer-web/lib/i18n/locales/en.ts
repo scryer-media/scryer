@@ -5230,7 +5230,7 @@ const en: LocaleDictionary = {
   "discovery.topReason.popular": "Popular",
   "discovery.topReason.charting": "On the charts",
   "discovery.topReason.newRelease": "New release",
-  "discovery.topReason.curated": "Editor's pick",
+  "discovery.topReason.curated": "Curated list",
   "discovery.hiddenTitles": "Hidden titles",
   "discovery.showHidden": "Show hidden",
   "discovery.updatePending": "Update pending",

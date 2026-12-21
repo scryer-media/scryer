@@ -5280,7 +5280,7 @@ const sv: LocaleDictionary = {
   "discovery.topReason.popular": "Populär",
   "discovery.topReason.charting": "På topplistorna",
   "discovery.topReason.newRelease": "Nysläpp",
-  "discovery.topReason.curated": "Redaktionens val",
+  "discovery.topReason.curated": "Kurerad lista",
   "discovery.hiddenTitles": "Dolda titlar",
   "discovery.showHidden": "Visa dolda",
   "discovery.updatePending": "Uppdatering väntar",

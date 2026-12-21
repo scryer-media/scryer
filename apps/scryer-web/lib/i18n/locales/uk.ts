@@ -5287,7 +5287,7 @@ const uk: LocaleDictionary = {
   "discovery.topReason.popular": "Популярне",
   "discovery.topReason.charting": "У чартах",
   "discovery.topReason.newRelease": "Новинка",
-  "discovery.topReason.curated": "Вибір редакції",
+  "discovery.topReason.curated": "Добірка",
   "discovery.hiddenTitles": "Приховані тайтли",
   "discovery.showHidden": "Показати приховані",
   "discovery.updatePending": "Очікує оновлення",

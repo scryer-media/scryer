@@ -5279,7 +5279,7 @@ const da: LocaleDictionary = {
   "discovery.topReason.popular": "Populær",
   "discovery.topReason.charting": "På hitlisterne",
   "discovery.topReason.newRelease": "Ny udgivelse",
-  "discovery.topReason.curated": "Redaktionens valg",
+  "discovery.topReason.curated": "Kurateret liste",
   "discovery.hiddenTitles": "Skjulte titler",
   "discovery.showHidden": "Vis skjulte",
   "discovery.updatePending": "Opdatering venter",

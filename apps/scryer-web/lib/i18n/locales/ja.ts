@@ -6491,7 +6491,7 @@ const ja: LocaleDictionary = {
   "discovery.topReason.popular": "人気",
   "discovery.topReason.charting": "ランキング入り",
   "discovery.topReason.newRelease": "新作",
-  "discovery.topReason.curated": "編集部のおすすめ",
+  "discovery.topReason.curated": "厳選リスト",
   "discovery.hiddenTitles": "非表示のタイトル",
   "discovery.showHidden": "非表示を表示",
   "discovery.updatePending": "更新待ち",

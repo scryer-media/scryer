@@ -6362,7 +6362,7 @@ const ko: LocaleDictionary = {
   "discovery.topReason.popular": "인기",
   "discovery.topReason.charting": "차트 진입",
   "discovery.topReason.newRelease": "신작",
-  "discovery.topReason.curated": "에디터 추천",
+  "discovery.topReason.curated": "큐레이션 목록",
   "discovery.hiddenTitles": "숨긴 타이틀",
   "discovery.showHidden": "숨긴 항목 표시",
   "discovery.updatePending": "업데이트 대기 중",

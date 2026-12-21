@@ -5288,7 +5288,7 @@ const nb: LocaleDictionary = {
   "discovery.topReason.popular": "Populær",
   "discovery.topReason.charting": "På listene",
   "discovery.topReason.newRelease": "Ny utgivelse",
-  "discovery.topReason.curated": "Redaksjonens valg",
+  "discovery.topReason.curated": "Kuratert liste",
   "discovery.hiddenTitles": "Skjulte titler",
   "discovery.showHidden": "Vis skjulte",
   "discovery.updatePending": "Oppdatering venter",

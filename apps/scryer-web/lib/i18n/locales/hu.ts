@@ -5309,7 +5309,7 @@ const hu: LocaleDictionary = {
   "discovery.topReason.popular": "Népszerű",
   "discovery.topReason.charting": "A toplistákon",
   "discovery.topReason.newRelease": "Új megjelenés",
-  "discovery.topReason.curated": "A szerkesztőség ajánlja",
+  "discovery.topReason.curated": "Válogatott lista",
   "discovery.hiddenTitles": "Rejtett címek",
   "discovery.showHidden": "Rejtettek megjelenítése",
   "discovery.updatePending": "Frissítés függőben",

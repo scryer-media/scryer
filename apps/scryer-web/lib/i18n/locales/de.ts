@@ -6521,7 +6521,7 @@ const de: LocaleDictionary = {
   "discovery.topReason.popular": "Beliebt",
   "discovery.topReason.charting": "In den Charts",
   "discovery.topReason.newRelease": "Neuerscheinung",
-  "discovery.topReason.curated": "Redaktionstipp",
+  "discovery.topReason.curated": "Kuratierte Liste",
   "discovery.hiddenTitles": "Ausgeblendete Titel",
   "discovery.showHidden": "Ausgeblendete anzeigen",
   "discovery.updatePending": "Aktualisierung ausstehend",

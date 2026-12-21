@@ -6544,7 +6544,7 @@ const es: LocaleDictionary = {
   "discovery.topReason.popular": "Popular",
   "discovery.topReason.charting": "En las listas",
   "discovery.topReason.newRelease": "Novedad",
-  "discovery.topReason.curated": "Selección editorial",
+  "discovery.topReason.curated": "Lista seleccionada",
   "discovery.hiddenTitles": "Títulos ocultos",
   "discovery.showHidden": "Mostrar ocultos",
   "discovery.updatePending": "Actualización pendiente",

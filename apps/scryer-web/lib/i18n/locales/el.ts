@@ -5378,7 +5378,7 @@ const el: LocaleDictionary = {
   "discovery.topReason.popular": "Δημοφιλές",
   "discovery.topReason.charting": "Στις λίστες επιτυχιών",
   "discovery.topReason.newRelease": "Νέα κυκλοφορία",
-  "discovery.topReason.curated": "Επιλογή της σύνταξης",
+  "discovery.topReason.curated": "Επιμελημένη λίστα",
   "discovery.hiddenTitles": "Κρυφοί τίτλοι",
   "discovery.showHidden": "Εμφάνιση κρυφών",
   "discovery.updatePending": "Εκκρεμεί ενημέρωση",

@@ -5287,7 +5287,7 @@ const sr: LocaleDictionary = {
   "discovery.topReason.popular": "Популарно",
   "discovery.topReason.charting": "На топ-листама",
   "discovery.topReason.newRelease": "Ново издање",
-  "discovery.topReason.curated": "Избор уредништва",
+  "discovery.topReason.curated": "Одабрана листа",
   "discovery.hiddenTitles": "Скривени наслови",
   "discovery.showHidden": "Прикажи скривене",
   "discovery.updatePending": "Ажурирање на чекању",

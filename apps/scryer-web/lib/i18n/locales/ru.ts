@@ -462,7 +462,7 @@ const ru: LocaleDictionary = {
   "discovery.topReason.popular": "Популярное",
   "discovery.topReason.charting": "В чартах",
   "discovery.topReason.newRelease": "Новинка",
-  "discovery.topReason.curated": "Выбор редакции",
+  "discovery.topReason.curated": "Подборка",
   "discovery.hiddenTitles": "Скрытые произведения",
   "discovery.showHidden": "Показать скрытые",
   "discovery.updatePending": "Ожидается обновление",

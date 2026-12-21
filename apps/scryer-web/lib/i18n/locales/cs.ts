@@ -2162,7 +2162,7 @@ const cs: LocaleDictionary = {
   "discovery.topReason.popular": "Populární",
   "discovery.topReason.charting": "V žebříčcích",
   "discovery.topReason.newRelease": "Novinka",
-  "discovery.topReason.curated": "Výběr redakce",
+  "discovery.topReason.curated": "Kurátorský seznam",
   "discovery.hiddenTitles": "Skryté tituly",
   "discovery.showHidden": "Zobrazit skryté",
   "discovery.updatePending": "Aktualizace čeká",

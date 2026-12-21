@@ -5196,7 +5196,7 @@ const tr: LocaleDictionary = {
   "discovery.topReason.popular": "Popüler",
   "discovery.topReason.charting": "Listelerde",
   "discovery.topReason.newRelease": "Yeni çıkan",
-  "discovery.topReason.curated": "Editörün seçimi",
+  "discovery.topReason.curated": "Seçilmiş liste",
   "discovery.hiddenTitles": "Gizlenen yapımlar",
   "discovery.showHidden": "Gizlenenleri göster",
   "discovery.updatePending": "Güncelleme bekliyor",

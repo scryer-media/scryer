@@ -6523,7 +6523,7 @@ const pt_BR: LocaleDictionary = {
   "discovery.topReason.popular": "Popular",
   "discovery.topReason.charting": "Nas paradas",
   "discovery.topReason.newRelease": "Lançamento",
-  "discovery.topReason.curated": "Escolha da redação",
+  "discovery.topReason.curated": "Lista selecionada",
   "discovery.hiddenTitles": "Títulos ocultos",
   "discovery.showHidden": "Mostrar ocultos",
   "discovery.updatePending": "Atualização pendente",

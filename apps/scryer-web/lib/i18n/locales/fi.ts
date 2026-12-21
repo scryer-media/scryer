@@ -5284,7 +5284,7 @@ const fi: LocaleDictionary = {
   "discovery.topReason.popular": "Suosittu",
   "discovery.topReason.charting": "Listoilla",
   "discovery.topReason.newRelease": "Uutuus",
-  "discovery.topReason.curated": "Toimituksen valinta",
+  "discovery.topReason.curated": "Koottu lista",
   "discovery.hiddenTitles": "Piilotetut nimikkeet",
   "discovery.showHidden": "Näytä piilotetut",
   "discovery.updatePending": "Päivitys odottaa",

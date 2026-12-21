@@ -6512,7 +6512,7 @@ const it: LocaleDictionary = {
   "discovery.topReason.popular": "Popolare",
   "discovery.topReason.charting": "In classifica",
   "discovery.topReason.newRelease": "Nuova uscita",
-  "discovery.topReason.curated": "Scelta della redazione",
+  "discovery.topReason.curated": "Lista curata",
   "discovery.hiddenTitles": "Titoli nascosti",
   "discovery.showHidden": "Mostra nascosti",
   "discovery.updatePending": "Aggiornamento in sospeso",

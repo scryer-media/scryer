@@ -5334,7 +5334,7 @@ const pl: LocaleDictionary = {
   "discovery.topReason.popular": "Popularne",
   "discovery.topReason.charting": "W rankingach",
   "discovery.topReason.newRelease": "Nowość",
-  "discovery.topReason.curated": "Wybór redakcji",
+  "discovery.topReason.curated": "Wyselekcjonowana lista",
   "discovery.hiddenTitles": "Ukryte tytuły",
   "discovery.showHidden": "Pokaż ukryte",
   "discovery.updatePending": "Oczekuje na aktualizację",

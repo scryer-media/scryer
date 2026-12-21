@@ -6114,7 +6114,7 @@ const zh_CN: LocaleDictionary = {
   "discovery.topReason.popular": "热门",
   "discovery.topReason.charting": "登上榜单",
   "discovery.topReason.newRelease": "新发行",
-  "discovery.topReason.curated": "编辑精选",
+  "discovery.topReason.curated": "精选片单",
   "discovery.hiddenTitles": "已隐藏作品",
   "discovery.showHidden": "显示已隐藏",
   "discovery.updatePending": "等待更新",
