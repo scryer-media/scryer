@@ -549,6 +549,8 @@ export function OpticalImportDialog({
   // replaces the inspection's titles the list starts again, and a page
   // asked for in the old one is dropped instead of appended.
   const titlesGeneration = useRef(0);
+  // What the titles on screen were listed for.
+  const shownFor = useRef<string | null>(null);
   // How many titles were listed, so a new listing reads as many again and
   // titles loaded with "Load more" stay listed.
   const listedTitles = useRef<{ importId: string | null; count: number }>({
@@ -566,6 +568,11 @@ export function OpticalImportDialog({
   useEffect(() => {
     if (!titlesImportId) return;
     const generation = ++titlesGeneration.current;
+    // A film's list is never shown for a series, nor the other way round:
+    // the old one goes at once, not when the new one arrives.
+    const key = `${titlesImportId}:${listedFor}`;
+    if (shownFor.current !== null && shownFor.current !== key) setFolder(null);
+    shownFor.current = key;
     const want =
       listedTitles.current.importId === titlesImportId
         ? Math.max(DISC_TITLES_PAGE, listedTitles.current.count)
@@ -718,8 +725,7 @@ export function OpticalImportDialog({
   // runtime, only chosen by the operator. Before the import is linked, or
   // when its start was refused, the title it is for says which flow shows.
   const mapsEpisodes = opticalImportMapsEpisodes(
-    row?.titleFacet ??
-      (target && target.id === targetId ? target.facet : null),
+    row?.titleFacet ?? (target && target.id === targetId ? target.facet : null),
   );
   const episodesFor = mapsEpisodes ? titleId : null;
   useEffect(() => {
