@@ -1,4 +1,5 @@
 use super::*;
+use serde_json::{Value, json};
 use crate::metadata::gateway::client::{InstanceAuth, MtlsState, SmgEnrollmentConfig};
 use wiremock::{
     Mock, MockServer, ResponseTemplate,
@@ -1311,6 +1312,7 @@ fn auth_failure_message_format_and_code_set_are_pinned() {
     for (constant, code) in [
         ("RECONNECT_REQUIRED", "reconnect_required"),
         ("PROVIDER_REJECTED", "provider_rejected"),
+        ("ACCESS_DENIED", "access_denied"),
         ("rate_limited_failure(", "rate_limited"),
     ] {
         if flat.contains(constant) {

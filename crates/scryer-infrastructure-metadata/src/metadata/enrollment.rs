@@ -134,13 +134,114 @@ pub(crate) enum VersionCompatibilityErrorCode {
     Other,
 }
 
+/// SMG's compatibility verdict for this Scryer version. Read without regard
+/// to ASCII case; a value this release does not know keeps its text.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum VersionCompatibilityStatus {
+    Supported,
+    Deprecated,
+    Blocked,
+    Unknown,
+    Unrecognized(String),
+}
+
+impl VersionCompatibilityStatus {
+    fn from_wire(value: &str) -> Self {
+        const KNOWN: [(&str, VersionCompatibilityStatus); 4] = [
+            ("supported", VersionCompatibilityStatus::Supported),
+            ("deprecated", VersionCompatibilityStatus::Deprecated),
+            ("blocked", VersionCompatibilityStatus::Blocked),
+            ("unknown", VersionCompatibilityStatus::Unknown),
+        ];
+        KNOWN
+            .into_iter()
+            .find(|(wire, _)| value.eq_ignore_ascii_case(wire))
+            .map_or_else(|| Self::Unrecognized(value.to_owned()), |(_, status)| status)
+    }
+
+    /// The wire text: the lower-case name of a known verdict, or the text
+    /// SMG sent for one this release does not know.
+    pub(crate) fn into_wire(self) -> String {
+        match self {
+            Self::Supported => "supported".to_owned(),
+            Self::Deprecated => "deprecated".to_owned(),
+            Self::Blocked => "blocked".to_owned(),
+            Self::Unknown => "unknown".to_owned(),
+            Self::Unrecognized(text) => text,
+        }
+    }
+}
+
+impl<'de> Deserialize<'de> for VersionCompatibilityStatus {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        struct StatusVisitor;
+
+        impl serde::de::Visitor<'_> for StatusVisitor {
+            type Value = VersionCompatibilityStatus;
+
+            fn expecting(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                f.write_str("a compatibility status string")
+            }
+
+            fn visit_str<E: serde::de::Error>(self, value: &str) -> Result<Self::Value, E> {
+                Ok(VersionCompatibilityStatus::from_wire(value))
+            }
+        }
+
+        deserializer.deserialize_str(StatusVisitor)
+    }
+}
+
+/// `/api/register-challenge` request body.
+#[derive(Serialize)]
+struct PqChallengeRequest<'a> {
+    client_family: &'a str,
+    instance_id: &'a str,
+    secret_id: &'a str,
+    version: &'a str,
+}
+
+/// `/api/register-key` request body.
+#[derive(Serialize)]
+struct PqRegisterRequest<'a> {
+    challenge_id: &'a str,
+    client_family: &'a str,
+    instance_id: &'a str,
+    secret_id: &'a str,
+    version: &'a str,
+    public_key: &'a str,
+    key_id: &'a str,
+    proof_signature: &'a str,
+    bootstrap_mac: &'a str,
+}
+
+/// `/api/register-rotate-challenge` request body.
+#[derive(Serialize)]
+struct PqRotateChallengeRequest<'a> {
+    client_family: &'a str,
+    instance_id: &'a str,
+    version: &'a str,
+}
+
+/// `/api/register-rotate` request body.
+#[derive(Serialize)]
+struct PqRotateRequest<'a> {
+    challenge_id: &'a str,
+    client_family: &'a str,
+    instance_id: &'a str,
+    version: &'a str,
+    public_key: &'a str,
+    key_id: &'a str,
+    proof_signature: &'a str,
+}
+
 /// A refused registration answer, read for a version incompatibility.
 #[derive(Deserialize)]
 struct RegistrationErrorBody {
     #[serde(default)]
     error: Option<VersionCompatibilityErrorCode>,
     #[serde(default)]
-    status: Option<String>,
+    status: Option<VersionCompatibilityStatus>,
     #[serde(default)]
     minimum_version: Option<String>,
     #[serde(default)]
@@ -279,12 +380,13 @@ async fn enroll_pq_with_smg(
     let challenge_url = derive_registration_endpoint(registration_url, "/api/register-challenge")?;
     let register_key_url = derive_registration_endpoint(registration_url, "/api/register-key")?;
     let http = enrollment_outbound_http_client();
-    let challenge_payload = serde_json::json!({
-        "client_family": PQ_CLIENT_FAMILY,
-        "instance_id": instance_id,
-        "secret_id": PQ_CLIENT_FAMILY,
-        "version": env!("CARGO_PKG_VERSION"),
-    });
+    let challenge_payload = scryer_codec::json::to_vec(&PqChallengeRequest {
+        client_family: PQ_CLIENT_FAMILY,
+        instance_id,
+        secret_id: PQ_CLIENT_FAMILY,
+        version: env!("CARGO_PKG_VERSION"),
+    })
+    .map_err(|e| EnrollmentError::Other(format!("failed to serialize PQ payload: {e}")))?;
     let challenge_response = send_enrollment_request_with_retry(
         &http,
         "smg_pq_challenge",
@@ -293,7 +395,8 @@ async fn enroll_pq_with_smg(
             std::future::ready(Ok(http
                 .client()
                 .post(challenge_url.clone())
-                .json(&challenge_payload)))
+                .header(reqwest::header::CONTENT_TYPE, "application/json")
+                .body(challenge_payload.clone())))
         },
     )
     .await?;
@@ -326,17 +429,18 @@ async fn enroll_pq_with_smg(
         .map_err(EnrollmentError::Other)?;
     let bootstrap_mac = sign_bootstrap_mac(registration_secret, &proof_message);
 
-    let register_payload = serde_json::json!({
-        "challenge_id": challenge.challenge_id,
-        "client_family": PQ_CLIENT_FAMILY,
-        "instance_id": instance_id,
-        "secret_id": PQ_CLIENT_FAMILY,
-        "version": env!("CARGO_PKG_VERSION"),
-        "public_key": pq_key.public_key_b64,
-        "key_id": pq_key.key_id,
-        "proof_signature": proof_signature,
-        "bootstrap_mac": bootstrap_mac,
-    });
+    let register_payload = scryer_codec::json::to_vec(&PqRegisterRequest {
+        challenge_id: &challenge.challenge_id,
+        client_family: PQ_CLIENT_FAMILY,
+        instance_id,
+        secret_id: PQ_CLIENT_FAMILY,
+        version: env!("CARGO_PKG_VERSION"),
+        public_key: &pq_key.public_key_b64,
+        key_id: &pq_key.key_id,
+        proof_signature: &proof_signature,
+        bootstrap_mac: &bootstrap_mac,
+    })
+    .map_err(|e| EnrollmentError::Other(format!("failed to serialize PQ payload: {e}")))?;
     let response = send_enrollment_request_with_retry(
         &http,
         "smg_pq_register",
@@ -345,7 +449,8 @@ async fn enroll_pq_with_smg(
             std::future::ready(Ok(http
                 .client()
                 .post(register_key_url.clone())
-                .json(&register_payload)))
+                .header(reqwest::header::CONTENT_TYPE, "application/json")
+                .body(register_payload.clone())))
         },
     )
     .await?;
@@ -422,11 +527,11 @@ pub async fn rotate_pq_enrollment(
         &challenge_url,
         current_seed_b64,
         current_key_id,
-        &serde_json::json!({
-            "client_family": PQ_CLIENT_FAMILY,
-            "instance_id": instance_id,
-            "version": env!("CARGO_PKG_VERSION"),
-        }),
+        &PqRotateChallengeRequest {
+            client_family: PQ_CLIENT_FAMILY,
+            instance_id,
+            version: env!("CARGO_PKG_VERSION"),
+        },
     )
     .await?;
 
@@ -466,15 +571,15 @@ pub async fn rotate_pq_enrollment(
         &rotate_url,
         current_seed_b64,
         current_key_id,
-        &serde_json::json!({
-            "challenge_id": challenge.challenge_id,
-            "client_family": PQ_CLIENT_FAMILY,
-            "instance_id": instance_id,
-            "version": env!("CARGO_PKG_VERSION"),
-            "public_key": next_key.public_key_b64,
-            "key_id": next_key.key_id,
-            "proof_signature": proof_signature,
-        }),
+        &PqRotateRequest {
+            challenge_id: &challenge.challenge_id,
+            client_family: PQ_CLIENT_FAMILY,
+            instance_id,
+            version: env!("CARGO_PKG_VERSION"),
+            public_key: &next_key.public_key_b64,
+            key_id: &next_key.key_id,
+            proof_signature: &proof_signature,
+        },
     )
     .await?;
 
@@ -752,11 +857,11 @@ async fn send_authenticated_pq_registration_request(
     url: &str,
     current_seed_b64: &str,
     current_key_id: &str,
-    payload: &serde_json::Value,
+    payload: &impl Serialize,
 ) -> Result<reqwest::Response, EnrollmentError> {
     let endpoint_url = reqwest::Url::parse(url)
         .map_err(|e| EnrollmentError::Other(format!("invalid registration URL: {e}")))?;
-    let body_bytes = serde_json::to_vec(payload)
+    let body_bytes = scryer_codec::json::to_vec(payload)
         .map_err(|e| EnrollmentError::Other(format!("failed to serialize PQ payload: {e}")))?;
     let host = canonical_request_host(&endpoint_url)?;
     let path_and_query = canonical_request_path_and_query(&endpoint_url);
@@ -843,7 +948,10 @@ pub async fn registration_response_error(
         && parsed.error == Some(VersionCompatibilityErrorCode::VersionIncompatible)
     {
         return EnrollmentError::VersionIncompatible(VersionIncompatible {
-            status: parsed.status.unwrap_or_else(|| "blocked".to_string()),
+            status: parsed
+                .status
+                .unwrap_or(VersionCompatibilityStatus::Blocked)
+                .into_wire(),
             minimum_version: parsed
                 .minimum_version
                 .unwrap_or_else(|| "unknown".to_string()),
@@ -1081,8 +1189,8 @@ async fn persist_setting_json<T: Serialize + ?Sized>(
     key: &str,
     value: &T,
 ) -> Result<(), String> {
-    let value_json =
-        serde_json::to_string(value).map_err(|e| format!("failed to encode {key}: {e}"))?;
+    let value_json = scryer_codec::json::to_string(value)
+        .map_err(|e| format!("failed to encode {key}: {e}"))?;
     db.upsert_setting_json(
         SETTINGS_SCOPE_SYSTEM,
         key,
@@ -1101,9 +1209,9 @@ fn parse_string_json(raw: &str) -> Option<String> {
     if trimmed.is_empty() || trimmed == "null" {
         return None;
     }
-    match serde_json::from_str::<serde_json::Value>(trimmed) {
-        Ok(serde_json::Value::String(s)) if !s.is_empty() => Some(s),
-        _ => None,
+    match scryer_codec::json::from_str::<scryer_outbound_http::lenient::Text>(trimmed) {
+        Ok(text) => text.into_inner().filter(|s| !s.is_empty()),
+        Err(_) => None,
     }
 }
 

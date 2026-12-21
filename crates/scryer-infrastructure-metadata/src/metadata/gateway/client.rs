@@ -319,7 +319,7 @@ struct VersionCompatibilityErrorResponse {
     compatibility: Option<VersionCompatibilityDecisionPayload>,
     update: Option<VersionCompatibilityUpdatePayload>,
     #[serde(default)]
-    status: Option<String>,
+    status: Option<smg_enrollment::VersionCompatibilityStatus>,
     #[serde(default)]
     minimum_version: Option<String>,
     #[serde(default)]
@@ -332,7 +332,7 @@ struct VersionCompatibilityErrorResponse {
 
 #[derive(Deserialize)]
 struct VersionCompatibilityDecisionPayload {
-    status: String,
+    status: smg_enrollment::VersionCompatibilityStatus,
     #[serde(default)]
     minimum_version: String,
     #[serde(default)]
@@ -345,12 +345,16 @@ struct VersionCompatibilityDecisionPayload {
 
 impl VersionCompatibilityDecisionPayload {
     fn into_notice(self) -> Option<smg_enrollment::VersionIncompatible> {
-        if self.status.eq_ignore_ascii_case("supported") {
-            return None;
+        match self.status {
+            smg_enrollment::VersionCompatibilityStatus::Supported => return None,
+            smg_enrollment::VersionCompatibilityStatus::Deprecated
+            | smg_enrollment::VersionCompatibilityStatus::Blocked
+            | smg_enrollment::VersionCompatibilityStatus::Unknown
+            | smg_enrollment::VersionCompatibilityStatus::Unrecognized(_) => {}
         }
 
         Some(smg_enrollment::VersionIncompatible {
-            status: self.status,
+            status: self.status.into_wire(),
             minimum_version: self.minimum_version,
             your_version: self.your_version,
             message: self.message,
@@ -441,7 +445,9 @@ fn version_compatibility_incompatible_result(
         parsed
             .compatibility
             .unwrap_or_else(|| VersionCompatibilityDecisionPayload {
-                status: parsed.status.unwrap_or_else(|| "blocked".to_string()),
+                status: parsed
+                    .status
+                    .unwrap_or(smg_enrollment::VersionCompatibilityStatus::Blocked),
                 minimum_version: parsed
                     .minimum_version
                     .unwrap_or_else(|| "unknown".to_string()),
@@ -1460,14 +1466,18 @@ impl MetadataGatewayClient {
     async fn read_graphql_body(response: reqwest::Response, limit: usize) -> AppResult<Vec<u8>> {
         scryer_outbound_http::read_body_bounded(response, limit)
             .await
-            .map_err(|error| match error {
-                scryer_outbound_http::BoundedBodyError::TooLarge { .. } => {
-                    AppError::Repository("metadata gateway response exceeds size limit".into())
-                }
-                scryer_outbound_http::BoundedBodyError::Read(error) => {
-                    AppError::Repository(error.to_string())
-                }
-            })
+            .map_err(Self::graphql_body_error)
+    }
+
+    fn graphql_body_error(error: scryer_outbound_http::BoundedBodyError) -> AppError {
+        match error {
+            scryer_outbound_http::BoundedBodyError::TooLarge { .. } => {
+                AppError::Repository("metadata gateway response exceeds size limit".into())
+            }
+            scryer_outbound_http::BoundedBodyError::Read(error) => {
+                AppError::Repository(error.to_string())
+            }
+        }
     }
 
     /// The `titles` flow shared by movies and series.
@@ -1992,19 +2002,18 @@ impl MetadataGatewayClient {
     /// register dance is wasted overhead.
     ///
     /// Tolerates partial errors (some aliases may resolve while others fail).
-    async fn post_batched_graphql_partial(&self, query: &str) -> AppResult<serde_json::Value> {
-        let payload = json!({ "query": query });
-        self.post_batched_graphql_partial_payload(&payload, "bulk metadata request")
+    async fn post_batched_graphql_partial(&self, query: &str) -> AppResult<ArtworkPartialData> {
+        self.post_batched_graphql_partial_payload(&GraphqlQueryBody { query }, "bulk metadata request")
             .await
     }
 
     async fn post_batched_graphql_partial_payload(
         &self,
-        payload: &serde_json::Value,
+        payload: &impl Serialize,
         request_label: &'static str,
-    ) -> AppResult<serde_json::Value> {
+    ) -> AppResult<ArtworkPartialData> {
         let (client, auth) = self.get_http_client().await?;
-        let body_bytes = serde_json::to_vec(payload)
+        let body_bytes = scryer_codec::json::to_vec(payload)
             .map_err(|e| AppError::Repository(format!("failed to serialize payload: {e}")))?;
         let endpoint_url = reqwest::Url::parse(&self.endpoint)
             .map_err(|e| AppError::Repository(format!("invalid endpoint URL: {e}")))?;
@@ -2142,7 +2151,7 @@ impl MetadataGatewayClient {
     }
 
     /// Reads a batched answer that may carry errors beside partial data.
-    async fn read_partial_response(resp: reqwest::Response) -> AppResult<serde_json::Value> {
+    async fn read_partial_response(resp: reqwest::Response) -> AppResult<ArtworkPartialData> {
         let body =
             scryer_outbound_http::read_body_bounded(resp, METADATA_GATEWAY_RESPONSE_MAX_BYTES)
                 .await
@@ -2153,9 +2162,9 @@ impl MetadataGatewayClient {
         Self::partial_response_data(parsed)
     }
 
-    fn partial_response_data(parsed: PartialGraphqlResponse) -> AppResult<serde_json::Value> {
+    fn partial_response_data(parsed: PartialGraphqlResponse) -> AppResult<ArtworkPartialData> {
         if let Some(errors) = parsed.errors.and_then(Lenient::expected) {
-            if parsed.data.as_ref().is_none_or(serde_json::Value::is_null) {
+            if parsed.data.as_ref().is_none_or(|data| data.null) {
                 let msg = errors
                     .into_iter()
                     .next()
@@ -2326,52 +2335,139 @@ fn build_bulk_metadata_alias_requests(
         .collect()
 }
 
+/// `{"query": ...}`, the body of a batched GraphQL request.
+#[derive(Serialize)]
+struct GraphqlQueryBody<'a> {
+    query: &'a str,
+}
+
+/// The `data` of a bulk artwork answer, decoded alias by alias in the one
+/// pass over the body. Aliases starting `m` are movies and `s` series; any
+/// other alias, a `null` entry, or an entry of another shape is skipped, and
+/// `data` that is not an object holds nothing. Peak memory is the typed
+/// results plus one alias's buffered entry at a time.
+#[derive(Default)]
+struct ArtworkPartialData {
+    /// `data` was an explicit `null`.
+    null: bool,
+    movies: Vec<ArtworkMovieResult>,
+    series: Vec<ArtworkSeriesResult>,
+}
+
+impl<'de> Deserialize<'de> for ArtworkPartialData {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        struct DataVisitor;
+
+        impl<'de> serde::de::Visitor<'de> for DataVisitor {
+            type Value = ArtworkPartialData;
+
+            fn expecting(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                f.write_str("a GraphQL data object")
+            }
+
+            fn visit_map<A: serde::de::MapAccess<'de>>(
+                self,
+                mut map: A,
+            ) -> Result<Self::Value, A::Error> {
+                let mut data = ArtworkPartialData::default();
+                while let Some(alias) = map.next_key::<std::borrow::Cow<'de, str>>()? {
+                    if alias.starts_with('m') {
+                        if let Some(Lenient::Expected(movie)) =
+                            map.next_value::<Option<Lenient<ArtworkMovieResult>>>()?
+                        {
+                            data.movies.push(movie);
+                        }
+                    } else if alias.starts_with('s') {
+                        if let Some(Lenient::Expected(series)) =
+                            map.next_value::<Option<Lenient<ArtworkSeriesResult>>>()?
+                        {
+                            data.series.push(series);
+                        }
+                    } else {
+                        map.next_value::<serde::de::IgnoredAny>()?;
+                    }
+                }
+                Ok(data)
+            }
+
+            fn visit_seq<A: serde::de::SeqAccess<'de>>(
+                self,
+                mut seq: A,
+            ) -> Result<Self::Value, A::Error> {
+                while seq.next_element::<serde::de::IgnoredAny>()?.is_some() {}
+                Ok(ArtworkPartialData::default())
+            }
+
+            fn visit_unit<E: serde::de::Error>(self) -> Result<Self::Value, E> {
+                Ok(ArtworkPartialData {
+                    null: true,
+                    ..ArtworkPartialData::default()
+                })
+            }
+
+            fn visit_none<E: serde::de::Error>(self) -> Result<Self::Value, E> {
+                self.visit_unit()
+            }
+
+            fn visit_bool<E: serde::de::Error>(self, _: bool) -> Result<Self::Value, E> {
+                Ok(ArtworkPartialData::default())
+            }
+
+            fn visit_i64<E: serde::de::Error>(self, _: i64) -> Result<Self::Value, E> {
+                Ok(ArtworkPartialData::default())
+            }
+
+            fn visit_u64<E: serde::de::Error>(self, _: u64) -> Result<Self::Value, E> {
+                Ok(ArtworkPartialData::default())
+            }
+
+            fn visit_f64<E: serde::de::Error>(self, _: f64) -> Result<Self::Value, E> {
+                Ok(ArtworkPartialData::default())
+            }
+
+            fn visit_str<E: serde::de::Error>(self, _: &str) -> Result<Self::Value, E> {
+                Ok(ArtworkPartialData::default())
+            }
+        }
+
+        deserializer.deserialize_any(DataVisitor)
+    }
+}
+
 fn merge_bulk_artwork_url_partial(
-    data: serde_json::Value,
+    data: ArtworkPartialData,
     movies: &mut HashMap<i64, TitleArtworkUrls>,
     series: &mut HashMap<i64, SeriesArtworkUrls>,
 ) {
-    let serde_json::Value::Object(obj) = data else {
-        return;
-    };
-
-    for (alias, value) in obj {
-        if value.is_null() {
-            continue;
-        }
-        if alias.starts_with('m') {
-            if let Ok(movie_result) = serde_json::from_value::<ArtworkMovieResult>(value) {
-                let movie = movie_result.movie;
-                movies.insert(
-                    movie.tvdb_id,
-                    TitleArtworkUrls {
-                        poster_url: normalize_optional_artwork_url(Some(movie.poster_url)),
-                        background_url: pick_artwork_url(&movie.artworks, "background"),
-                    },
-                );
-            }
-        } else if alias.starts_with('s')
-            && let Ok(series_result) = serde_json::from_value::<ArtworkSeriesResult>(value)
-        {
-            let item = series_result.series;
-            series.insert(
-                item.tvdb_id,
-                SeriesArtworkUrls {
-                    poster_url: normalize_optional_artwork_url(Some(item.poster_url)),
-                    background_url: pick_artwork_url(&item.artworks, "background"),
-                    episodes: item
-                        .episodes
-                        .into_iter()
-                        .map(|episode| EpisodeArtworkUrls {
-                            tvdb_id: episode.tvdb_id,
-                            season_number: episode.season_number,
-                            episode_number: episode.episode_number,
-                            image_url: normalize_optional_artwork_url(episode.image_url),
-                        })
-                        .collect(),
-                },
-            );
-        }
+    for movie_result in data.movies {
+        let movie = movie_result.movie;
+        movies.insert(
+            movie.tvdb_id,
+            TitleArtworkUrls {
+                poster_url: normalize_optional_artwork_url(Some(movie.poster_url)),
+                background_url: pick_artwork_url(&movie.artworks, "background"),
+            },
+        );
+    }
+    for series_result in data.series {
+        let item = series_result.series;
+        series.insert(
+            item.tvdb_id,
+            SeriesArtworkUrls {
+                poster_url: normalize_optional_artwork_url(Some(item.poster_url)),
+                background_url: pick_artwork_url(&item.artworks, "background"),
+                episodes: item
+                    .episodes
+                    .into_iter()
+                    .map(|episode| EpisodeArtworkUrls {
+                        tvdb_id: episode.tvdb_id,
+                        season_number: episode.season_number,
+                        episode_number: episode.episode_number,
+                        image_url: normalize_optional_artwork_url(episode.image_url),
+                    })
+                    .collect(),
+            },
+        );
     }
 }
 
@@ -3306,8 +3402,16 @@ mod tests {
             });
             let response = scryer_outbound_http::smg_reqwest_client().get(format!("http://{address}")).send().await.unwrap();
             assert_eq!(response.content_length(), None);
-            let error = MetadataGatewayClient::read_graphql_body(response, 8).await.unwrap_err();
-            assert!(error.to_string().contains("response exceeds size limit"));
+            let error = scryer_outbound_http::read_body_bounded(response, 8).await.unwrap_err();
+            assert!(matches!(
+                error,
+                scryer_outbound_http::BoundedBodyError::TooLarge { limit: 8 }
+            ));
+            // The gateway read maps exactly this refusal to its size-limit error.
+            assert!(matches!(
+                MetadataGatewayClient::graphql_body_error(error),
+                AppError::Repository(_)
+            ));
             server.await.unwrap();
         }).await.expect("chunked fixture completed");
     }
@@ -6128,13 +6232,12 @@ enum GraphqlErrorCode {
     Other,
 }
 
-/// A batched answer read as an envelope: `data` stays loose because each
-/// alias in it has its own shape.
+/// A batched artwork answer: `data` decoded alias by alias, errors beside it.
 #[derive(Deserialize)]
 struct PartialGraphqlResponse {
-    /// `Some(Value::Null)` for an explicit `null`, `None` when absent.
-    #[serde(default, deserialize_with = "present_json_value")]
-    data: Option<serde_json::Value>,
+    /// `Some` with `null` set for an explicit `null`, `None` when absent.
+    #[serde(default, deserialize_with = "present_partial_data")]
+    data: Option<ArtworkPartialData>,
     #[serde(default)]
     errors: Option<Lenient<Vec<PartialGraphqlError>>>,
 }
@@ -6155,11 +6258,11 @@ impl PartialGraphqlError {
     }
 }
 
-fn present_json_value<'de, D>(deserializer: D) -> Result<Option<serde_json::Value>, D::Error>
+fn present_partial_data<'de, D>(deserializer: D) -> Result<Option<ArtworkPartialData>, D::Error>
 where
     D: serde::Deserializer<'de>,
 {
-    serde_json::Value::deserialize(deserializer).map(Some)
+    ArtworkPartialData::deserialize(deserializer).map(Some)
 }
 
 /// Maps a GraphQL error the gateway tags with a known `extensions.code` to a
