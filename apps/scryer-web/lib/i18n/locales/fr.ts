@@ -15483,6 +15483,30 @@ const fr: LocaleDictionary = {
     "Noms d’édition séparés par des virgules, par exemple Director's Cut, Extended. Laissez Afficher si vide pour afficher le badge pour toutes les éditions. Masquer l’emporte.",
   "settings.overlays.genreValuesHelp":
     "Noms de genre tels que Scryer les affiche, séparés par des virgules, par exemple Science Fiction, Comedy. Laissez Afficher si vide pour afficher le badge pour tous les genres. Masquer l’emporte.",
+  "settings.overlays.badgeKindContentRating":
+    "Classification",
+  "settings.overlays.badgeKindNetwork":
+    "Chaîne",
+  "settings.overlays.badgeKindStudio":
+    "Studio",
+  "settings.overlays.badgeKindAspectRatio":
+    "Format d’image",
+  "settings.overlays.badgeKindFrameRate":
+    "Fréquence d’images",
+  "settings.overlays.badgeKindBitDepth":
+    "Profondeur de bits",
+  "settings.overlays.conditionFieldOriginalLanguage":
+    "Langue d’origine",
+  "settings.overlays.conditionFieldCountry":
+    "Pays",
+  "settings.overlays.conditionFieldUserTag":
+    "Étiquette",
+  "settings.overlays.conditionFieldList":
+    "Liste",
+  "settings.overlays.namesValuesHelp":
+    "Noms tels que Scryer les affiche, séparés par des virgules, par exemple HBO, A24. Laissez Afficher si vide pour afficher le badge pour toutes les valeurs. Masquer l’emporte.",
+  "settings.overlays.codeValuesHelp":
+    "Codes de deux ou trois lettres, séparés par des virgules, par exemple en, ja. Laissez Afficher si vide pour afficher le badge pour toutes les valeurs. Masquer l’emporte.",
   "settings.overlays.positionX": "X",
   "settings.overlays.positionY": "Y",
   "settings.overlays.width": "Largeur",

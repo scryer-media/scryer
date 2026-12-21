@@ -14965,6 +14965,30 @@ const cs: LocaleDictionary = {
     "Názvy edic oddělené čárkami, například Director's Cut, Extended. Ponechte Zobrazit, když prázdné, aby se odznak zobrazil pro každou edici. Skrytí má přednost.",
   "settings.overlays.genreValuesHelp":
     "Názvy žánrů tak, jak je Scryer zobrazuje, oddělené čárkami, například Science Fiction, Comedy. Ponechte Zobrazit, když prázdné, aby se odznak zobrazil pro každý žánr. Skrytí má přednost.",
+  "settings.overlays.badgeKindContentRating":
+    "Věkové hodnocení",
+  "settings.overlays.badgeKindNetwork":
+    "Stanice",
+  "settings.overlays.badgeKindStudio":
+    "Studio",
+  "settings.overlays.badgeKindAspectRatio":
+    "Poměr stran",
+  "settings.overlays.badgeKindFrameRate":
+    "Snímková frekvence",
+  "settings.overlays.badgeKindBitDepth":
+    "Bitová hloubka",
+  "settings.overlays.conditionFieldOriginalLanguage":
+    "Původní jazyk",
+  "settings.overlays.conditionFieldCountry":
+    "Země",
+  "settings.overlays.conditionFieldUserTag":
+    "Štítek",
+  "settings.overlays.conditionFieldList":
+    "Seznam",
+  "settings.overlays.namesValuesHelp":
+    "Názvy tak, jak je Scryer zobrazuje, oddělené čárkami, například HBO, A24. Ponechte Zobrazit, když prázdné, aby se odznak zobrazil pro každou hodnotu. Skrytí má přednost.",
+  "settings.overlays.codeValuesHelp":
+    "Dvou- nebo třípísmenné kódy oddělené čárkami, například en, ja. Ponechte Zobrazit, když prázdné, aby se odznak zobrazil pro každou hodnotu. Skrytí má přednost.",
   "settings.overlays.positionX": "X",
   "settings.overlays.positionY": "Y",
   "settings.overlays.width": "Šířka",

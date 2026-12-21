@@ -2541,7 +2541,7 @@ impl AppUseCase {
             .await?;
         let overlays = self.require_poster_overlays()?;
         overlays.engine.validate_template(svg)?;
-        let fields = OverlayFields::from_sample(sample)?;
+        let fields = with_sample_video(OverlayFields::from_sample(sample)?);
         if choice.shape == OverlayTemplateShape::Episode {
             return overlays.preview_episode_template(svg, fields, choice).await;
         }
@@ -2589,18 +2589,21 @@ impl AppUseCase {
         let layer_only = poster
             .as_ref()
             .is_some_and(|poster| poster.poster_url.is_some());
-        // Ratings come from the title behind the preview, so a ratings badge
-        // shows real scores; the placeholder poster gets sample ones.
-        let ratings = match &poster {
+        // Ratings and title facts come from the title behind the preview, so
+        // a badge shows real values; the placeholder poster gets sample ones.
+        let (ratings, title_facts) = match &poster {
             Some(poster) => overlays
                 .repository
                 .load_inputs(&poster.title_id)
                 .await?
-                .map(|inputs| inputs.ratings)
+                .map(|inputs| (inputs.ratings, inputs.title_facts))
                 .unwrap_or_default(),
-            None => sample_ratings(),
+            None => (sample_ratings(), sample_title_facts()),
         };
-        let values = fields.with_ratings(&ratings).template_values();
+        let values = fields
+            .with_ratings(&ratings)
+            .with_title_facts(&title_facts)
+            .template_values();
         let countdown_svg = overlays
             .countdown_of_style(OverlayTemplateShape::Poster, choice.countdown_style)
             .await?;
@@ -2636,11 +2639,14 @@ impl AppUseCase {
         if templates.is_empty() {
             return Ok(Vec::new());
         }
-        let fields = OverlayFields::from_sample(sample)?;
-        // As the editor draws them on the placeholder: sample ratings on a
-        // poster, none on an episode.
+        let fields = with_sample_video(OverlayFields::from_sample(sample)?);
+        // As the editor draws them on the placeholder: sample ratings and
+        // title facts on a poster, none on an episode.
         let episode_values = fields.template_values();
-        let poster_values = fields.with_ratings(&sample_ratings()).template_values();
+        let poster_values = fields
+            .with_ratings(&sample_ratings())
+            .with_title_facts(&sample_title_facts())
+            .template_values();
         let requests = templates
             .iter()
             .map(|template| PosterOverlayThumbnailRequest {
@@ -2843,6 +2849,50 @@ fn template_not_found(template_id: &str) -> AppError {
         message: format!("overlay template {template_id}"),
         reason: reasons::TEMPLATE_NOT_FOUND,
     }
+}
+
+/// Title facts for previewing on the placeholder poster.
+fn sample_title_facts() -> super::OverlayTitleFacts {
+    let mut facts = super::OverlayTitleFacts {
+        network: super::OverlayName::from_name("HBO"),
+        studio: super::OverlayName::from_name("A24"),
+        original_language: super::overlay_code("en"),
+        country: super::overlay_code("us"),
+        ..super::OverlayTitleFacts::default()
+    };
+    for (country, certification) in [
+        ("US", "R"),
+        ("GB", "15"),
+        ("CA", "14A"),
+        ("AU", "MA15+"),
+        ("NZ", "R16"),
+        ("DE", "16"),
+        ("FR", "12"),
+        ("NL", "16"),
+        ("ES", "16"),
+        ("IT", "14"),
+        ("BR", "16"),
+        ("JP", "PG12"),
+        ("KR", "15"),
+    ] {
+        facts.add_certification(country, certification);
+    }
+    facts.add_user_tag("favorite");
+    facts.add_list("Top 250");
+    facts
+}
+
+/// Video facts a preview sample does not set, filled with common ones so a
+/// badge showing them can be judged.
+fn with_sample_video(mut fields: OverlayFields) -> OverlayFields {
+    fields.bit_depth = fields.bit_depth.or(Some(10));
+    fields.frame_rate = fields
+        .frame_rate
+        .or(Some(super::OverlayFrameRate::Fps23976));
+    fields.aspect_ratio = fields
+        .aspect_ratio
+        .or(Some(super::OverlayAspectRatio::Ratio239));
+    fields
 }
 
 /// Scores for previewing a ratings badge when no library poster is available.

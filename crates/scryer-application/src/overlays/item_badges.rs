@@ -779,7 +779,11 @@ fn with_episode_masters(targets: &mut Vec<ItemBadgeTarget>, bases: EpisodeBases)
             let master_digest = base.master_digest.clone();
             match templates.for_candidate(base) {
                 Some(template) => {
-                    let fields = fields.get(&target.entity_id).cloned().unwrap_or_default();
+                    let fields = fields
+                        .get(&target.entity_id)
+                        .cloned()
+                        .unwrap_or_default()
+                        .for_template(&template.svg);
                     let hash = super::input_hash(&master_digest, &template.version, &fields);
                     target.state_key = format!("{}.{hash}", target.state_key);
                     EpisodeMasterBase {

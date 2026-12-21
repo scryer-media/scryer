@@ -8759,6 +8759,30 @@ const tr: LocaleDictionary = {
     "Virgülle ayrılmış baskı adları, örneğin Director's Cut, Extended. Her baskı için göstermek üzere Şu durumda göster alanını boş bırakın. Gizleme önceliklidir.",
   "settings.overlays.genreValuesHelp":
     "Scryer'ın gösterdiği şekliyle, virgülle ayrılmış tür adları, örneğin Science Fiction, Comedy. Her tür için göstermek üzere Şu durumda göster alanını boş bırakın. Gizleme önceliklidir.",
+  "settings.overlays.badgeKindContentRating":
+    "Yaş sınırı",
+  "settings.overlays.badgeKindNetwork":
+    "Kanal",
+  "settings.overlays.badgeKindStudio":
+    "Stüdyo",
+  "settings.overlays.badgeKindAspectRatio":
+    "En boy oranı",
+  "settings.overlays.badgeKindFrameRate":
+    "Kare hızı",
+  "settings.overlays.badgeKindBitDepth":
+    "Bit derinliği",
+  "settings.overlays.conditionFieldOriginalLanguage":
+    "Özgün dil",
+  "settings.overlays.conditionFieldCountry":
+    "Ülke",
+  "settings.overlays.conditionFieldUserTag":
+    "Etiket",
+  "settings.overlays.conditionFieldList":
+    "Liste",
+  "settings.overlays.namesValuesHelp":
+    "Scryer'ın gösterdiği şekliyle, virgülle ayrılmış adlar, örneğin HBO, A24. Her değer için göstermek üzere Şu durumda göster alanını boş bırakın. Gizleme önceliklidir.",
+  "settings.overlays.codeValuesHelp":
+    "Virgülle ayrılmış iki veya üç harfli kodlar, örneğin en, ja. Her değer için göstermek üzere Şu durumda göster alanını boş bırakın. Gizleme önceliklidir.",
   "settings.overlays.positionX": "X",
   "settings.overlays.positionY": "Y",
   "settings.overlays.width": "Genişlik",

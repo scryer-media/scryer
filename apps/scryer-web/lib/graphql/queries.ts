@@ -7267,6 +7267,8 @@ export const overlaysQuery = `query Overlays {
       seriesStatus { token label }
       videoCodec { token label }
       source { token label }
+      frameRate { token label }
+      aspectRatio { token label }
     }
   }
 }`;

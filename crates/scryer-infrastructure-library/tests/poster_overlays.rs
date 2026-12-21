@@ -529,6 +529,89 @@ async fn render_then_rebuild_only_when_inputs_change(
             .collect::<Vec<_>>(),
         [("science-fiction", "Science Fiction"), ("drama", "Drama")]
     );
+
+    // Title facts: columns, the operator's tags, certifications of the
+    // countries a template can name, and public lists the title is on now.
+    exec(
+        &datastore,
+        "UPDATE titles SET network = 'HBO Max', studio = 'A24', language = 'EN', country = 'us',
+                tags = '[\"kids\", \"scryer:release-numbering:absolute\"]'
+          WHERE id = 'title-1'",
+        vec![],
+    )
+    .await;
+    exec(
+        &datastore,
+        "INSERT INTO title_content_ratings (title_id, sort_index, country, certifications_json)
+         VALUES ('title-1', 0, 'US', '[{\"value\":\"\",\"source\":\"tmdb\"},{\"value\":\"R\",\"source\":\"tmdb\"}]'),
+                ('title-1', 1, 'ZZ', '[{\"value\":\"X\",\"source\":\"tmdb\"}]'),
+                ('title-1', 2, 'DE', '[{\"value\":\"16\",\"source\":\"tmdb\"}]')",
+        vec![],
+    )
+    .await;
+    let now = SqlArg::Timestamp(Utc::now());
+    exec(
+        &datastore,
+        "INSERT INTO users (id, username, created_at, updated_at)
+         VALUES ('list-owner', 'list-owner', {}, {})",
+        vec![now.clone(), now.clone()],
+    )
+    .await;
+    for (id, scope, name) in [
+        ("list-public", "public", "IMDb Top 250"),
+        ("list-personal", "personal", "My Watchlist"),
+        ("list-left", "public", "Trending"),
+    ] {
+        exec(
+            &datastore,
+            "INSERT INTO list_subscriptions (id, scope, owner_user_id, provider, source_type,
+                                             source_origin, name, mode, interval_seconds,
+                                             created_at, updated_at)
+             VALUES ({}, {}, 'list-owner', 'imdb', 'chart', 'smg_chart', {}, 'add', 86400, {}, {})",
+            vec![
+                SqlArg::Text(id.into()),
+                SqlArg::Text(scope.into()),
+                SqlArg::Text(name.into()),
+                now.clone(),
+                now.clone(),
+            ],
+        )
+        .await;
+        exec(
+            &datastore,
+            "INSERT INTO list_memberships (subscription_id, item_key, kind, state, title_id,
+                                           first_seen_at, last_seen_at, left_at)
+             VALUES ({}, 'item-1', 'movie', 'in_library', 'title-1', {}, {}, {})",
+            vec![
+                SqlArg::Text(id.into()),
+                now.clone(),
+                now.clone(),
+                if id == "list-left" {
+                    now.clone()
+                } else {
+                    SqlArg::OptText(None)
+                },
+            ],
+        )
+        .await;
+    }
+    let facts = store.load_inputs(TITLE).await.unwrap().unwrap().title_facts;
+    assert_eq!(facts.network.map(|name| name.name), Some("HBO Max".into()));
+    assert_eq!(facts.studio.map(|name| name.token), Some("a24".into()));
+    assert_eq!(facts.original_language.as_deref(), Some("en"));
+    assert_eq!(facts.country.as_deref(), Some("us"));
+    assert_eq!(facts.user_tags, ["kids"]);
+    assert_eq!(facts.lists, ["imdb-top-250"]);
+    assert_eq!(
+        facts
+            .content_ratings
+            .iter()
+            .map(|(country, rating)| (country.code(), rating.as_str()))
+            .collect::<Vec<_>>(),
+        [("US", "R"), ("DE", "16")]
+    );
+
+    // The template names none of them: nothing is redrawn.
     assert_eq!(
         overlays.reconcile_in(&plain_pass()).await.unwrap().rendered,
         0

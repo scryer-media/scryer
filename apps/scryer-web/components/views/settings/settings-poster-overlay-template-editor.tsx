@@ -50,11 +50,16 @@ import {
   splitOverlayText,
 } from "@/lib/utils/overlay-text-template";
 import {
+  BIT_DEPTHS,
+  CODE_CONDITION_FIELDS,
+  NAME_CONDITION_FIELDS,
+  CONTENT_RATING_FIELD_PREFIX,
   RATING_SOURCES,
   badgeKind,
   badgeKindsFor,
   canvasSize,
   clampElement,
+  codeToken,
   conditionFieldsFor,
   editionToken,
   genreToken,
@@ -231,6 +236,18 @@ export function SettingsPosterOverlayTemplateEditor({
         return t("settings.overlays.badgeKindEdition");
       case "genre":
         return t("settings.overlays.badgeKindGenre");
+      case "contentRating":
+        return t("settings.overlays.badgeKindContentRating");
+      case "network":
+        return t("settings.overlays.badgeKindNetwork");
+      case "studio":
+        return t("settings.overlays.badgeKindStudio");
+      case "aspectRatio":
+        return t("settings.overlays.badgeKindAspectRatio");
+      case "frameRate":
+        return t("settings.overlays.badgeKindFrameRate");
+      case "bitDepth":
+        return t("settings.overlays.badgeKindBitDepth");
       case "status":
         return t("settings.overlays.badgeKindStatus");
       case "codec":
@@ -664,6 +681,14 @@ function describeTextFields(
       t("settings.overlays.badgeKindEdition"),
       { token: editionToken(edition), label: edition.toUpperCase() },
     ),
+    ...pair(
+      "aspect_ratio",
+      "aspect_ratio_label",
+      t("settings.overlays.badgeKindAspectRatio"),
+      pick(options.aspectRatio, "2.39"),
+    ),
+    ["frame_rate", [t("settings.overlays.badgeKindFrameRate"), "23.976"]],
+    ["bit_depth", [t("settings.overlays.badgeKindBitDepth"), "10"]],
   ]);
   if (shape === "POSTER") {
     for (const [field, value] of pair(
@@ -687,6 +712,35 @@ function describeTextFields(
     described.set("genre_label", [genreKind, genres[0]]);
     described.set("genres_label", [genreKind, genres.slice(0, 3).join(" / ")]);
     described.set("genre", [genreKind, genres.map(genreToken).join(",")]);
+    const contentRating = t("settings.overlays.badgeKindContentRating");
+    for (const field of templateFields) {
+      if (field.startsWith(CONTENT_RATING_FIELD_PREFIX)) {
+        const country = field.slice(CONTENT_RATING_FIELD_PREFIX.length);
+        described.set(field, [`${contentRating} · ${country.toUpperCase()}`]);
+      }
+    }
+    const network = t("settings.overlays.badgeKindNetwork");
+    described.set("network_label", [network, "HBO"]);
+    described.set("network", [network, "hbo"]);
+    const studio = t("settings.overlays.badgeKindStudio");
+    described.set("studio_label", [studio, "A24"]);
+    described.set("studio", [studio, "a24"]);
+    described.set("original_language", [
+      t("settings.overlays.conditionFieldOriginalLanguage"),
+      "en",
+    ]);
+    described.set("country", [
+      t("settings.overlays.conditionFieldCountry"),
+      "us",
+    ]);
+    described.set("user_tag", [
+      t("settings.overlays.conditionFieldUserTag"),
+      "favorite",
+    ]);
+    described.set("list", [
+      t("settings.overlays.conditionFieldList"),
+      "top-250",
+    ]);
     described.set("lifecycle_days_text", [countdown, countdownText(days)]);
     described.set("lifecycle_days_left", [countdown, days]);
     described.set("lifecycle_date", [countdown, "YYYY-MM-DD"]);
@@ -1155,6 +1209,18 @@ function conditionOptions(
       return labelled(sampleOptions.videoCodec);
     case "source":
       return labelled(sampleOptions.source);
+    case "frame_rate":
+      return sampleOptions.frameRate.map((option) => ({
+        value: option.token,
+        label: `${option.label} fps`,
+      }));
+    case "aspect_ratio":
+      return labelled(sampleOptions.aspectRatio);
+    case "bit_depth":
+      return BIT_DEPTHS.map((depth) => ({
+        value: depth,
+        label: `${depth}-bit`,
+      }));
     case "lifecycle_days_left":
       return countdownOptions.map((option) => ({
         value: option.value,
@@ -1250,7 +1316,25 @@ function BadgeConditionFields({
         return t("settings.overlays.badgeKindCountdown");
       case "genre":
         return t("settings.overlays.badgeKindGenre");
-      default:
+      case "network":
+        return t("settings.overlays.badgeKindNetwork");
+      case "studio":
+        return t("settings.overlays.badgeKindStudio");
+      case "original_language":
+        return t("settings.overlays.conditionFieldOriginalLanguage");
+      case "country":
+        return t("settings.overlays.conditionFieldCountry");
+      case "user_tag":
+        return t("settings.overlays.conditionFieldUserTag");
+      case "list":
+        return t("settings.overlays.conditionFieldList");
+      case "bit_depth":
+        return t("settings.overlays.badgeKindBitDepth");
+      case "frame_rate":
+        return t("settings.overlays.badgeKindFrameRate");
+      case "aspect_ratio":
+        return t("settings.overlays.badgeKindAspectRatio");
+      case "edition":
         return t("settings.overlays.badgeKindEdition");
     }
   };
@@ -1260,6 +1344,15 @@ function BadgeConditionFields({
         { value: "1", label: t("settings.overlays.countdownTomorrow") },
       ])
     : null;
+  // Fields typed as text: each entry becomes its condition value.
+  const valueToken: ((value: string) => string) | null =
+    condition.field === "edition"
+      ? editionToken
+      : condition.field && NAME_CONDITION_FIELDS.has(condition.field)
+        ? genreToken
+        : condition.field && CODE_CONDITION_FIELDS.has(condition.field)
+          ? codeToken
+          : null;
   const summarise = (values: string[], empty: string) =>
     values.length === 0
       ? empty
@@ -1363,10 +1456,10 @@ function BadgeConditionFields({
         </div>
       ) : null}
 
-      {condition.field === "edition" || condition.field === "genre" ? (
+      {valueToken ? (
         <div className="grid gap-3 sm:grid-cols-2">
           <EditionValuesField
-            toToken={condition.field === "genre" ? genreToken : editionToken}
+            toToken={valueToken}
             id={id("show")}
             label={t("settings.overlays.showWhen")}
             placeholder={t("settings.overlays.conditionAll")}
@@ -1377,7 +1470,7 @@ function BadgeConditionFields({
             }
           />
           <EditionValuesField
-            toToken={condition.field === "genre" ? genreToken : editionToken}
+            toToken={valueToken}
             id={id("hide")}
             label={t("settings.overlays.hideWhen")}
             placeholder={t("settings.overlays.conditionNever")}
@@ -1393,7 +1486,11 @@ function BadgeConditionFields({
           ? t("settings.overlays.editionValuesHelp")
           : condition.field === "genre"
             ? t("settings.overlays.genreValuesHelp")
-            : t("settings.overlays.conditionHelp")}
+            : condition.field && NAME_CONDITION_FIELDS.has(condition.field)
+              ? t("settings.overlays.namesValuesHelp")
+              : condition.field && CODE_CONDITION_FIELDS.has(condition.field)
+                ? t("settings.overlays.codeValuesHelp")
+                : t("settings.overlays.conditionHelp")}
       </p>
     </div>
   );

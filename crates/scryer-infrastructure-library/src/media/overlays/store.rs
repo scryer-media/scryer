@@ -12,14 +12,16 @@ use scryer_application::overlays::{
     EpisodeMasterCandidate, EpisodeMasterDueRetry, EpisodeMasterFetch, EpisodeMasterLibraryCounts,
     EpisodeMasterOutcome, EpisodeMasterServed, EpisodeMasterState, EpisodeOverlayCandidate,
     EpisodeOverlayRender, EpisodePreviewMaster, ItemArtworkKind, ItemArtworkState, ItemBadgeCounts,
-    LogoChoice, OverlayGenre, OverlayMediaFacts, OverlayTemplateShape, PlexCollectionList,
-    PlexCollectionMember, PlexCollectionTitle, PosterCountdownStyle, PosterOverlayInputs,
-    PosterOverlayLibraryConfig, PosterOverlayLibraryUpdate, PosterOverlayPreviewPoster,
-    PosterOverlayRepository, PosterOverlaySettings, PosterOverlayState, PosterOverlayStatusCounts,
-    PosterOverlayTemplate, PosterPushConnection, PosterPushConnectionCounts, PosterPushState,
-    PushImageFormat, StoredTemplateDrawing,
+    LogoChoice, OverlayGenre, OverlayMediaFacts, OverlayName, OverlayRatingCountry,
+    OverlayTemplateShape, OverlayTitleFacts, PlexCollectionList, PlexCollectionMember,
+    PlexCollectionTitle, PosterCountdownStyle, PosterOverlayInputs, PosterOverlayLibraryConfig,
+    PosterOverlayLibraryUpdate, PosterOverlayPreviewPoster, PosterOverlayRepository,
+    PosterOverlaySettings, PosterOverlayState, PosterOverlayStatusCounts, PosterOverlayTemplate,
+    PosterPushConnection, PosterPushConnectionCounts, PosterPushState, PushImageFormat,
+    StoredTemplateDrawing, overlay_code,
 };
-use scryer_application::{AppResult, TitleImageKind};
+use scryer_application::{AppResult, ContentCertification, TitleImageKind};
+use scryer_domain::ListScope;
 
 use crate::media::canonical_tags::load_title_metadata_ratings;
 use crate::media::id_list_statements::{id_list_statements, max_binds};
@@ -398,6 +400,8 @@ fn media_facts_from_row(row: &SqlRow) -> AppResult<OverlayMediaFacts> {
         video_codec: row.opt_text("video_codec")?,
         video_codec_parsed: row.opt_text("video_codec_parsed")?,
         source_type: row.opt_text("source_type")?,
+        video_bit_depth: row.opt_i64("video_bit_depth")?,
+        video_frame_rate: row.opt_text("video_frame_rate")?,
     })
 }
 
@@ -792,6 +796,7 @@ impl PosterOverlayRepository for PosterOverlayStore {
         let titles = self
             .fetch_by_ids(
                 "SELECT t.id, t.name, t.library_id, t.facet, t.content_status, t.poster_url,
+                        t.network, t.studio, t.language, t.country, t.tags,
                         (SELECT MIN(x.external_id) FROM title_external_ids x
                           WHERE x.title_id = t.id AND (x.source || '') = 'tmdb') AS tmdb_id,
                         (SELECT MIN(x.external_id) FROM title_external_ids x
@@ -820,7 +825,8 @@ impl PosterOverlayRepository for PosterOverlayStore {
             .fetch_by_ids(
                 "SELECT title_id, video_width, video_height, resolution, video_hdr_format,
                         audio_codec, audio_profile, audio_channels, edition, file_path,
-                        video_codec, video_codec_parsed, source_type
+                        video_codec, video_codec_parsed, source_type, video_bit_depth,
+                        video_frame_rate
                    FROM media_files
                   WHERE title_id IN ({ids})
                   ORDER BY title_id, id",
@@ -856,6 +862,91 @@ impl PosterOverlayRepository for PosterOverlayStore {
                 }
             }
         }
+        let mut title_facts = HashMap::new();
+        for title in &titles {
+            let mut facts = OverlayTitleFacts {
+                network: title
+                    .opt_text("network")?
+                    .as_deref()
+                    .and_then(OverlayName::from_name),
+                studio: title
+                    .opt_text("studio")?
+                    .as_deref()
+                    .and_then(OverlayName::from_name),
+                original_language: title
+                    .opt_text("language")?
+                    .as_deref()
+                    .and_then(overlay_code),
+                country: title.opt_text("country")?.as_deref().and_then(overlay_code),
+                ..OverlayTitleFacts::default()
+            };
+            if let Some(tags) = title.opt_json("tags")?
+                && let Some(tags) = tags.as_array()
+            {
+                for tag in tags.iter().filter_map(|tag| tag.as_str()) {
+                    facts.add_user_tag(tag);
+                }
+            }
+            title_facts.insert(title.text("id")?, facts);
+        }
+        // Certifications of the countries a template can name, in SMG's
+        // order; the key leads with `title_id`.
+        let mut countries = OverlayRatingCountry::ALL
+            .into_iter()
+            .map(|country| SqlArg::Text(country.code().to_string()))
+            .collect::<Vec<_>>();
+        countries.push(SqlArg::Text("UK".to_string()));
+        let country_binds = vec!["{}"; countries.len()].join(", ");
+        for row in self
+            .fetch_by_ids(
+                &format!(
+                    "SELECT title_id, country, certifications_json
+                       FROM title_content_ratings
+                      WHERE country IN ({country_binds}) AND title_id IN ({{ids}})
+                      ORDER BY title_id, sort_index"
+                ),
+                &countries,
+                &found,
+            )
+            .await?
+        {
+            let Some(facts) = title_facts.get_mut(&row.text("title_id")?) else {
+                continue;
+            };
+            // A row that does not decode shows no rating rather than failing
+            // the page.
+            let certifications: Vec<ContentCertification> =
+                serde_json::from_str(&row.text("certifications_json")?).unwrap_or_default();
+            if let Some(certification) = certifications
+                .iter()
+                .map(|certification| certification.value.trim())
+                .find(|value| !value.is_empty())
+            {
+                facts.add_certification(&row.text("country")?, certification);
+            }
+        }
+        // Public lists the title is on now. A personal list is one member's
+        // and stays off posters everyone sees.
+        for row in self
+            .fetch_by_ids(
+                "SELECT m.title_id, s.name
+                   FROM list_memberships m
+                   JOIN list_subscriptions s ON s.id = m.subscription_id
+                  WHERE s.scope = {} AND s.enabled = {} AND m.left_at IS NULL
+                    AND m.title_id IN ({ids})
+                  ORDER BY m.title_id, s.name, s.id",
+                &[
+                    SqlArg::Text(ListScope::Public.as_str().to_string()),
+                    SqlArg::Bool(true),
+                ],
+                &found,
+            )
+            .await?
+        {
+            if let Some(facts) = title_facts.get_mut(&row.text("title_id")?) {
+                facts.add_list(&row.text("name")?);
+            }
+        }
         // Keep the caller's order.
         let mut by_id = titles
             .into_iter()
@@ -867,6 +958,7 @@ impl PosterOverlayRepository for PosterOverlayStore {
             .map(|title| {
                 let title_id = title.text("id")?;
                 Ok(PosterOverlayInputs {
+                    title_facts: title_facts.remove(&title_id).unwrap_or_default(),
                     countdown: None,
                     library_id: title.opt_text("library_id")?,
                     overlay_enabled: title.opt_bool("enabled")?.unwrap_or(false),
@@ -2103,7 +2195,8 @@ impl PosterOverlayRepository for PosterOverlayStore {
                 "SELECT e.id AS episode_id, f.video_width, f.video_height,
                         f.resolution, f.video_hdr_format, f.audio_codec, f.audio_profile,
                         f.audio_channels, f.edition, f.file_path, f.video_codec,
-                        f.video_codec_parsed, f.source_type
+                        f.video_codec_parsed, f.source_type, f.video_bit_depth,
+                        f.video_frame_rate
                    FROM episodes e
                    JOIN file_episode_map m ON m.episode_id = e.id
                    JOIN media_files f ON f.id = m.file_id

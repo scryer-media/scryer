@@ -8924,6 +8924,30 @@ const nb: LocaleDictionary = {
     "Utgavenavn, atskilt med komma, for eksempel Director's Cut, Extended. La Vis når stå tom for å vise for alle utgaver. Skjul vinner.",
   "settings.overlays.genreValuesHelp":
     "Sjangernavn slik Scryer viser dem, atskilt med komma, for eksempel Science Fiction, Comedy. La Vis når stå tom for å vise for alle sjangre. Skjul vinner.",
+  "settings.overlays.badgeKindContentRating":
+    "Aldersgrense",
+  "settings.overlays.badgeKindNetwork":
+    "Kanal",
+  "settings.overlays.badgeKindStudio":
+    "Studio",
+  "settings.overlays.badgeKindAspectRatio":
+    "Bildeformat",
+  "settings.overlays.badgeKindFrameRate":
+    "Bildefrekvens",
+  "settings.overlays.badgeKindBitDepth":
+    "Bitdybde",
+  "settings.overlays.conditionFieldOriginalLanguage":
+    "Originalspråk",
+  "settings.overlays.conditionFieldCountry":
+    "Land",
+  "settings.overlays.conditionFieldUserTag":
+    "Tagg",
+  "settings.overlays.conditionFieldList":
+    "Liste",
+  "settings.overlays.namesValuesHelp":
+    "Navn slik Scryer viser dem, atskilt med komma, for eksempel HBO, A24. La Vis når stå tom for å vise for alle verdier. Skjul vinner.",
+  "settings.overlays.codeValuesHelp":
+    "Koder på to eller tre bokstaver, atskilt med komma, for eksempel en, ja. La Vis når stå tom for å vise for alle verdier. Skjul vinner.",
   "settings.overlays.positionX": "X",
   "settings.overlays.positionY": "Y",
   "settings.overlays.width": "Bredde",

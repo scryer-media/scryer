@@ -15361,6 +15361,30 @@ const de: LocaleDictionary = {
     "Editionsnamen, durch Kommas getrennt, zum Beispiel Director's Cut, Extended. Lass Anzeigen bei leer, um es für jede Edition anzuzeigen. Ausblenden hat Vorrang.",
   "settings.overlays.genreValuesHelp":
     "Genrenamen, wie Scryer sie anzeigt, durch Kommas getrennt, zum Beispiel Science Fiction, Comedy. Lass Anzeigen bei leer, um es für jedes Genre anzuzeigen. Ausblenden hat Vorrang.",
+  "settings.overlays.badgeKindContentRating":
+    "Altersfreigabe",
+  "settings.overlays.badgeKindNetwork":
+    "Sender",
+  "settings.overlays.badgeKindStudio":
+    "Studio",
+  "settings.overlays.badgeKindAspectRatio":
+    "Seitenverhältnis",
+  "settings.overlays.badgeKindFrameRate":
+    "Bildrate",
+  "settings.overlays.badgeKindBitDepth":
+    "Farbtiefe",
+  "settings.overlays.conditionFieldOriginalLanguage":
+    "Originalsprache",
+  "settings.overlays.conditionFieldCountry":
+    "Land",
+  "settings.overlays.conditionFieldUserTag":
+    "Tag",
+  "settings.overlays.conditionFieldList":
+    "Liste",
+  "settings.overlays.namesValuesHelp":
+    "Namen, wie Scryer sie anzeigt, durch Kommas getrennt, zum Beispiel HBO, A24. Lass Anzeigen bei leer, um es für jeden Wert anzuzeigen. Ausblenden hat Vorrang.",
+  "settings.overlays.codeValuesHelp":
+    "Codes aus zwei oder drei Buchstaben, durch Kommas getrennt, zum Beispiel en, ja. Lass Anzeigen bei leer, um es für jeden Wert anzuzeigen. Ausblenden hat Vorrang.",
   "settings.overlays.positionX": "X",
   "settings.overlays.positionY": "Y",
   "settings.overlays.width": "Breite",

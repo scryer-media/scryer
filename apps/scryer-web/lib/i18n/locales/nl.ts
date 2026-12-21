@@ -15218,6 +15218,30 @@ const nl: LocaleDictionary = {
     "Editienamen, gescheiden door komma’s, bijvoorbeeld Director's Cut, Extended. Laat Tonen als leeg om voor elke editie te tonen. Verbergen gaat voor.",
   "settings.overlays.genreValuesHelp":
     "Genrenamen zoals Scryer ze toont, gescheiden door komma’s, bijvoorbeeld Science Fiction, Comedy. Laat Tonen als leeg om voor elk genre te tonen. Verbergen gaat voor.",
+  "settings.overlays.badgeKindContentRating":
+    "Leeftijdsclassificatie",
+  "settings.overlays.badgeKindNetwork":
+    "Zender",
+  "settings.overlays.badgeKindStudio":
+    "Studio",
+  "settings.overlays.badgeKindAspectRatio":
+    "Beeldverhouding",
+  "settings.overlays.badgeKindFrameRate":
+    "Framesnelheid",
+  "settings.overlays.badgeKindBitDepth":
+    "Bitdiepte",
+  "settings.overlays.conditionFieldOriginalLanguage":
+    "Oorspronkelijke taal",
+  "settings.overlays.conditionFieldCountry":
+    "Land",
+  "settings.overlays.conditionFieldUserTag":
+    "Tag",
+  "settings.overlays.conditionFieldList":
+    "Lijst",
+  "settings.overlays.namesValuesHelp":
+    "Namen zoals Scryer ze toont, gescheiden door komma’s, bijvoorbeeld HBO, A24. Laat Tonen als leeg om voor elke waarde te tonen. Verbergen gaat voor.",
+  "settings.overlays.codeValuesHelp":
+    "Codes van twee of drie letters, gescheiden door komma’s, bijvoorbeeld en, ja. Laat Tonen als leeg om voor elke waarde te tonen. Verbergen gaat voor.",
   "settings.overlays.positionX": "X",
   "settings.overlays.positionY": "Y",
   "settings.overlays.width": "Breedte",

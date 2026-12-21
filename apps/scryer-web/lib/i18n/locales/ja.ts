@@ -15154,6 +15154,30 @@ const ja: LocaleDictionary = {
     "エディション名をカンマ区切りで入力します（例: Director's Cut, Extended）。すべてのエディションで表示するには「表示する条件」を空欄にします。非表示が優先されます。",
   "settings.overlays.genreValuesHelp":
     "Scryer に表示されるジャンル名をカンマ区切りで入力します（例: Science Fiction, Comedy）。すべてのジャンルで表示するには「表示する条件」を空欄にします。非表示が優先されます。",
+  "settings.overlays.badgeKindContentRating":
+    "年齢区分",
+  "settings.overlays.badgeKindNetwork":
+    "放送局",
+  "settings.overlays.badgeKindStudio":
+    "スタジオ",
+  "settings.overlays.badgeKindAspectRatio":
+    "アスペクト比",
+  "settings.overlays.badgeKindFrameRate":
+    "フレームレート",
+  "settings.overlays.badgeKindBitDepth":
+    "ビット深度",
+  "settings.overlays.conditionFieldOriginalLanguage":
+    "原語",
+  "settings.overlays.conditionFieldCountry":
+    "国",
+  "settings.overlays.conditionFieldUserTag":
+    "タグ",
+  "settings.overlays.conditionFieldList":
+    "リスト",
+  "settings.overlays.namesValuesHelp":
+    "Scryer に表示される名前をカンマ区切りで入力します（例: HBO, A24）。すべての値で表示するには「表示する条件」を空欄にします。非表示が優先されます。",
+  "settings.overlays.codeValuesHelp":
+    "2 文字または 3 文字のコードをカンマ区切りで入力します（例: en, ja）。すべての値で表示するには「表示する条件」を空欄にします。非表示が優先されます。",
   "settings.overlays.positionX": "X",
   "settings.overlays.positionY": "Y",
   "settings.overlays.width": "幅",

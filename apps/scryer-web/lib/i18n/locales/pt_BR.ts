@@ -15323,6 +15323,30 @@ const pt_BR: LocaleDictionary = {
     "Nomes de edição separados por vírgulas, por exemplo Director's Cut, Extended. Deixe Mostrar quando vazio para mostrar em todas as edições. Ocultar tem prioridade.",
   "settings.overlays.genreValuesHelp":
     "Nomes de gênero como o Scryer os mostra, separados por vírgulas, por exemplo Science Fiction, Comedy. Deixe Mostrar quando vazio para mostrar em todos os gêneros. Ocultar tem prioridade.",
+  "settings.overlays.badgeKindContentRating":
+    "Classificação indicativa",
+  "settings.overlays.badgeKindNetwork":
+    "Emissora",
+  "settings.overlays.badgeKindStudio":
+    "Estúdio",
+  "settings.overlays.badgeKindAspectRatio":
+    "Proporção de tela",
+  "settings.overlays.badgeKindFrameRate":
+    "Taxa de quadros",
+  "settings.overlays.badgeKindBitDepth":
+    "Profundidade de bits",
+  "settings.overlays.conditionFieldOriginalLanguage":
+    "Idioma original",
+  "settings.overlays.conditionFieldCountry":
+    "País",
+  "settings.overlays.conditionFieldUserTag":
+    "Tag",
+  "settings.overlays.conditionFieldList":
+    "Lista",
+  "settings.overlays.namesValuesHelp":
+    "Nomes como o Scryer os mostra, separados por vírgulas, por exemplo HBO, A24. Deixe Mostrar quando vazio para mostrar com qualquer valor. Ocultar tem prioridade.",
+  "settings.overlays.codeValuesHelp":
+    "Códigos de duas ou três letras, separados por vírgulas, por exemplo en, ja. Deixe Mostrar quando vazio para mostrar com qualquer valor. Ocultar tem prioridade.",
   "settings.overlays.positionX": "X",
   "settings.overlays.positionY": "Y",
   "settings.overlays.width": "Largura",

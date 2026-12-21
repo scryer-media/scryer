@@ -14777,6 +14777,30 @@ const ko: LocaleDictionary = {
     "쉼표로 구분한 에디션 이름입니다(예: Director's Cut, Extended). 모든 에디션에 표시하려면 표시 조건을 비워 두세요. 숨김이 우선합니다.",
   "settings.overlays.genreValuesHelp":
     "Scryer에 표시되는 그대로의 장르 이름을 쉼표로 구분해 입력합니다(예: Science Fiction, Comedy). 모든 장르에 표시하려면 표시 조건을 비워 두세요. 숨김이 우선합니다.",
+  "settings.overlays.badgeKindContentRating":
+    "관람 등급",
+  "settings.overlays.badgeKindNetwork":
+    "방송사",
+  "settings.overlays.badgeKindStudio":
+    "스튜디오",
+  "settings.overlays.badgeKindAspectRatio":
+    "화면비",
+  "settings.overlays.badgeKindFrameRate":
+    "프레임 속도",
+  "settings.overlays.badgeKindBitDepth":
+    "비트 심도",
+  "settings.overlays.conditionFieldOriginalLanguage":
+    "원어",
+  "settings.overlays.conditionFieldCountry":
+    "국가",
+  "settings.overlays.conditionFieldUserTag":
+    "태그",
+  "settings.overlays.conditionFieldList":
+    "목록",
+  "settings.overlays.namesValuesHelp":
+    "Scryer에 표시되는 그대로의 이름을 쉼표로 구분해 입력합니다(예: HBO, A24). 모든 값에 표시하려면 표시 조건을 비워 두세요. 숨김이 우선합니다.",
+  "settings.overlays.codeValuesHelp":
+    "두 글자 또는 세 글자 코드를 쉼표로 구분해 입력합니다(예: en, ja). 모든 값에 표시하려면 표시 조건을 비워 두세요. 숨김이 우선합니다.",
   "settings.overlays.positionX": "X",
   "settings.overlays.positionY": "Y",
   "settings.overlays.width": "너비",

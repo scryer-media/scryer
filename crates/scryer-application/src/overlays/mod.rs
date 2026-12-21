@@ -7,6 +7,7 @@ mod collections;
 mod dated;
 mod disk_estimate;
 mod episode_masters;
+mod facts;
 mod fields;
 mod item_artwork;
 mod item_badges;
@@ -46,16 +47,20 @@ pub use episode_masters::{
     EpisodeMasterVariant, EpisodeOverlayCandidate, EpisodeOverlayRender, episode_still_fetch_url,
     still_arrived,
 };
+pub use facts::{
+    LaterGroup, MAX_CERTIFICATION_CHARS, OverlayAspectRatio, OverlayFrameRate, OverlayName,
+    OverlayRatingCountry, OverlayTitleFacts, overlay_code,
+};
 pub use fields::{
-    CHANNEL_LAYOUTS, EDITION_LABEL_SEPARATOR, EDITION_TOKEN_SEPARATOR, MAX_COUNTDOWN_DAYS,
-    MAX_SAMPLE_EDITION_CHARS, MAX_SAMPLE_GENRE_CHARS, OverlayAudio, OverlayCountdown,
-    OverlayFields, OverlayGenre, OverlayHdr, OverlayMediaFacts, OverlayRatingSource,
-    OverlayResolution, OverlaySampleValues, OverlaySeriesStatus, OverlaySource, OverlayVideoCodec,
-    RENDERER_REVISION, TEMPLATE_FIELDS, TEMPLATE_SPEC_VERSION, change_key_countdown,
-    condition_value_set, condition_values, countdown_stamp, countdown_version,
-    edition_from_file_name, edition_token, genre_token, input_hash, is_possible_condition_value,
-    output_digest, output_digest_of_pixels, push_change_key, pushed_bytes_digest, source_digest,
-    template_digest, template_version,
+    CHANNEL_LAYOUTS, EDITION_LABEL_SEPARATOR, EDITION_TOKEN_SEPARATOR, FIRST_RELEASE_FIELDS,
+    LIST_TOKEN_SEPARATOR, MAX_COUNTDOWN_DAYS, MAX_SAMPLE_EDITION_CHARS, MAX_SAMPLE_GENRE_CHARS,
+    OverlayAudio, OverlayCountdown, OverlayFields, OverlayGenre, OverlayHdr, OverlayMediaFacts,
+    OverlayRatingSource, OverlayResolution, OverlaySampleValues, OverlaySeriesStatus,
+    OverlaySource, OverlayVideoCodec, RENDERER_REVISION, TEMPLATE_FIELDS, TEMPLATE_SPEC_VERSION,
+    change_key_countdown, condition_value_set, condition_values, countdown_stamp,
+    countdown_version, edition_from_file_name, edition_token, genre_token, input_hash,
+    is_possible_condition_value, output_digest, output_digest_of_pixels, push_change_key,
+    pushed_bytes_digest, source_digest, template_digest, template_version,
 };
 pub use item_artwork::{
     ItemArtwork, ItemArtworkKind, ItemArtworkRead, ItemArtworkState, ItemArtworkUpload,

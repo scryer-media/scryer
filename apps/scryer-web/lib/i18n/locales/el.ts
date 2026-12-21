@@ -9100,6 +9100,30 @@ const el: LocaleDictionary = {
     "Ονόματα εκδόσεων, διαχωρισμένα με κόμματα, για παράδειγμα Director's Cut, Extended. Αφήστε κενό το Εμφάνιση όταν για εμφάνιση σε κάθε έκδοση. Η απόκρυψη υπερισχύει.",
   "settings.overlays.genreValuesHelp":
     "Ονόματα ειδών όπως τα εμφανίζει το Scryer, διαχωρισμένα με κόμματα, για παράδειγμα Science Fiction, Comedy. Αφήστε κενό το Εμφάνιση όταν για εμφάνιση σε κάθε είδος. Η απόκρυψη υπερισχύει.",
+  "settings.overlays.badgeKindContentRating":
+    "Κατάταξη ηλικίας",
+  "settings.overlays.badgeKindNetwork":
+    "Δίκτυο",
+  "settings.overlays.badgeKindStudio":
+    "Στούντιο",
+  "settings.overlays.badgeKindAspectRatio":
+    "Αναλογία διαστάσεων",
+  "settings.overlays.badgeKindFrameRate":
+    "Ρυθμός καρέ",
+  "settings.overlays.badgeKindBitDepth":
+    "Βάθος bit",
+  "settings.overlays.conditionFieldOriginalLanguage":
+    "Αρχική γλώσσα",
+  "settings.overlays.conditionFieldCountry":
+    "Χώρα",
+  "settings.overlays.conditionFieldUserTag":
+    "Ετικέτα",
+  "settings.overlays.conditionFieldList":
+    "Λίστα",
+  "settings.overlays.namesValuesHelp":
+    "Ονόματα όπως τα εμφανίζει το Scryer, διαχωρισμένα με κόμματα, για παράδειγμα HBO, A24. Αφήστε κενό το Εμφάνιση όταν για εμφάνιση σε κάθε τιμή. Η απόκρυψη υπερισχύει.",
+  "settings.overlays.codeValuesHelp":
+    "Κωδικοί δύο ή τριών γραμμάτων, διαχωρισμένοι με κόμματα, για παράδειγμα en, ja. Αφήστε κενό το Εμφάνιση όταν για εμφάνιση σε κάθε τιμή. Η απόκρυψη υπερισχύει.",
   "settings.overlays.positionX": "X",
   "settings.overlays.positionY": "Y",
   "settings.overlays.width": "Πλάτος",

@@ -44,6 +44,12 @@ export type OverlayBadgeKind =
   | "audio"
   | "edition"
   | "genre"
+  | "contentRating"
+  | "network"
+  | "studio"
+  | "aspectRatio"
+  | "frameRate"
+  | "bitDepth"
   | "status"
   | "ratings"
   | "custom";
@@ -151,6 +157,24 @@ export const BADGE_PRESETS: Record<
   },
   edition: { showWhen: "edition", hideWhen: "", text: "{{edition_label}}" },
   genre: { showWhen: "genre", hideWhen: "", text: "{{genre_label}}" },
+  contentRating: {
+    showWhen: "content_rating_us",
+    hideWhen: "",
+    text: "{{content_rating_us}}",
+  },
+  network: { showWhen: "network", hideWhen: "", text: "{{network_label}}" },
+  studio: { showWhen: "studio", hideWhen: "", text: "{{studio_label}}" },
+  aspectRatio: {
+    showWhen: "aspect_ratio",
+    hideWhen: "",
+    text: "{{aspect_ratio_label}}",
+  },
+  frameRate: {
+    showWhen: "frame_rate",
+    hideWhen: "",
+    text: "{{frame_rate}} fps",
+  },
+  bitDepth: { showWhen: "bit_depth", hideWhen: "", text: "{{bit_depth}}-bit" },
   status: {
     showWhen: "series_status",
     hideWhen: "",
@@ -169,17 +193,33 @@ export const BADGE_KINDS: OverlayBadgeKind[] = [
   "audio",
   "edition",
   "genre",
+  "contentRating",
+  "network",
+  "studio",
+  "aspectRatio",
+  "frameRate",
+  "bitDepth",
   "status",
   "ratings",
   "custom",
 ];
 
+/** Badge kinds showing facts about the title, not its files. */
+const TITLE_BADGE_KINDS: ReadonlySet<OverlayBadgeKind> = new Set([
+  "status",
+  "genre",
+  "contentRating",
+  "network",
+  "studio",
+  "ratings",
+]);
+
 /**
  * Badge kinds an episode template offers: an episode has its file's facts,
- * but no series status, genres or ratings of its own.
+ * but no series status, genres, ratings or other title facts of its own.
  */
 export const EPISODE_BADGE_KINDS: OverlayBadgeKind[] = BADGE_KINDS.filter(
-  (kind) => kind !== "status" && kind !== "genre" && kind !== "ratings",
+  (kind) => !TITLE_BADGE_KINDS.has(kind),
 );
 
 /** The badge kinds a template of `shape` offers. */
@@ -199,6 +239,12 @@ const KIND_DEFAULT_BOX: Record<
   audio: { x: 460, y: 1350, width: 500, height: 110, fontSize: 50 },
   edition: { x: 40, y: 180, width: 420, height: 72, fontSize: 32 },
   genre: { x: 40, y: 1240, width: 420, height: 90, fontSize: 40 },
+  contentRating: { x: 810, y: 1240, width: 150, height: 90, fontSize: 44 },
+  network: { x: 40, y: 1130, width: 380, height: 90, fontSize: 40 },
+  studio: { x: 580, y: 1130, width: 380, height: 90, fontSize: 40 },
+  aspectRatio: { x: 690, y: 280, width: 270, height: 90, fontSize: 44 },
+  frameRate: { x: 690, y: 390, width: 270, height: 90, fontSize: 40 },
+  bitDepth: { x: 690, y: 500, width: 270, height: 90, fontSize: 44 },
   status: { x: 40, y: 1350, width: 380, height: 90, fontSize: 40 },
   ratings: { x: 40, y: 300, width: 200, height: 200, fontSize: 54 },
   custom: { x: 350, y: 700, width: 300, height: 100, fontSize: 48 },
@@ -215,6 +261,9 @@ const EPISODE_KIND_DEFAULT_BOX: Partial<typeof KIND_DEFAULT_BOX> = {
   source: { x: 1052, y: 128, width: 200, height: 70, fontSize: 36 },
   audio: { x: 700, y: 28, width: 316, height: 84, fontSize: 40 },
   edition: { x: 28, y: 214, width: 360, height: 60, fontSize: 28 },
+  aspectRatio: { x: 1052, y: 214, width: 200, height: 70, fontSize: 36 },
+  frameRate: { x: 1032, y: 300, width: 220, height: 70, fontSize: 34 },
+  bitDepth: { x: 1052, y: 386, width: 200, height: 70, fontSize: 36 },
   custom: { x: 490, y: 318, width: 300, height: 84, fontSize: 40 },
 };
 
@@ -239,6 +288,16 @@ export function badgeKind(
       return "edition";
     case "genre":
       return "genre";
+    case "network":
+      return "network";
+    case "studio":
+      return "studio";
+    case "aspect_ratio":
+      return "aspectRatio";
+    case "frame_rate":
+      return "frameRate";
+    case "bit_depth":
+      return "bitDepth";
     case "series_status":
       return "status";
     case "video_codec":
@@ -246,9 +305,14 @@ export function badgeKind(
     case "source":
       return "source";
     default:
-      return "custom";
+      return field.startsWith(CONTENT_RATING_FIELD_PREFIX)
+        ? "contentRating"
+        : "custom";
   }
 }
+
+/** Every `content_rating_<country>` field starts with this. */
+export const CONTENT_RATING_FIELD_PREFIX = "content_rating_";
 
 export function newElement(
   kind: OverlayBadgeKind,
@@ -930,27 +994,69 @@ export const CONDITION_FIELDS = [
   "audio_channels",
   "edition",
   "genre",
+  "network",
+  "studio",
+  "original_language",
+  "country",
+  "user_tag",
+  "list",
   "series_status",
   "video_codec",
   "source",
+  "bit_depth",
+  "frame_rate",
+  "aspect_ratio",
   "lifecycle_days_left",
 ] as const;
 export type ConditionField = (typeof CONDITION_FIELDS)[number];
 
+/** Condition fields holding facts about the title, not its files. */
+const TITLE_CONDITION_FIELDS: ReadonlySet<ConditionField> = new Set([
+  "series_status",
+  "genre",
+  "network",
+  "studio",
+  "original_language",
+  "country",
+  "user_tag",
+  "list",
+  "lifecycle_days_left",
+]);
+
+/** Condition fields whose values are slugs of names, as `genreToken` makes. */
+export const NAME_CONDITION_FIELDS: ReadonlySet<ConditionField> = new Set([
+  "genre",
+  "network",
+  "studio",
+  "user_tag",
+  "list",
+]);
+
+/** Condition fields whose values are language or country codes. */
+export const CODE_CONDITION_FIELDS: ReadonlySet<ConditionField> = new Set([
+  "original_language",
+  "country",
+]);
+
 /** The condition fields a template of `shape` can test. An episode has no
- *  series status, genres or deletion countdown of its own. */
+ *  series status, genres, other title facts or deletion countdown of its
+ *  own. */
 export function conditionFieldsFor(
   shape: OverlayCanvasShape,
 ): readonly ConditionField[] {
   return shape === "EPISODE"
-    ? CONDITION_FIELDS.filter(
-        (field) =>
-          field !== "series_status" &&
-          field !== "genre" &&
-          field !== "lifecycle_days_left",
-      )
+    ? CONDITION_FIELDS.filter((field) => !TITLE_CONDITION_FIELDS.has(field))
     : CONDITION_FIELDS;
 }
+
+/** The condition value for a language or country code: `EN` becomes `en`. */
+export function codeToken(code: string): string {
+  const value = code.trim().toLowerCase();
+  return /^[a-z]{2,3}$/.test(value) ? value : "";
+}
+
+/** Bit depths a condition offers. */
+export const BIT_DEPTHS = ["8", "10", "12"] as const;
 
 /**
  * A badge's conditions in the shape the editor offers: one field, shown for
