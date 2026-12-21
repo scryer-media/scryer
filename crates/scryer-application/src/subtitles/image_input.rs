@@ -76,8 +76,14 @@ impl ImageSubtitleCodec {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ImageSubtitleSource {
     /// Subtitle track number `ordinal` of a Matroska video (counting only
-    /// subtitle tracks, from 0).
-    Embedded { video: PathBuf, ordinal: usize },
+    /// subtitle tracks, from 0). `expected_bytes` is the video's size when
+    /// its tracks were catalogued: a video of another size is refused before
+    /// it is read, because the ordinal names a track of the catalogued file.
+    Embedded {
+        video: PathBuf,
+        ordinal: usize,
+        expected_bytes: Option<u64>,
+    },
     /// A `.sup` file.
     Sup { path: PathBuf },
     /// An `.idx` and `.sub` pair, and the VobSub stream index in it.
@@ -113,7 +119,11 @@ pub fn stage_image_input_blocking(source: &ImageSubtitleSource) -> AppResult<Sta
         ))
     })?;
     match source {
-        ImageSubtitleSource::Embedded { video, ordinal } => stage_embedded(dir, video, *ordinal),
+        ImageSubtitleSource::Embedded {
+            video,
+            ordinal,
+            expected_bytes,
+        } => stage_embedded(dir, video, *ordinal, *expected_bytes),
         ImageSubtitleSource::Sup { path } => stage_sup(dir, path),
         ImageSubtitleSource::IdxSub { idx, sub, stream } => stage_idx_sub(dir, idx, sub, *stream),
     }
@@ -197,9 +207,28 @@ fn write_header(dir: &ScratchDir, header: &[u8]) -> AppResult<(PathBuf, u64)> {
     Ok((path, bytes))
 }
 
-fn stage_embedded(dir: ScratchDir, video: &Path, ordinal: usize) -> AppResult<StagedImageInput> {
+fn changed_since_scan() -> AppError {
+    AppError::validation_refused(
+        reasons::GENERATE_SOURCE_INVALID,
+        "the video is not the file that was last scanned; scan it again, then choose the track",
+    )
+}
+
+fn stage_embedded(
+    dir: ScratchDir,
+    video: &Path,
+    ordinal: usize,
+    expected_bytes: Option<u64>,
+) -> AppResult<StagedImageInput> {
     use scryer_matroska_join::{ImageCodec, ImageTrackError};
     let file = open_read(video)?;
+    // Asked of the open file, so it costs no second look at the path.
+    if let Some(expected) = expected_bytes {
+        let actual = file.metadata().map_err(unreadable)?.len();
+        if actual != expected {
+            return Err(changed_since_scan());
+        }
+    }
     let stream_path = dir.path().join(STREAM);
     let mut writer = StagedWriter::create(&stream_path)?;
     let read = scryer_matroska_join::image_track_stage(
@@ -483,15 +512,13 @@ struct Positioned<R> {
 }
 
 impl<R: Read> Positioned<R> {
-    /// Fills `buf`; `Ok(false)` at a clean end before the first byte.
+    /// Fills `buf`; `Ok(false)` when the file ends first. A file cut off
+    /// part way through a pack ends there: what came before it is kept.
     fn fill(&mut self, buf: &mut [u8]) -> Result<bool, DepacketiseError> {
         let mut got = 0;
         while got < buf.len() {
             match self.inner.read(&mut buf[got..]) {
-                Ok(0) if got == 0 => return Ok(false),
-                Ok(0) => {
-                    return Err(DepacketiseError::Read(io::ErrorKind::UnexpectedEof.into()));
-                }
+                Ok(0) => return Ok(false),
                 Ok(n) => got += n,
                 Err(error) if error.kind() == io::ErrorKind::Interrupted => {}
                 Err(error) => return Err(DepacketiseError::Read(error)),
@@ -501,14 +528,12 @@ impl<R: Read> Positioned<R> {
         Ok(true)
     }
 
-    fn skip(&mut self, n: u64) -> Result<(), DepacketiseError> {
+    /// Passes over `n` bytes; `Ok(false)` when the file ends first.
+    fn skip(&mut self, n: u64) -> Result<bool, DepacketiseError> {
         let skipped = io::copy(&mut self.inner.by_ref().take(n), &mut io::sink())
             .map_err(DepacketiseError::Read)?;
         self.pos += skipped;
-        if skipped < n {
-            return Err(DepacketiseError::Read(io::ErrorKind::UnexpectedEof.into()));
-        }
-        Ok(())
+        Ok(skipped == n)
     }
 }
 
@@ -523,7 +548,8 @@ struct Assembling {
 /// subpicture stream `stream` (0 to 31). `times` maps the file position of
 /// a subtitle's first pack to its start time; a subtitle without an entry
 /// takes its PTS. Returns the packets written. A packet cut short by the
-/// next one, or by the end of the file, is dropped.
+/// next one, or by the end of the file, is dropped; a file that ends part
+/// way through a pack keeps the packets before it.
 pub fn depacketise_sub<R: Read, W: Write>(
     reader: R,
     stream: u8,
@@ -535,7 +561,11 @@ pub fn depacketise_sub<R: Read, W: Write>(
         inner: reader,
         pos: 0,
     };
-    let substream = 0x20u8.wrapping_add(stream & 0x1F);
+    // A DVD carries subpicture streams 0 to 31; no other index names one.
+    if stream > 0x1F {
+        return Ok(0);
+    }
+    let substream = 0x20 + stream;
     let mut pack_at = 0u64;
     let mut current: Option<Assembling> = None;
     let mut written = 0u64;
@@ -577,7 +607,9 @@ pub fn depacketise_sub<R: Read, W: Write>(
                     if !r.fill(&mut tail)? {
                         break;
                     }
-                    r.skip(u64::from(tail[1] & 0x07))?;
+                    if !r.skip(u64::from(tail[1] & 0x07))? {
+                        break;
+                    }
                 }
             }
             0xB9 => {}
@@ -644,7 +676,9 @@ pub fn depacketise_sub<R: Read, W: Write>(
                 if !r.fill(&mut len)? {
                     break;
                 }
-                r.skip(u64::from(u16::from_be_bytes(len)))?;
+                if !r.skip(u64::from(u16::from_be_bytes(len)))? {
+                    break;
+                }
             }
             _ => {}
         }
@@ -827,6 +861,49 @@ timestamp: 00:02:00:000, filepos: 000000800\n";
     }
 
     #[test]
+    fn a_file_cut_off_anywhere_keeps_the_packets_before_the_cut() {
+        let first = spu(40, 0xAA);
+        let second = spu(40, 0xBB);
+        let mut sub = pack(0x20, Some(90_000), &first);
+        let second_at = sub.len();
+        sub.extend(pack(0x20, Some(180_000), &second));
+        let mut whole = Vec::new();
+        assert_eq!(
+            depacketise_sub(&sub[..], 0, None, u64::MAX, &mut whole).unwrap(),
+            2
+        );
+        let mut last = 0;
+        for cut in 0..=sub.len() {
+            let mut out = Vec::new();
+            let n = depacketise_sub(&sub[..cut], 0, None, u64::MAX, &mut out)
+                .unwrap_or_else(|error| panic!("cut at {cut}: {error:?}"));
+            // Never fewer than a shorter file gave, and always a prefix of
+            // what the whole file gives.
+            assert!(n >= last, "cut at {cut}");
+            assert!(whole.starts_with(&out), "cut at {cut}");
+            assert_eq!(records(&out).len() as u64, n, "cut at {cut}");
+            if cut >= second_at {
+                assert!(n >= 1, "cut at {cut}");
+            }
+            last = n;
+        }
+        assert_eq!(last, 2);
+    }
+
+    #[test]
+    fn a_stream_index_no_dvd_carries_matches_nothing() {
+        let sub = pack(0x20, Some(90_000), &spu(40, 0xAA));
+        for stream in [32u8, 64, 255] {
+            let mut out = Vec::new();
+            assert_eq!(
+                depacketise_sub(&sub[..], stream, None, u64::MAX, &mut out).unwrap(),
+                0
+            );
+            assert!(out.is_empty());
+        }
+    }
+
+    #[test]
     fn garbage_between_packs_is_skipped() {
         let mut sub = vec![0x47; 100];
         sub.extend(pack(0x20, Some(90_000), &spu(30, 1)));
@@ -835,6 +912,46 @@ timestamp: 00:02:00:000, filepos: 000000800\n";
             depacketise_sub(&sub[..], 0, None, u64::MAX, &mut out).unwrap(),
             1
         );
+    }
+
+    #[test]
+    fn an_embedded_track_is_read_only_from_the_video_that_was_catalogued() {
+        use scryer_matroska_join::synth::{SynthFile, SynthPacket, SynthTrack};
+        let mut pgs = SynthTrack::subtitles(1, 10);
+        pgs.codec_id = "S_HDMV/PGS".into();
+        let synth = SynthFile {
+            scale: 1_000_000,
+            tracks: vec![pgs],
+            ..SynthFile::default()
+        };
+        let segment = [0x80u8, 0, 0];
+        let bytes = synth.to_bytes(&[SynthPacket::simple(1, 1_000, true, segment.to_vec())]);
+        let fixtures = tempfile::tempdir().unwrap();
+        let video = fixtures.path().join("Synthetic Film.mkv");
+        std::fs::write(&video, &bytes).unwrap();
+        let source = |expected_bytes| ImageSubtitleSource::Embedded {
+            video: video.clone(),
+            ordinal: 0,
+            expected_bytes,
+        };
+
+        for expected in [None, Some(bytes.len() as u64)] {
+            let staged = stage_image_input_blocking(&source(expected)).unwrap();
+            assert_eq!(staged.codec, ImageSubtitleCodec::Pgs);
+            assert_eq!(staged.packets, 1);
+            let mut want = b"PG".to_vec();
+            want.extend_from_slice(&90_000u32.to_be_bytes());
+            want.extend_from_slice(&0u32.to_be_bytes());
+            want.extend_from_slice(&segment);
+            assert_eq!(std::fs::read(&staged.stream_path).unwrap(), want);
+        }
+
+        let error = stage_image_input_blocking(&source(Some(bytes.len() as u64 + 1))).unwrap_err();
+        assert_eq!(
+            error.validation_reason(),
+            Some(reasons::GENERATE_SOURCE_INVALID)
+        );
+        assert_eq!(std::fs::read(&video).unwrap(), bytes);
     }
 
     #[test]

@@ -727,17 +727,6 @@ fn install_panic_logging_hook() {
     }));
 }
 
-/// The executable "Transcode on this machine" starts as its worker: the
-/// running one. On Linux that is `/proc/self/exe`, which stays this build
-/// when an upgrade replaces the file in place.
-fn transcode_worker_executable() -> Option<std::path::PathBuf> {
-    if cfg!(target_os = "linux") {
-        Some(std::path::PathBuf::from("/proc/self/exe"))
-    } else {
-        std::env::current_exe().ok()
-    }
-}
-
 fn main() -> std::process::ExitCode {
     #[cfg(target_os = "linux")]
     configure_jemalloc();
@@ -747,16 +736,6 @@ fn main() -> std::process::ExitCode {
         std::process::exit(
             scryer_infrastructure_workflow::workflow::file_importer::run_import_file_worker(),
         );
-    }
-    // The transcode worker Scryer starts as its own child for "Transcode on
-    // this machine", with its link on the standard streams. It runs before
-    // any of Scryer's own start-up and ends with the worker's exit code.
-    if mode.as_deref()
-        == Some(std::ffi::OsStr::new(
-            scryer_application::transcoding::local_worker::WORKER_MODE,
-        ))
-    {
-        return scryer_transcode_worker::cli::run(std::env::args_os().skip(2));
     }
     match application_upgrade_helper::maybe_run_upgrade_helper() {
         Ok(true) => return std::process::ExitCode::SUCCESS,
@@ -1938,8 +1917,6 @@ async fn bootstrap_application(
     let services = datastore
         .app_services_builder(indexer_client, download_client)
         .with_transcode_worker_connections(transcode_link.clone())
-        // "Transcode on this machine" starts this executable as its worker.
-        .with_transcode_worker_executable(transcode_worker_executable())
         .with_transcode_assembler(Arc::new(
             scryer_interface_transcode_link::MatroskaJoinAssembler,
         ))
@@ -2164,11 +2141,25 @@ async fn bootstrap_application(
     if let Err(error) = app_use_case.load_managed_ffmpeg().await {
         tracing::warn!(error = %error, "could not load the installed managed ffmpeg");
     }
+    // The installed managed worker, from the settings alone. One older than
+    // the release this build is made against is not started.
+    if let Err(error) = app_use_case.load_managed_worker().await {
+        tracing::warn!(error = %error, "could not load the installed managed worker");
+    }
+    // With the installed releases known and before any install starts: what
+    // earlier runs left in the managed folders goes, by Scryer's own names.
+    app_use_case.sweep_managed_installs().await;
     if !transcoding_disabled {
-        // Auto-update of the managed ffmpeg. While it is off or nothing is
-        // installed a pass makes no request and writes nothing; while it is
-        // on the newest release is looked up at most once per freshness
-        // period.
+        // Once at startup: with "Transcode on this machine" on and the worker
+        // Scryer needs not in place (none installed, an older release, or its
+        // binary gone), install it in the background. The worker starts once
+        // it is in place; a failure shows on its status, where the operator
+        // retries.
+        app_use_case.ensure_managed_worker().await;
+        // Auto-update of the managed ffmpeg and worker. While it is off or
+        // nothing is installed a pass makes no request and writes nothing;
+        // while it is on the newest release is looked up at most once per
+        // freshness period.
         let update_app = app_use_case.clone();
         let update_shutdown = restore_workers.shutdown_workers.child_token();
         restore_workers.spawn_worker(async move {
@@ -2182,6 +2173,7 @@ async fn bootstrap_application(
                     _ = async {
                         interval.tick().await;
                         update_app.managed_ffmpeg_auto_update_pass().await;
+                        update_app.managed_worker_auto_update_pass().await;
                     } => {}
                 }
             }

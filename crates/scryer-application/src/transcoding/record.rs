@@ -20,7 +20,7 @@ use crate::transcoding::jobs::plan::{
     PassPreset, PassRate, PlannedBitDepth, PlannedEncoder, PlannedQuality, PlannedTransfer,
     TranscodePass, TranscodePlan,
 };
-use crate::transcoding::local_ffmpeg::release::ForkVersion;
+use crate::transcoding::local_ffmpeg::release::Product;
 use crate::transcoding::tuning::{TuningChange, TuningSkip};
 use crate::transcoding::workers::{FfmpegRelease, FfmpegSource, WorkerCheckIn};
 
@@ -452,7 +452,7 @@ pub fn fork_release_tag(version_line: &str) -> Option<String> {
     words.find(|word| *word == "version")?;
     let version = words.next()?;
     let version = version.strip_prefix('n').unwrap_or(version);
-    ForkVersion::parse(version).map(|version| version.tag())
+    Product::Ffmpeg.parse(version).map(|version| version.tag())
 }
 
 impl EncoderInput {

@@ -1065,6 +1065,7 @@ mod sweep_tests {
                 failed: 0
             }
         );
+        #[cfg_attr(not(unix), allow(unused_mut))]
         let mut expected: BTreeSet<String> = KEPT.iter().map(|name| name.to_string()).collect();
         #[cfg(unix)]
         expected.insert("collection-logos/.scryer-bbbbbbbbb.partial".into());

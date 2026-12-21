@@ -16,6 +16,7 @@ import {
   transcodeFieldLabel,
   transcodeJobReasonMessage,
   transcodeManagedFfmpegFailureMessage,
+  transcodeManagedWorkerHeldMessage,
   transcodeParkedReasonMessage,
   transcodePlanNoticeMessage,
   transcodeRefusalField,
@@ -1038,5 +1039,60 @@ test("Expert job refusals are said from their codes and facts", () => {
   assert.equal(
     job("TRANSCODE_JOB_NOTHING_TO_CHANGE"),
     "This is a Remux profile, which copies Blu-ray discs only. It leaves a media file as it is.",
+  );
+});
+
+test("a managed worker failure follows its stored code", () => {
+  const check = {
+    code: "TRANSCODE_MANAGED_WORKER_NEW_BINARY_CHECK_FAILED",
+    message: "server words",
+    hostGlibc: null,
+    requiredGlibc: null,
+    version: "0.2.5",
+    keptVersion: "0.2.4",
+    checkReason: "TRANSCODE_MANAGED_WORKER_NEW_BINARY_WRONG_VERSION",
+  };
+  assert.equal(
+    transcodeManagedFfmpegFailureMessage(check, t),
+    en["transcoding.refusal.managedWorkerNewBinaryWrongVersionKept"]
+      .replace("{{version}}", "0.2.5")
+      .replace("{{kept}}", "0.2.4"),
+  );
+  assert.equal(
+    transcodeManagedFfmpegFailureMessage(
+      { ...check, keptVersion: null, checkReason: null },
+      t,
+    ),
+    en["transcoding.refusal.managedWorkerNewBinaryDidNotRun"].replace(
+      "{{version}}",
+      "0.2.5",
+    ),
+  );
+  assert.equal(
+    transcodeManagedFfmpegFailureMessage(
+      { ...check, code: "TRANSCODE_MANAGED_WORKER_RELEASE_UNREACHABLE" },
+      t,
+    ),
+    en["transcoding.refusal.managedWorkerReleaseUnreachable"],
+  );
+});
+
+test("a managed worker Scryer does not start names both releases", () => {
+  const held = {
+    heldReason: "TRANSCODE_MANAGED_WORKER_OUTDATED",
+    installedVersion: "0.2.3",
+    defaultVersion: "0.2.4",
+  };
+  const expected = en["transcoding.managedWorker.outdated"]
+    .replace("{{installed}}", "0.2.3")
+    .replaceAll("{{required}}", "0.2.4");
+  assert.equal(transcodeManagedWorkerHeldMessage(held, t), expected);
+  // A code this client does not know still says the worker is held.
+  assert.equal(
+    transcodeManagedWorkerHeldMessage(
+      { ...held, heldReason: "TRANSCODE_MANAGED_WORKER_SOMETHING_NEW" },
+      t,
+    ),
+    expected,
   );
 });

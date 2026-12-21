@@ -14144,6 +14144,60 @@ const zh_CN: LocaleDictionary = {
     "Scryer 的 ffmpeg {{version}} 已下载，但报告的版本低于 Scryer 所需，因此未启用。继续使用 {{kept}}。",
   "transcoding.refusal.managedFfmpegInstallFailed":
     "无法安装 Scryer 的 ffmpeg。详细信息请查看服务器日志。",
+  "transcoding.managedWorker.heading":
+    "转码工作进程",
+  "transcoding.managedWorker.install":
+    "安装工作进程 {{version}}",
+  "transcoding.managedWorker.installStarted":
+    "正在后台安装转码工作进程。",
+  "transcoding.managedWorker.updateStarted":
+    "正在后台更新转码工作进程。",
+  "transcoding.managedWorker.autoUpdateHelp":
+    "转码工作进程发布新版本时自动安装。新版本通过验证前，继续使用已安装的工作进程。",
+  "transcoding.managedWorker.binaryMissing":
+    "此版本的工作进程已丢失。请重新安装，以便在本机重新转码。",
+  "transcoding.managedWorker.waiting":
+    "本机的转码任务会等待，直到工作进程安装完成。",
+  "transcoding.managedWorker.unavailable":
+    "此平台没有转码工作进程的构建。",
+  "transcoding.managedWorker.outdated":
+    "工作进程 {{installed}} 早于此版本 Scryer 所需的 {{required}}，因此不会启动。请安装 {{required}} 以在本机转码。",
+  "transcoding.refusal.managedWorkerNotInstalled":
+    "转码工作进程未安装。",
+  "transcoding.refusal.managedWorkerInstallInProgress":
+    "转码工作进程的安装或更新已在进行中。",
+  "transcoding.refusal.managedWorkerAlreadyInstalled":
+    "转码工作进程已安装。请使用更新来更改它。",
+  "transcoding.refusal.managedWorkerNoUpdate":
+    "没有已知的转码工作进程新版本。",
+  "transcoding.refusal.managedWorkerReleaseUnreachable":
+    "无法下载转码工作进程的版本。请稍后重试。",
+  "transcoding.refusal.managedWorkerSignatureInvalid":
+    "无法验证转码工作进程版本的签名，因此未安装任何内容。",
+  "transcoding.refusal.managedWorkerManifestInvalid":
+    "Scryer 无法读取转码工作进程版本的清单，因此未安装任何内容。",
+  "transcoding.refusal.managedWorkerArchiveMismatch":
+    "下载的转码工作进程归档与其版本不符，因此未安装任何内容。",
+  "transcoding.refusal.managedWorkerArchiveUnsafe":
+    "转码工作进程归档包含不安全的条目，因此未安装任何内容。",
+  "transcoding.refusal.managedWorkerBinaryMismatch":
+    "转码工作进程归档中的某个程序与其版本不符，因此未安装任何内容。",
+  "transcoding.refusal.managedWorkerWriteFailed":
+    "无法在本机保存转码工作进程。",
+  "transcoding.refusal.managedWorkerVerificationNotCompiled":
+    "此 Scryer 构建无法验证转码工作进程的版本，因此不会安装。",
+  "transcoding.refusal.managedWorkerGlibcTooOld":
+    "此转码工作进程构建需要 glibc {{required}} 或更高版本，而本机为 glibc {{host}}，因此未安装任何内容。",
+  "transcoding.refusal.managedWorkerInstallFailed":
+    "无法安装转码工作进程。详情请查看服务器日志。",
+  "transcoding.refusal.managedWorkerNewBinaryDidNotRun":
+    "已下载转码工作进程 {{version}}，但无法运行，因此未安装。",
+  "transcoding.refusal.managedWorkerNewBinaryDidNotRunKept":
+    "已下载转码工作进程 {{version}}，但无法运行，因此未使用。继续使用 {{kept}}。",
+  "transcoding.refusal.managedWorkerNewBinaryWrongVersion":
+    "已下载转码工作进程 {{version}}，但它报告了不同的版本，因此未安装。",
+  "transcoding.refusal.managedWorkerNewBinaryWrongVersionKept":
+    "已下载转码工作进程 {{version}}，但它报告了不同的版本，因此未使用。继续使用 {{kept}}。",
   "transcoding.settings.addWindow": "添加时段",
   "transcoding.settings.allowedAlways": "现在可以运行转码。",
   "transcoding.settings.allowedUntil": "现在可以运行转码，直到 {{time}}。",

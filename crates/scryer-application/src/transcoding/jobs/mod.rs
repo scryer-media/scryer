@@ -43,9 +43,9 @@ use serde::{Deserialize, Serialize};
 use tokio::sync::Mutex;
 
 #[cfg(test)]
-pub(crate) use place::{
-    PlacedTranscode, PlacementFailure, place_transcode_output, transcode_destination,
-};
+pub(crate) use place::transcode_destination;
+#[cfg(all(test, unix))]
+pub(crate) use place::{PlacedTranscode, PlacementFailure, place_transcode_output};
 pub(crate) use place::{PlacementRequest, placement_error_may_pass};
 pub use plan::{TranscodePass, TranscodePlan};
 #[cfg_attr(not(feature = "runtime-media-analysis"), allow(unused_imports))]

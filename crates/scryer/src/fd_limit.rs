@@ -84,10 +84,13 @@ pub(crate) fn open_file_count() -> Option<u64> {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum OpenFileLimit {
     /// The soft limit was raised.
+    #[cfg_attr(not(unix), allow(dead_code))]
     Raised { from: u64, to: u64 },
     /// The soft limit already allowed as many files as it may.
+    #[cfg_attr(not(unix), allow(dead_code))]
     Unchanged { limit: u64 },
     /// The limit could not be read or set; `errno` is the OS error.
+    #[cfg_attr(not(unix), allow(dead_code))]
     Failed { soft: Option<u64>, errno: i32 },
     /// The platform has no such limit.
     #[cfg_attr(unix, allow(dead_code))]
@@ -96,6 +99,7 @@ pub(crate) enum OpenFileLimit {
 
 /// The soft limit to ask for: the hard limit, held to `platform_cap` where the
 /// platform refuses more than that. `None` when `soft` is already there.
+#[cfg_attr(not(unix), allow(dead_code))]
 pub(crate) fn target_soft_limit(soft: u64, hard: u64, platform_cap: Option<u64>) -> Option<u64> {
     let target = platform_cap.map_or(hard, |cap| hard.min(cap));
     (target > soft).then_some(target)

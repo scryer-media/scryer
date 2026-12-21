@@ -184,11 +184,11 @@ pub struct AppConfigServices {
     /// Free bytes the transcode scratch keeps beyond what a job writes
     /// next; below it the job waits.
     pub(crate) transcode_scratch_floor: u64,
-    /// Scryer's own executable, started in the transcode worker mode for
-    /// "Transcode on this machine"; `None` where there is none to start.
-    pub(crate) transcode_worker_executable: Option<PathBuf>,
     /// The managed ffmpeg the local executor runs.
-    pub(crate) managed_ffmpeg: Arc<dyn crate::transcoding::local_ffmpeg::ManagedFfmpeg>,
+    pub(crate) managed_ffmpeg: Arc<dyn crate::transcoding::local_ffmpeg::ManagedBinary>,
+    /// The managed transcode worker Scryer starts for "Transcode on this
+    /// machine".
+    pub(crate) managed_worker: Arc<dyn crate::transcoding::local_ffmpeg::ManagedBinary>,
     pub(crate) system_info: Arc<dyn SystemInfoProvider>,
     pub(crate) plugin_http_trust_runtime: RuntimeFeature<Arc<dyn PluginHttpTrustConfigRuntime>>,
     pub(crate) logical_backup_exporter: Arc<dyn LogicalBackupExporter>,
@@ -546,9 +546,11 @@ impl AppServices {
                 ),
                 transcode_scratch: None,
                 transcode_scratch_floor: crate::transcoding::jobs::SCRATCH_FREE_FLOOR,
-                transcode_worker_executable: None,
                 managed_ffmpeg: Arc::new(
-                    crate::transcoding::local_ffmpeg::InMemoryManagedFfmpeg::default(),
+                    crate::transcoding::local_ffmpeg::InMemoryManagedBinary::default(),
+                ),
+                managed_worker: Arc::new(
+                    crate::transcoding::local_ffmpeg::InMemoryManagedBinary::default(),
                 ),
                 system_info: Arc::new(NullSystemInfoProvider),
                 plugin_http_trust_runtime: RuntimeFeature::Disabled,

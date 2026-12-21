@@ -227,6 +227,39 @@ export const TRANSCODE_REFUSAL_KEYS: Readonly<Record<string, string>> = {
     "transcoding.refusal.managedFfmpegNewBinaryDidNotRun",
   TRANSCODE_LOCAL_FFMPEG_VERIFICATION_NOT_COMPILED:
     "transcoding.refusal.managedFfmpegVerificationNotCompiled",
+  // The managed transcode worker (`transcoding/local_ffmpeg/refusal.rs`).
+  TRANSCODE_MANAGED_WORKER_NOT_INSTALLED:
+    "transcoding.refusal.managedWorkerNotInstalled",
+  TRANSCODE_MANAGED_WORKER_PLATFORM_UNSUPPORTED:
+    "transcoding.managedWorker.unavailable",
+  TRANSCODE_MANAGED_WORKER_INSTALL_IN_PROGRESS:
+    "transcoding.refusal.managedWorkerInstallInProgress",
+  TRANSCODE_MANAGED_WORKER_ALREADY_INSTALLED:
+    "transcoding.refusal.managedWorkerAlreadyInstalled",
+  TRANSCODE_MANAGED_WORKER_NO_UPDATE:
+    "transcoding.refusal.managedWorkerNoUpdate",
+  TRANSCODE_MANAGED_WORKER_RELEASE_UNREACHABLE:
+    "transcoding.refusal.managedWorkerReleaseUnreachable",
+  TRANSCODE_MANAGED_WORKER_RELEASE_SIGNATURE_INVALID:
+    "transcoding.refusal.managedWorkerSignatureInvalid",
+  TRANSCODE_MANAGED_WORKER_RELEASE_MANIFEST_INVALID:
+    "transcoding.refusal.managedWorkerManifestInvalid",
+  TRANSCODE_MANAGED_WORKER_ARCHIVE_MISMATCH:
+    "transcoding.refusal.managedWorkerArchiveMismatch",
+  TRANSCODE_MANAGED_WORKER_ARCHIVE_UNSAFE:
+    "transcoding.refusal.managedWorkerArchiveUnsafe",
+  TRANSCODE_MANAGED_WORKER_BINARY_MISMATCH:
+    "transcoding.refusal.managedWorkerBinaryMismatch",
+  TRANSCODE_MANAGED_WORKER_INSTALL_WRITE_FAILED:
+    "transcoding.refusal.managedWorkerWriteFailed",
+  TRANSCODE_MANAGED_WORKER_VERIFICATION_NOT_COMPILED:
+    "transcoding.refusal.managedWorkerVerificationNotCompiled",
+  TRANSCODE_MANAGED_WORKER_GLIBC_TOO_OLD:
+    "transcoding.refusal.managedWorkerGlibcTooOld",
+  TRANSCODE_MANAGED_WORKER_INSTALL_FAILED:
+    "transcoding.refusal.managedWorkerInstallFailed",
+  TRANSCODE_MANAGED_WORKER_NEW_BINARY_CHECK_FAILED:
+    "transcoding.refusal.managedWorkerNewBinaryDidNotRun",
   TRANSCODE_TEST_NOTHING_TO_TEST: "transcoding.refusal.testNothingToTest",
   TRANSCODE_TEST_MACHINE_NOT_FOUND: "transcoding.refusal.testMachineNotFound",
   TRANSCODE_TEST_MACHINE_NOT_CONNECTED:
@@ -490,7 +523,10 @@ function transcodeExecutorRefusalMessage(
       ),
     });
   }
-  if (reason === "TRANSCODE_LOCAL_FFMPEG_GLIBC_TOO_OLD") {
+  if (
+    reason === "TRANSCODE_LOCAL_FFMPEG_GLIBC_TOO_OLD" ||
+    reason === "TRANSCODE_MANAGED_WORKER_GLIBC_TOO_OLD"
+  ) {
     const version = (value: unknown) =>
       typeof value === "string" && value !== "" ? value : "?";
     return t(key, {
@@ -604,7 +640,7 @@ export function transcodeWorkerDispatchRefusalMessage(
 }
 
 /**
- * Why the last install or update of Scryer's ffmpeg failed, from the stored
+ * Why the last install or update of Scryer's ffmpeg or transcode worker failed, from the stored
  * code and the facts beside it. A code this client does not know shows the
  * server's sentence.
  */
@@ -635,12 +671,55 @@ export function transcodeManagedFfmpegFailureMessage(
     const version = failure.version ?? "?";
     return kept ? t(`${key}Kept`, { version, kept }) : t(key, { version });
   }
+  if (failure.code === "TRANSCODE_MANAGED_WORKER_NEW_BINARY_CHECK_FAILED") {
+    // A worker that ran and named another release reads differently from
+    // one that did not run; any other reason reads as the one that did not.
+    const key =
+      failure.checkReason ===
+      "TRANSCODE_MANAGED_WORKER_NEW_BINARY_WRONG_VERSION"
+        ? "transcoding.refusal.managedWorkerNewBinaryWrongVersion"
+        : "transcoding.refusal.managedWorkerNewBinaryDidNotRun";
+    const version = failure.version ?? "?";
+    const kept = failure.keptVersion;
+    return kept ? t(`${key}Kept`, { version, kept }) : t(key, { version });
+  }
   return transcodeExecutorRefusalMessage(
     failure.code,
     TRANSCODE_REFUSAL_KEYS[failure.code],
     { hostGlibc: failure.hostGlibc, requiredGlibc: failure.requiredGlibc },
     t,
   );
+}
+
+/**
+ * Why the installed managed worker is not started, by its stable code
+ * (`TranscodeManagedWorker.heldReason`). A code this client does not know
+ * reads as the outdated one: the worker is not started either way.
+ */
+export const TRANSCODE_MANAGED_WORKER_HELD_KEYS: Readonly<
+  Record<string, string>
+> = {
+  TRANSCODE_MANAGED_WORKER_OUTDATED: "transcoding.managedWorker.outdated",
+};
+
+/** The sentence for a managed worker Scryer does not start. */
+export function transcodeManagedWorkerHeldMessage(
+  state: {
+    heldReason: string | null;
+    installedVersion: string | null;
+    defaultVersion: string;
+  },
+  t: Translate,
+): string {
+  const key =
+    (state.heldReason &&
+      Object.hasOwn(TRANSCODE_MANAGED_WORKER_HELD_KEYS, state.heldReason) &&
+      TRANSCODE_MANAGED_WORKER_HELD_KEYS[state.heldReason]) ||
+    "transcoding.managedWorker.outdated";
+  return t(key, {
+    installed: state.installedVersion ?? "?",
+    required: state.defaultVersion,
+  });
 }
 
 /**

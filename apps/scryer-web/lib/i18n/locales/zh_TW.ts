@@ -14181,6 +14181,60 @@ const zh_TW: LocaleDictionary = {
     "Scryer 的 ffmpeg {{version}} 已下載，但回報的版本低於 Scryer 所需，因此未啟用。繼續使用 {{kept}}。",
   "transcoding.refusal.managedFfmpegInstallFailed":
     "無法安裝 Scryer 的 ffmpeg。詳細資訊請查看伺服器記錄檔。",
+  "transcoding.managedWorker.heading":
+    "轉碼工作程序",
+  "transcoding.managedWorker.install":
+    "安裝工作程序 {{version}}",
+  "transcoding.managedWorker.installStarted":
+    "正在背景安裝轉碼工作程序。",
+  "transcoding.managedWorker.updateStarted":
+    "正在背景更新轉碼工作程序。",
+  "transcoding.managedWorker.autoUpdateHelp":
+    "轉碼工作程序發布新版本時自動安裝。新版本通過驗證前，繼續使用已安裝的工作程序。",
+  "transcoding.managedWorker.binaryMissing":
+    "此版本的工作程序已遺失。請重新安裝，以便在這台電腦上再次轉碼。",
+  "transcoding.managedWorker.waiting":
+    "這台電腦的轉碼工作會等待，直到工作程序安裝完成。",
+  "transcoding.managedWorker.unavailable":
+    "此平台沒有轉碼工作程序的建置。",
+  "transcoding.managedWorker.outdated":
+    "工作程序 {{installed}} 比此版本 Scryer 所需的 {{required}} 舊，因此不會啟動。請安裝 {{required}} 以在本機轉碼。",
+  "transcoding.refusal.managedWorkerNotInstalled":
+    "轉碼工作程序尚未安裝。",
+  "transcoding.refusal.managedWorkerInstallInProgress":
+    "轉碼工作程序的安裝或更新已在進行中。",
+  "transcoding.refusal.managedWorkerAlreadyInstalled":
+    "轉碼工作程序已安裝。請使用更新來變更它。",
+  "transcoding.refusal.managedWorkerNoUpdate":
+    "沒有已知的轉碼工作程序新版本。",
+  "transcoding.refusal.managedWorkerReleaseUnreachable":
+    "無法下載轉碼工作程序的版本。請稍後再試。",
+  "transcoding.refusal.managedWorkerSignatureInvalid":
+    "無法驗證轉碼工作程序版本的簽章，因此未安裝任何內容。",
+  "transcoding.refusal.managedWorkerManifestInvalid":
+    "Scryer 無法讀取轉碼工作程序版本的資訊清單，因此未安裝任何內容。",
+  "transcoding.refusal.managedWorkerArchiveMismatch":
+    "下載的轉碼工作程序封存檔與其版本不符，因此未安裝任何內容。",
+  "transcoding.refusal.managedWorkerArchiveUnsafe":
+    "轉碼工作程序封存檔包含不安全的項目，因此未安裝任何內容。",
+  "transcoding.refusal.managedWorkerBinaryMismatch":
+    "轉碼工作程序封存檔中的某個程式與其版本不符，因此未安裝任何內容。",
+  "transcoding.refusal.managedWorkerWriteFailed":
+    "無法在這台電腦上儲存轉碼工作程序。",
+  "transcoding.refusal.managedWorkerVerificationNotCompiled":
+    "此 Scryer 建置無法驗證轉碼工作程序的版本，因此不會安裝。",
+  "transcoding.refusal.managedWorkerGlibcTooOld":
+    "此轉碼工作程序建置需要 glibc {{required}} 或更新版本，而這台電腦為 glibc {{host}}，因此未安裝任何內容。",
+  "transcoding.refusal.managedWorkerInstallFailed":
+    "無法安裝轉碼工作程序。詳細資訊請查看伺服器記錄。",
+  "transcoding.refusal.managedWorkerNewBinaryDidNotRun":
+    "已下載轉碼工作程序 {{version}}，但無法執行，因此未安裝。",
+  "transcoding.refusal.managedWorkerNewBinaryDidNotRunKept":
+    "已下載轉碼工作程序 {{version}}，但無法執行，因此未使用。繼續使用 {{kept}}。",
+  "transcoding.refusal.managedWorkerNewBinaryWrongVersion":
+    "已下載轉碼工作程序 {{version}}，但它回報了不同的版本，因此未安裝。",
+  "transcoding.refusal.managedWorkerNewBinaryWrongVersionKept":
+    "已下載轉碼工作程序 {{version}}，但它回報了不同的版本，因此未使用。繼續使用 {{kept}}。",
   "transcoding.settings.addWindow": "新增時段",
   "transcoding.settings.allowedAlways": "現在可以執行轉碼。",
   "transcoding.settings.allowedUntil": "現在可以執行轉碼，直到 {{time}}。",

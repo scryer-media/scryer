@@ -15480,6 +15480,60 @@ const tr: LocaleDictionary = {
     "Scryer'ın ffmpeg {{version}} sürümü indirildi ancak Scryer'ın gerektirdiğinden eski bir sürüm bildiriyor, bu yüzden kullanılmıyor. {{kept}} kullanılmaya devam ediyor.",
   "transcoding.refusal.managedFfmpegInstallFailed":
     "Scryer'ın ffmpeg'i kurulamadı. Ayrıntılar sunucu günlüğünde.",
+  "transcoding.managedWorker.heading":
+    "Dönüştürme worker'ı",
+  "transcoding.managedWorker.install":
+    "Worker {{version}} sürümünü yükle",
+  "transcoding.managedWorker.installStarted":
+    "Dönüştürme worker'ı arka planda yükleniyor.",
+  "transcoding.managedWorker.updateStarted":
+    "Dönüştürme worker'ı arka planda güncelleniyor.",
+  "transcoding.managedWorker.autoUpdateHelp":
+    "Dönüştürme worker'ının yeni sürümlerini yayımlandıklarında yükle. Yüklü worker, yenisi doğrulanana kadar kullanımda kalır.",
+  "transcoding.managedWorker.binaryMissing":
+    "Bu sürümün worker'ı eksik. Bu makinede yeniden dönüştürme yapmak için onu yeniden yükleyin.",
+  "transcoding.managedWorker.waiting":
+    "Bu makinenin dönüştürme işleri worker yüklenene kadar bekler.",
+  "transcoding.managedWorker.unavailable":
+    "Bu platform için dönüştürme worker'ı derlenmiyor.",
+  "transcoding.managedWorker.outdated":
+    "{{installed}} worker'ı, Scryer'ın bu sürümünün ihtiyaç duyduğu {{required}} sürümünden eski olduğu için başlatılmıyor. Bu makinede dönüştürme yapmak için {{required}} sürümünü yükleyin.",
+  "transcoding.refusal.managedWorkerNotInstalled":
+    "Dönüştürme worker'ı yüklü değil.",
+  "transcoding.refusal.managedWorkerInstallInProgress":
+    "Dönüştürme worker'ının bir yüklemesi veya güncellemesi zaten çalışıyor.",
+  "transcoding.refusal.managedWorkerAlreadyInstalled":
+    "Dönüştürme worker'ı zaten yüklü. Değiştirmek için güncelleme kullanın.",
+  "transcoding.refusal.managedWorkerNoUpdate":
+    "Dönüştürme worker'ının daha yeni bir sürümü bilinmiyor.",
+  "transcoding.refusal.managedWorkerReleaseUnreachable":
+    "Dönüştürme worker'ı sürümü indirilemedi. Daha sonra yeniden deneyin.",
+  "transcoding.refusal.managedWorkerSignatureInvalid":
+    "Dönüştürme worker'ı sürümünün imzası doğrulanamadı, bu yüzden hiçbir şey yüklenmedi.",
+  "transcoding.refusal.managedWorkerManifestInvalid":
+    "Scryer dönüştürme worker'ı sürümünün manifestini okuyamıyor, bu yüzden hiçbir şey yüklenmedi.",
+  "transcoding.refusal.managedWorkerArchiveMismatch":
+    "İndirilen dönüştürme worker'ı arşivi sürümüyle eşleşmiyor, bu yüzden hiçbir şey yüklenmedi.",
+  "transcoding.refusal.managedWorkerArchiveUnsafe":
+    "Dönüştürme worker'ı arşivi güvenli olmayan bir girdi içeriyor, bu yüzden hiçbir şey yüklenmedi.",
+  "transcoding.refusal.managedWorkerBinaryMismatch":
+    "Dönüştürme worker'ı arşivindeki bir program sürümüyle eşleşmiyor, bu yüzden hiçbir şey yüklenmedi.",
+  "transcoding.refusal.managedWorkerWriteFailed":
+    "Dönüştürme worker'ı bu makineye kaydedilemedi.",
+  "transcoding.refusal.managedWorkerVerificationNotCompiled":
+    "Scryer'ın bu derlemesi dönüştürme worker'ı sürümlerini doğrulayamıyor, bu yüzden hiçbirini yüklemiyor.",
+  "transcoding.refusal.managedWorkerGlibcTooOld":
+    "Dönüştürme worker'ının bu derlemesi glibc {{required}} veya daha yenisini gerektiriyor, bu makinede glibc {{host}} var, bu yüzden hiçbir şey yüklenmedi.",
+  "transcoding.refusal.managedWorkerInstallFailed":
+    "Dönüştürme worker'ı yüklenemedi. Ayrıntılar sunucu günlüğünde.",
+  "transcoding.refusal.managedWorkerNewBinaryDidNotRun":
+    "Dönüştürme worker'ı {{version}} indirildi ancak çalışmadı, bu yüzden yüklenmedi.",
+  "transcoding.refusal.managedWorkerNewBinaryDidNotRunKept":
+    "Dönüştürme worker'ı {{version}} indirildi ancak çalışmadı, bu yüzden kullanılmıyor. {{kept}} kullanımda kalıyor.",
+  "transcoding.refusal.managedWorkerNewBinaryWrongVersion":
+    "Dönüştürme worker'ı {{version}} indirildi ancak farklı bir sürüm bildiriyor, bu yüzden yüklenmedi.",
+  "transcoding.refusal.managedWorkerNewBinaryWrongVersionKept":
+    "Dönüştürme worker'ı {{version}} indirildi ancak farklı bir sürüm bildiriyor, bu yüzden kullanılmıyor. {{kept}} kullanımda kalıyor.",
   "transcoding.settings.addWindow": "Pencere ekle",
   "transcoding.settings.allowedAlways": "Dönüştürme şu anda çalışabilir.",
   "transcoding.settings.allowedUntil":

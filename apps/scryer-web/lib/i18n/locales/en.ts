@@ -15425,6 +15425,60 @@ const en: LocaleDictionary = {
     "Scryer's ffmpeg {{version}} was downloaded but reports a version older than Scryer needs, so it was not used. {{kept}} stays in use.",
   "transcoding.refusal.managedFfmpegInstallFailed":
     "Scryer's ffmpeg could not be installed. The server log has the details.",
+  "transcoding.managedWorker.heading":
+    "Transcode worker",
+  "transcoding.managedWorker.install":
+    "Install worker {{version}}",
+  "transcoding.managedWorker.installStarted":
+    "Installing the transcode worker in the background.",
+  "transcoding.managedWorker.updateStarted":
+    "Updating the transcode worker in the background.",
+  "transcoding.managedWorker.autoUpdateHelp":
+    "Install newer releases of the transcode worker when they are published. The installed worker stays in use until the new one is verified.",
+  "transcoding.managedWorker.binaryMissing":
+    "The worker for this release is missing. Reinstall it to transcode on this machine again.",
+  "transcoding.managedWorker.waiting":
+    "Transcode jobs for this machine wait until the worker is installed.",
+  "transcoding.managedWorker.unavailable":
+    "No build of the transcode worker is made for this platform.",
+  "transcoding.managedWorker.outdated":
+    "Worker {{installed}} is older than {{required}}, the release this version of Scryer needs, so it is not started. Install {{required}} to transcode on this machine.",
+  "transcoding.refusal.managedWorkerNotInstalled":
+    "The transcode worker is not installed.",
+  "transcoding.refusal.managedWorkerInstallInProgress":
+    "An install or update of the transcode worker is already running.",
+  "transcoding.refusal.managedWorkerAlreadyInstalled":
+    "The transcode worker is already installed. Use an update to change it.",
+  "transcoding.refusal.managedWorkerNoUpdate":
+    "No newer release of the transcode worker is known.",
+  "transcoding.refusal.managedWorkerReleaseUnreachable":
+    "The transcode worker release could not be downloaded. Try again later.",
+  "transcoding.refusal.managedWorkerSignatureInvalid":
+    "The transcode worker release's signature could not be verified, so nothing was installed.",
+  "transcoding.refusal.managedWorkerManifestInvalid":
+    "The transcode worker release's manifest is not one Scryer can read, so nothing was installed.",
+  "transcoding.refusal.managedWorkerArchiveMismatch":
+    "The downloaded transcode worker archive does not match its release, so nothing was installed.",
+  "transcoding.refusal.managedWorkerArchiveUnsafe":
+    "The transcode worker archive holds an unsafe entry, so nothing was installed.",
+  "transcoding.refusal.managedWorkerBinaryMismatch":
+    "A program in the transcode worker archive does not match its release, so nothing was installed.",
+  "transcoding.refusal.managedWorkerWriteFailed":
+    "The transcode worker could not be saved on this machine.",
+  "transcoding.refusal.managedWorkerVerificationNotCompiled":
+    "This build of Scryer cannot verify transcode worker releases, so it installs none.",
+  "transcoding.refusal.managedWorkerGlibcTooOld":
+    "This build of the transcode worker needs glibc {{required}} or newer, and this machine has glibc {{host}}, so nothing was installed.",
+  "transcoding.refusal.managedWorkerInstallFailed":
+    "The transcode worker could not be installed. The server log has the details.",
+  "transcoding.refusal.managedWorkerNewBinaryDidNotRun":
+    "Transcode worker {{version}} was downloaded but did not run, so it was not installed.",
+  "transcoding.refusal.managedWorkerNewBinaryDidNotRunKept":
+    "Transcode worker {{version}} was downloaded but did not run, so it was not used. {{kept}} stays in use.",
+  "transcoding.refusal.managedWorkerNewBinaryWrongVersion":
+    "Transcode worker {{version}} was downloaded but reports a different version, so it was not installed.",
+  "transcoding.refusal.managedWorkerNewBinaryWrongVersionKept":
+    "Transcode worker {{version}} was downloaded but reports a different version, so it was not used. {{kept}} stays in use.",
   "transcoding.settings.addWindow": "Add window",
   "transcoding.settings.allowedAlways": "Transcoding may run now.",
   "transcoding.settings.allowedUntil":

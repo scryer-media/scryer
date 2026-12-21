@@ -15528,6 +15528,60 @@ const cs: LocaleDictionary = {
     "ffmpeg Scryeru {{version}} byl stažen, ale hlásí starší verzi, než Scryer potřebuje, proto nebyl použit. Dál se používá {{kept}}.",
   "transcoding.refusal.managedFfmpegInstallFailed":
     "ffmpeg Scryeru se nepodařilo nainstalovat. Podrobnosti jsou v protokolu serveru.",
+  "transcoding.managedWorker.heading":
+    "Transkódovací worker",
+  "transcoding.managedWorker.install":
+    "Nainstalovat worker {{version}}",
+  "transcoding.managedWorker.installStarted":
+    "Transkódovací worker se instaluje na pozadí.",
+  "transcoding.managedWorker.updateStarted":
+    "Transkódovací worker se aktualizuje na pozadí.",
+  "transcoding.managedWorker.autoUpdateHelp":
+    "Instalovat novější verze transkódovacího workeru, jakmile vyjdou. Nainstalovaný worker zůstává v provozu, dokud není nový ověřen.",
+  "transcoding.managedWorker.binaryMissing":
+    "Worker této verze chybí. Nainstalujte ho znovu, aby se na tomto počítači dalo znovu transkódovat.",
+  "transcoding.managedWorker.waiting":
+    "Transkódovací úlohy pro tento počítač čekají, dokud nebude worker nainstalován.",
+  "transcoding.managedWorker.unavailable":
+    "Pro tuto platformu se transkódovací worker nesestavuje.",
+  "transcoding.managedWorker.outdated":
+    "Worker {{installed}} je starší než {{required}}, verze, kterou tato verze Scryeru potřebuje, a proto se nespouští. Pro transkódování na tomto počítači nainstalujte {{required}}.",
+  "transcoding.refusal.managedWorkerNotInstalled":
+    "Transkódovací worker není nainstalován.",
+  "transcoding.refusal.managedWorkerInstallInProgress":
+    "Instalace nebo aktualizace transkódovacího workeru už probíhá.",
+  "transcoding.refusal.managedWorkerAlreadyInstalled":
+    "Transkódovací worker je už nainstalován. Ke změně použijte aktualizaci.",
+  "transcoding.refusal.managedWorkerNoUpdate":
+    "Není známa žádná novější verze transkódovacího workeru.",
+  "transcoding.refusal.managedWorkerReleaseUnreachable":
+    "Verzi transkódovacího workeru se nepodařilo stáhnout. Zkuste to později.",
+  "transcoding.refusal.managedWorkerSignatureInvalid":
+    "Podpis verze transkódovacího workeru se nepodařilo ověřit, takže nic nebylo nainstalováno.",
+  "transcoding.refusal.managedWorkerManifestInvalid":
+    "Scryer neumí přečíst manifest verze transkódovacího workeru, takže nic nebylo nainstalováno.",
+  "transcoding.refusal.managedWorkerArchiveMismatch":
+    "Stažený archiv transkódovacího workeru neodpovídá své verzi, takže nic nebylo nainstalováno.",
+  "transcoding.refusal.managedWorkerArchiveUnsafe":
+    "Archiv transkódovacího workeru obsahuje nebezpečnou položku, takže nic nebylo nainstalováno.",
+  "transcoding.refusal.managedWorkerBinaryMismatch":
+    "Program v archivu transkódovacího workeru neodpovídá své verzi, takže nic nebylo nainstalováno.",
+  "transcoding.refusal.managedWorkerWriteFailed":
+    "Transkódovací worker se na tento počítač nepodařilo uložit.",
+  "transcoding.refusal.managedWorkerVerificationNotCompiled":
+    "Toto sestavení Scryeru neumí ověřovat verze transkódovacího workeru, a proto žádnou neinstaluje.",
+  "transcoding.refusal.managedWorkerGlibcTooOld":
+    "Toto sestavení transkódovacího workeru vyžaduje glibc {{required}} nebo novější a tento počítač má glibc {{host}}, takže nic nebylo nainstalováno.",
+  "transcoding.refusal.managedWorkerInstallFailed":
+    "Transkódovací worker se nepodařilo nainstalovat. Podrobnosti jsou v protokolu serveru.",
+  "transcoding.refusal.managedWorkerNewBinaryDidNotRun":
+    "Transkódovací worker {{version}} byl stažen, ale nespustil se, takže nebyl nainstalován.",
+  "transcoding.refusal.managedWorkerNewBinaryDidNotRunKept":
+    "Transkódovací worker {{version}} byl stažen, ale nespustil se, takže se nepoužívá. {{kept}} zůstává v provozu.",
+  "transcoding.refusal.managedWorkerNewBinaryWrongVersion":
+    "Transkódovací worker {{version}} byl stažen, ale hlásí jinou verzi, takže nebyl nainstalován.",
+  "transcoding.refusal.managedWorkerNewBinaryWrongVersionKept":
+    "Transkódovací worker {{version}} byl stažen, ale hlásí jinou verzi, takže se nepoužívá. {{kept}} zůstává v provozu.",
   "transcoding.settings.addWindow": "Přidat okno",
   "transcoding.settings.allowedAlways": "Překódování nyní může běžet.",
   "transcoding.settings.allowedUntil":

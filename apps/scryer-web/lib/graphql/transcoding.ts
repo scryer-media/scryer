@@ -158,6 +158,18 @@ export type TranscodeManagedFfmpeg = {
   available: boolean;
 };
 
+/** The managed transcode worker Scryer installs and runs on this machine. */
+export type TranscodeManagedWorker = Omit<
+  TranscodeManagedFfmpeg,
+  "enabled" | "available"
+> & {
+  /**
+   * Why the installed worker is not started (`TRANSCODE_MANAGED_WORKER_OUTDATED`
+   * while it is older than `defaultVersion`); null when it is started.
+   */
+  heldReason: string | null;
+};
+
 /** The last install, update or check of Scryer's ffmpeg that failed. */
 export type TranscodeManagedFfmpegFailure = {
   code: string;
@@ -712,6 +724,58 @@ const MANAGED_FFMPEG_FIELDS = `
     }
     enabled
     available`;
+
+const MANAGED_WORKER_FIELDS = `
+    target
+    installedVersion
+    path
+    binaryMissing
+    defaultVersion
+    heldReason
+    updateVersion
+    autoUpdate
+    progress {
+      version
+      phase
+      downloadedBytes
+      totalBytes
+    }
+    lastCheckedAt
+    lastFailure {
+      code
+      message
+      at
+      hostGlibc
+      requiredGlibc
+      version
+      keptVersion
+      checkReason
+    }`;
+
+export const transcodeManagedWorkerQuery = `query TranscodeManagedWorker {
+  transcodeManagedWorker {${MANAGED_WORKER_FIELDS}
+  }
+}`;
+
+export const installTranscodeManagedWorkerMutation = `mutation InstallTranscodeManagedWorker {
+  installTranscodeManagedWorker {${MANAGED_WORKER_FIELDS}
+  }
+}`;
+
+export const checkTranscodeManagedWorkerUpdateMutation = `mutation CheckTranscodeManagedWorkerUpdate {
+  checkTranscodeManagedWorkerUpdate {${MANAGED_WORKER_FIELDS}
+  }
+}`;
+
+export const updateTranscodeManagedWorkerMutation = `mutation UpdateTranscodeManagedWorker {
+  updateTranscodeManagedWorker {${MANAGED_WORKER_FIELDS}
+  }
+}`;
+
+export const setTranscodeManagedWorkerAutoUpdateMutation = `mutation SetTranscodeManagedWorkerAutoUpdate($enabled: Boolean!) {
+  setTranscodeManagedWorkerAutoUpdate(enabled: $enabled) {${MANAGED_WORKER_FIELDS}
+  }
+}`;
 
 export const transcodeManagedFfmpegQuery = `query TranscodeManagedFfmpeg {
   transcodeManagedFfmpeg {${MANAGED_FFMPEG_FIELDS}

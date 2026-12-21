@@ -6,19 +6,20 @@
 //! artifact picked; the archive is streamed to a staging file in the managed
 //! folder while its size, BLAKE3 and SHA-256 are taken, and checked; then it
 //! is read back, entry by entry, refusing anything that is not a plain file
-//! or folder at a plain relative path, and only the binary is written out,
-//! to a staging file whose size and BLAKE3 are checked before it takes its
-//! name. Nothing is held whole in memory but the manifest and the bundle.
+//! or folder at a plain relative path, and only the binary and the helpers
+//! the product needs beside it are written out, each to a staging file whose
+//! size and BLAKE3 are checked before any takes its name. Nothing is held
+//! whole in memory but the manifest and the bundle.
 
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 
 use serde::Deserialize;
 
-use super::super::refusal;
-use super::super::release::{ForkVersion, MANIFEST_SCHEMA};
+use super::super::refusal::{self, InstallReasons};
+use super::super::release::{ArchiveFormat, ReleaseVersion};
 use super::pipeline::{GlibcVersion, InstallRequest, signature_failure};
-use super::{InstallPhase, InstallProgress, binary_file_name, refused};
+use super::{InstallPhase, InstallProgress, binary_path, install_folder, refused};
 use crate::disk::{Access, Disk, Open, OwnerOnly, Parents, Replace, Staged};
 use crate::{AppError, AppResult, RefusalFact};
 
@@ -42,8 +43,10 @@ struct ReleaseManifest {
     tag: String,
     #[allow(dead_code)]
     commit: String,
+    /// The fork's ffmpeg version line; the worker's manifest has none.
     #[allow(dead_code)]
-    version_line: String,
+    #[serde(default)]
+    version_line: Option<String>,
     artifacts: Vec<ReleaseArtifact>,
 }
 
@@ -51,9 +54,11 @@ struct ReleaseManifest {
 struct ReleaseArtifact {
     target: String,
     #[allow(dead_code)]
-    os: String,
+    #[serde(default)]
+    os: Option<String>,
     #[allow(dead_code)]
-    arch: String,
+    #[serde(default)]
+    arch: Option<String>,
     #[allow(dead_code)]
     #[serde(default)]
     libc: Option<String>,
@@ -66,6 +71,14 @@ struct ReleaseArtifact {
     binary: String,
     binary_size: u64,
     binary_blake3: String,
+    /// The program the archive carries beside the binary, at this path;
+    /// the worker's disc-reading helper.
+    #[serde(default)]
+    helper: Option<String>,
+    #[serde(default)]
+    helper_size: Option<u64>,
+    #[serde(default)]
+    helper_blake3: Option<String>,
 }
 
 /// The artifact to install, checked.
@@ -74,10 +87,18 @@ struct Artifact {
     size: u64,
     blake3: String,
     sha256: String,
-    /// The binary's path inside the archive, component by component.
-    binary: Vec<String>,
-    binary_size: u64,
-    binary_blake3: String,
+    /// The binary, then each helper the product needs beside it.
+    files: Vec<Wanted>,
+}
+
+/// One file the archive must yield.
+struct Wanted {
+    /// Its path inside the archive, component by component.
+    parts: Vec<String>,
+    size: u64,
+    blake3: String,
+    /// Where it is installed.
+    dest: PathBuf,
 }
 
 pub(super) async fn install_release(request: InstallRequest<'_>) -> AppResult<PathBuf> {
@@ -90,6 +111,7 @@ pub(super) async fn install_release(request: InstallRequest<'_>) -> AppResult<Pa
         host_glibc,
         progress,
     } = request;
+    let reasons = version.product().reasons();
     let client = scryer_outbound_http::release_download_reqwest_client();
     let report = |phase: InstallPhase, downloaded_bytes: u64, total_bytes: u64| {
         progress(InstallProgress {
@@ -100,16 +122,22 @@ pub(super) async fn install_release(request: InstallRequest<'_>) -> AppResult<Pa
         });
     };
     report(InstallPhase::Verifying, 0, 0);
-    let manifest_raw = fetch_signed_asset(&client, &source.manifest_url(version)).await?;
-    let bundle_raw = fetch_signed_asset(&client, &source.bundle_url(version)).await?;
+    let manifest_raw = fetch_signed_asset(reasons, &client, &source.manifest_url(version)).await?;
+    let bundle_raw = fetch_signed_asset(reasons, &client, &source.bundle_url(version)).await?;
     verify(manifest_raw.clone(), bundle_raw, version.signer())
         .await
-        .map_err(signature_failure)?;
-    let artifact = checked_artifact(&manifest_raw, version, target, host_glibc.as_ref())?;
+        .map_err(|error| signature_failure(reasons, error))?;
+    let mut artifact = checked_artifact(&manifest_raw, version, target, host_glibc.as_ref())?;
+    let folder = install_folder(dir, version);
+    artifact.files[0].dest = binary_path(dir, version);
+    for wanted in &mut artifact.files[1..] {
+        wanted.dest = folder.join(&wanted.dest);
+    }
 
     report(InstallPhase::Downloading, 0, artifact.size);
     let archive_dest = dir.join(&artifact.archive);
     let archive = download_archive(
+        reasons,
         &client,
         &source.archive_url(version, target),
         &archive_dest,
@@ -119,25 +147,36 @@ pub(super) async fn install_release(request: InstallRequest<'_>) -> AppResult<Pa
     .await?;
 
     report(InstallPhase::Unpacking, artifact.size, artifact.size);
-    let binary_dest = dir.join(binary_file_name(version));
-    let folder = dir.to_path_buf();
+    super::pipeline::ensure_dir(reasons, &folder).await?;
+    let binary_dest = artifact.files[0].dest.clone();
+    let version_product = version.product();
     tokio::task::spawn_blocking(move || {
-        let result = unpack_binary(&archive, &binary_dest, &folder, &artifact);
+        let result = unpack_files(
+            version_product.archive_format(),
+            reasons,
+            &archive,
+            &folder,
+            &artifact,
+        );
         drop(archive);
         result.map(|()| binary_dest)
     })
     .await
-    .map_err(|error| refused(refusal::INSTALL_WRITE_FAILED, error.to_string()))?
+    .map_err(|error| refused(reasons.install_write_failed, error.to_string()))?
 }
 
-async fn fetch_signed_asset(client: &reqwest::Client, url: &str) -> AppResult<Vec<u8>> {
-    let mut response = request(client, url).await?;
+async fn fetch_signed_asset(
+    reasons: &'static InstallReasons,
+    client: &reqwest::Client,
+    url: &str,
+) -> AppResult<Vec<u8>> {
+    let mut response = request(reasons, client, url).await?;
     if response
         .content_length()
         .is_some_and(|length| length > MAX_SIGNED_ASSET_BYTES as u64)
     {
         return Err(refused(
-            refusal::RELEASE_MANIFEST_INVALID,
+            reasons.release_manifest_invalid,
             format!("{url} is larger than a release manifest may be"),
         ));
     }
@@ -145,11 +184,11 @@ async fn fetch_signed_asset(client: &reqwest::Client, url: &str) -> AppResult<Ve
     while let Some(chunk) = response
         .chunk()
         .await
-        .map_err(|error| unreachable_release(url, error))?
+        .map_err(|error| unreachable_release(reasons, url, error))?
     {
         if body.len() + chunk.len() > MAX_SIGNED_ASSET_BYTES {
             return Err(refused(
-                refusal::RELEASE_MANIFEST_INVALID,
+                reasons.release_manifest_invalid,
                 format!("{url} is larger than a release manifest may be"),
             ));
         }
@@ -158,50 +197,63 @@ async fn fetch_signed_asset(client: &reqwest::Client, url: &str) -> AppResult<Ve
     Ok(body)
 }
 
-async fn request(client: &reqwest::Client, url: &str) -> AppResult<reqwest::Response> {
+async fn request(
+    reasons: &'static InstallReasons,
+    client: &reqwest::Client,
+    url: &str,
+) -> AppResult<reqwest::Response> {
     let response = client
         .get(url)
         .header(reqwest::header::USER_AGENT, "scryer")
         .send()
         .await
-        .map_err(|error| unreachable_release(url, error))?;
+        .map_err(|error| unreachable_release(reasons, url, error))?;
     if !response.status().is_success() {
         return Err(refused(
-            refusal::RELEASE_UNREACHABLE,
+            reasons.release_unreachable,
             format!("{url} answered {}", response.status()),
         ));
     }
     Ok(response)
 }
 
-fn unreachable_release(url: &str, error: reqwest::Error) -> crate::AppError {
+fn unreachable_release(
+    reasons: &'static InstallReasons,
+    url: &str,
+    error: reqwest::Error,
+) -> crate::AppError {
     refused(
-        refusal::RELEASE_UNREACHABLE,
+        reasons.release_unreachable,
         format!("could not fetch {url}: {error}"),
     )
 }
 
-fn manifest_invalid(message: impl Into<String>) -> crate::AppError {
-    refused(refusal::RELEASE_MANIFEST_INVALID, message)
+fn manifest_invalid(reasons: &InstallReasons, message: impl Into<String>) -> crate::AppError {
+    refused(reasons.release_manifest_invalid, message)
 }
 
-/// Read the verified manifest and pick this platform's artifact.
+/// Read the verified manifest and pick this platform's artifact. The
+/// files' destinations are left empty for the caller, which knows the
+/// folder; a helper's is its file name.
 fn checked_artifact(
     raw: &[u8],
-    version: &ForkVersion,
+    version: &ReleaseVersion,
     target: &str,
     host_glibc: Option<&GlibcVersion>,
 ) -> AppResult<Artifact> {
+    let product = version.product();
+    let reasons = product.reasons();
+    let invalid = |message: String| manifest_invalid(reasons, message);
     let manifest: ReleaseManifest = serde_json::from_slice(raw)
-        .map_err(|error| manifest_invalid(format!("the release manifest is not valid: {error}")))?;
-    if manifest.schema != MANIFEST_SCHEMA {
-        return Err(manifest_invalid(format!(
+        .map_err(|error| invalid(format!("the release manifest is not valid: {error}")))?;
+    if manifest.schema != product.manifest_schema() {
+        return Err(invalid(format!(
             "the release manifest declares schema {:?}",
             manifest.schema
         )));
     }
     if manifest.version != version.as_str() || manifest.tag != version.tag() {
-        return Err(manifest_invalid(format!(
+        return Err(invalid(format!(
             "the manifest of {} names release {:?} at tag {:?}",
             version, manifest.version, manifest.tag
         )));
@@ -212,51 +264,92 @@ fn checked_artifact(
         .filter(|artifact| artifact.target == target);
     let Some(artifact) = matching.next() else {
         return Err(refused(
-            refusal::PLATFORM_UNSUPPORTED,
+            reasons.platform_unsupported,
             format!("release {version} has no build for {target}"),
         ));
     };
     if matching.next().is_some() {
-        return Err(manifest_invalid(format!(
+        return Err(invalid(format!(
             "the release manifest lists {target} more than once"
         )));
     }
-    check_glibc(artifact.libc_min.as_deref(), host_glibc)?;
+    check_glibc(reasons, artifact.libc_min.as_deref(), host_glibc)?;
     if artifact.archive != version.archive_name(target) {
-        return Err(manifest_invalid(format!(
+        return Err(invalid(format!(
             "the release manifest names archive {:?} for {target}",
             artifact.archive
         )));
     }
     if artifact.size == 0 || artifact.size > MAX_ARCHIVE_BYTES {
-        return Err(manifest_invalid("the archive size is out of bounds"));
+        return Err(invalid("the archive size is out of bounds".to_string()));
     }
-    if artifact.binary_size == 0 || artifact.binary_size > MAX_BINARY_BYTES {
-        return Err(manifest_invalid("the binary size is out of bounds"));
-    }
-    for digest in [&artifact.blake3, &artifact.sha256, &artifact.binary_blake3] {
+    let wanted = |path: &str, size: u64, blake3: &str, dest: PathBuf| -> AppResult<Wanted> {
+        if size == 0 || size > MAX_BINARY_BYTES {
+            return Err(invalid(format!("the size of {path:?} is out of bounds")));
+        }
+        if !is_digest(blake3) {
+            return Err(invalid(format!(
+                "{blake3:?} is not a 64-digit lowercase hex digest"
+            )));
+        }
+        let parts = archive_path(path.as_bytes())
+            .filter(|parts| !parts.is_empty())
+            .ok_or_else(|| invalid(format!("the path {path:?} is not a plain relative path")))?;
+        Ok(Wanted {
+            parts,
+            size,
+            blake3: blake3.to_string(),
+            dest,
+        })
+    };
+    for digest in [&artifact.blake3, &artifact.sha256] {
         if !is_digest(digest) {
-            return Err(manifest_invalid(format!(
+            return Err(invalid(format!(
                 "{digest:?} is not a 64-digit lowercase hex digest"
             )));
         }
     }
-    let binary = archive_path(artifact.binary.as_bytes())
-        .filter(|parts| !parts.is_empty())
-        .ok_or_else(|| {
-            manifest_invalid(format!(
-                "the binary path {:?} is not a plain relative path",
-                artifact.binary
-            ))
-        })?;
+    let mut files = vec![wanted(
+        &artifact.binary,
+        artifact.binary_size,
+        &artifact.binary_blake3,
+        PathBuf::new(),
+    )?];
+    for name in product.helpers() {
+        let (Some(path), Some(size), Some(blake3)) = (
+            artifact.helper.as_deref(),
+            artifact.helper_size,
+            artifact.helper_blake3.as_deref(),
+        ) else {
+            return Err(invalid(format!(
+                "the release manifest lists no helper for {target}"
+            )));
+        };
+        let helper = wanted(path, size, blake3, PathBuf::from(name))?;
+        if helper.parts.last().map(String::as_str) != Some(*name) {
+            return Err(invalid(format!(
+                "the release manifest's helper {path:?} is not {name}"
+            )));
+        }
+        files.push(helper);
+    }
+    for (at, file) in files.iter().enumerate() {
+        if files[..at]
+            .iter()
+            .any(|earlier| earlier.parts == file.parts)
+        {
+            return Err(invalid(format!(
+                "the release manifest names {} twice",
+                file.parts.join("/")
+            )));
+        }
+    }
     Ok(Artifact {
         archive: artifact.archive.clone(),
         size: artifact.size,
         blake3: artifact.blake3.clone(),
         sha256: artifact.sha256.clone(),
-        binary,
-        binary_size: artifact.binary_size,
-        binary_blake3: artifact.binary_blake3.clone(),
+        files,
     })
 }
 
@@ -265,23 +358,26 @@ fn checked_artifact(
 /// against an artifact that names a minimum. On such a host a minimum that
 /// is not a glibc version makes the signed manifest invalid: the build's
 /// needs cannot be told, so it is not installed on a guess.
-fn check_glibc(libc_min: Option<&str>, host: Option<&GlibcVersion>) -> AppResult<()> {
+fn check_glibc(
+    reasons: &InstallReasons,
+    libc_min: Option<&str>,
+    host: Option<&GlibcVersion>,
+) -> AppResult<()> {
     let (Some(host), Some(libc_min)) = (host, libc_min) else {
         return Ok(());
     };
     let required = GlibcVersion::parse(libc_min).ok_or_else(|| {
-        manifest_invalid(format!(
-            "the release manifest's libc_min {libc_min:?} is not a glibc version"
-        ))
+        manifest_invalid(
+            reasons,
+            format!("the release manifest's libc_min {libc_min:?} is not a glibc version"),
+        )
     })?;
     if *host >= required {
         return Ok(());
     }
     Err(AppError::validation_refused_with_facts(
-        refusal::GLIBC_TOO_OLD,
-        format!(
-            "this build of Scryer's ffmpeg needs glibc {required} or newer; this host has {host}"
-        ),
+        reasons.glibc_too_old,
+        format!("this build needs glibc {required} or newer; this host has {host}"),
         vec![
             RefusalFact::new(refusal::HOST_GLIBC_FACT, host.to_string()),
             RefusalFact::new(refusal::REQUIRED_GLIBC_FACT, required.to_string()),
@@ -353,19 +449,20 @@ impl ManifestSha256 {
 /// staging file is never committed: dropping the returned [`Staged`]
 /// removes it.
 async fn download_archive(
+    reasons: &'static InstallReasons,
     client: &reqwest::Client,
     url: &str,
     dest: &Path,
     artifact: &Artifact,
     progress: &(dyn Fn(u64) + Send + Sync),
 ) -> AppResult<Staged> {
-    let mut response = request(client, url).await?;
+    let mut response = request(reasons, client, url).await?;
     if response
         .content_length()
         .is_some_and(|length| length != artifact.size)
     {
         return Err(refused(
-            refusal::ARCHIVE_MISMATCH,
+            reasons.archive_mismatch,
             "the archive's length is not the manifest's",
         ));
     }
@@ -374,13 +471,13 @@ async fn download_archive(
     let writer = tokio::task::spawn_blocking(move || -> AppResult<(Staged, String, String)> {
         let mut staged = Disk::process()
             .stage_blocking(&dest, Parents::MustExist, Access::OwnerOnly)
-            .map_err(|error| refused(refusal::INSTALL_WRITE_FAILED, error.to_string()))?;
+            .map_err(|error| refused(reasons.install_write_failed, error.to_string()))?;
         let mut blake3 = blake3::Hasher::new();
         let mut sha256 = ManifestSha256::new();
         while let Some(chunk) = queued.blocking_recv() {
             staged
                 .write_all(&chunk)
-                .map_err(|error| refused(refusal::INSTALL_WRITE_FAILED, error.to_string()))?;
+                .map_err(|error| refused(reasons.install_write_failed, error.to_string()))?;
             blake3.update(&chunk);
             sha256.update(&chunk);
         }
@@ -391,12 +488,12 @@ async fn download_archive(
         while let Some(chunk) = response
             .chunk()
             .await
-            .map_err(|error| unreachable_release(url, error))?
+            .map_err(|error| unreachable_release(reasons, url, error))?
         {
             downloaded += chunk.len() as u64;
             if downloaded > artifact.size {
                 return Err(refused(
-                    refusal::ARCHIVE_MISMATCH,
+                    reasons.archive_mismatch,
                     "the archive is longer than the manifest says",
                 ));
             }
@@ -412,7 +509,7 @@ async fn download_archive(
     drop(chunks);
     let written = writer
         .await
-        .map_err(|error| refused(refusal::INSTALL_WRITE_FAILED, error.to_string()))?;
+        .map_err(|error| refused(reasons.install_write_failed, error.to_string()))?;
     let (staged, blake3, sha256) = match (streamed, written) {
         (Ok(()), Ok(written)) => written,
         (Err(error), written) => {
@@ -424,7 +521,7 @@ async fn download_archive(
     if downloaded != artifact.size || blake3 != artifact.blake3 || sha256 != artifact.sha256 {
         discard(Some(staged)).await;
         return Err(refused(
-            refusal::ARCHIVE_MISMATCH,
+            reasons.archive_mismatch,
             "the archive does not match the release manifest",
         ));
     }
@@ -438,100 +535,130 @@ async fn discard(staged: Option<Staged>) {
     }
 }
 
-fn unsafe_archive(message: impl Into<String>) -> crate::AppError {
-    refused(refusal::ARCHIVE_UNSAFE, message)
+fn unsafe_archive(reasons: &InstallReasons, message: impl Into<String>) -> crate::AppError {
+    refused(reasons.archive_unsafe, message)
 }
 
-/// Read the checked archive and write its binary to `dest`, checked, as a
-/// program only the owner may run.
-fn unpack_binary(
+/// Read the checked archive and write each wanted file to its destination,
+/// checked, as a program only the owner may run. None takes its name before
+/// every one has been read and checked.
+fn unpack_files(
+    format: ArchiveFormat,
+    reasons: &InstallReasons,
     archive: &Staged,
-    dest: &Path,
     folder: &Path,
     artifact: &Artifact,
 ) -> AppResult<()> {
     let disk = Disk::process();
+    let unreadable = |error: std::io::Error| {
+        unsafe_archive(reasons, format!("the archive could not be read: {error}"))
+    };
     let file = disk
         .open_blocking(archive.path(), Open::read())
-        .map_err(|error| refused(refusal::INSTALL_WRITE_FAILED, error.to_string()))?;
-    let decoder = zstd::stream::read::Decoder::new(file)
-        .map_err(|error| unsafe_archive(format!("the archive could not be read: {error}")))?;
+        .map_err(|error| refused(reasons.install_write_failed, error.to_string()))?;
+    let decoder: Box<dyn Read> = match format {
+        ArchiveFormat::TarZstd => {
+            Box::new(zstd::stream::read::Decoder::new(file).map_err(unreadable)?)
+        }
+        ArchiveFormat::TarGzip => Box::new(flate2::read::GzDecoder::new(file)),
+    };
     let mut tar = tar::Archive::new(decoder);
-    let entries = tar
-        .entries()
-        .map_err(|error| unsafe_archive(format!("the archive could not be read: {error}")))?;
-    let mut binary: Option<(Staged, blake3::Hash)> = None;
+    let entries = tar.entries().map_err(unreadable)?;
+    let mut found: Vec<Option<(Staged, blake3::Hash)>> =
+        artifact.files.iter().map(|_| None).collect();
     let mut unpacked: u64 = 0;
     for (index, entry) in entries.enumerate() {
         if index >= MAX_ARCHIVE_ENTRIES {
-            return Err(unsafe_archive("the archive holds too many entries"));
+            return Err(unsafe_archive(
+                reasons,
+                "the archive holds too many entries",
+            ));
         }
-        let mut entry = entry
-            .map_err(|error| unsafe_archive(format!("the archive could not be read: {error}")))?;
+        let mut entry = entry.map_err(unreadable)?;
         let kind = entry.header().entry_type();
         let parts = archive_path(&entry.path_bytes()).ok_or_else(|| {
-            unsafe_archive(format!(
-                "the archive holds an entry at {:?}",
-                String::from_utf8_lossy(&entry.path_bytes())
-            ))
+            unsafe_archive(
+                reasons,
+                format!(
+                    "the archive holds an entry at {:?}",
+                    String::from_utf8_lossy(&entry.path_bytes())
+                ),
+            )
         })?;
         if kind.is_dir() {
             continue;
         }
         if !kind.is_file() {
-            return Err(unsafe_archive(format!(
-                "the archive holds {:?}, which is not a plain file or folder",
-                parts.join("/")
-            )));
-        }
-        let size = entry
-            .header()
-            .size()
-            .map_err(|error| unsafe_archive(format!("the archive could not be read: {error}")))?;
-        unpacked = unpacked.saturating_add(size);
-        if unpacked > MAX_UNPACKED_BYTES {
-            return Err(unsafe_archive("the archive unpacks to too much"));
-        }
-        if parts != artifact.binary {
-            // Only the binary is kept; the rest is read past.
-            continue;
-        }
-        if binary.is_some() {
-            return Err(unsafe_archive("the archive holds the binary twice"));
-        }
-        if size != artifact.binary_size {
-            return Err(refused(
-                refusal::BINARY_MISMATCH,
-                "the binary's size is not the manifest's",
+            return Err(unsafe_archive(
+                reasons,
+                format!(
+                    "the archive holds {:?}, which is not a plain file or folder",
+                    parts.join("/")
+                ),
             ));
         }
-        binary = Some(write_binary(&disk, &mut entry, dest, size)?);
+        let size = entry.header().size().map_err(unreadable)?;
+        unpacked = unpacked.saturating_add(size);
+        if unpacked > MAX_UNPACKED_BYTES {
+            return Err(unsafe_archive(reasons, "the archive unpacks to too much"));
+        }
+        // Only the wanted files are kept; the rest is read past.
+        let Some(at) = artifact.files.iter().position(|file| file.parts == parts) else {
+            continue;
+        };
+        let wanted = &artifact.files[at];
+        if found[at].is_some() {
+            return Err(unsafe_archive(
+                reasons,
+                format!("the archive holds {} twice", parts.join("/")),
+            ));
+        }
+        if size != wanted.size {
+            return Err(refused(
+                reasons.binary_mismatch,
+                format!("the size of {} is not the manifest's", parts.join("/")),
+            ));
+        }
+        found[at] = Some(write_file(reasons, &disk, &mut entry, &wanted.dest, size)?);
     }
-    let Some((staged, hash)) = binary else {
-        return Err(unsafe_archive(format!(
-            "the archive does not hold {}",
-            artifact.binary.join("/")
-        )));
-    };
-    if hash.to_hex().as_str() != artifact.binary_blake3 {
-        return Err(refused(
-            refusal::BINARY_MISMATCH,
-            "the binary does not match the release manifest",
-        ));
+    let mut staged_files = Vec::with_capacity(found.len());
+    for (wanted, found) in artifact.files.iter().zip(found) {
+        let Some((staged, hash)) = found else {
+            return Err(unsafe_archive(
+                reasons,
+                format!("the archive does not hold {}", wanted.parts.join("/")),
+            ));
+        };
+        if hash.to_hex().as_str() != wanted.blake3 {
+            return Err(refused(
+                reasons.binary_mismatch,
+                format!(
+                    "{} does not match the release manifest",
+                    wanted.parts.join("/")
+                ),
+            ));
+        }
+        staged_files.push(staged);
     }
     let write_failed =
-        |error: crate::disk::DiskError| refused(refusal::INSTALL_WRITE_FAILED, error.to_string());
-    disk.restrict_to_owner_blocking(staged.path(), OwnerOnly::Program)
-        .map_err(write_failed)?;
-    staged
-        .commit_blocking(Replace::Allowed)
-        .map_err(write_failed)?;
+        |error: crate::disk::DiskError| refused(reasons.install_write_failed, error.to_string());
+    // The binary is first; it takes its name last, once its helpers have.
+    for staged in staged_files.iter() {
+        disk.restrict_to_owner_blocking(staged.path(), OwnerOnly::Program)
+            .map_err(write_failed)?;
+    }
+    for staged in staged_files.into_iter().rev() {
+        staged
+            .commit_blocking(Replace::Allowed)
+            .map_err(write_failed)?;
+    }
     disk.sync_dir_blocking(folder).map_err(write_failed)?;
     Ok(())
 }
 
 /// Copy `size` bytes of `entry` into a staging file for `dest`, hashing them.
-fn write_binary(
+fn write_file(
+    reasons: &InstallReasons,
     disk: &Disk,
     entry: &mut impl Read,
     dest: &Path,
@@ -539,33 +666,33 @@ fn write_binary(
 ) -> AppResult<(Staged, blake3::Hash)> {
     let mut staged = disk
         .stage_blocking(dest, Parents::MustExist, Access::OwnerOnly)
-        .map_err(|error| refused(refusal::INSTALL_WRITE_FAILED, error.to_string()))?;
+        .map_err(|error| refused(reasons.install_write_failed, error.to_string()))?;
     let mut hasher = blake3::Hasher::new();
     let mut buffer = vec![0u8; 256 * 1024];
     let mut copied: u64 = 0;
     loop {
-        let read = entry
-            .read(&mut buffer)
-            .map_err(|error| unsafe_archive(format!("the archive could not be read: {error}")))?;
+        let read = entry.read(&mut buffer).map_err(|error| {
+            unsafe_archive(reasons, format!("the archive could not be read: {error}"))
+        })?;
         if read == 0 {
             break;
         }
         copied += read as u64;
         if copied > size {
             return Err(refused(
-                refusal::BINARY_MISMATCH,
-                "the binary is longer than the manifest says",
+                reasons.binary_mismatch,
+                "a file is longer than the manifest says",
             ));
         }
         hasher.update(&buffer[..read]);
         staged
             .write_all(&buffer[..read])
-            .map_err(|error| refused(refusal::INSTALL_WRITE_FAILED, error.to_string()))?;
+            .map_err(|error| refused(reasons.install_write_failed, error.to_string()))?;
     }
     if copied != size {
         return Err(refused(
-            refusal::BINARY_MISMATCH,
-            "the binary is shorter than the manifest says",
+            reasons.binary_mismatch,
+            "a file is shorter than the manifest says",
         ));
     }
     Ok((staged, hasher.finalize()))
@@ -617,7 +744,8 @@ mod tests {
 
     #[test]
     fn a_build_needing_a_newer_glibc_is_refused_with_both_versions() {
-        let refused = check_glibc(Some("2.28"), Some(&glibc("2.17"))).expect_err("too old");
+        let refused = check_glibc(&refusal::FFMPEG_INSTALL, Some("2.28"), Some(&glibc("2.17")))
+            .expect_err("too old");
         assert_eq!(refused.validation_reason(), Some(refusal::GLIBC_TOO_OLD));
         match &refused {
             AppError::ValidationRefused { facts, .. } => assert_eq!(
@@ -630,15 +758,20 @@ mod tests {
             other => panic!("not a coded refusal: {other:?}"),
         }
         // As new or newer passes.
-        check_glibc(Some("2.28"), Some(&glibc("2.28"))).expect("same");
-        check_glibc(Some("2.28"), Some(&glibc("2.39"))).expect("newer");
+        check_glibc(&refusal::FFMPEG_INSTALL, Some("2.28"), Some(&glibc("2.28"))).expect("same");
+        check_glibc(&refusal::FFMPEG_INSTALL, Some("2.28"), Some(&glibc("2.39"))).expect("newer");
         // No minimum, or no glibc on the host: nothing to check.
-        check_glibc(None, Some(&glibc("2.17"))).expect("no minimum");
-        check_glibc(Some("2.28"), None).expect("no glibc");
-        check_glibc(Some("not a version"), None).expect("not checked without glibc");
+        check_glibc(&refusal::FFMPEG_INSTALL, None, Some(&glibc("2.17"))).expect("no minimum");
+        check_glibc(&refusal::FFMPEG_INSTALL, Some("2.28"), None).expect("no glibc");
+        check_glibc(&refusal::FFMPEG_INSTALL, Some("not a version"), None)
+            .expect("not checked without glibc");
         // On a glibc host, a minimum that cannot be read is an invalid manifest.
-        let unreadable =
-            check_glibc(Some("2.28-new"), Some(&glibc("2.39"))).expect_err("unreadable");
+        let unreadable = check_glibc(
+            &refusal::FFMPEG_INSTALL,
+            Some("2.28-new"),
+            Some(&glibc("2.39")),
+        )
+        .expect_err("unreadable");
         assert_eq!(
             unreadable.validation_reason(),
             Some(refusal::RELEASE_MANIFEST_INVALID)
@@ -653,7 +786,7 @@ mod tests {
 
     #[test]
     fn the_published_default_manifest_names_every_target_the_installer_asks_for() {
-        let version = super::super::super::release::default_version();
+        let version = super::super::super::release::Product::Ffmpeg.default_version();
         let manifest: ReleaseManifest =
             serde_json::from_slice(PUBLISHED_MANIFEST).expect("the published manifest parses");
         assert_eq!(manifest.schema, "scryer.ffmpeg.release.v1");
@@ -669,7 +802,12 @@ mod tests {
             let artifact = checked_artifact(PUBLISHED_MANIFEST, &version, target, host.as_ref())
                 .unwrap_or_else(|error| panic!("{target}: {error}"));
             assert_eq!(artifact.archive, version.archive_name(target), "{target}");
-            assert_eq!(artifact.binary, vec![binary.to_string()], "{target}");
+            assert_eq!(artifact.files.len(), 1, "{target}");
+            assert_eq!(
+                artifact.files[0].parts,
+                vec![binary.to_string()],
+                "{target}"
+            );
         }
 
         // Linux builds name a glibc minimum the host check reads; macOS and
@@ -705,5 +843,65 @@ mod tests {
             unsupported.validation_reason(),
             Some(refusal::PLATFORM_UNSUPPORTED)
         );
+    }
+
+    /// A worker release for each Windows target, as the release workflow
+    /// publishes it: a tar.gz like every other target. The helper keeps this
+    /// host's name, which the check compares against.
+    fn windows_worker_manifest(archive: &str, target: &str) -> Vec<u8> {
+        serde_json::to_vec(&serde_json::json!({
+            "schema": "scryer.transcode.worker.release.v1",
+            "version": "0.2.4",
+            "tag": "v0.2.4",
+            "commit": "0123456789abcdef0123456789abcdef01234567",
+            "artifacts": [{
+                "target": target,
+                "archive": archive,
+                "size": 1024,
+                "blake3": "a".repeat(64),
+                "sha256": "b".repeat(64),
+                "binary": "scryer-transcode-worker.exe",
+                "binary_size": 512,
+                "binary_blake3": "c".repeat(64),
+                "helper": super::super::super::release::WORKER_OPTICAL_HELPER,
+                "helper_size": 256,
+                "helper_blake3": "d".repeat(64),
+                "notices": [],
+            }],
+        }))
+        .expect("manifest")
+    }
+
+    #[test]
+    fn a_windows_worker_is_read_from_its_tar_gz_archive() {
+        let version = super::super::super::release::Product::Worker.default_version();
+        for target in ["x86_64-pc-windows-msvc", "aarch64-pc-windows-msvc"] {
+            let archive = format!("scryer-transcode-worker-0.2.4-{target}.tar.gz");
+            assert_eq!(version.archive_name(target), archive, "{target}");
+            let artifact = checked_artifact(
+                &windows_worker_manifest(&archive, target),
+                &version,
+                target,
+                None,
+            )
+            .unwrap_or_else(|error| panic!("{target}: {error}"));
+            assert_eq!(artifact.archive, archive, "{target}");
+
+            // Any other archive, a zip among them, is not the release's.
+            let zip = format!("scryer-transcode-worker-0.2.4-{target}.zip");
+            let refused = checked_artifact(
+                &windows_worker_manifest(&zip, target),
+                &version,
+                target,
+                None,
+            )
+            .err()
+            .expect("a zip archive is refused");
+            assert_eq!(
+                refused.validation_reason(),
+                Some(refusal::worker::RELEASE_MANIFEST_INVALID),
+                "{target}"
+            );
+        }
     }
 }

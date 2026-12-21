@@ -160,7 +160,10 @@ pub struct TestContext {
     /// a test starts it.
     pub transcode_link: Arc<scryer_interface_transcode_link::TranscodeLink>,
     /// The managed ffmpeg the app sees: none until a test sets one.
-    pub managed_ffmpeg: Arc<scryer_application::transcoding::local_ffmpeg::InMemoryManagedFfmpeg>,
+    pub managed_ffmpeg: Arc<scryer_application::transcoding::local_ffmpeg::InMemoryManagedBinary>,
+    /// The managed worker the app starts as its own worker: none until a
+    /// test sets one.
+    pub managed_worker: Arc<scryer_application::transcoding::local_ffmpeg::InMemoryManagedBinary>,
 }
 
 #[derive(Clone)]
@@ -1347,7 +1350,10 @@ impl TestContext {
                 .with_scratch(app_data_dir.path().join("transcode-scratch")),
         );
         let managed_ffmpeg = Arc::new(
-            scryer_application::transcoding::local_ffmpeg::InMemoryManagedFfmpeg::new(None),
+            scryer_application::transcoding::local_ffmpeg::InMemoryManagedBinary::new(None),
+        );
+        let managed_worker = Arc::new(
+            scryer_application::transcoding::local_ffmpeg::InMemoryManagedBinary::new(None),
         );
         let services = AppServices::builder(
             titles,
@@ -1399,12 +1405,8 @@ impl TestContext {
             .with_encryption_key(db.encryption_key_state()),
         ))
         .with_transcode_worker_connections(transcode_link.clone())
-        // The local transcode worker is this package's own binary, in its
-        // hidden worker mode. Cargo names it to integration tests only.
-        .with_transcode_worker_executable(
-            option_env!("CARGO_BIN_EXE_scryer").map(std::path::PathBuf::from),
-        )
         .with_managed_ffmpeg(managed_ffmpeg.clone())
+        .with_managed_worker(managed_worker.clone())
         .with_proxy_config_store(proxy_config_store)
         .with_transcode_assembler(Arc::new(KeepJoinedCopy {
             copies: app_data_dir.path().join(JOINED_COPIES_DIR),
@@ -1496,6 +1498,14 @@ impl TestContext {
             },
             facet_registry,
         );
+        // Turning transcoding on this machine on installs the managed worker
+        // when it is missing; a test reads its releases from a closed local
+        // port, so it never reaches GitHub. Tests that need the worker set
+        // `managed_worker` themselves.
+        scryer_application::testing::AppUseCaseTestExt::read_managed_worker_releases_from(
+            &app,
+            "http://127.0.0.1:9",
+        );
 
         // Build the GraphQL schema with authentication disabled.
         let auth_runtime = disabled_auth_runtime_handle();
@@ -1542,6 +1552,7 @@ impl TestContext {
             staged_nzb_dir,
             transcode_link,
             managed_ffmpeg,
+            managed_worker,
         }
     }
 

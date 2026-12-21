@@ -34,8 +34,7 @@
 #![allow(clippy::disallowed_methods)]
 
 use std::fs::{self, File};
-use std::io::{self, BufReader, Read};
-use std::os::unix::fs::FileExt;
+use std::io::{self, BufReader, Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
@@ -109,7 +108,9 @@ fn tap_source(path: &Path, tracks: &[u64], mode: &str) -> (SourceDigests, u64, T
     let mut refed = 0u64;
     let read = |at: u64, n: u64, buf: &mut Vec<u8>| {
         buf.resize(n as usize, 0);
-        file.read_exact_at(buf, at).expect("read");
+        let mut handle = &file;
+        handle.seek(SeekFrom::Start(at)).expect("seek");
+        handle.read_exact(buf).expect("read");
     };
     let answer = |tap: &mut SourceTap, buf: &mut Vec<u8>, refed: &mut u64| {
         while let Some(r) = tap.need() {

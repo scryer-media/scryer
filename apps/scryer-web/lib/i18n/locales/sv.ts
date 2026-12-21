@@ -15779,6 +15779,60 @@ const sv: LocaleDictionary = {
     "Scryers ffmpeg {{version}} laddades ned men anger en äldre version än Scryer behöver, så den används inte. {{kept}} används fortfarande.",
   "transcoding.refusal.managedFfmpegInstallFailed":
     "Scryers ffmpeg kunde inte installeras. Serverloggen innehåller detaljerna.",
+  "transcoding.managedWorker.heading":
+    "Omkodningsworker",
+  "transcoding.managedWorker.install":
+    "Installera worker {{version}}",
+  "transcoding.managedWorker.installStarted":
+    "Omkodningsworkern installeras i bakgrunden.",
+  "transcoding.managedWorker.updateStarted":
+    "Omkodningsworkern uppdateras i bakgrunden.",
+  "transcoding.managedWorker.autoUpdateHelp":
+    "Installera nyare versioner av omkodningsworkern när de publiceras. Den installerade workern används tills den nya är verifierad.",
+  "transcoding.managedWorker.binaryMissing":
+    "Workern för den här versionen saknas. Installera om den för att omkoda på den här datorn igen.",
+  "transcoding.managedWorker.waiting":
+    "Omkodningsjobb för den här datorn väntar tills workern är installerad.",
+  "transcoding.managedWorker.unavailable":
+    "Ingen version av omkodningsworkern byggs för den här plattformen.",
+  "transcoding.managedWorker.outdated":
+    "Worker {{installed}} är äldre än {{required}}, den version som den här versionen av Scryer behöver, så den startas inte. Installera {{required}} för att omkoda på den här datorn.",
+  "transcoding.refusal.managedWorkerNotInstalled":
+    "Omkodningsworkern är inte installerad.",
+  "transcoding.refusal.managedWorkerInstallInProgress":
+    "En installation eller uppdatering av omkodningsworkern pågår redan.",
+  "transcoding.refusal.managedWorkerAlreadyInstalled":
+    "Omkodningsworkern är redan installerad. Använd en uppdatering för att ändra den.",
+  "transcoding.refusal.managedWorkerNoUpdate":
+    "Ingen nyare version av omkodningsworkern är känd.",
+  "transcoding.refusal.managedWorkerReleaseUnreachable":
+    "Omkodningsworkerns version kunde inte laddas ned. Försök igen senare.",
+  "transcoding.refusal.managedWorkerSignatureInvalid":
+    "Signaturen för omkodningsworkerns version kunde inte verifieras, så inget installerades.",
+  "transcoding.refusal.managedWorkerManifestInvalid":
+    "Scryer kan inte läsa manifestet för omkodningsworkerns version, så inget installerades.",
+  "transcoding.refusal.managedWorkerArchiveMismatch":
+    "Det nedladdade arkivet för omkodningsworkern stämmer inte med sin version, så inget installerades.",
+  "transcoding.refusal.managedWorkerArchiveUnsafe":
+    "Arkivet för omkodningsworkern innehåller en osäker post, så inget installerades.",
+  "transcoding.refusal.managedWorkerBinaryMismatch":
+    "Ett program i omkodningsworkerns arkiv stämmer inte med sin version, så inget installerades.",
+  "transcoding.refusal.managedWorkerWriteFailed":
+    "Omkodningsworkern kunde inte sparas på den här datorn.",
+  "transcoding.refusal.managedWorkerVerificationNotCompiled":
+    "Den här versionen av Scryer kan inte verifiera versioner av omkodningsworkern och installerar därför inga.",
+  "transcoding.refusal.managedWorkerGlibcTooOld":
+    "Den här versionen av omkodningsworkern kräver glibc {{required}} eller nyare, och den här datorn har glibc {{host}}, så inget installerades.",
+  "transcoding.refusal.managedWorkerInstallFailed":
+    "Omkodningsworkern kunde inte installeras. Serverloggen har detaljerna.",
+  "transcoding.refusal.managedWorkerNewBinaryDidNotRun":
+    "Omkodningsworker {{version}} laddades ned men startade inte, så den installerades inte.",
+  "transcoding.refusal.managedWorkerNewBinaryDidNotRunKept":
+    "Omkodningsworker {{version}} laddades ned men startade inte, så den används inte. {{kept}} används fortfarande.",
+  "transcoding.refusal.managedWorkerNewBinaryWrongVersion":
+    "Omkodningsworker {{version}} laddades ned men anger en annan version, så den installerades inte.",
+  "transcoding.refusal.managedWorkerNewBinaryWrongVersionKept":
+    "Omkodningsworker {{version}} laddades ned men anger en annan version, så den används inte. {{kept}} används fortfarande.",
   "transcoding.settings.addWindow": "Lägg till fönster",
   "transcoding.settings.allowedAlways": "Omkodning får köras nu.",
   "transcoding.settings.allowedUntil":

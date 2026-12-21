@@ -15335,6 +15335,60 @@ const ko: LocaleDictionary = {
     "Scryer ffmpeg {{version}}을(를) 다운로드했지만 Scryer에 필요한 것보다 오래된 버전으로 보고되어 사용하지 않습니다. {{kept}}을(를) 계속 사용합니다.",
   "transcoding.refusal.managedFfmpegInstallFailed":
     "Scryer ffmpeg를 설치할 수 없습니다. 자세한 내용은 서버 로그를 확인하세요.",
+  "transcoding.managedWorker.heading":
+    "트랜스코딩 워커",
+  "transcoding.managedWorker.install":
+    "워커 {{version}} 설치",
+  "transcoding.managedWorker.installStarted":
+    "트랜스코딩 워커를 백그라운드에서 설치하는 중입니다.",
+  "transcoding.managedWorker.updateStarted":
+    "트랜스코딩 워커를 백그라운드에서 업데이트하는 중입니다.",
+  "transcoding.managedWorker.autoUpdateHelp":
+    "트랜스코딩 워커의 새 릴리스가 게시되면 설치합니다. 새 워커가 검증될 때까지 설치된 워커를 계속 사용합니다.",
+  "transcoding.managedWorker.binaryMissing":
+    "이 릴리스의 워커가 없습니다. 이 컴퓨터에서 다시 트랜스코딩하려면 다시 설치하세요.",
+  "transcoding.managedWorker.waiting":
+    "이 컴퓨터의 트랜스코딩 작업은 워커가 설치될 때까지 대기합니다.",
+  "transcoding.managedWorker.unavailable":
+    "이 플랫폼용 트랜스코딩 워커 빌드는 제공되지 않습니다.",
+  "transcoding.managedWorker.outdated":
+    "워커 {{installed}}은(는) 이 버전의 Scryer에 필요한 {{required}}보다 오래되어 시작되지 않습니다. 이 컴퓨터에서 트랜스코딩하려면 {{required}}을(를) 설치하세요.",
+  "transcoding.refusal.managedWorkerNotInstalled":
+    "트랜스코딩 워커가 설치되어 있지 않습니다.",
+  "transcoding.refusal.managedWorkerInstallInProgress":
+    "트랜스코딩 워커의 설치 또는 업데이트가 이미 진행 중입니다.",
+  "transcoding.refusal.managedWorkerAlreadyInstalled":
+    "트랜스코딩 워커가 이미 설치되어 있습니다. 변경하려면 업데이트를 사용하세요.",
+  "transcoding.refusal.managedWorkerNoUpdate":
+    "트랜스코딩 워커의 더 새로운 릴리스가 알려져 있지 않습니다.",
+  "transcoding.refusal.managedWorkerReleaseUnreachable":
+    "트랜스코딩 워커 릴리스를 다운로드할 수 없습니다. 나중에 다시 시도하세요.",
+  "transcoding.refusal.managedWorkerSignatureInvalid":
+    "트랜스코딩 워커 릴리스의 서명을 검증할 수 없어 아무것도 설치하지 않았습니다.",
+  "transcoding.refusal.managedWorkerManifestInvalid":
+    "Scryer가 트랜스코딩 워커 릴리스의 매니페스트를 읽을 수 없어 아무것도 설치하지 않았습니다.",
+  "transcoding.refusal.managedWorkerArchiveMismatch":
+    "다운로드한 트랜스코딩 워커 아카이브가 릴리스와 일치하지 않아 아무것도 설치하지 않았습니다.",
+  "transcoding.refusal.managedWorkerArchiveUnsafe":
+    "트랜스코딩 워커 아카이브에 안전하지 않은 항목이 있어 아무것도 설치하지 않았습니다.",
+  "transcoding.refusal.managedWorkerBinaryMismatch":
+    "트랜스코딩 워커 아카이브의 프로그램이 릴리스와 일치하지 않아 아무것도 설치하지 않았습니다.",
+  "transcoding.refusal.managedWorkerWriteFailed":
+    "트랜스코딩 워커를 이 컴퓨터에 저장할 수 없습니다.",
+  "transcoding.refusal.managedWorkerVerificationNotCompiled":
+    "이 Scryer 빌드는 트랜스코딩 워커 릴리스를 검증할 수 없어 설치하지 않습니다.",
+  "transcoding.refusal.managedWorkerGlibcTooOld":
+    "이 트랜스코딩 워커 빌드에는 glibc {{required}} 이상이 필요하지만 이 컴퓨터에는 glibc {{host}}가 있어 아무것도 설치하지 않았습니다.",
+  "transcoding.refusal.managedWorkerInstallFailed":
+    "트랜스코딩 워커를 설치할 수 없습니다. 자세한 내용은 서버 로그를 확인하세요.",
+  "transcoding.refusal.managedWorkerNewBinaryDidNotRun":
+    "트랜스코딩 워커 {{version}}을(를) 다운로드했지만 실행되지 않아 설치하지 않았습니다.",
+  "transcoding.refusal.managedWorkerNewBinaryDidNotRunKept":
+    "트랜스코딩 워커 {{version}}을(를) 다운로드했지만 실행되지 않아 사용하지 않습니다. {{kept}}을(를) 계속 사용합니다.",
+  "transcoding.refusal.managedWorkerNewBinaryWrongVersion":
+    "트랜스코딩 워커 {{version}}을(를) 다운로드했지만 다른 버전을 보고하여 설치하지 않았습니다.",
+  "transcoding.refusal.managedWorkerNewBinaryWrongVersionKept":
+    "트랜스코딩 워커 {{version}}을(를) 다운로드했지만 다른 버전을 보고하여 사용하지 않습니다. {{kept}}을(를) 계속 사용합니다.",
   "transcoding.settings.addWindow": "시간대 추가",
   "transcoding.settings.allowedAlways": "지금 트랜스코딩을 실행할 수 있습니다.",
   "transcoding.settings.allowedUntil":

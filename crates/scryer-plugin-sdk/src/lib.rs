@@ -2243,7 +2243,8 @@ pub struct SubtitlePluginCleanupRequest {
 pub struct SubtitlePluginCleanupResponse {
     pub content_base64: String,
     pub format: String,
-    /// How many replacements were made.
+    /// How many changes were made, counted the plugin's own way (changed
+    /// cues or single replacements). Zero means the content is unchanged.
     #[serde(default)]
     pub changes: u64,
 }

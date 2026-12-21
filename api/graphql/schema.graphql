@@ -25996,10 +25996,40 @@ type MutationRoot {
 		enabled: Boolean!
 	): TranscodeManagedFfmpeg!
 	"""
+	Install the managed transcode worker: download the release this build
+	of Scryer is made against from the scryer-transcode GitHub releases,
+	verify its signature and digests, and keep the worker and its helper
+	in Scryer's managed folder. It runs in the background; `progress` and
+	`lastFailure` follow it. Refused when one is installed, one is
+	running, or no build is made for this platform.
+	"""
+	installTranscodeManagedWorker: TranscodeManagedWorker!
+	"""
+	Look the newest release of the managed worker up now; an answer under
+	a minute old is reused.
+	"""
+	checkTranscodeManagedWorkerUpdate: TranscodeManagedWorker!
+	"""
+	Update the managed worker to `updateVersion`. It runs in the
+	background; the installed worker stays in use until the new one is
+	verified and in place, and stays installed if the update fails.
+	"""
+	updateTranscodeManagedWorker: TranscodeManagedWorker!
+	"""
+	Turn auto-update of the managed worker on or off.
+	"""
+	setTranscodeManagedWorkerAutoUpdate(
+		"""
+		Whether newer releases are installed without being asked.
+		"""
+		enabled: Boolean!
+	): TranscodeManagedWorker!
+	"""
 	Turn Scryer's own ffmpeg on or off as a transcode executor. Jobs
 	dispatched afterwards see the change; turning it off puts a job it
 	runs back in the queue. Refused with
 	`TRANSCODE_LOCAL_FFMPEG_HOST_TOO_SMALL` when turned on on a small host.
+	Turning it on installs the managed worker when it is missing.
 	"""
 	setTranscodeLocalFfmpegEnabled(
 		"""
@@ -33600,6 +33630,11 @@ type QueryRoot {
 	looks a release up.
 	"""
 	transcodeManagedFfmpeg: TranscodeManagedFfmpeg!
+	"""
+	The managed transcode worker. Reads the settings and memory only; it
+	never looks a release up.
+	"""
+	transcodeManagedWorker: TranscodeManagedWorker!
 	"""
 	A transcode executor's storage mappings, in the order they were saved.
 	"""
@@ -45048,7 +45083,7 @@ enum TranscodeLevelValue {
 
 """
 Scryer's own transcode worker, which runs while transcoding on this
-machine is on and a managed ffmpeg is installed. Its encoders, hardware
+machine is on and the managed ffmpeg and worker are installed. Its encoders, hardware
 and problems come from its check-in, as any worker's do.
 """
 type TranscodeLocalWorker {
@@ -45229,6 +45264,72 @@ type TranscodeManagedFfmpegProgress {
 	The archive's size; 0 until the manifest is read.
 	"""
 	totalBytes: Int!
+}
+
+"""
+The managed transcode worker Scryer installs and runs for "Transcode on
+this machine": what is installed, what an install or update would take,
+and how the last one went. Scryer installs it on its own while
+transcoding on this machine is on and it is missing; local jobs wait
+until it is in place. Progress, the last check and the last failure are
+kept in memory and forgotten on restart; failures carry
+`TRANSCODE_MANAGED_WORKER_*` codes.
+"""
+type TranscodeManagedWorker {
+	"""
+	The release target of Scryer's platform; null where no build of the
+	worker is made.
+	"""
+	target: String
+	"""
+	The installed release; null when none is.
+	"""
+	installedVersion: String
+	"""
+	The installed binary.
+	"""
+	path: String
+	"""
+	The installed release's binary, or the helper it runs beside itself,
+	is gone from the managed folder; an install or update puts it back.
+	"""
+	binaryMissing: Boolean!
+	"""
+	The release this build of Scryer is made against; an install takes
+	it, and an older installed release is replaced by it.
+	"""
+	defaultVersion: String!
+	"""
+	Why the installed worker is not started, as a stable code:
+	`TRANSCODE_MANAGED_WORKER_OUTDATED` while it is older than
+	`defaultVersion`. Installing `defaultVersion` clears it. Null when the
+	installed worker is started.
+	"""
+	heldReason: String
+	"""
+	The newest published release, from the last lookup that succeeded.
+	"""
+	latestVersion: String
+	"""
+	The release an update would install; null when none is newer.
+	"""
+	updateVersion: String
+	"""
+	Whether newer releases are installed without being asked.
+	"""
+	autoUpdate: Boolean!
+	"""
+	The install or update running; null when none is.
+	"""
+	progress: TranscodeManagedFfmpegProgress
+	"""
+	When the published releases were last looked up.
+	"""
+	lastCheckedAt: DateTime
+	"""
+	The last install, update or check that failed.
+	"""
+	lastFailure: TranscodeManagedFfmpegFailure
 }
 
 """

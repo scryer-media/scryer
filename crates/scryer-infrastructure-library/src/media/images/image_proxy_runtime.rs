@@ -1591,11 +1591,13 @@ mod tests {
     /// whose bytes are `bad!` as undecodable, and converts any other. While
     /// it encodes, it can make the cache folder read-only, so removing a file
     /// there fails.
+    #[cfg(unix)]
     #[derive(Default)]
     struct RefusingJpegProcessor {
         lock_folder: Option<std::path::PathBuf>,
     }
 
+    #[cfg(unix)]
     #[async_trait]
     impl scryer_application::TitleImageProcessor for RefusingJpegProcessor {
         async fn start_encoding_workers(&self) -> AppResult<()> {

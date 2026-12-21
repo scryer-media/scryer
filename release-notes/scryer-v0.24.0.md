@@ -1,6 +1,6 @@
 # Scryer 0.24.0 release notes
 
-These changes are relative to v0.23.3 and cover `scryer-v0.23.3..99995499e`.
+These changes are relative to v0.23.3 and cover `scryer-v0.23.3..49a9d218b`.
 
 ## Highlights
 
@@ -43,6 +43,7 @@ These changes are relative to v0.23.3 and cover `scryer-v0.23.3..99995499e`.
 - A user with Manage Titles who marks a file bad no longer files a request: the mark applies at once, and "delete and search" first shows the recycle preview. Reports from other users still wait for review, now in the request queue.
 - Only a user with the system settings permission can cancel the list sync run.
 - An uninstalled bundled TRaSH pack is no longer reinstalled on restart.
+- **Script cron schedules are read more strictly.** An empty list entry (`1,,15`, `0,`), a month or weekday name joined to a letter, digit, `/` or `#` (`SUN6`, `JANFEB`, `*/FRI`) and a `W` that does not end its entry (`15W5`) are refused, and `@reboot` is refused. `*` may now appear in a list, `@midnight` is accepted, and `L,LW` fires on both the last day and the last weekday. A saved schedule that is no longer accepted does not run and shows as invalid (`SCRIPTS_SCHEDULE_INVALID`).
 - The poster overlay pass no longer runs at start-up. It runs in the nightly artwork window (03:00 to 09:00 local time), every 6 hours by default.
 - A JPEG whose data ends early is refused with `MEDIA_IMAGE_TRUNCATED` instead of being stored with grey fill. Title artwork affected this way is downloaded again on the next artwork run.
 - The image proxy no longer serves the `original` size of proxied artwork, and caches new discovery images as WebP instead of AVIF. AVIF files already in the cache are still served.
@@ -54,7 +55,7 @@ These changes are relative to v0.23.3 and cover `scryer-v0.23.3..99995499e`.
 ## Additional quality profiles
 
 - Library settings have an Additional quality profiles section. The main profile keeps its role; each added profile gets its own wanted items, searches, pending releases, release decisions and upgrades.
-- Files of an added profile are placed in the same title folder. A file name template for such a library must tell the profiles' files apart: the new `quality_profile` rename token renders the profile name and is empty for the main profile, for example `{?quality_profile: - {quality_profile}}`.
+- Files of an added profile are placed in the same title folder, so a file name template for such a library must tell the profiles' files apart. The new `quality_profile` rename token renders the profile name and is empty for the main profile. The default templates now end with `{?quality_profile: - {quality_profile}}`, so an added profile's files carry its name and the main profile's files keep the names they had. A template without the token is refused while a library shares a folder (`LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_REQUIRED`), and the refusal links to the facet's Renaming page.
 - Each title can switch an added profile on or off, or choose another profile under the same key. Bulk title edit sets this for up to 100,000 titles.
 - A title's files are grouped by profile, and a file can be moved to another of the title's profiles from its menu.
 - A release is downloaded once per title even when it suits more than one profile. The other profile's decision reads `held_for_other_profile`.
@@ -71,7 +72,7 @@ These changes are relative to v0.23.3 and cover `scryer-v0.23.3..99995499e`.
 - **Transcode profiles** are Encode or Remux. Remux copies a Blu-ray disc title into one Matroska file and changes nothing else. Encode profiles are written at one of three levels:
   - Simple: a quality preset of High, Balanced or Smaller file.
   - Intermediate: a 1 to 10 quality scale plus the main video and audio choices.
-  - Expert: the operator's own ffmpeg video and audio arguments, checked at save. The editor shows the command Scryer would run and can test the arguments with a very short encode.
+  - Expert: the operator's own ffmpeg video and audio arguments, checked at save. The editor shows the command Scryer would run and can test the arguments with a very short encode, which can be cancelled while it runs.
 - The profiles table shows what each profile does to video and audio, and which quality profiles and lifecycle rules use it. A profile a quality profile names cannot be deleted.
 - **Video**: AV1 (default), HEVC or H.264, which is always 8-bit SDR. Resolution same as source, 2160p, 1080p, 720p or 480p; a larger source is scaled down with Lanczos and a smaller one is never scaled up. HDR Automatic, Convert to SDR (tone mapping PQ and HLG), Keep, or Keep without Dolby Vision. 10-bit by default. Effort Slow (default), Normal or Fast. Hardware Prefer GPU (default), Require GPU or CPU only. An optional bit rate cap and buffer.
 - **Tune by content** classes a title as anime, animation, action or standard from its facet, anime ids, tags and genres, and adjusts encoder tuning, never rate control. It is always on at Simple and on by default at Intermediate.
@@ -80,7 +81,7 @@ These changes are relative to v0.23.3 and cover `scryer-v0.23.3..99995499e`.
 - **Lifecycle rules** can transcode with `transcode_keep` and `transcode_replace` and their season and episode forms. A rule never encodes a file Scryer made, nor an original that already has a kept encode from the same profile. A delete or move on the same title supersedes a transcode. File facts gain `transcoded`, `transcode_profile` and `source`.
 - **By hand**: a file's menu can queue a transcode with any profile and keep or replace the original. A failed or cancelled transcode can be retried from Activity, using the profile as it is now.
 - **Schedule**: a pause switch and up to 28 weekly windows. With no windows, jobs run at any time. Outside a window, running jobs pause and queued jobs wait.
-- **Where encodes run**: every encode runs on a transcode worker process. Each machine takes storage mappings, so it can read a source from its own mount, and a CPU thread setting.
+- **Where encodes run**: every encode runs on a transcode worker process. Each machine takes storage mappings, so it can read a source from its own mount, and a CPU thread setting. The worker and SSH host lists update as workers connect, disconnect and report their status.
   - Remote workers are enrolled by name with a single-use enrolment string. They report their ffmpeg's encoders and hardware, and get no jobs below ffmpeg 8.1. A worker can be revoked or removed. Worker logs are written into Scryer's log and worker metrics are exposed on Scryer's metrics endpoint as `scryer_transcode_worker_*`.
   - SSH hosts run the worker over an SSH tunnel proxy config, with an ffmpeg path, worker path, scratch folder and threads. Hosts with an older ffmpeg, an unsafe scratch folder or no POSIX shell are refused.
   - Scryer's own ffmpeg build can be installed, checked for updates and updated, with each download's signature and hashes verified. Auto-update is off by default. Transcoding on this server is a separate switch, off by default, and cannot be turned on for a host with 8 GiB of memory or less, or four cores or fewer.
@@ -93,7 +94,7 @@ These changes are relative to v0.23.3 and cover `scryer-v0.23.3..99995499e`.
 - **What an encode keeps**: tracks are ordered video, audio, subtitles, with one default audio track. Chapters, attachments and cover pictures are carried through. Subtitles are copied when Matroska can hold them and converted to SRT for `mov_text` and EIA-608. Dolby Vision is kept on AV1 (as profile 10) and on HEVC through x265; a source that cannot carry it is refused rather than dropped. Interlaced sources are held for review. What an encode leaves out (HDR10+, embedded captions, chroma subsampled to 4:2:0) is noted on the job.
 - **Encoders**: small AV1 files (Smaller file, or quality 1 to 4) use libaom where it can run the plan, and SVT-AV1 otherwise. VideoToolbox encodes at a constant quality on Apple silicon. Bit rate encodes never exceed the source's own bit rate.
 - **Resilience**: an interrupted encode resumes from its finished segments on any machine. Scratch space is reserved before a run starts. A source Scryer renames or moves within its title is followed; a source that is deleted, upgraded or moved to another title ends the job. A job that keeps losing its runs fails instead of retrying for ever.
-- Each job and placed file keeps a Transcode info record of the profile, the choices made, the encoder arguments and the tools that ran it.
+- Each job and placed file keeps a Transcode info record of the profile, the choices made, the encoder arguments, the tools that ran it and the worker that ran it, named as it was then.
 - Ended transcode jobs are pruned under the history retention settings. The diagnostics bundle has a `transcode_workers` section.
 
 ## Disc import
@@ -136,6 +137,7 @@ These changes are relative to v0.23.3 and cover `scryer-v0.23.3..99995499e`.
 - Settings > Scripts shows whether each interpreter can run on the host, and the script editor warns when the chosen language cannot.
 - A root shared into Docker Desktop on macOS reports the Mac's main disk as its free space; the dashboard shows a warning beside such a path.
 - The add-to-catalog dialog shows each root folder's free space.
+- **Recycle bin free-space clearing**: Settings > Recycle bin can keep a chosen amount of the bin's disk free, as a percent of the disk or a number of GB. It is off by default. While the disk has less free space, recycled files are permanently deleted, oldest first, until it has enough again. A file an upgrade replaced is deleted only while the library still has its replacement, and recycled links are never deleted. A threshold out of range is refused (`SETTINGS_RECYCLE_BIN_FREE_SPACE_THRESHOLD_OUT_OF_RANGE`).
 
 ## Lifecycle rules
 
@@ -210,7 +212,7 @@ These changes are relative to v0.23.3 and cover `scryer-v0.23.3..99995499e`.
 ## Platform
 
 - Remote SSH tunnels support ML-KEM key exchange and `ssh-mldsa44-ed25519` keys, and check the host key again on rekey.
-- Windows release builds are signed.
+- Windows release builds are signed. macOS disk images are signed with a Developer ID and notarized.
 - Built-in Newznab and Torznab plugins 3.2.3.
 - Plugin notifications carry `quality_profile_name` and the title's `release_date`, `runtime_minutes`, `studio`, `network` and `content_status`.
 

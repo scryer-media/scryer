@@ -15891,6 +15891,60 @@ const ru: LocaleDictionary = {
     "ffmpeg {{version}} от Scryer загружен, но сообщает версию старше, чем нужна Scryer, поэтому не используется. По-прежнему используется {{kept}}.",
   "transcoding.refusal.managedFfmpegInstallFailed":
     "Не удалось установить ffmpeg от Scryer. Подробности — в журнале сервера.",
+  "transcoding.managedWorker.heading":
+    "Воркер перекодирования",
+  "transcoding.managedWorker.install":
+    "Установить воркер {{version}}",
+  "transcoding.managedWorker.installStarted":
+    "Воркер перекодирования устанавливается в фоне.",
+  "transcoding.managedWorker.updateStarted":
+    "Воркер перекодирования обновляется в фоне.",
+  "transcoding.managedWorker.autoUpdateHelp":
+    "Устанавливать новые версии воркера перекодирования по мере выхода. Установленный воркер используется, пока новый не будет проверен.",
+  "transcoding.managedWorker.binaryMissing":
+    "Воркер этой версии отсутствует. Переустановите его, чтобы снова перекодировать на этой машине.",
+  "transcoding.managedWorker.waiting":
+    "Задания перекодирования для этой машины ждут, пока воркер не будет установлен.",
+  "transcoding.managedWorker.unavailable":
+    "Для этой платформы воркер перекодирования не собирается.",
+  "transcoding.managedWorker.outdated":
+    "Воркер {{installed}} старше {{required}} — версии, которая нужна этой версии Scryer, поэтому он не запускается. Установите {{required}}, чтобы перекодировать на этом компьютере.",
+  "transcoding.refusal.managedWorkerNotInstalled":
+    "Воркер перекодирования не установлен.",
+  "transcoding.refusal.managedWorkerInstallInProgress":
+    "Установка или обновление воркера перекодирования уже выполняется.",
+  "transcoding.refusal.managedWorkerAlreadyInstalled":
+    "Воркер перекодирования уже установлен. Чтобы изменить его, используйте обновление.",
+  "transcoding.refusal.managedWorkerNoUpdate":
+    "Более новая версия воркера перекодирования неизвестна.",
+  "transcoding.refusal.managedWorkerReleaseUnreachable":
+    "Не удалось скачать версию воркера перекодирования. Повторите попытку позже.",
+  "transcoding.refusal.managedWorkerSignatureInvalid":
+    "Не удалось проверить подпись версии воркера перекодирования, поэтому ничего не установлено.",
+  "transcoding.refusal.managedWorkerManifestInvalid":
+    "Scryer не может прочитать манифест версии воркера перекодирования, поэтому ничего не установлено.",
+  "transcoding.refusal.managedWorkerArchiveMismatch":
+    "Скачанный архив воркера перекодирования не соответствует своей версии, поэтому ничего не установлено.",
+  "transcoding.refusal.managedWorkerArchiveUnsafe":
+    "Архив воркера перекодирования содержит небезопасную запись, поэтому ничего не установлено.",
+  "transcoding.refusal.managedWorkerBinaryMismatch":
+    "Программа в архиве воркера перекодирования не соответствует своей версии, поэтому ничего не установлено.",
+  "transcoding.refusal.managedWorkerWriteFailed":
+    "Не удалось сохранить воркер перекодирования на этой машине.",
+  "transcoding.refusal.managedWorkerVerificationNotCompiled":
+    "Эта сборка Scryer не может проверять версии воркера перекодирования, поэтому не устанавливает их.",
+  "transcoding.refusal.managedWorkerGlibcTooOld":
+    "Этой сборке воркера перекодирования нужна glibc {{required}} или новее, а на этой машине glibc {{host}}, поэтому ничего не установлено.",
+  "transcoding.refusal.managedWorkerInstallFailed":
+    "Не удалось установить воркер перекодирования. Подробности в журнале сервера.",
+  "transcoding.refusal.managedWorkerNewBinaryDidNotRun":
+    "Воркер перекодирования {{version}} скачан, но не запустился, поэтому не установлен.",
+  "transcoding.refusal.managedWorkerNewBinaryDidNotRunKept":
+    "Воркер перекодирования {{version}} скачан, но не запустился, поэтому не используется. {{kept}} остаётся в работе.",
+  "transcoding.refusal.managedWorkerNewBinaryWrongVersion":
+    "Воркер перекодирования {{version}} скачан, но сообщает другую версию, поэтому не установлен.",
+  "transcoding.refusal.managedWorkerNewBinaryWrongVersionKept":
+    "Воркер перекодирования {{version}} скачан, но сообщает другую версию, поэтому не используется. {{kept}} остаётся в работе.",
   "transcoding.settings.addWindow": "Добавить окно",
   "transcoding.settings.allowedAlways": "Перекодирование сейчас разрешено.",
   "transcoding.settings.allowedUntil":

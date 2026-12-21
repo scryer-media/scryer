@@ -15765,6 +15765,60 @@ const uk: LocaleDictionary = {
     "ffmpeg {{version}} від Scryer завантажено, але він повідомляє версію, старішу за потрібну Scryer, тому він не використовується. Далі використовується {{kept}}.",
   "transcoding.refusal.managedFfmpegInstallFailed":
     "Не вдалося встановити ffmpeg від Scryer. Подробиці — в журналі сервера.",
+  "transcoding.managedWorker.heading":
+    "Воркер перекодування",
+  "transcoding.managedWorker.install":
+    "Встановити воркер {{version}}",
+  "transcoding.managedWorker.installStarted":
+    "Воркер перекодування встановлюється у фоні.",
+  "transcoding.managedWorker.updateStarted":
+    "Воркер перекодування оновлюється у фоні.",
+  "transcoding.managedWorker.autoUpdateHelp":
+    "Встановлювати нові версії воркера перекодування, щойно вони виходять. Встановлений воркер працює, доки новий не буде перевірено.",
+  "transcoding.managedWorker.binaryMissing":
+    "Воркер цієї версії відсутній. Перевстановіть його, щоб знову перекодовувати на цій машині.",
+  "transcoding.managedWorker.waiting":
+    "Завдання перекодування для цієї машини чекають, доки воркер не буде встановлено.",
+  "transcoding.managedWorker.unavailable":
+    "Для цієї платформи воркер перекодування не збирається.",
+  "transcoding.managedWorker.outdated":
+    "Воркер {{installed}} старіший за {{required}} — випуск, потрібний цій версії Scryer, тому він не запускається. Встановіть {{required}}, щоб перекодовувати на цьому комп’ютері.",
+  "transcoding.refusal.managedWorkerNotInstalled":
+    "Воркер перекодування не встановлено.",
+  "transcoding.refusal.managedWorkerInstallInProgress":
+    "Встановлення або оновлення воркера перекодування вже виконується.",
+  "transcoding.refusal.managedWorkerAlreadyInstalled":
+    "Воркер перекодування вже встановлено. Щоб змінити його, скористайтеся оновленням.",
+  "transcoding.refusal.managedWorkerNoUpdate":
+    "Новіша версія воркера перекодування невідома.",
+  "transcoding.refusal.managedWorkerReleaseUnreachable":
+    "Не вдалося завантажити версію воркера перекодування. Спробуйте пізніше.",
+  "transcoding.refusal.managedWorkerSignatureInvalid":
+    "Не вдалося перевірити підпис версії воркера перекодування, тому нічого не встановлено.",
+  "transcoding.refusal.managedWorkerManifestInvalid":
+    "Scryer не може прочитати маніфест версії воркера перекодування, тому нічого не встановлено.",
+  "transcoding.refusal.managedWorkerArchiveMismatch":
+    "Завантажений архів воркера перекодування не відповідає своїй версії, тому нічого не встановлено.",
+  "transcoding.refusal.managedWorkerArchiveUnsafe":
+    "Архів воркера перекодування містить небезпечний запис, тому нічого не встановлено.",
+  "transcoding.refusal.managedWorkerBinaryMismatch":
+    "Програма в архіві воркера перекодування не відповідає своїй версії, тому нічого не встановлено.",
+  "transcoding.refusal.managedWorkerWriteFailed":
+    "Не вдалося зберегти воркер перекодування на цій машині.",
+  "transcoding.refusal.managedWorkerVerificationNotCompiled":
+    "Ця збірка Scryer не може перевіряти версії воркера перекодування, тому не встановлює жодної.",
+  "transcoding.refusal.managedWorkerGlibcTooOld":
+    "Цій збірці воркера перекодування потрібна glibc {{required}} або новіша, а на цій машині glibc {{host}}, тому нічого не встановлено.",
+  "transcoding.refusal.managedWorkerInstallFailed":
+    "Не вдалося встановити воркер перекодування. Подробиці в журналі сервера.",
+  "transcoding.refusal.managedWorkerNewBinaryDidNotRun":
+    "Воркер перекодування {{version}} завантажено, але він не запустився, тому його не встановлено.",
+  "transcoding.refusal.managedWorkerNewBinaryDidNotRunKept":
+    "Воркер перекодування {{version}} завантажено, але він не запустився, тому не використовується. {{kept}} залишається в роботі.",
+  "transcoding.refusal.managedWorkerNewBinaryWrongVersion":
+    "Воркер перекодування {{version}} завантажено, але він повідомляє іншу версію, тому його не встановлено.",
+  "transcoding.refusal.managedWorkerNewBinaryWrongVersionKept":
+    "Воркер перекодування {{version}} завантажено, але він повідомляє іншу версію, тому не використовується. {{kept}} залишається в роботі.",
   "transcoding.settings.addWindow": "Додати вікно",
   "transcoding.settings.allowedAlways": "Перекодування зараз дозволено.",
   "transcoding.settings.allowedUntil":

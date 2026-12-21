@@ -660,7 +660,6 @@ async fn the_async_form_proves_like_the_blocking_one() {
 
 mod on_real_files {
     use super::*;
-    use std::assert_matches;
 
     fn disk() -> Disk {
         Disk::with_seams(Arc::new(SystemBackend), ManualClock::at(at(0)))
@@ -789,6 +788,8 @@ mod on_real_files {
     #[cfg(unix)]
     #[test]
     fn a_link_whose_length_is_not_the_one_seen_is_removed() {
+        use std::assert_matches;
+
         let at = fixture();
         let seen = mark(&at.source);
         std::fs::write(&at.source, b"synthetic payload, grown").expect("grow the source");

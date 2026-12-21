@@ -27,6 +27,7 @@ use scryer_application::transcode_profiles::{
 };
 use scryer_application::transcoding::executors::ExecutorRef;
 use scryer_application::transcoding::jobs::{TranscodeJob, TranscodeJobState, TranscodeSourceMode};
+#[cfg(unix)]
 use scryer_application::transcoding::ssh_workers::refusal as ssh_worker_refusal;
 use scryer_application::transcoding::started_workers::{
     StartedKeyPolicy, StartedWorkerSeat, refusal as started_refusal,
@@ -2004,6 +2005,7 @@ async fn a_source_with_an_attachment_is_joined_with_it() {
 // standard input and output.
 
 /// Set by an SSH host's worker script: the worker's own arguments.
+#[cfg(unix)]
 const SSH_WORKER_ARGS_ENV: &str = "SCRYER_TEST_SSH_WORKER_ARGS";
 
 /// Not a test of its own. When this binary is started as an SSH host's
@@ -2013,6 +2015,7 @@ const SSH_WORKER_ARGS_ENV: &str = "SCRYER_TEST_SSH_WORKER_ARGS";
 /// otherwise it does nothing. The script moved the command's standard
 /// output to descriptor 3, as the test harness writes to standard output
 /// first; it is put back before the worker starts.
+#[cfg(unix)]
 #[test]
 fn ssh_worker_entry() {
     let Ok(args) = std::env::var(SSH_WORKER_ARGS_ENV) else {
@@ -2035,6 +2038,7 @@ fn ssh_worker_entry() {
 /// naming a segment list) writes one synthetic video segment, its list and
 /// a synthetic audio side stream on standard output. While the file `hold`
 /// exists, a pass waits before writing anything.
+#[cfg(unix)]
 fn ssh_host_ffmpeg(segment: &Path, side: &Path, hold: &Path) -> String {
     format!(
         r#"#!/bin/sh
@@ -2096,6 +2100,7 @@ esac
 /// The host's side of an SSH host, in `dir`: its scratch folder, the
 /// stand-in ffmpeg, and the worker script that starts this test binary as
 /// the worker. Returns (scratch, ffmpeg, worker script, hold file).
+#[cfg(unix)]
 fn ssh_host_files(dir: &Path) -> (PathBuf, PathBuf, PathBuf, PathBuf) {
     use std::os::unix::fs::PermissionsExt;
     let executable = |path: &Path, body: &str| {
@@ -2123,7 +2128,29 @@ fn ssh_host_files(dir: &Path) -> (PathBuf, PathBuf, PathBuf, PathBuf) {
     (scratch, ffmpeg, worker, hold)
 }
 
+/// The managed worker Scryer starts as its own worker, in `dir`: the real
+/// worker, run by this test binary's [`ssh_worker_entry`] with the arguments
+/// Scryer gives it. Scryer starts it with a cleared environment, so the
+/// script sets what the entry reads itself.
+#[cfg(unix)]
+pub(crate) fn local_worker_script(dir: &std::path::Path) -> std::path::PathBuf {
+    use std::os::unix::fs::PermissionsExt;
+    let me = std::env::current_exe().expect("this test binary");
+    let worker = dir.join("scryer-transcode-worker-local");
+    std::fs::write(
+        &worker,
+        format!(
+            "#!/bin/sh\nexec 3>&1 1>&2\n{SSH_WORKER_ARGS_ENV}=\"$*\" exec '{}' --exact ssh_worker_entry --nocapture --test-threads 1\n",
+            me.display()
+        ),
+    )
+    .expect("script written");
+    std::fs::set_permissions(&worker, std::fs::Permissions::from_mode(0o755)).expect("chmod");
+    worker
+}
+
 /// The worker an SSH host runs, as its host shows it.
+#[cfg(unix)]
 async fn host_worker(
     ctx: &TestContext,
     admin: &scryer_domain::User,
@@ -2137,6 +2164,7 @@ async fn host_worker(
 }
 
 /// The worker's scratch lock file.
+#[cfg(unix)]
 fn scratch_lock(scratch: &Path) -> PathBuf {
     scratch.join("scryer-transcode").join(".lock")
 }
@@ -2144,6 +2172,7 @@ fn scratch_lock(scratch: &Path) -> PathBuf {
 /// Whether the worker's scratch folder is free: no worker process holds
 /// its lock. The lock file must exist: a worker that never made it proves
 /// nothing either way.
+#[cfg(unix)]
 fn scratch_free(scratch: &Path) -> bool {
     std::fs::OpenOptions::new()
         .write(true)
@@ -2643,10 +2672,12 @@ async fn a_worker_the_host_cannot_run_ends_with_why() {
     rig.finish().await;
 }
 
-// "Transcode on this machine": Scryer starts its own executable as a
-// transcode worker, with the link on the child's standard streams.
+// "Transcode on this machine": Scryer starts the managed worker as a child,
+// with the link on the child's standard streams. Here the managed worker is
+// [`local_worker_script`], which runs the real worker.
 
 /// Scryer's own worker as listed, once it has a record.
+#[cfg(unix)]
 async fn local_worker(
     ctx: &TestContext,
     admin: &scryer_domain::User,
@@ -2662,7 +2693,7 @@ async fn local_worker(
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn scryer_runs_its_own_worker_while_transcoding_on_this_machine_is_on() {
     use scryer_application::transcoding::local_ffmpeg::LOCAL_EXECUTOR_ID;
-    use scryer_application::transcoding::local_ffmpeg::ManagedFfmpeg;
+    use scryer_application::transcoding::local_ffmpeg::ManagedBinary;
     use scryer_application::transcoding::local_worker::local_worker_scratch;
     use scryer_interface_transcode_link::command::{TrialEnd, TrialSpec};
 
@@ -2706,7 +2737,9 @@ async fn scryer_runs_its_own_worker_while_transcoding_on_this_machine_is_on() {
 
     // Installed, then switched on: the worker starts and checks in under
     // the local id.
-    ctx.managed_ffmpeg.set_active_ffmpeg(Some(ffmpeg.clone()));
+    ctx.managed_worker
+        .set_active(Some(local_worker_script(tools.path())));
+    ctx.managed_ffmpeg.set_active(Some(ffmpeg.clone()));
     let mut changed = ctx.app.subscribe_local_transcode_worker();
     changed.borrow_and_update();
     ctx.app
@@ -2944,7 +2977,7 @@ async fn scryer_runs_its_own_worker_while_transcoding_on_this_machine_is_on() {
         .expect("stand-in")
         .replace("ffmpeg version 8.1.1", "ffmpeg version 8.1.2");
     std::fs::write(&moved, body).expect("stand-in written");
-    ctx.managed_ffmpeg.set_active_ffmpeg(Some(moved));
+    ctx.managed_ffmpeg.set_active(Some(moved));
     ctx.app
         .set_transcode_local_ffmpeg_enabled(&admin, true)
         .await
@@ -2979,7 +3012,7 @@ async fn a_comparison_runs_on_scryers_own_worker_and_the_next_one_replaces_it() 
     use scryer_application::transcoding::compare::{
         CompareHalf, ComparisonRequest, ComparisonState,
     };
-    use scryer_application::transcoding::local_ffmpeg::ManagedFfmpeg;
+    use scryer_application::transcoding::local_ffmpeg::ManagedBinary;
 
     let ctx = TestContext::new().await;
     ctx.settings_store
@@ -3032,7 +3065,9 @@ async fn a_comparison_runs_on_scryers_own_worker_and_the_next_one_replaces_it() 
             "  E  matroska        Matroska\\n  E  mp4             MP4\\n",
         );
     std::fs::write(&ffmpeg, body).expect("stand-in written");
-    ctx.managed_ffmpeg.set_active_ffmpeg(Some(ffmpeg.clone()));
+    ctx.managed_worker
+        .set_active(Some(local_worker_script(tools.path())));
+    ctx.managed_ffmpeg.set_active(Some(ffmpeg.clone()));
     ctx.app
         .set_transcode_local_ffmpeg_enabled(&admin, true)
         .await
@@ -3224,6 +3259,7 @@ async fn a_comparison_runs_on_scryers_own_worker_and_the_next_one_replaces_it() 
 
 /// Wait until Scryer's own worker is connected and takes jobs with an
 /// ffmpeg whose version names `version`.
+#[cfg(unix)]
 async fn wait_for_local_ffmpeg(ctx: &TestContext, admin: &scryer_domain::User, version: &str) {
     wait_until("Scryer's own worker to connect on that ffmpeg", || async {
         local_worker(ctx, admin).await.is_some_and(|view| {

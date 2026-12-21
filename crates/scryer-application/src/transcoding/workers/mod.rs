@@ -1743,7 +1743,12 @@ impl TranscodeWorkerRepository for InMemoryTranscodeWorkerRepository {
     }
 }
 
-/// The default release lookup, against the worker repository on GitHub.
+/// The default release lookup, against the worker repository on GitHub,
+/// unless `SCRYER_MANAGED_TRANSCODE_WORKER_RELEASE_URL` names a mock. The
+/// managed worker's installs read the same lookup.
 pub fn github_worker_release_lookup() -> Arc<WorkerReleaseLookup> {
-    Arc::new(WorkerReleaseLookup::new(release::WORKER_LATEST_RELEASE_URL))
+    let source = crate::transcoding::local_ffmpeg::release::ReleaseSource::from_env(
+        crate::transcoding::local_ffmpeg::release::Product::Worker,
+    );
+    Arc::new(WorkerReleaseLookup::new(source.latest_url()))
 }

@@ -1,6 +1,7 @@
-//! "Transcode on this machine": Scryer runs the transcode worker itself, as
-//! a child of its own executable in a hidden mode ([`WORKER_MODE`]), with
-//! the worker's link on the child's standard input and output. The child is
+//! "Transcode on this machine": Scryer runs the transcode worker itself,
+//! the managed worker it installs ([`crate::transcoding::local_ffmpeg::install`]),
+//! as a child process with the worker's link on the child's standard input
+//! and output. The child is
 //! pointed at the managed ffmpeg and at a folder of its own in Scryer's
 //! transcode scratch, and is served as one worker connection, so probing,
 //! encoder offers, supervision, cleanup and trials all come from the worker.
@@ -41,10 +42,6 @@ use crate::transcoding::started_workers::{
 };
 use crate::transcoding::threads::ExecutorThreads;
 
-/// The first argument that starts Scryer's executable as the transcode
-/// worker instead of as Scryer.
-pub const WORKER_MODE: &str = "__transcode-worker";
-
 /// The folder in Scryer's transcode scratch the local worker is given as
 /// its own scratch. It keeps its state (its key) inside it.
 pub const LOCAL_WORKER_SCRATCH: &str = "local-worker";
@@ -54,7 +51,7 @@ pub fn local_worker_scratch(scratch: &Path) -> PathBuf {
     scratch.join(LOCAL_WORKER_SCRATCH)
 }
 
-/// The arguments after [`WORKER_MODE`]: the link on the standard streams,
+/// The worker's arguments: the link on the standard streams,
 /// pinned to Scryer's key, with the managed ffmpeg, the local worker's
 /// scratch, and Scryer's scratch floor in whole GiB, rounded up. Its local
 /// log keeps warnings and errors only: what it logs once linked reaches
@@ -117,12 +114,11 @@ pub struct WorkerChild {
     _group: crate::child_process::ProcessGroup,
 }
 
-/// Start `executable` in [`WORKER_MODE`] with `args` and the environment
+/// Start the worker `executable` with `args` and the environment
 /// [`WORKER_ENV`] allows.
 pub fn spawn_worker(executable: &Path, args: &[OsString]) -> io::Result<WorkerChild> {
     let mut cmd = Command::new(executable);
-    cmd.arg(WORKER_MODE)
-        .args(args)
+    cmd.args(args)
         .env_clear()
         .envs(worker_env(std::env::vars_os()))
         .stdin(Stdio::piped())
@@ -165,6 +161,7 @@ const MAX_STDERR_LINE: u64 = 8 * 1024;
 /// What the local worker is started with. A change starts it again.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct LocalWorkerWanted {
+    /// The managed worker's binary.
     pub executable: PathBuf,
     pub ffmpeg: PathBuf,
     /// Scryer's transcode scratch; the worker gets
@@ -425,15 +422,16 @@ fn append_optical_args(args: &mut Vec<OsString>, wanted: &LocalWorkerWanted) {
 
 impl AppUseCase {
     /// What the local worker would be started with now: on a host that is
-    /// not small, switched on, with a managed ffmpeg installed, a scratch
-    /// folder and an executable to start. `None` when it is not wanted.
+    /// not small, switched on, with the managed ffmpeg and worker installed
+    /// and a scratch folder. `None` when it is not wanted; local jobs then
+    /// wait in the queue.
     pub(crate) async fn local_worker_wanted(&self) -> crate::AppResult<Option<LocalWorkerWanted>> {
         let queue = self.transcode_queue();
         if available_on(queue.local.host_tier()).is_err() {
             return Ok(None);
         }
         let (Some(executable), Some(ffmpeg), Some(scratch)) = (
-            self.services.config.transcode_worker_executable.clone(),
+            self.managed_worker(),
             self.managed_ffmpeg(),
             self.transcode_scratch().map(Path::to_path_buf),
         ) else {
@@ -551,8 +549,8 @@ impl AppUseCase {
     }
 }
 
-/// Runs Scryer's own worker as a child of Scryer's executable, linked over
-/// its standard streams.
+/// Runs Scryer's own worker, the managed worker's binary, as a child
+/// process linked over its standard streams.
 struct LocalWorkerRunner {
     app: AppUseCase,
     wanted: LocalWorkerWanted,

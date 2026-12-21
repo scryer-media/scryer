@@ -2941,13 +2941,16 @@ impl PosterOverlayRepository for PosterOverlayStore {
         // `load_inputs_many`): the stored image's address, else, before any
         // image is stored, the remote poster address. A poster address the
         // artwork job has not adopted yet keeps the last overlay of the
-        // stored image until adoption redraws it.
+        // stored image until adoption redraws it. With no image at all, no
+        // other poster has replaced the one it was drawn on, so the last good
+        // overlay keeps being served.
         let current_url = match row.opt_text("source_url")? {
             Some(url) => Some(url),
             None => poster_url.filter(|url| is_remote_url(url)),
         };
         let drawn_on = row.opt_text("source_identity")?;
         let current = match (current_url.as_deref(), drawn_on.as_deref()) {
+            (None, _) => true,
             (Some(url), Some(identity)) => {
                 let is_of = scryer_application::overlays::poster_source_identity_is_of;
                 is_of(identity, url.trim())
