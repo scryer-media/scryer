@@ -17406,7 +17406,7 @@ const ru: LocaleDictionary = {
   "optical.suggestions.unavailable":
     "Не удалось связаться с TheDiscDB. Запрос повторится при следующем открытии этого импорта.",
   "optical.suggestions.numberingUnconfirmed":
-    "TheDiscDB нумерует эпизоды так же, как TMDB. Scryer не может подтвердить, что это аниме пронумеровано так же, поэтому ничего не предлагается.",
+    "TheDiscDB нумерует эпизоды так же, как TMDB. Scryer нумерует этот сериал не по TMDB, поэтому ничего не предлагается.",
   "optical.suggestions.available":
     "TheDiscDB предлагает серии для заголовков этого диска. Ничего не связывается, пока вы не примете предложение.",
   "optical.suggestions.noMatch":

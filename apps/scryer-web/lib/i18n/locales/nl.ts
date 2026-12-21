@@ -17331,7 +17331,7 @@ const nl: LocaleDictionary = {
   "optical.suggestions.unavailable":
     "TheDiscDB was niet bereikbaar. Er wordt opnieuw gevraagd wanneer deze import weer wordt geopend.",
   "optical.suggestions.numberingUnconfirmed":
-    "TheDiscDB nummert afleveringen zoals TMDB. Scryer kan niet bevestigen dat deze anime op dezelfde manier is genummerd, dus er wordt niets voorgesteld.",
+    "TheDiscDB nummert afleveringen zoals TMDB. Scryer nummert deze serie niet volgens TMDB, dus er wordt niets voorgesteld.",
   "optical.suggestions.available":
     "TheDiscDB stelt afleveringen voor bij de titels van deze schijf. Er wordt niets gekoppeld tot je een voorstel accepteert.",
   "optical.suggestions.noMatch":

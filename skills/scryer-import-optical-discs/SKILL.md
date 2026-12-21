@@ -108,10 +108,12 @@ turns on the fallback to it, or asks about it.
      the series, so nothing is sent), `OTHER_TITLE` (the disc is known, but
      not as this series
      by its TMDB or IMDb id), `UNAVAILABLE` (asked again next time),
-     `NUMBERING_UNCONFIRMED` (an anime whose episodes Scryer does not number
-     as TheDiscDB does, TMDB's order, or cannot show it does; nothing is
-     suggested, so link the episodes by hand) or `AVAILABLE`. Only a season
-     and episode naming exactly one of the series' episodes is suggested.
+     `NUMBERING_UNCONFIRMED` (TheDiscDB numbers episodes as TMDB does, and
+     Scryer numbers this series by TVDB or does not know its source; nothing
+     is sent or suggested, so link the episodes by hand) or `AVAILABLE`.
+     Suggestions come only for a series Scryer numbers by TMDB (one it knows
+     by a TMDB id and no TVDB id), and only for a season and episode naming
+     exactly one of its episodes.
      A suggestion is only a suggestion: match it to the series' own season
      and episode numbers, show it, and link nothing the operator has not
      accepted.

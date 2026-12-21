@@ -17275,7 +17275,7 @@ const hu: LocaleDictionary = {
   "optical.suggestions.unavailable":
     "A TheDiscDB nem érhető el. Az import következő megnyitásakor újra lekérdezzük.",
   "optical.suggestions.numberingUnconfirmed":
-    "A TheDiscDB úgy számozza az epizódokat, mint a TMDB. A Scryer nem tudja megerősíteni, hogy ez az anime ugyanígy van számozva, ezért nem javasol semmit.",
+    "A TheDiscDB úgy számozza az epizódokat, mint a TMDB. A Scryer ezt a sorozatot nem a TMDB szerint számozza, ezért nem javasol semmit.",
   "optical.suggestions.available":
     "A TheDiscDB epizódokat javasol a lemez címeihez. Semmi sem kapcsolódik össze, amíg el nem fogad egy javaslatot.",
   "optical.suggestions.noMatch":

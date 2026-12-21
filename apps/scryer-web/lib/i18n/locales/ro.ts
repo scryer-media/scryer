@@ -17576,7 +17576,7 @@ const ro: LocaleDictionary = {
   "optical.suggestions.unavailable":
     "TheDiscDB nu a putut fi contactat. Va fi întrebat din nou la următoarea deschidere a acestui import.",
   "optical.suggestions.numberingUnconfirmed":
-    "TheDiscDB numerotează episoadele ca TMDB. Scryer nu poate confirma că acest anime este numerotat la fel, așa că nu sugerează nimic.",
+    "TheDiscDB numerotează episoadele ca TMDB. Scryer nu numerotează acest serial după TMDB, așa că nu sugerează nimic.",
   "optical.suggestions.available":
     "TheDiscDB sugerează episoade pentru titlurile acestui disc. Nimic nu este asociat până nu accepți o sugestie.",
   "optical.suggestions.noMatch":

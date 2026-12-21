@@ -16971,7 +16971,7 @@ const tr: LocaleDictionary = {
   "optical.suggestions.unavailable":
     "TheDiscDB'ye ulaşılamadı. Bu içe aktarma bir sonraki açılışta yeniden sorulacak.",
   "optical.suggestions.numberingUnconfirmed":
-    "TheDiscDB bölümleri TMDB gibi numaralandırır. Scryer bu animenin aynı şekilde numaralandığını doğrulayamadığı için hiçbir şey önermez.",
+    "TheDiscDB bölümleri TMDB gibi numaralandırır. Scryer bu diziyi TMDB'ye göre numaralandırmadığı için hiçbir şey önermez.",
   "optical.suggestions.available":
     "TheDiscDB bu diskin başlıkları için bölüm öneriyor. Bir öneriyi kabul edene kadar hiçbir şey bağlanmaz.",
   "optical.suggestions.noMatch":

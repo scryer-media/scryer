@@ -16833,7 +16833,7 @@ const ko: LocaleDictionary = {
   "optical.suggestions.unavailable":
     "TheDiscDB에 연결할 수 없습니다. 다음에 이 가져오기를 열 때 다시 묻습니다.",
   "optical.suggestions.numberingUnconfirmed":
-    "TheDiscDB는 TMDB와 같은 방식으로 에피소드 번호를 매깁니다. Scryer가 이 애니메이션의 번호가 같은지 확인할 수 없어 아무것도 제안하지 않습니다.",
+    "TheDiscDB는 TMDB와 같은 방식으로 에피소드 번호를 매깁니다. Scryer는 이 시리즈를 TMDB 기준으로 번호 매기지 않으므로 아무것도 제안하지 않습니다.",
   "optical.suggestions.available":
     "TheDiscDB가 이 디스크의 타이틀에 에피소드를 제안합니다. 제안을 수락하기 전에는 아무것도 연결되지 않습니다.",
   "optical.suggestions.noMatch":

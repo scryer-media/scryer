@@ -394,8 +394,8 @@ pub enum OpticalEpisodeSuggestionStatusValue {
     OtherTitle,
     /// TheDiscDB could not be reached; asking again may succeed.
     Unavailable,
-    /// The series is anime and Scryer cannot show that it numbers its
-    /// episodes as TheDiscDB does, so nothing is suggested.
+    /// Scryer does not number this series by TMDB, as TheDiscDB does, so
+    /// nothing was sent and nothing is suggested.
     NumberingUnconfirmed,
     /// The record is for this series; its suggestions are listed.
     Available,

@@ -1122,9 +1122,6 @@ pub struct DiscoveryFacetRecord {
 pub struct EpisodeNumbers {
     pub season_number: Option<String>,
     pub episode_number: Option<String>,
-    /// Whether the episode carries TMDB's episode id: the episodes of a
-    /// series numbered by TMDB do, those numbered by TVDB do not.
-    pub tmdb_numbered: bool,
 }
 
 #[derive(Clone, Debug)]
@@ -5121,8 +5118,8 @@ pub trait ShowRepository: Send + Sync {
         Ok(episodes)
     }
     async fn list_episodes_for_title(&self, title_id: &str) -> AppResult<Vec<Episode>>;
-    /// The season and episode numbers of every episode of `title_id`, and
-    /// whether each is numbered by TMDB. The default decodes every episode;
+    /// The season and episode numbers of every episode of `title_id`. The
+    /// default decodes every episode;
     /// SQL stores override it with a read of those columns alone.
     async fn list_episode_numbers(&self, title_id: &str) -> AppResult<Vec<EpisodeNumbers>> {
         Ok(self
@@ -5130,7 +5127,6 @@ pub trait ShowRepository: Send + Sync {
             .await?
             .into_iter()
             .map(|episode| EpisodeNumbers {
-                tmdb_numbered: episode.tmdb_id.is_some(),
                 season_number: episode.season_number,
                 episode_number: episode.episode_number,
             })

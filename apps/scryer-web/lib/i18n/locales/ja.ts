@@ -17246,7 +17246,7 @@ const ja: LocaleDictionary = {
   "optical.suggestions.unavailable":
     "TheDiscDB に接続できませんでした。次にこのインポートを開いたときに再度問い合わせます。",
   "optical.suggestions.numberingUnconfirmed":
-    "TheDiscDB は TMDB と同じ方法でエピソードに番号を付けます。このアニメが同じ番号付けであることを Scryer が確認できないため、候補は表示されません。",
+    "TheDiscDB は TMDB と同じ方法でエピソードに番号を付けます。Scryer はこのシリーズを TMDB の番号で管理していないため、候補は表示されません。",
   "optical.suggestions.available":
     "TheDiscDB がこのディスクのタイトルにエピソードの候補を示しています。候補を採用するまで何もリンクされません。",
   "optical.suggestions.noMatch":

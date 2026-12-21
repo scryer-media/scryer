@@ -1946,7 +1946,7 @@ async fn list_episodes_for_title_query(
     rows.iter().map(row_to_episode).collect()
 }
 
-/// The numbers of the title's episodes and their TMDB ids, served by the
+/// The numbers of the title's episodes, served by the
 /// `(title_id, season_number)` index.
 async fn list_episode_numbers_query(
     target: SqlTarget<'_>,
@@ -1954,7 +1954,7 @@ async fn list_episode_numbers_query(
 ) -> AppResult<Vec<EpisodeNumbers>> {
     let rows = SqlRuntime::fetch_all(
         SqlExec::Target(target),
-        "SELECT season_number, episode_number, tmdb_id FROM episodes WHERE title_id = {}",
+        "SELECT season_number, episode_number FROM episodes WHERE title_id = {}",
         &[SqlArg::Text(title_id.to_string())],
     )
     .await?;
@@ -1963,7 +1963,6 @@ async fn list_episode_numbers_query(
             Ok(EpisodeNumbers {
                 season_number: row.opt_text("season_number")?,
                 episode_number: row.opt_text("episode_number")?,
-                tmdb_numbered: row.opt_text("tmdb_id")?.is_some(),
             })
         })
         .collect()
@@ -3370,7 +3369,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn episode_numbers_are_the_titles_own_with_their_tmdb_numbering() {
+    async fn episode_numbers_are_the_titles_own() {
         let pool = SqlitePoolOptions::new()
             .max_connections(1)
             .connect("sqlite::memory:")
@@ -3378,26 +3377,25 @@ mod tests {
             .expect("open SQLite pool");
         sqlx::query(
             "CREATE TABLE episodes (id TEXT PRIMARY KEY, title_id TEXT NOT NULL, \
-             season_number TEXT, episode_number TEXT, tmdb_id TEXT)",
+             season_number TEXT, episode_number TEXT)",
         )
         .execute(&pool)
         .await
         .expect("create episodes");
-        for (id, title_id, season, episode, tmdb_id) in [
-            ("e1", "series-a", Some("1"), Some("1"), Some("9001")),
-            ("e2", "series-a", Some("01"), Some("02"), None),
-            ("e3", "series-a", None, None, None),
-            ("e4", "series-b", Some("1"), Some("1"), Some("9002")),
+        for (id, title_id, season, episode) in [
+            ("e1", "series-a", Some("1"), Some("1")),
+            ("e2", "series-a", Some("01"), Some("02")),
+            ("e3", "series-a", None, None),
+            ("e4", "series-b", Some("1"), Some("1")),
         ] {
             sqlx::query(
-                "INSERT INTO episodes (id, title_id, season_number, episode_number, tmdb_id) \
-                 VALUES (?, ?, ?, ?, ?)",
+                "INSERT INTO episodes (id, title_id, season_number, episode_number) \
+                 VALUES (?, ?, ?, ?)",
             )
             .bind(id)
             .bind(title_id)
             .bind(season)
             .bind(episode)
-            .bind(tmdb_id)
             .execute(&pool)
             .await
             .expect("insert episode");
@@ -3408,19 +3406,17 @@ mod tests {
         numbers.sort_by(|a, b| {
             (&a.season_number, &a.episode_number).cmp(&(&b.season_number, &b.episode_number))
         });
-        let number = |season: Option<&str>, episode: Option<&str>, tmdb_numbered| {
-            scryer_application::EpisodeNumbers {
+        let number =
+            |season: Option<&str>, episode: Option<&str>| scryer_application::EpisodeNumbers {
                 season_number: season.map(str::to_owned),
                 episode_number: episode.map(str::to_owned),
-                tmdb_numbered,
-            }
-        };
+            };
         assert_eq!(
             numbers,
             vec![
-                number(None, None, false),
-                number(Some("01"), Some("02"), false),
-                number(Some("1"), Some("1"), true),
+                number(None, None),
+                number(Some("01"), Some("02")),
+                number(Some("1"), Some("1")),
             ]
         );
     }

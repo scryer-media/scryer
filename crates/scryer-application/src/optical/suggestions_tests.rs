@@ -72,20 +72,35 @@ async fn harness(answer: Answer, on: bool) -> (Harness, Arc<Stub>) {
     (harness, stub)
 }
 
-/// Make the import one for a series Scryer knows by its TMDB id.
+/// Make the import one for a TMDB-primary series: Scryer knows it by its
+/// TMDB id alone and numbers it as TMDB does.
 async fn for_series(harness: &Harness, facet: MediaFacet) {
     for_series_with(
         harness,
         facet,
-        ExternalId::new("tmdb".to_owned(), "515151".to_owned()),
+        vec![ExternalId::new("tmdb".to_owned(), "515151".to_owned())],
     )
     .await;
 }
 
-/// Make the import one for a series holding `id` beside its TVDB id.
-async fn for_series_with(harness: &Harness, facet: MediaFacet, id: ExternalId) {
+/// Make the import one for a TVDB-backed series that also holds its TMDB id,
+/// as SMG serves one: numbered by TVDB.
+async fn for_tvdb_series(harness: &Harness, facet: MediaFacet) {
+    for_series_with(
+        harness,
+        facet,
+        vec![
+            ExternalId::new("tvdb".to_owned(), "7070".to_owned()),
+            ExternalId::new("tmdb".to_owned(), "515151".to_owned()),
+        ],
+    )
+    .await;
+}
+
+/// Make the import one for a series holding exactly `ids`.
+async fn for_series_with(harness: &Harness, facet: MediaFacet, ids: Vec<ExternalId>) {
     let mut title = crate::lib_tests::make_due_hydration_title(SERIES_ID, facet, 7070);
-    title.external_ids.push(id);
+    title.external_ids = ids;
     harness
         .app
         .services
@@ -104,9 +119,17 @@ async fn for_series_with(harness: &Harness, facet: MediaFacet, id: ExternalId) {
         .title_id = Some(SERIES_ID.into());
 }
 
-/// Give the series an episode for each `(season, episode)`, numbered by TMDB
-/// when `tmdb_numbered`.
-async fn seed_episodes(harness: &Harness, numbers: &[(u32, u32)], tmdb_numbered: bool) {
+/// Which provider ids a seeded episode carries.
+#[derive(Clone, Copy)]
+enum EpisodeIds {
+    /// A TMDB-primary series' episode.
+    Tmdb,
+    /// A TVDB-backed series' episode that SMG gave a TMDB id as well.
+    TvdbAndTmdb,
+}
+
+/// Give the series an episode for each `(season, episode)`.
+async fn seed_episodes(harness: &Harness, numbers: &[(u32, u32)], ids: EpisodeIds) {
     for (season, episode) in numbers {
         harness
             .app
@@ -132,8 +155,9 @@ async fn seed_episodes(harness: &Harness, numbers: &[(u32, u32)], tmdb_numbered:
                 absolute_number: None,
                 contiguous_absolute_number: None,
                 overview: None,
-                tvdb_id: (!tmdb_numbered).then(|| format!("70{season}{episode}")),
-                tmdb_id: tmdb_numbered.then(|| format!("90{season}{episode}")),
+                tvdb_id: matches!(ids, EpisodeIds::TvdbAndTmdb)
+                    .then(|| format!("70{season}{episode}")),
+                tmdb_id: Some(format!("90{season}{episode}")),
                 image_url: None,
                 monitored: true,
                 created_at: chrono::Utc::now(),
@@ -342,7 +366,7 @@ mod reading {
     async fn suggestions_come_in_disc_title_order_a_page_at_a_time_from_one_ask() {
         let (harness, stub) = harness(Answer::Record(series_record("515151")), true).await;
         for_series(&harness, MediaFacet::Series).await;
-        seed_episodes(&harness, &[(1, 1), (1, 2)], false).await;
+        seed_episodes(&harness, &[(1, 1), (1, 2)], EpisodeIds::Tmdb).await;
         store_disc(&harness);
         let page = |after: Option<&'static str>| {
             let app = &harness.app;
@@ -389,7 +413,10 @@ mod reading {
         for_series_with(
             &harness,
             MediaFacet::Anime,
-            ExternalId::with_kind("tmdb", "movie", "515151".to_owned()),
+            vec![
+                ExternalId::new("tvdb".to_owned(), "7070".to_owned()),
+                ExternalId::with_kind("tmdb", "movie", "515151".to_owned()),
+            ],
         )
         .await;
         store_disc(&harness);
@@ -401,7 +428,7 @@ mod reading {
     }
 
     #[tokio::test]
-    async fn a_series_known_by_its_imdb_id_alone_is_matched() {
+    async fn a_record_known_by_the_series_imdb_id_is_matched() {
         let mut record = series_record("999999");
         record.tmdb_id = None;
         record.imdb_id = Some("tt5151510".into());
@@ -409,9 +436,13 @@ mod reading {
         for_series_with(
             &harness,
             MediaFacet::Series,
-            ExternalId::new("imdb".to_owned(), "tt5151510".to_owned()),
+            vec![
+                ExternalId::new("tmdb".to_owned(), "515151".to_owned()),
+                ExternalId::new("imdb".to_owned(), "tt5151510".to_owned()),
+            ],
         )
         .await;
+        seed_episodes(&harness, &[(1, 1), (1, 2)], EpisodeIds::Tmdb).await;
         store_disc(&harness);
         assert_eq!(
             ask(&harness, &harness.admin).await.unwrap().status,
@@ -421,23 +452,54 @@ mod reading {
     }
 
     #[tokio::test]
-    async fn an_anime_numbered_by_tvdb_is_suggested_nothing_and_says_why() {
+    async fn an_anime_numbered_by_tvdb_whose_episodes_hold_tmdb_ids_is_suggested_nothing() {
         let (harness, stub) = harness(Answer::Record(series_record("515151")), true).await;
-        for_series(&harness, MediaFacet::Anime).await;
-        seed_episodes(&harness, &[(1, 1), (1, 2)], false).await;
+        for_tvdb_series(&harness, MediaFacet::Anime).await;
+        // Every row holds both ids under TVDB's numbers, as SMG serves them.
+        seed_episodes(&harness, &[(1, 1), (1, 2)], EpisodeIds::TvdbAndTmdb).await;
         store_disc(&harness);
         assert_eq!(
             ask(&harness, &harness.admin).await.unwrap(),
             OpticalEpisodeSuggestionPage::empty(Status::NumberingUnconfirmed)
         );
-        assert_eq!(stub.asks(), 1);
+        assert_eq!(stub.asks(), 0);
+    }
+
+    #[tokio::test]
+    async fn a_series_numbered_by_tvdb_is_suggested_nothing() {
+        let (harness, stub) = harness(Answer::Record(series_record("515151")), true).await;
+        for_tvdb_series(&harness, MediaFacet::Series).await;
+        seed_episodes(&harness, &[(1, 1), (1, 2)], EpisodeIds::TvdbAndTmdb).await;
+        store_disc(&harness);
+        assert_eq!(
+            ask(&harness, &harness.admin).await.unwrap(),
+            OpticalEpisodeSuggestionPage::empty(Status::NumberingUnconfirmed)
+        );
+        assert_eq!(stub.asks(), 0);
+    }
+
+    #[tokio::test]
+    async fn a_series_known_only_by_its_imdb_id_is_suggested_nothing() {
+        let (harness, stub) = harness(Answer::Record(series_record("515151")), true).await;
+        for_series_with(
+            &harness,
+            MediaFacet::Series,
+            vec![ExternalId::new("imdb".to_owned(), "tt5151510".to_owned())],
+        )
+        .await;
+        store_disc(&harness);
+        assert_eq!(
+            ask(&harness, &harness.admin).await.unwrap(),
+            OpticalEpisodeSuggestionPage::empty(Status::NumberingUnconfirmed)
+        );
+        assert_eq!(stub.asks(), 0);
     }
 
     #[tokio::test]
     async fn an_anime_numbered_by_tmdb_is_suggested_its_episodes() {
         let (harness, _) = harness(Answer::Record(series_record("515151")), true).await;
         for_series(&harness, MediaFacet::Anime).await;
-        seed_episodes(&harness, &[(1, 1), (1, 2)], true).await;
+        seed_episodes(&harness, &[(1, 1), (1, 2)], EpisodeIds::Tmdb).await;
         store_disc(&harness);
         let page = ask(&harness, &harness.admin).await.unwrap();
         assert_eq!(page.status, Status::Available);
@@ -465,48 +527,21 @@ fn suggestion(title_id: &str, season: u32, episode: u32) -> OpticalEpisodeSugges
     }
 }
 
-fn numbers(season: &str, episode: &str, tmdb_numbered: bool) -> crate::ports::EpisodeNumbers {
+fn numbers(season: &str, episode: &str) -> crate::ports::EpisodeNumbers {
     crate::ports::EpisodeNumbers {
         season_number: Some(season.into()),
         episode_number: Some(episode.into()),
-        tmdb_numbered,
     }
 }
 
 #[test]
 fn a_series_is_suggested_the_one_episode_each_pair_names() {
     let found = vec![suggestion("00001", 1, 1), suggestion("00002", 1, 2)];
-    // Numbers held as text, zero-padded or not, by TVDB.
-    let episodes = [
-        numbers("01", "01", false),
-        numbers("1", "2", false),
-        numbers("1", "3", false),
-    ];
+    // Numbers held as text, zero-padded or not.
+    let episodes = [numbers("01", "01"), numbers("1", "2"), numbers("1", "3")];
     assert_eq!(
-        suggestions_in_series_numbering(found.clone(), &episodes, false),
-        (Status::Available, found)
-    );
-}
-
-#[test]
-fn an_anime_is_suggested_episodes_only_where_numbered_as_the_record_is() {
-    let found = vec![suggestion("00001", 1, 1), suggestion("00002", 1, 2)];
-    let tmdb = [numbers("1", "1", true), numbers("1", "2", true)];
-    assert_eq!(
-        suggestions_in_series_numbering(found.clone(), &tmdb, true),
-        (Status::Available, found.clone())
-    );
-    // Numbered by TVDB: agreement cannot be shown, so nothing at all.
-    let tvdb = [numbers("1", "1", false), numbers("1", "2", false)];
-    assert_eq!(
-        suggestions_in_series_numbering(found.clone(), &tvdb, true),
-        (Status::NumberingUnconfirmed, Vec::new())
-    );
-    // One pair the series does not have: its numbering differs.
-    let short = [numbers("1", "1", true)];
-    assert_eq!(
-        suggestions_in_series_numbering(found, &short, true),
-        (Status::NumberingUnconfirmed, Vec::new())
+        suggestions_in_series_numbering(found.clone(), &episodes),
+        found
     );
 }
 
@@ -517,26 +552,47 @@ fn a_pair_naming_two_episodes_or_none_is_suggested_nothing() {
         suggestion("00002", 1, 2),
         suggestion("00003", 2, 9),
     ];
-    let episodes = [
-        numbers("1", "1", false),
-        numbers("1", "2", false),
-        numbers("01", "02", false),
-    ];
+    let episodes = [numbers("1", "1"), numbers("1", "2"), numbers("01", "02")];
     assert_eq!(
-        suggestions_in_series_numbering(found, &episodes, false),
-        (Status::Available, vec![suggestion("00001", 1, 1)])
+        suggestions_in_series_numbering(found, &episodes),
+        vec![suggestion("00001", 1, 1)]
     );
-    // The same for an anime numbered by TMDB: refused whole.
-    let found = vec![suggestion("00001", 1, 1), suggestion("00002", 1, 2)];
-    let episodes = [
-        numbers("1", "1", true),
-        numbers("1", "2", true),
-        numbers("1", "2", true),
-    ];
-    assert_eq!(
-        suggestions_in_series_numbering(found, &episodes, true),
-        (Status::NumberingUnconfirmed, Vec::new())
-    );
+}
+
+#[test]
+fn only_a_series_without_a_tvdb_id_is_numbered_by_tmdb() {
+    let title = |ids: Vec<ExternalId>| {
+        let mut title = crate::lib_tests::make_due_hydration_title(SERIES_ID, MediaFacet::Anime, 1);
+        title.external_ids = ids;
+        title
+    };
+    let tmdb = || ExternalId::new("tmdb".to_owned(), "515151".to_owned());
+    assert!(numbered_by_tmdb(&title(vec![tmdb()])));
+    assert!(numbered_by_tmdb(&title(vec![
+        ExternalId::with_kind("tmdb", "series", "515151".to_owned()),
+        ExternalId::new("imdb".to_owned(), "tt5151510".to_owned()),
+    ])));
+    // TVDB-backed, whatever TMDB ids it holds.
+    assert!(!numbered_by_tmdb(&title(vec![
+        ExternalId::new("tvdb".to_owned(), "7070".to_owned()),
+        tmdb(),
+    ])));
+    // A TVDB id of any kind, even one an anime mapping stamped on a film,
+    // leaves the numbering unproven.
+    assert!(!numbered_by_tmdb(&title(vec![
+        ExternalId::with_kind("tvdb", "movie", "7071".to_owned()),
+        tmdb(),
+    ])));
+    // No series TMDB id: the source is not known.
+    assert!(!numbered_by_tmdb(&title(vec![ExternalId::with_kind(
+        "tmdb",
+        "movie",
+        "515151".to_owned()
+    )])));
+    assert!(!numbered_by_tmdb(&title(vec![ExternalId::new(
+        "imdb".to_owned(),
+        "tt5151510".to_owned()
+    )])));
 }
 
 #[test]

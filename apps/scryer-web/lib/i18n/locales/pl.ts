@@ -17372,7 +17372,7 @@ const pl: LocaleDictionary = {
   "optical.suggestions.unavailable":
     "Nie udało się połączyć z TheDiscDB. Zapytanie zostanie ponowione przy następnym otwarciu tego importu.",
   "optical.suggestions.numberingUnconfirmed":
-    "TheDiscDB numeruje odcinki tak jak TMDB. Scryer nie może potwierdzić, że to anime jest numerowane tak samo, więc niczego nie sugeruje.",
+    "TheDiscDB numeruje odcinki tak jak TMDB. Scryer nie numeruje tego serialu według TMDB, więc niczego nie sugeruje.",
   "optical.suggestions.available":
     "TheDiscDB proponuje odcinki dla tytułów z tej płyty. Nic nie zostanie powiązane, dopóki nie zaakceptujesz propozycji.",
   "optical.suggestions.noMatch":

@@ -28,9 +28,10 @@ pub enum OpticalEpisodeSuggestionStatus {
     /// TheDiscDB could not be reached or did not answer well. Asked again
     /// next time.
     Unavailable,
-    /// The series is anime and Scryer does not number its episodes as
-    /// TheDiscDB does (TMDB's order), or cannot show that it does: no
-    /// suggestion is made rather than a wrong episode.
+    /// Scryer does not number this series by TMDB, whose numbering
+    /// TheDiscDB uses: the series is TVDB-backed, or its source is not
+    /// known. Nothing was sent, and nothing is suggested rather than a
+    /// possibly wrong episode.
     NumberingUnconfirmed,
     /// The record is for this series; its suggestions follow.
     Available,
@@ -153,6 +154,11 @@ impl AppUseCase {
         if tmdb_id.is_none() && imdb_id.is_none() {
             return Ok((Status::NoComparableId, Vec::new()));
         }
+        // TheDiscDB numbers a series as TMDB does; only a series Scryer
+        // numbers by TMDB can take its (season, episode) as its own.
+        if !numbered_by_tmdb(&title) {
+            return Ok((Status::NumberingUnconfirmed, Vec::new()));
+        }
         let record = match lookup.lookup(&thediscdb::content_hash(&clips)).await {
             Err(_) => return Ok((Status::Unavailable, Vec::new())),
             Ok(None) => return Ok((Status::NoRecord, Vec::new())),
@@ -177,10 +183,9 @@ impl AppUseCase {
                 episode_number: each.episode,
             })
             .collect();
-        Ok(suggestions_in_series_numbering(
-            found,
-            &episodes,
-            title.facet == scryer_domain::MediaFacet::Anime,
+        Ok((
+            Status::Available,
+            suggestions_in_series_numbering(found, &episodes),
         ))
     }
 
@@ -243,26 +248,37 @@ fn whole_number(text: Option<&str>) -> Option<u32> {
         .flatten()
 }
 
+/// Whether the series' season and episode numbers are TMDB's.
+///
+/// SMG keys a series by its TVDB id whenever it has one and serves that
+/// series' episodes under TVDB's official order; TMDB only adds ids and
+/// stills to those episodes. A series with no TVDB id is TMDB-primary and its
+/// episodes carry TMDB's own numbers. Scryer records that identity in the
+/// title's ids, so a series counts as TMDB-numbered only when it holds a
+/// series TMDB id and no TVDB id of any kind. An episode's TMDB id proves
+/// nothing: TVDB-backed episodes carry one too.
+#[cfg_attr(not(feature = "runtime-media-analysis"), allow(dead_code))]
+fn numbered_by_tmdb(title: &scryer_domain::Title) -> bool {
+    crate::SeriesTitleRef::from_title(title).is_some_and(|reference| reference.tmdb_id.is_some())
+        && !title
+            .external_ids
+            .iter()
+            .any(|id| id.source.trim().eq_ignore_ascii_case("tvdb"))
+}
+
 /// The suggestions of `found` whose season and episode name exactly one of
 /// the series' `episodes`, under the numbers Scryer holds for them; a pair
-/// naming none or several is dropped. TheDiscDB numbers a series as TMDB
-/// does. For an `anime` series, whose TVDB and TMDB numbering often part,
-/// that agreement must be shown: every suggestion kept names an episode
-/// numbered by TMDB. Otherwise nothing is suggested, as
-/// [`OpticalEpisodeSuggestionStatus::NumberingUnconfirmed`]. Episode counts
-/// are never used to map one numbering onto the other.
+/// naming none or several is dropped. Only called for a series numbered by
+/// TMDB, as TheDiscDB numbers it. Episode counts are never used to map one
+/// numbering onto another.
 #[cfg_attr(not(feature = "runtime-media-analysis"), allow(dead_code))]
 fn suggestions_in_series_numbering(
     found: Vec<OpticalEpisodeSuggestion>,
     episodes: &[crate::ports::EpisodeNumbers],
-    anime: bool,
-) -> (
-    OpticalEpisodeSuggestionStatus,
-    Vec<OpticalEpisodeSuggestion>,
-) {
+) -> Vec<OpticalEpisodeSuggestion> {
     use std::collections::HashMap;
-    // (season, episode) -> the episodes numbered so; one per pair is usable.
-    let mut by_numbers: HashMap<(u32, u32), Vec<&crate::ports::EpisodeNumbers>> = HashMap::new();
+    // (season, episode) -> how many episodes are numbered so; one is usable.
+    let mut by_numbers: HashMap<(u32, u32), usize> = HashMap::new();
     for episode in episodes {
         let (Some(season), Some(number)) = (
             whole_number(episode.season_number.as_deref()),
@@ -270,34 +286,14 @@ fn suggestions_in_series_numbering(
         ) else {
             continue;
         };
-        by_numbers
-            .entry((season, number))
-            .or_default()
-            .push(episode);
+        *by_numbers.entry((season, number)).or_default() += 1;
     }
-    let mut kept = Vec::new();
-    for suggestion in found {
-        let Some([episode]) = by_numbers
-            .get(&(suggestion.season_number, suggestion.episode_number))
-            .map(Vec::as_slice)
-        else {
-            if anime {
-                return (
-                    OpticalEpisodeSuggestionStatus::NumberingUnconfirmed,
-                    Vec::new(),
-                );
-            }
-            continue;
-        };
-        if anime && !episode.tmdb_numbered {
-            return (
-                OpticalEpisodeSuggestionStatus::NumberingUnconfirmed,
-                Vec::new(),
-            );
-        }
-        kept.push(suggestion);
-    }
-    (OpticalEpisodeSuggestionStatus::Available, kept)
+    found
+        .into_iter()
+        .filter(|suggestion| {
+            by_numbers.get(&(suggestion.season_number, suggestion.episode_number)) == Some(&1)
+        })
+        .collect()
 }
 
 /// The listing's `.m2ts` files directly under `BDMV/STREAM`, whatever the

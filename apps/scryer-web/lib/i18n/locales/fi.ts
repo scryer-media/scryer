@@ -17201,7 +17201,7 @@ const fi: LocaleDictionary = {
   "optical.suggestions.unavailable":
     "TheDiscDB:hen ei saatu yhteyttä. Kysytään uudelleen, kun tämä tuonti avataan seuraavan kerran.",
   "optical.suggestions.numberingUnconfirmed":
-    "TheDiscDB numeroi jaksot kuten TMDB. Scryer ei voi vahvistaa, että tämä anime on numeroitu samoin, joten mitään ei ehdoteta.",
+    "TheDiscDB numeroi jaksot kuten TMDB. Scryer ei numeroi tätä sarjaa TMDB:n mukaan, joten mitään ei ehdoteta.",
   "optical.suggestions.available":
     "TheDiscDB ehdottaa jaksoja levyn nimikkeille. Mitään ei linkitetä, ennen kuin hyväksyt ehdotuksen.",
   "optical.suggestions.noMatch":

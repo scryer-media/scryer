@@ -17279,7 +17279,7 @@ const sv: LocaleDictionary = {
   "optical.suggestions.unavailable":
     "TheDiscDB gick inte att nå. Frågan ställs igen nästa gång den här importen öppnas.",
   "optical.suggestions.numberingUnconfirmed":
-    "TheDiscDB numrerar avsnitt som TMDB gör. Scryer kan inte bekräfta att den här animen är numrerad på samma sätt, så inget föreslås.",
+    "TheDiscDB numrerar avsnitt som TMDB gör. Scryer numrerar inte den här serien efter TMDB, så inget föreslås.",
   "optical.suggestions.available":
     "TheDiscDB föreslår avsnitt för skivans titlar. Inget kopplas förrän du godkänner ett förslag.",
   "optical.suggestions.noMatch":

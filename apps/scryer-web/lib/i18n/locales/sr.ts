@@ -17239,7 +17239,7 @@ const sr: LocaleDictionary = {
   "optical.suggestions.unavailable":
     "TheDiscDB nije dostupan. Biće ponovo upitan sledeći put kada se ovaj uvoz otvori.",
   "optical.suggestions.numberingUnconfirmed":
-    "TheDiscDB нумерише епизоде као TMDB. Scryer не може да потврди да је овај аниме нумерисан на исти начин, па ништа не предлаже.",
+    "TheDiscDB нумерише епизоде као TMDB. Scryer ову серију не нумерише према TMDB-у, па ништа не предлаже.",
   "optical.suggestions.available":
     "TheDiscDB predlaže epizode za naslove ovog diska. Ništa se ne povezuje dok ne prihvatite predlog.",
   "optical.suggestions.noMatch":
