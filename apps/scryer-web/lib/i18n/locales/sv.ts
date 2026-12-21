@@ -8869,6 +8869,7 @@ const sv: LocaleDictionary = {
   "settings.overlays.badgeKindHdr": "HDR",
   "settings.overlays.badgeKindAudio": "Ljud",
   "settings.overlays.badgeKindEdition": "Utgåva",
+  "settings.overlays.badgeKindGenre": "Genre",
   "settings.overlays.badgeKindStatus": "Seriens status",
   "settings.overlays.badgeKindRatings": "Betyg",
   "settings.overlays.ratingSources": "Källor",
@@ -8944,6 +8945,8 @@ const sv: LocaleDictionary = {
   "settings.overlays.conditionNever": "Aldrig",
   "settings.overlays.editionValuesHelp":
     "Utgåvenamn, åtskilda med kommatecken, till exempel Director's Cut, Extended. Lämna Visa när tomt för att visa för alla utgåvor. Dölj vinner.",
+  "settings.overlays.genreValuesHelp":
+    "Genrenamn som Scryer visar dem, åtskilda med kommatecken, till exempel Science Fiction, Comedy. Lämna Visa när tomt för att visa för alla genrer. Dölj vinner.",
   "settings.overlays.positionX": "X",
   "settings.overlays.positionY": "Y",
   "settings.overlays.width": "Bredd",

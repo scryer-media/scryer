@@ -528,7 +528,8 @@ impl AppUseCase {
             .as_deref()
             .and_then(|source| source.analysis.as_ref())
             .map(|analysis| &analysis.details);
-        let planned = plan::compose_from(&profile, &file.analysis_details, produced_from, &[])?;
+        let planned =
+            plan::compose_from(&profile, &plan::stored_source(&file), produced_from, &[])?;
         let Some(planned_video) = planned.video.as_ref() else {
             return Err(no_video_encode());
         };

@@ -8831,6 +8831,7 @@ const fi: LocaleDictionary = {
   "settings.overlays.badgeKindHdr": "HDR",
   "settings.overlays.badgeKindAudio": "Ääni",
   "settings.overlays.badgeKindEdition": "Versio",
+  "settings.overlays.badgeKindGenre": "Lajityyppi",
   "settings.overlays.badgeKindStatus": "Sarjan tila",
   "settings.overlays.badgeKindRatings": "Arvosanat",
   "settings.overlays.ratingSources": "Lähteet",
@@ -8904,6 +8905,8 @@ const fi: LocaleDictionary = {
   "settings.overlays.conditionNever": "Ei koskaan",
   "settings.overlays.editionValuesHelp":
     "Versioiden nimet pilkuin eroteltuina, esimerkiksi Director's Cut, Extended. Jätä Näytä, kun tyhjäksi näyttääksesi jokaiselle versiolle. Piilotus voittaa.",
+  "settings.overlays.genreValuesHelp":
+    "Lajityyppien nimet niin kuin Scryer ne näyttää, pilkuin eroteltuina, esimerkiksi Science Fiction, Comedy. Jätä Näytä, kun tyhjäksi näyttääksesi jokaiselle lajityypille. Piilotus voittaa.",
   "settings.overlays.positionX": "X",
   "settings.overlays.positionY": "Y",
   "settings.overlays.width": "Leveys",

@@ -1991,7 +1991,7 @@ impl AppUseCase {
                 .map(|analysis| &analysis.details);
             plan::compose_from(
                 &profile,
-                &file.analysis_details,
+                &plan::stored_source(file),
                 produced_from,
                 &keep_languages,
             )
@@ -2621,7 +2621,7 @@ impl AppUseCase {
             // about to start, not here.
             match plan::compose_scan_later(
                 profile,
-                &file.analysis_details,
+                &plan::stored_source(file),
                 produced_from,
                 languages,
             ) {

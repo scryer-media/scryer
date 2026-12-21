@@ -9039,6 +9039,7 @@ const el: LocaleDictionary = {
   "settings.overlays.badgeKindHdr": "HDR",
   "settings.overlays.badgeKindAudio": "Ήχος",
   "settings.overlays.badgeKindEdition": "Έκδοση",
+  "settings.overlays.badgeKindGenre": "Είδος",
   "settings.overlays.badgeKindStatus": "Κατάσταση σειράς",
   "settings.overlays.badgeKindRatings": "Βαθμολογίες",
   "settings.overlays.ratingSources": "Πηγές",
@@ -9115,6 +9116,8 @@ const el: LocaleDictionary = {
   "settings.overlays.conditionNever": "Ποτέ",
   "settings.overlays.editionValuesHelp":
     "Ονόματα εκδόσεων, διαχωρισμένα με κόμματα, για παράδειγμα Director's Cut, Extended. Αφήστε κενό το Εμφάνιση όταν για εμφάνιση σε κάθε έκδοση. Η απόκρυψη υπερισχύει.",
+  "settings.overlays.genreValuesHelp":
+    "Ονόματα ειδών όπως τα εμφανίζει το Scryer, διαχωρισμένα με κόμματα, για παράδειγμα Science Fiction, Comedy. Αφήστε κενό το Εμφάνιση όταν για εμφάνιση σε κάθε είδος. Η απόκρυψη υπερισχύει.",
   "settings.overlays.positionX": "X",
   "settings.overlays.positionY": "Y",
   "settings.overlays.width": "Πλάτος",

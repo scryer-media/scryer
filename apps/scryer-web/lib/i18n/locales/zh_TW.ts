@@ -13591,6 +13591,7 @@ const zh_TW: LocaleDictionary = {
   "settings.overlays.badgeKindHdr": "HDR",
   "settings.overlays.badgeKindAudio": "聲音",
   "settings.overlays.badgeKindEdition": "版本",
+  "settings.overlays.badgeKindGenre": "類型",
   "settings.overlays.badgeKindStatus": "影集狀態",
   "settings.overlays.badgeKindRatings": "評分",
   "settings.overlays.ratingSources": "來源",
@@ -13663,6 +13664,8 @@ const zh_TW: LocaleDictionary = {
   "settings.overlays.conditionNever": "從不",
   "settings.overlays.editionValuesHelp":
     "以逗號分隔的版本名稱，例如 Director's Cut, Extended。將「顯示條件」留空即可在所有版本上顯示。隱藏優先。",
+  "settings.overlays.genreValuesHelp":
+    "依 Scryer 顯示的類型名稱，以逗號分隔，例如 Science Fiction, Comedy。將「顯示條件」留空即可在所有類型上顯示。隱藏優先。",
   "settings.overlays.positionX": "X",
   "settings.overlays.positionY": "Y",
   "settings.overlays.width": "寬度",

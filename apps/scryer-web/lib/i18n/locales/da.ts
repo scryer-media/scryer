@@ -8852,6 +8852,7 @@ const da: LocaleDictionary = {
   "settings.overlays.badgeKindHdr": "HDR",
   "settings.overlays.badgeKindAudio": "Lyd",
   "settings.overlays.badgeKindEdition": "Udgave",
+  "settings.overlays.badgeKindGenre": "Genre",
   "settings.overlays.badgeKindStatus": "Seriestatus",
   "settings.overlays.badgeKindRatings": "Vurderinger",
   "settings.overlays.ratingSources": "Kilder",
@@ -8927,6 +8928,8 @@ const da: LocaleDictionary = {
   "settings.overlays.conditionNever": "Aldrig",
   "settings.overlays.editionValuesHelp":
     "Udgavenavne adskilt af kommaer, for eksempel Director's Cut, Extended. Lad »Vis når« være tom for at vise for alle udgaver. »Skjul« vinder.",
+  "settings.overlays.genreValuesHelp":
+    "Genrenavne som Scryer viser dem, adskilt af kommaer, for eksempel Science Fiction, Comedy. Lad »Vis når« være tom for at vise for alle genrer. »Skjul« vinder.",
   "settings.overlays.positionX": "X",
   "settings.overlays.positionY": "Y",
   "settings.overlays.width": "Bredde",

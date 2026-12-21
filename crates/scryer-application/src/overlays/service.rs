@@ -1154,7 +1154,7 @@ impl AppPosterOverlayServices {
         let flag_changed = state.countdown_only != countdown_only;
         state.countdown_only = countdown_only;
         let version = template_version(template_svg);
-        let fields = inputs.fields();
+        let fields = inputs.fields().for_template(template_svg);
         // Scryer's own copies are the pushed copy's twins: drawn from the same
         // values, the countdown included, and keyed alike, so a new day or a
         // date that comes or goes draws them again.

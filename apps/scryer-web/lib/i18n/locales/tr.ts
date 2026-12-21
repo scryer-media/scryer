@@ -8701,6 +8701,7 @@ const tr: LocaleDictionary = {
   "settings.overlays.badgeKindHdr": "HDR",
   "settings.overlays.badgeKindAudio": "Ses",
   "settings.overlays.badgeKindEdition": "Baskı",
+  "settings.overlays.badgeKindGenre": "Tür",
   "settings.overlays.badgeKindStatus": "Dizi durumu",
   "settings.overlays.badgeKindRatings": "Değerlendirmeler",
   "settings.overlays.ratingSources": "Kaynaklar",
@@ -8773,6 +8774,8 @@ const tr: LocaleDictionary = {
   "settings.overlays.conditionNever": "Hiçbir zaman",
   "settings.overlays.editionValuesHelp":
     "Virgülle ayrılmış baskı adları, örneğin Director's Cut, Extended. Her baskı için göstermek üzere Şu durumda göster alanını boş bırakın. Gizleme önceliklidir.",
+  "settings.overlays.genreValuesHelp":
+    "Scryer'ın gösterdiği şekliyle, virgülle ayrılmış tür adları, örneğin Science Fiction, Comedy. Her tür için göstermek üzere Şu durumda göster alanını boş bırakın. Gizleme önceliklidir.",
   "settings.overlays.positionX": "X",
   "settings.overlays.positionY": "Y",
   "settings.overlays.width": "Genişlik",

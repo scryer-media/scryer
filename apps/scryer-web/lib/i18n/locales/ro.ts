@@ -9018,6 +9018,7 @@ const ro: LocaleDictionary = {
   "settings.overlays.badgeKindHdr": "HDR",
   "settings.overlays.badgeKindAudio": "Audio",
   "settings.overlays.badgeKindEdition": "Ediție",
+  "settings.overlays.badgeKindGenre": "Gen",
   "settings.overlays.badgeKindStatus": "Starea serialului",
   "settings.overlays.badgeKindRatings": "Evaluări",
   "settings.overlays.ratingSources": "Surse",
@@ -9096,6 +9097,8 @@ const ro: LocaleDictionary = {
   "settings.overlays.conditionNever": "Niciodată",
   "settings.overlays.editionValuesHelp":
     "Nume de ediții, separate prin virgulă, de exemplu Director's Cut, Extended. Lăsați „Afișează când” gol pentru a afișa la orice ediție. Ascunderea are prioritate.",
+  "settings.overlays.genreValuesHelp":
+    "Nume de genuri așa cum le afișează Scryer, separate prin virgulă, de exemplu Science Fiction, Comedy. Lăsați „Afișează când” gol pentru a afișa la orice gen. Ascunderea are prioritate.",
   "settings.overlays.positionX": "X",
   "settings.overlays.positionY": "Y",
   "settings.overlays.width": "Lățime",

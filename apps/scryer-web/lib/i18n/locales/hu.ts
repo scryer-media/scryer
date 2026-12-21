@@ -8888,6 +8888,7 @@ const hu: LocaleDictionary = {
   "settings.overlays.badgeKindHdr": "HDR",
   "settings.overlays.badgeKindAudio": "Hang",
   "settings.overlays.badgeKindEdition": "Változat",
+  "settings.overlays.badgeKindGenre": "Műfaj",
   "settings.overlays.badgeKindStatus": "Sorozat állapota",
   "settings.overlays.badgeKindRatings": "Értékelések",
   "settings.overlays.ratingSources": "Források",
@@ -8960,6 +8961,8 @@ const hu: LocaleDictionary = {
   "settings.overlays.conditionNever": "Soha",
   "settings.overlays.editionValuesHelp":
     "Változatnevek vesszővel elválasztva, például Director's Cut, Extended. Ha a Megjelenítés, ha mezőt üresen hagyja, minden változatnál megjelenik. Az elrejtés az erősebb.",
+  "settings.overlays.genreValuesHelp":
+    "Műfajnevek úgy, ahogy a Scryer megjeleníti őket, vesszővel elválasztva, például Science Fiction, Comedy. Ha a Megjelenítés, ha mezőt üresen hagyja, minden műfajnál megjelenik. Az elrejtés az erősebb.",
   "settings.overlays.positionX": "X",
   "settings.overlays.positionY": "Y",
   "settings.overlays.width": "Szélesség",

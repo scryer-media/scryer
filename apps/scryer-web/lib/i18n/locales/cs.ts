@@ -14903,6 +14903,7 @@ const cs: LocaleDictionary = {
   "settings.overlays.badgeKindHdr": "HDR",
   "settings.overlays.badgeKindAudio": "Zvuk",
   "settings.overlays.badgeKindEdition": "Edice",
+  "settings.overlays.badgeKindGenre": "Žánr",
   "settings.overlays.badgeKindStatus": "Stav seriálu",
   "settings.overlays.badgeKindRatings": "Hodnocení",
   "settings.overlays.ratingSources": "Zdroje",
@@ -14976,6 +14977,8 @@ const cs: LocaleDictionary = {
   "settings.overlays.conditionNever": "Nikdy",
   "settings.overlays.editionValuesHelp":
     "Názvy edic oddělené čárkami, například Director's Cut, Extended. Ponechte Zobrazit, když prázdné, aby se odznak zobrazil pro každou edici. Skrytí má přednost.",
+  "settings.overlays.genreValuesHelp":
+    "Názvy žánrů tak, jak je Scryer zobrazuje, oddělené čárkami, například Science Fiction, Comedy. Ponechte Zobrazit, když prázdné, aby se odznak zobrazil pro každý žánr. Skrytí má přednost.",
   "settings.overlays.positionX": "X",
   "settings.overlays.positionY": "Y",
   "settings.overlays.width": "Šířka",

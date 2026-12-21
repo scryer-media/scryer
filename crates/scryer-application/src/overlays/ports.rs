@@ -261,6 +261,8 @@ pub struct PosterOverlayInputs {
     pub content_status: Option<String>,
     /// The title's stored external ratings.
     pub ratings: Vec<crate::TitleExternalRating>,
+    /// The title's genres, primary first.
+    pub genres: Vec<super::OverlayGenre>,
     /// `titles.name`, for finding a movie's versions in Plex.
     pub title_name: Option<String>,
     /// The title's TMDB id, which confirms a Plex item is this title.
@@ -291,6 +293,7 @@ impl PosterOverlayInputs {
         OverlayFields::aggregate(files)
             .with_title(self.facet.as_deref(), self.content_status.as_deref())
             .with_ratings(&self.ratings)
+            .with_genres(&self.genres)
             .with_countdown(self.countdown)
     }
 

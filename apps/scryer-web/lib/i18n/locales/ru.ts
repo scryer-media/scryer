@@ -15252,6 +15252,7 @@ const ru: LocaleDictionary = {
   "settings.overlays.badgeKindHdr": "HDR",
   "settings.overlays.badgeKindAudio": "Звук",
   "settings.overlays.badgeKindEdition": "Издание",
+  "settings.overlays.badgeKindGenre": "Жанр",
   "settings.overlays.badgeKindStatus": "Статус сериала",
   "settings.overlays.badgeKindRatings": "Рейтинги",
   "settings.overlays.ratingSources": "Источники",
@@ -15330,6 +15331,8 @@ const ru: LocaleDictionary = {
   "settings.overlays.conditionNever": "Никогда",
   "settings.overlays.editionValuesHelp":
     "Названия изданий через запятую, например Director's Cut, Extended. Оставьте «Показывать, когда» пустым, чтобы показывать для любого издания. Скрытие важнее.",
+  "settings.overlays.genreValuesHelp":
+    "Названия жанров так, как их показывает Scryer, через запятую, например Science Fiction, Comedy. Оставьте «Показывать, когда» пустым, чтобы показывать для любого жанра. Скрытие важнее.",
   "settings.overlays.positionX": "X",
   "settings.overlays.positionY": "Y",
   "settings.overlays.width": "Ширина",

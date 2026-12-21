@@ -43,6 +43,7 @@ export type OverlayBadgeKind =
   | "source"
   | "audio"
   | "edition"
+  | "genre"
   | "status"
   | "ratings"
   | "custom";
@@ -149,6 +150,7 @@ export const BADGE_PRESETS: Record<
     text: "{{audio_label}} {{audio_channels}}",
   },
   edition: { showWhen: "edition", hideWhen: "", text: "{{edition_label}}" },
+  genre: { showWhen: "genre", hideWhen: "", text: "{{genre_label}}" },
   status: {
     showWhen: "series_status",
     hideWhen: "",
@@ -166,6 +168,7 @@ export const BADGE_KINDS: OverlayBadgeKind[] = [
   "source",
   "audio",
   "edition",
+  "genre",
   "status",
   "ratings",
   "custom",
@@ -173,10 +176,10 @@ export const BADGE_KINDS: OverlayBadgeKind[] = [
 
 /**
  * Badge kinds an episode template offers: an episode has its file's facts,
- * but no series status or ratings of its own.
+ * but no series status, genres or ratings of its own.
  */
 export const EPISODE_BADGE_KINDS: OverlayBadgeKind[] = BADGE_KINDS.filter(
-  (kind) => kind !== "status" && kind !== "ratings",
+  (kind) => kind !== "status" && kind !== "genre" && kind !== "ratings",
 );
 
 /** The badge kinds a template of `shape` offers. */
@@ -195,6 +198,7 @@ const KIND_DEFAULT_BOX: Record<
   source: { x: 690, y: 170, width: 270, height: 90, fontSize: 44 },
   audio: { x: 460, y: 1350, width: 500, height: 110, fontSize: 50 },
   edition: { x: 40, y: 180, width: 420, height: 72, fontSize: 32 },
+  genre: { x: 40, y: 1240, width: 420, height: 90, fontSize: 40 },
   status: { x: 40, y: 1350, width: 380, height: 90, fontSize: 40 },
   ratings: { x: 40, y: 300, width: 200, height: 200, fontSize: 54 },
   custom: { x: 350, y: 700, width: 300, height: 100, fontSize: 48 },
@@ -233,6 +237,8 @@ export function badgeKind(
       return "audio";
     case "edition":
       return "edition";
+    case "genre":
+      return "genre";
     case "series_status":
       return "status";
     case "video_codec":
@@ -923,6 +929,7 @@ export const CONDITION_FIELDS = [
   "audio_codec",
   "audio_channels",
   "edition",
+  "genre",
   "series_status",
   "video_codec",
   "source",
@@ -931,13 +938,16 @@ export const CONDITION_FIELDS = [
 export type ConditionField = (typeof CONDITION_FIELDS)[number];
 
 /** The condition fields a template of `shape` can test. An episode has no
- *  series status or deletion countdown of its own. */
+ *  series status, genres or deletion countdown of its own. */
 export function conditionFieldsFor(
   shape: OverlayCanvasShape,
 ): readonly ConditionField[] {
   return shape === "EPISODE"
     ? CONDITION_FIELDS.filter(
-        (field) => field !== "series_status" && field !== "lifecycle_days_left",
+        (field) =>
+          field !== "series_status" &&
+          field !== "genre" &&
+          field !== "lifecycle_days_left",
       )
     : CONDITION_FIELDS;
 }
@@ -1052,6 +1062,29 @@ export function editionToken(edition: string): string {
     if (/^[A-Za-z0-9]$/.test(ch)) {
       if (pendingSeparator && out.length > 0) {
         out += "_";
+      }
+      pendingSeparator = false;
+      out += ch.toLowerCase();
+    } else if (ch === "'" || ch === "’") {
+      continue;
+    } else {
+      pendingSeparator = true;
+    }
+  }
+  return out;
+}
+
+/**
+ * The condition value for a genre name, matching the server's
+ * `genre_token`: `Science Fiction` becomes `science-fiction`.
+ */
+export function genreToken(genre: string): string {
+  let out = "";
+  let pendingSeparator = false;
+  for (const ch of genre.trim()) {
+    if (/^[A-Za-z0-9]$/.test(ch)) {
+      if (pendingSeparator && out.length > 0) {
+        out += "-";
       }
       pendingSeparator = false;
       out += ch.toLowerCase();
