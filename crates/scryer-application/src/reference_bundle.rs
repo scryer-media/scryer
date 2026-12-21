@@ -223,16 +223,29 @@ pub fn parse_reference_bundle(json: &[u8]) -> AppResult<ReferenceBundle> {
     }
     let invalid = |what: &str| AppError::Repository(format!("invalid reference bundle: {what}"));
 
-    let format = serde_json::from_slice::<FormatOnly>(json)
-        .map_err(|error| invalid(&error.to_string()))?
-        .format;
-    if format != REFERENCE_BUNDLE_FORMAT {
-        return Err(AppError::Repository(format!(
+    let unsupported = |format: i64| {
+        AppError::Repository(format!(
             "reference bundle format {format} is not supported (this build reads format {REFERENCE_BUNDLE_FORMAT})"
-        )));
+        ))
+    };
+    // One pass for a good bundle. Only a bundle that fails to decode is read
+    // again for its format, so a newer format is named rather than reported
+    // as a shape error.
+    let bundle: ReferenceBundle = match scryer_codec::json::from_slice(json) {
+        Ok(bundle) => bundle,
+        Err(error) => {
+            let format = scryer_codec::json::from_slice::<FormatOnly>(json)
+                .map_err(|error| invalid(&error.to_string()))?
+                .format;
+            if format != REFERENCE_BUNDLE_FORMAT {
+                return Err(unsupported(format));
+            }
+            return Err(invalid(&error.to_string()));
+        }
+    };
+    if bundle.format != REFERENCE_BUNDLE_FORMAT {
+        return Err(unsupported(bundle.format));
     }
-    let bundle: ReferenceBundle =
-        serde_json::from_slice(json).map_err(|error| invalid(&error.to_string()))?;
 
     if bundle.scene_numbering.len() > MAX_SHOWS
         || bundle.release_groups.len() > MAX_GROUPS
