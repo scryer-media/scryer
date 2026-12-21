@@ -161,8 +161,9 @@ pub struct TranscodeWorkerView {
     /// in its check-in's health problems.
     pub problems: Vec<WorkerProblem>,
     /// Whether the worker may be given jobs: it has checked in, its link
-    /// protocol is one Scryer speaks, and its ffmpeg meets
-    /// [`MIN_FFMPEG_RELEASE`]. A worker that may not stays listed.
+    /// protocol is one Scryer speaks, its first probes have ended, and its
+    /// ffmpeg meets [`MIN_FFMPEG_RELEASE`]. A worker that may not stays
+    /// listed.
     pub takes_jobs: bool,
     /// Whether the link holds a connection from it now.
     pub connected: bool,
@@ -228,8 +229,7 @@ pub struct WorkerLiveStatus {
     pub scratch_free_bytes: Option<u64>,
     pub scratch_below_floor: bool,
     pub scratch_write_test: check_in::ScratchWriteTest,
-    /// Health problem codes; see [`check_in::health`].
-    pub health_problems: Vec<String>,
+    pub health_problems: Vec<check_in::WorkerHealth>,
     /// Jobs the worker parked since its state folder was made.
     pub parked_total: u64,
 }
@@ -693,6 +693,10 @@ fn view(
         .check_in
         .as_ref()
         .is_some_and(|check_in| check_in.ffmpeg.found);
+    let probing = worker
+        .check_in
+        .as_ref()
+        .is_some_and(WorkerCheckIn::is_probing);
     let problems: Vec<WorkerProblem> = worker
         .check_in
         .is_some()
@@ -705,6 +709,7 @@ fn view(
             standing,
             WorkerVersionStanding::Refused | WorkerVersionStanding::TooNew
         )
+        && !probing
         && ffmpeg_found
         && ffmpeg_meets_floor(worker.ffmpeg_release);
     TranscodeWorkerView {

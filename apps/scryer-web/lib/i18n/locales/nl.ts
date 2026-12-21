@@ -16378,6 +16378,8 @@ const nl: LocaleDictionary = {
     "De klok van de worker wijkt meer van die van Scryer af dan de verbinding toestaat.",
   "transcoding.health.sourceGuardUnavailable":
     "De worker kon niet beveiligen hoe ffmpeg bronbestanden leest en neemt daarom geen taken aan.",
+  "transcoding.health.probing":
+    "De worker start op en test zijn werkmap en ffmpeg nog. Hij krijgt taken zodra de tests klaar zijn.",
   "transcoding.health.ffmpegTooOld":
     "De ffmpeg {{release}} van de worker is ouder dan {{minimum}}, de oudste versie die Scryer gebruikt, dus krijgt hij geen taken.",
   "transcoding.health.ffmpegReleaseUnknown":
@@ -16402,6 +16404,7 @@ const nl: LocaleDictionary = {
   "transcoding.workers.lastSeen": "Laatst gezien {{time}}",
   "transcoding.workers.busy": "Bezig met encoderen",
   "transcoding.workers.idle": "Inactief",
+  "transcoding.workers.startingUp": "Wordt gestart",
   "transcoding.workers.takesNoJobs": "Krijgt geen taken",
   "transcoding.workers.rename": "Hernoemen",
   "transcoding.workers.revoke": "Intrekken",

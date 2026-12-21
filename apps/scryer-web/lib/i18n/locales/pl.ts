@@ -16442,6 +16442,8 @@ const pl: LocaleDictionary = {
     "Zegar procesu roboczego różni się od zegara Scryera bardziej, niż pozwala połączenie.",
   "transcoding.health.sourceGuardUnavailable":
     "Proces roboczy nie mógł zabezpieczyć sposobu, w jaki ffmpeg odczytuje pliki źródłowe, więc nie przyjmuje zadań.",
+  "transcoding.health.probing":
+    "Proces roboczy uruchamia się i nadal testuje swój folder roboczy oraz ffmpeg. Dostanie zadania po zakończeniu testów.",
   "transcoding.health.ffmpegTooOld":
     "ffmpeg {{release}} procesu roboczego jest starszy niż {{minimum}}, najstarsze wydanie używane przez Scryera, więc proces roboczy nie dostaje zadań.",
   "transcoding.health.ffmpegReleaseUnknown":
@@ -16466,6 +16468,7 @@ const pl: LocaleDictionary = {
   "transcoding.workers.lastSeen": "Ostatnio widziany {{time}}",
   "transcoding.workers.busy": "Koduje",
   "transcoding.workers.idle": "Bezczynny",
+  "transcoding.workers.startingUp": "Uruchamia się",
   "transcoding.workers.takesNoJobs": "Nie dostaje zadań",
   "transcoding.workers.rename": "Zmień nazwę",
   "transcoding.workers.revoke": "Unieważnij",

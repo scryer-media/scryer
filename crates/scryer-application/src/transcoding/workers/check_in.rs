@@ -29,41 +29,10 @@ pub const MAX_PROBLEMS: usize = 32;
 /// fits.
 pub const MAX_CHECK_IN_JSON_BYTES: usize = 32 * 1024;
 
-/// Stable codes for the health problems a worker reports. These are the
-/// link's own codes (`link::checkin::codes`), passed through unchanged. A code
-/// the web does not know is shown as the code itself.
-pub mod health {
-    /// The worker's scratch folder failed its write test.
-    pub const SCRATCH_NOT_WRITABLE: &str = "WORKER_SCRATCH_NOT_WRITABLE";
-    /// Free scratch space is below the worker's floor.
-    pub const SCRATCH_BELOW_FLOOR: &str = "WORKER_SCRATCH_BELOW_FLOOR";
-    /// The worker found no ffmpeg.
-    pub const FFMPEG_MISSING: &str = "WORKER_FFMPEG_MISSING";
-    /// The worker's ffmpeg offers no encoder Scryer can use.
-    pub const NO_USABLE_ENCODER: &str = "WORKER_NO_USABLE_ENCODER";
-    /// The worker runs hardware-only but no hardware encoder passed its probe.
-    pub const HARDWARE_ONLY_WITHOUT_HARDWARE: &str = "WORKER_HARDWARE_ONLY_WITHOUT_HARDWARE";
-    /// The worker's clock differs from Scryer's by more than the link allows.
-    pub const CLOCK_SKEW: &str = "WORKER_CLOCK_SKEW";
-    /// The worker cannot guard its source files against being written.
-    pub const SOURCE_GUARD_UNAVAILABLE: &str = "WORKER_SOURCE_GUARD_UNAVAILABLE";
-    /// The worker's ffmpeg runs, but its release is older than the floor or
-    /// cannot be read. The worker is given no jobs. The link reports the same
-    /// code; Scryer also judges it from the reported release.
-    pub const FFMPEG_TOO_OLD: &str = "WORKER_FFMPEG_TOO_OLD";
-
-    /// Every health code Scryer knows.
-    pub const ALL: &[&str] = &[
-        SCRATCH_NOT_WRITABLE,
-        SCRATCH_BELOW_FLOOR,
-        FFMPEG_MISSING,
-        NO_USABLE_ENCODER,
-        HARDWARE_ONLY_WITHOUT_HARDWARE,
-        CLOCK_SKEW,
-        SOURCE_GUARD_UNAVAILABLE,
-        FFMPEG_TOO_OLD,
-    ];
-}
+/// A health problem a worker reports. The link's own type: its codes pass
+/// through unchanged, and one this build does not know is kept as it came. A
+/// code the web does not know is shown as the code itself.
+pub use scryer_transcode_link::checkin::ProblemCode as WorkerHealth;
 
 /// How the worker runs.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -216,8 +185,7 @@ pub struct WorkerCheckIn {
     pub hardware_encoders_passed: Vec<String>,
     /// The worker takes only jobs that use a hardware encoder.
     pub hardware_only: bool,
-    /// Health problem codes; see [`health`].
-    pub health_problems: Vec<String>,
+    pub health_problems: Vec<WorkerHealth>,
     /// Jobs the worker parked since its state folder was made. The ones
     /// Scryer holds are kept beside the worker, not here.
     pub parked_total: u64,
@@ -239,6 +207,13 @@ pub struct WorkerCheckIn {
 }
 
 impl WorkerCheckIn {
+    /// Whether the worker is linked but still probing its ffmpeg and
+    /// hardware: what it can run is not known yet, so its empty lists and
+    /// missing ffmpeg say nothing. A check-in with the results follows.
+    pub fn is_probing(&self) -> bool {
+        self.health_problems.contains(&WorkerHealth::Probing)
+    }
+
     /// The check-in with every text and list cut to its bounds.
     pub fn bounded(self) -> Self {
         let text = |value: Option<String>| {
@@ -261,7 +236,7 @@ impl WorkerCheckIn {
                 short_name,
             ),
             proven_quality: clean_list(self.proven_quality, MAX_HARDWARE_ENCODERS, short_name),
-            health_problems: clean_list(self.health_problems, MAX_PROBLEMS, health_code),
+            health_problems: clean_health(self.health_problems),
             pass_fields: scryer_transcode_command::fields::ALL
                 .iter()
                 .filter(|field| self.pass_fields.iter().any(|read| read == *field))
@@ -337,15 +312,21 @@ fn short_name(value: &str) -> Option<String> {
     .then(|| value.to_string())
 }
 
-/// A health code as the link keeps one: 1 to [`MAX_NAME_BYTES`] of
-/// `[A-Z0-9_]`. Anything else is left out.
-fn health_code(value: &str) -> Option<String> {
-    (!value.is_empty()
-        && value.len() <= MAX_NAME_BYTES
-        && value
-            .bytes()
-            .all(|b| b.is_ascii_uppercase() || b.is_ascii_digit() || b == b'_'))
-    .then(|| value.to_string())
+/// The first [`MAX_PROBLEMS`] distinct health problems whose code is one the
+/// link accepts. Anything else is left out.
+fn clean_health(values: Vec<WorkerHealth>) -> Vec<WorkerHealth> {
+    let mut kept: Vec<WorkerHealth> = Vec::new();
+    for value in values {
+        if kept.len() == MAX_PROBLEMS {
+            break;
+        }
+        if let Some(value) = WorkerHealth::parse(value.code())
+            && !kept.contains(&value)
+        {
+            kept.push(value);
+        }
+    }
+    kept
 }
 
 fn clean_list(values: Vec<String>, max: usize, clean: fn(&str) -> Option<String>) -> Vec<String> {

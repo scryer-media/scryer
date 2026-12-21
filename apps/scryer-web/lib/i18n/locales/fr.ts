@@ -16648,6 +16648,8 @@ const fr: LocaleDictionary = {
     "L’horloge du worker diffère de celle de Scryer plus que la connexion ne le permet.",
   "transcoding.health.sourceGuardUnavailable":
     "Le worker n’a pas pu sécuriser la lecture des fichiers source par ffmpeg ; il ne prend donc aucune tâche.",
+  "transcoding.health.probing":
+    "Le worker démarre et teste encore son dossier de travail et ffmpeg. Il recevra des tâches une fois les tests terminés.",
   "transcoding.health.ffmpegTooOld":
     "Le ffmpeg {{release}} du worker est antérieur à {{minimum}}, la plus ancienne version utilisée par Scryer ; il ne reçoit donc aucune tâche.",
   "transcoding.health.ffmpegReleaseUnknown":
@@ -16672,6 +16674,7 @@ const fr: LocaleDictionary = {
   "transcoding.workers.lastSeen": "Vu pour la dernière fois le {{time}}",
   "transcoding.workers.busy": "Encodage en cours",
   "transcoding.workers.idle": "Inactif",
+  "transcoding.workers.startingUp": "Démarrage en cours",
   "transcoding.workers.takesNoJobs": "Ne reçoit aucune tâche",
   "transcoding.workers.rename": "Renommer",
   "transcoding.workers.revoke": "Révoquer",

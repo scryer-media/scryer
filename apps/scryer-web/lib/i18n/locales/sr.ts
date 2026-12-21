@@ -16323,6 +16323,8 @@ const sr: LocaleDictionary = {
     "Сат радника се разликује од Scryer-овог више него што веза дозвољава.",
   "transcoding.health.sourceGuardUnavailable":
     "Радник није могао да обезбеди начин на који ffmpeg чита изворне датотеке, па не прима послове.",
+  "transcoding.health.probing":
+    "Радник се покреће и још тестира радну фасциклу и ffmpeg. Добиће послове кад се тестови заврше.",
   "transcoding.health.ffmpegTooOld":
     "ffmpeg {{release}} радника је старији од {{minimum}}, најстаријег издања које Scryer користи, па не добија послове.",
   "transcoding.health.ffmpegReleaseUnknown":
@@ -16347,6 +16349,7 @@ const sr: LocaleDictionary = {
   "transcoding.workers.lastSeen": "Последњи пут виђен {{time}}",
   "transcoding.workers.busy": "Кодира",
   "transcoding.workers.idle": "Неактиван",
+  "transcoding.workers.startingUp": "Покреће се",
   "transcoding.workers.takesNoJobs": "Не добија послове",
   "transcoding.workers.rename": "Преименуј",
   "transcoding.workers.revoke": "Опозови",

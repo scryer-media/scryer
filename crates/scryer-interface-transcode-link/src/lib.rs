@@ -461,10 +461,6 @@ mod tests {
             scryer_transcode_link::log::MAX_BATCH_RECORDS
         );
         assert_eq!(
-            workers::check_in::health::ALL,
-            scryer_transcode_link::checkin::codes::ALL
-        );
-        assert_eq!(
             workers::parked::MAX_PARKED_ERROR_BYTES,
             scryer_transcode_link::park::MAX_PARK_ERROR
         );

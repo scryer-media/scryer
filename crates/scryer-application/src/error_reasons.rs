@@ -7582,10 +7582,7 @@ mod tests {
                 crate::transcode_profiles::arguments_test::refusal::ALL,
             ),
             // The worker link's own health codes, passed through unchanged.
-            (
-                "WORKER_",
-                crate::transcoding::workers::check_in::health::ALL,
-            ),
+            ("WORKER_", scryer_transcode_link::checkin::codes::ALL),
         ];
         let mut distinct = std::collections::BTreeSet::new();
         for (prefix, codes) in areas {

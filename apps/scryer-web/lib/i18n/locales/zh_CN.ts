@@ -14669,6 +14669,8 @@ const zh_CN: LocaleDictionary = {
     "工作节点的时钟与 Scryer 的时钟相差超出连接允许的范围。",
   "transcoding.health.sourceGuardUnavailable":
     "工作节点无法保护 ffmpeg 读取源文件的方式，因此不接受任务。",
+  "transcoding.health.probing":
+    "工作节点正在启动，仍在测试临时文件夹和 ffmpeg。测试结束后会分配任务。",
   "transcoding.health.ffmpegTooOld":
     "工作节点的 ffmpeg {{release}} 早于 Scryer 使用的最低版本 {{minimum}}，因此不会分配任务。",
   "transcoding.health.ffmpegReleaseUnknown":
@@ -14693,6 +14695,7 @@ const zh_CN: LocaleDictionary = {
   "transcoding.workers.lastSeen": "最后在线：{{time}}",
   "transcoding.workers.busy": "编码中",
   "transcoding.workers.idle": "空闲",
+  "transcoding.workers.startingUp": "正在启动",
   "transcoding.workers.takesNoJobs": "不分配任务",
   "transcoding.workers.rename": "重命名",
   "transcoding.workers.revoke": "吊销",

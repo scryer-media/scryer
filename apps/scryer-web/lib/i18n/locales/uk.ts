@@ -16342,6 +16342,8 @@ const uk: LocaleDictionary = {
     "Годинник обробника відрізняється від годинника Scryer більше, ніж дозволяє з'єднання.",
   "transcoding.health.sourceGuardUnavailable":
     "Обробник не зміг захистити те, як ffmpeg читає вихідні файли, тож не бере завдань.",
+  "transcoding.health.probing":
+    "Обробник запускається і ще перевіряє тимчасову теку та ffmpeg. Він отримає завдання, коли перевірки завершаться.",
   "transcoding.health.ffmpegTooOld":
     "ffmpeg {{release}} обробника старіший за {{minimum}} — найстаріший випуск, який використовує Scryer, тож обробник не отримує завдань.",
   "transcoding.health.ffmpegReleaseUnknown":
@@ -16366,6 +16368,7 @@ const uk: LocaleDictionary = {
   "transcoding.workers.lastSeen": "Востаннє в мережі {{time}}",
   "transcoding.workers.busy": "Кодує",
   "transcoding.workers.idle": "Простоює",
+  "transcoding.workers.startingUp": "Запускається",
   "transcoding.workers.takesNoJobs": "Не отримує завдань",
   "transcoding.workers.rename": "Перейменувати",
   "transcoding.workers.revoke": "Відкликати",

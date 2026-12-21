@@ -16105,6 +16105,8 @@ const cs: LocaleDictionary = {
     "Hodiny workeru se od hodin Scryeru liší víc, než spojení dovoluje.",
   "transcoding.health.sourceGuardUnavailable":
     "Worker nedokázal zabezpečit, jak ffmpeg čte zdrojové soubory, a proto nepřijímá žádné úlohy.",
+  "transcoding.health.probing":
+    "Worker se spouští a ještě testuje svou pracovní složku a ffmpeg. Úlohy dostane, až testy skončí.",
   "transcoding.health.ffmpegTooOld":
     "ffmpeg {{release}} na workeru je starší než {{minimum}}, nejstarší verze, kterou Scryer používá, proto nedostává žádné úlohy.",
   "transcoding.health.ffmpegReleaseUnknown":
@@ -16129,6 +16131,7 @@ const cs: LocaleDictionary = {
   "transcoding.workers.lastSeen": "Naposledy viděn {{time}}",
   "transcoding.workers.busy": "Kóduje",
   "transcoding.workers.idle": "Nečinný",
+  "transcoding.workers.startingUp": "Spouští se",
   "transcoding.workers.takesNoJobs": "Nedostává žádné úlohy",
   "transcoding.workers.rename": "Přejmenovat",
   "transcoding.workers.revoke": "Odvolat",

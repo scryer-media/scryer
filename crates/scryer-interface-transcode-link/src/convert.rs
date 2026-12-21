@@ -186,7 +186,7 @@ pub fn live_status(status: &Status) -> WorkerLiveStatus {
         health_problems: status
             .health
             .iter()
-            .map(|problem| problem.code.code().to_string())
+            .map(|problem| problem.code.clone())
             .collect(),
         parked_total: status.parked_total,
     }

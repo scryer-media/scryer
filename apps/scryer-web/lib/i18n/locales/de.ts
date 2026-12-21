@@ -16525,6 +16525,8 @@ const de: LocaleDictionary = {
     "Die Uhr des Workers weicht stärker von der Uhr von Scryer ab, als die Verbindung erlaubt.",
   "transcoding.health.sourceGuardUnavailable":
     "Der Worker konnte nicht absichern, wie ffmpeg Quelldateien liest, und nimmt daher keine Aufträge an.",
+  "transcoding.health.probing":
+    "Der Worker startet und testet noch seinen Arbeitsordner und ffmpeg. Er erhält Aufträge, sobald die Tests beendet sind.",
   "transcoding.health.ffmpegTooOld":
     "Das ffmpeg {{release}} des Workers ist älter als {{minimum}}, die älteste Version, die Scryer verwendet; er erhält daher keine Aufträge.",
   "transcoding.health.ffmpegReleaseUnknown":
@@ -16549,6 +16551,7 @@ const de: LocaleDictionary = {
   "transcoding.workers.lastSeen": "Zuletzt gesehen: {{time}}",
   "transcoding.workers.busy": "Kodiert",
   "transcoding.workers.idle": "Untätig",
+  "transcoding.workers.startingUp": "Wird gestartet",
   "transcoding.workers.takesNoJobs": "Erhält keine Aufträge",
   "transcoding.workers.rename": "Umbenennen",
   "transcoding.workers.revoke": "Widerrufen",

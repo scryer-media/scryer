@@ -16670,6 +16670,8 @@ const el: LocaleDictionary = {
     "Το ρολόι του εργάτη διαφέρει από του Scryer περισσότερο από όσο επιτρέπει η σύνδεση.",
   "transcoding.health.sourceGuardUnavailable":
     "Ο εργάτης δεν μπόρεσε να ασφαλίσει τον τρόπο που το ffmpeg διαβάζει τα αρχεία πηγής, οπότε δεν αναλαμβάνει εργασίες.",
+  "transcoding.health.probing":
+    "Ο εργάτης ξεκινά και ελέγχει ακόμη τον προσωρινό φάκελο και το ffmpeg. Θα του ανατεθούν εργασίες μόλις τελειώσουν οι έλεγχοι.",
   "transcoding.health.ffmpegTooOld":
     "Το ffmpeg {{release}} του εργάτη είναι παλαιότερο από το {{minimum}}, την παλαιότερη έκδοση που χρησιμοποιεί το Scryer, οπότε δεν του ανατίθενται εργασίες.",
   "transcoding.health.ffmpegReleaseUnknown":
@@ -16694,6 +16696,7 @@ const el: LocaleDictionary = {
   "transcoding.workers.lastSeen": "Τελευταία εμφάνιση: {{time}}",
   "transcoding.workers.busy": "Κωδικοποιεί",
   "transcoding.workers.idle": "Αδρανής",
+  "transcoding.workers.startingUp": "Ξεκινά",
   "transcoding.workers.takesNoJobs": "Χωρίς ανάθεση εργασιών",
   "transcoding.workers.rename": "Μετονομασία",
   "transcoding.workers.revoke": "Ανάκληση",

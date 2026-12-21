@@ -16326,6 +16326,8 @@ const nb: LocaleDictionary = {
     "Klokken til arbeideren avviker fra Scryers mer enn tilkoblingen tillater.",
   "transcoding.health.sourceGuardUnavailable":
     "Arbeideren kunne ikke sikre hvordan ffmpeg leser kildefiler, så den tar ingen jobber.",
+  "transcoding.health.probing":
+    "Arbeideren starter og tester fortsatt den midlertidige mappen og ffmpeg. Den får jobber når testene er ferdige.",
   "transcoding.health.ffmpegTooOld":
     "ffmpeg {{release}} hos arbeideren er eldre enn {{minimum}}, den eldste utgivelsen Scryer bruker, så den får ingen jobber.",
   "transcoding.health.ffmpegReleaseUnknown":
@@ -16350,6 +16352,7 @@ const nb: LocaleDictionary = {
   "transcoding.workers.lastSeen": "Sist sett {{time}}",
   "transcoding.workers.busy": "Koder",
   "transcoding.workers.idle": "Ledig",
+  "transcoding.workers.startingUp": "Starter",
   "transcoding.workers.takesNoJobs": "Får ingen jobber",
   "transcoding.workers.rename": "Gi nytt navn",
   "transcoding.workers.revoke": "Tilbakekall",

@@ -16051,6 +16051,8 @@ const tr: LocaleDictionary = {
     "Çalışanın saati Scryer'ınkinden bağlantının izin verdiğinden fazla farklı.",
   "transcoding.health.sourceGuardUnavailable":
     "Çalışan ffmpeg'in kaynak dosyaları okuma biçimini güvenceye alamadı, bu yüzden iş almıyor.",
+  "transcoding.health.probing":
+    "Çalışan başlatılıyor ve geçici klasörünü ve ffmpeg'i hâlâ test ediyor. Testler bitince iş verilir.",
   "transcoding.health.ffmpegTooOld":
     "Çalışanın ffmpeg'i ({{release}}), Scryer'ın kullandığı en eski sürüm olan {{minimum}} sürümünden eski, bu yüzden ona iş verilmiyor.",
   "transcoding.health.ffmpegReleaseUnknown":
@@ -16075,6 +16077,7 @@ const tr: LocaleDictionary = {
   "transcoding.workers.lastSeen": "Son görülme: {{time}}",
   "transcoding.workers.busy": "Kodluyor",
   "transcoding.workers.idle": "Boşta",
+  "transcoding.workers.startingUp": "Başlatılıyor",
   "transcoding.workers.takesNoJobs": "İş verilmiyor",
   "transcoding.workers.rename": "Yeniden adlandır",
   "transcoding.workers.revoke": "İptal et",

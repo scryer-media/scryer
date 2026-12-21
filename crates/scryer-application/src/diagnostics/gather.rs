@@ -550,7 +550,7 @@ impl AppUseCase {
                     "connected": view.connected,
                     "parked_jobs": view.parked_jobs,
                     "dispatch_refusal_reason": view.dispatch_refusal_reason(),
-                    "problems": view.problems.iter().map(|problem| problem.code).collect::<Vec<_>>(),
+                    "problems": view.problems.iter().map(|problem| problem.code.code()).collect::<Vec<_>>(),
                     "worker_version": worker.worker_version,
                     "protocol_version": worker.protocol_version,
                     "protocol_min_version": worker.protocol_min_version,

@@ -15997,6 +15997,8 @@ const en: LocaleDictionary = {
     "The worker's clock differs from Scryer's by more than the connection allows.",
   "transcoding.health.sourceGuardUnavailable":
     "The worker could not secure how ffmpeg reads source files, so it takes no jobs.",
+  "transcoding.health.probing":
+    "The worker is starting up and still testing its scratch folder and ffmpeg. It is given jobs once the tests end.",
   "transcoding.health.ffmpegTooOld":
     "The worker's ffmpeg {{release}} is older than {{minimum}}, the oldest release Scryer uses, so it is given no jobs.",
   "transcoding.health.ffmpegReleaseUnknown":
@@ -16021,6 +16023,7 @@ const en: LocaleDictionary = {
   "transcoding.workers.lastSeen": "Last seen {{time}}",
   "transcoding.workers.busy": "Encoding",
   "transcoding.workers.idle": "Idle",
+  "transcoding.workers.startingUp": "Starting up",
   "transcoding.workers.takesNoJobs": "Given no jobs",
   "transcoding.workers.rename": "Rename",
   "transcoding.workers.revoke": "Revoke",

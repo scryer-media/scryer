@@ -16472,6 +16472,8 @@ const ru: LocaleDictionary = {
     "Часы обработчика расходятся с часами Scryer сильнее, чем допускает соединение.",
   "transcoding.health.sourceGuardUnavailable":
     "Обработчик не смог защитить чтение исходных файлов через ffmpeg, поэтому не принимает задания.",
+  "transcoding.health.probing":
+    "Обработчик запускается и ещё проверяет рабочую папку и ffmpeg. Он получит задания, когда проверки завершатся.",
   "transcoding.health.ffmpegTooOld":
     "ffmpeg {{release}} обработчика старше {{minimum}} — самой старой версии, которую использует Scryer, поэтому он не получает заданий.",
   "transcoding.health.ffmpegReleaseUnknown":
@@ -16496,6 +16498,7 @@ const ru: LocaleDictionary = {
   "transcoding.workers.lastSeen": "Последний раз на связи {{time}}",
   "transcoding.workers.busy": "Кодирует",
   "transcoding.workers.idle": "Простаивает",
+  "transcoding.workers.startingUp": "Запускается",
   "transcoding.workers.takesNoJobs": "Не получает заданий",
   "transcoding.workers.rename": "Переименовать",
   "transcoding.workers.revoke": "Отозвать",

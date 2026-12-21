@@ -15907,6 +15907,8 @@ const ko: LocaleDictionary = {
     "워커의 시계가 Scryer의 시계와 연결이 허용하는 범위보다 더 차이 납니다.",
   "transcoding.health.sourceGuardUnavailable":
     "워커가 ffmpeg의 소스 파일 읽기를 보호할 수 없어 작업을 받지 않습니다.",
+  "transcoding.health.probing":
+    "워커가 시작 중이며 작업 폴더와 ffmpeg를 아직 테스트하고 있습니다. 테스트가 끝나면 작업을 받습니다.",
   "transcoding.health.ffmpegTooOld":
     "워커의 ffmpeg {{release}}은(는) Scryer가 사용하는 가장 오래된 버전인 {{minimum}}보다 오래되어 작업을 받지 않습니다.",
   "transcoding.health.ffmpegReleaseUnknown":
@@ -15931,6 +15933,7 @@ const ko: LocaleDictionary = {
   "transcoding.workers.lastSeen": "마지막 확인: {{time}}",
   "transcoding.workers.busy": "인코딩 중",
   "transcoding.workers.idle": "대기 중",
+  "transcoding.workers.startingUp": "시작 중",
   "transcoding.workers.takesNoJobs": "작업을 받지 않음",
   "transcoding.workers.rename": "이름 바꾸기",
   "transcoding.workers.revoke": "해지",

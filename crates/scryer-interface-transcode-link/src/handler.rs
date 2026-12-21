@@ -279,8 +279,10 @@ impl LinkHandler {
         if let Some(ids) = check_in.key_files_held.clone() {
             self.registry.key_files_held(id, ids);
         }
-        self.app.transcode_worker_probed(&worker.worker_id);
         let record = convert::check_in(&check_in);
+        if !record.is_probing() {
+            self.app.transcode_worker_probed(&worker.worker_id);
+        }
         let version = check_in.worker_version.to_string();
         let protocol = WorkerProtocolRange {
             current: i64::from(check_in.protocol.current),

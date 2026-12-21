@@ -4,7 +4,7 @@ use chrono::Utc;
 
 use super::*;
 use crate::transcoding::workers::check_in::{
-    MAX_CHECK_IN_JSON_BYTES, MAX_ENCODERS, MAX_TEXT_BYTES, WorkerFfmpeg, health,
+    MAX_CHECK_IN_JSON_BYTES, MAX_ENCODERS, MAX_TEXT_BYTES, WorkerFfmpeg, WorkerHealth,
 };
 use crate::transcoding::workers::{
     ENROLMENT_TOKEN_PREFIX, InMemoryTranscodeWorkerRepository, LatestWorkerRelease,
@@ -288,9 +288,9 @@ async fn a_check_in_is_bounded_before_it_is_stored() {
         },
         hardware_encoders_passed: (0..200).map(|n| format!("{n:0>64}")).collect(),
         health_problems: vec![
-            health::CLOCK_SKEW.to_string(),
-            "lower case; DROP".to_string(),
-            "WORKER_SOMETHING_NEWER".to_string(),
+            WorkerHealth::ClockSkew,
+            WorkerHealth::Other("lower case; DROP".to_string()),
+            WorkerHealth::Other("WORKER_SOMETHING_NEWER".to_string()),
         ],
         ..WorkerCheckIn::default()
     };
@@ -334,20 +334,16 @@ async fn a_check_in_is_bounded_before_it_is_stored() {
     assert!(
         stored
             .health_problems
-            .contains(&"WORKER_SOMETHING_NEWER".to_string()),
+            .contains(&WorkerHealth::Other("WORKER_SOMETHING_NEWER".to_string())),
         "a code a newer worker sends is kept"
     );
-    assert!(
-        stored
-            .health_problems
-            .contains(&health::CLOCK_SKEW.to_string())
-    );
-    assert!(
-        stored
-            .health_problems
-            .iter()
-            .all(|code| code.chars().all(|c| c.is_ascii_uppercase() || c == '_'))
-    );
+    assert!(stored.health_problems.contains(&WorkerHealth::ClockSkew));
+    assert!(stored.health_problems.iter().all(|problem| {
+        problem
+            .code()
+            .chars()
+            .all(|c| c.is_ascii_uppercase() || c == '_')
+    }));
 
     let error = f
         .app
@@ -473,7 +469,7 @@ async fn a_worker_is_given_jobs_only_with_ffmpeg_at_or_above_the_floor() {
     assert_eq!(
         old.problems,
         [WorkerProblem {
-            code: health::FFMPEG_TOO_OLD,
+            code: WorkerHealth::FfmpegTooOld,
             ffmpeg_release: Some(FfmpegRelease::new(8, 0)),
             minimum_ffmpeg_release: MIN_FFMPEG_RELEASE,
         }]
@@ -487,7 +483,7 @@ async fn a_worker_is_given_jobs_only_with_ffmpeg_at_or_above_the_floor() {
         "a build with no release number is blocked"
     );
     assert_eq!(unknown.problems.len(), 1);
-    assert_eq!(unknown.problems[0].code, health::FFMPEG_TOO_OLD);
+    assert_eq!(unknown.problems[0].code, WorkerHealth::FfmpegTooOld);
     assert_eq!(unknown.problems[0].ffmpeg_release, None);
 
     for release in [FfmpegRelease::new(8, 1), FfmpegRelease::new(9, 1)] {
@@ -548,7 +544,7 @@ async fn a_worker_without_ffmpeg_is_blocked_by_its_own_report_only() {
             None,
             None,
             WorkerCheckIn {
-                health_problems: vec![health::FFMPEG_MISSING.to_string()],
+                health_problems: vec![WorkerHealth::FfmpegMissing],
                 ..WorkerCheckIn::default()
             },
         )
@@ -686,7 +682,7 @@ async fn the_list_shows_what_the_link_holds_for_a_connected_worker() {
             status: Some(WorkerLiveStatus {
                 scratch_free_bytes: Some(1024),
                 scratch_below_floor: true,
-                health_problems: vec![health::SCRATCH_BELOW_FLOOR.to_string()],
+                health_problems: vec![WorkerHealth::ScratchBelowFloor],
                 ..WorkerLiveStatus::default()
             }),
             trials: false,
@@ -707,7 +703,7 @@ async fn the_list_shows_what_the_link_holds_for_a_connected_worker() {
     assert!(check_in.scratch_below_floor);
     assert_eq!(
         check_in.health_problems,
-        vec![health::SCRATCH_BELOW_FLOOR.to_string()]
+        vec![WorkerHealth::ScratchBelowFloor]
     );
 
     f.app
@@ -723,6 +719,71 @@ async fn the_list_shows_what_the_link_holds_for_a_connected_worker() {
         .remove(0);
     assert!(!revoked.connected, "a revoked worker is not shown as live");
     assert_eq!(revoked.worker.last_heartbeat_at, Some(stored_at));
+}
+
+#[tokio::test]
+async fn a_worker_still_probing_is_given_no_jobs_until_its_probes_end() {
+    let f = fixture();
+    let id = f
+        .app
+        .register_transcode_worker(&f.admin, "One")
+        .await
+        .expect("registered")
+        .worker
+        .worker
+        .id;
+    f.workers.mark_enrolled(&id).await;
+    // Even a stored ffmpeg that meets the floor says nothing while the
+    // worker's live status says it is probing.
+    let ready = checked_in_at(&f, &id, Some(MIN_FFMPEG_RELEASE)).await;
+    assert!(ready.takes_jobs);
+    let live = |health_problems| LiveTranscodeWorker {
+        last_seen_at: Utc::now(),
+        status: Some(WorkerLiveStatus {
+            health_problems,
+            ..WorkerLiveStatus::default()
+        }),
+        trials: false,
+    };
+    f.connections
+        .live
+        .lock()
+        .unwrap()
+        .insert(id.clone(), live(vec![WorkerHealth::Probing]));
+    let listed = f.app.list_transcode_workers(&f.admin).await;
+    let probing = listed.expect("listed").workers.remove(0);
+    assert!(probing.connected);
+    assert!(!probing.takes_jobs);
+    assert!(probing.problems.is_empty(), "nothing is judged yet");
+
+    f.connections
+        .live
+        .lock()
+        .unwrap()
+        .insert(id.clone(), live(Vec::new()));
+    let listed = f.app.list_transcode_workers(&f.admin).await;
+    assert!(listed.expect("listed").workers.remove(0).takes_jobs);
+}
+
+#[test]
+fn a_health_code_is_stored_and_read_back_as_its_wire_string() {
+    let check_in = WorkerCheckIn {
+        health_problems: vec![
+            WorkerHealth::Probing,
+            WorkerHealth::Other("WORKER_SOMETHING_NEWER".to_string()),
+        ],
+        ..WorkerCheckIn::default()
+    };
+    let json = check_in.to_stored_json().expect("fits");
+    let value: serde_json::Value = serde_json::from_str(&json).expect("json");
+    assert_eq!(
+        value["health_problems"],
+        serde_json::json!(["WORKER_PROBING", "WORKER_SOMETHING_NEWER"])
+    );
+    assert_eq!(
+        serde_json::from_str::<WorkerCheckIn>(&json).expect("read back"),
+        check_in
+    );
 }
 
 #[tokio::test]

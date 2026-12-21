@@ -227,7 +227,11 @@ impl From<domain::WorkerCheckIn> for TranscodeWorkerCheckInPayload {
             encoders_offered: value.ffmpeg.encoders,
             hardware_encoders_passed: value.hardware_encoders_passed,
             hardware_only: value.hardware_only,
-            health_problems: value.health_problems,
+            health_problems: value
+                .health_problems
+                .iter()
+                .map(|problem| problem.code().to_string())
+                .collect(),
             parked_total: Long(i64::try_from(value.parked_total).unwrap_or(i64::MAX)),
         }
     }
@@ -249,7 +253,7 @@ pub struct TranscodeWorkerProblemPayload {
 impl From<domain::WorkerProblem> for TranscodeWorkerProblemPayload {
     fn from(value: domain::WorkerProblem) -> Self {
         Self {
-            code: value.code.to_string(),
+            code: value.code.code().to_string(),
             ffmpeg_release: value.ffmpeg_release.map(|release| release.to_string()),
             minimum_ffmpeg_release: value.minimum_ffmpeg_release.to_string(),
         }

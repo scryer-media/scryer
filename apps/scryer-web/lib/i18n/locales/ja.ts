@@ -16305,6 +16305,8 @@ const ja: LocaleDictionary = {
     "ワーカーの時計と Scryer の時計の差が、接続で許される範囲を超えています。",
   "transcoding.health.sourceGuardUnavailable":
     "ワーカーは ffmpeg によるソースファイルの読み取りを保護できなかったため、ジョブを受け付けません。",
+  "transcoding.health.probing":
+    "ワーカーは起動中で、作業フォルダーと ffmpeg をテストしています。テストが終わるとジョブが割り当てられます。",
   "transcoding.health.ffmpegTooOld":
     "ワーカーの ffmpeg {{release}} は、Scryer が使う最も古いバージョン {{minimum}} より古いため、ジョブは割り当てられません。",
   "transcoding.health.ffmpegReleaseUnknown":
@@ -16329,6 +16331,7 @@ const ja: LocaleDictionary = {
   "transcoding.workers.lastSeen": "最終確認: {{time}}",
   "transcoding.workers.busy": "エンコード中",
   "transcoding.workers.idle": "待機中",
+  "transcoding.workers.startingUp": "起動中",
   "transcoding.workers.takesNoJobs": "ジョブは割り当てられません",
   "transcoding.workers.rename": "名前を変更",
   "transcoding.workers.revoke": "失効",

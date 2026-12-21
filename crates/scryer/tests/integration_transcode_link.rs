@@ -518,7 +518,7 @@ async fn a_worker_enrols_reports_reconnects_and_is_cut_off_when_revoked() {
     let view = listed(&ctx, &admin, &worker).await;
     assert_eq!(
         view.worker.check_in.expect("checked in").health_problems,
-        vec![ProblemCode::ScratchBelowFloor.code().to_string()]
+        vec![ProblemCode::ScratchBelowFloor]
     );
 
     let batch = Batch {

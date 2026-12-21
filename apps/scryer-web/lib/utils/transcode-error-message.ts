@@ -548,6 +548,7 @@ export const TRANSCODE_WORKER_HEALTH_KEYS: Readonly<Record<string, string>> = {
   WORKER_HARDWARE_ONLY_WITHOUT_HARDWARE:
     "transcoding.health.hardwareOnlyWithoutHardwareEncoder",
   WORKER_NO_USABLE_ENCODER: "transcoding.health.noUsableEncoder",
+  WORKER_PROBING: "transcoding.health.probing",
   WORKER_SCRATCH_BELOW_FLOOR: "transcoding.health.scratchBelowFloor",
   WORKER_SCRATCH_NOT_WRITABLE: "transcoding.health.scratchNotWritable",
   WORKER_SOURCE_GUARD_UNAVAILABLE: "transcoding.health.sourceGuardUnavailable",

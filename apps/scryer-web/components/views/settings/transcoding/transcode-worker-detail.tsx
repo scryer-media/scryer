@@ -1,4 +1,4 @@
-import { Ban, TriangleAlert } from "lucide-react";
+import { Ban, Info, TriangleAlert } from "lucide-react";
 import type { ReactNode } from "react";
 import type { Translate } from "@/components/root/types";
 import { STATUS_TONE_CLASS } from "@/components/views/settings/transcoding/transcode-section-card";
@@ -20,6 +20,11 @@ import {
   transcodeWorkerHealthMessage,
   transcodeWorkerProblemMessage,
 } from "@/lib/utils/transcode-error-message";
+import {
+  TRANSCODE_WORKER_PROBING,
+  workerIsProbing,
+  workerReportedProblems,
+} from "@/lib/utils/transcode-worker-state";
 
 const FFMPEG_SOURCE_KEYS: Record<TranscodeWorkerFfmpegSource, string> = {
   BUNDLED: "transcoding.workers.ffmpegSource.BUNDLED",
@@ -96,7 +101,7 @@ export function workerHasProblems(worker: TranscodeWorker): boolean {
   return (
     !worker.acceptsDispatch ||
     worker.problems.length > 0 ||
-    (worker.checkIn?.healthProblems.length ?? 0) > 0
+    workerReportedProblems(worker).length > 0
   );
 }
 
@@ -112,6 +117,8 @@ export function transcodeWorkerStatus(
           text: t("transcoding.workers.disconnected"),
           tone: "muted",
         };
+      if (workerIsProbing(worker))
+        return { text: t("transcoding.workers.startingUp"), tone: "muted" };
       if (!worker.takesJobs || !worker.acceptsDispatch)
         return { text: t("transcoding.workers.takesNoJobs"), tone: "warn" };
       return worker.busy
@@ -154,6 +161,7 @@ export function TranscodeWorkerDetail({
   opticalDrives?: readonly WorkerOpticalDrive[];
 }) {
   const checkIn = worker.checkIn;
+  const probing = workerIsProbing(worker);
   const scratch =
     checkIn?.scratchFreeBytes != null && checkIn.scratchTotalBytes != null
       ? t("transcoding.workers.scratchFreeOfTotal", {
@@ -172,6 +180,19 @@ export function TranscodeWorkerDetail({
     : null;
   return (
     <div className="space-y-4">
+      {worker.connected && probing ? (
+        <p
+          id={selectorId(idPrefix, "starting-up")}
+          data-code={TRANSCODE_WORKER_PROBING}
+          className={cn(
+            "flex items-start gap-2 text-sm",
+            STATUS_TONE_CLASS.muted,
+          )}
+        >
+          <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+          {transcodeWorkerHealthMessage(TRANSCODE_WORKER_PROBING, t)}
+        </p>
+      ) : null}
       {workerHasProblems(worker) ? (
         <ul id={selectorId(idPrefix, "health")} className="space-y-1">
           {!worker.acceptsDispatch ? (
@@ -205,7 +226,7 @@ export function TranscodeWorkerDetail({
               {transcodeWorkerProblemMessage(problem, t)}
             </li>
           ))}
-          {(checkIn?.healthProblems ?? []).map((code) => (
+          {workerReportedProblems(worker).map((code) => (
             <li
               key={code}
               data-code={code}
@@ -252,7 +273,9 @@ export function TranscodeWorkerDetail({
                       t("transcoding.workers.ffmpegNoRelease"),
                     t(FFMPEG_SOURCE_KEYS[worker.ffmpegSource]),
                   ].join(" · ")
-                : t("transcoding.workers.ffmpegNotFound")
+                : probing
+                  ? null
+                  : t("transcoding.workers.ffmpegNotFound")
             }
           />
           <Fact
@@ -268,7 +291,9 @@ export function TranscodeWorkerDetail({
             value={
               checkIn.hardwareEncodersPassed.length > 0
                 ? checkIn.hardwareEncodersPassed.join(", ")
-                : t("label.none")
+                : probing
+                  ? null
+                  : t("label.none")
             }
           />
         </dl>

@@ -16264,6 +16264,8 @@ const fi: LocaleDictionary = {
     "Työntekijän kello poikkeaa Scryerin kellosta enemmän kuin yhteys sallii.",
   "transcoding.health.sourceGuardUnavailable":
     "Työntekijä ei voinut suojata tapaa, jolla ffmpeg lukee lähdetiedostoja, joten se ei ota tehtäviä.",
+  "transcoding.health.probing":
+    "Työntekijä käynnistyy ja testaa vielä työkansiotaan ja ffmpegiä. Se saa tehtäviä, kun testit päättyvät.",
   "transcoding.health.ffmpegTooOld":
     "Työntekijän ffmpeg {{release}} on vanhempi kuin {{minimum}}, vanhin Scryerin käyttämä julkaisu, joten sille ei anneta tehtäviä.",
   "transcoding.health.ffmpegReleaseUnknown":
@@ -16288,6 +16290,7 @@ const fi: LocaleDictionary = {
   "transcoding.workers.lastSeen": "Viimeksi nähty {{time}}",
   "transcoding.workers.busy": "Koodaa",
   "transcoding.workers.idle": "Joutilas",
+  "transcoding.workers.startingUp": "Käynnistyy",
   "transcoding.workers.takesNoJobs": "Ei anneta tehtäviä",
   "transcoding.workers.rename": "Nimeä uudelleen",
   "transcoding.workers.revoke": "Peruuta",

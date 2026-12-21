@@ -16331,6 +16331,8 @@ const hu: LocaleDictionary = {
     "A feldolgozó órája jobban eltér a Scryerétől, mint amennyit a kapcsolat megenged.",
   "transcoding.health.sourceGuardUnavailable":
     "A feldolgozó nem tudta biztonságossá tenni, hogyan olvassa az ffmpeg a forrásfájlokat, ezért nem vállal feladatot.",
+  "transcoding.health.probing":
+    "A feldolgozó indul, és még teszteli a munkamappáját és az ffmpeget. A tesztek végeztével kap feladatot.",
   "transcoding.health.ffmpegTooOld":
     "A feldolgozó ffmpeg {{release}} verziója régebbi, mint a(z) {{minimum}}, a Scryer által használt legrégebbi kiadás, ezért nem kap feladatot.",
   "transcoding.health.ffmpegReleaseUnknown":
@@ -16355,6 +16357,7 @@ const hu: LocaleDictionary = {
   "transcoding.workers.lastSeen": "Utoljára látva: {{time}}",
   "transcoding.workers.busy": "Kódol",
   "transcoding.workers.idle": "Tétlen",
+  "transcoding.workers.startingUp": "Indul",
   "transcoding.workers.takesNoJobs": "Nem kap feladatot",
   "transcoding.workers.rename": "Átnevezés",
   "transcoding.workers.revoke": "Visszavonás",

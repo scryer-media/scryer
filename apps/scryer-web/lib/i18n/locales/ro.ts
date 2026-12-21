@@ -16625,6 +16625,8 @@ const ro: LocaleDictionary = {
     "Ceasul lucrătorului diferă de cel al Scryer mai mult decât permite conexiunea.",
   "transcoding.health.sourceGuardUnavailable":
     "Lucrătorul nu a putut securiza modul în care ffmpeg citește fișierele sursă, așa că nu acceptă sarcini.",
+  "transcoding.health.probing":
+    "Lucrătorul pornește și încă își testează dosarul de lucru și ffmpeg. Va primi sarcini după încheierea testelor.",
   "transcoding.health.ffmpegTooOld":
     "ffmpeg-ul lucrătorului {{release}} este mai vechi decât {{minimum}}, cea mai veche versiune folosită de Scryer, așa că nu primește sarcini.",
   "transcoding.health.ffmpegReleaseUnknown":
@@ -16649,6 +16651,7 @@ const ro: LocaleDictionary = {
   "transcoding.workers.lastSeen": "Văzut ultima dată {{time}}",
   "transcoding.workers.busy": "Codifică",
   "transcoding.workers.idle": "Inactiv",
+  "transcoding.workers.startingUp": "Pornește",
   "transcoding.workers.takesNoJobs": "Nu primește sarcini",
   "transcoding.workers.rename": "Redenumește",
   "transcoding.workers.revoke": "Revocă",

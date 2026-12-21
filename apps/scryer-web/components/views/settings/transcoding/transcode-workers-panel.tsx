@@ -78,6 +78,7 @@ import {
   LIBRARY_PERMISSIONS,
 } from "@/lib/utils/permissions";
 import { transcodeErrorMessage } from "@/lib/utils/transcode-error-message";
+import { workerIsProbing } from "@/lib/utils/transcode-worker-state";
 
 type WorkersResult = { transcodeWorkers?: TranscodeWorkers | null };
 type RegisterResult = {
@@ -612,7 +613,9 @@ export function TranscodeWorkersPanel({ canManage }: { canManage: boolean }) {
                       <TableCell>
                         {worker.ffmpegRelease ? (
                           worker.ffmpegRelease
-                        ) : worker.checkIn && !worker.checkIn.ffmpegFound ? (
+                        ) : worker.checkIn &&
+                          !worker.checkIn.ffmpegFound &&
+                          !workerIsProbing(worker) ? (
                           <span className={STATUS_TONE_CLASS.bad}>
                             {t("transcoding.workers.ffmpegNotFound")}
                           </span>
