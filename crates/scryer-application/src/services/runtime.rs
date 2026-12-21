@@ -1641,13 +1641,22 @@ const MAX_CONCURRENT_IMPORT_FINALIZATIONS: usize = 8;
 /// the source, never wait for it. An import releases its preparation permit
 /// before it waits for archive extraction and takes it again afterwards, and
 /// no holder of the extraction permit waits for any other import permit.
+/// The in-memory identity of a download's source permit. Never stored or
+/// hashed, so it is the parts themselves rather than an encoding of them.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+struct SourcePermitKey {
+    client_id: String,
+    client_type: String,
+    download_client_item_id: String,
+}
+
 #[derive(Clone)]
 pub(crate) struct ImportExecutionCoordinator {
     pub(crate) retry_recovery_cursor:
         Arc<tokio::sync::Mutex<Option<scryer_domain::download_identity::DownloadId>>>,
     source_permits: Arc<
         tokio::sync::Mutex<
-            std::collections::HashMap<String, std::sync::Weak<tokio::sync::Mutex<()>>>,
+            std::collections::HashMap<SourcePermitKey, std::sync::Weak<tokio::sync::Mutex<()>>>,
         >,
     >,
 
@@ -1741,12 +1750,11 @@ impl ImportExecutionCoordinator {
         client_type: &str,
         download_client_item_id: &str,
     ) -> Arc<tokio::sync::Mutex<()>> {
-        let key = serde_json::to_string(&(
-            client_id.trim(),
-            client_type.trim().to_ascii_lowercase(),
-            download_client_item_id.trim(),
-        ))
-        .expect("source identity serializes");
+        let key = SourcePermitKey {
+            client_id: client_id.trim().to_string(),
+            client_type: client_type.trim().to_ascii_lowercase(),
+            download_client_item_id: download_client_item_id.trim().to_string(),
+        };
         let mut permits = self.source_permits.lock().await;
         permits.retain(|_, permit| permit.strong_count() > 0);
         match permits.get(&key).and_then(std::sync::Weak::upgrade) {

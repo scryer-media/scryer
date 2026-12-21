@@ -366,6 +366,10 @@ pub fn spawn_post_processing(ctx: PostProcessingContext) {
 /// This is the same logic as [`spawn_post_processing`] but awaitable,
 /// which makes it suitable for integration tests that need deterministic
 /// results.
+#[expect(
+    clippy::disallowed_methods,
+    reason = "handed to the operator's script, whose parser sees the same number spellings every earlier release wrote"
+)]
 pub async fn run_post_processing(ctx: PostProcessingContext) -> crate::AppResult<()> {
     let facet_str = ctx.facet.as_str();
 
@@ -383,6 +387,8 @@ pub async fn run_post_processing(ctx: PostProcessingContext) -> crate::AppResult
 
     // Build the JSON metadata payload once for all scripts.
     let env_payload = build_script_env_payload(&ctx, facet_str);
+    // serde_json on purpose: handed to the operator's script, whose parser
+    // sees the same number spellings every earlier release wrote.
     let env_json = serde_json::to_string(&env_payload).unwrap_or_default();
     let interpreters = ctx.app.script_interpreter_config().await;
 

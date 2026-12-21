@@ -1,5 +1,6 @@
 use std::error::Error as StdError;
 use std::fmt;
+use std::io;
 
 /// Why a JSON decode or encode failed. Closed: match it exhaustively.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -9,8 +10,11 @@ pub enum JsonErrorKind {
     Syntax,
     /// The input ended before the value was complete.
     UnexpectedEnd,
-    /// Valid JSON that does not fit the target type: wrong type, missing or
-    /// duplicate field, unknown variant, number out of range.
+    /// Well-formed JSON that does not fit the target type: wrong type,
+    /// missing or duplicate field, unknown variant, wrong length, number out
+    /// of range. A decode reports this only after checking the whole input is
+    /// well-formed, so it never stands for broken JSON; see the parent
+    /// module's "Telling broken JSON from the wrong shape".
     Data,
     /// The input is larger than [`Limits::max_bytes`](super::Limits::max_bytes).
     /// Checked before parsing.
@@ -18,6 +22,11 @@ pub enum JsonErrorKind {
     /// Arrays and objects nest deeper than
     /// [`Limits::max_depth`](super::Limits::max_depth).
     TooDeep,
+    /// An array or object has more items than
+    /// [`Limits::max_items`](super::Limits::max_items), or the document more
+    /// than [`Limits::max_nodes`](super::Limits::max_nodes). Which one is in
+    /// [`JsonError::count_limit`].
+    TooMany,
     /// The input is not valid UTF-8.
     InvalidUtf8,
     /// Reading or writing the underlying stream failed.
@@ -32,8 +41,47 @@ impl JsonErrorKind {
             Self::Data => "JSON does not match the expected shape",
             Self::TooLarge => "JSON input is larger than the limit",
             Self::TooDeep => "JSON nests deeper than the limit",
+            Self::TooMany => "JSON holds more items than the limit",
             Self::InvalidUtf8 => "JSON input is not valid UTF-8",
             Self::Io => "JSON stream I/O failed",
+        }
+    }
+}
+
+/// Which item bound a [`JsonErrorKind::TooMany`] error went past.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum CountLimit {
+    /// Elements of one array or members of one object:
+    /// [`Limits::max_items`](super::Limits::max_items).
+    PerContainer,
+    /// Elements and members across the whole document:
+    /// [`Limits::max_nodes`](super::Limits::max_nodes).
+    Total,
+}
+
+/// Why [`array_items_at`](super::array_items_at) found no array to read.
+/// The input is well-formed in each case; the error's kind is
+/// [`JsonErrorKind::Data`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum StreamShape {
+    /// The value at the path, or the whole document, is not an array.
+    NotAnArray,
+    /// A value on the path that should hold the next key is not an object.
+    NotAnObject,
+    /// An object on the path does not hold the next key.
+    MissingKey,
+    /// An object on the path holds the next key more than once. Refused,
+    /// as a derived struct refuses a repeated field.
+    RepeatedKey,
+}
+
+impl StreamShape {
+    fn describe(self) -> &'static str {
+        match self {
+            Self::NotAnArray => "the value is not an array",
+            Self::NotAnObject => "a value on the path is not an object",
+            Self::MissingKey => "an object on the path lacks the key",
+            Self::RepeatedKey => "an object on the path repeats the key",
         }
     }
 }
@@ -50,7 +98,17 @@ pub struct JsonError {
     offset: Option<usize>,
     limit: Option<usize>,
     actual: Option<usize>,
-    source: Option<Box<dyn StdError + Send + Sync + 'static>>,
+    count_limit: Option<CountLimit>,
+    stream_shape: Option<StreamShape>,
+    source: Option<Source>,
+}
+
+/// The underlying error, kept typed where a caller can use it.
+#[derive(Debug)]
+enum Source {
+    /// The writer's own error, for [`JsonErrorKind::Io`] from an encode.
+    Io(io::Error),
+    Other(Box<dyn StdError + Send + Sync + 'static>),
 }
 
 impl JsonError {
@@ -62,6 +120,8 @@ impl JsonError {
             offset: None,
             limit: None,
             actual: None,
+            count_limit: None,
+            stream_shape: None,
             source: None,
         }
     }
@@ -87,7 +147,8 @@ impl JsonError {
     }
 
     /// The bound that was exceeded, for [`JsonErrorKind::TooLarge`]
-    /// (bytes) and [`JsonErrorKind::TooDeep`] (levels).
+    /// (bytes), [`JsonErrorKind::TooDeep`] (levels) and
+    /// [`JsonErrorKind::TooMany`] (items).
     pub fn limit(&self) -> Option<usize> {
         self.limit
     }
@@ -95,6 +156,32 @@ impl JsonError {
     /// The input size in bytes, for [`JsonErrorKind::TooLarge`].
     pub fn actual(&self) -> Option<usize> {
         self.actual
+    }
+
+    /// Which item bound was exceeded, for [`JsonErrorKind::TooMany`].
+    pub fn count_limit(&self) -> Option<CountLimit> {
+        self.count_limit
+    }
+
+    /// Why no array was found, for a [`JsonErrorKind::Data`] error from
+    /// [`array_items_at`](super::array_items_at) before any element.
+    pub fn stream_shape(&self) -> Option<StreamShape> {
+        self.stream_shape
+    }
+
+    /// The writer's own error, for a [`JsonErrorKind::Io`] failure while
+    /// encoding into a writer.
+    pub fn io_error(&self) -> Option<&io::Error> {
+        match &self.source {
+            Some(Source::Io(error)) => Some(error),
+            Some(Source::Other(_)) | None => None,
+        }
+    }
+
+    /// The writer's error kind, for a [`JsonErrorKind::Io`] failure while
+    /// encoding into a writer.
+    pub fn io_error_kind(&self) -> Option<io::ErrorKind> {
+        self.io_error().map(io::Error::kind)
     }
 
     pub(crate) fn too_large(actual: usize, limit: usize) -> Self {
@@ -114,10 +201,84 @@ impl JsonError {
         }
     }
 
+    pub(crate) fn too_many(
+        limit: usize,
+        which: CountLimit,
+        line: Option<usize>,
+        column: Option<usize>,
+    ) -> Self {
+        Self {
+            limit: Some(limit),
+            line,
+            column,
+            count_limit: Some(which),
+            ..Self::bare(JsonErrorKind::TooMany)
+        }
+    }
+
+    pub(crate) fn io(error: io::Error) -> Self {
+        Self {
+            source: Some(Source::Io(error)),
+            ..Self::bare(JsonErrorKind::Io)
+        }
+    }
+
+    pub(crate) fn with_offset(mut self, offset: Option<usize>) -> Self {
+        self.offset = offset;
+        self
+    }
+
+    /// A shape the streaming reader refuses, at byte `offset` of `text`.
+    pub(crate) fn stream_shape_at(shape: StreamShape, text: &str, offset: usize) -> Self {
+        Self {
+            stream_shape: Some(shape),
+            ..Self::bare(JsonErrorKind::Data)
+        }
+        .located(text, 0, offset)
+    }
+
+    /// Broken input at byte `offset` of `text`.
+    pub(crate) fn syntax_at(text: &str, offset: usize) -> Self {
+        Self::bare(JsonErrorKind::Syntax).located(text, 0, offset)
+    }
+
+    /// The same error with its position moved from a slice starting at byte
+    /// `base` of `text` to `text` itself. Keeps the error as it is when it
+    /// carries no byte offset.
+    pub(crate) fn shifted(self, text: &str, base: usize) -> Self {
+        match self.offset {
+            Some(offset) => self.located(text, base, offset),
+            None => self,
+        }
+    }
+
+    /// Position at byte `base + offset` of `text`: one-based line, and
+    /// one-based byte column within that line.
+    fn located(mut self, text: &str, base: usize, offset: usize) -> Self {
+        let at = base.saturating_add(offset).min(text.len());
+        let before = text.as_bytes().get(..at).unwrap_or_default();
+        let line_start = before
+            .iter()
+            .rposition(|byte| *byte == b'\n')
+            .map_or(0, |newline| newline + 1);
+        let lines = before.iter().filter(|byte| **byte == b'\n').count();
+        self.offset = Some(at);
+        self.line = Some(lines + 1);
+        self.column = Some(at - line_start + 1);
+        self
+    }
+
+    /// The same error reported as `kind`: for a parser error whose category
+    /// the codec corrected by checking the input itself.
+    pub(crate) fn reclassified(mut self, kind: JsonErrorKind) -> Self {
+        self.kind = kind;
+        self
+    }
+
     pub(crate) fn invalid_utf8(error: std::str::Utf8Error) -> Self {
         Self {
             offset: Some(error.valid_up_to()),
-            source: Some(Box::new(error)),
+            source: Some(Source::Other(Box::new(error))),
             ..Self::bare(JsonErrorKind::InvalidUtf8)
         }
     }
@@ -145,7 +306,7 @@ impl JsonError {
             line,
             column,
             offset: line.map(|_| error.offset()),
-            source: Some(Box::new(error)),
+            source: Some(Source::Other(Box::new(error))),
             ..Self::bare(kind)
         }
     }
@@ -167,7 +328,7 @@ impl JsonError {
         Self {
             line,
             column,
-            source: Some(Box::new(error)),
+            source: Some(Source::Other(Box::new(error))),
             ..Self::bare(kind)
         }
     }
@@ -191,9 +352,22 @@ impl fmt::Display for JsonError {
                     write!(f, " (limit {limit} levels)")?;
                 }
             }
+            JsonErrorKind::TooMany => match (self.limit, self.count_limit) {
+                (Some(limit), Some(CountLimit::PerContainer)) => {
+                    write!(f, " (limit {limit} items in one array or object)")?
+                }
+                (Some(limit), Some(CountLimit::Total)) => {
+                    write!(f, " (limit {limit} items in the document)")?
+                }
+                _ => {}
+            },
+            JsonErrorKind::Data => {
+                if let Some(shape) = self.stream_shape {
+                    write!(f, " ({})", shape.describe())?;
+                }
+            }
             JsonErrorKind::Syntax
             | JsonErrorKind::UnexpectedEnd
-            | JsonErrorKind::Data
             | JsonErrorKind::InvalidUtf8
             | JsonErrorKind::Io => {}
         }
@@ -202,8 +376,10 @@ impl fmt::Display for JsonError {
             (_, _, Some(offset)) => write!(f, " at byte {offset}")?,
             _ => {}
         }
-        if let Some(source) = &self.source {
-            write!(f, ": {source}")?;
+        match &self.source {
+            Some(Source::Io(source)) => write!(f, ": {source}")?,
+            Some(Source::Other(source)) => write!(f, ": {source}")?,
+            None => {}
         }
         Ok(())
     }
@@ -211,8 +387,23 @@ impl fmt::Display for JsonError {
 
 impl StdError for JsonError {
     fn source(&self) -> Option<&(dyn StdError + 'static)> {
-        self.source
-            .as_deref()
-            .map(|source| source as &(dyn StdError + 'static))
+        match &self.source {
+            Some(Source::Io(source)) => Some(source),
+            Some(Source::Other(source)) => Some(source.as_ref()),
+            None => None,
+        }
+    }
+}
+
+/// For callers that report an `io::Result`. A writer failure comes back as
+/// the writer's own error, kind and all; every other failure is
+/// `io::ErrorKind::InvalidData` carrying the `JsonError`, the same split
+/// `serde_json` makes.
+impl From<JsonError> for io::Error {
+    fn from(error: JsonError) -> Self {
+        match error.source {
+            Some(Source::Io(source)) => source,
+            Some(Source::Other(_)) | None => io::Error::new(io::ErrorKind::InvalidData, error),
+        }
     }
 }

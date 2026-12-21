@@ -329,7 +329,8 @@ impl AppUseCase {
 
         let mut incoming = parse_config_object(config_json)?;
         let Some(existing_config_json) = existing_config_json else {
-            return serde_json::to_string(&incoming).map_err(|error| {
+            // Stored, then decoded when read; never compared as text.
+            return scryer_codec::json::to_string(&incoming).map_err(|error| {
                 AppError::validation_refused(
                     crate::error_reasons::subtitles::SUBTITLE_PROVIDER_CONFIG_JSON_INVALID,
                     format!("invalid subtitle provider config_json: {error}"),
@@ -360,7 +361,8 @@ impl AppUseCase {
             }
         }
 
-        serde_json::to_string(&incoming).map_err(|error| {
+        // Stored, then decoded when read; never compared as text.
+        scryer_codec::json::to_string(&incoming).map_err(|error| {
             AppError::validation_refused(
                 crate::error_reasons::subtitles::SUBTITLE_PROVIDER_CONFIG_JSON_INVALID,
                 format!("invalid subtitle provider config_json: {error}"),
@@ -458,7 +460,8 @@ impl AppUseCase {
             .and_then(normalize_non_empty)
             .unwrap_or_default();
 
-        serde_json::to_string(&json!({
+        // Stored, then decoded when read; never compared as text.
+        scryer_codec::json::to_string(&json!({
             "username": username,
             "password": password,
             "enable_hash_lookup": true,
@@ -500,7 +503,7 @@ fn parse_config_object(config_json: &str) -> AppResult<Map<String, Value>> {
         return Ok(Map::new());
     }
 
-    match serde_json::from_str::<Value>(trimmed) {
+    match scryer_codec::json::from_str::<Value>(trimmed) {
         Ok(Value::Object(map)) => Ok(map),
         Ok(_) => Err(AppError::validation_refused(
             crate::error_reasons::subtitles::SUBTITLE_PROVIDER_CONFIG_JSON_INVALID,

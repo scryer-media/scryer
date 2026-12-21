@@ -35,6 +35,7 @@ import {
   mediaFileBaseName,
 } from "@/lib/utils/media-info-format";
 import { SubtitleSearchModal } from "@/components/views/subtitle-search-modal";
+import { useSubsystemOffered } from "@/lib/subsystems/use-subsystems";
 import { useAuth } from "@/lib/hooks/use-auth";
 import {
   APP_PERMISSIONS,
@@ -212,7 +213,9 @@ export function MediaFilesOnDiskPanel<TFile extends MediaFileOnDisk>({
   // for a holder of Manage Subtitles (which Manage Titles shadows, and which
   // the catalog-settings app permission overrides), matching the server guard
   // on `searchSubtitles`.
+  const subtitlesOffered = useSubsystemOffered("SUBTITLES");
   const canSearchSubtitles =
+    subtitlesOffered &&
     showSubtitleSearch &&
     Boolean(onRefreshSubtitles) &&
     canManageLibrarySubtitles(user, libraryId);

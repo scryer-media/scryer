@@ -111,7 +111,7 @@ impl AppUseCase {
             return Ok(None);
         };
 
-        let payload = serde_json::from_str(&record.status_json).map_err(|error| {
+        let payload = scryer_codec::json::from_str(&record.status_json).map_err(|error| {
             AppError::Repository(format!(
                 "failed to parse stored plugin catalog status '{}': {error}",
                 record.status_key
@@ -135,7 +135,7 @@ impl AppUseCase {
         payload: StoredPluginCatalogStatusPayload,
         checked_at: chrono::DateTime<Utc>,
     ) -> AppResult<()> {
-        let status_json = serde_json::to_string(&payload).map_err(|error| {
+        let status_json = scryer_codec::json::to_string(&payload).map_err(|error| {
             AppError::Repository(format!(
                 "failed to serialize plugin catalog status payload: {error}"
             ))

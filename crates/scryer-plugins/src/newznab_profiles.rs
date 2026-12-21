@@ -7,8 +7,9 @@ use scryer_plugin_sdk::{
     PluginNewznabAttributeValueKind, PluginNewznabCanonicalAttribute, PluginNewznabProfile,
     PluginProviderProfile,
 };
-use serde_json::{Map, Value};
 use url::Url;
+
+use scryer_codec::json::lenient::{Fields, IntegerRule};
 
 const SUPPORTED_PROFILE_SCHEMA_VERSION: u32 = 1;
 const CUSTOM_PROFILE_ID: &str = "custom";
@@ -121,7 +122,7 @@ impl<'a> NewznabProfileCatalog<'a> {
     fn resolve_effective(
         &self,
         selected: Option<usize>,
-        config: &Map<String, Value>,
+        config: &Fields<'_>,
         configured_base_url: Option<String>,
         configured_api_path: Option<String>,
     ) -> Result<PluginNewznabProfile, NewznabProfileError> {
@@ -344,7 +345,7 @@ pub fn resolve_newznab_profile_bytes(
     config_json: Option<&str>,
 ) -> Result<Vec<u8>, NewznabProfileError> {
     let profile = resolve_newznab_profile(descriptor, provider_type, config_json)?;
-    serde_json::to_vec(&PluginProviderProfile::Newznab(profile)).map_err(|error| {
+    scryer_codec::json::to_vec(&PluginProviderProfile::Newznab(profile)).map_err(|error| {
         NewznabProfileError::InvalidDescriptor(format!(
             "failed to serialize resolved Newznab profile: {error}"
         ))
@@ -696,59 +697,54 @@ fn reject_credential_marker(value: &str, label: &str, profile_id: &str) -> Resul
     Ok(())
 }
 
-fn parse_config_json(raw: Option<&str>) -> Result<Map<String, Value>, NewznabProfileError> {
+fn parse_config_json(raw: Option<&str>) -> Result<Fields<'_>, NewznabProfileError> {
     let Some(raw) = raw.map(str::trim).filter(|raw| !raw.is_empty()) else {
-        return Ok(Map::new());
+        return Ok(Fields::Object(Default::default()));
     };
-    serde_json::from_str::<Value>(raw)
-        .map_err(|error| {
-            NewznabProfileError::InvalidConfig(format!("invalid Newznab config JSON: {error}"))
-        })?
-        .as_object()
-        .cloned()
-        .ok_or_else(|| {
-            NewznabProfileError::InvalidConfig("Newznab config JSON must be an object".to_string())
-        })
+    match Fields::parse(raw).map_err(|error| {
+        NewznabProfileError::InvalidConfig(format!("invalid Newznab config JSON: {error}"))
+    })? {
+        Fields::NotObject => Err(NewznabProfileError::InvalidConfig(
+            "Newznab config JSON must be an object".to_string(),
+        )),
+        config @ Fields::Object(_) => Ok(config),
+    }
 }
 
-fn config_string(config: &Map<String, Value>, key: &str) -> Option<String> {
+fn config_string(config: &Fields<'_>, key: &str) -> Option<String> {
     config
-        .get(key)
-        .and_then(Value::as_str)
+        .str(key)
         .map(str::trim)
         .filter(|value| !value.is_empty())
         .map(ToOwned::to_owned)
 }
 
 fn config_u64(
-    config: &Map<String, Value>,
+    config: &Fields<'_>,
     key: &str,
     positive: bool,
 ) -> Result<Option<u64>, NewznabProfileError> {
     let Some(value) = config.get(key) else {
         return Ok(None);
     };
-    let parsed = match value {
-        Value::Number(value) => value.as_u64(),
-        Value::String(value) => value.trim().parse::<u64>().ok(),
-        _ => None,
-    }
-    .filter(|value| !positive || *value > 0)
-    .ok_or_else(|| {
-        let requirement = if positive {
-            "a positive integer"
-        } else {
-            "a non-negative integer"
-        };
-        NewznabProfileError::InvalidConfig(format!(
-            "Newznab config field '{key}' must be {requirement}"
-        ))
-    })?;
+    let parsed = value
+        .unsigned(IntegerRule::NUMBER_OR_TEXT)
+        .filter(|value| !positive || *value > 0)
+        .ok_or_else(|| {
+            let requirement = if positive {
+                "a positive integer"
+            } else {
+                "a non-negative integer"
+            };
+            NewznabProfileError::InvalidConfig(format!(
+                "Newznab config field '{key}' must be {requirement}"
+            ))
+        })?;
     Ok(Some(parsed))
 }
 
 fn config_u32(
-    config: &Map<String, Value>,
+    config: &Fields<'_>,
     key: &str,
     positive: bool,
 ) -> Result<Option<u32>, NewznabProfileError> {

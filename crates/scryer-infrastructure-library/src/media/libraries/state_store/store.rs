@@ -398,7 +398,7 @@ fn opt_json_arg_for_datastore(
     match datastore {
         StoreDatastore::Sqlite { .. } => Ok(SqlArg::OptText(value.map(str::to_string))),
         StoreDatastore::Postgres { .. } => value
-            .map(serde_json::from_str)
+            .map(scryer_codec::json::from_str)
             .transpose()
             .map(SqlArg::OptJson)
             .map_err(repo_err),
@@ -2264,6 +2264,46 @@ impl HousekeepingRepository for HousekeepingStore {
             Vec::new(),
         )
         .await?;
+        // A compatibility-API command is kept as long as any of its runs is,
+        // and its run rows go with it.
+        execute_housekeeping_delete_batched(
+            &self.datastore,
+            "delete_orphaned_arr_compat_commands",
+            "arr_compat_commands",
+            "id",
+            crate::media::arr_compat_store::ORPHANED_COMMAND_PREDICATE,
+            Vec::new(),
+        )
+        .await?;
+        execute_housekeeping_delete_batched(
+            &self.datastore,
+            "delete_orphaned_arr_compat_command_runs",
+            "arr_compat_command_runs",
+            "command_id",
+            crate::media::arr_compat_store::ORPHANED_COMMAND_RUN_PREDICATE,
+            Vec::new(),
+        )
+        .await?;
+        // A compatibility-API history id goes once the grab or import it
+        // names is gone.
+        execute_housekeeping_delete_batched(
+            &self.datastore,
+            "delete_orphaned_arr_compat_submission_history_ids",
+            "arr_compat_ids",
+            "id",
+            crate::media::arr_compat_store::ORPHANED_SUBMISSION_HISTORY_ID_PREDICATE,
+            Vec::new(),
+        )
+        .await?;
+        execute_housekeeping_delete_batched(
+            &self.datastore,
+            "delete_orphaned_arr_compat_import_history_ids",
+            "arr_compat_ids",
+            "id",
+            crate::media::arr_compat_store::ORPHANED_IMPORT_HISTORY_ID_PREDICATE,
+            Vec::new(),
+        )
+        .await?;
         Ok(deleted)
     }
 
@@ -2739,7 +2779,7 @@ fn decode_pending_release_http_release(
     json: Option<String>,
 ) -> AppResult<Option<scryer_plugin_sdk::PluginHttpRelease>> {
     json.map(|json| {
-        serde_json::from_str(&json).map_err(|error| {
+        scryer_codec::json::from_str(&json).map_err(|error| {
             scryer_application::AppError::Repository(format!(
                 "invalid pending release http_release_json: {error}"
             ))
@@ -2753,7 +2793,7 @@ fn encode_pending_release_http_release(
 ) -> AppResult<Option<String>> {
     release
         .map(|release| {
-            serde_json::to_string(release).map_err(|error| {
+            scryer_codec::json::to_string(release).map_err(|error| {
                 scryer_application::AppError::Repository(format!(
                     "failed to encode pending release http_release_json: {error}"
                 ))

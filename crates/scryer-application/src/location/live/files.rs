@@ -54,7 +54,7 @@ impl crate::AppUseCase {
                         let Some(json) = json else {
                             return Ok(BTreeMap::new());
                         };
-                        let plan: RootMoveExecutionPlan = serde_json::from_str(&json)
+                        let plan: RootMoveExecutionPlan = scryer_codec::json::from_str(&json)
                             .map_err(|error| crate::AppError::Repository(error.to_string()))?;
                         Ok(plan
                             .titles

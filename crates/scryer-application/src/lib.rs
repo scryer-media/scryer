@@ -4,6 +4,7 @@
 mod acquisition;
 mod api_keys;
 pub mod application_upgrade;
+pub mod arr_compat;
 pub(crate) use identity::authorization;
 mod catalog;
 pub mod challenge_solver;
@@ -313,7 +314,7 @@ pub use ports::{
     MediaRequestUpdateResult, SeriesMovieExternalIdLookupMatch, SeriesMovieTmdbMatch,
     SubtitleSyncClient, SubtitleSyncJob, TitleArtworkUrlUpdate, TitleDeletePreviewInfo,
     TitleExternalIdLookup, TitleExternalIdLookupMatch, TitleExternalIdPresence,
-    TitleExternalIdPresenceLookup, UserUiSettingsRepository,
+    TitleExternalIdPresenceLookup, UserUiSettingsRepository, parse_legacy_rank_component_value,
 };
 pub(crate) mod normalize;
 pub use acquisition::submission::describe_acquisition_metrics;
@@ -373,10 +374,10 @@ pub use rules::metrics::describe_rule_metrics;
 pub use services::{
     ActiveImportStream, ActiveImportStreamHandle, ActiveImportStreamPhase, ActiveImportStreamSync,
     DownloadClientCategoryAdmissionSnapshot, DownloadClientCategorySnapshotStore,
-    DownloadQueueSync, ImportCancellation, PluginInstallInProgressError,
-    PluginInstallOperationKind, PluginInstallOrchestrator, PluginInstallProgressSnapshot,
-    PluginInstallState, RuntimeFeature, RuntimePerformanceClass, RuntimePerformanceSnapshot,
-    describe_download_queue_metrics,
+    DownloadQueueSnapshotCache, DownloadQueueSync, ImportCancellation,
+    PluginInstallInProgressError, PluginInstallOperationKind, PluginInstallOrchestrator,
+    PluginInstallProgressSnapshot, PluginInstallState, RuntimeFeature, RuntimePerformanceClass,
+    RuntimePerformanceSnapshot, describe_download_queue_metrics,
 };
 pub use transcoding::workers::metrics::describe_transcode_link_metrics;
 pub use types::canonicalize_jellyfin_user_id;
@@ -659,7 +660,7 @@ pub use settings::settings::{
     MovieAvailabilityOverrides, MovieAvailabilitySettings, PluginAutoUpdateSettings,
     PublicUrlChangePreview, PublicUrlSettings, QualityProfileSelection, QualityProfileSettings,
     RequestQualityProfileSettings, SaveQualityProfileSettings, SecuritySettings, ServiceSettings,
-    SubtitleSettings, UpdateAutoBackupSettings, UpdateBackupSettings,
+    Subsystem, SubtitleSettings, UpdateAutoBackupSettings, UpdateBackupSettings,
     UpdateFacetScoringPersonaSelection, UpdateGeneralSettings, UpdateMediaSettings,
     UpdatePluginAutoUpdateSettings, UpdateQualityProfileSelection, UpdateScriptInterpreterSettings,
     UpdateSecuritySettings, UpdateServiceSettings, UpdateSubtitleSettings,
@@ -678,12 +679,12 @@ pub(crate) const LIBRARY_SCAN_EPISODIC_FILE_ANALYSIS_CONCURRENCY_PER_WALK: usize
 pub(crate) const GLOBAL_LIBRARY_SCAN_ANALYSIS_CONCURRENCY: usize = 24;
 pub use acquisition::release_search::release_strategy_kind_for_label;
 pub use helpers::{
-    HashDomain, MAX_USER_TAGS_PER_TITLE, MAX_USER_TITLE_TAG_LEN, RESERVED_TITLE_TAG_PREFIX,
-    accepted_inputs_for_client, background_worker_priority, blake3_identity_bytes,
-    blake3_identity_hex, blake3_identity_hex_of_bytes, http_capabilities_for_client,
-    indexer_listing_page_fingerprint, is_password_protection_marker, is_reserved_title_tag,
-    nice_thread, normalize_release_name, normalize_release_password, normalize_user_title_tag,
-    normalize_user_title_tags,
+    HashDomain, IdentityEncodeError, MAX_USER_TAGS_PER_TITLE, MAX_USER_TITLE_TAG_LEN,
+    RESERVED_TITLE_TAG_PREFIX, accepted_inputs_for_client, background_worker_priority,
+    blake3_identity_bytes, blake3_identity_hex, blake3_identity_hex_of_bytes,
+    http_capabilities_for_client, indexer_listing_page_fingerprint, is_password_protection_marker,
+    is_reserved_title_tag, nice_thread, normalize_release_name, normalize_release_password,
+    normalize_user_title_tag, normalize_user_title_tags,
 };
 pub(crate) use helpers::{
     INHERIT_QUALITY_PROFILE_VALUE, NATIVE_DOWNLOAD_CLIENT_TYPES, await_cancellable,
@@ -719,27 +720,28 @@ pub use jobs::handle::{AttachedControls, JobRunHandle, JobRunOutcome, JobRunRegi
 pub use jobs::services::{ServiceKey, ServiceState, ServiceStatus, ServiceTracker};
 pub use library::user_delete::{
     DeleteEpisodeFilePreviewResult, DeleteEpisodeFilesPreview, DeletePreview, DeleteTitlesPreview,
-    PolicyDeleteAuthorization,
+    MediaFileDisposal, PolicyDeleteAuthorization,
 };
 pub use library_scan::{
     AnimeEpisodeMapping, AnimeMapping, AnimeMovie, BulkArtworkUrlResult, BulkMetadataResult,
-    DiscoveryCollectionCompletionInput, DiscoveryCollectionCompletionResult,
+    DiscoveryChartSignal, DiscoveryCollectionCompletionInput, DiscoveryCollectionCompletionResult,
     DiscoveryContentCertification, DiscoveryContentRating, DiscoveryContextChangeType,
     DiscoveryContextChangedSubjectInput, DiscoveryContextChangesInput,
     DiscoveryContextChangesResult, DiscoveryContextMediumMixInput,
     DiscoveryContextSnapshotAckResult, DiscoveryContextSnapshotPageResult,
     DiscoveryContextSnapshotStatusResult, DiscoveryContextSnapshotSubmitInput,
     DiscoveryContextSnapshotSubmitResult, DiscoveryDashboardResult, DiscoveryDashboardSection,
-    DiscoveryExternalIdInput, DiscoveryFacet, DiscoveryPublicFeedInput, DiscoveryRatingProvenance,
-    DiscoveryRelatedGroup, DiscoveryRelatedResult, DiscoverySnapshotFacetGroup,
-    DiscoverySnapshotFacetValue, DiscoverySubjectInput, DiscoveryTitle, EpisodeArtworkUrls,
-    EpisodeMetadata, LibraryDirectoryScanResult, LibraryFile, LibraryFileBatch,
-    LibraryFileBatchReceiver, LibraryGraphAxis, LibraryGraphGatewayCluster,
-    LibraryGraphGatewayEdge, LibraryGraphGatewayInput, LibraryGraphGatewayNode,
-    LibraryGraphGatewayResult, LibraryScanSummary, LibraryScanner, MetadataGateway,
-    MetadataSearchItem, MetadataSearchQuery, MovieMetadata, MovieTitleBulkResult, MovieTitleRef,
-    MultiMetadataSearchResult, RichMetadataSearchItem, SeasonMetadata, SeriesArtworkUrls,
-    SeriesMetadata, SeriesTitleBulkResult, SeriesTitleRef, TitleArtworkUrls, TitleExternalRef,
+    DiscoveryExternalIdInput, DiscoveryFacet, DiscoveryProviderSignal, DiscoveryPublicFeedInput,
+    DiscoveryRankComponent, DiscoveryRatingProvenance, DiscoveryRelatedGroup,
+    DiscoveryRelatedResult, DiscoverySnapshotFacetGroup, DiscoverySnapshotFacetValue,
+    DiscoverySourceTag, DiscoverySubjectInput, DiscoveryTitle, EpisodeArtworkUrls, EpisodeMetadata,
+    LibraryDirectoryScanResult, LibraryFile, LibraryFileBatch, LibraryFileBatchReceiver,
+    LibraryGraphAxis, LibraryGraphGatewayCluster, LibraryGraphGatewayEdge,
+    LibraryGraphGatewayInput, LibraryGraphGatewayNode, LibraryGraphGatewayResult,
+    LibraryScanSummary, LibraryScanner, MetadataGateway, MetadataSearchItem, MetadataSearchQuery,
+    MovieMetadata, MovieTitleBulkResult, MovieTitleRef, MultiMetadataSearchResult,
+    RichMetadataSearchItem, SeasonMetadata, SeriesArtworkUrls, SeriesMetadata,
+    SeriesTitleBulkResult, SeriesTitleRef, TitleArtworkUrls, TitleExternalRef,
     TitleRecommendationsInput, TitleResolution,
 };
 pub use library_scan_progress::{
@@ -812,20 +814,20 @@ pub use ports::{
     ExternalImportSetupSecretInstanceKind, ExternalImportSetupSecretOverrideDraft,
     ExternalPluginWasm, FileImporter, HousekeepingMediaFileRootRow, HousekeepingRepository,
     IMPORT_RETRY_TRACKED_STATE_REASON, IdentityTrackedStateTarget, ImageProxyCacheControl,
-    ImageProxyCacheEntryRecord, ImageProxyCacheUsage, ImageProxyKind, ImageProxyRegistration,
-    ImageProxyRepository, ImageProxySourceRecord, ImportArtifactRepository,
-    ImportFileExecutionContext, ImportFilePermissions, ImportFileTransferProgress,
-    ImportFileTransferProgressSender, ImportRepository, ImportRetryClaim, ImportRetryClaimOutcome,
-    ImportRetryFinishOutcome, ImportStatusUpdate, ImportedMediaFileSource,
-    IndexerAccountingContext, IndexerArtifactResolver, IndexerCapsSnapshotRefresher, IndexerClient,
-    IndexerConfigRepository, IndexerDispatchGate, IndexerGrabClient, IndexerGrabSelection,
-    IndexerLoginChallenge, IndexerManagementClient, IndexerPluginProvider,
-    IndexerSearchCandidateWrite, IndexerSearchLearningBatch, IndexerSearchLearningContext,
-    IndexerSearchLearningKey, IndexerSearchLearningRecord, IndexerSearchLearningRepository,
-    IndexerSearchListing, IndexerSearchListingClaim, IndexerSearchListingReader,
-    IndexerSearchListingScope, IndexerSearchListingStrategy, IndexerSearchRunWrite,
-    IndexerStatsTracker, IndexerSystemBackoff, JellyfinServerUser, JobRunRepository,
-    LIBRARY_HOLDS_PAYLOAD_KEY, LibraryProbeRepository, LibraryRepository,
+    ImageProxyCacheEntryRecord, ImageProxyCacheUsage, ImageProxyFallbackClass, ImageProxyKind,
+    ImageProxyOwnerType, ImageProxyRegistration, ImageProxyRepository, ImageProxySourceRecord,
+    ImportArtifactRepository, ImportFileExecutionContext, ImportFilePermissions,
+    ImportFileTransferProgress, ImportFileTransferProgressSender, ImportRepository,
+    ImportRetryClaim, ImportRetryClaimOutcome, ImportRetryFinishOutcome, ImportStatusUpdate,
+    ImportedMediaFileSource, IndexerAccountingContext, IndexerArtifactResolver,
+    IndexerCapsSnapshotRefresher, IndexerClient, IndexerConfigRepository, IndexerDispatchGate,
+    IndexerGrabClient, IndexerGrabSelection, IndexerLoginChallenge, IndexerManagementClient,
+    IndexerPluginProvider, IndexerSearchCandidateWrite, IndexerSearchLearningBatch,
+    IndexerSearchLearningContext, IndexerSearchLearningKey, IndexerSearchLearningRecord,
+    IndexerSearchLearningRepository, IndexerSearchListing, IndexerSearchListingClaim,
+    IndexerSearchListingReader, IndexerSearchListingScope, IndexerSearchListingStrategy,
+    IndexerSearchRunWrite, IndexerStatsTracker, IndexerSystemBackoff, JellyfinServerUser,
+    JobRunRepository, LIBRARY_HOLDS_PAYLOAD_KEY, LibraryProbeRepository, LibraryRepository,
     LibraryScanUnmatchedItemRepository, LifecycleActionJobReceiptClaim,
     LifecycleActionJobReceiptTransition, LifecycleActionRunRepository,
     LifecycleActionStepCandidateKey, LifecycleActionStepClaim, LifecycleActionStepRepository,
@@ -893,7 +895,7 @@ pub use quality_profile::{
     BLOCK_SCORE, BUILTIN_DEFAULT_QUALITY_PROFILE_ID, DEFAULT_MIN_MISSING_EPISODES_FOR_PACK,
     DEFAULT_MIN_MISSING_PERCENT_FOR_SERIES_PACK, DEFAULT_MIN_UPGRADE_SCORE_DELTA,
     QUALITY_PROFILE_CATALOG_KEY, QUALITY_PROFILE_ID_KEY, QUALITY_PROFILE_INHERIT_VALUE,
-    QualityProfile, QualityProfileCriteria, QualityProfileDecision,
+    QualityProfile, QualityProfileCriteria, QualityProfileDecision, QualityProfileDecodeError,
     REQUEST_QUALITY_PROFILE_IDS_KEY, ScoringConfig, ScoringEntry, ScoringEntryKind, ScoringSource,
     builtin_4k_profile, builtin_8k_profile, builtin_1080p_profile, builtin_anime_profile,
     builtin_default_quality_profile, parse_profile_catalog_from_json, parse_published_at,
@@ -923,13 +925,14 @@ pub use settings::keys::{
     DISABLED_FACETS_KEY, DISCOVERY_PERSONALIZED_ENABLED_KEY, DISCOVERY_REGION_KEY,
     DOWNLOAD_CLIENT_DEFAULT_CATEGORY_SETTING_KEY, DOWNLOAD_CLIENT_ROUTING_SETTINGS_KEY,
     EXPERIMENTAL_FEATURES_ENABLED_KEY, FILE_CHMOD_KEY, FOLDER_CHMOD_KEY, FOLDER_TEMPLATE_KEY,
-    FORM_LOGIN_ENABLED_KEY, FULL_HASH_BACKFILL_CURSOR_KEY, HISTORY_KEEP_FOREVER_KEY,
-    HISTORY_RETENTION_DAYS_KEY, IMAGE_CACHE_MAX_BYTES_ENV, IMAGE_CACHE_MAX_SIZE_MB_KEY,
-    IMPORT_MODE_KEY, INDEXER_ROUTING_SETTINGS_KEY, LEGACY_NZBGET_CATEGORY_SETTING_KEY,
-    LEGACY_NZBGET_CLIENT_ROUTING_SETTINGS_KEY, LIFECYCLE_GATE_DESTRUCTIVE_EFFECTS_KEY,
-    LIFECYCLE_GATE_EVALUATION_KEY, LIFECYCLE_GATE_RESULT_DISPLAY_KEY,
-    LIFECYCLE_GATE_REVERSIBLE_EFFECTS_KEY, MCP_ENABLED_ENV, MCP_ENABLED_KEY, METADATA_LANGUAGE_KEY,
-    MFA_REQUIRE_CONFIG_STEP_UP_KEY, MFA_REQUIRE_PASSWORD_LOGIN_KEY, MINIMUM_SEEDERS_FLOOR_DEFAULT,
+    FORM_LOGIN_ENABLED_KEY, FULL_HASH_BACKFILL_CURSOR_KEY, HIDDEN_SUBSYSTEMS_KEY,
+    HISTORY_KEEP_FOREVER_KEY, HISTORY_RETENTION_DAYS_KEY, IMAGE_CACHE_MAX_BYTES_ENV,
+    IMAGE_CACHE_MAX_SIZE_MB_KEY, IMPORT_MODE_KEY, INDEXER_ROUTING_SETTINGS_KEY,
+    LEGACY_NZBGET_CATEGORY_SETTING_KEY, LEGACY_NZBGET_CLIENT_ROUTING_SETTINGS_KEY,
+    LIFECYCLE_GATE_DESTRUCTIVE_EFFECTS_KEY, LIFECYCLE_GATE_EVALUATION_KEY,
+    LIFECYCLE_GATE_RESULT_DISPLAY_KEY, LIFECYCLE_GATE_REVERSIBLE_EFFECTS_KEY, MCP_ENABLED_ENV,
+    MCP_ENABLED_KEY, METADATA_LANGUAGE_KEY, MFA_REQUIRE_CONFIG_STEP_UP_KEY,
+    MFA_REQUIRE_PASSWORD_LOGIN_KEY, MINIMUM_SEEDERS_FLOOR_DEFAULT,
     MINIMUM_SEEDERS_FLOOR_DEFAULT_JSON, MINIMUM_SEEDERS_FLOOR_SETTING_KEY,
     MOVIE_AVAILABILITY_DELAY_DAYS_KEY, MOVIE_DEFAULT_AVAILABILITY_KEY, MOVIE_RELEASE_MARKET_KEY,
     MOVIES_PATH_KEY, MOVIES_ROOT_FOLDERS_KEY, NFO_WRITE_ON_IMPORT_ANIME_KEY,
@@ -1058,7 +1061,9 @@ pub use types::{
     is_external_import_monitor_apply_session_id, library_scan_file_full_path_key,
     library_scan_file_leaf_key, library_scan_folder_full_path_key, library_scan_folder_leaf_key,
 };
-pub use types::{SmgScryerUpdateNotice, SmgVersionCompatibilityNotice};
+pub use types::{
+    SmgScryerUpdateNotice, SmgVersionCompatibilityNotice, SmgVersionCompatibilityStatus,
+};
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct AutoEligibilityReason {
@@ -1697,6 +1702,8 @@ impl AppError {
     }
 }
 
+#[cfg(test)]
+mod json_encoding_tests;
 #[cfg(test)]
 pub(crate) mod lib_tests;
 #[cfg(test)]

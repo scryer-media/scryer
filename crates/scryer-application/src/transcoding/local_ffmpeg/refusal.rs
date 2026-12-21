@@ -9,9 +9,9 @@
 /// Scryer's own worker reads each source over its link, so it takes no
 /// storage mappings.
 pub const NO_STORAGE_MAPPINGS: &str = "TRANSCODE_LOCAL_FFMPEG_NO_STORAGE_MAPPINGS";
-/// Scryer's machine is a small host: it transcodes on remote workers and
-/// SSH hosts only, so the local ffmpeg cannot be turned on and is never
-/// offered.
+/// No longer raised: every host may run the local ffmpeg. Scryer 0.24.0
+/// refused it on a host with little memory or few cores; the code stays
+/// because it was released.
 pub const HOST_TOO_SMALL: &str = "TRANSCODE_LOCAL_FFMPEG_HOST_TOO_SMALL";
 /// No managed ffmpeg is installed.
 pub const NOT_INSTALLED: &str = "TRANSCODE_LOCAL_FFMPEG_NOT_INSTALLED";

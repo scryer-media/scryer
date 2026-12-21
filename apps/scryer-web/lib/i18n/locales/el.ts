@@ -587,6 +587,8 @@ const el: LocaleDictionary = {
     "Τα byte του NZB που επιλύθηκε δεν είναι έγκυρα.",
   "error.reason.ACQUISITION_ROUTED_DOWNLOAD_CLIENT_NOT_FOUND":
     "Δεν βρέθηκε το πρόγραμμα λήψης της δρομολόγησης.",
+  "error.reason.ACQUISITION_INFINIDYSK_API_KEY_REQUIRED":
+    "Το InfiniDysk απαιτεί κλειδί API.",
   "error.reason.ACQUISITION_SABNZBD_CREDENTIALS_REQUIRED":
     "Το SABnzbd απαιτεί κλειδί API ή όνομα χρήστη/κωδικό πρόσβασης.",
   "error.reason.ACQUISITION_SCOPE_NOT_FOUND":
@@ -4754,6 +4756,10 @@ const el: LocaleDictionary = {
     "Ο τίτλος διαγράφηκε, αλλά ορισμένες εγγραφές του κάδου ανακύκλωσης δεν μπόρεσαν να εκκαθαριστούν.",
   "titleDelete.refusal.retry":
     "Ο καθαρισμός του καταλόγου απέτυχε. Κάντε νέα προεπισκόπηση πριν δοκιμάσετε ξανά.",
+  "titleDelete.refusal.recycleBinChanged":
+    "Ο κάδος ανακύκλωσης ενεργοποιήθηκε ή απενεργοποιήθηκε. Κάντε ξανά προεπισκόπηση και επιβεβαιώστε.",
+  "titleDelete.refusal.recycleBinDisabled":
+    "Ο κάδος ανακύκλωσης είναι απενεργοποιημένος, οπότε δεν διαγράφηκε τίποτα. Κάντε ξανά προεπισκόπηση.",
   "settings.downloadClientHttpDownloadDir": "Φάκελος λήψεων",
   "settings.downloadClientHttpDownloadDirHelp":
     "Πού γράφονται τα ολοκληρωμένα αρχεία και τα μερικά τους, όπως τα βλέπει το Scryer. Το Scryer κρατά την ουρά αυτού του προγράμματος λήψης σε φάκελο .scryer-http μέσα σε αυτόν.",
@@ -4768,6 +4774,8 @@ const el: LocaleDictionary = {
   "settings.downloadClientHttpBandwidthLimitHelp":
     "Περιορίζει τη λήψη σε αυτό το μηχάνημα, κοινό για όλες τις λήψεις αυτού του προγράμματος. Κενό ή 0 σημαίνει απεριόριστο.",
   "settings.downloadClientTorboxApiKey": "Διακριτικό API",
+  "settings.downloadClientInfinidyskApiKeyHelp":
+    "Αντιγράψτε τον host, τη θύρα και το κλειδί API από τις Ρυθμίσεις → Πρόγραμμα λήψης στο InfiniDysk. Το Scryer πρέπει να βλέπει τον φάκελο ολοκληρωμένων λήψεων του InfiniDysk και την προσάρτησή του στις ίδιες διαδρομές ή μέσω αντιστοίχισης διαδρομής. Η αφαίρεση μιας εργασίας από το InfiniDysk δεν διαγράφει ποτέ τα αρχεία της από την προσάρτηση.",
   "settings.downloadClientTorboxApiKeyHelp":
     "Το διακριτικό API του λογαριασμού TorBox.",
   "settings.downloadClientTorboxCachedOnly": "Μόνο από την κρυφή μνήμη",
@@ -6688,6 +6696,9 @@ const el: LocaleDictionary = {
   "settings.personalizedDiscoveryLabel": "Εξατομικευμένη ανακάλυψη",
   "settings.personalizedDiscoveryHelp":
     "Στέλνει μια σύνοψη της βιβλιοθήκης σας στην πύλη μεταδεδομένων, ώστε η Ανακάλυψη να προτείνει τίτλους με βάση όσα έχετε. Απενεργοποιήστε το για να περιορίσετε την Ανακάλυψη μόνο σε δημόσιες ροές.",
+  "settings.hiddenSubsystemsLabel": "Λειτουργίες",
+  "settings.hiddenSubsystemsHelp":
+    "Απενεργοποιήστε μια λειτουργία που δεν χρησιμοποιεί κανείς εδώ, για να αφαιρεθεί από τα μενού και την αναζήτηση για όλους. Αλλάζει μόνο ό,τι εμφανίζεται: ό,τι έχει ήδη ρυθμιστεί συνεχίζει να εκτελείται και τίποτα δεν διαγράφεται.",
   "settings.disabledFacetsLabel": "Τύποι πολυμέσων",
   "settings.disabledFacetsHelp":
     "Απενεργοποιήστε έναν τύπο πολυμέσων για όλους. Αφαιρείται από την πλοήγηση, την ανακάλυψη, την αναζήτηση και τους επιλογείς, και σταματούν οι αναζητήσεις, οι σαρώσεις και οι ανανεώσεις του. Οι τίτλοι που ήδη έχετε παραμένουν προσβάσιμοι.",
@@ -9010,6 +9021,7 @@ const el: LocaleDictionary = {
   "settings.overlays.badgeKindHdr": "HDR",
   "settings.overlays.badgeKindAudio": "Ήχος",
   "settings.overlays.badgeKindEdition": "Έκδοση",
+  "settings.overlays.badgeKindGenre": "Είδος",
   "settings.overlays.badgeKindStatus": "Κατάσταση σειράς",
   "settings.overlays.badgeKindRatings": "Βαθμολογίες",
   "settings.overlays.ratingSources": "Πηγές",
@@ -9086,6 +9098,8 @@ const el: LocaleDictionary = {
   "settings.overlays.conditionNever": "Ποτέ",
   "settings.overlays.editionValuesHelp":
     "Ονόματα εκδόσεων, διαχωρισμένα με κόμματα, για παράδειγμα Director's Cut, Extended. Αφήστε κενό το Εμφάνιση όταν για εμφάνιση σε κάθε έκδοση. Η απόκρυψη υπερισχύει.",
+  "settings.overlays.genreValuesHelp":
+    "Ονόματα ειδών όπως τα εμφανίζει το Scryer, διαχωρισμένα με κόμματα, για παράδειγμα Science Fiction, Comedy. Αφήστε κενό το Εμφάνιση όταν για εμφάνιση σε κάθε είδος. Η απόκρυψη υπερισχύει.",
   "settings.overlays.positionX": "X",
   "settings.overlays.positionY": "Y",
   "settings.overlays.width": "Πλάτος",
@@ -9699,6 +9713,9 @@ const el: LocaleDictionary = {
     "Ορισμένα εύρη ή προειδοποιήσεις παραλείφθηκαν επειδή συμπληρώθηκε το όριο της αναφοράς.",
   "mediaFile.subtitleCount": "Υπότιτλοι: {{count}}",
   "mediaFile.delete": "Διαγραφή αρχείου",
+  "mediaFile.deletePermanently": "Οριστική διαγραφή",
+  "mediaFile.deleteRecycleHint":
+    "Η διαγραφή μετακινεί το αρχείο στον κάδο ανακύκλωσης, από όπου μπορεί να επαναφερθεί. Τα αρχεία .nfo και υποτίτλων του παραμένουν στη θέση τους.",
   "mediaFile.markBad": "Σήμανση ως προβληματικό",
   "mediaFile.markBadFile": "Σήμανση ως προβληματικό: {{file}}",
   "mediaFile.numberedVersion": "Έκδοση αρχείου {{number}}",
@@ -15828,8 +15845,6 @@ const el: LocaleDictionary = {
     "Αυτό το ζητούμενο στοιχείο ανήκει σε άλλο τίτλο. Φορτώστε ξανά τη σελίδα και δοκιμάστε ξανά.",
   "error.reason.SETTINGS_CANNOT_REMOVE_QUALITY_PROFILE_ADDED_PROFILE_REFERENCES":
     "Αυτό το προφίλ ποιότητας δεν μπορεί να αφαιρεθεί, επειδή μια βιβλιοθήκη το προσθέτει δίπλα στο κύριο προφίλ ποιότητάς της ή ένας τίτλος διατηρεί αρχεία σε αυτό.",
-  "error.reason.INTERFACE_RELEASE_SEARCH_QUALITY_PROFILE_UNSUPPORTED":
-    "Αυτή η αναζήτηση δεν μπορεί να επιλέξει προφίλ ποιότητας. Χρησιμοποιήστε τη διαδραστική αναζήτηση.",
   "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_AFTER_DOT":
     "Το πρότυπο μετονομασίας βάζει το {quality_profile}, ή την προαιρετική ομάδα που το περιέχει, αμέσως μετά από τελεία. Βάλτε κενό ή παύλα πριν από αυτό.",
   "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_REQUIRED":
@@ -15926,15 +15941,25 @@ const el: LocaleDictionary = {
     "Αυτός ο τίτλος δεν έχει το προφίλ ποιότητας {{name}} ή είναι απενεργοποιημένο για αυτόν τον τίτλο.",
   "qualityProfiles.refusal.moveNotOnTitleNamed":
     "Αυτός ο τίτλος δεν έχει το προφίλ ποιότητας {{name}} ή είναι απενεργοποιημένο για αυτόν τον τίτλο.",
-  "qualityProfiles.search.label": "Προφίλ ποιότητας για αναζήτηση",
-  "qualityProfiles.title.heading": "Προφίλ ποιότητας",
   "qualityProfiles.title.help":
     "Επιλέξτε για ποια πρόσθετα προφίλ ποιότητας διατηρεί αρχεία αυτός ο τίτλος. Το κύριο προφίλ ποιότητας ισχύει πάντα.",
   "qualityProfiles.title.keepFiles": "Διατήρηση αρχείων για {{name}}",
-  "qualityProfiles.title.offConfirm": "Διακοπή διατήρησης αρχείων",
+  "qualityProfiles.newTitle.mainAlwaysOn": "Πάντα ενεργό",
+  "qualityProfiles.newTitle.help":
+    "Ο τίτλος προστίθεται με το κύριο προφίλ ποιότητάς του και κάθε προφίλ που προσθέτει η βιβλιοθήκη του, και διατηρεί ένα αρχείο για το καθένα. Απενεργοποιήστε όσα δεν πρέπει να διατηρεί αρχεία.",
+  "qualityProfiles.newTitle.heading":
+    "Προφίλ ποιότητας για τα οποία ο τίτλος διατηρεί αρχεία",
+  "qualityProfiles.title.fromLibrary": "Από τη βιβλιοθήκη",
+  "qualityProfiles.searchResults.filterLabel": "Αποτελέσματα για",
+  "qualityProfiles.mainBadge": "Κύριο",
+  "qualityProfiles.autoSearch.forProfile": "Αναζήτηση για {{name}}",
+  "qualityProfiles.autoSearch.menuLabel":
+    "Για ποιο προφίλ ποιότητας να γίνει αναζήτηση",
+  "qualityProfiles.title.offConfirm": "Απενεργοποίηση",
   "qualityProfiles.title.offDescription":
-    "Αυτός ο τίτλος σταματά την αναζήτηση για το προφίλ {{name}}. Τα ζητούμενα στοιχεία και οι εκκρεμείς κυκλοφορίες του τίτλου για αυτό ακυρώνονται, και μια λήψη σε εξέλιξη για αυτό περιμένει χειροκίνητη εισαγωγή. Τα αρχεία που διατηρούνται ήδη για αυτό μένουν στον δίσκο· δεν διαγράφεται τίποτα.",
-  "qualityProfiles.title.offTitle": "Διακοπή διατήρησης αρχείων για {{name}};",
+    "Αυτός ο τίτλος σταματά την αναζήτηση για το προφίλ {{name}}. Τα ζητούμενα στοιχεία και οι εκκρεμείς κυκλοφορίες του για αυτό ακυρώνονται, και μια λήψη σε εξέλιξη για αυτό περιμένει χειροκίνητη εισαγωγή. Μπορείτε να το ενεργοποιήσετε ξανά οποιαδήποτε στιγμή.",
+  "qualityProfiles.title.offTitle":
+    "Απενεργοποίηση του {{name}} για αυτόν τον τίτλο;",
   "qualityProfiles.title.ownChoice": "Ορισμός για αυτόν τον τίτλο",
   "qualityProfiles.title.saveFailed":
     "Δεν ήταν δυνατή η αποθήκευση της επιλογής προφίλ ποιότητας.",

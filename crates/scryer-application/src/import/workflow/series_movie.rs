@@ -193,7 +193,7 @@ async fn run_import(
                 app.update_import_status_and_notify(
                     import_id,
                     completed_import_status_for_result(&failed, ImportStatus::Failed),
-                    serde_json::to_string(&failed).ok(),
+                    scryer_codec::json::to_string(&failed).ok(),
                 )
                 .await?;
                 result = Ok(failed);
@@ -259,7 +259,7 @@ async fn run_import(
                 .update_import_status_and_notify(
                     import_id,
                     ImportStatus::Completed,
-                    serde_json::to_string(result).ok(),
+                    scryer_codec::json::to_string(result).ok(),
                 )
                 .await
                 .is_err()
@@ -423,7 +423,7 @@ async fn carry_out_import_rejection(
         source_cleanup_failed: false,
         declared_extent: None,
     };
-    let result_json = serde_json::to_string(&result).ok();
+    let result_json = scryer_codec::json::to_string(&result).ok();
     app.update_import_status_and_notify(import_id, ImportStatus::Skipped, result_json)
         .await?;
     Ok(result)
@@ -1195,7 +1195,7 @@ async fn resolve_completed_import_target(
                 release_refused: false,
                 ..base_completed_import_result(import_id, completed, release_evidence, started_at)
             };
-            let result_json = serde_json::to_string(&result).ok();
+            let result_json = scryer_codec::json::to_string(&result).ok();
             app.update_import_status_and_notify(import_id, ImportStatus::Skipped, result_json)
                 .await?;
 
@@ -1222,7 +1222,7 @@ async fn resolve_completed_import_target(
             release_refused: false,
             ..base_completed_import_result(import_id, completed, release_evidence, started_at)
         };
-        let result_json = serde_json::to_string(&result).ok();
+        let result_json = scryer_codec::json::to_string(&result).ok();
         app.update_import_status_and_notify(import_id, ImportStatus::Skipped, result_json)
             .await?;
         return Ok(CompletedImportTargetResolution::Finished(Box::new(result)));
@@ -1442,7 +1442,7 @@ async fn resolve_completed_import_target(
             release_refused: false,
             ..base_completed_import_result(import_id, completed, release_evidence, started_at)
         };
-        let result_json = serde_json::to_string(&result).ok();
+        let result_json = scryer_codec::json::to_string(&result).ok();
         let status = completed_import_status_for_result(&result, ImportStatus::Skipped);
         app.update_import_status_and_notify(import_id, status, result_json)
             .await?;
@@ -1649,7 +1649,7 @@ async fn hold_import_for_profile_slot_not_on_title(
         ..base_completed_import_result(import_id, completed, release_evidence, started_at)
     };
     let status = completed_import_status_for_result(&result, ImportStatus::Skipped);
-    app.update_import_status_and_notify(import_id, status, serde_json::to_string(&result).ok())
+    app.update_import_status_and_notify(import_id, status, scryer_codec::json::to_string(&result).ok())
         .await?;
     Ok(Some(result))
 }
@@ -1785,7 +1785,7 @@ async fn hold_replacement_for_manual_resolution(
         source_cleanup_failed: false,
         declared_extent,
     };
-    let result_json = serde_json::to_string(&result).ok();
+    let result_json = scryer_codec::json::to_string(&result).ok();
     let status = completed_import_status_for_result(&result, ImportStatus::Skipped);
     app.update_import_status_and_notify(import_id, status, result_json)
         .await?;
@@ -2191,7 +2191,7 @@ async fn import_additional_movie_download(
             source_cleanup_failed: false,
             declared_extent: None,
         };
-        let result_json = serde_json::to_string(&result).ok();
+        let result_json = scryer_codec::json::to_string(&result).ok();
         let status = completed_import_status_for_result(&result, ImportStatus::Skipped);
         app.update_import_status_and_notify(import_id, status, result_json)
             .await?;
@@ -2320,7 +2320,7 @@ async fn import_additional_movie_download(
         source_cleanup_failed: false,
         declared_extent: None,
     };
-    let result_json = serde_json::to_string(&result).ok();
+    let result_json = scryer_codec::json::to_string(&result).ok();
     app.update_import_status_and_notify(import_id, ImportStatus::Completed, result_json)
         .await?;
 
@@ -2698,7 +2698,7 @@ async fn import_movie_download(
                 source_cleanup_failed: false,
                 declared_extent: None,
             };
-            let result_json = serde_json::to_string(&result).ok();
+            let result_json = scryer_codec::json::to_string(&result).ok();
             let status = completed_import_status_for_result(&result, ImportStatus::Skipped);
             app.update_import_status_and_notify(import_id, status, result_json)
                 .await?;
@@ -2823,7 +2823,7 @@ async fn import_movie_download(
             source_cleanup_failed: false,
             declared_extent: None,
         };
-        let result_json = serde_json::to_string(&result).ok();
+        let result_json = scryer_codec::json::to_string(&result).ok();
         let status = completed_import_status_for_result(&result, ImportStatus::Skipped);
         app.update_import_status_and_notify(import_id, status, result_json)
             .await?;
@@ -3120,7 +3120,7 @@ async fn import_movie_download(
                     "movie file upgraded"
                 );
                 mark_wanted_completed_in_slot(app, &title.id, None, &profile_slot, true).await;
-                let result_json = serde_json::to_string(&result).ok();
+                let result_json = scryer_codec::json::to_string(&result).ok();
                 app.update_import_status_and_notify(
                     import_id,
                     ImportStatus::Completed,
@@ -3400,7 +3400,7 @@ async fn import_movie_download(
         source_cleanup_failed: false,
         declared_extent: truncation_extent,
     };
-    let result_json = serde_json::to_string(&result).ok();
+    let result_json = scryer_codec::json::to_string(&result).ok();
     app.update_import_status_and_notify(import_id, ImportStatus::Completed, result_json)
         .await?;
 
@@ -3474,7 +3474,7 @@ async fn import_series_movie_download(
                 release_refused: false,
                 ..base_completed_import_result(import_id, completed, release_evidence, started_at)
             };
-            let result_json = serde_json::to_string(&result).ok();
+            let result_json = scryer_codec::json::to_string(&result).ok();
             let status = completed_import_status_for_result(&result, ImportStatus::Skipped);
             app.update_import_status_and_notify(import_id, status, result_json)
                 .await?;
@@ -3492,7 +3492,7 @@ async fn import_series_movie_download(
                 release_refused: false,
                 ..base_completed_import_result(import_id, completed, release_evidence, started_at)
             };
-            let result_json = serde_json::to_string(&result).ok();
+            let result_json = scryer_codec::json::to_string(&result).ok();
             let status = completed_import_status_for_result(&result, ImportStatus::Skipped);
             app.update_import_status_and_notify(import_id, status, result_json)
                 .await?;
@@ -3845,7 +3845,7 @@ async fn import_series_movie_download(
                 source_cleanup_failed: false,
                 declared_extent: None,
             };
-            let result_json = serde_json::to_string(&result).ok();
+            let result_json = scryer_codec::json::to_string(&result).ok();
             app.update_import_status_and_notify(import_id, ImportStatus::Skipped, result_json)
                 .await?;
             return Ok(result);
@@ -4175,7 +4175,7 @@ async fn import_series_movie_download(
                         source_cleanup_failed: false,
                         declared_extent: None,
                     };
-                    let result_json = serde_json::to_string(&result).ok();
+                    let result_json = scryer_codec::json::to_string(&result).ok();
                     app.update_import_status_and_notify(
                         import_id,
                         ImportStatus::Completed,
@@ -4252,7 +4252,7 @@ async fn import_series_movie_download(
                         source_cleanup_failed: false,
                         declared_extent: None,
                     };
-                    let result_json = serde_json::to_string(&result).ok();
+                    let result_json = scryer_codec::json::to_string(&result).ok();
                     let status = completed_import_status_for_result(&result, ImportStatus::Skipped);
                     app.update_import_status_and_notify(import_id, status, result_json)
                         .await?;
@@ -4498,7 +4498,7 @@ async fn import_series_movie_download(
         source_cleanup_failed: false,
         declared_extent: None,
     };
-    let result_json = serde_json::to_string(&result).ok();
+    let result_json = scryer_codec::json::to_string(&result).ok();
     app.update_import_status_and_notify(import_id, ImportStatus::Completed, result_json)
         .await?;
 

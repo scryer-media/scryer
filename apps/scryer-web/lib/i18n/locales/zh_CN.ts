@@ -30,6 +30,8 @@ const zh_CN: LocaleDictionary = {
   "error.reason.ACQUISITION_RESOLVED_NZB_INVALID": "解析出的 NZB 字节无效。",
   "error.reason.ACQUISITION_ROUTED_DOWNLOAD_CLIENT_NOT_FOUND":
     "找不到路由指定的下载客户端。",
+  "error.reason.ACQUISITION_INFINIDYSK_API_KEY_REQUIRED":
+    "InfiniDysk 需要 API 密钥。",
   "error.reason.ACQUISITION_SABNZBD_CREDENTIALS_REQUIRED":
     "SABnzbd 需要 API 密钥或用户名／密码。",
   "error.reason.ACQUISITION_SCOPE_NOT_FOUND": "找不到此待寻项目。请刷新页面。",
@@ -3635,6 +3637,10 @@ const zh_CN: LocaleDictionary = {
     "下载密码重试正在等待核对。如果客户端已不再有该任务，请移除此下载。",
   "titleDelete.refusal.recycle": "标题已删除，但部分回收站条目无法清除。",
   "titleDelete.refusal.retry": "目录清理失败。请获取新的预览后再重试。",
+  "titleDelete.refusal.recycleBinChanged":
+    "回收站已被开启或关闭。请重新预览并确认。",
+  "titleDelete.refusal.recycleBinDisabled":
+    "回收站已关闭，因此未删除任何内容。请重新预览。",
   "settings.downloadClientHttpDownloadDir": "下载文件夹",
   "settings.downloadClientHttpDownloadDirHelp":
     "完成的文件及其部分文件的写入位置（Scryer 看到的路径）。此下载器的队列保存在其中的 .scryer-http 文件夹里。",
@@ -3648,6 +3654,8 @@ const zh_CN: LocaleDictionary = {
   "settings.downloadClientHttpBandwidthLimitHelp":
     "限制下载到本机的速度，由此客户端的所有下载共享。留空或 0 表示不限制。",
   "settings.downloadClientTorboxApiKey": "API 令牌",
+  "settings.downloadClientInfinidyskApiKeyHelp":
+    "从 InfiniDysk 的“设置 → 下载客户端”复制主机、端口和 API 密钥。Scryer 必须能以相同路径（或通过路径映射）看到 InfiniDysk 的完成文件夹及其挂载。从 InfiniDysk 移除任务绝不会删除挂载中的文件。",
   "settings.downloadClientTorboxApiKeyHelp": "TorBox 账户的 API 令牌。",
   "settings.downloadClientTorboxCachedOnly": "仅限已缓存",
   "settings.downloadClientTorboxCachedOnlyHelp": "拒绝 TorBox 尚未缓存的下载。",
@@ -6013,6 +6021,9 @@ const zh_CN: LocaleDictionary = {
   "settings.personalizedDiscoveryLabel": "个性化发现",
   "settings.personalizedDiscoveryHelp":
     "将你的媒体库摘要发送到元数据网关，让发现页可以根据你拥有的内容推荐条目。关闭后，发现页仅使用公共信息流。",
+  "settings.hiddenSubsystemsLabel": "功能",
+  "settings.hiddenSubsystemsHelp":
+    "关闭这里没人使用的功能，它会从所有人的菜单和搜索中移除。这只改变显示的内容：已设置的一切会继续运行，不会删除任何内容。",
   "settings.disabledFacetsLabel": "媒体类型",
   "settings.disabledFacetsHelp":
     "为所有人关闭某个媒体类型。它会从导览、探索、搜索与选择器中消失，其搜索、扫描与刷新也会停止。已拥有的作品仍可访问。",
@@ -8425,6 +8436,9 @@ const zh_CN: LocaleDictionary = {
   "mediaFile.diagnosticsTruncated": "由于达到报告上限，省略了部分范围或警告。",
   "mediaFile.subtitleCount": "{{count}} 个字幕",
   "mediaFile.delete": "删除文件",
+  "mediaFile.deletePermanently": "永久删除",
+  "mediaFile.deleteRecycleHint":
+    "删除会将文件移到回收站，可从回收站恢复。其 .nfo 和字幕文件保留在原处。",
   "mediaFile.markBad": "标记为不良",
   "mediaFile.markBadFile": "标记为不良：{{file}}",
   "mediaFile.numberedVersion": "文件版本 {{number}}",
@@ -13534,6 +13548,7 @@ const zh_CN: LocaleDictionary = {
   "settings.overlays.badgeKindHdr": "HDR",
   "settings.overlays.badgeKindAudio": "声音",
   "settings.overlays.badgeKindEdition": "版本",
+  "settings.overlays.badgeKindGenre": "类型",
   "settings.overlays.badgeKindStatus": "剧集状态",
   "settings.overlays.badgeKindRatings": "评分",
   "settings.overlays.ratingSources": "来源",
@@ -13605,6 +13620,8 @@ const zh_CN: LocaleDictionary = {
   "settings.overlays.conditionNever": "从不",
   "settings.overlays.editionValuesHelp":
     "以逗号分隔的版本名称，例如 Director's Cut, Extended。将“显示条件”留空即可在所有版本上显示。隐藏优先。",
+  "settings.overlays.genreValuesHelp":
+    "按 Scryer 显示的类型名称，以逗号分隔，例如 Science Fiction, Comedy。将“显示条件”留空即可在所有类型上显示。隐藏优先。",
   "settings.overlays.positionX": "X",
   "settings.overlays.positionY": "Y",
   "settings.overlays.width": "宽度",
@@ -13923,8 +13940,6 @@ const zh_CN: LocaleDictionary = {
     "该待寻项目属于另一个作品。请重新加载页面后重试。",
   "error.reason.SETTINGS_CANNOT_REMOVE_QUALITY_PROFILE_ADDED_PROFILE_REFERENCES":
     "无法移除此质量配置文件，因为某个媒体库在其主质量配置文件之外添加了它，或某个作品为它保留了文件。",
-  "error.reason.INTERFACE_RELEASE_SEARCH_QUALITY_PROFILE_UNSUPPORTED":
-    "此搜索无法选择质量配置文件。请改用手动搜索。",
   "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_AFTER_DOT":
     "重命名模板把 {quality_profile} 或包含它的选用分组紧接在点号之后。请改为在它前面加空格或短横线。",
   "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_REQUIRED":
@@ -14016,15 +14031,22 @@ const zh_CN: LocaleDictionary = {
     "此作品没有质量配置文件 {{name}}，或该质量配置文件已对此作品关闭。",
   "qualityProfiles.refusal.moveNotOnTitleNamed":
     "此作品没有质量配置文件 {{name}}，或该质量配置文件已对此作品关闭。",
-  "qualityProfiles.search.label": "要搜索的质量配置文件",
-  "qualityProfiles.title.heading": "质量配置文件",
   "qualityProfiles.title.help":
     "选择此作品为哪些已添加的质量配置文件保留文件。主质量配置文件始终适用。",
   "qualityProfiles.title.keepFiles": "为 {{name}} 保留文件",
-  "qualityProfiles.title.offConfirm": "停止保留",
+  "qualityProfiles.newTitle.mainAlwaysOn": "始终开启",
+  "qualityProfiles.newTitle.help":
+    "作品会以其主质量配置文件和媒体库添加的每个配置文件一起添加，并为每个配置文件保留一个文件。关闭不需要保留文件的配置文件。",
+  "qualityProfiles.newTitle.heading": "此作品保留文件的质量配置文件",
+  "qualityProfiles.title.fromLibrary": "来自媒体库",
+  "qualityProfiles.searchResults.filterLabel": "显示结果",
+  "qualityProfiles.mainBadge": "主",
+  "qualityProfiles.autoSearch.forProfile": "搜索 {{name}}",
+  "qualityProfiles.autoSearch.menuLabel": "选择要搜索的质量配置文件",
+  "qualityProfiles.title.offConfirm": "关闭",
   "qualityProfiles.title.offDescription":
-    "此作品将停止搜索 {{name}}。此作品针对它的待寻项目和待处理版本会被取消，仍在进行的下载会等待手动导入。已为它保留的文件仍留在磁盘上；不会删除任何内容。",
-  "qualityProfiles.title.offTitle": "停止为 {{name}} 保留文件？",
+    "此作品将停止搜索 {{name}}。此作品针对它的待寻项目和待处理版本会被取消，仍在进行的下载会等待手动导入。你可以随时重新开启。",
+  "qualityProfiles.title.offTitle": "要为此作品关闭 {{name}} 吗？",
   "qualityProfiles.title.ownChoice": "已为此作品设置",
   "qualityProfiles.title.saveFailed": "无法保存质量配置文件选择。",
   "qualityProfiles.title.useLibrary": "使用媒体库设置",

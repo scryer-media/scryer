@@ -573,6 +573,8 @@ const da: LocaleDictionary = {
     "Opslaget gav ugyldige NZB-bytes.",
   "error.reason.ACQUISITION_ROUTED_DOWNLOAD_CLIENT_NOT_FOUND":
     "Den routede downloadklient blev ikke fundet.",
+  "error.reason.ACQUISITION_INFINIDYSK_API_KEY_REQUIRED":
+    "InfiniDysk kræver en API-nøgle.",
   "error.reason.ACQUISITION_SABNZBD_CREDENTIALS_REQUIRED":
     "SABnzbd kræver en API-nøgle eller brugernavn/adgangskode.",
   "error.reason.ACQUISITION_SCOPE_NOT_FOUND":
@@ -4675,6 +4677,10 @@ const da: LocaleDictionary = {
     "Titlen blev slettet, men nogle poster i papirkurven kunne ikke tømmes.",
   "titleDelete.refusal.retry":
     "Oprydningen i kataloget mislykkedes. Hent en ny forhåndsvisning, før du prøver igen.",
+  "titleDelete.refusal.recycleBinChanged":
+    "Papirkurven blev slået til eller fra. Vis forhåndsvisningen igen, og bekræft.",
+  "titleDelete.refusal.recycleBinDisabled":
+    "Papirkurven er slået fra, så intet blev slettet. Vis forhåndsvisningen igen.",
   "settings.downloadClientHttpDownloadDir": "Downloadmappe",
   "settings.downloadClientHttpDownloadDirHelp":
     "Hvor færdige filer og deres delvise filer skrives, set fra Scryer. Scryer holder denne downloaders kø i en .scryer-http-mappe inde i den.",
@@ -4688,6 +4694,8 @@ const da: LocaleDictionary = {
   "settings.downloadClientHttpBandwidthLimitHelp":
     "Begrænser download til denne maskine, delt af alle downloads i denne klient. Tom eller 0 betyder ubegrænset.",
   "settings.downloadClientTorboxApiKey": "API-token",
+  "settings.downloadClientInfinidyskApiKeyHelp":
+    "Kopiér vært, port og API-nøgle fra Indstillinger → Downloadklient i InfiniDysk. Scryer skal se InfiniDysks mappe med fuldførte downloads og dens montering på de samme stier eller via en stitilknytning. Fjernes et job fra InfiniDysk, slettes dets filer aldrig fra monteringen.",
   "settings.downloadClientTorboxApiKeyHelp": "TorBox-kontoens API-token.",
   "settings.downloadClientTorboxCachedOnly": "Kun cachelagrede",
   "settings.downloadClientTorboxCachedOnlyHelp":
@@ -6536,6 +6544,9 @@ const da: LocaleDictionary = {
   "settings.personalizedDiscoveryLabel": "Personlig opdagelse",
   "settings.personalizedDiscoveryHelp":
     "Sender et resumé af dit bibliotek til metadatagatewayen, så Opdagelse kan anbefale titler ud fra det, du har. Slå fra for kun at bruge offentlige feeds i Opdagelse.",
+  "settings.hiddenSubsystemsLabel": "Funktioner",
+  "settings.hiddenSubsystemsHelp":
+    "Slå en funktion fra, som ingen her bruger, for at fjerne den fra menuerne og søgningen for alle. Det ændrer kun, hvad der vises: alt, der allerede er sat op, kører videre, og intet slettes.",
   "settings.disabledFacetsLabel": "Medietyper",
   "settings.disabledFacetsHelp":
     "Slå en medietype fra for alle. Den forsvinder fra navigation, opdagelse, søgning og vælgere, og dens søgninger, scanninger og opdateringer stopper. Titler, du allerede har, kan stadig nås.",
@@ -8825,6 +8836,7 @@ const da: LocaleDictionary = {
   "settings.overlays.badgeKindHdr": "HDR",
   "settings.overlays.badgeKindAudio": "Lyd",
   "settings.overlays.badgeKindEdition": "Udgave",
+  "settings.overlays.badgeKindGenre": "Genre",
   "settings.overlays.badgeKindStatus": "Seriestatus",
   "settings.overlays.badgeKindRatings": "Vurderinger",
   "settings.overlays.ratingSources": "Kilder",
@@ -8900,6 +8912,8 @@ const da: LocaleDictionary = {
   "settings.overlays.conditionNever": "Aldrig",
   "settings.overlays.editionValuesHelp":
     "Udgavenavne adskilt af kommaer, for eksempel Director's Cut, Extended. Lad »Vis når« være tom for at vise for alle udgaver. »Skjul« vinder.",
+  "settings.overlays.genreValuesHelp":
+    "Genrenavne som Scryer viser dem, adskilt af kommaer, for eksempel Science Fiction, Comedy. Lad »Vis når« være tom for at vise for alle genrer. »Skjul« vinder.",
   "settings.overlays.positionX": "X",
   "settings.overlays.positionY": "Y",
   "settings.overlays.width": "Bredde",
@@ -9501,6 +9515,9 @@ const da: LocaleDictionary = {
   "mediaFile.subtitleCount": "{{count}} undertekster",
   "mediaFile.subtitleCount.one": "{{count}} undertekst",
   "mediaFile.delete": "Slet fil",
+  "mediaFile.deletePermanently": "Slet permanent",
+  "mediaFile.deleteRecycleHint":
+    "Slet flytter filen til papirkurven, hvor den kan gendannes. Dens .nfo- og undertekstfiler bliver, hvor de er.",
   "mediaFile.markBad": "Markér som dårlig",
   "mediaFile.markBadFile": "Markér som dårlig: {{file}}",
   "mediaFile.numberedVersion": "Filversion {{number}}",
@@ -15479,8 +15496,6 @@ const da: LocaleDictionary = {
     "Det ønskede element tilhører en anden titel. Genindlæs siden, og prøv igen.",
   "error.reason.SETTINGS_CANNOT_REMOVE_QUALITY_PROFILE_ADDED_PROFILE_REFERENCES":
     "Kan ikke fjerne denne kvalitetsprofil, fordi et bibliotek tilføjer den ved siden af sin hovedkvalitetsprofil, eller en titel har filer under den.",
-  "error.reason.INTERFACE_RELEASE_SEARCH_QUALITY_PROFILE_UNSUPPORTED":
-    "Denne søgning kan ikke vælge en kvalitetsprofil. Brug interaktiv søgning i stedet.",
   "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_AFTER_DOT":
     "Omdøbningsskabelonen placerer {quality_profile}, eller den valgfrie gruppe, der indeholder den, lige efter et punktum. Sæt et mellemrum eller en bindestreg foran i stedet.",
   "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_REQUIRED":
@@ -15576,16 +15591,23 @@ const da: LocaleDictionary = {
     "Denne titel har ikke kvalitetsprofilen {{name}}, eller den er slået fra for denne titel.",
   "qualityProfiles.refusal.moveNotOnTitleNamed":
     "Denne titel har ikke kvalitetsprofilen {{name}}, eller den er slået fra for denne titel.",
-  "qualityProfiles.search.label": "Kvalitetsprofil, der skal søges efter",
-  "qualityProfiles.title.heading": "Kvalitetsprofiler",
   "qualityProfiles.title.help":
     "Vælg, hvilke tilføjede kvalitetsprofiler denne titel har filer til. Hovedkvalitetsprofilen gælder altid.",
   "qualityProfiles.title.keepFiles": "Behold filer til {{name}}",
-  "qualityProfiles.title.offConfirm": "Hold op med at beholde filer",
+  "qualityProfiles.newTitle.mainAlwaysOn": "Altid til",
+  "qualityProfiles.newTitle.help":
+    "Titlen tilføjes med sin hovedkvalitetsprofil og hver profil, som dens bibliotek tilføjer, og gemmer en fil til hver. Slå dem fra, den ikke skal gemme filer til.",
+  "qualityProfiles.newTitle.heading":
+    "Kvalitetsprofiler, som denne titel gemmer filer til",
+  "qualityProfiles.title.fromLibrary": "Fra biblioteket",
+  "qualityProfiles.searchResults.filterLabel": "Resultater for",
+  "qualityProfiles.mainBadge": "Hoved",
+  "qualityProfiles.autoSearch.forProfile": "Søg efter {{name}}",
+  "qualityProfiles.autoSearch.menuLabel": "Søg efter hvilken kvalitetsprofil",
+  "qualityProfiles.title.offConfirm": "Slå fra",
   "qualityProfiles.title.offDescription":
-    "Denne titel holder op med at søge efter {{name}}. Titlens ønskede elementer og ventende udgivelser for den annulleres, og en download, der stadig er i gang for den, venter på manuel import. Filer, der allerede er gemt til den, bliver på disken; intet slettes.",
-  "qualityProfiles.title.offTitle":
-    "Hold op med at beholde filer til {{name}}?",
+    "Denne titel holder op med at søge efter {{name}}. Dens ønskede elementer og ventende udgivelser for den annulleres, og en download, der stadig er i gang for den, venter på manuel import. Du kan slå den til igen når som helst.",
+  "qualityProfiles.title.offTitle": "Slå {{name}} fra for denne titel?",
   "qualityProfiles.title.ownChoice": "Angivet for denne titel",
   "qualityProfiles.title.saveFailed":
     "Kunne ikke gemme valget af kvalitetsprofil.",

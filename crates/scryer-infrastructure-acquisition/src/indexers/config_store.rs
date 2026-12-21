@@ -102,8 +102,11 @@ impl IndexerConfigStore {
             let mut object = config
                 .config_json
                 .as_deref()
-                .and_then(|raw| serde_json::from_str::<JsonValue>(raw).ok())
-                .and_then(|value| value.as_object().cloned())
+                // A generic map on purpose: the migration keeps every key it
+                // does not own. Unreadable or non-object configs start empty.
+                .and_then(|raw| {
+                    scryer_codec::json::from_str::<serde_json::Map<String, JsonValue>>(raw).ok()
+                })
                 .unwrap_or_default();
 
             let connection_key = legacy_indexer_connection_key(&config.provider_type);
@@ -139,7 +142,9 @@ impl IndexerConfigStore {
             }
 
             let stored_config_json = if changed {
-                let normalized = JsonValue::Object(object).to_string();
+                let normalized = scryer_codec::json::to_string(&object).map_err(|error| {
+                    AppError::Repository(format!("encode migrated indexer config: {error}"))
+                })?;
                 maybe_encrypt_optional(encryption_key.as_ref(), Some(&normalized))?
             } else {
                 None
@@ -1533,7 +1538,7 @@ mod tests {
                 .set_last_error_if_unchanged(
                     &initial,
                     Some("caps failed".into()),
-                    Some("INDEXER_CAPS_REFRESH_FAILED".into())
+                    Some(scryer_application::error_reasons::indexer_caps::REFRESH_FAILED.into())
                 )
                 .await
                 .unwrap()
@@ -1541,7 +1546,7 @@ mod tests {
         let caps_failed = store.get_by_id(&initial.id).await.unwrap().unwrap();
         assert_eq!(
             caps_failed.last_error_code.as_deref(),
-            Some("INDEXER_CAPS_REFRESH_FAILED")
+            Some(scryer_application::error_reasons::indexer_caps::REFRESH_FAILED)
         );
         assert!(
             store

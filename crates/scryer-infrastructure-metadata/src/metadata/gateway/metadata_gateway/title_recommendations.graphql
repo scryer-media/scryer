@@ -51,10 +51,6 @@ query TitleRecommendations(
         category
         key
         name
-        rank
-        weight
-        is_adult
-        is_spoiler
       }
       affinity_signals {
         affinity_key
@@ -91,37 +87,10 @@ query TitleRecommendations(
       relation_types
       relation_subtypes
       chart_signals {
-        source
         chart_key
-        scope
-        country_iso2
-        observed_week
-        category
-        rank
-        score
-        score_percent
-        signal_kind
-        ranking_body_key
-        ranking_body_name
-        ranking_body_kind
-        source_url
-        source_title
-        source_published_at
-        source_total_votes
-        anime_season
-        anime_season_year
-        anime_season_week
-        anime_signal_phase
-        anime_signal_category
-        attribution
       }
       provider_signals {
         key
-        name
-        source
-        region
-        kind
-        access_type
       }
       rank_components {
         name

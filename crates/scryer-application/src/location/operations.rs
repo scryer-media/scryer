@@ -504,7 +504,7 @@ impl AppUseCase {
             // `RootScopeTail`): resume needs the recycle allowlist and the
             // retirement contract, and neither can be re-derived once the
             // configuration has changed.
-            let plan_json = serde_json::to_string(&execution)
+            let plan_json = scryer_codec::json::to_string(&execution)
                 .map_err(|error| AppError::Repository(error.to_string()))?;
             self.services
                 .library
@@ -794,7 +794,7 @@ impl AppUseCase {
         let Some(plan_json) = store.get_location_operation_plan_json(operation_id).await? else {
             return Ok(None);
         };
-        let plan: RootMoveExecutionPlan = match serde_json::from_str(&plan_json) {
+        let plan: RootMoveExecutionPlan = match scryer_codec::json::from_str(&plan_json) {
             Ok(plan) => plan,
             Err(error) => {
                 tracing::warn!(
@@ -983,7 +983,7 @@ impl AppUseCase {
         // report it as a failure to read rather than as a move left for the
         // user. The row stays interrupted either way, so a build that can read
         // the plan still resumes it.
-        let plan: RootMoveExecutionPlan = match serde_json::from_str(&plan_json) {
+        let plan: RootMoveExecutionPlan = match scryer_codec::json::from_str(&plan_json) {
             Ok(plan) => plan,
             Err(error) => {
                 tracing::warn!(
@@ -1561,7 +1561,7 @@ impl AppUseCase {
         .owner(actor.actor_user_id())
         .initial_status(crate::JobRunStatus::Running)
         .progress_json(
-            serde_json::to_string(&serde_json::json!({
+            scryer_codec::json::to_string(&serde_json::json!({
                 "status": crate::JobRunStatus::Running.as_str(),
                 "phase": "queued",
                 "operationId": operation_id,
@@ -1670,7 +1670,7 @@ impl AppUseCase {
         }
 
         let counters = &snapshot.counters;
-        run.progress_json = serde_json::to_string(&serde_json::json!({
+        run.progress_json = scryer_codec::json::to_string(&serde_json::json!({
             "status": run.status.as_str(),
             "phase": snapshot.state.as_str(),
             "operationId": snapshot.operation_id,
@@ -1739,7 +1739,7 @@ impl AppUseCase {
         let now = chrono::Utc::now();
         run.status = status;
         if run.operation_type != "pending_import_conflicts" {
-            run.progress_json = serde_json::to_string(&serde_json::json!({
+            run.progress_json = scryer_codec::json::to_string(&serde_json::json!({
                 "status": status.as_str(),
                 "phase": "completed",
                 "titlesTotal": counters.map_or_default(|counters| counters.titles_total),
@@ -1747,7 +1747,8 @@ impl AppUseCase {
             }))
             .ok();
         }
-        run.summary_json = counters.and_then(|counters| serde_json::to_string(counters).ok());
+        run.summary_json =
+            counters.and_then(|counters| scryer_codec::json::to_string(counters).ok());
         run.summary_text = Some(summary_text.clone());
         run.error_text = error_text.clone();
         run.completed_at = Some(now);
@@ -1851,7 +1852,7 @@ impl AppUseCase {
                     )
                 })?;
             let plan: RootMoveExecutionPlan =
-                serde_json::from_str(&plan_json).map_err(|error| {
+                scryer_codec::json::from_str(&plan_json).map_err(|error| {
                     AppError::Repository(format!("cannot read location operation scope: {error}"))
                 })?;
             if plan.titles.is_empty() {
@@ -2123,7 +2124,9 @@ impl RootMoveFactsPayload {
         self.0.push('\n');
     }
 
+    #[expect(clippy::disallowed_methods, reason = "hashed")]
     fn feed_json(&mut self, part: &impl serde::Serialize) {
+        // serde_json on purpose: hashed.
         self.feed(&serde_json::to_string(part).unwrap_or_default());
     }
 
@@ -2631,7 +2634,8 @@ impl AppUseCase {
             free_space,
             case_rule,
             naming: CollisionNaming::from_source_library(source_library_label(&libraries)),
-        });
+        })
+        .map_err(super::preview::unconfirmable_plan)?;
 
         let planning = RootMovePlanning {
             planned,

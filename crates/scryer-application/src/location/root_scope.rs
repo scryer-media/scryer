@@ -120,6 +120,7 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
+use crate::helpers::IdentityEncodeError;
 use crate::location::classify::{ClassificationCounts, TitleLocationClass};
 use crate::location::collisions::{
     CollisionNaming, DestinationItem, PathCaseRule, collision_rename_base,
@@ -1502,7 +1503,12 @@ impl PlannedRootScope {
 // ── Planner ──────────────────────────────────────────────────────────────────
 
 /// Build the root-scoped preview and execution plan for either variant.
-pub fn build_root_scope_plan(request: &RootScopePlanRequest) -> PlannedRootScope {
+///
+/// Fails only when the plan cannot be encoded for its fingerprint; the caller
+/// refuses such a plan through [`super::preview::unconfirmable_plan`].
+pub fn build_root_scope_plan(
+    request: &RootScopePlanRequest,
+) -> Result<PlannedRootScope, IdentityEncodeError> {
     let accounting = build_accounting(&request.titles);
     let title_folders: Vec<PathBuf> = request
         .titles
@@ -1702,8 +1708,8 @@ pub fn build_root_scope_plan(request: &RootScopePlanRequest) -> PlannedRootScope
         warnings.push(blocker.detail.clone());
     }
 
-    PlannedRootScope {
-        plan: builder.build(),
+    Ok(PlannedRootScope {
+        plan: builder.build()?,
         execution,
         accounting,
         retention,
@@ -1712,7 +1718,7 @@ pub fn build_root_scope_plan(request: &RootScopePlanRequest) -> PlannedRootScope
         content,
         retirement,
         warnings,
-    }
+    })
 }
 
 /// The FR-023 ledger: assigned titles in, the same number out, none excluded.
@@ -2390,7 +2396,8 @@ mod change_path_tests {
             ),
             fileless("movie-c"),
             blocked("movie-d", "/media/old/Movie D", "an import is in progress"),
-        ]));
+        ]))
+        .expect("plan encodes");
 
         assert_eq!(planned.accounting.assigned_total, 4);
         assert_eq!(planned.accounting.relocating, 2);
@@ -2413,7 +2420,8 @@ mod change_path_tests {
                 vec![tracked("/media/old/Movie A/a.mkv", 10)],
             ),
             blocked("movie-d", "/media/old/Movie D", "an import is in progress"),
-        ]));
+        ]))
+        .expect("plan encodes");
 
         // FR-023 + FR-086: it cannot move and it cannot be excluded, so nothing
         // starts until the user repairs it.
@@ -2461,7 +2469,7 @@ mod change_path_tests {
             },
         };
 
-        let planned = build_root_scope_plan(&plan_request);
+        let planned = build_root_scope_plan(&plan_request).expect("plan encodes");
 
         assert!(planned.retention.keeps_root_id);
         assert_eq!(planned.retention.root_id, "root-1");
@@ -2479,7 +2487,8 @@ mod change_path_tests {
                 vec![tracked("/media/old/Movie A/a.mkv", 10)],
             ),
             fileless("movie-c"),
-        ]));
+        ]))
+        .expect("plan encodes");
 
         // FR-078: identity is path-independent, so the lowering onto the shared
         // plan currency is "one root, two paths".
@@ -2567,7 +2576,7 @@ mod change_path_tests {
             RootEntry::directory("/media/old/Movie A"),
         ];
 
-        let planned = build_root_scope_plan(&plan_request);
+        let planned = build_root_scope_plan(&plan_request).expect("plan encodes");
 
         // FR-027: listed separately, on its own plan section.
         let section = planned
@@ -2608,12 +2617,12 @@ mod change_path_tests {
             vec![tracked("/media/old/Movie A/a.mkv", 10)],
         )]);
         plan_request.entries = vec![RootEntry::file("/media/old/Movie A/a.mkv", 10)];
-        let before = build_root_scope_plan(&plan_request);
+        let before = build_root_scope_plan(&plan_request).expect("plan encodes");
 
         plan_request
             .entries
             .push(RootEntry::file("/media/old/appeared.iso", 9));
-        let after = build_root_scope_plan(&plan_request);
+        let after = build_root_scope_plan(&plan_request).expect("plan encodes");
 
         assert_ne!(before.plan.fingerprint, after.plan.fingerprint);
     }
@@ -2637,7 +2646,7 @@ mod change_path_tests {
             RootEntry::directory("/media/old/empty-shelf"),
         ];
 
-        let planned = build_root_scope_plan(&plan_request);
+        let planned = build_root_scope_plan(&plan_request).expect("plan encodes");
 
         assert!(planned.retirement.empty_directories_only);
         assert!(
@@ -2698,7 +2707,8 @@ mod change_path_tests {
             "movie-a",
             "/media/old/Movie A",
             vec![tracked("/media/old/Movie A/a.mkv", 10)],
-        )]));
+        )]))
+        .expect("plan encodes");
 
         assert_eq!(
             planned.plan.header.operation_type,
@@ -2731,7 +2741,8 @@ mod change_path_tests {
             "movie-a",
             "/media/old/Movie A",
             vec![tracked("/media/old/Movie A/a.mkv", 10)],
-        )]));
+        )]))
+        .expect("plan encodes");
 
         assert!(planned.retirement.retire_configuration_after_recycling);
         assert_eq!(planned.retirement.source_root_path, SOURCE_ROOT);
@@ -2744,7 +2755,8 @@ mod change_path_tests {
             "movie-a",
             "/media/old/Movie A",
             vec![tracked("/media/old/Movie A/a.mkv", 10)],
-        )]));
+        )]))
+        .expect("plan encodes");
 
         // FR-087: a resumed run reads the allowlist off the persisted plan, so
         // an in-retirement root is still accepted by the bin.
@@ -2778,7 +2790,8 @@ mod change_path_tests {
                 tracked("/media/old/Shows/Series A/Season 01/s01e01.mkv", 10),
                 companion("/media/old/Shows/Series A/Season 01/s01e01.srt", 1),
             ],
-        )]));
+        )]))
+        .expect("plan encodes");
 
         let title = &planned.execution.titles[0];
         assert_eq!(
@@ -2812,7 +2825,8 @@ mod change_path_tests {
             "movie-a",
             "/media/old/Movie A",
             vec![tracked("/media/old/loose/a-extra.mkv", 5)],
-        )]));
+        )]))
+        .expect("plan encodes");
 
         let title = &planned.execution.titles[0];
         assert_eq!(
@@ -2831,7 +2845,8 @@ mod change_path_tests {
 
     #[test]
     fn a_root_change_with_nothing_to_move_needs_no_move_mode() {
-        let planned = build_root_scope_plan(&request(vec![fileless("movie-c")]));
+        let planned =
+            build_root_scope_plan(&request(vec![fileless("movie-c")])).expect("plan encodes");
 
         assert_eq!(planned.plan.header.mode, LocationExecutionMode::CatalogOnly);
         let title = &planned.execution.titles[0];
@@ -2855,7 +2870,7 @@ mod change_path_tests {
             },
         };
 
-        let planned = build_root_scope_plan(&plan_request);
+        let planned = build_root_scope_plan(&plan_request).expect("plan encodes");
 
         let catalog = planned
             .plan
@@ -2890,7 +2905,8 @@ mod change_path_tests {
                 "/media/old/Movie A",
                 vec![tracked("/media/old/Movie A/a.mkv", 10)],
             )
-        }]));
+        }]))
+        .expect("plan encodes");
 
         assert!(
             planned
@@ -3219,7 +3235,7 @@ mod fold_tests {
             RootEntry::file("/media/old/Alpha (2020)/Alpha.mkv", 100),
             RootEntry::file("/media/old/stray.txt", 7),
         ];
-        let planned = build_root_scope_plan(&plan_request);
+        let planned = build_root_scope_plan(&plan_request).expect("plan encodes");
 
         assert_eq!(planned.accounting.assigned_total, 5);
         assert!(
@@ -3307,7 +3323,8 @@ mod fold_tests {
         );
         merging.destination_identity = Some(merge_identity("dest-2", "Beta"));
 
-        let planned = build_root_scope_plan(&request(vec![uniqued, merging]));
+        let planned =
+            build_root_scope_plan(&request(vec![uniqued, merging])).expect("plan encodes");
 
         let first = planned.execution.title("t1").expect("instructions");
         assert_eq!(
@@ -3381,7 +3398,8 @@ mod fold_tests {
         // content differs, so FR-074 renames the incoming one.
         colliding.destination_entries = vec![DestinationItem::media("Beta.mkv", 61)];
 
-        let planned = build_root_scope_plan(&request(vec![uniqued, colliding]));
+        let planned =
+            build_root_scope_plan(&request(vec![uniqued, colliding])).expect("plan encodes");
         assert_eq!(
             planned.plan.counts.for_kind(PlanItemKind::Rename),
             2,
@@ -3439,7 +3457,7 @@ mod fold_tests {
             destination_root_id: "root-keep".to_string(),
             default_transfer: transfer,
         };
-        let planned = build_root_scope_plan(&plan_request);
+        let planned = build_root_scope_plan(&plan_request).expect("plan encodes");
         assert!(planned.default_transfer.destination_becomes_default());
         let stated = planned
             .plan
@@ -3498,7 +3516,7 @@ mod fold_tests {
             RootEntry::file("/media/old/Alpha (2020)/Alpha.mkv", 100),
             RootEntry::file("/media/old/someone-elses.txt", 9),
         ];
-        let planned = build_root_scope_plan(&plan_request);
+        let planned = build_root_scope_plan(&plan_request).expect("plan encodes");
 
         assert_eq!(planned.content.unknown.len(), 1);
         assert_eq!(planned.classification.untracked_source_entries, 1);
@@ -3525,7 +3543,8 @@ mod fold_tests {
             "/media/old/Alpha (2020)",
             Vec::new(),
             resolved_unused("t1", "/media/keep/Alpha (2020)"),
-        )]));
+        )]))
+        .expect("plan encodes");
         assert_eq!(
             planned.plan.header.source_root_id.as_deref(),
             Some("root-old")
@@ -3565,7 +3584,7 @@ mod fold_tests {
             same_name_title_name: Some("Alpha".to_string()),
         });
 
-        let planned = build_root_scope_plan(&request(vec![title]));
+        let planned = build_root_scope_plan(&request(vec![title])).expect("plan encodes");
         assert!(
             planned
                 .warnings
@@ -3613,7 +3632,8 @@ mod variant_tests {
                 is_library_default: true,
                 role: Some("primary".to_string()),
             },
-        }));
+        }))
+        .expect("plan encodes");
 
         assert_eq!(
             planned.plan.header.operation_type,
@@ -3658,7 +3678,8 @@ mod variant_tests {
                 source_was_default: true,
                 destination_was_default: false,
             },
-        }));
+        }))
+        .expect("plan encodes");
 
         assert_eq!(
             planned.plan.header.operation_type,
@@ -3714,6 +3735,7 @@ mod variant_tests {
             let mut plan_request = request(variant);
             plan_request.titles[0].blocked_reason = Some("an import is running".to_string());
             build_root_scope_plan(&plan_request)
+                .expect("plan encodes")
                 .retirement
                 .blockers
                 .first()

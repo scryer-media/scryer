@@ -32,6 +32,11 @@
 //!   bound (see [`json::Limits`]) is held at 253 or below so the codec, not
 //!   the parser, reports nesting as `TooDeep`.
 
+// The codec is the one place that calls the sonic-rs, serde_json and
+// quick-xml entry points that clippy.toml bans everywhere else. It does not
+// touch the filesystem, so this allow hides no disk call.
+#![allow(clippy::disallowed_methods)]
+
 pub mod json;
 pub mod text;
 pub mod xml;

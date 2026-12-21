@@ -27,12 +27,19 @@ import { formatBytes } from "@/lib/utils/activity-utils";
 
 const SECONDS_PER_HOUR = 3600;
 
+/**
+ * The preview's genres: names as metadata stores them, which is how a poster
+ * shows them, so conditions typed by name match the preview.
+ */
+const DEFAULT_SAMPLE_GENRE = "Science Fiction, Action";
+
 const EMPTY_SAMPLE: OverlaySample = {
   resolution: "",
   hdr: "",
   audio: "",
   audioChannels: "",
   edition: "",
+  genre: "",
   seriesStatus: "",
   videoCodec: "",
   source: "",
@@ -125,6 +132,7 @@ export function SettingsPosterOverlaysContainer({
             audio: sampleOptions.audio[0]?.token ?? "",
             audioChannels: sampleOptions.audioChannels[0] ?? "",
             edition: defaultEdition,
+            genre: DEFAULT_SAMPLE_GENRE,
             seriesStatus: sampleOptions.seriesStatus[0]?.token ?? "",
             // The commonest values rather than the newest, so the first
             // preview looks like a typical library title.

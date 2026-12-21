@@ -3,6 +3,7 @@ import { useClient } from "urql";
 
 import { ChangeTitleFolderCard } from "@/components/common/change-title-folder-card";
 import { FixTitleMatchSettingsCard } from "@/components/common/fix-title-match-settings-card";
+import { TitleQualityProfileSettingsRows } from "@/components/common/title-quality-profiles-control";
 import {
   TitleOptionsSettingsGrid,
   type InlineTitleSettingsTitle,
@@ -13,6 +14,7 @@ import type { TitleSettingsFocusRequest } from "@/lib/hooks/use-title-settings-f
 import { useTitleSettingsOptions } from "@/lib/hooks/use-title-settings-options";
 import { movieAvailabilityQuery } from "@/lib/graphql/queries";
 import type { TitleOptionUpdates } from "@/lib/types/title-options";
+import type { TitleQualityProfile } from "@/lib/types/title-quality-profiles";
 import type {
   LibraryRecord,
   MovieAvailabilityRecord,
@@ -25,6 +27,8 @@ export type TitleSettingsPanelTitle = InlineTitleSettingsTitle & {
   rootFolderId?: string | null;
   rootFolderPath?: string | null;
   posterUrl?: string | null;
+  /** The quality profiles the title keeps files under, main first. */
+  qualityProfiles?: readonly TitleQualityProfile[] | null;
 };
 
 /**
@@ -169,6 +173,14 @@ export function TitleSettingsPanel({
         currentLibraryName={currentLibraryName}
         rootFolderReadOnly
         onOpenMove={() => setMoveOpen(true)}
+        qualityProfileRows={
+          <TitleQualityProfileSettingsRows
+            titleId={title.id}
+            libraryId={title.libraryId}
+            qualityProfiles={title.qualityProfiles}
+            onChanged={() => onTitleChanged?.()}
+          />
+        }
         leadingRows={
           <TitleArtworkSettingsRow
             titleId={title.id}

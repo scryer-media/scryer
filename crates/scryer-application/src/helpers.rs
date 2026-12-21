@@ -2,8 +2,14 @@ use super::*;
 use std::future::Future;
 
 pub(crate) const INHERIT_QUALITY_PROFILE_VALUE: &str = "__inherit__";
-pub(crate) const NATIVE_DOWNLOAD_CLIENT_TYPES: [&str; 5] =
-    ["nzbget", "sabnzbd", "weaver", "http", "torbox"];
+pub(crate) const NATIVE_DOWNLOAD_CLIENT_TYPES: [&str; 6] = [
+    "nzbget",
+    "sabnzbd",
+    "weaver",
+    "http",
+    "torbox",
+    "infinidysk",
+];
 
 pub(crate) fn parsed_episode_lookup_season(
     ep_meta: &ParsedEpisodeMetadata,
@@ -60,7 +66,7 @@ pub(crate) fn download_client_type_is_known(
 /// built-in download client types.
 fn native_accepted_inputs(client_type: &str) -> Vec<DownloadSourceKind> {
     match client_type {
-        "nzbget" | "sabnzbd" => vec![DownloadSourceKind::NzbFile],
+        "nzbget" | "sabnzbd" | "infinidysk" => vec![DownloadSourceKind::NzbFile],
         // Weaver downloads usenet and torrents. A Weaver without torrents
         // refuses a torrent at submit, so the router moves on to the next
         // client.
@@ -466,6 +472,14 @@ impl HashDomain {
         }
     }
 }
+
+/// A value could not be encoded into the bytes an identity is taken over: a
+/// hash input, a fingerprint, or a key. The caller refuses or skips the work;
+/// it never hashes or keys something else in its place, so a failed encode can
+/// never make two different values share an identity.
+#[derive(Debug, thiserror::Error)]
+#[error("a value could not be encoded for its identity: {0}")]
+pub struct IdentityEncodeError(#[from] serde_json::Error);
 
 /// Domain-separated BLAKE3 identity digest, lowercase hex.
 ///

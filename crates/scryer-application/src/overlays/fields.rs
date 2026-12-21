@@ -771,6 +771,99 @@ pub struct OverlayFields {
     pub ratings: BTreeMap<OverlayRatingSource, String>,
     /// The countdown to the date a lifecycle rule will delete the title.
     pub countdown: Option<OverlayCountdown>,
+    /// The title's genres, primary first. Empty on episode images.
+    pub genres: Vec<OverlayGenre>,
+}
+
+/// One of a title's genres: the slug conditions match and the name labels
+/// show.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct OverlayGenre {
+    /// `science-fiction` for `canonical:genre:science-fiction`.
+    pub token: String,
+    pub name: String,
+}
+
+/// The key prefix of a canonical genre tag.
+const GENRE_KEY_PREFIX: &str = "canonical:genre:";
+
+impl OverlayGenre {
+    /// The genre a canonical genre tag (`canonical:genre:<slug>`) names, or
+    /// `None` for any other key or a slug a condition could not name.
+    pub fn from_tag(key: &str, name: &str) -> Option<Self> {
+        let token = key
+            .get(..GENRE_KEY_PREFIX.len())
+            .filter(|prefix| prefix.eq_ignore_ascii_case(GENRE_KEY_PREFIX))
+            .and_then(|_| key.get(GENRE_KEY_PREFIX.len()..))?
+            .trim()
+            .to_ascii_lowercase();
+        if !is_genre_token(&token) {
+            return None;
+        }
+        let name = name.trim();
+        Some(Self {
+            name: if name.is_empty() {
+                token.clone()
+            } else {
+                name.to_string()
+            },
+            token,
+        })
+    }
+}
+
+/// `genre` holds every genre's token, comma separated; a condition matches
+/// when any of them equals a listed value.
+pub const GENRE_TOKEN_SEPARATOR: &str = ",";
+/// `genres_label` joins the names of the first [`MAX_GENRES_LABEL`] genres.
+pub const GENRES_LABEL_SEPARATOR: &str = " / ";
+/// Most genres `genres_label` names, so a long list cannot overrun a badge.
+pub const MAX_GENRES_LABEL: usize = 3;
+
+/// Fields added to the contract after its first release. They enter a
+/// poster's input hash only with a value, and genres only when the template
+/// names one, so adding them redraws no poster that does not show them.
+const LATER_FIELDS: [&str; 3] = ["genre", "genre_label", "genres_label"];
+
+/// Whether `value` is a genre slug: lowercase ASCII letters and digits in
+/// words joined by single hyphens.
+fn is_genre_token(value: &str) -> bool {
+    !value.is_empty()
+        && value.split('-').all(|word| {
+            !word.is_empty()
+                && word
+                    .bytes()
+                    .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit())
+        })
+}
+
+/// The genre slug for a genre name, as a preview sample or a condition
+/// typed by name uses it: `Science Fiction` becomes `science-fiction`.
+pub fn genre_token(name: &str) -> String {
+    let mut out = String::with_capacity(name.len());
+    let mut pending_separator = false;
+    for ch in name.trim().chars() {
+        if ch.is_ascii_alphanumeric() {
+            if pending_separator && !out.is_empty() {
+                out.push('-');
+            }
+            pending_separator = false;
+            out.push(ch.to_ascii_lowercase());
+        } else if ch == '\'' || ch == '\u{2019}' {
+            continue;
+        } else {
+            pending_separator = true;
+        }
+    }
+    out
+}
+
+/// Whether a template may name a genre field. Over-approximates: any
+/// mention of `genre`, comments included, counts. Used only to keep genres
+/// out of the input hash of a template that cannot show them, where a false
+/// yes costs a redraw when a title's genres change and nothing else.
+pub fn template_may_use_genre(svg: &str) -> bool {
+    svg.contains("genre")
 }
 
 /// Most days a countdown counts. A date further out shows this many, so a
@@ -876,7 +969,23 @@ impl OverlayFields {
             source,
             ratings: BTreeMap::new(),
             countdown: None,
+            genres: Vec::new(),
         }
+    }
+
+    /// Add the title's genres, primary first.
+    pub fn with_genres(mut self, genres: &[OverlayGenre]) -> Self {
+        self.genres = genres.to_vec();
+        self
+    }
+
+    /// These fields as `template_svg` can show them: without genres when it
+    /// names no genre field, so a genre change leaves its posters alone.
+    pub fn for_template(mut self, template_svg: &str) -> Self {
+        if !template_may_use_genre(template_svg) {
+            self.genres.clear();
+        }
+        self
     }
 
     /// Add the lifecycle deletion countdown, when the title has one.
@@ -944,6 +1053,30 @@ impl OverlayFields {
                 .join(EDITION_LABEL_SEPARATOR),
         );
         values.insert(
+            "genre",
+            self.genres
+                .iter()
+                .map(|genre| genre.token.as_str())
+                .collect::<Vec<_>>()
+                .join(GENRE_TOKEN_SEPARATOR),
+        );
+        values.insert(
+            "genre_label",
+            self.genres
+                .first()
+                .map(|genre| genre.name.clone())
+                .unwrap_or_default(),
+        );
+        values.insert(
+            "genres_label",
+            self.genres
+                .iter()
+                .take(MAX_GENRES_LABEL)
+                .map(|genre| genre.name.as_str())
+                .collect::<Vec<_>>()
+                .join(GENRES_LABEL_SEPARATOR),
+        );
+        values.insert(
             "series_status",
             token(self.series_status.map(|v| v.token())),
         );
@@ -981,9 +1114,14 @@ impl OverlayFields {
     }
 
     /// Canonical `key=value` lines, the field component of `input_hash`.
+    /// A field added after the first release is left out while empty, so
+    /// the lines of a poster that does not show it are as they were.
     pub fn canonical(&self) -> String {
         let mut out = String::new();
         for (key, value) in self.template_values() {
+            if value.is_empty() && LATER_FIELDS.contains(&key) {
+                continue;
+            }
             out.push_str(key);
             out.push('=');
             out.push_str(&value);
@@ -1002,6 +1140,7 @@ impl OverlayFields {
             && self.source.is_none()
             && self.ratings.is_empty()
             && self.countdown.is_none()
+            && self.genres.is_empty()
     }
 }
 
@@ -1074,6 +1213,7 @@ pub fn is_possible_condition_value(field: &str, value: &str) -> bool {
                 })
         }
         "edition" => !value.is_empty() && edition_token(value) == value,
+        "genre" => is_genre_token(value),
         "lifecycle_days_left" => value
             .parse::<u32>()
             .is_ok_and(|days| days <= MAX_COUNTDOWN_DAYS && days.to_string() == value),
@@ -1084,6 +1224,8 @@ pub fn is_possible_condition_value(field: &str, value: &str) -> bool {
 
 /// Longest edition a template preview accepts as a sample value.
 pub const MAX_SAMPLE_EDITION_CHARS: usize = 80;
+/// Longest genre list a template preview accepts as a sample value.
+pub const MAX_SAMPLE_GENRE_CHARS: usize = 80;
 
 /// Sample values for previewing a template, as tokens. Empty or absent
 /// fields are left unset, exactly as for a title without that data.
@@ -1097,6 +1239,8 @@ pub struct OverlaySampleValues {
     pub series_status: Option<String>,
     pub video_codec: Option<String>,
     pub source: Option<String>,
+    /// Genre names, comma separated, primary first.
+    pub genre: Option<String>,
     /// Days until a lifecycle rule deletes the title; the date is that many
     /// days from today.
     pub lifecycle_days_left: Option<u32>,
@@ -1166,7 +1310,31 @@ impl OverlayFields {
                 }
             })
             .transpose()?;
+        let genres = present(&sample.genre)
+            .map(|genre| {
+                if genre.chars().count() > MAX_SAMPLE_GENRE_CHARS {
+                    return Err(refused(
+                        format!("genre must be at most {MAX_SAMPLE_GENRE_CHARS} characters"),
+                        "genre",
+                        None,
+                    ));
+                }
+                let mut genres: Vec<OverlayGenre> = Vec::new();
+                for name in genre.split(',').map(str::trim) {
+                    let token = genre_token(name);
+                    if !token.is_empty() && !genres.iter().any(|known| known.token == token) {
+                        genres.push(OverlayGenre {
+                            token,
+                            name: name.to_string(),
+                        });
+                    }
+                }
+                Ok(genres)
+            })
+            .transpose()?
+            .unwrap_or_default();
         Ok(Self {
+            genres,
             resolution: parse(
                 &sample.resolution,
                 "resolution",
@@ -1240,8 +1408,8 @@ pub const EDITION_TOKEN_SEPARATOR: &str = ",";
 pub const EDITION_LABEL_SEPARATOR: &str = " / ";
 
 /// The values a condition compares against for one field: each edition
-/// separately for the multi-valued edition fields, the whole value
-/// otherwise.
+/// or genre separately for the multi-valued edition and genre fields, the
+/// whole value otherwise.
 pub fn condition_value_set<'v>(field: &str, value: &'v str) -> Vec<&'v str> {
     if value.is_empty() {
         return Vec::new();
@@ -1249,6 +1417,8 @@ pub fn condition_value_set<'v>(field: &str, value: &'v str) -> Vec<&'v str> {
     match field {
         "edition" => value.split(EDITION_TOKEN_SEPARATOR).collect(),
         "edition_label" => value.split(EDITION_LABEL_SEPARATOR).collect(),
+        "genre" => value.split(GENRE_TOKEN_SEPARATOR).collect(),
+        "genres_label" => value.split(GENRES_LABEL_SEPARATOR).collect(),
         _ => vec![value],
     }
 }
@@ -1293,6 +1463,9 @@ pub const TEMPLATE_FIELDS: &[&str] = &[
     "audio_label",
     "edition",
     "edition_label",
+    "genre",
+    "genre_label",
+    "genres_label",
     "hdr",
     "hdr_label",
     "lifecycle_date",

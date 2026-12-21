@@ -722,7 +722,7 @@ pub(crate) async fn sources_held_by_import_for_entry(
         .map_err(|error| error.to_string())?;
     let mut answer = crate::DownloadImportSources::default();
     for record in records {
-        let Ok(payload) = serde_json::from_str::<serde_json::Value>(&record.payload_json) else {
+        let Ok(payload) = scryer_codec::json::from_str::<serde_json::Value>(&record.payload_json) else {
             answer.held = true;
             continue;
         };
@@ -1089,7 +1089,7 @@ pub(crate) async fn run_claimed_download_cleanup(
             crate::DownloadClientObservation::Present(item) => *item,
             crate::DownloadClientObservation::Absent => {
                 let checkpoint = record.payload_checkpoint.as_deref()
-                    .and_then(|checkpoint| serde_json::from_str::<serde_json::Value>(checkpoint).ok());
+                    .and_then(|checkpoint| scryer_codec::json::from_str::<serde_json::Value>(checkpoint).ok());
                 let payload_removed = checkpoint.as_ref()
                     .is_some_and(|checkpoint| checkpoint.get("payload_removed").and_then(|v| v.as_bool()) == Some(true));
                 let checkpoint_matches = checkpoint.as_ref().is_some_and(|checkpoint| {
@@ -1232,9 +1232,7 @@ pub(crate) async fn run_claimed_download_cleanup(
                 && !(active.as_ref().is_some_and(|binding| binding.download_id == record.download_id)
                     && (torrent_hash_matches == Some(true)
                         || record.source_title.as_deref().is_some_and(|name|
-                            cleanup_job_names_match(name, &item.title_name)
-                                || (record.client_type == "sabnzbd"
-                                    && cleanup_sab_job_names_match(name, &item.title_name))))))
+                            cleanup_names_match_for_client(&record.client_type, name, &item.title_name)))))
         {
             return Err(AppError::validation_refused(crate::error_reasons::import::CLEANUP_LOCATOR_REUSED_IDENTITY_AMBIGUOUS, "cleanup locator is reused or identity is ambiguous"));
         }
@@ -1400,6 +1398,16 @@ pub(crate) fn cleanup_job_names_match(source_title: &str, job_name: &str) -> boo
     }
     let source = words(source_title);
     !source.is_empty() && source == words(job_name)
+}
+
+/// Whether `job_name`, as a client of `client_type` reports it, still names
+/// the submitted release. SABnzbd and InfiniDysk also replace the characters
+/// a file system refuses, so for them the release name is compared after the
+/// same replacement.
+fn cleanup_names_match_for_client(client_type: &str, source_title: &str, job_name: &str) -> bool {
+    cleanup_job_names_match(source_title, job_name)
+        || (matches!(client_type, "sabnzbd" | "infinidysk")
+            && cleanup_sab_job_names_match(source_title, job_name))
 }
 
 fn cleanup_sab_job_names_match(source_title: &str, job_name: &str) -> bool {
@@ -1793,5 +1801,28 @@ mod settlement_tests {
                 CleanupSettlement::PayloadAndEntryRemoved
             );
         }
+    }
+}
+
+#[cfg(test)]
+mod cleanup_name_tests {
+    use super::cleanup_names_match_for_client;
+
+    /// A release name with characters a file system refuses matches the job
+    /// name only for the clients that replace them; a different release never
+    /// matches for any client.
+    #[test]
+    fn sanitized_job_names_match_only_for_clients_that_sanitize() {
+        let release = "Quiet.Harbour.S01E02.What:.Now?.1080p.WEB-GRP";
+        let job = "Quiet.Harbour.S01E02.What_.Now_.1080p.WEB-GRP";
+        for client in ["sabnzbd", "infinidysk"] {
+            assert!(cleanup_names_match_for_client(client, release, job), "{client}");
+            assert!(
+                !cleanup_names_match_for_client(client, release, "Paper.Lantern.2019.1080p.WEB-GRP"),
+                "{client}"
+            );
+        }
+        assert!(!cleanup_names_match_for_client("nzbget", release, job));
+        assert!(cleanup_names_match_for_client("nzbget", release, release));
     }
 }

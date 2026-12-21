@@ -31,6 +31,47 @@ const DOT_GAP_MS = 3500;
 const DOT_GAP_SPREAD_MS = 8000;
 /** Drift stands still at this moment when motion is reduced. */
 const STILL_SECONDS = 0;
+/** Frames further apart than this are a pause, not elapsed drift. */
+const DRIFT_GAP_MS = 1000;
+const DRIFT_STORAGE_KEY = "scryer.honeycombDrift";
+
+/**
+ * The wallpaper's own clock: it runs only while frames are drawn, so the
+ * islands pick up where they were after the page was hidden, unfocused,
+ * remounted or reloaded, instead of jumping to wherever wall-clock time
+ * would have carried them.
+ */
+const drift = {
+  seconds: readStoredDrift(),
+  lastFrameAt: 0,
+};
+
+function readStoredDrift(): number {
+  try {
+    const stored = Number(window.sessionStorage.getItem(DRIFT_STORAGE_KEY));
+    if (Number.isFinite(stored) && stored > 0) return stored;
+  } catch {
+    // Storage can be unavailable; the drift then starts fresh.
+  }
+  return Date.now() / 1000;
+}
+
+function advanceDrift(now: number): number {
+  if (drift.lastFrameAt && now - drift.lastFrameAt <= DRIFT_GAP_MS) {
+    drift.seconds += (now - drift.lastFrameAt) / 1000;
+  }
+  drift.lastFrameAt = now;
+  return drift.seconds;
+}
+
+function pauseDrift() {
+  drift.lastFrameAt = 0;
+  try {
+    window.sessionStorage.setItem(DRIFT_STORAGE_KEY, String(drift.seconds));
+  } catch {
+    // Storage can be unavailable; the drift then restarts on reload.
+  }
+}
 
 function readAppearance(): string {
   const root = document.documentElement;
@@ -246,8 +287,6 @@ function HoneycombCanvas({
     let lastFrame = 0;
     let frame = 0;
     let timer = 0;
-    const driftSeconds = () => (still ? STILL_SECONDS : Date.now() / 1000);
-
     const render = (now: number) =>
       drawFrame(
         context,
@@ -255,7 +294,7 @@ function HoneycombCanvas({
         scheme,
         dark,
         cells,
-        driftSeconds(),
+        still ? STILL_SECONDS : drift.seconds,
         trace,
         now,
       );
@@ -288,6 +327,7 @@ function HoneycombCanvas({
         nextDotAt = now + DOT_GAP_MS;
       }
       lastFrame = now;
+      advanceDrift(now);
       if (
         trace &&
         now - trace.startedAt > (DOT_TRAVEL_SECONDS + TRACE_FADE_SECONDS) * 1000
@@ -295,7 +335,8 @@ function HoneycombCanvas({
         trace = null;
         nextDotAt = now + DOT_GAP_MS + Math.random() * DOT_GAP_SPREAD_MS;
       }
-      if (!trace && now >= nextDotAt) trace = startTrace(scheme, now);
+      if (!trace && now >= nextDotAt)
+        trace = startTrace(scheme, now, drift.seconds);
       render(now);
       schedule();
     };
@@ -303,6 +344,7 @@ function HoneycombCanvas({
     const stop = () => {
       window.clearTimeout(timer);
       cancelAnimationFrame(frame);
+      pauseDrift();
     };
     // The loop runs only while the page is in front: it stops in a hidden
     // tab, where timers keep running, and in a window without focus.
@@ -314,6 +356,7 @@ function HoneycombCanvas({
 
     resize();
     window.addEventListener("resize", resize);
+    window.addEventListener("pagehide", pauseDrift);
     if (!still) {
       document.addEventListener("visibilitychange", onActivity);
       window.addEventListener("focus", onActivity);
@@ -322,6 +365,7 @@ function HoneycombCanvas({
     }
     return () => {
       window.removeEventListener("resize", resize);
+      window.removeEventListener("pagehide", pauseDrift);
       document.removeEventListener("visibilitychange", onActivity);
       window.removeEventListener("focus", onActivity);
       window.removeEventListener("blur", onActivity);
@@ -339,10 +383,13 @@ function HoneycombCanvas({
   );
 }
 
-function startTrace(scheme: HoneycombScheme, now: number): Trace {
+function startTrace(
+  scheme: HoneycombScheme,
+  now: number,
+  seconds: number,
+): Trace {
   const [a, b] = ISLAND_LINKS[Math.floor(Math.random() * ISLAND_LINKS.length)];
   const [from, to] = Math.random() < 0.5 ? [a, b] : [b, a];
-  const seconds = Date.now() / 1000;
   const route = traceRoute(islandAt(from, seconds), islandAt(to, seconds));
   return {
     route,

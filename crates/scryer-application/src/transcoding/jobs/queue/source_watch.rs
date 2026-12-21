@@ -178,7 +178,7 @@ impl AppUseCase {
 
     /// End the open jobs whose source an event after `after` names, a page of
     /// events at a time with one queue lock per page. Returns the sequence
-    /// read up to. With no job open nothing is read.
+    /// read up to. With no job following its source nothing is read.
     pub(crate) async fn end_transcode_jobs_whose_source_moved(
         &self,
         after: i64,
@@ -187,7 +187,7 @@ impl AppUseCase {
         let queue = self.transcode_queue();
         {
             let state = queue.state.lock().await;
-            if state.loaded && !state.jobs.values().any(|job| reads_source(job.state)) {
+            if state.loaded && !state.jobs.values().any(|job| follows_source(job.state)) {
                 return Ok(high_water.unwrap_or(after).max(after));
             }
         }
@@ -210,7 +210,7 @@ impl AppUseCase {
                 moved.add(event);
             }
             if !moved.is_empty() && !self.end_transcode_jobs_named(&moved).await? {
-                // No job reads its source any more; later pages cannot match.
+                // No job follows its source any more; later pages cannot match.
                 return Ok(high_water.unwrap_or(read_to).max(read_to).max(last));
             }
             read_to = last;
@@ -224,7 +224,7 @@ impl AppUseCase {
     /// End the jobs reading a source `moved` names, and move the jobs whose
     /// source Scryer renamed or moved within its title to its new path.
     /// The new paths are read once per page, only when an open job follows
-    /// one. Returns whether a job still reads its source afterwards.
+    /// one. Returns whether a job still follows its source afterwards.
     async fn end_transcode_jobs_named(&self, moved: &MovedSources) -> AppResult<bool> {
         let queue = self.transcode_queue();
         let wants_landing = {
@@ -278,7 +278,7 @@ impl AppUseCase {
             "the source file was replaced, moved or deleted",
         )
         .await?;
-        Ok(state.jobs.values().any(|job| reads_source(job.state)))
+        Ok(state.jobs.values().any(|job| follows_source(job.state)))
     }
 
     /// Give each open job of `followed`, `(job id, new path)`, its source's

@@ -36,8 +36,16 @@ pub fn utf8_owned_lossy(bytes: Vec<u8>) -> String {
     }
 }
 
-/// View `bytes` as text, borrowed when valid; invalid sequences become
-/// U+FFFD in an owned copy.
+/// View `bytes` as text, never failing. Valid input is borrowed: the
+/// result is `Cow::Borrowed` pointing at `bytes` itself, with no allocation
+/// and no copy. Only input holding an invalid sequence is copied, into an
+/// owned `String` with each invalid sequence replaced by U+FFFD.
+///
+/// Use it for text that is shown or logged, where a replacement character
+/// is acceptable. Use [`utf8`] when invalid input must be refused, and
+/// [`utf8_owned_lossy`] when the bytes are already owned (it reuses their
+/// allocation instead of borrowing). Call `into_owned()` on the result only
+/// when an owned `String` is truly needed; that copies valid input.
 pub fn utf8_lossy(bytes: &[u8]) -> Cow<'_, str> {
     String::from_utf8_lossy(bytes)
 }

@@ -1,6 +1,6 @@
 [package]
 name = "scryer-infrastructure-acquisition"
-version = "0.23.3"
+version = "0.24.0"
 edition.workspace = true
 publish = false
 build = "build.rs"
@@ -8,6 +8,7 @@ build = "build.rs"
 [dependencies]
 scryer-domain = { path = "../scryer-domain" }
 scryer-application = { path = "../scryer-application" }
+scryer-codec = { path = "../scryer-codec" }
 scryer-outbound-http = { path = "../scryer-outbound-http" }
 scryer-rules = { path = "../scryer-rules" }
 scryer-infrastructure-sql = { path = "../scryer-infrastructure-sql" }

@@ -38,10 +38,12 @@ import {
   catalogQualityProfileSelectValue,
   defaultCatalogRootFolderId,
   draftForCatalogLibrary,
+  effectiveCatalogQualityProfileId,
   inheritedCatalogQualityProfileLabel,
   INHERIT_CATALOG_QUALITY_PROFILE_VALUE,
 } from "@/lib/utils/catalog-add-quality-profile";
 import { LoadingMark } from "@/components/common/loading-mark";
+import { NewTitleQualityProfilesFields } from "@/components/common/new-title-quality-profiles-fields";
 import {
   libraryMonitorSpecialsQuery,
   libraryDefaultMovieAvailabilityQuery,
@@ -211,6 +213,7 @@ export function AddToCatalogDialog({
       ),
     );
     setAudioLanguages(INHERIT_CATALOG_AUDIO_LANGUAGES);
+    setSwitchedOffProfiles(null);
     setIsSubmitting(false);
     setMonitorSelectionLoading(false);
   }, [
@@ -348,6 +351,28 @@ export function AddToCatalogDialog({
     catalogQualityProfileOptions,
     t("search.addConfigInheritLibrary"),
   );
+  // The main quality profile the title is added with, named in the list of
+  // quality profiles it keeps files for.
+  const mainQualityProfileId =
+    draft.qualityProfileId?.trim() ||
+    effectiveCatalogQualityProfileId(selectedLibrary, defaultQualityProfileId);
+  const mainQualityProfileName =
+    catalogQualityProfileOptions.find(
+      (profile) => profile.id === mainQualityProfileId,
+    )?.name ?? null;
+  // Added quality profiles switched off, for the library they belong to; a
+  // change of library starts again with all of them on.
+  const [switchedOffProfiles, setSwitchedOffProfiles] = React.useState<{
+    libraryId: string;
+    keys: string[];
+  } | null>(null);
+  const switchedOffProfileKeys = React.useMemo(
+    () =>
+      switchedOffProfiles?.libraryId === selectedLibraryId
+        ? switchedOffProfiles.keys
+        : [],
+    [selectedLibraryId, switchedOffProfiles],
+  );
   const selectedRootFolders = selectedLibrary?.roots ?? fallbackRootFolders;
   const selectableRootFolders = selectedRootFolders.flatMap((rootFolder) => {
     const id = rootFolder.id?.trim();
@@ -453,6 +478,11 @@ export function AddToCatalogDialog({
           requiredAudioLanguages: audio.required,
           preferredAudioLanguages: audio.preferred,
           linkSameFilm: linkSameFilmForSubmit,
+          // Sent only when one is off: an empty list changes nothing.
+          disabledQualityProfileKeys:
+            switchedOffProfileKeys.length > 0
+              ? switchedOffProfileKeys
+              : undefined,
         }),
       );
       if (titleId) {
@@ -473,6 +503,7 @@ export function AddToCatalogDialog({
     linkSameFilmForSubmit,
     selectedLibrary,
     submitAllowed,
+    switchedOffProfileKeys,
   ]);
 
   const update = React.useCallback(
@@ -640,6 +671,25 @@ export function AddToCatalogDialog({
                 </Select>
               </label>
             }
+
+            {selectedLibrary?.id ? (
+              <div className="sm:col-span-2">
+                <NewTitleQualityProfilesFields
+                  key={selectedLibrary.id}
+                  idPrefix="add-to-catalog"
+                  libraryId={selectedLibrary.id}
+                  mainQualityProfileName={mainQualityProfileName}
+                  value={switchedOffProfileKeys}
+                  onChange={(keys) =>
+                    setSwitchedOffProfiles({
+                      libraryId: selectedLibrary.id,
+                      keys,
+                    })
+                  }
+                  disabled={isSubmitting}
+                />
+              </div>
+            ) : null}
 
             {/* Root Folder */}
             {selectableRootFolders.length >= 1 ? (

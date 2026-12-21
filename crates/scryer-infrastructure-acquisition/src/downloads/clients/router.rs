@@ -1583,7 +1583,7 @@ impl PrioritizedDownloadClientRouter {
     }
 
     fn parse_routing_object(raw_json: &str) -> Option<serde_json::Map<String, serde_json::Value>> {
-        serde_json::from_str::<serde_json::Value>(raw_json)
+        scryer_codec::json::from_str::<serde_json::Value>(raw_json)
             .ok()?
             .as_object()
             .cloned()
@@ -2001,7 +2001,10 @@ impl PrioritizedDownloadClientRouter {
     }
 
     fn is_native_nzb_client_type(client_type: &str) -> bool {
-        matches!(client_type, "nzbget" | "sabnzbd")
+        matches!(
+            client_type,
+            "nzbget" | "sabnzbd" | super::infinidysk::CLIENT_TYPE
+        )
     }
 
     /// Native clients that take both families: torrents and NZBs alike.
@@ -2176,6 +2179,10 @@ impl PrioritizedDownloadClientRouter {
                     staged_nzb_pipeline_limit,
                 )
                 .with_http_client(http_client);
+                Self::wrap_feedback_client(Arc::new(client), feedback_read_timeout)
+            }
+            super::infinidysk::CLIENT_TYPE => {
+                let client = super::InfinidyskDownloadClient::for_config(config, http_client)?;
                 Self::wrap_feedback_client(Arc::new(client), feedback_read_timeout)
             }
             "weaver" => {
@@ -4330,7 +4337,7 @@ impl DownloadClient for PrioritizedDownloadClientRouter {
 
 fn recent_completed_strategy_label(client_type: &str) -> &'static str {
     match client_type {
-        "sabnzbd" | "weaver" => "bounded",
+        "sabnzbd" | "weaver" | super::infinidysk::CLIENT_TYPE => "bounded",
         _ => "full_fallback_or_client_default",
     }
 }

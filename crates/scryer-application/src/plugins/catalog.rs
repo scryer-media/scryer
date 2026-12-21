@@ -381,14 +381,14 @@ pub fn parse_and_validate_child_catalog(
     raw: &[u8],
     manual_repo: Option<&GitHubRepo>,
 ) -> AppResult<ChildCatalog> {
-    let catalog: ChildCatalog = serde_json::from_slice(raw)
+    let catalog: ChildCatalog = scryer_codec::json::from_slice(raw)
         .map_err(|e| AppError::Validation(format!("invalid child plugin catalog JSON: {e}")))?;
     validate_child_catalog(&catalog, manual_repo)?;
     Ok(catalog)
 }
 
 pub fn parse_and_validate_catalog_v3(raw: &[u8]) -> AppResult<CatalogV3> {
-    let catalog: CatalogV3 = serde_json::from_slice(raw).map_err(|e| {
+    let catalog: CatalogV3 = scryer_codec::json::from_slice(raw).map_err(|e| {
         AppError::validation_refused(
             crate::error_reasons::plugins::CATALOG_V3_JSON_INVALID,
             format!("invalid plugin catalog v3 JSON: {e}"),
@@ -437,7 +437,7 @@ fn parsed_catalog_memo_holds(raw: &[u8]) -> bool {
 }
 
 pub fn parse_and_validate_catalog_v3_redirect(raw: &[u8]) -> AppResult<CatalogV3Redirect> {
-    let redirect: CatalogV3Redirect = serde_json::from_slice(raw).map_err(|e| {
+    let redirect: CatalogV3Redirect = scryer_codec::json::from_slice(raw).map_err(|e| {
         AppError::validation_refused(
             crate::error_reasons::plugins::CATALOG_REDIRECT_JSON_INVALID,
             format!("invalid plugin catalog redirect JSON: {e}"),
@@ -688,7 +688,7 @@ pub fn redirect_bundle_url_for(url: &str) -> String {
 
 #[cfg(test)]
 pub fn github_outage_status_from_summary(raw: &[u8]) -> Option<CatalogOutageStatus> {
-    let summary: GitHubStatusSummary = serde_json::from_slice(raw).ok()?;
+    let summary: GitHubStatusSummary = scryer_codec::json::from_slice(raw).ok()?;
     if summary.status.indicator == "none" {
         return Some(CatalogOutageStatus {
             github_available: true,

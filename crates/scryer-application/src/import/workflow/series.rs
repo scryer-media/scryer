@@ -417,7 +417,7 @@ async fn import_series_download(
         source_cleanup_failed: false,
         declared_extent,
     };
-    let result_json = serde_json::to_string(&result).ok();
+    let result_json = scryer_codec::json::to_string(&result).ok();
     // A refusal an operator must settle is not queued again as a retry.
     let status = if needs_reconciliation {
         status

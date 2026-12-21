@@ -126,7 +126,7 @@ pub async fn manual_import_verdicts(
     let release_evidence = selection
         .release_evidence_json
         .as_deref()
-        .and_then(|snapshot| serde_json::from_str::<ReleaseEvidence>(snapshot).ok());
+        .and_then(|snapshot| scryer_codec::json::from_str::<ReleaseEvidence>(snapshot).ok());
     let (Some(release_evidence), false) = (release_evidence, title.facet == MediaFacet::Movie)
     else {
         return Ok(requests

@@ -417,7 +417,7 @@ impl AppUseCase {
         }
 
         if let Some(ref json) = result_json
-            && let Ok(result) = serde_json::from_str::<ImportResult>(json)
+            && let Ok(result) = scryer_codec::json::from_str::<ImportResult>(json)
             && matches!(status, ImportStatus::Failed | ImportStatus::Skipped)
         {
             let title = match result.title_id.as_ref() {
@@ -493,7 +493,7 @@ impl AppUseCase {
                 if crate::import::workflow::disc_import::result_waits_for_disc_copy(json) {
                     return None;
                 }
-                let result = serde_json::from_str::<ImportResult>(json).ok()?;
+                let result = scryer_codec::json::from_str::<ImportResult>(json).ok()?;
                 Some((result, update.status))
             })
             .collect();
@@ -1755,10 +1755,10 @@ pub(crate) fn import_record_title_id(record: &ImportRecord) -> Option<String> {
     record
         .result_json
         .as_deref()
-        .and_then(|json| serde_json::from_str::<scryer_domain::ImportResult>(json).ok())
+        .and_then(|json| scryer_codec::json::from_str::<scryer_domain::ImportResult>(json).ok())
         .and_then(|result| result.title_id)
         .or_else(|| {
-            serde_json::from_str::<crate::ManualImportRequestPayload>(&record.payload_json)
+            scryer_codec::json::from_str::<crate::ManualImportRequestPayload>(&record.payload_json)
                 .ok()
                 .and_then(|payload| payload.title_id)
         })

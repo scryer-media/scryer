@@ -1,4 +1,5 @@
 mod http;
+mod infinidysk;
 mod nzbget;
 mod router;
 mod sabnzbd;
@@ -25,6 +26,7 @@ use serde_json::{Value, json};
 use tokio::sync::{OwnedSemaphorePermit, Semaphore};
 
 pub use http::HttpDownloadClient;
+pub use infinidysk::InfinidyskDownloadClient;
 pub use nzbget::NzbgetDownloadClient;
 pub use router::{
     PrioritizedDownloadClientRouter, describe_download_client_router_metrics,
@@ -163,6 +165,13 @@ impl scryer_application::BuiltinDownloadClientConnectionTester
                     .test_connection()
                     .await?;
             }
+            infinidysk::CLIENT_TYPE => {
+                let api_key = infinidysk::api_key_for_test(&config)?;
+                InfinidyskDownloadClient::new(base_url, api_key)
+                    .with_http_client(http_client)
+                    .test_connection()
+                    .await?;
+            }
             _ => {
                 return Err(AppError::validation_refused(
                     crate::error_reasons::ACQUISITION_CONNECTION_TEST_UNSUPPORTED,
@@ -215,7 +224,7 @@ fn parse_download_client_config_json(raw: &str) -> AppResult<Value> {
     if trimmed.is_empty() {
         return Ok(json!({}));
     }
-    serde_json::from_str::<Value>(trimmed).map_err(|error| {
+    scryer_codec::json::from_str::<Value>(trimmed).map_err(|error| {
         AppError::validation_refused(
             crate::error_reasons::ACQUISITION_DOWNLOAD_CLIENT_CONFIG_INVALID,
             format!("invalid download client config JSON: {error}"),
@@ -327,6 +336,15 @@ impl StagedNzbLease {
             _permit: permit,
         }
     }
+}
+
+/// A download-client reply body as text, the way reading it with reqwest's
+/// `text()` always has in this build (reqwest without its `charset`
+/// feature): invalid UTF-8 is replaced, never refused, and a declared
+/// Content-Type charset is not consulted. A valid body is not copied.
+fn reply_text(bytes: Vec<u8>) -> String {
+    String::from_utf8(bytes)
+        .unwrap_or_else(|error| String::from_utf8_lossy(error.as_bytes()).into_owned())
 }
 
 pub fn extract_i64_value(value: Option<&Value>) -> Option<i64> {
@@ -595,6 +613,10 @@ fn validate_nzb_reader<R: BufRead>(mut reader: Reader<R>) -> AppResult<Reader<R>
     }
 }
 
+#[expect(
+    clippy::disallowed_methods,
+    reason = "streamed NZB validation: the NZB flows through the staging channel and is never held whole in memory"
+)]
 fn stream_validate_and_compress_nzb(
     receiver: tokio::sync::mpsc::Receiver<Vec<u8>>,
     output_path: &Path,
@@ -1197,5 +1219,42 @@ mod tests {
             json!({"api_key": "synthetic-wrong-key"}),
         )
         .await;
+
+        // The version answers without a key; the keyed call that follows is
+        // refused.
+        let infinidysk = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(wiremock::matchers::query_param("mode", "version"))
+            .respond_with(
+                ResponseTemplate::new(200)
+                    .set_body_json(json!({"status": true, "version": "9.9.9"})),
+            )
+            .mount(&infinidysk)
+            .await;
+        Mock::given(any())
+            .respond_with(
+                ResponseTemplate::new(401)
+                    .set_body_json(json!({"status": false, "error": "API Key Incorrect"})),
+            )
+            .mount(&infinidysk)
+            .await;
+        test_builtin_connection(
+            "infinidysk",
+            &infinidysk,
+            json!({"api_key": "synthetic-wrong-key"}),
+        )
+        .await;
     }
+}
+
+/// An integer field of a download-client reply: a JSON integer, or a
+/// trimmed string holding one.
+fn lenient_i64(value: Option<&scryer_codec::json::lenient::Scalar<'_>>) -> Option<i64> {
+    value?.integer(scryer_codec::json::lenient::IntegerRule::NUMBER_OR_TEXT)
+}
+
+/// A numeric field of a download-client reply: any JSON number, or a
+/// trimmed string holding one.
+fn lenient_f64(value: Option<&scryer_codec::json::lenient::Scalar<'_>>) -> Option<f64> {
+    value?.float(scryer_codec::json::lenient::FloatRule::NUMBER_OR_TEXT)
 }

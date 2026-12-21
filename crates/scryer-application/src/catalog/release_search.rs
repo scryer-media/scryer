@@ -146,7 +146,7 @@ pub(crate) fn normalize_setting_string_value(raw_value: &str) -> Option<String> 
     if trimmed.is_empty() || trimmed == INHERIT_QUALITY_PROFILE_VALUE {
         return None;
     }
-    let Ok(parsed) = serde_json::from_str::<Value>(trimmed) else {
+    let Ok(parsed) = scryer_codec::json::from_str::<Value>(trimmed) else {
         return Some(trimmed.to_string());
     };
     match parsed {
@@ -1662,7 +1662,7 @@ fn auto_mode_enabled_for_structured_collapse(config: &IndexerConfig) -> bool {
     let Some(raw) = config.managed_metadata_json.as_deref() else {
         return true;
     };
-    let Ok(metadata) = serde_json::from_str::<ManagedIndexerAutoModeMetadata>(raw) else {
+    let Ok(metadata) = scryer_codec::json::from_str::<ManagedIndexerAutoModeMetadata>(raw) else {
         return true;
     };
 
@@ -3233,13 +3233,15 @@ impl AppUseCase {
     }
 
     /// Score indexer answers another of the title's quality profiles already
-    /// fetched for this scope in the same walk, under `subject`'s profile, the
-    /// way the walk's own search would have scored them. No indexer is asked.
+    /// fetched for this scope, under `subject`'s profile, the way a `mode`
+    /// search of its own would have scored them. No indexer is asked.
+    #[allow(clippy::too_many_arguments)]
     pub(crate) async fn score_shared_scope_results(
         &self,
         title: &Title,
         subject: &ResolvedReleaseSearchSubject,
         raw_results: Vec<IndexerSearchResult>,
+        mode: SearchMode,
         background_value: Option<f64>,
         scoring_now: chrono::DateTime<chrono::Utc>,
         context: &mut WalkSearchContext,
@@ -3279,8 +3281,12 @@ impl AppUseCase {
                 subject.absolute_episode,
                 &mut context.prepared,
                 context.reads.as_deref(),
-                true,
-                None,
+                mode == SearchMode::Auto,
+                // The same narrowing the search's own scoring applies.
+                (mode == SearchMode::Interactive
+                    && subject.subject_kind == ReleaseSearchSubjectKind::Season)
+                    .then_some(subject.season)
+                    .flatten(),
                 scoring_now,
                 match background_value {
                     Some(value) => ScoringLane::Walk {
@@ -4151,7 +4157,7 @@ impl AppUseCase {
         scope_id: &str,
         raw_json: &str,
     ) -> Option<IndexerRoutingPlan> {
-        let parsed: Value = match serde_json::from_str(raw_json) {
+        let parsed: Value = match scryer_codec::json::from_str(raw_json) {
             Ok(value) => value,
             Err(_) => return None,
         };

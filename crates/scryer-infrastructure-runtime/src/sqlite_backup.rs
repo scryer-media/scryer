@@ -5,6 +5,7 @@ use std::path::Path;
 
 use async_trait::async_trait;
 use base64::{Engine as _, engine::general_purpose::STANDARD};
+use scryer_application::subtitles::missing::rebuild_scope;
 use scryer_application::{
     AppError, AppResult, BACKUP_TABLE_CATALOG, BLOB_MARKER_BASE64, BLOB_MARKER_TYPE,
     BackupBundleExportRequest, BackupBundleStaging, BackupRestorePreparedBundle,
@@ -135,11 +136,7 @@ pub async fn restore_backup_bundle_into_sqlite_pool(
     validate_backup_catalog(pool).await?;
     let export_tables = ordered_export_tables(pool).await?;
     let restore_tables = ordered_restore_tables(pool).await?;
-    validate_restore_manifest_table_set(
-        &payload.manifest().row_counts,
-        &export_tables,
-        payload.manifest().source_migration_key.as_deref(),
-    )?;
+    validate_restore_manifest_table_set(&payload.manifest().row_counts, &export_tables)?;
 
     let mut conn = pool.acquire().await.map_err(|error| {
         AppError::Repository(format!("failed to acquire restore connection: {error}"))
@@ -240,6 +237,15 @@ pub async fn restore_backup_bundle_into_sqlite_pool(
 
         crate::queries::title_search::rebuild_title_search_projection_on_connection(&mut conn)
             .await?;
+        sqlx::query(REQUEST_SUBTITLE_MISSING_REBUILD_SQLITE)
+            .bind(rebuild_scope(None))
+            .execute(&mut *conn)
+            .await
+            .map_err(|error| {
+                AppError::Repository(format!(
+                    "failed to ask for the missing-subtitle list rebuild: {error}"
+                ))
+            })?;
         scryer_application::check_restore_deadline()?;
         AppResult::Ok(())
     };
@@ -289,6 +295,15 @@ fn db_connect_options(db_path: &str) -> AppResult<SqliteConnectOptions> {
         AppError::Repository(format!("invalid sqlite database path {db_path}: {error}"))
     })
 }
+
+/// Asks the missing-subtitle worker for one full rebuild. A restore clears
+/// the stored list and its queues, so without this row the list would stay
+/// empty until a profile or setting next changed. Version 0 is the one the
+/// schema's own first rebuild uses; a later request replaces it.
+const REQUEST_SUBTITLE_MISSING_REBUILD_SQLITE: &str =
+    "INSERT INTO subtitle_missing_rebuilds (scope, library_id, after_title_id, version)
+     VALUES (?1, NULL, NULL, 0)
+     ON CONFLICT (scope) DO UPDATE SET after_title_id = NULL, version = excluded.version";
 
 async fn validate_backup_catalog(pool: &sqlx::SqlitePool) -> AppResult<()> {
     let actual_tables = application_tables(pool).await?;
@@ -1633,7 +1648,7 @@ mod tests {
                         strip_nonportable_backup_fields(table, object);
                     }
                     line_buffer.clear();
-                    serde_json::to_writer(&mut line_buffer, &value).map_err(|error| {
+                    scryer_codec::json::to_writer(&mut line_buffer, &value).map_err(|error| {
                         AppError::Repository(format!(
                             "failed to encode backup row for {table}: {error}"
                         ))

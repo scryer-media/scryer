@@ -248,10 +248,7 @@ fn invalid_utf8_in_a_skipped_field() {
 
 #[test]
 fn size_limit_is_checked_before_parsing() {
-    let limits = Limits {
-        max_bytes: 8,
-        max_depth: 16,
-    };
+    let limits = Limits::DEFAULT.with_max_bytes(8).with_max_depth(16);
     // Not even valid JSON: the size check fires first.
     let error = json::from_slice_bounded::<OnlyId>(b"{{{{{{{{{{", limits).unwrap_err();
     assert_eq!(error.kind(), JsonErrorKind::TooLarge);
@@ -277,10 +274,7 @@ fn size_limit_is_checked_before_parsing() {
 
 #[test]
 fn depth_limit_on_typed_decode() {
-    let limits = Limits {
-        max_bytes: 1 << 20,
-        max_depth: 4,
-    };
+    let limits = Limits::DEFAULT.with_max_bytes(1 << 20).with_max_depth(4);
     let ok: Nested = json::from_str_bounded(&nested_objects(4), limits).unwrap();
     assert!(ok.child.is_some());
     let error = json::from_str_bounded::<Nested>(&nested_objects(5), limits).unwrap_err();
@@ -327,10 +321,9 @@ fn default_depth_limit() {
     assert_eq!(error.kind(), JsonErrorKind::TooDeep);
     assert_eq!(error.limit(), Some(126));
     // A requested bound above sonic-rs's own cap is held below it.
-    let wide = Limits {
-        max_bytes: 1 << 20,
-        max_depth: 10_000,
-    };
+    let wide = Limits::DEFAULT
+        .with_max_bytes(1 << 20)
+        .with_max_depth(10_000);
     assert!(json::from_str_bounded::<serde_json::Value>(&nested_arrays(253), wide).is_ok());
     let error = json::from_str_bounded::<serde_json::Value>(&nested_arrays(254), wide).unwrap_err();
     assert_eq!(error.kind(), JsonErrorKind::TooDeep);
@@ -339,10 +332,7 @@ fn default_depth_limit() {
 
 #[test]
 fn skipped_values_are_not_depth_counted() {
-    let limits = Limits {
-        max_bytes: 1 << 20,
-        max_depth: 2,
-    };
+    let limits = Limits::DEFAULT.with_max_bytes(1 << 20).with_max_depth(2);
     let input = format!(r#"{{"ignored":{},"id":9}}"#, nested_arrays(200));
     assert_eq!(
         json::from_str_bounded::<OnlyId>(&input, limits).unwrap(),
@@ -401,4 +391,41 @@ fn errors_display_and_source() {
     let error = json::from_str::<OnlyId>(r#"{"id":"x"}"#).unwrap_err();
     assert!(std::error::Error::source(&error).is_some());
     assert!(!error.to_string().is_empty());
+}
+
+/// An externally tagged enum, nested through its newtype variant.
+#[derive(Debug, Deserialize, PartialEq)]
+enum Chain {
+    End,
+    Link(Box<Chain>),
+    Pair(Box<Chain>, u8),
+    Named { next: Box<Chain> },
+}
+
+fn chain(levels: usize, open: &str, close: &str) -> String {
+    format!("{}\"End\"{}", open.repeat(levels), close.repeat(levels))
+}
+
+#[test]
+fn enum_variants_with_content_count_as_a_level() {
+    let limits = Limits::DEFAULT.with_max_bytes(1 << 20).with_max_depth(4);
+    for (open, close, fits) in [
+        (r#"{"Link":"#, "}", 4),
+        // The tuple variant's array is a level of its own, so each link is two.
+        (r#"{"Pair":["#, ",1]}", 2),
+        // So is the struct variant's object.
+        (r#"{"Named":{"next":"#, "}}", 2),
+    ] {
+        let ok = json::from_str_bounded::<Chain>(&chain(fits, open, close), limits);
+        assert!(ok.is_ok(), "{open}: {ok:?}");
+        let error =
+            json::from_str_bounded::<Chain>(&chain(fits + 1, open, close), limits).unwrap_err();
+        assert_eq!(error.kind(), JsonErrorKind::TooDeep, "{open}");
+        assert_eq!(error.limit(), Some(4), "{open}");
+    }
+    // A unit variant is a string, not a level.
+    assert_eq!(
+        json::from_str_bounded::<Chain>(r#""End""#, limits.with_max_depth(1)).unwrap(),
+        Chain::End
+    );
 }

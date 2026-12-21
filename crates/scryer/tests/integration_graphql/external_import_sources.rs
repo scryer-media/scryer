@@ -165,7 +165,9 @@ async fn source_import_shutdown_stops_queued_indexers_and_preserves_the_receipt(
 
 #[tokio::test]
 async fn source_import_missing_download_credential_is_accepted_and_fails_only_that_source() {
-    use scryer_application::external_import::ArrDownloadClient;
+    use scryer_application::external_import::{
+        ArrDownloadClient, ArrSettingValue, ProviderSettings,
+    };
     use scryer_application::{
         ExternalImportArrSourceKind, ExternalImportArrSourceWarmupResult,
         ExternalImportMonitorWarmupPhase, ExternalImportMonitorWarmupStatus,
@@ -177,7 +179,7 @@ async fn source_import_missing_download_credential_is_accepted_and_fails_only_th
         let id = begin.snapshot.session_id.clone();
         ctx.app.set_external_import_arr_source_warmup_result(&id, ExternalImportArrSourceWarmupResult {
             source_key: "credential-source".into(), kind: ExternalImportArrSourceKind::Radarr, base_url: "http://source-fixture.invalid".into(), version: None, root_folders: Vec::new(), title_root_paths: Vec::new(), naming_config: None, media_management_config: None, metadata_providers: Vec::new(), quality_profiles: Vec::new(), signal_warnings: Vec::new(), file_evidence_direct: 0, file_evidence_from_history: 0, file_evidence_partial: false, indexers: Vec::new(),
-            download_clients: vec![ArrDownloadClient { id: 1, name: "Masked download client".into(), implementation: "Sabnzbd".into(), fields: std::collections::HashMap::from([("host".into(), json!("download-fixture.invalid")),("port".into(),json!(8080)),("apiKey".into(),json!("********"))]) }],
+            download_clients: vec![ArrDownloadClient { id: 1, name: "Masked download client".into(), implementation: "Sabnzbd".into(), fields: ProviderSettings::from([("host".into(), ArrSettingValue::Text("download-fixture.invalid".into())),("port".into(),ArrSettingValue::Integer(8080)),("apiKey".into(),ArrSettingValue::Text("********".into()))]) }],
         }).await;
         let mut snapshot = begin.snapshot;
         snapshot.status = ExternalImportMonitorWarmupStatus::Completed; snapshot.phase = ExternalImportMonitorWarmupPhase::Ready;

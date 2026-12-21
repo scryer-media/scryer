@@ -864,7 +864,7 @@ fn from_preview_item(item: ListPreviewItem) -> ListPreviewItemPayload {
 /// A previewed title's poster is loaded by the browser from where it is
 /// published, at the size a poster is shown rather than the original.
 fn preview_poster_url(url: String) -> String {
-    scryer_application::image_upstream_variant_url(&url, ImageProxyKind::Poster.as_str(), "w250")
+    scryer_application::image_upstream_variant_url(&url, ImageProxyKind::Poster, "w250")
         .unwrap_or(url)
 }
 

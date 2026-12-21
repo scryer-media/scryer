@@ -192,7 +192,7 @@ impl MetadataGatewayClient {
             let file_url = file_url.clone();
             async move { Ok(client.get(file_url)) }
         };
-        let mut response = self
+        let response = self
             .send_reference_bundle_request(build_req, "SMG reference bundle download")
             .await?;
         if !response.status().is_success() {
@@ -201,23 +201,19 @@ impl MetadataGatewayClient {
                 response.status()
             )));
         }
-        let oversized =
-            || AppError::Repository("reference bundle exceeds the packed size limit".into());
-        if response
-            .content_length()
-            .is_some_and(|length| length > REFERENCE_BUNDLE_MAX_PACKED_BYTES as u64)
-        {
-            return Err(oversized());
-        }
-        let mut packed = Vec::new();
-        while let Some(chunk) = response.chunk().await.map_err(|error| {
-            AppError::Repository(format!("reference bundle read failed: {error}"))
-        })? {
-            if chunk.len() > REFERENCE_BUNDLE_MAX_PACKED_BYTES.saturating_sub(packed.len()) {
-                return Err(oversized());
-            }
-            packed.extend_from_slice(&chunk);
-        }
+        let packed =
+            scryer_outbound_http::read_body_bounded(response, REFERENCE_BUNDLE_MAX_PACKED_BYTES)
+                .await
+                .map_err(|error| match error {
+                    scryer_outbound_http::BoundedBodyError::TooLarge { .. } => {
+                        AppError::Repository(
+                            "reference bundle exceeds the packed size limit".into(),
+                        )
+                    }
+                    scryer_outbound_http::BoundedBodyError::Read(error) => {
+                        AppError::Repository(format!("reference bundle read failed: {error}"))
+                    }
+                })?;
 
         let hash = blake3_hex.clone();
         let json = tokio::task::spawn_blocking(move || unpack_and_verify(&packed, &hash))

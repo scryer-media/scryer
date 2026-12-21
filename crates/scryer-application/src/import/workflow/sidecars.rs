@@ -1222,7 +1222,7 @@ mod tests {
         write(
             &workspace,
             ".source-replacements-out.json",
-            &serde_json::to_vec(&vec![damaged.canonicalize().unwrap()]).unwrap(),
+            &scryer_codec::json::to_vec(&vec![damaged.canonicalize().unwrap()]).unwrap(),
         );
         let destination = write(fixture.path(), "library/renamed.mkv", b"repaired video");
         let plan = SceneSubtitlePlan::discover(

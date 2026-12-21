@@ -3,6 +3,8 @@
 use base64::Engine as _;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use jsonwebtoken::DecodingKey;
+use scryer_codec::json::lenient::{Array, OptionalObject, StringOrNumber, Text};
+use scryer_codec::lenient_object;
 
 use crate::error::{Endpoint, OAuthError};
 
@@ -137,15 +139,17 @@ impl KeySet {
         let malformed = OAuthError::ResponseMalformed {
             endpoint: Endpoint::Jwks,
         };
-        let document: serde_json::Value =
-            serde_json::from_slice(body).map_err(|_| malformed.clone())?;
-        let Some(entries) = document.get("keys").and_then(serde_json::Value::as_array) else {
+        // The body is at most `JWKS_LIMIT` bytes; each entry decodes into the
+        // few fields a key is judged by, the rest skipped unread.
+        let document: JwksWire =
+            scryer_codec::json::from_slice(body).map_err(|_| malformed.clone())?;
+        let Some(entries) = document.keys.into_items() else {
             return Err(malformed);
         };
         let keys: Vec<VerificationKey> = entries
-            .iter()
+            .into_iter()
             .take(MAX_KEYS)
-            .filter_map(parse_key)
+            .filter_map(|entry| entry.into_inner().and_then(parse_key))
             .collect();
         if keys.is_empty() {
             return Err(OAuthError::JwksInvalid);
@@ -175,32 +179,57 @@ impl KeySet {
     }
 }
 
-fn parse_key(value: &serde_json::Value) -> Option<VerificationKey> {
-    let object = value.as_object()?;
-    let text = |name: &str| object.get(name).and_then(serde_json::Value::as_str);
-    if object.contains_key("use") && text("use") != Some("sig") {
+lenient_object! {
+    /// A JWKS document: an object whose `keys` must be an array.
+    struct JwksWire (exact) {
+        keys: Array<OptionalObject<JwkWire>> = "keys",
+    }
+}
+
+lenient_object! {
+    /// One JWK, as sent. `use`, `key_ops`, `alg` and `kid` keep whether they
+    /// were sent at all, since a present value of the wrong type rules the
+    /// key out; the key material reads as absent unless it is a string.
+    struct JwkWire (exact) {
+        key_use: StringOrNumber = "use",
+        key_ops: Array<StringOrNumber> = "key_ops",
+        alg: StringOrNumber = "alg",
+        kid: StringOrNumber = "kid",
+        kty: Text = "kty",
+        n: Text = "n",
+        e: Text = "e",
+        crv: Text = "crv",
+        x: Text = "x",
+        y: Text = "y",
+    }
+}
+
+fn parse_key(jwk: JwkWire) -> Option<VerificationKey> {
+    if jwk.key_use != StringOrNumber::Absent && jwk.key_use.as_str() != Some("sig") {
         return None;
     }
-    if let Some(ops) = object.get("key_ops") {
-        let verifies = ops
-            .as_array()
-            .is_some_and(|ops| ops.iter().any(|op| op.as_str() == Some("verify")));
-        if !verifies {
-            return None;
+    match &jwk.key_ops {
+        Array::Absent => {}
+        Array::Items(ops) => {
+            if !ops.iter().any(|op| op.as_str() == Some("verify")) {
+                return None;
+            }
         }
+        Array::Other => return None,
     }
     // A key that names an algorithm we do not allow is not ours to use.
-    let alg = match object.get("alg") {
-        None => None,
-        Some(value) => Some(SigningAlgorithm::from_protocol(value.as_str()?)?),
+    let alg = match &jwk.alg {
+        StringOrNumber::Absent => None,
+        value => Some(SigningAlgorithm::from_protocol(value.as_str()?)?),
     };
-    let kid = match object.get("kid") {
-        None => None,
-        Some(value) => Some(value.as_str()?.to_string()),
+    let kid = match jwk.kid {
+        StringOrNumber::Absent => None,
+        StringOrNumber::String(kid) => Some(kid),
+        StringOrNumber::Number(_) | StringOrNumber::Other => return None,
     };
-    let (kind, key) = match text("kty")? {
+    let (kind, key) = match jwk.kty.as_deref()? {
         "RSA" => {
-            let n = text("n")?;
+            let n = jwk.n.as_deref()?;
             let modulus = URL_SAFE_NO_PAD.decode(n).ok()?;
             let significant = modulus.iter().skip_while(|byte| **byte == 0).count();
             if significant * 8 < MIN_RSA_MODULUS_BITS {
@@ -208,16 +237,16 @@ fn parse_key(value: &serde_json::Value) -> Option<VerificationKey> {
             }
             (
                 KeyKind::Rsa,
-                DecodingKey::from_rsa_components(n, text("e")?).ok()?,
+                DecodingKey::from_rsa_components(n, jwk.e.as_deref()?).ok()?,
             )
         }
         "EC" => {
-            let (kind, len) = match text("crv")? {
+            let (kind, len) = match jwk.crv.as_deref()? {
                 "P-256" => (KeyKind::EcP256, 32),
                 "P-384" => (KeyKind::EcP384, 48),
                 _ => return None,
             };
-            let (x, y) = (text("x")?, text("y")?);
+            let (x, y) = (jwk.x.as_deref()?, jwk.y.as_deref()?);
             if URL_SAFE_NO_PAD.decode(x).ok()?.len() != len
                 || URL_SAFE_NO_PAD.decode(y).ok()?.len() != len
             {
@@ -226,10 +255,10 @@ fn parse_key(value: &serde_json::Value) -> Option<VerificationKey> {
             (kind, DecodingKey::from_ec_components(x, y).ok()?)
         }
         "OKP" => {
-            if text("crv")? != "Ed25519" {
+            if jwk.crv.as_deref()? != "Ed25519" {
                 return None;
             }
-            let x = text("x")?;
+            let x = jwk.x.as_deref()?;
             if URL_SAFE_NO_PAD.decode(x).ok()?.len() != 32 {
                 return None;
             }
@@ -362,6 +391,35 @@ mod tests {
         assert_eq!(
             shared.candidates(Some("a"), SigningAlgorithm::ES256).len(),
             2
+        );
+    }
+
+    #[test]
+    fn a_present_field_of_the_wrong_type_rules_a_key_out() {
+        let mut null_use = ec_key("null-use");
+        null_use["use"] = serde_json::Value::Null;
+        let mut null_ops = ec_key("null-ops");
+        null_ops["key_ops"] = serde_json::Value::Null;
+        let mut number_kid = ec_key("number-kid");
+        number_kid["kid"] = 7.into();
+        let mut null_alg = ec_key("null-alg");
+        null_alg["alg"] = serde_json::Value::Null;
+        let body = serde_json::json!({
+            "keys": [null_use, null_ops, number_kid, null_alg, "not a key", null, ec_key("good")]
+        });
+        let set = KeySet::parse(body.to_string().as_bytes()).unwrap();
+        for kid in ["null-use", "null-ops", "null-alg"] {
+            assert!(
+                set.candidates(Some(kid), SigningAlgorithm::ES256)
+                    .is_empty(),
+                "{kid}"
+            );
+        }
+        // Only the good key is left, so it answers a token without a kid.
+        assert_eq!(set.candidates(None, SigningAlgorithm::ES256).len(), 1);
+        assert_eq!(
+            set.candidates(Some("good"), SigningAlgorithm::ES256).len(),
+            1
         );
     }
 

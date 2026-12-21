@@ -1,67 +1,144 @@
-//! Nesting-depth bound enforced during the one decode pass.
+//! Nesting-depth and item-count bounds enforced during the one decode pass.
 //!
 //! [`Guarded`] wraps any `serde::Deserializer` and every visitor, seed,
 //! sequence, map and enum access it hands out. Each time the parser hands a
 //! visitor an array or object (`visit_seq` / `visit_map`), the shared
-//! [`Depth`] counter goes up for as long as that container is being read. One
-//! level past the limit fails with a `custom` error and marks the counter, so
-//! the caller reports [`JsonErrorKind::TooDeep`](super::JsonErrorKind::TooDeep)
-//! from the mark, never from message text.
+//! [`Budget`] depth counter goes up for as long as that container is being
+//! read; so does the object around an externally tagged enum variant that
+//! carries content, while that content is read. Each element the target reads from an array (`next_element_seed`)
+//! and each member it reads from an object (`next_key_seed`) counts one item
+//! against that container and one against the document. One past any bound
+//! fails with a `custom` error and records which bound it was, so the caller
+//! reports [`JsonErrorKind::TooDeep`](super::JsonErrorKind::TooDeep) or
+//! [`JsonErrorKind::TooMany`](super::JsonErrorKind::TooMany) from the record,
+//! never from message text.
+//!
+//! Serde drives the visit, so an item is counted once the target has read
+//! it: the item past a bound is decoded, then refused. At most one item past
+//! each bound is ever held.
 //!
 //! The parser recurses only for values the target type decodes, which all pass
 //! through the guard, so the decoder's stack depth is bounded by the limit.
 //! Values the target skips (`IgnoredAny`, unknown fields) are skipped by the
 //! parser's iterative skipper, which keeps its stack in a heap vector bounded
-//! by the input size, and are not counted.
+//! by the input size. They are neither depth- nor item-counted: nothing is
+//! built from them, and [`Limits::max_bytes`](super::Limits::max_bytes)
+//! bounds the work.
 
 use std::cell::Cell;
 use std::fmt;
+
+use super::error::{CountLimit, JsonError};
 
 use serde::de::{
     self, DeserializeSeed, Deserializer, EnumAccess, MapAccess, SeqAccess, VariantAccess, Visitor,
 };
 
-/// Shared depth counter for one decode.
-pub(crate) struct Depth {
-    limit: usize,
-    current: Cell<usize>,
-    exceeded: Cell<bool>,
+/// Which bound a guarded decode went past.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Exceeded {
+    Depth,
+    Items(CountLimit),
 }
 
-impl Depth {
-    pub(crate) fn new(limit: usize) -> Self {
+/// Shared depth and item counters for one decode.
+pub(crate) struct Budget {
+    max_depth: usize,
+    max_items: usize,
+    max_nodes: usize,
+    current: Cell<usize>,
+    nodes: Cell<usize>,
+    exceeded: Cell<Option<Exceeded>>,
+}
+
+impl Budget {
+    /// Counters for a decode whose outermost value sits at nesting level
+    /// `level` (0 for a whole document).
+    pub(crate) fn new(max_depth: usize, max_items: usize, max_nodes: usize, level: usize) -> Self {
         Self {
-            limit,
-            current: Cell::new(0),
-            exceeded: Cell::new(false),
+            max_depth,
+            max_items,
+            max_nodes,
+            current: Cell::new(level),
+            nodes: Cell::new(0),
+            exceeded: Cell::new(None),
         }
     }
 
-    pub(crate) fn limit(&self) -> usize {
-        self.limit
-    }
-
-    /// Whether any container went past the limit during this decode.
-    pub(crate) fn exceeded(&self) -> bool {
-        self.exceeded.get()
+    /// The bound this decode went past, as the codec's error, with the
+    /// parser's position when it gave one.
+    pub(crate) fn refusal(
+        &self,
+        line: Option<usize>,
+        column: Option<usize>,
+        offset: Option<usize>,
+    ) -> Option<JsonError> {
+        let error = match self.exceeded.get()? {
+            Exceeded::Depth => JsonError::too_deep(self.max_depth, line, column),
+            Exceeded::Items(CountLimit::PerContainer) => {
+                JsonError::too_many(self.max_items, CountLimit::PerContainer, line, column)
+            }
+            Exceeded::Items(CountLimit::Total) => {
+                JsonError::too_many(self.max_nodes, CountLimit::Total, line, column)
+            }
+        };
+        Some(error.with_offset(offset))
     }
 
     fn enter<E: de::Error>(&self) -> Result<Level<'_>, E> {
         let next = self.current.get() + 1;
-        if next > self.limit {
-            self.exceeded.set(true);
+        if next > self.max_depth {
+            self.exceeded.set(Some(Exceeded::Depth));
             return Err(E::custom(format_args!(
                 "arrays and objects nest deeper than {} levels",
-                self.limit
+                self.max_depth
             )));
         }
         self.current.set(next);
         Ok(Level(self))
     }
+
+    /// [`Budget::count`] for an item the codec reads itself rather than
+    /// through a visitor, reported as the codec's error.
+    pub(crate) fn count_item(&self, held: usize) -> Result<(), JsonError> {
+        match self.count::<serde::de::value::Error>(held) {
+            Ok(()) => Ok(()),
+            Err(_) => Err(self.refusal(None, None, None).unwrap_or_else(|| {
+                JsonError::too_many(self.max_items, CountLimit::PerContainer, None, None)
+            })),
+        }
+    }
+
+    pub(crate) fn max_depth(&self) -> usize {
+        self.max_depth
+    }
+
+    /// Count one item read from a container that has now yielded `held`
+    /// items, `held` included.
+    pub(crate) fn count<E: de::Error>(&self, held: usize) -> Result<(), E> {
+        if held > self.max_items {
+            self.exceeded
+                .set(Some(Exceeded::Items(CountLimit::PerContainer)));
+            return Err(E::custom(format_args!(
+                "an array or object holds more than {} items",
+                self.max_items
+            )));
+        }
+        let nodes = self.nodes.get().saturating_add(1);
+        if nodes > self.max_nodes {
+            self.exceeded.set(Some(Exceeded::Items(CountLimit::Total)));
+            return Err(E::custom(format_args!(
+                "the document holds more than {} items",
+                self.max_nodes
+            )));
+        }
+        self.nodes.set(nodes);
+        Ok(())
+    }
 }
 
 /// One open container. Dropping it closes the level, on success and on error.
-struct Level<'s>(&'s Depth);
+struct Level<'s>(&'s Budget);
 
 impl Drop for Level<'_> {
     fn drop(&mut self) {
@@ -73,43 +150,45 @@ impl Drop for Level<'_> {
 /// A deserializer whose containers are depth-counted.
 pub(crate) struct Guarded<'s, D> {
     inner: D,
-    depth: &'s Depth,
+    depth: &'s Budget,
 }
 
 impl<'s, D> Guarded<'s, D> {
-    pub(crate) fn new(inner: D, depth: &'s Depth) -> Self {
+    pub(crate) fn new(inner: D, depth: &'s Budget) -> Self {
         Self { inner, depth }
     }
 }
 
 struct GuardedVisitor<'s, V> {
     inner: V,
-    depth: &'s Depth,
+    depth: &'s Budget,
 }
 
 struct GuardedSeed<'s, S> {
     inner: S,
-    depth: &'s Depth,
+    depth: &'s Budget,
 }
 
 struct GuardedSeq<'s, A> {
     inner: A,
-    depth: &'s Depth,
+    depth: &'s Budget,
+    held: usize,
 }
 
 struct GuardedMap<'s, A> {
     inner: A,
-    depth: &'s Depth,
+    depth: &'s Budget,
+    held: usize,
 }
 
 struct GuardedEnum<'s, A> {
     inner: A,
-    depth: &'s Depth,
+    depth: &'s Budget,
 }
 
 struct GuardedVariant<'s, A> {
     inner: A,
-    depth: &'s Depth,
+    depth: &'s Budget,
 }
 
 macro_rules! forward_deserialize {
@@ -318,6 +397,7 @@ impl<'de, 's, V: Visitor<'de>> Visitor<'de> for GuardedVisitor<'s, V> {
         self.inner.visit_seq(GuardedSeq {
             inner: seq,
             depth: self.depth,
+            held: 0,
         })
     }
 
@@ -326,6 +406,7 @@ impl<'de, 's, V: Visitor<'de>> Visitor<'de> for GuardedVisitor<'s, V> {
         self.inner.visit_map(GuardedMap {
             inner: map,
             depth: self.depth,
+            held: 0,
         })
     }
 
@@ -355,10 +436,15 @@ impl<'de, 's, A: SeqAccess<'de>> SeqAccess<'de> for GuardedSeq<'s, A> {
         &mut self,
         seed: T,
     ) -> Result<Option<T::Value>, A::Error> {
-        self.inner.next_element_seed(GuardedSeed {
+        let element = self.inner.next_element_seed(GuardedSeed {
             inner: seed,
             depth: self.depth,
-        })
+        })?;
+        if element.is_some() {
+            self.held = self.held.saturating_add(1);
+            self.depth.count::<A::Error>(self.held)?;
+        }
+        Ok(element)
     }
 
     fn size_hint(&self) -> Option<usize> {
@@ -373,10 +459,15 @@ impl<'de, 's, A: MapAccess<'de>> MapAccess<'de> for GuardedMap<'s, A> {
         &mut self,
         seed: K,
     ) -> Result<Option<K::Value>, A::Error> {
-        self.inner.next_key_seed(GuardedSeed {
+        let key = self.inner.next_key_seed(GuardedSeed {
             inner: seed,
             depth: self.depth,
-        })
+        })?;
+        if key.is_some() {
+            self.held = self.held.saturating_add(1);
+            self.depth.count::<A::Error>(self.held)?;
+        }
+        Ok(key)
     }
 
     fn next_value_seed<T: DeserializeSeed<'de>>(&mut self, seed: T) -> Result<T::Value, A::Error> {
@@ -421,6 +512,9 @@ impl<'de, 's, A: VariantAccess<'de>> VariantAccess<'de> for GuardedVariant<'s, A
     }
 
     fn newtype_variant_seed<T: DeserializeSeed<'de>>(self, seed: T) -> Result<T::Value, A::Error> {
+        // A variant with content is the object `{"Variant": content}`: one
+        // level, open while the content is read. A unit variant is a string.
+        let _level = self.depth.enter::<A::Error>()?;
         self.inner.newtype_variant_seed(GuardedSeed {
             inner: seed,
             depth: self.depth,
@@ -428,6 +522,7 @@ impl<'de, 's, A: VariantAccess<'de>> VariantAccess<'de> for GuardedVariant<'s, A
     }
 
     fn tuple_variant<V: Visitor<'de>>(self, len: usize, visitor: V) -> Result<V::Value, A::Error> {
+        let _level = self.depth.enter::<A::Error>()?;
         self.inner.tuple_variant(
             len,
             GuardedVisitor {
@@ -442,6 +537,7 @@ impl<'de, 's, A: VariantAccess<'de>> VariantAccess<'de> for GuardedVariant<'s, A
         fields: &'static [&'static str],
         visitor: V,
     ) -> Result<V::Value, A::Error> {
+        let _level = self.depth.enter::<A::Error>()?;
         self.inner.struct_variant(
             fields,
             GuardedVisitor {

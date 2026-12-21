@@ -229,27 +229,21 @@ impl SrrdbHttpFilenameLookup {
             return Ok(None);
         }
 
-        let mut body: Vec<u8> = Vec::new();
-        let mut stream = response.bytes_stream();
-        loop {
-            let chunk = match tokio::time::timeout_at(deadline, {
-                use futures_util::StreamExt;
-                stream.next()
-            })
-            .await
-            {
-                Err(_) => {
-                    tracing::debug!(%url, label, "srrdb body read timed out");
-                    return Err(SrrdbOutage);
-                }
-                Ok(None) => break,
-                Ok(Some(Err(error))) => {
-                    tracing::debug!(%url, label, %error, "srrdb body read failed");
-                    return Err(SrrdbOutage);
-                }
-                Ok(Some(Ok(chunk))) => chunk,
-            };
-            if body.len().saturating_add(chunk.len()) > body_cap_bytes {
+        let body = match tokio::time::timeout_at(
+            deadline,
+            scryer_outbound_http::read_body_bounded(response, body_cap_bytes),
+        )
+        .await
+        {
+            Err(_) => {
+                tracing::debug!(%url, label, "srrdb body read timed out");
+                return Err(SrrdbOutage);
+            }
+            Ok(Err(scryer_outbound_http::BoundedBodyError::Read(error))) => {
+                tracing::debug!(%url, label, %error, "srrdb body read failed");
+                return Err(SrrdbOutage);
+            }
+            Ok(Err(scryer_outbound_http::BoundedBodyError::TooLarge { .. })) => {
                 tracing::debug!(
                     %url,
                     label,
@@ -258,10 +252,10 @@ impl SrrdbHttpFilenameLookup {
                 );
                 return Ok(None);
             }
-            body.extend_from_slice(&chunk);
-        }
+            Ok(Ok(body)) => body,
+        };
 
-        match serde_json::from_slice::<T>(&body) {
+        match scryer_codec::json::from_slice::<T>(&body) {
             Ok(parsed) => Ok(Some(parsed)),
             Err(error) => {
                 tracing::debug!(%url, label, %error, "srrdb response was not the expected JSON");

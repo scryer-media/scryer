@@ -5,6 +5,7 @@ import { SingleSelectField } from "@/components/ui/select";
 import { useTranslate } from "@/lib/context/translate-context";
 import { useGlobalStatus } from "@/lib/context/global-status-context";
 import { useSessionUser } from "@/lib/hooks/use-auth";
+import { useSubsystemOffered } from "@/lib/subsystems/use-subsystems";
 import { setTitleSubtitleLanguageProfileMutation } from "@/lib/graphql/mutations";
 import { titleSubtitleLanguageProfileQuery } from "@/lib/graphql/queries";
 import { userFacingGraphQlErrorMessage } from "@/lib/graphql/error-message";
@@ -34,7 +35,8 @@ export function TitleSubtitleProfileControl({
   libraryId: string | null;
 }) {
   const user = useSessionUser();
-  if (!canManageLibrarySubtitles(user, libraryId)) return null;
+  const offered = useSubsystemOffered("SUBTITLES");
+  if (!offered || !canManageLibrarySubtitles(user, libraryId)) return null;
   return <TitleSubtitleProfilePicker titleId={titleId} />;
 }
 

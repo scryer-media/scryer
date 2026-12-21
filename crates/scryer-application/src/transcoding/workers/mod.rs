@@ -1050,7 +1050,7 @@ impl AppUseCase {
         let check_in_json = check_in.to_stored_json().unwrap_or_else(|| {
             // Bounded fields cannot reach the cap; keep the facts that matter
             // for health if they somehow do.
-            serde_json::to_string(&WorkerCheckIn {
+            scryer_codec::json::to_string(&WorkerCheckIn {
                 health_problems: check_in.health_problems.clone(),
                 ..WorkerCheckIn::default()
             })
@@ -1378,7 +1378,7 @@ impl TranscodeWorkerRepository for InMemoryTranscodeWorkerRepository {
         worker.ffmpeg_release = record.ffmpeg_release;
         worker.ffmpeg_source = record.ffmpeg_source;
         worker.current_run_id = record.current_run_id;
-        worker.check_in = serde_json::from_str(&record.check_in_json).ok();
+        worker.check_in = scryer_codec::json::from_str(&record.check_in_json).ok();
         Ok(())
     }
 

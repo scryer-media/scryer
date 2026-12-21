@@ -42,6 +42,11 @@ import type {
 import { FACET_REGISTRY } from "../../lib/facets/registry.ts";
 import type { FacetDefinition } from "../../lib/facets/registry.ts";
 import { buildListsPath } from "../../lib/utils/routing.ts";
+import {
+  NO_HIDDEN_SUBSYSTEMS,
+  isRouteCommandHidden,
+  type HiddenSubsystems,
+} from "../../lib/subsystems/subsystems.ts";
 import type { AuthUser } from "@/lib/hooks/use-auth";
 import {
   APP_PERMISSIONS,
@@ -78,6 +83,8 @@ type BuildRouteCommandsArgs = {
   personalListsRefused?: boolean;
   /** Transcoding is offered on this instance (`useTranscodingAvailable()`). */
   transcodingAvailable?: boolean;
+  /** Subsystems hidden for the instance (`useHiddenSubsystems()`). */
+  hiddenSubsystems?: HiddenSubsystems;
   activityImportCount?: number;
   /**
    * Navigates to a canonical path. Panes that `onNavigate` has no section
@@ -125,6 +132,7 @@ export function buildRouteCommands({
   facets = FACET_REGISTRY,
   personalListsRefused = false,
   transcodingAvailable = false,
+  hiddenSubsystems = NO_HIDDEN_SUBSYSTEMS,
   activityImportCount = 0,
   onNavigatePath,
   onNavigate,
@@ -320,7 +328,7 @@ export function buildRouteCommands({
         })
       : [];
 
-  return [
+  const commands: RouteCommand[] = [
     ...(canAccessDashboard(canManageSystemSettings)
       ? [
           {
@@ -999,4 +1007,9 @@ export function buildRouteCommands({
         ]
       : []),
   ];
+  return hiddenSubsystems.size === 0
+    ? commands
+    : commands.filter(
+        (command) => !isRouteCommandHidden(command.id, hiddenSubsystems),
+      );
 }

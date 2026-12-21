@@ -10,8 +10,10 @@
 //! insertion points: the pre-submission NZB metadata gate (live) and the
 //! newznab/torznab response-attribute lane (later).
 
-use quick_xml::Reader;
+use std::borrow::Cow;
+
 use quick_xml::events::{BytesStart, Event};
+use scryer_codec::xml;
 use scryer_domain::MediaFacet;
 
 use crate::{AppError, AppResult};
@@ -142,8 +144,8 @@ where
 /// was already recovered. XML entities are resolved, so `TV &gt; Anime` is
 /// returned as `TV > Anime`.
 pub fn nzb_head_category(nzb_head_bytes: &[u8]) -> Option<String> {
-    let head_text = String::from_utf8_lossy(nzb_head_bytes);
-    let mut reader = Reader::from_str(&head_text);
+    let head_text = probe_text(nzb_head_bytes);
+    let mut reader = xml::reader(head_text.as_bytes());
     let mut in_head = false;
     let mut capturing = false;
     let mut value = String::new();
@@ -165,22 +167,17 @@ pub fn nzb_head_category(nzb_head_bytes: &[u8]) -> Option<String> {
                 }
             }
             Ok(Event::Text(ref text)) if capturing => {
-                if let Ok(decoded) = quick_xml::escape::unescape(text.as_ref()) {
-                    value.push_str(&decoded);
-                }
+                value.push_str(&xml::text_content(text));
             }
             // CDATA carries the literal category text with no entity escaping;
             // skipping it would let `<![CDATA[TV > Anime]]>` dodge the gate.
             Ok(Event::CData(ref cdata)) if capturing => {
-                value.push_str(cdata.as_ref());
+                value.push_str(&xml::cdata_content(cdata));
             }
+            // An unknown entity contributes nothing, as before.
             Ok(Event::GeneralRef(ref reference)) if capturing => {
-                if let Ok(Some(character)) = reference.resolve_char_ref() {
-                    value.push(character);
-                } else if let Some(entity) =
-                    quick_xml::escape::resolve_predefined_entity(reference.as_ref())
-                {
-                    value.push_str(entity);
+                if let Ok(resolved) = xml::resolve_ref(reference) {
+                    resolved.push_to(&mut value);
                 }
             }
             Ok(Event::End(ref end)) => match local_name_lowercase(end.name().as_ref()).as_str() {
@@ -259,6 +256,20 @@ fn newznab_id_family(newznab_id: u32) -> Option<IndexerCategoryFamily> {
         2000..=2999 => Some(IndexerCategoryFamily::Movies),
         5000..=5999 => Some(IndexerCategoryFamily::Tv),
         _ => None,
+    }
+}
+
+/// The probe as text without copying. The probe is a byte prefix, so it may
+/// end inside a multi-byte character: that incomplete tail is dropped. Only
+/// invalid bytes before the end force a lossy copy.
+fn probe_text(bytes: &[u8]) -> Cow<'_, str> {
+    match scryer_codec::text::utf8(bytes) {
+        Ok(text) => Cow::Borrowed(text),
+        Err(error) if error.error_len().is_none() => {
+            let valid = bytes.get(..error.valid_up_to()).unwrap_or_default();
+            scryer_codec::text::utf8_lossy(valid)
+        }
+        Err(_) => scryer_codec::text::utf8_lossy(bytes),
     }
 }
 
@@ -572,5 +583,22 @@ mod tests {
     fn nzb_head_category_reads_cdata_wrapped_values() {
         let nzb = br#"<?xml version="1.0"?><nzb><head><meta type="category"><![CDATA[TV > Anime]]></meta></head><file/></nzb>"#;
         assert_eq!(nzb_head_category(nzb).as_deref(), Some("TV > Anime"));
+    }
+
+    #[test]
+    fn nzb_head_category_survives_a_probe_cut_inside_a_character() {
+        let mut nzb =
+            br#"<nzb><head><meta type="category">TV &#62; Anim&#xE9;</meta></head><file subject=""#
+                .to_vec();
+        nzb.extend_from_slice(&"\u{e9}".as_bytes()[..1]);
+        assert_eq!(nzb_head_category(&nzb).as_deref(), Some("TV > Anim\u{e9}"));
+    }
+
+    #[test]
+    fn nzb_head_category_reads_past_invalid_bytes_outside_the_category() {
+        let mut nzb = br#"<nzb><head><meta type="title">"#.to_vec();
+        nzb.push(0xff);
+        nzb.extend_from_slice(br#"</meta><meta type="category">Movies</meta></head></nzb>"#);
+        assert_eq!(nzb_head_category(&nzb).as_deref(), Some("Movies"));
     }
 }

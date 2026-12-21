@@ -833,41 +833,27 @@ fn discovery_item_records_wire_canonical_tags_and_theme_terms() {
         target_kind: "movie".to_string(),
         resolved: true,
         display_title: "The Example".to_string(),
-        source_tags: vec![
-            serde_json::json!({
-                "source": "mal",
-                "category": "theme",
-                "name": "mal:theme:psychological",
-                "canonical": "canonical:theme:psychological"
-            }),
-            serde_json::json!("canonical:theme:survival"),
-        ],
-        canonical_tags: vec![
-            serde_json::json!({
-                "key": "canonical:genre:action",
-                "category": "genre",
-                "name": "action",
-                "confidence": 1.0,
-            }),
-            serde_json::json!({
-                "key": "canonical:genre:drama",
-                "category": "genre",
-                "name": "Drama",
-                "confidence": 1.0,
-            }),
-            serde_json::json!({
-                "key": "canonical:theme:isekai",
-                "category": "theme",
-                "name": "Isekai",
-                "confidence": 1.0,
-            }),
-            serde_json::json!({
-                "key": "adult-cast",
-                "category": "theme",
-                "name": "Adult Cast",
-                "confidence": 1.0,
-            }),
-        ],
+        source_tags: vec![DiscoverySourceTag {
+            source: "mal".to_string(),
+            category: "theme".to_string(),
+            key: "canonical:theme:psychological".to_string(),
+            name: "Psychological".to_string(),
+        }],
+        canonical_tags: [
+            ("canonical:genre:action", "genre", "action"),
+            ("canonical:genre:drama", "genre", "Drama"),
+            ("canonical:theme:isekai", "theme", "Isekai"),
+            ("adult-cast", "theme", "Adult Cast"),
+        ]
+        .into_iter()
+        .map(|(key, category, name)| CanonicalMediaTag {
+            key: key.to_string(),
+            category: category.to_string(),
+            name: name.to_string(),
+            confidence: Some(1.0),
+            ..CanonicalMediaTag::default()
+        })
+        .collect(),
         facet_terms: vec![
             "raw:compat".to_string(),
             "canonical:genre:drama".to_string(),
@@ -913,6 +899,361 @@ fn discovery_item_records_wire_canonical_tags_and_theme_terms() {
             .facet_terms
             .contains(&"canonical:theme:psychological".to_string())
     );
+}
+
+/// An SMG discovery title with every typed field present, its object keys in
+/// an order unlike the documents' selection order, and fields Scryer does not
+/// keep, which are skipped.
+const SMG_TYPED_DISCOVERY_TITLE: &str = r#"{
+    "rank_components": [
+        {"value": 0.25, "name": "related:score"},
+        {"name": "taste:grade", "value": 3}
+    ],
+    "target_key": "tmdb:movie:910001",
+    "target_kind": "movie",
+    "resolved": false,
+    "resolved_title_id": "",
+    "display_title": "Lanternfall",
+    "original_title": "Lanternfall",
+    "year": 2025,
+    "poster_path": "",
+    "poster_url": "https://example.invalid/lanternfall.jpg",
+    "overview": "",
+    "content_type": "movie",
+    "rating": null,
+    "background_url": "",
+    "source_tags": [
+        {"weight": 0.5, "name": " Heist ", "is_adult": false, "key": "tmdb:keyword:heist",
+         "rank": 3, "category": "keyword", "source": "tmdb", "is_spoiler": false},
+        {"key": "anidb:tag:1-tmdb", "source": "TMDB", "category": "", "name": ""}
+    ],
+    "canonical_tags": [
+        {"sources": ["tmdb"], "is_spoiler": false, "source_tag_keys": ["tmdb:genre:80"],
+         "name": "Crime", "key": "canonical:genre:crime", "is_adult": false,
+         "category": "genre", "confidence": 0.9}
+    ],
+    "chart_signals": [
+        {"score": 12.5, "chart_key": "example.trending", "source": "example", "rank": 4},
+        {"chart_key": "EXAMPLE.TRENDING"},
+        {"chart_key": " "},
+        {"chart_key": "example.top_rated"}
+    ],
+    "provider_signals": [
+        {"access_type": "flatrate", "key": "tmdb:8", "region": "US", "name": "Example Stream"},
+        {"key": "tmdb:9"}
+    ],
+    "source_count": 1,
+    "edge_count": 1,
+    "relation_count": 1,
+    "source_subject_count": 1,
+    "rank_score": 0.5,
+    "best_source": "tmdb",
+    "tmdb_collection_id": null
+}"#;
+
+#[test]
+fn typed_discovery_title_decodes_every_signal_field_in_any_key_order() {
+    let item: DiscoveryTitle =
+        serde_json::from_str(SMG_TYPED_DISCOVERY_TITLE).expect("typed discovery title decodes");
+
+    assert_eq!(
+        item.source_tags,
+        vec![
+            DiscoverySourceTag {
+                source: "tmdb".to_string(),
+                category: "keyword".to_string(),
+                key: "tmdb:keyword:heist".to_string(),
+                name: " Heist ".to_string(),
+            },
+            DiscoverySourceTag {
+                source: "TMDB".to_string(),
+                category: String::new(),
+                key: "anidb:tag:1-tmdb".to_string(),
+                name: String::new(),
+            },
+        ]
+    );
+    assert_eq!(
+        item.canonical_tags,
+        vec![CanonicalMediaTag {
+            key: "canonical:genre:crime".to_string(),
+            category: "genre".to_string(),
+            name: "Crime".to_string(),
+            confidence: Some(0.9),
+            sources: vec!["tmdb".to_string()],
+            source_tag_keys: vec!["tmdb:genre:80".to_string()],
+            ..CanonicalMediaTag::default()
+        }]
+    );
+    assert_eq!(
+        item.chart_signals
+            .iter()
+            .map(|signal| signal.chart_key.as_str())
+            .collect::<Vec<_>>(),
+        [
+            "example.trending",
+            "EXAMPLE.TRENDING",
+            " ",
+            "example.top_rated"
+        ]
+    );
+    assert_eq!(
+        item.provider_signals
+            .iter()
+            .map(|signal| signal.key.as_str())
+            .collect::<Vec<_>>(),
+        ["tmdb:8", "tmdb:9"]
+    );
+    assert_eq!(
+        item.rank_components,
+        vec![
+            DiscoveryRankComponent {
+                name: "related:score".to_string(),
+                value: 0.25,
+            },
+            DiscoveryRankComponent {
+                name: "taste:grade".to_string(),
+                value: 3.0,
+            },
+        ]
+    );
+}
+
+#[test]
+fn typed_discovery_title_rejects_a_signal_missing_a_field_smg_declares_non_null() {
+    let payload = SMG_TYPED_DISCOVERY_TITLE.replace(
+        r#"{"name": "taste:grade", "value": 3}"#,
+        r#"{"name": "taste:grade"}"#,
+    );
+    assert!(serde_json::from_str::<DiscoveryTitle>(&payload).is_err());
+}
+
+#[test]
+fn discovery_item_record_builds_signal_records_from_typed_fields() {
+    let now = Utc.timestamp_opt(0, 0).unwrap();
+    let item: DiscoveryTitle =
+        serde_json::from_str(SMG_TYPED_DISCOVERY_TITLE).expect("typed discovery title decodes");
+
+    let records = snapshot_item_records("run-1", "run-1", &[item], &HashMap::new(), now)
+        .expect("discovery item records should build");
+
+    let record = &records[0];
+    assert_eq!(
+        record.source_tags,
+        vec![
+            DiscoverySourceTagRecord {
+                category: Some("keyword".to_string()),
+                name: Some("Heist".to_string()),
+                values: vec!["tmdb".to_string(), "tmdb:keyword:heist".to_string()],
+            },
+            DiscoverySourceTagRecord {
+                category: None,
+                name: None,
+                values: vec!["TMDB".to_string(), "anidb:tag:1-tmdb".to_string()],
+            },
+        ]
+    );
+    assert_eq!(
+        record.chart_signals,
+        ["example.trending", "example.top_rated"]
+    );
+    assert_eq!(record.provider_signals, ["tmdb:8", "tmdb:9"]);
+    assert_eq!(
+        record.rank_components,
+        vec![
+            DiscoveryRankComponentRecord {
+                component_index: 0,
+                component_name: Some("related:score".to_string()),
+                component_value: Some(0.25),
+            },
+            DiscoveryRankComponentRecord {
+                component_index: 1,
+                component_name: Some("taste:grade".to_string()),
+                component_value: Some(3.0),
+            },
+        ]
+    );
+    assert_eq!(record.canonical_tags.len(), 1);
+    assert_eq!(record.canonical_tags[0].key, "canonical:genre:crime");
+    assert_eq!(record.facet_terms, ["canonical:genre:crime"]);
+}
+
+#[test]
+fn canonical_tag_terms_come_from_typed_fields_with_a_slug_fallback() {
+    let tag = |key: &str, category: &str, name: &str, source_tag_keys: &[&str]| CanonicalMediaTag {
+        key: key.to_string(),
+        category: category.to_string(),
+        name: name.to_string(),
+        source_tag_keys: source_tag_keys.iter().map(|key| key.to_string()).collect(),
+        ..CanonicalMediaTag::default()
+    };
+
+    assert_eq!(
+        canonical_discovery_terms_from_canonical_tag(&tag(
+            "canonical:genre:crime",
+            "genre",
+            "Crime",
+            &["canonical:theme:heist", "canonical:genre:crime"],
+        )),
+        ["canonical:genre:crime", "canonical:theme:heist"]
+    );
+    assert_eq!(
+        canonical_discovery_terms_from_canonical_tag(&tag(
+            "mal:theme:Time Travel",
+            "Theme",
+            "",
+            &[]
+        )),
+        ["canonical:theme:time-travel"]
+    );
+    assert_eq!(
+        canonical_discovery_terms_from_canonical_tag(&tag("", "genre", "Slice of Life", &[])),
+        ["canonical:genre:slice-of-life"]
+    );
+    assert!(
+        canonical_discovery_terms_from_canonical_tag(&tag(
+            "keyword:heist",
+            "keyword",
+            "Heist",
+            &[]
+        ))
+        .is_empty()
+    );
+    assert!(canonical_discovery_terms_from_canonical_tag(&tag(" ", "genre", " ", &[])).is_empty());
+}
+
+#[test]
+fn stored_rank_component_values_read_numbers_and_legacy_text() {
+    let read = |json: &str| {
+        serde_json::from_str::<DiscoveryRankComponentRecord>(json)
+            .expect("stored rank component decodes")
+            .component_value
+    };
+
+    assert_eq!(
+        read(r#"{"component_index":0,"component_name":"a","component_value":0.42}"#),
+        Some(0.42)
+    );
+    assert_eq!(
+        read(r#"{"component_index":0,"component_name":"a","component_value":"0.42"}"#),
+        Some(0.42)
+    );
+    assert_eq!(
+        read(r#"{"component_index":0,"component_name":"a","component_value":" 7 "}"#),
+        Some(7.0)
+    );
+    assert_eq!(
+        read(r#"{"component_index":0,"component_name":"a","component_value":"related:score"}"#),
+        None
+    );
+    assert_eq!(
+        read(r#"{"component_index":0,"component_name":"a","component_value":""}"#),
+        None
+    );
+    assert_eq!(
+        read(r#"{"component_index":0,"component_name":"a","component_value":null}"#),
+        None
+    );
+    assert_eq!(read(r#"{"component_index":0,"component_name":"a"}"#), None);
+}
+
+#[test]
+fn snapshot_records_convert_pages_one_at_a_time_with_snapshot_wide_ids() {
+    let title = |target_key: &str, display_title: &str| DiscoveryTitle {
+        target_key: target_key.to_string(),
+        target_kind: "movie".to_string(),
+        display_title: display_title.to_string(),
+        ..DiscoveryTitle::default()
+    };
+    let page = |page: i32, items: Vec<DiscoveryTitle>, facets: Vec<(&str, &str, i32)>| {
+        DiscoveryContextSnapshotPageResult {
+            request_id: "request-1".to_string(),
+            page,
+            page_count: 2,
+            facets: facets
+                .into_iter()
+                .map(|(name, value, count)| DiscoverySnapshotFacetGroup {
+                    name: name.to_string(),
+                    values: vec![crate::library_scan::DiscoverySnapshotFacetValue {
+                        value: value.to_string(),
+                        count,
+                    }],
+                })
+                .collect(),
+            items,
+            ..DiscoveryContextSnapshotPageResult::default()
+        }
+    };
+    let provenance = HashMap::new();
+    let completed_at = Utc.timestamp_opt(1_800_000_000, 0).unwrap();
+
+    let mut records = SnapshotRecords::new("run-7", &provenance);
+    records
+        .push_page(page(
+            1,
+            vec![
+                title("tmdb:movie:910101", "Glasswing"),
+                title("tmdb:movie:910102", "Harrow Pier"),
+            ],
+            vec![("genre", "canonical:genre:drama", 4)],
+        ))
+        .expect("first page converts");
+    records
+        .push_page(page(
+            2,
+            vec![title("tmdb:movie:910103", "Quillmere")],
+            vec![("year", "2024", 1)],
+        ))
+        .expect("second page converts");
+    let (items, facets) = records.finish(completed_at);
+
+    assert_eq!(
+        items
+            .iter()
+            .map(|item| (item.id.as_str(), item.sort_index, item.target_key.as_str()))
+            .collect::<Vec<_>>(),
+        [
+            ("run-7:item:0", 0, "tmdb:movie:910101"),
+            ("run-7:item:1", 1, "tmdb:movie:910102"),
+            ("run-7:item:2", 2, "tmdb:movie:910103"),
+        ]
+    );
+    assert!(items.iter().all(|item| {
+        item.run_id == "run-7"
+            && item.base_generation_id.as_deref() == Some("run-7")
+            && item.source_run_kind == "context_snapshot"
+            && item.created_at == completed_at
+            && item.updated_at == completed_at
+    }));
+    assert_eq!(
+        facets
+            .iter()
+            .map(|facet| (
+                facet.run_id.as_str(),
+                facet.facet_name.as_str(),
+                facet.facet_value.as_str(),
+                facet.smg_count
+            ))
+            .collect::<Vec<_>>(),
+        [
+            ("run-7", "genre", "canonical:genre:drama", Some(4)),
+            ("run-7", "year", "2024", Some(1)),
+        ]
+    );
+
+    let pages_at_once = snapshot_item_records(
+        "run-7",
+        "run-7",
+        &[
+            title("tmdb:movie:910101", "Glasswing"),
+            title("tmdb:movie:910102", "Harrow Pier"),
+            title("tmdb:movie:910103", "Quillmere"),
+        ],
+        &provenance,
+        completed_at,
+    )
+    .expect("records build");
+    assert_eq!(items, pages_at_once);
 }
 
 #[test]
@@ -4440,4 +4781,98 @@ fn the_library_profile_carries_the_language_profile() {
             .holds(DiscoveryLanguageBucket::Movie, "eng"),
         Some(true)
     );
+}
+
+/// The subject key's local fallback and the context fingerprint name stored
+/// pools; their encodings are pinned so a change to either fails here.
+mod identity_golden_tests {
+    use super::super::context::{discovery_context_fingerprint, fallback_discovery_subject_key};
+    use super::super::medium::DiscoveryLibraryMediumMix;
+    use super::super::{CanonicalExternalId, CanonicalSubject, DiscoveryContextDefaults};
+
+    fn external_ids() -> Vec<CanonicalExternalId> {
+        vec![
+            CanonicalExternalId {
+                source: "imdb".into(),
+                value: "tt0123456".into(),
+            },
+            CanonicalExternalId {
+                source: "local \"x\"".into(),
+                value: "é".into(),
+            },
+        ]
+    }
+
+    #[test]
+    fn subject_key_fallback_is_pinned() {
+        let ids = external_ids();
+        assert_eq!(
+            String::from_utf8(serde_json::to_vec(&ids).unwrap()).unwrap(),
+            r#"[{"source":"imdb","value":"tt0123456"},{"source":"local \"x\"","value":"é"}]"#
+        );
+        assert_eq!(
+            fallback_discovery_subject_key("movie", &ids, None, None, None, None),
+            "local:fa0fd30b13776eb00550a809fd780d97e2b762f0c56dad491d2d9c4a9cf227ff"
+        );
+        assert_eq!(
+            fallback_discovery_subject_key("movie", &[], None, None, None, None),
+            "local:d53d18c23212ea7b6300594bb89bce60218f6eff2b9d628b8cc42d3e79bbd5ab"
+        );
+        assert_eq!(
+            fallback_discovery_subject_key("series", &ids, Some(7), Some(8), Some(9), Some(10)),
+            "tvdb:series:7"
+        );
+        assert_eq!(
+            fallback_discovery_subject_key("movie", &ids, None, Some(8), Some(9), Some(10)),
+            "tmdb:movie:8"
+        );
+        assert_eq!(
+            fallback_discovery_subject_key("anime", &ids, None, None, Some(9), Some(10)),
+            "mal:anime:9"
+        );
+        assert_eq!(
+            fallback_discovery_subject_key("anime", &ids, None, None, None, Some(10)),
+            "anidb:anime:10"
+        );
+    }
+
+    #[test]
+    fn context_fingerprint_is_pinned() {
+        let defaults = DiscoveryContextDefaults {
+            region: "US".into(),
+            language: "en-US".into(),
+            max_items: 250,
+            include_owned: true,
+            include_unresolved: false,
+        };
+        let mix = DiscoveryLibraryMediumMix {
+            live_action: 12,
+            animation: 0,
+            anime: usize::MAX,
+        };
+        let subjects = vec![
+            CanonicalSubject {
+                subject_key: "tmdb:movie:8".into(),
+                key: Some("title-0001".into()),
+                kind: "movie".into(),
+                facet: "movie".into(),
+                external_ids: external_ids(),
+            },
+            CanonicalSubject {
+                subject_key: "local:abc".into(),
+                key: None,
+                kind: "series".into(),
+                facet: "series".into(),
+                external_ids: Vec::new(),
+            },
+        ];
+        assert_eq!(
+            discovery_context_fingerprint(&defaults, mix, &subjects),
+            "blake3:6309286a1271d339e6f73b8a37ac8935b69365e356ee79f6103451e9869c1240"
+        );
+        assert_eq!(
+            discovery_context_fingerprint(&defaults, DiscoveryLibraryMediumMix::default(), &[]),
+            "blake3:8d1331d1875ef308a35a81b7fe0168de41695ea3718ab505d5391cb44dc75635"
+        );
+    }
 }

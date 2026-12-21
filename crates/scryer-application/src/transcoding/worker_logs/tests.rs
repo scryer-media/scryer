@@ -92,13 +92,13 @@ fn private_fields_are_redacted_and_plain_ones_kept() {
     let mut with_fields = record("fields");
     with_fields.fields = vec![
         ("api_key".to_string(), "sk-canary-123".to_string()),
-        ("path".to_string(), "/home/someone/movie.mkv".to_string()),
+        ("path".to_string(), "/srv/someone/movie.mkv".to_string()),
         ("host".to_string(), "nas.example".to_string()),
         ("frame".to_string(), "1200".to_string()),
     ];
     let clean = clean_record(with_fields);
     assert!(!clean.fields.contains("sk-canary-123"));
-    assert!(!clean.fields.contains("/home/someone"));
+    assert!(!clean.fields.contains("/srv/someone"));
     assert!(!clean.fields.contains("nas.example"));
     assert!(clean.fields.contains(&format!("api_key={REDACTED}")));
     assert!(clean.fields.contains("frame=1200"));

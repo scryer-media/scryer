@@ -46,7 +46,7 @@ mod manifest_metadata_tests {
 
     #[test]
     fn legacy_manifest_rule_defaults_to_additional_and_disabled() {
-        let rule: RulePackRule = serde_json::from_str(
+        let rule: RulePackRule = scryer_codec::json::from_str(
             r#"{
                 "id": "legacy",
                 "title": "Legacy",

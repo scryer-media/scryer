@@ -12,7 +12,7 @@ use scryer_application::{
     DiscoveryRankComponentRecord, DiscoveryRelatedGroup, DiscoveryRepository,
     DiscoverySectionRecord, DiscoverySourceTagRecord, DiscoverySubmittedSubjectRecord,
     DiscoverySyncRunRecord, DiscoverySyncStateRecord, DiscoveryValueField, LibraryGraphRunRecord,
-    LibraryGraphSnapshotRecord, TitleRatingSummary,
+    LibraryGraphSnapshotRecord, TitleRatingSummary, parse_legacy_rank_component_value,
 };
 use scryer_infrastructure_sql::json::{decode_compressed_json, encode_compressed_json};
 use serde_json::Value as JsonValue;
@@ -5376,7 +5376,7 @@ fn item_from_row(row: &SqlRow) -> AppResult<DiscoveryItemRecord> {
         original_language: row.opt_text("original_language")?,
         origin_country: row.opt_text("origin_country")?,
         canonical_tags: Vec::new(),
-        affinity_signals: serde_json::from_str(&row.text("affinity_signals_json")?)
+        affinity_signals: scryer_codec::json::from_str(&row.text("affinity_signals_json")?)
             .map_err(repo_err)?,
         is_adult: row.bool("is_adult")?,
         content_ratings: discovery_content_ratings_from_json(&row.text("content_ratings_json")?)?,
@@ -5794,7 +5794,8 @@ async fn hydrate_item_rank_components(
 ) -> AppResult<usize> {
     let rows = fetch_child_rows(
         datastore,
-        "SELECT item_id, component_index, component_name, component_value
+        "SELECT item_id, component_index, component_name, component_numeric_value,
+                component_value
          FROM discovery_item_rank_components
          WHERE item_id IN ({})
          ORDER BY item_id ASC, component_index ASC",
@@ -5807,12 +5808,18 @@ async fn hydrate_item_rank_components(
         let Some(index) = item_indexes.get(&item_id).copied() else {
             continue;
         };
+        // Rows written before the value was stored as a number carry it only
+        // as text; those age out with discovery history.
+        let component_value = match row.opt_f64("component_numeric_value")? {
+            Some(value) => Some(value),
+            None => parse_legacy_rank_component_value(&row.text("component_value")?),
+        };
         items[index]
             .rank_components
             .push(DiscoveryRankComponentRecord {
                 component_index: row.i32("component_index")?,
                 component_name: empty_to_none(row.text("component_name")?),
-                component_value: empty_to_none(row.text("component_value")?),
+                component_value,
             });
     }
     Ok(row_count)
@@ -5930,7 +5937,7 @@ fn submitted_subject_from_row(row: &SqlRow) -> AppResult<DiscoverySubmittedSubje
 
 fn json_text(row: &SqlRow, column: &str) -> AppResult<String> {
     row.opt_json(column)?
-        .map(|value| serde_json::to_string(&value).map_err(repo_err))
+        .map(|value| scryer_codec::json::to_string(&value).map_err(repo_err))
         .transpose()
         .map(|value| value.unwrap_or_else(|| JsonValue::Null.to_string()))
 }
@@ -6381,7 +6388,7 @@ async fn upsert_discovery_title_tx(
 }
 
 fn discovery_content_ratings_from_json(raw: &str) -> AppResult<Vec<DiscoveryContentRating>> {
-    serde_json::from_str(raw).map_err(repo_err)
+    scryer_codec::json::from_str(raw).map_err(repo_err)
 }
 
 fn title_args(
@@ -6390,7 +6397,8 @@ fn title_args(
     target_key_norm: &str,
     language: &str,
 ) -> AppResult<Vec<SqlArg>> {
-    let content_ratings_json = serde_json::to_string(&item.content_ratings).map_err(repo_err)?;
+    let content_ratings_json =
+        scryer_codec::json::to_string(&item.content_ratings).map_err(repo_err)?;
     Ok(vec![
         SqlArg::Text(discovery_title_id.to_string()),
         SqlArg::Text(item.target_key.clone()),
@@ -6412,7 +6420,7 @@ fn title_args(
         SqlArg::OptText(item.origin_country.clone()),
         SqlArg::Bool(item.is_adult),
         SqlArg::Text(content_ratings_json),
-        SqlArg::Text(serde_json::to_string(&item.affinity_signals).map_err(repo_err)?),
+        SqlArg::Text(scryer_codec::json::to_string(&item.affinity_signals).map_err(repo_err)?),
         SqlArg::OptText(item.tmdb_collection_id.clone()),
         SqlArg::OptText(item.tmdb_collection_name.clone()),
         SqlArg::Timestamp(item.created_at),
@@ -6471,7 +6479,7 @@ async fn insert_item_children_tx(tx: &mut SqlTx<'_>, item: &DiscoveryItemRecord)
     SqlRuntime::execute_batch_insert(
         tx,
         "INSERT INTO discovery_item_rank_components \
-         (item_id, run_id, component_index, component_name, component_value)",
+         (item_id, run_id, component_index, component_name, component_numeric_value)",
         5,
         rank_rows,
         "ON CONFLICT DO NOTHING",
@@ -7224,7 +7232,7 @@ fn rank_component_row(
         SqlArg::Text(item.run_id.clone()),
         SqlArg::I32(component.component_index),
         SqlArg::Text(storage_text(component.component_name.as_deref())),
-        SqlArg::Text(storage_text(component.component_value.as_deref())),
+        SqlArg::OptF64(component.component_value),
     ]
 }
 
@@ -7279,7 +7287,7 @@ fn library_provenance_row(
 fn json_arg(datastore: &StoreDatastore, raw: &str) -> AppResult<SqlArg> {
     match datastore {
         StoreDatastore::Sqlite { .. } => Ok(SqlArg::Text(raw.to_string())),
-        StoreDatastore::Postgres { .. } => serde_json::from_str::<JsonValue>(raw)
+        StoreDatastore::Postgres { .. } => scryer_codec::json::from_str::<JsonValue>(raw)
             .map(SqlArg::Json)
             .map_err(repo_err),
     }
@@ -7289,9 +7297,11 @@ fn opt_json_arg(datastore: &StoreDatastore, raw: Option<&str>) -> AppResult<SqlA
     match (datastore, raw) {
         (StoreDatastore::Sqlite { .. }, Some(raw)) => Ok(SqlArg::OptText(Some(raw.to_string()))),
         (StoreDatastore::Sqlite { .. }, None) => Ok(SqlArg::OptText(None)),
-        (StoreDatastore::Postgres { .. }, Some(raw)) => serde_json::from_str::<JsonValue>(raw)
-            .map(|value| SqlArg::OptJson(Some(value)))
-            .map_err(repo_err),
+        (StoreDatastore::Postgres { .. }, Some(raw)) => {
+            scryer_codec::json::from_str::<JsonValue>(raw)
+                .map(|value| SqlArg::OptJson(Some(value)))
+                .map_err(repo_err)
+        }
         (StoreDatastore::Postgres { .. }, None) => Ok(SqlArg::OptJson(None)),
     }
 }
@@ -9716,11 +9726,18 @@ mod tests {
                         relation_subtypes: Vec::new(),
                         chart_signals: vec!["trending".to_string()],
                         provider_signals: Vec::new(),
-                        rank_components: vec![DiscoveryRankComponentRecord {
-                            component_index: 0,
-                            component_name: Some("score".to_string()),
-                            component_value: Some("0.42".to_string()),
-                        }],
+                        rank_components: vec![
+                            DiscoveryRankComponentRecord {
+                                component_index: 0,
+                                component_name: Some("score".to_string()),
+                                component_value: Some(0.42),
+                            },
+                            DiscoveryRankComponentRecord {
+                                component_index: 1,
+                                component_name: Some("taste:grade".to_string()),
+                                component_value: None,
+                            },
+                        ],
                         source_count: Some(1),
                         edge_count: Some(1),
                         relation_count: Some(0),
@@ -9893,6 +9910,57 @@ mod tests {
         assert_eq!(
             read_item.source_tags[0].values,
             vec!["theme".to_string(), "Isekai".to_string()]
+        );
+        assert_eq!(
+            read_item.rank_components,
+            vec![
+                DiscoveryRankComponentRecord {
+                    component_index: 0,
+                    component_name: Some("score".to_string()),
+                    component_value: Some(0.42),
+                },
+                DiscoveryRankComponentRecord {
+                    component_index: 1,
+                    component_name: Some("taste:grade".to_string()),
+                    component_value: None,
+                },
+            ]
+        );
+        // A row written before the value was stored as a number holds it only
+        // as text, and reads back as the same number; non-numeric text reads
+        // as no value.
+        for (index, legacy_text) in [(0, " 0.37 "), (1, "related:score")] {
+            SqlRuntime::execute(
+                store.datastore.read_exec(),
+                "INSERT INTO discovery_item_rank_components (
+                    item_id, run_id, component_index, component_name, component_value
+                 )
+                 VALUES ({}, {}, {}, {}, {})",
+                &[
+                    SqlArg::Text("item-row-raw-only".to_string()),
+                    SqlArg::Text("run-1".to_string()),
+                    SqlArg::I32(index),
+                    SqlArg::Text("legacy".to_string()),
+                    SqlArg::Text(legacy_text.to_string()),
+                ],
+            )
+            .await
+            .expect("legacy rank component row should insert");
+        }
+        let legacy_item = store
+            .list_discovery_items_for_generation("run-1")
+            .await
+            .expect("items should list")
+            .into_iter()
+            .find(|item| item.id == "item-row-raw-only")
+            .expect("raw-only fixture item should list");
+        assert_eq!(
+            legacy_item
+                .rank_components
+                .iter()
+                .map(|component| component.component_value)
+                .collect::<Vec<_>>(),
+            vec![Some(0.37), None]
         );
         assert_eq!(read_item.matched_subject_keys, vec!["tvdb:series:1"]);
         assert_eq!(read_item.change_subject_keys, vec!["tvdb:series:1"]);

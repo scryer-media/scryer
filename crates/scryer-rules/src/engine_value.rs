@@ -692,7 +692,9 @@ mod tests {
         assert_eq!(engine(&-5i128), Value::from(-5i64));
         assert_eq!(
             readings(&engine(&u64::MAX)),
-            (Some(u64::MAX), None, Some(u64::MAX as f64), true)
+            // An engine integer past 2^53 has no exact float reading; a float
+            // would have one.
+            (Some(u64::MAX), None, None, true)
         );
         assert_eq!(
             readings(&engine(&-7i64)),

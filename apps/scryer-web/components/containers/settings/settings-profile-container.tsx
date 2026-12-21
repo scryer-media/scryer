@@ -61,6 +61,7 @@ import {
   isVisibleExternalAccountProvider,
 } from "@/lib/constants/integration-providers";
 import { useTranslate } from "@/lib/context/translate-context";
+import { useSubsystemOffered } from "@/lib/subsystems/use-subsystems";
 import {
   type GlobalStatusOptions,
   useGlobalStatus,
@@ -191,6 +192,7 @@ function passkeyFailureOptions(
 export function SettingsProfileContainer({ userId, username }: Props) {
   const setGlobalStatus = useGlobalStatus();
   const t = useTranslate();
+  const listsOffered = useSubsystemOffered("LISTS");
   const client = useClient();
   const {
     login,
@@ -1956,7 +1958,7 @@ export function SettingsProfileContainer({ userId, username }: Props) {
         oidcLinkFailure={oidcLinkFailure}
         onStartOidcLink={() => void handleStartOidcLink()}
       />
-      {userId ? <ProfileListAccounts key={userId} /> : null}
+      {userId && listsOffered ? <ProfileListAccounts key={userId} /> : null}
       <ApiKeysPanel adoptSession={adoptSession} owner={authUser} />
       <Dialog
         open={securityReauthenticationOpen}

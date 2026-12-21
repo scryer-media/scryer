@@ -35,7 +35,7 @@ import { LibraryMultiSelect } from "@/components/common/library-multi-select";
 import { MonitorSelectionPicker } from "@/components/common/monitor-selection-picker";
 import { TitleTagsPicker } from "@/components/common/title-tags-picker";
 import { CatalogAudioLanguageFields } from "@/components/common/catalog-audio-language-fields";
-import { ApprovalQualityProfilesFields } from "@/components/common/approval-quality-profiles-fields";
+import { NewTitleQualityProfilesFields } from "@/components/common/new-title-quality-profiles-fields";
 import {
   approvalAudioLanguageOverrides,
   catalogAudioLanguageDraftFrom,
@@ -1954,9 +1954,15 @@ export function RequestsView({
             </div>
           ) : null}
           {approvalRequest ? (
-            <ApprovalQualityProfilesFields
+            <NewTitleQualityProfilesFields
               key={approvalRequest.id}
+              idPrefix="approve-media-request"
               libraryId={approvalRequest.libraryId}
+              mainQualityProfileName={
+                qualityProfileOptions.find(
+                  (profile) => profile.id === approvalProfileId,
+                )?.name
+              }
               value={
                 approvalDisabledQualityProfileKeys(
                   approvalProfileChoice,
@@ -1991,7 +1997,7 @@ export function RequestsView({
                 suggested={approvalSuggested}
                 head="DISABLE_QUALITY_PROFILES"
               />
-            </ApprovalQualityProfilesFields>
+            </NewTitleQualityProfilesFields>
           ) : null}
           {approvalRequest ? (
             <div className="space-y-2">

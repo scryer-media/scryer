@@ -13,7 +13,7 @@ use scryer_application::{
     DiscoverySectionResult, DiscoverySectionSort, DiscoverySyncStateRecord, DiscoverySyncStatus,
     DiscoveryTextCondition, DiscoveryTextField, DiscoveryValueCondition, DiscoveryValueField,
     DownloadClientRoutingSettingsEntry, EpisodeMediaAvailability, EpisodeMediaAvailabilityState,
-    FacetScoringPersonaSelection, IgnorePendingImportResult, ImageProxyKind,
+    FacetScoringPersonaSelection, IgnorePendingImportResult, ImageProxyKind, ImageProxyOwnerType,
     IndexerRoutingSettingsEntry, IndexerSearchResult, JobDefinition, JobRun, LibraryPathsSettings,
     LibraryScanSummary, LibrarySettings, ManualPluginPreview, MediaRequestCounts, MediaSettings,
     ParsedEpisodeMetadata, ParsedReleaseMetadata, PendingImportConnection, PendingImportCounts,

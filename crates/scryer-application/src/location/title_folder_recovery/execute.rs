@@ -94,7 +94,8 @@ impl AppUseCase {
             }
             let work = plan.work();
             let now = Utc::now();
-            let json = serde_json::to_string(&plan).map_err(|e| relay_failure(e.to_string()))?;
+            let json =
+                scryer_codec::json::to_string(&plan).map_err(|e| relay_failure(e.to_string()))?;
             let operation = LocationOperation {
                 id: plan.operation_id(),
                 operation_type: LocationOperationType::TitleFolderRecovery,
@@ -193,8 +194,8 @@ impl AppUseCase {
                         )
                     })?;
                 plan = self.plan_title_folder_recovery(&title).await?;
-                let json =
-                    serde_json::to_string(&plan).map_err(|e| relay_failure(e.to_string()))?;
+                let json = scryer_codec::json::to_string(&plan)
+                    .map_err(|e| relay_failure(e.to_string()))?;
                 self.services
                     .library
                     .location_operations
@@ -227,7 +228,7 @@ impl AppUseCase {
                 )
             })?;
         let plan: RecoveryPlan =
-            serde_json::from_str(&json).map_err(|e| relay_failure(e.to_string()))?;
+            scryer_codec::json::from_str(&json).map_err(|e| relay_failure(e.to_string()))?;
         if plan.version != RECOVERY_VERSION
             || plan.operation_id() != operation.id
             || operation.mode != LocationExecutionMode::CopyPreserveSources

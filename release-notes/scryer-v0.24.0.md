@@ -1,11 +1,11 @@
 # Scryer 0.24.0 release notes
 
-These changes are relative to v0.23.3 and cover `scryer-v0.23.3..49a9d218b`.
+These changes are relative to v0.23.3 and cover `scryer-v0.23.3..0c7a054b3`.
 
 ## Highlights
 
 - **Additional quality profiles**: a library can add more quality profiles beside its main one, so a title can keep, for example, a 1080p file and a 2160p file at once. Each added profile searches, grabs, upgrades and tracks wanted items on its own, and each title can switch an added profile on or off.
-- **Transcoding, in beta**: saved transcode profiles re-encode library files to AV1, HEVC or H.264 with Opus audio, or copy Blu-ray titles into Matroska. Encodes run on enrolled worker machines, on SSH hosts, or on this server with Scryer's own ffmpeg build. A quality profile can transcode what it imports, a lifecycle rule can transcode what it selects, and any file can be transcoded by hand. Transcoding appears under Automation > Transcoding, without the experimental features switch.
+- **Transcoding, in beta**: saved transcode profiles re-encode library files to AV1, HEVC or H.264 with Opus audio, or copy Blu-ray titles into Matroska. Encodes run on enrolled worker machines, on SSH hosts, or on this server with Scryer's own ffmpeg build. A quality profile can transcode what it imports, a lifecycle rule can transcode what it selects, and any file can be transcoded by hand. Transcoding is under Automation > Transcoding.
 - **Poster overlays**: Scryer draws badges from SVG templates on posters, season posters and episode title cards, and can push them to Plex, Jellyfin, Emby and Silo and put the originals back. Overlays are set per library and are off by default.
 - **Lifecycle countdowns**: titles, seasons and episodes a lifecycle rule has dated for deletion can carry a "leaving in N days" countdown on their posters and title cards, in Scryer and on media servers.
 - **Blu-ray folders import as the film**: a movie download that is a Blu-ray folder is read as a disc. Scryer picks the title that is the film and copies it into one Matroska file instead of importing the largest clip. An optional TheDiscDB lookup, off by default, helps pick the film.
@@ -17,6 +17,7 @@ These changes are relative to v0.23.3 and cover `scryer-v0.23.3..49a9d218b`.
 - **Choose a title's artwork**: a title's poster and background can be picked from every artwork available for it, filtered by language.
 - **New release parser**: the release parser is rebuilt, and scene numbering, known release groups and season names come from a signed reference bundle Scryer checks for once a day.
 - **Eleven new languages**: Danish, Finnish, Greek, Hungarian, Norwegian Bokmål, Polish, Romanian, Serbian, Swedish, Turkish and Ukrainian, for the interface and as metadata languages.
+- **InfiniDysk and streaming-mount repair**: InfiniDysk is a built-in download client, and the Sonarr and Radarr compatibility API answers the history, queue, file, search and download client calls that InfiniDysk, NzbDAV and AltMount use to repair a broken file.
 - **Setup asks about appearance and privacy**: setup opens with the style and palette picker, then a Privacy step for Personalized discovery, srrdb.com filename recovery and TheDiscDB lookup, each saying what it sends.
 
 ## Upgrade notes
@@ -24,7 +25,6 @@ These changes are relative to v0.23.3 and cover `scryer-v0.23.3..49a9d218b`.
 - **Wanted items and release decisions are rebuilt** to add quality profile keys. Wanted rows whose title, episode, collection or series movie link no longer exists are dropped, together with the release decisions recorded for them.
 - The title search index is rebuilt once on the first start.
 - On the first start, every title with no stored artwork list is queued for a background metadata refresh. Titles keep their current poster and background until it runs.
-- **The Pride theme is removed.** Accounts that used it move to Dark.
 - **Blu-ray folder downloads are no longer imported as their largest clip.** When the film is clear and the title's quality profile names a transcode profile, a disc job copies it (`IMPORT_DISC_REMUX_QUEUED`). Otherwise the import is held with an `IMPORT_DISC_*` reason. The disc folder is only read.
 - A disc download is let go only when the copied movie is in the library and the quality profile's Original file choice is Delete. "Remove completed" and the seeding goal then apply as for any download. Every other disc download is kept (`WORKFLOW_DISC_DOWNLOAD_KEPT`).
 - TheDiscDB lookup (`imports.thediscdb_lookup.enabled`) is off by default. When on, a fingerprint of the disc's video file sizes is sent to TheDiscDB.
@@ -44,10 +44,8 @@ These changes are relative to v0.23.3 and cover `scryer-v0.23.3..49a9d218b`.
 - Only a user with the system settings permission can cancel the list sync run.
 - An uninstalled bundled TRaSH pack is no longer reinstalled on restart.
 - **Script cron schedules are read more strictly.** An empty list entry (`1,,15`, `0,`), a month or weekday name joined to a letter, digit, `/` or `#` (`SUN6`, `JANFEB`, `*/FRI`) and a `W` that does not end its entry (`15W5`) are refused, and `@reboot` is refused. `*` may now appear in a list, `@midnight` is accepted, and `L,LW` fires on both the last day and the last weekday. A saved schedule that is no longer accepted does not run and shows as invalid (`SCRIPTS_SCHEDULE_INVALID`).
-- The poster overlay pass no longer runs at start-up. It runs in the nightly artwork window (03:00 to 09:00 local time), every 6 hours by default.
 - A JPEG whose data ends early is refused with `MEDIA_IMAGE_TRUNCATED` instead of being stored with grey fill. Title artwork affected this way is downloaded again on the next artwork run.
 - The image proxy no longer serves the `original` size of proxied artwork, and caches new discovery images as WebP instead of AVIF. AVIF files already in the cache are still served.
-- The lifecycle deletion date on posters is one switch on the poster overlay settings page instead of a setting on each lifecycle rule.
 - Indexer Search, download client management, request rules and lifecycle rules no longer carry a Beta label.
 - Sizes are shown in binary units (KiB, MiB, GiB, TiB) everywhere.
 - Plugin SDK 3.22.0. Plugins built against earlier 3.x SDKs still load.
@@ -114,7 +112,7 @@ These changes are relative to v0.23.3 and cover `scryer-v0.23.3..49a9d218b`.
 - **Deletion countdown**: Show deletion dates, off by default, draws a "leaving in N days" countdown on posters, season posters and episode title cards for everything a lifecycle rule dates, including in libraries with overlays off. Each template chooses its countdown style: Flag (default), Corner ribbon, Corner ribbon (left), Bookmark or Badge. Dated copies are redrawn each day.
 - **Push to media servers** is switched on per connection, for Plex, Jellyfin, Emby and Silo (through its Jellyfin connection's Silo API URL). Images are pushed as WebP, or PNG where a server needs it. A poster someone else changed on the server is left alone. Turning push off, reverting, or removing a badge puts the server's original back. A media server scan that maps new episodes pushes their images at once.
 - **Plex collections from public lists**: Lists & collections mirrors public lists as Plex collections, with designed collection posters (colour, label, and a provider logo, a custom logo, or none).
-- Changes to a title, template or library render at once. The scheduled pass can also be run by hand and shows its progress in Activity.
+- Changes to a title, template or library render at once. The scheduled pass runs in the nightly artwork window (03:00 to 09:00 local time), every 6 hours by default, and can also be run by hand, showing its progress in Activity.
 - A facet turned off for the instance cannot have overlays switched on, and its titles get their original posters back.
 
 ## Images and artwork
@@ -130,6 +128,7 @@ These changes are relative to v0.23.3 and cover `scryer-v0.23.3..49a9d218b`.
   - A linked folder is refused, and listed as ignored under its reason, when its target is the library root or inside it, is inside a title folder, cannot be read, or links cannot be made there.
   - A tracked link whose target is gone is retired only when the target's nearest folder still holds entries on a volume other than the system's, so links to unmounted media keep their records.
   - Writes through a linked folder below a library root are refused (`DISK_LINK_NOT_FOLLOWED`).
+  - Deleting a single file that is a link removes or recycles the link. The file it names is never read or touched.
 - A file shorter than its container declares is held for review (`MEDIA_PROBE_CONTAINER_TRUNCATED`) with the missing extent. A manual import of that file imports it as it is.
 - Stored file versions are judged by the disk service: matching file numbers prove a file is unchanged, and otherwise its content is checked at the import verification depth. New file numbers alone no longer refuse a move, recovery, recycle or media issue check.
 - New rename tokens: `audio_languages`, `video_bit_depth` and `quality_profile`.
@@ -137,7 +136,23 @@ These changes are relative to v0.23.3 and cover `scryer-v0.23.3..49a9d218b`.
 - Settings > Scripts shows whether each interpreter can run on the host, and the script editor warns when the chosen language cannot.
 - A root shared into Docker Desktop on macOS reports the Mac's main disk as its free space; the dashboard shows a warning beside such a path.
 - The add-to-catalog dialog shows each root folder's free space.
+- Deleting a single file offers Delete, into the recycle bin, and Delete permanently when the file's recycle bin is on. The recycle moves the media file only; its `.nfo` and subtitles stay.
 - **Recycle bin free-space clearing**: Settings > Recycle bin can keep a chosen amount of the bin's disk free, as a percent of the disk or a number of GB. It is off by default. While the disk has less free space, recycled files are permanently deleted, oldest first, until it has enough again. A file an upgrade replaced is deleted only while the library still has its replacement, and recycled links are never deleted. A threshold out of range is refused (`SETTINGS_RECYCLE_BIN_FREE_SPACE_THRESHOLD_OUT_OF_RANGE`).
+
+## InfiniDysk and the Sonarr and Radarr API
+
+- **InfiniDysk download client**: a built-in client for the InfiniDysk Usenet streaming mount. It takes NZBs only and needs InfiniDysk's API key (`ACQUISITION_INFINIDYSK_API_KEY_REQUIRED` without it). Its completed folder holds links or `.strm` files into the mount, so Scryer must see both the completed folder and the mount, at the same paths or through remote path mappings. Removing a job forgets it in InfiniDysk; the files stay in the mount.
+- The compatibility API at `/compat/sonarr` and `/compat/radarr` now also serves:
+  - root folders, a series or movie by id, episode and movie files, and episodes;
+  - download history of grabs, imports and failed downloads, filtered by `downloadId`, event type, episode or movie. An import's `droppedPath` is where the download client put the file;
+  - marking a history record failed, which blocklists the grab's release and leaves the download and its files alone. A record with no Scryer grab is refused (`ARR_COMPAT_HISTORY_NO_GRAB`);
+  - the download queue;
+  - `EpisodeSearch` and `MoviesSearch` commands, which start the same search as Search on each episode or movie. Other commands are refused (`ARR_COMPAT_COMMAND_UNSUPPORTED`);
+  - episode and movie file deletes, which remove only the named file, into the recycle bin when it is on, and a library link as a link;
+  - the download client list and one client by id, without keys or passwords, and a test of a listed client that may change only its `urlBase`. Another address or an unknown client is refused (`ARR_COMPAT_DOWNLOAD_CLIENT_ADDRESS_MISMATCH`, `ARR_COMPAT_DOWNLOAD_CLIENT_UNKNOWN`).
+- `system/status` reports `appName`, Sonarr or Radarr.
+- Records are addressed by integer ids that Scryer gives each title, episode, file, root folder and history record on first use and never reissues.
+- Each call keeps to the key's libraries. Searches, file deletes and the download client list need Manage Titles; marking a record failed also needs Resolve Imports.
 
 ## Lifecycle rules
 
@@ -218,13 +233,13 @@ These changes are relative to v0.23.3 and cover `scryer-v0.23.3..49a9d218b`.
 
 ## API changes
 
-- `UiThemeValue.PRIDE` is removed.
 - `reassignEpisodeFile` no longer promotes an additional file; `promotedFileIds` is always empty.
 - Searches and grabs that name no quality profile key reach every enabled profile of the title. Mutations that take a profile key refuse a key the title or library does not have (`PROFILE_SLOTS_INVALID_KEY`, `PROFILE_SLOTS_UNKNOWN_KEY`, `PROFILE_SLOTS_KEY_MISMATCH`).
 - `submitMediaIssue` from a user with Manage Titles with `RECYCLE_AND_SEARCH` must carry `previewFingerprint` from `mediaFileBadRecyclePreview`, or is refused with `MEDIA_RECYCLE_CONFIRMATION_REQUIRED`.
 - Wanted lists availability-held movies under the new `AWAITING_AVAILABILITY` kind with `movieAvailability`.
 - New arguments: `deleteDownload(removeData)`, `recentJobRuns(filter, before)`, `wantedItems(titleFilter, itemTypes, excludeItemTypes)`, `calendarEpisodes(filter)`, `titleHistory(titleFilter)`, `setTrackedRulePackSettings(tagFilters)`.
 - New job run states `PAUSED`, `CANCELLING` and `CANCELLED`, the `pauseJobRun`, `resumeJobRun` and `cancelJobRun` mutations, and `failedJobRuns` with `dismissFailedJobRuns`.
+- `deleteMediaFile` takes `disposal` (`PERMANENT` or `RECYCLE`, default `PERMANENT`), and `deleteMediaFilePreview` reports `recycleBinEnabled`. A recycle is refused when the bin is off (`DELETE_RECYCLE_BIN_DISABLED`) or was turned on or off after the preview (`DELETE_RECYCLE_BIN_CHANGED`).
 - Storage roots carry `capacityCaveat`; `scriptInterpreterAvailability` reports which script interpreters the host can run.
 
 ## Fixes
@@ -235,7 +250,6 @@ These changes are relative to v0.23.3 and cover `scryer-v0.23.3..49a9d218b`.
 - Unknown-age pending releases move to review on Postgres.
 - Migration 0019 completes on Postgres instead of being deferred on every start.
 - A Weaver or TorBox torrent grab is found by its download id.
-- Releases parked for an unavailable download client no longer retry on every tick.
 - A multi-episode upgrade keeps the primary role for every episode it replaces.
 - A movie whose only file is an alternate cut counts as present in the catalog.
 - An import into a union or FUSE mount (Unraid user share, mergerfs, sshfs) no longer fails when the folder reports new device or file numbers during the copy.
@@ -250,12 +264,12 @@ These changes are relative to v0.23.3 and cover `scryer-v0.23.3..49a9d218b`.
 - A metadata language refusal names every metadata language.
 - Artwork processing no longer runs more image workers than the host has cores.
 - Progressive JPEGs with a sampling layout the decoder cannot handle no longer crash Scryer; they are refused with `MEDIA_IMAGE_JPEG_SAMPLING_UNSUPPORTED`.
-- Bundled images, countdowns, avatars and links load when Scryer is served under a base path.
+- Bundled images, avatars and links load when Scryer is served under a base path.
 - Header and requester avatars load on instances that require authentication.
 - Importing rules from Sonarr or Radarr works on instances opened over plain HTTP.
 - The all-libraries option in the delay profile library picker keeps every library checked.
 - Calendar filter groups and the search panel's tabs wrap instead of overlapping or cutting off.
 - Recycle bin reasons, media info scan status and track roles are translated.
-- Light palettes keep title headers, filter tabs and scroll chevrons readable.
+- Light palettes keep title headers and filter tabs readable.
 - A season pack subtitle archive yields the requested episode, matched by season and episode, community or absolute numbering. A pack without that episode is refused (`ARCHIVE_SUBTITLE_NOT_FOUND`) instead of yielding its largest file.
 - A subtitle keeps its file permissions when its timing is corrected, instead of becoming readable only by the account Scryer runs as.

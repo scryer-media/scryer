@@ -1,6 +1,6 @@
 [package]
 name = "scryer-application"
-version = "0.23.3"
+version = "0.24.0"
 edition.workspace = true
 
 [features]
@@ -40,6 +40,8 @@ scryer-disk = { path = "../scryer-disk" }
 # Checks a joined file's copied tracks against the source bytes served.
 scryer-matroska-join = { path = "../scryer-matroska-join" }
 scryer-plugin-sdk = { path = "../scryer-plugin-sdk" }
+# The one JSON and XML codec.
+scryer-codec = { path = "../scryer-codec" }
 # The worker link's reader of ffmpeg's listings, shared with the SSH hosts'
 # capability probe.
 scryer-transcode-command = { git = "https://github.com/scryer-media/scryer-transcode.git", rev = "c3fd34e97399c50139d7bfe1ffbf70d43eaaf7bb" }

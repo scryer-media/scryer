@@ -8607,7 +8607,7 @@ async fn default_profile_after_0388(
     }
     // Comments go first: one of them holds a semicolon.
     let source =
-        include_str!("../../../scryer/src/db/migrations/0388_subtitle_language_profiles.sql")
+        include_str!("../../../scryer/src/db/migrations/0390_subtitle_language_profiles.sql")
             .lines()
             .filter(|line| !line.trim_start().starts_with("--"))
             .collect::<Vec<_>>()
@@ -8620,7 +8620,7 @@ async fn default_profile_after_0388(
         sqlx::query(sqlx::AssertSqlSafe(statement.clone()))
             .execute(&mut *conn)
             .await
-            .unwrap_or_else(|error| panic!("0388 should apply: {error}\n{statement}"));
+            .unwrap_or_else(|error| panic!("0390 should apply: {error}\n{statement}"));
     }
     let left: i64 = sqlx::query_scalar(
         "SELECT COUNT(*) FROM settings_definitions WHERE key_name = 'subtitles.languages'",
@@ -8651,7 +8651,7 @@ async fn default_profile_after_0388(
 }
 
 #[tokio::test]
-async fn migration_0388_keeps_the_saved_subtitle_languages_as_the_default_profile() {
+async fn migration_0390_keeps_the_saved_subtitle_languages_as_the_default_profile() {
     use scryer_application::subtitles::profiles::{SubtitleAudioCondition, SubtitleProfileItem};
     use scryer_application::subtitles::wanted::{SubtitleHearingImpaired, SubtitleLanguagePref};
 

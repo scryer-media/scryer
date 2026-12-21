@@ -218,7 +218,18 @@ impl FileResolution {
             (Standing::Held, Standing::Held) => Standing::Held,
             _ => Standing::Unsettled,
         };
-        self.settle(standing, SourceName::Present, depth).await
+        // A link that names nothing holds no bytes to compare, so the
+        // destination is held to the recorded hash alone, as it is when the
+        // source is gone. One more probe, for a link the versions left
+        // unsettled only.
+        let source_name = match standing == Standing::Unsettled
+            && source_read.is_ok_and(|mark| mark.kind() == Some(EntryKind::Symlink))
+            && Disk::process().follow(&source).await.exists() == Some(false)
+        {
+            true => SourceName::Gone,
+            false => SourceName::Present,
+        };
+        self.settle(standing, source_name, depth).await
     }
 
     /// The proof as `standing` leaves it: a version the numbers did not

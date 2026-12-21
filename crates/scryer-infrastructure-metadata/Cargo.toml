@@ -1,6 +1,6 @@
 [package]
 name = "scryer-infrastructure-metadata"
-version = "0.23.3"
+version = "0.24.0"
 edition.workspace = true
 publish = false
 build = "build.rs"
@@ -9,6 +9,7 @@ build = "build.rs"
 scryer-domain = { path = "../scryer-domain" }
 scryer-application = { path = "../scryer-application" }
 scryer-outbound-http = { path = "../scryer-outbound-http" }
+scryer-codec = { path = "../scryer-codec" }
 scryer-infrastructure-library = { path = "../scryer-infrastructure-library" }
 scryer-infrastructure-sql = { path = "../scryer-infrastructure-sql" }
 async-trait = { workspace = true }

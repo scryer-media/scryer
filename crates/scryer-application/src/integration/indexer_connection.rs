@@ -358,8 +358,8 @@ impl AppUseCase {
         // Build a temporary IndexerConfig to get a client from the provider.
         // Reject obviously invalid API keys (e.g. masked placeholders from
         // Sonarr/Radarr import that were stored before the masking fix).
-        let parsed_config: serde_json::Value = serde_json::from_str(&normalized_config_json)
-            .map_err(|error| {
+        let parsed_config: serde_json::Value =
+            scryer_codec::json::from_str(&normalized_config_json).map_err(|error| {
                 AppError::validation_refused(
                     crate::error_reasons::integration::INDEXER_CONFIG_INVALID,
                     error.to_string(),
@@ -528,8 +528,8 @@ impl AppUseCase {
             )));
         }
 
-        let parsed_config: serde_json::Value = serde_json::from_str(&normalized_config_json)
-            .map_err(|error| {
+        let parsed_config: serde_json::Value =
+            scryer_codec::json::from_str(&normalized_config_json).map_err(|error| {
                 AppError::validation_refused(
                     crate::error_reasons::integration::INDEXER_CONFIG_INVALID,
                     error.to_string(),
@@ -952,10 +952,9 @@ fn config_connection_url_value(
     config_json: Option<&str>,
 ) -> Option<IndexerConnectionUrlValue> {
     let raw = config_json?;
-    let object = serde_json::from_str::<serde_json::Value>(raw)
-        .ok()?
-        .as_object()
-        .cloned()?;
+    // Plugin settings are keyed by the plugin's own field names.
+    let config = scryer_codec::json::from_str::<serde_json::Value>(raw).ok()?;
+    let object = config.as_object()?;
     let field = fields
         .iter()
         .find(|field| field.role == Some(scryer_domain::ConfigFieldRole::ConnectionUrl))?;
@@ -3981,7 +3980,7 @@ mod tests {
         assert_eq!(seen.len(), 1);
         assert_eq!(seen[0].id, crate::CONNECTION_TEST_INDEXER_ID);
         let config: serde_json::Value =
-            serde_json::from_str(seen[0].config_json.as_deref().unwrap()).unwrap();
+            scryer_codec::json::from_str(seen[0].config_json.as_deref().unwrap()).unwrap();
         assert_eq!(config["password"], "stored-secret");
         assert_eq!(config["base_url"], "https://tracker.example");
         assert!(client.calls.lock().unwrap().is_empty(), "no search runs");
@@ -6146,7 +6145,7 @@ mod tests {
         assert!(!keep.is_enabled);
         assert_eq!(keep.base_url, "https://keep.example");
         assert_eq!(keep.managed_child_key.as_deref(), Some("keep"));
-        let keep_metadata: serde_json::Value = serde_json::from_str(
+        let keep_metadata: serde_json::Value = scryer_codec::json::from_str(
             keep.managed_metadata_json
                 .as_deref()
                 .expect("managed keep metadata"),
@@ -7489,7 +7488,7 @@ mod tests {
         }
 
         fn stored_value(config: &IndexerConfig, key: &str) -> Option<String> {
-            serde_json::from_str::<serde_json::Value>(config.config_json.as_deref()?)
+            scryer_codec::json::from_str::<serde_json::Value>(config.config_json.as_deref()?)
                 .ok()?
                 .get(key)?
                 .as_str()

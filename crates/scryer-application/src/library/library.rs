@@ -1237,7 +1237,7 @@ impl AppUseCase {
                 .operation_type(format!("library_deletion:{}", library.id))
                 .owner(Some(actor.id.clone()))
                 .progress_json(
-                    serde_json::to_string(&LibraryDeletionProgress {
+                    scryer_codec::json::to_string(&LibraryDeletionProgress {
                         status: JobRunStatus::Running.as_str(),
                         phase: LIBRARY_DELETION_PHASE_QUEUED,
                         library_id: &library.id,
@@ -1294,7 +1294,7 @@ impl AppUseCase {
             ),
         };
         run.status = status;
-        run.progress_json = serde_json::to_string(&LibraryDeletionProgress {
+        run.progress_json = scryer_codec::json::to_string(&LibraryDeletionProgress {
             status: status.as_str(),
             phase: LIBRARY_DELETION_PHASE_COMPLETED,
             library_id: &library.id,
@@ -1305,7 +1305,7 @@ impl AppUseCase {
                 // How far it got is in the last progress written.
                 run.progress_json
                     .as_deref()
-                    .and_then(|json| serde_json::from_str::<serde_json::Value>(json).ok())
+                    .and_then(|json| scryer_codec::json::from_str::<serde_json::Value>(json).ok())
                     .and_then(|value| value["processed"].as_u64())
                     .map_or_default(|value| value as usize)
             },
@@ -1366,7 +1366,7 @@ impl AppUseCase {
         phase: &'static str,
         processed: usize,
     ) {
-        tracker.run.progress_json = serde_json::to_string(&LibraryDeletionProgress {
+        tracker.run.progress_json = scryer_codec::json::to_string(&LibraryDeletionProgress {
             status: JobRunStatus::Running.as_str(),
             phase,
             library_id: &tracker.library_id,

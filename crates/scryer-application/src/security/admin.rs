@@ -678,7 +678,7 @@ impl AppUseCase {
                 SETTINGS_SCOPE_SYSTEM,
                 MFA_REQUIRE_CONFIG_STEP_UP_KEY,
                 None,
-                serde_json::to_string(&false).unwrap_or_else(|_| "false".to_string()),
+                scryer_codec::json::to_string(&false).unwrap_or_else(|_| "false".to_string()),
                 "startup_recovery",
                 Some(recovery_admin.id.clone()),
             )

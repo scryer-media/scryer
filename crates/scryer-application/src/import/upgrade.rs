@@ -803,7 +803,7 @@ async fn write_same_path_upgrade_guard(
                 ))
             })?;
     }
-    let bytes = serde_json::to_vec_pretty(manifest).map_err(|error| {
+    let bytes = scryer_codec::json::to_vec_pretty(manifest).map_err(|error| {
         AppError::Repository(format!(
             "failed to encode same-path upgrade guard {}: {}",
             guard_path.display(),
@@ -855,7 +855,7 @@ async fn read_same_path_upgrade_guard(
             error
         ))
     })?;
-    serde_json::from_slice(&bytes).map_err(|error| {
+    scryer_codec::json::from_slice(&bytes).map_err(|error| {
         AppError::Repository(format!(
             "failed to decode same-path upgrade guard {}: {}",
             guard_path.display(),
@@ -1402,9 +1402,9 @@ fn upgrade_scoring_log(
     rescore_changes: &[String],
 ) -> String {
     if let Some(log) = post_download_scoring_log {
-        let post_download = serde_json::from_str::<serde_json::Value>(&log)
+        let post_download = scryer_codec::json::from_str::<serde_json::Value>(&log)
             .unwrap_or_else(|_| serde_json::Value::String(log));
-        return serde_json::to_string(&serde_json::json!({
+        return scryer_codec::json::to_string(&serde_json::json!({
             "kind": "post_download_upgrade_score",
             "old_score": old_score,
             "new_score": final_score,

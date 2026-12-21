@@ -81,6 +81,15 @@ def privacy(app):
                 if executable and data[match.start():match.start() + len(prefix)] == prefix:
                     print("Found the updater Linuxbrew installation prefix", flush=True)
                     continue
+                # An x86_64 build compares that prefix as two overlapping
+                # 16-byte constants, its first and its last 16 bytes, kept
+                # side by side.
+                start = match.start()
+                head, tail = prefix[:16], prefix[-16:]
+                if executable and data[start:start + 16] == head and tail in (
+                        data[max(start - 16, 0):start], data[start + 16:start + 32]):
+                    print("Found the updater Linuxbrew installation prefix, split", flush=True)
+                    continue
                 raise SystemExit(f"Possible home path in {kind} (value suppressed)")
             if re.search(rb"-----BEGIN (?:[A-Z]+ )?PRIVATE KEY-----\s+[A-Za-z0-9+/]{32}", data):
                 raise SystemExit(f"Possible private key in {kind} (value suppressed)")

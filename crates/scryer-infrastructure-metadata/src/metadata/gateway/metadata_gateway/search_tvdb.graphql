@@ -7,7 +7,6 @@ query SearchTvdb($query: String!, $type: String, $limit: Int, $year: Int) {
         source
         kind
         id
-        key
       }
       name
       year

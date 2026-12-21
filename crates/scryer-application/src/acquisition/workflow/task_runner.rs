@@ -2546,6 +2546,7 @@ async fn search_stage_sharing_answers(
                     search_title,
                     subject,
                     raw_results,
+                    SearchMode::Auto,
                     background_value,
                     *now,
                     &mut session.search,
@@ -6136,7 +6137,7 @@ async fn process_single_target(
                     | ReleaseAutoDecisionCode::ReleaseAgeUnknown
             ) {
                 let scoring_json = candidate.quality_profile_decision.as_ref().map(|decision| {
-                    serde_json::to_string(
+                    scryer_codec::json::to_string(
                         &decision
                             .scoring_log
                             .iter()

@@ -165,9 +165,8 @@ jobs:
         with:
           cosign-release: v3.1.3
 
-      # Mirrors oci-verify, minus the slsa-verifier checks: the SLSA generator
-      # does not support pull_request, so RC images carry buildx's own
-      # provenance attestation rather than a generator-signed one.
+      # Mirrors oci-verify, minus the release provenance check: RC images
+      # carry buildx's own provenance attestation, not the release's.
       - name: Verify OCI signature, provenance, and SBOM
         shell: bash
         env:

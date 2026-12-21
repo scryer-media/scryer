@@ -4651,7 +4651,7 @@ fn write_import_worker_event(
     let mut output = output
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner());
-    scryer_codec::json::to_writer(&mut *output, event).map_err(io::Error::other)?;
+    scryer_codec::json::to_writer(&mut *output, event).map_err(io::Error::from)?;
     output.write_all(b"\n")?;
     output.flush()
 }
@@ -7274,13 +7274,15 @@ mod tests {
                 .fingerprint_blocking(&source)
                 .expect("source mark");
             let placed = Disk::process().fingerprint_blocking(&dest).ok();
-            // Folder and file are both new objects holding the same bytes.
-            std::fs::remove_file(&dest).expect("remove placed file");
-            std::fs::remove_dir(&parent).expect("remove approved parent");
+            // Folder and file are both new objects holding the same bytes. They
+            // are made while the originals still exist, so the file system
+            // cannot hand them the originals' numbers again.
             let renumbered = dir.path().join("library-renumbered");
             std::fs::create_dir_all(&renumbered).expect("create renumbered parent");
             std::fs::write(renumbered.join("Imported.Movie.mkv"), b"fake video bytes")
                 .expect("write renumbered file");
+            std::fs::remove_file(&dest).expect("remove placed file");
+            std::fs::remove_dir(&parent).expect("remove approved parent");
             std::fs::rename(&renumbered, &parent).expect("renumber parent");
             assert_eq!(
                 validate_import_destination_parent(&guard, &dest).expect("parent check"),
@@ -10801,6 +10803,58 @@ mod tests {
             error
                 .to_string()
                 .contains("import symlink target not found")
+        );
+    }
+
+    /// A streaming client's handoff folder holds named links into its mount,
+    /// whose files are extensionless and named by id. The library link names
+    /// the mount file itself, so it keeps working once the client clears the
+    /// handoff folder, and it keeps the handoff link's name and extension.
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn a_handoff_link_into_a_mount_imports_as_a_link_to_the_mount_file() {
+        let root = tempfile::tempdir().expect("tempdir");
+        let item = "0b1c2d3e-4f50-4617-8293-a4b5c6d7e8f9";
+        let shard = root.path().join("mount/.ids/0/b/1/c/2");
+        std::fs::create_dir_all(&shard).expect("create mount shard");
+        let mount_file = shard.join(item);
+        std::fs::write(&mount_file, b"synthetic streamed video").expect("write mount file");
+        let job = root
+            .path()
+            .join("mount/completed-symlinks/tv/Example.Show.S01E01.1080p.WEB-DL");
+        std::fs::create_dir_all(&job).expect("create handoff folder");
+        let handoff_link = job.join("Example.Show.S01E01.1080p.WEB-DL.mkv");
+        symlink(&mount_file, &handoff_link).expect("create handoff link");
+
+        let library = root.path().join("library/Example Show/Season 01");
+        std::fs::create_dir_all(&library).expect("create library folder");
+        let dest_path = library.join("Example Show - S01E01.mkv");
+        let result = FsFileImporter::new()
+            .import_file(&handoff_link, &dest_path, ImportMode::HardlinkOrCopy, None)
+            .await
+            .expect("import handoff link");
+
+        assert_eq!(result.strategy, ImportStrategy::Symlink);
+        let written = std::fs::read_link(&dest_path).expect("read library link");
+        assert!(
+            written.ends_with(format!(".ids/0/b/1/c/2/{item}")),
+            "the library link names the mount file: {}",
+            written.display()
+        );
+        assert!(
+            !written
+                .components()
+                .any(|part| part.as_os_str() == "completed-symlinks"),
+            "the library link must not pass through the handoff folder: {}",
+            written.display()
+        );
+
+        // The client clears its handoff folder once its history row goes.
+        std::fs::remove_file(&handoff_link).expect("remove handoff link");
+        std::fs::remove_dir(&job).expect("remove handoff folder");
+        assert_eq!(
+            std::fs::read(&dest_path).expect("library link still resolves"),
+            b"synthetic streamed video"
         );
     }
 }

@@ -403,11 +403,19 @@ pub fn compile_source_bundle(db_root: &Path) -> Result<CompiledMigrationBundle, 
     })
 }
 
+#[expect(
+    clippy::disallowed_methods,
+    reason = "shared with the build script, which does not link the codec; migration checksums are computed over these bytes"
+)]
 pub fn encode_catalog(catalog: &CompiledMigrationCatalog) -> Result<Vec<u8>, String> {
     serde_json::to_vec(catalog)
         .map_err(|error| format!("failed to serialize migration catalog: {error}"))
 }
 
+#[expect(
+    clippy::disallowed_methods,
+    reason = "shared with the build script, which does not link the codec; migration checksums are computed over these bytes"
+)]
 pub fn decode_catalog(bytes: &[u8]) -> Result<CompiledMigrationCatalog, String> {
     serde_json::from_slice(bytes)
         .map_err(|error| format!("failed to decode migration catalog: {error}"))
@@ -482,6 +490,10 @@ fn compile_legacy_migrations(
 
 // disk-guard: this file is also compiled into the build script, which cannot depend on scryer-application.
 #[allow(clippy::disallowed_methods)]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "shared with the build script, which does not link the codec; migration checksums are computed over these bytes"
+)]
 fn compile_explicit_migration(
     db_root: &Path,
     migration: &SourceExplicitMigration,
@@ -718,7 +730,7 @@ mod tests {
         let bundle = compile_source_bundle(&source_db_root()).expect("compile migration catalog");
         for (version, name) in [
             (347, "0347_indexer_monthly_quotas.sql"),
-            (385, "0385_indexer_daily_quotas.sql"),
+            (387, "0387_indexer_daily_quotas.sql"),
         ] {
             let migration = bundle
                 .catalog

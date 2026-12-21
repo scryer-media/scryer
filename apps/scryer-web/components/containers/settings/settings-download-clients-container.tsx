@@ -77,6 +77,10 @@ type SettingsDownloadClientsSectionProps = ComponentProps<
   typeof SettingsDownloadClientsSection
 >;
 const DOWNLOAD_CLIENT_ADJACENT_PLUGIN_TYPES = ["archive_extractor"] as const;
+const DOWNLOAD_CLIENT_TEST_PASSED_TOAST_ID =
+  "settings-download-client-test-passed-toast";
+const DOWNLOAD_CLIENT_TEST_FAILED_TOAST_ID =
+  "settings-download-client-test-failed-toast";
 
 const EMPTY_DOWNLOAD_CLIENT_ROUTING_BY_SCOPE: DownloadClientRoutingSettingsByScope =
   {
@@ -608,6 +612,7 @@ export function SettingsDownloadClientsContainer({
         await runConnectionFeedback({
           setGlobalStatus,
           t,
+          failureToastId: DOWNLOAD_CLIENT_TEST_FAILED_TOAST_ID,
           startMessage: t("status.testingDownloadClient", {
             client: selectedDownloadClientLabel,
           }),
@@ -729,6 +734,8 @@ export function SettingsDownloadClientsContainer({
       await runConnectionFeedback({
         setGlobalStatus,
         t,
+        successToastId: DOWNLOAD_CLIENT_TEST_PASSED_TOAST_ID,
+        failureToastId: DOWNLOAD_CLIENT_TEST_FAILED_TOAST_ID,
         startMessage: t("status.testingDownloadClient", {
           client: selectedDownloadClientLabel,
         }),

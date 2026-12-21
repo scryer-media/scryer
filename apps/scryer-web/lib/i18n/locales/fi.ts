@@ -564,6 +564,8 @@ const fi: LocaleDictionary = {
     "Selvitetyt NZB-tavut ovat virheelliset.",
   "error.reason.ACQUISITION_ROUTED_DOWNLOAD_CLIENT_NOT_FOUND":
     "Reitityksen valitsemaa latauspalvelua ei löytynyt.",
+  "error.reason.ACQUISITION_INFINIDYSK_API_KEY_REQUIRED":
+    "InfiniDysk vaatii API-avaimen.",
   "error.reason.ACQUISITION_SABNZBD_CREDENTIALS_REQUIRED":
     "SABnzbd vaatii API-avaimen tai käyttäjänimen ja salasanan.",
   "error.reason.ACQUISITION_SCOPE_NOT_FOUND":
@@ -4675,6 +4677,10 @@ const fi: LocaleDictionary = {
     "Nimike poistettiin, mutta joitakin roskakorin merkintöjä ei voitu tyhjentää.",
   "titleDelete.refusal.retry":
     "Luettelon siivous epäonnistui. Hae uusi esikatselu ennen uutta yritystä.",
+  "titleDelete.refusal.recycleBinChanged":
+    "Roskakori otettiin käyttöön tai poistettiin käytöstä. Esikatsele uudelleen ja vahvista.",
+  "titleDelete.refusal.recycleBinDisabled":
+    "Roskakori ei ole käytössä, joten mitään ei poistettu. Esikatsele uudelleen.",
   "settings.downloadClientHttpDownloadDir": "Latauskansio",
   "settings.downloadClientHttpDownloadDirHelp":
     "Mihin valmiit tiedostot ja niiden osittaiset tiedostot kirjoitetaan, Scryerin näkemänä. Scryer pitää tämän lataajan jonon sen sisällä olevassa .scryer-http-kansiossa.",
@@ -4689,6 +4695,8 @@ const fi: LocaleDictionary = {
   "settings.downloadClientHttpBandwidthLimitHelp":
     "Rajoittaa latausta tälle koneelle, jaettuna tämän palvelun kaikkien latausten kesken. Tyhjä tai 0 tarkoittaa rajoittamatonta.",
   "settings.downloadClientTorboxApiKey": "API-tunnus",
+  "settings.downloadClientInfinidyskApiKeyHelp":
+    "Kopioi isäntä, portti ja API-avain InfiniDyskin kohdasta Asetukset → Latauspalvelu. Scryerin on nähtävä InfiniDyskin valmiiden latausten kansio ja sen liitos samoissa poluissa tai polun kohdistuksen kautta. Työn poistaminen InfiniDyskistä ei koskaan poista sen tiedostoja liitoksesta.",
   "settings.downloadClientTorboxApiKeyHelp": "TorBox-tilin API-tunnus.",
   "settings.downloadClientTorboxCachedOnly": "Vain välimuistissa olevat",
   "settings.downloadClientTorboxCachedOnlyHelp":
@@ -6550,6 +6558,9 @@ const fi: LocaleDictionary = {
   "settings.personalizedDiscoveryLabel": "Henkilökohtaiset löydöt",
   "settings.personalizedDiscoveryHelp":
     "Lähettää yhteenvedon kirjastostasi metatietoyhdyskäytävään, jotta Löydä voi suositella nimikkeitä omistamiesi perusteella. Poista käytöstä, jos haluat Löydä-näkymän käyttävän vain julkisia syötteitä.",
+  "settings.hiddenSubsystemsLabel": "Ominaisuudet",
+  "settings.hiddenSubsystemsHelp":
+    "Poista käytöstä ominaisuus, jota kukaan täällä ei käytä, niin se poistuu kaikilta valikoista ja hausta. Tämä muuttaa vain sitä, mitä näytetään: kaikki jo määritetty toimii edelleen, eikä mitään poisteta.",
   "settings.disabledFacetsLabel": "Mediatyypit",
   "settings.disabledFacetsHelp":
     "Poista mediatyyppi käytöstä kaikilta. Se poistuu navigoinnista, löydöistä, hausta ja valitsimista, ja sen haut, tarkistukset ja päivitykset pysähtyvät. Jo olemassa olevat nimikkeet pysyvät saatavilla.",
@@ -8804,6 +8815,7 @@ const fi: LocaleDictionary = {
   "settings.overlays.badgeKindHdr": "HDR",
   "settings.overlays.badgeKindAudio": "Ääni",
   "settings.overlays.badgeKindEdition": "Versio",
+  "settings.overlays.badgeKindGenre": "Lajityyppi",
   "settings.overlays.badgeKindStatus": "Sarjan tila",
   "settings.overlays.badgeKindRatings": "Arvosanat",
   "settings.overlays.ratingSources": "Lähteet",
@@ -8877,6 +8889,8 @@ const fi: LocaleDictionary = {
   "settings.overlays.conditionNever": "Ei koskaan",
   "settings.overlays.editionValuesHelp":
     "Versioiden nimet pilkuin eroteltuina, esimerkiksi Director's Cut, Extended. Jätä Näytä, kun tyhjäksi näyttääksesi jokaiselle versiolle. Piilotus voittaa.",
+  "settings.overlays.genreValuesHelp":
+    "Lajityyppien nimet niin kuin Scryer ne näyttää, pilkuin eroteltuina, esimerkiksi Science Fiction, Comedy. Jätä Näytä, kun tyhjäksi näyttääksesi jokaiselle lajityypille. Piilotus voittaa.",
   "settings.overlays.positionX": "X",
   "settings.overlays.positionY": "Y",
   "settings.overlays.width": "Leveys",
@@ -9476,6 +9490,9 @@ const fi: LocaleDictionary = {
   "mediaFile.subtitleCount": "{{count}} tekstitystä",
   "mediaFile.subtitleCount.one": "{{count}} tekstitys",
   "mediaFile.delete": "Poista tiedosto",
+  "mediaFile.deletePermanently": "Poista pysyvästi",
+  "mediaFile.deleteRecycleHint":
+    "Poisto siirtää tiedoston roskakoriin, josta sen voi palauttaa. Sen .nfo- ja tekstitystiedostot jäävät paikoilleen.",
   "mediaFile.markBad": "Merkitse huonoksi",
   "mediaFile.markBadFile": "Merkitse huonoksi: {{file}}",
   "mediaFile.numberedVersion": "Tiedostoversio {{number}}",
@@ -15439,8 +15456,6 @@ const fi: LocaleDictionary = {
     "Tämä haluttu kohde kuuluu toiselle nimikkeelle. Lataa sivu uudelleen ja yritä uudelleen.",
   "error.reason.SETTINGS_CANNOT_REMOVE_QUALITY_PROFILE_ADDED_PROFILE_REFERENCES":
     "Tätä laatuprofiilia ei voi poistaa, koska kirjasto lisää sen pääasiallisen laatuprofiilinsa rinnalle tai nimike säilyttää tiedostoja sen alla.",
-  "error.reason.INTERFACE_RELEASE_SEARCH_QUALITY_PROFILE_UNSUPPORTED":
-    "Tämä haku ei voi valita laatuprofiilia. Käytä sen sijaan interaktiivista hakua.",
   "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_AFTER_DOT":
     "Uudelleennimeämismalli sijoittaa {quality_profile}-tunnuksen tai sen sisältävän valinnaisen ryhmän suoraan pisteen perään. Laita sen eteen välilyönti tai viiva.",
   "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_REQUIRED":
@@ -15535,16 +15550,24 @@ const fi: LocaleDictionary = {
     "Tällä nimikkeellä ei ole laatuprofiilia {{name}}, tai se on kytketty pois tältä nimikkeeltä.",
   "qualityProfiles.refusal.moveNotOnTitleNamed":
     "Tällä nimikkeellä ei ole laatuprofiilia {{name}}, tai se on kytketty pois tältä nimikkeeltä.",
-  "qualityProfiles.search.label": "Haettava laatuprofiili",
-  "qualityProfiles.title.heading": "Laatuprofiilit",
   "qualityProfiles.title.help":
     "Valitse, mille lisätyille laatuprofiileille tämä nimike säilyttää tiedostoja. Pääasiallinen laatuprofiili on aina voimassa.",
   "qualityProfiles.title.keepFiles": "Säilytä tiedostot profiilille {{name}}",
-  "qualityProfiles.title.offConfirm": "Lopeta tiedostojen säilyttäminen",
+  "qualityProfiles.newTitle.mainAlwaysOn": "Aina käytössä",
+  "qualityProfiles.newTitle.help":
+    "Nimike lisätään pääasiallisella laatuprofiilillaan ja jokaisella profiililla, jonka sen kirjasto lisää, ja se säilyttää tiedoston kullekin. Poista käytöstä ne, joille sen ei pidä säilyttää tiedostoja.",
+  "qualityProfiles.newTitle.heading":
+    "Laatuprofiilit, joille tämä nimike säilyttää tiedostoja",
+  "qualityProfiles.title.fromLibrary": "Kirjastosta",
+  "qualityProfiles.searchResults.filterLabel": "Tulokset profiilille",
+  "qualityProfiles.mainBadge": "Pää",
+  "qualityProfiles.autoSearch.forProfile": "Hae profiilille {{name}}",
+  "qualityProfiles.autoSearch.menuLabel": "Mille laatuprofiilille haetaan",
+  "qualityProfiles.title.offConfirm": "Poista käytöstä",
   "qualityProfiles.title.offDescription":
-    "Tämä nimike lakkaa hakemasta profiilille {{name}}. Nimikkeen sille halutut kohteet ja odottavat julkaisut perutaan, ja sille vielä käynnissä oleva lataus odottaa manuaalista tuontia. Sille jo varatut tiedostot pysyvät levyllä; mitään ei poisteta.",
+    "Tämä nimike lakkaa hakemasta profiilille {{name}}. Sen sille halutut kohteet ja odottavat julkaisut perutaan, ja sille vielä käynnissä oleva lataus odottaa manuaalista tuontia. Voit ottaa sen uudelleen käyttöön milloin tahansa.",
   "qualityProfiles.title.offTitle":
-    "Lopetetaanko tiedostojen säilyttäminen profiilille {{name}}?",
+    "Poistetaanko {{name}} käytöstä tältä nimikkeeltä?",
   "qualityProfiles.title.ownChoice": "Aseta tälle nimikkeelle",
   "qualityProfiles.title.saveFailed":
     "Laatuprofiilin valintaa ei voitu tallentaa.",

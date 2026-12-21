@@ -580,6 +580,8 @@ const ro: LocaleDictionary = {
     "S-au rezolvat octeți NZB nevalizi.",
   "error.reason.ACQUISITION_ROUTED_DOWNLOAD_CLIENT_NOT_FOUND":
     "Clientul de descărcare rutat nu a fost găsit.",
+  "error.reason.ACQUISITION_INFINIDYSK_API_KEY_REQUIRED":
+    "InfiniDysk necesită o cheie API.",
   "error.reason.ACQUISITION_SABNZBD_CREDENTIALS_REQUIRED":
     "SABnzbd necesită o cheie API sau nume de utilizator/parolă.",
   "error.reason.ACQUISITION_SCOPE_NOT_FOUND":
@@ -4739,6 +4741,10 @@ const ro: LocaleDictionary = {
     "Titlul a fost șters, dar unele intrări din coșul de reciclare nu au putut fi golite.",
   "titleDelete.refusal.retry":
     "Curățarea catalogului a eșuat. Obțineți o previzualizare nouă înainte de a reîncerca.",
+  "titleDelete.refusal.recycleBinChanged":
+    "Coșul de reciclare a fost activat sau dezactivat. Previzualizați din nou și confirmați.",
+  "titleDelete.refusal.recycleBinDisabled":
+    "Coșul de reciclare este dezactivat, deci nu s-a șters nimic. Previzualizați din nou.",
   "settings.downloadClientHttpDownloadDir": "Folder de descărcare",
   "settings.downloadClientHttpDownloadDirHelp":
     "Unde sunt scrise fișierele terminate și cele parțiale, așa cum le vede Scryer. Scryer păstrează coada acestui descărcător într-un folder .scryer-http din interiorul lui.",
@@ -4753,6 +4759,8 @@ const ro: LocaleDictionary = {
   "settings.downloadClientHttpBandwidthLimitHelp":
     "Limitează descărcarea pe acest calculator, partajată de toate descărcările acestui client. Gol sau 0 înseamnă nelimitat.",
   "settings.downloadClientTorboxApiKey": "Token API",
+  "settings.downloadClientInfinidyskApiKeyHelp":
+    "Copiați host-ul, portul și cheia API din Setări → Client de descărcare în InfiniDysk. Scryer trebuie să vadă folderul de descărcări finalizate al InfiniDysk și montarea sa la aceleași căi sau printr-o mapare de căi. Eliminarea unei sarcini din InfiniDysk nu îi șterge niciodată fișierele din montare.",
   "settings.downloadClientTorboxApiKeyHelp": "Tokenul API al contului TorBox.",
   "settings.downloadClientTorboxCachedOnly": "Doar din cache",
   "settings.downloadClientTorboxCachedOnlyHelp":
@@ -6685,6 +6693,9 @@ const ro: LocaleDictionary = {
   "settings.personalizedDiscoveryLabel": "Descoperire personalizată",
   "settings.personalizedDiscoveryHelp":
     "Trimite un rezumat al bibliotecii dvs. la gateway-ul de metadate, astfel încât Descoperirea să poată recomanda titluri pe baza a ceea ce dețineți. Opriți-o pentru a limita Descoperirea la fluxurile publice.",
+  "settings.hiddenSubsystemsLabel": "Funcții",
+  "settings.hiddenSubsystemsHelp":
+    "Dezactivează o funcție pe care nu o folosește nimeni aici pentru a o elimina din meniuri și din căutare pentru toți. Se schimbă doar ce este afișat: tot ce este deja configurat continuă să ruleze și nimic nu se șterge.",
   "settings.disabledFacetsLabel": "Tipuri media",
   "settings.disabledFacetsHelp":
     "Opriți un tip media pentru toată lumea. Dispare din navigare, descoperire, căutare și selectoare, iar căutările, scanările și reîmprospătările lui se opresc. Titlurile pe care le aveți deja rămân accesibile.",
@@ -8991,6 +9002,7 @@ const ro: LocaleDictionary = {
   "settings.overlays.badgeKindHdr": "HDR",
   "settings.overlays.badgeKindAudio": "Audio",
   "settings.overlays.badgeKindEdition": "Ediție",
+  "settings.overlays.badgeKindGenre": "Gen",
   "settings.overlays.badgeKindStatus": "Starea serialului",
   "settings.overlays.badgeKindRatings": "Evaluări",
   "settings.overlays.ratingSources": "Surse",
@@ -9069,6 +9081,8 @@ const ro: LocaleDictionary = {
   "settings.overlays.conditionNever": "Niciodată",
   "settings.overlays.editionValuesHelp":
     "Nume de ediții, separate prin virgulă, de exemplu Director's Cut, Extended. Lăsați „Afișează când” gol pentru a afișa la orice ediție. Ascunderea are prioritate.",
+  "settings.overlays.genreValuesHelp":
+    "Nume de genuri așa cum le afișează Scryer, separate prin virgulă, de exemplu Science Fiction, Comedy. Lăsați „Afișează când” gol pentru a afișa la orice gen. Ascunderea are prioritate.",
   "settings.overlays.positionX": "X",
   "settings.overlays.positionY": "Y",
   "settings.overlays.width": "Lățime",
@@ -9680,6 +9694,9 @@ const ro: LocaleDictionary = {
     "Unele intervale sau avertismente au fost omise pentru că s-a atins limita raportului.",
   "mediaFile.subtitleCount": "Subtitrări: {{count}}",
   "mediaFile.delete": "Șterge fișierul",
+  "mediaFile.deletePermanently": "Șterge definitiv",
+  "mediaFile.deleteRecycleHint":
+    "Ștergerea mută fișierul în coșul de reciclare, de unde poate fi restaurat. Fișierele sale .nfo și de subtitrare rămân pe loc.",
   "mediaFile.markBad": "Marchează ca defect",
   "mediaFile.markBadFile": "Marchează ca defect: {{file}}",
   "mediaFile.numberedVersion": "Versiunea fișierului {{number}}",
@@ -15795,8 +15812,6 @@ const ro: LocaleDictionary = {
     "Acel element dorit aparține altui titlu. Reîncărcați pagina și încercați din nou.",
   "error.reason.SETTINGS_CANNOT_REMOVE_QUALITY_PROFILE_ADDED_PROFILE_REFERENCES":
     "Acest profil de calitate nu poate fi eliminat deoarece o bibliotecă îl adaugă pe lângă profilul său de calitate principal sau un titlu păstrează fișiere sub el.",
-  "error.reason.INTERFACE_RELEASE_SEARCH_QUALITY_PROFILE_UNSUPPORTED":
-    "Această căutare nu poate alege un profil de calitate. Folosiți în schimb căutarea interactivă.",
   "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_AFTER_DOT":
     "Șablonul de redenumire pune {quality_profile} sau grupul opțional care îl conține imediat după un punct. Puneți în schimb un spațiu sau o liniuță înaintea lui.",
   "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_REQUIRED":
@@ -15893,15 +15908,24 @@ const ro: LocaleDictionary = {
     "Acest titlu nu are profilul de calitate {{name}} sau acesta este dezactivat pentru acest titlu.",
   "qualityProfiles.refusal.moveNotOnTitleNamed":
     "Acest titlu nu are profilul de calitate {{name}} sau acesta este dezactivat pentru acest titlu.",
-  "qualityProfiles.search.label": "Profilul de calitate pentru care se caută",
-  "qualityProfiles.title.heading": "Profiluri de calitate",
   "qualityProfiles.title.help":
     "Alegeți pentru ce profiluri de calitate adăugate păstrează acest titlu fișiere. Profilul de calitate principal se aplică întotdeauna.",
   "qualityProfiles.title.keepFiles": "Păstrează fișiere pentru {{name}}",
-  "qualityProfiles.title.offConfirm": "Nu mai păstra fișiere",
+  "qualityProfiles.newTitle.mainAlwaysOn": "Mereu activ",
+  "qualityProfiles.newTitle.help":
+    "Titlul este adăugat cu profilul de calitate principal și cu fiecare profil pe care îl adaugă biblioteca lui, și păstrează câte un fișier pentru fiecare. Dezactivează-le pe cele pentru care nu trebuie să păstreze fișiere.",
+  "qualityProfiles.newTitle.heading":
+    "Profiluri de calitate pentru care acest titlu păstrează fișiere",
+  "qualityProfiles.title.fromLibrary": "Din bibliotecă",
+  "qualityProfiles.searchResults.filterLabel": "Rezultate pentru",
+  "qualityProfiles.mainBadge": "Principal",
+  "qualityProfiles.autoSearch.forProfile": "Caută pentru {{name}}",
+  "qualityProfiles.autoSearch.menuLabel":
+    "Pentru ce profil de calitate se caută",
+  "qualityProfiles.title.offConfirm": "Dezactivează",
   "qualityProfiles.title.offDescription":
-    "Acest titlu nu mai caută pentru {{name}}. Elementele dorite și lansările în așteptare ale titlului pentru el sunt anulate, iar o descărcare încă în curs pentru el așteaptă importul manual. Fișierele deja păstrate pentru el rămân pe disc; nu se șterge nimic.",
-  "qualityProfiles.title.offTitle": "Nu mai păstrați fișiere pentru {{name}}?",
+    "Acest titlu nu mai caută pentru {{name}}. Elementele dorite și lansările în așteptare ale titlului pentru el sunt anulate, iar o descărcare încă în curs pentru el așteaptă importul manual. Îl poți reactiva oricând.",
+  "qualityProfiles.title.offTitle": "Dezactivezi {{name}} pentru acest titlu?",
   "qualityProfiles.title.ownChoice": "Setat pentru acest titlu",
   "qualityProfiles.title.saveFailed":
     "Alegerea profilului de calitate nu a putut fi salvată.",

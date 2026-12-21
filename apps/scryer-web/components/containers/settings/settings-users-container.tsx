@@ -30,6 +30,7 @@ import {
   singleSignOnSignInQuery,
 } from "@/lib/graphql/queries";
 import { useAuth } from "@/lib/hooks/use-auth";
+import { useSubsystemOffered } from "@/lib/subsystems/use-subsystems";
 import { useClient } from "urql";
 import type { LibraryRecord, UserRecord } from "@/lib/types";
 import { useTranslate } from "@/lib/context/translate-context";
@@ -73,6 +74,7 @@ function grantsToDrafts(
 }
 
 export function SettingsUsersContainer() {
+  const listsOffered = useSubsystemOffered("LISTS");
   const setGlobalStatus = useGlobalStatus();
   const t = useTranslate();
   const client = useClient();
@@ -86,7 +88,8 @@ export function SettingsUsersContainer() {
       )
       .toPromise()
       .then(({ data }) => {
-        if (!cancelled) setSingleSignOnConfigured(Boolean(data?.singleSignOnSignIn));
+        if (!cancelled)
+          setSingleSignOnConfigured(Boolean(data?.singleSignOnSignIn));
       })
       .catch(() => {
         // Claim links stay hidden when this cannot load.
@@ -617,7 +620,9 @@ export function SettingsUsersContainer() {
           <ExternalAccountInvitesContainer showMediaServersLink />
         }
         memberListPoliciesPanel={
-          canManageLists ? <MemberListPoliciesContainer /> : null
+          listsOffered && canManageLists ? (
+            <MemberListPoliciesContainer />
+          ) : null
         }
         permissionGroupsPanel={
           <PermissionGroupsContainer

@@ -152,7 +152,7 @@ pub fn validated_title_audio_patch(
 
 /// A stored title preferred-audio override; `null` and `[]` inherit.
 fn parse_title_preferred_audio_override(raw_value: &str) -> AppResult<Option<Vec<String>>> {
-    let parsed = serde_json::from_str::<Option<Vec<String>>>(raw_value).map_err(|error| {
+    let parsed = scryer_codec::json::from_str::<Option<Vec<String>>>(raw_value).map_err(|error| {
         AppError::Repository(format!(
             "failed to parse setting '{}' JSON value: {error}",
             crate::TITLE_PREFERRED_AUDIO_OVERRIDE_KEY
@@ -397,7 +397,7 @@ impl AppUseCase {
             return Ok(None);
         };
 
-        serde_json::from_str::<Option<Vec<String>>>(&raw_value)
+        scryer_codec::json::from_str::<Option<Vec<String>>>(&raw_value)
             .map(|value| value.map(normalize_required_audio_requirements))
             .map_err(|error| {
                 AppError::Repository(format!(
@@ -432,7 +432,7 @@ impl AppUseCase {
         let mut overrides = HashMap::with_capacity(raw_values.len());
         for (title_id, raw_value) in raw_values {
             let parsed =
-                serde_json::from_str::<Option<Vec<String>>>(&raw_value).map_err(|error| {
+                scryer_codec::json::from_str::<Option<Vec<String>>>(&raw_value).map_err(|error| {
                     AppError::Repository(format!(
                         "failed to parse setting '{TITLE_REQUIRED_AUDIO_OVERRIDE_KEY}' JSON value: {error}"
                     ))
@@ -557,7 +557,7 @@ impl AppUseCase {
             .await?;
         let mut overrides = HashMap::with_capacity(raw_values.len());
         for (scope_id, raw_value) in raw_values {
-            let language = serde_json::from_str::<serde_json::Value>(&raw_value)
+            let language = scryer_codec::json::from_str::<serde_json::Value>(&raw_value)
                 .ok()
                 .and_then(|value| value.as_str().map(ToOwned::to_owned))
                 .unwrap_or(raw_value);
@@ -588,7 +588,7 @@ impl AppUseCase {
             .await?;
         let mut overrides = HashMap::with_capacity(raw_values.len());
         for (scope_id, raw_value) in raw_values {
-            let value = serde_json::from_str::<serde_json::Value>(&raw_value)
+            let value = scryer_codec::json::from_str::<serde_json::Value>(&raw_value)
                 .ok()
                 .and_then(|value| value.as_str().map(ToOwned::to_owned))
                 .unwrap_or(raw_value);
@@ -1035,7 +1035,7 @@ impl AppUseCase {
                 SETTINGS_SCOPE_SYSTEM,
                 TITLE_REQUIRED_AUDIO_OVERRIDE_KEY,
                 Some(title_id.trim().to_string()),
-                serde_json::to_string(&payload)
+                scryer_codec::json::to_string(&payload)
                     .map_err(|error| AppError::Repository(error.to_string()))?,
                 SETTINGS_SOURCE_TYPED_GRAPHQL,
                 Some(actor.id.clone()),
@@ -1098,7 +1098,7 @@ impl AppUseCase {
                     SETTINGS_SCOPE_SYSTEM,
                     TITLE_REQUIRED_AUDIO_OVERRIDE_KEY,
                     Some(title_id.clone()),
-                    serde_json::to_string(required)
+                    scryer_codec::json::to_string(required)
                         .map_err(|error| AppError::Repository(error.to_string()))?,
                     SETTINGS_SOURCE_TYPED_GRAPHQL,
                     updated_by_user_id.clone(),
@@ -1115,7 +1115,7 @@ impl AppUseCase {
                         SETTINGS_SCOPE_SYSTEM,
                         crate::TITLE_PREFERRED_AUDIO_OVERRIDE_KEY,
                         Some(title_id),
-                        serde_json::to_string(languages)
+                        scryer_codec::json::to_string(languages)
                             .map_err(|error| AppError::Repository(error.to_string()))?,
                         SETTINGS_SOURCE_TYPED_GRAPHQL,
                         updated_by_user_id,
@@ -1270,7 +1270,7 @@ impl AppUseCase {
                 SETTINGS_SCOPE_SYSTEM,
                 REQUIRED_AUDIO_LANGUAGES_KEY,
                 Some(scope_id.trim().to_string()),
-                serde_json::to_string(&normalized)
+                scryer_codec::json::to_string(&normalized)
                     .map_err(|error| AppError::Repository(error.to_string()))?,
                 SETTINGS_SOURCE_TYPED_GRAPHQL,
                 Some(actor.id.clone()),

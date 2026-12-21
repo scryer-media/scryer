@@ -12,9 +12,9 @@ use reqwest::header::{
 use scryer_application::disk::{Access, Disk, DiskError, Parents, Remove, Replace, reason};
 use scryer_application::{
     AppError, AppResult, ImageFormat, ImageProxyCacheControl, ImageProxyCacheEntryRecord,
-    ImageProxyCacheUsage, ImageProxyRepository, ImageProxySourceRecord, TitleArtworkGoneReporter,
-    TitleImageKind, TitleImageProcessor, TitleImageRepository, image_proxy_variant,
-    image_proxy_variants, image_upstream_variant_url,
+    ImageProxyCacheUsage, ImageProxyKind, ImageProxyOwnerType, ImageProxyRepository,
+    ImageProxySourceRecord, TitleArtworkGoneReporter, TitleImageKind, TitleImageProcessor,
+    TitleImageRepository, image_proxy_variant, image_proxy_variants, image_upstream_variant_url,
 };
 use scryer_outbound_http::{
     HostRpsProfile, OutboundHttpClient, OutboundHttpError, RateLimitRegistry, RequestPolicy,
@@ -39,9 +39,26 @@ const IMAGE_PROXY_ACCEPT: &str = "image/webp,image/jpeg;q=0.9,image/png;q=0.8";
 
 #[derive(Clone, Debug)]
 pub struct ImageProxyBlob {
-    pub content_type: String,
+    pub content_type: ImageFormat,
     pub etag: String,
     pub bytes: Vec<u8>,
+}
+
+/// How the proxy answers a request for an image.
+#[derive(Clone, Debug)]
+pub enum ImageProxyAnswer {
+    /// Bytes the proxy holds: a title's stored artwork or a cached copy.
+    Image(ImageProxyBlob),
+    /// The image's address at its host, sized for the variant where the host
+    /// serves sizes. The proxy holds no usable copy yet; it fetches one in the
+    /// background, and the nightly artwork window re-encodes it.
+    Upstream(String),
+}
+
+/// What the proxy holds for a request, before any upstream fetch.
+enum ImageProxyLookup {
+    Held(ImageProxyBlob),
+    Missing(ImageProxySourceRecord),
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -51,7 +68,9 @@ enum CacheFreshness {
     Expired,
 }
 
-type SharedFetchResult = Result<Option<ImageProxyBlob>, String>;
+/// A fetch's outcome, shared with every request that joined it; the error
+/// keeps its variant and reason for each of them.
+type SharedFetchResult = AppResult<Option<ImageProxyBlob>>;
 type InflightFetch = OnceCell<SharedFetchResult>;
 
 #[derive(Clone)]
@@ -79,6 +98,8 @@ pub struct ImageProxyRuntime {
     jpeg_source_reads: Arc<AtomicU64>,
     #[cfg(test)]
     stale_refreshes_started: Arc<AtomicU64>,
+    #[cfg(test)]
+    background_fetches_started: Arc<AtomicU64>,
 }
 
 /// Only in-flight conversions are tracked; no permanent per-cache-entry state.
@@ -170,6 +191,8 @@ impl ImageProxyRuntime {
             jpeg_source_reads: Arc::new(AtomicU64::new(0)),
             #[cfg(test)]
             stale_refreshes_started: Arc::new(AtomicU64::new(0)),
+            #[cfg(test)]
+            background_fetches_started: Arc::new(AtomicU64::new(0)),
         }
     }
 
@@ -198,7 +221,61 @@ impl ImageProxyRuntime {
             .unwrap_or_else(|| self.configured_max_bytes())
     }
 
+    /// Answers a request without waiting on the image's host: the bytes the
+    /// proxy holds, or else the host's own address while a background fetch
+    /// caches a copy for later requests.
+    pub async fn answer(self: &Arc<Self>, token: &str, variant: &str) -> Option<ImageProxyAnswer> {
+        let source = match self.lookup(token, variant).await? {
+            ImageProxyLookup::Held(blob) => return Some(ImageProxyAnswer::Image(blob)),
+            ImageProxyLookup::Missing(source) => source,
+        };
+        let upstream_url =
+            image_upstream_variant_url(source.upstream_url.as_deref()?, source.image_kind, variant)
+                .and_then(|url| approved_upstream_url(&url))?;
+        // With the cache turned off a fetch would keep nothing.
+        if self.effective_max_bytes() > 0 {
+            #[cfg(test)]
+            self.background_fetches_started
+                .fetch_add(1, Ordering::Relaxed);
+            let runtime = Arc::clone(self);
+            let token = token.to_string();
+            let variant = variant.to_string();
+            // Joins any fetch of this image already in flight, so repeated
+            // requests start one upstream fetch.
+            tokio::spawn(async move {
+                if let Err(error) = runtime.fetch_singleflight(&source, &token, &variant).await {
+                    tracing::debug!(
+                        error = %error,
+                        token,
+                        kind = source.image_kind.as_str(),
+                        variant,
+                        "background image proxy fetch failed"
+                    );
+                }
+            });
+        }
+        Some(ImageProxyAnswer::Upstream(upstream_url))
+    }
+
+    /// The held image, fetching it first on a miss.
+    #[cfg(test)]
     pub async fn resolve(self: &Arc<Self>, token: &str, variant: &str) -> Option<ImageProxyBlob> {
+        let source = match self.lookup(token, variant).await? {
+            ImageProxyLookup::Held(blob) => return Some(blob),
+            ImageProxyLookup::Missing(source) => source,
+        };
+        match self.fetch_singleflight(&source, token, variant).await {
+            Ok(blob) => blob,
+            Err(error) => {
+                tracing::debug!(error = %error, token, "image proxy fetch failed");
+                None
+            }
+        }
+    }
+
+    /// What the proxy holds for `variant` of `token`. A stale copy is held
+    /// and starts one refresh; an expired or absent one is missing.
+    async fn lookup(self: &Arc<Self>, token: &str, variant: &str) -> Option<ImageProxyLookup> {
         if !valid_token(token) {
             return None;
         }
@@ -212,12 +289,12 @@ impl ImageProxyRuntime {
         };
         self.flush_source_touches_in_background(token.to_string());
 
-        if !variant_allowed(&source.image_kind, variant) {
+        if !variant_allowed(source.image_kind, variant) {
             return None;
         }
 
         if let Some(blob) = self.local_blob(&source, variant).await {
-            return Some(blob);
+            return Some(ImageProxyLookup::Held(blob));
         }
 
         let cached = {
@@ -226,7 +303,7 @@ impl ImageProxyRuntime {
         };
         if let Some((entry, bytes, freshness)) = cached {
             if freshness == CacheFreshness::Fresh {
-                return Some(cached_blob(&entry, bytes));
+                return Some(ImageProxyLookup::Held(cached_blob(&entry, bytes)));
             }
             if freshness == CacheFreshness::Stale {
                 // One refresh per image at a time: a stale hit while one is
@@ -256,23 +333,10 @@ impl ImageProxyRuntime {
                             .await;
                     });
                 }
-                return Some(cached_blob(&entry, bytes));
+                return Some(ImageProxyLookup::Held(cached_blob(&entry, bytes)));
             }
         }
-
-        match self.fetch_singleflight(&source, token, variant).await {
-            Ok(blob) => blob,
-            Err(error) => {
-                tracing::debug!(
-                    error = %error,
-                    token,
-                    kind = %source.image_kind,
-                    variant,
-                    "image proxy fetch failed; image unavailable"
-                );
-                None
-            }
-        }
+        Some(ImageProxyLookup::Missing(source))
     }
 
     pub async fn clear_cache(&self) -> AppResult<()> {
@@ -320,16 +384,7 @@ impl ImageProxyRuntime {
         source: &ImageProxySourceRecord,
         variant: &str,
     ) -> Option<ImageProxyBlob> {
-        let title_id = source
-            .owner_type
-            .as_deref()
-            .filter(|owner_type| *owner_type == "title")
-            .and(source.owner_id.as_deref())?;
-        let kind = match source.image_kind.as_str() {
-            "poster" => TitleImageKind::Poster,
-            "fanart" => TitleImageKind::Fanart,
-            _ => return None,
-        };
+        let (title_id, kind) = title_artwork_owner(source)?;
         // Only the image of the address the token was issued for: a token
         // for an earlier poster never gets the title's newer one, and the
         // stored image's ETag is the answer for exactly that address. A
@@ -346,8 +401,9 @@ impl ImageProxyRuntime {
                     .await
             }
         };
-        blob.ok().flatten().map(|blob| ImageProxyBlob {
-            content_type: blob.content_type,
+        let blob = blob.ok().flatten()?;
+        Some(ImageProxyBlob {
+            content_type: ImageFormat::from_content_type(&blob.content_type)?,
             etag: blob.etag,
             bytes: blob.bytes,
         })
@@ -416,14 +472,12 @@ impl ImageProxyRuntime {
                 let existing = self
                     .repository
                     .get_image_proxy_cache_entry(token, variant)
-                    .await
-                    .map_err(|error| error.to_string())?;
+                    .await?;
                 self.fetch_and_cache(source, token, variant, existing, lifecycle_guard)
                     .await
-                    .map_err(|error| error.to_string())
             })
             .await;
-        clone_shared_fetch_result(result)
+        result.clone()
     }
 
     async fn refresh_stale_singleflight(
@@ -440,8 +494,7 @@ impl ImageProxyRuntime {
                 let existing = self
                     .repository
                     .get_image_proxy_cache_entry(token, variant)
-                    .await
-                    .map_err(|error| error.to_string())?;
+                    .await?;
                 if existing
                     .as_ref()
                     .is_some_and(|entry| entry.fetched_at > observed_fetched_at)
@@ -450,10 +503,9 @@ impl ImageProxyRuntime {
                 }
                 self.fetch_and_cache(source, token, variant, existing, lifecycle_guard)
                     .await
-                    .map_err(|error| error.to_string())
             })
             .await;
-        clone_shared_fetch_result(result).map(|_| ())
+        result.clone().map(|_| ())
     }
 
     /// Claims the fetch slot for `key` for a stale refresh, or returns `None`
@@ -493,7 +545,7 @@ impl ImageProxyRuntime {
         let Some(source_url) = source.upstream_url.as_deref() else {
             return Ok(None);
         };
-        let upstream_url = image_upstream_variant_url(source_url, &source.image_kind, variant)
+        let upstream_url = image_upstream_variant_url(source_url, source.image_kind, variant)
             .and_then(|url| approved_upstream_url(&url))
             .ok_or_else(|| {
                 AppError::validation_refused(
@@ -501,7 +553,7 @@ impl ImageProxyRuntime {
                     "unapproved image proxy source".to_string(),
                 )
             })?;
-        let mut response = self
+        let response = self
             .outbound_http
             .send(image_fetch_policy(), || {
                 let mut request = self
@@ -565,8 +617,7 @@ impl ImageProxyRuntime {
                     crate::error_reasons::MEDIA_IMAGE_PROXY_CONTENT_TYPE_UNSUPPORTED,
                     "unsupported image proxy content type".to_string(),
                 )
-            })?
-            .to_string();
+            })?;
         let etag = response
             .headers()
             .get(ETAG)
@@ -577,24 +628,20 @@ impl ImageProxyRuntime {
             .get(LAST_MODIFIED)
             .and_then(|value| value.to_str().ok())
             .map(str::to_string);
-        let mut bytes = Vec::with_capacity(
-            response
-                .content_length()
-                .unwrap_or_default()
-                .min(MAX_SOURCE_BYTES as u64) as usize,
-        );
-        while let Some(chunk) = response.chunk().await.map_err(|error| {
-            AppError::Repository(format!("failed to read image proxy response: {error}"))
-        })? {
-            if bytes.len().saturating_add(chunk.len()) > MAX_SOURCE_BYTES {
-                return Err(AppError::validation_refused(
-                    crate::error_reasons::MEDIA_IMAGE_PROXY_RESPONSE_TOO_LARGE,
-                    "image proxy response is too large".to_string(),
-                ));
-            }
-            bytes.extend_from_slice(&chunk);
-        }
-        if !valid_raster_bytes(&content_type, &bytes) {
+        let bytes = scryer_outbound_http::read_body_bounded(response, MAX_SOURCE_BYTES)
+            .await
+            .map_err(|error| match error {
+                scryer_outbound_http::BoundedBodyError::TooLarge { .. } => {
+                    AppError::validation_refused(
+                        crate::error_reasons::MEDIA_IMAGE_PROXY_RESPONSE_TOO_LARGE,
+                        "image proxy response is too large".to_string(),
+                    )
+                }
+                scryer_outbound_http::BoundedBodyError::Read(error) => {
+                    AppError::Repository(format!("failed to read image proxy response: {error}"))
+                }
+            })?;
+        if !valid_raster_bytes(content_type, &bytes) {
             return Err(AppError::validation_refused(
                 crate::error_reasons::MEDIA_IMAGE_PROXY_CONTENT_TYPE_MISMATCH,
                 "image proxy response bytes do not match its image content type".to_string(),
@@ -605,7 +652,7 @@ impl ImageProxyRuntime {
         let entry = ImageProxyCacheEntryRecord {
             token: token.to_string(),
             variant: variant.to_string(),
-            content_type: content_type.clone(),
+            content_type,
             byte_size: bytes.len() as i64,
             upstream_etag: etag,
             upstream_last_modified: last_modified,
@@ -733,7 +780,7 @@ impl ImageProxyRuntime {
             .upsert_image_proxy_cache_entry(entry)
             .await?;
         self.remove_obsolete_cache_file(entry).await?;
-        if entry.content_type == ImageFormat::Jpeg.content_type() {
+        if entry.content_type == ImageFormat::Jpeg {
             self.jpeg_wake.notify_one();
         }
         self.enforce_budget_after_write().await
@@ -834,7 +881,7 @@ impl ImageProxyRuntime {
         let mut expected = HashMap::new();
         for entry in entries {
             let primary = self.entry_cache_path(&entry);
-            let path = if own_extension(&entry.content_type).is_some()
+            let path = if own_extension(entry.content_type).is_some()
                 && !present.contains(primary.as_path())
             {
                 self.cache_path(&entry.token, &entry.variant)
@@ -948,7 +995,7 @@ impl ImageProxyRuntime {
 
     fn entry_cache_path(&self, entry: &ImageProxyCacheEntryRecord) -> PathBuf {
         let path = self.cache_path(&entry.token, &entry.variant);
-        match own_extension(&entry.content_type) {
+        match own_extension(entry.content_type) {
             Some(extension) => path.with_extension(extension),
             None => path,
         }
@@ -965,7 +1012,7 @@ impl ImageProxyRuntime {
         match disk.read(self.entry_cache_path(entry)).await {
             Err(error)
                 if error.reason() == reason::DISK_PATH_MISSING
-                    && own_extension(&entry.content_type).is_some() =>
+                    && own_extension(entry.content_type).is_some() =>
             {
                 disk.read(self.cache_path(&entry.token, &entry.variant))
                     .await
@@ -984,7 +1031,7 @@ impl ImageProxyRuntime {
         entry: &ImageProxyCacheEntryRecord,
     ) -> AppResult<()> {
         let legacy = self.cache_path(&entry.token, &entry.variant);
-        if own_extension(&entry.content_type).is_some() {
+        if own_extension(entry.content_type).is_some() {
             return self.remove_cache_file(&legacy).await;
         }
         self.remove_cache_file(&legacy.with_extension(ImageFormat::Avif.as_str()))
@@ -1063,9 +1110,7 @@ impl ImageProxyCacheControl for ImageProxyRuntime {
             else {
                 return Ok(false);
             };
-            if entry.content_type != ImageFormat::Jpeg.content_type()
-                || !same_cached_image(&entry, &current)
-            {
+            if entry.content_type != ImageFormat::Jpeg || !same_cached_image(&entry, &current) {
                 return Ok(false);
             }
             if entry.byte_size <= 0 || entry.byte_size as u64 > MAX_SOURCE_BYTES as u64 {
@@ -1077,7 +1122,7 @@ impl ImageProxyCacheControl for ImageProxyRuntime {
             let Some(source) = self.repository.get_image_proxy_source(&entry.token).await? else {
                 return Ok(false);
             };
-            let Some(width) = conversion_width(&source.image_kind, &entry.variant) else {
+            let Some(width) = conversion_width(source.image_kind, &entry.variant) else {
                 return Err(AppError::validation_refused(
                     crate::error_reasons::MEDIA_CACHED_JPEG_KIND_UNSUPPORTED,
                     "unsupported cached JPEG kind",
@@ -1108,7 +1153,7 @@ impl ImageProxyCacheControl for ImageProxyRuntime {
                 return Err(error);
             }
         };
-        if !valid_raster_bytes(ImageFormat::Webp.content_type(), &encoded) {
+        if !valid_raster_bytes(ImageFormat::Webp, &encoded) {
             return Err(AppError::validation_refused(
                 crate::error_reasons::MEDIA_CACHED_WEBP_INVALID,
                 "cached JPEG encoder returned invalid WebP",
@@ -1129,7 +1174,7 @@ impl ImageProxyCacheControl for ImageProxyRuntime {
             return Ok(false);
         }
         let legacy = self.cache_path(&entry.token, &entry.variant);
-        current.content_type = ImageFormat::Webp.content_type().into();
+        current.content_type = ImageFormat::Webp;
         current.byte_size = encoded.len() as i64;
         self.write_cache_file_at(&self.entry_cache_path(&current), &encoded)
             .await?;
@@ -1174,17 +1219,22 @@ fn gone_title_artwork<'a>(
     if approved_upstream_url(source_url).as_deref() != Some(fetched_url) {
         return None;
     }
-    let title_id = source
-        .owner_type
-        .as_deref()
-        .filter(|owner_type| *owner_type == "title")
-        .and(source.owner_id.as_deref())?;
-    let kind = match source.image_kind.as_str() {
-        "poster" => TitleImageKind::Poster,
-        "fanart" => TitleImageKind::Fanart,
-        _ => return None,
-    };
+    let (title_id, kind) = title_artwork_owner(source)?;
     Some((title_id, kind, source_url))
+}
+
+/// The title and artwork kind a source stands for, when it is a title's
+/// poster or fanart: the only images stored as title artwork.
+fn title_artwork_owner(source: &ImageProxySourceRecord) -> Option<(&str, TitleImageKind)> {
+    if source.owner_type != Some(ImageProxyOwnerType::Title) {
+        return None;
+    }
+    let kind = match source.image_kind {
+        ImageProxyKind::Poster => TitleImageKind::Poster,
+        ImageProxyKind::Fanart => TitleImageKind::Fanart,
+        ImageProxyKind::EpisodeStill | ImageProxyKind::Person => return None,
+    };
+    Some((source.owner_id.as_deref()?, kind))
 }
 
 fn image_outbound_http_client() -> OutboundHttpClient {
@@ -1202,15 +1252,15 @@ fn image_fetch_policy() -> RequestPolicy {
 }
 
 /// Whether the proxy serves `variant` of `kind`.
-fn variant_allowed(kind: &str, variant: &str) -> bool {
+fn variant_allowed(kind: ImageProxyKind, variant: &str) -> bool {
     image_proxy_variant(kind, variant).is_some()
 }
 
 /// The widest a cached JPEG of `variant` of `kind` is re-encoded at. A
 /// variant the proxy no longer serves, cached by an earlier version, takes
-/// its kind's widest. `None` for a kind the proxy does not serve.
-fn conversion_width(kind: &str, variant: &str) -> Option<u32> {
-    let variants = image_proxy_variants(kind)?;
+/// its kind's widest.
+fn conversion_width(kind: ImageProxyKind, variant: &str) -> Option<u32> {
+    let variants = image_proxy_variants(kind);
     let chosen = variants
         .iter()
         .find(|candidate| candidate.name == variant)
@@ -1220,9 +1270,9 @@ fn conversion_width(kind: &str, variant: &str) -> Option<u32> {
 
 /// The extension of a format whose cache file has its own name. Other
 /// formats share the format-independent `.image` name.
-fn own_extension(content_type: &str) -> Option<&'static str> {
-    match ImageFormat::from_content_type(content_type)? {
-        format @ (ImageFormat::Avif | ImageFormat::Webp) => Some(format.as_str()),
+fn own_extension(format: ImageFormat) -> Option<&'static str> {
+    match format {
+        ImageFormat::Avif | ImageFormat::Webp => Some(format.as_str()),
         ImageFormat::Jpeg | ImageFormat::Png => None,
     }
 }
@@ -1231,19 +1281,17 @@ fn valid_token(token: &str) -> bool {
     token.len() == 64 && token.bytes().all(|byte| byte.is_ascii_hexdigit())
 }
 
-fn approved_content_type(value: &str) -> Option<&'static str> {
+/// The image format a response's `Content-Type` header names, parameters
+/// and case aside, when it is one the proxy serves.
+fn approved_content_type(value: &str) -> Option<ImageFormat> {
     ImageFormat::from_content_type(&value.split(';').next()?.trim().to_ascii_lowercase())
-        .map(ImageFormat::content_type)
 }
 
 /// Structural container check only: the bytes are served verbatim to the
 /// browser, so a full decode buys nothing and costs a CPU-bound pass per
 /// fetch. Walk container boundaries so a complete image may have trailing
 /// bytes without mistaking a marker inside metadata for its actual trailer.
-fn valid_raster_bytes(content_type: &str, bytes: &[u8]) -> bool {
-    let Some(format) = ImageFormat::from_content_type(content_type) else {
-        return false;
-    };
+fn valid_raster_bytes(format: ImageFormat, bytes: &[u8]) -> bool {
     match format {
         ImageFormat::Jpeg => complete_jpeg_container(bytes),
         ImageFormat::Png => complete_png_container(bytes),
@@ -1335,13 +1383,9 @@ fn complete_png_container(bytes: &[u8]) -> bool {
     false
 }
 
-fn clone_shared_fetch_result(result: &SharedFetchResult) -> AppResult<Option<ImageProxyBlob>> {
-    result.clone().map_err(AppError::Repository)
-}
-
 fn cached_blob(entry: &ImageProxyCacheEntryRecord, bytes: Vec<u8>) -> ImageProxyBlob {
     ImageProxyBlob {
-        content_type: entry.content_type.clone(),
+        content_type: entry.content_type,
         etag: content_etag(&bytes),
         bytes,
     }
@@ -1398,17 +1442,18 @@ mod tests {
 
     use super::{
         DEFAULT_CACHE_BYTES, IMAGE_PROXY_HOST_RPS, IMAGE_PROXY_HOST_RPS_BURST,
-        IMAGE_PROXY_HOST_RPS_LANE, ImageProxyRuntime, conversion_width, image_fetch_policy,
-        image_outbound_http_client, image_upstream_variant_url, valid_raster_bytes, valid_token,
-        variant_allowed,
+        IMAGE_PROXY_HOST_RPS_LANE, ImageProxyAnswer, ImageProxyRuntime, conversion_width,
+        image_fetch_policy, image_outbound_http_client, image_upstream_variant_url,
+        valid_raster_bytes, valid_token, variant_allowed,
     };
-    use super::{approved_upstream_url, gone_title_artwork};
+    use super::{approved_content_type, approved_upstream_url, gone_title_artwork};
     use async_trait::async_trait;
     use chrono::Utc;
     use scryer_application::{
-        AppResult, ImageProxyCacheControl, ImageProxyCacheEntryRecord, ImageProxyCacheUsage,
-        ImageProxyRegistration, ImageProxyRepository, ImageProxySourceRecord, TitleImageBlob,
-        TitleImageKind, TitleImageRepository, TitleImageSourceResult, TitleImageSyncTask,
+        AppResult, ImageFormat, ImageProxyCacheControl, ImageProxyCacheEntryRecord,
+        ImageProxyCacheUsage, ImageProxyKind, ImageProxyOwnerType, ImageProxyRegistration,
+        ImageProxyRepository, ImageProxySourceRecord, TitleImageBlob, TitleImageKind,
+        TitleImageRepository, TitleImageSourceResult, TitleImageSyncTask,
     };
     use scryer_domain::NewDomainEvent;
     use scryer_outbound_http::{HostKey, HostRpsProfile, HostRpsProfileSource, RateLimitRegistry};
@@ -1455,7 +1500,7 @@ mod tests {
         let entry = ImageProxyCacheEntryRecord {
             token: "a".repeat(64),
             variant: "w250".into(),
-            content_type: "image/jpeg".into(),
+            content_type: ImageFormat::Jpeg,
             byte_size: 4,
             upstream_etag: Some("original-etag".into()),
             upstream_last_modified: None,
@@ -1466,10 +1511,9 @@ mod tests {
             source: ImageProxySourceRecord {
                 token: entry.token.clone(),
                 upstream_url: None,
-                owner_type: Some("discovery".into()),
+                owner_type: Some(ImageProxyOwnerType::Discovery),
                 owner_id: Some("discovery-1".into()),
-                image_kind: "poster".into(),
-                fallback_class: "portrait".into(),
+                image_kind: ImageProxyKind::Poster,
                 last_seen_at: Utc::now(),
             },
             cache_entries: Mutex::new(vec![entry.clone()]),
@@ -1487,7 +1531,7 @@ mod tests {
         });
         let titles = Arc::new(TestTitleImageRepository {
             blob: TitleImageBlob {
-                content_type: "image/avif".into(),
+                content_type: "image/avif".to_string(),
                 etag: "unused".into(),
                 bytes: vec![],
             },
@@ -1763,7 +1807,7 @@ mod tests {
             .await
             .unwrap()
             .unwrap();
-        assert_eq!(converted.content_type, "image/webp");
+        assert_eq!(converted.content_type, ImageFormat::Webp);
         assert_eq!(runtime.jpeg_source_reads.load(Ordering::Relaxed), 1);
         assert!(runtime.conversions.entries.lock().unwrap().is_empty());
         assert_eq!(converted.upstream_etag, entry.upstream_etag);
@@ -1782,7 +1826,7 @@ mod tests {
             .resolve(&entry.token, &entry.variant)
             .await
             .unwrap();
-        assert_eq!(blob.content_type, "image/webp");
+        assert_eq!(blob.content_type, ImageFormat::Webp);
         assert_eq!(blob.bytes.len() as i64, converted.byte_size);
         restarted.set_configured_max_bytes(0).await.unwrap();
         assert!(
@@ -1796,7 +1840,7 @@ mod tests {
     async fn jpeg_refresh_publishes_format_and_bytes_together_and_wakes_encoding() {
         let (_temp, runtime, repo, jpeg, _processor) = jpeg_fixture(true).await;
         let mut avif = jpeg.clone();
-        avif.content_type = "image/avif".into();
+        avif.content_type = ImageFormat::Avif;
         avif.byte_size = 3;
         repo.cache_entries.lock().unwrap()[0] = avif.clone();
         runtime
@@ -1831,7 +1875,7 @@ mod tests {
         .await
         .unwrap();
         let blob = reader.await.unwrap();
-        assert_eq!(blob.content_type, "image/jpeg");
+        assert_eq!(blob.content_type, ImageFormat::Jpeg);
         assert_eq!(blob.bytes, b"jpeg");
         assert!(
             !tokio::fs::try_exists(runtime.entry_cache_path(&avif))
@@ -1889,7 +1933,7 @@ mod tests {
         task.abort();
         assert!(task.await.unwrap_err().is_cancelled());
         let blob = runtime.resolve(&entry.token, &entry.variant).await.unwrap();
-        assert_eq!(blob.content_type, "image/jpeg");
+        assert_eq!(blob.content_type, ImageFormat::Jpeg);
         assert_eq!(blob.bytes, b"jpeg");
         runtime.prune().await.unwrap();
         assert!(!tokio::fs::try_exists(webp_path).await.unwrap());
@@ -1906,15 +1950,15 @@ mod tests {
     #[tokio::test]
     async fn avif_and_webp_rows_are_served_from_either_name_and_evicted_whole() {
         for (content_type, legacy_name) in [
-            ("image/avif", false),
-            ("image/avif", true),
-            ("image/webp", false),
-            ("image/webp", true),
+            (ImageFormat::Avif, false),
+            (ImageFormat::Avif, true),
+            (ImageFormat::Webp, false),
+            (ImageFormat::Webp, true),
         ] {
-            let case = format!("{content_type} legacy={legacy_name}");
+            let case = format!("{content_type:?} legacy={legacy_name}");
             let (_temp, runtime, repo, jpeg, _processor) = jpeg_fixture(false).await;
             let mut entry = jpeg.clone();
-            entry.content_type = content_type.into();
+            entry.content_type = content_type;
             entry.byte_size = 6;
             repo.cache_entries.lock().unwrap()[0] = entry.clone();
             let legacy = runtime.cache_path(&entry.token, &entry.variant);
@@ -1945,10 +1989,10 @@ mod tests {
     /// write that fails removes nothing.
     #[tokio::test]
     async fn a_refetched_jpeg_or_png_removes_only_its_own_converted_files() {
-        for content_type in ["image/jpeg", "image/png"] {
+        for content_type in [ImageFormat::Jpeg, ImageFormat::Png] {
             let (_temp, runtime, repo, jpeg, _processor) = jpeg_fixture(false).await;
             let mut row = jpeg.clone();
-            row.content_type = content_type.into();
+            row.content_type = content_type;
             row.byte_size = 5;
             let fresh = runtime.entry_cache_path(&row);
             let own = runtime.cache_path(&row.token, &row.variant);
@@ -1967,19 +2011,19 @@ mod tests {
             let _ = tokio::fs::remove_file(&fresh).await;
             tokio::fs::create_dir(&fresh).await.unwrap();
             let refused = runtime.persist_cache_entry(&row, b"fresh").await;
-            assert!(refused.is_err(), "{content_type}");
+            assert!(refused.is_err(), "{content_type:?}");
             for path in [&own_webp, &own_avif, &other_token, &other_variant] {
                 assert_eq!(
                     tokio::fs::read(path).await.unwrap(),
                     b"older",
-                    "{content_type} {}",
+                    "{content_type:?} {}",
                     path.display()
                 );
             }
             assert_eq!(
                 repo.cache_entries.lock().unwrap()[0].content_type,
-                "image/jpeg",
-                "{content_type}"
+                ImageFormat::Jpeg,
+                "{content_type:?}"
             );
             tokio::fs::remove_dir(&fresh).await.unwrap();
 
@@ -1988,7 +2032,7 @@ mod tests {
             for gone in [&own_webp, &own_avif] {
                 assert!(
                     !tokio::fs::try_exists(gone).await.unwrap(),
-                    "{content_type} {}",
+                    "{content_type:?} {}",
                     gone.display()
                 );
             }
@@ -1996,7 +2040,7 @@ mod tests {
                 assert_eq!(
                     tokio::fs::read(kept).await.unwrap(),
                     b"older",
-                    "{content_type} {}",
+                    "{content_type:?} {}",
                     kept.display()
                 );
             }
@@ -2260,19 +2304,19 @@ mod tests {
 
     #[test]
     fn only_a_refused_fetch_of_a_titles_own_address_marks_its_artwork_gone() {
-        let record = |upstream: &str, owner: Option<&str>, kind: &str| ImageProxySourceRecord {
-            token: "e".repeat(64),
-            upstream_url: Some(upstream.to_string()),
-            owner_type: owner.map(|_| "title".to_string()),
-            owner_id: owner.map(str::to_string),
-            image_kind: kind.to_string(),
-            fallback_class: "portrait".to_string(),
-            last_seen_at: Utc::now(),
-        };
+        let record =
+            |upstream: &str, owner: Option<&str>, kind: ImageProxyKind| ImageProxySourceRecord {
+                token: "e".repeat(64),
+                upstream_url: Some(upstream.to_string()),
+                owner_type: owner.map(|_| ImageProxyOwnerType::Title),
+                owner_id: owner.map(str::to_string),
+                image_kind: kind,
+                last_seen_at: Utc::now(),
+            };
         let fetched = |source: &ImageProxySourceRecord, variant: &str| {
             image_upstream_variant_url(
                 source.upstream_url.as_deref().unwrap(),
-                &source.image_kind,
+                source.image_kind,
                 variant,
             )
             .and_then(|url| approved_upstream_url(&url))
@@ -2284,7 +2328,7 @@ mod tests {
         let owned = record(
             "https://artworks.thetvdb.com/banners/fixtures/poster-a.jpg",
             Some("title-1"),
-            "poster",
+            ImageProxyKind::Poster,
         );
         assert_eq!(
             gone_title_artwork(&owned, &fetched(&owned, "w250")),
@@ -2299,7 +2343,7 @@ mod tests {
         let picker = record(
             "https://artworks.thetvdb.com/banners/fixtures/poster-b.jpg",
             None,
-            "poster",
+            ImageProxyKind::Poster,
         );
         assert_eq!(
             gone_title_artwork(&picker, &fetched(&picker, "w250")),
@@ -2310,7 +2354,7 @@ mod tests {
         let tmdb = record(
             "https://image.tmdb.org/t/p/original/fixture-backdrop.jpg",
             Some("title-1"),
-            "fanart",
+            ImageProxyKind::Fanart,
         );
         let variant = fetched(&tmdb, "w300");
         assert_ne!(variant, tmdb.upstream_url.clone().unwrap());
@@ -2331,7 +2375,7 @@ mod tests {
         let episode = record(
             "https://artworks.thetvdb.com/banners/fixtures/still.jpg",
             Some("title-1"),
-            "episode_still",
+            ImageProxyKind::EpisodeStill,
         );
         assert_eq!(
             gone_title_artwork(&episode, &fetched(&episode, "w300")),
@@ -2376,10 +2420,9 @@ mod tests {
             source: ImageProxySourceRecord {
                 token: token.clone(),
                 upstream_url: None,
-                owner_type: Some("episode".to_string()),
+                owner_type: Some(ImageProxyOwnerType::Episode),
                 owner_id: Some("episode-3".to_string()),
-                image_kind: "episode_still".to_string(),
-                fallback_class: "landscape".to_string(),
+                image_kind: ImageProxyKind::EpisodeStill,
                 last_seen_at: Utc::now(),
             },
             cache_entries: Mutex::new(Vec::new()),
@@ -2414,7 +2457,7 @@ mod tests {
         let entry = ImageProxyCacheEntryRecord {
             token: token.clone(),
             variant: "original".to_string(),
-            content_type: "image/png".to_string(),
+            content_type: ImageFormat::Png,
             byte_size: bytes.len() as i64,
             upstream_etag: None,
             upstream_last_modified: None,
@@ -2479,41 +2522,38 @@ mod tests {
 
     #[test]
     fn policies_are_kind_specific_and_never_full_size() {
-        assert!(variant_allowed("poster", "w250"));
-        assert!(variant_allowed("poster", "w70"));
-        assert!(!variant_allowed("poster", "w1280"));
-        assert!(variant_allowed("fanart", "w1280"));
-        assert!(variant_allowed("episode_still", "w300"));
-        assert!(!variant_allowed("episode_still", "w1280"));
-        assert!(variant_allowed("person", "w185"));
-        for kind in ["poster", "fanart", "episode_still", "person"] {
-            assert!(!variant_allowed(kind, "original"), "{kind}");
+        assert!(variant_allowed(ImageProxyKind::Poster, "w250"));
+        assert!(variant_allowed(ImageProxyKind::Poster, "w70"));
+        assert!(!variant_allowed(ImageProxyKind::Poster, "w1280"));
+        assert!(variant_allowed(ImageProxyKind::Fanart, "w1280"));
+        assert!(variant_allowed(ImageProxyKind::EpisodeStill, "w300"));
+        assert!(!variant_allowed(ImageProxyKind::EpisodeStill, "w1280"));
+        assert!(variant_allowed(ImageProxyKind::Person, "w185"));
+        for kind in ImageProxyKind::ALL {
+            assert!(!variant_allowed(kind, "original"), "{kind:?}");
         }
-        assert!(!variant_allowed("logo", "w250"));
     }
 
     /// Each served variant converts at its own width; a variant cached by
     /// an earlier version and no longer served converts at its kind's
-    /// widest; an unknown kind is not converted.
+    /// widest.
     #[test]
     fn cached_jpegs_convert_at_their_variants_width() {
         let cases = [
-            ("poster", "w250", Some(300)),
-            ("poster", "w70", Some(70)),
-            ("poster", "original", Some(300)),
-            ("poster", "w500", Some(300)),
-            ("poster", "w92", Some(300)),
-            ("fanart", "w1280", Some(1280)),
-            ("fanart", "original", Some(1280)),
-            ("episode_still", "w300", Some(300)),
-            ("episode_still", "original", Some(300)),
-            ("person", "w185", Some(185)),
-            ("person", "original", Some(185)),
-            ("logo", "w250", None),
-            ("", "w70", None),
+            (ImageProxyKind::Poster, "w250", Some(300)),
+            (ImageProxyKind::Poster, "w70", Some(70)),
+            (ImageProxyKind::Poster, "original", Some(300)),
+            (ImageProxyKind::Poster, "w500", Some(300)),
+            (ImageProxyKind::Poster, "w92", Some(300)),
+            (ImageProxyKind::Fanart, "w1280", Some(1280)),
+            (ImageProxyKind::Fanart, "original", Some(1280)),
+            (ImageProxyKind::EpisodeStill, "w300", Some(300)),
+            (ImageProxyKind::EpisodeStill, "original", Some(300)),
+            (ImageProxyKind::Person, "w185", Some(185)),
+            (ImageProxyKind::Person, "original", Some(185)),
         ];
         for (kind, variant, width) in cases {
-            assert_eq!(conversion_width(kind, variant), width, "{kind} {variant}");
+            assert_eq!(conversion_width(kind, variant), width, "{kind:?} {variant}");
         }
     }
 
@@ -2522,7 +2562,7 @@ mod tests {
         assert_eq!(
             image_upstream_variant_url(
                 "https://image.tmdb.org/t/p/w500/poster.jpg",
-                "poster",
+                ImageProxyKind::Poster,
                 "w70"
             )
             .as_deref(),
@@ -2531,7 +2571,7 @@ mod tests {
         assert_eq!(
             image_upstream_variant_url(
                 "https://image.tmdb.org/t/p/original/poster.jpg",
-                "poster",
+                ImageProxyKind::Poster,
                 "w250"
             )
             .as_deref(),
@@ -2540,7 +2580,7 @@ mod tests {
         assert_eq!(
             image_upstream_variant_url(
                 "https://image.tmdb.org/t/p/original/background.jpg",
-                "fanart",
+                ImageProxyKind::Fanart,
                 "w1280"
             )
             .as_deref(),
@@ -2549,7 +2589,7 @@ mod tests {
         assert_eq!(
             image_upstream_variant_url(
                 "https://image.tmdb.org/t/p/original/episode.jpg",
-                "episode_still",
+                ImageProxyKind::EpisodeStill,
                 "w300"
             )
             .as_deref(),
@@ -2558,13 +2598,13 @@ mod tests {
         assert_eq!(
             image_upstream_variant_url(
                 "https://artworks.thetvdb.com/banners/poster.jpg",
-                "poster",
+                ImageProxyKind::Poster,
                 "w250"
             )
             .as_deref(),
             Some("https://artworks.thetvdb.com/banners/poster.jpg")
         );
-        for kind in ["poster", "fanart", "episode_still", "person"] {
+        for kind in ImageProxyKind::ALL {
             assert_eq!(
                 image_upstream_variant_url(
                     "https://image.tmdb.org/t/p/w500/asset.jpg",
@@ -2572,7 +2612,7 @@ mod tests {
                     "original"
                 ),
                 None,
-                "{kind}"
+                "{kind:?}"
             );
         }
     }
@@ -2591,10 +2631,9 @@ mod tests {
             source: ImageProxySourceRecord {
                 token: token.clone(),
                 upstream_url: Some("https://image.tmdb.org/t/p/original/poster.jpg".to_string()),
-                owner_type: Some("title".to_string()),
+                owner_type: Some(ImageProxyOwnerType::Title),
                 owner_id: Some("title-1".to_string()),
-                image_kind: "poster".to_string(),
-                fallback_class: "portrait".to_string(),
+                image_kind: ImageProxyKind::Poster,
                 last_seen_at: Utc::now(),
             },
             cache_entries: Mutex::new(Vec::new()),
@@ -2630,7 +2669,7 @@ mod tests {
             .await
             .expect("local image should resolve");
 
-        assert_eq!(blob.content_type, "image/avif");
+        assert_eq!(blob.content_type, ImageFormat::Avif);
         assert_eq!(blob.bytes, vec![1, 2, 3]);
         assert_eq!(title_images.reads.load(Ordering::Relaxed), 1);
         assert_eq!(image_repository.cache_reads.load(Ordering::Relaxed), 0);
@@ -2660,6 +2699,140 @@ mod tests {
         assert_eq!(image_repository.memory_clears.load(Ordering::Relaxed), 1);
     }
 
+    fn uncached_discovery_poster_runtime(
+        token: &str,
+        upstream_url: &str,
+        cache_entries: Vec<ImageProxyCacheEntryRecord>,
+    ) -> (
+        tempfile::TempDir,
+        Arc<ImageProxyRuntime>,
+        Arc<TestTitleImageRepository>,
+    ) {
+        let image_repository = Arc::new(TestImageRepository {
+            source: ImageProxySourceRecord {
+                token: token.to_string(),
+                upstream_url: Some(upstream_url.to_string()),
+                owner_type: Some(ImageProxyOwnerType::Discovery),
+                owner_id: Some("run-1:item:0".to_string()),
+                image_kind: ImageProxyKind::Poster,
+                last_seen_at: Utc::now(),
+            },
+            cache_entries: Mutex::new(cache_entries),
+            cache_reads: AtomicUsize::new(0),
+            cache_read_gate: None,
+            cache_write_started: None,
+            cache_write_release: None,
+            cache_deletes: AtomicUsize::new(0),
+            cache_clears: AtomicUsize::new(0),
+            memory_clears: AtomicUsize::new(0),
+            full_lru_lists: AtomicUsize::new(0),
+            usage_reads: AtomicUsize::new(0),
+            usage_pause: Mutex::new(None),
+            orphan_sweeps: AtomicUsize::new(0),
+        });
+        let title_images = Arc::new(TestTitleImageRepository {
+            blob: TitleImageBlob {
+                content_type: "image/avif".to_string(),
+                etag: "\"unused\"".to_string(),
+                bytes: Vec::new(),
+            },
+            reads: AtomicUsize::new(0),
+        });
+        let temp = tempfile::tempdir().expect("temporary image cache");
+        let mut runtime =
+            ImageProxyRuntime::new(image_repository, title_images.clone(), temp.path());
+        // A cache with no room keeps no fetch, so none starts and the test
+        // stays off the network.
+        runtime.environment_override_bytes = Some(0);
+        (temp, Arc::new(runtime), title_images)
+    }
+
+    #[tokio::test]
+    async fn an_uncached_image_answers_with_its_sized_host_address_at_once() {
+        let token = "e".repeat(64);
+        let (_temp, runtime, _) = uncached_discovery_poster_runtime(
+            &token,
+            "https://image.tmdb.org/t/p/original/fixture-poster.jpg",
+            Vec::new(),
+        );
+
+        let small = runtime.answer(&token, "w70").await;
+        let large = runtime.answer(&token, "w250").await;
+
+        assert!(matches!(
+            small,
+            Some(ImageProxyAnswer::Upstream(url))
+                if url == "https://image.tmdb.org/t/p/w92/fixture-poster.jpg"
+        ));
+        assert!(matches!(
+            large,
+            Some(ImageProxyAnswer::Upstream(url))
+                if url == "https://image.tmdb.org/t/p/w300/fixture-poster.jpg"
+        ));
+        assert_eq!(
+            runtime.background_fetches_started.load(Ordering::Relaxed),
+            0
+        );
+        // A variant the kind does not serve is still refused.
+        assert!(runtime.answer(&token, "w1280").await.is_none());
+    }
+
+    #[tokio::test]
+    async fn an_uncached_image_from_a_host_without_sizes_keeps_its_address() {
+        let token = "f".repeat(64);
+        let (_temp, runtime, _) = uncached_discovery_poster_runtime(
+            &token,
+            "http://artworks.thetvdb.com/banners/posters/fixture.jpg#frag",
+            Vec::new(),
+        );
+
+        let answer = runtime.answer(&token, "w250").await;
+
+        assert!(matches!(
+            answer,
+            Some(ImageProxyAnswer::Upstream(url))
+                if url == "https://artworks.thetvdb.com/banners/posters/fixture.jpg"
+        ));
+    }
+
+    #[tokio::test]
+    async fn a_cached_image_is_served_from_the_cache_not_its_host() {
+        let token = "9".repeat(64);
+        let bytes = b"cached-poster".to_vec();
+        let now = Utc::now();
+        let (_temp, runtime, _) = uncached_discovery_poster_runtime(
+            &token,
+            "https://image.tmdb.org/t/p/original/fixture-poster.jpg",
+            vec![ImageProxyCacheEntryRecord {
+                token: token.clone(),
+                variant: "w250".to_string(),
+                content_type: ImageFormat::Webp,
+                byte_size: bytes.len() as i64,
+                upstream_etag: None,
+                upstream_last_modified: None,
+                fetched_at: now,
+                last_accessed_at: now,
+            }],
+        );
+        tokio::fs::create_dir_all(&runtime.cache_dir)
+            .await
+            .expect("create image cache");
+        tokio::fs::write(runtime.cache_path(&token, "w250"), &bytes)
+            .await
+            .expect("write cached image");
+
+        let answer = runtime.answer(&token, "w250").await;
+
+        assert!(matches!(
+            answer,
+            Some(ImageProxyAnswer::Image(blob)) if blob.bytes == bytes
+        ));
+        assert_eq!(
+            runtime.background_fetches_started.load(Ordering::Relaxed),
+            0
+        );
+    }
+
     #[tokio::test]
     async fn disk_cache_obeys_fresh_stale_expired_and_budget_boundaries() {
         let token = "c".repeat(64);
@@ -2669,16 +2842,15 @@ mod tests {
             source: ImageProxySourceRecord {
                 token: token.clone(),
                 upstream_url: None,
-                owner_type: Some("episode".to_string()),
+                owner_type: Some(ImageProxyOwnerType::Episode),
                 owner_id: Some("episode-1".to_string()),
-                image_kind: "episode_still".to_string(),
-                fallback_class: "landscape".to_string(),
+                image_kind: ImageProxyKind::EpisodeStill,
                 last_seen_at: now,
             },
             cache_entries: Mutex::new(vec![ImageProxyCacheEntryRecord {
                 token: token.clone(),
                 variant: "w300".to_string(),
-                content_type: "image/png".to_string(),
+                content_type: ImageFormat::Png,
                 byte_size: bytes.len() as i64,
                 upstream_etag: Some("upstream-etag".to_string()),
                 upstream_last_modified: None,
@@ -2772,16 +2944,15 @@ mod tests {
             source: ImageProxySourceRecord {
                 token: token.to_string(),
                 upstream_url: None,
-                owner_type: Some("episode".to_string()),
+                owner_type: Some(ImageProxyOwnerType::Episode),
                 owner_id: Some("episode-1".to_string()),
-                image_kind: "episode_still".to_string(),
-                fallback_class: "landscape".to_string(),
+                image_kind: ImageProxyKind::EpisodeStill,
                 last_seen_at: Utc::now(),
             },
             cache_entries: Mutex::new(vec![ImageProxyCacheEntryRecord {
                 token: token.to_string(),
                 variant: "w300".to_string(),
-                content_type: "image/png".to_string(),
+                content_type: ImageFormat::Png,
                 byte_size: bytes.len() as i64,
                 upstream_etag: None,
                 upstream_last_modified: None,
@@ -2907,7 +3078,7 @@ mod tests {
         let entry = |token: &str, age_minutes: i64| ImageProxyCacheEntryRecord {
             token: token.to_string(),
             variant: "original".to_string(),
-            content_type: "image/png".to_string(),
+            content_type: ImageFormat::Png,
             byte_size: 4,
             upstream_etag: None,
             upstream_last_modified: None,
@@ -2918,10 +3089,9 @@ mod tests {
             source: ImageProxySourceRecord {
                 token: tokens[0].clone(),
                 upstream_url: None,
-                owner_type: Some("episode".to_string()),
+                owner_type: Some(ImageProxyOwnerType::Episode),
                 owner_id: Some("episode-lru".to_string()),
-                image_kind: "episode_still".to_string(),
-                fallback_class: "landscape".to_string(),
+                image_kind: ImageProxyKind::EpisodeStill,
                 last_seen_at: now,
             },
             cache_entries: Mutex::new(vec![
@@ -3042,10 +3212,9 @@ mod tests {
             source: ImageProxySourceRecord {
                 token: token.clone(),
                 upstream_url: None,
-                owner_type: Some("episode".to_string()),
+                owner_type: Some(ImageProxyOwnerType::Episode),
                 owner_id: Some("episode-2".to_string()),
-                image_kind: "episode_still".to_string(),
-                fallback_class: "landscape".to_string(),
+                image_kind: ImageProxyKind::EpisodeStill,
                 last_seen_at: Utc::now(),
             },
             cache_entries: Mutex::new(Vec::new()),
@@ -3120,16 +3289,17 @@ mod tests {
     #[test]
     fn raster_validation_checks_container_structure_without_decoding() {
         // Truncated payloads fail on their trailers.
-        assert!(!valid_raster_bytes("image/jpeg", &[0xff, 0xd8, 0xff]));
+        assert!(!valid_raster_bytes(ImageFormat::Jpeg, &[0xff, 0xd8, 0xff]));
         assert!(!valid_raster_bytes(
-            "image/png",
+            ImageFormat::Png,
             b"\x89PNG\r\n\x1a\ntruncated"
         ));
         assert!(!valid_raster_bytes(
-            "image/webp",
+            ImageFormat::Webp,
             b"RIFF\x10\x00\x00\x00WEBPVP8 "
         ));
-        assert!(!valid_raster_bytes("image/gif", b"GIF89a"));
+        // A format the proxy does not serve is refused at its header.
+        assert_eq!(approved_content_type("image/gif"), None);
 
         // Well-formed containers pass without the pixel data being decodable:
         // the bytes are relayed verbatim, never rasterised on the server.
@@ -3139,29 +3309,35 @@ mod tests {
             &[0xff, 0xd9],
         ]
         .concat();
-        assert!(valid_raster_bytes("image/jpeg", &jpeg));
+        assert!(valid_raster_bytes(ImageFormat::Jpeg, &jpeg));
         let mut jpeg_with_trailer = jpeg.clone();
         jpeg_with_trailer.extend_from_slice(b"trailer");
-        assert!(valid_raster_bytes("image/jpeg", &jpeg_with_trailer));
-        assert!(!valid_raster_bytes("image/jpeg", &jpeg[..jpeg.len() - 2]));
+        assert!(valid_raster_bytes(ImageFormat::Jpeg, &jpeg_with_trailer));
+        assert!(!valid_raster_bytes(
+            ImageFormat::Jpeg,
+            &jpeg[..jpeg.len() - 2]
+        ));
         let jpeg_with_embedded_eoi = [
             &[0xff, 0xd8, 0xff, 0xe0, 0x00, 0x06][..],
             &[0xff, 0xd9, 0x00, 0x00],
             &[0xff, 0xda, 0x00, 0x02, 0x01, 0xff, 0xd9],
         ]
         .concat();
-        assert!(valid_raster_bytes("image/jpeg", &jpeg_with_embedded_eoi));
+        assert!(valid_raster_bytes(
+            ImageFormat::Jpeg,
+            &jpeg_with_embedded_eoi
+        ));
         let png = [
             &b"\x89PNG\r\n\x1a\n"[..],
             &[0u8; 12],
             b"\x00\x00\x00\x00IEND\xaeB`\x82",
         ]
         .concat();
-        assert!(valid_raster_bytes("image/png", &png));
+        assert!(valid_raster_bytes(ImageFormat::Png, &png));
         let mut png_with_trailer = png.clone();
         png_with_trailer.extend_from_slice(b"trailer");
-        assert!(valid_raster_bytes("image/png", &png_with_trailer));
-        assert!(!valid_raster_bytes("image/png", &png[..png.len() - 1]));
+        assert!(valid_raster_bytes(ImageFormat::Png, &png_with_trailer));
+        assert!(!valid_raster_bytes(ImageFormat::Png, &png[..png.len() - 1]));
         let png_with_embedded_iend = [
             &b"\x89PNG\r\n\x1a\n"[..],
             &4u32.to_be_bytes(),
@@ -3170,11 +3346,14 @@ mod tests {
             &[0u8; 4],
         ]
         .concat();
-        assert!(!valid_raster_bytes("image/png", &png_with_embedded_iend));
+        assert!(!valid_raster_bytes(
+            ImageFormat::Png,
+            &png_with_embedded_iend
+        ));
         let webp = [&b"RIFF"[..], &12u32.to_le_bytes(), b"WEBPVP8 ", &[0u8; 4]].concat();
-        assert!(valid_raster_bytes("image/webp", &webp));
+        assert!(valid_raster_bytes(ImageFormat::Webp, &webp));
         let avif = [&[0, 0, 0, 0x1c][..], b"ftypavif", &[0u8; 16]].concat();
-        assert!(valid_raster_bytes("image/avif", &avif));
+        assert!(valid_raster_bytes(ImageFormat::Avif, &avif));
     }
 
     #[cfg(feature = "image-processing")]
@@ -3182,8 +3361,8 @@ mod tests {
     fn raster_validation_accepts_decodable_images_with_trailing_bytes() {
         let image = image::DynamicImage::new_rgb8(1, 1);
         for (content_type, format) in [
-            ("image/jpeg", image::ImageFormat::Jpeg),
-            ("image/png", image::ImageFormat::Png),
+            (ImageFormat::Jpeg, image::ImageFormat::Jpeg),
+            (ImageFormat::Png, image::ImageFormat::Png),
         ] {
             let mut encoded = std::io::Cursor::new(Vec::new());
             image
@@ -3203,7 +3382,7 @@ mod tests {
         let entry = |token: &str, age_minutes: i64| ImageProxyCacheEntryRecord {
             token: token.to_string(),
             variant: "original".to_string(),
-            content_type: "image/png".to_string(),
+            content_type: ImageFormat::Png,
             byte_size: 4,
             upstream_etag: None,
             upstream_last_modified: None,
@@ -3214,10 +3393,9 @@ mod tests {
             source: ImageProxySourceRecord {
                 token: tokens[0].clone(),
                 upstream_url: None,
-                owner_type: Some("episode".to_string()),
+                owner_type: Some(ImageProxyOwnerType::Episode),
                 owner_id: Some("episode-budget".to_string()),
-                image_kind: "episode_still".to_string(),
-                fallback_class: "landscape".to_string(),
+                image_kind: ImageProxyKind::EpisodeStill,
                 last_seen_at: now,
             },
             cache_entries: Mutex::new(vec![

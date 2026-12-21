@@ -155,7 +155,7 @@ use scryer_infrastructure_configuration::settings::settings_store::SettingsStore
 use scryer_infrastructure_crypto::EncryptionKey;
 use scryer_infrastructure_datastore::MigrationMode;
 use scryer_infrastructure_library::media::{
-    images::{ImageProxyBlob, ImageProxyRuntime},
+    images::{ImageProxyAnswer, ImageProxyBlob, ImageProxyRuntime},
     libraries::{renamer::FileSystemLibraryRenamer, scanner::FileSystemLibraryScanner},
     overlays::{EpisodeMasterEngine, OverlayEngine, PosterOverlayStore},
 };
@@ -650,7 +650,11 @@ fn log_smg_version_incompatibility(
     } else {
         "binary"
     };
-    let blocked = incompat.status.eq_ignore_ascii_case("blocked");
+    use scryer_infrastructure_metadata::metadata::enrollment::VersionCompatibilityStatus as Status;
+    let blocked = match incompat.status {
+        Status::Blocked => true,
+        Status::Supported | Status::Deprecated | Status::Unknown | Status::Unrecognized(_) => false,
+    };
     let level_message = if blocked {
         "SMG upgrade required"
     } else {
@@ -659,7 +663,7 @@ fn log_smg_version_incompatibility(
 
     if blocked {
         tracing::error!(
-            status = %incompat.status,
+            status = incompat.status.as_wire(),
             minimum_version = %incompat.minimum_version,
             your_version = %incompat.your_version,
             upgrade_deadline = ?incompat.upgrade_deadline,
@@ -668,7 +672,7 @@ fn log_smg_version_incompatibility(
         );
     } else {
         tracing::warn!(
-            status = %incompat.status,
+            status = incompat.status.as_wire(),
             minimum_version = %incompat.minimum_version,
             your_version = %incompat.your_version,
             upgrade_deadline = ?incompat.upgrade_deadline,
@@ -3067,7 +3071,29 @@ async fn image_proxy_handler(
     headers: HeaderMap,
     AxumPath((token, variant)): AxumPath<(String, String)>,
 ) -> Response {
-    image_proxy_response(&headers, runtime.resolve(&token, &variant).await)
+    match runtime.answer(&token, &variant).await {
+        Some(ImageProxyAnswer::Image(blob)) => image_proxy_response(&headers, Some(blob)),
+        Some(ImageProxyAnswer::Upstream(url)) => image_proxy_redirect(&url),
+        None => image_proxy_response(&headers, None),
+    }
+}
+
+/// Sends the browser to the image's host while the proxy caches a copy. The
+/// redirect itself is never stored, so a later load gets the proxy's copy;
+/// the host's image is cached by the browser under the host's own rules.
+fn image_proxy_redirect(url: &str) -> Response {
+    let Ok(location) = HeaderValue::from_str(url) else {
+        return image_proxy_response(&HeaderMap::new(), None);
+    };
+    let mut response = StatusCode::FOUND.into_response();
+    let headers = response.headers_mut();
+    headers.insert(header::LOCATION, location);
+    headers.insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
+    headers.insert(
+        header::REFERRER_POLICY,
+        HeaderValue::from_static("no-referrer"),
+    );
+    response
 }
 
 fn image_proxy_response(headers: &HeaderMap, blob: Option<ImageProxyBlob>) -> Response {
@@ -3098,7 +3124,7 @@ fn image_proxy_response(headers: &HeaderMap, blob: Option<ImageProxyBlob>) -> Re
     let body_len = blob.bytes.len();
     let mut response = blob.bytes.into_response();
     let headers = response.headers_mut();
-    if let Ok(value) = HeaderValue::from_str(&blob.content_type) {
+    if let Ok(value) = HeaderValue::from_str(blob.content_type.content_type()) {
         headers.insert(header::CONTENT_TYPE, value);
     }
     if let Ok(value) = HeaderValue::from_str(&body_len.to_string()) {
@@ -4702,9 +4728,9 @@ mod tests {
         RECOVERY_ADMIN_PASSWORD_ENV, ResolvedLogFileConfig, SelfRestartController,
         UNAUTHENTICATED_PUBLIC_ACCESS_ALLOWLIST_ENV, bootstrap_plugin_installations,
         comma_separated_env_has_entries, extract_data_dir, extract_log_file,
-        flush_upstream_scheduler_after_shutdown, image_proxy_response, invalid_log_format,
-        resolve_auth_mode, resolve_development_mode, resolve_log_file_config, resolve_log_format,
-        resolve_wasmtime_cache_dir, restart_spec_from_parts,
+        flush_upstream_scheduler_after_shutdown, image_proxy_redirect, image_proxy_response,
+        invalid_log_format, resolve_auth_mode, resolve_development_mode, resolve_log_file_config,
+        resolve_log_format, resolve_wasmtime_cache_dir, restart_spec_from_parts,
         should_warn_about_public_authless_release_bind, title_image_handler,
         title_image_not_modified, title_image_response, validate_authless_runtime_config,
         validate_unauthenticated_public_access_allowlist_config,
@@ -5749,10 +5775,27 @@ mod tests {
         assert!(body.is_empty());
     }
 
+    #[test]
+    fn media_image_not_yet_cached_redirects_to_its_host_without_being_stored() {
+        let url = "https://image.tmdb.org/t/p/w300/fixture-poster.jpg";
+        let response = image_proxy_redirect(url);
+
+        assert_eq!(response.status(), StatusCode::FOUND);
+        assert_eq!(response.headers().get(header::LOCATION).unwrap(), url);
+        assert_eq!(
+            response.headers().get(header::CACHE_CONTROL).unwrap(),
+            "no-store"
+        );
+        assert_eq!(
+            response.headers().get(header::REFERRER_POLICY).unwrap(),
+            "no-referrer"
+        );
+    }
+
     #[tokio::test]
     async fn media_image_real_bytes_preserve_headers_and_conditional_requests() {
         let blob = ImageProxyBlob {
-            content_type: "image/jpeg".to_string(),
+            content_type: scryer_application::ImageFormat::Jpeg,
             etag: "\"blake3:image\"".to_string(),
             bytes: vec![1, 2, 3],
         };

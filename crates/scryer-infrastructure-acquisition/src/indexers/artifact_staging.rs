@@ -803,6 +803,10 @@ impl<R: Read> Read for TeeZstdReader<R> {
     }
 }
 
+#[expect(
+    clippy::disallowed_methods,
+    reason = "streamed NZB validation: the NZB flows through the staging channel and is never held whole in memory"
+)]
 fn stream_validate_and_compress_nzb(
     receiver: tokio::sync::mpsc::Receiver<Vec<u8>>,
     output_path: &Path,
@@ -812,8 +816,11 @@ fn stream_validate_and_compress_nzb(
     // The staged copy keeps the original bytes; only the validator reads the
     // Latin-1 bytes of an older NZB as text.
     let text = scryer_application::nzb_text::Utf8OrLatin1::new(StdBufReader::new(tee));
-    let mut reader = Reader::from_reader(StdBufReader::new(text));
-    reader.config_mut().trim_text(false);
+    // Streaming reader, not a codec slice reader: the NZB flows through the
+    // staging channel and is never held whole in memory. The project reader
+    // configuration still applies.
+    let mut reader = Reader::from_reader(StdBufReader::new(text)); // codec exception: streamed NZB validation
+    scryer_codec::xml::configure(reader.config_mut());
     let reader = validate_nzb_reader(reader)?;
     reader
         .into_inner()
@@ -832,7 +839,7 @@ fn validate_nzb_reader<R: BufRead>(mut reader: Reader<R>) -> AppResult<Reader<R>
             Ok(Event::Comment(_)) | Ok(Event::PI(_)) => {}
             Ok(Event::Decl(_)) | Ok(Event::DocType(_)) if !saw_root => {}
             Ok(Event::Text(text)) if depth == 0 => {
-                let text = quick_xml::escape::unescape(text.as_ref()).map_err(|error| {
+                let text = scryer_codec::xml::unescape(text.as_ref()).map_err(|error| {
                     AppError::validation_refused(
                         crate::error_reasons::ACQUISITION_NZB_TEXT_DECODE_FAILED,
                         format!("nzb XML text decode failed: {error}"),

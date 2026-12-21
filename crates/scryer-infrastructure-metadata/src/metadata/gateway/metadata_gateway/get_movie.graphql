@@ -7,7 +7,6 @@ query GetMovie($tvdbId: Int!, $language: String!) {
         source
         kind
         id
-        key
       }
       name
       slug

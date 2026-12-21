@@ -1,4 +1,7 @@
 #![recursion_limit = "256"]
+// disk-guard: test code may call the filesystem directly; the codec guard
+// exempts test code too.
+#![allow(clippy::disallowed_methods)]
 
 #[path = "integration_nab_requests/admission.rs"]
 mod admission;

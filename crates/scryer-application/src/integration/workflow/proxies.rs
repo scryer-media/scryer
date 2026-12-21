@@ -925,26 +925,26 @@ async fn fetch_proxy_test_url(
     } else {
         let client = crate::transport_proxy::transport_proxied_reqwest_client(config, "")
             .map_err(AppError::Repository)?;
-        let mut response = client
+        let response = client
             .get(url)
             .send()
             .await
             .map_err(|error| AppError::Repository(error.without_url().to_string()))?;
         let status = response.status().as_u16();
-        let mut body = Vec::new();
-        while let Some(chunk) = response
-            .chunk()
-            .await
-            .map_err(|error| AppError::Repository(error.without_url().to_string()))?
-        {
-            if body.len().saturating_add(chunk.len()) > SOLVER_HEALTH_RESPONSE_MAX_BYTES {
-                return Err(AppError::Repository(
-                    "Test response exceeds the 1 MiB limit.".into(),
-                ));
-            }
-            body.extend_from_slice(&chunk);
-        }
-        Ok((status, String::from_utf8_lossy(&body).into_owned()))
+        let body =
+            scryer_outbound_http::read_body_bounded(response, SOLVER_HEALTH_RESPONSE_MAX_BYTES)
+                .await
+                .map_err(|error| match error {
+                    scryer_outbound_http::BoundedBodyError::TooLarge { .. } => {
+                        AppError::Repository("Test response exceeds the 1 MiB limit.".into())
+                    }
+                    scryer_outbound_http::BoundedBodyError::Read(error) => {
+                        AppError::Repository(error.without_url().to_string())
+                    }
+                })?;
+        // Lossy on purpose: the test page is any site the operator names, and
+        // its text is only searched for the address it reports.
+        Ok((status, scryer_codec::text::utf8_owned_lossy(body)))
     }
 }
 
@@ -953,7 +953,7 @@ fn observed_proxy_ip(body: &str) -> Option<String> {
         if let Ok(ip) = text.trim().parse::<std::net::IpAddr>() {
             return Some(ip.to_string());
         }
-        let json: serde_json::Value = serde_json::from_str(text.trim()).ok()?;
+        let json: serde_json::Value = scryer_codec::json::from_str(text.trim()).ok()?;
         json.get("ip")?
             .as_str()?
             .trim()

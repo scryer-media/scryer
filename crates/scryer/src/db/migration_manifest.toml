@@ -4767,187 +4767,238 @@ scope = "all"
 
 [[migration]]
 version = 384
-description = "import blocked submissions index"
+description = "arr compatibility ids and commands"
 checksum_algo = "blake3"
 
 [[migration.steps]]
 kind = "sql"
-file = "migrations/0384_import_blocked_submissions_index.sql"
+file = "migrations/0384_arr_compat_ids.sql"
 engine = "sqlite"
 scope = "all"
 
 [[migration.steps]]
 kind = "sql"
-file = "postgres/migrations/0384_import_blocked_submissions_index.sql"
+file = "postgres/migrations/0384_arr_compat_ids.sql"
 engine = "postgres"
 scope = "all"
 
 [[migration]]
 version = 385
-description = "indexer daily quotas"
+description = "arr compatibility history indexes"
 checksum_algo = "blake3"
 
 [[migration.steps]]
 kind = "sql"
-file = "migrations/0385_indexer_daily_quotas.sql"
+file = "migrations/0385_arr_compat_history_indexes.sql"
 engine = "sqlite"
 scope = "all"
 
 [[migration.steps]]
 kind = "sql"
-file = "postgres/migrations/0385_indexer_daily_quotas.sql"
+file = "postgres/migrations/0385_arr_compat_history_indexes.sql"
 engine = "postgres"
 scope = "all"
 
 [[migration]]
 version = 386
-description = "upstream cooldown reason code"
+description = "import blocked submissions index"
 checksum_algo = "blake3"
 
 [[migration.steps]]
 kind = "sql"
-file = "migrations/0386_upstream_cooldown_reason_code.sql"
+file = "migrations/0386_import_blocked_submissions_index.sql"
 engine = "sqlite"
 scope = "all"
 
 [[migration.steps]]
 kind = "sql"
-file = "postgres/migrations/0386_upstream_cooldown_reason_code.sql"
+file = "postgres/migrations/0386_import_blocked_submissions_index.sql"
 engine = "postgres"
 scope = "all"
 
 [[migration]]
 version = 387
-description = "indexer search learning usable index"
+description = "indexer daily quotas"
 checksum_algo = "blake3"
 
 [[migration.steps]]
 kind = "sql"
-file = "migrations/0387_indexer_search_learning_usable_index.sql"
+file = "migrations/0387_indexer_daily_quotas.sql"
 engine = "sqlite"
 scope = "all"
 
 [[migration.steps]]
 kind = "sql"
-file = "postgres/migrations/0387_indexer_search_learning_usable_index.sql"
+file = "postgres/migrations/0387_indexer_daily_quotas.sql"
 engine = "postgres"
 scope = "all"
 
 [[migration]]
 version = 388
-description = "subtitle language profiles"
+description = "upstream cooldown reason code"
 checksum_algo = "blake3"
 
 [[migration.steps]]
 kind = "sql"
-file = "migrations/0388_subtitle_language_profiles.sql"
+file = "migrations/0388_upstream_cooldown_reason_code.sql"
 engine = "sqlite"
 scope = "all"
 
 [[migration.steps]]
 kind = "sql"
-file = "postgres/migrations/0388_subtitle_language_profiles.sql"
+file = "postgres/migrations/0388_upstream_cooldown_reason_code.sql"
 engine = "postgres"
 scope = "all"
 
 [[migration]]
 version = 389
-description = "permission sets and groups"
+description = "indexer search learning usable index"
 checksum_algo = "blake3"
 
 [[migration.steps]]
 kind = "sql"
-file = "migrations/0389_permission_groups.sql"
+file = "migrations/0389_indexer_search_learning_usable_index.sql"
 engine = "sqlite"
 scope = "all"
 
 [[migration.steps]]
 kind = "sql"
-file = "postgres/migrations/0389_permission_groups.sql"
+file = "postgres/migrations/0389_indexer_search_learning_usable_index.sql"
 engine = "postgres"
 scope = "all"
 
 [[migration]]
 version = 390
-description = "API key permissions"
+description = "subtitle language profiles"
 checksum_algo = "blake3"
 
 [[migration.steps]]
 kind = "sql"
-file = "migrations/0390_api_key_permissions.sql"
+file = "migrations/0390_subtitle_language_profiles.sql"
 engine = "sqlite"
 scope = "all"
 
 [[migration.steps]]
 kind = "sql"
-file = "postgres/migrations/0390_api_key_permissions.sql"
+file = "postgres/migrations/0390_subtitle_language_profiles.sql"
 engine = "postgres"
 scope = "all"
 
 [[migration]]
 version = 391
-description = "OIDC sign-in"
+description = "permission sets and groups"
 checksum_algo = "blake3"
 
 [[migration.steps]]
 kind = "sql"
-file = "migrations/0391_oidc_sign_in.sql"
+file = "migrations/0391_permission_groups.sql"
 engine = "sqlite"
 scope = "all"
 
 [[migration.steps]]
 kind = "sql"
-file = "postgres/migrations/0391_oidc_sign_in.sql"
+file = "postgres/migrations/0391_permission_groups.sql"
 engine = "postgres"
 scope = "all"
 
 [[migration]]
 version = 392
-description = "subtitle missing OCR state"
+description = "API key permissions"
 checksum_algo = "blake3"
 
 [[migration.steps]]
 kind = "sql"
-file = "migrations/0392_subtitle_missing_ocr.sql"
+file = "migrations/0392_api_key_permissions.sql"
 engine = "sqlite"
 scope = "all"
 
 [[migration.steps]]
 kind = "sql"
-file = "postgres/migrations/0392_subtitle_missing_ocr.sql"
+file = "postgres/migrations/0392_api_key_permissions.sql"
 engine = "postgres"
 scope = "all"
 
 [[migration]]
 version = 393
-description = "subtitle missing page by OCR state"
+description = "OIDC sign-in"
 checksum_algo = "blake3"
 
 [[migration.steps]]
 kind = "sql"
-file = "migrations/0393_subtitle_missing_ocr_page.sql"
+file = "migrations/0393_oidc_sign_in.sql"
 engine = "sqlite"
 scope = "all"
 
 [[migration.steps]]
 kind = "sql"
-file = "postgres/migrations/0393_subtitle_missing_ocr_page.sql"
+file = "postgres/migrations/0393_oidc_sign_in.sql"
 engine = "postgres"
 scope = "all"
 
 [[migration]]
 version = 394
-description = "media file analysis attempts table"
+description = "subtitle missing OCR state"
 checksum_algo = "blake3"
 
 [[migration.steps]]
 kind = "sql"
-file = "migrations/0394_media_file_analysis_attempts.sql"
+file = "migrations/0394_subtitle_missing_ocr.sql"
 engine = "sqlite"
 scope = "all"
 
 [[migration.steps]]
 kind = "sql"
-file = "postgres/migrations/0394_media_file_analysis_attempts.sql"
+file = "postgres/migrations/0394_subtitle_missing_ocr.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 395
+description = "subtitle missing page by OCR state"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0395_subtitle_missing_ocr_page.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0395_subtitle_missing_ocr_page.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 396
+description = "discovery rank component numeric value"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0396_discovery_rank_component_numeric_value.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0396_discovery_rank_component_numeric_value.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 397
+description = "media file analysis attempts table"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0397_media_file_analysis_attempts.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0397_media_file_analysis_attempts.sql"
 engine = "postgres"
 scope = "all"

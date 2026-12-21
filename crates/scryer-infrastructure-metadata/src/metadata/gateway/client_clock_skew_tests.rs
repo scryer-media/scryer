@@ -1,5 +1,6 @@
 use super::*;
 use base64::Engine as _;
+use serde_json::json;
 use std::assert_matches;
 use std::sync::{
     Mutex,
@@ -109,7 +110,7 @@ async fn clock_skew_post_preserves_enrollment_and_persists_only_transitions() {
     for _ in 0..2 {
         assert_clock_error(
             client
-                .execute_graphql::<serde_json::Value>(json!({"query":"{ fixture }"}))
+                .execute_graphql::<serde_json::Value>(&json!({"query":"{ fixture }"}))
                 .await
                 .unwrap_err(),
         );
@@ -130,7 +131,7 @@ async fn clock_skew_post_preserves_enrollment_and_persists_only_transitions() {
         .await;
     for _ in 0..2 {
         client
-            .execute_graphql::<serde_json::Value>(json!({"query":"{ fixture }"}))
+            .execute_graphql::<serde_json::Value>(&json!({"query":"{ fixture }"}))
             .await
             .unwrap();
     }
@@ -154,7 +155,7 @@ async fn clock_skew_apq_get_preserves_enrollment_without_post_retry() {
                 "Fixture",
                 "query Fixture { fixture }",
                 "fixture-hash",
-                json!({}),
+                &json!({}),
             )
             .await
             .unwrap_err(),
@@ -198,7 +199,7 @@ async fn clock_skew_stale_notice_clears_on_first_healthy_response_after_restart(
     *settings.active.lock().unwrap() = Some("true".into());
     let client = signed_client(&server, settings.clone()).await;
     client
-        .execute_graphql::<serde_json::Value>(json!({"query":"{ fixture }"}))
+        .execute_graphql::<serde_json::Value>(&json!({"query":"{ fixture }"}))
         .await
         .unwrap();
     assert_eq!(settings.active.lock().unwrap().as_deref(), Some("false"));
@@ -224,7 +225,7 @@ async fn clock_skew_unrelated_auth_rejection_is_not_relabelled() {
         },
     );
     let error = client
-        .execute_graphql::<serde_json::Value>(json!({"query":"{ fixture }"}))
+        .execute_graphql::<serde_json::Value>(&json!({"query":"{ fixture }"}))
         .await
         .unwrap_err();
     assert_matches!(error, AppError::Repository(_));

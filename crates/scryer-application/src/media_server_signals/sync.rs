@@ -204,6 +204,21 @@ pub struct MediaServerSignalSyncReport {
     pub participants_failed: usize,
     pub signals_written: u64,
     pub signals_unmapped: u64,
+    /// Connections whose audience read failed. The connection still counts
+    /// as synced, but its "watched by anyone" facts are unknown until a read
+    /// succeeds.
+    pub audience_reads_failed: usize,
+}
+
+/// How a connection's audience read ended.
+enum AudienceOutcome {
+    /// Read and stored.
+    Stored,
+    /// The read failed and the connection's read marker was removed.
+    Failed,
+    /// The read failed and its marker could not be removed: the connection's
+    /// own failure.
+    FailedUnmarked(SignalReadFailure),
 }
 
 /// One connection's outcome, folded into the report and the stored state.
@@ -214,6 +229,7 @@ struct ConnectionOutcome {
     participants_failed: usize,
     signals: u64,
     unmapped: u64,
+    audience_failed: bool,
     /// First failure, kept for the state row as its code and its sentence. A
     /// later failure does not overwrite it: the first one is usually the cause
     /// and the rest the consequence.
@@ -327,6 +343,7 @@ impl AppUseCase {
             report.participants_failed += outcome.participants_failed;
             report.signals_written += outcome.signals;
             report.signals_unmapped += outcome.unmapped;
+            report.audience_reads_failed += usize::from(outcome.audience_failed);
 
             let clean = outcome.error.is_none();
             if clean {
@@ -511,11 +528,16 @@ impl AppUseCase {
             }
         }
 
-        if let Some(failure) = self
+        match self
             .sync_connection_audience(connection, reader.as_ref(), library, started_at)
             .await
         {
-            outcome.record_error(failure);
+            AudienceOutcome::Stored => {}
+            AudienceOutcome::Failed => outcome.audience_failed = true,
+            AudienceOutcome::FailedUnmarked(failure) => {
+                outcome.audience_failed = true;
+                outcome.record_error(failure);
+            }
         }
         if connection.provider.has_favorites()
             && let Some(failure) = self
@@ -696,12 +718,12 @@ impl AppUseCase {
         reader: &dyn MediaServerSignalReader,
         library: &ScryerLibraryPaths,
         started_at: chrono::DateTime<Utc>,
-    ) -> Option<SignalReadFailure> {
+    ) -> AudienceOutcome {
         let result = self
             .read_connection_audience(connection, reader, library, started_at)
             .await;
         let Err(failure) = result else {
-            return None;
+            return AudienceOutcome::Stored;
         };
         warn!(
             connection_id = connection.id.as_str(),
@@ -721,12 +743,12 @@ impl AppUseCase {
                 error = %error,
                 "could not clear the audience read marker; the sweep is recorded as incomplete"
             );
-            return Some(store_failure(
+            return AudienceOutcome::FailedUnmarked(store_failure(
                 "could not clear the audience read marker after a failed audience read",
                 error,
             ));
         }
-        None
+        AudienceOutcome::Failed
     }
 
     async fn read_connection_audience(
@@ -1080,6 +1102,7 @@ pub fn log_signal_sync_report(report: &MediaServerSignalSyncReport) {
         participants_failed = report.participants_failed,
         signals_written = report.signals_written,
         signals_unmapped = report.signals_unmapped,
+        audience_reads_failed = report.audience_reads_failed,
         "media-server signal sync finished"
     );
 }
