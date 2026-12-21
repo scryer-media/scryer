@@ -20,7 +20,7 @@ use std::sync::Arc;
 
 use scryer_domain::{LifecycleCandidate, LifecycleRuleSubjectKind as Scope, Title};
 
-use super::action_execution::execution_reason;
+use super::action_execution::execution_reason::ExecutionReason;
 use super::scoped_deletion::candidate_deletion_profile;
 use crate::transcode_profiles::{
     QualityProfileTranscoding, TranscodeOriginal, TranscodeProfile, TranscodeProfileRepository,
@@ -78,7 +78,7 @@ pub(super) enum LifecycleTranscodeOutcome {
         provenance: serde_json::Value,
         cause: &'static str,
     },
-    Held(&'static str),
+    Held(ExecutionReason),
 }
 
 /// The outcome of queuing: held while any file was refused, since a refused
@@ -295,7 +295,7 @@ impl AppUseCase {
             .find(|profile| profile.name == profile_name)
         else {
             return Ok(LifecycleTranscodeOutcome::Held(
-                execution_reason::TRANSCODE_PROFILE_UNRESOLVED,
+                ExecutionReason::TranscodeProfileUnresolved,
             ));
         };
         if quality_profile_disagrees(
@@ -305,7 +305,7 @@ impl AppUseCase {
             original,
         ) {
             return Ok(LifecycleTranscodeOutcome::Held(
-                execution_reason::ACTIONS_CONFLICT,
+                ExecutionReason::ActionsConflict,
             ));
         }
         let profile_slot = candidate_deletion_profile(candidate)?;
@@ -326,7 +326,7 @@ impl AppUseCase {
                     .await?;
                 if subject.ambiguous_files {
                     return Ok(LifecycleTranscodeOutcome::Held(
-                        execution_reason::AMBIGUOUS_EPISODE_FILE_COVERAGE,
+                        ExecutionReason::AmbiguousEpisodeFileCoverage,
                     ));
                 }
                 subject.files
@@ -353,7 +353,7 @@ impl AppUseCase {
             .collect();
         let Ok(selection) = files_to_transcode(&files, &siblings, profile, original, &open) else {
             return Ok(LifecycleTranscodeOutcome::Held(
-                execution_reason::ACTIONS_CONFLICT,
+                ExecutionReason::ActionsConflict,
             ));
         };
         let to_queue: Vec<TitleMediaFile> =

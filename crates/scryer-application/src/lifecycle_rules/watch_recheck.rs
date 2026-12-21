@@ -51,14 +51,18 @@ pub(crate) enum WatchRecheck {
 
 impl WatchRecheck {
     /// The `hold_reason` this outcome writes, or `None` for a clean read.
-    pub(crate) fn hold_reason(self) -> Option<&'static str> {
+    pub(crate) fn hold_reason(self) -> Option<execution_reason::ExecutionReason> {
         match self {
             Self::Clear => None,
-            Self::NewerPlay => Some(execution_reason::WATCH_RECHECK_NEWER_PLAY),
-            Self::UncreditedPlay => Some(execution_reason::WATCH_RECHECK_UNCREDITED_PLAY),
-            Self::Unavailable => Some(execution_reason::WATCH_RECHECK_UNAVAILABLE),
-            Self::Unmapped => Some(execution_reason::WATCH_RECHECK_UNMAPPED),
-            Self::NewerFavorite => Some(execution_reason::WATCH_RECHECK_NEWER_FAVORITE),
+            Self::NewerPlay => Some(execution_reason::ExecutionReason::WatchRecheckNewerPlay),
+            Self::UncreditedPlay => {
+                Some(execution_reason::ExecutionReason::WatchRecheckUncreditedPlay)
+            }
+            Self::Unavailable => Some(execution_reason::ExecutionReason::WatchRecheckUnavailable),
+            Self::Unmapped => Some(execution_reason::ExecutionReason::WatchRecheckUnmapped),
+            Self::NewerFavorite => {
+                Some(execution_reason::ExecutionReason::WatchRecheckNewerFavorite)
+            }
         }
     }
 }

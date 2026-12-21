@@ -10,7 +10,7 @@
 
 use scryer_domain::{LifecycleCandidate, LifecycleRuleSubjectKind as Scope, Title, User};
 
-use super::action_execution::execution_reason;
+use super::action_execution::execution_reason::ExecutionReason;
 use crate::location::classify::DestinationRequest;
 use crate::location::operations::{RootMovePreviewRequest, StartRootMoveRequest};
 use crate::location::preview::PlanConfirmationRequest;
@@ -45,12 +45,12 @@ pub(crate) enum LifecycleMoveOutcome {
         root_id: Option<String>,
     },
     /// Nothing was started, for the coded reason.
-    Held(&'static str),
+    Held(ExecutionReason),
     /// The move declined this plan. `reason` is the lifecycle hold reason and
     /// `cause` is the refusal code the move itself gave, so the operator sees
     /// why the planner said no.
     Refused {
-        reason: &'static str,
+        reason: ExecutionReason,
         cause: Option<&'static str>,
     },
 }
@@ -387,12 +387,12 @@ impl AppUseCase {
                     [library] => library,
                     [] if !named.is_empty() => {
                         return Ok(Err(LifecycleMoveOutcome::Held(
-                            execution_reason::MOVE_LIBRARY_FACET_MISMATCH,
+                            ExecutionReason::MoveLibraryFacetMismatch,
                         )));
                     }
                     _ => {
                         return Ok(Err(LifecycleMoveOutcome::Held(
-                            execution_reason::MOVE_LIBRARY_UNRESOLVED,
+                            ExecutionReason::MoveLibraryUnresolved,
                         )));
                     }
                 };
@@ -418,7 +418,7 @@ impl AppUseCase {
                     })
                 else {
                     return Ok(Err(LifecycleMoveOutcome::Held(
-                        execution_reason::MOVE_ROOT_NOT_IN_LIBRARY,
+                        ExecutionReason::MoveRootNotInLibrary,
                     )));
                 };
                 if root.id == title.root_folder_id {
@@ -466,7 +466,7 @@ impl AppUseCase {
             Ok(preview) => preview,
             Err(error) if move_refusal(&error) => {
                 return Ok(LifecycleMoveOutcome::Refused {
-                    reason: execution_reason::MOVE_REFUSED,
+                    reason: ExecutionReason::MoveRefused,
                     cause: refusal_cause_code(&error),
                 });
             }
@@ -496,7 +496,7 @@ impl AppUseCase {
             // or a destination the move refuses: the files stay where they
             // are and the step retries on a later pass.
             Err(error) if move_refusal(&error) => Ok(LifecycleMoveOutcome::Refused {
-                reason: execution_reason::MOVE_REFUSED,
+                reason: ExecutionReason::MoveRefused,
                 cause: refusal_cause_code(&error),
             }),
             Err(error) => Err(error),

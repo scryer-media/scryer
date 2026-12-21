@@ -14,6 +14,7 @@ use scryer_domain::{
 };
 use serde::{Deserialize, Serialize};
 
+use super::action_execution::execution_reason::ExecutionReason;
 use super::action_sequence::{ACTION_SEQUENCE_KIND, LifecycleActionSequence};
 use crate::{AppResult, AppUseCase};
 
@@ -26,7 +27,7 @@ const SEQUENCE_HISTORY_SCAN_LIMIT: usize = 200;
 #[derive(Clone, Debug)]
 pub(super) enum LifecycleSequenceHistoryOutcome {
     Completed { completed_step_ids: Vec<String> },
-    Held(String),
+    Held(ExecutionReason),
     RetryingFailed,
     Failed { step_id: String },
     Canceled(String),
@@ -210,7 +211,7 @@ impl AppUseCase {
                 candidate,
                 sequence,
                 interrupted_lease_updated_at,
-                LifecycleSequenceHistoryOutcome::Held("interrupted".to_string()),
+                LifecycleSequenceHistoryOutcome::Held(ExecutionReason::Interrupted),
             )
             .await?;
         }
@@ -454,7 +455,7 @@ fn sequence_history_outcome_fields(
         LifecycleSequenceHistoryOutcome::Held(reason) => (
             "held".to_string(),
             LifecycleActionRunStatus::Held,
-            Some(reason),
+            Some(reason.code().to_string()),
             None,
             None,
             Vec::new(),

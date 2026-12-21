@@ -2871,7 +2871,7 @@ impl AppUseCase {
                 debug!(
                     rule_set_id,
                     candidate_id = candidate.id.as_str(),
-                    reason,
+                    reason = reason.code(),
                     "could not restore a started lifecycle delete's own effects; holding its candidate"
                 );
                 counts.held += 1;
@@ -2905,13 +2905,13 @@ impl AppUseCase {
                         .await
                     }
                     Ok(None) => Ok(()),
-                    Err(_) => Err(super::execution_reason::UNKNOWN_AT_EXECUTION),
+                    Err(_) => Err(super::execution_reason::ExecutionReason::UnknownAtExecution),
                 };
                 if let Err(reason) = restored {
                     debug!(
                         rule_set_id,
                         sibling_id = sibling.id.as_str(),
-                        reason,
+                        reason = reason.code(),
                         "could not restore a quality profile's started delete for the whole title"
                     );
                     *incomplete = true;
