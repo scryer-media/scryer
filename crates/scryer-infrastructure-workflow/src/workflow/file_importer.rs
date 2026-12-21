@@ -4651,7 +4651,7 @@ fn write_import_worker_event(
     let mut output = output
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner());
-    serde_json::to_writer(&mut *output, event).map_err(io::Error::other)?;
+    scryer_codec::json::to_writer(&mut *output, event).map_err(io::Error::other)?;
     output.write_all(b"\n")?;
     output.flush()
 }
@@ -4667,7 +4667,8 @@ fn read_import_worker_request(
     {
         return Err("import worker control pipe closed".to_string());
     }
-    serde_json::from_str(&line).map_err(|error| format!("invalid import worker request: {error}"))
+    scryer_codec::json::from_str(&line)
+        .map_err(|error| format!("invalid import worker request: {error}"))
 }
 
 fn import_worker_request_nonce(request: &ImportFileWorkerRequest) -> (u16, u64) {
@@ -5005,7 +5006,7 @@ async fn spawn_import_file_worker(
     let stdout = child.stdout.take().ok_or_else(|| {
         AppError::Repository("import file worker stdout was unavailable".to_string())
     })?;
-    let mut payload = serde_json::to_vec(request).map_err(|error| {
+    let mut payload = scryer_codec::json::to_vec(request).map_err(|error| {
         AppError::Repository(format!("failed to encode import worker request: {error}"))
     })?;
     payload.push(b'\n');
@@ -5173,7 +5174,7 @@ async fn next_import_worker_event(
             }
             Err(_) => return Err(cancel_stalled_import_worker(session).await),
         };
-        let event: ImportFileWorkerEvent = serde_json::from_str(&line).map_err(|error| {
+        let event: ImportFileWorkerEvent = scryer_codec::json::from_str(&line).map_err(|error| {
             AppError::ManualReconciliationRequired(format!(
                 "filesystem worker returned invalid output: {error}; inspect source and destination"
             ))

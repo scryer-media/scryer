@@ -26,7 +26,7 @@ pub(super) fn archive_import_has_pending_sources(row: &SqlRow) -> AppResult<bool
 /// download is still pending: the hold that waits, as opposed to a disc
 /// import's mark that keeps the download for good.
 pub(super) fn import_delivery_pending(row: &SqlRow) -> AppResult<bool> {
-    let payload: serde_json::Value = serde_json::from_str(&import_payload_json(row)?)
+    let payload: serde_json::Value = scryer_codec::json::from_str(&import_payload_json(row)?)
         .map_err(|_| AppError::Repository("import preservation metadata is unavailable".into()))?;
     Ok(payload["archive_processing_pending"].as_bool() == Some(true))
 }
@@ -34,13 +34,17 @@ pub(super) fn import_delivery_pending(row: &SqlRow) -> AppResult<bool> {
 /// Whether the import is a disc import that placed, or will place, a file
 /// copied from the download, and holds the download against cleanup.
 pub(super) fn import_keeps_disc_download(row: &SqlRow) -> AppResult<bool> {
-    let payload: serde_json::Value = serde_json::from_str(&import_payload_json(row)?)
+    let payload: serde_json::Value = scryer_codec::json::from_str(&import_payload_json(row)?)
         .map_err(|_| AppError::Repository("import preservation metadata is unavailable".into()))?;
     Ok(payload_keeps_disc_download(&payload))
 }
 
+// Import payloads stay `serde_json::Value` here: the application owns their
+// open shape and its readers (`disc_download_held`, `UnsettledLibraryFile`)
+// take a `Value`; this store only adds or removes its own marks and must keep
+// every other key byte for byte. Decode and encode go through the codec.
 fn payload_text_holds_sources(payload: &str) -> AppResult<bool> {
-    let payload: serde_json::Value = serde_json::from_str(payload)
+    let payload: serde_json::Value = scryer_codec::json::from_str(payload)
         .map_err(|_| AppError::Repository("import preservation metadata is unavailable".into()))?;
     Ok(payload_holds_sources(&payload))
 }
@@ -128,7 +132,7 @@ impl ImportRepository for ImportStore {
                         return Err(AppError::validation_refused(crate::error_reasons::WORKFLOW_SOURCE_CLEANUP_ALREADY_CLAIMED, "source cleanup already owns this download"));
                     }
                 }
-                let mut payload: serde_json::Value = serde_json::from_str(&import_payload_json(&row)?)
+                let mut payload: serde_json::Value = scryer_codec::json::from_str(&import_payload_json(&row)?)
                     .map_err(|_| AppError::Repository("import payload is unavailable".into()))?;
                 let object = payload.as_object_mut().ok_or_else(|| AppError::Repository("invalid import payload".into()))?;
                 if pending {
@@ -139,7 +143,7 @@ impl ImportRepository for ImportStore {
                     object.remove("archive_processing_pending");
                     object.remove(scryer_application::ARCHIVE_HOLD_REASON_PAYLOAD_KEY);
                 }
-                let encoded = serde_json::to_string(&payload).map_err(|error| AppError::Repository(error.to_string()))?;
+                let encoded = scryer_codec::json::to_string(&payload).map_err(|error| AppError::Repository(error.to_string()))?;
                 let payload = json_arg_for_tx(tx, Some(&encoded))?;
                 SqlRuntime::execute(SqlExec::Tx(tx), "UPDATE imports SET payload_json = {} WHERE id = {}",
                     &[payload, SqlArg::Text(import_id)]).await?;
@@ -167,7 +171,7 @@ impl ImportRepository for ImportStore {
                         return Err(AppError::validation_refused(crate::error_reasons::WORKFLOW_SOURCE_CLEANUP_ALREADY_CLAIMED, "source cleanup already owns this download"));
                     }
                 }
-                let mut payload: serde_json::Value = serde_json::from_str(&import_payload_json(&row)?)
+                let mut payload: serde_json::Value = scryer_codec::json::from_str(&import_payload_json(&row)?)
                     .map_err(|_| AppError::Repository("import payload is unavailable".into()))?;
                 if payload_keeps_disc_download(&payload) {
                     return Ok(());
@@ -180,7 +184,7 @@ impl ImportRepository for ImportStore {
                 if let Some(object) = payload.as_object_mut() {
                     object.remove(scryer_application::DISC_DOWNLOAD_RELEASED_PAYLOAD_KEY);
                 }
-                let encoded = serde_json::to_string(&payload).map_err(|error| AppError::Repository(error.to_string()))?;
+                let encoded = scryer_codec::json::to_string(&payload).map_err(|error| AppError::Repository(error.to_string()))?;
                 let payload = json_arg_for_tx(tx, Some(&encoded))?;
                 SqlRuntime::execute(SqlExec::Tx(tx), "UPDATE imports SET payload_json = {} WHERE id = {}",
                     &[payload, SqlArg::Text(import_id)]).await?;
@@ -211,7 +215,7 @@ impl ImportRepository for ImportStore {
                     &[SqlArg::Text(download_id.clone())]).await?;
                 let mut imports = Vec::with_capacity(rows.len());
                 for row in &rows {
-                    let payload: serde_json::Value = serde_json::from_str(&import_payload_json(row)?)
+                    let payload: serde_json::Value = scryer_codec::json::from_str(&import_payload_json(row)?)
                         .map_err(|_| AppError::Repository("import payload is unavailable".into()))?;
                     imports.push((row.text("id")?, row.text("status")?, payload, json_text_from_row(row, "result_json")?));
                 }
@@ -243,7 +247,7 @@ impl ImportRepository for ImportStore {
                     object.remove("archive_processing_pending");
                     object.remove(scryer_application::ARCHIVE_HOLD_REASON_PAYLOAD_KEY);
                     object.insert(scryer_application::DISC_DOWNLOAD_RELEASED_PAYLOAD_KEY.into(), serde_json::Value::Bool(true));
-                    let encoded = serde_json::to_string(&payload).map_err(|error| AppError::Repository(error.to_string()))?;
+                    let encoded = scryer_codec::json::to_string(&payload).map_err(|error| AppError::Repository(error.to_string()))?;
                     let payload = json_arg_for_tx(tx, Some(&encoded))?;
                     SqlRuntime::execute(SqlExec::Tx(tx), "UPDATE imports SET payload_json = {} WHERE id = {}",
                         &[payload, SqlArg::Text(id)]).await?;
@@ -278,7 +282,7 @@ impl ImportRepository for ImportStore {
                     return Ok(());
                 };
                 let mut payload: serde_json::Value =
-                    serde_json::from_str(&import_payload_json(&row)?).map_err(|_| {
+                    scryer_codec::json::from_str(&import_payload_json(&row)?).map_err(|_| {
                         AppError::Repository("import payload is unavailable".into())
                     })?;
                 // Annotates an existing hold only; never creates one.
@@ -302,7 +306,7 @@ impl ImportRepository for ImportStore {
                     scryer_application::ARCHIVE_HOLD_REASON_PAYLOAD_KEY.into(),
                     serde_json::Value::String(reason),
                 );
-                let encoded = serde_json::to_string(&payload)
+                let encoded = scryer_codec::json::to_string(&payload)
                     .map_err(|error| AppError::Repository(error.to_string()))?;
                 let payload = json_arg_for_tx(tx, Some(&encoded))?;
                 SqlRuntime::execute(
@@ -354,7 +358,7 @@ impl ImportRepository for ImportStore {
                     }
                     let listed = import_ids.contains(&id);
                     let held = archive_import_has_pending_sources(row)?;
-                    if held && serde_json::from_str::<serde_json::Value>(&import_payload_json(row)?)
+                    if held && scryer_codec::json::from_str::<serde_json::Value>(&import_payload_json(row)?)
                         .map_err(|_| AppError::Repository("import payload is unavailable".into()))
                         .map(|payload| payload_keeps_disc_download(&payload))?
                     {
@@ -377,13 +381,13 @@ impl ImportRepository for ImportStore {
                 for id in releasable {
                     let row = rows.iter().find(|row| row.text("id").is_ok_and(|row_id| row_id == id))
                         .ok_or_else(|| AppError::Repository("released import disappeared".into()))?;
-                    let mut payload: serde_json::Value = serde_json::from_str(&import_payload_json(row)?)
+                    let mut payload: serde_json::Value = scryer_codec::json::from_str(&import_payload_json(row)?)
                         .map_err(|_| AppError::Repository("import payload is unavailable".into()))?;
                     let object = payload.as_object_mut().ok_or_else(|| AppError::Repository("invalid import payload".into()))?;
                     object.remove("archive_processing_pending");
                     object.remove(scryer_application::ARCHIVE_HOLD_REASON_PAYLOAD_KEY);
                     object.insert(scryer_application::ARCHIVE_HOLD_RELEASED_PAYLOAD_KEY.into(), serde_json::Value::Bool(true));
-                    let encoded = serde_json::to_string(&payload).map_err(|error| AppError::Repository(error.to_string()))?;
+                    let encoded = scryer_codec::json::to_string(&payload).map_err(|error| AppError::Repository(error.to_string()))?;
                     let payload = json_arg_for_tx(tx, Some(&encoded))?;
                     SqlRuntime::execute(SqlExec::Tx(tx), "UPDATE imports SET payload_json = {} WHERE id = {}",
                         &[payload, SqlArg::Text(id)]).await?;
@@ -441,8 +445,8 @@ impl ImportRepository for ImportStore {
         .await?;
         let mut answer = scryer_application::DownloadImportSources::default();
         for row in rows {
-            let payload: serde_json::Value = serde_json::from_str(&import_payload_json(&row)?)
-                .map_err(|_| {
+            let payload: serde_json::Value =
+                scryer_codec::json::from_str(&import_payload_json(&row)?).map_err(|_| {
                     AppError::Repository("import preservation metadata is unavailable".into())
                 })?;
             answer.held |= payload_holds_sources(&payload);
@@ -485,7 +489,7 @@ impl ImportRepository for ImportStore {
                     &[SqlArg::Text(download_id)]).await?.is_some() {
                     return Err(AppError::validation_refused(crate::error_reasons::WORKFLOW_SOURCE_CLEANUP_ALREADY_CLAIMED, "source cleanup already owns this download"));
                 }
-                let mut payload: serde_json::Value = serde_json::from_str(&import_payload_json(&row)?)
+                let mut payload: serde_json::Value = scryer_codec::json::from_str(&import_payload_json(&row)?)
                     .map_err(|_| AppError::Repository("import payload is unavailable".into()))?;
                 let mut recorded = scryer_application::UnsettledLibraryFile::from_payload(&payload);
                 for file in files {
@@ -493,10 +497,11 @@ impl ImportRepository for ImportStore {
                         recorded.push(file);
                     }
                 }
+                // Inserted into the open payload object above, so it must be a `Value`.
                 let entries = serde_json::to_value(&recorded).map_err(|error| AppError::Repository(error.to_string()))?;
                 let object = payload.as_object_mut().ok_or_else(|| AppError::Repository("invalid import payload".into()))?;
                 object.insert(scryer_application::LIBRARY_FILE_UNSETTLED_PAYLOAD_KEY.into(), entries);
-                let encoded = serde_json::to_string(&payload).map_err(|error| AppError::Repository(error.to_string()))?;
+                let encoded = scryer_codec::json::to_string(&payload).map_err(|error| AppError::Repository(error.to_string()))?;
                 let payload = json_arg_for_tx(tx, Some(&encoded))?;
                 SqlRuntime::execute(SqlExec::Tx(tx), "UPDATE imports SET payload_json = {} WHERE id = {}",
                     &[payload, SqlArg::Text(import_id)]).await?;
@@ -524,10 +529,10 @@ impl ImportRepository for ImportStore {
                 // Only the imports of this one download that left the
                 // question open are rewritten, in this one transaction.
                 for row in rows {
-                    let mut payload: serde_json::Value =
-                        serde_json::from_str(&import_payload_json(&row)?).map_err(|_| {
-                            AppError::Repository("import payload is unavailable".into())
-                        })?;
+                    let mut payload: serde_json::Value = scryer_codec::json::from_str(
+                        &import_payload_json(&row)?,
+                    )
+                    .map_err(|_| AppError::Repository("import payload is unavailable".into()))?;
                     let Some(object) = payload.as_object_mut() else {
                         continue;
                     };
@@ -543,7 +548,7 @@ impl ImportRepository for ImportStore {
                             serde_json::Value::Bool(true),
                         );
                     }
-                    let encoded = serde_json::to_string(&payload)
+                    let encoded = scryer_codec::json::to_string(&payload)
                         .map_err(|error| AppError::Repository(error.to_string()))?;
                     let payload = json_arg_for_tx(tx, Some(&encoded))?;
                     SqlRuntime::execute(
@@ -581,11 +586,11 @@ impl ImportRepository for ImportStore {
                     &[SqlArg::Text(download_id)]).await?.is_some() {
                     return Err(AppError::validation_refused(crate::error_reasons::WORKFLOW_SOURCE_CLEANUP_ALREADY_CLAIMED, "source cleanup already owns this download"));
                 }
-                let mut payload: serde_json::Value = serde_json::from_str(&import_payload_json(&row)?)
+                let mut payload: serde_json::Value = scryer_codec::json::from_str(&import_payload_json(&row)?)
                     .map_err(|_| AppError::Repository("import payload is unavailable".into()))?;
                 let object = payload.as_object_mut().ok_or_else(|| AppError::Repository("invalid import payload".into()))?;
                 object.insert(scryer_application::LIBRARY_HOLDS_PAYLOAD_KEY.into(), serde_json::Value::Bool(true));
-                let encoded = serde_json::to_string(&payload).map_err(|error| AppError::Repository(error.to_string()))?;
+                let encoded = scryer_codec::json::to_string(&payload).map_err(|error| AppError::Repository(error.to_string()))?;
                 let payload = json_arg_for_tx(tx, Some(&encoded))?;
                 SqlRuntime::execute(SqlExec::Tx(tx), "UPDATE imports SET payload_json = {} WHERE id = {}",
                     &[payload, SqlArg::Text(import_id)]).await?;
@@ -714,7 +719,7 @@ impl ImportRepository for ImportStore {
         )
         .await?;
         row.map(|row| {
-            serde_json::from_str(&row.text("detail")?)
+            scryer_codec::json::from_str(&row.text("detail")?)
                 .map_err(|e| AppError::Repository(format!("invalid import retry marker: {e}")))
         })
         .transpose()
