@@ -18,9 +18,10 @@ use crate::error_reasons::import as reason;
 /// A title shorter than this is not a film.
 const MIN_FILM_SECONDS: f64 = 40.0 * 60.0;
 /// The shortest title a series disc lists as one that could hold an
-/// episode. It only shortens the list: a title reached another way, by a
-/// menu button or by its id, is offered whatever its length.
-const MIN_EPISODE_SECONDS: f64 = 5.0 * 60.0;
+/// episode when Scryer knows no runtime for the series' episodes. It only
+/// shortens the list: a title reached another way, by a menu button or by
+/// its id, is offered whatever its length.
+const DEFAULT_EPISODE_FLOOR_SECONDS: f64 = 5.0 * 60.0;
 /// More long titles than this is a disc that hides its film among copies.
 const MAX_CANDIDATES: usize = 20;
 /// Two different titles this close in length cannot be told apart.
@@ -357,13 +358,40 @@ pub(crate) fn candidates(disc: &DiscMetadata) -> Vec<FilmCandidate<'_>> {
     with_same_clips(film_candidates(disc))
 }
 
+/// The shortest title a series disc lists, in seconds, for the series being
+/// imported: half the shortest runtime Scryer knows among its episodes
+/// outside season 0, so a short episode is still listed while menu loops,
+/// trailers and extras are not. [`DEFAULT_EPISODE_FLOOR_SECONDS`] when no
+/// such runtime is known. `shortest_by_season` is each season's number, as
+/// stored, with its shortest known runtime in seconds; a runtime of zero or
+/// less is not known.
+pub(crate) fn episode_floor_seconds(shortest_by_season: &[(Option<String>, i64)]) -> f64 {
+    let specials = |season: &Option<String>| {
+        season
+            .as_deref()
+            .and_then(|number| number.trim().parse::<i64>().ok())
+            == Some(0)
+    };
+    shortest_by_season
+        .iter()
+        .filter(|(season, runtime)| *runtime > 0 && !specials(season))
+        .map(|(_, runtime)| *runtime)
+        .min()
+        .map_or(DEFAULT_EPISODE_FLOOR_SECONDS, |runtime| {
+            runtime as f64 / 2.0
+        })
+}
+
 /// Every title of a series disc that could hold an episode: at least
-/// [`MIN_EPISODE_SECONDS`], playable, not a still and not a loop. In the
-/// disc's order, the titles the disc reader made of a playlist's items
-/// right after that playlist, in item order.
-pub(crate) fn episode_candidates(disc: &DiscMetadata) -> Vec<FilmCandidate<'_>> {
+/// `floor_seconds` long ([`episode_floor_seconds`]), playable, not a still
+/// and not a loop. In the disc's order, the titles the disc reader made of
+/// a playlist's items right after that playlist, in item order.
+pub(crate) fn episode_candidates(
+    disc: &DiscMetadata,
+    floor_seconds: f64,
+) -> Vec<FilmCandidate<'_>> {
     let could_hold_episode =
-        |title: &DiscTitle| seconds(title) >= MIN_EPISODE_SECONDS && could_be_offered(title);
+        |title: &DiscTitle| seconds(title) >= floor_seconds && could_be_offered(title);
     with_same_clips(in_disc_order(
         disc.titles.iter().filter(|title| could_hold_episode(title)),
     ))

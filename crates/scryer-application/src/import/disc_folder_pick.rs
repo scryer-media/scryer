@@ -216,15 +216,20 @@ pub(crate) fn list_titles(
     }
 }
 
-/// What the series mapping lists for `disc`: every title that could hold an
-/// episode, or, when `ids` names titles, those of them that could be offered
-/// at all, whatever their length. A series disc has no automatic choice.
+/// What the series mapping lists for `disc`: every title at least
+/// `floor_seconds` long that could hold an episode, or, when `ids` names
+/// titles, those of them that could be offered at all, whatever their
+/// length. A series disc has no automatic choice.
 #[cfg(any(feature = "runtime-media-analysis", test))]
-pub(crate) fn list_series_titles(disc: &DiscMetadata, ids: Option<&[String]>) -> DiscFolderTitles {
+pub(crate) fn list_series_titles(
+    disc: &DiscMetadata,
+    floor_seconds: f64,
+    ids: Option<&[String]>,
+) -> DiscFolderTitles {
     use crate::media::disc_selection;
     let candidates = match ids {
         Some(ids) => disc_selection::named_candidates(disc, ids),
-        None => disc_selection::episode_candidates(disc),
+        None => disc_selection::episode_candidates(disc, floor_seconds),
     };
     DiscFolderTitles {
         hold_reason: None,

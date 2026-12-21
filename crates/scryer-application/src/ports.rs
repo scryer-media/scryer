@@ -5110,6 +5110,27 @@ pub trait ShowRepository: Send + Sync {
         Ok(episodes)
     }
     async fn list_episodes_for_title(&self, title_id: &str) -> AppResult<Vec<Episode>>;
+    /// Each season of `title_id` with the shortest runtime, in seconds, of
+    /// its episodes whose runtime is known and above zero: the season number
+    /// as stored, once per season. A season with no such episode is absent.
+    /// The default decodes every episode; SQL stores override it with one
+    /// grouped read.
+    async fn shortest_episode_runtime_by_season(
+        &self,
+        title_id: &str,
+    ) -> AppResult<Vec<(Option<String>, i64)>> {
+        let mut shortest: HashMap<Option<String>, i64> = HashMap::new();
+        for episode in self.list_episodes_for_title(title_id).await? {
+            let Some(runtime) = episode.duration_seconds.filter(|seconds| *seconds > 0) else {
+                continue;
+            };
+            shortest
+                .entry(episode.season_number)
+                .and_modify(|known| *known = (*known).min(runtime))
+                .or_insert(runtime);
+        }
+        Ok(shortest.into_iter().collect())
+    }
     /// Batch-load episodes for many titles. Returns a flat list (each episode
     /// carries `title_id`), in `list_episodes_for_title` order within a title;
     /// callers group by that field. The default fans out to

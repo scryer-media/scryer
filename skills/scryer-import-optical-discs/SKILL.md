@@ -83,8 +83,10 @@ turns on the fallback to it, or asks about it.
    - `OpticalDiscTitles.graphql` pages the titles (50 a page, follow
      `endCursor`). For a film it lists the titles long enough to be the
      film, longest first; `automaticTitleId` is the main title Scryer
-     picked. For a series it lists the titles of 5 minutes or more in disc
-     order. `sameClipsAs` names titles that play the same clips.
+     picked. For a series it lists, in disc order, the titles at least
+     half as long as the series' shortest episode outside season 0 whose
+     runtime Scryer knows, or of 5 minutes or more when it knows none.
+     `sameClipsAs` names titles that play the same clips.
    - A series play-all is often listed with one title per episode after it:
      those have `partOf` (the play-all's id and the item, from 0), and the
      play-all has `partCount`. Choose the episode titles. The play-all is

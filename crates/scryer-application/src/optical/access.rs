@@ -417,11 +417,27 @@ impl AppUseCase {
             Some(title_id) => self.services.catalog.titles.get_by_id(title_id).await?,
             None => None,
         };
-        if title
+        if let Some(series) = title
             .as_ref()
-            .is_some_and(|title| title.facet != scryer_domain::MediaFacet::Movie)
+            .filter(|title| title.facet != scryer_domain::MediaFacet::Movie)
         {
-            return Ok(disc_folder_pick::list_series_titles(&disc, ids));
+            // Titles named by id are listed whatever their length.
+            let floor_seconds = match ids {
+                Some(_) => 0.0,
+                None => crate::media::disc_selection::episode_floor_seconds(
+                    &self
+                        .services
+                        .catalog
+                        .shows
+                        .shortest_episode_runtime_by_season(&series.id)
+                        .await?,
+                ),
+            };
+            return Ok(disc_folder_pick::list_series_titles(
+                &disc,
+                floor_seconds,
+                ids,
+            ));
         }
         let runtime_seconds = title
             .as_ref()

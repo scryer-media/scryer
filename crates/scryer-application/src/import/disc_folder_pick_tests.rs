@@ -1,5 +1,5 @@
 use super::*;
-use crate::media::disc_selection::{DiscEvidence, LookedUpTitle};
+use crate::media::disc_selection::{DiscEvidence, LookedUpTitle, episode_floor_seconds};
 use crate::post_download_gate::{DiscSelectionSource, disc_selection_source};
 use scryer_media_types::{
     DiscClip, DiscClipProgram, DiscClipStream, DiscEpisodeMapping, DiscIndex, DiscIndexEntry,
@@ -275,7 +275,7 @@ fn series_disc() -> DiscMetadata {
 #[test]
 fn a_series_disc_lists_its_episode_length_titles_with_each_item_after_its_playlist() {
     let disc = series_disc();
-    let listed = list_series_titles(&disc, None);
+    let listed = list_series_titles(&disc, episode_floor_seconds(&[]), None);
     assert_eq!(listed.hold_reason, None);
     assert_eq!(listed.automatic_title_id, None);
     assert_eq!(listed.title_count, 7);
@@ -302,11 +302,63 @@ fn a_series_disc_lists_its_episode_length_titles_with_each_item_after_its_playli
     );
 }
 
+fn season(number: Option<&str>, runtime: i64) -> (Option<String>, i64) {
+    (number.map(String::from), runtime)
+}
+
+#[test]
+fn the_series_floor_is_half_its_shortest_known_regular_episode() {
+    // No runtime known: five minutes.
+    assert_eq!(episode_floor_seconds(&[]), 300.0);
+    // Specials and unknown runtimes do not count.
+    assert_eq!(
+        episode_floor_seconds(&[
+            season(Some("0"), 120),
+            season(Some(" 00 "), 60),
+            season(Some("1"), 0),
+            season(Some("2"), -5),
+        ]),
+        300.0
+    );
+    assert_eq!(
+        episode_floor_seconds(&[
+            season(Some("0"), 120),
+            season(Some("1"), 1420),
+            season(Some("2"), 1300),
+            season(None, 2000),
+        ]),
+        650.0
+    );
+    assert_eq!(episode_floor_seconds(&[season(Some("1"), 330)]), 165.0);
+}
+
+#[test]
+fn a_series_disc_lists_what_its_series_runtime_allows() {
+    let disc = series_disc();
+    let listed = |floor: f64| -> Vec<String> {
+        list_series_titles(&disc, floor, None)
+            .titles
+            .into_iter()
+            .map(|title| title.id)
+            .collect()
+    };
+    // Six-minute episodes: the three-minute recap is half or more of one.
+    assert_eq!(
+        listed(episode_floor_seconds(&[season(Some("1"), 360)])),
+        ["00001", "00001.1", "00001.2", "00001.3", "00002", "00004"]
+    );
+    // Forty-five-minute episodes: the twenty-minute extra is not listed.
+    assert_eq!(
+        listed(episode_floor_seconds(&[season(Some("1"), 2700)])),
+        ["00001", "00001.1", "00001.2", "00001.3"]
+    );
+}
+
 #[test]
 fn a_series_title_asked_for_by_id_is_listed_whatever_its_length() {
     let disc = series_disc();
     let ids = ["00002", "00003", "00009", "00001.2"].map(String::from);
-    let listed = list_series_titles(&disc, Some(&ids));
+    let listed = list_series_titles(&disc, f64::MAX, Some(&ids));
     let ids: Vec<&str> = listed
         .titles
         .iter()
