@@ -2957,19 +2957,29 @@ async fn search_automatic_subtitles_for_file(
         )
         .await?;
     }
-    if actor.is_some()
-        && !crate::disk::Disk::process()
+    if actor.is_some() {
+        let reading = crate::disk::Disk::process()
             .follow(stored_path_to_path_buf(&mf.file_path))
-            .await
-            .exists()
-            .ok_or_else(|| {
-                AppError::Repository("could not read the media file's path".to_string())
-            })?
-    {
-        return Err(AppError::not_found_reason(
-            crate::error_reasons::subtitles::MEDIA_FILE_NOT_FOUND,
-            "Media file no longer exists",
-        ));
+            .await;
+        match reading.exists() {
+            Some(true) => {}
+            Some(false) => {
+                return Err(AppError::not_found_reason(
+                    crate::error_reasons::subtitles::MEDIA_FILE_NOT_FOUND,
+                    "Media file no longer exists",
+                ));
+            }
+            // The disk's own reason for the unread path travels beside the
+            // sentence.
+            None => {
+                return Err(AppError::RepositoryFailed {
+                    message: "could not read the media file's path".to_string(),
+                    reason: reading
+                        .unknown_reason()
+                        .unwrap_or(crate::disk::reason::DISK_PATH_UNREACHABLE),
+                });
+            }
+        }
     }
     let settings = search.settings(app).await?;
     let profile = search.profile_for(app, title).await?;
