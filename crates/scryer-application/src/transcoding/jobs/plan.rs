@@ -1371,6 +1371,24 @@ fn unsupported(setting: &str) -> AppError {
     )
 }
 
+/// The analysis a stored file is planned from. An analysis written before
+/// it named the file's container (revision 3 and older) keeps its streams
+/// but no container; the file's stored `container_format`, which that same
+/// analysis wrote, names it until the file is analysed again. Only such an
+/// analysis is copied.
+pub fn stored_source(file: &crate::TitleMediaFile) -> std::borrow::Cow<'_, AnalysisDetails> {
+    use std::borrow::Cow;
+    let details = &file.analysis_details;
+    match (&details.container_format, &file.container_format) {
+        (None, Some(stored)) if !details.streams.is_empty() => {
+            let mut details = details.clone();
+            details.container_format = Some(stored.clone());
+            Cow::Owned(details)
+        }
+        _ => Cow::Borrowed(details),
+    }
+}
+
 /// Make the plan for `source` with `profile`.
 ///
 /// `keep_languages` holds the normalized audio languages a profile that
@@ -1624,6 +1642,7 @@ fn compose_scanned(
     };
     let source_timing = super::output_check::SourceTiming::of(
         source,
+        source_format,
         video.as_ref().map(|video: &PlannedVideo| video.stream),
     );
     Ok(TranscodePlan {
