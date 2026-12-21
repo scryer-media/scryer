@@ -17230,8 +17230,6 @@ const da: LocaleDictionary = {
     "Forslag fra TheDiscDB er ikke tilgængelige: denne serie har intet TMDB- eller IMDb-id i Scryer.",
   "optical.suggestions.unavailable":
     "TheDiscDB kunne ikke nås. Der spørges igen, næste gang denne import åbnes.",
-  "optical.suggestions.numberingUnconfirmed":
-    "TheDiscDB nummererer afsnit som TMDB. Scryer nummererer ikke denne serie efter TMDB, så intet foreslås.",
   "optical.suggestions.available":
     "TheDiscDB foreslår afsnit til diskens titler. Intet knyttes, før du accepterer et forslag.",
   "optical.suggestions.noMatch":

@@ -8,27 +8,16 @@ import {
   undoSuggestions,
 } from "./optical-episode-suggestions.ts";
 
-const episode = (id: string, season: string | null, number: string | null) => ({
-  id,
-  seasonNumber: season,
-  episodeNumber: number,
-});
-
-const suggestion = (titleId: string, season: number, number: number) => ({
+const suggestion = (titleId: string, episodeId: string) => ({
   titleId,
-  seasonNumber: season,
-  episodeNumber: number,
+  episodeId,
 });
 
 describe("suggestedEpisodes", () => {
-  it("matches a suggestion to the one episode with its numbers", () => {
+  it("keeps each suggestion for an episode the mapping offers", () => {
     const found = suggestedEpisodes(
-      [suggestion("00101.1", 1, 1), suggestion("00102", 1, 2)],
-      [
-        episode("e1", "1", "1"),
-        episode("e2", "01", "02"),
-        episode("e3", "2", "1"),
-      ],
+      [suggestion("00101.1", "e1"), suggestion("00102", "e2")],
+      new Set(["e1", "e2", "e3"]),
     );
     assert.deepEqual(
       [...found],
@@ -39,41 +28,25 @@ describe("suggestedEpisodes", () => {
     );
   });
 
-  it("suggests nothing for a pair matching no episode or several", () => {
+  it("suggests nothing for an episode the mapping does not offer", () => {
     const found = suggestedEpisodes(
-      [suggestion("t1", 1, 13), suggestion("t2", 1, 2), suggestion("t3", 1, 3)],
-      [
-        episode("e2a", "1", "2"),
-        episode("e2b", "1", "2"),
-        episode("e3", "1", "3"),
-        episode("bad", "S1", "x"),
-      ],
+      [suggestion("t1", "gone"), suggestion("t2", "e2")],
+      new Set(["e2"]),
     );
-    assert.deepEqual([...found], [["t3", "e3"]]);
+    assert.deepEqual([...found], [["t2", "e2"]]);
   });
 
-  it("drops an episode two titles would get, and a title's second pair", () => {
+  it("drops an episode two titles would get, and a title's second one", () => {
     const found = suggestedEpisodes(
       [
-        suggestion("t1", 1, 1),
-        suggestion("t2", 1, 1),
-        suggestion("t3", 1, 2),
-        suggestion("t3", 1, 3),
+        suggestion("t1", "e1"),
+        suggestion("t2", "e1"),
+        suggestion("t3", "e2"),
+        suggestion("t3", "e3"),
       ],
-      [
-        episode("e1", "1", "1"),
-        episode("e2", "1", "2"),
-        episode("e3", "1", "3"),
-      ],
+      new Set(["e1", "e2", "e3"]),
     );
     assert.deepEqual([...found], [["t3", "e2"]]);
-  });
-
-  it("never reads absolute numbers", () => {
-    // A query row carries more than the numbers matched on.
-    const row = { ...episode("e13", "2", "1"), absoluteNumber: "13" };
-    const found = suggestedEpisodes([suggestion("t1", 1, 13)], [row]);
-    assert.equal(found.size, 0);
   });
 });
 

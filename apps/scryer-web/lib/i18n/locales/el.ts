@@ -17629,8 +17629,6 @@ const el: LocaleDictionary = {
     "Οι προτάσεις του TheDiscDB δεν είναι διαθέσιμες: αυτή η σειρά δεν έχει αναγνωριστικό TMDB ή IMDb στο Scryer.",
   "optical.suggestions.unavailable":
     "Το TheDiscDB δεν ήταν διαθέσιμο. Θα ερωτηθεί ξανά την επόμενη φορά που θα ανοίξει αυτή η εισαγωγή.",
-  "optical.suggestions.numberingUnconfirmed":
-    "Η TheDiscDB αριθμεί τα επεισόδια όπως η TMDB. Το Scryer δεν αριθμεί αυτή τη σειρά κατά την TMDB, οπότε δεν προτείνεται τίποτα.",
   "optical.suggestions.available":
     "Το TheDiscDB προτείνει επεισόδια για τους τίτλους του δίσκου. Τίποτα δεν συνδέεται μέχρι να αποδεχτείτε μια πρόταση.",
   "optical.suggestions.noMatch":

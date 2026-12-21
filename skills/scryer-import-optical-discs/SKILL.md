@@ -101,22 +101,19 @@ turns on the fallback to it, or asks about it.
      is the one the read uses. For a series, `OpticalTitleEpisodes.graphql`
      lists its episodes.
    - For a series Blu-ray, `OpticalEpisodeSuggestions.graphql` pages
-     TheDiscDB's season and episode for titles (50 a page, follow
-     `endCursor`), once a library title is chosen. `status` is `OFF` while
-     the TheDiscDB lookup setting is off (nothing is sent), `NOT_SERIES`,
-     `NO_RECORD`, `NO_COMPARABLE_ID` (Scryer holds no TMDB or IMDb id for
-     the series, so nothing is sent), `OTHER_TITLE` (the disc is known, but
-     not as this series
-     by its TMDB or IMDb id), `UNAVAILABLE` (asked again next time),
-     `NUMBERING_UNCONFIRMED` (TheDiscDB numbers episodes as TMDB does, and
-     Scryer numbers this series by TVDB or does not know its source; nothing
-     is sent or suggested, so link the episodes by hand) or `AVAILABLE`.
-     Suggestions come only for a series Scryer numbers by TMDB (one it knows
-     by a TMDB id and no TVDB id), and only for a season and episode naming
-     exactly one of its episodes.
-     A suggestion is only a suggestion: match it to the series' own season
-     and episode numbers, show it, and link nothing the operator has not
-     accepted.
+     the series episode (`episodeId`) TheDiscDB's record places on each
+     title (50 a page, follow `endCursor`), once a library title is chosen.
+     `status` is `OFF` while the TheDiscDB lookup setting is off (nothing is
+     sent), `NOT_SERIES`, `NO_RECORD`, `NO_COMPARABLE_ID` (Scryer holds no
+     TMDB or IMDb id for the series, so nothing is sent), `OTHER_TITLE` (the
+     disc is known, but not as this series by its TMDB or IMDb id),
+     `UNAVAILABLE` (asked again next time) or `AVAILABLE`. Scryer reads the
+     record's season and episode as it reads a release's, through the
+     series' own numbering and its stored alternate order (DVD, alternate or
+     community), and keeps a title only when the record's episode name
+     agrees with that episode's title; a title it cannot place that way
+     gets no suggestion, so link it by hand. A suggestion is only a
+     suggestion: show it, and link nothing the operator has not accepted.
 
 6. **Start the read.** `StartOpticalImport.graphql` with the import, the
    library title and its quality profile. To force one reader for this

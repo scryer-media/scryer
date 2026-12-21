@@ -17269,8 +17269,6 @@ const uk: LocaleDictionary = {
     "Пропозиції TheDiscDB недоступні: цей серіал не має ідентифікатора TMDB або IMDb у Scryer.",
   "optical.suggestions.unavailable":
     "Не вдалося зв’язатися з TheDiscDB. Запит повториться наступного разу, коли цей імпорт буде відкрито.",
-  "optical.suggestions.numberingUnconfirmed":
-    "TheDiscDB нумерує епізоди так само, як TMDB. Scryer нумерує цей серіал не за TMDB, тому нічого не пропонується.",
   "optical.suggestions.available":
     "TheDiscDB пропонує епізоди для заголовків цього диска. Нічого не пов’язується, доки ви не приймете пропозицію.",
   "optical.suggestions.noMatch":

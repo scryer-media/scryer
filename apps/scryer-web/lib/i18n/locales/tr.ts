@@ -16970,8 +16970,6 @@ const tr: LocaleDictionary = {
     "TheDiscDB önerileri kullanılamıyor: bu dizinin Scryer'da TMDB veya IMDb kimliği yok.",
   "optical.suggestions.unavailable":
     "TheDiscDB'ye ulaşılamadı. Bu içe aktarma bir sonraki açılışta yeniden sorulacak.",
-  "optical.suggestions.numberingUnconfirmed":
-    "TheDiscDB bölümleri TMDB gibi numaralandırır. Scryer bu diziyi TMDB'ye göre numaralandırmadığı için hiçbir şey önermez.",
   "optical.suggestions.available":
     "TheDiscDB bu diskin başlıkları için bölüm öneriyor. Bir öneriyi kabul edene kadar hiçbir şey bağlanmaz.",
   "optical.suggestions.noMatch":

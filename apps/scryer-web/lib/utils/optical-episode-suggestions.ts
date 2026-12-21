@@ -1,7 +1,7 @@
 /**
- * TheDiscDB's episode suggestions for a series disc, matched to the
- * series' episodes in Scryer. A suggestion is shown, never applied: the
- * operator links each one, alone or all at once.
+ * TheDiscDB's episode suggestions for a series disc, as the server placed
+ * them on the series' episodes in Scryer. A suggestion is shown, never
+ * applied: the operator links each one, alone or all at once.
  */
 
 import type { OpticalEpisodeAssignments } from "./optical-mapping.ts";
@@ -14,56 +14,29 @@ export type OpticalEpisodeSuggestionStatus =
   | "NO_COMPARABLE_ID"
   | "OTHER_TITLE"
   | "UNAVAILABLE"
-  | "NUMBERING_UNCONFIRMED"
   | "AVAILABLE";
 
-/** One suggestion as the server sends it. */
+/** One suggestion as the server sends it: a series episode for a title. */
 export type OpticalEpisodeSuggestion = {
   titleId: string;
-  seasonNumber: number;
-  episodeNumber: number;
+  episodeId: string;
 };
-
-/** An episode of the series, with its numbers as Scryer holds them. */
-export type NumberedEpisode = {
-  id: string;
-  seasonNumber: string | null;
-  episodeNumber: string | null;
-};
-
-/** A number held as text, `"03"`, as a number; null when it is not one. */
-function wholeNumber(text: string | null): number | null {
-  const trimmed = text?.trim() ?? "";
-  return /^\d{1,6}$/.test(trimmed) ? Number(trimmed) : null;
-}
 
 /**
  * The episode each disc title is suggested to hold, by title id. A
- * suggestion counts only where exactly one of `episodes` has its season
- * and episode number: a pair matching none or several suggests nothing,
- * and so does an episode two titles would get.
+ * suggestion counts only for an episode among `episodeIds`, the series'
+ * episodes the mapping offers; a title's second suggestion, and an episode
+ * two titles would get, suggest nothing.
  */
 export function suggestedEpisodes(
   suggestions: readonly OpticalEpisodeSuggestion[],
-  episodes: readonly NumberedEpisode[],
+  episodeIds: ReadonlySet<string>,
 ): Map<string, string> {
-  const byNumbers = new Map<string, string[]>();
-  for (const episode of episodes) {
-    const season = wholeNumber(episode.seasonNumber);
-    const number = wholeNumber(episode.episodeNumber);
-    if (season === null || number === null) continue;
-    const key = `${season}:${number}`;
-    byNumbers.set(key, [...(byNumbers.get(key) ?? []), episode.id]);
-  }
   const found = new Map<string, string>();
   const claims = new Map<string, number>();
-  for (const suggestion of suggestions) {
-    const matches = byNumbers.get(
-      `${suggestion.seasonNumber}:${suggestion.episodeNumber}`,
-    );
-    if (matches?.length !== 1 || found.has(suggestion.titleId)) continue;
-    const [episodeId] = matches;
-    found.set(suggestion.titleId, episodeId);
+  for (const { titleId, episodeId } of suggestions) {
+    if (!episodeIds.has(episodeId) || found.has(titleId)) continue;
+    found.set(titleId, episodeId);
     claims.set(episodeId, (claims.get(episodeId) ?? 0) + 1);
   }
   for (const [titleId, episodeId] of found) {

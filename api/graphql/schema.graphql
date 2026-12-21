@@ -27444,8 +27444,8 @@ enum OpticalDriveState {
 }
 
 """
-One episode TheDiscDB suggests for a disc title. A suggestion only:
-nothing is linked until the operator links it.
+The series episode TheDiscDB's record places on a disc title. A
+suggestion only: nothing is linked until the operator links it.
 """
 type OpticalEpisodeSuggestion {
 	"""
@@ -27453,13 +27453,9 @@ type OpticalEpisodeSuggestion {
 	"""
 	titleId: String!
 	"""
-	The season number TheDiscDB gives.
+	The series episode suggested for it.
 	"""
-	seasonNumber: Int!
-	"""
-	The episode number within that season TheDiscDB gives.
-	"""
-	episodeNumber: Int!
+	episodeId: ID!
 }
 
 """
@@ -27514,11 +27510,6 @@ enum OpticalEpisodeSuggestionStatus {
 	TheDiscDB could not be reached; asking again may succeed.
 	"""
 	UNAVAILABLE
-	"""
-	Scryer does not number this series by TMDB, as TheDiscDB does, so
-	nothing was sent and nothing is suggested.
-	"""
-	NUMBERING_UNCONFIRMED
 	"""
 	The record is for this series; its suggestions are listed.
 	"""

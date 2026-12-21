@@ -17426,8 +17426,6 @@ const pt_BR: LocaleDictionary = {
     "As sugestões do TheDiscDB não estão disponíveis: esta série não tem ID do TMDB nem do IMDb no Scryer.",
   "optical.suggestions.unavailable":
     "Não foi possível acessar o TheDiscDB. Ele será consultado de novo na próxima vez que esta importação for aberta.",
-  "optical.suggestions.numberingUnconfirmed":
-    "O TheDiscDB numera os episódios como o TMDB. O Scryer não numera esta série pelo TMDB, então nada é sugerido.",
   "optical.suggestions.available":
     "O TheDiscDB sugere episódios para os títulos deste disco. Nada é vinculado até você aceitar uma sugestão.",
   "optical.suggestions.noMatch":

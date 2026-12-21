@@ -394,9 +394,6 @@ pub enum OpticalEpisodeSuggestionStatusValue {
     OtherTitle,
     /// TheDiscDB could not be reached; asking again may succeed.
     Unavailable,
-    /// Scryer does not number this series by TMDB, as TheDiscDB does, so
-    /// nothing was sent and nothing is suggested.
-    NumberingUnconfirmed,
     /// The record is for this series; its suggestions are listed.
     Available,
 }
@@ -410,23 +407,20 @@ impl From<OpticalEpisodeSuggestionStatus> for OpticalEpisodeSuggestionStatusValu
             OpticalEpisodeSuggestionStatus::NoComparableId => Self::NoComparableId,
             OpticalEpisodeSuggestionStatus::OtherTitle => Self::OtherTitle,
             OpticalEpisodeSuggestionStatus::Unavailable => Self::Unavailable,
-            OpticalEpisodeSuggestionStatus::NumberingUnconfirmed => Self::NumberingUnconfirmed,
             OpticalEpisodeSuggestionStatus::Available => Self::Available,
         }
     }
 }
 
-/// One episode TheDiscDB suggests for a disc title. A suggestion only:
-/// nothing is linked until the operator links it.
+/// The series episode TheDiscDB's record places on a disc title. A
+/// suggestion only: nothing is linked until the operator links it.
 #[derive(SimpleObject)]
 #[graphql(name = "OpticalEpisodeSuggestion")]
 pub struct OpticalEpisodeSuggestionPayload {
     /// The disc title, as `opticalDiscTitles` names it.
     title_id: String,
-    /// The season number TheDiscDB gives.
-    season_number: i32,
-    /// The episode number within that season TheDiscDB gives.
-    episode_number: i32,
+    /// The series episode suggested for it.
+    episode_id: ID,
 }
 
 /// A page of an import's episode suggestions, in disc title order.
@@ -445,7 +439,6 @@ pub struct OpticalEpisodeSuggestionConnectionPayload {
 
 impl From<OpticalEpisodeSuggestionPage> for OpticalEpisodeSuggestionConnectionPayload {
     fn from(page: OpticalEpisodeSuggestionPage) -> Self {
-        let number = |value: u32| i32::try_from(value).unwrap_or(i32::MAX);
         Self {
             status: page.status.into(),
             suggestions: page
@@ -453,8 +446,7 @@ impl From<OpticalEpisodeSuggestionPage> for OpticalEpisodeSuggestionConnectionPa
                 .into_iter()
                 .map(|each| OpticalEpisodeSuggestionPayload {
                     title_id: each.title_id,
-                    season_number: number(each.season_number),
-                    episode_number: number(each.episode_number),
+                    episode_id: ID(each.episode_id),
                 })
                 .collect(),
             end_cursor: page.end_cursor,

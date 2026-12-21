@@ -72,20 +72,9 @@ async fn harness(answer: Answer, on: bool) -> (Harness, Arc<Stub>) {
     (harness, stub)
 }
 
-/// Make the import one for a TMDB-primary series: Scryer knows it by its
-/// TMDB id alone and numbers it as TMDB does.
+/// Make the import one for a series as SMG serves one: known by its TVDB id
+/// and holding its TMDB id as well.
 async fn for_series(harness: &Harness, facet: MediaFacet) {
-    for_series_with(
-        harness,
-        facet,
-        vec![ExternalId::new("tmdb".to_owned(), "515151".to_owned())],
-    )
-    .await;
-}
-
-/// Make the import one for a TVDB-backed series that also holds its TMDB id,
-/// as SMG serves one: numbered by TVDB.
-async fn for_tvdb_series(harness: &Harness, facet: MediaFacet) {
     for_series_with(
         harness,
         facet,
@@ -119,49 +108,45 @@ async fn for_series_with(harness: &Harness, facet: MediaFacet, ids: Vec<External
         .title_id = Some(SERIES_ID.into());
 }
 
-/// Which provider ids a seeded episode carries.
-#[derive(Clone, Copy)]
-enum EpisodeIds {
-    /// A TMDB-primary series' episode.
-    Tmdb,
-    /// A TVDB-backed series' episode that SMG gave a TMDB id as well.
-    TvdbAndTmdb,
+/// A series episode with its official numbers and title, holding a TVDB and
+/// a TMDB id as SMG serves them.
+fn catalog_episode(season: u32, number: u32, name: Option<&str>) -> scryer_domain::Episode {
+    scryer_domain::Episode {
+        layout: None,
+        id: format!("episode-{season}-{number}"),
+        title_id: SERIES_ID.into(),
+        collection_id: None,
+        episode_type: scryer_domain::EpisodeType::Standard,
+        episode_number: Some(number.to_string()),
+        season_number: Some(season.to_string()),
+        episode_label: None,
+        title: name.map(str::to_owned),
+        air_date: None,
+        duration_seconds: None,
+        has_multi_audio: false,
+        has_subtitle: false,
+        is_filler: false,
+        is_recap: false,
+        absolute_number: None,
+        contiguous_absolute_number: None,
+        overview: None,
+        tvdb_id: Some(format!("70{season}{number}")),
+        tmdb_id: Some(format!("90{season}{number}")),
+        image_url: None,
+        monitored: true,
+        created_at: chrono::Utc::now(),
+    }
 }
 
-/// Give the series an episode for each `(season, episode)`.
-async fn seed_episodes(harness: &Harness, numbers: &[(u32, u32)], ids: EpisodeIds) {
-    for (season, episode) in numbers {
+/// Give the series `episodes`.
+async fn seed_episodes(harness: &Harness, episodes: Vec<scryer_domain::Episode>) {
+    for episode in episodes {
         harness
             .app
             .services
             .catalog
             .shows
-            .create_episode(scryer_domain::Episode {
-                layout: None,
-                id: format!("episode-{season}-{episode}"),
-                title_id: SERIES_ID.into(),
-                collection_id: None,
-                episode_type: scryer_domain::EpisodeType::Standard,
-                episode_number: Some(episode.to_string()),
-                season_number: Some(season.to_string()),
-                episode_label: None,
-                title: None,
-                air_date: None,
-                duration_seconds: None,
-                has_multi_audio: false,
-                has_subtitle: false,
-                is_filler: false,
-                is_recap: false,
-                absolute_number: None,
-                contiguous_absolute_number: None,
-                overview: None,
-                tvdb_id: matches!(ids, EpisodeIds::TvdbAndTmdb)
-                    .then(|| format!("70{season}{episode}")),
-                tmdb_id: Some(format!("90{season}{episode}")),
-                image_url: None,
-                monitored: true,
-                created_at: chrono::Utc::now(),
-            })
+            .create_episode(episode)
             .await
             .unwrap();
     }
@@ -330,24 +315,38 @@ mod reading {
         assert_eq!(stub.asks(), 3);
     }
 
-    fn series_record(tmdb_id: &str) -> DiscDbRecord {
-        let episode = |source: &str, map: &str, number: u32| crate::ports::DiscDbTitle {
-            item_kind: Some(crate::ports::DiscDbItemKind::Episode),
-            season: Some(1),
-            episode: Some(number),
-            source_file: Some(source.into()),
-            segment_map: Some(map.into()),
-            ..Default::default()
-        };
+    /// A series record: playlist 00001 is season 1 episode 1, 00002 is
+    /// episode 2, named as given.
+    fn series_record(tmdb_id: &str, names: [Option<&str>; 2]) -> DiscDbRecord {
+        let episode =
+            |source: &str, map: &str, number: u32, name: Option<&str>| crate::ports::DiscDbTitle {
+                item_kind: Some(crate::ports::DiscDbItemKind::Episode),
+                season: Some(1),
+                episode: Some(number),
+                name: name.map(str::to_owned),
+                source_file: Some(source.into()),
+                segment_map: Some(map.into()),
+                ..Default::default()
+            };
         DiscDbRecord {
             tmdb_id: Some(tmdb_id.into()),
             imdb_id: None,
             media_kind: crate::ports::DiscDbMediaKind::Series,
             titles: vec![
-                episode("00001.mpls", "1", 1),
-                episode("00002.mpls", "1,1", 2),
+                episode("00001.mpls", "1", 1, names[0]),
+                episode("00002.mpls", "1,1", 2, names[1]),
             ],
         }
+    }
+
+    const NAMED: [Option<&str>; 2] = [Some("First Light"), Some("Second Light")];
+
+    /// The series' first two episodes, titled as the record names them.
+    fn named_episodes() -> Vec<scryer_domain::Episode> {
+        vec![
+            catalog_episode(1, 1, Some("First Light")),
+            catalog_episode(1, 2, Some("Second Light")),
+        ]
     }
 
     /// The import's navigation stored from the shared synthetic disc: one
@@ -362,11 +361,18 @@ mod reading {
         .unwrap();
     }
 
+    fn placed(title_id: &str, episode_id: &str) -> OpticalEpisodeSuggestion {
+        OpticalEpisodeSuggestion {
+            title_id: title_id.into(),
+            episode_id: episode_id.into(),
+        }
+    }
+
     #[tokio::test]
     async fn suggestions_come_in_disc_title_order_a_page_at_a_time_from_one_ask() {
-        let (harness, stub) = harness(Answer::Record(series_record("515151")), true).await;
+        let (harness, stub) = harness(Answer::Record(series_record("515151", NAMED)), true).await;
         for_series(&harness, MediaFacet::Series).await;
-        seed_episodes(&harness, &[(1, 1), (1, 2)], EpisodeIds::Tmdb).await;
+        seed_episodes(&harness, named_episodes()).await;
         store_disc(&harness);
         let page = |after: Option<&'static str>| {
             let app = &harness.app;
@@ -378,25 +384,11 @@ mod reading {
         };
         let first = page(None).await.unwrap();
         assert_eq!(first.status, Status::Available);
-        assert_eq!(
-            first.suggestions,
-            [OpticalEpisodeSuggestion {
-                title_id: "00001".into(),
-                season_number: 1,
-                episode_number: 1,
-            }]
-        );
+        assert_eq!(first.suggestions, [placed("00001", "episode-1-1")]);
         assert!(first.has_next_page);
         assert_eq!(first.end_cursor.as_deref(), Some("00001"));
         let second = page(Some("00001")).await.unwrap();
-        assert_eq!(
-            second.suggestions,
-            [OpticalEpisodeSuggestion {
-                title_id: "00002".into(),
-                season_number: 1,
-                episode_number: 2,
-            }]
-        );
+        assert_eq!(second.suggestions, [placed("00002", "episode-1-2")]);
         assert!(!second.has_next_page);
         let error = page(Some("00009")).await.unwrap_err();
         assert_eq!(error.reason(), Some(refusal::CURSOR_INVALID));
@@ -408,7 +400,7 @@ mod reading {
 
     #[tokio::test]
     async fn a_series_without_a_tmdb_or_imdb_id_asks_nothing() {
-        let (harness, stub) = harness(Answer::Record(series_record("515151")), true).await;
+        let (harness, stub) = harness(Answer::Record(series_record("515151", NAMED)), true).await;
         // Only TVDB and a film's TMDB id, numbered apart from series ids.
         for_series_with(
             &harness,
@@ -429,7 +421,7 @@ mod reading {
 
     #[tokio::test]
     async fn a_record_known_by_the_series_imdb_id_is_matched() {
-        let mut record = series_record("999999");
+        let mut record = series_record("999999", NAMED);
         record.tmdb_id = None;
         record.imdb_id = Some("tt5151510".into());
         let (harness, stub) = harness(Answer::Record(record), true).await;
@@ -437,78 +429,69 @@ mod reading {
             &harness,
             MediaFacet::Series,
             vec![
-                ExternalId::new("tmdb".to_owned(), "515151".to_owned()),
+                ExternalId::new("tvdb".to_owned(), "7070".to_owned()),
                 ExternalId::new("imdb".to_owned(), "tt5151510".to_owned()),
             ],
         )
         .await;
-        seed_episodes(&harness, &[(1, 1), (1, 2)], EpisodeIds::Tmdb).await;
-        store_disc(&harness);
-        assert_eq!(
-            ask(&harness, &harness.admin).await.unwrap().status,
-            Status::Available
-        );
-        assert_eq!(stub.asks(), 1);
-    }
-
-    #[tokio::test]
-    async fn an_anime_numbered_by_tvdb_whose_episodes_hold_tmdb_ids_is_suggested_nothing() {
-        let (harness, stub) = harness(Answer::Record(series_record("515151")), true).await;
-        for_tvdb_series(&harness, MediaFacet::Anime).await;
-        // Every row holds both ids under TVDB's numbers, as SMG serves them.
-        seed_episodes(&harness, &[(1, 1), (1, 2)], EpisodeIds::TvdbAndTmdb).await;
-        store_disc(&harness);
-        assert_eq!(
-            ask(&harness, &harness.admin).await.unwrap(),
-            OpticalEpisodeSuggestionPage::empty(Status::NumberingUnconfirmed)
-        );
-        assert_eq!(stub.asks(), 0);
-    }
-
-    #[tokio::test]
-    async fn a_series_numbered_by_tvdb_is_suggested_nothing() {
-        let (harness, stub) = harness(Answer::Record(series_record("515151")), true).await;
-        for_tvdb_series(&harness, MediaFacet::Series).await;
-        seed_episodes(&harness, &[(1, 1), (1, 2)], EpisodeIds::TvdbAndTmdb).await;
-        store_disc(&harness);
-        assert_eq!(
-            ask(&harness, &harness.admin).await.unwrap(),
-            OpticalEpisodeSuggestionPage::empty(Status::NumberingUnconfirmed)
-        );
-        assert_eq!(stub.asks(), 0);
-    }
-
-    #[tokio::test]
-    async fn a_series_known_only_by_its_imdb_id_is_suggested_nothing() {
-        let (harness, stub) = harness(Answer::Record(series_record("515151")), true).await;
-        for_series_with(
-            &harness,
-            MediaFacet::Series,
-            vec![ExternalId::new("imdb".to_owned(), "tt5151510".to_owned())],
-        )
-        .await;
-        store_disc(&harness);
-        assert_eq!(
-            ask(&harness, &harness.admin).await.unwrap(),
-            OpticalEpisodeSuggestionPage::empty(Status::NumberingUnconfirmed)
-        );
-        assert_eq!(stub.asks(), 0);
-    }
-
-    #[tokio::test]
-    async fn an_anime_numbered_by_tmdb_is_suggested_its_episodes() {
-        let (harness, _) = harness(Answer::Record(series_record("515151")), true).await;
-        for_series(&harness, MediaFacet::Anime).await;
-        seed_episodes(&harness, &[(1, 1), (1, 2)], EpisodeIds::Tmdb).await;
+        seed_episodes(&harness, named_episodes()).await;
         store_disc(&harness);
         let page = ask(&harness, &harness.admin).await.unwrap();
         assert_eq!(page.status, Status::Available);
         assert_eq!(page.suggestions.len(), 2);
+        assert_eq!(stub.asks(), 1);
+    }
+
+    #[tokio::test]
+    async fn a_tvdb_backed_series_holding_both_ids_is_suggested_its_episodes() {
+        for facet in [MediaFacet::Series, MediaFacet::Anime] {
+            let (harness, stub) =
+                harness(Answer::Record(series_record("515151", NAMED)), true).await;
+            for_series(&harness, facet).await;
+            seed_episodes(&harness, named_episodes()).await;
+            store_disc(&harness);
+            let page = ask(&harness, &harness.admin).await.unwrap();
+            assert_eq!(page.status, Status::Available);
+            assert_eq!(
+                page.suggestions,
+                [
+                    placed("00001", "episode-1-1"),
+                    placed("00002", "episode-1-2")
+                ]
+            );
+            assert_eq!(stub.asks(), 1);
+        }
+    }
+
+    #[tokio::test]
+    async fn a_dvd_order_disc_is_placed_through_the_order_stored_for_the_series() {
+        // The record numbers the disc in DVD order, which swaps the first two.
+        let names = [Some("Second Light"), Some("First Light")];
+        let (harness, _) = harness(Answer::Record(series_record("515151", names)), true).await;
+        for_series(&harness, MediaFacet::Series).await;
+        seed_episodes(&harness, named_episodes()).await;
+        harness
+            .app
+            .services
+            .catalog
+            .shows
+            .replace_anime_numbering_bridge(SERIES_ID, Some(&super::dvd_bridge()))
+            .await
+            .unwrap();
+        store_disc(&harness);
+        let page = ask(&harness, &harness.admin).await.unwrap();
+        assert_eq!(
+            page.suggestions,
+            [
+                placed("00001", "episode-1-2"),
+                placed("00002", "episode-1-1")
+            ]
+        );
     }
 
     #[tokio::test]
     async fn another_titles_record_suggests_nothing() {
-        let (harness, stub) = harness(Answer::Record(series_record("999999")), true).await;
+        let (harness, stub) = harness(Answer::Record(series_record("999999", NAMED)), true).await;
         for_series(&harness, MediaFacet::Series).await;
         store_disc(&harness);
         assert_eq!(
@@ -519,80 +502,319 @@ mod reading {
     }
 }
 
-fn suggestion(title_id: &str, season: u32, episode: u32) -> OpticalEpisodeSuggestion {
-    OpticalEpisodeSuggestion {
+// ── placement on the series' episodes ────────────────────────────────────
+
+fn series_title(facet: MediaFacet) -> scryer_domain::Title {
+    crate::lib_tests::make_due_hydration_title(SERIES_ID, facet, 7070)
+}
+
+/// One record episode for disc title `title_id`.
+fn record_episode(
+    title_id: &str,
+    season: u32,
+    episode: u32,
+    name: Option<&str>,
+) -> crate::import::thediscdb::EpisodeSuggestion {
+    crate::import::thediscdb::EpisodeSuggestion {
         title_id: title_id.into(),
-        season_number: season,
-        episode_number: episode,
+        season,
+        episode,
+        name: name.map(str::to_owned),
     }
 }
 
-fn numbers(season: &str, episode: &str) -> crate::ports::EpisodeNumbers {
-    crate::ports::EpisodeNumbers {
-        season_number: Some(season.into()),
-        episode_number: Some(episode.into()),
+/// An order entry for TVDB episode `tvdb_id` at `(season, episode)`.
+fn order_entry(tvdb_id: i64, season: i32, episode: i32) -> scryer_domain::EpisodeOrderEntry {
+    scryer_domain::EpisodeOrderEntry {
+        tvdb_id,
+        season_number: Some(season),
+        episode_number: Some(episode),
+        absolute_number: None,
+        contiguous_absolute_number: None,
+        name: String::new(),
     }
 }
 
-#[test]
-fn a_series_is_suggested_the_one_episode_each_pair_names() {
-    let found = vec![suggestion("00001", 1, 1), suggestion("00002", 1, 2)];
-    // Numbers held as text, zero-padded or not.
-    let episodes = [numbers("01", "01"), numbers("1", "2"), numbers("1", "3")];
-    assert_eq!(
-        suggestions_in_series_numbering(found.clone(), &episodes),
-        found
-    );
-}
-
-#[test]
-fn a_pair_naming_two_episodes_or_none_is_suggested_nothing() {
-    let found = vec![
-        suggestion("00001", 1, 1),
-        suggestion("00002", 1, 2),
-        suggestion("00003", 2, 9),
+/// The DVD order of a four-episode season that swaps episodes 1 and 2 and
+/// episodes 3 and 4, built as hydration builds it from SMG's episode orders.
+fn dvd_bridge() -> scryer_domain::AnimeNumberingBridge {
+    let official: Vec<_> = (1..=4)
+        .map(|n| order_entry(100 + i64::from(n), 1, n))
+        .collect();
+    let dvd = [
+        order_entry(102, 1, 1),
+        order_entry(101, 1, 2),
+        order_entry(104, 1, 3),
+        order_entry(103, 1, 4),
     ];
-    let episodes = [numbers("1", "1"), numbers("1", "2"), numbers("01", "02")];
+    scryer_domain::numbering_bridge_from_episode_orders(
+        &official,
+        &dvd,
+        scryer_domain::NumberingBridgeSource::TvdbDvd,
+    )
+    .expect("the orders differ")
+}
+
+/// Four official episodes the DVD order reorders.
+fn dvd_season() -> Vec<scryer_domain::Episode> {
+    vec![
+        catalog_episode(1, 1, Some("First Light")),
+        catalog_episode(1, 2, Some("Second Light")),
+        catalog_episode(1, 3, Some("Third Light")),
+        catalog_episode(1, 4, Some("Fourth Light")),
+    ]
+}
+
+/// A community order whose second season is official season 1 episodes
+/// 13 to 24.
+fn community_bridge() -> scryer_domain::AnimeNumberingBridge {
+    let season = |index: i32, start: i32| scryer_domain::AnimeCommunitySeason {
+        season_number: None,
+        display_title: None,
+        index,
+        anidb_id: None,
+        anilist_id: None,
+        mal_id: None,
+        titles: Vec::new(),
+        ranges: vec![scryer_domain::AnimeCommunitySeasonRange {
+            community_episode_start: 1,
+            community_episode_end: Some(12),
+            tvdb_season: 1,
+            tvdb_episode_start: start,
+            tvdb_episode_end: Some(start + 11),
+        }],
+        absolute_start: None,
+        contiguous_absolute_start: None,
+        episode_count: Some(12),
+    };
+    scryer_domain::AnimeNumberingBridge {
+        generated_on: "2026-08-30".into(),
+        corroborating_order: None,
+        source: scryer_domain::NumberingBridgeSource::AnimeCommunity,
+        seasons: vec![season(1, 1), season(2, 13)],
+    }
+}
+
+fn ids(placed: &[OpticalEpisodeSuggestion]) -> Vec<(&str, &str)> {
+    placed
+        .iter()
+        .map(|each| (each.title_id.as_str(), each.episode_id.as_str()))
+        .collect()
+}
+
+#[test]
+fn a_literal_reading_the_record_names_is_placed() {
+    let title = series_title(MediaFacet::Series);
+    let mut episodes = dvd_season();
+    // Numbers held as text, zero-padded or not.
+    episodes[1].season_number = Some("01".into());
+    episodes[1].episode_number = Some("02".into());
+    let found = [
+        record_episode("00001", 1, 1, Some("First Light")),
+        // The catalog title carried whole inside a longer record name.
+        record_episode("00002", 1, 2, Some("Second Light (Extended Cut)")),
+    ];
     assert_eq!(
-        suggestions_in_series_numbering(found, &episodes),
-        vec![suggestion("00001", 1, 1)]
+        ids(&place_on_episodes(&found, &title, &episodes, None)),
+        [("00001", "episode-1-1"), ("00002", "episode-1-2")]
     );
 }
 
 #[test]
-fn only_a_series_without_a_tvdb_id_is_numbered_by_tmdb() {
-    let title = |ids: Vec<ExternalId>| {
-        let mut title = crate::lib_tests::make_due_hydration_title(SERIES_ID, MediaFacet::Anime, 1);
-        title.external_ids = ids;
-        title
+fn a_pair_landing_on_two_episodes_or_none_is_placed_nowhere() {
+    let title = series_title(MediaFacet::Series);
+    let mut episodes = dvd_season();
+    episodes.push(scryer_domain::Episode {
+        id: "episode-1-2-twin".into(),
+        ..catalog_episode(1, 2, Some("Second Light"))
+    });
+    let found = [
+        record_episode("00001", 1, 1, Some("First Light")),
+        record_episode("00002", 1, 2, Some("Second Light")),
+        record_episode("00003", 1, 9, Some("Ninth Light")),
+    ];
+    assert_eq!(
+        ids(&place_on_episodes(&found, &title, &episodes, None)),
+        [("00001", "episode-1-1")]
+    );
+}
+
+#[test]
+fn a_dvd_order_disc_lands_through_the_bridge_where_the_names_corroborate_it() {
+    let title = series_title(MediaFacet::Series);
+    let found = [
+        record_episode("00001", 1, 1, Some("Second Light")),
+        record_episode("00002", 1, 2, Some("First Light")),
+        record_episode("00003", 1, 3, Some("Fourth Light")),
+    ];
+    assert_eq!(
+        ids(&place_on_episodes(
+            &found,
+            &title,
+            &dvd_season(),
+            Some(&dvd_bridge())
+        )),
+        [
+            ("00001", "episode-1-2"),
+            ("00002", "episode-1-1"),
+            ("00003", "episode-1-4")
+        ]
+    );
+    // An official-order disc of the same series stays on the literal reading.
+    let official = [record_episode("00001", 1, 1, Some("First Light"))];
+    assert_eq!(
+        ids(&place_on_episodes(
+            &official,
+            &title,
+            &dvd_season(),
+            Some(&dvd_bridge())
+        )),
+        [("00001", "episode-1-1")]
+    );
+}
+
+#[test]
+fn a_bridge_the_titles_numbering_setting_refuses_is_not_read() {
+    let mut title = series_title(MediaFacet::Series);
+    title.tags = vec![format!(
+        "{}{}",
+        scryer_domain::RELEASE_NUMBERING_TAG_PREFIX,
+        scryer_domain::ReleaseNumbering::Official.as_str()
+    )];
+    let found = [record_episode("00001", 1, 1, Some("Second Light"))];
+    // Read only literally, S1E1 is "First Light", which the name disagrees with.
+    assert!(place_on_episodes(&found, &title, &dvd_season(), Some(&dvd_bridge())).is_empty());
+}
+
+#[test]
+fn an_anime_disc_lands_through_its_community_order() {
+    let title = series_title(MediaFacet::Anime);
+    let episodes: Vec<_> = (1..=24)
+        .map(|n| catalog_episode(1, n, Some(&format!("Bell of Hour {n}"))))
+        .collect();
+    let found = [
+        record_episode("00001", 2, 1, Some("Bell of Hour 13")),
+        record_episode("00002", 2, 2, Some("Bell of Hour 14")),
+    ];
+    assert_eq!(
+        ids(&place_on_episodes(
+            &found,
+            &title,
+            &episodes,
+            Some(&community_bridge())
+        )),
+        [("00001", "episode-1-13"), ("00002", "episode-1-14")]
+    );
+}
+
+#[test]
+fn two_readings_on_different_episodes_with_nothing_to_tell_them_apart_place_nothing() {
+    let title = series_title(MediaFacet::Series);
+    // The name carries both readings' titles, so it settles neither.
+    let found = [record_episode(
+        "00001",
+        1,
+        1,
+        Some("First Light Second Light"),
+    )];
+    assert!(place_on_episodes(&found, &title, &dvd_season(), Some(&dvd_bridge())).is_empty());
+    // The same doubt in a release keeps the literal reading.
+    let parsed = crate::ParsedEpisodeMetadata {
+        season: Some(1),
+        episode_numbers: vec![1],
+        raw: Some("First Light Second Light".into()),
+        ..Default::default()
     };
-    let tmdb = || ExternalId::new("tmdb".to_owned(), "515151".to_owned());
-    assert!(numbered_by_tmdb(&title(vec![tmdb()])));
-    assert!(numbered_by_tmdb(&title(vec![
-        ExternalId::with_kind("tmdb", "series", "515151".to_owned()),
-        ExternalId::new("imdb".to_owned(), "tt5151510".to_owned()),
-    ])));
-    // TVDB-backed, whatever TMDB ids it holds.
-    assert!(!numbered_by_tmdb(&title(vec![
-        ExternalId::new("tvdb".to_owned(), "7070".to_owned()),
-        tmdb(),
-    ])));
-    // A TVDB id of any kind, even one an anime mapping stamped on a film,
-    // leaves the numbering unproven.
-    assert!(!numbered_by_tmdb(&title(vec![
-        ExternalId::with_kind("tvdb", "movie", "7071".to_owned()),
-        tmdb(),
-    ])));
-    // No series TMDB id: the source is not known.
-    assert!(!numbered_by_tmdb(&title(vec![ExternalId::with_kind(
-        "tmdb",
-        "movie",
-        "515151".to_owned()
-    )])));
-    assert!(!numbered_by_tmdb(&title(vec![ExternalId::new(
-        "imdb".to_owned(),
-        "tt5151510".to_owned()
-    )])));
+    let resolve = |uncorroborated_is_ambiguous| {
+        crate::anime_numbering::resolve_numbering(&crate::anime_numbering::NumberingInput {
+            bridge: &dvd_bridge(),
+            title: &title,
+            episodes: &dvd_season(),
+            parsed: &parsed,
+            parsed_title_variants: &[],
+            reference_date: None,
+            forced_alternate_numbering: false,
+            uncorroborated_is_ambiguous,
+        })
+    };
+    assert!(matches!(
+        resolve(false),
+        crate::anime_numbering::NumberingResolution::Unchanged
+    ));
+    assert!(matches!(
+        resolve(true),
+        crate::anime_numbering::NumberingResolution::Ambiguous(readings) if readings.len() == 2
+    ));
+}
+
+#[test]
+fn a_name_that_disagrees_says_only_a_number_or_is_missing_places_nothing() {
+    let title = series_title(MediaFacet::Series);
+    let mut episodes = dvd_season();
+    episodes.push(catalog_episode(2, 1, Some("Episode 1")));
+    episodes.push(catalog_episode(2, 2, None));
+    for name in [Some("Lantern Harbor"), Some("Episode 1"), Some("1"), None] {
+        let found = [record_episode("00001", 1, 1, name)];
+        assert!(
+            place_on_episodes(&found, &title, &episodes, None).is_empty(),
+            "{name:?}"
+        );
+    }
+    // A catalog title that only numbers the episode, or none, says nothing.
+    for (number, name) in [(1, "Episode 1"), (2, "Second Gate")] {
+        let found = [record_episode("00001", 2, number, Some(name))];
+        assert!(
+            place_on_episodes(&found, &title, &episodes, None).is_empty(),
+            "{name}"
+        );
+    }
+}
+
+#[test]
+fn an_episode_two_titles_land_on_goes_to_neither() {
+    let title = series_title(MediaFacet::Series);
+    // The DVD reading of 1 and the literal reading of 2 are both
+    // "Second Light"; 3 is placed literally.
+    let found = [
+        record_episode("00001", 1, 1, Some("Second Light")),
+        record_episode("00002", 1, 2, Some("Second Light")),
+        record_episode("00003", 1, 3, Some("Third Light")),
+    ];
+    assert_eq!(
+        ids(&place_on_episodes(
+            &found,
+            &title,
+            &dvd_season(),
+            Some(&dvd_bridge())
+        )),
+        [("00003", "episode-1-3")]
+    );
+}
+
+#[test]
+fn a_one_season_record_whose_titles_land_in_two_seasons_places_nothing() {
+    let title = series_title(MediaFacet::Anime);
+    let mut episodes: Vec<_> = (1..=24)
+        .map(|n| catalog_episode(1, n, Some(&format!("Bell of Hour {n}"))))
+        .collect();
+    episodes.push(catalog_episode(2, 2, Some("Spring Gate")));
+    // Season 2 of the record: one name follows the community order into
+    // official season 1, the other the literal reading into season 2.
+    let found = [
+        record_episode("00001", 2, 1, Some("Bell of Hour 13")),
+        record_episode("00002", 2, 2, Some("Spring Gate")),
+    ];
+    assert!(place_on_episodes(&found, &title, &episodes, Some(&community_bridge())).is_empty());
+    // Either alone is placed.
+    assert_eq!(
+        ids(&place_on_episodes(
+            &found[1..],
+            &title,
+            &episodes,
+            Some(&community_bridge())
+        )),
+        [("00002", "episode-2-2")]
+    );
 }
 
 #[test]

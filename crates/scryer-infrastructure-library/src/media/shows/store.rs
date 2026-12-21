@@ -2,10 +2,10 @@ use async_trait::async_trait;
 use chrono::Utc;
 use scryer_application::{
     AppError, AppResult, CalendarEntryKind, CalendarFilter, CatalogOwnedProbe,
-    CatalogOwnedSeriesMovieRecord, CollectionUpdate, EpisodeImageUrlUpdate, EpisodeNumbers,
-    EpisodeUpdate, EpisodeWrite, FilmFileLink, FilmFileLinkState, PrimaryCollectionSummary,
-    ScopedExternalId, SeriesMovieExternalIdLookupMatch, SeriesMovieTmdbMatch, ShowRepository,
-    TitleCatalogFilter, TitleExternalIdLookup,
+    CatalogOwnedSeriesMovieRecord, CollectionUpdate, EpisodeImageUrlUpdate, EpisodeUpdate,
+    EpisodeWrite, FilmFileLink, FilmFileLinkState, PrimaryCollectionSummary, ScopedExternalId,
+    SeriesMovieExternalIdLookupMatch, SeriesMovieTmdbMatch, ShowRepository, TitleCatalogFilter,
+    TitleExternalIdLookup,
 };
 use scryer_domain::{
     AbsoluteScale, AnimeCommunitySeason, AnimeNumberingBridge, CalendarEpisode, Collection,
@@ -528,10 +528,6 @@ impl ShowRepository for ShowStore {
 
     async fn list_episodes_for_title(&self, title_id: &str) -> AppResult<Vec<Episode>> {
         list_episodes_for_title_query(self.read_target(), title_id).await
-    }
-
-    async fn list_episode_numbers(&self, title_id: &str) -> AppResult<Vec<EpisodeNumbers>> {
-        list_episode_numbers_query(self.read_target(), title_id).await
     }
 
     async fn shortest_episode_runtime_by_season(
@@ -1946,28 +1942,6 @@ async fn list_episodes_for_title_query(
     rows.iter().map(row_to_episode).collect()
 }
 
-/// The numbers of the title's episodes, served by the
-/// `(title_id, season_number)` index.
-async fn list_episode_numbers_query(
-    target: SqlTarget<'_>,
-    title_id: &str,
-) -> AppResult<Vec<EpisodeNumbers>> {
-    let rows = SqlRuntime::fetch_all(
-        SqlExec::Target(target),
-        "SELECT season_number, episode_number FROM episodes WHERE title_id = {}",
-        &[SqlArg::Text(title_id.to_string())],
-    )
-    .await?;
-    rows.iter()
-        .map(|row| {
-            Ok(EpisodeNumbers {
-                season_number: row.opt_text("season_number")?,
-                episode_number: row.opt_text("episode_number")?,
-            })
-        })
-        .collect()
-}
-
 /// One grouped read over the title's episodes, served by the
 /// `(title_id, season_number)` index: one row per season.
 async fn shortest_episode_runtime_by_season_query(
@@ -3364,59 +3338,6 @@ mod tests {
                 (Some("0".to_string()), 90),
                 (Some("1".to_string()), 1380),
                 (Some("2".to_string()), 1500),
-            ]
-        );
-    }
-
-    #[tokio::test]
-    async fn episode_numbers_are_the_titles_own() {
-        let pool = SqlitePoolOptions::new()
-            .max_connections(1)
-            .connect("sqlite::memory:")
-            .await
-            .expect("open SQLite pool");
-        sqlx::query(
-            "CREATE TABLE episodes (id TEXT PRIMARY KEY, title_id TEXT NOT NULL, \
-             season_number TEXT, episode_number TEXT)",
-        )
-        .execute(&pool)
-        .await
-        .expect("create episodes");
-        for (id, title_id, season, episode) in [
-            ("e1", "series-a", Some("1"), Some("1")),
-            ("e2", "series-a", Some("01"), Some("02")),
-            ("e3", "series-a", None, None),
-            ("e4", "series-b", Some("1"), Some("1")),
-        ] {
-            sqlx::query(
-                "INSERT INTO episodes (id, title_id, season_number, episode_number) \
-                 VALUES (?, ?, ?, ?)",
-            )
-            .bind(id)
-            .bind(title_id)
-            .bind(season)
-            .bind(episode)
-            .execute(&pool)
-            .await
-            .expect("insert episode");
-        }
-        let mut numbers = super::list_episode_numbers_query(SqlTarget::Sqlite(&pool), "series-a")
-            .await
-            .expect("read episode numbers");
-        numbers.sort_by(|a, b| {
-            (&a.season_number, &a.episode_number).cmp(&(&b.season_number, &b.episode_number))
-        });
-        let number =
-            |season: Option<&str>, episode: Option<&str>| scryer_application::EpisodeNumbers {
-                season_number: season.map(str::to_owned),
-                episode_number: episode.map(str::to_owned),
-            };
-        assert_eq!(
-            numbers,
-            vec![
-                number(None, None),
-                number(Some("01"), Some("02")),
-                number(Some("1"), Some("1")),
             ]
         );
     }
