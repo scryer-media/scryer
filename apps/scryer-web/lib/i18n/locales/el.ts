@@ -7888,6 +7888,10 @@ const el: LocaleDictionary = {
     "Η πηγή είναι HDR, αλλά η ανάλυσή της δεν λέει αν είναι PQ ή HLG, οπότε δεν μπορεί να μετατραπεί σε SDR.",
   "transcoding.job.reason.dolbyVisionNeedsMasteringDisplay":
     "Το x265 γράφει το Dolby Vision αυτού του αρχείου μόνο με οθόνη mastering HDR10, και η πηγή δεν έχει. Το πρωτότυπο διατηρήθηκε. Επιλέξτε για αυτόν τον τίτλο προφίλ διακωδικοποίησης που διατηρεί το HDR και αφαιρεί το Dolby Vision, ή ένα που κωδικοποιεί AV1.",
+  "transcoding.job.reason.inputSeekFailed":
+    "Το ffmpeg δεν μπόρεσε να μεταβεί στο σημείο έναρξης της πηγής, οπότε η έξοδος θα ξεκινούσε σε λάθος χρόνο.",
+  "transcoding.job.reason.inputSeekLandedLate":
+    "Η μετάβαση του ffmpeg στην πηγή κατέληξε δύο φορές μετά τον ζητούμενο χρόνο, οπότε τα καρέ δεν θα ήταν αυτά που ζητήθηκαν.",
   "transcoding.job.reason.guardDolbyVision":
     "Ο κωδικοποιητής δεν μπορεί να γράψει Dolby Vision: μόνο το SVT-AV1, το libaom και το x265 το γράφουν, στα 10 bit.",
   "transcoding.job.phase.encoding": "Κωδικοποίηση",

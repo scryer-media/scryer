@@ -106,3 +106,16 @@ test("every reason the optical application names is translated", () => {
     );
   }
 });
+
+test("a preview that failed on a seek says why in translation", () => {
+  assert.equal(
+    opticalReasonMessage("TRANSCODE_JOB_INPUT_SEEK_FAILED", t),
+    dictionary["transcoding.job.reason.inputSeekFailed"],
+  );
+  assert.equal(
+    opticalReasonMessage("TRANSCODE_JOB_INPUT_SEEK_LANDED_LATE", t),
+    dictionary["transcoding.job.reason.inputSeekLandedLate"],
+  );
+  // A pass end this client has no text for leaves the general sentence.
+  assert.equal(opticalReasonMessage("PASS_FFMPEG_FAILED", t), null);
+});

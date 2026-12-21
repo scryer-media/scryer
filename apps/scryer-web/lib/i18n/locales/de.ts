@@ -8072,6 +8072,10 @@ const de: LocaleDictionary = {
     "Die Quelle ist HDR, aber ihre Analyse sagt nicht, ob sie PQ oder HLG ist, daher lässt sie sich nicht in SDR umwandeln.",
   "transcoding.job.reason.dolbyVisionNeedsMasteringDisplay":
     "x265 schreibt das Dolby Vision dieser Datei nur mit einem HDR10-Mastering-Display, und die Quelle hat keines. Das Original wurde behalten. Wählen Sie für diesen Titel ein Transkodierungsprofil, das HDR behält und Dolby Vision verwirft, oder eines, das AV1 kodiert.",
+  "transcoding.job.reason.inputSeekFailed":
+    "ffmpeg konnte in der Quelle nicht zum Startpunkt springen; die Ausgabe hätte zur falschen Zeit begonnen.",
+  "transcoding.job.reason.inputSeekLandedLate":
+    "Der Sprung von ffmpeg in der Quelle landete zweimal hinter der angeforderten Zeit; die Bilder wären nicht die angeforderten gewesen.",
   "transcoding.job.reason.guardDolbyVision":
     "Der Encoder kann kein Dolby Vision schreiben: Nur SVT-AV1, libaom und x265 schreiben es, mit 10 Bit.",
   "transcoding.job.phase.encoding": "Kodierung",

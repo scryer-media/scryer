@@ -201,7 +201,11 @@ come beside the code.
   `OPTICAL_PREVIEW_TIMED_OUT` (ask again), `OPTICAL_MENU_TIMED_OUT`,
   `OPTICAL_MENU_PICTURE_NOT_FOUND`, `OPTICAL_PREVIEW_TICKET_INVALID` and
   `OPTICAL_PREVIEW_TICKET_EXPIRED` (the web player's short-lived access to
-  a clip; reopening the clip asks for a new one).
+  a clip; reopening the clip asks for a new one). A failed preview's
+  `reason` can also be `TRANSCODE_JOB_INPUT_SEEK_FAILED` (the worker's
+  ffmpeg could not seek the disc copy to where the preview starts) or
+  `TRANSCODE_JOB_INPUT_SEEK_LANDED_LATE` (its seek landed past the time
+  asked for, twice); asking again may land differently.
 - Copying a title (`reasonCode` on its transcode job): a DVD title whose
   play item has no video fails with `TRANSCODE_JOB_DISC_VIDEO_NOT_CARRIED`
   (`discItem` names the item); one whose audio tracks no play item carries

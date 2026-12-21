@@ -4535,6 +4535,10 @@ const zh_TW: LocaleDictionary = {
     "來源為 HDR，但其分析未說明是 PQ 還是 HLG，因此無法轉換為 SDR。",
   "transcoding.job.reason.dolbyVisionNeedsMasteringDisplay":
     "x265 只有在具備 HDR10 母版顯示器資訊時才能寫入此檔案的杜比視界，而來源沒有。已保留原始檔案。請為此標題選擇保留 HDR 並捨棄杜比視界的轉碼配置，或編碼 AV1 的轉碼配置。",
+  "transcoding.job.reason.inputSeekFailed":
+    "ffmpeg 無法在來源中跳轉到起點，輸出會從錯誤的時間開始。",
+  "transcoding.job.reason.inputSeekLandedLate":
+    "ffmpeg 在來源中的跳轉兩次都落在要求的時間之後，畫面不會是要求的畫面。",
   "transcoding.job.reason.guardDolbyVision":
     "編碼器無法寫入杜比視界：只有 SVT-AV1、libaom 和 x265 能寫入，且須為 10 位元。",
   "transcoding.job.phase.encoding": "編碼中",

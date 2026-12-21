@@ -4834,6 +4834,10 @@ const cs: LocaleDictionary = {
     "Zdroj je HDR, ale jeho analýza neuvádí, zda jde o PQ, nebo HLG, takže jej nelze převést na SDR.",
   "transcoding.job.reason.dolbyVisionNeedsMasteringDisplay":
     "x265 zapíše Dolby Vision tohoto souboru jen s údaji o masteringovém displeji HDR10, a zdroj je nemá. Originál zůstal zachován. Vyberte pro tento titul profil překódování, který zachová HDR a Dolby Vision vynechá, nebo profil, který kóduje AV1.",
+  "transcoding.job.reason.inputSeekFailed":
+    "ffmpeg nedokázal ve zdroji přejít na počáteční bod, takže by výstup začínal ve špatném čase.",
+  "transcoding.job.reason.inputSeekLandedLate":
+    "Skok ffmpeg ve zdroji dvakrát skončil až za požadovaným časem, takže by snímky nebyly ty požadované.",
   "transcoding.job.reason.guardDolbyVision":
     "Kodér neumí zapsat Dolby Vision: zapisují ho jen SVT-AV1, libaom a x265, a to v 10 bitech.",
   "transcoding.job.phase.encoding": "Kódování",

@@ -526,6 +526,42 @@ mod made {
             .unwrap();
     }
 
+    /// A preview whose pass failed on a fault ffmpeg named keeps the
+    /// fault's own reason, which the web says in the viewer's language.
+    #[tokio::test]
+    async fn a_preview_that_failed_on_a_seek_keeps_the_seeks_reason() {
+        use crate::transcoding::jobs::refusal as job_refusal;
+        for code in [
+            job_refusal::INPUT_SEEK_FAILED,
+            job_refusal::INPUT_SEEK_LANDED_LATE,
+        ] {
+            let harness = Harness::new(OpticalReadPhase::Ready);
+            harness.link.workers.lock().unwrap().push(WORKER.into());
+            store_listing(&harness);
+            keep_menu(&harness, 1);
+            harness
+                .app
+                .request_optical_title_preview(&harness.admin, IMPORT_ID, background(0))
+                .await
+                .unwrap();
+            let job = harness.link.started.lock().unwrap()[0].1.job_id.clone();
+            let mut end = pass_end(TranscodePassOutcome::Failed);
+            end.code = code.into();
+            harness
+                .app
+                .optical_preview_pass_ended(WORKER, &job, &end)
+                .await;
+            let previews = harness
+                .app
+                .optical_previews(&harness.admin, IMPORT_ID)
+                .await
+                .unwrap();
+            assert_eq!(previews.len(), 1);
+            assert_eq!(previews[0].state, OpticalPreviewState::Failed);
+            assert_eq!(previews[0].reason.as_deref(), Some(code));
+        }
+    }
+
     #[tokio::test]
     async fn waiting_previews_fail_when_no_worker_makes_previews_any_more() {
         let harness = Harness::new(OpticalReadPhase::Ready);

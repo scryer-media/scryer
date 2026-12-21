@@ -74,6 +74,11 @@ export const OPTICAL_REFUSAL_KEYS = {
   OPTICAL_MENU_TIMED_OUT: "optical.refusal.menuTimedOut",
   OPTICAL_PREVIEW_TICKET_INVALID: "optical.refusal.previewTicketInvalid",
   OPTICAL_PREVIEW_TICKET_EXPIRED: "optical.refusal.previewTicketExpired",
+  // A preview's pass failed on a fault ffmpeg named; the job's reason
+  // (`crates/scryer-application/src/transcoding/jobs/refusal.rs`) says why.
+  TRANSCODE_JOB_INPUT_SEEK_FAILED: "transcoding.job.reason.inputSeekFailed",
+  TRANSCODE_JOB_INPUT_SEEK_LANDED_LATE:
+    "transcoding.job.reason.inputSeekLandedLate",
   // Previews and menus are refused while the host turned transcoding off.
   TRANSCODE_DISABLED_BY_ENVIRONMENT:
     "transcoding.refusal.disabledByEnvironment",

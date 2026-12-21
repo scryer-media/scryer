@@ -7723,6 +7723,10 @@ const sv: LocaleDictionary = {
     "Källan är HDR, men analysen säger inte om den är PQ eller HLG, så den kan inte konverteras till SDR.",
   "transcoding.job.reason.dolbyVisionNeedsMasteringDisplay":
     "x265 skriver bara den här filens Dolby Vision med en HDR10-masteringskärm, och källan har ingen. Originalet behölls. Välj för den här titeln en omkodningsprofil som behåller HDR och tar bort Dolby Vision, eller en som kodar AV1.",
+  "transcoding.job.reason.inputSeekFailed":
+    "ffmpeg kunde inte hoppa till startpunkten i källan, så utdata skulle ha börjat vid fel tidpunkt.",
+  "transcoding.job.reason.inputSeekLandedLate":
+    "ffmpegs hopp i källan landade två gånger efter den begärda tidpunkten, så bildrutorna skulle inte ha varit de begärda.",
   "transcoding.job.reason.guardDolbyVision":
     "Kodaren kan inte skriva Dolby Vision: bara SVT-AV1, libaom och x265 skriver det, med 10 bitar.",
   "transcoding.job.phase.encoding": "Kodar",

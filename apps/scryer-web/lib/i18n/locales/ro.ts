@@ -7871,6 +7871,10 @@ const ro: LocaleDictionary = {
     "Sursa este HDR, dar analiza ei nu spune dacă este PQ sau HLG, așa că nu poate fi convertită în SDR.",
   "transcoding.job.reason.dolbyVisionNeedsMasteringDisplay":
     "x265 scrie Dolby Vision din acest fișier doar cu un afișaj de mastering HDR10, iar sursa nu are. Originalul a fost păstrat. Alege pentru acest titlu un profil de transcodare care păstrează HDR și renunță la Dolby Vision, sau unul care codifică AV1.",
+  "transcoding.job.reason.inputSeekFailed":
+    "ffmpeg nu a putut sări la punctul de pornire din sursă, așa că ieșirea ar fi început la momentul greșit.",
+  "transcoding.job.reason.inputSeekLandedLate":
+    "Saltul ffmpeg în sursă a ajuns de două ori după momentul cerut, așa că cadrele nu ar fi fost cele cerute.",
   "transcoding.job.reason.guardDolbyVision":
     "Codificatorul nu poate scrie Dolby Vision: doar SVT-AV1, libaom și x265 îl scriu, pe 10 biți.",
   "transcoding.job.phase.encoding": "Codificare",

@@ -271,6 +271,15 @@ pub const SOURCE_SCAN_UNKNOWN: &str = "TRANSCODE_JOB_SOURCE_SCAN_UNKNOWN";
 /// "Keep HDR, drop Dolby Vision", or encode AV1.
 pub const DOLBY_VISION_NEEDS_MASTERING_DISPLAY: &str =
     "TRANSCODE_JOB_DOLBY_VISION_NEEDS_MASTERING_DISPLAY";
+/// ffmpeg could not seek the source to where the pass starts. It would go
+/// on from wherever the source was, so what it wrote would start at the
+/// wrong time; the worker failed the pass instead. A pass of a job or an
+/// optical preview can end this way.
+pub const INPUT_SEEK_FAILED: &str = "TRANSCODE_JOB_INPUT_SEEK_FAILED";
+/// A preview's seek landed past the first time it was to show, twice (the
+/// second time with a wider lead-in), so the frames it would show are not
+/// the ones asked for; the worker failed the pass instead.
+pub const INPUT_SEEK_LANDED_LATE: &str = "TRANSCODE_JOB_INPUT_SEEK_LANDED_LATE";
 
 /// The packets of the source audio stream an Opus track is made from give
 /// no place a decoder can start, so after a stop that track alone is made
@@ -369,6 +378,8 @@ pub const ALL: &[&str] = &[
     SOURCE_INTERLACED,
     SOURCE_SCAN_UNKNOWN,
     DOLBY_VISION_NEEDS_MASTERING_DISPLAY,
+    INPUT_SEEK_FAILED,
+    INPUT_SEEK_LANDED_LATE,
     RESUME_OPUS_NO_GRID,
     RESUME_OPUS_NO_CUES,
     RESUME_OPUS_PHASE_BREAK,
@@ -378,10 +389,17 @@ pub const ALL: &[&str] = &[
 ];
 
 /// The job's reason for a fault an executor's ffmpeg log named (one of
-/// [`scryer_transcode_command::faults`]), when Scryer knows it.
+/// [`scryer_transcode_command::faults`]), when Scryer knows it. A fault a
+/// newer worker names and Scryer does not know is `None`: the pass keeps
+/// its own end code.
 pub fn for_ffmpeg_fault(fault: &str) -> Option<&'static str> {
-    (fault == scryer_transcode_command::faults::DOLBY_VISION_NEEDS_MASTERING_DISPLAY)
-        .then_some(DOLBY_VISION_NEEDS_MASTERING_DISPLAY)
+    use scryer_transcode_command::faults;
+    match fault {
+        faults::DOLBY_VISION_NEEDS_MASTERING_DISPLAY => Some(DOLBY_VISION_NEEDS_MASTERING_DISPLAY),
+        faults::INPUT_SEEK_FAILED => Some(INPUT_SEEK_FAILED),
+        faults::INPUT_SEEK_LANDED_LATE => Some(INPUT_SEEK_LANDED_LATE),
+        _ => None,
+    }
 }
 
 /// The profile setting a transcode cannot carry out yet.

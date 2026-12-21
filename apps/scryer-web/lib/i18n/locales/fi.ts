@@ -7698,6 +7698,10 @@ const fi: LocaleDictionary = {
     "Lähde on HDR:ää, mutta sen analyysi ei kerro, onko se PQ vai HLG, joten sitä ei voi muuntaa SDR:ksi.",
   "transcoding.job.reason.dolbyVisionNeedsMasteringDisplay":
     "x265 kirjoittaa tämän tiedoston Dolby Visionin vain HDR10-masterointinäytön tiedoilla, eikä lähteessä ole niitä. Alkuperäinen säilytettiin. Valitse tälle nimikkeelle transkoodausprofiili, joka säilyttää HDR:n ja jättää Dolby Visionin pois, tai profiili, joka koodaa AV1:tä.",
+  "transcoding.job.reason.inputSeekFailed":
+    "ffmpeg ei pystynyt siirtymään lähteen aloituskohtaan, joten tuloste olisi alkanut väärästä kohdasta.",
+  "transcoding.job.reason.inputSeekLandedLate":
+    "ffmpegin siirtymä lähteessä osui kahdesti pyydetyn ajan jälkeen, joten kuvat eivät olisi olleet pyydettyjä.",
   "transcoding.job.reason.guardDolbyVision":
     "Kooderi ei voi kirjoittaa Dolby Visionia: vain SVT-AV1, libaom ja x265 kirjoittavat sitä, 10-bittisenä.",
   "transcoding.job.phase.encoding": "Koodataan",

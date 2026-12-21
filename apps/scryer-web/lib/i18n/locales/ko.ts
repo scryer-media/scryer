@@ -7852,6 +7852,10 @@ const ko: LocaleDictionary = {
     "소스가 HDR이지만 분석 결과에 PQ인지 HLG인지 나와 있지 않아 SDR로 변환할 수 없습니다.",
   "transcoding.job.reason.dolbyVisionNeedsMasteringDisplay":
     "x265는 HDR10 마스터링 디스플레이 정보가 있을 때만 이 파일의 Dolby Vision을 쓸 수 있는데, 소스에는 없습니다. 원본은 그대로 두었습니다. 이 타이틀에는 HDR은 유지하고 Dolby Vision은 버리는 트랜스코딩 프로필이나 AV1로 인코딩하는 프로필을 선택하세요.",
+  "transcoding.job.reason.inputSeekFailed":
+    "ffmpeg가 소스의 시작 지점으로 탐색하지 못해 출력이 잘못된 시점에서 시작될 뻔했습니다.",
+  "transcoding.job.reason.inputSeekLandedLate":
+    "ffmpeg의 소스 탐색이 두 번 모두 요청한 시점보다 뒤에 도달해 프레임이 요청한 것과 달랐을 것입니다.",
   "transcoding.job.reason.guardDolbyVision":
     "인코더가 Dolby Vision을 쓸 수 없습니다: SVT-AV1, libaom, x265만 10비트로 쓸 수 있습니다.",
   "transcoding.job.phase.encoding": "인코딩 중",

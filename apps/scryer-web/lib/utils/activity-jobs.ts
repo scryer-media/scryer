@@ -708,6 +708,9 @@ export const TRANSCODE_JOB_REASON_KEYS: Readonly<Record<string, string>> = {
     "transcoding.job.reason.tonemapSourceUnknown",
   TRANSCODE_JOB_DOLBY_VISION_NEEDS_MASTERING_DISPLAY:
     "transcoding.job.reason.dolbyVisionNeedsMasteringDisplay",
+  TRANSCODE_JOB_INPUT_SEEK_FAILED: "transcoding.job.reason.inputSeekFailed",
+  TRANSCODE_JOB_INPUT_SEEK_LANDED_LATE:
+    "transcoding.job.reason.inputSeekLandedLate",
   TRANSCODE_JOB_NOT_FOUND: "transcoding.job.reason.notFound",
   TRANSCODE_JOB_MEDIA_FILE_NOT_FOUND:
     "transcoding.job.reason.mediaFileNotFound",

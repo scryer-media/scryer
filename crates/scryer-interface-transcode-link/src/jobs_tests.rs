@@ -891,6 +891,24 @@ fn a_named_ffmpeg_fault_becomes_the_jobs_reason() {
     let end = with_fault(PassEnd::PassFfmpegFailed, known);
     assert_eq!(end.outcome, TranscodePassOutcome::Failed);
     assert_eq!(end.code, refusal::DOLBY_VISION_NEEDS_MASTERING_DISPLAY);
+    // A seek that failed, on any pass, or that landed late twice, on a
+    // preview's stills run, each has its own reason.
+    let seek_failed = with_fault(
+        PassEnd::PassFfmpegFailed,
+        scryer_transcode_command::faults::INPUT_SEEK_FAILED,
+    );
+    assert_eq!(seek_failed.outcome, TranscodePassOutcome::Failed);
+    assert_eq!(seek_failed.code, refusal::INPUT_SEEK_FAILED);
+    let landed_late = with_fault(
+        PassEnd::PassFfmpegFailed,
+        scryer_transcode_command::faults::INPUT_SEEK_LANDED_LATE,
+    );
+    assert_eq!(landed_late.outcome, TranscodePassOutcome::Failed);
+    assert_eq!(landed_late.code, refusal::INPUT_SEEK_LANDED_LATE);
+    // Every fault the worker names has a reason here.
+    for fault in scryer_transcode_command::faults::ALL {
+        assert!(refusal::for_ffmpeg_fault(fault).is_some(), "{fault}");
+    }
     assert_eq!(
         with_fault(PassEnd::PassFfmpegFailed, "FFMPEG_NEWER_FAULT").code,
         "PASS_FFMPEG_FAILED"
