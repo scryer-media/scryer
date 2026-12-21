@@ -184,6 +184,12 @@ const MIGRATIONS: &[MigrationSpec] = &[
         phase: MigrationPhase::ApplicationReady,
         legacy_state_key: None,
     },
+    MigrationSpec {
+        id: super::_0025_rule_history_source_compression::ID,
+        description: super::_0025_rule_history_source_compression::DESCRIPTION,
+        phase: MigrationPhase::ApplicationReady,
+        legacy_state_key: None,
+    },
 ];
 
 #[derive(Clone)]
@@ -543,6 +549,13 @@ impl ApplicationMigrator {
                     let restore = app.restore_coordinator().clone();
                     std::mem::drop(self.spawn_retryable(restore, spec, async move {
                         super::_0024_title_artwork_catalog_refresh::migrate(&datastore).await
+                    }));
+                }
+                super::_0025_rule_history_source_compression::ID => {
+                    let datastore = datastore.clone();
+                    let restore = app.restore_coordinator().clone();
+                    std::mem::drop(self.spawn_retryable(restore, spec, async move {
+                        super::_0025_rule_history_source_compression::migrate(&datastore).await
                     }));
                 }
                 super::_0020_payload_blob_compression::ID => {

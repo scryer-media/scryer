@@ -13360,7 +13360,7 @@ pub trait RuleSetRepository: Send + Sync {
     async fn record_rule_set_history(
         &self,
         rule_set_id: &str,
-        action: &str,
+        action: RuleSetHistoryAction,
         rego_source: Option<&str>,
         actor_id: Option<&str>,
     ) -> AppResult<()>;
@@ -13455,10 +13455,123 @@ pub trait RuleSetRepository: Send + Sync {
     }
 }
 
+/// How many of a rule set's history rows keep their Rego source. Older rows
+/// keep who did what and when, without the source.
+pub const RULE_SET_HISTORY_SOURCES_KEPT: usize = 3;
+
+/// What happened to a rule set, as its history records it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RuleSetHistoryAction {
+    /// A user created the rule.
+    Created,
+    /// A user edited the rule.
+    Updated,
+    /// A user deleted the rule.
+    Deleted,
+    /// A user turned the rule on.
+    Enabled,
+    /// A user turned the rule off.
+    Disabled,
+    /// An upgrade changed the rule to follow the bundled policy.
+    BuiltinPolicyUpdated,
+    /// The bundled pack was installed at startup.
+    BuiltinTrashSeeded,
+    /// A rule from before tracked packs became a member of one.
+    RulePackAdopted,
+    /// The rule reads an input that no longer exists and was turned off.
+    RetiredInputDisabled,
+    /// The rule arrived with a pack.
+    RulePackInstalled,
+    /// The rule's settings in its pack changed.
+    RulePackSettingsUpdated,
+    /// The rule was copied from a pack into a user rule.
+    RulePackRuleCopied,
+    /// The pack rule was turned off because a user copied it.
+    RulePackRuleDisabledAfterCopy,
+    /// A newer version of the pack no longer carries the rule.
+    RulePackRuleDropped,
+    /// The pack was uninstalled.
+    RulePackUninstalled,
+    /// A newer version of the pack was applied to the rule.
+    RulePackUpdated,
+}
+
+impl RuleSetHistoryAction {
+    pub const ALL: [Self; 16] = [
+        Self::Created,
+        Self::Updated,
+        Self::Deleted,
+        Self::Enabled,
+        Self::Disabled,
+        Self::BuiltinPolicyUpdated,
+        Self::BuiltinTrashSeeded,
+        Self::RulePackAdopted,
+        Self::RetiredInputDisabled,
+        Self::RulePackInstalled,
+        Self::RulePackSettingsUpdated,
+        Self::RulePackRuleCopied,
+        Self::RulePackRuleDisabledAfterCopy,
+        Self::RulePackRuleDropped,
+        Self::RulePackUninstalled,
+        Self::RulePackUpdated,
+    ];
+
+    /// The stored code.
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Created => "created",
+            Self::Updated => "updated",
+            Self::Deleted => "deleted",
+            Self::Enabled => "enabled",
+            Self::Disabled => "disabled",
+            Self::BuiltinPolicyUpdated => "builtin_policy_updated",
+            Self::BuiltinTrashSeeded => "builtin_trash_seeded",
+            Self::RulePackAdopted => "rule_pack_adopted",
+            Self::RetiredInputDisabled => "retired_input_disabled",
+            Self::RulePackInstalled => "rule_pack_installed",
+            Self::RulePackSettingsUpdated => "rule_pack_settings_updated",
+            Self::RulePackRuleCopied => "rule_pack_rule_copied",
+            Self::RulePackRuleDisabledAfterCopy => "rule_pack_rule_disabled_after_copy",
+            Self::RulePackRuleDropped => "rule_pack_rule_dropped",
+            Self::RulePackUninstalled => "rule_pack_uninstalled",
+            Self::RulePackUpdated => "rule_pack_updated",
+        }
+    }
+
+    /// The action a stored code names, or `None` for a code this version does
+    /// not know.
+    pub fn parse(code: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|action| action.as_str() == code)
+    }
+
+    /// Whether the action is recorded for a new source. Such a row says
+    /// nothing when the source is the one already on record, so it is not
+    /// written. Every other action is a fact of its own.
+    pub const fn records_new_source(self) -> bool {
+        match self {
+            Self::Updated | Self::RulePackUpdated => true,
+            Self::Created
+            | Self::Deleted
+            | Self::Enabled
+            | Self::Disabled
+            | Self::BuiltinPolicyUpdated
+            | Self::BuiltinTrashSeeded
+            | Self::RulePackAdopted
+            | Self::RetiredInputDisabled
+            | Self::RulePackInstalled
+            | Self::RulePackSettingsUpdated
+            | Self::RulePackRuleCopied
+            | Self::RulePackRuleDisabledAfterCopy
+            | Self::RulePackRuleDropped
+            | Self::RulePackUninstalled => false,
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RuleSetHistoryChange {
     pub rule_set_id: String,
-    pub action: String,
+    pub action: RuleSetHistoryAction,
     pub rego_source: Option<String>,
     pub actor_id: Option<String>,
 }
