@@ -7827,11 +7827,11 @@ const ja: LocaleDictionary = {
   "transcoding.job.reason.passEnd.stopTimedOut":
     "エンコードが繰り返し失敗しました: 停止を指示しても ffmpeg が終了しませんでした。終了するまで、ワーカーは別のエンコードを受け付けません。",
   "transcoding.job.reason.sourceInterlaced":
-    "ソース映像はインターレースで、トランスコードはまだインターレース解除を行わないため、ジョブを開始しませんでした。",
+    "ソース映像はインターレースです。エキスパート プロファイルのエンコード、または長さが不明なソースのエンコードではインターレース解除を行わないため、ジョブを開始しませんでした。",
   "transcoding.job.reason.sourceInterlacedOrder":
-    "ソース映像はインターレース ({{order}}) で、トランスコードはまだインターレース解除を行わないため、ジョブを開始しませんでした。",
+    "ソース映像はインターレース ({{order}}) です。エキスパート プロファイルのエンコード、または長さが不明なソースのエンコードではインターレース解除を行わないため、ジョブを開始しませんでした。",
   "transcoding.job.reason.sourceInterlacedCounted":
-    "ソース映像はインターレースです: 読み取った {{pictures}} 枚のうち {{interlaced}} 枚がインターレースでした。トランスコードはまだインターレース解除を行わないため、ジョブを開始しませんでした。",
+    "ソース映像はインターレースです: 読み取った {{pictures}} 枚のうち {{interlaced}} 枚がインターレースでした。エキスパート プロファイルのエンコード、または長さが不明なソースのエンコードではインターレース解除を行わないため、ジョブを開始しませんでした。",
   "transcoding.job.reason.sourceScanUnknown":
     "解析でソース映像のピクチャを読み取っていないため、インターレースかどうか判断できません。ファイルを再解析すると判断できます。",
   "transcoding.job.reason.sourceScanUnknownCodec":
@@ -15929,6 +15929,17 @@ const ja: LocaleDictionary = {
   "transcoding.record.hdr.KEPT_WITHOUT_METADATA":
     "HDR を維持（マスタリングメタデータなし）",
   "transcoding.record.hdr.TONE_MAPPED": "HDR を SDR に変換",
+  "transcoding.record.fields": "インターレース",
+  "transcoding.record.fields.PROGRESSIVE": "プログレッシブ、変更なし",
+  "transcoding.record.fields.SOFT_TELECINE":
+    "プルダウンフラグ付きのフィルム、変更なし",
+  "transcoding.record.fields.HARD_TELECINE":
+    "テレシネされたフィルム、フィルムのフレームレートへ逆テレシネ",
+  "transcoding.record.fields.INTERLACED":
+    "インターレース、フィールドレートでインターレース解除",
+  "transcoding.record.fields.MIXED":
+    "混在または不明、フィールドレートでインターレース解除",
+  "transcoding.record.fields.UNKNOWN": "このバージョンでは不明",
   "transcoding.record.bitDepth.SOURCE": "ソースと同じ",
   "transcoding.record.sourceBitDepth": "ソースのビット深度",
   "transcoding.record.bits": "{{count}} ビット",

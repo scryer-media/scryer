@@ -2212,11 +2212,11 @@ const ru: LocaleDictionary = {
   "transcoding.job.reason.passEnd.stopTimedOut":
     "Кодирование раз за разом завершалось ошибкой: ffmpeg не остановился по команде. Обработчик не возьмёт другое кодирование, пока процесс не завершится.",
   "transcoding.job.reason.sourceInterlaced":
-    "Исходное видео чересстрочное, а перекодирование пока не устраняет чересстрочность, поэтому задание не запущено.",
+    "Исходное видео чересстрочное. При кодировании с профилем «Эксперт» или источника неизвестной длительности чересстрочность не устраняется, поэтому задание не запущено.",
   "transcoding.job.reason.sourceInterlacedOrder":
-    "Исходное видео чересстрочное ({{order}}), а перекодирование пока не устраняет чересстрочность, поэтому задание не запущено.",
+    "Исходное видео чересстрочное ({{order}}). При кодировании с профилем «Эксперт» или источника неизвестной длительности чересстрочность не устраняется, поэтому задание не запущено.",
   "transcoding.job.reason.sourceInterlacedCounted":
-    "Исходное видео чересстрочное: {{interlaced}} из {{pictures}} прочитанных кадров чересстрочные. Перекодирование пока не устраняет чересстрочность, поэтому задание не запущено.",
+    "Исходное видео чересстрочное: {{interlaced}} из {{pictures}} прочитанных кадров чересстрочные. При кодировании с профилем «Эксперт» или источника неизвестной длительности чересстрочность не устраняется, поэтому задание не запущено.",
   "transcoding.job.reason.sourceScanUnknown":
     "Анализ не прочитал кадры исходного видео, поэтому не может определить, чересстрочные ли они. Повторный анализ файла это решит.",
   "transcoding.job.reason.sourceScanUnknownCodec":
@@ -16095,6 +16095,17 @@ const ru: LocaleDictionary = {
   "transcoding.record.hdr.KEPT_WITHOUT_METADATA":
     "HDR сохранён, без метаданных мастеринга",
   "transcoding.record.hdr.TONE_MAPPED": "HDR преобразован в SDR",
+  "transcoding.record.fields": "Чересстрочность",
+  "transcoding.record.fields.PROGRESSIVE": "Прогрессивное, без изменений",
+  "transcoding.record.fields.SOFT_TELECINE":
+    "Фильм с флагами pulldown, без изменений",
+  "transcoding.record.fields.HARD_TELECINE":
+    "Фильм с телесине, обратное телесине к частоте кадров фильма",
+  "transcoding.record.fields.INTERLACED":
+    "Чересстрочное, устранено с частотой полей",
+  "transcoding.record.fields.MIXED":
+    "Смешанное или неясное, устранено с частотой полей",
+  "transcoding.record.fields.UNKNOWN": "Неизвестно этой версии",
   "transcoding.record.bitDepth.SOURCE": "Как у источника",
   "transcoding.record.sourceBitDepth": "Разрядность источника",
   "transcoding.record.bits": "{{count}} бит",
@@ -17246,7 +17257,8 @@ const ru: LocaleDictionary = {
   "optical.mapping.episodes": "Эпизоды",
   "optical.mapping.overlap": "Эпизод есть и у другого названия",
   "optical.mapping.partOf": "Элемент {{number}} из {{title}}",
-  "optical.mapping.playsParts": "Воспроизводит свои элементы по очереди: {{count}}",
+  "optical.mapping.playsParts":
+    "Воспроизводит свои элементы по очереди: {{count}}",
   "optical.mapping.menuButton": "Кнопка меню для {{title}}",
   "optical.mapping.chooseEpisodes": "Эпизоды для {{title}}",
   "optical.mapping.chooseEpisodesPlaceholder": "Выбрать эпизоды",

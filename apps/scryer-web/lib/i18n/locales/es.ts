@@ -7911,11 +7911,11 @@ const es: LocaleDictionary = {
   "transcoding.job.reason.passEnd.stopTimedOut":
     "La codificación siguió fallando: ffmpeg no se detuvo cuando se le indicó. El trabajador no acepta otra codificación hasta que termine.",
   "transcoding.job.reason.sourceInterlaced":
-    "El vídeo de origen es entrelazado y una transcodificación aún no desentrelaza, así que la tarea no se inició.",
+    "El vídeo de origen es entrelazado. Una codificación con un perfil Experto, o de un origen de duración desconocida, no se desentrelaza, así que la tarea no se inició.",
   "transcoding.job.reason.sourceInterlacedOrder":
-    "El vídeo de origen es entrelazado ({{order}}) y una transcodificación aún no desentrelaza, así que la tarea no se inició.",
+    "El vídeo de origen es entrelazado ({{order}}). Una codificación con un perfil Experto, o de un origen de duración desconocida, no se desentrelaza, así que la tarea no se inició.",
   "transcoding.job.reason.sourceInterlacedCounted":
-    "El vídeo de origen es entrelazado: {{interlaced}} de las {{pictures}} imágenes leídas son entrelazadas. Una transcodificación aún no desentrelaza, así que la tarea no se inició.",
+    "El vídeo de origen es entrelazado: {{interlaced}} de las {{pictures}} imágenes leídas son entrelazadas. Una codificación con un perfil Experto, o de un origen de duración desconocida, no se desentrelaza, así que la tarea no se inició.",
   "transcoding.job.reason.sourceScanUnknown":
     "El análisis no leyó las imágenes del vídeo de origen, así que no puede saber si son entrelazadas. Analiza el archivo de nuevo para resolverlo.",
   "transcoding.job.reason.sourceScanUnknownCodec":
@@ -16199,6 +16199,17 @@ const es: LocaleDictionary = {
   "transcoding.record.hdr.KEPT_WITHOUT_METADATA":
     "HDR conservado, sin los metadatos de masterización",
   "transcoding.record.hdr.TONE_MAPPED": "HDR convertido a SDR",
+  "transcoding.record.fields": "Entrelazado",
+  "transcoding.record.fields.PROGRESSIVE": "Progresivo, sin cambios",
+  "transcoding.record.fields.SOFT_TELECINE":
+    "Película con indicadores de pulldown, sin cambios",
+  "transcoding.record.fields.HARD_TELECINE":
+    "Película con telecine, telecine inverso a la velocidad de la película",
+  "transcoding.record.fields.INTERLACED":
+    "Entrelazado, desentrelazado a velocidad de campo",
+  "transcoding.record.fields.MIXED":
+    "Mixto o incierto, desentrelazado a velocidad de campo",
+  "transcoding.record.fields.UNKNOWN": "Desconocido para esta versión",
   "transcoding.record.bitDepth.SOURCE": "Igual que el origen",
   "transcoding.record.sourceBitDepth": "Profundidad de bits del origen",
   "transcoding.record.bits": "{{count}} bits",
@@ -17372,7 +17383,8 @@ const es: LocaleDictionary = {
   "optical.mapping.episodes": "Episodios",
   "optical.mapping.overlap": "Episodio también en otro título",
   "optical.mapping.partOf": "Elemento {{number}} de {{title}}",
-  "optical.mapping.playsParts": "Reproduce sus {{count}} elementos uno tras otro",
+  "optical.mapping.playsParts":
+    "Reproduce sus {{count}} elementos uno tras otro",
   "optical.mapping.menuButton": "Botón del menú para {{title}}",
   "optical.mapping.chooseEpisodes": "Episodios de {{title}}",
   "optical.mapping.chooseEpisodesPlaceholder": "Elegir episodios",

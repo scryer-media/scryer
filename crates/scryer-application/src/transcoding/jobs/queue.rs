@@ -4075,21 +4075,24 @@ impl AppUseCase {
                             let depths = depths_by_id
                                 .get(view.worker.id.as_str())
                                 .map_or(&no_depths, |depths| depths.as_ref());
-                            // A tone map needs an ffmpeg that lists its
-                            // filters; a worker that could run the job but
-                            // for them waits for a newer build.
+                            // A tone map or a field treatment needs an
+                            // ffmpeg that lists its filters; a worker that
+                            // could run the job but for them waits for a
+                            // newer build.
+                            let video = job.plan.video.as_ref();
                             let lacks_tone_map = !depths.tone_maps()
-                                && job
-                                    .plan
-                                    .video
-                                    .as_ref()
-                                    .is_some_and(|video| video.tonemap.is_some());
-                            let encoder = if lacks_tone_map {
-                                plan::choose_encoder(
-                                    &job.plan,
-                                    check_in,
-                                    Some(&depths.with_tone_maps()),
-                                )?;
+                                && video.is_some_and(|video| video.tonemap.is_some());
+                            let lacks_field_filters = !depths.treats_fields()
+                                && video.is_some_and(|video| video.fields.is_some());
+                            let encoder = if lacks_tone_map || lacks_field_filters {
+                                let mut listing = depths.clone();
+                                if lacks_tone_map {
+                                    listing = listing.with_tone_maps();
+                                }
+                                if lacks_field_filters {
+                                    listing = listing.with_field_filters();
+                                }
+                                plan::choose_encoder(&job.plan, check_in, Some(&listing))?;
                                 lacks_only_fix_level = true;
                                 return None;
                             } else {

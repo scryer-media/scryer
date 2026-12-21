@@ -7701,11 +7701,11 @@ const el: LocaleDictionary = {
   "transcoding.job.reason.passEnd.stopTimedOut":
     "Η κωδικοποίηση αποτύγχανε επανειλημμένα: το ffmpeg δεν σταμάτησε όταν του ζητήθηκε. Ο εργάτης δεν αναλαμβάνει άλλη κωδικοποίηση μέχρι να τερματιστεί.",
   "transcoding.job.reason.sourceInterlaced":
-    "Το βίντεο της πηγής είναι πεπλεγμένο και η διακωδικοποίηση δεν κάνει ακόμη αποπλέξη, οπότε η εργασία δεν ξεκίνησε.",
+    "Το βίντεο της πηγής είναι πεπλεγμένο. Μια κωδικοποίηση με προφίλ «Για ειδικούς», ή από πηγή άγνωστης διάρκειας, δεν κάνει αποπλέξη, οπότε η εργασία δεν ξεκίνησε.",
   "transcoding.job.reason.sourceInterlacedOrder":
-    "Το βίντεο της πηγής είναι πεπλεγμένο ({{order}}) και η διακωδικοποίηση δεν κάνει ακόμη αποπλέξη, οπότε η εργασία δεν ξεκίνησε.",
+    "Το βίντεο της πηγής είναι πεπλεγμένο ({{order}}). Μια κωδικοποίηση με προφίλ «Για ειδικούς», ή από πηγή άγνωστης διάρκειας, δεν κάνει αποπλέξη, οπότε η εργασία δεν ξεκίνησε.",
   "transcoding.job.reason.sourceInterlacedCounted":
-    "Το βίντεο της πηγής είναι πεπλεγμένο: {{interlaced}} από τις {{pictures}} εικόνες που διαβάστηκαν είναι πεπλεγμένες. Η διακωδικοποίηση δεν κάνει ακόμη αποπλέξη, οπότε η εργασία δεν ξεκίνησε.",
+    "Το βίντεο της πηγής είναι πεπλεγμένο: {{interlaced}} από τις {{pictures}} εικόνες που διαβάστηκαν είναι πεπλεγμένες. Μια κωδικοποίηση με προφίλ «Για ειδικούς», ή από πηγή άγνωστης διάρκειας, δεν κάνει αποπλέξη, οπότε η εργασία δεν ξεκίνησε.",
   "transcoding.job.reason.sourceScanUnknown":
     "Η ανάλυση δεν διάβασε τις εικόνες του βίντεο της πηγής, οπότε δεν μπορεί να κρίνει αν είναι πεπλεγμένες. Μια νέα ανάλυση του αρχείου θα το ξεκαθαρίσει.",
   "transcoding.job.reason.sourceScanUnknownCodec":
@@ -16288,6 +16288,17 @@ const el: LocaleDictionary = {
   "transcoding.record.hdr.KEPT_WITHOUT_METADATA":
     "Το HDR διατηρήθηκε, χωρίς τα μεταδεδομένα mastering",
   "transcoding.record.hdr.TONE_MAPPED": "Το HDR μετατράπηκε σε SDR",
+  "transcoding.record.fields": "Πλέξη",
+  "transcoding.record.fields.PROGRESSIVE": "Προοδευτικό, χωρίς αλλαγή",
+  "transcoding.record.fields.SOFT_TELECINE":
+    "Ταινία με σημαίες pulldown, χωρίς αλλαγή",
+  "transcoding.record.fields.HARD_TELECINE":
+    "Ταινία με telecine, αντίστροφο telecine στον ρυθμό της ταινίας",
+  "transcoding.record.fields.INTERLACED":
+    "Πεπλεγμένο, αποπλέξη στον ρυθμό πεδίων",
+  "transcoding.record.fields.MIXED":
+    "Μικτό ή ασαφές, αποπλέξη στον ρυθμό πεδίων",
+  "transcoding.record.fields.UNKNOWN": "Άγνωστο σε αυτή την έκδοση",
   "transcoding.record.bitDepth.SOURCE": "Ίδιο με την πηγή",
   "transcoding.record.sourceBitDepth": "Βάθος bit πηγής",
   "transcoding.record.bits": "{{count}} bit",
@@ -17465,7 +17476,8 @@ const el: LocaleDictionary = {
   "optical.mapping.episodes": "Επεισόδια",
   "optical.mapping.overlap": "Το επεισόδιο υπάρχει και σε άλλο τίτλο",
   "optical.mapping.partOf": "Στοιχείο {{number}} του {{title}}",
-  "optical.mapping.playsParts": "Αναπαράγει τα {{count}} στοιχεία του διαδοχικά",
+  "optical.mapping.playsParts":
+    "Αναπαράγει τα {{count}} στοιχεία του διαδοχικά",
   "optical.mapping.menuButton": "Κουμπί μενού για {{title}}",
   "optical.mapping.chooseEpisodes": "Επεισόδια για {{title}}",
   "optical.mapping.chooseEpisodesPlaceholder": "Επιλογή επεισοδίων",

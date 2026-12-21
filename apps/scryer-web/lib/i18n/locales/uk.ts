@@ -7546,11 +7546,11 @@ const uk: LocaleDictionary = {
   "transcoding.job.reason.passEnd.stopTimedOut":
     "Кодування постійно не вдавалося: ffmpeg не зупинився на команду. Обробник не візьме інше кодування, доки процес не завершиться.",
   "transcoding.job.reason.sourceInterlaced":
-    "Відео джерела черезрядкове, а транскодування поки не виконує деінтерлейсинг, тож завдання не запущено.",
+    "Відео джерела черезрядкове. Кодування з профілем «Експертний» або джерела невідомої тривалості не виконує деінтерлейсинг, тож завдання не запущено.",
   "transcoding.job.reason.sourceInterlacedOrder":
-    "Відео джерела черезрядкове ({{order}}), а транскодування поки не виконує деінтерлейсинг, тож завдання не запущено.",
+    "Відео джерела черезрядкове ({{order}}). Кодування з профілем «Експертний» або джерела невідомої тривалості не виконує деінтерлейсинг, тож завдання не запущено.",
   "transcoding.job.reason.sourceInterlacedCounted":
-    "Відео джерела черезрядкове: {{interlaced}} із {{pictures}} прочитаних кадрів черезрядкові. Транскодування поки не виконує деінтерлейсинг, тож завдання не запущено.",
+    "Відео джерела черезрядкове: {{interlaced}} із {{pictures}} прочитаних кадрів черезрядкові. Кодування з профілем «Експертний» або джерела невідомої тривалості не виконує деінтерлейсинг, тож завдання не запущено.",
   "transcoding.job.reason.sourceScanUnknown":
     "Аналіз не прочитав кадри відео джерела, тож не може визначити, чи вони черезрядкові. Повторний аналіз файлу це вирішить.",
   "transcoding.job.reason.sourceScanUnknownCodec":
@@ -15967,6 +15967,17 @@ const uk: LocaleDictionary = {
   "transcoding.record.hdr.KEPT_WITHOUT_METADATA":
     "HDR збережено, без метаданих мастерингу",
   "transcoding.record.hdr.TONE_MAPPED": "HDR конвертовано в SDR",
+  "transcoding.record.fields": "Черезрядковість",
+  "transcoding.record.fields.PROGRESSIVE": "Прогресивне, без змін",
+  "transcoding.record.fields.SOFT_TELECINE":
+    "Фільм із прапорцями pulldown, без змін",
+  "transcoding.record.fields.HARD_TELECINE":
+    "Фільм із телесине, зворотне телесине до частоти кадрів фільму",
+  "transcoding.record.fields.INTERLACED":
+    "Черезрядкове, деінтерлейсинг із частотою полів",
+  "transcoding.record.fields.MIXED":
+    "Змішане або неясне, деінтерлейсинг із частотою полів",
+  "transcoding.record.fields.UNKNOWN": "Невідомо цій версії",
   "transcoding.record.bitDepth.SOURCE": "Як у джерела",
   "transcoding.record.sourceBitDepth": "Глибина кольору джерела",
   "transcoding.record.bits": "{{count}} бітів",

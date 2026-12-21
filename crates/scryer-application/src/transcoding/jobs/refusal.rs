@@ -114,7 +114,9 @@ pub const WAITING_FOR_NEWER_WORKER: &str = "TRANSCODE_JOB_WAITING_FOR_NEWER_WORK
 /// (profile 7) source, colour only the container states, or an odd-sized
 /// picture for x265 or x264. A stock ffmpeg runs the last two. A tone map
 /// to SDR needs an ffmpeg that lists the `zscale`, `tonemap` and
-/// `sidedata` filters.
+/// `sidedata` filters, and a source whose fields are treated one that
+/// lists the filters that sample and treat them (`idet`, `bwdif`,
+/// `fieldmatch`, `yadif`, `decimate` and the rest).
 pub const WAITING_FOR_FFMPEG_FIX: &str = "TRANSCODE_JOB_WAITING_FOR_FFMPEG_FIX";
 /// Waiting: an earlier job is ahead of it in the queue.
 pub const WAITING_IN_QUEUE: &str = "TRANSCODE_JOB_WAITING_IN_QUEUE";
@@ -246,9 +248,12 @@ pub const RETRY_UNSUPPORTED_SUBJECT: &str = "TRANSCODE_JOB_RETRY_UNSUPPORTED_SUB
 /// started from the beginning. Kept on the job beside the run it names.
 pub const RESUME_SETTINGS_CHANGED: &str = "TRANSCODE_JOB_RESUME_SETTINGS_CHANGED";
 
-/// The source video is interlaced, and an encode does not deinterlace yet,
-/// so it would keep the combing. The job is not started; copying the video
-/// is unaffected. `stream` names the video and `fieldOrder` gives its
+/// The source video is interlaced, and the encode cannot treat its fields:
+/// an Expert profile's arguments stand in for every modelled setting, or
+/// the source has no duration to place the samples by. It would keep the
+/// combing, so the job is not started; copying the video is unaffected.
+/// Any other encode samples the pictures and deinterlaces or inverse
+/// telecines them instead. `stream` names the video and `fieldOrder` gives its
 /// order. When the analysis read the pictures, `pictures` and
 /// `interlacedPictures` say how many it read and how many were interlaced:
 /// at least as many as were progressive.

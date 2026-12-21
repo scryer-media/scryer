@@ -7665,11 +7665,11 @@ const ko: LocaleDictionary = {
   "transcoding.job.reason.passEnd.stopTimedOut":
     "인코딩이 계속 실패했습니다: 중지하라고 지시했지만 ffmpeg가 멈추지 않았습니다. 종료될 때까지 작업자는 다른 인코딩을 받지 않습니다.",
   "transcoding.job.reason.sourceInterlaced":
-    "소스 영상이 인터레이스이고 트랜스코딩은 아직 디인터레이스하지 않으므로 작업을 시작하지 않았습니다.",
+    "소스 영상이 인터레이스입니다. 전문가 프로필의 인코딩이나 길이를 알 수 없는 소스의 인코딩은 디인터레이스하지 않으므로 작업을 시작하지 않았습니다.",
   "transcoding.job.reason.sourceInterlacedOrder":
-    "소스 영상이 인터레이스({{order}})이고 트랜스코딩은 아직 디인터레이스하지 않으므로 작업을 시작하지 않았습니다.",
+    "소스 영상이 인터레이스({{order}})입니다. 전문가 프로필의 인코딩이나 길이를 알 수 없는 소스의 인코딩은 디인터레이스하지 않으므로 작업을 시작하지 않았습니다.",
   "transcoding.job.reason.sourceInterlacedCounted":
-    "소스 영상이 인터레이스입니다: 읽은 픽처 {{pictures}}개 중 {{interlaced}}개가 인터레이스입니다. 트랜스코딩은 아직 디인터레이스하지 않으므로 작업을 시작하지 않았습니다.",
+    "소스 영상이 인터레이스입니다: 읽은 픽처 {{pictures}}개 중 {{interlaced}}개가 인터레이스입니다. 전문가 프로필의 인코딩이나 길이를 알 수 없는 소스의 인코딩은 디인터레이스하지 않으므로 작업을 시작하지 않았습니다.",
   "transcoding.job.reason.sourceScanUnknown":
     "분석에서 소스 영상의 픽처를 읽지 않아 인터레이스인지 판단할 수 없습니다. 파일을 다시 분석하면 판단할 수 있습니다.",
   "transcoding.job.reason.sourceScanUnknownCodec":
@@ -15538,6 +15538,17 @@ const ko: LocaleDictionary = {
   "transcoding.record.hdr.KEPT_WITHOUT_METADATA":
     "HDR 유지, 마스터링 메타데이터 없음",
   "transcoding.record.hdr.TONE_MAPPED": "HDR을 SDR로 변환함",
+  "transcoding.record.fields": "인터레이스",
+  "transcoding.record.fields.PROGRESSIVE": "프로그레시브, 그대로 유지",
+  "transcoding.record.fields.SOFT_TELECINE":
+    "풀다운 플래그가 있는 필름, 그대로 유지",
+  "transcoding.record.fields.HARD_TELECINE":
+    "텔레시네된 필름, 필름 프레임 속도로 역텔레시네",
+  "transcoding.record.fields.INTERLACED":
+    "인터레이스, 필드 속도로 디인터레이스",
+  "transcoding.record.fields.MIXED":
+    "혼합 또는 불확실, 필드 속도로 디인터레이스",
+  "transcoding.record.fields.UNKNOWN": "이 버전에서 알 수 없음",
   "transcoding.record.bitDepth.SOURCE": "원본과 동일",
   "transcoding.record.sourceBitDepth": "원본 비트 심도",
   "transcoding.record.bits": "{{count}}비트",

@@ -44,10 +44,11 @@ use scryer_application::transcoding::jobs::{
     TranscodeSource, TranscodeSourceMode, TranscodeSourceUse, TranscodeStart,
     TranscodeWorkerRefusal, decode_link_json, encode_link_json, inside_transcode_scratch, refusal,
 };
-use scryer_application::transcoding::record::{ReportedFfmpeg, ReportedRun};
+use scryer_application::transcoding::record::{FieldsOutcome, ReportedFfmpeg, ReportedRun};
 use scryer_application::transcoding::storage_mappings::MappedSource;
 use scryer_application::transcoding::workers::FfmpegRelease;
 use scryer_application::{AppResult, AppUseCase};
+use scryer_transcode_command::field_scan::FieldClass;
 use scryer_transcode_link::accept::{
     JobGrant, Leases, PassLease, SourceLease, UploadLease, UploadLimits,
 };
@@ -583,6 +584,10 @@ pub fn pass_end(report: PassReport) -> TranscodePassEnd {
         carried: report.carried,
         exit_code: report.exit_code,
         ran: report.ran.map(|ran| {
+            let fields = report
+                .fields
+                .as_ref()
+                .map(|scan| fields_outcome(scan.class));
             ReportedRun::bounded(
                 ran.argv,
                 ran.cut,
@@ -596,6 +601,7 @@ pub fn pass_end(report: PassReport) -> TranscodePassEnd {
                     source: convert::ffmpeg_source(ran.ffmpeg.source),
                 },
             )
+            .with_fields(fields)
         }),
         detail: report.detail,
         source: report.source.map(|source| TranscodeSourceUse {
@@ -606,6 +612,19 @@ pub fn pass_end(report: PassReport) -> TranscodePassEnd {
             },
             fallback: source.fallback,
         }),
+    }
+}
+
+/// What a worker's samples found a source's pictures to be, as the
+/// transcode record keeps it.
+fn fields_outcome(class: FieldClass) -> FieldsOutcome {
+    match class {
+        FieldClass::Progressive => FieldsOutcome::Progressive,
+        FieldClass::SoftTelecine => FieldsOutcome::SoftTelecine,
+        FieldClass::HardTelecine => FieldsOutcome::HardTelecine,
+        FieldClass::Interlaced => FieldsOutcome::Interlaced,
+        FieldClass::Mixed => FieldsOutcome::Mixed,
+        FieldClass::Unknown => FieldsOutcome::Unknown,
     }
 }
 

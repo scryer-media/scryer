@@ -45393,6 +45393,12 @@ type TranscodeRecordChoices {
 	"""
 	hdr: TranscodeRecordHdr
 	"""
+	What the worker found the source's pictures to be when it sampled
+	them, and so what the encode did with its fields; null when it did
+	not sample them.
+	"""
+	fields: TranscodeRecordFields
+	"""
 	The depth the encode writes.
 	"""
 	bitDepth: TranscodeRecordBitDepth
@@ -45510,6 +45516,39 @@ enum TranscodeRecordFfmpegDistribution {
 	JELLYFIN
 	"""
 	The executor did not say.
+	"""
+	UNKNOWN
+}
+
+"""
+What the worker's samples of the source's pictures found, and so what
+the encode did with its fields.
+"""
+enum TranscodeRecordFields {
+	"""
+	Whole frames: nothing was done.
+	"""
+	PROGRESSIVE
+	"""
+	Film flagged for 3:2 pulldown: decoded at film rate, nothing done.
+	"""
+	SOFT_TELECINE
+	"""
+	Film with the pulldown in its pictures: inverse telecined to film
+	rate.
+	"""
+	HARD_TELECINE
+	"""
+	Interlaced video: deinterlaced at field rate.
+	"""
+	INTERLACED
+	"""
+	Telecined film and interlaced video, or too little to tell:
+	deinterlaced at field rate.
+	"""
+	MIXED
+	"""
+	A class this version does not know.
 	"""
 	UNKNOWN
 }

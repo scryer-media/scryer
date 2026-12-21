@@ -7511,11 +7511,11 @@ const fi: LocaleDictionary = {
   "transcoding.job.reason.passEnd.stopTimedOut":
     "Koodaus epäonnistui toistuvasti: ffmpeg ei pysähtynyt pyydettäessä. Työntekijä ei ota muuta koodausta ennen kuin se päättyy.",
   "transcoding.job.reason.sourceInterlaced":
-    "Lähdevideo on lomitettu, eikä transkoodaus vielä poista lomitusta, joten työtä ei aloitettu.",
+    "Lähdevideo on lomitettu. Asiantuntija-profiilin koodauksesta tai tuntemattoman pituisen lähteen koodauksesta ei poisteta lomitusta, joten työtä ei aloitettu.",
   "transcoding.job.reason.sourceInterlacedOrder":
-    "Lähdevideo on lomitettu ({{order}}), eikä transkoodaus vielä poista lomitusta, joten työtä ei aloitettu.",
+    "Lähdevideo on lomitettu ({{order}}). Asiantuntija-profiilin koodauksesta tai tuntemattoman pituisen lähteen koodauksesta ei poisteta lomitusta, joten työtä ei aloitettu.",
   "transcoding.job.reason.sourceInterlacedCounted":
-    "Lähdevideo on lomitettu: {{interlaced}}/{{pictures}} luetuista kuvista on lomitettuja. Transkoodaus ei vielä poista lomitusta, joten työtä ei aloitettu.",
+    "Lähdevideo on lomitettu: {{interlaced}}/{{pictures}} luetuista kuvista on lomitettuja. Asiantuntija-profiilin koodauksesta tai tuntemattoman pituisen lähteen koodauksesta ei poisteta lomitusta, joten työtä ei aloitettu.",
   "transcoding.job.reason.sourceScanUnknown":
     "Analyysi ei lukenut lähdevideon kuvia, joten se ei voi päätellä, ovatko ne lomitettuja. Analysoi tiedosto uudelleen asian ratkaisemiseksi.",
   "transcoding.job.reason.sourceScanUnknownCodec":
@@ -15888,6 +15888,17 @@ const fi: LocaleDictionary = {
   "transcoding.record.hdr.KEPT_WITHOUT_METADATA":
     "HDR säilytetty ilman masterointimetatietoja",
   "transcoding.record.hdr.TONE_MAPPED": "HDR muunnettu SDR:ksi",
+  "transcoding.record.fields": "Lomitus",
+  "transcoding.record.fields.PROGRESSIVE": "Progressiivinen, ennallaan",
+  "transcoding.record.fields.SOFT_TELECINE":
+    "Elokuva pulldown-merkinnöin, ennallaan",
+  "transcoding.record.fields.HARD_TELECINE":
+    "Telesiinattu elokuva, käänteinen telesiini elokuvan kuvanopeuteen",
+  "transcoding.record.fields.INTERLACED":
+    "Lomitettu, lomitus poistettu kenttänopeudella",
+  "transcoding.record.fields.MIXED":
+    "Sekalainen tai epäselvä, lomitus poistettu kenttänopeudella",
+  "transcoding.record.fields.UNKNOWN": "Tälle versiolle tuntematon",
   "transcoding.record.bitDepth.SOURCE": "Sama kuin lähde",
   "transcoding.record.sourceBitDepth": "Lähteen bittisyvyys",
   "transcoding.record.bits": "{{count}} bittiä",

@@ -7315,11 +7315,11 @@ const zh_CN: LocaleDictionary = {
   "transcoding.job.reason.passEnd.stopTimedOut":
     "编码多次失败：已要求 ffmpeg 停止，但它没有停止。在它结束之前，该工作节点不会接受其他编码。",
   "transcoding.job.reason.sourceInterlaced":
-    "源视频为隔行扫描，而转码暂不进行去隔行处理，因此未启动该任务。",
+    "源视频为隔行扫描。使用专家配置文件的编码，或时长未知的源的编码，不进行去隔行处理，因此未启动该任务。",
   "transcoding.job.reason.sourceInterlacedOrder":
-    "源视频为隔行扫描（{{order}}），而转码暂不进行去隔行处理，因此未启动该任务。",
+    "源视频为隔行扫描（{{order}}）。使用专家配置文件的编码，或时长未知的源的编码，不进行去隔行处理，因此未启动该任务。",
   "transcoding.job.reason.sourceInterlacedCounted":
-    "源视频为隔行扫描：读取的 {{pictures}} 帧中有 {{interlaced}} 帧为隔行。转码暂不进行去隔行处理，因此未启动该任务。",
+    "源视频为隔行扫描：读取的 {{pictures}} 帧中有 {{interlaced}} 帧为隔行。使用专家配置文件的编码，或时长未知的源的编码，不进行去隔行处理，因此未启动该任务。",
   "transcoding.job.reason.sourceScanUnknown":
     "分析未读取源视频的帧，因此无法判断它们是否为隔行扫描。重新分析该文件即可确定。",
   "transcoding.job.reason.sourceScanUnknownCodec":
@@ -14325,6 +14325,14 @@ const zh_CN: LocaleDictionary = {
   "transcoding.record.hdr.KEPT": "保留 HDR",
   "transcoding.record.hdr.KEPT_WITHOUT_METADATA": "保留 HDR，但不含母版元数据",
   "transcoding.record.hdr.TONE_MAPPED": "HDR 已转换为 SDR",
+  "transcoding.record.fields": "隔行扫描",
+  "transcoding.record.fields.PROGRESSIVE": "逐行，保持不变",
+  "transcoding.record.fields.SOFT_TELECINE": "带下拉标记的电影，保持不变",
+  "transcoding.record.fields.HARD_TELECINE":
+    "经电视电影转换的电影，反向转换为电影帧率",
+  "transcoding.record.fields.INTERLACED": "隔行，按场速率去隔行",
+  "transcoding.record.fields.MIXED": "混合或不确定，按场速率去隔行",
+  "transcoding.record.fields.UNKNOWN": "此版本未知",
   "transcoding.record.bitDepth.SOURCE": "与源相同",
   "transcoding.record.sourceBitDepth": "源位深",
   "transcoding.record.bits": "{{count}} 位",

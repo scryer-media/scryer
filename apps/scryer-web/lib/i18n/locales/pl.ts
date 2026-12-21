@@ -7611,11 +7611,11 @@ const pl: LocaleDictionary = {
   "transcoding.job.reason.passEnd.stopTimedOut":
     "Kodowanie stale kończy się błędem: ffmpeg nie zatrzymał się na polecenie. Węzeł roboczy nie przyjmie innego kodowania, dopóki się nie zakończy.",
   "transcoding.job.reason.sourceInterlaced":
-    "Wideo źródłowe ma przeplot, a transkodowanie nie usuwa jeszcze przeplotu, więc zadanie nie zostało uruchomione.",
+    "Wideo źródłowe ma przeplot. Kodowanie z profilem Ekspercki ani kodowanie źródła o nieznanej długości nie usuwa przeplotu, więc zadanie nie zostało uruchomione.",
   "transcoding.job.reason.sourceInterlacedOrder":
-    "Wideo źródłowe ma przeplot ({{order}}), a transkodowanie nie usuwa jeszcze przeplotu, więc zadanie nie zostało uruchomione.",
+    "Wideo źródłowe ma przeplot ({{order}}). Kodowanie z profilem Ekspercki ani kodowanie źródła o nieznanej długości nie usuwa przeplotu, więc zadanie nie zostało uruchomione.",
   "transcoding.job.reason.sourceInterlacedCounted":
-    "Wideo źródłowe ma przeplot: {{interlaced}} z {{pictures}} odczytanych obrazów ma przeplot. Transkodowanie nie usuwa jeszcze przeplotu, więc zadanie nie zostało uruchomione.",
+    "Wideo źródłowe ma przeplot: {{interlaced}} z {{pictures}} odczytanych obrazów ma przeplot. Kodowanie z profilem Ekspercki ani kodowanie źródła o nieznanej długości nie usuwa przeplotu, więc zadanie nie zostało uruchomione.",
   "transcoding.job.reason.sourceScanUnknown":
     "Analiza nie odczytała obrazów wideo źródłowego, więc nie może stwierdzić, czy mają przeplot. Ponowna analiza pliku to rozstrzygnie.",
   "transcoding.job.reason.sourceScanUnknownCodec":
@@ -16063,6 +16063,17 @@ const pl: LocaleDictionary = {
   "transcoding.record.hdr.KEPT_WITHOUT_METADATA":
     "HDR zachowane, bez metadanych masteringu",
   "transcoding.record.hdr.TONE_MAPPED": "HDR przekonwertowane do SDR",
+  "transcoding.record.fields": "Przeplot",
+  "transcoding.record.fields.PROGRESSIVE": "Progresywne, bez zmian",
+  "transcoding.record.fields.SOFT_TELECINE":
+    "Film z flagami pulldown, bez zmian",
+  "transcoding.record.fields.HARD_TELECINE":
+    "Film z telecine, odwrotne telecine do liczby klatek filmu",
+  "transcoding.record.fields.INTERLACED":
+    "Z przeplotem, przeplot usunięty z częstotliwością półobrazów",
+  "transcoding.record.fields.MIXED":
+    "Mieszane lub niejasne, przeplot usunięty z częstotliwością półobrazów",
+  "transcoding.record.fields.UNKNOWN": "Nieznane tej wersji",
   "transcoding.record.bitDepth.SOURCE": "Jak w źródle",
   "transcoding.record.sourceBitDepth": "Głębia bitowa źródła",
   "transcoding.record.bits": "{{count}} bitów",

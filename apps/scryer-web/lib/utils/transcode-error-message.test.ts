@@ -411,7 +411,7 @@ test("a held or waiting transcode job is said from its code and facts", () => {
       t,
       at,
     ),
-    "The source video is interlaced: 1,200 of the 1,200 pictures read are interlaced. A transcode does not deinterlace yet, so the job was not started.",
+    "The source video is interlaced: 1,200 of the 1,200 pictures read are interlaced. An encode with an Expert profile, or of a source whose length is unknown, is not deinterlaced, so the job was not started.",
   );
   assert.equal(
     transcodeJobReasonMessage(
@@ -420,7 +420,7 @@ test("a held or waiting transcode job is said from its code and facts", () => {
       t,
       at,
     ),
-    "The source video is interlaced (bottom field first), and a transcode does not deinterlace yet, so the job was not started.",
+    "The source video is interlaced (bottom field first). An encode with an Expert profile, or of a source whose length is unknown, is not deinterlaced, so the job was not started.",
   );
   // `interlaced` names no order, so the sentence leaves it out.
   assert.equal(

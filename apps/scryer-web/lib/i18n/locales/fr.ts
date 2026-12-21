@@ -7941,11 +7941,11 @@ const fr: LocaleDictionary = {
   "transcoding.job.reason.passEnd.stopTimedOut":
     "L'encodage a échoué à plusieurs reprises : ffmpeg ne s'est pas arrêté quand on le lui a demandé. Le worker ne prend aucun autre encodage tant qu'il n'a pas pris fin.",
   "transcoding.job.reason.sourceInterlaced":
-    "La vidéo source est entrelacée, et un transcodage ne la désentrelace pas encore ; la tâche n'a donc pas été lancée.",
+    "La vidéo source est entrelacée. Un encodage avec un profil Expert, ou d'une source de durée inconnue, n'est pas désentrelacé ; la tâche n'a donc pas été lancée.",
   "transcoding.job.reason.sourceInterlacedOrder":
-    "La vidéo source est entrelacée ({{order}}), et un transcodage ne la désentrelace pas encore ; la tâche n'a donc pas été lancée.",
+    "La vidéo source est entrelacée ({{order}}). Un encodage avec un profil Expert, ou d'une source de durée inconnue, n'est pas désentrelacé ; la tâche n'a donc pas été lancée.",
   "transcoding.job.reason.sourceInterlacedCounted":
-    "La vidéo source est entrelacée : {{interlaced}} des {{pictures}} images lues sont entrelacées. Un transcodage ne la désentrelace pas encore ; la tâche n'a donc pas été lancée.",
+    "La vidéo source est entrelacée : {{interlaced}} des {{pictures}} images lues sont entrelacées. Un encodage avec un profil Expert, ou d'une source de durée inconnue, n'est pas désentrelacé ; la tâche n'a donc pas été lancée.",
   "transcoding.job.reason.sourceScanUnknown":
     "L'analyse n'a pas lu les images de la vidéo source ; elle ne peut donc pas dire si elles sont entrelacées. Analysez de nouveau le fichier pour trancher.",
   "transcoding.job.reason.sourceScanUnknownCodec":
@@ -16269,6 +16269,17 @@ const fr: LocaleDictionary = {
   "transcoding.record.hdr.KEPT_WITHOUT_METADATA":
     "HDR conservé, sans les métadonnées de mastering",
   "transcoding.record.hdr.TONE_MAPPED": "HDR converti en SDR",
+  "transcoding.record.fields": "Entrelacement",
+  "transcoding.record.fields.PROGRESSIVE": "Progressif, laissé tel quel",
+  "transcoding.record.fields.SOFT_TELECINE":
+    "Film avec indicateurs de pulldown, laissé tel quel",
+  "transcoding.record.fields.HARD_TELECINE":
+    "Film télécinéma, télécinéma inverse à la cadence du film",
+  "transcoding.record.fields.INTERLACED":
+    "Entrelacé, désentrelacé à la cadence des trames",
+  "transcoding.record.fields.MIXED":
+    "Mixte ou incertain, désentrelacé à la cadence des trames",
+  "transcoding.record.fields.UNKNOWN": "Inconnu de cette version",
   "transcoding.record.bitDepth.SOURCE": "Identique à la source",
   "transcoding.record.sourceBitDepth": "Profondeur de bits de la source",
   "transcoding.record.bits": "{{count}} bits",

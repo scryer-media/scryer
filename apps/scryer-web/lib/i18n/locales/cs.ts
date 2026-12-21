@@ -4651,11 +4651,11 @@ const cs: LocaleDictionary = {
   "transcoding.job.reason.passEnd.stopTimedOut":
     "Kódování opakovaně selhávalo: ffmpeg se po pokynu nezastavil. Pracovní uzel nepřevezme jiné kódování, dokud neskončí.",
   "transcoding.job.reason.sourceInterlaced":
-    "Zdrojové video je prokládané a překódování zatím neodstraňuje prokládání, proto úloha nebyla spuštěna.",
+    "Zdrojové video je prokládané. Kódování s profilem Expertní ani kódování zdroje s neznámou délkou prokládání neodstraňuje, proto úloha nebyla spuštěna.",
   "transcoding.job.reason.sourceInterlacedOrder":
-    "Zdrojové video je prokládané ({{order}}) a překódování zatím neodstraňuje prokládání, proto úloha nebyla spuštěna.",
+    "Zdrojové video je prokládané ({{order}}). Kódování s profilem Expertní ani kódování zdroje s neznámou délkou prokládání neodstraňuje, proto úloha nebyla spuštěna.",
   "transcoding.job.reason.sourceInterlacedCounted":
-    "Zdrojové video je prokládané: {{interlaced}} z {{pictures}} přečtených snímků je prokládaných. Překódování zatím neodstraňuje prokládání, proto úloha nebyla spuštěna.",
+    "Zdrojové video je prokládané: {{interlaced}} z {{pictures}} přečtených snímků je prokládaných. Kódování s profilem Expertní ani kódování zdroje s neznámou délkou prokládání neodstraňuje, proto úloha nebyla spuštěna.",
   "transcoding.job.reason.sourceScanUnknown":
     "Analýza nepřečetla snímky zdrojového videa, takže nelze určit, zda jsou prokládané. Rozhodne to nová analýza souboru.",
   "transcoding.job.reason.sourceScanUnknownCodec":
@@ -15728,6 +15728,17 @@ const cs: LocaleDictionary = {
   "transcoding.record.hdr.KEPT_WITHOUT_METADATA":
     "HDR zachováno, bez metadat masteringu",
   "transcoding.record.hdr.TONE_MAPPED": "HDR převedeno na SDR",
+  "transcoding.record.fields": "Prokládání",
+  "transcoding.record.fields.PROGRESSIVE": "Progresivní, ponecháno beze změny",
+  "transcoding.record.fields.SOFT_TELECINE":
+    "Film s příznaky pulldown, ponecháno beze změny",
+  "transcoding.record.fields.HARD_TELECINE":
+    "Film s telecine, zpětné telecine na snímkovou frekvenci filmu",
+  "transcoding.record.fields.INTERLACED":
+    "Prokládané, prokládání odstraněno při frekvenci půlsnímků",
+  "transcoding.record.fields.MIXED":
+    "Smíšené nebo nejasné, prokládání odstraněno při frekvenci půlsnímků",
+  "transcoding.record.fields.UNKNOWN": "Této verzi neznámé",
   "transcoding.record.bitDepth.SOURCE": "Stejná jako zdroj",
   "transcoding.record.sourceBitDepth": "Bitová hloubka zdroje",
   "transcoding.record.bits": "{{count}} bitů",

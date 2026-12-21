@@ -7405,11 +7405,11 @@ const tr: LocaleDictionary = {
   "transcoding.job.reason.passEnd.stopTimedOut":
     "Kodlama sürekli başarısız oldu: ffmpeg durması istendiğinde durmadı. Çalışan, o bitene kadar başka bir kodlama almaz.",
   "transcoding.job.reason.sourceInterlaced":
-    "Kaynak video geçmeli taramalı ve dönüştürme henüz taramasızlaştırma yapmıyor, bu yüzden iş başlatılmadı.",
+    "Kaynak video geçmeli taramalı. Uzman profilli bir kodlamada ya da süresi bilinmeyen bir kaynağın kodlamasında taramasızlaştırma yapılmaz, bu yüzden iş başlatılmadı.",
   "transcoding.job.reason.sourceInterlacedOrder":
-    "Kaynak video geçmeli taramalı ({{order}}) ve dönüştürme henüz taramasızlaştırma yapmıyor, bu yüzden iş başlatılmadı.",
+    "Kaynak video geçmeli taramalı ({{order}}). Uzman profilli bir kodlamada ya da süresi bilinmeyen bir kaynağın kodlamasında taramasızlaştırma yapılmaz, bu yüzden iş başlatılmadı.",
   "transcoding.job.reason.sourceInterlacedCounted":
-    "Kaynak video geçmeli taramalı: okunan {{pictures}} resmin {{interlaced}} tanesi geçmeli. Dönüştürme henüz taramasızlaştırma yapmıyor, bu yüzden iş başlatılmadı.",
+    "Kaynak video geçmeli taramalı: okunan {{pictures}} resmin {{interlaced}} tanesi geçmeli. Uzman profilli bir kodlamada ya da süresi bilinmeyen bir kaynağın kodlamasında taramasızlaştırma yapılmaz, bu yüzden iş başlatılmadı.",
   "transcoding.job.reason.sourceScanUnknown":
     "Analiz kaynak videonun resimlerini okumadı, bu yüzden geçmeli olup olmadıklarını söyleyemiyor. Dosyayı yeniden analiz etmek bunu netleştirir.",
   "transcoding.job.reason.sourceScanUnknownCodec":
@@ -15681,6 +15681,17 @@ const tr: LocaleDictionary = {
   "transcoding.record.hdr.KEPT_WITHOUT_METADATA":
     "HDR korundu, mastering üst verisi olmadan",
   "transcoding.record.hdr.TONE_MAPPED": "HDR, SDR'ye dönüştürüldü",
+  "transcoding.record.fields": "Geçmeli tarama",
+  "transcoding.record.fields.PROGRESSIVE": "Aşamalı, olduğu gibi bırakıldı",
+  "transcoding.record.fields.SOFT_TELECINE":
+    "Pulldown bayraklı film, olduğu gibi bırakıldı",
+  "transcoding.record.fields.HARD_TELECINE":
+    "Telesine film, film kare hızına ters telesine",
+  "transcoding.record.fields.INTERLACED":
+    "Geçmeli, alan hızında taramasızlaştırıldı",
+  "transcoding.record.fields.MIXED":
+    "Karışık veya belirsiz, alan hızında taramasızlaştırıldı",
+  "transcoding.record.fields.UNKNOWN": "Bu sürüm tarafından bilinmiyor",
   "transcoding.record.bitDepth.SOURCE": "Kaynakla aynı",
   "transcoding.record.sourceBitDepth": "Kaynak bit derinliği",
   "transcoding.record.bits": "{{count}} bit",

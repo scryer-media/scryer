@@ -139,6 +139,9 @@ pub fn pass_spec(pass: &TranscodePass) -> command::PassSpec {
                 first_segment: pass.resume.map_or(0, |resume| resume.first_segment),
                 cut_every_us: Some(CUT_EVERY_US),
                 expert: None,
+                fields: video.fields.map(|fields| command::Fields::Measure {
+                    duration_us: fields.duration_us,
+                }),
             },
         }),
         tracks: pass
@@ -252,6 +255,7 @@ fn expert_video(
         first_segment: pass.resume.map_or(0, |resume| resume.first_segment),
         cut_every_us: Some(CUT_EVERY_US),
         expert: Some(arguments.to_vec()),
+        fields: None,
     }
 }
 
@@ -467,6 +471,7 @@ pub(crate) mod tests {
                 crop_even: false,
                 scale: None,
                 tonemap: None,
+                fields: None,
                 dolby_vision: false,
                 dolby_vision_dual_layer: false,
                 tuning: Vec::new(),

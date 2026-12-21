@@ -7542,11 +7542,11 @@ const sr: LocaleDictionary = {
   "transcoding.job.reason.passEnd.stopTimedOut":
     "Кодирање стално не успева: ffmpeg се није зауставио када му је наложено. Радник не преузима друго кодирање док се не заврши.",
   "transcoding.job.reason.sourceInterlaced":
-    "Изворни видео је проплетен, а транскодирање још не уклања проплитање, па задатак није покренут.",
+    "Изворни видео је проплетен. Кодирање са профилом „Стручно”, или извора непознате дужине, не уклања проплитање, па задатак није покренут.",
   "transcoding.job.reason.sourceInterlacedOrder":
-    "Изворни видео је проплетен ({{order}}), а транскодирање још не уклања проплитање, па задатак није покренут.",
+    "Изворни видео је проплетен ({{order}}). Кодирање са профилом „Стручно”, или извора непознате дужине, не уклања проплитање, па задатак није покренут.",
   "transcoding.job.reason.sourceInterlacedCounted":
-    "Изворни видео је проплетен: {{interlaced}} од {{pictures}} прочитаних слика је проплетено. Транскодирање још не уклања проплитање, па задатак није покренут.",
+    "Изворни видео је проплетен: {{interlaced}} од {{pictures}} прочитаних слика је проплетено. Кодирање са профилом „Стручно”, или извора непознате дужине, не уклања проплитање, па задатак није покренут.",
   "transcoding.job.reason.sourceScanUnknown":
     "Анализа није прочитала слике изворног видеа, па не може да утврди да ли су проплетене. Поновна анализа датотеке ће то решити.",
   "transcoding.job.reason.sourceScanUnknownCodec":
@@ -15950,6 +15950,17 @@ const sr: LocaleDictionary = {
   "transcoding.record.hdr.KEPT_WITHOUT_METADATA":
     "HDR задржан, без метаподатака мастеринга",
   "transcoding.record.hdr.TONE_MAPPED": "HDR конвертован у SDR",
+  "transcoding.record.fields": "Проплитање",
+  "transcoding.record.fields.PROGRESSIVE": "Прогресивно, остављено без измена",
+  "transcoding.record.fields.SOFT_TELECINE":
+    "Филм са pulldown ознакама, остављено без измена",
+  "transcoding.record.fields.HARD_TELECINE":
+    "Филм са телесинеом, обрнути телесине на брзину филма",
+  "transcoding.record.fields.INTERLACED":
+    "Проплетено, проплитање уклоњено брзином поља",
+  "transcoding.record.fields.MIXED":
+    "Мешовито или нејасно, проплитање уклоњено брзином поља",
+  "transcoding.record.fields.UNKNOWN": "Непознато овој верзији",
   "transcoding.record.bitDepth.SOURCE": "Исто као извор",
   "transcoding.record.sourceBitDepth": "Битска дубина извора",
   "transcoding.record.bits": "{{count}} бита",

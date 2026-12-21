@@ -270,6 +270,7 @@ fn report(end: PassEnd) -> PassReport {
         fault: None,
         hashes_unverified: false,
         carried: None,
+        fields: None,
     }
 }
 
@@ -1138,6 +1139,47 @@ fn what_a_worker_ran_is_carried_to_the_queue() {
         Some((9, 1))
     );
     assert_eq!(pass_end(report(PassEnd::PassRefused)).ran, None);
+}
+
+/// What a worker's field samples found travels with what it ran, as the
+/// record's own outcome, one for each class the link carries.
+#[test]
+fn what_a_workers_field_samples_found_is_carried_with_its_run() {
+    use scryer_application::transcoding::record::FieldsOutcome;
+    use scryer_transcode_command::field_scan::{FieldClass, FieldScan};
+    use scryer_transcode_link::checkin::FfmpegSource;
+    use scryer_transcode_link::messages::{FfmpegIdentity, Ran};
+    let ran = Ran {
+        argv: vec!["-i".to_string()],
+        cut: false,
+        ffmpeg: FfmpegIdentity {
+            version: None,
+            release: None,
+            fork: None,
+            source: FfmpegSource::Bundled,
+        },
+    };
+    let found = |class: Option<FieldClass>| {
+        let mut done = report(PassEnd::PassDone);
+        done.ran = Some(ran.clone());
+        done.fields = class.map(|class| FieldScan {
+            class,
+            first_frame_us: Some(0),
+            spans: Vec::new(),
+        });
+        pass_end(done).ran.expect("the run is carried").fields
+    };
+    assert_eq!(found(None), None);
+    for (class, outcome) in [
+        (FieldClass::Progressive, FieldsOutcome::Progressive),
+        (FieldClass::SoftTelecine, FieldsOutcome::SoftTelecine),
+        (FieldClass::HardTelecine, FieldsOutcome::HardTelecine),
+        (FieldClass::Interlaced, FieldsOutcome::Interlaced),
+        (FieldClass::Mixed, FieldsOutcome::Mixed),
+        (FieldClass::Unknown, FieldsOutcome::Unknown),
+    ] {
+        assert_eq!(found(Some(class)), Some(outcome));
+    }
 }
 
 /// A next run that reads another source, as each play item of a disc job

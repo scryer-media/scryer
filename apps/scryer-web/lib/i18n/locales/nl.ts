@@ -7756,11 +7756,11 @@ const nl: LocaleDictionary = {
   "transcoding.job.reason.passEnd.stopTimedOut":
     "De codering bleef mislukken: ffmpeg stopte niet toen dat werd gevraagd. De worker neemt geen andere codering aan totdat het is beëindigd.",
   "transcoding.job.reason.sourceInterlaced":
-    "De bronvideo is geïnterlinieerd en een transcode deïnterlinieert nog niet, dus de taak is niet gestart.",
+    "De bronvideo is geïnterlinieerd. Een codering met een Expert-profiel, of van een bron met onbekende lengte, wordt niet gedeïnterlinieerd, dus de taak is niet gestart.",
   "transcoding.job.reason.sourceInterlacedOrder":
-    "De bronvideo is geïnterlinieerd ({{order}}) en een transcode deïnterlinieert nog niet, dus de taak is niet gestart.",
+    "De bronvideo is geïnterlinieerd ({{order}}). Een codering met een Expert-profiel, of van een bron met onbekende lengte, wordt niet gedeïnterlinieerd, dus de taak is niet gestart.",
   "transcoding.job.reason.sourceInterlacedCounted":
-    "De bronvideo is geïnterlinieerd: {{interlaced}} van de {{pictures}} gelezen beelden zijn geïnterlinieerd. Een transcode deïnterlinieert nog niet, dus de taak is niet gestart.",
+    "De bronvideo is geïnterlinieerd: {{interlaced}} van de {{pictures}} gelezen beelden zijn geïnterlinieerd. Een codering met een Expert-profiel, of van een bron met onbekende lengte, wordt niet gedeïnterlinieerd, dus de taak is niet gestart.",
   "transcoding.job.reason.sourceScanUnknown":
     "De analyse heeft de beelden van de bronvideo niet gelezen en kan dus niet bepalen of ze geïnterlinieerd zijn. Analyseer het bestand opnieuw om dat te beslissen.",
   "transcoding.job.reason.sourceScanUnknownCodec":
@@ -16002,6 +16002,17 @@ const nl: LocaleDictionary = {
   "transcoding.record.hdr.KEPT_WITHOUT_METADATA":
     "HDR behouden, zonder masteringmetadata",
   "transcoding.record.hdr.TONE_MAPPED": "HDR omgezet naar SDR",
+  "transcoding.record.fields": "Interliniëring",
+  "transcoding.record.fields.PROGRESSIVE": "Progressief, ongewijzigd",
+  "transcoding.record.fields.SOFT_TELECINE":
+    "Film met pulldown-vlaggen, ongewijzigd",
+  "transcoding.record.fields.HARD_TELECINE":
+    "Getelecinede film, inverse telecine naar filmsnelheid",
+  "transcoding.record.fields.INTERLACED":
+    "Geïnterlinieerd, gedeïnterlinieerd op veldsnelheid",
+  "transcoding.record.fields.MIXED":
+    "Gemengd of onduidelijk, gedeïnterlinieerd op veldsnelheid",
+  "transcoding.record.fields.UNKNOWN": "Onbekend voor deze versie",
   "transcoding.record.bitDepth.SOURCE": "Zelfde als bron",
   "transcoding.record.sourceBitDepth": "Bitdiepte van de bron",
   "transcoding.record.bits": "{{count}} bits",
