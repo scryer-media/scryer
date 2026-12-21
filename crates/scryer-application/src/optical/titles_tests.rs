@@ -142,3 +142,163 @@ fn a_fact_unknown_before_the_read_is_no_difference() {
     assert!(same(&unknown.clip_streams[0], &known.clip_streams[0]));
     assert!(!same(&known.items[0].2, &Some(11)));
 }
+
+/// The disc of [`disc`] with a third title, 00003, playing the second half of the clip and holding
+/// on a still: the reader cannot describe it.
+fn disc_with_a_held_title() -> Vec<(&'static str, Vec<u8>)> {
+    let (mut files, _) = disc();
+    let mut held = playlist(&[("00001", 65_536, 131_072)]);
+    // The first play item's still mode, after its length field.
+    held[50 + 2 + 29] = 1;
+    // The frame lists files in path order.
+    files.insert(3, ("BDMV/PLAYLIST/00003.mpls", held));
+    files
+}
+
+fn selected(id: &str, episodes: &[&str]) -> scryer_domain::OpticalSelectedTitle {
+    scryer_domain::OpticalSelectedTitle {
+        disc_title_id: id.into(),
+        episode_ids: episodes.iter().map(|e| e.to_string()).collect(),
+    }
+}
+
+/// The harness's import, its navigation stored, for the library title
+/// `title_id`.
+fn import_of(
+    harness: &crate::optical::test_harness::Harness,
+    title_id: &str,
+) -> scryer_domain::OpticalImport {
+    use crate::optical::test_harness::IMPORT_ID;
+    folder::store_navigation_blocking(
+        harness.scratch(),
+        IMPORT_ID,
+        &frame(&disc_with_a_held_title()),
+    )
+    .unwrap();
+    let mut row = harness.imports.row.lock().unwrap().clone().unwrap();
+    row.title_id = Some(title_id.into());
+    row
+}
+
+fn assert_held_title_refused(error: crate::AppError) {
+    assert_eq!(error.validation_reason(), Some(refusal::TITLE_UNSUPPORTED));
+    assert_eq!(
+        error.refusal_facts(),
+        [crate::RefusalFact::list(
+            refusal::TITLE_IDS_FACT,
+            vec!["00003".to_string()]
+        )]
+    );
+}
+
+#[test]
+fn the_held_title_is_one_the_reader_cannot_describe() {
+    use crate::optical::test_harness::IMPORT_ID;
+    let scratch = tempfile::tempdir().unwrap();
+    folder::store_navigation_blocking(scratch.path(), IMPORT_ID, &frame(&disc_with_a_held_title()))
+        .unwrap();
+    let (_, disc) = probe_stored_navigation_blocking(scratch.path(), IMPORT_ID).unwrap();
+    let status = |id: &str| {
+        disc.titles
+            .iter()
+            .find(|title| title.id == id)
+            .map(|title| title.report.status)
+    };
+    assert_eq!(
+        status("00003"),
+        Some(scryer_media_types::ProbeStatus::Unsupported)
+    );
+    assert_ne!(
+        status("00001"),
+        Some(scryer_media_types::ProbeStatus::Unsupported)
+    );
+    assert_ne!(status("00001"), None);
+}
+
+#[tokio::test]
+async fn a_film_selection_naming_a_title_the_reader_cannot_describe_is_refused() {
+    use crate::optical::test_harness::Harness;
+    let harness = Harness::new(scryer_domain::OpticalReadPhase::Ready);
+    let film = harness
+        .app
+        .add_title(
+            &harness.admin,
+            scryer_domain::NewTitle {
+                name: "Synthetic Film".into(),
+                facet: scryer_domain::MediaFacet::Movie,
+                ..Default::default()
+            },
+        )
+        .await
+        .unwrap();
+    let row = import_of(&harness, &film.id);
+    let error = harness
+        .app
+        .check_optical_selection(&row, &[selected("00001", &[]), selected("00003", &[])])
+        .await
+        .unwrap_err();
+    assert_held_title_refused(error);
+    harness
+        .app
+        .check_optical_selection(&row, &[selected("00001", &[])])
+        .await
+        .unwrap();
+}
+
+#[tokio::test]
+async fn a_series_selection_naming_a_title_the_reader_cannot_describe_is_refused() {
+    use crate::optical::test_harness::Harness;
+    let harness = Harness::new(scryer_domain::OpticalReadPhase::Ready);
+    let show = harness
+        .app
+        .add_title(
+            &harness.admin,
+            scryer_domain::NewTitle {
+                name: "Synthetic Show".into(),
+                facet: scryer_domain::MediaFacet::Series,
+                ..Default::default()
+            },
+        )
+        .await
+        .unwrap();
+    let mut episodes = Vec::new();
+    for number in ["1", "2"] {
+        let episode = harness
+            .app
+            .create_episode(
+                &harness.admin,
+                show.id.clone(),
+                None,
+                "standard".into(),
+                Some("1".into()),
+                Some(number.into()),
+                None,
+                None,
+                None,
+                Some(1_440),
+                false,
+                false,
+            )
+            .await
+            .unwrap();
+        episodes.push(episode.id);
+    }
+    let row = import_of(&harness, &show.id);
+    let error = harness
+        .app
+        .check_optical_selection(
+            &row,
+            &[
+                selected("00001", &[episodes[0].as_str()]),
+                selected("00003", &[episodes[1].as_str()]),
+            ],
+        )
+        .await
+        .unwrap_err();
+    assert_held_title_refused(error);
+    harness
+        .app
+        .check_optical_selection(&row, &[selected("00001", &[episodes[0].as_str()])])
+        .await
+        .unwrap();
+}

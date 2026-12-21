@@ -258,7 +258,7 @@ impl AppUseCase {
     /// twice, and none is a play-all or a duplicate of another chosen one.
     /// The episodes are read in one call.
     #[cfg(feature = "runtime-media-analysis")]
-    async fn check_optical_selection(
+    pub(super) async fn check_optical_selection(
         &self,
         row: &OpticalImport,
         titles: &[OpticalSelectedTitle],
@@ -349,7 +349,7 @@ impl AppUseCase {
     }
 
     #[cfg(not(feature = "runtime-media-analysis"))]
-    async fn check_optical_selection(
+    pub(super) async fn check_optical_selection(
         &self,
         _row: &OpticalImport,
         _titles: &[OpticalSelectedTitle],
