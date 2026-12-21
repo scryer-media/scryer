@@ -247,8 +247,14 @@ pub struct OpticalImportPayload {
     disc_eject_code: Option<String>,
     /// The disc's size in bytes; 0 while it is unknown.
     total_bytes: Long,
-    /// Bytes read so far.
+    /// Bytes Scryer has received from the worker so far.
     received_bytes: Long,
+    /// Bytes the worker's reader has read of the disc, when it says; null
+    /// when unknown. A reader that copies the disc on the worker first, as
+    /// MakeMKV, reads it all before Scryer receives a byte.
+    reader_read_bytes: Option<Long>,
+    /// Bytes the worker's reader will read; null when unknown.
+    reader_total_bytes: Option<Long>,
     /// The library title the read was started for; null until it starts.
     title_id: Option<ID>,
     /// That library title's name; null until the read starts.
@@ -329,6 +335,12 @@ impl OpticalImportPayload {
             disc_eject_code: row.disc_eject_code,
             total_bytes: long(row.total_bytes),
             received_bytes: long(row.received_bytes),
+            reader_read_bytes: row
+                .reader_progress
+                .map(|progress| long(progress.read_bytes)),
+            reader_total_bytes: row
+                .reader_progress
+                .map(|progress| long(progress.total_bytes)),
             title_id: row.title_id.map(ID),
             title_name: row.title_name,
             title_facet: row

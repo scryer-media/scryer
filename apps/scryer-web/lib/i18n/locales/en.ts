@@ -16869,8 +16869,10 @@ const en: LocaleDictionary = {
   "optical.status.expired": "Expired",
   "optical.status.failed": "Failed",
   "optical.status.attentionUnknown": "This import needs attention.",
-  "optical.progress.readOf": "{{received}} of {{total}} read",
-  "optical.progress.readSoFar": "{{received}} read so far",
+  "optical.progress.workerReadOf":
+    "Reading the disc on the worker: {{read}} of {{total}}",
+  "optical.progress.copyOf": "Copying to Scryer: {{received}} of {{total}}",
+  "optical.progress.copySoFar": "Copying to Scryer: {{received}} so far",
   "optical.action.view": "View",
   "optical.action.review": "Review",
   "optical.action.tryMakemkv": "Try MakeMKV",

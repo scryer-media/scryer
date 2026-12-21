@@ -451,14 +451,24 @@ impl LinkHandler {
                 job,
                 run,
                 encoded_us,
-                ..
+                read_bytes,
+                total_bytes,
             } => {
                 if scryer_application::optical::is_navigation_job(&job) {
                     return;
                 }
-                self.app
-                    .transcode_job_encoded_progress(worker_id, &job, run, encoded_us)
-                    .await;
+                match (read_bytes, total_bytes) {
+                    (Some(read_bytes), Some(total_bytes)) => {
+                        self.app
+                            .optical_reader_progress(worker_id, &job, run, read_bytes, total_bytes)
+                            .await;
+                    }
+                    (Some(_), None) | (None, Some(_)) | (None, None) => {
+                        self.app
+                            .transcode_job_encoded_progress(worker_id, &job, run, encoded_us)
+                            .await;
+                    }
+                }
             }
             Notice::TrialEnded { trial, end } => {
                 if !self.registry.trial_ended(id, &trial, end) {

@@ -319,6 +319,7 @@ impl AppUseCase {
                 attention_code: None,
                 attempt: 0,
                 received_bytes: 0,
+                reader_progress: None,
                 release_reservation: true,
                 at: Utc::now(),
             };

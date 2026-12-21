@@ -124,8 +124,11 @@ turns on the fallback to it, or asks about it.
    policy is refused with `OPTICAL_NO_TRANSCODE_POLICY`. To force one reader for this
    read, `SelectOpticalReader.graphql` first (`null` returns to the default
    order: FreeMKV, then MakeMKV for a Blu-ray when `autoFallback` is on).
-   Follow `readPhase` (`QUEUED`, `READING`, then `READY`) and
-   `receivedBytes` of `totalBytes`. `readersTried` lists each reader's
+   Follow `readPhase` (`QUEUED`, `READING`, then `READY`). While
+   `readerReadBytes` is below `readerTotalBytes`, the worker's reader is
+   still reading the disc (MakeMKV reads it all on the worker before
+   Scryer receives a byte); then follow `receivedBytes` of `totalBytes`,
+   the copy to Scryer. Both are written about once a minute. `readersTried` lists each reader's
    `endCode`. `hashesUnverified: true` means the disc's checksums could not
    be checked on this read. `discRelease` says whether the disc can leave
    the drive: `NEEDED` while the import may still read it, `REMOVABLE`

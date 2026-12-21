@@ -17356,8 +17356,10 @@ const ru: LocaleDictionary = {
   "optical.status.expired": "Истекло",
   "optical.status.failed": "Ошибка",
   "optical.status.attentionUnknown": "Этот импорт требует внимания.",
-  "optical.progress.readOf": "Прочитано {{received}} из {{total}}",
-  "optical.progress.readSoFar": "Пока прочитано {{received}}",
+  "optical.progress.workerReadOf":
+    "Чтение диска на воркере: {{read}} из {{total}}",
+  "optical.progress.copyOf": "Копирование в Scryer: {{received}} из {{total}}",
+  "optical.progress.copySoFar": "Копирование в Scryer: пока {{received}}",
   "optical.action.view": "Открыть",
   "optical.action.review": "Проверить",
   "optical.action.tryMakemkv": "Попробовать MakeMKV",

@@ -17221,8 +17221,10 @@ const hu: LocaleDictionary = {
   "optical.status.expired": "Lejárt",
   "optical.status.failed": "Sikertelen",
   "optical.status.attentionUnknown": "Ez az importálás figyelmet igényel.",
-  "optical.progress.readOf": "{{received}} / {{total}} beolvasva",
-  "optical.progress.readSoFar": "Eddig {{received}} beolvasva",
+  "optical.progress.workerReadOf":
+    "A lemez olvasása a workeren: {{read}} / {{total}}",
+  "optical.progress.copyOf": "Másolás a Scryerbe: {{received}} / {{total}}",
+  "optical.progress.copySoFar": "Másolás a Scryerbe: eddig {{received}}",
   "optical.action.view": "Megtekintés",
   "optical.action.review": "Áttekintés",
   "optical.action.tryMakemkv": "MakeMKV kipróbálása",

@@ -16977,8 +16977,10 @@ const cs: LocaleDictionary = {
   "optical.status.expired": "Vypršelo",
   "optical.status.failed": "Selhalo",
   "optical.status.attentionUnknown": "Tento import vyžaduje pozornost.",
-  "optical.progress.readOf": "Přečteno {{received}} z {{total}}",
-  "optical.progress.readSoFar": "Zatím přečteno {{received}}",
+  "optical.progress.workerReadOf":
+    "Čtení disku na pracovním uzlu: {{read}} z {{total}}",
+  "optical.progress.copyOf": "Kopírování do Scryeru: {{received}} z {{total}}",
+  "optical.progress.copySoFar": "Kopírování do Scryeru: zatím {{received}}",
   "optical.action.view": "Zobrazit",
   "optical.action.review": "Zkontrolovat",
   "optical.action.tryMakemkv": "Zkusit MakeMKV",

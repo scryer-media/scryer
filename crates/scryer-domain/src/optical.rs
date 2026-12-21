@@ -124,6 +124,10 @@ pub struct OpticalImport {
     pub total_bytes: u64,
     pub reserved_bytes: u64,
     pub received_bytes: u64,
+    /// How far the worker's reader has read the disc, when it says; a
+    /// reader that copies the disc on the worker before sending it, as
+    /// MakeMKV, reads it all before Scryer receives a byte.
+    pub reader_progress: Option<OpticalReaderProgress>,
     pub expires_at: DateTime<Utc>,
     pub selection_json: Option<String>,
     /// The library title the read was started for; `None` until started.
@@ -210,6 +214,7 @@ impl OpticalImport {
             total_bytes: 0,
             reserved_bytes: 0,
             received_bytes: 0,
+            reader_progress: None,
             expires_at: now + chrono::Duration::days(7),
             selection_json: None,
             title_id: None,
@@ -330,6 +335,21 @@ pub struct OpticalUnreadableFile {
     pub bytes: Option<u64>,
 }
 
+/// How far a worker's reader has read a disc: bytes read of the bytes it
+/// will read.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct OpticalReaderProgress {
+    pub read_bytes: u64,
+    pub total_bytes: u64,
+}
+
+impl OpticalReaderProgress {
+    /// Whether the reader has read all it will read.
+    pub fn done(&self) -> bool {
+        self.read_bytes >= self.total_bytes
+    }
+}
+
 /// A change to a read, kept on its inspection.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct OpticalReadChange {
@@ -342,6 +362,8 @@ pub struct OpticalReadChange {
     pub attention_code: Option<String>,
     pub attempt: u32,
     pub received_bytes: u64,
+    /// How far the worker's reader has read; `None` clears it.
+    pub reader_progress: Option<OpticalReaderProgress>,
     /// Whether the read's space reservation ends.
     pub release_reservation: bool,
     pub at: DateTime<Utc>,

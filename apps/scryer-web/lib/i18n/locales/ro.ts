@@ -17525,8 +17525,10 @@ const ro: LocaleDictionary = {
   "optical.status.expired": "Expirat",
   "optical.status.failed": "Eșuat",
   "optical.status.attentionUnknown": "Acest import necesită atenție.",
-  "optical.progress.readOf": "{{received}} din {{total}} citiți",
-  "optical.progress.readSoFar": "{{received}} citiți până acum",
+  "optical.progress.workerReadOf":
+    "Se citește discul pe worker: {{read}} din {{total}}",
+  "optical.progress.copyOf": "Se copiază în Scryer: {{received}} din {{total}}",
+  "optical.progress.copySoFar": "Se copiază în Scryer: {{received}} până acum",
   "optical.action.view": "Vezi",
   "optical.action.review": "Revizuiește",
   "optical.action.tryMakemkv": "Încearcă MakeMKV",

@@ -242,6 +242,7 @@ impl AppUseCase {
                 attention_code: Some(refusal::READ_INCOMPLETE.to_owned()),
                 attempt: 0,
                 received_bytes: 0,
+                reader_progress: None,
                 release_reservation: true,
                 at: Utc::now(),
             };

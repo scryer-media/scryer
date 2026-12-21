@@ -17194,8 +17194,10 @@ const sr: LocaleDictionary = {
   "optical.status.expired": "Истекло",
   "optical.status.failed": "Није успело",
   "optical.status.attentionUnknown": "Овај увоз захтева пажњу.",
-  "optical.progress.readOf": "Прочитано {{received}} од {{total}}",
-  "optical.progress.readSoFar": "Досад прочитано {{received}}",
+  "optical.progress.workerReadOf":
+    "Читање диска на воркеру: {{read}} од {{total}}",
+  "optical.progress.copyOf": "Копирање у Scryer: {{received}} од {{total}}",
+  "optical.progress.copySoFar": "Копирање у Scryer: до сада {{received}}",
   "optical.action.view": "Прикажи",
   "optical.action.review": "Прегледај",
   "optical.action.tryMakemkv": "Пробај MakeMKV",

@@ -17151,8 +17151,11 @@ const fi: LocaleDictionary = {
   "optical.status.expired": "Vanhentunut",
   "optical.status.failed": "Epäonnistui",
   "optical.status.attentionUnknown": "Tämä tuonti vaatii huomiota.",
-  "optical.progress.readOf": "{{received}}/{{total}} luettu",
-  "optical.progress.readSoFar": "{{received}} luettu tähän mennessä",
+  "optical.progress.workerReadOf":
+    "Levyä luetaan työntekijällä: {{read}} / {{total}}",
+  "optical.progress.copyOf": "Kopioidaan Scryeriin: {{received}} / {{total}}",
+  "optical.progress.copySoFar":
+    "Kopioidaan Scryeriin: tähän mennessä {{received}}",
   "optical.action.view": "Näytä",
   "optical.action.review": "Tarkista",
   "optical.action.tryMakemkv": "Kokeile MakeMKV:tä",

@@ -128,6 +128,9 @@ export type OpticalImport = {
   /** Long scalars, as the API sends them. */
   totalBytes: number | string;
   receivedBytes: number | string;
+  /** Bytes the worker's reader has read and will read; null when unknown. */
+  readerReadBytes: number | string | null;
+  readerTotalBytes: number | string | null;
   titleId: string | null;
   /** The library title's name; null until the read starts. */
   titleName: string | null;
@@ -158,6 +161,8 @@ const IMPORT_FIELDS = `
     discEjectCode
     totalBytes
     receivedBytes
+    readerReadBytes
+    readerTotalBytes
     titleId
     titleName
     titleFacet

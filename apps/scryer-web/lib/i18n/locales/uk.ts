@@ -17221,8 +17221,10 @@ const uk: LocaleDictionary = {
   "optical.status.expired": "Термін минув",
   "optical.status.failed": "Помилка",
   "optical.status.attentionUnknown": "Цей імпорт потребує уваги.",
-  "optical.progress.readOf": "Прочитано {{received}} з {{total}}",
-  "optical.progress.readSoFar": "Поки прочитано {{received}}",
+  "optical.progress.workerReadOf":
+    "Читання диска на воркері: {{read}} з {{total}}",
+  "optical.progress.copyOf": "Копіювання до Scryer: {{received}} з {{total}}",
+  "optical.progress.copySoFar": "Копіювання до Scryer: поки {{received}}",
   "optical.action.view": "Відкрити",
   "optical.action.review": "Переглянути",
   "optical.action.tryMakemkv": "Спробувати MakeMKV",

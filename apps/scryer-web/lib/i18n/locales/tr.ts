@@ -16922,8 +16922,11 @@ const tr: LocaleDictionary = {
   "optical.status.expired": "Süresi doldu",
   "optical.status.failed": "Başarısız",
   "optical.status.attentionUnknown": "Bu içe aktarma ilgi bekliyor.",
-  "optical.progress.readOf": "{{total}} içinden {{received}} okundu",
-  "optical.progress.readSoFar": "Şimdiye kadar {{received}} okundu",
+  "optical.progress.workerReadOf":
+    "Disk worker üzerinde okunuyor: {{read}} / {{total}}",
+  "optical.progress.copyOf": "Scryer'a kopyalanıyor: {{received}} / {{total}}",
+  "optical.progress.copySoFar":
+    "Scryer'a kopyalanıyor: şu ana kadar {{received}}",
   "optical.action.view": "Görüntüle",
   "optical.action.review": "İncele",
   "optical.action.tryMakemkv": "MakeMKV'yi dene",

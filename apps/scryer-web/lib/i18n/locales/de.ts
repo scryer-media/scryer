@@ -17433,8 +17433,10 @@ const de: LocaleDictionary = {
   "optical.status.expired": "Abgelaufen",
   "optical.status.failed": "Fehlgeschlagen",
   "optical.status.attentionUnknown": "Dieser Import erfordert Aufmerksamkeit.",
-  "optical.progress.readOf": "{{received}} von {{total}} gelesen",
-  "optical.progress.readSoFar": "Bisher {{received}} gelesen",
+  "optical.progress.workerReadOf":
+    "Disc wird auf dem Worker gelesen: {{read}} von {{total}}",
+  "optical.progress.copyOf": "Kopieren nach Scryer: {{received}} von {{total}}",
+  "optical.progress.copySoFar": "Kopieren nach Scryer: bisher {{received}}",
   "optical.action.view": "Anzeigen",
   "optical.action.review": "Prüfen",
   "optical.action.tryMakemkv": "MakeMKV versuchen",

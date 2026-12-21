@@ -17577,8 +17577,11 @@ const el: LocaleDictionary = {
   "optical.status.expired": "Έληξε",
   "optical.status.failed": "Απέτυχε",
   "optical.status.attentionUnknown": "Αυτή η εισαγωγή χρειάζεται προσοχή.",
-  "optical.progress.readOf": "Διαβάστηκαν {{received}} από {{total}}",
-  "optical.progress.readSoFar": "Διαβάστηκαν {{received}} μέχρι τώρα",
+  "optical.progress.workerReadOf":
+    "Ανάγνωση του δίσκου στον worker: {{read}} από {{total}}",
+  "optical.progress.copyOf": "Αντιγραφή στο Scryer: {{received}} από {{total}}",
+  "optical.progress.copySoFar":
+    "Αντιγραφή στο Scryer: {{received}} μέχρι στιγμής",
   "optical.action.view": "Προβολή",
   "optical.action.review": "Έλεγχος",
   "optical.action.tryMakemkv": "Δοκιμή MakeMKV",

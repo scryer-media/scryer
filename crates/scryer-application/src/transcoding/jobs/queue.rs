@@ -809,8 +809,9 @@ struct QueueState {
     /// the import writes after its copy ended is turned into. At most
     /// [`ENDED_DISC_COPIES_KEPT`]; an end that fell out is written unknown.
     ended_disc_copies: std::collections::VecDeque<(String, scryer_domain::DiscCopyEnd)>,
-    /// When each running optical read last wrote its bytes received.
-    optical_noted: HashMap<String, Instant>,
+    /// Each running optical read's progress not yet written and when it
+    /// last wrote it; one entry per read on a worker.
+    optical_noted: HashMap<String, optical_read::OpticalReadNoted>,
     /// Disc reads waiting for their disc whose drive's disc is being
     /// checked now, by job id.
     optical_disc_checks: HashSet<String>,
@@ -4961,6 +4962,9 @@ impl AppUseCase {
         run: u32,
         encoded_us: u64,
     ) {
+        if crate::optical::is_navigation_job(job_id) {
+            return;
+        }
         if crate::transcoding::compare::is_compare_job(job_id) {
             self.transcode_comparison_encoded_progress(worker_id, job_id, run, encoded_us);
             return;
@@ -4970,7 +4974,9 @@ impl AppUseCase {
         let Some(job) = state.jobs.get(job_id) else {
             return;
         };
-        if job.state != TranscodeJobState::Running
+        // A disc read's progress is in bytes, from its reader.
+        if job.optical.is_some()
+            || job.state != TranscodeJobState::Running
             || job.run != run
             || job.worker_id.as_deref() != Some(worker_id)
         {

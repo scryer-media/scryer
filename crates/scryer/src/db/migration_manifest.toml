@@ -5155,3 +5155,20 @@ kind = "sql"
 file = "postgres/migrations/0406_optical_disc_eject.sql"
 engine = "postgres"
 scope = "all"
+
+[[migration]]
+version = 407
+description = "optical reader progress"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0407_optical_reader_progress.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0407_optical_reader_progress.sql"
+engine = "postgres"
+scope = "all"

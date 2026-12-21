@@ -44,6 +44,7 @@ function facts(overrides: Partial<OpticalImportFacts>): OpticalImportFacts {
     attentionCode: null,
     totalBytes: 0,
     receivedBytes: 0,
+    readerProgress: null,
     readersTried: [],
     makemkvReady: false,
     titleStates: [],
@@ -179,9 +180,10 @@ test("progress is bytes read of the disc's size, while the read runs", () => {
   });
   const progress = opticalReadProgress(reading);
   assert.equal(progress?.fraction, 0.25);
+  assert.equal(progress?.stage, "COPY_TO_SCRYER");
   assert.match(
     opticalReadProgressLabel(progress!, t),
-    /^\S+ \S+ of \S+ \S+ read$/,
+    /^Copying to Scryer: \S+ \S+ of \S+ \S+$/,
   );
   assert.equal(
     opticalReadProgress({ ...reading, receivedBytes: 50_000_000_000 })
@@ -192,6 +194,34 @@ test("progress is bytes read of the disc's size, while the read runs", () => {
   const unknown = opticalReadProgress({ ...reading, totalBytes: 0 });
   assert.equal(unknown?.fraction, null);
   assert.equal(unknown?.totalBytes, null);
+});
+
+test("a reader reading on the worker shows its stage, then the copy", () => {
+  // MakeMKV reads the disc on the worker before Scryer receives a byte.
+  const reading = facts({
+    readPhase: "READING",
+    totalBytes: 40_000_000_000,
+    receivedBytes: 0,
+    readerProgress: { readBytes: 10_000_000_000, totalBytes: 50_000_000_000 },
+  });
+  const worker = opticalReadProgress(reading);
+  assert.equal(worker?.stage, "WORKER_READ");
+  assert.equal(worker?.fraction, 0.2);
+  assert.match(
+    opticalReadProgressLabel(worker!, t),
+    /^Reading the disc on the worker: \S+ \S+ of \S+ \S+$/,
+  );
+  // A reader that sends as it reads: its own stage, the bytes not added.
+  const streaming = opticalReadProgress({ ...reading, receivedBytes: 8_000_000_000 });
+  assert.equal(streaming?.fraction, 0.2);
+  // The reader is done: the copy to Scryer.
+  const copy = opticalReadProgress({
+    ...reading,
+    receivedBytes: 20_000_000_000,
+    readerProgress: { readBytes: 50_000_000_000, totalBytes: 50_000_000_000 },
+  });
+  assert.equal(copy?.stage, "COPY_TO_SCRYER");
+  assert.equal(copy?.fraction, 0.5);
 });
 
 test("titles without an episode and episodes held twice are flagged", () => {
@@ -223,6 +253,8 @@ test("an import as the API serves it reads as its facts", () => {
     attentionCode: null,
     totalBytes: "50000000000",
     receivedBytes: 12_500_000_000,
+    readerReadBytes: null,
+    readerTotalBytes: null,
     readersTried: [{ reader: "FREE_MKV", endCode: null }],
   });
   assert.equal(read.totalBytes, 50_000_000_000);

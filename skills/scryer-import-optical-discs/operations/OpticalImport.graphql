@@ -23,6 +23,8 @@ query OpticalImport($id: ID!) {
     discEjectCode
     totalBytes
     receivedBytes
+    readerReadBytes
+    readerTotalBytes
     titleId
     titleName
     titleFacet

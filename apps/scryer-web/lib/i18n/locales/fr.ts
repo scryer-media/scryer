@@ -17557,8 +17557,11 @@ const fr: LocaleDictionary = {
   "optical.status.failed": "Échec",
   "optical.status.attentionUnknown":
     "Cette importation demande votre attention.",
-  "optical.progress.readOf": "{{received}} sur {{total}} lus",
-  "optical.progress.readSoFar": "{{received}} lus pour l'instant",
+  "optical.progress.workerReadOf":
+    "Lecture du disque sur le worker : {{read}} sur {{total}}",
+  "optical.progress.copyOf": "Copie vers Scryer : {{received}} sur {{total}}",
+  "optical.progress.copySoFar":
+    "Copie vers Scryer : {{received}} pour l'instant",
   "optical.action.view": "Afficher",
   "optical.action.review": "Vérifier",
   "optical.action.tryMakemkv": "Essayer MakeMKV",

@@ -17207,8 +17207,10 @@ const nb: LocaleDictionary = {
   "optical.status.expired": "Utløpt",
   "optical.status.failed": "Mislyktes",
   "optical.status.attentionUnknown": "Denne importen trenger oppmerksomhet.",
-  "optical.progress.readOf": "{{received}} av {{total}} lest",
-  "optical.progress.readSoFar": "{{received}} lest så langt",
+  "optical.progress.workerReadOf":
+    "Leser disken på arbeideren: {{read}} av {{total}}",
+  "optical.progress.copyOf": "Kopierer til Scryer: {{received}} av {{total}}",
+  "optical.progress.copySoFar": "Kopierer til Scryer: {{received}} så langt",
   "optical.action.view": "Vis",
   "optical.action.review": "Gå gjennom",
   "optical.action.tryMakemkv": "Prøv MakeMKV",

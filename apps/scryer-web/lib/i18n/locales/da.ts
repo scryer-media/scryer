@@ -17180,8 +17180,10 @@ const da: LocaleDictionary = {
   "optical.status.expired": "Udløbet",
   "optical.status.failed": "Mislykkedes",
   "optical.status.attentionUnknown": "Denne import kræver opmærksomhed.",
-  "optical.progress.readOf": "{{received}} af {{total}} læst",
-  "optical.progress.readSoFar": "{{received}} læst indtil videre",
+  "optical.progress.workerReadOf":
+    "Læser disken på arbejderen: {{read}} af {{total}}",
+  "optical.progress.copyOf": "Kopierer til Scryer: {{received}} af {{total}}",
+  "optical.progress.copySoFar": "Kopierer til Scryer: {{received}} indtil nu",
   "optical.action.view": "Vis",
   "optical.action.review": "Gennemse",
   "optical.action.tryMakemkv": "Prøv MakeMKV",

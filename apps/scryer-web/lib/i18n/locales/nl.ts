@@ -17276,8 +17276,10 @@ const nl: LocaleDictionary = {
   "optical.status.expired": "Verlopen",
   "optical.status.failed": "Mislukt",
   "optical.status.attentionUnknown": "Deze import vraagt aandacht.",
-  "optical.progress.readOf": "{{received}} van {{total}} gelezen",
-  "optical.progress.readSoFar": "Tot nu toe {{received}} gelezen",
+  "optical.progress.workerReadOf":
+    "Schijf wordt gelezen op de worker: {{read}} van {{total}}",
+  "optical.progress.copyOf": "Kopiëren naar Scryer: {{received}} van {{total}}",
+  "optical.progress.copySoFar": "Kopiëren naar Scryer: tot nu toe {{received}}",
   "optical.action.view": "Bekijken",
   "optical.action.review": "Beoordelen",
   "optical.action.tryMakemkv": "MakeMKV proberen",

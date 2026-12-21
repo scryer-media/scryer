@@ -28,6 +28,8 @@ export type OpticalImportFacts = {
   attentionCode: string | null;
   totalBytes: number;
   receivedBytes: number;
+  /** How far the worker's reader has read the disc; null when unknown. */
+  readerProgress: { readBytes: number; totalBytes: number } | null;
   /** The readers already tried on this disc. */
   readersTried: readonly OpticalReaderKind[];
   /** Whether the drive's worker has MakeMKV ready to read with. */
@@ -167,44 +169,80 @@ export function opticalImportPresentation(
   }
 }
 
+/**
+ * The stage a running read is in: the worker's reader reading the disc, or
+ * Scryer receiving what it read.
+ */
+export type OpticalReadStage = "WORKER_READ" | "COPY_TO_SCRYER";
+
 export type OpticalReadProgress = {
-  /** Read so far, 0 to 1; null while the disc's size is unknown. */
+  stage: OpticalReadStage;
+  /** The stage's progress, 0 to 1; null while its size is unknown. */
   fraction: number | null;
-  receivedBytes: number;
+  /** Bytes the stage has done. */
+  doneBytes: number;
   totalBytes: number | null;
 };
 
-/** How far the read has come, while it runs. Null when no read is running. */
+/**
+ * How far the read has come, while it runs. Null when no read is running.
+ * The worker's reader stage while its reader says it has more to read,
+ * then the copy to Scryer: one stage at a time, never their sum.
+ */
 export function opticalReadProgress(
   facts: Pick<
     OpticalImportFacts,
-    "state" | "readPhase" | "totalBytes" | "receivedBytes"
+    "state" | "readPhase" | "totalBytes" | "receivedBytes" | "readerProgress"
   >,
 ): OpticalReadProgress | null {
   if (facts.state !== "OPEN" || facts.readPhase !== "READING") return null;
+  const reader = facts.readerProgress;
+  if (reader && reader.totalBytes > 0 && reader.readBytes < reader.totalBytes) {
+    const read = Math.max(reader.readBytes, 0);
+    return {
+      stage: "WORKER_READ",
+      fraction: Math.min(read / reader.totalBytes, 1),
+      doneBytes: read,
+      totalBytes: reader.totalBytes,
+    };
+  }
   const received = Math.max(facts.receivedBytes, 0);
   if (facts.totalBytes <= 0) {
-    return { fraction: null, receivedBytes: received, totalBytes: null };
+    return {
+      stage: "COPY_TO_SCRYER",
+      fraction: null,
+      doneBytes: received,
+      totalBytes: null,
+    };
   }
   return {
+    stage: "COPY_TO_SCRYER",
     fraction: Math.min(received / facts.totalBytes, 1),
-    receivedBytes: received,
+    doneBytes: received,
     totalBytes: facts.totalBytes,
   };
 }
 
-/** The progress line: bytes read of the disc's size, or so far. */
+/** The progress line: the stage, and its bytes of its size or so far. */
 export function opticalReadProgressLabel(
   progress: OpticalReadProgress,
   t: Translate,
 ): string {
-  const received = formatByteCount(progress.receivedBytes);
-  return progress.totalBytes === null
-    ? t("optical.progress.readSoFar", { received })
-    : t("optical.progress.readOf", {
-        received,
-        total: formatByteCount(progress.totalBytes),
+  const done = formatByteCount(progress.doneBytes);
+  switch (progress.stage) {
+    case "WORKER_READ":
+      return t("optical.progress.workerReadOf", {
+        read: done,
+        total: formatByteCount(progress.totalBytes ?? 0),
       });
+    case "COPY_TO_SCRYER":
+      return progress.totalBytes === null
+        ? t("optical.progress.copySoFar", { received: done })
+        : t("optical.progress.copyOf", {
+            received: done,
+            total: formatByteCount(progress.totalBytes),
+          });
+  }
 }
 
 /**
@@ -265,9 +303,13 @@ export function opticalImportFacts(
     | "attentionCode"
     | "totalBytes"
     | "receivedBytes"
+    | "readerReadBytes"
+    | "readerTotalBytes"
     | "readersTried"
   >,
 ): OpticalImportFacts {
+  const readerRead = row.readerReadBytes;
+  const readerTotal = row.readerTotalBytes;
   return {
     state: row.state,
     readPhase: row.readPhase,
@@ -275,6 +317,10 @@ export function opticalImportFacts(
     attentionCode: row.attentionCode,
     totalBytes: byteCount(row.totalBytes),
     receivedBytes: byteCount(row.receivedBytes),
+    readerProgress:
+      readerRead === null || readerTotal === null
+        ? null
+        : { readBytes: byteCount(readerRead), totalBytes: byteCount(readerTotal) },
     readersTried: row.readersTried.map((tried) => tried.reader),
     makemkvReady: false,
     titleStates: [],

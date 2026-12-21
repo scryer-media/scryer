@@ -10398,3 +10398,93 @@ async fn a_failed_eject_after_a_read_is_kept_with_its_code() {
         )]
     );
 }
+
+/// A reader that copies the disc on the worker before sending it, as
+/// MakeMKV, says how far it has read while Scryer has received nothing:
+/// the import shows that progress beside no bytes received, written no
+/// more often than the bytes received are; the bytes received follow.
+#[tokio::test]
+async fn a_read_with_reader_progress_and_no_received_bytes_reports_that_progress() {
+    use scryer_domain::{OpticalReadPhase, OpticalReaderProgress};
+    let mut f = fixture();
+    let imports = Arc::new(TrackingImportRepo::default());
+    f.app = f
+        .app
+        .with_test_overrides(|services| services.with_imports(imports.clone()));
+    let worker =
+        queue_disc_read_with(&f, vec![scryer_domain::OpticalReaderKind::MakeMkv], vec![]).await;
+    f.pass().await;
+    assert_eq!(disc_read_runs(&f, &worker), [(1, 4)]);
+    let written = || async { imports.optical_reads.lock().await.clone() };
+    let before = written().await.len();
+
+    f.app
+        .optical_reader_progress(&worker, "read-job", 1, 4096, 8192)
+        .await;
+    let changes = written().await;
+    assert_eq!(changes.len(), before + 1, "the first progress is written");
+    let last = changes.last().expect("a change");
+    assert_eq!(last.read_phase, OpticalReadPhase::Reading);
+    assert_eq!(last.received_bytes, 0);
+    assert_eq!(
+        last.reader_progress,
+        Some(OpticalReaderProgress {
+            read_bytes: 4096,
+            total_bytes: 8192
+        })
+    );
+
+    // More progress within the minute is kept, not written.
+    f.app
+        .optical_reader_progress(&worker, "read-job", 1, 6144, 8192)
+        .await;
+    assert_eq!(written().await.len(), before + 1);
+    // Progress for another run or worker is not taken.
+    f.app
+        .optical_reader_progress(&worker, "read-job", 2, 8192, 8192)
+        .await;
+    f.app
+        .optical_reader_progress("another-worker", "read-job", 1, 8192, 8192)
+        .await;
+    assert_eq!(written().await.len(), before + 1);
+
+    // The read ends: the reader's progress is cleared with its phase.
+    assert!(
+        f.app
+            .record_transcode_piece(
+                &worker,
+                "read-job",
+                TranscodePiece {
+                    run: 1,
+                    segment: Some(0),
+                    path: "/synthetic-scratch/r1-00800.m2ts".into(),
+                    size: 6144,
+                    crc: None,
+                    item: None,
+                },
+            )
+            .await
+            .expect("recorded")
+    );
+    f.app
+        .optical_read_pass_ended(
+            &worker,
+            "read-job",
+            1,
+            pass_end(TranscodePassOutcome::Failed, "PASS_DISC_REMOVED"),
+            Some(crate::optical::refusal::PassReason::DiscRemoved),
+            &scryer_domain::OpticalReadReport {
+                reader: None,
+                tried: vec![],
+                unreadable: Vec::new(),
+                hashes_unverified: false,
+            },
+        )
+        .await
+        .expect("answered");
+    let changes = written().await;
+    assert_eq!(
+        changes.last().and_then(|change| change.reader_progress),
+        None
+    );
+}

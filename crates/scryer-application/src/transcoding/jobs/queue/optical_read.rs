@@ -19,7 +19,10 @@
 
 use std::path::{Path, PathBuf};
 
-use scryer_domain::{OpticalImportState, OpticalReadChange, OpticalReadPhase, OpticalReaderKind};
+use scryer_domain::{
+    OpticalImportState, OpticalReadChange, OpticalReadPhase, OpticalReaderKind,
+    OpticalReaderProgress,
+};
 use scryer_transcode_link::checkin::DriveState;
 
 use super::super::{DiscHold, DiscHoldCause, OpticalRead, OpticalReadStart};
@@ -30,6 +33,38 @@ use crate::optical::{folder, refusal as optical_refusal};
 /// Bytes received are written to the import at most this often while a
 /// read runs, besides at every change of its phase.
 const RECEIVED_EVERY: StdDuration = StdDuration::from_secs(60);
+
+/// A running read's progress as the queue holds it between writes.
+#[derive(Debug, Default)]
+pub(super) struct OpticalReadNoted {
+    /// When the read's bytes were last written; `None` before the first.
+    written: Option<Instant>,
+    /// How far the worker's reader has read, as it last said.
+    reader: Option<OpticalReaderProgress>,
+}
+
+/// Bytes the read's current run has received: its accepted pieces.
+fn run_received(job: &TranscodeJob) -> u64 {
+    job.ledger
+        .pieces
+        .iter()
+        .filter(|piece| piece.run == job.run)
+        .map(|piece| piece.size)
+        .sum()
+}
+
+/// The run's progress: the reader's on the worker until it has read all,
+/// then the bytes Scryer received. One stage at a time, never their sum.
+fn run_progress(
+    reader: Option<OpticalReaderProgress>,
+    received: u64,
+    total: u64,
+) -> JobRunProgress {
+    match reader {
+        Some(reader) if !reader.done() => read_progress(reader.read_bytes, reader.total_bytes),
+        Some(_) | None => read_progress(received, total),
+    }
+}
 
 impl AppUseCase {
     /// Hold a read job queued by an operator's start. Callers check
@@ -293,26 +328,74 @@ impl AppUseCase {
     /// shows it, and the import's bytes received are written at most once
     /// a minute.
     pub(super) async fn optical_piece_recorded(&self, state: &mut QueueState, job: &TranscodeJob) {
-        let received: u64 = job
-            .ledger
-            .pieces
-            .iter()
-            .filter(|piece| piece.run == job.run)
-            .map(|piece| piece.size)
-            .sum();
-        let total = job.optical.as_ref().map_or(0, OpticalRead::total_bytes);
-        if let Some(run) = state.runs.get_mut(&job.id) {
-            run.set_progress(read_progress(received, total)).await;
+        self.optical_progress_changed(state, job).await;
+    }
+
+    /// The worker's reader said how far it has read the disc of a running
+    /// read: kept in memory, shown on its run, and written to the import
+    /// at the same bounded rate as its bytes received.
+    pub async fn optical_reader_progress(
+        &self,
+        worker_id: &str,
+        job_id: &str,
+        run: u32,
+        read_bytes: u64,
+        total_bytes: u64,
+    ) {
+        let progress = OpticalReaderProgress {
+            read_bytes,
+            total_bytes,
+        };
+        let queue = self.transcode_queue();
+        let mut state = queue.state.lock().await;
+        let Some(job) = state.jobs.get(job_id) else {
+            return;
+        };
+        if job.optical.is_none()
+            || job.state != TranscodeJobState::Running
+            || job.run != run
+            || job.worker_id.as_deref() != Some(worker_id)
+        {
+            return;
         }
-        let now = Instant::now();
-        let due = state
+        let job = job.clone();
+        state
             .optical_noted
-            .get(&job.id)
-            .is_none_or(|noted| now.duration_since(*noted) >= RECEIVED_EVERY);
+            .entry(job.id.clone())
+            .or_default()
+            .reader = Some(progress);
+        self.optical_progress_changed(&mut state, &job).await;
+    }
+
+    /// Show a running read's progress on its run, and write it to the
+    /// import when [`RECEIVED_EVERY`] has passed since the last write.
+    async fn optical_progress_changed(&self, state: &mut QueueState, job: &TranscodeJob) {
+        let received = run_received(job);
+        let total = job.optical.as_ref().map_or(0, OpticalRead::total_bytes);
+        let noted = state.optical_noted.entry(job.id.clone()).or_default();
+        let reader = noted.reader;
+        let now = Instant::now();
+        let due = noted
+            .written
+            .is_none_or(|written| now.duration_since(written) >= RECEIVED_EVERY);
         if due {
-            state.optical_noted.insert(job.id.clone(), now);
-            self.note_optical_read(job, OpticalReadPhase::Reading, received)
+            noted.written = Some(now);
+        }
+        if let Some(run) = state.runs.get_mut(&job.id) {
+            run.set_progress(run_progress(reader, received, total))
                 .await;
+        }
+        if due {
+            self.change_optical_import_read(
+                job,
+                OpticalImportState::Open,
+                OpticalReadPhase::Reading,
+                None,
+                received,
+                reader,
+                false,
+            )
+            .await;
         }
     }
 
@@ -563,6 +646,7 @@ impl AppUseCase {
             OpticalReadPhase::HeldForDisc,
             Some(cause.code().to_string()),
             0,
+            None,
             false,
         )
         .await;
@@ -708,6 +792,7 @@ impl AppUseCase {
             phase,
             reason,
             received,
+            None,
             true,
         )
         .await;
@@ -739,6 +824,7 @@ impl AppUseCase {
             phase,
             None,
             received,
+            None,
             false,
         )
         .await;
@@ -769,6 +855,7 @@ impl AppUseCase {
         phase: OpticalReadPhase,
         reason: Option<String>,
         received: u64,
+        reader: Option<OpticalReaderProgress>,
         release_reservation: bool,
     ) {
         let Some(id) = job.subject.optical_import_id() else {
@@ -782,6 +869,7 @@ impl AppUseCase {
             attention_code: reason,
             attempt: job.run,
             received_bytes: received,
+            reader_progress: reader,
             release_reservation,
             at: Utc::now(),
         };
@@ -864,4 +952,34 @@ fn promote_blocking(
     // the title jobs read.
     let listing = folder::read_listing_blocking(scratch, optical_import_id)?;
     folder::copy_navigation_into_tree_blocking(scratch, optical_import_id, &listing)
+}
+
+#[cfg(test)]
+mod progress_tests {
+    use super::*;
+
+    fn reader(read_bytes: u64, total_bytes: u64) -> Option<OpticalReaderProgress> {
+        Some(OpticalReaderProgress {
+            read_bytes,
+            total_bytes,
+        })
+    }
+
+    #[test]
+    fn a_run_shows_one_stage_at_a_time_never_their_sum() {
+        // The reader is still reading on the worker: its progress.
+        assert_eq!(run_progress(reader(30, 100), 0, 90), read_progress(30, 100));
+        // A reader that sends as it reads: still the reader's, not added.
+        assert_eq!(
+            run_progress(reader(30, 100), 20, 90),
+            read_progress(30, 100)
+        );
+        // The reader is done: the bytes Scryer received.
+        assert_eq!(
+            run_progress(reader(100, 100), 20, 90),
+            read_progress(20, 90)
+        );
+        // No reader progress: the bytes received.
+        assert_eq!(run_progress(None, 20, 90), read_progress(20, 90));
+    }
 }
