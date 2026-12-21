@@ -588,9 +588,11 @@ impl MonitorTypeValue {
         }
     }
 
-    pub fn from_domain(value: scryer_domain::MonitorType) -> Self {
+    /// The API value of a stored type; `None` for the types only an old
+    /// tag bag produces, which no API value names.
+    pub fn from_domain(value: scryer_domain::MonitorType) -> Option<Self> {
         use scryer_domain::MonitorType;
-        match value {
+        Some(match value {
             MonitorType::Monitored => Self::Monitored,
             MonitorType::Unmonitored => Self::Unmonitored,
             MonitorType::FutureEpisodes => Self::FutureEpisodes,
@@ -601,7 +603,10 @@ impl MonitorTypeValue {
             MonitorType::AllSeasonPilots => Self::AllSeasonPilots,
             MonitorType::FirstSeason => Self::FirstSeason,
             MonitorType::None => Self::NoneSelected,
-        }
+            MonitorType::AllEpisodesWithoutMovies
+            | MonitorType::MissingAndFutureEpisodesWithoutMovies
+            | MonitorType::AdvancedWithoutMovies => return None,
+        })
     }
 
     pub fn into_domain(self) -> scryer_domain::MonitorType {

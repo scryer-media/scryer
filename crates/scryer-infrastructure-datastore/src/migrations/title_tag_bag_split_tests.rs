@@ -149,7 +149,7 @@ async fn upgrade_splits_every_part_of_the_bag() {
     assert_eq!(
         monitoring,
         (
-            Some("allepisodes".to_string()),
+            Some("allepisodes_without_movies".to_string()),
             Some(true),
             Some(false),
             None,

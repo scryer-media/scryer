@@ -3209,7 +3209,7 @@ pub(crate) fn normalize_requested_monitor_type(
         .filter(|ch| !ch.is_whitespace() && *ch != '-' && *ch != '_')
         .collect::<String>()
         .to_ascii_lowercase();
-    match scryer_domain::MonitorType::from_code(&normalized) {
+    match scryer_domain::MonitorType::from_requested_code(&normalized) {
         Some(scryer_domain::MonitorType::Advanced) if *facet == MediaFacet::Movie => Err(AppError::validation_refused(crate::error_reasons::media_requests::ADVANCED_MONITORING_ONLY_VALID_SERIES_ANIME_TITLES, "advanced monitoring is only valid for series and anime titles")),
         Some(monitor_type) => Ok(Some(monitor_type.code().to_owned())),
         None => Err(AppError::validation_refused(crate::error_reasons::media_requests::REQUEST_MONITOR_TYPE_UNSUPPORTED, format!(

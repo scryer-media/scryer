@@ -7493,7 +7493,7 @@ pub(crate) async fn create_or_get_title_preserving_options_tx(
         // Extend only its advanced selection, retaining seasons and siblings.
         // Existing links (including explicit unmonitored overrides) are untouched.
         if existing.monitored
-            && existing.options.monitor_type == Some(scryer_domain::MonitorType::Advanced)
+            && existing.options.effective_monitor_type().uses_selection()
         {
             SqlRuntime::execute(
                 SqlExec::Tx(tx),
@@ -7503,7 +7503,7 @@ pub(crate) async fn create_or_get_title_preserving_options_tx(
             .await?;
             let current = load_title_tx_or_not_found(tx, &existing.id, true).await?;
             if !current.monitored
-                || current.options.monitor_type != Some(scryer_domain::MonitorType::Advanced)
+                || !current.options.effective_monitor_type().uses_selection()
             {
                 return Ok(CreateTitleOutcome {
                     title: current,

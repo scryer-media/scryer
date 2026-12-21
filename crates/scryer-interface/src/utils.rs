@@ -299,10 +299,39 @@ mod tests {
         input.tags = vec!["Keep".to_string(), "scryer:monitor-type:all".to_string()];
         let title = map_add_input(input, None).expect("ordinary tags map");
         assert_eq!(title.tags, ["keep"]);
-        // A garbage monitor value acted as monitoring every episode.
+        // An unknown monitor value acted as every episode and no series movie.
         assert_eq!(
             title.options.monitor_type,
-            Some(scryer_domain::MonitorType::AllEpisodes)
+            Some(scryer_domain::MonitorType::AllEpisodesWithoutMovies)
+        );
+    }
+
+    /// An empty monitor type entry kept a library's default monitoring off a
+    /// new title, so it is a value of its own: every episode, no series movie.
+    /// The API names none of the types only a bag produces.
+    #[test]
+    fn map_add_input_keeps_an_empty_monitor_type_entry_as_a_choice() {
+        use crate::types::MonitorTypeValue;
+        use scryer_domain::MonitorType;
+
+        let mut input = add_input(MediaFacetValue::Anime, Vec::new());
+        input.tags = vec!["scryer:monitor-type:".to_string()];
+        let title = map_add_input(input, None).expect("an empty entry maps");
+        assert_eq!(
+            title.options.monitor_type,
+            Some(MonitorType::AllEpisodesWithoutMovies)
+        );
+
+        for bag_only in [
+            MonitorType::AllEpisodesWithoutMovies,
+            MonitorType::MissingAndFutureEpisodesWithoutMovies,
+            MonitorType::AdvancedWithoutMovies,
+        ] {
+            assert!(MonitorTypeValue::from_domain(bag_only).is_none());
+        }
+        assert!(
+            MonitorTypeValue::from_domain(MonitorType::AllEpisodes)
+                == Some(MonitorTypeValue::AllEpisodes)
         );
     }
 

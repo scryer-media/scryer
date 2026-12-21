@@ -101,7 +101,7 @@ pub fn from_title_projected(
     let legacy_tags = title.legacy_tag_bag();
     let options = &title.options;
     let quality_profile_id = options.quality_profile_id.clone();
-    let monitor_type = options.monitor_type.map(MonitorTypeValue::from_domain);
+    let monitor_type = options.monitor_type.and_then(MonitorTypeValue::from_domain);
     let use_season_folders = if title.facet == MediaFacet::Movie {
         None
     } else {

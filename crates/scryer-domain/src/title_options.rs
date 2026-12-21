@@ -52,6 +52,11 @@ pub fn is_reserved_title_tag(tag: &str) -> bool {
 /// movies to monitor. Every value a released build stored has a variant;
 /// `Monitored` and `AllEpisodes` (and `Unmonitored` and `None`) act alike but
 /// stay apart because the API reports which one the title holds.
+///
+/// The three `...WithoutMovies` variants hold what a stored entry did when
+/// seasons and episodes read it one way and series movies another. Only a
+/// bag entry produces them ([`Self::from_bag_value`]); no client can pick
+/// one, and the API reports no monitor type for a title that holds one.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum MonitorType {
@@ -75,11 +80,20 @@ pub enum MonitorType {
     FirstSeason,
     /// Monitor nothing; chosen explicitly.
     None,
+    /// Every episode and no series movie: a stored value monitoring did not
+    /// know (`futureEpisodes`, `PILOT`, any other text) or an empty one.
+    AllEpisodesWithoutMovies,
+    /// [`Self::MissingAndFutureEpisodes`] for episodes and no series movie:
+    /// the entry followed an empty one, which series movies read instead.
+    MissingAndFutureEpisodesWithoutMovies,
+    /// [`Self::Advanced`] for seasons and no series movie, for the same
+    /// reason.
+    AdvancedWithoutMovies,
 }
 
 impl MonitorType {
     /// Every variant, in declaration order.
-    pub const ALL: [Self; 10] = [
+    pub const ALL: [Self; 13] = [
         Self::Monitored,
         Self::Unmonitored,
         Self::FutureEpisodes,
@@ -90,6 +104,9 @@ impl MonitorType {
         Self::AllSeasonPilots,
         Self::FirstSeason,
         Self::None,
+        Self::AllEpisodesWithoutMovies,
+        Self::MissingAndFutureEpisodesWithoutMovies,
+        Self::AdvancedWithoutMovies,
     ];
 
     /// What a title with no stored monitor type is monitored as.
@@ -109,6 +126,11 @@ impl MonitorType {
             Self::AllSeasonPilots => "allseasonpilots",
             Self::FirstSeason => "firstseason",
             Self::None => "none",
+            Self::AllEpisodesWithoutMovies => "allepisodes_without_movies",
+            Self::MissingAndFutureEpisodesWithoutMovies => {
+                "missingandfutureepisodes_without_movies"
+            }
+            Self::AdvancedWithoutMovies => "advanced_without_movies",
         }
     }
 
@@ -118,13 +140,89 @@ impl MonitorType {
         Self::ALL.into_iter().find(|value| value.code() == code)
     }
 
-    /// The variant a stored bag value acted as. Monitoring compared the
-    /// trimmed value with the codes exactly and treated anything else as
-    /// monitoring every episode, so an unknown, differently cased or
-    /// camel-case value reads as [`Self::AllEpisodes`].
+    /// The variant a client may ask for by `code`: every one but the three
+    /// only a bag entry produces.
+    #[must_use]
+    pub fn from_requested_code(code: &str) -> Option<Self> {
+        Self::from_code(code).filter(|value| value.is_selectable())
+    }
+
+    /// Whether a client can pick this type.
+    #[must_use]
+    pub fn is_selectable(self) -> bool {
+        match self {
+            Self::Monitored
+            | Self::Unmonitored
+            | Self::FutureEpisodes
+            | Self::MissingAndFutureEpisodes
+            | Self::AllEpisodes
+            | Self::Advanced
+            | Self::Pilot
+            | Self::AllSeasonPilots
+            | Self::FirstSeason
+            | Self::None => true,
+            Self::AllEpisodesWithoutMovies
+            | Self::MissingAndFutureEpisodesWithoutMovies
+            | Self::AdvancedWithoutMovies => false,
+        }
+    }
+
+    /// The variant a stored bag value acted as. Seasons and episodes compared
+    /// the trimmed value with the codes exactly and took anything else as
+    /// every episode. Series movies ignored case and also knew `missing`, and
+    /// took anything else as no movie.
     #[must_use]
     pub fn from_bag_value(value: &str) -> Self {
-        Self::from_code(value.trim()).unwrap_or(Self::AllEpisodes)
+        let value = value.trim();
+        if let Some(known) = Self::from_code(value) {
+            return known;
+        }
+        match value.to_ascii_lowercase().as_str() {
+            "allepisodes" | "monitored" | "missing" | "missingandfutureepisodes" => {
+                Self::AllEpisodes
+            }
+            _ => Self::AllEpisodesWithoutMovies,
+        }
+    }
+
+    /// The same seasons and episodes, and no series movie.
+    #[must_use]
+    pub fn without_movies(self) -> Self {
+        match self {
+            Self::Monitored | Self::AllEpisodes | Self::AllEpisodesWithoutMovies => {
+                Self::AllEpisodesWithoutMovies
+            }
+            Self::MissingAndFutureEpisodes | Self::MissingAndFutureEpisodesWithoutMovies => {
+                Self::MissingAndFutureEpisodesWithoutMovies
+            }
+            Self::Advanced | Self::AdvancedWithoutMovies => Self::AdvancedWithoutMovies,
+            Self::Unmonitored
+            | Self::FutureEpisodes
+            | Self::Pilot
+            | Self::AllSeasonPilots
+            | Self::FirstSeason
+            | Self::None => self,
+        }
+    }
+
+    /// Whether the title's stored season and movie picks decide what is
+    /// monitored.
+    #[must_use]
+    pub fn uses_selection(self) -> bool {
+        match self {
+            Self::Advanced | Self::AdvancedWithoutMovies => true,
+            Self::Monitored
+            | Self::Unmonitored
+            | Self::FutureEpisodes
+            | Self::MissingAndFutureEpisodes
+            | Self::AllEpisodes
+            | Self::Pilot
+            | Self::AllSeasonPilots
+            | Self::FirstSeason
+            | Self::None
+            | Self::AllEpisodesWithoutMovies
+            | Self::MissingAndFutureEpisodesWithoutMovies => false,
+        }
     }
 
     /// The variant a submitted value names. Submitted bags were lowercased
@@ -146,7 +244,7 @@ impl MonitorType {
         match self {
             // Everything not picked is unmonitored, specials included: under
             // advanced the selection replaces the monitor-specials rule.
-            Self::Advanced => {
+            Self::Advanced | Self::AdvancedWithoutMovies => {
                 monitor_selection.is_some_and(|selection| selection.monitors_season(season_number))
             }
             _ if season_number == 0 => monitor_specials,
@@ -156,8 +254,10 @@ impl MonitorType {
             Self::Pilot | Self::FirstSeason => season_number == 1,
             Self::Monitored
             | Self::AllEpisodes
+            | Self::AllEpisodesWithoutMovies
             | Self::FutureEpisodes
             | Self::MissingAndFutureEpisodes
+            | Self::MissingAndFutureEpisodesWithoutMovies
             | Self::AllSeasonPilots => true,
         }
     }
@@ -177,12 +277,12 @@ impl MonitorType {
     ) -> bool {
         match self {
             // Every episode of a selected season, whatever its air date.
-            Self::Advanced => {
+            Self::Advanced | Self::AdvancedWithoutMovies => {
                 monitor_selection.is_some_and(|selection| selection.monitors_season(season_number))
             }
             _ if season_number == 0 => monitor_specials,
             Self::None | Self::Unmonitored => false,
-            Self::Monitored | Self::AllEpisodes => true,
+            Self::Monitored | Self::AllEpisodes | Self::AllEpisodesWithoutMovies => true,
             Self::Pilot => season_number == 1 && episode_number == 1,
             Self::AllSeasonPilots => episode_number == 1,
             Self::FirstSeason => season_number == 1,
@@ -192,7 +292,7 @@ impl MonitorType {
                 _ => true,
             },
             // At add time nothing is on disk, so every episode is missing.
-            Self::MissingAndFutureEpisodes => true,
+            Self::MissingAndFutureEpisodes | Self::MissingAndFutureEpisodesWithoutMovies => true,
         }
     }
 
@@ -210,7 +310,10 @@ impl MonitorType {
             | Self::Pilot
             | Self::AllSeasonPilots
             | Self::FirstSeason
-            | Self::None => false,
+            | Self::None
+            | Self::AllEpisodesWithoutMovies
+            | Self::MissingAndFutureEpisodesWithoutMovies
+            | Self::AdvancedWithoutMovies => false,
         }
     }
 
@@ -218,12 +321,14 @@ impl MonitorType {
     #[must_use]
     pub fn skips_aired_episodes_with_files(self) -> bool {
         match self {
-            Self::MissingAndFutureEpisodes => true,
+            Self::MissingAndFutureEpisodes | Self::MissingAndFutureEpisodesWithoutMovies => true,
             Self::Monitored
             | Self::Unmonitored
             | Self::FutureEpisodes
             | Self::AllEpisodes
+            | Self::AllEpisodesWithoutMovies
             | Self::Advanced
+            | Self::AdvancedWithoutMovies
             | Self::Pilot
             | Self::AllSeasonPilots
             | Self::FirstSeason
@@ -241,8 +346,11 @@ impl MonitorType {
             | Self::Unmonitored
             | Self::FutureEpisodes
             | Self::MissingAndFutureEpisodes
+            | Self::MissingAndFutureEpisodesWithoutMovies
             | Self::AllEpisodes
+            | Self::AllEpisodesWithoutMovies
             | Self::Advanced
+            | Self::AdvancedWithoutMovies
             | Self::FirstSeason
             | Self::None => false,
         }
@@ -547,7 +655,11 @@ pub enum TitleTagBagSource {
 /// acting on it used:
 ///
 /// - quality profile: the first entry; empty or `__inherit__` is no override.
-/// - monitor type: the first non-empty entry, [`MonitorType::from_bag_value`].
+/// - monitor type: seasons and episodes took the first non-empty entry,
+///   series movies the first entry even when empty, and an empty one as no
+///   movie; see [`MonitorType::from_bag_value`]. Only empty entries read as
+///   every episode and no movie, which still counts as a type of its own when
+///   a library's default would fill an absent one.
 /// - season folders: the first entry; anything but `disabled` (any case) is on.
 /// - monitor specials, inter-season movies: the first entry; anything but
 ///   `false` (any case) is on, an empty value included.
@@ -567,6 +679,8 @@ pub fn parse_title_tag_bag(bag: &[String], source: TitleTagBagSource) -> ParsedT
     let mut parsed = ParsedTitleTagBag::default();
     let mut seen_labels = std::collections::HashSet::new();
     let mut quality_profile_seen = false;
+    let mut monitor_type_read = false;
+    let mut first_monitor_type_empty = false;
     let mut season_folder_seen = false;
     let mut monitor_specials_seen = false;
     let mut inter_season_movies_seen = false;
@@ -613,8 +727,19 @@ pub fn parse_title_tag_bag(bag: &[String], source: TitleTagBagSource) -> ParsedT
                     .then(|| value.to_owned());
             }
         } else if let Some(value) = entry.strip_prefix(MONITOR_TYPE_TAG_PREFIX) {
-            if options.monitor_type.is_none() && !value.trim().is_empty() {
-                options.monitor_type = Some(MonitorType::from_bag_value(value));
+            if value.trim().is_empty() {
+                if !monitor_type_read {
+                    first_monitor_type_empty = true;
+                    options.monitor_type = Some(MonitorType::AllEpisodesWithoutMovies);
+                }
+            } else if !monitor_type_read {
+                monitor_type_read = true;
+                let monitor_type = MonitorType::from_bag_value(value);
+                options.monitor_type = Some(if first_monitor_type_empty {
+                    monitor_type.without_movies()
+                } else {
+                    monitor_type
+                });
             }
         } else if let Some(value) = entry.strip_prefix(SEASON_FOLDER_TAG_PREFIX) {
             if !season_folder_seen {
@@ -720,56 +845,305 @@ mod tests {
         }
     }
 
+    /// What 0.24.0 did with each stored form, written out by hand. Seasons
+    /// and episodes took the first non-empty entry and compared it exactly;
+    /// series movies took the first entry, empty or not, and ignored case.
     #[test]
-    fn stored_monitor_values_read_as_monitoring_acted_on_them() {
-        let cases: &[(&[&str], Option<MonitorType>)] = &[
-            (&["scryer:monitor-type:pilot"], Some(MonitorType::Pilot)),
-            (
-                &["scryer:monitor-type:  firstseason "],
-                Some(MonitorType::FirstSeason),
-            ),
-            (&["scryer:monitor-type:none"], Some(MonitorType::None)),
-            (
-                &["scryer:monitor-type:unmonitored"],
-                Some(MonitorType::Unmonitored),
-            ),
-            (
-                &["scryer:monitor-type:monitored"],
-                Some(MonitorType::Monitored),
-            ),
-            // Camel case, other case and unknown values monitored everything.
-            (
-                &["scryer:monitor-type:futureEpisodes"],
-                Some(MonitorType::AllEpisodes),
-            ),
-            (
-                &["scryer:monitor-type:PILOT"],
-                Some(MonitorType::AllEpisodes),
-            ),
-            (
-                &["scryer:monitor-type:missing"],
-                Some(MonitorType::AllEpisodes),
-            ),
-            (
-                &["scryer:monitor-type:garbage"],
-                Some(MonitorType::AllEpisodes),
-            ),
-            // Empty values are skipped; none left means none stored.
-            (&["scryer:monitor-type:", "scryer:monitor-type:  "], None),
-            (
-                &["scryer:monitor-type:", "scryer:monitor-type:pilot"],
-                Some(MonitorType::Pilot),
-            ),
-            // Duplicates: the first non-empty wins.
-            (
-                &["scryer:monitor-type:none", "scryer:monitor-type:pilot"],
-                Some(MonitorType::None),
-            ),
-            (&[], None),
-        ];
-        for (values, expected) in cases {
-            assert_eq!(stored(values).options.monitor_type, *expected, "{values:?}");
+    fn stored_monitor_values_keep_what_they_monitored() {
+        use MonitorType as M;
+
+        struct Case {
+            values: &'static [&'static str],
+            stored: Option<MonitorType>,
+            /// S1E1 aired, S1E2 aired, S2E1 aired, S2E2 not aired yet.
+            episodes: [bool; 4],
+            /// An aired episode that already has a file is left alone.
+            skips_aired_with_files: bool,
+            /// A canon series movie outside, then inside, the selection.
+            movies: [bool; 2],
         }
+        const EVERY: [bool; 4] = [true; 4];
+        const NOTHING: [bool; 4] = [false; 4];
+        let case = |values, stored, episodes, skips_aired_with_files, movies| Case {
+            values,
+            stored,
+            episodes,
+            skips_aired_with_files,
+            movies,
+        };
+        let cases = [
+            // The codes themselves.
+            case(
+                &["allepisodes"],
+                Some(M::AllEpisodes),
+                EVERY,
+                false,
+                [true; 2],
+            ),
+            case(&["monitored"], Some(M::Monitored), EVERY, false, [true; 2]),
+            case(
+                &["missingandfutureepisodes"],
+                Some(M::MissingAndFutureEpisodes),
+                EVERY,
+                true,
+                [true; 2],
+            ),
+            case(
+                &["futureepisodes"],
+                Some(M::FutureEpisodes),
+                [false, false, false, true],
+                false,
+                [false; 2],
+            ),
+            case(
+                &["pilot"],
+                Some(M::Pilot),
+                [true, false, false, false],
+                false,
+                [false; 2],
+            ),
+            case(
+                &["  firstseason "],
+                Some(M::FirstSeason),
+                [true, true, false, false],
+                false,
+                [false; 2],
+            ),
+            case(
+                &["allseasonpilots"],
+                Some(M::AllSeasonPilots),
+                [true, false, true, false],
+                false,
+                [false; 2],
+            ),
+            case(&["none"], Some(M::None), NOTHING, false, [false; 2]),
+            case(
+                &["unmonitored"],
+                Some(M::Unmonitored),
+                NOTHING,
+                false,
+                [false; 2],
+            ),
+            // Nothing is picked here, so no season is; a picked movie is.
+            case(
+                &["advanced"],
+                Some(M::Advanced),
+                NOTHING,
+                false,
+                [false, true],
+            ),
+            // Values episodes did not know: every episode. Series movies knew
+            // the first four in any case, and none of the rest.
+            case(
+                &["AllEpisodes"],
+                Some(M::AllEpisodes),
+                EVERY,
+                false,
+                [true; 2],
+            ),
+            case(
+                &["MONITORED"],
+                Some(M::AllEpisodes),
+                EVERY,
+                false,
+                [true; 2],
+            ),
+            case(&["missing"], Some(M::AllEpisodes), EVERY, false, [true; 2]),
+            case(
+                &["missingAndFutureEpisodes"],
+                Some(M::AllEpisodes),
+                EVERY,
+                false,
+                [true; 2],
+            ),
+            case(
+                &["futureEpisodes"],
+                Some(M::AllEpisodesWithoutMovies),
+                EVERY,
+                false,
+                [false; 2],
+            ),
+            case(
+                &["PILOT"],
+                Some(M::AllEpisodesWithoutMovies),
+                EVERY,
+                false,
+                [false; 2],
+            ),
+            case(
+                &["NONE"],
+                Some(M::AllEpisodesWithoutMovies),
+                EVERY,
+                false,
+                [false; 2],
+            ),
+            case(
+                &["firstSeason"],
+                Some(M::AllEpisodesWithoutMovies),
+                EVERY,
+                false,
+                [false; 2],
+            ),
+            case(
+                &["garbage"],
+                Some(M::AllEpisodesWithoutMovies),
+                EVERY,
+                false,
+                [false; 2],
+            ),
+            case(
+                &["all"],
+                Some(M::AllEpisodesWithoutMovies),
+                EVERY,
+                false,
+                [false; 2],
+            ),
+            // The selection was never loaded for it, so no picked movie is.
+            case(
+                &["Advanced"],
+                Some(M::AllEpisodesWithoutMovies),
+                EVERY,
+                false,
+                [false; 2],
+            ),
+            // An empty first entry: episodes went on to the next one, series
+            // movies stopped at it.
+            case(
+                &["", "allepisodes"],
+                Some(M::AllEpisodesWithoutMovies),
+                EVERY,
+                false,
+                [false; 2],
+            ),
+            case(
+                &["  ", "monitored"],
+                Some(M::AllEpisodesWithoutMovies),
+                EVERY,
+                false,
+                [false; 2],
+            ),
+            case(
+                &["", "missingandfutureepisodes"],
+                Some(M::MissingAndFutureEpisodesWithoutMovies),
+                EVERY,
+                true,
+                [false; 2],
+            ),
+            case(
+                &["", "advanced"],
+                Some(M::AdvancedWithoutMovies),
+                NOTHING,
+                false,
+                [false; 2],
+            ),
+            case(
+                &["", "pilot"],
+                Some(M::Pilot),
+                [true, false, false, false],
+                false,
+                [false; 2],
+            ),
+            case(&["", "", "none"], Some(M::None), NOTHING, false, [false; 2]),
+            // Only empty entries.
+            case(
+                &["", "  "],
+                Some(M::AllEpisodesWithoutMovies),
+                EVERY,
+                false,
+                [false; 2],
+            ),
+            // Later entries, empty ones included, change nothing.
+            case(
+                &["none", "pilot"],
+                Some(M::None),
+                NOTHING,
+                false,
+                [false; 2],
+            ),
+            case(
+                &["allepisodes", "", "none"],
+                Some(M::AllEpisodes),
+                EVERY,
+                false,
+                [true; 2],
+            ),
+            // No entry at all.
+            case(&[], None, EVERY, false, [false; 2]),
+        ];
+        let today = "2026-06-01";
+        let aired = Some("2020-01-01");
+        let later = Some("2030-01-01");
+        for case in cases {
+            let entries: Vec<String> = case
+                .values
+                .iter()
+                .map(|value| format!("scryer:monitor-type:{value}"))
+                .collect();
+            let options = TitleOptions::from_tag_bag(&entries);
+            assert_eq!(options.monitor_type, case.stored, "{entries:?}");
+            let acting = options.effective_monitor_type();
+            let episodes = [(1, 1, aired), (1, 2, aired), (2, 1, aired), (2, 2, later)].map(
+                |(season, episode, air_date)| {
+                    acting.monitors_episode(season, episode, air_date, today, false, None)
+                },
+            );
+            assert_eq!(episodes, case.episodes, "{entries:?}");
+            assert_eq!(
+                acting.skips_aired_episodes_with_files(),
+                case.skips_aired_with_files,
+                "{entries:?}"
+            );
+            assert_eq!(
+                [false, true].map(|selected| options.monitors_series_movie(selected)),
+                case.movies,
+                "{entries:?}"
+            );
+            // Written back as an entry it means the same.
+            assert_eq!(
+                TitleOptions::from_tag_bag(&options.legacy_tag_entries()),
+                options,
+                "{entries:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn the_types_only_a_bag_produces_cannot_be_requested() {
+        for (code, expected) in [
+            ("allepisodes", Some(MonitorType::AllEpisodes)),
+            ("advanced", Some(MonitorType::Advanced)),
+            ("none", Some(MonitorType::None)),
+            ("allepisodes_without_movies", None),
+            ("missingandfutureepisodes_without_movies", None),
+            ("advanced_without_movies", None),
+            ("garbage", None),
+        ] {
+            assert_eq!(MonitorType::from_requested_code(code), expected, "{code}");
+        }
+    }
+
+    /// Under advanced monitoring that reads no movies, the picked seasons are
+    /// still monitored.
+    #[test]
+    fn advanced_without_movies_still_follows_the_picked_seasons() {
+        let selection = MonitorSelection {
+            seasons: vec![2],
+            ..MonitorSelection::default()
+        };
+        for monitor_type in [MonitorType::Advanced, MonitorType::AdvancedWithoutMovies] {
+            assert!(monitor_type.uses_selection(), "{monitor_type:?}");
+            assert!(!monitor_type.monitors_season(1, true, Some(&selection)));
+            assert!(monitor_type.monitors_season(2, true, Some(&selection)));
+            assert!(monitor_type.monitors_episode(
+                2,
+                5,
+                Some("2020-01-01"),
+                "2026-06-01",
+                true,
+                Some(&selection)
+            ));
+        }
+        assert!(!MonitorType::AllEpisodesWithoutMovies.uses_selection());
     }
 
     #[test]
@@ -998,6 +1372,27 @@ mod tests {
                 true,
             ),
             (MonitorType::Advanced, false, false, false, false),
+            (
+                MonitorType::AllEpisodesWithoutMovies,
+                true,
+                true,
+                true,
+                true,
+            ),
+            (
+                MonitorType::MissingAndFutureEpisodesWithoutMovies,
+                true,
+                true,
+                true,
+                true,
+            ),
+            (
+                MonitorType::AdvancedWithoutMovies,
+                false,
+                false,
+                false,
+                false,
+            ),
         ];
         for (monitor_type, s1, s2, s2e1, s1e2) in cases {
             assert_eq!(
@@ -1026,7 +1421,10 @@ mod tests {
     #[test]
     fn specials_follow_the_specials_setting_except_under_advanced() {
         for monitor_type in MonitorType::ALL {
-            let expected = monitor_type != MonitorType::Advanced;
+            let expected = !matches!(
+                monitor_type,
+                MonitorType::Advanced | MonitorType::AdvancedWithoutMovies
+            );
             assert_eq!(monitor_type.monitors_season(0, true, None), expected);
             assert_eq!(
                 monitor_type.monitors_episode(0, 1, None, "2026-01-01", true, None),
