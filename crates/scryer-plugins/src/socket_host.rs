@@ -425,7 +425,8 @@ fn resolve_socket_permissions(
     descriptor: &PluginDescriptor,
     config_json: Option<&str>,
 ) -> Vec<ResolvedSocketPermission> {
-    let config = config_json.and_then(|raw| serde_json::from_str::<serde_json::Value>(raw).ok());
+    // An unreadable config grants no configured host.
+    let config = config_json.and_then(|raw| crate::json_scalar::ConfigObject::parse(raw).ok());
     descriptor
         .socket_permissions
         .iter()
@@ -449,15 +450,14 @@ fn resolve_socket_permissions(
 
 fn resolve_socket_host_pattern(
     pattern: &str,
-    config: Option<&serde_json::Value>,
+    config: Option<&crate::json_scalar::ConfigObject<'_>>,
 ) -> Option<String> {
     let pattern = pattern.trim();
     let Some(key) = socket_host_pattern_config_key(pattern) else {
         return Some(pattern.to_string());
     };
     config?
-        .get(key)?
-        .as_str()
+        .str(key)
         .map(str::trim)
         .filter(|value| !value.is_empty())
         .map(str::to_string)
@@ -603,7 +603,9 @@ pub(crate) fn socket_plugin_error(error: &SocketError) -> PluginError {
     PluginError {
         code,
         public_message: error.message.clone(),
-        debug_message: Some(serde_json::to_string(error).unwrap_or_else(|_| error.message.clone())),
+        debug_message: Some(
+            scryer_codec::json::to_string(error).unwrap_or_else(|_| error.message.clone()),
+        ),
         retry_after_seconds: Some(0),
         details: None,
     }
