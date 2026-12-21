@@ -1500,6 +1500,47 @@ mod source_json_limit_tests {
             scryer_codec::json::JsonErrorKind::TooLarge
         );
     }
+
+    /// One movie as Radarr's `/api/v3/movie` lists it, with the fields a
+    /// full library carries: alternate titles, images, ratings, a file with
+    /// its media info, and statistics.
+    fn radarr_movie(id: u32) -> String {
+        format!(
+            r#"{{"title":"Synthetic Film {id}","originalTitle":"Synthetic Film {id}","originalLanguage":{{"id":1,"name":"English"}},"alternateTitles":[{{"sourceType":"tmdb","movieMetadataId":{id},"title":"Film {id}","id":{id}}}],"secondaryYearSourceId":0,"sortTitle":"synthetic film {id}","sizeOnDisk":4294967296,"status":"released","overview":"A synthetic film used to size a library listing.","inCinemas":"2020-01-01T00:00:00Z","physicalRelease":"2020-04-01T00:00:00Z","digitalRelease":"2020-03-01T00:00:00Z","images":[{{"coverType":"poster","url":"/MediaCover/{id}/poster.jpg","remoteUrl":"https://image.example/{id}/poster.jpg"}},{{"coverType":"fanart","url":"/MediaCover/{id}/fanart.jpg","remoteUrl":"https://image.example/{id}/fanart.jpg"}}],"website":"","year":2020,"youTubeTrailerId":"","studio":"Example Studio","path":"/movies/Synthetic Film {id} (2020)","qualityProfileId":4,"hasFile":true,"movieFileId":{id},"monitored":true,"minimumAvailability":"released","isAvailable":true,"folderName":"/movies/Synthetic Film {id} (2020)","runtime":110,"cleanTitle":"syntheticfilm{id}","imdbId":"tt{id:07}","tmdbId":{id},"titleSlug":"{id}","rootFolderPath":"/movies","certification":"PG-13","genres":["Drama","Comedy"],"tags":[1,2],"added":"2021-01-01T00:00:00Z","ratings":{{"imdb":{{"votes":1000,"value":7.1,"type":"user"}},"tmdb":{{"votes":800,"value":6.9,"type":"user"}}}},"movieFile":{{"movieId":{id},"relativePath":"Synthetic Film {id} (2020).mkv","path":"/movies/Synthetic Film {id} (2020)/Synthetic Film {id} (2020).mkv","size":4294967296,"dateAdded":"2021-01-01T00:00:00Z","languages":[{{"id":1,"name":"English"}}],"quality":{{"quality":{{"id":7,"name":"Bluray-1080p","source":"bluray","resolution":1080,"modifier":"none"}},"revision":{{"version":1,"real":0,"isRepack":false}}}},"mediaInfo":{{"audioBitrate":640000,"audioChannels":5.1,"audioCodec":"AC3","audioLanguages":"eng","audioStreamCount":1,"videoBitDepth":8,"videoBitrate":8000000,"videoCodec":"x264","videoFps":23.976,"resolution":"1920x1080","runTime":"1:50:00","scanType":"Progressive","subtitles":"eng"}},"id":{id}}},"popularity":12.5,"statistics":{{"movieFileCount":1,"sizeOnDisk":4294967296,"releaseGroups":["GRP"]}},"id":{id}}}"#
+        )
+    }
+
+    /// A 100,000-movie library list decodes within the limits a source read
+    /// applies: the default node and item bounds hold a list of that size.
+    #[test]
+    fn a_hundred_thousand_movie_list_fits_the_default_limits() {
+        const MOVIES: u32 = 100_000;
+        let mut body = String::from("[");
+        for id in 1..=MOVIES {
+            if id > 1 {
+                body.push(',');
+            }
+            body.push_str(&radarr_movie(id));
+        }
+        body.push(']');
+        let limits = source_json_limits(ARR_MAX_RESPONSE_BYTES);
+        let default = scryer_codec::json::Limits::DEFAULT;
+        assert_eq!(limits.max_items, default.max_items);
+        assert_eq!(limits.max_nodes, default.max_nodes);
+
+        let movies: super::wire::Array<super::wire::OptionalObject<super::wire::Movie<'_>>> =
+            super::parse_source_json(&body, "http://source.invalid/api/v3/movie", body.len())
+                .expect("a full library list decodes");
+        let movies = movies.into_items().expect("an array");
+        assert_eq!(movies.len(), MOVIES as usize);
+        let last = movies
+            .last()
+            .and_then(|movie| movie.0.as_ref())
+            .expect("the last movie is an object");
+        assert_eq!(super::wire::i64_field(&last.id), Some(i64::from(MOVIES)));
+        assert_eq!(super::wire::i64_list(&last.tags), vec![1, 2]);
+        assert!(last.movie_file.is_some());
+    }
 }
 
 #[cfg(test)]
