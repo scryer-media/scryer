@@ -21,7 +21,9 @@ use std::collections::{HashMap, HashSet};
 use std::time::Instant;
 use tracing::debug;
 
-use super::rank_blob::{MAX_BLOB_BYTES, RankBlobError, decode_rank_blob, encode_rank_blob};
+use super::rank_blob::{
+    MAX_BLOB_BYTES, RankBlobError, components_or_none, decode_rank_blob, encode_rank_blob,
+};
 use crate::media::canonical_tags::{
     load_discovery_title_metadata_ratings, load_discovery_title_metadata_tags,
     load_discovery_title_metadata_tags_in_category, replace_discovery_title_metadata_ratings_tx,
@@ -1443,10 +1445,12 @@ impl DiscoveryRepository for DiscoveryStore {
         let Some(row) = rows.first() else {
             return Ok(Vec::new());
         };
-        let Some(blob) = row.opt_bytes("components")? else {
-            return Err(rank_blob_app_error(RankBlobError::TooLarge));
+        // A value over the bound comes back as NULL.
+        let read = match row.opt_bytes("components")? {
+            Some(blob) => decode_rank_blob(&blob),
+            None => Err(RankBlobError::TooLarge),
         };
-        decode_rank_blob(&blob).map_err(rank_blob_app_error)
+        Ok(components_or_none(item_id, read))
     }
 
     async fn query_discovery_items_uncounted(
@@ -7227,7 +7231,7 @@ async fn insert_item_rank_blobs_tx(
 ) -> AppResult<()> {
     let mut rows = Vec::new();
     for item in items {
-        if let Some(blob) = encode_rank_blob(&item.rank_components).map_err(rank_blob_app_error)? {
+        if let Some(blob) = encode_rank_blob(&item.rank_components).map_err(rank_blob_write_error)? {
             rows.push(vec![SqlArg::Text(item.id.clone()), SqlArg::OptBytes(Some(blob))]);
         }
     }
@@ -7242,7 +7246,8 @@ async fn insert_item_rank_blobs_tx(
     Ok(())
 }
 
-fn rank_blob_app_error(error: RankBlobError) -> AppError {
+/// A run's blobs could not be packed; the write fails as a whole.
+fn rank_blob_write_error(error: RankBlobError) -> AppError {
     AppError::Repository(error.to_string())
 }
 
@@ -9960,6 +9965,28 @@ mod tests {
                 .and_then(|item| item.top_reason),
             None
         );
+        // A blob in an unknown format, then one over the size bound: the
+        // item reads as having no components and the query still answers.
+        for blob in [vec![9_u8, 0], vec![1_u8; MAX_BLOB_BYTES + 1]] {
+            SqlRuntime::execute(
+                store.datastore.read_exec(),
+                "INSERT INTO discovery_item_rank_blobs (item_id, components) VALUES ({}, {})
+                 ON CONFLICT (item_id) DO UPDATE SET components = excluded.components",
+                &[
+                    SqlArg::Text("item-row-raw-only".to_string()),
+                    SqlArg::OptBytes(Some(blob)),
+                ],
+            )
+            .await
+            .expect("fixture blob should store");
+            assert!(
+                store
+                    .discovery_item_rank_components("item-row-raw-only")
+                    .await
+                    .expect("an unreadable blob should not fail the read")
+                    .is_empty()
+            );
+        }
         // With the component blobs out of reach, list reads still answer
         // the same: they never query components.
         for (from, to) in [("discovery_item_rank_blobs", "fixture_hidden_rank_blobs")] {

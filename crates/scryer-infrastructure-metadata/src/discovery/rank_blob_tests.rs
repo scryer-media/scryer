@@ -129,6 +129,40 @@ fn damaged_blobs_are_refused() {
 }
 
 #[test]
+fn an_unreadable_blob_of_every_kind_reads_as_no_components() {
+    let stored = vec![component(Kind::Assertion, Some(Source::Trakt), 0.25)];
+    assert_eq!(components_or_none("item-fixture", Ok(stored.clone())), stored);
+    for error in [
+        RankBlobError::Empty,
+        RankBlobError::TooLarge,
+        RankBlobError::UnknownFormat(9),
+        RankBlobError::Decompress,
+        RankBlobError::Truncated,
+        RankBlobError::TrailingBytes,
+        RankBlobError::Compress,
+    ] {
+        assert!(
+            components_or_none("item-fixture", Err(error)).is_empty(),
+            "{error:?} should read as no components"
+        );
+    }
+}
+
+#[test]
+fn the_warning_throttle_lets_one_through_per_interval_and_counts_the_rest() {
+    let throttle = WarningThrottle::new(std::time::Duration::from_secs(60));
+    let start = std::time::Instant::now();
+    assert_eq!(throttle.admit(start), Some(0));
+    assert_eq!(throttle.admit(start + std::time::Duration::from_secs(1)), None);
+    assert_eq!(throttle.admit(start + std::time::Duration::from_secs(59)), None);
+    assert_eq!(
+        throttle.admit(start + std::time::Duration::from_secs(61)),
+        Some(2)
+    );
+    assert_eq!(throttle.admit(start + std::time::Duration::from_secs(62)), None);
+}
+
+#[test]
 fn an_oversized_blob_is_refused_before_it_is_read() {
     let mut blob = vec![1_u8; MAX_BLOB_BYTES + 1];
     blob[0] = RANK_BLOB_FORMAT_ZSTD;

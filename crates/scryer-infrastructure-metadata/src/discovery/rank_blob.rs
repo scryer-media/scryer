@@ -187,6 +187,81 @@ pub fn decode_rank_blob(blob: &[u8]) -> Result<Vec<DiscoveryRankComponent>, Rank
     }
 }
 
+/// The components a read produced, or none when the stored blob could not be
+/// read. One damaged item never fails the query that asked for it; it is
+/// reported through a throttled warning naming the kind and the item, never
+/// the payload.
+pub fn components_or_none(
+    item_id: &str,
+    read: Result<Vec<DiscoveryRankComponent>, RankBlobError>,
+) -> Vec<DiscoveryRankComponent> {
+    match read {
+        Ok(components) => components,
+        Err(error) => {
+            if let Some(suppressed) = UNREADABLE_BLOB_WARNING.admit(std::time::Instant::now()) {
+                tracing::warn!(
+                    item_id,
+                    kind = ?error,
+                    suppressed,
+                    "discovery rank components could not be read; the item reads as having none"
+                );
+            }
+            Vec::new()
+        }
+    }
+}
+
+/// Shortest gap between two unreadable-blob warnings.
+const UNREADABLE_BLOB_WARNING_INTERVAL: std::time::Duration = std::time::Duration::from_secs(60);
+
+static UNREADABLE_BLOB_WARNING: WarningThrottle =
+    WarningThrottle::new(UNREADABLE_BLOB_WARNING_INTERVAL);
+
+/// Lets one warning through per interval and counts the ones it held back.
+/// Fixed size: two counters, whatever the number of warnings.
+pub(crate) struct WarningThrottle {
+    interval: std::time::Duration,
+    origin: std::sync::OnceLock<std::time::Instant>,
+    /// Milliseconds after `origin` of the last warning let through, plus one;
+    /// zero before the first.
+    last_admitted: std::sync::atomic::AtomicU64,
+    suppressed: std::sync::atomic::AtomicU64,
+}
+
+impl WarningThrottle {
+    pub(crate) const fn new(interval: std::time::Duration) -> Self {
+        Self {
+            interval,
+            origin: std::sync::OnceLock::new(),
+            last_admitted: std::sync::atomic::AtomicU64::new(0),
+            suppressed: std::sync::atomic::AtomicU64::new(0),
+        }
+    }
+
+    /// `Some(held back since the last one)` when a warning at `now` should be
+    /// written, `None` when it falls inside the interval.
+    pub(crate) fn admit(&self, now: std::time::Instant) -> Option<u64> {
+        use std::sync::atomic::Ordering;
+        let origin = *self.origin.get_or_init(|| now);
+        let stamp = u64::try_from(now.saturating_duration_since(origin).as_millis())
+            .unwrap_or(u64::MAX)
+            .saturating_add(1);
+        let interval = u64::try_from(self.interval.as_millis()).unwrap_or(u64::MAX);
+        let last = self.last_admitted.load(Ordering::Relaxed);
+        let due = last == 0 || stamp.saturating_sub(last) >= interval;
+        if due
+            && self
+                .last_admitted
+                .compare_exchange(last, stamp, Ordering::Relaxed, Ordering::Relaxed)
+                .is_ok()
+        {
+            return Some(self.suppressed.swap(0, Ordering::Relaxed));
+        }
+        self.suppressed.fetch_add(1, Ordering::Relaxed);
+        None
+    }
+}
+
 #[cfg(test)]
 #[path = "rank_blob_tests.rs"]
 mod tests;
