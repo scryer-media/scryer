@@ -2,12 +2,12 @@ import * as React from "react";
 import { useClient } from "urql";
 import {
   ArrowUpCircle,
-  Download,
   Power,
   PowerOff,
   RefreshCw,
   Trash2,
   X,
+  PackagePlus,
 } from "lucide-react";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { GutterPanelContext } from "@/lib/context/gutter-panel-context";
@@ -412,7 +412,7 @@ export function FilteredPluginList({
                             {mutating ? (
                               <LoadingMark className="h-3.5 w-3.5" />
                             ) : (
-                              <Download className="h-3.5 w-3.5" />
+                              <PackagePlus className="h-3.5 w-3.5" />
                             )}
                           </IconButton>
                         )}

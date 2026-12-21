@@ -7,11 +7,11 @@ import {
   CircleOff,
   CircleAlert,
   Clock3,
-  Filter,
   HardDrive,
   Pause,
   Trash2,
   XCircle,
+  SlidersHorizontal,
 } from "lucide-react";
 import { PageHeader } from "@/components/common/page-header";
 import type { LucideIcon } from "lucide-react";
@@ -1661,7 +1661,7 @@ export function ActivityView({
                       className="inline-flex items-center gap-2"
                       aria-label={t("activity.filterBarLabel")}
                     >
-                      <Filter className="h-4 w-4" />
+                      <SlidersHorizontal className="h-4 w-4" />
                       <span>{t("label.filters")}</span>
                     </Button>
                   </PopoverTrigger>

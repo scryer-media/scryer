@@ -6,7 +6,11 @@ import {
 import { useState } from "react";
 import { Link } from "react-router";
 import type * as React from "react";
-import { Ban, Play, Trash2, Zap } from "lucide-react";
+import {
+  Ban,
+  Play,
+  Trash2,
+} from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -888,7 +892,7 @@ export function LifecycleRunsPanel({
                 {actionTriggering ? (
                   <LoadingMark className="h-4 w-4" />
                 ) : (
-                  <Zap className="h-4 w-4" />
+                  <Play className="h-4 w-4" />
                 )}
                 {actionTriggering
                   ? t("settings.lifecycleRunActionsRunning")

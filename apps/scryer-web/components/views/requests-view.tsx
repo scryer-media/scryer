@@ -11,14 +11,16 @@ import {
   History,
   Inbox,
   Languages,
-  Pencil,
   RefreshCw,
-  RotateCcw,
   ScrollText,
   SlidersVertical,
   Timer,
   User,
   X,
+  Edit,
+  Save,
+  Undo2,
+  XCircle,
 } from "lucide-react";
 
 import {
@@ -1352,7 +1354,7 @@ export function RequestsView({
                 {isResolving ? (
                   <LoadingMark className="h-4 w-4" />
                 ) : (
-                  <RotateCcw className="h-4 w-4" />
+                  <Undo2 className="h-4 w-4" />
                 )}
                 {t("requests.reopen")}
               </Button>
@@ -1367,7 +1369,7 @@ export function RequestsView({
                   onClick={() => openEditDialog(request)}
                   disabled={actionsDisabled}
                 >
-                  <Pencil className="h-4 w-4" />
+                  <Edit className="h-4 w-4" />
                   {t("requests.modify")}
                 </Button>
                 <Button
@@ -1381,7 +1383,7 @@ export function RequestsView({
                   {isResolving ? (
                     <LoadingMark className="h-4 w-4" />
                   ) : (
-                    <X className="h-4 w-4" />
+                    <XCircle className="h-4 w-4" />
                   )}
                   {t("requests.cancelRequest")}
                 </Button>
@@ -2144,7 +2146,7 @@ export function RequestsView({
                 !editProfileId || actionRequestId !== null || editBlocksConfirm
               }
             >
-              <Check className="h-4 w-4" />
+              <Save className="h-4 w-4" />
               {t("requests.saveChanges")}
             </Button>
           </DialogFooter>

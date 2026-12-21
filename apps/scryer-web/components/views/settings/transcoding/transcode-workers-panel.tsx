@@ -2,10 +2,10 @@ import {
   Ban,
   ChevronRight,
   Copy,
-  Edit,
   Plus,
   Trash2,
   TriangleAlert,
+  Pencil,
 } from "lucide-react";
 import { Fragment, useCallback, useRef, useState } from "react";
 import { useClient } from "urql";
@@ -595,7 +595,7 @@ export function TranscodeWorkersPanel({ canManage }: { canManage: boolean }) {
                               })
                             }
                           >
-                            <Edit className="h-4 w-4" />
+                            <Pencil className="h-4 w-4" />
                           </IconButton>
                           {worker.status !== "REVOKED" ? (
                             <IconButton

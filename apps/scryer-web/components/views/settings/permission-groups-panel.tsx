@@ -1,5 +1,10 @@
 import * as React from "react";
-import { Pencil, Plus, Trash2, Users, X } from "lucide-react";
+import {
+  Plus,
+  Trash2,
+  Users,
+  Edit,
+} from "lucide-react";
 import { AddNewButton } from "@/components/common/add-new-button";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { Panel } from "@/components/common/panel";
@@ -412,7 +417,7 @@ function PermissionGroupMembersDialog({
                             void onRemoveMember(view.group.id, member.userId)
                           }
                         >
-                          <X className="h-4 w-4" />
+                          <Trash2 className="h-4 w-4" />
                         </IconButton>
                       ) : null}
                     </li>
@@ -566,7 +571,7 @@ export function PermissionGroupsPanel({
                             })
                           }
                         >
-                          <Pencil className="h-4 w-4" />
+                          <Edit className="h-4 w-4" />
                         </IconButton>
                         <IconButton
                           id={selectorId(

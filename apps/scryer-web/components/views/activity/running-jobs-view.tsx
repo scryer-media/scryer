@@ -1,5 +1,11 @@
 import { memo, useState } from "react";
-import { ChevronRight, Pause, Play, RotateCcw, X } from "lucide-react";
+import {
+  ChevronRight,
+  Pause,
+  Play,
+  RotateCcw,
+  XCircle,
+} from "lucide-react";
 import { Link } from "react-router";
 
 import { Badge } from "@/components/ui/badge";
@@ -292,7 +298,7 @@ const ActiveJobRow = memo(function ActiveJobRow({
               disabled={busy}
               onClick={() => onControl(run, "cancel")}
             >
-              <X aria-hidden="true" />
+              <XCircle aria-hidden="true" />
               {t("activity.jobs.cancel")}
             </Button>
           )}

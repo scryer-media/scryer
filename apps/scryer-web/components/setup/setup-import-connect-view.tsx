@@ -7,7 +7,7 @@ import {
   KeyRound,
   Pencil,
   Plus,
-  X,
+  Trash2,
 } from "lucide-react";
 
 import { AddNewButton } from "@/components/common/add-new-button";
@@ -300,7 +300,7 @@ function InstanceCard({
           tone="delete"
           className="ml-auto h-[26px] w-[26px] flex-none rounded-[7px] text-[var(--scry-faint)] hover:text-[var(--scry-danger-text-soft)]"
         >
-          <X className="h-3.5 w-3.5" />
+          <Trash2 className="h-3.5 w-3.5" />
         </IconButton>
       </div>
 

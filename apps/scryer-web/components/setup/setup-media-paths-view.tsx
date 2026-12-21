@@ -1,5 +1,9 @@
 import { useState, type KeyboardEvent } from "react";
-import { FolderOpen, Plus, X } from "lucide-react";
+import {
+  FolderOpen,
+  Plus,
+  Trash2,
+} from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
@@ -167,7 +171,7 @@ export function SetupMediaPathsView({
                             tone="delete"
                             onClick={() => onRemoveRoot(field, index)}
                           >
-                            <X className="h-4 w-4" />
+                            <Trash2 className="h-4 w-4" />
                           </IconButton>
                         </div>
                         {invalid || fieldRoots.length > 1 ? (

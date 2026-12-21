@@ -1,5 +1,11 @@
 import type { ReactNode } from "react";
-import { Blocks, Download, PlugZap, RefreshCw, Trash2 } from "lucide-react";
+import {
+  Blocks,
+  PlugZap,
+  RefreshCw,
+  Trash2,
+  PackagePlus,
+} from "lucide-react";
 
 import { PluginLogo } from "@/components/common/plugin-visual";
 import { Badge } from "@/components/ui/badge";
@@ -213,7 +219,7 @@ function SetupPluginAction({
       {busy ? (
         <LoadingMark className="h-3.5 w-3.5" />
       ) : (
-        <Download className="h-3.5 w-3.5" />
+        <PackagePlus className="h-3.5 w-3.5" />
       )}
     </IconButton>
   );

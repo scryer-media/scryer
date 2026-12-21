@@ -1,5 +1,10 @@
 import * as React from "react";
-import { Eye, Pencil, RefreshCw, Trash2 } from "lucide-react";
+import {
+  RefreshCw,
+  Trash2,
+  Edit,
+  ScanEye,
+} from "lucide-react";
 
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import {
@@ -203,7 +208,7 @@ export function ListDetailPanel({
                   tone="edit"
                   disabled={busy}
                   onClick={() => onEdit(subscription)}
-                  leadingIcon={<Pencil className="h-4 w-4" />}
+                  leadingIcon={<Edit className="h-4 w-4" />}
                 >
                   {t("label.edit")}
                 </TextActionButton>
@@ -319,7 +324,7 @@ export function ListDetailPanel({
                 {previewing ? (
                   <LoadingMark className="h-3.5 w-3.5" />
                 ) : (
-                  <Eye className="h-3.5 w-3.5" />
+                  <ScanEye className="h-3.5 w-3.5" />
                 )}
                 {t("lists.preview.run")}
               </Button>

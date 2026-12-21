@@ -1,7 +1,14 @@
 import * as React from "react";
 import { Panel } from "@/components/common/panel";
 import { Tooltip as TooltipPrimitive } from "radix-ui";
-import { Copy, Edit, Plus, RefreshCw, Trash2, Undo2 } from "lucide-react";
+import {
+  Edit,
+  Plus,
+  RefreshCw,
+  Trash2,
+  Undo2,
+  CopyPlus,
+} from "lucide-react";
 
 import { AddNewButton } from "@/components/common/add-new-button";
 import { FacetTags } from "@/components/common/facet-select";
@@ -721,7 +728,7 @@ function TemplateListPanel({
                       disabled={disabled || drafting}
                       onClick={() => onDuplicate(template.id)}
                     >
-                      <Copy className="h-4 w-4" />
+                      <CopyPlus className="h-4 w-4" />
                     </IconButton>
                     {/* A default template is edited, never deleted. */}
                     {template.isDefault ? null : (

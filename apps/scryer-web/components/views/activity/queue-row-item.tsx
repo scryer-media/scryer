@@ -1,7 +1,6 @@
 import { canRetryDownloadPassword } from "@/lib/hooks/use-download-password-retry";
 import { canReleaseHeldSources } from "@/lib/hooks/use-release-held-sources";
 import {
-  ArrowDownToLine,
   EyeOff,
   Eye,
   CircleOff,
@@ -13,6 +12,7 @@ import {
   Replace,
   RotateCcw,
   Trash2,
+  FileInput,
 } from "lucide-react";
 import { memo } from "react";
 
@@ -255,7 +255,7 @@ export const QueueRowItem = memo(function QueueRowItem({
             {isManualImportPending ? (
               <LoadingMark className="h-4 w-4" />
             ) : (
-              <ArrowDownToLine className="h-4 w-4" />
+              <FileInput className="h-4 w-4" />
             )}
             <span>
               {isManualImportPending

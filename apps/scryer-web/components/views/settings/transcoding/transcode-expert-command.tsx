@@ -1,4 +1,9 @@
-import { CircleCheck, CircleX, Play, X } from "lucide-react";
+import {
+  CircleCheck,
+  CircleX,
+  Play,
+  XCircle,
+} from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useClient } from "urql";
 import { LoadingMark } from "@/components/common/loading-mark";
@@ -408,7 +413,7 @@ export function TranscodeExpertCommand({
                 variant="outline"
                 onClick={cancelTest}
               >
-                <X className="h-4 w-4" />
+                <XCircle className="h-4 w-4" />
                 {t("label.cancel")}
               </Button>
             ) : null}

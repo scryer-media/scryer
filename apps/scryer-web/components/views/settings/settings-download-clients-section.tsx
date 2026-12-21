@@ -1,12 +1,12 @@
 import * as React from "react";
 import { useFacets } from "@/lib/facets/use-facets";
 import {
-  ChevronDown,
   ChevronRight,
-  ChevronUp,
   Edit,
   Plus,
   Trash2,
+  ArrowDown,
+  ArrowUp,
 } from "lucide-react";
 import { AddNewButton } from "@/components/common/add-new-button";
 import { DownloadClientConfigField } from "@/components/common/download-client-config-field";
@@ -891,7 +891,7 @@ export function SettingsDownloadClientsSection({
                             onClick={() => moveDownloadClient(client.id, "up")}
                             disabled={isSavingOrder || index === 0}
                           >
-                            <ChevronUp className="h-4 w-4" />
+                            <ArrowUp className="h-4 w-4" />
                           </Button>
                           <Button
                             id={selectorId(
@@ -911,7 +911,7 @@ export function SettingsDownloadClientsSection({
                               index >= orderedClients.length - 1
                             }
                           >
-                            <ChevronDown className="h-4 w-4" />
+                            <ArrowDown className="h-4 w-4" />
                           </Button>
                         </div>
                       </TableCell>

@@ -5,9 +5,9 @@ import {
   History,
   ScrollText,
   SlidersVertical,
-  Trash2,
   TriangleAlert,
   X,
+  Replace,
 } from "lucide-react";
 import { useClient, useQuery } from "urql";
 
@@ -251,7 +251,7 @@ function IssueRow({
               data-ui="media-issue-delete"
               onClick={() => setAction("delete")}
             >
-              <Trash2 className="h-4 w-4" aria-hidden="true" />
+              <Replace className="h-4 w-4" aria-hidden="true" />
               {t("mediaIssue.deleteAndSearch")}
             </Button>
           ) : null}

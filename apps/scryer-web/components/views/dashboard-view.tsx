@@ -1,17 +1,18 @@
 import * as React from "react";
 import {
-  ArrowDownToLine,
   ArrowUp,
   FileVideo,
   Hourglass,
   ListX,
-  Pencil,
   Puzzle,
   Replace,
   RotateCcw,
   TriangleAlert,
   X,
   Check,
+  ArrowUpCircle,
+  Edit,
+  FileInput,
 } from "lucide-react";
 import { Link } from "react-router";
 
@@ -321,7 +322,7 @@ function DashboardHeader({
           aria-label={t("dashboard.layout.edit")}
           onClick={onEdit}
         >
-          <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+          <Edit className="h-3.5 w-3.5" aria-hidden="true" />
           {t("label.edit")}
         </Button>
       )}
@@ -411,7 +412,7 @@ function PluginUpdateStrip({
               disabled={updatingPluginIds.includes(update.id)}
               onClick={() => onUpdatePlugin(update.id)}
             >
-              <ArrowUp className="h-3 w-3" aria-hidden="true" />
+              <ArrowUpCircle className="h-3 w-3" aria-hidden="true" />
             </IconButton>
           </li>
         ))}
@@ -905,7 +906,7 @@ function ImportActivityRow({
             disabled={busy}
             onClick={() => onImport(item)}
           >
-            <ArrowDownToLine className="h-3.5 w-3.5" aria-hidden="true" />
+            <FileInput className="h-3.5 w-3.5" aria-hidden="true" />
           </IconButton>
         ) : null}
         {presentation.canRetryImportNow ? (

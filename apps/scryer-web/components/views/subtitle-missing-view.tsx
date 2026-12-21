@@ -1,7 +1,10 @@
 import * as React from "react";
 import { useClient } from "urql";
 import { Link } from "react-router";
-import { Captions, RefreshCw, Search } from "lucide-react";
+import {
+  Captions,
+  RefreshCw,
+} from "lucide-react";
 
 import { LibraryMultiSelect } from "@/components/common/library-multi-select";
 import { LoadingMark } from "@/components/common/loading-mark";
@@ -351,7 +354,7 @@ export function SubtitleMissingView({
               disabled={submitting || selected.size === 0}
               onClick={() => void search([...selected])}
             >
-              <Search className="mr-1 h-3 w-3" />
+              <Captions className="mr-1 h-3 w-3" />
               {t("subtitleMissing.searchSelected", { count: selected.size })}
             </Button>
             <Button

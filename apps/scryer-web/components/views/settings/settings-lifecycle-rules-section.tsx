@@ -8,12 +8,12 @@ import * as React from "react";
 import { LifecycleSubjectPicker } from "@/components/common/lifecycle-subject-picker";
 import {
   BookOpen,
-  Copy,
   Edit,
   Eye,
   Plus,
   Sparkles,
   Trash2,
+  CopyPlus,
 } from "lucide-react";
 import {
   GutterPanel,
@@ -1100,7 +1100,7 @@ export function SettingsLifecycleRulesSection({
                                 tone="neutral"
                                 onClick={() => copyRuleSet(record)}
                               >
-                                <Copy className="h-4 w-4" />
+                                <CopyPlus className="h-4 w-4" />
                               </IconButton>
                               <IconButton
                                 id={selectorId(

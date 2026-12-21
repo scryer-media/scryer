@@ -4,11 +4,13 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useClient } from "urql";
 import {
   CheckCircle2,
-  Clipboard,
   KeyRound,
-  Pencil,
   ShieldAlert,
-  Trash2,
+  Ban,
+  Check,
+  Copy,
+  Edit,
+  Plus,
 } from "lucide-react";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { TotpCodeForm } from "@/components/auth/totp-code-form";
@@ -512,15 +514,15 @@ export function ApiKeysPanel({
                 onClick={() => void copyRevealedKey()}
               >
                 {revealedCopied ? (
-                  <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+                  <Check className="h-4 w-4" aria-hidden="true" />
                 ) : (
-                  <Clipboard className="h-4 w-4" aria-hidden="true" />
+                  <Copy className="h-4 w-4" aria-hidden="true" />
                 )}
               </Button>
             </div>
             <div className="flex flex-wrap gap-2">
               <Button type="button" onClick={() => void copyRevealedKey()}>
-                <Clipboard aria-hidden="true" />
+                <Copy aria-hidden="true" />
                 {t("uiText.copyKey")}
               </Button>
               <Button
@@ -588,7 +590,7 @@ export function ApiKeysPanel({
                   disabled={busy || label.trim().length === 0}
                   className="h-10 w-full sm:w-auto"
                 >
-                  {busy ? <LoadingMark /> : <KeyRound aria-hidden="true" />}
+                  {busy ? <LoadingMark /> : <Plus aria-hidden="true" />}
                   {busy
                     ? t("apiKeys.ui.Creating")
                     : t("apiKeys.ui.Create_API_key")}
@@ -718,7 +720,7 @@ export function ApiKeysPanel({
                         }
                         className="w-fit"
                       >
-                        <Pencil aria-hidden="true" />
+                        <Edit aria-hidden="true" />
                         {t("apiKeys.permissions.editAccess")}
                       </Button>
                       <Button
@@ -731,7 +733,7 @@ export function ApiKeysPanel({
                         {revokingId === key.id ? (
                           <LoadingMark />
                         ) : (
-                          <Trash2 aria-hidden="true" />
+                          <Ban aria-hidden="true" />
                         )}
                         {revokingId === key.id
                           ? t("apiKeys.ui.Revoking")

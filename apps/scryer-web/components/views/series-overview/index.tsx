@@ -4,7 +4,12 @@ import { useAuth } from "@/lib/hooks/use-auth";
 import { canManageLibrarySubtitles } from "@/lib/utils/permissions";
 import { useEpisodeSubtitleSearch } from "@/lib/hooks/use-episode-subtitle-search";
 import { episodeSelectionActions } from "@/lib/utils/episode-subtitle-search";
-import { FolderOpen, Trash2, Search, X } from "lucide-react";
+import {
+  FolderOpen,
+  Trash2,
+  X,
+  Captions,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -1679,7 +1684,7 @@ function SeriesOverviewViewImpl({
                             )
                           }
                         >
-                          <Search className="mr-1.5 h-4 w-4" />
+                          <Captions className="mr-1.5 h-4 w-4" />
                           {t("subtitle.batchSearch")}
                         </Button>
                       ) : null}

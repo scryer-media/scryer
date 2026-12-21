@@ -1,6 +1,11 @@
 import { useTranslate } from "@/lib/context/translate-context";
 import * as React from "react";
-import { ChevronRight, Copy, RefreshCw, Trash2 } from "lucide-react";
+import {
+  ChevronRight,
+  RefreshCw,
+  Trash2,
+  CopyPlus,
+} from "lucide-react";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -506,7 +511,7 @@ export function TrackedRulePacksSection({
                                             disabled={missingRule || memberBusy}
                                             onClick={() => onCopyMember(member)}
                                           >
-                                            <Copy className="h-4 w-4" />
+                                            <CopyPlus className="h-4 w-4" />
                                           </IconButton>
                                         ) : null}
                                       </div>

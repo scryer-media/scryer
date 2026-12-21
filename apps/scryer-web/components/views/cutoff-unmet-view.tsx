@@ -22,7 +22,10 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { Search, Zap } from "lucide-react";
+import {
+  Search,
+  Zap,
+} from "lucide-react";
 import { Link } from "react-router";
 import { useTranslate } from "@/lib/context/translate-context";
 import { useIsMobile } from "@/lib/hooks/use-mobile";
@@ -307,7 +310,7 @@ export function CutoffUnmetHeaderActions({
           onClick={triggerBulkSearch}
           disabled={items.length === 0 || loading || searchJobStarting}
         >
-          <Search className="mr-1 h-3 w-3" />
+          <Zap className="mr-1 h-3 w-3" />
           {t("cutoff.searchAll")}
         </Button>
       )}

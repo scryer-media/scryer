@@ -15,7 +15,6 @@ import {
   Heart,
   MonitorPlay,
   PanelRightClose,
-  PanelRightOpen,
   Plus,
   Send,
   SlidersHorizontal,
@@ -1965,7 +1964,7 @@ export function DiscoveryView({
               onClick={() => setFilterRailCollapsed(false)}
               className="ml-auto hidden h-[2.8125rem] w-[2.8125rem] shrink-0 items-center justify-center rounded-[11px] border !border-[rgba(var(--scry-accent-rgb),0.55)] bg-[var(--scry-inset)] text-[var(--scry-accent-text)] shadow-none transition hover:bg-[var(--scry-hover)] xl:inline-flex"
             >
-              <PanelRightOpen className="h-[1.125rem] w-[1.125rem]" />
+              <SlidersHorizontal className="h-[1.125rem] w-[1.125rem]" />
             </button>
           ) : null}
         </div>

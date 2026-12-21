@@ -52,8 +52,8 @@ import {
   Play,
   RefreshCw,
   RotateCcw,
-  Search,
   X,
+  Zap,
 } from "lucide-react";
 import { ConvergenceBadge } from "@/components/views/convergence-badge";
 import { SubtitleMissingView } from "@/components/views/subtitle-missing-view";
@@ -891,7 +891,7 @@ function WantedItemsCard({
                         className="flex-1"
                         onClick={() => void triggerSearch(item.id)}
                       >
-                        <Search className="h-4 w-4" />
+                        <Zap className="h-4 w-4" />
                         <span>{t("wanted.searchNow")}</span>
                       </Button>
                     )}
@@ -1198,7 +1198,7 @@ function WantedItemsCard({
                               className="h-7 w-7"
                               onClick={() => void triggerSearch(item.id)}
                             >
-                              <Search className="h-3.5 w-3.5" />
+                              <Zap className="h-3.5 w-3.5" />
                             </IconButton>
                           )}
                           {item.status === "PAUSED" ? (
@@ -1229,7 +1229,7 @@ function WantedItemsCard({
                                 void triggerMismatchRecovery(item.titleId)
                               }
                             >
-                              <RefreshCw className="h-3.5 w-3.5" />
+                              <RotateCcw className="h-3.5 w-3.5" />
                             </IconButton>
                           ) : null}
                         </div>

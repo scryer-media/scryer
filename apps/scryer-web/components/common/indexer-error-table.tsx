@@ -1,5 +1,10 @@
 import * as React from "react";
-import { ChevronDown, ChevronUp, Download, FileWarning } from "lucide-react";
+import {
+  ChevronDown,
+  ChevronUp,
+  FileWarning,
+  FileDown,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Table,
@@ -127,7 +132,7 @@ function IndexerHttpResponseDetail({
           className="gap-2"
           onClick={() => downloadResponseBody(detail, response)}
         >
-          <Download className="h-4 w-4" />
+          <FileDown className="h-4 w-4" />
           {t("indexerErrors.downloadFullBody")}
         </Button>
       </div>

@@ -7,7 +7,11 @@ import {
 } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { SingleSelectField } from "@/components/ui/select";
-import { Download, Plus, X } from "lucide-react";
+import {
+  Plus,
+  PackagePlus,
+  Trash2,
+} from "lucide-react";
 import { SettingsToggleSwitch } from "@/components/common/settings-toggle-switch";
 import {
   PluginInstallProgressBar,
@@ -180,7 +184,7 @@ function PluginRequiredCard({
           {plugin.installing || loading ? (
             <LoadingMark className="h-4 w-4" />
           ) : (
-            <Download className="h-4 w-4" />
+            <PackagePlus className="h-4 w-4" />
           )}
           {plugin.installing
             ? t("settings.sub.syncPluginInstalling")
@@ -466,7 +470,7 @@ export function SettingsSubtitlesSection({
                             })
                           }
                         >
-                          <X className="h-4 w-4" />
+                          <Trash2 className="h-4 w-4" />
                         </Button>
                       ) : null}
                     </div>

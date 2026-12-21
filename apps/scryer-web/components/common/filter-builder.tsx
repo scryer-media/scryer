@@ -5,7 +5,13 @@
  * filters where it already does.
  */
 import * as React from "react";
-import { Ban, Check, ChevronDown, Plus, X } from "lucide-react";
+import {
+  Ban,
+  Check,
+  ChevronDown,
+  Plus,
+  Trash2,
+} from "lucide-react";
 
 import { SubtitleLanguagePicker } from "@/components/common/subtitle-language-picker";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -461,7 +467,7 @@ export function ConditionRowCard({
           onClick={onRemove}
           className="flex size-8 shrink-0 items-center justify-center rounded-[8px] text-[var(--scry-muted2)] transition hover:bg-[var(--scry-hover)] hover:text-[var(--scry-ink2)]"
         >
-          <X className="h-3.5 w-3.5" aria-hidden="true" />
+          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
         </button>
       </div>
       <div className="mt-1.5 flex flex-wrap items-center gap-x-1.5 gap-y-1.5 text-[11.5px] text-[var(--scry-faint)]">

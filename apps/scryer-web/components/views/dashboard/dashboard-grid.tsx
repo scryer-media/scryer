@@ -2,7 +2,13 @@ import "react-grid-layout/css/styles.css";
 import "./dashboard-grid.css";
 
 import * as React from "react";
-import { GripVertical, Plus, RotateCcw, Settings2, X } from "lucide-react";
+import {
+  GripVertical,
+  Plus,
+  Settings2,
+  X,
+  Undo2,
+} from "lucide-react";
 import {
   ReactGridLayout,
   noCompactor,
@@ -865,7 +871,7 @@ export function DashboardGrid({
             disabled={saving}
             onClick={() => setConfirmReset(true)}
           >
-            <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+            <Undo2 className="h-3.5 w-3.5" aria-hidden="true" />
             {t("dashboard.layout.reset")}
           </Button>
           <Button

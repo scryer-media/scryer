@@ -11,14 +11,14 @@ import { createPortal } from "react-dom";
 import { useClient } from "urql";
 import {
   Ban,
-  CheckCircle2,
-  Clipboard,
   Edit,
   KeyRound,
   Lock,
   Plus,
   RefreshCw,
   ShieldAlert,
+  Check,
+  Copy,
 } from "lucide-react";
 import { AddNewButton } from "@/components/common/add-new-button";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
@@ -139,9 +139,9 @@ function EndpointField({
         onClick={onCopy}
       >
         {copied ? (
-          <CheckCircle2 className="h-4 w-4" />
+          <Check className="h-4 w-4" />
         ) : (
-          <Clipboard className="h-4 w-4" />
+          <Copy className="h-4 w-4" />
         )}
       </IconButton>
     </div>
@@ -815,9 +815,9 @@ export function SettingsIndexerClientsContainer() {
                               onClick={() => void copyRevealed()}
                             >
                               {revealedCopied ? (
-                                <CheckCircle2 className="h-4 w-4" />
+                                <Check className="h-4 w-4" />
                               ) : (
-                                <Clipboard className="h-4 w-4" />
+                                <Copy className="h-4 w-4" />
                               )}
                             </IconButton>
                           </div>

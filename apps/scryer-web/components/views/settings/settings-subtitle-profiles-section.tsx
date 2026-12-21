@@ -1,4 +1,8 @@
-import { Pencil, Plus, Trash2, X } from "lucide-react";
+import {
+  Plus,
+  Trash2,
+  Edit,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -153,7 +157,7 @@ export function SettingsSubtitleProfilesSection({
                 title={t("label.edit")}
                 onClick={() => onEdit(profile)}
               >
-                <Pencil className="h-4 w-4" />
+                <Edit className="h-4 w-4" />
               </Button>
               {profile.isDefault ? null : (
                 <Button
@@ -421,7 +425,7 @@ export function SubtitleProfileEditorDialog({
                     title={t("settings.sub.removeLanguageRow")}
                     onClick={() => removeItem(index)}
                   >
-                    <X className="h-4 w-4" />
+                    <Trash2 className="h-4 w-4" />
                   </Button>
                 </div>
               </div>

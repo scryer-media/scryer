@@ -13,6 +13,7 @@ import {
   TriangleAlert,
   X,
   type LucideIcon,
+  XCircle,
 } from "lucide-react";
 import { useClient, useQuery } from "urql";
 
@@ -787,7 +788,7 @@ export function LibraryScanToast({
               color: "var(--scry-danger-text-soft)",
             }}
           >
-            <X className="h-3.5 w-3.5" aria-hidden="true" />
+            <XCircle className="h-3.5 w-3.5" aria-hidden="true" />
             {t("settings.libraryScanCancel")}
           </button>
         ) : null}

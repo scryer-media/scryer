@@ -1,7 +1,6 @@
 import * as React from "react";
 import { Panel } from "@/components/common/panel";
 import {
-  Check,
   KeyRound,
   Plus,
   Power,
@@ -9,6 +8,7 @@ import {
   ShieldOff,
   Trash2,
   X,
+  Save,
 } from "lucide-react";
 import { AddNewButton } from "@/components/common/add-new-button";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
@@ -679,7 +679,7 @@ export function SettingsUsersSection({
                                   {mutatingUserId === user.id ? (
                                     <LoadingMark className="h-4 w-4" />
                                   ) : (
-                                    <Check className="h-4 w-4" />
+                                    <Save className="h-4 w-4" />
                                   )}
                                 </IconButton>
                                 <IconButton

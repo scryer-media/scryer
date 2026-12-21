@@ -4,7 +4,14 @@ import {
 } from "@/lib/utils/rego-diagnostics";
 import { Panel } from "@/components/common/panel";
 import * as React from "react";
-import { BookOpen, Copy, Edit, Plus, Sparkles, Trash2 } from "lucide-react";
+import {
+  BookOpen,
+  Edit,
+  Plus,
+  Sparkles,
+  Trash2,
+  CopyPlus,
+} from "lucide-react";
 import { AddNewButton } from "@/components/common/add-new-button";
 import { HelpLabel } from "@/components/common/info-help";
 import {
@@ -1385,7 +1392,7 @@ export function SettingsRequestRulesSection({
                             tone="neutral"
                             onClick={() => copyRuleSet(record)}
                           >
-                            <Copy className="h-4 w-4" />
+                            <CopyPlus className="h-4 w-4" />
                           </IconButton>
                           <IconButton
                             id={settingsRequestRuleEditId(record.id)}

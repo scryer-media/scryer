@@ -6,6 +6,7 @@ import {
   ShieldPlus,
   Trash2,
   Upload,
+  Eraser,
 } from "lucide-react";
 import { Link } from "react-router";
 import {
@@ -576,7 +577,7 @@ export function SettingsOverviewSection({
                     {imageCacheClearing ? (
                       <LoadingMark className="h-4 w-4" />
                     ) : (
-                      <Trash2 className="h-4 w-4" />
+                      <Eraser className="h-4 w-4" />
                     )}
                   </IconButton>
                 </div>

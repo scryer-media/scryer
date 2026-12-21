@@ -2,13 +2,13 @@ import { userFacingGraphQlErrorMessage } from "../../../lib/graphql/error-messag
 import { Panel } from "@/components/common/panel";
 import * as React from "react";
 import {
-  Download,
   Eye,
   EyeOff,
   FolderOpen,
   Plus,
-  RotateCcw,
   Trash2,
+  FileDown,
+  Undo2,
 } from "lucide-react";
 import {
   type BlockerFunction,
@@ -1053,7 +1053,7 @@ export function SettingsBackupsContainer() {
                   onClick={handleResetBackupPath}
                   disabled={backupSettingsSaving}
                 >
-                  <RotateCcw className="h-4 w-4" />
+                  <Undo2 className="h-4 w-4" />
                   {t("settings.backupLocationReset")}
                 </Button>
               ) : null}
@@ -1299,7 +1299,7 @@ export function SettingsBackupsContainer() {
                                 {isDownloading ? (
                                   <LoadingMark className="h-4 w-4" />
                                 ) : (
-                                  <Download className="h-4 w-4" />
+                                  <FileDown className="h-4 w-4" />
                                 )}
                               </IconButton>
                             ) : null}

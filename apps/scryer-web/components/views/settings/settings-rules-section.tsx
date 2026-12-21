@@ -7,12 +7,12 @@ import * as React from "react";
 import {
   BookOpen,
   ChevronDown,
-  Copy,
   Edit,
   Library,
   Plus,
   Power,
   Trash2,
+  CopyPlus,
 } from "lucide-react";
 import { AddNewButton } from "@/components/common/add-new-button";
 import { FacetSelect, FacetTags } from "@/components/common/facet-select";
@@ -947,7 +947,7 @@ export function SettingsRulesSection({
                                 tone="neutral"
                                 onClick={() => copyRuleSet(record)}
                               >
-                                <Copy className="h-4 w-4" />
+                                <CopyPlus className="h-4 w-4" />
                               </IconButton>
                             ) : isUserOwnedRuleSet(record) ? (
                               <>

@@ -13,11 +13,11 @@ import {
   ExternalLink,
   FileDown,
   Funnel,
-  RefreshCw,
-  ScanSearch,
   Search,
   SlidersHorizontal,
   X,
+  Eraser,
+  RotateCcw,
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -393,7 +393,7 @@ function QueryCard({
               className="h-[22px] w-[22px] rounded-[6px]"
               onClick={() => onQueryChange("")}
             >
-              <X className="h-3 w-3" />
+              <Eraser className="h-3 w-3" />
             </IconButton>
           ) : null}
         </div>
@@ -415,7 +415,7 @@ function QueryCard({
             onClick={onSearch}
             className="h-[46px] rounded-[11px] border-0 bg-[linear-gradient(135deg,var(--scry-accent),var(--scry-accent2))] px-[22px] text-[13.5px] font-semibold text-primary-foreground hover:opacity-90"
           >
-            <ScanSearch className="h-4 w-4" />
+            <Search className="h-4 w-4" />
             {t("label.search")}
           </Button>
         )}
@@ -732,7 +732,7 @@ function HealthLine({
           onClick={onRetryFailed}
           className="flex items-center gap-1.5 whitespace-nowrap text-[11.5px] font-semibold text-[var(--scry-accent-text)] hover:underline"
         >
-          <RefreshCw className="h-3 w-3" />
+          <RotateCcw className="h-3 w-3" />
           {t("indexerSearch.health.retryFailed")}
         </button>
       ) : null}

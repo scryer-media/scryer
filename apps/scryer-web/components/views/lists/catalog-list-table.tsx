@@ -1,5 +1,9 @@
 import * as React from "react";
-import { Check, Eye, Plus } from "lucide-react";
+import {
+  Check,
+  Plus,
+  ScanEye,
+} from "lucide-react";
 
 import { LoadingMark } from "@/components/common/loading-mark";
 import { FacetTags } from "@/components/common/facet-select";
@@ -239,7 +243,7 @@ export function CatalogListTable({
                         aria-controls={preview ? previewId : undefined}
                         onClick={() => togglePreview(row)}
                       >
-                        <Eye className="h-3.5 w-3.5" />
+                        <ScanEye className="h-3.5 w-3.5" />
                         {t("lists.preview.run")}
                       </Button>
                     ) : null}

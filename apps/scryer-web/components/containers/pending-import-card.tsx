@@ -1,5 +1,9 @@
 import * as React from "react";
-import { ChevronDown, Search } from "lucide-react";
+import {
+  ChevronDown,
+  Search,
+  ScanSearch,
+} from "lucide-react";
 import { Link } from "react-router";
 
 import { TitlePoster } from "@/components/title-poster";
@@ -235,7 +239,7 @@ export const PendingImportCard = React.memo(function PendingImportCard({
                 onClick={() => onOpenSearch(item)}
                 disabled={isBusy || conflictBusy}
               >
-                <Search className="mr-2 h-4 w-4" />
+                <ScanSearch className="mr-2 h-4 w-4" />
                 {t("title.fixMatchAction")}
               </Button>
             ) : null}

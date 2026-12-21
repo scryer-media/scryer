@@ -1,7 +1,12 @@
 import { useTranslate } from "@/lib/context/translate-context";
 import { Panel } from "@/components/common/panel";
 import * as React from "react";
-import { Copy, Pencil, Plus, Trash2 } from "lucide-react";
+import {
+  Copy,
+  Plus,
+  Trash2,
+  Edit,
+} from "lucide-react";
 import { useClient } from "urql";
 import { toast } from "@/components/ui/sonner";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
@@ -573,7 +578,7 @@ export function OAuthClientRegistrationsPanel() {
                           setDraft(draftFromClient(registeredClient));
                         }}
                       >
-                        <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                        <Edit className="h-3.5 w-3.5" aria-hidden="true" />
                         {t("label.edit")}
                       </Button>
                       <Button
@@ -797,7 +802,7 @@ export function OAuthClientRegistrationsPanel() {
                       setDraft(draftFromClient(registeredClient));
                     }}
                   >
-                    <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                    <Edit className="h-3.5 w-3.5" aria-hidden="true" />
                     {t("label.edit")}
                   </Button>
                   <Button

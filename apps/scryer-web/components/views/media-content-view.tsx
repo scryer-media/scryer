@@ -20,7 +20,6 @@ import {
   LayoutList,
   Maximize2,
   PanelLeftOpen,
-  PanelRightOpen,
   Pencil,
   Search,
   SlidersHorizontal,
@@ -28,6 +27,8 @@ import {
   Table as TableIcon,
   Trash2,
   X,
+  Edit,
+  Eraser,
 } from "lucide-react";
 import { GraphStar } from "@/components/common/graph-star";
 import {
@@ -3781,7 +3782,7 @@ export function MediaContentView({
           title={t("discovery.filters")}
           onClick={() => setCatalogContextRailCollapsed(false)}
         >
-          <PanelRightOpen className="!size-[1.125rem]" />
+          <SlidersHorizontal className="!size-[1.125rem]" />
           <span className="sm:hidden">{t("discovery.filters")}</span>
         </Button>
       ) : null}
@@ -4569,7 +4570,7 @@ export function MediaContentView({
                           disabled={bulkActionBusy}
                           className="justify-center gap-2"
                         >
-                          <Pencil className="h-4 w-4" />
+                          <Edit className="h-4 w-4" />
                           {t("label.edit")}
                         </Button>
                         {canManageTitle ? (
@@ -4619,7 +4620,7 @@ export function MediaContentView({
                         disabled={bulkActionBusy}
                         className="gap-2 text-[var(--scry-muted2)]"
                       >
-                        <X className="h-4 w-4" />
+                        <Eraser className="h-4 w-4" />
                         {t("label.clear")}
                       </Button>
                     </div>
