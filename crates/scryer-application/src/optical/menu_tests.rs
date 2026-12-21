@@ -321,7 +321,7 @@ mod drawn {
         let neighbour =
             folder::create_import_folder_blocking(harness.scratch(), neighbour_id).unwrap();
         std::fs::create_dir_all(neighbour.join(PREVIEWS_FOLDER)).unwrap();
-        std::fs::write(neighbour.join(PREVIEWS_FOLDER).join("1-0.jpg"), b"kept").unwrap();
+        std::fs::write(neighbour.join(PREVIEWS_FOLDER).join("1-0.avif"), b"kept").unwrap();
         let beside = harness.scratch().join("optical").join("unrelated.txt");
         std::fs::write(&beside, b"kept").unwrap();
 
@@ -329,7 +329,7 @@ mod drawn {
 
         assert!(!harness.import_folder_path().exists());
         assert_eq!(
-            std::fs::read(neighbour.join(PREVIEWS_FOLDER).join("1-0.jpg")).unwrap(),
+            std::fs::read(neighbour.join(PREVIEWS_FOLDER).join("1-0.avif")).unwrap(),
             b"kept"
         );
         assert_eq!(std::fs::read(&beside).unwrap(), b"kept");

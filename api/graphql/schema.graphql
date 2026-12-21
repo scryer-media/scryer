@@ -28028,7 +28028,7 @@ type OpticalPreview {
 	"""
 	reasonCode: String
 	"""
-	The media type of its files: `image/jpeg` for stills, `video/mp4`
+	The media type of its files: `image/avif` for stills, `video/mp4`
 	for a clip.
 	"""
 	mediaType: String!

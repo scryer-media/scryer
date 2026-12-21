@@ -163,7 +163,7 @@ async fn kept_previews_are_served_from_memory_until_the_import_folder_goes() {
     let folder = store_listing(&harness);
     let previews = folder.join(PREVIEWS_FOLDER);
     std::fs::create_dir_all(&previews).unwrap();
-    std::fs::write(previews.join(preview_file_name(0, 0, false)), b"jpeg").unwrap();
+    std::fs::write(previews.join(preview_file_name(0, 0, false)), b"avif").unwrap();
     keep_finished_blocking(
         &harness.previews(),
         harness.scratch(),
@@ -214,22 +214,23 @@ async fn kept_previews_are_served_from_memory_until_the_import_folder_goes() {
 
 #[test]
 fn only_names_scryer_builds_for_previews_are_recognised() {
-    for built in ["0-0.jpg", "12-119.jpg", "7.mp4", "4294967295.mp4"] {
+    for built in ["0-0.avif", "12-119.avif", "7.mp4", "4294967295.mp4"] {
         assert!(is_preview_file_name(built), "{built}");
     }
     for other in [
-        "07-0.jpg",
-        "7-01.jpg",
+        "07-0.avif",
+        "7-01.avif",
         "+7.mp4",
-        "7.jpg",
+        "7.avif",
         "7-0.mp4",
-        "7-0-1.jpg",
-        "-0.jpg",
+        "7-0-1.avif",
+        "-0.avif",
         "4294967296.mp4",
         "previews.json",
         "menu",
         "p0-normal.png",
-        "unrelated.jpg",
+        "unrelated.avif",
+        "0-0.jpg",
     ] {
         assert!(!is_preview_file_name(other), "{other}");
     }
@@ -248,7 +249,7 @@ fn a_kept_clip_past_the_bound_drops_the_oldest_and_its_file_only() {
         },
         files: vec![4],
     };
-    std::fs::write(previews.join(preview_file_name(0, 0, false)), b"jpeg").unwrap();
+    std::fs::write(previews.join(preview_file_name(0, 0, false)), b"avif").unwrap();
     keep_finished_blocking(&harness.previews(), harness.scratch(), IMPORT_ID, still).unwrap();
     for number in 1..=(MAX_PREVIEW_CLIPS as u32 + 1) {
         std::fs::write(previews.join(preview_file_name(number, 0, true)), b"mp4").unwrap();
@@ -277,7 +278,7 @@ fn a_kept_clip_past_the_bound_drops_the_oldest_and_its_file_only() {
     assert!(kept.ready.iter().any(|kept| kept.number == 0));
     assert_eq!(
         std::fs::read(previews.join(preview_file_name(0, 0, false))).unwrap(),
-        b"jpeg"
+        b"avif"
     );
     assert_eq!(kept.next, MAX_PREVIEW_CLIPS as u32 + 2);
 }
@@ -360,8 +361,8 @@ mod made {
             run: PREVIEW_RUN,
             index: 0,
         };
-        // Not a JPEG: refused, and left for the link to remove.
-        let bad = uploads.join("r1-s0.jpg");
+        // Not an AVIF: refused, and left for the link to remove.
+        let bad = uploads.join("r1-s0.avif");
         std::fs::write(&bad, b"not a picture").unwrap();
         assert!(
             !harness
@@ -369,9 +370,22 @@ mod made {
                 .record_optical_preview_file(WORKER, &start.job_id, target, &bad, 13)
                 .await
         );
+        // A JPEG, or an ISO file of another brand, is not a still either.
+        for other in [
+            &b"\xff\xd8\xff\xe0 synthetic"[..],
+            &b"\x00\x00\x00\x1cftypisom synthetic"[..],
+        ] {
+            std::fs::write(&bad, other).unwrap();
+            assert!(
+                !harness
+                    .app
+                    .record_optical_preview_file(WORKER, &start.job_id, target, &bad, 22)
+                    .await
+            );
+        }
         // Another worker's upload is not wanted.
-        let jpeg = b"\xff\xd8\xff\xe0 synthetic";
-        std::fs::write(&bad, jpeg).unwrap();
+        let avif = b"\x00\x00\x00\x1cftypavif synthetic";
+        std::fs::write(&bad, avif).unwrap();
         assert!(
             !harness
                 .app
@@ -397,7 +411,7 @@ mod made {
         assert!(
             harness
                 .app
-                .record_optical_preview_file(WORKER, &start.job_id, target, &bad, jpeg.len() as u64)
+                .record_optical_preview_file(WORKER, &start.job_id, target, &bad, avif.len() as u64)
                 .await
         );
         let answer = harness
@@ -423,14 +437,14 @@ mod made {
             .unwrap();
         assert_eq!(previews.len(), 1);
         assert_eq!(previews[0].state, OpticalPreviewState::Ready);
-        assert_eq!(previews[0].files, vec![jpeg.len() as u64]);
+        assert_eq!(previews[0].files, vec![avif.len() as u64]);
         let file = harness
             .app
             .optical_preview_file(&harness.admin, IMPORT_ID, asked.number, 0)
             .await
             .unwrap();
-        assert_eq!(file.media_type, "image/jpeg");
-        assert_eq!(std::fs::read(&file.path).unwrap(), jpeg);
+        assert_eq!(file.media_type, "image/avif");
+        assert_eq!(std::fs::read(&file.path).unwrap(), avif);
         assert!(file.path.starts_with(folder.join(PREVIEWS_FOLDER)));
         for (number, index) in [
             (asked.number, 1),
@@ -566,12 +580,12 @@ mod made {
             },
         )
         .unwrap();
-        std::fs::write(folder.join(PREVIEWS_FOLDER).join("0-0.jpg"), b"jpeg").unwrap();
+        std::fs::write(folder.join(PREVIEWS_FOLDER).join("0-0.avif"), b"avif").unwrap();
         let neighbour_id = "5a6b7c8d-1e2f-4a3b-9c4d-5e6f7a8b9c0d";
         let neighbour =
             folder::create_import_folder_blocking(harness.scratch(), neighbour_id).unwrap();
         std::fs::create_dir_all(neighbour.join(PREVIEWS_FOLDER)).unwrap();
-        std::fs::write(neighbour.join(PREVIEWS_FOLDER).join("0-0.jpg"), b"kept").unwrap();
+        std::fs::write(neighbour.join(PREVIEWS_FOLDER).join("0-0.avif"), b"kept").unwrap();
         // A job folder of the transcode scratch beside the optical folder.
         let job = harness
             .scratch()
@@ -582,12 +596,12 @@ mod made {
         folder::remove_import_folder_blocking(harness.scratch(), IMPORT_ID).unwrap();
         assert!(!folder.exists());
         assert_eq!(
-            std::fs::read(neighbour.join(PREVIEWS_FOLDER).join("0-0.jpg")).unwrap(),
+            std::fs::read(neighbour.join(PREVIEWS_FOLDER).join("0-0.avif")).unwrap(),
             b"kept"
         );
 
         // A job's own cleanup removes only the names the link builds there.
-        std::fs::write(job.join("r1-s0.jpg"), b"jpeg").unwrap();
+        std::fs::write(job.join("r1-s0.avif"), b"avif").unwrap();
         std::fs::write(job.join("r1-s1.part"), b"part").unwrap();
         remove_job_files_blocking(
             harness.scratch(),
@@ -595,7 +609,7 @@ mod made {
             2,
             false,
         );
-        assert!(!job.join("r1-s0.jpg").exists());
+        assert!(!job.join("r1-s0.avif").exists());
         assert!(!job.join("r1-s1.part").exists());
         assert_eq!(std::fs::read(job.join("unrelated.bin")).unwrap(), b"kept");
     }
@@ -763,8 +777,8 @@ mod made {
         let (_, start) = harness.link.started.lock().unwrap()[0].clone();
         let uploads = harness.scratch().join(&start.job_id);
         std::fs::create_dir_all(&uploads).unwrap();
-        let file = uploads.join("r1-s0.jpg");
-        std::fs::write(&file, b"\xff\xd8\xff\xe0 synthetic").unwrap();
+        let file = uploads.join("r1-s0.avif");
+        std::fs::write(&file, b"\x00\x00\x00\x1cftypavif synthetic").unwrap();
         let target = Target::Still {
             run: PREVIEW_RUN,
             index: 0,
@@ -806,7 +820,7 @@ mod made {
         };
         // The oldest alone leaves no room for a new preview's budget.
         for (number, size) in [(0, MAX_IMPORT_PREVIEW_BYTES - STILLS_BUDGET + 1), (1, 4)] {
-            std::fs::write(previews.join(preview_file_name(number, 0, false)), b"jpeg").unwrap();
+            std::fs::write(previews.join(preview_file_name(number, 0, false)), b"avif").unwrap();
             keep_finished_blocking(
                 &harness.previews(),
                 harness.scratch(),
@@ -815,7 +829,7 @@ mod made {
             )
             .unwrap();
         }
-        std::fs::write(previews.join("unrelated.jpg"), b"kept").unwrap();
+        std::fs::write(previews.join("unrelated.avif"), b"kept").unwrap();
 
         let asked = harness
             .app
@@ -835,10 +849,10 @@ mod made {
         assert!(!previews.join(preview_file_name(0, 0, false)).exists());
         assert_eq!(
             std::fs::read(previews.join(preview_file_name(1, 0, false))).unwrap(),
-            b"jpeg"
+            b"avif"
         );
         assert_eq!(
-            std::fs::read(previews.join("unrelated.jpg")).unwrap(),
+            std::fs::read(previews.join("unrelated.avif")).unwrap(),
             b"kept"
         );
     }
@@ -850,7 +864,7 @@ mod made {
         let folder = store_listing(&harness);
         keep_menu(&harness, 1);
         let previews = folder.join(PREVIEWS_FOLDER);
-        std::fs::write(previews.join("unrelated.jpg"), b"kept").unwrap();
+        std::fs::write(previews.join("unrelated.avif"), b"kept").unwrap();
         let asked = harness
             .app
             .request_optical_title_preview(&harness.admin, IMPORT_ID, background(0))
@@ -868,9 +882,9 @@ mod made {
             .expected = 2;
         let uploads = harness.scratch().join(&start.job_id);
         std::fs::create_dir_all(&uploads).unwrap();
-        let jpeg = b"\xff\xd8\xff\xe0 synthetic";
-        let file = uploads.join("r1-s0.jpg");
-        std::fs::write(&file, jpeg).unwrap();
+        let avif = b"\x00\x00\x00\x1cftypavif synthetic";
+        let file = uploads.join("r1-s0.avif");
+        std::fs::write(&file, avif).unwrap();
         let target = Target::Still {
             run: PREVIEW_RUN,
             index: 0,
@@ -883,7 +897,7 @@ mod made {
                     &start.job_id,
                     target,
                     &file,
-                    jpeg.len() as u64
+                    avif.len() as u64
                 )
                 .await
         );
@@ -908,7 +922,7 @@ mod made {
         assert!(kept(&harness).ready.is_empty());
         assert!(!moved.exists());
         assert_eq!(
-            std::fs::read(previews.join("unrelated.jpg")).unwrap(),
+            std::fs::read(previews.join("unrelated.avif")).unwrap(),
             b"kept"
         );
         assert!(
@@ -1026,9 +1040,9 @@ mod made {
         let folder = folder::import_folder(harness.scratch(), IMPORT_ID).unwrap();
         let previews = folder.join(PREVIEWS_FOLDER);
         // The running preview had moved its first file in.
-        let jpeg = b"\xff\xd8\xff\xe0 synthetic";
-        let upload = harness.scratch().join(&job_id).join("r1-s0.jpg");
-        std::fs::write(&upload, jpeg).unwrap();
+        let avif = b"\x00\x00\x00\x1cftypavif synthetic";
+        let upload = harness.scratch().join(&job_id).join("r1-s0.avif");
+        std::fs::write(&upload, avif).unwrap();
         let target = Target::Still {
             run: PREVIEW_RUN,
             index: 0,
@@ -1036,7 +1050,7 @@ mod made {
         assert!(
             harness
                 .app
-                .record_optical_preview_file(WORKER, &job_id, target, &upload, jpeg.len() as u64)
+                .record_optical_preview_file(WORKER, &job_id, target, &upload, avif.len() as u64)
                 .await
         );
         let running = harness.app.optical_previews_state().lock()[0].number;
@@ -1073,7 +1087,12 @@ mod made {
         }
         let orphan = previews.join(preview_file_name(90, 2, false));
         std::fs::write(&orphan, b"left").unwrap();
-        let neighbours = ["unrelated.jpg", "07-0.jpg", "40-0.jpg.part", "90.mp4.bak"];
+        let neighbours = [
+            "unrelated.avif",
+            "07-0.avif",
+            "40-0.avif.part",
+            "90.mp4.bak",
+        ];
         for name in neighbours {
             std::fs::write(previews.join(name), b"kept").unwrap();
         }
@@ -1227,7 +1246,7 @@ mod made {
         let folder = store_listing(&harness);
         keep_menu(&harness, 1);
         let previews = folder.join(PREVIEWS_FOLDER);
-        std::fs::write(previews.join("unrelated.jpg"), b"kept").unwrap();
+        std::fs::write(previews.join("unrelated.avif"), b"kept").unwrap();
         let asked = harness
             .app
             .request_optical_title_preview(&harness.admin, IMPORT_ID, background(0))
@@ -1238,9 +1257,9 @@ mod made {
         std::fs::write(&neighbour, b"kept").unwrap();
         let uploads = harness.scratch().join(&start.job_id);
         std::fs::create_dir_all(&uploads).unwrap();
-        let jpeg = b"\xff\xd8\xff\xe0 synthetic";
-        let file = uploads.join("r1-s0.jpg");
-        std::fs::write(&file, jpeg).unwrap();
+        let avif = b"\x00\x00\x00\x1cftypavif synthetic";
+        let file = uploads.join("r1-s0.avif");
+        std::fs::write(&file, avif).unwrap();
         // The deadline ends the preview while its file moves in.
         let state = harness.app.optical_previews_state();
         let job_id = start.job_id.clone();
@@ -1261,7 +1280,7 @@ mod made {
                         index: 0,
                     },
                     &file,
-                    jpeg.len() as u64
+                    avif.len() as u64
                 )
                 .await
         );
@@ -1273,7 +1292,7 @@ mod made {
         assert!(!file.exists());
         assert_eq!(std::fs::read(&neighbour).unwrap(), b"kept");
         assert_eq!(
-            std::fs::read(previews.join("unrelated.jpg")).unwrap(),
+            std::fs::read(previews.join("unrelated.avif")).unwrap(),
             b"kept"
         );
         assert_eq!(harness.previews().folders.held(), 0);

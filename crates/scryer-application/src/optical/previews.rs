@@ -105,7 +105,7 @@ impl OpticalPreviewRequest {
         if self.is_clip() {
             "video/mp4"
         } else {
-            "image/jpeg"
+            "image/avif"
         }
     }
 
@@ -458,7 +458,7 @@ pub fn preview_file_name(number: u32, index: u32, clip: bool) -> String {
     if clip {
         format!("{number}.mp4")
     } else {
-        format!("{number}-{index}.jpg")
+        format!("{number}-{index}.avif")
     }
 }
 
@@ -523,7 +523,7 @@ fn is_preview_file_name(name: &str) -> bool {
         return number(stem).is_some_and(|n| preview_file_name(n, 0, true) == name);
     }
     let Some((n, i)) = name
-        .strip_suffix(".jpg")
+        .strip_suffix(".avif")
         .and_then(|stem| stem.split_once('-'))
     else {
         return false;
@@ -729,7 +729,7 @@ fn remove_job_files_blocking(scratch: &Path, job_id: &str, expected: u32, clip: 
     let disk = Disk::process();
     for target in targets {
         let name = target.name();
-        let extension = if clip { "mp4" } else { "jpg" };
+        let extension = if clip { "mp4" } else { "avif" };
         for name in [format!("{name}.part"), format!("{name}.{extension}")] {
             match disk.remove_blocking(&folder.join(&name), Remove::File) {
                 Ok(_) => {}
@@ -744,12 +744,12 @@ fn remove_job_files_blocking(scratch: &Path, job_id: &str, expected: u32, clip: 
 }
 
 /// Whether `head`, a file's first bytes, starts as the preview's files do:
-/// a JPEG's start of image, or an MP4's `ftyp` box.
+/// an MP4's `ftyp` box, or an AVIF's, whose major brand is `avif`.
 fn looks_like(head: &[u8], clip: bool) -> bool {
     if clip {
         head.get(4..8) == Some(b"ftyp")
     } else {
-        head.starts_with(&[0xff, 0xd8, 0xff])
+        head.get(4..12) == Some(b"ftypavif")
     }
 }
 

@@ -493,7 +493,7 @@ pub struct OpticalPreviewPayload {
     state: OpticalPreviewStateValue,
     /// The `OPTICAL_*` code a failed preview ended with.
     reason_code: Option<String>,
-    /// The media type of its files: `image/jpeg` for stills, `video/mp4`
+    /// The media type of its files: `image/avif` for stills, `video/mp4`
     /// for a clip.
     media_type: String,
     /// Its files once `READY`, by index; empty before.

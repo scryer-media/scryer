@@ -1510,7 +1510,7 @@ impl LinkJobs {
         let piece_path = part.path.with_extension(match (half, target) {
             (Some(_), _) | (None, Target::Clip { .. }) => "mp4",
             (None, Target::Disc { .. }) => "disc",
-            (None, Target::Still { .. }) => "jpg",
+            (None, Target::Still { .. }) => "avif",
             (None, _) => "mkv",
         });
         // The file is closed before it is renamed.
