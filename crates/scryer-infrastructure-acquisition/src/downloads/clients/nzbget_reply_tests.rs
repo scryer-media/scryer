@@ -239,3 +239,21 @@ fn error_and_missing_result_replies() {
     assert!(decode_rpc_result::<Element<'_>>("not json", RpcMethod::Status).is_err());
     assert!(decode_rpc_result::<Element<'_>>("", RpcMethod::Status).is_err());
 }
+
+#[test]
+fn history_reads_and_decodes_far_past_the_queue_listing_bound() {
+    let codec_default = scryer_codec::json::Limits::DEFAULT.max_bytes;
+    assert_eq!(RpcMethod::History.reply_limit(), 1024 * 1024 * 1024);
+    assert!(RpcMethod::History.reply_limit() > codec_default);
+    for method in [RpcMethod::ListGroups, RpcMethod::PostQueue] {
+        assert_eq!(method.reply_limit(), codec_default, "{method}");
+    }
+    for method in [
+        RpcMethod::Version,
+        RpcMethod::Config,
+        RpcMethod::Status,
+        RpcMethod::EditQueue,
+    ] {
+        assert_eq!(method.reply_limit(), 32 * 1024 * 1024, "{method}");
+    }
+}
