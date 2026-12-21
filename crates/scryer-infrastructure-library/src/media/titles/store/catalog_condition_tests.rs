@@ -416,7 +416,7 @@ async fn seed(datastore: &StoreDatastore) {
     // Bravo chooses its own quality profile; the others take a default.
     run(
         datastore,
-        r#"UPDATE titles SET tags = '["scryer:quality-profile:SD-Profile"]' WHERE id = {}"#,
+        "UPDATE titles SET quality_profile_id = 'SD-Profile' WHERE id = {}",
         vec![text(BRAVO)],
     )
     .await;
