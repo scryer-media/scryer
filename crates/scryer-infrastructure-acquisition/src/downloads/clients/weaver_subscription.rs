@@ -32,6 +32,10 @@ use super::weaver::{
 };
 use crate::graphql::weaver as graphql_docs;
 
+#[path = "weaver_subscription_frame.rs"]
+mod frame;
+use frame::{SubscriptionId, WsFrameType};
+
 /// `torrentRowUpdates` takes at most this many ids. Torrents past it are
 /// still read by every snapshot, event and reconcile tick; only their pushed
 /// seeding numbers wait for those.
@@ -94,20 +98,8 @@ const QUEUE_EVENTS_QUERY: &str = r#"
 
 #[derive(Debug, serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
-struct QueueSnapshotsPayload {
-    queue_snapshots: QueueSnapshotPayload,
-}
-
-#[derive(Debug, serde::Deserialize)]
-#[serde(rename_all = "camelCase")]
 struct QueueSnapshotPayload {
     items: Vec<WeaverQueueItem>,
-}
-
-#[derive(Debug, serde::Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct QueueEventsPayload {
-    queue_events: QueueEventPayload,
 }
 
 #[derive(Debug, serde::Deserialize)]
@@ -122,17 +114,23 @@ struct QueueEventPayload {
 
 #[derive(Debug, serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
-struct TorrentRowUpdatesPayload {
-    torrent_row_updates: TorrentRowUpdatePayload,
-}
-
-#[derive(Debug, serde::Deserialize)]
-#[serde(rename_all = "camelCase")]
 struct TorrentRowUpdatePayload {
     #[serde(default)]
     torrents: Vec<WeaverTorrent>,
     #[serde(default)]
     removed_ids: Vec<u64>,
+}
+
+/// The bounds on one subscription message. A queue snapshot carries every
+/// job Weaver holds, so a message may be as large as a listing reply and no
+/// larger: the JSON decoder's own cap. Frames get the same cap so a server
+/// that sends a snapshot as one frame is not refused below it. The buffers
+/// grow with what arrives; nothing is reserved up front.
+fn subscription_socket_config() -> tokio_tungstenite::tungstenite::protocol::WebSocketConfig {
+    let max = scryer_codec::json::Limits::DEFAULT.max_bytes;
+    tokio_tungstenite::tungstenite::protocol::WebSocketConfig::default()
+        .max_message_size(Some(max))
+        .max_frame_size(Some(max))
 }
 
 /// Number of consecutive WebSocket failures before falling back to HTTP polling.
@@ -619,7 +617,7 @@ impl<'a> WsMessageState<'a> {
 
 fn snapshot_subscribe_message(nzb_only: bool) -> Value {
     json!({
-        "id": "snapshot",
+        "id": SubscriptionId::SNAPSHOT,
         "type": "subscribe",
         "payload": {
             "query": if nzb_only {
@@ -633,7 +631,7 @@ fn snapshot_subscribe_message(nzb_only: bool) -> Value {
 
 fn events_subscribe_message(nzb_only: bool, after: Option<&str>) -> Value {
     json!({
-        "id": "events",
+        "id": SubscriptionId::EVENTS,
         "type": "subscribe",
         "payload": {
             "query": if nzb_only {
@@ -728,7 +726,13 @@ async fn run_subscription(
         request = request.with_header("Authorization", format!("Bearer {api_key}"));
     }
 
-    let (ws_stream, _response) = match tokio_tungstenite::connect_async(request).await {
+    let (ws_stream, _response) = match tokio_tungstenite::connect_async_with_config(
+        request,
+        Some(subscription_socket_config()),
+        false,
+    )
+    .await
+    {
         Ok(pair) => pair,
         Err(e) => {
             return SubscriptionOutcome::ConnectError(format!("WebSocket connect failed: {e}"));
@@ -786,14 +790,14 @@ async fn run_subscription(
             );
         }
     };
-    let ack_json: Value = match scryer_codec::json::from_str(ack_text) {
-        Ok(v) => v,
+    let ack = match frame::decode_frame(ack_text) {
+        Ok(frame) => frame,
         Err(e) => return SubscriptionOutcome::ConnectError(format!("invalid ack json: {e}")),
     };
-    let msg_type = ack_json.get("type").and_then(Value::as_str).unwrap_or("");
-    if msg_type != "connection_ack" {
+    if ack.kind != WsFrameType::ConnectionAck {
         return SubscriptionOutcome::ConnectError(format!(
-            "expected connection_ack, got {msg_type}"
+            "expected connection_ack, got {:?}",
+            ack.kind
         ));
     }
 
@@ -874,33 +878,25 @@ where
     S: futures_util::Sink<Message> + Unpin,
     <S as futures_util::Sink<Message>>::Error: std::fmt::Display,
 {
-    let json: Value =
-        scryer_codec::json::from_str(text).map_err(|e| format!("invalid ws message json: {e}"))?;
-    let msg_type = json.get("type").and_then(Value::as_str).unwrap_or("");
+    let frame = frame::decode_frame(text).map_err(|e| format!("invalid ws message json: {e}"))?;
 
-    match msg_type {
-        "next" => {
-            let subscription_id = json.get("id").and_then(Value::as_str).unwrap_or("");
+    match frame.kind {
+        WsFrameType::Next => {
+            let subscription_id = frame.id;
             // `data: null` carries nothing to apply.
-            let payload = json
-                .get("payload")
-                .and_then(|p| p.get("data"))
-                .filter(|data| !data.is_null())
-                .cloned();
-
-            if let Some(payload) = payload {
+            if let Some(data) = frame.payload.into_data() {
                 match subscription_id {
-                    "snapshot" => {
-                        let mut parsed: QueueSnapshotsPayload = serde_json::from_value(payload)
-                            .map_err(|e| format!("invalid queueSnapshots payload: {e}"))?;
+                    SubscriptionId::Snapshot => {
+                        let mut snapshot = data.queue_snapshots.ok_or_else(|| {
+                            format!(
+                                "invalid queueSnapshots payload: {}",
+                                frame::missing_root("queueSnapshots")
+                            )
+                        })?;
                         if state.stream.nzb_only {
-                            parsed
-                                .queue_snapshots
-                                .items
-                                .iter_mut()
-                                .for_each(mark_nzb_only);
+                            snapshot.items.iter_mut().for_each(mark_nzb_only);
                         }
-                        let jobs = &parsed.queue_snapshots.items;
+                        let jobs = &snapshot.items;
                         let items = map_weaver_items(bridge_client, jobs);
                         let prefetched = torrent_completed_downloads(bridge_client, jobs);
                         publish_authoritative_weaver_snapshot(
@@ -913,30 +909,37 @@ where
                         state.replace_torrent_jobs(jobs);
                         sync_torrent_row_subscription(write, state).await?;
                     }
-                    "events" => {
-                        let mut parsed: QueueEventsPayload = serde_json::from_value(payload)
-                            .map_err(|e| format!("invalid queueEvents payload: {e}"))?;
+                    SubscriptionId::Events => {
+                        let mut event = data.queue_events.ok_or_else(|| {
+                            format!(
+                                "invalid queueEvents payload: {}",
+                                frame::missing_root("queueEvents")
+                            )
+                        })?;
                         if state.stream.nzb_only
-                            && let Some(item) = parsed.queue_events.item.as_mut()
+                            && let Some(item) = event.item.as_mut()
                         {
                             mark_nzb_only(item);
                         }
-                        state.stream.last_cursor = Some(parsed.queue_events.cursor.clone());
-                        let kind = parsed.queue_events.kind.as_str();
-                        let item = parsed.queue_events.item.as_ref();
+                        state.stream.last_cursor = Some(event.cursor.clone());
+                        let kind = event.kind.as_str();
+                        let item = event.item.as_ref();
                         if let Some(item) = item
                             && should_publish_weaver_terminal_delta(kind, item)
                         {
                             publish_weaver_terminal_delta(bridge_client, ingest, item).await;
                         }
-                        if state.apply_event(kind, parsed.queue_events.item_id, item) {
+                        if state.apply_event(kind, event.item_id, item) {
                             sync_torrent_row_subscription(write, state).await?;
                         }
                     }
-                    TORRENT_ROWS_SUBSCRIPTION_ID => {
-                        let parsed: TorrentRowUpdatesPayload = serde_json::from_value(payload)
-                            .map_err(|e| format!("invalid torrentRowUpdates payload: {e}"))?;
-                        let update = parsed.torrent_row_updates;
+                    SubscriptionId::TorrentRows => {
+                        let update = data.torrent_row_updates.ok_or_else(|| {
+                            format!(
+                                "invalid torrentRowUpdates payload: {}",
+                                frame::missing_root("torrentRowUpdates")
+                            )
+                        })?;
                         let changed = update
                             .torrents
                             .into_iter()
@@ -955,21 +958,20 @@ where
                             sync_torrent_row_subscription(write, state).await?;
                         }
                     }
-                    _ => {
-                        debug!(subscription_id, "ignoring unknown subscription id");
+                    SubscriptionId::Other => {
+                        debug!("ignoring unknown subscription id");
                     }
                 }
             }
         }
-        "ping" => {
+        WsFrameType::Ping => {
             let _ = write
                 .send(Message::Text(json!({"type": "pong"}).to_string().into()))
                 .await;
         }
-        "error" => {
-            let subscription_id = json.get("id").and_then(Value::as_str).unwrap_or("");
-            let payload = json.get("payload");
-            if subscription_id == TORRENT_ROWS_SUBSCRIPTION_ID {
+        WsFrameType::Error => {
+            let payload = &frame.payload;
+            if frame.id == SubscriptionId::TorrentRows {
                 // The queue stream still carries every torrent row; the next
                 // change to the held torrent jobs opens this one again.
                 warn!(?payload, "weaver torrentRowUpdates subscription refused");
@@ -979,15 +981,15 @@ where
             warn!(?payload, "weaver subscription error");
             return Err("subscription error from server".into());
         }
-        "complete" => {
-            if json.get("id").and_then(Value::as_str) == Some(TORRENT_ROWS_SUBSCRIPTION_ID) {
+        WsFrameType::Complete => {
+            if frame.id == SubscriptionId::TorrentRows {
                 state.subscribed_torrent_ids.clear();
                 return Ok(());
             }
             return Err("subscription completed by server".into());
         }
-        _ => {
-            debug!(msg_type, "ignoring unknown graphql-ws message type");
+        WsFrameType::ConnectionAck | WsFrameType::Other => {
+            debug!(kind = ?frame.kind, "ignoring unknown graphql-ws message type");
         }
     }
 
@@ -1294,11 +1296,18 @@ mod tests {
     /// source dropped. The subscription is the bridge's only live source, so it
     /// must carry the release name or every queue row shows the parsed title.
     #[test]
+    fn subscription_messages_are_capped_at_the_listing_bound() {
+        let config = subscription_socket_config();
+        assert_eq!(config.max_message_size, Some(256 * 1024 * 1024));
+        assert_eq!(config.max_frame_size, Some(256 * 1024 * 1024));
+    }
+
+    #[test]
     fn subscription_items_carry_the_release_name() {
         assert!(QUEUE_SNAPSHOTS_QUERY.contains("originalTitle"));
         assert!(QUEUE_EVENTS_QUERY.contains("originalTitle"));
 
-        let parsed: QueueSnapshotsPayload = serde_json::from_value(json!({
+        let data: frame::FrameData = scryer_codec::json::from_str(&json!({
             "queueSnapshots": {
                 "items": [{
                     "id": 7,
@@ -1318,11 +1327,13 @@ mod tests {
                 }],
                 "latestCursor": "1"
             }
-        }))
+        })
+        .to_string())
         .expect("snapshot payload should parse");
+        let snapshot = data.queue_snapshots.expect("queueSnapshots");
         let bridge = WeaverSubscriptionBridgeClient::from_config(&test_config())
             .expect("bridge client should parse");
-        let item = bridge.map_queue_item(&parsed.queue_snapshots.items[0]);
+        let item = bridge.map_queue_item(&snapshot.items[0]);
         assert_eq!(item.title_name, "Synthetic.Show.Case2.720p.WEB-DL.AV1-GRP");
     }
 
