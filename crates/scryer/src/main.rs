@@ -154,6 +154,7 @@ use scryer_infrastructure_acquisition::{
 use scryer_infrastructure_configuration::settings::settings_store::SettingsStore;
 use scryer_infrastructure_crypto::EncryptionKey;
 use scryer_infrastructure_datastore::MigrationMode;
+use scryer_infrastructure_datastore::migrations::MigrationProgress;
 use scryer_infrastructure_library::media::{
     images::{ImageProxyAnswer, ImageProxyBlob, ImageProxyRuntime},
     libraries::{renamer::FileSystemLibraryRenamer, scanner::FileSystemLibraryScanner},
@@ -1010,14 +1011,20 @@ async fn run_application() {
     }
 
     let migration_mode = parse_migration_mode(std::env::var("SCRYER_DB_MIGRATION_MODE").ok());
-    let pre_restore_datastore_config =
-        match resolve_datastore_config_from_env(data_dir.clone(), migration_mode) {
-            Ok(config) => config,
-            Err(error) => {
-                tracing::error!("{error}");
-                std::process::exit(1);
-            }
-        };
+    // One handle for the whole process: the upgrade screen reads it, and every
+    // datastore resolved below reports into it.
+    let migration_progress = MigrationProgress::default();
+    let pre_restore_datastore_config = match resolve_datastore_config_from_env(
+        data_dir.clone(),
+        migration_mode,
+        migration_progress.clone(),
+    ) {
+        Ok(config) => config,
+        Err(error) => {
+            tracing::error!("{error}");
+            std::process::exit(1);
+        }
+    };
 
     let restore_coordinator = Arc::new(
         scryer_application::RestoreCoordinator::recover(&data_dir).unwrap_or_else(|error| {
@@ -1034,8 +1041,11 @@ async fn run_application() {
         std::process::exit(1);
     }
 
-    let datastore_config = match resolve_datastore_config_from_env(data_dir.clone(), migration_mode)
-    {
+    let datastore_config = match resolve_datastore_config_from_env(
+        data_dir.clone(),
+        migration_mode,
+        migration_progress.clone(),
+    ) {
         Ok(config) => config,
         Err(error) => {
             tracing::error!(error = %error, "failed to resolve datastore configuration");
@@ -1095,10 +1105,9 @@ async fn run_application() {
 
     // Create the watch channel for bootstrap status communication.
     let (status_tx, status_rx) = watch::channel(BootstrapStatus::Migrating);
-    let migration_progress = datastore_config.migration_progress.clone();
     let splash_state = SplashState {
         status_rx,
-        migration_progress,
+        migration_progress: migration_progress.clone(),
         restore: restore_coordinator.clone(),
     };
     let cors = CorsConfig::from_env();
@@ -1233,15 +1242,18 @@ async fn run_application() {
                         return;
                     }
                 }
-                let datastore_config =
-                    match resolve_datastore_config_from_env(data_dir.clone(), migration_mode) {
-                        Ok(config) => config,
-                        Err(error) => {
-                            restore_coordinator.fail_startup();
-                            let _ = status_tx.send(BootstrapStatus::Failed(error.to_string()));
-                            return;
-                        }
-                    };
+                let datastore_config = match resolve_datastore_config_from_env(
+                    data_dir.clone(),
+                    migration_mode,
+                    migration_progress,
+                ) {
+                    Ok(config) => config,
+                    Err(error) => {
+                        restore_coordinator.fail_startup();
+                        let _ = status_tx.send(BootstrapStatus::Failed(error.to_string()));
+                        return;
+                    }
+                };
                 let bootstrapped = bootstrap_application(
                     datastore_config,
                     migration_mode,
@@ -1449,6 +1461,7 @@ async fn bootstrap_application(
 
     let t = std::time::Instant::now();
     let backup_datastore_config = datastore_config.clone();
+    let migration_progress = datastore_config.migration_progress.clone();
     let datastore = match DatastoreAssembly::connect(datastore_config).await {
         Ok(datastore) => datastore,
         // An unreachable server is the one datastore failure a restart can
@@ -1520,6 +1533,7 @@ async fn bootstrap_application(
     let mut application_migrator = startup_migrations::runner::ApplicationMigrator::load(
         datastore.datastore(),
         bootstrap_settings_store.clone(),
+        migration_progress,
     )
     .await
     .map_err(|error| format!("failed to initialize application migrator: {error}"))?;

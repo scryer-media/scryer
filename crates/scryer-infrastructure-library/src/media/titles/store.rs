@@ -12003,7 +12003,10 @@ mod tests {
             &id,
             None,
             None,
-            Some(vec!["synthetic-plain-tag".to_string()]),
+            Some(scryer_domain::TitleSettings {
+                labels: vec!["synthetic-plain-tag".to_string()],
+                ..Default::default()
+            }),
             None,
         )
         .await

@@ -69,8 +69,7 @@ pub(super) fn push_condition_clauses(
     {
         clauses.push(format!("NOT {clause}"));
     }
-    if let Some(clause) =
-        title_catalog_user_tag_filter_clause(dialect, &conditions.exclude_user_tags, args)
+    if let Some(clause) = title_catalog_user_tag_filter_clause(&conditions.exclude_user_tags, args)
     {
         clauses.push(format!("NOT {clause}"));
     }

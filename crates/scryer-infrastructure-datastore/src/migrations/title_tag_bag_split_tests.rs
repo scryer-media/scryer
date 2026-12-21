@@ -248,6 +248,8 @@ async fn labels_step_counts_what_it_cannot_carry() {
     insert_title(&pool, "title-numbers", "[1, 2]").await;
 
     let progress = MigrationProgress::default();
+    progress.begin(crate::migrations::MigrationStage::Schema, 1);
+    progress.begin_step("title labels");
     let mut tx = pool.begin().await.unwrap();
     let counts = convert_title_bag_part_sqlite(&mut tx, TitleBagPart::Labels, &progress)
         .await
@@ -261,9 +263,12 @@ async fn labels_step_counts_what_it_cannot_carry() {
     assert_eq!(counts.registered_labels, 2);
     assert_eq!(counts.registered_outside_label_rules, 1);
     assert_eq!(
-        progress.row_snapshot(),
-        None,
-        "row progress clears at the end"
+        progress.snapshot().and_then(|snapshot| snapshot.rows),
+        Some(crate::migrations::RowProgress {
+            completed: 3,
+            total: 3,
+        }),
+        "every title is reported"
     );
 }
 
@@ -341,20 +346,20 @@ async fn title_bag_split_scale() {
             );
             rows.push((format!("title-{i:06}"), synthetic_bag(i)));
         }
-        let mut query = sqlx::query(&sql);
+        let mut query = sqlx::query(sqlx::AssertSqlSafe(sql));
         for (id, bag) in &rows {
             query = query.bind(id).bind(id).bind(bag);
         }
         query.execute(&mut *tx).await.unwrap();
     }
-    sqlx::raw_sql(&format!(
+    sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
         "WITH RECURSIVE n(i) AS (SELECT 0 UNION ALL SELECT i + 1 FROM n WHERE i < {last_file})
          INSERT INTO media_files (id, title_id, file_path, size_bytes, created_at)
          SELECT 'file-' || i, printf('title-%06d', i % {TITLES}), '/fixture/' || i || '.mkv',
                 1, '2026-01-01T00:00:00Z'
            FROM n;",
         last_file = FILES - 1
-    ))
+    )))
     .execute(&mut *tx)
     .await
     .unwrap();

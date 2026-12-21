@@ -25,23 +25,34 @@ pub(crate) struct SplashState {
     pub(crate) restore: std::sync::Arc<scryer_application::RestoreCoordinator>,
 }
 
-/// The `migrations` object the health check adds while bootstrapping, once the
-/// migration run knows how many migrations it will apply.
-/// `rows` is `{completed, total}` while the running migration converts rows,
-/// and null otherwise.
+/// The `migrations` object the health check adds while bootstrapping:
+/// `{stage, completed, total, current, rows}`, or null when no upgrade stage
+/// has steps to run. `current` names the step running now and is null between
+/// steps; `rows` is `{completed, total}` while that step converts rows.
 fn migration_progress_json(progress: &MigrationProgress) -> serde_json::Value {
-    match progress.snapshot() {
-        Some((completed, total)) => {
-            let rows = match progress.row_snapshot() {
-                Some((completed, total)) => {
-                    serde_json::json!({"completed": completed, "total": total})
-                }
-                None => serde_json::Value::Null,
-            };
-            serde_json::json!({"completed": completed, "total": total, "rows": rows})
-        }
-        None => serde_json::Value::Null,
-    }
+    let Some(snapshot) = progress.snapshot() else {
+        return serde_json::Value::Null;
+    };
+    serde_json::json!({
+        "stage": snapshot.stage.code(),
+        "completed": snapshot.completed,
+        "total": snapshot.total,
+        "current": snapshot.current,
+        "rows": snapshot
+            .rows
+            .map(|rows| serde_json::json!({"completed": rows.completed, "total": rows.total})),
+    })
+}
+
+/// What the health check reports while the instance bootstraps. The upgrade
+/// screen is served with the same document, so its first paint and every poll
+/// after it go through one script function.
+fn migrating_health_json(progress: &MigrationProgress) -> serde_json::Value {
+    serde_json::json!({
+        "status": "migrating",
+        "ready": false,
+        "migrations": migration_progress_json(progress),
+    })
 }
 
 /// `GET /health` — the health check for every orchestrator probe (liveness,
@@ -55,8 +66,8 @@ fn migration_progress_json(progress: &MigrationProgress) -> serde_json::Value {
 /// every route and it reloads into the app the moment bootstrap finishes, so a
 /// readiness probe here is correct too. The JSON body carries the bootstrap
 /// phase (`"migrating"` / `"ok"`) plus a `ready` flag — and, while migrating,
-/// `migrations: {completed, total}` once the migration run has counted what it
-/// will apply (`null` before that or when nothing is pending) — and every in-tree poller
+/// `migrations` with how far the upgrade has got (see
+/// [`migration_progress_json`]) — and every in-tree poller
 /// (splash page, web client restart overlay, xtask, seed) keys on
 /// `status == "ok"`, not on the HTTP status. Only a failed bootstrap returns a
 /// non-2xx code, because a process that will never become ready *should* be
@@ -79,12 +90,9 @@ pub(crate) async fn splash_health_handler(State(state): State<SplashState>) -> R
     }
     let status = state.status_rx.borrow().clone();
     match status {
-        BootstrapStatus::Migrating => Json(serde_json::json!({
-            "status": "migrating",
-            "ready": false,
-            "migrations": migration_progress_json(&state.migration_progress),
-        }))
-        .into_response(),
+        BootstrapStatus::Migrating => {
+            Json(migrating_health_json(&state.migration_progress)).into_response()
+        }
         BootstrapStatus::Ready(_) => {
             Json(serde_json::json!({"status": "ok", "ready": true})).into_response()
         }
@@ -189,7 +197,7 @@ pub(crate) async fn splash_fallback_handler(
                             .and_then(|value| value.to_str().ok())
                             .is_some_and(|value| value.contains("text/html"))
                     {
-                        return Html(maintenance_html(None, true)).into_response();
+                        return Html(restoring_html()).into_response();
                     }
                     return (StatusCode::SERVICE_UNAVAILABLE, Json(serde_json::json!({
                     "reason": scryer_application::restore_refusal::RESTORE_MAINTENANCE_ACTIVE,
@@ -208,7 +216,7 @@ pub(crate) async fn splash_fallback_handler(
                 .and_then(|value| value.to_str().ok())
                 .is_some_and(|value| value.contains("text/html"))
         {
-            return Html(maintenance_html(None, true)).into_response();
+            return Html(restoring_html()).into_response();
         }
         return (
             StatusCode::SERVICE_UNAVAILABLE,
@@ -224,9 +232,7 @@ pub(crate) async fn splash_fallback_handler(
             .oneshot(request)
             .await
             .unwrap_or_else(|err| match err {}),
-        BootstrapStatus::Migrating => {
-            Html(splash_html(state.migration_progress.snapshot())).into_response()
-        }
+        BootstrapStatus::Migrating => Html(splash_html(&state.migration_progress)).into_response(),
         BootstrapStatus::Failed(message) => Html(error_html(&message)).into_response(),
     }
 }
@@ -263,14 +269,24 @@ pub(crate) fn build_splash_router(
     mount_router(router, &base_path)
 }
 
-/// The page shown on every route while bootstrapping. It says "Upgrading
-/// database…" with a bar and a count while migrations are being applied, and
-/// "Starting up…" otherwise, then keeps both current from the health check.
-fn splash_html(migration_progress: Option<(usize, usize)>) -> String {
-    maintenance_html(migration_progress, false)
+/// The page shown on every route while bootstrapping. A bar shows how far the
+/// upgrade has got, with the running step's place, name and rows below it;
+/// while there is nothing to measure the bar runs without a value. The page
+/// follows the health check until the instance is ready, then loads the app.
+fn splash_html(migration_progress: &MigrationProgress) -> String {
+    maintenance_html("Starting up", &migrating_health_json(migration_progress))
 }
 
-fn maintenance_html(migration_progress: Option<(usize, usize)>, restoring: bool) -> String {
+fn restoring_html() -> String {
+    maintenance_html(
+        "Restoring backup",
+        &serde_json::json!({"status": "restoring", "ready": false}),
+    )
+}
+
+/// `status_text` stands until the script renders `health`, the health check
+/// document the page is served with.
+fn maintenance_html(status_text: &str, health: &serde_json::Value) -> String {
     let base_path = BasePath::from_env();
     let health_url = base_path.join("/health");
     let loading_mark_url = base_path.join(SPLASH_LOADING_MARK_PATH);
@@ -278,18 +294,8 @@ fn maintenance_html(migration_progress: Option<(usize, usize)>, restoring: bool)
     let wordmark_url = base_path.join(SPLASH_WORDMARK_PATH);
     let graphql_url = base_path.join("/graphql");
     let proof_url = base_path.join("/authless-client");
-    let (status_text, progress_hidden, completed, total) = match migration_progress {
-        _ if restoring => ("Restoring backup&hellip;", " hidden", 0, 0),
-        Some((completed, total)) if completed < total => {
-            ("Upgrading database&hellip;", "", completed, total)
-        }
-        _ => ("Starting up&hellip;", " hidden", 0, 0),
-    };
-    let percent = if total == 0 {
-        0.0
-    } else {
-        completed as f64 * 100.0 / total as f64
-    };
+    // Inside a script element, `<` could end the element.
+    let initial_health = health.to_string().replace('<', "\\u003c");
     format!(
         r#"<!doctype html>
 <html lang="en">
@@ -306,12 +312,13 @@ fn maintenance_html(migration_progress: Option<(usize, usize)>, restoring: bool)
     <img src="{loading_mark_url}" width="531" height="522" alt=""/>
   </picture>
   <h1><img class="wordmark" src="{wordmark_url}" width="1200" height="400" alt="Scryer"/></h1>
-  <div class="status" role="status">{status_text}</div>
-  <div class="progress"{progress_hidden}>
-    <div class="progress-track" role="progressbar" aria-label="Database upgrade" aria-valuemin="0" aria-valuemax="{total}" aria-valuenow="{completed}">
-      <div class="progress-fill" style="width: {percent:.1}%"></div>
+  <div class="status" role="status">{status_text}&hellip;</div>
+  <div class="progress">
+    <div class="progress-track indeterminate" role="progressbar" aria-label="{status_text}" aria-valuemin="0" aria-valuemax="100">
+      <div class="progress-fill"></div>
     </div>
-    <div class="progress-count">{completed} of {total} migrations applied</div>
+    <div class="progress-count" hidden></div>
+    <div class="progress-step" hidden></div>
     <div class="progress-rows" hidden></div>
   </div>
   <form id="restore-retry" hidden>
@@ -329,6 +336,7 @@ fn maintenance_html(migration_progress: Option<(usize, usize)>, restoring: bool)
   var track = document.querySelector(".progress-track");
   var fill = document.querySelector(".progress-fill");
   var count = document.querySelector(".progress-count");
+  var step = document.querySelector(".progress-step");
   var rows = document.querySelector(".progress-rows");
   var retry = document.getElementById("restore-retry");
   var retrying = false;
@@ -376,59 +384,103 @@ fn maintenance_html(migration_progress: Option<(usize, usize)>, restoring: bool)
       button.disabled = false;
     }}
   }});
-  function showProgress(m) {{
-    var upgrading = !!m && m.completed < m.total;
-    status.textContent = upgrading ? "Upgrading database…" : "Starting up…";
-    progress.hidden = !upgrading;
-    if (!upgrading) return;
-    fill.style.width = (m.completed * 100 / m.total) + "%";
-    track.setAttribute("aria-valuemax", m.total);
-    track.setAttribute("aria-valuenow", m.completed);
-    count.textContent = m.completed + " of " + m.total + " migrations applied";
-    var r = m.rows;
-    rows.hidden = !r;
-    if (r) rows.textContent = r.completed + " of " + r.total + " rows converted in this step";
+  // Unchanged text is left alone, so a screen reader hears each status once.
+  function setText(element, text) {{
+    if (element.textContent !== text) element.textContent = text;
+    element.hidden = !text;
+  }}
+  // A null percent means there is nothing to measure: the bar runs, and has
+  // no value for a screen reader to repeat.
+  function setBar(label, percent, valueText) {{
+    progress.hidden = false;
+    track.setAttribute("aria-label", label);
+    track.classList.toggle("indeterminate", percent === null);
+    if (percent === null) {{
+      fill.style.width = "0%";
+      track.removeAttribute("aria-valuenow");
+      track.removeAttribute("aria-valuetext");
+    }} else {{
+      fill.style.width = percent.toFixed(1) + "%";
+      track.setAttribute("aria-valuenow", Math.floor(percent));
+      track.setAttribute("aria-valuetext", valueText);
+    }}
+  }}
+  function setDetails(countText, stepText, rowsText) {{
+    setText(count, countText);
+    setText(step, stepText);
+    setText(rows, rowsText);
+  }}
+  function showUnmeasured(statusText) {{
+    setText(status, statusText + "…");
+    setBar(statusText, null);
+    setDetails("", "", "");
+  }}
+  function showMigrations(migrations) {{
+    if (!migrations || migrations.completed >= migrations.total) {{
+      showUnmeasured("Starting up");
+      return;
+    }}
+    var rowCounts = migrations.rows;
+    var done = migrations.completed + (rowCounts ? rowCounts.completed / rowCounts.total : 0);
+    var countText = migrations.current ?
+      "Step " + (migrations.completed + 1) + " of " + migrations.total :
+      migrations.completed + " of " + migrations.total + " steps done";
+    var rowsText = rowCounts ?
+      rowCounts.completed.toLocaleString("en") + " of " + rowCounts.total.toLocaleString("en") + " rows" : "";
+    var stepText = migrations.current || "";
+    var label = migrations.stage === "application" ? "Finishing the upgrade" : "Upgrading database";
+    setText(status, label + "…");
+    setBar(label, done * 100 / migrations.total, [countText, stepText, rowsText].filter(Boolean).join(", "));
+    setDetails(countText, stepText, rowsText);
+  }}
+  function showRestore(health) {{
+    retry.hidden = !health.canRetry;
+    var percent = health.importPercent;
+    var importing = typeof percent === "number" && percent < 100;
+    if (health.recoveryRequired) {{
+      setText(status, "Restore needs recovery");
+      progress.hidden = true;
+    }} else if (health.phase === "cancelling") {{
+      showUnmeasured("Cancelling safely");
+      setText(status, "Cancelling safely… Keep Scryer running.");
+    }} else if (importing) {{
+      setText(status, "Importing database… " + percent + "%");
+      setBar("Database import", percent, percent + "%");
+      setDetails("", "", "");
+    }} else if (percent === 100) {{
+      showUnmeasured("Finalizing");
+    }} else {{
+      showUnmeasured("Restoring backup");
+      setText(status, "Restoring backup… Keep Scryer running.");
+    }}
+  }}
+  function showFailure(message) {{
+    document.querySelector(".loading-mark").style.display = "none";
+    progress.hidden = true;
+    setText(status, "Startup failed");
+    status.classList.add("error");
+    var detail = document.createElement("p");
+    detail.className = "detail";
+    detail.textContent = message || "Unknown error";
+    document.querySelector("main").appendChild(detail);
+  }}
+  // Shows one health check document. Returns the wait before the next check,
+  // or null when there is nothing left to wait for.
+  function show(health) {{
+    if (health.status === "ok") {{ location.reload(); return null; }}
+    if (health.status === "error") {{ showFailure(health.message); return null; }}
+    if (health.status === "restoring") {{ showRestore(health); return 1000; }}
+    showMigrations(health.migrations);
+    return 500;
   }}
   function poll() {{
-    fetch("{health_url}")
-      .then(function(r) {{ return r.json(); }})
-      .then(function(d) {{
-        if (d.status === "ok") {{ location.reload(); return; }}
-        if (d.status === "restoring") {{
-          retry.hidden = !d.canRetry;
-          var percent = d.importPercent;
-          var importing = typeof percent === "number" && percent < 100;
-          progress.hidden = !importing || d.recoveryRequired || d.phase === "cancelling";
-          status.textContent = d.recoveryRequired ? "Restore needs recovery" :
-            d.phase === "cancelling" ? "Cancelling safely… Keep Scryer running." :
-            importing ? "Importing database… " + percent + "%" :
-            percent === 100 ? "Finalizing…" : "Restoring backup… Keep Scryer running.";
-          if (importing && !d.recoveryRequired) {{
-            fill.style.width = percent + "%";
-            track.setAttribute("aria-label", "Database import");
-            track.setAttribute("aria-valuemax", "100");
-            track.setAttribute("aria-valuenow", percent);
-            count.textContent = "";
-          }}
-          setTimeout(poll, 1000);
-          return;
-        }}
-        if (d.status === "error") {{
-          document.querySelector(".loading-mark").style.display = "none";
-          progress.hidden = true;
-          status.textContent = "Startup failed";
-          status.classList.add("error");
-          var p = document.createElement("p");
-          p.className = "detail";
-          p.textContent = d.message || "Unknown error";
-          document.querySelector("main").appendChild(p);
-          return;
-        }}
-        showProgress(d.migrations);
-        setTimeout(poll, 500);
-      }})
-      .catch(function() {{ setTimeout(poll, 1000); }});
+    fetch("{health_url}", {{signal: AbortSignal.timeout(10000)}})
+      .then(function(response) {{ return response.json(); }})
+      .then(show)
+      .catch(function() {{ showUnmeasured("Waiting for Scryer to answer"); return 1000; }})
+      .then(function(wait) {{ if (wait !== null) setTimeout(poll, wait); }});
   }}
+  show({initial_health});
   setTimeout(poll, 200);
 }})();
 </script>
@@ -503,6 +555,7 @@ main {
   display: none;
 }
 .progress-track {
+  position: relative;
   height: 6px;
   border-radius: 999px;
   overflow: hidden;
@@ -510,16 +563,44 @@ main {
   box-shadow: inset 0 1px 2px rgba(2, 6, 23, 0.6);
 }
 .progress-fill {
+  width: 0;
   height: 100%;
   border-radius: inherit;
   background: linear-gradient(90deg, #5b64ff, #38bdf8);
   box-shadow: 0 0 12px rgba(91, 100, 255, 0.55);
   transition: width 0.4s ease;
 }
-.progress-rows[hidden] {
+/* A light runs along the bar for as long as the page is waiting, so a step
+   that reports nothing for a while never looks stuck. */
+.progress-track::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 35%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.3), transparent);
+  animation: progress-sweep 1.8s linear infinite;
+}
+.progress-track.indeterminate::after {
+  background: linear-gradient(90deg, transparent, #5b64ff, #38bdf8, transparent);
+}
+@keyframes progress-sweep {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(300%); }
+}
+@keyframes progress-pulse {
+  50% { opacity: 0.25; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .progress-fill { transition: none; }
+  .progress-track::after {
+    width: 100%;
+    animation: progress-pulse 2.4s ease-in-out infinite;
+  }
+}
+.progress-count[hidden], .progress-step[hidden], .progress-rows[hidden] {
   display: none;
 }
-.progress-count, .progress-rows {
+.progress-count, .progress-step, .progress-rows {
   font-size: 0.8rem;
   color: #8b96b9;
   margin-top: 0.6rem;
@@ -555,7 +636,7 @@ mod tests {
     use axum::body::Body;
     use axum::http::{Method, Request, StatusCode};
     use axum::routing::get;
-    use scryer_infrastructure_datastore::migrations::MigrationProgress;
+    use scryer_infrastructure_datastore::migrations::{MigrationProgress, MigrationStage};
     use tokio::sync::watch;
     use tower::ServiceExt;
 
@@ -728,77 +809,139 @@ mod tests {
         assert_eq!(payload["ready"], false);
     }
 
-    #[tokio::test]
-    async fn liveness_reports_migration_progress_once_counted() {
-        let progress = MigrationProgress::default();
-        let (_, payload) = get_json(
+    async fn health_while_migrating(progress: &MigrationProgress) -> serde_json::Value {
+        let (status, payload) = get_json(
             splash_router_with_progress(BootstrapStatus::Migrating, progress.clone()),
             "/scryer/health",
         )
         .await;
-        assert!(payload["migrations"].is_null(), "{payload}");
-
-        progress.begin(30);
-        for _ in 0..12 {
-            progress.complete_one();
-        }
-        let (_, payload) = get_json(
-            splash_router_with_progress(BootstrapStatus::Migrating, progress),
-            "/scryer/health",
-        )
-        .await;
-        assert_eq!(payload["migrations"]["completed"], 12);
-        assert_eq!(payload["migrations"]["total"], 30);
-        assert!(payload["migrations"]["rows"].is_null(), "{payload}");
+        assert_eq!(status, StatusCode::OK);
+        payload
     }
 
     #[tokio::test]
-    async fn liveness_reports_row_progress_while_a_step_converts_rows() {
+    async fn liveness_follows_an_upgrade_from_start_to_end() {
         let progress = MigrationProgress::default();
-        progress.begin(6);
-        progress.complete_one();
+        let migrations = |value: serde_json::Value| serde_json::json!({"status": "migrating", "ready": false, "migrations": value});
+        assert_eq!(
+            health_while_migrating(&progress).await,
+            migrations(serde_json::Value::Null),
+            "nothing is counted yet"
+        );
+
+        progress.begin(MigrationStage::Schema, 2);
+        assert_eq!(
+            health_while_migrating(&progress).await,
+            migrations(serde_json::json!({
+                "stage": "schema", "completed": 0, "total": 2, "current": null, "rows": null
+            }))
+        );
+
+        progress.begin_step("title labels");
         progress.begin_rows(100_000);
         progress.advance_rows(2_500);
         progress.advance_rows(2_500);
-        let (_, payload) = get_json(
-            splash_router_with_progress(BootstrapStatus::Migrating, progress.clone()),
-            "/scryer/health",
-        )
-        .await;
-        assert_eq!(payload["migrations"]["rows"]["completed"], 5_000);
-        assert_eq!(payload["migrations"]["rows"]["total"], 100_000);
+        assert_eq!(
+            health_while_migrating(&progress).await,
+            migrations(serde_json::json!({
+                "stage": "schema", "completed": 0, "total": 2, "current": "title labels",
+                "rows": {"completed": 5_000, "total": 100_000}
+            }))
+        );
 
-        progress.finish_rows();
-        let (_, payload) = get_json(
-            splash_router_with_progress(BootstrapStatus::Migrating, progress),
-            "/scryer/health",
-        )
-        .await;
-        assert!(payload["migrations"]["rows"].is_null(), "{payload}");
+        progress.complete_step();
+        assert_eq!(
+            health_while_migrating(&progress).await,
+            migrations(serde_json::json!({
+                "stage": "schema", "completed": 1, "total": 2, "current": null, "rows": null
+            })),
+            "a finished step leaves neither its name nor its rows behind"
+        );
+
+        progress.begin_step("title anime facts");
+        progress.complete_step();
+        assert_eq!(
+            health_while_migrating(&progress).await,
+            migrations(serde_json::json!({
+                "stage": "schema", "completed": 2, "total": 2, "current": null, "rows": null
+            }))
+        );
+
+        progress.begin(MigrationStage::Application, 1);
+        progress.begin_step("validate proxy configurations");
+        assert_eq!(
+            health_while_migrating(&progress).await,
+            migrations(serde_json::json!({
+                "stage": "application", "completed": 0, "total": 1,
+                "current": "validate proxy configurations", "rows": null
+            }))
+        );
+    }
+
+    /// The fields the page's script reads from `object`, as `object.field`.
+    fn fields_read<'a>(page: &'a str, object: &str) -> std::collections::BTreeSet<&'a str> {
+        let access = format!("{object}.");
+        page.match_indices(&access)
+            .filter(|(start, _)| {
+                !page[..*start].ends_with(|c: char| c.is_ascii_alphanumeric() || c == '_')
+            })
+            .map(|(start, _)| {
+                let field = &page[start + access.len()..];
+                let end = field
+                    .find(|c: char| !c.is_ascii_alphanumeric())
+                    .unwrap_or(field.len());
+                &field[..end]
+            })
+            .collect()
+    }
+
+    #[tokio::test]
+    async fn splash_script_reads_exactly_the_progress_fields_the_health_check_sends() {
+        let progress = MigrationProgress::default();
+        progress.begin(MigrationStage::Schema, 6);
+        progress.begin_step("title labels");
+        progress.begin_rows(100);
+        let health = health_while_migrating(&progress).await;
+        let keys = |value: &serde_json::Value| {
+            value
+                .as_object()
+                .expect("object")
+                .keys()
+                .cloned()
+                .collect::<std::collections::BTreeSet<_>>()
+        };
+        let read = |object: &str| {
+            fields_read(&splash_html(&progress), object)
+                .into_iter()
+                .map(str::to_owned)
+                .collect::<std::collections::BTreeSet<_>>()
+        };
+        assert_eq!(read("migrations"), keys(&health["migrations"]));
+        assert_eq!(read("rowCounts"), keys(&health["migrations"]["rows"]));
+        assert!(read("health").contains("status"));
+        assert!(read("health").contains("migrations"));
     }
 
     #[test]
-    fn splash_page_shows_the_count_only_while_migrations_are_applying() {
-        let applying = splash_html(Some((12, 30)));
+    fn splash_page_has_a_labelled_progress_bar_and_starts_from_the_current_state() {
+        let progress = MigrationProgress::default();
+        let page = splash_html(&progress);
+        assert!(page.contains(
+            r#"<div class="progress-track indeterminate" role="progressbar" aria-label="Starting up" aria-valuemin="0" aria-valuemax="100">"#
+        ));
         assert!(
-            applying
-                .contains(r#"<div class="status" role="status">Upgrading database&hellip;</div>"#)
+            page.contains(r#"show({"migrations":null,"ready":false,"status":"migrating"});"#),
+            "{page}"
         );
-        assert!(applying.contains(r#"<div class="progress">"#));
-        assert!(applying.contains("12 of 30 migrations applied"));
-        assert!(applying.contains("width: 40.0%"));
 
-        for progress in [None, Some((30, 30))] {
-            let page = splash_html(progress);
-            assert!(
-                page.contains(r#"<div class="status" role="status">Starting up&hellip;</div>"#),
-                "{progress:?}"
-            );
-            assert!(
-                page.contains(r#"<div class="progress" hidden>"#),
-                "{progress:?}"
-            );
-        }
+        progress.begin(MigrationStage::Schema, 30);
+        progress.begin_step("ends </script> early");
+        let page = splash_html(&progress);
+        assert!(
+            page.contains(r#""current":"ends \u003c/script> early""#),
+            "{page}"
+        );
+        assert_eq!(page.matches("</script>").count(), 1);
     }
 
     #[tokio::test]

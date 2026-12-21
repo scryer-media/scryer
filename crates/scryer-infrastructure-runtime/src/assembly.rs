@@ -177,11 +177,26 @@ impl DatastoreConfig {
     }
 }
 
+/// The datastore the environment names. Connecting it reports into
+/// `migration_progress`. Startup resolves the datastore again once a pending
+/// restore is in place, so the handle the upgrade screen reads is passed in
+/// each time and never made here.
 pub fn resolve_datastore_config_from_env(
     data_dir: impl Into<PathBuf>,
     migration_mode: MigrationMode,
+    migration_progress: MigrationProgress,
 ) -> AppResult<DatastoreConfig> {
-    let data_dir = data_dir.into();
+    let config = datastore_config_from_env(data_dir.into(), migration_mode)?;
+    Ok(DatastoreConfig {
+        migration_progress,
+        ..config
+    })
+}
+
+fn datastore_config_from_env(
+    data_dir: PathBuf,
+    migration_mode: MigrationMode,
+) -> AppResult<DatastoreConfig> {
     if let Some(raw_url) = env_string("SCRYER_DB_URL") {
         return datastore_config_from_url(
             raw_url,
@@ -2303,19 +2318,59 @@ mod tests {
         }
     }
 
+    /// Startup resolves its datastore a second time after the upgrade screen
+    /// has taken its handle; the run must still report into that handle.
+    #[tokio::test]
+    async fn a_datastore_resolved_again_reports_into_the_handle_it_is_given() {
+        let directory = TempDir::new().expect("data dir");
+        let upgrade_screen = MigrationProgress::default();
+        let config = {
+            let _env = EnvSnapshot::new();
+            resolve_datastore_config_from_env(
+                directory.path(),
+                MigrationMode::Apply,
+                upgrade_screen.clone(),
+            )
+            .expect("first resolution");
+            resolve_datastore_config_from_env(
+                directory.path(),
+                MigrationMode::Apply,
+                upgrade_screen.clone(),
+            )
+            .expect("second resolution")
+        };
+        assert_eq!(upgrade_screen.snapshot(), None);
+        DatastoreAssembly::connect(config)
+            .await
+            .expect("sqlite datastore assembly");
+        let applied = upgrade_screen
+            .snapshot()
+            .expect("the run was counted for the upgrade screen");
+        assert!(applied.total > 0);
+        assert_eq!(applied.completed, applied.total);
+    }
+
     #[test]
     fn resolves_sqlite_default_and_db_path_fallback() {
         let _env = EnvSnapshot::new();
-        let config = resolve_datastore_config_from_env(data_dir(), MigrationMode::Apply)
-            .expect("default sqlite config");
+        let config = resolve_datastore_config_from_env(
+            data_dir(),
+            MigrationMode::Apply,
+            MigrationProgress::default(),
+        )
+        .expect("default sqlite config");
         assert_eq!(config.engine, DatastoreEngine::Sqlite);
         assert_eq!(config.source, DatastoreConfigSource::DefaultSqlite);
         assert!(config.database_url.ends_with("/scryer.db"));
         assert_eq!(config.database_url, config.safe_database_url());
 
         set_env("SCRYER_DB_PATH", "sqlite:///custom/scryer.db");
-        let config = resolve_datastore_config_from_env(data_dir(), MigrationMode::Apply)
-            .expect("db path config");
+        let config = resolve_datastore_config_from_env(
+            data_dir(),
+            MigrationMode::Apply,
+            MigrationProgress::default(),
+        )
+        .expect("db path config");
         assert_eq!(config.engine, DatastoreEngine::Sqlite);
         assert_eq!(config.source, DatastoreConfigSource::EnvDbPath);
         assert_eq!(config.database_url, "sqlite:///custom/scryer.db");
@@ -2332,8 +2387,12 @@ mod tests {
         set_env("SCRYER_DB_USER", "env_user");
         set_env("SCRYER_DB_PASSWORD", "env_pass");
 
-        let config = resolve_datastore_config_from_env(data_dir(), MigrationMode::Apply)
-            .expect("postgres config");
+        let config = resolve_datastore_config_from_env(
+            data_dir(),
+            MigrationMode::Apply,
+            MigrationProgress::default(),
+        )
+        .expect("postgres config");
         assert_eq!(config.engine, DatastoreEngine::Postgres);
         assert_eq!(config.source, DatastoreConfigSource::EnvDbUrl);
         assert!(
@@ -2364,8 +2423,12 @@ mod tests {
             password_path.to_str().expect("utf-8 password path"),
         );
 
-        let config = resolve_datastore_config_from_env(data_dir(), MigrationMode::Apply)
-            .expect("postgres config");
+        let config = resolve_datastore_config_from_env(
+            data_dir(),
+            MigrationMode::Apply,
+            MigrationProgress::default(),
+        )
+        .expect("postgres config");
         assert!(config.database_url.contains("file_pass"));
         assert!(!config.database_url.contains("env_pass"));
         assert!(!config.database_url.contains("url_pass"));
@@ -2382,8 +2445,12 @@ mod tests {
         );
         set_env("SCRYER_DB_PASSWORD", "  env pass  ");
 
-        let config = resolve_datastore_config_from_env(data_dir(), MigrationMode::Apply)
-            .expect("postgres config");
+        let config = resolve_datastore_config_from_env(
+            data_dir(),
+            MigrationMode::Apply,
+            MigrationProgress::default(),
+        )
+        .expect("postgres config");
         let parsed = url::Url::parse(&config.database_url).expect("valid postgres url");
         assert_eq!(parsed.password(), Some("%20%20env%20pass%20%20"));
     }
@@ -2399,7 +2466,8 @@ mod tests {
         assert!(
             validation_message(resolve_datastore_config_from_env(
                 data_dir(),
-                MigrationMode::Apply
+                MigrationMode::Apply,
+                MigrationProgress::default()
             ))
             .contains("host")
         );
@@ -2408,7 +2476,8 @@ mod tests {
         assert!(
             validation_message(resolve_datastore_config_from_env(
                 data_dir(),
-                MigrationMode::Apply
+                MigrationMode::Apply,
+                MigrationProgress::default()
             ))
             .contains("explicit sslmode")
         );
@@ -2420,7 +2489,8 @@ mod tests {
         assert!(
             validation_message(resolve_datastore_config_from_env(
                 data_dir(),
-                MigrationMode::Apply
+                MigrationMode::Apply,
+                MigrationProgress::default()
             ))
             .contains("database name")
         );
@@ -2429,7 +2499,8 @@ mod tests {
         assert!(
             validation_message(resolve_datastore_config_from_env(
                 data_dir(),
-                MigrationMode::Apply
+                MigrationMode::Apply,
+                MigrationProgress::default()
             ))
             .contains("SCRYER_DB_USER")
         );
@@ -2438,7 +2509,8 @@ mod tests {
         assert!(
             validation_message(resolve_datastore_config_from_env(
                 data_dir(),
-                MigrationMode::Apply
+                MigrationMode::Apply,
+                MigrationProgress::default()
             ))
             .contains("SCRYER_DB_PASSWORD")
         );
@@ -2452,7 +2524,8 @@ mod tests {
         assert!(
             validation_message(resolve_datastore_config_from_env(
                 data_dir(),
-                MigrationMode::Apply
+                MigrationMode::Apply,
+                MigrationProgress::default()
             ))
             .contains("unsupported datastore URL scheme")
         );
@@ -2464,7 +2537,8 @@ mod tests {
         assert!(
             validation_message(resolve_datastore_config_from_env(
                 data_dir(),
-                MigrationMode::Apply
+                MigrationMode::Apply,
+                MigrationProgress::default()
             ))
             .contains("unsupported PostgreSQL sslmode")
         );
@@ -3065,6 +3139,15 @@ mod tests {
                     '2026-01-01', 4, '2026-01-02', 'malformed' FROM titles LIMIT 1",
             "INSERT INTO media_file_analysis_attempts (media_file_id, analysis)
              VALUES ('backup-media-file', x'28B52FFD00')",
+            "INSERT INTO movie_entities (id, title, created_at, updated_at)
+             VALUES ('backup-movie-entity', 'Fixture movie', '2026-01-01', '2026-01-01')",
+            "INSERT INTO series_movie_links
+             (id, series_title_id, movie_entity_id, created_at, updated_at)
+             SELECT 'backup-link', id, 'backup-movie-entity', '2026-01-01', '2026-01-01'
+             FROM titles LIMIT 1",
+            "INSERT INTO series_movie_link_tags (series_movie_link_id, tag_id, position)
+             SELECT 'backup-link', id, CASE label WHEN 'lattice' THEN 0 ELSE 1 END
+             FROM title_tag_definitions WHERE label IN ('backup', 'lattice')",
         ] {
             sqlx::query(sqlx::AssertSqlSafe(statement))
                 .execute(pool)
@@ -3105,6 +3188,8 @@ mod tests {
             ("SELECT counts_json FROM list_sync_runs WHERE id = 'backup-sync'", "{\"added\":1}"),
             ("SELECT hex(analysis) FROM media_file_analysis_attempts
               WHERE media_file_id = 'backup-media-file'", "28B52FFD00"),
+            ("SELECT labels FROM series_movie_link_label_lists
+              WHERE series_movie_link_id = 'backup-link'", "[\"lattice\",\"backup\"]"),
         ] {
             let actual: String = sqlx::query_scalar(sqlx::AssertSqlSafe(query))
                 .fetch_one(pool)
@@ -3939,6 +4024,8 @@ mod tests {
             Some("https://image.tmdb.org/t/p/original/poster.jpg"),
             "durable remote artwork URL should survive restore"
         );
+        assert_eq!(title.tags, vec!["backup", "lattice"]);
+        assert_eq!(title.options, backup_matrix_title().options);
         Ok(())
     }
 
@@ -4022,7 +4109,13 @@ mod tests {
 
     fn backup_matrix_title() -> Title {
         Title {
-            options: Default::default(),
+            options: scryer_domain::TitleOptions {
+                quality_profile_id: Some("backup-profile".to_string()),
+                use_season_folders: Some(false),
+                search_languages: Some(vec!["swe".to_string(), "eng".to_string()]),
+                search_aliases: vec!["Second Lattice".to_string(), "First Lattice".to_string()],
+                ..Default::default()
+            },
             anime_facts: Default::default(),
             id: "backup-lattice-title".to_string(),
             library_id: "movie_default_library".to_string(),
