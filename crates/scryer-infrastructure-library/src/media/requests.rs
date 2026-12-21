@@ -317,11 +317,8 @@ impl MediaRequestRepository for MediaRequestStore {
                             "request title changed during approval; retry",
                         ));
                     }
-                    let advanced = created
-                        .title
-                        .tags
-                        .iter()
-                        .any(|tag| tag == "scryer:monitor-type:advanced");
+                    let advanced = created.title.options.monitor_type
+                        == Some(scryer_domain::MonitorType::Advanced);
                     if !movie_only && (!advanced || options.monitor_selection.is_some()) {
                         let requested = if advanced {
                             options.monitor_selection.clone().flatten()

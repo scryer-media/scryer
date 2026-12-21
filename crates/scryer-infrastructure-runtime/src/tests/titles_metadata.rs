@@ -49,7 +49,7 @@ async fn title_quality_profile_reference_count_matches_resolver_normalization() 
         ("title-profile-wrong-case", "SCRYER:quality-profile:1080p"),
     ] {
         let mut title = make_test_title(id, None);
-        title.tags = vec![tag.to_string()];
+        title.assign_from_tag_bag(&[tag.to_string()]);
         TitleRepository::create(&catalog, title)
             .await
             .expect("title should insert");
@@ -245,16 +245,14 @@ async fn hydrated_title_metadata_with_extra_external_ids_completes_on_single_con
         ExternalId::new("tvdb".to_string(), "12345".to_string()),
         ExternalId::new("mal".to_string(), "old-mal".to_string()),
     ];
-    // The hydration payload's `extra_tags` are the anime metadata trio, which
-    // all live in the reserved `scryer:` namespace; a stale one is replaced by
-    // its successor. `season 1: opener` is the counter-case: an ordinary user
-    // label that happens to contain a colon shares no namespace with anything
-    // and must survive hydration untouched.
-    title.tags = vec![
-        "scryer:mal-score:old".to_string(),
+    // Hydration replaces a stale anime fact with its successor.
+    // `season 1: opener` is the counter-case: an ordinary user label that
+    // happens to contain a colon and must survive hydration untouched.
+    title.assign_from_tag_bag(&vec![
+        "scryer:mal-score:7.5".to_string(),
         "season 1: opener".to_string(),
         "keep".to_string(),
-    ];
+    ]);
 
     TitleRepository::create(&catalog, title.clone())
         .await
@@ -267,7 +265,10 @@ async fn hydrated_title_metadata_with_extra_external_ids_completes_on_single_con
             ExternalId::new("mal".to_string(), "834".to_string()),
             ExternalId::new("anilist".to_string(), "269".to_string()),
         ],
-        extra_tags: vec!["scryer:mal-score:9.1".to_string()],
+        anime_facts: scryer_domain::AnimeFacts {
+            mal_score: Some(9.1),
+            ..Default::default()
+        },
         ..TitleMetadataUpdate::default()
     };
 
@@ -300,8 +301,7 @@ async fn hydrated_title_metadata_with_extra_external_ids_completes_on_single_con
             .collect::<Vec<_>>(),
         vec!["834"]
     );
-    assert!(!updated.tags.iter().any(|tag| tag == "scryer:mal-score:old"));
-    assert!(updated.tags.iter().any(|tag| tag == "scryer:mal-score:9.1"));
+    assert_eq!(updated.anime_facts.mal_score, Some(9.1));
     assert!(updated.tags.iter().any(|tag| tag == "keep"));
     assert!(
         updated.tags.iter().any(|tag| tag == "season 1: opener"),
@@ -399,6 +399,9 @@ async fn replace_title_match_state_completes_on_single_connection_sqlite() {
     title.overview = Some("overview before clear".to_string());
     title.popularity = Some(42.0);
     title.poster_url = Some("https://artworks.thetvdb.com/rematch-poster.jpg".to_string());
+    title.tags = vec!["keep".to_string()];
+    title.options.quality_profile_id = Some("profile-kept".to_string());
+    title.anime_facts.mal_score = Some(9.1);
 
     TitleRepository::create(&catalog, title.clone())
         .await
@@ -437,7 +440,6 @@ async fn replace_title_match_state_completes_on_single_connection_sqlite() {
             &catalog,
             &title.id,
             vec![ExternalId::new("tvdb".to_string(), "99999".to_string())],
-            vec!["score:9.1".to_string()],
         ),
     )
     .await
@@ -454,7 +456,13 @@ async fn replace_title_match_state_completes_on_single_connection_sqlite() {
             .iter()
             .any(|external_id| { external_id.source == "tvdb" && external_id.value == "99999" })
     );
-    assert!(updated.tags.iter().any(|tag| tag == "score:9.1"));
+    // The operator's labels and settings stay; the old match's anime facts go.
+    assert_eq!(updated.tags, vec!["keep".to_string()]);
+    assert_eq!(
+        updated.options.quality_profile_id.as_deref(),
+        Some("profile-kept")
+    );
+    assert_eq!(updated.anime_facts, scryer_domain::AnimeFacts::default());
     let remaining_image_count: i64 =
         sqlx::query_scalar("SELECT COUNT(*) FROM title_images WHERE title_id = ?")
             .bind(&title.id)
@@ -607,8 +615,8 @@ async fn title_writes_generate_and_refresh_catalog_sort_key_sqlite() {
             awards: None,
             artworks: None,
             extra_external_ids: vec![],
-            extra_tags: vec![],
-            removed_tag_prefixes: vec![],
+            anime_facts: Default::default(),
+            community_layout_available: None,
         },
     )
     .await
@@ -842,7 +850,7 @@ async fn title_catalog_profile_sort_orders_by_effective_profile_name() {
         let mut title = make_test_title(title_id, None);
         title.name = title_id.to_string();
         title.library_id = library_id.clone();
-        title.tags = tag.iter().map(|tag| tag.to_string()).collect();
+        title.assign_from_tag_bag(&tag.iter().map(|tag| tag.to_string()).collect::<Vec<_>>());
         TitleRepository::create(&catalog, title)
             .await
             .expect("title should insert");
@@ -1179,7 +1187,6 @@ async fn identical_metadata_identity_is_isolated_by_library_title() {
         &catalog,
         &title_a.id,
         vec![ExternalId::new("tvdb".to_string(), "654321".to_string())],
-        vec!["rematched".to_string()],
     )
     .await
     .expect("first title should rematch independently");
@@ -3571,7 +3578,7 @@ async fn hydrated_title_metadata_replaces_title_content_ratings() {
     )
     .await
     .expect("store ratings again");
-    TitleRepository::replace_match_state(&catalog, &title.id, Vec::new(), Vec::new())
+    TitleRepository::replace_match_state(&catalog, &title.id, Vec::new())
         .await
         .expect("rematch");
     assert_eq!(
@@ -3678,7 +3685,7 @@ async fn hydrated_title_metadata_replaces_title_awards() {
     )
     .await
     .expect("store awards again");
-    TitleRepository::replace_match_state(&catalog, &title.id, Vec::new(), Vec::new())
+    TitleRepository::replace_match_state(&catalog, &title.id, Vec::new())
         .await
         .expect("rematch");
     assert_eq!(
@@ -3698,7 +3705,7 @@ async fn leaving_community_numbering_clears_the_layout_in_the_same_save() {
     let mut title = make_test_title("title-layout-clear", None);
     title.facet = MediaFacet::Anime;
     title.library_id = scryer_domain::default_library_id_for_facet(&MediaFacet::Anime);
-    title.tags = vec!["scryer:library-numbering:community".to_string()];
+    title.assign_from_tag_bag(&vec!["scryer:library-numbering:community".to_string()]);
     TitleRepository::create(&catalog, title.clone())
         .await
         .expect("title should insert");
@@ -3777,7 +3784,7 @@ async fn leaving_community_numbering_clears_the_layout_in_the_same_save() {
         .is_some()
     );
 
-    TitleRepository::update_metadata(&catalog, &title.id, None, None, Some(vec![]), None)
+    TitleRepository::update_metadata(&catalog, &title.id, None, None, Some(scryer_domain::TitleSettings::default()), None)
         .await
         .expect("official should save");
 
@@ -3812,7 +3819,7 @@ async fn tagging_layouts_applied_together_matches_tagging_each_title() {
             let mut title = make_test_title(&format!("layout-{lane}-{index}"), None);
             title.facet = MediaFacet::Anime;
             title.library_id = scryer_domain::default_library_id_for_facet(&MediaFacet::Anime);
-            title.tags = community.clone();
+            title.assign_from_tag_bag(&community);
             TitleRepository::create(&catalog, title.clone())
                 .await
                 .expect("title should insert");
@@ -3844,20 +3851,11 @@ async fn tagging_layouts_applied_together_matches_tagging_each_title() {
             .await
             .expect("title should load");
         assert_eq!(
-            together.as_ref().map(|title| &title.tags),
-            each.as_ref().map(|title| &title.tags)
+            together.as_ref().map(|title| (&title.tags, &title.options)),
+            each.as_ref().map(|title| (&title.tags, &title.options))
         );
         if let Some(title) = together {
-            assert_eq!(
-                title
-                    .tags
-                    .iter()
-                    .filter(|tag| *tag == scryer_domain::LIBRARY_LAYOUT_APPLIED_TAG)
-                    .count(),
-                1,
-                "{}: tagged once",
-                title.id
-            );
+            assert!(title.options.library_layout_applied, "{}: marked", title.id);
         }
     }
     TitleRepository::set_library_layout_applied_for_titles(&catalog, &[])
@@ -3908,14 +3906,18 @@ async fn the_layout_applied_tag_follows_numbering_switches_and_layout_changes() 
         .await
         .expect("episode should insert");
     let applied = || async {
-        let tags = TitleRepository::get_by_id(&catalog, &title.id)
+        TitleRepository::get_by_id(&catalog, &title.id)
             .await
             .expect("title should load")
             .expect("title exists")
-            .tags;
-        scryer_domain::library_layout_applied(&tags)
+            .options
+            .library_layout_applied
     };
-    let community = || Some(vec!["scryer:library-numbering:community".to_string()]);
+    let community = || {
+        Some(scryer_domain::TitleSettings::from_tag_bag(&[
+            "scryer:library-numbering:community".to_string(),
+        ]))
+    };
     let frozen = scryer_domain::LayoutSeasonAssignment {
         entry_key: "anidb:63003".to_string(),
         season_number: 2,
@@ -4001,7 +4003,7 @@ async fn the_layout_applied_tag_follows_numbering_switches_and_layout_changes() 
     // A plain write cannot change the numbering of a title with files; the
     // refusal is decided inside the write and leaves the title as it was.
     let refused =
-        TitleRepository::update_metadata(&catalog, &title.id, None, None, Some(vec![]), None)
+        TitleRepository::update_metadata(&catalog, &title.id, None, None, Some(scryer_domain::TitleSettings::default()), None)
             .await
             .expect_err("a title with files keeps its numbering");
     assert_eq!(
@@ -4017,7 +4019,7 @@ async fn the_layout_applied_tag_follows_numbering_switches_and_layout_changes() 
         &title.id,
         None,
         None,
-        Some(vec![]),
+        Some(scryer_domain::TitleSettings::default()),
         None,
     )
     .await
@@ -4049,10 +4051,10 @@ async fn the_layout_applied_tag_follows_numbering_switches_and_layout_changes() 
         &title.id,
         None,
         None,
-        Some(vec![
+        Some(scryer_domain::TitleSettings::from_tag_bag(&[
             "scryer:library-numbering:community".to_string(),
             scryer_domain::LIBRARY_LAYOUT_APPLIED_TAG.to_string(),
-        ]),
+        ])),
         None,
     )
     .await
@@ -4064,7 +4066,9 @@ async fn the_layout_applied_tag_follows_numbering_switches_and_layout_changes() 
         &title.id,
         None,
         None,
-        Some(vec![scryer_domain::LIBRARY_LAYOUT_APPLIED_TAG.to_string()]),
+        Some(scryer_domain::TitleSettings::from_tag_bag(&[
+            scryer_domain::LIBRARY_LAYOUT_APPLIED_TAG.to_string(),
+        ])),
         None,
     )
     .await

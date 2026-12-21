@@ -701,7 +701,7 @@ async fn rematching_forgets_artworks_and_choices() {
         .await
         .expect("choose");
     catalog
-        .replace_match_state(&title.id, vec![], vec![])
+        .replace_match_state(&title.id, vec![])
         .await
         .expect("rematch");
     let left: i64 = sqlx::query(

@@ -1960,7 +1960,8 @@ pub async fn rebuild_title_search_projection_pg(pool: &sqlx::PgPool) -> AppResul
 macro_rules! rebuild_title_select {
     ($where:literal) => {
         concat!(
-            "SELECT id, name, facet, sort_title, slug, aliases, tagged_aliases_json, tags, ",
+            "SELECT id, name, facet, sort_title, slug, aliases, tagged_aliases_json, ",
+            "(SELECT aliases FROM title_search_alias_lists WHERE title_id = titles.id) AS search_aliases, ",
             "metadata_language, year, external_ids FROM titles ",
             $where
         )
@@ -2568,15 +2569,14 @@ async fn stamp_collation_version_pg(connection: &mut sqlx::PgConnection) -> AppR
     Ok(())
 }
 
-fn aliases_with_user_tags(mut aliases: Vec<String>, tags: Vec<String>) -> AppResult<Vec<String>> {
-    for tag in tags {
-        if let Some(value) = tag.strip_prefix(scryer_domain::SEARCH_ALIASES_TAG_PREFIX)
-            && !value.is_empty()
-        {
-            aliases.push(value.to_owned());
-        }
-    }
-    Ok(aliases)
+/// The catalog's aliases followed by the operator's own search aliases.
+fn aliases_with_search_aliases(mut aliases: Vec<String>, search_aliases: Vec<String>) -> Vec<String> {
+    aliases.extend(
+        search_aliases
+            .into_iter()
+            .filter(|alias| !alias.is_empty()),
+    );
+    aliases
 }
 
 fn projection_source_from_row(
@@ -2600,13 +2600,13 @@ fn projection_source_from_row(
             .map_err(|err| AppError::Repository(err.to_string()))?,
         sort_title: row.try_get("sort_title").unwrap_or(None),
         slug: row.try_get("slug").unwrap_or(None),
-        aliases: aliases_with_user_tags(
+        aliases: aliases_with_search_aliases(
             decode_stored_json(&aliases_json)?,
             decode_stored_json(
-                &row.try_get::<String, _>("tags")
+                &row.try_get::<String, _>("search_aliases")
                     .unwrap_or_else(|_| "[]".into()),
             )?,
-        )?,
+        ),
         tagged_aliases: decode_stored_json(&tagged_aliases_json)?,
         metadata_language: row.try_get("metadata_language").unwrap_or(None),
         year: row.try_get("year").unwrap_or(None),
@@ -2653,10 +2653,10 @@ fn projection_source_from_pg_row(
             .map_err(|err| AppError::Repository(err.to_string()))?,
         sort_title: row.try_get("sort_title").unwrap_or(None),
         slug: row.try_get("slug").unwrap_or(None),
-        aliases: aliases_with_user_tags(
+        aliases: aliases_with_search_aliases(
             pg_json_column(row, "aliases")?,
-            pg_json_column(row, "tags")?,
-        )?,
+            pg_json_column(row, "search_aliases")?,
+        ),
         tagged_aliases: pg_json_column(row, "tagged_aliases_json")?,
         metadata_language: row.try_get("metadata_language").unwrap_or(None),
         year: row.try_get("year").unwrap_or(None),

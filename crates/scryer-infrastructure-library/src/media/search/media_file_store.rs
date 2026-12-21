@@ -7371,6 +7371,8 @@ mod tests {
 
     fn make_test_series_title(id: &str) -> Title {
         Title {
+            options: Default::default(),
+            anime_facts: Default::default(),
             id: id.to_string(),
             name: "Live Query Test".to_string(),
             facet: MediaFacet::Series,

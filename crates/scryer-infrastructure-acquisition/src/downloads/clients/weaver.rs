@@ -3654,6 +3654,8 @@ mod tests {
         DownloadClientAddRequest {
             http: None,
             title: Title {
+                options: Default::default(),
+                anime_facts: Default::default(),
                 id: "title-1".to_string(),
                 name: "Test Title".to_string(),
                 library_id: scryer_domain::default_library_id_for_facet(&facet),

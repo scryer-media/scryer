@@ -20,14 +20,14 @@ use crate::media::canonical_tags::{
 };
 use crate::media::id_list_statements::{id_list_statements, max_binds_for_target};
 use crate::media::title_credits::{load_movie_entity_credits, replace_movie_entity_credits_tx};
-// Series-movie tags are the same bag with the same rules as a title's, so the
-// patch, the per-owner cap, and the reserved-namespace guard are the title
-// store's function rather than a second copy that could drift from it.
+// Series-movie labels follow the same rules as a title's, so the patch, the
+// per-owner cap and the membership write are the title store's functions
+// rather than a second copy that could drift from them.
 use crate::media::titles::owned_probe;
 use crate::media::titles::store::catalog_conditions::text_like_test;
 use crate::media::titles::store::{
     TitleCatalogSqlDialect, apply_user_tag_patch, build_title_catalog_condition_sql,
-    title_catalog_dialect_for_datastore,
+    replace_label_memberships_tx, title_catalog_dialect_for_datastore,
 };
 use crate::queries::sql_runtime::{
     SqlArg, SqlExec, SqlRow, SqlRuntime, SqlTarget, SqlTx, StoreDatastore,
@@ -40,7 +40,9 @@ const SERIES_MOVIE_LINK_COLUMNS: &str = "sml.id AS link_id, sml.series_title_id,
     sml.narrative_order, sml.after_season, sml.before_season, sml.linked_episode_id, \
     sml.association_confidence, sml.continuity_status, sml.movie_form, sml.confidence, \
     sml.signal_summary, sml.source, sml.monitoring_override, sml.metadata_active, \
-    sml.monitored AS link_monitored, sml.legacy_collection_id, sml.tags AS link_tags, \
+    sml.monitored AS link_monitored, sml.legacy_collection_id, \
+    (SELECT labels FROM series_movie_link_label_lists \
+      WHERE series_movie_link_id = sml.id) AS link_tags, \
     sml.created_at AS link_created_at, sml.updated_at AS link_updated_at, \
     me.id AS movie_id, me.title AS movie_title, me.sort_title AS movie_sort_title, \
     me.slug AS movie_slug, me.year AS movie_year, me.overview AS movie_overview, \
@@ -353,13 +355,17 @@ impl ShowRepository for ShowStore {
                             })?;
                     let mut tags = existing.tags.clone();
                     apply_user_tag_patch(&mut tags, &add, &remove)?;
+                    replace_label_memberships_tx(
+                        tx,
+                        "series_movie_link_tags",
+                        "series_movie_link_id",
+                        &link_id,
+                        &tags,
+                    )
+                    .await?;
                     tx.execute(
-                        "UPDATE series_movie_links SET tags = {}, updated_at = {} WHERE id = {}",
-                        &[
-                            scryer_infrastructure_sql::json::json_list_arg(&tags),
-                            SqlArg::Timestamp(Utc::now()),
-                            SqlArg::Text(link_id.clone()),
-                        ],
+                        "UPDATE series_movie_links SET updated_at = {} WHERE id = {}",
+                        &[SqlArg::Timestamp(Utc::now()), SqlArg::Text(link_id.clone())],
                     )
                     .await?;
                     load_series_movie_link_tx(tx, &link_id)
@@ -1353,9 +1359,9 @@ async fn upsert_series_movie_link_tx(
              id, series_title_id, movie_entity_id, placement, narrative_order, after_season,
              before_season, linked_episode_id, association_confidence, continuity_status,
              movie_form, confidence, signal_summary, source, monitoring_override, metadata_active,
-             monitored, legacy_collection_id, tags, created_at, updated_at
+             monitored, legacy_collection_id, created_at, updated_at
          ) VALUES (
-             {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}
+             {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}
          )
          ON CONFLICT(id) DO UPDATE SET
              series_title_id = excluded.series_title_id,
@@ -1376,12 +1382,9 @@ async fn upsert_series_movie_link_tx(
              monitored = excluded.monitored,
              legacy_collection_id = COALESCE(excluded.legacy_collection_id, series_movie_links.legacy_collection_id),
              updated_at = excluded.updated_at",
-        // `tags` is deliberately absent from the DO UPDATE list. This upsert is
-        // the metadata-sync write: it runs on every hydration with whatever the
-        // provider reported, and operator tag membership is not something a
-        // provider reports. It is set on insert (so a caller creating a link
-        // with tags keeps them) and thereafter only
-        // `update_series_movie_link_user_tags` writes the column.
+        // Labels are not written here. This upsert is the metadata-sync
+        // write, and operator label membership is not something a provider
+        // reports; a link created with labels gets them below, once.
         &[
             SqlArg::Text(link.id.clone()),
             SqlArg::Text(link.series_title_id.clone()),
@@ -1401,12 +1404,32 @@ async fn upsert_series_movie_link_tx(
             SqlArg::Bool(link.metadata_active),
             SqlArg::Bool(link.monitored),
             SqlArg::OptText(link.legacy_collection_id.clone()),
-            scryer_infrastructure_sql::json::json_list_arg(&link.tags),
             SqlArg::Timestamp(link.created_at),
             SqlArg::Timestamp(link.updated_at),
         ],
     )
     .await?;
+    if !link.tags.is_empty() {
+        // Freshness check on the rows about to be written.
+        let has_labels = SqlRuntime::fetch_optional(
+            SqlExec::Tx(tx),
+            "SELECT 1 AS present FROM series_movie_link_tags \
+              WHERE series_movie_link_id = {} LIMIT 1",
+            &[SqlArg::Text(link.id.clone())],
+        )
+        .await?
+        .is_some();
+        if !has_labels {
+            replace_label_memberships_tx(
+                tx,
+                "series_movie_link_tags",
+                "series_movie_link_id",
+                &link.id,
+                &link.tags,
+            )
+            .await?;
+        }
+    }
 
     load_series_movie_link_tx(tx, &link.id)
         .await?

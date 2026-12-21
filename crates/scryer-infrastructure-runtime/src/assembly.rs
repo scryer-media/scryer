@@ -4012,6 +4012,8 @@ mod tests {
 
     fn backup_matrix_title() -> Title {
         Title {
+            options: Default::default(),
+            anime_facts: Default::default(),
             id: "backup-lattice-title".to_string(),
             library_id: "movie_default_library".to_string(),
             name: "Backup Lattice Movie".to_string(),

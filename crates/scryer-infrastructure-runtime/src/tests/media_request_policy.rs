@@ -31,7 +31,7 @@ async fn list_movie_approval_preserves_parent_and_scopes_request_ownership() {
         title.library_id = "library-1".into();
         title.facet = MediaFacet::Anime;
         title.external_ids = vec![ExternalId::new("tvdb", "9000001")];
-        title.tags = vec!["scryer:monitor-type:advanced".into()];
+        title.assign_from_tag_bag(&vec!["scryer:monitor-type:advanced".into()]);
         let titles = title_store(&services);
         if existing {
             title.monitored = false;
@@ -110,6 +110,7 @@ async fn list_movie_approval_preserves_parent_and_scopes_request_ownership() {
         if let Some(before) = before {
             assert_eq!(created.title.monitored, before.monitored);
             assert_eq!(created.title.tags, before.tags);
+            assert_eq!(created.title.options, before.options);
             assert!(
                 titles
                     .get_title_monitor_selection(&title.id)
@@ -157,7 +158,7 @@ async fn list_movie_admission_retains_each_selected_movie_before_hydration() {
     parent.library_id = "library-1".into();
     parent.facet = MediaFacet::Anime;
     parent.monitored = true;
-    parent.tags = vec!["scryer:monitor-type:advanced".into()];
+    parent.assign_from_tag_bag(&vec!["scryer:monitor-type:advanced".into()]);
     parent.external_ids = vec![ExternalId::new("tvdb", "9000001")];
     for (index, id) in ["9000002", "9000003"].into_iter().enumerate() {
         let selection = MonitorSelection {
@@ -180,10 +181,9 @@ async fn list_movie_admission_retains_each_selected_movie_before_hydration() {
         .unwrap();
     assert!(selection.seasons.is_empty());
     assert_eq!(selection.series_movies.len(), 2);
-    assert_eq!(
-        titles.get_by_id(&parent.id).await.unwrap().unwrap().tags,
-        parent.tags
-    );
+    let stored_parent = titles.get_by_id(&parent.id).await.unwrap().unwrap();
+    assert_eq!(stored_parent.tags, parent.tags);
+    assert_eq!(stored_parent.options, parent.options);
 }
 
 #[tokio::test]
@@ -1214,7 +1214,7 @@ async fn advanced_season_requests(
     title.library_id = "library-1".into();
     title.facet = MediaFacet::Series;
     title.external_ids = vec![ExternalId::new("tvdb", "9000101")];
-    title.tags = vec!["scryer:monitor-type:advanced".into()];
+    title.assign_from_tag_bag(&vec!["scryer:monitor-type:advanced".into()]);
     let store = request_store(&services);
     let mut requests = Vec::new();
     for (id, season) in [("season-1-request", 1), ("season-5-request", 5)] {
