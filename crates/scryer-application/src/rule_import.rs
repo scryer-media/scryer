@@ -7,9 +7,13 @@
 //! it finishes. `plan` turns the fetched data into one planned item per source
 //! object. `save` writes each planned item and records its outcome in the run's
 //! per-item report, which survives a restart.
+use crate::arr_custom_format::ArrCustomFormat;
 use crate::external_import::{
     ArrQualityProfileFormatScores, ExternalArrClient, ExternalMaintainerrClient,
     RULE_IMPORT_ARR_MAX_RESPONSE_BYTES,
+};
+use crate::lifecycle_rules::maintainerr::{
+    ArrKind, MaintainerrArrProfiles, MaintainerrCatalogue, MaintainerrRuleGroups,
 };
 use crate::{
     AppError, AppResult, AppUseCase, JobKey, JobRun, JobRunRecord, JobRunStatus, JobTriggerSource,
@@ -17,7 +21,6 @@ use crate::{
 use scryer_domain::{AppPermission, Id, User};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use std::collections::BTreeSet;
 use tokio::sync::Mutex;
 
 pub mod refusal {
@@ -174,8 +177,8 @@ impl std::fmt::Debug for RuleImportConnection {
 pub struct FetchedArrRules {
     pub app_name: String,
     pub version: String,
-    /// `GET /api/v3/customformat`, unchanged.
-    pub custom_formats: Vec<Value>,
+    /// `GET /api/v3/customformat`, each format as read.
+    pub custom_formats: Vec<ArrCustomFormat>,
     /// Each quality profile with the score it gives every custom format.
     pub quality_profiles: Vec<ArrQualityProfileFormatScores>,
 }
@@ -184,14 +187,14 @@ pub struct FetchedArrRules {
 #[derive(Clone, Debug)]
 pub struct FetchedMaintainerrRules {
     pub version: String,
-    /// `GET /api/rules`: rule groups with their rules, unchanged.
-    pub rule_groups: Vec<Value>,
+    /// `GET /api/rules`: rule groups with their rules.
+    pub rule_groups: MaintainerrRuleGroups,
     /// `GET /api/rules/constants`.
-    pub constants: Value,
+    pub constants: MaintainerrCatalogue,
     /// Quality profiles per Radarr settings id the rule groups name.
-    pub radarr_profiles: Vec<(i64, Value)>,
+    pub radarr_profiles: Vec<(i64, MaintainerrArrProfiles)>,
     /// Quality profiles per Sonarr settings id the rule groups name.
-    pub sonarr_profiles: Vec<(i64, Value)>,
+    pub sonarr_profiles: Vec<(i64, MaintainerrArrProfiles)>,
 }
 
 /// Everything one fetch read. It lives in memory for the run only.
@@ -502,13 +505,24 @@ async fn fetch_maintainerr(
     let version = client.test_connection().await?;
     let rule_groups = client.list_rule_groups().await?;
     let constants = client.rule_constants().await?;
-    let (radarr_ids, sonarr_ids) = maintainerr_profile_sources(&rule_groups);
     let mut radarr_profiles = Vec::new();
     let mut sonarr_profiles = Vec::new();
-    for (application, ids, profiles) in [
-        ("radarr", radarr_ids, &mut radarr_profiles),
-        ("sonarr", sonarr_ids, &mut sonarr_profiles),
+    for (kind, ids, profiles) in [
+        (
+            ArrKind::Radarr,
+            rule_groups.radarr_settings_ids(),
+            &mut radarr_profiles,
+        ),
+        (
+            ArrKind::Sonarr,
+            rule_groups.sonarr_settings_ids(),
+            &mut sonarr_profiles,
+        ),
     ] {
+        let application = match kind {
+            ArrKind::Radarr => "radarr",
+            ArrKind::Sonarr => "sonarr",
+        };
         if ids.len() > MAX_PROFILE_SOURCES {
             facts.push(
                 RuleImportFact::new(
@@ -522,11 +536,10 @@ async fn fetch_maintainerr(
                 })),
             );
         }
-        for settings_id in ids.into_iter().take(MAX_PROFILE_SOURCES) {
-            let result = if application == "radarr" {
-                client.radarr_profiles(settings_id).await
-            } else {
-                client.sonarr_profiles(settings_id).await
+        for &settings_id in ids.iter().take(MAX_PROFILE_SOURCES) {
+            let result = match kind {
+                ArrKind::Radarr => client.radarr_profiles(settings_id).await,
+                ArrKind::Sonarr => client.sonarr_profiles(settings_id).await,
             };
             match result {
                 Ok(value) => profiles.push((settings_id, value)),
@@ -552,24 +565,6 @@ async fn fetch_maintainerr(
         },
         facts,
     ))
-}
-
-/// Distinct Radarr and Sonarr settings ids the rule groups use. Maintainerr
-/// keeps them on the group's collection; newer versions repeat them on the group.
-fn maintainerr_profile_sources(groups: &[Value]) -> (BTreeSet<i64>, BTreeSet<i64>) {
-    let mut radarr = BTreeSet::new();
-    let mut sonarr = BTreeSet::new();
-    for group in groups {
-        for holder in [Some(group), group.get("collection")].into_iter().flatten() {
-            if let Some(id) = holder.get("radarrSettingsId").and_then(Value::as_i64) {
-                radarr.insert(id);
-            }
-            if let Some(id) = holder.get("sonarrSettingsId").and_then(Value::as_i64) {
-                sonarr.insert(id);
-            }
-        }
-    }
-    (radarr, sonarr)
 }
 
 /// Turns fetched data into one planned item per source object. A source whose
@@ -1307,8 +1302,10 @@ mod tests {
     fn an_unreadable_maintainerr_export_is_refused_with_its_code() {
         let maintainerr = FetchedMaintainerrRules {
             version: "2.19.0".into(),
-            rule_groups: Vec::new(),
-            constants: Value::Null,
+            rule_groups: MaintainerrRuleGroups::from_body("[]")
+                .expect("valid JSON")
+                .expect("a list"),
+            constants: MaintainerrCatalogue::from_body("null").expect("valid JSON"),
             radarr_profiles: Vec::new(),
             sonarr_profiles: Vec::new(),
         };
@@ -1325,14 +1322,31 @@ mod tests {
 
     #[test]
     fn profile_sources_come_from_groups_and_their_collections() {
-        let groups = vec![
-            serde_json::json!({"id": 1, "collection": {"radarrSettingsId": 4, "sonarrSettingsId": null}}),
-            serde_json::json!({"id": 2, "sonarrSettingsId": 7, "collection": {"sonarrSettingsId": 7}}),
-            serde_json::json!({"id": 3, "radarrSettingsId": 4}),
-        ];
-        let (radarr, sonarr) = maintainerr_profile_sources(&groups);
-        assert_eq!(radarr.into_iter().collect::<Vec<_>>(), vec![4]);
-        assert_eq!(sonarr.into_iter().collect::<Vec<_>>(), vec![7]);
+        let groups = MaintainerrRuleGroups::from_body(
+            r#"[
+                {"id": 1, "collection": {"radarrSettingsId": 4, "sonarrSettingsId": null}},
+                {"id": 2, "sonarrSettingsId": 7, "collection": {"sonarrSettingsId": 7}},
+                {"id": 3, "radarrSettingsId": 4}
+            ]"#,
+        )
+        .expect("valid JSON")
+        .expect("a list");
+        assert_eq!(
+            groups
+                .radarr_settings_ids()
+                .iter()
+                .copied()
+                .collect::<Vec<_>>(),
+            vec![4]
+        );
+        assert_eq!(
+            groups
+                .sonarr_settings_ids()
+                .iter()
+                .copied()
+                .collect::<Vec<_>>(),
+            vec![7]
+        );
     }
 
     #[test]

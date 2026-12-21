@@ -6,12 +6,12 @@
 //! collection settings may sit at the top level or inside `collection`.
 
 use super::{MAX_MAINTAINERR_RULE_GROUPS, MaintainerrImportRefusal};
-use crate::json_lenient::{ObjectOr, Scalar, lenient_record};
+use crate::json_lenient::{ArrayOr, ObjectOr, Scalar, lenient_record};
+use scryer_codec::json::JsonError;
 use serde::Deserialize;
 use serde::de::{self, Deserializer, IgnoredAny, MapAccess, SeqAccess, Visitor};
-use serde_json::Value;
 use std::borrow::Cow;
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::fmt;
 use std::marker::PhantomData;
 
@@ -81,23 +81,27 @@ pub(super) struct Catalogue {
 }
 
 pub(super) fn decode_catalogue(json: &str) -> Result<Catalogue, MaintainerrImportRefusal> {
-    let document = scryer_codec::json::from_str::<CatalogueDocument<'_>>(json)
-        .map_err(|_| MaintainerrImportRefusal::ConstantsJsonInvalid)?;
-    catalogue_from(document)
+    decode_catalogue_body(json).map_err(|_| MaintainerrImportRefusal::ConstantsJsonInvalid)?
 }
 
-pub(super) fn decode_catalogue_value(root: &Value) -> Result<Catalogue, MaintainerrImportRefusal> {
-    // `&Value` reads as a decoder: the client hands over the document as a tree.
-    let document = <CatalogueDocument<'_> as Deserialize>::deserialize(root)
-        .map_err(|_| MaintainerrImportRefusal::ConstantsJsonInvalid)?;
-    catalogue_from(document)
+/// Reads a constants body in one pass. Every shape decodes, so the outer
+/// error is only ever invalid JSON; a document of the wrong shape is the
+/// inner refusal.
+pub(super) fn decode_catalogue_body(
+    json: &str,
+) -> Result<Result<Catalogue, MaintainerrImportRefusal>, JsonError> {
+    let document = scryer_codec::json::from_str::<ObjectOr<CatalogueDocument<'_>>>(json)?;
+    Ok(document
+        .into_inner()
+        .ok_or(MaintainerrImportRefusal::ConstantsJsonInvalid)
+        .and_then(catalogue_from))
 }
 
 /// Maintainerr's constants document. Every property it lists must be
 /// complete, so a mistyped one refuses the whole document.
 #[derive(Default)]
 struct CatalogueDocument<'a> {
-    applications: Option<Vec<ApplicationDocument<'a>>>,
+    applications: Option<ArrayOr<ObjectOr<ApplicationDocument<'a>>>>,
 }
 
 lenient_record!(CatalogueDocument {
@@ -108,7 +112,7 @@ lenient_record!(CatalogueDocument {
 struct ApplicationDocument<'a> {
     id: Field<'a>,
     name: Field<'a>,
-    props: Option<Vec<PropertyDocument<'a>>>,
+    props: Option<ArrayOr<ObjectOr<PropertyDocument<'a>>>>,
 }
 
 lenient_record!(ApplicationDocument {
@@ -122,7 +126,7 @@ struct PropertyDocument<'a> {
     id: Field<'a>,
     name: Field<'a>,
     human_name: Field<'a>,
-    kind: Option<PropertyType<'a>>,
+    kind: Option<ObjectOr<PropertyType<'a>>>,
 }
 
 lenient_record!(PropertyDocument {
@@ -143,9 +147,13 @@ lenient_record!(PropertyType {
 
 fn catalogue_from(document: CatalogueDocument<'_>) -> Result<Catalogue, MaintainerrImportRefusal> {
     let invalid = MaintainerrImportRefusal::ConstantsJsonInvalid;
-    let applications = document.applications.ok_or(invalid)?;
+    let applications = document
+        .applications
+        .and_then(|list| list.0)
+        .ok_or(invalid)?;
     let mut catalogue = Catalogue::default();
     for application in applications {
+        let application = application.into_inner().ok_or(invalid)?;
         let app_id = application.id.as_ref().and_then(as_i64).ok_or(invalid)?;
         catalogue.applications.insert(app_id);
         let app_name = application
@@ -154,7 +162,8 @@ fn catalogue_from(document: CatalogueDocument<'_>) -> Result<Catalogue, Maintain
             .and_then(Scalar::as_str)
             .ok_or(invalid)?
             .to_string();
-        for prop in application.props.ok_or(invalid)? {
+        for prop in application.props.and_then(|list| list.0).ok_or(invalid)? {
+            let prop = prop.into_inner().ok_or(invalid)?;
             let prop_id = prop.id.as_ref().and_then(as_i64).ok_or(invalid)?;
             let name = prop
                 .name
@@ -164,6 +173,7 @@ fn catalogue_from(document: CatalogueDocument<'_>) -> Result<Catalogue, Maintain
                 .to_string();
             let type_key = prop
                 .kind
+                .and_then(ObjectOr::into_inner)
                 .and_then(|kind| kind.key)
                 .as_ref()
                 .and_then(as_key)
@@ -238,35 +248,108 @@ pub(super) struct DecodedGroup {
 
 pub(super) fn decode_groups(json: &str) -> Result<Vec<DecodedGroup>, MaintainerrImportRefusal> {
     let invalid = MaintainerrImportRefusal::GroupsJsonInvalid;
-    let groups = scryer_codec::json::from_str::<Vec<ObjectOr<GroupDocument<'_>>>>(json)
-        .map_err(|_| invalid)?;
-    if groups.len() > MAX_MAINTAINERR_RULE_GROUPS {
-        return Err(MaintainerrImportRefusal::GroupsTooMany);
-    }
-    groups
-        .into_iter()
-        .map(|group| decode_group(group.into_inner().ok_or(invalid)?).ok_or(invalid))
-        .collect()
+    decode_groups_body(json)
+        .map_err(|_| invalid)?
+        .ok_or(invalid)?
+        .groups
 }
 
-pub(super) fn decode_group_values(
-    groups: &[Value],
-) -> Result<Vec<DecodedGroup>, MaintainerrImportRefusal> {
+/// A `GET /api/rules` body read once: the groups, or why they cannot be
+/// translated, and the Sonarr and Radarr settings ids they name.
+#[derive(Debug, Clone)]
+pub(super) struct GroupsRead {
+    /// How many entries the list holds, objects or not.
+    pub count: usize,
+    /// Integer `radarrSettingsId`s on a group or its collection.
+    pub radarr_settings_ids: BTreeSet<i64>,
+    /// Integer `sonarrSettingsId`s on a group or its collection.
+    pub sonarr_settings_ids: BTreeSet<i64>,
+    pub groups: Result<Vec<DecodedGroup>, MaintainerrImportRefusal>,
+}
+
+/// Reads a rule-groups body in one pass; `None` when it is not a list.
+/// Every shape decodes, so the error is only ever invalid JSON.
+pub(super) fn decode_groups_body(json: &str) -> Result<Option<GroupsRead>, JsonError> {
+    let list = scryer_codec::json::from_str::<ArrayOr<ObjectOr<GroupDocument<'_>>>>(json)?;
+    Ok(list.0.map(read_groups))
+}
+
+fn read_groups(groups: Vec<ObjectOr<GroupDocument<'_>>>) -> GroupsRead {
     let invalid = MaintainerrImportRefusal::GroupsJsonInvalid;
-    if groups.len() > MAX_MAINTAINERR_RULE_GROUPS {
-        return Err(MaintainerrImportRefusal::GroupsTooMany);
+    let mut radarr_settings_ids = BTreeSet::new();
+    let mut sonarr_settings_ids = BTreeSet::new();
+    // Profile sources are integers as sent; Maintainerr keeps them on the
+    // collection, and newer versions repeat them on the group.
+    for group in groups.iter().filter_map(|group| group.0.as_ref()) {
+        let collection = group.collection.as_ref().and_then(|c| c.0.as_ref());
+        let holders = std::iter::once((&group.radarr_settings_id, &group.sonarr_settings_id))
+            .chain(collection.map(|c| (&c.radarr_settings_id, &c.sonarr_settings_id)));
+        for (radarr, sonarr) in holders {
+            if let Some(id) = radarr.as_ref().and_then(Scalar::as_i64) {
+                radarr_settings_ids.insert(id);
+            }
+            if let Some(id) = sonarr.as_ref().and_then(Scalar::as_i64) {
+                sonarr_settings_ids.insert(id);
+            }
+        }
     }
-    groups
-        .iter()
-        .map(|group| {
-            // `&Value` reads as a decoder: the client hands over the groups as trees.
-            let group = <ObjectOr<GroupDocument<'_>> as Deserialize>::deserialize(group)
-                .map_err(|_| invalid)?
-                .into_inner()
-                .ok_or(invalid)?;
-            decode_group(group).ok_or(invalid)
-        })
-        .collect()
+    let count = groups.len();
+    let groups = if count > MAX_MAINTAINERR_RULE_GROUPS {
+        Err(MaintainerrImportRefusal::GroupsTooMany)
+    } else {
+        groups
+            .into_iter()
+            .map(|group| decode_group(group.into_inner().ok_or(invalid)?).ok_or(invalid))
+            .collect()
+    };
+    GroupsRead {
+        count,
+        radarr_settings_ids,
+        sonarr_settings_ids,
+        groups,
+    }
+}
+
+/// One quality profile of a Sonarr or Radarr list Maintainerr relays.
+#[derive(Default)]
+struct ProfileDocument<'a> {
+    id: Field<'a>,
+    name: Field<'a>,
+}
+
+lenient_record!(ProfileDocument {
+    "id" => id,
+    "name" => name,
+});
+
+/// Reads a quality-profile list body in one pass: `(id, name)` per profile,
+/// or a refusal when the body is not a list of objects each with an integer
+/// `id` and a string `name`. Every shape decodes, so the outer error is only
+/// ever invalid JSON.
+pub(super) fn decode_profiles_body(
+    json: &str,
+) -> Result<Result<Vec<(i64, String)>, MaintainerrImportRefusal>, JsonError> {
+    let invalid = MaintainerrImportRefusal::ProfilesJsonInvalid;
+    let list = scryer_codec::json::from_str::<ArrayOr<ObjectOr<ProfileDocument<'_>>>>(json)?;
+    Ok(list.0.ok_or(invalid).and_then(|profiles| {
+        profiles
+            .into_iter()
+            .map(|profile| {
+                let profile = profile.into_inner().ok_or(invalid)?;
+                let id = profile
+                    .id
+                    .as_ref()
+                    .and_then(Scalar::as_i64)
+                    .ok_or(invalid)?;
+                let name = profile
+                    .name
+                    .as_ref()
+                    .and_then(Scalar::as_str)
+                    .ok_or(invalid)?;
+                Ok((id, name.to_string()))
+            })
+            .collect()
+    }))
 }
 
 /// A rule group as Maintainerr serves it. Every field is lenient: a field of
@@ -820,24 +903,22 @@ fn as_key(value: &Scalar<'_>) -> Option<String> {
 #[cfg(test)]
 mod shape_tests {
     use super::*;
-    use serde_json::json;
+    use serde_json::{Value, json};
 
     fn both_groups(document: &Value) -> Vec<DecodedGroup> {
-        let from_text = decode_groups(&document.to_string()).expect("groups decode");
-        let from_tree =
-            decode_group_values(document.as_array().expect("a list")).expect("groups decode");
-        assert_eq!(format!("{from_text:?}"), format!("{from_tree:?}"));
-        from_text
+        let text = document.to_string();
+        let pasted = decode_groups(&text).expect("groups decode");
+        let fetched = decode_groups_body(&text)
+            .expect("valid JSON")
+            .expect("a list")
+            .groups
+            .expect("groups decode");
+        assert_eq!(format!("{pasted:?}"), format!("{fetched:?}"));
+        pasted
     }
 
     fn both_catalogues(document: &Value) -> Result<Catalogue, MaintainerrImportRefusal> {
-        let from_text = decode_catalogue(&document.to_string());
-        let from_tree = decode_catalogue_value(document);
-        assert_eq!(
-            from_text.as_ref().map(|c| c.applications.len()).ok(),
-            from_tree.as_ref().map(|c| c.applications.len()).ok()
-        );
-        from_text
+        decode_catalogue(&document.to_string())
     }
 
     #[test]
@@ -1048,12 +1129,96 @@ mod shape_tests {
             decode_groups(&too_many.to_string()).err(),
             Some(MaintainerrImportRefusal::GroupsTooMany)
         );
+        let read = decode_groups_body(&too_many.to_string())
+            .expect("valid JSON")
+            .expect("a list");
+        assert_eq!(read.count, MAX_MAINTAINERR_RULE_GROUPS + 1);
         assert_eq!(
-            decode_group_values(too_many.as_array().expect("a list")).err(),
+            read.groups.err(),
             Some(MaintainerrImportRefusal::GroupsTooMany)
         );
         let raw = r#"[{"id": 1, "id": 2, "name": "a", "name": "b"}]"#;
         let groups = decode_groups(raw).expect("groups");
         assert_eq!((groups[0].id, groups[0].name.as_str()), (2, "b"));
+    }
+    #[test]
+    fn a_fetched_body_refuses_only_invalid_json() {
+        assert!(decode_groups_body("[1,").is_err());
+        assert!(
+            decode_groups_body(r#"{"id": 1}"#)
+                .expect("valid JSON")
+                .is_none()
+        );
+        let read = decode_groups_body(r#"[{"id": 1}, 2]"#)
+            .expect("valid JSON")
+            .expect("a list");
+        assert_eq!(read.count, 2);
+        assert_eq!(
+            read.groups.err(),
+            Some(MaintainerrImportRefusal::GroupsJsonInvalid)
+        );
+
+        assert!(decode_catalogue_body("{").is_err());
+        for shape in [
+            "[]",
+            "null",
+            r#"{"applications": {}}"#,
+            r#"{"applications": [1]}"#,
+            r#"{"applications": [{"id": 1, "name": "A", "props": [null]}]}"#,
+            r#"{"applications": [{"id": 1, "name": "A",
+                "props": [{"id": 1, "name": "p", "type": 3}]}]}"#,
+        ] {
+            assert_eq!(
+                decode_catalogue_body(shape).expect("valid JSON").err(),
+                Some(MaintainerrImportRefusal::ConstantsJsonInvalid),
+                "{shape}"
+            );
+        }
+    }
+
+    #[test]
+    fn profile_sources_are_integers_on_a_group_or_its_collection() {
+        let read = decode_groups_body(
+            r#"[
+                {"id": 1, "collection": {"radarrSettingsId": 4, "sonarrSettingsId": null}},
+                {"id": 2, "sonarrSettingsId": 7, "collection": {"sonarrSettingsId": 7}},
+                {"id": 3, "radarrSettingsId": 4},
+                {"id": 4, "radarrSettingsId": "5", "sonarrSettingsId": 6.0},
+                {"id": 5, "collection": 9, "radarrSettingsId": 1, "radarrSettingsId": 2},
+                3
+            ]"#,
+        )
+        .expect("valid JSON")
+        .expect("a list");
+        assert_eq!(read.radarr_settings_ids, BTreeSet::from([2, 4]));
+        assert_eq!(read.sonarr_settings_ids, BTreeSet::from([7]));
+        assert_eq!(
+            read.groups.err(),
+            Some(MaintainerrImportRefusal::GroupsJsonInvalid)
+        );
+    }
+
+    #[test]
+    fn profiles_are_objects_with_an_integer_id_and_a_string_name() {
+        assert_eq!(
+            decode_profiles_body(r#"[{"id": 1, "name": "HD", "id": 2}, {"name": "SD", "id": 3}]"#)
+                .expect("valid JSON"),
+            Ok(vec![(2, "HD".to_string()), (3, "SD".to_string())])
+        );
+        assert!(decode_profiles_body("[").is_err());
+        for shape in [
+            r#"{"not": "a list"}"#,
+            r#"[1]"#,
+            r#"[{"id": "1", "name": "HD"}]"#,
+            r#"[{"id": 1.0, "name": "HD"}]"#,
+            r#"[{"id": 1, "name": 5}]"#,
+            r#"[{"id": 1}]"#,
+        ] {
+            assert_eq!(
+                decode_profiles_body(shape).expect("valid JSON"),
+                Err(MaintainerrImportRefusal::ProfilesJsonInvalid),
+                "{shape}"
+            );
+        }
     }
 }
