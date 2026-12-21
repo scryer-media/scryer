@@ -1,0 +1,15 @@
+key,value
+arch,aarch64
+compile-time target_feature neon,true
+memchr tier,neon (compile time on aarch64)
+simdxml two-stage tier,neon (compile time on aarch64)
+sonic-simd tier (compile time),neon
+simd-json Deserializer::algorithm(),NEON
+simdxml::parse path on x_basic_100,scalar(memchr)
+simdxml::parse path on x_basic_1000,scalar(memchr)
+simdxml::parse path on x_rich_100,scalar(memchr)
+simdxml::parse path on x_rich_1000,scalar(memchr)
+simdxml::parse path on x_torznab_100,scalar(memchr)
+simdxml::parse path on x_torznab_1000,scalar(memchr)
+simdxml::parse on invalid UTF-8,accepted (8 tags indexed; text getters would return &str over invalid bytes)
+str-input parsers on invalid UTF-8,rejected before parsing by str::from_utf8

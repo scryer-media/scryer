@@ -1,0 +1,326 @@
+fixture,format,option,expected,outcome,verdict
+x_basic_100,Xml,qx-multipass,Accept,ok,same
+x_basic_100,Xml,qx-plugin-1pass,Accept,ok,same
+x_basic_100,Xml,qx-1pass,Accept,ok,same
+x_basic_100,Xml,mc,Accept,ok,same
+x_basic_100,Xml,mc-strict,Accept,ok,same
+x_basic_100,Xml,sx,Accept,ok,same
+x_basic_100,Xml,sx-2stage,Accept,ok,same
+x_basic_100,Xml,rox,Accept,ok,same
+j_basic_100,Json,sj-multipass,Accept,ok,same
+j_basic_100,Json,sj-plugin-1pass,Accept,ok,same
+j_basic_100,Json,sj-borrowed,Accept,ok,same
+j_basic_100,Json,simd-plugin,Accept,ok,same
+j_basic_100,Json,simd-borrowed,Accept,ok,same
+j_basic_100,Json,simd-borrowed-copy,Accept,ok,same
+j_basic_100,Json,simd-borrowed-reuse,Accept,ok,same
+j_basic_100,Json,simd-tape,Accept,ok,same
+j_basic_100,Json,simd-tape-reuse,Accept,ok,same
+j_basic_100,Json,sonic-plugin,Accept,ok,same
+j_basic_100,Json,sonic-borrowed,Accept,ok,same
+x_basic_1000,Xml,qx-multipass,Accept,ok,same
+x_basic_1000,Xml,qx-plugin-1pass,Accept,ok,same
+x_basic_1000,Xml,qx-1pass,Accept,ok,same
+x_basic_1000,Xml,mc,Accept,ok,same
+x_basic_1000,Xml,mc-strict,Accept,ok,same
+x_basic_1000,Xml,sx,Accept,ok,same
+x_basic_1000,Xml,sx-2stage,Accept,ok,same
+x_basic_1000,Xml,rox,Accept,ok,same
+j_basic_1000,Json,sj-multipass,Accept,ok,same
+j_basic_1000,Json,sj-plugin-1pass,Accept,ok,same
+j_basic_1000,Json,sj-borrowed,Accept,ok,same
+j_basic_1000,Json,simd-plugin,Accept,ok,same
+j_basic_1000,Json,simd-borrowed,Accept,ok,same
+j_basic_1000,Json,simd-borrowed-copy,Accept,ok,same
+j_basic_1000,Json,simd-borrowed-reuse,Accept,ok,same
+j_basic_1000,Json,simd-tape,Accept,ok,same
+j_basic_1000,Json,simd-tape-reuse,Accept,ok,same
+j_basic_1000,Json,sonic-plugin,Accept,ok,same
+j_basic_1000,Json,sonic-borrowed,Accept,ok,same
+x_rich_100,Xml,qx-multipass,Accept,ok,same
+x_rich_100,Xml,qx-plugin-1pass,Accept,ok,same
+x_rich_100,Xml,qx-1pass,Accept,ok,same
+x_rich_100,Xml,mc,Accept,ok,same
+x_rich_100,Xml,mc-strict,Accept,malformed: strict grammar: comment,WRONG: rejected a valid document
+x_rich_100,Xml,sx,Accept,ok,"DIFFERS: item 0 attr count 10 vs 9; missing [""tvdbid""]"
+x_rich_100,Xml,sx-2stage,Accept,ok,"DIFFERS: item 0 attr count 10 vs 9; missing [""tvdbid""]"
+x_rich_100,Xml,rox,Accept,ok,same
+j_rich_100,Json,sj-multipass,Accept,ok,same
+j_rich_100,Json,sj-plugin-1pass,Accept,ok,same
+j_rich_100,Json,sj-borrowed,Accept,ok,same
+j_rich_100,Json,simd-plugin,Accept,ok,same
+j_rich_100,Json,simd-borrowed,Accept,ok,same
+j_rich_100,Json,simd-borrowed-copy,Accept,ok,same
+j_rich_100,Json,simd-borrowed-reuse,Accept,ok,same
+j_rich_100,Json,simd-tape,Accept,ok,same
+j_rich_100,Json,simd-tape-reuse,Accept,ok,same
+j_rich_100,Json,sonic-plugin,Accept,ok,same
+j_rich_100,Json,sonic-borrowed,Accept,ok,same
+x_rich_1000,Xml,qx-multipass,Accept,ok,same
+x_rich_1000,Xml,qx-plugin-1pass,Accept,ok,same
+x_rich_1000,Xml,qx-1pass,Accept,ok,same
+x_rich_1000,Xml,mc,Accept,ok,same
+x_rich_1000,Xml,mc-strict,Accept,malformed: strict grammar: comment,WRONG: rejected a valid document
+x_rich_1000,Xml,sx,Accept,ok,"DIFFERS: item 0 attr count 10 vs 9; missing [""tvdbid""]"
+x_rich_1000,Xml,sx-2stage,Accept,ok,"DIFFERS: item 0 attr count 10 vs 9; missing [""tvdbid""]"
+x_rich_1000,Xml,rox,Accept,ok,same
+j_rich_1000,Json,sj-multipass,Accept,ok,same
+j_rich_1000,Json,sj-plugin-1pass,Accept,ok,same
+j_rich_1000,Json,sj-borrowed,Accept,ok,same
+j_rich_1000,Json,simd-plugin,Accept,ok,same
+j_rich_1000,Json,simd-borrowed,Accept,ok,same
+j_rich_1000,Json,simd-borrowed-copy,Accept,ok,same
+j_rich_1000,Json,simd-borrowed-reuse,Accept,ok,same
+j_rich_1000,Json,simd-tape,Accept,ok,same
+j_rich_1000,Json,simd-tape-reuse,Accept,ok,same
+j_rich_1000,Json,sonic-plugin,Accept,ok,same
+j_rich_1000,Json,sonic-borrowed,Accept,ok,same
+x_torznab_100,Xml,qx-multipass,Accept,ok,same
+x_torznab_100,Xml,qx-plugin-1pass,Accept,ok,same
+x_torznab_100,Xml,qx-1pass,Accept,ok,same
+x_torznab_100,Xml,mc,Accept,ok,same
+x_torznab_100,Xml,mc-strict,Accept,ok,same
+x_torznab_100,Xml,sx,Accept,ok,same
+x_torznab_100,Xml,sx-2stage,Accept,ok,same
+x_torznab_100,Xml,rox,Accept,ok,same
+j_torznab_100,Json,sj-multipass,Accept,ok,same
+j_torznab_100,Json,sj-plugin-1pass,Accept,ok,same
+j_torznab_100,Json,sj-borrowed,Accept,ok,same
+j_torznab_100,Json,simd-plugin,Accept,ok,same
+j_torznab_100,Json,simd-borrowed,Accept,ok,same
+j_torznab_100,Json,simd-borrowed-copy,Accept,ok,same
+j_torznab_100,Json,simd-borrowed-reuse,Accept,ok,same
+j_torznab_100,Json,simd-tape,Accept,ok,same
+j_torznab_100,Json,simd-tape-reuse,Accept,ok,same
+j_torznab_100,Json,sonic-plugin,Accept,ok,same
+j_torznab_100,Json,sonic-borrowed,Accept,ok,same
+x_torznab_1000,Xml,qx-multipass,Accept,ok,same
+x_torznab_1000,Xml,qx-plugin-1pass,Accept,ok,same
+x_torznab_1000,Xml,qx-1pass,Accept,ok,same
+x_torznab_1000,Xml,mc,Accept,ok,same
+x_torznab_1000,Xml,mc-strict,Accept,ok,same
+x_torznab_1000,Xml,sx,Accept,ok,same
+x_torznab_1000,Xml,sx-2stage,Accept,ok,same
+x_torznab_1000,Xml,rox,Accept,ok,same
+j_torznab_1000,Json,sj-multipass,Accept,ok,same
+j_torznab_1000,Json,sj-plugin-1pass,Accept,ok,same
+j_torznab_1000,Json,sj-borrowed,Accept,ok,same
+j_torznab_1000,Json,simd-plugin,Accept,ok,same
+j_torznab_1000,Json,simd-borrowed,Accept,ok,same
+j_torznab_1000,Json,simd-borrowed-copy,Accept,ok,same
+j_torznab_1000,Json,simd-borrowed-reuse,Accept,ok,same
+j_torznab_1000,Json,simd-tape,Accept,ok,same
+j_torznab_1000,Json,simd-tape-reuse,Accept,ok,same
+j_torznab_1000,Json,sonic-plugin,Accept,ok,same
+j_torznab_1000,Json,sonic-borrowed,Accept,ok,same
+x_single_item,Xml,qx-multipass,Accept,ok,same
+x_single_item,Xml,qx-plugin-1pass,Accept,ok,same
+x_single_item,Xml,qx-1pass,Accept,ok,same
+x_single_item,Xml,mc,Accept,ok,same
+x_single_item,Xml,mc-strict,Accept,malformed: strict grammar: comment,WRONG: rejected a valid document
+x_single_item,Xml,sx,Accept,ok,"DIFFERS: item 0 attr count 10 vs 9; missing [""tvdbid""]"
+x_single_item,Xml,sx-2stage,Accept,ok,"DIFFERS: item 0 attr count 10 vs 9; missing [""tvdbid""]"
+x_single_item,Xml,rox,Accept,ok,same
+x_empty_channel,Xml,qx-multipass,Accept,ok,same
+x_empty_channel,Xml,qx-plugin-1pass,Accept,ok,same
+x_empty_channel,Xml,qx-1pass,Accept,ok,same
+x_empty_channel,Xml,mc,Accept,ok,same
+x_empty_channel,Xml,mc-strict,Accept,ok,same
+x_empty_channel,Xml,sx,Accept,ok,same
+x_empty_channel,Xml,sx-2stage,Accept,ok,same
+x_empty_channel,Xml,rox,Accept,ok,same
+x_error_doc,Xml,qx-multipass,Accept,provider_error,same
+x_error_doc,Xml,qx-plugin-1pass,Accept,provider_error,same
+x_error_doc,Xml,qx-1pass,Accept,provider_error,same
+x_error_doc,Xml,mc,Accept,provider_error,same
+x_error_doc,Xml,mc-strict,Accept,provider_error,same
+x_error_doc,Xml,sx,Accept,provider_error,same
+x_error_doc,Xml,sx-2stage,Accept,provider_error,same
+x_error_doc,Xml,rox,Accept,provider_error,same
+x_late_status,Xml,qx-multipass,Accept,ok,same
+x_late_status,Xml,qx-plugin-1pass,Accept,ok,same
+x_late_status,Xml,qx-1pass,Accept,ok,same
+x_late_status,Xml,mc,Accept,ok,same
+x_late_status,Xml,mc-strict,Accept,malformed: strict grammar: unknown channel element,WRONG: rejected a valid document
+x_late_status,Xml,sx,Accept,ok,same
+x_late_status,Xml,sx-2stage,Accept,ok,same
+x_late_status,Xml,rox,Accept,ok,same
+x_late_error,Xml,qx-multipass,Accept,provider_error,same
+x_late_error,Xml,qx-plugin-1pass,Accept,provider_error,same
+x_late_error,Xml,qx-1pass,Accept,provider_error,same
+x_late_error,Xml,mc,Accept,provider_error,same
+x_late_error,Xml,mc-strict,Accept,malformed: strict grammar: unknown channel element,WRONG: rejected a valid document
+x_late_error,Xml,sx,Accept,provider_error,same
+x_late_error,Xml,sx-2stage,Accept,provider_error,same
+x_late_error,Xml,rox,Accept,provider_error,same
+x_crlf,Xml,qx-multipass,Accept,ok,same
+x_crlf,Xml,qx-plugin-1pass,Accept,ok,same
+x_crlf,Xml,qx-1pass,Accept,ok,same
+x_crlf,Xml,mc,Accept,ok,same
+x_crlf,Xml,mc-strict,Accept,malformed: strict grammar: CR in text,WRONG: rejected a valid document
+x_crlf,Xml,sx,Accept,ok,same
+x_crlf,Xml,sx-2stage,Accept,ok,same
+x_crlf,Xml,rox,Accept,ok,same
+x_unknown_entity,Xml,qx-multipass,Accept,ok,same
+x_unknown_entity,Xml,qx-plugin-1pass,Accept,ok,same
+x_unknown_entity,Xml,qx-1pass,Accept,ok,same
+x_unknown_entity,Xml,mc,Accept,ok,same
+x_unknown_entity,Xml,mc-strict,Accept,ok,same
+x_unknown_entity,Xml,sx,Accept,ok,same
+x_unknown_entity,Xml,sx-2stage,Accept,ok,same
+x_unknown_entity,Xml,rox,Accept,malformed: unknown entity reference 'nbsp' at 23:14,WRONG: rejected a valid document
+x_untitled_item,Xml,qx-multipass,Accept,ok,same
+x_untitled_item,Xml,qx-plugin-1pass,Accept,ok,same
+x_untitled_item,Xml,qx-1pass,Accept,ok,same
+x_untitled_item,Xml,mc,Accept,ok,same
+x_untitled_item,Xml,mc-strict,Accept,ok,same
+x_untitled_item,Xml,sx,Accept,ok,same
+x_untitled_item,Xml,sx-2stage,Accept,ok,same
+x_untitled_item,Xml,rox,Accept,ok,same
+x_truncated_mid_item,Xml,qx-multipass,Truncated,truncated,same
+x_truncated_mid_item,Xml,qx-plugin-1pass,Truncated,truncated,same
+x_truncated_mid_item,Xml,qx-1pass,Truncated,truncated,same
+x_truncated_mid_item,Xml,mc,Truncated,truncated,same
+x_truncated_mid_item,Xml,mc-strict,Truncated,malformed: strict grammar: comment,"rejected, not reported as truncated"
+x_truncated_mid_item,Xml,sx,Truncated,truncated,same
+x_truncated_mid_item,Xml,sx-2stage,Truncated,truncated,same
+x_truncated_mid_item,Xml,rox,Truncated,truncated,same
+x_truncated_mid_tag,Xml,qx-multipass,Truncated,truncated,same
+x_truncated_mid_tag,Xml,qx-plugin-1pass,Truncated,truncated,same
+x_truncated_mid_tag,Xml,qx-1pass,Truncated,truncated,same
+x_truncated_mid_tag,Xml,mc,Truncated,truncated,same
+x_truncated_mid_tag,Xml,mc-strict,Truncated,malformed: strict grammar: comment,"rejected, not reported as truncated"
+x_truncated_mid_tag,Xml,sx,Truncated,truncated,same
+x_truncated_mid_tag,Xml,sx-2stage,Truncated,truncated,same
+x_truncated_mid_tag,Xml,rox,Truncated,truncated,same
+x_mismatched_tag,Xml,qx-multipass,Reject,"malformed: ill-formed document: expected `</link>`, but `</guid>` was found",same
+x_mismatched_tag,Xml,qx-plugin-1pass,Reject,"malformed: ill-formed document: expected `</link>`, but `</guid>` was found",same
+x_mismatched_tag,Xml,qx-1pass,Reject,"malformed: ill-formed document: expected `</link>`, but `</guid>` was found",same
+x_mismatched_tag,Xml,mc,Reject,malformed: mismatched end tag guid for link,same
+x_mismatched_tag,Xml,mc-strict,Reject,malformed: mismatched end tag guid for link,same
+x_mismatched_tag,Xml,sx,Reject,ok,WRONG: accepted a malformed document
+x_mismatched_tag,Xml,sx-2stage,Reject,ok,WRONG: accepted a malformed document
+x_mismatched_tag,Xml,rox,Reject,"malformed: expected 'link' tag, not 'guid' at 4:72",same
+x_html,Xml,qx-multipass,Reject,invalid_root,same
+x_html,Xml,qx-plugin-1pass,Reject,invalid_root,same
+x_html,Xml,qx-1pass,Reject,invalid_root,same
+x_html,Xml,mc,Reject,invalid_root,same
+x_html,Xml,mc-strict,Reject,invalid_root,same
+x_html,Xml,sx,Reject,invalid_root,same
+x_html,Xml,sx-2stage,Reject,invalid_root,same
+x_html,Xml,rox,Reject,malformed: XML with DTD detected,same
+x_wrong_root,Xml,qx-multipass,Reject,invalid_root,same
+x_wrong_root,Xml,qx-plugin-1pass,Reject,invalid_root,same
+x_wrong_root,Xml,qx-1pass,Reject,invalid_root,same
+x_wrong_root,Xml,mc,Reject,invalid_root,same
+x_wrong_root,Xml,mc-strict,Reject,invalid_root,same
+x_wrong_root,Xml,sx,Reject,invalid_root,same
+x_wrong_root,Xml,sx-2stage,Reject,invalid_root,same
+x_wrong_root,Xml,rox,Reject,invalid_root,same
+j_single_item,Json,sj-multipass,Accept,ok,same
+j_single_item,Json,sj-plugin-1pass,Accept,ok,same
+j_single_item,Json,sj-borrowed,Accept,ok,same
+j_single_item,Json,simd-plugin,Accept,ok,same
+j_single_item,Json,simd-borrowed,Accept,ok,same
+j_single_item,Json,simd-borrowed-copy,Accept,ok,same
+j_single_item,Json,simd-borrowed-reuse,Accept,ok,same
+j_single_item,Json,simd-tape,Accept,ok,same
+j_single_item,Json,simd-tape-reuse,Accept,ok,same
+j_single_item,Json,sonic-plugin,Accept,ok,same
+j_single_item,Json,sonic-borrowed,Accept,ok,same
+j_empty_channel,Json,sj-multipass,Accept,ok,same
+j_empty_channel,Json,sj-plugin-1pass,Accept,ok,same
+j_empty_channel,Json,sj-borrowed,Accept,ok,same
+j_empty_channel,Json,simd-plugin,Accept,ok,same
+j_empty_channel,Json,simd-borrowed,Accept,ok,same
+j_empty_channel,Json,simd-borrowed-copy,Accept,ok,same
+j_empty_channel,Json,simd-borrowed-reuse,Accept,ok,same
+j_empty_channel,Json,simd-tape,Accept,ok,same
+j_empty_channel,Json,simd-tape-reuse,Accept,ok,same
+j_empty_channel,Json,sonic-plugin,Accept,ok,same
+j_empty_channel,Json,sonic-borrowed,Accept,ok,same
+j_empty_array,Json,sj-multipass,Accept,ok,same
+j_empty_array,Json,sj-plugin-1pass,Accept,ok,same
+j_empty_array,Json,sj-borrowed,Accept,ok,same
+j_empty_array,Json,simd-plugin,Accept,ok,same
+j_empty_array,Json,simd-borrowed,Accept,ok,same
+j_empty_array,Json,simd-borrowed-copy,Accept,ok,same
+j_empty_array,Json,simd-borrowed-reuse,Accept,ok,same
+j_empty_array,Json,simd-tape,Accept,ok,same
+j_empty_array,Json,simd-tape-reuse,Accept,ok,same
+j_empty_array,Json,sonic-plugin,Accept,ok,same
+j_empty_array,Json,sonic-borrowed,Accept,ok,same
+j_error_doc,Json,sj-multipass,Accept,provider_error,same
+j_error_doc,Json,sj-plugin-1pass,Accept,provider_error,same
+j_error_doc,Json,sj-borrowed,Accept,provider_error,same
+j_error_doc,Json,simd-plugin,Accept,provider_error,same
+j_error_doc,Json,simd-borrowed,Accept,provider_error,same
+j_error_doc,Json,simd-borrowed-copy,Accept,provider_error,same
+j_error_doc,Json,simd-borrowed-reuse,Accept,provider_error,same
+j_error_doc,Json,simd-tape,Accept,provider_error,same
+j_error_doc,Json,simd-tape-reuse,Accept,provider_error,same
+j_error_doc,Json,sonic-plugin,Accept,provider_error,same
+j_error_doc,Json,sonic-borrowed,Accept,provider_error,same
+j_late_status,Json,sj-multipass,Accept,ok,same
+j_late_status,Json,sj-plugin-1pass,Accept,ok,same
+j_late_status,Json,sj-borrowed,Accept,ok,same
+j_late_status,Json,simd-plugin,Accept,ok,same
+j_late_status,Json,simd-borrowed,Accept,ok,same
+j_late_status,Json,simd-borrowed-copy,Accept,ok,same
+j_late_status,Json,simd-borrowed-reuse,Accept,ok,same
+j_late_status,Json,simd-tape,Accept,ok,same
+j_late_status,Json,simd-tape-reuse,Accept,ok,same
+j_late_status,Json,sonic-plugin,Accept,ok,same
+j_late_status,Json,sonic-borrowed,Accept,ok,same
+j_untitled_item,Json,sj-multipass,Accept,ok,same
+j_untitled_item,Json,sj-plugin-1pass,Accept,ok,same
+j_untitled_item,Json,sj-borrowed,Accept,ok,same
+j_untitled_item,Json,simd-plugin,Accept,ok,same
+j_untitled_item,Json,simd-borrowed,Accept,ok,same
+j_untitled_item,Json,simd-borrowed-copy,Accept,ok,same
+j_untitled_item,Json,simd-borrowed-reuse,Accept,ok,same
+j_untitled_item,Json,simd-tape,Accept,ok,same
+j_untitled_item,Json,simd-tape-reuse,Accept,ok,same
+j_untitled_item,Json,sonic-plugin,Accept,ok,same
+j_untitled_item,Json,sonic-borrowed,Accept,ok,same
+j_truncated,Json,sj-multipass,Truncated,truncated,same
+j_truncated,Json,sj-plugin-1pass,Truncated,truncated,same
+j_truncated,Json,sj-borrowed,Truncated,truncated,same
+j_truncated,Json,simd-plugin,Truncated,malformed: Syntax at character 0,"rejected, not reported as truncated"
+j_truncated,Json,simd-borrowed,Truncated,malformed: Syntax at character 0,"rejected, not reported as truncated"
+j_truncated,Json,simd-borrowed-copy,Truncated,malformed: Syntax at character 0,"rejected, not reported as truncated"
+j_truncated,Json,simd-borrowed-reuse,Truncated,malformed: Syntax at character 0,"rejected, not reported as truncated"
+j_truncated,Json,simd-tape,Truncated,malformed: Syntax at character 0,"rejected, not reported as truncated"
+j_truncated,Json,simd-tape-reuse,Truncated,malformed: Syntax at character 0,"rejected, not reported as truncated"
+j_truncated,Json,sonic-plugin,Truncated,truncated,same
+j_truncated,Json,sonic-borrowed,Truncated,truncated,same
+j_malformed,Json,sj-multipass,Reject,malformed: expected `:` at line 1 column 194,same
+j_malformed,Json,sj-plugin-1pass,Reject,malformed: expected `:` at line 1 column 194,same
+j_malformed,Json,sj-borrowed,Reject,malformed: expected `:` at line 1 column 194,same
+j_malformed,Json,simd-plugin,Reject,"malformed: ExpectedObjectColon at character 193 ('""')",same
+j_malformed,Json,simd-borrowed,Reject,"malformed: ExpectedObjectColon at character 193 ('""')",same
+j_malformed,Json,simd-borrowed-copy,Reject,"malformed: ExpectedObjectColon at character 193 ('""')",same
+j_malformed,Json,simd-borrowed-reuse,Reject,"malformed: ExpectedObjectColon at character 193 ('""')",same
+j_malformed,Json,simd-tape,Reject,"malformed: ExpectedObjectColon at character 193 ('""')",same
+j_malformed,Json,simd-tape-reuse,Reject,"malformed: ExpectedObjectColon at character 193 ('""')",same
+j_malformed,Json,sonic-plugin,Reject,"malformed: Expected this character to be a ':' while parsing at line 1 column 194
+
+	,""guid"" ""https:/
+	........^.......
+",same
+j_malformed,Json,sonic-borrowed,Reject,"malformed: Expected this character to be a ':' while parsing at line 1 column 194
+
+	,""guid"" ""https:/
+	........^.......
+",same
+j_no_channel,Json,sj-multipass,Reject,invalid_root,same
+j_no_channel,Json,sj-plugin-1pass,Reject,invalid_root,same
+j_no_channel,Json,sj-borrowed,Reject,invalid_root,same
+j_no_channel,Json,simd-plugin,Reject,invalid_root,same
+j_no_channel,Json,simd-borrowed,Reject,invalid_root,same
+j_no_channel,Json,simd-borrowed-copy,Reject,invalid_root,same
+j_no_channel,Json,simd-borrowed-reuse,Reject,invalid_root,same
+j_no_channel,Json,simd-tape,Reject,invalid_root,same
+j_no_channel,Json,simd-tape-reuse,Reject,invalid_root,same
+j_no_channel,Json,sonic-plugin,Reject,invalid_root,same
+j_no_channel,Json,sonic-borrowed,Reject,invalid_root,same
