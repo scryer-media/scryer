@@ -17484,6 +17484,8 @@ const fr: LocaleDictionary = {
     "Ce titre lit les autres titres choisis l'un après l'autre. Laissez-le de côté.",
   "optical.refusal.titleDuplicate":
     "Ce titre lit la même chose qu'un autre titre choisi. Choisissez l'un des deux.",
+  "optical.refusal.titleUnsupported":
+    "Scryer ne peut pas copier ce titre : le lecteur du disque n'a pas pu en décrire le contenu. Laissez-le de côté.",
   "optical.refusal.titleDeleted":
     "Le titre de la bibliothèque a été supprimé avant que ce titre soit placé.",
   "optical.refusal.importCancelled":

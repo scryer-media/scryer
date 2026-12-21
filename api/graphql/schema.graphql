@@ -26144,8 +26144,10 @@ type MutationRoot {
 	Needs the import resolving permission in the title's library.
 	Refused with `OPTICAL_SELECTION_INVALID` (with `titleIds` for a title
 	the disc does not have) or `OPTICAL_SELECTION_TOO_LARGE` for a
-	selection of the wrong shape, `OPTICAL_IMPORT_NOT_READY` before the
-	read was started, `OPTICAL_IMPORT_ENDED` for an import that ended,
+	selection of the wrong shape, `OPTICAL_TITLE_UNSUPPORTED` (with
+	`titleIds`) for a title whose contents the disc reader could not
+	describe, `OPTICAL_IMPORT_NOT_READY` before the read was started,
+	`OPTICAL_IMPORT_ENDED` for an import that ended,
 	and `OPTICAL_SELECTION_LOCKED` once a chosen title runs or was
 	placed.
 	"""

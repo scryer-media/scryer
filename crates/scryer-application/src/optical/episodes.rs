@@ -176,6 +176,30 @@ pub(crate) fn check_assigned_episodes(
     Ok(())
 }
 
+/// No chosen title is one whose contents the disc reader could not
+/// describe: Scryer cannot copy it. `unsupported` are the disc's titles the
+/// reader marked so. Films and series alike.
+pub(crate) fn check_supported_titles(
+    titles: &[OpticalSelectedTitle],
+    unsupported: &HashSet<&str>,
+) -> AppResult<()> {
+    let mut named: Vec<String> = titles
+        .iter()
+        .filter(|title| unsupported.contains(title.disc_title_id.as_str()))
+        .map(|title| title.disc_title_id.clone())
+        .collect();
+    if named.is_empty() {
+        return Ok(());
+    }
+    named.sort();
+    Err(refused(
+        refusal::TITLE_UNSUPPORTED,
+        "A chosen title cannot be copied: the disc reader could not describe its contents.",
+        refusal::TITLE_IDS_FACT,
+        named,
+    ))
+}
+
 /// A film's chosen title carries no episodes.
 pub(crate) fn check_film_assignment(titles: &[OpticalSelectedTitle]) -> AppResult<()> {
     let carrying: Vec<String> = titles

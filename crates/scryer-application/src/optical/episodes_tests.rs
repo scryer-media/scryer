@@ -205,3 +205,32 @@ fn a_play_all_the_disc_lists_the_episodes_of_holds_several_episodes_alone() {
         None
     );
 }
+
+#[test]
+fn a_title_the_reader_could_not_describe_is_refused_by_name() {
+    let unsupported = HashSet::from(["00805", "00806"]);
+    assert!(
+        check_supported_titles(
+            &[chosen("00801", &["e1"]), chosen("00802", &[])],
+            &unsupported
+        )
+        .is_ok()
+    );
+    let error = check_supported_titles(
+        &[
+            chosen("00806", &["e2"]),
+            chosen("00801", &["e1"]),
+            chosen("00805", &[]),
+        ],
+        &unsupported,
+    )
+    .unwrap_err();
+    assert_eq!(error.validation_reason(), Some(refusal::TITLE_UNSUPPORTED));
+    assert_eq!(
+        error.refusal_facts(),
+        [RefusalFact::list(
+            refusal::TITLE_IDS_FACT,
+            vec!["00805".to_string(), "00806".to_string()]
+        )]
+    );
+}

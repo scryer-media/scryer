@@ -16796,6 +16796,8 @@ const en: LocaleDictionary = {
     "This title plays the other chosen titles one after another. Leave it out.",
   "optical.refusal.titleDuplicate":
     "This title plays the same as another chosen title. Choose one of them.",
+  "optical.refusal.titleUnsupported":
+    "Scryer cannot copy this title: the disc reader could not describe its contents. Leave it out.",
   "optical.refusal.titleDeleted":
     "The library title was deleted before this title was placed.",
   "optical.refusal.importCancelled":

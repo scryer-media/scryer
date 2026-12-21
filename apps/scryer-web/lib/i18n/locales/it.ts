@@ -17351,6 +17351,8 @@ const it: LocaleDictionary = {
     "Questo titolo riproduce gli altri titoli scelti uno dopo l'altro. Escludilo.",
   "optical.refusal.titleDuplicate":
     "Questo titolo riproduce lo stesso contenuto di un altro titolo scelto. Scegline uno.",
+  "optical.refusal.titleUnsupported":
+    "Scryer non può copiare questo titolo: il lettore del disco non è riuscito a descriverne il contenuto. Escludilo.",
   "optical.refusal.titleDeleted":
     "Il titolo della libreria è stato eliminato prima che questo titolo venisse collocato.",
   "optical.refusal.importCancelled":

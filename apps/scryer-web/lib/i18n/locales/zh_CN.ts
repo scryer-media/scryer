@@ -15390,6 +15390,8 @@ const zh_CN: LocaleDictionary = {
     "此标题会依次播放其他选中的标题。请将其排除。",
   "optical.refusal.titleDuplicate":
     "此标题播放的内容与另一个选中的标题相同。请只选择其中一个。",
+  "optical.refusal.titleUnsupported":
+    "Scryer 无法复制此标题：光盘读取器无法识别其内容。请不要选择它。",
   "optical.refusal.titleDeleted": "在放置此标题之前，媒体库中的标题已被删除。",
   "optical.refusal.importCancelled": "在放置此标题之前，导入已被取消。",
   "optical.refusal.titleNotRetryable":

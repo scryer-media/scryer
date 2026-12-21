@@ -17149,6 +17149,8 @@ const hu: LocaleDictionary = {
     "Ez a cím egymás után lejátssza a többi kiválasztott címet. Hagyja ki.",
   "optical.refusal.titleDuplicate":
     "Ez a cím ugyanazt játssza le, mint egy másik kiválasztott cím. Válasszon közülük egyet.",
+  "optical.refusal.titleUnsupported":
+    "A Scryer nem tudja másolni ezt a címet: a lemezolvasó nem tudta leírni a tartalmát. Hagyja ki.",
   "optical.refusal.titleDeleted":
     "A könyvtárbeli címet törölték, mielőtt ez a cím a helyére került.",
   "optical.refusal.importCancelled":

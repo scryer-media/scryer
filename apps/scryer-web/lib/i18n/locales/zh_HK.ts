@@ -15408,6 +15408,8 @@ const zh_HK: LocaleDictionary = {
   "optical.refusal.titlePlayAll": "此標題會順序播放其他已選標題。請將其剔除。",
   "optical.refusal.titleDuplicate":
     "此標題播放的內容與另一個已選標題相同。請只選擇其中一個。",
+  "optical.refusal.titleUnsupported":
+    "Scryer 無法複製此標題：光碟讀取器無法辨識其內容。請不要選擇它。",
   "optical.refusal.titleDeleted": "在放置此標題之前，媒體庫中的標題已被刪除。",
   "optical.refusal.importCancelled": "在放置此標題之前，匯入已被取消。",
   "optical.refusal.titleNotRetryable":

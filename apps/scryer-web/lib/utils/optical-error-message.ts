@@ -46,6 +46,7 @@ export const OPTICAL_REFUSAL_KEYS: Readonly<Record<string, string>> = {
   OPTICAL_EPISODE_SEASONS_MIXED: "optical.refusal.episodeSeasonsMixed",
   OPTICAL_TITLE_PLAY_ALL: "optical.refusal.titlePlayAll",
   OPTICAL_TITLE_DUPLICATE: "optical.refusal.titleDuplicate",
+  OPTICAL_TITLE_UNSUPPORTED: "optical.refusal.titleUnsupported",
   OPTICAL_TITLE_DELETED: "optical.refusal.titleDeleted",
   OPTICAL_IMPORT_CANCELLED: "optical.refusal.importCancelled",
   OPTICAL_TITLE_NOT_RETRYABLE: "optical.refusal.titleNotRetryable",

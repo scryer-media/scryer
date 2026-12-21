@@ -16849,6 +16849,8 @@ const tr: LocaleDictionary = {
     "Bu başlık seçilen diğer başlıkları art arda oynatır. Onu dışarıda bırakın.",
   "optical.refusal.titleDuplicate":
     "Bu başlık seçilen başka bir başlıkla aynı şeyi oynatır. Bunlardan birini seçin.",
+  "optical.refusal.titleUnsupported":
+    "Scryer bu başlığı kopyalayamaz: disk okuyucu içeriğini tanımlayamadı. Bunu dışarıda bırakın.",
   "optical.refusal.titleDeleted":
     "Bu başlık yerleştirilmeden önce kitaplıktaki başlık silindi.",
   "optical.refusal.importCancelled":

@@ -17451,6 +17451,8 @@ const ro: LocaleDictionary = {
     "Acest titlu redă celelalte titluri alese unul după altul. Lăsați-l deoparte.",
   "optical.refusal.titleDuplicate":
     "Acest titlu redă același lucru ca alt titlu ales. Alegeți unul dintre ele.",
+  "optical.refusal.titleUnsupported":
+    "Scryer nu poate copia acest titlu: cititorul discului nu i-a putut descrie conținutul. Lăsați-l deoparte.",
   "optical.refusal.titleDeleted":
     "Titlul din bibliotecă a fost șters înainte ca acest titlu să fie plasat.",
   "optical.refusal.importCancelled":

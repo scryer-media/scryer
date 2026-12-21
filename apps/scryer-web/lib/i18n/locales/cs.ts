@@ -16902,6 +16902,8 @@ const cs: LocaleDictionary = {
     "Tento titul přehrává ostatní vybrané tituly jeden po druhém. Vynechte jej.",
   "optical.refusal.titleDuplicate":
     "Tento titul přehrává totéž co jiný vybraný titul. Vyberte jen jeden z nich.",
+  "optical.refusal.titleUnsupported":
+    "Scryer tento titul nemůže zkopírovat: čtečka disku nedokázala popsat jeho obsah. Vynechte ho.",
   "optical.refusal.titleDeleted":
     "Titul v knihovně byl smazán dřív, než byl tento titul umístěn.",
   "optical.refusal.importCancelled":

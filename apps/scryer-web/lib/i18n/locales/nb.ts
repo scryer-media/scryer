@@ -17135,6 +17135,8 @@ const nb: LocaleDictionary = {
     "Denne tittelen spiller de andre valgte titlene etter hverandre. Utelat den.",
   "optical.refusal.titleDuplicate":
     "Denne tittelen spiller det samme som en annen valgt tittel. Velg én av dem.",
+  "optical.refusal.titleUnsupported":
+    "Scryer kan ikke kopiere denne tittelen: diskleseren kunne ikke beskrive innholdet. Utelat den.",
   "optical.refusal.titleDeleted":
     "Tittelen i biblioteket ble slettet før denne tittelen ble plassert.",
   "optical.refusal.importCancelled":

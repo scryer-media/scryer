@@ -17250,6 +17250,8 @@ const pl: LocaleDictionary = {
     "Ten tytuł odtwarza pozostałe wybrane tytuły jeden po drugim. Pomiń go.",
   "optical.refusal.titleDuplicate":
     "Ten tytuł odtwarza to samo co inny wybrany tytuł. Wybierz jeden z nich.",
+  "optical.refusal.titleUnsupported":
+    "Scryer nie może skopiować tego tytułu: czytnik płyty nie zdołał opisać jego zawartości. Pomiń go.",
   "optical.refusal.titleDeleted":
     "Tytuł w bibliotece został usunięty, zanim ten tytuł został umieszczony.",
   "optical.refusal.importCancelled":

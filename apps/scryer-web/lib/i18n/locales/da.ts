@@ -17109,6 +17109,8 @@ const da: LocaleDictionary = {
     "Denne titel afspiller de andre valgte titler efter hinanden. Udelad den.",
   "optical.refusal.titleDuplicate":
     "Denne titel afspiller det samme som en anden valgt titel. Vælg én af dem.",
+  "optical.refusal.titleUnsupported":
+    "Scryer kan ikke kopiere denne titel: diskens læser kunne ikke beskrive dens indhold. Udelad den.",
   "optical.refusal.titleDeleted":
     "Titlen i biblioteket blev slettet, før denne titel blev placeret.",
   "optical.refusal.importCancelled":

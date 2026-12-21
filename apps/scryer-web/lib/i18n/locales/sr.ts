@@ -17119,6 +17119,8 @@ const sr: LocaleDictionary = {
     "Овај наслов пушта остале изабране наслове један за другим. Изоставите га.",
   "optical.refusal.titleDuplicate":
     "Овај наслов пушта исто што и други изабрани наслов. Изаберите један од њих.",
+  "optical.refusal.titleUnsupported":
+    "Scryer не може да копира овај наслов: читач диска није могао да опише његов садржај. Изоставите га.",
   "optical.refusal.titleDeleted":
     "Наслов у библиотеци је обрисан пре него што је овај наслов смештен.",
   "optical.refusal.importCancelled":

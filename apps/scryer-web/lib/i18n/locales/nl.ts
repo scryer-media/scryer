@@ -17204,6 +17204,8 @@ const nl: LocaleDictionary = {
     "Deze titel speelt de andere gekozen titels na elkaar af. Laat hem weg.",
   "optical.refusal.titleDuplicate":
     "Deze titel speelt hetzelfde af als een andere gekozen titel. Kies er één van.",
+  "optical.refusal.titleUnsupported":
+    "Scryer kan deze titel niet kopiëren: de schijflezer kon de inhoud niet beschrijven. Laat hem weg.",
   "optical.refusal.titleDeleted":
     "De bibliotheektitel is verwijderd voordat deze titel werd geplaatst.",
   "optical.refusal.importCancelled":

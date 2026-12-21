@@ -108,6 +108,9 @@ pub const EPISODE_SEASONS_MIXED: &str = "OPTICAL_EPISODE_SEASONS_MIXED";
 pub const TITLE_PLAY_ALL: &str = "OPTICAL_TITLE_PLAY_ALL";
 /// Two chosen titles play the same clips.
 pub const TITLE_DUPLICATE: &str = "OPTICAL_TITLE_DUPLICATE";
+/// A chosen title is one whose contents the disc reader could not
+/// describe, so Scryer cannot copy it.
+pub const TITLE_UNSUPPORTED: &str = "OPTICAL_TITLE_UNSUPPORTED";
 /// The title, or every title, has not ended without a file: nothing to try
 /// again.
 pub const TITLE_NOT_RETRYABLE: &str = "OPTICAL_TITLE_NOT_RETRYABLE";
@@ -184,6 +187,7 @@ pub const ALL: &[&str] = &[
     EPISODE_SEASONS_MIXED,
     TITLE_PLAY_ALL,
     TITLE_DUPLICATE,
+    TITLE_UNSUPPORTED,
     TITLE_NOT_RETRYABLE,
     NO_TRANSCODE_POLICY,
     READER_UNSUITED,

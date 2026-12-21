@@ -175,8 +175,10 @@ come beside the code.
   already runs or was placed), `OPTICAL_EPISODES_REQUIRED`,
   `OPTICAL_EPISODE_CHOSEN_TWICE`, `OPTICAL_EPISODE_NOT_IN_TITLE`,
   `OPTICAL_EPISODE_SEASONS_MIXED`, `OPTICAL_TITLE_PLAY_ALL`,
-  `OPTICAL_TITLE_DUPLICATE`, `OPTICAL_TITLE_NOT_RETRYABLE`,
-  `OPTICAL_TITLE_DELETED` (the library title was deleted first).
+  `OPTICAL_TITLE_DUPLICATE`, `OPTICAL_TITLE_UNSUPPORTED` (the disc reader
+  could not describe the title's contents, so it cannot be copied; leave
+  it out), `OPTICAL_TITLE_NOT_RETRYABLE`, `OPTICAL_TITLE_DELETED` (the
+  library title was deleted first).
 - Previews and menus: `OPTICAL_PREVIEW_UNAVAILABLE` (no connected worker
   makes previews), `OPTICAL_PREVIEW_LIMIT`, `OPTICAL_PREVIEW_NOT_FOUND`,
   `OPTICAL_PREVIEW_TIMED_OUT` (ask again), `OPTICAL_MENU_TIMED_OUT`,

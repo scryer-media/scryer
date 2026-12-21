@@ -17120,6 +17120,8 @@ const ja: LocaleDictionary = {
     "このタイトルは、選択した他のタイトルを順に再生します。このタイトルを外してください。",
   "optical.refusal.titleDuplicate":
     "このタイトルは、選択した別のタイトルと同じ内容を再生します。どちらか一方を選んでください。",
+  "optical.refusal.titleUnsupported":
+    "Scryer はこのタイトルをコピーできません。ディスクリーダーがその内容を判別できませんでした。このタイトルを外してください。",
   "optical.refusal.titleDeleted":
     "このタイトルが配置される前に、ライブラリのタイトルが削除されました。",
   "optical.refusal.importCancelled":

@@ -17078,6 +17078,8 @@ const fi: LocaleDictionary = {
     "Tämä nimike toistaa muut valitut nimikkeet peräkkäin. Jätä se pois.",
   "optical.refusal.titleDuplicate":
     "Tämä nimike toistaa saman kuin toinen valittu nimike. Valitse niistä yksi.",
+  "optical.refusal.titleUnsupported":
+    "Scryer ei voi kopioida tätä nimikettä: levyn lukija ei pystynyt kuvaamaan sen sisältöä. Jätä se pois.",
   "optical.refusal.titleDeleted":
     "Kirjaston nimike poistettiin ennen kuin tämä nimike sijoitettiin.",
   "optical.refusal.importCancelled":

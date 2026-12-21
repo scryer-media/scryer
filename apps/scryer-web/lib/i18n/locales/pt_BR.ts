@@ -17304,6 +17304,8 @@ const pt_BR: LocaleDictionary = {
     "Este título reproduz os outros títulos escolhidos um após o outro. Deixe-o de fora.",
   "optical.refusal.titleDuplicate":
     "Este título reproduz o mesmo que outro título escolhido. Escolha um deles.",
+  "optical.refusal.titleUnsupported":
+    "O Scryer não pode copiar este título: o leitor do disco não conseguiu descrever o conteúdo dele. Deixe-o de fora.",
   "optical.refusal.titleDeleted":
     "O título da biblioteca foi excluído antes de este título ser colocado.",
   "optical.refusal.importCancelled":

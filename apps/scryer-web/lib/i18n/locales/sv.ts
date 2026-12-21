@@ -17155,6 +17155,8 @@ const sv: LocaleDictionary = {
     "Den här titeln spelar de andra valda titlarna efter varandra. Utelämna den.",
   "optical.refusal.titleDuplicate":
     "Den här titeln spelar samma sak som en annan vald titel. Välj en av dem.",
+  "optical.refusal.titleUnsupported":
+    "Scryer kan inte kopiera den här titeln: skivläsaren kunde inte beskriva dess innehåll. Utelämna den.",
   "optical.refusal.titleDeleted":
     "Titeln i biblioteket togs bort innan den här titeln placerades.",
   "optical.refusal.importCancelled":

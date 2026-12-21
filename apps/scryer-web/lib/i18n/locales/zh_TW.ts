@@ -15432,6 +15432,8 @@ const zh_TW: LocaleDictionary = {
     "此標題會依序播放其他選取的標題。請將其排除。",
   "optical.refusal.titleDuplicate":
     "此標題播放的內容與另一個選取的標題相同。請只選擇其中一個。",
+  "optical.refusal.titleUnsupported":
+    "Scryer 無法複製此標題：光碟讀取器無法辨識其內容。請不要選取它。",
   "optical.refusal.titleDeleted": "在放置此標題之前，媒體櫃中的標題已被刪除。",
   "optical.refusal.importCancelled": "在放置此標題之前，匯入已被取消。",
   "optical.refusal.titleNotRetryable":

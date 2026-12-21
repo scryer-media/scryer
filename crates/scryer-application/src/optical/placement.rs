@@ -252,7 +252,8 @@ impl AppUseCase {
     }
 
     /// Check a selection against the disc's stored navigation and the
-    /// library title: every chosen title is the disc's; a film's carry no
+    /// library title: every chosen title is the disc's and one the reader
+    /// could describe; a film's carry no
     /// episodes; a series' each carry episodes of that title, no episode
     /// twice, and none is a play-all or a duplicate of another chosen one.
     /// The episodes are read in one call.
@@ -278,6 +279,13 @@ impl AppUseCase {
                 )],
             ));
         }
+        let unsupported: HashSet<&str> = disc
+            .titles
+            .iter()
+            .filter(|title| title.report.status == scryer_media_types::ProbeStatus::Unsupported)
+            .map(|title| title.id.as_str())
+            .collect();
+        episodes::check_supported_titles(titles, &unsupported)?;
         let title_id = row.title_id.as_deref().ok_or_else(not_ready)?;
         let title = self
             .services

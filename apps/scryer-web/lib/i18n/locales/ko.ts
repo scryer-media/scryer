@@ -16708,6 +16708,8 @@ const ko: LocaleDictionary = {
     "이 타이틀은 선택한 다른 타이틀을 차례로 재생합니다. 이 타이틀을 제외하세요.",
   "optical.refusal.titleDuplicate":
     "이 타이틀은 선택한 다른 타이틀과 같은 내용을 재생합니다. 둘 중 하나를 선택하세요.",
+  "optical.refusal.titleUnsupported":
+    "Scryer는 이 타이틀을 복사할 수 없습니다. 디스크 리더가 내용을 파악하지 못했습니다. 이 타이틀을 제외하세요.",
   "optical.refusal.titleDeleted":
     "이 타이틀이 배치되기 전에 라이브러리 타이틀이 삭제되었습니다.",
   "optical.refusal.importCancelled":
