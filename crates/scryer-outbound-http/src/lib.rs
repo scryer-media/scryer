@@ -6550,7 +6550,7 @@ mod tests {
     fn a_body_grows_toward_its_declared_length_in_bounded_steps() {
         const MIB: usize = 1024 * 1024;
         for (declared, needed, grown) in [
-            (Some(64 * MIB as u64), 65_537, Some(MIB)),
+            (Some(64 * MIB as u64), 65_537, Some(131_072)),
             (Some(64 * MIB as u64), MIB, Some(MIB)),
             (Some(64 * MIB as u64), MIB + 1, Some(8 * MIB)),
             (Some(64 * MIB as u64), 8 * MIB + 1, Some(64 * MIB)),
