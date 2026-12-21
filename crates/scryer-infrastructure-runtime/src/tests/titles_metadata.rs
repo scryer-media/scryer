@@ -593,6 +593,7 @@ async fn title_writes_generate_and_refresh_catalog_sort_key_sqlite() {
             first_aired: None,
             network: None,
             studio: None,
+            production_companies: None,
             country: None,
             aliases: vec![],
             tagged_aliases: vec![],
