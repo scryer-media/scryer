@@ -48,7 +48,7 @@ const PROWLARR_RESPONSE_MAX_BYTES: usize = 50 * 1024 * 1024;
 /// resources that keep only the fields read here.
 const PROWLARR_JSON_LIMITS: JsonLimits = JsonLimits {
     max_bytes: PROWLARR_RESPONSE_MAX_BYTES,
-    max_depth: JsonLimits::DEFAULT.max_depth,
+    ..JsonLimits::DEFAULT
 };
 
 /// One generation of Prowlarr's management API.
