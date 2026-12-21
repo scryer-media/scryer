@@ -40,6 +40,12 @@ const RECEIVED_EVERY: StdDuration = StdDuration::from_secs(60);
 const TASKS_STOP: StdDuration = StdDuration::from_secs(10);
 
 impl TranscodeQueue {
+    fn disc_checks(&self) -> std::sync::MutexGuard<'_, HashMap<String, (String, String)>> {
+        self.disc_checks
+            .lock()
+            .unwrap_or_else(|poison| poison.into_inner())
+    }
+
     /// Run `work` beside the queue as one of its own tasks: it is dropped
     /// at its next wait when the dispatcher stops. Its waits must each be
     /// safe to drop.
@@ -649,27 +655,23 @@ impl AppUseCase {
         let Some(generation) = generation else {
             return;
         };
-        if hold.checked_generation == Some(generation)
-            || !state.optical_disc_checks.insert(job_id.to_string())
-        {
+        if hold.checked_generation == Some(generation) {
             return;
         }
+        let Some(checking) = DiscCheck::begin(queue.clone(), job_id, read) else {
+            return;
+        };
         let import = state
             .jobs
             .get(job_id)
             .and_then(|job| job.subject.optical_import_id())
             .map(str::to_string);
         let (app, job_id, read) = (self.clone(), job_id.to_string(), read.clone());
-        tokio::spawn(async move {
+        queue.spawn_optical(async move {
+            let _checking = checking;
             if let Some(import) = &import
                 && app.held_read_import_ended(import).await
             {
-                app.transcode_queue()
-                    .state
-                    .lock()
-                    .await
-                    .optical_disc_checks
-                    .remove(&job_id);
                 return;
             }
             let found = app.check_returned_disc(&read, generation).await;
@@ -739,7 +741,6 @@ impl AppUseCase {
     async fn returned_disc_checked(&self, job_id: &str, generation: u64, found: ReturnedDisc) {
         let queue = self.transcode_queue();
         let mut state = queue.state.lock().await;
-        state.optical_disc_checks.remove(job_id);
         let Some(mut job) = state.jobs.get(job_id).cloned() else {
             return;
         };
@@ -1076,6 +1077,36 @@ fn unreadable_files_named<'a>(
             .collect(),
         ..report.clone()
     })
+}
+
+/// A check of a waiting read's drive under way: at most one per read and
+/// one per drive. Dropping it, however the check ends, lets the next begin.
+struct DiscCheck {
+    queue: Arc<TranscodeQueue>,
+    job_id: String,
+}
+
+impl DiscCheck {
+    fn begin(queue: Arc<TranscodeQueue>, job_id: &str, read: &OpticalRead) -> Option<Self> {
+        let drive = (read.worker_id.clone(), read.drive_id.clone());
+        {
+            let mut checks = queue.disc_checks();
+            if checks.contains_key(job_id) || checks.values().any(|held| *held == drive) {
+                return None;
+            }
+            checks.insert(job_id.to_string(), drive);
+        }
+        Some(Self {
+            queue,
+            job_id: job_id.to_string(),
+        })
+    }
+}
+
+impl Drop for DiscCheck {
+    fn drop(&mut self) {
+        self.queue.disc_checks().remove(&self.job_id);
+    }
 }
 
 /// What the check of a waiting read's drive found.

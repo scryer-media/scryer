@@ -253,6 +253,10 @@ pub struct TranscodeQueue {
     /// Counts the drive reports from those workers, so a pass decides again
     /// after one even when nothing else changed.
     disc_reports: std::sync::atomic::AtomicU64,
+    /// Disc reads waiting for their disc whose drive's disc is being
+    /// checked now, by job id, each with its worker and drive. Held by the
+    /// check itself, so it goes however the check ends.
+    disc_checks: std::sync::Mutex<HashMap<String, (String, String)>>,
     /// The work beside the queue's lock that a disc read's end or its
     /// returned disc starts. The dispatcher ends it before it returns.
     optical_tasks: tokio_util::task::TaskTracker,
@@ -818,9 +822,6 @@ struct QueueState {
     /// Each running optical read's progress not yet written and when it
     /// last wrote it; one entry per read on a worker.
     optical_noted: HashMap<String, optical_read::OpticalReadNoted>,
-    /// Disc reads waiting for their disc whose drive's disc is being
-    /// checked now, by job id.
-    optical_disc_checks: HashSet<String>,
 }
 
 /// How many disc copies' ends the queue keeps for imports that write their
