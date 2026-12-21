@@ -373,7 +373,7 @@ fn compact_payload<T: Serialize + ?Sized>(
 /// decompressor and the encoder both stop there.
 const PAYLOAD_LIMITS: scryer_codec::json::Limits = scryer_codec::json::Limits {
     max_bytes: DOMAIN_EVENT_PAYLOAD_MAX_BYTES,
-    max_depth: scryer_codec::json::Limits::DEFAULT.max_depth,
+    ..scryer_codec::json::Limits::DEFAULT
 };
 
 fn parse_decoded_payload(decoded: &[u8]) -> Result<Value, DomainEventPayloadCodecError> {

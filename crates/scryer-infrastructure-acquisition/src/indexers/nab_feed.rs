@@ -511,7 +511,7 @@ pub fn try_write_json_feed<'a, Link: AsRef<str>>(
         mime: &'a str,
     }
     fn json(output: &mut impl Write, value: &impl Serialize) -> io::Result<()> {
-        scryer_codec::json::to_writer(output, value).map_err(io::Error::other)
+        scryer_codec::json::to_writer(output, value).map_err(io::Error::from)
     }
     output.write_all(
         b"{\"channel\":{\"title\":\"Scryer\",\"description\":\"Indexer search results\"",

@@ -4651,7 +4651,7 @@ fn write_import_worker_event(
     let mut output = output
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner());
-    scryer_codec::json::to_writer(&mut *output, event).map_err(io::Error::other)?;
+    scryer_codec::json::to_writer(&mut *output, event).map_err(io::Error::from)?;
     output.write_all(b"\n")?;
     output.flush()
 }

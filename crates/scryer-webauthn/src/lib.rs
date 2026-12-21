@@ -906,6 +906,7 @@ struct ClientData {
 const CLIENT_DATA_JSON_LIMITS: scryer_codec::json::Limits = scryer_codec::json::Limits {
     max_bytes: 64 * 1024,
     max_depth: 8,
+    ..scryer_codec::json::Limits::DEFAULT
 };
 
 fn validate_client_data_json(

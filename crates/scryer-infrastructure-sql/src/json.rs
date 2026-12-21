@@ -29,6 +29,7 @@ const COMPRESSED_JSON_LEVEL: i32 = 3;
 pub const STORED_JSON_LIMITS: scryer_codec::json::Limits = scryer_codec::json::Limits {
     max_bytes: 64 * 1024 * 1024,
     max_depth: 128,
+    ..scryer_codec::json::Limits::DEFAULT
 };
 
 pub fn canonical_json_text<T: Serialize + ?Sized>(value: &T) -> AppResult<String> {

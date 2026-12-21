@@ -258,7 +258,7 @@ pub fn write_json_caps(output: impl Write, caps: &IndexerCapsSnapshot) -> io::Re
             },
         },
     };
-    scryer_codec::json::to_writer(output, &document).map_err(io::Error::other)
+    scryer_codec::json::to_writer(output, &document).map_err(io::Error::from)
 }
 
 pub fn write_xml_error(output: impl Write, code: u16, description: &str) -> io::Result<()> {
@@ -280,7 +280,7 @@ pub fn write_json_error(output: impl Write, code: u16, description: &str) -> io:
             attributes: ErrorAttributes { code, description },
         },
     };
-    scryer_codec::json::to_writer(output, &document).map_err(io::Error::other)
+    scryer_codec::json::to_writer(output, &document).map_err(io::Error::from)
 }
 
 #[cfg(test)]

@@ -643,16 +643,13 @@ where
         return Ok(empty());
     };
     let limits = scryer_infrastructure_sql::json::STORED_JSON_LIMITS;
-    if let Ok(value) = scryer_codec::json::from_slice_bounded::<T>(raw, limits) {
-        return Ok(value);
-    }
-    // A typed decode does not say whether it failed on the shape or on the
-    // text, and a shape error can come before a syntax error later on. So
-    // the text alone decides: well-formed JSON of the wrong shape takes the
-    // type's default; anything else is malformed.
+    // The codec reports a shape error only for well-formed input, so its
+    // kind decides: well-formed JSON of the wrong shape takes the type's
+    // default; anything else is malformed.
     Ok(
-        match scryer_codec::json::from_slice_bounded::<serde::de::IgnoredAny>(raw, limits) {
-            Ok(_) => T::default(),
+        match scryer_codec::json::from_slice_bounded::<T>(raw, limits) {
+            Ok(value) => value,
+            Err(error) if error.kind() == scryer_codec::json::JsonErrorKind::Data => T::default(),
             Err(_) => empty(),
         },
     )
