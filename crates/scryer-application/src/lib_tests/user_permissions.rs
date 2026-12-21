@@ -1,4 +1,5 @@
 use super::*;
+use std::assert_matches;
 
 #[tokio::test]
 async fn update_user_library_permissions_changes_grants() {
@@ -244,10 +245,7 @@ async fn stale_self_password_change_cannot_overwrite_a_newer_change() {
         .await
         .expect("stale password change should finish")
         .expect("stale password task should not panic");
-    assert!(matches!(
-        stale_result,
-        Err(AppError::ReauthenticationRequired(_))
-    ));
+    assert_matches!(stale_result, Err(AppError::ReauthenticationRequired(_)));
 
     let stored = app
         .services
@@ -277,7 +275,7 @@ async fn concurrent_initial_password_claims_allow_exactly_one_winner() {
         .services
         .identity
         .users
-        .create(user)
+        .create(user, Default::default())
         .await
         .expect("create passwordless user");
 
@@ -302,10 +300,7 @@ async fn concurrent_initial_password_claims_allow_exactly_one_winner() {
         .await
         .expect("first claim should finish")
         .expect("first claim task should not panic");
-    assert!(matches!(
-        first_result,
-        Err(AppError::ReauthenticationRequired(_))
-    ));
+    assert_matches!(first_result, Err(AppError::ReauthenticationRequired(_)));
 
     let stored = app
         .services
@@ -332,7 +327,7 @@ async fn set_initial_own_password_rejects_password_shorter_than_minimum() {
     app.services
         .identity
         .users
-        .create(user.clone())
+        .create(user.clone(), Default::default())
         .await
         .expect("create passwordless user");
 
@@ -361,7 +356,7 @@ async fn set_initial_own_password_requires_own_account_capability() {
     app.services
         .identity
         .users
-        .create(user.clone())
+        .create(user.clone(), Default::default())
         .await
         .expect("create passwordless user");
 
@@ -369,10 +364,10 @@ async fn set_initial_own_password_requires_own_account_capability() {
         .set_initial_own_password(&user, "valid-password".to_string())
         .await;
 
-    assert!(matches!(
+    assert_matches!(
         result,
         Err(AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. })
-    ));
+    );
 }
 
 #[tokio::test]
@@ -407,11 +402,11 @@ async fn delete_user_rejects_removing_last_full_administrator() {
 
     let result = app.delete_user(&actor, &bootstrap_admin.id).await;
 
-    assert!(matches!(
+    assert_matches!(
         result,
         Err(AppError::Validation(message) | AppError::ValidationRefused { message, .. } | AppError::ValidationRefusedWithCount { message, .. })
             if message == "cannot delete the default admin; disable its login instead"
-    ));
+    );
 }
 
 #[tokio::test]
@@ -433,11 +428,11 @@ async fn delete_user_rejects_removing_bootstrap_admin_after_replacement_exists()
 
     let result = app.delete_user(&actor, &bootstrap_admin.id).await;
 
-    assert!(matches!(
+    assert_matches!(
         result,
         Err(AppError::Validation(message) | AppError::ValidationRefused { message, .. } | AppError::ValidationRefusedWithCount { message, .. })
             if message == "cannot delete the default admin; disable its login instead"
-    ));
+    );
     assert!(app.find_default_user().await.unwrap().is_some());
 }
 
@@ -518,12 +513,12 @@ async fn login_status_changes_reject_self_and_recovery_admin() {
     let self_result = app
         .set_user_login_enabled(&stored_admin, &stored_admin.id, false, false)
         .await;
-    assert!(matches!(
+    assert_matches!(
         self_result,
         Err(AppError::Validation(_)
             | AppError::ValidationRefused { .. }
             | AppError::ValidationRefusedWithCount { .. })
-    ));
+    );
 
     let recovery = app
         .recover_reserved_admin_access("recovery-password")
@@ -532,11 +527,11 @@ async fn login_status_changes_reject_self_and_recovery_admin() {
     let recovery_result = app
         .set_user_login_enabled(&actor, &recovery.id, false, false)
         .await;
-    assert!(matches!(
+    assert_matches!(
         recovery_result,
         Err(AppError::Validation(message) | AppError::ValidationRefused { message, .. } | AppError::ValidationRefusedWithCount { message, .. })
             if message == "recovery-admin login is managed by the environment"
-    ));
+    );
 }
 
 #[tokio::test]
@@ -576,11 +571,11 @@ async fn form_login_prevents_disabling_last_usable_full_admin() {
     let result = app
         .set_user_login_enabled(&actor, &full_admin.id, false, true)
         .await;
-    assert!(matches!(
+    assert_matches!(
         result,
         Err(AppError::Validation(message) | AppError::ValidationRefused { message, .. } | AppError::ValidationRefusedWithCount { message, .. })
             if message == "cannot disable the last usable full administrator"
-    ));
+    );
 }
 
 #[tokio::test]
@@ -802,11 +797,11 @@ async fn self_app_permission_edit_keeps_the_management_floor() {
     let result = app
         .set_user_app_permissions(&admin, &admin.id, without_permissions)
         .await;
-    assert!(matches!(
+    assert_matches!(
         result,
         Err(AppError::Validation(message) | AppError::ValidationRefused { message, .. } | AppError::ValidationRefusedWithCount { message, .. })
             if message == "cannot remove your own user-management or permission-management access"
-    ));
+    );
 
     let without_users = scryer_domain::AppPermissionMask::from_permissions([
         scryer_domain::AppPermission::ManagePermissions,
@@ -816,12 +811,12 @@ async fn self_app_permission_edit_keeps_the_management_floor() {
     let result = app
         .set_user_app_permissions(&admin, &admin.id, without_users)
         .await;
-    assert!(matches!(
+    assert_matches!(
         result,
         Err(AppError::Validation(_)
             | AppError::ValidationRefused { .. }
             | AppError::ValidationRefusedWithCount { .. })
-    ));
+    );
 
     let authorization = app
         .load_user_authorization(&admin)
@@ -878,11 +873,11 @@ async fn last_full_administrator_cannot_demote_self() {
     let result = app
         .set_user_app_permissions(&admin, &admin.id, management_only)
         .await;
-    assert!(matches!(
+    assert_matches!(
         result,
         Err(AppError::Validation(message) | AppError::ValidationRefused { message, .. } | AppError::ValidationRefusedWithCount { message, .. })
             if message == "cannot demote the last full administrator"
-    ));
+    );
 
     // Editing another account is unaffected by the self-lockout rules.
     let other = create_full_admin(&app, &actor, "other-admin").await;
@@ -951,4 +946,107 @@ async fn a_manage_titles_grant_read_back_shadowed_saves_the_same_mask() {
         .await
         .expect("load authorization");
     assert_eq!(authorization.libraries.get(&library_id), Some(&stored));
+}
+
+async fn enable_form_login(app: &AppUseCase, actor: &User) {
+    app.update_security_settings(
+        actor,
+        UpdateSecuritySettings {
+            session_duration_days: None,
+            form_login_enabled: true,
+            password_min_length: 8,
+            skip_login_for_local_ips: false,
+            api_keys_restrict_to_system_settings_users: Some(false),
+            mcp_enabled: None,
+            mfa_require_config_step_up: false,
+            mfa_require_password_login: false,
+            totp_require_jellyfin_login: false,
+            totp_require_emby_login: Some(false),
+            local_trust_allowed_hosts: None,
+            restrict_local_trust_to_trusted_proxies: None,
+            request_host: None,
+        },
+    )
+    .await
+    .expect("enable form login");
+}
+
+#[tokio::test]
+async fn form_login_prevents_demoting_or_deleting_the_last_usable_full_admin() {
+    let (app, actor) = bootstrap();
+    let full_admin = app
+        .create_user(
+            &actor,
+            "only-login-admin".to_string(),
+            "password123".to_string(),
+            scryer_domain::UserAuthorization::full_admin().app,
+            vec![],
+        )
+        .await
+        .expect("create full admin");
+    enable_form_login(&app, &actor).await;
+
+    let demotion = app
+        .set_user_app_permissions(&actor, &full_admin.id, AppPermissionMask::NONE)
+        .await
+        .unwrap_err();
+    assert_eq!(
+        demotion.reason(),
+        Some(crate::error_reasons::security::CANNOT_DEMOTE_LAST_FULL_ADMINISTRATOR)
+    );
+    let deletion = app.delete_user(&actor, &full_admin.id).await.unwrap_err();
+    assert_eq!(
+        deletion.reason(),
+        Some(crate::error_reasons::security::CANNOT_DELETE_LAST_FULL_ADMINISTRATOR)
+    );
+    let stored = app
+        .load_user_authorization(&full_admin)
+        .await
+        .expect("admin keeps its permissions");
+    assert_eq!(
+        stored.app,
+        scryer_domain::UserAuthorization::full_admin().app
+    );
+}
+
+#[derive(Default)]
+struct RecordingRevoker(std::sync::Mutex<Vec<String>>);
+
+impl crate::ConnectionRevoker for RecordingRevoker {
+    fn revoke_user_connections(&self, user_id: &str) {
+        self.0.lock().unwrap().push(user_id.to_string());
+    }
+}
+
+#[tokio::test]
+async fn permission_changes_close_the_users_live_connections() {
+    let (app, actor) = bootstrap();
+    let revoker = Arc::new(RecordingRevoker::default());
+    app.set_connection_revoker(revoker.clone());
+    let user = create_user_with_permissions(
+        &app,
+        &actor,
+        "reconnecting-user",
+        "password123",
+        vec![TestPermissionPreset::CatalogView],
+    )
+    .await
+    .expect("create user");
+    revoker.0.lock().unwrap().clear();
+
+    app.set_user_app_permissions(&actor, &user.id, AppPermissionMask::MANAGE_LISTS)
+        .await
+        .expect("change app permissions");
+    assert_eq!(*revoker.0.lock().unwrap(), [user.id.clone()]);
+
+    app.set_user_login_enabled(&actor, &user.id, false, false)
+        .await
+        .expect("disable login");
+    app.delete_user(&actor, &user.id)
+        .await
+        .expect("delete user");
+    assert_eq!(
+        *revoker.0.lock().unwrap(),
+        [user.id.clone(), user.id.clone(), user.id.clone()]
+    );
 }

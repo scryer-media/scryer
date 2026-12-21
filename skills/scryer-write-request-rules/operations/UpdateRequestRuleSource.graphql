@@ -1,0 +1,11 @@
+# Replace a request rule's source, appending a revision. Side effect: confirm first.
+# Variables: {"input": {"ruleSetId": "<id>", "regoSource": "..."}}
+mutation UpdateRequestRuleSource($input: UpdateRequestRuleSourceInput!) {
+  updateRequestRuleSource(input: $input) {
+    ruleSet {
+      id
+      enabled
+      currentRevisionNumber
+    }
+  }
+}

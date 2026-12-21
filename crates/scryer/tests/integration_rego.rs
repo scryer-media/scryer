@@ -206,6 +206,7 @@ fn test_input() -> scryer_rules::UserRuleInput {
         profile: scryer_rules::ProfileDoc {
             id: "test-profile".to_string(),
             name: "Test Profile".to_string(),
+            main: true,
             quality_tiers: vec!["2160P".to_string(), "1080P".to_string(), "720P".to_string()],
             archival_quality: None,
             allow_unknown_quality: false,

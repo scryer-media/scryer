@@ -1,5 +1,6 @@
 import { useFacets } from "@/lib/facets/use-facets";
 import * as React from "react";
+import { useAuthenticatedAvatarSource } from "@/components/common/authenticated-avatar";
 import {
   ChevronsUpDown,
   Eraser,
@@ -63,7 +64,10 @@ import {
   type GlobalSearchTabKey,
 } from "@/components/root/global-search-model";
 import { useTranslate } from "@/lib/context/translate-context";
-import { linkedAccountsQuery } from "@/lib/graphql/queries";
+import {
+  linkedAccountsQuery,
+  singleSignOnSignOutUrlQuery,
+} from "@/lib/graphql/queries";
 import type { MetadataTvdbSearchItem } from "@/lib/graphql/smg-queries";
 import type { Facet } from "@/lib/types";
 import type { LinkedAccount } from "@/lib/types/settings";
@@ -77,6 +81,7 @@ import {
   useIsMobile,
 } from "@/lib/hooks/use-mobile";
 import { MobileSearchOverlay } from "@/components/root/mobile-search-overlay";
+import { NotificationCenterButton } from "@/components/root/notification-center-button";
 import { sectionLabelForFacet, viewFromFacet } from "@/lib/facets/helpers";
 import { selectPosterVariantUrl } from "@/lib/utils/poster-images";
 import { useSearchContext } from "@/lib/context/search-context";
@@ -84,6 +89,7 @@ import { cn } from "@/lib/utils";
 import {
   ENABLE_FORM_LOGIN_LOCATION_STATE,
   buildViewPath,
+  overviewTitlePath,
 } from "@/lib/utils/routing";
 import {
   APP_PERMISSIONS,
@@ -91,6 +97,7 @@ import {
   hasAnyAppPermission,
   hasAnyLibraryPermission,
 } from "@/lib/utils/permissions";
+import { TourSearchInvitation } from "@/components/tours/tour-search-invitation";
 import { globalSearchMetadataResultId, selectorId } from "@/lib/utils/dom-ids";
 import {
   AddToCatalogDialog,
@@ -166,7 +173,7 @@ export const RootHeader = React.memo(function RootHeader({
     isCatalogConfigReady,
     librariesByFacet,
     rootFoldersByFacet,
-    animeCatalogDefaults,
+    catalogAddDefaults,
     requestableLibrariesByFacet,
     catalogSearchResults,
     catalogSearchLoading,
@@ -529,11 +536,11 @@ export const RootHeader = React.memo(function RootHeader({
     ) => {
       // The panel stays open so a second title can go straight in; the success
       // toast owns the jump to the one that was just added.
+      const selectedLibrary = librariesByFacet[facet].find(
+        (library) => library.id === options.libraryId,
+      );
       return addMetadataSearchResultToCatalog(result, facet, options, {
         onViewInCatalog: (titleId) => {
-          const selectedLibrary = librariesByFacet[facet].find(
-            (library) => library.id === options.libraryId,
-          );
           resetGlobalSearch();
           globalSearchInputRef.current?.blur();
           onOpenOverview?.(viewFromFacet(facet), {
@@ -543,6 +550,12 @@ export const RootHeader = React.memo(function RootHeader({
             librarySlug: selectedLibrary?.slug ?? null,
           });
         },
+        titlePath: (titleId) =>
+          overviewTitlePath(viewFromFacet(facet), {
+            id: titleId,
+            slug: result.slug ?? null,
+            librarySlug: selectedLibrary?.slug ?? null,
+          }),
       });
     },
     [
@@ -596,11 +609,26 @@ export const RootHeader = React.memo(function RootHeader({
     });
   }, [navigate]);
 
-  const handleLogout = React.useCallback(() => {
+  const handleLogout = React.useCallback(async () => {
     setAccountMenuOpen(false);
+    // A single sign-on session also ends at the provider. Ask for its
+    // sign-out address while this session can still read it.
+    const providerSignOut = await client
+      .query<{ singleSignOnSignOutUrl?: string | null }>(
+        singleSignOnSignOutUrlQuery,
+        {},
+        { requestPolicy: "network-only" },
+      )
+      .toPromise()
+      .then(({ data }) => data?.singleSignOnSignOutUrl ?? null)
+      .catch(() => null);
     logout();
+    if (providerSignOut) {
+      window.location.assign(providerSignOut);
+      return;
+    }
     navigate("/login", { replace: true });
-  }, [logout, navigate]);
+  }, [client, logout, navigate]);
 
   const handleSearchChange = React.useCallback(
     (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -1359,6 +1387,11 @@ export const RootHeader = React.memo(function RootHeader({
     () => selectAccountAvatar(accountLinkedAccounts),
     [accountLinkedAccounts],
   );
+  const accountAvatarSource = useAuthenticatedAvatarSource(
+    accountAvatar?.avatarUrl?.trim() || null,
+  );
+  const [failedAccountAvatarSource, setFailedAccountAvatarSource] =
+    React.useState<string | null>(null);
 
   return (
     <>
@@ -1376,13 +1409,13 @@ export const RootHeader = React.memo(function RootHeader({
             : null,
         )}
       >
-        <div className="flex w-full items-center gap-3 px-[15px] py-[11px] sm:gap-[18px] sm:px-[26px] sm:py-3.5 min-[1024px]:grid min-[1024px]:grid-cols-[minmax(0,1fr)_minmax(0,660px)_minmax(0,1fr)]">
+        <div className="flex w-full items-center gap-3 px-[15px] py-[11px] sm:gap-[18px] sm:px-[26px] sm:py-3.5 min-[1024px]:grid min-[1024px]:grid-cols-[minmax(0,1fr)_minmax(0,660px)_minmax(0,1fr)_max(0px,calc(var(--sidebar-width,0px)_-_18px))]">
           {mobileNavigation ? (
             <div className="shrink-0 min-[1024px]:hidden">
               {mobileNavigation}
             </div>
           ) : null}
-          <div className="relative flex min-w-0 flex-1 items-center gap-3 min-[1024px]:col-start-2 min-[1024px]:w-full min-[1024px]:-translate-x-[calc(var(--sidebar-width,0px)/2)]">
+          <div className="relative flex min-w-0 flex-1 items-center gap-3 min-[1024px]:col-start-2 min-[1024px]:w-full">
             <div ref={searchShellRef} className="relative w-full max-w-[660px]">
               {isMobile ? (
                 <button
@@ -1451,8 +1484,9 @@ export const RootHeader = React.memo(function RootHeader({
                         onMouseDown={(event) => event.stopPropagation()}
                         onKeyDown={handleSearchPanelKeyDown}
                       >
+                        <TourSearchInvitation />
                         <div className="flex items-center gap-[13px] border-b border-[var(--scry-border)] px-[18px] py-4">
-                          <div className="relative flex h-12 min-w-0 flex-1 items-center gap-3 rounded-[14px] border-2 border-primary/70 bg-[var(--scry-bg)] px-4 shadow-none dark:shadow-[0_0_0_1px_rgba(var(--scry-accent-rgb),0.10)]">
+                          <div className="relative flex h-12 min-w-0 flex-1 items-center gap-3 rounded-[14px] border-2 border-primary/70 bg-well px-4 shadow-none dark:shadow-[0_0_0_1px_rgba(var(--scry-accent-rgb),0.10)]">
                             <Search className="h-[22px] w-[22px] shrink-0 text-primary" />
                             <input
                               type="text"
@@ -1527,7 +1561,7 @@ export const RootHeader = React.memo(function RootHeader({
                           </IconButton>
                         </div>
                         <div
-                          className="flex gap-x-5 gap-y-1 overflow-x-auto border-b border-[var(--scry-border)] px-[18px] py-2 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+                          className="flex flex-wrap gap-x-1 gap-y-1 border-b border-[var(--scry-border)] px-[18px] py-2"
                           role="group"
                           aria-label={t("search.title")}
                         >
@@ -1803,7 +1837,8 @@ export const RootHeader = React.memo(function RootHeader({
             </div>
           </div>
           {user ? (
-            <div className="shrink-0 min-[1024px]:col-start-3 min-[1024px]:justify-self-end">
+            <div className="flex shrink-0 items-center gap-2 min-[1024px]:col-span-2 min-[1024px]:col-start-3 min-[1024px]:justify-self-end">
+              <NotificationCenterButton />
               <Popover open={accountMenuOpen} onOpenChange={setAccountMenuOpen}>
                 <PopoverTrigger asChild>
                   <Button
@@ -1821,12 +1856,16 @@ export const RootHeader = React.memo(function RootHeader({
                     aria-controls="account-menu-content"
                     aria-expanded={accountMenuOpen}
                   >
-                    {accountAvatar?.avatarUrl?.trim() ? (
+                    {accountAvatarSource &&
+                    accountAvatarSource !== failedAccountAvatarSource ? (
                       <img
-                        src={accountAvatar.avatarUrl}
+                        src={accountAvatarSource}
                         alt=""
                         className="h-[30px] w-[30px] shrink-0 rounded-lg border border-white/20 object-cover shadow-[0_8px_18px_rgba(0,0,0,0.24)]"
                         loading="lazy"
+                        onError={() =>
+                          setFailedAccountAvatarSource(accountAvatarSource)
+                        }
                       />
                     ) : (
                       <span
@@ -1884,7 +1923,7 @@ export const RootHeader = React.memo(function RootHeader({
                         type="button"
                         variant="ghost"
                         className="h-11 w-full justify-start rounded-[9px] px-3 text-sm font-medium text-destructive transition hover:bg-destructive/10 hover:text-destructive focus-visible:ring-destructive/25"
-                        onClick={handleLogout}
+                        onClick={() => void handleLogout()}
                       >
                         <LogOut className="mr-2 h-4 w-4" />
                         {t("auth.logoutButton")}
@@ -1935,7 +1974,7 @@ export const RootHeader = React.memo(function RootHeader({
           rootFoldersByFacet[addDialogTarget?.facet ?? "SERIES"]
         }
         onAdd={handleAddDialogSubmit}
-        animeMonitorSpecials={animeCatalogDefaults.monitorSpecials}
+        monitorSpecialsByFacet={catalogAddDefaults.monitorSpecials}
       />
       <RequestMediaDialog
         open={requestDialogTarget !== null}

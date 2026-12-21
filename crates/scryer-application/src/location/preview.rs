@@ -471,8 +471,7 @@ impl LocationPlan {
             let phrase = request
                 .typed_confirmation
                 .as_deref()
-                .map(str::trim)
-                .unwrap_or_default();
+                .map_or_default(str::trim);
             if phrase.is_empty() {
                 return Err(PlanConfirmationError::TypedConfirmationRequired);
             }
@@ -1203,16 +1202,14 @@ mod tests {
 
     #[test]
     fn sampling_never_changes_the_fingerprint_or_the_counts() {
-        let items: Vec<PlanItem> = (0..80)
-            .map(|index| {
-                move_item(
-                    &format!("title-{index}"),
-                    &format!("/src/{index}.mkv"),
-                    &format!("/dst/{index}.mkv"),
-                    100,
-                )
-            })
-            .collect();
+        let items: Vec<PlanItem> = Vec::from_fn(80, |index| {
+            move_item(
+                &format!("title-{index}"),
+                &format!("/src/{index}.mkv"),
+                &format!("/dst/{index}.mkv"),
+                100,
+            )
+        });
 
         let mut full = LocationPlanBuilder::new(header());
         full.extend(items.clone());

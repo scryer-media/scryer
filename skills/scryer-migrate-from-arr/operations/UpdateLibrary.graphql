@@ -6,7 +6,9 @@
 #   "isDefault": true}, {"path": "/new/root", "isDefault": false}],
 #   "settings": {...LibrarySettingsInput}}}
 # settings replaces every saved library override: a field left out (for example
-# defaultMonitorType) resets to inherit. Omit settings to keep them all.
+# defaultMonitorType) resets to inherit. searchLanguages, indexerRouting and
+# downloadClientRouting are the exceptions: left out, they keep their saved
+# value; null clears a routing override. Omit settings to keep them all.
 mutation UpdateLibrary($input: UpdateLibraryInput!) {
   updateLibrary(input: $input) {
     id

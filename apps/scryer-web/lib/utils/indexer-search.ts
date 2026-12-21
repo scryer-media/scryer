@@ -8,6 +8,7 @@ import {
   canonicalAudioLanguageCode,
   formatSearchLanguageLabels,
 } from "../constants/audio-languages.ts";
+import { formatByteCount } from "./byte-size.ts";
 import { indexerSearchResultRowId } from "./dom-ids.ts";
 
 /** An indexer that answered slower than this reads as "slow" (D15). */
@@ -408,13 +409,11 @@ export function formatReleaseSize(bytes: number | null | undefined): string {
   if (bytes == null || bytes <= 0) {
     return "—";
   }
-  if (bytes >= GIB) {
-    return `${(bytes / GIB).toFixed(1)} GiB`;
-  }
-  if (bytes >= 1024 * 1024) {
-    return `${Math.round(bytes / (1024 * 1024))} MiB`;
-  }
-  return `${Math.max(1, Math.round(bytes / 1024))} KiB`;
+  return formatByteCount(Math.max(bytes, 1024), {
+    fractionDigits: (_, unit) => (unit === "KiB" || unit === "MiB" ? 0 : 1),
+    minUnit: "KiB",
+    maxUnit: "GiB",
+  });
 }
 
 export function totalReleaseBytes(releases: Release[]): number {

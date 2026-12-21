@@ -101,7 +101,7 @@ export function ImportRemapDialog({
               fontFamily: "var(--font-space-grotesk)",
               fontSize: 17,
               fontWeight: 700,
-              color: "#fff",
+              color: "var(--scry-ink2)",
             }}
           >
             {t("setup.remapTitle")}
@@ -188,7 +188,7 @@ export function ImportRemapDialog({
             borderRadius: 10,
             border: "1px solid var(--scry-baccent)",
             background: "var(--scry-bg)",
-            color: value ? "#fff" : "var(--scry-faint)",
+            color: value ? "var(--scry-ink2)" : "var(--scry-faint)",
             fontSize: 14,
             cursor: "pointer",
             textAlign: "left",

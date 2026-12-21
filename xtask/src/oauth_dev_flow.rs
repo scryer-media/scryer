@@ -427,7 +427,10 @@ fn read_callback_request(stream: &mut TcpStream) -> Result<String> {
             break;
         }
         request.extend_from_slice(&buffer[..read]);
-        if request.windows(4).any(|window| window == b"\r\n\r\n") {
+        if request
+            .array_windows::<4>()
+            .any(|window| window == b"\r\n\r\n")
+        {
             break;
         }
         if request.len() > 16 * 1024 {

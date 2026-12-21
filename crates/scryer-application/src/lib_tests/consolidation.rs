@@ -20,6 +20,7 @@
 //! that is staged directly (see the merge test below).
 
 use super::*;
+use std::assert_matches;
 
 use crate::location::model::{
     LocationExecutionMode, LocationOperation, LocationOperationState, LocationOperationType,
@@ -454,8 +455,7 @@ fn plan_items(
     preview
         .plan
         .section(kind)
-        .map(|section| section.items.items.iter().collect())
-        .unwrap_or_default()
+        .map_or_default(|section| section.items.items.iter().collect())
 }
 
 // ── US5.1 ────────────────────────────────────────────────────────────────────
@@ -1377,9 +1377,9 @@ async fn a_destination_root_that_is_not_configured_here_is_not_found() {
         )
         .await
         .expect_err("a destination that is not a root of this library does not exist");
-    assert!(
-        matches!(&error, AppError::NotFound(message) | AppError::NotFoundReason { message, .. }
-            if message.contains("not-a-root-of-this-library")),
+    assert_matches!(
+        &error, AppError::NotFound(message) | AppError::NotFoundReason { message, .. }
+            if message.contains("not-a-root-of-this-library"),
         "got {error:?}"
     );
 }
@@ -1448,14 +1448,12 @@ async fn a_blocked_title_is_named_and_stops_the_consolidation_until_it_is_repair
         )
         .await
         .expect_err("a consolidation holding a blocked title cannot start");
-    assert!(
-        matches!(
-            error,
-            AppError::LocationPlanRefused {
-                code: crate::location::preview::PlanConfirmationError::Blocked,
-                ..
-            }
-        ),
+    assert_matches!(
+        error,
+        AppError::LocationPlanRefused {
+            code: crate::location::preview::PlanConfirmationError::Blocked,
+            ..
+        },
         "got {error:?}"
     );
     assert!(

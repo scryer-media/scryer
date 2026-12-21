@@ -32,11 +32,12 @@ gql() { "$C/scripts/gql.sh" "$@"; }
 ## Prerequisites
 
 - `scryer-connect` done: a working API key.
-- The key's account has `MANAGE_SYSTEM_SETTINGS` to start and read the run,
-  and to read or change the lifecycle rules it creates.
+- The key and its account have `MANAGE_SYSTEM_SETTINGS` to start and read
+  the run, and to read or change the lifecycle rules it creates.
 - A rule group that reads facts about specific people (who watched, who
   favourited, who requested, a user's plays) saves only for an account that
-  also has `MANAGE_PERMISSIONS`. Without it that group is `FAILED` with
+  also has `MANAGE_PERMISSIONS`, through a **Full access** key; a key with
+  chosen permissions never holds it. Without it that group is `FAILED` with
   `LIFECYCLE_PERSON_TARGETING_PERMISSION_REQUIRED`; the others still save.
 - Maintainerr's URL **as Scryer reaches it** (in a container, `localhost` is
   the container), with any base path, no trailing slash. Maintainerr has no
@@ -99,7 +100,7 @@ By `state`:
   Facts with `details.severity` `ERROR` say why, `details.ruleIndex` (from 0)
   which Maintainerr rule. A comparison that Scryer's facts could make match
   more titles than Maintainerr's fails the group this way too (the
-  `*_widens` codes). Rewrite it with `scryer-write-rules`, or delete it in the
+  `*_widens` codes). Rewrite it with `scryer-write-lifecycle-rules`, or delete it in the
   web UI, as the operator chooses.
 - `SKIPPED_EXISTS`, reason `RULE_IMPORT_ALREADY_EXISTS`: a rule named
   `(Maintainerr) <group name>` or `(Maintainerr) FAILED - <group name>` already

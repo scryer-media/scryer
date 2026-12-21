@@ -111,31 +111,46 @@ fn platform_keystore_disabled_by_env() -> bool {
 }
 
 fn running_under_rust_test_harness() -> bool {
-    // Cargo exposes this to integration tests and benches, and child processes
-    // inherit it. Treat that process tree as non-interactive for keystore use.
-    if std::env::var_os("CARGO_TARGET_TMPDIR").is_some() {
+    // nextest sets `NEXTEST=1` for every test process, and Cargo exposes
+    // `CARGO_TARGET_TMPDIR` to integration tests and benches; child processes
+    // inherit both. Treat that process tree as non-interactive for keystore use.
+    if std::env::var("NEXTEST").as_deref() == Ok("1")
+        || std::env::var_os("CARGO_TARGET_TMPDIR").is_some()
+    {
         return true;
     }
 
-    let Ok(exe) = std::env::current_exe() else {
-        return false;
-    };
-    let Some(parent) = exe.parent() else {
-        return false;
-    };
-    if parent.file_name().and_then(|name| name.to_str()) != Some("deps") {
-        return false;
-    }
-
-    exe.file_stem()
-        .and_then(|stem| stem.to_str())
-        .is_some_and(has_rust_test_binary_hash_suffix)
+    std::env::current_exe()
+        .as_deref()
+        .is_ok_and(is_cargo_test_binary_path)
 }
 
-fn has_rust_test_binary_hash_suffix(stem: &str) -> bool {
-    stem.rsplit_once('-').is_some_and(|(_, suffix)| {
-        suffix.len() >= 8 && suffix.chars().all(|ch| ch.is_ascii_hexdigit())
-    })
+/// Whether `exe` is where Cargo puts a test binary: `<name>-<hash>` in
+/// `deps/`, or, from Cargo 1.100, in `build/<package>/<hash>/out/`.
+fn is_cargo_test_binary_path(exe: &std::path::Path) -> bool {
+    let Some((_, hash)) = exe
+        .file_stem()
+        .and_then(|stem| stem.to_str())
+        .and_then(|stem| stem.rsplit_once('-'))
+    else {
+        return false;
+    };
+    if hash.len() < 8 || !hash.bytes().all(|byte| byte.is_ascii_hexdigit()) {
+        return false;
+    }
+    let Some(dir) = exe.parent() else {
+        return false;
+    };
+    if dir.ends_with("deps") {
+        return true;
+    }
+
+    dir.ends_with("out")
+        && dir.parent().is_some_and(|parent| parent.ends_with(hash))
+        && dir
+            .ancestors()
+            .nth(3)
+            .is_some_and(|build| build.ends_with("build"))
 }
 
 #[cfg(test)]
@@ -203,11 +218,49 @@ mod tests {
     }
 
     #[test]
-    fn detects_rust_test_binary_hash_suffix() {
-        assert!(has_rust_test_binary_hash_suffix(
-            "integration_graphql-a1b2c3d4e5f6"
-        ));
-        assert!(!has_rust_test_binary_hash_suffix("scryer"));
-        assert!(!has_rust_test_binary_hash_suffix("not-a-test"));
+    fn detects_test_binaries_in_the_deps_layout() {
+        use std::path::Path;
+
+        assert!(is_cargo_test_binary_path(Path::new(
+            "target/debug/deps/integration_graphql-a1b2c3d4e5f6"
+        )));
+        assert!(is_cargo_test_binary_path(Path::new(
+            "target/debug/deps/integration_graphql-a1b2c3d4e5f6.exe"
+        )));
+        assert!(!is_cargo_test_binary_path(Path::new(
+            "target/debug/deps/not-a-test"
+        )));
+    }
+
+    #[test]
+    fn detects_test_binaries_in_the_build_dir_layout() {
+        use std::path::Path;
+
+        assert!(is_cargo_test_binary_path(Path::new(
+            "target/debug/build/scryer-infrastructure-datastore/a1b2c3d4e5f6/out/scryer_infrastructure_datastore-a1b2c3d4e5f6"
+        )));
+        assert!(!is_cargo_test_binary_path(Path::new(
+            "target/debug/build/scryer-infrastructure-datastore/abcdef012345/out/scryer_infrastructure_datastore-a1b2c3d4e5f6"
+        )));
+        assert!(!is_cargo_test_binary_path(Path::new(
+            "target/debug/build/scryer-infrastructure-datastore/a1b2c3d4e5f6/out/scryer"
+        )));
+    }
+
+    #[test]
+    fn production_binaries_are_not_test_binaries() {
+        use std::path::Path;
+
+        for exe in [
+            "target/release/scryer",
+            "target/debug/scryer",
+            "target/x86_64-pc-windows-msvc/release/scryer.exe",
+            "/usr/local/bin/scryer",
+            "/opt/scryer/scryer-launcher",
+            "C:/Program Files/Scryer/scryer-tray.exe",
+            "/Applications/Scryer.app/Contents/MacOS/scryer",
+        ] {
+            assert!(!is_cargo_test_binary_path(Path::new(exe)), "{exe}");
+        }
     }
 }

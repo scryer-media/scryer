@@ -729,11 +729,12 @@ pub(crate) fn last_bytes_utf8(buf: &[u8], max_bytes: usize) -> String {
 #[cfg(all(test, unix))]
 mod tests {
     use super::*;
+    use std::assert_matches;
     use std::os::unix::fs::PermissionsExt;
 
     /// Generous upper bound on any single run; a correct run finishes far
     /// sooner, so reaching it means the runner hung.
-    const RUN_BOUND: Duration = Duration::from_secs(60);
+    const RUN_BOUND: Duration = Duration::from_mins(1);
 
     /// Fake interpreter that reports how it was invoked, one line per fact.
     const FAKE_INTERPRETER: &str = "#!/bin/sh\n\
@@ -808,7 +809,7 @@ mod tests {
     async fn a_cancelled_run_kills_the_script_and_reports_cancelled() {
         let fixture = Fixture::new();
         let mut invocation = fixture.invocation(inline("sleep 300", ScriptLanguage::Shell));
-        invocation.timeout = Duration::from_secs(600);
+        invocation.timeout = Duration::from_mins(10);
         let cancel = CancellationToken::new();
         cancel.cancel();
 
@@ -834,8 +835,8 @@ mod tests {
             ),
             ScriptLanguage::Shell,
         ));
-        invocation.timeout = Duration::from_secs(600);
-        invocation.terminate_grace = Duration::from_secs(600);
+        invocation.timeout = Duration::from_mins(10);
+        invocation.terminate_grace = Duration::from_mins(10);
         let cancel = CancellationToken::new();
         let run = tokio::spawn({
             let cancel = cancel.clone();
@@ -870,7 +871,7 @@ mod tests {
             ),
             ScriptLanguage::Shell,
         ));
-        invocation.timeout = Duration::from_secs(600);
+        invocation.timeout = Duration::from_mins(10);
         invocation.terminate_grace = Duration::ZERO;
         let cancel = CancellationToken::new();
         let run = tokio::spawn({
@@ -920,7 +921,7 @@ mod tests {
         wait_until_armed(&ready).await;
         tokio::time::timeout(
             RUN_BOUND,
-            terminate_process_group(&mut child, Duration::from_secs(600)),
+            terminate_process_group(&mut child, Duration::from_mins(10)),
         )
         .await
         .expect("leader exits through its TERM trap");
@@ -1457,12 +1458,10 @@ mod tests {
             invocation.script_id = script_id.to_string();
 
             let execution = run(invocation).await;
-            assert!(
-                matches!(
-                    execution.outcome,
-                    ScriptOutcome::SpawnFailed { ref reason }
-                        if reason.starts_with("failed to materialize inline script")
-                ),
+            assert_matches!(
+                execution.outcome,
+                ScriptOutcome::SpawnFailed { ref reason }
+                    if reason.starts_with("failed to materialize inline script"),
                 "{script_id:?} must be rejected"
             );
         }

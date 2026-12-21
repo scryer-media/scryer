@@ -368,7 +368,7 @@ fn launch_mode() -> Result<LaunchMode, String> {
         }
         Some(value) => Err(format!(
             "unrecognized scryer-tray argument: {}",
-            value.to_string_lossy()
+            value.display()
         )),
     }
 }

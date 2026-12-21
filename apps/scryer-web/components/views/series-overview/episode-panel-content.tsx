@@ -37,7 +37,10 @@ export type EpisodePanelContentProps = {
   facet: string;
   onClearReleaseBlocklistEntry?: (entryId: string) => Promise<void> | void;
   onDeleteFile?: (fileId: string) => void;
-  onMakePrimaryFile?: (fileId: string) => Promise<void> | void;
+  onMakePrimaryFile?: (
+    fileId: string,
+    episodeId?: string,
+  ) => Promise<void> | void;
   onAssignFileToEpisode?: (fileId: string) => void;
   onRefreshSubtitles?: () => Promise<void> | void;
   onTabChange: (tab: EpisodePanelTab | "history") => void;

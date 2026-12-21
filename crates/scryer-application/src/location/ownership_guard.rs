@@ -297,8 +297,7 @@ impl LocationRunnerRegistry {
     pub fn take_stranded(&self) -> Vec<StrandedOperation> {
         self.stranded
             .lock()
-            .map(|mut stranded| std::mem::take(&mut *stranded))
-            .unwrap_or_default()
+            .map_or_default(|mut stranded| std::mem::take(&mut *stranded))
     }
 
     /// Fail a Queued row at the head of the FIFO whose runner is gone.
@@ -438,8 +437,7 @@ impl LocationRunnerRegistry {
     pub fn is_live(&self, operation_id: &str) -> bool {
         self.live
             .lock()
-            .map(|live| live.contains(operation_id))
-            .unwrap_or(false)
+            .map_or_default(|live| live.contains(operation_id))
     }
 
     fn finish(&self, operation_id: &str) {
@@ -454,10 +452,7 @@ impl std::fmt::Debug for LocationRunnerRegistry {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         formatter
             .debug_struct("LocationRunnerRegistry")
-            .field(
-                "live",
-                &self.live.lock().map(|live| live.len()).unwrap_or(0),
-            )
+            .field("live", &self.live.lock().map_or_default(|live| live.len()))
             .finish()
     }
 }
@@ -480,7 +475,7 @@ impl std::fmt::Debug for LocationOwnershipRegistry {
             .debug_struct("LocationOwnershipRegistry")
             .field(
                 "claims",
-                &self.claims.read().map(|claims| claims.len()).unwrap_or(0),
+                &self.claims.read().map_or_default(|claims| claims.len()),
             )
             .finish()
     }
@@ -640,6 +635,15 @@ pub const EPISODE_FILE_REASSIGN_ENTRY: GuardedEntry = GuardedEntry {
     constant: "EPISODE_FILE_REASSIGN_ENTRY",
 };
 
+/// An operator moving one media file to another quality profile of its
+/// title, which rewrites its profile and roles and renames it on disk.
+pub const MEDIA_FILE_PROFILE_MOVE_ENTRY: GuardedEntry = GuardedEntry {
+    action: GuardedAction::MediaFileMutation,
+    module: "catalog/workflow/media_file_profile_move.rs",
+    function: "move_media_file_to_quality_profile",
+    constant: "MEDIA_FILE_PROFILE_MOVE_ENTRY",
+};
+
 /// Primary media-file changes, which rewrite which file a title serves.
 pub const MEDIA_FILE_PRIMARY_ENTRY: GuardedEntry = GuardedEntry {
     action: GuardedAction::MediaFileMutation,
@@ -773,6 +777,13 @@ pub const TITLE_MONITOR_SELECTION_ENTRY: GuardedEntry = GuardedEntry {
     constant: "TITLE_MONITOR_SELECTION_ENTRY",
 };
 
+pub const TITLE_MONITOR_TYPE_APPLY_ENTRY: GuardedEntry = GuardedEntry {
+    action: GuardedAction::TitleEdit,
+    module: "catalog/workflow/monitoring.rs",
+    function: "apply_title_monitor_type_change",
+    constant: "TITLE_MONITOR_TYPE_APPLY_ENTRY",
+};
+
 pub const TITLE_TAG_EDIT_ENTRY: GuardedEntry = GuardedEntry {
     action: GuardedAction::TitleEdit,
     module: "catalog/workflow/title_tags.rs",
@@ -830,6 +841,7 @@ pub const GUARDED_ENTRIES: &[&GuardedEntry] = &[
     &EPISODE_EDIT_ENTRY,
     &SERIES_MOVIE_MONITOR_EDIT_ENTRY,
     &TITLE_MONITOR_SELECTION_ENTRY,
+    &TITLE_MONITOR_TYPE_APPLY_ENTRY,
     &TITLE_TAG_EDIT_ENTRY,
     &SERIES_MOVIE_TAG_EDIT_ENTRY,
     &TITLE_HYDRATION_ENTRY,
@@ -843,6 +855,7 @@ pub const GUARDED_ENTRIES: &[&GuardedEntry] = &[
     &MEDIA_FILE_DELETE_ENTRY,
     &MEDIA_FILE_PRIMARY_ENTRY,
     &EPISODE_FILE_REASSIGN_ENTRY,
+    &MEDIA_FILE_PROFILE_MOVE_ENTRY,
     &LIBRARY_ROOTS_UPDATE_ENTRY,
     &LIBRARY_DELETE_ENTRY,
     &RECYCLE_RESTORE_ENTRY,
@@ -1231,6 +1244,7 @@ impl crate::AppUseCase {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::assert_matches;
     // Paused clock: the 150 ms bound fires only once the waiter has parked on
     // its 2 s backoff, and the completion must land before any virtual time
     // passes, so a notify can never be confused with the backoff.
@@ -1553,6 +1567,10 @@ mod tests {
             include_str!("../catalog/workflow/episode_file_reassign.rs"),
         ),
         (
+            "catalog/workflow/media_file_profile_move.rs",
+            include_str!("../catalog/workflow/media_file_profile_move.rs"),
+        ),
+        (
             "lifecycle_rules/action_execution.rs",
             include_str!("../lifecycle_rules/action_execution.rs"),
         ),
@@ -1792,7 +1810,7 @@ mod tests {
                 .acquire_location_title_mutation(entry, "moving")
                 .await
                 .unwrap_err();
-            assert!(matches!(error, AppError::LocationOperationBusy(_)));
+            assert_matches!(error, AppError::LocationOperationBusy(_));
             assert!(error.to_string().contains("move"));
         }
         assert!(

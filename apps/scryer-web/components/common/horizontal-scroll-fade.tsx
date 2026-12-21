@@ -132,7 +132,10 @@ export function HorizontalRail({
   }, [children, measureOverflow]);
 
   return (
-    <div className={cn("relative min-w-0", containerClassName)}>
+    <div
+      data-slot="horizontal-rail"
+      className={cn("relative min-w-0", containerClassName)}
+    >
       <div ref={scrollRef} className={className} onScroll={handleScroll}>
         {children}
       </div>
@@ -163,6 +166,7 @@ export function HorizontalRail({
         <>
           <div
             aria-hidden="true"
+            data-slot="horizontal-rail-end-fade"
             className={cn(
               "pointer-events-none absolute inset-y-0 right-0 z-10 w-14 bg-gradient-to-r from-transparent to-[var(--scry-surf)]",
               fadeClassName,
@@ -171,6 +175,7 @@ export function HorizontalRail({
           <button
             type="button"
             aria-label={scrollControlLabel}
+            data-slot="horizontal-rail-next"
             onClick={() => scrollByPage(1)}
             style={{ borderColor: "var(--scry-ink2)" }}
             className={cn(

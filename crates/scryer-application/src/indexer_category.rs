@@ -1,4 +1,4 @@
-//! Indexer-asserted category as an identity veto (plan 136 §6, Pillar D).
+//! Indexer-asserted category as an identity veto.
 //!
 //! An indexer that files a release under `TV > Anime` has made an explicit,
 //! machine-readable identity assertion. Category is only *indexer* evidence
@@ -7,8 +7,8 @@
 //! specific than the subject, never the other way around.
 //!
 //! This module owns the coarse mapping and the contradiction rule for both
-//! insertion points: the pre-submission NZB metadata gate (D1, live) and the
-//! newznab/torznab response-attribute lane (D2, later).
+//! insertion points: the pre-submission NZB metadata gate (live) and the
+//! newznab/torznab response-attribute lane (later).
 
 use quick_xml::Reader;
 use quick_xml::events::{BytesStart, Event};
@@ -82,7 +82,7 @@ pub fn indexer_category_label_families(raw: &str) -> Vec<IndexerCategoryFamily> 
         .collect()
 }
 
-/// The asymmetric contradiction rule from plan 136 §6.
+/// The asymmetric contradiction rule.
 ///
 /// * anime category + series subject → veto (anime is strictly more specific
 ///   than a plain series subject)
@@ -108,7 +108,7 @@ pub fn indexer_category_contradicts_facet(
     }
 }
 
-/// Set form of the contradiction rule for the response-attribute lane (D2).
+/// Set form of the contradiction rule for the response-attribute lane.
 ///
 /// A newznab/torznab item routinely carries several categories, and each one is
 /// an independent assertion. The veto therefore fires only when the indexer said
@@ -205,7 +205,7 @@ pub fn nzb_head_category(nzb_head_bytes: &[u8]) -> Option<String> {
     category
 }
 
-/// Pre-submission gate (D1): reject an NZB whose indexer-asserted category
+/// Pre-submission gate: reject an NZB whose indexer-asserted category
 /// contradicts the subject facet, before the payload reaches a download client.
 ///
 /// Permissive by construction — an absent, unmappable, or unparseable category

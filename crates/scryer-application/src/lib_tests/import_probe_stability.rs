@@ -2,7 +2,7 @@ use super::*;
 
 #[tokio::test]
 async fn probe_stability_metadata_matrix() {
-    tokio::time::timeout(std::time::Duration::from_secs(120), async {
+    tokio::time::timeout(std::time::Duration::from_mins(2), async {
         let fixture = fail_closed_pack_fixture().await;
         let profile = fixture
             .app
@@ -24,7 +24,8 @@ async fn probe_stability_metadata_matrix() {
             "append",
             "sample",
         ] {
-            // The application's native version key includes inode identity on Unix.
+            // A file put in place under a new number, with the same length,
+            // time and content, is the same version: numbers decide nothing.
             if case == "inode" && !cfg!(unix) {
                 continue;
             }
@@ -36,6 +37,7 @@ async fn probe_stability_metadata_matrix() {
             let (release, references) =
                 crate::media::analyzer::hold_native_probe_for_test(path.clone()).await;
             let bad_files = crate::post_download_gate::TitleBadFiles::for_title(&fixture.title.id);
+            let main_profile = scryer_domain::ProfileSlot::main();
             let (decision, ()) = tokio::join!(
                 crate::post_download_gate::prepare_import_candidate_with_disc_selection(
                     &fixture.app,
@@ -51,12 +53,13 @@ async fn probe_stability_metadata_matrix() {
                     None,
                     None,
                     &bad_files,
+                    &main_profile,
                 ),
                 async {
                     while references() < 3 {
                         tokio::task::yield_now().await;
                     }
-                    let later = before.modified().unwrap() + std::time::Duration::from_secs(60);
+                    let later = before.modified().unwrap() + std::time::Duration::from_mins(1);
                     match case {
                         "unchanged" => {}
                         "read" => {
@@ -114,7 +117,7 @@ async fn probe_stability_metadata_matrix() {
                     release.send(()).unwrap();
                 }
             );
-            let should_reject = matches!(case, "inode" | "append" | "sample");
+            let should_reject = matches!(case, "append" | "sample");
             match decision {
                 Ok(_) => assert!(!should_reject, "{case}"),
                 Err(rejection) => {
@@ -141,6 +144,7 @@ async fn probe_stability_metadata_matrix() {
                 None,
                 None,
                 &crate::post_download_gate::TitleBadFiles::for_title(&fixture.title.id),
+                &scryer_domain::ProfileSlot::main(),
             )
             .await;
             assert!(retried.is_ok(), "{case}: stable retry should pass");
@@ -176,6 +180,7 @@ async fn probe_stability_missing_source_has_distinct_retryable_reason() {
         None,
         None,
         &crate::post_download_gate::TitleBadFiles::for_title(&fixture.title.id),
+        &scryer_domain::ProfileSlot::main(),
     )
     .await;
     let Err(rejection) = result else {
@@ -219,7 +224,7 @@ impl FileImporter for MutatingSnapshotImporter {
                 .open(source)
                 .unwrap()
                 .set_modified(
-                    snapshot.identity.file.modified.unwrap() + std::time::Duration::from_secs(60),
+                    snapshot.identity.file.modified.unwrap() + std::time::Duration::from_mins(1),
                 )
                 .unwrap();
         }
@@ -251,7 +256,7 @@ impl FileImporter for MutatingSnapshotImporter {
 
 #[tokio::test]
 async fn probe_stability_timestamp_finalization_imports_without_rejected_artifact() {
-    tokio::time::timeout(std::time::Duration::from_secs(120), async {
+    tokio::time::timeout(std::time::Duration::from_mins(2), async {
         let (fixture, _) = build_fail_closed_pack_fixture(FailClosedPackFixtureOptions {
             file_importer: Arc::new(MutatingSnapshotImporter {
                 calls: std::sync::atomic::AtomicUsize::new(0),
@@ -321,7 +326,7 @@ async fn probe_stability_timestamp_finalization_imports_without_rejected_artifac
 
 #[tokio::test]
 async fn probe_stability_repeated_timestamp_changes_remain_pending_and_preserve_source() {
-    tokio::time::timeout(std::time::Duration::from_secs(120), async {
+    tokio::time::timeout(std::time::Duration::from_mins(2), async {
         let importer = Arc::new(MutatingSnapshotImporter {
             calls: std::sync::atomic::AtomicUsize::new(0),
             repeat: true,
@@ -389,7 +394,7 @@ async fn probe_stability_repeated_timestamp_changes_remain_pending_and_preserve_
 
 #[tokio::test]
 async fn probe_stability_snapshot_io_failures_stay_retryable_and_preserve_source() {
-    tokio::time::timeout(std::time::Duration::from_secs(120), async {
+    tokio::time::timeout(std::time::Duration::from_mins(2), async {
         for fail_snapshot in [0, 1] {
             let (fixture, _) = build_fail_closed_pack_fixture(FailClosedPackFixtureOptions {
                 file_importer: Arc::new(MutatingSnapshotImporter {
@@ -445,7 +450,7 @@ async fn probe_stability_snapshot_io_failures_stay_retryable_and_preserve_source
 
 #[tokio::test]
 async fn probe_stability_second_validation_still_enforces_runtime_policy() {
-    tokio::time::timeout(std::time::Duration::from_secs(120), async {
+    tokio::time::timeout(std::time::Duration::from_mins(2), async {
         let (fixture, _) = build_fail_closed_pack_fixture(FailClosedPackFixtureOptions {
             file_importer: Arc::new(MutatingSnapshotImporter {
                 calls: std::sync::atomic::AtomicUsize::new(0),
@@ -486,6 +491,7 @@ async fn probe_stability_second_validation_still_enforces_runtime_policy() {
             None,
             None,
             &crate::post_download_gate::TitleBadFiles::for_title(&fixture.title.id),
+            &scryer_domain::ProfileSlot::main(),
         )
         .await;
         let Err(rejection) = result else {
@@ -546,7 +552,7 @@ impl FileImporter for RestoringSnapshotImporter {
 
 #[tokio::test]
 async fn probe_stability_preserves_inner_rejection_when_outer_snapshots_match() {
-    tokio::time::timeout(std::time::Duration::from_secs(120), async {
+    tokio::time::timeout(std::time::Duration::from_mins(2), async {
         let source = tempfile::tempdir().unwrap();
         let path = source.path().join("source.mkv");
         std::fs::copy(
@@ -567,15 +573,17 @@ async fn probe_stability_preserves_inner_rejection_when_outer_snapshots_match() 
         let parsed = crate::release_parser::parse_release_metadata("Example.S01E01.mkv");
         let bad_files = crate::post_download_gate::TitleBadFiles::for_title(&fixture.title.id);
         let (release, references) = crate::media::analyzer::hold_native_probe_for_test(path.clone()).await;
+        let main_profile = scryer_domain::ProfileSlot::main();
         let (result, ()) = tokio::join!(
             crate::post_download_gate::prepare_import_candidate_with_disc_selection(
                 &fixture.app, &fixture.title, &parsed, &profile, &path, before.identity.file.len as i64,
                 false, None, false, crate::post_download_gate::RuntimeSampleValidation::manual_override(None), None, None, &bad_files,
+                &main_profile,
             ),
             async {
                 while references() < 3 { tokio::task::yield_now().await; }
                 std::fs::OpenOptions::new().write(true).open(&path).unwrap()
-                    .set_modified(original_modified + std::time::Duration::from_secs(60)).unwrap();
+                    .set_modified(original_modified + std::time::Duration::from_mins(1)).unwrap();
                 release.send(()).unwrap();
             },
         );
@@ -632,6 +640,7 @@ async fn prepare_against_bad_files(
         None,
         None,
         bad_files,
+        &scryer_domain::ProfileSlot::main(),
     )
     .await
 }
@@ -642,7 +651,7 @@ async fn an_import_matching_a_bad_file_is_refused_and_left_in_place() {
     let blocklist = Arc::new(MockBlocklistRepo::default());
     fixture.app.services.workflow.blocklist_repo = blocklist.clone();
     let (_directory, path) = bad_file_gate_source();
-    let proof = crate::fs_integrity::import_content_proof_async(&path)
+    let proof = crate::fs_integrity::recorded_content_proof_async(&path)
         .await
         .unwrap();
     blocklist.entries.lock().await.push(BlocklistEntry {

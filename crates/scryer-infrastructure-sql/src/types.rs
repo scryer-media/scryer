@@ -31,6 +31,17 @@ pub struct WorkflowOperationRecord {
     pub completed_at: Option<String>,
     pub created_at: String,
     pub updated_at: String,
+    pub trigger_ref_id: Option<String>,
+    pub runs_on_worker: Option<String>,
+    pub outcome_reason: Option<String>,
+    pub outcome_facts_json: Option<String>,
+    pub transcode_job_id: Option<String>,
+    pub progress_done: Option<i64>,
+    pub progress_total: Option<i64>,
+    pub progress_unit: Option<String>,
+    pub progress_rate: Option<f64>,
+    pub progress_estimated_finish_at: Option<String>,
+    pub progress_phase: Option<String>,
 }
 
 #[derive(Debug, Clone)]

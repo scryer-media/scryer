@@ -145,7 +145,7 @@ impl AppUseCase {
             }
         };
 
-        let actor = User::system_execution_actor();
+        let actor = crate::identity::scryer_caller();
         for (installation, resolved) in candidates {
             let plugin_id = installation.plugin_id.clone();
             if self

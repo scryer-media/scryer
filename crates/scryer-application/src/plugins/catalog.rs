@@ -433,8 +433,7 @@ fn parsed_catalog_memo_holds(raw: &[u8]) -> bool {
     let key = *blake3::hash(raw).as_bytes();
     PARSED_CATALOGS
         .lock()
-        .map(|memo| memo.iter().any(|(hash, _)| *hash == key))
-        .unwrap_or(false)
+        .map_or_default(|memo| memo.iter().any(|(hash, _)| *hash == key))
 }
 
 pub fn parse_and_validate_catalog_v3_redirect(raw: &[u8]) -> AppResult<CatalogV3Redirect> {

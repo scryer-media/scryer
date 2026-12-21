@@ -8,10 +8,14 @@ mod common;
 mod account_auth_users;
 #[path = "integration_graphql/activity_history.rs"]
 mod activity_history;
+#[path = "integration_graphql/api_key_permissions.rs"]
+mod api_key_permissions;
 #[path = "integration_graphql/auth_runtime_passkeys.rs"]
 mod auth_runtime_passkeys;
 #[path = "integration_graphql/backups.rs"]
 mod backups;
+#[path = "integration_graphql/caller_kinds.rs"]
+mod caller_kinds;
 #[path = "integration_graphql/dashboard.rs"]
 mod dashboard;
 #[path = "integration_graphql/dataloader_enrichment.rs"]
@@ -54,8 +58,14 @@ mod media_rename;
 mod metadata_search;
 #[path = "integration_graphql/misc_smoke.rs"]
 mod misc_smoke;
+#[path = "integration_graphql/oidc_sign_in.rs"]
+mod oidc_sign_in;
+#[path = "integration_graphql/permission_groups.rs"]
+mod permission_groups;
 #[path = "integration_graphql/private_list_accounts.rs"]
 mod private_list_accounts;
+#[path = "integration_graphql/quality_profiles.rs"]
+mod quality_profiles;
 #[path = "integration_graphql/quality_routing_settings.rs"]
 mod quality_routing_settings;
 #[path = "integration_graphql/rule_tester.rs"]
@@ -66,6 +76,8 @@ mod schema_contract;
 mod schema_core_queue_import;
 #[path = "integration_graphql/security_settings.rs"]
 mod security_settings;
+#[path = "integration_graphql/subtitle_missing.rs"]
+mod subtitle_missing;
 #[path = "integration_graphql/title_catalog.rs"]
 mod title_catalog;
 #[path = "integration_graphql/title_credits.rs"]
@@ -350,6 +362,7 @@ fn manage_users_actor(username: &str) -> User {
             actor_capabilities: scryer_domain::ActorCapabilityMask::MANAGE_OWN_ACCOUNT,
             login_status: Default::default(),
             loaded: true,
+            caller: Default::default(),
         },
     }
 }
@@ -591,6 +604,20 @@ impl MediaFileRepository for FailingMediaFileRepo {
         self.inner.restore_file_episode_links(reassignment).await
     }
 
+    async fn move_media_file_profile_slot(
+        &self,
+        request: &scryer_application::MediaFileProfileMoveRequest,
+    ) -> AppResult<scryer_application::MediaFileProfileMoveOutcome> {
+        self.inner.move_media_file_profile_slot(request).await
+    }
+
+    async fn restore_media_file_profile_slot(
+        &self,
+        moved: &scryer_application::MediaFileProfileMove,
+    ) -> AppResult<scryer_application::MediaFileProfileRestore> {
+        self.inner.restore_media_file_profile_slot(moved).await
+    }
+
     async fn link_file_to_series_movie(
         &self,
         file_id: &str,
@@ -621,6 +648,15 @@ impl MediaFileRepository for FailingMediaFileRepo {
     ) -> AppResult<Vec<EpisodeScopedMediaFile>> {
         self.inner
             .list_live_media_files_for_episode_ids(title_id, episode_ids)
+            .await
+    }
+
+    async fn list_episode_ids_with_files_for_title(
+        &self,
+        title_id: &str,
+    ) -> AppResult<Vec<String>> {
+        self.inner
+            .list_episode_ids_with_files_for_title(title_id)
             .await
     }
 
@@ -926,6 +962,20 @@ impl MediaFileRepository for CountingMediaFileRepo {
         self.inner.restore_file_episode_links(reassignment).await
     }
 
+    async fn move_media_file_profile_slot(
+        &self,
+        request: &scryer_application::MediaFileProfileMoveRequest,
+    ) -> AppResult<scryer_application::MediaFileProfileMoveOutcome> {
+        self.inner.move_media_file_profile_slot(request).await
+    }
+
+    async fn restore_media_file_profile_slot(
+        &self,
+        moved: &scryer_application::MediaFileProfileMove,
+    ) -> AppResult<scryer_application::MediaFileProfileRestore> {
+        self.inner.restore_media_file_profile_slot(moved).await
+    }
+
     async fn link_file_to_series_movie(
         &self,
         file_id: &str,
@@ -956,6 +1006,15 @@ impl MediaFileRepository for CountingMediaFileRepo {
     ) -> AppResult<Vec<EpisodeScopedMediaFile>> {
         self.inner
             .list_live_media_files_for_episode_ids(title_id, episode_ids)
+            .await
+    }
+
+    async fn list_episode_ids_with_files_for_title(
+        &self,
+        title_id: &str,
+    ) -> AppResult<Vec<String>> {
+        self.inner
+            .list_episode_ids_with_files_for_title(title_id)
             .await
     }
 
@@ -1462,15 +1521,6 @@ async fn seed_typed_settings_definitions(ctx: &TestContext) {
             SettingDefinitionSeed {
                 category: "subtitles".into(),
                 scope: "system".into(),
-                key_name: "subtitles.languages".into(),
-                data_type: "json".into(),
-                default_value_json: "[]".into(),
-                is_sensitive: false,
-                validation_json: None,
-            },
-            SettingDefinitionSeed {
-                category: "subtitles".into(),
-                scope: "system".into(),
                 key_name: "subtitles.auto_download_on_import".into(),
                 data_type: "boolean".into(),
                 default_value_json: "false".into(),
@@ -1536,7 +1586,7 @@ async fn seed_typed_settings_definitions(ctx: &TestContext) {
                 scope: "system".into(),
                 key_name: "subtitles.sync_threshold_series".into(),
                 data_type: "number".into(),
-                default_value_json: "90".into(),
+                default_value_json: "99".into(),
                 is_sensitive: false,
                 validation_json: None,
             },
@@ -1545,7 +1595,7 @@ async fn seed_typed_settings_definitions(ctx: &TestContext) {
                 scope: "system".into(),
                 key_name: "subtitles.sync_threshold_movie".into(),
                 data_type: "number".into(),
-                default_value_json: "70".into(),
+                default_value_json: "98".into(),
                 is_sensitive: false,
                 validation_json: None,
             },
@@ -1555,6 +1605,42 @@ async fn seed_typed_settings_definitions(ctx: &TestContext) {
                 key_name: "subtitles.sync_max_offset_seconds".into(),
                 data_type: "number".into(),
                 default_value_json: "60".into(),
+                is_sensitive: false,
+                validation_json: None,
+            },
+            SettingDefinitionSeed {
+                category: "subtitles".into(),
+                scope: "system".into(),
+                key_name: "subtitles.count_embedded_image_subtitles".into(),
+                data_type: "boolean".into(),
+                default_value_json: "true".into(),
+                is_sensitive: false,
+                validation_json: None,
+            },
+            SettingDefinitionSeed {
+                category: "subtitles".into(),
+                scope: "system".into(),
+                key_name: "subtitles.upgrade_enabled".into(),
+                data_type: "boolean".into(),
+                default_value_json: "true".into(),
+                is_sensitive: false,
+                validation_json: None,
+            },
+            SettingDefinitionSeed {
+                category: "subtitles".into(),
+                scope: "system".into(),
+                key_name: "subtitles.clean_downloaded_subtitles".into(),
+                data_type: "boolean".into(),
+                default_value_json: "false".into(),
+                is_sensitive: false,
+                validation_json: None,
+            },
+            SettingDefinitionSeed {
+                category: "subtitles".into(),
+                scope: "system".into(),
+                key_name: "subtitles.upgrade_window_days".into(),
+                data_type: "number".into(),
+                default_value_json: "7".into(),
                 is_sensitive: false,
                 validation_json: None,
             },
@@ -1670,6 +1756,15 @@ async fn seed_typed_settings_definitions(ctx: &TestContext) {
                 category: "general".into(),
                 scope: "system".into(),
                 key_name: "imports.srrdb_filename_recovery.enabled".into(),
+                data_type: "boolean".into(),
+                default_value_json: "false".into(),
+                is_sensitive: false,
+                validation_json: None,
+            },
+            SettingDefinitionSeed {
+                category: "general".into(),
+                scope: "system".into(),
+                key_name: "imports.thediscdb_lookup.enabled".into(),
                 data_type: "boolean".into(),
                 default_value_json: "false".into(),
                 is_sensitive: false,
@@ -2123,6 +2218,15 @@ async fn seed_typed_settings_definitions(ctx: &TestContext) {
                 category: "media".into(),
                 scope: "system".into(),
                 key_name: "anime.monitor_specials".into(),
+                data_type: "boolean".into(),
+                default_value_json: "false".into(),
+                is_sensitive: false,
+                validation_json: None,
+            },
+            SettingDefinitionSeed {
+                category: "media".into(),
+                scope: "system".into(),
+                key_name: "series.monitor_specials".into(),
                 data_type: "boolean".into(),
                 default_value_json: "false".into(),
                 is_sensitive: false,

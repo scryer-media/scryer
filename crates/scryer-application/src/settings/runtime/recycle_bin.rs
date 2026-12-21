@@ -13,6 +13,7 @@ impl AppUseCase {
         visible_library_ids: Option<&HashSet<String>>,
     ) -> AppResult<RecycleBinSettings> {
         let (enabled, path, retention_days) = self.recycle_bin_config_values().await;
+        let free_space = self.recycle_bin_free_space_clearing().await;
         let roots = self.all_library_root_folders().await?;
         let visible_roots = roots
             .iter()
@@ -48,6 +49,7 @@ impl AppUseCase {
             enabled,
             path,
             retention_days,
+            free_space,
             effective_paths,
             validation_error,
             relocation: None,
@@ -92,6 +94,27 @@ impl AppUseCase {
             .unwrap_or(7);
 
         (enabled, custom_path, retention_days)
+    }
+
+    /// The free-space clearing choice as stored. It is one value, so its
+    /// switch, unit and amount always come from the same save. A value that
+    /// cannot be read or understood, or an amount outside what its unit
+    /// allows, reads as off: nothing is purged early on a setting that could
+    /// not be understood.
+    pub(crate) async fn recycle_bin_free_space_clearing(&self) -> RecycleBinFreeSpaceClearing {
+        let stored = self
+            .read_setting_string_value_for_scope(
+                SETTINGS_SCOPE_MEDIA,
+                RECYCLE_BIN_FREE_SPACE_CLEARING_KEY,
+                None,
+            )
+            .await
+            .ok()
+            .flatten();
+        stored
+            .as_deref()
+            .and_then(RecycleBinFreeSpaceClearing::from_stored)
+            .unwrap_or_default()
     }
 }
 impl AppUseCase {
@@ -270,7 +293,7 @@ impl AppUseCase {
             .collect::<HashSet<_>>();
         roots.into_iter().find_map(|root| {
             let normalized = normalize(root);
-            if normalized.as_os_str().is_empty() || existing_roots.contains(&normalized) {
+            if normalized.is_empty() || existing_roots.contains(&normalized) {
                 return None;
             }
             Self::recycle_bin_validation_error(&bin, true, std::slice::from_ref(&normalized))
@@ -298,7 +321,7 @@ impl AppUseCase {
                 roots
                     .into_iter()
                     .map(|root| Self::normalize_recycle_config_path(Path::new(root.path.trim())))
-                    .filter(|root| !root.as_os_str().is_empty())
+                    .filter(|root| !root.is_empty())
                     .collect()
             })
             .map_err(|error| {
@@ -383,7 +406,7 @@ impl AppUseCase {
         let configured_roots = media_root
             .into_iter()
             .map(|root| Self::normalize_recycle_config_path(Path::new(root.trim())))
-            .filter(|root| !root.as_os_str().is_empty())
+            .filter(|root| !root.is_empty())
             .collect::<Vec<_>>();
         Self::recycle_bin_config_from_values(
             enabled,
@@ -406,7 +429,7 @@ impl AppUseCase {
         let configured_roots = media_root
             .into_iter()
             .map(Self::normalize_recycle_config_path)
-            .filter(|root| !root.as_os_str().is_empty())
+            .filter(|root| !root.is_empty())
             .collect::<Vec<_>>();
         Self::recycle_bin_config_from_path_values(
             enabled,
@@ -468,7 +491,7 @@ impl AppUseCase {
         let configured_roots = media_roots
             .iter()
             .map(|media_root| Self::normalize_recycle_config_path(Path::new(media_root)))
-            .filter(|path| !path.as_os_str().is_empty())
+            .filter(|path| !path.is_empty())
             .collect::<Vec<_>>();
         let mut configs = Vec::new();
         let mut seen_paths = HashSet::new();
@@ -543,6 +566,18 @@ impl AppUseCase {
             ),
             None => None,
         };
+        if let Some(free_space) = input.free_space
+            && !(1..=free_space.unit.max_value()).contains(&free_space.value)
+        {
+            return Err(AppError::validation_refused(
+                crate::error_reasons::settings::RECYCLE_BIN_FREE_SPACE_THRESHOLD_OUT_OF_RANGE,
+                format!(
+                    "recycle bin free space threshold must be between 1 and {} {}",
+                    free_space.unit.max_value(),
+                    free_space.unit.as_str()
+                ),
+            ));
+        }
 
         let path = input.path.map(|path| {
             path.as_deref()
@@ -561,7 +596,7 @@ impl AppUseCase {
                 .await?
                 .into_iter()
                 .map(|root| Self::normalize_recycle_config_path(Path::new(root.path.trim())))
-                .filter(|root| !root.as_os_str().is_empty())
+                .filter(|root| !root.is_empty())
                 .collect::<Vec<_>>();
             if let Some(error) =
                 Self::recycle_bin_validation_error(Path::new(path), true, &configured_roots)
@@ -591,6 +626,15 @@ impl AppUseCase {
             )
             .await?;
             changed_keys.push(RECYCLE_BIN_RETENTION_DAYS_KEY.to_string());
+        }
+        if let Some(free_space) = input.free_space {
+            self.upsert_media_setting_json(
+                RECYCLE_BIN_FREE_SPACE_CLEARING_KEY,
+                &free_space.to_stored(),
+                updated_by.clone(),
+            )
+            .await?;
+            changed_keys.push(RECYCLE_BIN_FREE_SPACE_CLEARING_KEY.to_string());
         }
         if let Some(path) = path {
             // A JSON null reads back as unset, restoring the per-root default.
@@ -730,13 +774,10 @@ impl AppUseCase {
             }
             let plan = match plans.iter_mut().find(|plan| plan.from == old_base) {
                 Some(plan) => plan,
-                None => {
-                    plans.push(crate::recycle_bin::RecycleRelocationPlan {
-                        from: old_base.clone(),
-                        targets: Vec::new(),
-                    });
-                    plans.last_mut().expect("plan was just pushed")
-                }
+                None => plans.push_mut(crate::recycle_bin::RecycleRelocationPlan {
+                    from: old_base.clone(),
+                    targets: Vec::new(),
+                }),
             };
             for (after_root, new_base) in new_bins {
                 let target = match plan
@@ -745,14 +786,12 @@ impl AppUseCase {
                     .find(|target| target.base_path == new_base)
                 {
                     Some(target) => target,
-                    None => {
-                        plan.targets
-                            .push(crate::recycle_bin::RecycleRelocationTarget {
-                                base_path: new_base,
-                                media_roots: Vec::new(),
-                            });
-                        plan.targets.last_mut().expect("target was just pushed")
-                    }
+                    None => plan
+                        .targets
+                        .push_mut(crate::recycle_bin::RecycleRelocationTarget {
+                            base_path: new_base,
+                            media_roots: Vec::new(),
+                        }),
                 };
                 if let Some(after_root) = after_root
                     && !target.media_roots.contains(&after_root)

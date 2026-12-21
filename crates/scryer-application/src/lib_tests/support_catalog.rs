@@ -97,6 +97,8 @@ pub(crate) struct RecordingJobRunRepo {
     lifecycle_action_job_receipts: Option<LifecycleActionJobReceipts>,
     pub(super) list_job_runs_calls: AtomicUsize,
     pub(super) list_job_runs_for_actor_calls: AtomicUsize,
+    /// Ids of the failed runs that were dismissed.
+    pub(super) dismissed: Mutex<HashSet<String>>,
     pub(super) list_active_job_runs_calls: AtomicUsize,
     /// Stands in for the sqlite writer gate: set it and every job-run write
     /// takes the same process-wide mutex a real sqlite write would.
@@ -104,6 +106,8 @@ pub(crate) struct RecordingJobRunRepo {
     /// Set it and every update that ends a run fails, as a store that is
     /// locked or unreachable at that moment would. Other writes still land.
     pub(super) reject_terminal_updates: AtomicBool,
+    /// Set it and the read of the active runs fails.
+    pub(super) fail_list_active_job_runs: AtomicBool,
 }
 
 impl RecordingJobRunRepo {
@@ -262,9 +266,54 @@ impl JobRunRepository for RecordingJobRunRepo {
         ))
     }
 
+    async fn list_undismissed_failed_job_runs(
+        &self,
+        job_keys: &[JobKey],
+        actor_user_id: Option<&str>,
+        limit: usize,
+    ) -> AppResult<Vec<JobRunRecord>> {
+        let dismissed = self.dismissed.lock().await;
+        Ok(sorted_limited_job_runs(
+            self.runs
+                .lock()
+                .await
+                .iter()
+                .filter(|run| {
+                    run.status == JobRunStatus::Failed
+                        && job_keys.contains(&run.job_key)
+                        && !dismissed.contains(&run.id)
+                        && actor_user_id.is_none_or(|id| run.actor_user_id.as_deref() == Some(id))
+                })
+                .cloned()
+                .collect(),
+            limit,
+        ))
+    }
+
+    async fn dismiss_failed_job_runs(
+        &self,
+        run_ids: &[String],
+        actor_user_id: Option<&str>,
+    ) -> AppResult<u64> {
+        let mut dismissed = self.dismissed.lock().await;
+        let runs = self.runs.lock().await;
+        let mut count = 0;
+        for run in runs.iter().filter(|run| {
+            run_ids.contains(&run.id)
+                && run.status == JobRunStatus::Failed
+                && actor_user_id.is_none_or(|id| run.actor_user_id.as_deref() == Some(id))
+        }) {
+            count += u64::from(dismissed.insert(run.id.clone()));
+        }
+        Ok(count)
+    }
+
     async fn list_active_job_runs(&self) -> AppResult<Vec<JobRunRecord>> {
         self.list_active_job_runs_calls
             .fetch_add(1, Ordering::SeqCst);
+        if self.fail_list_active_job_runs.load(Ordering::SeqCst) {
+            return Err(AppError::Repository("synthetic store failure".into()));
+        }
         Ok(self
             .runs
             .lock()
@@ -517,8 +566,8 @@ impl TitleImageRepository for BlockingTitleImageRepo {
         _title_id: &str,
         _result: TitleImageSourceResult,
         _event: Option<NewDomainEvent>,
-    ) -> AppResult<Option<DomainEvent>> {
-        Ok(None)
+    ) -> AppResult<crate::TitleImageUpsert> {
+        Ok(crate::TitleImageUpsert::stored(None))
     }
 
     async fn get_title_image_blob(
@@ -528,6 +577,16 @@ impl TitleImageRepository for BlockingTitleImageRepo {
         _variant_key: &str,
     ) -> AppResult<Option<TitleImageBlob>> {
         Ok(None)
+    }
+
+    async fn get_title_image_blob_for_source(
+        &self,
+        title_id: &str,
+        kind: TitleImageKind,
+        variant_key: &str,
+        _source_url: &str,
+    ) -> AppResult<Option<TitleImageBlob>> {
+        self.get_title_image_blob(title_id, kind, variant_key).await
     }
 }
 

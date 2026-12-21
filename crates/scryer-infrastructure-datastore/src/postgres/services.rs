@@ -141,9 +141,7 @@ mod tests {
         TitleImageRepository, TitleImageSourceResult, TitleImageVariantRecord, TitleMetadataUpdate,
         TitleRepository, UserRepository, builtin_4k_profile,
     };
-    use scryer_domain::{
-        Id, LibraryGrant, LibraryPermission, LibraryPermissionMask, MediaFacet, Title, User,
-    };
+    use scryer_domain::{Id, LibraryPermission, LibraryPermissionMask, MediaFacet, Title, User};
     use sqlx::Row;
     use tokio::task::JoinSet;
 
@@ -306,6 +304,7 @@ mod tests {
                         credits: None,
                         content_ratings: None,
                         awards: None,
+                        artworks: None,
                         extra_external_ids: Vec::new(),
                         extra_tags: Vec::new(),
                         removed_tag_prefixes: Vec::new(),
@@ -578,15 +577,13 @@ mod tests {
             // $-placeholders restart at $1; a correct multi-chunk insert proves
             // per-statement renumbering lands every bind in the right slot.
             let row_count = 700usize;
-            let rows: Vec<Vec<SqlArg>> = (0..row_count)
-                .map(|index| {
+            let rows: Vec<Vec<SqlArg>> = Vec::from_fn(row_count, |index| {
                     vec![
                         SqlArg::I32(index as i32),
                         SqlArg::Text(format!("row-{index}")),
                         SqlArg::Text(format!("note-{index}")),
                     ]
-                })
-                .collect();
+                });
 
             let datastore = StoreDatastore::Postgres { pool: pool.clone() };
             let affected =
@@ -1110,6 +1107,7 @@ mod tests {
                     top_results: vec!["Test Movie (2024)".to_string()],
                 }],
                 size_bytes: Some(4_294_967_296),
+                linked_target: None,
                 created_at: now.clone(),
                 updated_at: now,
             };
@@ -1160,7 +1158,8 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn postgres_set_grants_for_user_is_idempotent_under_concurrency() -> AppResult<()> {
+    async fn postgres_user_library_permission_writes_are_idempotent_under_concurrency()
+    -> AppResult<()> {
         let Some(raw_url) = std::env::var("SCRYER_TEST_POSTGRES_URL")
             .ok()
             .map(|value| value.trim().to_string())
@@ -1198,7 +1197,12 @@ mod tests {
             assert_eq!(movie_library.roots.len(), 1);
             assert!(movie_library.roots[0].is_default);
             assert_eq!(movie_library.roots[0].path, "/data/movies");
-            let user = UserRepository::create(&users, User::new_admin("admin-concurrency")).await?;
+            let user = UserRepository::create(
+                &users,
+                User::new_admin("admin-concurrency"),
+                Default::default(),
+            )
+            .await?;
             let user_id = user.id.clone();
             let permissions = LibraryPermissionMask::from_permissions([
                 LibraryPermission::View,
@@ -1212,17 +1216,16 @@ mod tests {
 
             let mut tasks = JoinSet::new();
             for _ in 0..8 {
-                let libraries = libraries.clone();
+                let users = users.clone();
                 let user_id = user_id.clone();
                 tasks.spawn(async move {
-                    LibraryRepository::set_grants_for_user(
-                        &libraries,
-                        &user_id,
-                        vec![LibraryGrant {
-                            user_id: user_id.clone(),
-                            library_id: "movie_default_library".to_string(),
-                            permissions,
-                        }],
+                    scryer_application::AccessRepository::apply_access_change(
+                        &users,
+                        scryer_application::AccessChange::SetUserLibraryPermissions {
+                            user_id,
+                            libraries: [("movie_default_library".to_string(), permissions)].into(),
+                        },
+                        std::sync::Arc::new(|_, _| Ok(())),
                     )
                     .await
                 });
@@ -1234,10 +1237,20 @@ mod tests {
                     .map_err(|error| AppError::Repository(error.to_string()))?;
             }
 
-            let grants = LibraryRepository::permission_masks_for_user(&libraries, &user.id).await?;
-            assert_eq!(grants.len(), 1, "expected exactly one library grant row");
-            assert_eq!(grants[0].library_id, "movie_default_library");
-            assert_eq!(grants[0].permissions, permissions);
+            let sets = scryer_application::AccessRepository::permission_sets_for_users(
+                &users,
+                std::slice::from_ref(&user.id),
+            )
+            .await?;
+            assert_eq!(
+                sets[&user.id].own.libraries,
+                [(
+                    "movie_default_library".to_string(),
+                    permissions.normalized_for_storage()
+                )]
+                .into(),
+                "expected exactly one library row"
+            );
 
             services.pool().close().await;
             Ok::<_, AppError>(())

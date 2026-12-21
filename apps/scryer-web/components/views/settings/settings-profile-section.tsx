@@ -22,20 +22,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
 import { Check, Palette } from "lucide-react";
-import {
-  lazy,
-  Suspense,
-  useEffect,
-  useState,
-  type FormEvent,
-  type ReactNode,
-} from "react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { useTheme } from "next-themes";
 import { TotpQrCode } from "@/components/common/totp-qr-code";
 import {
@@ -69,7 +57,9 @@ import {
   canSubmitJellyfinLink as canSubmitJellyfinLinkDraft,
   type ServerAccountOption,
 } from "@/lib/utils/external-account-link-gate";
+import { ColorPickerPopover } from "@/components/common/color-picker-popover";
 import { LoadingMark } from "@/components/common/loading-mark";
+import { SavedFiltersProfileCard } from "@/components/views/settings/saved-filters-profile-card";
 // eslint-disable-next-line no-restricted-imports -- the hidden-facets switch lists every facet so a hidden one can be shown again
 import { FACET_REGISTRY } from "@/lib/facets/registry";
 import {
@@ -78,10 +68,13 @@ import {
 } from "@/lib/facets/visibility";
 import { useInstanceDisabledFacets } from "@/lib/facets/use-facets";
 import type { UiSettingsFacet } from "@/lib/types/settings";
+import {
+  PANEL_CLASS,
+  PANEL_INSET_CLASS,
+  PANEL_TITLE_CLASS,
+} from "@/lib/utils/panel-styles";
 
 const TOTP_CODE_LENGTH = 6;
-
-const HighlightColorPicker = lazy(() => import("./highlight-color-picker"));
 
 type TotpProfileAction = "regenerateRecoveryCodes" | "disable" | null;
 
@@ -158,6 +151,11 @@ type Props = {
   onSubmitEmbyLink: (event: FormEvent<HTMLFormElement>) => void;
   onSubmitPlexLink: (event: FormEvent<HTMLFormElement>) => void;
   onUnlinkExternalAccount: (id: string) => void;
+  singleSignOnName?: string | null;
+  oidcLinkBusy?: boolean;
+  /** Why the last single sign-on link did not complete. */
+  oidcLinkFailure?: { reason: string; message: string } | null;
+  onStartOidcLink?: () => void;
 };
 
 function formatTimestamp(
@@ -227,13 +225,9 @@ function ServerAccountUsernameSelect({
   );
 }
 
-const PROFILE_CARD_CLASS =
-  "space-y-4 rounded-[14px] border border-[var(--scry-border)] bg-[var(--scry-surf)] p-5 shadow-[0_10px_24px_rgba(0,0,0,0.16)]";
-const PROFILE_CARD_TITLE_CLASS =
-  "text-[15px] font-semibold text-[var(--scry-ink2)]";
+const PROFILE_CARD_CLASS = `${PANEL_CLASS} space-y-4 p-5`;
 const PROFILE_MUTED_TEXT_CLASS = "text-sm text-[var(--scry-muted3)]";
-const PROFILE_ROW_CARD_CLASS =
-  "flex flex-col gap-3 rounded-[12px] border border-[var(--scry-line2)] bg-[var(--scry-card2)] p-4 md:flex-row md:items-center md:justify-between";
+const PROFILE_ROW_CARD_CLASS = `${PANEL_INSET_CLASS} flex flex-col gap-3 p-4 md:flex-row md:items-center md:justify-between`;
 
 export function SettingsProfileCard({
   id,
@@ -249,7 +243,7 @@ export function SettingsProfileCard({
   return (
     <section id={id} className={PROFILE_CARD_CLASS}>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className={PROFILE_CARD_TITLE_CLASS}>{title}</h3>
+        <h3 className={PANEL_TITLE_CLASS}>{title}</h3>
         {action}
       </div>
       {children}
@@ -329,6 +323,10 @@ export function SettingsProfileSection({
   onSubmitEmbyLink,
   onSubmitPlexLink,
   onUnlinkExternalAccount,
+  singleSignOnName = null,
+  oidcLinkBusy = false,
+  oidcLinkFailure = null,
+  onStartOidcLink,
 }: Props) {
   const t = useTranslate();
   const dateTimeFormat = useUiDateTimeFormat();
@@ -339,7 +337,6 @@ export function SettingsProfileSection({
   const [pendingPasskeyDeletionId, setPendingPasskeyDeletionId] = useState<
     string | null
   >(null);
-  const [customColorPickerOpen, setCustomColorPickerOpen] = useState(false);
   const [previewHighlightColor, setPreviewHighlightColor] = useState<
     string | null
   >(null);
@@ -368,10 +365,6 @@ export function SettingsProfileSection({
     };
   }, [darkThemeActive, highlightColor, previewHighlightColor]);
 
-  const closeCustomColorPicker = () => {
-    setPreviewHighlightColor(null);
-    setCustomColorPickerOpen(false);
-  };
   const passwordMismatch =
     confirmPassword.length > 0 && newPassword !== confirmPassword;
   const showSponsorButton = !hideSponsorButton;
@@ -391,9 +384,18 @@ export function SettingsProfileSection({
   const selectedLinkConnection = selectedLinkConnections.find(
     (connection) => connection.id === linkAccountConnectionId,
   );
-  const visibleLinkedAccounts = linkedAccounts.filter((account) =>
-    isVisibleExternalAccountProvider(account.provider),
+  const visibleLinkedAccounts = linkedAccounts.filter(
+    (account) =>
+      account.provider === "OIDC" ||
+      isVisibleExternalAccountProvider(account.provider),
   );
+  const oidcLinked = linkedAccounts.some(
+    (account) => account.provider === "OIDC",
+  );
+  const accountProviderLabel = (account: LinkedAccount) =>
+    account.provider === "OIDC"
+      ? (singleSignOnName ?? t("sso.title"))
+      : providerLabel(account.provider);
   const canSubmitJellyfinLink = canSubmitJellyfinLinkDraft({
     connectionId: linkAccountConnectionId,
     username: linkAccountUsername,
@@ -456,15 +458,12 @@ export function SettingsProfileSection({
 
       <div className={PROFILE_CARD_CLASS}>
         <div className="space-y-1">
-          <h3 className={PROFILE_CARD_TITLE_CLASS}>
-            {t("profile.appearance")}
-          </h3>
+          <h3 className={PANEL_TITLE_CLASS}>{t("profile.appearance")}</h3>
           <p className={PROFILE_MUTED_TEXT_CLASS}>
             {t("profile.appearanceDescription")}
           </p>
         </div>
         <div className="space-y-3">
-          <div className="font-medium">{t("palette.title")}</div>
           <p className={PROFILE_MUTED_TEXT_CLASS}>{t("palette.description")}</p>
           <PalettePicker idPrefix="profile-palette" />
         </div>
@@ -530,58 +529,31 @@ export function SettingsProfileSection({
                 </button>
               );
             })}
-            <Popover
-              open={customColorPickerOpen}
-              onOpenChange={(open) => {
-                if (open) {
-                  setCustomColorPickerOpen(true);
-                } else {
-                  closeCustomColorPicker();
-                }
+            <ColorPickerPopover
+              title={t("profile.highlightColorCustom")}
+              idPrefix="settings-profile-highlight"
+              value={selectedHighlightColor}
+              onPreview={setPreviewHighlightColor}
+              onApply={(value) => {
+                setPreviewHighlightColor(null);
+                onSelectHighlightColor(value);
               }}
+              onCancel={() => setPreviewHighlightColor(null)}
             >
-              <PopoverTrigger asChild>
-                <Button
-                  id="settings-profile-highlight-color-custom"
-                  type="button"
-                  variant="outline"
-                  size="icon-sm"
-                  title={`${t("profile.highlightColorCustom")}: ${selectedHighlightColor}`}
-                  aria-label={`${t("profile.highlightColorCustom")}: ${selectedHighlightColor}`}
-                  disabled={savingHighlightColor !== null || appearanceSaving}
-                  className="rounded-[9px] border-0 p-0 text-white shadow-none hover:brightness-110 hover:text-white"
-                  style={{ backgroundColor: selectedHighlightColor }}
-                >
-                  <Palette className="size-5 drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]" />
-                </Button>
-              </PopoverTrigger>
-              <PopoverContent
-                align="end"
-                sideOffset={8}
-                className="w-[min(22rem,calc(100vw-2rem))] border-primary/45 bg-[var(--scry-card2)] p-4"
+              <Button
+                id="settings-profile-highlight-color-custom"
+                type="button"
+                variant="outline"
+                size="icon-sm"
+                title={`${t("profile.highlightColorCustom")}: ${selectedHighlightColor}`}
+                aria-label={`${t("profile.highlightColorCustom")}: ${selectedHighlightColor}`}
+                disabled={savingHighlightColor !== null || appearanceSaving}
+                className="rounded-[9px] border-0 p-0 text-white shadow-none hover:brightness-110 hover:text-white"
+                style={{ backgroundColor: selectedHighlightColor }}
               >
-                {customColorPickerOpen ? (
-                  <Suspense
-                    fallback={
-                      <div className="flex h-64 items-center justify-center">
-                        <LoadingMark className="h-5 w-5 text-[var(--scry-muted3)]" />
-                      </div>
-                    }
-                  >
-                    <HighlightColorPicker
-                      value={selectedHighlightColor}
-                      onPreview={setPreviewHighlightColor}
-                      onApply={(value) => {
-                        setPreviewHighlightColor(null);
-                        onSelectHighlightColor(value);
-                        setCustomColorPickerOpen(false);
-                      }}
-                      onCancel={closeCustomColorPicker}
-                    />
-                  </Suspense>
-                ) : null}
-              </PopoverContent>
-            </Popover>
+                <Palette className="size-5 drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]" />
+              </Button>
+            </ColorPickerPopover>
           </div>
         </div>
         <div className={PROFILE_ROW_CARD_CLASS}>
@@ -613,12 +585,12 @@ export function SettingsProfileSection({
         />
       </div>
 
+      <SavedFiltersProfileCard />
+
       {canChangePassword ? (
         <div className={PROFILE_CARD_CLASS}>
           <div className="space-y-4">
-            <h3 className={PROFILE_CARD_TITLE_CLASS}>
-              {t("profile.changePassword")}
-            </h3>
+            <h3 className={PANEL_TITLE_CLASS}>{t("profile.changePassword")}</h3>
             <div className="grid max-w-sm gap-3">
               {requiresCurrentPassword ? (
                 <div className="space-y-1.5">
@@ -683,9 +655,7 @@ export function SettingsProfileSection({
           <div className={PROFILE_CARD_CLASS}>
             <div className="space-y-4">
               <div className="flex items-center gap-1.5">
-                <h3 className={PROFILE_CARD_TITLE_CLASS}>
-                  {t("profile.passkeys")}
-                </h3>
+                <h3 className={PANEL_TITLE_CLASS}>{t("profile.passkeys")}</h3>
                 <InfoHelp
                   ariaLabel={t("profile.passkeys")}
                   text={t("profile.passkeysDescription")}
@@ -759,7 +729,7 @@ export function SettingsProfileSection({
 
         <div className={PROFILE_CARD_CLASS}>
           <div className="flex items-center gap-1.5">
-            <h3 className={PROFILE_CARD_TITLE_CLASS}>{t("profile.totp")}</h3>
+            <h3 className={PANEL_TITLE_CLASS}>{t("profile.totp")}</h3>
             <InfoHelp
               ariaLabel={t("profile.totp")}
               text={t("profile.totpDescription")}
@@ -772,7 +742,7 @@ export function SettingsProfileSection({
               <span>{t("label.loading")}</span>
             </div>
           ) : totpStatus?.enabled ? (
-            <div className="space-y-3 rounded-[12px] border border-[var(--scry-line2)] bg-[var(--scry-card2)] p-4">
+            <div className={`${PANEL_INSET_CLASS} space-y-3 p-4`}>
               <div className="grid gap-2 text-sm text-[var(--scry-muted3)] sm:grid-cols-3">
                 <div>
                   <span className="text-[var(--scry-ink2)]">
@@ -894,7 +864,7 @@ export function SettingsProfileSection({
               </Dialog>
             </div>
           ) : totpEnrollment ? (
-            <div className="space-y-4 rounded-[12px] border border-[var(--scry-line2)] bg-[var(--scry-card2)] p-4">
+            <div className={`${PANEL_INSET_CLASS} space-y-4 p-4`}>
               <div className="flex flex-col gap-4 sm:flex-row">
                 <TotpQrCode
                   id={selectorId("settings-profile-totp-qr-code")}
@@ -967,9 +937,7 @@ export function SettingsProfileSection({
 
       <div className={PROFILE_CARD_CLASS}>
         <div className="space-y-1">
-          <h3 className={PROFILE_CARD_TITLE_CLASS}>
-            {t("uiText.connectedApps")}
-          </h3>
+          <h3 className={PANEL_TITLE_CLASS}>{t("uiText.connectedApps")}</h3>
           <p className={PROFILE_MUTED_TEXT_CLASS}>
             {t("uiText.oAuthIntegrationsAuthorizedToAccessScryerAsYou")}
           </p>
@@ -1044,7 +1012,7 @@ export function SettingsProfileSection({
       <div className={PROFILE_CARD_CLASS}>
         <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
           <div className="space-y-1">
-            <h3 className={PROFILE_CARD_TITLE_CLASS}>
+            <h3 className={PANEL_TITLE_CLASS}>
               {t("profile.mediaServerAccounts")}
             </h3>
           </div>
@@ -1091,12 +1059,34 @@ export function SettingsProfileSection({
                 {t("profile.linkPlexAccount")}
               </Button>
             ) : null}
+            {singleSignOnName && !oidcLinked && onStartOidcLink ? (
+              <Button
+                id="settings-profile-link-oidc-start"
+                type="button"
+                variant="outline"
+                onClick={onStartOidcLink}
+                disabled={oidcLinkBusy}
+              >
+                {oidcLinkBusy ? <LoadingMark className="mr-2 h-4 w-4" /> : null}
+                {t("sso.linkWith", { name: singleSignOnName })}
+              </Button>
+            ) : null}
           </div>
+          {oidcLinkFailure ? (
+            <p
+              id="settings-profile-link-oidc-error"
+              role="alert"
+              data-reason={oidcLinkFailure.reason}
+              className="text-sm text-destructive"
+            >
+              {oidcLinkFailure.message}
+            </p>
+          ) : null}
         </div>
 
         {linkingProvider === "JELLYFIN" ? (
           <form
-            className="grid gap-3 rounded-[12px] border border-[var(--scry-line2)] bg-[var(--scry-card2)] p-4 md:max-w-xl"
+            className={`${PANEL_INSET_CLASS} grid gap-3 p-4 md:max-w-xl`}
             onSubmit={onSubmitJellyfinLink}
           >
             <div className="space-y-1.5">
@@ -1222,7 +1212,7 @@ export function SettingsProfileSection({
 
         {linkingProvider === "EMBY" ? (
           <form
-            className="grid gap-3 rounded-[12px] border border-[var(--scry-line2)] bg-[var(--scry-card2)] p-4 md:max-w-xl"
+            className={`${PANEL_INSET_CLASS} grid gap-3 p-4 md:max-w-xl`}
             onSubmit={onSubmitEmbyLink}
           >
             <div className="space-y-1.5">
@@ -1360,7 +1350,7 @@ export function SettingsProfileSection({
         {isVisibleExternalAccountProvider("PLEX") &&
         linkingProvider === "PLEX" ? (
           <form
-            className="grid gap-3 rounded-[12px] border border-[var(--scry-line2)] bg-[var(--scry-card2)] p-4 md:max-w-xl"
+            className={`${PANEL_INSET_CLASS} grid gap-3 p-4 md:max-w-xl`}
             onSubmit={onSubmitPlexLink}
           >
             <div className="space-y-1.5">
@@ -1460,15 +1450,17 @@ export function SettingsProfileSection({
                   <LinkedAccountAvatar account={account} />
                   <div className="min-w-0 space-y-1">
                     <div className="truncate font-medium text-[var(--scry-ink2)]">
-                      {providerLabel(account.provider)} ·{" "}
+                      {accountProviderLabel(account)} ·{" "}
                       {account.displayName || account.username}
                     </div>
-                    <div className={PROFILE_MUTED_TEXT_CLASS}>
-                      {t("profile.linkedAccountConnection")}:{" "}
-                      {linkedAccountConnectionLabels[
-                        `${account.provider}:${account.connectionId}`
-                      ] ?? t("profile.linkedAccountUnknownConnection")}
-                    </div>
+                    {account.provider === "OIDC" ? null : (
+                      <div className={PROFILE_MUTED_TEXT_CLASS}>
+                        {t("profile.linkedAccountConnection")}:{" "}
+                        {linkedAccountConnectionLabels[
+                          `${account.provider}:${account.connectionId}`
+                        ] ?? t("profile.linkedAccountUnknownConnection")}
+                      </div>
+                    )}
                     <div className={PROFILE_MUTED_TEXT_CLASS}>
                       {t("profile.linkedAccountStatus")}: {account.status}
                     </div>

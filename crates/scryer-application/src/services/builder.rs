@@ -156,6 +156,13 @@ impl AppServicesBuilder {
         library.title_merges,
         Arc<dyn crate::location::merge::engine::TitleMergeRepository>
     );
+    // Optional: without a store no bundle is ever applied, and readers see no
+    // scene numbering and no known release groups.
+    app_services_builder_setter!(
+        with_reference_bundle_repository,
+        library.reference_bundle,
+        Arc<dyn crate::reference_bundle::ReferenceBundleRepository>
+    );
     app_services_builder_runtime_feature_setter!(
         with_plugin_http_trust_runtime,
         config.plugin_http_trust_runtime,
@@ -174,6 +181,14 @@ impl AppServicesBuilder {
     {
         self.runtime =
             AppRuntimeState::new(build_lane, config_dir, supported_plugin_required_features);
+        self
+    }
+
+    /// Turn transcoding off for the instance, as `SCRYER_DISABLE_TRANSCODING`
+    /// asks. Set after [`Self::with_runtime_environment`], which starts from
+    /// transcoding allowed.
+    pub fn with_transcoding_disabled_by_environment(mut self, disabled: bool) -> Self {
+        self.runtime.environment.transcoding_disabled_by_environment = disabled;
         self
     }
 
@@ -225,6 +240,16 @@ impl AppServicesBuilder {
         Arc<dyn UserExternalAccountRepository>
     );
     app_services_builder_setter!(with_oauth_store, identity.oauth, Arc<dyn OAuthRepository>);
+    app_services_builder_setter!(
+        with_access_store,
+        identity.access,
+        Arc<dyn crate::identity::AccessRepository>
+    );
+    app_services_builder_setter!(
+        with_oidc_store,
+        identity.oidc,
+        Arc<dyn crate::identity::oidc::OidcRepository>
+    );
     pub fn with_customization_store<T>(mut self, store: Arc<T>) -> Self
     where
         T: PluginInstallationRepository
@@ -412,6 +437,11 @@ impl AppServicesBuilder {
         with_library_renamer,
         library.library_renamer,
         Arc<dyn LibraryRenamer>
+    );
+    app_services_builder_setter!(
+        with_quality_profile_slot_store,
+        library.quality_profile_slots,
+        Arc<dyn crate::ports::QualityProfileSlotRepository>
     );
     app_services_builder_setter!(
         with_media_analyzer,
@@ -603,6 +633,11 @@ impl AppServicesBuilder {
         Arc<dyn SubtitleDownloadRepository>
     );
     app_services_builder_setter!(
+        with_subtitle_wanted,
+        workflow.subtitle_wanted,
+        Arc<dyn crate::SubtitleWantedRepository>
+    );
+    app_services_builder_setter!(
         with_staged_nzb_store,
         workflow.staged_nzb_store,
         Arc<dyn StagedNzbStore>
@@ -658,6 +693,61 @@ impl AppServicesBuilder {
         Arc<dyn crate::ports::DelayProfileRepository>
     );
     app_services_builder_setter!(
+        with_transcode_profiles,
+        config.transcode_profiles,
+        Arc<dyn crate::transcode_profiles::TranscodeProfileRepository>
+    );
+    app_services_builder_setter!(
+        with_transcode_workers,
+        config.transcode_workers,
+        Arc<dyn crate::transcoding::workers::TranscodeWorkerRepository>
+    );
+    app_services_builder_setter!(
+        with_transcode_executors,
+        config.transcode_executors,
+        Arc<dyn crate::transcoding::executors::TranscodeExecutorRepository>
+    );
+    app_services_builder_setter!(
+        with_transcode_worker_releases,
+        config.transcode_worker_releases,
+        Arc<crate::transcoding::workers::WorkerReleaseLookup>
+    );
+    app_services_builder_setter!(
+        with_transcode_worker_connections,
+        config.transcode_worker_connections,
+        Arc<dyn crate::transcoding::workers::TranscodeWorkerConnections>
+    );
+    app_services_builder_setter!(
+        with_transcode_jobs,
+        config.transcode_jobs,
+        Arc<dyn crate::transcoding::jobs::TranscodeJobRepository>
+    );
+    app_services_builder_setter!(
+        with_transcode_assembler,
+        config.transcode_assembler,
+        Arc<dyn crate::transcoding::jobs::TranscodeAssembler>
+    );
+    app_services_builder_setter!(
+        with_transcode_scratch,
+        config.transcode_scratch,
+        Option<PathBuf>
+    );
+    app_services_builder_setter!(
+        with_transcode_scratch_floor,
+        config.transcode_scratch_floor,
+        u64
+    );
+    app_services_builder_setter!(
+        with_transcode_worker_executable,
+        config.transcode_worker_executable,
+        Option<PathBuf>
+    );
+    app_services_builder_setter!(
+        with_managed_ffmpeg,
+        config.managed_ffmpeg,
+        Arc<dyn crate::transcoding::local_ffmpeg::ManagedFfmpeg>
+    );
+    app_services_builder_setter!(
         with_seeding_profiles,
         integrations.seeding_profiles,
         Arc<dyn SeedingProfileRepository>
@@ -682,13 +772,21 @@ impl AppServicesBuilder {
         integrations.srrdb_filename_lookup,
         Arc<dyn crate::ports::SrrdbFilenameLookup>
     );
+    /// The lookup's answers are kept for a while, so an import and the manual
+    /// import dialog of the same disc ask the service once.
+    pub fn with_disc_db_lookup(mut self, value: Arc<dyn crate::ports::DiscDbLookup>) -> Self {
+        self.services.integrations.disc_db_lookup = RuntimeFeature::enabled(Arc::new(
+            crate::import::thediscdb::CachedDiscDbLookup::new(value),
+        ));
+        self
+    }
     // ── Lifecycle safety probes ─────────────────────────────────────────
     app_services_builder_setter!(
         with_media_server_playback_probe,
         integrations.media_server_playback_probe,
         Arc<dyn crate::ports::MediaServerPlaybackProbe>
     );
-    // ── Media-server watch signals (RFC 137 §7.3, WP-M) ─────────────────────
+    // ── Media-server watch signals ──────────────────────────────────────────
     app_services_builder_setter!(
         with_media_server_signal_source,
         integrations.media_server_signal_source,
@@ -730,6 +828,15 @@ impl AppServicesBuilder {
             vocabulary: self.services.lists.vocabulary.clone(),
             chart_catalog: self.services.lists.chart_catalog.clone(),
         };
+        self
+    }
+    /// Not a required service: an assembly without an overlay store and
+    /// engine serves stored posters unchanged.
+    pub fn with_poster_overlays(
+        mut self,
+        value: Option<crate::overlays::AppPosterOverlayServices>,
+    ) -> Self {
+        self.services.poster_overlays = value;
         self
     }
     /// The installed list-provider plugins. Without one, every provider-origin

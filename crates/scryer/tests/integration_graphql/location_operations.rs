@@ -1317,6 +1317,7 @@ fn location_outsider() -> User {
             actor_capabilities: scryer_domain::ActorCapabilityMask::MANAGE_OWN_ACCOUNT,
             login_status: Default::default(),
             loaded: true,
+            caller: Default::default(),
         },
     }
 }
@@ -1338,6 +1339,7 @@ fn manage_one_library_actor(library_id: &str) -> User {
             actor_capabilities: scryer_domain::ActorCapabilityMask::MANAGE_OWN_ACCOUNT,
             login_status: Default::default(),
             loaded: true,
+            caller: Default::default(),
         },
     }
 }
@@ -2389,6 +2391,7 @@ async fn graphql_conflict_resolution_requires_both_import_and_title_permissions(
         error_message: None,
         search_attempts: Vec::new(),
         size_bytes: None,
+        linked_target: None,
         created_at: now.clone(),
         updated_at: now,
     };

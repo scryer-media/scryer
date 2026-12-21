@@ -44,7 +44,7 @@ import {
   buildDownloadClientTypeOptions,
   ensureDownloadClientTypeOption,
   isBuiltInDownloadClientType,
-  isHostlessDownloadClientType,
+  isHostlessDownloadClient,
   normalizeDownloadClientType,
 } from "@/lib/utils/download-clients";
 import { providerConfigValuesToRecord } from "@/lib/utils/provider-config";
@@ -542,6 +542,14 @@ export function SettingsDownloadClientsContainer({
       )?.configFields ?? []
     );
   }, [availableDownloadClientTypeOptions, downloadClientDraft.clientType]);
+  const selectedDownloadClientIsHostless = useMemo(
+    () =>
+      isHostlessDownloadClient(
+        downloadClientDraft.clientType,
+        availableDownloadClientTypeOptions,
+      ),
+    [availableDownloadClientTypeOptions, downloadClientDraft.clientType],
+  );
   const editingStoredSecretKeys = useMemo(
     () =>
       new Set<string>(
@@ -579,6 +587,7 @@ export function SettingsDownloadClientsContainer({
       selectedDownloadClientConfigFields,
       editingStoredSecretKeys,
       editingSavedConfigValues,
+      selectedDownloadClientIsHostless,
     );
     setDownloadClientDraft(draft);
     const payload = {
@@ -587,10 +596,7 @@ export function SettingsDownloadClientsContainer({
       isEnabled: draft.isEnabled,
     };
 
-    if (
-      !payload.name ||
-      (!payload.host && !isHostlessDownloadClientType(payload.clientType))
-    ) {
+    if (!payload.name || (!payload.host && !selectedDownloadClientIsHostless)) {
       const message = t("settings.downloadClientValidation");
       setGlobalStatus(message);
       return;
@@ -704,11 +710,15 @@ export function SettingsDownloadClientsContainer({
         selectedDownloadClientConfigFields,
         editingStoredSecretKeys,
         editingSavedConfigValues,
+        selectedDownloadClientIsHostless,
       ),
       proxyConfigId: draft.proxyConfigId,
     };
 
-    const blocker = downloadClientConnectionTestBlocker(draft);
+    const blocker = downloadClientConnectionTestBlocker(
+      draft,
+      selectedDownloadClientIsHostless,
+    );
     if (blocker) {
       setGlobalStatus(t(blocker));
       return;

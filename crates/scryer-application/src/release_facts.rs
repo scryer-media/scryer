@@ -98,21 +98,18 @@ fn flag(value: &Value) -> Option<bool> {
 fn texts(value: Option<&Value>) -> Vec<String> {
     value
         .and_then(Value::as_array)
-        .map(|values| values.iter().filter_map(text).collect())
-        .unwrap_or_default()
+        .map_or_default(|values| values.iter().filter_map(text).collect())
 }
 
 fn clean_list(values: Option<&Vec<String>>) -> Vec<String> {
-    values
-        .map(|values| {
-            values
-                .iter()
-                .map(|value| value.trim())
-                .filter(|value| !value.is_empty())
-                .map(str::to_string)
-                .collect()
-        })
-        .unwrap_or_default()
+    values.map_or_default(|values| {
+        values
+            .iter()
+            .map(|value| value.trim())
+            .filter(|value| !value.is_empty())
+            .map(str::to_string)
+            .collect()
+    })
 }
 
 /// The bare IMDb number, zero padded to seven digits, or `None` when the value

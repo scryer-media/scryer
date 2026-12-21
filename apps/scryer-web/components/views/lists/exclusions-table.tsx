@@ -36,6 +36,7 @@ import {
 
 import { ExclusionTitleSearch } from "./exclusion-title-search";
 import { useFacets } from "@/lib/facets/use-facets";
+import { TABLE_FRAME_CLASS } from "@/lib/utils/panel-styles";
 
 const ALL_LISTS = "__all__";
 
@@ -205,10 +206,7 @@ export function ExclusionsTable({
           {t("lists.exclusions.empty")}
         </p>
       ) : (
-        <Table
-          id="list-exclusions-table"
-          wrapperClassName="rounded-[12px] border border-[var(--scry-border3)]"
-        >
+        <Table id="list-exclusions-table" wrapperClassName={TABLE_FRAME_CLASS}>
           <TableHeader>
             <TableRow>
               <TableHead>{t("lists.exclusions.titleLabel")}</TableHead>

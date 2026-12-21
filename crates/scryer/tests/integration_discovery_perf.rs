@@ -367,7 +367,7 @@ async fn seed_catalog(
             }
             for episode in 0..count {
                 let season = episode / 10 + 1;
-                if episode % 10 == 0 {
+                if episode.is_multiple_of(10) {
                     collections.push(format!(
                         "('{id}-s{season}', '{id}', 'season', '{season}', 'Season {season}',
                           '2026-01-01T00:00:00Z')"
@@ -623,93 +623,85 @@ async fn seed_discovery(
             .expect("run should upsert");
     }
 
-    let subjects = (0..shape.catalog_titles)
-        .map(|index| {
-            let facet = shape.facet(index);
-            DiscoverySubmittedSubjectRecord {
-                run_id: CONTEXT_RUN_ID.to_string(),
-                subject_key: format!("subject:{index}"),
-                title_id: Some(format!("perf-title-{index}")),
-                library_id: Some(libraries[facet].clone()),
-                library_facet: Some(facet.to_string()),
-                title_kind: Some(facet.to_string()),
-                display_title: Some(format!("Perf Title {index}")),
-                external_ids_json: "[]".to_string(),
-                raw_subject_json: "{}".to_string(),
-            }
-        })
-        .collect::<Vec<_>>();
+    let subjects = Vec::from_fn(shape.catalog_titles, |index| {
+        let facet = shape.facet(index);
+        DiscoverySubmittedSubjectRecord {
+            run_id: CONTEXT_RUN_ID.to_string(),
+            subject_key: format!("subject:{index}"),
+            title_id: Some(format!("perf-title-{index}")),
+            library_id: Some(libraries[facet].clone()),
+            library_facet: Some(facet.to_string()),
+            title_kind: Some(facet.to_string()),
+            display_title: Some(format!("Perf Title {index}")),
+            external_ids_json: "[]".to_string(),
+            raw_subject_json: "{}".to_string(),
+        }
+    });
     store
         .replace_discovery_submitted_subjects(CONTEXT_RUN_ID, &subjects)
         .await
         .expect("subjects should store");
 
-    let context_items = (0..shape.context_pool)
-        .map(|index| {
-            let (target_key, kind) = pool_target(index, shape);
-            let subject = index % shape.catalog_titles.max(1);
-            let facet = shape.facet(subject);
-            pool_item(
-                CONTEXT_RUN_ID,
-                "context_snapshot",
-                index,
-                target_key,
-                kind,
-                None,
-                vec![DiscoveryItemLibraryProvenanceRecord {
-                    subject_key: format!("subject:{subject}"),
-                    title_id: Some(format!("perf-title-{subject}")),
-                    library_id: Some(libraries[facet].clone()),
-                }],
-                vec![format!("subject:{subject}")],
-            )
-        })
-        .collect::<Vec<_>>();
+    let context_items = Vec::from_fn(shape.context_pool, |index| {
+        let (target_key, kind) = pool_target(index, shape);
+        let subject = index % shape.catalog_titles.max(1);
+        let facet = shape.facet(subject);
+        pool_item(
+            CONTEXT_RUN_ID,
+            "context_snapshot",
+            index,
+            target_key,
+            kind,
+            None,
+            vec![DiscoveryItemLibraryProvenanceRecord {
+                subject_key: format!("subject:{subject}"),
+                title_id: Some(format!("perf-title-{subject}")),
+                library_id: Some(libraries[facet].clone()),
+            }],
+            vec![format!("subject:{subject}")],
+        )
+    });
     store
         .replace_discovery_items(CONTEXT_RUN_ID, &context_items)
         .await
         .expect("context items should store");
 
     let now = Utc::now();
-    let sections = (0..PUBLIC_SECTION_COUNT)
-        .map(|index| DiscoverySectionRecord {
-            id: format!("{PUBLIC_RUN_ID}:section:{index}"),
-            run_id: PUBLIC_RUN_ID.to_string(),
-            section_id: format!("perf_public_{index}"),
-            section_type: if index == 0 { "TRENDING" } else { "POPULAR" }.to_string(),
-            surface: "public".to_string(),
-            title: format!("Perf Public {index}"),
-            sort_index: index as i32,
-            created_at: now,
-            updated_at: now,
-        })
-        .collect::<Vec<_>>();
+    let sections = Vec::from_fn(PUBLIC_SECTION_COUNT, |index| DiscoverySectionRecord {
+        id: format!("{PUBLIC_RUN_ID}:section:{index}"),
+        run_id: PUBLIC_RUN_ID.to_string(),
+        section_id: format!("perf_public_{index}"),
+        section_type: if index == 0 { "TRENDING" } else { "POPULAR" }.to_string(),
+        surface: "public".to_string(),
+        title: format!("Perf Public {index}"),
+        sort_index: index as i32,
+        created_at: now,
+        updated_at: now,
+    });
     store
         .replace_discovery_sections(PUBLIC_RUN_ID, &sections)
         .await
         .expect("sections should store");
-    let public_items = (0..PUBLIC_SECTION_COUNT * PUBLIC_ITEMS_PER_SECTION)
-        .map(|index| {
-            // Public items overlap the context pool every third item so
-            // cross-shelf deduplication has duplicates to fold.
-            let pool_index = if index % 3 == 0 {
-                index
-            } else {
-                90_000 + index
-            };
-            let (target_key, kind) = pool_target(pool_index, shape);
-            pool_item(
-                PUBLIC_RUN_ID,
-                "public_feed",
-                index,
-                target_key,
-                kind,
-                Some(format!("perf_public_{}", index / PUBLIC_ITEMS_PER_SECTION)),
-                Vec::new(),
-                Vec::new(),
-            )
-        })
-        .collect::<Vec<_>>();
+    let public_items = Vec::from_fn(PUBLIC_SECTION_COUNT * PUBLIC_ITEMS_PER_SECTION, |index| {
+        // Public items overlap the context pool every third item so
+        // cross-shelf deduplication has duplicates to fold.
+        let pool_index = if index.is_multiple_of(3) {
+            index
+        } else {
+            90_000 + index
+        };
+        let (target_key, kind) = pool_target(pool_index, shape);
+        pool_item(
+            PUBLIC_RUN_ID,
+            "public_feed",
+            index,
+            target_key,
+            kind,
+            Some(format!("perf_public_{}", index / PUBLIC_ITEMS_PER_SECTION)),
+            Vec::new(),
+            Vec::new(),
+        )
+    });
     store
         .replace_discovery_items(PUBLIC_RUN_ID, &public_items)
         .await

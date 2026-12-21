@@ -1,4 +1,5 @@
 use super::*;
+use std::assert_matches;
 
 #[tokio::test]
 async fn editing_indexer_credentials_keeps_omitted_proxy_assignment_for_validation() {
@@ -21,8 +22,8 @@ async fn editing_indexer_credentials_keeps_omitted_proxy_assignment_for_validati
         )
         .await
         .expect_err("omission must validate through the assigned proxy");
-    assert!(
-        matches!(&error, AppError::Validation(message) | AppError::ValidationRefused { message, .. } | AppError::ValidationRefusedWithCount { message, .. } if message == "Proxy configuration was not found."),
+    assert_matches!(
+        &error, AppError::Validation(message) | AppError::ValidationRefused { message, .. } | AppError::ValidationRefusedWithCount { message, .. } if message == "Proxy configuration was not found.",
         "{error}"
     );
     let unchanged = app

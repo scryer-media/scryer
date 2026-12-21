@@ -29,6 +29,8 @@ import {
   SCORING_PERSONA_KEY,
   SET_PERMISSIONS_LINUX_KEY,
   QUALITY_PROFILE_SCOPE_IDS,
+  ANIME_MONITOR_SPECIALS_KEY,
+  SERIES_MONITOR_SPECIALS_KEY,
 } from "@/lib/constants/settings";
 import type { ViewId } from "@/components/root/types";
 import type { SearchableQualityProfileBody } from "@/lib/utils/media-content";
@@ -382,8 +384,8 @@ export function useMediaSettings({
   const [categoryMonitorSpecials, setCategoryMonitorSpecials] = React.useState<
     Record<ViewCategoryId, string>
   >({
-    MOVIE: "true",
-    SERIES: "true",
+    MOVIE: "false",
+    SERIES: "false",
     ANIME: "false",
   });
   const [categoryInterSeasonMovies, setCategoryInterSeasonMovies] =
@@ -472,9 +474,15 @@ export function useMediaSettings({
             recapPolicy: value,
           };
           break;
-        case "anime.monitor_specials":
+        case ANIME_MONITOR_SPECIALS_KEY:
           input = {
             scope: "ANIME",
+            monitorSpecials: boolValue,
+          };
+          break;
+        case SERIES_MONITOR_SPECIALS_KEY:
+          input = {
+            scope: "SERIES",
             monitorSpecials: boolValue,
           };
           break;
@@ -905,6 +913,16 @@ export function useMediaSettings({
             nextPolicy,
           );
         });
+
+        if (mediaSettings.scope === "SERIES") {
+          setCategoryMonitorSpecials((previous) =>
+            updateFacetScopedStringRecord(
+              previous,
+              mediaSettingsScopeId,
+              mediaSettings.monitorSpecials ? "true" : "false",
+            ),
+          );
+        }
 
         if (mediaSettings.scope === "ANIME") {
           const animeSettings = normalizeAnimeMediaSettings(mediaSettings);
@@ -1418,6 +1436,8 @@ export function useMediaSettings({
                   }
                 : activeQualityScopeId === "SERIES"
                   ? {
+                      monitorSpecials:
+                        categoryMonitorSpecials.SERIES === "true",
                       plexmatchWriteOnImport:
                         plexmatchWriteOnImport[activeQualityScopeId] === "true",
                     }
@@ -1543,7 +1563,8 @@ export function useMediaSettings({
         "rename.missing_metadata_policy.anime.global",
         "anime.filler_policy",
         "anime.recap_policy",
-        "anime.monitor_specials",
+        ANIME_MONITOR_SPECIALS_KEY,
+        SERIES_MONITOR_SPECIALS_KEY,
         "anime.inter_season_movies",
         "anime.monitor_filler_movies",
         NFO_WRITE_ON_IMPORT_MOVIE_KEY,

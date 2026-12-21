@@ -1,7 +1,11 @@
 import * as React from "react";
 import { useLocation, useNavigate } from "react-router";
 import { useClient } from "urql";
-import { toast } from "sonner";
+import { toast } from "@/components/ui/sonner";
+import {
+  ToursContext,
+  type ToursContextValue,
+} from "@/lib/context/tours-context";
 import { useTranslate } from "@/lib/context/translate-context";
 import { useUiSettings } from "@/lib/context/ui-settings-context";
 import { recordMyUiToursMutation } from "@/lib/graphql/mutations";
@@ -11,13 +15,18 @@ import {
   useIsMobile,
 } from "@/lib/hooks/use-mobile";
 import { usePermissions } from "@/lib/hooks/use-permissions";
+import { useSearchContext } from "@/lib/context/search-context";
+import { useCatalogFacets } from "@/lib/facets/use-facets";
 import { TOUR_REGISTRY } from "@/lib/tours/registry";
 import {
   nextTourToOffer,
+  stepRoute,
+  stepStops,
   toursSettledBy,
   visibleSteps,
 } from "@/lib/tours/selection";
 import type { TourDefinition, TourGateContext } from "@/lib/tours/types";
+import { useTranscodingAvailable } from "@/lib/hooks/use-transcoding-available";
 import type {
   RecordMyUiToursInput,
   UiSettings,
@@ -27,20 +36,12 @@ import type {
 // Only an account with a tour to see downloads the overlay.
 const TourOverlay = React.lazy(() => import("./tour-overlay"));
 
-type ToursContextValue = {
-  /** Opens a tour from its first step, e.g. from a "Replay the tour" menu item. */
-  startTour: (tourId: string) => void;
-  /** The tour on screen, or null. */
-  activeTourId: string | null;
-};
-
-const ToursContext = React.createContext<ToursContextValue | null>(null);
-
-export function useTours(): ToursContextValue {
-  const value = React.useContext(ToursContext);
-  if (!value) throw new Error("useTours must be used within TourProvider");
-  return value;
-}
+/**
+ * Where the viewer is: the step, and how many of the stops on the way to its
+ * target (`stepStops`) have been opened. All of them opened means the step is
+ * where it points.
+ */
+const NO_POSITION = { tourId: "", index: 0, hop: 0 };
 
 /**
  * Offers the guided tours of `registry` to the signed-in account: onboarding
@@ -64,9 +65,12 @@ export function TourProvider({
   const { uiSettings, uiSettingsLoaded, setUiSettings } = useUiSettings();
   const permissions = usePermissions(user);
   const isMobile = useIsMobile(ROOT_SHELL_MOBILE_BREAKPOINT);
+  // The catalog the tour opens: the first one this account has.
+  const catalogView = useCatalogFacets().viewIds[0] ?? null;
+  const transcodingAvailable = useTranscodingAvailable();
   const gateContext = React.useMemo<TourGateContext>(
-    () => ({ permissions, isMobile }),
-    [permissions, isMobile],
+    () => ({ permissions, isMobile, catalogView, transcodingAvailable }),
+    [permissions, isMobile, catalogView, transcodingAvailable],
   );
 
   // Tours ended in this page view, ahead of the server's answer, so a slow or
@@ -75,7 +79,18 @@ export function TourProvider({
     () => new Set(),
   );
   const [replay, setReplay] = React.useState<string | null>(null);
-  const [position, setPosition] = React.useState({ tourId: "", index: 0 });
+  const [position, setPosition] = React.useState(NO_POSITION);
+
+  // The invitation lasts until the search it opened is closed.
+  const { isGlobalSearchPanelOpen, openGlobalSearchPanel } = useSearchContext();
+  const [searchInvited, setSearchInvited] = React.useState(false);
+  const [searchWasOpen, setSearchWasOpen] = React.useState(
+    isGlobalSearchPanelOpen,
+  );
+  if (searchWasOpen !== isGlobalSearchPanelOpen) {
+    setSearchWasOpen(isGlobalSearchPanelOpen);
+    if (!isGlobalSearchPanelOpen) setSearchInvited(false);
+  }
 
   const recorded = React.useMemo(() => {
     const ids = new Set(endedHere);
@@ -100,28 +115,20 @@ export function TourProvider({
       : 0;
   const step = steps[index];
 
-  // A step whose target lives on another page opens that page when the step
-  // starts, and only then: the viewer is never pulled back to it afterwards.
-  // A step that names the navigation it goes through first points at that
-  // entry, and the page changes once the arrow has been drawn to it.
-  const stepKey = activeTour && step ? `${activeTour.id}/${step.id}` : null;
-  const stepRoute = step?.route;
-  const [routedKey, setRoutedKey] = React.useState<string | null>(null);
-  const needsRoute =
-    stepKey !== null &&
-    stepRoute !== undefined &&
-    routedKey !== stepKey &&
-    location.pathname !== stepRoute;
-  const pointAt = needsRoute ? step?.via : undefined;
-  const openStepRoute = React.useCallback(() => {
-    if (!stepKey || !stepRoute) return;
-    setRoutedKey(stepKey);
-    navigate(stepRoute);
-  }, [stepKey, stepRoute, navigate]);
-  const routeDirectly = needsRoute && !pointAt;
+  const stopCount = stepStops(step).length;
+  const hop =
+    activeTour && position.tourId === activeTour.id
+      ? Math.min(position.hop, stopCount)
+      : 0;
+  const shownPanel = hop >= stopCount ? (step?.panel?.id ?? null) : null;
+
+  // The next page's code loads while this step is read, so the page is there
+  // when the viewer moves on.
+  const loadNextPage = steps[index + 1]?.load;
   React.useEffect(() => {
-    if (routeDirectly) openStepRoute();
-  }, [routeDirectly, openStepRoute]);
+    // A failed load is reported by the page itself when it opens.
+    loadNextPage?.().catch(() => undefined);
+  }, [loadNextPage]);
 
   const end = React.useCallback(
     (outcome: UiTourOutcome) => {
@@ -129,8 +136,7 @@ export function TourProvider({
       const tourIds = toursSettledBy(activeTour, registry, recorded);
       setEndedHere((current) => new Set([...current, ...tourIds]));
       setReplay(null);
-      setRoutedKey(null);
-      setPosition({ tourId: "", index: 0 });
+      setPosition(NO_POSITION);
       void client
         .mutation<
           { recordMyUiTours?: UiSettings },
@@ -148,25 +154,48 @@ export function TourProvider({
     [activeTour, client, recorded, registry, setUiSettings, t],
   );
 
-  const goTo = React.useCallback(
-    (nextIndex: number) => {
-      if (!activeTour) return;
-      setRoutedKey(null);
-      setPosition({ tourId: activeTour.id, index: nextIndex });
-    },
-    [activeTour],
-  );
+  const finish = () => {
+    end("COMPLETED");
+    if (activeTour?.finish !== "search") return;
+    setSearchInvited(true);
+    openGlobalSearchPanel(true);
+  };
+
+  // Forward, a step walks through the menu to its page. Going back, or on a
+  // phone, where the menu is folded away, its page opens at once.
+  const goTo = (nextIndex: number, walk: boolean) => {
+    if (!activeTour) return;
+    const next = steps[nextIndex];
+    const route = stepRoute(next);
+    const stops = stepStops(next).length;
+    const onPage = location.pathname === route;
+    const direct = !walk || isMobile || onPage;
+    setPosition({
+      tourId: activeTour.id,
+      index: nextIndex,
+      hop: direct ? stops : 0,
+    });
+    if (direct && route !== undefined && !onPage) navigate(route);
+  };
+  // Opens what the step is pointing at: a menu entry's page, or its panel.
+  const openHop = () => {
+    if (!activeTour || hop >= stopCount) return;
+    setPosition({ tourId: activeTour.id, index, hop: hop + 1 });
+    const route = step?.path?.hops[hop]?.route;
+    if (route !== undefined && location.pathname !== route) navigate(route);
+  };
 
   const contextValue = React.useMemo<ToursContextValue>(
     () => ({
       startTour: (tourId: string) => {
-        setRoutedKey(null);
-        setPosition({ tourId, index: 0 });
+        setPosition({ ...NO_POSITION, tourId });
         setReplay(tourId);
       },
       activeTourId: activeTour?.id ?? null,
+      shownPanel,
+      isSearchInvited: searchInvited,
     }),
-    [activeTour],
+    [activeTour, shownPanel, searchInvited],
   );
 
   return (
@@ -178,18 +207,16 @@ export function TourProvider({
             key={activeTour.id}
             steps={steps}
             index={index}
-            pointAt={pointAt}
-            onPointed={openStepRoute}
             reduceMotion={uiSettings.reduceMotion}
-            onBack={() => goTo(Math.max(0, index - 1))}
+            hop={hop}
+            onOpenHop={openHop}
+            docked={isMobile}
+            leadsOn={activeTour.finish !== undefined}
+            onBack={() => goTo(Math.max(0, index - 1), false)}
             onNext={() =>
-              index >= steps.length - 1 ? end("COMPLETED") : goTo(index + 1)
+              index >= steps.length - 1 ? finish() : goTo(index + 1, true)
             }
             onSkip={() => end("SKIPPED")}
-            onAction={(route) => {
-              end("COMPLETED");
-              navigate(route);
-            }}
           />
         </React.Suspense>
       ) : null}

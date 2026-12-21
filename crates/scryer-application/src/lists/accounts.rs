@@ -183,7 +183,7 @@ impl ListAccountRuntime {
         if backoffs.len() >= MAX_REFRESH_BACKOFFS && !backoffs.contains_key(id) {
             backoffs.retain(|_, backoff| backoff.next_attempt_at > now);
         }
-        let failures = backoffs.get(id).map_or(0, |backoff| backoff.failures);
+        let failures = backoffs.get(id).map_or_default(|backoff| backoff.failures);
         let backoff = RefreshBackoff {
             failures,
             next_attempt_at: now + Duration::seconds(LOCAL_FAILURE_PAUSE_SECONDS),
@@ -997,9 +997,7 @@ impl AppUseCase {
         let challenge = if protocol_provider == "mal" {
             verifier.clone()
         } else {
-            URL_SAFE_NO_PAD.encode(
-                aws_lc_rs::digest::digest(&aws_lc_rs::digest::SHA256, verifier.as_bytes()).as_ref(),
-            )
+            scryer_oauth::pkce::s256_challenge(&verifier)
         };
         let id = Id::new().0;
         let now = Utc::now();

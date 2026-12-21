@@ -18,9 +18,9 @@ use scryer_application::{
     POST_PROCESSING_SCRIPT_MOVIE_KEY, POST_PROCESSING_SCRIPT_SERIES_KEY,
     POST_PROCESSING_TIMEOUT_KEY, QUALITY_PROFILE_CATALOG_KEY, QUALITY_PROFILE_ID_KEY,
     QUALITY_PROFILE_INHERIT_VALUE, QualityProfile, QualityProfileRepository,
-    RECYCLE_BIN_ENABLED_KEY, RECYCLE_BIN_PATH_KEY, RECYCLE_BIN_RETENTION_DAYS_KEY,
-    RENAME_COLLISION_POLICY_GLOBAL_KEY, RENAME_COLLISION_POLICY_KEY,
-    RENAME_COLLISION_POLICY_MOVIE_GLOBAL_KEY, RENAME_ENABLED_KEY,
+    RECYCLE_BIN_ENABLED_KEY, RECYCLE_BIN_FREE_SPACE_CLEARING_KEY, RECYCLE_BIN_PATH_KEY,
+    RECYCLE_BIN_RETENTION_DAYS_KEY, RENAME_COLLISION_POLICY_GLOBAL_KEY,
+    RENAME_COLLISION_POLICY_KEY, RENAME_COLLISION_POLICY_MOVIE_GLOBAL_KEY, RENAME_ENABLED_KEY,
     RENAME_MISSING_METADATA_POLICY_GLOBAL_KEY, RENAME_MISSING_METADATA_POLICY_KEY,
     RENAME_MISSING_METADATA_POLICY_MOVIE_GLOBAL_KEY, RENAME_TEMPLATE_ANIME_GLOBAL_KEY,
     RENAME_TEMPLATE_KEY, RENAME_TEMPLATE_MOVIE_GLOBAL_KEY, RENAME_TEMPLATE_SERIES_GLOBAL_KEY,
@@ -52,6 +52,7 @@ pub(crate) const SETTINGS_CATEGORY_MEDIA: &str = "media";
 pub(crate) const SETTINGS_CATEGORY_ACQUISITION: &str = "acquisition";
 pub(crate) const SETTINGS_CATEGORY_POST_PROCESSING: &str = "post_processing";
 pub(crate) const SETTINGS_CATEGORY_SUBTITLES: &str = "subtitles";
+pub(crate) const SETTINGS_CATEGORY_TRANSCODING: &str = "transcoding";
 pub(crate) const SETTINGS_CATEGORY_GENERAL: &str = "general";
 pub(crate) const SETTINGS_CATEGORY_SECURITY: &str = "security";
 
@@ -180,6 +181,16 @@ pub(crate) fn service_setting_seeds() -> &'static [ServiceSettingSeed] {
             key_name: RECYCLE_BIN_RETENTION_DAYS_KEY,
             data_type: "number",
             default_value_json: "7",
+            is_sensitive: false,
+        },
+        // Clearing for free space is off until an operator turns it on; the
+        // unit and value are the ones the reader falls back to.
+        ServiceSettingSeed {
+            category: SETTINGS_CATEGORY_MEDIA,
+            scope: SETTINGS_SCOPE_MEDIA,
+            key_name: RECYCLE_BIN_FREE_SPACE_CLEARING_KEY,
+            data_type: "json",
+            default_value_json: r#"{"enabled":false,"unit":"percent","value":10}"#,
             is_sensitive: false,
         },
         // Import-copy verification depth (FR-042). Without a definition the
@@ -340,6 +351,17 @@ pub(crate) fn service_setting_seeds() -> &'static [ServiceSettingSeed] {
             category: SETTINGS_CATEGORY_GENERAL,
             scope: SETTINGS_SCOPE_SYSTEM,
             key_name: scryer_application::SRRDB_FILENAME_RECOVERY_ENABLED_KEY,
+            data_type: "boolean",
+            default_value_json: "false",
+            is_sensitive: false,
+        },
+        // Instance-wide opt in for asking TheDiscDB which title of a Blu-ray
+        // is the film. Seeded false so no install contacts the third-party
+        // service until an administrator opts in.
+        ServiceSettingSeed {
+            category: SETTINGS_CATEGORY_GENERAL,
+            scope: SETTINGS_SCOPE_SYSTEM,
+            key_name: scryer_application::THEDISCDB_LOOKUP_ENABLED_KEY,
             data_type: "boolean",
             default_value_json: "false",
             is_sensitive: false,
@@ -578,7 +600,7 @@ pub(crate) fn service_setting_seeds() -> &'static [ServiceSettingSeed] {
             scope: SETTINGS_SCOPE_SYSTEM,
             key_name: RENAME_TEMPLATE_MOVIE_GLOBAL_KEY,
             data_type: "string",
-            default_value_json: "\"{title} ({year}) - {quality}.{ext}\"",
+            default_value_json: "\"{title} ({year}) - {quality}{?quality_profile: - {quality_profile}}.{ext}\"",
             is_sensitive: false,
         },
         ServiceSettingSeed {
@@ -586,7 +608,7 @@ pub(crate) fn service_setting_seeds() -> &'static [ServiceSettingSeed] {
             scope: SETTINGS_SCOPE_SYSTEM,
             key_name: RENAME_TEMPLATE_SERIES_GLOBAL_KEY,
             data_type: "string",
-            default_value_json: "\"{title} - S{season:2}E{episode:2} - {quality}.{ext}\"",
+            default_value_json: "\"{title} - S{season:2}E{episode:2} - {quality}{?quality_profile: - {quality_profile}}.{ext}\"",
             is_sensitive: false,
         },
         ServiceSettingSeed {
@@ -594,7 +616,7 @@ pub(crate) fn service_setting_seeds() -> &'static [ServiceSettingSeed] {
             scope: SETTINGS_SCOPE_SYSTEM,
             key_name: RENAME_TEMPLATE_ANIME_GLOBAL_KEY,
             data_type: "string",
-            default_value_json: "\"{title} - S{season_order:2}E{episode:2}{?absolute_episode: ({absolute_episode})}{?episode_title: - {episode_title|truncate:64}} - {quality}.{ext}\"",
+            default_value_json: "\"{title} - S{season_order:2}E{episode:2}{?absolute_episode: ({absolute_episode})}{?episode_title: - {episode_title|truncate:64}} - {quality}{?quality_profile: - {quality_profile}}.{ext}\"",
             is_sensitive: false,
         },
         ServiceSettingSeed {
@@ -1064,6 +1086,14 @@ pub(crate) fn service_setting_seeds() -> &'static [ServiceSettingSeed] {
         ServiceSettingSeed {
             category: SETTINGS_CATEGORY_MEDIA,
             scope: SETTINGS_SCOPE_SYSTEM,
+            key_name: "series.monitor_specials",
+            data_type: "string",
+            default_value_json: "\"false\"",
+            is_sensitive: false,
+        },
+        ServiceSettingSeed {
+            category: SETTINGS_CATEGORY_MEDIA,
+            scope: SETTINGS_SCOPE_SYSTEM,
             key_name: "anime.inter_season_movies",
             data_type: "string",
             default_value_json: "\"true\"",
@@ -1389,14 +1419,6 @@ pub(crate) fn service_setting_seeds() -> &'static [ServiceSettingSeed] {
         ServiceSettingSeed {
             category: SETTINGS_CATEGORY_SUBTITLES,
             scope: SETTINGS_SCOPE_SYSTEM,
-            key_name: "subtitles.languages",
-            data_type: "json",
-            default_value_json: "[]",
-            is_sensitive: false,
-        },
-        ServiceSettingSeed {
-            category: SETTINGS_CATEGORY_SUBTITLES,
-            scope: SETTINGS_SCOPE_SYSTEM,
             key_name: "subtitles.auto_download_on_import",
             data_type: "boolean",
             default_value_json: "false",
@@ -1455,7 +1477,7 @@ pub(crate) fn service_setting_seeds() -> &'static [ServiceSettingSeed] {
             scope: SETTINGS_SCOPE_SYSTEM,
             key_name: "subtitles.sync_threshold_series",
             data_type: "number",
-            default_value_json: "90",
+            default_value_json: "99",
             is_sensitive: false,
         },
         ServiceSettingSeed {
@@ -1463,7 +1485,7 @@ pub(crate) fn service_setting_seeds() -> &'static [ServiceSettingSeed] {
             scope: SETTINGS_SCOPE_SYSTEM,
             key_name: "subtitles.sync_threshold_movie",
             data_type: "number",
-            default_value_json: "70",
+            default_value_json: "98",
             is_sensitive: false,
         },
         ServiceSettingSeed {
@@ -1477,9 +1499,116 @@ pub(crate) fn service_setting_seeds() -> &'static [ServiceSettingSeed] {
         ServiceSettingSeed {
             category: SETTINGS_CATEGORY_SUBTITLES,
             scope: SETTINGS_SCOPE_SYSTEM,
+            key_name: "subtitles.count_embedded_image_subtitles",
+            data_type: "boolean",
+            default_value_json: "true",
+            is_sensitive: false,
+        },
+        ServiceSettingSeed {
+            category: SETTINGS_CATEGORY_SUBTITLES,
+            scope: SETTINGS_SCOPE_SYSTEM,
+            key_name: "subtitles.upgrade_enabled",
+            data_type: "boolean",
+            default_value_json: "true",
+            is_sensitive: false,
+        },
+        ServiceSettingSeed {
+            category: SETTINGS_CATEGORY_SUBTITLES,
+            scope: SETTINGS_SCOPE_SYSTEM,
+            key_name: "subtitles.clean_downloaded_subtitles",
+            data_type: "boolean",
+            default_value_json: "false",
+            is_sensitive: false,
+        },
+        ServiceSettingSeed {
+            category: SETTINGS_CATEGORY_SUBTITLES,
+            scope: SETTINGS_SCOPE_SYSTEM,
+            key_name: "subtitles.ocr_enabled",
+            data_type: "boolean",
+            default_value_json: "false",
+            is_sensitive: false,
+        },
+        ServiceSettingSeed {
+            category: SETTINGS_CATEGORY_SUBTITLES,
+            scope: SETTINGS_SCOPE_SYSTEM,
+            key_name: "subtitles.ocr_backlog_time",
+            data_type: "string",
+            default_value_json: "\"01:00\"",
+            is_sensitive: false,
+        },
+        ServiceSettingSeed {
+            category: SETTINGS_CATEGORY_SUBTITLES,
+            scope: SETTINGS_SCOPE_SYSTEM,
+            key_name: "subtitles.ocr_backlog_hours",
+            data_type: "number",
+            default_value_json: "5",
+            is_sensitive: false,
+        },
+        ServiceSettingSeed {
+            category: SETTINGS_CATEGORY_SUBTITLES,
+            scope: SETTINGS_SCOPE_SYSTEM,
+            key_name: "subtitles.upgrade_window_days",
+            data_type: "number",
+            default_value_json: "7",
+            is_sensitive: false,
+        },
+        ServiceSettingSeed {
+            category: SETTINGS_CATEGORY_SUBTITLES,
+            scope: SETTINGS_SCOPE_SYSTEM,
             key_name: ENHANCED_SUBSYNC_016_MIGRATION_STATE_KEY,
             data_type: "string",
             default_value_json: "\"none\"",
+            is_sensitive: false,
+        },
+        ServiceSettingSeed {
+            category: SETTINGS_CATEGORY_TRANSCODING,
+            scope: SETTINGS_SCOPE_SYSTEM,
+            key_name: scryer_application::transcoding::TRANSCODE_PAUSED_KEY,
+            data_type: "boolean",
+            default_value_json: "false",
+            is_sensitive: false,
+        },
+        // No windows: transcoding is allowed at any time.
+        ServiceSettingSeed {
+            category: SETTINGS_CATEGORY_TRANSCODING,
+            scope: SETTINGS_SCOPE_SYSTEM,
+            key_name: scryer_application::transcoding::TRANSCODE_SCHEDULE_KEY,
+            data_type: "json",
+            default_value_json: "{\"windows\":[]}",
+            is_sensitive: false,
+        },
+        ServiceSettingSeed {
+            category: SETTINGS_CATEGORY_TRANSCODING,
+            scope: SETTINGS_SCOPE_SYSTEM,
+            key_name: scryer_application::transcoding::local_ffmpeg::LOCAL_FFMPEG_ENABLED_KEY,
+            data_type: "boolean",
+            default_value_json: "false",
+            is_sensitive: false,
+        },
+        // Automatic: each library on Scryer's machine chooses its threads.
+        ServiceSettingSeed {
+            category: SETTINGS_CATEGORY_TRANSCODING,
+            scope: SETTINGS_SCOPE_SYSTEM,
+            key_name: scryer_application::transcoding::local_ffmpeg::LOCAL_FFMPEG_CPU_THREADS_KEY,
+            data_type: "number",
+            default_value_json: "null",
+            is_sensitive: false,
+        },
+        // No managed ffmpeg until the operator installs one.
+        ServiceSettingSeed {
+            category: SETTINGS_CATEGORY_TRANSCODING,
+            scope: SETTINGS_SCOPE_SYSTEM,
+            key_name: scryer_application::transcoding::local_ffmpeg::install::MANAGED_FFMPEG_INSTALLED_KEY,
+            data_type: "json",
+            default_value_json: "null",
+            is_sensitive: false,
+        },
+        ServiceSettingSeed {
+            category: SETTINGS_CATEGORY_TRANSCODING,
+            scope: SETTINGS_SCOPE_SYSTEM,
+            key_name: scryer_application::transcoding::local_ffmpeg::install::MANAGED_FFMPEG_AUTO_UPDATE_KEY,
+            data_type: "boolean",
+            default_value_json: "false",
             is_sensitive: false,
         },
         ServiceSettingSeed {
@@ -3256,6 +3385,18 @@ mod tests {
                 && seed.key_name == scryer_application::DISCOVERY_PERSONALIZED_ENABLED_KEY
                 && seed.data_type == "boolean"
                 && seed.default_value_json == "true"
+                && !seed.is_sensitive
+        }));
+    }
+
+    #[test]
+    fn service_setting_seeds_include_thediscdb_lookup_default() {
+        assert!(service_setting_seeds().iter().any(|seed| {
+            seed.category == SETTINGS_CATEGORY_GENERAL
+                && seed.scope == SETTINGS_SCOPE_SYSTEM
+                && seed.key_name == scryer_application::THEDISCDB_LOOKUP_ENABLED_KEY
+                && seed.data_type == "boolean"
+                && seed.default_value_json == "false"
                 && !seed.is_sensitive
         }));
     }

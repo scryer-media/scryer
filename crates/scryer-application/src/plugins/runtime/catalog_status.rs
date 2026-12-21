@@ -6,8 +6,7 @@ impl AppUseCase {
 
         let stored_status_record = self.load_stored_plugin_catalog_status().await?;
         let (mut stored_status, stored_checked_at) = stored_status_record
-            .map(|(payload, checked_at)| (payload, Some(checked_at)))
-            .unwrap_or_default();
+            .map_or_default(|(payload, checked_at)| (payload, Some(checked_at)));
         // Older versions persisted a refresh block on failure, preventing retries.
         stored_status
             .blocked_actions
@@ -127,8 +126,7 @@ impl AppUseCase {
         Ok(self
             .load_stored_plugin_catalog_status()
             .await?
-            .map(|(payload, _)| payload)
-            .unwrap_or_default())
+            .map_or_default(|(payload, _)| payload))
     }
 }
 impl AppUseCase {

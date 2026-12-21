@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" data-scryer-version="1">
+  <!-- Scryer lifecycle countdown for 16:9 episode title cards: one line in
+       a full-width band along the bottom, sized to stay legible on the
+       small cards episode lists show. -->
+  <g data-scryer-if="lifecycle_days_left">
+    <rect x="0" y="850" width="1920" height="230" fill="#b3261e" fill-opacity="0.92"/>
+    <text data-scryer-if="lifecycle_days_left=0" x="960" y="1010" font-family="Inter" font-weight="700" font-size="130" fill="#ffffff" text-anchor="middle">LEAVING TODAY</text>
+    <text data-scryer-if="lifecycle_days_left=1" x="960" y="1010" font-family="Inter" font-weight="700" font-size="130" fill="#ffffff" text-anchor="middle">LEAVING TOMORROW</text>
+    <text data-scryer-unless="lifecycle_days_left=0|1" x="960" y="1010" font-family="Inter" font-weight="700" font-size="130" fill="#ffffff" text-anchor="middle" data-scryer-fit="60 885 1800 160">LEAVING IN {{lifecycle_days_left}} DAYS</text>
+  </g>
+</svg>

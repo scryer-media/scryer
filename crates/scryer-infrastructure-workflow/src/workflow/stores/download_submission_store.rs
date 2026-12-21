@@ -6,8 +6,8 @@ use scryer_application::{
     AppError, AppResult, CanonicalDownloadIdentityDisposition, ClientJobLocator, DownloadOrigin,
     DownloadSubmission, DownloadSubmissionActorSnapshot, DownloadSubmissionIdentity,
     DownloadSubmissionRepository, DownloadTitleReassignment, DownloadTitleReferences,
-    GrabbedFileName, IdentityTrackedStateTarget, PersistedSeedGoals, SeedGoalResolutionSource,
-    TerminalDownloadHistoryRow,
+    GrabbedFileName, IdentityTrackedStateTarget, ImportBlockedSubmission, PersistedSeedGoals,
+    SeedGoalResolutionSource, TerminalDownloadHistoryRow,
 };
 use scryer_domain::{Id, TrackedDownloadState, download_identity::DownloadId};
 
@@ -551,6 +551,8 @@ fn canonical_tracked_state_key(canonical_download_id: &DownloadId) -> String {
 #[derive(Clone, Copy)]
 pub(super) enum IdentityStateConflict {
     /// The write names the download's identity: every identity column moves.
+    /// A write naming no download id keeps the one the row holds, so a state
+    /// written without the submission's identity never erases it.
     ReplaceIdentity,
     /// The write moves only the state; the identity the row was created with
     /// stays.
@@ -582,7 +584,7 @@ pub(super) async fn upsert_identity_state_tx(
     let on_conflict = match write.conflict {
         IdentityStateConflict::ReplaceIdentity => {
             "canonical_download_id = excluded.canonical_download_id,
-             download_id = excluded.download_id,
+             download_id = COALESCE(excluded.download_id, download_identity_states.download_id),
              client_id = excluded.client_id,
              client_type = excluded.client_type,
              download_client_item_id = excluded.download_client_item_id,
@@ -1898,8 +1900,16 @@ impl DownloadSubmissionRepository for DownloadSubmissionStore {
                 let counts_stalled_passes = transition.state == TrackedDownloadState::Missing
                     && previous.as_deref() == Some("import_pending")
                     && previous_reason.as_deref() == Some(scryer_application::STALLED_IMPORT_PASSES_TRACKED_STATE_REASON);
+                // An import-blocked job its client and its files have both let
+                // go of has nothing left to import, so it may go missing too.
+                let present_state = |state: &str| {
+                    matches!(state, "missing" | "downloading")
+                        || (transition.release_import_blocked
+                            && transition.state == TrackedDownloadState::Missing
+                            && state == TrackedDownloadState::ImportBlocked.as_str())
+                };
                 if previous != transition.expected_state
-                    || (previous.as_deref().is_some_and(|state| !matches!(state, "missing" | "downloading"))
+                    || (previous.as_deref().is_some_and(|state| !present_state(state))
                         && !counts_stalled_passes) {
                     return Ok(false);
                 }
@@ -1908,7 +1918,7 @@ impl DownloadSubmissionRepository for DownloadSubmissionStore {
                     &[SqlArg::Text(id.clone())]).await?;
                 let Some(submission) = submission else { return Ok(false); };
                 if submission.opt_text("tracked_state")?.as_deref()
-                    .is_some_and(|state| !matches!(state, "missing" | "downloading")) {
+                    .is_some_and(|state| !present_state(state)) {
                     return Ok(false);
                 }
                 if !matches!(transition.state, TrackedDownloadState::Missing | TrackedDownloadState::Downloading) {
@@ -2718,6 +2728,66 @@ impl DownloadSubmissionRepository for DownloadSubmissionStore {
         .await
     }
 
+    async fn list_import_blocked_submissions(
+        &self,
+        after: Option<&DownloadId>,
+        limit: usize,
+    ) -> AppResult<Vec<ImportBlockedSubmission>> {
+        if limit == 0 {
+            return Ok(Vec::new());
+        }
+        // Served by idx_download_submissions_import_blocked; the folder comes
+        // from the latest import request, through idx_imports_canonical_download_id.
+        let output_dir = json_extract(
+            &self.datastore,
+            "imports.payload_json",
+            "completed",
+            "dest_dir",
+        );
+        let sql = format!(
+            "SELECT s.id, s.download_client_id, s.download_client_type,
+                    s.download_client_item_id,
+                    (SELECT {output_dir} FROM imports
+                     WHERE imports.canonical_download_id = s.id
+                     ORDER BY imports.created_at DESC, imports.id DESC
+                     LIMIT 1) AS output_dir
+             FROM download_submissions s
+             WHERE s.tracked_state = 'import_blocked' AND s.id > {{}}
+             ORDER BY s.id
+             LIMIT {{}}"
+        );
+        let rows = SqlRuntime::fetch_all(
+            self.datastore.read_exec(),
+            &sql,
+            &[
+                SqlArg::Text(after.map(ToString::to_string).unwrap_or_default()),
+                SqlArg::I64(limit as i64),
+            ],
+        )
+        .await?;
+        let mut submissions = Vec::with_capacity(rows.len());
+        for row in rows {
+            let raw_id = row.text("id")?;
+            let Some(download_id) = DownloadId::parse(&raw_id) else {
+                continue;
+            };
+            let Some(item_id) = blank_to_none(row.opt_text("download_client_item_id")?) else {
+                continue;
+            };
+            let client_id = row.text("download_client_id")?;
+            submissions.push(ImportBlockedSubmission {
+                download_id,
+                source: ClientJobLocator::new(
+                    Some(client_id.as_str()),
+                    &row.text("download_client_type")?,
+                    &item_id,
+                ),
+                output_dir: blank_to_none(row.opt_text("output_dir")?),
+            });
+        }
+        Ok(submissions)
+    }
+
     async fn get_tracked_state(&self, identity: &ClientJobLocator) -> AppResult<Option<String>> {
         let Some(canonical_download_id) = self.active_binding_download_id(identity).await? else {
             return Ok(None);
@@ -2981,6 +3051,7 @@ fn seed_goals_from_row(row: &SqlRow) -> AppResult<Option<PersistedSeedGoals>> {
 
 #[cfg(test)]
 mod seed_goal_tests {
+    use std::assert_matches;
     use std::sync::Arc;
     use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -3023,6 +3094,7 @@ mod seed_goal_tests {
                  download_id TEXT,
                  purpose TEXT NOT NULL DEFAULT 'standard',
                  series_movie_link_id TEXT,
+                 profile_slot TEXT NOT NULL DEFAULT '',
                  actor_kind TEXT,
                  actor_user_id TEXT,
                  actor_display_name TEXT
@@ -3211,6 +3283,7 @@ mod seed_goal_tests {
             scope: SubmissionScope::Title,
             purpose: DownloadSubmissionPurpose::Standard,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         }
     }
 
@@ -3340,10 +3413,10 @@ mod seed_goal_tests {
     #[tokio::test]
     async fn password_retry_retains_payload_and_fences_uncertain_dispatch_across_restart() {
         let (store, claim) = password_retry_fixture(Some(DOWNLOAD_PASSWORD_REQUIRED_REASON)).await;
-        assert!(matches!(
+        assert_matches!(
             store.claim_cleanup(&claim.download_id).await.unwrap(),
             DownloadCleanupClaim::Deferred
-        ));
+        );
         assert!(store.due_cleanup(1).await.unwrap().is_empty());
         assert_eq!(
             store
@@ -3352,10 +3425,10 @@ mod seed_goal_tests {
                 .unwrap(),
             DownloadPasswordRetryClaimOutcome::Claimed
         );
-        assert!(matches!(
+        assert_matches!(
             store.claim_cleanup(&claim.download_id).await.unwrap(),
             DownloadCleanupClaim::Deferred
-        ));
+        );
         store
             .finish_password_retry(&claim, &DownloadClientRetryOutcome::Uncertain)
             .await
@@ -3379,10 +3452,10 @@ mod seed_goal_tests {
                 .collect::<Vec<_>>(),
             [" synthetic retry 密碼 "]
         );
-        assert!(matches!(
+        assert_matches!(
             recovered.claim_cleanup(&claim.download_id).await.unwrap(),
             DownloadCleanupClaim::Deferred
-        ));
+        );
         assert!(
             recovered
                 .record_identity_tracked_state_for_download(
@@ -3451,10 +3524,10 @@ mod seed_goal_tests {
                 .collect::<Vec<_>>(),
             ["synthetic-second", "synthetic-first"]
         );
-        assert!(matches!(
+        assert_matches!(
             expired.claim_cleanup(&claim.download_id).await.unwrap(),
             DownloadCleanupClaim::Deferred
-        ));
+        );
         // The superseded attempt no longer owns the job.
         assert!(
             expired
@@ -3539,10 +3612,10 @@ mod seed_goal_tests {
                 .unwrap(),
             DownloadPasswordRetryClaimOutcome::Claimed
         );
-        assert!(matches!(
+        assert_matches!(
             store.claim_cleanup(&claim.download_id).await.unwrap(),
             DownloadCleanupClaim::Deferred
-        ));
+        );
     }
 
     #[tokio::test]
@@ -3587,10 +3660,10 @@ mod seed_goal_tests {
                 .unwrap(),
             DownloadPasswordRetryClaimOutcome::Claimed
         );
-        assert!(matches!(
+        assert_matches!(
             store.claim_cleanup(&claim.download_id).await.unwrap(),
             DownloadCleanupClaim::Deferred
-        ));
+        );
     }
 
     #[tokio::test]
@@ -3741,10 +3814,10 @@ mod seed_goal_tests {
                 .unwrap(),
             None
         );
-        assert!(matches!(
+        assert_matches!(
             store.claim_cleanup(&claim.download_id).await.unwrap(),
             DownloadCleanupClaim::Deferred
-        ));
+        );
         assert_eq!(
             store
                 .claim_password_retry(&claim, "must-not-run-twice")
@@ -3798,10 +3871,10 @@ mod seed_goal_tests {
                 .unwrap(),
             DownloadPasswordRetryClaimOutcome::Busy
         );
-        assert!(matches!(
+        assert_matches!(
             store.claim_cleanup(&claim.download_id).await.unwrap(),
             DownloadCleanupClaim::Deferred
-        ));
+        );
     }
 
     #[tokio::test]
@@ -3869,10 +3942,10 @@ mod seed_goal_tests {
             .unwrap()
             .unwrap();
         assert!(confirmed.confirmed);
-        assert!(matches!(
+        assert_matches!(
             recovered.claim_cleanup(&claim.download_id).await.unwrap(),
             DownloadCleanupClaim::Deferred
-        ));
+        );
         assert!(
             !recovered
                 .confirm_password_retry_observation(&pending, DownloadQueueState::Completed)
@@ -4643,6 +4716,7 @@ mod seed_goal_tests {
             request_signature: Some("ambiguous-signature".to_string()),
             purpose: DownloadSubmissionPurpose::Standard,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         }
     }
 
@@ -5678,6 +5752,7 @@ mod seed_goal_tests {
             scope: SubmissionScope::Orphan,
             purpose: DownloadSubmissionPurpose::Standard,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         }
     }
 
@@ -5866,6 +5941,142 @@ mod seed_goal_tests {
     }
 
     #[tokio::test]
+    async fn import_blocked_submissions_page_by_id_with_their_recorded_folder() {
+        let store = store().await;
+        SqlRuntime::execute(
+            store.datastore.read_exec(),
+            "ALTER TABLE imports ADD COLUMN created_at TEXT",
+            &[],
+        )
+        .await
+        .unwrap();
+        let mut ids = [DownloadId::new(), DownloadId::new(), DownloadId::new()];
+        ids.sort_by_key(ToString::to_string);
+        for (index, id) in ids.iter().enumerate() {
+            store
+                .record_submission(submission(*id, &format!("blocked-job-{index}"), "title-1"))
+                .await
+                .unwrap();
+            let state = if index == 2 {
+                "downloading"
+            } else {
+                "import_blocked"
+            };
+            SqlRuntime::execute(
+                store.datastore.read_exec(),
+                "UPDATE download_submissions SET tracked_state = {} WHERE id = {}",
+                &[SqlArg::Text(state.into()), SqlArg::Text(id.to_string())],
+            )
+            .await
+            .unwrap();
+        }
+        for (import_id, created_at, dir) in [
+            (
+                "import-old",
+                "2026-01-01T00:00:00Z",
+                "/downloads/Fixture.Old",
+            ),
+            (
+                "import-new",
+                "2026-01-02T00:00:00Z",
+                "/downloads/Fixture.Blocked.Job",
+            ),
+        ] {
+            SqlRuntime::execute(
+                store.datastore.read_exec(),
+                "INSERT INTO imports (id, canonical_download_id, payload_json, created_at)
+                 VALUES ({}, {}, {}, {})",
+                &[
+                    SqlArg::Text(import_id.into()),
+                    SqlArg::Text(ids[0].to_string()),
+                    SqlArg::Text(serde_json::json!({"completed": {"dest_dir": dir}}).to_string()),
+                    SqlArg::Text(created_at.into()),
+                ],
+            )
+            .await
+            .unwrap();
+        }
+
+        let listed = store
+            .list_import_blocked_submissions(None, 10)
+            .await
+            .unwrap();
+        assert_eq!(
+            listed
+                .iter()
+                .map(|row| (row.download_id, row.output_dir.clone()))
+                .collect::<Vec<_>>(),
+            vec![
+                (ids[0], Some("/downloads/Fixture.Blocked.Job".to_string())),
+                (ids[1], None),
+            ]
+        );
+        assert_eq!(listed[0].source.item_id, "blocked-job-0");
+        let next = store
+            .list_import_blocked_submissions(Some(&ids[0]), 1)
+            .await
+            .unwrap();
+        assert_eq!(
+            next.iter().map(|row| row.download_id).collect::<Vec<_>>(),
+            vec![ids[1]]
+        );
+        assert!(
+            store
+                .list_import_blocked_submissions(Some(&ids[1]), 10)
+                .await
+                .unwrap()
+                .is_empty()
+        );
+    }
+
+    #[tokio::test]
+    async fn an_import_blocked_job_goes_missing_only_when_released() {
+        use scryer_application::ClientPresenceTransition;
+        let store = store().await;
+        let id = DownloadId::new();
+        let submission = submission(id, "blocked-job", "title-1");
+        store.record_submission(submission.clone()).await.unwrap();
+        let source = ClientJobLocator::from_submission(&submission);
+        store
+            .record_identity_tracked_state_for_download(
+                Some(&id),
+                &DownloadSubmissionIdentity::default(),
+                Some(&source),
+                "import_blocked",
+                None,
+                None,
+            )
+            .await
+            .unwrap();
+        store
+            .update_tracked_state(&source, "import_blocked")
+            .await
+            .unwrap();
+        let mut transition = ClientPresenceTransition {
+            download_id: id,
+            source: source.clone(),
+            identity: DownloadSubmissionIdentity::default(),
+            expected_state: Some("import_blocked".into()),
+            state: TrackedDownloadState::Missing,
+            reason: Some("DOWNLOAD_CLIENT_ITEM_MISSING".into()),
+            detail: Some("durable-event-intent".into()),
+            scopes: Vec::new(),
+            release_import_blocked: false,
+        };
+        assert!(!store.transition_client_presence(&transition).await.unwrap());
+        assert_eq!(
+            store.get_tracked_state(&source).await.unwrap().as_deref(),
+            Some("import_blocked")
+        );
+        transition.release_import_blocked = true;
+        assert!(store.transition_client_presence(&transition).await.unwrap());
+        assert_eq!(
+            store.get_tracked_state(&source).await.unwrap().as_deref(),
+            Some("missing")
+        );
+    }
+
+    #[tokio::test]
     async fn client_presence_transition_is_atomic_and_preserves_superseding_outcomes() {
         use scryer_application::{
             AcquisitionScopeState, AcquisitionScopeStatus, ClientPresenceScopeUpdate,
@@ -5900,6 +6111,7 @@ mod seed_goal_tests {
             landed_bar: None,
             latest_release_decision: None,
             mismatch_recovery_eligible: false,
+            profile_slot: scryer_domain::ProfileSlot::main(),
             created_at: Utc::now().to_rfc3339(),
             updated_at: Utc::now().to_rfc3339(),
         };
@@ -5916,6 +6128,7 @@ mod seed_goal_tests {
                 status: AcquisitionScopeStatus::Wanted,
                 grabbed_release: "reject".into(),
             }],
+            release_import_blocked: false,
         };
         // A failed scope write cannot leave the canonical marker or submission half transitioned.
         assert!(store.transition_client_presence(&transition).await.is_err());
@@ -6780,10 +6993,10 @@ mod seed_goal_tests {
             .finish_download_cleanup(&id, "cleanup_abandoned", true, 0, 0, Some("unattributed"))
             .await
             .unwrap();
-        assert!(matches!(
+        assert_matches!(
             store.claim_download_cleanup(&id).await.unwrap(),
             DownloadCleanupClaim::Settled { .. }
-        ));
+        );
         store
             .set_download_cleanup_attribution(&id, "chosen-title", "movie")
             .await
@@ -6885,9 +7098,9 @@ mod seed_goal_tests {
                 .await
                 .unwrap();
             let reopened = DownloadSubmissionStore::new(store.datastore.clone());
-            assert!(
-                matches!(reopened.claim_download_cleanup(&id).await.unwrap(),
-                DownloadCleanupClaim::Settled { outcome: saved } if saved == outcome)
+            assert_matches!(
+                reopened.claim_download_cleanup(&id).await.unwrap(),
+                DownloadCleanupClaim::Settled { outcome: saved } if saved == outcome
             );
             assert!(
                 reopened
@@ -7008,10 +7221,10 @@ mod seed_goal_tests {
             panic!("cleanup must be claimed");
         };
         assert_eq!(first.attempts, 1);
-        assert!(matches!(
+        assert_matches!(
             store.claim_download_cleanup(&id).await.unwrap(),
             DownloadCleanupClaim::Deferred
-        ));
+        );
         store
             .checkpoint_download_cleanup_payload(&id, r#"{"payload_removed":true}"#)
             .await
@@ -7400,7 +7613,7 @@ mod seed_goal_tests {
             )
             .await
             .unwrap();
-            if index % 3 != 0 {
+            if !index.is_multiple_of(3) {
                 let native = match index % 5 {
                     0 => "NULL".to_string(),
                     1 => "''".to_string(),
@@ -7440,7 +7653,7 @@ mod seed_goal_tests {
                 .await
                 .unwrap();
             }
-            if index % 5 == 0 {
+            if index.is_multiple_of(5) {
                 SqlRuntime::execute_write(
                     &store.datastore,
                     "seed_equivalence_fixture",
@@ -7811,10 +8024,10 @@ mod seed_goal_tests {
                 .take(2)
                 .any(|record| record.download_id == rare_id)
         );
-        assert!(matches!(
+        assert_matches!(
             store.claim_download_cleanup(&rare_id).await.unwrap(),
             DownloadCleanupClaim::Claimed(_)
-        ));
+        );
         SqlRuntime::execute_write(
             &store.datastore,
             "expire_cleanup_fixture_lease",

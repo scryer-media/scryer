@@ -80,10 +80,7 @@ fn within_declared_domain(host: &str, declared: &str) -> bool {
 /// form a URL accepts, or IPv6 with or without brackets.
 fn declared_ip(declared: &str) -> Option<std::net::IpAddr> {
     let declared = declared.trim();
-    let unbracketed = declared
-        .strip_prefix('[')
-        .and_then(|rest| rest.strip_suffix(']'))
-        .unwrap_or(declared);
+    let unbracketed = declared.strip_circumfix('[', ']').unwrap_or(declared);
     if let Ok(address) = unbracketed.parse::<std::net::Ipv6Addr>() {
         return Some(std::net::IpAddr::V6(address));
     }
@@ -131,6 +128,8 @@ struct ComponentHostInner {
     endpoint_resolution: bool,
     egress_policy: scryer_outbound_http::PluginEgressPolicy,
     proxy_policy: Option<ProxyPolicy>,
+    /// Set for a Prowlarr child indexer, see [`ComponentHost::keep_prowlarr_refusal`].
+    destination_cooldown_key: Option<scryer_outbound_http::DestinationKey>,
     timeout: Duration,
     max_response_bytes: usize,
     /// Per-Store linear-memory cap (see `DEFAULT_INDEXER_MEMORY_CAP_BYTES`).
@@ -254,6 +253,7 @@ impl ComponentHost {
                 endpoint_resolution: false,
                 egress_policy,
                 proxy_policy,
+                destination_cooldown_key: None,
                 timeout,
                 max_response_bytes: max_http_response_bytes
                     .and_then(|value| usize::try_from(value).ok())
@@ -272,6 +272,52 @@ impl ComponentHost {
                 request_clients: scryer_outbound_http::PinnedPluginHttpClientCache::default(),
             }),
         })
+    }
+
+    /// Sets the cooldown key of a host that is not shared yet; a shared host
+    /// is refused rather than changed under its other users.
+    pub(crate) fn with_destination_cooldown_key(
+        mut self,
+        key: Option<String>,
+    ) -> Result<Self, String> {
+        let inner = Arc::get_mut(&mut self.inner)
+            .ok_or_else(|| "indexer host is already shared".to_string())?;
+        inner.destination_cooldown_key = key.map(scryer_outbound_http::DestinationKey::from);
+        Ok(self)
+    }
+
+    /// Prowlarr's refusal of an indexer it has disabled is kept as a cooldown
+    /// with its reason, so both waits can be lifted once Prowlarr has the
+    /// indexer working again. Every other answer is left to the search client.
+    async fn keep_prowlarr_refusal(&self, response: &HttpResponse) {
+        let Some(destination) = self.inner.destination_cooldown_key.as_ref() else {
+            return;
+        };
+        if response.status != 429 {
+            return;
+        }
+        let registry = scryer_outbound_http::RateLimitRegistry::indexers();
+        let Some(reason) =
+            scryer_outbound_http::prowlarr_refusal_reason(&String::from_utf8_lossy(&response.body))
+        else {
+            // Not Prowlarr's refusal of a disabled indexer: a limit's wait
+            // carries no reason, so a lift never ends it.
+            registry.annotate_destination_cooldown(destination, response.status, None);
+            return;
+        };
+        let retry_after = response
+            .headers
+            .iter()
+            .find(|header| header.name.eq_ignore_ascii_case("retry-after"))
+            .and_then(|header| scryer_outbound_http::parse_retry_after(&header.value));
+        // Without a usable `Retry-After` the registry picks the wait.
+        let (delay, source) = retry_after.unwrap_or((
+            std::time::Duration::ZERO,
+            scryer_outbound_http::RetryAfterSource::FallbackBackoff,
+        ));
+        registry
+            .record_destination_refusal(destination, delay, source, Some(reason))
+            .await;
     }
 
     /// A disposable resolver gets configuration but no network or writable state.
@@ -785,6 +831,9 @@ impl ComponentHost {
             },
         };
         let result = self.read_response(response).await;
+        if let Ok(result) = &result {
+            self.keep_prowlarr_refusal(&result.response).await;
+        }
         if let Some(tally) = tally.as_ref() {
             match &result {
                 Ok(result) => tally.note_response(&result.captured_response),
@@ -1176,8 +1225,7 @@ impl ComponentHost {
         self.inner
             .state
             .lock()
-            .map(|state| state.values.clone())
-            .unwrap_or_default()
+            .map_or_default(|state| state.values.clone())
     }
 
     /// Start this host's state from `values`, replacing what it holds. A
@@ -1213,12 +1261,10 @@ impl ComponentHost {
         let old = state
             .values
             .get(&key)
-            .map(|value| key.len() + value.len())
-            .unwrap_or(0);
+            .map_or_default(|value| key.len() + value.len());
         let new = replacement
             .as_ref()
-            .map(|value| key.len() + value.len())
-            .unwrap_or(0);
+            .map_or_default(|value| key.len() + value.len());
         let Some(total) = state
             .bytes
             .checked_sub(old)
@@ -1874,6 +1920,7 @@ fn component_invocation_error_v1_1(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::assert_matches;
 
     struct QuotaRefusingStats;
 
@@ -1926,7 +1973,7 @@ mod tests {
             Vec::new(),
             scryer_outbound_http::PluginEgressPolicy::default(),
             None,
-            Duration::from_secs(60),
+            Duration::from_mins(1),
             None,
             None,
             None,
@@ -1948,7 +1995,7 @@ mod tests {
             body: Vec::new(),
         };
         let result = tokio::time::timeout(
-            Duration::from_secs(60),
+            Duration::from_mins(1),
             host.send_direct_request(
                 &scryer_outbound_http::no_redirect_reqwest_client(),
                 &url,
@@ -1968,6 +2015,91 @@ mod tests {
         );
         host.finish_indexer_error_capture(true);
         assert_eq!(recorder.0.load(Ordering::SeqCst), 0);
+    }
+
+    #[tokio::test]
+    async fn only_a_disabled_prowlarr_refusal_leaves_a_cooldown_with_its_reason() {
+        use wiremock::matchers::path;
+        use wiremock::{Mock, MockServer, ResponseTemplate};
+
+        let server = MockServer::start().await;
+        for (route, words) in [
+            (
+                "/disabled",
+                "Indexer is disabled till 1/1/2099 due to recent failures.",
+            ),
+            (
+                "/limit",
+                "User configurable Indexer Query Limit of 10 reached.",
+            ),
+        ] {
+            Mock::given(path(route))
+                .respond_with(
+                    ResponseTemplate::new(429)
+                        .insert_header("retry-after", "3600")
+                        .set_body_string(format!(r#"<error code="429" description="{words}" />"#)),
+                )
+                .mount(&server)
+                .await;
+        }
+        let registry = scryer_outbound_http::RateLimitRegistry::indexers();
+        for (route, kept) in [("/disabled", true), ("/limit", false)] {
+            let key = format!("component-refusal{route}:{}", server.address().port());
+            let host = strategy_test_host(None)
+                .with_destination_cooldown_key(Some(key.clone()))
+                .expect("a new host is not shared");
+            let url = reqwest::Url::parse(&format!("{}{route}", server.uri())).unwrap();
+            let request = HttpRequest {
+                method: "GET".into(),
+                url: url.to_string(),
+                headers: Vec::new(),
+                body: Vec::new(),
+            };
+            host.send_direct_request(
+                &scryer_outbound_http::no_redirect_reqwest_client(),
+                &url,
+                &request,
+                &[],
+            )
+            .await
+            .expect("the refusal is still answered");
+
+            let destination = scryer_outbound_http::DestinationKey::from(key);
+            assert_eq!(
+                registry.destination_cooldown_reason(&destination).is_some(),
+                kept,
+                "{route}"
+            );
+            assert_eq!(
+                registry.active_destination_cooldown(&destination).is_some(),
+                kept,
+                "{route}"
+            );
+        }
+
+        // A limit after the disabled refusal, on the same indexer.
+        let key = format!("component-refusal/disabled:{}", server.address().port());
+        let host = strategy_test_host(None)
+            .with_destination_cooldown_key(Some(key.clone()))
+            .expect("a new host is not shared");
+        let url = reqwest::Url::parse(&format!("{}/limit", server.uri())).unwrap();
+        let request = HttpRequest {
+            method: "GET".into(),
+            url: url.to_string(),
+            headers: Vec::new(),
+            body: Vec::new(),
+        };
+        host.send_direct_request(
+            &scryer_outbound_http::no_redirect_reqwest_client(),
+            &url,
+            &request,
+            &[],
+        )
+        .await
+        .expect("the refusal is still answered");
+        let destination = scryer_outbound_http::DestinationKey::from(key);
+        assert!(registry.destination_cooldown_reason(&destination).is_none());
+        assert!(registry.active_destination_cooldown(&destination).is_some());
     }
 
     fn strategy_test_host(provider_profile: Option<Vec<u8>>) -> ComponentHost {
@@ -1991,7 +2123,7 @@ mod tests {
         let resolver = host.endpoint_resolver().unwrap();
         assert!(!resolver.state_cas("key".into(), None, Some(vec![1])));
         assert!(resolver.state_get("key").is_none());
-        assert!(matches!(
+        assert_matches!(
             resolver
                 .http(HttpRequest {
                     method: "GET".into(),
@@ -2001,7 +2133,7 @@ mod tests {
                 })
                 .await,
             Err(TransportError::ForbiddenOrigin)
-        ));
+        );
         assert!(resolver.allowed_hosts().is_empty());
         let other = strategy_test_host(None);
         assert!(other.allowed_hosts().is_empty());
@@ -2094,7 +2226,7 @@ mod tests {
         ] {
             assert!(!host.request_host_allowed(refused), "{refused}");
         }
-        assert!(matches!(
+        assert_matches!(
             host.http(HttpRequest {
                 method: "GET".into(),
                 url: "https://badtracker.example/private".into(),
@@ -2103,7 +2235,7 @@ mod tests {
             })
             .await,
             Err(TransportError::ForbiddenOrigin)
-        ));
+        );
     }
 
     #[tokio::test]
@@ -2140,7 +2272,7 @@ mod tests {
             recorder: recorder.clone(),
             stats: Arc::new(scryer_application::NullIndexerStatsTracker),
         });
-        assert!(matches!(
+        assert_matches!(
             host.http(HttpRequest {
                 method: "GET".into(),
                 url: "https://user:secret@blocked.example/private?token=secret".into(),
@@ -2149,7 +2281,7 @@ mod tests {
             })
             .await,
             Err(TransportError::ForbiddenOrigin)
-        ));
+        );
         let error = host.captured_host_policy_error().unwrap().to_string();
         assert!(error.contains("indexer_host_not_allowed") && error.contains("blocked.example"));
         assert!(!error.contains("secret") && !error.contains("/private"));
@@ -2496,7 +2628,7 @@ mod tests {
     }
 
     fn component_solver_test_host(server_uri: String, proxy_id: &str) -> ComponentHost {
-        component_solver_test_host_with_timeout(server_uri, proxy_id, Duration::from_secs(120))
+        component_solver_test_host_with_timeout(server_uri, proxy_id, Duration::from_mins(2))
     }
 
     fn component_solver_test_host_with_timeout(
@@ -2633,7 +2765,10 @@ mod tests {
                             break;
                         }
                         received.extend_from_slice(&buffer[..read]);
-                        if received.windows(4).any(|window| window == b"\r\n\r\n") {
+                        if received
+                            .array_windows::<4>()
+                            .any(|window| window == b"\r\n\r\n")
+                        {
                             break;
                         }
                     }
@@ -2751,7 +2886,7 @@ mod tests {
             .await
             .expect_err("an unreachable SOCKS proxy must fail the request");
 
-        assert!(matches!(error, TransportError::Transport), "{error:?}");
+        assert_matches!(error, TransportError::Transport, "{error:?}");
         assert!(
             seen.lock().expect("proxy recorder lock").is_empty(),
             "nothing may be sent to {proxy_url}: transport proxies do not solve"
@@ -2895,7 +3030,7 @@ mod tests {
             })
             .await
             .expect_err("an unreachable tunnel must fail the request");
-        assert!(matches!(error, TransportError::Transport), "{error:?}");
+        assert_matches!(error, TransportError::Transport, "{error:?}");
         assert!(
             origin
                 .received_requests()
@@ -3028,7 +3163,7 @@ mod tests {
                     tunnel_keepalive_seconds: None,
                 },
             }),
-            Duration::from_secs(120),
+            Duration::from_mins(2),
             Some(1024 * 1024),
         )
         .expect("component host should accept a routed solver")
@@ -3153,7 +3288,7 @@ mod tests {
             ))
             .await
             .expect_err("an unresolved route must refuse the request");
-        assert!(matches!(error, TransportError::Transport), "{error:?}");
+        assert_matches!(error, TransportError::Transport, "{error:?}");
         assert!(
             solver
                 .received_requests()

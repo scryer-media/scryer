@@ -181,8 +181,18 @@ pub struct HeldSourcesReleaseOffer {
 
 fn import_holds_sources(record: &ImportRecord) -> bool {
     record.status == ImportStatus::Completed
-        && serde_json::from_str::<serde_json::Value>(&record.payload_json)
-            .is_ok_and(|payload| payload["archive_processing_pending"] == true)
+        && serde_json::from_str::<serde_json::Value>(&record.payload_json).is_ok_and(|payload| {
+            payload["archive_processing_pending"] == true
+                || crate::disc_download_held(&payload)
+        })
+}
+
+/// Whether `record` is a disc import that placed, or will place, a file
+/// copied from its download, and still holds it. A payload that does not read
+/// counts as one.
+pub(crate) fn import_keeps_disc_download(record: &ImportRecord) -> bool {
+    serde_json::from_str::<serde_json::Value>(&record.payload_json)
+        .map_or(true, |payload| crate::disc_download_held(&payload))
 }
 
 /// Of `sources`, the downloads an import still holds the sources of, as
@@ -881,6 +891,11 @@ impl AppUseCase {
                 continue;
             };
             if records.iter().any(|record| record.status.is_active()) {
+                continue;
+            }
+            // The library holds a file copied from a disc download: its
+            // sources are not the operator's to release, only to remove.
+            if records.iter().any(import_keeps_disc_download) {
                 continue;
             }
             let pending: Vec<&ImportRecord> = records

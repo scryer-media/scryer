@@ -6,6 +6,7 @@ mod common;
 
 use chrono::Utc;
 use serde_json::Value;
+use std::assert_matches;
 use tokio::time::{Duration, timeout};
 
 use common::TestContext;
@@ -15,7 +16,7 @@ use scryer_application::{
 };
 use scryer_domain::{
     ConfigurationChangeAction, DomainEventFilter, DomainEventPayload, DomainEventType, ExternalId,
-    Id, Library, LibraryGrant, LibraryPermissionMask, MediaFacet, Title, User,
+    Id, Library, LibraryPermissionMask, MediaFacet, Title, User,
 };
 use scryer_infrastructure_sql::types::SettingDefinitionSeed;
 use scryer_infrastructure_workflow::workflow::stores::WorkflowOperationStore;
@@ -409,20 +410,17 @@ async fn domain_events_omit_titleless_operational_events_for_library_viewer() {
             account_kind: Default::default(),
             authorization: Default::default(),
         },
+        scryer_domain::PermissionSet {
+            libraries: [(
+                "movie_default_library".to_string(),
+                LibraryPermissionMask::VIEW,
+            )]
+            .into(),
+            ..Default::default()
+        },
     )
     .await
     .expect("create viewer");
-    LibraryRepository::set_grants_for_user(
-        &ctx.libraries,
-        &user_id,
-        vec![LibraryGrant {
-            user_id: user_id.clone(),
-            library_id: "movie_default_library".to_string(),
-            permissions: LibraryPermissionMask::VIEW,
-        }],
-    )
-    .await
-    .expect("grant library view");
     let viewer = ctx
         .app
         .attach_user_authorization(viewer)
@@ -460,12 +458,12 @@ async fn domain_events_omit_titleless_operational_events_for_library_viewer() {
         .expect("list domain events");
 
     assert_eq!(events.len(), 1);
-    assert!(matches!(
+    assert_matches!(
         &events[0].payload,
         DomainEventPayload::ConfigurationChanged(data)
             if data.resource_type == "library"
                 && data.resource_id.as_deref() == Some("movie_default_library")
-    ));
+    );
 }
 
 #[tokio::test]

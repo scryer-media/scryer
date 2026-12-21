@@ -7,121 +7,101 @@ export type TourRect = {
 
 export type TourSize = { width: number; height: number };
 
-export type TourCardPlacement = {
-  top: number;
-  left: number;
-  side: "center" | "above" | "below" | "left" | "right";
-};
-
-/** Space kept between the card and the viewport edge. */
-export const TOUR_VIEWPORT_MARGIN = 16;
-/** Space kept between the card and the spotlight, room for the arrow. */
-export const TOUR_TARGET_GAP = 56;
-/**
- * The least space kept between the card and the spotlight, used when no side
- * has room for the arrow: a card just clear of its target reads better than
- * one laid over it.
- */
-export const TOUR_TIGHT_GAP = 12;
 /** How far the spotlight extends past its target. */
 export const TOUR_SPOTLIGHT_PADDING = 6;
+/** Space kept between a spotlight and the viewport's edges. */
+const SPOTLIGHT_INSET = 3;
 
-function overlaps(a: TourRect, b: TourRect): boolean {
-  return (
-    a.left < b.left + b.width &&
-    b.left < a.left + a.width &&
-    a.top < b.top + b.height &&
-    b.top < a.top + a.height
-  );
-}
+/** Space kept between a docked card and the bottom of the viewport. */
+export const TOUR_DOCK_MARGIN = 16;
 
-function clamp(value: number, min: number, max: number): number {
-  return Math.min(Math.max(value, min), Math.max(min, max));
-}
-
-/** The spotlight's rectangle: the target grown by the padding. */
-export function spotlightRect(target: TourRect): TourRect {
+/**
+ * Where the card is: the same place on every step, so its buttons stay under
+ * the viewer's pointer. That is the middle of the viewport, or its bottom when
+ * `docked`: on a phone the card is as wide as the screen, and in the middle it
+ * would cover what it describes.
+ */
+export function tourCardRect(
+  viewport: TourSize,
+  card: TourSize,
+  docked: boolean,
+): TourRect {
   return {
-    top: target.top - TOUR_SPOTLIGHT_PADDING,
-    left: target.left - TOUR_SPOTLIGHT_PADDING,
-    width: target.width + TOUR_SPOTLIGHT_PADDING * 2,
-    height: target.height + TOUR_SPOTLIGHT_PADDING * 2,
+    top: docked
+      ? viewport.height - TOUR_DOCK_MARGIN - card.height
+      : (viewport.height - card.height) / 2,
+    left: (viewport.width - card.width) / 2,
+    ...card,
   };
 }
 
 /**
- * Where the card goes. It sits in the middle of the viewport, as a lightbox,
- * unless that would cover the spotlight; then it moves just clear of the
- * spotlight on the side with the most room, keeping to the middle along the
- * other axis, with room for the arrow when there is any and snug against the
- * spotlight when there is not. When no side has room even then, it stays
- * centered over the page.
+ * The spotlight's rectangle: the target grown by the padding and cut to the
+ * viewport, so the ring around a target longer than the screen still closes.
+ * Null when none of the target is on screen.
  */
-export function placeTourCard(
+export function spotlightRect(
+  target: TourRect,
   viewport: TourSize,
-  card: TourSize,
-  target: TourRect | null,
-): TourCardPlacement {
-  const margin = TOUR_VIEWPORT_MARGIN;
-  const centeredLeft = clamp(
-    (viewport.width - card.width) / 2,
-    margin,
-    viewport.width - card.width - margin,
+): TourRect | null {
+  const left = Math.max(target.left - TOUR_SPOTLIGHT_PADDING, SPOTLIGHT_INSET);
+  const top = Math.max(target.top - TOUR_SPOTLIGHT_PADDING, SPOTLIGHT_INSET);
+  const right = Math.min(
+    target.left + target.width + TOUR_SPOTLIGHT_PADDING,
+    viewport.width - SPOTLIGHT_INSET,
   );
-  const centeredTop = clamp(
-    (viewport.height - card.height) / 2,
-    margin,
-    viewport.height - card.height - margin,
+  const bottom = Math.min(
+    target.top + target.height + TOUR_SPOTLIGHT_PADDING,
+    viewport.height - SPOTLIGHT_INSET,
   );
-  const center: TourCardPlacement = {
-    top: centeredTop,
-    left: centeredLeft,
-    side: "center",
-  };
-  if (!target) return center;
+  if (right <= left || bottom <= top) return null;
+  return { top, left, width: right - left, height: bottom - top };
+}
 
-  const spot = spotlightRect(target);
-  if (
-    !overlaps(
-      { top: centeredTop, left: centeredLeft, ...card },
-      {
-        top: spot.top - TOUR_TARGET_GAP,
-        left: spot.left - TOUR_TARGET_GAP,
-        width: spot.width + TOUR_TARGET_GAP * 2,
-        height: spot.height + TOUR_TARGET_GAP * 2,
-      },
-    )
-  ) {
-    return center;
-  }
+/** Space an entry needs above and below it in the menu to be left in place. */
+const MENU_MARGIN = 48;
 
-  type Side = Exclude<TourCardPlacement["side"], "center">;
-  for (const gap of [TOUR_TARGET_GAP, TOUR_TIGHT_GAP]) {
-    const room = {
-      above: spot.top - gap - margin,
-      below: viewport.height - (spot.top + spot.height) - gap - margin,
-      left: spot.left - gap - margin,
-      right: viewport.width - (spot.left + spot.width) - gap - margin,
-    };
-    const vertical: Side[] = (["below", "above"] as const)
-      .filter((side) => room[side] >= card.height)
-      .sort((a, b) => room[b] - room[a]);
-    const horizontal: Side[] = (["right", "left"] as const)
-      .filter((side) => room[side] >= card.width)
-      .sort((a, b) => room[b] - room[a]);
-    const side = vertical[0] ?? horizontal[0];
-    if (!side) continue;
+/**
+ * Where to scroll the menu to show an entry. A menu that shows the entry clear
+ * of its edges stays where it is; otherwise the entry goes to the middle, so
+ * its neighbours show on both sides. `offset` is the entry's distance from the
+ * top of the menu's content, and `scrollTop` where the menu is now.
+ */
+export function menuScrollTop(
+  entry: { offset: number; height: number },
+  menu: { height: number; contentHeight: number; scrollTop: number },
+): number {
+  const clamp = (top: number) =>
+    Math.round(Math.min(Math.max(top, 0), menu.contentHeight - menu.height));
+  if (menu.contentHeight <= menu.height) return 0;
+  const current = clamp(menu.scrollTop);
+  const above = entry.offset - current;
+  const below = menu.height - above - entry.height;
+  if (above >= MENU_MARGIN && below >= MENU_MARGIN) return current;
+  return clamp(entry.offset - (menu.height - entry.height) / 2);
+}
 
-    switch (side) {
-      case "below":
-        return { side, left: centeredLeft, top: spot.top + spot.height + gap };
-      case "above":
-        return { side, left: centeredLeft, top: spot.top - gap - card.height };
-      case "right":
-        return { side, top: centeredTop, left: spot.left + spot.width + gap };
-      case "left":
-        return { side, top: centeredTop, left: spot.left - gap - card.width };
-    }
-  }
-  return center;
+/** How much of a target the card may lie over before the target is moved. */
+export const MAX_COVERED_SHARE = 1 / 3;
+
+/**
+ * The share of what shows of the target that the card lies over, from 0 to 1;
+ * 1 when none of it is on screen.
+ */
+export function coveredShare(
+  card: TourRect,
+  target: TourRect,
+  viewport: TourSize,
+): number {
+  const overlap = (a: TourRect, b: TourRect) =>
+    Math.max(
+      0,
+      Math.min(a.left + a.width, b.left + b.width) - Math.max(a.left, b.left),
+    ) *
+    Math.max(
+      0,
+      Math.min(a.top + a.height, b.top + b.height) - Math.max(a.top, b.top),
+    );
+  const shown = overlap(target, { top: 0, left: 0, ...viewport });
+  return shown === 0 ? 1 : overlap(card, target) / shown;
 }

@@ -109,27 +109,18 @@ impl<'a> AppListActions<'a> {
 
     /// The subscription's owner, read fresh on every call, with the owner's
     /// authorization attached so the permission checks of one action share a
-    /// single read instead of each loading it again. A disabled owner is
-    /// returned without it: callers stop at the disabled check, and one that
-    /// does not loads it on demand as before.
+    /// single read instead of each loading it again. Callers stop at the
+    /// disabled check.
     async fn list_owner(&self, subscription: &ListSubscription) -> AppResult<User> {
-        let owner = self
-            .app
-            .services
-            .identity
-            .users
-            .get_by_id(&subscription.owner_user_id)
+        self.app
+            .caller_for_work(&crate::WorkOwner::user(subscription.owner_user_id.clone()))
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
                     crate::error_reasons::lists::OWNER_NOT_FOUND,
                     "list owner".to_string(),
                 )
-            })?;
-        if !owner.authorization.login_status.is_enabled() || owner.authorization.loaded {
-            return Ok(owner);
-        }
-        self.app.attach_user_authorization(owner).await
+            })
     }
 }
 
@@ -218,7 +209,7 @@ impl ListActions for AppListActions<'_> {
                 )
                 .await?;
         }
-        let actor = User::system_execution_actor();
+        let actor = crate::identity::scryer_caller();
         if let Some(target) = &item.series_movie {
             let mut parent_route = route.clone();
             parent_route.monitor_type = "advanced".into();
@@ -493,7 +484,7 @@ impl ListActions for AppListActions<'_> {
                     )
                 } else {
                     new_global_domain_event(
-                        &User::system_execution_actor(),
+                        &crate::identity::scryer_caller(),
                         DomainEventPayload::ListRequestSubmitted(ListRequestSubmittedEventData {
                             list: ListEventSubject::of(subscription),
                             request_id: committed.request_id.clone(),
@@ -541,7 +532,7 @@ impl ListActions for AppListActions<'_> {
 
     async fn set_title_monitored(&self, title_id: &str, monitored: bool) -> AppResult<()> {
         self.app
-            .set_title_monitored(&User::system_execution_actor(), title_id, monitored)
+            .set_title_monitored(&crate::identity::scryer_caller(), title_id, monitored)
             .await
             .map(|_| ())
     }
@@ -552,7 +543,7 @@ impl ListActions for AppListActions<'_> {
             .await?;
         self.app
             .update_title_tags(
-                &User::system_execution_actor(),
+                &crate::identity::scryer_caller(),
                 &[title_id.to_string()],
                 &[tag.to_string()],
                 &[],
@@ -661,7 +652,7 @@ impl ListActions for AppListActions<'_> {
             if let Some(title) = self.app.services.catalog.titles.get_by_id(title_id).await? {
                 self.app
                     .append_domain_event(crate::events::domain_events::new_user_domain_event(
-                        &User::system_execution_actor(),
+                        &crate::identity::scryer_caller(),
                         subscription.owner_user_id.clone(),
                         DomainEventPayload::ListTitleLeft(ListTitleLeftEventData {
                             list: ListEventSubject::of(subscription),
@@ -679,7 +670,7 @@ impl ListActions for AppListActions<'_> {
         };
         self.app
             .append_domain_event(new_title_domain_event(
-                &User::system_execution_actor(),
+                &crate::identity::scryer_caller(),
                 &title,
                 DomainEventPayload::ListTitleLeft(ListTitleLeftEventData {
                     list: ListEventSubject::of(subscription),
@@ -700,7 +691,7 @@ impl ListActions for AppListActions<'_> {
             return self
                 .app
                 .append_domain_event(crate::events::domain_events::new_user_domain_event(
-                    &User::system_execution_actor(),
+                    &crate::identity::scryer_caller(),
                     subscription.owner_user_id.clone(),
                     DomainEventPayload::ListSyncFailed(ListSyncFailedEventData {
                         list: ListEventSubject::of(subscription),
@@ -713,7 +704,7 @@ impl ListActions for AppListActions<'_> {
         }
         self.app
             .append_domain_event(new_global_domain_event(
-                &User::system_execution_actor(),
+                &crate::identity::scryer_caller(),
                 DomainEventPayload::ListSyncFailed(ListSyncFailedEventData {
                     list: ListEventSubject::of(subscription),
                     reason: failure.message.clone(),
@@ -733,7 +724,7 @@ impl ListActions for AppListActions<'_> {
             list: ListEventSubject::of(subscription),
             outcome,
         });
-        let actor = User::system_execution_actor();
+        let actor = crate::identity::scryer_caller();
         let event = if subscription.is_personal() {
             crate::events::domain_events::new_user_domain_event(
                 &actor,
@@ -958,10 +949,21 @@ impl AppUseCase {
         }
     }
 
-    /// Job body for [`crate::jobs::JobKey::ListSync`].
+    /// [`Self::run_list_sync_job_until`] without a way to stop it early.
+    #[cfg(test)]
     pub(crate) async fn run_list_sync_job(
         &self,
         job_run_id: Option<String>,
+    ) -> AppResult<ListSyncReport> {
+        self.run_list_sync_job_until(job_run_id, None).await
+    }
+
+    /// Job body for [`crate::jobs::JobKey::ListSync`]. Stops between lists
+    /// once `stop` is cancelled; a list already started finishes its sync.
+    pub(crate) async fn run_list_sync_job_until(
+        &self,
+        job_run_id: Option<String>,
+        stop: Option<&tokio_util::sync::CancellationToken>,
     ) -> AppResult<ListSyncReport> {
         // Expired account links, and any provider grant one still held, go
         // even when nobody starts or polls another link.
@@ -989,6 +991,6 @@ impl AppUseCase {
             actions: &actions,
             provider_configs: &provider_configs,
         };
-        sync_due_subscriptions(&context, Utc::now(), job_run_id).await
+        sync_due_subscriptions(&context, Utc::now(), job_run_id, stop).await
     }
 }

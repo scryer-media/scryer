@@ -3,6 +3,7 @@ import type {
   TourGate,
   TourGateContext,
   TourStep,
+  TourTarget,
 } from "./types.ts";
 
 /** A gate lets a step or tour through only when it answers `true`. */
@@ -16,21 +17,68 @@ export const MAX_TOURS_PER_RECORD = 32;
 /** Tour ids the server accepts: 1 to 64 lowercase letters, digits, dots or hyphens. */
 const TOUR_ID_PATTERN = /^[a-z0-9][a-z0-9.-]{0,63}$/;
 
+/** Stands for the viewer's first catalog in a step's path. */
+const CATALOG_PARAM = ":catalog";
+
+function pathNamesCatalog(step: TourStep): boolean {
+  return (
+    step.path?.hops.some((hop) => hop.route.includes(CATALOG_PARAM)) ?? false
+  );
+}
+
+function withCatalog(step: TourStep, catalogView: string): TourStep {
+  if (!step.path) return step;
+  const fill = (text: string) => text.replace(CATALOG_PARAM, catalogView);
+  return {
+    ...step,
+    path: {
+      ...step.path,
+      hops: step.path.hops.map((hop) => ({
+        labelKey: fill(hop.labelKey),
+        target: hop.target.map(fill),
+        route: fill(hop.route),
+      })),
+    },
+  };
+}
+
+/** The page a step is about, or undefined for one that stays where it is. */
+export function stepRoute(step: TourStep | undefined): string | undefined {
+  return step?.path?.hops.at(-1)?.route;
+}
+
+/**
+ * What a step lights on the way to its target, in order: the menu entries that
+ * lead to its page, then the control that opens its panel.
+ */
+export function stepStops(step: TourStep | undefined): readonly TourTarget[] {
+  return [
+    ...(step?.path?.hops.map((hop) => hop.target) ?? []),
+    ...(step?.panel?.opener ? [step.panel.opener] : []),
+  ];
+}
+
 /**
  * The steps of a tour this viewer can use, in order, each pointing at the
- * element this viewer's layout has: on a phone, `mobileTarget` when it has one.
+ * element this viewer's layout has: on a phone, `mobileTarget` when it has
+ * one. A step about a catalog is left out for a viewer who sees none.
  */
 export function visibleSteps(
   tour: TourDefinition,
   context: TourGateContext,
 ): TourStep[] {
   return tour.steps
-    .filter((step) => passes(step.when, context))
-    .map((step) => {
-      if (!context.isMobile) return step;
-      const { via: _foldedAway, ...rest } = step;
-      return step.mobileTarget ? { ...rest, target: step.mobileTarget } : rest;
-    });
+    .filter(
+      (step) =>
+        passes(step.when, context) &&
+        (context.catalogView !== null || !pathNamesCatalog(step)),
+    )
+    .map((step) => withCatalog(step, context.catalogView ?? ""))
+    .map((step) =>
+      context.isMobile && step.mobileTarget
+        ? { ...step, target: step.mobileTarget }
+        : step,
+    );
 }
 
 function isOfferable(tour: TourDefinition, context: TourGateContext): boolean {
@@ -128,7 +176,13 @@ export function registryProblems(
       }
       stepIds.add(step.id);
       const keys = [step.titleKey, step.bodyKey];
-      if (step.action) keys.push(step.action.labelKey);
+      if (step.path) {
+        keys.push(`nav.group.${step.path.section}`);
+        // A catalog's own label is checked for the first of them.
+        for (const hop of withCatalog(step, "movies").path?.hops ?? []) {
+          keys.push(hop.labelKey);
+        }
+      }
       for (const key of keys) {
         if (!hasKey(key)) {
           problems.push(
@@ -149,12 +203,24 @@ export function registryProblems(
           `tour ${tour.id} step ${step.id} has a fallback but no target`,
         );
       }
-      if (step.via && step.via.length === 0) {
-        problems.push(`tour ${tour.id} step ${step.id} has an empty via`);
+      if (step.path) {
+        if (step.path.hops.length === 0) {
+          problems.push(`tour ${tour.id} step ${step.id} has an empty path`);
+        }
+        if (step.path.hops.some((hop) => hop.target.length === 0)) {
+          problems.push(
+            `tour ${tour.id} step ${step.id} has a hop with no target`,
+          );
+        }
+        if (!step.load) {
+          problems.push(
+            `tour ${tour.id} step ${step.id} opens ${stepRoute(step)} without loading it ahead`,
+          );
+        }
       }
-      if (step.via && !step.route) {
+      if (step.panel?.opener?.length === 0) {
         problems.push(
-          `tour ${tour.id} step ${step.id} points via navigation but opens no route`,
+          `tour ${tour.id} step ${step.id} has a panel with an empty opener`,
         );
       }
       if (step.mobileTarget && step.mobileTarget.length === 0) {

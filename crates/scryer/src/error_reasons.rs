@@ -63,6 +63,9 @@ pub const HTTP_MCP_ORIGIN_NOT_ALLOWED: &str = "HTTP_MCP_ORIGIN_NOT_ALLOWED";
 /// The MCP endpoint is turned off in the security settings.
 pub const HTTP_MCP_DISABLED: &str = "HTTP_MCP_DISABLED";
 
+/// The API key's owner did not allow it to use the MCP endpoint.
+pub const HTTP_MCP_API_KEY_NOT_ALLOWED: &str = "HTTP_MCP_API_KEY_NOT_ALLOWED";
+
 /// The MCP endpoint accepts only an API key, and none was offered: no
 /// credentials, a session token or an OAuth access token.
 pub const HTTP_MCP_API_KEY_REQUIRED: &str = "HTTP_MCP_API_KEY_REQUIRED";
@@ -130,6 +133,7 @@ const ALL: &[&str] = &[
     HTTP_MCP_CONFIRMATION_UNKNOWN,
     HTTP_MCP_CONFIRMATION_MISMATCH,
     HTTP_MCP_DISABLED,
+    HTTP_MCP_API_KEY_NOT_ALLOWED,
     HTTP_MCP_API_KEY_REQUIRED,
     HTTP_MCP_API_KEY_INVALID,
     HTTP_MCP_REQUEST_TOO_LARGE,

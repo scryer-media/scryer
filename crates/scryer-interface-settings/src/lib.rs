@@ -1,5 +1,12 @@
 mod indexer_clients;
 mod mutation;
+mod single_sign_on;
+mod transcode_executors;
+mod transcode_jobs;
+mod transcode_profiles;
+mod transcode_records;
+mod transcode_worker_capabilities;
+mod transcode_workers;
 
 use async_graphql::{Context, ID, Object, Result as GqlResult};
 use chrono::{DateTime, Utc};
@@ -20,6 +27,11 @@ use scryer_interface_media::types::*;
 
 pub use indexer_clients::{IndexerClientMutations, IndexerClientQueries};
 pub use mutation::SettingsMutations;
+pub use single_sign_on::{SingleSignOnMutations, SingleSignOnQueries};
+pub use transcode_executors::{TranscodeExecutorMutations, TranscodeExecutorQueries};
+pub use transcode_jobs::{TranscodeJobMutations, TranscodeJobQueries};
+pub use transcode_profiles::{TranscodeProfileMutations, TranscodeProfileQueries};
+pub use transcode_workers::{TranscodeWorkerMutations, TranscodeWorkerQueries};
 
 #[derive(Default)]
 pub struct SettingsQueries;
@@ -42,11 +54,7 @@ fn from_subtitle_settings(
         languages: settings
             .languages
             .into_iter()
-            .map(|language| SubtitleLanguagePreferencePayload {
-                code: language.code,
-                hearing_impaired: language.hearing_impaired,
-                forced: language.forced,
-            })
+            .map(SubtitleLanguagePreferencePayload::from)
             .collect(),
         auto_download_on_import: settings.auto_download_on_import,
         minimum_score_series: settings.minimum_score_series,
@@ -58,6 +66,13 @@ fn from_subtitle_settings(
         sync_threshold_series: settings.sync_threshold_series,
         sync_threshold_movie: settings.sync_threshold_movie,
         sync_max_offset_seconds: settings.sync_max_offset_seconds,
+        count_embedded_image_subtitles: settings.count_embedded_image_subtitles,
+        upgrade_enabled: settings.upgrade_enabled,
+        upgrade_window_days: settings.upgrade_window_days,
+        clean_downloaded_subtitles: settings.clean_downloaded_subtitles,
+        ocr_enabled: settings.ocr_enabled,
+        ocr_backlog_time: settings.ocr_backlog_time,
+        ocr_backlog_hours: settings.ocr_backlog_hours,
     }
 }
 
@@ -68,6 +83,18 @@ fn from_recycle_bin_settings(
         enabled: settings.enabled,
         path: settings.path,
         retention_days: i32::try_from(settings.retention_days).unwrap_or(i32::MAX),
+        free_space: RecycleBinFreeSpaceClearingPayload {
+            enabled: settings.free_space.enabled,
+            unit: match settings.free_space.unit {
+                scryer_application::RecycleBinFreeSpaceUnit::Percent => {
+                    RecycleBinFreeSpaceUnitValue::Percent
+                }
+                scryer_application::RecycleBinFreeSpaceUnit::Gigabytes => {
+                    RecycleBinFreeSpaceUnitValue::Gigabytes
+                }
+            },
+            value: i32::try_from(settings.free_space.value).unwrap_or(i32::MAX),
+        },
         effective_paths: settings.effective_paths,
         validation_error: settings.validation_error,
         relocation: settings
@@ -129,18 +156,7 @@ fn from_oauth_connected_app(
     }
 }
 
-fn from_api_key(key: scryer_application::ApiKeySummary, owner_username: &str) -> ApiKeyPayload {
-    ApiKeyPayload {
-        id: key.id.into(),
-        actor: format!("api ({}) obo {owner_username}", key.label),
-        label: key.label,
-        expires_at: key.expires_at,
-        revoked_at: key.revoked_at,
-        last_used_at: key.last_used_at,
-        created_at: key.created_at,
-        provisioning_source: key.provisioning_source.as_str().to_owned(),
-    }
-}
+pub(crate) use scryer_interface_media::mappers::from_api_key;
 
 fn from_oauth_client_registration(
     client: scryer_application::OAuthClientInfo,
@@ -192,6 +208,18 @@ mod tests {
             UiPaletteValue::Ember,
             UiPaletteValue::Graphite,
             UiPaletteValue::Papyrus,
+            UiPaletteValue::Terminal,
+            UiPaletteValue::Arctic,
+            UiPaletteValue::HighContrast,
+            UiPaletteValue::Dune,
+            UiPaletteValue::Sequoia,
+            UiPaletteValue::Dusk,
+            UiPaletteValue::Lagoon,
+            UiPaletteValue::Psychosis,
+            UiPaletteValue::Neon,
+            UiPaletteValue::Reactor,
+            UiPaletteValue::Acid,
+            UiPaletteValue::Synthwave,
         ] {
             let app = to_app_ui_palette(palette);
             assert!(from_ui_palette(app) == palette);
@@ -204,12 +232,21 @@ mod tests {
     }
 
     #[test]
-    fn retired_ui_theme_inputs_normalize_to_dark() {
-        assert_eq!(
-            to_app_ui_theme(UiThemeValue::Pride),
-            scryer_application::UiTheme::Dark
-        );
-        assert!(from_ui_theme(to_app_ui_theme(UiThemeValue::Pride)) == UiThemeValue::Dark);
+    fn ui_styles_round_trip() {
+        for style in [
+            UiStyleValue::Standard,
+            UiStyleValue::Square,
+            UiStyleValue::Glass,
+        ] {
+            let app = to_app_ui_style(style);
+            assert!(from_ui_style(app) == style);
+            assert_eq!(scryer_application::UiStyle::parse(app.as_str()), Some(app));
+        }
+        assert_eq!(scryer_application::UiStyle::parse("ROUND"), None);
+    }
+
+    #[test]
+    fn ui_theme_values_round_trip() {
         for theme in [
             UiThemeValue::Light,
             UiThemeValue::Dark,
@@ -329,6 +366,7 @@ fn from_general_settings(settings: scryer_application::GeneralSettings) -> Gener
             .collect(),
         personalized_discovery_enabled: settings.personalized_discovery_enabled,
         srrdb_filename_recovery_enabled: settings.srrdb_filename_recovery_enabled,
+        thediscdb_lookup_enabled: settings.thediscdb_lookup_enabled,
         keep_history_forever: settings.keep_history_forever,
         history_retention_days: settings.history_retention_days,
         image_cache_max_size_mb: settings.image_cache_max_size_mb,
@@ -338,6 +376,7 @@ fn from_general_settings(settings: scryer_application::GeneralSettings) -> Gener
         effective_image_cache_max_size_mb: settings.effective_image_cache_max_size_mb,
         image_cache_max_size_env_override_active: settings.image_cache_max_size_env_override_active,
         plugin_http_ca_bundle_pem: settings.plugin_http_ca_bundle_pem,
+        metadata_language: settings.metadata_language,
         plugin_http_trusted_certificates: settings
             .plugin_http_trusted_certificates
             .into_iter()
@@ -407,7 +446,7 @@ fn from_ui_theme(theme: scryer_application::UiTheme) -> UiThemeValue {
 fn to_app_ui_theme(theme: UiThemeValue) -> scryer_application::UiTheme {
     match theme {
         UiThemeValue::Light => scryer_application::UiTheme::Light,
-        UiThemeValue::Dark | UiThemeValue::Pride => scryer_application::UiTheme::Dark,
+        UiThemeValue::Dark => scryer_application::UiTheme::Dark,
         UiThemeValue::System => scryer_application::UiTheme::System,
     }
 }
@@ -543,6 +582,20 @@ fn from_ui_catalog_view_mode(
     }
 }
 
+fn from_sort_direction(direction: scryer_application::SortDirection) -> SortDirectionValue {
+    match direction {
+        scryer_application::SortDirection::Asc => SortDirectionValue::Asc,
+        scryer_application::SortDirection::Desc => SortDirectionValue::Desc,
+    }
+}
+
+fn to_app_sort_direction(direction: SortDirectionValue) -> scryer_application::SortDirection {
+    match direction {
+        SortDirectionValue::Asc => scryer_application::SortDirection::Asc,
+        SortDirectionValue::Desc => scryer_application::SortDirection::Desc,
+    }
+}
+
 fn to_app_ui_catalog_view_mode(
     mode: UiCatalogViewModeValue,
 ) -> scryer_application::UiCatalogViewMode {
@@ -565,6 +618,18 @@ fn from_ui_palette(value: scryer_application::UiPalette) -> UiPaletteValue {
         scryer_application::UiPalette::Ember => UiPaletteValue::Ember,
         scryer_application::UiPalette::Graphite => UiPaletteValue::Graphite,
         scryer_application::UiPalette::Papyrus => UiPaletteValue::Papyrus,
+        scryer_application::UiPalette::Terminal => UiPaletteValue::Terminal,
+        scryer_application::UiPalette::Arctic => UiPaletteValue::Arctic,
+        scryer_application::UiPalette::HighContrast => UiPaletteValue::HighContrast,
+        scryer_application::UiPalette::Dune => UiPaletteValue::Dune,
+        scryer_application::UiPalette::Sequoia => UiPaletteValue::Sequoia,
+        scryer_application::UiPalette::Dusk => UiPaletteValue::Dusk,
+        scryer_application::UiPalette::Lagoon => UiPaletteValue::Lagoon,
+        scryer_application::UiPalette::Psychosis => UiPaletteValue::Psychosis,
+        scryer_application::UiPalette::Neon => UiPaletteValue::Neon,
+        scryer_application::UiPalette::Reactor => UiPaletteValue::Reactor,
+        scryer_application::UiPalette::Acid => UiPaletteValue::Acid,
+        scryer_application::UiPalette::Synthwave => UiPaletteValue::Synthwave,
     }
 }
 
@@ -579,6 +644,34 @@ fn to_app_ui_palette(value: UiPaletteValue) -> scryer_application::UiPalette {
         UiPaletteValue::Ember => scryer_application::UiPalette::Ember,
         UiPaletteValue::Graphite => scryer_application::UiPalette::Graphite,
         UiPaletteValue::Papyrus => scryer_application::UiPalette::Papyrus,
+        UiPaletteValue::Terminal => scryer_application::UiPalette::Terminal,
+        UiPaletteValue::Arctic => scryer_application::UiPalette::Arctic,
+        UiPaletteValue::HighContrast => scryer_application::UiPalette::HighContrast,
+        UiPaletteValue::Dune => scryer_application::UiPalette::Dune,
+        UiPaletteValue::Sequoia => scryer_application::UiPalette::Sequoia,
+        UiPaletteValue::Dusk => scryer_application::UiPalette::Dusk,
+        UiPaletteValue::Lagoon => scryer_application::UiPalette::Lagoon,
+        UiPaletteValue::Psychosis => scryer_application::UiPalette::Psychosis,
+        UiPaletteValue::Neon => scryer_application::UiPalette::Neon,
+        UiPaletteValue::Reactor => scryer_application::UiPalette::Reactor,
+        UiPaletteValue::Acid => scryer_application::UiPalette::Acid,
+        UiPaletteValue::Synthwave => scryer_application::UiPalette::Synthwave,
+    }
+}
+
+fn from_ui_style(value: scryer_application::UiStyle) -> UiStyleValue {
+    match value {
+        scryer_application::UiStyle::Standard => UiStyleValue::Standard,
+        scryer_application::UiStyle::Square => UiStyleValue::Square,
+        scryer_application::UiStyle::Glass => UiStyleValue::Glass,
+    }
+}
+
+fn to_app_ui_style(value: UiStyleValue) -> scryer_application::UiStyle {
+    match value {
+        UiStyleValue::Standard => scryer_application::UiStyle::Standard,
+        UiStyleValue::Square => scryer_application::UiStyle::Square,
+        UiStyleValue::Glass => scryer_application::UiStyle::Glass,
     }
 }
 
@@ -586,6 +679,7 @@ pub(crate) fn from_ui_settings(settings: scryer_application::UiSettings) -> UiSe
     UiSettingsPayload {
         theme: from_ui_theme(settings.theme),
         palette: from_ui_palette(settings.palette),
+        style: from_ui_style(settings.style),
         date_time_format: from_ui_date_time_format(settings.date_time_format),
         highlight_color: settings.highlight_color,
         secondary_color: settings.secondary_color,
@@ -594,6 +688,7 @@ pub(crate) fn from_ui_settings(settings: scryer_application::UiSettings) -> UiSe
         hide_sponsor_button: settings.hide_sponsor_button,
         discovery_grid_hide_owned: settings.discovery_grid_hide_owned,
         discovery_grid_hide_requested: settings.discovery_grid_hide_requested,
+        restore_last_catalog_filters: settings.restore_last_catalog_filters,
         density: from_ui_density(settings.density),
         sidebar_mode: from_ui_sidebar_mode(settings.sidebar_mode),
         default_landing_view: from_ui_default_landing_view(settings.default_landing_view),
@@ -622,6 +717,10 @@ pub(crate) fn from_ui_settings(settings: scryer_application::UiSettings) -> UiSe
                 device_class: from_ui_device_class(view.device_class),
                 facet: from_ui_settings_facet(view.facet),
                 view_mode: from_ui_catalog_view_mode(view.view_mode),
+                sort: view.sort.map(|sort| UiCatalogSortPayload {
+                    key: sort.key,
+                    direction: from_sort_direction(sort.direction),
+                }),
             })
             .collect(),
         dashboard_layouts: settings
@@ -694,6 +793,49 @@ pub(crate) fn to_app_ui_dashboard_breakpoint(
     }
 }
 
+pub(crate) fn to_app_saved_filter_scope(
+    scope: SavedFilterScopeValue,
+) -> scryer_application::SavedFilterScope {
+    match scope {
+        SavedFilterScopeValue::Movies => scryer_application::SavedFilterScope::Movies,
+        SavedFilterScopeValue::Series => scryer_application::SavedFilterScope::Series,
+        SavedFilterScopeValue::Anime => scryer_application::SavedFilterScope::Anime,
+        SavedFilterScopeValue::Discover => scryer_application::SavedFilterScope::Discover,
+        SavedFilterScopeValue::Wanted => scryer_application::SavedFilterScope::Wanted,
+        SavedFilterScopeValue::Calendar => scryer_application::SavedFilterScope::Calendar,
+        SavedFilterScopeValue::History => scryer_application::SavedFilterScope::History,
+    }
+}
+
+fn from_saved_filter_scope(scope: scryer_application::SavedFilterScope) -> SavedFilterScopeValue {
+    match scope {
+        scryer_application::SavedFilterScope::Movies => SavedFilterScopeValue::Movies,
+        scryer_application::SavedFilterScope::Series => SavedFilterScopeValue::Series,
+        scryer_application::SavedFilterScope::Anime => SavedFilterScopeValue::Anime,
+        scryer_application::SavedFilterScope::Discover => SavedFilterScopeValue::Discover,
+        scryer_application::SavedFilterScope::Wanted => SavedFilterScopeValue::Wanted,
+        scryer_application::SavedFilterScope::Calendar => SavedFilterScopeValue::Calendar,
+        scryer_application::SavedFilterScope::History => SavedFilterScopeValue::History,
+    }
+}
+
+pub(crate) fn from_saved_filter(filter: scryer_application::SavedFilter) -> SavedFilterPayload {
+    SavedFilterPayload {
+        id: ID::from(filter.id),
+        scope: from_saved_filter_scope(filter.scope),
+        name: filter.name,
+        conditions: async_graphql::Json(filter.conditions),
+        view: filter.view.map(async_graphql::Json),
+        default_for: filter
+            .default_for
+            .into_iter()
+            .map(from_saved_filter_scope)
+            .collect(),
+        created_at: filter.created_at,
+        updated_at: filter.updated_at,
+    }
+}
+
 pub(crate) fn dashboard_layout_from_input(
     input: SetMyDashboardLayoutInput,
 ) -> scryer_application::UiDashboardLayout {
@@ -725,6 +867,7 @@ pub(crate) fn ui_settings_update_from_input(
             .palette
             .map(to_app_ui_palette)
             .unwrap_or(current.palette),
+        style: input.style.map(to_app_ui_style).unwrap_or(current.style),
         date_time_format: input
             .date_time_format
             .map(to_app_ui_date_time_format)
@@ -740,6 +883,9 @@ pub(crate) fn ui_settings_update_from_input(
         discovery_grid_hide_requested: input
             .discovery_grid_hide_requested
             .unwrap_or(current.discovery_grid_hide_requested),
+        restore_last_catalog_filters: input
+            .restore_last_catalog_filters
+            .unwrap_or(current.restore_last_catalog_filters),
         density: to_app_ui_density(input.density),
         sidebar_mode: to_app_ui_sidebar_mode(input.sidebar_mode),
         default_landing_view: to_app_ui_default_landing_view(input.default_landing_view),
@@ -753,10 +899,7 @@ pub(crate) fn ui_settings_update_from_input(
             columns
                 .into_iter()
                 .map(|column| scryer_application::UiTableColumnSetting {
-                    device_class: column
-                        .device_class
-                        .map(to_app_ui_device_class)
-                        .unwrap_or_default(),
+                    device_class: column.device_class.map_or_default(to_app_ui_device_class),
                     facet: to_app_ui_settings_facet(column.facet),
                     table_view_mode: to_app_ui_table_view_mode(column.table_view_mode),
                     column_id: column.column_id,
@@ -777,6 +920,10 @@ pub(crate) fn catalog_view_update_from_input(
         device_class,
         facet,
         view_mode: input.view_mode.map(to_app_ui_catalog_view_mode),
+        sort: input.sort.map(|sort| scryer_application::UiCatalogSort {
+            key: sort.key,
+            direction: to_app_sort_direction(sort.direction),
+        }),
         columns: input.columns.map(|columns| {
             columns
                 .into_iter()
@@ -963,6 +1110,23 @@ impl SettingsQueries {
         Ok(from_subtitle_settings(settings))
     }
 
+    /// The installed plugins that make text subtitles from image subtitles.
+    async fn subtitle_ocr_generators(
+        &self,
+        ctx: &Context<'_>,
+    ) -> GqlResult<Vec<SubtitleOcrGeneratorPayload>> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let generators = app
+            .list_subtitle_ocr_generators(&actor)
+            .await
+            .map_err(to_gql_error)?;
+        Ok(generators
+            .into_iter()
+            .map(SubtitleOcrGeneratorPayload::from_app)
+            .collect())
+    }
+
     /// Returns acquisition thresholds and polling settings for the authenticated actor.
     async fn acquisition_settings(
         &self,
@@ -1065,6 +1229,24 @@ impl SettingsQueries {
         let actor = actor_from_ctx(ctx)?;
         let settings = app.get_my_ui_settings(&actor).await.map_err(to_gql_error)?;
         Ok(from_ui_settings(settings))
+    }
+
+    /// Returns the authenticated user's saved filters, ordered by name. Every saved filter applies on every page that filters titles.
+    async fn my_saved_filters(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(
+            desc = "Only the filters saved on this page; omitted returns every saved filter."
+        )]
+        scope: Option<SavedFilterScopeValue>,
+    ) -> GqlResult<Vec<SavedFilterPayload>> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let filters = app
+            .list_my_saved_filters(&actor, scope.map(to_app_saved_filter_scope))
+            .await
+            .map_err(to_gql_error)?;
+        Ok(filters.into_iter().map(from_saved_filter).collect())
     }
 
     /// Returns saved security settings together with effective and environment-overridden login state.
@@ -1646,12 +1828,140 @@ impl SettingsQueries {
             .map(|config| {
                 let fields = field_map
                     .get(config.client_type.as_str())
-                    .map(Vec::as_slice)
-                    .unwrap_or(&[]);
+                    .map_or_default(Vec::as_slice);
                 let status = statuses.get(config.id.as_str());
                 from_download_client_config_with_fields(config, fields, status)
             })
             .collect())
+    }
+
+    /// Lists subtitle language profiles, the default first, with the
+    /// libraries that name each. Needs the catalog-settings permission or the
+    /// manage-subtitles permission on a library.
+    async fn subtitle_language_profiles(
+        &self,
+        ctx: &Context<'_>,
+    ) -> GqlResult<Vec<SubtitleLanguageProfilePayload>> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        Ok(app
+            .list_subtitle_profiles(&actor)
+            .await
+            .map_err(to_gql_error)?
+            .into_iter()
+            .map(|listing| {
+                SubtitleLanguageProfilePayload::from_profile(listing.profile, listing.library_ids)
+            })
+            .collect())
+    }
+
+    /// The subtitle language profile a title names, and the one it uses.
+    async fn title_subtitle_language_profile(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "Title to read.")] title_id: ID,
+    ) -> GqlResult<TitleSubtitleProfilePayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let profile = app
+            .title_subtitle_profile(&actor, title_id.as_str())
+            .await
+            .map_err(to_gql_error)?;
+        Ok(TitleSubtitleProfilePayload {
+            title_id,
+            assigned_profile_id: profile.assigned_profile_id.map(ID::from),
+            effective_profile_id: ID::from(profile.effective_profile_id),
+        })
+    }
+
+    /// One page of the monitored files that miss a wanted subtitle language,
+    /// in the libraries the viewer may manage subtitles in: by library, then
+    /// title, then file.
+    async fn subtitle_missing_files(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "Keep files of these facets; null or empty keeps every facet.")]
+        facets: Option<Vec<MediaFacetValue>>,
+        #[graphql(desc = "Keep files of these libraries; null or empty keeps every library.")]
+        library_ids: Option<Vec<ID>>,
+        #[graphql(
+            default,
+            desc = "Keep files by their image subtitle OCR state; defaults to ANY."
+        )]
+        ocr_state: SubtitleMissingOcrFilterValue,
+        #[graphql(desc = "The cursor of the page to read; null reads the first page.")]
+        after: Option<String>,
+        #[graphql(default = 50, desc = "Files to return, 1 to 200; defaults to 50.")] limit: i32,
+    ) -> GqlResult<SubtitleMissingFilesPayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let facets = facets
+            .unwrap_or_default()
+            .into_iter()
+            .map(MediaFacetValue::into_domain)
+            .collect::<Vec<_>>();
+        let library_ids = library_ids
+            .unwrap_or_default()
+            .into_iter()
+            .map(|id| id.to_string())
+            .collect::<Vec<_>>();
+        // The libraries and the viewer's permissions are read once for the
+        // page and its count.
+        let libraries = app
+            .subtitle_managed_library_ids(&actor, &facets, &library_ids)
+            .await
+            .map_err(to_gql_error)?;
+        let ocr = ocr_state.into_application();
+        let page = app
+            .list_subtitle_missing_page_in(&libraries, ocr, after.as_deref(), limit.max(1) as usize)
+            .await
+            .map_err(to_gql_error)?;
+        let total_count = if ctx.look_ahead().field("totalCount").exists() {
+            Some(
+                app.count_subtitle_missing_in(&libraries, ocr)
+                    .await
+                    .map_err(to_gql_error)?,
+            )
+        } else {
+            None
+        };
+        let now = Utc::now();
+        let items = page
+            .rows
+            .into_iter()
+            .map(|entry| {
+                let row = entry.row;
+                let waiting = row.due_at > now;
+                SubtitleMissingFilePayload {
+                    media_file_id: ID::from(row.media_file_id),
+                    title_id: ID::from(row.title_id),
+                    title_name: entry.title_name,
+                    library_id: ID::from(row.library_id),
+                    facet: MediaFacetValue::from_domain(
+                        scryer_domain::MediaFacet::parse(&row.facet)
+                            .unwrap_or(scryer_domain::MediaFacet::Movie),
+                    ),
+                    file_name: std::path::Path::new(&entry.file_path)
+                        .file_name()
+                        .map(|name| name.to_string_lossy().into_owned())
+                        .unwrap_or_default(),
+                    missing: row.missing.into_iter().map(Into::into).collect(),
+                    state: if waiting {
+                        SubtitleMissingStateValue::NothingFound
+                    } else {
+                        SubtitleMissingStateValue::SearchDue
+                    },
+                    next_search_at: waiting.then_some(row.due_at),
+                    ocr_state: row.ocr_state.map(Into::into),
+                    ocr_failure_reason: row.ocr_failure_reason,
+                }
+            })
+            .collect();
+        Ok(SubtitleMissingFilesPayload {
+            items,
+            next_cursor: page.next_cursor,
+            total_count,
+        })
     }
 
     /// Lists subtitle-provider configurations, optionally filtered by provider type.
@@ -1681,6 +1991,82 @@ impl SettingsQueries {
                 from_subtitle_provider_config(config, &config_fields)
             })
             .collect())
+    }
+
+    /// Lists groups by name with member counts. Needs Manage Users or Manage Permissions.
+    async fn permission_groups(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "Most groups to return; defaults to and is capped at 200.")] limit: Option<
+            i32,
+        >,
+        #[graphql(desc = "Groups to skip before the page starts.")] offset: Option<i32>,
+    ) -> GqlResult<PermissionGroupPagePayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let selection = ctx.look_ahead();
+        let groups = selection.field("groups");
+        let parts = scryer_application::GroupListParts {
+            total: selection.field("total").exists(),
+            member_counts: groups.field("memberCount").exists(),
+            library_rows: groups.field("group").field("libraryPermissions").exists(),
+        };
+        let page = app
+            .list_permission_groups(
+                &actor,
+                limit.map(|limit| limit.max(1) as usize),
+                offset.unwrap_or(0).max(0) as usize,
+                parts,
+            )
+            .await
+            .map_err(to_gql_error)?;
+        Ok(scryer_interface_media::mappers::from_permission_group_page(
+            page,
+        ))
+    }
+
+    /// Reads one group. Needs Manage Users or Manage Permissions.
+    async fn permission_group(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "ID of the group.")] id: ID,
+    ) -> GqlResult<PermissionGroupPayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let group = app
+            .get_permission_group(&actor, id.as_str())
+            .await
+            .map_err(to_gql_error)?;
+        Ok(scryer_interface_media::mappers::from_permission_group(
+            group,
+        ))
+    }
+
+    /// Lists a group's members by username, with where each membership comes from. Needs Manage Users or Manage Permissions.
+    async fn permission_group_members(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "ID of the group.")] group_id: ID,
+        #[graphql(desc = "Most members to return; defaults to and is capped at 200.")]
+        limit: Option<i32>,
+        #[graphql(desc = "Members to skip before the page starts.")] offset: Option<i32>,
+    ) -> GqlResult<PermissionGroupMemberPagePayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let page = app
+            .list_permission_group_members(
+                &actor,
+                group_id.as_str(),
+                limit.map(|limit| limit.max(1) as usize),
+                offset.unwrap_or(0).max(0) as usize,
+                scryer_application::MemberListParts {
+                    total: ctx.look_ahead().field("total").exists(),
+                    sources: ctx.look_ahead().field("members").field("sources").exists(),
+                },
+            )
+            .await
+            .map_err(to_gql_error)?;
+        Ok(scryer_interface_media::mappers::from_permission_group_member_page(page))
     }
 
     /// Lists users with authorization and authentication-factor status, excluding secret values.

@@ -186,6 +186,47 @@ fn collect_title_preferred_audio_overrides(
     overrides
 }
 
+/// One title's resolved audio languages.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub(crate) struct TitleAudioLanguages {
+    pub(crate) preferences: crate::AudioLanguagePreferences,
+    pub(crate) required: Vec<String>,
+}
+
+fn title_audio_context_of(
+    title: &scryer_domain::Title,
+) -> crate::audio_requirements::TitleAudioLanguageContext {
+    title_audio_language_context(
+        title.language.as_deref(),
+        title.country.as_deref(),
+        Some(title.facet.as_str()),
+        &title.tags,
+    )
+}
+
+/// A title's required audio languages from the requirements its scopes
+/// configure, with selectors such as `original` resolved for the title.
+fn required_audio_languages_of(
+    title: &scryer_domain::Title,
+    requirements: &[String],
+) -> Vec<String> {
+    resolve_required_audio_requirements(requirements, &title_audio_context_of(title))
+}
+
+/// A title's preferred and optional audio languages from the settings its
+/// scopes configure, with selectors such as `original` resolved for the title.
+fn audio_language_preferences_of(
+    title: &scryer_domain::Title,
+    settings: &AudioLanguagePreferenceSettings,
+) -> crate::AudioLanguagePreferences {
+    crate::AudioLanguagePreferences::resolve(
+        &settings.preferred,
+        &settings.optional,
+        settings.optional_keep_searching,
+        &title_audio_context_of(title),
+    )
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct UpdateMediaSettings {
     pub required_audio_languages: Option<Vec<String>>,
@@ -652,16 +693,70 @@ impl AppUseCase {
                 Some(title.facet.as_str()),
             )
             .await?;
-        let title_context = title_audio_language_context(
-            title.language.as_deref(),
-            title.country.as_deref(),
-            Some(title.facet.as_str()),
-            &title.tags,
-        );
-        Ok(resolve_required_audio_requirements(
-            &requirements,
-            &title_context,
-        ))
+        Ok(required_audio_languages_of(title, &requirements))
+    }
+
+    /// Required, preferred and optional audio languages for many titles,
+    /// keyed by title id: for each title, what
+    /// [`Self::resolve_required_audio_languages_for_title`] and
+    /// [`Self::resolve_audio_language_preferences_for_title`] give. Title
+    /// overrides are read in one batch for all titles; each distinct library
+    /// and facet is read once, however many titles share it.
+    pub(crate) async fn resolve_audio_languages_for_titles(
+        &self,
+        titles: &[scryer_domain::Title],
+    ) -> AppResult<HashMap<String, TitleAudioLanguages>> {
+        if titles.is_empty() {
+            return Ok(HashMap::new());
+        }
+        let title_ids = titles
+            .iter()
+            .map(|title| title.id.clone())
+            .collect::<Vec<_>>();
+        let mut preferred_overrides = self
+            .load_title_preferred_audio_overrides(&title_ids)
+            .await?;
+        let mut required_overrides = self.load_title_required_audio_overrides(&title_ids).await?;
+        let mut scopes: HashMap<String, (AudioLanguagePreferenceOverrides, Vec<String>)> =
+            HashMap::new();
+        for title in titles {
+            for scope in [title.library_id.as_str(), title.facet.as_str()] {
+                if !scopes.contains_key(scope) {
+                    let preferences = self.load_audio_language_preference_overrides(scope).await?;
+                    let required = self.load_facet_required_audio_languages(scope).await?;
+                    scopes.insert(scope.to_string(), (preferences, required));
+                }
+            }
+        }
+        let mut resolved = HashMap::with_capacity(titles.len());
+        for title in titles {
+            let (library_preferences, library_required) = &scopes[title.library_id.as_str()];
+            let (facet_preferences, facet_required) = &scopes[title.facet.as_str()];
+            let settings = AudioLanguagePreferenceOverrides {
+                preferred: preferred_overrides.remove(&title.id),
+                ..AudioLanguagePreferenceOverrides::default()
+            }
+            .over(
+                library_preferences.clone().over(
+                    facet_preferences
+                        .clone()
+                        .over(AudioLanguagePreferenceSettings::default()),
+                ),
+            );
+            let requirements = match required_overrides.remove(&title.id) {
+                Some(languages) => languages,
+                None if !library_required.is_empty() => library_required.clone(),
+                None => facet_required.clone(),
+            };
+            resolved.insert(
+                title.id.clone(),
+                TitleAudioLanguages {
+                    preferences: audio_language_preferences_of(title, &settings),
+                    required: required_audio_languages_of(title, &requirements),
+                },
+            );
+        }
+        Ok(resolved)
     }
 
     /// Preferred and optional audio languages for a title.
@@ -681,18 +776,7 @@ impl AppUseCase {
                 Some(title.facet.as_str()),
             )
             .await?;
-        let title_context = title_audio_language_context(
-            title.language.as_deref(),
-            title.country.as_deref(),
-            Some(title.facet.as_str()),
-            &title.tags,
-        );
-        Ok(crate::AudioLanguagePreferences::resolve(
-            &settings.preferred,
-            &settings.optional,
-            settings.optional_keep_searching,
-            &title_context,
-        ))
+        Ok(audio_language_preferences_of(title, &settings))
     }
 
     /// The audio language preferences configured on one scope (a facet name or
@@ -1303,14 +1387,13 @@ impl AppUseCase {
             } else {
                 None
             },
-            monitor_specials: if facet == MediaFacet::Anime {
-                Some(
-                    self.read_setting_bool_value(ANIME_MONITOR_SPECIALS_KEY, Some(facet.as_str()))
+            monitor_specials: match crate::settings::keys::monitor_specials_key(&facet) {
+                Some(key_name) => Some(
+                    self.read_setting_bool_value(key_name, Some(facet.as_str()))
                         .await?
                         .unwrap_or(false),
-                )
-            } else {
-                None
+                ),
+                None => None,
             },
             inter_season_movies: if facet == MediaFacet::Anime {
                 Some(
@@ -1426,6 +1509,12 @@ impl AppUseCase {
         {
             return Err(AppError::validation_refused(crate::error_reasons::settings::SEASON_FOLDER_TEMPLATES_ONLY_SUPPORTED_SERIES_ANIME, "season folder templates are only supported for series and anime".to_string()));
         }
+        if facet == MediaFacet::Movie && input.monitor_specials.is_some() {
+            return Err(AppError::validation_refused(
+                crate::error_reasons::settings::MONITOR_SPECIALS_NOT_VALID_FOR_MOVIES,
+                "monitor_specials is not valid for movies".to_string(),
+            ));
+        }
         let movie_availability = input.movie_availability.clone().normalized()?;
         if facet != MediaFacet::Movie && !movie_availability.is_empty() {
             return Err(AppError::validation_refused(crate::error_reasons::settings::MOVIE_AVAILABILITY_SETTINGS_REQUIRE_SCOPE_MOVIE, "movie availability settings require scope movie".to_string()));
@@ -1448,6 +1537,17 @@ impl AppUseCase {
             normalize_optional_string(input.season_folder_template.clone());
         let specials_folder_template =
             normalize_optional_string(input.specials_folder_template.clone());
+        let rename_template = normalize_optional_string(input.rename_template);
+        // Checked before anything is written, so a refused template leaves
+        // every setting as it was. Saving the stored template again is
+        // always allowed, so the facet's other settings stay savable.
+        if let Some(rename_template) = rename_template.as_deref() {
+            crate::validate_rename_template_for_facet(rename_template, &facet)?;
+            if self.resolve_rename_template(&facet).await? != rename_template {
+                self.ensure_rename_template_names_quality_profile(rename_template, &facet)
+                    .await?;
+            }
+        }
         let mut changed_keys = Vec::new();
 
         if let Some(folder_template) = normalize_optional_string(input.folder_template) {
@@ -1515,8 +1615,7 @@ impl AppUseCase {
             changed_keys.push(RENAME_ENABLED_KEY.to_string());
         }
 
-        if let Some(rename_template) = normalize_optional_string(input.rename_template) {
-            crate::validate_rename_template_for_facet(&rename_template, &facet)?;
+        if let Some(rename_template) = rename_template {
             self.services
                 .config
                 .settings
@@ -1806,6 +1905,24 @@ impl AppUseCase {
             changed_keys.push(CHOWN_GROUP_KEY.to_string());
         }
 
+        if let Some(value) = input.monitor_specials
+            && let Some(key_name) = crate::settings::keys::monitor_specials_key(&facet)
+        {
+            self.services
+                .config
+                .settings
+                .upsert_setting_json(
+                    SETTINGS_SCOPE_SYSTEM,
+                    key_name,
+                    Some(facet.as_str().to_string()),
+                    encode_setting_json(&value)?,
+                    SETTINGS_SOURCE_TYPED_GRAPHQL,
+                    Some(actor.id.clone()),
+                )
+                .await?;
+            changed_keys.push(key_name.to_string());
+        }
+
         if facet == MediaFacet::Anime {
             if let Some(value) = normalize_optional_string(input.filler_policy) {
                 self.services
@@ -1836,21 +1953,6 @@ impl AppUseCase {
                     )
                     .await?;
                 changed_keys.push(ANIME_RECAP_POLICY_KEY.to_string());
-            }
-            if let Some(value) = input.monitor_specials {
-                self.services
-                    .config
-                    .settings
-                    .upsert_setting_json(
-                        SETTINGS_SCOPE_SYSTEM,
-                        ANIME_MONITOR_SPECIALS_KEY,
-                        Some(facet.as_str().to_string()),
-                        encode_setting_json(&value)?,
-                        SETTINGS_SOURCE_TYPED_GRAPHQL,
-                        Some(actor.id.clone()),
-                    )
-                    .await?;
-                changed_keys.push(ANIME_MONITOR_SPECIALS_KEY.to_string());
             }
             if let Some(value) = input.inter_season_movies {
                 self.services
@@ -1884,7 +1986,6 @@ impl AppUseCase {
             }
         } else if input.filler_policy.is_some()
             || input.recap_policy.is_some()
-            || input.monitor_specials.is_some()
             || input.inter_season_movies.is_some()
             || input.monitor_filler_movies.is_some()
         {

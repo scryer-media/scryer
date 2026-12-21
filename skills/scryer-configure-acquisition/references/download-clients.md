@@ -42,6 +42,11 @@ declared fields:
 Empty values are left out. A provider that declares its own credential
 fields owns them; send those keys instead.
 
+A plugin provider with `hostFsRequired: true` in
+`DownloadClientProviderTypes` (Torrent Blackhole, Usenet Blackhole) works
+through folders on the Scryer host, not a server: it takes no `host`, `port`,
+`use_ssl` or `url_base` either; send only its declared fields.
+
 `http` and `torbox` are Scryer's own downloader, not a server: they take no
 `host`, `port`, `use_ssl` or `url_base`, and a test needs no address. Their
 keys:

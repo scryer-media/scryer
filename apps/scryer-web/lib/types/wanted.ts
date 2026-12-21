@@ -1,9 +1,12 @@
+import type { MovieAvailabilityRecord } from "./titles";
+import type { QualityProfileAssignment } from "./title-quality-profiles";
+
 export type WantedMediaType = "MOVIE" | "EPISODE" | "SERIES_MOVIE";
 export type WantedStatus = "WANTED" | "GRABBED" | "PAUSED" | "COMPLETED";
 export type ConvergenceState =
   "QUEUED" | "SEARCHING" | "CONVERGED" | "DEFERRED";
 export type RecencyLane = "HOT" | "COLD";
-export type WantedKind = "MISSING" | "CUTOFF_UPGRADE";
+export type WantedKind = "MISSING" | "CUTOFF_UPGRADE" | "AWAITING_AVAILABILITY";
 export type PendingReleaseStatus =
   | "WAITING"
   | "STANDBY"
@@ -37,6 +40,8 @@ export type WantedItem = {
     createdAt: string;
   } | null;
   standbyCount: number;
+  /** The quality profile the item searches for. */
+  qualityProfile?: QualityProfileAssignment | null;
   mismatchRecoveryEligible?: boolean;
   convergenceState: ConvergenceState;
   indexersCovered: number;
@@ -44,6 +49,15 @@ export type WantedItem = {
   recencyLane: RecencyLane;
   createdAt: string;
   updatedAt: string;
+  /**
+   * Why automatic search is waiting on this movie, when it is. Null for
+   * every scope search acts on; the Wanted query selects only what the row
+   * shows.
+   */
+  movieAvailability?: Pick<
+    MovieAvailabilityRecord,
+    "status" | "effectiveDate" | "estimated" | "reason"
+  > | null;
 };
 
 // Progress snapshot of the server-side interactive acquisition-search job
@@ -77,6 +91,9 @@ export type PendingReleaseItem = {
   lastDecisionCode: string | null;
   role: "PRIMARY" | "FALLBACK";
   status: PendingReleaseStatus;
+  /** The quality profile the release is held for; selected only by the
+   * pending releases list. */
+  qualityProfile?: QualityProfileAssignment | null;
 };
 
 export type ReleaseDecisionItem = {

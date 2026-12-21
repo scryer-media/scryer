@@ -1,4 +1,5 @@
 import * as React from "react";
+import { Panel } from "@/components/common/panel";
 import { useFacets } from "@/lib/facets/use-facets";
 import {
   ArrowDown,
@@ -46,19 +47,12 @@ import type { QualityDecisionGate } from "@/lib/constants/quality-decision-gates
 import { decisionPipelineUsesTierCutoff } from "@/lib/utils/quality-decision-pipeline";
 import { PointerReorderHandle } from "@/components/common/pointer-reorder-handle";
 import { QualityDecisionOrderEditor } from "@/components/views/settings/quality-decision-order-editor";
+import { QualityProfileTranscodingPanel } from "@/components/views/settings/transcoding/quality-profile-transcoding-panel";
+import { PANEL_INSET_CLASS } from "@/lib/utils/panel-styles";
 
-const QUALITY_PANEL_CLASS =
-  "overflow-hidden rounded-[14px] border border-[var(--scry-border)] bg-[var(--scry-surf)] shadow-[0_10px_24px_rgba(0,0,0,0.16)]";
-const QUALITY_PANEL_HEADER_CLASS =
-  "border-b border-[var(--scry-border3)] bg-[linear-gradient(180deg,rgba(255,255,255,0.035),rgba(255,255,255,0))] px-4 py-3";
-const QUALITY_PANEL_TITLE_CLASS =
-  "text-[15px] font-semibold text-[var(--scry-ink2)]";
-const QUALITY_PANEL_BODY_CLASS = "p-4 sm:p-5";
 const QUALITY_MUTED_TEXT_CLASS = "text-[var(--scry-muted3)]";
-const QUALITY_EDITOR_FIELD_CLASS =
-  "rounded-[12px] border border-[var(--scry-line2)] bg-[var(--scry-card2)] p-4";
-const QUALITY_EDITOR_SECTION_CLASS =
-  "overflow-hidden rounded-[12px] border border-[var(--scry-line2)] bg-[var(--scry-card2)]";
+const QUALITY_EDITOR_FIELD_CLASS = `${PANEL_INSET_CLASS} p-4`;
+const QUALITY_EDITOR_SECTION_CLASS = `${PANEL_INSET_CLASS} overflow-hidden`;
 const QUALITY_EDITOR_SECTION_SUMMARY_CLASS =
   "cursor-pointer select-none px-4 py-3 text-sm font-semibold text-[var(--scry-ink2)]";
 const QUALITY_EDITOR_SECTION_BODY_CLASS =
@@ -236,6 +230,11 @@ type SettingsQualityProfilesSectionProps = {
   ) => Promise<void> | void;
   archivalQualityOptions: Array<{ value: string; label: string }>;
   deleteQualityProfile: (profileId: string) => Promise<void>;
+  /// A profile the address asked to open, read once the profiles have
+  /// loaded. An id the page does not hold leaves the list as it is.
+  openProfileId?: string | null;
+  /// Called once the address's profile has been opened or found missing.
+  onOpenProfileHandled?: () => void;
 };
 
 type PendingQualityProfileEditorAction =
@@ -315,6 +314,14 @@ function ProfileListEditor({
     () => Array.from(optionByValue.keys()),
     [optionByValue],
   );
+  // Lists keep the curated order of `choices`; values outside it go last.
+  const byChoiceOrder = React.useMemo(() => {
+    const rank = new Map(allChoiceValues.map((value, index) => [value, index]));
+    return (left: ProfileListChoice, right: ProfileListChoice) =>
+      (rank.get(left.value) ?? rank.size) -
+        (rank.get(right.value) ?? rank.size) ||
+      left.label.localeCompare(right.label);
+  }, [allChoiceValues]);
   const sortedAllowedValues = React.useMemo(
     () =>
       dedupeOrdered(allowed)
@@ -342,8 +349,14 @@ function ProfileListEditor({
         value,
         label: optionByValue.get(value) ?? value,
       }))
-      .sort((left, right) => sortProfileListChoiceByNumericDesc(left, right));
-  }, [allChoiceValues, sortedAllowedValues, deniedSet, optionByValue]);
+      .sort(byChoiceOrder);
+  }, [
+    allChoiceValues,
+    sortedAllowedValues,
+    deniedSet,
+    optionByValue,
+    byChoiceOrder,
+  ]);
   const sortedDenied = React.useMemo(
     () =>
       sortedDeniedValues
@@ -351,8 +364,8 @@ function ProfileListEditor({
           value,
           label: optionByValue.get(value) ?? value,
         }))
-        .sort((left, right) => sortProfileListChoiceByNumericDesc(left, right)),
-    [sortedDeniedValues, optionByValue],
+        .sort(byChoiceOrder),
+    [sortedDeniedValues, optionByValue, byChoiceOrder],
   );
 
   return (
@@ -482,28 +495,6 @@ function dedupeOrdered(values: string[]): string[] {
   return result;
 }
 
-function sortStringByNumericDesc(left: string, right: string): number {
-  const leftNumeric = Number.parseFloat(left.replace(/[^0-9.]/g, ""));
-  const rightNumeric = Number.parseFloat(right.replace(/[^0-9.]/g, ""));
-  if (!Number.isNaN(leftNumeric) && !Number.isNaN(rightNumeric)) {
-    if (leftNumeric === rightNumeric) {
-      return right.localeCompare(left);
-    }
-    return rightNumeric - leftNumeric;
-  }
-  return right.localeCompare(left);
-}
-
-function sortProfileListChoiceByNumericDesc(
-  left: ProfileListChoice,
-  right: ProfileListChoice,
-): number {
-  return (
-    sortStringByNumericDesc(left.label, right.label) ||
-    left.value.localeCompare(right.value)
-  );
-}
-
 export function SettingsQualityProfilesSection({
   qualityProfiles,
   qualityProfileParseError,
@@ -549,6 +540,8 @@ export function SettingsQualityProfilesSection({
   saveCategoryScoringPersona,
   archivalQualityOptions,
   deleteQualityProfile,
+  openProfileId = null,
+  onOpenProfileHandled,
 }: SettingsQualityProfilesSectionProps) {
   const t = useTranslate();
   const { filter: visibleFacetItems } = useFacets();
@@ -699,6 +692,14 @@ export function SettingsQualityProfilesSection({
     [],
   );
 
+  const globalQualityProfileName = qualityProfiles.find(
+    (profile) => profile.id === globalQualityProfileId,
+  )?.name;
+
+  // A missing name is shown under the name field, which is scrolled to,
+  // rather than at the foot of a long form.
+  const [nameMissing, setNameMissing] = React.useState(false);
+  const nameInputRef = React.useRef<HTMLInputElement>(null);
   const handleStartCreateProfile = React.useCallback(() => {
     if (isEditorOpen && isProfileDraftDirty) {
       setPendingEditorAction({ type: "create" });
@@ -708,6 +709,7 @@ export function SettingsQualityProfilesSection({
     setEditorMode("create");
     setIsEditorOpen(true);
     setAwaitingBaselineSync(true);
+    setNameMissing(false);
   }, [isEditorOpen, isProfileDraftDirty, startNewQualityProfileDraft]);
 
   const handleEditProfile = React.useCallback(
@@ -720,11 +722,52 @@ export function SettingsQualityProfilesSection({
       setEditorMode("edit");
       setIsEditorOpen(true);
       setAwaitingBaselineSync(true);
+      setNameMissing(false);
     },
     [isEditorOpen, isProfileDraftDirty, loadQualityProfileById],
   );
 
+  // A link to one profile opens its editor once, after the first load, and
+  // brings it into view. The editor renders on the next commit, so the
+  // scroll waits for it to be open.
+  const openedFromAddressRef = React.useRef(false);
+  const scrollToEditorRef = React.useRef(false);
+  React.useEffect(() => {
+    if (
+      !openProfileId ||
+      !initialLoadComplete ||
+      openedFromAddressRef.current
+    ) {
+      return;
+    }
+    openedFromAddressRef.current = true;
+    if (qualityProfiles.some((profile) => profile.id === openProfileId)) {
+      scrollToEditorRef.current = true;
+      handleEditProfile(openProfileId);
+    }
+    onOpenProfileHandled?.();
+  }, [
+    handleEditProfile,
+    initialLoadComplete,
+    onOpenProfileHandled,
+    openProfileId,
+    qualityProfiles,
+  ]);
+  React.useEffect(() => {
+    if (!isEditorOpen || !scrollToEditorRef.current) return;
+    scrollToEditorRef.current = false;
+    document
+      .getElementById("settings-quality-profile-editor")
+      ?.scrollIntoView({ block: "start" });
+  }, [isEditorOpen]);
+
   const handleSaveQualityProfile = React.useCallback(async () => {
+    if (!qualityProfileDraft.name.trim()) {
+      setNameMissing(true);
+      nameInputRef.current?.scrollIntoView({ block: "center" });
+      nameInputRef.current?.focus({ preventScroll: true });
+      return;
+    }
     const saved = await updateQualityProfilesGlobal();
     if (saved) {
       setQualityProfileDraftBaseline(
@@ -754,11 +797,13 @@ export function SettingsQualityProfilesSection({
       setEditorMode("create");
       setIsEditorOpen(true);
       setAwaitingBaselineSync(true);
+      setNameMissing(false);
     } else if (pendingEditorAction.type === "edit") {
       loadQualityProfileById(pendingEditorAction.profileId);
       setEditorMode("edit");
       setIsEditorOpen(true);
       setAwaitingBaselineSync(true);
+      setNameMissing(false);
     } else {
       setIsEditorOpen(false);
       setEditorMode("create");
@@ -779,15 +824,23 @@ export function SettingsQualityProfilesSection({
           event.preventDefault();
         }}
       >
-        <section
+        <Panel
+          actions={
+            !isEditorOpen || editorMode === "edit" ? (
+              <AddNewButton
+                id="settings-quality-profile-create"
+                size="header"
+                icon={Plus}
+                label={t("qualityProfile.createNewProfile")}
+                onClick={handleStartCreateProfile}
+                disabled={mediaSettingsLoading || qualityProfilesSaving}
+              />
+            ) : null
+          }
           id="settings-quality-profiles-table-card"
-          className={QUALITY_PANEL_CLASS}
+          title={t("settings.qualityProfiles")}
+          flush
         >
-          <div className={QUALITY_PANEL_HEADER_CLASS}>
-            <h2 className={QUALITY_PANEL_TITLE_CLASS}>
-              {t("settings.qualityProfiles")}
-            </h2>
-          </div>
           <div className="overflow-x-auto">
             <Table id="settings-quality-profiles-table">
               <TableHeader>
@@ -889,13 +942,10 @@ export function SettingsQualityProfilesSection({
                           ) as QualityProfileCriteriaPayload | undefined;
                           return (
                             <span className="inline-flex rounded-full border border-[var(--scry-border3)] bg-[var(--scry-inset)] px-2 py-0.5 text-[10px] text-[var(--scry-ink2)]">
-                              {getQualityTierLabel(
-                                typeof criteria?.archival_quality ===
-                                  "string" &&
-                                  criteria?.archival_quality?.trim().length
-                                  ? criteria.archival_quality
-                                  : "2160P",
-                              )}
+                              {typeof criteria?.archival_quality === "string" &&
+                              criteria.archival_quality.trim().length
+                                ? getQualityTierLabel(criteria.archival_quality)
+                                : t("qualityProfile.useDefaultQualityFallback")}
                             </span>
                           );
                         })()}
@@ -989,1185 +1039,1146 @@ export function SettingsQualityProfilesSection({
               </TableBody>
             </Table>
           </div>
-        </section>
+        </Panel>
 
         {isEditorOpen ? (
           <>
-            <section
+            <Panel
               id="settings-quality-profile-editor"
-              className={QUALITY_PANEL_CLASS}
+              title={
+                editorMode === "create"
+                  ? t("qualityProfile.createNewProfile")
+                  : t("qualityProfile.editProfile")
+              }
+              bodyClassName="space-y-4"
             >
-              <div className={QUALITY_PANEL_HEADER_CLASS}>
-                <h2 className={QUALITY_PANEL_TITLE_CLASS}>
-                  {editorMode === "create"
-                    ? t("qualityProfile.createNewProfile")
-                    : t("qualityProfile.editProfile")}
-                </h2>
-              </div>
-              <div className={`${QUALITY_PANEL_BODY_CLASS} space-y-4`}>
-                <div className={QUALITY_EDITOR_FIELD_CLASS}>
-                  <label className="block max-w-2xl">
-                    <Label
-                      className="mb-2 block text-[var(--scry-ink2)]"
-                      htmlFor="settings-quality-profile-name"
-                    >
-                      {t("qualityProfile.profileNameLabel")}
-                    </Label>
-                    <Input
-                      id="settings-quality-profile-name"
-                      value={qualityProfileDraft.name}
-                      onChange={(event) =>
-                        updateQualityProfileDraft({ name: event.target.value })
-                      }
-                    />
-                  </label>
-                </div>
-
-                <details className={QUALITY_EDITOR_SECTION_CLASS} open>
-                  <summary className={QUALITY_EDITOR_SECTION_SUMMARY_CLASS}>
-                    {t("qualityProfile.qualityTiersAndArchival")}
-                  </summary>
-                  <div
-                    className={`${QUALITY_EDITOR_SECTION_BODY_CLASS} space-y-4`}
+              <div className={QUALITY_EDITOR_FIELD_CLASS}>
+                <label className="block max-w-2xl">
+                  <Label
+                    className="mb-2 block text-[var(--scry-ink2)]"
+                    htmlFor="settings-quality-profile-name"
                   >
-                    <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
-                      <div>
-                        <Label className="mb-2 block text-[var(--scry-ink2)]">
-                          {t("qualityProfile.qualityPreference")}
-                        </Label>
-                        <p
-                          className={`mb-2 text-xs ${QUALITY_MUTED_TEXT_CLASS}`}
-                        >
-                          {t("qualityProfile.qualityPreferenceHelp")}
-                        </p>
-                        <div
-                          className={QUALITY_EDITOR_LIST_CLASS}
-                          data-quality-tier-list
-                          data-reorder-list={QUALITY_TIER_LIST}
-                        >
-                          {activeQualityProfileTierOptions.length === 0 ? (
-                            <p
-                              className={`text-xs ${QUALITY_MUTED_TEXT_CLASS}`}
-                            >
-                              {t("qualityProfile.noQualityTiersSelected")}
-                            </p>
-                          ) : (
-                            activeQualityProfileTierOptions.map(
-                              (qualityTier, index) => (
-                                <div
-                                  key={qualityTier}
-                                  className={QUALITY_EDITOR_LIST_ITEM_CLASS}
-                                  data-quality-tier={qualityTier}
-                                  data-reorder-item={qualityTier}
-                                >
-                                  <PointerReorderHandle
-                                    title={t("qualityProfile.dragQualityTier", {
-                                      value: getQualityTierLabel(qualityTier),
-                                    })}
-                                    onDrop={(target) => {
-                                      if (
-                                        target.list ===
-                                        AVAILABLE_QUALITY_TIER_LIST
-                                      ) {
-                                        removeQualityTier(qualityTier);
-                                        return;
-                                      }
-                                      if (
-                                        target.list !== QUALITY_TIER_LIST ||
-                                        target.item === null
-                                      )
-                                        return;
-                                      const targetIndex =
-                                        activeQualityProfileTierOptions.indexOf(
-                                          target.item,
-                                        );
-                                      if (targetIndex >= 0)
-                                        reorderQualityTier(
-                                          qualityTier,
-                                          targetIndex,
-                                        );
-                                    }}
-                                  />
-                                  <span className="flex-1 text-xs">
-                                    {getQualityTierLabel(qualityTier)}
-                                  </span>
-                                  <Button
-                                    type="button"
-                                    variant="secondary"
-                                    size="sm"
-                                    disabled={index === 0}
-                                    aria-label={t(
-                                      "qualityProfile.moveQualityTierUp",
-                                      {
-                                        value: getQualityTierLabel(qualityTier),
-                                      },
-                                    )}
-                                    onClick={() =>
-                                      reorderQualityTier(qualityTier, index - 1)
-                                    }
-                                  >
-                                    <ArrowUp
-                                      className="h-4 w-4"
-                                      aria-hidden="true"
-                                    />
-                                  </Button>
-                                  <Button
-                                    type="button"
-                                    variant="secondary"
-                                    size="sm"
-                                    disabled={
-                                      index ===
-                                      activeQualityProfileTierOptions.length - 1
-                                    }
-                                    aria-label={t(
-                                      "qualityProfile.moveQualityTierDown",
-                                      {
-                                        value: getQualityTierLabel(qualityTier),
-                                      },
-                                    )}
-                                    onClick={() =>
-                                      reorderQualityTier(qualityTier, index + 1)
-                                    }
-                                  >
-                                    <ArrowDown
-                                      className="h-4 w-4"
-                                      aria-hidden="true"
-                                    />
-                                  </Button>
-                                  <Button
-                                    id={selectorId(
-                                      "settings-quality-profile-tier-remove",
-                                      qualityTier,
-                                    )}
-                                    type="button"
-                                    variant="destructive"
-                                    size="sm"
-                                    onClick={() =>
-                                      removeQualityTier(qualityTier)
-                                    }
-                                    aria-label={t(
-                                      "qualityProfile.removeQualityTier",
-                                      {
-                                        value: getQualityTierLabel(qualityTier),
-                                      },
-                                    )}
-                                  >
-                                    <Trash2 className="h-4 w-4" />
-                                  </Button>
-                                </div>
-                              ),
-                            )
-                          )}
-                        </div>
-                      </div>
-                      <div className="hidden items-center justify-center md:flex">
-                        <div className="rounded-full border border-[var(--scry-border3)] bg-[var(--scry-inset)] p-3 text-[var(--scry-ink2)] shadow-md">
-                          <ArrowLeft className="h-6 w-6" />
-                        </div>
-                      </div>
-                      <div>
-                        <Label className="mb-2 block text-[var(--scry-ink2)]">
-                          {t("qualityProfile.availableQualityTiers")}
-                        </Label>
-                        <div
-                          className={QUALITY_EDITOR_LIST_CLASS}
-                          data-reorder-list={AVAILABLE_QUALITY_TIER_LIST}
-                          data-reorder-unordered
-                        >
-                          {availableQualityTiers.length === 0 ? (
-                            <p
-                              className={`text-xs ${QUALITY_MUTED_TEXT_CLASS}`}
-                            >
-                              {t("qualityProfile.allQualityTiersSelected")}
-                            </p>
-                          ) : (
-                            availableQualityTiers.map((option) => (
+                    {t("qualityProfile.profileNameLabel")}
+                  </Label>
+                  <Input
+                    ref={nameInputRef}
+                    id="settings-quality-profile-name"
+                    value={qualityProfileDraft.name}
+                    aria-invalid={nameMissing || undefined}
+                    aria-describedby={
+                      nameMissing
+                        ? "settings-quality-profile-name-error"
+                        : undefined
+                    }
+                    onChange={(event) => {
+                      setNameMissing(false);
+                      updateQualityProfileDraft({ name: event.target.value });
+                    }}
+                  />
+                </label>
+                {nameMissing ? (
+                  <p
+                    id="settings-quality-profile-name-error"
+                    role="alert"
+                    className="mt-2 text-xs text-[var(--scry-danger-text)]"
+                  >
+                    {t("settings.qualityProfileNameRequired")}
+                  </p>
+                ) : null}
+              </div>
+
+              <details className={QUALITY_EDITOR_SECTION_CLASS} open>
+                <summary className={QUALITY_EDITOR_SECTION_SUMMARY_CLASS}>
+                  {t("qualityProfile.qualityTiersAndArchival")}
+                </summary>
+                <div
+                  className={`${QUALITY_EDITOR_SECTION_BODY_CLASS} space-y-4`}
+                >
+                  <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
+                    <div>
+                      <Label className="mb-2 block text-[var(--scry-ink2)]">
+                        {t("qualityProfile.qualityPreference")}
+                      </Label>
+                      <p className={`mb-2 text-xs ${QUALITY_MUTED_TEXT_CLASS}`}>
+                        {t("qualityProfile.qualityPreferenceHelp")}
+                      </p>
+                      <div
+                        className={QUALITY_EDITOR_LIST_CLASS}
+                        data-quality-tier-list
+                        data-reorder-list={QUALITY_TIER_LIST}
+                      >
+                        {activeQualityProfileTierOptions.length === 0 ? (
+                          <p className={`text-xs ${QUALITY_MUTED_TEXT_CLASS}`}>
+                            {t("qualityProfile.noQualityTiersSelected")}
+                          </p>
+                        ) : (
+                          activeQualityProfileTierOptions.map(
+                            (qualityTier, index) => (
                               <div
-                                key={option.value}
+                                key={qualityTier}
                                 className={QUALITY_EDITOR_LIST_ITEM_CLASS}
-                                data-reorder-item={option.value}
+                                data-quality-tier={qualityTier}
+                                data-reorder-item={qualityTier}
                               >
                                 <PointerReorderHandle
-                                  id={selectorId(
-                                    "settings-quality-profile-tier-add-drag",
-                                    option.value,
-                                  )}
-                                  title={t("qualityProfile.addQualityTier", {
-                                    value: option.label,
+                                  title={t("qualityProfile.dragQualityTier", {
+                                    value: getQualityTierLabel(qualityTier),
                                   })}
                                   onDrop={(target) => {
-                                    if (target.list !== QUALITY_TIER_LIST)
+                                    if (
+                                      target.list ===
+                                      AVAILABLE_QUALITY_TIER_LIST
+                                    ) {
+                                      removeQualityTier(qualityTier);
+                                      return;
+                                    }
+                                    if (
+                                      target.list !== QUALITY_TIER_LIST ||
+                                      target.item === null
+                                    )
                                       return;
                                     const targetIndex =
-                                      target.item === null
-                                        ? -1
-                                        : activeQualityProfileTierOptions.indexOf(
-                                            target.item,
-                                          );
-                                    addQualityTier(
-                                      option.value,
-                                      targetIndex >= 0
-                                        ? targetIndex
-                                        : undefined,
-                                    );
+                                      activeQualityProfileTierOptions.indexOf(
+                                        target.item,
+                                      );
+                                    if (targetIndex >= 0)
+                                      reorderQualityTier(
+                                        qualityTier,
+                                        targetIndex,
+                                      );
                                   }}
                                 />
                                 <span className="flex-1 text-xs">
-                                  {option.label}
+                                  {getQualityTierLabel(qualityTier)}
                                 </span>
-                                <Button
-                                  id={selectorId(
-                                    "settings-quality-profile-tier-add",
-                                    option.value,
-                                  )}
-                                  type="button"
-                                  variant="secondary"
-                                  size="sm"
-                                  onClick={() => addQualityTier(option.value)}
-                                  className="border border-[var(--scry-success-border)] bg-[var(--scry-success-bg)] text-[var(--scry-success-text)] hover:border-[var(--scry-success-border-strong)] hover:bg-[var(--scry-success-bg-strong)] hover:text-[var(--scry-success-text)]"
-                                  aria-label={t(
-                                    "qualityProfile.addQualityTier",
-                                    { value: option.label },
-                                  )}
-                                >
-                                  <Plus className="h-4 w-4" />
-                                </Button>
-                              </div>
-                            ))
-                          )}
-                        </div>
-                      </div>
-                    </div>
-                    <div className="max-w-md">
-                      <label>
-                        <Label className="mb-2 block">
-                          <span className="inline-flex items-center gap-2">
-                            {t("qualityProfile.archivalQuality")}
-                            <InfoHelp
-                              ariaLabel={t("qualityProfile.archivalQuality")}
-                              text={t("qualityProfile.archivalQualityInfo")}
-                            />
-                          </span>
-                        </Label>
-                        <Select
-                          value={
-                            qualityProfileDraft.archival_quality ||
-                            "__default__"
-                          }
-                          onValueChange={(v) =>
-                            updateQualityProfileDraft({
-                              archival_quality: v === "__default__" ? "" : v,
-                            })
-                          }
-                        >
-                          <SelectTrigger
-                            id="settings-quality-profile-archival-quality"
-                            className="w-full"
-                          >
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {archivalQualityOptions.map((opt) => (
-                              <SelectItem key={opt.value} value={opt.value}>
-                                {opt.label}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                      </label>
-                    </div>
-                  </div>
-                </details>
-
-                <QualityDecisionOrderEditor
-                  pipeline={qualityProfileDraft.decision_pipeline}
-                  onChange={(decision_pipeline) =>
-                    updateQualityProfileDraft({ decision_pipeline })
-                  }
-                />
-
-                <details className={QUALITY_EDITOR_SECTION_CLASS} open>
-                  <summary className={QUALITY_EDITOR_SECTION_SUMMARY_CLASS}>
-                    <span className="inline-flex items-center gap-2">
-                      {t("qualityProfile.scoringAndPreferences")}
-                      <InfoHelp
-                        ariaLabel={t("qualityProfile.scoringAndPreferences")}
-                        text={t("qualityProfile.scoringAndPreferencesInfo")}
-                      />
-                    </span>
-                  </summary>
-                  <div
-                    className={`${QUALITY_EDITOR_SECTION_BODY_CLASS} space-y-4`}
-                  >
-                    {/* Preferences */}
-                    <div className="space-y-3">
-                      <label className="mb-2 flex items-center gap-3">
-                        <Checkbox
-                          checked={qualityProfileDraft.allow_unknown_quality}
-                          onCheckedChange={(checked) =>
-                            updateQualityProfileDraft({
-                              allow_unknown_quality: checked === true,
-                            })
-                          }
-                        />
-                        <span className="inline-flex items-center gap-2 text-sm">
-                          {t("qualityProfile.allowUnknownQuality")}
-                          <InfoHelp
-                            ariaLabel={t("qualityProfile.allowUnknownQuality")}
-                            text={t("qualityProfile.allowUnknownQualityInfo")}
-                          />
-                        </span>
-                      </label>
-                      <div className="space-y-3">
-                        <label className="mb-2 flex items-center gap-3">
-                          <Checkbox
-                            checked={qualityProfileDraft.detected_hdr_allowed}
-                            onCheckedChange={(checked) =>
-                              updateQualityProfileDraft({
-                                detected_hdr_allowed: checked === true,
-                                ...(checked === true
-                                  ? {}
-                                  : { dolby_vision_allowed: false }),
-                              })
-                            }
-                          />
-                          <span className="inline-flex items-center gap-2 text-sm">
-                            {t("qualityProfile.detectedHdrAllowed")}
-                            <InfoHelp
-                              ariaLabel={t("qualityProfile.detectedHdrAllowed")}
-                              text={t("qualityProfile.detectedHdrAllowedInfo")}
-                            />
-                          </span>
-                        </label>
-                        <div
-                          className={`ml-8 flex items-center gap-3 ${
-                            qualityProfileDraft.detected_hdr_allowed
-                              ? ""
-                              : "opacity-60"
-                          }`}
-                        >
-                          <Checkbox
-                            checked={
-                              qualityProfileDraft.detected_hdr_allowed
-                                ? qualityProfileDraft.dolby_vision_allowed
-                                : false
-                            }
-                            onCheckedChange={(checked) =>
-                              updateQualityProfileDraft({
-                                dolby_vision_allowed: checked === true,
-                              })
-                            }
-                            disabled={!qualityProfileDraft.detected_hdr_allowed}
-                            aria-disabled={
-                              !qualityProfileDraft.detected_hdr_allowed
-                            }
-                          />
-                          <span className="inline-flex items-center gap-2 text-sm">
-                            {t("qualityProfile.dolbyVisionAllowed")}
-                            <InfoHelp
-                              ariaLabel={t("qualityProfile.dolbyVisionAllowed")}
-                              text={t("qualityProfile.dolbyVisionInfo")}
-                            />
-                          </span>
-                        </div>
-                      </div>
-                      <label className="mb-2 flex items-center gap-3">
-                        <Checkbox
-                          checked={qualityProfileDraft.prefer_remux}
-                          onCheckedChange={(checked) =>
-                            updateQualityProfileDraft({
-                              prefer_remux: checked === true,
-                            })
-                          }
-                        />
-                        <span className="inline-flex items-center gap-2 text-sm">
-                          {t("qualityProfile.preferRemux")}
-                          <InfoHelp
-                            ariaLabel={t("qualityProfile.preferRemux")}
-                            text={t("qualityProfile.preferRemuxInfo")}
-                          />
-                        </span>
-                      </label>
-                      <label className="mb-2 flex items-center gap-3">
-                        <Checkbox
-                          id={selectorId(
-                            "settings-quality-profile-allow-bd-disk",
-                          )}
-                          checked={qualityProfileDraft.allow_bd_disk}
-                          onCheckedChange={(checked) =>
-                            updateQualityProfileDraft({
-                              allow_bd_disk: checked === true,
-                            })
-                          }
-                        />
-                        <span className="inline-flex items-center gap-2 text-sm">
-                          {t("qualityProfile.allowBdDisk")}
-                          <InfoHelp
-                            ariaLabel={t("qualityProfile.allowBdDisk")}
-                            text={t("qualityProfile.allowBdDiskInfo")}
-                          />
-                        </span>
-                      </label>
-                    </div>
-
-                    {/* Scoring overrides */}
-                    <details
-                      id={selectorId(
-                        "settings-quality-profile-scoring-overrides",
-                      )}
-                      className="overflow-hidden rounded-[10px] border border-[var(--scry-border3)] bg-[var(--scry-inset)]"
-                    >
-                      <summary
-                        id="settings-quality-profile-scoring-overrides-summary"
-                        className={`cursor-pointer select-none px-3 py-2 text-xs font-medium ${QUALITY_MUTED_TEXT_CLASS}`}
-                      >
-                        <span className="inline-flex items-center gap-2">
-                          {t("qualityProfile.scoringOverrides")}
-                          <InfoHelp
-                            ariaLabel={t("qualityProfile.scoringOverrides")}
-                            text={t("qualityProfile.scoringOverridesInfo")}
-                          />
-                        </span>
-                      </summary>
-                      <div className="space-y-3 border-t border-[var(--scry-border3)] p-3">
-                        {(
-                          [
-                            [
-                              "allow_x265_non4k",
-                              "qualityProfile.overrideAllowX265Non4k",
-                              "qualityProfile.overrideAllowX265Non4kInfo",
-                            ],
-                            [
-                              "block_dv_without_fallback",
-                              "qualityProfile.overrideBlockDvNoFallback",
-                              "qualityProfile.overrideBlockDvNoFallbackInfo",
-                            ],
-                            [
-                              "prefer_compact_encodes",
-                              "qualityProfile.overridePreferCompact",
-                              "qualityProfile.overridePreferCompactInfo",
-                            ],
-                            [
-                              "prefer_lossless_audio",
-                              "qualityProfile.overridePreferLossless",
-                              "qualityProfile.overridePreferLosslessInfo",
-                            ],
-                            [
-                              "block_upscaled",
-                              "qualityProfile.overrideBlockUpscaled",
-                              "qualityProfile.overrideBlockUpscaledInfo",
-                            ],
-                          ] as const
-                        ).map(([key, labelKey, infoKey]) => {
-                          const explicitValue =
-                            qualityProfileDraft.scoring_overrides[
-                              key as keyof ScoringOverridesPayload
-                            ];
-                          const personaDefault =
-                            PERSONA_OVERRIDE_DEFAULTS[
-                              globalScoringPersonaDraft
-                            ]?.[key] ?? false;
-                          const effectiveValue =
-                            explicitValue ?? personaDefault;
-                          return (
-                            <div
-                              key={key}
-                              className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3"
-                            >
-                              <Select
-                                value={effectiveValue ? "true" : "false"}
-                                onValueChange={(v) => {
-                                  const newValue = v === "true";
-                                  const nextOverrides = {
-                                    ...qualityProfileDraft.scoring_overrides,
-                                  };
-                                  if (newValue === personaDefault) {
-                                    delete nextOverrides[
-                                      key as keyof ScoringOverridesPayload
-                                    ];
-                                  } else {
-                                    (nextOverrides as Record<string, boolean>)[
-                                      key
-                                    ] = newValue;
+                                <IconButton
+                                  tone="reorder"
+                                  disabled={index === 0}
+                                  label={t("qualityProfile.moveQualityTierUp", {
+                                    value: getQualityTierLabel(qualityTier),
+                                  })}
+                                  onClick={() =>
+                                    reorderQualityTier(qualityTier, index - 1)
                                   }
-                                  updateQualityProfileDraft({
-                                    scoring_overrides: nextOverrides,
-                                  });
-                                }}
-                              >
-                                <SelectTrigger
-                                  id={selectorId(
-                                    "settings-quality-profile-scoring-override",
-                                    key,
-                                  )}
-                                  className="w-28 shrink-0"
                                 >
-                                  <SelectValue />
-                                </SelectTrigger>
-                                <SelectContent>
-                                  <SelectItem
-                                    id={selectorId(
-                                      "settings-quality-profile-scoring-override-option",
-                                      key,
-                                      "true",
-                                    )}
-                                    value="true"
-                                  >
-                                    {t("label.yes")}
-                                  </SelectItem>
-                                  <SelectItem
-                                    id={selectorId(
-                                      "settings-quality-profile-scoring-override-option",
-                                      key,
-                                      "false",
-                                    )}
-                                    value="false"
-                                  >
-                                    {t("label.no")}
-                                  </SelectItem>
-                                </SelectContent>
-                              </Select>
-                              <span className="inline-flex items-center gap-2 text-sm">
-                                {t(labelKey)}
-                                <InfoHelp
-                                  ariaLabel={t(labelKey)}
-                                  text={t(infoKey)}
-                                />
-                              </span>
-                            </div>
-                          );
-                        })}
+                                  <ArrowUp
+                                    className="h-4 w-4"
+                                    aria-hidden="true"
+                                  />
+                                </IconButton>
+                                <IconButton
+                                  tone="reorder"
+                                  disabled={
+                                    index ===
+                                    activeQualityProfileTierOptions.length - 1
+                                  }
+                                  label={t(
+                                    "qualityProfile.moveQualityTierDown",
+                                    {
+                                      value: getQualityTierLabel(qualityTier),
+                                    },
+                                  )}
+                                  onClick={() =>
+                                    reorderQualityTier(qualityTier, index + 1)
+                                  }
+                                >
+                                  <ArrowDown
+                                    className="h-4 w-4"
+                                    aria-hidden="true"
+                                  />
+                                </IconButton>
+                                <IconButton
+                                  id={selectorId(
+                                    "settings-quality-profile-tier-remove",
+                                    qualityTier,
+                                  )}
+                                  tone="delete"
+                                  onClick={() => removeQualityTier(qualityTier)}
+                                  label={t("qualityProfile.removeQualityTier", {
+                                    value: getQualityTierLabel(qualityTier),
+                                  })}
+                                >
+                                  <Trash2
+                                    className="h-4 w-4"
+                                    aria-hidden="true"
+                                  />
+                                </IconButton>
+                              </div>
+                            ),
+                          )
+                        )}
                       </div>
-                    </details>
-
-                    {/* Pack thresholds */}
-                    <div className="grid gap-3 md:grid-cols-2">
-                      <label className="space-y-2">
-                        <Label className="inline-flex items-center gap-2">
-                          {t("qualityProfile.minMissingEpisodesForPack")}
-                          <InfoHelp
-                            ariaLabel={t(
-                              "qualityProfile.minMissingEpisodesForPack",
-                            )}
-                            text={t(
-                              "qualityProfile.minMissingEpisodesForPackInfo",
-                            )}
-                          />
-                        </Label>
-                        <Input
-                          id={selectorId(
-                            "settings-quality-profile-min-missing-episodes-for-pack",
-                          )}
-                          {...signedIntegerInputProps}
-                          min={1}
-                          value={
-                            qualityProfileDraft.min_missing_episodes_for_pack
-                          }
-                          onChange={(event) => {
-                            const raw = event.target.value.trim();
-                            const parsed = Number(raw);
-                            updateQualityProfileDraft({
-                              min_missing_episodes_for_pack:
-                                raw === "" ||
-                                !Number.isInteger(parsed) ||
-                                parsed < 1
-                                  ? DEFAULT_MIN_MISSING_EPISODES_FOR_PACK
-                                  : parsed,
-                            });
-                          }}
-                        />
-                      </label>
-
-                      <label className="space-y-2">
-                        <Label className="inline-flex items-center gap-2">
-                          {t("qualityProfile.minMissingPercentForSeriesPack")}
-                          <InfoHelp
-                            ariaLabel={t(
-                              "qualityProfile.minMissingPercentForSeriesPack",
-                            )}
-                            text={t(
-                              "qualityProfile.minMissingPercentForSeriesPackInfo",
-                            )}
-                          />
-                        </Label>
-                        <Input
-                          id={selectorId(
-                            "settings-quality-profile-min-missing-percent-for-series-pack",
-                          )}
-                          {...signedIntegerInputProps}
-                          min={0}
-                          max={100}
-                          value={
-                            qualityProfileDraft.min_missing_percent_for_series_pack
-                          }
-                          onChange={(event) => {
-                            const raw = event.target.value.trim();
-                            const parsed = Number(raw);
-                            updateQualityProfileDraft({
-                              min_missing_percent_for_series_pack:
-                                raw === "" ||
-                                !Number.isInteger(parsed) ||
-                                parsed < 0 ||
-                                parsed > 100
-                                  ? DEFAULT_MIN_MISSING_PERCENT_FOR_SERIES_PACK
-                                  : parsed,
-                            });
-                          }}
-                        />
-                      </label>
                     </div>
-
-                    {/* Upgrade behavior */}
-                    <div className="space-y-3">
-                      <label className="mb-2 flex items-center gap-3">
-                        <Checkbox
-                          checked={qualityProfileDraft.allow_upgrades}
-                          onCheckedChange={(checked) =>
-                            updateQualityProfileDraft({
-                              allow_upgrades: checked === true,
-                            })
-                          }
-                        />
-                        <span className="inline-flex items-center gap-2 text-sm">
-                          {t("qualityProfile.allowUpgrades")}
+                    <div className="hidden items-center justify-center md:flex">
+                      <div className="rounded-full border border-[var(--scry-border3)] bg-[var(--scry-inset)] p-3 text-[var(--scry-ink2)] shadow-md">
+                        <ArrowLeft className="h-6 w-6" />
+                      </div>
+                    </div>
+                    <div>
+                      <Label className="mb-2 block text-[var(--scry-ink2)]">
+                        {t("qualityProfile.availableQualityTiers")}
+                      </Label>
+                      <div
+                        className={QUALITY_EDITOR_LIST_CLASS}
+                        data-reorder-list={AVAILABLE_QUALITY_TIER_LIST}
+                        data-reorder-unordered
+                      >
+                        {availableQualityTiers.length === 0 ? (
+                          <p className={`text-xs ${QUALITY_MUTED_TEXT_CLASS}`}>
+                            {t("qualityProfile.allQualityTiersSelected")}
+                          </p>
+                        ) : (
+                          availableQualityTiers.map((option) => (
+                            <div
+                              key={option.value}
+                              className={QUALITY_EDITOR_LIST_ITEM_CLASS}
+                              data-reorder-item={option.value}
+                            >
+                              <PointerReorderHandle
+                                id={selectorId(
+                                  "settings-quality-profile-tier-add-drag",
+                                  option.value,
+                                )}
+                                title={t("qualityProfile.addQualityTier", {
+                                  value: option.label,
+                                })}
+                                onDrop={(target) => {
+                                  if (target.list !== QUALITY_TIER_LIST) return;
+                                  const targetIndex =
+                                    target.item === null
+                                      ? -1
+                                      : activeQualityProfileTierOptions.indexOf(
+                                          target.item,
+                                        );
+                                  addQualityTier(
+                                    option.value,
+                                    targetIndex >= 0 ? targetIndex : undefined,
+                                  );
+                                }}
+                              />
+                              <span className="flex-1 text-xs">
+                                {option.label}
+                              </span>
+                              <IconButton
+                                id={selectorId(
+                                  "settings-quality-profile-tier-add",
+                                  option.value,
+                                )}
+                                tone="auto"
+                                className="shrink-0"
+                                onClick={() => addQualityTier(option.value)}
+                                label={t("qualityProfile.addQualityTier", {
+                                  value: option.label,
+                                })}
+                              >
+                                <Plus className="h-4 w-4" aria-hidden="true" />
+                              </IconButton>
+                            </div>
+                          ))
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                  <div className="max-w-md">
+                    <label>
+                      <Label className="mb-2 block">
+                        <span className="inline-flex items-center gap-2">
+                          {t("qualityProfile.archivalQuality")}
                           <InfoHelp
-                            ariaLabel={t("qualityProfile.allowUpgrades")}
-                            text={t("qualityProfile.allowUpgradesInfo")}
+                            ariaLabel={t("qualityProfile.archivalQuality")}
+                            text={t("qualityProfile.archivalQualityInfo")}
                           />
                         </span>
-                      </label>
-                      <div className="grid gap-3 md:grid-cols-2">
-                        <label className="space-y-2">
-                          <Label className="inline-flex items-center gap-2">
-                            {t("qualityProfile.cutoffTier")}
-                            <InfoHelp
-                              ariaLabel={t("qualityProfile.cutoffTier")}
-                              text={t("qualityProfile.cutoffTierInfo")}
-                            />
-                          </Label>
-                          <Select
-                            disabled={!tierCutoffApplies}
-                            value={
-                              qualityProfileDraft.cutoff_tier || "__none__"
-                            }
-                            onValueChange={(v) =>
-                              updateQualityProfileDraft({
-                                cutoff_tier: v === "__none__" ? "" : v,
-                              })
-                            }
-                          >
-                            <SelectTrigger className="w-full">
-                              <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent>
-                              <SelectItem value="__none__">
-                                {t("qualityProfile.cutoffNone")}
-                              </SelectItem>
-                              {activeQualityProfileTierOptions.map((tier) => (
-                                <SelectItem key={tier} value={tier}>
-                                  {getQualityTierLabel(tier)}
-                                </SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
-                          {!tierCutoffApplies ? (
-                            <p
-                              id={selectorId(
-                                "settings-quality-profile-cutoff-tier-not-applicable",
-                              )}
-                              className={`text-xs ${QUALITY_MUTED_TEXT_CLASS}`}
-                            >
-                              {t("qualityProfile.cutoffTierNotApplicable")}
-                            </p>
-                          ) : null}
-                        </label>
-
-                        <label className="space-y-2">
-                          <Label className="inline-flex items-center gap-2">
-                            {t("qualityProfile.cutoffScore")}
-                            <InfoHelp
-                              ariaLabel={t("qualityProfile.cutoffScore")}
-                              text={t("qualityProfile.cutoffScoreInfo")}
-                            />
-                          </Label>
-                          <Input
-                            id={selectorId(
-                              "settings-quality-profile-cutoff-score",
-                            )}
-                            {...signedIntegerInputProps}
-                            placeholder={t(
-                              "qualityProfile.cutoffScorePlaceholder",
-                            )}
-                            value={qualityProfileDraft.cutoff_score ?? ""}
-                            onChange={(event) => {
-                              const raw = event.target.value.trim();
-                              const parsed = Number(raw);
-                              updateQualityProfileDraft({
-                                cutoff_score:
-                                  raw === "" || !Number.isInteger(parsed)
-                                    ? null
-                                    : parsed,
-                              });
-                            }}
-                          />
-                        </label>
-
-                        <label className="space-y-2">
-                          <Label className="inline-flex items-center gap-2">
-                            {t("qualityProfile.minScoreToGrab")}
-                            <InfoHelp
-                              ariaLabel={t("qualityProfile.minScoreToGrab")}
-                              text={t("qualityProfile.minScoreToGrabInfo")}
-                            />
-                          </Label>
-                          <Input
-                            {...signedIntegerInputProps}
-                            placeholder={t(
-                              "qualityProfile.minScorePlaceholder",
-                            )}
-                            value={qualityProfileDraft.min_score_to_grab ?? ""}
-                            onChange={(event) => {
-                              const raw = event.target.value.trim();
-                              updateQualityProfileDraft({
-                                min_score_to_grab:
-                                  raw === "" ? null : Number(raw),
-                              });
-                            }}
-                          />
-                        </label>
-
-                        <label className="space-y-2">
-                          <Label className="inline-flex items-center gap-2">
-                            {t("qualityProfile.minUpgradeScoreDelta")}
-                            <InfoHelp
-                              ariaLabel={t(
-                                "qualityProfile.minUpgradeScoreDelta",
-                              )}
-                              text={t(
-                                "qualityProfile.minUpgradeScoreDeltaInfo",
-                              )}
-                            />
-                          </Label>
-                          <Input
-                            id={selectorId(
-                              "settings-quality-profile-min-upgrade-score-delta",
-                            )}
-                            {...signedIntegerInputProps}
-                            min={0}
-                            value={qualityProfileDraft.min_upgrade_score_delta}
-                            onChange={(event) => {
-                              const raw = event.target.value.trim();
-                              const parsed = Number(raw);
-                              updateQualityProfileDraft({
-                                min_upgrade_score_delta:
-                                  raw === "" ||
-                                  !Number.isInteger(parsed) ||
-                                  parsed < 0
-                                    ? DEFAULT_MIN_UPGRADE_SCORE_DELTA
-                                    : parsed,
-                              });
-                            }}
-                          />
-                        </label>
-                      </div>
-                    </div>
-                  </div>
-                </details>
-
-                <div className="grid gap-3">
-                  <ProfileListEditor
-                    title={t("qualityProfile.sourceAllowlist")}
-                    allowed={activeSourceAllowlist}
-                    denied={activeSourceBlocklist}
-                    choices={availableSourceAllowlist}
-                    onMoveToAllowed={(value) =>
-                      moveProfileListToAllowed(
-                        "source_allowlist",
-                        "source_blocklist",
-                        value,
-                      )
-                    }
-                    onMoveToDenied={(value) =>
-                      moveProfileListToDenied(
-                        "source_allowlist",
-                        "source_blocklist",
-                        value,
-                      )
-                    }
-                    emptyStateMessage={t(
-                      "qualityProfile.sourceBlocklistDefault",
-                    )}
-                    info={t("qualityProfile.sourceAllowlistInfo")}
-                  />
-                  <ProfileListEditor
-                    title={t("qualityProfile.videoCodecAllowlist")}
-                    allowed={activeVideoCodecAllowlist}
-                    denied={activeVideoCodecBlocklist}
-                    choices={availableVideoCodecAllowlist}
-                    onMoveToAllowed={(value) =>
-                      moveProfileListToAllowed(
-                        "video_codec_allowlist",
-                        "video_codec_blocklist",
-                        value,
-                      )
-                    }
-                    onMoveToDenied={(value) =>
-                      moveProfileListToDenied(
-                        "video_codec_allowlist",
-                        "video_codec_blocklist",
-                        value,
-                      )
-                    }
-                    emptyStateMessage={t(
-                      "qualityProfile.videoCodecBlocklistDefault",
-                    )}
-                    info={t("qualityProfile.videoCodecAllowlistInfo")}
-                  />
-                  <ProfileListEditor
-                    title={t("qualityProfile.audioCodecAllowlist")}
-                    allowed={activeAudioCodecAllowlist}
-                    denied={activeAudioCodecBlocklist}
-                    choices={availableAudioCodecAllowlist}
-                    onMoveToAllowed={(value) =>
-                      moveProfileListToAllowed(
-                        "audio_codec_allowlist",
-                        "audio_codec_blocklist",
-                        value,
-                      )
-                    }
-                    onMoveToDenied={(value) =>
-                      moveProfileListToDenied(
-                        "audio_codec_allowlist",
-                        "audio_codec_blocklist",
-                        value,
-                      )
-                    }
-                    emptyStateMessage={t(
-                      "qualityProfile.audioCodecBlocklistDefault",
-                    )}
-                    info={t("qualityProfile.audioCodecAllowlistInfo")}
-                  />
-                </div>
-
-                {qualityProfileParseError ? (
-                  <p className="rounded-[10px] border border-[var(--scry-danger-border)] bg-[var(--scry-danger-bg)] p-3 text-xs text-[var(--scry-danger-text)]">
-                    {qualityProfileParseError}
-                  </p>
-                ) : null}
-
-                <div className="-mx-4 -mb-4 border-t border-[var(--scry-border3)] bg-[var(--scry-inset)] px-4 py-3 sm:-mx-5 sm:-mb-5 sm:px-5">
-                  <div className="flex justify-end gap-2">
-                    <Button
-                      id="settings-quality-profile-cancel"
-                      type="button"
-                      variant="secondary"
-                      onClick={handleCloseProfileEditor}
-                      disabled={mediaSettingsLoading || qualityProfilesSaving}
-                    >
-                      {t("label.cancel")}
-                    </Button>
-                    <Button
-                      id="settings-quality-profile-save"
-                      type="button"
-                      onClick={() => void handleSaveQualityProfile()}
-                      disabled={mediaSettingsLoading || qualityProfilesSaving}
-                    >
-                      {qualityProfilesSaving
-                        ? t("label.saving")
-                        : t("label.save")}
-                    </Button>
-                  </div>
-                </div>
-              </div>
-            </section>
-            {editorMode === "edit" ? (
-              <div className="flex justify-center">
-                <AddNewButton
-                  id="settings-quality-profile-create"
-                  icon={Plus}
-                  label={t("qualityProfile.createNewProfile")}
-                  onClick={handleStartCreateProfile}
-                  disabled={mediaSettingsLoading || qualityProfilesSaving}
-                />
-              </div>
-            ) : null}
-          </>
-        ) : (
-          <div className="flex justify-center">
-            <AddNewButton
-              id="settings-quality-profile-create"
-              icon={Plus}
-              label={t("qualityProfile.createNewProfile")}
-              onClick={handleStartCreateProfile}
-              disabled={mediaSettingsLoading || qualityProfilesSaving}
-            />
-          </div>
-        )}
-
-        <section
-          id="settings-quality-profiles-defaults-card"
-          className={QUALITY_PANEL_CLASS}
-        >
-          <div className={QUALITY_PANEL_HEADER_CLASS}>
-            <h2 className={QUALITY_PANEL_TITLE_CLASS}>
-              {t("qualityProfile.defaultCategoryProfiles")}
-            </h2>
-          </div>
-          <div className={`${QUALITY_PANEL_BODY_CLASS} space-y-6`}>
-            <label className="space-y-2">
-              <Label className="inline-flex items-center gap-2">
-                {t("settings.qualityProfileGlobalLabel")}
-                <InfoHelp
-                  text={t("settings.qualityProfileGlobalHelp")}
-                  ariaLabel={t("settings.qualityProfileGlobalHelp")}
-                />
-              </Label>
-              <Select
-                value={globalQualityProfileDraft}
-                onValueChange={handleGlobalProfileChange}
-                disabled={mediaSettingsLoading || qualityProfilesSaving}
-              >
-                <SelectTrigger
-                  id="settings-quality-profile-global"
-                  className="w-full"
-                  onBlur={handleGlobalProfileBlur}
-                >
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {toProfileOptions(qualityProfiles).map((opt) => (
-                    <SelectItem
-                      key={opt.value}
-                      id={selectorId(
-                        "settings-quality-profile-global-option",
-                        opt.value,
-                      )}
-                      value={opt.value}
-                    >
-                      {opt.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </label>
-
-            <label>
-              <Label className="mb-2 inline-flex items-center gap-2">
-                {t("qualityProfile.scoringPersona")}
-                <InfoHelp
-                  text={t("qualityProfile.scoringPersonaInfo")}
-                  ariaLabel={t("qualityProfile.scoringPersona")}
-                />
-              </Label>
-              <Select
-                value={globalScoringPersonaDraft}
-                onValueChange={handleGlobalScoringPersonaChange}
-                disabled={mediaSettingsLoading || qualityProfilesSaving}
-              >
-                <SelectTrigger
-                  id="settings-quality-profile-global-persona"
-                  className="w-full"
-                >
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem
-                    id={selectorId(
-                      "settings-quality-profile-global-persona-option",
-                      "Balanced",
-                    )}
-                    value="BALANCED"
-                  >
-                    {t("qualityProfile.personaBalanced")}
-                  </SelectItem>
-                  <SelectItem
-                    id={selectorId(
-                      "settings-quality-profile-global-persona-option",
-                      "Audiophile",
-                    )}
-                    value="AUDIOPHILE"
-                  >
-                    {t("qualityProfile.personaAudiophile")}
-                  </SelectItem>
-                  <SelectItem
-                    id={selectorId(
-                      "settings-quality-profile-global-persona-option",
-                      "Efficient",
-                    )}
-                    value="EFFICIENT"
-                  >
-                    {t("qualityProfile.personaEfficient")}
-                  </SelectItem>
-                  <SelectItem
-                    id={selectorId(
-                      "settings-quality-profile-global-persona-option",
-                      "Compatible",
-                    )}
-                    value="COMPATIBLE"
-                  >
-                    {t("qualityProfile.personaCompatible")}
-                  </SelectItem>
-                </SelectContent>
-              </Select>
-            </label>
-
-            <div className="space-y-5">
-              <h3 className="inline-flex items-center gap-2 text-base font-semibold text-[var(--scry-ink2)]">
-                {t("settings.qualityProfileOverridesLabel")}
-                <InfoHelp
-                  text={t("settings.qualityProfileOverrideHelp")}
-                  ariaLabel={t("settings.qualityProfileOverrideHelp")}
-                />
-              </h3>
-              <div className="hidden gap-2 sm:grid sm:grid-cols-2">
-                <span className={`text-xs ${QUALITY_MUTED_TEXT_CLASS}`}>
-                  {t("qualityProfile.editProfile")}
-                </span>
-                <span className={`text-xs ${QUALITY_MUTED_TEXT_CLASS}`}>
-                  {t("qualityProfile.scoringPersona")}
-                </span>
-              </div>
-              {visibleFacetItems(
-                Object.keys(qualityCategoryLabels),
-                (scopeKey) => scopeKey,
-              ).map((scopeKey) => {
-                const scopeId = scopeKey as ViewCategoryId;
-                const overridePersona = categoryPersonaDrafts[scopeId];
-                return (
-                  <div key={scopeId} className="space-y-2">
-                    <Label className="text-[var(--scry-ink2)]">
-                      {qualityCategoryLabels[scopeId]}
-                    </Label>
-                    <div className="grid gap-2 sm:grid-cols-2">
+                      </Label>
                       <Select
-                        value={categoryQualityProfileDrafts[scopeId]}
-                        onValueChange={(v) =>
-                          handleCategoryProfileOverrideChange(scopeId, v)
+                        value={
+                          qualityProfileDraft.archival_quality || "__default__"
                         }
-                        disabled={
-                          mediaSettingsLoading ||
-                          categoryQualityProfileSaving[scopeId]
+                        onValueChange={(v) =>
+                          updateQualityProfileDraft({
+                            archival_quality: v === "__default__" ? "" : v,
+                          })
                         }
                       >
                         <SelectTrigger
-                          id={selectorId(
-                            "settings-quality-profile-override",
-                            scopeId,
-                          )}
+                          id="settings-quality-profile-archival-quality"
                           className="w-full"
-                          onBlur={() =>
-                            handleCategoryProfileOverrideBlur(scopeId)
-                          }
                         >
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
-                          {[
-                            {
-                              value: qualityProfileInheritValue,
-                              label: t("settings.qualityProfileInheritLabel"),
-                            },
-                            ...toProfileOptions(qualityProfiles),
-                          ].map((opt) => (
-                            <SelectItem
-                              key={opt.value}
-                              id={selectorId(
-                                "settings-quality-profile-override",
-                                scopeId,
-                                "option",
-                                opt.value,
-                              )}
-                              value={opt.value}
-                            >
+                          {archivalQualityOptions.map((opt) => (
+                            <SelectItem key={opt.value} value={opt.value}>
                               {opt.label}
                             </SelectItem>
                           ))}
                         </SelectContent>
                       </Select>
-                      <Select
-                        value={overridePersona}
-                        onValueChange={(v) =>
-                          handleCategoryPersonaChange(scopeId, v)
+                    </label>
+                  </div>
+                </div>
+              </details>
+
+              <QualityDecisionOrderEditor
+                pipeline={qualityProfileDraft.decision_pipeline}
+                onChange={(decision_pipeline) =>
+                  updateQualityProfileDraft({ decision_pipeline })
+                }
+              />
+
+              <details className={QUALITY_EDITOR_SECTION_CLASS} open>
+                <summary className={QUALITY_EDITOR_SECTION_SUMMARY_CLASS}>
+                  <span className="inline-flex items-center gap-2">
+                    {t("qualityProfile.scoringAndPreferences")}
+                    <InfoHelp
+                      ariaLabel={t("qualityProfile.scoringAndPreferences")}
+                      text={t("qualityProfile.scoringAndPreferencesInfo")}
+                    />
+                  </span>
+                </summary>
+                <div
+                  className={`${QUALITY_EDITOR_SECTION_BODY_CLASS} space-y-4`}
+                >
+                  {/* Preferences */}
+                  <div className="space-y-3">
+                    <label className="mb-2 flex items-center gap-3">
+                      <Checkbox
+                        checked={qualityProfileDraft.allow_unknown_quality}
+                        onCheckedChange={(checked) =>
+                          updateQualityProfileDraft({
+                            allow_unknown_quality: checked === true,
+                          })
                         }
-                        disabled={
-                          mediaSettingsLoading ||
-                          categoryQualityProfileSaving[scopeId]
+                      />
+                      <span className="inline-flex items-center gap-2 text-sm">
+                        {t("qualityProfile.allowUnknownQuality")}
+                        <InfoHelp
+                          ariaLabel={t("qualityProfile.allowUnknownQuality")}
+                          text={t("qualityProfile.allowUnknownQualityInfo")}
+                        />
+                      </span>
+                    </label>
+                    <div className="space-y-3">
+                      <label className="mb-2 flex items-center gap-3">
+                        <Checkbox
+                          checked={qualityProfileDraft.detected_hdr_allowed}
+                          onCheckedChange={(checked) =>
+                            updateQualityProfileDraft({
+                              detected_hdr_allowed: checked === true,
+                              ...(checked === true
+                                ? {}
+                                : { dolby_vision_allowed: false }),
+                            })
+                          }
+                        />
+                        <span className="inline-flex items-center gap-2 text-sm">
+                          {t("qualityProfile.detectedHdrAllowed")}
+                          <InfoHelp
+                            ariaLabel={t("qualityProfile.detectedHdrAllowed")}
+                            text={t("qualityProfile.detectedHdrAllowedInfo")}
+                          />
+                        </span>
+                      </label>
+                      <div
+                        className={`ml-8 flex items-center gap-3 ${
+                          qualityProfileDraft.detected_hdr_allowed
+                            ? ""
+                            : "opacity-60"
+                        }`}
+                      >
+                        <Checkbox
+                          checked={
+                            qualityProfileDraft.detected_hdr_allowed
+                              ? qualityProfileDraft.dolby_vision_allowed
+                              : false
+                          }
+                          onCheckedChange={(checked) =>
+                            updateQualityProfileDraft({
+                              dolby_vision_allowed: checked === true,
+                            })
+                          }
+                          disabled={!qualityProfileDraft.detected_hdr_allowed}
+                          aria-disabled={
+                            !qualityProfileDraft.detected_hdr_allowed
+                          }
+                        />
+                        <span className="inline-flex items-center gap-2 text-sm">
+                          {t("qualityProfile.dolbyVisionAllowed")}
+                          <InfoHelp
+                            ariaLabel={t("qualityProfile.dolbyVisionAllowed")}
+                            text={t("qualityProfile.dolbyVisionInfo")}
+                          />
+                        </span>
+                      </div>
+                    </div>
+                    <label className="mb-2 flex items-center gap-3">
+                      <Checkbox
+                        checked={qualityProfileDraft.prefer_remux}
+                        onCheckedChange={(checked) =>
+                          updateQualityProfileDraft({
+                            prefer_remux: checked === true,
+                          })
+                        }
+                      />
+                      <span className="inline-flex items-center gap-2 text-sm">
+                        {t("qualityProfile.preferRemux")}
+                        <InfoHelp
+                          ariaLabel={t("qualityProfile.preferRemux")}
+                          text={t("qualityProfile.preferRemuxInfo")}
+                        />
+                      </span>
+                    </label>
+                    <label className="mb-2 flex items-center gap-3">
+                      <Checkbox
+                        id={selectorId(
+                          "settings-quality-profile-allow-bd-disk",
+                        )}
+                        checked={qualityProfileDraft.allow_bd_disk}
+                        onCheckedChange={(checked) =>
+                          updateQualityProfileDraft({
+                            allow_bd_disk: checked === true,
+                          })
+                        }
+                      />
+                      <span className="inline-flex items-center gap-2 text-sm">
+                        {t("qualityProfile.allowBdDisk")}
+                        <InfoHelp
+                          ariaLabel={t("qualityProfile.allowBdDisk")}
+                          text={t("qualityProfile.allowBdDiskInfo")}
+                        />
+                      </span>
+                    </label>
+                  </div>
+
+                  {/* Scoring overrides */}
+                  <details
+                    id={selectorId(
+                      "settings-quality-profile-scoring-overrides",
+                    )}
+                    className="overflow-hidden rounded-[10px] border border-[var(--scry-border3)] bg-[var(--scry-inset)]"
+                  >
+                    <summary
+                      id="settings-quality-profile-scoring-overrides-summary"
+                      className={`cursor-pointer select-none px-3 py-2 text-xs font-medium ${QUALITY_MUTED_TEXT_CLASS}`}
+                    >
+                      <span className="inline-flex items-center gap-2">
+                        {t("qualityProfile.scoringOverrides")}
+                        <InfoHelp
+                          ariaLabel={t("qualityProfile.scoringOverrides")}
+                          text={t("qualityProfile.scoringOverridesInfo")}
+                        />
+                      </span>
+                    </summary>
+                    <div className="space-y-3 border-t border-[var(--scry-border3)] p-3">
+                      {(
+                        [
+                          [
+                            "allow_x265_non4k",
+                            "qualityProfile.overrideAllowX265Non4k",
+                            "qualityProfile.overrideAllowX265Non4kInfo",
+                          ],
+                          [
+                            "block_dv_without_fallback",
+                            "qualityProfile.overrideBlockDvNoFallback",
+                            "qualityProfile.overrideBlockDvNoFallbackInfo",
+                          ],
+                          [
+                            "prefer_compact_encodes",
+                            "qualityProfile.overridePreferCompact",
+                            "qualityProfile.overridePreferCompactInfo",
+                          ],
+                          [
+                            "prefer_lossless_audio",
+                            "qualityProfile.overridePreferLossless",
+                            "qualityProfile.overridePreferLosslessInfo",
+                          ],
+                          [
+                            "block_upscaled",
+                            "qualityProfile.overrideBlockUpscaled",
+                            "qualityProfile.overrideBlockUpscaledInfo",
+                          ],
+                        ] as const
+                      ).map(([key, labelKey, infoKey]) => {
+                        const explicitValue =
+                          qualityProfileDraft.scoring_overrides[
+                            key as keyof ScoringOverridesPayload
+                          ];
+                        const personaDefault =
+                          PERSONA_OVERRIDE_DEFAULTS[
+                            globalScoringPersonaDraft
+                          ]?.[key] ?? false;
+                        const effectiveValue = explicitValue ?? personaDefault;
+                        return (
+                          <div
+                            key={key}
+                            className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3"
+                          >
+                            <Select
+                              value={effectiveValue ? "true" : "false"}
+                              onValueChange={(v) => {
+                                const newValue = v === "true";
+                                const nextOverrides = {
+                                  ...qualityProfileDraft.scoring_overrides,
+                                };
+                                if (newValue === personaDefault) {
+                                  delete nextOverrides[
+                                    key as keyof ScoringOverridesPayload
+                                  ];
+                                } else {
+                                  (nextOverrides as Record<string, boolean>)[
+                                    key
+                                  ] = newValue;
+                                }
+                                updateQualityProfileDraft({
+                                  scoring_overrides: nextOverrides,
+                                });
+                              }}
+                            >
+                              <SelectTrigger
+                                id={selectorId(
+                                  "settings-quality-profile-scoring-override",
+                                  key,
+                                )}
+                                className="w-28 shrink-0"
+                              >
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectItem
+                                  id={selectorId(
+                                    "settings-quality-profile-scoring-override-option",
+                                    key,
+                                    "true",
+                                  )}
+                                  value="true"
+                                >
+                                  {t("label.yes")}
+                                </SelectItem>
+                                <SelectItem
+                                  id={selectorId(
+                                    "settings-quality-profile-scoring-override-option",
+                                    key,
+                                    "false",
+                                  )}
+                                  value="false"
+                                >
+                                  {t("label.no")}
+                                </SelectItem>
+                              </SelectContent>
+                            </Select>
+                            <span className="inline-flex items-center gap-2 text-sm">
+                              {t(labelKey)}
+                              <InfoHelp
+                                ariaLabel={t(labelKey)}
+                                text={t(infoKey)}
+                              />
+                            </span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </details>
+
+                  {/* Pack thresholds */}
+                  <div className="grid gap-3 md:grid-cols-2">
+                    <label className="space-y-2">
+                      <Label className="inline-flex items-center gap-2">
+                        {t("qualityProfile.minMissingEpisodesForPack")}
+                        <InfoHelp
+                          ariaLabel={t(
+                            "qualityProfile.minMissingEpisodesForPack",
+                          )}
+                          text={t(
+                            "qualityProfile.minMissingEpisodesForPackInfo",
+                          )}
+                        />
+                      </Label>
+                      <Input
+                        id={selectorId(
+                          "settings-quality-profile-min-missing-episodes-for-pack",
+                        )}
+                        {...signedIntegerInputProps}
+                        min={1}
+                        value={
+                          qualityProfileDraft.min_missing_episodes_for_pack
+                        }
+                        onChange={(event) => {
+                          const raw = event.target.value.trim();
+                          const parsed = Number(raw);
+                          updateQualityProfileDraft({
+                            min_missing_episodes_for_pack:
+                              raw === "" ||
+                              !Number.isInteger(parsed) ||
+                              parsed < 1
+                                ? DEFAULT_MIN_MISSING_EPISODES_FOR_PACK
+                                : parsed,
+                          });
+                        }}
+                      />
+                    </label>
+
+                    <label className="space-y-2">
+                      <Label className="inline-flex items-center gap-2">
+                        {t("qualityProfile.minMissingPercentForSeriesPack")}
+                        <InfoHelp
+                          ariaLabel={t(
+                            "qualityProfile.minMissingPercentForSeriesPack",
+                          )}
+                          text={t(
+                            "qualityProfile.minMissingPercentForSeriesPackInfo",
+                          )}
+                        />
+                      </Label>
+                      <Input
+                        id={selectorId(
+                          "settings-quality-profile-min-missing-percent-for-series-pack",
+                        )}
+                        {...signedIntegerInputProps}
+                        min={0}
+                        max={100}
+                        value={
+                          qualityProfileDraft.min_missing_percent_for_series_pack
+                        }
+                        onChange={(event) => {
+                          const raw = event.target.value.trim();
+                          const parsed = Number(raw);
+                          updateQualityProfileDraft({
+                            min_missing_percent_for_series_pack:
+                              raw === "" ||
+                              !Number.isInteger(parsed) ||
+                              parsed < 0 ||
+                              parsed > 100
+                                ? DEFAULT_MIN_MISSING_PERCENT_FOR_SERIES_PACK
+                                : parsed,
+                          });
+                        }}
+                      />
+                    </label>
+                  </div>
+
+                  {/* Upgrade behavior */}
+                  <div className="space-y-3">
+                    <label className="mb-2 flex items-center gap-3">
+                      <Checkbox
+                        checked={qualityProfileDraft.allow_upgrades}
+                        onCheckedChange={(checked) =>
+                          updateQualityProfileDraft({
+                            allow_upgrades: checked === true,
+                          })
+                        }
+                      />
+                      <span className="inline-flex items-center gap-2 text-sm">
+                        {t("qualityProfile.allowUpgrades")}
+                        <InfoHelp
+                          ariaLabel={t("qualityProfile.allowUpgrades")}
+                          text={t("qualityProfile.allowUpgradesInfo")}
+                        />
+                      </span>
+                    </label>
+                    <div className="grid gap-3 md:grid-cols-2">
+                      <label className="space-y-2">
+                        <Label className="inline-flex items-center gap-2">
+                          {t("qualityProfile.cutoffTier")}
+                          <InfoHelp
+                            ariaLabel={t("qualityProfile.cutoffTier")}
+                            text={t("qualityProfile.cutoffTierInfo")}
+                          />
+                        </Label>
+                        <Select
+                          disabled={!tierCutoffApplies}
+                          value={qualityProfileDraft.cutoff_tier || "__none__"}
+                          onValueChange={(v) =>
+                            updateQualityProfileDraft({
+                              cutoff_tier: v === "__none__" ? "" : v,
+                            })
+                          }
+                        >
+                          <SelectTrigger className="w-full">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="__none__">
+                              {t("qualityProfile.cutoffNone")}
+                            </SelectItem>
+                            {activeQualityProfileTierOptions.map((tier) => (
+                              <SelectItem key={tier} value={tier}>
+                                {getQualityTierLabel(tier)}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                        {!tierCutoffApplies ? (
+                          <p
+                            id={selectorId(
+                              "settings-quality-profile-cutoff-tier-not-applicable",
+                            )}
+                            className={`text-xs ${QUALITY_MUTED_TEXT_CLASS}`}
+                          >
+                            {t("qualityProfile.cutoffTierNotApplicable")}
+                          </p>
+                        ) : null}
+                      </label>
+
+                      <label className="space-y-2">
+                        <Label className="inline-flex items-center gap-2">
+                          {t("qualityProfile.cutoffScore")}
+                          <InfoHelp
+                            ariaLabel={t("qualityProfile.cutoffScore")}
+                            text={t("qualityProfile.cutoffScoreInfo")}
+                          />
+                        </Label>
+                        <Input
+                          id={selectorId(
+                            "settings-quality-profile-cutoff-score",
+                          )}
+                          {...signedIntegerInputProps}
+                          placeholder={t(
+                            "qualityProfile.cutoffScorePlaceholder",
+                          )}
+                          value={qualityProfileDraft.cutoff_score ?? ""}
+                          onChange={(event) => {
+                            const raw = event.target.value.trim();
+                            const parsed = Number(raw);
+                            updateQualityProfileDraft({
+                              cutoff_score:
+                                raw === "" || !Number.isInteger(parsed)
+                                  ? null
+                                  : parsed,
+                            });
+                          }}
+                        />
+                      </label>
+
+                      <label className="space-y-2">
+                        <Label className="inline-flex items-center gap-2">
+                          {t("qualityProfile.minScoreToGrab")}
+                          <InfoHelp
+                            ariaLabel={t("qualityProfile.minScoreToGrab")}
+                            text={t("qualityProfile.minScoreToGrabInfo")}
+                          />
+                        </Label>
+                        <Input
+                          {...signedIntegerInputProps}
+                          placeholder={t("qualityProfile.minScorePlaceholder")}
+                          value={qualityProfileDraft.min_score_to_grab ?? ""}
+                          onChange={(event) => {
+                            const raw = event.target.value.trim();
+                            updateQualityProfileDraft({
+                              min_score_to_grab:
+                                raw === "" ? null : Number(raw),
+                            });
+                          }}
+                        />
+                      </label>
+
+                      <label className="space-y-2">
+                        <Label className="inline-flex items-center gap-2">
+                          {t("qualityProfile.minUpgradeScoreDelta")}
+                          <InfoHelp
+                            ariaLabel={t("qualityProfile.minUpgradeScoreDelta")}
+                            text={t("qualityProfile.minUpgradeScoreDeltaInfo")}
+                          />
+                        </Label>
+                        <Input
+                          id={selectorId(
+                            "settings-quality-profile-min-upgrade-score-delta",
+                          )}
+                          {...signedIntegerInputProps}
+                          min={0}
+                          value={qualityProfileDraft.min_upgrade_score_delta}
+                          onChange={(event) => {
+                            const raw = event.target.value.trim();
+                            const parsed = Number(raw);
+                            updateQualityProfileDraft({
+                              min_upgrade_score_delta:
+                                raw === "" ||
+                                !Number.isInteger(parsed) ||
+                                parsed < 0
+                                  ? DEFAULT_MIN_UPGRADE_SCORE_DELTA
+                                  : parsed,
+                            });
+                          }}
+                        />
+                      </label>
+                    </div>
+                  </div>
+                </div>
+              </details>
+
+              <div className="grid gap-3">
+                <ProfileListEditor
+                  title={t("qualityProfile.sourceAllowlist")}
+                  allowed={activeSourceAllowlist}
+                  denied={activeSourceBlocklist}
+                  choices={availableSourceAllowlist}
+                  onMoveToAllowed={(value) =>
+                    moveProfileListToAllowed(
+                      "source_allowlist",
+                      "source_blocklist",
+                      value,
+                    )
+                  }
+                  onMoveToDenied={(value) =>
+                    moveProfileListToDenied(
+                      "source_allowlist",
+                      "source_blocklist",
+                      value,
+                    )
+                  }
+                  emptyStateMessage={t("qualityProfile.sourceBlocklistDefault")}
+                  info={t("qualityProfile.sourceAllowlistInfo")}
+                />
+                <ProfileListEditor
+                  title={t("qualityProfile.videoCodecAllowlist")}
+                  allowed={activeVideoCodecAllowlist}
+                  denied={activeVideoCodecBlocklist}
+                  choices={availableVideoCodecAllowlist}
+                  onMoveToAllowed={(value) =>
+                    moveProfileListToAllowed(
+                      "video_codec_allowlist",
+                      "video_codec_blocklist",
+                      value,
+                    )
+                  }
+                  onMoveToDenied={(value) =>
+                    moveProfileListToDenied(
+                      "video_codec_allowlist",
+                      "video_codec_blocklist",
+                      value,
+                    )
+                  }
+                  emptyStateMessage={t(
+                    "qualityProfile.videoCodecBlocklistDefault",
+                  )}
+                  info={t("qualityProfile.videoCodecAllowlistInfo")}
+                />
+                <ProfileListEditor
+                  title={t("qualityProfile.audioCodecAllowlist")}
+                  allowed={activeAudioCodecAllowlist}
+                  denied={activeAudioCodecBlocklist}
+                  choices={availableAudioCodecAllowlist}
+                  onMoveToAllowed={(value) =>
+                    moveProfileListToAllowed(
+                      "audio_codec_allowlist",
+                      "audio_codec_blocklist",
+                      value,
+                    )
+                  }
+                  onMoveToDenied={(value) =>
+                    moveProfileListToDenied(
+                      "audio_codec_allowlist",
+                      "audio_codec_blocklist",
+                      value,
+                    )
+                  }
+                  emptyStateMessage={t(
+                    "qualityProfile.audioCodecBlocklistDefault",
+                  )}
+                  info={t("qualityProfile.audioCodecAllowlistInfo")}
+                />
+              </div>
+
+              {qualityProfileParseError ? (
+                <p className="rounded-[10px] border border-[var(--scry-danger-border)] bg-[var(--scry-danger-bg)] p-3 text-xs text-[var(--scry-danger-text)]">
+                  {qualityProfileParseError}
+                </p>
+              ) : null}
+
+              <div className="-mx-4 -mb-4 border-t border-[var(--scry-border3)] bg-[var(--scry-inset)] px-4 py-3 sm:-mx-5 sm:-mb-5 sm:px-5">
+                <div className="flex justify-end gap-2">
+                  <Button
+                    id="settings-quality-profile-cancel"
+                    type="button"
+                    variant="secondary"
+                    onClick={handleCloseProfileEditor}
+                    disabled={mediaSettingsLoading || qualityProfilesSaving}
+                  >
+                    {t("label.cancel")}
+                  </Button>
+                  <Button
+                    id="settings-quality-profile-save"
+                    type="button"
+                    onClick={() => void handleSaveQualityProfile()}
+                    disabled={mediaSettingsLoading || qualityProfilesSaving}
+                  >
+                    {qualityProfilesSaving
+                      ? t("label.saving")
+                      : t("label.save")}
+                  </Button>
+                </div>
+              </div>
+            </Panel>
+            {editorMode === "edit" ? (
+              <QualityProfileTranscodingPanel
+                key={qualityProfileDraft.id}
+                qualityProfileId={qualityProfileDraft.id}
+              />
+            ) : null}
+          </>
+        ) : null}
+
+        <Panel
+          id="settings-quality-profiles-defaults-card"
+          title={t("qualityProfile.defaultCategoryProfiles")}
+          bodyClassName="space-y-6"
+        >
+          <label className="space-y-2">
+            <Label className="inline-flex items-center gap-2">
+              {t("settings.qualityProfileGlobalLabel")}
+              <InfoHelp
+                text={t("settings.qualityProfileGlobalHelp")}
+                ariaLabel={t("settings.qualityProfileGlobalHelp")}
+              />
+            </Label>
+            <Select
+              value={globalQualityProfileDraft}
+              onValueChange={handleGlobalProfileChange}
+              disabled={mediaSettingsLoading || qualityProfilesSaving}
+            >
+              <SelectTrigger
+                id="settings-quality-profile-global"
+                className="w-full"
+                onBlur={handleGlobalProfileBlur}
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {toProfileOptions(qualityProfiles).map((opt) => (
+                  <SelectItem
+                    key={opt.value}
+                    id={selectorId(
+                      "settings-quality-profile-global-option",
+                      opt.value,
+                    )}
+                    value={opt.value}
+                  >
+                    {opt.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </label>
+
+          <label>
+            <Label className="mb-2 inline-flex items-center gap-2">
+              {t("qualityProfile.scoringPersona")}
+              <InfoHelp
+                text={t("qualityProfile.scoringPersonaInfo")}
+                ariaLabel={t("qualityProfile.scoringPersona")}
+              />
+            </Label>
+            <Select
+              value={globalScoringPersonaDraft}
+              onValueChange={handleGlobalScoringPersonaChange}
+              disabled={mediaSettingsLoading || qualityProfilesSaving}
+            >
+              <SelectTrigger
+                id="settings-quality-profile-global-persona"
+                className="w-full"
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem
+                  id={selectorId(
+                    "settings-quality-profile-global-persona-option",
+                    "Balanced",
+                  )}
+                  value="BALANCED"
+                >
+                  {t("qualityProfile.personaBalanced")}
+                </SelectItem>
+                <SelectItem
+                  id={selectorId(
+                    "settings-quality-profile-global-persona-option",
+                    "Audiophile",
+                  )}
+                  value="AUDIOPHILE"
+                >
+                  {t("qualityProfile.personaAudiophile")}
+                </SelectItem>
+                <SelectItem
+                  id={selectorId(
+                    "settings-quality-profile-global-persona-option",
+                    "Efficient",
+                  )}
+                  value="EFFICIENT"
+                >
+                  {t("qualityProfile.personaEfficient")}
+                </SelectItem>
+                <SelectItem
+                  id={selectorId(
+                    "settings-quality-profile-global-persona-option",
+                    "Compatible",
+                  )}
+                  value="COMPATIBLE"
+                >
+                  {t("qualityProfile.personaCompatible")}
+                </SelectItem>
+              </SelectContent>
+            </Select>
+          </label>
+
+          <div className="space-y-5">
+            <h3 className="inline-flex items-center gap-2 text-base font-semibold text-[var(--scry-ink2)]">
+              {t("settings.qualityProfileOverridesLabel")}
+              <InfoHelp
+                text={t("settings.qualityProfileOverrideHelp")}
+                ariaLabel={t("settings.qualityProfileOverrideHelp")}
+              />
+            </h3>
+            <div className="hidden gap-2 sm:grid sm:grid-cols-2">
+              <span className={`text-xs ${QUALITY_MUTED_TEXT_CLASS}`}>
+                {t("settings.libraryQualityProfileLabel")}
+              </span>
+              <span className={`text-xs ${QUALITY_MUTED_TEXT_CLASS}`}>
+                {t("qualityProfile.scoringPersona")}
+              </span>
+            </div>
+            {visibleFacetItems(
+              Object.keys(qualityCategoryLabels),
+              (scopeKey) => scopeKey,
+            ).map((scopeKey) => {
+              const scopeId = scopeKey as ViewCategoryId;
+              const overridePersona = categoryPersonaDrafts[scopeId];
+              return (
+                <div key={scopeId} className="space-y-2">
+                  <Label className="text-[var(--scry-ink2)]">
+                    {qualityCategoryLabels[scopeId]}
+                  </Label>
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    <Select
+                      value={categoryQualityProfileDrafts[scopeId]}
+                      onValueChange={(v) =>
+                        handleCategoryProfileOverrideChange(scopeId, v)
+                      }
+                      disabled={
+                        mediaSettingsLoading ||
+                        categoryQualityProfileSaving[scopeId]
+                      }
+                    >
+                      <SelectTrigger
+                        id={selectorId(
+                          "settings-quality-profile-override",
+                          scopeId,
+                        )}
+                        className="w-full"
+                        onBlur={() =>
+                          handleCategoryProfileOverrideBlur(scopeId)
                         }
                       >
-                        <SelectTrigger
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {[
+                          {
+                            value: qualityProfileInheritValue,
+                            label: globalQualityProfileName
+                              ? t("settings.qualityProfileInheritNamed", {
+                                  name: globalQualityProfileName,
+                                })
+                              : t("settings.qualityProfileInheritLabel"),
+                          },
+                          ...toProfileOptions(qualityProfiles),
+                        ].map((opt) => (
+                          <SelectItem
+                            key={opt.value}
+                            id={selectorId(
+                              "settings-quality-profile-override",
+                              scopeId,
+                              "option",
+                              opt.value,
+                            )}
+                            value={opt.value}
+                          >
+                            {opt.label}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <Select
+                      value={overridePersona}
+                      onValueChange={(v) =>
+                        handleCategoryPersonaChange(scopeId, v)
+                      }
+                      disabled={
+                        mediaSettingsLoading ||
+                        categoryQualityProfileSaving[scopeId]
+                      }
+                    >
+                      <SelectTrigger
+                        id={selectorId(
+                          "settings-quality-profile-persona",
+                          scopeId,
+                        )}
+                        className="w-full"
+                      >
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem
                           id={selectorId(
                             "settings-quality-profile-persona",
                             scopeId,
+                            "option",
+                            "__default__",
                           )}
-                          className="w-full"
+                          value="__default__"
                         >
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem
-                            id={selectorId(
-                              "settings-quality-profile-persona",
-                              scopeId,
-                              "option",
-                              "__default__",
-                            )}
-                            value="__default__"
-                          >
-                            {t("qualityProfile.facetPersonaUseDefault")}
-                          </SelectItem>
-                          <SelectItem
-                            id={selectorId(
-                              "settings-quality-profile-persona",
-                              scopeId,
-                              "option",
-                              "Balanced",
-                            )}
-                            value="BALANCED"
-                          >
-                            {t("qualityProfile.personaBalanced")}
-                          </SelectItem>
-                          <SelectItem
-                            id={selectorId(
-                              "settings-quality-profile-persona",
-                              scopeId,
-                              "option",
-                              "Audiophile",
-                            )}
-                            value="AUDIOPHILE"
-                          >
-                            {t("qualityProfile.personaAudiophile")}
-                          </SelectItem>
-                          <SelectItem
-                            id={selectorId(
-                              "settings-quality-profile-persona",
-                              scopeId,
-                              "option",
-                              "Efficient",
-                            )}
-                            value="EFFICIENT"
-                          >
-                            {t("qualityProfile.personaEfficient")}
-                          </SelectItem>
-                          <SelectItem
-                            id={selectorId(
-                              "settings-quality-profile-persona",
-                              scopeId,
-                              "option",
-                              "Compatible",
-                            )}
-                            value="COMPATIBLE"
-                          >
-                            {t("qualityProfile.personaCompatible")}
-                          </SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </div>
+                          {t("qualityProfile.facetPersonaUseDefault")}
+                        </SelectItem>
+                        <SelectItem
+                          id={selectorId(
+                            "settings-quality-profile-persona",
+                            scopeId,
+                            "option",
+                            "Balanced",
+                          )}
+                          value="BALANCED"
+                        >
+                          {t("qualityProfile.personaBalanced")}
+                        </SelectItem>
+                        <SelectItem
+                          id={selectorId(
+                            "settings-quality-profile-persona",
+                            scopeId,
+                            "option",
+                            "Audiophile",
+                          )}
+                          value="AUDIOPHILE"
+                        >
+                          {t("qualityProfile.personaAudiophile")}
+                        </SelectItem>
+                        <SelectItem
+                          id={selectorId(
+                            "settings-quality-profile-persona",
+                            scopeId,
+                            "option",
+                            "Efficient",
+                          )}
+                          value="EFFICIENT"
+                        >
+                          {t("qualityProfile.personaEfficient")}
+                        </SelectItem>
+                        <SelectItem
+                          id={selectorId(
+                            "settings-quality-profile-persona",
+                            scopeId,
+                            "option",
+                            "Compatible",
+                          )}
+                          value="COMPATIBLE"
+                        >
+                          {t("qualityProfile.personaCompatible")}
+                        </SelectItem>
+                      </SelectContent>
+                    </Select>
                   </div>
-                );
-              })}
-            </div>
+                </div>
+              );
+            })}
           </div>
-        </section>
+        </Panel>
       </form>
       <ConfirmDialog
         open={pendingEditorAction !== null}

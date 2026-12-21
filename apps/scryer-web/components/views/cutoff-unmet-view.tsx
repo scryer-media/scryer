@@ -1,6 +1,6 @@
 import { Fragment } from "react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { ActivityProgressBar } from "@/components/views/activity-progress-bar";
 import { ConvergenceBadge } from "@/components/views/convergence-badge";
 import { LibraryMultiSelect } from "@/components/common/library-multi-select";
@@ -37,6 +37,11 @@ import type {
 import type { ViewId } from "@/components/root/types";
 import { LoadingMark } from "@/components/common/loading-mark";
 import { FacetGate } from "@/lib/facets/use-facets";
+import {
+  qualityProfileRowLabel,
+  type QualityProfileAssignment,
+} from "@/lib/types/title-quality-profiles";
+import { TABLE_FRAME_CLASS } from "@/lib/utils/panel-styles";
 
 export type CutoffUnmetItem = {
   titleId: string;
@@ -54,6 +59,8 @@ export type CutoffUnmetItem = {
   convergenceState: ConvergenceState;
   indexersCovered: number;
   indexersRouted: number;
+  /** The quality profile the row upgrades. */
+  qualityProfile?: QualityProfileAssignment | null;
 };
 
 type CutoffUnmetViewState = {
@@ -83,7 +90,10 @@ type CutoffUnmetViewState = {
 };
 
 function cutoffItemKey(item: CutoffUnmetItem) {
-  return item.episodeId?.trim() || item.titleId;
+  // A title with more than one quality profile has a row for each.
+  const profileKey = item.qualityProfile?.key;
+  const scopeKey = item.episodeId?.trim() || item.titleId;
+  return profileKey ? `${scopeKey}:${profileKey}` : scopeKey;
 }
 
 function cutoffEpisodeCode(item: CutoffUnmetItem): string | null {
@@ -150,6 +160,8 @@ function qualityBadge(tier: string, variant: "current" | "target") {
 }
 
 function TitleCell({ item }: { item: CutoffUnmetItem }) {
+  const t = useTranslate();
+  const profileLabel = qualityProfileRowLabel(item.qualityProfile, t);
   const titleHref = cutoffOverviewHref(item, false);
   const episodeHref = cutoffOverviewHref(item, true);
   const episodeCode = cutoffEpisodeCode(item);
@@ -179,6 +191,11 @@ function TitleCell({ item }: { item: CutoffUnmetItem }) {
             {episodeCode}
           </span>
         )
+      ) : null}
+      {profileLabel ? (
+        <span className="block text-xs text-muted-foreground">
+          {profileLabel}
+        </span>
       ) : null}
     </div>
   );
@@ -235,6 +252,69 @@ function ActionButtons({
   );
 }
 
+/** The bulk search control, shown in the page header's actions. */
+export function CutoffUnmetHeaderActions({
+  state,
+}: {
+  state: CutoffUnmetViewState;
+}) {
+  const t = useTranslate();
+  const {
+    items,
+    loading,
+    searchJob,
+    searchJobStarting,
+    triggerBulkSearch,
+    cancelBulkSearch,
+  } = state;
+  const jobRunning = searchJob?.state === "RUNNING";
+
+  return (
+    <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+      {jobRunning && searchJob ? (
+        <>
+          <div className="w-full min-w-[220px] sm:w-64">
+            <ActivityProgressBar
+              percent={
+                searchJob.total > 0
+                  ? Math.round((searchJob.processed / searchJob.total) * 100)
+                  : 0
+              }
+              remainingLabel={
+                searchJob.currentTitle ??
+                t("cutoff.searchProgress", {
+                  current: searchJob.processed,
+                  total: searchJob.total,
+                })
+              }
+              colorClass="bg-[var(--scry-accent)]"
+              indeterminate={searchJob.total === 0}
+            />
+          </div>
+          <Button
+            size="sm"
+            variant="destructive"
+            className="w-full sm:w-auto"
+            onClick={() => void cancelBulkSearch()}
+          >
+            {t("label.cancel")}
+          </Button>
+        </>
+      ) : (
+        <Button
+          size="sm"
+          className="w-full sm:w-auto"
+          onClick={triggerBulkSearch}
+          disabled={items.length === 0 || loading || searchJobStarting}
+        >
+          <Search className="mr-1 h-3 w-3" />
+          {t("cutoff.searchAll")}
+        </Button>
+      )}
+    </div>
+  );
+}
+
 export function CutoffUnmetView({ state }: { state: CutoffUnmetViewState }) {
   const t = useTranslate();
   const isMobile = useIsMobile();
@@ -260,8 +340,6 @@ export function CutoffUnmetView({ state }: { state: CutoffUnmetViewState }) {
     triggerAutoSearch,
     triggerInteractiveSearch,
     queueRelease,
-    triggerBulkSearch,
-    cancelBulkSearch,
   } = state;
 
   const jobRunning = searchJob?.state === "RUNNING";
@@ -270,56 +348,8 @@ export function CutoffUnmetView({ state }: { state: CutoffUnmetViewState }) {
   const hasNext = offset + limit < total;
 
   return (
-    <Card className="overflow-hidden rounded-none border-0 bg-transparent shadow-none">
-      <CardHeader className="px-4 pt-4 pb-0 sm:px-5">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-end">
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-            {jobRunning && searchJob ? (
-              <>
-                <div className="w-full min-w-[220px] sm:w-64">
-                  <ActivityProgressBar
-                    percent={
-                      searchJob.total > 0
-                        ? Math.round(
-                            (searchJob.processed / searchJob.total) * 100,
-                          )
-                        : 0
-                    }
-                    remainingLabel={
-                      searchJob.currentTitle ??
-                      t("cutoff.searchProgress", {
-                        current: searchJob.processed,
-                        total: searchJob.total,
-                      })
-                    }
-                    colorClass="bg-[var(--scry-accent)]"
-                    indeterminate={searchJob.total === 0}
-                  />
-                </div>
-                <Button
-                  size="sm"
-                  variant="destructive"
-                  className="w-full sm:w-auto"
-                  onClick={() => void cancelBulkSearch()}
-                >
-                  {t("label.cancel")}
-                </Button>
-              </>
-            ) : (
-              <Button
-                size="sm"
-                className="w-full sm:w-auto"
-                onClick={triggerBulkSearch}
-                disabled={items.length === 0 || loading || searchJobStarting}
-              >
-                <Search className="mr-1 h-3 w-3" />
-                {t("cutoff.searchAll")}
-              </Button>
-            )}
-          </div>
-        </div>
-      </CardHeader>
-      <CardContent className="p-4 sm:p-5">
+    <Card className="overflow-hidden rounded-none border-0 bg-transparent p-0 shadow-none">
+      <CardContent>
         <div className="mb-4 flex flex-col gap-3 rounded-[14px] border border-[var(--scry-border3)] bg-[var(--scry-surfC)] p-3 sm:flex-row sm:flex-wrap sm:items-center">
           <LibraryMultiSelect
             libraries={libraries}
@@ -363,7 +393,7 @@ export function CutoffUnmetView({ state }: { state: CutoffUnmetViewState }) {
 
         {isMobile ? (
           items.length === 0 && !loading ? (
-            <p className="text-center text-[var(--scry-muted3)]">
+            <p className="rounded-[14px] border border-[var(--scry-border2)] bg-[var(--scry-surfC)] px-4 py-8 text-center text-sm text-[var(--scry-muted3)]">
               {t("cutoff.noItems")}
             </p>
           ) : (
@@ -415,9 +445,19 @@ export function CutoffUnmetView({ state }: { state: CutoffUnmetViewState }) {
               })}
             </div>
           )
+        ) : items.length === 0 && !loading ? (
+          <p className="rounded-[14px] border border-[var(--scry-border2)] bg-[var(--scry-surfC)] px-4 py-8 text-center text-sm text-[var(--scry-muted3)]">
+            {t("cutoff.noItems")}
+          </p>
         ) : (
-          <div className="overflow-hidden rounded-[14px] border border-[var(--scry-border2)] bg-[var(--scry-surfC)]">
-            <Table overflow="clip" layout="fixed" density="dense">
+          <div className={`overflow-hidden ${TABLE_FRAME_CLASS}`}>
+            <Table
+              overflow="auto"
+              layout="fixed"
+              density="dense"
+              // The fixed columns leave the title room.
+              className="min-w-[1120px]"
+            >
               <TableHeader>
                 <TableRow>
                   <TableHead>{t("cutoff.colTitleEpisode")}</TableHead>
@@ -493,16 +533,6 @@ export function CutoffUnmetView({ state }: { state: CutoffUnmetViewState }) {
                     </Fragment>
                   );
                 })}
-                {items.length === 0 && !loading ? (
-                  <TableRow>
-                    <TableCell
-                      colSpan={6}
-                      className="text-center text-muted-foreground"
-                    >
-                      {t("cutoff.noItems")}
-                    </TableCell>
-                  </TableRow>
-                ) : null}
               </TableBody>
             </Table>
           </div>

@@ -7,8 +7,18 @@ import type {
   MediaDiscTitle,
   MediaStreamDetail,
 } from "../types/media-analysis.ts";
+import type {
+  ManualDiscFolder,
+  ManualDiscFolderTitle,
+} from "./manual-import-video-facts.ts";
 import {
   discEpisodeSelections,
+  discFolderAudioTrackLabel,
+  discFolderAudioTracks,
+  discFolderLanguages,
+  discFolderOutcome,
+  discFolderSameClipsNote,
+  discFolderTitleLabel,
   discNeedsReview,
   discOutcome,
   discReviewInventory,
@@ -235,4 +245,163 @@ test("disc title presentation helpers", () => {
     discTitleLabel({ ...title("00009"), durationSeconds: null }, t),
     "Title 00009 · Unknown · incomplete",
   );
+});
+
+function folderTitle(
+  id: string,
+  durationSeconds: number | null,
+): ManualDiscFolderTitle {
+  return {
+    id,
+    durationSeconds,
+    chapterCount: 12,
+    clipCount: 1,
+    angleCount: 1,
+    audioTracks: [
+      { language: "eng", codec: "TRUEHD", layout: "MULTI_CHANNEL" },
+      { language: "deu", codec: "AC3", layout: "STEREO" },
+    ],
+    subtitleTracks: [],
+    dolbyVision: false,
+    sameClipsAs: [],
+    sameClipsCopiedTitleId: null,
+  };
+}
+
+test("a Blu-ray folder's outcome uses the disc kinds: automatic when Scryer would pick, unselected when it holds", () => {
+  const clear: ManualDiscFolder = {
+    holdReasonCode: null,
+    automaticTitleId: "00001",
+    titleCount: 2,
+    titles: [folderTitle("00001", 7200), folderTitle("00002", 600)],
+  };
+  assert.deepEqual(discFolderOutcome(clear), {
+    kind: "automatic",
+    titleId: "00001",
+  });
+  assert.equal(discNeedsReview(discFolderOutcome(clear)), false);
+
+  const held: ManualDiscFolder = {
+    ...clear,
+    holdReasonCode: "IMPORT_DISC_TITLE_UNCLEAR",
+    automaticTitleId: null,
+  };
+  assert.deepEqual(discFolderOutcome(held), { kind: "unselected" });
+  assert.equal(discNeedsReview(discFolderOutcome(held)), true);
+  assert.equal(
+    discFolderOutcome(null),
+    null,
+    "a plain clip has no disc outcome",
+  );
+  assert.equal(discFolderOutcome(undefined), null);
+});
+
+test("Blu-ray folder title presentation marks the automatic choice", () => {
+  const folder: ManualDiscFolder = {
+    holdReasonCode: null,
+    automaticTitleId: "00001",
+    titleCount: 2,
+    titles: [folderTitle("00001", 7200), folderTitle("00002", null)],
+  };
+  const t = (key: string, values?: Record<string, string | number>) =>
+    key === "mediaFile.discTitleIdentity"
+      ? `Title ${values?.id}`
+      : key === "label.unknown"
+        ? "Unknown"
+        : key === "mediaInfo.discFolderAutomatic"
+          ? "Automatic choice"
+          : key;
+  assert.equal(
+    discFolderTitleLabel(folder.titles[0], folder, t),
+    "Title 00001 · 2h 00m · Automatic choice",
+  );
+  assert.equal(
+    discFolderTitleLabel(folder.titles[1], folder, t),
+    "Title 00002 · Unknown",
+  );
+});
+
+const folderT = (key: string, values?: Record<string, string | number>) => {
+  const layouts: Record<string, string> = {
+    "mediaInfo.discAudioLayout.MONO": "Mono",
+    "mediaInfo.discAudioLayout.STEREO": "Stereo",
+    "mediaInfo.discAudioLayout.MULTI_CHANNEL": "Multichannel",
+    "mediaInfo.discAudioLayout.STEREO_AND_MULTI_CHANNEL":
+      "Stereo + multichannel",
+    "mediaInfo.discAudioOtherCodec": "Other codec",
+  };
+  if (key === "mediaInfo.discFolderSameClips")
+    return `Same clips as ${values?.titles}`;
+  return layouts[key] ?? key;
+};
+
+test("a disc audio track reads codec, declared layout and language from codes", () => {
+  assert.equal(
+    discFolderAudioTrackLabel(
+      { language: "eng", codec: "TRUEHD", layout: "MULTI_CHANNEL" },
+      folderT,
+    ),
+    "TrueHD Multichannel · ENG",
+  );
+  assert.equal(
+    discFolderAudioTrackLabel(
+      { language: null, codec: "DTS_HD_MA", layout: null },
+      folderT,
+    ),
+    "DTS-HD MA",
+    "no layout and no language leave the codec alone",
+  );
+  assert.equal(
+    discFolderAudioTrackLabel(
+      { language: "fra", codec: "OTHER", layout: "STEREO_AND_MULTI_CHANNEL" },
+      folderT,
+    ),
+    "Other codec Stereo + multichannel · FRA",
+  );
+  assert.equal(
+    discFolderAudioTracks(folderTitle("00001", 7200).audioTracks, folderT),
+    "TrueHD Multichannel · ENG, AC-3 Stereo · DEU",
+  );
+  assert.equal(discFolderAudioTracks([], folderT), null);
+});
+
+test("disc subtitle languages are listed once each, unnamed ones left out", () => {
+  assert.equal(
+    discFolderLanguages([
+      { language: "eng" },
+      { language: null },
+      { language: "fra" },
+      { language: "eng" },
+    ]),
+    "ENG, FRA",
+  );
+  assert.equal(discFolderLanguages([{ language: null }]), null);
+  assert.equal(discFolderLanguages([]), null);
+});
+
+test("the same-clips note names the other titles and marks the one automatic import copies", () => {
+  assert.equal(
+    discFolderSameClipsNote(folderTitle("00001", 7200), folderT),
+    null,
+  );
+  const fullest = {
+    ...folderTitle("00001", 7200),
+    sameClipsAs: ["00003"],
+    sameClipsCopiedTitleId: "00001",
+  };
+  assert.deepEqual(discFolderSameClipsNote(fullest, folderT), {
+    text: "Same clips as 00003",
+    fullest: true,
+  });
+  const lean = {
+    ...folderTitle("00003", 7200),
+    sameClipsAs: ["00001"],
+    sameClipsCopiedTitleId: "00001",
+  };
+  assert.deepEqual(discFolderSameClipsNote(lean, folderT), {
+    text: "Same clips as 00001",
+    fullest: false,
+  });
+  const neither = { ...lean, sameClipsCopiedTitleId: null };
+  assert.equal(discFolderSameClipsNote(neither, folderT)?.fullest, false);
 });

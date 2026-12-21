@@ -91,6 +91,16 @@ fn discovery_home_filters_from_input(
     }
     let genre_tag_keys = discovery_home_canonical_tag_keys("genreTagKeys", filters.genre_tag_keys)?;
     let theme_tag_keys = discovery_home_canonical_tag_keys("themeTagKeys", filters.theme_tag_keys)?;
+    let conditions = discovery_conditions_from_input(
+        filters.exclude_genre_tag_keys,
+        filters.exclude_theme_tag_keys,
+        filters.ratings,
+        filters.ratings_match,
+        filters.ratings_include_unrated,
+        filters.values,
+        filters.texts,
+        filters.numbers,
+    )?;
 
     Ok(DiscoveryHomeFilters {
         content_types: filters
@@ -106,6 +116,121 @@ fn discovery_home_filters_from_input(
         minimum_year: filters.minimum_year,
         maximum_year: filters.maximum_year,
         minimum_rating,
+        conditions,
+    })
+}
+
+pub fn discovery_value_field(value: DiscoveryValueFieldValue) -> DiscoveryValueField {
+    match value {
+        DiscoveryValueFieldValue::OriginalLanguage => DiscoveryValueField::OriginalLanguage,
+        DiscoveryValueFieldValue::Country => DiscoveryValueField::Country,
+        DiscoveryValueFieldValue::AgeRating => DiscoveryValueField::AgeRating,
+    }
+}
+
+/// The filter builder's conditions, with the catalog's limits and refusals.
+#[allow(clippy::too_many_arguments)]
+fn discovery_conditions_from_input(
+    exclude_genre_tag_keys: Option<Vec<String>>,
+    exclude_theme_tag_keys: Option<Vec<String>>,
+    ratings: Option<Vec<TitleCatalogRatingConditionInput>>,
+    ratings_match: Option<TitleCatalogMatchValue>,
+    ratings_include_unrated: Option<bool>,
+    values: Option<Vec<DiscoveryValueConditionInput>>,
+    texts: Option<Vec<DiscoveryTextConditionInput>>,
+    numbers: Option<Vec<DiscoveryNumberConditionInput>>,
+) -> scryer_application::AppResult<DiscoveryConditions> {
+    use super::condition_inputs::{
+        MAX_CONDITIONS_PER_KIND, bounded_values, check_count, comparison, rating_condition,
+        text_operator, text_value,
+    };
+    let numbers = numbers.unwrap_or_default();
+    check_count("numbers", &numbers, MAX_CONDITIONS_PER_KIND)?;
+    let number_conditions = numbers
+        .into_iter()
+        .map(|input| {
+            Ok(DiscoveryNumberCondition {
+                field: match input.field {
+                    DiscoveryNumberFieldValue::MinimumAge => DiscoveryNumberField::MinimumAge,
+                    DiscoveryNumberFieldValue::CertificationLevel => {
+                        DiscoveryNumberField::CertificationLevel
+                    }
+                },
+                comparison: comparison(
+                    "number condition",
+                    input.operator,
+                    input.value,
+                    input.maximum,
+                    1e6,
+                )?,
+            })
+        })
+        .collect::<scryer_application::AppResult<Vec<_>>>()?;
+    let ratings = ratings.unwrap_or_default();
+    check_count("ratings", &ratings, MAX_CONDITIONS_PER_KIND)?;
+    let values = values.unwrap_or_default();
+    check_count("values", &values, MAX_CONDITIONS_PER_KIND)?;
+    let texts = texts.unwrap_or_default();
+    check_count("texts", &texts, MAX_CONDITIONS_PER_KIND)?;
+
+    let mut value_conditions = Vec::with_capacity(values.len());
+    for input in values {
+        let include = bounded_values(
+            "value include",
+            input.include.unwrap_or_default(),
+            scryer_interface_core::refusal::INTERFACE_DISCOVERY_FILTER_BLANK,
+        )?;
+        let exclude = bounded_values(
+            "value exclude",
+            input.exclude.unwrap_or_default(),
+            scryer_interface_core::refusal::INTERFACE_DISCOVERY_FILTER_BLANK,
+        )?;
+        // Both lists empty keeps every title.
+        if include.is_empty() && exclude.is_empty() {
+            continue;
+        }
+        value_conditions.push(DiscoveryValueCondition {
+            field: discovery_value_field(input.field),
+            include,
+            exclude,
+        });
+    }
+    let mut text_conditions = Vec::with_capacity(texts.len());
+    for input in texts {
+        let (operator, negate) = text_operator(input.operator);
+        text_conditions.push(DiscoveryTextCondition {
+            field: match input.field {
+                DiscoveryTextFieldValue::Title => DiscoveryTextField::Title,
+                DiscoveryTextFieldValue::OriginalTitle => DiscoveryTextField::OriginalTitle,
+            },
+            operator,
+            value: text_value(
+                &input.value,
+                scryer_interface_core::refusal::INTERFACE_DISCOVERY_FILTER_BLANK,
+            )?,
+            negate,
+        });
+    }
+    Ok(DiscoveryConditions {
+        exclude_genre_tag_keys: bounded_values(
+            "excludeGenreTagKeys",
+            exclude_genre_tag_keys.unwrap_or_default(),
+            scryer_interface_core::refusal::INTERFACE_DISCOVERY_FILTER_BLANK,
+        )?,
+        exclude_theme_tag_keys: bounded_values(
+            "excludeThemeTagKeys",
+            exclude_theme_tag_keys.unwrap_or_default(),
+            scryer_interface_core::refusal::INTERFACE_DISCOVERY_FILTER_BLANK,
+        )?,
+        ratings: ratings
+            .into_iter()
+            .map(rating_condition)
+            .collect::<Result<_, _>>()?,
+        ratings_match_any: ratings_match == Some(TitleCatalogMatchValue::Any),
+        ratings_keep_unrated: ratings_include_unrated.unwrap_or(false),
+        values: value_conditions,
+        texts: text_conditions,
+        numbers: number_conditions,
     })
 }
 
@@ -117,6 +242,16 @@ pub fn discovery_home_filter_options_query_from_input(
         include_public: input.include_public.unwrap_or(true),
         include_personalized: input.include_personalized.unwrap_or(true),
         include_unresolved: input.include_unresolved.unwrap_or(false),
+        filters: DiscoveryHomeFilters {
+            content_types: input
+                .content_types
+                .unwrap_or_default()
+                .into_iter()
+                .map(MediaFacetValue::as_scope_id)
+                .map(str::to_owned)
+                .collect(),
+            ..DiscoveryHomeFilters::default()
+        },
         ..DiscoveryHomeQuery::default()
     }
 }
@@ -139,7 +274,7 @@ pub fn discovery_items_query_from_input(
                 input.section_rail_limit,
             )?,
             filters: discovery_home_filters_from_input(input.home_filters)?,
-            sort: input.sort.map(discovery_section_sort).unwrap_or_default(),
+            sort: input.sort.map_or_default(discovery_section_sort),
             hide_requested: input.hide_requested.unwrap_or(false),
         }),
         None => None,
@@ -158,7 +293,7 @@ pub fn discovery_items_query_from_input(
         include_unresolved: input.include_unresolved.unwrap_or(false),
         include_public: input.include_public.unwrap_or(false),
         limit: input.limit.map(|value| value.max(1) as usize).unwrap_or(50),
-        offset: input.offset.map(|value| value.max(0) as usize).unwrap_or(0),
+        offset: input.offset.map_or_default(|value| value.max(0) as usize),
         section,
     })
 }

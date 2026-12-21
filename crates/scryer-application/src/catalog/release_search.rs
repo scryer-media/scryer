@@ -20,6 +20,23 @@ pub(crate) struct WalkSearchContext {
     pub(crate) reads: Option<Arc<crate::acquisition::title_reads::TitleCatalogReads>>,
     pub(crate) rss_yield: Option<CancellationToken>,
     pub(crate) interrupted: bool,
+    /// When set, every indexer answer the walk's searches receive is copied
+    /// here before scoring, so another quality profile of the same scope can
+    /// score it without asking the indexer again.
+    pub(crate) captured_raw_results: Option<Vec<IndexerSearchResult>>,
+    /// Set by a search that captured its answers: the localized names it did
+    /// not search because the answers so far already held a usable release.
+    /// Another quality profile reusing those answers searches only these.
+    pub(crate) skipped_localized_names: Option<Vec<String>>,
+}
+
+/// What a run of localized search rounds did.
+pub(crate) struct LocalizedRounds {
+    /// The names not searched because the answers already held a usable
+    /// release, in search order.
+    pub(crate) skipped_names: Vec<String>,
+    /// How many rounds asked the indexers.
+    pub(crate) rounds_run: usize,
 }
 
 impl WalkSearchContext {
@@ -1754,8 +1771,7 @@ pub(crate) fn dedupe_cross_indexer_release_results(
         let key = result
             .parsed_release_metadata
             .as_ref()
-            .map(crate::release_dedup::build_release_dedup_key)
-            .unwrap_or_default();
+            .map_or_default(crate::release_dedup::build_release_dedup_key);
         if key.is_empty() {
             continue;
         }
@@ -1940,6 +1956,7 @@ impl AppUseCase {
         self.score_release_results_with_prepared(
             raw_results,
             quality_profile,
+            &scryer_domain::ProfileSlot::main(),
             title_id,
             indexer_routing,
             runtime_minutes,
@@ -1966,6 +1983,9 @@ impl AppUseCase {
         &self,
         mut raw_results: Vec<IndexerSearchResult>,
         quality_profile: &QualityProfile,
+        // The quality profile key the results are judged for: only its own
+        // files own an episode when a series pack is judged.
+        profile_slot: &scryer_domain::ProfileSlot,
         title_id: &str,
         // The library and settings scope used to be resolved here; the canonical
         // scoring context resolves them from the title, the same way import
@@ -2014,6 +2034,7 @@ impl AppUseCase {
         if prepared.as_ref().is_some_and(|inputs| {
             inputs.title.id != title_id
                 || inputs.quality_profile != *quality_profile
+                || inputs.canonical_context.profile_slot() != profile_slot
                 || inputs.routing_priorities != routing_priorities
         }) {
             *prepared = None;
@@ -2071,7 +2092,8 @@ impl AppUseCase {
                 delay_profile.map(|profile| (profile.enable_usenet, profile.enable_torrent));
             let canonical_context = self
                 .resolve_canonical_scoring_context(&scored_title, quality_profile)
-                .await;
+                .await
+                .for_profile_slot(profile_slot.clone());
             let rule_evaluation_batch = crate::canonical_scoring::RuleEvaluationBatch::from_context(
                 &canonical_context
                     .view(crate::quality_profile::CoverageSizeBasis::default(), false),
@@ -2191,6 +2213,7 @@ impl AppUseCase {
                 Ok(files) => Some(
                     files
                         .iter()
+                        .filter(|file| file.profile_slot == *profile_slot)
                         .filter_map(|file| file.episode_id.clone())
                         .collect::<std::collections::HashSet<_>>(),
                 ),
@@ -2309,6 +2332,8 @@ impl AppUseCase {
             restrict_to_indexer_ids,
             background_value,
             scoring_now,
+            quality_profile_override,
+            profile_slot,
         } = request;
         let identity = (title_id.to_string(), owner_facet.clone());
         if context.reads.is_none() || context.search_identity.as_ref() != Some(&identity) {
@@ -2325,7 +2350,10 @@ impl AppUseCase {
             tvdb_id: tvdb_id.as_deref(),
             category_hint: Some(owner_facet.as_str()),
         };
-        let quality_profile = self.resolve_quality_profile(quality_profile_lookup).await?;
+        let quality_profile = match quality_profile_override {
+            Some(profile) => profile,
+            None => self.resolve_quality_profile(quality_profile_lookup).await?,
+        };
 
         let scope_id = self.quality_profile_scope_id(quality_profile_lookup);
         let mut indexer_routing = self
@@ -2616,11 +2644,15 @@ impl AppUseCase {
 
         let mut unroutable_by_indexer = HashMap::new();
         let mut quota_exhausted_by_indexer = HashMap::new();
+        if let Some(captured) = context.captured_raw_results.as_mut() {
+            captured.extend(scored_results.iter().cloned());
+        }
         if !scored_results.is_empty() {
             let batch = self
                 .score_release_results_with_prepared(
                     scored_results,
                     &quality_profile,
+                    &profile_slot,
                     title_id,
                     indexer_routing.as_ref(),
                     runtime_minutes,
@@ -2894,7 +2926,6 @@ impl AppUseCase {
             .filter_map(|language| crate::normalize_search_language_code(language))
             .collect::<Vec<_>>();
         let names = localized_search_names(title, &languages);
-        let shared_reads = context.reads.clone();
         let mut outcome = self
             .search_and_score_subject_query_round(
                 title,
@@ -2908,12 +2939,62 @@ impl AppUseCase {
                 context,
             )
             .await?;
+        let rounds = self
+            .run_localized_search_rounds(
+                title,
+                subject,
+                caller_label,
+                mode,
+                &cancel_token,
+                restrict_to_indexer_ids,
+                background_value,
+                scoring_now,
+                context,
+                names,
+                &mut outcome,
+            )
+            .await?;
+        if context.captured_raw_results.is_some() {
+            context.skipped_localized_names = Some(rounds.skipped_names);
+        }
+        outcome.results.sort_by(compare_release_search_results);
+        Ok(outcome)
+    }
+
+    /// Searches `names` as localized rounds after a search's base round and
+    /// merges their answers into `outcome`. An automatic search stops once
+    /// the answers so far hold a usable release; the names it did not search
+    /// are returned.
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "the localized rounds keep the base round's search scope"
+    )]
+    pub(crate) async fn run_localized_search_rounds(
+        &self,
+        title: &Title,
+        subject: &crate::acquisition_release_search::ResolvedReleaseSearchSubject,
+        caller_label: &str,
+        mode: SearchMode,
+        cancel_token: &CancellationToken,
+        restrict_to_indexer_ids: Option<std::collections::HashSet<String>>,
+        background_value: Option<f64>,
+        scoring_now: chrono::DateTime<chrono::Utc>,
+        context: &mut WalkSearchContext,
+        names: Vec<String>,
+        outcome: &mut ScoredSearchOutcome,
+    ) -> AppResult<LocalizedRounds> {
+        let shared_reads = context.reads.clone();
         let mut listing_keys = outcome
             .results
             .iter()
             .map(|candidate| (candidate.indexer_id.clone(), release_search_key(candidate)))
             .collect::<HashSet<_>>();
-        for name in names {
+        let mut rounds = LocalizedRounds {
+            skipped_names: Vec::new(),
+            rounds_run: 0,
+        };
+        let mut names = names.into_iter();
+        while let Some(name) = names.next() {
             if context.should_yield() {
                 // The skipped alias has no answer. Retain candidates already
                 // obtained, but never claim this incomplete scope is covered.
@@ -2938,6 +3019,8 @@ impl AppUseCase {
                     )
                     .await?;
                 if evaluated.iter().any(candidate_is_reusable) {
+                    rounds.skipped_names.push(name);
+                    rounds.skipped_names.extend(names.by_ref());
                     break;
                 }
             }
@@ -2953,6 +3036,7 @@ impl AppUseCase {
             localized.tvdb_id = None;
             localized.anidb_id = None;
             localized.mal_id = None;
+            rounds.rounds_run += 1;
             let next = self
                 .search_and_score_subject_query_round(
                     title,
@@ -3048,8 +3132,7 @@ impl AppUseCase {
                     .or_default() += count;
             }
         }
-        outcome.results.sort_by(compare_release_search_results);
-        Ok(outcome)
+        Ok(rounds)
     }
 
     #[expect(
@@ -3069,6 +3152,9 @@ impl AppUseCase {
         context: &mut WalkSearchContext,
     ) -> AppResult<ScoredSearchOutcome> {
         let tagged_aliases = release_search_tagged_aliases(title);
+        let quality_profile_override = self
+            .added_quality_profile_for_subject(title, subject, context.reads.as_deref())
+            .await?;
         self.search_and_score_releases_with_context(
             ReleaseSearchRequest {
                 queries: subject.queries.clone(),
@@ -3117,10 +3203,94 @@ impl AppUseCase {
                 restrict_to_indexer_ids,
                 background_value,
                 scoring_now,
+                quality_profile_override,
+                profile_slot: subject.profile_slot.clone(),
             },
             context,
         )
         .await
+    }
+
+    /// The added quality profile `subject` is searched for, or `None` for the
+    /// main profile.
+    async fn added_quality_profile_for_subject(
+        &self,
+        title: &Title,
+        subject: &ResolvedReleaseSearchSubject,
+        reads: Option<&crate::acquisition::title_reads::TitleCatalogReads>,
+    ) -> AppResult<Option<QualityProfile>> {
+        if subject.profile_slot.is_main() {
+            return Ok(None);
+        }
+        self.resolve_quality_profile_for_title_in_slot_with_reads(
+            title,
+            Some(subject.owner_facet.as_str()),
+            &subject.profile_slot,
+            reads,
+        )
+        .await
+        .map(Some)
+    }
+
+    /// Score indexer answers another of the title's quality profiles already
+    /// fetched for this scope in the same walk, under `subject`'s profile, the
+    /// way the walk's own search would have scored them. No indexer is asked.
+    pub(crate) async fn score_shared_scope_results(
+        &self,
+        title: &Title,
+        subject: &ResolvedReleaseSearchSubject,
+        raw_results: Vec<IndexerSearchResult>,
+        background_value: Option<f64>,
+        scoring_now: chrono::DateTime<chrono::Utc>,
+        context: &mut WalkSearchContext,
+    ) -> AppResult<Vec<IndexerSearchResult>> {
+        if raw_results.is_empty() {
+            return Ok(Vec::new());
+        }
+        let quality_profile_lookup = QualityProfileLookup {
+            title_tags: &subject.title_tags,
+            library_id: Some(title.library_id.as_str()),
+            imdb_id: subject.imdb_id.as_deref(),
+            tvdb_id: subject.tvdb_id.as_deref(),
+            category_hint: Some(subject.owner_facet.as_str()),
+        };
+        let quality_profile = match self
+            .added_quality_profile_for_subject(title, subject, context.reads.as_deref())
+            .await?
+        {
+            Some(profile) => profile,
+            None => self.resolve_quality_profile(quality_profile_lookup).await?,
+        };
+        let scope_id = self.quality_profile_scope_id(quality_profile_lookup);
+        let indexer_routing = self
+            .resolve_indexer_routing(Some(title.library_id.as_str()), scope_id.as_deref())
+            .await;
+        let batch = self
+            .score_release_results_with_prepared(
+                raw_results,
+                &quality_profile,
+                &subject.profile_slot,
+                subject.title_id.as_str(),
+                indexer_routing.as_ref(),
+                subject.runtime_minutes,
+                &subject.title_evidence.parse_context,
+                subject.season.filter(|season| *season > 0),
+                subject.episode,
+                subject.absolute_episode,
+                &mut context.prepared,
+                context.reads.as_deref(),
+                true,
+                None,
+                scoring_now,
+                match background_value {
+                    Some(value) => ScoringLane::Walk {
+                        cap: self.background_evaluation_cap(value),
+                    },
+                    None => ScoringLane::Full,
+                },
+            )
+            .await?;
+        Ok(batch.results)
     }
 
     pub(crate) async fn finalize_evaluated_search_session(
@@ -3266,6 +3436,7 @@ impl AppUseCase {
                     &title.id,
                     &scope,
                     &selection,
+                    &subject.profile_slot,
                     Some(
                         crate::quality::release_listing::ReleaseListingSnapshot::capture_from_search_result(
                             result, now,
@@ -3324,13 +3495,13 @@ impl AppUseCase {
         info!(
             actor = actor.id.as_str(),
             title_id = title_id.as_str(),
-            query = subject.queries.first().map(String::as_str).unwrap_or(""),
+            query = subject.queries.first().map_or_default(String::as_str),
             category = subject.category.as_str(),
             "searching indexers for title"
         );
         debug!(
             title_id = title_id.as_str(),
-            search_text = subject.queries.first().map(String::as_str).unwrap_or(""),
+            search_text = subject.queries.first().map_or_default(String::as_str),
             "searching indexers for title"
         );
 
@@ -3402,13 +3573,13 @@ impl AppUseCase {
             actor = actor.id.as_str(),
             title_id = title_id.as_str(),
             series_movie_link_id = series_movie_link_id.as_str(),
-            query = subject.queries.first().map(String::as_str).unwrap_or(""),
+            query = subject.queries.first().map_or_default(String::as_str),
             category = subject.category.as_str(),
             "searching indexers for series movie"
         );
         debug!(
             title_id = title_id.as_str(),
-            search_text = subject.queries.first().map(String::as_str).unwrap_or(""),
+            search_text = subject.queries.first().map_or_default(String::as_str),
             "searching indexers for series movie"
         );
 
@@ -3464,13 +3635,13 @@ impl AppUseCase {
         info!(
             actor = actor.id.as_str(),
             title_id = title_id.as_str(),
-            query = subject.queries.first().map(String::as_str).unwrap_or(""),
+            query = subject.queries.first().map_or_default(String::as_str),
             category = subject.category.as_str(),
             "searching indexers for episode"
         );
         debug!(
             title_id = title_id.as_str(),
-            search_text = subject.queries.first().map(String::as_str).unwrap_or(""),
+            search_text = subject.queries.first().map_or_default(String::as_str),
             "searching indexers for episode"
         );
 
@@ -3659,6 +3830,11 @@ pub(crate) struct ReleaseSearchRequest<'a> {
     /// the listing snapshot they carry is captured at it, so a grab or park
     /// stamped with the same instant persists exactly what was scored.
     pub(crate) scoring_now: chrono::DateTime<chrono::Utc>,
+    /// The added quality profile the results are scored under. `None` scores
+    /// under the title's main profile, resolved as before.
+    pub(crate) quality_profile_override: Option<QualityProfile>,
+    /// The quality profile key the results are judged for.
+    pub(crate) profile_slot: scryer_domain::ProfileSlot,
 }
 
 /// The configured scope that supplied an effective quality profile.
@@ -3791,7 +3967,7 @@ impl AppUseCase {
         })
     }
 
-    async fn load_quality_profiles(&self) -> AppResult<Vec<QualityProfile>> {
+    pub(crate) async fn load_quality_profiles(&self) -> AppResult<Vec<QualityProfile>> {
         self.services
             .config
             .quality_profiles

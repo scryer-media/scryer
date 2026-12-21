@@ -879,9 +879,9 @@ fn compile_format(
     }
     rules.push(helper_rule(
         format_name(format_index),
-        (0..by_implementation.len())
-            .map(|index| predicate(&group_name(format_index, index), false))
-            .collect(),
+        Vec::from_fn(by_implementation.len(), |index| {
+            predicate(&group_name(format_index, index), false)
+        }),
     ));
     let mut review_rules = Vec::new();
     match score {

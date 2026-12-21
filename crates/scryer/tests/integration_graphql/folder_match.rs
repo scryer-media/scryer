@@ -480,7 +480,7 @@ async fn graphql_folder_match_surface_requires_library_management_permission() {
             changeTitleFolderPreview(input: {{ titleId: "{}", folderPath: "{}" }}) {{ ownership }}
         }}"#,
         title.id,
-        candidate.to_string_lossy()
+        candidate.display()
     );
     let denied = schema_exec(&ctx, &preview_query, Some(folder_match_outsider())).await;
     assert_graphql_field_denied(&denied, "changeTitleFolderPreview");
@@ -490,7 +490,7 @@ async fn graphql_folder_match_surface_requires_library_management_permission() {
             applyTitleFolderChange(input: {{ titleId: "{}", folderPath: "{}" }}) {{ outcome }}
         }}"#,
         title.id,
-        candidate.to_string_lossy()
+        candidate.display()
     );
     let denied = schema_exec(&ctx, &apply_mutation, Some(folder_match_outsider())).await;
     assert_graphql_field_denied(&denied, "applyTitleFolderChange");
@@ -516,6 +516,7 @@ fn folder_match_outsider() -> User {
             actor_capabilities: scryer_domain::ActorCapabilityMask::MANAGE_OWN_ACCOUNT,
             login_status: Default::default(),
             loaded: true,
+            caller: Default::default(),
         },
     }
 }

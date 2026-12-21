@@ -95,9 +95,7 @@ fn collapse_dot_segments(path: &str) -> std::borrow::Cow<'_, str> {
         match segment {
             "" | "." => {}
             ".." => {
-                if kept.last().is_some_and(|last| *last != "..") {
-                    kept.pop();
-                } else if !anchored {
+                if kept.pop_if(|last| *last != "..").is_none() && !anchored {
                     kept.push(segment);
                 }
             }

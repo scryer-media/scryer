@@ -97,6 +97,7 @@ const DEFAULT_MEDIA_SERVER_DRAFT: MediaServerConnectionDraft = {
   embyDiscoveredServers: [],
   adminUsername: "",
   adminPassword: "",
+  siloApiUrl: "",
   pathMappingsText: "",
 };
 
@@ -209,6 +210,7 @@ function draftFromConnection(
     embyDiscoveredServers: [],
     adminUsername: "",
     adminPassword: "",
+    siloApiUrl: connection.siloApiUrl ?? "",
     pathMappingsText: serializePathMappings(connection.pathMappings),
   };
 }
@@ -281,6 +283,10 @@ function buildCreateInput(
   ) {
     if (adminUsername) input.adminUsername = adminUsername;
     if (adminPassword) input.adminPassword = adminPassword;
+  }
+  if (draft.provider === "JELLYFIN") {
+    // Empty clears it on an update.
+    input.siloApiUrl = draft.siloApiUrl.trim();
   }
   return input;
 }

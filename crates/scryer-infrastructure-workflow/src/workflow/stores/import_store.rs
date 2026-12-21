@@ -4,7 +4,7 @@ use async_trait::async_trait;
 use chrono::Utc;
 use scryer_application::{
     AppError, AppResult, ClientJobLocator, DownloadSubmissionIdentity, ImportArtifact,
-    ImportArtifactRepository, ImportRepository, ManualImportSelection,
+    ImportArtifactRepository, ImportRepository, ImportStatusUpdate, ManualImportSelection,
     ManualImportSelectionCandidate,
 };
 use scryer_domain::{ImportRecord, ImportStatus, ImportTransferPhase, ImportType};
@@ -22,10 +22,39 @@ pub(super) fn archive_import_has_pending_sources(row: &SqlRow) -> AppResult<bool
     payload_text_holds_sources(&import_payload_json(row)?)
 }
 
+/// Whether the import's payload says an archive or subtitle delivery of the
+/// download is still pending: the hold that waits, as opposed to a disc
+/// import's mark that keeps the download for good.
+pub(super) fn import_delivery_pending(row: &SqlRow) -> AppResult<bool> {
+    let payload: serde_json::Value = serde_json::from_str(&import_payload_json(row)?)
+        .map_err(|_| AppError::Repository("import preservation metadata is unavailable".into()))?;
+    Ok(payload["archive_processing_pending"].as_bool() == Some(true))
+}
+
+/// Whether the import is a disc import that placed, or will place, a file
+/// copied from the download, and holds the download against cleanup.
+pub(super) fn import_keeps_disc_download(row: &SqlRow) -> AppResult<bool> {
+    let payload: serde_json::Value = serde_json::from_str(&import_payload_json(row)?)
+        .map_err(|_| AppError::Repository("import preservation metadata is unavailable".into()))?;
+    Ok(payload_keeps_disc_download(&payload))
+}
+
 fn payload_text_holds_sources(payload: &str) -> AppResult<bool> {
     let payload: serde_json::Value = serde_json::from_str(payload)
         .map_err(|_| AppError::Repository("import preservation metadata is unavailable".into()))?;
-    Ok(payload["archive_processing_pending"].as_bool() == Some(true))
+    Ok(payload_holds_sources(&payload))
+}
+
+/// Whether an import payload holds its download's sources: an archive or
+/// subtitle delivery is pending, or a disc import placed, or will place, a
+/// file copied from the download.
+fn payload_holds_sources(payload: &serde_json::Value) -> bool {
+    payload["archive_processing_pending"].as_bool() == Some(true)
+        || payload_keeps_disc_download(payload)
+}
+
+fn payload_keeps_disc_download(payload: &serde_json::Value) -> bool {
+    scryer_application::disc_download_held(payload)
 }
 
 /// Identities per import lookup query: far below SQLite's 1000-deep expression
@@ -115,6 +144,119 @@ impl ImportRepository for ImportStore {
                 SqlRuntime::execute(SqlExec::Tx(tx), "UPDATE imports SET payload_json = {} WHERE id = {}",
                     &[payload, SqlArg::Text(import_id)]).await?;
                 Ok(())
+            })
+        }).await
+    }
+
+    async fn keep_disc_download(&self, import_id: &str) -> AppResult<()> {
+        let import_id = import_id.to_string();
+        SqlRuntime::run_in_transaction(&self.datastore, "keep_disc_download", move |tx| {
+            let import_id = import_id.clone();
+            Box::pin(async move {
+                let row = SqlRuntime::fetch_optional(SqlExec::Tx(tx),
+                    "SELECT canonical_download_id, payload_json FROM imports WHERE id = {}",
+                    &[SqlArg::Text(import_id.clone())]).await?
+                    .ok_or_else(|| AppError::not_found_reason(crate::error_reasons::WORKFLOW_IMPORT_NOT_FOUND, "import not found"))?;
+                if let Some(download_id) = row.opt_text("canonical_download_id")? {
+                    // The lock the cleanup claim takes: the claim sees the
+                    // mark, or the mark is refused because cleanup owns it.
+                    lock_retry_download(tx, &download_id).await?;
+                    if SqlRuntime::fetch_optional(SqlExec::Tx(tx),
+                        "SELECT download_id FROM download_cleanup WHERE download_id = {} AND (lease_until IS NOT NULL OR payload_checkpoint IS NOT NULL OR (attempts > 0 AND (status <> 'completed' OR outcome IS NULL OR outcome NOT IN ('policy_retained', 'client_removed', 'client_unresolved', 'cleanup_abandoned', 'entry_absent_payload_unverified'))))",
+                        &[SqlArg::Text(download_id)]).await?.is_some() {
+                        return Err(AppError::validation_refused(crate::error_reasons::WORKFLOW_SOURCE_CLEANUP_ALREADY_CLAIMED, "source cleanup already owns this download"));
+                    }
+                }
+                let mut payload: serde_json::Value = serde_json::from_str(&import_payload_json(&row)?)
+                    .map_err(|_| AppError::Repository("import payload is unavailable".into()))?;
+                if payload_keeps_disc_download(&payload) {
+                    return Ok(());
+                }
+                payload
+                    .as_object_mut()
+                    .ok_or_else(|| AppError::Repository("invalid import payload".into()))?
+                    .insert(scryer_application::DISC_DOWNLOAD_KEPT_PAYLOAD_KEY.into(), serde_json::Value::Bool(true));
+                // A new copy holds a download an earlier one let go.
+                if let Some(object) = payload.as_object_mut() {
+                    object.remove(scryer_application::DISC_DOWNLOAD_RELEASED_PAYLOAD_KEY);
+                }
+                let encoded = serde_json::to_string(&payload).map_err(|error| AppError::Repository(error.to_string()))?;
+                let payload = json_arg_for_tx(tx, Some(&encoded))?;
+                SqlRuntime::execute(SqlExec::Tx(tx), "UPDATE imports SET payload_json = {} WHERE id = {}",
+                    &[payload, SqlArg::Text(import_id)]).await?;
+                Ok(())
+            })
+        }).await
+    }
+
+    async fn release_disc_download(&self, import_id: &str) -> AppResult<bool> {
+        let import_id = import_id.to_string();
+        SqlRuntime::run_in_transaction(&self.datastore, "release_disc_download", move |tx| {
+            let import_id = import_id.clone();
+            Box::pin(async move {
+                let Some(row) = SqlRuntime::fetch_optional(SqlExec::Tx(tx),
+                    "SELECT canonical_download_id FROM imports WHERE id = {}",
+                    &[SqlArg::Text(import_id.clone())]).await?
+                else {
+                    return Ok(false);
+                };
+                // Without a canonical download there is no lock to take, so
+                // the download stays held.
+                let Some(download_id) = row.opt_text("canonical_download_id")? else {
+                    return Ok(false);
+                };
+                lock_retry_download(tx, &download_id).await?;
+                let rows = SqlRuntime::fetch_all(SqlExec::Tx(tx),
+                    "SELECT id, status, payload_json, result_json FROM imports WHERE canonical_download_id = {}",
+                    &[SqlArg::Text(download_id.clone())]).await?;
+                let mut imports = Vec::with_capacity(rows.len());
+                for row in &rows {
+                    let payload: serde_json::Value = serde_json::from_str(&import_payload_json(row)?)
+                        .map_err(|_| AppError::Repository("import payload is unavailable".into()))?;
+                    imports.push((row.text("id")?, row.text("status")?, payload, json_text_from_row(row, "result_json")?));
+                }
+                let Some((_, status, payload, result)) = imports.iter().find(|(id, ..)| id == &import_id) else {
+                    return Ok(false);
+                };
+                if status != "completed"
+                    || payload[scryer_application::DISC_DOWNLOAD_KEPT_PAYLOAD_KEY].as_bool() != Some(true)
+                {
+                    return Ok(false);
+                }
+                if !payload_keeps_disc_download(payload) {
+                    return Ok(true);
+                }
+                let placed = result.clone().unwrap_or_default();
+                for (id, status, mut payload, result) in imports {
+                    let released = id == import_id
+                        || (payload_keeps_disc_download(&payload)
+                            && scryer_application::ended_disc_copy_for_same_title(
+                                &status,
+                                result.as_deref(),
+                                &placed,
+                            ));
+                    if !released {
+                        continue;
+                    }
+                    let object = payload.as_object_mut().ok_or_else(|| AppError::Repository("invalid import payload".into()))?;
+                    // The disc import set this beside its mark.
+                    object.remove("archive_processing_pending");
+                    object.remove(scryer_application::ARCHIVE_HOLD_REASON_PAYLOAD_KEY);
+                    object.insert(scryer_application::DISC_DOWNLOAD_RELEASED_PAYLOAD_KEY.into(), serde_json::Value::Bool(true));
+                    let encoded = serde_json::to_string(&payload).map_err(|error| AppError::Repository(error.to_string()))?;
+                    let payload = json_arg_for_tx(tx, Some(&encoded))?;
+                    SqlRuntime::execute(SqlExec::Tx(tx), "UPDATE imports SET payload_json = {} WHERE id = {}",
+                        &[payload, SqlArg::Text(id)]).await?;
+                }
+                // A cleanup that ran between the placement and this release
+                // settled as retained because of the hold. It decides again,
+                // by the removal settings.
+                let now = Utc::now();
+                SqlRuntime::execute(SqlExec::Tx(tx),
+                    "UPDATE download_cleanup SET status = 'pending', outcome = NULL, next_attempt_at = {}, updated_at = {}
+                     WHERE download_id = {} AND status = 'completed' AND outcome = 'policy_retained'",
+                    &[SqlArg::Timestamp(now), SqlArg::Timestamp(now), SqlArg::Text(download_id)]).await?;
+                Ok(true)
             })
         }).await
     }
@@ -212,6 +354,12 @@ impl ImportRepository for ImportStore {
                     }
                     let listed = import_ids.contains(&id);
                     let held = archive_import_has_pending_sources(row)?;
+                    if held && serde_json::from_str::<serde_json::Value>(&import_payload_json(row)?)
+                        .map_err(|_| AppError::Repository("import payload is unavailable".into()))
+                        .map(|payload| payload_keeps_disc_download(&payload))?
+                    {
+                        return Err(AppError::validation_refused(crate::error_reasons::WORKFLOW_DISC_DOWNLOAD_KEPT, "a disc import of this download placed a file copied from it, so its sources stay; remove the download to let it go"));
+                    }
                     if listed {
                         if status != "completed" {
                             return Err(AppError::validation_refused(crate::error_reasons::WORKFLOW_IMPORT_RELEASE_STALE, "the import changed while its release was requested; refresh the queue"));
@@ -297,7 +445,7 @@ impl ImportRepository for ImportStore {
                 .map_err(|_| {
                     AppError::Repository("import preservation metadata is unavailable".into())
                 })?;
-            answer.held |= payload["archive_processing_pending"].as_bool() == Some(true);
+            answer.held |= payload_holds_sources(&payload);
             answer.library_holds_payload |=
                 payload[scryer_application::LIBRARY_HOLDS_PAYLOAD_KEY].as_bool() == Some(true);
             for file in scryer_application::UnsettledLibraryFile::from_payload(&payload) {
@@ -586,36 +734,53 @@ impl ImportRepository for ImportStore {
         status: ImportStatus,
         result_json: Option<String>,
     ) -> AppResult<()> {
-        let import_id = import_id.to_string();
+        self.update_import_statuses(&[ImportStatusUpdate {
+            import_id: import_id.to_string(),
+            status,
+            result_json,
+            keep_completed: false,
+        }])
+        .await
+    }
+
+    async fn update_import_statuses(&self, updates: &[ImportStatusUpdate]) -> AppResult<()> {
+        if updates.is_empty() {
+            return Ok(());
+        }
+        let updates = updates.to_vec();
         SqlRuntime::run_in_transaction(&self.datastore, "update_import_status", move |tx| {
-            let import_id = import_id.clone();
-            let result_json = result_json.clone();
+            let updates = updates.clone();
             Box::pin(async move {
                 let now = Utc::now();
-                let is_terminal = status.is_terminal();
-                let result_arg = json_arg_for_tx(tx, result_json.as_deref())?;
-                SqlRuntime::execute(
-                    SqlExec::Tx(tx),
-                    "UPDATE imports
-                     SET status = {},
-                         result_json = {},
-                         import_transfer_phase = CASE WHEN {} THEN NULL ELSE import_transfer_phase END,
-                         started_at = CASE WHEN started_at IS NULL THEN {} ELSE started_at END,
-                         finished_at = CASE WHEN {} THEN {} ELSE finished_at END,
-                         updated_at = {}
-                     WHERE id = {}",
-                    &[
-                        SqlArg::Text(status.as_str().to_string()),
-                        result_arg,
-                        SqlArg::Bool(is_terminal),
-                        SqlArg::Timestamp(now),
-                        SqlArg::Bool(is_terminal),
-                        SqlArg::Timestamp(now),
-                        SqlArg::Timestamp(now),
-                        SqlArg::Text(import_id),
-                    ],
-                )
-                .await?;
+                for update in updates {
+                    let is_terminal = update.status.is_terminal();
+                    let result_arg = json_arg_for_tx(tx, update.result_json.as_deref())?;
+                    SqlRuntime::execute(
+                        SqlExec::Tx(tx),
+                        "UPDATE imports
+                         SET status = {},
+                             result_json = {},
+                             import_transfer_phase = CASE WHEN {} THEN NULL ELSE import_transfer_phase END,
+                             started_at = CASE WHEN started_at IS NULL THEN {} ELSE started_at END,
+                             finished_at = CASE WHEN {} THEN {} ELSE finished_at END,
+                             updated_at = {}
+                         WHERE id = {}
+                           AND NOT ({} AND status = {})",
+                        &[
+                            SqlArg::Text(update.status.as_str().to_string()),
+                            result_arg,
+                            SqlArg::Bool(is_terminal),
+                            SqlArg::Timestamp(now),
+                            SqlArg::Bool(is_terminal),
+                            SqlArg::Timestamp(now),
+                            SqlArg::Timestamp(now),
+                            SqlArg::Text(update.import_id),
+                            SqlArg::Bool(update.keep_completed),
+                            SqlArg::Text(ImportStatus::Completed.as_str().to_string()),
+                        ],
+                    )
+                    .await?;
+                }
                 Ok(())
             })
         })
@@ -1102,9 +1267,7 @@ impl ImportRepository for ImportStore {
                     let Some(selection) = selection else {
                         return Ok(None);
                     };
-                    let placeholders = (0..candidate_ids.len())
-                        .map(|_| "{}")
-                        .collect::<Vec<_>>()
+                    let placeholders = Vec::from_fn(candidate_ids.len(), |_| "{}")
                         .join(", ");
                     let mut candidate_args = Vec::with_capacity(candidate_ids.len() + 1);
                     candidate_args.push(SqlArg::Text(selection_id.clone()));
@@ -1826,6 +1989,67 @@ mod tests {
         }
     }
 
+    /// An import queued before its download's canonical id was known takes
+    /// the id when it is queued again with one, on both the source upsert and
+    /// the active download-id path. Queued again by its source with another
+    /// id, as a re-grab of the same client item is, it takes the new id; one
+    /// queued again with none keeps what it holds. The active download-id
+    /// path only fills an id the import lacks.
+    #[tokio::test]
+    async fn a_requeued_import_takes_a_missing_canonical_id_and_keeps_its_own() {
+        use scryer_domain::download_identity::DownloadId;
+        let store = store().await;
+        let first = DownloadId::new();
+        let other = DownloadId::new();
+        let submission = || {
+            Some(scryer_application::DownloadSubmissionIdentity {
+                download_id: Some("client-download-7".to_string()),
+            })
+        };
+        for (item, submission, kept) in [
+            ("requeued-by-source", None, other),
+            ("requeued-by-id", submission(), first),
+        ] {
+            let queue = |canonical: Option<DownloadId>| {
+                let submission = submission.clone();
+                let store = &store;
+                async move {
+                    store
+                        .queue_import_request_with_identity_for_download(
+                            source_identity(item),
+                            "manual_import".to_string(),
+                            "{}".to_string(),
+                            submission,
+                            canonical.as_ref(),
+                        )
+                        .await
+                }
+            };
+            let id = queue(None).await.expect("queue without an id");
+            assert_eq!(
+                store.canonical_download_id_for_import(&id).await.unwrap(),
+                None
+            );
+            assert_eq!(queue(Some(first)).await.expect("requeue with an id"), id);
+            assert_eq!(
+                store.canonical_download_id_for_import(&id).await.unwrap(),
+                Some(first)
+            );
+            assert_eq!(queue(Some(other)).await.expect("requeue with another"), id);
+            assert_eq!(
+                store.canonical_download_id_for_import(&id).await.unwrap(),
+                Some(kept),
+                "{item}"
+            );
+            assert_eq!(queue(None).await.expect("requeue without"), id);
+            assert_eq!(
+                store.canonical_download_id_for_import(&id).await.unwrap(),
+                Some(kept),
+                "{item}"
+            );
+        }
+    }
+
     #[tokio::test]
     async fn artifact_reads_find_canonical_rows_before_legacy_tuples() {
         let store = store().await;
@@ -1956,6 +2180,79 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn batched_status_updates_write_each_listed_import_and_leave_the_rest() {
+        let store = store().await;
+        let mut ids = Vec::new();
+        for item in ["first", "second", "untouched"] {
+            ids.push(
+                store
+                    .queue_import_request(
+                        source_identity(item),
+                        "manual_import".to_string(),
+                        "{}".to_string(),
+                    )
+                    .await
+                    .unwrap(),
+            );
+        }
+        store.update_import_statuses(&[]).await.unwrap();
+        store
+            .update_import_statuses(&[
+                scryer_application::ImportStatusUpdate {
+                    import_id: ids[0].clone(),
+                    status: ImportStatus::Skipped,
+                    result_json: Some("{\"settled\":1}".to_string()),
+                    keep_completed: false,
+                },
+                scryer_application::ImportStatusUpdate {
+                    import_id: ids[1].clone(),
+                    status: ImportStatus::Failed,
+                    result_json: None,
+                    keep_completed: false,
+                },
+            ])
+            .await
+            .unwrap();
+        let first = store.get_import_by_id(&ids[0]).await.unwrap().unwrap();
+        assert_eq!(first.status, ImportStatus::Skipped);
+        assert_eq!(first.result_json.as_deref(), Some("{\"settled\":1}"));
+        let second = store.get_import_by_id(&ids[1]).await.unwrap().unwrap();
+        assert_eq!(second.status, ImportStatus::Failed);
+        let untouched = store.get_import_by_id(&ids[2]).await.unwrap().unwrap();
+        assert_eq!(untouched.status, ImportStatus::Pending);
+        assert_eq!(untouched.result_json, None);
+
+        // A write that keeps completed imports leaves a completed one alone
+        // and writes the others.
+        store
+            .update_import_status(&ids[2], ImportStatus::Completed, Some("{}".to_string()))
+            .await
+            .unwrap();
+        store
+            .update_import_statuses(&[
+                scryer_application::ImportStatusUpdate {
+                    import_id: ids[2].clone(),
+                    status: ImportStatus::Skipped,
+                    result_json: Some("{\"late\":1}".to_string()),
+                    keep_completed: true,
+                },
+                scryer_application::ImportStatusUpdate {
+                    import_id: ids[1].clone(),
+                    status: ImportStatus::Skipped,
+                    result_json: Some("{\"late\":1}".to_string()),
+                    keep_completed: true,
+                },
+            ])
+            .await
+            .unwrap();
+        let completed = store.get_import_by_id(&ids[2]).await.unwrap().unwrap();
+        assert_eq!(completed.status, ImportStatus::Completed);
+        assert_eq!(completed.result_json.as_deref(), Some("{}"));
+        let second = store.get_import_by_id(&ids[1]).await.unwrap().unwrap();
+        assert_eq!(second.status, ImportStatus::Skipped);
+    }
+
+    #[tokio::test]
     async fn deleted_title_cleanup_removes_only_listed_unfinished_imports_and_its_selections() {
         let store = store().await;
         let mut ids = Vec::new();
@@ -2070,7 +2367,7 @@ mod tests {
 
         // The doubled identity is requested again at the end so it falls in
         // both the first and the last chunk.
-        let mut identities = (0..IDENTITY_COUNT).map(identity).collect::<Vec<_>>();
+        let mut identities = Vec::from_fn(IDENTITY_COUNT, identity);
         identities.push(identity(0));
 
         let records = store

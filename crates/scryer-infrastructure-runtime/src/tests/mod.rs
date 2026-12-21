@@ -27,6 +27,7 @@ use scryer_domain::{
     TitleContextSnapshot, TitleUpdatedEventData,
 };
 use sqlx::{Row, sqlite::SqlitePoolOptions};
+use std::assert_matches;
 use std::collections::HashSet;
 use std::sync::{Arc, RwLock};
 use tokio::time::{Duration, timeout};
@@ -48,6 +49,7 @@ mod media_request_staged_metadata;
 mod media_server_signals;
 mod migrations;
 mod oauth;
+mod permission_groups;
 mod permissions_users_shows;
 mod plugins;
 mod request_rules;
@@ -57,6 +59,7 @@ mod settings_and_writer;
 mod sql_runtime_gated_write;
 mod sqlite_write_batching;
 mod stores_migrations_regressions;
+mod title_artworks;
 mod title_fuzzy_index;
 mod title_history_library_scope;
 mod title_images;
@@ -265,6 +268,7 @@ fn orphan_test_submission(item_id: &str, source_title: &str) -> DownloadSubmissi
         request_signature: None,
         scope: SubmissionScope::Orphan,
         release_listing_json: None,
+        profile_slot: scryer_domain::ProfileSlot::main(),
     }
 }
 
@@ -293,6 +297,7 @@ fn managed_episode_set_test_submission(item_id: &str) -> DownloadSubmission {
             episode_ids: vec!["episode-1".to_string(), "episode-2".to_string()],
         },
         release_listing_json: None,
+        profile_slot: scryer_domain::ProfileSlot::main(),
     }
 }
 
@@ -314,7 +319,7 @@ async fn assert_download_submission_orphan_precedence(
         .await?
         .expect("orphan row should insert");
     assert!(orphan.title_id.is_empty());
-    assert!(matches!(orphan.scope, SubmissionScope::Orphan));
+    assert_matches!(orphan.scope, SubmissionScope::Orphan);
 
     workflow
         .record_submission_with_identity(

@@ -344,6 +344,20 @@ pub mod library {
     /// Linked folder requires explicit ownership resolution before scanning.
     pub const LINKED_FOLDER_REQUIRES_EXPLICIT_OWNERSHIP_RESOLUTION_BEFORE_SCANNING: &str =
         "LIBRARY_LINKED_FOLDER_REQUIRES_EXPLICIT_OWNERSHIP_RESOLUTION_BEFORE_SCANNING";
+    /// A linked title folder points at a library root, at a folder that holds
+    /// one, or at a folder inside one, so it is not converted.
+    pub const LINKED_FOLDER_TARGET_IN_LIBRARY: &str = "LIBRARY_LINKED_FOLDER_TARGET_IN_LIBRARY";
+    /// A linked title folder points at a title's recorded folder, at a folder
+    /// inside one, or at a folder that holds one, so it is not converted.
+    pub const LINKED_FOLDER_TARGET_IN_TITLE_FOLDER: &str =
+        "LIBRARY_LINKED_FOLDER_TARGET_IN_TITLE_FOLDER";
+    /// The folder a linked title folder points at cannot be read.
+    pub const LINKED_FOLDER_TARGET_UNAVAILABLE: &str = "LIBRARY_LINKED_FOLDER_TARGET_UNAVAILABLE";
+    /// The library's filesystem cannot hold the links a linked title folder
+    /// is converted into.
+    pub const LINKED_FOLDER_LINKS_NOT_SUPPORTED: &str = "LIBRARY_LINKED_FOLDER_LINKS_NOT_SUPPORTED";
+    /// Converting a linked title folder failed and was undone.
+    pub const LINKED_FOLDER_CONVERSION_FAILED: &str = "LIBRARY_LINKED_FOLDER_CONVERSION_FAILED";
     /// Automatic title discovery depth limit reached.
     pub const AUTOMATIC_TITLE_DISCOVERY_DEPTH_LIMIT_REACHED: &str =
         "LIBRARY_AUTOMATIC_TITLE_DISCOVERY_DEPTH_LIMIT_REACHED";
@@ -384,8 +398,16 @@ pub mod library {
     pub const SCAN_FOLDER_BOUNDARY_INVALID: &str = "LIBRARY_SCAN_FOLDER_BOUNDARY_INVALID";
     /// The requested default monitoring choice is not supported for the library's facet.
     pub const DEFAULT_MONITOR_TYPE_INVALID: &str = "LIBRARY_DEFAULT_MONITOR_TYPE_INVALID";
+    /// The library keeps an added quality profile's files beside the main profile's, so its file name template must use the quality profile token.
+    pub const TEMPLATE_QUALITY_PROFILE_TOKEN_REQUIRED: &str =
+        "LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_REQUIRED";
+    /// The file name template puts the quality profile token, or the optional group holding it, directly after a dot.
+    pub const TEMPLATE_QUALITY_PROFILE_TOKEN_AFTER_DOT: &str =
+        "LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_AFTER_DOT";
     /// Every reason owned by this policy area.
     pub const ALL: &[&str] = &[
+        TEMPLATE_QUALITY_PROFILE_TOKEN_REQUIRED,
+        TEMPLATE_QUALITY_PROFILE_TOKEN_AFTER_DOT,
         SCAN_ALREADY_RUNNING,
         ROOT_DUPLICATED,
         ROOT_ALREADY_ASSIGNED,
@@ -474,6 +496,11 @@ pub mod library {
         SELECTED_FOLDER_ORGANIZING_FOLDER_MIXED_TITLE_LAYOUT,
         MEDIA_IDENTITY_CONFLICTS_PROPOSED_TITLE_FOLDER,
         LINKED_FOLDER_REQUIRES_EXPLICIT_OWNERSHIP_RESOLUTION_BEFORE_SCANNING,
+        LINKED_FOLDER_TARGET_IN_LIBRARY,
+        LINKED_FOLDER_TARGET_IN_TITLE_FOLDER,
+        LINKED_FOLDER_TARGET_UNAVAILABLE,
+        LINKED_FOLDER_LINKS_NOT_SUPPORTED,
+        LINKED_FOLDER_CONVERSION_FAILED,
         AUTOMATIC_TITLE_DISCOVERY_DEPTH_LIMIT_REACHED,
         DESTINATION_FOLDER_CONTAINS_INDEPENDENT_UNRESOLVED_TITLE_BOUNDARY,
         TITLE_REQUIRED,
@@ -595,6 +622,12 @@ pub mod external_import {
 pub mod catalog {
     /// The title was not found.
     pub const TITLE_NOT_FOUND: &str = "TITLE_NOT_FOUND";
+    /// The artwork is not one of the title's stored artworks of that kind.
+    pub const TITLE_ARTWORK_NOT_FOUND: &str = "TITLE_ARTWORK_NOT_FOUND";
+    /// The image host no longer serves the artwork, so it cannot be used.
+    pub const TITLE_ARTWORK_UNAVAILABLE: &str = "TITLE_ARTWORK_UNAVAILABLE";
+    /// The artwork could not be fetched right now; nothing changed.
+    pub const TITLE_ARTWORK_FETCH_FAILED: &str = "TITLE_ARTWORK_FETCH_FAILED";
     /// Search query is required.
     pub const SEARCH_QUERY_REQUIRED: &str = "CATALOG_SEARCH_QUERY_REQUIRED";
     /// A raw page read must explicitly select exactly one source.
@@ -650,6 +683,8 @@ pub mod catalog {
     pub const TITLES_NO_SERIES_METADATA: &str = "CATALOG_TITLES_NO_SERIES_METADATA";
     /// Media file was not found.
     pub const MEDIA_FILE_NOT_FOUND: &str = "CATALOG_MEDIA_FILE_NOT_FOUND";
+    /// The media file does not hold the episode it was chosen for.
+    pub const MEDIA_FILE_NOT_LINKED_TO_EPISODE: &str = "CATALOG_MEDIA_FILE_NOT_LINKED_TO_EPISODE";
     /// Additional-file title queueing supports only movie titles.
     pub const ADDITIONAL_FILE_TITLE_QUEUEING_SUPPORTS_ONLY_MOVIE_TITLES: &str =
         "CATALOG_ADDITIONAL_FILE_TITLE_QUEUEING_SUPPORTS_ONLY_MOVIE_TITLES";
@@ -688,7 +723,7 @@ pub mod catalog {
     pub const SERIES_MOVIE_LINK_NOT_FOUND: &str = "CATALOG_SERIES_MOVIE_LINK_NOT_FOUND";
     /// Invalid snapshot JSON.
     pub const SNAPSHOT_JSON_COLUMN_INVALID: &str = "CATALOG_SNAPSHOT_JSON_COLUMN_INVALID";
-    /// Metadata language must be one of eng, spa, fra, deu, ita, por, kor, zho, jpn, nld, ces, or rus.
+    /// The metadata language is not one Scryer offers.
     pub const METADATA_LANGUAGE_INVALID: &str = "CATALOG_METADATA_LANGUAGE_INVALID";
     /// At least one title field must be provided.
     pub const TITLE_FIELD_REQUIRED: &str = "CATALOG_TITLE_FIELD_REQUIRED";
@@ -825,12 +860,16 @@ pub mod catalog {
         SERIES_MOVIE_SEARCHES_CANNOT_INCLUDE_SEASON_EPISODE,
         TITLES_NO_SERIES_METADATA,
         MEDIA_FILE_NOT_FOUND,
+        MEDIA_FILE_NOT_LINKED_TO_EPISODE,
         ADDITIONAL_FILE_TITLE_QUEUEING_SUPPORTS_ONLY_MOVIE_TITLES,
         ADDITIONAL_FILE_QUEUEING_SUPPORTS_ONLY_TITLE_SINGLE_EPISODE_SCOPES,
         ADDITIONAL_FILE_QUEUEING_DOES_NOT_SUPPORT_COLLECTION_SCOPES_YET,
         ADDITIONAL_FILE_QUEUEING_REQUIRES_TITLE_EPISODE_SCOPE,
         BLOCKLIST_ENTRY_NOT_FOUND,
         ADDITIONAL_FILE_QUEUEING_CANNOT_REPLACE_EXISTING_MEDIA,
+        TITLE_ARTWORK_NOT_FOUND,
+        TITLE_ARTWORK_UNAVAILABLE,
+        TITLE_ARTWORK_FETCH_FAILED,
         RELEASE_SIZE_DOES_NOT_MATCH_SIGNED_CANDIDATE,
         RELEASE_NO_PROTOCOL,
         DOWNLOAD_CLIENT_UNAVAILABLE,
@@ -1762,6 +1801,9 @@ pub mod rules {
     /// Duplicate rule pack priority template ID.
     pub const PACK_PRIORITY_TEMPLATE_ID_DUPLICATED: &str =
         "RULE_PACK_PRIORITY_TEMPLATE_ID_DUPLICATED";
+    /// Duplicate rule pack tag filter template ID.
+    pub const PACK_TAG_FILTER_TEMPLATE_ID_DUPLICATED: &str =
+        "RULE_PACK_TAG_FILTER_TEMPLATE_ID_DUPLICATED";
     /// Rule pack settings reference an unknown or removed template.
     pub const PACK_SETTINGS_REFERENCE_UNKNOWN_REMOVED_TEMPLATE: &str =
         "RULE_PACK_SETTINGS_REFERENCE_UNKNOWN_REMOVED_TEMPLATE";
@@ -1852,6 +1894,7 @@ pub mod rules {
         TRACKED_RULE_PACK_NOT_FOUND,
         PACK_TEMPLATE_ID_DUPLICATED,
         PACK_PRIORITY_TEMPLATE_ID_DUPLICATED,
+        PACK_TAG_FILTER_TEMPLATE_ID_DUPLICATED,
         PACK_SETTINGS_REFERENCE_UNKNOWN_REMOVED_TEMPLATE,
         TRACKED_RULE_REQUIRED,
         SET_NOT_TRACKED_RULE_PACK,
@@ -2002,7 +2045,8 @@ pub mod lifecycle {
     pub const SYSTEM_RULE_DELETE_REFUSED: &str = "LIFECYCLE_SYSTEM_RULE_DELETE_REFUSED";
     /// This rule has already run actions on your library, and deleting it would erase the record of what it did. Set it to Disabled instead: the rule stops immediately and its history is kept.
     pub const RULE_DELETE_HAS_ACTION_HISTORY: &str = "LIFECYCLE_RULE_DELETE_HAS_ACTION_HISTORY";
-    /// This rule is currently tracking titles, and deleting it would drop them without a trace. Set it to Disabled instead, or clear the candidates first.
+    /// This rule is acting on a title right now. Set it to Disabled, then delete it once that action finishes.
+    /// Raised only while one of the rule's candidates is executing; otherwise a rule that never acted is deleted with its candidates.
     pub const RULE_DELETE_HAS_ACTIVE_CANDIDATES: &str =
         "LIFECYCLE_RULE_DELETE_HAS_ACTIVE_CANDIDATES";
     /// Rule validation failed.
@@ -2077,6 +2121,8 @@ pub mod lifecycle {
     pub const MOVE_LIBRARY_FACET_MISMATCH: &str = "LIFECYCLE_MOVE_LIBRARY_FACET_MISMATCH";
     /// A `move_to_root` literal names no configured library root.
     pub const MOVE_ROOT_NOT_FOUND: &str = "LIFECYCLE_MOVE_ROOT_NOT_FOUND";
+    /// A transcode head's literal names no transcode profile.
+    pub const TRANSCODE_PROFILE_NOT_FOUND: &str = "LIFECYCLE_TRANSCODE_PROFILE_NOT_FOUND";
     /// A rule that can delete was saved or armed without the most titles it
     /// may act on in one run. The `destructiveActions` extension names the
     /// delete actions that require it.
@@ -2086,6 +2132,14 @@ pub mod lifecycle {
     /// A request to act now named no rule. Rules act only through their own
     /// fires, so acting now needs the rule to act for.
     pub const ACTION_RUN_RULE_REQUIRED: &str = "LIFECYCLE_ACTION_RUN_RULE_REQUIRED";
+    /// A season's or an episode's files were to be deleted for an added
+    /// quality profile. Only the whole title's files of an added profile can
+    /// be deleted, which switches that profile off for the title.
+    pub const QUALITY_PROFILE_PARTIAL_DELETE_UNSUPPORTED: &str =
+        "LIFECYCLE_QUALITY_PROFILE_PARTIAL_DELETE_UNSUPPORTED";
+    /// An evaluation of the whole title reached a file deletion. Files are
+    /// deleted only per quality profile.
+    pub const WHOLE_TITLE_FILE_DELETE_REFUSED: &str = "LIFECYCLE_WHOLE_TITLE_FILE_DELETE_REFUSED";
     /// Every reason owned by this policy area.
     pub const ALL: &[&str] = &[
         ARM_COUNT_MISMATCH,
@@ -2131,9 +2185,12 @@ pub mod lifecycle {
         MOVE_LIBRARY_NOT_FOUND,
         MOVE_LIBRARY_FACET_MISMATCH,
         MOVE_ROOT_NOT_FOUND,
+        TRANSCODE_PROFILE_NOT_FOUND,
         RULE_MAX_TITLES_PER_RUN_REQUIRED,
         RULE_MAX_TITLES_PER_RUN_INVALID,
         ACTION_RUN_RULE_REQUIRED,
+        QUALITY_PROFILE_PARTIAL_DELETE_UNSUPPORTED,
+        WHOLE_TITLE_FILE_DELETE_REFUSED,
     ];
 
     /// The deleting action heads that make a rule's per-run maximum required.
@@ -2245,6 +2302,9 @@ pub mod acquisition {
     /// The download client is still finishing an earlier operation that holds this entry, such as its own delete.
     pub const DOWNLOAD_CLIENT_DELETE_IN_PROGRESS: &str =
         "ACQUISITION_DOWNLOAD_CLIENT_DELETE_IN_PROGRESS";
+    /// A search named both a title and a wanted item, and the wanted item
+    /// belongs to another title.
+    pub const WANTED_ITEM_OTHER_TITLE: &str = "ACQUISITION_WANTED_ITEM_OTHER_TITLE";
     /// Every reason owned by this policy area.
     pub const ALL: &[&str] = &[
         SEARCH_RUNNING,
@@ -2291,6 +2351,7 @@ pub mod acquisition {
         SCOPE_NOT_FOUND,
         PAUSED_WHILE_SEARCH_WAITING,
         DOWNLOAD_CLIENT_DELETE_IN_PROGRESS,
+        WANTED_ITEM_OTHER_TITLE,
     ];
 }
 
@@ -2629,8 +2690,12 @@ pub mod location {
         "LOCATION_RECOVERY_DESTINATION_CONTENT_MISMATCH";
     /// Title changed during recovery; original mappings preserved.
     pub const RECOVERY_TITLE_CHANGED: &str = "LOCATION_RECOVERY_TITLE_CHANGED";
+    /// The merge would move files kept for a quality profile the destination title's library does not add.
+    pub const MERGE_QUALITY_PROFILE_NOT_ON_DESTINATION: &str =
+        "LOCATION_MERGE_QUALITY_PROFILE_NOT_ON_DESTINATION";
     /// Every reason owned by this policy area.
     pub const ALL: &[&str] = &[
+        MERGE_QUALITY_PROFILE_NOT_ON_DESTINATION,
         STALE_PLAN,
         MERGE_UNAVAILABLE,
         VERIFICATION_MISMATCH,
@@ -3131,10 +3196,14 @@ pub mod plugins {
     /// The plugin descriptor requests invalid host permissions.
     pub const DESCRIPTOR_HOST_PERMISSIONS_INVALID: &str =
         "PLUGIN_DESCRIPTOR_HOST_PERMISSIONS_INVALID";
+    /// A subtitle generator declares a resource that is not acceptable: a
+    /// bad id, a URL that is not https, a bad hash or size, or a repeated id.
+    pub const DESCRIPTOR_RESOURCES_INVALID: &str = "PLUGIN_DESCRIPTOR_RESOURCES_INVALID";
     /// Every reason owned by this policy area.
     pub const ALL: &[&str] = &[
         DESCRIPTOR_SDK_INCOMPATIBLE,
         DESCRIPTOR_HOST_PERMISSIONS_INVALID,
+        DESCRIPTOR_RESOURCES_INVALID,
         ARTIFACT_DESTINATION_FORBIDDEN,
         ARTIFACT_HOST_UNAVAILABLE,
         ALREADY_INSTALLED,
@@ -3568,6 +3637,18 @@ pub mod api_keys {
     pub const LABEL_TOO_LONG: &str = "API_KEY_LABEL_TOO_LONG";
     /// API key label must not contain control characters.
     pub const LABEL_CONTROL_CHARACTER: &str = "API_KEY_LABEL_CONTROL_CHARACTER";
+    /// A key was given a permission its owner does not hold.
+    pub const PERMISSION_NOT_HELD: &str = "API_KEY_PERMISSION_NOT_HELD";
+    /// A key was given Manage Users or Manage Permissions, which no key may
+    /// hold.
+    pub const PERMISSION_NOT_OFFERED: &str = "API_KEY_PERMISSION_NOT_OFFERED";
+    /// A library named in a key's permissions does not exist.
+    pub const LIBRARY_NOT_FOUND: &str = "API_KEY_LIBRARY_NOT_FOUND";
+    /// The owner has no unrevoked key of their own with this id.
+    pub const NOT_FOUND: &str = "API_KEY_NOT_FOUND";
+    /// The request needs a permission the key was not given, though its
+    /// owner may hold it.
+    pub const OUTSIDE_KEY_PERMISSIONS: &str = "API_KEY_OUTSIDE_KEY_PERMISSIONS";
     /// Every reason owned by this policy area.
     pub const ALL: &[&str] = &[
         ENVIRONMENT_SEEDED_API_KEYS_MANAGED_SCRYER_DEV_API_KEYS,
@@ -3584,6 +3665,11 @@ pub mod api_keys {
         LABEL_REQUIRED,
         LABEL_TOO_LONG,
         LABEL_CONTROL_CHARACTER,
+        PERMISSION_NOT_HELD,
+        PERMISSION_NOT_OFFERED,
+        LIBRARY_NOT_FOUND,
+        NOT_FOUND,
+        OUTSIDE_KEY_PERMISSIONS,
     ];
 }
 
@@ -3710,6 +3796,10 @@ pub mod download_client_config {
 pub mod settings {
     /// Catalog view columns must match the saved device class and facet.
     pub const CATALOG_VIEW_COLUMNS_INVALID: &str = "SETTINGS_CATALOG_VIEW_COLUMNS_INVALID";
+    /// A catalog sort key is not one the catalog can sort by.
+    pub const CATALOG_SORT_KEY_UNSUPPORTED: &str = "SETTINGS_CATALOG_SORT_KEY_UNSUPPORTED";
+    /// A catalog sort was saved for a device class and facet with no saved layout; a view mode creates one.
+    pub const CATALOG_VIEW_MODE_REQUIRED: &str = "SETTINGS_CATALOG_VIEW_MODE_REQUIRED";
     /// A dashboard layout's column count is outside the supported range.
     pub const DASHBOARD_LAYOUT_COLUMNS_OUT_OF_RANGE: &str =
         "SETTINGS_DASHBOARD_LAYOUT_COLUMNS_OUT_OF_RANGE";
@@ -3799,6 +3889,15 @@ pub mod settings {
     /// Subtitle sync max offset cannot be negative.
     pub const SUBTITLE_SYNC_MAX_OFFSET_CANNOT_NEGATIVE: &str =
         "SETTINGS_SUBTITLE_SYNC_MAX_OFFSET_CANNOT_NEGATIVE";
+    /// The subtitle upgrade window is outside 1 to 30 days.
+    pub const SUBTITLE_UPGRADE_WINDOW_OUT_OF_RANGE: &str =
+        "SETTINGS_SUBTITLE_UPGRADE_WINDOW_OUT_OF_RANGE";
+    /// The nightly OCR start time is not a 24-hour `HH:MM` time.
+    pub const SUBTITLE_OCR_BACKLOG_TIME_INVALID: &str =
+        "SETTINGS_SUBTITLE_OCR_BACKLOG_TIME_INVALID";
+    /// The nightly OCR run length is outside 1 to 24 hours.
+    pub const SUBTITLE_OCR_BACKLOG_HOURS_OUT_OF_RANGE: &str =
+        "SETTINGS_SUBTITLE_OCR_BACKLOG_HOURS_OUT_OF_RANGE";
     /// This setting value is invalid. A permissions mask takes a 3 or 4 digit octal number.
     pub const SETTING_VALUE_INVALID: &str = "SETTINGS_SETTING_VALUE_INVALID";
     /// The permissions group is invalid: its numeric group id is out of range.
@@ -3910,6 +4009,16 @@ pub mod settings {
     /// Cannot remove this quality profile because pending media requests use it.
     pub const CANNOT_REMOVE_QUALITY_PROFILE_PENDING_MEDIA_REQUEST_S_REFERENCE: &str =
         "SETTINGS_CANNOT_REMOVE_QUALITY_PROFILE_PENDING_MEDIA_REQUEST_S_REFERENCE";
+    /// Cannot remove this quality profile because a library adds it beside
+    /// its main one, or a title fills an added quality profile with it.
+    pub const CANNOT_REMOVE_QUALITY_PROFILE_ADDED_PROFILE_REFERENCES: &str =
+        "SETTINGS_CANNOT_REMOVE_QUALITY_PROFILE_ADDED_PROFILE_REFERENCES";
+    /// Fact on an added-profile reference refusal: the quality profile that
+    /// is still in use.
+    pub const ADDED_PROFILE_REFERENCE_QUALITY_PROFILE_ID_FACT: &str = "qualityProfileId";
+    /// Fact on an added-profile reference refusal: the library that adds the
+    /// quality profile; absent when a title's own choice holds it.
+    pub const ADDED_PROFILE_REFERENCE_LIBRARY_ID_FACT: &str = "libraryId";
     /// Profile_id is required when inherit_global is false.
     pub const PROFILE_ID_REQUIRED_WHEN_INHERIT_GLOBAL_FALSE: &str =
         "SETTINGS_PROFILE_ID_REQUIRED_WHEN_INHERIT_GLOBAL_FALSE";
@@ -3936,6 +4045,10 @@ pub mod settings {
     /// Recycle bin retention must be between 1 and 3650 days.
     pub const RECYCLE_BIN_RETENTION_OUT_OF_RANGE: &str =
         "SETTINGS_RECYCLE_BIN_RETENTION_OUT_OF_RANGE";
+    /// The free space the recycle bin keeps clear is outside the range its
+    /// unit allows.
+    pub const RECYCLE_BIN_FREE_SPACE_THRESHOLD_OUT_OF_RANGE: &str =
+        "SETTINGS_RECYCLE_BIN_FREE_SPACE_THRESHOLD_OUT_OF_RANGE";
     /// Limit is required and must be greater than zero.
     pub const LIMIT_REQUIRED_OUT_OF_RANGE: &str = "SETTINGS_LIMIT_REQUIRED_OUT_OF_RANGE";
     /// Source is required.
@@ -3946,13 +4059,18 @@ pub mod settings {
     pub const LIBRARY_NOT_FOUND: &str = "SETTINGS_LIBRARY_NOT_FOUND";
     /// You do not have access to this library.
     pub const LIBRARY_ACCESS_DENIED: &str = "SETTINGS_LIBRARY_ACCESS_DENIED";
-    /// Monitor_specials is only valid for anime libraries.
+    /// Monitor_specials is only valid for anime libraries. No longer raised:
+    /// series libraries take it too, and movies get
+    /// [`MONITOR_SPECIALS_NOT_VALID_FOR_MOVIES`].
     pub const MONITOR_SPECIALS_ONLY_VALID_ANIME_LIBRARIES: &str =
         "SETTINGS_MONITOR_SPECIALS_ONLY_VALID_ANIME_LIBRARIES";
+    /// Monitor specials applies to series and anime; movies have no specials.
+    pub const MONITOR_SPECIALS_NOT_VALID_FOR_MOVIES: &str =
+        "SETTINGS_MONITOR_SPECIALS_NOT_VALID_FOR_MOVIES";
     /// Plexmatch_write_on_import is only valid for series and anime libraries.
     pub const PLEXMATCH_WRITE_IMPORT_ONLY_VALID_SERIES_ANIME_LIBRARIES: &str =
         "SETTINGS_PLEXMATCH_WRITE_IMPORT_ONLY_VALID_SERIES_ANIME_LIBRARIES";
-    /// Metadata language must be one of eng, spa, fra, deu, ita, por, kor, zho, jpn, nld, ces, or rus.
+    /// The metadata language is not one Scryer offers.
     pub const METADATA_LANGUAGE_INVALID: &str = "SETTINGS_METADATA_LANGUAGE_INVALID";
     /// Anime-specific settings require an anime library.
     pub const ANIME_SPECIFIC_SETTINGS_REQUIRE_ANIME_LIBRARY: &str =
@@ -3986,8 +4104,29 @@ pub mod settings {
     /// [`AUDIO_LANGUAGE_UNKNOWN`] refusal, and on the list route refusal that
     /// relays it.
     pub const AUDIO_LANGUAGE_FACT: &str = "audioLanguage";
+    /// A saved filter was submitted with a blank name.
+    pub const SAVED_FILTER_NAME_REQUIRED: &str = "SETTINGS_SAVED_FILTER_NAME_REQUIRED";
+    /// A saved filter name is longer than the allowed length.
+    pub const SAVED_FILTER_NAME_TOO_LONG: &str = "SETTINGS_SAVED_FILTER_NAME_TOO_LONG";
+    /// The user already has a saved filter with this name in the same scope.
+    pub const SAVED_FILTER_NAME_TAKEN: &str = "SETTINGS_SAVED_FILTER_NAME_TAKEN";
+    /// The user already holds the maximum number of saved filters in this scope.
+    pub const SAVED_FILTER_LIMIT_REACHED: &str = "SETTINGS_SAVED_FILTER_LIMIT_REACHED";
+    /// No saved filter with this id belongs to the user.
+    pub const SAVED_FILTER_NOT_FOUND: &str = "SETTINGS_SAVED_FILTER_NOT_FOUND";
+    /// The saved filter's conditions or view are larger than allowed.
+    pub const SAVED_FILTER_TOO_LARGE: &str = "SETTINGS_SAVED_FILTER_TOO_LARGE";
+    /// The saved filter's conditions or view are not a JSON object.
+    pub const SAVED_FILTER_INVALID: &str = "SETTINGS_SAVED_FILTER_INVALID";
     /// Every reason owned by this policy area.
     pub const ALL: &[&str] = &[
+        SAVED_FILTER_NAME_REQUIRED,
+        SAVED_FILTER_NAME_TOO_LONG,
+        SAVED_FILTER_NAME_TAKEN,
+        SAVED_FILTER_LIMIT_REACHED,
+        SAVED_FILTER_NOT_FOUND,
+        SAVED_FILTER_TOO_LARGE,
+        SAVED_FILTER_INVALID,
         DELAY_PROFILE_CATALOG_INVALID,
         TRUSTED_PROXY_POLICY_INVALID,
         LOCAL_TRUST_HOST_INVALID,
@@ -3995,6 +4134,8 @@ pub mod settings {
         LOCAL_TRUST_PROXY_LIST_EMPTY,
         AUDIO_LANGUAGE_UNKNOWN,
         CATALOG_VIEW_COLUMNS_INVALID,
+        CATALOG_SORT_KEY_UNSUPPORTED,
+        CATALOG_VIEW_MODE_REQUIRED,
         DASHBOARD_LAYOUT_COLUMNS_OUT_OF_RANGE,
         DASHBOARD_LAYOUT_TOO_MANY_ITEMS,
         DASHBOARD_PANEL_ID_INVALID,
@@ -4031,6 +4172,9 @@ pub mod settings {
         SUBTITLE_MINIMUM_SCORE_PERCENTAGES_OUT_OF_RANGE,
         SUBTITLE_SYNC_THRESHOLD_PERCENTAGES_OUT_OF_RANGE,
         SUBTITLE_SYNC_MAX_OFFSET_CANNOT_NEGATIVE,
+        SUBTITLE_UPGRADE_WINDOW_OUT_OF_RANGE,
+        SUBTITLE_OCR_BACKLOG_TIME_INVALID,
+        SUBTITLE_OCR_BACKLOG_HOURS_OUT_OF_RANGE,
         SETTING_VALUE_INVALID,
         PERMISSIONS_CHOWN_GROUP_SETTING_VALUE_INVALID,
         SEASON_FOLDER_TEMPLATES_ONLY_SUPPORTED_SERIES_ANIME,
@@ -4071,6 +4215,7 @@ pub mod settings {
         CANNOT_REMOVE_QUALITY_PROFILE_LIBRARY_ALLOWS_REQUESTS,
         CANNOT_REMOVE_QUALITY_PROFILE_TITLE_S_REFERENCE,
         CANNOT_REMOVE_QUALITY_PROFILE_PENDING_MEDIA_REQUEST_S_REFERENCE,
+        CANNOT_REMOVE_QUALITY_PROFILE_ADDED_PROFILE_REFERENCES,
         PROFILE_ID_REQUIRED_WHEN_INHERIT_GLOBAL_FALSE,
         PERSONA_REQUIRED_WHEN_INHERIT_GLOBAL_FALSE,
         PROFILE_ID_REQUIRED,
@@ -4081,12 +4226,14 @@ pub mod settings {
         INDEXER_ROUTING_ENTRY_REQUIRES_INDEXER_ID,
         VIEW_RECYCLE_BIN_SETTINGS_PERMISSION_DENIED,
         RECYCLE_BIN_RETENTION_OUT_OF_RANGE,
+        RECYCLE_BIN_FREE_SPACE_THRESHOLD_OUT_OF_RANGE,
         LIMIT_REQUIRED_OUT_OF_RANGE,
         SOURCE_REQUIRED,
         DEFAULT_LIBRARY_NOT_FOUND,
         LIBRARY_NOT_FOUND,
         LIBRARY_ACCESS_DENIED,
         MONITOR_SPECIALS_ONLY_VALID_ANIME_LIBRARIES,
+        MONITOR_SPECIALS_NOT_VALID_FOR_MOVIES,
         PLEXMATCH_WRITE_IMPORT_ONLY_VALID_SERIES_ANIME_LIBRARIES,
         METADATA_LANGUAGE_INVALID,
         ANIME_SPECIFIC_SETTINGS_REQUIRE_ANIME_LIBRARY,
@@ -4288,6 +4435,11 @@ pub mod media_servers {
     pub const EXTERNAL_URL_QUERY_OR_FRAGMENT: &str = "MEDIA_SERVER_EXTERNAL_URL_QUERY_OR_FRAGMENT";
     /// Media server path mappings must have unique source paths.
     pub const PATH_MAPPINGS_INVALID: &str = "MEDIA_SERVER_PATH_MAPPINGS_INVALID";
+    /// The Silo API address is not an HTTP or HTTPS URL without credentials,
+    /// query or fragment.
+    pub const SILO_API_URL_INVALID: &str = "MEDIA_SERVER_SILO_API_URL_INVALID";
+    /// The Silo API address did not answer as Silo's native v2 API.
+    pub const SILO_NOT_DETECTED: &str = "MEDIA_SERVER_SILO_NOT_DETECTED";
     /// Plex did not return any accessible servers for that account.
     pub const PLEX_DID_NOT_RETURN_ANY_ACCESSIBLE_SERVERS_ACCOUNT: &str =
         "MEDIA_SERVER_PLEX_DID_NOT_RETURN_ANY_ACCESSIBLE_SERVERS_ACCOUNT";
@@ -4407,6 +4559,8 @@ pub mod media_servers {
         EXTERNAL_URL_CREDENTIALS_FORBIDDEN,
         EXTERNAL_URL_QUERY_OR_FRAGMENT,
         PATH_MAPPINGS_INVALID,
+        SILO_API_URL_INVALID,
+        SILO_NOT_DETECTED,
         PLEX_DID_NOT_RETURN_ANY_ACCESSIBLE_SERVERS_ACCOUNT,
         SELECTED_PLEX_SERVER_NOT_RETURNED_PLEX_DISCOVERY,
         SELECT_PLEX_SERVER_BEFORE_SAVING_CONNECTION,
@@ -4539,6 +4693,50 @@ pub mod indexer_monthly_quota {
     }
 }
 
+/// Local per-indexer daily limits, counted over the UTC calendar day beside the
+/// monthly ones.
+pub mod indexer_daily_quota {
+    /// The configured local daily request limit has been reached.
+    pub const REQUEST_LIMIT_REACHED: &str = "INDEXER_DAILY_QUOTA_REQUEST_LIMIT_REACHED";
+    /// The configured local daily grab limit has been reached.
+    pub const GRAB_LIMIT_REACHED: &str = "INDEXER_DAILY_QUOTA_GRAB_LIMIT_REACHED";
+    /// Durable daily usage could not be checked or recorded for an indexer that
+    /// has only daily limits.
+    pub const ACCOUNTING_UNAVAILABLE: &str = "INDEXER_DAILY_QUOTA_ACCOUNTING_UNAVAILABLE";
+    /// A configured daily request or grab limit is outside the supported range.
+    pub const CONFIGURATION_INVALID: &str = "INDEXER_DAILY_QUOTA_CONFIGURATION_INVALID";
+    /// Every reason owned by local indexer daily quota admission.
+    pub const ALL: &[&str] = &[
+        REQUEST_LIMIT_REACHED,
+        GRAB_LIMIT_REACHED,
+        ACCOUNTING_UNAVAILABLE,
+        CONFIGURATION_INVALID,
+    ];
+
+    #[cfg(test)]
+    mod tests {
+        #[test]
+        fn reasons_are_distinct_prefixed_and_screaming_snake_case() {
+            let mut unique = std::collections::HashSet::new();
+            for reason in super::ALL
+                .iter()
+                .chain(super::super::indexer_monthly_quota::ALL)
+            {
+                assert!(
+                    reason.starts_with("INDEXER_DAILY_QUOTA_")
+                        || reason.starts_with("INDEXER_MONTHLY_QUOTA_")
+                );
+                assert!(
+                    reason
+                        .bytes()
+                        .all(|byte| byte.is_ascii_uppercase() || byte == b'_')
+                );
+                assert!(unique.insert(reason));
+            }
+        }
+    }
+}
+
 /// Why a title search removed an indexer's releases before scoring them.
 pub mod release_search {
     /// No enabled download client accepts Usenet releases (NZB files or links).
@@ -4627,6 +4825,16 @@ pub mod integration {
     /// A built-in download client's connection test failed in a way the client did not classify.
     pub const DOWNLOAD_CLIENT_CONNECTION_TEST_FAILED: &str =
         "INTEGRATION_DOWNLOAD_CLIENT_CONNECTION_TEST_FAILED";
+    /// A folder named in a download client's settings, which its plugin needs
+    /// to reach, is not an absolute path to a folder Scryer can open. The
+    /// refusal names the setting and the folder as facts.
+    pub const DOWNLOAD_CLIENT_FOLDER_UNREACHABLE: &str =
+        "INTEGRATION_DOWNLOAD_CLIENT_FOLDER_UNREACHABLE";
+    /// A folder a download client's plugin may only read lies inside a folder
+    /// of the same client it may write, so it would be writable after all.
+    /// The refusal names the read-only setting and its folder as facts.
+    pub const DOWNLOAD_CLIENT_READ_ONLY_FOLDER_INSIDE_WRITABLE: &str =
+        "INTEGRATION_DOWNLOAD_CLIENT_READ_ONLY_FOLDER_INSIDE_WRITABLE";
     /// Base URL must use http or https.
     pub const BASE_URL_INVALID: &str = "INTEGRATION_BASE_URL_INVALID";
     /// Base URL must include a host.
@@ -4704,6 +4912,8 @@ pub mod integration {
     pub const MANUAL_IMPORT_FILES_UNAVAILABLE: &str = "INTEGRATION_MANUAL_IMPORT_FILES_UNAVAILABLE";
     /// Manual import selection changed; reopen the import dialog.
     pub const MANUAL_IMPORT_SELECTION_CHANGED: &str = "INTEGRATION_MANUAL_IMPORT_SELECTION_CHANGED";
+    /// Another manual import of the same download is queued or runs with other choices, so this one was not queued.
+    pub const MANUAL_IMPORT_OTHER_PICK_QUEUED: &str = "INTEGRATION_MANUAL_IMPORT_OTHER_PICK_QUEUED";
     /// Manual import candidate is unavailable.
     pub const MANUAL_IMPORT_CANDIDATE_UNAVAILABLE: &str =
         "INTEGRATION_MANUAL_IMPORT_CANDIDATE_UNAVAILABLE";
@@ -4751,6 +4961,18 @@ pub mod integration {
     /// Fact on `PROXY_CONFIG_REACHED_THROUGH_BY_SOLVERS`: how many solvers
     /// stand in the way.
     pub const PROXY_REACHED_THROUGH_SOLVER_COUNT_FACT: &str = "solverCount";
+    /// The proxy config is how one or more SSH transcode hosts are reached, so
+    /// it cannot be deleted.
+    pub const PROXY_CONFIG_USED_BY_TRANSCODE_SSH_HOSTS: &str =
+        "INTEGRATION_PROXY_CONFIG_USED_BY_TRANSCODE_SSH_HOSTS";
+    /// The proxy config is how one or more enabled SSH transcode hosts are
+    /// reached, so it cannot be disabled.
+    pub const PROXY_CONFIG_USED_BY_ENABLED_TRANSCODE_SSH_HOSTS: &str =
+        "INTEGRATION_PROXY_CONFIG_USED_BY_ENABLED_TRANSCODE_SSH_HOSTS";
+    /// Fact on the SSH transcode host guards: the name of the first such host.
+    pub const TRANSCODE_SSH_HOST_NAME_FACT: &str = "hostName";
+    /// Fact on the SSH transcode host guards: how many such hosts there are.
+    pub const TRANSCODE_SSH_HOST_COUNT_FACT: &str = "hostCount";
     /// Only SSH tunnel proxies pin a host key.
     pub const ONLY_SSH_TUNNEL_PROXIES_PIN_HOST_KEY: &str =
         "INTEGRATION_ONLY_SSH_TUNNEL_PROXIES_PIN_HOST_KEY";
@@ -4814,10 +5036,11 @@ pub mod integration {
     pub const ONLY_TUNNELS_TAKE_PRIVATE_KEY: &str = "INTEGRATION_ONLY_TUNNELS_TAKE_PRIVATE_KEY";
     /// SSH tunnels require a username.
     pub const SSH_TUNNELS_REQUIRE_USERNAME: &str = "INTEGRATION_SSH_TUNNELS_REQUIRE_USERNAME";
-    /// SSH tunnels do not accept passwords; use an Ed25519 private key.
+    /// SSH tunnels do not accept passwords; use an Ed25519 or ML-DSA private key.
     pub const SSH_TUNNELS_DO_NOT_ACCEPT_PASSWORDS: &str =
         "INTEGRATION_SSH_TUNNELS_DO_NOT_ACCEPT_PASSWORDS";
-    /// SSH tunnels require an Ed25519 private key.
+    /// SSH tunnels require a private key, Ed25519 or ML-DSA. The name predates
+    /// ML-DSA and stays, as the code is released.
     pub const SSH_TUNNELS_REQUIRE_ED25519_PRIVATE_KEY: &str =
         "INTEGRATION_SSH_TUNNELS_REQUIRE_ED25519_PRIVATE_KEY";
     /// WireGuard tunnels authenticate with keys, not a username or password.
@@ -4864,6 +5087,10 @@ pub mod integration {
     /// The tracked download is not in a state that can be ignored: only a
     /// download whose import is blocked or failed can be.
     pub const TRACKED_DOWNLOAD_NOT_IGNORABLE: &str = "INTEGRATION_TRACKED_DOWNLOAD_NOT_IGNORABLE";
+    /// The tracked download's automatic import is not waiting out a retry
+    /// backoff, so there is no waiting attempt to run now.
+    pub const TRACKED_DOWNLOAD_NOT_WAITING_FOR_IMPORT_RETRY: &str =
+        "INTEGRATION_TRACKED_DOWNLOAD_NOT_WAITING_FOR_IMPORT_RETRY";
     /// Max queries per minute must be at least 1, or empty for no budget.
     pub const MAX_QUERIES_PER_MINUTE_OUT_OF_RANGE: &str =
         "INTEGRATION_MAX_QUERIES_PER_MINUTE_OUT_OF_RANGE";
@@ -4957,9 +5184,20 @@ pub mod integration {
     pub const WIREGUARD_ADDRESS_INVALID: &str = "INTEGRATION_WIREGUARD_ADDRESS_INVALID";
     /// The seeding profile is invalid.
     pub const SEEDING_PROFILE_INVALID: &str = "INTEGRATION_SEEDING_PROFILE_INVALID";
+    /// The download client cannot be asked to delete a download's files.
+    pub const DOWNLOAD_FILES_DELETE_UNSUPPORTED: &str =
+        "INTEGRATION_DOWNLOAD_FILES_DELETE_UNSUPPORTED";
+    /// The download's files are, or may be, the library's own files.
+    pub const DOWNLOAD_FILES_MAY_BE_LIBRARY_FILES: &str =
+        "INTEGRATION_DOWNLOAD_FILES_MAY_BE_LIBRARY_FILES";
+    /// An import is still using the download's files.
+    pub const DOWNLOAD_FILES_IN_USE: &str = "INTEGRATION_DOWNLOAD_FILES_IN_USE";
     /// Every reason owned by this policy area.
     pub const ALL: &[&str] = &[
         SEEDING_PROFILE_INVALID,
+        DOWNLOAD_FILES_DELETE_UNSUPPORTED,
+        DOWNLOAD_FILES_MAY_BE_LIBRARY_FILES,
+        DOWNLOAD_FILES_IN_USE,
         INDEXER_PROVIDER_UNAVAILABLE,
         PLUGIN_RETURNED_INVALID_CONFIG_FIELDS,
         INDEXER_SETTINGS_CHANGED_DURING_VALIDATION,
@@ -4973,6 +5211,8 @@ pub mod integration {
         PROVIDER_TYPE_DOES_NOT_SUPPORT_MANAGED_CHILD_SYNC,
         INDEXER_CONNECTION_TEST_FAILED,
         DOWNLOAD_CLIENT_CONNECTION_TEST_FAILED,
+        DOWNLOAD_CLIENT_FOLDER_UNREACHABLE,
+        DOWNLOAD_CLIENT_READ_ONLY_FOLDER_INSIDE_WRITABLE,
         BASE_URL_INVALID,
         BASE_URL_HOST_REQUIRED,
         BASE_URL_CREDENTIALS_FORBIDDEN,
@@ -5006,6 +5246,7 @@ pub mod integration {
         MANUAL_IMPORT_TITLE_DOES_NOT_MATCH_SCRYER_SUBMISSION_GRABBED_DOWNLOAD,
         MANUAL_IMPORT_FILES_UNAVAILABLE,
         MANUAL_IMPORT_SELECTION_CHANGED,
+        MANUAL_IMPORT_OTHER_PICK_QUEUED,
         MANUAL_IMPORT_CANDIDATE_UNAVAILABLE,
         DOWNLOAD_CLIENT_ITEM_ID_REQUIRED,
         DOWNLOAD_NOT_STATE_IMPORTED_HAND_RIGHT_NOW,
@@ -5022,6 +5263,8 @@ pub mod integration {
         PROXY_REACH_THROUGH_DISABLED,
         PROXY_REACH_THROUGH_REQUIRES_SOLVER,
         PROXY_CONFIG_REACHED_THROUGH_BY_SOLVERS,
+        PROXY_CONFIG_USED_BY_TRANSCODE_SSH_HOSTS,
+        PROXY_CONFIG_USED_BY_ENABLED_TRANSCODE_SSH_HOSTS,
         ONLY_SSH_TUNNEL_PROXIES_PIN_HOST_KEY,
         WIREGUARD_TUNNELS_NO_HOST_KEY_RESET,
         ENABLE_PROXY_BEFORE_TESTING_OUTBOUND_ROUTE,
@@ -5064,6 +5307,7 @@ pub mod integration {
         TRACKED_DOWNLOAD_NOT_FOUND,
         TRACKED_DOWNLOAD_BUSY_PROCESSING,
         TRACKED_DOWNLOAD_NOT_IGNORABLE,
+        TRACKED_DOWNLOAD_NOT_WAITING_FOR_IMPORT_RETRY,
         IMPORT_TRACKING_STATE_NOT_ELIGIBLE,
         IMPORT_TRACKING_DOWNLOAD_CHANGED,
         IMPORT_TRACKING_ALREADY_RESOLVED,
@@ -5104,6 +5348,41 @@ pub mod integration {
         WIREGUARD_KEYS_INVALID,
         WIREGUARD_ADDRESS_INVALID,
     ];
+
+    /// The key of the download-client setting whose folder is refused.
+    pub const DOWNLOAD_CLIENT_FOLDER_FIELD_FACT: &str = "fieldKey";
+    /// The folder that setting names, as saved.
+    pub const DOWNLOAD_CLIENT_FOLDER_FACT: &str = "folder";
+
+    /// Every refusal fact key this area publishes.
+    pub const ALL_FACTS: &[&str] = &[
+        DOWNLOAD_CLIENT_FOLDER_FIELD_FACT,
+        DOWNLOAD_CLIENT_FOLDER_FACT,
+    ];
+
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+        use std::collections::BTreeSet;
+
+        #[test]
+        fn every_fact_key_is_a_distinct_camel_case_extension_name() {
+            let distinct = ALL_FACTS.iter().collect::<BTreeSet<_>>();
+            assert_eq!(
+                distinct.len(),
+                ALL_FACTS.len(),
+                "a fact key is listed twice"
+            );
+            for key in ALL_FACTS {
+                assert!(key.chars().all(|c| c.is_ascii_alphanumeric()), "{key}");
+                assert!(
+                    key.chars().next().is_some_and(|c| c.is_ascii_lowercase()),
+                    "{key}"
+                );
+                assert!(!matches!(*key, "code" | "reason"), "{key}");
+            }
+        }
+    }
 }
 
 pub mod discovery {
@@ -5324,6 +5603,125 @@ pub mod subtitles {
     /// The subtitle artifact expands beyond the 128 MiB limit.
     pub const SUBTITLE_ARTIFACT_EXPANDS_BEYOND_BYTE_LIMIT: &str =
         "SUBTITLES_SUBTITLE_ARTIFACT_EXPANDS_BEYOND_BYTE_LIMIT";
+    /// A subtitle Scryer did not download already sits where the download
+    /// would be saved, and Scryer does not overwrite it.
+    pub const EXISTING_SUBTITLE_NOT_DOWNLOADED: &str = "SUBTITLES_EXISTING_SUBTITLE_NOT_DOWNLOADED";
+    /// No subtitle language profile has this id.
+    pub const PROFILE_NOT_FOUND: &str = "SUBTITLES_PROFILE_NOT_FOUND";
+    /// A library or title uses the subtitle language profile, so it is not
+    /// deleted.
+    pub const PROFILE_IN_USE: &str = "SUBTITLES_PROFILE_IN_USE";
+    /// The default subtitle language profile cannot be deleted.
+    pub const PROFILE_DEFAULT_NOT_DELETABLE: &str = "SUBTITLES_PROFILE_DEFAULT_NOT_DELETABLE";
+    /// A subtitle language profile needs a name.
+    pub const PROFILE_NAME_REQUIRED: &str = "SUBTITLES_PROFILE_NAME_REQUIRED";
+    /// Another subtitle language profile already has this name.
+    pub const PROFILE_NAME_TAKEN: &str = "SUBTITLES_PROFILE_NAME_TAKEN";
+    /// The profile's cutoff names a language the profile does not list.
+    pub const PROFILE_CUTOFF_NOT_IN_PROFILE: &str = "SUBTITLES_PROFILE_CUTOFF_NOT_IN_PROFILE";
+    /// The cursor of a page of files missing a subtitle is not one the
+    /// server handed out.
+    pub const MISSING_CURSOR_INVALID: &str = "SUBTITLES_MISSING_CURSOR_INVALID";
+    /// No subtitle is recorded with this id.
+    pub const SUBTITLE_NOT_FOUND: &str = "SUBTITLES_SUBTITLE_NOT_FOUND";
+    /// An uploaded subtitle has no content.
+    pub const UPLOAD_EMPTY: &str = "SUBTITLES_UPLOAD_EMPTY";
+    /// The uploaded file could not be read from the request.
+    pub const UPLOAD_UNREADABLE: &str = "SUBTITLES_UPLOAD_UNREADABLE";
+    /// An uploaded subtitle could not be recorded; the file it wrote was
+    /// taken back out when nothing else had changed it.
+    pub const UPLOAD_NOT_RECORDED: &str = "SUBTITLES_UPLOAD_NOT_RECORDED";
+    /// Another subtitle operation is working on this media file; applying a
+    /// shift or re-sync waits for nothing and is refused.
+    pub const APPLY_BUSY: &str = "SUBTITLES_APPLY_BUSY";
+    /// Applying a shift or re-sync needs the recycle bin for the old file,
+    /// and it is off or cannot take files. Nothing was touched.
+    pub const APPLY_RECYCLE_BIN_UNAVAILABLE: &str = "SUBTITLES_APPLY_RECYCLE_BIN_UNAVAILABLE";
+    /// The subtitle file changed or went away while a shift or re-sync was
+    /// applied. Nothing was replaced.
+    pub const APPLY_FILE_CHANGED: &str = "SUBTITLES_APPLY_FILE_CHANGED";
+    /// The shift or re-sync would leave the subtitle exactly as it is.
+    pub const APPLY_UNCHANGED: &str = "SUBTITLES_APPLY_UNCHANGED";
+    /// The sync engine did not find a new timing, so there is nothing to
+    /// apply.
+    pub const APPLY_RESYNC_NOT_ALIGNED: &str = "SUBTITLES_APPLY_RESYNC_NOT_ALIGNED";
+    /// The result worked out for an apply differs from the one previewed.
+    pub const APPLY_PREVIEW_CHANGED: &str = "SUBTITLES_APPLY_PREVIEW_CHANGED";
+    /// An uploaded subtitle is larger than an upload may be.
+    pub const UPLOAD_TOO_LARGE: &str = "SUBTITLES_UPLOAD_TOO_LARGE";
+    /// An uploaded file is not a text subtitle Scryer reads (SRT, ASS, SSA
+    /// or WebVTT).
+    pub const UPLOAD_FORMAT_UNSUPPORTED: &str = "SUBTITLES_UPLOAD_FORMAT_UNSUPPORTED";
+    /// A file already sits where the uploaded subtitle would be saved, and
+    /// an upload never replaces one.
+    pub const UPLOAD_DESTINATION_TAKEN: &str = "SUBTITLES_UPLOAD_DESTINATION_TAKEN";
+    /// The subtitle is not in a timing format Scryer can shift or re-sync.
+    pub const TIMING_FORMAT_UNSUPPORTED: &str = "SUBTITLES_TIMING_FORMAT_UNSUPPORTED";
+    /// A timing shift is larger than a shift may be.
+    pub const SHIFT_OUT_OF_RANGE: &str = "SUBTITLES_SHIFT_OUT_OF_RANGE";
+    /// A re-sync reference subtitle is the subtitle being re-synced, or
+    /// belongs to another media file.
+    pub const RESYNC_REFERENCE_INVALID: &str = "SUBTITLES_RESYNC_REFERENCE_INVALID";
+    /// The chosen audio track does not exist on the media file, or has no
+    /// language tag to pick it out by.
+    pub const RESYNC_AUDIO_TRACK_INVALID: &str = "SUBTITLES_RESYNC_AUDIO_TRACK_INVALID";
+    /// The chosen embedded subtitle track could not be read within the
+    /// part of the video a re-sync reads for a reference.
+    pub const RESYNC_EMBEDDED_READ_LIMIT: &str = "SUBTITLES_RESYNC_EMBEDDED_READ_LIMIT";
+    /// The subtitle sync plugin is not installed, or too old, so nothing
+    /// can be re-synced.
+    pub const SYNC_PLUGIN_UNAVAILABLE: &str = "SUBTITLES_SYNC_PLUGIN_UNAVAILABLE";
+    /// The chosen source is not an image subtitle (a PGS or VobSub track, a
+    /// `.sup` file, or an `.idx` and `.sub` pair) of the media file.
+    pub const GENERATE_SOURCE_INVALID: &str = "SUBTITLES_GENERATE_SOURCE_INVALID";
+    /// The image track is stored in a way that is not read: an encoding
+    /// other than zlib or header stripping, or VobSub without its header.
+    pub const GENERATE_TRACK_UNSUPPORTED: &str = "SUBTITLES_GENERATE_TRACK_UNSUPPORTED";
+    /// The image subtitle could not be read: the file is damaged or not
+    /// what its name says.
+    pub const GENERATE_INPUT_UNREADABLE: &str = "SUBTITLES_GENERATE_INPUT_UNREADABLE";
+    /// The image subtitle holds no pictures.
+    pub const GENERATE_INPUT_EMPTY: &str = "SUBTITLES_GENERATE_INPUT_EMPTY";
+    /// The image subtitle is larger than a generator reads.
+    pub const GENERATE_INPUT_TOO_LARGE: &str = "SUBTITLES_GENERATE_INPUT_TOO_LARGE";
+    /// Reading the track would read more of the video than generation reads.
+    pub const GENERATE_READ_LIMIT: &str = "SUBTITLES_GENERATE_READ_LIMIT";
+    /// No installed subtitle generator reads this codec in this language.
+    pub const GENERATE_GENERATOR_UNAVAILABLE: &str = "SUBTITLES_GENERATE_GENERATOR_UNAVAILABLE";
+    /// A subtitle is already being generated for this media file.
+    pub const GENERATE_ALREADY_RUNNING: &str = "SUBTITLES_GENERATE_ALREADY_RUNNING";
+    /// A file already exists where the generated subtitle would be saved.
+    pub const GENERATE_DESTINATION_TAKEN: &str = "SUBTITLES_GENERATE_DESTINATION_TAKEN";
+    /// The generated subtitle was written but could not be recorded, so it
+    /// was taken back out.
+    pub const GENERATE_NOT_RECORDED: &str = "SUBTITLES_GENERATE_NOT_RECORDED";
+    /// The track names no language and none was chosen.
+    pub const GENERATE_LANGUAGE_REQUIRED: &str = "SUBTITLES_GENERATE_LANGUAGE_REQUIRED";
+    /// A file the generator needs, such as a recognition model, could not
+    /// be fetched or did not match its declared size and hash.
+    pub const GENERATE_RESOURCE_UNAVAILABLE: &str = "SUBTITLES_GENERATE_RESOURCE_UNAVAILABLE";
+    /// Image subtitle OCR is turned off in the subtitle settings.
+    pub const GENERATE_DISABLED: &str = "SUBTITLES_GENERATE_DISABLED";
+    /// Recognition found no text in the image subtitle.
+    pub const GENERATE_NO_TEXT: &str = "SUBTITLES_GENERATE_NO_TEXT";
+    /// The generated subtitle is larger than a subtitle Scryer writes.
+    pub const GENERATE_OUTPUT_TOO_LARGE: &str = "SUBTITLES_GENERATE_OUTPUT_TOO_LARGE";
+    /// The generator did not finish within its time budget.
+    pub const GENERATE_TIMED_OUT: &str = "SUBTITLES_GENERATE_TIMED_OUT";
+    /// The generator failed for a reason it did not name more closely.
+    pub const GENERATE_FAILED: &str = "SUBTITLES_GENERATE_FAILED";
+    /// No installed plugin has text correction rules for the subtitle's
+    /// language.
+    pub const CLEANUP_LANGUAGE_UNSUPPORTED: &str = "SUBTITLES_CLEANUP_LANGUAGE_UNSUPPORTED";
+    /// Text correction reads only SRT subtitles.
+    pub const CLEANUP_FORMAT_UNSUPPORTED: &str = "SUBTITLES_CLEANUP_FORMAT_UNSUPPORTED";
+    /// The text correction plugin failed.
+    pub const CLEANUP_FAILED: &str = "SUBTITLES_CLEANUP_FAILED";
+    /// The nightly OCR run stopped at the end of its run length with files
+    /// still waiting.
+    pub const OCR_BACKLOG_WINDOW_ENDED: &str = "SUBTITLES_OCR_BACKLOG_WINDOW_ENDED";
+    /// The nightly OCR run could not make a subtitle for some files.
+    pub const OCR_BACKLOG_FILES_FAILED: &str = "SUBTITLES_OCR_BACKLOG_FILES_FAILED";
     /// Every reason owned by this policy area.
     pub const ALL: &[&str] = &[
         BATCH_SELECTION_INVALID,
@@ -5356,6 +5754,55 @@ pub mod subtitles {
         SUBTITLE_ARCHIVE_CONTAINS_TOO_MANY_FILES,
         ARCHIVE_PLUGIN_OUTPUT_ESCAPED_OUTPUT_ROOT,
         SUBTITLE_ARTIFACT_EXPANDS_BEYOND_BYTE_LIMIT,
+        EXISTING_SUBTITLE_NOT_DOWNLOADED,
+        PROFILE_NOT_FOUND,
+        PROFILE_IN_USE,
+        PROFILE_DEFAULT_NOT_DELETABLE,
+        PROFILE_NAME_REQUIRED,
+        PROFILE_NAME_TAKEN,
+        PROFILE_CUTOFF_NOT_IN_PROFILE,
+        MISSING_CURSOR_INVALID,
+        SUBTITLE_NOT_FOUND,
+        UPLOAD_EMPTY,
+        UPLOAD_UNREADABLE,
+        UPLOAD_NOT_RECORDED,
+        UPLOAD_TOO_LARGE,
+        UPLOAD_FORMAT_UNSUPPORTED,
+        UPLOAD_DESTINATION_TAKEN,
+        TIMING_FORMAT_UNSUPPORTED,
+        SHIFT_OUT_OF_RANGE,
+        RESYNC_REFERENCE_INVALID,
+        RESYNC_AUDIO_TRACK_INVALID,
+        RESYNC_EMBEDDED_READ_LIMIT,
+        SYNC_PLUGIN_UNAVAILABLE,
+        GENERATE_SOURCE_INVALID,
+        GENERATE_TRACK_UNSUPPORTED,
+        GENERATE_INPUT_UNREADABLE,
+        GENERATE_INPUT_EMPTY,
+        GENERATE_INPUT_TOO_LARGE,
+        GENERATE_READ_LIMIT,
+        GENERATE_GENERATOR_UNAVAILABLE,
+        GENERATE_ALREADY_RUNNING,
+        GENERATE_DESTINATION_TAKEN,
+        GENERATE_NOT_RECORDED,
+        GENERATE_LANGUAGE_REQUIRED,
+        GENERATE_RESOURCE_UNAVAILABLE,
+        GENERATE_DISABLED,
+        GENERATE_NO_TEXT,
+        GENERATE_OUTPUT_TOO_LARGE,
+        GENERATE_TIMED_OUT,
+        GENERATE_FAILED,
+        CLEANUP_LANGUAGE_UNSUPPORTED,
+        CLEANUP_FORMAT_UNSUPPORTED,
+        CLEANUP_FAILED,
+        OCR_BACKLOG_WINDOW_ENDED,
+        OCR_BACKLOG_FILES_FAILED,
+        APPLY_BUSY,
+        APPLY_RECYCLE_BIN_UNAVAILABLE,
+        APPLY_FILE_CHANGED,
+        APPLY_UNCHANGED,
+        APPLY_RESYNC_NOT_ALIGNED,
+        APPLY_PREVIEW_CHANGED,
     ];
 }
 
@@ -5413,6 +5860,13 @@ pub mod jobs {
     pub const APPLICATION_UPGRADE_JOBS_INVALID: &str = "JOB_APPLICATION_UPGRADE_JOBS_INVALID";
     /// Location operations must be started from the location operation mutation.
     pub const LOCATION_OPERATIONS_INVALID: &str = "JOB_LOCATION_OPERATIONS_INVALID";
+    /// Imports run when a download completes or a manual import is queued.
+    pub const IMPORT_JOBS_INVALID: &str = "JOB_IMPORT_JOBS_INVALID";
+    /// A pass of a background service runs when that service starts it.
+    pub const SERVICE_PASS_JOBS_INVALID: &str = "JOB_SERVICE_PASS_JOBS_INVALID";
+    /// A restore, an interactive search or an import read starts from its
+    /// own screen, not from the job list.
+    pub const OWN_FLOW_JOBS_INVALID: &str = "JOB_OWN_FLOW_JOBS_INVALID";
     /// Discovery incremental requires an active generation.
     pub const DISCOVERY_INCREMENTAL_REQUIRES_ACTIVE_GENERATION: &str =
         "JOB_DISCOVERY_INCREMENTAL_REQUIRES_ACTIVE_GENERATION";
@@ -5460,6 +5914,25 @@ pub mod jobs {
         "JOB_EMPTYING_RECYCLE_BIN_ALREADY_RUNNING";
     /// The requested background task failed.
     pub const TASK_FAILED: &str = "JOB_TASK_FAILED";
+    /// The run is not active in this process.
+    pub const RUN_NOT_ACTIVE: &str = "JOB_RUN_NOT_ACTIVE";
+    /// The run does not honour a cancel.
+    pub const RUN_NOT_CANCELLABLE: &str = "JOB_RUN_NOT_CANCELLABLE";
+    /// The run does not honour pause and resume.
+    pub const RUN_NOT_PAUSABLE: &str = "JOB_RUN_NOT_PAUSABLE";
+    /// Resume was asked for a run that is not paused.
+    pub const RUN_NOT_PAUSED: &str = "JOB_RUN_NOT_PAUSED";
+    /// A cancel was already asked for, so the run cannot be paused or resumed.
+    pub const RUN_CANCEL_REQUESTED: &str = "JOB_RUN_CANCEL_REQUESTED";
+    /// Only the run's owner or a system-settings manager may control it.
+    pub const RUN_CONTROL_DENIED: &str = "JOB_RUN_CONTROL_DENIED";
+    /// The run is shared by every user, so only a system-settings manager may
+    /// cancel it, its owner included.
+    pub const RUN_SHARED_CANCEL_DENIED: &str = "JOB_RUN_SHARED_CANCEL_DENIED";
+    /// The run's work ended without reporting an outcome.
+    pub const RUN_ABANDONED: &str = "JOB_RUN_ABANDONED";
+    /// The run stopped because a cancel was asked for.
+    pub const RUN_CANCELLED: &str = "JOB_RUN_CANCELLED";
     /// Every reason owned by this policy area.
     pub const ALL: &[&str] = &[
         SCRIPT_NOT_SCHEDULED_SCRIPT,
@@ -5487,6 +5960,9 @@ pub mod jobs {
         RELEASE_GRAB_JOBS_INVALID,
         APPLICATION_UPGRADE_JOBS_INVALID,
         LOCATION_OPERATIONS_INVALID,
+        IMPORT_JOBS_INVALID,
+        SERVICE_PASS_JOBS_INVALID,
+        OWN_FLOW_JOBS_INVALID,
         DISCOVERY_INCREMENTAL_REQUIRES_ACTIVE_GENERATION,
         DISCOVERY_INCREMENTAL_REQUIRES_PREVIOUS_FINGERPRINT,
         RECYCLE_BIN_ITEM_REQUIRED,
@@ -5507,6 +5983,15 @@ pub mod jobs {
         RESTORE_DESTINATION_CHANGED_AFTER_CONFIRMATION,
         EMPTYING_RECYCLE_BIN_ALREADY_RUNNING,
         TASK_FAILED,
+        RUN_NOT_ACTIVE,
+        RUN_NOT_CANCELLABLE,
+        RUN_NOT_PAUSABLE,
+        RUN_NOT_PAUSED,
+        RUN_CANCEL_REQUESTED,
+        RUN_CONTROL_DENIED,
+        RUN_SHARED_CANCEL_DENIED,
+        RUN_ABANDONED,
+        RUN_CANCELLED,
     ];
 }
 
@@ -5613,7 +6098,20 @@ pub mod admission {
     /// an automatic grab is never submitted beside a download the client is
     /// still working, so it is refused before it is parked or sent.
     pub const QUEUED_ITEM_BLOCKS_UPGRADE: &str = "ADMISSION_QUEUED_ITEM_BLOCKS_UPGRADE";
-    pub const ALL: &[&str] = &[QUEUED_ITEM_BLOCKS_UPGRADE];
+    /// The candidate is the very release the title already holds, downloads
+    /// or keeps waiting for another of its quality profiles, so it is not
+    /// fetched a second time.
+    pub const HELD_FOR_OTHER_PROFILE: &str = "ADMISSION_HELD_FOR_OTHER_PROFILE";
+    /// The candidate sits in a better tier than the quality profile's
+    /// archival quality, and the scope already holds a file, so the
+    /// replacement is refused: replacements never go above the archival
+    /// quality.
+    pub const ABOVE_ARCHIVAL_QUALITY: &str = "ADMISSION_ABOVE_ARCHIVAL_QUALITY";
+    pub const ALL: &[&str] = &[
+        QUEUED_ITEM_BLOCKS_UPGRADE,
+        HELD_FOR_OTHER_PROFILE,
+        ABOVE_ARCHIVAL_QUALITY,
+    ];
 }
 
 /// What the archive workspace health check reports. Each result carries its
@@ -6110,6 +6608,8 @@ pub mod import {
     pub const DESTINATION_ALIAS_UNKNOWN: &str = "IMPORT_DESTINATION_ALIAS_UNKNOWN";
     /// A copy that failed was kept at its destination, named by [`KEPT_PATH_FACT`], because the source no longer holds the file.
     pub const COPY_KEPT_SOURCE_GONE: &str = "IMPORT_COPY_KEPT_SOURCE_GONE";
+    /// A file this import did not record already holds the destination name, and its content is not the source's at the operator's verification depth. Both files were kept.
+    pub const DESTINATION_CONTENT_DIFFERS: &str = "IMPORT_DESTINATION_CONTENT_DIFFERS";
     /// The library file an import would replace could not be compared with the source, so it was left in place and the import is retried.
     pub const INCUMBENT_IDENTITY_UNDECIDED: &str = "IMPORT_INCUMBENT_IDENTITY_UNDECIDED";
     /// Automatic import of a download ran several passes in a row that ended the same way and imported nothing new, so it stopped retrying. Retrying the import starts the count again.
@@ -6118,18 +6618,88 @@ pub mod import {
     pub const INCUMBENT_PLACED_BY_THIS_DOWNLOAD: &str = "IMPORT_INCUMBENT_PLACED_BY_THIS_DOWNLOAD";
     /// An extra video beside the download's episode names no episode; it was left in the download and not imported.
     pub const UNPARSEABLE_EPISODE_MEMBER: &str = "IMPORT_UNPARSEABLE_EPISODE_MEMBER";
+    /// A file's number resolved to one episode, but its name carries the title of exactly one other episode of the series and not that episode's own, so it is held for manual import rather than filed by number or remapped.
+    pub const EPISODE_TITLE_NAMES_ANOTHER_EPISODE: &str =
+        "IMPORT_EPISODE_TITLE_NAMES_ANOTHER_EPISODE";
+    /// The destination folder no longer resolved to the folder the import approved once the file was placed, so the placed file was not catalogued and the import is retried.
+    pub const DESTINATION_PARENT_CHANGED: &str = "IMPORT_DESTINATION_PARENT_CHANGED";
     /// Preparing to replace the library file failed, so the new file was not placed and the existing file was kept.
     pub const UPGRADE_PREPARATION_FAILED: &str = "IMPORT_UPGRADE_PREPARATION_FAILED";
     /// A manual-import verdict request named more files, or more episodes for one file, than one request may carry.
     pub const MANUAL_IMPORT_VERDICT_REQUEST_TOO_LARGE: &str =
         "IMPORT_MANUAL_IMPORT_VERDICT_REQUEST_TOO_LARGE";
+    /// The library file an upgrade would replace is kept for another quality profile of the title, so it was left in place.
+    pub const INCUMBENT_OTHER_QUALITY_PROFILE: &str = "IMPORT_INCUMBENT_OTHER_QUALITY_PROFILE";
+    /// The import's destination path is already catalogued for another quality profile of the title.
+    pub const DESTINATION_OTHER_QUALITY_PROFILE: &str = "IMPORT_DESTINATION_OTHER_QUALITY_PROFILE";
+    /// The import names a quality profile the title does not have, or no longer has, so it is held for manual import.
+    pub const QUALITY_PROFILE_NOT_ON_TITLE: &str = "IMPORT_QUALITY_PROFILE_NOT_ON_TITLE";
+    /// The disc does not say which of its titles is the film: no title, too many, or several of similar length. Carries [`DISC_CANDIDATE_COUNT_FACT`] and [`DISC_TOP_DURATIONS_FACT`].
+    pub const DISC_TITLE_UNCLEAR: &str = "IMPORT_DISC_TITLE_UNCLEAR";
+    /// The chosen title's stream list is not the same for every clip it plays, or names a stream that cannot be carried over. Carries [`DISC_PLAY_ITEM_FACT`], [`DISC_STREAM_CATEGORY_FACT`] and [`DISC_STREAM_POSITION_FACT`].
+    pub const DISC_STREAMS_UNCLEAR: &str = "IMPORT_DISC_STREAMS_UNCLEAR";
+    /// A title long enough to be the film is still scrambled. Carries [`DISC_TITLE_FACT`].
+    pub const DISC_SCRAMBLED: &str = "IMPORT_DISC_SCRAMBLED";
+    /// The disc's index or one of its playlists is missing or cannot be read. Carries [`DISC_TITLE_FACT`] when a playlist is the cause.
+    pub const DISC_NAVIGATION_INCOMPLETE: &str = "IMPORT_DISC_NAVIGATION_INCOMPLETE";
+    /// The title that would be the film has more than one camera angle. Carries [`DISC_ANGLE_COUNT_FACT`].
+    pub const DISC_MULTI_ANGLE: &str = "IMPORT_DISC_MULTI_ANGLE";
+    /// The disc starts its titles from Java programs and no disc lookup named the film's title.
+    pub const DISC_BDJ_UNRESOLVED: &str = "IMPORT_DISC_BDJ_UNRESOLVED";
+    /// The only titles long enough to be the film hold on a still or wait for input. Carries [`DISC_TITLE_FACT`].
+    pub const DISC_STILL_OR_INTERACTIVE: &str = "IMPORT_DISC_STILL_OR_INTERACTIVE";
+    /// The disc is not a Blu-ray, so it cannot be turned into one movie file. Carries [`DISC_FORMAT_FACT`].
+    pub const DISC_FORMAT_UNSUPPORTED: &str = "IMPORT_DISC_FORMAT_UNSUPPORTED";
+    /// The disc's film is clear and its quality profile names a transcode profile, so a transcode job turns it into one Matroska file; the import is processing until that job places it.
+    pub const DISC_REMUX_QUEUED: &str = "IMPORT_DISC_REMUX_QUEUED";
+    /// The transcode job that copied the disc's film ended without placing it: it failed, was refused or was cancelled. The import is held as it was before the copy, for the operator to copy it again or pick a title in Manual Import; the result's `disc_copy_end` carries the job and its own reason.
+    pub const DISC_REMUX_ENDED: &str = "IMPORT_DISC_REMUX_ENDED";
+    /// The disc's film is clear, but the title's quality profile names no transcode profile, so nothing can turn the disc into one file and the import is held.
+    pub const DISC_NO_REMUX_POLICY: &str = "IMPORT_DISC_NO_REMUX_POLICY";
+    /// A play item of the chosen title starts or ends inside a program sequence of its clip other than the one it plays, so it cannot be copied as one byte range. Carries [`DISC_PLAY_ITEM_FACT`].
+    pub const DISC_SEAM_UNALIGNED: &str = "IMPORT_DISC_SEAM_UNALIGNED";
+    /// The chosen title needs more byte ranges than one source carries, or a range that does not fit in 64 bits.
+    pub const DISC_LAYOUT_TOO_LARGE: &str = "IMPORT_DISC_LAYOUT_TOO_LARGE";
+    /// The chosen title has a Dolby Vision enhancement layer that cannot be carried: it does not play exactly one layer path over the same clips as the title, or a clip does not hold exactly one layer stream on the same packet id. The title is held rather than copied without it. Carries [`DISC_DOLBY_VISION_CHECK_FACT`], and [`DISC_PLAY_ITEM_FACT`] when one play item is the cause.
+    pub const DISC_DOLBY_VISION_UNCLEAR: &str = "IMPORT_DISC_DOLBY_VISION_UNCLEAR";
+    /// The chosen title has Dolby Vision and the transcode profile would lose it: the profile copies the video and converts the audio, or it keeps Dolby Vision but encodes with settings that rule out every encoder that writes it (GPU only, a pinned encoder other than SVT-AV1, libaom or x265, or 8 bits). A profile that copies every track, or encodes to 10-bit AV1 with SVT-AV1 or libaom or to 10-bit HEVC with x265, keeps it, so the title is held rather than written without it.
+    pub const DISC_DOLBY_VISION_NEEDS_REMUX: &str = "IMPORT_DISC_DOLBY_VISION_NEEDS_REMUX";
+    /// Another title of this download's disc, or the title of another of its discs, is already being copied into a movie file for this import, so this pick was not copied.
+    pub const DISC_OTHER_TITLE_QUEUED: &str = "IMPORT_DISC_OTHER_TITLE_QUEUED";
+    /// This download's disc import already placed a movie file copied from the disc, so no other pick of the download is queued or copied. The library file is kept.
+    pub const DISC_TITLE_ALREADY_PLACED: &str = "IMPORT_DISC_TITLE_ALREADY_PLACED";
+    /// The download is a Blu-ray folder, but the host that runs Scryer turned transcoding off with `SCRYER_DISABLE_TRANSCODING`, so nothing can turn the disc into a movie file and the import is held for review. The download and its files are kept.
+    pub const DISC_TRANSCODING_DISABLED: &str = "IMPORT_DISC_TRANSCODING_DISABLED";
     /// Every reason owned by this policy area.
     pub const ALL: &[&str] = &[
+        DISC_TITLE_UNCLEAR,
+        DISC_STREAMS_UNCLEAR,
+        DISC_SCRAMBLED,
+        DISC_NAVIGATION_INCOMPLETE,
+        DISC_MULTI_ANGLE,
+        DISC_BDJ_UNRESOLVED,
+        DISC_STILL_OR_INTERACTIVE,
+        DISC_FORMAT_UNSUPPORTED,
+        DISC_REMUX_QUEUED,
+        DISC_REMUX_ENDED,
+        DISC_NO_REMUX_POLICY,
+        DISC_SEAM_UNALIGNED,
+        DISC_LAYOUT_TOO_LARGE,
+        DISC_DOLBY_VISION_UNCLEAR,
+        DISC_DOLBY_VISION_NEEDS_REMUX,
+        DISC_OTHER_TITLE_QUEUED,
+        DISC_TITLE_ALREADY_PLACED,
+        DISC_TRANSCODING_DISABLED,
+        INCUMBENT_OTHER_QUALITY_PROFILE,
+        DESTINATION_OTHER_QUALITY_PROFILE,
+        QUALITY_PROFILE_NOT_ON_TITLE,
         MANUAL_IMPORT_VERDICT_REQUEST_TOO_LARGE,
         INCUMBENT_IDENTITY_UNDECIDED,
         RETRY_LIMIT_REACHED,
         INCUMBENT_PLACED_BY_THIS_DOWNLOAD,
         UNPARSEABLE_EPISODE_MEMBER,
+        EPISODE_TITLE_NAMES_ANOTHER_EPISODE,
+        DESTINATION_PARENT_CHANGED,
         UPGRADE_PREPARATION_FAILED,
         MEDIA_ROOT_REQUIRED,
         PATH_OUTSIDE_LIBRARY_ROOT,
@@ -6305,13 +6875,47 @@ pub mod import {
         DESTINATION_IS_SOURCE,
         DESTINATION_ALIAS_UNKNOWN,
         COPY_KEPT_SOURCE_GONE,
+        DESTINATION_CONTENT_DIFFERS,
     ];
 
     /// The path where a failed copy was kept.
     pub const KEPT_PATH_FACT: &str = "keptPath";
+    /// The quality profile key a refusal is about; empty for the main profile.
+    pub const PROFILE_SLOT_FACT: &str = "profileSlot";
+
+    /// How many titles on the disc are long enough to be the film.
+    pub const DISC_CANDIDATE_COUNT_FACT: &str = "discCandidateCount";
+    /// The durations of the two longest such titles, in whole seconds, longest first.
+    pub const DISC_TOP_DURATIONS_FACT: &str = "discTopDurationsSeconds";
+    /// The disc title a hold is about, by its playlist id.
+    pub const DISC_TITLE_FACT: &str = "discTitle";
+    /// The position, from 0, of the play item whose stream list is the cause.
+    pub const DISC_PLAY_ITEM_FACT: &str = "discPlayItem";
+    /// The stream list a hold is about: `video`, `audio`, `subtitle` or `table`.
+    pub const DISC_STREAM_CATEGORY_FACT: &str = "discStreamCategory";
+    /// The position, from 0, of the stream in its list.
+    pub const DISC_STREAM_POSITION_FACT: &str = "discStreamPosition";
+    /// How many camera angles the title has.
+    pub const DISC_ANGLE_COUNT_FACT: &str = "discAngleCount";
+    /// The disc format found, for example `dvd`.
+    pub const DISC_FORMAT_FACT: &str = "discFormat";
+    /// Which Dolby Vision check a disc failed: `layer_paths` (not exactly one enhancement-layer path), `layer_clips` (its clips are not the title's), `layer_stream` (a clip does not hold exactly one layer stream) or `layer_packet_id` (the layer's packet id changes between clips).
+    pub const DISC_DOLBY_VISION_CHECK_FACT: &str = "discDolbyVisionCheck";
 
     /// Every refusal fact key this area publishes.
-    pub const ALL_FACTS: &[&str] = &[KEPT_PATH_FACT];
+    pub const ALL_FACTS: &[&str] = &[
+        KEPT_PATH_FACT,
+        PROFILE_SLOT_FACT,
+        DISC_CANDIDATE_COUNT_FACT,
+        DISC_TOP_DURATIONS_FACT,
+        DISC_TITLE_FACT,
+        DISC_PLAY_ITEM_FACT,
+        DISC_STREAM_CATEGORY_FACT,
+        DISC_STREAM_POSITION_FACT,
+        DISC_ANGLE_COUNT_FACT,
+        DISC_FORMAT_FACT,
+        DISC_DOLBY_VISION_CHECK_FACT,
+    ];
 
     #[cfg(test)]
     mod tests {
@@ -6490,6 +7094,9 @@ pub mod media {
     /// The reported file's only other name is its copy in the download folder;
     /// the delete takes both names only when the operator chooses that.
     pub const RECYCLE_HARDLINKED_DOWNLOAD_COPY: &str = "MEDIA_RECYCLE_HARDLINKED_DOWNLOAD_COPY";
+    /// A title manager's delete of a file they mark bad needs its confirmed
+    /// recycle preview.
+    pub const RECYCLE_CONFIRMATION_REQUIRED: &str = "MEDIA_RECYCLE_CONFIRMATION_REQUIRED";
     /// Deleting a reported file is not supported on this platform.
     pub const RECYCLE_UNSUPPORTED_PLATFORM: &str = "MEDIA_RECYCLE_UNSUPPORTED_PLATFORM";
     /// The recycled item is a file marked bad; confirm to restore it and clear the mark.
@@ -6504,6 +7111,9 @@ pub mod media {
     pub const PROBE_MALFORMED: &str = "MEDIA_PROBE_MALFORMED";
     /// Encrypted media requires manual review.
     pub const PROBE_ENCRYPTED: &str = "MEDIA_PROBE_ENCRYPTED";
+    /// The file is shorter than its container declares, so part of it is
+    /// missing; it is held for review instead of imported.
+    pub const PROBE_CONTAINER_TRUNCATED: &str = "MEDIA_PROBE_CONTAINER_TRUNCATED";
     /// Media file was not found.
     pub const FILE_NOT_FOUND: &str = "MEDIA_FILE_NOT_FOUND";
     /// Registered media path changed before inspection.
@@ -6550,6 +7160,9 @@ pub mod media {
         "MEDIA_SOURCE_SELECTION_CHANGED_DURING_MAPPING";
     /// Disc selection requires an ISO image.
     pub const DISC_SELECTION_REQUIRES_ISO_IMAGE: &str = "MEDIA_DISC_SELECTION_REQUIRES_ISO_IMAGE";
+    /// A disc title was chosen for a source that is not a disc: neither an
+    /// ISO image nor a clip of a Blu-ray folder.
+    pub const DISC_SELECTION_REQUIRES_DISC: &str = "MEDIA_DISC_SELECTION_REQUIRES_DISC";
     /// Invalid numeric disc title identity.
     pub const NUMERIC_DISC_TITLE_IDENTITY_INVALID: &str =
         "MEDIA_NUMERIC_DISC_TITLE_IDENTITY_INVALID";
@@ -6574,8 +7187,12 @@ pub mod media {
     pub const VIDEO_NOT_FOUND: &str = "MEDIA_VIDEO_NOT_FOUND";
     /// The media analysis result is invalid.
     pub const ANALYSIS_INVALID: &str = "MEDIA_ANALYSIS_INVALID";
+    /// An image host answered that the address no longer serves an image
+    /// (HTTP 403, 404 or 410).
+    pub const IMAGE_SOURCE_GONE: &str = "MEDIA_IMAGE_SOURCE_GONE";
     /// Every reason owned by this policy area.
     pub const ALL: &[&str] = &[
+        IMAGE_SOURCE_GONE,
         IMPORT_MATCHES_BAD_FILE,
         BAD_FILE_LOOKUP_FAILED,
         UPGRADE_REPLACES_BAD_FILE,
@@ -6586,6 +7203,7 @@ pub mod media {
         REASON_UNKNOWN,
         RECYCLE_HARDLINKED_FILE,
         RECYCLE_HARDLINKED_DOWNLOAD_COPY,
+        RECYCLE_CONFIRMATION_REQUIRED,
         RECYCLE_UNSUPPORTED_PLATFORM,
         RESTORE_MATCHES_BAD_FILE,
         UNVERIFIED_REPLACEMENT,
@@ -6593,6 +7211,7 @@ pub mod media {
         PROBE_IO_FAILED,
         PROBE_MALFORMED,
         PROBE_ENCRYPTED,
+        PROBE_CONTAINER_TRUNCATED,
         FILE_NOT_FOUND,
         REGISTERED_MEDIA_PATH_CHANGED_BEFORE_INSPECTION,
         SOURCE_CHANGED_DURING_INSPECTION,
@@ -6610,6 +7229,7 @@ pub mod media {
         DISC_ANALYSIS_REQUIRES_REVIEW_BEFORE_EPISODES_MADE_AVAILABLE,
         SOURCE_SELECTION_CHANGED_DURING_MAPPING,
         DISC_SELECTION_REQUIRES_ISO_IMAGE,
+        DISC_SELECTION_REQUIRES_DISC,
         NUMERIC_DISC_TITLE_IDENTITY_INVALID,
         REQUESTED_DISC_TITLE_COULD_NOT_ESTABLISHED,
         REQUESTED_DISC_TITLE_DOES_NOT_EXIST,
@@ -6884,6 +7504,7 @@ mod tests {
             ("REQUEST_RULE_", request_rules::ALL),
             ("QUALITY_", quality::ALL),
             ("LIST_", lists::ALL),
+            ("GROUP_", crate::identity::refusal::ALL),
             ("MEDIA_SERVER_", media_servers::ALL),
             ("INTEGRATION_", integration::ALL),
             ("DISCOVERY_", discovery::ALL),
@@ -6891,6 +7512,7 @@ mod tests {
             ("APPLICATION_UPGRADE_", application_upgrade::ALL),
             ("SUBTITLES_", subtitles::ALL),
             ("JOB_", jobs::ALL),
+            ("IMAGE_JOB_", image_jobs::ALL),
             ("EVENTS_", events::ALL),
             ("IMPORT_", import::ALL),
             ("ARCHIVE_EXTRACTION_", archive_extraction::ALL),
@@ -6905,6 +7527,57 @@ mod tests {
             ("MAINTAINERR_IMPORT_", maintainerr_import::ALL),
             ("FILM_LINK_", film_link::ALL),
             ("DOWNLOAD_ORIGIN_", download_origin::ALL),
+            (
+                "TRANSCODE_PROFILE_",
+                crate::transcode_profiles::refusal::ALL,
+            ),
+            ("TRANSCODE_SCHEDULE_", crate::transcoding::refusal::ALL),
+            (
+                "TRANSCODE_DISABLED_",
+                crate::transcoding::availability::refusal::ALL,
+            ),
+            (
+                "TRANSCODE_WORKER_",
+                crate::transcoding::workers::refusal::ALL,
+            ),
+            ("TRANSCODE_JOB_", crate::transcoding::jobs::refusal::ALL),
+            (
+                "TRANSCODE_STORAGE_MAPPING_",
+                crate::transcoding::storage_mappings::refusal::ALL,
+            ),
+            (
+                "TRANSCODE_MAPPED_SOURCE_",
+                crate::transcoding::storage_mappings::refusal::unavailable::ALL,
+            ),
+            (
+                "TRANSCODE_SSH_HOST_",
+                crate::transcoding::ssh_hosts::refusal::ALL,
+            ),
+            (
+                "TRANSCODE_STARTED_WORKER_",
+                crate::transcoding::started_workers::refusal::ALL,
+            ),
+            (
+                "TRANSCODE_SSH_WORKER_",
+                crate::transcoding::ssh_workers::refusal::ALL,
+            ),
+            (
+                "TRANSCODE_LOCAL_FFMPEG_",
+                crate::transcoding::local_ffmpeg::refusal::ALL,
+            ),
+            (
+                "TRANSCODE_LOCAL_WORKER_EXIT_",
+                crate::transcoding::local_worker::exit_reason::ALL,
+            ),
+            (
+                "TRANSCODE_TEST_",
+                crate::transcode_profiles::arguments_test::refusal::ALL,
+            ),
+            // The worker link's own health codes, passed through unchanged.
+            (
+                "WORKER_",
+                crate::transcoding::workers::check_in::health::ALL,
+            ),
         ];
         let mut distinct = std::collections::BTreeSet::new();
         for (prefix, codes) in areas {
@@ -6924,6 +7597,116 @@ mod tests {
                     "{code}"
                 );
                 assert!(!code.ends_with('_') && !code.contains("__"), "{code}");
+            }
+        }
+    }
+}
+
+/// Why a library's added quality profile, or a title's choice for one, was
+/// refused.
+pub mod profile_slots {
+    /// The added quality profile is the library's main quality profile.
+    pub const SAME_AS_MAIN_PROFILE: &str = "PROFILE_SLOTS_SAME_AS_MAIN_PROFILE";
+    /// The library already adds this quality profile under another key.
+    pub const DUPLICATE_PROFILE: &str = "PROFILE_SLOTS_DUPLICATE_PROFILE";
+    /// No quality profile has the given id.
+    pub const UNKNOWN_PROFILE: &str = "PROFILE_SLOTS_UNKNOWN_PROFILE";
+    /// Files under a second root folder are not available yet.
+    pub const SECOND_ROOT_UNAVAILABLE: &str = "PROFILE_SLOTS_SECOND_ROOT_UNAVAILABLE";
+    /// The key is not one an added quality profile was given.
+    pub const INVALID_KEY: &str = "PROFILE_SLOTS_INVALID_KEY";
+    /// The library does not add a quality profile under this key.
+    pub const UNKNOWN_KEY: &str = "PROFILE_SLOTS_UNKNOWN_KEY";
+    /// The library was not found.
+    pub const LIBRARY_NOT_FOUND: &str = "PROFILE_SLOTS_LIBRARY_NOT_FOUND";
+    /// The title was not found.
+    pub const TITLE_NOT_FOUND: &str = "PROFILE_SLOTS_TITLE_NOT_FOUND";
+    /// The main quality profile's key was given where only an added
+    /// quality profile's key is stored.
+    pub const MAIN_KEY_NOT_ADDED: &str = "PROFILE_SLOTS_MAIN_KEY_NOT_ADDED";
+    /// An upgrade's replacement file is kept for another quality profile
+    /// than the file it would replace.
+    pub const REPLACEMENT_OTHER_PROFILE: &str = "PROFILE_SLOTS_REPLACEMENT_OTHER_PROFILE";
+    /// The facet's file name template cannot tell an added quality profile's
+    /// files from the main profile's in the same folder.
+    pub const SAME_FOLDER_TEMPLATE_LACKS_QUALITY_PROFILE: &str =
+        "PROFILE_SLOTS_SAME_FOLDER_TEMPLATE_LACKS_QUALITY_PROFILE";
+    /// The request names another quality profile than the one the wanted
+    /// item or search result it acts on belongs to.
+    pub const KEY_MISMATCH: &str = "PROFILE_SLOTS_KEY_MISMATCH";
+    /// The title's library does not add the quality profile a bulk change
+    /// switches on or off.
+    pub const NOT_ADDED_BY_LIBRARY: &str = "PROFILE_SLOTS_NOT_ADDED_BY_LIBRARY";
+    /// The title chose another quality profile for the key under which its
+    /// library adds the quality profile a bulk change switches on or off.
+    pub const TITLE_CHOSE_OTHER_PROFILE: &str = "PROFILE_SLOTS_TITLE_CHOSE_OTHER_PROFILE";
+    /// A bulk change names more titles than one request may change.
+    pub const BULK_TOO_MANY_TITLES: &str = "PROFILE_SLOTS_BULK_TOO_MANY_TITLES";
+    /// Every reason owned by added quality profiles.
+    pub const ALL: &[&str] = &[
+        NOT_ADDED_BY_LIBRARY,
+        TITLE_CHOSE_OTHER_PROFILE,
+        BULK_TOO_MANY_TITLES,
+        KEY_MISMATCH,
+        SAME_FOLDER_TEMPLATE_LACKS_QUALITY_PROFILE,
+        SAME_AS_MAIN_PROFILE,
+        DUPLICATE_PROFILE,
+        UNKNOWN_PROFILE,
+        SECOND_ROOT_UNAVAILABLE,
+        INVALID_KEY,
+        UNKNOWN_KEY,
+        LIBRARY_NOT_FOUND,
+        TITLE_NOT_FOUND,
+        MAIN_KEY_NOT_ADDED,
+        REPLACEMENT_OTHER_PROFILE,
+    ];
+
+    #[cfg(test)]
+    mod tests {
+        #[test]
+        fn reasons_are_distinct_prefixed_and_screaming_snake_case() {
+            let mut unique = std::collections::HashSet::new();
+            for reason in super::ALL {
+                assert!(reason.starts_with("PROFILE_SLOTS_"));
+                assert!(
+                    reason
+                        .bytes()
+                        .all(|byte| byte.is_ascii_uppercase() || byte == b'_')
+                );
+                assert!(unique.insert(reason));
+            }
+        }
+    }
+}
+
+/// Why an image processing run (artwork encoding, the title image cache
+/// refresh, the poster overlay pass) ended the way it did.
+pub mod image_jobs {
+    /// A scheduled artwork run stopped because the nightly window closed;
+    /// the remaining artwork waits for the next window.
+    pub const OUTSIDE_WINDOW: &str = "IMAGE_JOB_OUTSIDE_WINDOW";
+    /// The run finished, but some images failed and stay pending for a
+    /// later run.
+    pub const IMAGES_FAILED: &str = "IMAGE_JOB_IMAGES_FAILED";
+    /// The poster overlay pass finished, but syncing overlay collections to
+    /// the media servers failed.
+    pub const COLLECTION_SYNC_FAILED: &str = "IMAGE_JOB_COLLECTION_SYNC_FAILED";
+    /// Every reason owned by image processing runs.
+    pub const ALL: &[&str] = &[OUTSIDE_WINDOW, IMAGES_FAILED, COLLECTION_SYNC_FAILED];
+
+    #[cfg(test)]
+    mod tests {
+        #[test]
+        fn reasons_are_distinct_prefixed_and_screaming_snake_case() {
+            let mut unique = std::collections::HashSet::new();
+            for reason in super::ALL {
+                assert!(reason.starts_with("IMAGE_JOB_"));
+                assert!(
+                    reason
+                        .bytes()
+                        .all(|byte| byte.is_ascii_uppercase() || byte == b'_')
+                );
+                assert!(unique.insert(reason));
             }
         }
     }

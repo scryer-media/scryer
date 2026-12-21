@@ -21,6 +21,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use async_graphql::dataloader::{DataLoader, Loader};
+use async_graphql::runtime::{TokioSpawner, TokioTimer};
 use scryer_application::{
     AcquisitionScopeState, AppUseCase, CollectionEpisodeProgressSummary,
     CollectionMediaSizeSummary, EpisodeMediaAvailability, EpisodeMediaSizeSummary,
@@ -663,6 +664,55 @@ loader!(
     }
 );
 
+// One read of the permissions stored on every user a query lists. The field
+// that listed the users already decided the actor may see them.
+loader!(
+    UserOwnAuthorizationLoader,
+    String,
+    scryer_domain::PermissionSet,
+    |ctx, keys| {
+        Ok(ctx
+            .app
+            .user_permission_sets(keys)
+            .await
+            .map_err(to_gql_error)?
+            .into_iter()
+            .map(|(user_id, sets)| (user_id, sets.own))
+            .collect())
+    }
+);
+
+// One membership read for every user a query lists. The field that listed
+// the users already decided the actor may see them.
+loader!(
+    UserGroupMembershipsLoader,
+    String,
+    Vec<scryer_application::UserGroupMembership>,
+    |ctx, keys| {
+        ctx.app
+            .permission_group_memberships_for_users(keys)
+            .await
+            .map_err(to_gql_error)
+    }
+);
+
+// One read of every group the listed users' memberships name. The field
+// that listed the users already decided the actor may see them.
+loader!(
+    PermissionGroupLoader,
+    String,
+    scryer_domain::PermissionGroup,
+    |ctx, keys| {
+        Ok(by_id(
+            ctx.app
+                .permission_groups_by_ids(keys)
+                .await
+                .map_err(to_gql_error)?,
+            |group| group.id.clone(),
+        ))
+    }
+);
+
 // Keyed by queue item: one import listing covers every row of the queue.
 loader!(
     HeldSourcesOfferLoader,
@@ -673,6 +723,25 @@ loader!(
             .held_sources_release_offers(&ctx.actor, keys)
             .await
             .map_err(to_gql_error)
+    }
+);
+
+// One read of the quality profiles of every title a request names, shared by
+// the titles, their files, wanted items and decisions. Titles the actor cannot
+// see are absent.
+loader!(
+    TitleQualityProfilesLoader,
+    String,
+    Arc<Vec<scryer_application::TitleQualityProfileView>>,
+    |ctx, keys| {
+        Ok(ctx
+            .app
+            .title_quality_profiles(&ctx.actor, keys)
+            .await
+            .map_err(to_gql_error)?
+            .into_iter()
+            .map(|(title_id, profiles)| (title_id, Arc::new(profiles)))
+            .collect())
     }
 );
 
@@ -720,6 +789,10 @@ pub struct RequestLoaders {
     pub episode_media_files: DataLoader<EpisodeMediaFilesLoader>,
     pub held_sources_offer: DataLoader<HeldSourcesOfferLoader>,
     pub linked_media_servers: DataLoader<LinkedMediaServersLoader>,
+    pub user_own_authorization: DataLoader<UserOwnAuthorizationLoader>,
+    pub user_group_memberships: DataLoader<UserGroupMembershipsLoader>,
+    pub permission_groups: DataLoader<PermissionGroupLoader>,
+    pub title_quality_profiles: DataLoader<TitleQualityProfilesLoader>,
 }
 
 impl RequestLoaders {
@@ -731,7 +804,12 @@ impl RequestLoaders {
         });
         macro_rules! dl {
             ($loader:ident) => {
-                DataLoader::new($loader(ctx.clone()), tokio::spawn).delay(LOAD_DELAY)
+                DataLoader::new(
+                    $loader(ctx.clone()),
+                    TokioSpawner::current(),
+                    TokioTimer::default(),
+                )
+                .delay(LOAD_DELAY)
             };
         }
         Arc::new(Self {
@@ -775,6 +853,10 @@ impl RequestLoaders {
             episode_media_files: dl!(EpisodeMediaFilesLoader),
             held_sources_offer: dl!(HeldSourcesOfferLoader),
             linked_media_servers: dl!(LinkedMediaServersLoader),
+            user_own_authorization: dl!(UserOwnAuthorizationLoader),
+            user_group_memberships: dl!(UserGroupMembershipsLoader),
+            permission_groups: dl!(PermissionGroupLoader),
+            title_quality_profiles: dl!(TitleQualityProfilesLoader),
         })
     }
 }

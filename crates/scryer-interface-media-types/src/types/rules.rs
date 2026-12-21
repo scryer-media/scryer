@@ -750,6 +750,20 @@ pub struct RuleBuilderOutput {
     pub variants: Option<Vec<String>>,
     /// Outputs that cannot be chosen with this one. Each pair is listed once.
     pub conflicts_with: Vec<String>,
+    /// Set when the output is one choice of a single action: the builder
+    /// offers the action once and asks for the choice, with nothing chosen
+    /// until the author picks one. Null otherwise.
+    pub choice: Option<RuleBuilderOutputChoice>,
+}
+
+/// One choice of an action the builder offers once.
+#[derive(SimpleObject, Clone)]
+pub struct RuleBuilderOutputChoice {
+    /// Translation key of the action, shared by every choice of it on every
+    /// subject.
+    pub action_label_key: String,
+    /// Translation key of this choice.
+    pub label_key: String,
 }
 
 /// A rule about which outputs one rule chooses.
@@ -830,6 +844,10 @@ impl From<scryer_application::RuleBuilderSchema> for RuleBuilderSchema {
                         .into_iter()
                         .map(str::to_string)
                         .collect(),
+                    choice: output.choice.map(|choice| RuleBuilderOutputChoice {
+                        action_label_key: choice.action_label_key,
+                        label_key: choice.label_key,
+                    }),
                 })
                 .collect(),
             output_rules: schema

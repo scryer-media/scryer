@@ -175,6 +175,17 @@ pub struct DestinationCooldownSnapshotEntry {
     pub available_in: Duration,
 }
 
+/// Cooldown reason: Prowlarr refused because it has disabled the indexer itself.
+pub const INDEXER_PROWLARR_DISABLED: &str = "INDEXER_PROWLARR_DISABLED";
+
+/// The one place Prowlarr's wording is read. Its query and grab limits answer
+/// 429 too, with other words, and get no reason.
+pub fn prowlarr_refusal_reason(refusal: &str) -> Option<&'static str> {
+    refusal
+        .contains("Indexer is disabled till")
+        .then_some(INDEXER_PROWLARR_DISABLED)
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct PersistedDestinationCooldown {
     pub destination_key: DestinationKey,
@@ -183,6 +194,9 @@ pub struct PersistedDestinationCooldown {
     pub source: RetryAfterSource,
     pub status_code: Option<u16>,
     pub message: Option<String>,
+    /// Why the destination refused, as a stable code such as
+    /// [`INDEXER_PROWLARR_DISABLED`]; `None` for a wait with no known reason.
+    pub reason_code: Option<String>,
     pub observed_at: DateTime<Utc>,
 }
 
@@ -210,6 +224,9 @@ pub struct RequestPolicy {
     pub redirect_mode: RedirectMode,
     pub host_rps_override: Option<HostRpsRequestOverride>,
     pub destination_cooldown_override: Option<DestinationKey>,
+    /// Set for a Prowlarr child: the reason of a 429, read by the response
+    /// observer, is recorded together with the cooldown it starts.
+    pub prowlarr_refusal: Option<Arc<ProwlarrRefusal>>,
 }
 
 impl RequestPolicy {
@@ -237,6 +254,7 @@ impl RequestPolicy {
             },
             host_rps_override: None,
             destination_cooldown_override: None,
+            prowlarr_refusal: None,
         }
     }
 
@@ -304,6 +322,11 @@ impl RequestPolicy {
         self
     }
 
+    pub fn with_prowlarr_refusal(mut self, refusal: Arc<ProwlarrRefusal>) -> Self {
+        self.prowlarr_refusal = Some(refusal);
+        self
+    }
+
     fn retry_allowed(&self, attempt: u32) -> bool {
         !matches!(self.retry_mode, RetryMode::NoRetry) && attempt <= self.max_retries
     }
@@ -317,7 +340,11 @@ impl RequestPolicy {
 /// asked for. A `Retry-After` is an instruction, not a suggestion — a daily
 /// quota legitimately resets a day out — so the ceiling only guards against a
 /// nonsense header parking a destination forever.
-pub const MAX_DESTINATION_COOLDOWN: Duration = Duration::from_secs(24 * 60 * 60);
+pub const MAX_DESTINATION_COOLDOWN: Duration = Duration::from_hours(24);
+/// How far past a refusal's deadline a plain report of that same wait may
+/// land and still count as the same wait: whole-second `Retry-After` values
+/// and the report's own delay keep it from landing exactly on it.
+const SAME_WAIT_REPORT_GRACE: Duration = Duration::from_secs(2);
 
 /// What a destination waits out after a 429 that named no `Retry-After`, per
 /// consecutive rate limit.
@@ -328,11 +355,11 @@ pub const MAX_DESTINATION_COOLDOWN: Duration = Duration::from_secs(24 * 60 * 60)
 /// wait ends and then refuses again, so the rung only clears once the
 /// destination has answered normally for as long as the wait it just served.
 const RATE_LIMIT_FALLBACK_COOLDOWN_LADDER: [Duration; 5] = [
-    Duration::from_secs(60),
-    Duration::from_secs(2 * 60),
-    Duration::from_secs(5 * 60),
-    Duration::from_secs(10 * 60),
-    Duration::from_secs(20 * 60),
+    Duration::from_mins(1),
+    Duration::from_mins(2),
+    Duration::from_mins(5),
+    Duration::from_mins(10),
+    Duration::from_mins(20),
 ];
 
 /// The one-based ladder rung a persisted fallback cooldown was cut from, so an
@@ -585,8 +612,7 @@ impl RateLimitRegistry {
                     .blocked_until
                     .lock()
                     .expect("host RPS observation lock poisoned")
-                    .map(|deadline| deadline.saturating_duration_since(now))
-                    .unwrap_or_default();
+                    .map_or_default(|deadline| deadline.saturating_duration_since(now));
                 HostRpsSnapshotEntry {
                     host_key: key.host.clone(),
                     lane: key.lane.clone(),
@@ -919,13 +945,172 @@ impl RateLimitRegistry {
             .unwrap_or_else(|| classify_host_rps_profile(host.as_str()))
     }
 
+    /// Replaces the reason kept beside a cooldown already recorded. A refusal
+    /// that also starts the wait uses [`Self::record_destination_refusal`].
+    /// Does nothing when no cooldown was ever recorded.
+    pub fn annotate_destination_cooldown(
+        &self,
+        destination: &DestinationKey,
+        status_code: u16,
+        reason: Option<&str>,
+    ) {
+        let mut metadata = self
+            .state
+            .destination_cooldowns
+            .lock()
+            .expect("destination cooldown metadata lock poisoned");
+        let Some(cooldown) = metadata.get_mut(destination) else {
+            return;
+        };
+        cooldown.status_code = Some(status_code);
+        cooldown.reason_code = reason.map(str::to_string);
+        // A later refusal can keep a longer deadline; it is still newer.
+        cooldown.observed_at = Utc::now();
+        self.state
+            .dirty_destination_cooldowns
+            .lock()
+            .expect("dirty destination cooldown lock poisoned")
+            .insert(destination.clone(), cooldown.clone());
+    }
+
+    /// The reason kept for a destination's latest cooldown, expired or not,
+    /// and when that cooldown was observed.
+    pub fn destination_cooldown_reason(
+        &self,
+        destination: &DestinationKey,
+    ) -> Option<(String, DateTime<Utc>)> {
+        let metadata = self
+            .state
+            .destination_cooldowns
+            .lock()
+            .expect("destination cooldown metadata lock poisoned");
+        let cooldown = metadata.get(destination)?;
+        Some((cooldown.reason_code.clone()?, cooldown.observed_at))
+    }
+
+    /// Every destination whose latest cooldown, running or not, was recorded
+    /// with `reason`, and when it was observed. Reads memory only, so a caller
+    /// can skip all other work while nothing waits for that reason.
+    pub fn destinations_with_cooldown_reason(
+        &self,
+        reason: &str,
+    ) -> Vec<(DestinationKey, DateTime<Utc>)> {
+        self.state
+            .destination_cooldowns
+            .lock()
+            .expect("destination cooldown metadata lock poisoned")
+            .iter()
+            .filter(|(_, cooldown)| cooldown.reason_code.as_deref() == Some(reason))
+            .map(|(destination, cooldown)| (destination.clone(), cooldown.observed_at))
+            .collect()
+    }
+
+    /// Drops the reason once every wait it explains has run out, so it cannot
+    /// be read against a later, unrelated one. A cooldown recorded again since
+    /// `observed_at` keeps its own.
+    pub fn forget_destination_cooldown_reason(
+        &self,
+        destination: &DestinationKey,
+        observed_at: DateTime<Utc>,
+    ) {
+        if let Some(cooldown) = self
+            .state
+            .destination_cooldowns
+            .lock()
+            .expect("destination cooldown metadata lock poisoned")
+            .get_mut(destination)
+            .filter(|cooldown| cooldown.observed_at == observed_at)
+        {
+            cooldown.reason_code = None;
+        }
+    }
+
+    /// Lifts a destination's cooldown before its time, for a caller that has
+    /// learned from the destination itself that the reason is gone.
+    pub fn clear_destination_cooldown(&self, destination: &DestinationKey) {
+        self.state
+            .destination_deadlines
+            .lock()
+            .expect("destination deadline lock poisoned")
+            .remove(destination);
+        self.state
+            .destination_cooldowns
+            .lock()
+            .expect("destination cooldown metadata lock poisoned")
+            .remove(destination);
+        self.state
+            .destination_fallback_levels
+            .lock()
+            .expect("destination fallback level lock poisoned")
+            .remove(destination);
+        self.state
+            .dirty_destination_cooldowns
+            .lock()
+            .expect("dirty destination cooldown lock poisoned")
+            .remove(destination);
+        record_destination_cooldown_until(destination, Utc::now());
+    }
+
+    /// [`Self::clear_destination_cooldown`], unless something was recorded
+    /// since `observed_at`. Says whether it cleared.
+    pub fn clear_destination_cooldown_if_observed(
+        &self,
+        destination: &DestinationKey,
+        observed_at: DateTime<Utc>,
+    ) -> bool {
+        // The deadline lock first, as recording takes it.
+        let mut deadlines = self
+            .state
+            .destination_deadlines
+            .lock()
+            .expect("destination deadline lock poisoned");
+        let mut cooldowns = self
+            .state
+            .destination_cooldowns
+            .lock()
+            .expect("destination cooldown metadata lock poisoned");
+        if cooldowns
+            .get(destination)
+            .is_none_or(|cooldown| cooldown.observed_at != observed_at)
+        {
+            return false;
+        }
+        cooldowns.remove(destination);
+        deadlines.remove(destination);
+        self.state
+            .destination_fallback_levels
+            .lock()
+            .expect("destination fallback level lock poisoned")
+            .remove(destination);
+        self.state
+            .dirty_destination_cooldowns
+            .lock()
+            .expect("dirty destination cooldown lock poisoned")
+            .remove(destination);
+        record_destination_cooldown_until(destination, Utc::now());
+        true
+    }
+
     pub async fn record_destination_cooldown(
         &self,
         destination: &DestinationKey,
         delay: Duration,
         source: RetryAfterSource,
     ) -> (Duration, RetryAfterSource) {
-        self.record_destination_cooldown_inner(destination, delay, source)
+        self.record_destination_cooldown_inner(destination, delay, source, None)
+    }
+
+    /// Records a refusal that said why, or that did not (`None`), in one step
+    /// with its wait. A reason is kept only if every wait still running has it,
+    /// so lifting it cannot end a wait of another kind.
+    pub async fn record_destination_refusal(
+        &self,
+        destination: &DestinationKey,
+        delay: Duration,
+        source: RetryAfterSource,
+        reason: Option<&str>,
+    ) -> (Duration, RetryAfterSource) {
+        self.record_destination_cooldown_inner(destination, delay, source, Some(reason))
     }
 
     pub fn record_destination_cooldown_blocking(
@@ -934,7 +1119,7 @@ impl RateLimitRegistry {
         delay: Duration,
         source: RetryAfterSource,
     ) -> (Duration, RetryAfterSource) {
-        self.record_destination_cooldown_inner(destination, delay, source)
+        self.record_destination_cooldown_inner(destination, delay, source, None)
     }
 
     /// Records the escalating cooldown for a rate limit that named no delay of
@@ -948,6 +1133,7 @@ impl RateLimitRegistry {
             destination,
             Duration::ZERO,
             RetryAfterSource::FallbackBackoff,
+            None,
         )
     }
 
@@ -1006,7 +1192,7 @@ impl RateLimitRegistry {
             .destination_fallback_levels
             .lock()
             .expect("destination fallback level lock poisoned");
-        let current = levels.get(destination).map_or(0, |rung| rung.level);
+        let current = levels.get(destination).map_or_default(|rung| rung.level);
         if already_cooling && current > 0 {
             return RATE_LIMIT_FALLBACK_COOLDOWN_LADDER[current - 1];
         }
@@ -1027,6 +1213,8 @@ impl RateLimitRegistry {
         destination: &DestinationKey,
         delay: Duration,
         source: RetryAfterSource,
+        // `Some` for a refusal that was read, with its reason if it had one.
+        refusal: Option<Option<&str>>,
     ) -> (Duration, RetryAfterSource) {
         let now_instant = Instant::now();
         let observed_at = Utc::now();
@@ -1067,24 +1255,59 @@ impl RateLimitRegistry {
             _ => source,
         };
 
-        if effective_source != RetryAfterSource::ExistingCooldown
+        if (effective_source != RetryAfterSource::ExistingCooldown || refusal.is_some())
             && let Ok(effective_chrono_delay) = chrono::Duration::from_std(effective_delay)
         {
+            let mut metadata = self
+                .state
+                .destination_cooldowns
+                .lock()
+                .expect("destination cooldown metadata lock poisoned");
+            // A caller reporting the same refusal again, without its words,
+            // must not erase them while that cooldown is still running.
+            let (mut status_code, message, mut reason_code) = existing_deadline
+                .and(metadata.get(destination))
+                .map(|kept| {
+                    (
+                        kept.status_code,
+                        kept.message.clone(),
+                        kept.reason_code.clone(),
+                    )
+                })
+                .unwrap_or_default();
+            if let Some(reason) = refusal {
+                status_code = Some(StatusCode::TOO_MANY_REQUESTS.as_u16());
+                reason_code = reason
+                    .filter(|reason| {
+                        existing_deadline.is_none() || reason_code.as_deref() == Some(*reason)
+                    })
+                    .map(str::to_string);
+            } else if let Some(existing) = existing_deadline {
+                // A caller reporting the refusal's own wait again lands just
+                // past its deadline, by the time since it was recorded. A
+                // plain wait that runs longer than that is no longer the
+                // refusal's: lifting it on the refusal's reason would end an
+                // ordinary backoff early.
+                let since_kept = metadata
+                    .get(destination)
+                    .and_then(|kept| (observed_at - kept.observed_at).to_std().ok())
+                    .unwrap_or_default();
+                if new_deadline > existing + since_kept + SAME_WAIT_REPORT_GRACE {
+                    reason_code = None;
+                }
+            }
             let cooldown = PersistedDestinationCooldown {
                 destination_key: destination.clone(),
                 cooldown_until: observed_at + effective_chrono_delay,
                 retry_after: Some(delay),
                 source,
-                status_code: None,
-                message: None,
+                status_code,
+                message,
+                reason_code,
                 observed_at,
             };
             record_destination_cooldown_until(destination, cooldown.cooldown_until);
-            self.state
-                .destination_cooldowns
-                .lock()
-                .expect("destination cooldown metadata lock poisoned")
-                .insert(destination.clone(), cooldown.clone());
+            metadata.insert(destination.clone(), cooldown.clone());
             self.state
                 .dirty_destination_cooldowns
                 .lock()
@@ -1146,15 +1369,15 @@ pub const DEFAULT_USER_AGENT: &str = concat!("Scryer/", env!("CARGO_PKG_VERSION"
 pub const PROXY_USER_AGENT: &str = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) \
 AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 /// Transport timeouts are per attempt; workflow-level guards own aggregate deadlines.
-pub const STANDARD_HTTP_TIMEOUT: Duration = Duration::from_secs(60);
+pub const STANDARD_HTTP_TIMEOUT: Duration = Duration::from_mins(1);
 /// Per-attempt budget for native SABnzbd and NZBGet requests.
 pub const DOWNLOAD_CLIENT_HTTP_TIMEOUT: Duration = Duration::from_secs(90);
 /// Base wall-clock budget for indexer HTTP and plugin search operations.
-pub const INDEXER_HTTP_TIMEOUT: Duration = Duration::from_secs(120);
+pub const INDEXER_HTTP_TIMEOUT: Duration = Duration::from_mins(2);
 /// Total invocation budget for download-client plugin operations.
-pub const DOWNLOAD_CLIENT_PLUGIN_TIMEOUT: Duration = Duration::from_secs(240);
+pub const DOWNLOAD_CLIENT_PLUGIN_TIMEOUT: Duration = Duration::from_mins(4);
 /// Default workflow deadline for reading download-client feedback.
-pub const DEFAULT_DOWNLOAD_CLIENT_FEEDBACK_TIMEOUT: Duration = Duration::from_secs(300);
+pub const DEFAULT_DOWNLOAD_CLIENT_FEEDBACK_TIMEOUT: Duration = Duration::from_mins(5);
 /// Maximum operator-configurable request budget for a proxy.
 pub const MAX_PROXY_TIMEOUT_SECONDS: u32 = 120;
 /// Scheduling/response grace added when an indexer may invoke a configured proxy.
@@ -1205,7 +1428,7 @@ pub async fn read_body_bounded(
     if declared.is_some_and(|length| length > limit as u64) {
         return Err(BoundedBodyError::TooLarge { limit });
     }
-    let mut body = Vec::with_capacity(declared.map_or(0, |length| length as usize));
+    let mut body = Vec::with_capacity(declared.map_or_default(|length| length as usize));
     while let Some(chunk) = response.chunk().await.map_err(BoundedBodyError::Read)? {
         if body.len().saturating_add(chunk.len()) > limit {
             return Err(BoundedBodyError::TooLarge { limit });
@@ -1848,10 +2071,7 @@ impl PinnedPluginHttpClientCache {
 
     /// How many clients the cache holds.
     pub fn len(&self) -> usize {
-        self.clients
-            .lock()
-            .map(|clients| clients.len())
-            .unwrap_or(0)
+        self.clients.lock().map_or_default(|clients| clients.len())
     }
 
     /// Whether the cache holds no client.
@@ -2305,7 +2525,7 @@ pub fn transport_proxy_reqwest_client_with_options(
         .redirect(redirect_policy)
         .user_agent(PROXY_USER_AGENT)
         .pool_max_idle_per_host(4)
-        .pool_idle_timeout(Duration::from_secs(60))
+        .pool_idle_timeout(Duration::from_mins(1))
         .no_proxy()
         .proxy(proxy);
     with_body_decoding(builder, decompress)
@@ -2346,7 +2566,7 @@ pub fn blocking_transport_proxy_reqwest_client_with_redirect_policy(
         .redirect(redirect_policy)
         .user_agent(PROXY_USER_AGENT)
         .pool_max_idle_per_host(4)
-        .pool_idle_timeout(Duration::from_secs(60))
+        .pool_idle_timeout(Duration::from_mins(1))
         .no_proxy()
         .proxy(proxy);
     builder
@@ -2416,6 +2636,43 @@ pub fn no_redirect_reqwest_client() -> Client {
             .redirect(reqwest::redirect::Policy::none())
             .build()
             .expect("no-redirect reqwest client should build")
+    });
+    CLIENT.clone()
+}
+
+/// Client that never follows a redirect and trusts the operator's private CA
+/// bundle on top of the platform roots. An empty bundle gives the platform
+/// roots alone. For services the operator names, such as an identity
+/// provider, where a redirect is a protocol error rather than a hop to take.
+pub fn no_redirect_reqwest_client_with_extra_ca(
+    extra_ca_bundle_pem: &str,
+) -> Result<Client, String> {
+    reqwest_client_builder_with_extra_ca(extra_ca_bundle_pem)?
+        .redirect(reqwest::redirect::Policy::none())
+        .build()
+        .map_err(|error| format!("failed to build no-redirect client: {error}"))
+}
+
+/// The longest a release download may take in all.
+pub const RELEASE_DOWNLOAD_TIMEOUT: Duration = Duration::from_hours(2);
+/// The longest a release download may go without receiving a byte.
+pub const RELEASE_DOWNLOAD_STALL_TIMEOUT: Duration = Duration::from_mins(1);
+
+/// Client for release assets the caller verifies itself. Follows trusted
+/// redirects, as release hosts serve assets from one; hands bodies over
+/// exactly as sent, for hashing; and bounds a stall rather than giving a
+/// large download only the standard minute.
+pub fn release_download_reqwest_client() -> Client {
+    static CLIENT: LazyLock<Client> = LazyLock::new(|| {
+        with_body_decoding(reqwest_client_builder(), false)
+            .timeout(RELEASE_DOWNLOAD_TIMEOUT)
+            .read_timeout(RELEASE_DOWNLOAD_STALL_TIMEOUT)
+            .connect_timeout(Duration::from_secs(30))
+            .redirect(reqwest::redirect::Policy::limited(
+                DEFAULT_TRUSTED_REDIRECT_HOPS,
+            ))
+            .build()
+            .expect("release download client should build")
     });
     CLIENT.clone()
 }
@@ -3240,13 +3497,27 @@ impl OutboundHttpClient {
                     observe_rate_limited_response(response).await;
                     let (effective_delay, effective_source) =
                         if let Some(destination) = response_destination.as_ref() {
-                            self.registry
-                                .record_destination_cooldown(
-                                    destination,
-                                    candidate_delay,
-                                    candidate_source,
-                                )
-                                .await
+                            match policy.prowlarr_refusal.as_ref() {
+                                Some(refusal) => {
+                                    self.registry
+                                        .record_destination_refusal(
+                                            destination,
+                                            candidate_delay,
+                                            candidate_source,
+                                            refusal.reason(),
+                                        )
+                                        .await
+                                }
+                                None => {
+                                    self.registry
+                                        .record_destination_cooldown(
+                                            destination,
+                                            candidate_delay,
+                                            candidate_source,
+                                        )
+                                        .await
+                                }
+                            }
                         } else {
                             (candidate_delay, candidate_source)
                         };
@@ -3472,10 +3743,7 @@ fn normalize_host_key(value: &str) -> String {
 
 fn host_is_loopback(host: &str) -> bool {
     matches!(host, "localhost" | "::1")
-        || host
-            .parse::<IpAddr>()
-            .map(|ip| ip.is_loopback())
-            .unwrap_or(false)
+        || host.parse::<IpAddr>().map_or_default(|ip| ip.is_loopback())
 }
 
 fn classify_host_rps_profile(host: &str) -> HostRpsProfileAssignment {
@@ -3630,6 +3898,7 @@ fn retry_after_source_label(source: RetryAfterSource) -> &'static str {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::assert_matches;
 
     use std::io;
     use std::sync::Arc;
@@ -3839,7 +4108,10 @@ mod tests {
                             break;
                         }
                         received.extend_from_slice(&buffer[..read]);
-                        if received.windows(4).any(|window| window == b"\r\n\r\n") {
+                        if received
+                            .array_windows::<4>()
+                            .any(|window| window == b"\r\n\r\n")
+                        {
                             break;
                         }
                     }
@@ -3924,7 +4196,7 @@ mod tests {
 
     #[test]
     fn indexer_timeout_policy_is_fixed_for_direct_and_proxied_requests() {
-        assert_eq!(effective_indexer_timeout(None), Duration::from_secs(120));
+        assert_eq!(effective_indexer_timeout(None), Duration::from_mins(2));
         assert_eq!(effective_indexer_timeout(Some(60)), INDEXER_HTTP_TIMEOUT);
         assert_eq!(
             effective_indexer_timeout(Some(u32::MAX)),
@@ -3950,7 +4222,7 @@ mod tests {
             parse_retry_after_at(&header, now).expect("expected parsed Retry-After");
 
         assert_eq!(source, RetryAfterSource::HttpDate);
-        assert_eq!(delay, Duration::from_secs(60));
+        assert_eq!(delay, Duration::from_mins(1));
     }
 
     #[test]
@@ -3958,7 +4230,7 @@ mod tests {
         let (delay, source) = parse_retry_after("120").expect("expected parsed Retry-After");
 
         assert_eq!(source, RetryAfterSource::Seconds);
-        assert_eq!(delay, Duration::from_secs(120));
+        assert_eq!(delay, Duration::from_mins(2));
     }
 
     #[test]
@@ -4009,14 +4281,14 @@ mod tests {
 
     #[test]
     fn operator_http_urls_reject_bad_syntax_and_credentials() {
-        assert!(matches!(
+        assert_matches!(
             validate_operator_http_url("ftp://example.test", "operator integration"),
             Err(OutboundDestinationError::UnsupportedScheme { .. })
-        ));
-        assert!(matches!(
+        );
+        assert_matches!(
             validate_operator_http_url("https://user:secret@example.test", "operator integration"),
             Err(OutboundDestinationError::EmbeddedCredentials { .. })
-        ));
+        );
     }
 
     #[tokio::test]
@@ -4338,11 +4610,9 @@ mod tests {
             "http://host.docker.internal:9091/transmission",
             "http://169.254.1.2:9091/transmission",
         ] {
-            assert!(
-                matches!(
-                    validate_plugin_policy_ip(&policy, raw, link_local),
-                    Err(OutboundDestinationError::BlockedLinkLocalOrMetadata { .. })
-                ),
+            assert_matches!(
+                validate_plugin_policy_ip(&policy, raw, link_local),
+                Err(OutboundDestinationError::BlockedLinkLocalOrMetadata { .. }),
                 "mismatched origin {raw} must not inherit link-local authority"
             );
         }
@@ -4358,15 +4628,9 @@ mod tests {
             "100.100.100.200",
             "::ffff:169.254.169.254",
         ] {
-            assert!(
-                matches!(
-                    validate_plugin_policy_ip(
-                        &policy,
-                        raw,
-                        ip.parse().expect("test IP should parse")
-                    ),
-                    Err(OutboundDestinationError::BlockedLinkLocalOrMetadata { .. })
-                ),
+            assert_matches!(
+                validate_plugin_policy_ip(&policy, raw, ip.parse().expect("test IP should parse")),
+                Err(OutboundDestinationError::BlockedLinkLocalOrMetadata { .. }),
                 "metadata endpoint {ip} must remain blocked under operator authority"
             );
         }
@@ -4388,14 +4652,14 @@ mod tests {
         let policy = PluginEgressPolicy::default();
 
         for ip in ["169.254.1.2", "fe80::1"] {
-            assert!(matches!(
+            assert_matches!(
                 validate_plugin_policy_ip(
                     &policy,
                     "http://host.containers.internal:9091/transmission",
                     ip.parse().expect("test IP should parse")
                 ),
                 Err(OutboundDestinationError::BlockedLinkLocalOrMetadata { .. })
-            ));
+            );
         }
     }
 
@@ -4405,14 +4669,14 @@ mod tests {
             "http://download-client.example:9091/transmission",
         );
 
-        assert!(matches!(
+        assert_matches!(
             validate_plugin_policy_ip(
                 &policy,
                 "http://host.containers.internal:9091/transmission",
                 "169.254.1.2".parse().expect("test IP should parse")
             ),
             Err(OutboundDestinationError::BlockedLinkLocalOrMetadata { .. })
-        ));
+        );
     }
 
     #[test]
@@ -4441,11 +4705,9 @@ mod tests {
             "http://localhost:8080/",
             "http://admin/",
         ] {
-            assert!(
-                matches!(
-                    validate_plugin_policy_ip(&policy, raw, link_local),
-                    Err(OutboundDestinationError::BlockedLinkLocalOrMetadata { .. })
-                ),
+            assert_matches!(
+                validate_plugin_policy_ip(&policy, raw, link_local),
+                Err(OutboundDestinationError::BlockedLinkLocalOrMetadata { .. }),
                 "{raw} must not gain authority from a non-URL configuration value"
             );
         }
@@ -4537,7 +4799,7 @@ mod tests {
                 || client.client().get(&url),
             )
             .await;
-        assert!(matches!(first, Err(OutboundHttpError::RateLimited(_))));
+        assert_matches!(first, Err(OutboundHttpError::RateLimited(_)));
 
         let second = client
             .send(
@@ -4575,10 +4837,7 @@ mod tests {
             send_reqwest_request_with_cooldown_budget(client.get(&url), Some(Duration::ZERO))
                 .await
                 .expect_err("active cooldown must exceed a zero wait budget");
-        assert!(matches!(
-            error,
-            AsyncOutboundHttpError::CooldownBudgetExceeded { .. }
-        ));
+        assert_matches!(error, AsyncOutboundHttpError::CooldownBudgetExceeded { .. });
         assert_eq!(hits.load(Ordering::Relaxed), 1);
     }
 
@@ -4622,10 +4881,10 @@ mod tests {
         .unwrap();
 
         assert_eq!(first_status, StatusCode::TOO_MANY_REQUESTS);
-        assert!(matches!(
+        assert_matches!(
             blocked_a,
             BlockingOutboundHttpError::CooldownBudgetExceeded { .. }
-        ));
+        );
         assert_eq!(second_status, StatusCode::OK);
         assert_eq!(hits.load(Ordering::Relaxed), 2);
     }
@@ -4639,16 +4898,16 @@ mod tests {
         let (recorded, _) = registry
             .record_destination_cooldown(
                 &two_hours,
-                Duration::from_secs(2 * 60 * 60),
+                Duration::from_hours(2),
                 RetryAfterSource::Seconds,
             )
             .await;
-        assert_eq!(recorded, Duration::from_secs(2 * 60 * 60));
+        assert_eq!(recorded, Duration::from_hours(2));
 
         let (capped, _) = registry
             .record_destination_cooldown(
                 &forever,
-                Duration::from_secs(7 * 24 * 60 * 60),
+                Duration::from_hours(24 * 7),
                 RetryAfterSource::HttpDate,
             )
             .await;
@@ -4664,7 +4923,7 @@ mod tests {
         let _ = registry
             .record_destination_cooldown(
                 &destination,
-                Duration::from_secs(2 * 60 * 60),
+                Duration::from_hours(2),
                 RetryAfterSource::Seconds,
             )
             .await;
@@ -4688,7 +4947,7 @@ mod tests {
                 assert!(
                     rate_limited
                         .retry_after
-                        .is_some_and(|remaining| remaining > Duration::from_secs(60 * 60)),
+                        .is_some_and(|remaining| remaining > Duration::from_hours(1)),
                     "the caller is told how long is actually left: {rate_limited:?}"
                 );
             }
@@ -4722,12 +4981,12 @@ mod tests {
         assert_eq!(
             rungs,
             vec![
-                Duration::from_secs(60),
-                Duration::from_secs(120),
-                Duration::from_secs(300),
-                Duration::from_secs(600),
-                Duration::from_secs(1200),
-                Duration::from_secs(1200),
+                Duration::from_mins(1),
+                Duration::from_mins(2),
+                Duration::from_mins(5),
+                Duration::from_mins(10),
+                Duration::from_mins(20),
+                Duration::from_mins(20),
             ]
         );
 
@@ -4737,7 +4996,7 @@ mod tests {
         let (after_early_success, _) = registry
             .record_destination_fallback_cooldown(&destination)
             .await;
-        assert_eq!(after_early_success, Duration::from_secs(1200));
+        assert_eq!(after_early_success, Duration::from_mins(20));
         registry
             .state
             .destination_deadlines
@@ -4746,12 +5005,12 @@ mod tests {
             .remove(&destination);
 
         // Answering normally for as long as the wait it served is.
-        tokio::time::advance(Duration::from_secs(2 * 1200)).await;
+        tokio::time::advance(Duration::from_mins(40)).await;
         registry.note_destination_success(&destination);
         let (after_recovery, _) = registry
             .record_destination_fallback_cooldown(&destination)
             .await;
-        assert_eq!(after_recovery, Duration::from_secs(60));
+        assert_eq!(after_recovery, Duration::from_mins(1));
     }
 
     #[tokio::test(start_paused = true)]
@@ -4763,7 +5022,7 @@ mod tests {
         let (cooldown, _) = registry
             .record_destination_fallback_cooldown(&destination)
             .await;
-        assert_eq!(cooldown, Duration::from_secs(60));
+        assert_eq!(cooldown, Duration::from_mins(1));
         assert!(
             !registry.destination_recovering(&destination),
             "nothing goes out while the cooldown itself is running"
@@ -4806,7 +5065,7 @@ mod tests {
                 RetryAfterSource::FallbackBackoff,
             )
             .await;
-        assert_eq!(indexer_delay, Duration::from_secs(60));
+        assert_eq!(indexer_delay, Duration::from_mins(1));
 
         let registry = RateLimitRegistry::isolated();
         let destination: DestinationKey = "download-client.example".into();
@@ -4935,7 +5194,7 @@ mod tests {
             .await;
         assert_eq!(
             fallback,
-            Duration::from_secs(60),
+            Duration::from_mins(1),
             "the ladder counts rate limits that said nothing, not every 429"
         );
     }
@@ -4948,10 +5207,11 @@ mod tests {
         registry.hydrate_destination_cooldowns(vec![PersistedDestinationCooldown {
             destination_key: destination.clone(),
             cooldown_until: Utc::now() + chrono::Duration::seconds(30),
-            retry_after: Some(Duration::from_secs(300)),
+            retry_after: Some(Duration::from_mins(5)),
             source: RetryAfterSource::FallbackBackoff,
             status_code: Some(429),
             message: None,
+            reason_code: None,
             observed_at: Utc::now(),
         }]);
         registry
@@ -4966,7 +5226,7 @@ mod tests {
             .await;
         assert_eq!(
             next,
-            Duration::from_secs(600),
+            Duration::from_mins(10),
             "a restart resumes the ladder above the rung it had already reached"
         );
     }
@@ -5037,6 +5297,7 @@ mod tests {
             source: RetryAfterSource::ExistingCooldown,
             status_code: Some(429),
             message: Some("rate limited".to_string()),
+            reason_code: None,
             observed_at: Utc::now(),
         }]);
 
@@ -5062,8 +5323,7 @@ mod tests {
                     .key()
                     .labels()
                     .find(|label| label.key() == "destination")
-                    .map(|label| label.value().to_string())
-                    .unwrap_or_default();
+                    .map_or_default(|label| label.value().to_string());
                 let value = match value {
                     metrics_util::debugging::DebugValue::Gauge(value) => value.into_inner(),
                     other => panic!("the cooldown deadline must be a gauge, got {other:?}"),
@@ -5082,7 +5342,7 @@ mod tests {
         let recorded = recorded_cooldown_gauges(|| {
             registry.record_destination_cooldown_blocking(
                 &destination,
-                Duration::from_secs(120),
+                Duration::from_mins(2),
                 RetryAfterSource::Seconds,
             );
         });
@@ -5111,6 +5371,7 @@ mod tests {
                 source: RetryAfterSource::ExistingCooldown,
                 status_code: Some(429),
                 message: Some("rate limited".to_string()),
+                reason_code: None,
                 observed_at: Utc::now(),
             }]);
         });
@@ -5220,7 +5481,7 @@ mod tests {
             .await
             .expect_err("the second asynchronous admission should reject the retry");
 
-        assert!(matches!(error, OutboundHttpError::DispatchRejected));
+        assert_matches!(error, OutboundHttpError::DispatchRejected);
         assert_eq!(dispatches.load(Ordering::SeqCst), 2);
         assert_eq!(hits.load(Ordering::SeqCst), 1);
     }
@@ -5321,7 +5582,7 @@ mod tests {
         let _ = registry
             .record_destination_cooldown(
                 &destination,
-                Duration::from_secs(120),
+                Duration::from_mins(2),
                 RetryAfterSource::Seconds,
             )
             .await;
@@ -5392,7 +5653,7 @@ mod tests {
         let registry = RateLimitRegistry::new();
         let _ = registry.record_destination_cooldown_blocking(
             &destination,
-            Duration::from_secs(120),
+            Duration::from_mins(2),
             RetryAfterSource::Seconds,
         );
 
@@ -5403,10 +5664,10 @@ mod tests {
         )
         .unwrap_err();
 
-        assert!(matches!(
+        assert_matches!(
             error,
             BlockingOutboundHttpError::CooldownBudgetExceeded { .. }
-        ));
+        );
     }
 
     #[tokio::test]
@@ -5420,7 +5681,7 @@ mod tests {
         let registry = RateLimitRegistry::new();
         let _ = registry.record_destination_cooldown_blocking(
             &destination,
-            Duration::from_secs(120),
+            Duration::from_mins(2),
             RetryAfterSource::Seconds,
         );
         let dispatches = Arc::new(AtomicUsize::new(0));
@@ -5443,10 +5704,10 @@ mod tests {
         .expect("blocking task should complete")
         .expect_err("cooldown should reject before dispatch");
 
-        assert!(matches!(
+        assert_matches!(
             error,
             BlockingOutboundHttpError::CooldownBudgetExceeded { .. }
-        ));
+        );
         assert_eq!(dispatches.load(Ordering::SeqCst), 0);
         assert_eq!(hits.load(Ordering::SeqCst), 0);
     }
@@ -5458,20 +5719,20 @@ mod tests {
         let dispatches = Arc::new(AtomicUsize::new(0));
         let observer_dispatches = Arc::clone(&dispatches);
         let error = tokio::time::timeout(
-            Duration::from_secs(60),
+            Duration::from_mins(1),
             tokio::task::spawn_blocking(move || {
                 let registry = RateLimitRegistry::isolated_indexers();
                 let destination = DestinationKey::from("redirect-deadline-fixture");
                 registry.record_destination_cooldown_blocking(
                     &destination,
-                    Duration::from_secs(120),
+                    Duration::from_mins(2),
                     RetryAfterSource::Seconds,
                 );
                 let client = blocking_reqwest_client_builder().build().unwrap();
                 send_blocking_reqwest_request_with_cooldown_policy_until_and_dispatch_observer(
                     &registry,
                     client.get(url),
-                    Some(Duration::from_secs(120)),
+                    Some(Duration::from_mins(2)),
                     Some(destination),
                     std::time::Instant::now() + Duration::from_secs(30),
                     move || {
@@ -5485,7 +5746,7 @@ mod tests {
         .expect("cooldown beyond the deadline must refuse without waiting")
         .expect("blocking task should complete")
         .expect_err("deadline must reject before dispatch");
-        assert!(matches!(error, BlockingOutboundHttpError::DeadlineExceeded));
+        assert_matches!(error, BlockingOutboundHttpError::DeadlineExceeded);
         assert_eq!(dispatches.load(Ordering::SeqCst), 0);
         assert_eq!(hits.load(Ordering::SeqCst), 0);
     }
@@ -5514,7 +5775,7 @@ mod tests {
         .expect("blocking task should complete")
         .expect_err("invalid request must fail before dispatch");
 
-        assert!(matches!(error, BlockingOutboundHttpError::Request(_)));
+        assert_matches!(error, BlockingOutboundHttpError::Request(_));
         assert_eq!(dispatches.load(Ordering::SeqCst), 0);
         assert_eq!(hits.load(Ordering::SeqCst), 0);
     }
@@ -5688,7 +5949,7 @@ mod tests {
         // The next token is ~17 minutes out, past the caller's deadline, so the
         // call must refuse instead of sleeping. A pacer that slept would blow
         // straight through the deadline.
-        let deadline = std::time::Instant::now() + Duration::from_secs(60);
+        let deadline = std::time::Instant::now() + Duration::from_mins(1);
         assert!(
             registry
                 .acquire_host_rps_blocking_until(&host, deadline)
@@ -5763,7 +6024,7 @@ mod tests {
         let _ = registry
             .record_destination_cooldown(
                 &destination,
-                Duration::from_secs(120),
+                Duration::from_mins(2),
                 RetryAfterSource::Seconds,
             )
             .await;
@@ -5901,7 +6162,7 @@ mod tests {
             .await
             .expect_err("redirect dispatch should be rejected");
 
-        assert!(matches!(error, OutboundHttpError::DispatchRejected));
+        assert_matches!(error, OutboundHttpError::DispatchRejected);
         assert_eq!(dispatches.load(Ordering::SeqCst), 2);
         assert_eq!(origin_hits.load(Ordering::SeqCst), 1);
         assert_eq!(target_hits.load(Ordering::SeqCst), 0);
@@ -6053,7 +6314,7 @@ mod tests {
         let error = read_body_bounded(response, 8)
             .await
             .expect_err("past the limit");
-        assert!(matches!(error, BoundedBodyError::TooLarge { limit: 8 }));
+        assert_matches!(error, BoundedBodyError::TooLarge { limit: 8 });
     }
 
     #[tokio::test]
@@ -6063,7 +6324,7 @@ mod tests {
         let error = read_body_bounded(response, 8)
             .await
             .expect_err("declared past the limit");
-        assert!(matches!(error, BoundedBodyError::TooLarge { limit: 8 }));
+        assert_matches!(error, BoundedBodyError::TooLarge { limit: 8 });
     }
 
     fn bound_url_socket_addr(url: &str) -> SocketAddr {
@@ -6086,10 +6347,184 @@ mod tests {
                 break;
             }
             received.extend_from_slice(&buffer[..read]);
-            if received.windows(4).any(|window| window == b"\r\n\r\n") {
+            if received
+                .array_windows::<4>()
+                .any(|window| window == b"\r\n\r\n")
+            {
                 break;
             }
         }
         Ok(())
+    }
+}
+
+/// What the last 429 of a request said, for a Prowlarr child indexer. Any 429
+/// counts: one that is not the "disabled" refusal drops an earlier reason, so
+/// a query or grab limit is never lifted with it.
+#[derive(Debug, Default)]
+pub struct ProwlarrRefusal(Mutex<Option<&'static str>>);
+
+impl ProwlarrRefusal {
+    /// Far above the size of Prowlarr's error answers.
+    const BODY_LIMIT: usize = 64 * 1024;
+    /// A body that stalls must not keep the wait from being recorded.
+    const BODY_WAIT: Duration = Duration::from_secs(2);
+
+    /// Reads a 429's body, within a limit, and notes what it said.
+    pub async fn read(&self, response: Response) {
+        let body = tokio::time::timeout(
+            Self::BODY_WAIT,
+            read_body_bounded(response, Self::BODY_LIMIT),
+        )
+        .await;
+        self.note(
+            body.ok()
+                .and_then(Result::ok)
+                .and_then(|body| prowlarr_refusal_reason(&String::from_utf8_lossy(&body))),
+        );
+    }
+
+    /// Notes the reason of a 429 whose body the caller already read.
+    pub fn note(&self, reason: Option<&'static str>) {
+        *self.0.lock().expect("Prowlarr refusal lock poisoned") = reason;
+    }
+
+    /// What the last noted 429 said.
+    pub fn reason(&self) -> Option<&'static str> {
+        *self.0.lock().expect("Prowlarr refusal lock poisoned")
+    }
+}
+
+#[cfg(test)]
+mod destination_cooldown_reason_tests {
+    use super::*;
+
+    const HOUR: Duration = Duration::from_secs(3600);
+    const DISABLED: Option<&str> = Some(INDEXER_PROWLARR_DISABLED);
+
+    async fn refuse(
+        registry: &RateLimitRegistry,
+        destination: &DestinationKey,
+        wait: Duration,
+        reason: Option<&str>,
+    ) {
+        registry
+            .record_destination_refusal(destination, wait, RetryAfterSource::Seconds, reason)
+            .await;
+    }
+
+    #[tokio::test]
+    async fn a_disabled_refusal_does_not_label_a_limit_still_running() {
+        let registry = RateLimitRegistry::isolated();
+        let destination = DestinationKey::from("reason:longer-limit");
+
+        refuse(&registry, &destination, HOUR, None).await;
+        refuse(&registry, &destination, Duration::from_secs(60), DISABLED).await;
+
+        assert_eq!(registry.destination_cooldown_reason(&destination), None);
+    }
+
+    #[tokio::test]
+    async fn a_longer_plain_wait_drops_the_refusal_reason() {
+        let registry = RateLimitRegistry::isolated();
+        let destination = DestinationKey::from("reason:plain-backoff");
+        refuse(&registry, &destination, Duration::from_secs(60), DISABLED).await;
+
+        // A shorter plain wait runs inside the refusal's and changes nothing.
+        registry
+            .record_destination_cooldown(
+                &destination,
+                Duration::from_secs(30),
+                RetryAfterSource::Seconds,
+            )
+            .await;
+        assert!(registry.destination_cooldown_reason(&destination).is_some());
+
+        // A plain wait that outlasts the refusal's is an ordinary backoff,
+        // which the recovery check must not lift.
+        registry
+            .record_destination_cooldown(&destination, HOUR, RetryAfterSource::Seconds)
+            .await;
+        assert_eq!(registry.destination_cooldown_reason(&destination), None);
+        assert!(
+            registry
+                .destinations_with_cooldown_reason(INDEXER_PROWLARR_DISABLED)
+                .is_empty()
+        );
+        assert!(registry.active_destination_cooldown(&destination).is_some());
+    }
+
+    #[tokio::test]
+    async fn a_limit_drops_the_reason_and_a_lift_skips_newer_refusals() {
+        let registry = RateLimitRegistry::isolated();
+        let destination = DestinationKey::from("reason:limit");
+        refuse(&registry, &destination, HOUR, DISABLED).await;
+        let (_, judged) = registry
+            .destination_cooldown_reason(&destination)
+            .expect("the refusal is kept");
+
+        // Refused again, for less time, while the first answer was being judged.
+        refuse(&registry, &destination, Duration::from_secs(60), DISABLED).await;
+        assert!(!registry.clear_destination_cooldown_if_observed(&destination, judged));
+        assert!(registry.destination_cooldown_reason(&destination).is_some());
+
+        refuse(&registry, &destination, Duration::from_secs(60), None).await;
+        assert_eq!(registry.destination_cooldown_reason(&destination), None);
+        assert!(registry.active_destination_cooldown(&destination).is_some());
+    }
+
+    #[tokio::test]
+    async fn a_reason_survives_a_repeat_report_and_goes_when_the_cooldown_is_lifted() {
+        let registry = RateLimitRegistry::isolated();
+        let destination = DestinationKey::from("reason:1");
+        let hour = Duration::from_secs(3600);
+
+        let reason = Some(INDEXER_PROWLARR_DISABLED);
+        let kept = |registry: &RateLimitRegistry| {
+            registry
+                .destination_cooldown_reason(&destination)
+                .map(|(reason, _)| reason)
+        };
+
+        registry.annotate_destination_cooldown(&destination, 429, reason);
+        assert_eq!(kept(&registry), None);
+
+        registry
+            .record_destination_cooldown(&destination, hour, RetryAfterSource::Seconds)
+            .await;
+        registry.annotate_destination_cooldown(&destination, 429, reason);
+        // The same refusal reported again without words, ending a little later.
+        registry
+            .record_destination_cooldown(
+                &destination,
+                hour + Duration::from_secs(1),
+                RetryAfterSource::Seconds,
+            )
+            .await;
+
+        let persisted = registry.drain_dirty_destination_cooldowns();
+        assert_eq!(persisted.len(), 1);
+        assert_eq!(persisted[0].status_code, Some(429));
+        assert_eq!(persisted[0].reason_code.as_deref(), reason);
+
+        registry.clear_destination_cooldown(&destination);
+        assert_eq!(registry.active_destination_cooldown(&destination), None);
+        assert_eq!(kept(&registry), None);
+        assert!(registry.drain_dirty_destination_cooldowns().is_empty());
+    }
+
+    #[test]
+    fn only_a_disabled_indexer_refusal_gets_a_reason() {
+        assert_eq!(
+            prowlarr_refusal_reason("Indexer is disabled till 1/1/2099 due to recent failures."),
+            Some(INDEXER_PROWLARR_DISABLED)
+        );
+        for other in [
+            "User configurable Indexer Query Limit of 10 in last 24 hour(s) reached.",
+            "User configurable Indexer Grab Limit of 10 in last 24 hour(s) reached.",
+            "Indexer is disabled",
+        ] {
+            assert_eq!(prowlarr_refusal_reason(other), None, "{other}");
+        }
     }
 }

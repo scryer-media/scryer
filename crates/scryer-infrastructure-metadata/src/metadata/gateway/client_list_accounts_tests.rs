@@ -1003,7 +1003,7 @@ async fn rate_limited_answer_keeps_the_requested_pause() {
             ..
         } => {
             assert_eq!(message, "list account authentication failed: rate_limited");
-            assert_eq!(retry_after, Some(Duration::from_secs(120)));
+            assert_eq!(retry_after, Some(Duration::from_mins(2)));
         }
         other => panic!("expected a temporary failure, got {other:?}"),
     }

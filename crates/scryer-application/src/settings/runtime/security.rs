@@ -649,6 +649,7 @@ impl AppUseCase {
                 .get_credential_for_user(&actor.id)
                 .await?
                 .is_none()
+            && !self.can_step_up_with_provider(&actor.id).await?
         {
             return Err(AppError::TotpEnrollmentRequired(
                 "enable TOTP for your account before requiring TOTP for system configuration"

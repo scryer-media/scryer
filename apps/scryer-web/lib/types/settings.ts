@@ -1,9 +1,34 @@
 import type { Facet } from "./titles";
 
+/** Which hearing-impaired subtitles satisfy a wanted language. */
+export type SubtitleHearingImpairedMode = "EXCLUDE" | "ACCEPT" | "REQUIRE";
+
 export type SubtitleLanguagePreference = {
   code: string;
-  hearingImpaired: boolean;
+  hearingImpairedMode: SubtitleHearingImpairedMode;
   forced: boolean;
+};
+
+/** When a profile's language is wanted, given the file's audio. */
+export type SubtitleAudioCondition =
+  "ANY" | "SKIP_WHEN_AUDIO_MATCHES" | "ONLY_WHEN_AUDIO_MATCHES";
+
+/** Where a profile stops wanting further languages. */
+export type SubtitleProfileCutoff = "NONE" | "ANY" | "ITEM";
+
+export type SubtitleProfileItem = {
+  language: SubtitleLanguagePreference;
+  audioCondition: SubtitleAudioCondition;
+};
+
+export type SubtitleLanguageProfile = {
+  id: string;
+  name: string;
+  isDefault: boolean;
+  items: SubtitleProfileItem[];
+  cutoff: SubtitleProfileCutoff;
+  cutoffPosition: number | null;
+  libraryIds: string[];
 };
 
 export type SubtitleSettings = {
@@ -15,6 +40,15 @@ export type SubtitleSettings = {
   searchIntervalHours: number;
   includeAiTranslated: boolean;
   includeMachineTranslated: boolean;
+  countEmbeddedImageSubtitles: boolean;
+  upgradeEnabled: boolean;
+  upgradeWindowDays: number;
+  cleanDownloadedSubtitles: boolean;
+  ocrEnabled: boolean;
+  /** Local time of day the nightly OCR run starts, as HH:MM. */
+  ocrBacklogTime: string;
+  /** How many hours the nightly OCR run may take, 1 to 24. */
+  ocrBacklogHours: number;
   syncEnabled: boolean;
   syncThresholdSeries: number;
   syncThresholdMovie: number;
@@ -57,6 +91,7 @@ export type GeneralSettings = {
   experimentalFeaturesEnabled: boolean;
   personalizedDiscoveryEnabled: boolean;
   srrdbFilenameRecoveryEnabled: boolean;
+  thediscdbLookupEnabled: boolean;
   keepHistoryForever: boolean;
   historyRetentionDays: number;
   imageCacheMaxSizeMb: number;
@@ -67,6 +102,11 @@ export type GeneralSettings = {
   pluginHttpTrustedCertificates: TrustedCertificateEntry[];
   /** Facets turned off for every user; they run no background work. */
   disabledFacets: Facet[];
+  /**
+   * Instance-wide metadata language (ISO 639-3). Read-only here; it changes
+   * through `rehydrateAllMetadata`.
+   */
+  metadataLanguage: string;
 };
 
 export type GeneralSettingsUpdate = Partial<
@@ -77,6 +117,7 @@ export type GeneralSettingsUpdate = Partial<
     | "experimentalFeaturesEnabled"
     | "personalizedDiscoveryEnabled"
     | "srrdbFilenameRecoveryEnabled"
+    | "thediscdbLookupEnabled"
     | "keepHistoryForever"
     | "historyRetentionDays"
     | "imageCacheMaxSizeMb"
@@ -94,6 +135,11 @@ export type InstanceFeatures = {
   apiExplorerEnabled: boolean;
   experimentalFeaturesEnabled: boolean;
   personalizedDiscoveryEnabled: boolean;
+  /**
+   * The server's host turned transcoding off with
+   * `SCRYER_DISABLE_TRANSCODING`. Nothing in the app can turn it back on.
+   */
+  transcodingDisabledByEnvironment: boolean;
   /** Facets an administrator turned off for every user of the instance. */
   disabledFacets: Facet[];
   /**
@@ -135,14 +181,30 @@ export type UiPalette =
   | "PLUM"
   | "EMBER"
   | "GRAPHITE"
-  | "PAPYRUS";
+  | "PAPYRUS"
+  | "TERMINAL"
+  | "ARCTIC"
+  | "HIGH_CONTRAST"
+  | "DUNE"
+  | "SEQUOIA"
+  | "DUSK"
+  | "LAGOON"
+  | "PSYCHOSIS"
+  | "NEON"
+  | "REACTOR"
+  | "ACID"
+  | "SYNTHWAVE";
+
+/** Shape and material of the interface, apart from its colours. */
+export type UiStyle = "STANDARD" | "SQUARE" | "GLASS";
 
 /** Facet spelling of the UI settings API (`UiSettingsFacetValue`). */
 export type UiSettingsFacet = "MOVIES" | "SERIES" | "ANIME";
 
 export type UiSettings = {
   palette: UiPalette;
-  theme: "LIGHT" | "DARK" | "PRIDE" | "SYSTEM";
+  style: UiStyle;
+  theme: "LIGHT" | "DARK" | "SYSTEM";
   dateTimeFormat: UiDateTimeFormat;
   highlightColor: string | null;
   secondaryColor: string | null;
@@ -170,6 +232,11 @@ export type UiSettings = {
    * Read it through `useFacets()`, not directly.
    */
   hiddenFacets: UiSettingsFacet[];
+  /**
+   * Where a catalog has no default saved filter, whether it reopens with the
+   * filters and sort last used. False opens it unfiltered in the default sort.
+   */
+  restoreLastCatalogFilters: boolean;
   /** Interface language saved on the profile; null follows the browser. */
   language: string | null;
   tableColumns: UiTableColumnSetting[];
@@ -220,10 +287,18 @@ export type UiDashboardLayout = {
 /** Replaces the saved layout for one breakpoint, leaving the others alone. */
 export type SetMyDashboardLayoutInput = UiDashboardLayout;
 
+/** The order a catalog is listed in; the key is a title sort the web offers. */
+export type UiCatalogSort = {
+  key: string;
+  direction: "ASC" | "DESC";
+};
+
 export type UiCatalogViewSetting = {
   deviceClass: UiDeviceClass;
   facet: string;
   viewMode: UiCatalogViewMode;
+  /** Null when no sort was saved. */
+  sort: UiCatalogSort | null;
 };
 
 /**
@@ -241,10 +316,13 @@ export type SetMyUiSettingsInput = Omit<
   | "discoveryGridHideOwned"
   | "discoveryGridHideRequested"
   | "hiddenFacets"
+  | "restoreLastCatalogFilters"
 > & {
   language?: string;
   /** Omitted keeps the saved value. */
   hiddenFacets?: UiSettingsFacet[];
+  /** Omitted keeps the saved value. */
+  restoreLastCatalogFilters?: boolean;
   /** Omitted keeps the saved value. */
   discoveryGridHideOwned?: boolean;
   /** Omitted keeps the saved value. */
@@ -261,6 +339,8 @@ export type SetMyCatalogViewInput = {
     columnOrder: number;
     visible: boolean;
   }[];
+  /** Omitted keeps the saved sort. A sort alone updates a saved layout. */
+  sort?: UiCatalogSort;
 };
 
 export type TrustedCertificateEntry = {
@@ -320,6 +400,10 @@ export type MediaServerConnection = {
   apiKeyPresent: boolean;
   embyServerIdPresent: boolean;
   embyConnectEnabled: boolean;
+  /** Native API address of a Silo server behind a Jellyfin connection. */
+  siloApiUrl: string | null;
+  /** The server answered as Silo there when the connection was last saved or tested. */
+  siloDetected: boolean;
   pathMappings: MediaServerPathMapping[];
   createdAt: string;
   updatedAt: string;
@@ -405,6 +489,8 @@ export type MediaServerConnectionDraft = {
   embyDiscoveredServers: EmbyConnectServer[];
   adminUsername: string;
   adminPassword: string;
+  /** Silo's native API address, for a Jellyfin connection served by Silo. */
+  siloApiUrl: string;
   pathMappingsText: string;
 };
 
@@ -433,7 +519,8 @@ export type ExternalAuthRuntimeSettings = {
 export type LinkedAccount = {
   id: string;
   userId: string;
-  provider: ExternalAccountProvider;
+  /** `OIDC` is the single sign-on provider; `connectionId` is its id. */
+  provider: ExternalAccountProvider | "OIDC";
   connectionId: string;
   externalUserId: string | null;
   username: string;
@@ -506,6 +593,12 @@ export type ApiKeySummary = {
   lastUsedAt: string | null;
   createdAt: string;
   provisioningSource: "user" | "environment";
+  /** FULL keys carry their owner's access; LIMITED keys only their own. */
+  accessKind: "FULL" | "LIMITED";
+  mcpAccess: boolean;
+  appPermissions: string[];
+  allLibrariesPermissions: string[];
+  libraryPermissions: { libraryId: string; permissions: string[] }[];
 };
 
 export type TotpStatus = {
@@ -631,4 +724,62 @@ export type PublicUrlChangePreview = {
   passkeyUserCount: number | null;
   passkeyOnlyUserCount: number | null;
   acknowledgementRequired: boolean;
+};
+
+/** Where a saved filter applies. */
+export type SavedFilterScope =
+  | "MOVIES"
+  | "SERIES"
+  | "ANIME"
+  | "DISCOVER"
+  | "WANTED"
+  | "CALENDAR"
+  | "HISTORY";
+
+/** A named filter kept on the user's profile, private to them. */
+export type SavedFilterRecord = {
+  id: string;
+  scope: SavedFilterScope;
+  name: string;
+  /** The filter as the web saved it; every page reads it. */
+  conditions: unknown;
+  /** The sort and layout saved with it, or null to keep the catalog's. */
+  view: unknown;
+  /** The pages that open with this filter. */
+  defaultFor: SavedFilterScope[];
+};
+
+export type OidcGroupMapping = {
+  providerGroup: string;
+  groupId: string;
+};
+
+/** The single sign-on provider as settings show it; never the secret. */
+export type OidcProvider = {
+  id: string;
+  displayName: string;
+  enabled: boolean;
+  issuer: string;
+  clientId: string;
+  clientSecretSet: boolean;
+  groupsClaim: string;
+  requiredGroup: string | null;
+  addNewUsers: boolean;
+  caCertificatePem: string | null;
+  requireSecondFactor: boolean;
+  callbackUrl: string;
+  startingGroupIds: string[];
+  mappings: OidcGroupMapping[];
+};
+
+export type OidcSettings = {
+  callbackUrl: string | null;
+  provider: OidcProvider | null;
+};
+
+export type OidcProviderTest = {
+  ok: boolean;
+  failedStep: string | null;
+  reason: string | null;
+  message: string | null;
 };

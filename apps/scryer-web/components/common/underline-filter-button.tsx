@@ -49,6 +49,8 @@ export const UnderlineFilterButton = React.forwardRef<
       type="button"
       aria-label={ariaLabel}
       aria-pressed={ariaPressed}
+      data-slot="filter-tab"
+      data-size={size}
       className={cn(underlineTabClassName(selected, large), className)}
     >
       {icon ? (
@@ -100,10 +102,10 @@ function underlineTabClassName(selected: boolean, large: boolean) {
   return cn(
     "relative inline-flex shrink-0 items-center gap-2 font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--scry-focus)]",
     large
-      ? "h-12 rounded-t-[10px] px-4 py-3 text-[15.5px]"
+      ? "h-12 rounded-t-[10px] px-3 py-3 text-sm xl:px-4 xl:text-[15.5px]"
       : "h-10 px-3.5 py-2.5 text-[13.5px]",
     selected
-      ? cn("text-white", large && "bg-[rgba(var(--scry-accent-rgb),0.14)]")
+      ? cn("text-foreground", large && "bg-[rgba(var(--scry-accent-rgb),0.14)]")
       : cn(
           "text-[var(--scry-muted)] hover:text-[var(--scry-ink2)]",
           large && "hover:bg-[var(--scry-hover)]",
@@ -122,6 +124,7 @@ function UnderlineBadge({ label }: { label: string }) {
 function UnderlineIndicator({ large }: { large: boolean }) {
   return (
     <span
+      data-slot="tab-indicator"
       className={cn(
         "absolute bottom-[-1px] rounded-full bg-[var(--scry-accent-ring)]",
         large ? "left-0 right-0 h-[3px]" : "left-2 right-2 h-[2.5px]",

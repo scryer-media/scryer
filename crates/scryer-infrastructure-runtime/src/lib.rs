@@ -22,7 +22,7 @@ pub(crate) mod media_server_playback {
     pub(crate) use scryer_infrastructure_identity::media_server_playback::*;
 }
 
-/// Provider adapters for media-server watch signals (RFC 137 §7.3, WP-M).
+/// Provider adapters for media-server watch signals.
 pub(crate) mod media_server_signals {
     pub(crate) use scryer_infrastructure_identity::media_server_signals::*;
 }
@@ -115,7 +115,10 @@ pub(crate) use scryer_infrastructure_datastore::{
 };
 pub(crate) use scryer_infrastructure_identity::{
     oauth::store::OAuthStore,
-    users::{store::UserStore, totp_store::TotpStore, webauthn_store::WebauthnStore},
+    users::{
+        oidc_store::OidcStore, store::UserStore, totp_store::TotpStore,
+        webauthn_store::WebauthnStore,
+    },
 };
 #[cfg(feature = "image-processing")]
 pub(crate) use scryer_infrastructure_library::media::images::processor::HttpTitleImageProcessor;
@@ -123,16 +126,18 @@ pub(crate) use scryer_infrastructure_library::media::{
     images::title_image_store::TitleImageStore,
     libraries::{
         location_operation_store::LocationOperationStore,
+        profile_slot_store::QualityProfileSlotStore,
         scan_unmatched_store::LibraryScanUnmatchedStore,
         state_store::{
             BlocklistStore, HousekeepingStore, LibraryProbeStore, PendingReleaseStore,
-            SubtitleDownloadStore, WantedStore,
+            SubtitleDownloadStore, SubtitleWantedStore, WantedStore,
         },
         store::LibraryStore,
         title_merge_store::TitleMergeStore,
     },
     lifecycle_claims::LifecycleClaimStore,
     lists::ListStore,
+    reference_bundle::ReferenceBundleStore,
     requests::MediaRequestStore,
     search::media_file_store::MediaFileStore,
     servers::MediaServerConnectionStore,

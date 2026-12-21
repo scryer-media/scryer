@@ -5,6 +5,12 @@ import type {
   MediaDiscTitle,
   MediaProbeStatus,
 } from "../types/media-analysis";
+import type {
+  ManualDiscAudioCodec,
+  ManualDiscAudioTrack,
+  ManualDiscFolder,
+  ManualDiscFolderTitle,
+} from "./manual-import-video-facts";
 
 /**
  * The title inventory a person should be looking at: a failed inspection's own
@@ -128,4 +134,118 @@ export function discTitleLabel(
     formatDiscDuration(title.durationSeconds) ?? t("label.unknown"),
     title.report.status.toLowerCase(),
   ].join(" · ");
+}
+
+/**
+ * What a Blu-ray folder in manual import is doing, in the same terms as a disc
+ * image: Scryer would pick a title on its own, or no title could be picked and
+ * the operator has to choose. Nothing is chosen until the import is sent, so a
+ * folder is never "manual" or "incomplete" here.
+ */
+export function discFolderOutcome(
+  folder: ManualDiscFolder | null | undefined,
+): DiscOutcome | null {
+  if (!folder) return null;
+  return folder.automaticTitleId
+    ? { kind: "automatic", titleId: folder.automaticTitleId }
+    : { kind: "unselected" };
+}
+
+/** One-line label for a folder title: "Title 00001 · 2h 00m · Automatic choice". */
+export function discFolderTitleLabel(
+  title: ManualDiscFolderTitle,
+  folder: ManualDiscFolder,
+  t: (key: string, values?: Record<string, string | number>) => string,
+): string {
+  return [
+    t("mediaFile.discTitleIdentity", { id: title.id }),
+    formatDiscDuration(title.durationSeconds) ?? t("label.unknown"),
+    title.id === folder.automaticTitleId
+      ? t("mediaInfo.discFolderAutomatic")
+      : null,
+  ]
+    .filter((part): part is string => part != null)
+    .join(" · ");
+}
+
+type Translate = (
+  key: string,
+  values?: Record<string, string | number>,
+) => string;
+
+/**
+ * Codec names are product names, written as the rest of the app writes them;
+ * they read the same in every locale.
+ */
+const DISC_AUDIO_CODEC_NAMES: Record<
+  Exclude<ManualDiscAudioCodec, "OTHER">,
+  string
+> = {
+  LPCM: "LPCM",
+  AC3: "AC-3",
+  DTS: "DTS",
+  TRUEHD: "TrueHD",
+  EAC3: "E-AC-3",
+  DTS_HD_HRA: "DTS-HD HRA",
+  DTS_HD_MA: "DTS-HD MA",
+};
+
+/** "TrueHD Multichannel · ENG": codec, the layout the disc declares, language. */
+export function discFolderAudioTrackLabel(
+  track: ManualDiscAudioTrack,
+  t: Translate,
+): string {
+  const codec =
+    track.codec === "OTHER"
+      ? t("mediaInfo.discAudioOtherCodec")
+      : DISC_AUDIO_CODEC_NAMES[track.codec];
+  const format = track.layout
+    ? `${codec} ${t(`mediaInfo.discAudioLayout.${track.layout}`)}`
+    : codec;
+  return track.language
+    ? `${format} · ${track.language.toUpperCase()}`
+    : format;
+}
+
+/** Every audio track's label, comma separated; null when the title has none. */
+export function discFolderAudioTracks(
+  tracks: readonly ManualDiscAudioTrack[],
+  t: Translate,
+): string | null {
+  return tracks.length
+    ? tracks.map((track) => discFolderAudioTrackLabel(track, t)).join(", ")
+    : null;
+}
+
+/** "ENG, FRA": each language once, in player order; null when none is named. */
+export function discFolderLanguages(
+  tracks: readonly { language: string | null }[],
+): string | null {
+  const languages = [
+    ...new Set(
+      tracks
+        .map((track) => track.language?.toUpperCase())
+        .filter((language): language is string => !!language),
+    ),
+  ];
+  return languages.length ? languages.join(", ") : null;
+}
+
+/**
+ * The note on a title that plays the same clips as other listed titles: which
+ * ones, and whether this is the one automatic import would copy, the one whose
+ * stream list holds every other's. Null for a title that shares its clips with
+ * no listed title.
+ */
+export function discFolderSameClipsNote(
+  title: ManualDiscFolderTitle,
+  t: Translate,
+): { text: string; fullest: boolean } | null {
+  if (!title.sameClipsAs.length) return null;
+  return {
+    text: t("mediaInfo.discFolderSameClips", {
+      titles: title.sameClipsAs.join(", "),
+    }),
+    fullest: title.sameClipsCopiedTitleId === title.id,
+  };
 }

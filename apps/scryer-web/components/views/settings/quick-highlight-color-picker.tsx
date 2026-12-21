@@ -14,7 +14,7 @@ import {
   isDarkTheme,
 } from "@/lib/theme";
 
-const HighlightColorPicker = lazy(() => import("./highlight-color-picker"));
+const ColorPicker = lazy(() => import("@/components/common/color-picker"));
 
 export function QuickHighlightColorPicker() {
   const t = useTranslate();
@@ -129,7 +129,8 @@ export function QuickHighlightColorPicker() {
               </div>
             }
           >
-            <HighlightColorPicker
+            <ColorPicker
+              title={t("profile.highlightColorCustom")}
               idPrefix="theme-quick-highlight"
               value={selectedColor}
               onPreview={setPreview}

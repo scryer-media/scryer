@@ -762,6 +762,23 @@ pub struct LocationMergePreviewPayload {
     /// Everything else recorded against the merging title, as one count. Those
     /// rows retire with it.
     pub source_records_dropped: Long,
+    /// Files of the merging title kept for an added quality profile the
+    /// surviving title does not have. Each one blocks the merge.
+    pub quality_profile_blocks: Vec<LocationMergeQualityProfileBlockPayload>,
+}
+
+#[derive(SimpleObject, Clone)]
+/// A file of the merging title kept for an added quality profile the
+/// surviving title does not have.
+pub struct LocationMergeQualityProfileBlockPayload {
+    /// The blocking media file.
+    pub file_id: ID,
+    /// The file's name on disk, or null when the catalog could not name it.
+    pub file_name: Option<String>,
+    /// Key of the merging title's quality profile the file is kept for.
+    pub quality_profile_key: String,
+    /// Stable reason code: `LOCATION_MERGE_QUALITY_PROFILE_NOT_ON_DESTINATION`.
+    pub reason_code: String,
 }
 
 #[derive(SimpleObject, Clone)]

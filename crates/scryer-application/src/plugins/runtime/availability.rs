@@ -62,6 +62,22 @@ impl AppUseCase {
     }
 }
 impl AppUseCase {
+    /// Whether a download-client provider type works through folders on
+    /// Scryer's host rather than a server, as its plugin declares.
+    ///
+    /// The plugin's `host_fs_required` flag is read as "works through host
+    /// folders and has no server address": the client's form then takes no
+    /// host, port, URL base or SSL. A plugin that needs both host folders and
+    /// a server address must not set it.
+    pub fn download_client_provider_requires_host_fs(&self, provider_type: &str) -> bool {
+        self.services
+            .integrations
+            .download_client_plugin_provider
+            .available()
+            .is_some_and(|provider| provider.host_fs_required_for_provider(provider_type))
+    }
+}
+impl AppUseCase {
     /// Probe a download client. When the test names a stored client and the
     /// client answers, its failure run ends the way an answering refresh ends
     /// it, so a corrected client is routed again without waiting out its

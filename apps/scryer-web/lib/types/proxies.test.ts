@@ -432,18 +432,15 @@ test("interpolated proxy strings keep their placeholders in every locale", () =>
   }
 });
 
-test("the private-key help is the backend's own sentence in English", () => {
-  // The engine rejects anything else at connect time with exactly this text,
-  // so the form must not paraphrase it.
-  assert.equal(
-    en["settings.proxyPrivateKeyHelp"],
-    "only Ed25519 private keys are supported; generate one with " +
-      "`ssh-keygen -t ed25519` and paste the OpenSSH private key",
-  );
-  // Every locale names the algorithm and the command, whatever the wording.
+test("the private-key help names every key type the engine accepts", () => {
+  // The engine takes Ed25519 and ssh-mldsa44-ed25519 private keys and refuses
+  // the rest. Every locale names both and the command for each, whatever the
+  // wording.
   for (const [name, dictionary] of LOCALES) {
     const help = dictionary["settings.proxyPrivateKeyHelp"];
     assert.match(help, /Ed25519/, name);
+    assert.match(help, /ssh-mldsa44-ed25519/, name);
+    assert.match(help, /ssh-keygen -t mldsa44-ed25519/, name);
     assert.match(help, /ssh-keygen -t ed25519/, name);
   }
 });

@@ -1,6 +1,7 @@
 //! Full hashes: what answers an ask, what a read records, and what it never
 //! records, on synthetic files and a fake table.
 
+use std::assert_matches;
 use std::sync::atomic::AtomicUsize;
 
 use super::*;
@@ -127,8 +128,8 @@ async fn a_file_with_no_row_is_answered_from_the_cache_while_it_fits() {
     assert_eq!(fixture.reads(), 1);
 
     let second = fixture.disk.full_hash(fixture.rowless()).await;
-    assert!(
-        matches!(second, FullHashAnswer::Cached(ref known) if known.blake3 == expected_blake3())
+    assert_matches!(
+        second, FullHashAnswer::Cached(ref known) if known.blake3 == expected_blake3()
     );
     assert_eq!(fixture.reads(), 1, "the second ask read nothing");
     assert_eq!(
@@ -139,10 +140,10 @@ async fn a_file_with_no_row_is_answered_from_the_cache_while_it_fits() {
     assert!(fixture.store.recorded().is_empty());
 
     fixture.set_modified(1_000_000);
-    assert!(matches!(
+    assert_matches!(
         fixture.disk.full_hash(fixture.rowless()).await,
         FullHashAnswer::Read(_)
-    ));
+    );
     assert_eq!(
         fixture.reads(),
         2,
@@ -159,7 +160,7 @@ async fn a_stored_hash_answers_while_the_file_fits_its_mark_and_is_read_again_on
     );
 
     let answer = fixture.disk.full_hash(fixture.of_row()).await;
-    assert!(matches!(answer, FullHashAnswer::Stored(ref known) if known.blake3 == "stored-hash"));
+    assert_matches!(answer, FullHashAnswer::Stored(ref known) if known.blake3 == "stored-hash");
     assert_eq!(fixture.reads(), 0);
     assert!(
         fixture.store.recorded().is_empty(),
@@ -168,7 +169,7 @@ async fn a_stored_hash_answers_while_the_file_fits_its_mark_and_is_read_again_on
 
     fixture.set_modified(1_000_000);
     let answer = fixture.disk.full_hash(fixture.of_row()).await;
-    assert!(matches!(answer, FullHashAnswer::Read(ref known) if known.blake3 == expected_blake3()));
+    assert_matches!(answer, FullHashAnswer::Read(ref known) if known.blake3 == expected_blake3());
     assert_eq!(fixture.reads(), 1);
     let recorded = fixture.store.recorded();
     assert_eq!(recorded.len(), 1);
@@ -190,13 +191,13 @@ async fn a_hash_stored_without_a_mark_is_read_once_and_recorded_with_one() {
         .holds(&Fixture::row(), fixture.stored("unmarked-hash", None));
 
     let answer = fixture.disk.full_hash(fixture.of_row()).await;
-    assert!(matches!(answer, FullHashAnswer::Read(ref known) if known.blake3 == expected_blake3()));
+    assert_matches!(answer, FullHashAnswer::Read(ref known) if known.blake3 == expected_blake3());
     assert_eq!(fixture.reads(), 1);
     assert_eq!(fixture.store.recorded().len(), 1);
 
     let answer = fixture.disk.full_hash(fixture.of_row()).await;
-    assert!(
-        matches!(answer, FullHashAnswer::Stored(ref known) if known.blake3 == expected_blake3())
+    assert_matches!(
+        answer, FullHashAnswer::Stored(ref known) if known.blake3 == expected_blake3()
     );
     assert_eq!(fixture.reads(), 1, "the recorded mark answers the next ask");
 }
@@ -254,7 +255,7 @@ async fn a_file_that_changes_while_it_is_read_records_nothing() {
 
         let answer = fixture.disk.full_hash(ask).await;
         assert!(touched.load(std::sync::atomic::Ordering::SeqCst));
-        assert!(matches!(answer, FullHashAnswer::Changed), "{answer:?}");
+        assert_matches!(answer, FullHashAnswer::Changed, "{answer:?}");
         assert!(fixture.store.recorded().is_empty());
         assert_eq!(fixture.disk.inner.cache.hashes.len(), 0);
     }
@@ -265,10 +266,7 @@ async fn a_cancelled_ask_reads_nothing_and_records_nothing() {
     let fixture = fixture();
     let ask = fixture.of_row().cancel(Cancel::when(|| true));
 
-    assert!(matches!(
-        fixture.disk.full_hash(ask).await,
-        FullHashAnswer::Cancelled
-    ));
+    assert_matches!(fixture.disk.full_hash(ask).await, FullHashAnswer::Cancelled);
     assert!(fixture.store.recorded().is_empty());
     assert_eq!(fixture.disk.inner.cache.hashes.len(), 0);
 }
@@ -276,10 +274,10 @@ async fn a_cancelled_ask_reads_nothing_and_records_nothing() {
 #[tokio::test]
 async fn a_change_through_the_owner_forgets_the_cached_hash() {
     let fixture = fixture();
-    assert!(matches!(
+    assert_matches!(
         fixture.disk.full_hash(fixture.rowless()).await,
         FullHashAnswer::Read(_)
-    ));
+    );
     assert_eq!(fixture.disk.inner.cache.hashes.len(), 1);
 
     fixture
@@ -289,10 +287,10 @@ async fn a_change_through_the_owner_forgets_the_cached_hash() {
     assert_eq!(fixture.disk.inner.cache.hashes.len(), 0);
     std::fs::write(&fixture.path, BYTES).unwrap();
 
-    assert!(matches!(
+    assert_matches!(
         fixture.disk.full_hash(fixture.rowless()).await,
         FullHashAnswer::Read(_)
-    ));
+    );
     assert_eq!(fixture.reads(), 2);
 }
 
@@ -439,13 +437,13 @@ async fn a_quick_check_samples_both_files_live_and_reads_neither_whole() {
         "a quick check stores nothing"
     );
     let missing = fixture.path.with_file_name("Fixture Show - 02.mkv");
-    assert!(matches!(
+    assert_matches!(
         fixture
             .disk
             .check(fixture.path.as_path(), missing.as_path(), Depth::Quick)
             .await,
         Check::Unread(_)
-    ));
+    );
 }
 
 #[tokio::test]
@@ -526,13 +524,13 @@ async fn one_catalog_file_is_held_to_its_recorded_hash_and_with_none_the_read_is
         "the record fits, so nothing is read again"
     );
     let missing = fixture.path.with_file_name("Fixture Show - 02.mkv");
-    assert!(matches!(
+    assert_matches!(
         fixture
             .disk
             .check_against(missing.as_path(), Some(&expected_blake3()))
             .await,
         Check::Unread(_)
-    ));
+    );
 }
 
 #[test]
@@ -554,4 +552,181 @@ fn a_blocking_check_tells_apart_a_rewrite_that_keeps_the_length() {
             Check::Differs
         );
     }
+}
+
+/// A source held over one copy fits its earlier read by length and time; on
+/// a platform that stamps neither read with a time, by its length alone. A
+/// stored hash is never held that way: one read with no time does not fit.
+#[test]
+fn a_copied_source_with_no_time_on_either_read_fits_by_its_length() {
+    use crate::hashed::{still_fits, still_fits_while_copied};
+    let read = |len: u64, modified: Option<std::time::SystemTime>, inode: u64| {
+        Mark::of_stat(&RawStat {
+            len,
+            modified,
+            extra: Extra {
+                device: Some(1),
+                inode: Some(inode),
+                ..Default::default()
+            },
+            ..super::mark::numbered(Some(1), Some(inode))
+        })
+    };
+    let at_rest = Some(std::time::UNIX_EPOCH + std::time::Duration::from_secs(40));
+    assert!(still_fits_while_copied(
+        &read(9, None, 3),
+        &read(9, None, 4)
+    ));
+    assert!(!still_fits(&read(9, None, 3), &read(9, None, 4)));
+    assert!(!still_fits_while_copied(
+        &read(9, None, 3),
+        &read(10, None, 3)
+    ));
+    assert!(!still_fits_while_copied(
+        &read(9, at_rest, 3),
+        &read(9, None, 3)
+    ));
+    assert!(!still_fits_while_copied(
+        &read(9, None, 3),
+        &read(9, at_rest, 3)
+    ));
+    assert!(still_fits_while_copied(
+        &read(9, at_rest, 3),
+        &read(9, at_rest, 8)
+    ));
+}
+
+/// Two reads of one name around a read of the file hold it unchanged by its
+/// length and time alone: new file numbers never make it another file, and
+/// a write that moves its time or length does.
+#[test]
+fn a_file_held_between_two_reads_ignores_its_numbers() {
+    let read = |len: u64, secs: u64, inode: u64| {
+        Mark::of_stat(&RawStat {
+            len,
+            modified: Some(std::time::UNIX_EPOCH + std::time::Duration::from_secs(secs)),
+            extra: Extra {
+                device: Some(1),
+                inode: Some(inode),
+                ..Default::default()
+            },
+            ..super::mark::numbered(Some(1), Some(inode))
+        })
+    };
+    let disk = Disk::process();
+    assert!(disk.held_between_reads(&read(9, 40, 3), &read(9, 40, 3)));
+    assert!(disk.held_between_reads(&read(9, 40, 3), &read(9, 40, 8)));
+    assert!(!disk.held_between_reads(&read(9, 40, 3), &read(9, 41, 3)));
+    assert!(!disk.held_between_reads(&read(9, 40, 3), &read(10, 40, 3)));
+}
+
+#[test]
+fn a_stored_version_holds_by_its_numbers_only_when_they_say_one_file() {
+    let disk = Disk::process();
+    let recorded = "7:42:1000:1700000000:5:1700000100:9";
+    // The same numbers: the whole version holds it, change time included.
+    assert!(disk.version_holds(recorded, recorded));
+    assert!(!disk.version_holds("7:42:1000:1700000000:5:1700000200:0", recorded));
+    // New numbers say nothing: length and modification time decide.
+    assert!(disk.version_holds("8:99:1000:1700000000:5:1700000300:1", recorded));
+    assert!(!disk.version_holds("8:99:1000:1700000001:5:1700000100:9", recorded));
+    assert!(!disk.version_holds("8:99:1001:1700000000:5:1700000100:9", recorded));
+    // A symlink and a spelling with no file number hold only as text.
+    assert!(disk.version_holds("symlink:a:Ok(1)", "symlink:a:Ok(1)"));
+    assert!(!disk.version_holds("symlink:b:Ok(1)", "symlink:a:Ok(1)"));
+    assert!(!disk.version_holds("symlink:a:Ok(1)", recorded));
+    assert!(disk.version_holds("1000:unix-nanos:5", "1000:unix-nanos:5"));
+    assert!(!disk.version_holds("1000:unix-nanos:6", "1000:unix-nanos:5"));
+    assert!(!disk.version_holds("1000:unix-nanos:5", recorded));
+}
+
+#[test]
+fn a_stored_version_fits_by_length_and_time_whatever_its_numbers() {
+    let disk = Disk::process();
+    let recorded = "7:42:1000:1700000000:5:1700000100:9";
+    // A rename moves the change time; it still fits.
+    assert!(disk.version_fits("7:42:1000:1700000000:5:1700000200:0", recorded));
+    assert!(disk.version_fits("8:99:1000:1700000000:5:1700000300:1", recorded));
+    assert!(!disk.version_fits("7:42:1000:1700000000:6:1700000100:9", recorded));
+    assert!(!disk.version_fits("7:42:999:1700000000:5:1700000100:9", recorded));
+    assert!(!disk.version_fits("symlink:a:Ok(1)", recorded));
+}
+
+/// A name that is a link is recorded by the file it reaches and held to
+/// that record: a target rewritten in place, a link pointed at another file
+/// and a link left dangling do not fit, even where the link itself is
+/// untouched. A regular file is recorded and held the same way.
+#[cfg(unix)]
+#[test]
+fn a_record_through_a_link_holds_the_file_it_reaches() {
+    let fixture = fixture();
+    let dir = fixture.path.parent().unwrap().to_path_buf();
+    let link = dir.join("fixture-clip.m2ts");
+    std::os::unix::fs::symlink(&fixture.path, &link).unwrap();
+    fixture.set_modified(1_700_000_000);
+    let disk = &fixture.disk;
+
+    let record = disk.record_followed_blocking(&link).expect("recorded");
+    assert_eq!(
+        disk.still_fits_record_followed_blocking(&link, &record),
+        Fit::Fits
+    );
+    // The link's own mark is not a file's: the record not following links
+    // has nothing to hold it to.
+    assert_eq!(
+        disk.record_of_read(&disk.fingerprint_blocking(&link).unwrap()),
+        None
+    );
+    let link_before = disk.fingerprint_blocking(&link).unwrap();
+
+    // The target rewritten in place, its length kept: the link is untouched
+    // but the record no longer fits.
+    let mut rewritten = BYTES.to_vec();
+    rewritten[0] ^= 1;
+    std::fs::write(&fixture.path, &rewritten).unwrap();
+    fixture.set_modified(1_700_000_100);
+    assert!(
+        link_before
+            .compare(&disk.fingerprint_blocking(&link).unwrap())
+            .is_untouched()
+    );
+    assert_eq!(
+        disk.still_fits_record_followed_blocking(&link, &record),
+        Fit::Moved
+    );
+
+    // Pointed at another file.
+    let record = disk.record_followed_blocking(&link).expect("recorded");
+    let other = dir.join("fixture-other.m2ts");
+    std::fs::write(&other, b"another synthetic clip").unwrap();
+    std::fs::remove_file(&link).unwrap();
+    std::os::unix::fs::symlink(&other, &link).unwrap();
+    assert_eq!(
+        disk.still_fits_record_followed_blocking(&link, &record),
+        Fit::Moved
+    );
+
+    // Dangling, and a name that is gone.
+    std::fs::remove_file(&other).unwrap();
+    assert_eq!(
+        disk.still_fits_record_followed_blocking(&link, &record),
+        Fit::Gone
+    );
+    assert_eq!(disk.record_followed_blocking(&link), Err(Fit::Gone));
+    // A folder is not a file it can record.
+    assert_eq!(disk.record_followed_blocking(&dir), Err(Fit::Moved));
+
+    // A regular file: recorded and held by its length and time.
+    let record = disk
+        .record_followed_blocking(&fixture.path)
+        .expect("recorded");
+    assert_eq!(
+        disk.still_fits_record_followed_blocking(&fixture.path, &record),
+        Fit::Fits
+    );
+    fixture.set_modified(1_700_000_200);
+    assert_eq!(
+        disk.still_fits_record_followed_blocking(&fixture.path, &record),
+        Fit::Moved
+    );
 }

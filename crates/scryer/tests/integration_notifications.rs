@@ -39,6 +39,7 @@ use scryer_infrastructure_notifications::notifications::store::NotificationStore
 use scryer_infrastructure_workflow::workflow::stores::DomainEventStore;
 use scryer_interface::build_schema;
 use serde_json::{Value, json};
+use std::assert_matches;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
@@ -124,6 +125,8 @@ async fn insert_jellyfin_media_server_connection_with_api_key(
         api_key,
         emby_server_id: None,
         emby_connect_enabled: false,
+        silo_api_url: None,
+        silo_server_id: None,
         path_mappings,
         created_at: now,
         updated_at: now,
@@ -459,6 +462,11 @@ fn jellyfin_title_payload(
         aliases: Vec::new(),
         original_language: None,
         original_country: None,
+        release_date: Some("2024-01-01".to_string()),
+        runtime_minutes: Some(90),
+        studio: Some("Example Studio".to_string()),
+        network: None,
+        content_status: Some("Ended".to_string()),
         external_ids,
     }
 }
@@ -497,6 +505,7 @@ fn jellyfin_notification_payload(
         manual_interaction: None,
         media_request: None,
         title_move: None,
+        quality_profile_name: None,
     }
 }
 
@@ -529,6 +538,7 @@ fn test_notification_payload() -> NotificationPayload {
         manual_interaction: None,
         media_request: None,
         title_move: None,
+        quality_profile_name: None,
     }
 }
 
@@ -669,6 +679,7 @@ fn import_completed_event_data(
         size_bytes: None,
         upgrade: false,
         file_placements: Vec::new(),
+        profile_slot: scryer_domain::ProfileSlot::main(),
     }
 }
 
@@ -918,10 +929,10 @@ async fn create_channel_rejects_empty_name() {
         .create_notification_channel(&user, "".into(), "webhook".into(), "{}".into(), true)
         .await
         .unwrap_err();
-    assert!(matches!(
+    assert_matches!(
         err,
         AppError::Validation(_) | AppError::ValidationRefused { .. }
-    ));
+    );
 }
 
 #[tokio::test]
@@ -934,10 +945,10 @@ async fn create_channel_rejects_empty_type() {
         .create_notification_channel(&user, "Slack".into(), "  ".into(), "{}".into(), true)
         .await
         .unwrap_err();
-    assert!(matches!(
+    assert_matches!(
         err,
         AppError::Validation(_) | AppError::ValidationRefused { .. }
-    ));
+    );
 }
 
 #[tokio::test]
@@ -950,10 +961,10 @@ async fn create_channel_rejects_non_object_config_json() {
         .create_notification_channel(&user, "Webhook".into(), "webhook".into(), "[]".into(), true)
         .await
         .unwrap_err();
-    assert!(matches!(
+    assert_matches!(
         err,
         AppError::Validation(_) | AppError::ValidationRefused { .. }
-    ));
+    );
 }
 
 #[tokio::test]
@@ -972,10 +983,10 @@ async fn test_channel_rejects_provider_without_test_capability() {
         .await
         .unwrap_err();
 
-    assert!(matches!(
+    assert_matches!(
         err,
         AppError::Validation(_) | AppError::ValidationRefused { .. }
-    ));
+    );
     assert!(provider.captured().is_empty());
 }
 
@@ -996,10 +1007,10 @@ async fn create_channel_rejects_media_server_provider_type() {
         .await
         .expect_err("media server channels must be managed in Media Servers");
 
-    assert!(matches!(
+    assert_matches!(
         err,
         AppError::Validation(_) | AppError::ValidationRefused { .. }
-    ));
+    );
 }
 
 #[tokio::test]
@@ -1012,10 +1023,7 @@ async fn update_nonexistent_channel_returns_not_found() {
         .update_notification_channel(&user, "nonexistent".into(), Some("x".into()), None, None)
         .await
         .unwrap_err();
-    assert!(matches!(
-        err,
-        AppError::NotFound(_) | AppError::NotFoundReason { .. }
-    ));
+    assert_matches!(err, AppError::NotFound(_) | AppError::NotFoundReason { .. });
 }
 
 // ---------------------------------------------------------------------------
@@ -1149,10 +1157,10 @@ async fn create_subscription_rejects_unknown_event_type() {
         )
         .await
         .unwrap_err();
-    assert!(matches!(
+    assert_matches!(
         err,
         AppError::Validation(_) | AppError::ValidationRefused { .. }
-    ));
+    );
 }
 
 #[tokio::test]
@@ -1172,10 +1180,7 @@ async fn create_subscription_rejects_nonexistent_channel() {
         )
         .await
         .unwrap_err();
-    assert!(matches!(
-        err,
-        AppError::NotFound(_) | AppError::NotFoundReason { .. }
-    ));
+    assert_matches!(err, AppError::NotFound(_) | AppError::NotFoundReason { .. });
 }
 
 #[tokio::test]
@@ -1212,10 +1217,10 @@ async fn update_subscription_rejects_unknown_event_type() {
         )
         .await
         .unwrap_err();
-    assert!(matches!(
+    assert_matches!(
         err,
         AppError::Validation(_) | AppError::ValidationRefused { .. }
-    ));
+    );
 }
 
 #[tokio::test]
@@ -1240,10 +1245,10 @@ async fn create_subscription_rejects_unsubscribable_event_type() {
         )
         .await
         .unwrap_err();
-    assert!(matches!(
+    assert_matches!(
         err,
         AppError::Validation(_) | AppError::ValidationRefused { .. }
-    ));
+    );
 }
 
 #[tokio::test]
@@ -2025,6 +2030,7 @@ async fn notification_dispatcher_delivers_release_grabbed() {
             download_id: Some("download-1".to_string()),
             episode_ids: vec!["episode-1".to_string()],
             release_facts: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         }),
     ))
     .await
@@ -2352,6 +2358,7 @@ async fn notification_dispatcher_withholds_recycle_bin_purges_from_media_server_
             file_id: Some("file-1".to_string()),
             reason: MediaFileDeletedReason::RecycleBinPurged,
             episode_ids: Vec::new(),
+            profile_slot: scryer_domain::ProfileSlot::main(),
         }),
     ))
     .await
@@ -2370,6 +2377,7 @@ async fn notification_dispatcher_withholds_recycle_bin_purges_from_media_server_
             file_id: Some("file-2".to_string()),
             reason: MediaFileDeletedReason::Deleted,
             episode_ids: Vec::new(),
+            profile_slot: scryer_domain::ProfileSlot::main(),
         }),
     ))
     .await
@@ -2711,6 +2719,7 @@ async fn notification_dispatcher_deduplicates_overlapping_file_delete_subscripti
                 file_id: Some("file-old".to_string()),
                 reason: MediaFileDeletedReason::UpgradeCleanup,
                 episode_ids: Vec::new(),
+                profile_slot: scryer_domain::ProfileSlot::main(),
             }),
         ))
         .await
@@ -2843,6 +2852,7 @@ async fn notification_dispatcher_delivers_structured_lifecycle_metadata() {
                     size_bytes: None,
                     import_id: None,
                     source_ref: None,
+                    profile_slot: scryer_domain::ProfileSlot::main(),
                 }),
             ),
         ),
@@ -2924,6 +2934,7 @@ async fn notification_dispatcher_delivers_structured_lifecycle_metadata() {
                     file_id: Some("file-1".to_string()),
                     reason: MediaFileDeletedReason::Deleted,
                     episode_ids: Vec::new(),
+                    profile_slot: scryer_domain::ProfileSlot::main(),
                 }),
             ),
         ),
@@ -2964,6 +2975,7 @@ async fn notification_dispatcher_delivers_structured_lifecycle_metadata() {
                     file_id: Some("file-old".to_string()),
                     reason: MediaFileDeletedReason::UpgradeCleanup,
                     episode_ids: Vec::new(),
+                    profile_slot: scryer_domain::ProfileSlot::main(),
                 }),
             ),
         ),
@@ -3275,8 +3287,9 @@ async fn notification_dispatcher_ignores_operational_burst_while_running() {
         .expect("operational burst event should append");
     }
 
-    assert!(
-        matches!(wake_rx.try_recv(), Err(TryRecvError::Empty)),
+    assert_matches!(
+        wake_rx.try_recv(),
+        Err(TryRecvError::Empty),
         "operational bursts should not enqueue notification dispatcher wakes"
     );
 
@@ -3312,8 +3325,9 @@ async fn notification_dispatcher_ignores_operational_burst_while_running() {
         .expect("notification wake should arrive")
         .expect("notification wake channel should stay open");
     assert_eq!(wake, notification_event.sequence);
-    assert!(
-        matches!(wake_rx.try_recv(), Err(TryRecvError::Empty)),
+    assert_matches!(
+        wake_rx.try_recv(),
+        Err(TryRecvError::Empty),
         "notification event should enqueue exactly one wake"
     );
 

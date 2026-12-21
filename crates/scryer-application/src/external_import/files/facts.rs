@@ -330,6 +330,8 @@ fn media_info(media: &Value) -> (MediaFileAnalysis, Option<bool>) {
                 .get("default")
                 .and_then(Value::as_bool)
                 .unwrap_or_default(),
+            commentary: false,
+            hearing_impaired: false,
         })
         .collect();
     let (audio_codec, audio_profile, channels, audio_bitrate, audio_languages, has_multiaudio) =

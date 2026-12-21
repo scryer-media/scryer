@@ -8,6 +8,7 @@ pub(crate) fn default_monitor_type_choices(facet: &MediaFacet) -> &'static [&'st
             "FUTURE_EPISODES",
             "MISSING_AND_FUTURE_EPISODES",
             "ALL_EPISODES",
+            "FIRST_SEASON",
             "PILOT",
             "ALL_SEASON_PILOTS",
             "NONE",
@@ -1327,24 +1328,25 @@ impl AppUseCase {
         } else {
             None
         };
-        let monitor_specials_override = if library.facet == MediaFacet::Anime {
-            self.read_setting_bool_value_explicit(ANIME_MONITOR_SPECIALS_KEY, Some(&library.id))
-                .await?
-        } else {
-            None
+        let monitor_specials_key = crate::settings::keys::monitor_specials_key(&library.facet);
+        let monitor_specials_override = match monitor_specials_key {
+            Some(key_name) => {
+                self.read_setting_bool_value_explicit(key_name, Some(&library.id))
+                    .await?
+            }
+            None => None,
         };
-        let monitor_specials = if library.facet == MediaFacet::Anime {
-            Some(
+        let monitor_specials = match monitor_specials_key {
+            Some(key_name) => Some(
                 self.resolve_library_bool_setting(
-                    ANIME_MONITOR_SPECIALS_KEY,
+                    key_name,
                     Some(&library.id),
                     Some(scope_id),
                     false,
                 )
                 .await?,
-            )
-        } else {
-            None
+            ),
+            None => None,
         };
         let inter_season_movies_override = if library.facet == MediaFacet::Anime {
             self.read_setting_bool_value_explicit(ANIME_INTER_SEASON_MOVIES_KEY, Some(&library.id))
@@ -1575,9 +1577,12 @@ impl AppUseCase {
             .lock()
             .await;
 
-        let is_anime_library = library.facet == MediaFacet::Anime;
-        if !is_anime_library && settings.monitor_specials.is_some() {
-            return Err(AppError::validation_refused(crate::error_reasons::settings::MONITOR_SPECIALS_ONLY_VALID_ANIME_LIBRARIES, "monitor_specials is only valid for anime libraries".to_string()));
+        let monitor_specials_key = crate::settings::keys::monitor_specials_key(&library.facet);
+        if monitor_specials_key.is_none() && settings.monitor_specials.is_some() {
+            return Err(AppError::validation_refused(
+                crate::error_reasons::settings::MONITOR_SPECIALS_NOT_VALID_FOR_MOVIES,
+                "monitor_specials is not valid for movie libraries".to_string(),
+            ));
         }
         if library.facet == MediaFacet::Movie && settings.plexmatch_write_on_import.is_some() {
             return Err(AppError::validation_refused(crate::error_reasons::settings::PLEXMATCH_WRITE_IMPORT_ONLY_VALID_SERIES_ANIME_LIBRARIES, "plexmatch_write_on_import is only valid for series and anime libraries"
@@ -1682,10 +1687,12 @@ impl AppUseCase {
             }
         }
 
-        if is_anime_library && let Some(value) = settings.monitor_specials {
+        if let Some(key_name) = monitor_specials_key
+            && let Some(value) = settings.monitor_specials
+        {
             if self
                 .external_import_has_effective_explicit_setting(
-                    ANIME_MONITOR_SPECIALS_KEY,
+                    key_name,
                     &library.id,
                     &library.facet,
                     true,
@@ -1695,18 +1702,18 @@ impl AppUseCase {
             {
                 push_external_import_auto_apply_skip(
                     &mut skipped_keys,
-                    ANIME_MONITOR_SPECIALS_KEY,
+                    key_name,
                     "target setting already has an explicit override",
                 );
             } else {
                 self.upsert_scoped_system_setting_json(
-                    ANIME_MONITOR_SPECIALS_KEY,
+                    key_name,
                     &library.id,
                     &value,
                     Some(actor.id.clone()),
                 )
                 .await?;
-                changed_keys.push(ANIME_MONITOR_SPECIALS_KEY.to_string());
+                changed_keys.push(key_name.to_string());
             }
         }
 
@@ -1937,8 +1944,7 @@ impl AppUseCase {
         let metadata_language_override = normalize_optional_string(settings.metadata_language.clone())
             .map(|value| {
                 crate::normalize_metadata_language_code(&value).ok_or_else(|| {
-                    AppError::validation_refused(crate::error_reasons::settings::METADATA_LANGUAGE_INVALID, "metadata language must be one of eng, spa, fra, deu, ita, por, kor, zho, jpn, nld, ces, or rus"
-                            .to_string())
+                    AppError::validation_refused(crate::error_reasons::settings::METADATA_LANGUAGE_INVALID, format!("metadata language must be one of {}", crate::metadata_language_choices()))
                 })
             })
             .transpose()?;
@@ -1958,10 +1964,16 @@ impl AppUseCase {
             .clone()
             .map(|languages| validated_preference_languages("optional audio language", languages))
             .transpose()?;
+        let monitor_specials_key = crate::settings::keys::monitor_specials_key(&library.facet);
+        if monitor_specials_key.is_none() && settings.monitor_specials.is_some() {
+            return Err(AppError::validation_refused(
+                crate::error_reasons::settings::MONITOR_SPECIALS_NOT_VALID_FOR_MOVIES,
+                "monitor_specials is not valid for movie libraries".to_string(),
+            ));
+        }
         if !is_anime_library
             && (settings.filler_policy.is_some()
                 || settings.recap_policy.is_some()
-                || settings.monitor_specials.is_some()
                 || settings.inter_season_movies.is_some()
                 || settings.monitor_filler_movies.is_some())
         {
@@ -2182,6 +2194,21 @@ impl AppUseCase {
                 .await?;
         }
 
+        if let Some(key_name) = monitor_specials_key {
+            if let Some(value) = settings.monitor_specials {
+                self.upsert_scoped_system_setting_json(
+                    key_name,
+                    &library.id,
+                    &value,
+                    Some(actor.id.clone()),
+                )
+                .await?;
+            } else {
+                self.delete_scoped_system_setting(key_name, &library.id)
+                    .await?;
+            }
+        }
+
         if is_anime_library {
             if let Some(policy) = normalize_optional_string(settings.filler_policy) {
                 self.upsert_scoped_system_setting_json(
@@ -2206,19 +2233,6 @@ impl AppUseCase {
                 .await?;
             } else {
                 self.delete_scoped_system_setting(ANIME_RECAP_POLICY_KEY, &library.id)
-                    .await?;
-            }
-
-            if let Some(value) = settings.monitor_specials {
-                self.upsert_scoped_system_setting_json(
-                    ANIME_MONITOR_SPECIALS_KEY,
-                    &library.id,
-                    &value,
-                    Some(actor.id.clone()),
-                )
-                .await?;
-            } else {
-                self.delete_scoped_system_setting(ANIME_MONITOR_SPECIALS_KEY, &library.id)
                     .await?;
             }
 
@@ -2342,8 +2356,12 @@ impl AppUseCase {
                 .await?;
         }
 
-        if let Some(entries) = settings.indexer_routing {
-            let payload = indexer_routing_payload(entries)?;
+        // An omitted routing field keeps the stored override; only an
+        // explicit null (or, for indexers, an empty list) clears it.
+        match settings.indexer_routing {
+            None => {}
+            Some(Some(entries)) if !entries.is_empty() => {
+                let payload = indexer_routing_payload(entries)?;
             self.upsert_scoped_system_setting_json(
                 INDEXER_ROUTING_SETTINGS_KEY,
                 &library.id,
@@ -2351,36 +2369,45 @@ impl AppUseCase {
                 Some(actor.id.clone()),
             )
             .await?;
-        } else {
-            self.delete_scoped_system_setting(INDEXER_ROUTING_SETTINGS_KEY, &library.id)
-                .await?;
+            }
+            Some(_) => {
+                self.delete_scoped_system_setting(INDEXER_ROUTING_SETTINGS_KEY, &library.id)
+                    .await?;
+            }
         }
 
-        if let Some(entries) = settings.download_client_routing {
-            let entries = self
-                .complete_library_download_client_routing_entries(entries)
+        match settings.download_client_routing {
+            None => {}
+            Some(Some(entries)) => {
+                let entries = self
+                    .complete_library_download_client_routing_entries(entries)
+                    .await?;
+                let payload = download_client_routing_payload(entries)?;
+                self.upsert_scoped_system_setting_json(
+                    DOWNLOAD_CLIENT_ROUTING_SETTINGS_KEY,
+                    &library.id,
+                    &serde_json::Value::Object(payload),
+                    Some(actor.id.clone()),
+                )
                 .await?;
-            let payload = download_client_routing_payload(entries)?;
-            self.upsert_scoped_system_setting_json(
-                DOWNLOAD_CLIENT_ROUTING_SETTINGS_KEY,
-                &library.id,
-                &serde_json::Value::Object(payload),
-                Some(actor.id.clone()),
-            )
-            .await?;
-            self.delete_scoped_system_setting(
-                LEGACY_NZBGET_CLIENT_ROUTING_SETTINGS_KEY,
-                &library.id,
-            )
-            .await?;
-        } else {
-            self.delete_scoped_system_setting(DOWNLOAD_CLIENT_ROUTING_SETTINGS_KEY, &library.id)
+                self.delete_scoped_system_setting(
+                    LEGACY_NZBGET_CLIENT_ROUTING_SETTINGS_KEY,
+                    &library.id,
+                )
                 .await?;
-            self.delete_scoped_system_setting(
-                LEGACY_NZBGET_CLIENT_ROUTING_SETTINGS_KEY,
-                &library.id,
-            )
-            .await?;
+            }
+            Some(None) => {
+                self.delete_scoped_system_setting(
+                    DOWNLOAD_CLIENT_ROUTING_SETTINGS_KEY,
+                    &library.id,
+                )
+                .await?;
+                self.delete_scoped_system_setting(
+                    LEGACY_NZBGET_CLIENT_ROUTING_SETTINGS_KEY,
+                    &library.id,
+                )
+                .await?;
+            }
         }
 
         let movie_availability_keys = if library.facet == MediaFacet::Movie {
@@ -2405,6 +2432,7 @@ impl AppUseCase {
             ANIME_FILLER_POLICY_KEY.to_string(),
             ANIME_RECAP_POLICY_KEY.to_string(),
             ANIME_MONITOR_SPECIALS_KEY.to_string(),
+            crate::SERIES_MONITOR_SPECIALS_KEY.to_string(),
             ANIME_INTER_SEASON_MOVIES_KEY.to_string(),
             ANIME_MONITOR_FILLER_MOVIES_KEY.to_string(),
             nfo_write_on_import_key(&library.facet).to_string(),
@@ -2423,7 +2451,7 @@ impl AppUseCase {
             .resolve_indexer_routing(Some(&library.id), Some(library.facet.as_str()))
             .await;
         let canonical_routing = |plan: Option<IndexerRoutingPlan>| {
-            plan.map(|plan| {
+            plan.map_or_default(|plan| {
                 plan.entries
                     .into_iter()
                     .map(|(indexer_id, entry)| {
@@ -2434,7 +2462,6 @@ impl AppUseCase {
                     })
                     .collect::<HashMap<_, _>>()
             })
-            .unwrap_or_default()
         };
         let previous_indexer_routing = canonical_routing(previous_indexer_routing);
         let updated_indexer_routing = canonical_routing(updated_indexer_routing);

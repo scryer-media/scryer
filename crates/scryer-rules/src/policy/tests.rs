@@ -4,6 +4,7 @@
 //! behave as they did. These prove the *core* keeps its promises for a family
 //! nobody has written yet — which is the whole reason it exists.
 
+use std::assert_matches;
 use std::collections::{BTreeMap, BTreeSet};
 
 use regorus::Value;
@@ -438,7 +439,7 @@ fn oversized_input_is_refused_before_any_rule_runs() {
         .evaluator()
         .evaluate_policies(&known_input(), "normal")
         .expect_err("input should exceed the bound");
-    assert!(matches!(err, RulesError::InputTooLarge { .. }), "{err:?}");
+    assert_matches!(err, RulesError::InputTooLarge { .. }, "{err:?}");
 }
 
 #[test]
@@ -467,7 +468,7 @@ fn a_family_that_opts_out_of_the_bound_evaluates_an_oversized_input() {
         .evaluator()
         .evaluate_policies(&known_input(), "normal")
         .expect_err("a bounding family should still refuse the same input");
-    assert!(matches!(err, RulesError::InputTooLarge { .. }), "{err:?}");
+    assert_matches!(err, RulesError::InputTooLarge { .. }, "{err:?}");
 }
 
 #[test]

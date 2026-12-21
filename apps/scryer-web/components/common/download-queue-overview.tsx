@@ -7,11 +7,13 @@ import { ActivityQueueSeedingProgress } from "@/components/views/activity/queue-
 import { useTranslate } from "@/lib/context/translate-context";
 import type { DownloadQueueItem } from "@/lib/types/download-queue";
 import { cn } from "@/lib/utils";
+import { formatByteCount } from "@/lib/utils/byte-size";
 import { movieOverviewProgress } from "@/lib/utils/movie-overview-progress";
 import {
   buildQueueStatusDetail,
   downloadQueueItemIdentityKey,
 } from "@/lib/utils/download-queue";
+import { episodeQueueProgressIsIndeterminate } from "@/lib/utils/episode-download-activity";
 
 const queueStateClasses: Record<string, string> = {
   QUEUED:
@@ -84,23 +86,6 @@ function parseByteCount(sizeBytes: number | string | null): number | null {
     return null;
   }
   return bytes;
-}
-
-function formatByteCount(bytes: number): string {
-  if (!Number.isFinite(bytes) || bytes < 0) {
-    return "\u2014";
-  }
-  if (bytes === 0) {
-    return "0 B";
-  }
-  const units = ["B", "KB", "MB", "GB", "TB", "PB"];
-  let value = bytes;
-  let index = 0;
-  while (value >= 1024 && index < units.length - 1) {
-    value /= 1024;
-    index += 1;
-  }
-  return `${value.toFixed(value >= 10 || index === 0 ? 0 : 1)} ${units[index]}`;
 }
 
 function queueItemProgress(item: DownloadQueueItem): {
@@ -307,16 +292,17 @@ export function EpisodeQueueIndicator({
   className?: string;
 }) {
   const stateKey = item.displayState;
+  const progress = queueItemProgress(item);
 
   return (
     <div className={cn("w-24", className)}>
       <ActivityProgressBar
-        percent={queueItemProgress(item).percent}
-        remainingLabel={queueItemProgress(item).remainingLabel}
+        percent={progress.percent}
+        remainingLabel={progress.remainingLabel}
         colorClass={getProgressBarColor(stateKey)}
         compact
         hideLabel
-        indeterminate={stateKey === "QUEUED"}
+        indeterminate={episodeQueueProgressIsIndeterminate(item)}
       />
     </div>
   );

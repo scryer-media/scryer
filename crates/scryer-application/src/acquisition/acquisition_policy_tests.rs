@@ -32,6 +32,7 @@ fn policy() -> AdmissionPolicy {
         cutoff_score: None,
         manual_override: false,
         applies_to_queue: true,
+        archival_tier_index: None,
     }
 }
 
@@ -144,6 +145,7 @@ fn revision_queue_comparison_uses_the_profile_policy() {
         score: 900,
         language: Default::default(),
         release_key: None,
+        held_for_profile: None,
     }]);
     for (revision, score, group, ignore, admitted) in [
         (3, 100, Some("GROUP"), false, true),

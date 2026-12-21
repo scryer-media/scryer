@@ -1,0 +1,439 @@
+use super::avif::encode_rgba8;
+use super::avif_decode::{AlphaOutput, decode_avif};
+use super::webp::{WebpChroma, decode_webp_into, encode_webp_lossy, webp_dimensions};
+use crate::ImageError;
+use image::RgbaImage;
+
+/// The poster pipeline's AVIF settings.
+const SPEED: u8 = 4;
+const QUALITY: u8 = 85;
+
+/// `source` as Scryer writes artwork AVIF, on a two-thread artwork pool.
+fn encode(source: &RgbaImage) -> Vec<u8> {
+    rayon::ThreadPoolBuilder::new()
+        .num_threads(2)
+        .thread_name(|index| format!("scry-aw-{index}"))
+        .build()
+        .expect("artwork pool")
+        .install(|| {
+            encode_rgba8(
+                source.as_raw(),
+                source.width(),
+                source.height(),
+                SPEED,
+                QUALITY,
+                None,
+            )
+        })
+        .expect("encode")
+}
+
+/// Smooth gradients in every channel with saturated corners, so a wrong
+/// matrix, range or channel order shows as a large error.
+fn gradient(width: u32, height: u32, alpha: impl Fn(u32, u32) -> u8) -> RgbaImage {
+    RgbaImage::from_fn(width, height, |x, y| {
+        let red = (x * 255 / (width - 1)) as u8;
+        let green = (y * 255 / (height - 1)) as u8;
+        let blue = (((x + y) * 255) / (width + height - 2)) as u8;
+        image::Rgba([red, 255 - green, blue, alpha(x, y)])
+    })
+}
+
+/// Mean absolute difference per channel, in 8-bit levels.
+fn mean_error(expected: &[u8], actual: &[u8]) -> [f64; 4] {
+    assert_eq!(expected.len(), actual.len());
+    let mut sums = [0u64; 4];
+    for (a, b) in expected
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .zip(actual.as_chunks::<4>().0.iter())
+    {
+        for channel in 0..4 {
+            sums[channel] += u64::from(a[channel].abs_diff(b[channel]));
+        }
+    }
+    let pixels = (expected.len() / 4) as f64;
+    sums.map(|sum| sum as f64 / pixels)
+}
+
+fn decode_straight(bytes: &[u8]) -> (u32, u32, Vec<u8>) {
+    let picture = decode_avif(bytes, u64::MAX).expect("AVIF decodes");
+    let mut out = vec![0; picture.rgba_len()];
+    picture
+        .write_rgba(&mut out, AlphaOutput::Straight)
+        .expect("conversion");
+    (picture.width(), picture.height(), out)
+}
+
+#[test]
+fn our_avif_decodes_back_to_its_pixels() {
+    let source = gradient(120, 180, |_, _| 255);
+    let bytes = encode(&source);
+    let picture = decode_avif(&bytes, u64::MAX).expect("AVIF decodes");
+    assert_eq!((picture.width(), picture.height()), (120, 180));
+    assert!(!picture.has_alpha(), "an opaque poster has no alpha plane");
+
+    // Opaque: both alpha modes write the same bytes, all alpha 255.
+    let mut straight = vec![0; picture.rgba_len()];
+    picture
+        .write_rgba(&mut straight, AlphaOutput::Straight)
+        .unwrap();
+    let mut premultiplied = vec![7; picture.rgba_len()];
+    picture
+        .write_rgba(&mut premultiplied, AlphaOutput::Premultiplied)
+        .unwrap();
+    assert_eq!(straight, premultiplied);
+    let error = mean_error(source.as_raw(), &straight);
+    assert!(error[..3].iter().all(|e| *e < 2.5), "{error:?}");
+    assert_eq!(error[3], 0.0);
+}
+
+#[test]
+fn avif_alpha_plane_comes_back_straight_or_premultiplied() {
+    let source = gradient(64, 96, |x, y| ((x * 4 + y) % 256) as u8);
+    let bytes = encode(&source);
+    let picture = decode_avif(&bytes, u64::MAX).expect("AVIF decodes");
+    assert!(picture.has_alpha());
+    let (_, _, straight) = decode_straight(&bytes);
+    let error = mean_error(source.as_raw(), &straight);
+    assert!(error[3] < 2.0, "alpha {error:?}");
+    // Colour under nearly transparent pixels is free to drift; compare
+    // where alpha is solid.
+    let solid: Vec<(usize, usize)> = source
+        .as_raw()
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .enumerate()
+        .filter(|(_, pixel)| pixel[3] > 200)
+        .map(|(index, _)| (index, index * 4))
+        .collect();
+    let colour_error = solid
+        .iter()
+        .map(|&(_, at)| {
+            (0..3)
+                .map(|c| u64::from(source.as_raw()[at + c].abs_diff(straight[at + c])))
+                .sum::<u64>()
+        })
+        .sum::<u64>() as f64
+        / (solid.len() * 3) as f64;
+    assert!(colour_error < 3.0, "{colour_error}");
+
+    let mut premultiplied = vec![0; picture.rgba_len()];
+    picture
+        .write_rgba(&mut premultiplied, AlphaOutput::Premultiplied)
+        .unwrap();
+    for (s, p) in straight
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .zip(premultiplied.as_chunks::<4>().0.iter())
+    {
+        assert_eq!(s[3], p[3]);
+        for c in 0..3 {
+            let expected = (u32::from(s[c]) * u32::from(s[3]) + 127) / 255;
+            assert_eq!(u32::from(p[c]), expected);
+        }
+    }
+}
+
+/// `rgb` as 10-bit Y'CbCr with the given luma weights and range.
+fn to_ycbcr_10(rgb: [u8; 3], kr: f64, kb: f64, full: bool) -> [u16; 3] {
+    let [r, g, b] = rgb.map(|v| f64::from(v) / 255.0);
+    let kg = 1.0 - kr - kb;
+    let y = kr * r + kg * g + kb * b;
+    let cb = (b - y) / (2.0 * (1.0 - kb));
+    let cr = (r - y) / (2.0 * (1.0 - kr));
+    let (y, chroma_scale) = if full {
+        (y * 1023.0, 1023.0)
+    } else {
+        (16.0 * 4.0 + y * 219.0 * 4.0, 224.0 * 4.0)
+    };
+    let c = |v: f64| v * chroma_scale + 512.0;
+    [y, c(cb), c(cr)].map(|v| v.round().clamp(0.0, 1023.0) as u16)
+}
+
+#[test]
+fn ten_bit_avifs_decode_with_their_matrix_and_range() {
+    let source = gradient(96, 64, |_, _| 255);
+    let encoder = ravif::Encoder::new().with_quality(98.0).with_speed(8);
+    let cases: [(ravif::MatrixCoefficients, ravif::PixelRange, f64, f64, bool); 3] = [
+        (
+            ravif::MatrixCoefficients::BT709,
+            ravif::PixelRange::Limited,
+            0.2126,
+            0.0722,
+            false,
+        ),
+        (
+            ravif::MatrixCoefficients::BT601,
+            ravif::PixelRange::Full,
+            0.299,
+            0.114,
+            true,
+        ),
+        (
+            ravif::MatrixCoefficients::BT2020NCL,
+            ravif::PixelRange::Full,
+            0.2627,
+            0.0593,
+            true,
+        ),
+    ];
+    for (matrix, range, kr, kb, full) in cases {
+        let planes = source
+            .pixels()
+            .map(|pixel| to_ycbcr_10([pixel[0], pixel[1], pixel[2]], kr, kb, full))
+            .collect::<Vec<_>>();
+        let encoded = encoder
+            .encode_raw_planes_10_bit(96, 64, planes, None::<[u16; 0]>, range, matrix)
+            .expect("ravif encodes");
+        let (width, height, decoded) = decode_straight(&encoded.avif_file);
+        assert_eq!((width, height), (96, 64));
+        let error = mean_error(source.as_raw(), &decoded);
+        assert!(
+            error[..3].iter().all(|e| *e < 2.0),
+            "{matrix:?} {range:?}: {error:?}"
+        );
+    }
+}
+
+#[test]
+fn identity_matrix_avif_decodes_gbr_planes() {
+    let source = gradient(64, 64, |_, _| 255);
+    let encoder = ravif::Encoder::new().with_quality(98.0).with_speed(8);
+    // AV1's identity matrix stores G, B, R in the Y, U, V planes.
+    let planes = source
+        .pixels()
+        .map(|pixel| [pixel[1], pixel[2], pixel[0]].map(|v| (u32::from(v) * 1023 / 255) as u16))
+        .collect::<Vec<_>>();
+    let encoded = encoder
+        .encode_raw_planes_10_bit(
+            64,
+            64,
+            planes,
+            None::<[u16; 0]>,
+            ravif::PixelRange::Full,
+            ravif::MatrixCoefficients::Identity,
+        )
+        .expect("ravif encodes");
+    let (_, _, decoded) = decode_straight(&encoded.avif_file);
+    let error = mean_error(source.as_raw(), &decoded);
+    assert!(error[..3].iter().all(|e| *e < 2.0), "{error:?}");
+}
+
+#[test]
+fn avif_past_the_pixel_limit_is_refused_before_decoding() {
+    let source = gradient(40, 60, |_, _| 255);
+    let bytes = encode(&source);
+    let refused = decode_avif(&bytes, 40 * 60 - 1)
+        .err()
+        .expect("over the limit");
+    assert_eq!(
+        refused,
+        ImageError::DimensionsTooLarge {
+            width: 40,
+            height: 60,
+            max_pixels: 40 * 60 - 1,
+            pixels: 40 * 60,
+        }
+    );
+    assert!(decode_avif(&bytes, 40 * 60).is_ok());
+
+    // A cut through the box headers trips a debug assertion inside
+    // avif-parse (release builds return its error; the artwork pool turns a
+    // panic into a failed job), so the truncation here cuts the picture data.
+    for garbage in [&b"not an image"[..], &bytes[..bytes.len() - 8]] {
+        let refused = decode_avif(garbage, u64::MAX)
+            .err()
+            .expect("garbage refused");
+        assert!(
+            matches!(refused, ImageError::DecodeFailed(_)),
+            "{refused:?}"
+        );
+    }
+}
+
+/// PSNR over RGB, in dB.
+fn psnr_rgb(expected: &[u8], actual: &[u8]) -> f64 {
+    let mut squared = 0u64;
+    let mut count = 0u64;
+    for (a, b) in expected
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .zip(actual.as_chunks::<4>().0.iter())
+    {
+        for c in 0..3 {
+            let d = u64::from(a[c].abs_diff(b[c]));
+            squared += d * d;
+            count += 1;
+        }
+    }
+    if squared == 0 {
+        return f64::INFINITY;
+    }
+    10.0 * (255.0f64 * 255.0 / (squared as f64 / count as f64)).log10()
+}
+
+/// Saturated red marks with odd widths on black, so chroma edges fall
+/// inside the half-resolution chroma samples. The sharp conversion keeps
+/// them closer to the source than the plain one at the same quality, and
+/// both stay the same image size and opaque.
+#[test]
+fn sharp_lossy_webp_keeps_saturated_edges_closer() {
+    let source = RgbaImage::from_fn(96, 96, |x, y| {
+        if (x / 3 + y / 5) % 2 == 1 {
+            image::Rgba([230, 20, 30, 255])
+        } else {
+            image::Rgba([10, 10, 40, 255])
+        }
+    });
+    let mut scores = Vec::new();
+    for chroma in [WebpChroma::Standard, WebpChroma::Sharp] {
+        let bytes = encode_webp_lossy(source.as_raw(), 96, 96, 70.0, chroma, None).unwrap();
+        assert_eq!(&bytes[12..16], b"VP8 ", "{chroma:?}");
+        let mut decoded = Vec::new();
+        assert_eq!(
+            decode_webp_into(&bytes, u64::MAX, &mut decoded).unwrap(),
+            (96, 96)
+        );
+        scores.push(psnr_rgb(source.as_raw(), &decoded));
+    }
+    assert!(scores[1] > scores[0] + 0.5, "{scores:?}");
+}
+
+#[test]
+fn lossy_webp_round_trips_through_libwebp_and_image() {
+    let source = gradient(200, 300, |_, _| 255);
+    let bytes = encode_webp_lossy(source.as_raw(), 200, 300, 90.0, WebpChroma::Standard, None)
+        .expect("encode");
+    assert_eq!(
+        image::guess_format(&bytes).unwrap(),
+        image::ImageFormat::WebP
+    );
+    assert_eq!(webp_dimensions(&bytes), Some((200, 300)));
+    // Opaque input is written as plain VP8, with no alpha.
+    assert_eq!(&bytes[12..16], b"VP8 ");
+
+    let mut decoded = vec![1, 2, 3];
+    let (width, height) = decode_webp_into(&bytes, u64::MAX, &mut decoded).expect("decode");
+    assert_eq!((width, height), (200, 300));
+    assert!(
+        decoded
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .all(|pixel| pixel[3] == 255)
+    );
+    let psnr = psnr_rgb(source.as_raw(), &decoded);
+    assert!(psnr > 35.0, "{psnr} dB");
+
+    // Readable by another decoder too, with the same pixels.
+    let other = image::load_from_memory_with_format(&bytes, image::ImageFormat::WebP)
+        .expect("image reads libwebp output")
+        .to_rgba8();
+    assert!(psnr_rgb(&decoded, other.as_raw()) > 45.0);
+
+    // Lossy at q90 is far smaller than the pixels.
+    assert!(bytes.len() < source.as_raw().len() / 10, "{}", bytes.len());
+}
+
+/// A little-endian TIFF block whose only tag is the image description.
+fn description_exif(text: &[u8]) -> Vec<u8> {
+    let mut text = text.to_vec();
+    text.push(0);
+    let mut tiff = b"II*\0".to_vec();
+    tiff.extend_from_slice(&8u32.to_le_bytes());
+    tiff.extend_from_slice(&1u16.to_le_bytes());
+    tiff.extend_from_slice(&0x010Eu16.to_le_bytes());
+    tiff.extend_from_slice(&2u16.to_le_bytes());
+    tiff.extend_from_slice(&(text.len() as u32).to_le_bytes());
+    tiff.extend_from_slice(&26u32.to_le_bytes());
+    tiff.extend_from_slice(&0u32.to_le_bytes());
+    tiff.extend_from_slice(&text);
+    tiff
+}
+
+#[test]
+fn lossy_webp_carries_exif_with_and_without_alpha() {
+    let exif = description_exif(b"scryer-test:marker");
+    for alpha in [255u8, 128] {
+        let source = gradient(50, 75, |x, _| if x < 25 { alpha } else { 255 });
+        let bytes = encode_webp_lossy(
+            source.as_raw(),
+            50,
+            75,
+            90.0,
+            WebpChroma::Standard,
+            Some(&exif),
+        )
+        .expect("encode");
+        assert_eq!(&bytes[12..16], b"VP8X");
+        let riff = u32::from_le_bytes(bytes[4..8].try_into().unwrap()) as usize;
+        assert_eq!(riff + 8, bytes.len());
+        let reader = exif::Reader::new()
+            .read_from_container(&mut std::io::Cursor::new(&bytes))
+            .expect("EXIF found");
+        let field = reader
+            .get_field(exif::Tag::ImageDescription, exif::In::PRIMARY)
+            .expect("description");
+        assert_eq!(field.display_value().to_string(), "\"scryer-test:marker\"");
+        let mut decoded = Vec::new();
+        assert_eq!(
+            decode_webp_into(&bytes, u64::MAX, &mut decoded).unwrap(),
+            (50, 75)
+        );
+        let decoded_alpha = decoded[3];
+        assert!(
+            decoded_alpha.abs_diff(alpha) <= 2,
+            "{decoded_alpha} vs {alpha}"
+        );
+        let other = image::load_from_memory_with_format(&bytes, image::ImageFormat::WebP)
+            .expect("image reads it");
+        assert_eq!((other.width(), other.height()), (50, 75));
+    }
+}
+
+#[test]
+fn webp_refusals_carry_their_kind() {
+    let source = gradient(30, 40, |_, _| 255);
+    let bytes =
+        encode_webp_lossy(source.as_raw(), 30, 40, 90.0, WebpChroma::Standard, None).unwrap();
+    let mut out = Vec::new();
+    let refused = decode_webp_into(&bytes, 30 * 40 - 1, &mut out).expect_err("over the limit");
+    assert_eq!(
+        refused,
+        ImageError::DimensionsTooLarge {
+            width: 30,
+            height: 40,
+            max_pixels: 30 * 40 - 1,
+            pixels: 30 * 40,
+        }
+    );
+    let refused =
+        decode_webp_into(&bytes[..bytes.len() / 2], u64::MAX, &mut out).expect_err("truncated");
+    assert!(
+        matches!(refused, ImageError::DecodeFailed(_)),
+        "{refused:?}"
+    );
+    for (pixels, width, height) in [(&[0u8; 12][..], 2, 2), (&[][..], 0, 0)] {
+        let refused = encode_webp_lossy(pixels, width, height, 90.0, WebpChroma::Standard, None)
+            .expect_err("refused");
+        assert!(
+            matches!(refused, ImageError::EncodeFailed(_)),
+            "{refused:?}"
+        );
+    }
+}
+
+/// rav1d's assembly is built in: without its `asm` feature the run-time
+/// CPU detection always answers empty, and on x86-64 and aarch64 every CPU
+/// has at least SSE2 or NEON.
+#[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
+#[test]
+fn the_decoder_dispatches_to_assembly() {
+    let flags = rav1d::src::cpu::CpuFlags::run_time_detect();
+    assert!(!flags.is_empty(), "rav1d was built without its assembly");
+}

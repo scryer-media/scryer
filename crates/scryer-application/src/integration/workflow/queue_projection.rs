@@ -38,6 +38,15 @@ fn build_download_queue_status_detail(item: &DownloadQueueItem) -> String {
     push_queue_status_detail(&mut values, &mut seen, item.import_error_message.as_deref());
     values.join("\n")
 }
+/// Whether the item is a disc import whose title a disc job is copying, or
+/// is queued to copy.
+fn waits_for_disc_copy(item: &DownloadQueueItem) -> bool {
+    matches!(
+        item.import_status,
+        Some(ImportStatus::Skipped | ImportStatus::Failed)
+    ) && item.attention_reason_code.as_deref()
+        == Some(crate::error_reasons::import::DISC_REMUX_QUEUED)
+}
 fn base_download_queue_display_state(item: &DownloadQueueItem) -> DownloadDisplayState {
     if matches!(item.tracked_state, Some(TrackedDownloadState::Ignored | TrackedDownloadState::ImportDismissed)) {
         return DownloadDisplayState::Ignored;
@@ -45,6 +54,12 @@ fn base_download_queue_display_state(item: &DownloadQueueItem) -> DownloadDispla
 
     if item.state == DownloadQueueState::Failed {
         return DownloadDisplayState::Failed;
+    }
+
+    // A disc title whose copy a disc job runs is an import in progress: the
+    // job places it when the copy ends.
+    if waits_for_disc_copy(item) {
+        return DownloadDisplayState::Importing;
     }
 
     match item.import_status {
@@ -194,6 +209,8 @@ pub struct DownloadImportActions {
     pub mark_failed: bool,
     pub dismiss_import_warning: bool,
     pub resume_import_tracking: bool,
+    /// Run the automatic import now instead of waiting out its retry backoff.
+    pub retry_import_now: bool,
 }
 
 /// Whether the download is in a state a manual import may be started against,
@@ -224,6 +241,35 @@ pub fn download_queue_item_allows_manual_import(item: &DownloadQueueItem) -> boo
         display_state,
         DownloadDisplayState::ImportBlocked | DownloadDisplayState::ImportFailed
     ) || finished_never_imported
+        || automatic_import_waits_in_retry_backoff(item, display_state)
+}
+
+/// Whether the download's automatic import could not finish and waits out its
+/// backoff before the next attempt, with no manual import of the operator's
+/// queued against it. Nothing runs against the download in the meantime, so
+/// the operator may import it by hand instead of waiting. The import that
+/// then runs and the automatic re-attempt never overlap: both take the
+/// download's source permit.
+fn automatic_import_waits_in_retry_backoff(
+    item: &DownloadQueueItem,
+    display_state: DownloadDisplayState,
+) -> bool {
+    let manual_import_queued = item.import_type == Some(scryer_domain::ImportType::ManualImport)
+        && item.import_status.is_some_and(ImportStatus::is_active);
+    display_state == DownloadDisplayState::ImportPending
+        && item.tracked_state == Some(TrackedDownloadState::ImportPending)
+        && item.tracked_import_retry_at.is_some()
+        && !manual_import_queued
+}
+
+/// Whether the operator may run the download's automatic import now instead of
+/// waiting out its retry backoff: the same state that opens it to a manual
+/// import while it waits.
+///
+/// The retry-now mutation enforces exactly this, so the button and the rule
+/// the server applies are the same rule.
+pub fn download_queue_item_allows_retry_import_now(item: &DownloadQueueItem) -> bool {
+    automatic_import_waits_in_retry_backoff(item, derive_download_queue_display_state(item))
 }
 
 /// Whether the operator may ignore this download right now: its import is
@@ -253,14 +299,14 @@ pub fn derive_download_queue_import_actions(item: &DownloadQueueItem) -> Downloa
     let facet = item
         .facet
         .as_deref()
-        .map(str::trim)
-        .unwrap_or_default()
+        .map_or_default(str::trim)
         .to_ascii_lowercase();
     let manual_import = item.title_id.is_some() && download_queue_item_allows_manual_import(item);
 
     DownloadImportActions {
         dismiss_import_warning: !busy && item.download_id.is_some() && item.tracked_state == Some(TrackedDownloadState::ImportBlocked),
         resume_import_tracking: !busy && item.download_id.is_some() && item.tracked_state == Some(TrackedDownloadState::ImportDismissed),
+        retry_import_now: automatic_import_waits_in_retry_backoff(item, display_state),
         manual_import_interactive: manual_import && matches!(facet.as_str(), "series" | "anime"),
         manual_import_direct: manual_import && facet == "movie",
         assign_title: !busy && item.tracked_state == Some(TrackedDownloadState::ImportBlocked),
@@ -518,10 +564,19 @@ fn annotate_download_queue_item(
             item.client_type = primary_client.client_type.clone();
         }
     }
-    item.attention_required = matches!(
-        classify_download_queue_item(&item).bucket,
-        DownloadQueueBucket::Import | DownloadQueueBucket::HistoryFailed
-    );
+    refresh_download_queue_item_attention(&mut item);
+    item
+}
+/// Whether the row asks for the operator, from what it shows now. A row
+/// changed after it was read, such as by an import's stored result, is
+/// judged again here so it never keeps the answer of its earlier state.
+pub(crate) fn refresh_download_queue_item_attention(item: &mut DownloadQueueItem) {
+    // A disc copy that is queued or running asks nothing of the operator.
+    item.attention_required = !waits_for_disc_copy(item)
+        && matches!(
+            classify_download_queue_item(item).bucket,
+            DownloadQueueBucket::Import | DownloadQueueBucket::HistoryFailed
+        );
     if item.attention_reason.is_none() {
         item.attention_reason = if item.attention_required {
             Some("requires attention".to_string())
@@ -529,7 +584,6 @@ fn annotate_download_queue_item(
             None
         };
     }
-    item
 }
 fn download_queue_projection_key(item: &DownloadQueueItem) -> String {
     if item.client_id.trim().is_empty() {

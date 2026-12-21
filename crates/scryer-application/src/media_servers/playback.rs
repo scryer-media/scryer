@@ -47,6 +47,9 @@ impl AppUseCase {
                     )
                 })?;
             }
+            // A season row only names the provider's season item; seasons
+            // have no playback link of their own.
+            MediaServerPlaybackEntityKind::Season => return Ok(Vec::new()),
         }
 
         let key = (entity_kind, entity_id.to_string());
@@ -221,6 +224,8 @@ mod tests {
             api_key: None,
             emby_server_id: None,
             emby_connect_enabled: false,
+            silo_api_url: None,
+            silo_server_id: None,
             path_mappings: Vec::<MediaServerPathMapping>::new(),
             created_at: Utc::now(),
             updated_at: Utc::now(),

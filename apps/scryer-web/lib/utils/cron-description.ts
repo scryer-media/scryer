@@ -23,6 +23,16 @@ const CRONSTRUE_LOCALE_BY_UI_LANGUAGE: Record<string, string> = {
   rus: "ru",
   nld: "nl",
   ces: "cs",
+  dan: "da",
+  fin: "fi",
+  hun: "hu",
+  nor: "nb",
+  pol: "pl",
+  ron: "ro",
+  srp: "sr",
+  swe: "sv",
+  tur: "tr",
+  ukr: "uk",
 };
 
 const ENGLISH = "en";
@@ -42,6 +52,16 @@ const LOCALE_LOADERS: Record<string, () => Promise<unknown>> = {
   ru: () => import("cronstrue/locales/ru.js"),
   nl: () => import("cronstrue/locales/nl.js"),
   cs: () => import("cronstrue/locales/cs.js"),
+  da: () => import("cronstrue/locales/da.js"),
+  fi: () => import("cronstrue/locales/fi.js"),
+  hu: () => import("cronstrue/locales/hu.js"),
+  nb: () => import("cronstrue/locales/nb.js"),
+  pl: () => import("cronstrue/locales/pl.js"),
+  ro: () => import("cronstrue/locales/ro.js"),
+  sr: () => import("cronstrue/locales/sr.js"),
+  sv: () => import("cronstrue/locales/sv.js"),
+  tr: () => import("cronstrue/locales/tr.js"),
+  uk: () => import("cronstrue/locales/uk.js"),
 };
 
 const loadedLocales = new Set<string>([ENGLISH]);

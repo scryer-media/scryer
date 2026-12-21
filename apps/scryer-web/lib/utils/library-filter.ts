@@ -22,6 +22,46 @@ export function normalizeLibraryFilterSelection(
     : normalized;
 }
 
+/**
+ * What the library picker shows as checked. An empty filter means every
+ * library, so every box is checked, unless the user cleared them through the
+ * all-libraries option to pick a few from nothing.
+ */
+export function checkedLibraryIds(
+  selectedLibraryIds: string[],
+  libraries: LibraryRecord[],
+  cleared: boolean,
+): string[] {
+  if (selectedLibraryIds.length > 0) {
+    return selectedLibraryIds;
+  }
+  return cleared ? [] : libraries.map((library) => library.id);
+}
+
+/**
+ * The picker state after the all-libraries option is activated. While every
+ * library is checked it unchecks them all, so the user can pick a few without
+ * unchecking the rest one by one; otherwise it checks them all again. The
+ * filter itself stays "every library" either way.
+ *
+ * A form whose empty selection is saved as "every library" passes
+ * `allowUncheckAll: false`, so the option only ever checks every library and
+ * the boxes never show nothing checked for a value that means all of them.
+ */
+export function toggleAllLibraries(
+  selectedLibraryIds: string[],
+  libraries: LibraryRecord[],
+  cleared: boolean,
+  allowUncheckAll = true,
+): { selectedLibraryIds: string[]; cleared: boolean } {
+  const allChecked =
+    allowUncheckAll &&
+    libraries.length > 0 &&
+    checkedLibraryIds(selectedLibraryIds, libraries, cleared).length ===
+      libraries.length;
+  return { selectedLibraryIds: [], cleared: allChecked };
+}
+
 export function selectedLibraryIdsToQueryValue(
   selectedLibraryIds: string[],
 ): string[] | null {

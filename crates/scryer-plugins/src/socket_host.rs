@@ -560,11 +560,18 @@ fn tls_config() -> Result<Arc<ClientConfig>, SocketError> {
         ));
     }
 
-    Ok(Arc::new(
-        ClientConfig::builder()
-            .with_root_certificates(roots)
-            .with_no_client_auth(),
-    ))
+    let provider = Arc::new(rustls::crypto::aws_lc_rs::default_provider());
+    let config = ClientConfig::builder_with_provider(provider)
+        .with_safe_default_protocol_versions()
+        .map_err(|error| {
+            socket_error(
+                SocketErrorCode::TlsVerificationFailed,
+                format!("TLS configuration failed: {error}"),
+            )
+        })?
+        .with_root_certificates(roots)
+        .with_no_client_auth();
+    Ok(Arc::new(config))
 }
 
 /// Project a socket failure onto the SDK's error shape for the host-call door.
@@ -629,6 +636,7 @@ mod tests {
         NotificationCapabilities, NotificationDescriptor, PluginDescriptor, ProviderDescriptor,
         SDK_VERSION, SocketPermission, current_sdk_constraint,
     };
+    use std::assert_matches;
 
     #[test]
     fn disabled_socket_host_denies_open() {
@@ -649,10 +657,7 @@ mod tests {
         let SocketCallError::Socket(error) = error else {
             panic!("a permission denial is a socket answer, not a host fault");
         };
-        assert!(
-            matches!(error.code, SocketErrorCode::PermissionDenied),
-            "{error:?}"
-        );
+        assert_matches!(error.code, SocketErrorCode::PermissionDenied, "{error:?}");
     }
 
     #[test]

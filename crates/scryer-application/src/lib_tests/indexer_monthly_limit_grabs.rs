@@ -894,6 +894,7 @@ async fn replace_early_refused_by_a_monthly_limit_keeps_the_existing_download() 
             request_signature: None,
             scope: SubmissionScope::Title,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("record submission");
@@ -986,6 +987,7 @@ async fn retry_refused_by_a_monthly_limit_keeps_the_failed_submission_it_would_r
             ),
             scope: SubmissionScope::Title,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("record submission");

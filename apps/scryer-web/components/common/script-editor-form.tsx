@@ -23,6 +23,10 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { useTranslate } from "@/lib/context/translate-context";
 import { LOWERCASE_FACET_IDS } from "@/lib/facets/selection";
 import {
+  scriptInterpreterFor,
+  useScriptInterpreterAvailability,
+} from "@/lib/hooks/use-script-interpreter-availability";
+import {
   SCRIPT_LANGUAGES,
   type PostProcessingScriptDraft,
   type ScriptLanguageValue,
@@ -76,6 +80,8 @@ export function ScriptEditorForm({
 }: ScriptEditorFormProps) {
   const t = useTranslate();
   const isScheduled = trigger === "SCHEDULE";
+  const availability = useScriptInterpreterAvailability();
+  const interpreter = scriptInterpreterFor(availability.report, draft.language);
 
   /** The control id and, when a legacy id holds the control, the wrapper id. */
   const ids = (key: string, legacySuffix: string) =>
@@ -196,6 +202,23 @@ export function ScriptEditorForm({
             icon: <ScriptLanguageIcon language={language} />,
           }))}
         />
+        {interpreter && interpreter.status !== "AVAILABLE" ? (
+          <p
+            id="script-editor-interpreter-warning"
+            role="status"
+            className="text-xs text-[var(--scry-warning-text)]"
+          >
+            {interpreter.status === "UNSUPPORTED_PLATFORM"
+              ? t("script.editor.interpreterUnsupported", {
+                  language: t(
+                    `script.language.${draft.language.toLowerCase()}`,
+                  ),
+                })
+              : t("script.editor.interpreterNotFound", {
+                  command: interpreter.command,
+                })}
+          </p>
+        ) : null}
       </div>
 
       {/* Script Content */}

@@ -1,4 +1,5 @@
 use super::*;
+use std::assert_matches;
 
 /// A library root under a temp folder and one title with no recorded folder.
 struct MissingFolderFixture {
@@ -119,14 +120,12 @@ impl MissingFolderFixture {
             .app
             .preview_delete_title_files(&self.admin, &self.title_id)
             .await;
-        assert!(
-            matches!(
-                preview,
-                Err(AppError::ValidationRefused {
-                    reason: "title_folder_unknown",
-                    ..
-                })
-            ),
+        assert_matches!(
+            preview,
+            Err(AppError::ValidationRefused {
+                reason: "title_folder_unknown",
+                ..
+            }),
             "preview should refuse: {preview:?}"
         );
         let bulk = self
@@ -136,14 +135,12 @@ impl MissingFolderFixture {
             .expect("bulk preview");
         assert!(bulk.items[0].error.is_some(), "bulk preview should refuse");
         let deleted = self.delete_with_files("stale-or-forged".into()).await;
-        assert!(
-            matches!(
-                deleted,
-                Err(AppError::ValidationRefused {
-                    reason: "title_folder_unknown",
-                    ..
-                })
-            ),
+        assert_matches!(
+            deleted,
+            Err(AppError::ValidationRefused {
+                reason: "title_folder_unknown",
+                ..
+            }),
             "delete should refuse: {deleted:?}"
         );
         assert!(self.title_exists().await);
@@ -509,7 +506,7 @@ async fn title_delete_catalog_failure_retains_media_and_folder_for_fresh_preview
         .delete_with_files(preview.fingerprint)
         .await
         .unwrap_err();
-    assert!(matches!(error, AppError::RepositoryFailed { .. }));
+    assert_matches!(error, AppError::RepositoryFailed { .. });
     assert_eq!(
         error.reason(),
         Some(crate::title_delete::CATALOG_CLEANUP_FAILED)

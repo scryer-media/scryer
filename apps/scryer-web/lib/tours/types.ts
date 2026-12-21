@@ -8,6 +8,13 @@ export type TourGateContext = {
   permissions: ReturnType<typeof usePermissions>;
   /** The viewport is phone-sized and the sidebar is folded away. */
   isMobile: boolean;
+  /**
+   * The first catalog this account sees (`movies`, `series` or `anime`), or
+   * null when it sees none.
+   */
+  catalogView: string | null;
+  /** Transcoding is offered on this instance (see `useTranscodingAvailable`). */
+  transcodingAvailable: boolean;
 };
 
 export type TourGate = (context: TourGateContext) => boolean;
@@ -20,7 +27,7 @@ export type TourGate = (context: TourGateContext) => boolean;
  */
 export type TourTarget = readonly string[];
 
-/** Illustrations a step may show in its card when it has no spotlight. */
+/** Illustrations a step may show in its card. */
 export type TourIcon =
   | "sparkles"
   | "search"
@@ -38,6 +45,25 @@ export type TourIcon =
   | "notifications"
   | "plugins";
 
+/** A menu entry on the way to a step's page. `:catalog` stands for the viewer's first catalog. */
+export type TourHop = {
+  /** Translation key of the entry's own label. */
+  labelKey: string;
+  /** The entry, named as it appears once the hop before it has opened. */
+  target: TourTarget;
+  /** The page the entry opens; the last hop's is the step's page. */
+  route: string;
+};
+
+export type TourPath = {
+  /** The id of the menu section that holds the first entry, e.g. `catalogs`. */
+  section: string;
+  hops: readonly TourHop[];
+};
+
+/** A panel a tour can show as a demonstration. */
+export type TourPanel = "notifications" | "runningJobs";
+
 export type TourStep = {
   /** Unique within its tour; used for keys and diagnostics. */
   id: string;
@@ -47,8 +73,8 @@ export type TourStep = {
   bodyKey: string;
   icon?: TourIcon;
   /**
-   * Element to spotlight. When it is absent, or does not appear in time, the
-   * card shows centered on its own; the step still reads correctly.
+   * Element to spotlight. Until it shows, or when it never does, the page is
+   * only dimmed; the step still reads correctly.
    */
   target?: TourTarget;
   /**
@@ -61,19 +87,23 @@ export type TourStep = {
    * panel which is closed on a narrower screen.
    */
   fallbackTarget?: TourTarget;
-  /** Route to open before the step shows, when its target lives elsewhere. */
-  route?: string;
   /**
-   * The navigation entry that opens `route`. Before the page changes, the card
-   * points at it, so the viewer sees how the tour got there and can find the
-   * page again. Left out on a phone, where the sidebar is folded away.
+   * The way to the page the step is about. The step lights each menu entry in
+   * turn and opens its page, as the viewer would by clicking, then points at
+   * `target`. The card names the whole way for as long as the step shows.
    */
-  via?: TourTarget;
+  path?: TourPath;
   /**
-   * A button that opens a route and ends the tour as completed, e.g. "Open
-   * request rules" on the last stop of a highlight tour.
+   * A panel the step shows on the page it is on, with sample content, then
+   * points at `target` in it. With an `opener`, the control that opens the
+   * panel, the step lights that first.
    */
-  action?: { labelKey: string; route: string };
+  panel?: { id: TourPanel; opener?: TourTarget };
+  /**
+   * Loads the code of the pages `path` opens. The tour calls it one step
+   * ahead, so they open without a wait. Every step with a `path` has one.
+   */
+  load?: () => Promise<unknown>;
   /** The step is left out when this returns false. */
   when?: TourGate;
 };
@@ -93,6 +123,11 @@ export type TourDefinition = {
    * newest unseen highlights tour is the one offered.
    */
   release?: string;
+  /**
+   * Where the tour leaves the viewer once its last step is done. `search`
+   * opens the app's search and invites them to use it.
+   */
+  finish?: "search";
   /** The tour is not offered when this returns false. */
   when?: TourGate;
   steps: readonly TourStep[];

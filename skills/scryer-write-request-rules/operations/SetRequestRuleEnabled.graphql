@@ -1,0 +1,9 @@
+# Enable or disable a request rule. Side effect: confirm with the operator first.
+# Variables: {"ruleSetId": "<id>", "enabled": true}
+mutation SetRequestRuleEnabled($ruleSetId: ID!, $enabled: Boolean!) {
+  setRequestRuleEnabled(ruleSetId: $ruleSetId, enabled: $enabled) {
+    id
+    name
+    enabled
+  }
+}

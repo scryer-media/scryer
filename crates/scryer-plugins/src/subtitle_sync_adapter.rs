@@ -79,7 +79,7 @@ const GUEST_SCRATCH_ROOT: &str = "/scratch";
 /// Alignment decodes and correlates a whole audio track, so it keeps the
 /// hour-long budget the Preview 1 runner used rather than the 30s budget a
 /// catalog lookup runs under.
-const SUBTITLE_SYNC_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(60 * 60);
+const SUBTITLE_SYNC_TIMEOUT: std::time::Duration = std::time::Duration::from_hours(1);
 const MAX_REWRITTEN_SUBTITLE_BYTES: u64 = 16 * 1024 * 1024;
 
 /// A subtitle-sync plugin, backed by the subtitle component world.
@@ -298,7 +298,10 @@ impl PreparedSubtitleSyncCommand {
             subtitle_spans: Vec::new(),
             max_offset_seconds: job.max_offset_seconds,
             sync_options: Some(job.sync_options),
-            selector: Some(AudioStreamSelector::Default),
+            selector: Some(match job.audio_language.clone() {
+                Some(language) => AudioStreamSelector::Language { language },
+                None => AudioStreamSelector::Default,
+            }),
             expected_codec: job.expected_codec,
         };
 
@@ -522,6 +525,8 @@ mod tests {
     use super::*;
     use scryer_plugin_sdk::SubtitleSyncOptions;
     use scryer_plugin_sdk::host::{PluginConfigGetRequest, PluginHostRequest, PluginHostResponse};
+    #[cfg(unix)]
+    use std::assert_matches;
 
     fn sample_job() -> SubtitleSyncJob {
         SubtitleSyncJob {
@@ -535,6 +540,7 @@ mod tests {
             sync_options: SubtitleSyncOptions::default(),
             expected_codec: None,
             media_metadata: None,
+            audio_language: None,
         }
     }
 
@@ -598,11 +604,9 @@ mod tests {
             .align_response_to_port(response)
             .expect_err("symlink escape must be rejected");
 
-        assert!(
-            matches!(
-                error,
-                AppError::Validation(_) | AppError::ValidationRefused { .. }
-            ),
+        assert_matches!(
+            error,
+            AppError::Validation(_) | AppError::ValidationRefused { .. },
             "expected a validation error, got {error:?}"
         );
         // The secret bytes must never surface, not even in the error text.
@@ -627,11 +631,9 @@ mod tests {
         let error = prepared
             .align_response_to_port(response)
             .expect_err("symlink output must be rejected");
-        assert!(
-            matches!(
-                error,
-                AppError::Validation(_) | AppError::ValidationRefused { .. }
-            ),
+        assert_matches!(
+            error,
+            AppError::Validation(_) | AppError::ValidationRefused { .. },
             "expected a validation error, got {error:?}"
         );
     }
@@ -666,6 +668,25 @@ mod tests {
             panic!("prepared command is an align request");
         };
         request
+    }
+
+    /// A chosen audio language reaches the engine as its stream selector;
+    /// without one the engine takes the default track.
+    #[test]
+    fn a_chosen_audio_language_becomes_the_stream_selector() {
+        let prepared = PreparedSubtitleSyncCommand::new(sample_job()).expect("prepare command");
+        assert!(matches!(
+            align_request(&prepared).selector,
+            Some(AudioStreamSelector::Default)
+        ));
+
+        let mut job = sample_job();
+        job.audio_language = Some("jpn".to_string());
+        let prepared = PreparedSubtitleSyncCommand::new(job).expect("prepare command");
+        assert!(matches!(
+            &align_request(&prepared).selector,
+            Some(AudioStreamSelector::Language { language }) if language == "jpn"
+        ));
     }
 
     /// Every guest path in the align request is `/`-joined, even when the

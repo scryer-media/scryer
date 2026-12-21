@@ -17,12 +17,24 @@
 ## File preservation and deletion changes
 
 - Unexpected deletion of user files is never acceptable. Preserving user files is a hard correctness requirement, including during errors, retries, cancellation, recovery, and cleanup.
-- The approval boundary is new or expanded deletion behavior, not editing code that happens to contain deletion logic. Obtain explicit approval in the current conversation before introducing deletion outside an already approved workflow, adding deletion triggers or classes of target files, broadening target selection or recursion, shortening retention, or weakening ownership checks or other deletion safeguards. This applies equally to direct deletion calls and indirect changes to callers, path resolution, cleanup, retries, or failure handling.
+- **User files** are anything Scryer did not create or that holds the operator's content: media, subtitles, supplied artwork, downloads, backups, and everything in a library, download or recycle folder. This section applies to them in full.
+- **Deleting user files must be sane and match what the product means.** Within that, always recommend the best approach; do not pick a worse design to avoid the question.
+- **Working files** are files Scryer created, in a directory Scryer owns, under a name Scryer builds: staging, partials, caches, rendered copies. Design them for correctness and one canonical path. Changing how they are named, staged or cleaned up needs no deletion approval.
+- Working-file removal still goes through the disk service, targets only names Scryer builds in its own directory, and has synthetic-fixture tests that prove neighbours survive.
+- If creator, directory or name is uncertain, it is a user file. So is a rendered output the operator can keep or replace.
+- Report any change to working-file cleanup at handoff, including what covers files left by older versions.
+- The approval boundary is new or expanded deletion of **user files**, not editing code that contains deletion logic and not cleanup of working files. Obtain explicit approval in the current conversation before introducing deletion outside an already approved workflow, adding deletion triggers or classes of target files, broadening target selection or recursion, shortening retention, or weakening ownership checks or other deletion safeguards. This applies equally to direct deletion calls and indirect changes to callers, path resolution, cleanup, retries, or failure handling.
 - Within an authorized implementation task, proceed without a separate deletion approval for behavior-preserving maintenance, including Clippy fixes, formatting, renames, equivalent refactors, comments, and tests. Removing or restricting deletion, strengthening safeguards, and fixing an existing workflow to match its established, approved deletion contract also do not require a separate deletion approval. Confirm that the change stays within that contract; do not treat the mere presence of a deletion call or a change in a deletion-related file as a reason to ask.
 - When a change would cross the approval boundary, inspect the affected paths and describe the concrete expansion: current and proposed behavior, newly eligible files or triggers, safeguards, and validation. General instructions to implement, refactor, fix, optimize, or finish do not authorize that expansion. Continue independent work while approval is pending; do not implement the expansion first. If the existing contract is unclear, identify the specific unresolved behavior rather than requesting blanket approval for routine maintenance.
 - Approval is limited to the specifically described deletion behavior. Approval to change code does not authorize running it against user data or any application instance; execution requires separately established authorization for the exact target and environment.
 - When file ownership, target boundaries, or deletion intent is uncertain, preserve the files and report the ambiguity. Do not infer permission from a file being untracked, unmatched, orphaned, a duplicate, or located on shared storage. Backups or recoverability do not make unexpected deletion acceptable.
 - Validate changes to deletion behavior with isolated synthetic fixtures that prove intended deletion and preservation of unrelated files, including relevant failure paths. For behavior-preserving maintenance, use the relevant existing checks under the normal validation cadence; do not require new deletion tests solely because deletion code was touched. Never use real user files as deletion test fixtures.
+
+## File roles
+
+- **Only the operator promotes a file to primary.** No import, scan, sweep, repair, timer or other automatic path changes an additional file into the primary one.
+- **A replacement inherits the role.** A file that replaces an existing file, as in an upgrade, takes the role of the file it replaces, for every episode it covers, in the same transaction as the swap. That is not a promotion.
+- **Poster overlays ignore roles.** Overlay masters and copies depend only on whether a title or episode has at least one file. They never read a file's role or a quality profile slot.
 
 ## Context and edits
 
@@ -75,11 +87,11 @@ An administrator can also turn a facet off for the whole instance in Settings â†
 
 ## Translations
 
-The web app ships 14 locales in `apps/scryer-web/lib/i18n/locales/`: `en`, `cs`, `de`, `es`, `fr`, `it`, `ja`, `ko`, `nl`, `pt_BR`, `ru`, `zh_CN`, `zh_HK` and `zh_TW`. English is the source, and every other locale stays at full parity with it. `lib/i18n/locale-coverage.test.ts` enforces this in CI.
+The web app ships 25 locales in `apps/scryer-web/lib/i18n/locales/`: `en`, `cs`, `da`, `de`, `el`, `es`, `fi`, `fr`, `hu`, `it`, `ja`, `ko`, `nb`, `nl`, `pl`, `pt_BR`, `ro`, `ru`, `sr`, `sv`, `tr`, `uk`, `zh_CN`, `zh_HK` and `zh_TW`. English is the source, and every other locale stays at full parity with it. `lib/i18n/locale-coverage.test.ts` enforces this in CI.
 
-- **A new string lands in all 14 locales in the same change.** Add the key to `en.ts` and a real translation to each of the other 13 files. Do not copy the English value as a placeholder. A value stays identical to English only when that is the correct translation: a product name, a code, a unit, or a string that is only placeholders.
-- **A reworded English string is retranslated.** When the meaning of an `en.ts` value changes, update all 13 translations in the same change. The coverage test cannot see a stale translation.
-- **A removed string leaves every locale.** Delete the key from all 14 files. No locale keeps a key that `en.ts` does not have.
+- **A new string lands in all 25 locales in the same change.** Add the key to `en.ts` and a real translation to each of the other 24 files. Do not copy the English value as a placeholder. A value stays identical to English only when that is the correct translation: a product name, a code, a unit, or a string that is only placeholders.
+- **A reworded English string is retranslated.** When the meaning of an `en.ts` value changes, update all 24 translations in the same change. The coverage test cannot see a stale translation.
+- **A removed string leaves every locale.** Delete the key from all 25 files. No locale keeps a key that `en.ts` does not have.
 - **Placeholders match exactly.** Every `{{name}}` in the English value appears in each translation, and no translation adds one.
 - **Keep each locale's own terms.** Reuse the words a locale already uses for recurring concepts (library, title, release, indexer, download client, monitored, wanted), and use the plural forms that language needs. `zh_CN` is Simplified; `zh_TW` and `zh_HK` are Traditional with their own regional vocabulary; `pt_BR` is Brazilian Portuguese.
 - **Run the translation checks** from `apps/scryer-web`: `npm run check:i18n` and `node --test "lib/i18n/*.test.ts"`.

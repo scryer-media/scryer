@@ -1,12 +1,26 @@
+#[cfg(all(test, feature = "image-processing"))]
+mod artwork_pool_tests;
+#[cfg(all(test, feature = "image-processing"))]
+mod artwork_tests;
+#[cfg(feature = "image-processing")]
+pub(crate) mod encode_policy;
 mod image_proxy_runtime;
 pub mod image_proxy_store;
 #[cfg(feature = "image-processing")]
+pub(crate) mod pixels;
+#[cfg(feature = "image-processing")]
 pub mod processor;
+#[cfg(all(test, feature = "image-processing"))]
+mod proxy_tests;
+#[cfg(feature = "image-processing")]
+pub(crate) mod sniff;
+pub(crate) mod title_artwork_store;
 pub mod title_image_store;
 pub use image_proxy_runtime::{ImageProxyBlob, ImageProxyRuntime};
 pub use image_proxy_store::ImageProxyStore;
 
-use scryer_application::{AppError, AppResult, TitleImageKind};
+pub(crate) use scryer_application::MAX_SOURCE_IMAGE_BYTES as MAX_SOURCE_BYTES;
+use scryer_application::{AppError, AppResult, ImageFormat, TitleImageKind};
 
 pub fn normalize_title_image_source_url(source_url: &str) -> AppResult<String> {
     let trimmed = source_url.trim();
@@ -98,16 +112,82 @@ pub fn synthesize_local_title_image_url(
     )
 }
 
+/// The failure for an image source that answered that the image is not
+/// there: 403, 404 or 410. Every other status, a timeout, a redirect or a
+/// wrong content type says nothing about whether the image exists.
+pub(crate) fn image_source_gone(status: reqwest::StatusCode) -> Option<AppError> {
+    matches!(
+        status,
+        reqwest::StatusCode::FORBIDDEN | reqwest::StatusCode::NOT_FOUND | reqwest::StatusCode::GONE
+    )
+    .then(|| AppError::RepositoryFailed {
+        message: format!("image source answered {status}"),
+        reason: scryer_application::error_reasons::media::IMAGE_SOURCE_GONE,
+    })
+}
+
 pub fn title_image_blob_digest(bytes: &[u8]) -> String {
     format!("blake3:{}", blake3::hash(bytes).to_hex())
 }
 
 pub fn content_type_for_format(format: String) -> String {
-    match format.trim().to_ascii_lowercase().as_str() {
-        "jpeg" | "jpg" => "image/jpeg".to_string(),
-        "png" => "image/png".to_string(),
-        "webp" => "image/webp".to_string(),
-        "avif" => "image/avif".to_string(),
-        other => format!("image/{other}"),
+    let name = format.trim().to_ascii_lowercase();
+    match ImageFormat::from_name(&name) {
+        Some(format) => format.content_type().to_string(),
+        None => format!("image/{name}"),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    /// Only a host that says the image is not there marks it gone; a server
+    /// error, a rate limit, a redirect or success says nothing about that.
+    #[test]
+    fn only_forbidden_not_found_and_gone_mean_the_image_is_gone() {
+        use reqwest::StatusCode;
+        for status in [
+            StatusCode::FORBIDDEN,
+            StatusCode::NOT_FOUND,
+            StatusCode::GONE,
+        ] {
+            let error = super::image_source_gone(status).expect("gone");
+            assert!(scryer_application::is_image_source_gone(&error), "{status}");
+        }
+        for status in [
+            StatusCode::OK,
+            StatusCode::NOT_MODIFIED,
+            StatusCode::MOVED_PERMANENTLY,
+            StatusCode::UNAUTHORIZED,
+            StatusCode::REQUEST_TIMEOUT,
+            StatusCode::TOO_MANY_REQUESTS,
+            StatusCode::INTERNAL_SERVER_ERROR,
+            StatusCode::BAD_GATEWAY,
+            StatusCode::SERVICE_UNAVAILABLE,
+            StatusCode::GATEWAY_TIMEOUT,
+        ] {
+            assert!(super::image_source_gone(status).is_none(), "{status}");
+        }
+        assert!(!scryer_application::is_image_source_gone(
+            &scryer_application::AppError::Repository("image source answered 404".into())
+        ));
+    }
+
+    #[test]
+    fn stored_formats_name_their_content_type() {
+        for (format, content_type) in [
+            ("jpeg", "image/jpeg"),
+            ("jpg", "image/jpeg"),
+            (" JPG ", "image/jpeg"),
+            ("png", "image/png"),
+            ("webp", "image/webp"),
+            ("AVIF", "image/avif"),
+            ("Gif", "image/gif"),
+        ] {
+            assert_eq!(
+                super::content_type_for_format(format.to_string()),
+                content_type,
+                "{format}"
+            );
+        }
     }
 }

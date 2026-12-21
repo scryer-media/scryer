@@ -1,0 +1,14 @@
+# List request rules with their state, scope and declared heads. Read-only. Variables: none.
+query RequestRuleSets {
+  requestRuleSets {
+    id
+    name
+    enabled
+    libraryIds
+    currentRevisionNumber
+    declaredActions {
+      heads
+      disabledQualityProfiles
+    }
+  }
+}

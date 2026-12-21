@@ -52,14 +52,9 @@ fn resolved_versions(lock: &str) -> String {
     let mut current: Option<&str> = None;
     for line in lock.lines() {
         let line = line.trim();
-        if let Some(name) = line
-            .strip_prefix("name = \"")
-            .and_then(|rest| rest.strip_suffix('"'))
-        {
+        if let Some(name) = line.strip_circumfix("name = \"", '"') {
             current = PACKAGES.contains(&name).then_some(name);
-        } else if let Some(version) = line
-            .strip_prefix("version = \"")
-            .and_then(|rest| rest.strip_suffix('"'))
+        } else if let Some(version) = line.strip_circumfix("version = \"", '"')
             && let Some(name) = current.take()
         {
             found.push(format!("{name}={version}"));

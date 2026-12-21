@@ -19,6 +19,8 @@ mutation UpdateIndexer($input: UpdateIndexerConfigInput!) {
     maxQueriesPerMinute
     maxRequestsPerMonth
     maxGrabsPerMonth
+    maxRequestsPerDay
+    maxGrabsPerDay
     storedSecretKeys
     lastHealthStatus
     lastErrorAt

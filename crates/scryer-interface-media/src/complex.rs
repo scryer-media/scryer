@@ -16,6 +16,61 @@ use crate::types::*;
 
 const RELATION_PAGE_MAX_LIMIT: i32 = 300;
 
+/// The permissions stored on a user's own account, from the request's shared
+/// load when there is one.
+async fn user_own_permissions(
+    ctx: &Context<'_>,
+    user_id: &ID,
+) -> GqlResult<Option<scryer_domain::PermissionSet>> {
+    if let Some(loaders) = loaders_from_ctx(ctx) {
+        return loaders
+            .user_own_authorization
+            .load_one(user_id.to_string())
+            .await;
+    }
+    Ok(app_from_ctx(ctx)?
+        .user_permission_sets(std::slice::from_ref(&**user_id))
+        .await
+        .map_err(to_gql_error)?
+        .remove(user_id.as_str())
+        .map(|sets| sets.own))
+}
+
+/// A title's quality profiles from the request's shared load, or null when the
+/// title is not visible to the caller.
+async fn title_quality_profiles(
+    ctx: &Context<'_>,
+    title_id: &str,
+) -> GqlResult<Option<std::sync::Arc<Vec<scryer_application::TitleQualityProfileView>>>> {
+    if let Some(loaders) = loaders_from_ctx(ctx) {
+        return loaders
+            .title_quality_profiles
+            .load_one(title_id.to_string())
+            .await;
+    }
+    let app = app_from_ctx(ctx)?;
+    let actor = actor_from_ctx(ctx)?;
+    Ok(app
+        .title_quality_profiles(&actor, &[title_id.to_string()])
+        .await
+        .map_err(to_gql_error)?
+        .remove(title_id)
+        .map(std::sync::Arc::new))
+}
+
+/// The quality profile `key` names on a title.
+async fn quality_profile_assignment(
+    ctx: &Context<'_>,
+    title_id: &str,
+    key: &scryer_domain::ProfileSlot,
+) -> GqlResult<QualityProfileAssignmentPayload> {
+    let profiles = title_quality_profiles(ctx, title_id).await?;
+    Ok(QualityProfileAssignmentPayload::from_title_profiles(
+        key,
+        profiles.as_deref().map(Vec::as_slice),
+    ))
+}
+
 /// Name both sides of each pairing from one batched title read.
 pub fn from_film_file_link(record: &scryer_application::FilmFileLink) -> FilmFileLinkPayload {
     FilmFileLinkPayload {
@@ -165,8 +220,7 @@ async fn title_content_ratings(
         .map_err(to_gql_error)?
         .into_iter()
         .next()
-        .map(|(_, ratings)| ratings)
-        .unwrap_or_default())
+        .map_or_default(|(_, ratings)| ratings))
 }
 
 /// A title's episode progress counts, through the request's loader when there is
@@ -442,7 +496,94 @@ impl TitlePayload {
 }
 
 #[ComplexObject]
+impl UserGroupMembershipPayload {
+    /// The group with its permissions, read once for every membership the
+    /// query lists; null if the group was deleted meanwhile.
+    async fn group(&self, ctx: &Context<'_>) -> GqlResult<Option<PermissionGroupPayload>> {
+        let group = match loaders_from_ctx(ctx) {
+            Some(loaders) => {
+                loaders
+                    .permission_groups
+                    .load_one(self.group_id.to_string())
+                    .await?
+            }
+            None => app_from_ctx(ctx)?
+                .permission_groups_by_ids(std::slice::from_ref(&self.group_id.to_string()))
+                .await
+                .map_err(to_gql_error)?
+                .pop(),
+        };
+        Ok(group.map(crate::mappers::from_permission_group))
+    }
+}
+
+/// Whether the caller may see what is stored on this account rather than
+/// only what checks use.
+async fn stored_permissions_visible(ctx: &Context<'_>, account_id: &ID) -> GqlResult<bool> {
+    let actor = actor_from_ctx(ctx)?;
+    app_from_ctx(ctx)?
+        .may_read_stored_permissions(&actor, account_id.as_str())
+        .await
+        .map_err(to_gql_error)
+}
+
+#[ComplexObject]
 impl UserPayload {
+    /// Application-wide permissions stored on the user's own account, without
+    /// what their groups grant. The user editor reads and saves these;
+    /// `appPermissions` is what checks use.
+    async fn own_app_permissions(&self, ctx: &Context<'_>) -> GqlResult<Vec<AppPermissionValue>> {
+        if !stored_permissions_visible(ctx, &self.id).await? {
+            return Ok(Vec::new());
+        }
+        Ok(user_own_permissions(ctx, &self.id)
+            .await?
+            .map(|permissions| crate::mappers::own_app_permission_values(&permissions))
+            .unwrap_or_default())
+    }
+
+    /// Library rows stored on the user's own account, without what their
+    /// groups grant. The user editor reads and saves these;
+    /// `libraryPermissions` is what checks use.
+    async fn own_library_permissions(
+        &self,
+        ctx: &Context<'_>,
+    ) -> GqlResult<Vec<UserLibraryPermissionGrantPayload>> {
+        if !stored_permissions_visible(ctx, &self.id).await? {
+            return Ok(Vec::new());
+        }
+        Ok(user_own_permissions(ctx, &self.id)
+            .await?
+            .map(|permissions| crate::mappers::own_library_permission_payloads(&permissions))
+            .unwrap_or_default())
+    }
+
+    /// The groups the user belongs to, one entry per group and source,
+    /// ordered by group name.
+    async fn groups(&self, ctx: &Context<'_>) -> GqlResult<Vec<UserGroupMembershipPayload>> {
+        if !stored_permissions_visible(ctx, &self.id).await? {
+            return Ok(Vec::new());
+        }
+        let memberships = match loaders_from_ctx(ctx) {
+            Some(loaders) => {
+                loaders
+                    .user_group_memberships
+                    .load_one(self.id.to_string())
+                    .await?
+            }
+            None => app_from_ctx(ctx)?
+                .permission_group_memberships_for_users(std::slice::from_ref(&*self.id))
+                .await
+                .map_err(to_gql_error)?
+                .remove(self.id.as_str()),
+        };
+        Ok(memberships
+            .unwrap_or_default()
+            .into_iter()
+            .map(crate::mappers::from_user_group_membership)
+            .collect())
+    }
+
     /// Media servers this user has an active, verified account link to, such
     /// as the server whose login created the account. Listed in link-creation
     /// order, earliest first. Pending invites and disabled links are not
@@ -474,6 +615,18 @@ impl UserPayload {
 
 #[ComplexObject]
 impl TitlePayload {
+    /// The title's quality profiles: the main one first, then each quality
+    /// profile its library adds, including those the title switched off.
+    async fn quality_profiles(
+        &self,
+        ctx: &Context<'_>,
+    ) -> GqlResult<Vec<TitleQualityProfilePayload>> {
+        let profiles = title_quality_profiles(ctx, self.id.as_str()).await?;
+        Ok(profiles
+            .map(|profiles| profiles.iter().cloned().map(Into::into).collect())
+            .unwrap_or_default())
+    }
+
     /// Effective movie availability for the instance's configured market and delay.
     async fn movie_availability(
         &self,
@@ -485,14 +638,7 @@ impl TitlePayload {
             .get_movie_availability_for_title(&actor, self.id.as_ref())
             .await
             .map_err(to_gql_error)?;
-        Ok(projection.map(|projection| MovieAvailabilityPayload {
-            status: projection.status,
-            effective_date: projection.effective_date,
-            estimated: projection.estimated,
-            reason: projection.reason,
-            market: projection.release_market,
-            minimum_availability: projection.minimum_availability,
-        }))
+        Ok(projection.map(crate::mappers::from_movie_availability_projection))
     }
 
     /// Provider-native playback links for this title, when an exact catalog mapping exists.
@@ -1777,6 +1923,29 @@ impl EpisodePayload {
 
 #[ComplexObject]
 impl TitleMediaFilePayload {
+    /// Whether the file is an encode produced from another file. An encode is
+    /// ranked on the upgrade ladder by its source.
+    async fn transcoded(&self) -> bool {
+        self.source.is_some()
+    }
+
+    /// The file this one was produced from, or null when it was not produced
+    /// from another file. Read with the file's row; selecting it costs no
+    /// further reads.
+    async fn source(&self) -> Option<crate::types::MediaFileSourcePayload> {
+        self.source
+            .as_deref()
+            .map(crate::mappers::from_media_file_source)
+    }
+
+    /// The title's quality profile this file is kept under.
+    async fn quality_profile(
+        &self,
+        ctx: &Context<'_>,
+    ) -> GqlResult<QualityProfileAssignmentPayload> {
+        quality_profile_assignment(ctx, self.title_id.as_str(), &self.profile_slot).await
+    }
+
     /// Read saved evidence and its freshness; reading never runs the scorer.
     async fn current_score_evaluation(
         &self,
@@ -1888,6 +2057,15 @@ impl MediaIssuePayload {
 
 #[ComplexObject]
 impl WantedItemPayload {
+    /// The title's quality profile this scope is wanted for. Search, pause
+    /// and resume of this item act for this profile.
+    async fn quality_profile(
+        &self,
+        ctx: &Context<'_>,
+    ) -> GqlResult<QualityProfileAssignmentPayload> {
+        quality_profile_assignment(ctx, self.title_id.as_str(), &self.profile_slot).await
+    }
+
     /// Title targeted by this wanted scope, or null when it is no longer available to the caller.
     async fn title(&self, ctx: &Context<'_>) -> GqlResult<Option<TitlePayload>> {
         let image_app = app_from_ctx(ctx)?;
@@ -2053,6 +2231,33 @@ impl WantedItemPayload {
 
 #[ComplexObject]
 impl ReleaseDecisionPayload {
+    /// The title's quality profile the release was judged for: that of the
+    /// wanted scope it was judged for. Null when that scope is no longer
+    /// available to the caller.
+    async fn quality_profile(
+        &self,
+        ctx: &Context<'_>,
+    ) -> GqlResult<Option<QualityProfileAssignmentPayload>> {
+        let item = if let Some(loaders) = loaders_from_ctx(ctx) {
+            loaders
+                .wanted_item
+                .load_one(self.wanted_item_id.to_string())
+                .await?
+        } else {
+            let app = app_from_ctx(ctx)?;
+            let actor = actor_from_ctx(ctx)?;
+            app.get_wanted_item(&actor, self.wanted_item_id.as_ref())
+                .await
+                .map_err(to_gql_error)?
+        };
+        let Some(item) = item else {
+            return Ok(None);
+        };
+        quality_profile_assignment(ctx, &item.title_id, &item.profile_slot)
+            .await
+            .map(Some)
+    }
+
     /// Title associated with this release decision, or null when it is no longer available to the caller.
     async fn title(&self, ctx: &Context<'_>) -> GqlResult<Option<TitlePayload>> {
         let image_app = app_from_ctx(ctx)?;
@@ -2221,6 +2426,15 @@ impl DownloadQueueItemPayload {
 
 #[ComplexObject]
 impl PendingReleasePayload {
+    /// The title's quality profile the release is held for: that of the
+    /// wanted scope it waits on.
+    async fn quality_profile(
+        &self,
+        ctx: &Context<'_>,
+    ) -> GqlResult<QualityProfileAssignmentPayload> {
+        quality_profile_assignment(ctx, self.title_id.as_str(), &self.profile_slot).await
+    }
+
     /// Title associated with this pending release, or null when it is no longer available to the caller.
     async fn title(&self, ctx: &Context<'_>) -> GqlResult<Option<TitlePayload>> {
         let image_app = app_from_ctx(ctx)?;

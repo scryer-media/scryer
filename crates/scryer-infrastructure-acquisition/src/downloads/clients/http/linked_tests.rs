@@ -24,7 +24,7 @@ use super::{completed_download_for, job_to_completed_download, queue_item_for};
 const BODY: &[u8] = b"synthetic-linked-payload-0123456789";
 const ETAG: &str = "\"synthetic-linked-v1\"";
 /// A failure bound only; every wait below ends on a state change.
-const WAIT_BOUND: Duration = Duration::from_secs(60);
+const WAIT_BOUND: Duration = Duration::from_mins(1);
 const OWNER_CLIENT_TYPE: &str = "synthetic-debrid";
 
 // ---------------------------------------------------------------------------
@@ -438,7 +438,7 @@ async fn a_multi_file_job_completes_into_its_folder_one_connection_at_a_time() {
     let engine = engine(dir.path(), Arc::clone(&links));
     // A checkpoint after every byte, so progress is recorded while each
     // link is in use.
-    engine.set_checkpoint_cadence(1, Duration::from_secs(3600));
+    engine.set_checkpoint_cadence(1, Duration::from_hours(1));
 
     let id = engine
         .add_linked_job(job_request(

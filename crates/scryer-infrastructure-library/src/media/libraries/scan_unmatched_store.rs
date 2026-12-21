@@ -11,13 +11,13 @@ use crate::storage::sql::json::{canonical_json_arg, json_text_or};
 
 const UNMATCHED_COLUMNS: &str = "id, library_id, facet, title_id, scan_session_id, scan_root,
     item_path, display_name, query, year_hint, reason_code, error_message,
-    search_attempts_json, status, size_bytes, created_at, updated_at";
+    search_attempts_json, status, size_bytes, linked_target, created_at, updated_at";
 
 const UPSERT_UNMATCHED_ITEM_SQL: &str = "INSERT INTO library_scan_unmatched_items
              (id, library_id, facet, title_id, scan_session_id, scan_root, item_path, display_name,
               query, year_hint, reason_code, error_message, search_attempts_json, status,
-              size_bytes, created_at, updated_at)
-             VALUES ({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
+              size_bytes, linked_target, created_at, updated_at)
+             VALUES ({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
              ON CONFLICT(library_id, item_path) DO UPDATE SET
                 id = excluded.id,
                 library_id = excluded.library_id,
@@ -35,6 +35,7 @@ const UPSERT_UNMATCHED_ITEM_SQL: &str = "INSERT INTO library_scan_unmatched_item
                 -- A rescan that cannot determine a size (folder-shaped items,
                 -- unreadable files) must not erase a size an earlier scan knew.
                 size_bytes = COALESCE(excluded.size_bytes, library_scan_unmatched_items.size_bytes),
+                linked_target = excluded.linked_target,
                 status = CASE
                     WHEN library_scan_unmatched_items.status = 'ignored' AND excluded.status = 'pending'
                         THEN library_scan_unmatched_items.status
@@ -69,6 +70,7 @@ impl LibraryScanUnmatchedStore {
             canonical_json_arg(&item.search_attempts)?,
             SqlArg::Text(item.status.as_str().to_string()),
             SqlArg::OptI64(item.size_bytes),
+            SqlArg::OptText(item.linked_target.clone()),
             self.datastore.timestamp_text_arg(&item.created_at)?,
             self.datastore.timestamp_text_arg(&item.updated_at)?,
         ])
@@ -637,6 +639,7 @@ fn row_to_library_scan_unmatched_item(row: &SqlRow) -> AppResult<LibraryScanUnma
         error_message: row.opt_text("error_message")?,
         search_attempts,
         size_bytes: row.opt_i64("size_bytes")?,
+        linked_target: row.opt_text("linked_target")?,
         created_at: row.timestamp_text("created_at")?,
         updated_at: row.timestamp_text("updated_at")?,
     })
@@ -1066,7 +1069,7 @@ mod tests {
             .map(|(k, mut item)| {
                 item.status = PendingImportStatus::Pending;
                 item.reason_code = format!("reason-{}", k % 3);
-                item.size_bytes = (k % 2 == 0).then_some(k as i64);
+                item.size_bytes = k.is_multiple_of(2).then_some(k as i64);
                 item.scan_session_id = "session-batch".to_string();
                 item.updated_at = format!("2026-03-01T00:00:{k:02}+00:00");
                 item

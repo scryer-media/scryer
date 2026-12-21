@@ -14,7 +14,9 @@ type QueueRowResult = {
   statusBadgeKey: string;
   statusLabel: string;
   canDismissImport: boolean;
+  canDirectManualImport: boolean;
   canResumeImportTracking: boolean;
+  canRetryImportNow: boolean;
   canPause: boolean;
   canResume: boolean;
 };
@@ -244,6 +246,79 @@ test("a finished download without a seeding hold keeps the completed badge", () 
   assert.equal(row.statusLabel, translations["queue.state.completed"]);
 });
 
+test("a disc title a disc job is copying reads as importing, not failed", () => {
+  const queued = (displayState: "IMPORT_FAILED" | "IMPORT_BLOCKED") =>
+    deriveQueueRowPresentation(
+      blockedItem({
+        displayState,
+        trackedState: "IMPORT_PENDING",
+        trackedMatchType: "SUBMISSION",
+        titleId: "title-1",
+        facet: "MOVIE",
+        importStatus: "SKIPPED",
+        attentionReasonCode: "IMPORT_DISC_REMUX_QUEUED",
+      }),
+      (key) =>
+        key === "error.reason.IMPORT_DISC_REMUX_QUEUED"
+          ? "The disc is being copied."
+          : key === "queue.state.importing"
+            ? "Importing"
+            : translate(key),
+    );
+
+  for (const displayState of ["IMPORT_FAILED", "IMPORT_BLOCKED"] as const) {
+    const row = queued(displayState);
+    assert.equal(row.displayStateKey, displayState);
+    assert.equal(row.statusBadgeKey, "IMPORTING");
+    assert.equal(row.statusLabel, "Importing");
+    assert.equal(row.failureReason, "The disc is being copied.");
+  }
+
+  // Any other code keeps the failure badge.
+  const failed = deriveQueueRowPresentation(
+    blockedItem({
+      displayState: "IMPORT_FAILED",
+      titleId: "title-1",
+      importStatus: "FAILED",
+      attentionReasonCode: "IMPORT_DISC_TITLE_UNCLEAR",
+    }),
+    translate,
+  );
+  assert.equal(failed.statusBadgeKey, "IMPORT_FAILED");
+});
+
+test("a disc copy that ended without its file reads as the held import it is", () => {
+  const row = deriveQueueRowPresentation(
+    blockedItem({
+      displayState: "IMPORT_FAILED",
+      trackedState: "IMPORT_BLOCKED",
+      trackedMatchType: "SUBMISSION",
+      titleId: "title-1",
+      facet: "MOVIE",
+      importStatus: "SKIPPED",
+      attentionReasonCode: "IMPORT_DISC_REMUX_ENDED",
+      importActions: {
+        dismissImportWarning: true,
+        manualImportInteractive: false,
+        manualImportDirect: true,
+        assignTitle: true,
+        ignore: true,
+        markFailed: true,
+      },
+    }),
+    (key) =>
+      key === "error.reason.IMPORT_DISC_REMUX_ENDED"
+        ? "The copy ended."
+        : translate(key),
+  );
+
+  assert.equal(row.statusBadgeKey, "IMPORT_FAILED");
+  assert.equal(row.failureReason, "The copy ended.");
+  // The actions stay the server's: the operator can review it again.
+  assert.equal(row.canDirectManualImport, true);
+  assert.equal(row.canDismissImport, true);
+});
+
 test("a warned download reads as a warning and shows the client's message", () => {
   // qBittorrent's `error` / `missingFiles` reach the queue as WARNING with the
   // client's own message, and must not be dressed up as a failed grab.
@@ -320,4 +395,25 @@ test("blocked warnings offer dismissal only when the canonical grab is known", (
     translate,
   );
   assert.equal(unknownGrab.canDismissImport, false);
+});
+
+test("retry now is offered only when the server offers it", () => {
+  const blocked = deriveQueueRowPresentation(blockedItem(), translate);
+  assert.equal(blocked.canRetryImportNow, false);
+  const waiting = deriveQueueRowPresentation(
+    blockedItem({
+      displayState: "IMPORT_PENDING",
+      trackedState: "IMPORT_PENDING",
+      importActions: {
+        manualImportInteractive: true,
+        manualImportDirect: false,
+        assignTitle: false,
+        ignore: false,
+        markFailed: true,
+        retryImportNow: true,
+      },
+    }),
+    translate,
+  );
+  assert.equal(waiting.canRetryImportNow, true);
 });

@@ -1,4 +1,4 @@
-//! Media-server watch signals (RFC 137 sections 4.4, 6.4, 7.3).
+//! Media-server watch signals.
 //!
 //! A provider-neutral store of *who watched what*, kept alongside
 //! [`crate::media_servers`] rather than inside it: connections are
@@ -20,7 +20,7 @@
 //!
 //! Jellyfin, Emby, and Plex; movies and episodes only, no show-level rollups,
 //! and no consent surface: played state is read with the connection's stored
-//! admin credential, which the RFC classifies as `server_admin` visibility.
+//! admin credential, which counts as `server_admin` visibility.
 //! Each provider is an adapter arm, not a redesign.
 //!
 //! * [`reasons`] — the stable codes stored beside an incomplete sweep's

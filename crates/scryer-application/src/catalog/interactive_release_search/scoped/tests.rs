@@ -14,7 +14,7 @@ impl IndexerClient for ControlledClient {
     ) -> AppResult<IndexerSearchResponse> {
         let (send, receive) = oneshot::channel();
         self.0.send(send).unwrap();
-        tokio::time::timeout(Duration::from_secs(120), receive)
+        tokio::time::timeout(Duration::from_mins(2), receive)
             .await
             .unwrap()
             .unwrap();
@@ -201,12 +201,12 @@ async fn expiry_cancels_a_pending_source_and_releases_its_retained_budget() {
         .unwrap();
     let weak = Arc::downgrade(&generation);
     let reader = tokio::spawn(async move { generation.page(0, 100).await });
-    let mut pending = tokio::time::timeout(Duration::from_secs(60), reads.recv())
+    let mut pending = tokio::time::timeout(Duration::from_mins(1), reads.recv())
         .await
         .unwrap()
         .unwrap();
     tokio::time::advance(raw::RAW_SEARCH_RESPONSE_DEADLINE).await;
-    let page = tokio::time::timeout(Duration::from_secs(60), reader)
+    let page = tokio::time::timeout(Duration::from_mins(1), reader)
         .await
         .unwrap()
         .unwrap()
@@ -228,10 +228,10 @@ async fn expiry_cancels_a_pending_source_and_releases_its_retained_budget() {
     // A continuously-ready yield loop prevents paused time from advancing.
     // Resume only the failure clock after the explicit expiry trigger.
     tokio::time::resume();
-    tokio::time::timeout(Duration::from_secs(60), pending.closed())
+    tokio::time::timeout(Duration::from_mins(1), pending.closed())
         .await
         .unwrap();
-    tokio::time::timeout(Duration::from_secs(60), async {
+    tokio::time::timeout(Duration::from_mins(1), async {
         while weak.upgrade().is_some() || budget.used() != 0 {
             tokio::task::yield_now().await;
         }
@@ -250,7 +250,7 @@ async fn restore_tracks_disconnected_scoped_drivers_and_late_source_cleanup() {
             .search_scoped_raw_page(principal("a"), "query".into(), sources(), 0, 100)
             .await
     });
-    let complete = tokio::time::timeout(Duration::from_secs(60), reads.recv())
+    let complete = tokio::time::timeout(Duration::from_mins(1), reads.recv())
         .await
         .unwrap()
         .unwrap();
@@ -262,7 +262,7 @@ async fn restore_tracks_disconnected_scoped_drivers_and_late_source_cleanup() {
     assert!(futures_util::poll!(&mut drain).is_pending());
     assert!(!complete.is_closed());
     complete.send(()).unwrap();
-    tokio::time::timeout(Duration::from_secs(60), drain)
+    tokio::time::timeout(Duration::from_mins(1), drain)
         .await
         .unwrap()
         .unwrap();
@@ -286,7 +286,7 @@ async fn actual_page_completion_ends_join_window_and_later_offset_reuses_the_com
             .search_scoped_raw_page(principal("a"), "query".into(), sources(), 0, 100)
             .await
     });
-    tokio::time::timeout(Duration::from_secs(60), reads.recv())
+    tokio::time::timeout(Duration::from_mins(1), reads.recv())
         .await
         .unwrap()
         .unwrap()
@@ -386,7 +386,7 @@ async fn internal_source_and_cached_page_admission_reclaim_idle_but_protect_acti
             if cached {
                 let generation = current.clone();
                 let first = tokio::spawn(async move { generation.page(0, 100).await });
-                tokio::time::timeout(Duration::from_secs(60), reads.recv())
+                tokio::time::timeout(Duration::from_mins(1), reads.recv())
                     .await
                     .unwrap()
                     .unwrap()
@@ -410,7 +410,7 @@ async fn internal_source_and_cached_page_admission_reclaim_idle_but_protect_acti
             let pressure = budget.reserve(LIMIT - budget.used()).unwrap();
             let task = tokio::spawn(async move { current.page(0, 100).await });
             if !active && !cached {
-                tokio::time::timeout(Duration::from_secs(60), reads.recv())
+                tokio::time::timeout(Duration::from_mins(1), reads.recv())
                     .await
                     .unwrap()
                     .unwrap()

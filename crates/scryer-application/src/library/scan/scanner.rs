@@ -27,6 +27,9 @@ pub struct LibraryDirectoryScanResult {
     pub walk_ms: u64,
     pub stat_ms: u64,
     pub elapsed_ms: u64,
+    /// The linked folders the walk listed below the folder it walked,
+    /// outermost only, from the listings the walk read anyway.
+    pub linked_folders: Vec<std::path::PathBuf>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -764,6 +767,8 @@ pub struct MovieMetadata {
     pub overview: String,
     pub poster_url: String,
     pub background_url: Option<String>,
+    /// Every poster and background SMG lists, in its order.
+    pub artworks: Vec<crate::TitleArtworkListing>,
     pub language: String,
     pub original_language: Option<String>,
     pub runtime_minutes: i32,
@@ -850,6 +855,8 @@ pub struct SeriesMetadata {
     pub runtime_minutes: i32,
     pub poster_url: String,
     pub background_url: Option<String>,
+    /// Every poster and background SMG lists, in its order.
+    pub artworks: Vec<crate::TitleArtworkListing>,
     pub original_language: Option<String>,
     pub country: String,
     pub canonical_tags: Vec<CanonicalMediaTag>,
@@ -972,6 +979,15 @@ pub trait MetadataGateway: Send + Sync {
         Err(crate::AppError::Repository(
             "canonical vocabulary is not configured".into(),
         ))
+    }
+
+    /// The gateway's current reference bundle, unless it is the one named by
+    /// `known_blake3`.
+    async fn reference_bundle(
+        &self,
+        _known_blake3: Option<&str>,
+    ) -> AppResult<crate::reference_bundle::ReferenceBundleFetch> {
+        Ok(crate::reference_bundle::ReferenceBundleFetch::NotAvailable)
     }
 
     async fn search_tvdb(
@@ -1328,6 +1344,14 @@ pub trait LibraryScanner: Send + Sync {
     ) -> AppResult<LibraryDirectoryScanResult> {
         Ok(LibraryDirectoryScanResult {
             files: self.scan_directory(root).await?,
+            ..Default::default()
+        })
+    }
+
+    /// [`Self::scan_library`], with the linked folders the walk listed.
+    async fn scan_library_with_metrics(&self, root: &str) -> AppResult<LibraryDirectoryScanResult> {
+        Ok(LibraryDirectoryScanResult {
+            files: self.scan_library(root).await?,
             ..Default::default()
         })
     }

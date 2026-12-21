@@ -83,6 +83,24 @@ pub trait LanguageRules: Sync {
     fn fold_observed(&self, value: &str) -> String {
         self.fold(value)
     }
+    /// Other keys a release or file name can mean, beside
+    /// [`fold_observed`](Self::fold_observed): spellings release names write
+    /// for a letter the catalog key spells another way.
+    fn observed_variants(&self, _value: &str) -> Vec<String> {
+        Vec::new()
+    }
+}
+
+/// Every key `rules` reads a release or file name as: the folded name, then
+/// its variants, without duplicates or empty keys.
+pub fn observed_keys(rules: &dyn LanguageRules, value: &str) -> Vec<String> {
+    let mut keys = Vec::new();
+    for key in std::iter::once(rules.fold_observed(value)).chain(rules.observed_variants(value)) {
+        if !key.is_empty() && !keys.contains(&key) {
+            keys.push(key);
+        }
+    }
+    keys
 }
 
 /// Every registered rule set, in selection order.
@@ -168,9 +186,10 @@ fn release_keys(registry: &[&dyn LanguageRules], value: &str) -> Vec<String> {
     let mut keys = Vec::new();
     for rules in registry {
         if rules.observed_script() == script {
-            let key = rules.fold_observed(value);
-            if !key.is_empty() && !keys.contains(&key) {
-                keys.push(key);
+            for key in observed_keys(*rules, value) {
+                if !keys.contains(&key) {
+                    keys.push(key);
+                }
             }
         }
     }

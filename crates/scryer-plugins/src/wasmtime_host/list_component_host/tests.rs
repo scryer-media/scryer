@@ -7,6 +7,7 @@
 //! world binds, describes, and round-trips the list command envelope through
 //! the shared service layer.
 
+use std::assert_matches;
 use std::collections::BTreeMap;
 
 use scryer_plugin_sdk::command::{
@@ -180,7 +181,7 @@ async fn a_disabled_host_answers_in_band_rather_than_failing_the_call() {
     let response = process_list_component(&spec, &fetch_request(), invocation())
         .await
         .expect("a disabled host must not fail the invocation itself");
-    assert!(matches!(fetch_result(response), PluginResult::Err(_)));
+    assert_matches!(fetch_result(response), PluginResult::Err(_));
 }
 
 #[tokio::test(flavor = "multi_thread")]

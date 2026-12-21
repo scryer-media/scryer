@@ -17,8 +17,11 @@
 //! exactly as it does on the wasip1 command path.
 //!
 //! Instance-per-request, exactly as the command protocol is: one `process` call
-//! per plugin invocation, then the whole `Store` is dropped. This family grants
-//! no filesystem preopens on any operation, matching the command runtime.
+//! per plugin invocation, then the whole `Store` is dropped. The only folders
+//! this family is given are the ones a client's own settings name, for a
+//! plugin whose descriptor asks for them (see
+//! `download_client_adapter::client_folder_grants`); every other client gets
+//! none.
 
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -335,7 +338,18 @@ async fn instrumented_download_client_component(
         stdout: _stdout,
         stderr,
         _scratch,
-    } = sandbox::build_component_sandbox(&spec.preopens)?;
+    } = {
+        // Creating the scratch folder and opening the client's folders are
+        // blocking filesystem calls.
+        let preopens = spec.preopens.clone();
+        tokio::task::spawn_blocking(move || sandbox::build_component_sandbox(&preopens))
+            .await
+            .map_err(|error| {
+                AppError::Repository(format!(
+                    "download client plugin sandbox setup did not finish: {error}"
+                ))
+            })??
+    };
 
     let (mut store, plugin) = match runtime
         .instantiate(
@@ -506,6 +520,7 @@ fn finish_error(
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
+    use std::assert_matches;
     use std::collections::BTreeMap;
 
     use scryer_plugin_sdk::PluginResult;
@@ -937,10 +952,7 @@ pub(crate) mod tests {
                 process_download_client_component(&spec, &test_connection_request(), invocation())
                     .await
                     .expect("each invocation must complete on the shared binding");
-            assert!(matches!(
-                test_connection_result(response),
-                PluginResult::Ok(_)
-            ));
+            assert_matches!(test_connection_result(response), PluginResult::Ok(_));
         }
     }
 
@@ -977,10 +989,10 @@ pub(crate) mod tests {
             .expect("the fixture must self-describe through the world's describe export");
 
         assert_eq!(descriptor.id, "fixture-download-client");
-        assert!(matches!(
+        assert_matches!(
             descriptor.provider,
             scryer_plugin_sdk::ProviderDescriptor::DownloadClient(_)
-        ));
+        );
     }
 
     /// The end-to-end host path: the command envelope crosses as JSON, the
@@ -1020,8 +1032,9 @@ pub(crate) mod tests {
             process_download_client_component(&reader, &test_connection_request(), invocation())
                 .await
                 .expect("a read before any write must still complete the exchange");
-        assert!(
-            matches!(test_connection_result(before), PluginResult::Err(_)),
+        assert_matches!(
+            test_connection_result(before),
+            PluginResult::Err(_),
             "an empty state map must not look like a stored session value",
         );
 
@@ -1033,8 +1046,9 @@ pub(crate) mod tests {
             process_download_client_component(&reader, &test_connection_request(), invocation())
                 .await
                 .expect("the read-back invocation must complete");
-        assert!(
-            matches!(test_connection_result(after), PluginResult::Ok(_)),
+        assert_matches!(
+            test_connection_result(after),
+            PluginResult::Ok(_),
             "state written by an earlier invocation must survive into the next one",
         );
     }
@@ -1074,8 +1088,9 @@ pub(crate) mod tests {
                 .await
                 .expect("a disabled host must not fail the invocation itself");
 
-        assert!(
-            matches!(test_connection_result(response), PluginResult::Err(_)),
+        assert_matches!(
+            test_connection_result(response),
+            PluginResult::Err(_),
             "an unconfigured service must not look like a stored session value",
         );
     }

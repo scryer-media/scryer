@@ -1,4 +1,5 @@
 import { userFacingGraphQlErrorMessage } from "../../../lib/graphql/error-message.ts";
+import { Panel } from "@/components/common/panel";
 import * as React from "react";
 import {
   Download,
@@ -63,6 +64,7 @@ import {
 import { scryerFetch } from "@/lib/graphql/urql-client";
 import { useSettingsSubscription } from "@/lib/hooks/use-settings-subscription";
 import { buildAppUrl } from "@/lib/runtime-config";
+import { formatByteCount } from "@/lib/utils/byte-size";
 import { formatUiDateTime } from "@/lib/utils/date-format";
 import {
   readResponseErrorMessage,
@@ -74,6 +76,7 @@ import type {
   UiDateTimeFormat,
 } from "@/lib/types/settings";
 import { LoadingMark } from "@/components/common/loading-mark";
+import { PANEL_BODY_CLASS, PANEL_INSET_CLASS } from "@/lib/utils/panel-styles";
 
 type BackupRowCount = {
   table: string;
@@ -154,15 +157,6 @@ type AutoBackupDraft = {
   key: string;
   clearKey: boolean;
 };
-const BACKUPS_PANEL_CLASS =
-  "overflow-hidden rounded-[14px] border border-[var(--scry-border)] bg-[var(--scry-surf)] shadow-[0_10px_24px_rgba(0,0,0,0.16)]";
-const BACKUPS_PANEL_HEADER_CLASS =
-  "border-b border-[var(--scry-border3)] bg-[linear-gradient(180deg,rgba(255,255,255,0.035),rgba(255,255,255,0))] px-4 py-3";
-const BACKUPS_PANEL_TITLE_CLASS =
-  "text-[15px] font-semibold text-[var(--scry-ink2)]";
-const BACKUPS_PANEL_BODY_CLASS = "p-4 sm:p-5";
-const BACKUPS_INSET_CLASS =
-  "rounded-[12px] border border-[var(--scry-line2)] bg-[var(--scry-card2)]";
 const BACKUPS_MUTED_TEXT_CLASS = "text-[var(--scry-muted3)]";
 
 function mutationErrorMessage(
@@ -227,18 +221,10 @@ function formatBytes(sizeBytes: number): string {
     return String(sizeBytes);
   }
 
-  if (value < 1024) {
-    return `${value} B`;
-  }
-
-  const units = ["KB", "MB", "GB", "TB"];
-  let current = value / 1024;
-  let unitIndex = 0;
-  while (current >= 1024 && unitIndex < units.length - 1) {
-    current /= 1024;
-    unitIndex += 1;
-  }
-  return `${current.toFixed(current >= 100 ? 0 : current >= 10 ? 1 : 2)} ${units[unitIndex]}`;
+  return formatByteCount(value, {
+    fractionDigits: (scaled) => (scaled >= 100 ? 0 : scaled >= 10 ? 1 : 2),
+    maxUnit: "TiB",
+  });
 }
 
 function formatDateTime(
@@ -869,283 +855,270 @@ export function SettingsBackupsContainer() {
   return (
     <>
       <div className="space-y-4 text-sm">
-        <section id="auto-backups-panel" className={BACKUPS_PANEL_CLASS}>
-          <div className={BACKUPS_PANEL_HEADER_CLASS}>
-            <div className="flex items-center justify-between gap-4">
-              <h2 className={`min-w-0 ${BACKUPS_PANEL_TITLE_CLASS}`}>
-                {t("settings.autoBackupsTitle")}
-              </h2>
-              <div className="flex shrink-0">
-                <SettingsToggleSwitch
-                  id="auto-backups-enabled"
-                  checked={autoBackupSettings.enabled}
+        <Panel
+          id="auto-backups-panel"
+          title={t("settings.autoBackupsTitle")}
+          actions={
+            <SettingsToggleSwitch
+              id="auto-backups-enabled"
+              checked={autoBackupSettings.enabled}
+              disabled={autoBackupSaving}
+              size="lg"
+              ariaLabel={
+                autoBackupSettings.enabled
+                  ? t("label.enabled")
+                  : t("label.disabled")
+              }
+              onChange={(nextValue) => {
+                setAutoBackupSettings((current) => ({
+                  ...current,
+                  enabled: nextValue,
+                }));
+                void saveAutoBackupDraft({
+                  ...currentAutoBackupDraft,
+                  enabled: nextValue,
+                });
+              }}
+            />
+          }
+          bodyClassName="space-y-4"
+        >
+          <div className="grid gap-4 md:grid-cols-2 md:items-stretch xl:grid-cols-3">
+            <div className={`flex h-full flex-col p-4 ${PANEL_INSET_CLASS}`}>
+              <Label
+                htmlFor="auto-backups-time"
+                className="text-sm font-medium text-[var(--scry-ink2)]"
+              >
+                {t("settings.autoBackupsTime")}
+              </Label>
+              <div className="mt-3">
+                <TimePicker
+                  id="auto-backups-time"
+                  value={autoBackupSettings.dailyTimeLocal}
                   disabled={autoBackupSaving}
-                  size="lg"
-                  ariaLabel={
-                    autoBackupSettings.enabled
-                      ? t("label.enabled")
-                      : t("label.disabled")
-                  }
-                  onChange={(nextValue) => {
+                  hourLabel={t("settings.autoBackupsHour")}
+                  minuteLabel={t("settings.autoBackupsMinute")}
+                  onChange={(nextValue) =>
                     setAutoBackupSettings((current) => ({
                       ...current,
-                      enabled: nextValue,
-                    }));
-                    void saveAutoBackupDraft({
-                      ...currentAutoBackupDraft,
-                      enabled: nextValue,
-                    });
-                  }}
+                      dailyTimeLocal: nextValue,
+                    }))
+                  }
+                  onClose={() =>
+                    void saveAutoBackupDraft(currentAutoBackupDraft)
+                  }
                 />
               </div>
             </div>
-          </div>
-          <div className={`${BACKUPS_PANEL_BODY_CLASS} space-y-4`}>
-            <div className="grid gap-4 md:grid-cols-2 md:items-stretch xl:grid-cols-3">
-              <div
-                className={`flex h-full flex-col p-4 ${BACKUPS_INSET_CLASS}`}
-              >
-                <Label
-                  htmlFor="auto-backups-time"
-                  className="text-sm font-medium text-[var(--scry-ink2)]"
-                >
-                  {t("settings.autoBackupsTime")}
-                </Label>
-                <div className="mt-3">
-                  <TimePicker
-                    id="auto-backups-time"
-                    value={autoBackupSettings.dailyTimeLocal}
-                    disabled={autoBackupSaving}
-                    hourLabel={t("settings.autoBackupsHour")}
-                    minuteLabel={t("settings.autoBackupsMinute")}
-                    onChange={(nextValue) =>
-                      setAutoBackupSettings((current) => ({
-                        ...current,
-                        dailyTimeLocal: nextValue,
-                      }))
-                    }
-                    onClose={() =>
-                      void saveAutoBackupDraft(currentAutoBackupDraft)
-                    }
-                  />
-                </div>
-              </div>
 
-              <div
-                className={`flex h-full flex-col gap-3 p-4 ${BACKUPS_INSET_CLASS}`}
-              >
+            <div
+              className={`flex h-full flex-col gap-3 p-4 ${PANEL_INSET_CLASS}`}
+            >
+              <div className="flex items-center gap-2">
+                <span className="text-sm font-medium text-[var(--scry-ink2)]">
+                  {t("settings.autoBackupsKeyLabel")}
+                </span>
+                <InfoHelp
+                  text={t("settings.autoBackupsKeyHelp", {
+                    count: AUTO_BACKUP_KEY_MIN_LENGTH,
+                  })}
+                  ariaLabel={t("settings.autoBackupsKeyHelpLabel")}
+                />
+              </div>
+              <div className="space-y-2">
                 <div className="flex items-center gap-2">
-                  <span className="text-sm font-medium text-[var(--scry-ink2)]">
-                    {t("settings.autoBackupsKeyLabel")}
-                  </span>
-                  <InfoHelp
-                    text={t("settings.autoBackupsKeyHelp", {
-                      count: AUTO_BACKUP_KEY_MIN_LENGTH,
-                    })}
-                    ariaLabel={t("settings.autoBackupsKeyHelpLabel")}
-                  />
-                </div>
-                <div className="space-y-2">
-                  <div className="flex items-center gap-2">
-                    <div className="relative min-w-0 flex-1">
-                      <Input
-                        type={showAutoBackupKey ? "text" : "password"}
-                        ignorePasswordManagers
-                        value={autoBackupKey}
-                        placeholder={autoBackupKeyPlaceholder}
-                        className="pr-11"
-                        disabled={autoBackupSaving}
-                        onChange={(event) => {
-                          setAutoBackupKey(event.target.value);
-                          setAutoBackupKeyErrorShown(false);
-                        }}
-                        onBlur={() => {
-                          setAutoBackupKeyErrorShown(
-                            autoBackupKeyTyped &&
-                              autoBackupKeyValidationMessage !== null,
-                          );
-                        }}
-                        onKeyDown={(event) => {
-                          if (event.key === "Enter" && autoBackupKeyTyped) {
-                            event.preventDefault();
-                            saveAutoBackupKey();
-                          }
-                        }}
-                      />
-                      <button
-                        type="button"
-                        className="absolute inset-y-0 right-0 flex w-10 items-center justify-center text-muted-foreground transition hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50"
-                        aria-label={
-                          showAutoBackupKey
-                            ? t("settings.autoBackupsHideKey")
-                            : t("settings.autoBackupsShowKey")
+                  <div className="relative min-w-0 flex-1">
+                    <Input
+                      type={showAutoBackupKey ? "text" : "password"}
+                      ignorePasswordManagers
+                      value={autoBackupKey}
+                      placeholder={autoBackupKeyPlaceholder}
+                      className="pr-11"
+                      disabled={autoBackupSaving}
+                      onChange={(event) => {
+                        setAutoBackupKey(event.target.value);
+                        setAutoBackupKeyErrorShown(false);
+                      }}
+                      onBlur={() => {
+                        setAutoBackupKeyErrorShown(
+                          autoBackupKeyTyped &&
+                            autoBackupKeyValidationMessage !== null,
+                        );
+                      }}
+                      onKeyDown={(event) => {
+                        if (event.key === "Enter" && autoBackupKeyTyped) {
+                          event.preventDefault();
+                          saveAutoBackupKey();
                         }
-                        disabled={autoBackupSaving}
-                        onClick={() =>
-                          setShowAutoBackupKey((current) => !current)
-                        }
-                      >
-                        {showAutoBackupKey ? (
-                          <EyeOff className="h-4 w-4" />
-                        ) : (
-                          <Eye className="h-4 w-4" />
-                        )}
-                      </button>
-                    </div>
-                    {autoBackupKeyAction === "clear" ? (
-                      <Button
-                        id="auto-backups-clear-key"
-                        type="button"
-                        variant="destructive"
-                        disabled={autoBackupSaving}
-                        onClick={() => setClearAutoBackupKeyConfirmOpen(true)}
-                      >
-                        {t("label.clear")}
-                      </Button>
-                    ) : (
-                      <Button
-                        id="auto-backups-save-key"
-                        type="button"
-                        variant="primary"
-                        disabled={autoBackupSaving || !autoBackupKeyTyped}
-                        onClick={saveAutoBackupKey}
-                      >
-                        {autoBackupSaving ? (
-                          <LoadingMark className="h-4 w-4" />
-                        ) : null}
-                        {t("label.save")}
-                      </Button>
-                    )}
+                      }}
+                    />
+                    <button
+                      type="button"
+                      className="absolute inset-y-0 right-0 flex w-10 items-center justify-center text-muted-foreground transition hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50"
+                      aria-label={
+                        showAutoBackupKey
+                          ? t("settings.autoBackupsHideKey")
+                          : t("settings.autoBackupsShowKey")
+                      }
+                      disabled={autoBackupSaving}
+                      onClick={() =>
+                        setShowAutoBackupKey((current) => !current)
+                      }
+                    >
+                      {showAutoBackupKey ? (
+                        <EyeOff className="h-4 w-4" />
+                      ) : (
+                        <Eye className="h-4 w-4" />
+                      )}
+                    </button>
                   </div>
-                  {autoBackupKeyErrorShown && autoBackupKeyValidationMessage ? (
-                    <p className="text-xs text-destructive">
-                      {autoBackupKeyValidationMessage}
-                    </p>
-                  ) : null}
+                  {autoBackupKeyAction === "clear" ? (
+                    <Button
+                      id="auto-backups-clear-key"
+                      type="button"
+                      variant="destructive"
+                      disabled={autoBackupSaving}
+                      onClick={() => setClearAutoBackupKeyConfirmOpen(true)}
+                    >
+                      {t("label.clear")}
+                    </Button>
+                  ) : (
+                    <Button
+                      id="auto-backups-save-key"
+                      type="button"
+                      variant="primary"
+                      disabled={autoBackupSaving || !autoBackupKeyTyped}
+                      onClick={saveAutoBackupKey}
+                    >
+                      {autoBackupSaving ? (
+                        <LoadingMark className="h-4 w-4" />
+                      ) : null}
+                      {t("label.save")}
+                    </Button>
+                  )}
                 </div>
-              </div>
-
-              <div
-                className={`flex h-full flex-col p-4 ${BACKUPS_INSET_CLASS}`}
-              >
-                <p className="text-sm font-medium text-[var(--scry-ink2)]">
-                  {t("settings.autoBackupsNextRun")}
-                </p>
-                <p className="mt-3 text-base font-medium text-[var(--scry-ink2)]">
-                  {autoBackupNextRunLabel}
-                </p>
+                {autoBackupKeyErrorShown && autoBackupKeyValidationMessage ? (
+                  <p className="text-xs text-destructive">
+                    {autoBackupKeyValidationMessage}
+                  </p>
+                ) : null}
               </div>
             </div>
-          </div>
-        </section>
 
-        <section className={BACKUPS_PANEL_CLASS}>
-          <div className={BACKUPS_PANEL_HEADER_CLASS}>
-            <h2 className={BACKUPS_PANEL_TITLE_CLASS}>
-              {t("settings.backupLocationTitle")}
-            </h2>
+            <div className={`flex h-full flex-col p-4 ${PANEL_INSET_CLASS}`}>
+              <p className="text-sm font-medium text-[var(--scry-ink2)]">
+                {t("settings.autoBackupsNextRun")}
+              </p>
+              <p className="mt-3 text-base font-medium text-[var(--scry-ink2)]">
+                {autoBackupNextRunLabel}
+              </p>
+            </div>
           </div>
-          <div className={`${BACKUPS_PANEL_BODY_CLASS} space-y-2`}>
-            <Label
-              htmlFor="backup-location-path"
-              className="text-[var(--scry-ink2)]"
-            >
-              {t("settings.backupLocationCustomPath")}
-            </Label>
-            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-              <Input
-                id="backup-location-path"
-                value={backupPathDraft}
-                placeholder={savedBackupSettings.defaultBackupPath}
+        </Panel>
+
+        <Panel
+          title={t("settings.backupLocationTitle")}
+          bodyClassName="space-y-2"
+        >
+          <Label
+            htmlFor="backup-location-path"
+            className="text-[var(--scry-ink2)]"
+          >
+            {t("settings.backupLocationCustomPath")}
+          </Label>
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+            <Input
+              id="backup-location-path"
+              value={backupPathDraft}
+              placeholder={savedBackupSettings.defaultBackupPath}
+              disabled={backupSettingsSaving}
+              onChange={(event) => setBackupPathDraft(event.target.value)}
+              className="min-w-0 flex-1 font-[family-name:var(--font-code)]"
+            />
+            <div className="flex shrink-0 flex-wrap gap-2">
+              <Button
+                id="backup-location-browse"
+                type="button"
+                variant="outline"
                 disabled={backupSettingsSaving}
-                onChange={(event) => setBackupPathDraft(event.target.value)}
-                className="min-w-0 flex-1 font-[family-name:var(--font-code)]"
-              />
-              <div className="flex shrink-0 flex-wrap gap-2">
+                onClick={() => setFolderBrowserOpen(true)}
+              >
+                <FolderOpen className="h-4 w-4" />
+                {t("settings.backupLocationBrowse")}
+              </Button>
+              {backupPathDraft.trim().length > 0 || savedCustomBackupPath ? (
                 <Button
-                  id="backup-location-browse"
                   type="button"
                   variant="outline"
+                  onClick={handleResetBackupPath}
                   disabled={backupSettingsSaving}
-                  onClick={() => setFolderBrowserOpen(true)}
                 >
-                  <FolderOpen className="h-4 w-4" />
-                  {t("settings.backupLocationBrowse")}
+                  <RotateCcw className="h-4 w-4" />
+                  {t("settings.backupLocationReset")}
                 </Button>
-                {backupPathDraft.trim().length > 0 || savedCustomBackupPath ? (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={handleResetBackupPath}
-                    disabled={backupSettingsSaving}
-                  >
-                    <RotateCcw className="h-4 w-4" />
-                    {t("settings.backupLocationReset")}
-                  </Button>
-                ) : null}
-                <Button
-                  id="backup-location-save"
-                  type="button"
-                  variant="primary"
-                  onClick={() => void handleSaveBackupSettings()}
-                  disabled={!canSaveBackupSettings}
-                >
-                  {backupSettingsSaving ? (
-                    <LoadingMark className="h-4 w-4" />
-                  ) : null}
-                  {t("label.save")}
-                </Button>
-              </div>
-            </div>
-            <p className={`break-all text-xs ${BACKUPS_MUTED_TEXT_CLASS}`}>
-              {t("settings.backupLocationEffectivePath")}{" "}
-              <span
-                id="backup-location-effective-path"
-                className="font-[family-name:var(--font-code)] text-[var(--scry-ink2)]"
+              ) : null}
+              <Button
+                id="backup-location-save"
+                type="button"
+                variant="primary"
+                onClick={() => void handleSaveBackupSettings()}
+                disabled={!canSaveBackupSettings}
               >
-                {savedBackupSettings.effectiveBackupPath ||
-                  savedBackupSettings.defaultBackupPath}
-              </span>
-            </p>
+                {backupSettingsSaving ? (
+                  <LoadingMark className="h-4 w-4" />
+                ) : null}
+                {t("label.save")}
+              </Button>
+            </div>
           </div>
-        </section>
+          <p className={`break-all text-xs ${BACKUPS_MUTED_TEXT_CLASS}`}>
+            {t("settings.backupLocationEffectivePath")}{" "}
+            <span
+              id="backup-location-effective-path"
+              className="font-[family-name:var(--font-code)] text-[var(--scry-ink2)]"
+            >
+              {savedBackupSettings.effectiveBackupPath ||
+                savedBackupSettings.defaultBackupPath}
+            </span>
+          </p>
+        </Panel>
 
-        <section className={BACKUPS_PANEL_CLASS}>
-          <div className={BACKUPS_PANEL_HEADER_CLASS}>
-            <div className="grid grid-cols-[1fr_auto_1fr] items-center">
+        <Panel
+          title={t("settings.backupsSavedTitle")}
+          actions={
+            <>
               {selectedBackups.length > 0 ? (
-                <div className="col-start-2">
-                  <Button
-                    id={selectorId("settings-backups-delete-selected")}
-                    type="button"
-                    variant="outline"
-                    className="text-[var(--scry-danger-text-soft)] hover:text-[var(--scry-danger-text)]"
-                    onClick={() =>
-                      setPendingDeleteFilenames(
-                        selectedBackups.map((backup) => backup.filename),
-                      )
-                    }
-                  >
-                    <Trash2 className="h-4 w-4" />
-                    {t("settings.backupsDeleteSelected")}
-                  </Button>
-                </div>
+                <Button
+                  id={selectorId("settings-backups-delete-selected")}
+                  type="button"
+                  variant="outline"
+                  className="text-[var(--scry-danger-text-soft)] hover:text-[var(--scry-danger-text)]"
+                  onClick={() =>
+                    setPendingDeleteFilenames(
+                      selectedBackups.map((backup) => backup.filename),
+                    )
+                  }
+                >
+                  <Trash2 className="h-4 w-4" />
+                  {t("settings.backupsDeleteSelected")}
+                </Button>
               ) : null}
               <Button
                 id={selectorId("settings-backups-create-open")}
                 type="button"
                 variant="primary"
-                className="col-start-3 shrink-0 justify-self-end"
                 onClick={() => setCreateDialogOpen(true)}
                 disabled={hasCreatingManualBackup}
               >
                 <Plus className="h-4 w-4" />
                 {t("settings.backupsCreate")}
               </Button>
-            </div>
-          </div>
+            </>
+          }
+          flush
+        >
           {backups.length === 0 ? (
-            <div className={`${BACKUPS_PANEL_BODY_CLASS}`}>
+            <div className={PANEL_BODY_CLASS}>
               <div
                 className={`rounded-[12px] border border-dashed border-[var(--scry-border3)] px-4 py-8 text-center text-sm ${BACKUPS_MUTED_TEXT_CLASS}`}
               >
@@ -1358,7 +1331,7 @@ export function SettingsBackupsContainer() {
               </Table>
             </div>
           )}
-        </section>
+        </Panel>
       </div>
 
       <FolderBrowserDialog

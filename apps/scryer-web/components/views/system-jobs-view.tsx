@@ -3,6 +3,7 @@ import {
   jobDisplayName,
   jobScheduleDescription,
 } from "@/lib/i18n/native-jobs";
+import { Panel } from "@/components/common/panel";
 import { useFacets } from "@/lib/facets/use-facets";
 import { ArrowDown, ArrowUp, Edit, Plus, Power, Trash2 } from "lucide-react";
 import {
@@ -74,6 +75,10 @@ import {
 } from "@/lib/utils/cron-description";
 import { selectorId } from "@/lib/utils/dom-ids";
 import {
+  JOB_RUN_STATUS_KEYS,
+  JOB_TRIGGER_SOURCE_KEYS,
+} from "@/lib/utils/activity-jobs";
+import {
   type HealthCheckFacts,
   healthCheckMessage,
   parseHealthCheckFacts,
@@ -85,17 +90,11 @@ import {
   parseFullHashBackfillFailures,
   scriptRunForJobRun,
 } from "@/lib/utils/job-runs";
+import { SystemServicesCard } from "@/components/views/system-services-card";
 import { defaultLibraryIdForFacet } from "@/lib/utils/library-scan-sessions";
 import { cn } from "@/lib/utils";
+import { PANEL_INSET_CLASS } from "@/lib/utils/panel-styles";
 
-const JOBS_PANEL_CLASS =
-  "overflow-hidden rounded-[14px] border border-[var(--scry-border)] bg-[var(--scry-surf)] shadow-[0_10px_24px_rgba(0,0,0,0.16)]";
-const JOBS_PANEL_HEADER_CLASS =
-  "border-b border-[var(--scry-border3)] bg-[linear-gradient(180deg,rgba(255,255,255,0.035),rgba(255,255,255,0))] px-4 py-3";
-const JOBS_PANEL_TITLE_CLASS =
-  "text-[15px] font-semibold text-[var(--scry-ink2)]";
-const JOBS_INSET_CLASS =
-  "rounded-[12px] border border-[var(--scry-line2)] bg-[var(--scry-card2)]";
 const JOBS_MUTED_TEXT_CLASS = "text-[var(--scry-muted3)]";
 
 /** A scheduled script and the job it runs as. */
@@ -130,6 +129,7 @@ type SystemJobsViewState = {
   /** The latest run of each job, loaded per job rather than from a recent-runs window. */
   lastRunsByJob: Partial<Record<string, JobRun>>;
   selectedInstanceKey: string | null;
+  selectedJobKey: JobKey | null;
   selectedJobRunId: string | null;
   selectedJobHistory: JobRun[];
   /** Captured script output for a selected user-defined job; null for built-in jobs. */
@@ -208,7 +208,10 @@ function runStatusTone(status: JobRun["status"] | "idle"): string {
     case "QUEUED":
     case "DISCOVERING":
     case "RUNNING":
+    case "CANCELLING":
       return "text-[var(--scry-info-text-soft)]";
+    case "PAUSED":
+      return "text-[var(--scry-warning-text)]";
     default:
       return "text-muted-foreground";
   }
@@ -218,22 +221,9 @@ function runStatusLabel(
   status: JobRun["status"] | "idle",
   t: ReturnType<typeof useTranslate>,
 ): string {
-  switch (status) {
-    case "idle":
-      return t("jobs.status.idle");
-    case "QUEUED":
-      return t("jobs.status.queued");
-    case "DISCOVERING":
-      return t("jobs.status.discovering");
-    case "RUNNING":
-      return t("jobs.status.running");
-    case "COMPLETED":
-      return t("jobs.status.completed");
-    case "WARNING":
-      return t("jobs.status.warning");
-    case "FAILED":
-      return t("jobs.status.failed");
-  }
+  return t(
+    status === "idle" ? "jobs.status.idle" : JOB_RUN_STATUS_KEYS[status],
+  );
 }
 
 function parseHealthCheckIssues(run: JobRun): HealthCheckIssue[] {
@@ -305,18 +295,7 @@ function triggerSourceLabel(
   triggerSource: JobRun["triggerSource"],
   t: ReturnType<typeof useTranslate>,
 ): string {
-  switch (triggerSource) {
-    case "MANUAL":
-      return t("jobs.triggerSource.manual");
-    case "SCHEDULED_STARTUP":
-      return t("jobs.triggerSource.scheduledStartup");
-    case "SCHEDULED_INTERVAL":
-      return t("jobs.triggerSource.scheduledInterval");
-    case "SCHEDULED_DAILY":
-      return t("jobs.triggerSource.scheduledDaily");
-    case "SYSTEM_INTERNAL":
-      return t("jobs.triggerSource.systemInternal");
-  }
+  return t(JOB_TRIGGER_SOURCE_KEYS[triggerSource]);
 }
 
 function libraryFacetForJob(jobKey: JobKey): Facet | null {
@@ -558,7 +537,7 @@ function CustomJobCapturedOutput({
         </TableBody>
       </Table>
 
-      <div className={`${JOBS_INSET_CLASS} space-y-2 p-3`}>
+      <div className={`${PANEL_INSET_CLASS} space-y-2 p-3`}>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className={`text-xs ${JOBS_MUTED_TEXT_CLASS}`}>
             {t("jobs.custom.exitCode")}:{" "}
@@ -620,6 +599,29 @@ function CustomJobCapturedOutput({
   );
 }
 
+/** A built-in job that is not in the job list, with nothing to run or plan. */
+function unscheduledJob(key: JobKey): JobDefinition {
+  return {
+    key,
+    customJobId: null,
+    displayName: key,
+    description: "",
+    category: "MAINTENANCE",
+    section: "MAINTENANCE",
+    manualTriggerAllowed: false,
+    usesLibraryScanProgress: false,
+    schedule: {
+      kind: "MANUAL",
+      description: "",
+      intervalSeconds: null,
+      initialDelaySeconds: null,
+      nextRunAt: null,
+      lastIdleCheckAt: null,
+      errorReason: null,
+    },
+  };
+}
+
 export function SystemJobsView({ state }: { state: SystemJobsViewState }) {
   const t = useTranslate();
   const dateTimeFormat = useUiDateTimeFormat();
@@ -645,6 +647,7 @@ export function SystemJobsView({ state }: { state: SystemJobsViewState }) {
     activeRuns,
     lastRunsByJob,
     selectedInstanceKey,
+    selectedJobKey,
     selectedJobRunId,
     selectedJobHistory,
     selectedScriptRuns,
@@ -656,12 +659,22 @@ export function SystemJobsView({ state }: { state: SystemJobsViewState }) {
     customJobEditor,
   } = state;
 
-  const selectedJob = useMemo(
+  const scheduledJob = useMemo(
     () =>
       [...jobs, ...customJobs.map((entry) => entry.job)].find(
         (job) => jobInstanceKey(job) === selectedInstanceKey,
       ) ?? null,
     [customJobs, jobs, selectedInstanceKey],
+  );
+  // A link can open a run of a job that is started elsewhere and has no
+  // schedule here, such as a transcode: the sheet then shows its runs alone.
+  const selectedJob = useMemo(
+    () =>
+      scheduledJob ??
+      (selectedJobKey && selectedJobKey !== "CUSTOM_JOB"
+        ? unscheduledJob(selectedJobKey)
+        : null),
+    [scheduledJob, selectedJobKey],
   );
 
   useEffect(() => {
@@ -1127,7 +1140,7 @@ export function SystemJobsView({ state }: { state: SystemJobsViewState }) {
           <div
             key={instanceKey}
             id={cardId()}
-            className={`${JOBS_INSET_CLASS} p-4`}
+            className={`${PANEL_INSET_CLASS} p-4`}
           >
             <div
               className="cursor-pointer space-y-3"
@@ -1246,7 +1259,7 @@ export function SystemJobsView({ state }: { state: SystemJobsViewState }) {
 
   const renderMobileCards = (rows: JobTableRow[]) =>
     rows.map(({ instanceKey, job, activeRun, lastRun, status, isDisabled }) => (
-      <div key={instanceKey} className={`${JOBS_INSET_CLASS} p-4`}>
+      <div key={instanceKey} className={`${PANEL_INSET_CLASS} p-4`}>
         <div
           className="cursor-pointer space-y-3"
           onClick={() => onSelectJob(jobTargetOf(job))}
@@ -1367,18 +1380,12 @@ export function SystemJobsView({ state }: { state: SystemJobsViewState }) {
   return (
     <>
       <div className="space-y-4 text-sm">
-        <section id="jobs-custom" className={JOBS_PANEL_CLASS}>
-          <div
-            className={`${JOBS_PANEL_HEADER_CLASS} flex items-center justify-between gap-3`}
-          >
-            <div className="min-w-0">
-              <h2 className={JOBS_PANEL_TITLE_CLASS}>
-                {t("jobs.custom.title")}
-              </h2>
-              <p className={`text-xs ${JOBS_MUTED_TEXT_CLASS}`}>
-                {t("jobs.custom.description")}
-              </p>
-            </div>
+        <Panel
+          id="jobs-custom"
+          title={t("jobs.custom.title")}
+          description={t("jobs.custom.description")}
+          flush
+          actions={
             <Button
               id="jobs-custom-add"
               type="button"
@@ -1389,7 +1396,8 @@ export function SystemJobsView({ state }: { state: SystemJobsViewState }) {
               <Plus className="h-4 w-4" />
               {t("jobs.custom.add")}
             </Button>
-          </div>
+          }
+        >
           {customJobRows.length === 0 ? (
             <p
               id="jobs-custom-empty"
@@ -1439,14 +1447,9 @@ export function SystemJobsView({ state }: { state: SystemJobsViewState }) {
               </div>
             </>
           )}
-        </section>
+        </Panel>
 
-        <section className={JOBS_PANEL_CLASS}>
-          <div className={JOBS_PANEL_HEADER_CLASS}>
-            <h2 className={JOBS_PANEL_TITLE_CLASS}>
-              {t("jobs.builtin.title")}
-            </h2>
-          </div>
+        <Panel title={t("jobs.builtin.title")} flush>
           <div className="p-4 sm:p-5 md:p-0">
             <div className="space-y-3 md:hidden">
               <div className="flex flex-wrap gap-2">
@@ -1476,7 +1479,7 @@ export function SystemJobsView({ state }: { state: SystemJobsViewState }) {
             </div>
 
             <div className="hidden overflow-x-auto md:block">
-              <Table className="table-fixed">
+              <Table className="min-w-[62rem] table-fixed">
                 <TableHeader>
                   <TableRow className="border-[var(--scry-border3)] bg-[var(--scry-inset)] hover:bg-[var(--scry-inset)]">
                     {renderSortableHeader("name", t("jobs.column.name"))}
@@ -1507,7 +1510,8 @@ export function SystemJobsView({ state }: { state: SystemJobsViewState }) {
               </Table>
             </div>
           </div>
-        </section>
+        </Panel>
+        <SystemServicesCard />
       </div>
 
       <Dialog
@@ -1557,33 +1561,35 @@ export function SystemJobsView({ state }: { state: SystemJobsViewState }) {
             <>
               <SheetHeader className="border-b border-[var(--scry-border3)] bg-[linear-gradient(180deg,rgba(255,255,255,0.035),rgba(255,255,255,0))]">
                 <SheetTitle className="text-[var(--scry-ink2)]">
-                  {selectedJob.displayName}
+                  {jobDisplayName(selectedJob, t)}
                 </SheetTitle>
                 <SheetDescription className={JOBS_MUTED_TEXT_CLASS}>
-                  {selectedJob.description}
+                  {jobDescription(selectedJob, t)}
                 </SheetDescription>
               </SheetHeader>
 
               <div className="flex-1 space-y-4 overflow-y-auto px-4 pb-4">
-                <div className={`${JOBS_INSET_CLASS} p-3`}>
-                  <p
-                    className={`text-xs uppercase tracking-wide ${JOBS_MUTED_TEXT_CLASS}`}
-                  >
-                    {t("jobs.schedule")}
-                  </p>
-                  <p className="mt-1 text-sm text-[var(--scry-ink2)]">
-                    {selectedJob.schedule.description}
-                  </p>
-                  <p className={`mt-1 text-xs ${JOBS_MUTED_TEXT_CLASS}`}>
-                    {t("jobs.nextRunPrefix", {
-                      value: formatDate(
-                        selectedJob.schedule.nextRunAt,
-                        t,
-                        dateTimeFormat,
-                      ),
-                    })}
-                  </p>
-                </div>
+                {scheduledJob && (
+                  <div className={`${PANEL_INSET_CLASS} p-3`}>
+                    <p
+                      className={`text-xs uppercase tracking-wide ${JOBS_MUTED_TEXT_CLASS}`}
+                    >
+                      {t("jobs.schedule")}
+                    </p>
+                    <p className="mt-1 text-sm text-[var(--scry-ink2)]">
+                      {selectedJob.schedule.description}
+                    </p>
+                    <p className={`mt-1 text-xs ${JOBS_MUTED_TEXT_CLASS}`}>
+                      {t("jobs.nextRunPrefix", {
+                        value: formatDate(
+                          selectedJob.schedule.nextRunAt,
+                          t,
+                          dateTimeFormat,
+                        ),
+                      })}
+                    </p>
+                  </div>
+                )}
 
                 <div className="flex gap-2">
                   {(() => {
@@ -1679,7 +1685,7 @@ export function SystemJobsView({ state }: { state: SystemJobsViewState }) {
                             key={run.id}
                             id={`job-run-${run.id}`}
                             className={cn(
-                              JOBS_INSET_CLASS,
+                              PANEL_INSET_CLASS,
                               "p-3",
                               run.id === selectedJobRunId &&
                                 "ring-1 ring-[var(--scry-accent)]",

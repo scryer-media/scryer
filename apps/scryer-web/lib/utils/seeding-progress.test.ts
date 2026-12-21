@@ -8,6 +8,8 @@ import {
   formatSeedRatio,
   isImportedSeedingRow,
   isPrivateTorrentRow,
+  seedingRemovalWarning,
+  seedingRemovalWarningKey,
   type SeedingProgressInput,
 } from "./seeding-progress.ts";
 
@@ -172,5 +174,64 @@ test("every new queue seeding string is in the English locale", () => {
     "queue.seeding.privateTooltip",
   ]) {
     assert.ok(key in en, `${key} is missing from the English locale`);
+  }
+});
+
+test("removing a torrent that still owes seeding warns that the goal is unmet", () => {
+  for (const seedingState of [
+    "SEEDING",
+    "HELD_PRIVATE",
+    "NEVER_REMOVE",
+  ] as const) {
+    assert.equal(
+      seedingRemovalWarning({
+        seedingState,
+        progressPercent: 100,
+        clientType: "qbittorrent",
+      }),
+      "UNMET",
+    );
+  }
+});
+
+test("a finished torrent with no seeding verdict warns that the goal is unknown", () => {
+  assert.equal(
+    seedingRemovalWarning({
+      seedingState: "NONE",
+      progressPercent: 100,
+      clientType: "qbittorrent",
+    }),
+    "UNKNOWN",
+  );
+});
+
+test("removal raises no seeding warning when nothing is owed or nothing stops", () => {
+  const cases = [
+    {
+      seedingState: "GOAL_MET",
+      progressPercent: 100,
+      clientType: "qbittorrent",
+    },
+    { seedingState: "NONE", progressPercent: 40, clientType: "qbittorrent" },
+    { seedingState: null, progressPercent: 100, clientType: "sabnzbd" },
+    {
+      seedingState: "NONE",
+      progressPercent: 100,
+      clientType: "torrent-blackhole",
+    },
+    {
+      seedingState: "SEEDING",
+      progressPercent: 100,
+      clientType: "Torrent-Blackhole",
+    },
+  ] as const;
+  for (const item of cases) {
+    assert.equal(seedingRemovalWarning(item), null, JSON.stringify(item));
+  }
+});
+
+test("every seeding removal warning has English copy", () => {
+  for (const warning of ["UNMET", "UNKNOWN"] as const) {
+    assert.ok(en[seedingRemovalWarningKey(warning) as keyof typeof en]);
   }
 });

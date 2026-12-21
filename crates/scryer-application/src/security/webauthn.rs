@@ -909,6 +909,8 @@ impl AppUseCase {
         let password_change_required = verification.login_method
             == LoginVerificationMethod::LocalPassword
             && user.password_change_required;
+        let mut user = user;
+        crate::identity::mark_signed_in_with(&mut user, verification.login_method);
         Ok((
             user,
             self.mfa_freshness_verified_until(),

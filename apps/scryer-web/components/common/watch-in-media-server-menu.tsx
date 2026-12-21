@@ -1,3 +1,4 @@
+import { publicAssetUrl } from "@/lib/runtime-config";
 import type { SyntheticEvent } from "react";
 
 import { IconButton } from "@/components/ui/icon-button";
@@ -10,6 +11,7 @@ import {
 } from "@/components/ui/select";
 import { useTranslate } from "@/lib/context/translate-context";
 import { cn } from "@/lib/utils";
+import { selectorId } from "@/lib/utils/dom-ids";
 
 export type MediaServerPlaybackLink = {
   connectionId: string;
@@ -19,9 +21,9 @@ export type MediaServerPlaybackLink = {
 };
 
 const providerIconSrc: Record<MediaServerPlaybackLink["provider"], string> = {
-  JELLYFIN: "/auth-providers/jellyfin.svg",
-  PLEX: "/auth-providers/plex.svg",
-  EMBY: "/auth-providers/emby.svg",
+  JELLYFIN: publicAssetUrl("/auth-providers/jellyfin.svg"),
+  PLEX: publicAssetUrl("/auth-providers/plex.svg"),
+  EMBY: publicAssetUrl("/auth-providers/emby.svg"),
 };
 
 const providerLabel: Record<MediaServerPlaybackLink["provider"], string> = {
@@ -36,15 +38,22 @@ export function WatchInMediaServerMenu({
   className,
   compact = false,
   showLabel = false,
+  idScope,
 }: {
   links?: MediaServerPlaybackLink[] | null;
   className?: string;
   compact?: boolean;
   showLabel?: boolean;
+  /** Names the title or episode the links belong to, so each link gets an element id. */
+  idScope?: string;
 }) {
   const t = useTranslate();
   if (!links || links.length === 0) return null;
 
+  const linkId = (connectionId: string) =>
+    idScope
+      ? selectorId("watch-in-media-server", idScope, connectionId)
+      : undefined;
   const stopParentNavigation = (event: SyntheticEvent) => {
     event.stopPropagation();
   };
@@ -68,7 +77,7 @@ export function WatchInMediaServerMenu({
             size="sm"
             chrome="toolbar"
             aria-label={t("label.watchIn")}
-            className="h-8 shrink-0 gap-1.5 border-[var(--scry-border2)] bg-[var(--scry-inset)] px-2.5 text-[11px] font-semibold text-[#dbe4fb]"
+            className="h-8 shrink-0 gap-1.5 border-[var(--scry-border2)] bg-[var(--scry-inset)] px-2.5 text-[11px] font-semibold text-[var(--scry-ink2)]"
             onClick={stopParentNavigation}
             onPointerDown={stopParentNavigation}
           >
@@ -82,7 +91,11 @@ export function WatchInMediaServerMenu({
             {links.map((link) => {
               const provider = providerLabel[link.provider];
               return (
-                <SelectItem key={link.connectionId} value={link.connectionId}>
+                <SelectItem
+                  key={link.connectionId}
+                  id={linkId(link.connectionId)}
+                  value={link.connectionId}
+                >
                   <span className="flex min-w-0 items-center gap-2">
                     <img
                       src={providerIconSrc[link.provider]}
@@ -123,13 +136,14 @@ export function WatchInMediaServerMenu({
             className={cn(
               "shrink-0 rounded-[9px] [&_img]:transition-transform [&:hover_img]:scale-105",
               showLabel
-                ? "h-8 w-auto gap-2 px-2.5 text-[11px] font-semibold text-[#dbe4fb]"
+                ? "h-8 w-auto gap-2 px-2.5 text-[11px] font-semibold text-[var(--scry-ink2)]"
                 : compact
                   ? "h-7 w-7"
                   : "h-9 w-9",
             )}
           >
             <a
+              id={linkId(link.connectionId)}
               href={link.href}
               target="_blank"
               rel="noopener noreferrer"

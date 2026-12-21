@@ -105,9 +105,13 @@ pub(crate) fn lex_lossless(input: &str) -> LexedRelease {
     let mut group_stack = Vec::<(usize, BracketKind)>::new();
     let mut next_group_id = 0usize;
     let mut chars = input.char_indices().peekable();
-
     while let Some((index, ch)) = chars.next() {
-        if is_separator(ch) {
+        if is_separator(ch) || (closes_before_season_marker(ch, &input[index + ch.len_utf8()..])) {
+            let kind = if is_separator(ch) {
+                separator_from_char(ch)
+            } else {
+                SeparatorKind::Space
+            };
             let flushed_token = token_start.is_some();
             if let Some(start) = token_start.take() {
                 let end = index;
@@ -116,7 +120,7 @@ pub(crate) fn lex_lossless(input: &str) -> LexedRelease {
                     start,
                     end,
                     separator_before,
-                    separator_from_char(ch),
+                    kind,
                     group_stack.last().map(|(group_id, _)| *group_id),
                     group_stack.len(),
                 ) {
@@ -125,9 +129,9 @@ pub(crate) fn lex_lossless(input: &str) -> LexedRelease {
             }
 
             separator_before = if flushed_token {
-                separator_from_char(ch)
+                kind
             } else {
-                merge_separator_before(separator_before, separator_from_char(ch))
+                merge_separator_before(separator_before, kind)
             };
             match ch {
                 '[' => push_group(&mut group_stack, &mut next_group_id, BracketKind::Square),
@@ -293,7 +297,7 @@ fn build_cst(tokens: &[Token]) -> ReleaseCst {
 /// the season, so a number after it is an episode and the word stays as written.
 fn localize_season_words(tokens: &mut [Token]) {
     for index in 0..tokens.len() {
-        let Some(digits) = ["SAISON", "STAGIONE", "TEMPORADA", "SEZON"]
+        let Some(digits) = crate::convention::season_words()
             .iter()
             .find_map(|word| tokens[index].normalized.strip_prefix(word))
             .filter(|digits| digits.bytes().all(|byte| byte.is_ascii_digit()))
@@ -373,6 +377,67 @@ fn push_group(
     let group_id = *next_group_id;
     *next_group_id += 1;
     group_stack.push((group_id, bracket_kind));
+}
+
+/// `コッパーズ〉S1`, `【銅の子】3rd Season`, `鍋してみた。S1`: a
+/// closing CJK mark or ideographic stop written straight before a season
+/// marker ends the word it closes, as a space would.
+fn closes_before_season_marker(ch: char, rest: &str) -> bool {
+    if !matches!(
+        ch,
+        '〉' | '》'
+            | '」'
+            | '』'
+            | '】'
+            | '〕'
+            | '〗'
+            | '〙'
+            | '）'
+            | '］'
+            | '。'
+            | '、'
+            | '！'
+            | '？'
+    ) {
+        return false;
+    }
+    let word_end = |text: &str| {
+        text.chars()
+            .next()
+            .is_none_or(|next| !next.is_alphanumeric())
+    };
+    let bytes = rest.as_bytes();
+    let digits = |from: usize| {
+        bytes[from..]
+            .iter()
+            .take_while(|b| b.is_ascii_digit())
+            .count()
+    };
+    if matches!(bytes.first(), Some(b'S' | b's')) {
+        let count = digits(1);
+        if (1..=2).contains(&count) && word_end(&rest[1 + count..]) {
+            return true;
+        }
+    }
+    let count = digits(0);
+    if (1..=2).contains(&count) {
+        let after = &rest[count..];
+        let suffix = ["st", "nd", "rd", "th"].iter().find(|suffix| {
+            after
+                .get(..2)
+                .is_some_and(|head| head.eq_ignore_ascii_case(suffix))
+        });
+        if let Some(suffix) = suffix {
+            let tail = after[suffix.len()..].trim_start_matches([' ', '.', '_']);
+            return tail
+                .get(..6)
+                .is_some_and(|word| word.eq_ignore_ascii_case("season"))
+                && word_end(&tail[6..]);
+        }
+    }
+    rest.get(..6)
+        .is_some_and(|word| word.eq_ignore_ascii_case("season"))
+        && word_end(&rest[6..])
 }
 
 fn is_separator(ch: char) -> bool {

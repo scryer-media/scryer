@@ -816,7 +816,7 @@ pub(super) enum DiscoveryRailOrder {
     Legacy,
 }
 
-/// Per-rail composition counters (WP7). These are the numbers that make a bad
+/// Per-rail composition counters. These are the numbers that make a bad
 /// rail diagnosable from a log line instead of a database session: how much of
 /// what shipped was backed by a real relation edge, how much was carried by
 /// ratings alone, what the rail's medium mix came out as, and how many
@@ -1120,7 +1120,7 @@ pub(super) fn discovery_pool_median_base_rank(items: &[DiscoveryItemRecord]) -> 
     }
     ranks.sort_by(f64::total_cmp);
     let middle = ranks.len() / 2;
-    if ranks.len() % 2 == 0 {
+    if ranks.len().is_multiple_of(2) {
         Some((ranks[middle - 1] + ranks[middle]) / 2.0)
     } else {
         Some(ranks[middle])

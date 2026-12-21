@@ -473,6 +473,7 @@ mod tests {
     };
     use crate::rate_limit::ScryerRateLimiter;
     use axum::{body::to_bytes, http::Request};
+    use std::assert_matches;
     use tower::ServiceExt;
 
     fn input(flags: u32, imdb_id: Value) -> PushInput {
@@ -537,7 +538,7 @@ mod tests {
 
     #[tokio::test]
     async fn arr_compat_requires_keys_in_authless_mode_and_honors_revocation() {
-        tokio::time::timeout(std::time::Duration::from_secs(120), async {
+        tokio::time::timeout(std::time::Duration::from_mins(2), async {
             let context = TestContext::new().await;
             let router = test_router(&context);
             let admin = context.app.find_or_create_default_user().await.unwrap();
@@ -545,10 +546,10 @@ mod tests {
                 .app
                 .create_api_key(
                     &admin,
-                    scryer_application::CreateApiKey {
-                        label: "Fixture".into(),
-                        expiry: scryer_application::ApiKeyExpiryPreset::Never,
-                    },
+                    scryer_application::CreateApiKey::with_everything_offered(
+                        "Fixture",
+                        scryer_application::ApiKeyExpiryPreset::Never,
+                    ),
                 )
                 .await
                 .unwrap();
@@ -598,14 +599,12 @@ mod tests {
 
     #[tokio::test]
     async fn arr_compat_library_scope_and_conflicts() {
-        tokio::time::timeout(std::time::Duration::from_secs(120), async {
+        tokio::time::timeout(std::time::Duration::from_mins(2), async {
             use scryer_application::PendingReleaseRepository;
             let context = TestContext::new().await;
             let admin = context.app.find_or_create_default_user().await.unwrap();
             let (scopes, _) = duplicate_library_fixture(&context, &admin).await;
-            let key = context.app.create_api_key(&admin, scryer_application::CreateApiKey {
-                label: "Scoped fixture".into(), expiry: scryer_application::ApiKeyExpiryPreset::Never,
-            }).await.unwrap();
+            let key = context.app.create_api_key(&admin, scryer_application::CreateApiKey::with_everything_offered("Scoped fixture", scryer_application::ApiKeyExpiryPreset::Never)).await.unwrap();
             let router = test_router(&context);
             for (flavor, scope, list) in [("radarr", "RADARR_PRIMARY", "movie"), ("sonarr", "SONARR_PRIMARY", "series")] {
                 let id = scopes[scope].as_str().unwrap();
@@ -650,11 +649,11 @@ mod tests {
             let mut restricted = admin.clone();
             restricted.authorization = scryer_domain::UserAuthorization { loaded: true, ..Default::default() };
             let release = || input(0, Value::Null).into_release(Flavor::Radarr).unwrap();
-            assert!(matches!(context.app.submit_arr_compat_release(&restricted, release(), &[MediaFacet::Movie], Some(primary)).await, Err(scryer_application::AppError::Validation(_) | scryer_application::AppError::ValidationRefused { .. })));
+            assert_matches!(context.app.submit_arr_compat_release(&restricted, release(), &[MediaFacet::Movie], Some(primary)).await, Err(scryer_application::AppError::Validation(_) | scryer_application::AppError::ValidationRefused { .. }));
             restricted.authorization.libraries.insert(primary.into(), scryer_domain::LibraryPermissionMask::from_permissions([scryer_domain::LibraryPermission::View]));
-            assert!(matches!(context.app.submit_arr_compat_release(&restricted, release(), &[MediaFacet::Movie], Some(primary)).await, Err(scryer_application::AppError::Validation(_) | scryer_application::AppError::ValidationRefused { .. })));
+            assert_matches!(context.app.submit_arr_compat_release(&restricted, release(), &[MediaFacet::Movie], Some(primary)).await, Err(scryer_application::AppError::Validation(_) | scryer_application::AppError::ValidationRefused { .. }));
             restricted.authorization.libraries.insert(primary.into(), scryer_domain::LibraryPermissionMask::from_permissions([scryer_domain::LibraryPermission::View, scryer_domain::LibraryPermission::ManageTitles]));
-            assert!(matches!(context.app.submit_arr_compat_release(&restricted, release(), &[MediaFacet::Movie], Some(secondary)).await, Err(scryer_application::AppError::Validation(_) | scryer_application::AppError::ValidationRefused { .. })));
+            assert_matches!(context.app.submit_arr_compat_release(&restricted, release(), &[MediaFacet::Movie], Some(secondary)).await, Err(scryer_application::AppError::Validation(_) | scryer_application::AppError::ValidationRefused { .. }));
             let outcome = context.app.submit_arr_compat_release(&restricted, release(), &[MediaFacet::Movie], Some(primary)).await.unwrap();
             assert_eq!(outcome.status, ExternalReleaseStatus::Rejected);
             assert!(outcome.title_id.is_none());
@@ -769,14 +768,12 @@ mod tests {
             matchers::{method, path},
         };
 
-        tokio::time::timeout(std::time::Duration::from_secs(240), async {
+        tokio::time::timeout(std::time::Duration::from_mins(4), async {
             let driver = std::env::var_os("SCRYER_AUTOBRR_APPLICATION_DRIVER")
                 .expect("supply the isolated application driver");
             let context = TestContext::new().await;
             let admin = context.app.find_or_create_default_user().await.unwrap();
-            let key = context.app.create_api_key(&admin, scryer_application::CreateApiKey {
-                label: "Autobrr fixture".into(), expiry: scryer_application::ApiKeyExpiryPreset::Never,
-            }).await.unwrap();
+            let key = context.app.create_api_key(&admin, scryer_application::CreateApiKey::with_everything_offered("Autobrr fixture", scryer_application::ApiKeyExpiryPreset::Never)).await.unwrap();
             let jobs = Arc::new(Mutex::new(Vec::<Value>::new()));
             let jobs_rpc = jobs.clone();
             let unexpected_rpc = Arc::new(Mutex::new(Vec::<String>::new()));
@@ -864,10 +861,10 @@ mod tests {
 
     #[tokio::test]
     async fn arr_compat_streams_multiple_catalog_pages_and_rejects_unknown_pushes() {
-        tokio::time::timeout(std::time::Duration::from_secs(120), async {
+        tokio::time::timeout(std::time::Duration::from_mins(2), async {
             let context = TestContext::new().await;
             let admin = context.app.find_or_create_default_user().await.unwrap();
-            let key = context.app.create_api_key(&admin, scryer_application::CreateApiKey { label:"Fixture".into(), expiry:scryer_application::ApiKeyExpiryPreset::Never }).await.unwrap();
+            let key = context.app.create_api_key(&admin, scryer_application::CreateApiKey::with_everything_offered("Fixture", scryer_application::ApiKeyExpiryPreset::Never)).await.unwrap();
             for number in 0..301 {
                 context.app.add_title(&admin, scryer_domain::NewTitle { name:format!("Catalog Movie {number:04}"), facet:MediaFacet::Movie, monitored:number % 2 == 0, ..Default::default() }).await.unwrap();
             }
@@ -904,17 +901,17 @@ mod tests {
 
     #[tokio::test]
     async fn arr_compat_series_without_a_tvdb_id_reports_null_not_zero() {
-        tokio::time::timeout(std::time::Duration::from_secs(120), async {
+        tokio::time::timeout(std::time::Duration::from_mins(2), async {
             let context = TestContext::new().await;
             let admin = context.app.find_or_create_default_user().await.unwrap();
             let key = context
                 .app
                 .create_api_key(
                     &admin,
-                    scryer_application::CreateApiKey {
-                        label: "Fixture".into(),
-                        expiry: scryer_application::ApiKeyExpiryPreset::Never,
-                    },
+                    scryer_application::CreateApiKey::with_everything_offered(
+                        "Fixture",
+                        scryer_application::ApiKeyExpiryPreset::Never,
+                    ),
                 )
                 .await
                 .unwrap();

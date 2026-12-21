@@ -62,6 +62,18 @@ impl VolumeClass {
 pub(crate) struct Learned {
     /// The filesystem answered an exclusive rename with "unsupported".
     pub no_exclusive_rename: AtomicBool,
+    /// Whether the root's listings report a link as a regular file, once
+    /// the root answered the question.
+    pub links_hidden: std::sync::OnceLock<bool>,
+    /// For tests: listings under the root show links as regular files, and
+    /// reads of a listed entry's own kind and reads through links are
+    /// counted.
+    #[cfg(any(test, feature = "test-support"))]
+    pub links_listed_as_files: AtomicBool,
+    #[cfg(any(test, feature = "test-support"))]
+    pub own_kind_reads: std::sync::atomic::AtomicUsize,
+    #[cfg(any(test, feature = "test-support"))]
+    pub followed_reads: std::sync::atomic::AtomicUsize,
     /// Reads that outlived their bound and have not answered yet.
     stuck: Mutex<Stuck>,
     /// A trial read is out while the root is suspect.
@@ -170,6 +182,10 @@ pub(crate) struct Volume {
     pub root: PathBuf,
     pub class: VolumeClass,
     pub learned: Arc<Learned>,
+    /// The root with every link resolved, once a write below it asked:
+    /// taken again for each install, and again when a write's folder does not
+    /// match it.
+    pub resolved: Arc<Mutex<Option<PathBuf>>>,
 }
 
 /// The installed roots.
@@ -184,18 +200,18 @@ impl Volumes {
     pub(crate) fn replaced(&self, roots: Vec<(PathBuf, VolumeClass)>) -> Self {
         let roots = roots
             .into_iter()
-            .filter(|(root, _)| !root.as_os_str().is_empty())
+            .filter(|(root, _)| !root.is_empty())
             .map(|(root, class)| {
                 let learned = self
                     .roots
                     .iter()
                     .find(|volume| volume.root == root)
-                    .map(|volume| volume.learned.clone())
-                    .unwrap_or_default();
+                    .map_or_default(|volume| volume.learned.clone());
                 Volume {
                     root,
                     class,
                     learned,
+                    resolved: Arc::default(),
                 }
             })
             .collect();

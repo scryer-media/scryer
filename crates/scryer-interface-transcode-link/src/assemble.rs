@@ -1,0 +1,1966 @@
+//! Joins a finished run's pieces into one Matroska file with
+//! `scryer-matroska-join`.
+//!
+//! The join reads the pieces and writes the output in Scryer's transcode
+//! scratch. It creates only the output the queue named and deletes nothing:
+//! when it fails, the queue discards the output by the exact path it
+//! recorded before the join started.
+
+use std::fs::File;
+use std::io::{self, BufReader, BufWriter, Read, Seek, Write};
+use std::ops::Range;
+use std::path::PathBuf;
+
+use async_trait::async_trait;
+use scryer_application::disk::{Disk, Open};
+use scryer_application::transcoding::jobs::disc::{DiscRemux, DiscTrackKind};
+use scryer_application::transcoding::jobs::output_check::{
+    CHECK_CONTENT, EdgeFormat, OutputTrackTiming, SourceEdges, TrackMismatch, Verdict,
+};
+use scryer_application::transcoding::jobs::pass_spec::remux_track_outputs;
+use scryer_application::transcoding::jobs::plan::PlannedTurn;
+use scryer_application::transcoding::jobs::refusal;
+use scryer_application::transcoding::jobs::resume::{
+    CutSideEnds, OpusGrid, PhaseAsk, PhaseMiss, PieceReadFailure, SegmentTimes, TrackMark,
+};
+use scryer_application::transcoding::jobs::{
+    AssembledFile, AssemblyCheck, AssemblyFailure, AssemblyRequest, AssemblySideEnd,
+    DiscAppendFailure, DiscAppendFault, DiscAppendRequest, DiscAppended, TranscodeAssembler,
+};
+use scryer_matroska_join::reasons::{
+    TRANSCODE_JOIN_APPEND_DURATION_MISMATCH, TRANSCODE_JOIN_APPEND_DV_LAYER_MALFORMED,
+    TRANSCODE_JOIN_APPEND_DV_LAYER_MISMATCH, TRANSCODE_JOIN_APPEND_FRAMES_MISSING,
+    TRANSCODE_JOIN_APPEND_PLAN_INVALID, TRANSCODE_JOIN_APPEND_RECORD_MISMATCH,
+    TRANSCODE_JOIN_APPEND_SEAM_CHECK_FAILED, TRANSCODE_JOIN_APPEND_TRACK_MISMATCH,
+    TRANSCODE_JOIN_INPUT_UNREADABLE, TRANSCODE_JOIN_OUTPUT_UNWRITABLE,
+};
+use scryer_matroska_join::{
+    AppendPlan, Appender, Boundary, ChapterMark, Connection, CopyCheck, DolbyVisionLayers,
+    EdgeLimits, InputSource, JoinError, JoinJob, JoinLimits, JoinReport, MetadataInput,
+    OutputTrack, PlayItem, RangeSource, SeamTolerance, ServedCopy, ServedOutcome, SidePiece,
+    Ticks45k, TrackContinuation, join_checking_copies, join_without_digests, piece_tracks,
+    segment_span, side_piece_ends,
+};
+
+/// The codec of the AC-3 core a TrueHD track's copy writes after it.
+const TRUEHD_CORE_CODEC_ID: &str = "A_AC3";
+/// The codec of a Dolby Vision enhancement layer's copy.
+const DOLBY_VISION_LAYER_CODEC_ID: &str = "V_MPEGH/ISO/HEVC";
+
+/// The timestamp scale the pieces are read in: ffmpeg's Matroska muxer
+/// writes ticks of 1 ms.
+const PIECE_TIMESTAMP_SCALE: u64 = 1_000_000;
+
+/// How long a side track may go without a packet before the end of a cut
+/// side stream and still count as idle there: three times as long as the
+/// side stream's muxer is told to hold a stream's packets back to
+/// interleave them.
+const SIDE_IDLE_NS: u64 = scryer_transcode_command::translate::SIDE_INTERLEAVE_DELTA_US * 1_000 * 3;
+
+/// Bytes read or written at a time: by the join from an input, and into the
+/// output.
+const IO_BUFFER: usize = 128 * 1024;
+
+/// A piece or source the join reads, opened through the disk service.
+struct DiskInput(PathBuf);
+
+impl InputSource for DiskInput {
+    fn open(&self) -> io::Result<Box<dyn Read + '_>> {
+        let file = Disk::process().open_blocking(&self.0, Open::read().sequentially())?;
+        Ok(Box::new(BufReader::with_capacity(IO_BUFFER, file)))
+    }
+}
+
+/// The join this build ships.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct MatroskaJoinAssembler;
+
+#[async_trait]
+impl TranscodeAssembler for MatroskaJoinAssembler {
+    fn available(&self) -> bool {
+        true
+    }
+
+    async fn assemble(&self, request: AssemblyRequest) -> Result<AssembledFile, AssemblyFailure> {
+        tokio::task::spawn_blocking(move || assemble_blocking(&request))
+            .await
+            .unwrap_or_else(|error| {
+                Err(AssemblyFailure {
+                    code: None,
+                    detail: format!("the join task ended early: {error}"),
+                })
+            })
+    }
+
+    async fn cut_side_ends(
+        &self,
+        path: PathBuf,
+        starts: Vec<Option<TrackMark>>,
+    ) -> Result<CutSideEnds, PieceReadFailure> {
+        tokio::task::spawn_blocking(move || cut_side_ends_blocking(&path, &starts))
+            .await
+            .unwrap_or_else(|error| {
+                Err(read_failure(None, format!("the read ended early: {error}")))
+            })
+    }
+
+    async fn segment_times(&self, path: PathBuf) -> Result<SegmentTimes, PieceReadFailure> {
+        tokio::task::spawn_blocking(move || segment_times_blocking(&path))
+            .await
+            .unwrap_or_else(|error| {
+                Err(read_failure(None, format!("the read ended early: {error}")))
+            })
+    }
+
+    async fn audio_grid(&self, source: PathBuf, stream: u32) -> Result<OpusGrid, PieceReadFailure> {
+        tokio::task::spawn_blocking(move || audio_grid_blocking(&source, stream))
+            .await
+            .unwrap_or_else(|error| {
+                Err(read_failure(None, format!("the read ended early: {error}")))
+            })
+    }
+
+    async fn audio_phase(
+        &self,
+        source: PathBuf,
+        stream: u32,
+        ask: PhaseAsk,
+    ) -> Result<i64, PhaseMiss> {
+        tokio::task::spawn_blocking(move || audio_phase_blocking(&source, stream, ask))
+            .await
+            .unwrap_or_else(|error| {
+                Err(PhaseMiss::StartOver(read_failure(
+                    None,
+                    format!("the read ended early: {error}"),
+                )))
+            })
+    }
+
+    async fn append_disc(
+        &self,
+        request: DiscAppendRequest,
+    ) -> Result<DiscAppended, DiscAppendFailure> {
+        tokio::task::spawn_blocking(move || append_disc_blocking(&request))
+            .await
+            .unwrap_or_else(|error| {
+                Err(DiscAppendFailure {
+                    fault: DiscAppendFault::Other,
+                    code: None,
+                    track: None,
+                    detail: format!("the append task ended early: {error}"),
+                })
+            })
+    }
+}
+
+fn append_failure(code: &str, track: Option<u32>, detail: String) -> DiscAppendFailure {
+    let fault = match code {
+        TRANSCODE_JOIN_APPEND_SEAM_CHECK_FAILED
+        | TRANSCODE_JOIN_APPEND_DURATION_MISMATCH
+        | TRANSCODE_JOIN_APPEND_FRAMES_MISSING => DiscAppendFault::SeamCheck,
+        TRANSCODE_JOIN_APPEND_TRACK_MISMATCH => DiscAppendFault::Tracks,
+        TRANSCODE_JOIN_APPEND_DV_LAYER_MISMATCH | TRANSCODE_JOIN_APPEND_DV_LAYER_MALFORMED => {
+            DiscAppendFault::DolbyVision
+        }
+        _ => DiscAppendFault::Other,
+    };
+    DiscAppendFailure {
+        fault,
+        code: Some(code.to_string()),
+        track,
+        detail,
+    }
+}
+
+fn join_failure(error: &JoinError) -> DiscAppendFailure {
+    let track = match error {
+        JoinError::AppendTrackMismatch { track, .. }
+        | JoinError::AppendSeamCheckFailed { track, .. }
+        | JoinError::AppendDurationMismatch { track, .. }
+        | JoinError::AppendFramesMissing { track, .. } => u32::try_from(*track).ok(),
+        _ => None,
+    };
+    append_failure(error.reason(), track, error.to_string())
+}
+
+/// Where each stream play item `index`'s copy reads lands in its piece: the
+/// copy pass's output stream indexes per copied stream, one per stream
+/// except a TrueHD track's two (the TrueHD, then its AC-3 core). The
+/// title's tracks come first, in order; a Dolby Vision title's enhancement
+/// layer is the last entry.
+fn item_layout(disc: &DiscRemux, index: usize) -> Result<Vec<Range<u32>>, DiscAppendFailure> {
+    let item = disc.items.get(index).ok_or_else(|| {
+        append_failure(
+            TRANSCODE_JOIN_APPEND_PLAN_INVALID,
+            None,
+            format!("the title has no play item {index}"),
+        )
+    })?;
+    let copied = disc.tracks.len() + usize::from(disc.has_dolby_vision());
+    if item.tracks.len() != copied {
+        return Err(append_failure(
+            TRANSCODE_JOIN_APPEND_PLAN_INVALID,
+            None,
+            format!(
+                "play item {index} copies {} streams; the title copies {copied}",
+                item.tracks.len(),
+            ),
+        ));
+    }
+    Ok(remux_track_outputs(&item.tracks))
+}
+
+/// A Dolby Vision title's layers for the appender: its video track, and per
+/// play item the piece's TrackNumber of the enhancement layer's copy.
+/// `None` for a title without the layer.
+fn dolby_vision_layers(disc: &DiscRemux) -> Result<Option<DolbyVisionLayers>, DiscAppendFailure> {
+    if !disc.has_dolby_vision() {
+        return Ok(None);
+    }
+    let track = disc
+        .tracks
+        .iter()
+        .position(|track| track.kind == DiscTrackKind::Video)
+        .ok_or_else(|| {
+            append_failure(
+                TRANSCODE_JOIN_APPEND_PLAN_INVALID,
+                None,
+                "the Dolby Vision title has no video track".to_string(),
+            )
+        })?;
+    let enhancement_layer = (0..disc.items.len())
+        .map(|index| {
+            let layout = item_layout(disc, index)?;
+            Ok(u64::from(layout[disc.tracks.len()].start) + 1)
+        })
+        .collect::<Result<Vec<_>, DiscAppendFailure>>()?;
+    Ok(Some(DolbyVisionLayers {
+        track,
+        enhancement_layer,
+    }))
+}
+
+/// The appender's plan for a disc title. Each piece numbers its tracks from
+/// 1 in output order, as the copy pass writes them; a title track is the
+/// first stream its copy gives, so a TrueHD track's AC-3 core is left out.
+fn append_plan(disc: &DiscRemux) -> Result<AppendPlan, DiscAppendFailure> {
+    let items = disc
+        .items
+        .iter()
+        .enumerate()
+        .map(|(index, item)| {
+            let tracks = item_layout(disc, index)?
+                .iter()
+                .take(disc.tracks.len())
+                .map(|outputs| u64::from(outputs.start) + 1)
+                .collect();
+            let connection = match index {
+                0 => Some(Connection::Cut),
+                _ => Connection::from_condition(item.connection),
+            };
+            let connection = connection.ok_or_else(|| {
+                append_failure(
+                    TRANSCODE_JOIN_APPEND_PLAN_INVALID,
+                    None,
+                    format!(
+                        "play item {index} has connection condition {}",
+                        item.connection
+                    ),
+                )
+            })?;
+            Ok(PlayItem {
+                in_time: Ticks45k(u64::from(item.in_45k)),
+                out_time: Ticks45k(u64::from(item.out_45k)),
+                connection,
+                tracks,
+            })
+        })
+        .collect::<Result<Vec<_>, DiscAppendFailure>>()?;
+    Ok(AppendPlan {
+        items,
+        tracks: disc
+            .tracks
+            .iter()
+            .map(|track| OutputTrack {
+                language: track.language.clone().unwrap_or_else(|| "und".to_string()),
+            })
+            .collect(),
+        chapters: disc
+            .chapters
+            .iter()
+            .map(|chapter| ChapterMark {
+                at: Ticks45k(chapter.at_45k),
+                name: chapter.name.clone(),
+            })
+            .collect(),
+        forced_subtitle: disc.forced_subtitle.map(|index| index as usize),
+        title: None,
+        tolerance: SeamTolerance::default(),
+        limits: JoinLimits::default(),
+    })
+}
+
+/// The piece carries the streams the copy of play item `item` writes: as
+/// many as its layout gives, each title track with the codec the title
+/// writes in its place, a TrueHD track's AC-3 core right after it, and a
+/// Dolby Vision title's enhancement layer, HEVC, last.
+fn check_piece_tracks(
+    disc: &DiscRemux,
+    item: usize,
+    piece: &DiskInput,
+) -> Result<(), DiscAppendFailure> {
+    let layout = item_layout(disc, item)?;
+    let mut found =
+        piece_tracks(piece, &JoinLimits::default()).map_err(|error| join_failure(&error))?;
+    found.sort_by_key(|track| track.number);
+    let streams = layout.last().map_or(0, |outputs| outputs.end as usize);
+    if found.len() != streams {
+        return Err(append_failure(
+            TRANSCODE_JOIN_APPEND_TRACK_MISMATCH,
+            None,
+            format!(
+                "the piece has {} tracks; the copy writes {streams}",
+                found.len()
+            ),
+        ));
+    }
+    let wanted = disc
+        .tracks
+        .iter()
+        .map(|track| track.codec_id.as_str())
+        .chain(
+            disc.has_dolby_vision()
+                .then_some(DOLBY_VISION_LAYER_CODEC_ID),
+        );
+    for (wanted, outputs) in wanted.zip(&layout) {
+        let codecs =
+            std::iter::once(wanted).chain((outputs.len() > 1).then_some(TRUEHD_CORE_CODEC_ID));
+        for (output, codec) in outputs.clone().zip(codecs) {
+            let piece_track = &found[output as usize];
+            if piece_track.codec_id != codec {
+                let number = output + 1;
+                return Err(append_failure(
+                    TRANSCODE_JOIN_APPEND_TRACK_MISMATCH,
+                    Some(number),
+                    format!(
+                        "track {number} is {}; the copy writes {codec}",
+                        piece_track.codec_id
+                    ),
+                ));
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Open a working file of the title for reading and writing, creating it
+/// when it is missing and keeping what it holds.
+fn working_file(path: &std::path::Path, what: &str) -> Result<File, DiscAppendFailure> {
+    Disk::process()
+        .open_blocking(path, Open::create_or_keep())
+        .map_err(|error| {
+            append_failure(
+                TRANSCODE_JOIN_OUTPUT_UNWRITABLE,
+                None,
+                format!("opening {what}: {error}"),
+            )
+        })
+}
+
+fn append_disc_blocking(request: &DiscAppendRequest) -> Result<DiscAppended, DiscAppendFailure> {
+    let plan = append_plan(&request.disc)?;
+    let layers = dolby_vision_layers(&request.disc)?;
+    let last = plan.items.len();
+    let output = working_file(&request.output, "the title's file")?;
+    let record = working_file(&request.record, "the title's progress record")?;
+    let mut appender = Appender::open_layered(plan, layers, output, record)
+        .map_err(|error| join_failure(&error))?;
+    let next = appender.next_item().unwrap_or(last);
+    if next == request.item {
+        let Some(piece) = &request.piece else {
+            return Err(append_failure(
+                TRANSCODE_JOIN_APPEND_RECORD_MISMATCH,
+                None,
+                format!("play item {} has no piece to add", request.item),
+            ));
+        };
+        let piece = DiskInput(piece.clone());
+        check_piece_tracks(&request.disc, request.item, &piece)?;
+        appender
+            .append(&piece)
+            .map_err(|error| join_failure(&error))?;
+    } else if next != request.item + 1 {
+        // The record holds neither the items before this one nor this one
+        // as well: it is not this job's.
+        return Err(append_failure(
+            TRANSCODE_JOIN_APPEND_RECORD_MISMATCH,
+            None,
+            format!(
+                "the title's file goes on at play item {next}, not {}",
+                request.item
+            ),
+        ));
+    }
+    if let Some(next) = appender.next_item() {
+        return Ok(DiscAppended::Appended { next });
+    }
+    appender.finish().map_err(|error| join_failure(&error))?;
+    let file = Disk::process()
+        .open_blocking(&request.output, Open::read().sequentially())
+        .map_err(|error| {
+            append_failure(
+                TRANSCODE_JOIN_OUTPUT_UNWRITABLE,
+                None,
+                format!("reading the title's file: {error}"),
+            )
+        })?;
+    digest(file).map(DiscAppended::Finished).map_err(|error| {
+        append_failure(
+            TRANSCODE_JOIN_OUTPUT_UNWRITABLE,
+            None,
+            format!("reading the title's file: {error}"),
+        )
+    })
+}
+
+fn read_failure(code: Option<&str>, detail: String) -> PieceReadFailure {
+    PieceReadFailure {
+        code: code.map(str::to_string),
+        detail,
+    }
+}
+
+fn boundary(mark: TrackMark) -> Boundary {
+    match mark {
+        TrackMark::KeyAt { ts } => Boundary::KeyAt(ts),
+        TrackMark::From { ts } => Boundary::From(ts),
+    }
+}
+
+fn mark(boundary: Boundary) -> TrackMark {
+    match boundary {
+        Boundary::KeyAt(ts) => TrackMark::KeyAt { ts },
+        Boundary::From(ts) => TrackMark::From { ts },
+    }
+}
+
+fn open_piece(path: &std::path::Path) -> Result<File, PieceReadFailure> {
+    Disk::process()
+        .open_blocking(path, Open::read())
+        .map_err(|error| {
+            read_failure(
+                Some(TRANSCODE_JOIN_INPUT_UNREADABLE),
+                format!("opening a held piece: {error}"),
+            )
+        })
+}
+
+fn scale_failure(scale: u64) -> PieceReadFailure {
+    read_failure(
+        None,
+        format!("a held piece counts time in ticks of {scale} ns, not 1 ms"),
+    )
+}
+
+/// Where each track of a stopped run's side stream ends; its tracks are
+/// numbered from 1 in the plan's order.
+fn cut_side_ends_blocking(
+    path: &std::path::Path,
+    starts: &[Option<TrackMark>],
+) -> Result<CutSideEnds, PieceReadFailure> {
+    let file = open_piece(path)?;
+    let starts: Vec<(u64, Option<Boundary>)> = (1u64..)
+        .zip(starts)
+        .map(|(track, start)| (track, start.map(boundary)))
+        .collect();
+    let ends = side_piece_ends(file, &starts, SIDE_IDLE_NS, &JoinLimits::default())
+        .map_err(|error| read_failure(Some(error.reason()), error.to_string()))?;
+    if ends.timestamp_scale != PIECE_TIMESTAMP_SCALE {
+        return Err(scale_failure(ends.timestamp_scale));
+    }
+    let by_track: std::collections::HashMap<u64, Option<Boundary>> = ends
+        .tracks
+        .iter()
+        .map(|track| (track.track, track.end))
+        .collect();
+    Ok(CutSideEnds {
+        ends: starts
+            .iter()
+            .map(|(track, _)| by_track.get(track).copied().flatten().map(mark))
+            .collect(),
+        first_ts: ends.first_ts,
+    })
+}
+
+fn segment_times_blocking(path: &std::path::Path) -> Result<SegmentTimes, PieceReadFailure> {
+    let file = open_piece(path)?;
+    let span = segment_span(file, &JoinLimits::default())
+        .map_err(|error| read_failure(Some(error.reason()), error.to_string()))?;
+    if span.timestamp_scale != PIECE_TIMESTAMP_SCALE {
+        return Err(scale_failure(span.timestamp_scale));
+    }
+    Ok(SegmentTimes {
+        first_ts: span.first_ts,
+        last_ts: span.last_ts,
+    })
+}
+
+/// The grid of a Matroska source's audio stream, read from its first
+/// packets through a bounded buffer.
+fn audio_grid_blocking(
+    source: &std::path::Path,
+    stream: u32,
+) -> Result<OpusGrid, PieceReadFailure> {
+    let file = Disk::process()
+        .open_blocking(source, Open::read())
+        .map_err(|error| {
+            read_failure(
+                Some(TRANSCODE_JOIN_INPUT_UNREADABLE),
+                format!("opening the source: {error}"),
+            )
+        })?;
+    let grid = scryer_matroska_join::audio_grid(
+        BufReader::with_capacity(1 << 20, file),
+        stream as usize,
+        &JoinLimits::default(),
+        &scryer_matroska_join::GridLimits::default(),
+    )
+    .map_err(|failure| match failure {
+        scryer_matroska_join::GridFailure::Unreadable(error) => {
+            read_failure(Some(error.reason()), error.to_string())
+        }
+        other => read_failure(Some(refusal::RESUME_OPUS_NO_GRID), format!("{other:?}")),
+    })?;
+    Ok(OpusGrid {
+        sample_rate: grid.sample_rate,
+        spacing: grid.spacing,
+        key_offset: grid.key_offset,
+        frame: grid.frame,
+        first_sample: grid.first_sample,
+    })
+}
+
+/// The key phase a resumed run's decoder of a Matroska source's audio
+/// stream starts on, read from the Cues and the packets near the seek
+/// through a bounded buffer.
+fn audio_phase_blocking(
+    source: &std::path::Path,
+    stream: u32,
+    ask: PhaseAsk,
+) -> Result<i64, PhaseMiss> {
+    let file = Disk::process()
+        .open_blocking(source, Open::read())
+        .map_err(|error| {
+            PhaseMiss::StartOver(read_failure(
+                Some(TRANSCODE_JOIN_INPUT_UNREADABLE),
+                format!("opening the source: {error}"),
+            ))
+        })?;
+    let grid = scryer_matroska_join::AudioGrid {
+        sample_rate: ask.grid.sample_rate,
+        spacing: ask.grid.spacing,
+        key_offset: ask.grid.key_offset,
+        frame: ask.grid.frame,
+        first_sample: ask.grid.first_sample,
+    };
+    scryer_matroska_join::audio_phase(
+        &mut BufReader::with_capacity(1 << 20, file),
+        &scryer_matroska_join::PhaseRequest {
+            index: stream as usize,
+            seek_ms: ask.seek_ms,
+            seam_ms: ask.seam_ms,
+            grid,
+        },
+        &JoinLimits::default(),
+        &scryer_matroska_join::PhaseLimits::default(),
+    )
+    .map_err(|failure| match failure {
+        scryer_matroska_join::PhaseFailure::SeekEarlier { before_ms } => {
+            PhaseMiss::SeekBefore(before_ms)
+        }
+        scryer_matroska_join::PhaseFailure::Unreadable(error) => {
+            PhaseMiss::StartOver(read_failure(Some(error.reason()), error.to_string()))
+        }
+        scryer_matroska_join::PhaseFailure::NoCues => PhaseMiss::StartOver(read_failure(
+            Some(refusal::RESUME_OPUS_NO_CUES),
+            "the source names no Cues".to_string(),
+        )),
+        other => PhaseMiss::StartOver(read_failure(
+            Some(refusal::RESUME_OPUS_PHASE_BREAK),
+            format!("{other:?}"),
+        )),
+    })
+}
+
+fn io_failure(code: &str, what: &str, error: &io::Error) -> AssemblyFailure {
+    AssemblyFailure {
+        code: Some(code.to_string()),
+        detail: format!("{what}: {error}"),
+    }
+}
+
+/// Each joined track's packets and first and last timestamps, in ns.
+fn track_timing(report: &JoinReport<()>) -> Vec<OutputTrackTiming> {
+    let scale = i64::try_from(report.timestamp_scale).unwrap_or(i64::MAX);
+    report
+        .tracks
+        .iter()
+        .map(|track| OutputTrackTiming {
+            packets: track.packets,
+            first_ns: track
+                .first_timestamp
+                .map(|ticks| ticks.saturating_mul(scale)),
+            last_ns: track
+                .last_timestamp
+                .map(|ticks| ticks.saturating_mul(scale)),
+            turn: track.turn.and_then(PlannedTurn::from_degrees),
+        })
+        .collect()
+}
+
+fn assemble_blocking(request: &AssemblyRequest) -> Result<AssembledFile, AssemblyFailure> {
+    // `create_new`: the output must not exist, so nothing else is replaced.
+    // Read back through the same handle for its digest.
+    let file = Disk::process()
+        .open_blocking(&request.output, Open::create_new().with_read_back())
+        .map_err(|error| {
+            io_failure(
+                TRANSCODE_JOIN_OUTPUT_UNWRITABLE,
+                "creating the joined file",
+                &error.into(),
+            )
+        })?;
+    let mut sink = BufWriter::with_capacity(IO_BUFFER, file);
+    // What the run was served, to check its copies as they are written or
+    // read for the digest; the tap ends here either way.
+    let copies = request
+        .check
+        .as_ref()
+        .and_then(|check| copy_check(&request.job_id, check));
+    let mut outcomes = None;
+    let mut tracks = None;
+    let whole = |side: &scryer_application::transcoding::jobs::AssemblySide| {
+        side.tracks
+            .iter()
+            .all(|track| track.start.is_none() && track.end == AssemblySideEnd::All)
+    };
+    if let [side] = request.side.as_slice()
+        && request.video_segments.is_empty()
+        && whole(side)
+    {
+        // The video was copied: the side stream is the whole file.
+        let mut input = Disk::process()
+            .open_blocking(&side.path, Open::read().sequentially())
+            .map_err(|error| {
+                io_failure(
+                    TRANSCODE_JOIN_INPUT_UNREADABLE,
+                    "reading the side stream",
+                    &error.into(),
+                )
+            })?;
+        io::copy(&mut input, &mut sink).map_err(|error| {
+            io_failure(
+                TRANSCODE_JOIN_OUTPUT_UNWRITABLE,
+                "copying the side stream",
+                &error,
+            )
+        })?;
+    } else {
+        if request.video_segments.is_empty() && request.side.is_empty() {
+            return Err(AssemblyFailure {
+                code: None,
+                detail: "the transcode has no pieces to join".to_string(),
+            });
+        }
+        let side = request
+            .side
+            .iter()
+            .map(|side| SidePiece {
+                source: DiskInput(side.path.clone()),
+                tracks: (1u64..)
+                    .zip(&side.tracks)
+                    .map(|(track, given)| TrackContinuation {
+                        track,
+                        skip_packets: 0,
+                        keep_packets: (given.end == AssemblySideEnd::Nothing).then_some(0),
+                        resume_timestamp: match given.start {
+                            Some(TrackMark::KeyAt { ts }) => Some(ts),
+                            _ => None,
+                        },
+                        start: given.start.map(boundary),
+                        end: match given.end {
+                            AssemblySideEnd::Before(at) => Some(boundary(at)),
+                            AssemblySideEnd::All | AssemblySideEnd::Nothing => None,
+                        },
+                    })
+                    .collect(),
+            })
+            .filter(|piece| !piece.tracks.is_empty())
+            .collect();
+        let job: JoinJob<DiskInput> = JoinJob {
+            segments: request
+                .video_segments
+                .iter()
+                .cloned()
+                .map(DiskInput)
+                .collect(),
+            side,
+            metadata: request.metadata.as_ref().map(|m| MetadataInput {
+                source: DiskInput(m.source.clone()),
+                attachments: m.attachments,
+            }),
+            video_turn: request.video_turn.map(PlannedTurn::degrees),
+            limits: JoinLimits::default(),
+        };
+        let failure = |error: JoinError| AssemblyFailure {
+            code: Some(error.reason().to_string()),
+            detail: error.to_string(),
+        };
+        let report = match &copies {
+            Some(copies) => {
+                let (report, found) =
+                    join_checking_copies(&job, &mut sink, copies).map_err(failure)?;
+                outcomes = Some(found);
+                report
+            }
+            None => join_without_digests(&job, &mut sink).map_err(failure)?,
+        };
+        tracks = Some(track_timing(&report));
+    }
+    let mut file = sink.into_inner().map_err(|error| {
+        io_failure(
+            TRANSCODE_JOIN_OUTPUT_UNWRITABLE,
+            "writing the joined file",
+            error.error(),
+        )
+    })?;
+    file.flush()
+        .and_then(|()| file.sync_all())
+        .map_err(|error| {
+            io_failure(
+                TRANSCODE_JOIN_OUTPUT_UNWRITABLE,
+                "writing the joined file",
+                &error,
+            )
+        })?;
+    file.rewind().map_err(|error| {
+        io_failure(
+            TRANSCODE_JOIN_OUTPUT_UNWRITABLE,
+            "reading the joined file",
+            &error,
+        )
+    })?;
+    let mut joined = if tracks.is_some() {
+        digest(file)
+    } else {
+        // The side stream was copied whole: its tracks are read in the
+        // same pass as its digest.
+        digest_reading_tracks(file, copies.as_ref()).map(|(mut joined, read, found)| {
+            tracks = read;
+            outcomes = found;
+            joined.tracks = None;
+            joined
+        })
+    }
+    .map_err(|error| {
+        io_failure(
+            TRANSCODE_JOIN_OUTPUT_UNWRITABLE,
+            "reading the joined file",
+            &error,
+        )
+    })?;
+    if let (Some(check), Some(read)) = (&request.check, &tracks)
+        && check.check.verify(read, None) == Verdict::NeedsSource
+    {
+        joined.source_edges = check.check.timing.edge_format.and_then(|format| {
+            source_edges(&check.source, format, &check.check.timing.track_numbers)
+        });
+    }
+    if let (Some(check), Some(outcomes)) = (&request.check, outcomes) {
+        joined.copy_mismatch = copy_mismatch(check, &outcomes);
+    }
+    joined.tracks = tracks;
+    Ok(joined)
+}
+
+/// What `check`'s run was served of the tracks it copied; `None` when it
+/// copied none, or nothing was served to compare. The run's tap ends here.
+fn copy_check(job_id: &str, check: &AssemblyCheck) -> Option<CopyCheck> {
+    use scryer_application::transcoding::jobs::served_taps::ServedTaps;
+    let served = ServedTaps::process().finish(job_id, check.run)?;
+    if check.copies.is_empty() {
+        return None;
+    }
+    let copies = check
+        .copies
+        .iter()
+        .map(|copy| ServedCopy {
+            output_index: copy.output_index,
+            source_track: copy.source_track,
+        })
+        .collect();
+    Some(CopyCheck::new(served, copies))
+}
+
+/// The first copied track of `check` whose payloads differ from what its
+/// run was served, from the `outcomes` of its copies, in order.
+fn copy_mismatch(check: &AssemblyCheck, outcomes: &[ServedOutcome]) -> Option<TrackMismatch> {
+    let ms = |ns: i64| ((ns as f64) / 1e6).round().to_string();
+    check
+        .copies
+        .iter()
+        .zip(outcomes)
+        .find_map(|(copy, outcome)| match *outcome {
+            ServedOutcome::Differs {
+                source_ns,
+                output_ns,
+            } => Some(TrackMismatch {
+                stream: Some(copy.stream),
+                check: CHECK_CONTENT,
+                source: ms(source_ns),
+                output: output_ns.map(ms).unwrap_or_default(),
+            }),
+            _ => None,
+        })
+}
+
+/// The source's track edges from its head and tail, by source stream, in
+/// ns; `None` when the source cannot be read.
+fn source_edges(
+    source: &std::path::Path,
+    format: EdgeFormat,
+    track_numbers: &std::collections::BTreeMap<u32, u64>,
+) -> Option<SourceEdges> {
+    let numbers: Vec<u64> = track_numbers.values().copied().collect();
+    let edges = match format {
+        EdgeFormat::Matroska => scryer_matroska_join::track_edges(
+            &DiskRange::new(source)?,
+            &numbers,
+            &JoinLimits::default(),
+            &EdgeLimits::default(),
+        ),
+        EdgeFormat::Mp4 => {
+            let file = Disk::process().open_blocking(source, Open::read()).ok()?;
+            scryer_matroska_join::mp4_edges(
+                BufReader::with_capacity(IO_BUFFER, file),
+                &numbers,
+                &JoinLimits::default(),
+            )
+        }
+    }
+    .ok()?;
+    let scale = i64::try_from(edges.timestamp_scale).unwrap_or(i64::MAX);
+    let by_stream = |of: &std::collections::BTreeMap<u64, i64>| {
+        track_numbers
+            .iter()
+            .filter_map(|(stream, number)| Some((*stream, of.get(number)?.saturating_mul(scale))))
+            .collect()
+    };
+    Some(SourceEdges {
+        first_ns: by_stream(&edges.first),
+        first_key_ns: by_stream(&edges.first_key),
+        last_ns: by_stream(&edges.last),
+    })
+}
+
+/// A source read from any offset through the disk service.
+struct DiskRange<'a> {
+    path: &'a std::path::Path,
+    length: u64,
+}
+
+impl<'a> DiskRange<'a> {
+    fn new(path: &'a std::path::Path) -> Option<Self> {
+        let file = Disk::process().open_blocking(path, Open::read()).ok()?;
+        let length = file.metadata().ok()?.len();
+        Some(Self { path, length })
+    }
+}
+
+impl RangeSource for DiskRange<'_> {
+    fn length(&self) -> u64 {
+        self.length
+    }
+    fn open_at(&self, offset: u64) -> io::Result<Box<dyn Read + '_>> {
+        let mut file = Disk::process().open_blocking(self.path, Open::read())?;
+        file.seek(io::SeekFrom::Start(offset))?;
+        Ok(Box::new(BufReader::with_capacity(IO_BUFFER, file)))
+    }
+}
+
+/// Reads a hashing reader's bytes through to its hasher.
+struct Hashing<R> {
+    inner: R,
+    hasher: blake3::Hasher,
+    size: u64,
+}
+
+impl<R: Read> Read for Hashing<R> {
+    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        let read = self.inner.read(buf)?;
+        self.hasher.update(&buf[..read]);
+        self.size += read as u64;
+        Ok(read)
+    }
+}
+
+/// [`digest`], reading the file's tracks from the same bytes, and checking
+/// its `copies` there. A file whose tracks cannot be read gives no tracks
+/// and checks nothing; the digest still covers it all.
+#[allow(clippy::type_complexity)]
+fn digest_reading_tracks(
+    file: File,
+    copies: Option<&CopyCheck>,
+) -> io::Result<(
+    AssembledFile,
+    Option<Vec<OutputTrackTiming>>,
+    Option<Vec<ServedOutcome>>,
+)> {
+    let mut hashing = Hashing {
+        inner: BufReader::with_capacity(1 << 20, file),
+        hasher: blake3::Hasher::new(),
+        size: 0,
+    };
+    let limits = JoinLimits::default();
+    let (read, outcomes) = match copies {
+        Some(copies) => {
+            match scryer_matroska_join::file_tracks_checking_copies(&mut hashing, &limits, copies) {
+                Ok((scale, tracks, outcomes)) => (Some((scale, tracks)), Some(outcomes)),
+                Err(_) => (None, None),
+            }
+        }
+        None => (
+            scryer_matroska_join::file_tracks(&mut hashing, &limits).ok(),
+            None,
+        ),
+    };
+    io::copy(&mut hashing, &mut io::sink())?;
+    let tracks = read.map(|(scale, tracks)| {
+        let scale = i64::try_from(scale).unwrap_or(i64::MAX);
+        tracks
+            .iter()
+            .map(|track| OutputTrackTiming {
+                packets: track.packets,
+                first_ns: track
+                    .first_timestamp
+                    .map(|ticks| ticks.saturating_mul(scale)),
+                last_ns: track
+                    .last_timestamp
+                    .map(|ticks| ticks.saturating_mul(scale)),
+                turn: track.turn.and_then(PlannedTurn::from_degrees),
+            })
+            .collect()
+    });
+    Ok((
+        AssembledFile {
+            size: hashing.size,
+            blake3: hashing.hasher.finalize().to_hex().to_string(),
+            tracks: None,
+            source_edges: None,
+            copy_mismatch: None,
+        },
+        tracks,
+        outcomes,
+    ))
+}
+
+fn digest(file: File) -> io::Result<AssembledFile> {
+    let mut reader = BufReader::with_capacity(1 << 20, file);
+    let mut hasher = blake3::Hasher::new();
+    let mut size = 0u64;
+    let mut buffer = vec![0u8; 1 << 20];
+    loop {
+        let read = reader.read(&mut buffer)?;
+        if read == 0 {
+            break;
+        }
+        hasher.update(&buffer[..read]);
+        size += read as u64;
+    }
+    Ok(AssembledFile {
+        size,
+        blake3: hasher.finalize().to_hex().to_string(),
+        tracks: None,
+        source_edges: None,
+        copy_mismatch: None,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use scryer_application::transcoding::jobs::AssemblySide;
+    use scryer_matroska_join::synth::{SynthFile, SynthPacket, SynthTrack, packet_bytes};
+
+    fn scratch(name: &str) -> PathBuf {
+        let dir =
+            std::env::temp_dir().join(format!("scryer-assemble-{name}-{}", std::process::id()));
+        let _ = std::fs::create_dir_all(&dir);
+        dir
+    }
+
+    fn segment(first: i64, count: i64) -> Vec<u8> {
+        let file = SynthFile {
+            scale: 1_000_000,
+            tracks: vec![SynthTrack::video(1, 0xA1)],
+            ..Default::default()
+        };
+        let packets: Vec<SynthPacket> = (first..first + count)
+            .map(|k| SynthPacket::simple(1, k * 40, k == first, packet_bytes(1, k as u64, 64)))
+            .collect();
+        file.to_bytes(&packets)
+    }
+
+    #[tokio::test]
+    async fn joins_segments_and_the_side_stream_with_its_attachments() {
+        let dir = scratch("join");
+        let a = dir.join("r1-s0.mkv");
+        let b = dir.join("r1-s1.mkv");
+        let side = dir.join("r1-side.mkv");
+        std::fs::write(&a, segment(0, 5)).unwrap();
+        std::fs::write(&b, segment(5, 5)).unwrap();
+        let side_file = SynthFile {
+            scale: 1_000_000,
+            tracks: vec![SynthTrack::opus(1, 0xB1)],
+            attachments: vec![(
+                "synthetic.ttf".into(),
+                "font/ttf".into(),
+                packet_bytes(9, 0, 512),
+                0xC1,
+            )],
+            ..Default::default()
+        };
+        let side_packets: Vec<SynthPacket> = (0..20)
+            .map(|k| SynthPacket::simple(1, k * 20, true, packet_bytes(2, k as u64, 32)))
+            .collect();
+        std::fs::write(&side, side_file.to_bytes(&side_packets)).unwrap();
+        let output = dir.join("r1-joined.mkv");
+        let _ = std::fs::remove_file(&output);
+        let file = MatroskaJoinAssembler
+            .assemble(AssemblyRequest {
+                check: None,
+                job_id: "synthetic-job".into(),
+                video_segments: vec![a, b],
+                video_turn: None,
+                side: vec![AssemblySide::whole(side, 1)],
+                side_tracks: 1,
+                output: output.clone(),
+                metadata: None,
+            })
+            .await
+            .expect("joined");
+        let bytes = std::fs::read(&output).unwrap();
+        assert_eq!(file.size, bytes.len() as u64);
+        assert_eq!(file.blake3, blake3::hash(&bytes).to_hex().to_string());
+        let packets = scryer_matroska_join::synth::read_packets(&bytes).unwrap();
+        assert_eq!(packets.iter().filter(|p| p.track == 1).count(), 10);
+        assert_eq!(packets.iter().filter(|p| p.track == 2).count(), 20);
+        let font = packet_bytes(9, 0, 512);
+        assert!(
+            bytes
+                .windows(font.len())
+                .any(|window| window == font.as_slice()),
+            "the side piece's attachment is carried"
+        );
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[tokio::test]
+    async fn the_joined_video_carries_the_planned_turn_and_refuses_another() {
+        let dir = scratch("turn");
+        let a = dir.join("r1-s0.mkv");
+        let b = dir.join("r1-s1.mkv");
+        std::fs::write(&a, segment(0, 5)).unwrap();
+        std::fs::write(&b, segment(5, 5)).unwrap();
+        let request = |turn: f64, output: &str| AssemblyRequest {
+            check: None,
+            job_id: "synthetic-job".into(),
+            video_segments: vec![a.clone(), b.clone()],
+            video_turn: PlannedTurn::from_degrees(turn),
+            side: Vec::new(),
+            side_tracks: 0,
+            output: dir.join(output),
+            metadata: None,
+        };
+        let file = MatroskaJoinAssembler
+            .assemble(request(270.0, "r1-joined.mkv"))
+            .await
+            .expect("joined");
+        let tracks = file.tracks.expect("the join's tracks");
+        assert_eq!(tracks[0].turn, PlannedTurn::from_degrees(-90.0));
+
+        // A segment already stating another turn is refused.
+        std::fs::copy(dir.join("r1-joined.mkv"), &b).unwrap();
+        let failure = MatroskaJoinAssembler
+            .assemble(request(90.0, "r2-joined.mkv"))
+            .await
+            .expect_err("another turn");
+        assert_eq!(
+            failure.code.as_deref(),
+            Some(scryer_matroska_join::reasons::TRANSCODE_JOIN_SEGMENT_TURN_MISMATCH)
+        );
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[tokio::test]
+    async fn with_the_video_copied_the_side_stream_is_the_file() {
+        let dir = scratch("copied");
+        let side = dir.join("r1-side.mkv");
+        let side_bytes: Vec<u8> = (0..IO_BUFFER * 3 + 17).map(|i| (i * 7) as u8).collect();
+        std::fs::write(&side, &side_bytes).unwrap();
+        let output = dir.join("r1-joined.mkv");
+        let _ = std::fs::remove_file(&output);
+        let file = MatroskaJoinAssembler
+            .assemble(AssemblyRequest {
+                check: None,
+                job_id: "synthetic-job".into(),
+                video_segments: vec![],
+                video_turn: None,
+                side: vec![AssemblySide::whole(side.clone(), 1)],
+                side_tracks: 1,
+                output: output.clone(),
+                metadata: None,
+            })
+            .await
+            .expect("copied");
+        assert_eq!(std::fs::read(&output).unwrap(), side_bytes);
+        assert_eq!(file.size, side_bytes.len() as u64);
+        assert_eq!(file.blake3, blake3::hash(&side_bytes).to_hex().to_string());
+        assert_eq!(
+            std::fs::read(&side).unwrap(),
+            side_bytes,
+            "the side stream is read, not moved"
+        );
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// A copied video is checked like any track: the file's tracks are read
+    /// while it is hashed, and a check the analysis cannot settle reads the
+    /// source's head and tail.
+    #[tokio::test]
+    async fn a_copied_file_gives_its_tracks_and_the_source_edges_when_asked() {
+        use scryer_application::transcoding::jobs::output_check::{OutputCheck, SourceTiming};
+        let dir = scratch("copied-check");
+        // Video for 2 s, audio for 4 s: the container's duration is the audio.
+        let file = SynthFile {
+            scale: 1_000_000,
+            tracks: vec![SynthTrack::video(1, 0xA1), SynthTrack::opus(2, 0xB1)],
+            ..Default::default()
+        };
+        let mut packets: Vec<SynthPacket> = (0..50)
+            .map(|k| SynthPacket::simple(1, k * 40, k == 0, packet_bytes(1, k as u64, 64)))
+            .collect();
+        packets.extend(
+            (0..200).map(|k| SynthPacket::simple(2, k * 20, true, packet_bytes(2, k as u64, 32))),
+        );
+        packets.sort_by_key(|packet| packet.ts);
+        let bytes = file.to_bytes(&packets);
+        let side = dir.join("r1-side.mkv");
+        let source = dir.join("synthetic-source.mkv");
+        std::fs::write(&side, &bytes).unwrap();
+        std::fs::write(&source, &bytes).unwrap();
+        let output = dir.join("r1-joined.mkv");
+        let _ = std::fs::remove_file(&output);
+        let check = OutputCheck {
+            timing: SourceTiming {
+                duration_ns: Some(4_000_000_000),
+                frame_ns: Some(40_000_000),
+                video_streams: [0].into(),
+                edge_format: Some(
+                    scryer_application::transcoding::jobs::output_check::EdgeFormat::Matroska,
+                ),
+                track_numbers: [(0, 1), (1, 2)].into(),
+                ..SourceTiming::default()
+            },
+            tracks: vec![0, 1],
+            encoded: None,
+            turn: None,
+        };
+        let joined = MatroskaJoinAssembler
+            .assemble(AssemblyRequest {
+                check: Some(scryer_application::transcoding::jobs::AssemblyCheck {
+                    check,
+                    source: source.clone(),
+                    run: 1,
+                    copies: Vec::new(),
+                }),
+                job_id: "synthetic-job".into(),
+                video_segments: vec![],
+                video_turn: None,
+                side: vec![AssemblySide::whole(side, 2)],
+                side_tracks: 2,
+                output: output.clone(),
+                metadata: None,
+            })
+            .await
+            .expect("copied");
+        let tracks = joined.tracks.expect("tracks read");
+        assert_eq!(tracks.len(), 2);
+        assert_eq!(
+            (tracks[0].packets, tracks[0].last_ns),
+            (50, Some(1_960_000_000))
+        );
+        assert_eq!(
+            (tracks[1].packets, tracks[1].last_ns),
+            (200, Some(3_980_000_000))
+        );
+        let edges = joined.source_edges.expect("source read");
+        assert_eq!(edges.first_ns, [(0, 0), (1, 0)].into());
+        assert_eq!(edges.first_key_ns, edges.first_ns);
+        assert_eq!(
+            edges.last_ns,
+            [(0, 1_960_000_000), (1, 3_980_000_000)].into()
+        );
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// A copied track is checked against the source bytes its run was
+    /// served: a byte changed on the way through fails the check, an
+    /// untouched copy passes, and a run that was not served compares
+    /// nothing.
+    #[tokio::test]
+    async fn a_copied_track_is_checked_against_the_bytes_served() {
+        use scryer_application::transcoding::jobs::TranscodeSource;
+        use scryer_application::transcoding::jobs::output_check::{
+            CopiedTrack, OutputCheck, SourceTiming,
+        };
+        use scryer_application::transcoding::jobs::served_taps::ServedTaps;
+        let dir = scratch("copied-served");
+        let file = SynthFile {
+            scale: 1_000_000,
+            tracks: vec![SynthTrack::video(1, 0xA1), SynthTrack::opus(2, 0xB1)],
+            ..Default::default()
+        };
+        let mut packets: Vec<SynthPacket> = (0..100)
+            .map(|k| SynthPacket::simple(1, k * 40, k % 25 == 0, packet_bytes(1, k as u64, 64)))
+            .collect();
+        packets.extend(
+            (0..200).map(|k| SynthPacket::simple(2, k * 20, true, packet_bytes(2, k as u64, 32))),
+        );
+        packets.sort_by_key(|packet| (packet.ts, packet.track));
+        let bytes = file.to_bytes(&packets);
+        let source = dir.join("synthetic-source.mkv");
+        std::fs::write(&source, &bytes).unwrap();
+        // An audio packet inside the cluster at 2 s, which has one after it.
+        let audio = packet_bytes(2, 110, 32);
+        let at = bytes
+            .windows(audio.len())
+            .position(|w| w == &audio[..])
+            .expect("the packet");
+        let mut changed = bytes.clone();
+        changed[at + 10] ^= 0x01;
+        let check = AssemblyCheckFor {
+            source: source.clone(),
+            copies: vec![
+                CopiedTrack {
+                    output_index: 0,
+                    stream: 0,
+                    source_track: 1,
+                },
+                CopiedTrack {
+                    output_index: 1,
+                    stream: 1,
+                    source_track: 2,
+                },
+            ],
+        };
+        let run = |job: &'static str, side_bytes: Vec<u8>, served: bool| {
+            let dir = dir.clone();
+            let check = check.clone();
+            let bytes = bytes.clone();
+            async move {
+                let side = dir.join(format!("{job}-side.mkv"));
+                std::fs::write(&side, &side_bytes).unwrap();
+                let output = dir.join(format!("{job}-joined.mkv"));
+                let _ = std::fs::remove_file(&output);
+                if served {
+                    let taps = ServedTaps::process();
+                    taps.begin(
+                        job,
+                        1,
+                        &TranscodeSource::File {
+                            path: check.source.clone(),
+                            size: bytes.len() as u64,
+                        },
+                    );
+                    for (index, chunk) in bytes.chunks(4096).enumerate() {
+                        taps.feed(job, (index * 4096) as u64, chunk.to_vec());
+                    }
+                }
+                MatroskaJoinAssembler
+                    .assemble(AssemblyRequest {
+                        check: Some(scryer_application::transcoding::jobs::AssemblyCheck {
+                            check: OutputCheck {
+                                timing: SourceTiming::default(),
+                                tracks: vec![0, 1],
+                                encoded: None,
+                                turn: None,
+                            },
+                            source: check.source.clone(),
+                            run: 1,
+                            copies: check.copies.clone(),
+                        }),
+                        job_id: job.into(),
+                        video_segments: vec![],
+                        video_turn: None,
+                        side: vec![AssemblySide::whole(side, 2)],
+                        side_tracks: 2,
+                        output,
+                        metadata: None,
+                    })
+                    .await
+                    .expect("copied")
+            }
+        };
+        let untouched = run("served-untouched", bytes.clone(), true).await;
+        assert_eq!(untouched.copy_mismatch, None);
+        let flipped = run("served-flipped", changed.clone(), true).await;
+        let mismatch = flipped.copy_mismatch.expect("the changed byte is found");
+        assert_eq!((mismatch.stream, mismatch.check), (Some(1), CHECK_CONTENT));
+        assert_eq!(mismatch.source, "2000");
+        let direct = run("served-direct", changed, false).await;
+        assert_eq!(direct.copy_mismatch, None);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[derive(Clone)]
+    struct AssemblyCheckFor {
+        source: PathBuf,
+        copies: Vec<scryer_application::transcoding::jobs::output_check::CopiedTrack>,
+    }
+
+    #[tokio::test]
+    async fn with_no_side_stream_the_sources_attachments_are_carried() {
+        let dir = scratch("metadata");
+        let a = dir.join("r1-s0.mkv");
+        let source = dir.join("synthetic-source.mkv");
+        std::fs::write(&a, segment(0, 5)).unwrap();
+        let source_file = SynthFile {
+            scale: 1_000_000,
+            tracks: vec![SynthTrack::video(1, 0xA1)],
+            attachments: vec![(
+                "synthetic.ttf".into(),
+                "font/ttf".into(),
+                packet_bytes(9, 1, 512),
+                0xC2,
+            )],
+            ..Default::default()
+        };
+        std::fs::write(&source, source_file.to_bytes(&[])).unwrap();
+        let output = dir.join("r1-joined.mkv");
+        let _ = std::fs::remove_file(&output);
+        MatroskaJoinAssembler
+            .assemble(AssemblyRequest {
+                check: None,
+                job_id: "synthetic-job".into(),
+                video_segments: vec![a],
+                video_turn: None,
+                side: Vec::new(),
+                side_tracks: 0,
+                output: output.clone(),
+                metadata: Some(scryer_application::transcoding::jobs::AssemblyMetadata {
+                    source: source.clone(),
+                    attachments: true,
+                }),
+            })
+            .await
+            .expect("joined");
+        let bytes = std::fs::read(&output).unwrap();
+        let packets = scryer_matroska_join::synth::read_packets(&bytes).unwrap();
+        assert_eq!(packets.len(), 5);
+        let font = packet_bytes(9, 1, 512);
+        assert!(
+            bytes
+                .windows(font.len())
+                .any(|window| window == font.as_slice()),
+            "the source's attachment is carried"
+        );
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[tokio::test]
+    async fn a_join_failure_carries_the_joins_code_and_never_replaces_a_file() {
+        let dir = scratch("fail");
+        let a = dir.join("r1-s0.mkv");
+        std::fs::write(&a, b"not matroska").unwrap();
+        let output = dir.join("r1-joined.mkv");
+        let _ = std::fs::remove_file(&output);
+        let failure = MatroskaJoinAssembler
+            .assemble(AssemblyRequest {
+                check: None,
+                job_id: "synthetic-job".into(),
+                video_segments: vec![a.clone()],
+                video_turn: None,
+                side: Vec::new(),
+                side_tracks: 0,
+                output: output.clone(),
+                metadata: None,
+            })
+            .await
+            .expect_err("not matroska");
+        assert_eq!(
+            failure.code.as_deref(),
+            Some(scryer_matroska_join::reasons::TRANSCODE_JOIN_NOT_MATROSKA)
+        );
+        // An output that already exists is never written over.
+        let failure = MatroskaJoinAssembler
+            .assemble(AssemblyRequest {
+                check: None,
+                job_id: "synthetic-job".into(),
+                video_segments: vec![a],
+                video_turn: None,
+                side: Vec::new(),
+                side_tracks: 0,
+                output: output.clone(),
+                metadata: None,
+            })
+            .await
+            .expect_err("exists");
+        assert_eq!(
+            failure.code.as_deref(),
+            Some(TRANSCODE_JOIN_OUTPUT_UNWRITABLE)
+        );
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    mod disc {
+        use super::*;
+        use scryer_application::transcoding::jobs::disc::{
+            DiscItem, DiscStage, DiscTrack, DiscTrackKind, RemuxTrack,
+        };
+
+        const FRAME: i64 = 40;
+        const AFRAME: i64 = 32;
+
+        /// A play item's window on its clip's clock, in ms.
+        const ITEMS: [(i64, i64); 3] = [(1000, 3000), (5000, 6000), (8000, 9000)];
+
+        fn disc(items: usize) -> DiscRemux {
+            DiscRemux {
+                root: "/synthetic/disc".into(),
+                title_id: "00800.mpls".into(),
+                tracks: vec![
+                    DiscTrack {
+                        kind: DiscTrackKind::Video,
+                        pid: 0x1011,
+                        coding_type: 0x24,
+                        codec_id: "V_AV1".into(),
+                        language: None,
+                    },
+                    DiscTrack {
+                        kind: DiscTrackKind::Audio,
+                        pid: 0x1100,
+                        coding_type: 0x81,
+                        codec_id: "A_AC3".into(),
+                        language: Some("eng".into()),
+                    },
+                ],
+                items: ITEMS[..items]
+                    .iter()
+                    .enumerate()
+                    .map(|(index, (in_ms, out_ms))| DiscItem {
+                        clip_path: format!("BDMV/STREAM/0000{index}.m2ts"),
+                        offset: 0,
+                        length: 1000,
+                        in_45k: (*in_ms as u32) * 45,
+                        out_45k: (*out_ms as u32) * 45,
+                        connection: 1,
+                        tracks: vec![
+                            RemuxTrack::Copy { stream_id: 0x1011 },
+                            RemuxTrack::Copy { stream_id: 0x1100 },
+                        ],
+                    })
+                    .collect(),
+                chapters: vec![],
+                forced_subtitle: None,
+                stage: DiscStage::Remux,
+                clip_records: Default::default(),
+                appended: 0,
+                dolby_vision_layer: None,
+            }
+        }
+
+        /// A piece of the item: video with a key frame at its in-time and
+        /// every 12 frames, and audio; both run a little past the window.
+        fn piece(item: usize, audio: SynthTrack) -> Vec<u8> {
+            let (in_ms, out_ms) = ITEMS[item];
+            let mut packets: Vec<SynthPacket> = (0..)
+                .map(|n| in_ms - 4 * FRAME + n * FRAME)
+                .take_while(|t| *t < out_ms + 4 * FRAME)
+                .map(|t| {
+                    let key = (t - in_ms).rem_euclid(12 * FRAME) == 0;
+                    SynthPacket::simple(1, t, key, packet_bytes(1, t as u64, 24))
+                })
+                .collect();
+            packets.extend(
+                (0..)
+                    .map(|n| in_ms - 3 * AFRAME + n * AFRAME)
+                    .take_while(|t| *t < out_ms + 3 * AFRAME)
+                    .map(|t| SynthPacket::simple(2, t, true, packet_bytes(2, t as u64, 12))),
+            );
+            packets.sort_by_key(|packet| (packet.ts, packet.track));
+            let mut video = SynthTrack::video(1, 0x100 * item as u64 + 1);
+            video.default_duration_ns = Some(FRAME as u64 * 1_000_000);
+            SynthFile {
+                scale: 1_000_000,
+                tracks: vec![video, audio],
+                ..Default::default()
+            }
+            .to_bytes(&packets)
+        }
+
+        fn ac3(item: usize) -> SynthTrack {
+            SynthTrack::ac3(2, 0x100 * item as u64 + 2)
+        }
+
+        fn request(
+            dir: &std::path::Path,
+            disc: &DiscRemux,
+            item: usize,
+            piece: Option<PathBuf>,
+        ) -> DiscAppendRequest {
+            DiscAppendRequest {
+                job_id: "synthetic-job".into(),
+                disc: disc.clone(),
+                item,
+                piece,
+                output: dir.join("title.mkv"),
+                record: dir.join("title.mkv.append"),
+            }
+        }
+
+        fn write_piece(dir: &std::path::Path, item: usize, bytes: &[u8]) -> PathBuf {
+            let path = dir.join(format!("r{}-side.mkv", item + 1));
+            std::fs::write(&path, bytes).unwrap();
+            path
+        }
+
+        #[tokio::test]
+        async fn items_append_in_order_and_the_last_finishes_the_title() {
+            let dir = scratch("disc-order");
+            let _ = std::fs::remove_dir_all(&dir);
+            std::fs::create_dir_all(&dir).unwrap();
+            let disc = disc(3);
+            for item in 0..3 {
+                let bytes = piece(item, ac3(item));
+                let path = write_piece(&dir, item, &bytes);
+                let appended = MatroskaJoinAssembler
+                    .append_disc(request(&dir, &disc, item, Some(path.clone())))
+                    .await
+                    .expect("appended");
+                // The piece is only read.
+                assert_eq!(std::fs::read(&path).unwrap(), bytes);
+                if item < 2 {
+                    assert_eq!(appended, DiscAppended::Appended { next: item + 1 });
+                    continue;
+                }
+                let DiscAppended::Finished(file) = appended else {
+                    panic!("the last item finishes the title: {appended:?}");
+                };
+                let title = std::fs::read(dir.join("title.mkv")).unwrap();
+                assert_eq!(file.size, title.len() as u64);
+                assert_eq!(file.blake3, blake3::hash(&title).to_hex().to_string());
+                let packets = scryer_matroska_join::synth::read_packets(&title).unwrap();
+                let video: Vec<i64> = packets
+                    .iter()
+                    .filter(|packet| packet.track == 1)
+                    .map(|packet| packet.ts)
+                    .collect();
+                // 50 + 25 + 25 frames of 40 ms on one timeline.
+                assert_eq!(video.len(), 100);
+                assert!(video.windows(2).all(|pair| pair[0] < pair[1]));
+            }
+            std::fs::remove_dir_all(&dir).unwrap();
+        }
+
+        #[tokio::test]
+        async fn an_item_already_in_the_title_is_not_added_again() {
+            let dir = scratch("disc-resume");
+            let _ = std::fs::remove_dir_all(&dir);
+            std::fs::create_dir_all(&dir).unwrap();
+            let disc = disc(2);
+            let first = write_piece(&dir, 0, &piece(0, ac3(0)));
+            MatroskaJoinAssembler
+                .append_disc(request(&dir, &disc, 0, Some(first)))
+                .await
+                .expect("appended");
+            let size = std::fs::metadata(dir.join("title.mkv")).unwrap().len();
+            // A stop after the append and before the job recorded it asks
+            // for the same item again, its piece gone.
+            let again = MatroskaJoinAssembler
+                .append_disc(request(&dir, &disc, 0, None))
+                .await
+                .expect("already in");
+            assert_eq!(again, DiscAppended::Appended { next: 1 });
+            assert_eq!(
+                std::fs::metadata(dir.join("title.mkv")).unwrap().len(),
+                size
+            );
+            // An item past the next is another job's record.
+            let ahead = MatroskaJoinAssembler
+                .append_disc(request(&dir, &disc, 1, None))
+                .await
+                .expect_err("no piece for the next item");
+            assert_eq!(ahead.fault, DiscAppendFault::Other);
+            let second = write_piece(&dir, 1, &piece(1, ac3(1)));
+            let finished = MatroskaJoinAssembler
+                .append_disc(request(&dir, &disc, 1, Some(second)))
+                .await
+                .expect("finished");
+            assert!(matches!(finished, DiscAppended::Finished(_)));
+            std::fs::remove_dir_all(&dir).unwrap();
+        }
+
+        #[tokio::test]
+        async fn a_piece_with_other_tracks_is_refused_naming_the_track() {
+            let dir = scratch("disc-tracks");
+            let _ = std::fs::remove_dir_all(&dir);
+            std::fs::create_dir_all(&dir).unwrap();
+            let disc = disc(2);
+            let wrong = write_piece(&dir, 0, &piece(0, SynthTrack::opus(2, 0x02)));
+            let failure = MatroskaJoinAssembler
+                .append_disc(request(&dir, &disc, 0, Some(wrong)))
+                .await
+                .expect_err("opus is not the title's ac3");
+            assert_eq!(failure.fault, DiscAppendFault::Tracks);
+            assert_eq!(failure.track, Some(2));
+            assert_eq!(
+                failure.code.as_deref(),
+                Some(TRANSCODE_JOIN_APPEND_TRACK_MISMATCH)
+            );
+            std::fs::remove_dir_all(&dir).unwrap();
+        }
+
+        #[tokio::test]
+        async fn a_piece_shorter_than_its_item_fails_the_seam_check() {
+            let dir = scratch("disc-seam");
+            let _ = std::fs::remove_dir_all(&dir);
+            std::fs::create_dir_all(&dir).unwrap();
+            let mut disc = disc(1);
+            // The item says it runs a second longer than its piece does.
+            disc.items[0].out_45k += 45_000;
+            let path = write_piece(&dir, 0, &piece(0, ac3(0)));
+            let failure = MatroskaJoinAssembler
+                .append_disc(request(&dir, &disc, 0, Some(path)))
+                .await
+                .expect_err("too short");
+            assert_eq!(failure.fault, DiscAppendFault::SeamCheck, "{failure:?}");
+            std::fs::remove_dir_all(&dir).unwrap();
+        }
+
+        #[test]
+        fn missing_frames_are_a_seam_check_failure_naming_the_track() {
+            let failure = join_failure(&JoinError::AppendFramesMissing {
+                item: 3,
+                track: 2,
+                expected_ns: 1_000,
+                found_ns: None,
+                allowed_ns: 0,
+            });
+            assert_eq!(failure.fault, DiscAppendFault::SeamCheck);
+            assert_eq!(failure.track, Some(2));
+            assert_eq!(
+                failure.code.as_deref(),
+                Some(TRANSCODE_JOIN_APPEND_FRAMES_MISSING)
+            );
+        }
+
+        /// A one-item title of video and TrueHD audio.
+        fn truehd_disc() -> DiscRemux {
+            let mut disc = disc(1);
+            disc.tracks[1].coding_type = 0x83;
+            disc.tracks[1].codec_id = "A_TRUEHD".into();
+            disc.items[0].tracks[1] = RemuxTrack::Truehd { stream_id: 0x1100 };
+            disc
+        }
+
+        /// Item 0's piece with video and the given audio tracks, numbered
+        /// from 2 in order.
+        fn piece_with(audio: Vec<SynthTrack>) -> Vec<u8> {
+            let (in_ms, out_ms) = ITEMS[0];
+            let mut packets: Vec<SynthPacket> = (0..)
+                .map(|n| in_ms - 4 * FRAME + n * FRAME)
+                .take_while(|t| *t < out_ms + 4 * FRAME)
+                .map(|t| {
+                    let key = (t - in_ms).rem_euclid(12 * FRAME) == 0;
+                    SynthPacket::simple(1, t, key, packet_bytes(1, t as u64, 24))
+                })
+                .collect();
+            for track in &audio {
+                packets.extend(
+                    (0..)
+                        .map(|n| in_ms - 3 * AFRAME + n * AFRAME)
+                        .take_while(|t| *t < out_ms + 3 * AFRAME)
+                        .map(|t| {
+                            SynthPacket::simple(
+                                track.number,
+                                t,
+                                true,
+                                packet_bytes(track.number, t as u64, 12),
+                            )
+                        }),
+                );
+            }
+            packets.sort_by_key(|packet| (packet.ts, packet.track));
+            let mut video = SynthTrack::video(1, 1);
+            video.default_duration_ns = Some(FRAME as u64 * 1_000_000);
+            let mut tracks = vec![video];
+            tracks.extend(audio);
+            SynthFile {
+                scale: 1_000_000,
+                tracks,
+                ..Default::default()
+            }
+            .to_bytes(&packets)
+        }
+
+        #[test]
+        fn a_truehd_tracks_core_is_left_out_of_the_title_and_later_tracks_move_up() {
+            let mut disc = truehd_disc();
+            disc.tracks.push(DiscTrack {
+                kind: DiscTrackKind::Subtitle,
+                pid: 0x1200,
+                coding_type: 0x90,
+                codec_id: "S_HDMV/PGS".into(),
+                language: None,
+            });
+            disc.items[0]
+                .tracks
+                .push(RemuxTrack::Copy { stream_id: 0x1200 });
+            let plan = append_plan(&disc).expect("plan");
+            assert_eq!(plan.items[0].tracks, vec![1, 2, 4]);
+            assert_eq!(plan.tracks.len(), 3);
+        }
+
+        #[tokio::test]
+        async fn a_truehd_piece_with_its_core_after_it_is_added_without_the_core() {
+            let dir = scratch("disc-truehd");
+            let _ = std::fs::remove_dir_all(&dir);
+            std::fs::create_dir_all(&dir).unwrap();
+            let disc = truehd_disc();
+            let path = write_piece(
+                &dir,
+                0,
+                &piece_with(vec![SynthTrack::truehd(2, 2), SynthTrack::ac3(3, 3)]),
+            );
+            let appended = MatroskaJoinAssembler
+                .append_disc(request(&dir, &disc, 0, Some(path)))
+                .await
+                .expect("appended");
+            assert!(
+                matches!(appended, DiscAppended::Finished(_)),
+                "{appended:?}"
+            );
+            let title = std::fs::read(dir.join("title.mkv")).unwrap();
+            let packets = scryer_matroska_join::synth::read_packets(&title).unwrap();
+            assert!(packets.iter().all(|packet| packet.track <= 2), "no core");
+            assert!(packets.iter().any(|packet| packet.track == 2));
+            std::fs::remove_dir_all(&dir).unwrap();
+        }
+
+        #[tokio::test]
+        async fn a_truehd_piece_without_its_core_or_with_another_after_it_is_refused() {
+            let dir = scratch("disc-truehd-core");
+            let _ = std::fs::remove_dir_all(&dir);
+            std::fs::create_dir_all(&dir).unwrap();
+            let disc = truehd_disc();
+            for (name, audio, track) in [
+                ("no core", vec![SynthTrack::truehd(2, 2)], None),
+                (
+                    "not an AC-3 core",
+                    vec![SynthTrack::truehd(2, 2), SynthTrack::opus(3, 3)],
+                    Some(3),
+                ),
+                (
+                    "core first",
+                    vec![SynthTrack::ac3(2, 2), SynthTrack::truehd(3, 3)],
+                    Some(2),
+                ),
+            ] {
+                let path = write_piece(&dir, 0, &piece_with(audio));
+                let failure = MatroskaJoinAssembler
+                    .append_disc(request(&dir, &disc, 0, Some(path)))
+                    .await
+                    .expect_err(name);
+                assert_eq!(failure.fault, DiscAppendFault::Tracks, "{name}");
+                assert_eq!(failure.track, track, "{name}");
+            }
+            std::fs::remove_dir_all(&dir).unwrap();
+        }
+
+        #[test]
+        fn an_unknown_connection_condition_is_refused_before_anything_is_written() {
+            let mut disc = disc(2);
+            disc.items[1].connection = 3;
+            let failure = append_plan(&disc).expect_err("condition 3");
+            assert_eq!(
+                failure.code.as_deref(),
+                Some(TRANSCODE_JOIN_APPEND_PLAN_INVALID)
+            );
+        }
+
+        /// A one-item HEVC title of video and AC-3 whose copy also reads a
+        /// Dolby Vision enhancement layer on 0x1015, last.
+        fn dolby_vision_disc() -> DiscRemux {
+            let mut disc = disc(1);
+            disc.tracks[0].codec_id = DOLBY_VISION_LAYER_CODEC_ID.into();
+            disc.items[0]
+                .tracks
+                .push(RemuxTrack::Copy { stream_id: 0x1015 });
+            disc.dolby_vision_layer = Some(0x1015);
+            disc
+        }
+
+        /// NAL units as a length-prefixed sample with 4-byte lengths.
+        fn sample(nals: &[&[u8]], t: i64) -> Vec<u8> {
+            let nals: Vec<Vec<u8>> = nals
+                .iter()
+                .map(|header| [*header, &t.to_be_bytes()[..]].concat())
+                .collect();
+            scryer_matroska_join::synth::length_prefixed(&nals, 4)
+        }
+
+        /// Item 0's piece: the base layer (track 1), AC-3 (track 2) and,
+        /// as the copy writes it last, the enhancement layer (track 3),
+        /// without its frame at `missing` when one is named.
+        fn dolby_vision_piece(missing: Option<i64>) -> Vec<u8> {
+            const AUD: &[u8] = &[0x46, 0x01];
+            let (in_ms, out_ms) = ITEMS[0];
+            let mut packets = Vec::new();
+            let mut t = in_ms - 4 * FRAME;
+            while t < out_ms + 4 * FRAME {
+                let key = (t - in_ms).rem_euclid(12 * FRAME) == 0;
+                // A slice in each layer; the enhancement layer also carries
+                // its RPU (NAL type 62).
+                packets.push(SynthPacket::simple(
+                    1,
+                    t,
+                    key,
+                    sample(&[AUD, &[0x02, 0x01, 0xB1]], t),
+                ));
+                if missing != Some(t) {
+                    packets.push(SynthPacket::simple(
+                        3,
+                        t,
+                        key,
+                        sample(&[AUD, &[0x02, 0x01, 0xE1], &[0x7C, 0x01, 0x19]], t),
+                    ));
+                }
+                t += FRAME;
+            }
+            packets.extend(
+                (0..)
+                    .map(|n| in_ms - 3 * AFRAME + n * AFRAME)
+                    .take_while(|t| *t < out_ms + 3 * AFRAME)
+                    .map(|t| SynthPacket::simple(2, t, true, packet_bytes(2, t as u64, 12))),
+            );
+            packets.sort_by_key(|packet| (packet.ts, packet.track));
+            let mut base = SynthTrack::hevc(1, 1, 4, (3840, 2160), 153);
+            base.default_duration_ns = Some(FRAME as u64 * 1_000_000);
+            let mut layer = SynthTrack::hevc(3, 3, 4, (1920, 1080), 90);
+            layer.default_duration_ns = Some(FRAME as u64 * 1_000_000);
+            SynthFile {
+                scale: 1_000_000,
+                tracks: vec![base, SynthTrack::ac3(2, 2), layer],
+                ..Default::default()
+            }
+            .to_bytes(&packets)
+        }
+
+        #[test]
+        fn a_dolby_vision_titles_layer_is_merged_into_its_video_track() {
+            // A title without the layer is appended as before.
+            assert_eq!(dolby_vision_layers(&disc(2)).expect("none"), None);
+            let disc = dolby_vision_disc();
+            // The title's tracks keep their places; the layer is not one.
+            let plan = append_plan(&disc).expect("plan");
+            assert_eq!(plan.items[0].tracks, vec![1, 2]);
+            assert_eq!(plan.tracks.len(), 2);
+            assert_eq!(
+                dolby_vision_layers(&disc).expect("layers"),
+                Some(DolbyVisionLayers {
+                    track: 0,
+                    enhancement_layer: vec![3],
+                })
+            );
+        }
+
+        #[tokio::test]
+        async fn a_dolby_vision_piece_is_appended_as_one_dual_layer_track() {
+            let dir = scratch("disc-dolby-vision");
+            let _ = std::fs::remove_dir_all(&dir);
+            std::fs::create_dir_all(&dir).unwrap();
+            let disc = dolby_vision_disc();
+            let bytes = dolby_vision_piece(None);
+            let path = write_piece(&dir, 0, &bytes);
+            let appended = MatroskaJoinAssembler
+                .append_disc(request(&dir, &disc, 0, Some(path.clone())))
+                .await
+                .expect("appended");
+            assert!(
+                matches!(appended, DiscAppended::Finished(_)),
+                "{appended:?}"
+            );
+            assert_eq!(std::fs::read(&path).unwrap(), bytes, "the piece is read");
+            let title = std::fs::read(dir.join("title.mkv")).unwrap();
+            let packets = scryer_matroska_join::synth::read_packets(&title).unwrap();
+            assert!(
+                packets.iter().all(|packet| packet.track <= 2),
+                "no layer track"
+            );
+            let video: Vec<_> = packets.iter().filter(|packet| packet.track == 1).collect();
+            assert!(!video.is_empty());
+            // Every frame carries the layer's slice wrapped as NAL type 63.
+            assert!(
+                video
+                    .iter()
+                    .all(|packet| packet.data.windows(3).any(|w| w == [0x7E, 0x01, 0x02])),
+                "each frame carries its enhancement layer"
+            );
+            let has = |needle: &[u8]| title.windows(needle.len()).any(|w| w == needle);
+            assert!(has(b"Dolby Vision configuration"), "dvcC mapping");
+            assert!(has(&0x6876_6345u32.to_be_bytes()), "hvcE mapping");
+            std::fs::remove_dir_all(&dir).unwrap();
+        }
+
+        #[tokio::test]
+        async fn a_dolby_vision_piece_whose_layers_do_not_pair_ends_as_a_layer_fault() {
+            let dir = scratch("disc-dolby-vision-unpaired");
+            let _ = std::fs::remove_dir_all(&dir);
+            std::fs::create_dir_all(&dir).unwrap();
+            let disc = dolby_vision_disc();
+            let (in_ms, _) = ITEMS[0];
+            let path = write_piece(&dir, 0, &dolby_vision_piece(Some(in_ms + 5 * FRAME)));
+            let failure = MatroskaJoinAssembler
+                .append_disc(request(&dir, &disc, 0, Some(path)))
+                .await
+                .expect_err("a kept frame has no layer");
+            assert_eq!(failure.fault, DiscAppendFault::DolbyVision, "{failure:?}");
+            assert_eq!(
+                failure.code.as_deref(),
+                Some(TRANSCODE_JOIN_APPEND_DV_LAYER_MISMATCH)
+            );
+            std::fs::remove_dir_all(&dir).unwrap();
+        }
+
+        #[tokio::test]
+        async fn a_dolby_vision_piece_without_its_layer_track_is_refused() {
+            let dir = scratch("disc-dolby-vision-missing");
+            let _ = std::fs::remove_dir_all(&dir);
+            std::fs::create_dir_all(&dir).unwrap();
+            let disc = dolby_vision_disc();
+            // The base layer and audio only, as a copy that lost the layer.
+            let path = write_piece(&dir, 0, &piece(0, ac3(0)));
+            let failure = MatroskaJoinAssembler
+                .append_disc(request(&dir, &disc, 0, Some(path)))
+                .await
+                .expect_err("no layer track");
+            assert_eq!(failure.fault, DiscAppendFault::Tracks);
+            assert_eq!(
+                failure.code.as_deref(),
+                Some(TRANSCODE_JOIN_APPEND_TRACK_MISMATCH)
+            );
+            std::fs::remove_dir_all(&dir).unwrap();
+        }
+    }
+}

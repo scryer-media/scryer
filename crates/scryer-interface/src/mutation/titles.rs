@@ -219,8 +219,12 @@ fn resolved_title_options(
             MaybeUndefined::Null => Some(None),
             MaybeUndefined::Value(value) => Some(Some(
                 scryer_application::normalize_metadata_language_code(&value).ok_or_else(|| {
-                    validation_error(scryer_interface_core::refusal::INTERFACE_METADATA_LANGUAGE_UNSUPPORTED,
-                        "metadataLanguage must be one of eng, spa, fra, deu, ita, por, kor, zho, jpn, nld, ces, or rus",
+                    validation_error(
+                        scryer_interface_core::refusal::INTERFACE_METADATA_LANGUAGE_UNSUPPORTED,
+                        format!(
+                            "metadataLanguage must be one of {}",
+                            scryer_application::metadata_language_choices()
+                        ),
                     )
                 })?,
             )),
@@ -417,8 +421,7 @@ impl TitleMutations {
             .and_then(|options| options.metadata_language.clone());
         let options_patch = resolved_options
             .as_ref()
-            .map(ResolvedTitleOptionsInput::to_application_patch)
-            .unwrap_or_default();
+            .map_or_default(ResolvedTitleOptionsInput::to_application_patch);
         let link_same_film = input.link_same_film.clone().map(String::from);
         let request = map_add_input(input, resolved_options)?;
         let result = if let Some(library_id) = library_id {
@@ -500,8 +503,7 @@ impl TitleMutations {
             .and_then(|options| options.metadata_language.clone());
         let options_patch = resolved_options
             .as_ref()
-            .map(ResolvedTitleOptionsInput::to_application_patch)
-            .unwrap_or_default();
+            .map_or_default(ResolvedTitleOptionsInput::to_application_patch);
         let request = map_add_input(input, resolved_options)?;
         let queued_release = QueuedReleaseSelection {
             indexer_id: None,
@@ -584,6 +586,9 @@ impl TitleMutations {
         let mut monitor_selection_update = None;
         let mut min_availability_override = None;
         let mut audio_languages_update = TitleOptionsPatch::default();
+        // The tags before the edit and whether it supplied an advanced
+        // selection, kept when the edit names a monitor type or selection.
+        let mut monitor_policy_edit = None;
 
         if let Some(options) = options {
             let title = app
@@ -606,6 +611,10 @@ impl TitleMutations {
             root_folder_id = resolved_options.root_folder_id.clone();
             metadata_language_override = resolved_options.metadata_language.clone();
             min_availability_override = resolved_options.min_availability.clone();
+            let selection_supplied = matches!(resolved_options.monitor_selection, Some(Some(_)));
+            if resolved_options.monitor_type.is_some() || selection_supplied {
+                monitor_policy_edit = Some((title.tags.clone(), selection_supplied));
+            }
             // Applied after the tags land: whether the selection is kept or
             // cleared is decided by the monitor type the update just stored.
             monitor_selection_update = Some(resolved_options.monitor_selection.clone());
@@ -633,6 +642,17 @@ impl TitleMutations {
                 .await
                 .map_err(to_gql_error)?;
         }
+        if let Some((previous_tags, selection_supplied)) = monitor_policy_edit {
+            title = app
+                .apply_title_monitor_type_change(
+                    &actor,
+                    &title.id,
+                    &previous_tags,
+                    selection_supplied,
+                )
+                .await
+                .map_err(to_gql_error)?;
+        }
         if let Some(language) = metadata_language_override {
             app.set_title_metadata_language_override(&actor, &title.id, language)
                 .await
@@ -647,6 +667,49 @@ impl TitleMutations {
                 .await
                 .map_err(to_gql_error)?;
         }
+        Ok(from_title(&app, title))
+    }
+
+    /// Present one of the title's listed artworks as its poster or
+    /// background. The artwork is fetched first and nothing changes unless it
+    /// arrives. Same permission as `updateTitle`.
+    async fn set_title_artwork(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "Title, kind and the artwork to present.")] input: SetTitleArtworkInput,
+    ) -> GqlResult<TitlePayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let title = app
+            .set_title_artwork(
+                &actor,
+                input.title_id.as_str(),
+                input.kind.into_application(),
+                input.artwork_id.as_str(),
+            )
+            .await
+            .map_err(to_gql_error)?;
+        Ok(from_title(&app, title))
+    }
+
+    /// Go back to the artwork Scryer picks for the title. Same permission as
+    /// `updateTitle`.
+    async fn clear_title_artwork_choice(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "Title and kind whose choice is cleared.")]
+        input: ClearTitleArtworkChoiceInput,
+    ) -> GqlResult<TitlePayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let title = app
+            .clear_title_artwork_choice(
+                &actor,
+                input.title_id.as_str(),
+                input.kind.into_application(),
+            )
+            .await
+            .map_err(to_gql_error)?;
         Ok(from_title(&app, title))
     }
 
@@ -693,8 +756,9 @@ impl TitleMutations {
         let actor = actor_from_ctx(ctx)?;
         let title_id = input.title_id.to_string();
         let file_id = input.file_id.to_string();
+        let episode_id = input.episode_id.map(|id| id.to_string());
         let title = app
-            .set_primary_movie_file(&actor, &title_id, &file_id)
+            .set_primary_movie_file(&actor, &title_id, &file_id, episode_id.as_deref())
             .await
             .map_err(to_gql_error)?;
         Ok(from_title(&app, title))

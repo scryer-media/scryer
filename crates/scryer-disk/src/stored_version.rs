@@ -1,21 +1,23 @@
 //! File versions as location rows store them, read without changing the
-//! text. Rows written before keep their exact bytes and compare as they did,
-//! except that a zero file number on both sides is unknown, never the same
-//! file.
+//! text, so rows written by any earlier version still read.
 //!
 //! On unix a version is `dev:ino:len:mtime:mtime_nsec:ctime:ctime_nsec`; a
 //! symlink's is `symlink:<target>:<modified>`, and other platforms write
-//! `len:<scheme>:<value>`. Only the leading `:`-separated fields are
-//! compared: on unix the device and file number say which file, and the
-//! length and modification time with them say its content is as recorded. A
-//! change time is not compared, since removing another link to the file
-//! changes it.
+//! `len:<scheme>:<value>`. Only the leading `:`-separated fields are read.
 //!
-//! The other spellings are split the same way, so they compare less than
-//! they hold. A symlink's leading fields are a prefix of its target and the
-//! link's own time (a target or time holding `:` ends them early), never the
-//! file it names, so a symlink's version says nothing about that file's
-//! content. The other platforms' spelling holds no file number at all.
+//! File numbers only ever say "the same file". One nonzero device and file
+//! number on both sides is that quick yes; any other pair, a number that
+//! moved, a zero number or none, says nothing: not that the file changed,
+//! not that it was replaced. Only [`StoredVersion::link_group`] answers
+//! [`Sameness::Different`], for grouping a hardlinked file's names, since a
+//! hard link is defined by its number. Where these say
+//! [`Sameness::CannotTell`], the caller settles the question by content
+//! through the disk service.
+//!
+//! A symlink's leading fields are a prefix of its target and the link's own
+//! time, so two symlink versions read alike are one link text, and say
+//! nothing about the file it names. The other platforms' spelling holds no
+//! file number, so it never says the same file.
 
 use crate::Sameness;
 
@@ -23,6 +25,17 @@ use crate::Sameness;
 const FILE_FIELDS: usize = 2;
 /// The fields that name the file and its content.
 const CONTENT_FIELDS: usize = 5;
+
+/// What a version read now says of the file a recorded one names.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Since {
+    /// The same file by its numbers, at the recorded length and time.
+    Unchanged,
+    /// The same file by its numbers, its length or time moved.
+    Written,
+    /// The numbers do not say.
+    Unsaid,
+}
 
 /// One stored version, borrowed. No probe.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -33,18 +46,69 @@ impl<'a> StoredVersion<'a> {
         Self(text)
     }
 
-    /// Whether both versions name one file: the same device and file
-    /// number. A zero number on both sides is [`Sameness::CannotTell`]:
-    /// filesystems that do not number files report zero for every file.
+    /// Whether both versions name one file: [`Sameness::Same`] for one
+    /// device and one nonzero file number, or one symlink text, and
+    /// [`Sameness::CannotTell`] for anything else, since numbers that differ
+    /// or are missing never say two files.
     pub fn same_file(self, other: Self) -> Sameness {
         self.compare(other, FILE_FIELDS)
     }
 
-    /// Whether both versions name one file with the content recorded: the
-    /// same device, file number, length and modification time. A zero file
-    /// number on both sides is [`Sameness::CannotTell`].
+    /// Whether both versions name one file, by its numbers, at the length and
+    /// modification time recorded: [`Sameness::Same`] only then, or for one
+    /// symlink text, and [`Sameness::CannotTell`] for anything else. A length
+    /// or time that moved under the same numbers never says the content
+    /// changed either; it only leaves the question to a content check.
     pub fn same_content(self, other: Self) -> Sameness {
         self.compare(other, CONTENT_FIELDS)
+    }
+
+    /// What this version, read now, says of the file `recorded` names:
+    /// [`Since::Unchanged`] for the same numbers at the recorded length and
+    /// modification time, or one symlink text; [`Since::Written`] for the
+    /// same numbers with either moved, the file written since; and
+    /// [`Since::Unsaid`] where the numbers moved or are missing, which says
+    /// nothing and leaves the question to a content check. No probe.
+    pub fn since(self, recorded: Self) -> Since {
+        match (self.same_content(recorded), self.same_file(recorded)) {
+            (Sameness::Same, _) => Since::Unchanged,
+            (_, Sameness::Same) => Since::Written,
+            _ => Since::Unsaid,
+        }
+    }
+
+    /// Whether both versions are names of one hardlinked file, for grouping
+    /// the names a link count counts: [`Sameness::Same`] as
+    /// [`Self::same_file`] says; [`Sameness::Different`] for two nonzero
+    /// file numbers that differ or sit on two devices, for two symlink versions
+    /// that differ, and for a symlink beside a numbered file; and
+    /// [`Sameness::CannotTell`] for anything else.
+    ///
+    /// This is the one place file numbers tell two files apart. A hard link
+    /// is defined by its number and never spans devices: two names of one
+    /// file share both, so two nonzero numbers that differ in either are two
+    /// link groups by definition, whatever their content. Both versions are read in the
+    /// same pass as the link count that counts the names. Content cannot
+    /// answer this question, since two separate files can hold the same
+    /// bytes. A zero or missing number still says nothing. No answer here selects a file for removal.
+    pub fn link_group(self, other: Self) -> Sameness {
+        if self.same_file(other) == Sameness::Same {
+            return Sameness::Same;
+        }
+        let apart = match (self.is_symlink(), other.is_symlink()) {
+            (true, true) => true,
+            (true, false) => other.numbered(),
+            (false, true) => self.numbered(),
+            (false, false) => self.numbered() && other.numbered(),
+        };
+        match apart {
+            true => Sameness::Different,
+            false => Sameness::CannotTell,
+        }
+    }
+
+    fn numbered(self) -> bool {
+        self.file_number().is_some_and(|number| number != 0)
     }
 
     /// The device and file number as one key, for finding versions that
@@ -52,7 +116,7 @@ impl<'a> StoredVersion<'a> {
     /// fields. A zero number is kept: a caller that groups by the key to find
     /// two names of one file treats every such name as possibly one file.
     pub fn file_key(self) -> Option<String> {
-        if self.0.starts_with("symlink:") {
+        if self.is_symlink() {
             return None;
         }
         let mut fields = self.0.split(':');
@@ -60,27 +124,49 @@ impl<'a> StoredVersion<'a> {
     }
 
     fn compare(self, other: Self, fields: usize) -> Sameness {
-        if !self
-            .0
-            .split(':')
-            .take(fields)
-            .eq(other.0.split(':').take(fields))
-        {
-            return Sameness::Different;
-        }
-        match (self.file_number(), other.file_number()) {
-            (Some("0"), Some("0")) => Sameness::CannotTell,
-            _ => Sameness::Same,
+        let alike = || {
+            self.0
+                .split(':')
+                .take(fields)
+                .eq(other.0.split(':').take(fields))
+        };
+        let one_file =
+            (self.numbered() && other.numbered()) || (self.is_symlink() && other.is_symlink());
+        match one_file && alike() {
+            true => Sameness::Same,
+            false => Sameness::CannotTell,
         }
     }
 
-    /// The file number field; `None` for a symlink's version, whose second
-    /// field is its target.
-    fn file_number(self) -> Option<&'a str> {
-        if self.0.starts_with("symlink:") {
+    /// The length and modification time of a unix version, its third to
+    /// fifth fields, as written; `None` for a symlink's version and for any
+    /// other spelling. Read only by the record fit in the hash service.
+    pub(crate) fn length_and_time(self) -> Option<(&'a str, &'a str, &'a str)> {
+        self.file_number()?;
+        let mut fields = self.0.split(':').skip(FILE_FIELDS);
+        Some((fields.next()?, fields.next()?, fields.next()?))
+    }
+
+    /// Whether this is a symlink's version, whose text is the link's own
+    /// and names no file.
+    pub fn is_symlink(self) -> bool {
+        self.0.starts_with("symlink:")
+    }
+
+    /// The file number of a unix version, whose first two fields are a
+    /// device and a file number; `None` for any other spelling.
+    fn file_number(self) -> Option<u64> {
+        if self.is_symlink() {
             return None;
         }
-        self.0.split(':').nth(1)
+        let mut fields = self.0.split(':');
+        let device = fields.next()?;
+        let number = fields.next()?;
+        let digits = |field: &str| !field.is_empty() && field.bytes().all(|b| b.is_ascii_digit());
+        if !digits(device) || !digits(number) {
+            return None;
+        }
+        number.parse().ok()
     }
 }
 

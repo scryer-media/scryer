@@ -21,7 +21,7 @@ use scryer_application::{
 };
 use scryer_domain::{
     BlocklistContentIdentity, BlocklistEntry, DomainEventType, ExternalSubtitleSourceKind, Id,
-    MediaIssue, MediaIssueExecutionStatus, MediaIssueStatus, SubtitleBlocklistEntry,
+    MediaIssue, MediaIssueExecutionStatus, MediaIssueStatus, ProfileSlot, SubtitleBlocklistEntry,
     SubtitleDownload,
 };
 use scryer_plugin_sdk::torrent::normalize_info_hash;
@@ -438,6 +438,7 @@ fn wanted_seed_row_to_item(row: &SqlRow) -> AppResult<AcquisitionScopeState> {
         landed_bar: None,
         latest_release_decision: None,
         mismatch_recovery_eligible: false,
+        profile_slot: ProfileSlot::from_stored(row.text("profile_slot")?),
         created_at: row.timestamp_text("created_at")?,
         updated_at: row.timestamp_text("updated_at")?,
     })
@@ -611,6 +612,7 @@ fn wanted_projected_row_to_item(
         landed_bar: None,
         latest_release_decision,
         mismatch_recovery_eligible: row.bool("mismatch_recovery_eligible")?,
+        profile_slot: ProfileSlot::from_stored(row.text("profile_slot")?),
         created_at: row.timestamp_text("created_at")?,
         updated_at: row.timestamp_text("updated_at")?,
     })
@@ -684,7 +686,7 @@ fn wanted_item_projection_sql(projection: WantedProjection) -> String {
             libraries.name AS library_name, libraries.slug AS library_slug,
             w.episode_id, w.collection_id, w.series_movie_link_id,
             e.season_number, e.episode_number, w.media_type,
-            w.last_search_at, w.status, w.grabbed_release,{}
+            w.last_search_at, w.status, w.grabbed_release, w.profile_slot,{}
             CASE WHEN {WANTED_MISMATCH_RECOVERY_ELIGIBLE_SQL} THEN TRUE ELSE FALSE END
                 AS mismatch_recovery_eligible,
             w.created_at, w.updated_at
@@ -756,28 +758,28 @@ fn wanted_upsert_sql(datastore: &StoreDatastore, item: &AcquisitionScopeState) -
     // row — the shape `find_wanted_state_for_scope` and the in-memory repository
     // already dispatch on.
     let conflict_target = if item.series_movie_link_id.is_some() {
-        "(series_movie_link_id) WHERE series_movie_link_id IS NOT NULL"
+        "(series_movie_link_id, profile_slot) WHERE series_movie_link_id IS NOT NULL"
     } else if item.episode_id.is_some() {
         match datastore {
-            StoreDatastore::Sqlite { .. } => "(title_id, episode_id)",
+            StoreDatastore::Sqlite { .. } => "(title_id, episode_id, profile_slot)",
             StoreDatastore::Postgres { .. } => {
-                "(title_id, episode_id) WHERE episode_id IS NOT NULL"
+                "(title_id, episode_id, profile_slot) WHERE episode_id IS NOT NULL"
             }
         }
     } else if item.collection_id.is_some() {
         // Matches `idx_wanted_items_collection_id`, which 0255 narrowed to the
         // collection-scoped rows so episode rows may carry the same id.
-        "(collection_id) WHERE collection_id IS NOT NULL AND episode_id IS NULL"
+        "(collection_id, profile_slot) WHERE collection_id IS NOT NULL AND episode_id IS NULL"
     } else {
-        "(title_id) WHERE episode_id IS NULL AND collection_id IS NULL AND series_movie_link_id IS NULL"
+        "(title_id, profile_slot) WHERE episode_id IS NULL AND collection_id IS NULL AND series_movie_link_id IS NULL"
     };
 
     format!(
         "INSERT INTO wanted_items
          (id, title_id, episode_id, collection_id, series_movie_link_id, media_type,
-          last_search_at, status, grabbed_release,
+          last_search_at, status, grabbed_release, profile_slot,
           created_at, updated_at)
-         VALUES ({{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}})
+         VALUES ({{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}})
          ON CONFLICT{conflict_target} DO UPDATE SET
             status = CASE
                 WHEN wanted_items.status IN ('completed', 'paused') AND excluded.status = 'wanted'
@@ -803,6 +805,7 @@ fn wanted_upsert_args(
         datastore.opt_timestamp_text_arg(item.last_search_at.as_deref())?,
         SqlArg::Text(item.status.as_str().to_string()),
         SqlArg::OptText(item.grabbed_release.clone()),
+        SqlArg::Text(item.profile_slot.as_str().to_string()),
         datastore.timestamp_text_arg(&now)?,
         datastore.timestamp_text_arg(&now)?,
     ])
@@ -907,6 +910,18 @@ fn wanted_scope_predicate(
     prefix: &str,
     title_id: &str,
     scope: AcquisitionScopeKey<'_>,
+    profile_slot: &ProfileSlot,
+) -> (String, Vec<SqlArg>) {
+    let (mut predicate, mut args) = wanted_scope_key_predicate(prefix, title_id, scope);
+    predicate.push_str(&format!(" AND {prefix}profile_slot = {{}}"));
+    args.push(SqlArg::Text(profile_slot.as_str().to_string()));
+    (predicate, args)
+}
+
+fn wanted_scope_key_predicate(
+    prefix: &str,
+    title_id: &str,
+    scope: AcquisitionScopeKey<'_>,
 ) -> (String, Vec<SqlArg>) {
     let title_arg = SqlArg::Text(title_id.to_string());
     match scope {
@@ -940,10 +955,10 @@ async fn fetch_seed_target_tx(
     let columns =
         "SELECT id, title_id, episode_id, collection_id, series_movie_link_id, media_type,
                           last_search_at, status,
-                          grabbed_release, created_at, updated_at
+                          grabbed_release, profile_slot, created_at, updated_at
                      FROM wanted_items";
     let scope = AcquisitionScopeKey::of(item);
-    let (predicate, args) = wanted_scope_predicate("", &item.title_id, scope);
+    let (predicate, args) = wanted_scope_predicate("", &item.title_id, scope, &item.profile_slot);
     let sql = format!("{columns} WHERE {predicate}");
 
     SqlRuntime::fetch_optional(SqlExec::Tx(tx), &sql, &args)
@@ -1347,7 +1362,17 @@ impl AcquisitionScopeStateRepository for WantedStore {
         title_id: &str,
         scope: AcquisitionScopeKey<'_>,
     ) -> AppResult<Option<AcquisitionScopeState>> {
-        let (predicate, args) = wanted_scope_predicate("w.", title_id, scope);
+        self.get_acquisition_scope_state_for_scope_in_slot(title_id, scope, &ProfileSlot::main())
+            .await
+    }
+
+    async fn get_acquisition_scope_state_for_scope_in_slot(
+        &self,
+        title_id: &str,
+        scope: AcquisitionScopeKey<'_>,
+        profile_slot: &ProfileSlot,
+    ) -> AppResult<Option<AcquisitionScopeState>> {
+        let (predicate, args) = wanted_scope_predicate("w.", title_id, scope, profile_slot);
         let sql = format!("{} WHERE {predicate}", wanted_item_select_sql());
         SqlRuntime::fetch_optional(self.datastore.read_exec(), &sql, &args)
             .await?
@@ -1432,7 +1457,7 @@ impl AcquisitionScopeStateRepository for WantedStore {
             return Ok(Vec::new());
         }
         let sql = format!(
-            "SELECT title_id, episode_id, collection_id, series_movie_link_id
+            "SELECT title_id, episode_id, collection_id, series_movie_link_id, profile_slot
                FROM wanted_items
               WHERE status IN ({})",
             placeholders(statuses.len())
@@ -1450,6 +1475,7 @@ impl AcquisitionScopeStateRepository for WantedStore {
                     episode_id: row.opt_text("episode_id")?,
                     collection_id: row.opt_text("collection_id")?,
                     series_movie_link_id: row.opt_text("series_movie_link_id")?,
+                    profile_slot: ProfileSlot::from_stored(row.text("profile_slot")?),
                 })
             })
             .collect()
@@ -1474,8 +1500,27 @@ impl AcquisitionScopeStateRepository for WantedStore {
         last_search_at: Option<&str>,
         landed_import: bool,
     ) -> AppResult<bool> {
+        self.complete_acquisition_scope_for_key_in_slot(
+            title_id,
+            scope,
+            &ProfileSlot::main(),
+            last_search_at,
+            landed_import,
+        )
+        .await
+    }
+
+    async fn complete_acquisition_scope_for_key_in_slot(
+        &self,
+        title_id: &str,
+        scope: AcquisitionScopeKey<'_>,
+        profile_slot: &ProfileSlot,
+        last_search_at: Option<&str>,
+        landed_import: bool,
+    ) -> AppResult<bool> {
         let now = Utc::now().to_rfc3339();
-        let (predicate, key_args) = wanted_scope_predicate("", title_id, scope);
+        // Only the row the given quality profile keeps for the scope.
+        let (predicate, key_args) = wanted_scope_predicate("", title_id, scope, profile_slot);
         let sql = format!(
             "UPDATE wanted_items
                 SET status = {{}},
@@ -1508,6 +1553,24 @@ impl AcquisitionScopeStateRepository for WantedStore {
         last_search_at: Option<&str>,
         landed_import: bool,
     ) -> AppResult<()> {
+        self.complete_acquisition_scopes_for_episodes_in_slot(
+            title_id,
+            episode_ids,
+            &ProfileSlot::main(),
+            last_search_at,
+            landed_import,
+        )
+        .await
+    }
+
+    async fn complete_acquisition_scopes_for_episodes_in_slot(
+        &self,
+        title_id: &str,
+        episode_ids: &[String],
+        profile_slot: &ProfileSlot,
+        last_search_at: Option<&str>,
+        landed_import: bool,
+    ) -> AppResult<()> {
         // Keeps each statement well under both engines' bind limits.
         const MAX_COMPLETION_BATCH_EPISODES: usize = 1_000;
         if episode_ids.is_empty() {
@@ -1522,6 +1585,7 @@ impl AcquisitionScopeStateRepository for WantedStore {
             SqlArg::Bool(landed_import),
             self.datastore.timestamp_text_arg(&now)?,
             SqlArg::Text(title_id.to_string()),
+            SqlArg::Text(profile_slot.as_str().to_string()),
         ];
         let statements = episode_ids
             .chunks(MAX_COMPLETION_BATCH_EPISODES)
@@ -1532,7 +1596,7 @@ impl AcquisitionScopeStateRepository for WantedStore {
                             last_search_at = {{}},
                             grabbed_release = CASE WHEN {{}} THEN NULL ELSE grabbed_release END,
                             updated_at = {{}}
-                      WHERE title_id = {{}} AND episode_id IN ({})",
+                      WHERE title_id = {{}} AND profile_slot = {{}} AND episode_id IN ({})",
                     std::iter::repeat_n("{}", chunk.len())
                         .collect::<Vec<_>>()
                         .join(", ")
@@ -2161,7 +2225,7 @@ impl HousekeepingRepository for HousekeepingStore {
                AND job_key IS NOT NULL
                 AND (
                     (status = 'completed' AND started_at <= {})
-                    OR (status IN ('warning', 'failed') AND started_at <= {})
+                    OR (status IN ('warning', 'failed', 'cancelled') AND started_at <= {})
                 )
                 AND id NOT IN (
                     SELECT id
@@ -2177,7 +2241,7 @@ impl HousekeepingRepository for HousekeepingStore {
                                    ) AS retention_rank
                               FROM workflow_operations
                              WHERE job_key IS NOT NULL
-                               AND status IN ('completed', 'warning', 'failed')
+                               AND status IN ('completed', 'warning', 'failed', 'cancelled')
                       ) terminal_workflow_operations
                      WHERE retention_rank = 1
                 )",
@@ -2597,7 +2661,7 @@ const PENDING_RELEASE_COLUMNS: &str =
     added_at, last_observed_at, delay_until, status, grabbed_at, source_password, published_at, info_hash,
     minimum_seed_ratio, minimum_seed_time_minutes, season_pack_seed_ratio,
     season_pack_seed_time_minutes, seeders, release_identity, coverage_identity, role,
-    last_decision_code, release_age_unknown, release_listing_json, http_release_json";
+    last_decision_code, release_age_unknown, release_listing_json, http_release_json, profile_slot";
 
 /// Same columns as [`PENDING_RELEASE_COLUMNS`] but qualified with the `pr` alias
 /// so the paged read can JOIN `titles` for library scoping without ambiguous
@@ -2609,7 +2673,7 @@ const PENDING_RELEASE_COLUMNS_PR: &str =
     pr.minimum_seed_ratio, pr.minimum_seed_time_minutes, pr.season_pack_seed_ratio,
     pr.season_pack_seed_time_minutes, pr.seeders, pr.release_identity, pr.coverage_identity,
     pr.role, pr.last_decision_code, pr.release_age_unknown, pr.release_listing_json,
-    pr.http_release_json";
+    pr.http_release_json, pr.profile_slot";
 
 fn pending_release_row_to_item(
     row: &SqlRow,
@@ -2667,6 +2731,7 @@ fn pending_release_row_to_item(
         // Rows parked before the column, and every non-HTTP release, read
         // back as `None`; an unreadable payload is reported, not swallowed.
         http_release: decode_pending_release_http_release(row.opt_text("http_release_json")?)?,
+        profile_slot: ProfileSlot::from_stored(row.text("profile_slot")?),
     })
 }
 
@@ -2754,6 +2819,8 @@ fn pending_release_insert_args(
         SqlArg::OptText(encode_pending_release_http_release(
             release.http_release.as_ref(),
         )?),
+        // The key is always the wanted row's.
+        SqlArg::Text(release.wanted_item_id.clone()),
     ])
 }
 
@@ -2860,10 +2927,12 @@ impl PendingReleaseRepository for PendingReleaseStore {
               added_at, last_observed_at, delay_until, status, grabbed_at, source_password, published_at, info_hash,
               minimum_seed_ratio, minimum_seed_time_minutes, season_pack_seed_ratio,
               season_pack_seed_time_minutes, seeders, release_identity, coverage_identity, role,
-              last_decision_code, release_age_unknown, release_listing_json, http_release_json)
+              last_decision_code, release_age_unknown, release_listing_json, http_release_json,
+              profile_slot)
              VALUES ({{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}},
-                     {{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}})
-             ON CONFLICT(release_identity)
+                     {{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}},
+                     COALESCE((SELECT w.profile_slot FROM wanted_items w WHERE w.id = {{}}), ''))
+             ON CONFLICT(release_identity, profile_slot)
              WHERE status IN {PENDING_RELEASE_ACTIVE_STATUSES_SQL}
              DO UPDATE SET
                 release_url = excluded.release_url,
@@ -2905,11 +2974,16 @@ impl PendingReleaseRepository for PendingReleaseStore {
             &format!(
                 "SELECT id FROM pending_releases
                   WHERE release_identity = {{}}
+                    AND profile_slot = COALESCE(
+                        (SELECT w.profile_slot FROM wanted_items w WHERE w.id = {{}}), '')
                     AND status IN {PENDING_RELEASE_ACTIVE_STATUSES_SQL}
                   ORDER BY added_at ASC, id ASC
                   LIMIT 1"
             ),
-            &[SqlArg::Text(observation.release_identity.clone())],
+            &[
+                SqlArg::Text(observation.release_identity.clone()),
+                SqlArg::Text(release.wanted_item_id.clone()),
+            ],
         )
         .await?
         .into_iter()
@@ -3276,11 +3350,12 @@ impl PendingReleaseRepository for PendingReleaseStore {
             "UPDATE pending_releases
                 SET status = 'needs_review', last_decision_code = {}
               WHERE id = {}
-                AND release_age_unknown = 1
+                AND release_age_unknown = {}
                 AND status IN ('waiting', 'standby', 'processing')",
             vec![
                 SqlArg::Text(decision_code.to_string()),
                 SqlArg::Text(id.to_string()),
+                SqlArg::Bool(true),
             ],
         )
         .await?;
@@ -3300,6 +3375,29 @@ impl PendingReleaseRepository for PendingReleaseStore {
               WHERE id = {}",
             vec![
                 self.datastore.opt_timestamp_text_arg(Some(delay_until))?,
+                SqlArg::Text(id.to_string()),
+            ],
+        )
+        .await?;
+        Ok(())
+    }
+
+    async fn defer_waiting_pending_release(
+        &self,
+        id: &str,
+        delay_until: &str,
+        decision_code: &str,
+    ) -> AppResult<()> {
+        execute_datastore_write(
+            &self.datastore,
+            "defer_waiting_pending_release",
+            "UPDATE pending_releases
+                SET delay_until = {}, last_decision_code = {}
+              WHERE id = {}
+                AND status = 'waiting'",
+            vec![
+                self.datastore.timestamp_text_arg(delay_until)?,
+                SqlArg::Text(decision_code.to_string()),
                 SqlArg::Text(id.to_string()),
             ],
         )
@@ -3822,8 +3920,34 @@ impl BlocklistRepository for BlocklistStore {
         limit: usize,
         offset: usize,
     ) -> AppResult<Vec<MediaIssue>> {
-        super::bad_file_store::list_media_issues(&self.datastore, library_id, status, limit, offset)
-            .await
+        super::bad_file_store::list_media_issues(
+            &self.datastore,
+            &[library_id.to_owned()],
+            status,
+            None,
+            limit,
+            offset,
+        )
+        .await
+    }
+
+    async fn list_media_issue_queue(
+        &self,
+        library_ids: &[String],
+        status: Option<scryer_domain::MediaIssueStatus>,
+        reporter_user_id: Option<&str>,
+        limit: usize,
+        offset: usize,
+    ) -> AppResult<Vec<MediaIssue>> {
+        super::bad_file_store::list_media_issues(
+            &self.datastore,
+            library_ids,
+            status,
+            reporter_user_id,
+            limit,
+            offset,
+        )
+        .await
     }
 
     async fn confirm_media_issue(&self, confirm: ConfirmMediaIssue<'_>) -> AppResult<bool> {
@@ -3984,6 +4108,56 @@ async fn fetch_subtitle_downloads(
         .collect()
 }
 
+const INSERT_SUBTITLE_DOWNLOAD_SQL: &str = "INSERT INTO subtitle_downloads
+             (id, media_file_id, title_id, episode_id, source_kind, language, provider,
+              provider_file_id, file_path, score, hearing_impaired, forced,
+              ai_translated, machine_translated, uploader, release_info, synced, downloaded_at)
+             VALUES ({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
+             ON CONFLICT (id) DO UPDATE SET
+                media_file_id = excluded.media_file_id,
+                title_id = excluded.title_id,
+                episode_id = excluded.episode_id,
+                source_kind = excluded.source_kind,
+                language = excluded.language,
+                provider = excluded.provider,
+                provider_file_id = excluded.provider_file_id,
+                file_path = excluded.file_path,
+                score = excluded.score,
+                hearing_impaired = excluded.hearing_impaired,
+                forced = excluded.forced,
+                ai_translated = excluded.ai_translated,
+                machine_translated = excluded.machine_translated,
+                uploader = excluded.uploader,
+                release_info = excluded.release_info,
+                synced = excluded.synced,
+                downloaded_at = excluded.downloaded_at";
+
+fn subtitle_download_insert_args(
+    datastore: &StoreDatastore,
+    download: &SubtitleDownload,
+) -> AppResult<Vec<SqlArg>> {
+    Ok(vec![
+        SqlArg::Text(download.id.clone()),
+        SqlArg::Text(download.media_file_id.clone()),
+        SqlArg::Text(download.title_id.clone()),
+        SqlArg::OptText(download.episode_id.clone()),
+        SqlArg::Text(download.source_kind.as_str().to_string()),
+        SqlArg::Text(download.language.clone()),
+        SqlArg::Text(download.provider.clone().unwrap_or_default()),
+        SqlArg::OptText(download.provider_file_id.clone()),
+        SqlArg::Text(download.file_path.clone()),
+        SqlArg::OptI32(download.score),
+        SqlArg::Bool(download.hearing_impaired),
+        SqlArg::Bool(download.forced),
+        SqlArg::Bool(download.ai_translated),
+        SqlArg::Bool(download.machine_translated),
+        SqlArg::OptText(download.uploader.clone()),
+        SqlArg::OptText(download.release_info.clone()),
+        SqlArg::Bool(download.synced),
+        datastore.timestamp_text_arg(&download.downloaded_at)?,
+    ])
+}
+
 #[async_trait]
 impl SubtitleDownloadRepository for SubtitleDownloadStore {
     async fn list_for_title(&self, title_id: &str) -> AppResult<Vec<SubtitleDownload>> {
@@ -4076,52 +4250,50 @@ impl SubtitleDownloadRepository for SubtitleDownloadStore {
         execute_datastore_write(
             &self.datastore,
             "insert_subtitle_download",
-            "INSERT INTO subtitle_downloads
-             (id, media_file_id, title_id, episode_id, source_kind, language, provider,
-              provider_file_id, file_path, score, hearing_impaired, forced,
-              ai_translated, machine_translated, uploader, release_info, synced, downloaded_at)
-             VALUES ({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
-             ON CONFLICT (id) DO UPDATE SET
-                media_file_id = excluded.media_file_id,
-                title_id = excluded.title_id,
-                episode_id = excluded.episode_id,
-                source_kind = excluded.source_kind,
-                language = excluded.language,
-                provider = excluded.provider,
-                provider_file_id = excluded.provider_file_id,
-                file_path = excluded.file_path,
-                score = excluded.score,
-                hearing_impaired = excluded.hearing_impaired,
-                forced = excluded.forced,
-                ai_translated = excluded.ai_translated,
-                machine_translated = excluded.machine_translated,
-                uploader = excluded.uploader,
-                release_info = excluded.release_info,
-                synced = excluded.synced,
-                downloaded_at = excluded.downloaded_at",
-            vec![
-                SqlArg::Text(download.id.clone()),
-                SqlArg::Text(download.media_file_id.clone()),
-                SqlArg::Text(download.title_id.clone()),
-                SqlArg::OptText(download.episode_id.clone()),
-                SqlArg::Text(download.source_kind.as_str().to_string()),
-                SqlArg::Text(download.language.clone()),
-                SqlArg::Text(download.provider.clone().unwrap_or_default()),
-                SqlArg::OptText(download.provider_file_id.clone()),
-                SqlArg::Text(download.file_path.clone()),
-                SqlArg::OptI32(download.score),
-                SqlArg::Bool(download.hearing_impaired),
-                SqlArg::Bool(download.forced),
-                SqlArg::Bool(download.ai_translated),
-                SqlArg::Bool(download.machine_translated),
-                SqlArg::OptText(download.uploader.clone()),
-                SqlArg::OptText(download.release_info.clone()),
-                SqlArg::Bool(download.synced),
-                self.datastore.timestamp_text_arg(&download.downloaded_at)?,
-            ],
+            INSERT_SUBTITLE_DOWNLOAD_SQL,
+            subtitle_download_insert_args(&self.datastore, download)?,
         )
         .await?;
         Ok(())
+    }
+
+    async fn replace_upgraded(
+        &self,
+        download: &SubtitleDownload,
+        replaced_id: &str,
+    ) -> AppResult<()> {
+        let insert_args = subtitle_download_insert_args(&self.datastore, download)?;
+        let replaced_id = replaced_id.to_string();
+        SqlRuntime::run_in_transaction(
+            &self.datastore,
+            "replace_upgraded_subtitle_download",
+            move |tx| {
+                let insert_args = insert_args.clone();
+                let replaced_id = replaced_id.clone();
+                Box::pin(async move {
+                    SqlRuntime::execute(
+                        SqlExec::Tx(tx),
+                        INSERT_SUBTITLE_DOWNLOAD_SQL,
+                        &insert_args,
+                    )
+                    .await?;
+                    SqlRuntime::execute(
+                        SqlExec::Tx(tx),
+                        "DELETE FROM subtitle_upgrades WHERE subtitle_download_id = {}",
+                        &[SqlArg::Text(replaced_id.clone())],
+                    )
+                    .await?;
+                    SqlRuntime::execute(
+                        SqlExec::Tx(tx),
+                        "DELETE FROM subtitle_downloads WHERE id = {}",
+                        &[SqlArg::Text(replaced_id)],
+                    )
+                    .await?;
+                    Ok(())
+                })
+            },
+        )
+        .await
     }
 
     async fn upsert_probe_cache_entry(
@@ -4170,6 +4342,48 @@ impl SubtitleDownloadRepository for SubtitleDownloadStore {
         )
         .await?;
         Ok(())
+    }
+
+    async fn record_adjusted(&self, id: &str, synced: Option<bool>) -> AppResult<()> {
+        let id = id.to_string();
+        SqlRuntime::run_in_transaction(
+            &self.datastore,
+            "record_adjusted_subtitle_download",
+            move |tx| {
+                let id = id.clone();
+                Box::pin(async move {
+                    if let Some(synced) = synced {
+                        SqlRuntime::execute(
+                            SqlExec::Tx(tx),
+                            "UPDATE subtitle_downloads SET synced = {} WHERE id = {}",
+                            &[SqlArg::Bool(synced), SqlArg::Text(id.clone())],
+                        )
+                        .await?;
+                    }
+                    SqlRuntime::execute(
+                        SqlExec::Tx(tx),
+                        "UPDATE subtitle_downloads SET source_kind = {} \
+                         WHERE id = {} AND source_kind = {}",
+                        &[
+                            SqlArg::Text(ExternalSubtitleSourceKind::Adjusted.as_str().to_string()),
+                            SqlArg::Text(id.clone()),
+                            SqlArg::Text(
+                                ExternalSubtitleSourceKind::Downloaded.as_str().to_string(),
+                            ),
+                        ],
+                    )
+                    .await?;
+                    SqlRuntime::execute(
+                        SqlExec::Tx(tx),
+                        "DELETE FROM subtitle_upgrades WHERE subtitle_download_id = {}",
+                        &[SqlArg::Text(id)],
+                    )
+                    .await?;
+                    Ok(())
+                })
+            },
+        )
+        .await
     }
 
     async fn delete(&self, id: &str) -> AppResult<Option<SubtitleDownload>> {
@@ -4266,6 +4480,64 @@ impl SubtitleDownloadRepository for SubtitleDownloadStore {
         )
         .await?;
         Ok(())
+    }
+
+    async fn list_for_media_files(
+        &self,
+        media_file_ids: &[String],
+    ) -> AppResult<Vec<SubtitleDownload>> {
+        if media_file_ids.is_empty() {
+            return Ok(Vec::new());
+        }
+        let exec = self.datastore.read_exec();
+        let (ids, per_statement) = id_list_statements(
+            media_file_ids,
+            1,
+            0,
+            max_binds(&exec),
+            SEARCH_BACKOFF_ID_CHUNK,
+        );
+        let mut downloads = Vec::new();
+        for chunk in ids.chunks(per_statement) {
+            let sql = format!(
+                "SELECT {SUBTITLE_DOWNLOAD_COLUMNS}
+                   FROM subtitle_downloads
+                  WHERE media_file_id IN ({})
+                  ORDER BY media_file_id, downloaded_at DESC",
+                placeholders(chunk.len())
+            );
+            let args = chunk.iter().cloned().map(SqlArg::Text).collect::<Vec<_>>();
+            downloads
+                .extend(fetch_subtitle_downloads(self.datastore.read_exec(), &sql, &args).await?);
+        }
+        Ok(downloads)
+    }
+
+    async fn list_for_file_paths(
+        &self,
+        _title_id: &str,
+        file_paths: &[String],
+    ) -> AppResult<Vec<SubtitleDownload>> {
+        if file_paths.is_empty() {
+            return Ok(Vec::new());
+        }
+        let exec = self.datastore.read_exec();
+        let (paths, per_statement) =
+            id_list_statements(file_paths, 1, 0, max_binds(&exec), SEARCH_BACKOFF_ID_CHUNK);
+        let mut downloads = Vec::new();
+        for chunk in paths.chunks(per_statement) {
+            let sql = format!(
+                "SELECT {SUBTITLE_DOWNLOAD_COLUMNS}
+                   FROM subtitle_downloads
+                  WHERE file_path IN ({})
+                  ORDER BY file_path, downloaded_at DESC",
+                placeholders(chunk.len())
+            );
+            let args = chunk.iter().cloned().map(SqlArg::Text).collect::<Vec<_>>();
+            downloads
+                .extend(fetch_subtitle_downloads(self.datastore.read_exec(), &sql, &args).await?);
+        }
+        Ok(downloads)
     }
 
     async fn list_search_backoffs_for_media_files(
@@ -4715,6 +4987,7 @@ mod pending_release_fill_tests {
             last_decision_code: None,
             release_age_unknown: true,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         };
         let observation = PendingReleaseObservation {
             eligible_at: release.delay_until.clone(),
@@ -5092,9 +5365,7 @@ mod index_plan_tests {
         let select = wanted_item_projection_sql(WantedProjection::WithoutLatestDecision);
         for count in [1, 3, 1_000] {
             let sql = grabbed_scopes_for_titles_sql(&select, count);
-            let args = (0..count)
-                .map(|n| SqlArg::Text(format!("title-{n}")))
-                .collect::<Vec<_>>();
+            let args = Vec::from_fn(count, |n| SqlArg::Text(format!("title-{n}")));
             let plan = query_plan(&datastore, &sql, &args).await;
             assert!(
                 plan.iter().any(|line| {

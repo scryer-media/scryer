@@ -1,21 +1,182 @@
 use super::{
     ContentScopeValue, DelayProfilePreferredProtocolValue, FillerPolicyValue, ImportModeValue,
     Long, MediaFacetValue, QualityDecisionGateValue, RecapPolicyValue, RenameCollisionPolicyValue,
-    RenameMissingMetadataPolicyValue, RootFolderPayload, ScoringPersonaValue,
+    RenameMissingMetadataPolicyValue, RootFolderPayload, ScoringPersonaValue, SortDirectionValue,
     VerificationDepthValue,
 };
 use async_graphql::{Enum, ID, InputObject, Json, MaybeUndefined, SimpleObject};
 use chrono::{DateTime, Utc};
+
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
+/// Whether a wanted subtitle language takes hearing-impaired subtitles.
+pub enum SubtitleHearingImpairedModeValue {
+    /// Only subtitles that are not hearing-impaired.
+    Exclude,
+    /// Either kind; a normal subtitle is preferred and a hearing-impaired one
+    /// is taken when nothing else is found.
+    Accept,
+    /// Only hearing-impaired subtitles.
+    Require,
+}
+
+impl From<scryer_application::subtitles::wanted::SubtitleHearingImpaired>
+    for SubtitleHearingImpairedModeValue
+{
+    fn from(mode: scryer_application::subtitles::wanted::SubtitleHearingImpaired) -> Self {
+        use scryer_application::subtitles::wanted::SubtitleHearingImpaired as Mode;
+        match mode {
+            Mode::Exclude => Self::Exclude,
+            Mode::Accept => Self::Accept,
+            Mode::Require => Self::Require,
+        }
+    }
+}
+
+impl From<SubtitleHearingImpairedModeValue>
+    for scryer_application::subtitles::wanted::SubtitleHearingImpaired
+{
+    fn from(mode: SubtitleHearingImpairedModeValue) -> Self {
+        match mode {
+            SubtitleHearingImpairedModeValue::Exclude => Self::Exclude,
+            SubtitleHearingImpairedModeValue::Accept => Self::Accept,
+            SubtitleHearingImpairedModeValue::Require => Self::Require,
+        }
+    }
+}
 
 #[derive(SimpleObject, Clone)]
 /// Subtitle language preference with hearing-impaired and forced flags.
 pub struct SubtitleLanguagePreferencePayload {
     /// Language code.
     pub code: String,
-    /// Whether hearing-impaired subtitles are preferred.
+    /// Whether only hearing-impaired subtitles are wanted (the REQUIRE mode).
+    /// `hearingImpairedMode` also tells EXCLUDE from ACCEPT.
     pub hearing_impaired: bool,
+    /// Whether hearing-impaired subtitles are excluded, accepted or required.
+    pub hearing_impaired_mode: SubtitleHearingImpairedModeValue,
     /// Whether forced subtitles are preferred.
     pub forced: bool,
+}
+
+impl From<scryer_application::subtitles::wanted::SubtitleLanguagePref>
+    for SubtitleLanguagePreferencePayload
+{
+    fn from(language: scryer_application::subtitles::wanted::SubtitleLanguagePref) -> Self {
+        Self {
+            code: language.code,
+            hearing_impaired: language.hearing_impaired
+                == scryer_application::subtitles::wanted::SubtitleHearingImpaired::Require,
+            hearing_impaired_mode: language.hearing_impaired.into(),
+            forced: language.forced,
+        }
+    }
+}
+
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
+/// Where a file missing a subtitle stands with the automatic search.
+pub enum SubtitleMissingStateValue {
+    /// The next automatic search looks for it.
+    SearchDue,
+    /// The last searches found nothing; the automatic search waits until
+    /// `nextSearchAt`. A search an operator starts does not wait.
+    NothingFound,
+}
+
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
+/// Where a file missing a subtitle stands with image subtitle OCR.
+pub enum SubtitleOcrStateValue {
+    /// The file just arrived; OCR makes its subtitles now.
+    Immediate,
+    /// The nightly OCR run makes its subtitles.
+    Backlog,
+    /// OCR could not make its subtitles; providers are searched instead.
+    Failed,
+}
+
+impl From<scryer_application::subtitles::missing::SubtitleOcrState> for SubtitleOcrStateValue {
+    fn from(state: scryer_application::subtitles::missing::SubtitleOcrState) -> Self {
+        use scryer_application::subtitles::missing::SubtitleOcrState;
+        match state {
+            SubtitleOcrState::Immediate => Self::Immediate,
+            SubtitleOcrState::Backlog => Self::Backlog,
+            SubtitleOcrState::Failed => Self::Failed,
+        }
+    }
+}
+
+#[derive(Enum, Copy, Clone, Eq, PartialEq, Default)]
+#[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
+/// Which files missing a subtitle a list keeps by their image subtitle OCR
+/// state.
+pub enum SubtitleMissingOcrFilterValue {
+    /// Every file.
+    #[default]
+    Any,
+    /// Files OCR makes subtitles for now.
+    Immediate,
+    /// Files waiting for the nightly OCR run.
+    Backlog,
+    /// Files OCR could not make subtitles for.
+    Failed,
+    /// Files OCR does not serve.
+    None,
+}
+
+impl SubtitleMissingOcrFilterValue {
+    pub fn into_application(
+        self,
+    ) -> scryer_application::subtitles::missing::SubtitleMissingOcrFilter {
+        use scryer_application::subtitles::missing::{SubtitleMissingOcrFilter, SubtitleOcrState};
+        match self {
+            Self::Any => SubtitleMissingOcrFilter::Any,
+            Self::Immediate => SubtitleMissingOcrFilter::State(SubtitleOcrState::Immediate),
+            Self::Backlog => SubtitleMissingOcrFilter::State(SubtitleOcrState::Backlog),
+            Self::Failed => SubtitleMissingOcrFilter::State(SubtitleOcrState::Failed),
+            Self::None => SubtitleMissingOcrFilter::None,
+        }
+    }
+}
+
+#[derive(SimpleObject, Clone)]
+/// A monitored media file that misses a wanted subtitle language.
+pub struct SubtitleMissingFilePayload {
+    /// The media file.
+    pub media_file_id: ID,
+    /// The file's title.
+    pub title_id: ID,
+    /// The title's name.
+    pub title_name: String,
+    /// The title's library.
+    pub library_id: ID,
+    /// The title's facet.
+    pub facet: MediaFacetValue,
+    /// The file's name, without its folder.
+    pub file_name: String,
+    /// The wanted languages the file misses, in profile order.
+    pub missing: Vec<SubtitleLanguagePreferencePayload>,
+    /// Where the file stands with the automatic search.
+    pub state: SubtitleMissingStateValue,
+    /// When the automatic search next looks for the file, while it waits.
+    pub next_search_at: Option<DateTime<Utc>>,
+    /// Where the file stands with image subtitle OCR; null when OCR does not
+    /// serve it.
+    pub ocr_state: Option<SubtitleOcrStateValue>,
+    /// Why OCR failed, as a stable reason code, when it did.
+    pub ocr_failure_reason: Option<String>,
+}
+
+#[derive(SimpleObject, Clone)]
+/// A page of the files missing a subtitle.
+pub struct SubtitleMissingFilesPayload {
+    /// The files of this page, by library, title and file.
+    pub items: Vec<SubtitleMissingFilePayload>,
+    /// The cursor of the next page; null on the last page.
+    pub next_cursor: Option<String>,
+    /// How many files match, counted only when selected.
+    pub total_count: Option<i64>,
 }
 
 #[derive(SimpleObject, Clone)]
@@ -45,6 +206,27 @@ pub struct SubtitleSettingsPayload {
     pub sync_threshold_movie: i32,
     /// Maximum subtitle offset correction in seconds.
     pub sync_max_offset_seconds: i32,
+    /// Whether image-based embedded tracks (PGS, VobSub) satisfy a wanted
+    /// language. Commentary tracks never do.
+    pub count_embedded_image_subtitles: bool,
+    /// Whether a subtitle Scryer chose below a full match is searched again,
+    /// every 12 hours, and replaced by a clearly better one.
+    pub upgrade_enabled: bool,
+    /// Days after its download during which such a subtitle is searched
+    /// again, 1 to 30.
+    pub upgrade_window_days: i32,
+    /// Whether downloaded and uploaded text subtitles go through an
+    /// installed plugin's cleanup rules before they are written. Off by
+    /// default.
+    pub clean_downloaded_subtitles: bool,
+    /// Whether text subtitles are made from image subtitles (PGS, VobSub)
+    /// without an operator asking. Off by default; while off, generation is
+    /// refused.
+    pub ocr_enabled: bool,
+    /// Local 24-hour `HH:MM` time the nightly OCR run starts.
+    pub ocr_backlog_time: String,
+    /// Hours the nightly OCR run may work, 1 to 24.
+    pub ocr_backlog_hours: i32,
 }
 
 #[derive(SimpleObject, Clone)]
@@ -56,6 +238,8 @@ pub struct RecycleBinSettingsPayload {
     pub path: Option<String>,
     /// Days a recycled item is kept before it is purged.
     pub retention_days: i32,
+    /// Whether, and below how much free space, the oldest recycled items are purged before their retention ends.
+    pub free_space: RecycleBinFreeSpaceClearingPayload,
     /// Directories deleted media is currently moved to, one per distinct bin.
     pub effective_paths: Vec<String>,
     /// Why the configured bin is never purged, when the path is invalid for the current library roots.
@@ -183,6 +367,8 @@ pub struct GeneralSettingsPayload {
     pub personalized_discovery_enabled: bool,
     /// Whether automatic SABnzbd and NZBGet imports may ask srrdb.com to recover obfuscated filenames.
     pub srrdb_filename_recovery_enabled: bool,
+    /// Whether automatic imports of Blu-ray disc folders may ask TheDiscDB which title is the film.
+    pub thediscdb_lookup_enabled: bool,
     /// Whether import history is retained indefinitely.
     pub keep_history_forever: bool,
     /// History retention period in days when indefinite retention is false.
@@ -199,6 +385,8 @@ pub struct GeneralSettingsPayload {
     pub plugin_http_ca_bundle_pem: String,
     /// Additional trusted plugin HTTP certificates.
     pub plugin_http_trusted_certificates: Vec<PluginHttpTrustedCertificatePayload>,
+    /// Instance-wide metadata language (ISO 639-3) that discovery and title metadata are fetched in. Change it with `rehydrateAllMetadata`.
+    pub metadata_language: String,
 }
 
 #[derive(SimpleObject, Clone)]
@@ -310,6 +498,7 @@ impl From<AcquisitionWalkIntensityValue> for scryer_application::AcquisitionWalk
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]
 #[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
 /// Origin of an OAuth client registration.
+#[graphql(name = "OauthClientSourceValue")]
 pub enum OAuthClientSourceValue {
     /// Registration managed by Scryer and not editable through settings.
     Managed,
@@ -320,6 +509,7 @@ pub enum OAuthClientSourceValue {
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]
 #[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
 /// What a registered OAuth client is for. Set at creation and immutable afterwards.
+#[graphql(name = "OauthClientKindValue")]
 pub enum OAuthClientKindValue {
     /// A generic third-party application an administrator registered by hand.
     Custom,
@@ -329,6 +519,7 @@ pub enum OAuthClientKindValue {
 
 #[derive(SimpleObject, Clone)]
 /// An OAuth application allowed to receive Scryer authorization codes.
+#[graphql(name = "OauthClientRegistrationPayload")]
 pub struct OAuthClientRegistrationPayload {
     /// Immutable OAuth client identifier.
     pub client_id: String,
@@ -346,6 +537,7 @@ pub struct OAuthClientRegistrationPayload {
 
 #[derive(SimpleObject, Clone)]
 /// Public authorization-screen identity for a validated OAuth request.
+#[graphql(name = "OauthAuthorizationClientPayload")]
 pub struct OAuthAuthorizationClientPayload {
     /// Requested OAuth client identifier.
     pub client_id: String,
@@ -372,9 +564,6 @@ pub enum UiThemeValue {
     Light,
     /// Dark theme.
     Dark,
-    /// Legacy input alias for the dark theme.
-    #[graphql(deprecation = "use DARK; this legacy value is normalized to DARK")]
-    Pride,
     /// Follow the system theme.
     System,
 }
@@ -401,6 +590,42 @@ pub enum UiPaletteValue {
     Graphite,
     /// Warm parchment with a sepia accent, always light.
     Papyrus,
+    /// Black with a terminal-green accent, always dark.
+    Terminal,
+    /// Ice grey and steel blue, light or dark; layered waves in the Glass style.
+    Arctic,
+    /// Black and white with strong borders, light or dark.
+    HighContrast,
+    /// Warm sand, light or dark; layered waves in the Glass style.
+    Dune,
+    /// Forest green, light or dark; layered waves in the Glass style.
+    Sequoia,
+    /// Twilight violet, light or dark; layered waves in the Glass style.
+    Dusk,
+    /// Sea teal, light or dark; layered waves in the Glass style.
+    Lagoon,
+    /// Yellow and green with cyan and hot pink sparks on a green night; a drifting neon honeycomb in the Glass style.
+    Psychosis,
+    /// Cyan and magenta; a drifting neon honeycomb in the Glass style.
+    Neon,
+    /// Amber and red; a drifting neon honeycomb in the Glass style.
+    Reactor,
+    /// Acid green and teal; a drifting neon honeycomb in the Glass style.
+    Acid,
+    /// Violet and pink; a drifting neon honeycomb in the Glass style.
+    Synthwave,
+}
+
+/// Shape and material of the interface, chosen apart from its colours.
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
+pub enum UiStyleValue {
+    /// Rounded panels with soft depth.
+    Standard,
+    /// Square corners and flat surfaces.
+    Square,
+    /// Translucent, blurred panels with large radii.
+    Glass,
 }
 
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]
@@ -526,6 +751,8 @@ pub struct UiTableColumnSettingPayload {
 pub struct UiSettingsPayload {
     /// Selected curated color palette.
     pub palette: UiPaletteValue,
+    /// Selected interface style.
+    pub style: UiStyleValue,
     /// Selected theme.
     pub theme: UiThemeValue,
     /// Selected date and time format.
@@ -544,6 +771,9 @@ pub struct UiSettingsPayload {
     pub discovery_grid_hide_owned: bool,
     /// Whether discovery section grids leave out titles with a pending request.
     pub discovery_grid_hide_requested: bool,
+    /// Whether a catalog with no default saved filter reopens with the filters
+    /// and sort last used.
+    pub restore_last_catalog_filters: bool,
     /// Selected density.
     pub density: UiDensityValue,
     /// Selected sidebar mode.
@@ -638,6 +868,15 @@ pub struct UiDashboardLayout {
 }
 
 #[derive(SimpleObject, Clone)]
+/// The order a catalog is listed in.
+pub struct UiCatalogSortPayload {
+    /// Stable identifier of the title sort, as the web names it.
+    pub key: String,
+    /// Direction of the sort.
+    pub direction: SortDirectionValue,
+}
+
+#[derive(SimpleObject, Clone)]
 /// The catalog view mode saved for one device class and facet.
 pub struct UiCatalogViewSettingPayload {
     /// Device class the view mode was chosen on.
@@ -646,6 +885,8 @@ pub struct UiCatalogViewSettingPayload {
     pub facet: UiSettingsFacetValue,
     /// Saved view mode.
     pub view_mode: UiCatalogViewModeValue,
+    /// Saved sort; null when none was saved.
+    pub sort: Option<UiCatalogSortPayload>,
 }
 
 #[derive(InputObject, Clone)]
@@ -670,6 +911,8 @@ pub struct UiTableColumnSettingInput {
 pub struct SetMyUiSettingsInput {
     /// Curated color palette; omitted or null preserves the existing selection.
     pub palette: Option<UiPaletteValue>,
+    /// Interface style; omitted or null preserves the existing selection.
+    pub style: Option<UiStyleValue>,
     /// Selected theme.
     pub theme: UiThemeValue,
     /// Optional date and time format; null preserves the existing value.
@@ -690,6 +933,9 @@ pub struct SetMyUiSettingsInput {
     /// Whether discovery section grids leave out titles with a pending
     /// request; omitted or null preserves the saved value.
     pub discovery_grid_hide_requested: Option<bool>,
+    /// Whether a catalog with no default saved filter reopens with the filters
+    /// and sort last used; omitted or null preserves the saved value.
+    pub restore_last_catalog_filters: Option<bool>,
     /// Selected density.
     pub density: UiDensityValue,
     /// Selected sidebar mode.
@@ -718,6 +964,15 @@ pub struct UiCatalogColumnInput {
 }
 
 #[derive(InputObject, Clone)]
+/// The order a catalog is listed in, saved with setMyCatalogView.
+pub struct UiCatalogSortInput {
+    /// Stable identifier of the title sort, as the web names it.
+    pub key: String,
+    /// Direction of the sort.
+    pub direction: SortDirectionValue,
+}
+
+#[derive(InputObject, Clone)]
 /// The caller's catalog layout for one device class and facet.
 pub struct SetMyCatalogViewInput {
     /// Device class the layout was chosen on.
@@ -728,6 +983,8 @@ pub struct SetMyCatalogViewInput {
     pub view_mode: Option<UiCatalogViewModeValue>,
     /// Optional complete column list for this device class and facet; null preserves the saved columns.
     pub columns: Option<Vec<UiCatalogColumnInput>>,
+    /// Optional sort; null preserves the saved sort. A sort alone updates a saved layout; include a view mode to create one.
+    pub sort: Option<UiCatalogSortInput>,
 }
 
 #[derive(InputObject, Clone)]
@@ -758,6 +1015,87 @@ pub struct SetMyDashboardLayoutInput {
     pub columns: i32,
     /// Every panel on the grid, at most 64; an empty list saves a layout with no panels.
     pub items: Vec<UiDashboardLayoutItemInput>,
+}
+
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
+/// A page that filters titles. Saved filters apply on all of them.
+pub enum SavedFilterScopeValue {
+    /// The movies catalog.
+    Movies,
+    /// The series catalog.
+    Series,
+    /// The anime catalog.
+    Anime,
+    /// The Discover page.
+    Discover,
+    /// The Wanted page.
+    Wanted,
+    /// The Calendar.
+    Calendar,
+    /// The History page.
+    History,
+}
+
+#[derive(SimpleObject, Clone)]
+/// A named filter the authenticated user saved. Private to that user.
+pub struct SavedFilterPayload {
+    /// Identifier of the saved filter.
+    pub id: ID,
+    /// The page the filter was saved on. It applies on every page.
+    pub scope: SavedFilterScopeValue,
+    /// Name the user gave the filter; unique per scope, ignoring case.
+    pub name: String,
+    /// The filter as the web client saved it, a JSON object.
+    pub conditions: Json<serde_json::Value>,
+    /// The sort and layout saved with the filter, a JSON object, or null when
+    /// the filter keeps the catalog's current view.
+    pub view: Option<Json<serde_json::Value>>,
+    /// The pages that open with this filter. Each page has at most one default.
+    pub default_for: Vec<SavedFilterScopeValue>,
+    /// When the filter was saved.
+    pub created_at: DateTime<Utc>,
+    /// When the filter last changed.
+    pub updated_at: DateTime<Utc>,
+}
+
+#[derive(InputObject, Clone)]
+/// A filter to save for the authenticated user.
+pub struct CreateSavedFilterInput {
+    /// The page the filter is saved on.
+    pub scope: SavedFilterScopeValue,
+    /// Name, 1 to 120 characters after trimming; unique per scope, ignoring case.
+    pub name: String,
+    /// The catalog filter, a JSON object of at most 64 KiB when serialized.
+    pub conditions: Json<serde_json::Value>,
+    /// The sort and layout to restore with the filter, a JSON object of at most
+    /// 8 KiB when serialized. Omitted or null keeps the catalog's view.
+    pub view: Option<Json<serde_json::Value>>,
+    /// Whether the page it is saved on opens with this filter; replaces that
+    /// page's previous default. Omitted means false.
+    pub is_default: Option<bool>,
+}
+
+#[derive(InputObject, Clone)]
+/// Changes to one of the authenticated user's saved filters.
+pub struct UpdateSavedFilterInput {
+    /// Identifier of the saved filter.
+    pub id: ID,
+    /// New name; omitted or null keeps the current name.
+    pub name: Option<String>,
+    /// New catalog filter; omitted or null keeps the current conditions.
+    pub conditions: Option<Json<serde_json::Value>>,
+    /// New view; omitted keeps it, null stops restoring a view.
+    pub view: MaybeUndefined<Json<serde_json::Value>>,
+}
+
+#[derive(InputObject, Clone)]
+/// Chooses the saved filter a page opens with.
+pub struct SetDefaultSavedFilterInput {
+    /// The page the default applies to.
+    pub scope: SavedFilterScopeValue,
+    /// Saved filter to open with, saved on any page; null clears the page's default.
+    pub id: Option<ID>,
 }
 
 #[derive(SimpleObject, Clone)]
@@ -925,6 +1263,7 @@ pub struct UpdateTitleTagDefinitionInput {
 /// Optional boolean scoring overrides for quality evaluation.
 pub struct ScoringOverridesPayload {
     /// Whether non-4K x265 releases are allowed.
+    #[graphql(name = "allowX265Non4K")]
     pub allow_x265_non4k: Option<bool>,
     /// Whether Dolby Vision without a fallback is blocked.
     pub block_dv_without_fallback: Option<bool>,
@@ -1391,10 +1730,216 @@ impl PublicUrlErrorCodeValue {
 pub struct SubtitleLanguagePreferenceInput {
     /// BCP 47 or provider language code.
     pub code: String,
-    /// Whether hearing-impaired subtitles are preferred.
+    /// Whether only hearing-impaired subtitles are wanted. Read only when
+    /// `hearingImpairedMode` is omitted: true is REQUIRE, false is EXCLUDE.
     pub hearing_impaired: Option<bool>,
+    /// Whether hearing-impaired subtitles are excluded, accepted or required.
+    pub hearing_impaired_mode: Option<SubtitleHearingImpairedModeValue>,
     /// Whether forced subtitles are preferred.
     pub forced: Option<bool>,
+}
+
+impl SubtitleLanguagePreferenceInput {
+    /// Whether this language came from a client that sent only the old
+    /// flag, set false (or omitted), and no mode: it reads as Exclude but
+    /// keeps a stored Accept.
+    pub fn is_legacy_exclude(&self) -> bool {
+        self.hearing_impaired_mode.is_none() && self.hearing_impaired != Some(true)
+    }
+}
+
+impl From<SubtitleLanguagePreferenceInput>
+    for scryer_application::subtitles::wanted::SubtitleLanguagePref
+{
+    fn from(language: SubtitleLanguagePreferenceInput) -> Self {
+        Self {
+            code: language.code,
+            hearing_impaired: language.hearing_impaired_mode.map(Into::into).unwrap_or_else(|| {
+                scryer_application::subtitles::wanted::SubtitleHearingImpaired::from_legacy_flag(
+                    language.hearing_impaired.unwrap_or(false),
+                )
+            }),
+            forced: language.forced.unwrap_or(false),
+        }
+    }
+}
+
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
+/// When a language of a subtitle profile is wanted, given the file's audio.
+pub enum SubtitleAudioConditionValue {
+    /// Wanted whatever the audio.
+    Any,
+    /// Not wanted when the file has an audio track in this language.
+    SkipWhenAudioMatches,
+    /// Wanted only when the file has an audio track in this language.
+    OnlyWhenAudioMatches,
+}
+
+impl From<scryer_application::subtitles::profiles::SubtitleAudioCondition>
+    for SubtitleAudioConditionValue
+{
+    fn from(value: scryer_application::subtitles::profiles::SubtitleAudioCondition) -> Self {
+        use scryer_application::subtitles::profiles::SubtitleAudioCondition as App;
+        match value {
+            App::Any => Self::Any,
+            App::SkipWhenAudioMatches => Self::SkipWhenAudioMatches,
+            App::OnlyWhenAudioMatches => Self::OnlyWhenAudioMatches,
+        }
+    }
+}
+
+impl From<SubtitleAudioConditionValue>
+    for scryer_application::subtitles::profiles::SubtitleAudioCondition
+{
+    fn from(value: SubtitleAudioConditionValue) -> Self {
+        match value {
+            SubtitleAudioConditionValue::Any => Self::Any,
+            SubtitleAudioConditionValue::SkipWhenAudioMatches => Self::SkipWhenAudioMatches,
+            SubtitleAudioConditionValue::OnlyWhenAudioMatches => Self::OnlyWhenAudioMatches,
+        }
+    }
+}
+
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
+/// Where a subtitle profile stops wanting further languages.
+pub enum SubtitleProfileCutoffValue {
+    /// Every language of the profile is wanted.
+    None,
+    /// Once a file has any language of the profile, no other is wanted.
+    Any,
+    /// Once a file has the language at `cutoffPosition`, the languages after
+    /// it are not wanted.
+    Item,
+}
+
+#[derive(SimpleObject, Clone)]
+/// One language of a subtitle profile.
+pub struct SubtitleProfileItemPayload {
+    /// The language and its hearing-impaired and forced preferences.
+    pub language: SubtitleLanguagePreferencePayload,
+    /// When the language is wanted, given the file's audio.
+    pub audio_condition: SubtitleAudioConditionValue,
+}
+
+#[derive(SimpleObject, Clone)]
+/// An ordered list of wanted subtitle languages, used by libraries and titles.
+pub struct SubtitleLanguageProfilePayload {
+    /// Profile identity. The default profile's is `default`.
+    pub id: ID,
+    /// Display name.
+    pub name: String,
+    /// Whether this is the profile libraries use until they name another.
+    pub is_default: bool,
+    /// Wanted languages, in order.
+    pub items: Vec<SubtitleProfileItemPayload>,
+    /// Where the profile stops wanting further languages.
+    pub cutoff: SubtitleProfileCutoffValue,
+    /// Index into `items` of the cutoff language when `cutoff` is ITEM.
+    pub cutoff_position: Option<i32>,
+    /// Libraries that name this profile.
+    pub library_ids: Vec<ID>,
+}
+
+impl SubtitleLanguageProfilePayload {
+    pub fn from_profile(
+        profile: scryer_application::subtitles::profiles::SubtitleLanguageProfile,
+        library_ids: Vec<String>,
+    ) -> Self {
+        use scryer_application::subtitles::profiles::SubtitleProfileCutoff;
+        let (cutoff, cutoff_position) = match profile.cutoff {
+            SubtitleProfileCutoff::None => (SubtitleProfileCutoffValue::None, None),
+            SubtitleProfileCutoff::Any => (SubtitleProfileCutoffValue::Any, None),
+            SubtitleProfileCutoff::Item(position) => (
+                SubtitleProfileCutoffValue::Item,
+                i32::try_from(position).ok(),
+            ),
+        };
+        Self {
+            is_default: profile.is_default(),
+            id: ID::from(profile.id),
+            name: profile.name,
+            items: profile
+                .items
+                .into_iter()
+                .map(|item| SubtitleProfileItemPayload {
+                    language: item.language.into(),
+                    audio_condition: item.audio.into(),
+                })
+                .collect(),
+            cutoff,
+            cutoff_position,
+            library_ids: library_ids.into_iter().map(ID::from).collect(),
+        }
+    }
+}
+
+#[derive(InputObject, Clone)]
+/// One language of a subtitle profile.
+pub struct SubtitleProfileItemInput {
+    /// The language and its hearing-impaired and forced preferences.
+    pub language: SubtitleLanguagePreferenceInput,
+    /// When the language is wanted, given the file's audio. Omitted is ANY.
+    pub audio_condition: Option<SubtitleAudioConditionValue>,
+}
+
+#[derive(InputObject, Clone)]
+/// A subtitle profile's name, languages and cutoff.
+pub struct SubtitleLanguageProfileInput {
+    /// Display name; must be unique.
+    pub name: String,
+    /// Wanted languages, in order. A language listed twice is kept once.
+    pub items: Vec<SubtitleProfileItemInput>,
+    /// Where the profile stops wanting further languages. Omitted is NONE.
+    pub cutoff: Option<SubtitleProfileCutoffValue>,
+    /// Index into `items` of the cutoff language; read only when `cutoff`
+    /// is ITEM.
+    pub cutoff_position: Option<i32>,
+}
+
+impl From<SubtitleLanguageProfileInput>
+    for scryer_application::subtitles::profiles::SubtitleProfileInput
+{
+    fn from(input: SubtitleLanguageProfileInput) -> Self {
+        use scryer_application::subtitles::profiles::{SubtitleProfileCutoff, SubtitleProfileItem};
+        let cutoff = match input.cutoff.unwrap_or(SubtitleProfileCutoffValue::None) {
+            SubtitleProfileCutoffValue::None => SubtitleProfileCutoff::None,
+            SubtitleProfileCutoffValue::Any => SubtitleProfileCutoff::Any,
+            // A negative or missing position names no item; validation
+            // refuses it as outside the profile.
+            SubtitleProfileCutoffValue::Item => SubtitleProfileCutoff::Item(
+                input
+                    .cutoff_position
+                    .and_then(|position| usize::try_from(position).ok())
+                    .unwrap_or(usize::MAX),
+            ),
+        };
+        Self {
+            name: input.name,
+            items: input
+                .items
+                .into_iter()
+                .map(|item| SubtitleProfileItem {
+                    language: item.language.into(),
+                    audio: item.audio_condition.map(Into::into).unwrap_or_default(),
+                })
+                .collect(),
+            cutoff,
+        }
+    }
+}
+
+#[derive(SimpleObject, Clone)]
+/// The subtitle profile a title names, and the one it uses.
+pub struct TitleSubtitleProfilePayload {
+    /// Title identity.
+    pub title_id: ID,
+    /// The profile the title names; null when it uses its library's.
+    pub assigned_profile_id: Option<ID>,
+    /// The profile the title uses: its own, else its library's, else the
+    /// default.
+    pub effective_profile_id: ID,
 }
 
 #[derive(InputObject, Clone)]
@@ -1534,6 +2079,8 @@ pub struct UpdateGeneralSettingsInput {
     pub personalized_discovery_enabled: Option<bool>,
     /// Whether automatic SABnzbd and NZBGet imports may ask srrdb.com to recover obfuscated filenames. Omission preserves the saved setting.
     pub srrdb_filename_recovery_enabled: Option<bool>,
+    /// Whether automatic imports of Blu-ray disc folders may ask TheDiscDB which title is the film. Omission preserves the saved setting.
+    pub thediscdb_lookup_enabled: Option<bool>,
     /// Whether history is retained without expiry.
     pub keep_history_forever: Option<bool>,
     /// History retention period in days when not retained forever.
@@ -1651,6 +2198,59 @@ pub struct UpdateSubtitleSettingsInput {
     pub sync_threshold_movie: i32,
     /// Maximum synchronization offset in seconds.
     pub sync_max_offset_seconds: i32,
+    /// Whether image-based embedded tracks (PGS, VobSub) satisfy a wanted
+    /// language. Omitted keeps the saved value.
+    pub count_embedded_image_subtitles: Option<bool>,
+    /// Whether subtitles Scryer chose below a full match are searched again.
+    /// Omitted keeps the saved value.
+    pub upgrade_enabled: Option<bool>,
+    /// Days after a download during which it is searched again, 1 to 30.
+    /// Omitted keeps the saved value.
+    pub upgrade_window_days: Option<i32>,
+    /// Whether downloaded and uploaded text subtitles are cleaned before
+    /// they are written. Omitted keeps the saved value.
+    pub clean_downloaded_subtitles: Option<bool>,
+    /// Whether text subtitles are made from image subtitles automatically.
+    /// Omitted keeps the saved value.
+    pub ocr_enabled: Option<bool>,
+    /// Local 24-hour `HH:MM` the nightly OCR run starts. Omitted keeps the
+    /// saved value.
+    pub ocr_backlog_time: Option<String>,
+    /// Hours the nightly OCR run may work, 1 to 24. Omitted keeps the saved
+    /// value.
+    pub ocr_backlog_hours: Option<i32>,
+}
+
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
+/// What the recycle bin's free-space threshold is measured in.
+pub enum RecycleBinFreeSpaceUnitValue {
+    /// A share of the disk's total size, from 1 to 95.
+    Percent,
+    /// A fixed amount in gibibytes, from 1 to 10000000.
+    Gigabytes,
+}
+
+#[derive(SimpleObject, Clone)]
+/// Purging the oldest recycled items early when the recycle bin's disk runs low on free space.
+pub struct RecycleBinFreeSpaceClearingPayload {
+    /// Whether the oldest items are purged while the disk is under the threshold. Off by default.
+    pub enabled: bool,
+    /// What `value` is measured in.
+    pub unit: RecycleBinFreeSpaceUnitValue,
+    /// How much of the disk is kept free, in `unit`.
+    pub value: i32,
+}
+
+#[derive(InputObject, Clone)]
+/// The free-space clearing choice to save. All three fields are saved together.
+pub struct RecycleBinFreeSpaceClearingInput {
+    /// Whether the oldest items are purged while the disk is under the threshold.
+    pub enabled: bool,
+    /// What `value` is measured in.
+    pub unit: RecycleBinFreeSpaceUnitValue,
+    /// How much of the disk is kept free: 1 to 95 for `PERCENT`, 1 to 10000000 for `GIGABYTES`.
+    pub value: i32,
 }
 
 #[derive(InputObject, Clone)]
@@ -1662,6 +2262,8 @@ pub struct UpdateRecycleBinSettingsInput {
     pub path: MaybeUndefined<String>,
     /// Days a recycled item is kept before it is purged, from 1 to 3650; omit to keep the current value.
     pub retention_days: Option<i32>,
+    /// Purging the oldest items early when the disk runs low on free space; omit to keep the current choice.
+    pub free_space: Option<RecycleBinFreeSpaceClearingInput>,
 }
 
 #[derive(InputObject, Clone)]
@@ -1746,6 +2348,7 @@ pub struct UpdateAcquisitionSettingsInput {
 /// Per-title scoring behavior overrides.
 pub struct ScoringOverridesInput {
     /// Whether non-4K x265 releases are allowed.
+    #[graphql(name = "allowX265Non4K")]
     pub allow_x265_non4k: Option<bool>,
     /// Whether Dolby Vision without a fallback is blocked.
     pub block_dv_without_fallback: Option<bool>,

@@ -18,22 +18,32 @@ Operator creates the key in the Scryer web UI:
 2. **Settings → Profile → API keys** → **Create API key**.
 3. Label (e.g. `agent-migration`) and expiry. Default 90 days; 30, 365 days
    and never also offered.
-4. Key shown once. Starts with `ska`.
+4. Permissions: the key gets only what is chosen here, from what the
+   account holds (**Select everything** takes it all). Tick **Allow MCP**
+   if the agent connects over MCP.
+5. Key shown once. Starts with `ska`.
 
 An API key cannot create, list or revoke keys; that needs interactive
 sign-in, so key management stays in the web UI. If the account has MFA,
-Scryer asks for a code before creating the key.
+Scryer asks for a code before creating the key. **Edit access** on a key
+changes its permissions later without replacing it.
 
 ## 2. Permissions that matter
 
-Key acts for the account that created it, with that account's app
-permissions. Full table: `references/permissions.md`. Briefly:
+Key acts for the account that created it, and can do only what it was given
+that the account still holds. No key can hold `MANAGE_USERS` or
+`MANAGE_PERMISSIONS`. Keys made before key permissions existed show
+**Full access** and carry everything the account holds. A call outside the
+key's permissions fails with `UNAUTHORIZED` and `reason`
+`API_KEY_OUTSIDE_KEY_PERMISSIONS`: the operator adds that permission to the
+key under **Edit access**. Full table: `references/permissions.md`. Briefly:
 
 - `MANAGE_CATALOG_SETTINGS`: libraries, quality profiles, rules, delay
   profiles, routing, arr import preview and finalize steps.
 - `MANAGE_SYSTEM_SETTINGS`: download clients, indexers, notifications,
   creating indexers and clients during arr import.
-- `MANAGE_USERS`, `MANAGE_PERMISSIONS`, `MANAGE_LISTS`: only those areas.
+- `MANAGE_LISTS`: only that area. `MANAGE_USERS` and `MANAGE_PERMISSIONS`
+  only on a Full access key.
 
 First admin account has all of them.
 
@@ -98,7 +108,9 @@ On by default; **Settings → Security & Access → Allow the MCP server** turns
 it off, and every request then gets HTTP 403 with `reason`
 `HTTP_MCP_DISABLED`. `SCRYER_MCP_ENABLED=true|false` overrides that setting
 while set (the switch then shows the forced value, locked). Only the operator
-turns it back on; use `gql.sh` meanwhile.
+turns it back on; use `gql.sh` meanwhile. A key without **Allow MCP** gets
+HTTP 403 with `reason` `HTTP_MCP_API_KEY_NOT_ALLOWED`; the operator ticks it
+under **Edit access**, or the agent uses `gql.sh`.
 
 - `whoami` replaces the section 4 check.
 - `list_operations` (optionally one `skill`) names operations;

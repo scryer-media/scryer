@@ -158,7 +158,7 @@ async fn import_completed_download_with_identity_policy_for_download(
         identity_policy,
         target_title_id,
         release_evidence,
-        canonical_download_id,
+        canonical.as_ref(),
     )
     .await?
     {
@@ -317,6 +317,7 @@ fn select_completed_import_evidence(
 
 #[derive(serde::Deserialize)]
 #[serde(untagged)]
+#[allow(clippy::large_enum_variant)]
 enum StoredCompletedImportRequestPayload {
     Current(CompletedImportRequestPayload),
     Legacy(CompletedDownload),
@@ -599,6 +600,36 @@ async fn execute_completed_import(
     request: CompletedImportRequest,
     preparation_permit: Option<tokio::sync::OwnedSemaphorePermit>,
 ) -> AppResult<ImportResult> {
+    let owner = crate::WorkOwner::of(actor);
+    let trigger_source = if owner.is_scryer() {
+        crate::JobTriggerSource::SystemInternal
+    } else {
+        crate::JobTriggerSource::Manual
+    };
+    let owner_user_id = owner.user_id().map(str::to_string);
+    let start = job_run::ImportRunStart {
+        job_key: crate::JobKey::DownloadImport,
+        trigger_source,
+        owner_user_id,
+        title_id: completed_import_request_title_id(&request),
+    };
+    let import_id = request.import_id.clone();
+    job_run::run_import_as_job(
+        app,
+        &import_id,
+        start,
+        execute_completed_import_work(app, actor, request, preparation_permit),
+        job_run::ImportRunEnd::from_completed,
+    )
+    .await
+}
+
+async fn execute_completed_import_work(
+    app: &AppUseCase,
+    actor: &User,
+    request: CompletedImportRequest,
+    preparation_permit: Option<tokio::sync::OwnedSemaphorePermit>,
+) -> AppResult<ImportResult> {
     // From here on, any error must update the import record to "failed" rather than
     // propagating via `?`. Otherwise the record stays "processing" indefinitely.
     match Box::pin(run_import(
@@ -655,6 +686,7 @@ async fn finalize_completed_import_error(
         }),
         reason_code: error.reason().map(str::to_string),
         needs_reconciliation: requires_reconciliation,
+        disc_copy_end: None,
         release_burned: false,
         release_refused: false,
         title_id: completed_import_request_title_id(request),
@@ -698,6 +730,9 @@ pub(crate) fn completed_import_error_skip_reason(error: &AppError) -> Option<Imp
     } else if error
         .validation_reason()
         .is_some_and(title_folder_refusal_needs_operator)
+        // A title folder still a link takes nothing until a library scan or
+        // refresh converts it into a real folder.
+        || error.reason() == Some(crate::disk::reason::DISK_LINK_NOT_FOLLOWED)
     {
         Some(ImportSkipReason::TitleFolderConflict)
     } else {
@@ -741,6 +776,45 @@ fn title_folder_refusal_needs_operator(reason: &str) -> bool {
 mod poller_tests {
     use super::*;
 
+    /// A destination folder that changed while the file was placed is an
+    /// execution failure: the import keeps its code and is retried.
+    #[test]
+    fn a_destination_folder_that_changed_during_placement_is_retried() {
+        let changed = AppError::RepositoryFailed {
+            message: "the destination folder changed".into(),
+            reason: crate::error_reasons::import::DESTINATION_PARENT_CHANGED,
+        };
+        assert_eq!(completed_import_error_skip_reason(&changed), None);
+        let result = ImportResult {
+            decision: ImportDecision::Failed,
+            skip_reason: completed_import_error_skip_reason(&changed),
+            reason_code: changed.reason().map(str::to_string),
+            import_id: "import-1".into(),
+            title_id: None,
+            source_system: None,
+            source_ref: None,
+            source_title: None,
+            source_path: "/downloads/Sample.Show.S01E01.mkv".into(),
+            dest_path: None,
+            quality: None,
+            episode_ids: Vec::new(),
+            file_size_bytes: None,
+            link_type: None,
+            error_message: Some(changed.to_string()),
+            declared_extent: None,
+            needs_reconciliation: changed.requires_manual_reconciliation(),
+            disc_copy_end: None,
+            source_cleanup_failed: false,
+            release_burned: false,
+            release_refused: false,
+            started_at: Utc::now(),
+            completed_at: Utc::now(),
+            upgrade: false,
+            upgrade_previous_path: None,
+        };
+        assert!(crate::import_workflow::completed_import_result_is_retryable(&result));
+    }
+
     #[test]
     fn only_a_folder_refusal_the_operator_must_resolve_stops_retrying() {
         use crate::error_reasons::folder_ownership as folder;
@@ -757,6 +831,14 @@ mod poller_tests {
             "cannot inspect title folder",
         );
         assert_eq!(completed_import_error_skip_reason(&unreadable), None);
+        let linked = AppError::RepositoryFailed {
+            message: "the title folder is a link".into(),
+            reason: crate::disk::reason::DISK_LINK_NOT_FOLLOWED,
+        };
+        assert_eq!(
+            completed_import_error_skip_reason(&linked),
+            Some(ImportSkipReason::TitleFolderConflict)
+        );
     }
 
     #[test]

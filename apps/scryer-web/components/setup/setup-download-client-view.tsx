@@ -1,4 +1,4 @@
-import { Check, Download, X } from "lucide-react";
+import { Check, Download, ExternalLink, X } from "lucide-react";
 import { DownloadClientConfigField } from "@/components/common/download-client-config-field";
 import { DownloadClientRemotePathMappingsField } from "@/components/common/download-client-remote-path-mappings-field";
 import { PluginVisualLabel } from "@/components/common/plugin-visual";
@@ -35,12 +35,14 @@ import {
   downloadClientConnectionTestBlocker,
   hasMissingRequiredDownloadClientConfigValue,
   isBetaDownloadClientType,
-  isHostlessDownloadClientType,
+  isHostlessDownloadClient,
   localizedDownloadClientConfigFields,
 } from "@/lib/utils/download-clients";
 import type { LocalPathStyle } from "@/lib/utils/local-path-style";
 import * as React from "react";
 import { LoadingMark } from "@/components/common/loading-mark";
+
+const WEAVER_WEBSITE_URL = "https://www.scryer.media/weaver";
 
 function DownloadClientTypeOptionContent({
   t,
@@ -112,7 +114,10 @@ export function SetupDownloadClientView({
     React.useState(() => draft.remotePathMappings.trim().length > 0);
   const normalizedClientType = draft.clientType.trim().toLowerCase();
   // Rendered as Settings renders them; a hostless client has no address.
-  const isHostless = isHostlessDownloadClientType(normalizedClientType);
+  const isHostless = isHostlessDownloadClient(
+    normalizedClientType,
+    downloadClientTypeOptions,
+  );
   const dynamicConfigFields = localizedDownloadClientConfigFields(
     normalizedClientType,
     configFields,
@@ -154,7 +159,7 @@ export function SetupDownloadClientView({
   }, [areRemotePathMappingsValid, draft.remotePathMappings]);
 
   const canTest =
-    downloadClientConnectionTestBlocker(draft) === null &&
+    downloadClientConnectionTestBlocker(draft, isHostless) === null &&
     !hasMissingRequiredDownloadClientConfigValue(draft, configFields) &&
     areRemotePathMappingsValid;
   const canProceed = saved && areRemotePathMappingsValid;
@@ -166,6 +171,22 @@ export function SetupDownloadClientView({
         title={t("setup.downloadClientTitle")}
         subtitle={t("setup.downloadClientDescription")}
       />
+      <p
+        id="setup-weaver-hook"
+        className="mx-auto w-full max-w-4xl rounded-[12px] border border-[var(--scry-baccent)] bg-[rgba(var(--scry-accent-rgb),0.08)] px-4 py-3 text-center text-sm text-[var(--scry-text3)]"
+      >
+        {t("setup.weaverHook")}{" "}
+        <a
+          id="setup-weaver-link"
+          href={WEAVER_WEBSITE_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex items-center gap-1 font-medium text-[var(--scry-accent-text)] underline-offset-4 hover:underline"
+        >
+          {t("setup.weaverHookLink")}
+          <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+        </a>
+      </p>
       <div className="mx-auto grid w-full max-w-4xl gap-x-6 gap-y-4 md:grid-cols-2">
         <div className="space-y-2 md:col-span-2">
           <Label htmlFor="setup-download-client-name">{t("label.name")}</Label>

@@ -1,19 +1,41 @@
 const MEDIA_SERVER_AVATAR_PREFIX = "/api/media-server-avatars/";
 
-export function isProtectedMediaServerAvatarUrl(
+/**
+ * The same-origin URL to fetch a protected media-server avatar from, or null
+ * when `value` is not one. The server stores these avatar paths from the root,
+ * so under a base path (`/scryer`) the prefix is added here; a path that
+ * already carries it is kept.
+ */
+export function resolveProtectedMediaServerAvatarUrl(
   value: string,
   origin: string,
-): boolean {
+  basePath = "/",
+): string | null {
+  const prefix = basePath === "/" ? "" : basePath.replace(/\/+$/, "");
   try {
     const base = new URL(origin);
     const url = new URL(value, base);
-    return (
-      url.origin === base.origin &&
-      url.pathname.startsWith(MEDIA_SERVER_AVATAR_PREFIX)
-    );
+    if (url.origin !== base.origin) return null;
+    if (
+      prefix &&
+      url.pathname.startsWith(`${prefix}${MEDIA_SERVER_AVATAR_PREFIX}`)
+    ) {
+      return `${url.pathname}${url.search}`;
+    }
+    if (!url.pathname.startsWith(MEDIA_SERVER_AVATAR_PREFIX)) return null;
+    url.pathname = `${prefix}${url.pathname}`;
+    return `${url.pathname}${url.search}`;
   } catch {
-    return false;
+    return null;
   }
+}
+
+export function isProtectedMediaServerAvatarUrl(
+  value: string,
+  origin: string,
+  basePath = "/",
+): boolean {
+  return resolveProtectedMediaServerAvatarUrl(value, origin, basePath) !== null;
 }
 
 export async function fetchProtectedMediaServerAvatar(
@@ -22,14 +44,16 @@ export async function fetchProtectedMediaServerAvatar(
   token: string,
   signal: AbortSignal,
   fetchImage: typeof fetch,
+  basePath = "/",
 ): Promise<Blob> {
-  if (!isProtectedMediaServerAvatarUrl(value, origin)) {
+  const url = resolveProtectedMediaServerAvatarUrl(value, origin, basePath);
+  if (!url) {
     throw new TypeError(
       "Refusing to send credentials to an untrusted avatar URL",
     );
   }
 
-  const response = await fetchImage(value, {
+  const response = await fetchImage(url, {
     headers: { Authorization: `Bearer ${token}` },
     signal,
   });

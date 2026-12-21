@@ -87,7 +87,7 @@ impl crate::decision_pipeline::SideFacts {
             tier_sort_key: crate::admission::tier_sort_key(
                 decision.and_then(|decision| decision.tier_index),
             ),
-            language: decision.map_or_else(Default::default, |decision| decision.language),
+            language: decision.map_or_default(|decision| decision.language),
         }
     }
 }
@@ -106,11 +106,11 @@ impl RankHead {
             blocked: decision.is_some_and(|decision| !decision.allowed),
             side: crate::decision_pipeline::SideFacts::of_decision(decision),
             negated_revision: decision
-                .map_or(0, |decision| decision.revision_preference.saturating_neg()),
+                .map_or_default(|decision| decision.revision_preference.saturating_neg()),
             negated_score: decision
-                .map_or(0, |decision| decision.preference_score.saturating_neg()),
-            size_fit_penalty: decision.map_or(0, |decision| decision.size_fit_penalty),
-            pipeline: decision.map_or_else(Default::default, |decision| decision.decision_pipeline),
+                .map_or_default(|decision| decision.preference_score.saturating_neg()),
+            size_fit_penalty: decision.map_or_default(|decision| decision.size_fit_penalty),
+            pipeline: decision.map_or_default(|decision| decision.decision_pipeline),
         }
     }
 
@@ -200,7 +200,7 @@ impl SearchRank {
 pub(crate) fn listing_negated_seeders(result: &IndexerSearchResult) -> i64 {
     crate::acquisition::seed_goals::seeders_from_extra(&result.extra)
         .filter(|seeders| *seeders > 0)
-        .map_or(0, |seeders| -seeders)
+        .map_or_default(|seeders| -seeders)
 }
 
 /// Age in whole hours, or `i64::MAX` when the listing gave no publish date —

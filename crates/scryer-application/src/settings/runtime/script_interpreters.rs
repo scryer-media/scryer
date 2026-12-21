@@ -129,4 +129,25 @@ impl AppUseCase {
 
         self.load_script_interpreter_config().await
     }
+
+    /// Whether each script language's interpreter can be launched on this
+    /// host, for anyone who may write scripts or pin interpreters.
+    pub async fn script_interpreter_availability(
+        &self,
+        actor: &User,
+    ) -> AppResult<crate::scripts::interpreters::ScriptInterpreterReport> {
+        if !self
+            .has_app_permission(actor, scryer_domain::AppPermission::ManageCatalogSettings)
+            .await?
+        {
+            self.require_app_permission(actor, scryer_domain::AppPermission::ManageSystemSettings)
+                .await?;
+        }
+        let pins = self.load_script_interpreter_config().await?;
+        tokio::task::spawn_blocking(move || {
+            crate::scripts::interpreters::detect_on_this_host(&pins)
+        })
+        .await
+        .map_err(|error| AppError::Repository(format!("interpreter detection failed: {error}")))
+    }
 }

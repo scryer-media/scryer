@@ -262,6 +262,7 @@ impl MediaRequestRepository for MediaRequestStore {
         request: &MediaRequest,
         title: scryer_domain::Title,
         options: scryer_application::TitleOptionsPatch,
+        profile_choices: scryer_application::ApprovalProfileChoices,
         resolution: MediaRequestResolution,
         added_event: NewDomainEvent,
     ) -> AppResult<(
@@ -276,10 +277,11 @@ impl MediaRequestRepository for MediaRequestStore {
             &self.datastore,
             "approve_request_with_title",
             move |tx| {
-                let (request, title, options, resolution, added_event, proof) = (
+                let (request, title, options, profile_choices, resolution, added_event, proof) = (
                     request.clone(),
                     title.clone(),
                     options.clone(),
+                    profile_choices.clone(),
                     resolution.clone(),
                     added_event.clone(),
                     proof.clone(),
@@ -321,15 +323,52 @@ impl MediaRequestRepository for MediaRequestStore {
                         .iter()
                         .any(|tag| tag == "scryer:monitor-type:advanced");
                     if !movie_only && (!advanced || options.monitor_selection.is_some()) {
+                        let requested = if advanced {
+                            options.monitor_selection.clone().flatten()
+                        } else {
+                            None
+                        };
+                        // A title already in the library keeps what it
+                        // monitors: the approval adds its picks to the stored
+                        // ones instead of replacing them.
+                        let selection = if advanced && created.reused_existing {
+                            let stored = load_monitor_selection(
+                                SqlExec::Tx(tx),
+                                crate::media::monitor_selections::OWNER_KIND_TITLE,
+                                &title.id,
+                            )
+                            .await?;
+                            match (stored, requested) {
+                                (Some(stored), Some(requested)) => {
+                                    Some(stored.union(&requested))
+                                }
+                                (stored, requested) => stored.or(requested),
+                            }
+                        } else {
+                            requested
+                        };
                         replace_monitor_selection_tx(
                             tx,
                             crate::media::monitor_selections::OWNER_KIND_TITLE,
                             &title.id,
-                            if advanced {
-                                options.monitor_selection.as_ref().and_then(Option::as_ref)
-                            } else {
-                                None
-                            },
+                            selection.as_ref(),
+                        )
+                        .await?;
+                    }
+                    // A title already in the library keeps its own quality
+                    // profile choices: a request never edits it.
+                    if !created.reused_existing {
+                        let switched_off = match profile_choices {
+                            scryer_application::ApprovalProfileChoices::SwitchedOff(keys) => keys,
+                            scryer_application::ApprovalProfileChoices::RequestRules => {
+                                rule_switched_off_profiles_tx(tx, &request.id).await?
+                            }
+                        };
+                        crate::media::libraries::profile_slot_store::insert_switched_off_profiles_tx(
+                            tx,
+                            &created.title.id,
+                            &created.title.library_id,
+                            &switched_off,
                         )
                         .await?;
                     }
@@ -1060,7 +1099,12 @@ impl MediaRequestRepository for MediaRequestStore {
         decision_id: Option<&str>,
         rule_set_ids: &[String],
         tags: &[String],
+        switched_off_profiles: &[scryer_domain::ProfileSlot],
     ) -> AppResult<()> {
+        let switched_off_profiles = switched_off_profiles
+            .iter()
+            .map(|key| key.as_str().to_string())
+            .collect::<Vec<_>>();
         SqlRuntime::execute_write(
             &self.datastore,
             "record_media_request_decision",
@@ -1068,12 +1112,14 @@ impl MediaRequestRepository for MediaRequestStore {
                 SET decision_id = {},
                     decided_by_rule_set_ids = {},
                     policy_tags_json = {},
+                    rule_switched_off_profiles_json = {},
                     updated_at = {}
               WHERE id = {}",
             vec![
                 SqlArg::OptText(decision_id.map(str::to_string)),
                 SqlArg::Text(json_array_text(rule_set_ids)?),
                 SqlArg::Text(json_array_text(tags)?),
+                SqlArg::Text(json_array_text(&switched_off_profiles)?),
                 SqlArg::Timestamp(Utc::now()),
                 SqlArg::Text(request_id.to_string()),
             ],
@@ -1146,6 +1192,28 @@ const REQUEST_COLUMNS: &str = "id, library_id, facet, status, identity_fingerpri
         requested_lease_days, approved_lease_days, decision_id, decided_by_rule_set_ids,
         policy_tags_json, metadata_snapshot_json, origin_kind, origin_subscription_id,
         created_by_user_id, created_at, updated_at";
+
+/// The added quality profiles the request rules switched off for
+/// `request_id`, as stamped on its row. A key that no longer parses is left
+/// out: it names no quality profile a library adds.
+async fn rule_switched_off_profiles_tx(
+    tx: &mut SqlTx<'_>,
+    request_id: &str,
+) -> AppResult<Vec<scryer_domain::ProfileSlot>> {
+    let Some(row) = SqlRuntime::fetch_optional(
+        SqlExec::Tx(tx),
+        "SELECT rule_switched_off_profiles_json FROM media_requests WHERE id = {}",
+        &[SqlArg::Text(request_id.to_string())],
+    )
+    .await?
+    else {
+        return Ok(Vec::new());
+    };
+    Ok(parse_json_array(&row, "rule_switched_off_profiles_json")?
+        .iter()
+        .filter_map(|key| scryer_domain::ProfileSlot::parse_added(key))
+        .collect())
+}
 
 async fn insert_media_request_tx(
     tx: &mut SqlTx<'_>,
@@ -1299,7 +1367,10 @@ async fn resolve_pending_overlapping_tx(
         args.push(SqlArg::Text(request.library_id.clone()));
         args.push(SqlArg::Text(request.identity_fingerprint.clone()));
         "status = 'pending' AND library_id = {} AND identity_fingerprint = {}".to_string()
-    } else if request.external_ids.is_empty() {
+    } else if request.external_ids.is_empty()
+        || (resolution.status == MediaRequestStatus::Rejected
+            && request.requested_monitor_type.as_deref() == Some("advanced"))
+    {
         args.push(SqlArg::Text(request.id.clone()));
         args.push(SqlArg::Text(
             MediaRequestStatus::Pending.as_str().to_string(),
@@ -1311,6 +1382,17 @@ async fn resolve_pending_overlapping_tx(
         ));
         args.push(SqlArg::Text(request.library_id.clone()));
         args.push(SqlArg::Text(request.facet.as_str().to_string()));
+        // An advanced request asks for its own seasons: approving one leaves
+        // other advanced requests pending, and rejecting a whole-title
+        // request does not reject them.
+        let selection_filter = if request.requested_monitor_type.as_deref() == Some("advanced") {
+            args.push(SqlArg::Text(request.id.clone()));
+            "AND (id = {} OR COALESCE(requested_monitor_type, '') <> 'advanced')"
+        } else if resolution.status == MediaRequestStatus::Rejected {
+            "AND COALESCE(requested_monitor_type, '') <> 'advanced'"
+        } else {
+            ""
+        };
         args.push(SqlArg::Text(request.library_id.clone()));
         let overlap_clauses = std::iter::repeat_n(
             "(source = {} AND external_id = {})",
@@ -1327,6 +1409,7 @@ async fn resolve_pending_overlapping_tx(
              AND library_id = {{}}
              AND facet = {{}}
              AND identity_fingerprint NOT LIKE 'list-movie:%'
+             {selection_filter}
              AND id IN (
                  SELECT DISTINCT request_id
                    FROM media_request_external_ids
@@ -2170,7 +2253,7 @@ mod tests {
                 &fingerprint,
             )
             .await;
-            if n % 4 == 0 {
+            if n.is_multiple_of(4) {
                 continue;
             }
             for (source, value) in [("tvdb", "20"), ("imdb", "tt2"), ("tvdb", "10")] {

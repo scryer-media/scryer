@@ -135,7 +135,7 @@ fn parse_compact(text: &str) -> Option<DateTime<Utc>> {
 /// Seconds, milliseconds, microseconds or nanoseconds since the Unix epoch,
 /// chosen by magnitude; a fractional seconds value is read as seconds.
 fn parse_epoch(text: &str) -> Option<DateTime<Utc>> {
-    let body = text.strip_prefix('-').unwrap_or(text);
+    let body = text.trim_prefix('-');
     if body.is_empty() || !body.chars().all(|c| c.is_ascii_digit() || c == '.') {
         return None;
     }

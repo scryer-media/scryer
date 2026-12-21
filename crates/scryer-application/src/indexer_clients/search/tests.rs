@@ -255,7 +255,7 @@ impl crate::IndexerClient for ControlledSource {
     ) -> AppResult<crate::IndexerSearchResponse> {
         let (send, receive) = tokio::sync::oneshot::channel();
         self.0.send((request, send)).unwrap();
-        tokio::time::timeout(std::time::Duration::from_secs(120), receive)
+        tokio::time::timeout(std::time::Duration::from_mins(2), receive)
             .await
             .unwrap()
             .unwrap();
@@ -289,6 +289,8 @@ async fn client_search_uses_shared_raw_dispatch_and_rechecks_grants_before_deliv
             max_queries_per_minute: None,
             max_requests_per_month: None,
             max_grabs_per_month: None,
+            max_requests_per_day: None,
+            max_grabs_per_day: None,
             disabled_until: None,
             is_enabled: true,
             enable_interactive_search: true,
@@ -399,7 +401,7 @@ async fn client_search_uses_shared_raw_dispatch_and_rechecks_grants_before_deliv
         let next_request = search.clone();
         let task =
             tokio::spawn(async move { worker.search_indexer_client(&principal, search).await });
-        let (source_request, answer) = tokio::time::timeout(Duration::from_secs(60), reads.recv())
+        let (source_request, answer) = tokio::time::timeout(Duration::from_mins(1), reads.recv())
             .await
             .unwrap()
             .unwrap();

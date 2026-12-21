@@ -21,9 +21,9 @@ use scryer_application::{
 use super::{
     catalog_view_update_from_input, dashboard_layout_from_input, from_api_key,
     from_oauth_client_registration, from_plugin_auto_update_settings, from_recycle_bin_settings,
-    from_title_tag_definition, from_title_tag_rewrite_counts, from_ui_settings,
-    from_verification_settings, into_oauth_client_kind, to_app_ui_dashboard_breakpoint,
-    to_verification_depth, ui_settings_update_from_input,
+    from_saved_filter, from_title_tag_definition, from_title_tag_rewrite_counts, from_ui_settings,
+    from_verification_settings, into_oauth_client_kind, to_app_saved_filter_scope,
+    to_app_ui_dashboard_breakpoint, to_verification_depth, ui_settings_update_from_input,
 };
 use scryer_interface_core::{
     AuthlessDefaultSession, LoginAttemptPrincipal, LoginErrorClassification,
@@ -71,11 +71,7 @@ fn from_subtitle_settings(
         languages: settings
             .languages
             .into_iter()
-            .map(|language| SubtitleLanguagePreferencePayload {
-                code: language.code,
-                hearing_impaired: language.hearing_impaired,
-                forced: language.forced,
-            })
+            .map(SubtitleLanguagePreferencePayload::from)
             .collect(),
         auto_download_on_import: settings.auto_download_on_import,
         minimum_score_series: settings.minimum_score_series,
@@ -87,6 +83,13 @@ fn from_subtitle_settings(
         sync_threshold_series: settings.sync_threshold_series,
         sync_threshold_movie: settings.sync_threshold_movie,
         sync_max_offset_seconds: settings.sync_max_offset_seconds,
+        count_embedded_image_subtitles: settings.count_embedded_image_subtitles,
+        upgrade_enabled: settings.upgrade_enabled,
+        upgrade_window_days: settings.upgrade_window_days,
+        clean_downloaded_subtitles: settings.clean_downloaded_subtitles,
+        ocr_enabled: settings.ocr_enabled,
+        ocr_backlog_time: settings.ocr_backlog_time,
+        ocr_backlog_hours: settings.ocr_backlog_hours,
     }
 }
 
@@ -124,6 +127,7 @@ fn from_general_settings(settings: scryer_application::GeneralSettings) -> Gener
             .collect(),
         personalized_discovery_enabled: settings.personalized_discovery_enabled,
         srrdb_filename_recovery_enabled: settings.srrdb_filename_recovery_enabled,
+        thediscdb_lookup_enabled: settings.thediscdb_lookup_enabled,
         keep_history_forever: settings.keep_history_forever,
         history_retention_days: settings.history_retention_days,
         image_cache_max_size_mb: settings.image_cache_max_size_mb,
@@ -133,6 +137,7 @@ fn from_general_settings(settings: scryer_application::GeneralSettings) -> Gener
         effective_image_cache_max_size_mb: settings.effective_image_cache_max_size_mb,
         image_cache_max_size_env_override_active: settings.image_cache_max_size_env_override_active,
         plugin_http_ca_bundle_pem: settings.plugin_http_ca_bundle_pem,
+        metadata_language: settings.metadata_language,
         plugin_http_trusted_certificates: settings
             .plugin_http_trusted_certificates
             .into_iter()
@@ -290,6 +295,7 @@ fn media_server_draft(input: CreateMediaServerConnectionInput) -> MediaServerCon
         emby_connect_username_or_email: input.emby_connect_username_or_email,
         emby_connect_password: input.emby_connect_password,
         emby_connect_server_id: input.emby_connect_server_id,
+        silo_api_url: input.silo_api_url,
         path_mappings: media_server_path_mappings(input.path_mappings),
     }
 }
@@ -325,6 +331,7 @@ fn media_server_patch(input: UpdateMediaServerConnectionInput) -> MediaServerCon
         emby_connect_username_or_email: input.emby_connect_username_or_email,
         emby_connect_password: input.emby_connect_password,
         emby_connect_server_id: input.emby_connect_server_id,
+        silo_api_url: input.silo_api_url,
         path_mappings: input
             .path_mappings
             .map(|mappings| media_server_path_mappings(Some(mappings))),
@@ -457,7 +464,7 @@ fn from_totp_enrollment_complete(
 /// (MFA enrollment, required password change) waits for the step that
 /// completes the sign-in.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum SessionIssue {
+pub(crate) enum SessionIssue {
     /// A sign-in: a first factor, the second factor or enrollment that
     /// finishes one, or the required password change after one.
     SignIn,
@@ -465,7 +472,7 @@ enum SessionIssue {
     Reissue,
 }
 
-async fn login_payload_from_user(
+pub(crate) async fn login_payload_from_user(
     app: &scryer_application::AppUseCase,
     user: scryer_domain::User,
     mfa_verified_until: Option<chrono::DateTime<Utc>>,
@@ -478,7 +485,8 @@ async fn login_payload_from_user(
         .load_user_for_auth_payload(&user)
         .await
         .map_err(to_gql_error)?;
-    let password_change_required = user.password_change_required;
+    let password_change_required = user.password_change_required
+        && !scryer_application::identity::signed_in_with_single_sign_on(&user);
     let token = if password_change_required {
         app.issue_password_change_required_token(
             &user,
@@ -537,7 +545,7 @@ async fn login_payload_from_user(
     })
 }
 
-async fn login_mfa_enrollment_payload_from_user(
+pub(crate) async fn login_mfa_enrollment_payload_from_user(
     app: &scryer_application::AppUseCase,
     user: scryer_domain::User,
     persist_session: bool,
@@ -763,9 +771,7 @@ fn quality_profile_from_input(
             video_codec_blocklist,
             audio_codec_allowlist,
             audio_codec_blocklist,
-            atmos_preferred: existing
-                .map(|profile| profile.criteria.atmos_preferred)
-                .unwrap_or(false),
+            atmos_preferred: existing.map_or_default(|profile| profile.criteria.atmos_preferred),
             dolby_vision_allowed: criteria.dolby_vision_allowed,
             detected_hdr_allowed: criteria.detected_hdr_allowed,
             prefer_remux: criteria.prefer_remux,
@@ -798,8 +804,7 @@ fn quality_profile_from_input(
                 }),
             // Settled below from the input, else kept from the stored profile.
             decision_pipeline: existing
-                .map(|profile| profile.criteria.decision_pipeline)
-                .unwrap_or_default(),
+                .map_or_default(|profile| profile.criteria.decision_pipeline),
             facet_persona_overrides: std::collections::HashMap::new(),
         },
     });
@@ -904,7 +909,7 @@ impl SettingsMutations {
         &self,
         ctx: &Context<'_>,
         #[graphql(
-            desc = "Complete UI settings to save; omitted or null date_time_format, discovery_grid_hide_owned, discovery_grid_hide_requested, hidden_facets, language or table_columns keeps its current value."
+            desc = "Complete UI settings to save; omitted or null date_time_format, discovery_grid_hide_owned, discovery_grid_hide_requested, hidden_facets, language, restore_last_catalog_filters or table_columns keeps its current value."
         )]
         input: SetMyUiSettingsInput,
     ) -> GqlResult<UiSettingsPayload> {
@@ -989,6 +994,93 @@ impl SettingsMutations {
         Ok(from_ui_settings(settings))
     }
 
+    /// Saves a named filter for the authenticated user.
+    async fn create_my_saved_filter(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "Filter to save.")] input: CreateSavedFilterInput,
+    ) -> GqlResult<SavedFilterPayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let filter = app
+            .create_my_saved_filter(
+                &actor,
+                scryer_application::SavedFilterDraft {
+                    scope: to_app_saved_filter_scope(input.scope),
+                    name: input.name,
+                    conditions: input.conditions.0,
+                    view: input.view.map(|view| view.0),
+                    is_default: input.is_default.unwrap_or(false),
+                },
+            )
+            .await
+            .map_err(to_gql_error)?;
+        Ok(from_saved_filter(filter))
+    }
+
+    /// Renames one of the authenticated user's saved filters or replaces its conditions or view.
+    async fn update_my_saved_filter(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "Changes to apply; omitted fields keep their saved values.")]
+        input: UpdateSavedFilterInput,
+    ) -> GqlResult<SavedFilterPayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let view = match input.view {
+            MaybeUndefined::Undefined => None,
+            MaybeUndefined::Null => Some(None),
+            MaybeUndefined::Value(view) => Some(Some(view.0)),
+        };
+        let filter = app
+            .update_my_saved_filter(
+                &actor,
+                input.id.as_str(),
+                scryer_application::SavedFilterUpdate {
+                    name: input.name,
+                    conditions: input.conditions.map(|conditions| conditions.0),
+                    view,
+                },
+            )
+            .await
+            .map_err(to_gql_error)?;
+        Ok(from_saved_filter(filter))
+    }
+
+    /// Deletes one of the authenticated user's saved filters.
+    async fn delete_my_saved_filter(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "Identifier of the saved filter.")] id: ID,
+    ) -> GqlResult<bool> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        app.delete_my_saved_filter(&actor, id.as_str())
+            .await
+            .map_err(to_gql_error)?;
+        Ok(true)
+    }
+
+    /// Chooses the saved filter a page opens with, or clears it, and returns every saved filter. The filter may be one saved on any page.
+    async fn set_my_default_saved_filter(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "Scope and saved filter; a null id clears the default.")]
+        input: SetDefaultSavedFilterInput,
+    ) -> GqlResult<Vec<SavedFilterPayload>> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let scope = to_app_saved_filter_scope(input.scope);
+        app.set_my_default_saved_filter(&actor, scope, input.id.as_ref().map(|id| id.as_str()))
+            .await
+            .map_err(to_gql_error)?;
+        let filters = app
+            .list_my_saved_filters(&actor, None)
+            .await
+            .map_err(to_gql_error)?;
+        Ok(filters.into_iter().map(from_saved_filter).collect())
+    }
+
     /// Saves subtitle preferences after checking the catalog-settings permission.
     async fn update_subtitle_settings(
         &self,
@@ -1008,17 +1100,14 @@ impl SettingsMutations {
                 &actor,
                 AppUpdateSubtitleSettings {
                     enabled: input.enabled,
-                    languages: input
+                    legacy_exclude_positions: input
                         .languages
-                        .into_iter()
-                        .map(|language| {
-                            scryer_application::subtitles::wanted::SubtitleLanguagePref {
-                                code: language.code,
-                                hearing_impaired: language.hearing_impaired.unwrap_or(false),
-                                forced: language.forced.unwrap_or(false),
-                            }
-                        })
+                        .iter()
+                        .enumerate()
+                        .filter(|(_, language)| language.is_legacy_exclude())
+                        .map(|(position, _)| position)
                         .collect(),
+                    languages: input.languages.into_iter().map(Into::into).collect(),
                     auto_download_on_import: input.auto_download_on_import,
                     minimum_score_series: input.minimum_score_series,
                     minimum_score_movie: input.minimum_score_movie,
@@ -1029,12 +1118,139 @@ impl SettingsMutations {
                     sync_threshold_series: input.sync_threshold_series,
                     sync_threshold_movie: input.sync_threshold_movie,
                     sync_max_offset_seconds: input.sync_max_offset_seconds,
+                    count_embedded_image_subtitles: input.count_embedded_image_subtitles,
+                    upgrade_enabled: input.upgrade_enabled,
+                    upgrade_window_days: input.upgrade_window_days,
+                    clean_downloaded_subtitles: input.clean_downloaded_subtitles,
+                    ocr_enabled: input.ocr_enabled,
+                    ocr_backlog_time: input.ocr_backlog_time,
+                    ocr_backlog_hours: input.ocr_backlog_hours,
                 },
             )
             .await
             .map_err(to_gql_error)?;
 
         Ok(from_subtitle_settings(settings))
+    }
+
+    /// Creates a subtitle language profile. Needs the catalog-settings permission.
+    async fn create_subtitle_language_profile(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "The profile's name, languages and cutoff.")]
+        input: SubtitleLanguageProfileInput,
+    ) -> GqlResult<SubtitleLanguageProfilePayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let profile = app
+            .create_subtitle_profile(&actor, input.into())
+            .await
+            .map_err(to_gql_error)?;
+        Ok(SubtitleLanguageProfilePayload::from_profile(
+            profile,
+            Vec::new(),
+        ))
+    }
+
+    /// Replaces a subtitle language profile's name, languages and cutoff.
+    /// Needs the catalog-settings permission. The titles that use it are
+    /// worked out again in the background.
+    async fn update_subtitle_language_profile(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "Profile to change; `default` is the default profile.")] id: ID,
+        #[graphql(desc = "The profile's new name, languages and cutoff.")]
+        input: SubtitleLanguageProfileInput,
+    ) -> GqlResult<SubtitleLanguageProfilePayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        app.update_subtitle_profile(&actor, id.as_str(), input.into())
+            .await
+            .map_err(to_gql_error)?;
+        let listing = app
+            .list_subtitle_profiles(&actor)
+            .await
+            .map_err(to_gql_error)?
+            .into_iter()
+            .find(|listing| listing.profile.id == id.as_str())
+            .ok_or_else(|| Error::new("subtitle language profile not found"))?;
+        Ok(SubtitleLanguageProfilePayload::from_profile(
+            listing.profile,
+            listing.library_ids,
+        ))
+    }
+
+    /// Deletes a subtitle language profile. Needs the catalog-settings
+    /// permission. A profile a library or title names is refused with
+    /// `SUBTITLES_PROFILE_IN_USE`; the default profile with
+    /// `SUBTITLES_PROFILE_DEFAULT_NOT_DELETABLE`.
+    async fn delete_subtitle_language_profile(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "Profile to delete.")] id: ID,
+    ) -> GqlResult<ID> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        app.delete_subtitle_profile(&actor, id.as_str())
+            .await
+            .map_err(to_gql_error)?;
+        Ok(id)
+    }
+
+    /// Names the subtitle language profile a library uses, or the default
+    /// when `profileId` is null. Needs the catalog-settings permission.
+    async fn set_library_subtitle_language_profile(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "Library to change.")] library_id: ID,
+        #[graphql(desc = "Profile to use; null uses the default profile.")] profile_id: Option<ID>,
+    ) -> GqlResult<Vec<SubtitleLanguageProfilePayload>> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        app.set_library_subtitle_profile(
+            &actor,
+            library_id.as_str(),
+            profile_id.as_ref().map(|id| id.as_str()),
+        )
+        .await
+        .map_err(to_gql_error)?;
+        Ok(app
+            .list_subtitle_profiles(&actor)
+            .await
+            .map_err(to_gql_error)?
+            .into_iter()
+            .map(|listing| {
+                SubtitleLanguageProfilePayload::from_profile(listing.profile, listing.library_ids)
+            })
+            .collect())
+    }
+
+    /// Names the subtitle language profile a title uses, or its library's
+    /// when `profileId` is null. Needs the manage-subtitles permission on the
+    /// title's library.
+    async fn set_title_subtitle_language_profile(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "Title to change.")] title_id: ID,
+        #[graphql(desc = "Profile to use; null uses the library's profile.")] profile_id: Option<
+            ID,
+        >,
+    ) -> GqlResult<TitleSubtitleProfilePayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let profile = app
+            .set_title_subtitle_profile(
+                &actor,
+                title_id.as_str(),
+                profile_id.as_ref().map(|id| id.as_str()),
+            )
+            .await
+            .map_err(to_gql_error)?;
+        Ok(TitleSubtitleProfilePayload {
+            title_id,
+            assigned_profile_id: profile.assigned_profile_id.map(ID::from),
+            effective_profile_id: ID::from(profile.effective_profile_id),
+        })
     }
 
     /// Saves acquisition thresholds and polling intervals after checking the catalog-settings permission.
@@ -1115,6 +1331,7 @@ impl SettingsMutations {
                     }),
                     personalized_discovery_enabled: input.personalized_discovery_enabled,
                     srrdb_filename_recovery_enabled: input.srrdb_filename_recovery_enabled,
+                    thediscdb_lookup_enabled: input.thediscdb_lookup_enabled,
                     keep_history_forever: input.keep_history_forever,
                     history_retention_days: input.history_retention_days,
                     image_cache_max_size_mb: input.image_cache_max_size_mb,
@@ -1166,6 +1383,22 @@ impl SettingsMutations {
                         MaybeUndefined::Value(path) => Some(Some(path)),
                     },
                     retention_days: input.retention_days.map(i64::from),
+                    free_space: input.free_space.map(|free_space| {
+                        scryer_application::RecycleBinFreeSpaceClearing {
+                            enabled: free_space.enabled,
+                            unit: match free_space.unit {
+                                RecycleBinFreeSpaceUnitValue::Percent => {
+                                    scryer_application::RecycleBinFreeSpaceUnit::Percent
+                                }
+                                RecycleBinFreeSpaceUnitValue::Gigabytes => {
+                                    scryer_application::RecycleBinFreeSpaceUnit::Gigabytes
+                                }
+                            },
+                            // A negative value is out of range for either
+                            // unit; zero is refused the same way.
+                            value: u32::try_from(free_space.value).unwrap_or(0),
+                        }
+                    }),
                 },
             )
             .await
@@ -1640,8 +1873,7 @@ impl SettingsMutations {
                 .map_err(to_gql_error)?
                 .into_iter()
                 .find(|profile| profile.id.trim() == profile_id.trim())
-                .map(|profile| profile.library_ids)
-                .unwrap_or_default(),
+                .map_or_default(|profile| profile.library_ids),
         };
         let profile = app
             .upsert_delay_profile(
@@ -2612,6 +2844,11 @@ impl SettingsMutations {
                 CreateApiKey {
                     label: input.label,
                     expiry,
+                    permissions: input
+                        .permissions
+                        .map(scryer_interface_media::mappers::api_key_permissions_from_input)
+                        .unwrap_or_default(),
+                    mcp_access: input.mcp_access,
                 },
             )
             .await
@@ -2620,6 +2857,35 @@ impl SettingsMutations {
             api_key: created.raw_key,
             key: from_api_key(created.api_key, &actor.username),
         })
+    }
+
+    /// Changes what one of the interactive actor's API keys may do. Giving a
+    /// full access key permissions limits it for good.
+    async fn update_my_api_key_access(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "The key and what it may do.")] input: UpdateMyApiKeyAccessInput,
+    ) -> GqlResult<ApiKeyPayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = api_key_management_actor_from_ctx(ctx)?;
+        let mfa = mfa_verification_from_ctx(ctx);
+        app.require_api_key_mfa_step_up(&actor, mfa.step_up_verified_until)
+            .await
+            .map_err(to_gql_error)?;
+        let updated = app
+            .update_api_key_access(
+                &actor,
+                scryer_application::UpdateApiKeyAccess {
+                    id: input.id.to_string(),
+                    permissions: input
+                        .permissions
+                        .map(scryer_interface_media::mappers::api_key_permissions_from_input),
+                    mcp_access: input.mcp_access,
+                },
+            )
+            .await
+            .map_err(to_gql_error)?;
+        Ok(from_api_key(updated, &actor.username))
     }
 
     /// Revokes one user-created API key owned by the interactive actor.
@@ -2887,6 +3153,7 @@ impl SettingsMutations {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::assert_matches;
 
     fn pack_threshold_input(criteria: serde_json::Value) -> QualityProfileInput {
         use async_graphql::InputType;
@@ -3119,10 +3386,10 @@ mod tests {
     fn media_server_login_requires_effective_form_login() {
         let error = ensure_media_server_login_allowed(Some(true), false).unwrap_err();
 
-        assert!(matches!(
+        assert_matches!(
             error,
             AppError::ValidationRefused { message, .. } if message == MEDIA_SERVER_LOGIN_REQUIRES_FORM_LOGIN
-        ));
+        );
     }
 
     #[test]

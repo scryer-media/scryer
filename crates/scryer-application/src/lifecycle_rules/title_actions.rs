@@ -8,7 +8,7 @@
 //! verified copier places and verifies every file before the source is
 //! released.
 
-use scryer_domain::{LifecycleCandidate, LifecycleRuleSubjectKind as Scope, Title, User};
+use scryer_domain::{LifecycleCandidate, LifecycleRuleSubjectKind as Scope, Title};
 
 use super::action_execution::execution_reason;
 use crate::location::classify::DestinationRequest;
@@ -127,7 +127,7 @@ impl AppUseCase {
         rule_name: &str,
         context: LifecycleNotifyContext,
     ) {
-        let actor = User::system_execution_actor();
+        let actor = crate::identity::scryer_caller();
         let mut event = crate::events::domain_events::new_title_domain_event(
             &actor,
             &context.title,
@@ -166,7 +166,7 @@ impl AppUseCase {
         candidate: &LifecycleCandidate,
         title: &Title,
     ) -> AppResult<()> {
-        let actor = User::system_execution_actor();
+        let actor = crate::identity::scryer_caller();
         if candidate.subject_kind == Scope::Title.as_storage_str() {
             if !title.monitored {
                 self.set_title_monitored(&actor, &title.id, true).await?;
@@ -230,13 +230,36 @@ impl AppUseCase {
         title: &Title,
     ) -> AppResult<usize> {
         let settings = self.subtitle_settings().await?;
-        if !settings.enabled || settings.languages.is_empty() {
+        if !settings.enabled
+            || self
+                .subtitle_profile_for_title(title)
+                .await?
+                .items
+                .is_empty()
+        {
             return Ok(0);
         }
         let mut files_by_title = self
             .lifecycle_files_for_titles(std::slice::from_ref(title))
             .await?;
-        let title_files = files_by_title.remove(&title.id).unwrap_or_default();
+        // Only the files the candidate's evaluation sees: every file of a
+        // title with one quality profile, else the main profile's or one
+        // added profile's. A whole-title evaluation never fetches subtitles.
+        let profile = super::scoped_deletion::candidate_deletion_profile(candidate)?;
+        let sees_every_file = self
+            .lifecycle_title_evaluation_now(
+                title,
+                &candidate.profile_slot,
+                &super::profile_evaluations::LifecycleQualityProfiles::default(),
+            )
+            .await?
+            .is_some_and(|evaluation| evaluation.files.is_none());
+        let title_files: Vec<_> = files_by_title
+            .remove(&title.id)
+            .unwrap_or_default()
+            .into_iter()
+            .filter(|file| sees_every_file || file.profile_slot == profile)
+            .collect();
         let files = if candidate.subject_kind == Scope::Title.as_storage_str() {
             title_files
         } else {
@@ -254,6 +277,7 @@ impl AppUseCase {
                 self.clone(),
                 title.id.clone(),
                 file.id.clone(),
+                crate::SubtitleFileSearchTrigger::LifecycleRule,
             );
         }
         Ok(files.len())
@@ -434,7 +458,7 @@ impl AppUseCase {
             library_id,
             root_id,
         } = planned;
-        let actor = User::system_execution_actor();
+        let actor = crate::identity::scryer_caller();
         let preview = match self
             .preview_root_move(
                 &actor,

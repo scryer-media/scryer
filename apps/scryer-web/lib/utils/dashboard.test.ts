@@ -7,10 +7,10 @@ import {
   compareProviderRows,
   formatCompactAge,
   formatStorageSize,
-  formatTerabytes,
+  formatTebibytes,
   groupStorageRootsByLibrary,
   isBreakingVersionChange,
-  storageTileUsedBytes,
+  storageRingPercents,
   isProviderCoolingDown,
   isProviderErroring,
   summarizeIndexerHealth,
@@ -40,21 +40,21 @@ test("usage percent reports unknown rather than zero when a figure is missing", 
   assert.equal(usagePercent(300, 200), 100);
 });
 
-test("terabytes keep one decimal and unknown sizes stay unknown", () => {
-  assert.equal(formatTerabytes(11_600_000_000_000), "11.6");
-  assert.equal(formatTerabytes(0), "0.0");
-  assert.equal(formatTerabytes(null), null);
-  assert.equal(formatTerabytes(-1), null);
+test("tebibytes keep one decimal and unknown sizes stay unknown", () => {
+  assert.equal(formatTebibytes(11.6 * 1024 ** 4), "11.6");
+  assert.equal(formatTebibytes(0), "0.0");
+  assert.equal(formatTebibytes(null), null);
+  assert.equal(formatTebibytes(-1), null);
 });
 
-test("storage sizes use GB below one TB and TB at or above one TB", () => {
-  assert.deepEqual(formatStorageSize(999_000_000_000), {
+test("storage sizes use GiB below one TiB and TiB at or above one TiB", () => {
+  assert.deepEqual(formatStorageSize(999 * 1024 ** 3), {
     value: "999.0",
-    unit: "GB",
+    unit: "GiB",
   });
-  assert.deepEqual(formatStorageSize(1_000_000_000_000), {
+  assert.deepEqual(formatStorageSize(1024 ** 4), {
     value: "1.0",
-    unit: "TB",
+    unit: "TiB",
   });
   assert.equal(formatStorageSize(null), null);
   assert.equal(formatStorageSize(-1), null);
@@ -300,31 +300,39 @@ test("equally healthy providers sort by usage then name", () => {
   );
 });
 
-test("a single-root library shows its own size in place of the volume's used figure", () => {
+test("a ring carries the disk's fullness and the folder's part of it", () => {
   assert.deepEqual(
-    storageTileUsedBytes({ usedBytes: 6_200, libraryBytes: 2_030 }, 1),
-    { usedBytes: 2_030, isLibrarySize: true },
+    storageRingPercents({ usedBytes: 680, totalBytes: 1_900, rootBytes: 250 }),
+    { diskPercent: (680 / 1_900) * 100, folderPercent: (250 / 1_900) * 100 },
   );
   assert.deepEqual(
-    storageTileUsedBytes({ usedBytes: 6_200, libraryBytes: 0 }, 1),
-    { usedBytes: 0, isLibrarySize: true },
-  );
-});
-
-test("a library over several roots keeps the volume's used figure", () => {
-  assert.deepEqual(
-    storageTileUsedBytes({ usedBytes: 6_200, libraryBytes: 2_030 }, 2),
-    { usedBytes: 6_200, isLibrarySize: false },
+    storageRingPercents({ usedBytes: 500, totalBytes: 1_000, rootBytes: 0 }),
+    { diskPercent: 50, folderPercent: 0 },
   );
 });
 
-test("an unreported library size keeps the volume's used figure", () => {
+test("a folder's part never passes the disk's fullness", () => {
+  // The catalog can record more bytes than the disk reports in use.
   assert.deepEqual(
-    storageTileUsedBytes({ usedBytes: 6_200, libraryBytes: null }, 1),
-    { usedBytes: 6_200, isLibrarySize: false },
+    storageRingPercents({ usedBytes: 200, totalBytes: 1_000, rootBytes: 900 }),
+    { diskPercent: 20, folderPercent: 20 },
   );
-  assert.deepEqual(storageTileUsedBytes({ usedBytes: null }, 1), {
-    usedBytes: null,
-    isLibrarySize: false,
+});
+
+test("an unreported folder size leaves the disk's fullness alone", () => {
+  assert.deepEqual(
+    storageRingPercents({ usedBytes: 200, totalBytes: 1_000, rootBytes: null }),
+    { diskPercent: 20, folderPercent: null },
+  );
+  assert.deepEqual(storageRingPercents({ usedBytes: 200, totalBytes: 1_000 }), {
+    diskPercent: 20,
+    folderPercent: null,
   });
+});
+
+test("an uninspectable disk shows neither reading", () => {
+  assert.deepEqual(
+    storageRingPercents({ usedBytes: null, totalBytes: null, rootBytes: 250 }),
+    { diskPercent: null, folderPercent: null },
+  );
 });

@@ -14,7 +14,7 @@ const MAX_SUBTITLE_BYTES: u64 = 64 * 1024 * 1024;
 const MAX_SUBTITLE_FILES: usize = 512;
 const MAX_TOTAL_SUBTITLE_BYTES: u64 = 128 * 1024 * 1024;
 const SUBTITLE_DISK_RESERVE_BYTES: u64 = 10 * 1024 * 1024;
-const SUBTITLE_IO_TIMEOUT: Duration = Duration::from_secs(300);
+const SUBTITLE_IO_TIMEOUT: Duration = Duration::from_mins(5);
 
 #[derive(Clone)]
 struct IoControl {
@@ -822,7 +822,9 @@ fn subtitle_suffix(
         .map(|suffix| format!(".{suffix}.{extension}"))
 }
 
-fn language_suffix(stem: &str) -> Option<String> {
+/// The language and flag tokens of a subtitle named without its video's
+/// name, such as `2_English.srt` or `eng.forced.srt`: `eng.forced`.
+pub(crate) fn language_suffix(stem: &str) -> Option<String> {
     let stem = stem.trim_start_matches(|character: char| {
         character.is_ascii_digit() || matches!(character, '_' | '-' | ' ')
     });
@@ -1025,6 +1027,7 @@ fn existing_subtitle_matches(
 #[cfg(all(test, feature = "runtime-archives"))]
 mod tests {
     use super::*;
+    use std::assert_matches;
 
     fn write(root: &Path, relative: &str, bytes: &[u8]) -> PathBuf {
         let path = root.join(relative);
@@ -1294,10 +1297,10 @@ mod tests {
         let origin = SubtitleOrigin::ArchiveWorkspace(workspace.clone());
         let cancelled = IoControl::default();
         cancelled.cancellation.cancel();
-        assert!(matches!(
+        assert_matches!(
             copy_subtitle_with_control(&source, &destination, &origin, &cancelled),
             Err(AppError::Canceled(_))
-        ));
+        );
         let expired = IoControl {
             deadline: Instant::now(),
             ..Default::default()

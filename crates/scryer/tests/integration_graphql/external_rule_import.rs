@@ -5,11 +5,12 @@ use scryer_application::rule_import::{
 use scryer_application::rule_import_arr;
 use scryer_application::{JobKey, JobRunRecord, JobRunRepository, JobRunStatus, JobTriggerSource};
 use scryer_infrastructure_workflow::workflow::stores::WorkflowOperationStore;
+use std::assert_matches;
 use tokio::time::{Duration, timeout};
 use wiremock::MockServer;
 use wiremock::matchers::header;
 
-const FAILURE_BOUND: Duration = Duration::from_secs(120);
+const FAILURE_BOUND: Duration = Duration::from_mins(2);
 
 fn store(ctx: &TestContext) -> WorkflowOperationStore {
     WorkflowOperationStore::new(ctx.db.datastore())
@@ -60,7 +61,7 @@ async fn rule_import_fetches_purges_the_connection_and_reports_source_facts() {
         let ctx = TestContext::new().await;
         let actor = ctx
             .users
-            .create(User::new_admin("rule-import-operator"))
+            .create(User::new_admin("rule-import-operator"), Default::default())
             .await
             .expect("operator");
         let server = maintainerr().await;
@@ -155,7 +156,7 @@ async fn rule_import_reports_a_coded_source_failure_and_keeps_no_api_key() {
         let ctx = TestContext::new().await;
         let actor = ctx
             .users
-            .create(User::new_admin("rule-import-sonarr"))
+            .create(User::new_admin("rule-import-sonarr"), Default::default())
             .await
             .expect("operator");
         let server = MockServer::start().await;
@@ -215,7 +216,7 @@ async fn rule_import_needs_catalog_settings_permission_and_hides_other_users_run
         let ctx = TestContext::new().await;
         let owner = ctx
             .users
-            .create(User::new_admin("rule-import-owner"))
+            .create(User::new_admin("rule-import-owner"), Default::default())
             .await
             .expect("owner");
         let viewer = ctx
@@ -227,7 +228,7 @@ async fn rule_import_needs_catalog_settings_permission_and_hides_other_users_run
                 password_change_required: false,
                 account_kind: Default::default(),
                 authorization: Default::default(),
-            })
+            }, Default::default())
             .await
             .expect("viewer");
         let server = maintainerr().await;
@@ -236,11 +237,9 @@ async fn rule_import_needs_catalog_settings_permission_and_hides_other_users_run
             .start_rule_import(&viewer, "denied", maintainerr_connection(&server))
             .await
             .expect_err("no system settings permission");
-        assert!(
-            matches!(
-                denied,
-                AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. }
-            ),
+        assert_matches!(
+            denied,
+            AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. },
             "{denied:?}"
         );
 
@@ -275,12 +274,10 @@ async fn rule_import_needs_catalog_settings_permission_and_hides_other_users_run
             .await
             .expect_err("Maintainerr report needs system settings");
         for refused in [refused_start, refused_status] {
-            assert!(
-                matches!(
-                    &refused,
-                    AppError::UnauthorizedReason { reason, .. }
-                        if *reason == scryer_application::error_reasons::authorization::ACTION_PERMISSION_DENIED
-                ),
+            assert_matches!(
+                &refused,
+                AppError::UnauthorizedReason { reason, .. }
+                    if *reason == scryer_application::error_reasons::authorization::ACTION_PERMISSION_DENIED,
                 "{refused:?}"
             );
         }
@@ -299,7 +296,7 @@ async fn rule_import_needs_catalog_settings_permission_and_hides_other_users_run
 
         let other_admin = ctx
             .users
-            .create(User::new_admin("rule-import-other-admin"))
+            .create(User::new_admin("rule-import-other-admin"), Default::default())
             .await
             .expect("other admin");
         assert_eq!(
@@ -321,7 +318,7 @@ async fn a_restart_keeps_the_rule_import_report_and_marks_unsaved_items_interrup
         let ctx = TestContext::new().await;
         let actor = ctx
             .users
-            .create(User::new_admin("rule-import-restart"))
+            .create(User::new_admin("rule-import-restart"), Default::default())
             .await
             .expect("operator");
         let store = store(&ctx);
@@ -336,7 +333,7 @@ async fn a_restart_keeps_the_rule_import_report_and_marks_unsaved_items_interrup
                 {"key": "customformat:2", "sourceName": "Synthetic pending", "state": "PENDING", "facts": []}
             ]
         });
-        let run = JobRunRecord {
+        let run = JobRunRecord { activity: Default::default(),
             id: Id::new().0,
             job_key: JobKey::ExternalRuleImport,
             operation_type: "external_rule_import".into(),
@@ -574,7 +571,7 @@ async fn radarr_rule_import_saves_one_disabled_rule_per_format_and_skips_them_on
         seed_scryer_profiles(&ctx, &["Sample Profile A", "Sample Profile B"]).await;
         let actor = ctx
             .users
-            .create(User::new_admin("rule-import-radarr"))
+            .create(User::new_admin("rule-import-radarr"), Default::default())
             .await
             .expect("operator");
         let server = radarr(
@@ -724,7 +721,7 @@ async fn radarr_rule_import_flags_profiles_scryer_does_not_have_for_review() {
         seed_scryer_profiles(&ctx, &["Sample Profile A"]).await;
         let actor = ctx
             .users
-            .create(User::new_admin("rule-import-review"))
+            .create(User::new_admin("rule-import-review"), Default::default())
             .await
             .expect("operator");
         let server = radarr(
@@ -928,7 +925,7 @@ async fn maintainerr_rule_import_saves_disabled_lifecycle_rules_and_skips_them_o
         let ctx = TestContext::new().await;
         let actor = ctx
             .users
-            .create(User::new_admin("sample-user"))
+            .create(User::new_admin("sample-user"), Default::default())
             .await
             .expect("operator");
         let server = maintainerr_with_groups(true).await;
@@ -1059,7 +1056,7 @@ async fn overlapping_maintainerr_rule_imports_save_each_group_once() {
         let ctx = TestContext::new().await;
         let actor = ctx
             .users
-            .create(User::new_admin("sample-user"))
+            .create(User::new_admin("sample-user"), Default::default())
             .await
             .expect("operator");
         let server = maintainerr_with_groups(false).await;
@@ -1130,7 +1127,7 @@ async fn maintainerr_rule_reading_who_watched_needs_permission_management() {
         let ctx = TestContext::new().await;
         let admin = ctx
             .users
-            .create(User::new_admin("rule-import-admin"))
+            .create(User::new_admin("rule-import-admin"), Default::default())
             .await
             .expect("admin");
         let settings_manager = ctx
@@ -1217,7 +1214,10 @@ async fn an_unreachable_maintainerr_fails_the_run_with_a_code_and_saves_nothing(
         let ctx = TestContext::new().await;
         let actor = ctx
             .users
-            .create(User::new_admin("rule-import-unreachable"))
+            .create(
+                User::new_admin("rule-import-unreachable"),
+                Default::default(),
+            )
             .await
             .expect("operator");
         let server = MockServer::start().await;
@@ -1273,7 +1273,7 @@ async fn overlapping_radarr_rule_imports_save_each_format_once() {
         seed_scryer_profiles(&ctx, &["Sample Profile A"]).await;
         let actor = ctx
             .users
-            .create(User::new_admin("rule-import-overlap"))
+            .create(User::new_admin("rule-import-overlap"), Default::default())
             .await
             .expect("operator");
         let server = radarr(
@@ -1357,7 +1357,7 @@ async fn a_radarr_response_over_the_rule_import_cap_fails_the_run_with_a_code() 
         seed_scryer_profiles(&ctx, &["Sample Profile A"]).await;
         let actor = ctx
             .users
-            .create(User::new_admin("rule-import-oversized"))
+            .create(User::new_admin("rule-import-oversized"), Default::default())
             .await
             .expect("operator");
         let oversized =

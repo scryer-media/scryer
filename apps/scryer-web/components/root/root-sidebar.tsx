@@ -1,5 +1,6 @@
 import { LifecycleRulesIcon } from "@/components/common/lifecycle-rules-icon";
 import * as React from "react";
+import { useTours } from "@/lib/context/tours-context";
 import type { LucideIcon } from "lucide-react";
 import type {
   ActivitySection,
@@ -32,21 +33,28 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar";
 import {
+  Activity,
   Archive,
   Bell,
   BookOpen,
+  CalendarClock,
   Captions,
   Code2,
   ChevronDown,
   Clock,
+  Repeat2,
   Database,
   Download,
   FileText,
   FolderCog,
+  FolderInput,
   Gauge,
   Heart,
+  History,
   Inbox,
+  LayoutGrid,
   ListChecks,
+  Layers,
   MessagesSquare,
   Palette,
   Network,
@@ -68,12 +76,17 @@ import { useTheme } from "next-themes";
 import { Link, useLocation } from "react-router";
 import { INDEXER_SETTINGS_TAB_ITEMS } from "@/components/views/settings/indexer-settings-tabs";
 import {
+  isPosterOverlaysSection,
+  POSTER_OVERLAY_TABS,
+} from "@/components/views/settings/poster-overlay-tabs";
+import {
   buildIndexerSettingsPath,
   buildRulesPath,
   indexerSettingsTabFromPath,
   INDEXER_SETTINGS_TABS,
   RULES_SECTIONS,
   rulesSectionFromPath,
+  transcodingSectionFromPath,
 } from "@/lib/utils/routing";
 import type { RulesSection } from "@/components/root/types";
 import { PalettePicker } from "@/components/views/settings/palette-picker";
@@ -83,11 +96,13 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import { getRuntimeBasePath } from "@/lib/runtime-config";
+import { publicAssetUrl } from "@/lib/runtime-config";
 import { cn } from "@/lib/utils";
 import type { PendingImportCounts } from "@/lib/types";
 import { pendingImportCountForView } from "@/lib/types";
 import { useInstanceFeatures } from "@/lib/context/instance-features-context";
+import { useTranscodingAvailable } from "@/lib/hooks/use-transcoding-available";
+import { TRANSCODING_TABS } from "@/components/views/settings/transcoding/transcoding-tabs";
 import { useUiSettings } from "@/lib/context/ui-settings-context";
 // eslint-disable-next-line no-restricted-imports -- the shell passes topNav already filtered by useFacets()
 import { isMediaView, MEDIA_VIEW_IDS } from "@/lib/facets/registry";
@@ -109,6 +124,7 @@ import {
   canAccessSystemSection,
 } from "@/lib/utils/routes";
 import { selectorId } from "@/lib/utils/dom-ids";
+import { ScrollEdgeFades } from "@/components/views/media-content/catalog-filters-panel";
 import { useLongRunningJobCount } from "@/lib/hooks/use-long-running-job-count";
 
 type NavItem = {
@@ -167,6 +183,9 @@ function isSettingsNavEntryActive(
       settingsSection === "lifecycleRules" ||
       settingsSection === "requestRules"
     );
+  }
+  if (entryId === "posterOverlays") {
+    return isPosterOverlaysSection(settingsSection);
   }
   return entryId === settingsSection;
 }
@@ -246,6 +265,7 @@ const TOP_NAV_GROUPS: TopNavGroupDefinition[] = [
         icon: SlidersHorizontal,
       },
       { kind: "settings", id: "post-processing", icon: FolderCog },
+      { kind: "settings", id: "transcoding", icon: Repeat2 },
     ],
   },
   {
@@ -256,6 +276,7 @@ const TOP_NAV_GROUPS: TopNavGroupDefinition[] = [
       { kind: "settings", id: "downloadClients", icon: Download },
       { kind: "settings", id: "proxies", icon: Network },
       { kind: "settings", id: "mediaServers", icon: Server },
+      { kind: "settings", id: "posterOverlays", icon: Layers },
       { kind: "settings", id: "notifications", icon: Bell },
     ],
   },
@@ -313,13 +334,19 @@ const PROMOTED_SETTINGS_SHORTCUT_IDS = new Set<SettingsSection>(
 /// keeps the Settings entry dark. Ownership runs through the same predicate the
 /// shortcuts light themselves with, so an entry standing in for more than one
 /// section covers all of them here too.
-function isPromotedSettingsSection(settingsSection: SettingsSection): boolean {
+function promotedSettingsEntry(
+  settingsSection: SettingsSection,
+): SettingsSection | null {
   for (const entryId of PROMOTED_SETTINGS_SHORTCUT_IDS) {
     if (isSettingsNavEntryActive(entryId, settingsSection)) {
-      return true;
+      return entryId;
     }
   }
-  return false;
+  return null;
+}
+
+function isPromotedSettingsSection(settingsSection: SettingsSection): boolean {
+  return promotedSettingsEntry(settingsSection) !== null;
 }
 const DEFAULT_SETTINGS_SECTION_ORDER: SettingsSection[] = [
   "general",
@@ -332,14 +359,10 @@ const DEFAULT_SETTINGS_SECTION_ORDER: SettingsSection[] = [
   "listProviderApps",
 ];
 
-function sidebarPublicAssetUrl(path: string): string {
-  const basePath = getRuntimeBasePath();
-  return `${basePath === "/" ? "" : basePath}/${path.replace(/^\/+/, "")}`;
-}
-
 type RootSidebarProps = {
   topNav: NavItem[];
-  view: ViewId;
+  /** The page being shown, or null when the address matches no page. */
+  view: ViewId | null;
   settingsSection: SettingsSection;
   contentSettingsSection: ContentSettingsSection;
   systemSection: SystemSection;
@@ -496,6 +519,30 @@ const settingsEntries: Array<{
     icon: Captions,
     requiredAnyAppPermission: [APP_PERMISSIONS.manageCatalogSettings],
   },
+  {
+    id: "transcoding",
+    label: (t) => t("transcoding.title"),
+    icon: Repeat2,
+    requiredAnyAppPermission: [APP_PERMISSIONS.manageCatalogSettings],
+  },
+  {
+    id: "posterOverlays",
+    label: (t) => t("settings.overlays.title"),
+    icon: Layers,
+    requiredAnyAppPermission: [APP_PERMISSIONS.manageCatalogSettings],
+  },
+  {
+    id: "posterOverlayCollections",
+    label: (t) => t("settings.overlays.navCollections"),
+    icon: Layers,
+    requiredAnyAppPermission: [APP_PERMISSIONS.manageCatalogSettings],
+  },
+  {
+    id: "posterOverlaySync",
+    label: (t) => t("settings.overlays.navSync"),
+    icon: Layers,
+    requiredAnyAppPermission: [APP_PERMISSIONS.manageCatalogSettings],
+  },
 ];
 
 const SETTINGS_NAV_GROUPS: Array<{
@@ -531,19 +578,25 @@ const MEDIA_SETTINGS_SUB_PAGES: Array<{
   { id: "routing", labelKey: "facetSettings.routing" },
 ];
 
-const SYSTEM_SUB_PAGES: Array<{ id: SystemSection; labelKey: string }> = [
-  { id: "overview", labelKey: "system.title" },
-];
+const SYSTEM_SUB_PAGES: Array<{
+  id: SystemSection;
+  labelKey: string;
+  icon: LucideIcon;
+}> = [{ id: "overview", labelKey: "system.title", icon: Gauge }];
 
 const LOGS_SUB_PAGES: Array<{ id: LogsSection; labelKey: string }> = [
   { id: "logs", labelKey: "nav.serviceLogs" },
   { id: "audit", labelKey: "nav.auditLogs" },
 ];
 
-const ACTIVITY_SUB_PAGES: Array<{ id: ActivitySection; labelKey: string }> = [
-  { id: "import", labelKey: "activity.import" },
-  { id: "activity", labelKey: "activity.activity" },
-  { id: "history", labelKey: "activity.history" },
+const ACTIVITY_SUB_PAGES: Array<{
+  id: ActivitySection;
+  labelKey: string;
+  icon: LucideIcon;
+}> = [
+  { id: "import", labelKey: "activity.import", icon: FolderInput },
+  { id: "activity", labelKey: "activity.activity", icon: Activity },
+  { id: "history", labelKey: "activity.history", icon: History },
 ];
 
 const WANTED_SUB_PAGES: Array<{
@@ -552,8 +605,10 @@ const WANTED_SUB_PAGES: Array<{
   icon: LucideIcon;
 }> = [
   { id: "wanted", labelKey: "wanted.tabWanted", icon: ListChecks },
+  { id: "waiting", labelKey: "wanted.tabWaiting", icon: CalendarClock },
   { id: "cutoff", labelKey: "wanted.tabCutoff", icon: Gauge },
   { id: "pending", labelKey: "wanted.tabPending", icon: Clock },
+  { id: "subtitles", labelKey: "wanted.tabSubtitles", icon: Captions },
 ];
 
 const SIDEBAR_COLLAPSED_GROUPS_STORAGE_KEY = "scryer:sidebar-collapsed-groups";
@@ -753,7 +808,9 @@ function RootSidebarContent({
   onNavigate,
 }: RootSidebarProps) {
   const t = useTranslate();
+  const navScrollRef = React.useRef<HTMLDivElement>(null);
   const { apiExplorerEnabled } = useInstanceFeatures();
+  const transcodingAvailable = useTranscodingAvailable();
   const { isMobile, setOpenMobile } = useSidebar();
   const { resolvedTheme } = useTheme();
   const { uiSettings } = useUiSettings();
@@ -774,12 +831,36 @@ function RootSidebarContent({
   };
   const brandLogoUrl =
     themeMounted && resolvedTheme === "light"
-      ? `${import.meta.env.BASE_URL}scryer-lockup-dark.webp`
-      : `${import.meta.env.BASE_URL}scryer-lockup-light.webp`;
+      ? publicAssetUrl("scryer-lockup-dark.webp")
+      : publicAssetUrl("scryer-lockup-light.webp");
+  const { activeTourId } = useTours();
   const [collapsedTopNavGroups, setCollapsedTopNavGroups] = React.useState<
     ReadonlySet<string>
   >(readCollapsedTopNavGroups);
   React.useEffect(() => setThemeMounted(true), []);
+  // A tour points at entries in any section, so it opens the ones the viewer
+  // had collapsed, and they stay open once it ends.
+  if (activeTourId !== null && collapsedTopNavGroups.size > 0) {
+    setCollapsedTopNavGroups(new Set());
+  }
+  React.useEffect(() => {
+    if (activeTourId !== null) persistCollapsedTopNavGroups(new Set());
+  }, [activeTourId]);
+  // A tour walks from entry to entry. The submenus it opens on the way stay
+  // open until it ends, so nothing in the menu folds away as it moves on.
+  const [tourSubnavs, setTourSubnavs] = React.useState<ReadonlySet<string>>(
+    () => new Set(),
+  );
+  const promotedEntry =
+    view === "settings" ? promotedSettingsEntry(settingsSection) : null;
+  const openSubnav = promotedEntry ? `settings/${promotedEntry}` : view;
+  if (activeTourId === null) {
+    if (tourSubnavs.size > 0) setTourSubnavs(new Set());
+  } else if (openSubnav !== null && !tourSubnavs.has(openSubnav)) {
+    setTourSubnavs(new Set([...tourSubnavs, openSubnav]));
+  }
+  const isPromotedSubnavOpen = (entryId: SettingsSection) =>
+    promotedEntry === entryId || tourSubnavs.has(`settings/${entryId}`);
   const toggleTopNavGroup = React.useCallback((groupId: string) => {
     setCollapsedTopNavGroups((previous) => {
       const next = new Set(previous);
@@ -838,13 +919,14 @@ function RootSidebarContent({
     () =>
       settingsEntries.filter(
         (entry) =>
-          !entry.requiredAnyAppPermission ||
-          hasAnyAppPermission(user, entry.requiredAnyAppPermission) ||
-          entry.requiredAnyLibraryPermission?.some((permission) =>
-            hasAnyLibraryPermission(user, permission),
-          ),
+          (entry.id !== "transcoding" || transcodingAvailable) &&
+          (!entry.requiredAnyAppPermission ||
+            hasAnyAppPermission(user, entry.requiredAnyAppPermission) ||
+            entry.requiredAnyLibraryPermission?.some((permission) =>
+              hasAnyLibraryPermission(user, permission),
+            )),
       ),
-    [user],
+    [user, transcodingAvailable],
   );
   const groupedSettingsEntries = React.useMemo(() => {
     const entriesById = new Map(
@@ -1077,6 +1159,7 @@ function RootSidebarContent({
   const { pathname } = useLocation();
   const activeIndexerSettingsTab = indexerSettingsTabFromPath(pathname);
   const activeRulesSection = rulesSectionFromPath(pathname);
+  const activeTranscodingSection = transcodingSectionFromPath(pathname);
   const handleNavigate = React.useCallback(
     (
       event: React.MouseEvent,
@@ -1213,7 +1296,7 @@ function RootSidebarContent({
     <SidebarTrigger
       id="root-sidebar-mobile-trigger"
       aria-label={t("nav.mobileTrigger")}
-      className="size-10 rounded-[11px] border border-[var(--scry-border2)] bg-[var(--scry-bg)] text-[var(--scry-muted2)] shadow-none transition hover:border-[var(--scry-bhover2)] hover:bg-[var(--scry-hover)] hover:text-foreground focus-visible:ring-primary/25 min-[1024px]:hidden"
+      className="size-10 rounded-[11px] border border-[var(--scry-border2)] bg-well text-[var(--scry-muted2)] shadow-none transition hover:border-[var(--scry-bhover2)] hover:bg-[var(--scry-hover)] hover:text-foreground focus-visible:ring-primary/25 min-[1024px]:hidden"
     />
   );
   const canInjectMobileNavigation =
@@ -1241,309 +1324,474 @@ function RootSidebarContent({
             />
           </div>
         </SidebarHeader>
-        <SidebarContent className="overflow-y-auto px-3 pb-3 [scrollbar-color:var(--scry-border2)_transparent] [scrollbar-width:thin] [&::-webkit-scrollbar]:w-2.5 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:border-[3px] [&::-webkit-scrollbar-thumb]:border-transparent [&::-webkit-scrollbar-thumb]:bg-[var(--scry-border2)] [&::-webkit-scrollbar-thumb]:bg-clip-content">
-          {groupedTopNav.map((group) => {
-            const isCollapsed = collapsedTopNavGroups.has(group.id);
-            const groupContentId = selectorId("root-sidebar-group", group.id);
+        <div
+          data-slot="sidebar-content-frame"
+          className="relative flex min-h-0 flex-1 flex-col"
+        >
+          <SidebarContent
+            ref={navScrollRef}
+            className="overflow-y-auto px-3 pb-3 [scrollbar-color:var(--scry-border2)_transparent] [scrollbar-width:thin] [&::-webkit-scrollbar]:w-2.5 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:border-[3px] [&::-webkit-scrollbar-thumb]:border-transparent [&::-webkit-scrollbar-thumb]:bg-[var(--scry-border2)] [&::-webkit-scrollbar-thumb]:bg-clip-content"
+          >
+            {groupedTopNav.map((group) => {
+              const isCollapsed = collapsedTopNavGroups.has(group.id);
+              const groupContentId = selectorId("root-sidebar-group", group.id);
 
-            return (
-              <SidebarGroup key={group.id} className="px-0 py-1 first:pt-0">
-                {group.label ? (
-                  <SidebarGroupLabel asChild className="h-auto p-0">
-                    <button
-                      type="button"
-                      className="flex w-full items-center justify-between rounded-md px-1 py-1.5 text-left text-[10.5px] font-bold uppercase tracking-[0.13em] text-[var(--scry-faint3)] hover:text-[var(--scry-ink2)] focus-visible:ring-2 focus-visible:ring-ring"
-                      aria-controls={groupContentId}
-                      aria-expanded={!isCollapsed}
-                      onClick={() => toggleTopNavGroup(group.id)}
-                    >
-                      {group.label}
-                      <ChevronDown
-                        className={cn(
-                          "h-4 w-4 transition-transform",
-                          isCollapsed && "-rotate-90",
-                        )}
-                      />
-                    </button>
-                  </SidebarGroupLabel>
-                ) : null}
-                {isCollapsed ? null : (
-                  <SidebarMenu id={groupContentId} className="space-y-0.5">
-                    {group.items.map((item) => {
-                      const Icon = item.icon;
-                      if (item.kind === "apiExplorer") {
-                        return (
-                          <React.Fragment key="api-explorer">
-                            <SidebarMenuItem>
-                              <SidebarMenuButton
-                                id="root-sidebar-api-explorer"
-                                tooltip="API"
-                                isActive={view === "api-explorer"}
-                                className={TOP_NAV_BUTTON_CLASS}
-                                onClick={(event) => {
-                                  handleNavigate(event, "api-explorer");
-                                }}
-                              >
-                                <Icon className="h-4 w-4" />
-                                {item.label}
-                              </SidebarMenuButton>
-                            </SidebarMenuItem>
-                          </React.Fragment>
-                        );
-                      }
-                      if (item.kind === "requests") {
-                        return (
-                          <React.Fragment key="requests">
-                            <SidebarMenuItem>
-                              <SidebarMenuButton
-                                id={selectorId("root-sidebar-nav", "requests")}
-                                isActive={isRequestsSection}
-                                className={TOP_NAV_BUTTON_CLASS}
-                                onClick={(event) => {
-                                  handleNavigate(event, "requests");
-                                }}
-                              >
-                                <Icon className="h-4 w-4" />
-                                <span className="min-w-0 flex-1 truncate">
+              return (
+                <SidebarGroup key={group.id} className="px-0 py-1 first:pt-0">
+                  {group.label ? (
+                    <SidebarGroupLabel asChild className="h-auto p-0">
+                      <button
+                        type="button"
+                        className="flex w-full items-center justify-between rounded-md px-1 py-1.5 text-left text-[10.5px] font-bold uppercase tracking-[0.13em] text-[var(--scry-faint3)] hover:text-[var(--scry-ink2)] focus-visible:ring-2 focus-visible:ring-ring"
+                        aria-controls={groupContentId}
+                        aria-expanded={!isCollapsed}
+                        onClick={() => toggleTopNavGroup(group.id)}
+                      >
+                        {group.label}
+                        <ChevronDown
+                          className={cn(
+                            "h-4 w-4 transition-transform",
+                            isCollapsed && "-rotate-90",
+                          )}
+                        />
+                      </button>
+                    </SidebarGroupLabel>
+                  ) : null}
+                  {isCollapsed ? null : (
+                    <SidebarMenu id={groupContentId} className="space-y-0.5">
+                      {group.items.map((item) => {
+                        const Icon = item.icon;
+                        if (item.kind === "apiExplorer") {
+                          return (
+                            <React.Fragment key="api-explorer">
+                              <SidebarMenuItem>
+                                <SidebarMenuButton
+                                  id="root-sidebar-api-explorer"
+                                  tooltip="API"
+                                  isActive={view === "api-explorer"}
+                                  className={TOP_NAV_BUTTON_CLASS}
+                                  onClick={(event) => {
+                                    handleNavigate(event, "api-explorer");
+                                  }}
+                                >
+                                  <Icon className="h-4 w-4" />
                                   {item.label}
-                                </span>
-                                {pendingMediaRequestCount > 0 ? (
-                                  <TopNavBadge tone="request">
-                                    {pendingMediaRequestCount}
-                                  </TopNavBadge>
-                                ) : null}
-                              </SidebarMenuButton>
-                            </SidebarMenuItem>
-                          </React.Fragment>
-                        );
-                      }
-                      if (item.kind === "settings") {
-                        return (
-                          <React.Fragment key={`settings-${item.id}`}>
-                            <SidebarMenuItem>
-                              <SidebarMenuButton
-                                id={selectorId(
-                                  "root-sidebar-settings-shortcut",
-                                  item.id,
-                                )}
-                                isActive={
-                                  view === "settings" &&
-                                  isSettingsNavEntryActive(
+                                </SidebarMenuButton>
+                              </SidebarMenuItem>
+                            </React.Fragment>
+                          );
+                        }
+                        if (item.kind === "requests") {
+                          return (
+                            <React.Fragment key="requests">
+                              <SidebarMenuItem>
+                                <SidebarMenuButton
+                                  id={selectorId(
+                                    "root-sidebar-nav",
+                                    "requests",
+                                  )}
+                                  isActive={isRequestsSection}
+                                  className={TOP_NAV_BUTTON_CLASS}
+                                  onClick={(event) => {
+                                    handleNavigate(event, "requests");
+                                  }}
+                                >
+                                  <Icon className="h-4 w-4" />
+                                  <span className="min-w-0 flex-1 truncate">
+                                    {item.label}
+                                  </span>
+                                  {pendingMediaRequestCount > 0 ? (
+                                    <TopNavBadge tone="request">
+                                      {pendingMediaRequestCount}
+                                    </TopNavBadge>
+                                  ) : null}
+                                </SidebarMenuButton>
+                              </SidebarMenuItem>
+                            </React.Fragment>
+                          );
+                        }
+                        if (item.kind === "settings") {
+                          return (
+                            <React.Fragment key={`settings-${item.id}`}>
+                              <SidebarMenuItem>
+                                <SidebarMenuButton
+                                  id={selectorId(
+                                    "root-sidebar-settings-shortcut",
                                     item.id,
-                                    settingsSection,
-                                  )
-                                }
-                                className={TOP_NAV_BUTTON_CLASS}
-                                onClick={(event) => {
-                                  handleNavigate(event, "settings", item.id);
-                                }}
-                              >
-                                <Icon className="h-4 w-4" />
-                                {item.label}
-                              </SidebarMenuButton>
-                            </SidebarMenuItem>
-                            {item.id === "indexers" &&
-                            view === "settings" &&
-                            settingsSection === "indexers" ? (
-                              <SidebarGroupContent>
-                                <SidebarMenuSub className={SUB_NAV_MENU_CLASS}>
-                                  {INDEXER_SETTINGS_TABS.map((tab) => {
-                                    const tabItem =
-                                      INDEXER_SETTINGS_TAB_ITEMS[tab];
-                                    return (
-                                      <SidebarMenuSubItem key={tab}>
+                                  )}
+                                  isActive={
+                                    view === "settings" &&
+                                    isSettingsNavEntryActive(
+                                      item.id,
+                                      settingsSection,
+                                    )
+                                  }
+                                  className={TOP_NAV_BUTTON_CLASS}
+                                  onClick={(event) => {
+                                    handleNavigate(event, "settings", item.id);
+                                  }}
+                                >
+                                  <Icon className="h-4 w-4" />
+                                  {item.label}
+                                </SidebarMenuButton>
+                              </SidebarMenuItem>
+                              {item.id === "indexers" &&
+                              isPromotedSubnavOpen(item.id) ? (
+                                <SidebarGroupContent>
+                                  <SidebarMenuSub
+                                    className={SUB_NAV_MENU_CLASS}
+                                  >
+                                    {INDEXER_SETTINGS_TABS.map((tab) => {
+                                      const tabItem =
+                                        INDEXER_SETTINGS_TAB_ITEMS[tab];
+                                      return (
+                                        <SidebarMenuSubItem key={tab}>
+                                          <SidebarMenuSubButton
+                                            asChild
+                                            isActive={
+                                              promotedEntry === "indexers" &&
+                                              activeIndexerSettingsTab === tab
+                                            }
+                                            className={SUB_NAV_BUTTON_CLASS}
+                                          >
+                                            <Link
+                                              id={selectorId(
+                                                "root-sidebar-indexers",
+                                                tab,
+                                              )}
+                                              to={buildIndexerSettingsPath(tab)}
+                                              onClick={() => {
+                                                if (isMobile)
+                                                  setOpenMobile(false);
+                                              }}
+                                            >
+                                              <tabItem.icon className="h-3.5 w-3.5 shrink-0" />
+                                              <span>{t(tabItem.labelKey)}</span>
+                                            </Link>
+                                          </SidebarMenuSubButton>
+                                        </SidebarMenuSubItem>
+                                      );
+                                    })}
+                                  </SidebarMenuSub>
+                                </SidebarGroupContent>
+                              ) : null}
+                              {item.id === "posterOverlays" &&
+                              isPromotedSubnavOpen(item.id) ? (
+                                <SidebarGroupContent>
+                                  <SidebarMenuSub
+                                    className={SUB_NAV_MENU_CLASS}
+                                  >
+                                    {POSTER_OVERLAY_TABS.map((entry) => (
+                                      <SidebarMenuSubItem key={entry.section}>
+                                        <SidebarMenuSubButton
+                                          id={selectorId(
+                                            "root-sidebar-poster-overlays",
+                                            entry.section,
+                                          )}
+                                          isActive={
+                                            view === "settings" &&
+                                            settingsSection === entry.section
+                                          }
+                                          className={SUB_NAV_BUTTON_CLASS}
+                                          onClick={(event) => {
+                                            handleNavigate(
+                                              event,
+                                              "settings",
+                                              entry.section,
+                                            );
+                                          }}
+                                        >
+                                          <entry.icon className="h-3.5 w-3.5 shrink-0" />
+                                          <span>{t(entry.labelKey)}</span>
+                                        </SidebarMenuSubButton>
+                                      </SidebarMenuSubItem>
+                                    ))}
+                                  </SidebarMenuSub>
+                                </SidebarGroupContent>
+                              ) : null}
+                              {item.id === "transcoding" &&
+                              isPromotedSubnavOpen(item.id) ? (
+                                <SidebarGroupContent>
+                                  <SidebarMenuSub
+                                    className={SUB_NAV_MENU_CLASS}
+                                  >
+                                    {TRANSCODING_TABS.map((entry) => (
+                                      <SidebarMenuSubItem key={entry.section}>
                                         <SidebarMenuSubButton
                                           asChild
                                           isActive={
-                                            activeIndexerSettingsTab === tab
+                                            promotedEntry === "transcoding" &&
+                                            activeTranscodingSection ===
+                                              entry.section
                                           }
                                           className={SUB_NAV_BUTTON_CLASS}
                                         >
                                           <Link
                                             id={selectorId(
-                                              "root-sidebar-indexers",
-                                              tab,
+                                              "root-sidebar-transcoding",
+                                              entry.section,
                                             )}
-                                            to={buildIndexerSettingsPath(tab)}
+                                            to={entry.to}
                                             onClick={() => {
                                               if (isMobile)
                                                 setOpenMobile(false);
                                             }}
                                           >
-                                            <tabItem.icon className="h-3.5 w-3.5 shrink-0" />
-                                            <span>{t(tabItem.labelKey)}</span>
+                                            <entry.icon className="h-3.5 w-3.5 shrink-0" />
+                                            <span>{t(entry.labelKey)}</span>
                                           </Link>
                                         </SidebarMenuSubButton>
                                       </SidebarMenuSubItem>
-                                    );
-                                  })}
-                                </SidebarMenuSub>
-                              </SidebarGroupContent>
-                            ) : null}
-                            {item.id === "rules" &&
-                            view === "settings" &&
-                            isSettingsNavEntryActive(
-                              "rules",
-                              settingsSection,
-                            ) ? (
-                              <SidebarGroupContent>
-                                <SidebarMenuSub className={SUB_NAV_MENU_CLASS}>
-                                  {RULES_SECTIONS.filter(
-                                    (section) =>
-                                      section !== "lifecycle" ||
-                                      canManageSystemSettings,
-                                  ).map((section) => {
-                                    const rulesItem =
-                                      RULES_SECTION_ITEMS[section];
-                                    return (
-                                      <SidebarMenuSubItem key={section}>
-                                        <SidebarMenuSubButton
-                                          asChild
-                                          isActive={
-                                            activeRulesSection === section
-                                          }
-                                          className={SUB_NAV_BUTTON_CLASS}
-                                        >
-                                          <Link
-                                            id={selectorId(
-                                              "root-sidebar-rules",
-                                              section,
-                                            )}
-                                            to={buildRulesPath(section)}
-                                            onClick={() => {
-                                              if (isMobile)
-                                                setOpenMobile(false);
-                                            }}
+                                    ))}
+                                  </SidebarMenuSub>
+                                </SidebarGroupContent>
+                              ) : null}
+                              {item.id === "rules" &&
+                              isPromotedSubnavOpen(item.id) ? (
+                                <SidebarGroupContent>
+                                  <SidebarMenuSub
+                                    className={SUB_NAV_MENU_CLASS}
+                                  >
+                                    {RULES_SECTIONS.filter(
+                                      (section) =>
+                                        section !== "lifecycle" ||
+                                        canManageSystemSettings,
+                                    ).map((section) => {
+                                      const rulesItem =
+                                        RULES_SECTION_ITEMS[section];
+                                      return (
+                                        <SidebarMenuSubItem key={section}>
+                                          <SidebarMenuSubButton
+                                            asChild
+                                            isActive={
+                                              promotedEntry === "rules" &&
+                                              activeRulesSection === section
+                                            }
+                                            className={SUB_NAV_BUTTON_CLASS}
                                           >
-                                            <rulesItem.icon className="h-3.5 w-3.5 shrink-0" />
-                                            <span>{t(rulesItem.labelKey)}</span>
-                                          </Link>
-                                        </SidebarMenuSubButton>
-                                      </SidebarMenuSubItem>
+                                            <Link
+                                              id={selectorId(
+                                                "root-sidebar-rules",
+                                                section,
+                                              )}
+                                              to={buildRulesPath(section)}
+                                              onClick={() => {
+                                                if (isMobile)
+                                                  setOpenMobile(false);
+                                              }}
+                                            >
+                                              <rulesItem.icon className="h-3.5 w-3.5 shrink-0" />
+                                              <span>
+                                                {t(rulesItem.labelKey)}
+                                              </span>
+                                            </Link>
+                                          </SidebarMenuSubButton>
+                                        </SidebarMenuSubItem>
+                                      );
+                                    })}
+                                  </SidebarMenuSub>
+                                </SidebarGroupContent>
+                              ) : null}
+                            </React.Fragment>
+                          );
+                        }
+                        if (item.kind === "system") {
+                          return (
+                            <React.Fragment key={`system-${item.id}`}>
+                              <SidebarMenuItem>
+                                <SidebarMenuButton
+                                  id={selectorId(
+                                    "root-sidebar-system-shortcut",
+                                    item.id,
+                                  )}
+                                  isActive={
+                                    view === "system" &&
+                                    systemSection === item.id
+                                  }
+                                  className={TOP_NAV_BUTTON_CLASS}
+                                  onClick={(event) => {
+                                    handleNavigate(
+                                      event,
+                                      "system",
+                                      undefined,
+                                      undefined,
+                                      item.id,
                                     );
-                                  })}
-                                </SidebarMenuSub>
-                              </SidebarGroupContent>
-                            ) : null}
-                          </React.Fragment>
-                        );
-                      }
-                      if (item.kind === "system") {
-                        return (
-                          <React.Fragment key={`system-${item.id}`}>
-                            <SidebarMenuItem>
-                              <SidebarMenuButton
-                                id={selectorId(
-                                  "root-sidebar-system-shortcut",
-                                  item.id,
-                                )}
-                                isActive={
-                                  view === "system" && systemSection === item.id
-                                }
-                                className={TOP_NAV_BUTTON_CLASS}
-                                onClick={(event) => {
-                                  handleNavigate(
-                                    event,
-                                    "system",
-                                    undefined,
-                                    undefined,
+                                  }}
+                                >
+                                  <Icon className="h-4 w-4" />
+                                  {item.label}
+                                </SidebarMenuButton>
+                              </SidebarMenuItem>
+                            </React.Fragment>
+                          );
+                        }
+                        if (item.kind === "logs") {
+                          return (
+                            <React.Fragment key={`logs-${item.id}`}>
+                              <SidebarMenuItem>
+                                <SidebarMenuButton
+                                  id={selectorId(
+                                    "root-sidebar-logs-shortcut",
                                     item.id,
-                                  );
-                                }}
-                              >
-                                <Icon className="h-4 w-4" />
-                                {item.label}
-                              </SidebarMenuButton>
-                            </SidebarMenuItem>
-                          </React.Fragment>
-                        );
-                      }
-                      if (item.kind === "logs") {
-                        return (
-                          <React.Fragment key={`logs-${item.id}`}>
-                            <SidebarMenuItem>
-                              <SidebarMenuButton
-                                id={selectorId(
-                                  "root-sidebar-logs-shortcut",
-                                  item.id,
-                                )}
-                                isActive={
-                                  view === "logs" && logsSection === item.id
-                                }
-                                className={TOP_NAV_BUTTON_CLASS}
-                                onClick={(event) => {
-                                  handleNavigate(
-                                    event,
-                                    "logs",
-                                    undefined,
-                                    undefined,
-                                    undefined,
-                                    undefined,
-                                    undefined,
-                                    item.id,
-                                  );
-                                }}
-                              >
-                                <Icon className="h-4 w-4" />
-                                {item.label}
-                              </SidebarMenuButton>
-                            </SidebarMenuItem>
-                          </React.Fragment>
-                        );
-                      }
+                                  )}
+                                  isActive={
+                                    view === "logs" && logsSection === item.id
+                                  }
+                                  className={TOP_NAV_BUTTON_CLASS}
+                                  onClick={(event) => {
+                                    handleNavigate(
+                                      event,
+                                      "logs",
+                                      undefined,
+                                      undefined,
+                                      undefined,
+                                      undefined,
+                                      undefined,
+                                      item.id,
+                                    );
+                                  }}
+                                >
+                                  <Icon className="h-4 w-4" />
+                                  {item.label}
+                                </SidebarMenuButton>
+                              </SidebarMenuItem>
+                            </React.Fragment>
+                          );
+                        }
 
-                      const isMediaSection = isMediaView(item.id);
-                      const isSettingsTop = item.id === "settings";
-                      const isWantedTop = item.id === "wanted";
-                      const isSystemTop = item.id === "system";
-                      const isActivityTop = item.id === "activity";
-                      const isActiveMediaSection =
-                        isMediaSection &&
-                        view === item.id &&
-                        !isRequestsSection;
-                      const isActiveSettingsSection =
-                        isSettingsTop &&
-                        view === "settings" &&
-                        !isPromotedSettingsSection(settingsSection);
-                      const isActiveSystemSection =
-                        isSystemTop &&
-                        view === "system" &&
-                        systemSection === "overview";
-                      const mediaFacetImportBadgeCount = isMediaSection
-                        ? pendingImportCountForNavView(item.id)
-                        : 0;
-                      const hasVisibleSystemSubnav =
-                        SYSTEM_SUB_PAGES.length > 1;
-                      const hasExpandableChildren =
-                        isMediaSection ||
-                        isSettingsTop ||
-                        isWantedTop ||
-                        (isSystemTop && hasVisibleSystemSubnav) ||
-                        (isActivityTop && hasVisibleActivitySubnav);
-                      // Promoted shortcuts (Recycle Bin, Backups) are settings
-                      // sections with their own top-level entry, so opening one
-                      // leaves the Settings subnav closed.
-                      const shouldShowChildren =
-                        hasExpandableChildren &&
-                        (isSettingsTop
-                          ? isActiveSettingsSection
-                          : view === item.id);
-                      if (
-                        !isMediaSection &&
-                        !isSettingsTop &&
-                        !isWantedTop &&
-                        !isSystemTop &&
-                        !isActivityTop
-                      ) {
+                        const isMediaSection = isMediaView(item.id);
+                        const isSettingsTop = item.id === "settings";
+                        const isWantedTop = item.id === "wanted";
+                        const isSystemTop = item.id === "system";
+                        const isActivityTop = item.id === "activity";
+                        const isActiveMediaSection =
+                          isMediaSection &&
+                          view === item.id &&
+                          !isRequestsSection;
+                        const isActiveSettingsSection =
+                          isSettingsTop &&
+                          view === "settings" &&
+                          !isPromotedSettingsSection(settingsSection);
+                        const isActiveSystemSection =
+                          isSystemTop &&
+                          view === "system" &&
+                          systemSection === "overview";
+                        const mediaFacetImportBadgeCount = isMediaSection
+                          ? pendingImportCountForNavView(item.id)
+                          : 0;
+                        const hasVisibleSystemSubnav =
+                          SYSTEM_SUB_PAGES.length > 1;
+                        const hasExpandableChildren =
+                          isMediaSection ||
+                          isSettingsTop ||
+                          isWantedTop ||
+                          (isSystemTop && hasVisibleSystemSubnav) ||
+                          (isActivityTop && hasVisibleActivitySubnav);
+                        // Promoted shortcuts (Recycle Bin, Backups) are settings
+                        // sections with their own top-level entry, so opening one
+                        // leaves the Settings subnav closed.
+                        const shouldShowChildren =
+                          hasExpandableChildren &&
+                          (tourSubnavs.has(item.id) ||
+                            (isSettingsTop
+                              ? isActiveSettingsSection
+                              : view === item.id));
+                        if (
+                          !isMediaSection &&
+                          !isSettingsTop &&
+                          !isWantedTop &&
+                          !isSystemTop &&
+                          !isActivityTop
+                        ) {
+                          return (
+                            <React.Fragment key={item.id}>
+                              <SidebarMenuItem>
+                                <SidebarMenuButton
+                                  id={selectorId("root-sidebar-nav", item.id)}
+                                  isActive={view === item.id}
+                                  className={TOP_NAV_BUTTON_CLASS}
+                                  onClick={(event) => {
+                                    handleNavigate(event, item.id);
+                                  }}
+                                >
+                                  <Icon className="h-4 w-4" />
+                                  <span className="min-w-0 flex-1 truncate">
+                                    {item.label}
+                                  </span>
+                                  {item.id === "activity"
+                                    ? activityNavBadges
+                                    : null}
+                                </SidebarMenuButton>
+                              </SidebarMenuItem>
+                            </React.Fragment>
+                          );
+                        }
+
                         return (
                           <React.Fragment key={item.id}>
                             <SidebarMenuItem>
                               <SidebarMenuButton
                                 id={selectorId("root-sidebar-nav", item.id)}
-                                isActive={view === item.id}
+                                isActive={
+                                  isSettingsTop
+                                    ? isActiveSettingsSection
+                                    : isSystemTop
+                                      ? isActiveSystemSection
+                                      : isMediaSection
+                                        ? isActiveMediaSection
+                                        : view === item.id
+                                }
                                 className={TOP_NAV_BUTTON_CLASS}
+                                aria-expanded={
+                                  hasExpandableChildren
+                                    ? shouldShowChildren
+                                    : undefined
+                                }
                                 onClick={(event) => {
-                                  handleNavigate(event, item.id);
+                                  event.preventDefault();
+                                  if (isMobile && !hasExpandableChildren)
+                                    setOpenMobile(false);
+                                  if (isSettingsTop) {
+                                    onNavigate(
+                                      "settings",
+                                      defaultSettingsSectionForTopNav,
+                                    );
+                                    return;
+                                  }
+                                  if (isWantedTop) {
+                                    onNavigate("wanted");
+                                    return;
+                                  }
+                                  if (isSystemTop) {
+                                    onNavigate(
+                                      "system",
+                                      undefined,
+                                      undefined,
+                                      "overview",
+                                    );
+                                    return;
+                                  }
+                                  if (isActivityTop) {
+                                    onNavigate(
+                                      "activity",
+                                      undefined,
+                                      undefined,
+                                      undefined,
+                                      undefined,
+                                      visibleActivitySubPages.some(
+                                        (entry) => entry.id === activitySection,
+                                      )
+                                        ? activitySection
+                                        : "activity",
+                                    );
+                                    return;
+                                  }
+                                  onNavigate(
+                                    item.id,
+                                    undefined,
+                                    defaultMediaContentSection,
+                                  );
                                 }}
                               >
                                 <Icon className="h-4 w-4" />
@@ -1553,357 +1801,307 @@ function RootSidebarContent({
                                 {item.id === "activity"
                                   ? activityNavBadges
                                   : null}
+                                {isSettingsTop && pluginBlockedCount > 0 ? (
+                                  // Only one badge fits the collapsed row; a plugin
+                                  // that is not running outranks one with an update.
+                                  <TopNavBadge tone="danger">
+                                    {pluginBlockedCount}
+                                  </TopNavBadge>
+                                ) : isSettingsTop && pluginUpdateCount > 0 ? (
+                                  <TopNavBadge tone="warning">
+                                    {pluginUpdateCount}
+                                  </TopNavBadge>
+                                ) : null}
+                                {isMediaSection ? (
+                                  <FacetNavBadges
+                                    importCount={mediaFacetImportBadgeCount}
+                                  />
+                                ) : null}
                               </SidebarMenuButton>
                             </SidebarMenuItem>
-                          </React.Fragment>
-                        );
-                      }
 
-                      return (
-                        <React.Fragment key={item.id}>
-                          <SidebarMenuItem>
-                            <SidebarMenuButton
-                              id={selectorId("root-sidebar-nav", item.id)}
-                              isActive={
-                                isSettingsTop
-                                  ? isActiveSettingsSection
-                                  : isSystemTop
-                                    ? isActiveSystemSection
-                                    : isMediaSection
-                                      ? isActiveMediaSection
-                                      : view === item.id
-                              }
-                              className={TOP_NAV_BUTTON_CLASS}
-                              aria-expanded={
-                                hasExpandableChildren
-                                  ? shouldShowChildren
-                                  : undefined
-                              }
-                              onClick={(event) => {
-                                event.preventDefault();
-                                if (isMobile && !hasExpandableChildren)
-                                  setOpenMobile(false);
-                                if (isSettingsTop) {
-                                  onNavigate(
-                                    "settings",
-                                    defaultSettingsSectionForTopNav,
-                                  );
-                                  return;
-                                }
-                                if (isWantedTop) {
-                                  onNavigate("wanted");
-                                  return;
-                                }
-                                if (isSystemTop) {
-                                  onNavigate(
-                                    "system",
-                                    undefined,
-                                    undefined,
-                                    "overview",
-                                  );
-                                  return;
-                                }
-                                if (isActivityTop) {
-                                  onNavigate(
-                                    "activity",
-                                    undefined,
-                                    undefined,
-                                    undefined,
-                                    undefined,
-                                    visibleActivitySubPages.some(
-                                      (entry) => entry.id === activitySection,
-                                    )
-                                      ? activitySection
-                                      : "activity",
-                                  );
-                                  return;
-                                }
-                                onNavigate(
-                                  item.id,
-                                  undefined,
-                                  defaultMediaContentSection,
-                                );
-                              }}
-                            >
-                              <Icon className="h-4 w-4" />
-                              <span className="min-w-0 flex-1 truncate">
-                                {item.label}
-                              </span>
-                              {item.id === "activity"
-                                ? activityNavBadges
-                                : null}
-                              {isSettingsTop && pluginBlockedCount > 0 ? (
-                                // Only one badge fits the collapsed row; a plugin
-                                // that is not running outranks one with an update.
-                                <TopNavBadge tone="danger">
-                                  {pluginBlockedCount}
-                                </TopNavBadge>
-                              ) : isSettingsTop && pluginUpdateCount > 0 ? (
-                                <TopNavBadge tone="warning">
-                                  {pluginUpdateCount}
-                                </TopNavBadge>
-                              ) : null}
-                              {isMediaSection ? (
-                                <FacetNavBadges
-                                  importCount={mediaFacetImportBadgeCount}
-                                />
-                              ) : null}
-                            </SidebarMenuButton>
-                          </SidebarMenuItem>
-
-                          {shouldShowChildren ? (
-                            <SidebarGroupContent>
-                              <SidebarMenuSub className={SUB_NAV_MENU_CLASS}>
-                                {isSettingsTop ? (
-                                  groupedSettingsEntries.map((group) => (
-                                    <React.Fragment key={group.id}>
-                                      {groupedSettingsEntries.length > 1 ? (
+                            {shouldShowChildren ? (
+                              <SidebarGroupContent>
+                                <SidebarMenuSub className={SUB_NAV_MENU_CLASS}>
+                                  {isSettingsTop ? (
+                                    groupedSettingsEntries.map((group) => (
+                                      <React.Fragment key={group.id}>
+                                        {groupedSettingsEntries.length > 1 ? (
+                                          <SidebarMenuSubItem>
+                                            <div className="px-2 pb-1 pt-2 text-[10px] font-semibold uppercase tracking-[0.13em] text-sidebar-foreground/40">
+                                              {t(group.labelKey)}
+                                            </div>
+                                          </SidebarMenuSubItem>
+                                        ) : null}
+                                        {group.entries.map((entry) => (
+                                          <SidebarMenuSubItem key={entry.id}>
+                                            <SidebarMenuSubButton
+                                              id={selectorId(
+                                                "root-sidebar-settings",
+                                                entry.id,
+                                              )}
+                                              isActive={
+                                                view === "settings" &&
+                                                settingsSection === entry.id
+                                              }
+                                              className={SUB_NAV_BUTTON_CLASS}
+                                              onClick={(event) => {
+                                                handleNavigate(
+                                                  event,
+                                                  "settings",
+                                                  entry.id,
+                                                );
+                                              }}
+                                            >
+                                              {entry.icon ? (
+                                                <entry.icon className="h-3.5 w-3.5 shrink-0" />
+                                              ) : null}
+                                              <span className="min-w-0 flex-1 truncate">
+                                                {entry.label(t)}
+                                              </span>
+                                              {entry.id === "plugins" &&
+                                              pluginBlockedCount > 0 ? (
+                                                <LeafNavBadge
+                                                  count={pluginBlockedCount}
+                                                  tone="danger"
+                                                />
+                                              ) : null}
+                                              {entry.id === "plugins" &&
+                                              pluginUpdateCount > 0 ? (
+                                                <LeafNavBadge
+                                                  count={pluginUpdateCount}
+                                                  tone="warning"
+                                                />
+                                              ) : null}
+                                            </SidebarMenuSubButton>
+                                          </SidebarMenuSubItem>
+                                        ))}
+                                      </React.Fragment>
+                                    ))
+                                  ) : isWantedTop ? (
+                                    visibleWantedSubPages.map((entry) => (
+                                      <SidebarMenuSubItem key={entry.id}>
+                                        <SidebarMenuSubButton
+                                          id={selectorId(
+                                            "root-sidebar-wanted",
+                                            entry.id,
+                                          )}
+                                          isActive={
+                                            view === "wanted" &&
+                                            wantedSection === entry.id
+                                          }
+                                          className={SUB_NAV_BUTTON_CLASS}
+                                          onClick={(event) =>
+                                            handleNavigate(
+                                              event,
+                                              "wanted",
+                                              undefined,
+                                              undefined,
+                                              undefined,
+                                              entry.id,
+                                            )
+                                          }
+                                        >
+                                          <entry.icon className="h-3.5 w-3.5 shrink-0" />
+                                          <span>{t(entry.labelKey)}</span>
+                                        </SidebarMenuSubButton>
+                                      </SidebarMenuSubItem>
+                                    ))
+                                  ) : isSystemTop ? (
+                                    SYSTEM_SUB_PAGES.map((entry) => (
+                                      <SidebarMenuSubItem key={entry.id}>
+                                        <SidebarMenuSubButton
+                                          id={selectorId(
+                                            "root-sidebar-system",
+                                            entry.id,
+                                          )}
+                                          isActive={
+                                            view === "system" &&
+                                            systemSection === entry.id
+                                          }
+                                          className={SUB_NAV_BUTTON_CLASS}
+                                          onClick={(event) => {
+                                            handleNavigate(
+                                              event,
+                                              "system",
+                                              undefined,
+                                              undefined,
+                                              entry.id,
+                                            );
+                                          }}
+                                        >
+                                          <entry.icon className="h-3.5 w-3.5 shrink-0" />
+                                          <span>{t(entry.labelKey)}</span>
+                                        </SidebarMenuSubButton>
+                                      </SidebarMenuSubItem>
+                                    ))
+                                  ) : isActivityTop ? (
+                                    visibleActivitySubPages.map((entry) => (
+                                      <SidebarMenuSubItem key={entry.id}>
+                                        <SidebarMenuSubButton
+                                          id={selectorId(
+                                            "root-sidebar-activity",
+                                            entry.id,
+                                          )}
+                                          isActive={
+                                            view === "activity" &&
+                                            activitySection === entry.id
+                                          }
+                                          className={SUB_NAV_BUTTON_CLASS}
+                                          onClick={(event) => {
+                                            handleNavigate(
+                                              event,
+                                              "activity",
+                                              undefined,
+                                              undefined,
+                                              undefined,
+                                              undefined,
+                                              entry.id,
+                                            );
+                                          }}
+                                        >
+                                          <entry.icon className="h-3.5 w-3.5 shrink-0" />
+                                          <span className="min-w-0 flex-1 truncate">
+                                            {t(entry.labelKey)}
+                                          </span>
+                                          {entry.id === "import" &&
+                                          hasActivityImportBadge ? (
+                                            <span
+                                              className="ml-auto rounded-full bg-primary px-2 text-xs text-primary-foreground"
+                                              title={activityImportBadgeLabel}
+                                              aria-label={
+                                                activityImportBadgeLabel
+                                              }
+                                            >
+                                              {activityImportBadgeText}
+                                            </span>
+                                          ) : null}
+                                        </SidebarMenuSubButton>
+                                      </SidebarMenuSubItem>
+                                    ))
+                                  ) : (
+                                    <>
+                                      {canViewCatalog ? (
                                         <SidebarMenuSubItem>
-                                          <div className="px-2 pb-1 pt-2 text-[10px] font-semibold uppercase tracking-[0.13em] text-sidebar-foreground/40">
-                                            {t(group.labelKey)}
-                                          </div>
-                                        </SidebarMenuSubItem>
-                                      ) : null}
-                                      {group.entries.map((entry) => (
-                                        <SidebarMenuSubItem key={entry.id}>
                                           <SidebarMenuSubButton
                                             id={selectorId(
-                                              "root-sidebar-settings",
-                                              entry.id,
+                                              "root-sidebar-media",
+                                              item.id,
+                                              "overview",
                                             )}
                                             isActive={
-                                              view === "settings" &&
-                                              settingsSection === entry.id
+                                              view === item.id &&
+                                              contentSettingsSection ===
+                                                "overview"
                                             }
                                             className={SUB_NAV_BUTTON_CLASS}
                                             onClick={(event) => {
                                               handleNavigate(
                                                 event,
-                                                "settings",
-                                                entry.id,
+                                                item.id,
+                                                undefined,
+                                                "overview",
                                               );
                                             }}
                                           >
-                                            {entry.icon ? (
-                                              <entry.icon className="h-3.5 w-3.5 shrink-0" />
-                                            ) : null}
+                                            <LayoutGrid className="h-3.5 w-3.5 shrink-0" />
                                             <span className="min-w-0 flex-1 truncate">
-                                              {entry.label(t)}
+                                              {getMediaOverviewLabel(
+                                                item.id,
+                                                t,
+                                              )}
                                             </span>
-                                            {entry.id === "plugins" &&
-                                            pluginBlockedCount > 0 ? (
-                                              <LeafNavBadge
-                                                count={pluginBlockedCount}
-                                                tone="danger"
-                                              />
-                                            ) : null}
-                                            {entry.id === "plugins" &&
-                                            pluginUpdateCount > 0 ? (
-                                              <LeafNavBadge
-                                                count={pluginUpdateCount}
-                                                tone="warning"
-                                              />
-                                            ) : null}
                                           </SidebarMenuSubButton>
                                         </SidebarMenuSubItem>
-                                      ))}
-                                    </React.Fragment>
-                                  ))
-                                ) : isWantedTop ? (
-                                  visibleWantedSubPages.map((entry) => (
-                                    <SidebarMenuSubItem key={entry.id}>
-                                      <SidebarMenuSubButton
-                                        id={selectorId(
-                                          "root-sidebar-wanted",
-                                          entry.id,
-                                        )}
-                                        isActive={
-                                          view === "wanted" &&
-                                          wantedSection === entry.id
-                                        }
-                                        className={SUB_NAV_BUTTON_CLASS}
-                                        onClick={(event) =>
-                                          handleNavigate(
-                                            event,
-                                            "wanted",
-                                            undefined,
-                                            undefined,
-                                            undefined,
-                                            entry.id,
-                                          )
-                                        }
-                                      >
-                                        <entry.icon className="h-3.5 w-3.5 shrink-0" />
-                                        <span>{t(entry.labelKey)}</span>
-                                      </SidebarMenuSubButton>
-                                    </SidebarMenuSubItem>
-                                  ))
-                                ) : isSystemTop ? (
-                                  SYSTEM_SUB_PAGES.map((entry) => (
-                                    <SidebarMenuSubItem key={entry.id}>
-                                      <SidebarMenuSubButton
-                                        id={selectorId(
-                                          "root-sidebar-system",
-                                          entry.id,
-                                        )}
-                                        isActive={systemSection === entry.id}
-                                        className={SUB_NAV_BUTTON_CLASS}
-                                        onClick={(event) => {
-                                          handleNavigate(
-                                            event,
-                                            "system",
-                                            undefined,
-                                            undefined,
-                                            entry.id,
-                                          );
-                                        }}
-                                      >
-                                        {t(entry.labelKey)}
-                                      </SidebarMenuSubButton>
-                                    </SidebarMenuSubItem>
-                                  ))
-                                ) : isActivityTop ? (
-                                  visibleActivitySubPages.map((entry) => (
-                                    <SidebarMenuSubItem key={entry.id}>
-                                      <SidebarMenuSubButton
-                                        id={selectorId(
-                                          "root-sidebar-activity",
-                                          entry.id,
-                                        )}
-                                        isActive={
-                                          view === "activity" &&
-                                          activitySection === entry.id
-                                        }
-                                        className={SUB_NAV_BUTTON_CLASS}
-                                        onClick={(event) => {
-                                          handleNavigate(
-                                            event,
-                                            "activity",
-                                            undefined,
-                                            undefined,
-                                            undefined,
-                                            undefined,
-                                            entry.id,
-                                          );
-                                        }}
-                                      >
-                                        {t(entry.labelKey)}
-                                        {entry.id === "import" &&
-                                        hasActivityImportBadge ? (
-                                          <span
-                                            className="ml-auto rounded-full bg-primary px-2 text-xs text-primary-foreground"
-                                            title={activityImportBadgeLabel}
-                                            aria-label={
-                                              activityImportBadgeLabel
-                                            }
-                                          >
-                                            {activityImportBadgeText}
-                                          </span>
-                                        ) : null}
-                                      </SidebarMenuSubButton>
-                                    </SidebarMenuSubItem>
-                                  ))
-                                ) : (
-                                  <>
-                                    {canViewCatalog ? (
-                                      <SidebarMenuSubItem>
-                                        <SidebarMenuSubButton
-                                          id={selectorId(
-                                            "root-sidebar-media",
-                                            item.id,
-                                            "overview",
-                                          )}
-                                          isActive={
-                                            view === item.id &&
-                                            contentSettingsSection ===
-                                              "overview"
-                                          }
-                                          className={SUB_NAV_BUTTON_CLASS}
-                                          onClick={(event) => {
-                                            handleNavigate(
-                                              event,
+                                      ) : null}
+                                      {canAccessFacetImport &&
+                                      mediaFacetImportBadgeCount > 0 ? (
+                                        <SidebarMenuSubItem>
+                                          <SidebarMenuSubButton
+                                            id={selectorId(
+                                              "root-sidebar-media",
                                               item.id,
-                                              undefined,
-                                              "overview",
-                                            );
-                                          }}
-                                        >
-                                          {getMediaOverviewLabel(item.id, t)}
-                                        </SidebarMenuSubButton>
-                                      </SidebarMenuSubItem>
-                                    ) : null}
-                                    {canAccessFacetImport &&
-                                    mediaFacetImportBadgeCount > 0 ? (
-                                      <SidebarMenuSubItem>
-                                        <SidebarMenuSubButton
-                                          id={selectorId(
-                                            "root-sidebar-media",
-                                            item.id,
-                                            "import",
-                                          )}
-                                          isActive={
-                                            view === item.id &&
-                                            contentSettingsSection === "import"
-                                          }
-                                          className={SUB_NAV_BUTTON_CLASS}
-                                          onClick={(event) => {
-                                            handleNavigate(
-                                              event,
-                                              item.id,
-                                              undefined,
                                               "import",
-                                            );
-                                          }}
-                                        >
-                                          {t("nav.import")}
-                                          <LeafNavBadge
-                                            count={mediaFacetImportBadgeCount}
-                                          />
-                                        </SidebarMenuSubButton>
-                                      </SidebarMenuSubItem>
-                                    ) : null}
-                                    {canAccessMediaSettings ? (
-                                      <SidebarMenuSubItem>
-                                        <SidebarMenuSubButton
-                                          id={selectorId(
-                                            "root-sidebar-media",
-                                            item.id,
-                                            "settings",
-                                          )}
-                                          isActive={
-                                            view === item.id &&
-                                            isSettingsSubPage(
-                                              contentSettingsSection,
-                                            )
-                                          }
-                                          className={SUB_NAV_BUTTON_CLASS}
-                                          onClick={(event) => {
-                                            handleNavigate(
-                                              event,
+                                            )}
+                                            isActive={
+                                              view === item.id &&
+                                              contentSettingsSection ===
+                                                "import"
+                                            }
+                                            className={SUB_NAV_BUTTON_CLASS}
+                                            onClick={(event) => {
+                                              handleNavigate(
+                                                event,
+                                                item.id,
+                                                undefined,
+                                                "import",
+                                              );
+                                            }}
+                                          >
+                                            <FolderInput className="h-3.5 w-3.5 shrink-0" />
+                                            <span className="min-w-0 flex-1 truncate">
+                                              {t("nav.import")}
+                                            </span>
+                                            <LeafNavBadge
+                                              count={mediaFacetImportBadgeCount}
+                                            />
+                                          </SidebarMenuSubButton>
+                                        </SidebarMenuSubItem>
+                                      ) : null}
+                                      {canAccessMediaSettings ? (
+                                        <SidebarMenuSubItem>
+                                          <SidebarMenuSubButton
+                                            id={selectorId(
+                                              "root-sidebar-media",
                                               item.id,
-                                              undefined,
-                                              "library",
-                                            );
-                                          }}
-                                        >
-                                          {getMediaSettingsLabel(item.id, t)}
-                                        </SidebarMenuSubButton>
-                                      </SidebarMenuSubItem>
-                                    ) : null}
-                                  </>
-                                )}
-                              </SidebarMenuSub>
-                            </SidebarGroupContent>
-                          ) : null}
-                        </React.Fragment>
-                      );
-                    })}
-                  </SidebarMenu>
-                )}
-              </SidebarGroup>
-            );
-          })}
-        </SidebarContent>
+                                              "settings",
+                                            )}
+                                            isActive={
+                                              view === item.id &&
+                                              isSettingsSubPage(
+                                                contentSettingsSection,
+                                              )
+                                            }
+                                            className={SUB_NAV_BUTTON_CLASS}
+                                            onClick={(event) => {
+                                              handleNavigate(
+                                                event,
+                                                item.id,
+                                                undefined,
+                                                "library",
+                                              );
+                                            }}
+                                          >
+                                            <Settings2 className="h-3.5 w-3.5 shrink-0" />
+                                            <span className="min-w-0 flex-1 truncate">
+                                              {getMediaSettingsLabel(
+                                                item.id,
+                                                t,
+                                              )}
+                                            </span>
+                                          </SidebarMenuSubButton>
+                                        </SidebarMenuSubItem>
+                                      ) : null}
+                                    </>
+                                  )}
+                                </SidebarMenuSub>
+                              </SidebarGroupContent>
+                            ) : null}
+                          </React.Fragment>
+                        );
+                      })}
+                    </SidebarMenu>
+                  )}
+                </SidebarGroup>
+              );
+            })}
+          </SidebarContent>
+          <ScrollEdgeFades
+            scrollRef={navScrollRef}
+            ground="var(--scry-sidebar-fade, var(--sidebar))"
+            className="group-data-[collapsible=icon]:hidden"
+          />
+        </div>
         <SidebarFooter className="space-y-1.5 border-t border-[var(--scry-border3)] px-3.5 py-2.5">
           <div
             className={cn(
@@ -1990,6 +2188,7 @@ function RootSidebarContent({
                 </PopoverTrigger>
                 <PopoverContent
                   ref={socialContentRef}
+                  data-slot="social-menu-bridge"
                   side="right"
                   align="end"
                   sideOffset={0}
@@ -2008,22 +2207,23 @@ function RootSidebarContent({
                     if (socialOpenedByPointerRef.current)
                       event.preventDefault();
                   }}
-                  className="z-[90] w-40 max-w-[var(--radix-popover-content-available-width)] border-0 bg-transparent p-0 pl-1.5 shadow-none"
+                  className="z-[90] w-40 max-w-[var(--radix-popover-content-available-width)] border-0 bg-transparent p-0 pl-2.5 shadow-none"
                 >
                   <div
                     role="menu"
                     aria-label={t("uiAttr.Social_links")}
-                    className="space-y-0.5 rounded-lg border border-[var(--scry-border2)] bg-[var(--scry-bg)] p-1 shadow-xl"
+                    data-slot="floating-panel"
+                    className="space-y-0.5 rounded-[14px] border border-[var(--scry-border2)] bg-[var(--scry-bg)] p-1.5 shadow-xl"
                   >
                     <a
                       href="https://www.reddit.com/r/scryer_media/"
                       target="_blank"
                       rel="noopener noreferrer"
                       role="menuitem"
-                      className="flex items-center gap-2 rounded-md px-2 py-1.5 text-xs font-medium text-[var(--scry-ink2)] transition hover:bg-[var(--scry-hover)] focus-visible:bg-[var(--scry-hover)] focus-visible:outline-none"
+                      className="flex items-center gap-2.5 rounded-[9px] px-2.5 py-2 text-[13px] font-medium text-[var(--scry-ink2)] transition hover:bg-[var(--scry-hover)] focus-visible:bg-[var(--scry-hover)] focus-visible:outline-none"
                     >
                       <img
-                        src={sidebarPublicAssetUrl("social/reddit.svg")}
+                        src={publicAssetUrl("social/reddit.svg")}
                         alt=""
                         aria-hidden="true"
                         className="h-4 w-4 shrink-0"
@@ -2035,10 +2235,10 @@ function RootSidebarContent({
                       target="_blank"
                       rel="noopener noreferrer"
                       role="menuitem"
-                      className="flex items-center gap-2 rounded-md px-2 py-1.5 text-xs font-medium text-[var(--scry-ink2)] transition hover:bg-[var(--scry-hover)] focus-visible:bg-[var(--scry-hover)] focus-visible:outline-none"
+                      className="flex items-center gap-2.5 rounded-[9px] px-2.5 py-2 text-[13px] font-medium text-[var(--scry-ink2)] transition hover:bg-[var(--scry-hover)] focus-visible:bg-[var(--scry-hover)] focus-visible:outline-none"
                     >
                       <img
-                        src={sidebarPublicAssetUrl("social/discord.svg")}
+                        src={publicAssetUrl("social/discord.svg")}
                         alt=""
                         aria-hidden="true"
                         className="h-4 w-4 shrink-0"

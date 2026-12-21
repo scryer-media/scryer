@@ -111,6 +111,7 @@ async fn graphql_title_history_page_lists_an_untitled_grab() {
                         download_id: Some(format!("download-{release}")),
                         episode_ids: Vec::new(),
                         release_facts: None,
+                        profile_slot: scryer_domain::ProfileSlot::main(),
                     },
                 ),
             })
@@ -593,6 +594,7 @@ async fn graphql_title_history_filters_by_episode_id() {
                 size_bytes: None,
                 upgrade: false,
                 file_placements: Vec::new(),
+                profile_slot: scryer_domain::ProfileSlot::main(),
             }),
         })
         .await
@@ -941,6 +943,7 @@ async fn graphql_episode_history_omits_ambiguous_source_path_for_multi_file_even
                 size_bytes: None,
                 upgrade: false,
                 file_placements: Vec::new(),
+                profile_slot: scryer_domain::ProfileSlot::main(),
             }),
         })
         .await
@@ -1117,6 +1120,7 @@ async fn graphql_season_history_scopes_packs_and_pagination() {
                         download_id: None,
                         episode_ids: ids,
                         release_facts: None,
+                        profile_slot: scryer_domain::ProfileSlot::main(),
                     },
                 ),
             })

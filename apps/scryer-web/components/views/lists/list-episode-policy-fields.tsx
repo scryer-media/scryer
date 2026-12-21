@@ -35,7 +35,10 @@ export function ListEpisodePolicyFields({
   }> = [
     {
       kind: "MONITOR_SPECIALS",
-      label: "settings.monitorSpecialsLabel",
+      label:
+        facet === "ANIME"
+          ? "settings.monitorSpecialsLabel"
+          : "settings.monitorSpecialsSeriesLabel",
       options: [
         { value: "true", label: "search.seasonFolder.enabled" },
         { value: "false", label: "search.seasonFolder.disabled" },
@@ -62,7 +65,7 @@ export function ListEpisodePolicyFields({
       },
     );
   const inheritLabel = (kind: ListEpisodePolicyKind) => {
-    const effective = inheritedListEpisodePolicyLabelKey(kind, facet, library);
+    const effective = inheritedListEpisodePolicyLabelKey(kind, library);
     const inherit = t("search.addConfigInheritLibrary");
     return effective ? `${inherit} — ${t(effective)}` : inherit;
   };

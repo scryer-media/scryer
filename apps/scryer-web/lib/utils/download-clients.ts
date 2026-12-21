@@ -55,6 +55,27 @@ export function isHostlessDownloadClientType(value: string): boolean {
   return HOSTLESS_DOWNLOAD_CLIENT_TYPES.has(value.trim().toLowerCase());
 }
 
+/// A client with no server address: a hostless built-in, or a plugin client
+/// whose descriptor says it works through folders on Scryer's host. Such a
+/// client shows no Host, Port, URL Base or SSL, and a save neither requires
+/// nor sends them.
+///
+/// A plugin's `hostFsRequired` is read as "works through host folders and has
+/// no server address". A plugin that needs both host folders and a server
+/// address must not set it.
+export function isHostlessDownloadClient(
+  clientType: string,
+  options: readonly DownloadClientTypeOption[],
+): boolean {
+  const normalized = normalizeDownloadClientType(clientType, "");
+  return (
+    isHostlessDownloadClientType(normalized) ||
+    options.some(
+      (option) => option.value === normalized && option.hostFsRequired === true,
+    )
+  );
+}
+
 /// A built-in client still in beta.
 export function isBetaDownloadClientType(value: string): boolean {
   return BETA_DOWNLOAD_CLIENT_TYPES.has(value.trim().toLowerCase());
@@ -131,19 +152,21 @@ export function buildDownloadClientSaveFields(
   fields: ConfigFieldDef[],
   storedSecretKeys: ReadonlySet<string> = new Set(),
   savedConfigValues: Readonly<Record<string, string>> = {},
+  hostless = isHostlessDownloadClientType(rawDraft.clientType),
 ) {
   const draft = normalizeDownloadClientDraft(rawDraft);
   return {
     draft,
     name: draft.name.trim(),
     clientType: normalizeDownloadClientType(draft.clientType),
-    host: draft.host.trim(),
-    port: draft.port.trim(),
+    host: hostless ? "" : draft.host.trim(),
+    port: hostless ? "" : draft.port.trim(),
     config: buildDownloadClientConfigValues(
       draft,
       fields,
       storedSecretKeys,
       savedConfigValues,
+      hostless,
     ),
   };
 }
@@ -180,6 +203,7 @@ export function buildDownloadClientTypeOptions(
       label: providerType.name?.trim() || value,
       configFields: providerType.configFields,
       defaultBaseUrl: providerType.defaultBaseUrl,
+      ...(providerType.hostFsRequired ? { hostFsRequired: true } : {}),
     });
     seenValues.add(value);
   }
@@ -544,12 +568,12 @@ export function buildDownloadClientBaseUrl(rawDraft: DownloadClientDraft) {
 /// way a save accepts it.
 export function downloadClientConnectionTestBlocker(
   rawDraft: DownloadClientDraft,
+  hostless = isHostlessDownloadClientType(rawDraft.clientType),
 ):
   | "settings.downloadClientValidation"
   | "settings.downloadClientBaseUrlRequired"
   | null {
   const draft = normalizeDownloadClientDraft(rawDraft);
-  const hostless = isHostlessDownloadClientType(draft.clientType);
   if (!draft.name.trim() || (!draft.host.trim() && !hostless)) {
     return "settings.downloadClientValidation";
   }
@@ -575,31 +599,13 @@ export function cleanPayloadObject(payload: Record<string, unknown>) {
   );
 }
 
-/// Whether a field should offer the folder browser.
-///
-/// `PATH` is the declaration to reach for. The name inference behind it is
-/// deliberate and covers providers that predate the `path` field type — it is
-/// tested, so do not drop it without moving those declarations over first.
-///
-/// `role` and `valueSource` used to be sniffed the same way. They cannot match:
-/// the only values they take are `CONNECTION_URL`, `USER` and `HOST_BINDING`,
-/// none of which contain any of these words.
+/// Whether a field should offer the folder browser: only a field declared as
+/// a `PATH`. A key is never read for this, so a text value such as a file
+/// extension does not get a picker because of its name.
 export function isFileBackedDownloadClientConfigField(
   field: ConfigFieldDef,
 ): boolean {
-  const key = field.key.trim().toLowerCase();
-  const hostBinding = field.hostBinding?.trim().toLowerCase() ?? "";
-  const pathPattern = /(?:^|[_\-.])(path|folder|directory|file)(?:$|[_\-.])/;
-  const namesAPath = (value: string) =>
-    pathPattern.test(value) ||
-    value.endsWith("path") ||
-    value.endsWith("folder") ||
-    value.endsWith("directory") ||
-    value.endsWith("file");
-
-  return (
-    field.fieldType === "PATH" || namesAPath(key) || namesAPath(hostBinding)
-  );
+  return field.fieldType === "PATH";
 }
 
 export function buildDownloadClientConfigValues(
@@ -607,16 +613,22 @@ export function buildDownloadClientConfigValues(
   fields: ConfigFieldDef[] = [],
   storedSecretKeys: ReadonlySet<string> = new Set(),
   savedConfigValues: Readonly<Record<string, string>> = {},
+  hostless = isHostlessDownloadClientType(rawDraft.clientType),
 ) {
   const draft = normalizeDownloadClientDraft(rawDraft);
   const normalizedClientType = normalizeDownloadClientType(draft.clientType);
   const descriptorFieldKeys = normalizedConfigFieldKeys(fields);
   const payload: DownloadClientConfigPayloadRecord = {
     ...draft.configValues,
-    host: draft.host.trim(),
-    port: draft.port.trim(),
-    use_ssl: draft.useSsl,
-    url_base: draft.urlBase.trim(),
+    // A client without a server address takes none of these.
+    ...(hostless
+      ? {}
+      : {
+          host: draft.host.trim(),
+          port: draft.port.trim(),
+          use_ssl: draft.useSsl,
+          url_base: draft.urlBase.trim(),
+        }),
     remote_path_mappings: draft.remotePathMappings,
     client_type: normalizedClientType,
   };

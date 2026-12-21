@@ -11,7 +11,7 @@ use scryer_application::AppError;
 use wasmtime::Trap;
 use wasmtime_wasi::I32Exit;
 
-/// The §7.2.8 error categories, kept as a discriminated value so the
+/// The invocation failure categories, kept as a discriminated value so the
 /// classification logic can be unit-tested without a running guest.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum FailureKind {
@@ -203,7 +203,7 @@ mod tests {
             plugin_id: "com.scryer.archive",
             plugin_version: "1.2.3",
             operation: "ExtractArchive",
-            budget: std::time::Duration::from_secs(3600),
+            budget: std::time::Duration::from_hours(1),
             stderr_tail: "boom",
         };
         let timeout = to_app_error(

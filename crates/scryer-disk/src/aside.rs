@@ -9,7 +9,8 @@
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use super::{DiskError, EntryKind, Mark, PathReading, Remove, Sameness, reason};
+use super::mark::{Holding, Numbers, Witness};
+use super::{Depth, DiskError, EntryKind, Mark, PathReading, Remove, reason};
 
 /// The pauses between attempts to put a set-aside source back once the first
 /// attempt failed: doubling from a tenth of a second to five seconds, then
@@ -29,7 +30,7 @@ pub const PUT_BACK_RETRY_PAUSES: [Duration; 11] = [
     Duration::from_millis(3_700),
 ];
 
-/// How [`super::Disk::remove_source_beside_blocking`] ended. Every outcome but
+/// How [`super::Disk::remove_source_beside_checked_blocking`] ended. Every outcome but
 /// [`Self::Removed`] leaves the source's data in place; where, each says.
 #[derive(Debug)]
 pub enum AsideRemoval {
@@ -48,10 +49,12 @@ pub enum AsideRemoval {
     /// source was put back and nothing was removed.
     DestinationUnread(PathReading),
     /// The destination read once the source was aside, but what it showed
-    /// does not tell whether the two are one entry: its folder's listing
-    /// lacks its name as spelled, or it shows the source's file number off
-    /// the source's own named volume. The source was put back and nothing
-    /// was removed.
+    /// does not tell whether the two are one entry, or whether it still
+    /// holds the file it was adopted as: its folder's listing lacks its name
+    /// as spelled, it shows the source's file number off the source's own
+    /// named volume, or its numbers do not say it is the adopted file and
+    /// its content could not be held to the source's. The source was put
+    /// back and nothing was removed.
     CannotTell,
     /// The destination checked out, but removing the set-aside name failed.
     /// The source was put back.
@@ -78,7 +81,7 @@ pub enum AsideRemoval {
     /// source's own name hold it: something else moved it. Nothing more was
     /// done; where the file is was not found.
     SetAsideMoved { at: PathBuf, error: DiskError },
-    /// Only from [`super::Disk::tell_apart_by_set_aside_blocking`]: the
+    /// Only from [`super::Disk::tell_apart_by_set_aside_checked_blocking`]: the
     /// destination checked out as a separate entry, and the source was put
     /// back. Nothing was removed.
     Apart,
@@ -201,132 +204,97 @@ pub fn aside_path_for(source: &Path) -> PathBuf {
     folder.join(format!(".scry-ia-{}", &digest[..9]))
 }
 
-/// Whether `path`, as spelled, names a network share (`\\server\share`, or
-/// its `\\?\UNC\` or `\\.\UNC\` form). Read from the text alone, no probe: a
-/// drive letter mapped to a share is not told apart here. Never on other
-/// platforms.
-fn on_a_share(path: &Path) -> bool {
-    #[cfg(windows)]
-    {
-        use std::path::{Component, Prefix};
-        matches!(
-            path.components().next(),
-            Some(Component::Prefix(prefix))
-                if match prefix.kind() {
-                    Prefix::UNC(..) | Prefix::VerbatimUNC(..) => true,
-                    Prefix::DeviceNS(name) => name.eq_ignore_ascii_case("UNC"),
-                    _ => false,
-                }
-        )
-    }
-    #[cfg(not(windows))]
-    {
-        let _ = path;
-        false
-    }
-}
-
 impl super::Disk {
     /// Removes `source` once the filesystem shows that `kept`, a destination
     /// that already held the file and was adopted, is a separate entry.
     /// `source_mark` is the caller's read of `source` that it has just
     /// proved is still the file it imported; nothing reads it again.
     /// `kept_mark` is the read of `kept`, links not followed, taken when it
-    /// was adopted.
+    /// was adopted. `depth` is the operator's verification setting.
     ///
     /// 1. The source is renamed, never replacing anything, to
     ///    [`aside_path_for`]. A refused rename leaves it where it was.
     /// 2. `kept` is read, links not followed. A link is also read followed,
     ///    so a link that reached the source shows it no longer does.
-    /// 3. Where `kept` now shows the source's own nonzero file number and
-    ///    length and no other name, on the source's own named volume, it is
-    ///    the set-aside file: the source goes back. The same number and
-    ///    length on another volume, or one not named, cannot tell: a second
-    ///    view of one folder can name another volume, and two volumes can
-    ///    number a file alike. The source goes back either way.
-    /// 4. Unless `kept` and the source both carry nonzero file numbers on
-    ///    one known volume, and on Windows neither `kept`'s path nor the
-    ///    source's names a network share, `kept`'s folder is listed once and
-    ///    must hold `kept`'s name, byte for byte.
-    ///    A second view of a folder can keep answering a renamed name from
-    ///    its cache; the listing is the folder's own word. A name the listing
-    ///    lacks as spelled cannot tell, since the folder may hold it in
-    ///    another case or normalization; a listing that fails is unread. The
-    ///    source goes back either way.
-    /// 5. While `kept` still holds the file `kept_mark` marks, the set-aside
-    ///    name is removed. Otherwise the source is renamed back, never
-    ///    replacing anything.
+    /// 3. Where `kept` now shows the source's own nonzero file number and no
+    ///    other name, on the source's own named volume, it is the set-aside
+    ///    file: the source goes back. The same number on another volume, or
+    ///    one not named, cannot tell: a second view of one folder can name
+    ///    another volume, and two volumes can number a file alike. The source
+    ///    goes back either way. Numbers that differ say nothing here.
+    /// 4. `kept` must still hold the file `kept_mark` marks: its numbers say
+    ///    so and its length and modification time have not moved, or else its
+    ///    content matches the set-aside source's at `depth`.
+    ///    Content that differs is [`AsideRemoval::DestinationChanged`]; a
+    ///    check that cannot run is [`AsideRemoval::CannotTell`]. The source
+    ///    goes back either way.
+    /// 5. `kept`'s folder is listed once and must hold `kept`'s name, byte
+    ///    for byte. A second view of a folder can keep answering a renamed
+    ///    name from its cache, and a mount can number one entry apart under
+    ///    two spellings, so file numbers never stand in for the listing,
+    ///    which is the folder's own word. A name the listing lacks as spelled
+    ///    cannot tell, since the folder may hold it in another case or
+    ///    normalization; a listing that fails is unread. The source goes back
+    ///    either way.
+    /// 6. The set-aside name is removed.
     ///
-    /// What stays unproven: on a second cached view of one folder, a name
-    /// whose file number that view makes up per name reads as another file
-    /// for as long as the view's cache holds it, and where both carry
-    /// numbers on one known volume reached by a drive letter, no listing is
-    /// taken: a drive letter mapped to a share is not told from a local one
-    /// without another probe. A destination that is a second hard link of the
-    /// source's file elsewhere is kept and the source goes: the library
-    /// entry for the source's name is gone, the data is not.
+    /// What stays unproven: on a second cached view of one folder that also
+    /// lists the renamed name from its cache, the two read as separate. A
+    /// destination that is a second hard link of the source's file elsewhere
+    /// is kept and the source goes: the library entry for the source's name
+    /// is gone, the data is not.
     ///
-    /// Probes, for one adopted destination: one rename and one read of
-    /// `kept`, a second read when `kept` is a link, then one removal. Unless
-    /// both carry numbers on one known volume and neither path names a share,
-    /// one listing of `kept`'s folder besides. A put-back adds one rename. A put-back that
-    /// fails is retried, each retry one read of the set-aside name and one
-    /// rename, plus one read of the source's name when the set-aside name no
-    /// longer marks the file; see [`PUT_BACK_RETRY_PAUSES`].
+    /// Probes, for one adopted destination: one rename, one read of `kept`,
+    /// a second read when `kept` is a link, one listing of `kept`'s folder,
+    /// then one removal. Where `kept`'s numbers do not say it is the adopted
+    /// file, one open of `kept` and of the set-aside name and two stats of
+    /// each handle, each read whole at [`Depth::Full`] and sampled otherwise.
+    /// A put-back adds one rename. A put-back that fails is retried, each
+    /// retry one read of the set-aside name and one rename, plus one read of
+    /// the source's name when the set-aside name's numbers do not say it
+    /// holds the file; see [`PUT_BACK_RETRY_PAUSES`].
     ///
     /// This twin pauses between retries on the calling thread, for up to
     /// thirty seconds: for a thread of its own, such as a worker process.
-    /// Everywhere else use [`Self::remove_source_beside`].
-    pub fn remove_source_beside_blocking(
+    /// Everywhere else use [`Self::remove_source_beside_checked`].
+    pub fn remove_source_beside_checked_blocking(
         &self,
         source: &Path,
         source_mark: &Mark,
         kept: &Path,
         kept_mark: &Mark,
+        depth: Depth,
     ) -> AsideRemoval {
-        self.beside_blocking(source, source_mark, kept, kept_mark, Settle::Remove)
+        let held = Some(depth);
+        self.beside_blocking(source, source_mark, kept, kept_mark, Settle::Remove, held)
     }
 
     /// Whether `kept`, a destination that already holds the source's content
     /// and is about to be adopted, is a separate entry from `source`, told by
-    /// steps 1 to 4 of [`Self::remove_source_beside_blocking`], after which
-    /// the source is always put back instead of removed: [`AsideRemoval::Apart`]
-    /// when it is separate, [`AsideRemoval::SameEntry`] when setting the
-    /// source aside took the destination with it, and the same answers as a
-    /// removal for everything else. Nothing is removed.
+    /// steps 1 to 5 of [`Self::remove_source_beside_checked_blocking`], after
+    /// which the source is always put back instead of removed:
+    /// [`AsideRemoval::Apart`] when it is separate, [`AsideRemoval::SameEntry`]
+    /// when setting the source aside took the destination with it, and the
+    /// same answers as a removal for everything else. Nothing is removed.
     ///
-    /// Probes: two renames and one read of `kept`, a second read when `kept`
-    /// is a link, and one listing of `kept`'s folder unless both carry
-    /// numbers on one known volume and neither path names a share. A put-back that fails
-    /// is retried as a removal's is, pausing on the calling thread.
-    pub fn tell_apart_by_set_aside_blocking(
+    /// Probes: two renames, one read of `kept`, a second read when `kept` is
+    /// a link, one listing of `kept`'s folder, and the content check of step
+    /// 4 where `kept`'s numbers do not say. A put-back that fails is retried
+    /// as a removal's is, pausing on the calling thread.
+    pub fn tell_apart_by_set_aside_checked_blocking(
         &self,
         source: &Path,
         source_mark: &Mark,
         kept: &Path,
         kept_mark: &Mark,
+        depth: Depth,
     ) -> AsideRemoval {
-        self.beside_blocking(source, source_mark, kept, kept_mark, Settle::PutBack)
+        let held = Some(depth);
+        self.beside_blocking(source, source_mark, kept, kept_mark, Settle::PutBack, held)
     }
 
-    /// Whether the read of `kept` and of `source` leave it open that the two
-    /// are one entry, so that [`Self::tell_apart_by_set_aside_blocking`] is
-    /// needed before `kept` is adopted as a separate file: `kept` is a link,
-    /// the two do not both carry nonzero file numbers on one known volume,
-    /// or either path names a network share. Reads nothing.
-    pub fn adoption_needs_set_aside(
-        &self,
-        source: &Path,
-        source_mark: &Mark,
-        kept: &Path,
-        kept_mark: &Mark,
-    ) -> bool {
-        kept_mark.kind() == Some(EntryKind::Symlink)
-            || !kept_mark.numbered_on_one_volume(source_mark)
-            || on_a_share(kept)
-            || on_a_share(source)
-    }
-
+    /// Names set aside and put back are this service's own, beside a source
+    /// that is already there: they are not judged as writes.
     fn beside_blocking(
         &self,
         source: &Path,
@@ -334,12 +302,28 @@ impl super::Disk {
         kept: &Path,
         kept_mark: &Mark,
         settle: Settle,
+        depth: Option<Depth>,
     ) -> AsideRemoval {
-        let mut stuck =
-            match self.remove_source_beside_once(source, source_mark, kept, kept_mark, settle) {
-                Ok(answer) => return answer,
-                Err(stuck) => stuck,
-            };
+        super::already_judged(|| {
+            self.beside_unjudged(source, source_mark, kept, kept_mark, settle, depth)
+        })
+    }
+
+    fn beside_unjudged(
+        &self,
+        source: &Path,
+        source_mark: &Mark,
+        kept: &Path,
+        kept_mark: &Mark,
+        settle: Settle,
+        depth: Option<Depth>,
+    ) -> AsideRemoval {
+        let once =
+            self.remove_source_beside_once(source, source_mark, kept, kept_mark, settle, depth);
+        let mut stuck = match once {
+            Ok(answer) => return answer,
+            Err(stuck) => stuck,
+        };
         for pause in PUT_BACK_RETRY_PAUSES {
             self.inner.clock.pause(pause);
             let attempt = self.put_back_attempt(source, source_mark, &stuck.at);
@@ -351,15 +335,28 @@ impl super::Disk {
         stuck.left_aside(source)
     }
 
-    /// [`Self::remove_source_beside_blocking`] from the async runtime: each
-    /// filesystem step runs on a blocking thread, and the pauses between
+    /// [`Self::remove_source_beside_checked_blocking`] from the async runtime:
+    /// each filesystem step runs on a blocking thread, and the pauses between
     /// put-back retries hold no thread.
-    pub async fn remove_source_beside(
+    pub async fn remove_source_beside_checked(
         &self,
         source: &Path,
         source_mark: &Mark,
         kept: &Path,
         kept_mark: &Mark,
+        depth: Depth,
+    ) -> AsideRemoval {
+        self.beside(source, source_mark, kept, kept_mark, Some(depth))
+            .await
+    }
+
+    async fn beside(
+        &self,
+        source: &Path,
+        source_mark: &Mark,
+        kept: &Path,
+        kept_mark: &Mark,
+        depth: Option<Depth>,
     ) -> AsideRemoval {
         let once = {
             let (disk, source, source_mark, kept, kept_mark) = (
@@ -376,6 +373,7 @@ impl super::Disk {
                     &kept,
                     &kept_mark,
                     Settle::Remove,
+                    depth,
                 )
             })
             .await
@@ -402,24 +400,20 @@ impl super::Disk {
         stuck.left_aside(source)
     }
 
-    /// Renames the set-aside file back while the set-aside name still holds
-    /// what `source_mark` marks. Where it does not, the source's name is read:
-    /// a rename that took effect though it answered a failure left the file
-    /// there. A regular file of the source's length at the set-aside name,
-    /// with the source's name missing, is renamed back too: a volume that
-    /// makes up a file number per name reads the set-aside file as another,
-    /// and the rename never replaces anything. The file has moved only when
-    /// the set-aside name is missing or holds something of another kind or
-    /// length, and the source's name does not hold it. One read of the
-    /// set-aside name and one rename, or two reads, or two reads and one
-    /// rename.
+    /// One more try at putting the set-aside file back. The set-aside name is
+    /// this service's own hidden name, so where the file is comes from which
+    /// of the two names holds a file, never from which file each holds: file
+    /// numbers can only confirm. A nonempty regular file at the set-aside name
+    /// is renamed back when its numbers say it is the source's file, or when
+    /// the source's name is missing; the rename never replaces anything. The
+    /// source's name holding the source's numbers, or holding anything while
+    /// the set-aside name holds no file, is the file put back. The file has
+    /// moved only when neither name holds one. One read of the set-aside name
+    /// and one rename, or two reads, or two reads and one rename.
     fn put_back_attempt(&self, source: &Path, source_mark: &Mark, aside: &Path) -> Attempt {
         let still_aside = match self.fingerprint_blocking(aside) {
             Ok(read) if source_mark.still_marks(&read) => return self.rename_back(aside, source),
-            Ok(read) => {
-                read.kind() == Some(EntryKind::File)
-                    && source_mark.len().is_some_and(|len| read.is_len(len))
-            }
+            Ok(read) => read.kind() == Some(EntryKind::File) && !read.is_len(0),
             Err(PathReading::Missing { .. }) => false,
             Err(_) => return Attempt::Failed(None),
         };
@@ -427,7 +421,8 @@ impl super::Disk {
             Ok(read) if source_mark.still_marks(&read) => Attempt::PutBack,
             Err(PathReading::Missing { .. }) if still_aside => self.rename_back(aside, source),
             _ if still_aside => Attempt::Failed(None),
-            _ => Attempt::Moved,
+            Ok(_) => Attempt::PutBack,
+            Err(_) => Attempt::Moved,
         }
     }
 
@@ -447,6 +442,7 @@ impl super::Disk {
         kept: &Path,
         kept_mark: &Mark,
         settle: Settle,
+        depth: Option<Depth>,
     ) -> Result<AsideRemoval, Box<Stuck>> {
         let aside = aside_path_for(source);
         if let Err(error) = self.move_exclusive_blocking(source, &aside) {
@@ -469,16 +465,36 @@ impl super::Disk {
             }
         };
         if !kept_now.has_other_names() {
-            match kept_now.numbered_as(source_mark) {
-                Sameness::Same => return self.put_back(source, aside, AsideRemoval::SameEntry),
-                Sameness::CannotTell => {
+            match kept_now.numbers(source_mark) {
+                Numbers::OneFile => return self.put_back(source, aside, AsideRemoval::SameEntry),
+                Numbers::OffVolume => {
                     return self.put_back(source, aside, AsideRemoval::CannotTell);
                 }
-                Sameness::Different => {}
+                Numbers::Unsaid => {}
             }
         }
-        if !kept_mark.still_marks(&kept_now) {
-            return self.put_back(source, aside, AsideRemoval::DestinationChanged);
+        let held = match depth {
+            _ if kept_mark.numbered_unwritten(&kept_now) => Holding::Numbered,
+            Some(depth) => {
+                let witness = Witness::File(aside.clone());
+                self.still_holds_read_blocking(kept, kept_mark, &kept_now, &witness, depth)
+            }
+            None => Holding::Unsettled("no verification depth to hold it to".to_owned()),
+        };
+        match held {
+            Holding::Numbered | Holding::Verified => {}
+            Holding::Differs => {
+                return self.put_back(source, aside, AsideRemoval::DestinationChanged);
+            }
+            Holding::Unsettled(said) => {
+                tracing::debug!(
+                    source = %source.display(),
+                    kept = %kept.display(),
+                    reason = %said,
+                    "an adopted destination's numbers moved and its content could not be held to the source's"
+                );
+                return self.put_back(source, aside, AsideRemoval::CannotTell);
+            }
         }
         if kept_mark.kind() == Some(EntryKind::Symlink) {
             match self.fingerprint_followed_blocking(kept) {
@@ -491,9 +507,7 @@ impl super::Disk {
                 }
             }
         }
-        if (!kept_now.numbered_on_one_volume(source_mark) || on_a_share(kept) || on_a_share(source))
-            && let Some(answer) = self.unlisted(kept)
-        {
+        if let Some(answer) = self.unlisted(kept) {
             return self.put_back(source, aside, answer);
         }
         if settle == Settle::PutBack {
@@ -528,22 +542,29 @@ impl super::Disk {
     /// it does, else why the source goes back. A name not listed as spelled
     /// cannot tell: the folder may list it in another case or normalization.
     fn unlisted(&self, kept: &Path) -> Option<AsideRemoval> {
-        let (Some(folder), Some(name)) = (kept.parent(), kept.file_name()) else {
-            return Some(AsideRemoval::CannotTell);
-        };
-        match self.list_blocking(folder) {
-            Ok(listed) => match listed
-                .iter()
-                .any(|entry| entry.path.file_name() == Some(name))
-            {
-                true => None,
-                false => Some(AsideRemoval::CannotTell),
-            },
+        match self.listed_as_spelled_blocking(kept) {
+            Ok(true) => None,
+            Ok(false) => Some(AsideRemoval::CannotTell),
             Err(error) => Some(AsideRemoval::DestinationUnread(PathReading::Unreachable {
                 observed_at: self.inner.clock.now(),
                 cause: error.reason(),
             })),
         }
+    }
+
+    /// Whether `path`'s folder lists `path`'s name byte for byte. False for
+    /// a path with no folder or no name, and for a name the folder lists
+    /// only in another case or normalization, as a case- or
+    /// normalization-insensitive volume opens it under either spelling.
+    /// One listing of the folder.
+    pub fn listed_as_spelled_blocking(&self, path: &Path) -> Result<bool, DiskError> {
+        let (Some(folder), Some(name)) = (path.parent(), path.file_name()) else {
+            return Ok(false);
+        };
+        Ok(self
+            .list_blocking(folder)?
+            .iter()
+            .any(|entry| entry.path.file_name() == Some(name)))
     }
 
     /// After a set-aside rename refused because the set-aside name is taken:
@@ -638,6 +659,10 @@ impl super::Disk {
     /// a nonempty regular file, or one removal when it holds an empty one. A
     /// rename that fails reads the set-aside name once more.
     pub fn put_back_set_aside_source_blocking(&self, source: &Path) -> PutBackAside {
+        super::already_judged(|| self.put_back_set_aside_unjudged(source))
+    }
+
+    fn put_back_set_aside_unjudged(&self, source: &Path) -> PutBackAside {
         let aside = aside_path_for(source);
         match self.fingerprint_blocking(&aside) {
             Ok(read) if read.kind() == Some(EntryKind::File) && read.is_len(0) => {
@@ -713,29 +738,302 @@ impl super::Disk {
     }
 }
 
-#[cfg(all(test, windows))]
-mod share_spellings {
-    use super::on_a_share;
-    use std::path::Path;
+/// What a folder of links built in a link's place holds, by paths relative
+/// to it: folders, each after the folder that holds it, and links, each
+/// with the path it points at.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct LinkFolderPlan {
+    pub folders: Vec<PathBuf>,
+    pub links: Vec<(PathBuf, PathBuf)>,
+}
 
-    #[test]
-    fn every_unc_spelling_is_a_share_and_a_drive_is_not() {
-        for share in [
-            r"\\server\share\Show\episode.mkv",
-            r"\\?\UNC\server\share\Show\episode.mkv",
-            r"\\.\UNC\server\share\Show\episode.mkv",
-            r"\\.\unc\server\share\Show\episode.mkv",
-        ] {
-            assert!(on_a_share(Path::new(share)), "{share}");
+/// The names, beside a link, that [`super::Disk::replace_link_with_folder_blocking`]
+/// fills a folder under and sets the link aside under. The caller builds
+/// them, the same way for the same link every time, so a later
+/// [`super::Disk::settle_link_swap_blocking`] finds them.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LinkSwapNames {
+    pub staging: PathBuf,
+    pub aside: PathBuf,
+}
+
+/// How [`super::Disk::replace_link_with_folder_blocking`] ended. Every
+/// outcome but [`Self::Replaced`] leaves the link at its name as it was.
+#[derive(Debug)]
+pub enum LinkSwap {
+    /// The filled folder took the link's name and the link is gone.
+    Replaced,
+    /// The name no longer held the link that was read: nothing was swapped.
+    LinkChanged,
+    /// The filesystem cannot hold the links: nothing was swapped.
+    LinksNotPossible,
+    /// Something failed and what was done was undone, but for the names in
+    /// `left`, for a later settle.
+    Failed {
+        error: DiskError,
+        left: Vec<PathBuf>,
+    },
+}
+
+/// How [`super::Disk::settle_link_swap_blocking`] ended.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LinkSwapSettle {
+    /// The filled folder holds the link's name and the link is gone.
+    Finished,
+    /// The link holds its name again, or never left it, and the filled
+    /// folder is gone.
+    Undone,
+    /// The names hold nothing a swap leaves, something else, or what could
+    /// not be settled: nothing more was done.
+    LeftAsIs,
+}
+
+impl super::Disk {
+    /// Fill a folder at `names.staging` by `plan` and swap it in for the
+    /// link at `link`, which read `expected_raw` when the caller read it.
+    ///
+    /// 1. The staging folder is created; one already there is left for a
+    ///    settle, and nothing more is done.
+    /// 2. Its folders and links are created.
+    /// 3. While `link` is still a link reading `expected_raw`, it is renamed
+    ///    to `names.aside`, never replacing anything.
+    /// 4. The staging folder is moved onto the link's name as
+    ///    [`Self::move_folder_to_free_name_blocking`] moves it; on failure
+    ///    the link is put back.
+    /// 5. The set-aside link is removed.
+    ///
+    /// Anything failing before step 5 removes the staging folder's links and
+    /// folders again. Only what this call built is removed, and the link,
+    /// only once the folder holds its name. Nothing behind the link, or
+    /// behind any link made, is read or changed.
+    ///
+    /// Probes: one folder creation per folder and one link per link; one
+    /// read of `link` and one link read; two renames, one more on the
+    /// fallback of step 4; one read and one removal of the set-aside link.
+    pub fn replace_link_with_folder_blocking(
+        &self,
+        link: &Path,
+        expected_raw: &Path,
+        plan: &LinkFolderPlan,
+        names: &LinkSwapNames,
+    ) -> LinkSwap {
+        // The folder the link sits in is judged once; the names made in the
+        // new folder and beside the link are this conversion's own.
+        let staging = &names.staging;
+        if let Err(error) = self.judge_write(staging.parent(), super::DiskVerb::CreateDir, staging)
+        {
+            return LinkSwap::Failed {
+                error,
+                left: Vec::new(),
+            };
         }
-        for local in [
-            r"C:\Library\Show\episode.mkv",
-            r"\\?\C:\Library\Show\episode.mkv",
-            r"\\.\C:\Library\Show\episode.mkv",
-            r"\\.\PhysicalDrive0",
-            r"Library\Show\episode.mkv",
-        ] {
-            assert!(!on_a_share(Path::new(local)), "{local}");
+        super::already_judged(|| {
+            self.replace_link_with_folder_unjudged(link, expected_raw, plan, names)
+        })
+    }
+
+    fn replace_link_with_folder_unjudged(
+        &self,
+        link: &Path,
+        expected_raw: &Path,
+        plan: &LinkFolderPlan,
+        names: &LinkSwapNames,
+    ) -> LinkSwap {
+        let LinkSwapNames { staging, aside } = names;
+        if let Err(error) = self.create_dir_blocking(staging, super::Parents::MustExist) {
+            return LinkSwap::Failed {
+                error,
+                left: Vec::new(),
+            };
         }
+        let undo = |outcome: LinkSwap| -> LinkSwap {
+            let kept = match self.remove_links_and_empty_folders_blocking(staging) {
+                super::BuiltFolderRemoval::Kept { .. } => vec![staging.clone()],
+                _ => Vec::new(),
+            };
+            if kept.is_empty() {
+                return outcome;
+            }
+            tracing::warn!(
+                folder = %staging.display(),
+                "a folder of links built for a link could not be removed again; the next settle removes it"
+            );
+            match outcome {
+                LinkSwap::Failed { error, mut left } => {
+                    left.extend(kept);
+                    LinkSwap::Failed { error, left }
+                }
+                other => other,
+            }
+        };
+        for at in &plan.folders {
+            if let Err(error) =
+                self.create_dir_blocking(&staging.join(at), super::Parents::MustExist)
+            {
+                return undo(LinkSwap::Failed {
+                    error,
+                    left: Vec::new(),
+                });
+            }
+        }
+        for (at, target) in &plan.links {
+            match self.link_blocking(target, &staging.join(at), super::Link::Symbolic) {
+                Ok(super::LinkOutcome::Linked) => {}
+                Ok(super::LinkOutcome::NotPossible) => return undo(LinkSwap::LinksNotPossible),
+                Err(error) => {
+                    return undo(LinkSwap::Failed {
+                        error,
+                        left: Vec::new(),
+                    });
+                }
+            }
+        }
+        // The link is set aside only while it is still the link that was read.
+        let unchanged = self.uncached_blocking(link).is(EntryKind::Symlink)
+            && matches!(
+                self.read_link_at_blocking(link),
+                super::LinkRead::Link(now) if now.as_path() == expected_raw
+            );
+        if !unchanged {
+            return undo(LinkSwap::LinkChanged);
+        }
+        if let Err(error) = self.move_exclusive_blocking(link, aside) {
+            return undo(LinkSwap::Failed {
+                error,
+                left: Vec::new(),
+            });
+        }
+        if let Err(error) = self.move_folder_to_free_name_blocking(staging, link) {
+            if let Err(restore) = self.move_exclusive_blocking(aside, link) {
+                tracing::warn!(
+                    link = %link.display(),
+                    error = %restore,
+                    "could not put a link back after its folder of links failed to take its name; the next settle restores it"
+                );
+                let mut left = vec![aside.clone(), staging.clone()];
+                left.extend(error.left().map(|left| left.at().to_path_buf()));
+                return LinkSwap::Failed { error, left };
+            }
+            let left = error.left().map(|left| left.at().to_path_buf());
+            return match undo(LinkSwap::Failed {
+                error,
+                left: Vec::new(),
+            }) {
+                LinkSwap::Failed {
+                    error,
+                    left: mut kept,
+                } => {
+                    kept.extend(left);
+                    LinkSwap::Failed { error, left: kept }
+                }
+                other => other,
+            };
+        }
+        if let Err(error) = self.remove_link_blocking(aside) {
+            tracing::warn!(
+                link = %link.display(),
+                error = %error,
+                "could not remove a link its folder of links replaced; the next settle removes it"
+            );
+        }
+        LinkSwap::Replaced
+    }
+
+    /// Finish or undo a [`Self::replace_link_with_folder_blocking`] of the
+    /// link at `link` that was cut short, by what its names hold now:
+    ///
+    /// - the set-aside link, no name at `link` and the filled folder: the
+    ///   folder takes the name and the link is removed;
+    /// - the set-aside link, an empty folder at `link` that a rename fallback
+    ///   reserved, and the filled folder: the filled folder replaces the
+    ///   empty one, or the empty one is removed, only while it is empty, and
+    ///   the filled one takes the name; then the link is removed;
+    /// - the set-aside link and nothing else: the link is put back;
+    /// - the set-aside link and a folder at `link`: the link is removed;
+    /// - the filled folder alone: its links and folders are removed.
+    ///
+    /// Anything else is left as it is. Probes: one read of each name, then
+    /// what the step takes: at most two renames, one listing and one
+    /// removal of the reserved folder, and one read and one removal of the
+    /// link; undoing a filled folder lists and removes it as
+    /// [`Self::remove_links_and_empty_folders_blocking`] does.
+    pub fn settle_link_swap_blocking(&self, link: &Path, names: &LinkSwapNames) -> LinkSwapSettle {
+        super::already_judged(|| self.settle_link_swap_unjudged(link, names))
+    }
+
+    fn settle_link_swap_unjudged(&self, link: &Path, names: &LinkSwapNames) -> LinkSwapSettle {
+        let LinkSwapNames { staging, aside } = names;
+        let kind = |path: &Path| self.uncached_blocking(path);
+        let staging_now = kind(staging);
+        let aside_now = kind(aside);
+        let link_now = kind(link);
+        let staging_is_folder = staging_now.is(EntryKind::Directory);
+        let removed_aside = || {
+            matches!(
+                self.remove_link_blocking(aside),
+                Ok(super::LinkRemoval::Removed | super::LinkRemoval::AlreadyAbsent)
+            )
+        };
+        let settled = if aside_now.is(EntryKind::Symlink) {
+            match (link_now.exists(), staging_now.exists()) {
+                // Cut short between the two renames: finish.
+                (Some(false), Some(true)) if staging_is_folder => (self
+                    .move_folder_to_free_name_blocking(staging, link)
+                    .is_ok()
+                    && removed_aside())
+                .then_some(LinkSwapSettle::Finished),
+                // Cut short inside the rename fallback, with the name
+                // reserved by an empty folder: finish.
+                (Some(true), Some(true))
+                    if staging_is_folder && link_now.is(EntryKind::Directory) =>
+                {
+                    (self.fill_reserved_folder(staging, link) && removed_aside())
+                        .then_some(LinkSwapSettle::Finished)
+                }
+                // Cut short after the link was set aside: put it back.
+                (Some(false), Some(false)) => self
+                    .move_exclusive_blocking(aside, link)
+                    .is_ok()
+                    .then_some(LinkSwapSettle::Undone),
+                // Cut short before the set-aside link was removed: finish.
+                (Some(true), Some(false)) if link_now.is(EntryKind::Directory) => {
+                    removed_aside().then_some(LinkSwapSettle::Finished)
+                }
+                _ => None,
+            }
+        } else if aside_now.exists() == Some(false) && staging_is_folder {
+            // Cut short while the folder was being filled: undo.
+            matches!(
+                self.remove_links_and_empty_folders_blocking(staging),
+                super::BuiltFolderRemoval::Removed | super::BuiltFolderRemoval::AlreadyAbsent
+            )
+            .then_some(LinkSwapSettle::Undone)
+        } else {
+            None
+        };
+        settled.unwrap_or_else(|| {
+            tracing::warn!(
+                link = %link.display(),
+                "left an interrupted swap of a link for a folder of links as it is"
+            );
+            LinkSwapSettle::LeftAsIs
+        })
+    }
+
+    /// Move the filled folder `staging` onto `reserved`, an empty folder a
+    /// rename fallback left at the name: replacing it by rename on Unix, or
+    /// else removing it, only while it is empty, and moving onto the free
+    /// name.
+    fn fill_reserved_folder(&self, staging: &Path, reserved: &Path) -> bool {
+        if self.has_entries_blocking(reserved).ok() != Some(false) {
+            return false;
+        }
+        if cfg!(unix) && self.move_replacing_blocking(staging, reserved).is_ok() {
+            return true;
+        }
+        self.remove_blocking(reserved, Remove::EmptyDir).is_ok()
+            && self
+                .move_folder_to_free_name_blocking(staging, reserved)
+                .is_ok()
     }
 }

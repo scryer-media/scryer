@@ -190,6 +190,17 @@ pub fn normalize_known_audio_language_code(code: &str) -> Option<String> {
         })
 }
 
+/// The languages Scryer's metadata-language picker offers.
+pub const METADATA_LANGUAGE_CODES: [&str; 23] = [
+    "eng", "spa", "fra", "deu", "ita", "por", "kor", "zho", "jpn", "nld", "ces", "rus", "dan",
+    "ell", "fin", "hun", "nor", "pol", "ron", "srp", "swe", "tur", "ukr",
+];
+
+/// [`METADATA_LANGUAGE_CODES`] as a refusal's sentence lists them.
+pub fn metadata_language_choices() -> String {
+    METADATA_LANGUAGE_CODES.join(", ")
+}
+
 /// Normalize a language selected for metadata hydration.
 ///
 /// Metadata providers are deliberately limited to the language choices exposed
@@ -197,22 +208,9 @@ pub fn normalize_known_audio_language_code(code: &str) -> Option<String> {
 /// or release aliases intended for media-file detection.
 pub fn normalize_metadata_language_code(code: &str) -> Option<String> {
     let normalized = code.trim().to_ascii_lowercase();
-    matches!(
-        normalized.as_str(),
-        "eng"
-            | "spa"
-            | "fra"
-            | "deu"
-            | "ita"
-            | "por"
-            | "kor"
-            | "zho"
-            | "jpn"
-            | "nld"
-            | "ces"
-            | "rus"
-    )
-    .then_some(normalized)
+    METADATA_LANGUAGE_CODES
+        .contains(&normalized.as_str())
+        .then_some(normalized)
 }
 
 /// Languages a library or title may search release names under.
@@ -448,6 +446,7 @@ mod tests {
     fn normalizes_only_metadata_picker_languages() {
         for language in [
             "eng", "spa", "fra", "deu", "ita", "por", "kor", "zho", "jpn", "nld", "ces", "rus",
+            "dan", "ell", "fin", "hun", "nor", "pol", "ron", "srp", "swe", "tur", "ukr",
         ] {
             assert_eq!(
                 normalize_metadata_language_code(&language.to_ascii_uppercase()).as_deref(),
@@ -455,7 +454,7 @@ mod tests {
             );
         }
 
-        for language in ["en", "en-US", "ru", "ukr", "pob", "und", "", "  "] {
+        for language in ["en", "en-US", "ru", "nob", "heb", "pob", "und", "", "  "] {
             assert_eq!(
                 normalize_metadata_language_code(language),
                 None,

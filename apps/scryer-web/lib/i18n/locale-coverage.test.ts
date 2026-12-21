@@ -1,6 +1,17 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import cs from "./locales/cs.ts";
+import da from "./locales/da.ts";
+import el from "./locales/el.ts";
+import fi from "./locales/fi.ts";
+import hu from "./locales/hu.ts";
+import nb from "./locales/nb.ts";
+import pl from "./locales/pl.ts";
+import ro from "./locales/ro.ts";
+import sr from "./locales/sr.ts";
+import sv from "./locales/sv.ts";
+import tr from "./locales/tr.ts";
+import uk from "./locales/uk.ts";
 import de from "./locales/de.ts";
 import en from "./locales/en.ts";
 import es from "./locales/es.ts";
@@ -31,6 +42,17 @@ const COMPLETE_LOCALES: Record<string, LocaleDictionary> = {
   zh_CN,
   zh_HK,
   zh_TW,
+  da,
+  el,
+  fi,
+  hu,
+  nb,
+  pl,
+  ro,
+  sr,
+  sv,
+  tr,
+  uk,
 };
 
 const PLURAL_SUFFIX = /\.(zero|one|two|few|many|other)$/;

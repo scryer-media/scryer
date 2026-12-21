@@ -542,7 +542,7 @@ async fn narrow_subject_resolvers_match_the_full_resolver() {
         assert_eq!(monitoring(&monitored), monitoring(&full), "{kind} {id}");
 
         let (subject, title_subject) = app
-            .lifecycle_resolve_subject_with_title(kind, id, &title, &files, true)
+            .lifecycle_resolve_subject_with_title(kind, id, &title, &files, true, None)
             .await
             .expect("shared subject");
         assert_eq!(whole(&subject), whole(&full), "{kind} {id}");
@@ -563,7 +563,14 @@ async fn narrow_subject_resolvers_match_the_full_resolver() {
     }
     // A subject the title no longer holds is not found the same way.
     let gone = app
-        .lifecycle_resolve_subject_with_title("episode", "no-such-episode", &title, &files, true)
+        .lifecycle_resolve_subject_with_title(
+            "episode",
+            "no-such-episode",
+            &title,
+            &files,
+            true,
+            None,
+        )
         .await
         .expect_err("unknown episode");
     let gone_full = app
@@ -1185,6 +1192,296 @@ async fn a_file_replaced_after_its_deletion_was_planned_is_preserved_on_retry() 
         recorded_reasons
             .iter()
             .any(|reason| reason == crate::error_reasons::library::LIFECYCLE_DELETION_FILE_CHANGED),
+        "the journal records why the file was kept: {recorded_reasons:?}"
+    );
+}
+
+/// Write `path` again with the bytes it holds, through a new file renamed
+/// over it, so it is no longer the version a plan recorded.
+fn rewrite_with_the_same_bytes(path: &Path) -> Vec<u8> {
+    let bytes = std::fs::read(path).expect("read planned file");
+    let twin = path.with_file_name("movie.renumbered");
+    std::fs::write(&twin, &bytes).expect("write twin");
+    std::fs::rename(&twin, path).expect("renumber planned file");
+    bytes
+}
+
+/// The one deletion journal: its run id and its first file's entry.
+fn deletion_journal(runs: Vec<scryer_domain::LifecycleActionRun>) -> (String, serde_json::Value) {
+    let runs = crate::lib_tests::deletion_runs(runs);
+    assert_eq!(runs.len(), 1, "one journal, resumed: {runs:?}");
+    let detail: serde_json::Value = serde_json::from_str(&runs[0].detail).expect("parse journal");
+    (runs[0].id.clone(), detail["files"][0].clone())
+}
+
+async fn media_row_exists(fixture: &TitleFixture, media_file_id: &str) -> bool {
+    fixture
+        .execution
+        .app
+        .services
+        .library
+        .media_files
+        .get_media_file_by_id(media_file_id)
+        .await
+        .expect("read media row")
+        .is_some()
+}
+
+/// Run one evaluation and one action pass.
+async fn evaluate_and_act(
+    fixture: &TitleFixture,
+) -> crate::lifecycle_rules::LifecycleActionHandlingReport {
+    fixture
+        .execution
+        .app
+        .run_lifecycle_rule_evaluation_job()
+        .await
+        .expect("re-evaluate the planned deletion");
+    fixture
+        .execution
+        .app
+        .run_every_rule_action_pass_for_tests()
+        .await
+        .expect("an action pass")
+}
+
+/// A storage deletion whose plan is saved and held before its unlink, for a
+/// movie file with an unrelated neighbour beside it. Capacity stays low
+/// after the held pass; `on_reading` runs on every reading after it.
+async fn held_storage_deletion(
+    name: &str,
+    on_reading: Arc<dyn Fn() + Send + Sync>,
+) -> (
+    TitleFixture,
+    PathBuf,
+    String,
+    PathBuf,
+    crate::lifecycle_rules::storage::LifecycleStorageCapacityProbeGuard,
+) {
+    let held_pass = StdMutex::new(VecDeque::from_iter(
+        [low_readings_before_first_unlink(), vec![None]]
+            .into_iter()
+            .flatten(),
+    ));
+    let probe = install_lifecycle_storage_capacity_probe_for_test(Arc::new(move |_| {
+        let reading = held_pass
+            .lock()
+            .expect("capacity sequence lock")
+            .pop_front();
+        reading.unwrap_or_else(|| {
+            on_reading();
+            Some(capacity(100))
+        })
+    }))
+    .await;
+    let fixture = title_fixture(name, MediaFacet::Movie).await;
+    let (media_path, media_file_id) = add_movie_file(&fixture, &format!("{name}/movie.mkv")).await;
+    let neighbour = media_path.with_file_name("keep-me.txt");
+    std::fs::write(&neighbour, b"unrelated").expect("write neighbour");
+    arm_storage_title_deletion(&fixture).await;
+    let held = fixture
+        .execution
+        .app
+        .run_every_rule_action_pass_for_tests()
+        .await
+        .expect("persist the plan before the interrupted unlink");
+    assert_eq!(held.held, 1);
+    assert!(media_path.exists());
+    (fixture, media_path, media_file_id, neighbour, probe)
+}
+
+#[tokio::test]
+async fn a_planned_file_rewritten_with_the_same_bytes_is_refused_then_planned_again() {
+    // The delete step persists its plan, then capacity becomes unavailable
+    // before unlink. The file is then written again with the same bytes, so
+    // it no longer fits the plan's record. The next pass refuses it as
+    // changed and keeps it; the pass after plans it again from the file as
+    // it is and deletes it through the same guards.
+    let (fixture, media_path, media_file_id, neighbour, _probe) =
+        held_storage_deletion("Renumbered Plan", Arc::new(|| {})).await;
+    let bytes = rewrite_with_the_same_bytes(&media_path);
+
+    let refused = evaluate_and_act(&fixture).await;
+    assert_eq!((refused.executed, refused.failed), (0, 1));
+    let (run_id, file) = deletion_journal(fixture.execution.evaluation.all_action_runs().await);
+    assert_eq!(
+        file["error_reason"].as_str(),
+        Some(crate::error_reasons::library::LIFECYCLE_DELETION_FILE_CHANGED)
+    );
+    assert_eq!(file["completed"].as_bool(), Some(false));
+    assert_eq!(std::fs::read(&media_path).expect("planned file"), bytes);
+    assert_eq!(std::fs::read(&neighbour).expect("neighbour"), b"unrelated");
+    assert!(media_row_exists(&fixture, &media_file_id).await);
+
+    let replanned = evaluate_and_act(&fixture).await;
+    assert_eq!((replanned.executed, replanned.failed), (1, 0));
+    let (replanned_run_id, replanned_file) =
+        deletion_journal(fixture.execution.evaluation.all_action_runs().await);
+    assert_eq!(replanned_run_id, run_id);
+    assert_ne!(replanned_file["plan"], file["plan"], "planned again");
+    assert_eq!(replanned_file["completed"].as_bool(), Some(true));
+    assert!(replanned_file["error_reason"].is_null());
+    assert!(!media_path.exists());
+    assert_eq!(std::fs::read(&neighbour).expect("neighbour"), b"unrelated");
+    assert!(!media_row_exists(&fixture, &media_file_id).await);
+}
+
+#[tokio::test]
+async fn a_planned_file_that_changes_again_after_it_is_planned_again_is_kept() {
+    // Every reading after the refusing pass writes the file again, so it
+    // changes once more after the next pass plans it again and before its
+    // unlink: that pass refuses it again and keeps it.
+    let rewrite: Arc<StdMutex<Option<PathBuf>>> = Arc::default();
+    let on_reading = {
+        let rewrite = rewrite.clone();
+        Arc::new(move || {
+            if let Some(path) = rewrite.lock().expect("rewrite lock").as_deref() {
+                rewrite_with_the_same_bytes(path);
+            }
+        })
+    };
+    let (fixture, media_path, media_file_id, neighbour, _probe) =
+        held_storage_deletion("Restless Plan", on_reading).await;
+    let bytes = rewrite_with_the_same_bytes(&media_path);
+    let refused = evaluate_and_act(&fixture).await;
+    assert_eq!((refused.executed, refused.failed), (0, 1));
+    let (_, file) = deletion_journal(fixture.execution.evaluation.all_action_runs().await);
+
+    *rewrite.lock().expect("rewrite lock") = Some(media_path.clone());
+    let again = evaluate_and_act(&fixture).await;
+    assert_eq!((again.executed, again.failed), (0, 1));
+    let (_, again_file) = deletion_journal(fixture.execution.evaluation.all_action_runs().await);
+    assert_ne!(again_file["plan"], file["plan"], "planned again");
+    assert_eq!(
+        again_file["error_reason"].as_str(),
+        Some(crate::error_reasons::library::LIFECYCLE_DELETION_FILE_CHANGED)
+    );
+    assert_eq!(std::fs::read(&media_path).expect("planned file"), bytes);
+    assert_eq!(std::fs::read(&neighbour).expect("neighbour"), b"unrelated");
+    assert!(media_row_exists(&fixture, &media_file_id).await);
+}
+
+#[tokio::test]
+async fn a_changed_planned_file_now_a_directory_is_never_planned_again() {
+    // The planned file is refused as changed, then replaced by a folder. A
+    // folder is never a deletion target: the earlier plan stands and the
+    // folder and its contents are kept.
+    let (fixture, media_path, media_file_id, neighbour, _probe) =
+        held_storage_deletion("Folded Plan", Arc::new(|| {})).await;
+    rewrite_with_the_same_bytes(&media_path);
+    let refused = evaluate_and_act(&fixture).await;
+    assert_eq!((refused.executed, refused.failed), (0, 1));
+    let (_, file) = deletion_journal(fixture.execution.evaluation.all_action_runs().await);
+
+    std::fs::remove_file(&media_path).expect("remove planned file");
+    std::fs::create_dir(&media_path).expect("folder at the planned path");
+    let inside = media_path.join("inside.txt");
+    std::fs::write(&inside, b"kept").expect("write inside the folder");
+    let later = evaluate_and_act(&fixture).await;
+    assert_eq!(later.executed, 0);
+    let (_, later_file) = deletion_journal(fixture.execution.evaluation.all_action_runs().await);
+    assert_eq!(later_file["plan"], file["plan"], "the earlier plan stands");
+    assert_eq!(later_file["completed"].as_bool(), Some(false));
+    assert_eq!(std::fs::read(&inside).expect("inside the folder"), b"kept");
+    assert_eq!(std::fs::read(&neighbour).expect("neighbour"), b"unrelated");
+    assert!(media_row_exists(&fixture, &media_file_id).await);
+}
+
+#[tokio::test]
+async fn a_changed_planned_file_that_is_gone_keeps_its_earlier_plan() {
+    // The planned file is refused as changed, then removed by someone else.
+    // Nothing is left to record, so the earlier plan stands and the pass
+    // settles the file as the earlier plan does; the neighbour is kept.
+    let (fixture, media_path, _media_file_id, neighbour, _probe) =
+        held_storage_deletion("Vanished Plan", Arc::new(|| {})).await;
+    rewrite_with_the_same_bytes(&media_path);
+    let refused = evaluate_and_act(&fixture).await;
+    assert_eq!((refused.executed, refused.failed), (0, 1));
+    let (_, file) = deletion_journal(fixture.execution.evaluation.all_action_runs().await);
+
+    std::fs::remove_file(&media_path).expect("remove planned file");
+    evaluate_and_act(&fixture).await;
+    let (_, later_file) = deletion_journal(fixture.execution.evaluation.all_action_runs().await);
+    assert_eq!(later_file["plan"], file["plan"], "the earlier plan stands");
+    assert!(!media_path.exists());
+    assert_eq!(std::fs::read(&neighbour).expect("neighbour"), b"unrelated");
+}
+
+#[tokio::test]
+async fn a_planned_file_moved_to_an_added_quality_profile_is_kept_on_retry() {
+    // The delete step persists its plan, then capacity becomes unavailable
+    // before unlink. The file is then filed under an added quality profile,
+    // which no file deletion may touch, so the retry must keep it.
+    let _probe = install_lifecycle_storage_capacity_probe_for_test(scripted([
+        low_readings_before_first_unlink(),
+        vec![None],
+        low_readings_before_resumed_unlink(),
+        vec![Some(capacity(100)); 2],
+    ]))
+    .await;
+    let fixture = title_fixture("Synthetic Profile Quay", MediaFacet::Movie).await;
+    let (media_path, media_file_id) = add_movie_file(&fixture, "Quay/movie.mkv").await;
+    arm_storage_title_deletion(&fixture).await;
+
+    let held = fixture
+        .execution
+        .app
+        .run_every_rule_action_pass_for_tests()
+        .await
+        .expect("persist the plan before the interrupted unlink");
+    assert_eq!(held.held, 1);
+    assert!(media_path.exists());
+
+    let added = scryer_domain::ProfileSlot::parse_added("q00000000000000d4").expect("generated");
+    for file in fixture.execution.media_files.store.lock().await.iter_mut() {
+        if file.id == media_file_id {
+            file.profile_slot = added.clone();
+        }
+    }
+    fixture
+        .execution
+        .app
+        .run_lifecycle_rule_evaluation_job()
+        .await
+        .expect("re-evaluate the planned deletion");
+    let retried = fixture
+        .execution
+        .app
+        .run_every_rule_action_pass_for_tests()
+        .await
+        .expect("retry the planned deletion");
+    assert_eq!(retried.executed, 0);
+    assert!(media_path.exists(), "the moved file stays on disk");
+    assert!(
+        fixture
+            .execution
+            .app
+            .services
+            .library
+            .media_files
+            .get_media_file_by_id(&media_file_id)
+            .await
+            .expect("read retained media row")
+            .is_some()
+    );
+    let runs =
+        crate::lib_tests::deletion_runs(fixture.execution.evaluation.all_action_runs().await);
+    let recorded_reasons: Vec<String> = runs
+        .iter()
+        .filter_map(|run| serde_json::from_str::<serde_json::Value>(&run.detail).ok())
+        .flat_map(|detail| {
+            detail["files"]
+                .as_array()
+                .cloned()
+                .unwrap_or_default()
+                .into_iter()
+                .filter_map(|file| file["error_reason"].as_str().map(str::to_string))
+        })
+        .collect();
+    assert!(
+        recorded_reasons
+            .iter()
+            .any(|reason| reason == crate::error_reasons::lifecycle::FILE_OWNERSHIP_CHANGED),
         "the journal records why the file was kept: {recorded_reasons:?}"
     );
 }
@@ -1904,6 +2201,275 @@ async fn a_tracked_subtitle_outside_every_root_holds_the_manifest_before_video_d
     assert_eq!(held_steps.len(), 1);
     assert_eq!(held_steps[0].state, LifecycleActionStepState::Held);
     assert_eq!(held_steps[0].attempt, 1);
+}
+
+/// A recorded subtitle row for `media_file_id` at `path`.
+async fn record_subtitle(
+    subtitles: &TrackedSubtitleRepo,
+    fixture: &TitleFixture,
+    media_file_id: &str,
+    path: &Path,
+) {
+    subtitles
+        .insert(&SubtitleDownload {
+            id: Id::new().0,
+            media_file_id: media_file_id.to_string(),
+            title_id: fixture.title.id.clone(),
+            episode_id: None,
+            source_kind: ExternalSubtitleSourceKind::Discovered,
+            language: "eng".to_string(),
+            provider: None,
+            provider_file_id: None,
+            file_path: path.to_string_lossy().to_string(),
+            score: None,
+            hearing_impaired: false,
+            forced: false,
+            ai_translated: false,
+            machine_translated: false,
+            uploader: None,
+            release_info: None,
+            synced: false,
+            downloaded_at: Utc::now().to_rfc3339(),
+        })
+        .await
+        .expect("track subtitle");
+}
+
+fn write_fixture(path: &Path, bytes: &[u8]) {
+    std::fs::create_dir_all(path.parent().expect("fixture parent")).expect("fixture parent");
+    std::fs::write(path, bytes).expect("write fixture");
+}
+
+/// Deleting a video removes the subtitles in its `Subs` folder that are
+/// recorded for it, directly there or in the folder named after it, and they
+/// show in the preview. Everything else in `Subs` stays: unmatched files,
+/// another video's subtitles, a subtitle still recorded for another video,
+/// anything deeper, anything not a subtitle, and a linked subtitle with its
+/// target.
+#[tokio::test]
+async fn deleting_a_video_removes_its_matched_subs_folder_subtitles_and_nothing_else() {
+    let mut fixture = title_fixture("Subs Folder", MediaFacet::Movie).await;
+    let subtitles = Arc::new(TrackedSubtitleRepo::default());
+    fixture.execution.app = fixture
+        .execution
+        .app
+        .with_test_overrides(|services| services.with_subtitle_downloads(subtitles.clone()));
+    let (video_path, media_file_id) = add_movie_file(&fixture, "Subs Folder/movie.mkv").await;
+    let (other_video, other_file_id) = add_movie_file(&fixture, "Subs Folder/other.mkv").await;
+    let folder = video_path.parent().expect("video folder").to_path_buf();
+    let subs = folder.join("Subs");
+
+    let removed = [
+        folder.join("movie.eng.srt"),
+        subs.join("movie.eng.srt"),
+        subs.join("movie").join("3_French.srt"),
+    ];
+    for path in &removed {
+        write_fixture(path, b"matched");
+        record_subtitle(&subtitles, &fixture, &media_file_id, path).await;
+    }
+    let shared = subs.join("2_English.srt");
+    let other_episode = subs.join("other.eng.srt");
+    let unmatched = subs.join("unmatched.srt");
+    let not_subtitle = subs.join("notes.txt");
+    let deeper = subs.join("extra").join("movie").join("movie.ger.srt");
+    for path in [&shared, &other_episode, &unmatched, &not_subtitle, &deeper] {
+        write_fixture(path, b"survivor");
+    }
+    for (path, owner) in [
+        (&shared, &media_file_id),
+        (&shared, &other_file_id),
+        (&other_episode, &other_file_id),
+        (&deeper, &media_file_id),
+    ] {
+        record_subtitle(&subtitles, &fixture, owner, path).await;
+    }
+    #[cfg(unix)]
+    let linked = {
+        let target = fixture
+            .root
+            .parent()
+            .expect("fixture root parent")
+            .join("mount/movie.spa.srt");
+        write_fixture(&target, b"linked target");
+        let link = subs.join("movie.spa.srt");
+        std::os::unix::fs::symlink(&target, &link).expect("link subtitle");
+        record_subtitle(&subtitles, &fixture, &media_file_id, &link).await;
+        (link, target)
+    };
+
+    let app = &fixture.execution.app;
+    let preview = app
+        .preview_delete_media_file(&fixture.execution.user, &media_file_id)
+        .await
+        .expect("preview the delete");
+    assert_eq!(preview.media_count, 1, "{:?}", preview.sample_paths);
+    assert_eq!(preview.subtitle_count, 3, "{:?}", preview.sample_paths);
+    let subs_sample = removed[1].to_string_lossy().to_string();
+    assert!(
+        preview
+            .sample_paths
+            .iter()
+            .any(|sample| sample.ends_with("Subs/movie.eng.srt") || *sample == subs_sample),
+        "{:?}",
+        preview.sample_paths
+    );
+    app.delete_media_file(
+        &fixture.execution.user,
+        &media_file_id,
+        true,
+        Some(DeleteExecutionConfirmation {
+            preview_fingerprint: preview.fingerprint,
+            typed_confirmation: None,
+        }),
+    )
+    .await
+    .expect("delete the video");
+
+    assert!(!video_path.exists(), "the video is deleted");
+    for path in &removed {
+        assert!(!path.exists(), "{} goes with its video", path.display());
+    }
+    for path in [&shared, &other_episode, &unmatched, &not_subtitle, &deeper] {
+        assert_eq!(
+            std::fs::read(path).expect("survivor"),
+            b"survivor",
+            "{}",
+            path.display()
+        );
+    }
+    assert_eq!(std::fs::read(&other_video).expect("other video"), b"video");
+    assert!(subs.is_dir(), "the Subs folder stays");
+    #[cfg(unix)]
+    {
+        let (link, target) = linked;
+        assert_eq!(std::fs::read_link(&link).expect("link stays"), target);
+        assert_eq!(std::fs::read(&target).expect("target"), b"linked target");
+    }
+}
+
+/// When the video's delete is refused, its `Subs` folder subtitles stay.
+#[tokio::test]
+async fn a_refused_video_delete_leaves_its_subs_folder_subtitles() {
+    let mut fixture = title_fixture("Subs Refused", MediaFacet::Movie).await;
+    let subtitles = Arc::new(TrackedSubtitleRepo::default());
+    fixture.execution.app = fixture
+        .execution
+        .app
+        .with_test_overrides(|services| services.with_subtitle_downloads(subtitles.clone()));
+    let (video_path, media_file_id) = add_movie_file(&fixture, "Subs Refused/movie.mkv").await;
+    let in_subs = video_path
+        .parent()
+        .expect("video folder")
+        .join("Subs")
+        .join("movie.eng.srt");
+    write_fixture(&in_subs, b"in subs");
+    record_subtitle(&subtitles, &fixture, &media_file_id, &in_subs).await;
+    // A recorded subtitle outside the title's folder refuses the delete.
+    let outside = fixture
+        .root
+        .parent()
+        .expect("fixture root parent")
+        .join("outside/movie.eng.srt");
+    write_fixture(&outside, b"outside");
+    record_subtitle(&subtitles, &fixture, &media_file_id, &outside).await;
+
+    let app = &fixture.execution.app;
+    let refusal = app
+        .preview_delete_media_file(&fixture.execution.user, &media_file_id)
+        .await
+        .expect_err("the delete is refused");
+    assert_eq!(
+        refusal.validation_reason(),
+        Some(crate::error_reasons::library::RECORDED_SUBTITLE_PATH_OUTSIDE_TITLE_S_OWNED_FOLDER)
+    );
+    app.delete_media_file(&fixture.execution.user, &media_file_id, true, None)
+        .await
+        .expect_err("the delete is refused");
+    assert_eq!(std::fs::read(&video_path).expect("video"), b"video");
+    assert_eq!(std::fs::read(&in_subs).expect("subs subtitle"), b"in subs");
+    assert_eq!(std::fs::read(&outside).expect("outside"), b"outside");
+}
+
+/// A linked file whose link stays inside the title folder, with a linked
+/// subtitle beside it whose target is outside every root: deleting the file
+/// removes the file's link and leaves the subtitle's link and both targets.
+#[cfg(unix)]
+#[tokio::test]
+async fn a_linked_subtitle_neither_blocks_nor_joins_its_videos_deletion() {
+    let _probe =
+        install_lifecycle_storage_capacity_probe_for_test(Arc::new(|_| Some(capacity(100)))).await;
+    let mut fixture = title_fixture("Linked Subtitle", MediaFacet::Movie).await;
+    let subtitles = Arc::new(TrackedSubtitleRepo::default());
+    fixture.execution.app = fixture
+        .execution
+        .app
+        .with_test_overrides(|services| services.with_subtitle_downloads(subtitles.clone()));
+    let (video_path, media_file_id) = add_movie_file(&fixture, "Linked Subtitle/movie.mkv").await;
+    let folder = video_path.parent().expect("video folder").to_path_buf();
+    let video_target = folder.join("store").join("movie.mkv");
+    std::fs::create_dir_all(video_target.parent().unwrap()).unwrap();
+    std::fs::rename(&video_path, &video_target).unwrap();
+    std::os::unix::fs::symlink(&video_target, &video_path).unwrap();
+
+    let subtitle_target = fixture
+        .root
+        .parent()
+        .expect("fixture root parent")
+        .join("mount/movie.eng.srt");
+    let target_neighbour = subtitle_target.with_file_name("keep-me.srt");
+    std::fs::create_dir_all(subtitle_target.parent().unwrap()).unwrap();
+    std::fs::write(&subtitle_target, b"linked subtitle").unwrap();
+    std::fs::write(&target_neighbour, b"unrelated").unwrap();
+    let subtitle_link = folder.join("movie.eng.srt");
+    std::os::unix::fs::symlink(&subtitle_target, &subtitle_link).unwrap();
+    let neighbour = folder.join("keep-me.txt");
+    std::fs::write(&neighbour, b"unrelated").unwrap();
+    subtitles
+        .insert(&SubtitleDownload {
+            id: Id::new().0,
+            media_file_id,
+            title_id: fixture.title.id.clone(),
+            episode_id: None,
+            source_kind: ExternalSubtitleSourceKind::Discovered,
+            language: "eng".to_string(),
+            provider: None,
+            provider_file_id: None,
+            file_path: subtitle_link.to_string_lossy().to_string(),
+            score: None,
+            hearing_impaired: false,
+            forced: false,
+            ai_translated: false,
+            machine_translated: false,
+            uploader: None,
+            release_info: None,
+            synced: false,
+            downloaded_at: Utc::now().to_rfc3339(),
+        })
+        .await
+        .expect("track linked subtitle");
+
+    arm_storage_title_deletion(&fixture).await;
+    let report = fixture
+        .execution
+        .app
+        .run_every_rule_action_pass_for_tests()
+        .await
+        .expect("delete the title's files");
+    assert_eq!(report.executed, 1, "{report:?}");
+    assert!(
+        std::fs::symlink_metadata(&video_path).is_err(),
+        "the file's link is deleted"
+    );
+    assert_eq!(std::fs::read(&video_target).unwrap(), b"video");
+    assert_eq!(
+        std::fs::read_link(&subtitle_link).unwrap(),
+        subtitle_target,
+        "the subtitle's link stays"
+    );
+    assert_eq!(std::fs::read(&subtitle_target).unwrap(), b"linked subtitle");
+    assert_eq!(std::fs::read(&target_neighbour).unwrap(), b"unrelated");
+    assert_eq!(std::fs::read(&neighbour).unwrap(), b"unrelated");
 }
 
 /// Scheduled evaluation over a storage rule, with no scripted figure: the

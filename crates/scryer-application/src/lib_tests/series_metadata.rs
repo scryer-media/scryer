@@ -150,6 +150,85 @@ async fn series_hydration_persists_and_clears_episode_image_url() {
 }
 
 #[tokio::test]
+async fn a_first_still_from_hydration_asks_for_the_titles_masters() {
+    use super::overlay_settings_store::{
+        SettingsOnlyOverlayStore, settings_only_overlays_keeping_masters,
+    };
+    let (app, user) = bootstrap();
+    let overlays =
+        settings_only_overlays_keeping_masters(Arc::new(SettingsOnlyOverlayStore::default()));
+    let app = app.with_test_overrides(|services| services.with_poster_overlays(Some(overlays)));
+    let asked = || {
+        app.poster_overlays()
+            .expect("overlays")
+            .take_episode_master_request()
+    };
+    let title = app
+        .add_title(
+            &user,
+            NewTitle {
+                name: "Late Stills".into(),
+                facet: MediaFacet::Series,
+                monitored: true,
+                external_ids: vec![ExternalId::new("tvdb_id", "880077")],
+                ..Default::default()
+            },
+        )
+        .await
+        .expect("create title");
+    let seasons = vec![SeasonMetadata {
+        tvdb_id: 880_701,
+        tmdb_id: None,
+        number: 1,
+        label: "Season 1".into(),
+        episode_type: "official".into(),
+    }];
+    let mut episodes = vec![EpisodeMetadata {
+        tvdb_id: 880_711,
+        tmdb_id: None,
+        episode_number: 1,
+        name: "Before Its Still".into(),
+        aired: "2026-01-01".into(),
+        runtime_minutes: 24,
+        is_filler: false,
+        is_recap: false,
+        overview: String::new(),
+        absolute_number: "1".into(),
+        contiguous_absolute_number: None,
+        season_number: 1,
+        image_url: String::new(),
+    }];
+    app.create_series_seasons_and_episodes(&title, &seasons, &episodes, &[], &[])
+        .await;
+    assert!(
+        asked().is_empty(),
+        "a new episode has no file to keep a still for"
+    );
+
+    // The still arrives on a later refresh: the title's masters are asked for.
+    episodes[0].image_url = "https://image.tmdb.org/t/p/original/late-still.jpg".into();
+    app.create_series_seasons_and_episodes(&title, &seasons, &episodes, &[], &[])
+        .await;
+    let request = asked();
+    assert_eq!(
+        request.titles.into_iter().collect::<Vec<_>>(),
+        vec![title.id.clone()]
+    );
+    assert!(!request.all);
+
+    // Nothing changed: nothing asked.
+    app.create_series_seasons_and_episodes(&title, &seasons, &episodes, &[], &[])
+        .await;
+    assert!(asked().is_empty());
+
+    // A changed still keeps the master already fetched: nothing asked.
+    episodes[0].image_url = "https://image.tmdb.org/t/p/original/other-still.jpg".into();
+    app.create_series_seasons_and_episodes(&title, &seasons, &episodes, &[], &[])
+        .await;
+    assert!(asked().is_empty());
+}
+
+#[tokio::test]
 async fn series_hydration_refreshes_episode_air_dates_and_clears_one_upstream_drops() {
     let (app, user) = bootstrap();
     let title = app
@@ -2644,4 +2723,136 @@ async fn an_all_season_pilots_show_monitors_the_first_episode_of_every_season() 
             ("2".to_string(), true, vec!["1".to_string()]),
         ]
     );
+}
+
+/// First season monitors every episode of season 1 and leaves later seasons
+/// unmonitored.
+#[tokio::test]
+async fn a_first_season_show_monitors_every_episode_of_season_one_only() {
+    assert_eq!(
+        pilot_monitoring_after_add("firstseason").await,
+        vec![
+            (
+                "1".to_string(),
+                true,
+                vec!["1".to_string(), "2".to_string(), "3".to_string()]
+            ),
+            ("2".to_string(), false, vec![]),
+        ]
+    );
+}
+
+/// Under first season, a refresh monitors a new season 1 episode and leaves
+/// new episodes of unopened later seasons unmonitored.
+#[tokio::test]
+async fn a_first_season_refresh_follows_season_one_only() {
+    let added = pilot_refresh_adds_an_episode("firstseason", MediaFacet::Series, &[], false).await;
+    assert_eq!(added, vec![(1, true), (2, false), (3, false)]);
+}
+
+/// Under first season, a later season opened in full (as a rolling lifecycle
+/// rule does) follows the show: the episode a refresh adds is monitored.
+#[tokio::test]
+async fn a_first_season_refresh_monitors_a_new_episode_of_an_opened_season() {
+    let (app, user) = bootstrap();
+    let title = app
+        .add_title(
+            &user,
+            NewTitle {
+                name: "Synthetic First Season Show".into(),
+                facet: MediaFacet::Series,
+                monitored: true,
+                tags: vec!["scryer:monitor-type:firstseason".to_string()],
+                external_ids: vec![],
+                min_availability: None,
+                ..Default::default()
+            },
+        )
+        .await
+        .expect("create title");
+    let seasons = (1..=3)
+        .map(|number| SeasonMetadata {
+            tvdb_id: 882_400 + i64::from(number),
+            tmdb_id: None,
+            number,
+            label: format!("Season {number}"),
+            episode_type: "official".into(),
+        })
+        .collect::<Vec<_>>();
+    let episodes = |count: i32| {
+        (1..=3)
+            .flat_map(move |season| (1..=count).map(move |number| (season, number)))
+            .map(|(season, number)| EpisodeMetadata {
+                tvdb_id: 882_500 + i64::from(season * 10 + number),
+                tmdb_id: None,
+                episode_number: number,
+                name: format!("Episode {season}x{number}"),
+                aired: "2020-01-01".into(),
+                runtime_minutes: 24,
+                is_filler: false,
+                is_recap: false,
+                overview: String::new(),
+                absolute_number: String::new(),
+                contiguous_absolute_number: None,
+                season_number: season,
+                image_url: String::new(),
+            })
+            .collect::<Vec<_>>()
+    };
+    app.create_series_seasons_and_episodes(&title, &seasons, &episodes(3), &[], &[])
+        .await;
+
+    let season_two = app
+        .list_collections(&user, &title.id)
+        .await
+        .expect("list collections")
+        .into_iter()
+        .find(|collection| {
+            collection.collection_type == CollectionType::Season
+                && collection.collection_index == "2"
+        })
+        .expect("season 2");
+    let shows = &app.services.catalog.shows;
+    shows
+        .set_collections_monitored(std::slice::from_ref(&season_two.id), true)
+        .await
+        .expect("monitor season 2");
+    for episode in shows
+        .list_episodes_for_title(&title.id)
+        .await
+        .expect("list episodes")
+        .into_iter()
+        .filter(|row| row.season_number.as_deref() == Some("2"))
+    {
+        shows
+            .update_episode(
+                &episode.id,
+                crate::contracts::EpisodeUpdate {
+                    monitored: Some(true),
+                    ..Default::default()
+                },
+            )
+            .await
+            .expect("monitor season 2 episode");
+    }
+
+    app.create_series_seasons_and_episodes(&title, &seasons, &episodes(4), &[], &[])
+        .await;
+    let stored = shows
+        .list_episodes_for_title(&title.id)
+        .await
+        .expect("list episodes");
+    let added = (1..=3)
+        .map(|season| {
+            let row = stored
+                .iter()
+                .find(|row| {
+                    row.season_number.as_deref() == Some(&season.to_string())
+                        && row.episode_number.as_deref() == Some("4")
+                })
+                .expect("added episode");
+            (season, row.monitored)
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(added, vec![(1, true), (2, true), (3, false)]);
 }

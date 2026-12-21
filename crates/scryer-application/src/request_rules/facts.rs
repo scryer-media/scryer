@@ -38,7 +38,7 @@ use crate::ports::TitleExternalIdLookup;
 use crate::{AppResult, AppUseCase};
 
 /// Snapshot group names the fact builder asks [`MediaRequestMetadataSnapshot::is_missing`]
-/// about. They match the group vocabulary WP3 writes into `missing`.
+/// about. They match the group vocabulary written into `missing`.
 const GROUP_CONTENT_RATINGS: &str = "content_ratings";
 const GROUP_GENRES: &str = "genres";
 const GROUP_MDBLIST: &str = "mdblist";
@@ -1440,8 +1440,7 @@ impl AppUseCase {
             provider: subscription.source.provider,
             owner_is_requester: subscription.owner_user_id == actor.id,
             owner_list_policy: policy
-                .map(|policy| policy.policy)
-                .unwrap_or_default()
+                .map_or_default(|policy| policy.policy)
                 .as_str()
                 .to_string(),
             rank: draft.list_rank,

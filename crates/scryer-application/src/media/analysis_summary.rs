@@ -22,7 +22,7 @@ fn summarize_facts(details: &AnalysisDetails) -> MediaFileAnalysis {
     let audio: Vec<&StreamDetail> = details.program_streams(StreamKind::Audio).collect();
     let subtitles: Vec<&StreamDetail> = details.program_streams(StreamKind::Subtitle).collect();
     let primary_audio = details.primary_audio();
-    let (video_width, video_height) = video.map(StreamDetail::picture_size).unwrap_or_default();
+    let (video_width, video_height) = video.map_or_default(StreamDetail::picture_size);
 
     MediaFileAnalysis {
         details: AnalysisDetails::default(),
@@ -82,6 +82,8 @@ fn summarize_facts(details: &AnalysisDetails) -> MediaFileAnalysis {
                 name: stream.name.clone(),
                 forced: stream.metadata.disposition.forced == Some(true),
                 default: stream.metadata.disposition.default == Some(true),
+                commentary: stream.metadata.disposition.commentary == Some(true),
+                hearing_impaired: stream.metadata.disposition.hearing_impaired == Some(true),
             })
             .collect(),
         has_multiaudio: audio.len() > 1,
@@ -333,6 +335,7 @@ mod tests {
         let signals = |dolby_vision, hdr10plus, hdr10, hlg| HdrCapabilities {
             dolby_vision,
             hdr10plus,
+            hdr10plus_examined: true,
             hdr10,
             hlg,
             pq: Some(true),

@@ -8,9 +8,7 @@ import {
   fromUiThemeValue,
   getNextTheme,
   isDarkTheme,
-  migrateStoredTheme,
   SELECTABLE_THEMES,
-  THEME_CLASS_NAMES,
   toUiThemeValue,
 } from "./theme.ts";
 
@@ -26,50 +24,18 @@ test("active themes retain light, dark, and system behavior", () => {
   assert.equal(isDarkTheme("dark"), true);
 });
 
-test("retired theme values normalize to dark and are never emitted", () => {
-  assert.equal(fromUiThemeValue("PRIDE"), "dark");
-  assert.equal(toUiThemeValue("pride"), "DARK");
-  assert.equal(getNextTheme("pride"), "system");
-  assert.equal(isDarkTheme("pride"), true);
-  assert.equal(THEME_CLASS_NAMES.pride, "dark");
-});
-
-test("stored theme migration is idempotent and leaves other preferences alone", () => {
-  for (const initial of ["pride", "light", "dark", "system", null]) {
-    let value = initial;
-    let writes = 0;
-    const storage = {
-      getItem(key: string) {
-        assert.equal(key, "theme");
-        return value;
-      },
-      setItem(key: string, next: string) {
-        assert.equal(key, "theme");
-        value = next;
-        writes += 1;
-      },
-    };
-    migrateStoredTheme(storage);
-    migrateStoredTheme(storage);
-    assert.equal(value, initial === "pride" ? "dark" : initial);
-    assert.equal(writes, initial === "pride" ? 1 : 0);
-  }
-});
-
-test("provider bootstrap applies dark for legacy read-only storage and preserves system themes", () => {
+test("provider bootstrap applies the stored theme and follows the system", () => {
   const markup = renderToStaticMarkup(
     createElement(ThemeProvider, {
       attribute: "class",
       defaultTheme: "dark",
       enableSystem: true,
       themes: [...SELECTABLE_THEMES],
-      value: THEME_CLASS_NAMES,
     }),
   );
   const script = markup.match(/<script[^>]*>([\s\S]*?)<\/script>/)?.[1];
   assert.ok(script, "provider must render its initial theme script");
   for (const [stored, systemDark, expected] of [
-    ["pride", false, "dark"],
     ["light", true, "light"],
     ["dark", false, "dark"],
     ["system", true, "dark"],

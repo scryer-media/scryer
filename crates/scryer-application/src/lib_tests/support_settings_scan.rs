@@ -1,5 +1,10 @@
 use super::*;
 
+/// A movie file name template that names an added quality profile, so a
+/// library can keep that profile's files beside the main profile's.
+pub(super) const PROFILE_NAMING_MOVIE_TEMPLATE: &str =
+    "{title} ({year}) - {quality}{?quality_profile: - {quality_profile}}.{ext}";
+
 #[derive(Default)]
 pub(super) struct MockIndexerConfigRepo {
     pub(super) store: Arc<Mutex<Vec<IndexerConfig>>>,
@@ -936,6 +941,8 @@ impl IndexerConfigRepository for MockIndexerConfigRepo {
             max_queries_per_minute,
             max_requests_per_month,
             max_grabs_per_month,
+            max_requests_per_day,
+            max_grabs_per_day,
             is_enabled,
             enable_interactive_search,
             enable_auto_search,
@@ -977,6 +984,12 @@ impl IndexerConfigRepository for MockIndexerConfigRepo {
         }
         if let Some(max_grabs_per_month) = max_grabs_per_month {
             item.max_grabs_per_month = max_grabs_per_month;
+        }
+        if let Some(max_requests_per_day) = max_requests_per_day {
+            item.max_requests_per_day = max_requests_per_day;
+        }
+        if let Some(max_grabs_per_day) = max_grabs_per_day {
+            item.max_grabs_per_day = max_grabs_per_day;
         }
         if let Some(is_enabled) = is_enabled {
             item.is_enabled = is_enabled;

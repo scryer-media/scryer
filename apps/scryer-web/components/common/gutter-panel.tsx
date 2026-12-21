@@ -139,6 +139,7 @@ export function GutterPanel({
       <aside
         ref={panelRef}
         id={id}
+        data-slot="gutter-panel"
         aria-label={label}
         tabIndex={-1}
         style={{ top: frame.top, right: frame.right, width: frame.width }}
@@ -158,6 +159,7 @@ export function GutterPanel({
       >
         <div
           ref={scrollRef}
+          data-slot="gutter-panel-scroll"
           onScroll={measureOverflow}
           className="scry-scroll min-h-0 flex-1 overflow-y-auto"
         >
@@ -169,10 +171,12 @@ export function GutterPanel({
           <>
             <div
               aria-hidden="true"
+              data-slot="gutter-panel-fade"
               className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-14 bg-gradient-to-b from-transparent to-[var(--scry-bg)]"
             />
             <button
               type="button"
+              data-slot="gutter-panel-more"
               aria-label={`${label}: scroll down`}
               onClick={scrollByPage}
               className={cn(

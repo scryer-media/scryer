@@ -206,12 +206,19 @@ impl AppUseCase {
         let initial_snapshot =
             ExternalImportMonitorWarmupProgressSnapshot::new(scryer_domain::Id::new().0);
 
-        Ok(self
+        let begin = self
             .runtime
             .imports
             .external_import_warmup_orchestrator
             .begin(&actor.id, connection_fingerprint, initial_snapshot)
-            .await)
+            .await;
+        if begin.created {
+            self.record_external_import_warmup_run(
+                actor.id.clone(),
+                begin.snapshot.session_id.clone(),
+            );
+        }
+        Ok(begin)
     }
 
     pub async fn prune_terminal_external_import_warmup_sessions(

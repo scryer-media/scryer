@@ -30,9 +30,9 @@ pub(crate) enum PendingGrabOutcome {
     /// The release remains the best choice, but its delay profile still holds
     /// it. The caller must not try a lower-ranked release.
     Parked,
-    /// The indexer no longer serves this artifact. A standby walk expires only
-    /// that row and tries the next candidate; other callers defer without a
-    /// blocklist entry.
+    /// The indexer no longer serves this artifact. The standby walk and the
+    /// delay-expiry promoter expire only that row and try the next candidate;
+    /// nothing is blocklisted.
     SourceGone,
     Rejected,
     /// Admission refused the release because a release already queued or
@@ -137,6 +137,54 @@ pub(crate) fn pending_release_claims_scope(release: &PendingRelease) -> bool {
         )
 }
 
+/// The shortest wait before a release no download client could take is tried
+/// again.
+const DOWNLOAD_CLIENT_UNAVAILABLE_MIN_BACKOFF_MINUTES: i64 = 15;
+/// The longest wait before a release no download client could take is tried
+/// again.
+const DOWNLOAD_CLIENT_UNAVAILABLE_MAX_BACKOFF_HOURS: i64 = 6;
+
+/// When a release parked because no download client could take it is tried
+/// again.
+///
+/// Every retry fetches the release's artifact from its indexer before the
+/// client is asked, so retries are spaced out: the wait is the time since the
+/// release was first seen, kept between 15 minutes and 6 hours. A release that
+/// keeps being refused therefore waits about twice as long each time.
+pub(crate) fn download_client_unavailable_retry_at(
+    first_seen_at: chrono::DateTime<Utc>,
+    now: chrono::DateTime<Utc>,
+) -> chrono::DateTime<Utc> {
+    let backoff = (now - first_seen_at).clamp(
+        Duration::minutes(DOWNLOAD_CLIENT_UNAVAILABLE_MIN_BACKOFF_MINUTES),
+        Duration::hours(DOWNLOAD_CLIENT_UNAVAILABLE_MAX_BACKOFF_HOURS),
+    );
+    now + backoff
+}
+
+/// The retry time of a row that was parked because no download client could
+/// take it and is still waiting out that backoff; `None` for any other row.
+/// Until then the row is not submitted again, so its artifact is not fetched.
+pub(crate) fn pending_release_client_backoff_until(
+    release: &PendingRelease,
+    now: &chrono::DateTime<Utc>,
+) -> Option<chrono::DateTime<Utc>> {
+    let parked_for_client = release
+        .last_decision_code
+        .as_deref()
+        .and_then(crate::acquisition_release_search::ReleaseAutoDecisionCode::parse)
+        == Some(
+            crate::acquisition_release_search::ReleaseAutoDecisionCode::DownloadClientUnavailable,
+        );
+    if !parked_for_client {
+        return None;
+    }
+    chrono::DateTime::parse_from_rfc3339(&release.delay_until)
+        .ok()
+        .map(|eligible_at| eligible_at.with_timezone(&Utc))
+        .filter(|eligible_at| eligible_at > now)
+}
+
 /// The pending lane's numbering translation. The parked release's posted date
 /// is the reference date, exactly as the RSS and search lanes read theirs, so a
 /// community reading that is also a valid literal one can be corroborated by
@@ -231,6 +279,7 @@ impl AppUseCase {
             release_age_unknown: false,
             // Test-only helper built from loose fields: no listing in hand.
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         };
 
         match self
@@ -302,13 +351,18 @@ impl AppUseCase {
             releases.sort_by_key(|release| std::cmp::Reverse(release.release_score));
             return;
         };
-        let Ok(profile) = self.resolve_quality_profile_for_title(&title).await else {
+        // The rows rank under the profile they wait for.
+        let Ok(profile) = self
+            .resolve_quality_profile_for_title_in_slot(&title, None, &wanted.profile_slot)
+            .await
+        else {
             releases.sort_by_key(|release| std::cmp::Reverse(release.release_score));
             return;
         };
         let context = self
             .resolve_canonical_scoring_context(&title, &profile)
-            .await;
+            .await
+            .for_profile_slot(wanted.profile_slot.clone());
         let catalog_episodes = self
             .services
             .catalog
@@ -459,7 +513,7 @@ impl AppUseCase {
         let membership = self
             .scope_membership_for_with_reads(title, scope, reads)
             .await;
-        self.queued_releases_with_grabbed_claims(
+        self.queued_releases_with_grabbed_claims_with_reads(
             queued,
             title,
             &membership.view(),
@@ -469,11 +523,12 @@ impl AppUseCase {
                 collections: catalog_collections,
             },
             include_recent_missing,
+            reads,
         )
         .await
     }
 
-    /// Park the best candidate of a scope for human review (Pillar A3): the
+    /// Park the best candidate of a scope for human review: the
     /// auto path rejected it as `ambiguous_identity`, so it is neither grabbed
     /// nor silently dropped. The row carries no delay semantics — the expiry
     /// processor only reads `waiting` rows — and is resolved by the existing
@@ -555,6 +610,7 @@ impl AppUseCase {
             ),
             release_age_unknown: false,
             release_listing_json: ReleaseListingSnapshot::json_for_candidate(candidate, now),
+            profile_slot: wanted.profile_slot.clone(),
         };
 
         match self
@@ -582,7 +638,7 @@ impl AppUseCase {
     /// Process pending releases whose delay has expired.
     /// Called periodically from the acquisition poller.
     pub async fn process_expired_pending_releases(&self) -> AppResult<u32> {
-        let now = Utc::now();
+        let now = self.runtime.environment.now();
         let now_str = now.to_rfc3339();
 
         let expired = self
@@ -731,6 +787,40 @@ impl AppUseCase {
                             .expire_pending_release(&pr.id, "pending_release_rejected")
                             .await;
                     }
+                    Ok(PendingGrabOutcome::SubmitRefused(RefusedSubmission {
+                        submit_unavailable: true,
+                    })) => {
+                        // Each retry fetches the artifact again, so the row
+                        // waits out a backoff instead of coming due next tick.
+                        let retry_at = download_client_unavailable_retry_at(
+                            crate::quality_profile::parse_published_at(&pr.added_at).unwrap_or(now),
+                            now,
+                        );
+                        info!(
+                            release = pr.release_title.as_str(),
+                            retry_at = %retry_at,
+                            "pending release: download client unavailable, keeping release pending"
+                        );
+                        if let Err(error) = self
+                            .services
+                            .workflow
+                            .pending_releases
+                            .defer_waiting_pending_release(
+                                &pr.id,
+                                &retry_at.to_rfc3339(),
+                                crate::acquisition_release_search::ReleaseAutoDecisionCode::DownloadClientUnavailable
+                                    .as_str(),
+                            )
+                            .await
+                        {
+                            warn!(
+                                error = %error,
+                                release = pr.release_title.as_str(),
+                                "pending release: failed to record download client backoff"
+                            );
+                        }
+                        break;
+                    }
                     Ok(PendingGrabOutcome::Deferred | PendingGrabOutcome::SubmitRefused(_)) => {
                         info!(
                             release = pr.release_title.as_str(),
@@ -739,11 +829,22 @@ impl AppUseCase {
                         break;
                     }
                     Ok(PendingGrabOutcome::SourceGone) => {
+                        // Not blocklisted, but the indexer will not serve it
+                        // again: retire the row and try the next one.
                         info!(
                             release = pr.release_title.as_str(),
-                            "pending release: source gone outside standby walk; keeping it pending"
+                            "pending release: download source is gone, expiring it"
                         );
-                        break;
+                        let _ = self
+                            .services
+                            .workflow
+                            .pending_releases
+                            .expire_pending_release(
+                                &pr.id,
+                                crate::acquisition_release_search::ReleaseAutoDecisionCode::DownloadSourceGone
+                                    .as_str(),
+                            )
+                            .await;
                     }
                     Ok(PendingGrabOutcome::Parked) => {
                         info!(
@@ -1065,7 +1166,7 @@ impl AppUseCase {
         .await?;
         // Dismissing a review row is a verdict, not a deferral: burn the release
         // so the same ambiguous release cannot be re-offered and the scope
-        // converges on a different candidate (Pillar A3). The per-title
+        // converges on a different candidate. The per-title
         // blocklist entry is what search-time exclusion consults (and what the
         // operator can remove); the Failed attempt is the audit record.
         if pr.status == PendingReleaseStatus::NeedsReview {
@@ -1438,7 +1539,14 @@ impl AppUseCase {
         // is resolved before the series-pack check so that check reads its
         // missing-share threshold from the same profile the grab scores under.
         let upgrade_context = match self
-            .resolve_upgrade_context_for_scope(&title, None, &existing_files, &cutoff_scope)
+            .resolve_upgrade_context_for_scope_in_slot(
+                &title,
+                None,
+                &existing_files,
+                &cutoff_scope,
+                &wanted.profile_slot,
+                Some(&reads),
+            )
             .await
         {
             Ok(context) => context,
@@ -1452,8 +1560,10 @@ impl AppUseCase {
             }
         };
         if is_series_pack && trigger != PendingGrabTrigger::StandbyOperator {
+            // Only this profile's own files and downloads own an episode.
             let mut owned_episode_ids = existing_files
                 .iter()
+                .filter(|file| file.profile_slot == wanted.profile_slot)
                 .filter_map(|file| file.episode_id.clone())
                 .collect::<std::collections::HashSet<_>>();
             let submissions = match self
@@ -1503,6 +1613,7 @@ impl AppUseCase {
             owned_episode_ids.extend(
                 crate::acquisition_coverage::in_flight_series_pack_episode_ids(
                     &catalog_episodes,
+                    &wanted.profile_slot,
                     &submissions,
                     &tracked_states,
                     &dl_snapshot,
@@ -1525,7 +1636,8 @@ impl AppUseCase {
         // queued — the wait is exactly when the library can have moved on.
         let scoring_context = self
             .resolve_canonical_scoring_context(&title, &upgrade_context.profile)
-            .await;
+            .await
+            .for_profile_slot(wanted.profile_slot.clone());
 
         // **Re-scored, not remembered** (D13/D20). The stored `release_score` was
         // written when the release was parked, under whatever profile, persona,
@@ -1619,6 +1731,7 @@ impl AppUseCase {
             // D18: the grab lanes, and only the grab lanes, treat in-flight
             // submissions as pseudo-incumbents.
             applies_to_queue: true,
+            archival_tier_index: upgrade_context.profile.criteria.archival_tier_index(),
         };
         // Tier, revision and score all out of the one derivation, so the parked
         // release cannot be compared by facts that disagree with each other.
@@ -1909,6 +2022,7 @@ impl AppUseCase {
             source_provider_name: pr.indexer_source.clone(),
             release_size_bytes: pr.release_size_bytes,
             release_listing_json: release_listing_json.clone(),
+            profile_slot: wanted.profile_slot.clone(),
         };
         let canonical_result = if trigger == PendingGrabTrigger::StandbyOperator {
             self.submit_canonical_download_locked(intent, true).await
@@ -1933,6 +2047,22 @@ impl AppUseCase {
                 | CanonicalDownloadSubmissionOutcome::Deferred,
             ) => {
                 return Ok(PendingGrabOutcome::Deferred);
+            }
+            Ok(CanonicalDownloadSubmissionOutcome::HeldForOtherProfile) => {
+                // Another quality profile is downloading this release; that
+                // is not this profile's grab, so the row moves on.
+                crate::acquisition_workflow::record_pending_release_decision(
+                    self,
+                    wanted,
+                    &title,
+                    pr,
+                    candidate_score,
+                    crate::acquisition_release_search::ReleaseAutoDecisionCode::HeldForOtherProfile,
+                    incumbent_best_score,
+                    now,
+                )
+                .await;
+                return Ok(PendingGrabOutcome::Rejected);
             }
             Err(error) => Err(error),
         };
@@ -2003,6 +2133,7 @@ impl AppUseCase {
                     .covered_wanted_item_ids_for_submission_scope(
                         &title.id,
                         &submission_scope,
+                        &wanted.profile_slot,
                         &wanted.id,
                     )
                     .await?;
@@ -2042,6 +2173,7 @@ impl AppUseCase {
                             download_id: Some(download_job_id),
                             episode_ids: wanted.episode_id.iter().cloned().collect(),
                             release_facts: Some(release_facts),
+                            profile_slot: wanted.profile_slot.clone(),
                         }),
                     ))
                     .await;

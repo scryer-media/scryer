@@ -350,8 +350,10 @@ impl AppUseCase {
         let subtitle_settings = self.subtitle_settings().await?;
         let subtitles = HttpSubtitlePreferences {
             enabled: subtitle_settings.enabled,
-            languages: subtitle_settings
-                .languages
+            languages: self
+                .subtitle_profile_for_title(&request.title)
+                .await?
+                .languages()
                 .iter()
                 .map(|language| language.code.clone())
                 .collect(),
@@ -448,6 +450,7 @@ mod tests {
     use super::*;
     use crate::quality::profile::QualityProfileCriteria;
     use scryer_plugin_sdk::{HttpRangeSupport, PluginHttpResolve, PluginHttpResource};
+    use std::assert_matches;
 
     fn release() -> PluginHttpRelease {
         PluginHttpRelease {
@@ -511,13 +514,11 @@ mod tests {
             ..listed.clone()
         };
         let error = verify_resolved_http_release(&listed, &other_item).unwrap_err();
-        assert!(
-            matches!(
-                error,
-                AppError::Validation(_)
-                    | AppError::ValidationRefused { .. }
-                    | AppError::ValidationRefusedWithCount { .. }
-            ),
+        assert_matches!(
+            error,
+            AppError::Validation(_)
+                | AppError::ValidationRefused { .. }
+                | AppError::ValidationRefusedWithCount { .. },
             "{error:?}"
         );
 
@@ -526,13 +527,11 @@ mod tests {
             ..listed.clone()
         };
         let error = verify_resolved_http_release(&listed, &other_page).unwrap_err();
-        assert!(
-            matches!(
-                error,
-                AppError::Validation(_)
-                    | AppError::ValidationRefused { .. }
-                    | AppError::ValidationRefusedWithCount { .. }
-            ),
+        assert_matches!(
+            error,
+            AppError::Validation(_)
+                | AppError::ValidationRefused { .. }
+                | AppError::ValidationRefusedWithCount { .. },
             "{error:?}"
         );
     }

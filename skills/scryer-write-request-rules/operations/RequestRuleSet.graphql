@@ -1,0 +1,17 @@
+# Read one request rule and the source of its revision in force. Read-only.
+# Variables: {"id": "<ruleSetId>"}
+query RequestRuleSet($id: ID!) {
+  requestRuleSet(id: $id) {
+    ruleSet {
+      id
+      name
+      description
+      enabled
+      libraryIds
+    }
+    revision {
+      revisionNumber
+      regoSource
+    }
+  }
+}

@@ -182,6 +182,17 @@ fn encoder_workspace_for_large_attributes_and_references() {
                 &size.to_string(),
             ));
         }
+        // A result without a guid has one derived from its redacted URLs.
+        drop(
+            feed::item(
+                &result,
+                &client,
+                IndexerClientProtocol::Newznab,
+                endpoint,
+                &cipher,
+            )
+            .unwrap(),
+        );
         for xml in [true, false] {
             let estimate = feed::scratch_bytes(
                 &result,
@@ -210,7 +221,11 @@ fn encoder_workspace_for_large_attributes_and_references() {
                 try_write_json_feed(io::sink(), NabProtocol::Newznab, &metadata, items).unwrap();
             }
             let peak = HIGH.get() - baseline;
-            assert_eq!(LIVE.get(), baseline, "encoder must release its workspace");
+            assert_eq!(
+                LIVE.get(),
+                baseline,
+                "case={case} xml={xml}: encoder must release its workspace"
+            );
             assert!(
                 estimate >= peak as usize,
                 "case={case} xml={xml} estimate={estimate} peak={peak}"

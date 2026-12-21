@@ -36,6 +36,7 @@ pub enum SummarySection {
     ReleaseDecisions,
     IndexerErrors,
     Users,
+    TranscodeWorkers,
 }
 
 impl SummarySection {
@@ -60,6 +61,7 @@ impl SummarySection {
         Self::ReleaseDecisions,
         Self::IndexerErrors,
         Self::Users,
+        Self::TranscodeWorkers,
     ];
 
     pub fn as_str(self) -> &'static str {
@@ -84,6 +86,7 @@ impl SummarySection {
             Self::ReleaseDecisions => "release_decisions",
             Self::IndexerErrors => "indexer_errors",
             Self::Users => "users",
+            Self::TranscodeWorkers => "transcode_workers",
         }
     }
 }

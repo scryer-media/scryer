@@ -136,6 +136,10 @@ pub(crate) struct QueuedRelease {
     /// is already in flight" from "an equal one". `None` when the queued
     /// title is unknown.
     pub release_key: Option<u64>,
+    /// Set when the release is held for another of the title's quality
+    /// profiles. Such a release is never compared with the candidate; it only
+    /// stops the same release being fetched a second time.
+    pub held_for_profile: Option<scryer_domain::ProfileSlot>,
 }
 
 /// The identity a release name carries for the "already grabbed" refusal:
@@ -200,6 +204,15 @@ pub(crate) struct AdmissionPolicy {
     /// never finish. Queued downloads coexist rather than being canceled;
     /// whichever lands worse is skipped at its own import.
     pub applies_to_queue: bool,
+    /// Tier index of the profile's archival quality. A candidate in a better
+    /// tier than this never replaces a file already held: the archival
+    /// quality is the level kept for long-term retention, and replacements
+    /// do not go above it. An unoccupied scope is not capped — the first
+    /// grab may land above archival quality. `None` when the profile sets
+    /// no archival quality, on the manual policy, and on imports an operator
+    /// asked for. An automatic import keeps the cap, so a pack admitted for
+    /// its missing members does not replace a held member from above it.
+    pub archival_tier_index: Option<usize>,
 }
 
 impl AdmissionPolicy {
@@ -210,6 +223,7 @@ impl AdmissionPolicy {
             cutoff_score: None,
             manual_override: true,
             applies_to_queue: false,
+            archival_tier_index: None,
         }
     }
 
@@ -234,6 +248,7 @@ impl AdmissionPolicy {
             cutoff_score: None,
             manual_override: false,
             applies_to_queue: false,
+            archival_tier_index: None,
         }
     }
 
@@ -254,6 +269,18 @@ impl AdmissionPolicy {
     fn incumbent_at_format_cutoff(&self, incumbent_score: i32) -> bool {
         self.cutoff_score
             .is_some_and(|cutoff| incumbent_score >= cutoff)
+    }
+
+    /// The candidate and archival tier indices when the candidate sits in a
+    /// better tier than the profile's archival quality. Tier indices run
+    /// best-first, so above archival is a smaller index. A candidate with
+    /// no known tier is never above the cap: unknown quality is the
+    /// profile's `allow_unknown_quality` decision, made in the scorer.
+    fn above_archival_quality(&self, candidate: CandidateFacts) -> Option<(usize, usize)> {
+        let archival_tier_index = self.archival_tier_index?;
+        let candidate_tier_index = candidate.tier_index?;
+        (candidate_tier_index < archival_tier_index)
+            .then_some((candidate_tier_index, archival_tier_index))
     }
 }
 
@@ -462,6 +489,14 @@ pub(crate) enum AdmissionRejectionReason {
     },
     /// The profile forbids upgrades and something is already there.
     UpgradesDisabled,
+    /// The candidate sits in a better tier than the profile's archival
+    /// quality, and something is already there. Replacements never go above
+    /// the archival quality; only the first grab into an unoccupied scope
+    /// may land above it.
+    AboveArchivalQuality {
+        candidate_tier_index: usize,
+        archival_tier_index: usize,
+    },
     /// A monitored member of this collection has not aired yet, so no pack can
     /// contain it. Sonarr's `FullSeasonSpecification`: fetching a "season pack"
     /// mid-season buys a partial season at pack bandwidth and then blocks the
@@ -502,6 +537,13 @@ pub(crate) enum AdmissionRejectionReason {
         incumbent_score: i32,
         cutoff_score: i32,
     },
+    /// The candidate is the very release the title already holds, downloads
+    /// or keeps waiting for another of its quality profiles. One release is
+    /// never fetched twice for one title.
+    HeldForOtherProfile {
+        held_title: String,
+        profile_slot: scryer_domain::ProfileSlot,
+    },
 }
 
 impl AdmissionRejectionReason {
@@ -524,10 +566,12 @@ impl AdmissionRejectionReason {
             }
             Self::BroaderIncumbentSpan
             | Self::UpgradesDisabled
+            | Self::AboveArchivalQuality { .. }
             | Self::SeasonIncomplete
             | Self::QueuedEqualOrBetter { .. }
             | Self::QueuedSameRelease { .. }
-            | Self::QueuedItemBlocksUpgrade { .. } => None,
+            | Self::QueuedItemBlocksUpgrade { .. }
+            | Self::HeldForOtherProfile { .. } => None,
         }
     }
 
@@ -536,6 +580,12 @@ impl AdmissionRejectionReason {
         match self {
             Self::QueuedItemBlocksUpgrade { .. } => {
                 Some(crate::error_reasons::admission::QUEUED_ITEM_BLOCKS_UPGRADE)
+            }
+            Self::HeldForOtherProfile { .. } => {
+                Some(crate::error_reasons::admission::HELD_FOR_OTHER_PROFILE)
+            }
+            Self::AboveArchivalQuality { .. } => {
+                Some(crate::error_reasons::admission::ABOVE_ARCHIVAL_QUALITY)
             }
             _ => None,
         }
@@ -641,6 +691,9 @@ pub(crate) struct AdmissionSubject {
     /// In-flight submissions covering this scope; see [`QueuedRelease`]. Only
     /// the grab policy consults them.
     queued: Vec<QueuedRelease>,
+    /// Releases the title holds for its other quality profiles over this
+    /// scope; see [`QueuedRelease::held_for_profile`].
+    other_profile_holds: Vec<QueuedRelease>,
 }
 
 impl AdmissionSubject {
@@ -673,12 +726,19 @@ impl AdmissionSubject {
             scope,
             incumbents,
             queued: Vec::new(),
+            other_profile_holds: Vec::new(),
         }
     }
 
-    /// Attach the scope's in-flight submissions as pseudo-incumbents.
+    /// Attach the scope's in-flight submissions as pseudo-incumbents. A
+    /// release held for another quality profile is kept apart: it only stops
+    /// the same release being fetched twice.
     pub(crate) fn with_queued(mut self, queued: Vec<QueuedRelease>) -> Self {
+        let (other_profile_holds, queued) = queued
+            .into_iter()
+            .partition(|queued| queued.held_for_profile.is_some());
         self.queued = queued;
+        self.other_profile_holds = other_profile_holds;
         self
     }
 
@@ -833,6 +893,35 @@ fn queued_item_blocks_upgrade(queued: &QueuedRelease) -> AdmissionRejection {
     }
 }
 
+/// The refusal for a release another quality profile of the title already
+/// holds, whether it is still downloading or has landed as that profile's
+/// file. Checked by [`evaluate_admission`] first, and by the grab classifier
+/// before its own "already in the queue" check, so the hold is what the
+/// decision names.
+pub(crate) fn held_for_other_profile_rejection(
+    subject: &AdmissionSubject,
+    candidate: CandidateFacts,
+) -> Option<AdmissionRejection> {
+    let release_key = candidate.release_key?;
+    let held = subject
+        .other_profile_holds
+        .iter()
+        .find(|held| held.release_key == Some(release_key))?;
+    let profile_slot = held.held_for_profile.clone()?;
+    Some(AdmissionRejection {
+        message: format!(
+            "{} is already held for another quality profile of this title; the same release is not fetched twice",
+            held.title
+        ),
+        reason: AdmissionRejectionReason::HeldForOtherProfile {
+            held_title: held.title.clone(),
+            profile_slot,
+        },
+        incumbent_file_id: String::new(),
+        incumbent_file_path: String::new(),
+    })
+}
+
 fn queued_rejection(
     subject: &AdmissionSubject,
     candidate: CandidateFacts,
@@ -899,6 +988,34 @@ pub(crate) fn upgrades_disabled(incumbent: &Incumbent) -> AdmissionRejection {
         reason: AdmissionRejectionReason::UpgradesDisabled,
         message: format!(
             "existing file {} cannot be replaced because the quality profile disallows upgrades",
+            incumbent.file_path
+        ),
+        incumbent_file_id: incumbent.file_id.clone(),
+        incumbent_file_path: incumbent.file_path.clone(),
+    }
+}
+
+/// Whether a revision win repairs the file in its own tier: only then does it
+/// escape the archival cap.
+fn repairs_held_tier(candidate: CandidateFacts, incumbent: &Incumbent) -> bool {
+    candidate.tier_index == incumbent.tier_index
+}
+
+/// "The candidate is above the profile's archival quality and this file is
+/// in the way." One construction because the single-file ladder and the pack
+/// summary both reach it and their wording must not drift.
+fn above_archival_quality(
+    incumbent: &Incumbent,
+    candidate_tier_index: usize,
+    archival_tier_index: usize,
+) -> AdmissionRejection {
+    AdmissionRejection {
+        reason: AdmissionRejectionReason::AboveArchivalQuality {
+            candidate_tier_index,
+            archival_tier_index,
+        },
+        message: format!(
+            "existing file {} cannot be replaced above the quality profile's archival quality",
             incumbent.file_path
         ),
         incumbent_file_id: incumbent.file_id.clone(),
@@ -1001,8 +1118,8 @@ fn evaluate_any_member(
                 "{} monitored episode(s) in this season have not aired yet, so no pack can be complete",
                 subject.unaired_members
             ),
-            incumbent_file_id: blocker.map(|i| i.file_id.clone()).unwrap_or_default(),
-            incumbent_file_path: blocker.map(|i| i.file_path.clone()).unwrap_or_default(),
+            incumbent_file_id: blocker.map_or_default(|i| i.file_id.clone()),
+            incumbent_file_path: blocker.map_or_default(|i| i.file_path.clone()),
         });
     }
 
@@ -1084,14 +1201,23 @@ fn evaluate_any_member(
             }
             // Same pipeline as `evaluate_admission`, per member. A revision
             // win improves the member whatever the profile says about
-            // upgrades — see the note at the single-file ladder.
+            // upgrades — see the note at the single-file ladder. A member
+            // the candidate would replace from above the archival quality
+            // is not improved; missing members still admit the pack, as
+            // the first grab into an unoccupied scope may land above it.
             match ladder_against_incumbent(candidate, incumbent) {
                 LadderOutcome::Lost(_) => false,
                 LadderOutcome::Won(gate) => {
-                    gate.step().admits_despite_upgrade_guard() || policy.allow_upgrades
+                    let within_cap = policy.above_archival_quality(candidate).is_none();
+                    if gate.step().admits_despite_upgrade_guard() {
+                        within_cap || repairs_held_tier(candidate, incumbent)
+                    } else {
+                        policy.allow_upgrades && within_cap
+                    }
                 }
                 LadderOutcome::ReachedScore => {
                     policy.allow_upgrades
+                        && policy.above_archival_quality(candidate).is_none()
                         && !policy.incumbent_at_format_cutoff(incumbent.score)
                         && candidate_score.saturating_sub(incumbent.score)
                             >= policy.required_delta()
@@ -1164,6 +1290,17 @@ fn evaluate_any_member(
             "this pack cannot replace anything because the quality profile disallows upgrades"
                 .to_string(),
         )
+    } else if let Some((candidate_tier_index, archival_tier_index)) =
+        policy.above_archival_quality(candidate)
+    {
+        (
+            AdmissionRejectionReason::AboveArchivalQuality {
+                candidate_tier_index,
+                archival_tier_index,
+            },
+            "this pack cannot replace anything above the quality profile's archival quality"
+                .to_string(),
+        )
     } else if let Some(cutoff_score) = policy
         .cutoff_score
         .filter(|cutoff| blocker.score >= *cutoff)
@@ -1211,6 +1348,14 @@ pub(crate) fn evaluate_admission(
     candidate: CandidateFacts,
     policy: &AdmissionPolicy,
 ) -> AdmissionVerdict {
+    // The same release is never fetched twice for one title, whichever of its
+    // quality profiles asks, and an operator's choice does not change that.
+    if policy.applies_to_queue
+        && let Some(rejection) = held_for_other_profile_rejection(subject, candidate)
+    {
+        return AdmissionVerdict::Reject(rejection);
+    }
+
     // Before anything about the library: a scope with a better release already
     // downloading has nothing to gain from this one, whatever is on disk.
     if !subject.per_member
@@ -1291,8 +1436,24 @@ pub(crate) fn evaluate_admission(
         // a Bluray release of the same resolution from the same group.
         match ladder_against_incumbent(candidate, incumbent) {
             LadderOutcome::Won(gate) => {
-                if !gate.step().admits_despite_upgrade_guard() && !policy.allow_upgrades {
+                let revision = gate.step().admits_despite_upgrade_guard();
+                if !revision && !policy.allow_upgrades {
                     return AdmissionVerdict::Reject(upgrades_disabled(incumbent));
+                }
+                // The archival cap binds a gate win the same way the upgrade
+                // guard does. A revision of the tier already held escapes it:
+                // a PROPER repairs that file rather than chasing better
+                // quality, even when the held tier is itself above the
+                // archival quality. A revision in another tier does not.
+                if !(revision && repairs_held_tier(candidate, incumbent))
+                    && let Some((candidate_tier_index, archival_tier_index)) =
+                        policy.above_archival_quality(candidate)
+                {
+                    return AdmissionVerdict::Reject(above_archival_quality(
+                        incumbent,
+                        candidate_tier_index,
+                        archival_tier_index,
+                    ));
                 }
                 continue;
             }
@@ -1304,6 +1465,16 @@ pub(crate) fn evaluate_admission(
 
         if !policy.allow_upgrades {
             return AdmissionVerdict::Reject(upgrades_disabled(incumbent));
+        }
+
+        if let Some((candidate_tier_index, archival_tier_index)) =
+            policy.above_archival_quality(candidate)
+        {
+            return AdmissionVerdict::Reject(above_archival_quality(
+                incumbent,
+                candidate_tier_index,
+                archival_tier_index,
+            ));
         }
 
         // An incumbent already past the profile's format cutoff is only worth

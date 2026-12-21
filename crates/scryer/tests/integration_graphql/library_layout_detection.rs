@@ -458,6 +458,7 @@ async fn a_first_scan_that_adopts_a_numbering_clears_the_titles_choice() {
             error_message: None,
             search_attempts: Vec::new(),
             size_bytes: None,
+            linked_target: None,
             created_at: now.clone(),
             updated_at: now,
         })

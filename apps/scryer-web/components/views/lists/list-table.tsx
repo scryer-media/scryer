@@ -35,6 +35,7 @@ import {
 import { ListCoverageBar } from "./list-coverage-bar";
 import { ProviderTile } from "./provider-tile";
 import { SortableHead } from "./sortable-head";
+import { TABLE_FRAME_CLASS } from "@/lib/utils/panel-styles";
 
 type ListTableProps = {
   subscriptions: ListSubscription[];
@@ -103,10 +104,7 @@ export function ListTable({
   };
 
   return (
-    <Table
-      id="lists-table"
-      wrapperClassName="rounded-[12px] border border-[var(--scry-border3)]"
-    >
+    <Table id="lists-table" wrapperClassName={TABLE_FRAME_CLASS}>
       <TableHeader>
         <TableRow>
           {sortableHead("name", t("lists.table.list"))}

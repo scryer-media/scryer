@@ -415,6 +415,43 @@ pub struct ScriptInterpreterSettingsPayload {
     pub go: Option<String>,
 }
 
+/// Whether a script language's interpreter can be launched on this host.
+#[derive(Enum, Copy, Clone, Eq, PartialEq, Debug)]
+#[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
+pub enum ScriptInterpreterStatusValue {
+    /// The command resolves to a file on this host.
+    Available,
+    /// The command resolves to nothing: not installed, or not on `PATH`.
+    NotFound,
+    /// The language cannot run on this operating system.
+    UnsupportedPlatform,
+}
+
+#[derive(SimpleObject, Clone)]
+/// One script language's interpreter as this host sees it.
+pub struct ScriptInterpreterAvailability {
+    /// The script language.
+    pub language: ScriptLanguageValue,
+    /// What Scryer launches: the pinned path, or the default command.
+    pub command: String,
+    /// Whether `command` is a pinned interpreter rather than the default.
+    pub pinned: bool,
+    /// Whether the interpreter can be launched.
+    pub status: ScriptInterpreterStatusValue,
+    /// The file `command` resolved to; null unless `status` is `AVAILABLE`.
+    pub resolved_path: Option<String>,
+}
+
+#[derive(SimpleObject, Clone)]
+/// Which script languages this host can run.
+pub struct ScriptInterpreterAvailabilityPayload {
+    /// Whether Scryer runs from its container image, which ships a POSIX
+    /// shell and no other interpreter.
+    pub containerized: bool,
+    /// One entry per script language.
+    pub interpreters: Vec<ScriptInterpreterAvailability>,
+}
+
 #[derive(InputObject, Clone)]
 /// Interpreter pin changes for operator scripts. An omitted field keeps the
 /// current pin; null or an empty string clears it.

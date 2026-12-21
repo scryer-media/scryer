@@ -2,69 +2,92 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
-  TOUR_TARGET_GAP,
-  TOUR_TIGHT_GAP,
-  TOUR_VIEWPORT_MARGIN,
-  placeTourCard,
+  MAX_COVERED_SHARE,
+  coveredShare,
+  menuScrollTop,
   spotlightRect,
+  tourCardRect,
 } from "./placement.ts";
 
 const viewport = { width: 1440, height: 900 };
-const card = { width: 420, height: 240 };
+const card = { width: 448, height: 260 };
 
-test("without a target the card is a centered lightbox", () => {
-  assert.deepEqual(placeTourCard(viewport, card, null), {
-    side: "center",
-    left: 510,
-    top: 330,
+test("the card sits in the middle of the viewport", () => {
+  assert.deepEqual(tourCardRect(viewport, card, false), {
+    top: 320,
+    left: 496,
+    width: 448,
+    height: 260,
   });
 });
 
-test("a target clear of the middle leaves the card centered", () => {
-  const sidebarItem = { top: 120, left: 16, width: 220, height: 36 };
-  assert.equal(placeTourCard(viewport, card, sidebarItem).side, "center");
+test("on a phone the card sits at the bottom", () => {
+  const phone = { width: 375, height: 740 };
+  const placed = tourCardRect(phone, { width: 343, height: 300 }, true);
+  assert.deepEqual(placed, { top: 424, left: 16, width: 343, height: 300 });
 });
 
-test("a target behind the middle moves the card to the roomier side", () => {
-  const middleTarget = { top: 300, left: 600, width: 240, height: 60 };
-  const placement = placeTourCard(viewport, card, middleTarget);
-  const spot = spotlightRect(middleTarget);
-  assert.equal(placement.side, "below");
-  assert.equal(placement.top, spot.top + spot.height + TOUR_TARGET_GAP);
-  assert.equal(placement.left, 510);
-});
-
-test("a tall centered target sends the card beside it", () => {
-  const tall = { top: 40, left: 520, width: 300, height: 820 };
-  const placement = placeTourCard(viewport, card, tall);
-  assert.equal(placement.side, "right");
-  assert.ok(
-    placement.left + card.width <= viewport.width - TOUR_VIEWPORT_MARGIN,
+test("a spotlight is its target grown by the padding", () => {
+  assert.deepEqual(
+    spotlightRect({ top: 100, left: 200, width: 300, height: 40 }, viewport),
+    { top: 94, left: 194, width: 312, height: 52 },
   );
 });
 
-test("a side too short for the arrow still takes the card clear of the target", () => {
-  // A wide table across the middle of a laptop screen: the card fits below it
-  // only without the arrow's gap, which beats covering the table.
-  const laptop = { width: 1024, height: 768 };
-  const table = { top: 208, left: 254, width: 740, height: 251 };
-  const placement = placeTourCard(laptop, { width: 448, height: 240 }, table);
-  const spot = spotlightRect(table);
-  assert.equal(placement.side, "below");
-  assert.equal(placement.top, spot.top + spot.height + TOUR_TIGHT_GAP);
+test("a spotlight on a target longer than the screen stays on screen", () => {
+  const spot = spotlightRect(
+    { top: 200, left: 224, width: 1216, height: 4000 },
+    viewport,
+  );
+  assert.ok(spot);
+  assert.equal(spot.top, 194);
+  assert.ok(spot.top + spot.height < viewport.height);
+  assert.ok(spot.left + spot.width < viewport.width);
 });
 
-test("with no room on any side the card stays centered over the page", () => {
-  const phone = { width: 375, height: 700 };
-  const everything = { top: 10, left: 10, width: 355, height: 680 };
+test("a target off screen has no spotlight", () => {
   assert.equal(
-    placeTourCard(phone, { width: 343, height: 260 }, everything).side,
-    "center",
+    spotlightRect({ top: 77, left: 1460, width: 320, height: 800 }, viewport),
+    null,
   );
 });
 
-test("a card wider than a phone keeps its margin", () => {
-  const phone = { width: 375, height: 700 };
-  const placement = placeTourCard(phone, { width: 343, height: 260 }, null);
-  assert.equal(placement.left, TOUR_VIEWPORT_MARGIN);
+test("the covered share says which targets the card is in the way of", () => {
+  const placed = tourCardRect(viewport, card, false);
+  const covered = (target: Parameters<typeof coveredShare>[1]) =>
+    coveredShare(placed, target, viewport);
+  const menuEntry = { top: 440, left: 12, width: 199, height: 36 };
+  const longPage = { top: 208, left: 254, width: 1156, height: 4000 };
+  const behindTheCard = { top: 400, left: 520, width: 300, height: 100 };
+  const belowTheScreen = { top: 1200, left: 254, width: 1156, height: 100 };
+  assert.equal(covered(menuEntry), 0);
+  assert.ok(covered(longPage) <= MAX_COVERED_SHARE);
+  assert.equal(covered(behindTheCard), 1);
+  assert.equal(covered(belowTheScreen), 1);
+});
+
+test("the menu scrolls only to an entry that is not clear of its edges", () => {
+  const menu = { height: 400, contentHeight: 1000, scrollTop: 0 };
+  const entry = (offset: number) => ({ offset, height: 40 });
+  assert.equal(menuScrollTop(entry(200), menu), 0);
+  // Below the fold, and above it: the entry goes to the middle.
+  assert.equal(menuScrollTop(entry(600), menu), 420);
+  assert.equal(menuScrollTop(entry(300), { ...menu, scrollTop: 500 }), 120);
+  // Cut by the bottom edge.
+  assert.equal(menuScrollTop(entry(350), menu), 170);
+  // No further than the menu's ends.
+  assert.equal(menuScrollTop(entry(10), { ...menu, scrollTop: 500 }), 0);
+  assert.equal(menuScrollTop(entry(960), menu), 600);
+  // Asked again from where it ended, it stays.
+  assert.equal(menuScrollTop(entry(960), { ...menu, scrollTop: 600 }), 600);
+});
+
+test("a menu that fits does not scroll", () => {
+  assert.equal(
+    menuScrollTop(
+      { offset: 370, height: 30 },
+      { height: 400, contentHeight: 400, scrollTop: 0 },
+    ),
+    0,
+  );
 });

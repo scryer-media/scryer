@@ -1,11 +1,13 @@
 //! Heads a request rule declares in its own source.
 //!
-//! The three votes decide a request: `approve`, `deny` and `manual`. Six
+//! The three votes decide a request: `approve`, `deny` and `manual`. Seven
 //! shaping heads change what an approval writes, each replacing what the
 //! requester asked for: `set_quality_profile`, `set_lease_days` (`0` keeps the
 //! title forever), `set_monitor`, `set_monitor_seasons` (the seasons of a
-//! series or anime to monitor), `set_required_audio_languages` and
-//! `set_preferred_audio_languages`. `add_tags` tags the created title and
+//! series or anime to monitor), `set_required_audio_languages`,
+//! `set_preferred_audio_languages` and `disable_quality_profiles` (added
+//! quality profiles of the library the created title starts with switched
+//! off). `add_tags` tags the created title and
 //! `notify` sends a notification. `reasons` carries stable codes. Any other
 //! rule name is an author helper and means nothing to the host.
 //!
@@ -59,6 +61,8 @@ pub const MAX_NOTIFY_LEN: usize = 500;
 pub const MAX_MONITOR_SEASONS: usize = 1000;
 /// The highest season number `set_monitor_seasons` may list.
 pub const MAX_MONITOR_SEASON_NUMBER: i64 = i32::MAX as i64;
+/// The most quality profiles `disable_quality_profiles` may list.
+pub const MAX_DISABLED_QUALITY_PROFILES: usize = 16;
 
 /// The rule family the builder schema describes.
 pub const REQUEST_RULE_FAMILY: &str = "request";
@@ -82,6 +86,7 @@ pub enum RequestActionHead {
     SetMonitorSeasons,
     SetRequiredAudioLanguages,
     SetPreferredAudioLanguages,
+    DisableQualityProfiles,
     AddTags,
     Notify,
     MarkBad,
@@ -131,6 +136,7 @@ pub enum RequestItemRule {
     Tag,
     AudioLanguage,
     ReasonCode,
+    QualityProfileName,
 }
 
 impl RequestItemRule {
@@ -139,6 +145,7 @@ impl RequestItemRule {
             Self::Tag => check_tag(item),
             Self::AudioLanguage => check_language(item),
             Self::ReasonCode => check_reason_code(item),
+            Self::QualityProfileName => check_quality_profile_name(item),
         }
     }
 }
@@ -273,6 +280,7 @@ const REQUEST_DECIDING_HEAD_IDS: &[&str] = &[
     "SET_MONITOR_SEASONS",
     "SET_REQUIRED_AUDIO_LANGUAGES",
     "SET_PREFERRED_AUDIO_LANGUAGES",
+    "DISABLE_QUALITY_PROFILES",
     "ADD_TAGS",
 ];
 /// The heads that decide a bad-file report.
@@ -300,7 +308,7 @@ const fn report_vote(
 /// Every head a request rule may define, in the order the wrapper projects
 /// them and the builder lists them. Entry `i` describes the head whose
 /// discriminant is `i`; `reasons` is last.
-pub const REQUEST_HEADS: [RequestHeadSpec; 14] = [
+pub const REQUEST_HEADS: [RequestHeadSpec; 15] = [
     request_head(vote("APPROVE", "approve", RequestActionHead::Approve)),
     request_head(vote("DENY", "deny", RequestActionHead::Deny)),
     request_head(vote("MANUAL", "manual", RequestActionHead::Manual)),
@@ -371,6 +379,23 @@ pub const REQUEST_HEADS: [RequestHeadSpec; 14] = [
         "set_preferred_audio_languages",
         RequestActionHead::SetPreferredAudioLanguages,
     )),
+    // Switches the named added quality profiles of the request's library off
+    // for the title the approval creates. Names are checked against the
+    // library when the request is evaluated.
+    RequestHeadSpec {
+        options: Some("qualityProfiles"),
+        max_items: Some(MAX_DISABLED_QUALITY_PROFILES),
+        item_rule: Some(RequestItemRule::QualityProfileName),
+        conflicts_with: Some(REPORT_HEAD_IDS),
+        ..valued(
+            "DISABLE_QUALITY_PROFILES",
+            "disable_quality_profiles",
+            RequestActionHead::DisableQualityProfiles,
+            RequestHeadRole::Shaping,
+            RequestValueKind::TextList,
+            &["Ultra-HD"],
+        )
+    },
     RequestHeadSpec {
         options: Some("titleTags"),
         max_items: Some(MAX_TAGS),
@@ -455,7 +480,7 @@ impl RequestHeadSpec {
             self.template
                 .replace("{head}", self.rule_name)
                 .replace("{helper}", helper)
-                .replace("{value}", literals.first().map_or("", String::as_str))
+                .replace("{value}", literals.first().map_or_default(String::as_str))
                 .replace("{items}", &literals.join(", "))
                 .replace("{item}", item)
         };
@@ -549,6 +574,10 @@ pub struct RequestShaping {
     pub monitor_seasons: Option<Vec<i64>>,
     pub required_audio_languages: Option<Vec<String>>,
     pub preferred_audio_languages: Option<Vec<String>>,
+    /// Names of added quality profiles the created title starts with
+    /// switched off.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub disabled_quality_profiles: Option<Vec<String>>,
 }
 
 impl RequestShaping {
@@ -574,6 +603,10 @@ impl RequestShaping {
                 .map(RequestHeadValue::List),
             RequestActionHead::SetPreferredAudioLanguages => self
                 .preferred_audio_languages
+                .clone()
+                .map(RequestHeadValue::List),
+            RequestActionHead::DisableQualityProfiles => self
+                .disabled_quality_profiles
                 .clone()
                 .map(RequestHeadValue::List),
             RequestActionHead::Approve
@@ -621,6 +654,9 @@ impl RequestShaping {
             }
             RequestActionHead::SetPreferredAudioLanguages => {
                 self.preferred_audio_languages = list(value)
+            }
+            RequestActionHead::DisableQualityProfiles => {
+                self.disabled_quality_profiles = list(value)
             }
             RequestActionHead::Approve
             | RequestActionHead::Deny
@@ -822,6 +858,14 @@ fn check_language(language: &str) -> Result<(), String> {
     Ok(())
 }
 
+/// A quality profile name a rule writes is not blank.
+fn check_quality_profile_name(name: &str) -> Result<(), String> {
+    if name.trim().is_empty() {
+        return Err("a quality profile name must not be empty".to_string());
+    }
+    Ok(())
+}
+
 /// A literal reason code is at most [`MAX_REASON_CODE_LEN`] bytes of UTF-8.
 fn check_reason_code(reason: &str) -> Result<(), String> {
     if reason.len() > MAX_REASON_CODE_LEN {
@@ -867,6 +911,7 @@ pub fn request_builder_schema() -> RuleBuilderSchema {
                 destructive: spec.destructive,
                 variants: spec.variants,
                 conflicts_with: spec.conflicts_with.unwrap_or_default().to_vec(),
+                choice: None,
             })
             .collect(),
         output_rules: vec![
@@ -999,6 +1044,8 @@ pub struct RequestDeclaredActions {
     pub monitor_seasons: Vec<i64>,
     pub required_audio_languages: Vec<String>,
     pub preferred_audio_languages: Vec<String>,
+    /// Every quality profile name any `disable_quality_profiles` list names.
+    pub disabled_quality_profiles: Vec<String>,
     pub add_tags: Vec<String>,
     pub notifications: Vec<String>,
 }
@@ -1031,6 +1078,9 @@ impl RequestDeclaredActions {
             }
             RequestActionHead::SetPreferredAudioLanguages => {
                 DeclaredSlot::Texts(&mut self.preferred_audio_languages)
+            }
+            RequestActionHead::DisableQualityProfiles => {
+                DeclaredSlot::Texts(&mut self.disabled_quality_profiles)
             }
             RequestActionHead::AddTags => DeclaredSlot::Texts(&mut self.add_tags),
             RequestActionHead::Notify => DeclaredSlot::Texts(&mut self.notifications),

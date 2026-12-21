@@ -87,19 +87,12 @@ impl AppUseCase {
         // Jobs may outlive the request's authorization snapshot.
         let fresh_actor;
         let actor = if manage {
-            let user = self
-                .services
-                .identity
-                .users
-                .get_by_id(&actor.id)
-                .await?
-                .ok_or_else(|| {
-                    AppError::unauthorized_reason(
-                        crate::error_reasons::quality::SCORE_REFRESH_USER_NO_LONGER_EXISTS,
-                        "score refresh user no longer exists",
-                    )
-                })?;
-            fresh_actor = self.attach_user_authorization(user).await?;
+            fresh_actor = self.refreshed_caller(actor).await?.ok_or_else(|| {
+                AppError::unauthorized_reason(
+                    crate::error_reasons::quality::SCORE_REFRESH_USER_NO_LONGER_EXISTS,
+                    "score refresh user no longer exists",
+                )
+            })?;
             &fresh_actor
         } else {
             actor
@@ -166,10 +159,16 @@ impl AppUseCase {
             &episode_ids,
             title.runtime_minutes,
         );
-        let profile = self.resolve_quality_profile_for_title(title).await?;
+        // The file is judged under the quality profile it is kept for, as its
+        // import judged it. A main file resolves exactly as it always has, so
+        // its fingerprint is unchanged.
+        let profile = self
+            .resolve_quality_profile_for_kept_file(title, &file.profile_slot)
+            .await?;
         let context = self
             .resolve_canonical_scoring_context(title, &profile)
-            .await;
+            .await
+            .for_profile_slot(file.profile_slot.clone());
         let fingerprint = context.evaluation_fingerprint(&file, basis, &episode_ids);
         Ok(EvaluationInputs {
             file,

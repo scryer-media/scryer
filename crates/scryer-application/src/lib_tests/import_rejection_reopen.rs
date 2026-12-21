@@ -58,6 +58,7 @@ async fn rejection_fixture() -> (
         landed_bar: None,
         latest_release_decision: None,
         mismatch_recovery_eligible: false,
+        profile_slot: scryer_domain::ProfileSlot::main(),
         created_at: Utc::now().to_rfc3339(),
         updated_at: Utc::now().to_rfc3339(),
     };
@@ -108,6 +109,7 @@ async fn reject_import(
             recycle_reason: "language_mismatch",
             skip_reason: Some(ImportSkipReason::PolicyMismatch),
             blocking_rule_codes: vec!["language_mismatch".to_string()],
+            declared_extent: None,
         },
     )
     .await;
@@ -146,6 +148,7 @@ async fn rejected_import_keeps_coverage_and_reopens_for_the_saved_results_walk()
                 collection_id: collection_id.to_string(),
             },
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("record attributed submission");

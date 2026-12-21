@@ -1,5 +1,6 @@
 use super::*;
 use crate::media_requests::normalize_media_request_external_ids;
+use std::assert_matches;
 
 #[derive(Default)]
 struct MediaRequestMetadataGateway {
@@ -433,8 +434,8 @@ async fn pending_media_request_blocks_profile_removal_after_library_allowlist_ch
         .await
         .expect_err("persisted pending request must remain a deletion reference");
 
-    assert!(
-        matches!(error, AppError::Validation(message) | AppError::ValidationRefused { message, .. } | AppError::ValidationRefusedWithCount { message, .. } if message.contains("pending media request"))
+    assert_matches!(
+        error, AppError::Validation(message) | AppError::ValidationRefused { message, .. } | AppError::ValidationRefusedWithCount { message, .. } if message.contains("pending media request")
     );
 }
 
@@ -657,8 +658,8 @@ async fn submit_media_request_rejects_profiles_outside_library_request_allowlist
         .await
         .expect_err("request profile outside allowlist should fail");
 
-    assert!(
-        matches!(error, AppError::Validation(ref message) | AppError::ValidationRefused { ref message, .. } | AppError::ValidationRefusedWithCount { ref message, .. } if message.contains("not allowed")),
+    assert_matches!(
+        error, AppError::Validation(ref message) | AppError::ValidationRefused { ref message, .. } | AppError::ValidationRefusedWithCount { ref message, .. } if message.contains("not allowed"),
         "unexpected error: {error:?}"
     );
     assert!(harness.media_requests.requests.lock().await.is_empty());
@@ -1106,8 +1107,8 @@ async fn submit_media_request_checks_existing_titles_against_enriched_ids() {
         .await
         .expect_err("enriched tmdb identity should block existing title request");
 
-    assert!(
-        matches!(error, AppError::Validation(ref message) | AppError::ValidationRefused { ref message, .. } | AppError::ValidationRefusedWithCount { ref message, .. } if message.contains("already exists")),
+    assert_matches!(
+        error, AppError::Validation(ref message) | AppError::ValidationRefused { ref message, .. } | AppError::ValidationRefusedWithCount { ref message, .. } if message.contains("already exists"),
         "unexpected error: {error:?}"
     );
     assert!(harness.media_requests.requests.lock().await.is_empty());
@@ -1126,8 +1127,8 @@ async fn submit_media_request_rejects_ids_that_cannot_correlate_to_smg_search() 
         .await
         .expect_err("unsupported identity should fail");
 
-    assert!(
-        matches!(error, AppError::Validation(ref message) | AppError::ValidationRefused { ref message, .. } | AppError::ValidationRefusedWithCount { ref message, .. } if message.contains("searchable SMG identifier")),
+    assert_matches!(
+        error, AppError::Validation(ref message) | AppError::ValidationRefused { ref message, .. } | AppError::ValidationRefusedWithCount { ref message, .. } if message.contains("searchable SMG identifier"),
         "unexpected error: {error:?}"
     );
 }
@@ -1196,8 +1197,8 @@ async fn submit_media_request_blocks_existing_title_in_target_library() {
         .await
         .expect_err("existing title identity should block request");
 
-    assert!(
-        matches!(error, AppError::Validation(ref message) | AppError::ValidationRefused { ref message, .. } | AppError::ValidationRefusedWithCount { ref message, .. } if message.contains("already exists")),
+    assert_matches!(
+        error, AppError::Validation(ref message) | AppError::ValidationRefused { ref message, .. } | AppError::ValidationRefusedWithCount { ref message, .. } if message.contains("already exists"),
         "unexpected error: {error:?}"
     );
     assert!(harness.media_requests.requests.lock().await.is_empty());
@@ -1218,11 +1219,9 @@ async fn submit_media_request_requires_request_permission_and_matching_facet() {
         )
         .await
         .expect_err("request permission should be required");
-    assert!(
-        matches!(
-            permission_error,
-            AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. }
-        ),
+    assert_matches!(
+        permission_error,
+        AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. },
         "unexpected permission error: {permission_error:?}"
     );
 
@@ -1233,8 +1232,8 @@ async fn submit_media_request_requires_request_permission_and_matching_facet() {
         .submit_media_request(&harness.user, mismatched)
         .await
         .expect_err("facet mismatch should fail");
-    assert!(
-        matches!(facet_error, AppError::Validation(ref message) | AppError::ValidationRefused { ref message, .. } | AppError::ValidationRefusedWithCount { ref message, .. } if message.contains("facet")),
+    assert_matches!(
+        facet_error, AppError::Validation(ref message) | AppError::ValidationRefused { ref message, .. } | AppError::ValidationRefusedWithCount { ref message, .. } if message.contains("facet"),
         "unexpected facet error: {facet_error:?}"
     );
 }
@@ -1259,11 +1258,9 @@ async fn submit_media_request_rejects_manage_titles_shadowed_request_permission(
         .await
         .expect_err("manage titles should suppress personal request submission");
 
-    assert!(
-        matches!(
-            error,
-            AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. }
-        ),
+    assert_matches!(
+        error,
+        AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. },
         "unexpected error: {error:?}"
     );
     assert!(harness.media_requests.requests.lock().await.is_empty());
@@ -1311,11 +1308,9 @@ async fn submit_media_request_allows_mixed_manage_and_request_libraries() {
         .await
         .expect_err("managed library should reject personal submission");
 
-    assert!(
-        matches!(
-            managed_error,
-            AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. }
-        ),
+    assert_matches!(
+        managed_error,
+        AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. },
         "unexpected managed-library error: {managed_error:?}"
     );
     let requests = harness.media_requests.requests.lock().await;
@@ -1724,8 +1719,8 @@ async fn requester_cannot_update_or_cancel_after_manager_resolution() {
         )
         .await
         .expect_err("resolved request cannot be updated");
-    assert!(
-        matches!(update_error, AppError::Validation(ref message) | AppError::ValidationRefused { ref message, .. } | AppError::ValidationRefusedWithCount { ref message, .. } if message.contains("no longer pending")),
+    assert_matches!(
+        update_error, AppError::Validation(ref message) | AppError::ValidationRefused { ref message, .. } | AppError::ValidationRefusedWithCount { ref message, .. } if message.contains("no longer pending"),
         "unexpected update error: {update_error:?}"
     );
 
@@ -1734,8 +1729,8 @@ async fn requester_cannot_update_or_cancel_after_manager_resolution() {
         .cancel_my_media_request(&harness.user, &request_id)
         .await
         .expect_err("resolved request cannot be canceled");
-    assert!(
-        matches!(cancel_error, AppError::Validation(ref message) | AppError::ValidationRefused { ref message, .. } | AppError::ValidationRefusedWithCount { ref message, .. } if message.contains("no longer pending")),
+    assert_matches!(
+        cancel_error, AppError::Validation(ref message) | AppError::ValidationRefused { ref message, .. } | AppError::ValidationRefusedWithCount { ref message, .. } if message.contains("no longer pending"),
         "unexpected cancel error: {cancel_error:?}"
     );
 }
@@ -1841,8 +1836,8 @@ async fn only_a_resolver_can_reopen_and_only_a_dismissed_request() {
         .reopen_media_request(&harness.manager, &request_id)
         .await
         .expect_err("a pending request is not reopened");
-    assert!(
-        matches!(pending_error, AppError::Validation(ref message) | AppError::ValidationRefused { ref message, .. } | AppError::ValidationRefusedWithCount { ref message, .. } if message.contains("dismissed")),
+    assert_matches!(
+        pending_error, AppError::Validation(ref message) | AppError::ValidationRefused { ref message, .. } | AppError::ValidationRefusedWithCount { ref message, .. } if message.contains("dismissed"),
         "unexpected error: {pending_error:?}"
     );
 
@@ -1856,11 +1851,9 @@ async fn only_a_resolver_can_reopen_and_only_a_dismissed_request() {
         .reopen_media_request(&harness.user, &request_id)
         .await
         .expect_err("the requester cannot reopen their dismissed request");
-    assert!(
-        matches!(
-            requester_error,
-            AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. }
-        ),
+    assert_matches!(
+        requester_error,
+        AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. },
         "unexpected error: {requester_error:?}"
     );
     assert_eq!(
@@ -1884,13 +1877,11 @@ async fn only_a_resolver_can_reopen_and_only_a_dismissed_request() {
         .reopen_media_request(&harness.manager, &canceled_id)
         .await
         .expect_err("a canceled request is not reopened");
-    assert!(
-        matches!(
-            canceled_error,
-            AppError::Validation(_)
-                | AppError::ValidationRefused { .. }
-                | AppError::ValidationRefusedWithCount { .. }
-        ),
+    assert_matches!(
+        canceled_error,
+        AppError::Validation(_)
+            | AppError::ValidationRefused { .. }
+            | AppError::ValidationRefusedWithCount { .. },
         "unexpected error: {canceled_error:?}"
     );
     assert!(
@@ -2370,6 +2361,262 @@ fn advanced_monitor_selection() -> scryer_domain::MonitorSelection {
 }
 
 #[tokio::test]
+async fn dismiss_advanced_season_request_leaves_another_season_approvable() {
+    let harness = bootstrap_media_request_app();
+    let library_id = scryer_domain::default_library_id_for_facet(&MediaFacet::Series);
+    let mut input = media_request_input(library_id, 9060);
+    input.facet = MediaFacet::Series;
+    input.requested_monitor_type = Some("advanced".to_string());
+    input.requested_monitor_selection = Some(scryer_domain::MonitorSelection {
+        seasons: vec![1],
+        series_movies: vec![],
+    });
+    harness
+        .app
+        .submit_media_request(&harness.user, input.clone())
+        .await
+        .unwrap();
+    let mut other_requester = User::new_admin("other-requester");
+    other_requester.authorization = harness.user.authorization.clone();
+    input.requested_monitor_selection.as_mut().unwrap().seasons = vec![5];
+    harness
+        .app
+        .submit_media_request(&other_requester, input)
+        .await
+        .unwrap();
+
+    let requests = harness.media_requests.requests.lock().await.clone();
+    assert_ne!(requests[0].id, requests[1].id);
+    assert_eq!(
+        harness
+            .app
+            .dismiss_media_request(&harness.manager, &requests[0].id)
+            .await
+            .unwrap(),
+        1
+    );
+    assert!(harness.titles.store.lock().await.is_empty());
+    let pending = harness
+        .media_requests
+        .get(&requests[1].id)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(pending.status, MediaRequestStatus::Pending);
+    assert_eq!(pending.requested_monitor_selection.unwrap().seasons, [5]);
+
+    harness
+        .app
+        .approve_media_request(
+            &harness.manager,
+            &requests[1].id,
+            "1080p",
+            None,
+            None,
+            None,
+            None,
+        )
+        .await
+        .expect("the other season remains independently approvable");
+    let requests = harness.media_requests.requests.lock().await;
+    assert_eq!(requests[0].status, MediaRequestStatus::Rejected);
+    assert_eq!(requests[1].status, MediaRequestStatus::Approved);
+}
+
+/// Season 1 and season 2 Advanced requests for one series, the first
+/// approved, so the title exists with a season 1 episode monitored, another
+/// season 1 episode unmonitored by hand, and season 2 not monitored.
+/// Returns the season 2 request and the three episode ids in that order.
+async fn advanced_title_awaiting_a_second_season(
+    harness: &MediaRequestTestHarness,
+    tvdb_id: i64,
+) -> (String, String, [String; 3]) {
+    let library_id = scryer_domain::default_library_id_for_facet(&MediaFacet::Series);
+    let mut input = media_request_input(library_id, tvdb_id);
+    input.facet = MediaFacet::Series;
+    input.requested_monitor_type = Some("advanced".to_string());
+    input.requested_monitor_selection = Some(scryer_domain::MonitorSelection {
+        seasons: vec![1],
+        series_movies: vec![],
+    });
+    harness
+        .app
+        .submit_media_request(&harness.user, input.clone())
+        .await
+        .unwrap();
+    let mut other_requester = User::new_admin("other-requester");
+    other_requester.authorization = harness.user.authorization.clone();
+    input.requested_monitor_selection.as_mut().unwrap().seasons = vec![2];
+    harness
+        .app
+        .submit_media_request(&other_requester, input)
+        .await
+        .unwrap();
+    let requests = harness.media_requests.requests.lock().await.clone();
+    let outcome = harness
+        .app
+        .approve_media_request(
+            &harness.manager,
+            &requests[0].id,
+            "1080p",
+            None,
+            None,
+            None,
+            None,
+        )
+        .await
+        .expect("the season 1 approval creates the title");
+    let title_id = outcome.title_id;
+
+    let shows = &harness.app.services.catalog.shows;
+    let mut season_ids = Vec::new();
+    for season in ["1", "2"] {
+        let collection = harness
+            .app
+            .create_collection(
+                &harness.manager,
+                title_id.clone(),
+                "season".into(),
+                season.into(),
+                Some(format!("Season {season}")),
+                None,
+                Some(season.into()),
+                Some(season.into()),
+            )
+            .await
+            .expect("create season collection");
+        shows
+            .set_collections_monitored(std::slice::from_ref(&collection.id), season == "1")
+            .await
+            .unwrap();
+        season_ids.push(collection.id);
+    }
+    let mut episode_ids = Vec::new();
+    for (collection, season, number, monitored) in [
+        (0, "1", "1", true),
+        (0, "1", "2", false),
+        (1, "2", "1", false),
+    ] {
+        let episode = harness
+            .app
+            .create_episode(
+                &harness.manager,
+                title_id.clone(),
+                Some(season_ids[collection].clone()),
+                "standard".into(),
+                Some(number.into()),
+                Some(season.into()),
+                Some(format!("S0{season}E0{number}")),
+                None,
+                None,
+                Some(1_500),
+                false,
+                false,
+            )
+            .await
+            .expect("create episode");
+        shows
+            .set_episodes_monitored(std::slice::from_ref(&episode.id), monitored)
+            .await
+            .unwrap();
+        episode_ids.push(episode.id);
+    }
+    (
+        title_id,
+        requests[1].id.clone(),
+        episode_ids.try_into().unwrap(),
+    )
+}
+
+async fn episode_monitored(
+    harness: &MediaRequestTestHarness,
+    title_id: &str,
+) -> HashMap<String, bool> {
+    harness
+        .app
+        .services
+        .catalog
+        .shows
+        .list_episodes_for_title(title_id)
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|episode| (episode.id, episode.monitored))
+        .collect()
+}
+
+async fn season_collections_monitored(
+    harness: &MediaRequestTestHarness,
+    title_id: &str,
+) -> HashMap<String, bool> {
+    harness
+        .app
+        .services
+        .catalog
+        .shows
+        .list_collections_for_title(title_id)
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|collection| (collection.collection_index, collection.monitored))
+        .collect()
+}
+
+/// Approving a second Advanced season request on a title an earlier approval
+/// created monitors the added season and its episodes, and nothing else: the
+/// other season keeps an episode unmonitored by hand, and the title's own
+/// monitored flag is left as it was, also when the title is unmonitored and
+/// when its facet is turned off for the instance (approval does not refuse a
+/// turned-off facet; the background passes skip it).
+#[tokio::test]
+async fn approving_another_advanced_season_monitors_only_that_season() {
+    for (title_monitored, facet_disabled) in [(true, false), (false, false), (true, true)] {
+        let harness = bootstrap_media_request_app();
+        let (title_id, second_request, [kept, hand_unmonitored, added]) =
+            advanced_title_awaiting_a_second_season(&harness, 9066).await;
+        if !title_monitored {
+            let mut titles = harness.titles.store.lock().await;
+            let title = titles
+                .iter_mut()
+                .find(|title| title.id == title_id)
+                .unwrap();
+            title.monitored = false;
+        }
+        if facet_disabled {
+            super::facet_disabled_jobs::set_disabled_facets(&harness.app, &[MediaFacet::Series])
+                .await;
+        }
+
+        let outcome = harness
+            .app
+            .approve_media_request(
+                &harness.manager,
+                &second_request,
+                "1080p",
+                None,
+                None,
+                None,
+                None,
+            )
+            .await
+            .expect("the season 2 approval reuses the title");
+        assert_eq!(outcome.title_id, title_id);
+
+        let case = format!("title monitored {title_monitored}, facet disabled {facet_disabled}");
+        let episodes = episode_monitored(&harness, &title_id).await;
+        assert!(episodes[&added], "{case}");
+        assert!(episodes[&kept], "{case}");
+        assert!(!episodes[&hand_unmonitored], "{case}");
+        let seasons = season_collections_monitored(&harness, &title_id).await;
+        assert!(seasons["2"], "{case}");
+        assert!(seasons["1"], "{case}");
+        let titles = harness.titles.store.lock().await;
+        let title = titles.iter().find(|title| title.id == title_id).unwrap();
+        assert_eq!(title.monitored, title_monitored, "{case}");
+    }
+}
+
+#[tokio::test]
 async fn submit_advanced_series_request_persists_the_monitor_selection() {
     let harness = bootstrap_media_request_app();
     let library_id = scryer_domain::default_library_id_for_facet(&MediaFacet::Series);
@@ -2408,8 +2655,8 @@ async fn submit_advanced_series_request_without_a_selection_is_rejected() {
         .submit_media_request(&harness.user, input)
         .await
         .expect_err("advanced without a selection is a validation error");
-    assert!(
-        matches!(&error, AppError::Validation(message) | AppError::ValidationRefused { message, .. } | AppError::ValidationRefusedWithCount { message, .. } if message.contains("advanced monitoring")),
+    assert_matches!(
+        &error, AppError::Validation(message) | AppError::ValidationRefused { message, .. } | AppError::ValidationRefusedWithCount { message, .. } if message.contains("advanced monitoring"),
         "unexpected error: {error:?}"
     );
 }
@@ -2427,8 +2674,8 @@ async fn submit_movie_request_rejects_the_advanced_monitor_type() {
         .submit_media_request(&harness.user, input)
         .await
         .expect_err("advanced monitoring is series-only");
-    assert!(
-        matches!(&error, AppError::Validation(message) | AppError::ValidationRefused { message, .. } | AppError::ValidationRefusedWithCount { message, .. } if message.contains("series and anime")),
+    assert_matches!(
+        &error, AppError::Validation(message) | AppError::ValidationRefused { message, .. } | AppError::ValidationRefusedWithCount { message, .. } if message.contains("series and anime"),
         "unexpected error: {error:?}"
     );
 }
@@ -3374,10 +3621,7 @@ async fn staging_requires_request_permission_before_smg_is_asked() {
         )
         .await
         .expect_err("a caller without request permission is refused");
-    assert!(
-        matches!(error, AppError::UnauthorizedReason { .. }),
-        "{error:?}"
-    );
+    assert_matches!(error, AppError::UnauthorizedReason { .. }, "{error:?}");
     assert_eq!(smg_reads(&detail_calls), 0);
     assert_eq!(staged_record_count(&harness), 0);
 }
@@ -3524,10 +3768,10 @@ async fn a_title_manager_sees_and_cancels_their_own_held_request() {
         .cancel_my_media_request(&other_manager, &outcome.request_id)
         .await
         .expect_err("a manager who did not file the request cannot withdraw it");
-    assert!(matches!(
+    assert_matches!(
         refused,
         AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. }
-    ));
+    );
 
     let canceled = harness
         .app
@@ -3755,6 +3999,7 @@ async fn an_approver_can_replace_or_drop_the_requested_audio_languages() {
                 required: Some(None),
                 preferred: Some(Some(vec!["de".to_string()])),
             },
+            None,
         )
         .await
         .expect("approved");
@@ -3863,6 +4108,7 @@ async fn an_approver_audio_override_is_validated_before_the_title_is_created() {
                 required: Some(Some(vec!["zzzzzz".to_string()])),
                 preferred: None,
             },
+            None,
         )
         .await
         .expect_err("refused");

@@ -5,6 +5,7 @@ use crate::location::{
     model::TitleCheckpointPlacement,
     test_support::InMemoryLocationOperationStore,
 };
+use std::assert_matches;
 
 fn title(source: &Path, destination: &Path, name: &str, size: u64) -> PlannedTitle {
     PlannedTitle {
@@ -104,7 +105,11 @@ async fn different_existing_files_keep_destination_and_reuse_durable_provenance_
         .await
         .unwrap()
         .remove(0);
-    assert!(record.completed && record.warning.is_some() && record.proof_is_current().await);
+    assert!(
+        record.completed
+            && record.warning.is_some()
+            && record.proof_is_current(VerificationDepth::Quick).await
+    );
     let resumed = ConflictResolver::new(store, resolver.contexts.clone());
     assert_eq!(
         resolve(&resumed, &title, 0).await.unwrap().destination_path,
@@ -150,11 +155,11 @@ async fn identical_existing_content_merges_at_quick_depth_without_a_whole_read()
     }
     std::fs::remove_file(&title.files[0].source_path).unwrap();
     assert!(
-        row.proof_is_current().await,
+        row.proof_is_current(VerificationDepth::Quick).await,
         "cleanup before a checkpoint is recoverable"
     );
     std::fs::write(&title.files[0].destination_path, b"modified").unwrap();
-    assert!(!row.proof_is_current().await);
+    assert!(!row.proof_is_current(VerificationDepth::Quick).await);
 }
 
 /// A hardlink this operation placed, whose source name its own cleanup has
@@ -613,7 +618,7 @@ async fn valid_hardlink_resolution_never_reads_content_and_survives_interrupted_
         .unwrap()
         .remove(0);
     std::fs::remove_file(&title.files[0].source_path).unwrap();
-    assert!(row.proof_is_current().await);
+    assert!(row.proof_is_current(VerificationDepth::Quick).await);
     std::fs::set_permissions(
         &title.files[0].destination_path,
         std::fs::Permissions::from_mode(0o600),
@@ -718,7 +723,15 @@ async fn changing_files_never_produce_a_completed_identity_proof() {
             },
         )
         .await;
-    assert!(result.is_err());
+    // The destination now holds other content, which its full hash proves:
+    // the source is placed beside it, never merged into it, and neither file
+    // loses its bytes.
+    let resolved = result.expect("other content is placed beside the destination");
+    assert_ne!(resolved.destination_path, title.files[0].destination_path);
+    assert_eq!(
+        std::fs::read(&title.files[0].destination_path).unwrap(),
+        b"changing data"
+    );
     assert!(title.files[0].source_path.exists());
     assert!(
         resolver
@@ -727,7 +740,8 @@ async fn changing_files_never_produce_a_completed_identity_proof() {
             .await
             .unwrap()
             .iter()
-            .all(|row| !row.completed)
+            .all(|row| row.disposition != ResolutionDisposition::Identical
+                && row.identity_hash.is_none())
     );
 }
 
@@ -844,12 +858,12 @@ async fn a_transient_media_failure_keeps_its_companions_waiting_for_the_retry() 
     let error = resolve_with(&resolver, &outage, &title, 0)
         .await
         .expect_err("the first attempt meets the outage");
-    assert!(matches!(
+    assert_matches!(
         error,
         AppError::Repository(_)
             | AppError::RepositoryFailure { .. }
             | AppError::RepositoryFailed { .. }
-    ));
+    );
 
     let companion = resolve_with(&resolver, &outage, &title, 1);
     tokio::pin!(companion);
@@ -932,7 +946,7 @@ async fn a_media_file_canceled_while_waiting_releases_its_companions_as_canceled
         .await
         .expect("a canceled media file releases its companion")
         .expect_err("a companion of a media file that never moved does not move");
-    assert!(matches!(error, AppError::Canceled(_)), "got {error}");
+    assert_matches!(error, AppError::Canceled(_), "got {error}");
     assert!(title.files[1].source_path.exists());
 }
 
@@ -975,4 +989,115 @@ async fn an_alias_of_the_only_entry_is_refused_and_preserved() {
         Some(crate::error_reasons::location::SOURCE_DESTINATION_SAME_PATH)
     );
     assert_eq!(std::fs::read(&source).unwrap(), b"incoming");
+}
+
+/// `version` as the same file would read with its file number moved, as on a
+/// share remounted between the proof and now.
+#[cfg(unix)]
+fn renumbered(version: &str) -> String {
+    let mut fields: Vec<String> = version.split(':').map(str::to_owned).collect();
+    let number: u64 = fields[1].parse().unwrap();
+    fields[1] = (number + 1).to_string();
+    fields.join(":")
+}
+
+/// A stored version whose file number moved says nothing: the proof neither
+/// fails on it nor holds by it, and the row's content proof at the depth
+/// given settles it. Equal bytes hold; other bytes, a source that no longer
+/// holds the recorded hash, or a lone name with nothing to compare against
+/// do not.
+#[cfg(unix)]
+#[tokio::test]
+async fn a_renumbered_version_is_settled_by_content() {
+    let temp = tempfile::tempdir().unwrap();
+    let source = temp.path().join("incoming.mkv");
+    let destination = temp.path().join("kept.mkv");
+    std::fs::write(&source, b"identical bytes").unwrap();
+    std::fs::write(&destination, b"identical bytes").unwrap();
+    let hash = crate::location::verify::hash_existing_file(&destination)
+        .await
+        .unwrap()
+        .full_blake3;
+    let row = |disposition: ResolutionDisposition, identity_hash: Option<String>| async {
+        FileResolution {
+            operation_id: "op".into(),
+            title_id: "title".into(),
+            source_path: path_to_stored_string(&source),
+            original_destination: path_to_stored_string(&destination),
+            destination_path: path_to_stored_string(&destination),
+            disposition,
+            completed: true,
+            source_version: Some(renumbered(&file_version(&source).await.unwrap())),
+            destination_version: Some(renumbered(&file_version(&destination).await.unwrap())),
+            identity_hash,
+            warning: None,
+            reason_code: None,
+        }
+    };
+
+    let identical = row(ResolutionDisposition::Identical, None).await;
+    for check in [VersionCheck::Exact, VersionCheck::SourcePutBack] {
+        assert!(
+            identical
+                .proof_holds_by(check, VerificationDepth::Quick)
+                .await,
+            "{check:?}"
+        );
+        assert!(
+            identical
+                .proof_holds_by(check, VerificationDepth::Full)
+                .await,
+            "{check:?}"
+        );
+    }
+    for depth in [VerificationDepth::Quick, VerificationDepth::Full] {
+        assert!(
+            identical
+                .proof_supports_disposal(depth, VersionCheck::Exact)
+                .await
+                .unwrap(),
+            "{depth:?}"
+        );
+    }
+
+    // The source rewritten with other bytes of the same length: at full
+    // depth it no longer holds the recorded hash, so it is not disposed of
+    // even though the destination still does.
+    let hashed = row(ResolutionDisposition::Identical, Some(hash.clone())).await;
+    std::fs::write(&source, b"different bytes").unwrap();
+    assert!(
+        !hashed
+            .proof_supports_disposal(VerificationDepth::Full, VersionCheck::Exact)
+            .await
+            .unwrap()
+    );
+    assert!(!hashed.proof_is_current(VerificationDepth::Quick).await);
+    std::fs::write(&source, b"identical bytes").unwrap();
+
+    // The destination rewritten with other bytes of the same length.
+    let identical = row(ResolutionDisposition::Identical, None).await;
+    std::fs::write(&destination, b"different bytes").unwrap();
+    assert!(!identical.proof_is_current(VerificationDepth::Quick).await);
+    assert!(
+        !identical
+            .proof_supports_disposal(VerificationDepth::Full, VersionCheck::Exact)
+            .await
+            .unwrap()
+    );
+    std::fs::write(&destination, b"identical bytes").unwrap();
+
+    // A hardlink whose source name is gone: only the recorded hash can hold
+    // the lone name once its number moved.
+    let unhashed = row(ResolutionDisposition::Hardlink, None).await;
+    let linked = row(ResolutionDisposition::Hardlink, Some(hash)).await;
+    std::fs::remove_file(&source).unwrap();
+    assert!(!unhashed.proof_is_current(VerificationDepth::Quick).await);
+    assert!(linked.proof_is_current(VerificationDepth::Quick).await);
+    assert!(
+        linked
+            .proof_supports_disposal(VerificationDepth::Quick, VersionCheck::Exact)
+            .await
+            .unwrap()
+    );
+    assert_eq!(std::fs::read(&destination).unwrap(), b"identical bytes");
 }

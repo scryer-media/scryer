@@ -44,6 +44,8 @@ export type DownloadClientTypeOption = {
   label: string;
   configFields?: ConfigFieldDef[];
   defaultBaseUrl?: string | null;
+  /// The plugin works through folders on Scryer's host: no server address.
+  hostFsRequired?: boolean;
 };
 
 export type DownloadClientConfigPayloadRecord = Record<string, JsonValue>;

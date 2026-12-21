@@ -1,6 +1,7 @@
 use super::*;
 use crate::domain_events::{new_global_domain_event, new_user_domain_event};
 use scryer_domain::{DomainEventStream, ListEventSubject, ListSyncFailedEventData};
+use std::assert_matches;
 
 fn private_payload() -> DomainEventPayload {
     DomainEventPayload::ListSyncFailed(ListSyncFailedEventData {
@@ -92,10 +93,10 @@ async fn list_user_events_live_activity_delivers_only_to_owner() {
         .await
         .unwrap();
     assert_eq!(admin_public.id, public.event_id);
-    assert!(matches!(
+    assert_matches!(
         admin_rx.try_recv(),
         Err(tokio::sync::broadcast::error::TryRecvError::Empty)
-    ));
+    );
 }
 
 #[tokio::test]
@@ -106,11 +107,11 @@ async fn list_user_events_private_append_never_wakes_global_notifications() {
         .append_domain_event(new_user_domain_event(&owner, &owner.id, private_payload()))
         .await
         .unwrap();
-    assert!(matches!(private.stream, DomainEventStream::User { .. }));
-    assert!(matches!(
+    assert_matches!(private.stream, DomainEventStream::User { .. });
+    assert_matches!(
         receiver.try_recv(),
         Err(tokio::sync::broadcast::error::TryRecvError::Empty)
-    ));
+    );
     app.append_domain_events(vec![new_user_domain_event(
         &owner,
         &owner.id,
@@ -118,10 +119,10 @@ async fn list_user_events_private_append_never_wakes_global_notifications() {
     )])
     .await
     .unwrap();
-    assert!(matches!(
+    assert_matches!(
         receiver.try_recv(),
         Err(tokio::sync::broadcast::error::TryRecvError::Empty)
-    ));
+    );
     let public = app
         .append_domain_event(new_global_domain_event(&owner, private_payload()))
         .await

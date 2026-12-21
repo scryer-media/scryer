@@ -1,8 +1,10 @@
 use std::collections::{BTreeMap, HashSet};
+use std::ffi::OsString;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use super::external_probe::{ExternalSubtitleProbeCacheEntry, resolve_external_subtitle};
-use crate::disk::Disk;
+use crate::disk::{Disk, EntryKind};
 use crate::stored_paths::{path_to_stored_string, stored_path_to_path_buf};
 use crate::{AppError, AppResult, AppUseCase};
 use chrono::Utc;
@@ -23,23 +25,123 @@ struct ExternalSubtitleCandidate {
     language: Option<String>,
     forced: bool,
     hearing_impaired: bool,
+    /// The video is a link, as every file of a linked library is, so a
+    /// subtitle that is a link to a regular file is accepted too.
+    links_accepted: bool,
+}
+
+/// The folder beside a video that release groups put subtitles in.
+const SUBTITLE_FOLDER_NAME: &str = "subs";
+
+/// Whether a folder of this name is a `Subs` folder, in any letter case.
+pub(crate) fn is_subtitle_folder_name(name: &str) -> bool {
+    name.eq_ignore_ascii_case(SUBTITLE_FOLDER_NAME)
+}
+
+/// Whether `path` is a subtitle named by its language alone, as discovery
+/// reads one in a `Subs` folder. Read from the name alone.
+pub(crate) fn is_language_named_subtitle(path: &Path) -> bool {
+    path_has_subtitle_extension(path) && parse_language_named_subtitle(path).is_some()
+}
+
+/// Whether `subtitle` sits in the `Subs` folder beside `video`, or in a
+/// folder inside it. Read from the paths alone.
+pub(crate) fn is_in_subtitle_folder(video: &Path, subtitle: &Path) -> bool {
+    let Some(relative) = video
+        .parent()
+        .and_then(|folder| subtitle.strip_prefix(folder).ok())
+    else {
+        return false;
+    };
+    let mut components = relative.components();
+    let in_subs = components.next().is_some_and(|first| {
+        first
+            .as_os_str()
+            .to_str()
+            .is_some_and(is_subtitle_folder_name)
+    });
+    in_subs && components.next().is_some()
+}
+
+/// Whether `subtitle` sits directly in the `Subs` folder beside `video`, or
+/// in the folder inside it named after the video: the places discovery
+/// matches a subtitle to that video. Read from the paths alone.
+pub(crate) fn is_in_videos_subtitle_folder(video: &Path, subtitle: &Path) -> bool {
+    let (Some(folder), Some(video_stem)) = (video.parent(), video.file_stem()) else {
+        return false;
+    };
+    let Ok(relative) = subtitle.strip_prefix(folder) else {
+        return false;
+    };
+    let names = relative
+        .components()
+        .map(|component| component.as_os_str().to_str())
+        .collect::<Option<Vec<_>>>();
+    let Some(video_stem) = video_stem.to_str() else {
+        return false;
+    };
+    match names.as_deref() {
+        Some([subs, _file]) => is_subtitle_folder_name(subs),
+        Some([subs, own, _file]) => {
+            is_subtitle_folder_name(subs) && own.eq_ignore_ascii_case(video_stem)
+        }
+        _ => false,
+    }
+}
+
+/// What one folder listing says about subtitles and the videos beside them.
+#[derive(Debug, Default)]
+struct SubtitleFolderListing {
+    /// Subtitle files, sorted by file name.
+    subtitles: Vec<(String, PathBuf)>,
+    folders: Vec<PathBuf>,
+    /// File names of the videos the listing showed as links.
+    linked_videos: HashSet<OsString>,
+    standalone_videos: usize,
+}
+
+impl SubtitleFolderListing {
+    /// The subtitles whose file names start with `stem`: a binary search, so
+    /// a folder of many videos is not scanned once per video.
+    fn subtitles_starting_with<'a>(&'a self, stem: &'a str) -> impl Iterator<Item = &'a Path> + 'a {
+        let start = self
+            .subtitles
+            .partition_point(|(name, _)| name.as_str() < stem);
+        self.subtitles[start..]
+            .iter()
+            .take_while(move |(name, _)| name.starts_with(stem))
+            .map(|(_, path)| path.as_path())
+    }
+
+    fn all_subtitles(&self) -> impl Iterator<Item = &Path> {
+        self.subtitles.iter().map(|(_, path)| path.as_path())
+    }
+
+    fn folders_named<'a>(&'a self, name: &'a str) -> impl Iterator<Item = &'a PathBuf> + 'a {
+        self.folders.iter().filter(move |folder| {
+            folder
+                .file_name()
+                .and_then(|folder_name| folder_name.to_str())
+                .is_some_and(|folder_name| folder_name.eq_ignore_ascii_case(name))
+        })
+    }
 }
 
 #[derive(Default)]
 pub(crate) struct ExternalSubtitleDirectoryCache {
-    subtitle_paths_by_parent: BTreeMap<PathBuf, Vec<PathBuf>>,
+    listings: BTreeMap<PathBuf, Arc<SubtitleFolderListing>>,
 }
 
 impl ExternalSubtitleDirectoryCache {
-    async fn subtitle_paths_for_parent(&mut self, parent: &Path) -> AppResult<Vec<PathBuf>> {
-        if let Some(paths) = self.subtitle_paths_by_parent.get(parent) {
-            return Ok(paths.clone());
+    async fn listing(&mut self, folder: &Path) -> AppResult<Arc<SubtitleFolderListing>> {
+        if let Some(listing) = self.listings.get(folder) {
+            return Ok(Arc::clone(listing));
         }
 
-        let paths = list_external_subtitle_paths(parent).await?;
-        self.subtitle_paths_by_parent
-            .insert(parent.to_path_buf(), paths.clone());
-        Ok(paths)
+        let listing = Arc::new(list_subtitle_folder(folder).await?);
+        self.listings
+            .insert(folder.to_path_buf(), Arc::clone(&listing));
+        Ok(listing)
     }
 }
 
@@ -89,9 +191,11 @@ pub(crate) async fn reconcile_external_subtitles_for_media_file_with_cache(
         .collect::<BTreeMap<_, _>>();
     let discovered_candidates =
         discover_external_subtitles_for_video_with_cache(video_path, directory_cache).await?;
+    // Paths Scryer wrote, as downloaded or since adjusted, keep their own
+    // record and its provider details; discovery leaves them alone.
     let downloaded_paths = existing
         .iter()
-        .filter(|record| record.source_kind == ExternalSubtitleSourceKind::Downloaded)
+        .filter(|record| record.source_kind != ExternalSubtitleSourceKind::Discovered)
         .map(|record| record.file_path.clone())
         .collect::<HashSet<_>>();
 
@@ -111,6 +215,7 @@ pub(crate) async fn reconcile_external_subtitles_for_media_file_with_cache(
             candidate.language.as_deref(),
             candidate.forced,
             candidate.hearing_impaired,
+            candidate.links_accepted,
             existing_probe_cache_by_path.get(&candidate.file_path),
         )
         .await
@@ -245,6 +350,11 @@ pub(crate) async fn reconcile_external_subtitles_for_media_file_with_cache(
         }
     }
 
+    // Sidecars found or gone on disk raise no event of their own.
+    if changed {
+        app.mark_subtitle_missing_titles(&[title_id.to_string()])
+            .await;
+    }
     Ok(changed)
 }
 
@@ -321,6 +431,9 @@ async fn discover_external_subtitles_for_video(
     discover_external_subtitles_for_video_with_cache(video_path, &mut cache).await
 }
 
+/// The subtitles of one video: those beside it named after it, and those in a
+/// `Subs` folder beside it, either named after it, in a folder named after it,
+/// or, when the video is the only one in its folder, named by language alone.
 async fn discover_external_subtitles_for_video_with_cache(
     video_path: &Path,
     directory_cache: &mut ExternalSubtitleDirectoryCache,
@@ -335,37 +448,107 @@ async fn discover_external_subtitles_for_video_with_cache(
         return Ok(Vec::new());
     };
 
-    let paths = directory_cache.subtitle_paths_for_parent(parent).await?;
+    let listing = directory_cache.listing(parent).await?;
+    let links_accepted = video_path
+        .file_name()
+        .is_some_and(|name| listing.linked_videos.contains(name));
+    let only_video = listing.standalone_videos == 1;
     let mut discovered = Vec::new();
 
-    for path in paths {
-        if let Some(subtitle) = parse_discovered_external_subtitle(&video_stem, path.as_path()) {
-            discovered.push(subtitle);
+    discovered.extend(
+        listing
+            .subtitles_starting_with(&video_stem)
+            .filter_map(|path| parse_discovered_external_subtitle(&video_stem, path)),
+    );
+
+    for subs_folder in listing.folders_named(SUBTITLE_FOLDER_NAME) {
+        let subs_listing = directory_cache.listing(subs_folder).await?;
+        discovered.extend(
+            subs_listing
+                .subtitles_starting_with(&video_stem)
+                .filter_map(|path| parse_discovered_external_subtitle(&video_stem, path)),
+        );
+        if only_video {
+            discovered.extend(
+                subs_listing
+                    .all_subtitles()
+                    .filter(|path| parse_discovered_external_subtitle(&video_stem, path).is_none())
+                    .filter_map(parse_language_named_subtitle),
+            );
+        }
+        for video_folder in subs_listing.folders_named(&video_stem) {
+            let video_folder_listing = directory_cache.listing(video_folder).await?;
+            discovered.extend(video_folder_listing.all_subtitles().filter_map(|path| {
+                parse_discovered_external_subtitle(&video_stem, path)
+                    .or_else(|| parse_language_named_subtitle(path))
+            }));
         }
     }
 
+    for subtitle in &mut discovered {
+        subtitle.links_accepted = links_accepted;
+    }
     discovered.sort_by(|left, right| left.file_path.cmp(&right.file_path));
+    discovered.dedup_by(|left, right| left.file_path == right.file_path);
     Ok(discovered)
 }
 
-async fn list_external_subtitle_paths(parent: &Path) -> AppResult<Vec<PathBuf>> {
-    let mut paths: Vec<PathBuf> = Disk::process()
-        .list(parent)
+async fn list_subtitle_folder(folder: &Path) -> AppResult<SubtitleFolderListing> {
+    let entries = Disk::process()
+        .list(folder)
         .await
-        .map_err(|error| AppError::Repository(error.to_string()))?
-        .into_iter()
-        .map(|entry| entry.path)
-        .filter(|path| path_has_subtitle_extension(path))
-        .collect();
-    paths.sort();
-    Ok(paths)
+        .map_err(|error| AppError::Repository(error.to_string()))?;
+    let mut listing = SubtitleFolderListing::default();
+    for entry in entries {
+        let kind = entry.reading.kind();
+        if kind == Some(EntryKind::Directory) {
+            listing.folders.push(entry.path);
+        } else if path_has_subtitle_extension(&entry.path) {
+            let name = entry
+                .path
+                .file_name()
+                .map(|name| name.to_string_lossy().into_owned())
+                .unwrap_or_default();
+            listing.subtitles.push((name, entry.path));
+        } else if scryer_domain::is_standalone_video_file(&entry.path) {
+            listing.standalone_videos += 1;
+            if kind == Some(EntryKind::Symlink)
+                && let Some(name) = entry.path.file_name()
+            {
+                listing.linked_videos.insert(name.to_os_string());
+            }
+        }
+    }
+    listing.subtitles.sort();
+    listing.folders.sort();
+    Ok(listing)
 }
 
-fn path_has_subtitle_extension(path: &Path) -> bool {
+pub(crate) fn path_has_subtitle_extension(path: &Path) -> bool {
     path.extension()
         .and_then(|ext| ext.to_str())
         .map(|ext| ext.to_ascii_lowercase())
         .is_some_and(|ext| SUBTITLE_EXTENSIONS.contains(&ext.as_str()))
+}
+
+/// A subtitle in a `Subs` folder named by its language alone, such as
+/// `2_English.srt` or `eng.forced.srt`.
+fn parse_language_named_subtitle(subtitle_path: &Path) -> Option<ExternalSubtitleCandidate> {
+    let subtitle_stem = subtitle_path.file_stem()?.to_str()?;
+    let extension = subtitle_path
+        .extension()?
+        .to_string_lossy()
+        .to_ascii_lowercase();
+    let suffix = crate::import::workflow::subtitle_language_suffix(subtitle_stem)?;
+    let (language, forced, hearing_impaired) = parse_sidecar_suffix_tokens(&suffix);
+    Some(ExternalSubtitleCandidate {
+        file_path: path_to_stored_string(subtitle_path),
+        extension,
+        language: Some(language?),
+        forced,
+        hearing_impaired,
+        links_accepted: false,
+    })
 }
 
 fn parse_discovered_external_subtitle(
@@ -390,6 +573,7 @@ fn parse_discovered_external_subtitle(
         language,
         forced,
         hearing_impaired,
+        links_accepted: false,
     })
 }
 
@@ -825,6 +1009,154 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn discovers_subs_folder_subtitles_for_each_video_of_a_season() {
+        let tempdir = tempfile::tempdir().expect("tempdir");
+        let first_video = tempdir.path().join("Fixture.Show.S01E01.mkv");
+        let second_video = tempdir.path().join("Fixture.Show.S01E02.mkv");
+        let subs = tempdir.path().join("Subs");
+        let named = subs.join("Fixture.Show.S01E01.eng.srt");
+        let episode_folder = subs.join("Fixture.Show.S01E02");
+        let in_episode_folder = episode_folder.join("2_English.srt");
+        let forced_in_episode_folder = episode_folder.join("3_French.forced.srt");
+        let language_only = subs.join("4_German.srt");
+
+        fs::create_dir_all(&episode_folder).expect("episode folder");
+        for path in [&first_video, &second_video] {
+            fs::write(path, b"video").expect("video");
+        }
+        for path in [
+            &named,
+            &in_episode_folder,
+            &forced_in_episode_folder,
+            &language_only,
+        ] {
+            fs::write(path, b"subtitle").expect("subtitle");
+        }
+
+        let mut cache = ExternalSubtitleDirectoryCache::default();
+        let first = discover_external_subtitles_for_video_with_cache(&first_video, &mut cache)
+            .await
+            .expect("first discovery");
+        let second = discover_external_subtitles_for_video_with_cache(&second_video, &mut cache)
+            .await
+            .expect("second discovery");
+
+        assert_eq!(first.len(), 1, "{first:?}");
+        assert_eq!(first[0].file_path, named.to_string_lossy());
+        assert_eq!(first[0].language.as_deref(), Some("eng"));
+
+        assert_eq!(second.len(), 2, "{second:?}");
+        assert_eq!(second[0].file_path, in_episode_folder.to_string_lossy());
+        assert_eq!(second[0].language.as_deref(), Some("eng"));
+        assert!(!second[0].forced);
+        assert_eq!(
+            second[1].file_path,
+            forced_in_episode_folder.to_string_lossy()
+        );
+        assert_eq!(second[1].language.as_deref(), Some("fra"));
+        assert!(second[1].forced);
+        assert!(
+            first
+                .iter()
+                .chain(&second)
+                .all(|subtitle| !subtitle.file_path.ends_with("4_German.srt")),
+            "a language-only name is not given to either of two videos"
+        );
+    }
+
+    #[test]
+    fn only_paths_under_the_subs_folder_beside_the_video_are_in_it() {
+        use super::is_in_subtitle_folder;
+        let video = Path::new("/library/Fixture Show/Season 01/Fixture.Show.S01E01.mkv");
+        for inside in [
+            "/library/Fixture Show/Season 01/Subs/Fixture.Show.S01E01.eng.srt",
+            "/library/Fixture Show/Season 01/subs/Fixture.Show.S01E01/2_English.srt",
+        ] {
+            assert!(is_in_subtitle_folder(video, Path::new(inside)), "{inside}");
+        }
+        for outside in [
+            "/library/Fixture Show/Season 01/Fixture.Show.S01E01.eng.srt",
+            "/library/Fixture Show/Season 01/Subs",
+            "/library/Fixture Show/Subs/Fixture.Show.S01E01.eng.srt",
+            "/elsewhere/Subs/Fixture.Show.S01E01.eng.srt",
+            "/library/Fixture Show/Season 01/Subtitles/Fixture.Show.S01E01.eng.srt",
+        ] {
+            assert!(
+                !is_in_subtitle_folder(video, Path::new(outside)),
+                "{outside}"
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn discovers_language_named_subs_for_the_only_video_in_its_folder() {
+        let tempdir = tempfile::tempdir().expect("tempdir");
+        let video = tempdir.path().join("Fixture.Movie.2020.mkv");
+        let subs = tempdir.path().join("subs");
+        let english = subs.join("2_English.srt");
+        let forced = subs.join("eng.forced.srt");
+        let unparsed = subs.join("readme.srt");
+
+        fs::create_dir_all(&subs).expect("subs");
+        fs::write(&video, b"video").expect("video");
+        for path in [&english, &forced, &unparsed] {
+            fs::write(path, b"subtitle").expect("subtitle");
+        }
+
+        let discovered = discover_external_subtitles_for_video(&video)
+            .await
+            .expect("discover subtitles");
+
+        assert_eq!(discovered.len(), 2, "{discovered:?}");
+        assert_eq!(discovered[0].file_path, english.to_string_lossy());
+        assert_eq!(discovered[0].language.as_deref(), Some("eng"));
+        assert!(!discovered[0].forced);
+        assert_eq!(discovered[1].file_path, forced.to_string_lossy());
+        assert!(discovered[1].forced);
+        assert!(discovered.iter().all(|subtitle| !subtitle.links_accepted));
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn links_are_accepted_only_beside_a_linked_video() {
+        let tempdir = tempfile::tempdir().expect("tempdir");
+        let store = tempdir.path().join("store");
+        let library = tempdir.path().join("library");
+        fs::create_dir_all(&store).expect("store");
+        fs::create_dir_all(&library).expect("library");
+        let stored_video = store.join("Fixture.Show.S01E01.mkv");
+        let stored_subtitle = store.join("Fixture.Show.S01E01.eng.srt");
+        fs::write(&stored_video, b"video").expect("video");
+        fs::write(&stored_subtitle, b"subtitle").expect("subtitle");
+        let linked_video = library.join("Fixture.Show.S01E01.mkv");
+        let regular_video = library.join("Fixture.Show.S01E02.mkv");
+        std::os::unix::fs::symlink(&stored_video, &linked_video).expect("video link");
+        std::os::unix::fs::symlink(
+            &stored_subtitle,
+            library.join("Fixture.Show.S01E01.eng.srt"),
+        )
+        .expect("subtitle link");
+        std::os::unix::fs::symlink(
+            &stored_subtitle,
+            library.join("Fixture.Show.S01E02.eng.srt"),
+        )
+        .expect("subtitle link");
+        fs::write(&regular_video, b"video").expect("regular video");
+
+        let linked = discover_external_subtitles_for_video(&linked_video)
+            .await
+            .expect("discover");
+        let regular = discover_external_subtitles_for_video(&regular_video)
+            .await
+            .expect("discover");
+
+        assert_eq!(linked.len(), 1);
+        assert!(linked[0].links_accepted);
+        assert_eq!(regular.len(), 1);
+        assert!(!regular[0].links_accepted);
+    }
+
+    #[tokio::test]
     async fn cached_discovery_reuses_parent_listing_for_multiple_videos() {
         let tempdir = tempfile::tempdir().expect("tempdir");
         let first_video = tempdir.path().join("Example.Show.S01E01.mkv");
@@ -845,7 +1177,7 @@ mod tests {
             .await
             .expect("second discovery");
 
-        assert_eq!(cache.subtitle_paths_by_parent.len(), 1);
+        assert_eq!(cache.listings.len(), 1);
         assert_eq!(first.len(), 1);
         assert_eq!(first[0].file_path, first_subtitle.to_string_lossy());
         assert_eq!(second.len(), 1);

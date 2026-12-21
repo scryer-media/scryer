@@ -32,6 +32,7 @@ function draft(
     embyDiscoveredServers: [],
     adminUsername: "",
     adminPassword: "",
+    siloApiUrl: "",
     pathMappingsText: "",
     ...overrides,
   };

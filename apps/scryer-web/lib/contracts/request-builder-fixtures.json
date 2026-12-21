@@ -528,10 +528,11 @@
       "outputs": {
         "SET_REQUIRED_AUDIO_LANGUAGES": ["eng"],
         "SET_PREFERRED_AUDIO_LANGUAGES": ["jpn", "eng"],
+        "DISABLE_QUALITY_PROFILES": ["Sample Extra"],
         "ADD_TAGS": ["sample tag", "sample.second_tag-2"]
       }
     },
-    "source": "package rules\nimport rego.v1\n\nrule_applies if {\n\tis_array(input.request.required_audio_languages)\n\t\"eng\" in input.request.required_audio_languages\n}\n\nrule_applies if {\n\tis_array(input.request.preferred_audio_languages)\n\tnot \"jpn\" in input.request.preferred_audio_languages\n}\n\nrule_applies if {\n\tinput.request.required_audio_languages == []\n}\n\nrule_applies if {\n\tis_array(input.request.preferred_audio_languages)\n\tcount(input.request.preferred_audio_languages) > 0\n}\n\nrule_applies if {\n\tinput.request.required_audio_languages != null\n}\n\nset_required_audio_languages := [\"eng\"] if rule_applies\n\nset_preferred_audio_languages := [\"jpn\", \"eng\"] if rule_applies\n\nadd_tags := [\"sample tag\", \"sample.second_tag-2\"] if rule_applies\n",
+    "source": "package rules\nimport rego.v1\n\nrule_applies if {\n\tis_array(input.request.required_audio_languages)\n\t\"eng\" in input.request.required_audio_languages\n}\n\nrule_applies if {\n\tis_array(input.request.preferred_audio_languages)\n\tnot \"jpn\" in input.request.preferred_audio_languages\n}\n\nrule_applies if {\n\tinput.request.required_audio_languages == []\n}\n\nrule_applies if {\n\tis_array(input.request.preferred_audio_languages)\n\tcount(input.request.preferred_audio_languages) > 0\n}\n\nrule_applies if {\n\tinput.request.required_audio_languages != null\n}\n\nset_required_audio_languages := [\"eng\"] if rule_applies\n\nset_preferred_audio_languages := [\"jpn\", \"eng\"] if rule_applies\n\ndisable_quality_profiles := [\"Sample Extra\"] if rule_applies\n\nadd_tags := [\"sample tag\", \"sample.second_tag-2\"] if rule_applies\n",
     "cases": [
       {
         "input": {

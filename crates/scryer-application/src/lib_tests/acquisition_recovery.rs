@@ -1,4 +1,5 @@
 use super::*;
+use std::assert_matches;
 
 #[path = "standby_queue_tests.rs"]
 mod standby_queue_tests;
@@ -20,11 +21,9 @@ async fn notification_broadcast_ignores_operational_domain_events() {
     .await
     .expect("operational event should append");
 
-    assert!(
-        matches!(
-            receiver.try_recv(),
-            Err(tokio::sync::broadcast::error::TryRecvError::Empty)
-        ),
+    assert_matches!(
+        receiver.try_recv(),
+        Err(tokio::sync::broadcast::error::TryRecvError::Empty),
         "operational events should not wake notification dispatcher"
     );
 
@@ -124,11 +123,9 @@ async fn notification_broadcast_wakes_once_for_notification_batches() {
         "mixed batches should publish a high-water wake hint"
     );
 
-    assert!(
-        matches!(
-            receiver.try_recv(),
-            Err(tokio::sync::broadcast::error::TryRecvError::Empty)
-        ),
+    assert_matches!(
+        receiver.try_recv(),
+        Err(tokio::sync::broadcast::error::TryRecvError::Empty),
         "a mixed batch should emit one notification wake, not one per notification event"
     );
 }
@@ -255,6 +252,7 @@ async fn failed_grab_retries_standby_candidate(
         landed_bar: None,
         latest_release_decision: None,
         mismatch_recovery_eligible: false,
+        profile_slot: scryer_domain::ProfileSlot::main(),
         created_at: Utc::now().to_rfc3339(),
         updated_at: Utc::now().to_rfc3339(),
     };
@@ -301,6 +299,7 @@ async fn failed_grab_retries_standby_candidate(
             last_decision_code: None,
             release_age_unknown: false,
             release_listing_json: Some(STANDBY_LISTING_SNAPSHOT.to_string()),
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("seed standby");
@@ -324,6 +323,7 @@ async fn failed_grab_retries_standby_candidate(
             request_signature: None,
             scope: SubmissionScope::Title,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("record failed submission");
@@ -412,12 +412,29 @@ async fn failed_grab_retries_standby_candidate(
         Some(standby_listing_stamped_at(standby_grabbed_at)),
         "initial",
     );
+    // The stub reports as a client that echoes the grab's download id, so
+    // that id, not the hash, is what the import will find the standby grab by.
     let identities = download_submissions.identities.lock().await;
     assert!(
-        identities
-            .values()
-            .any(|identity| { identity.download_id.as_deref() == Some(info_hash) })
+        identities.values().any(|identity| {
+            identity
+                .download_id
+                .as_deref()
+                .is_some_and(|id| id.starts_with("scryer-download:"))
+        }),
+        "{:?}",
+        identities.values().collect::<Vec<_>>()
     );
+    assert!(
+        !identities
+            .values()
+            .any(|identity| identity.download_id.as_deref() == Some(info_hash)),
+        "the torrent's hash no longer identifies the grab"
+    );
+    drop(identities);
+    // The submission keeps the hash the client accepted: terminal cleanup
+    // proves the client entry against it.
+    assert_eq!(standby_submission.info_hash.as_deref(), Some(info_hash));
 
     assert_eq!(
         download_client
@@ -492,6 +509,7 @@ async fn a_gone_standby_link_expires_and_grabs_the_next_row_in_the_same_walk() {
         landed_bar: None,
         latest_release_decision: None,
         mismatch_recovery_eligible: false,
+        profile_slot: scryer_domain::ProfileSlot::main(),
         created_at: Utc::now().to_rfc3339(),
         updated_at: Utc::now().to_rfc3339(),
     };
@@ -500,6 +518,7 @@ async fn a_gone_standby_link_expires_and_grabs_the_next_row_in_the_same_walk() {
         .await
         .expect("seed wanted scope");
     let standby = |title_suffix: &str, score| PendingRelease {
+        profile_slot: scryer_domain::ProfileSlot::main(),
         http_release: None,
         id: Id::new().0,
         wanted_item_id: wanted.id.clone(),
@@ -703,22 +722,20 @@ async fn standby_delay_parks_the_best_row_stops_the_walk_and_promotion_grabs_whe
         crate::acquisition_workflow::StandbyRecoveryOutcome::Parked { scope: None },
         "the waiting head owns subsequent standby cycles"
     );
-    assert!(
-        matches!(
-            app.try_grab_pending_release(
-                &wanted,
-                &parked,
-                &(now + chrono::Duration::minutes(11)),
-                crate::acquisition::pending::PendingGrabTrigger::Automatic,
-                &crate::domain_events::DomainEventActor::system(),
-            )
-            .await
-            .expect("promotion should resolve"),
-            crate::acquisition::pending::PendingGrabOutcome::Grabbed {
-                scope: SubmissionScope::Title,
-                ..
-            }
-        ),
+    assert_matches!(
+        app.try_grab_pending_release(
+            &wanted,
+            &parked,
+            &(now + chrono::Duration::minutes(11)),
+            crate::acquisition::pending::PendingGrabTrigger::Automatic,
+            &crate::domain_events::DomainEventActor::system(),
+        )
+        .await
+        .expect("promotion should resolve"),
+        crate::acquisition::pending::PendingGrabOutcome::Grabbed {
+            scope: SubmissionScope::Title,
+            ..
+        },
         "the unchanged profile must allow promotion after delay_until"
     );
 }
@@ -895,6 +912,7 @@ async fn an_upgrade_waits_while_the_queued_movie_download_is_live() {
         request_signature: None,
         scope: SubmissionScope::Title,
         release_listing_json: None,
+        profile_slot: scryer_domain::ProfileSlot::main(),
     };
     let identity = ClientJobLocator::from_submission(&submission);
     app.services
@@ -945,7 +963,9 @@ async fn an_upgrade_waits_while_the_queued_movie_download_is_live() {
         tracked_status: None,
         tracked_status_messages: Vec::new(),
         tracked_match_type: None,
+        tracked_import_retry_at: None,
         seeding: None,
+        attention_declared_extent: None,
     }];
 
     for _ in 0..2 {
@@ -965,14 +985,12 @@ async fn an_upgrade_waits_while_the_queued_movie_download_is_live() {
         )
         .await
         .unwrap();
-    assert!(
-        matches!(
-            &outcome,
-            PendingGrabOutcome::QueueCovered { queued_release, reason, .. }
-                if queued_release == "Lantern.Quay.2024.720p.WEB-DL-GRP"
-                    && reason.reason_code()
-                        == Some(crate::error_reasons::admission::QUEUED_ITEM_BLOCKS_UPGRADE)
-        ),
+    assert_matches!(
+        &outcome,
+        PendingGrabOutcome::QueueCovered { queued_release, reason, .. }
+            if queued_release == "Lantern.Quay.2024.720p.WEB-DL-GRP"
+                && reason.reason_code()
+                    == Some(crate::error_reasons::admission::QUEUED_ITEM_BLOCKS_UPGRADE),
         "admission refuses the upgrade with the coded queue reason: {outcome:?}"
     );
     assert!(client.submitted_release_titles.lock().await.is_empty());
@@ -1078,10 +1096,10 @@ async fn missing_grab_keeps_saved_candidates_until_expiry_or_explicit_search() {
             .await
             .unwrap();
         for _ in 0..2 {
-            assert!(matches!(
+            assert_matches!(
                 walk_saved_movie_result(&app, &wanted).await,
                 StandbyRecoveryOutcome::Deferred { .. }
-            ));
+            );
         }
         assert!(client.submitted_release_titles.lock().await.is_empty());
         assert_eq!(
@@ -1137,8 +1155,9 @@ async fn missing_grab_keeps_saved_candidates_until_expiry_or_explicit_search() {
                 .unwrap();
             walk_saved_movie_result(&app, &wanted).await
         };
-        assert!(
-            matches!(outcome, StandbyRecoveryOutcome::Recovered { .. }),
+        assert_matches!(
+            outcome,
+            StandbyRecoveryOutcome::Recovered { .. },
             "{outcome:?}"
         );
         assert_eq!(client.submitted_release_titles.lock().await.len(), 1);
@@ -1206,11 +1225,9 @@ async fn a_blocklisted_saved_result_costs_no_writes_until_the_block_is_lifted() 
     }
     let outcome = walk_saved_movie_result(&app, &wanted).await;
 
-    assert!(
-        matches!(
-            outcome,
-            crate::acquisition_workflow::StandbyRecoveryOutcome::Recovered { .. }
-        ),
+    assert_matches!(
+        outcome,
+        crate::acquisition_workflow::StandbyRecoveryOutcome::Recovered { .. },
         "a lifted block lets the row be grabbed: {outcome:?}"
     );
     assert_claimed_then_grabbed(&pending_releases, &standby.id);
@@ -1238,11 +1255,9 @@ async fn a_saved_result_the_client_holds_costs_no_writes_until_it_leaves_the_cli
 
     for _ in 0..2 {
         let outcome = walk_saved_movie_result(&app, &wanted).await;
-        assert!(
-            matches!(
-                outcome,
-                crate::acquisition_workflow::StandbyRecoveryOutcome::Active { .. }
-            ),
+        assert_matches!(
+            outcome,
+            crate::acquisition_workflow::StandbyRecoveryOutcome::Active { .. },
             "the held release covers the scope: {outcome:?}"
         );
         assert!(
@@ -1260,11 +1275,9 @@ async fn a_saved_result_the_client_holds_costs_no_writes_until_it_leaves_the_cli
         .forget_settled_download(&title.id);
     let outcome = walk_saved_movie_result(&app, &wanted).await;
 
-    assert!(
-        matches!(
-            outcome,
-            crate::acquisition_workflow::StandbyRecoveryOutcome::Recovered { .. }
-        ),
+    assert_matches!(
+        outcome,
+        crate::acquisition_workflow::StandbyRecoveryOutcome::Recovered { .. },
         "a release the client dropped is grabbed again: {outcome:?}"
     );
     assert_claimed_then_grabbed(&pending_releases, &standby.id);
@@ -1386,7 +1399,7 @@ async fn operator_pending_grab_ignores_the_delay_profile() {
         .expect("load wanted")
         .expect("wanted exists");
 
-    assert!(matches!(
+    assert_matches!(
         app.try_grab_pending_release(
             &wanted,
             &pending,
@@ -1400,7 +1413,7 @@ async fn operator_pending_grab_ignores_the_delay_profile() {
             scope: SubmissionScope::Title,
             ..
         }
-    ));
+    );
     assert_eq!(
         pending_releases
             .get_pending_release(&pending.id)
@@ -1550,6 +1563,7 @@ async fn acquisition_failure_fallback_skips_failed_submission_for_another_episod
         landed_bar: None,
         latest_release_decision: None,
         mismatch_recovery_eligible: false,
+        profile_slot: scryer_domain::ProfileSlot::main(),
         created_at: Utc::now().to_rfc3339(),
         updated_at: Utc::now().to_rfc3339(),
     };
@@ -1587,6 +1601,7 @@ async fn acquisition_failure_fallback_skips_failed_submission_for_another_episod
                     episode_id: episode_id.to_string(),
                 },
                 release_listing_json: None,
+                profile_slot: scryer_domain::ProfileSlot::main(),
             })
             .await
             .expect("record episode submission");
@@ -1715,6 +1730,7 @@ async fn import_gate_rejection_blocklists_under_its_own_reason_and_reopens_the_s
         landed_bar: None,
         latest_release_decision: None,
         mismatch_recovery_eligible: false,
+        profile_slot: scryer_domain::ProfileSlot::main(),
         created_at: Utc::now().to_rfc3339(),
         updated_at: Utc::now().to_rfc3339(),
     };
@@ -1742,6 +1758,7 @@ async fn import_gate_rejection_blocklists_under_its_own_reason_and_reopens_the_s
             request_signature: None,
             scope: SubmissionScope::Title,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("record submission");
@@ -1871,6 +1888,7 @@ async fn fail_grab_from_indexer_a(kind: FailedGrabKind) -> (AppUseCase, String) 
             request_signature: None,
             scope: SubmissionScope::Title,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("record submission");
@@ -2061,6 +2079,7 @@ async fn tracked_download_failure_reuses_standby_recovery_policy() {
         landed_bar: None,
         latest_release_decision: None,
         mismatch_recovery_eligible: false,
+        profile_slot: scryer_domain::ProfileSlot::main(),
         created_at: Utc::now().to_rfc3339(),
         updated_at: Utc::now().to_rfc3339(),
     };
@@ -2100,6 +2119,7 @@ async fn tracked_download_failure_reuses_standby_recovery_policy() {
             last_decision_code: None,
             release_age_unknown: false,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("seed standby");
@@ -2123,6 +2143,7 @@ async fn tracked_download_failure_reuses_standby_recovery_policy() {
             request_signature: None,
             scope: SubmissionScope::Title,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("record failed submission");
@@ -2321,6 +2342,7 @@ async fn tracked_download_failure_keeps_standby_when_submit_unavailable() {
         landed_bar: None,
         latest_release_decision: None,
         mismatch_recovery_eligible: false,
+        profile_slot: scryer_domain::ProfileSlot::main(),
         created_at: Utc::now().to_rfc3339(),
         updated_at: Utc::now().to_rfc3339(),
     };
@@ -2360,6 +2382,7 @@ async fn tracked_download_failure_keeps_standby_when_submit_unavailable() {
             request_signature: None,
             scope: SubmissionScope::Title,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("record failed submission");
@@ -2544,6 +2567,7 @@ async fn process_download_failure_returns_already_handled_for_duplicate_failed_d
         landed_bar: None,
         latest_release_decision: None,
         mismatch_recovery_eligible: false,
+        profile_slot: scryer_domain::ProfileSlot::main(),
         created_at: Utc::now().to_rfc3339(),
         updated_at: Utc::now().to_rfc3339(),
     };
@@ -2579,6 +2603,7 @@ async fn process_download_failure_returns_already_handled_for_duplicate_failed_d
             request_signature: None,
             scope: SubmissionScope::Title,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("record failed submission");
@@ -2693,6 +2718,7 @@ async fn process_download_failure_returns_already_handled_for_duplicate_failed_d
                 group_by_event: false,
                 limit: 10,
                 offset: 0,
+                ..Default::default()
             },
         )
         .await
@@ -2760,6 +2786,7 @@ async fn operator_client_failure_is_recorded_without_reopening_scope() {
         landed_bar: None,
         latest_release_decision: None,
         mismatch_recovery_eligible: false,
+        profile_slot: scryer_domain::ProfileSlot::main(),
         created_at: Utc::now().to_rfc3339(),
         updated_at: Utc::now().to_rfc3339(),
     };
@@ -2794,6 +2821,7 @@ async fn operator_client_failure_is_recorded_without_reopening_scope() {
             request_signature: None,
             scope: SubmissionScope::Title,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("record failed submission");
@@ -2904,6 +2932,7 @@ async fn process_download_failure_dedupes_same_release_title_across_client_item_
                 request_signature: None,
                 scope: SubmissionScope::Title,
                 release_listing_json: None,
+                profile_slot: scryer_domain::ProfileSlot::main(),
             })
             .await
             .expect("record failed submission");
@@ -3024,6 +3053,7 @@ async fn tracked_download_failure_prefers_tracked_source_title_for_blocklist_ide
             request_signature: None,
             scope: SubmissionScope::Title,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("record failed submission");
@@ -3138,6 +3168,7 @@ async fn password_failed_download_emits_retryable_history_without_blocklisting()
             request_signature: None,
             scope: SubmissionScope::Title,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .unwrap();
@@ -3268,6 +3299,7 @@ async fn parse_matched_observed_failed_download_does_not_blocklist_or_requeue() 
         landed_bar: None,
         latest_release_decision: None,
         mismatch_recovery_eligible: false,
+        profile_slot: scryer_domain::ProfileSlot::main(),
         created_at: Utc::now().to_rfc3339(),
         updated_at: Utc::now().to_rfc3339(),
     };
@@ -3467,6 +3499,7 @@ async fn season_pack_failure_processed_twice_only_requeues_once_and_blocklists_o
             landed_bar: None,
             latest_release_decision: None,
             mismatch_recovery_eligible: false,
+            profile_slot: scryer_domain::ProfileSlot::main(),
             created_at: Utc::now().to_rfc3339(),
             updated_at: Utc::now().to_rfc3339(),
         };
@@ -3512,6 +3545,7 @@ async fn season_pack_failure_processed_twice_only_requeues_once_and_blocklists_o
                 collection_id: season.id.clone(),
             },
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("record failed season pack submission");
@@ -3655,6 +3689,7 @@ async fn season_pack_failure_processed_twice_only_requeues_once_and_blocklists_o
                 group_by_event: false,
                 limit: 10,
                 offset: 0,
+                ..Default::default()
             },
         )
         .await
@@ -3779,6 +3814,7 @@ async fn episode_set_pack_failure_reopens_only_its_covered_wanted_items() {
                 landed_bar: None,
                 latest_release_decision: None,
                 mismatch_recovery_eligible: false,
+                profile_slot: scryer_domain::ProfileSlot::main(),
                 created_at: Utc::now().to_rfc3339(),
                 updated_at: Utc::now().to_rfc3339(),
             })
@@ -3810,6 +3846,7 @@ async fn episode_set_pack_failure_reopens_only_its_covered_wanted_items() {
                     .collect(),
             },
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("record failed episode-set submission");
@@ -3917,6 +3954,7 @@ async fn acquisition_cycle_reads_no_grabbed_scope_for_a_failed_item_without_a_su
                 landed_bar: None,
                 latest_release_decision: None,
                 mismatch_recovery_eligible: false,
+                profile_slot: scryer_domain::ProfileSlot::main(),
                 created_at: Utc::now().to_rfc3339(),
                 updated_at: Utc::now().to_rfc3339(),
             })
@@ -3943,6 +3981,7 @@ async fn acquisition_cycle_reads_no_grabbed_scope_for_a_failed_item_without_a_su
             request_signature: None,
             scope: SubmissionScope::Title,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("record shared submission");
@@ -4043,6 +4082,7 @@ async fn acquisition_cycle_handles_a_failed_grab_older_than_the_newest_two_hundr
                 landed_bar: None,
                 latest_release_decision: None,
                 mismatch_recovery_eligible: false,
+                profile_slot: scryer_domain::ProfileSlot::main(),
                 created_at: base.to_rfc3339(),
                 updated_at: (base + chrono::Duration::seconds(n)).to_rfc3339(),
             })
@@ -4071,6 +4111,7 @@ async fn acquisition_cycle_handles_a_failed_grab_older_than_the_newest_two_hundr
                 episode_id: "grabbed-run-episode-000".to_string(),
             },
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("record the oldest scope's submission");
@@ -4176,6 +4217,7 @@ async fn acquisition_cycle_reads_no_submissions_when_no_client_item_failed() {
             landed_bar: None,
             latest_release_decision: None,
             mismatch_recovery_eligible: false,
+            profile_slot: scryer_domain::ProfileSlot::main(),
             created_at: Utc::now().to_rfc3339(),
             updated_at: Utc::now().to_rfc3339(),
         })
@@ -4357,6 +4399,7 @@ async fn acquisition_cycle_records_failed_collection_submission_once() {
                 landed_bar: None,
                 latest_release_decision: None,
                 mismatch_recovery_eligible: false,
+                profile_slot: scryer_domain::ProfileSlot::main(),
                 created_at: Utc::now().to_rfc3339(),
                 updated_at: Utc::now().to_rfc3339(),
             })
@@ -4385,6 +4428,7 @@ async fn acquisition_cycle_records_failed_collection_submission_once() {
                 collection_id: season.id.clone(),
             },
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("record failed collection submission");
@@ -4632,6 +4676,7 @@ async fn acquisition_cycle_episode_submission_blocks_only_matching_episode() {
                 landed_bar: None,
                 latest_release_decision: None,
                 mismatch_recovery_eligible: false,
+                profile_slot: scryer_domain::ProfileSlot::main(),
                 created_at: Utc::now().to_rfc3339(),
                 updated_at: Utc::now().to_rfc3339(),
             })
@@ -4660,6 +4705,7 @@ async fn acquisition_cycle_episode_submission_blocks_only_matching_episode() {
                 episode_id: episode_one.id.clone(),
             },
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("record active episode submission");
@@ -4706,7 +4752,9 @@ async fn acquisition_cycle_episode_submission_blocks_only_matching_episode() {
         tracked_status: None,
         tracked_status_messages: Vec::new(),
         tracked_match_type: None,
+        tracked_import_retry_at: None,
         seeding: None,
+        attention_declared_extent: None,
     }];
 
     app.run_background_acquisition_cycle_once().await;
@@ -4874,6 +4922,7 @@ async fn acquisition_cycle_collection_submission_blocks_same_season_only() {
                 landed_bar: None,
                 latest_release_decision: None,
                 mismatch_recovery_eligible: false,
+                profile_slot: scryer_domain::ProfileSlot::main(),
                 created_at: Utc::now().to_rfc3339(),
                 updated_at: Utc::now().to_rfc3339(),
             })
@@ -4902,6 +4951,7 @@ async fn acquisition_cycle_collection_submission_blocks_same_season_only() {
                 collection_id: season_one.id.clone(),
             },
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("record active season pack submission");
@@ -4948,7 +4998,9 @@ async fn acquisition_cycle_collection_submission_blocks_same_season_only() {
         tracked_status: None,
         tracked_status_messages: Vec::new(),
         tracked_match_type: None,
+        tracked_import_retry_at: None,
         seeding: None,
+        attention_declared_extent: None,
     }];
 
     app.run_background_acquisition_cycle_once().await;
@@ -5018,7 +5070,7 @@ async fn acquisition_cycle_submits_one_hundred_episode_fallbacks_after_empty_pac
                 (Some(_season), Some(_episode)) => format!("{query}.1080p.WEB-DL"),
                 (Some(season), None) => {
                     let season_token = format!(" S{season:02}");
-                    let base_query = query.strip_suffix(&season_token).unwrap_or(query.as_str());
+                    let base_query = query.trim_suffix(&season_token);
                     format!("{base_query} Season {season} - (1 - 2) [Typis]")
                 }
                 (None, _) => format!("{query}.2024.1080p.WEB-DL"),
@@ -5223,6 +5275,7 @@ async fn acquisition_cycle_submits_one_hundred_episode_fallbacks_after_empty_pac
                 landed_bar: None,
                 latest_release_decision: None,
                 mismatch_recovery_eligible: false,
+                profile_slot: scryer_domain::ProfileSlot::main(),
                 created_at: Utc::now().to_rfc3339(),
                 updated_at: Utc::now().to_rfc3339(),
             })
@@ -5445,6 +5498,7 @@ async fn seed_series_scope_fixture(
                         landed_bar: None,
                         latest_release_decision: None,
                         mismatch_recovery_eligible: false,
+                        profile_slot: scryer_domain::ProfileSlot::main(),
                         created_at: Utc::now().to_rfc3339(),
                         updated_at: Utc::now().to_rfc3339(),
                     })
@@ -5623,6 +5677,7 @@ fn series_pack_anchor_standby(
         last_decision_code: None,
         release_age_unknown: false,
         release_listing_json: None,
+        profile_slot: scryer_domain::ProfileSlot::main(),
     }
 }
 
@@ -5808,6 +5863,7 @@ async fn in_flight_series_episodes_count_as_owned_for_the_pack_ratio_gate() {
             episode_ids: season_one_episode_ids,
         },
         release_listing_json: None,
+        profile_slot: scryer_domain::ProfileSlot::main(),
     };
     let active_identity = ClientJobLocator::from_submission(&active_submission);
     app.services
@@ -6558,6 +6614,7 @@ async fn a_minimum_of_three_takes_the_season_pack_lane_at_three_due_episodes() {
             landed_bar: None,
             latest_release_decision: None,
             mismatch_recovery_eligible: false,
+            profile_slot: scryer_domain::ProfileSlot::main(),
             created_at: Utc::now().to_rfc3339(),
             updated_at: Utc::now().to_rfc3339(),
         })
@@ -6846,6 +6903,7 @@ async fn seed_recent_failed_season_pack_fixture_with_client(
                 landed_bar: None,
                 latest_release_decision: None,
                 mismatch_recovery_eligible: false,
+                profile_slot: scryer_domain::ProfileSlot::main(),
                 created_at: Utc::now().to_rfc3339(),
                 updated_at: Utc::now().to_rfc3339(),
             })
@@ -7290,6 +7348,7 @@ async fn title_walk_preparation_refreshes_changed_profile_routing_and_blocklist(
                 app.score_release_results_with_prepared(
                     vec![release.clone()],
                     &profile,
+                    &scryer_domain::ProfileSlot::main(),
                     &title.id,
                     Some(&routing),
                     Some(24),
@@ -7376,6 +7435,7 @@ async fn pruning_keeps_saved_results_only_for_open_scopes() {
         landed_bar: None,
         latest_release_decision: None,
         mismatch_recovery_eligible: false,
+        profile_slot: scryer_domain::ProfileSlot::main(),
         created_at: Utc::now().to_rfc3339(),
         updated_at: Utc::now().to_rfc3339(),
     };
@@ -7432,6 +7492,7 @@ async fn pruning_keeps_saved_results_only_for_open_scopes() {
                 last_decision_code: None,
                 release_age_unknown: false,
                 release_listing_json: None,
+                profile_slot: scryer_domain::ProfileSlot::main(),
             })
             .await
             .expect("seed standby");
@@ -7528,6 +7589,7 @@ async fn chunked_scoring_decides_every_release_as_scoring_it_alone_does() {
                 app.score_release_results_with_prepared(
                     $results,
                     &profile,
+                    &scryer_domain::ProfileSlot::main(),
                     &title.id,
                     None,
                     Some(24),
@@ -7629,14 +7691,12 @@ async fn a_capped_walk_search_scores_a_round_from_every_indexer() {
         .release();
     // Indexer A returns a long feed first; B and C each return one release
     // after it. A cap of three must still score B's and C's.
-    let mut releases = (0..20)
-        .map(|index| IndexerSearchResult {
-            indexer_id: Some("indexer-a".into()),
-            title: format!("Recent.Failed.Season.Pack.S07E23.1080p.WEB-DL.x264-FEEDA{index:02}"),
-            download_url: Some(format!("https://example.invalid/a/{index}.nzb")),
-            ..template.clone()
-        })
-        .collect::<Vec<_>>();
+    let mut releases = Vec::from_fn(20, |index| IndexerSearchResult {
+        indexer_id: Some("indexer-a".into()),
+        title: format!("Recent.Failed.Season.Pack.S07E23.1080p.WEB-DL.x264-FEEDA{index:02}"),
+        download_url: Some(format!("https://example.invalid/a/{index}.nzb")),
+        ..template.clone()
+    });
     for indexer in ["indexer-b", "indexer-c"] {
         releases.push(IndexerSearchResult {
             indexer_id: Some(indexer.into()),
@@ -7651,6 +7711,7 @@ async fn a_capped_walk_search_scores_a_round_from_every_indexer() {
         app.score_release_results_with_prepared(
             releases,
             &profile,
+            &scryer_domain::ProfileSlot::main(),
             &title.id,
             None,
             Some(24),
@@ -7732,6 +7793,7 @@ async fn scoring_without_a_torrent_client_tallies_dropped_torrents_per_indexer()
         app.score_release_results_with_prepared(
             raw_results,
             &profile,
+            &scryer_domain::ProfileSlot::main(),
             &title.id,
             None,
             Some(24),
@@ -7835,6 +7897,7 @@ async fn scoring_reports_an_unavailable_client_plugin_instead_of_a_missing_clien
         app.score_release_results_with_prepared(
             vec![nzb, torrent],
             &profile,
+            &scryer_domain::ProfileSlot::main(),
             &title.id,
             None,
             Some(24),
@@ -7913,6 +7976,7 @@ async fn auto_scoring_counts_releases_set_aside_at_the_grab_limit_per_indexer() 
                 app.score_release_results_with_prepared(
                     raw_results.clone(),
                     &profile,
+                    &scryer_domain::ProfileSlot::main(),
                     &title.id,
                     None,
                     Some(24),
@@ -8382,20 +8446,18 @@ async fn a_waiting_season_pack_parks_a_covered_sibling_episode_walk() {
         .expect("seed waiting season pack");
     let snapshot = crate::acquisition_workflow::DownloadClientSnapshot::fetch(&app).await;
 
-    assert!(
-        matches!(
-            crate::acquisition_workflow::try_saved_candidates(
-                &app,
-                sibling,
-                None,
-                None,
-                &snapshot,
-                &Utc::now(),
-                &crate::domain_events::DomainEventActor::system(),
-            )
-            .await,
-            crate::acquisition_workflow::StandbyRecoveryOutcome::Parked { scope: Some(_) }
-        ),
+    assert_matches!(
+        crate::acquisition_workflow::try_saved_candidates(
+            &app,
+            sibling,
+            None,
+            None,
+            &snapshot,
+            &Utc::now(),
+            &crate::domain_events::DomainEventActor::system(),
+        )
+        .await,
+        crate::acquisition_workflow::StandbyRecoveryOutcome::Parked { scope: Some(_) },
         "a waiting pack covering this episode owns the sibling's standby walk"
     );
 }
@@ -8588,6 +8650,7 @@ async fn acquisition_cycle_skips_recently_failed_season_pack_from_submission_rel
             landed_bar: None,
             latest_release_decision: None,
             mismatch_recovery_eligible: false,
+            profile_slot: scryer_domain::ProfileSlot::main(),
             created_at: Utc::now().to_rfc3339(),
             updated_at: Utc::now().to_rfc3339(),
         };
@@ -8622,6 +8685,7 @@ async fn acquisition_cycle_skips_recently_failed_season_pack_from_submission_rel
                 collection_id: season.id.clone(),
             },
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("record failed season pack submission");
@@ -9277,7 +9341,7 @@ async fn acquisition_cycle_non_unavailable_submit_error_still_records_failed_sig
 
 #[tokio::test]
 async fn acquisition_cycle_category_mismatch_veto_burns_the_release_without_submitting() {
-    // Plan 136 §6 (D1): an NZB whose indexer-asserted category contradicts the
+    // An NZB whose indexer-asserted category contradicts the
     // subject is never handed to the download client, and the veto must reach
     // the grab caller so the release is recorded Failed — that Failed attempt
     // is what feeds the blocklist and burns the release. TV-vs-movie is a true
@@ -9516,10 +9580,10 @@ async fn acquisition_cycle_duplicate_url_does_not_mark_second_wanted_grabbed_wit
         .await
         .clone();
     assert_eq!(submitted_titles.len(), 1);
-    assert!(matches!(
+    assert_matches!(
         submitted_titles[0].as_str(),
         "Deferred.Movie.2024.1080p.WEB-DL-GRP" | "Rejected.Movie.2024.1080p.WEB-DL-GRP"
-    ));
+    );
 
     let submissions = download_submissions.store.lock().await.clone();
     assert_eq!(submissions.len(), 1);
@@ -9812,10 +9876,10 @@ async fn legacy_pending_release_real_password_is_preserved_on_grab() {
     assert!(grabbed);
     let submitted_passwords = download_client.submitted_source_passwords.lock().await;
     assert_eq!(submitted_passwords.len(), 1);
-    assert!(matches!(
+    assert_matches!(
         submitted_passwords.first().and_then(|password| password.as_deref()),
         Some(password) if password == "actual-password"
-    ));
+    );
     assert!(
         release_attempts
             .attempts
@@ -10115,6 +10179,7 @@ async fn pending_release_submit_unavailable_records_pending_without_failed_signa
             last_decision_code: None,
             release_age_unknown: false,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("seed pending release");
@@ -10819,6 +10884,8 @@ async fn expired_pending_release_submit_unavailable_stays_waiting_and_retries() 
         2024,
     )
     .await;
+    let start = Utc::now();
+    app.runtime.environment.set_fixed_now_for_tests(Some(start));
     let pending = pending_movie_release(
         &wanted_id,
         &title,
@@ -10837,14 +10904,23 @@ async fn expired_pending_release_submit_unavailable_stays_waiting_and_retries() 
         .expect("process expired pending releases");
 
     assert_eq!(grabbed, 0);
+    let waiting = pending_releases
+        .get_pending_release(&pending_id)
+        .await
+        .expect("load pending release")
+        .expect("pending release exists");
+    assert_eq!(waiting.status, PendingReleaseStatus::Waiting);
     assert_eq!(
-        pending_releases
-            .get_pending_release(&pending_id)
-            .await
-            .expect("load pending release")
-            .expect("pending release exists")
-            .status,
-        PendingReleaseStatus::Waiting
+        waiting.last_decision_code.as_deref(),
+        Some(
+            crate::acquisition_release_search::ReleaseAutoDecisionCode::DownloadClientUnavailable
+                .as_str()
+        )
+    );
+    assert_eq!(
+        waiting.delay_until,
+        (start + chrono::Duration::minutes(15)).to_rfc3339(),
+        "the refused row waits out the shortest backoff before it is retried"
     );
     assert!(download_submissions.store.lock().await.is_empty());
     let attempts = release_attempts.attempts.lock().await.clone();
@@ -10868,6 +10944,9 @@ async fn expired_pending_release_submit_unavailable_stays_waiting_and_retries() 
     assert!(failed.is_empty());
 
     download_client.set_submit_error(None).await;
+    app.runtime
+        .environment
+        .set_fixed_now_for_tests(Some(start + chrono::Duration::minutes(16)));
     let grabbed = app
         .process_expired_pending_releases()
         .await
@@ -10890,6 +10969,432 @@ async fn expired_pending_release_submit_unavailable_stays_waiting_and_retries() 
             .await
             .iter()
             .any(|submission| submission.source_title.as_deref() == Some(release_title))
+    );
+}
+
+#[tokio::test]
+async fn expired_pending_release_client_backoff_grows_with_age_and_is_capped() {
+    let release_title = "Backoff.Expired.Movie.2024.1080p.WEB-DL-GRP";
+    let download_client = Arc::new(StubDownloadClient::default());
+    download_client
+        .set_submit_error(Some(StubSubmitError::SubmitUnavailable(
+            "download client unavailable".to_string(),
+        )))
+        .await;
+    let pending_releases = Arc::new(TrackingPendingReleaseRepo::default());
+    let wanted_items = Arc::new(TrackingAcquisitionScopeStateRepo::default());
+    let (app, user) = bootstrap_with_acquisition_tracking(
+        download_client.clone(),
+        Arc::new(TrackingDownloadSubmissionRepo::default()),
+        pending_releases.clone(),
+        wanted_items.clone(),
+    );
+    let (title, wanted_id) = seed_movie_wanted_for_acquisition(
+        &app,
+        &user,
+        &wanted_items,
+        "Backoff Expired Movie",
+        2024,
+    )
+    .await;
+    let start = Utc::now();
+    let mut pending = pending_movie_release(
+        &wanted_id,
+        &title,
+        release_title,
+        PendingReleaseStatus::Waiting,
+    );
+    pending.added_at = start.to_rfc3339();
+    pending.delay_until = start.to_rfc3339();
+    let pending_id = pending.id.clone();
+    pending_releases
+        .insert_pending_release(&pending)
+        .await
+        .expect("seed pending release");
+    let submits = || async { download_client.submitted_release_titles.lock().await.len() };
+    let delay_until = || async {
+        pending_releases
+            .get_pending_release(&pending_id)
+            .await
+            .expect("load pending release")
+            .expect("pending release exists")
+            .delay_until
+    };
+
+    // First refusal: the row is 40 minutes old, so it waits 40 minutes.
+    let first_try = start + chrono::Duration::minutes(40);
+    app.runtime
+        .environment
+        .set_fixed_now_for_tests(Some(first_try));
+    assert_eq!(app.process_expired_pending_releases().await.unwrap(), 0);
+    assert_eq!(submits().await, 1);
+    let first_retry = first_try + chrono::Duration::minutes(40);
+    assert_eq!(delay_until().await, first_retry.to_rfc3339());
+
+    // Inside the backoff nothing is listed, so nothing is submitted.
+    app.runtime
+        .environment
+        .set_fixed_now_for_tests(Some(first_retry - chrono::Duration::minutes(1)));
+    assert_eq!(app.process_expired_pending_releases().await.unwrap(), 0);
+    assert_eq!(submits().await, 1, "no retry inside the backoff");
+
+    // Refused again after 80 minutes: the wait doubles.
+    app.runtime
+        .environment
+        .set_fixed_now_for_tests(Some(first_retry));
+    assert_eq!(app.process_expired_pending_releases().await.unwrap(), 0);
+    assert_eq!(submits().await, 2);
+    assert_eq!(
+        delay_until().await,
+        (first_retry + chrono::Duration::minutes(80)).to_rfc3339()
+    );
+
+    // Much later the wait stops growing at six hours.
+    let late_try = start + chrono::Duration::hours(30);
+    app.runtime
+        .environment
+        .set_fixed_now_for_tests(Some(late_try));
+    assert_eq!(app.process_expired_pending_releases().await.unwrap(), 0);
+    assert_eq!(submits().await, 3);
+    assert_eq!(
+        delay_until().await,
+        (late_try + chrono::Duration::hours(6)).to_rfc3339()
+    );
+}
+
+#[tokio::test]
+async fn expired_pending_release_with_a_gone_source_expires_and_tries_the_next_row() {
+    let download_client = Arc::new(StubDownloadClient::default());
+    download_client
+        .set_submit_errors([StubSubmitError::SourceGone("HTTP 404: gone".to_string())])
+        .await;
+    let download_submissions = Arc::new(TrackingDownloadSubmissionRepo::default());
+    let pending_releases = Arc::new(TrackingPendingReleaseRepo::default());
+    let wanted_items = Arc::new(TrackingAcquisitionScopeStateRepo::default());
+    let (app, user) = bootstrap_with_acquisition_tracking(
+        download_client.clone(),
+        download_submissions.clone(),
+        pending_releases.clone(),
+        wanted_items.clone(),
+    );
+    let (title, wanted_id) =
+        seed_movie_wanted_for_acquisition(&app, &user, &wanted_items, "Expired Gone Movie", 2024)
+            .await;
+    let better = pending_movie_release(
+        &wanted_id,
+        &title,
+        "Expired.Gone.Movie.2024.1080p.WEB-DL-GRP",
+        PendingReleaseStatus::Waiting,
+    );
+    let worse = pending_movie_release(
+        &wanted_id,
+        &title,
+        "Expired.Gone.Movie.2024.720p.WEB-DL-GRP",
+        PendingReleaseStatus::Waiting,
+    );
+    for release in [&better, &worse] {
+        pending_releases
+            .insert_pending_release(release)
+            .await
+            .expect("seed pending release");
+    }
+
+    assert_eq!(app.process_expired_pending_releases().await.unwrap(), 1);
+
+    let gone = pending_releases
+        .get_pending_release(&better.id)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(gone.status, PendingReleaseStatus::Expired);
+    assert_eq!(
+        gone.last_decision_code.as_deref(),
+        Some(
+            crate::acquisition_release_search::ReleaseAutoDecisionCode::DownloadSourceGone.as_str()
+        )
+    );
+    assert_eq!(
+        pending_releases
+            .get_pending_release(&worse.id)
+            .await
+            .unwrap()
+            .unwrap()
+            .status,
+        PendingReleaseStatus::Grabbed,
+        "the next row is tried in the same pass"
+    );
+    assert!(
+        title_blocklist_entries(&app, &title.id).await.is_empty(),
+        "a gone source is never blocklisted"
+    );
+}
+
+/// Counts artifact fetches. Each resolves to a magnet, so the submission goes
+/// on to the download client.
+struct CountingArtifactResolver(std::sync::atomic::AtomicUsize);
+
+impl CountingArtifactResolver {
+    fn fetches(&self) -> usize {
+        self.0.load(std::sync::atomic::Ordering::SeqCst)
+    }
+}
+
+#[async_trait::async_trait]
+impl crate::IndexerArtifactResolver for CountingArtifactResolver {
+    async fn resolve_artifact(
+        &self,
+        _request: &crate::IndexerArtifactResolutionRequest,
+    ) -> AppResult<crate::PreparedIndexerArtifact> {
+        self.0.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        Ok(crate::PreparedIndexerArtifact::Resolved(
+            crate::ResolvedDownloadArtifact::Magnet {
+                uri: "magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567".into(),
+                info_hash_hint: None,
+            },
+        ))
+    }
+}
+
+struct RssBackoffFixture {
+    app: AppUseCase,
+    title: Title,
+    download_client: Arc<StubDownloadClient>,
+    pending_releases: Arc<TrackingPendingReleaseRepo>,
+    resolver: Arc<CountingArtifactResolver>,
+    start: DateTime<Utc>,
+}
+
+impl RssBackoffFixture {
+    async fn new(release_title: &str, title_name: &str) -> Self {
+        let download_client = Arc::new(StubDownloadClient::default());
+        download_client
+            .set_submit_error(Some(StubSubmitError::SubmitUnavailable(
+                "download client unavailable".to_string(),
+            )))
+            .await;
+        let pending_releases = Arc::new(TrackingPendingReleaseRepo::default());
+        let wanted_items = Arc::new(TrackingAcquisitionScopeStateRepo::default());
+        let (app, user, _) = bootstrap_with_acquisition_tracking_and_indexer_and_release_attempts(
+            download_client.clone(),
+            Arc::new(TrackingDownloadSubmissionRepo::default()),
+            pending_releases.clone(),
+            wanted_items.clone(),
+            Arc::new(FixedReleaseIndexerClient::new(release_title)),
+        );
+        let resolver = Arc::new(CountingArtifactResolver(
+            std::sync::atomic::AtomicUsize::new(0),
+        ));
+        let app = app.with_test_overrides(|services| {
+            services.with_indexer_artifact_resolver(Some(resolver.clone()))
+        });
+        let start = Utc::now();
+        app.runtime.environment.set_fixed_now_for_tests(Some(start));
+        let title = add_rss_target_movie(&app, &user, &wanted_items, title_name).await;
+        Self {
+            app,
+            title,
+            download_client,
+            pending_releases,
+            resolver,
+            start,
+        }
+    }
+
+    fn at(&self, offset: chrono::Duration) -> DateTime<Utc> {
+        let now = self.start + offset;
+        self.app
+            .runtime
+            .environment
+            .set_fixed_now_for_tests(Some(now));
+        now
+    }
+
+    async fn submits(&self) -> usize {
+        self.download_client
+            .submitted_release_titles
+            .lock()
+            .await
+            .len()
+    }
+
+    async fn only_row(&self) -> PendingRelease {
+        let rows = self.pending_releases.store.lock().await.clone();
+        assert_eq!(rows.len(), 1, "{rows:?}");
+        rows.into_iter().next().unwrap()
+    }
+
+    async fn has_expired_rows(&self, now: DateTime<Utc>) -> bool {
+        self.pending_releases
+            .has_expired_pending_releases(&now.to_rfc3339())
+            .await
+            .unwrap()
+    }
+}
+
+#[tokio::test]
+async fn rss_client_refusal_backs_off_before_fetching_the_artifact_again() {
+    let fixture = RssBackoffFixture::new(
+        "Rss.Backoff.Movie.2024.1080p.WEB-DL-GRP",
+        "Rss Backoff Movie",
+    )
+    .await;
+    let unavailable =
+        crate::acquisition_release_search::ReleaseAutoDecisionCode::DownloadClientUnavailable
+            .as_str();
+
+    fixture.app.run_scheduled_rss_sync().await.unwrap();
+    assert_eq!(fixture.resolver.fetches(), 1);
+    assert_eq!(fixture.submits().await, 1);
+    let parked = fixture.only_row().await;
+    assert_eq!(parked.status, PendingReleaseStatus::Waiting);
+    assert_eq!(parked.last_decision_code.as_deref(), Some(unavailable));
+    let first_retry = fixture.start + chrono::Duration::minutes(15);
+    assert_eq!(parked.delay_until, first_retry.to_rfc3339());
+    assert!(
+        !fixture.has_expired_rows(fixture.start).await,
+        "the tick pre-flight has no work while the backoff runs"
+    );
+
+    // Cycles inside the backoff replay the row without submitting it, and
+    // keep its retry time.
+    for minutes in [1, 7, 14] {
+        let now = fixture.at(chrono::Duration::minutes(minutes));
+        fixture.app.run_scheduled_rss_sync().await.unwrap();
+        assert_eq!(fixture.resolver.fetches(), 1, "at {minutes} minutes");
+        assert_eq!(fixture.submits().await, 1, "at {minutes} minutes");
+        let row = fixture.only_row().await;
+        assert_eq!(row.status, PendingReleaseStatus::Waiting);
+        assert_eq!(row.last_decision_code.as_deref(), Some(unavailable));
+        assert_eq!(row.delay_until, first_retry.to_rfc3339());
+        assert!(!fixture.has_expired_rows(now).await);
+    }
+
+    // Once due it is tried exactly once more; refused again, it waits for as
+    // long as it has been known.
+    let now = fixture.at(chrono::Duration::minutes(16));
+    assert!(fixture.has_expired_rows(now).await);
+    fixture.app.run_scheduled_rss_sync().await.unwrap();
+    assert_eq!(fixture.resolver.fetches(), 2);
+    assert_eq!(fixture.submits().await, 2);
+    let row = fixture.only_row().await;
+    assert_eq!(row.added_at, fixture.start.to_rfc3339());
+    assert_eq!(
+        row.delay_until,
+        (now + chrono::Duration::minutes(16)).to_rfc3339()
+    );
+    assert!(!fixture.has_expired_rows(now).await);
+
+    // A day later the wait stops growing at six hours.
+    let now = fixture.at(chrono::Duration::hours(24));
+    fixture.app.run_scheduled_rss_sync().await.unwrap();
+    assert_eq!(fixture.resolver.fetches(), 3);
+    assert_eq!(fixture.submits().await, 3);
+    assert_eq!(
+        fixture.only_row().await.delay_until,
+        (now + chrono::Duration::hours(6)).to_rfc3339()
+    );
+}
+
+#[tokio::test]
+async fn rss_client_refusal_grabs_normally_once_the_client_returns() {
+    let release_title = "Rss.Backoff.Return.Movie.2024.1080p.WEB-DL-GRP";
+    let fixture = RssBackoffFixture::new(release_title, "Rss Backoff Return Movie").await;
+
+    fixture.app.run_scheduled_rss_sync().await.unwrap();
+    assert_eq!(fixture.submits().await, 1);
+
+    fixture.download_client.set_submit_error(None).await;
+    fixture.at(chrono::Duration::minutes(5));
+    fixture.app.run_scheduled_rss_sync().await.unwrap();
+    assert_eq!(
+        fixture.submits().await,
+        1,
+        "a returned client is not asked before the backoff ends"
+    );
+
+    fixture.at(chrono::Duration::minutes(16));
+    let report = fixture.app.run_scheduled_rss_sync().await.unwrap();
+    assert_eq!(report.releases_grabbed, 1, "{report:?}");
+    assert_eq!(fixture.resolver.fetches(), 2);
+    assert_eq!(
+        fixture.only_row().await.status,
+        PendingReleaseStatus::Grabbed
+    );
+    assert_eq!(
+        fixture
+            .download_client
+            .submitted_release_titles
+            .lock()
+            .await
+            .last()
+            .map(String::as_str),
+        Some(release_title)
+    );
+    assert!(
+        title_blocklist_entries(&fixture.app, &fixture.title.id)
+            .await
+            .is_empty()
+    );
+}
+
+#[tokio::test]
+async fn rss_gone_source_expires_its_pending_row_and_tries_the_next_release() {
+    let pending_title = "Rss.Gone.Movie.2024.1080p.WEB-DL-GRP";
+    let feed_title = "Rss.Gone.Movie.2024.720p.WEB-DL-GRP";
+    let download_client = Arc::new(StubDownloadClient::default());
+    download_client
+        .set_submit_errors([StubSubmitError::SourceGone("HTTP 404: gone".to_string())])
+        .await;
+    let pending_releases = Arc::new(TrackingPendingReleaseRepo::default());
+    let wanted_items = Arc::new(TrackingAcquisitionScopeStateRepo::default());
+    let (app, user, _) = bootstrap_with_acquisition_tracking_and_indexer_and_release_attempts(
+        download_client.clone(),
+        Arc::new(TrackingDownloadSubmissionRepo::default()),
+        pending_releases.clone(),
+        wanted_items.clone(),
+        Arc::new(FixedReleaseIndexerClient::new(feed_title)),
+    );
+    let (title, wanted_id) =
+        seed_movie_wanted_for_acquisition(&app, &user, &wanted_items, "Rss Gone Movie", 2024).await;
+    let mut pending = pending_movie_release(
+        &wanted_id,
+        &title,
+        pending_title,
+        PendingReleaseStatus::Waiting,
+    );
+    pending.indexer_source = Some("nzbgeek".to_string());
+    pending_releases
+        .insert_pending_release(&pending)
+        .await
+        .expect("seed pending release");
+
+    let report = app.run_scheduled_rss_sync().await.expect("run RSS sync");
+
+    assert_eq!(
+        download_client
+            .submitted_release_titles
+            .lock()
+            .await
+            .clone(),
+        vec![pending_title.to_string(), feed_title.to_string()],
+        "the gone release is tried first, then the next one in the same pass"
+    );
+    assert_eq!(report.releases_grabbed, 1, "{report:?}");
+    let gone = pending_releases
+        .get_pending_release(&pending.id)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(gone.status, PendingReleaseStatus::Expired);
+    assert_eq!(
+        gone.last_decision_code.as_deref(),
+        Some(
+            crate::acquisition_release_search::ReleaseAutoDecisionCode::DownloadSourceGone.as_str()
+        )
+    );
+    assert!(
+        title_blocklist_entries(&app, &title.id).await.is_empty(),
+        "a gone source is never blocklisted"
     );
 }
 
@@ -11413,6 +11918,7 @@ async fn standby_reacquisition_re_judges_the_swarm_before_grabbing() {
         landed_bar: None,
         latest_release_decision: None,
         mismatch_recovery_eligible: false,
+        profile_slot: scryer_domain::ProfileSlot::main(),
         created_at: Utc::now().to_rfc3339(),
         updated_at: Utc::now().to_rfc3339(),
     };
@@ -11422,6 +11928,7 @@ async fn standby_reacquisition_re_judges_the_swarm_before_grabbing() {
         .expect("seed wanted item");
 
     let standby = |release_title: &str, score: i32, seeders: Option<i64>| PendingRelease {
+        profile_slot: scryer_domain::ProfileSlot::main(),
         http_release: None,
         id: Id::new().0,
         wanted_item_id: wanted.id.clone(),
@@ -11501,6 +12008,7 @@ async fn standby_reacquisition_re_judges_the_swarm_before_grabbing() {
             request_signature: None,
             scope: SubmissionScope::Title,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("record failed submission");
@@ -12141,6 +12649,7 @@ async fn acquisition_cycle_submits_paperman_media_request_candidate() {
             landed_bar: None,
             latest_release_decision: None,
             mismatch_recovery_eligible: false,
+            profile_slot: scryer_domain::ProfileSlot::main(),
             created_at: Utc::now().to_rfc3339(),
             updated_at: Utc::now().to_rfc3339(),
         })
@@ -12282,6 +12791,7 @@ async fn acquisition_cycle_submits_bluey_episode_media_request_candidate() {
             landed_bar: None,
             latest_release_decision: None,
             mismatch_recovery_eligible: false,
+            profile_slot: scryer_domain::ProfileSlot::main(),
             created_at: Utc::now().to_rfc3339(),
             updated_at: Utc::now().to_rfc3339(),
         })
@@ -12369,6 +12879,7 @@ async fn acquisition_cycle_title_submission_still_blocks_movie_search() {
             landed_bar: None,
             latest_release_decision: None,
             mismatch_recovery_eligible: false,
+            profile_slot: scryer_domain::ProfileSlot::main(),
             created_at: Utc::now().to_rfc3339(),
             updated_at: Utc::now().to_rfc3339(),
         })
@@ -12394,6 +12905,7 @@ async fn acquisition_cycle_title_submission_still_blocks_movie_search() {
             request_signature: None,
             scope: SubmissionScope::Title,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("record active movie submission");
@@ -12440,7 +12952,9 @@ async fn acquisition_cycle_title_submission_still_blocks_movie_search() {
         tracked_status: None,
         tracked_status_messages: Vec::new(),
         tracked_match_type: None,
+        tracked_import_retry_at: None,
         seeding: None,
+        attention_declared_extent: None,
     }];
 
     app.run_background_acquisition_cycle_once().await;
@@ -12528,6 +13042,7 @@ async fn acquisition_cycle_skips_due_search_when_no_download_clients_are_enabled
             landed_bar: None,
             latest_release_decision: None,
             mismatch_recovery_eligible: false,
+            profile_slot: scryer_domain::ProfileSlot::main(),
             created_at: Utc::now().to_rfc3339(),
             updated_at: Utc::now().to_rfc3339(),
         })
@@ -12595,6 +13110,7 @@ async fn acquisition_cycle_active_anime_scan_does_not_block_due_movie_search() {
             landed_bar: None,
             latest_release_decision: None,
             mismatch_recovery_eligible: false,
+            profile_slot: scryer_domain::ProfileSlot::main(),
             created_at: Utc::now().to_rfc3339(),
             updated_at: Utc::now().to_rfc3339(),
         })
@@ -12782,6 +13298,7 @@ async fn acquisition_cycle_active_movie_scan_does_not_block_due_series_search() 
             landed_bar: None,
             latest_release_decision: None,
             mismatch_recovery_eligible: false,
+            profile_slot: scryer_domain::ProfileSlot::main(),
             created_at: Utc::now().to_rfc3339(),
             updated_at: Utc::now().to_rfc3339(),
         })
@@ -12924,6 +13441,7 @@ async fn acquisition_cycle_active_series_scan_defers_due_series_search() {
             landed_bar: None,
             latest_release_decision: None,
             mismatch_recovery_eligible: false,
+            profile_slot: scryer_domain::ProfileSlot::main(),
             created_at: Utc::now().to_rfc3339(),
             updated_at: Utc::now().to_rfc3339(),
         })
@@ -13002,6 +13520,7 @@ async fn acquisition_cycle_retries_standby_candidate_during_unrelated_active_sca
         landed_bar: None,
         latest_release_decision: None,
         mismatch_recovery_eligible: false,
+        profile_slot: scryer_domain::ProfileSlot::main(),
         created_at: Utc::now().to_rfc3339(),
         updated_at: Utc::now().to_rfc3339(),
     };
@@ -13041,6 +13560,7 @@ async fn acquisition_cycle_retries_standby_candidate_during_unrelated_active_sca
             last_decision_code: None,
             release_age_unknown: false,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("seed standby");
@@ -13064,6 +13584,7 @@ async fn acquisition_cycle_retries_standby_candidate_during_unrelated_active_sca
             request_signature: None,
             scope: SubmissionScope::Title,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("record failed submission");
@@ -13149,6 +13670,7 @@ async fn acquisition_cycle_keeps_an_old_saved_result_for_an_in_flight_grab() {
         landed_bar: None,
         latest_release_decision: None,
         mismatch_recovery_eligible: false,
+        profile_slot: scryer_domain::ProfileSlot::main(),
         created_at: Utc::now().to_rfc3339(),
         updated_at: Utc::now().to_rfc3339(),
     };
@@ -13188,6 +13710,7 @@ async fn acquisition_cycle_keeps_an_old_saved_result_for_an_in_flight_grab() {
             last_decision_code: None,
             release_age_unknown: false,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("seed stale standby");
@@ -13279,6 +13802,7 @@ async fn trigger_title_mismatch_recovery_search_requeues_only_mismatch_only_item
         landed_bar: None,
         latest_release_decision: None,
         mismatch_recovery_eligible: false,
+        profile_slot: scryer_domain::ProfileSlot::main(),
         created_at: Utc::now().to_rfc3339(),
         updated_at: Utc::now().to_rfc3339(),
     };
@@ -13303,6 +13827,7 @@ async fn trigger_title_mismatch_recovery_search_requeues_only_mismatch_only_item
         landed_bar: None,
         latest_release_decision: None,
         mismatch_recovery_eligible: false,
+        profile_slot: scryer_domain::ProfileSlot::main(),
         created_at: Utc::now().to_rfc3339(),
         updated_at: Utc::now().to_rfc3339(),
     };
@@ -13453,12 +13978,11 @@ async fn trigger_title_mismatch_recovery_search_requeues_every_eligible_scope_pa
         landed_bar: None,
         latest_release_decision: None,
         mismatch_recovery_eligible: false,
+        profile_slot: scryer_domain::ProfileSlot::main(),
         created_at: "2026-04-01T00:00:00Z".to_string(),
         updated_at: format!("2026-04-{:02}T00:00:00Z", 28 - (n * 27 / ELIGIBLE)),
     };
-    let mut scopes = (0..ELIGIBLE)
-        .map(|n| scope(n, AcquisitionScopeStatus::Wanted))
-        .collect::<Vec<_>>();
+    let mut scopes = Vec::from_fn(ELIGIBLE, |n| scope(n, AcquisitionScopeStatus::Wanted));
     scopes.push(scope(ELIGIBLE, AcquisitionScopeStatus::Grabbed));
     for item in &scopes {
         wanted_items
@@ -13573,6 +14097,7 @@ async fn acquisition_cycle_drops_saved_results_of_a_completed_scope() {
         landed_bar: None,
         latest_release_decision: None,
         mismatch_recovery_eligible: false,
+        profile_slot: scryer_domain::ProfileSlot::main(),
         created_at: Utc::now().to_rfc3339(),
         updated_at: Utc::now().to_rfc3339(),
     };
@@ -13612,6 +14137,7 @@ async fn acquisition_cycle_drops_saved_results_of_a_completed_scope() {
             last_decision_code: None,
             release_age_unknown: false,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("seed stale standby");
@@ -13738,7 +14264,7 @@ async fn bootstrap_rss_with_media_files_and_profiles(
     (app, test_admin_user(), settings)
 }
 
-/// A thinned acquisition-state row (post-RFC-119 shape) for seeding tests.
+/// A thinned acquisition-state row (no search-scheduler columns) for seeding tests.
 fn rfc119_wanted_state(
     title: &Title,
     media_type: &str,
@@ -13767,6 +14293,7 @@ fn rfc119_wanted_state(
         landed_bar: None,
         latest_release_decision: None,
         mismatch_recovery_eligible: false,
+        profile_slot: scryer_domain::ProfileSlot::main(),
         created_at: now.clone(),
         updated_at: now,
     }
@@ -13879,7 +14406,7 @@ async fn external_intake_delay_survives_reconstruction_without_indexer_polling()
 
 #[tokio::test]
 async fn external_intake_series_and_anime_packs_preserve_scope_and_permissions() {
-    tokio::time::timeout(std::time::Duration::from_secs(120), async {
+    tokio::time::timeout(std::time::Duration::from_mins(2), async {
         for facet in [MediaFacet::Series, MediaFacet::Anime] {
             let submissions = Arc::new(TrackingDownloadSubmissionRepo::default());
             let wanted = Arc::new(TrackingAcquisitionScopeStateRepo::default());
@@ -13959,10 +14486,10 @@ async fn external_intake_series_and_anime_packs_preserve_scope_and_permissions()
             );
             let rows = submissions.store.lock().await;
             assert_eq!(rows.len(), 1);
-            assert!(matches!(
+            assert_matches!(
                 rows[0].scope,
                 SubmissionScope::Collection { .. } | SubmissionScope::EpisodeSet { .. }
-            ));
+            );
         }
     })
     .await
@@ -14148,7 +14675,7 @@ async fn external_intake_rejects_unmatched_unmonitored_and_wrong_facet() {
 }
 
 /// A missing, monitored movie with NO acquisition-state row is upgraded from a
-/// matching RSS release: the wanted-row gate is gone (§D5), and the grab
+/// matching RSS release: the wanted-row gate is gone, and the grab
 /// materializes the state row and transitions it to grabbed.
 #[tokio::test]
 async fn rss_grabs_missing_movie_with_no_wanted_row_and_creates_state_row() {
@@ -14265,7 +14792,7 @@ async fn manual_best_release_grab_persists_the_listing_it_was_offered() {
         )
         .await
         .expect("queue best release");
-    assert!(matches!(outcome, QueueDownloadOutcome::Queued(_)));
+    assert_matches!(outcome, QueueDownloadOutcome::Queued(_));
 
     let submissions = download_submissions.store.lock().await.clone();
     assert_eq!(submissions.len(), 1, "{submissions:?}");
@@ -14420,11 +14947,9 @@ async fn rss_refuses_a_pack_on_identity_before_quality_and_never_takes_another_y
     // The feed never pairs another year's film with this title at all; if a
     // lane ever does, it must say why.
     for release in &releases[..3] {
-        assert!(
-            matches!(
-                code_for(release).as_deref(),
-                None | Some("title_year_mismatch")
-            ),
+        assert_matches!(
+            code_for(release).as_deref(),
+            None | Some("title_year_mismatch"),
             "{release}: {:?}",
             code_for(release)
         );
@@ -14617,7 +15142,7 @@ async fn rss_reused_add_clears_4k_override_and_blocks_2160p_via_library_1080p() 
 }
 
 /// A paused scope is never grabbed even when it is a monitored, missing target
-/// with a matching release (§D5 — user intent wins).
+/// with a matching release (user intent wins).
 #[tokio::test]
 async fn rss_does_not_grab_paused_scope() {
     let release_title = "Paused.Harbor.2024.1080p.WEB-DL-GRP";
@@ -14971,7 +15496,7 @@ async fn assert_rss_title_visit_read_budget(facet: MediaFacet, block_later_scope
 }
 
 /// A season pack matching two monitored, missing episodes is grabbed once at
-/// pack granularity (§D5 #3): a single submission carrying the pack submission
+/// pack granularity: a single submission carrying the pack submission
 /// scope, not one grab per member episode.
 #[tokio::test]
 async fn rss_grabs_season_pack_once_at_pack_granularity() {
@@ -15060,17 +15585,15 @@ async fn rss_grabs_season_pack_once_at_pack_granularity() {
     // The pack submission carries the pack scope (season collection or the
     // covered episode set), never a single-episode scope.
     let scope = &submissions[0].scope;
-    assert!(
-        matches!(
-            scope,
-            SubmissionScope::Collection { .. } | SubmissionScope::EpisodeSet { .. }
-        ),
+    assert_matches!(
+        scope,
+        SubmissionScope::Collection { .. } | SubmissionScope::EpisodeSet { .. },
         "pack submission uses a pack scope, got {scope:?}"
     );
 }
 
 /// A scope whose current file already meets the profile cutoff is not grabbed:
-/// the cutoff early-return stays authoritative for "satisfied → skip" (§D5).
+/// the cutoff early-return stays authoritative for "satisfied → skip".
 #[tokio::test]
 async fn rss_does_not_grab_cutoff_met_movie() {
     let release_title = "Settled.Bay.2024.1080p.WEB-DL-GRP";
@@ -15378,7 +15901,7 @@ async fn list_release_decisions_offset_paginates_within_title() {
     assert_eq!(tail[0].id, "decision-page-4");
 }
 
-// ── Pillar A3: ambiguous-identity parking (NeedsReview) ──────────────────────
+// ── Ambiguous-identity parking (NeedsReview) ─────────────────────────────────
 
 /// Returns quality-allowed releases for every search. The fixture can place an
 /// unambiguous release ahead of the bare ambiguous release to cover the ordering
@@ -15960,10 +16483,10 @@ fn download_submit_retryability_is_decided_by_type_not_text() {
     }
 
     // The variant survives the generic downgrade helper.
-    assert!(matches!(
+    assert_matches!(
         AppError::download_submit_failover_exhausted("x").into_download_submit_unavailable(),
         AppError::DownloadSubmitFailoverExhausted(_)
-    ));
+    );
 
     // A monthly indexer limit is its own class: never "client unavailable",
     // never source-gone or ambiguous, and it keeps its code through the
@@ -16005,10 +16528,10 @@ fn download_source_gone_is_not_retryable_or_downgraded() {
     assert!(error.is_download_source_gone());
     assert!(!error.is_retryable_download_submit_failure());
     assert!(!is_download_submit_unavailable_error(&error));
-    assert!(matches!(
+    assert_matches!(
         error.into_download_submit_unavailable(),
         AppError::DownloadSourceGone(_)
-    ));
+    );
 }
 
 /// Runs the auto-search (task-runner regular submission) path with the given
@@ -16160,6 +16683,7 @@ async fn assert_pending_release_submit_decision(
             last_decision_code: None,
             release_age_unknown: false,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("seed pending release");
@@ -16416,6 +16940,7 @@ async fn a_parked_release_the_profile_now_blocks_is_not_grabbed() {
         landed_bar: None,
         latest_release_decision: None,
         mismatch_recovery_eligible: false,
+        profile_slot: scryer_domain::ProfileSlot::main(),
         created_at: Utc::now().to_rfc3339(),
         updated_at: Utc::now().to_rfc3339(),
     };
@@ -16433,7 +16958,7 @@ async fn a_parked_release_the_profile_now_blocks_is_not_grabbed() {
         "Pending.Rescore.2024.1080p.WEB-DL.H.264-GRP",
         PendingReleaseStatus::Waiting,
     );
-    assert!(matches!(
+    assert_matches!(
         app.try_grab_pending_release(
             &wanted,
             &allowed,
@@ -16447,7 +16972,7 @@ async fn a_parked_release_the_profile_now_blocks_is_not_grabbed() {
             scope: SubmissionScope::Title,
             ..
         }
-    ));
+    );
 
     // The same fixture, same generous stored `release_score`, but a quality the
     // profile does not list. Under the old code the stored number went straight
@@ -16478,7 +17003,7 @@ async fn a_parked_release_the_profile_now_blocks_is_not_grabbed() {
     );
 }
 
-// ── Plan 149 pre-release criticals ──────────────────────────────────────────
+// ── Pre-release criticals ───────────────────────────────────────────────────
 
 /// A season query that surfaces an episode-scoped release used to be cached and
 /// substituted for the episode search, converging the episode scope on a query
@@ -16661,11 +17186,9 @@ async fn an_active_standby_row_survives_replay_instead_of_expiring() {
     )
     .await;
 
-    assert!(
-        matches!(
-            outcome,
-            crate::acquisition_workflow::StandbyRecoveryOutcome::Active { .. }
-        ),
+    assert_matches!(
+        outcome,
+        crate::acquisition_workflow::StandbyRecoveryOutcome::Active { .. },
         "an active release still covers the scope"
     );
     assert_eq!(
@@ -17200,7 +17723,7 @@ async fn a_contained_indexer_is_held_until_due_without_coverage_or_deferral() {
         "a contained hold is not a deferral"
     );
     assert!(
-        held.deferred_retry_delay(std::time::Duration::from_secs(300))
+        held.deferred_retry_delay(std::time::Duration::from_mins(5))
             .is_none(),
         "a contained hold must not re-arm the poller"
     );
@@ -17320,7 +17843,7 @@ async fn the_background_cycle_skips_a_title_an_interactive_walk_holds() {
     );
     assert!(
         outcome
-            .deferred_retry_delay(std::time::Duration::from_secs(60))
+            .deferred_retry_delay(std::time::Duration::from_mins(1))
             .is_none(),
         "a title-lock skip must not arm the retry timer"
     );
@@ -17728,8 +18251,8 @@ async fn automatic_search_preserves_pauses_and_single_job_admission() {
     let result = app
         .resolve_acquisition_search_scopes(&actor, &request)
         .await;
-    assert!(
-        matches!(result, Err(AppError::Validation(message) | AppError::ValidationRefused { message, .. } | AppError::ValidationRefusedWithCount { message, .. }) if message.contains("paused"))
+    assert_matches!(
+        result, Err(AppError::Validation(message) | AppError::ValidationRefused { message, .. } | AppError::ValidationRefusedWithCount { message, .. }) if message.contains("paused")
     );
     assert!(
         app.start_acquisition_search_job(
@@ -17794,8 +18317,8 @@ async fn automatic_search_rechecks_pauses_after_waiting_for_the_title() {
     }
     drop(held);
     let result = walk.await.unwrap();
-    assert!(
-        matches!(result, Err(AppError::Validation(message) | AppError::ValidationRefused { message, .. } | AppError::ValidationRefusedWithCount { message, .. }) if message.contains("paused"))
+    assert_matches!(
+        result, Err(AppError::Validation(message) | AppError::ValidationRefused { message, .. } | AppError::ValidationRefusedWithCount { message, .. }) if message.contains("paused")
     );
     assert!(
         indexer.searches.lock().await.is_empty(),
@@ -17928,13 +18451,13 @@ async fn only_a_title_scoped_episodic_request_becomes_a_staged_walk() {
         )
         .await
         .expect("plan a title-scoped request");
-    assert!(matches!(
+    assert_matches!(
         plan,
         AcquisitionSearchPlan::TitleWalk {
             season_number: Some(7),
             ..
         }
-    ));
+    );
 
     let row_anchored = app
         .acquisition_search_plan(
@@ -17947,8 +18470,9 @@ async fn only_a_title_scoped_episodic_request_becomes_a_staged_walk() {
         )
         .await
         .expect("plan a row-anchored request");
-    assert!(
-        matches!(row_anchored, AcquisitionSearchPlan::Scopes(_)),
+    assert_matches!(
+        row_anchored,
+        AcquisitionSearchPlan::Scopes(_),
         "a row-anchored request still searches exactly the scope it names"
     );
 
@@ -17956,8 +18480,9 @@ async fn only_a_title_scoped_episodic_request_becomes_a_staged_walk() {
         .acquisition_search_plan(&AcquisitionSearchRequest::default(), Vec::new())
         .await
         .expect("plan a facet-wide sweep");
-    assert!(
-        matches!(sweep, AcquisitionSearchPlan::Scopes(_)),
+    assert_matches!(
+        sweep,
+        AcquisitionSearchPlan::Scopes(_),
         "a sweep has no single title to walk"
     );
 }
@@ -18013,7 +18538,11 @@ async fn await_acquisition_search_job(
 #[tokio::test]
 async fn accepted_lifecycle_searches_recover_once_with_original_job_ids() {
     let harness = bootstrap_media_request_app();
-    harness.users.create(harness.manager.clone()).await.unwrap();
+    harness
+        .users
+        .create(harness.manager.clone(), Default::default())
+        .await
+        .unwrap();
     let jobs = Arc::new(RecordingJobRunRepo::default());
     let app = harness.app.with_test_overrides({
         let jobs = jobs.clone();
@@ -18032,6 +18561,7 @@ async fn accepted_lifecycle_searches_recover_once_with_original_job_ids() {
         ("recover-invalid", "{}".into()),
     ] {
         jobs.seed(JobRunRecord {
+            activity: Default::default(),
             id: id.into(),
             job_key: JobKey::AcquisitionSearch,
             operation_type: "maintenance_acquisition_search:missing:0".into(),
@@ -18091,7 +18621,11 @@ async fn accepted_lifecycle_searches_recover_once_with_original_job_ids() {
 #[tokio::test]
 async fn a_lifecycle_search_dispatched_by_the_system_actor_recovers() {
     let harness = bootstrap_media_request_app();
-    harness.users.create(harness.manager.clone()).await.unwrap();
+    harness
+        .users
+        .create(harness.manager.clone(), Default::default())
+        .await
+        .unwrap();
     let jobs = Arc::new(RecordingJobRunRepo::default());
     let app = harness.app.with_test_overrides({
         let jobs = jobs.clone();
@@ -18099,6 +18633,7 @@ async fn a_lifecycle_search_dispatched_by_the_system_actor_recovers() {
     });
     let now = Utc::now();
     jobs.seed(JobRunRecord {
+        activity: Default::default(),
         id: "recover-system-actor".into(),
         job_key: JobKey::AcquisitionSearch,
         operation_type: "maintenance_acquisition_search:missing:0".into(),
@@ -18141,7 +18676,11 @@ async fn a_lifecycle_search_dispatched_by_the_system_actor_recovers() {
 #[tokio::test]
 async fn a_system_lifecycle_search_stores_no_actor_id_and_still_recovers() {
     let harness = bootstrap_media_request_app();
-    harness.users.create(harness.manager.clone()).await.unwrap();
+    harness
+        .users
+        .create(harness.manager.clone(), Default::default())
+        .await
+        .unwrap();
     let evaluation = Arc::new(
         crate::lib_tests::lifecycle_evaluation::InMemoryLifecycleEvaluationRepo::default(),
     );
@@ -18184,8 +18723,9 @@ async fn a_system_lifecycle_search_stores_no_actor_id_and_still_recovers() {
         title_id: None,
         season_number: None,
         wanted_item_id: None,
+        profile_slot: None,
     };
-    app.start_lifecycle_acquisition_search_job(&User::system_execution_actor(), request, receipt)
+    app.start_lifecycle_acquisition_search_job(&crate::identity::scryer_caller(), request, receipt)
         .await
         .expect("the system actor dispatches a lifecycle Search");
     let view =
@@ -18205,6 +18745,7 @@ async fn a_system_lifecycle_search_stores_no_actor_id_and_still_recovers() {
     // system actor. Without the marker an absent actor is still refused.
     for (id, system_actor) in [("recover-marked", true), ("recover-unmarked", false)] {
         jobs.seed(JobRunRecord {
+            activity: Default::default(),
             id: id.into(),
             job_key: JobKey::AcquisitionSearch,
             operation_type: "maintenance_acquisition_search:missing:0".into(),
@@ -18255,11 +18796,12 @@ async fn recovered_lifecycle_search_does_not_resubmit_pending_downloads() {
     app.services
         .identity
         .users
-        .create(actor.clone())
+        .create(actor.clone(), Default::default())
         .await
         .unwrap();
     let now = Utc::now();
     let run = JobRunRecord {
+        activity: Default::default(),
         id: "recover-pending-download".into(),
         job_key: JobKey::AcquisitionSearch,
         operation_type: "maintenance_acquisition_search:missing:2".into(),
@@ -18618,7 +19160,7 @@ async fn an_operator_automatic_title_search_records_the_operator_on_its_grabs() 
 #[tokio::test]
 async fn a_search_run_as_the_system_execution_actor_still_grabs_and_records_the_system() {
     let (app, title, download_client) = seed_grabbing_season_pack_fixture().await;
-    let system = User::system_execution_actor();
+    let system = crate::identity::scryer_caller();
 
     let run = app
         .start_acquisition_search_job(
@@ -19022,11 +19564,9 @@ async fn a_title_walk_resubmits_a_waiting_result_the_client_refused_and_fails_th
         .await
         .expect("load the refused row")
         .expect("the refused row still exists");
-    assert!(
-        matches!(
-            kept.status,
-            PendingReleaseStatus::Waiting | PendingReleaseStatus::Standby
-        ),
+    assert_matches!(
+        kept.status,
+        PendingReleaseStatus::Waiting | PendingReleaseStatus::Standby,
         "the row is kept for when the client recovers, never expired: {:?}",
         kept.status
     );
@@ -20086,6 +20626,7 @@ async fn seed_monitored_movie_for_cycle(
             landed_bar: None,
             latest_release_decision: None,
             mismatch_recovery_eligible: false,
+            profile_slot: scryer_domain::ProfileSlot::main(),
             created_at: Utc::now().to_rfc3339(),
             updated_at: Utc::now().to_rfc3339(),
         })
@@ -20602,6 +21143,7 @@ async fn a_saved_pack_waits_while_an_episode_it_covers_is_downloading() {
             episode_id: episode_id.clone(),
         },
         release_listing_json: None,
+        profile_slot: scryer_domain::ProfileSlot::main(),
     };
     let identity = ClientJobLocator::from_submission(&submission);
     app.services
@@ -20652,7 +21194,9 @@ async fn a_saved_pack_waits_while_an_episode_it_covers_is_downloading() {
         tracked_status: None,
         tracked_status_messages: Vec::new(),
         tracked_match_type: None,
+        tracked_import_retry_at: None,
         seeding: None,
+        attention_declared_extent: None,
     }];
     let standby_id = save_season_standby(&app, &title, better_pack, 1_000).await;
     pending_releases.reset_status_writes();
@@ -20796,6 +21340,7 @@ async fn seed_season_eight_scopes(app: &AppUseCase, title: &Title) -> Vec<String
                 landed_bar: None,
                 latest_release_decision: None,
                 mismatch_recovery_eligible: false,
+                profile_slot: scryer_domain::ProfileSlot::main(),
                 created_at: Utc::now().to_rfc3339(),
                 updated_at: Utc::now().to_rfc3339(),
             })

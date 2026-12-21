@@ -1,11 +1,17 @@
+use std::sync::Arc;
+
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use scryer_application::{AppResult, ScopeCoverageRow, ScopeIndexerCoverageRepository};
 
 use crate::queries::sql_runtime::{SqlArg, SqlRuntime, StoreDatastore};
 
+/// Scope keys per `DELETE ... IN (...)` statement, well inside either
+/// engine's bind limit.
+const PRUNE_SCOPES_CHUNK: usize = 500;
+
 fn placeholders(count: usize) -> String {
-    (0..count).map(|_| "{}").collect::<Vec<_>>().join(", ")
+    Vec::from_fn(count, |_| "{}").join(", ")
 }
 
 /// Convergence ledger store (SQLite + Postgres via the shared runtime).
@@ -91,6 +97,32 @@ impl ScopeIndexerCoverageRepository for ScopeIndexerCoverageStore {
         Ok(())
     }
 
+    async fn prune_scopes(&self, scope_keys: &[String]) -> AppResult<()> {
+        if scope_keys.is_empty() {
+            return Ok(());
+        }
+        let scope_keys = Arc::new(scope_keys.to_vec());
+        SqlRuntime::run_in_transaction(
+            &self.datastore,
+            "prune_scope_indexer_coverage_for_scopes",
+            move |tx| {
+                let scope_keys = scope_keys.clone();
+                Box::pin(async move {
+                    for chunk in scope_keys.chunks(PRUNE_SCOPES_CHUNK) {
+                        let sql = format!(
+                            "DELETE FROM scope_indexer_coverage WHERE scope_key IN ({})",
+                            placeholders(chunk.len())
+                        );
+                        let args = chunk.iter().cloned().map(SqlArg::Text).collect::<Vec<_>>();
+                        tx.execute(&sql, &args).await?;
+                    }
+                    Ok(())
+                })
+            },
+        )
+        .await
+    }
+
     async fn prune_scope_indexer(&self, scope_key: &str, indexer_id: &str) -> AppResult<()> {
         SqlRuntime::execute_write(
             &self.datastore,
@@ -123,9 +155,11 @@ impl ScopeIndexerCoverageRepository for ScopeIndexerCoverageStore {
         if scope_keys.is_empty() {
             return Ok(Vec::new());
         }
-        // One round-trip for a whole page: fingerprint staleness
-        // is decided in memory against the live per-scope fingerprint, so the query
-        // returns every row and does no fingerprint filtering itself.
+        // One round-trip for a whole page or walk. Each row carries its
+        // indexer's coverage fingerprint, derived from the scope fingerprint
+        // and that indexer's search identity, so the caller decides in memory
+        // which rows are current for each routed indexer (and which are too
+        // old); the query returns every row and does no filtering itself.
         let sql = format!(
             "SELECT scope_key, indexer_id, fingerprint, searched_at
              FROM scope_indexer_coverage
