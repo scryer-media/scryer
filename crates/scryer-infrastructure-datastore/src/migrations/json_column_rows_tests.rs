@@ -454,3 +454,63 @@ async fn the_unread_json_columns_go_and_their_rows_stay() {
         .to_vec()
     );
 }
+
+/// Time for the four conversions over 100,000 library and 100,000 discovery
+/// titles, each rated in eight countries. Run with
+/// `cargo nextest run -p scryer-infrastructure-datastore --run-ignored only json_column_rows_scale`.
+#[tokio::test]
+#[ignore = "scale measurement; run on demand"]
+async fn json_column_rows_scale() {
+    let dir = tempfile::tempdir().unwrap();
+    let url = format!("sqlite://{}?mode=rwc", dir.path().join("rows.db").display());
+    let pool = SqlitePoolOptions::new()
+        .max_connections(1)
+        .connect(&url)
+        .await
+        .unwrap();
+    exec(
+        &pool,
+        "PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL;",
+    )
+    .await;
+    super::super::replay_source_catalog_for_fresh_install(&pool, Some(BEFORE), true)
+        .await
+        .unwrap();
+    exec(&pool, "PRAGMA foreign_keys = OFF;").await;
+    exec(
+        &pool,
+        r#"WITH RECURSIVE n(i) AS (SELECT 0 UNION ALL SELECT i + 1 FROM n WHERE i < 799999)
+           INSERT INTO title_content_ratings (title_id, sort_index, country, certifications_json)
+           SELECT printf('title-%06d', i / 8), i % 8, CASE i % 8 WHEN 3 THEN 'US' ELSE 'GB' END,
+                  '[{"value":"PG-13","source":"tmdb","release_type":3}]'
+             FROM n;
+           WITH RECURSIVE n(i) AS (SELECT 0 UNION ALL SELECT i + 1 FROM n WHERE i < 99999)
+           INSERT INTO discovery_titles (id, target_key, target_key_norm, language, target_kind,
+                                         display_title, content_ratings_json)
+           SELECT printf('title-%06d', i), printf('key-%06d', i), printf('key-%06d', i), 'eng',
+                  'movie', printf('Title %d', i),
+                  (SELECT json_group_array(json_object('country',
+                              CASE value WHEN 3 THEN 'US' ELSE 'GB' END, 'age_rating', 13,
+                              'certifications', json('[{"value":"PG-13","source":"tmdb"}]')))
+                     FROM json_each('[0,1,2,3,4,5,6,7]'))
+             FROM n;"#,
+    )
+    .await;
+
+    let started = std::time::Instant::now();
+    upgrade(&pool).await;
+    println!("0405-0410 took {:?}", started.elapsed());
+
+    for (table, expected) in [
+        ("title_content_certifications", 800_000),
+        ("discovery_title_content_ratings", 800_000),
+        ("discovery_title_content_certifications", 800_000),
+    ] {
+        let rows: i64 =
+            sqlx::query_scalar(sqlx::AssertSqlSafe(format!("SELECT COUNT(*) FROM {table}")))
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+        assert_eq!(rows, expected, "{table}");
+    }
+}
