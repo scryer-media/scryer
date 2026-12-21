@@ -1,21 +1,22 @@
-//! One `graphql-transport-ws` frame from Weaver, decoded typed in one pass.
+//! One `graphql-transport-ws` frame from Weaver, decoded typed.
 //!
-//! A `next` frame's `payload.data` is keyed by the subscription's root field
-//! (`queueSnapshots`, `queueEvents`, `torrentRowUpdates`), so the data decodes
-//! into its typed payload without first knowing the frame's `id` and without
-//! depending on the order of the frame's keys. Any other payload (an `error`
-//! frame's list of GraphQL errors) is kept as JSON for the log line only.
+//! Only a `next` frame for a subscription this client opened has its
+//! `payload.data` decoded, into the typed payload its root field names
+//! (`queueSnapshots`, `queueEvents`, `torrentRowUpdates`). An `error` frame's
+//! payload is kept as JSON for the log line only. Every other frame skips its
+//! payload unread, so a payload this client never acts on cannot fail the
+//! frame. The order of the frame's keys does not change the result.
 
 use std::fmt;
 
 use serde::Deserialize;
-use serde::de::{
-    Deserializer, IgnoredAny, MapAccess, SeqAccess, Visitor, value::SeqAccessDeserializer,
-};
-use serde_json::{Map, Value};
+use serde::de::{Deserializer, IgnoredAny, MapAccess, SeqAccess, Visitor};
+use serde_json::Value;
 
 use super::super::json_scalar::{RawKey, Scalar};
-use super::{QueueEventPayload, QueueSnapshotPayload, TORRENT_ROWS_SUBSCRIPTION_ID, TorrentRowUpdatePayload};
+use super::{
+    QueueEventPayload, QueueSnapshotPayload, TORRENT_ROWS_SUBSCRIPTION_ID, TorrentRowUpdatePayload,
+};
 
 /// The frame's `type`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -106,83 +107,132 @@ impl<'de> Deserialize<'de> for FrameData {
     }
 }
 
-/// A frame's `payload`.
+/// How a frame's `payload` is read, from the frame's type and id.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum PayloadRole {
+    /// A `next` frame for a subscription this client opened: its `data`.
+    Data,
+    /// An `error` frame: kept whole for the log line.
+    Logged,
+    /// Any other frame: skipped unread.
+    Ignored,
+}
+
+impl PayloadRole {
+    /// The role once the frame's type and id are known; `None` while the
+    /// type, or a `next` frame's id, is still to come.
+    fn of(kind: Option<WsFrameType>, id: Option<SubscriptionId>) -> Option<Self> {
+        match kind? {
+            WsFrameType::Next => match id? {
+                SubscriptionId::Snapshot | SubscriptionId::Events | SubscriptionId::TorrentRows => {
+                    Some(Self::Data)
+                }
+                SubscriptionId::Other => Some(Self::Ignored),
+            },
+            WsFrameType::Error => Some(Self::Logged),
+            WsFrameType::ConnectionAck
+            | WsFrameType::Ping
+            | WsFrameType::Complete
+            | WsFrameType::Other => Some(Self::Ignored),
+        }
+    }
+
+    /// Reads the payload value `map` is positioned at.
+    fn read<'de, A: MapAccess<'de>>(self, map: &mut A) -> Result<FramePayload, A::Error> {
+        match self {
+            Self::Data => Ok(match map.next_value::<DataPayload>()?.0 {
+                Some(data) => FramePayload::Data(data),
+                None => FramePayload::Absent,
+            }),
+            Self::Logged => map.next_value::<Value>().map(FramePayload::Logged),
+            Self::Ignored => {
+                map.next_value::<IgnoredAny>()?;
+                Ok(FramePayload::Absent)
+            }
+        }
+    }
+}
+
+/// A frame's `payload`, as far as this client reads it.
 #[derive(Debug, Default)]
-#[expect(
-    dead_code,
-    reason = "`rest` and the list are read only through Debug, when an error frame is logged"
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "a logged payload is read only through Debug, when an error frame is logged"
+    )
 )]
 pub(super) enum FramePayload {
-    /// No payload, or one this client never reads.
+    /// No payload, `data: null`, or a payload this client does not read.
     #[default]
     Absent,
-    /// An object: its `data` when that is not null, and its other members
-    /// as JSON for logging.
-    Object {
-        data: Option<FrameData>,
-        rest: Map<String, Value>,
-    },
-    /// An array, such as an `error` frame's GraphQL errors.
-    List(Value),
+    /// A `next` frame's data for a subscription this client opened.
+    Data(FrameData),
+    /// An `error` frame's payload, such as its list of GraphQL errors.
+    Logged(Value),
 }
 
 impl FramePayload {
     pub(super) fn into_data(self) -> Option<FrameData> {
         match self {
-            Self::Object { data, .. } => data,
-            Self::Absent | Self::List(_) => None,
+            Self::Data(data) => Some(data),
+            Self::Absent | Self::Logged(_) => None,
         }
     }
 }
 
-impl<'de> Deserialize<'de> for FramePayload {
+/// The `data` of a `next` frame's payload. A payload that is not an object
+/// carries none; its other members are skipped.
+struct DataPayload(Option<FrameData>);
+
+impl<'de> Deserialize<'de> for DataPayload {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         struct PayloadVisitor;
 
         impl<'de> Visitor<'de> for PayloadVisitor {
-            type Value = FramePayload;
+            type Value = DataPayload;
 
             fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
                 formatter.write_str("a frame payload")
             }
 
             fn visit_bool<E>(self, _: bool) -> Result<Self::Value, E> {
-                Ok(FramePayload::Absent)
+                Ok(DataPayload(None))
             }
             fn visit_i64<E>(self, _: i64) -> Result<Self::Value, E> {
-                Ok(FramePayload::Absent)
+                Ok(DataPayload(None))
             }
             fn visit_u64<E>(self, _: u64) -> Result<Self::Value, E> {
-                Ok(FramePayload::Absent)
+                Ok(DataPayload(None))
             }
             fn visit_f64<E>(self, _: f64) -> Result<Self::Value, E> {
-                Ok(FramePayload::Absent)
+                Ok(DataPayload(None))
             }
             fn visit_str<E>(self, _: &str) -> Result<Self::Value, E> {
-                Ok(FramePayload::Absent)
+                Ok(DataPayload(None))
             }
             fn visit_unit<E>(self) -> Result<Self::Value, E> {
-                Ok(FramePayload::Absent)
+                Ok(DataPayload(None))
             }
             fn visit_none<E>(self) -> Result<Self::Value, E> {
-                Ok(FramePayload::Absent)
+                Ok(DataPayload(None))
             }
 
-            fn visit_seq<A: SeqAccess<'de>>(self, seq: A) -> Result<Self::Value, A::Error> {
-                Value::deserialize(SeqAccessDeserializer::new(seq)).map(FramePayload::List)
+            fn visit_seq<A: SeqAccess<'de>>(self, mut seq: A) -> Result<Self::Value, A::Error> {
+                while seq.next_element::<IgnoredAny>()?.is_some() {}
+                Ok(DataPayload(None))
             }
 
             fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Self::Value, A::Error> {
                 let mut data = None;
-                let mut rest = Map::new();
                 while let Some(key) = map.next_key::<RawKey<'de>>()? {
                     if key.0 == "data" {
                         data = map.next_value::<Option<FrameData>>()?;
                     } else {
-                        rest.insert(key.0.into_owned(), map.next_value::<Value>()?);
+                        map.next_value::<IgnoredAny>()?;
                     }
                 }
-                Ok(FramePayload::Object { data, rest })
+                Ok(DataPayload(data))
             }
         }
 
@@ -198,12 +248,19 @@ pub(super) struct WsFrame {
     pub(super) payload: FramePayload,
 }
 
-impl<'de> Deserialize<'de> for WsFrame {
+/// The first read of a frame. A payload met before the type and id that say
+/// how to read it is skipped, and `deferred` says it still needs reading.
+struct FirstRead {
+    frame: WsFrame,
+    deferred: bool,
+}
+
+impl<'de> Deserialize<'de> for FirstRead {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         struct FrameVisitor;
 
         impl<'de> Visitor<'de> for FrameVisitor {
-            type Value = WsFrame;
+            type Value = FirstRead;
 
             fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
                 formatter.write_str("a graphql-transport-ws frame")
@@ -213,48 +270,75 @@ impl<'de> Deserialize<'de> for WsFrame {
                 let mut kind = None;
                 let mut id = None;
                 let mut payload = FramePayload::Absent;
+                let mut read_as = None;
+                let mut deferred = false;
                 while let Some(key) = map.next_key::<RawKey<'de>>()? {
                     match key.0.as_ref() {
-                        "type" => kind = Some(map.next_value::<Scalar<'de>>()?),
-                        "id" => id = Some(map.next_value::<Scalar<'de>>()?),
-                        "payload" => payload = map.next_value()?,
+                        "type" => {
+                            let raw = map.next_value::<Scalar<'de>>()?;
+                            kind = Some(WsFrameType::from_wire(raw.as_str()));
+                        }
+                        "id" => {
+                            let raw = map.next_value::<Scalar<'de>>()?;
+                            id = Some(SubscriptionId::from_wire(raw.as_str()));
+                        }
+                        "payload" => match PayloadRole::of(kind, id) {
+                            Some(role) => {
+                                payload = role.read(&mut map)?;
+                                read_as = Some(role);
+                                deferred = false;
+                            }
+                            None => {
+                                map.next_value::<IgnoredAny>()?;
+                                payload = FramePayload::Absent;
+                                read_as = None;
+                                deferred = true;
+                            }
+                        },
                         _ => {
                             map.next_value::<IgnoredAny>()?;
                         }
                     }
                 }
-                Ok(WsFrame {
-                    kind: WsFrameType::from_wire(kind.as_ref().and_then(Scalar::as_str)),
-                    id: SubscriptionId::from_wire(id.as_ref().and_then(Scalar::as_str)),
-                    payload,
+                // A type or id repeated after the payload can change how it
+                // is read; the payload is then read again in its final role.
+                let kind = kind.unwrap_or(WsFrameType::Other);
+                let id = id.unwrap_or(SubscriptionId::Other);
+                if read_as.is_some() && read_as != PayloadRole::of(Some(kind), Some(id)) {
+                    payload = FramePayload::Absent;
+                    deferred = true;
+                }
+                Ok(FirstRead {
+                    frame: WsFrame { kind, id, payload },
+                    deferred,
                 })
             }
 
             fn visit_seq<A: SeqAccess<'de>>(self, mut seq: A) -> Result<Self::Value, A::Error> {
                 while seq.next_element::<IgnoredAny>()?.is_some() {}
-                Ok(WsFrame::not_a_frame())
+                Ok(FirstRead::not_a_frame())
             }
 
             fn visit_bool<E>(self, _: bool) -> Result<Self::Value, E> {
-                Ok(WsFrame::not_a_frame())
+                Ok(FirstRead::not_a_frame())
             }
             fn visit_i64<E>(self, _: i64) -> Result<Self::Value, E> {
-                Ok(WsFrame::not_a_frame())
+                Ok(FirstRead::not_a_frame())
             }
             fn visit_u64<E>(self, _: u64) -> Result<Self::Value, E> {
-                Ok(WsFrame::not_a_frame())
+                Ok(FirstRead::not_a_frame())
             }
             fn visit_f64<E>(self, _: f64) -> Result<Self::Value, E> {
-                Ok(WsFrame::not_a_frame())
+                Ok(FirstRead::not_a_frame())
             }
             fn visit_str<E>(self, _: &str) -> Result<Self::Value, E> {
-                Ok(WsFrame::not_a_frame())
+                Ok(FirstRead::not_a_frame())
             }
             fn visit_unit<E>(self) -> Result<Self::Value, E> {
-                Ok(WsFrame::not_a_frame())
+                Ok(FirstRead::not_a_frame())
             }
             fn visit_none<E>(self) -> Result<Self::Value, E> {
-                Ok(WsFrame::not_a_frame())
+                Ok(FirstRead::not_a_frame())
             }
         }
 
@@ -262,20 +346,92 @@ impl<'de> Deserialize<'de> for WsFrame {
     }
 }
 
-impl WsFrame {
+impl FirstRead {
     /// Valid JSON that is not an object: every field reads as absent.
     fn not_a_frame() -> Self {
         Self {
-            kind: WsFrameType::Other,
-            id: SubscriptionId::Other,
-            payload: FramePayload::Absent,
+            frame: WsFrame {
+                kind: WsFrameType::Other,
+                id: SubscriptionId::Other,
+                payload: FramePayload::Absent,
+            },
+            deferred: false,
         }
     }
 }
 
+/// The payload of a frame whose type and id came after it, read in the role
+/// they give. Every other member is skipped; the last payload wins, as it
+/// does in the first read.
+struct LateDataPayload(FramePayload);
+struct LateLoggedPayload(FramePayload);
+
+fn read_late_payload<'de, D: Deserializer<'de>>(
+    deserializer: D,
+    role: PayloadRole,
+) -> Result<FramePayload, D::Error> {
+    struct LateVisitor(PayloadRole);
+
+    impl<'de> Visitor<'de> for LateVisitor {
+        type Value = FramePayload;
+
+        fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+            formatter.write_str("a graphql-transport-ws frame")
+        }
+
+        fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Self::Value, A::Error> {
+            let mut payload = FramePayload::Absent;
+            while let Some(key) = map.next_key::<RawKey<'de>>()? {
+                if key.0 == "payload" {
+                    payload = self.0.read(&mut map)?;
+                } else {
+                    map.next_value::<IgnoredAny>()?;
+                }
+            }
+            Ok(payload)
+        }
+    }
+
+    deserializer.deserialize_map(LateVisitor(role))
+}
+
+impl<'de> Deserialize<'de> for LateDataPayload {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        read_late_payload(deserializer, PayloadRole::Data).map(Self)
+    }
+}
+
+impl<'de> Deserialize<'de> for LateLoggedPayload {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        read_late_payload(deserializer, PayloadRole::Logged).map(Self)
+    }
+}
+
 /// Decodes a frame; the error text names what was wrong.
+///
+/// One pass when the type and id precede the payload, as Weaver writes
+/// them. A payload that comes first is skipped, then read in a second pass
+/// only when the frame turns out to be a `next` frame for an opened
+/// subscription or an `error` frame; every other frame ignores it.
 pub(super) fn decode_frame(text: &str) -> Result<WsFrame, String> {
-    scryer_codec::json::from_str(text).map_err(|error| error.to_string())
+    let first: FirstRead = scryer_codec::json::from_str(text).map_err(|error| error.to_string())?;
+    let mut frame = first.frame;
+    if first.deferred {
+        frame.payload = match PayloadRole::of(Some(frame.kind), Some(frame.id)) {
+            Some(PayloadRole::Data) => {
+                scryer_codec::json::from_str::<LateDataPayload>(text)
+                    .map_err(|error| error.to_string())?
+                    .0
+            }
+            Some(PayloadRole::Logged) => {
+                scryer_codec::json::from_str::<LateLoggedPayload>(text)
+                    .map_err(|error| error.to_string())?
+                    .0
+            }
+            Some(PayloadRole::Ignored) | None => FramePayload::Absent,
+        };
+    }
+    Ok(frame)
 }
 
 /// The error a subscription's payload gives when its data lacks the root
@@ -356,23 +512,88 @@ mod tests {
     }
 
     #[test]
-    fn an_error_frame_keeps_its_payload_for_the_log() {
-        let frame = decode_frame(
+    fn an_error_frame_keeps_its_payload_for_the_log_whatever_the_key_order() {
+        for text in [
             r#"{"type":"error","id":"torrents","payload":[{"message":"refused"}]}"#,
+            r#"{"payload":[{"message":"refused"}],"id":"torrents","type":"error"}"#,
+        ] {
+            let frame = decode_frame(text).expect("frame");
+            assert_eq!(frame.kind, WsFrameType::Error);
+            match frame.payload {
+                FramePayload::Logged(errors) => {
+                    assert_eq!(
+                        errors,
+                        serde_json::json!([{ "message": "refused" }]),
+                        "{text}"
+                    );
+                }
+                other => panic!("expected a logged payload, got {other:?}"),
+            }
+        }
+    }
+
+    #[test]
+    fn frames_that_carry_no_subscription_data_ignore_their_payload() {
+        for (text, kind) in [
+            (r#"{"type":"ping","payload":{"data":5}}"#, WsFrameType::Ping),
+            (r#"{"payload":{"data":5},"type":"ping"}"#, WsFrameType::Ping),
+            (
+                r#"{"type":"connection_ack","payload":{"data":[1]}}"#,
+                WsFrameType::ConnectionAck,
+            ),
+            (
+                r#"{"type":"complete","id":"events","payload":{"data":"x"}}"#,
+                WsFrameType::Complete,
+            ),
+            (
+                r#"{"type":"next","id":"unknown","payload":{"data":5}}"#,
+                WsFrameType::Next,
+            ),
+            (
+                r#"{"payload":{"data":5},"id":"unknown","type":"next"}"#,
+                WsFrameType::Next,
+            ),
+            (r#"{"type":"next","payload":{"data":5}}"#, WsFrameType::Next),
+            (
+                r#"{"type":"pong","payload":{"data":{"queueEvents":{}}}}"#,
+                WsFrameType::Other,
+            ),
+        ] {
+            let frame = decode_frame(text).expect(text);
+            assert_eq!(frame.kind, kind, "{text}");
+            assert!(frame.payload.into_data().is_none(), "{text}");
+        }
+    }
+
+    #[test]
+    fn a_type_or_id_repeated_after_the_payload_decides_how_it_is_read() {
+        // Read as ignored under "ping", then the frame turns out to be `next`.
+        let frame = decode_frame(
+            r#"{"type":"ping","id":"events","payload":{"data":{"queueEvents":{"cursor":"3","kind":"REMOVED","itemId":1,"item":null}}},"type":"next"}"#,
         )
         .expect("frame");
-        assert_eq!(frame.kind, WsFrameType::Error);
-        match frame.payload {
-            FramePayload::List(errors) => {
-                assert_eq!(errors, serde_json::json!([{ "message": "refused" }]));
-            }
-            other => panic!("expected a list payload, got {other:?}"),
-        }
+        assert_eq!(frame.kind, WsFrameType::Next);
+        let event = frame
+            .payload
+            .into_data()
+            .and_then(|data| data.queue_events)
+            .expect("queueEvents");
+        assert_eq!(event.cursor, "3");
+
+        // Read as data under a known id, then the id names no subscription.
+        let frame =
+            decode_frame(r#"{"type":"next","id":"events","payload":{"data":{}},"id":"unknown"}"#)
+                .expect("frame");
+        assert!(frame.payload.into_data().is_none());
     }
 
     #[test]
     fn malformed_data_fails_the_frame() {
         assert!(decode_frame(r#"{"type":"next","id":"snapshot","payload":{"data":5}}"#).is_err());
+        assert!(
+            decode_frame(r#"{"payload":{"data":5},"id":"snapshot","type":"next"}"#).is_err(),
+            "a payload ahead of its type and id is still read for an opened subscription"
+        );
         assert!(
             decode_frame(
                 r#"{"type":"next","id":"events","payload":{"data":{"queueEvents":{"kind":"X"}}}}"#

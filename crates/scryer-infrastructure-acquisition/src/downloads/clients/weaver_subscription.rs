@@ -22,7 +22,7 @@ use scryer_application::{
 };
 use scryer_domain::{CompletedDownload, DownloadClientConfig, DownloadQueueItem};
 use serde_json::{Value, json};
-use tokio_tungstenite::tungstenite::{ClientRequestBuilder, Message};
+use tokio_tungstenite::tungstenite::{ClientRequestBuilder, Message, Utf8Bytes};
 use tokio_util::sync::CancellationToken;
 use tracing::{debug, info, warn};
 
@@ -122,16 +122,23 @@ struct TorrentRowUpdatePayload {
 }
 
 /// The bounds on one subscription message. A queue snapshot carries every
-/// job Weaver holds, so a message may be as large as a listing reply and no
-/// larger: the JSON decoder's own cap. Frames get the same cap so a server
-/// that sends a snapshot as one frame is not refused below it. The buffers
-/// grow with what arrives; nothing is reserved up front.
+/// job in Weaver's live queue at about 0.75 KiB per job as selected here, so
+/// 10,000 queued jobs make a 7.5 MiB message; tungstenite's own 16 MiB frame
+/// cap would refuse a queue past about 22,000 jobs. A message may be as
+/// large as a listing reply and no larger: the JSON decoder's own cap, about
+/// 350,000 jobs. Frames get the same cap so a server that sends a snapshot
+/// as one frame is not refused below it. The buffers grow with what arrives;
+/// nothing is reserved up front.
 fn subscription_socket_config() -> tokio_tungstenite::tungstenite::protocol::WebSocketConfig {
     let max = scryer_codec::json::Limits::DEFAULT.max_bytes;
     tokio_tungstenite::tungstenite::protocol::WebSocketConfig::default()
         .max_message_size(Some(max))
         .max_frame_size(Some(max))
 }
+
+/// Messages longer than this are decoded off the async runtime. Every frame
+/// but a snapshot of a large queue sits below it.
+const OFF_RUNTIME_FRAME_BYTES: usize = 64 * 1024;
 
 /// Number of consecutive WebSocket failures before falling back to HTTP polling.
 const POLL_FALLBACK_THRESHOLD: u32 = 3;
@@ -844,14 +851,9 @@ async fn run_subscription(
 
         match msg {
             Message::Text(text) => {
-                if let Err(e) = handle_ws_message(
-                    text.as_ref(),
-                    &mut write,
-                    bridge_client,
-                    ingest,
-                    &mut message_state,
-                )
-                .await
+                if let Err(e) =
+                    handle_ws_message(text, &mut write, bridge_client, ingest, &mut message_state)
+                        .await
                 {
                     return SubscriptionOutcome::Disconnected(e);
                 }
@@ -867,8 +869,21 @@ async fn run_subscription(
     }
 }
 
+/// Decodes one subscription message, off the async runtime when it is
+/// large enough to hold a worker thread up.
+async fn decode_ws_message(text: Utf8Bytes) -> Result<frame::WsFrame, String> {
+    let decoded = if text.len() > OFF_RUNTIME_FRAME_BYTES {
+        tokio::task::spawn_blocking(move || frame::decode_frame(text.as_str()))
+            .await
+            .map_err(|e| format!("ws message decode did not finish: {e}"))?
+    } else {
+        frame::decode_frame(text.as_str())
+    };
+    decoded.map_err(|e| format!("invalid ws message json: {e}"))
+}
+
 async fn handle_ws_message<S>(
-    text: &str,
+    text: Utf8Bytes,
     write: &mut futures_util::stream::SplitSink<S, Message>,
     bridge_client: &WeaverSubscriptionBridgeClient,
     ingest: &TrackedDownloadSnapshotIngestHandle,
@@ -878,7 +893,7 @@ where
     S: futures_util::Sink<Message> + Unpin,
     <S as futures_util::Sink<Message>>::Error: std::fmt::Display,
 {
-    let frame = frame::decode_frame(text).map_err(|e| format!("invalid ws message json: {e}"))?;
+    let frame = decode_ws_message(text).await?;
 
     match frame.kind {
         WsFrameType::Next => {
@@ -1292,9 +1307,6 @@ mod tests {
         ));
     }
 
-    /// Weaver's `name` is its parsed title, with the group, resolution and
-    /// source dropped. The subscription is the bridge's only live source, so it
-    /// must carry the release name or every queue row shows the parsed title.
     #[test]
     fn subscription_messages_are_capped_at_the_listing_bound() {
         let config = subscription_socket_config();
@@ -1302,33 +1314,78 @@ mod tests {
         assert_eq!(config.max_frame_size, Some(256 * 1024 * 1024));
     }
 
+    #[tokio::test]
+    async fn large_and_small_messages_decode_alike() {
+        let item = |id: u64| {
+            json!({
+                "id": id,
+                "name": "Synthetic Show Case3",
+                "originalTitle": "Synthetic.Show.Case3.1080p.WEB-DL.AV1-GRP",
+                "state": "DOWNLOADING",
+                "progressPercent": 1.0,
+                "totalBytes": 100_u64,
+                "attributes": [],
+                "createdAt": "2024-01-01T00:00:00Z"
+            })
+        };
+        for count in [1_u64, 400] {
+            let items = (1..=count).map(item).collect::<Vec<_>>();
+            let text = json!({
+                "type": "next",
+                "id": "snapshot",
+                "payload": { "data": { "queueSnapshots": { "items": items } } }
+            })
+            .to_string();
+            assert_eq!(text.len() > OFF_RUNTIME_FRAME_BYTES, count > 1, "{count}");
+            let snapshot = decode_ws_message(text.into())
+                .await
+                .expect("frame")
+                .payload
+                .into_data()
+                .and_then(|data| data.queue_snapshots)
+                .expect("queueSnapshots");
+            assert_eq!(snapshot.items.len() as u64, count);
+            assert_eq!(snapshot.items.last().map(|item| item.id), Some(count));
+        }
+        let malformed = format!(
+            r#"{{"type":"next","id":"snapshot","payload":{{"data":5}},"pad":"{}"}}"#,
+            "x".repeat(OFF_RUNTIME_FRAME_BYTES)
+        );
+        assert!(decode_ws_message(malformed.into()).await.is_err());
+    }
+
+    /// Weaver's `name` is its parsed title, with the group, resolution and
+    /// source dropped. The subscription is the bridge's only live source, so it
+    /// must carry the release name or every queue row shows the parsed title.
     #[test]
     fn subscription_items_carry_the_release_name() {
         assert!(QUEUE_SNAPSHOTS_QUERY.contains("originalTitle"));
         assert!(QUEUE_EVENTS_QUERY.contains("originalTitle"));
 
-        let data: frame::FrameData = scryer_codec::json::from_str(&json!({
-            "queueSnapshots": {
-                "items": [{
-                    "id": 7,
-                    "name": "Synthetic Show Case2",
-                    "originalTitle": "Synthetic.Show.Case2.720p.WEB-DL.AV1-GRP",
-                    "state": "DOWNLOADING",
-                    "error": null,
-                    "progressPercent": 10.0,
-                    "totalBytes": 100_u64,
-                    "category": "anime",
-                    "attributes": [],
-                    "clientRequestId": null,
-                    "outputDir": null,
-                    "createdAt": "2024-01-01T00:00:00Z",
-                    "completedAt": null,
-                    "attention": null
-                }],
-                "latestCursor": "1"
-            }
-        })
-        .to_string())
+        let data: frame::FrameData = scryer_codec::json::from_str(
+            &json!({
+                "queueSnapshots": {
+                    "items": [{
+                        "id": 7,
+                        "name": "Synthetic Show Case2",
+                        "originalTitle": "Synthetic.Show.Case2.720p.WEB-DL.AV1-GRP",
+                        "state": "DOWNLOADING",
+                        "error": null,
+                        "progressPercent": 10.0,
+                        "totalBytes": 100_u64,
+                        "category": "anime",
+                        "attributes": [],
+                        "clientRequestId": null,
+                        "outputDir": null,
+                        "createdAt": "2024-01-01T00:00:00Z",
+                        "completedAt": null,
+                        "attention": null
+                    }],
+                    "latestCursor": "1"
+                }
+            })
+            .to_string(),
+        )
         .expect("snapshot payload should parse");
         let snapshot = data.queue_snapshots.expect("queueSnapshots");
         let bridge = WeaverSubscriptionBridgeClient::from_config(&test_config())
@@ -1780,7 +1837,7 @@ mod tests {
             }}}
         });
         handle_ws_message(
-            &snapshot.to_string(),
+            snapshot.to_string().into(),
             &mut write,
             &bridge,
             &ingest,
@@ -1824,9 +1881,15 @@ mod tests {
                 "torrents": [torrent_row(91, true, true)]
             }}}
         });
-        handle_ws_message(&row.to_string(), &mut write, &bridge, &ingest, &mut state)
-            .await
-            .expect("row handled");
+        handle_ws_message(
+            row.to_string().into(),
+            &mut write,
+            &bridge,
+            &ingest,
+            &mut state,
+        )
+        .await
+        .expect("row handled");
         let update = rx.recv().await.expect("torrent row delta");
         assert!(matches!(update.scope, TrackedDownloadSnapshotScope::Delta));
         assert_eq!(
@@ -1844,7 +1907,7 @@ mod tests {
             }}}
         });
         handle_ws_message(
-            &removed.to_string(),
+            removed.to_string().into(),
             &mut write,
             &bridge,
             &ingest,
@@ -1964,9 +2027,15 @@ mod tests {
         let mut state = WsMessageState::new(&mut stream);
 
         let empty = json!({ "id": "snapshot", "type": "next", "payload": { "data": null } });
-        handle_ws_message(&empty.to_string(), &mut write, &bridge, &ingest, &mut state)
-            .await
-            .expect("a frame without data keeps the connection");
+        handle_ws_message(
+            empty.to_string().into(),
+            &mut write,
+            &bridge,
+            &ingest,
+            &mut state,
+        )
+        .await
+        .expect("a frame without data keeps the connection");
 
         let snapshot = json!({
             "id": "snapshot",
@@ -1991,7 +2060,7 @@ mod tests {
             }}}
         });
         handle_ws_message(
-            &snapshot.to_string(),
+            snapshot.to_string().into(),
             &mut write,
             &bridge,
             &ingest,
