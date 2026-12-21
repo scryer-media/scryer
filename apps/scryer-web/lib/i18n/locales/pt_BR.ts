@@ -15329,6 +15329,8 @@ const pt_BR: LocaleDictionary = {
     "Emissora",
   "settings.overlays.badgeKindStudio":
     "Estúdio",
+  "settings.overlays.badgeKindStreamingOriginal":
+    "Original de streaming",
   "settings.overlays.badgeKindAspectRatio":
     "Proporção de tela",
   "settings.overlays.badgeKindFrameRate":

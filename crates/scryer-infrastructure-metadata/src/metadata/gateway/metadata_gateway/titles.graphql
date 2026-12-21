@@ -48,6 +48,7 @@ query Titles($ids: [Int!]!, $language: String!, $includeEpisodes: Boolean! = fal
       }
       external_ids { source kind id key }
       studio
+      production_companies
       tmdb_release_date
       release_dates {
         fetched

@@ -8765,6 +8765,8 @@ const tr: LocaleDictionary = {
     "Kanal",
   "settings.overlays.badgeKindStudio":
     "Stüdyo",
+  "settings.overlays.badgeKindStreamingOriginal":
+    "Yayın platformu yapımı",
   "settings.overlays.badgeKindAspectRatio":
     "En boy oranı",
   "settings.overlays.badgeKindFrameRate":

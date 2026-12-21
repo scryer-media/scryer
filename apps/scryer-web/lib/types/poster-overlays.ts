@@ -160,6 +160,7 @@ export type OverlaySampleOptions = {
   source: OverlaySampleOption[];
   frameRate: OverlaySampleOption[];
   aspectRatio: OverlaySampleOption[];
+  streamingOriginal: OverlaySampleOption[];
 };
 
 /** Values the template preview shows. Empty strings leave a field unset. */

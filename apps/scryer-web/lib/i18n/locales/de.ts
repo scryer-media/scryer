@@ -15367,6 +15367,8 @@ const de: LocaleDictionary = {
     "Sender",
   "settings.overlays.badgeKindStudio":
     "Studio",
+  "settings.overlays.badgeKindStreamingOriginal":
+    "Streaming-Eigenproduktion",
   "settings.overlays.badgeKindAspectRatio":
     "Seitenverhältnis",
   "settings.overlays.badgeKindFrameRate":

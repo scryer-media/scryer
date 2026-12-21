@@ -18,4 +18,5 @@ pub mod signals;
 pub mod title_awards;
 pub mod title_content_ratings;
 pub mod title_credits;
+pub mod title_production_companies;
 pub mod titles;

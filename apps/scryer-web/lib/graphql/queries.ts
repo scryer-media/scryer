@@ -7269,6 +7269,7 @@ export const overlaysQuery = `query Overlays {
       source { token label }
       frameRate { token label }
       aspectRatio { token label }
+      streamingOriginal { token label }
     }
   }
 }`;

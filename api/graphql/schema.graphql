@@ -27442,6 +27442,10 @@ type OverlaySampleOptions {
 	Values of `aspect_ratio` and `aspect_ratio_label`.
 	"""
 	aspectRatio: [OverlaySampleOption!]!
+	"""
+	Values of `streaming_original` and `streaming_original_label`.
+	"""
+	streamingOriginal: [OverlaySampleOption!]!
 }
 
 """

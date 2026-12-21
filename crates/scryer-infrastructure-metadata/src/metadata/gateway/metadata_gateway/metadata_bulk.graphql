@@ -64,6 +64,7 @@ fragment MovieFields on TvdbMovie {
     is_spoiler
   }
   studio
+  production_companies
   tmdb_release_date
   rating
   rating_sources

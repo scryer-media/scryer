@@ -8920,6 +8920,8 @@ const uk: LocaleDictionary = {
     "Телеканал",
   "settings.overlays.badgeKindStudio":
     "Студія",
+  "settings.overlays.badgeKindStreamingOriginal":
+    "Оригінальний проєкт стримінгового сервісу",
   "settings.overlays.badgeKindAspectRatio":
     "Співвідношення сторін",
   "settings.overlays.badgeKindFrameRate":

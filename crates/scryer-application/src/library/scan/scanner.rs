@@ -779,6 +779,9 @@ pub struct MovieMetadata {
     pub anidb_id: Option<i64>,
     pub canonical_tags: Vec<CanonicalMediaTag>,
     pub studio: String,
+    /// TMDB's production companies, in its order, as SMG serves them. Empty
+    /// when TMDB lists none or SMG has not fetched them yet.
+    pub production_companies: Vec<String>,
     pub tmdb_release_date: Option<String>,
     pub movie_release_dates: Option<scryer_domain::MovieReleaseDates>,
     pub ratings: crate::TitleRatingSummary,

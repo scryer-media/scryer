@@ -166,6 +166,9 @@ pub struct TitleMetadataUpdate {
     /// request rules read. `Some(vec![])` clears stale stored ratings; `None`
     /// leaves the stored rows untouched for callers that do not hydrate.
     pub content_ratings: Option<Vec<ContentRating>>,
+    /// A movie's production companies returned by SMG, in its order, under the
+    /// same contract as `content_ratings`. Series never carry them.
+    pub production_companies: Option<Vec<String>>,
     /// Awards returned by SMG, in its order, under the same contract as
     /// `content_ratings`.
     pub awards: Option<Vec<TitleAward>>,

@@ -17,12 +17,12 @@ use image::{ImageFormat, Rgb, RgbImage};
 use scryer_application::MediaServerConnectionRepository;
 use scryer_application::overlays::{
     AppPosterOverlayServices, Countdowns, DEFAULT_POSTER_TEMPLATE_ID, ItemArtwork, ItemArtworkRead,
-    ItemBadges, OverlayPass, PageDeletionDates, PlexMaintenanceWindow, PlexMovieVersion,
-    PlexPosterItem, PlexPosterUpload, PosterCountdownStyle, PosterOverlayDeletionDates,
-    PosterOverlayImage, PosterOverlayImageRead, PosterOverlayJellyfinClient,
-    PosterOverlayLibraryUpdate, PosterOverlayPlexClient, PosterOverlayRepository,
-    PosterOverlayTemplate, PosterPushState, PushImageFormat, change_key_countdown,
-    image_content_type, overlay_title_for_proxy_source, reasons,
+    ItemBadges, OverlayPass, OverlayStreamingOriginal, PageDeletionDates, PlexMaintenanceWindow,
+    PlexMovieVersion, PlexPosterItem, PlexPosterUpload, PosterCountdownStyle,
+    PosterOverlayDeletionDates, PosterOverlayImage, PosterOverlayImageRead,
+    PosterOverlayJellyfinClient, PosterOverlayLibraryUpdate, PosterOverlayPlexClient,
+    PosterOverlayRepository, PosterOverlayTemplate, PosterPushState, PushImageFormat,
+    change_key_countdown, image_content_type, overlay_title_for_proxy_source, reasons,
 };
 use scryer_application::{
     AppError, AppResult, ImageProxyKind, ImageProxyOwnerType, ImageProxyRegistration,
@@ -610,6 +610,37 @@ async fn render_then_rebuild_only_when_inputs_change(
             .collect::<Vec<_>>(),
         [("US", "R"), ("DE", "16")]
     );
+    // The series network is the most telling maker; without one, the studio
+    // and then the production companies in order decide.
+    assert_eq!(
+        facts.streaming_original,
+        Some(OverlayStreamingOriginal::Hbo)
+    );
+    exec(
+        &datastore,
+        "INSERT INTO title_production_companies (title_id, sort_index, name)
+         VALUES ('title-1', 0, 'Partner Pictures'), ('title-1', 1, 'Netflix'),
+                ('title-1', 2, 'Apple Studios')",
+        vec![],
+    )
+    .await;
+    exec(
+        &datastore,
+        "UPDATE titles SET network = NULL WHERE id = 'title-1'",
+        vec![],
+    )
+    .await;
+    let facts = store.load_inputs(TITLE).await.unwrap().unwrap().title_facts;
+    assert_eq!(
+        facts.streaming_original,
+        Some(OverlayStreamingOriginal::Netflix)
+    );
+    exec(
+        &datastore,
+        "UPDATE titles SET network = 'HBO Max' WHERE id = 'title-1'",
+        vec![],
+    )
+    .await;
 
     // The template names none of them: nothing is redrawn.
     assert_eq!(

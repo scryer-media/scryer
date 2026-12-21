@@ -15426,6 +15426,8 @@ const es: LocaleDictionary = {
     "Cadena",
   "settings.overlays.badgeKindStudio":
     "Estudio",
+  "settings.overlays.badgeKindStreamingOriginal":
+    "Original de streaming",
   "settings.overlays.badgeKindAspectRatio":
     "Relación de aspecto",
   "settings.overlays.badgeKindFrameRate":
