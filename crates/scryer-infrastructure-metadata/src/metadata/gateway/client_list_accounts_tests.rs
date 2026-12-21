@@ -1,6 +1,6 @@
 use super::*;
-use serde_json::{Value, json};
 use crate::metadata::gateway::client::{InstanceAuth, MtlsState, SmgEnrollmentConfig};
+use serde_json::{Value, json};
 use wiremock::{
     Mock, MockServer, ResponseTemplate,
     matchers::{body_json, header, method, path},

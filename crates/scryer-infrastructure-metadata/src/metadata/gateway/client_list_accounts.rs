@@ -7,9 +7,9 @@ use base64::{Engine as _, engine::general_purpose::URL_SAFE_NO_PAD};
 use chrono::{DateTime, Utc};
 use reqwest::{Client, RequestBuilder, StatusCode};
 use scryer_application::lists::account_transport::{
-    ListAccountAuthGateway, ListAccountCompleteRequest, ListAccountStartRequest,
-    ACCESS_DENIED, ListAccountStartResponse, ListProviderAppConfig, PROVIDER_REJECTED,
-    RECONNECT_REQUIRED, rate_limited_failure,
+    ACCESS_DENIED, ListAccountAuthGateway, ListAccountCompleteRequest, ListAccountStartRequest,
+    ListAccountStartResponse, ListProviderAppConfig, PROVIDER_REJECTED, RECONNECT_REQUIRED,
+    rate_limited_failure,
 };
 use scryer_application::{AppError, AppResult};
 use scryer_domain::ListAccountCredential;
@@ -101,7 +101,10 @@ impl HttpListAccountAuthGateway {
         provider: &str,
         operation: &str,
     ) -> AppResult<Reply> {
-        let _permit = self.inflight.try_acquire().map_err(|_| failure(AuthFailure::Busy))?;
+        let _permit = self
+            .inflight
+            .try_acquire()
+            .map_err(|_| failure(AuthFailure::Busy))?;
         let request = request
             .header("Accept", "application/json")
             .build()
@@ -138,7 +141,9 @@ impl HttpListAccountAuthGateway {
                 scryer_outbound_http::BoundedBodyError::TooLarge { .. } => {
                     failure(AuthFailure::InvalidProviderResponse)
                 }
-                scryer_outbound_http::BoundedBodyError::Read(_) => failure(AuthFailure::TransportUnavailable),
+                scryer_outbound_http::BoundedBodyError::Read(_) => {
+                    failure(AuthFailure::TransportUnavailable)
+                }
             })?;
         Ok(Reply {
             status,
@@ -176,7 +181,8 @@ impl HttpListAccountAuthGateway {
             self.endpoints.relay
         ))
         .map_err(|_| failure(AuthFailure::TransportUnavailable))?;
-        let body = scryer_codec::json::to_vec(body).map_err(|_| failure(AuthFailure::InvalidRequest))?;
+        let body =
+            scryer_codec::json::to_vec(body).map_err(|_| failure(AuthFailure::InvalidRequest))?;
         if body.len() > REQUEST_LIMIT {
             return Err(failure(AuthFailure::InvalidRequest));
         }
@@ -541,7 +547,13 @@ impl ListAccountAuthGateway for HttpListAccountAuthGateway {
                 .ok_or_else(|| failure(AuthFailure::ReconnectRequired))?;
             require_value(handle, 12000)?;
             let tokens: Tokens = self
-                .relay_json(provider, "renew", &RefreshHandleBody { refresh_handle: handle })
+                .relay_json(
+                    provider,
+                    "renew",
+                    &RefreshHandleBody {
+                        refresh_handle: handle,
+                    },
+                )
                 .await?;
             tokens.credential(provider, false, TokenGrant::Renew)?
         } else if credential.direct && matches!(provider, "trakt" | "mal") {
@@ -602,7 +614,13 @@ impl ListAccountAuthGateway for HttpListAccountAuthGateway {
                 .ok_or_else(|| failure(AuthFailure::ReconnectRequired))?;
             require_value(handle, 12000)?;
             let reply = self
-                .relay(provider, "revoke", &RefreshHandleBody { refresh_handle: handle })
+                .relay(
+                    provider,
+                    "revoke",
+                    &RefreshHandleBody {
+                        refresh_handle: handle,
+                    },
+                )
                 .await?;
             ensure_success(&reply, Source::Relay)?;
         }

@@ -156,7 +156,10 @@ impl VersionCompatibilityStatus {
         KNOWN
             .into_iter()
             .find(|(wire, _)| value.eq_ignore_ascii_case(wire))
-            .map_or_else(|| Self::Unrecognized(value.to_owned()), |(_, status)| status)
+            .map_or_else(
+                || Self::Unrecognized(value.to_owned()),
+                |(_, status)| status,
+            )
     }
 
     /// The wire text: the lower-case name of a known verdict, or the text
@@ -1189,8 +1192,8 @@ async fn persist_setting_json<T: Serialize + ?Sized>(
     key: &str,
     value: &T,
 ) -> Result<(), String> {
-    let value_json = scryer_codec::json::to_string(value)
-        .map_err(|e| format!("failed to encode {key}: {e}"))?;
+    let value_json =
+        scryer_codec::json::to_string(value).map_err(|e| format!("failed to encode {key}: {e}"))?;
     db.upsert_setting_json(
         SETTINGS_SCOPE_SYSTEM,
         key,
