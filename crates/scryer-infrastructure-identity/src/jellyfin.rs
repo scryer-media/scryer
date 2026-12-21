@@ -10,7 +10,7 @@ use scryer_domain::ExternalId;
 use serde_json::Value;
 use url::Url;
 
-use crate::catalog_paging::{CatalogPager, CatalogScanLimits, read_catalog_json};
+use crate::catalog_paging::{CatalogPager, CatalogScanLimits, read_catalog_json, take_array};
 
 const SCRYER_PRODUCT: &str = "Scryer";
 const SCRYER_VERSION: &str = env!("CARGO_PKG_VERSION");
@@ -144,14 +144,10 @@ pub(super) async fn scan_catalog(
                 response.status()
             )));
         }
-        let page = read_catalog_json(response, limits).await.map_err(|error| {
+        let mut page = read_catalog_json(response, limits).await.map_err(|error| {
             AppError::Repository(format!("invalid Jellyfin catalog response: {error}"))
         })?;
-        let items = page
-            .get("Items")
-            .and_then(Value::as_array)
-            .cloned()
-            .unwrap_or_default();
+        let items = take_array(&mut page, "Items");
         let page_len = items.len();
         pager.record_page(items.iter().map(item_id))?;
         catalog.extend(items.iter().filter_map(catalog_item));

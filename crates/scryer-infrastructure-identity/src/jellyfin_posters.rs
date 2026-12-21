@@ -176,6 +176,30 @@ fn primary_tags_from(page: &Value, wanted: &HashSet<&str>) -> HashMap<String, Op
         .collect()
 }
 
+/// A Jellyfin or Silo answer read here: a profile list, an item, a page of
+/// up to a few hundred items, or a stored-image reply. Far below this.
+const RESPONSE_MAX_BYTES: usize = 32 * 1024 * 1024;
+/// A problem response is a short JSON object.
+const PROBLEM_MAX_BYTES: usize = 64 * 1024;
+
+/// Reads one JSON answer within [`RESPONSE_MAX_BYTES`].
+async fn read_answer<T: serde::de::DeserializeOwned + Send + 'static>(
+    name: &str,
+    response: reqwest::Response,
+) -> AppResult<T> {
+    scryer_outbound_http::read_json(response, RESPONSE_MAX_BYTES)
+        .await
+        .map_err(|error| match error {
+            scryer_outbound_http::BodyDecodeError::Read(error) => request_error(name, error),
+            scryer_outbound_http::BodyDecodeError::TooLarge { .. }
+            | scryer_outbound_http::BodyDecodeError::InvalidUtf8
+            | scryer_outbound_http::BodyDecodeError::Json(_)
+            | scryer_outbound_http::BodyDecodeError::DecodeAborted => {
+                AppError::Repository(format!("{name} sent an unreadable answer"))
+            }
+        })
+}
+
 fn request_error(name: &str, error: reqwest::Error) -> AppError {
     // Drop the URL to keep item ids and query strings out of stored errors.
     let reason = if error.is_timeout() {
@@ -253,12 +277,15 @@ async fn problem_detail(response: reqwest::Response) -> Option<String> {
     struct Problem {
         detail: Option<String>,
     }
-    let text = response.text().await.ok()?;
-    serde_json::from_str::<Problem>(&text)
-        .ok()?
-        .detail
-        .filter(|d| !d.is_empty())
-        .map(|d| d.chars().take(200).collect())
+    scryer_outbound_http::read_body_with(response, PROBLEM_MAX_BYTES, |body| {
+        scryer_outbound_http::decode_json::<Problem>(body)
+    })
+    .await
+    .ok()?
+    .ok()?
+    .detail
+    .filter(|d| !d.is_empty())
+    .map(|d| d.chars().take(200).collect())
 }
 
 #[derive(Deserialize)]
@@ -372,10 +399,7 @@ impl HttpJellyfinPosterClient {
                 problem_detail(response).await,
             ));
         }
-        let profiles: Profiles = response
-            .json()
-            .await
-            .map_err(|error| request_error("Silo", error))?;
+        let profiles: Profiles = read_answer("Silo", response).await?;
         let id = pick_profile(&profiles.items).ok_or_else(|| {
             AppError::Repository(
                 "Silo has no profile on the API key's account to read the catalog as".into(),
@@ -607,10 +631,7 @@ impl HttpJellyfinPosterClient {
             }
             _ => {}
         }
-        let detail: ItemPoster = response
-            .json()
-            .await
-            .map_err(|error| request_error("Silo", error))?;
+        let detail: ItemPoster = read_answer("Silo", response).await?;
         let Some(poster_url) = detail.poster_url.filter(|url| !url.is_empty()) else {
             return Ok(ItemArtworkRead::Missing);
         };
@@ -677,10 +698,7 @@ impl HttpJellyfinPosterClient {
                 problem_detail(response).await,
             ));
         }
-        let applied: Applied = response
-            .json()
-            .await
-            .map_err(|error| request_error("Silo", error))?;
+        let applied: Applied = read_answer("Silo", response).await?;
         Ok(ItemArtworkUpload::Stored {
             tag: Some(applied.thumbhash).filter(|hash| !hash.is_empty()),
             locked: false,
@@ -723,10 +741,7 @@ impl PosterOverlayJellyfinClient for HttpJellyfinPosterClient {
             if !status.is_success() {
                 return Err(status_error(name, "read its items", status));
             }
-            let page = response
-                .json::<Value>()
-                .await
-                .map_err(|error| request_error(name, error))?;
+            let page: Value = read_answer(name, response).await?;
             let wanted = chunk.iter().map(String::as_str).collect::<HashSet<_>>();
             tags.extend(primary_tags_from(&page, &wanted));
         }
@@ -784,10 +799,7 @@ impl PosterOverlayJellyfinClient for HttpJellyfinPosterClient {
                     problem_detail(response).await,
                 ));
             }
-            let page: CatalogItems = response
-                .json()
-                .await
-                .map_err(|error| request_error("Silo", error))?;
+            let page: CatalogItems = read_answer("Silo", response).await?;
             found.extend(page.items.into_iter().map(|item| item.content_id));
         }
         Ok(found)
@@ -813,10 +825,7 @@ impl PosterOverlayJellyfinClient for HttpJellyfinPosterClient {
             }
             _ => {}
         }
-        let detail: ItemDetail = response
-            .json()
-            .await
-            .map_err(|error| request_error("Silo", error))?;
+        let detail: ItemDetail = read_answer("Silo", response).await?;
         Ok(Some(
             detail.poster_thumbhash.filter(|hash| !hash.is_empty()),
         ))
@@ -840,10 +849,7 @@ impl PosterOverlayJellyfinClient for HttpJellyfinPosterClient {
                 problem_detail(response).await,
             ));
         }
-        let applied: Applied = response
-            .json()
-            .await
-            .map_err(|error| request_error("Silo", error))?;
+        let applied: Applied = read_answer("Silo", response).await?;
         Ok(Some(applied.thumbhash).filter(|hash| !hash.is_empty()))
     }
 

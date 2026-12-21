@@ -17,7 +17,7 @@ use scryer_domain::{
 };
 use scryer_outbound_http::{generic_reqwest_client, no_redirect_reqwest_client};
 
-use crate::catalog_paging::{CatalogPager, CatalogScanLimits, read_catalog_json};
+use crate::catalog_paging::{CatalogPager, CatalogScanLimits, read_catalog_json, take_array};
 use crate::jellyfin::{self, JellyfinAuth};
 use serde::Deserialize;
 use serde_json::Value;
@@ -25,6 +25,14 @@ use url::Url;
 
 pub(crate) const PLEX_BASE_URL: &str = "https://plex.tv";
 const SCRYER_PRODUCT: &str = "Scryer";
+/// An authentication reply, server info, an account or an API key list: each
+/// is kilobytes.
+const SMALL_JSON_RESPONSE_MAX_BYTES: usize = 4 * 1024 * 1024;
+/// A server's user list: a few KiB per user with policy and configuration,
+/// so this holds thousands of users.
+const USER_LIST_RESPONSE_MAX_BYTES: usize = 32 * 1024 * 1024;
+/// Plex resource and user listings: one element per server, device or user.
+const PLEX_XML_RESPONSE_MAX_BYTES: usize = 32 * 1024 * 1024;
 
 pub struct HttpExternalIdentityVerifier {
     client: reqwest::Client,
@@ -98,12 +106,12 @@ impl HttpExternalIdentityVerifier {
             }
         }
 
-        let keys = response
-            .json::<JellyfinApiKeyQueryResult>()
-            .await
-            .map_err(|error| {
-                AppError::Repository(format!("invalid Jellyfin API key list response: {error}"))
-            })?;
+        let keys: JellyfinApiKeyQueryResult =
+            scryer_outbound_http::read_json(response, SMALL_JSON_RESPONSE_MAX_BYTES)
+                .await
+                .map_err(|error| {
+                    AppError::Repository(format!("invalid Jellyfin API key list response: {error}"))
+                })?;
         Ok(keys
             .items
             .into_iter()
@@ -184,26 +192,31 @@ impl ExternalIdentityVerifier for HttpExternalIdentityVerifier {
             }
         }
 
-        let account_json = account_response.json::<Value>().await.map_err(|error| {
-            AppError::Repository(format!("invalid Plex account response: {error}"))
+        let account: PlexAccountResponse =
+            scryer_outbound_http::read_json(account_response, SMALL_JSON_RESPONSE_MAX_BYTES)
+                .await
+                .map_err(|error| {
+                    AppError::Repository(format!("invalid Plex account response: {error}"))
+                })?;
+        let user = account.user.ok_or_else(|| {
+            AppError::Repository("Plex account response did not include a user".into())
         })?;
-        let user = account_json
-            .get("user")
-            .and_then(Value::as_object)
-            .ok_or_else(|| {
-                AppError::Repository("Plex account response did not include a user".into())
-            })?;
-        let external_user_id = json_value_string(user.get("id"))
-            .or_else(|| json_value_string(user.get("uuid")))
+        let title = user.title.and_then(JsonScalarString::into_inner);
+        let external_user_id = user
+            .id
+            .and_then(JsonScalarString::into_inner)
+            .or_else(|| user.uuid.and_then(JsonScalarString::into_inner))
             .ok_or_else(|| {
                 AppError::Repository("Plex account response did not include a user id".into())
             })?;
-        let username = json_value_string(user.get("username"))
-            .or_else(|| json_value_string(user.get("title")))
-            .or_else(|| json_value_string(user.get("email")))
+        let username = user
+            .username
+            .and_then(JsonScalarString::into_inner)
+            .or_else(|| title.clone())
+            .or_else(|| user.email.and_then(JsonScalarString::into_inner))
             .unwrap_or_else(|| external_user_id.clone());
-        let display_name = json_value_string(user.get("title")).or_else(|| Some(username.clone()));
-        let avatar_url = json_value_string(user.get("thumb"));
+        let display_name = title.or_else(|| Some(username.clone()));
+        let avatar_url = user.thumb.and_then(JsonScalarString::into_inner);
 
         if let Some(machine_id) = machine_id.map(str::trim).filter(|value| !value.is_empty()) {
             let resources_response = self
@@ -230,9 +243,12 @@ impl ExternalIdentityVerifier for HttpExternalIdentityVerifier {
                     )));
                 }
             }
-            let resources_xml = resources_response.text().await.map_err(|error| {
-                AppError::Repository(format!("invalid Plex resources response: {error}"))
-            })?;
+            let resources_xml =
+                scryer_outbound_http::read_text(resources_response, PLEX_XML_RESPONSE_MAX_BYTES)
+                    .await
+                    .map_err(|error| {
+                        AppError::Repository(format!("invalid Plex resources response: {error}"))
+                    })?;
             if !plex_resources_include_machine(&resources_xml, machine_id)? {
                 return Err(AppError::unauthorized_reason(
                     crate::error_reasons::IDENTITY_PLEX_SERVER_ACCESS_DENIED,
@@ -288,9 +304,12 @@ impl ExternalIdentityVerifier for HttpExternalIdentityVerifier {
                 )));
             }
         }
-        let resources_xml = resources_response.text().await.map_err(|error| {
-            AppError::Repository(format!("invalid Plex resources response: {error}"))
-        })?;
+        let resources_xml =
+            scryer_outbound_http::read_text(resources_response, PLEX_XML_RESPONSE_MAX_BYTES)
+                .await
+                .map_err(|error| {
+                    AppError::Repository(format!("invalid Plex resources response: {error}"))
+                })?;
         plex_server_discoveries(&resources_xml)
     }
 
@@ -345,12 +364,14 @@ impl ExternalIdentityVerifier for HttpExternalIdentityVerifier {
             }
         }
 
-        let auth = response
-            .json::<JellyfinAuthResponse>()
-            .await
-            .map_err(|error| {
-                AppError::Repository(format!("invalid Jellyfin authentication response: {error}"))
-            })?;
+        let auth: JellyfinAuthResponse =
+            scryer_outbound_http::read_json(response, SMALL_JSON_RESPONSE_MAX_BYTES)
+                .await
+                .map_err(|error| {
+                    AppError::Repository(format!(
+                        "invalid Jellyfin authentication response: {error}"
+                    ))
+                })?;
         // Read before `auth.user.name` is moved out below.
         // Reported, not enforced: linking a passwordless Jellyfin account is
         // allowed. Only the login use case refuses one.
@@ -377,37 +398,33 @@ impl ExternalIdentityVerifier for HttpExternalIdentityVerifier {
     }
 
     async fn detect_silo_server(&self, silo_api_url: &str) -> AppResult<Option<String>> {
+        #[derive(Deserialize)]
+        struct SiloSystemInfo {
+            #[serde(default)]
+            api_major: Option<i64>,
+        }
+        #[derive(Deserialize)]
+        struct SiloIdentity {
+            #[serde(default)]
+            server_id: Option<String>,
+        }
         let base = silo_api_url.trim().trim_end_matches('/');
-        let get = |path: &'static str| {
-            let url = format!("{base}{path}");
-            let client = self.client.clone();
-            async move {
-                let response = client
-                    .get(url)
-                    .header("Accept", "application/json")
-                    .send()
-                    .await
-                    .map_err(|error| {
-                        AppError::Repository(format!("failed to reach the Silo API: {error}"))
-                    })?;
-                if !response.status().is_success() {
-                    return Ok::<_, AppError>(None);
-                }
-                Ok(response.json::<serde_json::Value>().await.ok())
-            }
-        };
-        let Some(info) = get("/api/v2/system/info").await? else {
+        let Some(info) =
+            silo_get_json::<SiloSystemInfo>(&self.client, base, "/api/v2/system/info").await?
+        else {
             return Ok(None);
         };
-        if info.get("api_major").and_then(serde_json::Value::as_i64) != Some(2) {
+        if info.api_major != Some(2) {
             return Ok(None);
         }
-        let Some(identity) = get("/api/v2/system/identity").await? else {
+        let Some(identity) =
+            silo_get_json::<SiloIdentity>(&self.client, base, "/api/v2/system/identity").await?
+        else {
             return Ok(None);
         };
         Ok(identity
-            .get("server_id")
-            .and_then(serde_json::Value::as_str)
+            .server_id
+            .as_deref()
             .map(str::trim)
             .filter(|id| !id.is_empty())
             .map(str::to_string))
@@ -438,12 +455,12 @@ impl ExternalIdentityVerifier for HttpExternalIdentityVerifier {
             )));
         }
 
-        let info = response
-            .json::<JellyfinPublicInfo>()
-            .await
-            .map_err(|error| {
-                AppError::Repository(format!("invalid Jellyfin system info response: {error}"))
-            })?;
+        let info: JellyfinPublicInfo =
+            scryer_outbound_http::read_json(response, SMALL_JSON_RESPONSE_MAX_BYTES)
+                .await
+                .map_err(|error| {
+                    AppError::Repository(format!("invalid Jellyfin system info response: {error}"))
+                })?;
         let product_name = info
             .product_name
             .as_deref()
@@ -540,12 +557,14 @@ impl ExternalIdentityVerifier for HttpExternalIdentityVerifier {
             }
         }
 
-        let auth = response
-            .json::<JellyfinAuthResponse>()
-            .await
-            .map_err(|error| {
-                AppError::Repository(format!("invalid Jellyfin authentication response: {error}"))
-            })?;
+        let auth: JellyfinAuthResponse =
+            scryer_outbound_http::read_json(response, SMALL_JSON_RESPONSE_MAX_BYTES)
+                .await
+                .map_err(|error| {
+                    AppError::Repository(format!(
+                        "invalid Jellyfin authentication response: {error}"
+                    ))
+                })?;
         if !auth
             .user
             .policy
@@ -646,28 +665,27 @@ impl ExternalIdentityVerifier for HttpExternalIdentityVerifier {
             }
         }
 
-        let mut users = response
-            .json::<Vec<JellyfinUser>>()
-            .await
-            .map_err(|error| {
-                AppError::Repository(format!("invalid Jellyfin user list response: {error}"))
-            })?
-            .into_iter()
-            .map(|user| {
-                let avatar_url = jellyfin_user_avatar_url(
-                    &base_url,
-                    &user.id,
-                    user.primary_image_tag.as_deref(),
-                );
-                let username = user.name.unwrap_or_else(|| user.id.clone());
-                JellyfinServerUser {
-                    id: user.id,
-                    username: username.clone(),
-                    display_name: Some(username),
-                    avatar_url,
-                }
-            })
-            .collect::<Vec<_>>();
+        let mut users = scryer_outbound_http::read_json::<Vec<JellyfinUser>>(
+            response,
+            USER_LIST_RESPONSE_MAX_BYTES,
+        )
+        .await
+        .map_err(|error| {
+            AppError::Repository(format!("invalid Jellyfin user list response: {error}"))
+        })?
+        .into_iter()
+        .map(|user| {
+            let avatar_url =
+                jellyfin_user_avatar_url(&base_url, &user.id, user.primary_image_tag.as_deref());
+            let username = user.name.unwrap_or_else(|| user.id.clone());
+            JellyfinServerUser {
+                id: user.id,
+                username: username.clone(),
+                display_name: Some(username),
+                avatar_url,
+            }
+        })
+        .collect::<Vec<_>>();
         if let Some(search) = search.map(str::trim).filter(|value| !value.is_empty()) {
             let search = search.to_ascii_lowercase();
             users.retain(|user| {
@@ -757,7 +775,7 @@ impl ExternalIdentityVerifier for HttpExternalIdentityVerifier {
                 "failed to read Jellyfin identity response: {error}"
             )),
         })?;
-        let user = serde_json::from_slice::<JellyfinUser>(&body).map_err(|error| {
+        let user = scryer_codec::json::from_slice::<JellyfinUser>(&body).map_err(|error| {
             AppError::Repository(format!("invalid Jellyfin identity response: {error}"))
         })?;
         let verified_user_id = canonicalize_jellyfin_user_id(&user.id).ok_or_else(|| {
@@ -992,9 +1010,11 @@ impl ExternalIdentityVerifier for HttpExternalIdentityVerifier {
             }
         }
 
-        let users_xml = response.text().await.map_err(|error| {
-            AppError::Repository(format!("invalid Plex user list response: {error}"))
-        })?;
+        let users_xml = scryer_outbound_http::read_text(response, PLEX_XML_RESPONSE_MAX_BYTES)
+            .await
+            .map_err(|error| {
+                AppError::Repository(format!("invalid Plex user list response: {error}"))
+            })?;
         plex_server_users(&users_xml, search)
     }
 }
@@ -1104,6 +1124,133 @@ fn jellyfin_user_avatar_url(
         .ok()?;
     image_url.query_pairs_mut().append_pair("tag", tag);
     Some(image_url.to_string())
+}
+
+/// Reads one Silo API document; an unreachable status or an answer of
+/// another shape means the URL is not a Silo server.
+async fn silo_get_json<T: serde::de::DeserializeOwned + Send + 'static>(
+    client: &reqwest::Client,
+    base: &str,
+    path: &str,
+) -> AppResult<Option<T>> {
+    let response = client
+        .get(format!("{base}{path}"))
+        .header("Accept", "application/json")
+        .send()
+        .await
+        .map_err(|error| AppError::Repository(format!("failed to reach the Silo API: {error}")))?;
+    if !response.status().is_success() {
+        return Ok(None);
+    }
+    Ok(
+        scryer_outbound_http::read_json(response, SMALL_JSON_RESPONSE_MAX_BYTES)
+            .await
+            .ok(),
+    )
+}
+
+/// `users/account.json`: only the user fields Scryer reads.
+#[derive(Deserialize)]
+struct PlexAccountResponse {
+    #[serde(default)]
+    user: Option<PlexAccountUser>,
+}
+
+#[derive(Deserialize)]
+struct PlexAccountUser {
+    #[serde(default)]
+    id: Option<JsonScalarString>,
+    #[serde(default)]
+    uuid: Option<JsonScalarString>,
+    #[serde(default)]
+    username: Option<JsonScalarString>,
+    #[serde(default)]
+    title: Option<JsonScalarString>,
+    #[serde(default)]
+    email: Option<JsonScalarString>,
+    #[serde(default)]
+    thumb: Option<JsonScalarString>,
+}
+
+/// A JSON string (trimmed, non-empty) or number read as text; any other
+/// value reads as absent. Plex sends ids as numbers and names as strings.
+struct JsonScalarString(Option<String>);
+
+impl JsonScalarString {
+    fn into_inner(self) -> Option<String> {
+        self.0
+    }
+}
+
+impl<'de> Deserialize<'de> for JsonScalarString {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        struct ScalarVisitor;
+        impl<'de> serde::de::Visitor<'de> for ScalarVisitor {
+            type Value = JsonScalarString;
+
+            fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                formatter.write_str("any JSON value")
+            }
+
+            fn visit_str<E: serde::de::Error>(self, value: &str) -> Result<Self::Value, E> {
+                let value = value.trim();
+                Ok(JsonScalarString(
+                    (!value.is_empty()).then(|| value.to_string()),
+                ))
+            }
+
+            fn visit_i64<E: serde::de::Error>(self, value: i64) -> Result<Self::Value, E> {
+                Ok(JsonScalarString(Some(value.to_string())))
+            }
+
+            fn visit_u64<E: serde::de::Error>(self, value: u64) -> Result<Self::Value, E> {
+                Ok(JsonScalarString(Some(value.to_string())))
+            }
+
+            fn visit_f64<E: serde::de::Error>(self, value: f64) -> Result<Self::Value, E> {
+                Ok(JsonScalarString(Some(value.to_string())))
+            }
+
+            fn visit_bool<E: serde::de::Error>(self, _: bool) -> Result<Self::Value, E> {
+                Ok(JsonScalarString(None))
+            }
+
+            fn visit_unit<E: serde::de::Error>(self) -> Result<Self::Value, E> {
+                Ok(JsonScalarString(None))
+            }
+
+            fn visit_none<E: serde::de::Error>(self) -> Result<Self::Value, E> {
+                Ok(JsonScalarString(None))
+            }
+
+            fn visit_some<D: serde::Deserializer<'de>>(
+                self,
+                deserializer: D,
+            ) -> Result<Self::Value, D::Error> {
+                deserializer.deserialize_any(self)
+            }
+
+            fn visit_seq<A: serde::de::SeqAccess<'de>>(
+                self,
+                mut seq: A,
+            ) -> Result<Self::Value, A::Error> {
+                while seq.next_element::<serde::de::IgnoredAny>()?.is_some() {}
+                Ok(JsonScalarString(None))
+            }
+
+            fn visit_map<A: serde::de::MapAccess<'de>>(
+                self,
+                mut map: A,
+            ) -> Result<Self::Value, A::Error> {
+                while map
+                    .next_entry::<serde::de::IgnoredAny, serde::de::IgnoredAny>()?
+                    .is_some()
+                {}
+                Ok(JsonScalarString(None))
+            }
+        }
+        deserializer.deserialize_any(ScalarVisitor)
+    }
 }
 
 fn json_value_string(value: Option<&Value>) -> Option<String> {
@@ -1577,11 +1724,13 @@ pub(crate) async fn discover_plex_server_base_url(
     if !response.status().is_success() {
         return Err(PlexServerDiscoveryFailure::Status(response.status()));
     }
-    let resources = response.text().await.map_err(|error| {
-        PlexServerDiscoveryFailure::Unreadable(AppError::Repository(format!(
-            "invalid Plex resources response: {error}"
-        )))
-    })?;
+    let resources = scryer_outbound_http::read_text(response, PLEX_XML_RESPONSE_MAX_BYTES)
+        .await
+        .map_err(|error| {
+            PlexServerDiscoveryFailure::Unreadable(AppError::Repository(format!(
+                "invalid Plex resources response: {error}"
+            )))
+        })?;
     let server_url = plex_server_url(&resources, machine_id)
         .map_err(PlexServerDiscoveryFailure::Unreadable)?
         .ok_or(PlexServerDiscoveryFailure::NoServerUri)?;
@@ -1658,7 +1807,7 @@ async fn scan_plex_catalog(
     limits: CatalogScanLimits,
 ) -> AppResult<Vec<MediaServerCatalogItem>> {
     let server_url = plex_server_base_url(verifier, machine_id, token).await?;
-    let sections = plex_json(
+    let mut sections = plex_json(
         &verifier.client,
         server_url
             .join("library/sections")
@@ -1669,7 +1818,7 @@ async fn scan_plex_catalog(
     .await?;
     let mut catalog = Vec::new();
     let mut catalog_keys = HashSet::new();
-    for section in plex_entries(&sections, "Directory") {
+    for section in plex_take_entries(&mut sections, "Directory") {
         let section_type = section.get("type").and_then(Value::as_str);
         if !matches!(section_type, Some("movie") | Some("show")) {
             continue;
@@ -1763,8 +1912,8 @@ async fn plex_metadata_catalog_item(
     let endpoint = server_url
         .join(&format!("library/metadata/{provider_item_id}"))
         .map_err(|error| AppError::Repository(error.to_string()))?;
-    let metadata = plex_json(client, endpoint, token, limits).await?;
-    Ok(plex_entries(&metadata, "Metadata")
+    let mut metadata = plex_json(client, endpoint, token, limits).await?;
+    Ok(plex_take_entries(&mut metadata, "Metadata")
         .first()
         .and_then(plex_catalog_item))
 }
@@ -1790,8 +1939,8 @@ async fn plex_paginated_entries(
             // Request them with each catalog page so full scans avoid one
             // metadata request per movie or series just to obtain GUIDs.
             .append_pair("includeGuids", "1");
-        let page = plex_json(client, page_url, token, limits).await?;
-        let page_entries = plex_entries(&page, "Metadata");
+        let mut page = plex_json(client, page_url, token, limits).await?;
+        let page_entries = plex_take_entries(&mut page, "Metadata");
         let page_len = page_entries.len();
         let container = page.get("MediaContainer");
         let offset = container
@@ -1854,6 +2003,13 @@ async fn plex_json(
     read_catalog_json(response, limits)
         .await
         .map_err(|error| AppError::Repository(format!("invalid Plex catalog response: {error}")))
+}
+
+/// Moves `MediaContainer.<key>` out of a decoded answer without copying it.
+fn plex_take_entries(value: &mut Value, key: &str) -> Vec<Value> {
+    value
+        .get_mut("MediaContainer")
+        .map_or_else(Vec::new, |container| take_array(container, key))
 }
 
 fn plex_entries(value: &Value, key: &str) -> Vec<Value> {

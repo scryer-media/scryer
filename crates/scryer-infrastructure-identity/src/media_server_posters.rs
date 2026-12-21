@@ -38,6 +38,9 @@ use crate::media_server_item_artwork::{
 
 /// How long a server address found through plex.tv is reused.
 const SERVER_URL_CACHE_TTL: Duration = Duration::from_secs(10 * 60);
+/// Plex answers read here: a resource list, one item's metadata, a version
+/// search or the server settings. Each is far below this.
+const PLEX_RESPONSE_MAX_BYTES: usize = 32 * 1024 * 1024;
 
 pub struct HttpPlexPosterClient {
     client: reqwest::Client,
@@ -93,10 +96,14 @@ impl HttpPlexPosterClient {
         if !response.status().is_success() {
             return Err(bad_status("server lookup", response.status()));
         }
-        let xml = response
-            .text()
+        let xml = scryer_outbound_http::read_text(response, PLEX_RESPONSE_MAX_BYTES)
             .await
-            .map_err(|error| request_failed("server lookup", error))?;
+            .map_err(|error| match error {
+                scryer_outbound_http::BodyDecodeError::Read(error) => {
+                    request_failed("server lookup", error)
+                }
+                other => AppError::Repository(format!("Plex server lookup: {other}")),
+            })?;
         let url = plex_server_url(&xml, machine_id)?
             .ok_or_else(|| {
                 AppError::Repository("the selected Plex server has no reachable address".into())
@@ -280,9 +287,11 @@ impl PosterOverlayPlexClient for HttpPlexPosterClient {
         if !response.status().is_success() {
             return Err(bad_status("version search", response.status()));
         }
-        let body = response.json::<Value>().await.map_err(|_| {
-            AppError::Repository("Plex version search returned unreadable JSON".into())
-        })?;
+        let body: Value = scryer_outbound_http::read_json(response, PLEX_RESPONSE_MAX_BYTES)
+            .await
+            .map_err(|_| {
+                AppError::Repository("Plex version search returned unreadable JSON".into())
+            })?;
         let wanted = format!("tmdb://{}", tmdb_id.trim());
         let items = body
             .get("MediaContainer")
@@ -431,9 +440,11 @@ impl PosterOverlayPlexClient for HttpPlexPosterClient {
         if !response.status().is_success() {
             return Err(bad_status("settings read", response.status()));
         }
-        let body = response.json::<Value>().await.map_err(|_| {
-            AppError::Repository("Plex settings read returned unreadable JSON".into())
-        })?;
+        let body: Value = scryer_outbound_http::read_json(response, PLEX_RESPONSE_MAX_BYTES)
+            .await
+            .map_err(|_| {
+                AppError::Repository("Plex settings read returned unreadable JSON".into())
+            })?;
         let settings = body
             .get("MediaContainer")
             .and_then(|container| container.get("Setting"))
@@ -737,8 +748,7 @@ impl HttpPlexPosterClient {
         if !response.status().is_success() {
             return Err(bad_status("item read", response.status()));
         }
-        let mut body = response
-            .json::<Value>()
+        let mut body: Value = scryer_outbound_http::read_json(response, PLEX_RESPONSE_MAX_BYTES)
             .await
             .map_err(|_| AppError::Repository("Plex item read returned unreadable JSON".into()))?;
         Ok(body
@@ -867,8 +877,7 @@ impl HttpPlexPosterClient {
         if !response.status().is_success() {
             return Err(bad_status(action, response.status()));
         }
-        response
-            .json::<Value>()
+        scryer_outbound_http::read_json::<Value>(response, PLEX_RESPONSE_MAX_BYTES)
             .await
             .map_err(|_| AppError::Repository(format!("Plex {action} returned unreadable JSON")))
     }

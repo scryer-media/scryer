@@ -13,7 +13,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use url::Url;
 
-use crate::catalog_paging::{CatalogPager, CatalogScanLimits, read_catalog_json};
+use crate::catalog_paging::{CatalogPager, CatalogScanLimits, read_catalog_json, take_array};
 
 const SCRYER_PRODUCT: &str = "Scryer";
 const SCRYER_VERSION: &str = env!("CARGO_PKG_VERSION");
@@ -224,41 +224,35 @@ fn endpoint(base: &Url, path: &str) -> AppResult<Url> {
 }
 
 async fn limited_bytes(response: Response, limit: usize, operation: &str) -> AppResult<Vec<u8>> {
-    if response
-        .content_length()
-        .is_some_and(|length| length > limit as u64)
-    {
-        return Err(AppError::Repository(format!(
-            "Emby {operation} response was too large"
-        )));
-    }
-    let mut bytes = Vec::with_capacity(
-        response
-            .content_length()
-            .map_or_default(|length| length as usize)
-            .min(limit),
-    );
-    let mut stream = response.bytes_stream();
-    while let Some(chunk) = stream.next().await {
-        let chunk = chunk
-            .map_err(|_| AppError::Repository(format!("invalid Emby {operation} response")))?;
-        if chunk.len() > limit.saturating_sub(bytes.len()) {
-            return Err(AppError::Repository(format!(
-                "Emby {operation} response was too large"
-            )));
-        }
-        bytes.extend_from_slice(&chunk);
-    }
-    Ok(bytes)
+    scryer_outbound_http::read_body_bounded(response, limit)
+        .await
+        .map_err(|error| match error {
+            scryer_outbound_http::BoundedBodyError::TooLarge { .. } => {
+                AppError::Repository(format!("Emby {operation} response was too large"))
+            }
+            scryer_outbound_http::BoundedBodyError::Read(_) => {
+                AppError::Repository(format!("invalid Emby {operation} response"))
+            }
+        })
 }
 
-async fn json_response<T: for<'de> Deserialize<'de>>(
+async fn json_response<T: serde::de::DeserializeOwned + Send + 'static>(
     response: Response,
     operation: &str,
 ) -> AppResult<T> {
-    let bytes = limited_bytes(response, JSON_LIMIT, operation).await?;
-    serde_json::from_slice(&bytes)
-        .map_err(|_| AppError::Repository(format!("invalid Emby {operation} response")))
+    scryer_outbound_http::read_json(response, JSON_LIMIT)
+        .await
+        .map_err(|error| match error {
+            scryer_outbound_http::BodyDecodeError::TooLarge { .. } => {
+                AppError::Repository(format!("Emby {operation} response was too large"))
+            }
+            scryer_outbound_http::BodyDecodeError::Read(_)
+            | scryer_outbound_http::BodyDecodeError::InvalidUtf8
+            | scryer_outbound_http::BodyDecodeError::Json(_)
+            | scryer_outbound_http::BodyDecodeError::DecodeAborted => {
+                AppError::Repository(format!("invalid Emby {operation} response"))
+            }
+        })
 }
 
 fn identity_from_public(
@@ -308,7 +302,7 @@ async fn probe_public(client: &Client, base: &Url) -> AppResult<Option<EmbyServe
         )));
     }
     let bytes = limited_bytes(response, JSON_LIMIT, "public system info").await?;
-    let Ok(info) = serde_json::from_slice::<PublicSystemInfo>(&bytes) else {
+    let Ok(info) = scryer_codec::json::from_slice::<PublicSystemInfo>(&bytes) else {
         return Ok(None);
     };
     Ok(identity_from_public(base, info).ok())
@@ -1658,14 +1652,10 @@ pub(super) async fn scan_catalog(
                 response.status()
             )));
         }
-        let page = read_catalog_json(response, limits).await.map_err(|error| {
+        let mut page = read_catalog_json(response, limits).await.map_err(|error| {
             AppError::Repository(format!("invalid Emby catalog response: {error}"))
         })?;
-        let items = page
-            .get("Items")
-            .and_then(Value::as_array)
-            .cloned()
-            .unwrap_or_default();
+        let items = take_array(&mut page, "Items");
         let page_len = items.len();
         pager.record_page(
             items

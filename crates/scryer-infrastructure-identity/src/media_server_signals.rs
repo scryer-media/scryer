@@ -137,7 +137,7 @@ use scryer_application::{
     SignalReadFailure,
 };
 use scryer_domain::{MediaServerConnection, MediaServerProvider, MediaServerSignalKind};
-use scryer_outbound_http::{generic_reqwest_client, read_body_bounded};
+use scryer_outbound_http::{generic_reqwest_client, read_json, read_text};
 use serde_json::Value;
 use tokio::sync::OnceCell;
 use tracing::warn;
@@ -506,10 +506,9 @@ impl HttpMediaServerSignalSource {
         if !status.is_success() {
             return Err(FetchFailure::Status(status));
         }
-        let body = read_body_bounded(response, self.response_byte_limit)
+        read_json::<Value>(response, self.response_byte_limit)
             .await
-            .map_err(|_| FetchFailure::Unreadable)?;
-        serde_json::from_slice::<Value>(&body).map_err(|_| FetchFailure::Unreadable)
+            .map_err(|_| FetchFailure::Unreadable)
     }
 
     // ── Jellyfin and Emby ───────────────────────────────────────────────────
@@ -771,10 +770,10 @@ impl HttpMediaServerSignalSource {
         if !response.status().is_success() {
             return Err(FetchFailure::Status(response.status()));
         }
-        let body = read_body_bounded(response, self.response_byte_limit)
+        let body = read_text(response, self.response_byte_limit)
             .await
             .map_err(|_| FetchFailure::Unreadable)?;
-        shared_server_tokens(&String::from_utf8_lossy(&body)).ok_or(FetchFailure::Unreadable)
+        shared_server_tokens(&body).ok_or(FetchFailure::Unreadable)
     }
 
     /// One account's played set, straight from the movie and show libraries,

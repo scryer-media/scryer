@@ -5,10 +5,9 @@
 //! answers without end, fail the scan instead of holding it forever.
 
 use std::collections::HashSet;
-use std::fmt;
 
 use scryer_application::{AppError, AppResult};
-use scryer_outbound_http::{BoundedBodyError, read_body_bounded};
+use scryer_outbound_http::{BodyDecodeError, read_json};
 use serde_json::Value;
 
 /// What one catalog scan reads within.
@@ -32,31 +31,21 @@ impl CatalogScanLimits {
     };
 }
 
-/// Why a catalog answer could not be read.
-#[derive(Debug)]
-pub(crate) enum CatalogBodyError {
-    Body(BoundedBodyError),
-    Json(serde_json::Error),
-}
-
-impl fmt::Display for CatalogBodyError {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Body(error) => error.fmt(formatter),
-            Self::Json(error) => error.fmt(formatter),
-        }
-    }
-}
-
 /// Reads one catalog answer as JSON within the scan's byte limit.
 pub(crate) async fn read_catalog_json(
     response: reqwest::Response,
     limits: CatalogScanLimits,
-) -> Result<Value, CatalogBodyError> {
-    let body = read_body_bounded(response, limits.response_max_bytes)
-        .await
-        .map_err(CatalogBodyError::Body)?;
-    serde_json::from_slice(&body).map_err(CatalogBodyError::Json)
+) -> Result<Value, BodyDecodeError> {
+    read_json(response, limits.response_max_bytes).await
+}
+
+/// Moves the array under `key` out of a decoded answer, so a page's items
+/// are not copied. Anything else under `key` reads as no items.
+pub(crate) fn take_array(value: &mut Value, key: &str) -> Vec<Value> {
+    match value.get_mut(key).map(Value::take) {
+        Some(Value::Array(items)) => items,
+        _ => Vec::new(),
+    }
 }
 
 /// Follows one paged listing, so a server that is not paging as asked fails

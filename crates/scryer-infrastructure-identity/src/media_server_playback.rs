@@ -35,7 +35,7 @@ use scryer_application::{
     MediaServerPlaybackProbe, PlaybackActivitySnapshot, PlaybackProbeStatus, PlayingMedia,
 };
 use scryer_domain::{MediaServerConnection, MediaServerProvider};
-use scryer_outbound_http::{generic_reqwest_client, read_body_bounded};
+use scryer_outbound_http::{generic_reqwest_client, read_json};
 use serde_json::Value;
 use url::Url;
 
@@ -438,10 +438,9 @@ async fn fetch_json_bounded(
         )));
     }
     let unreadable = || PlaybackProbeStatus::Unreachable("unreadable response".into());
-    let body = read_body_bounded(response, limit)
+    read_json::<Value>(response, limit)
         .await
-        .map_err(|_| unreadable())?;
-    serde_json::from_slice::<Value>(&body).map_err(|_| unreadable())
+        .map_err(|_| unreadable())
 }
 
 /// The session endpoint for a stored base URL. Mirrors the media-server URL
