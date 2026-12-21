@@ -25,10 +25,13 @@
 //!    ([`DiscoveryTopReason::SharedGenresAndTags`]) and `RELATED_SEMANTIC`
 //!    ([`DiscoveryTopReason::SimilarStory`]). The popularity tilt and the
 //!    combined evidence are not reasons.
-//! 2. **Library relation summands**: `ASSERTION` from Trakt
-//!    ([`DiscoveryTopReason::AudienceOverlap`]), `ASSERTION` from any other
-//!    source ([`DiscoveryTopReason::DirectRelation`]) and
-//!    `COLLECTION_MEMBER_RANK` ([`DiscoveryTopReason::SameCollection`]).
+//! 2. **Library relations**, by presence in this order, most specific
+//!    statement first: `COLLECTION_MEMBER_RANK`
+//!    ([`DiscoveryTopReason::SameCollection`]), `ASSERTION` from any source
+//!    but Trakt ([`DiscoveryTopReason::DirectRelation`]), then `ASSERTION`
+//!    from Trakt ([`DiscoveryTopReason::AudienceOverlap`]). Their values are
+//!    on unrelated scales (SMG's collection member rank is 100 or more, an
+//!    assertion is its tier times its confidence), so they are not compared.
 //! 3. **Feed membership**, by presence in this order: `CURATED`
 //!    ([`DiscoveryTopReason::Curated`]), `RELEASE_WINDOW`
 //!    ([`DiscoveryTopReason::NewRelease`]), then any of `CHART_HEAT`,
@@ -36,8 +39,9 @@
 //!    ([`DiscoveryTopReason::Charting`]).
 //! 4. **Popularity**: `BASE_RANK` ([`DiscoveryTopReason::Popular`]).
 //!
-//! In tiers 1 and 2 the component with the largest value wins. A tie goes to
-//! the lower kind code, then to the lower source code (no source first).
+//! In tier 1 the lane with the largest value wins. Tiers 2 and 3 go by the
+//! order above, whatever the values. A tie goes to the lower kind code, then
+//! to the lower source code (no source first).
 //! In every tier a component counts only when its value is finite and above
 //! zero. No counting component in any tier gives no reason.
 
@@ -525,16 +529,14 @@ fn component_reason(component: &DiscoveryRankComponent) -> Option<(u8, Discovery
     }
 }
 
-/// Order of feed-membership reasons in tier 3: lower comes first.
-fn feed_reason_precedence(reason: DiscoveryTopReason) -> u8 {
+/// Order of the reasons in tiers 2 and 3, which decide by precedence: lower
+/// comes first. Tier 1 and tier 4 reasons never use it.
+fn reason_precedence(reason: DiscoveryTopReason) -> u8 {
     match reason {
-        DiscoveryTopReason::Curated => 0,
-        DiscoveryTopReason::NewRelease => 1,
-        DiscoveryTopReason::Charting => 2,
-        DiscoveryTopReason::DirectRelation
-        | DiscoveryTopReason::AudienceOverlap
-        | DiscoveryTopReason::SameCollection
-        | DiscoveryTopReason::SharedCollectionOrCreators
+        DiscoveryTopReason::SameCollection | DiscoveryTopReason::Curated => 0,
+        DiscoveryTopReason::DirectRelation | DiscoveryTopReason::NewRelease => 1,
+        DiscoveryTopReason::AudienceOverlap | DiscoveryTopReason::Charting => 2,
+        DiscoveryTopReason::SharedCollectionOrCreators
         | DiscoveryTopReason::SimilarTaste
         | DiscoveryTopReason::SharedGenresAndTags
         | DiscoveryTopReason::SimilarStory
@@ -564,10 +566,10 @@ pub fn derive_discovery_top_reason(
         };
         let candidate = Best {
             tier,
-            // Tier 3 decides by precedence, not value: a smaller key wins
-            // there, so the precedence is negated into the value slot.
-            value: if tier == 3 {
-                -f64::from(feed_reason_precedence(reason))
+            // Tiers 2 and 3 decide by precedence, not value: a smaller key
+            // wins there, so the precedence is negated into the value slot.
+            value: if tier == 2 || tier == 3 {
+                -f64::from(reason_precedence(reason))
             } else {
                 component.value
             },
@@ -584,7 +586,8 @@ pub fn derive_discovery_top_reason(
         }
     }
 
-    /// A lower tier wins; within a tier the larger value, then the lower kind
+    /// A lower tier wins; within a tier the larger value (the negated
+    /// precedence in tiers 2 and 3), then the lower kind
     /// code, then the lower source code. Values are finite here.
     fn better_in_tier(candidate: &Best, current: &Best) -> bool {
         if candidate.tier != current.tier {
@@ -714,25 +717,52 @@ mod tests {
     }
 
     #[test]
-    fn relation_summands_pick_the_largest_and_name_trakt_audience_overlap() {
+    fn library_relations_go_by_precedence_not_value() {
+        // SMG-range values: a member rank of 100 or more against assertions
+        // of tier times confidence.
         let components = [
             component(Kind::BaseRank, Some(Source::Target), 50.0),
-            component(Kind::Assertion, Some(Source::Tmdb), 0.4),
-            component(Kind::Assertion, Some(Source::Trakt), 0.8),
-            component(Kind::PopularityDiscount, Some(Source::Trakt), 0.9),
-            component(Kind::CollectionMemberRank, Some(Source::TmdbCollection), 0.3),
-        ];
-        assert_eq!(
-            derive_discovery_top_reason(&components),
-            Some(DiscoveryTopReason::AudienceOverlap)
-        );
-        let components = [
-            component(Kind::Assertion, Some(Source::Anilist), 0.2),
-            component(Kind::CollectionMemberRank, Some(Source::TmdbCollection), 0.6),
+            component(Kind::Assertion, Some(Source::Tmdb), 76.0),
+            component(Kind::CollectionMemberRank, Some(Source::TmdbCollection), 101.0),
         ];
         assert_eq!(
             derive_discovery_top_reason(&components),
             Some(DiscoveryTopReason::SameCollection)
+        );
+        // The collection still comes first when its rank is the smaller value.
+        let components = [
+            component(Kind::Assertion, Some(Source::Tmdb), 176.0),
+            component(Kind::CollectionMemberRank, Some(Source::TmdbCollection), 101.0),
+        ];
+        assert_eq!(
+            derive_discovery_top_reason(&components),
+            Some(DiscoveryTopReason::SameCollection)
+        );
+        // A Trakt assertion yields to any other source, however large it is.
+        let components = [
+            component(Kind::Assertion, Some(Source::Trakt), 90.0),
+            component(Kind::Assertion, Some(Source::Tmdb), 60.0),
+            component(Kind::PopularityDiscount, Some(Source::Trakt), 0.9),
+        ];
+        assert_eq!(
+            derive_discovery_top_reason(&components),
+            Some(DiscoveryTopReason::DirectRelation)
+        );
+    }
+
+    #[test]
+    fn an_assertion_alone_names_its_source() {
+        assert_eq!(
+            derive_discovery_top_reason(&[component(Kind::Assertion, Some(Source::Trakt), 76.0)]),
+            Some(DiscoveryTopReason::AudienceOverlap)
+        );
+        assert_eq!(
+            derive_discovery_top_reason(&[component(Kind::Assertion, Some(Source::Anilist), 76.0)]),
+            Some(DiscoveryTopReason::DirectRelation)
+        );
+        assert_eq!(
+            derive_discovery_top_reason(&[component(Kind::Assertion, None, 76.0)]),
+            Some(DiscoveryTopReason::DirectRelation)
         );
     }
 
