@@ -620,3 +620,85 @@ fn xml_items_past_the_limit_are_counted_without_decoding_their_fields() {
     broken.insert_str(broken.len() - "</channel></rss>".len(), "<item><title>Cut</item>");
     assert!(parse_feed(&broken, options(100)).page.is_err());
 }
+
+fn wide_json_page(items: usize) -> String {
+    let items = (0..items)
+        .map(|item| format!(r#"{{"title":"Example.Result.{item}","guid":"release-{item}"}}"#))
+        .collect::<Vec<_>>()
+        .join(",");
+    format!(r#"{{"channel":{{"item":[{items}]}}}}"#)
+}
+
+/// Says stop at its `stop_at`th check, and counts the checks it was asked.
+struct StopAtCheck {
+    stop_at: usize,
+    checks: std::cell::Cell<usize>,
+}
+
+impl StopAtCheck {
+    fn new(stop_at: usize) -> Self {
+        Self {
+            stop_at,
+            checks: std::cell::Cell::new(0),
+        }
+    }
+}
+
+impl ReadProbe for StopAtCheck {
+    type Stop = usize;
+
+    fn check(&self) -> Result<(), usize> {
+        let checks = self.checks.get() + 1;
+        self.checks.set(checks);
+        if checks >= self.stop_at {
+            Err(checks)
+        } else {
+            Ok(())
+        }
+    }
+}
+
+#[test]
+fn a_read_is_asked_every_256_items_and_stops_when_told() {
+    for body in [wide_xml_page(1_000), wide_json_page(1_000)] {
+        // Asked after items 256, 512 and 768; never told to stop.
+        let probe = StopAtCheck::new(usize::MAX);
+        let parsed = parse_feed_probed(&body, options(100), &probe).expect("not stopped");
+        assert_eq!(probe.checks.get(), 3);
+        let page = parsed.page.expect("complete feed");
+        assert_eq!(page.item_count, 1_000);
+        assert_eq!(page.results.len(), 100);
+
+        // Told to stop at the second check: the read ends there, past the
+        // limit, with nothing kept.
+        let probe = StopAtCheck::new(2);
+        assert_eq!(
+            parse_feed_probed(&body, options(100), &probe).map(|_| ()),
+            Err(2)
+        );
+        assert_eq!(probe.checks.get(), 2);
+
+        // Told before the limit is reached.
+        let probe = StopAtCheck::new(1);
+        assert_eq!(
+            parse_feed_probed(&body, options(1_000), &probe).map(|_| ()),
+            Err(1)
+        );
+    }
+
+    // A page shorter than one interval is never asked.
+    let probe = StopAtCheck::new(1);
+    let parsed = parse_feed_probed(&wide_xml_page(255), options(100), &probe).expect("not asked");
+    assert_eq!(parsed.page.expect("complete feed").item_count, 255);
+    assert_eq!(probe.checks.get(), 0);
+}
+
+#[test]
+fn a_stop_closure_ends_the_read_as_cancelled() {
+    let told = std::cell::Cell::new(false);
+    let stop = || told.replace(true);
+    assert_eq!(
+        parse_feed_probed(&wide_json_page(600), options(100), &StopWhen(&stop)).map(|_| ()),
+        Err(ReadCancelled)
+    );
+}

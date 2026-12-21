@@ -1433,6 +1433,36 @@ impl ComponentHost {
     pub(crate) fn native_is_cancelled(&self) -> bool {
         self.cancellation().is_cancelled()
     }
+
+    /// What ends the current operation, owned, so a read running away from
+    /// the operation's task can stop itself: the operation's cancellation
+    /// and its deadline.
+    pub(crate) fn native_read_stop(&self) -> NativeReadStop {
+        NativeReadStop {
+            cancellation: self.cancellation(),
+            deadline: self
+                .inner
+                .operation_deadline
+                .lock()
+                .map(|deadline| *deadline)
+                .unwrap_or_else(|poisoned| *poisoned.into_inner()),
+        }
+    }
+}
+
+/// The cancellation and deadline of one operation, for a read that outlives
+/// its hold on the host.
+#[derive(Clone)]
+pub(crate) struct NativeReadStop {
+    cancellation: tokio_util::sync::CancellationToken,
+    deadline: Instant,
+}
+
+impl NativeReadStop {
+    /// Whether the operation was cancelled or is past its deadline.
+    pub(crate) fn should_stop(&self) -> bool {
+        self.cancellation.is_cancelled() || Instant::now() >= self.deadline
+    }
 }
 
 fn native_transport_error(error: TransportError) -> scryer_nab::TransportError {

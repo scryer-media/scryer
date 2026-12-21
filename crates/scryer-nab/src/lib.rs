@@ -56,7 +56,7 @@ use error::plugin_error;
 use error::{NabError as Error, NabErrorCode as Code};
 use feed::{
     ApiLimits, FeedFailure, FeedFormat, FeedOptions, FeedPage, ParsedFeed, ProviderError,
-    parse_feed, provider_error_of,
+    ReadCancelled, StopWhen, parse_feed, parse_feed_probed, provider_error_of,
 };
 
 /// Emit one diagnostic through the operation's context.
@@ -738,18 +738,47 @@ fn feed_options<C: NabContext>(
 }
 
 /// Read one search page's body once and decide it.
-fn read_search_page<C: NabContext>(
+async fn read_search_page<C: NabContext>(
     ctx: &C,
-    body: &str,
+    body: String,
     status: u16,
     options: FeedOptions<'_>,
-) -> Result<FeedPage, PageFault> {
-    decide_search_page(status, read_feed(ctx, body, options))
+) -> Result<Result<FeedPage, PageFault>, Error> {
+    Ok(decide_search_page(
+        status,
+        read_feed(ctx, body, options).await?,
+    ))
 }
 
-/// Read one response body once, letting the context observe the read.
-fn read_feed<C: NabContext>(ctx: &C, body: &str, options: FeedOptions<'_>) -> ParsedFeed {
-    ctx.observe_feed_read(body.len(), || parse_feed(body, options))
+/// Read one response body once, through the context: it may run the read
+/// off the caller's task, and a read it stops partway is
+/// [`Error::Cancelled`]. The body is moved in and released with the read.
+async fn read_feed<C: NabContext>(
+    ctx: &C,
+    body: String,
+    options: FeedOptions<'_>,
+) -> Result<ParsedFeed, Error> {
+    let FeedOptions {
+        limit,
+        extract,
+        profile,
+        keep_overflow,
+    } = options;
+    // The profile travels with the read from the context; a caller that
+    // read without one still does.
+    let with_profile = profile.is_some();
+    ctx.read_feed_body(body, move |body, profile, cancelled| {
+        let options = FeedOptions {
+            limit,
+            extract,
+            profile: profile.filter(|_| with_profile),
+            keep_overflow,
+        };
+        parse_feed_probed(body, options, &StopWhen(cancelled))
+    })
+    .await
+    .ok_or(Error::Cancelled)?
+    .map_err(|ReadCancelled| Error::Cancelled)
 }
 
 /// Decide a search page that was already read.
@@ -1370,11 +1399,11 @@ async fn raw_search_with_paging<C: NabContext>(
 
         let page_result = read_search_page(
             ctx,
-            &body,
+            body,
             status,
             feed_options(ctx, page_limit, extract_fn),
-        );
-        drop(body);
+        )
+        .await?;
         let (page_results, limits, page_count) = match page_result {
             Ok(page) => (page.results, page.limits, page.item_count),
             Err(PageFault::Provider(error)) => {
@@ -1649,8 +1678,8 @@ async fn execute_rss_search<C: NabContext>(
             };
 
             let page_result =
-                read_search_page(ctx, &body, status, feed_options(ctx, page_size, extract_fn));
-            drop(body);
+                read_search_page(ctx, body, status, feed_options(ctx, page_size, extract_fn))
+                    .await?;
             let (page_results, limits, page_count) = match page_result {
                 Ok(page) => (page.results, page.limits, page.item_count),
                 Err(PageFault::Provider(error)) => {
@@ -2681,7 +2710,7 @@ async fn execute_exact_anime_search<C: NabContext>(
             false,
         )
         .await?;
-        return Ok((status, read_feed(ctx, &body, options)));
+        return Ok((status, read_feed(ctx, body, options).await?));
     }
 
     let mut text_plan = plan_nab_search(caps, "tvsearch", NabSearchIds::default(), season, episode);
@@ -2729,8 +2758,7 @@ async fn execute_exact_anime_search<C: NabContext>(
             false,
         )
         .await?;
-        let parsed = read_feed(ctx, &body, options);
-        drop(body);
+        let parsed = read_feed(ctx, body, options).await?;
         if is_success_status(status) && !parsed.looks_empty {
             return Ok((status, parsed));
         }
@@ -2826,13 +2854,13 @@ async fn execute_tiered_search<C: NabContext>(
         let judge_whole_answer = search_type == "movie";
         let mut parsed = read_feed(
             ctx,
-            &body,
+            body,
             FeedOptions {
                 keep_overflow: judge_whole_answer,
                 ..options
             },
-        );
-        drop(body);
+        )
+        .await?;
         let falls_back = search_response_needs_fallback(status, &parsed)
             || (judge_whole_answer
                 && movie_response_has_only_conflicts(status, &parsed, requested_ids));
@@ -2873,8 +2901,7 @@ async fn execute_tiered_search<C: NabContext>(
             )
             .await?;
 
-            let parsed = read_feed(ctx, &body, options);
-            drop(body);
+            let parsed = read_feed(ctx, body, options).await?;
             if !search_response_needs_fallback(status, &parsed) {
                 return Ok((status, parsed));
             }

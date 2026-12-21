@@ -352,7 +352,7 @@ pub fn resolve_newznab_profile_bytes(
     })
 }
 
-fn generic_profile() -> PluginNewznabProfile {
+pub(crate) fn generic_profile() -> PluginNewznabProfile {
     PluginNewznabProfile {
         profile_id: CUSTOM_PROFILE_ID.to_string(),
         canonical_base_url: String::new(),

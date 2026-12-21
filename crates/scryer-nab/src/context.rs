@@ -104,10 +104,23 @@ pub trait NabContext {
         false
     }
 
-    /// Run one read of a response body of `response_bytes` bytes. A host
-    /// that measures parsing wraps `read` here; the default only runs it.
-    fn observe_feed_read<T>(&self, response_bytes: usize, read: impl FnOnce() -> T) -> T {
-        let _ = response_bytes;
-        read()
+    /// Run one read of a response body and return what it found, or `None`
+    /// when the host ended the read before it finished.
+    ///
+    /// `read` gets the body, the indexer's provider profile, and a check it
+    /// asks as it goes that answers true once the operation is abandoned or
+    /// past its deadline; the read then stops. A host that can runs a large
+    /// read where it does not hold the caller's task, moving `body` there,
+    /// and may measure it. The default runs it here, stopping it on
+    /// [`NabContext::is_cancelled`].
+    fn read_feed_body<T: Send + 'static>(
+        &self,
+        body: String,
+        read: impl FnOnce(&str, Option<&PluginNewznabProfile>, &dyn Fn() -> bool) -> T
+        + Send
+        + 'static,
+    ) -> impl Future<Output = Option<T>> {
+        let profile = self.provider_profile().ok().flatten();
+        std::future::ready(Some(read(&body, profile, &|| self.is_cancelled())))
     }
 }

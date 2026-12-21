@@ -332,7 +332,7 @@ impl WasmIndexerClient {
         // A component reads the profile through its import; the native
         // engine is handed the resolved profile itself.
         let (native_profile, provider_profile) = match &artifact {
-            IndexerArtifact::Native(_) => (provider_profile, None),
+            IndexerArtifact::Native(_) => (provider_profile.map(Arc::new), None),
             IndexerArtifact::Component(_) => (
                 None,
                 provider_profile
