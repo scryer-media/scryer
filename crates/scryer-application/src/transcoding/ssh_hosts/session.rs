@@ -12,28 +12,39 @@ use std::sync::Arc;
 
 use scryer_tunnel::{SshTunnelProvider, TunnelError};
 
+use super::refusal::TranscodeSshHostReason;
 use super::{TranscodeSshHost, refusal};
 use crate::{AppError, AppResult, ProxyConfigRepository};
 
-/// The code for a [`TunnelError`]. It goes by the error's variant; the
+/// The reason for a [`TunnelError`]. It goes by the error's variant; the
 /// sentence is the tunnel crate's own, for people.
-pub fn tunnel_error_reason(error: &TunnelError) -> &'static str {
+pub fn tunnel_error_reason(error: &TunnelError) -> TranscodeSshHostReason {
     match error {
-        TunnelError::Configuration(_) => refusal::PROXY_UNUSABLE,
-        TunnelError::HostKeyMismatch { .. } => refusal::HOST_KEY_MISMATCH,
-        TunnelError::Auth { .. } => refusal::AUTH_FAILED,
-        TunnelError::ExecRefused { .. } => refusal::EXEC_REFUSED,
-        TunnelError::ChannelClosed { .. } => refusal::CHANNEL_CLOSED,
-        TunnelError::ConnectionLost { .. } => refusal::CONNECTION_LOST,
+        TunnelError::Configuration(_) => TranscodeSshHostReason::ProxyUnusable,
+        TunnelError::HostKeyMismatch { .. } => TranscodeSshHostReason::HostKeyMismatch,
+        TunnelError::Auth { .. } => TranscodeSshHostReason::AuthFailed,
+        TunnelError::ExecRefused { .. } => TranscodeSshHostReason::ExecRefused,
+        TunnelError::ChannelClosed { .. } => TranscodeSshHostReason::ChannelClosed,
+        TunnelError::ConnectionLost { .. } => TranscodeSshHostReason::ConnectionLost,
         // Everything else is the session not coming up: the transport, a
         // channel to a destination, or the engine itself.
-        _ => refusal::CONNECT_FAILED,
+        TunnelError::Connect { .. }
+        | TunnelError::Dial { .. }
+        | TunnelError::WireGuardConnect { .. }
+        | TunnelError::Http3Connect { .. }
+        | TunnelError::Http3Tls { .. }
+        | TunnelError::Http3ProxyStatus { .. }
+        | TunnelError::AtCapacity { .. }
+        | TunnelError::Engine(_)
+        | TunnelError::ForwardRefused { .. }
+        | TunnelError::RemoteExitStatus { .. }
+        | TunnelError::RemoteExitSignal { .. } => TranscodeSshHostReason::ConnectFailed,
     }
 }
 
 /// A [`TunnelError`] as a coded refusal.
 pub fn tunnel_error(error: &TunnelError) -> AppError {
-    AppError::validation_refused(tunnel_error_reason(error), error.to_string())
+    AppError::validation_refused(tunnel_error_reason(error).code(), error.to_string())
 }
 
 /// A session to the host, through the proxy configuration it names. Refuses
