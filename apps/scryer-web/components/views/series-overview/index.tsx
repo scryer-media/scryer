@@ -588,6 +588,7 @@ function SeriesOverviewViewImpl({
         for (const episodeId of coveredEpisodeIdsForQueueItem(
           item,
           sortedEpisodesByCollection,
+          mediaFilesByEpisode,
         )) {
           (queueItemsByEpisodeId[episodeId] ??= []).push(item);
         }
@@ -604,10 +605,11 @@ function SeriesOverviewViewImpl({
         activeDownloadEpisodeIds: collectActiveDownloadEpisodeIds(
           downloadQueueItems,
           sortedEpisodesByCollection,
+          mediaFilesByEpisode,
         ),
         primaryQueueItemByEpisodeId: primaryByEpisodeId,
       };
-    }, [downloadQueueItems, sortedEpisodesByCollection]);
+    }, [downloadQueueItems, sortedEpisodesByCollection, mediaFilesByEpisode]);
 
   React.useEffect(() => {
     setSearchBlockedByEpisode({});
