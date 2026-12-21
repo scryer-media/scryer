@@ -81,14 +81,7 @@ fn redact_url(url: &str) -> String {
 
     let mut out = String::with_capacity(url.len());
     out.push_str(scheme);
-    match authority.rsplit_once('@') {
-        Some((_, host)) => {
-            out.push_str(REDACTED);
-            out.push('@');
-            out.push_str(host);
-        }
-        None => out.push_str(authority),
-    }
+    push_authority(&mut out, authority);
 
     let mut after_marker = false;
     for (index, segment) in path.split('/').enumerate() {
@@ -142,6 +135,20 @@ fn redact_url(url: &str) -> String {
         }
     }
     out
+}
+
+/// Append a URL authority (`user:pass@host:port`) with its userinfo, if it
+/// has one, replaced by [`REDACTED`]. Every redaction of a URL in this crate
+/// strips userinfo through here.
+pub(crate) fn push_authority(out: &mut String, authority: &str) {
+    match authority.rsplit_once('@') {
+        Some((_, host)) => {
+            out.push_str(REDACTED);
+            out.push('@');
+            out.push_str(host);
+        }
+        None => out.push_str(authority),
+    }
 }
 
 fn looks_like_token(segment: &str) -> bool {

@@ -3507,31 +3507,29 @@ fn redact_url_for_log_with_secrets(url: &str, secrets: &[&str]) -> String {
     }
     let is_secret = |value: &str| known_secrets.contains(&value);
 
-    let path_start =
-        base.find("://")
-            .map(|scheme_end| scheme_end + 3)
-            .and_then(|authority_start| {
-                base[authority_start..]
-                    .find('/')
-                    .map(|slash| authority_start + slash)
-            });
-    let mut redacted = match path_start {
-        Some(path_start) => {
-            let path = base[path_start..]
-                .split('/')
-                .map(|segment| {
-                    if !segment.is_empty() && is_secret(segment) {
-                        "REDACTED"
-                    } else {
-                        segment
-                    }
-                })
-                .collect::<Vec<_>>()
-                .join("/");
-            format!("{}{path}", &base[..path_start])
+    // Userinfo (`https://user:pass@host`) is a credential wherever it
+    // appears, so the authority goes through the crate's one userinfo rule.
+    let mut redacted = String::with_capacity(url.len());
+    match base.find("://").map(|scheme_end| scheme_end + 3) {
+        Some(authority_start) => {
+            let path_start = base[authority_start..]
+                .find('/')
+                .map_or(base.len(), |slash| authority_start + slash);
+            redacted.push_str(&base[..authority_start]);
+            redact::push_authority(&mut redacted, &base[authority_start..path_start]);
+            for (index, segment) in base[path_start..].split('/').enumerate() {
+                if index > 0 {
+                    redacted.push('/');
+                }
+                if !segment.is_empty() && is_secret(segment) {
+                    redacted.push_str("REDACTED");
+                } else {
+                    redacted.push_str(segment);
+                }
+            }
         }
-        None => base.to_string(),
-    };
+        None => redacted.push_str(base),
+    }
 
     if let Some(query) = query {
         let redacted_query = query
@@ -6164,6 +6162,23 @@ mod tests {
         assert_eq!(
             redacted,
             "https://example.test/getnzb/REDACTED/abc.nzb?apikey=REDACTED&i=12&sig=REDACTED#frag"
+        );
+    }
+
+    #[test]
+    fn redact_url_for_log_strips_userinfo_from_the_base_url() {
+        assert_eq!(
+            redact_url_for_log("https://operator:hunter2@example.test/api?t=search&apikey=k1"),
+            "https://<redacted>@example.test/api?t=search&apikey=REDACTED"
+        );
+        // Userinfo with no path, and a user name alone, are credentials too.
+        assert_eq!(
+            redact_url_for_log("https://operator:hunter2@example.test"),
+            "https://<redacted>@example.test"
+        );
+        assert_eq!(
+            redact_url_for_log_with_secrets("http://operator@example.test:8080/feed", &[]),
+            "http://<redacted>@example.test:8080/feed"
         );
     }
 
