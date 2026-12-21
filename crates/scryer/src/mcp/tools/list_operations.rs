@@ -1,11 +1,13 @@
-//! `list_operations`: the catalog as compact rows, grouped by skill.
+//! `list_operations`: the catalog as compact rows, grouped by skill, or the
+//! operations a word search ranks best.
 
 use super::{
     Arguments, ToolContext, ToolEntry, ToolFuture, api_class, coded_error_with, local_read, tool,
 };
 use crate::error_reasons::HTTP_MCP_SKILL_UNKNOWN;
-use crate::mcp::catalog::{CATALOG, Operation, one_line};
+use crate::mcp::catalog::{CATALOG, Operation, SEARCH, one_line};
 use crate::mcp::schema_index::{SchemaIndex, schema_index};
+use crate::mcp::search::{QUERY_MAX_CHARS, Query, RESULT_LIMIT};
 use crate::mcp::server::json_result;
 use serde_json::{Map, Value, json};
 
@@ -13,11 +15,14 @@ pub(super) fn entry() -> ToolEntry {
     ToolEntry {
         tool: tool(
             "list_operations",
-            "Operations run_query and run_mutation accept, by skill, as [name, kind q|m, purpose] rows.",
-            json!({"type": "object", "properties": {"skill": {"type": "string"}}}),
+            "Operations run_query and run_mutation accept, by skill, as [name, kind q|m, purpose] rows; query (words) ranks the best 10, adding skill.",
+            json!({"type": "object", "properties": {
+                "skill": {"type": "string"},
+                "query": {"type": "string"},
+            }}),
             local_read(),
         ),
-        accepts: &["skill"],
+        accepts: &["skill", "query"],
         run,
         class: api_class,
     }
@@ -26,6 +31,13 @@ pub(super) fn entry() -> ToolEntry {
 fn run(context: ToolContext, arguments: Arguments) -> ToolFuture {
     Box::pin(async move {
         let skill = arguments.str("skill", 100)?;
+        let query = arguments
+            .str("query", QUERY_MAX_CHARS)?
+            .map(|text| {
+                Query::parse(text)
+                    .ok_or_else(|| super::invalid_argument("query", "has no words to search for"))
+            })
+            .transpose()?;
         let skills = CATALOG.skills();
         if let Some(skill) = skill
             && !skills.contains(&skill)
@@ -39,18 +51,45 @@ fn run(context: ToolContext, arguments: Arguments) -> ToolFuture {
                 facts,
             ));
         }
-        // The schema is read only for an operation with no comment of its own.
         let wanted =
             |operation: &Operation| skill.is_none_or(|skill| operation.skills.contains(&skill));
-        let index = if CATALOG
-            .operations()
-            .iter()
-            .any(|operation| wanted(operation) && operation.purpose.is_none())
-        {
+        let picked = query.as_ref().map(|query| {
+            SEARCH
+                .search(query)
+                .into_iter()
+                .filter_map(|document| CATALOG.operations().get(usize::try_from(document).ok()?))
+                .filter(|operation| wanted(operation))
+                .take(RESULT_LIMIT)
+                .collect::<Vec<_>>()
+        });
+        // The schema is read only for an operation with no comment of its own.
+        let needs_schema = match &picked {
+            Some(picked) => picked.iter().any(|operation| operation.purpose.is_none()),
+            None => CATALOG
+                .operations()
+                .iter()
+                .any(|operation| wanted(operation) && operation.purpose.is_none()),
+        };
+        let index = if needs_schema {
             schema_index(&context.auth).await
         } else {
             None
         };
+        if let Some(picked) = picked {
+            let rows = picked
+                .into_iter()
+                .map(|operation| {
+                    let shown = skill.or_else(|| operation.skills.first().copied());
+                    json!([
+                        operation.name,
+                        operation.kind.token(),
+                        purpose(operation, index.as_deref()),
+                        shown,
+                    ])
+                })
+                .collect::<Vec<_>>();
+            return Ok(json_result(json!({"operations": rows})));
+        }
         let mut groups = Map::new();
         for name in skills
             .iter()
@@ -68,8 +107,10 @@ fn run(context: ToolContext, arguments: Arguments) -> ToolFuture {
     })
 }
 
-fn row(operation: &Operation, index: Option<&SchemaIndex>) -> Value {
-    let purpose = operation.purpose.clone().or_else(|| {
+/// The operation's purpose, from its comment or else from the schema's
+/// descriptions of the root fields it selects.
+fn purpose(operation: &Operation, index: Option<&SchemaIndex>) -> Option<String> {
+    operation.purpose.clone().or_else(|| {
         let index = index?;
         let mutation = operation.kind == crate::mcp::catalog::OperationKind::Mutation;
         let described = operation
@@ -79,8 +120,11 @@ fn row(operation: &Operation, index: Option<&SchemaIndex>) -> Value {
             .collect::<Vec<_>>()
             .join(" ");
         one_line(&described)
-    });
-    match purpose {
+    })
+}
+
+fn row(operation: &Operation, index: Option<&SchemaIndex>) -> Value {
+    match purpose(operation, index) {
         Some(purpose) => json!([operation.name, operation.kind.token(), purpose]),
         None => json!([operation.name, operation.kind.token()]),
     }

@@ -1407,8 +1407,8 @@ async fn the_tool_list_and_instructions_stay_within_their_token_budget() {
         .len();
     let (_, _, listed) = send(&fixture.router, rpc_request(Some(&key), None, list_tools())).await;
     let tools = listed["result"].to_string().len();
-    // Measured at 244 + 3,078 characters, about 830 tokens together.
-    assert!(instructions + tools < 3_400, "{instructions} + {tools}");
+    // Measured at 244 + 3,161 characters, about 850 tokens together.
+    assert!(instructions + tools < 3_450, "{instructions} + {tools}");
 }
 
 #[tokio::test]
@@ -1442,6 +1442,8 @@ async fn mcp_refuses_unknown_tools_and_bad_arguments_without_echoing_them() {
             json!({"name": "Me", "document": "yes"}),
         ),
         ("list_operations", json!({"skill": 5})),
+        ("list_operations", json!({"query": "x".repeat(201)})),
+        ("list_operations", json!({"query": "the of a"})),
         ("whoami", json!({"user": "someone"})),
         ("read_diagnostics_section", json!({"section": "metrics"})),
         ("search_service_logs", json!({"before": "not-a-cursor"})),
@@ -1557,6 +1559,65 @@ async fn list_operations_groups_the_catalog_by_skill_and_filters_to_one() {
             .as_array()
             .is_some_and(|rows| rows.iter().any(|row| row[0] == "IndexerRouting")),
         "{one}"
+    );
+}
+
+#[tokio::test]
+async fn list_operations_ranks_the_operations_a_query_names() {
+    let fixture = fixture().await;
+    let key = fixture.api_key.clone();
+    let ranked = |arguments: Value| {
+        let fixture = &fixture;
+        let key = key.clone();
+        async move {
+            let body = call(fixture, &key, "list_operations", arguments).await;
+            let found = success("list_operations", &body);
+            let rows = found["operations"].as_array().expect("rows").clone();
+            assert!(rows.len() <= search::RESULT_LIMIT, "{found}");
+            for row in &rows {
+                let row = row.as_array().expect("row");
+                assert_eq!(row.len(), 4, "{row:?}");
+                let catalog::Resolution::Found(operation) = catalog::CATALOG.resolve(
+                    row[0].as_str().expect("name"),
+                    Some(row[3].as_str().expect("skill")),
+                ) else {
+                    panic!("{row:?} does not resolve under its skill");
+                };
+                assert_eq!(row[1], operation.kind.token(), "{row:?}");
+            }
+            rows.iter()
+                .map(|row| row[0].as_str().expect("name").to_string())
+                .collect::<Vec<_>>()
+        }
+    };
+
+    // Names, split at their humps, rank first.
+    let names = ranked(json!({"query": "indexer routing"})).await;
+    assert!(
+        names[..2].contains(&"IndexerRouting".to_string())
+            && names[..2].contains(&"UpdateIndexerRouting".to_string()),
+        "{names:?}"
+    );
+    // A root field the operation selects is searched.
+    let names = ranked(json!({"query": "titleAcquisitionDiagnostics"})).await;
+    assert_eq!(names.first().map(String::as_str), Some("TitleDecisions"));
+    // A skill keeps the search inside it.
+    let body = call(
+        &fixture,
+        &key,
+        "list_operations",
+        json!({"query": "routing", "skill": "scryer-troubleshoot"}),
+    )
+    .await;
+    let rows = success("list_operations", &body)["operations"].clone();
+    for row in rows.as_array().expect("rows") {
+        assert_eq!(row[3], "scryer-troubleshoot", "{body}");
+    }
+    assert!(
+        ranked(json!({"query": "mcpfixturenothing"}))
+            .await
+            .is_empty(),
+        "nothing matches"
     );
 }
 

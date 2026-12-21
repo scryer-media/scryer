@@ -16,6 +16,7 @@ use async_graphql::parser::types::{
 };
 use async_graphql::{Name, Positioned};
 
+use super::search::{Place, TermIndex};
 use crate::rate_limit::{GraphqlRateLimitClass, classify_graphql_request};
 
 /// One embedded operation file, as `build.rs` lists them.
@@ -120,7 +121,36 @@ pub(crate) struct Catalog {
 pub(crate) static CATALOG: LazyLock<Catalog> =
     LazyLock::new(|| Catalog::build(SKILL_OPERATIONS, DENIED));
 
+/// The words of [`CATALOG`], by position in [`Catalog::operations`]; built
+/// once, at startup beside the catalog.
+pub(crate) static SEARCH: LazyLock<TermIndex> = LazyLock::new(|| CATALOG.search_index());
+
 impl Catalog {
+    /// Each operation's name, root fields, variable names, purpose and notes
+    /// as one document, numbered by its position in [`Self::operations`].
+    pub(crate) fn search_index(&self) -> TermIndex {
+        let mut index = TermIndex::default();
+        for (position, operation) in self.operations.iter().enumerate() {
+            let Ok(document) = u32::try_from(position) else {
+                break;
+            };
+            index.add(document, &operation.name, Place::Name);
+            for field in &operation.root_fields {
+                index.add(document, field, Place::RootField);
+            }
+            for variable in &operation.variables {
+                index.add(document, &variable.name, Place::Variable);
+            }
+            if let Some(purpose) = &operation.purpose {
+                index.add(document, purpose, Place::Purpose);
+            }
+            for note in &operation.notes {
+                index.add(document, note, Place::Note);
+            }
+        }
+        index
+    }
+
     /// The catalog of `files`, less operations that select a `denied` root
     /// field.
     pub(crate) fn build(files: &[SkillOperationFile], denied: &[&str]) -> Self {
