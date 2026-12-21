@@ -21,7 +21,7 @@
 //! code used, and an unrecognised value reads as what that code did with it.
 //!
 //! Not carried: entries under a `scryer:` prefix no released build reads, and
-//! legacy `root-folder:` entries. A bag that is not a JSON list of strings
+//! legacy `scryer:root-folder:` entries. A bag that is not a JSON list of strings
 //! yields nothing. The labels step counts all three and logs the counts.
 //!
 //! A label the registry does not define is registered as it stands, so rules
@@ -200,7 +200,7 @@ pub struct TitleBagSplitCounts {
     pub malformed_bags: u64,
     /// `scryer:` entries no released build reads.
     pub unknown_reserved_entries: u64,
-    /// Legacy `root-folder:` entries.
+    /// Legacy `scryer:root-folder:` entries.
     pub legacy_root_folder_entries: u64,
     /// Labels the registry did not define, now registered.
     pub registered_labels: u64,

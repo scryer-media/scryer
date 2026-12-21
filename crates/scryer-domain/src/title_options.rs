@@ -33,8 +33,9 @@ pub const MAL_SCORE_TAG_PREFIX: &str = "scryer:mal-score:";
 pub const ANIME_MEDIA_TYPE_TAG_PREFIX: &str = "scryer:anime-media-type:";
 pub const ANIME_STATUS_TAG_PREFIX: &str = "scryer:anime-status:";
 /// Written by releases before root folders had their own column. Nothing
-/// reads it; the upgrade does not carry it.
-pub const LEGACY_ROOT_FOLDER_TAG_PREFIX: &str = "root-folder:";
+/// reads it; the upgrade does not carry it. A label an operator named
+/// `root-folder:...`, without the reserved prefix, is an ordinary label.
+pub const LEGACY_ROOT_FOLDER_TAG_PREFIX: &str = "scryer:root-folder:";
 /// The quality profile value that meant "use the library's profile".
 pub const QUALITY_PROFILE_INHERIT_VALUE: &str = "__inherit__";
 
@@ -525,7 +526,7 @@ pub struct ParsedTitleTagBag {
     pub anime_facts: AnimeFacts,
     /// Entries under a `scryer:` prefix no released build reads.
     pub unknown_reserved: Vec<String>,
-    /// Legacy `root-folder:` entries, read by nothing.
+    /// Legacy `scryer:root-folder:` entries, read by nothing.
     pub legacy_root_folders: usize,
 }
 
@@ -560,7 +561,7 @@ pub enum TitleTagBagSource {
 /// - anime facts: the first non-empty entry each.
 ///
 /// Labels keep bag order, first occurrence. Other `scryer:` entries and
-/// legacy `root-folder:` entries are counted, not carried.
+/// legacy `scryer:root-folder:` entries are counted, not carried.
 #[must_use]
 pub fn parse_title_tag_bag(bag: &[String], source: TitleTagBagSource) -> ParsedTitleTagBag {
     let mut parsed = ParsedTitleTagBag::default();
@@ -785,6 +786,29 @@ mod tests {
     }
 
     #[test]
+    fn a_label_named_root_folder_is_an_ordinary_label() {
+        for source in [TitleTagBagSource::Stored, TitleTagBagSource::Submitted] {
+            let parsed = parse_title_tag_bag(
+                &bag(&[
+                    "ember",
+                    "root-folder:north",
+                    "scryer:root-folder:/library/north",
+                    "root-folder:",
+                    "cinder",
+                ]),
+                source,
+            );
+            assert_eq!(
+                parsed.labels,
+                vec!["ember", "root-folder:north", "root-folder:", "cinder"],
+                "{source:?}"
+            );
+            assert_eq!(parsed.legacy_root_folders, 1, "{source:?}");
+            assert!(parsed.unknown_reserved.is_empty(), "{source:?}");
+        }
+    }
+
+    #[test]
     fn quality_profile_takes_the_first_entry_and_drops_inherit() {
         assert_eq!(
             stored(&[
@@ -889,13 +913,14 @@ mod tests {
             "zeta",
             "scryer:mystery:1",
             "root-folder:/media",
+            "scryer:root-folder:/media",
             "scryer:library-layout:applied",
             "scryer:community-layout:available",
             "scryer:mal-score:8.25",
             "scryer:anime-media-type:tv",
             "scryer:anime-status:finished_airing",
         ]);
-        assert_eq!(parsed.labels, vec!["zeta", "alpha"]);
+        assert_eq!(parsed.labels, vec!["zeta", "alpha", "root-folder:/media"]);
         assert_eq!(parsed.unknown_reserved, vec!["scryer:mystery:1"]);
         assert_eq!(parsed.legacy_root_folders, 1);
         assert!(parsed.options.library_layout_applied);

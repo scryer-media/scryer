@@ -73,7 +73,7 @@ async fn upgrade_splits_every_part_of_the_bag() {
             "scryer:library-layout:applied","scryer:community-layout:available",
             "scryer:search-languages:","scryer:search-aliases:The Ashgrove Saga","scryer:search-aliases:ashgrove",
             "scryer:mal-score:8.25","scryer:anime-media-type:tv","scryer:anime-status:finished_airing",
-            "scryer:retired-setting:x","root-folder:/legacy","line\u0007break"]"#,
+            "scryer:retired-setting:x","root-folder:north","scryer:root-folder:/legacy","line\u0007break"]"#,
     )
     .await;
     insert_title(
@@ -91,7 +91,7 @@ async fn upgrade_splits_every_part_of_the_bag() {
 
     assert_eq!(
         labels_of(&pool, "title-full").await,
-        vec!["ember", "cinder", "line\u{7}break"],
+        vec!["ember", "cinder", "root-folder:north", "line\u{7}break"],
         "labels keep bag order, first occurrence, and unregistered labels register"
     );
     let registered: Vec<(String, String)> =
@@ -100,13 +100,22 @@ async fn upgrade_splits_every_part_of_the_bag() {
             .await
             .unwrap();
     let labels: Vec<&str> = registered.iter().map(|(label, _)| label.as_str()).collect();
-    assert_eq!(labels, vec!["cinder", "ember", "line\u{7}break", "saffron"]);
+    assert_eq!(
+        labels,
+        vec![
+            "cinder",
+            "ember",
+            "line\u{7}break",
+            "root-folder:north",
+            "saffron"
+        ]
+    );
     assert_eq!(
         registered[1].1, "tag-random-ember",
         "a defined label keeps its id"
     );
     assert_eq!(
-        registered[3].1,
+        registered[4].1,
         title_tag_definition_id_for_label("cinder"),
         "a renamed definition keeps the id derived from its old label"
     );
@@ -246,7 +255,8 @@ async fn labels_step_counts_what_it_cannot_carry() {
     insert_title(
         &pool,
         "title-counted",
-        r#"["scryer:retired-setting:x","root-folder:/a","root-folder:/b","fresh","line\u0007break"]"#,
+        r#"["scryer:retired-setting:x","scryer:root-folder:/a","scryer:root-folder:/b","root-folder:c",
+            "fresh","line\u0007break"]"#,
     )
     .await;
     insert_title(&pool, "title-garbage", "not json").await;
@@ -265,7 +275,7 @@ async fn labels_step_counts_what_it_cannot_carry() {
     assert_eq!(counts.malformed_bags, 2);
     assert_eq!(counts.unknown_reserved_entries, 1);
     assert_eq!(counts.legacy_root_folder_entries, 2);
-    assert_eq!(counts.registered_labels, 2);
+    assert_eq!(counts.registered_labels, 3);
     assert_eq!(counts.registered_outside_label_rules, 1);
     assert_eq!(
         progress.snapshot().and_then(|snapshot| snapshot.rows),
@@ -285,7 +295,7 @@ async fn series_movie_link_labels_move_to_their_own_rows() {
          VALUES ('link-larkspur', 'title-x', 'movie-x', '2026-01-01T00:00:00Z',
                  '2026-01-01T00:00:00Z', ?1)",
     )
-    .bind(r#"["cinder","ember","cinder"]"#)
+    .bind(r#"["cinder","root-folder:north","ember","cinder"]"#)
     .execute(&pool)
     .await
     .unwrap();
@@ -303,7 +313,7 @@ async fn series_movie_link_labels_move_to_their_own_rows() {
     .fetch_all(&pool)
     .await
     .unwrap();
-    assert_eq!(labels, vec!["cinder", "ember"]);
+    assert_eq!(labels, vec!["cinder", "root-folder:north", "ember"]);
 }
 
 /// A title or link read takes its lists by its own id. A grouped view would be

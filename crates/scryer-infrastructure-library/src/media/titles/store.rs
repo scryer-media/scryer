@@ -9000,6 +9000,32 @@ mod tests {
         }
     }
 
+    /// A conversion plan names the entries it drops by their legacy prefix.
+    /// Labels, one an operator named `root-folder:...` included, all stay.
+    #[test]
+    fn a_facet_conversion_drops_the_named_entries_and_keeps_every_label() {
+        let mut title = catalog_order_tests::fixture_title("title-ember", "Emberfall", None);
+        title.tags = vec![
+            "cinder".to_owned(),
+            "root-folder:north".to_owned(),
+            "ember".to_owned(),
+        ];
+        title.options.monitor_type = Some(scryer_domain::MonitorType::Pilot);
+        title.anime_facts.mal_score = Some(8.25);
+
+        drop_title_values_by_legacy_prefix(
+            &mut title,
+            &[
+                "scryer:mal-score:".to_owned(),
+                "scryer:monitor-type:".to_owned(),
+            ],
+        );
+
+        assert_eq!(title.tags, vec!["cinder", "root-folder:north", "ember"]);
+        assert_eq!(title.options, scryer_domain::TitleOptions::default());
+        assert_eq!(title.anime_facts, scryer_domain::AnimeFacts::default());
+    }
+
     #[test]
     fn external_id_merge_preserves_all_incoming_provider_identities() {
         let tvdb = ExternalId::with_kind("tvdb", "series", "4242");
