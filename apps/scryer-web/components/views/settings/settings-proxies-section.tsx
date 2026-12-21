@@ -4,9 +4,9 @@ import {
   Edit,
   KeyRound,
   Plus,
-  RefreshCw,
   Trash2,
   Upload,
+  FlaskConical,
 } from "lucide-react";
 import { AddNewButton } from "@/components/common/add-new-button";
 import { InfoHelp } from "@/components/common/info-help";
@@ -408,7 +408,7 @@ export function SettingsProxiesSection({
                               {testingProxyId === proxy.id ? (
                                 <LoadingMark className="h-4 w-4" />
                               ) : (
-                                <RefreshCw className="h-4 w-4" />
+                                <FlaskConical className="h-4 w-4" />
                               )}
                             </ProxyActionButton>
                             <ProxyActionButton

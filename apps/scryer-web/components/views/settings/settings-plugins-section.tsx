@@ -3,13 +3,13 @@ import { Panel } from "@/components/common/panel";
 import { createPortal } from "react-dom";
 import {
   ArrowUpCircle,
-  Download,
   ExternalLink,
   Power,
   PowerOff,
   RefreshCw,
   Trash2,
   Upload,
+  PackagePlus,
 } from "lucide-react";
 import { PluginLogo } from "@/components/common/plugin-visual";
 import { PluginSettingsPanel } from "./plugin-settings-panel";
@@ -755,7 +755,7 @@ function PluginTable({
                         {isBusy ? (
                           <LoadingMark className="h-4 w-4" />
                         ) : (
-                          <Download className="h-4 w-4" />
+                          <PackagePlus className="h-4 w-4" />
                         )}
                       </PluginActionButton>
                     </div>

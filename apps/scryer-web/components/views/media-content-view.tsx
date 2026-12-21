@@ -20,13 +20,11 @@ import {
   LayoutList,
   Maximize2,
   PanelLeftOpen,
-  Pencil,
   Search,
   SlidersHorizontal,
   Sparkles,
   Table as TableIcon,
   Trash2,
-  X,
   Edit,
   Eraser,
 } from "lucide-react";
@@ -3849,7 +3847,7 @@ export function MediaContentView({
                     disabled={bulkActionBusy}
                     className="rounded-md"
                   >
-                    <Pencil className="h-4 w-4" />
+                    <Edit className="h-4 w-4" />
                   </TitleTableActionButton>
                   {canRenameSelectedTitles ? (
                     <TitleTableActionButton
@@ -3890,7 +3888,7 @@ export function MediaContentView({
                     disabled={bulkActionBusy}
                     className="rounded-md"
                   >
-                    <X className="h-4 w-4" />
+                    <Eraser className="h-4 w-4" />
                   </TitleTableActionButton>
                 </div>
               </div>

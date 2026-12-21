@@ -9,8 +9,8 @@ import {
   Power,
   PowerOff,
   Server,
-  ShieldCheck,
   Trash2,
+  FlaskConical,
 } from "lucide-react";
 import { AddNewButton } from "@/components/common/add-new-button";
 import { LocalRemotePathMappingsField } from "@/components/common/local-remote-path-mappings-field";
@@ -529,7 +529,7 @@ export function SettingsMediaServersSection({
                         {testingConnectionId === connection.id ? (
                           <LoadingMark className="h-4 w-4" />
                         ) : (
-                          <ShieldCheck className="h-4 w-4" />
+                          <FlaskConical className="h-4 w-4" />
                         )}
                       </MediaServerActionButton>
                       <MediaServerActionButton

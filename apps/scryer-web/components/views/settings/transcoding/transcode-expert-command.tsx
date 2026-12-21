@@ -1,9 +1,4 @@
-import {
-  CircleCheck,
-  CircleX,
-  Play,
-  XCircle,
-} from "lucide-react";
+import { CircleCheck, CircleX, XCircle, FlaskConical } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useClient } from "urql";
 import { LoadingMark } from "@/components/common/loading-mark";
@@ -402,7 +397,7 @@ export function TranscodeExpertCommand({
               {test?.state === "running" ? (
                 <LoadingMark className="h-4 w-4" />
               ) : (
-                <Play className="h-4 w-4" />
+                <FlaskConical className="h-4 w-4" />
               )}
               {t("transcoding.expert.test")}
             </Button>
