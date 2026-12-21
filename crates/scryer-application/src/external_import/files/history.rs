@@ -11,13 +11,13 @@ use crate::release_parser::{ParsedReleaseMetadata, parse_release_metadata};
 use scryer_codec::json::lenient::{Str, present};
 use scryer_codec::lenient_record;
 
-use super::super::ExternalArrClient;
 use super::super::wire::{
     self, Array, Field, OptionalObject, QualityModel, Scalar, Sent, Shaped, owned,
 };
+use super::super::{ExternalArrClient, SourceBody, unexpected_source_response};
 use super::facts::{facts_from_quality, label, name, prefer_named_revision, release_type};
 use super::{ArrFileOrigin, ArrSourceFile, FileApi, id_query};
-use crate::ArrFileReleaseType;
+use crate::{AppResult, ArrFileReleaseType};
 
 const HISTORY_OWNERS_PER_REQUEST: usize = 32;
 const HISTORY_PAGE_SIZE: usize = 100;
@@ -360,31 +360,19 @@ impl ExternalArrClient {
             };
             // Invalid JSON, an answer that is not an object, or one without
             // a `records` list is a failed read.
-            let Ok(OptionalObject(Some(response))) =
-                body.decode::<OptionalObject<HistoryPage<'_>>>()
-            else {
+            let Ok(page_read) = body.read(history_page_from).await else {
                 return HistoryRead::Failed;
             };
-            let total = response.total_records.as_ref().and_then(Scalar::as_u64);
-            let Some(Array::Items(records)) = response.records else {
-                return HistoryRead::Failed;
+            let (total, records) = match page_read {
+                HistoryPageRead::Records { total, records } => (total, records),
+                HistoryPageRead::Overflow => return HistoryRead::Overflow,
             };
             let count = records.len();
-            if count > HISTORY_PAGE_SIZE {
-                return HistoryRead::Failed;
-            }
-            if total.is_some_and(|total| total > (HISTORY_PAGE_SIZE * MAX_HISTORY_PAGES) as u64) {
-                return HistoryRead::Overflow;
-            }
             let output_count = output.len();
             output.extend(
-                records
-                    .into_iter()
-                    .map(|event| event.0.unwrap_or_default())
-                    .filter(|event| {
-                        wire::positive_id(&event.id).is_none_or(|id| seen_ids.insert(id))
-                    })
-                    .map(HistoryRecord::into_owned),
+                records.into_iter().filter(|event| {
+                    wire::positive_id(&event.id).is_none_or(|id| seen_ids.insert(id))
+                }),
             );
             if total.is_some_and(|total| output.len() as u64 >= total)
                 || (total.is_none() && count < HISTORY_PAGE_SIZE)
@@ -400,6 +388,39 @@ impl ExternalArrClient {
         }
         HistoryRead::Overflow
     }
+}
+
+/// One history page, owned, so the body it came from can go.
+enum HistoryPageRead {
+    Records {
+        total: Option<u64>,
+        records: Vec<Record>,
+    },
+    /// The source holds more records than the pages read can cover.
+    Overflow,
+}
+
+fn history_page_from(body: &SourceBody) -> AppResult<HistoryPageRead> {
+    let response = body
+        .decode::<OptionalObject<HistoryPage<'_>>>()?
+        .into_inner()
+        .ok_or_else(|| unexpected_source_response("history response was not an object"))?;
+    let total = response.total_records.as_ref().and_then(Scalar::as_u64);
+    let records = response
+        .records
+        .and_then(Array::into_items)
+        .filter(|records| records.len() <= HISTORY_PAGE_SIZE)
+        .ok_or_else(|| unexpected_source_response("history response had no usable records"))?;
+    if total.is_some_and(|total| total > (HISTORY_PAGE_SIZE * MAX_HISTORY_PAGES) as u64) {
+        return Ok(HistoryPageRead::Overflow);
+    }
+    Ok(HistoryPageRead::Records {
+        total,
+        records: records
+            .into_iter()
+            .map(|event| event.0.unwrap_or_default().into_owned())
+            .collect(),
+    })
 }
 
 #[derive(Default)]

@@ -687,3 +687,73 @@ async fn a_file_batch_that_is_not_a_list_leaves_its_files_missing() {
     .await
     .expect("bounded Radarr fixture");
 }
+
+/// `body` followed by enough whitespace to be read on the blocking pool.
+fn past_inline_decode(body: &str) -> String {
+    let mut padded = String::from(body);
+    padded.push_str(&" ".repeat(super::super::INLINE_SOURCE_DECODE_MAX_BYTES + 1));
+    padded
+}
+
+#[tokio::test]
+async fn small_and_large_file_and_history_bodies_read_alike() {
+    // File 300 is named twice and 999 was not asked for: neither is taken.
+    let files = r#"["junk", {"id": 100, "movieId": 1, "path": "/movies/a.mkv"},
+        {"id": 300, "movieId": 3, "path": "/movies/c.mkv"},
+        {"id": 300, "movieId": 3, "path": "/movies/d.mkv"},
+        {"id": 999, "movieId": 1, "path": "/movies/z.mkv"}]"#;
+    let history = r#"{"totalRecords": 2, "records": ["junk",
+        {"id": 1, "eventType": 3, "movieId": 1,
+         "sourceTitle": "Cedar.Signal.2024.1080p.WEB-DL-GRP", "data": {"fileId": 100}}]}"#;
+    for (files, history) in [
+        (files.to_owned(), history.to_owned()),
+        (past_inline_decode(files), past_inline_decode(history)),
+    ] {
+        tokio::time::timeout(Duration::from_mins(1), async {
+            let server = source_server("Radarr", "6.0.4.10291", "v3").await;
+            Mock::given(method("GET"))
+                .and(path("/api/v3/movie"))
+                .respond_with(ResponseTemplate::new(200).set_body_json(json!([
+                    {"id": 1, "rootFolderPath": "/movies", "movieFileId": 100, "movieFile": null},
+                    {"id": 3, "rootFolderPath": "/movies", "movieFileId": 300, "movieFile": null}
+                ])))
+                .mount(&server)
+                .await;
+            Mock::given(method("GET"))
+                .and(path("/api/v3/moviefile"))
+                .respond_with(ResponseTemplate::new(200).set_body_string(files))
+                .expect(1)
+                .mount(&server)
+                .await;
+            Mock::given(method("GET"))
+                .and(path("/api/v3/history"))
+                .and(query_param("eventType", "3"))
+                .respond_with(ResponseTemplate::new(200).set_body_string(history))
+                .expect(1)
+                .mount(&server)
+                .await;
+            let client = ExternalArrClient::for_radarr_v6(server.uri(), "synthetic-key".into())
+                .expect("client");
+            let mut movies = client.list_movies().await.expect("movies");
+            let warnings = client.enrich_movie_files(&mut movies).await;
+            assert_eq!(
+                warnings,
+                ["Could not read Arr file details for 1 file records."]
+            );
+            let [first, third] = movies.as_slice() else {
+                panic!("two movies: {}", movies.len());
+            };
+            let file = first.file_evidence.as_ref().expect("a file id");
+            assert_eq!(file.path.as_deref(), Some("/movies/a.mkv"));
+            assert!(file.history_enriched);
+            assert_eq!(
+                file.facts.scene_name.as_deref(),
+                Some("Cedar.Signal.2024.1080p.WEB-DL-GRP")
+            );
+            let file = third.file_evidence.as_ref().expect("a file id");
+            assert!(!file.details_loaded);
+        })
+        .await
+        .expect("bounded Radarr fixture");
+    }
+}
