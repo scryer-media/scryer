@@ -5818,8 +5818,10 @@ const MEDIA_ANALYSIS_ATTEMPT_CLEAR: &str =
 /// Reads `details.<K::KEY>` of a stored analysis attempt document. It is
 /// absent when the document does not parse, when `details` or the part is
 /// missing or not an object where one is needed, or when the part does not
-/// decode as `T`; each part is read on its own, so a bad report leaves the
-/// disc readable and the other way round.
+/// decode as `T`. A repeated `details` or part key yields its last value only
+/// when every occurrence decodes; one that does not makes the part absent,
+/// even when a later occurrence would decode. Each part is read on its own,
+/// so a bad report leaves the disc readable and the other way round.
 fn stored_attempt_part<K: ObjectKey, T: DeserializeOwned>(document: &str) -> Option<T> {
     scryer_codec::json::from_str::<ObjectEntry<AttemptDetailsKey, ObjectEntry<K, T>>>(document)
         .ok()?
@@ -5849,7 +5851,8 @@ impl ObjectKey for AttemptDiscKey {
 
 /// The value at `K::KEY` of a JSON object, decoded as `T`, skipping every
 /// other key. Any other JSON value, and an object without the key, read as
-/// absent; a repeated key keeps its last value.
+/// absent. Every occurrence of a repeated key must decode as `T`: the last
+/// one is kept when all do, and one that does not fails the whole object.
 struct ObjectEntry<K, T> {
     value: Option<T>,
     key: std::marker::PhantomData<K>,
@@ -15152,6 +15155,11 @@ mod tests {
             report(repeated).map(|report| report.status),
             Some(ProbeStatus::Malformed)
         );
+        // An occurrence that does not decode makes the part absent, even
+        // when a later one would decode.
+        let undecodable_first =
+            r#"{"details":{"report":{"status":7},"report":{"status":"malformed"}}}"#;
+        assert!(report(undecodable_first).is_none());
 
         for absent in [
             "",
