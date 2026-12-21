@@ -339,6 +339,13 @@ delay to the next slot:
 - `INDEXER_QUERY_BUDGET_PARTLY_SEARCHED`: some requests sent, the rest not;
   status COMPLETED, its results kept
 
+A search no indexer answered is refused with `TEMPORARY_UNAVAILABLE`:
+
+- `INDEXER_SEARCH_ALL_FAILED`: every indexer asked failed; read each
+  indexer's last error
+- `INDEXER_SEARCH_DEFERRED`: every indexer asked for a pause;
+  `retryAfterSeconds` gives it when known
+
 ## Health checks
 
 From `HealthChecks.graphql`: `summaryJson.checks[] = {source, status, message, reason?, facts?}`.

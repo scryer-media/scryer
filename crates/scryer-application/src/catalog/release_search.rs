@@ -1260,6 +1260,15 @@ fn record_query_coverage_outcomes(
     }
 }
 
+/// Which of two failed queries a search with no answer reports: the first one,
+/// unless only the later one says when to try again.
+fn failure_to_report(kept: Option<AppError>, next: AppError) -> AppError {
+    match kept {
+        Some(kept) if kept.retry_delay().is_some() || next.retry_delay().is_none() => kept,
+        _ => next,
+    }
+}
+
 /// The outcome that kept an indexer from covering the search.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum IncompleteIndexerKind {
@@ -1292,6 +1301,15 @@ impl IncompleteIndexerReason {
             code: None,
             retry_after: None,
             precedence: u8::MAX,
+        }
+    }
+
+    /// A search that ended in `error`, with the reason and delay it carries.
+    pub fn failed_with(error: &AppError) -> Self {
+        Self {
+            code: error.reason(),
+            retry_after: error.retry_delay(),
+            ..Self::failed(error.to_string())
         }
     }
 
@@ -2549,7 +2567,7 @@ impl AppUseCase {
 
         let mut query_failures = 0usize;
         let mut successful_searches = 0usize;
-        let mut first_failure: Option<String> = None;
+        let mut failure: Option<AppError> = None;
         let mut scored_results: Vec<IndexerSearchResult> = Vec::new();
         let mut page_source_open = true;
         let mut search_tasks_open = true;
@@ -2623,21 +2641,24 @@ impl AppUseCase {
                         return Err(error);
                     }
                     query_failures += 1;
-                    first_failure = first_failure.or_else(|| Some(error.to_string()));
                     warn!(
                         caller = caller_label,
                         error = %error,
                         "indexer search query failed"
                     );
+                    failure = Some(failure_to_report(failure, error));
                 }
                 Err(error) => {
                     query_failures += 1;
-                    first_failure = first_failure.or_else(|| Some(error.to_string()));
                     warn!(
                         caller = caller_label,
                         error = %error,
                         "indexer search task panicked"
                     );
+                    failure = Some(failure_to_report(
+                        failure,
+                        AppError::Repository(error.to_string()),
+                    ));
                 }
             }
         }
@@ -2680,9 +2701,9 @@ impl AppUseCase {
             log_quota_exhausted_releases(caller_label, &quota_exhausted_by_indexer);
         }
         if scored_results.is_empty() && successful_searches == 0 && query_failures > 0 {
-            let details =
-                first_failure.unwrap_or_else(|| "all indexer search queries failed".to_string());
-            return Err(AppError::Repository(details));
+            return Err(failure.unwrap_or_else(|| {
+                AppError::Repository("all indexer search queries failed".to_string())
+            }));
         }
         let unsupported_indexer_ids =
             unsupported_indexers(&coverage_by_indexer, required_query_count);

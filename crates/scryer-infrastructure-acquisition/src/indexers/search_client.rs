@@ -43,7 +43,7 @@ use super::providers::prowlarr::ProwlarrManagementClient;
 use super::search_learning::FREETEXT_LEARNING_KEY_PREFIX;
 use scryer_application::{
     IndexerFacetLearningPolicy, IndexerFacetLearningState, IndexerFacetSearchOutcome,
-    IndexerFacetTransition, IndexerSearchLearningBatch,
+    IndexerFacetTransition, IndexerSearchFailureReason, IndexerSearchLearningBatch,
 };
 
 use scryer_outbound_http::{
@@ -3108,6 +3108,70 @@ fn strategy_retry_after(
             AppError::TemporaryUnavailable { retry_after, .. } => *retry_after,
             _ => None,
         })
+}
+
+/// What an indexer, or a whole search, reports when nothing it tried worked.
+const ALL_STRATEGIES_FAILED: &str = "all attempted indexer strategies failed";
+
+/// The failures of one search's indexers, folded into the error the search
+/// reports when none of them answered.
+#[derive(Default)]
+struct SearchFailures {
+    /// The first failure whose sentence is written for people.
+    message: Option<String>,
+    /// The first rate limit, with the cooldown it already recorded.
+    rate_limit: Option<(Option<std::time::Duration>, RateLimitCooldownAction)>,
+    /// The shortest delay an indexer asked for.
+    shortest_delay: Option<std::time::Duration>,
+    /// An indexer failed without asking for the search to be repeated later.
+    failed_outright: bool,
+}
+
+impl SearchFailures {
+    fn add(&mut self, error: &AppError) {
+        // An uncoded error can quote internals. It is in the log; the caller
+        // gets the general sentence.
+        if self.message.is_none() && error.reason().is_some() {
+            self.message = Some(error.to_string());
+        }
+        let signal = rate_limit_signal_from_error(error);
+        let deferred = signal.is_some()
+            || IndexerSearchFailureReason::of(error) == Some(IndexerSearchFailureReason::Deferred);
+        self.failed_outright |= !deferred;
+        let delay = strategy_retry_after(error, signal.as_ref());
+        self.shortest_delay = match (self.shortest_delay, delay) {
+            (Some(known), Some(delay)) => Some(known.min(delay)),
+            (known, delay) => known.or(delay),
+        };
+        if self.rate_limit.is_none() {
+            self.rate_limit = signal.map(|signal| (signal.retry_after, signal.cooldown_action));
+        }
+    }
+
+    /// A failure with no error of the indexer's own, such as a panicked task.
+    fn add_unexplained(&mut self) {
+        self.failed_outright = true;
+    }
+
+    fn into_error(self) -> AppError {
+        let reason = if self.failed_outright {
+            IndexerSearchFailureReason::AllFailed
+        } else {
+            IndexerSearchFailureReason::Deferred
+        };
+        let (retry_after, rate_limit_cooldown) = self.rate_limit.unwrap_or((
+            self.shortest_delay.filter(|_| !self.failed_outright),
+            RateLimitCooldownAction::None,
+        ));
+        AppError::TemporaryUnavailable {
+            message: self
+                .message
+                .unwrap_or_else(|| ALL_STRATEGIES_FAILED.to_string()),
+            reason: Some(reason.as_str()),
+            retry_after,
+            rate_limit_cooldown,
+        }
+    }
 }
 
 /// What one RSS poll of an indexer returned, gathered from every response
@@ -9252,7 +9316,7 @@ impl IndexerClient for MultiIndexerSearchClient {
                         scheduler_lease_for_task.clone(),
                         Err(if batch_had_rate_limit {
                             AppError::TemporaryUnavailable {
-                                reason: None,
+                                reason: Some(IndexerSearchFailureReason::Deferred.as_str()),
                                 // Carry the upstream rate-limit text (status and
                                 // Retry-After) with the aggregate: the interactive
                                 // per-indexer status, the logs, and text-based
@@ -9261,10 +9325,9 @@ impl IndexerClient for MultiIndexerSearchClient {
                                 // hides *why*.
                                 message: match batch_rate_limit_error.as_deref() {
                                     Some(detail) => format!(
-                                        "repository: all attempted indexer strategies failed: {detail}"
+                                        "{ALL_STRATEGIES_FAILED}: {detail}"
                                     ),
-                                    None => "repository: all attempted indexer strategies failed"
-                                        .to_string(),
+                                    None => ALL_STRATEGIES_FAILED.to_string(),
                                 },
                                 retry_after: batch_retry_after,
                                 rate_limit_cooldown: RateLimitCooldownAction::AlreadyRecorded,
@@ -9273,13 +9336,27 @@ impl IndexerClient for MultiIndexerSearchClient {
                             // Keep the solver-side marker so scheduler feedback
                             // classifies this as transport trouble, not a
                             // provider failure.
-                            AppError::Repository(format!(
-                                "all attempted indexer strategies failed: {}",
-                                scryer_application::challenge_solver::BYPARR_UNAVAILABLE_MESSAGE
-                            ))
+                            AppError::temporary_unavailable_reason(
+                                IndexerSearchFailureReason::AllFailed.as_str(),
+                                format!(
+                                    "{ALL_STRATEGIES_FAILED}: {}",
+                                    scryer_application::challenge_solver::BYPARR_UNAVAILABLE_MESSAGE
+                                ),
+                                None,
+                            )
                         } else {
-                            AppError::Repository(
-                                "all attempted indexer strategies failed".to_string(),
+                            // A deferral that names a delay is no rate-limit
+                            // signal, so it reaches the scheduler as the
+                            // provider failure it has always been.
+                            let reason = if batch_retry_after.is_some() {
+                                IndexerSearchFailureReason::Deferred
+                            } else {
+                                IndexerSearchFailureReason::AllFailed
+                            };
+                            AppError::temporary_unavailable_reason(
+                                reason.as_str(),
+                                ALL_STRATEGIES_FAILED,
+                                batch_retry_after,
                             )
                         }),
                         any_strategy_fired,
@@ -9403,9 +9480,7 @@ impl IndexerClient for MultiIndexerSearchClient {
         let mut rss_forwarded_urls: HashSet<String> = HashSet::new();
         let mut successful_searches = 0usize;
         let mut failed_searches = 0usize;
-        let mut first_failure: Option<String> = None;
-        let mut first_rate_limit: Option<(Option<std::time::Duration>, RateLimitCooldownAction)> =
-            None;
+        let mut search_failures = SearchFailures::default();
         'collect: loop {
             let join_result = tokio::select! {
                 _ = cancel_token.cancelled() => {
@@ -9581,11 +9656,7 @@ impl IndexerClient for MultiIndexerSearchClient {
                         continue;
                     }
                     failed_searches += 1;
-                    first_failure = first_failure.or_else(|| Some(err.to_string()));
-                    if first_rate_limit.is_none() {
-                        first_rate_limit = rate_limit_signal_from_error(&err)
-                            .map(|signal| (signal.retry_after, signal.cooldown_action));
-                    }
+                    search_failures.add(&err);
                     if should_record_feedback {
                         self.record_indexer_scheduler_error(scheduler_lease, &err)
                             .await;
@@ -9605,7 +9676,7 @@ impl IndexerClient for MultiIndexerSearchClient {
                 }
                 Err(err) => {
                     failed_searches += 1;
-                    first_failure = first_failure.or_else(|| Some(err.to_string()));
+                    search_failures.add_unexplained();
                     warn!(error = %err, "indexer search task panicked");
                 }
             }
@@ -9663,17 +9734,7 @@ impl IndexerClient for MultiIndexerSearchClient {
             && failed_searches > 0
             && mode == SearchMode::Interactive
         {
-            let failure =
-                first_failure.unwrap_or_else(|| "all indexer search attempts failed".to_string());
-            if let Some((retry_after, cooldown_action)) = first_rate_limit {
-                return Err(AppError::TemporaryUnavailable {
-                    reason: None,
-                    message: format!("repository: {failure}"),
-                    retry_after,
-                    rate_limit_cooldown: cooldown_action,
-                });
-            }
-            return Err(AppError::Repository(failure));
+            return Err(search_failures.into_error());
         }
 
         for result in &mut all_results {
@@ -11459,6 +11520,15 @@ mod tests {
         }
     }
 
+    type FeedbackVerdictLog = StdArc<
+        StdMutex<
+            Vec<(
+                SchedulerFeedbackOutcome,
+                Option<std::time::Duration>,
+                RateLimitCooldownAction,
+            )>,
+        >,
+    >;
     type CandidateDeadlineLog = StdArc<StdMutex<Vec<Vec<Option<chrono::DateTime<Utc>>>>>>;
 
     #[derive(Default)]
@@ -11466,6 +11536,7 @@ mod tests {
         candidate_ids: StdArc<StdMutex<Vec<Vec<String>>>>,
         candidate_deadlines: CandidateDeadlineLog,
         feedback_candidate_ids: StdArc<StdMutex<Vec<String>>>,
+        feedback_verdicts: FeedbackVerdictLog,
         reverse_decisions: bool,
         skip_retry_after: Option<std::time::Duration>,
     }
@@ -11535,6 +11606,14 @@ mod tests {
         }
 
         async fn record_feedback(&self, feedback: SchedulerFeedback) -> AppResult<()> {
+            self.feedback_verdicts
+                .lock()
+                .expect("scheduler feedback verdicts")
+                .push((
+                    feedback.outcome,
+                    feedback.retry_after,
+                    feedback.cooldown_action,
+                ));
             if let Some(lease) = feedback.lease {
                 self.feedback_candidate_ids
                     .lock()
@@ -18433,6 +18512,143 @@ mod tests {
                 .to_string()
                 .contains("all attempted indexer strategies failed"),
             "unexpected error: {error}"
+        );
+    }
+
+    /// The error an interactive movie search ends in.
+    async fn failed_interactive_search(client: &MultiIndexerSearchClient) -> AppError {
+        client
+            .search(
+                "Iron Rail 2020".into(),
+                HashMap::from([("imdb_id".to_string(), "tt11032374".to_string())]),
+                Some("movie".into()),
+                Some("movie".into()),
+                None,
+                None,
+                None,
+                SearchMode::Interactive,
+                None,
+                None,
+                None,
+                vec![],
+            )
+            .await
+            .expect_err("no indexer answered")
+    }
+
+    fn deferral(seconds: u64) -> AppError {
+        AppError::temporary_unavailable(
+            "synthetic provider deferral",
+            Some(std::time::Duration::from_secs(seconds)),
+        )
+    }
+
+    fn assert_search_failure(
+        error: &AppError,
+        reason: IndexerSearchFailureReason,
+        delay_secs: Option<u64>,
+    ) {
+        assert!(
+            matches!(error, AppError::TemporaryUnavailable { .. }),
+            "{error:?}"
+        );
+        assert_eq!(error.reason(), Some(reason.as_str()), "{error:?}");
+        assert_eq!(
+            error.retry_delay(),
+            delay_secs.map(std::time::Duration::from_secs),
+            "{error:?}"
+        );
+    }
+
+    #[tokio::test]
+    async fn an_indexer_that_defers_a_search_is_reported_with_its_delay() {
+        let scheduler = Arc::new(RecordingScheduler::default());
+        let (client, _calls) = scripted_search_client(movie_caps(), |_call| Err(deferral(90)));
+        let client = client.with_upstream_scheduler(scheduler.clone());
+
+        let error = failed_interactive_search(&client).await;
+
+        assert_search_failure(&error, IndexerSearchFailureReason::Deferred, Some(90));
+        assert!(
+            scryer_application::RateLimitSignal::from_error(&error).is_none(),
+            "a deferral is no rate-limit signal: {error:?}"
+        );
+        // The scheduler still hears of a provider failure, with no cooldown.
+        assert_eq!(
+            *scheduler
+                .feedback_verdicts
+                .lock()
+                .expect("scheduler feedback verdicts"),
+            vec![(
+                SchedulerFeedbackOutcome::ProviderFailure,
+                None,
+                RateLimitCooldownAction::None
+            )]
+        );
+    }
+
+    #[tokio::test]
+    async fn an_indexer_that_fails_outright_is_reported_without_its_own_text() {
+        let (client, _calls) = scripted_search_client(movie_caps(), |_call| {
+            Err(AppError::Repository("synthetic internal detail".into()))
+        });
+
+        let error = failed_interactive_search(&client).await;
+
+        assert_search_failure(&error, IndexerSearchFailureReason::AllFailed, None);
+        assert_eq!(error.to_string(), "all attempted indexer strategies failed");
+    }
+
+    #[tokio::test]
+    async fn a_solver_failure_stays_a_transport_failure_for_the_scheduler() {
+        let scheduler = Arc::new(RecordingScheduler::default());
+        let (client, _calls) = scripted_search_client(movie_caps(), |_call| {
+            Err(AppError::Repository(
+                scryer_application::challenge_solver::BYPARR_UNREACHABLE_MESSAGE.to_string(),
+            ))
+        });
+        let client = client.with_upstream_scheduler(scheduler.clone());
+
+        let error = failed_interactive_search(&client).await;
+
+        assert_search_failure(&error, IndexerSearchFailureReason::AllFailed, None);
+        assert_eq!(
+            *scheduler
+                .feedback_verdicts
+                .lock()
+                .expect("scheduler feedback verdicts"),
+            vec![(
+                SchedulerFeedbackOutcome::TransportFailure,
+                None,
+                RateLimitCooldownAction::None
+            )]
+        );
+    }
+
+    #[tokio::test]
+    async fn a_search_reads_as_deferred_only_when_every_indexer_deferred_it() {
+        let (both_defer, _, _) = two_indexer_search_client(
+            movie_caps(),
+            StdArc::new(|_call: &RecordedCall| Err(deferral(90))),
+            StdArc::new(|_call: &RecordedCall| Err(deferral(30))),
+        );
+        assert_search_failure(
+            &failed_interactive_search(&both_defer).await,
+            IndexerSearchFailureReason::Deferred,
+            Some(30),
+        );
+
+        let (one_fails, _, _) = two_indexer_search_client(
+            movie_caps(),
+            StdArc::new(|_call: &RecordedCall| Err(deferral(90))),
+            StdArc::new(|_call: &RecordedCall| {
+                Err(AppError::Repository("synthetic outage".into()))
+            }),
+        );
+        assert_search_failure(
+            &failed_interactive_search(&one_fails).await,
+            IndexerSearchFailureReason::AllFailed,
+            None,
         );
     }
 

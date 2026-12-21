@@ -106,6 +106,7 @@ mod indexer_category;
 mod indexer_errors;
 mod indexer_provider_registry;
 mod indexer_requests;
+mod indexer_search_failure;
 pub use indexer_provider_registry::{IndexerProviderRegistry, NativeIndexerProvider};
 pub mod transport_proxy;
 pub mod tunnel_proxy;
@@ -152,6 +153,7 @@ pub mod overlays;
 pub mod persisted_records;
 pub mod plugin_failure;
 pub mod reference_bundle;
+pub use indexer_search_failure::IndexerSearchFailureReason;
 pub use plugin_failure::{PluginFailure, PluginFailureReason, plugin_codes};
 mod plugins;
 mod polling_worker;
@@ -1523,6 +1525,14 @@ impl AppError {
             | Self::UnauthorizedReason { reason, .. } => Some(reason),
             Self::TemporaryUnavailable { reason, .. } => *reason,
             _ => self.validation_reason(),
+        }
+    }
+
+    /// How long the refusing service asked callers to wait, when it said.
+    pub fn retry_delay(&self) -> Option<std::time::Duration> {
+        match self {
+            Self::TemporaryUnavailable { retry_after, .. } => *retry_after,
+            _ => None,
         }
     }
 

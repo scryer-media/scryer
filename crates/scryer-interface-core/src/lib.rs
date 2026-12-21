@@ -2052,6 +2052,29 @@ mod tests {
     }
 
     #[test]
+    fn a_search_no_indexer_answered_names_its_reason_and_delay() {
+        let error = to_gql_error(AppError::temporary_unavailable_reason(
+            scryer_application::IndexerSearchFailureReason::Deferred.as_str(),
+            "all attempted indexer strategies failed",
+            Some(std::time::Duration::from_secs(90)),
+        ));
+
+        assert_eq!(graphql_error_code(&error), Some("TEMPORARY_UNAVAILABLE"));
+        let extension = |name: &str| {
+            error
+                .extensions
+                .as_ref()
+                .and_then(|extensions| extensions.get(name))
+                .map(ToString::to_string)
+        };
+        assert_eq!(
+            extension("reason").as_deref(),
+            Some("\"INDEXER_SEARCH_DEFERRED\"")
+        );
+        assert_eq!(extension("retryAfterSeconds").as_deref(), Some("90"));
+    }
+
+    #[test]
     fn no_auto_eligible_release_graphql_error_includes_reason_counts() {
         let error = to_gql_error(AppError::NoAutoEligibleRelease {
             candidate_count: 3,
