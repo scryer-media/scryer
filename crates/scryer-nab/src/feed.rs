@@ -125,6 +125,8 @@ pub(crate) enum FeedFailureDetail {
     MissingJsonChannel,
     /// The JSON decoder rejected the document.
     Json(String),
+    /// The body is larger than a feed read accepts; nothing of it was read.
+    TooLarge { bytes: usize, max_bytes: usize },
 }
 
 impl fmt::Display for FeedFailureDetail {
@@ -145,6 +147,10 @@ impl fmt::Display for FeedFailureDetail {
                 formatter.write_str("invalid Newznab JSON feed: missing channel root")
             }
             Self::Json(error) => write!(formatter, "invalid Newznab JSON feed: {error}"),
+            Self::TooLarge { bytes, max_bytes } => write!(
+                formatter,
+                "Newznab response of {bytes} bytes exceeds the {max_bytes}-byte feed limit"
+            ),
         }
     }
 }
@@ -221,6 +227,24 @@ pub(crate) fn parse_feed_as(
     let incompatible = trimmed.starts_with("<!DOCTYPE html")
         || trimmed.starts_with("<html")
         || (format == FeedFormat::Json && !trimmed.starts_with('{'));
+    // Bounded before any parsing, whatever capped the transfer.
+    let max_bytes = match format {
+        FeedFormat::Xml => crate::codec::FEED_XML_LIMITS.max_bytes,
+        FeedFormat::Json => crate::codec::FEED_JSON_LIMITS.max_bytes,
+    };
+    if body.len() > max_bytes {
+        return ParsedFeed {
+            provider_error: None,
+            page: Err(FeedFailure {
+                kind: IndexerSearchInvalidResponseKind::MalformedBody,
+                detail: FeedFailureDetail::TooLarge {
+                    bytes: body.len(),
+                    max_bytes,
+                },
+            }),
+            looks_empty: false,
+        };
+    }
     let (provider_error, page) = match format {
         FeedFormat::Xml => read_xml(body, options),
         FeedFormat::Json => read_json(body, options),
@@ -265,6 +289,7 @@ fn failure_kind(
         FeedFailureDetail::UnexpectedXmlRoot(_) | FeedFailureDetail::MissingJsonChannel => {
             IndexerSearchInvalidResponseKind::InvalidRoot
         }
+        FeedFailureDetail::TooLarge { .. } => IndexerSearchInvalidResponseKind::MalformedBody,
         FeedFailureDetail::MissingXmlStructure
         | FeedFailureDetail::Xml(_)
         | FeedFailureDetail::Json(_) => {

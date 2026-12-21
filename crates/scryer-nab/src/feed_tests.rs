@@ -513,3 +513,39 @@ fn json_duplicate_keys_and_null_values_keep_their_outcomes() {
     ));
     assert_eq!(page(r#"{"channel":{"item":null}}"#).item_count, 0);
 }
+
+#[test]
+fn a_feed_past_the_feed_limit_is_refused_before_it_is_read() {
+    let max = crate::codec::FEED_MAX_BYTES;
+    assert_eq!(max, 50 * 1024 * 1024);
+    // Valid documents in each format, padded with whitespace to one byte
+    // past the limit: refused by size, not by their content.
+    let item = "<item><title>Example.Result</title></item>";
+    let mut xml = format!("<rss><channel>{item}</channel></rss>");
+    xml.push_str(&" ".repeat(max + 1 - xml.len()));
+    let mut json = r#"{"channel":{"item":[{"title":"Example.Result"}]}}"#.to_owned();
+    json.push_str(&" ".repeat(max + 1 - json.len()));
+    for body in [&xml, &json] {
+        assert_eq!(body.len(), max + 1);
+        let failure = failure(body);
+        assert_eq!(
+            failure.kind,
+            IndexerSearchInvalidResponseKind::MalformedBody
+        );
+        assert!(
+            matches!(
+                failure.detail,
+                FeedFailureDetail::TooLarge { bytes, max_bytes }
+                    if bytes == max + 1 && max_bytes == max
+            ),
+            "{:?}",
+            failure.detail
+        );
+    }
+    // The same documents within the limit read as one result.
+    xml.truncate(max);
+    json.truncate(max);
+    for body in [&xml, &json] {
+        assert_eq!(page(body).results.len(), 1);
+    }
+}
