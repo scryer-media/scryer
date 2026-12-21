@@ -512,13 +512,27 @@ fn source_transport_message(
     message
 }
 
-/// Decode a source's body as `T`. The body was already capped by the read
-/// (`max_body_bytes`), so the codec's default limits only bound nesting.
-fn parse_source_json<'a, T>(body: &'a str, display_url: &str) -> AppResult<T>
+/// The limits a source's body is decoded within: the read's own size cap
+/// (`max_body_bytes`, none when the read takes the whole body), so any body
+/// the read accepts is decoded, and the codec's default nesting bound.
+fn source_json_limits(max_body_bytes: Option<usize>) -> scryer_codec::json::Limits {
+    scryer_codec::json::Limits {
+        max_bytes: max_body_bytes.unwrap_or(usize::MAX),
+        ..scryer_codec::json::Limits::DEFAULT
+    }
+}
+
+/// Decode a source's body as `T`, within [`source_json_limits`].
+fn parse_source_json<'a, T>(
+    body: &'a str,
+    display_url: &str,
+    max_body_bytes: Option<usize>,
+) -> AppResult<T>
 where
     T: Deserialize<'a>,
 {
-    scryer_codec::json::from_str(body).map_err(|err| source_non_json(display_url, &err))
+    scryer_codec::json::from_str_bounded(body, source_json_limits(max_body_bytes))
+        .map_err(|err| source_non_json(display_url, &err))
 }
 
 fn source_non_json(display_url: &str, err: &scryer_codec::json::JsonError) -> AppError {
@@ -533,11 +547,13 @@ fn source_non_json(display_url: &str, err: &scryer_codec::json::JsonError) -> Ap
 struct SourceBody {
     body: String,
     display_url: String,
+    /// The size cap the body was read under.
+    max_body_bytes: Option<usize>,
 }
 
 impl SourceBody {
     fn decode<'a, T: Deserialize<'a>>(&'a self) -> AppResult<T> {
-        parse_source_json(&self.body, &self.display_url)
+        parse_source_json(&self.body, &self.display_url, self.max_body_bytes)
     }
 }
 
@@ -1084,7 +1100,11 @@ impl ExternalArrClient {
         let url = format!("{}/api/{}/{}", self.effective_base_url, api_prefix, path);
         let display_url = format!("{}/api/{}/{}", self.configured_base_url, api_prefix, path);
         let body = self.request_body(&url, &display_url, path).await?;
-        Ok(SourceBody { body, display_url })
+        Ok(SourceBody {
+            body,
+            display_url,
+            max_body_bytes: self.max_body_bytes,
+        })
     }
 
     async fn api_get_unversioned<T>(&self, path: &str) -> AppResult<T>
@@ -1095,7 +1115,7 @@ impl ExternalArrClient {
         let url = format!("{}/{}", self.effective_base_url, path);
         let display_url = format!("{}/{}", self.configured_base_url, path);
         let body = self.request_body(&url, &display_url, path).await?;
-        parse_source_json(&body, &display_url)
+        parse_source_json(&body, &display_url, self.max_body_bytes)
     }
 
     async fn request_body(&self, url: &str, display_url: &str, path: &str) -> AppResult<String> {
@@ -1432,6 +1452,50 @@ fn flatten_arr_fields(fields: wire::List<wire::SettingField<'_>>) -> ProviderSet
             Some((name, field.value?))
         })
         .collect()
+}
+
+#[cfg(test)]
+mod source_json_limit_tests {
+    use super::{ARR_MAX_RESPONSE_BYTES, RULE_IMPORT_ARR_MAX_RESPONSE_BYTES, source_json_limits};
+
+    /// A body the read accepts is never refused for its size by the decode:
+    /// the decode's size bound is the read's cap, past the codec's default.
+    #[test]
+    fn the_decode_takes_any_body_the_read_accepts() {
+        let default = scryer_codec::json::Limits::DEFAULT;
+        assert!(ARR_MAX_RESPONSE_BYTES > default.max_bytes);
+        let arr = source_json_limits(Some(ARR_MAX_RESPONSE_BYTES));
+        assert_eq!(arr.max_bytes, ARR_MAX_RESPONSE_BYTES);
+        assert_eq!(arr.max_depth, default.max_depth);
+        assert_eq!(
+            source_json_limits(Some(RULE_IMPORT_ARR_MAX_RESPONSE_BYTES)).max_bytes,
+            RULE_IMPORT_ARR_MAX_RESPONSE_BYTES
+        );
+        assert_eq!(source_json_limits(None).max_bytes, usize::MAX);
+        assert_eq!(source_json_limits(None).max_depth, default.max_depth);
+    }
+
+    /// The size bound in use is the one applied: a body one byte past a small
+    /// cap is refused as too large, one at the cap is read.
+    #[test]
+    fn the_decode_applies_the_read_cap() {
+        let body = r#"{"a":1}"#;
+        let at_cap: Result<serde_json::Value, _> =
+            super::parse_source_json(body, "http://source.invalid/api", Some(body.len()));
+        assert!(at_cap.is_ok());
+        let past_cap: Result<serde_json::Value, _> =
+            super::parse_source_json(body, "http://source.invalid/api", Some(body.len() - 1));
+        assert!(past_cap.is_err());
+        assert_eq!(
+            scryer_codec::json::from_str_bounded::<serde_json::Value>(
+                body,
+                source_json_limits(Some(body.len() - 1)),
+            )
+            .unwrap_err()
+            .kind(),
+            scryer_codec::json::JsonErrorKind::TooLarge
+        );
+    }
 }
 
 #[cfg(test)]
