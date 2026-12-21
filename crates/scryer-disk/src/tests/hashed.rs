@@ -730,3 +730,118 @@ fn a_record_through_a_link_holds_the_file_it_reaches() {
         Fit::Moved
     );
 }
+
+/// A folder where a file should be is refused by its handle's kind, never
+/// sampled or hashed as an empty file, whatever length its filesystem gives
+/// it. Every entry point that samples or reads it fails, and none says the
+/// folder holds, or differs from, any content.
+#[tokio::test]
+async fn a_folder_in_a_files_place_is_never_sampled_or_hashed() {
+    let fixture = fixture();
+    let folder = fixture.path.with_file_name("Fixture Show - 02.mkv");
+    std::fs::create_dir(&folder).unwrap();
+    let disk = &fixture.disk;
+    let empty = disk
+        .take_sample_or_error_blocking(&fixture.beside(b""))
+        .unwrap()
+        .expect("an empty file's sample");
+
+    // Where a folder opens for reading, as on unix, the handle's kind refuses
+    // it before any window is read: a refused read of a folder would fail
+    // with another kind. Windows refuses the open itself.
+    let refused = |error: io::Error| {
+        if cfg!(unix) {
+            assert_eq!(error.kind(), io::ErrorKind::InvalidInput, "{error}");
+        }
+    };
+    refused(disk.take_sample_or_error_blocking(&folder).unwrap_err());
+    refused(
+        disk.check_sample_or_error_blocking(&folder, &empty)
+            .unwrap_err(),
+    );
+    refused(
+        disk.held_sample_or_error_blocking(&folder, std::slice::from_ref(&empty))
+            .unwrap_err(),
+    );
+    assert_matches!(
+        disk.check_sample_blocking(&folder, &empty),
+        Check::Unread(_)
+    );
+    for depth in [Depth::Quick, Depth::Full] {
+        assert_matches!(
+            disk.check_blocking(&fixture.path, &folder, depth),
+            Check::Unread(_)
+        );
+    }
+    assert_matches!(
+        disk.check(
+            CheckSide::new(&fixture.path),
+            CheckSide::new(&folder),
+            Depth::Quick
+        )
+        .await,
+        Check::Unread(_)
+    );
+    match disk.full_hash(HashAsk::new(&folder)).await {
+        FullHashAnswer::Unreadable(refusal) => {
+            if cfg!(unix) {
+                assert_eq!(refusal.reason(), reason::DISK_WRONG_KIND);
+            }
+        }
+        other => panic!("a folder has no full hash: {other:?}"),
+    }
+}
+
+/// The kind check refuses what the handle's metadata says is no regular
+/// file, as the typed refusal the disk service reads its reason from.
+#[test]
+fn only_a_regular_files_metadata_passes_the_kind_check() {
+    let fixture = fixture();
+    let folder = fixture.path.with_file_name("Fixture Show - 02");
+    std::fs::create_dir(&folder).unwrap();
+
+    let refusal = crate::copy::regular_file(std::fs::metadata(&folder).unwrap()).unwrap_err();
+    assert_eq!(
+        crate::backend::Refused::of(&refusal),
+        Some(crate::backend::Refused::NotAFile)
+    );
+    assert!(crate::copy::regular_file(std::fs::metadata(&fixture.path).unwrap()).is_ok());
+}
+
+/// An empty regular file is still sampled: a valid zero-length sample that
+/// it holds, and that another empty file matches.
+#[tokio::test]
+async fn an_empty_file_still_gives_a_zero_length_sample() {
+    let fixture = fixture();
+    let empty = fixture.beside(b"");
+    let other_empty = fixture.path.with_file_name("Fixture Show - 03.mkv");
+    std::fs::write(&other_empty, b"").unwrap();
+    let disk = &fixture.disk;
+
+    let sample = disk
+        .take_sample_or_error_blocking(&empty)
+        .unwrap()
+        .expect("an empty file's sample");
+    assert_eq!((sample.size_bytes, sample.sample_bytes), (0, 0));
+    assert_eq!(sample.sample_blake3, blake3::hash(b"").to_hex().to_string());
+    assert_eq!(
+        disk.check_sample_or_error_blocking(&empty, &sample)
+            .unwrap(),
+        Check::Same
+    );
+    assert_eq!(
+        disk.held_sample_or_error_blocking(&empty, std::slice::from_ref(&sample))
+            .unwrap(),
+        HeldSample::At(0)
+    );
+    for depth in [Depth::Quick, Depth::Full] {
+        assert_eq!(
+            disk.check_blocking(&empty, &other_empty, depth),
+            Check::Same
+        );
+        assert_eq!(
+            disk.check_blocking(&empty, &fixture.path, depth),
+            Check::Differs
+        );
+    }
+}
