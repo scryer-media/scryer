@@ -590,7 +590,8 @@ pub(crate) use scryer_disk::capacity::FilesystemSpace;
 
 /// Labels may never enter the reserved `scryer:` namespace, which the
 /// deprecated `tags` field uses for the settings it synthesises.
-pub use scryer_domain::{RESERVED_TITLE_TAG_PREFIX, is_reserved_title_tag};
+pub use scryer_domain::is_reserved_title_tag;
+pub use scryer_domain::title_options::RESERVED_TITLE_TAG_PREFIX;
 
 /// Longest normalized user label. Long enough for a real phrase, short enough
 /// that a chip renders and a Rego comparison stays readable.
