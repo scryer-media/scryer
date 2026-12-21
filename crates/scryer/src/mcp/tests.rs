@@ -2054,8 +2054,24 @@ async fn run_query_serves_catalog_queries_and_refuses_with_codes() {
     assert_eq!(error["max_bytes"], 16);
     assert!(error["result_bytes"].as_u64().is_some_and(|size| size > 16));
     assert!(error.get("applied").is_none());
+    assert!(error.get("paging").is_none(), "Me takes no limit: {body}");
     assert!(result_value("run_query", &body).get("data").is_none());
     assert!(!body.to_string().contains("\"admin\""), "{body}");
+
+    // A refusal names the variables that make the result smaller.
+    let mut request = rpc_request(
+        Some(&key),
+        None,
+        call_tool(
+            "run_query",
+            json!({"name": "FindTitle", "variables": {"query": "fixture"}}),
+        ),
+    );
+    request.extensions_mut().insert(server::ResultCap(16));
+    let (_, _, body) = send(&fixture.router, request).await;
+    let error = tool_error("run_query", &body);
+    assert_eq!(error["reason"], HTTP_MCP_RESULT_TOO_LARGE, "{body}");
+    assert_eq!(error["paging"], json!({"limit": "Int"}), "{body}");
 }
 
 #[tokio::test]
