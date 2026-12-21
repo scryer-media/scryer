@@ -722,6 +722,36 @@ struct HistoryItemsPayload {
     history_items: Vec<WeaverQueueItem>,
 }
 
+/// One `historyItem(id:)` lookup.
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct HistoryItemPayload {
+    #[serde(default)]
+    history_item: HistoryItemSlot,
+}
+
+/// The `historyItem` field of a lookup, told apart by presence: a missing
+/// field is a malformed answer, `null` means Weaver holds no such job.
+#[derive(Debug, Default)]
+enum HistoryItemSlot {
+    #[default]
+    Missing,
+    Absent,
+    Item(Box<WeaverQueueItem>),
+}
+
+impl<'de> Deserialize<'de> for HistoryItemSlot {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        match Option::<WeaverQueueItem>::deserialize(deserializer) {
+            Ok(None) => Ok(Self::Absent),
+            Ok(Some(item)) => Ok(Self::Item(Box::new(item))),
+            Err(error) => Err(serde::de::Error::custom(format_args!(
+                "invalid weaver historyItem response: {error}"
+            ))),
+        }
+    }
+}
+
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct PostedFileNamesPayload {
@@ -1848,21 +1878,16 @@ impl WeaverDownloadClient {
         document: &str,
         id: i32,
     ) -> AppResult<Option<WeaverQueueItem>> {
-        let mut data = self
-            .graphql_request::<serde_json::Value>(document, json!({ "id": id }))
+        let data = self
+            .graphql_request::<HistoryItemPayload>(document, json!({ "id": id }))
             .await?;
-        let item = data
-            .get_mut("historyItem")
-            .map(Value::take)
-            .ok_or_else(|| {
-                AppError::Repository("weaver historyItem response is missing its result".into())
-            })?;
-        if item.is_null() {
-            return Ok(None);
+        match data.history_item {
+            HistoryItemSlot::Item(item) => Ok(Some(*item)),
+            HistoryItemSlot::Absent => Ok(None),
+            HistoryItemSlot::Missing => Err(AppError::Repository(
+                "weaver historyItem response is missing its result".into(),
+            )),
         }
-        serde_json::from_value(item).map(Some).map_err(|error| {
-            AppError::Repository(format!("invalid weaver historyItem response: {error}"))
-        })
     }
 
     async fn query_completed_download_recent_fallback(
@@ -2619,8 +2644,6 @@ fn map_weaver_outbound_error(operation: &str, error: OutboundHttpError) -> AppEr
     }
 }
 
-/// A request that never produced a usable answer from Weaver: it could not
-/// connect, timed out, or lost the connection mid-response.
 /// How large a Weaver GraphQL answer may be before it is refused unread.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum WeaverAnswer {
@@ -2657,6 +2680,8 @@ async fn read_weaver_reply(
     }
 }
 
+/// A request that never produced a usable answer from Weaver: it could not
+/// connect, timed out, or lost the connection mid-response.
 fn weaver_transport_failure(operation: &str, error: &reqwest::Error) -> AppError {
     AppError::native_client_failed(
         PluginFailureReason::UpstreamUnavailable,
@@ -5343,6 +5368,47 @@ mod tests {
 
         assert_eq!(download.download_client_item_id, "10002");
         assert_eq!(download.name, "8f1d2c3b4a59687766554433221100ff");
+    }
+
+    #[tokio::test]
+    async fn history_item_lookup_tells_a_job_null_missing_and_malformed_apart() {
+        let job = json!({
+            "id": 10003,
+            "name": "Sample.Job.Name",
+            "state": "COMPLETE",
+            "progressPercent": 100.0,
+            "totalBytes": 1024,
+            "category": "tv",
+            "attributes": [],
+            "createdAt": "2024-01-01T00:00:00Z"
+        });
+        let malformed = json!({ "id": "not-a-number", "name": 7 });
+        let cases = [
+            (json!({ "historyItem": job }), Some(Some(10003_u64))),
+            (json!({ "historyItem": null }), Some(None)),
+            (json!({}), None),
+            (json!({ "historyItem": malformed }), None),
+        ];
+        for (data, expected) in cases {
+            let server = MockServer::start().await;
+            Mock::given(method("POST"))
+                .and(body_string_contains("historyItem(id"))
+                .respond_with(ResponseTemplate::new(200).set_body_json(json!({ "data": data })))
+                .mount(&server)
+                .await;
+            let client = WeaverDownloadClient::new(server.uri(), None);
+            let result = client
+                .query_history_item_once(super::graphql_docs::HISTORY_ITEM_QUERY, 10003)
+                .await;
+            match expected {
+                Some(id) => assert_eq!(
+                    result.expect("lookup decodes").map(|item| item.id),
+                    id,
+                    "{data}"
+                ),
+                None => assert!(result.is_err(), "{data}"),
+            }
+        }
     }
 
     #[tokio::test]
