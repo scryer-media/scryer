@@ -547,7 +547,7 @@ pub(crate) mod tests {
             .connect(&database_url)
             .await
             .expect("postgres should connect");
-        sqlx::raw_sql(&format!(
+        sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
             "DROP SCHEMA IF EXISTS {schema} CASCADE;
              CREATE SCHEMA {schema};
              CREATE TABLE {schema}.media_files (id text PRIMARY KEY, analysis_attempt_json text);
@@ -555,7 +555,7 @@ pub(crate) mod tests {
                  media_file_id text PRIMARY KEY REFERENCES {schema}.media_files(id) ON DELETE CASCADE,
                  analysis bytea NOT NULL);
              INSERT INTO {schema}.media_files VALUES ('media-0', '{{\"details\":{{}}}}');"
-        ))
+        )))
         .execute(&admin)
         .await
         .expect("race fixture");
@@ -565,7 +565,7 @@ pub(crate) mod tests {
             .after_connect(move |connection, _| {
                 let search_path = search_path.clone();
                 Box::pin(async move {
-                    sqlx::raw_sql(&format!("SET search_path TO {search_path}"))
+                    sqlx::raw_sql(sqlx::AssertSqlSafe(format!("SET search_path TO {search_path}")))
                         .execute(connection)
                         .await
                         .map(drop)
@@ -628,7 +628,7 @@ pub(crate) mod tests {
             .unwrap();
         assert_eq!(orphans, 0, "no attempt row outlives the published analysis");
         pool.close().await;
-        sqlx::raw_sql(&format!("DROP SCHEMA {schema} CASCADE"))
+        sqlx::raw_sql(sqlx::AssertSqlSafe(format!("DROP SCHEMA {schema} CASCADE")))
             .execute(&admin)
             .await
             .unwrap();
