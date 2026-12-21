@@ -127,12 +127,37 @@ impl NabContext for NativeNabContext<'_> {
 
     fn observe_feed_read<T>(&self, response_bytes: usize, read: impl FnOnce() -> T) -> T {
         let started = Instant::now();
-        let output = read();
+        let output = off_the_async_runtime(response_bytes, read);
         metrics::histogram!("scryer_indexer_feed_parse_seconds", "backend" => IndexerBackendKind::Native.as_str())
             .record(started.elapsed().as_secs_f64());
         metrics::counter!("scryer_indexer_feed_response_bytes_total", "backend" => IndexerBackendKind::Native.as_str())
             .increment(u64::try_from(response_bytes).unwrap_or(u64::MAX));
         output
+    }
+}
+
+/// A body at least this large is read with the worker handed off.
+const BLOCKING_READ_BYTES: usize = 64 * 1024;
+
+/// Run one feed read without holding an async worker for a large body.
+///
+/// The read borrows the body, so it cannot move to the blocking pool without
+/// a copy; on the multi-threaded runtime Scryer runs on, `block_in_place`
+/// hands this worker's other tasks to another worker for the read instead.
+/// A current-thread runtime (tests, or any caller without a multi-threaded
+/// runtime) has no other worker to hand them to and reads inline, as does a
+/// small body, where the hand-off would cost more than the read.
+fn off_the_async_runtime<T>(response_bytes: usize, read: impl FnOnce() -> T) -> T {
+    let multi_threaded = tokio::runtime::Handle::try_current().is_ok_and(|handle| {
+        matches!(
+            handle.runtime_flavor(),
+            tokio::runtime::RuntimeFlavor::MultiThread
+        )
+    });
+    if multi_threaded && response_bytes >= BLOCKING_READ_BYTES {
+        tokio::task::block_in_place(read)
+    } else {
+        read()
     }
 }
 
