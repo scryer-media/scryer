@@ -14,239 +14,8 @@ use serde::Deserialize;
 use serde::de::{self, Deserializer, IgnoredAny, MapAccess, SeqAccess, Visitor};
 use serde_json::Value;
 
-/// One JSON value read as a scalar. Arrays and objects are skipped and read
-/// as [`Scalar::Other`]; `null` is absent (`Option::None`).
-#[derive(Debug, Clone, PartialEq)]
-pub(super) enum Scalar<'a> {
-    Str(Cow<'a, str>),
-    I64(i64),
-    U64(u64),
-    F64(f64),
-    Bool(bool),
-    Other,
-}
-
-impl<'a> Scalar<'a> {
-    pub(super) fn as_str(&self) -> Option<&str> {
-        match self {
-            Self::Str(text) => Some(text),
-            Self::I64(_) | Self::U64(_) | Self::F64(_) | Self::Bool(_) | Self::Other => None,
-        }
-    }
-
-    /// An integer that fits `i64`; floats are not integers.
-    pub(super) fn as_i64(&self) -> Option<i64> {
-        match self {
-            Self::I64(value) => Some(*value),
-            Self::U64(value) => i64::try_from(*value).ok(),
-            Self::Str(_) | Self::F64(_) | Self::Bool(_) | Self::Other => None,
-        }
-    }
-
-    pub(super) fn as_bool(&self) -> Option<bool> {
-        match self {
-            Self::Bool(value) => Some(*value),
-            Self::Str(_) | Self::I64(_) | Self::U64(_) | Self::F64(_) | Self::Other => None,
-        }
-    }
-
-    /// A number written the way `serde_json` writes it.
-    pub(super) fn number_text(&self) -> Option<String> {
-        match self {
-            Self::I64(value) => Some(value.to_string()),
-            Self::U64(value) => Some(value.to_string()),
-            Self::F64(value) => {
-                serde_json::Number::from_f64(*value).map(|number| number.to_string())
-            }
-            Self::Str(_) | Self::Bool(_) | Self::Other => None,
-        }
-    }
-}
-
-impl<'de: 'a, 'a> Deserialize<'de> for Scalar<'a> {
-    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        struct ScalarVisitor<'a>(PhantomData<Scalar<'a>>);
-
-        impl<'de: 'a, 'a> Visitor<'de> for ScalarVisitor<'a> {
-            type Value = Scalar<'a>;
-
-            fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-                formatter.write_str("any JSON value")
-            }
-
-            fn visit_bool<E: de::Error>(self, value: bool) -> Result<Self::Value, E> {
-                Ok(Scalar::Bool(value))
-            }
-
-            fn visit_i64<E: de::Error>(self, value: i64) -> Result<Self::Value, E> {
-                Ok(Scalar::I64(value))
-            }
-
-            fn visit_u64<E: de::Error>(self, value: u64) -> Result<Self::Value, E> {
-                Ok(Scalar::U64(value))
-            }
-
-            fn visit_f64<E: de::Error>(self, value: f64) -> Result<Self::Value, E> {
-                Ok(Scalar::F64(value))
-            }
-
-            fn visit_borrowed_str<E: de::Error>(self, value: &'de str) -> Result<Self::Value, E> {
-                Ok(Scalar::Str(Cow::Borrowed(value)))
-            }
-
-            fn visit_str<E: de::Error>(self, value: &str) -> Result<Self::Value, E> {
-                Ok(Scalar::Str(Cow::Owned(value.to_owned())))
-            }
-
-            fn visit_string<E: de::Error>(self, value: String) -> Result<Self::Value, E> {
-                Ok(Scalar::Str(Cow::Owned(value)))
-            }
-
-            fn visit_unit<E: de::Error>(self) -> Result<Self::Value, E> {
-                Ok(Scalar::Other)
-            }
-
-            fn visit_seq<A: SeqAccess<'de>>(self, mut seq: A) -> Result<Self::Value, A::Error> {
-                while seq.next_element::<IgnoredAny>()?.is_some() {}
-                Ok(Scalar::Other)
-            }
-
-            fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Self::Value, A::Error> {
-                while map.next_entry::<IgnoredAny, IgnoredAny>()?.is_some() {}
-                Ok(Scalar::Other)
-            }
-        }
-
-        deserializer.deserialize_any(ScalarVisitor(PhantomData))
-    }
-}
-
-/// An object decoded as `T`, or `None` for any other JSON value (skipped).
-#[derive(Debug)]
-pub(super) struct ObjectOr<T>(pub(super) Option<T>);
-
-impl<T> ObjectOr<T> {
-    pub(super) fn into_inner(self) -> Option<T> {
-        self.0
-    }
-}
-
-impl<'de, T: Deserialize<'de>> Deserialize<'de> for ObjectOr<T> {
-    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        struct ObjectVisitor<T>(PhantomData<T>);
-
-        impl<'de, T: Deserialize<'de>> Visitor<'de> for ObjectVisitor<T> {
-            type Value = ObjectOr<T>;
-
-            fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-                formatter.write_str("any JSON value")
-            }
-
-            fn visit_map<A: MapAccess<'de>>(self, map: A) -> Result<Self::Value, A::Error> {
-                T::deserialize(de::value::MapAccessDeserializer::new(map))
-                    .map(|v| ObjectOr(Some(v)))
-            }
-
-            fn visit_seq<A: SeqAccess<'de>>(self, mut seq: A) -> Result<Self::Value, A::Error> {
-                while seq.next_element::<IgnoredAny>()?.is_some() {}
-                Ok(ObjectOr(None))
-            }
-
-            fn visit_bool<E: de::Error>(self, _: bool) -> Result<Self::Value, E> {
-                Ok(ObjectOr(None))
-            }
-
-            fn visit_i64<E: de::Error>(self, _: i64) -> Result<Self::Value, E> {
-                Ok(ObjectOr(None))
-            }
-
-            fn visit_u64<E: de::Error>(self, _: u64) -> Result<Self::Value, E> {
-                Ok(ObjectOr(None))
-            }
-
-            fn visit_f64<E: de::Error>(self, _: f64) -> Result<Self::Value, E> {
-                Ok(ObjectOr(None))
-            }
-
-            fn visit_str<E: de::Error>(self, _: &str) -> Result<Self::Value, E> {
-                Ok(ObjectOr(None))
-            }
-
-            fn visit_unit<E: de::Error>(self) -> Result<Self::Value, E> {
-                Ok(ObjectOr(None))
-            }
-        }
-
-        deserializer.deserialize_any(ObjectVisitor(PhantomData))
-    }
-}
-
-/// An array whose elements decode as `T` (each one lenient on its own), or
-/// `None` when the value is not an array.
-#[derive(Debug)]
-pub(super) struct ArrayOr<T>(pub(super) Option<Vec<T>>);
-
-impl<'de, T: Deserialize<'de>> Deserialize<'de> for ArrayOr<T> {
-    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        struct ArrayVisitor<T>(PhantomData<T>);
-
-        impl<'de, T: Deserialize<'de>> Visitor<'de> for ArrayVisitor<T> {
-            type Value = ArrayOr<T>;
-
-            fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-                formatter.write_str("any JSON value")
-            }
-
-            fn visit_seq<A: SeqAccess<'de>>(self, mut seq: A) -> Result<Self::Value, A::Error> {
-                // Grows with the elements actually present, never from a hint.
-                let mut items = Vec::new();
-                while let Some(item) = seq.next_element::<T>()? {
-                    items.push(item);
-                }
-                Ok(ArrayOr(Some(items)))
-            }
-
-            fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Self::Value, A::Error> {
-                while map.next_entry::<IgnoredAny, IgnoredAny>()?.is_some() {}
-                Ok(ArrayOr(None))
-            }
-
-            fn visit_bool<E: de::Error>(self, _: bool) -> Result<Self::Value, E> {
-                Ok(ArrayOr(None))
-            }
-
-            fn visit_i64<E: de::Error>(self, _: i64) -> Result<Self::Value, E> {
-                Ok(ArrayOr(None))
-            }
-
-            fn visit_u64<E: de::Error>(self, _: u64) -> Result<Self::Value, E> {
-                Ok(ArrayOr(None))
-            }
-
-            fn visit_f64<E: de::Error>(self, _: f64) -> Result<Self::Value, E> {
-                Ok(ArrayOr(None))
-            }
-
-            fn visit_str<E: de::Error>(self, _: &str) -> Result<Self::Value, E> {
-                Ok(ArrayOr(None))
-            }
-
-            fn visit_unit<E: de::Error>(self) -> Result<Self::Value, E> {
-                Ok(ArrayOr(None))
-            }
-        }
-
-        deserializer.deserialize_any(ArrayVisitor(PhantomData))
-    }
-}
-
-/// A field that is present, `null` included, as its JSON value. Paired with
-/// `#[serde(default)]`, a missing field stays `None` while `null` is kept.
-pub(super) fn present_value<'de, D: Deserializer<'de>>(
-    deserializer: D,
-) -> Result<Option<Value>, D::Error> {
-    Value::deserialize(deserializer).map(Some)
-}
+pub(super) use crate::json_lenient::{ArrayOr, ObjectOr, Scalar};
+use crate::json_lenient::{lenient_record, present_entry};
 
 pub(super) type Field<'a> = Option<Scalar<'a>>;
 
@@ -333,19 +102,22 @@ impl LanguageField<'_> {
     }
 }
 
+/// A language given as an object.
+#[derive(Debug, Default)]
+struct Named<'a> {
+    name: Field<'a>,
+    name_lower: Field<'a>,
+    id: Field<'a>,
+}
+
+lenient_record!(Named {
+    "name" => name,
+    "nameLower" => name_lower,
+    "id" => id,
+});
+
 impl<'de: 'a, 'a> Deserialize<'de> for LanguageField<'a> {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        #[derive(Deserialize)]
-        #[serde(rename_all = "camelCase")]
-        struct Named<'a> {
-            #[serde(default, borrow)]
-            name: Field<'a>,
-            #[serde(default, borrow)]
-            name_lower: Field<'a>,
-            #[serde(default, borrow)]
-            id: Field<'a>,
-        }
-
         match Scalar::deserialize_language(deserializer)? {
             LanguageShape::Text(text) => Ok(Self {
                 name: Some(Scalar::Str(text)),
@@ -453,215 +225,248 @@ pub(super) fn objects<T>(list: Option<ArrayOr<ObjectOr<T>>>) -> impl Iterator<It
         .filter_map(ObjectOr::into_inner)
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Default)]
 pub(super) struct RootFolder<'a> {
-    #[serde(default, borrow)]
     pub(super) id: Field<'a>,
-    #[serde(default, borrow)]
     pub(super) path: Field<'a>,
 }
 
+lenient_record!(RootFolder {
+    "id" => id,
+    "path" => path,
+});
+
 /// One `{ "name": ..., "value": ... }` entry of a provider's settings.
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Default)]
 pub(super) struct SettingField<'a> {
-    #[serde(default, borrow)]
     pub(super) name: Field<'a>,
     /// Present (`null` included) or absent. The settings of a download
     /// client or indexer take any JSON type, so the value stays generic; the
     /// list is a few dozen entries.
-    #[serde(default, deserialize_with = "present_value")]
     pub(super) value: Option<Value>,
 }
 
+lenient_record!(SettingField {
+    "name" => name,
+    "value" => value via present_entry,
+});
+
 /// A download client, indexer or metadata provider.
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Default)]
 pub(super) struct Provider<'a> {
-    #[serde(default, borrow)]
     pub(super) id: Field<'a>,
-    #[serde(default, borrow)]
     pub(super) name: Field<'a>,
-    #[serde(default, borrow)]
     pub(super) implementation: Field<'a>,
-    #[serde(default, borrow)]
     pub(super) enable: Field<'a>,
-    #[serde(default, borrow)]
     pub(super) fields: List<SettingField<'a>>,
 }
 
-#[derive(Debug, Deserialize)]
+lenient_record!(Provider {
+    "id" => id,
+    "name" => name,
+    "implementation" => implementation,
+    "enable" => enable,
+    "fields" => fields,
+});
+
+#[derive(Debug, Default)]
 pub(super) struct ProviderFields<'a> {
-    #[serde(default, borrow)]
     pub(super) fields: List<SettingField<'a>>,
 }
 
-#[derive(Debug, Default, Deserialize)]
-#[serde(rename_all = "camelCase")]
+lenient_record!(ProviderFields {
+    "fields" => fields,
+});
+
+#[derive(Debug, Default)]
 pub(super) struct SystemStatus<'a> {
-    #[serde(default, borrow)]
     pub(super) app_name: Field<'a>,
-    #[serde(default, borrow)]
     pub(super) version: Field<'a>,
 }
 
-#[derive(Debug, Default, Deserialize)]
-#[serde(rename_all = "camelCase")]
+lenient_record!(SystemStatus {
+    "appName" => app_name,
+    "version" => version,
+});
+
+#[derive(Debug, Default)]
 pub(super) struct NamingConfig<'a> {
-    #[serde(default, borrow)]
     pub(super) rename_episodes: Field<'a>,
-    #[serde(default, borrow)]
     pub(super) rename_movies: Field<'a>,
-    #[serde(default, borrow)]
     pub(super) replace_illegal_characters: Field<'a>,
-    #[serde(default, borrow)]
     pub(super) colon_replacement_format: Field<'a>,
-    #[serde(default, borrow)]
     pub(super) standard_episode_format: Field<'a>,
-    #[serde(default, borrow)]
     pub(super) standard_movie_format: Field<'a>,
-    #[serde(default, borrow)]
     pub(super) series_folder_format: Field<'a>,
-    #[serde(default, borrow)]
     pub(super) movie_folder_format: Field<'a>,
-    #[serde(default, borrow)]
     pub(super) season_folder_format: Field<'a>,
-    #[serde(default, borrow)]
     pub(super) specials_folder_format: Field<'a>,
 }
 
-#[derive(Debug, Default, Deserialize)]
-#[serde(rename_all = "camelCase")]
+lenient_record!(NamingConfig {
+    "renameEpisodes" => rename_episodes,
+    "renameMovies" => rename_movies,
+    "replaceIllegalCharacters" => replace_illegal_characters,
+    "colonReplacementFormat" => colon_replacement_format,
+    "standardEpisodeFormat" => standard_episode_format,
+    "standardMovieFormat" => standard_movie_format,
+    "seriesFolderFormat" => series_folder_format,
+    "movieFolderFormat" => movie_folder_format,
+    "seasonFolderFormat" => season_folder_format,
+    "specialsFolderFormat" => specials_folder_format,
+});
+
+#[derive(Debug, Default)]
 pub(super) struct MediaManagementConfig<'a> {
-    #[serde(default, borrow)]
     pub(super) set_permissions_linux: Field<'a>,
-    #[serde(default, borrow)]
     pub(super) chmod_folder: Field<'a>,
-    #[serde(default, borrow)]
     pub(super) chown_group: Field<'a>,
 }
 
-#[derive(Debug, Deserialize)]
-#[serde(rename_all = "camelCase")]
+lenient_record!(MediaManagementConfig {
+    "setPermissionsLinux" => set_permissions_linux,
+    "chmodFolder" => chmod_folder,
+    "chownGroup" => chown_group,
+});
+
+#[derive(Debug, Default)]
 pub(super) struct QualityProfile<'a> {
-    #[serde(default, borrow)]
     pub(super) id: Field<'a>,
-    #[serde(default, borrow)]
     pub(super) name: Field<'a>,
-    #[serde(default, borrow)]
     pub(super) language: Option<LanguageField<'a>>,
-    #[serde(default, borrow)]
     pub(super) format_items: List<FormatItem<'a>>,
 }
 
-#[derive(Debug, Deserialize)]
+lenient_record!(QualityProfile {
+    "id" => id,
+    "name" => name,
+    "language" => language,
+    "formatItems" => format_items,
+});
+
+#[derive(Debug, Default)]
 pub(super) struct FormatItem<'a> {
-    #[serde(default, borrow)]
     pub(super) format: Field<'a>,
-    #[serde(default, borrow)]
     pub(super) name: Field<'a>,
-    #[serde(default, borrow)]
     pub(super) score: Field<'a>,
 }
 
-#[derive(Debug, Deserialize)]
-#[serde(rename_all = "camelCase")]
+lenient_record!(FormatItem {
+    "format" => format,
+    "name" => name,
+    "score" => score,
+});
+
+#[derive(Debug, Default)]
 pub(super) struct Movie<'a> {
-    #[serde(default, borrow)]
     pub(super) id: Field<'a>,
-    #[serde(default, borrow)]
     pub(super) root_folder_path: Field<'a>,
-    #[serde(default, borrow)]
     pub(super) path: Field<'a>,
     /// The embedded file record, read by the file-facts decoder.
-    #[serde(default)]
     pub(super) movie_file: Option<Value>,
-    #[serde(default, borrow)]
     pub(super) movie_file_id: Field<'a>,
-    #[serde(default, borrow)]
     pub(super) tmdb_id: Field<'a>,
-    #[serde(default, borrow)]
     pub(super) imdb_id: Field<'a>,
-    #[serde(default, borrow)]
     pub(super) monitored: Field<'a>,
-    #[serde(default, borrow)]
     pub(super) quality_profile_id: Field<'a>,
-    #[serde(default, borrow)]
     pub(super) minimum_availability: Field<'a>,
-    #[serde(default, borrow)]
     pub(super) original_language: Option<LanguageField<'a>>,
-    #[serde(default, borrow)]
     pub(super) tags: Option<ArrayOr<Field<'a>>>,
 }
 
-#[derive(Debug, Deserialize)]
-#[serde(rename_all = "camelCase")]
+lenient_record!(Movie {
+    "id" => id,
+    "rootFolderPath" => root_folder_path,
+    "path" => path,
+    "movieFile" => movie_file,
+    "movieFileId" => movie_file_id,
+    "tmdbId" => tmdb_id,
+    "imdbId" => imdb_id,
+    "monitored" => monitored,
+    "qualityProfileId" => quality_profile_id,
+    "minimumAvailability" => minimum_availability,
+    "originalLanguage" => original_language,
+    "tags" => tags,
+});
+
+#[derive(Debug, Default)]
 pub(super) struct Season<'a> {
-    #[serde(default, borrow)]
     pub(super) season_number: Field<'a>,
-    #[serde(default, borrow)]
     pub(super) monitored: Field<'a>,
 }
 
-#[derive(Debug, Deserialize)]
-#[serde(rename_all = "camelCase")]
+lenient_record!(Season {
+    "seasonNumber" => season_number,
+    "monitored" => monitored,
+});
+
+#[derive(Debug, Default)]
 pub(super) struct SeriesStatistics<'a> {
-    #[serde(default, borrow)]
     pub(super) total_episode_count: Field<'a>,
-    #[serde(default, borrow)]
     pub(super) episode_count: Field<'a>,
-    #[serde(default, borrow)]
     pub(super) monitored_episode_count: Field<'a>,
 }
 
-#[derive(Debug, Deserialize)]
-#[serde(rename_all = "camelCase")]
+lenient_record!(SeriesStatistics {
+    "totalEpisodeCount" => total_episode_count,
+    "episodeCount" => episode_count,
+    "monitoredEpisodeCount" => monitored_episode_count,
+});
+
+#[derive(Debug, Default)]
 pub(super) struct Series<'a> {
-    #[serde(default, borrow)]
     pub(super) id: Field<'a>,
-    #[serde(default, borrow)]
     pub(super) root_folder_path: Field<'a>,
-    #[serde(default, borrow)]
     pub(super) path: Field<'a>,
-    #[serde(default, borrow)]
     pub(super) tvdb_id: Field<'a>,
-    #[serde(default, borrow)]
     pub(super) monitored: Field<'a>,
-    #[serde(default, borrow)]
     pub(super) quality_profile_id: Field<'a>,
-    #[serde(default, borrow)]
     pub(super) series_type: Field<'a>,
-    #[serde(default, borrow)]
     pub(super) season_folder: Field<'a>,
-    #[serde(default, borrow)]
     pub(super) monitor_new_items: Field<'a>,
-    #[serde(default, borrow)]
     pub(super) original_language: Option<LanguageField<'a>>,
-    #[serde(default, borrow)]
     pub(super) tags: Option<ArrayOr<Field<'a>>>,
-    #[serde(default, borrow)]
     pub(super) seasons: List<Season<'a>>,
-    #[serde(default, borrow)]
     pub(super) statistics: Option<ObjectOr<SeriesStatistics<'a>>>,
 }
 
-#[derive(Debug, Deserialize)]
-#[serde(rename_all = "camelCase")]
+lenient_record!(Series {
+    "id" => id,
+    "rootFolderPath" => root_folder_path,
+    "path" => path,
+    "tvdbId" => tvdb_id,
+    "monitored" => monitored,
+    "qualityProfileId" => quality_profile_id,
+    "seriesType" => series_type,
+    "seasonFolder" => season_folder,
+    "monitorNewItems" => monitor_new_items,
+    "originalLanguage" => original_language,
+    "tags" => tags,
+    "seasons" => seasons,
+    "statistics" => statistics,
+});
+
+#[derive(Debug, Default)]
 pub(super) struct Episode<'a> {
-    #[serde(default, borrow)]
     pub(super) id: Field<'a>,
-    #[serde(default, borrow)]
     pub(super) season_number: Field<'a>,
-    #[serde(default, borrow)]
     pub(super) episode_number: Field<'a>,
-    #[serde(default, borrow)]
     pub(super) tvdb_id: Field<'a>,
     /// The embedded file record, read by the file-facts decoder.
-    #[serde(default)]
     pub(super) episode_file: Option<Value>,
-    #[serde(default, borrow)]
     pub(super) episode_file_id: Field<'a>,
-    #[serde(default, borrow)]
     pub(super) monitored: Field<'a>,
 }
+
+lenient_record!(Episode {
+    "id" => id,
+    "seasonNumber" => season_number,
+    "episodeNumber" => episode_number,
+    "tvdbId" => tvdb_id,
+    "episodeFile" => episode_file,
+    "episodeFileId" => episode_file_id,
+    "monitored" => monitored,
+});
 
 #[cfg(test)]
 mod tests {
@@ -711,6 +516,25 @@ mod tests {
         assert_eq!(positive_id(&movie.movie_file_id), Some(11));
         assert!(movie.movie_file.is_some());
         assert_eq!(i64_field(&objects[1].id), None);
+    }
+
+    #[test]
+    fn a_repeated_key_keeps_its_last_value() {
+        let movie = decode::<Movie<'_>>(
+            r#"{"id": 1, "monitored": true, "id": 2, "monitored": false,
+                "originalLanguage": {"name": "German", "name": "Dutch"}}"#,
+        );
+        assert_eq!(i64_field(&movie.id), Some(2));
+        assert_eq!(bool_field(&movie.monitored), Some(false));
+        assert_eq!(
+            movie
+                .original_language
+                .as_ref()
+                .and_then(LanguageField::name),
+            Some("Dutch".to_string())
+        );
+        let field = decode::<SettingField<'_>>(r#"{"name": "host", "value": 1, "value": null}"#);
+        assert_eq!(field.value, Some(Value::Null));
     }
 
     #[test]

@@ -1696,6 +1696,7 @@ impl AppError {
     }
 }
 
+mod json_lenient;
 #[cfg(test)]
 pub(crate) mod lib_tests;
 #[cfg(test)]

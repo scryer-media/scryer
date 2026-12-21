@@ -154,6 +154,42 @@ pub(crate) fn fresh_snapshot(config: &IndexerConfig, now: DateTime<Utc>) -> Opti
     config.caps_snapshot_json.clone()
 }
 
+/// The fetch time a stored snapshot carries. Every other key is skipped
+/// unread; a repeated key keeps its last value, as the JSON tree this
+/// replaced did; a value that is not a string refuses the snapshot.
+struct FetchedAt(Option<String>);
+
+impl<'de> serde::Deserialize<'de> for FetchedAt {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        struct FetchedAtVisitor;
+
+        impl<'de> serde::de::Visitor<'de> for FetchedAtVisitor {
+            type Value = FetchedAt;
+
+            fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                formatter.write_str("a caps snapshot object")
+            }
+
+            fn visit_map<A: serde::de::MapAccess<'de>>(
+                self,
+                mut map: A,
+            ) -> Result<Self::Value, A::Error> {
+                let mut fetched_at = None;
+                while let Some(key) = map.next_key::<std::borrow::Cow<'de, str>>()? {
+                    if key == FETCHED_AT {
+                        fetched_at = map.next_value::<Option<String>>()?;
+                    } else {
+                        map.next_value::<serde::de::IgnoredAny>()?;
+                    }
+                }
+                Ok(FetchedAt(fetched_at))
+            }
+        }
+
+        deserializer.deserialize_map(FetchedAtVisitor)
+    }
+}
+
 /// The stored snapshot, decoded, when it is fresh and from this parser
 /// version. The fetch time is read first; the snapshot is decoded only when
 /// it is fresh, straight into its type.
@@ -161,15 +197,8 @@ fn fresh_snapshot_decoded(
     config: &IndexerConfig,
     now: DateTime<Utc>,
 ) -> Option<scryer_domain::IndexerCapsSnapshot> {
-    #[derive(serde::Deserialize)]
-    struct FetchedAt<'a> {
-        #[serde(rename = "cache_fetched_at", borrow)]
-        fetched_at: Option<std::borrow::Cow<'a, str>>,
-    }
     let raw = config.caps_snapshot_json.as_deref()?;
-    let fetched_at = scryer_codec::json::from_str::<FetchedAt<'_>>(raw)
-        .ok()?
-        .fetched_at?;
+    let fetched_at = scryer_codec::json::from_str::<FetchedAt>(raw).ok()?.0?;
     let fetched = DateTime::parse_from_rfc3339(&fetched_at)
         .ok()?
         .with_timezone(&Utc);
@@ -519,6 +548,23 @@ impl CapsRequestCache {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_repeated_fetch_time_keeps_its_last_value() {
+        let read = |raw: &str| {
+            scryer_codec::json::from_str::<FetchedAt>(raw)
+                .ok()
+                .map(|f| f.0)
+        };
+        assert_eq!(
+            read(
+                r#"{"cache_fetched_at":"2020-01-01T00:00:00Z","x":[1],"cache_fetched_at":"2021-01-01T00:00:00Z"}"#
+            ),
+            Some(Some("2021-01-01T00:00:00Z".to_string()))
+        );
+        assert_eq!(read(r#"{"parser_version":1}"#), Some(None));
+        assert_eq!(read(r#"{"cache_fetched_at":5}"#), None);
+    }
     use std::assert_matches;
     use std::task::Poll;
 
