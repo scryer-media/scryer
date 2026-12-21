@@ -44,15 +44,13 @@ const INDEXER_PLUGIN_TYPES: &[&str] = &[
     "http_indexer",
 ];
 
-/// Schedule process-local module rehydration for all enabled persisted and
-/// built-in plugins. Registration happens synchronously before the background
-/// worker starts so a request can wait for its own shared task instead of
-/// compiling an artifact independently.
-pub fn schedule_plugin_rehydration(
-    runtime_plugins: &[RuntimePluginLoad],
-    disabled_builtins: &[String],
-) {
-    let mut artifacts = runtime_plugins
+/// Schedule process-local module rehydration for the persisted plugins the
+/// boot load put into service. Built-in indexers run natively and have no
+/// module to compile. Registration happens synchronously before the
+/// background worker starts so a request can wait for its own shared task
+/// instead of compiling an artifact independently.
+pub fn schedule_plugin_rehydration(runtime_plugins: &[RuntimePluginLoad]) {
+    let artifacts = runtime_plugins
         .iter()
         .filter_map(|plugin| {
             let flavor = match module_flavor_for_artifact(&plugin.descriptor, &plugin.wasm_bytes) {
@@ -75,50 +73,6 @@ pub fn schedule_plugin_rehydration(
             })
         })
         .collect::<Vec<_>>();
-
-    let builtin_assets = crate::builtins::INDEXER_BUILTINS
-        .iter()
-        .chain(crate::builtins::SUBTITLE_BUILTINS.iter())
-        .chain(crate::builtins::DOWNLOAD_CLIENT_BUILTINS.iter())
-        .chain(crate::builtins::NOTIFICATION_BUILTINS.iter())
-        .chain(crate::builtins::LIST_BUILTINS.iter());
-    for asset in builtin_assets {
-        let descriptor = match parse_builtin_descriptor(*asset) {
-            Ok(descriptor) => descriptor,
-            Err(error) => {
-                warn!(error = %error, "skipping built-in plugin module rehydration");
-                continue;
-            }
-        };
-        if disabled_builtins
-            .iter()
-            .any(|provider_type| provider_type.eq_ignore_ascii_case(descriptor.provider_type()))
-        {
-            continue;
-        }
-        match crate::builtins::decode_builtin_wasm(*asset) {
-            Ok(wasm) => match module_flavor_for_artifact(&descriptor, &wasm) {
-                Ok(flavor) => artifacts.push(RehydrationArtifact {
-                    plugin_id: descriptor.id,
-                    plugin_version: descriptor.version,
-                    flavor,
-                    wasm,
-                }),
-                Err(error) => warn!(
-                    plugin_id = descriptor.id.as_str(),
-                    plugin_version = descriptor.version.as_str(),
-                    error = %error,
-                    "skipping built-in plugin component rehydration"
-                ),
-            },
-            Err(error) => warn!(
-                plugin_id = descriptor.id.as_str(),
-                plugin_version = descriptor.version.as_str(),
-                error = %error,
-                "skipping built-in plugin module rehydration"
-            ),
-        }
-    }
 
     module_cache::schedule_rehydration(artifacts);
 }
@@ -299,8 +253,10 @@ impl PluginLoadSource {
 }
 
 enum LoadedPluginBacking {
+    /// A component artifact: installed, catalog or uploaded.
     Owned(Vec<u8>),
-    Builtin(crate::builtins::BuiltinPluginAsset),
+    /// A built-in indexer the native engine runs. It has no component.
+    Builtin(crate::builtins::BuiltinIndexer),
 }
 
 pub(crate) struct LoadedPlugin {
@@ -328,10 +284,10 @@ impl LoadedPlugin {
 
     pub(crate) fn from_builtin(
         descriptor: PluginDescriptor,
-        asset: crate::builtins::BuiltinPluginAsset,
+        builtin: crate::builtins::BuiltinIndexer,
     ) -> Self {
         Self {
-            wasm: LoadedPluginBacking::Builtin(asset),
+            wasm: LoadedPluginBacking::Builtin(builtin),
             installation_id: None,
             descriptor,
             settings: Default::default(),
@@ -373,22 +329,24 @@ impl LoadedPlugin {
         bind_plugin_settings(config, &self.settings);
     }
 
+    /// The component artifact. A built-in runs natively and has none.
     pub(crate) fn materialize_wasm(&self) -> Result<Vec<u8>, String> {
         match &self.wasm {
             LoadedPluginBacking::Owned(wasm_bytes) => Ok(wasm_bytes.clone()),
-            LoadedPluginBacking::Builtin(asset) => crate::builtins::decode_builtin_wasm(*asset),
+            LoadedPluginBacking::Builtin(_) => {
+                Err("a built-in indexer runs natively and has no component artifact".to_string())
+            }
         }
     }
 
-    /// The native engine that runs this plugin, when it is an embedded
-    /// built-in artifact the engine is pinned to. Decided by where the plugin
-    /// was loaded from and the artifact itself, never by a name or anything
-    /// the plugin declares; every other plugin runs as a component.
+    /// The native engine that runs this plugin: always for a built-in loaded
+    /// as one, never for anything else. Decided by where the plugin was loaded from, never
+    /// by a name or anything the plugin declares; every other plugin runs as
+    /// a component.
     pub(crate) fn native_indexer(&self) -> Option<scryer_nab::providers::NabProvider> {
         match (&self.wasm, self.load_source) {
-            (LoadedPluginBacking::Builtin(asset), PluginLoadSource::Builtin) => {
-                let pin = asset.native_indexer?;
-                (self.descriptor.version == pin.version).then_some(pin.provider)
+            (LoadedPluginBacking::Builtin(builtin), PluginLoadSource::Builtin) => {
+                Some(builtin.engine)
             }
             (LoadedPluginBacking::Builtin(_), PluginLoadSource::External { .. })
             | (LoadedPluginBacking::Owned(_), _) => None,
@@ -566,48 +524,23 @@ pub(crate) fn insert_loaded_plugin(
 }
 
 pub(crate) fn parse_builtin_descriptor(
-    asset: crate::builtins::BuiltinPluginAsset,
+    builtin: crate::builtins::BuiltinIndexer,
 ) -> Result<PluginDescriptor, String> {
-    scryer_codec::json::from_str(asset.descriptor_json)
+    scryer_codec::json::from_str(builtin.descriptor_json())
         .map_err(|error| format!("built-in descriptor JSON is invalid: {error}"))
-}
-
-fn builtin_provider_types_from_assets(
-    assets: &[crate::builtins::BuiltinPluginAsset],
-    plugin_type_filter: impl Fn(&str) -> bool,
-    apply_overrides: impl Fn(PluginDescriptor) -> PluginDescriptor,
-) -> Vec<String> {
-    assets
-        .iter()
-        .filter_map(|asset| parse_builtin_descriptor(*asset).ok())
-        .map(apply_overrides)
-        .filter(|descriptor| plugin_type_filter(descriptor.plugin_type()))
-        .map(|descriptor| descriptor.provider_type().trim().to_ascii_lowercase())
-        .collect()
 }
 
 fn builtin_indexer_provider_types() -> Vec<String> {
     static BUILTIN_INDEXER_PROVIDER_TYPES: LazyLock<Vec<String>> = LazyLock::new(|| {
-        builtin_provider_types_from_assets(
-            crate::builtins::INDEXER_BUILTINS,
-            is_indexer_plugin_type,
-            |descriptor| descriptor,
-        )
+        crate::builtins::INDEXER_BUILTINS
+            .iter()
+            .filter_map(|builtin| parse_builtin_descriptor(*builtin).ok())
+            .filter(|descriptor| is_indexer_plugin_type(descriptor.plugin_type()))
+            .map(|descriptor| descriptor.provider_type().trim().to_ascii_lowercase())
+            .collect()
     });
 
     BUILTIN_INDEXER_PROVIDER_TYPES.clone()
-}
-
-fn builtin_subtitle_provider_types() -> Vec<String> {
-    static BUILTIN_SUBTITLE_PROVIDER_TYPES: LazyLock<Vec<String>> = LazyLock::new(|| {
-        builtin_provider_types_from_assets(
-            crate::builtins::SUBTITLE_BUILTINS,
-            |plugin_type| plugin_type == "subtitle_provider",
-            |descriptor| descriptor,
-        )
-    });
-
-    BUILTIN_SUBTITLE_PROVIDER_TYPES.clone()
 }
 
 pub struct WasmIndexerPluginProvider {
@@ -711,14 +644,14 @@ impl WasmIndexerPluginProvider {
     }
 
     fn prepare_builtin_asset_record(
-        asset: crate::builtins::BuiltinPluginAsset,
+        builtin: crate::builtins::BuiltinIndexer,
     ) -> Result<LoadedPluginRecord, String> {
-        let descriptor = parse_builtin_descriptor(asset)?;
+        let descriptor = parse_builtin_descriptor(builtin)?;
         if !validate_indexer_descriptor(&descriptor, PluginLoadSource::Builtin) {
             return Err("built-in indexer descriptor rejected".to_string());
         }
         Ok(LoadedPluginRecord::new(LoadedPlugin::from_builtin(
-            descriptor, asset,
+            descriptor, builtin,
         )))
     }
 
@@ -772,11 +705,10 @@ impl WasmIndexerPluginProvider {
     }
 
     fn prepare_builtin_provider_type(&self, provider_type: &str) -> Result<(), String> {
-        let asset = builtin_indexer_asset_for_provider(provider_type).ok_or_else(|| {
+        let builtin = builtin_indexer_asset_for_provider(provider_type).ok_or_else(|| {
             format!("no built-in indexer plugin is available for provider '{provider_type}'")
         })?;
-        let wasm_bytes = crate::builtins::decode_builtin_wasm(asset)?;
-        let (descriptor, _) = load_from_bytes(&wasm_bytes)?;
+        let descriptor = parse_builtin_descriptor(builtin)?;
         if !validate_indexer_descriptor(&descriptor, PluginLoadSource::Builtin)
             || !descriptor
                 .provider_type()
@@ -816,8 +748,8 @@ impl WasmIndexerPluginProvider {
         self
     }
 
-    pub fn with_builtin_asset(mut self, asset: crate::builtins::BuiltinPluginAsset) -> Self {
-        match Self::prepare_builtin_asset_record(asset) {
+    pub fn with_builtin_asset(mut self, builtin: crate::builtins::BuiltinIndexer) -> Self {
+        match Self::prepare_builtin_asset_record(builtin) {
             Ok(record) => {
                 let _ = insert_loaded_plugin(
                     &mut self.plugins,
@@ -837,7 +769,7 @@ impl WasmIndexerPluginProvider {
 
 fn builtin_indexer_asset_for_provider(
     provider_type: &str,
-) -> Option<crate::builtins::BuiltinPluginAsset> {
+) -> Option<crate::builtins::BuiltinIndexer> {
     match provider_type.trim().to_ascii_lowercase().as_str() {
         "newznab" => Some(crate::builtins::NEWZNAB),
         "torznab" => Some(crate::builtins::TORZNAB),
@@ -2546,22 +2478,6 @@ impl WasmSubtitlePluginProvider {
         ))
     }
 
-    fn prepare_builtin_asset_record(
-        asset: crate::builtins::BuiltinPluginAsset,
-    ) -> Result<LoadedPluginRecord, String> {
-        let descriptor = parse_builtin_descriptor(asset)?;
-        if !validate_descriptor_for_type(
-            &descriptor,
-            Some("subtitle_provider"),
-            PluginLoadSource::Builtin,
-        ) {
-            return Err("built-in subtitle provider descriptor rejected".to_string());
-        }
-        Ok(LoadedPluginRecord::new(LoadedPlugin::from_builtin(
-            descriptor, asset,
-        )))
-    }
-
     fn with_external_plugin(mut self, plugin: ExternalPluginWasm<'_>) -> Self {
         match Self::prepare_external_plugin_record(plugin) {
             Ok(record) => {
@@ -2594,63 +2510,22 @@ impl WasmSubtitlePluginProvider {
         self
     }
 
-    pub fn with_builtin_asset(mut self, asset: crate::builtins::BuiltinPluginAsset) -> Self {
-        match Self::prepare_builtin_asset_record(asset) {
-            Ok(record) => {
-                let _ = insert_loaded_plugin(
-                    &mut self.plugins,
-                    &mut self.aliases,
-                    record,
-                    false,
-                    false,
-                );
-            }
-            Err(error) => {
-                warn!(error = %error, "failed to load built-in subtitle provider plugin");
-            }
-        }
-        self
-    }
-
     pub fn without_provider_type(mut self, provider_type: &str) -> Self {
         let _ = remove_loaded_plugin(&mut self.plugins, &mut self.aliases, provider_type);
         self
     }
 
+    /// This build ships no built-in subtitle provider.
     fn restore_builtin_provider_type(
         &mut self,
         provider_type: &str,
     ) -> Result<Vec<String>, String> {
-        let asset = builtin_subtitle_asset_for_provider(provider_type).ok_or_else(|| {
-            format!("no built-in subtitle plugin is available for provider '{provider_type}'")
-        })?;
-        let record = Self::prepare_builtin_asset_record(asset)?;
-        Ok(insert_loaded_plugin(
-            &mut self.plugins,
-            &mut self.aliases,
-            record,
-            false,
-            false,
-        ))
+        Err(no_builtin_subtitle_provider(provider_type))
     }
 
+    /// This build ships no built-in subtitle provider.
     fn prepare_builtin_provider_type(&self, provider_type: &str) -> Result<(), String> {
-        let asset = builtin_subtitle_asset_for_provider(provider_type).ok_or_else(|| {
-            format!("no built-in subtitle plugin is available for provider '{provider_type}'")
-        })?;
-        let wasm_bytes = crate::builtins::decode_builtin_wasm(asset)?;
-        let (descriptor, _) = load_from_bytes(&wasm_bytes)?;
-        if !validate_descriptor_for_type(
-            &descriptor,
-            Some("subtitle_provider"),
-            PluginLoadSource::Builtin,
-        ) || !descriptor
-            .provider_type()
-            .eq_ignore_ascii_case(provider_type)
-        {
-            return Err("built-in subtitle provider descriptor rejected".to_string());
-        }
-        Ok(())
+        Err(no_builtin_subtitle_provider(provider_type))
     }
 
     fn upsert_runtime_plugin_record(
@@ -2871,7 +2746,7 @@ impl SubtitlePluginProvider for WasmSubtitlePluginProvider {
     }
 
     fn builtin_provider_types(&self) -> Vec<String> {
-        builtin_subtitle_provider_types()
+        Vec::new()
     }
 
     fn plugin_version_for_provider(&self, provider_type: &str) -> Option<String> {
@@ -2965,7 +2840,8 @@ impl DynamicSubtitlePluginProvider {
 
 impl SubtitlePluginProvider for DynamicSubtitlePluginProvider {
     fn builtin_descriptor_for_provider(&self, provider_type: &str) -> Option<PluginDescriptor> {
-        parse_builtin_descriptor(builtin_subtitle_asset_for_provider(provider_type)?).ok()
+        let _ = provider_type;
+        None
     }
 
     fn restore_builtin_plugin_with_settings(
@@ -2973,19 +2849,9 @@ impl SubtitlePluginProvider for DynamicSubtitlePluginProvider {
         provider_type: &str,
         settings: std::collections::BTreeMap<String, String>,
     ) -> Result<(), String> {
-        let asset = builtin_subtitle_asset_for_provider(provider_type)
-            .ok_or("builtin settings target is unavailable")?;
-        let mut record = WasmSubtitlePluginProvider::prepare_builtin_asset_record(asset)?;
-        record.loaded = record.loaded.with_settings(settings);
-        let mut guard = self
-            .inner
-            .write()
-            .expect("DynamicSubtitlePluginProvider lock poisoned");
-        let guard = &mut *guard;
-        let affected =
-            insert_loaded_plugin(&mut guard.plugins, &mut guard.aliases, record, true, false);
-        self.invalidate_provider_keys(&affected);
-        Ok(())
+        // This build ships no built-in subtitle provider to apply them to.
+        let _ = (provider_type, settings);
+        Err("builtin settings target is unavailable".to_string())
     }
 
     fn reload_runtime_plugins_with_builtin_settings(
@@ -3076,7 +2942,7 @@ impl SubtitlePluginProvider for DynamicSubtitlePluginProvider {
     }
 
     fn builtin_provider_types(&self) -> Vec<String> {
-        builtin_subtitle_provider_types()
+        Vec::new()
     }
 
     fn plugin_version_for_provider(&self, provider_type: &str) -> Option<String> {
@@ -3214,11 +3080,8 @@ impl SubtitlePluginProvider for DynamicSubtitlePluginProvider {
     }
 }
 
-fn builtin_subtitle_asset_for_provider(
-    provider_type: &str,
-) -> Option<crate::builtins::BuiltinPluginAsset> {
-    let _ = provider_type;
-    None
+fn no_builtin_subtitle_provider(provider_type: &str) -> String {
+    format!("no built-in subtitle plugin is available for provider '{provider_type}'")
 }
 
 fn host_binding_cache_key(host_bindings: &HashMap<PluginHostBindingId, String>) -> String {
@@ -3564,10 +3427,6 @@ pub fn build_subtitle_plugin_provider(
         provider = provider.with_external_plugin(*plugin);
     }
 
-    for asset in crate::builtins::SUBTITLE_BUILTINS {
-        provider = provider.with_builtin_asset(*asset);
-    }
-
     for provider_type in disabled_builtins {
         provider = provider.without_provider_type(provider_type);
     }
@@ -3583,10 +3442,6 @@ pub fn build_subtitle_plugin_provider_from_runtime_plugins(
 
     for plugin in runtime_plugins.iter().cloned() {
         provider = provider.with_runtime_plugin(plugin);
-    }
-
-    for asset in crate::builtins::SUBTITLE_BUILTINS {
-        provider = provider.with_builtin_asset(*asset);
     }
 
     for provider_type in disabled_builtins {
@@ -4598,12 +4453,12 @@ mod tests {
     };
     use std::assert_matches;
 
-    fn builtin_descriptor(asset: crate::builtins::BuiltinPluginAsset) -> PluginDescriptor {
-        serde_json::from_str(asset.descriptor_json).expect("built-in descriptor")
+    fn builtin_descriptor(builtin: crate::builtins::BuiltinIndexer) -> PluginDescriptor {
+        serde_json::from_str(builtin.descriptor_json()).expect("built-in descriptor")
     }
 
     #[test]
-    fn embedded_builtins_run_natively() {
+    fn builtins_run_natively() {
         for (asset, provider) in [
             (NEWZNAB, scryer_nab::providers::NabProvider::Newznab),
             (TORZNAB, scryer_nab::providers::NabProvider::Torznab),
@@ -4614,24 +4469,18 @@ mod tests {
     }
 
     #[test]
-    fn overrides_and_other_releases_run_as_components() {
-        // Installed bytes, even of the identical release under the same name.
-        let wasm = crate::builtins::decode_builtin_wasm(NEWZNAB).expect("embedded wasm");
+    fn overrides_run_as_components() {
+        // Installed bytes under the built-in's own name and release.
+        let wasm = b"synthetic-component".to_vec();
         let installed = LoadedPlugin::from_owned(builtin_descriptor(NEWZNAB), wasm.clone())
             .with_load_source(PluginLoadSource::External { first_party: true });
         assert_eq!(installed.native_indexer(), None);
+        assert_eq!(installed.materialize_wasm().unwrap(), wasm);
         // Owned bytes keep the component path whatever their load source.
         let owned_builtin = LoadedPlugin::from_owned(builtin_descriptor(NEWZNAB), wasm)
             .with_load_source(PluginLoadSource::Builtin);
         assert_eq!(owned_builtin.native_indexer(), None);
-        // An embedded asset whose descriptor names another release.
-        let mut descriptor = builtin_descriptor(NEWZNAB);
-        descriptor.version = "3.2.4".to_string();
-        assert_eq!(
-            LoadedPlugin::from_builtin(descriptor, NEWZNAB).native_indexer(),
-            None
-        );
-        // An embedded asset carried as an external plugin.
+        // A built-in carried as an external plugin.
         let external = LoadedPlugin::from_builtin(builtin_descriptor(NEWZNAB), NEWZNAB)
             .with_load_source(PluginLoadSource::External { first_party: true });
         assert_eq!(external.native_indexer(), None);
@@ -5154,44 +5003,45 @@ mod tests {
     }
 
     #[test]
-    fn embedded_builtin_descriptors_match_current_sdk_line() {
-        for asset in [NEWZNAB, TORZNAB] {
-            let descriptor: PluginDescriptor = serde_json::from_str(asset.descriptor_json)
-                .expect("embedded builtin descriptor should parse");
-            validate_plugin_descriptor_sdk_contract(&descriptor, SDK_VERSION)
-                .expect("embedded builtin should match current SDK line");
+    fn builtin_descriptors_match_current_sdk_line() {
+        for builtin in [NEWZNAB, TORZNAB] {
+            validate_plugin_descriptor_sdk_contract(&builtin_descriptor(builtin), SDK_VERSION)
+                .expect("built-in should match current SDK line");
         }
     }
 
     #[test]
-    fn startup_component_validation_instantiates_bundled_indexers() {
-        for asset in [NEWZNAB, TORZNAB] {
-            let bytes = crate::builtins::decode_builtin_wasm(asset).unwrap();
-            let descriptor = WasmPluginDescriptorLoader
-                .validate_startup_component(&bytes)
-                .expect("trusted replacement must initialize with the current host");
-            let expected: PluginDescriptor = serde_json::from_str(asset.descriptor_json).unwrap();
-            assert_eq!(descriptor.id, expected.id);
+    fn builtin_records_run_natively_and_have_no_component() {
+        for builtin in [NEWZNAB, TORZNAB] {
+            let record = WasmIndexerPluginProvider::prepare_builtin_asset_record(builtin)
+                .expect("builtin loads");
+            assert!(record.loaded.stores_builtin_asset());
+            assert_eq!(record.loaded.native_indexer(), Some(builtin.engine));
+            assert!(record.loaded.materialize_wasm().is_err());
         }
     }
 
     #[test]
-    fn builtin_records_keep_embedded_assets_until_materialized() {
-        let record = WasmIndexerPluginProvider::prepare_builtin_asset_record(NEWZNAB)
-            .expect("builtin loads");
-        assert!(record.loaded.stores_builtin_asset());
+    fn external_component_overrides_builtin_of_the_same_provider() {
+        let provider = WasmIndexerPluginProvider::empty()
+            .with_runtime_plugin(runtime_plugin_load("indexer", "newznab", &[]))
+            .with_builtin_asset(NEWZNAB);
+        let types = provider.available_provider_types();
+        assert_eq!(types.iter().filter(|t| *t == "newznab").count(), 1);
+        let loaded = provider.get_loaded("newznab").unwrap();
+        assert_matches!(loaded.load_source, PluginLoadSource::External { .. });
+        assert_eq!(loaded.native_indexer(), None);
+    }
 
-        let first = record
-            .loaded
-            .materialize_wasm()
-            .expect("builtin should decode on demand");
-        let second = record
-            .loaded
-            .materialize_wasm()
-            .expect("builtin should decode on repeated access");
-
-        assert!(!first.is_empty());
-        assert_eq!(first, second);
+    #[test]
+    fn preparing_a_builtin_reads_its_tracked_descriptor() {
+        let provider = WasmIndexerPluginProvider::empty();
+        for provider_type in ["newznab", "torznab", "Newznab"] {
+            provider
+                .prepare_builtin_provider_type(provider_type)
+                .expect("built-in prepares");
+        }
+        assert!(provider.prepare_builtin_provider_type("nzbgeek").is_err());
     }
 
     #[test]

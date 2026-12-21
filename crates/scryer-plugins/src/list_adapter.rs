@@ -30,8 +30,7 @@ use tracing::{info, warn};
 use crate::loader::{
     LoadedPlugin, LoadedPluginRecord, PluginLoadSource, allowed_hosts_for_descriptor,
     insert_loaded_plugin, load_from_bytes, operator_egress_policy_for_descriptor,
-    parse_builtin_descriptor, remove_loaded_plugin, resolve_loaded_plugin,
-    validate_descriptor_for_type,
+    remove_loaded_plugin, resolve_loaded_plugin, validate_descriptor_for_type,
 };
 use crate::runtime_backing::{PluginInstanceSpec, PluginRuntimeBacking};
 use crate::wasmtime_host::command_host::CommandHost;
@@ -372,18 +371,6 @@ impl WasmListPluginProvider {
         ))
     }
 
-    fn prepare_builtin_asset_record(
-        asset: crate::builtins::BuiltinPluginAsset,
-    ) -> Result<LoadedPluginRecord, String> {
-        let descriptor = parse_builtin_descriptor(asset)?;
-        if !Self::validate(&descriptor, PluginLoadSource::Builtin) {
-            return Err("built-in list provider descriptor rejected".to_string());
-        }
-        Ok(LoadedPluginRecord::new(LoadedPlugin::from_builtin(
-            descriptor, asset,
-        )))
-    }
-
     pub fn with_external_plugin(mut self, plugin: ExternalPluginWasm<'_>) -> Self {
         match Self::prepare_external_plugin_record(plugin) {
             Ok(record) => {
@@ -407,23 +394,6 @@ impl WasmListPluginProvider {
                     insert_loaded_plugin(&mut self.plugins, &mut self.aliases, record, true, true);
             }
             Err(error) => warn!(error = %error, "failed to load runtime list provider plugin"),
-        }
-        self
-    }
-
-    /// Built-ins never displace an installed plugin of the same provider type.
-    pub fn with_builtin_asset(mut self, asset: crate::builtins::BuiltinPluginAsset) -> Self {
-        match Self::prepare_builtin_asset_record(asset) {
-            Ok(record) => {
-                let _ = insert_loaded_plugin(
-                    &mut self.plugins,
-                    &mut self.aliases,
-                    record,
-                    false,
-                    false,
-                );
-            }
-            Err(error) => warn!(error = %error, "failed to load built-in list provider plugin"),
         }
         self
     }
@@ -649,9 +619,6 @@ pub fn build_list_plugin_provider(
     for plugin in external_wasm_bytes {
         provider = provider.with_external_plugin(*plugin);
     }
-    for asset in crate::builtins::LIST_BUILTINS {
-        provider = provider.with_builtin_asset(*asset);
-    }
     for provider_type in disabled_builtins {
         provider = provider.without_provider_type(provider_type);
     }
@@ -665,9 +632,6 @@ pub fn build_list_plugin_provider_from_runtime_plugins(
     let mut provider = WasmListPluginProvider::empty();
     for plugin in runtime_plugins.iter().cloned() {
         provider = provider.with_runtime_plugin(plugin);
-    }
-    for asset in crate::builtins::LIST_BUILTINS {
-        provider = provider.with_builtin_asset(*asset);
     }
     for provider_type in disabled_builtins {
         provider = provider.without_provider_type(provider_type);

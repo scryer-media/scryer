@@ -4468,7 +4468,7 @@ async fn load_runtime_plugins_at_boot(app: &AppUseCase) -> Result<(), String> {
         .load_runtime_plugins_at_boot()
         .await
         .map_err(|error| format!("failed to load runtime plugins at boot: {error}"))?;
-    scryer_plugins::schedule_plugin_rehydration(&report.loaded, &report.disabled_builtins);
+    scryer_plugins::schedule_plugin_rehydration(&report.loaded);
     Ok(())
 }
 

@@ -247,37 +247,12 @@ impl AppUseCase {
         }
 
         if installation.is_builtin && installation.source_kind == PluginSourceKind::Downloaded {
-            let mut builtin_by_key = self.builtin_seed_by_key();
-            let builtin_seed = builtin_by_key
-                .remove(&builtin_lookup_key(
-                    &installation.plugin_type,
-                    &installation.provider_type,
+            let reverted = self.reverted_to_bundled(&installation)?.ok_or_else(|| {
+                AppError::validation_refused(crate::error_reasons::plugins::CANNOT_REVERT_BUILT_PLUGIN_NO_BUNDLED_DEFINITION_UNAVAILABLE, format!(
+                    "cannot revert built-in plugin '{}' because no bundled definition is available",
+                    plugin_id
                 ))
-                .ok_or_else(|| {
-                    AppError::validation_refused(crate::error_reasons::plugins::CANNOT_REVERT_BUILT_PLUGIN_NO_BUNDLED_DEFINITION_UNAVAILABLE, format!(
-                        "cannot revert built-in plugin '{}' because no bundled definition is available",
-                        plugin_id
-                    ))
-                })?;
-            let mut reverted = installation.clone();
-            reverted.name = builtin_seed.name;
-            reverted.version = builtin_seed.version;
-            reverted.sdk_version = builtin_seed.sdk_version;
-            reverted.sdk_constraint = builtin_seed.sdk_constraint;
-            reverted.scryer_constraint = None;
-            reverted.plugin_type = builtin_seed.plugin_type;
-            reverted.provider_type = builtin_seed.provider_type;
-            reverted.source_kind = PluginSourceKind::Bundled;
-            reverted.wasm_encoding = PluginWasmEncoding::Identity;
-            reverted.wasm_digest_algo = None;
-            reverted.source_url = None;
-            reverted.manifest_url = None;
-            reverted.wasm_digest = None;
-            reverted.artifact_digest = None;
-            reverted.updated_at = Utc::now();
-            if let Some(descriptor) = self.bundled_plugin_descriptor(&reverted) {
-                reverted.descriptor_json = Some(persisted_plugin_descriptor_json(&descriptor)?);
-            }
+            })?;
 
             self.services
                 .customization

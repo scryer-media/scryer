@@ -4179,7 +4179,7 @@ mod tests {
 
     #[tokio::test]
     async fn the_host_refuses_recent_paging_with_an_rss_marker_before_the_plugin_runs() {
-        let client = builtin_newznab_client(IndexerMemoryPolicy::default());
+        let client = test_component_client(IndexerMemoryPolicy::default());
         let request = PluginSearchRequest {
             recent_paging: true,
             rss_catch_up: Some(synthetic_rss_marker()),
@@ -5375,7 +5375,7 @@ mod tests {
 
     #[test]
     fn memory_cap_failures_name_the_indexer_and_the_cap() {
-        let client = builtin_newznab_client(IndexerMemoryPolicy::default());
+        let client = test_component_client(IndexerMemoryPolicy::default());
         let error = client.component_call_error(
             "indexer_search",
             Some(usage(64 * 1024 * 1024, true)),
@@ -5407,23 +5407,11 @@ mod tests {
     }
 
     #[tokio::test(flavor = "multi_thread")]
-    async fn raw_search_page_reads_once_and_resumes_without_gaps() {
-        raw_search_page_reads_once_and_resumes_without_gaps_on(IndexerBackendKind::Component).await;
-    }
-
-    #[tokio::test(flavor = "multi_thread")]
     async fn native_raw_search_page_reads_once_and_resumes_without_gaps() {
-        raw_search_page_reads_once_and_resumes_without_gaps_on(IndexerBackendKind::Native).await;
-    }
-
-    async fn raw_search_page_reads_once_and_resumes_without_gaps_on(backend: IndexerBackendKind) {
         use scryer_application::{RawTextSearchPage, RawTextSearchRequest};
         use wiremock::{Mock, MockServer, ResponseTemplate, matchers::query_param};
 
-        for (kind, asset) in [
-            ("newznab", crate::builtins::NEWZNAB),
-            ("torznab", crate::builtins::TORZNAB),
-        ] {
+        for kind in ["newznab", "torznab"] {
             let server = MockServer::start().await;
             Mock::given(query_param("t", "caps"))
                 .respond_with(ResponseTemplate::new(200).set_body_raw(
@@ -5446,32 +5434,8 @@ mod tests {
                 })
                 .mount(&server)
                 .await;
-            let descriptor: PluginDescriptor = serde_json::from_str(asset.descriptor_json).unwrap();
-            let mut config = sample_indexer_config(kind, None);
-            config.base_url = server.uri();
-            config.config_json = Some(
-                serde_json::json!({"base_url": server.uri(), "api_key": "fixture-key"}).to_string(),
-            );
-            let artifact = match backend {
-                IndexerBackendKind::Component => IndexerArtifact::Component(
-                    crate::builtins::decode_builtin_wasm(asset).expect("bundled wasm"),
-                ),
-                IndexerBackendKind::Native => {
-                    IndexerArtifact::Native(asset.native_indexer.expect("pinned built-in").provider)
-                }
-            };
-            let client = WasmIndexerClient::with_artifact(
-                artifact,
-                descriptor,
-                "Raw page fixture".into(),
-                config,
-                None,
-                Arc::new(scryer_application::NullIndexerErrorRecorder),
-                &BTreeMap::new(),
-                chrono::Utc::now(),
-            )
-            .expect("bundled client");
-            assert_eq!(client.component.backend.kind(), backend);
+            let client = native_fixture_client(kind, &server.uri());
+            assert_eq!(client.component.backend.kind(), IndexerBackendKind::Native);
             let mut cursor = None;
             let mut seen = std::collections::HashSet::new();
             // A large limit must not accumulate pages. Nab adapters bound a
@@ -5547,19 +5511,29 @@ mod tests {
 
     /// A built-in indexer on the native engine, against a local fixture.
     fn native_fixture_client(kind: &str, base_url: &str) -> WasmIndexerClient {
-        let asset = match kind {
+        native_fixture_client_with_config(
+            kind,
+            base_url,
+            serde_json::json!({"base_url": base_url, "api_key": "fake-key-0123456789"}).to_string(),
+        )
+    }
+
+    fn native_fixture_client_with_config(
+        kind: &str,
+        base_url: &str,
+        config_json: String,
+    ) -> WasmIndexerClient {
+        let builtin = match kind {
             "torznab" => crate::builtins::TORZNAB,
             _ => crate::builtins::NEWZNAB,
         };
         let descriptor: PluginDescriptor =
-            serde_json::from_str(asset.descriptor_json).expect("built-in descriptor");
+            serde_json::from_str(builtin.descriptor_json()).expect("built-in descriptor");
         let mut config = sample_indexer_config(kind, None);
         config.base_url = base_url.to_string();
-        config.config_json = Some(
-            serde_json::json!({"base_url": base_url, "api_key": "fake-key-0123456789"}).to_string(),
-        );
+        config.config_json = Some(config_json);
         WasmIndexerClient::with_artifact(
-            IndexerArtifact::Native(asset.native_indexer.expect("pinned built-in").provider),
+            IndexerArtifact::Native(builtin.engine),
             descriptor,
             "Native fixture".into(),
             config,
@@ -5887,23 +5861,23 @@ mod tests {
         );
     }
 
-    /// The bundled Newznab component, configured against a closed local port.
-    /// The probes below are actions the component answers without HTTP.
-    fn builtin_newznab_client(policy: IndexerMemoryPolicy) -> WasmIndexerClient {
-        builtin_newznab_client_with_config(policy, None)
-    }
-
-    fn builtin_newznab_client_with_config(
-        policy: IndexerMemoryPolicy,
-        config_json: Option<String>,
-    ) -> WasmIndexerClient {
-        let asset = crate::builtins::NEWZNAB;
-        let wasm = crate::builtins::decode_builtin_wasm(asset).expect("bundled Newznab wasm");
-        let descriptor: PluginDescriptor =
-            serde_json::from_str(asset.descriptor_json).expect("bundled Newznab descriptor");
-        let mut config = sample_indexer_config("newznab", None);
+    /// The tracked test indexer component (`test-plugins/test-indexer`), which
+    /// the nextest setup script builds, configured against a closed local
+    /// port. The probes below are actions the component answers without HTTP.
+    fn test_component_client(policy: IndexerMemoryPolicy) -> WasmIndexerClient {
+        let fixtures = std::env::var_os("SCRYER_TEST_PLUGIN_FIXTURES_DIR")
+            .map(std::path::PathBuf::from)
+            .expect("cargo nextest must build the test plugin fixture before this test");
+        let wasm = std::fs::read(fixtures.join("test-indexer").join("plugin.wasm"))
+            .expect("test indexer fixture");
+        let descriptor =
+            scryer_application::PluginDescriptorLoader::load_descriptor_from_wasm_bytes(
+                &crate::WasmPluginDescriptorLoader,
+                &wasm,
+            )
+            .expect("test indexer descriptor");
+        let mut config = sample_indexer_config(descriptor.provider_type(), None);
         config.base_url = "http://127.0.0.1:9".to_string();
-        config.config_json = config_json;
         let mut client = WasmIndexerClient::new_component_with_plugin_settings(
             wasm,
             descriptor,
@@ -5914,7 +5888,7 @@ mod tests {
             &BTreeMap::new(),
             chrono::Utc::now(),
         )
-        .expect("bundled Newznab client");
+        .expect("test indexer client");
         Arc::get_mut(&mut client.component)
             .expect("fresh component")
             .memory_policy = policy;
@@ -5923,9 +5897,11 @@ mod tests {
 
     #[tokio::test]
     async fn configured_credential_parameter_reaches_host_search_metadata() {
-        let client = builtin_newznab_client_with_config(
-            IndexerMemoryPolicy::default(),
-            Some(serde_json::json!({"provider_profile": "custom", "api_key_parameter": "access.key"}).to_string()),
+        let client = native_fixture_client_with_config(
+            "newznab",
+            "http://127.0.0.1:9",
+            serde_json::json!({"provider_profile": "custom", "api_key_parameter": "access.key"})
+                .to_string(),
         );
         assert_eq!(client.credential_parameter.as_deref(), Some("access.key"));
         let response = serde_json::from_value(serde_json::json!({
@@ -5966,7 +5942,7 @@ mod tests {
 
     #[tokio::test(flavor = "multi_thread")]
     async fn small_interactive_store_is_retained_between_calls() {
-        let client = builtin_newznab_client(IndexerMemoryPolicy::default());
+        let client = test_component_client(IndexerMemoryPolicy::default());
         run_probe_action(&client, IndexerErrorOperation::InteractiveSearch).await;
         let actor = client.component.actor.lock().await;
         let usage = actor
@@ -5984,7 +5960,7 @@ mod tests {
 
     #[tokio::test(flavor = "multi_thread")]
     async fn store_above_the_watermark_is_dropped_after_the_call() {
-        let client = builtin_newznab_client(IndexerMemoryPolicy {
+        let client = test_component_client(IndexerMemoryPolicy {
             retain_watermark_bytes: 1,
             ..IndexerMemoryPolicy::default()
         });
@@ -6000,7 +5976,7 @@ mod tests {
 
     #[tokio::test(flavor = "multi_thread")]
     async fn rss_invocation_always_drops_the_store() {
-        let client = builtin_newznab_client(IndexerMemoryPolicy::default());
+        let client = test_component_client(IndexerMemoryPolicy::default());
         run_probe_action(&client, IndexerErrorOperation::InteractiveSearch).await;
         assert!(client.component.actor.lock().await.is_some());
         run_probe_action(&client, IndexerErrorOperation::RssSync).await;

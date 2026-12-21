@@ -849,18 +849,14 @@ mod tests {
     use std::assert_matches;
     use std::sync::OnceLock;
 
-    use scryer_application::PluginDescriptorLoader;
     use scryer_plugin_sdk::{PluginDescriptor, ProviderDescriptor};
 
     fn descriptor() -> PluginDescriptor {
         static DESCRIPTOR: OnceLock<PluginDescriptor> = OnceLock::new();
         DESCRIPTOR
             .get_or_init(|| {
-                let wasm = crate::builtins::decode_builtin_wasm(crate::builtins::NEWZNAB)
-                    .expect("materialized Newznab component");
-                let descriptor = crate::WasmPluginDescriptorLoader
-                    .load_descriptor_from_wasm_bytes(&wasm)
-                    .expect("Newznab component descriptor");
+                let descriptor = crate::loader::parse_builtin_descriptor(crate::builtins::NEWZNAB)
+                    .expect("built-in Newznab descriptor");
                 assert_eq!(descriptor.id, "newznab");
                 descriptor
             })

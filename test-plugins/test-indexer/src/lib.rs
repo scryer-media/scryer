@@ -5,14 +5,16 @@
 //! host imports is a stand-in sign-in session: `checkCaptcha` opens one in
 //! component state and shows an image challenge, and a search made with an
 //! answer signs that session in and names it in the result title, so tests can
-//! see which session a client started from. The descriptor lives in
+//! see which session a client started from. Any other action is refused
+//! in-band with `unsupported`. The descriptor lives in
 //! `test-indexer-descriptor` so the xtask fixture builder can embed the same
 //! bytes as the artifact's custom section.
 
 use scryer::indexer::host;
 use scryer_plugin_sdk::command::{PluginActionRequest, PluginActionResponse};
 use scryer_plugin_sdk::{
-    PluginResult, PluginSearchRequest, PluginSearchResponse, PluginSearchResult,
+    PluginError, PluginErrorCode, PluginResult, PluginSearchRequest, PluginSearchResponse,
+    PluginSearchResult,
 };
 use std::collections::HashMap;
 
@@ -76,7 +78,16 @@ impl Guest for TestIndexer {
         let request: PluginActionRequest =
             serde_json::from_slice(&request).map_err(|_| InvocationError::InvalidResponse)?;
         if request.action != "checkCaptcha" {
-            return Err(InvocationError::Failed);
+            // Answered in-band, so the invocation returns to the host the way
+            // a plugin's own refusal does.
+            return serde_json::to_vec(&PluginResult::<PluginActionResponse>::Err(PluginError {
+                code: PluginErrorCode::Unsupported,
+                public_message: "unsupported action".to_string(),
+                debug_message: None,
+                retry_after_seconds: None,
+                details: None,
+            }))
+            .map_err(|_| InvocationError::Failed);
         }
         if host::state_get(SESSION_KEY).is_none() {
             host::state_cas(SESSION_KEY, None, Some(b"challenge-session"));

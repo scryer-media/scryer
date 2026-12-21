@@ -368,6 +368,43 @@ impl AppUseCase {
         }
     }
 
+    /// The row an installation becomes when it goes back to the host's own
+    /// built-in, or `None` when the host ships none for its provider. The
+    /// installation's identity, enabled preference and install time are kept;
+    /// everything that described a stored artifact is cleared.
+    fn reverted_to_bundled(
+        &self,
+        installation: &PluginInstallation,
+    ) -> AppResult<Option<PluginInstallation>> {
+        let Some(seed) = self.builtin_seed_by_key().remove(&builtin_lookup_key(
+            &installation.plugin_type,
+            &installation.provider_type,
+        )) else {
+            return Ok(None);
+        };
+        let mut reverted = installation.clone();
+        reverted.name = seed.name;
+        reverted.version = seed.version;
+        reverted.sdk_version = seed.sdk_version;
+        reverted.sdk_constraint = seed.sdk_constraint;
+        reverted.scryer_constraint = None;
+        reverted.plugin_type = seed.plugin_type;
+        reverted.provider_type = seed.provider_type;
+        reverted.source_kind = PluginSourceKind::Bundled;
+        reverted.is_builtin = true;
+        reverted.wasm_encoding = PluginWasmEncoding::Identity;
+        reverted.wasm_digest_algo = None;
+        reverted.source_url = None;
+        reverted.manifest_url = None;
+        reverted.wasm_digest = None;
+        reverted.artifact_digest = None;
+        reverted.updated_at = Utc::now();
+        if let Some(descriptor) = self.bundled_plugin_descriptor(&reverted) {
+            reverted.descriptor_json = Some(persisted_plugin_descriptor_json(&descriptor)?);
+        }
+        Ok(Some(reverted))
+    }
+
     async fn bundled_plugin_settings(
         &self,
         installation: &PluginInstallation,
