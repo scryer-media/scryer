@@ -1627,18 +1627,18 @@ fn planned(plan: &CommunityLayoutPlan, id: &str) -> Option<(i32, i32, Option<Str
 }
 
 #[test]
-fn library_numbering_reads_its_tag_and_defaults_to_official() {
+fn library_numbering_reads_its_value_and_defaults_to_official() {
     assert_eq!(
-        LibraryNumbering::from_title_tags(&[]),
+        TitleOptions::default().effective_library_numbering(),
         LibraryNumbering::Official
     );
     assert_eq!(
-        LibraryNumbering::from_title_tags(&["scryer:library-numbering:community".into()]),
+        LibraryNumbering::from_str_or_default("community"),
         LibraryNumbering::Community
     );
     // A value a later release adds reads as Official rather than failing.
     assert_eq!(
-        LibraryNumbering::from_title_tags(&["scryer:library-numbering:dvd".into()]),
+        LibraryNumbering::from_str_or_default("dvd"),
         LibraryNumbering::Official
     );
 }
