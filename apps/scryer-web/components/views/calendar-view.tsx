@@ -588,6 +588,9 @@ export function CalendarView({
     null,
   );
   const hoverTimerRef = useRef<number | null>(null);
+  const eventElementsRef = useRef(
+    new Map<HTMLElement, MountInfo<EventDisplayInfo>["event"]>(),
+  );
 
   const clearHoverTimer = useCallback(() => {
     if (hoverTimerRef.current !== null) {
@@ -739,6 +742,7 @@ export function CalendarView({
       const facetColor = FACET_COLORS[ep.titleFacet] ?? "#6b7280";
       const facetGradient = FACET_GRADIENTS[ep.titleFacet] ?? facetColor;
       const facetRgb = FACET_RGB[ep.titleFacet] ?? "107, 114, 128";
+      eventElementsRef.current.set(arg.el, arg.event);
       arg.el.setAttribute("aria-label", formatTooltip(ep, t, today));
       arg.el.style.setProperty("--scryer-event-color", facetColor);
       arg.el.style.setProperty("--scryer-event-accent", facetColor);
@@ -747,6 +751,24 @@ export function CalendarView({
     },
     [t, today],
   );
+
+  const handleEventWillUnmount = useCallback(
+    (arg: MountInfo<EventDisplayInfo>) => {
+      eventElementsRef.current.delete(arg.el);
+    },
+    [],
+  );
+
+  // The label names the badge, which depends on the day and on the files, and a
+  // mounted event keeps its element: label it again when either changes.
+  useEffect(() => {
+    eventElementsRef.current.forEach((event, el) => {
+      el.setAttribute(
+        "aria-label",
+        formatTooltip(event.extendedProps as CalendarEpisodeItem, t, today),
+      );
+    });
+  }, [events, t, today]);
 
   const renderEventContent = useCallback(
     (arg: EventDisplayInfo) => {
@@ -962,6 +984,7 @@ export function CalendarView({
               eventMouseEnter={handleEventMouseEnter}
               eventMouseLeave={handleEventMouseLeave}
               eventDidMount={handleEventDidMount}
+              eventWillUnmount={handleEventWillUnmount}
               datesSet={handleDatesSet}
               eventContent={renderEventContent}
               eventClass={calendarEventClass}
