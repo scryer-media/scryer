@@ -2933,7 +2933,7 @@ mod tests {
     fn fold_plex_history(
         entries: &[serde_json::Value],
         owner_id: Option<&str>,
-    ) -> (BTreeMap<(String, String), PlexPlays>, usize) {
+    ) -> (BTreeMap<(String, String), PlexPlays>, super::PlexHistoryFold) {
         super::fold_plex_history(&plex_rows(entries), owner_id)
     }
 
