@@ -245,7 +245,7 @@ pub async fn repair_live_title_folders_postgres(
 }
 
 fn recycle_path_setting(raw: &str) -> Option<String> {
-    serde_json::from_str::<String>(raw)
+    scryer_codec::json::from_str::<String>(raw)
         .ok()
         .map(|path| path.trim().to_owned())
         .filter(|path| !path.is_empty())

@@ -319,7 +319,7 @@ fn build_plan(
 }
 
 fn parse_title_tags(tags_json: &str) -> (Option<LegacyRootTag>, Vec<String>) {
-    let tags = serde_json::from_str::<Vec<String>>(tags_json).unwrap_or_default();
+    let tags = scryer_codec::json::from_str::<Vec<String>>(tags_json).unwrap_or_default();
     let mut legacy_root = None;
     let mut cleaned_tags = Vec::new();
 
@@ -356,7 +356,7 @@ fn compare_roots_for_default(left: &RootDescriptor, right: &RootDescriptor) -> O
 }
 
 fn tags_to_json(tags: &[String]) -> AppResult<String> {
-    serde_json::to_string(tags).map_err(repo_err)
+    scryer_codec::json::to_string(tags).map_err(repo_err)
 }
 
 async fn sqlite_libraries(

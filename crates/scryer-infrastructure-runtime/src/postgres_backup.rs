@@ -3,6 +3,9 @@ use std::path::Path;
 
 use async_trait::async_trait;
 use base64::{Engine as _, engine::general_purpose::STANDARD};
+// Backup rows are per-table column maps whose columns are known only at run
+// time, so a row is an open JSON object; sqlx reads JSON columns into the same
+// value. Bytes are read and written through the codec.
 use serde_json::{Map as JsonMap, Value as JsonValue};
 use sqlx::postgres::{PgPool, PgRow};
 use sqlx::{Column, Row, TypeInfo, ValueRef};
@@ -902,7 +905,7 @@ fn logical_json_value(value: JsonValue) -> Option<JsonValue> {
     match value {
         JsonValue::Null => None,
         JsonValue::String(value) => {
-            Some(serde_json::from_str(&value).unwrap_or(JsonValue::String(value)))
+            Some(scryer_codec::json::from_str(&value).unwrap_or(JsonValue::String(value)))
         }
         value => Some(value),
     }

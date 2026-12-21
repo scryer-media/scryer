@@ -341,6 +341,8 @@ async fn read_legacy_db_key_from_pool(
 
 #[deprecated(since = "0.10.0", note = "legacy DB key migration — remove at 1.0.0")]
 async fn clear_legacy_db_key(db: &crate::SqliteServices) -> Result<(), String> {
+    let migrated_marker = scryer_codec::json::to_string("migrated")
+        .map_err(|e| format!("failed to encode legacy DB key marker: {e}"))?;
     let now = chrono::Utc::now().to_rfc3339();
     let updated = sqlx::query(
         "UPDATE settings_values
@@ -361,7 +363,7 @@ async fn clear_legacy_db_key(db: &crate::SqliteServices) -> Result<(), String> {
                LIMIT 1
           )",
     )
-    .bind(serde_json::to_string("migrated").expect("static JSON string"))
+    .bind(migrated_marker)
     .bind("migration")
     .bind(now)
     .bind(SETTINGS_SCOPE_SYSTEM)
@@ -382,7 +384,7 @@ fn parse_string_json(raw: &str) -> Option<String> {
     if trimmed.is_empty() || trimmed == "null" {
         return None;
     }
-    match serde_json::from_str::<serde_json::Value>(trimmed) {
+    match scryer_codec::json::from_str::<serde_json::Value>(trimmed) {
         Ok(serde_json::Value::String(s)) if !s.is_empty() => Some(s),
         _ => None,
     }
