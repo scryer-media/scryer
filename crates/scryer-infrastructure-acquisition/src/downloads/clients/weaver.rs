@@ -1149,6 +1149,22 @@ impl WeaverDownloadClient {
         .await
     }
 
+    /// A read whose answer grows with what Weaver holds: a queue or history
+    /// page, a job list, a job's posted files.
+    async fn graphql_listing<T>(&self, query: &str, variables: Value) -> AppResult<T>
+    where
+        T: DeserializeOwned,
+    {
+        self.graphql_request_bounded(
+            self.read_policy("weaver_graphql_request"),
+            query,
+            variables,
+            WeaverAnswer::Listing,
+        )
+        .await
+        .map_err(AppError::from)
+    }
+
     async fn graphql_request_with_policy<T>(
         &self,
         policy: RequestPolicy,
@@ -1174,6 +1190,20 @@ impl WeaverDownloadClient {
     where
         T: DeserializeOwned,
     {
+        self.graphql_request_bounded(policy, query, variables, WeaverAnswer::Single)
+            .await
+    }
+
+    async fn graphql_request_bounded<T>(
+        &self,
+        policy: RequestPolicy,
+        query: &str,
+        variables: Value,
+        answer: WeaverAnswer,
+    ) -> Result<T, WeaverRequestError>
+    where
+        T: DeserializeOwned,
+    {
         let payload = json!({ "query": query, "variables": variables });
 
         let response = self
@@ -1191,10 +1221,7 @@ impl WeaverDownloadClient {
             .map_err(|error| map_weaver_outbound_error("weaver request", error))?;
 
         let status = response.status();
-        let body = response
-            .text()
-            .await
-            .map_err(|err| weaver_transport_failure("weaver response read", &err))?;
+        let body = read_weaver_reply(response, answer, "weaver response read").await?;
 
         self.observe_schema_refusal(Self::parse_graphql_response_typed(status, &body))
     }
@@ -1298,10 +1325,12 @@ impl WeaverDownloadClient {
             stage = "response_headers_received",
             "weaver submit stage"
         );
-        let body = response
-            .text()
-            .await
-            .map_err(|err| weaver_transport_failure("weaver multipart response read", &err))?;
+        let body = read_weaver_reply(
+            response,
+            WeaverAnswer::Single,
+            "weaver multipart response read",
+        )
+        .await?;
         debug!(
             request_label,
             stage = "response_body_read",
@@ -1489,7 +1518,7 @@ impl WeaverDownloadClient {
         title_id: Option<&str>,
         use_title_filter: bool,
     ) -> AppResult<Vec<WeaverQueueItem>> {
-        self.graphql_request::<QueueItemsPayload>(
+        self.graphql_listing::<QueueItemsPayload>(
             document,
             json!({
                 "filter": if use_title_filter {
@@ -1724,7 +1753,7 @@ impl WeaverDownloadClient {
         let after = offset.map(|value| {
             base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(format!("off:{value}"))
         });
-        self.graphql_request::<HistoryItemsPayload>(
+        self.graphql_listing::<HistoryItemsPayload>(
             document,
             json!({
                 "filter": if use_title_filter && title_id.is_some() {
@@ -1932,7 +1961,7 @@ impl WeaverDownloadClient {
             return Ok(Vec::new());
         };
         let data = match self
-            .graphql_request::<PostedFileNamesPayload>(
+            .graphql_listing::<PostedFileNamesPayload>(
                 graphql_docs::HISTORY_ITEM_POSTED_FILE_NAMES_QUERY,
                 json!({ "id": job_id }),
             )
@@ -1989,7 +2018,7 @@ impl WeaverDownloadClient {
         offset: Option<usize>,
     ) -> AppResult<Vec<WeaverQueueItem>> {
         let data: PublishedJobsPayload = self
-            .graphql_request(
+            .graphql_listing(
                 graphql_docs::JOBS_COMPAT_QUERY,
                 json!({
                     "status": statuses.map(|values| values.to_vec()),
@@ -2592,6 +2621,42 @@ fn map_weaver_outbound_error(operation: &str, error: OutboundHttpError) -> AppEr
 
 /// A request that never produced a usable answer from Weaver: it could not
 /// connect, timed out, or lost the connection mid-response.
+/// How large a Weaver GraphQL answer may be before it is refused unread.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum WeaverAnswer {
+    /// Grows with what Weaver holds: bounded by the JSON decoder's own cap,
+    /// so nothing the decoder would accept is refused at the socket.
+    Listing,
+    /// One job, one mutation result, the version or a metric snapshot.
+    Single,
+}
+
+impl WeaverAnswer {
+    fn max_bytes(self) -> usize {
+        match self {
+            Self::Listing => scryer_codec::json::Limits::DEFAULT.max_bytes,
+            Self::Single => 16 * 1024 * 1024,
+        }
+    }
+}
+
+/// A Weaver reply body as text, refused once it passes the answer's cap.
+async fn read_weaver_reply(
+    response: reqwest::Response,
+    answer: WeaverAnswer,
+    operation: &str,
+) -> AppResult<String> {
+    match scryer_outbound_http::read_body_bounded(response, answer.max_bytes()).await {
+        Ok(bytes) => Ok(super::reply_text(bytes)),
+        Err(scryer_outbound_http::BoundedBodyError::TooLarge { limit }) => Err(
+            AppError::Repository(format!("{operation} failed: reply exceeded {limit} bytes")),
+        ),
+        Err(scryer_outbound_http::BoundedBodyError::Read(error)) => {
+            Err(weaver_transport_failure(operation, &error))
+        }
+    }
+}
+
 fn weaver_transport_failure(operation: &str, error: &reqwest::Error) -> AppError {
     AppError::native_client_failed(
         PluginFailureReason::UpstreamUnavailable,
@@ -3533,6 +3598,12 @@ mod tests {
     use tokio::sync::Semaphore;
 
     use crate::downloads::staged_nzb_store::FileSystemStagedNzbStore;
+
+    #[test]
+    fn listing_answers_get_the_decoder_cap_and_single_answers_less() {
+        assert_eq!(super::WeaverAnswer::Listing.max_bytes(), 256 * 1024 * 1024);
+        assert_eq!(super::WeaverAnswer::Single.max_bytes(), 16 * 1024 * 1024);
+    }
 
     fn test_config(config_json: &str) -> DownloadClientConfig {
         DownloadClientConfig {
