@@ -2167,7 +2167,7 @@ fn parsed_episode_context(parsed: &ParsedReleaseMetadata) -> SubtitleEpisodeCont
 ///
 /// A caller that reads the file to learn its library calls this only after
 /// the permission check passes.
-async fn subtitle_episode_id(
+pub(crate) async fn subtitle_episode_id(
     app: &AppUseCase,
     media_file: &TitleMediaFile,
     links: Option<&[String]>,
@@ -2196,7 +2196,7 @@ async fn subtitle_episode_id(
 
 /// `media_file` carrying its [`subtitle_episode_id`]; borrowed when that is
 /// the episode it already names.
-async fn with_subtitle_episode<'a>(
+pub(crate) async fn with_subtitle_episode<'a>(
     app: &AppUseCase,
     media_file: &'a TitleMediaFile,
     links: Option<&[String]>,

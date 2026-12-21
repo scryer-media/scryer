@@ -4919,5 +4919,120 @@ async fn generation_requires_manage_subtitles_and_an_installed_generator() {
     );
 }
 
+/// Episodes 1 to `count` of season 1 of the series, each linked to the
+/// series file, whose row and name carry no episode.
+async fn link_series_file_to_episodes(fixture: &SubtitleFixture, count: usize) -> Vec<String> {
+    let media_files = &fixture.app.services.library.media_files;
+    let title_id = media_files
+        .get_media_file_by_id(&fixture.series_media_file_id)
+        .await
+        .unwrap()
+        .unwrap()
+        .title_id;
+    let mut linked = Vec::new();
+    for number in 1..=count {
+        let episode = fixture
+            .app
+            .create_episode(
+                &fixture.admin,
+                title_id.clone(),
+                None,
+                "standard".into(),
+                Some(number.to_string()),
+                Some("1".into()),
+                None,
+                None,
+                None,
+                None,
+                false,
+                false,
+            )
+            .await
+            .unwrap();
+        media_files
+            .link_file_to_episode(&fixture.series_media_file_id, &episode.id)
+            .await
+            .unwrap();
+        linked.push(episode.id);
+    }
+    linked
+}
+
+/// An upload for a series file linked to one episode records that episode;
+/// one linked to two records none.
+#[tokio::test]
+async fn an_upload_records_the_episode_a_series_file_is_linked_to() {
+    for (links, expected_single) in [(1, true), (2, false)] {
+        let fixture = seed_fixture(true, StubProviders::Ready).await;
+        let episodes = link_series_file_to_episodes(&fixture, links).await;
+        let uploaded = fixture
+            .app
+            .upload_subtitle(
+                &subtitle_manager_for(&fixture.series_library_id),
+                upload_request(&fixture.series_media_file_id, "fra", SYNTHETIC_SRT),
+            )
+            .await
+            .expect("upload");
+        let expected = expected_single.then(|| episodes[0].clone());
+        assert_eq!(uploaded.episode_id, expected, "{links} links");
+        let stored = fixture
+            .subtitle_downloads
+            .get(&uploaded.id)
+            .await
+            .unwrap()
+            .expect("recorded");
+        assert_eq!(stored.episode_id, expected, "{links} links");
+    }
+}
+
+/// A subtitle generated for a series file linked to one episode records
+/// that episode.
+#[tokio::test]
+async fn a_generated_subtitle_records_the_episode_a_series_file_is_linked_to() {
+    let fixture = seed_fixture(true, StubProviders::Ready).await;
+    let episodes = link_series_file_to_episodes(&fixture, 1).await;
+    let video = std::path::PathBuf::from(
+        fixture
+            .app
+            .services
+            .library
+            .media_files
+            .get_media_file_by_id(&fixture.series_media_file_id)
+            .await
+            .unwrap()
+            .unwrap()
+            .file_path,
+    );
+    let sup = video.with_extension("sup");
+    std::fs::write(&sup, SYNTHETIC_SUP).unwrap();
+    *fixture.search_control.generator_output.lock().unwrap() = Some(RECOGNISED_SRT.to_vec());
+    fixture
+        .app
+        .upsert_system_setting_json("subtitles.ocr_enabled", &true, None)
+        .await
+        .expect("turn OCR on");
+
+    let mut events = fixture.app.runtime.jobs.job_run_tracker.subscribe();
+    let accepted = fixture
+        .app
+        .start_subtitle_generation(
+            &fixture.admin,
+            &fixture.series_media_file_id,
+            &sup_source(&sup),
+            Some("fra".to_string()),
+        )
+        .await
+        .expect("accepted");
+    let run = wait_subtitle_batch(&mut events, &accepted.id).await;
+    assert_eq!(run.activity.outcome_reason, None, "{run:?}");
+    let dest = video.with_extension("fra.srt");
+    let rows = fixture.subtitle_downloads.rows.lock().await;
+    let record = rows
+        .iter()
+        .find(|row| row.file_path == dest.to_string_lossy())
+        .expect("recorded");
+    assert_eq!(record.episode_id.as_deref(), Some(episodes[0].as_str()));
+}
+
 mod cleanup;
 mod ocr;
