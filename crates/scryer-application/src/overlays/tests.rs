@@ -308,6 +308,7 @@ fn sample_values_resolve_through_the_same_vocabulary_as_titles() {
         series_status: None,
         video_codec: None,
         source: None,
+        genre: None,
         lifecycle_days_left: None,
     };
     let from_sample = OverlayFields::from_sample(&sample).expect("valid sample");
@@ -891,4 +892,107 @@ fn a_countdown_copy_saved_during_a_refresh_keeps_the_route_open() {
     flag.finish_read(read, false);
     flag.note_saved(std::slice::from_ref(&copy));
     assert!(flag.may_exist());
+}
+
+fn genres(pairs: &[(&str, &str)]) -> Vec<OverlayGenre> {
+    pairs
+        .iter()
+        .map(|(key, name)| OverlayGenre::from_tag(key, name).expect("genre key"))
+        .collect()
+}
+
+#[test]
+fn genre_fields_list_every_genre_and_label_the_first_ones() {
+    let fields = OverlayFields::default().with_genres(&genres(&[
+        ("canonical:genre:science-fiction", "Science Fiction"),
+        ("canonical:genre:action", "Action"),
+        ("canonical:genre:drama", "Drama"),
+        ("canonical:genre:thriller", "Thriller"),
+    ]));
+    let values = fields.template_values();
+    assert_eq!(values["genre"], "science-fiction,action,drama,thriller");
+    assert_eq!(values["genre_label"], "Science Fiction");
+    assert_eq!(values["genres_label"], "Science Fiction / Action / Drama");
+    assert_eq!(
+        condition_value_set("genre", &values["genre"]),
+        ["science-fiction", "action", "drama", "thriller"]
+    );
+    assert!(!fields.is_empty());
+}
+
+#[test]
+fn genre_tags_need_a_canonical_genre_key_and_a_slug() {
+    assert_eq!(
+        OverlayGenre::from_tag("Canonical:Genre:Boys-Love", "  "),
+        Some(OverlayGenre {
+            token: "boys-love".into(),
+            name: "boys-love".into(),
+        })
+    );
+    for key in [
+        "canonical:theme:space",
+        "canonical:genre:",
+        "canonical:genre:sci fi",
+        "canonical:genre:a--b",
+        "genre:drama",
+    ] {
+        assert_eq!(OverlayGenre::from_tag(key, "Name"), None, "{key}");
+    }
+    assert!(is_possible_condition_value("genre", "science-fiction"));
+    assert!(!is_possible_condition_value("genre", "Science Fiction"));
+    assert!(!is_possible_condition_value("genre", ""));
+    assert_eq!(genre_token(" Science Fiction "), "science-fiction");
+    assert_eq!(genre_token("Boys' Love"), "boys-love");
+}
+
+#[test]
+fn posters_without_genres_keep_their_input_hash() {
+    // The canonical lines as the first release wrote them: no genre field.
+    let fields = OverlayFields::aggregate(&[uhd_dv_atmos()]);
+    let canonical = fields.canonical();
+    assert!(!canonical.contains("genre"), "{canonical}");
+    assert_eq!(canonical.lines().count(), TEMPLATE_FIELDS.len() - 3);
+
+    // A template that names no genre field ignores the title's genres.
+    let with_genres = fields
+        .clone()
+        .with_genres(&genres(&[("canonical:genre:drama", "Drama")]));
+    let version = template_version("<svg/>");
+    assert_eq!(
+        input_hash(
+            "original",
+            &version,
+            &with_genres.clone().for_template("<svg/>")
+        ),
+        input_hash("original", &version, &fields)
+    );
+    // One that does redraws when they change.
+    let genre_template = r#"<svg><text>{{genre_label}}</text></svg>"#;
+    assert_ne!(
+        input_hash(
+            "original",
+            &version,
+            &with_genres.for_template(genre_template)
+        ),
+        input_hash("original", &version, &fields.for_template(genre_template))
+    );
+}
+
+#[test]
+fn sample_genres_are_named_and_bounded() {
+    let fields = OverlayFields::from_sample(&OverlaySampleValues {
+        genre: Some("Science Fiction, Action, science fiction".into()),
+        ..OverlaySampleValues::default()
+    })
+    .expect("valid sample");
+    assert_eq!(fields.template_values()["genre"], "science-fiction,action");
+    let error = OverlayFields::from_sample(&OverlaySampleValues {
+        genre: Some("x".repeat(MAX_SAMPLE_GENRE_CHARS + 1)),
+        ..OverlaySampleValues::default()
+    })
+    .expect_err("refused");
+    assert_eq!(
+        error.validation_reason(),
+        Some(reasons::PREVIEW_SAMPLE_INVALID)
+    );
 }

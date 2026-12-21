@@ -8846,6 +8846,7 @@ const nb: LocaleDictionary = {
   "settings.overlays.badgeKindHdr": "HDR",
   "settings.overlays.badgeKindAudio": "Lyd",
   "settings.overlays.badgeKindEdition": "Utgave",
+  "settings.overlays.badgeKindGenre": "Sjanger",
   "settings.overlays.badgeKindStatus": "Seriestatus",
   "settings.overlays.badgeKindRatings": "Vurderinger",
   "settings.overlays.ratingSources": "Kilder",
@@ -8921,6 +8922,8 @@ const nb: LocaleDictionary = {
   "settings.overlays.conditionNever": "Aldri",
   "settings.overlays.editionValuesHelp":
     "Utgavenavn, atskilt med komma, for eksempel Director's Cut, Extended. La Vis når stå tom for å vise for alle utgaver. Skjul vinner.",
+  "settings.overlays.genreValuesHelp":
+    "Sjangernavn slik Scryer viser dem, atskilt med komma, for eksempel Science Fiction, Comedy. La Vis når stå tom for å vise for alle sjangre. Skjul vinner.",
   "settings.overlays.positionX": "X",
   "settings.overlays.positionY": "Y",
   "settings.overlays.width": "Bredde",

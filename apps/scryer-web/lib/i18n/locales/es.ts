@@ -15343,6 +15343,7 @@ const es: LocaleDictionary = {
   "settings.overlays.badgeKindHdr": "HDR",
   "settings.overlays.badgeKindAudio": "Sonido",
   "settings.overlays.badgeKindEdition": "Edición",
+  "settings.overlays.badgeKindGenre": "Género",
   "settings.overlays.badgeKindStatus": "Estado de la serie",
   "settings.overlays.badgeKindRatings": "Valoraciones",
   "settings.overlays.ratingSources": "Fuentes",
@@ -15417,6 +15418,8 @@ const es: LocaleDictionary = {
   "settings.overlays.conditionNever": "Nunca",
   "settings.overlays.editionValuesHelp":
     "Nombres de edición separados por comas, por ejemplo Director's Cut, Extended. Deja Mostrar cuando vacío para mostrarla en todas las ediciones. Ocultar tiene prioridad.",
+  "settings.overlays.genreValuesHelp":
+    "Nombres de género tal como los muestra Scryer, separados por comas, por ejemplo Science Fiction, Comedy. Deja Mostrar cuando vacío para mostrarla en todos los géneros. Ocultar tiene prioridad.",
   "settings.overlays.positionX": "X",
   "settings.overlays.positionY": "Y",
   "settings.overlays.width": "Ancho",

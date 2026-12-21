@@ -8919,6 +8919,7 @@ const pl: LocaleDictionary = {
   "settings.overlays.badgeKindHdr": "HDR",
   "settings.overlays.badgeKindAudio": "Dźwięk",
   "settings.overlays.badgeKindEdition": "Edycja",
+  "settings.overlays.badgeKindGenre": "Gatunek",
   "settings.overlays.badgeKindStatus": "Stan serialu",
   "settings.overlays.badgeKindRatings": "Oceny",
   "settings.overlays.ratingSources": "Źródła",
@@ -8996,6 +8997,8 @@ const pl: LocaleDictionary = {
   "settings.overlays.conditionNever": "Nigdy",
   "settings.overlays.editionValuesHelp":
     "Nazwy edycji oddzielone przecinkami, na przykład Director's Cut, Extended. Pozostaw „Pokazuj, gdy” puste, aby pokazywać dla każdej edycji. Ukrywanie ma pierwszeństwo.",
+  "settings.overlays.genreValuesHelp":
+    "Nazwy gatunków w postaci, w jakiej pokazuje je Scryer, oddzielone przecinkami, na przykład Science Fiction, Comedy. Pozostaw „Pokazuj, gdy” puste, aby pokazywać dla każdego gatunku. Ukrywanie ma pierwszeństwo.",
   "settings.overlays.positionX": "X",
   "settings.overlays.positionY": "Y",
   "settings.overlays.width": "Szerokość",

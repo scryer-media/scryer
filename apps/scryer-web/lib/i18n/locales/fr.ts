@@ -15405,6 +15405,7 @@ const fr: LocaleDictionary = {
   "settings.overlays.badgeKindHdr": "HDR",
   "settings.overlays.badgeKindAudio": "Son",
   "settings.overlays.badgeKindEdition": "Édition",
+  "settings.overlays.badgeKindGenre": "Genre",
   "settings.overlays.badgeKindStatus": "État de la série",
   "settings.overlays.badgeKindRatings": "Notes",
   "settings.overlays.ratingSources": "Sources",
@@ -15480,6 +15481,8 @@ const fr: LocaleDictionary = {
   "settings.overlays.conditionNever": "Jamais",
   "settings.overlays.editionValuesHelp":
     "Noms d’édition séparés par des virgules, par exemple Director's Cut, Extended. Laissez Afficher si vide pour afficher le badge pour toutes les éditions. Masquer l’emporte.",
+  "settings.overlays.genreValuesHelp":
+    "Noms de genre tels que Scryer les affiche, séparés par des virgules, par exemple Science Fiction, Comedy. Laissez Afficher si vide pour afficher le badge pour tous les genres. Masquer l’emporte.",
   "settings.overlays.positionX": "X",
   "settings.overlays.positionY": "Y",
   "settings.overlays.width": "Largeur",

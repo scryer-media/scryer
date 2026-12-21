@@ -8835,6 +8835,7 @@ const uk: LocaleDictionary = {
   "settings.overlays.badgeKindHdr": "HDR",
   "settings.overlays.badgeKindAudio": "Аудіо",
   "settings.overlays.badgeKindEdition": "Видання",
+  "settings.overlays.badgeKindGenre": "Жанр",
   "settings.overlays.badgeKindStatus": "Статус серіалу",
   "settings.overlays.badgeKindRatings": "Рейтинги",
   "settings.overlays.ratingSources": "Джерела",
@@ -8911,6 +8912,8 @@ const uk: LocaleDictionary = {
   "settings.overlays.conditionNever": "Ніколи",
   "settings.overlays.editionValuesHelp":
     "Назви видань через кому, наприклад Director's Cut, Extended. Залиште «Показувати, коли» порожнім, щоб показувати для всіх видань. «Ховати» має пріоритет.",
+  "settings.overlays.genreValuesHelp":
+    "Назви жанрів так, як їх показує Scryer, через кому, наприклад Science Fiction, Comedy. Залиште «Показувати, коли» порожнім, щоб показувати для всіх жанрів. «Ховати» має пріоритет.",
   "settings.overlays.positionX": "X",
   "settings.overlays.positionY": "Y",
   "settings.overlays.width": "Ширина",

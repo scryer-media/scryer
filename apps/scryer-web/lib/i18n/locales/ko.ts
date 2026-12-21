@@ -14699,6 +14699,7 @@ const ko: LocaleDictionary = {
   "settings.overlays.badgeKindHdr": "HDR",
   "settings.overlays.badgeKindAudio": "음향",
   "settings.overlays.badgeKindEdition": "에디션",
+  "settings.overlays.badgeKindGenre": "장르",
   "settings.overlays.badgeKindStatus": "시리즈 상태",
   "settings.overlays.badgeKindRatings": "평점",
   "settings.overlays.ratingSources": "출처",
@@ -14774,6 +14775,8 @@ const ko: LocaleDictionary = {
   "settings.overlays.conditionNever": "표시 안 함",
   "settings.overlays.editionValuesHelp":
     "쉼표로 구분한 에디션 이름입니다(예: Director's Cut, Extended). 모든 에디션에 표시하려면 표시 조건을 비워 두세요. 숨김이 우선합니다.",
+  "settings.overlays.genreValuesHelp":
+    "Scryer에 표시되는 그대로의 장르 이름을 쉼표로 구분해 입력합니다(예: Science Fiction, Comedy). 모든 장르에 표시하려면 표시 조건을 비워 두세요. 숨김이 우선합니다.",
   "settings.overlays.positionX": "X",
   "settings.overlays.positionY": "Y",
   "settings.overlays.width": "너비",

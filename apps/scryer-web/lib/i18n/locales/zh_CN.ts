@@ -13548,6 +13548,7 @@ const zh_CN: LocaleDictionary = {
   "settings.overlays.badgeKindHdr": "HDR",
   "settings.overlays.badgeKindAudio": "声音",
   "settings.overlays.badgeKindEdition": "版本",
+  "settings.overlays.badgeKindGenre": "类型",
   "settings.overlays.badgeKindStatus": "剧集状态",
   "settings.overlays.badgeKindRatings": "评分",
   "settings.overlays.ratingSources": "来源",
@@ -13619,6 +13620,8 @@ const zh_CN: LocaleDictionary = {
   "settings.overlays.conditionNever": "从不",
   "settings.overlays.editionValuesHelp":
     "以逗号分隔的版本名称，例如 Director's Cut, Extended。将“显示条件”留空即可在所有版本上显示。隐藏优先。",
+  "settings.overlays.genreValuesHelp":
+    "按 Scryer 显示的类型名称，以逗号分隔，例如 Science Fiction, Comedy。将“显示条件”留空即可在所有类型上显示。隐藏优先。",
   "settings.overlays.positionX": "X",
   "settings.overlays.positionY": "Y",
   "settings.overlays.width": "宽度",

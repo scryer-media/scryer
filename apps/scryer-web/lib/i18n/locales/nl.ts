@@ -15139,6 +15139,7 @@ const nl: LocaleDictionary = {
   "settings.overlays.badgeKindHdr": "HDR",
   "settings.overlays.badgeKindAudio": "Geluid",
   "settings.overlays.badgeKindEdition": "Editie",
+  "settings.overlays.badgeKindGenre": "Genre",
   "settings.overlays.badgeKindStatus": "Seriestatus",
   "settings.overlays.badgeKindRatings": "Beoordelingen",
   "settings.overlays.ratingSources": "Bronnen",
@@ -15215,6 +15216,8 @@ const nl: LocaleDictionary = {
   "settings.overlays.conditionNever": "Nooit",
   "settings.overlays.editionValuesHelp":
     "Editienamen, gescheiden door komma’s, bijvoorbeeld Director's Cut, Extended. Laat Tonen als leeg om voor elke editie te tonen. Verbergen gaat voor.",
+  "settings.overlays.genreValuesHelp":
+    "Genrenamen zoals Scryer ze toont, gescheiden door komma’s, bijvoorbeeld Science Fiction, Comedy. Laat Tonen als leeg om voor elk genre te tonen. Verbergen gaat voor.",
   "settings.overlays.positionX": "X",
   "settings.overlays.positionY": "Y",
   "settings.overlays.width": "Breedte",

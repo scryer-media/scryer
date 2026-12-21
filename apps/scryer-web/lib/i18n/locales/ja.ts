@@ -15075,6 +15075,7 @@ const ja: LocaleDictionary = {
   "settings.overlays.badgeKindHdr": "HDR",
   "settings.overlays.badgeKindAudio": "音声",
   "settings.overlays.badgeKindEdition": "エディション",
+  "settings.overlays.badgeKindGenre": "ジャンル",
   "settings.overlays.badgeKindStatus": "シリーズの状態",
   "settings.overlays.badgeKindRatings": "評価",
   "settings.overlays.ratingSources": "ソース",
@@ -15151,6 +15152,8 @@ const ja: LocaleDictionary = {
   "settings.overlays.conditionNever": "表示しない",
   "settings.overlays.editionValuesHelp":
     "エディション名をカンマ区切りで入力します（例: Director's Cut, Extended）。すべてのエディションで表示するには「表示する条件」を空欄にします。非表示が優先されます。",
+  "settings.overlays.genreValuesHelp":
+    "Scryer に表示されるジャンル名をカンマ区切りで入力します（例: Science Fiction, Comedy）。すべてのジャンルで表示するには「表示する条件」を空欄にします。非表示が優先されます。",
   "settings.overlays.positionX": "X",
   "settings.overlays.positionY": "Y",
   "settings.overlays.width": "幅",
