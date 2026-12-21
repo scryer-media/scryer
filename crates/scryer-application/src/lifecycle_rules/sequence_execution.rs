@@ -2247,14 +2247,8 @@ impl AppUseCase {
                 "lifecycle Search request targets a different quality profile".to_string(),
             ));
         }
-        let request_hash = blake3::hash(
-            // serde_json on purpose: hashed.
-            serde_json::to_vec(&request_intent)
-                .map_err(|error| AppError::Repository(error.to_string()))?
-                .as_slice(),
-        )
-        .to_hex()
-        .to_string();
+        let request_hash = sequence_search_request_hash(&request_intent)
+            .map_err(|error| AppError::Repository(error.to_string()))?;
         let receipts = self
             .services
             .customization
@@ -3125,8 +3119,8 @@ fn sequence_step_run(
         subject_id: candidate.subject_id.clone(),
         sequence_content_hash: sequence_hash.to_string(),
         step_kind: step.kind.as_wire_str().to_string(),
-        // serde_json on purpose: stored beside a content hash; may be compared byte for byte.
-        intent_json: serde_json::to_string(&SequenceStepIntent {
+        // Decoded later, never compared as text; the content hash is its own field.
+        intent_json: scryer_codec::json::to_string(&SequenceStepIntent {
             step: step.clone(),
             search_request: None,
         })
@@ -3279,6 +3273,16 @@ pub(super) fn persisted_sequence_step_is_compatible(
         && provenance_matches("step_kind", step.kind.as_wire_str())
 }
 
+/// The hash a Search step's job receipts are keyed by: the request it made.
+fn sequence_search_request_hash(
+    request: &SequenceSearchRequest,
+) -> Result<String, crate::helpers::IdentityEncodeError> {
+    // serde_json on purpose: hashed and stored with each receipt; the bytes are
+    // pinned by a golden test.
+    let bytes = serde_json::to_vec(request)?;
+    Ok(blake3::hash(&bytes).to_hex().to_string())
+}
+
 fn sequence_step_intent(intent_json: &str) -> Option<SequenceStepIntent> {
     scryer_codec::json::from_str(intent_json).ok().or_else(|| {
         scryer_codec::json::from_str::<LifecycleActionStep>(intent_json)
@@ -3318,4 +3322,36 @@ fn sequence_terminal_membership(
         created_at: Utc::now(),
         released_at: None,
     })
+}
+
+#[cfg(test)]
+mod request_hash_golden_tests {
+    use super::{SequenceSearchRequest, sequence_search_request_hash};
+
+    /// Pins the bytes and hash of a Search step's request. Receipts already
+    /// stored are keyed by this hash; a change to either side strands them.
+    #[test]
+    fn request_hash_is_pinned_with_and_without_a_profile_slot() {
+        let main = SequenceSearchRequest {
+            wanted_kind: "missing".to_string(),
+            title_id: "title-0001".to_string(),
+            profile_slot: None,
+        };
+        assert_eq!(
+            String::from_utf8(serde_json::to_vec(&main).unwrap()).unwrap(),
+            r#"{"wanted_kind":"missing","title_id":"title-0001"}"#
+        );
+        assert_eq!(sequence_search_request_hash(&main).unwrap(), "__GOLDEN__");
+
+        let added = SequenceSearchRequest {
+            wanted_kind: "cutoff_upgrade".to_string(),
+            title_id: "title-0001".to_string(),
+            profile_slot: Some("slot-4k".to_string()),
+        };
+        assert_eq!(
+            String::from_utf8(serde_json::to_vec(&added).unwrap()).unwrap(),
+            r#"{"wanted_kind":"cutoff_upgrade","title_id":"title-0001","profile_slot":"slot-4k"}"#
+        );
+        assert_eq!(sequence_search_request_hash(&added).unwrap(), "__GOLDEN__");
+    }
 }
