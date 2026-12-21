@@ -8742,7 +8742,7 @@ const de: LocaleDictionary = {
   "episode.quality": "Qualität",
   "episode.missing": "Fehlend",
   "episode.airingToday": "Läuft heute",
-  "episode.notAired": "Noch nicht ausgestrahlt",
+  "episode.notAired": "Nicht ausgestrahlt",
   "episode.noBlockedReleases":
     "Für diese Folge wurden keine blockierten Releases erfasst.",
   "episode.untitledRelease": "Unbenanntes Release",
