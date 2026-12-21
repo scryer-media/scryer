@@ -1450,9 +1450,16 @@ pub(crate) struct NativeReadStop {
 }
 
 impl NativeReadStop {
-    /// Whether the operation was cancelled or is past its deadline.
-    pub(crate) fn should_stop(&self) -> bool {
-        self.cancellation.is_cancelled() || Instant::now() >= self.deadline
+    /// Why the read should stop, if it should. A cancel is reported as one
+    /// even when the deadline has passed too.
+    pub(crate) fn reason(&self) -> Option<scryer_nab::ReadStop> {
+        if self.cancellation.is_cancelled() {
+            Some(scryer_nab::ReadStop::Cancelled)
+        } else if Instant::now() >= self.deadline {
+            Some(scryer_nab::ReadStop::DeadlinePassed)
+        } else {
+            None
+        }
     }
 }
 

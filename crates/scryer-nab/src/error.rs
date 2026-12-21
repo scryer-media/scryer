@@ -5,7 +5,7 @@ use std::fmt;
 use scryer_plugin_sdk::{PluginError, PluginErrorCode, PluginErrorDetails};
 
 use crate::NewznabHitBudgetSnapshot;
-use crate::context::TransportError;
+use crate::context::{ReadFailure, ReadStop, TransportError};
 
 /// Codes beyond the SDK's seven well-known ones that this engine reports.
 ///
@@ -77,14 +77,36 @@ pub enum NabError {
     State(StateError),
     /// The search endpoint could not be built into a URL.
     InvalidEndpoint(url::ParseError),
-    /// The caller abandoned the operation before a further request.
+    /// The caller abandoned the operation, before a further request or
+    /// during a read.
     Cancelled,
+    /// The operation's deadline passed while an answer was being read.
+    ReadTimedOut,
+    /// Reading an answer panicked: a fault in this engine, not in the
+    /// service or the caller.
+    ReadPanicked,
 }
 
 impl NabError {
     /// Whether the local hit budget refused the request.
     pub fn is_hit_budget_exhausted(&self) -> bool {
         matches!(self, Self::HitBudgetExhausted(_))
+    }
+
+    /// Whether the operation ends here whatever pages it already holds: the
+    /// failure is not the service's, so it is never reported as a partial
+    /// answer and never followed by another request.
+    pub(crate) fn ends_operation(&self) -> bool {
+        match self {
+            Self::Cancelled | Self::ReadTimedOut | Self::ReadPanicked => true,
+            Self::Plugin(_)
+            | Self::Transport(_)
+            | Self::ConnectionFeedStatus { .. }
+            | Self::CapabilitiesStatus { .. }
+            | Self::HitBudgetExhausted(_)
+            | Self::State(_)
+            | Self::InvalidEndpoint(_) => false,
+        }
     }
 
     /// The classified plugin error this failure carries, if it is one.
@@ -97,7 +119,9 @@ impl NabError {
             | Self::HitBudgetExhausted(_)
             | Self::State(_)
             | Self::InvalidEndpoint(_)
-            | Self::Cancelled => None,
+            | Self::Cancelled
+            | Self::ReadTimedOut
+            | Self::ReadPanicked => None,
         }
     }
 
@@ -155,6 +179,18 @@ impl NabError {
                     .debug(debug)
                     .build()
             }
+            Self::ReadTimedOut => plugin_error(
+                PluginErrorCode::Temporary,
+                "the request to the service timed out",
+            )
+            .debug(debug)
+            .build(),
+            Self::ReadPanicked => plugin_error(
+                PluginErrorCode::Temporary,
+                "reading the service's answer failed inside Scryer",
+            )
+            .debug(debug)
+            .build(),
             Self::CapabilitiesStatus { .. }
             | Self::HitBudgetExhausted(_)
             | Self::State(_)
@@ -199,11 +235,35 @@ impl fmt::Display for NabError {
             }
             Self::InvalidEndpoint(error) => write!(formatter, "invalid endpoint: {error}"),
             Self::Cancelled => formatter.write_str("the operation was cancelled"),
+            Self::ReadTimedOut => {
+                formatter.write_str("the operation timed out while its answer was being read")
+            }
+            Self::ReadPanicked => {
+                formatter.write_str("reading the answer stopped on an internal fault")
+            }
         }
     }
 }
 
 impl std::error::Error for NabError {}
+
+impl From<ReadStop> for NabError {
+    fn from(stop: ReadStop) -> Self {
+        match stop {
+            ReadStop::Cancelled => Self::Cancelled,
+            ReadStop::DeadlinePassed => Self::ReadTimedOut,
+        }
+    }
+}
+
+impl From<ReadFailure> for NabError {
+    fn from(failure: ReadFailure) -> Self {
+        match failure {
+            ReadFailure::Panicked => Self::ReadPanicked,
+            ReadFailure::Cancelled => Self::Cancelled,
+        }
+    }
+}
 
 impl From<PluginError> for NabError {
     fn from(error: PluginError) -> Self {

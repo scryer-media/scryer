@@ -700,11 +700,13 @@ fn a_read_is_asked_every_256_items_and_stops_when_told() {
 }
 
 #[test]
-fn a_stop_closure_ends_the_read_as_cancelled() {
-    let told = std::cell::Cell::new(false);
-    let stop = || told.replace(true);
-    assert_eq!(
-        parse_feed_probed(&wide_json_page(600), options(100), &StopWhen(&stop)).map(|_| ()),
-        Err(ReadCancelled)
-    );
+fn a_stop_closure_ends_the_read_with_its_reason() {
+    for reason in [ReadStop::Cancelled, ReadStop::DeadlinePassed] {
+        let told = std::cell::Cell::new(false);
+        let stop = || told.replace(true).then_some(reason);
+        assert_eq!(
+            parse_feed_probed(&wide_json_page(600), options(100), &StopWhen(&stop)).map(|_| ()),
+            Err(reason)
+        );
+    }
 }

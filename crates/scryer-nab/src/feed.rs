@@ -59,23 +59,14 @@ impl ReadProbe for Unstoppable {
     }
 }
 
-/// A read stopped partway because its operation was abandoned or ran past
-/// its deadline. Nothing it read is kept.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) struct ReadCancelled;
-
-/// A read that stops once `0` answers true.
-pub(crate) struct StopWhen<'a>(pub(crate) &'a dyn Fn() -> bool);
+/// A read that stops once `0` names a reason to. Nothing it read is kept.
+pub(crate) struct StopWhen<'a>(pub(crate) &'a dyn Fn() -> Option<ReadStop>);
 
 impl ReadProbe for StopWhen<'_> {
-    type Stop = ReadCancelled;
+    type Stop = ReadStop;
 
     fn check(&self) -> Result<(), Self::Stop> {
-        if (self.0)() {
-            Err(ReadCancelled)
-        } else {
-            Ok(())
-        }
+        (self.0)().map_or(Ok(()), Err)
     }
 }
 
