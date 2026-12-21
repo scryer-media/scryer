@@ -903,9 +903,11 @@ impl Disk {
             .map_err(|error| refusal("open", error))?;
         self.note_whole_read(path);
         let handle_mark = |file: &std::fs::File| {
-            self.call("handle_stat", || file.metadata())
-                .map(|metadata| Mark::of(&metadata))
-                .map_err(|error| refusal("read", DiskError::new(DiskVerb::Read, path, error)))
+            self.call("handle_stat", || {
+                file.metadata().and_then(super::copy::regular_file)
+            })
+            .map(|metadata| Mark::of(&metadata))
+            .map_err(|error| refusal("read", DiskError::new(DiskVerb::Read, path, error)))
         };
         let opened = handle_mark(&file)?;
         let mut hasher = ContentHasher::new();
