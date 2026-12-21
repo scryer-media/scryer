@@ -32,6 +32,8 @@ use super::{
 
 #[path = "nzbget_reply.rs"]
 mod reply;
+#[path = "nzbget_wire.rs"]
+mod wire;
 
 use reply::{
     ConfigResult, Element, Entry, Field, GroupsKeys, HistoryKeys, HistoryListing, HistorySelection,
@@ -105,13 +107,6 @@ struct RpcRequest<'a, P> {
 
 /// The parameters of a call that takes none: `[]`.
 const NO_PARAMS: [u8; 0] = [];
-
-/// The reply body as text. Invalid UTF-8 is replaced rather than refused, as
-/// reading the body as text always has; a valid body is not copied.
-fn nzbget_reply_text(bytes: Vec<u8>) -> String {
-    String::from_utf8(bytes)
-        .unwrap_or_else(|error| String::from_utf8_lossy(error.as_bytes()).into_owned())
-}
 
 /// Decodes a JSON-RPC reply and returns its result, or the fault NZBGet
 /// reported. `R` must accept any JSON value: a fault reply's result is never
@@ -188,7 +183,7 @@ struct NzbgetAppendRequest<'a> {
     source_for_payload: &'a str,
     category: &'a str,
     queue_priority: i32,
-    parameters: &'a [Value],
+    parameters: &'a [AppendParameter],
     use_auto_category: bool,
 }
 
@@ -471,15 +466,13 @@ impl NzbgetDownloadClient {
         };
         let request_payload = build_nzbget_append_payload(&placeholder_request, &self.dupe_mode);
 
-        let mut request_payload_for_log =
-            build_nzbget_append_payload(append_request, &self.dupe_mode);
-        if let Some(params) = request_payload_for_log
-            .get_mut("params")
-            .and_then(Value::as_array_mut)
-            && params.len() > 1
-        {
-            params[1] = Value::String("<omitted base64 nzb content>".to_string());
-        }
+        let log_request = NzbgetAppendRequest {
+            source_for_payload: "<omitted base64 nzb content>",
+            ..*append_request
+        };
+        let request_payload_for_log = build_nzbget_append_payload(&log_request, &self.dupe_mode)
+            .redacted()
+            .unwrap_or_default();
 
         let endpoint = self.endpoint();
         tracing::info!(
@@ -849,32 +842,18 @@ impl NzbgetDownloadClient {
         };
         let QueueListing {
             mut items,
+            stages,
             forced_ids,
             fetching_ids,
             ..
         } = queue;
         if let Some((download_paused, post_paused)) = pause_status {
-            for item in &mut items {
-                let processing = item
-                    .attention_reason
-                    .as_deref()
-                    .is_some_and(is_nzbget_postprocessing_status);
+            for (item, stage) in items.iter_mut().zip(&stages) {
                 // NZBGet pauses PAR work and post scripts, and prevents the
                 // next PP stage starting. Running unpack/move/rename, queue
                 // scripts and URL fetching do not obey those pause flags.
-                let paused = if processing {
-                    post_paused
-                        && matches!(
-                            item.attention_reason.as_deref(),
-                            Some(
-                                "PP_QUEUED"
-                                    | "LOADING_PARS"
-                                    | "VERIFYING_SOURCES"
-                                    | "REPAIRING"
-                                    | "VERIFYING_REPAIRED"
-                                    | "EXECUTING_SCRIPT"
-                            )
-                        )
+                let paused = if let Some(stage) = stage {
+                    post_paused && stage.obeys_post_pause()
                 } else {
                     download_paused && !fetching_ids.contains(&item.download_client_item_id)
                 };
@@ -953,6 +932,8 @@ async fn decode_off_runtime<T: Send + 'static>(
 /// The queue as `listgroups` lists it, before the post-processing merge.
 struct QueueListing {
     items: Vec<DownloadQueueItem>,
+    /// The post-processing stage each row's attention reason names, by row.
+    stages: Vec<Option<wire::PpStage>>,
     item_index_by_id: HashMap<String, usize>,
     forced_ids: std::collections::HashSet<String>,
     fetching_ids: std::collections::HashSet<String>,
@@ -1002,7 +983,7 @@ fn nzbget_queue_from_groups(body: &str) -> AppResult<QueueListing> {
         }
     }
 
-    let items: Vec<DownloadQueueItem> = groups
+    let (items, stages): (Vec<DownloadQueueItem>, Vec<Option<wire::PpStage>>) = groups
         .iter()
         .filter_map(|group| {
             let nzb_id = lenient_i64(group.get(Field::NzbId))
@@ -1054,8 +1035,11 @@ fn nzbget_queue_from_groups(body: &str) -> AppResult<QueueListing> {
             let scryer_parameters = extract_nzbget_parameters(group);
             let queue_progress = progress_percent_from_sizes(size_mb, remaining_mb);
             let remaining_seconds = extract_remaining_seconds_from_entry(group);
+            let attention_stage = pp_stage.filter(|_| {
+                state_problem.is_none() && state == DownloadQueueState::Downloading
+            });
 
-            Some(DownloadQueueItem {
+            Some((DownloadQueueItem {
                 supports_pause: true,
                 supports_resume: true,
                 client_job_protocol: None,
@@ -1093,10 +1077,8 @@ fn nzbget_queue_from_groups(body: &str) -> AppResult<QueueListing> {
                 attention_required: state_problem.is_some(),
                 attention_reason: if state_problem.is_some() {
                     state_problem
-                } else if state == DownloadQueueState::Downloading {
-                    pp_stage
                 } else {
-                    None
+                    attention_stage.map(|stage| stage.wire().to_string())
                 },
                 download_client_item_id: nzb_id.to_string(),
                 download_id: scryer_parameters.download_id,
@@ -1116,9 +1098,9 @@ fn nzbget_queue_from_groups(body: &str) -> AppResult<QueueListing> {
                 tracked_import_retry_at: None,
                 seeding: None,
                 attention_declared_extent: None,
-            })
+            }, attention_stage))
         })
-        .collect();
+        .unzip();
 
     let item_index_by_id = items
         .iter()
@@ -1127,6 +1109,7 @@ fn nzbget_queue_from_groups(body: &str) -> AppResult<QueueListing> {
         .collect();
     Ok(QueueListing {
         items,
+        stages,
         item_index_by_id,
         forced_ids,
         fetching_ids,
@@ -1161,6 +1144,7 @@ fn merge_nzbget_postqueue(body: &str, queue: &mut QueueListing) {
     };
     let QueueListing {
         items,
+        stages,
         item_index_by_id,
         forced_ids,
         ..
@@ -1236,15 +1220,13 @@ fn merge_nzbget_postqueue(body: &str, queue: &mut QueueListing) {
             }
             // The deprecated postqueue QUEUED alias loses queue-script
             // detail already supplied by listgroups.
-            let pp_stage = if pp_stage.as_deref() == Some("PP_QUEUED")
-                && existing
-                    .attention_reason
-                    .as_deref()
-                    .is_some_and(|stage| matches!(stage, "QS_EXECUTING" | "QS_QUEUED"))
+            let existing_stage = &mut stages[existing_index];
+            let pp_stage = if pp_stage == Some(wire::PpStage::PpQueued)
+                && existing_stage.is_some_and(wire::PpStage::is_queue_script)
             {
-                existing.attention_reason.clone()
+                *existing_stage
             } else {
-                pp_stage.clone()
+                pp_stage
             };
             existing.state = state;
             existing.progress_percent = progress_percent;
@@ -1273,18 +1255,18 @@ fn merge_nzbget_postqueue(body: &str, queue: &mut QueueListing) {
                 existing.title_name = title_name;
             }
             if state == DownloadQueueState::Downloading && pp_stage.is_some() {
-                existing.attention_reason = pp_stage.clone();
-            } else if existing
-                .attention_reason
-                .as_deref()
-                .is_some_and(is_nzbget_postprocessing_status)
-            {
+                existing.attention_reason = pp_stage.map(|stage| stage.wire().to_string());
+                *existing_stage = pp_stage;
+            } else if existing_stage.is_some() {
                 existing.attention_reason = None;
+                *existing_stage = None;
             }
             existing.is_scryer_origin = existing.is_scryer_origin || scryer_parameters.is_scryer;
             continue;
         }
 
+        let attention_stage = pp_stage.filter(|_| state == DownloadQueueState::Downloading);
+        stages.push(attention_stage);
         items.push(DownloadQueueItem {
             supports_pause: true,
             supports_resume: true,
@@ -1311,11 +1293,7 @@ fn merge_nzbget_postqueue(body: &str, queue: &mut QueueListing) {
             queued_at: None,
             last_updated_at: updated_at,
             attention_required: false,
-            attention_reason: if state == DownloadQueueState::Downloading {
-                pp_stage
-            } else {
-                None
-            },
+            attention_reason: attention_stage.map(|stage| stage.wire().to_string()),
             download_client_item_id: id.clone(),
             download_id: scryer_parameters.download_id,
             import_status: None,
@@ -1415,14 +1393,7 @@ fn history_queue_item_from_nzbget_entry(entry: &Entry<'_>) -> Option<DownloadQue
         .or_else(|| lenient_i64(entry.get(Field::NzbIdCamel)))
         .or_else(|| lenient_i64(entry.get(Field::Id)))
         .filter(|value| *value > 0)?;
-    let status = entry
-        .get(Field::Status)
-        .or_else(|| entry.get(Field::StatusCamel))
-        .and_then(Scalar::as_str)
-        .unwrap_or("");
-    let status_upper = status.to_ascii_uppercase();
-
-    let (state, attention_reason, password_failure) = map_history_state(&status_upper, entry)?;
+    let (state, attention_reason, password_failure) = map_history_state(entry)?;
     let history_ts = lenient_i64(
         entry
             .get(Field::HistoryTime)
@@ -1529,7 +1500,7 @@ async fn read_nzbget_reply(
     operation: &str,
 ) -> AppResult<String> {
     match scryer_outbound_http::read_body_bounded(response, limit).await {
-        Ok(bytes) => Ok(nzbget_reply_text(bytes)),
+        Ok(bytes) => Ok(super::reply_text(bytes)),
         Err(scryer_outbound_http::BoundedBodyError::TooLarge { limit }) => Err(
             AppError::Repository(format!("{operation} failed: reply exceeded {limit} bytes")),
         ),
@@ -1696,15 +1667,24 @@ impl DownloadClient for NzbgetDownloadClient {
         // key is the parameter name and the value is the parameter value.
         // NZBGet stores them as {"Name":…,"Value":…} in responses, but
         // accepts {"*key": "val"} in the append request.
-        let mut parameters: Vec<Value> = vec![
-            json!({"*scryer_facet": facet_str}),
-            json!({"*scryer_import_purpose": request.purpose.as_str()}),
+        let mut parameters = vec![
+            AppendParameter::new(AppendParameterName::Facet, facet_str),
+            AppendParameter::new(
+                AppendParameterName::ImportPurpose,
+                request.purpose.as_str(),
+            ),
         ];
         if !title.id.is_empty() {
-            parameters.insert(0, json!({"*scryer_title_id": title.id.clone()}));
+            parameters.insert(
+                0,
+                AppendParameter::new(AppendParameterName::TitleId, title.id.clone()),
+            );
         }
         if let Some(download_id) = request.download_id {
-            parameters.push(json!({"*scryer_download_id": download_id.to_wire()}));
+            parameters.push(AppendParameter::new(
+                AppendParameterName::DownloadId,
+                download_id.to_wire(),
+            ));
         }
 
         if let Some(imdb_id) = title
@@ -1714,11 +1694,14 @@ impl DownloadClient for NzbgetDownloadClient {
             .map(|id| id.value.trim().to_string())
             .filter(|value| !value.is_empty())
         {
-            parameters.push(json!({"*scryer_imdb_id": imdb_id}));
+            parameters.push(AppendParameter::new(AppendParameterName::ImdbId, imdb_id));
         }
 
         if let Some(password) = source_password {
-            parameters.push(json!({"*Unpack:Password": password}));
+            parameters.push(AppendParameter::new(
+                AppendParameterName::UnpackPassword,
+                password,
+            ));
         }
 
         let result: AppResult<DownloadGrabResult> = async {
@@ -2053,12 +2036,9 @@ fn nzbget_cleanup_payload(
     nzb_id: i64,
     client_id: &str,
 ) -> AppResult<Option<scryer_application::DownloadCleanupPayload>> {
-    let status = history_field_str(entry, Field::Status, Field::StatusCamel)
-        .unwrap_or("")
-        .to_ascii_uppercase();
     // A recovered or stale cleanup claim must recheck the current state.
     // None is reserved for actual absence; a retained job must stop cleanup.
-    if !map_history_state(&status, entry).is_some_and(|(state, _, _)| {
+    if !map_history_state(entry).is_some_and(|(state, _, _)| {
         matches!(
             state,
             DownloadQueueState::Completed | DownloadQueueState::Failed
@@ -2152,14 +2132,7 @@ fn completed_download_from_nzbget_history_entry(
     )
     .filter(|value| *value > 0)?;
     let name = history_entry_name(entry);
-    let status = entry
-        .get(Field::Status)
-        .or_else(|| entry.get(Field::StatusCamel))
-        .and_then(Scalar::as_str)
-        .unwrap_or("");
-    let status_upper = status.to_ascii_uppercase();
-
-    if !map_history_state(&status_upper, entry)
+    if !map_history_state(entry)
         .is_some_and(|(state, _, _)| state == DownloadQueueState::Completed)
     {
         return None;
@@ -2338,67 +2311,37 @@ fn nzbget_delete_commands(is_history: bool) -> (&'static str, &'static str) {
 }
 
 fn queue_state_from_status(status: &str) -> DownloadQueueState {
-    match status.to_ascii_uppercase().as_str() {
-        "QUEUED" => DownloadQueueState::Queued,
-        "PAUSED" => DownloadQueueState::Paused,
-        "DOWNLOADING" | "FETCHING" => DownloadQueueState::Downloading,
-        value if is_nzbget_postprocessing_status(value) => DownloadQueueState::Downloading,
-        _ => DownloadQueueState::Warning,
+    match wire::GroupStatus::from_wire(status) {
+        Some(wire::GroupStatus::Queued) => DownloadQueueState::Queued,
+        Some(wire::GroupStatus::Paused) => DownloadQueueState::Paused,
+        Some(wire::GroupStatus::Downloading | wire::GroupStatus::Fetching) => {
+            DownloadQueueState::Downloading
+        }
+        None if wire::PpStage::from_wire(status).is_some() => DownloadQueueState::Downloading,
+        None => DownloadQueueState::Warning,
     }
 }
 
-fn is_nzbget_postprocessing_status(status: &str) -> bool {
-    find_nzbget_postprocessing_token(status).is_some()
-}
-
-fn find_nzbget_postprocessing_token(value: &str) -> Option<&'static str> {
-    const TOKENS: &[&str] = &[
-        "PP_QUEUED",
-        "LOADING_PARS",
-        "VERIFYING_SOURCES",
-        "REPAIRING",
-        "VERIFYING_REPAIRED",
-        "RENAMING",
-        "UNPACKING",
-        "MOVING",
-        "POST_UNPACK_RENAMING",
-        "EXECUTING_SCRIPT",
-        "PP_FINISHED",
-        "POST_DOWNLOAD_RENAMING",
-        "QS_EXECUTING",
-        "QS_QUEUED",
-    ];
-    TOKENS
-        .iter()
-        .copied()
-        .find(|token| value.eq_ignore_ascii_case(token))
-}
-
-fn extract_postprocessing_stage_from_entry(entry: &Entry<'_>) -> Option<String> {
+fn extract_postprocessing_stage_from_entry(entry: &Entry<'_>) -> Option<wire::PpStage> {
     // Free-text messages and rounded remaining megabytes cannot identify a phase.
     history_field_str(entry, Field::Status, Field::StatusCamel)
-        .and_then(find_nzbget_postprocessing_token)
+        .and_then(wire::PpStage::from_wire)
         .or_else(|| {
             history_field_str(entry, Field::Stage, Field::StageCamel)
-                .and_then(find_nzbget_postprocessing_token)
+                .and_then(wire::PpStage::from_wire)
         })
-        .map(str::to_string)
 }
 
-fn nzbget_postqueue_stage(entry: &Entry<'_>) -> AppResult<String> {
+fn nzbget_postqueue_stage(entry: &Entry<'_>) -> AppResult<wire::PpStage> {
     validate_nzbget_state_alias(entry, Field::Stage, Field::StageCamel)?;
     validate_nzbget_state_alias(entry, Field::Status, Field::StatusCamel)?;
     let raw = history_field_str(entry, Field::Stage, Field::StageCamel)
         .or_else(|| history_field_str(entry, Field::Status, Field::StatusCamel))
         .unwrap_or("");
-    let stage = match raw.to_ascii_uppercase().as_str() {
-        "QUEUED" => "PP_QUEUED",
-        "FINISHED" => "PP_FINISHED",
-        _ => find_nzbget_postprocessing_token(raw).ok_or_else(|| {
-            AppError::Repository(format!("unrecognized NZBGet postqueue stage: {raw}"))
-        })?,
-    };
-    Ok(stage.into())
+    wire::PostqueueAlias::from_wire(raw)
+        .map(wire::PostqueueAlias::stage)
+        .or_else(|| wire::PpStage::from_wire(raw))
+        .ok_or_else(|| AppError::Repository(format!("unrecognized NZBGet postqueue stage: {raw}")))
 }
 
 fn extract_postprocessing_progress_from_entry(entry: &Entry<'_>) -> Option<u8> {
@@ -2522,7 +2465,6 @@ fn extract_remaining_seconds_from_entry(entry: &Entry<'_>) -> Option<i64> {
 /// cascade follows Sonarr; explicit native failures and password holds remain
 /// authoritative even when the other stage fields look successful.
 fn map_history_state(
-    status_upper: &str,
     entry: &Entry<'_>,
 ) -> Option<(
     DownloadQueueState,
@@ -2530,28 +2472,21 @@ fn map_history_state(
     Option<scryer_domain::DownloadPasswordFailure>,
 )> {
     use DownloadQueueState::{Completed, Failed, Warning};
+    use wire::{
+        DeleteStatus, HistoryStatus as S, MarkStatus, StagePasses as _, UnpackStatus, UrlStatus,
+    };
     // An unreadable state is retained for attention: never importable, never
     // cleanup-authorized, and never hidden as if the job were absent.
-    if let Err(error) = validate_nzbget_history_state(entry) {
-        return Some((Warning, Some(nzbget_state_problem_message(error)), None));
-    }
-    let field = |upper, lower| {
-        history_field_str(entry, upper, lower)
-            .unwrap_or("NONE")
-            .to_ascii_uppercase()
+    let state = match validate_nzbget_history_state(entry) {
+        Ok(state) => state,
+        Err(error) => return Some((Warning, Some(nzbget_state_problem_message(error)), None)),
     };
-    let delete = field(Field::DeleteStatus, Field::DeleteStatusCamel);
-    let mark = field(Field::MarkStatus, Field::MarkStatusCamel);
-    if delete == "MANUAL" {
-        return (mark == "BAD")
+    let status = state.status.wire();
+    if state.delete == DeleteStatus::Manual {
+        return (state.mark == MarkStatus::Bad)
             .then(|| (Failed, Some("marked bad and manually deleted".into()), None));
     }
-    let par = field(Field::ParStatus, Field::ParStatusCamel);
-    let unpack = field(Field::UnpackStatus, Field::UnpackStatusCamel);
-    let movement = field(Field::MoveStatus, Field::MoveStatusCamel);
-    let script = field(Field::ScriptStatus, Field::ScriptStatusCamel);
-    let url = field(Field::UrlStatus, Field::UrlStatusCamel);
-    if unpack == "PASSWORD" || status_upper == "WARNING/PASSWORD" {
+    if state.unpack == UnpackStatus::Password || state.status == S::WarningPassword {
         return Some((
             Failed,
             Some(
@@ -2563,59 +2498,84 @@ fn map_history_state(
         ));
     }
     let mut decision = (Completed, None);
-    if !is_nzbget_success_value(&par) {
-        decision = (Failed, Some(format!("par repair failed: {par}")));
+    if !state.par.passes() {
+        decision = (
+            Failed,
+            Some(format!("par repair failed: {}", state.par.wire())),
+        );
     }
-    if unpack == "SPACE" {
+    if state.unpack == UnpackStatus::Space {
         decision = (Warning, Some("unpack failed: disk space".into()));
-    } else if !is_nzbget_success_value(&unpack) {
-        decision = (Failed, Some(format!("unpack failed: {unpack}")));
+    } else if !state.unpack.passes() {
+        decision = (
+            Failed,
+            Some(format!("unpack failed: {}", state.unpack.wire())),
+        );
     }
-    if !is_nzbget_success_value(&movement) {
-        decision = (Warning, Some(format!("move failed: {movement}")));
+    if !state.movement.passes() {
+        decision = (
+            Warning,
+            Some(format!("move failed: {}", state.movement.wire())),
+        );
     }
-    if !is_nzbget_success_value(&script) {
-        decision = (Failed, Some(format!("script failed: {script}")));
+    if !state.script.passes() {
+        decision = (
+            Failed,
+            Some(format!("script failed: {}", state.script.wire())),
+        );
     }
-    if !is_nzbget_success_value(&delete) {
-        let state = if matches!(delete.as_str(), "HEALTH" | "DUPE" | "SCAN" | "COPY" | "BAD") {
-            Failed
-        } else {
-            Warning
+    if !state.delete.passes() {
+        let kind = match state.delete {
+            DeleteStatus::Health
+            | DeleteStatus::Dupe
+            | DeleteStatus::Scan
+            | DeleteStatus::Copy
+            | DeleteStatus::Bad => Failed,
+            DeleteStatus::None | DeleteStatus::Manual | DeleteStatus::Good => Warning,
         };
-        decision = (state, Some(format!("deleted: {delete}")));
+        decision = (kind, Some(format!("deleted: {}", state.delete.wire())));
     }
-    if mark == "BAD" || matches!(url.as_str(), "FAILURE" | "SCAN_FAILURE") {
+    if state.mark == MarkStatus::Bad
+        || matches!(state.url, UrlStatus::Failure | UrlStatus::ScanFailure)
+    {
         return Some((
             Failed,
-            Some(format!("NZBGet terminal failure: {status_upper}")),
+            Some(format!("NZBGet terminal failure: {status}")),
             None,
         ));
     }
     if decision.0 == Completed {
-        decision = match status_upper {
-            "FAILURE/MOVE" => (Warning, Some("move failed: FAILURE".into())),
-            "WARNING/SPACE" => (Warning, Some("unpack failed: disk space".into())),
-            "WARNING/SKIPPED" | "DELETED/GOOD" => (
+        decision = match state.status {
+            S::FailureMove => (Warning, Some("move failed: FAILURE".into())),
+            S::WarningSpace => (Warning, Some("unpack failed: disk space".into())),
+            S::WarningSkipped | S::DeletedGood => (
                 Warning,
-                Some(format!("NZBGet retained history: {status_upper}")),
+                Some(format!("NZBGet retained history: {status}")),
             ),
-            "WARNING/SCRIPT"
-            | "WARNING/DAMAGED"
-            | "WARNING/REPAIRABLE"
-            | "FAILURE/PAR"
-            | "FAILURE/UNPACK"
-            | "FAILURE/HEALTH"
-            | "FAILURE/BAD"
-            | "FAILURE/FETCH"
-            | "FAILURE/SCAN"
-            | "FAILURE/INTERNAL_ERROR"
-            | "DELETED/DUPE"
-            | "DELETED/COPY" => (
+            S::WarningScript
+            | S::WarningDamaged
+            | S::WarningRepairable
+            | S::FailurePar
+            | S::FailureUnpack
+            | S::FailureHealth
+            | S::FailureBad
+            | S::FailureFetch
+            | S::FailureScan
+            | S::FailureInternalError
+            | S::DeletedDupe
+            | S::DeletedCopy => (
                 Failed,
-                Some(format!("NZBGet terminal failure: {status_upper}")),
+                Some(format!("NZBGet terminal failure: {status}")),
             ),
-            _ => decision,
+            S::SuccessAll
+            | S::SuccessUnpack
+            | S::SuccessPar
+            | S::SuccessHealth
+            | S::SuccessGood
+            | S::SuccessMark
+            | S::WarningHealth
+            | S::WarningPassword
+            | S::DeletedManual => decision,
         };
     }
     Some((decision.0, decision.1, None))
@@ -2623,146 +2583,132 @@ fn map_history_state(
 
 /// Reject incomplete or unrecognized observations instead of treating an
 /// unreadable listing as proof that a job disappeared or completed.
-fn validate_nzbget_history_state(entry: &Entry<'_>) -> AppResult<()> {
+fn validate_nzbget_history_state(entry: &Entry<'_>) -> AppResult<wire::HistoryState> {
+    use wire::{
+        DeleteStatus, HistoryStatus as S, MarkStatus, ParStatus, StagePasses as _, StepStatus,
+        UnpackStatus, UrlStatus,
+    };
     validate_nzbget_state_alias(entry, Field::Status, Field::StatusCamel)?;
-    let status = history_field_str(entry, Field::Status, Field::StatusCamel)
-        .unwrap_or("")
-        .to_ascii_uppercase();
-    if !matches!(
-        status.as_str(),
-        "SUCCESS/ALL"
-            | "SUCCESS/UNPACK"
-            | "SUCCESS/PAR"
-            | "SUCCESS/HEALTH"
-            | "SUCCESS/GOOD"
-            | "SUCCESS/MARK"
-            | "FAILURE/PAR"
-            | "FAILURE/UNPACK"
-            | "FAILURE/MOVE"
-            | "FAILURE/HEALTH"
-            | "FAILURE/BAD"
-            | "FAILURE/FETCH"
-            | "FAILURE/SCAN"
-            | "FAILURE/INTERNAL_ERROR"
-            | "WARNING/DAMAGED"
-            | "WARNING/REPAIRABLE"
-            | "WARNING/HEALTH"
-            | "WARNING/SPACE"
-            | "WARNING/PASSWORD"
-            | "WARNING/SCRIPT"
-            | "WARNING/SKIPPED"
-            | "DELETED/MANUAL"
-            | "DELETED/DUPE"
-            | "DELETED/GOOD"
-            | "DELETED/COPY"
-    ) {
-        return Err(AppError::Repository(format!(
-            "unrecognized NZBGet history status: {status}"
-        )));
+    let raw_status = history_field_str(entry, Field::Status, Field::StatusCamel).unwrap_or("");
+    let status = S::from_wire(raw_status).ok_or_else(|| {
+        AppError::Repository(format!(
+            "unrecognized NZBGet history status: {}",
+            raw_status.to_ascii_uppercase()
+        ))
+    })?;
+    fn stage<T>(
+        entry: &Entry<'_>,
+        upper: Field,
+        lower: Field,
+        from_wire: fn(&str) -> Option<T>,
+    ) -> AppResult<T> {
+        validate_nzbget_state_alias(entry, upper, lower)?;
+        history_field_str(entry, upper, lower)
+            .and_then(from_wire)
+            .ok_or_else(|| {
+                AppError::Repository(format!("missing or invalid NZBGet {}", upper.key()))
+            })
     }
-    for (upper, lower, allowed) in [
-        (
-            Field::ParStatus,
-            Field::ParStatusCamel,
-            "NONE SUCCESS FAILURE REPAIR_POSSIBLE MANUAL",
-        ),
-        (
+    let state = wire::HistoryState {
+        status,
+        par: stage(entry, Field::ParStatus, Field::ParStatusCamel, ParStatus::from_wire)?,
+        unpack: stage(
+            entry,
             Field::UnpackStatus,
             Field::UnpackStatusCamel,
-            "NONE SUCCESS FAILURE SPACE PASSWORD",
-        ),
-        (
-            Field::MoveStatus,
-            Field::MoveStatusCamel,
-            "NONE SUCCESS FAILURE",
-        ),
-        (
+            UnpackStatus::from_wire,
+        )?,
+        movement: stage(entry, Field::MoveStatus, Field::MoveStatusCamel, StepStatus::from_wire)?,
+        script: stage(
+            entry,
             Field::ScriptStatus,
             Field::ScriptStatusCamel,
-            "NONE SUCCESS FAILURE",
-        ),
-        (
+            StepStatus::from_wire,
+        )?,
+        delete: stage(
+            entry,
             Field::DeleteStatus,
             Field::DeleteStatusCamel,
-            "NONE MANUAL HEALTH DUPE BAD GOOD COPY SCAN",
-        ),
-        (
-            Field::MarkStatus,
-            Field::MarkStatusCamel,
-            "NONE BAD GOOD SUCCESS",
-        ),
-        (
-            Field::UrlStatus,
-            Field::UrlStatusCamel,
-            "NONE UNKNOWN SUCCESS FAILURE SCAN_SKIPPED SCAN_FAILURE",
-        ),
-    ] {
-        validate_nzbget_state_alias(entry, upper, lower)?;
-        let value = history_field_str(entry, upper, lower)
-            .unwrap_or("")
-            .to_ascii_uppercase();
-        if !allowed.split_whitespace().any(|known| known == value) {
-            return Err(AppError::Repository(format!(
-                "missing or invalid NZBGet {}",
-                upper.key()
-            )));
-        }
-    }
-    let field = |upper, lower| {
-        history_field_str(entry, upper, lower)
-            .unwrap_or("")
-            .to_ascii_uppercase()
+            DeleteStatus::from_wire,
+        )?,
+        mark: stage(entry, Field::MarkStatus, Field::MarkStatusCamel, MarkStatus::from_wire)?,
+        url: stage(entry, Field::UrlStatus, Field::UrlStatusCamel, UrlStatus::from_wire)?,
     };
     // Native marks can override the top-level result while failed stages remain;
     // ordinary success cannot. Reject contradictory observations, never delete
     // their payload based on one half of the response.
-    if matches!(
-        status.as_str(),
-        "SUCCESS/ALL" | "SUCCESS/UNPACK" | "SUCCESS/PAR" | "SUCCESS/HEALTH"
-    ) {
-        let stages_ok = [
-            (Field::ParStatus, Field::ParStatusCamel),
-            (Field::UnpackStatus, Field::UnpackStatusCamel),
-            (Field::MoveStatus, Field::MoveStatusCamel),
-            (Field::ScriptStatus, Field::ScriptStatusCamel),
-        ]
-        .iter()
-        .all(|(upper, lower)| is_nzbget_success_value(&field(*upper, *lower)));
+    let ordinary_success = match status {
+        S::SuccessAll | S::SuccessUnpack | S::SuccessPar | S::SuccessHealth => true,
+        S::SuccessGood
+        | S::SuccessMark
+        | S::FailurePar
+        | S::FailureUnpack
+        | S::FailureMove
+        | S::FailureHealth
+        | S::FailureBad
+        | S::FailureFetch
+        | S::FailureScan
+        | S::FailureInternalError
+        | S::WarningDamaged
+        | S::WarningRepairable
+        | S::WarningHealth
+        | S::WarningSpace
+        | S::WarningPassword
+        | S::WarningScript
+        | S::WarningSkipped
+        | S::DeletedManual
+        | S::DeletedDupe
+        | S::DeletedGood
+        | S::DeletedCopy => false,
+    };
+    if ordinary_success {
+        let stages_ok = state.par.passes()
+            && state.unpack.passes()
+            && state.movement.passes()
+            && state.script.passes();
         if !stages_ok
-            || field(Field::DeleteStatus, Field::DeleteStatusCamel) != "NONE"
-            || field(Field::MarkStatus, Field::MarkStatusCamel) != "NONE"
-            || field(Field::UrlStatus, Field::UrlStatusCamel) != "NONE"
+            || state.delete != DeleteStatus::None
+            || state.mark != MarkStatus::None
+            || state.url != UrlStatus::None
         {
             return Err(AppError::Repository(
                 "contradictory NZBGet successful history state".into(),
             ));
         }
     }
-    let required = match status.as_str() {
-        "SUCCESS/GOOD" => Some((Field::MarkStatus, Field::MarkStatusCamel, "GOOD")),
-        "SUCCESS/MARK" => Some((Field::MarkStatus, Field::MarkStatusCamel, "SUCCESS")),
-        "FAILURE/PAR" => Some((Field::ParStatus, Field::ParStatusCamel, "FAILURE")),
-        "FAILURE/UNPACK" => Some((Field::UnpackStatus, Field::UnpackStatusCamel, "FAILURE")),
-        "FAILURE/MOVE" => Some((Field::MoveStatus, Field::MoveStatusCamel, "FAILURE")),
-        "FAILURE/FETCH" => Some((Field::UrlStatus, Field::UrlStatusCamel, "FAILURE")),
-        "WARNING/DAMAGED" => Some((Field::ParStatus, Field::ParStatusCamel, "MANUAL")),
-        "WARNING/REPAIRABLE" => Some((Field::ParStatus, Field::ParStatusCamel, "REPAIR_POSSIBLE")),
-        "WARNING/SPACE" => Some((Field::UnpackStatus, Field::UnpackStatusCamel, "SPACE")),
-        "WARNING/PASSWORD" => Some((Field::UnpackStatus, Field::UnpackStatusCamel, "PASSWORD")),
-        "WARNING/SCRIPT" => Some((Field::ScriptStatus, Field::ScriptStatusCamel, "FAILURE")),
-        "WARNING/SKIPPED" => Some((Field::UrlStatus, Field::UrlStatusCamel, "SCAN_SKIPPED")),
-        "DELETED/MANUAL" => Some((Field::DeleteStatus, Field::DeleteStatusCamel, "MANUAL")),
-        "DELETED/DUPE" => Some((Field::DeleteStatus, Field::DeleteStatusCamel, "DUPE")),
-        "DELETED/GOOD" => Some((Field::DeleteStatus, Field::DeleteStatusCamel, "GOOD")),
-        "DELETED/COPY" => Some((Field::DeleteStatus, Field::DeleteStatusCamel, "COPY")),
-        _ => None,
+    let consistent = match status {
+        S::SuccessGood => state.mark == MarkStatus::Good,
+        S::SuccessMark => state.mark == MarkStatus::Success,
+        S::FailurePar => state.par == ParStatus::Failure,
+        S::FailureUnpack => state.unpack == UnpackStatus::Failure,
+        S::FailureMove => state.movement == StepStatus::Failure,
+        S::FailureFetch => state.url == UrlStatus::Failure,
+        S::WarningDamaged => state.par == ParStatus::Manual,
+        S::WarningRepairable => state.par == ParStatus::RepairPossible,
+        S::WarningSpace => state.unpack == UnpackStatus::Space,
+        S::WarningPassword => state.unpack == UnpackStatus::Password,
+        S::WarningScript => state.script == StepStatus::Failure,
+        S::WarningSkipped => state.url == UrlStatus::ScanSkipped,
+        S::DeletedManual => state.delete == DeleteStatus::Manual,
+        S::DeletedDupe => state.delete == DeleteStatus::Dupe,
+        S::DeletedGood => state.delete == DeleteStatus::Good,
+        S::DeletedCopy => state.delete == DeleteStatus::Copy,
+        S::SuccessAll
+        | S::SuccessUnpack
+        | S::SuccessPar
+        | S::SuccessHealth
+        | S::FailureHealth
+        | S::FailureBad
+        | S::FailureScan
+        | S::FailureInternalError
+        | S::WarningHealth => true,
     };
-    if required.is_some_and(|(upper, lower, expected)| field(upper, lower) != expected) {
+    if !consistent {
         return Err(AppError::Repository(
             "contradictory NZBGet terminal history state".into(),
         ));
     }
-    Ok(())
+    Ok(state)
 }
 
 fn validate_nzbget_state_alias(entry: &Entry<'_>, upper: Field, lower: Field) -> AppResult<()> {
@@ -2836,11 +2782,6 @@ fn history_field_str<'a>(entry: &'a Entry<'_>, pascal: Field, camel: Field) -> O
     entry.str_field(pascal, camel)
 }
 
-/// NZBGet considers "SUCCESS" and "NONE" (step skipped) as passing values.
-fn is_nzbget_success_value(value: &str) -> bool {
-    value.eq_ignore_ascii_case("SUCCESS") || value.eq_ignore_ascii_case("NONE")
-}
-
 /// Parses the major version number from an NZBGet version string.
 /// Handles formats like "24.3", "nzbget-24.3", "24.3-testing".
 fn parse_nzbget_major_version(version: &str) -> Option<u32> {
@@ -2891,37 +2832,166 @@ fn supports_nzbget_append_auto_category(version: &str) -> bool {
     })
 }
 
-fn build_nzbget_append_payload(append_request: &NzbgetAppendRequest<'_>, dupe_mode: &str) -> Value {
-    let mut params = vec![
-        json!(append_request.nzb_filename),
-        json!(append_request.source_for_payload),
-        json!(append_request.category),
-        json!(append_request.queue_priority),
-        json!(false),
-        json!(false),
-        json!(""),
-        json!(0),
-        json!(dupe_mode),
-    ];
-    if append_request.use_auto_category {
-        params.push(json!(false));
-    }
-    params.push(json!(append_request.parameters));
+/// A post-processing parameter Scryer sets on an append.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum AppendParameterName {
+    TitleId,
+    Facet,
+    ImportPurpose,
+    DownloadId,
+    ImdbId,
+    UnpackPassword,
+}
 
-    json!({
-        "version": "2.0",
-        "method": "append",
-        "params": params,
-        "id": append_request.request_id,
-    })
+impl AppendParameterName {
+    fn wire(self) -> &'static str {
+        match self {
+            Self::TitleId => "*scryer_title_id",
+            Self::Facet => "*scryer_facet",
+            Self::ImportPurpose => "*scryer_import_purpose",
+            Self::DownloadId => "*scryer_download_id",
+            Self::ImdbId => "*scryer_imdb_id",
+            Self::UnpackPassword => "*Unpack:Password",
+        }
+    }
+
+    /// Whether the value is a secret that never reaches a log.
+    fn is_secret(self) -> bool {
+        match self {
+            Self::UnpackPassword => true,
+            Self::TitleId
+            | Self::Facet
+            | Self::ImportPurpose
+            | Self::DownloadId
+            | Self::ImdbId => false,
+        }
+    }
+}
+
+/// One append post-processing parameter. NZBGet reads each as a one-member
+/// object, `{"<name>": "<value>"}`, and answers them as `{"Name", "Value"}`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct AppendParameter {
+    name: AppendParameterName,
+    value: String,
+}
+
+impl AppendParameter {
+    fn new(name: AppendParameterName, value: impl Into<String>) -> Self {
+        Self {
+            name,
+            value: value.into(),
+        }
+    }
+}
+
+impl Serialize for AppendParameter {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        use serde::ser::SerializeMap as _;
+        let mut map = serializer.serialize_map(Some(1))?;
+        map.serialize_entry(self.name.wire(), &self.value)?;
+        map.end()
+    }
+}
+
+/// The JSON-RPC `append` request, members in the order NZBGet has always
+/// been sent them.
+#[derive(Serialize)]
+struct AppendPayload<'a> {
+    version: &'static str,
+    method: &'static str,
+    params: AppendParams<'a>,
+    id: &'a str,
+}
+
+impl AppendPayload<'_> {
+    /// The request as one line for the log, with secret parameter values
+    /// replaced.
+    fn redacted(&self) -> Option<String> {
+        let parameters: Vec<AppendParameter> = self
+            .params
+            .request
+            .parameters
+            .iter()
+            .map(|parameter| {
+                if parameter.name.is_secret() {
+                    AppendParameter::new(parameter.name, "<redacted>")
+                } else {
+                    parameter.clone()
+                }
+            })
+            .collect();
+        let request = NzbgetAppendRequest {
+            parameters: &parameters,
+            ..*self.params.request
+        };
+        let payload = AppendPayload {
+            params: AppendParams {
+                request: &request,
+                dupe_mode: self.params.dupe_mode,
+            },
+            ..*self
+        };
+        scryer_codec::json::to_string(&payload).ok()
+    }
+}
+
+/// `append`'s positional arguments: NZBFilename, Content, Category,
+/// Priority, AddToTop, AddPaused, DupeKey, DupeScore, DupeMode, then
+/// AutoCategory on servers that take it, then PPParameters.
+#[derive(Clone, Copy)]
+struct AppendParams<'a> {
+    request: &'a NzbgetAppendRequest<'a>,
+    dupe_mode: &'a str,
+}
+
+impl Serialize for AppendParams<'_> {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        use serde::ser::SerializeSeq as _;
+        let request = self.request;
+        let len = if request.use_auto_category { 11 } else { 10 };
+        let mut seq = serializer.serialize_seq(Some(len))?;
+        seq.serialize_element(request.nzb_filename)?;
+        seq.serialize_element(request.source_for_payload)?;
+        seq.serialize_element(request.category)?;
+        seq.serialize_element(&request.queue_priority)?;
+        seq.serialize_element(&false)?;
+        seq.serialize_element(&false)?;
+        seq.serialize_element("")?;
+        seq.serialize_element(&0)?;
+        seq.serialize_element(self.dupe_mode)?;
+        if request.use_auto_category {
+            seq.serialize_element(&false)?;
+        }
+        seq.serialize_element(request.parameters)?;
+        seq.end()
+    }
+}
+
+fn build_nzbget_append_payload<'a>(
+    append_request: &'a NzbgetAppendRequest<'a>,
+    dupe_mode: &'a str,
+) -> AppendPayload<'a> {
+    AppendPayload {
+        version: "2.0",
+        method: "append",
+        params: AppendParams {
+            request: append_request,
+            dupe_mode,
+        },
+        id: append_request.request_id,
+    }
 }
 
 fn base64_encoded_len(raw_len: u64) -> u64 {
     raw_len.div_ceil(3) * 4
 }
 
-fn split_streaming_payload(payload: &Value, placeholder: &[u8]) -> AppResult<(Vec<u8>, Vec<u8>)> {
-    let payload_json = serde_json::to_vec(payload).map_err(|error| {
+fn split_streaming_payload(
+    payload: &AppendPayload<'_>,
+    placeholder: &[u8],
+) -> AppResult<(Vec<u8>, Vec<u8>)> {
+    let payload_json = scryer_codec::json::to_vec(payload).map_err(|error| {
         AppError::Repository(format!("failed to encode nzbget append payload: {error}"))
     })?;
     let Some(position) = payload_json
@@ -2956,7 +3026,10 @@ fn nzbget_queue_priority(raw_priority: Option<&str>) -> i32 {
 }
 
 /// NZBGet has used both JSON-RPC's method-not-found code and a legacy
-/// diagnostic for incompatible append signatures. Classify once on decode.
+/// diagnostic for incompatible append signatures. Classify once on decode:
+/// the code `-32601` decides, and NZBGet's fixed text is the fallback for
+/// servers that send another code. Callers decide on the reason code this
+/// returns, never on the text.
 fn nzbget_rpc_failure(code: i64, message: &str, diagnostic: String) -> AppError {
     if code == -32601 || message.contains("Invalid procedure") {
         AppError::validation_refused(
@@ -3611,10 +3684,13 @@ mod tests {
     #[test]
     fn build_append_payload_preserves_the_passed_scryer_download_id() {
         let parameters = vec![
-            json!({"*scryer_title_id": "title-1"}),
-            json!({"*scryer_facet": "movie"}),
-            json!({"*scryer_import_purpose": "standard"}),
-            json!({"*scryer_download_id": "scryer-download:nzbget-token"}),
+            AppendParameter::new(AppendParameterName::TitleId, "title-1"),
+            AppendParameter::new(AppendParameterName::Facet, "movie"),
+            AppendParameter::new(AppendParameterName::ImportPurpose, "standard"),
+            AppendParameter::new(
+                AppendParameterName::DownloadId,
+                "scryer-download:nzbget-token",
+            ),
         ];
         let append_request = NzbgetAppendRequest {
             request_id: "request-1",
@@ -3628,7 +3704,7 @@ mod tests {
         };
 
         assert_eq!(
-            build_nzbget_append_payload(&append_request, "SCORE"),
+            serde_json::to_value(build_nzbget_append_payload(&append_request, "SCORE")).unwrap(),
             json!({
                 "version": "2.0",
                 "method": "append",
@@ -3652,7 +3728,7 @@ mod tests {
 
     #[test]
     fn build_append_payload_uses_legacy_signature_for_older_servers() {
-        let parameters = vec![json!({"*scryer_title_id": "title-1"})];
+        let parameters = vec![AppendParameter::new(AppendParameterName::TitleId, "title-1")];
         let append_request = NzbgetAppendRequest {
             request_id: "req-1",
             title_name: "Example",
@@ -3663,7 +3739,8 @@ mod tests {
             parameters: &parameters,
             use_auto_category: false,
         };
-        let payload = build_nzbget_append_payload(&append_request, "SCORE");
+        let payload =
+            serde_json::to_value(build_nzbget_append_payload(&append_request, "SCORE")).unwrap();
 
         let params = payload
             .get("params")
@@ -3676,7 +3753,7 @@ mod tests {
 
     #[test]
     fn build_append_payload_includes_auto_category_for_newer_servers() {
-        let parameters = vec![json!({"*scryer_title_id": "title-1"})];
+        let parameters = vec![AppendParameter::new(AppendParameterName::TitleId, "title-1")];
         let append_request = NzbgetAppendRequest {
             request_id: "req-1",
             title_name: "Example",
@@ -3687,7 +3764,8 @@ mod tests {
             parameters: &parameters,
             use_auto_category: true,
         };
-        let payload = build_nzbget_append_payload(&append_request, "SCORE");
+        let payload =
+            serde_json::to_value(build_nzbget_append_payload(&append_request, "SCORE")).unwrap();
 
         let params = payload
             .get("params")
@@ -3702,7 +3780,7 @@ mod tests {
     #[test]
     fn split_streaming_payload_preserves_json_string_quotes() {
         let placeholder = "__SCRYER_STREAMED_NZB_BASE64__";
-        let parameters = vec![json!({"*scryer_title_id": "title-1"})];
+        let parameters = vec![AppendParameter::new(AppendParameterName::TitleId, "title-1")];
         let append_request = NzbgetAppendRequest {
             request_id: "req-1",
             title_name: "Example",
@@ -3724,6 +3802,38 @@ mod tests {
             .and_then(Value::as_array)
             .expect("append payload should include params");
         assert_eq!(params[1], json!("YmFzZTY0LWRhdGE="));
+    }
+
+    #[test]
+    fn append_payload_bytes_keep_their_member_order_and_the_log_hides_the_password() {
+        let parameters = vec![
+            AppendParameter::new(AppendParameterName::TitleId, "title-1"),
+            AppendParameter::new(AppendParameterName::UnpackPassword, "fixture-secret"),
+        ];
+        let append_request = NzbgetAppendRequest {
+            request_id: "req-1",
+            title_name: "Example",
+            nzb_filename: "Example.nzb",
+            source_for_payload: "QUJD",
+            category: "movies",
+            queue_priority: -50,
+            parameters: &parameters,
+            use_auto_category: true,
+        };
+        let payload = build_nzbget_append_payload(&append_request, "SCORE");
+        let expected = concat!(
+            r#"{"version":"2.0","method":"append","params":["Example.nzb","QUJD","movies",-50,"#,
+            r#"false,false,"",0,"SCORE",false,"#,
+            r#"[{"*scryer_title_id":"title-1"},{"*Unpack:Password":"fixture-secret"}]],"id":"req-1"}"#,
+        );
+        assert_eq!(
+            String::from_utf8(scryer_codec::json::to_vec(&payload).unwrap()).unwrap(),
+            expected
+        );
+        assert_eq!(
+            payload.redacted().unwrap(),
+            expected.replace("fixture-secret", "<redacted>")
+        );
     }
 
     #[test]
