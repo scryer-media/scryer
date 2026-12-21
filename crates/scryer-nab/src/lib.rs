@@ -43,6 +43,8 @@ mod feed;
 mod gates;
 pub mod providers;
 mod redact;
+#[cfg(test)]
+mod test_alloc;
 
 pub use context::{InvalidProviderProfile, LogLevel, NabContext, TransportError};
 pub use error::{NabError, NabErrorCode, StateError};

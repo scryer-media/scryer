@@ -516,6 +516,9 @@ fn read_xml(
     let mut page = FeedPage::default();
     let mut text = String::new();
     let mut in_item = false;
+    // An item past the limit, with no overflow kept: read and counted, its
+    // fields never decoded.
+    let mut skip_item = false;
     let mut item = XmlItem::default();
     let mut current: Option<ItemText> = None;
     let mut saw_rss_root = false;
@@ -556,7 +559,10 @@ fn read_xml(
                     saw_channel = true;
                 } else if name == "item" {
                     in_item = true;
+                    skip_item = page.results.len() >= options.limit && !options.keep_overflow;
                     item.reset();
+                    current = None;
+                } else if in_item && skip_item {
                     current = None;
                 } else if in_item {
                     text.clear();
@@ -581,6 +587,7 @@ fn read_xml(
                     }
                 }
             }
+            Event::Empty(_) if skip_item => {}
             Event::Empty(ref element) => {
                 let qname = element.name();
                 let name = qname.as_ref();
@@ -630,6 +637,7 @@ fn read_xml(
                     saw_channel_end = true;
                 } else if name == "item" && in_item {
                     in_item = false;
+                    skip_item = false;
                     page.item_count += 1;
                     if page.results.len() < options.limit {
                         if let Some(result) = item.finish(options) {

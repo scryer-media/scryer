@@ -549,3 +549,74 @@ fn a_feed_past_the_feed_limit_is_refused_before_it_is_read() {
         assert_eq!(page(body).results.len(), 1);
     }
 }
+
+/// An RSS page of `items` items, each with the fields and attributes a
+/// Newznab result carries.
+fn wide_xml_page(items: usize) -> String {
+    let mut body = String::from(
+        r#"<rss xmlns:newznab="http://www.newznab.com/DTD/2010/feeds/attributes/"><channel>"#,
+    );
+    for item in 0..items {
+        body.push_str(&format!(
+            "<item><title>Example.Result.{item}.1080p &amp; More</title><guid>release-{item}</guid>\
+             <link>https://indexer.invalid/{item}</link><pubDate>Sun, 20 Dec 2026 10:00:00 +0000</pubDate>\
+             <category>Movies &gt; HD</category>\
+             <enclosure url=\"https://indexer.invalid/get/{item}\" length=\"1000\" type=\"application/x-nzb\"/>\
+             <newznab:attr name=\"category\" value=\"2040\"/><newznab:attr name=\"size\" value=\"1000\"/>\
+             <newznab:attr name=\"grabs\" value=\"{item}\"/><newznab:attr name=\"imdb\" value=\"1234567\"/></item>"
+        ));
+    }
+    body.push_str("</channel></rss>");
+    body
+}
+
+#[test]
+fn xml_items_past_the_limit_are_counted_without_decoding_their_fields() {
+    let small = wide_xml_page(100);
+    let large = wide_xml_page(10_000);
+    let measure = |body: &str, options: FeedOptions<'_>| {
+        let before = crate::test_alloc::allocations();
+        let parsed = parse_feed(body, options);
+        (crate::test_alloc::allocations() - before, parsed)
+    };
+
+    let (small_allocations, small_parsed) = measure(&small, options(100));
+    let (large_allocations, large_parsed) = measure(&large, options(100));
+    let small_page = small_parsed.page.expect("complete small page");
+    let large_page = large_parsed.page.expect("complete large page");
+
+    // Every item is still read and counted, and the kept page is the same.
+    assert_eq!(small_page.item_count, 100);
+    assert_eq!(large_page.item_count, 10_000);
+    assert_eq!(large_page.results.len(), 100);
+    assert_eq!(
+        format!("{:?}", large_page.results),
+        format!("{:?}", small_page.results)
+    );
+    // The 9,900 items past the limit cost less than one allocation each,
+    // where decoding their text and attributes cost over a hundred.
+    assert!(
+        large_allocations - small_allocations < 9_900,
+        "{large_allocations} allocations for 10,000 items against {small_allocations} for 100"
+    );
+
+    // A read that keeps the overflow still builds every release.
+    let overflow = parse_feed(
+        &large,
+        FeedOptions {
+            keep_overflow: true,
+            ..options(100)
+        },
+    )
+    .page
+    .expect("complete page with overflow");
+    assert_eq!(overflow.item_count, 10_000);
+    assert_eq!(overflow.results.len(), 100);
+    assert_eq!(overflow.overflow.len(), 9_900);
+    assert_eq!(overflow.overflow[0].title, "Example.Result.100.1080p & More");
+
+    // A malformed item past the limit still fails the page.
+    let mut broken = wide_xml_page(200);
+    broken.insert_str(broken.len() - "</channel></rss>".len(), "<item><title>Cut</item>");
+    assert!(parse_feed(&broken, options(100)).page.is_err());
+}
