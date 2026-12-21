@@ -15,6 +15,7 @@ cd "$(dirname "$0")"
 HOST=${1:?host label}
 shift
 
+./vendor.sh
 cargo build --release --locked
 cargo build --release --locked --features count --target-dir target/count
 

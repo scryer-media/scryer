@@ -121,7 +121,15 @@ struct Args {
     cmd: String,
     host: String,
     out: PathBuf,
+    /// `--fmt xml|json`: restrict mem and speed to one format.
+    fmt: Option<Fmt>,
     rest: Vec<String>,
+}
+
+impl Args {
+    fn wants(&self, f: Fmt) -> bool {
+        self.fmt.is_none_or(|x| x == f)
+    }
 }
 
 fn args() -> Args {
@@ -130,14 +138,22 @@ fn args() -> Args {
     let mut host = "local".to_owned();
     let mut out = PathBuf::from("results");
     let mut rest = Vec::new();
+    let mut fmt = None;
     while let Some(a) = it.next() {
         match a.as_str() {
             "--host" => host = it.next().unwrap_or(host),
             "--out" => out = it.next().map(PathBuf::from).unwrap_or(out),
+            "--fmt" => {
+                fmt = match it.next().as_deref() {
+                    Some("xml") => Some(Fmt::Xml),
+                    Some("json") => Some(Fmt::Json),
+                    _ => None,
+                }
+            }
             _ => rest.push(a),
         }
     }
-    Args { cmd, host, out, rest }
+    Args { cmd, host, out, fmt, rest }
 }
 
 fn csv_field(s: &str) -> String {
@@ -165,20 +181,187 @@ fn find_fixture(name: &str) -> Fixture {
     all_fixtures().into_iter().find(|f| f.name == name).unwrap_or_else(|| panic!("no fixture {name}"))
 }
 
+/// `SPIKE_X86_CAP=scalar|sse2|ssse3|sse42` caps the x86_64 tier the patched
+/// memchr and simdutf8 dispatch to (see vendor.sh). memchr has no tier between
+/// SSE2 and AVX2, so ssse3 and sse42 cap it at SSE2. Must run before the
+/// first search: dispatch caches its choice.
+fn apply_memchr_cap() -> &'static str {
+    match std::env::var("SPIKE_X86_CAP").as_deref() {
+        Ok("scalar") => {
+            memchr::spike_tier::force(1);
+            "scalar"
+        }
+        Ok("sse2") => {
+            memchr::spike_tier::force(2);
+            "sse2"
+        }
+        Ok("ssse3") => {
+            memchr::spike_tier::force(2);
+            "ssse3"
+        }
+        Ok("sse42") => {
+            memchr::spike_tier::force(2);
+            "sse42"
+        }
+        _ => "auto",
+    }
+}
+
+/// The SIMD tier each crate used in this process. memchr's comes from its own
+/// dispatch (bits recorded when it picked a routine); simd-json's from its
+/// public `algorithm()`; sonic-rs, sonic-simd and simdxml/simdutf8 mirror the
+/// crates' own cfg and detection conditions (file references in the report).
+fn tier_rows(cap: &str) -> Vec<(String, String)> {
+    let mut v = Vec::new();
+    let mut kv = |k: &str, s: String| v.push((k.to_owned(), s));
+    kv("arch", std::env::consts::ARCH.into());
+    let tf = [
+        ("sse2", cfg!(target_feature = "sse2")),
+        ("ssse3", cfg!(target_feature = "ssse3")),
+        ("sse4.2", cfg!(target_feature = "sse4.2")),
+        ("pclmulqdq", cfg!(target_feature = "pclmulqdq")),
+        ("avx2", cfg!(target_feature = "avx2")),
+        ("neon", cfg!(target_feature = "neon")),
+    ];
+    kv(
+        "compile-time target features",
+        tf.iter().filter(|t| t.1).map(|t| t.0).collect::<Vec<_>>().join(" "),
+    );
+    #[cfg(target_arch = "x86_64")]
+    {
+        let det = [
+            ("sse2", std::is_x86_feature_detected!("sse2")),
+            ("ssse3", std::is_x86_feature_detected!("ssse3")),
+            ("sse4.2", std::is_x86_feature_detected!("sse4.2")),
+            ("pclmulqdq", std::is_x86_feature_detected!("pclmulqdq")),
+            ("avx2", std::is_x86_feature_detected!("avx2")),
+        ];
+        kv("cpu features detected", det.iter().filter(|t| t.1).map(|t| t.0).collect::<Vec<_>>().join(" "));
+    }
+    kv("x86 cap requested (SPIKE_X86_CAP)", cap.into());
+    let bits = memchr::spike_tier::chosen();
+    kv(
+        "memchr tiers dispatched",
+        if cfg!(target_arch = "aarch64") {
+            "neon (compile time; cap not applicable)".into()
+        } else {
+            let mut t = Vec::new();
+            if bits & 4 != 0 {
+                t.push("avx2");
+            }
+            if bits & 2 != 0 {
+                t.push("sse2");
+            }
+            if bits & 1 != 0 {
+                t.push("fallback");
+            }
+            if t.is_empty() { "none dispatched".into() } else { t.join("+") }
+        },
+    );
+    kv("simd-json algorithm()", format!("{:?}", simd_json::Deserializer::algorithm()));
+    kv(
+        "simd-json selection",
+        if cfg!(feature = "simdjson-runtime") { "runtime detection" } else { "compile time" }.into(),
+    );
+    let sonic128 = if cfg!(target_feature = "sse2") {
+        "sse2"
+    } else if cfg!(all(target_feature = "neon", target_arch = "aarch64")) {
+        "neon"
+    } else {
+        "v128 scalar"
+    };
+    let sonic256 = if cfg!(target_feature = "avx2") { "avx2" } else { "2x v128" };
+    let sonic_util = if cfg!(all(
+        target_arch = "x86_64",
+        target_feature = "pclmulqdq",
+        target_feature = "avx2",
+        target_feature = "sse2"
+    )) {
+        "x86_64 (avx2+pclmulqdq)"
+    } else if cfg!(all(target_feature = "neon", target_arch = "aarch64")) {
+        "aarch64 neon"
+    } else {
+        "fallback (scalar)"
+    };
+    kv("sonic-simd v128 / v256", format!("{sonic128} / {sonic256}"));
+    kv("sonic-rs util::arch", sonic_util.into());
+    #[cfg(target_arch = "x86_64")]
+    {
+        kv(
+            "simdxml classify_structural",
+            if std::is_x86_feature_detected!("avx2") {
+                "avx2"
+            } else if std::is_x86_feature_detected!("sse4.2") {
+                "sse4.2"
+            } else {
+                "scalar"
+            }
+            .into(),
+        );
+        let b = simdutf8::spike_tier::chosen();
+        let mut t = Vec::new();
+        if b & 4 != 0 {
+            t.push("avx2");
+        }
+        if b & 2 != 0 {
+            t.push("sse4.2");
+        }
+        if b & 1 != 0 {
+            t.push("fallback");
+        }
+        kv(
+            "simdutf8 tiers dispatched (sonic-rs, faststr)",
+            if cfg!(target_feature = "avx2") {
+                "avx2 (compile time)".into()
+            } else if t.is_empty() {
+                "none dispatched".into()
+            } else {
+                t.join("+")
+            },
+        );
+    }
+    #[cfg(target_arch = "aarch64")]
+    {
+        kv("simdxml classify_structural", "neon".into());
+        kv("simdutf8 tiers dispatched (sonic-rs, faststr)", "neon (compile time)".into());
+    }
+    v
+}
+
+fn write_tiers(a: &Args, cap: &str) {
+    let rows: Vec<String> =
+        tier_rows(cap).iter().map(|(k, v)| format!("{},{}", csv_field(k), csv_field(v))).collect();
+    write_csv(a, &format!("tiers-{}", a.cmd), "key,value", &rows);
+}
+
 fn main() {
+    let cap = apply_memchr_cap();
     let a = args();
     match a.cmd.as_str() {
-        "probe" => probe(&a),
+        "probe" => {
+            probe(&a);
+            for (k, v) in tier_rows(cap) {
+                println!("{k:40} {v}");
+            }
+        }
         "verify" => verify(&a),
         "mem" => mem(&a),
         "speed" => speed(&a),
+        "tiers" => {
+            for (k, v) in tier_rows(cap) {
+                println!("{k:40} {v}");
+            }
+        }
         "conc" => conc(&a),
         "conc-child" => conc_child(&a),
         "dump" => {
             let f = find_fixture(&a.rest[0]);
             std::io::stdout().write_all(&f.body).expect("write");
         }
-        _ => eprintln!("usage: spike probe|verify|mem|speed|conc [--host LABEL] [--out DIR]"),
+        _ => eprintln!("usage: spike probe|verify|mem|speed|conc|tiers [--host LABEL] [--out DIR]"),
+    }
+    if matches!(a.cmd.as_str(), "probe" | "verify" | "mem" | "speed") {
+        write_tiers(&a, cap);
     }
 }
 
@@ -423,7 +606,7 @@ fn mem(a: &Args) {
         println!("{line}");
         rows.push(line);
     };
-    for fx in fixtures::sized() {
+    for fx in fixtures::sized().into_iter().filter(|f| a.wants(f.fmt)) {
         for o in opts.iter().filter(|o| o.fmt == fx.fmt) {
             // Warm-up: one-time initialisation (thread locals, dispatch tables).
             drop_reuse();
@@ -440,7 +623,7 @@ fn mem(a: &Args) {
         }
     }
     // Ten pages of 100, accumulated as the paging loop does.
-    for fmt in [Fmt::Xml, Fmt::Json] {
+    for fmt in [Fmt::Xml, Fmt::Json].into_iter().filter(|f| a.wants(*f)) {
         for shape in [Shape::Basic, Shape::Rich] {
             let pages = fixtures::pages(fmt, shape);
             let total: usize = pages.iter().map(Vec::len).sum();
@@ -492,6 +675,7 @@ fn speed(a: &Args) {
         let name = format!("{}_rich_10x100", if fmt == Fmt::Xml { "x" } else { "j" });
         cases.push((name, fmt, fixtures::pages(fmt, Shape::Rich)));
     }
+    cases.retain(|c| a.wants(c.1));
     for (name, fmt, bodies) in cases {
         let sel: Vec<&Opt> = opts.iter().filter(|o| o.fmt == fmt).collect();
         let bytes: usize = bodies.iter().map(Vec::len).sum();

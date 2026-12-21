@@ -1,0 +1,4 @@
+# The spike builds natively only; no extra targets or components.
+[toolchain]
+channel = "1.100.1"
+profile = "minimal"

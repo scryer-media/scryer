@@ -1,0 +1,77 @@
+diff -ruN a/src/implementation/x86/mod.rs b/src/implementation/x86/mod.rs
+--- a/src/implementation/x86/mod.rs	2026-12-21 06:59:00
++++ b/src/implementation/x86/mod.rs	2026-12-21 06:59:00
+@@ -38,11 +38,15 @@
+ #[cfg(all(feature = "std", not(target_feature = "avx2")))]
+ #[inline]
+ fn get_fastest_available_implementation_basic() -> super::ValidateUtf8Fn {
+-    if std::is_x86_feature_detected!("avx2") {
++    let cap = crate::spike_tier::cap();
++    if cap >= 3 && std::is_x86_feature_detected!("avx2") {
++        crate::spike_tier::note(4);
+         avx2::validate_utf8_basic
+-    } else if std::is_x86_feature_detected!("sse4.2") {
++    } else if cap >= 2 && std::is_x86_feature_detected!("sse4.2") {
++        crate::spike_tier::note(2);
+         sse42::validate_utf8_basic
+     } else {
++        crate::spike_tier::note(1);
+         super::validate_utf8_basic_fallback
+     }
+ }
+@@ -134,11 +138,15 @@
+ #[cfg(all(feature = "std", not(target_feature = "avx2")))]
+ #[inline]
+ fn get_fastest_available_implementation_compat() -> super::ValidateUtf8CompatFn {
+-    if std::is_x86_feature_detected!("avx2") {
++    let cap = crate::spike_tier::cap();
++    if cap >= 3 && std::is_x86_feature_detected!("avx2") {
++        crate::spike_tier::note(4);
+         avx2::validate_utf8_compat
+-    } else if std::is_x86_feature_detected!("sse4.2") {
++    } else if cap >= 2 && std::is_x86_feature_detected!("sse4.2") {
++        crate::spike_tier::note(2);
+         sse42::validate_utf8_compat
+     } else {
++        crate::spike_tier::note(1);
+         super::validate_utf8_compat_fallback
+     }
+ }
+diff -ruN a/src/lib.rs b/src/lib.rs
+--- a/src/lib.rs	2026-12-21 06:59:00
++++ b/src/lib.rs	2026-12-21 06:59:00
+@@ -109,3 +109,5 @@
+ pub mod basic;
+ pub mod compat;
+ mod implementation;
++#[doc(hidden)]
++pub mod spike_tier;
+diff -ruN a/src/spike_tier.rs b/src/spike_tier.rs
+--- a/src/spike_tier.rs	1969-12-31 17:00:00
++++ b/src/spike_tier.rs	2026-12-21 06:59:00
+@@ -0,0 +1,25 @@
++//! Benchmark-only tier cap (not upstream). Read once from SPIKE_X86_CAP when
++//! dispatch first runs: scalar, sse2 or ssse3 allow only the fallback (this
++//! crate has no SSE2 or SSSE3 tier), sse42 allows up to SSE4.2, anything else
++//! is upstream behaviour. `chosen` bits: 1 fallback, 2 SSE4.2, 4 AVX2.
++use core::sync::atomic::{AtomicU8, Ordering::Relaxed};
++
++static CHOSEN: AtomicU8 = AtomicU8::new(0);
++
++#[cfg(feature = "std")]
++pub(crate) fn cap() -> u8 {
++    match std::env::var("SPIKE_X86_CAP").as_deref() {
++        Ok("scalar" | "sse2" | "ssse3") => 1,
++        Ok("sse42") => 2,
++        _ => 3,
++    }
++}
++
++#[allow(dead_code)]
++pub(crate) fn note(bit: u8) {
++    CHOSEN.fetch_or(bit, Relaxed);
++}
++
++pub fn chosen() -> u8 {
++    CHOSEN.load(Relaxed)
++}

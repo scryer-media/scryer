@@ -1,0 +1,11 @@
+key,value
+arch,aarch64
+compile-time target features,neon
+x86 cap requested (SPIKE_X86_CAP),auto
+memchr tiers dispatched,neon (compile time; cap not applicable)
+simd-json algorithm(),NEON
+simd-json selection,runtime detection
+sonic-simd v128 / v256,neon / 2x v128
+sonic-rs util::arch,aarch64 neon
+simdxml classify_structural,neon
+"simdutf8 tiers dispatched (sonic-rs, faststr)",neon (compile time)

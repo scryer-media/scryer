@@ -1,0 +1,179 @@
+diff -ruN a/src/arch/x86_64/avx2/memchr.rs b/src/arch/x86_64/avx2/memchr.rs
+--- a/src/arch/x86_64/avx2/memchr.rs	2026-12-21 06:55:53
++++ b/src/arch/x86_64/avx2/memchr.rs	2026-12-21 06:55:53
+@@ -84,6 +84,9 @@
+     /// true then it will always return true.
+     #[inline]
+     pub fn is_available() -> bool {
++        if crate::spike_tier::deny_avx2() {
++            return false;
++        }
+         #[cfg(not(target_feature = "sse2"))]
+         {
+             false
+@@ -571,6 +574,9 @@
+     /// true then it will always return true.
+     #[inline]
+     pub fn is_available() -> bool {
++        if crate::spike_tier::deny_avx2() {
++            return false;
++        }
+         #[cfg(not(target_feature = "sse2"))]
+         {
+             false
+@@ -954,6 +960,9 @@
+     /// true then it will always return true.
+     #[inline]
+     pub fn is_available() -> bool {
++        if crate::spike_tier::deny_avx2() {
++            return false;
++        }
+         #[cfg(not(target_feature = "sse2"))]
+         {
+             false
+diff -ruN a/src/arch/x86_64/avx2/packedpair.rs b/src/arch/x86_64/avx2/packedpair.rs
+--- a/src/arch/x86_64/avx2/packedpair.rs	2026-12-21 06:55:53
++++ b/src/arch/x86_64/avx2/packedpair.rs	2026-12-21 06:55:53
+@@ -85,6 +85,9 @@
+     /// true then it will always return true.
+     #[inline]
+     pub fn is_available() -> bool {
++        if crate::spike_tier::deny_avx2() {
++            return false;
++        }
+         #[cfg(not(target_feature = "sse2"))]
+         {
+             false
+diff -ruN a/src/arch/x86_64/memchr.rs b/src/arch/x86_64/memchr.rs
+--- a/src/arch/x86_64/memchr.rs	2026-12-21 06:55:53
++++ b/src/arch/x86_64/memchr.rs	2026-12-21 06:55:53
+@@ -124,13 +124,13 @@
+                 {
+                     use crate::arch::x86_64::{sse2, avx2};
+                     if avx2::memchr::$memchrty::is_available() {
+-                        debug!("chose AVX2 for {}", stringify!($memchrty));
++                        debug!("chose AVX2 for {}", stringify!($memchrty)); crate::spike_tier::note(4);
+                         find_avx2 as RealFn
+                     } else if sse2::memchr::$memchrty::is_available() {
+-                        debug!("chose SSE2 for {}", stringify!($memchrty));
++                        debug!("chose SSE2 for {}", stringify!($memchrty)); crate::spike_tier::note(2);
+                         find_sse2 as RealFn
+                     } else {
+-                        debug!("chose fallback for {}", stringify!($memchrty));
++                        debug!("chose fallback for {}", stringify!($memchrty)); crate::spike_tier::note(1);
+                         find_fallback as RealFn
+                     }
+                 }
+diff -ruN a/src/arch/x86_64/sse2/memchr.rs b/src/arch/x86_64/sse2/memchr.rs
+--- a/src/arch/x86_64/sse2/memchr.rs	2026-12-21 06:55:53
++++ b/src/arch/x86_64/sse2/memchr.rs	2026-12-21 06:55:53
+@@ -75,6 +75,9 @@
+     /// true then it will always return true.
+     #[inline]
+     pub fn is_available() -> bool {
++        if crate::spike_tier::deny_sse2() {
++            return false;
++        }
+         #[cfg(target_feature = "sse2")]
+         {
+             true
+@@ -451,6 +454,9 @@
+     /// true then it will always return true.
+     #[inline]
+     pub fn is_available() -> bool {
++        if crate::spike_tier::deny_sse2() {
++            return false;
++        }
+         #[cfg(target_feature = "sse2")]
+         {
+             true
+@@ -752,6 +758,9 @@
+     /// true then it will always return true.
+     #[inline]
+     pub fn is_available() -> bool {
++        if crate::spike_tier::deny_sse2() {
++            return false;
++        }
+         #[cfg(target_feature = "sse2")]
+         {
+             true
+diff -ruN a/src/arch/x86_64/sse2/packedpair.rs b/src/arch/x86_64/sse2/packedpair.rs
+--- a/src/arch/x86_64/sse2/packedpair.rs	2026-12-21 06:55:53
++++ b/src/arch/x86_64/sse2/packedpair.rs	2026-12-21 06:55:53
+@@ -81,6 +81,9 @@
+     /// true then it will always return true.
+     #[inline]
+     pub fn is_available() -> bool {
++        if crate::spike_tier::deny_sse2() {
++            return false;
++        }
+         #[cfg(not(target_feature = "sse2"))]
+         {
+             false
+diff -ruN a/src/lib.rs b/src/lib.rs
+--- a/src/lib.rs	2026-12-21 06:55:53
++++ b/src/lib.rs	2026-12-21 06:55:54
+@@ -214,6 +214,8 @@
+ mod tests;
+ 
+ pub mod arch;
++#[doc(hidden)]
++pub mod spike_tier;
+ mod cow;
+ mod ext;
+ mod memchr;
+diff -ruN a/src/memmem/searcher.rs b/src/memmem/searcher.rs
+--- a/src/memmem/searcher.rs	2026-12-21 06:55:53
++++ b/src/memmem/searcher.rs	2026-12-21 06:55:53
+@@ -77,6 +77,7 @@
+         #[cfg(all(target_arch = "x86_64", target_feature = "sse2"))]
+         {
+             if let Some(pp) = avx2::Finder::with_pair(needle, pair) {
++                crate::spike_tier::note(4);
+                 if do_packed_search(needle) {
+                     trace!("building x86_64 AVX2 substring searcher");
+                     let kind = SearcherKind { avx2: pp };
+@@ -88,6 +89,7 @@
+                     Searcher::twoway(needle, rabinkarp, Some(prestrat))
+                 }
+             } else if let Some(pp) = sse2::Finder::with_pair(needle, pair) {
++                crate::spike_tier::note(2);
+                 if do_packed_search(needle) {
+                     trace!("building x86_64 SSE2 substring searcher");
+                     let kind = SearcherKind { sse2: pp };
+diff -ruN a/src/spike_tier.rs b/src/spike_tier.rs
+--- a/src/spike_tier.rs	1969-12-31 17:00:00
++++ b/src/spike_tier.rs	2026-12-21 06:55:54
+@@ -0,0 +1,32 @@
++//! Benchmark-only tier override (not upstream). `force` must be called before
++//! the first search: dispatch caches its choice.
++//!
++//! Tier: 0 = upstream behaviour, 1 = scalar fallback only, 2 = at most SSE2.
++//! `chosen` is a bitmask of the tiers dispatch picked: 1 fallback, 2 SSE2,
++//! 4 AVX2.
++use core::sync::atomic::{AtomicU8, Ordering::Relaxed};
++
++static FORCE: AtomicU8 = AtomicU8::new(0);
++static CHOSEN: AtomicU8 = AtomicU8::new(0);
++
++pub fn force(tier: u8) {
++    FORCE.store(tier, Relaxed);
++}
++
++#[inline]
++pub fn deny_avx2() -> bool {
++    FORCE.load(Relaxed) != 0
++}
++
++#[inline]
++pub fn deny_sse2() -> bool {
++    FORCE.load(Relaxed) == 1
++}
++
++pub fn note(bit: u8) {
++    CHOSEN.fetch_or(bit, Relaxed);
++}
++
++pub fn chosen() -> u8 {
++    CHOSEN.load(Relaxed)
++}

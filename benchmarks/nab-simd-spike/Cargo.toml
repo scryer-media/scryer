@@ -8,7 +8,11 @@ publish = false
 [workspace]
 
 [features]
+default = ["simdjson-runtime"]
 count = []
+# simd-json picks AVX2/SSE4.2/native at run time; without this feature it is
+# fixed at compile time by target features (used to pin a tier).
+simdjson-runtime = ["simd-json/runtime-detection"]
 
 [dependencies]
 quick-xml = "=0.42.0"
@@ -17,9 +21,15 @@ simdxml = "=0.2.1"
 roxmltree = "0.21"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-simd-json = "=0.19.0"
+simd-json = { version = "=0.19.0", default-features = false, features = ["swar-number-parsing", "serde_impl"] }
 sonic-rs = "=0.5.12"
 libc = "0.2"
+simdutf8 = "=0.1.5"
+
+# memchr and simdutf8 with a benchmark-only tier cap; see vendor.sh.
+[patch.crates-io]
+memchr = { path = "vendor/memchr-2.8.4" }
+simdutf8 = { path = "vendor/simdutf8-0.1.5" }
 
 [profile.release]
 debug = 1

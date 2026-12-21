@@ -179,8 +179,6 @@ checksum = "8cccbe505377e09edd634cc071be482879f2a2c6e8503a71693da34dba924308"
 [[package]]
 name = "memchr"
 version = "2.8.4"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4566d79b1fa17cb1520b5ec00f8d8865b2121b8e2e27a6ebbac504f45d86eb36"
 
 [[package]]
 name = "memmap2"
@@ -228,6 +226,7 @@ dependencies = [
  "serde",
  "serde_json",
  "simd-json",
+ "simdutf8",
  "simdxml",
  "sonic-rs",
 ]
@@ -460,8 +459,6 @@ dependencies = [
 [[package]]
 name = "simdutf8"
 version = "0.1.5"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e3a9fe34e3e7a50316060351f37187a3f546bce95496156754b601a5fa71b76e"
 
 [[package]]
 name = "simdxml"
