@@ -3100,7 +3100,9 @@ impl MediaFileRepository for MediaFileStore {
             });
         let json = scryer_codec::json::to_string(analysis)
             .map_err(|error| AppError::Repository(error.to_string()))?;
-        let status = probe_status_code(analysis.details.report.status);
+        let status = AnalysisAttemptStatus::Probe(analysis.details.report.status)
+            .code()
+            .to_owned();
         let sql = "UPDATE media_files SET analysis_attempt_revision = {},
                 analysis_attempted_at = {}, analysis_attempt_source =
                     CAST(size_bytes AS TEXT) || ':' || COALESCE(source_signature_scheme, '') || ':' || COALESCE(source_signature_value, ''),
@@ -4861,7 +4863,7 @@ fn media_analysis_update(
                 analysis_revision = {{}},
                 analysis_attempt_revision = {{}},
                 analysis_attempted_at = {{}},
-                analysis_attempt_status = 'succeeded',
+                analysis_attempt_status = {{}},
                 analysis_attempt_json = NULL,
                 analysis_attempt_source = NULL,
                 has_multiaudio = {{}},
@@ -4891,6 +4893,7 @@ fn media_analysis_update(
             SqlArg::I64(i64::from(analysis.details.revision)),
             SqlArg::I64(i64::from(analysis.details.revision)),
             SqlArg::Text(chrono::Utc::now().to_rfc3339()),
+            SqlArg::Text(AnalysisAttemptStatus::Succeeded.code().to_owned()),
             SqlArg::Bool(analysis.has_multiaudio),
             SqlArg::Text(file_id.to_string()),
         ],
@@ -5357,8 +5360,10 @@ fn media_analysis_attempt_from_row(
     let Some(attempted_at) = row.opt_text("analysis_attempted_at")? else {
         return Ok(None);
     };
-    let status = row.opt_text("analysis_attempt_status")?.unwrap_or_default();
-    let succeeded = status == "succeeded";
+    let status = row
+        .opt_text("analysis_attempt_status")?
+        .and_then(|code| AnalysisAttemptStatus::parse(&code));
+    let succeeded = status == Some(AnalysisAttemptStatus::Succeeded);
     let (report, disc) = if succeeded {
         succeeded_parts()
     } else {
@@ -5378,10 +5383,12 @@ fn media_analysis_attempt_from_row(
         )
     };
     let report = report.unwrap_or_else(|| scryer_media_types::ProbeReport {
-        status: scryer_media_types::ProbeStatus::deserialize(serde::de::value::StrDeserializer::<
-            serde::de::value::Error,
-        >::new(&status))
-        .unwrap_or_default(),
+        status: match status {
+            Some(AnalysisAttemptStatus::Probe(status)) => status,
+            Some(AnalysisAttemptStatus::Succeeded) | None => {
+                scryer_media_types::ProbeStatus::default()
+            }
+        },
         ..Default::default()
     });
     Ok(Some(scryer_media_types::AnalysisAttempt {
@@ -5478,17 +5485,45 @@ struct StoredDetailsReportPresence {
     report: Option<serde::de::IgnoredAny>,
 }
 
-/// The stored code of a probe status: its serde name, as the attempt status
-/// column has always held it. Unit variants serialize as a plain string.
-fn probe_status_code(status: scryer_media_types::ProbeStatus) -> String {
-    scryer_codec::json::to_string(&status)
-        .ok()
-        .and_then(|text| {
-            text.strip_prefix('"')
-                .and_then(|text| text.strip_suffix('"'))
-                .map(str::to_string)
+/// What `analysis_attempt_status` holds: `succeeded` for an attempt whose
+/// analysis was stored, otherwise how the failed attempt's probe ended, by the
+/// probe status's snake_case name.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum AnalysisAttemptStatus {
+    Succeeded,
+    Probe(scryer_media_types::ProbeStatus),
+}
+
+impl AnalysisAttemptStatus {
+    /// The stored code.
+    fn code(self) -> &'static str {
+        use scryer_media_types::ProbeStatus;
+        match self {
+            Self::Succeeded => "succeeded",
+            Self::Probe(ProbeStatus::Unknown) => "unknown",
+            Self::Probe(ProbeStatus::Complete) => "complete",
+            Self::Probe(ProbeStatus::Incomplete) => "incomplete",
+            Self::Probe(ProbeStatus::Unsupported) => "unsupported",
+            Self::Probe(ProbeStatus::Encrypted) => "encrypted",
+            Self::Probe(ProbeStatus::Malformed) => "malformed",
+        }
+    }
+
+    /// The status a stored code names; `None` for a code this build does not
+    /// know.
+    fn parse(code: &str) -> Option<Self> {
+        use scryer_media_types::ProbeStatus;
+        Some(match code {
+            "succeeded" => Self::Succeeded,
+            "unknown" => Self::Probe(ProbeStatus::Unknown),
+            "complete" => Self::Probe(ProbeStatus::Complete),
+            "incomplete" => Self::Probe(ProbeStatus::Incomplete),
+            "unsupported" => Self::Probe(ProbeStatus::Unsupported),
+            "encrypted" => Self::Probe(ProbeStatus::Encrypted),
+            "malformed" => Self::Probe(ProbeStatus::Malformed),
+            _ => return None,
         })
-        .unwrap_or_else(|| "unknown".to_string())
+    }
 }
 
 impl AnalysisParts {
@@ -5953,20 +5988,41 @@ mod source_tests;
 #[cfg(test)]
 mod tests {
     #[test]
-    fn probe_status_code_is_the_stored_snake_case_name_and_reads_back() {
+    fn analysis_attempt_status_codes_are_the_stored_names_and_read_back() {
+        use super::AnalysisAttemptStatus;
         use scryer_media_types::ProbeStatus;
         for (status, code) in [
-            (ProbeStatus::Unknown, "unknown"),
-            (ProbeStatus::Complete, "complete"),
-            (ProbeStatus::Incomplete, "incomplete"),
-            (ProbeStatus::Encrypted, "encrypted"),
+            (AnalysisAttemptStatus::Succeeded, "succeeded"),
+            (
+                AnalysisAttemptStatus::Probe(ProbeStatus::Unknown),
+                "unknown",
+            ),
+            (
+                AnalysisAttemptStatus::Probe(ProbeStatus::Complete),
+                "complete",
+            ),
+            (
+                AnalysisAttemptStatus::Probe(ProbeStatus::Incomplete),
+                "incomplete",
+            ),
+            (
+                AnalysisAttemptStatus::Probe(ProbeStatus::Unsupported),
+                "unsupported",
+            ),
+            (
+                AnalysisAttemptStatus::Probe(ProbeStatus::Encrypted),
+                "encrypted",
+            ),
+            (
+                AnalysisAttemptStatus::Probe(ProbeStatus::Malformed),
+                "malformed",
+            ),
         ] {
-            assert_eq!(super::probe_status_code(status), code);
-            let read = ProbeStatus::deserialize(serde::de::value::StrDeserializer::<
-                serde::de::value::Error,
-            >::new(code))
-            .unwrap();
-            assert_eq!(read, status);
+            assert_eq!(status.code(), code);
+            assert_eq!(AnalysisAttemptStatus::parse(code), Some(status));
+        }
+        for unknown in ["", "Succeeded", "complete ", "probing"] {
+            assert_eq!(AnalysisAttemptStatus::parse(unknown), None, "{unknown:?}");
         }
     }
 
