@@ -1524,7 +1524,9 @@ fn exact_catalog_title_name_matches(candidate: &str, title: &scryer_domain::Titl
     exact_title_name_matches(candidate, title, &title.custom_search_aliases())
 }
 
-/// Exact match against the catalog's own names plus `extra_names`.
+/// Exact match against the catalog's own names plus `extra_names`. A name with
+/// an apostrophe inside a word also matches its spelling without one, as
+/// release names usually drop it.
 fn exact_title_name_matches(
     candidate: &str,
     title: &scryer_domain::Title,
@@ -1536,7 +1538,11 @@ fn exact_title_name_matches(
             .chain(title.aliases.iter().map(String::as_str))
             .chain(title.tagged_aliases.iter().map(|alias| alias.name.as_str()))
             .chain(extra_names.iter().map(String::as_str))
-            .any(|name| crate::app_usecase_rss::normalize_for_matching(name) == normalized)
+            .any(|name| {
+                crate::app_usecase_rss::normalize_for_matching(name) == normalized
+                    || scryer_domain::title_spelling::title_lookup_form_without_apostrophes(name)
+                        .is_some_and(|elided| elided == normalized)
+            })
 }
 
 /// Match only a member's episode-title text with typo tolerance. Series title
