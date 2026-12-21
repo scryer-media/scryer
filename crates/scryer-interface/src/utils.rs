@@ -341,7 +341,7 @@ mod tests {
         ] {
             let mut input = add_input(MediaFacetValue::Series, Vec::new());
             input.tags = vec![tag.to_string()];
-            let error = map_add_input(input, None).expect_err(tag);
+            let error = map_add_input(input, None).err().expect(tag);
             let code = error
                 .extensions
                 .as_ref()

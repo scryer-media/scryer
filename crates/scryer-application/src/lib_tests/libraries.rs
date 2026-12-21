@@ -1542,7 +1542,7 @@ async fn title_catalog_profile_names_resolve_override_then_library_then_facet_th
     let title = |facet: MediaFacet, library_id: &str, tags: &[&str]| {
         let mut title = make_due_hydration_title("title-profile-names", facet, 1);
         title.library_id = library_id.to_string();
-        title.tags = tags.iter().map(|tag| tag.to_string()).collect();
+        title.assign_from_tag_bag(&tags.iter().map(|tag| tag.to_string()).collect::<Vec<_>>());
         title
     };
     for (title, expected) in [
@@ -1657,7 +1657,13 @@ async fn title_add_and_update_reject_unknown_quality_profile_tags() {
             &title.id,
             None,
             None,
-            Some(vec!["scryer:quality-profile:missing-profile".to_string()]),
+            Some(scryer_domain::TitleSettings {
+                labels: Vec::new(),
+                options: scryer_domain::TitleOptions {
+                    quality_profile_id: Some("missing-profile".to_string()),
+                    ..Default::default()
+                },
+            }),
         )
         .await
         .expect_err("update must reject an unknown quality profile");
@@ -1722,13 +1728,19 @@ async fn title_add_and_update_canonicalize_legacy_case_quality_profile_tags() {
             &title.id,
             None,
             None,
-            Some(vec!["scryer:quality-profile:WIZARD-series".to_string()]),
+            Some(scryer_domain::TitleSettings {
+                labels: Vec::new(),
+                options: scryer_domain::TitleOptions {
+                    quality_profile_id: Some("WIZARD-series".to_string()),
+                    ..Default::default()
+                },
+            }),
         )
         .await
         .expect("metadata update should canonicalize profile case");
     assert_eq!(
-        updated.tags,
-        vec!["scryer:quality-profile:wizard-SERIES".to_string()]
+        updated.options.quality_profile_id.as_deref(),
+        Some("wizard-SERIES")
     );
 }
 
@@ -2194,12 +2206,7 @@ async fn title_add_winning_the_profile_lock_prevents_profile_deletion() {
     assert_matches!(
         error, AppError::Validation(message) | AppError::ValidationRefused { message, .. } | AppError::ValidationRefusedWithCount { message, .. } if message.contains("title")
     );
-    assert!(
-        title
-            .tags
-            .iter()
-            .any(|tag| tag == "scryer:quality-profile:1080p")
-    );
+    assert_eq!(title.options.quality_profile_id.as_deref(), Some("1080p"));
 }
 
 #[tokio::test]
@@ -3358,7 +3365,7 @@ async fn add_finished_series(
     app: &AppUseCase,
     user: &User,
     library_id: &str,
-    tags: Vec<String>,
+    monitor_type: Option<scryer_domain::MonitorType>,
     monitored: bool,
 ) -> (Title, Vec<Episode>) {
     let outcome = app
@@ -3368,7 +3375,10 @@ async fn add_finished_series(
                 name: "Lantern Hollow".into(),
                 facet: MediaFacet::Series,
                 monitored,
-                tags,
+                options: scryer_domain::TitleOptions {
+                    monitor_type,
+                    ..Default::default()
+                },
                 external_ids: vec![ExternalId::new("tvdb_id", "770000")],
                 ..Default::default()
             },
@@ -3442,19 +3452,17 @@ async fn add_title_without_monitor_type_applies_the_library_default() {
     );
     let (future, all) = series_libraries_with_defaults(&app, &user).await;
 
-    let (title, episodes) = add_finished_series(&app, &user, &future, vec![], true).await;
-    assert!(
-        title
-            .tags
-            .contains(&"scryer:monitor-type:futureepisodes".to_string())
+    let (title, episodes) = add_finished_series(&app, &user, &future, None, true).await;
+    assert_eq!(
+        title.options.monitor_type,
+        Some(scryer_domain::MonitorType::FutureEpisodes)
     );
     assert!(episodes.iter().all(|episode| !episode.monitored));
 
-    let (title, episodes) = add_finished_series(&app, &user, &all, vec![], true).await;
-    assert!(
-        title
-            .tags
-            .contains(&"scryer:monitor-type:allepisodes".to_string())
+    let (title, episodes) = add_finished_series(&app, &user, &all, None, true).await;
+    assert_eq!(
+        title.options.monitor_type,
+        Some(scryer_domain::MonitorType::AllEpisodes)
     );
     assert!(episodes.iter().all(|episode| episode.monitored));
 }
@@ -3472,32 +3480,28 @@ async fn add_title_keeps_an_explicit_monitor_type_and_unmonitored_flag() {
         &app,
         &user,
         &future,
-        vec!["scryer:monitor-type:allepisodes".into()],
+        Some(scryer_domain::MonitorType::AllEpisodes),
         true,
     )
     .await;
-    let monitor_tags: Vec<_> = title
-        .tags
-        .iter()
-        .filter(|tag| tag.starts_with("scryer:monitor-type:"))
-        .collect();
-    assert_eq!(monitor_tags, ["scryer:monitor-type:allepisodes"]);
+    assert_eq!(
+        title.options.monitor_type,
+        Some(scryer_domain::MonitorType::AllEpisodes)
+    );
     assert!(episodes.iter().all(|episode| episode.monitored));
 
     let (title, episodes) = add_finished_series(
         &app,
         &user,
         &all,
-        vec!["scryer:monitor-type:futureepisodes".into()],
+        Some(scryer_domain::MonitorType::FutureEpisodes),
         true,
     )
     .await;
-    let monitor_tags: Vec<_> = title
-        .tags
-        .iter()
-        .filter(|tag| tag.starts_with("scryer:monitor-type:"))
-        .collect();
-    assert_eq!(monitor_tags, ["scryer:monitor-type:futureepisodes"]);
+    assert_eq!(
+        title.options.monitor_type,
+        Some(scryer_domain::MonitorType::FutureEpisodes)
+    );
     assert!(episodes.iter().all(|episode| !episode.monitored));
 }
 
@@ -3510,7 +3514,7 @@ async fn add_title_unmonitored_in_an_all_episodes_library_monitors_nothing() {
     );
     let (_, all) = series_libraries_with_defaults(&app, &user).await;
 
-    let (title, episodes) = add_finished_series(&app, &user, &all, vec![], false).await;
+    let (title, episodes) = add_finished_series(&app, &user, &all, None, false).await;
     assert!(!title.monitored);
     assert!(episodes.iter().all(|episode| !episode.monitored));
 }
@@ -3523,7 +3527,7 @@ async fn re_adding_a_title_keeps_its_monitoring_and_episode_selections() {
         Arc::new(MockIndexerClient),
     );
     let (_, all) = series_libraries_with_defaults(&app, &user).await;
-    let (title, episodes) = add_finished_series(&app, &user, &all, vec![], true).await;
+    let (title, episodes) = add_finished_series(&app, &user, &all, None, true).await;
     app.set_episode_monitored(&user, &episodes[0].id, false)
         .await
         .expect("unmonitor one episode");
@@ -3555,13 +3559,10 @@ async fn re_adding_a_title_keeps_its_monitoring_and_episode_selections() {
         .expect("re-add series");
     assert!(again.reused_existing_title);
     assert_eq!(again.title.id, title.id);
-    let monitor_tags: Vec<_> = again
-        .title
-        .tags
-        .iter()
-        .filter(|tag| tag.starts_with("scryer:monitor-type:"))
-        .collect();
-    assert_eq!(monitor_tags, ["scryer:monitor-type:allepisodes"]);
+    assert_eq!(
+        again.title.options.monitor_type,
+        Some(scryer_domain::MonitorType::AllEpisodes)
+    );
 
     let stored = stored_title_episodes(&app, &user, &title.id).await;
     let monitored_by_id: HashMap<_, _> = stored

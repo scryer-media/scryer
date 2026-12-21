@@ -564,8 +564,8 @@ async fn list_cutoff_unmet_titles_skips_legacy_titles_with_stale_profile_tags() 
         .iter_mut()
         .find(|stored| stored.id == title.id)
         .expect("stored title")
-        .tags
-        .push("scryer:quality-profile:missing-profile".to_string());
+        .options
+        .quality_profile_id = Some("missing-profile".to_string());
 
     media_files
         .insert_media_file(&InsertMediaFileInput {

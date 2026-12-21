@@ -15024,19 +15024,9 @@ async fn add_and_queue_reuse_reconciles_quality_profile_before_submission() {
 
     assert!(outcome.reused_existing_title);
     assert_eq!(outcome.title.id, existing.title.id);
-    assert!(
-        outcome
-            .title
-            .tags
-            .iter()
-            .any(|tag| tag == "scryer:quality-profile:1080p")
-    );
-    assert!(
-        !outcome
-            .title
-            .tags
-            .iter()
-            .any(|tag| tag == "scryer:quality-profile:4k")
+    assert_eq!(
+        outcome.title.options.quality_profile_id.as_deref(),
+        Some("1080p")
     );
     assert_eq!(download_submissions.store.lock().await.len(), 1);
     assert_eq!(
@@ -15122,13 +15112,7 @@ async fn rss_reused_add_clears_4k_override_and_blocks_2160p_via_library_1080p() 
         .expect("reuse should clear the explicit profile override");
     assert!(reused.reused_existing_title);
     assert_eq!(reused.title.id, existing.title.id);
-    assert!(
-        !reused
-            .title
-            .tags
-            .iter()
-            .any(|tag| tag.starts_with("scryer:quality-profile:"))
-    );
+    assert_eq!(reused.title.options.quality_profile_id, None);
     wanted_items
         .remember_title_facet(&reused.title.id, MediaFacet::Movie)
         .await;

@@ -727,7 +727,7 @@ async fn layout_hydration_fixture(
         vec![ExternalId::new("tvdb".to_string(), tvdb_id.to_string())],
     );
     request.facet = MediaFacet::Anime;
-    request.tags = tags;
+    request.assign_from_tag_bag(&tags);
     let created = app
         .add_title_with_outcome(&user, request)
         .await
@@ -756,8 +756,9 @@ async fn episode_layouts(shows: &MockShowRepo) -> Vec<(String, Option<(i32, i32)
     rows
 }
 
+/// Whether the title's synthesised tag bag carries `tag`.
 fn has_tag(title: &Title, tag: &str) -> bool {
-    title.tags.iter().any(|candidate| candidate == tag)
+    title.legacy_tag_bag().iter().any(|candidate| candidate == tag)
 }
 
 #[tokio::test]

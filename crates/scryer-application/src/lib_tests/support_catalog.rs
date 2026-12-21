@@ -1283,15 +1283,9 @@ impl TitleRepository for MockTitleRepo {
             .find(|existing| existing.id == outcome.title.id)
             .expect("reused title should remain stored");
         if let Some(profile_id) = options_patch.quality_profile_id {
-            existing
-                .tags
-                .retain(|tag| !tag.starts_with("scryer:quality-profile:"));
-            if let Some(profile_id) = profile_id.filter(|profile_id| !profile_id.trim().is_empty())
-            {
-                existing
-                    .tags
-                    .push(format!("scryer:quality-profile:{}", profile_id.trim()));
-            }
+            existing.options.quality_profile_id = profile_id
+                .map(|profile_id| profile_id.trim().to_string())
+                .filter(|profile_id| !profile_id.is_empty());
         }
 
         Ok(CreateTitleOutcome {
@@ -1583,11 +1577,17 @@ impl TitleRepository for MockTitleRepo {
         // under the old facet go with it.
         if let Some(facet) = facet {
             title.facet = facet;
-            title.tags.retain(|tag| {
+            // The store drops by the legacy prefix the plan names, through the
+            // synthesised bag; the layout flag is the store's alone.
+            let library_layout_applied = title.options.library_layout_applied;
+            let mut bag = title.legacy_tag_bag();
+            bag.retain(|tag| {
                 !drop_tag_prefixes
                     .iter()
                     .any(|prefix| tag.starts_with(prefix))
             });
+            title.assign_from_tag_bag(&bag);
+            title.options.library_layout_applied = library_layout_applied;
         }
         Ok(())
     }
