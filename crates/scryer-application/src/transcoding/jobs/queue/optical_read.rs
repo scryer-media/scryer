@@ -27,6 +27,7 @@ use scryer_domain::{
 use scryer_transcode_link::checkin::DriveState;
 
 use super::super::{DiscHold, DiscHoldCause, OpticalRead, OpticalReadStart};
+use super::disc_checks::{DiscCheck, DiscCheckEnd};
 use super::*;
 use crate::optical::refusal::PassReason;
 use crate::optical::{folder, refusal as optical_refusal};
@@ -40,12 +41,6 @@ const RECEIVED_EVERY: StdDuration = StdDuration::from_secs(60);
 const TASKS_STOP: StdDuration = StdDuration::from_secs(10);
 
 impl TranscodeQueue {
-    fn disc_checks(&self) -> std::sync::MutexGuard<'_, HashMap<String, (String, String)>> {
-        self.disc_checks
-            .lock()
-            .unwrap_or_else(|poison| poison.into_inner())
-    }
-
     /// Run `work` beside the queue as one of its own tasks: it is dropped
     /// at its next wait when the dispatcher stops. Its waits must each be
     /// safe to drop.
@@ -260,11 +255,14 @@ impl AppUseCase {
         };
         // A read waiting for its disc starts only once its disc is back;
         // that run is not one of the automatic ones.
-        if let Some(hold) = read.disc_hold {
+        if read.disc_hold.is_some() {
             let connected = views_by_id
                 .get(read.worker_id.as_str())
                 .is_some_and(|view| view.connected && view.worker.revoked_at.is_none());
-            self.dispatch_read_held_for_disc(state, job_id, &read, hold, connected)
+            let busy = busy
+                .get(&read.worker_id)
+                .is_some_and(|held| held.contains(read.resource()));
+            self.dispatch_read_held_for_disc(state, job_id, &read, connected, busy)
                 .await;
             return Ok(());
         }
@@ -292,6 +290,9 @@ impl AppUseCase {
             .get(&read.worker_id)
             .is_some_and(|held| held.contains(&resource))
             || state.held_elsewhere(&read.worker_id, &resource)
+            || self
+                .transcode_queue()
+                .waits_for_disc_check(&read.worker_id, &read.drive_id)
         {
             self.note_transcode_waiting(state, job_id, refusal::WAITING_FOR_FREE_WORKER)
                 .await;
@@ -616,10 +617,7 @@ impl AppUseCase {
         let job_id = job.id.clone();
         info!(job_id = %job_id, run = job.run, reason = cause.code(), "an optical read waits for its disc");
         if let Some(read) = job.optical.as_mut() {
-            read.disc_hold = Some(DiscHold {
-                cause,
-                checked_generation: None,
-            });
+            read.disc_hold = Some(DiscHold { cause });
         }
         self.store_transcode_job(state, job).await?;
         self.requeue_transcode_job(state, &job_id, false).await?;
@@ -638,8 +636,8 @@ impl AppUseCase {
         state: &mut QueueState,
         job_id: &str,
         read: &OpticalRead,
-        hold: DiscHold,
         connected: bool,
+        busy: bool,
     ) {
         let queue = self.transcode_queue();
         queue.note_disc_wait(&read.worker_id);
@@ -655,7 +653,12 @@ impl AppUseCase {
         let Some(generation) = generation else {
             return;
         };
-        if hold.checked_generation == Some(generation) {
+        // A drive another job holds is checked once that job let it go: its
+        // end has the queue decide again.
+        if busy
+            || state.held_elsewhere(&read.worker_id, read.resource())
+            || !queue.disc_unchecked(job_id, generation)
+        {
             return;
         }
         let Some(checking) = DiscCheck::begin(queue.clone(), job_id, read) else {
@@ -668,20 +671,14 @@ impl AppUseCase {
             .map(str::to_string);
         let (app, job_id, read) = (self.clone(), job_id.to_string(), read.clone());
         queue.spawn_optical(async move {
-            let _checking = checking;
             if let Some(import) = &import
                 && app.held_read_import_ended(import).await
             {
                 return;
             }
             let found = app.check_returned_disc(&read, generation).await;
-            app.returned_disc_checked(&job_id, generation, found).await;
-            // A disc put in while this one was checked was not checked:
-            // the pass that saw it found this check in flight.
-            let now = app.optical_drive_now(&read.worker_id, &read.drive_id);
-            if now.map(|(now, _)| now) != Some(generation) {
-                app.transcode_queue().ring();
-            }
+            app.returned_disc_checked(&checking, &job_id, generation, found)
+                .await;
         });
     }
 
@@ -703,9 +700,10 @@ impl AppUseCase {
         .await;
         let frame = match navigation {
             Ok(Ok(frame)) => frame,
-            // The drive's disc is checked again once it is ready at the
-            // same generation and the worker is there; otherwise a new
-            // insertion or connection is.
+            Ok(Err(optical_refusal::DRIVE_BUSY | optical_refusal::WORKER_DISCONNECTED)) => {
+                return ReturnedDisc::Busy;
+            }
+            // A disc that left meanwhile is checked when it is back.
             Ok(Err(_)) | Err(_) => {
                 let still = self.optical_drive_now(&read.worker_id, &read.drive_id);
                 return match still {
@@ -738,7 +736,13 @@ impl AppUseCase {
     /// Act on the check of the disc at `generation` for a read that still
     /// waits for its disc: its own lets the next run start, another or one
     /// that could not be checked keeps it waiting and says so.
-    async fn returned_disc_checked(&self, job_id: &str, generation: u64, found: ReturnedDisc) {
+    async fn returned_disc_checked(
+        &self,
+        checking: &DiscCheck,
+        job_id: &str,
+        generation: u64,
+        found: ReturnedDisc,
+    ) {
         let queue = self.transcode_queue();
         let mut state = queue.state.lock().await;
         let Some(mut job) = state.jobs.get(job_id).cloned() else {
@@ -753,19 +757,31 @@ impl AppUseCase {
         };
         let cause = match found {
             ReturnedDisc::Own => {
+                queue.forget_disc_check(job_id);
                 read.disc_hold = None;
                 read.disc_returns = read.disc_returns.saturating_add(1);
                 None
             }
-            ReturnedDisc::Other => Some(DiscHoldCause::OtherDisc),
-            ReturnedDisc::Unchecked => Some(DiscHoldCause::Unchecked),
+            ReturnedDisc::Other => {
+                checking.ended(generation, DiscCheckEnd::Settled);
+                Some(DiscHoldCause::OtherDisc)
+            }
+            ReturnedDisc::Unchecked => {
+                checking.ended(generation, DiscCheckEnd::Failed);
+                Some(DiscHoldCause::Unchecked)
+            }
+            ReturnedDisc::Busy => {
+                checking.ended(generation, DiscCheckEnd::Busy);
+                return;
+            }
             ReturnedDisc::Gone => return,
         };
         if let Some(cause) = cause {
-            read.disc_hold = Some(DiscHold {
-                cause,
-                checked_generation: Some(generation),
-            });
+            let hold = Some(DiscHold { cause });
+            if read.disc_hold == hold {
+                return;
+            }
+            read.disc_hold = hold;
         }
         info!(
             job_id,
@@ -922,6 +938,7 @@ impl AppUseCase {
     /// start, and any other end leaves it failed with the job's reason. Its
     /// space reservation ends either way.
     pub(super) async fn optical_read_job_ended(&self, job: &TranscodeJob) {
+        self.transcode_queue().forget_disc_check(&job.id);
         let (phase, received) = match job.state {
             TranscodeJobState::Placed => (
                 OpticalReadPhase::Ready,
@@ -1079,36 +1096,6 @@ fn unreadable_files_named<'a>(
     })
 }
 
-/// A check of a waiting read's drive under way: at most one per read and
-/// one per drive. Dropping it, however the check ends, lets the next begin.
-struct DiscCheck {
-    queue: Arc<TranscodeQueue>,
-    job_id: String,
-}
-
-impl DiscCheck {
-    fn begin(queue: Arc<TranscodeQueue>, job_id: &str, read: &OpticalRead) -> Option<Self> {
-        let drive = (read.worker_id.clone(), read.drive_id.clone());
-        {
-            let mut checks = queue.disc_checks();
-            if checks.contains_key(job_id) || checks.values().any(|held| *held == drive) {
-                return None;
-            }
-            checks.insert(job_id.to_string(), drive);
-        }
-        Some(Self {
-            queue,
-            job_id: job_id.to_string(),
-        })
-    }
-}
-
-impl Drop for DiscCheck {
-    fn drop(&mut self) {
-        self.queue.disc_checks().remove(&self.job_id);
-    }
-}
-
 /// What the check of a waiting read's drive found.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum ReturnedDisc {
@@ -1118,6 +1105,8 @@ enum ReturnedDisc {
     Other,
     /// A disc still in the drive whose navigation could not be read.
     Unchecked,
+    /// The worker or its drive could not take the check now.
+    Busy,
     /// The disc or the worker went before the check ended.
     Gone,
 }

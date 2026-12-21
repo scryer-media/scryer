@@ -488,10 +488,6 @@ fn is_zero(count: &u32) -> bool {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DiscHold {
     pub cause: DiscHoldCause,
-    /// The drive's disc generation found to hold another disc, or one that
-    /// could not be checked. It is not checked again; a new insertion is.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub checked_generation: Option<u64>,
 }
 
 /// What a read waiting for its disc last found.

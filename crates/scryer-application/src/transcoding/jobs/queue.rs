@@ -31,6 +31,7 @@ use tracing::{debug, info, warn};
 
 mod bulk_end;
 mod destination_start;
+mod disc_checks;
 mod ends_at_once;
 mod fix_level;
 mod imported;
@@ -253,10 +254,8 @@ pub struct TranscodeQueue {
     /// Counts the drive reports from those workers, so a pass decides again
     /// after one even when nothing else changed.
     disc_reports: std::sync::atomic::AtomicU64,
-    /// Disc reads waiting for their disc whose drive's disc is being
-    /// checked now, by job id, each with its worker and drive. Held by the
-    /// check itself, so it goes however the check ends.
-    disc_checks: std::sync::Mutex<HashMap<String, (String, String)>>,
+    /// The checks of the discs put in for reads that wait for theirs.
+    disc_checks: std::sync::Mutex<disc_checks::DiscChecks>,
     /// The work beside the queue's lock that a disc read's end or its
     /// returned disc starts. The dispatcher ends it before it returns.
     optical_tasks: tokio_util::task::TaskTracker,
@@ -3800,10 +3799,8 @@ impl AppUseCase {
                 .end_lapsed_optical_previews(Utc::now())
                 .await
                 .map(|at| (at - Utc::now()).to_std().unwrap_or_default());
-            let wait = match (wait, preview_wait) {
-                (Some(wait), Some(preview)) => Some(wait.min(preview)),
-                (wait, preview) => wait.or(preview),
-            };
+            let disc_wait = queue.next_disc_check(tokio::time::Instant::now());
+            let wait = [wait, preview_wait, disc_wait].into_iter().flatten().min();
             let sleep = async {
                 match wait {
                     Some(wait) => tokio::time::sleep(wait).await,
@@ -3830,6 +3827,7 @@ impl AppUseCase {
         // Read once, with the lock released, by the first round that would
         // start a job.
         let queue = self.transcode_queue();
+        queue.note_due_disc_checks(tokio::time::Instant::now());
         let mut scratch = scratch_start::ScratchRead::Unread;
         let mut read_rounds = 0;
         loop {

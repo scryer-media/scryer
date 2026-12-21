@@ -1181,6 +1181,13 @@ impl AppUseCase {
         self.transcode_queue().note_drives_reported(worker_id);
     }
 
+    /// A worker opened its control stream: a disc read waiting there for its
+    /// disc has the disc in its drive checked anew.
+    pub fn transcode_optical_worker_connected(&self, worker_id: &str) {
+        self.transcode_queue()
+            .note_optical_worker_connected(worker_id);
+    }
+
     /// Keep what a worker's ffmpeg and hardware can do, from its check-in.
     /// Called by the link after the check-in is recorded; writes only when
     /// the document differs from the one held. Returns whether it wrote.

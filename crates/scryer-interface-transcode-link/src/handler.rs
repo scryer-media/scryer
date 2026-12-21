@@ -763,6 +763,8 @@ impl LinkHandler {
             }
         };
         self.offer_key_files(id).await;
+        self.app
+            .transcode_optical_worker_connected(&worker.worker_id);
         // A navigation this worker's earlier connection ran and no task
         // still waits on no longer holds its drive.
         {

@@ -51,6 +51,10 @@ struct RecordingLink {
     navigation: StdMutex<HashMap<u64, Vec<u8>>>,
     /// The drive generations a navigation was asked for, in order.
     navigations: StdMutex<Vec<u64>>,
+    /// The codes the next navigations fail with, first to last.
+    navigation_errors: StdMutex<std::collections::VecDeque<&'static str>>,
+    /// The drives a navigation runs on now: another there is refused.
+    navigating: StdMutex<std::collections::HashSet<String>>,
     /// Every eject asked for: the drive and its generation.
     ejects: StdMutex<Vec<(String, u64)>>,
     /// The code the worker refuses an eject with; `None` ejects.
@@ -120,10 +124,18 @@ impl TranscodeWorkerConnections for RecordingLink {
         &self,
         _worker_id: &str,
         _job_id: &str,
-        _drive_id: &str,
+        drive_id: &str,
         generation: u64,
     ) -> Result<Vec<u8>, &'static str> {
         self.navigations.lock().unwrap().push(generation);
+        if !self.navigating.lock().unwrap().insert(drive_id.to_owned()) {
+            return Err(crate::optical::refusal::DRIVE_BUSY);
+        }
+        tokio::task::yield_now().await;
+        self.navigating.lock().unwrap().remove(drive_id);
+        if let Some(error) = self.navigation_errors.lock().unwrap().pop_front() {
+            return Err(error);
+        }
         self.navigation
             .lock()
             .unwrap()
@@ -10226,7 +10238,7 @@ async fn a_read_whose_disc_was_removed_waits_and_starts_again_only_for_its_own_d
     set_disc_drive(&f, &worker, 5, DriveState::Ready, Some(other));
     f.pass().await;
     let hold = disc_hold_once(&f, |hold| {
-        hold.is_some_and(|hold| hold.checked_generation == Some(5))
+        hold.is_some_and(|hold| hold.cause == DiscHoldCause::OtherDisc)
     })
     .await;
     assert_eq!(hold.map(|hold| hold.cause), Some(DiscHoldCause::OtherDisc));
@@ -10311,7 +10323,7 @@ async fn a_disc_swapped_during_a_read_places_nothing_and_another_disc_is_never_r
     );
     f.pass().await;
     let hold = disc_hold_once(&f, |hold| {
-        hold.is_some_and(|hold| hold.checked_generation == Some(5))
+        hold.is_some_and(|hold| hold.cause == DiscHoldCause::OtherDisc)
     })
     .await;
     assert_eq!(hold.map(|hold| hold.cause), Some(DiscHoldCause::OtherDisc));
@@ -10933,4 +10945,149 @@ async fn a_read_held_for_its_disc_ends_when_its_import_expires() {
         assert_eq!(disc_read_runs(&f, &worker), [(1, 4)]);
         assert_eq!(f.job("read-job").await.state, TranscodeJobState::Cancelled);
     }
+}
+
+/// A held read whose drive holds its own disc at generation 5, and the
+/// worker's id. Nothing has been checked yet.
+async fn held_read_with_its_disc_back() -> (Fixture, String) {
+    use crate::optical::refusal;
+    use scryer_transcode_link::checkin::DriveState;
+    let mut f = fixture();
+    f.app = f.app.with_test_overrides(|services| {
+        services.with_imports(Arc::new(TrackingImportRepo::default()))
+    });
+    let (own, fingerprint) = synthetic_disc_frame(1);
+    let worker = queue_disc_read_of(
+        &f,
+        vec![scryer_domain::OpticalReaderKind::FreeMkv],
+        vec![],
+        fingerprint,
+    )
+    .await;
+    f.pass().await;
+    end_read_with_disc_gone(
+        &f,
+        &worker,
+        1,
+        "PASS_DISC_REMOVED",
+        refusal::PassReason::DiscRemoved,
+    )
+    .await;
+    set_disc_drive(&f, &worker, 5, DriveState::Ready, Some(own));
+    (f, worker)
+}
+
+/// Pass the queue until the checks it started have ended.
+async fn check_held_disc(f: &Fixture) {
+    f.pass().await;
+    f.app.transcode_queue().optical_tasks_ended().await;
+}
+
+/// A check the drive was too busy for, or that failed, says nothing about
+/// the disc: the same disc is checked again once the wait is over, not
+/// before, and a disc that keeps failing is left alone in the end.
+#[tokio::test]
+async fn a_returned_disc_whose_check_failed_is_checked_again_later() {
+    use crate::optical::refusal;
+    use crate::transcoding::jobs::DiscHoldCause;
+    let hold = |job: TranscodeJob| job.optical.unwrap().disc_hold.map(|hold| hold.cause);
+    let (f, worker) = held_read_with_its_disc_back().await;
+    let queue = f.app.transcode_queue();
+    f.link
+        .navigation_errors
+        .lock()
+        .unwrap()
+        .extend([refusal::DRIVE_BUSY, refusal::DISC_UNREADABLE]);
+
+    check_held_disc(&f).await;
+    assert_eq!(
+        hold(f.job("read-job").await),
+        Some(DiscHoldCause::Removed),
+        "a busy drive found nothing"
+    );
+    check_held_disc(&f).await;
+    assert_eq!(
+        *f.link.navigations.lock().unwrap(),
+        [5],
+        "not before its time"
+    );
+
+    queue.disc_checks_are_due();
+    check_held_disc(&f).await;
+    assert_eq!(
+        hold(f.job("read-job").await),
+        Some(DiscHoldCause::Unchecked)
+    );
+    queue.disc_checks_are_due();
+    check_held_disc(&f).await;
+    f.pass().await;
+    assert_eq!(disc_read_runs(&f, &worker), [(1, 4), (2, 5)]);
+
+    let (f, worker) = held_read_with_its_disc_back().await;
+    let queue = f.app.transcode_queue();
+    f.link
+        .navigation_errors
+        .lock()
+        .unwrap()
+        .extend([refusal::DISC_UNREADABLE; 10]);
+    for _ in 0..8 {
+        check_held_disc(&f).await;
+        queue.disc_checks_are_due();
+    }
+    assert_eq!(*f.link.navigations.lock().unwrap(), [5; 4]);
+    assert_eq!(disc_read_runs(&f, &worker), [(1, 4)]);
+}
+
+/// A worker that connects again may count its drives' discs from the start,
+/// so the read's own disc can come at a generation already checked: it is
+/// checked again.
+#[tokio::test]
+async fn a_disc_at_a_generation_checked_before_its_worker_restarted_is_checked_again() {
+    use crate::transcoding::jobs::DiscHoldCause;
+    use scryer_transcode_link::checkin::DriveState;
+    let (f, worker) = held_read_with_its_disc_back().await;
+    let (own, _) = synthetic_disc_frame(1);
+    let (other, _) = synthetic_disc_frame(2);
+    set_disc_drive(&f, &worker, 5, DriveState::Ready, Some(other));
+    check_held_disc(&f).await;
+    let held = f.job("read-job").await.optical.unwrap().disc_hold;
+    assert_eq!(held.map(|hold| hold.cause), Some(DiscHoldCause::OtherDisc));
+
+    set_disc_drive(&f, &worker, 5, DriveState::Ready, Some(own));
+    check_held_disc(&f).await;
+    assert_eq!(*f.link.navigations.lock().unwrap(), [5]);
+    f.app.transcode_optical_worker_connected(&worker);
+    check_held_disc(&f).await;
+    f.pass().await;
+    assert_eq!(disc_read_runs(&f, &worker), [(1, 4), (2, 5)]);
+}
+
+/// Two reads held on one drive check its disc one after the other, so the
+/// one it belongs to starts whichever was asked first.
+#[tokio::test]
+async fn two_reads_held_on_one_drive_check_its_disc_in_turn() {
+    use crate::transcoding::jobs::{DiscHold, DiscHoldCause};
+    let (f, worker) = held_read_with_its_disc_back().await;
+    let (_, other) = synthetic_disc_frame(2);
+    let mut second = f.job("read-job").await;
+    second.id = "read-job-2".into();
+    second.subject = crate::transcoding::jobs::TranscodeSubject::OpticalDisc {
+        optical_import_id: "optical-2".into(),
+    };
+    second.run = 0;
+    let read = second.optical.as_mut().unwrap();
+    read.fingerprint = other;
+    read.disc_hold = Some(DiscHold {
+        cause: DiscHoldCause::Removed,
+    });
+    f.app.queue_optical_read_job(second).await.expect("queued");
+    check_held_disc(&f).await;
+    check_held_disc(&f).await;
+    f.pass().await;
+    assert_eq!(disc_read_runs(&f, &worker), [(1, 4), (2, 5)]);
+    let other = f.job("read-job-2").await.optical.unwrap().disc_hold;
+    // Its check, if the first one's run left the drive free for it, found
+    // another disc; it never starts.
+    assert!(other.is_some());
+    assert_eq!(f.job("read-job-2").await.state, TranscodeJobState::Queued);
 }
