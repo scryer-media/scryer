@@ -222,6 +222,8 @@ enum SplitTx<'a, 'c> {
     Postgres(&'a mut sqlx::Transaction<'c, sqlx::Postgres>),
 }
 
+/// Every statement below is built from this file's own table, column and
+/// placeholder text; each stored value is bound, never spliced in.
 impl SplitTx<'_, '_> {
     fn placeholder(&self, index: usize) -> String {
         match self {
@@ -230,16 +232,16 @@ impl SplitTx<'_, '_> {
         }
     }
 
-    async fn count(&mut self, table: &str) -> AppResult<u64> {
+    async fn count(&mut self, table: &'static str) -> AppResult<u64> {
         let sql = format!("SELECT COUNT(*) AS row_count FROM {table}");
         let count: i64 = match self {
-            Self::Sqlite(tx) => sqlx::query(&sql)
+            Self::Sqlite(tx) => sqlx::query(sqlx::AssertSqlSafe(sql))
                 .fetch_one(&mut ***tx)
                 .await
                 .map_err(repo_err)?
                 .try_get("row_count")
                 .map_err(repo_err)?,
-            Self::Postgres(tx) => sqlx::query(&sql)
+            Self::Postgres(tx) => sqlx::query(sqlx::AssertSqlSafe(sql))
                 .fetch_one(&mut ***tx)
                 .await
                 .map_err(repo_err)?
@@ -250,12 +252,16 @@ impl SplitTx<'_, '_> {
     }
 
     /// The next batch of `(id, bag text)` after `after`, in id order.
-    async fn bag_batch(&mut self, table: &str, after: &str) -> AppResult<Vec<(String, String)>> {
+    async fn bag_batch(
+        &mut self,
+        table: &'static str,
+        after: &str,
+    ) -> AppResult<Vec<(String, String)>> {
         match self {
             Self::Sqlite(tx) => {
                 let sql =
                     format!("SELECT id, tags FROM {table} WHERE id > ?1 ORDER BY id LIMIT ?2");
-                let rows = sqlx::query(&sql)
+                let rows = sqlx::query(sqlx::AssertSqlSafe(sql))
                     .bind(after)
                     .bind(TITLE_BATCH)
                     .fetch_all(&mut ***tx)
@@ -273,7 +279,7 @@ impl SplitTx<'_, '_> {
                 let sql = format!(
                     "SELECT id, tags::text AS tags FROM {table} WHERE id > $1 ORDER BY id LIMIT $2"
                 );
-                let rows = sqlx::query(&sql)
+                let rows = sqlx::query(sqlx::AssertSqlSafe(sql))
                     .bind(after)
                     .bind(TITLE_BATCH)
                     .fetch_all(&mut ***tx)
@@ -290,10 +296,10 @@ impl SplitTx<'_, '_> {
         }
     }
 
-    async fn execute(&mut self, sql: &str, values: Vec<Val>) -> AppResult<()> {
+    async fn execute(&mut self, sql: String, values: Vec<Val>) -> AppResult<()> {
         match self {
             Self::Sqlite(tx) => {
-                let mut query = sqlx::query(sql);
+                let mut query = sqlx::query(sqlx::AssertSqlSafe(sql));
                 for value in values {
                     query = match value {
                         Val::Text(text) => query.bind(text),
@@ -306,7 +312,7 @@ impl SplitTx<'_, '_> {
                 query.execute(&mut ***tx).await.map_err(repo_err)?;
             }
             Self::Postgres(tx) => {
-                let mut query = sqlx::query(sql);
+                let mut query = sqlx::query(sqlx::AssertSqlSafe(sql));
                 for value in values {
                     query = match value {
                         Val::Text(text) => query.bind(text),
@@ -338,7 +344,7 @@ impl SplitTx<'_, '_> {
             );
             let pairs = match self {
                 Self::Sqlite(tx) => {
-                    let mut query = sqlx::query(&sql);
+                    let mut query = sqlx::query(sqlx::AssertSqlSafe(sql));
                     for label in chunk {
                         query = query.bind(label);
                     }
@@ -353,7 +359,7 @@ impl SplitTx<'_, '_> {
                         .collect::<AppResult<Vec<_>>>()?
                 }
                 Self::Postgres(tx) => {
-                    let mut query = sqlx::query(&sql);
+                    let mut query = sqlx::query(sqlx::AssertSqlSafe(sql));
                     for label in chunk {
                         query = query.bind(label);
                     }
@@ -377,7 +383,7 @@ impl SplitTx<'_, '_> {
     /// rows per statement.
     async fn insert_rows(
         &mut self,
-        table: &str,
+        table: &'static str,
         columns: &[&str],
         rows: Vec<Vec<Val>>,
         suffix: &str,
@@ -403,7 +409,7 @@ impl SplitTx<'_, '_> {
                 .collect::<Vec<_>>()
                 .join(", ");
             let sql = format!("INSERT INTO {table} ({column_list}) VALUES {tuples} {suffix}");
-            self.execute(&sql, chunk.into_iter().flatten().collect())
+            self.execute(sql, chunk.into_iter().flatten().collect())
                 .await?;
         }
         Ok(())
@@ -452,7 +458,7 @@ impl SplitTx<'_, '_> {
                 .into_iter()
                 .flat_map(|(id, values)| std::iter::once(Val::Text(Some(id))).chain(values))
                 .collect();
-            self.execute(&sql, values).await?;
+            self.execute(sql, values).await?;
         }
         Ok(())
     }
@@ -590,7 +596,6 @@ async fn convert_title_bag_part(
             "title tag bags split"
         );
     }
-    progress.finish_rows();
     Ok(counts)
 }
 
