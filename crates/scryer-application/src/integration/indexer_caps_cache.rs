@@ -80,13 +80,13 @@ impl ResolvedIndexerCaps {
 /// Read-only capability resolution. External caps requests use this path without
 /// granting permission to discover capabilities on the network.
 pub fn cached_indexer_caps(config: &IndexerConfig, now: DateTime<Utc>) -> ResolvedIndexerCaps {
-    let snapshot = |raw: &str| serde_json::from_str(raw).ok();
-    let (snapshot, source) = if let Some(raw) = fresh_snapshot(config, now) {
-        (snapshot(&raw), IndexerCapsSource::Fresh)
+    let snapshot = |raw: &str| scryer_codec::json::from_str(raw).ok();
+    let (snapshot, source) = if let Some(fresh) = fresh_snapshot_decoded(config, now) {
+        (Some(fresh), IndexerCapsSource::Fresh)
     } else if let Some(mut managed) = managed_snapshot(config) {
         if managed.categories.categories.is_empty()
             && let Some(previous) = config.caps_snapshot_json.as_deref().and_then(|raw| {
-                serde_json::from_str::<scryer_domain::IndexerCapsSnapshot>(raw).ok()
+                scryer_codec::json::from_str::<scryer_domain::IndexerCapsSnapshot>(raw).ok()
             })
         {
             managed.categories = previous.categories;
@@ -125,7 +125,7 @@ fn managed_snapshot(config: &IndexerConfig) -> Option<scryer_domain::IndexerCaps
     config
         .managed_metadata_json
         .as_deref()
-        .and_then(|raw| serde_json::from_str::<MetadataCaps>(raw).ok())
+        .and_then(|raw| scryer_codec::json::from_str::<MetadataCaps>(raw).ok())
         .and_then(|metadata| metadata.caps_snapshot)
 }
 
@@ -143,26 +143,42 @@ pub(crate) fn connection_identity(config: &IndexerConfig) -> serde_json::Value {
     serde_json::json!({
         "provider": config.provider_type.trim().to_ascii_lowercase(),
         "endpoint": config.base_url.trim().trim_end_matches('/'),
-        "config": config.config_json.as_deref().and_then(|raw| serde_json::from_str::<serde_json::Value>(raw).ok()),
+        "config": config.config_json.as_deref().and_then(|raw| scryer_codec::json::from_str::<serde_json::Value>(raw).ok()),
         "secret": config.api_key_encrypted,
         "proxy": config.proxy_config_id,
     })
 }
 
 pub(crate) fn fresh_snapshot(config: &IndexerConfig, now: DateTime<Utc>) -> Option<String> {
-    let raw = config.caps_snapshot_json.as_ref()?;
-    let value: serde_json::Value = serde_json::from_str(raw).ok()?;
-    let fetched = DateTime::parse_from_rfc3339(value.get(FETCHED_AT)?.as_str()?)
+    fresh_snapshot_decoded(config, now)?;
+    config.caps_snapshot_json.clone()
+}
+
+/// The stored snapshot, decoded, when it is fresh and from this parser
+/// version. The fetch time is read first; the snapshot is decoded only when
+/// it is fresh, straight into its type.
+fn fresh_snapshot_decoded(
+    config: &IndexerConfig,
+    now: DateTime<Utc>,
+) -> Option<scryer_domain::IndexerCapsSnapshot> {
+    #[derive(serde::Deserialize)]
+    struct FetchedAt<'a> {
+        #[serde(rename = "cache_fetched_at", borrow)]
+        fetched_at: Option<std::borrow::Cow<'a, str>>,
+    }
+    let raw = config.caps_snapshot_json.as_deref()?;
+    let fetched_at = scryer_codec::json::from_str::<FetchedAt<'_>>(raw).ok()?.fetched_at?;
+    let fetched = DateTime::parse_from_rfc3339(&fetched_at)
         .ok()?
         .with_timezone(&Utc);
     if fetched > now || now.signed_duration_since(fetched) >= CAPS_TTL {
         return None;
     }
-    let snapshot = serde_json::from_value::<scryer_domain::IndexerCapsSnapshot>(value).ok()?;
+    let snapshot = scryer_codec::json::from_str::<scryer_domain::IndexerCapsSnapshot>(raw).ok()?;
     if snapshot.parser_version != scryer_domain::INDEXER_CAPS_PARSER_VERSION {
         return None;
     }
-    Some(raw.clone())
+    Some(snapshot)
 }
 
 /// A Prowlarr managed child with no readable caps snapshot, fresh or not, on
@@ -180,11 +196,11 @@ pub(crate) fn awaits_managed_caps(config: &IndexerConfig) -> bool {
     let on_config = config
         .caps_snapshot_json
         .as_deref()
-        .is_some_and(|raw| serde_json::from_str::<scryer_domain::IndexerCapsSnapshot>(raw).is_ok());
+        .is_some_and(|raw| scryer_codec::json::from_str::<scryer_domain::IndexerCapsSnapshot>(raw).is_ok());
     let in_metadata = config
         .managed_metadata_json
         .as_deref()
-        .and_then(|raw| serde_json::from_str::<MetadataCaps>(raw).ok())
+        .and_then(|raw| scryer_codec::json::from_str::<MetadataCaps>(raw).ok())
         .is_some_and(|metadata| metadata.caps_snapshot.is_some());
     !on_config && !in_metadata
 }
@@ -193,18 +209,34 @@ pub(crate) fn serialize_snapshot(
     snapshot: &scryer_domain::IndexerCapsSnapshot,
     now: DateTime<Utc>,
 ) -> AppResult<String> {
-    let mut value =
-        serde_json::to_value(snapshot).map_err(|error| AppError::Repository(error.to_string()))?;
-    value["parser_version"] = serde_json::json!(scryer_domain::INDEXER_CAPS_PARSER_VERSION);
-    value[FETCHED_AT] = serde_json::Value::String(now.to_rfc3339());
-    serde_json::to_string(&value).map_err(|error| AppError::Repository(error.to_string()))
+    #[derive(serde::Serialize)]
+    struct Stored<'a> {
+        #[serde(flatten)]
+        snapshot: &'a scryer_domain::IndexerCapsSnapshot,
+        cache_fetched_at: String,
+    }
+    let stamped;
+    let snapshot = if snapshot.parser_version == scryer_domain::INDEXER_CAPS_PARSER_VERSION {
+        snapshot
+    } else {
+        stamped = scryer_domain::IndexerCapsSnapshot {
+            parser_version: scryer_domain::INDEXER_CAPS_PARSER_VERSION,
+            ..snapshot.clone()
+        };
+        &stamped
+    };
+    scryer_codec::json::to_string(&Stored {
+        snapshot,
+        cache_fetched_at: now.to_rfc3339(),
+    })
+    .map_err(|error| AppError::Repository(error.to_string()))
 }
 
 /// Keeps the stored capabilities searchable but drops their fetch time, so
 /// the next caps pass treats them as due. Used when the connection they were
 /// fetched over changes.
 pub(crate) fn mark_snapshot_stale(raw: &str) -> Option<String> {
-    let mut value: serde_json::Value = serde_json::from_str(raw).ok()?;
+    let mut value: serde_json::Value = scryer_codec::json::from_str(raw).ok()?;
     value.as_object_mut()?.remove(FETCHED_AT)?;
     serde_json::to_string(&value).ok()
 }
@@ -213,7 +245,7 @@ pub(crate) fn mark_snapshot_stale(raw: &str) -> Option<String> {
 /// each was fetched.
 pub(crate) fn same_snapshot_content(left: Option<&str>, right: Option<&str>) -> bool {
     fn content(raw: Option<&str>) -> Option<serde_json::Value> {
-        let mut value: serde_json::Value = serde_json::from_str(raw?).ok()?;
+        let mut value: serde_json::Value = scryer_codec::json::from_str(raw?).ok()?;
         if let Some(object) = value.as_object_mut() {
             object.remove(FETCHED_AT);
         }
@@ -426,7 +458,7 @@ impl CapsRequestCache {
         }
         match self.refresh(config, context).await {
             Ok(Some(raw)) => {
-                resolved.snapshot = serde_json::from_str(&raw).ok();
+                resolved.snapshot = scryer_codec::json::from_str(&raw).ok();
                 resolved.source = IndexerCapsSource::Refreshed;
             }
             Ok(None) => {}
@@ -654,7 +686,7 @@ mod tests {
             serialize_snapshot(&scryer_domain::IndexerCapsSnapshot::default(), fetched).unwrap(),
         );
         let restored: IndexerConfig =
-            serde_json::from_str(&serde_json::to_string(&config).unwrap()).unwrap();
+            scryer_codec::json::from_str(&serde_json::to_string(&config).unwrap()).unwrap();
         assert!(fresh_snapshot(&restored, fetched).is_some());
         assert!(
             fresh_snapshot(
@@ -677,7 +709,7 @@ mod tests {
         let fetched = config.created_at;
         let raw =
             serialize_snapshot(&scryer_domain::IndexerCapsSnapshot::default(), fetched).unwrap();
-        let mut legacy: serde_json::Value = serde_json::from_str(&raw).unwrap();
+        let mut legacy: serde_json::Value = scryer_codec::json::from_str(&raw).unwrap();
         legacy.as_object_mut().unwrap().remove("parser_version");
         legacy.as_object_mut().unwrap().remove("searching_present");
         config.caps_snapshot_json = Some(legacy.to_string());
@@ -912,7 +944,7 @@ mod tests {
                 .await
                 .unwrap()
                 .unwrap();
-            let value: serde_json::Value = serde_json::from_str(&raw).unwrap();
+            let value: serde_json::Value = scryer_codec::json::from_str(&raw).unwrap();
             assert_eq!(value[FETCHED_AT], now.to_rfc3339());
         }
         assert_eq!(refresher.0.load(std::sync::atomic::Ordering::SeqCst), 2);

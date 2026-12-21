@@ -746,7 +746,7 @@ impl AppUseCase {
         let mut progress = run
             .progress_json
             .as_deref()
-            .and_then(|raw| serde_json::from_str::<ApplicationUpgradeProgress>(raw).ok())
+            .and_then(|raw| scryer_codec::json::from_str::<ApplicationUpgradeProgress>(raw).ok())
             .unwrap_or(ApplicationUpgradeProgress {
                 status: JobRunStatus::Running.as_str().to_string(),
                 phase: phases::CHECKING.to_string(),
@@ -1053,7 +1053,7 @@ impl AppUseCase {
         let mut progress = run
             .progress_json
             .as_deref()
-            .and_then(|raw| serde_json::from_str::<ApplicationUpgradeProgress>(raw).ok())
+            .and_then(|raw| scryer_codec::json::from_str::<ApplicationUpgradeProgress>(raw).ok())
             .unwrap_or(ApplicationUpgradeProgress {
                 status: JobRunStatus::Running.as_str().to_string(),
                 phase: phases::RESTARTING.to_string(),
@@ -1754,7 +1754,7 @@ mod tests {
         assert_eq!(journal.executable_path, executable_path);
         assert_eq!(journal.backup_path, backup_path);
         let progress: ApplicationUpgradeProgress =
-            serde_json::from_str(run.progress_json.as_deref().expect("running progress"))
+            scryer_codec::json::from_str(run.progress_json.as_deref().expect("running progress"))
                 .expect("decode progress");
         assert_eq!(run.status, JobRunStatus::Running);
         assert_eq!(progress.status, JobRunStatus::Running.as_str());

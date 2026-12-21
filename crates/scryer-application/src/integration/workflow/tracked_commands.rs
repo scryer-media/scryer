@@ -909,7 +909,7 @@ pub(crate) fn scope_rows_released_by_ignored_submission<'a>(
                     && row
                         .grabbed_release
                         .as_deref()
-                        .and_then(|raw| serde_json::from_str::<serde_json::Value>(raw).ok())
+                        .and_then(|raw| scryer_codec::json::from_str::<serde_json::Value>(raw).ok())
                         .and_then(|value| value.get("missing_download_id").cloned())
                         == Some(serde_json::json!(submission.download_id));
             }
@@ -931,7 +931,7 @@ pub(crate) fn scope_rows_released_by_ignored_submission<'a>(
             if let Some(recorded_id) = row
                 .grabbed_release
                 .as_deref()
-                .and_then(|raw| serde_json::from_str::<serde_json::Value>(raw).ok())
+                .and_then(|raw| scryer_codec::json::from_str::<serde_json::Value>(raw).ok())
                 .and_then(|value| {
                     value
                         .get("download_id")
@@ -1821,7 +1821,7 @@ async fn record_missing_client_download(
             .ok_or_else(|| {
                 AppError::Repository("missing download has no durable event intent".into())
             })?;
-        serde_json::from_str(&detail).map_err(|error| AppError::Repository(error.to_string()))?
+        scryer_codec::json::from_str(&detail).map_err(|error| AppError::Repository(error.to_string()))?
     } else {
         event
     };
@@ -1848,7 +1848,7 @@ async fn record_missing_client_download(
             continue;
         }
         let mut record: serde_json::Value = match row.grabbed_release.as_deref() {
-            Some(raw) => serde_json::from_str(raw)
+            Some(raw) => scryer_codec::json::from_str(raw)
                 .map_err(|error| AppError::Repository(error.to_string()))?,
             None => {
                 serde_json::json!({"title": submission.source_title, "grabbed_at": binding.created_at})

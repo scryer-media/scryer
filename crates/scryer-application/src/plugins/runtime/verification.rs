@@ -177,7 +177,7 @@ fn parse_persisted_plugin_descriptor(
                 installation.plugin_id
             ))
         })?;
-    serde_json::from_str(descriptor_json).map_err(|error| {
+    scryer_codec::json::from_str(descriptor_json).map_err(|error| {
         AppError::validation_refused(crate::error_reasons::plugins::INVALID_PERSISTED_DESCRIPTOR_JSON, format!(
             "plugin '{}' has invalid persisted descriptor_json: {error}",
             installation.plugin_id

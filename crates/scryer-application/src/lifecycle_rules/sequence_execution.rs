@@ -1508,7 +1508,7 @@ impl AppUseCase {
                     })
                     .and_then(|profile| completed.get(&profile.id))
                     .and_then(|profile| {
-                        serde_json::from_str::<serde_json::Value>(&profile.provenance_json).ok()
+                        scryer_codec::json::from_str::<serde_json::Value>(&profile.provenance_json).ok()
                     })
                     .and_then(|provenance| {
                         provenance
@@ -2064,7 +2064,7 @@ impl AppUseCase {
         run: &LifecycleActionStepRun,
         title: &Title,
     ) -> AppResult<bool> {
-        let provenance = serde_json::from_str::<serde_json::Value>(&run.provenance_json)
+        let provenance = scryer_codec::json::from_str::<serde_json::Value>(&run.provenance_json)
             .map_err(|error| AppError::Repository(error.to_string()))?;
         match (&step.kind, &step.parameters) {
             (
@@ -2739,7 +2739,7 @@ impl AppUseCase {
             .lifecycle_deletion_checkpoint_for_step(candidate, Some(&step.id))
             .await?;
         let mut deletion_run = if saved_checkpoint.is_some() {
-            let saved_run_id = serde_json::from_str::<serde_json::Value>(&run.target_identity_json)
+            let saved_run_id = scryer_codec::json::from_str::<serde_json::Value>(&run.target_identity_json)
                 .ok()
                 .and_then(|target| {
                     target
@@ -2906,7 +2906,7 @@ impl AppUseCase {
 }
 
 fn sequence_target_with(run: &LifecycleActionStepRun, detail: serde_json::Value) -> String {
-    let mut target = serde_json::from_str::<serde_json::Value>(&run.target_identity_json)
+    let mut target = scryer_codec::json::from_str::<serde_json::Value>(&run.target_identity_json)
         .unwrap_or_else(|_| serde_json::json!({"schema_version": 1}));
     if let (Some(target), Some(detail)) = (target.as_object_mut(), detail.as_object()) {
         target.extend(detail.clone());
@@ -2915,7 +2915,7 @@ fn sequence_target_with(run: &LifecycleActionStepRun, detail: serde_json::Value)
 }
 
 fn terminal_title_absence_is_proven(run: &LifecycleActionStepRun) -> bool {
-    serde_json::from_str::<serde_json::Value>(&run.target_identity_json)
+    scryer_codec::json::from_str::<serde_json::Value>(&run.target_identity_json)
         .ok()
         .and_then(|target| {
             target
@@ -2925,7 +2925,7 @@ fn terminal_title_absence_is_proven(run: &LifecycleActionStepRun) -> bool {
                 .map(|_| ())
         })
         .is_some()
-        && serde_json::from_str::<serde_json::Value>(&run.provenance_json)
+        && scryer_codec::json::from_str::<serde_json::Value>(&run.provenance_json)
             .ok()
             .is_some_and(|provenance| {
                 provenance
@@ -2946,7 +2946,7 @@ fn sequence_step_before_state_holds(
     run: &LifecycleActionStepRun,
     title: &Title,
 ) -> bool {
-    let Ok(before) = serde_json::from_str::<serde_json::Value>(&run.before_state_json) else {
+    let Ok(before) = scryer_codec::json::from_str::<serde_json::Value>(&run.before_state_json) else {
         return false;
     };
     match (&step.kind, &step.parameters) {
@@ -3070,7 +3070,7 @@ fn unmonitor_before_state_matches_input(
     input: &scryer_rules::lifecycle::LifecycleInput,
 ) -> bool {
     use scryer_rules::lifecycle::Observation;
-    let Ok(before) = serde_json::from_str::<serde_json::Value>(&run.before_state_json) else {
+    let Ok(before) = scryer_codec::json::from_str::<serde_json::Value>(&run.before_state_json) else {
         return false;
     };
     let Some(before_monitored) = before
@@ -3162,7 +3162,7 @@ fn sequence_step_run(
 /// How many subtitle searches an earlier attempt of a fetch-subtitles step
 /// recorded starting, if it got that far.
 fn subtitle_searches_already_started(run: &LifecycleActionStepRun) -> Option<u64> {
-    serde_json::from_str::<serde_json::Value>(&run.provenance_json)
+    scryer_codec::json::from_str::<serde_json::Value>(&run.provenance_json)
         .ok()?
         .get("searches_started")?
         .as_u64()
@@ -3217,11 +3217,11 @@ pub(super) fn persisted_sequence_step_is_compatible(
     {
         return false;
     }
-    let target = match serde_json::from_str::<serde_json::Value>(&run.target_identity_json) {
+    let target = match scryer_codec::json::from_str::<serde_json::Value>(&run.target_identity_json) {
         Ok(target) => target,
         Err(_) => return false,
     };
-    let provenance = match serde_json::from_str::<serde_json::Value>(&run.provenance_json) {
+    let provenance = match scryer_codec::json::from_str::<serde_json::Value>(&run.provenance_json) {
         Ok(provenance) => provenance,
         Err(_) => return false,
     };
@@ -3272,8 +3272,8 @@ pub(super) fn persisted_sequence_step_is_compatible(
 }
 
 fn sequence_step_intent(intent_json: &str) -> Option<SequenceStepIntent> {
-    serde_json::from_str(intent_json).ok().or_else(|| {
-        serde_json::from_str::<LifecycleActionStep>(intent_json)
+    scryer_codec::json::from_str(intent_json).ok().or_else(|| {
+        scryer_codec::json::from_str::<LifecycleActionStep>(intent_json)
             .ok()
             .map(|step| SequenceStepIntent {
                 step,

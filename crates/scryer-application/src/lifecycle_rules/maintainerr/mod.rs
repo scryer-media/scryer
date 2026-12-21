@@ -255,7 +255,7 @@ impl MaintainerrTranslateContext {
         if profiles_json.len() > MAX_MAINTAINERR_JSON_BYTES {
             return Err(MaintainerrImportRefusal::JsonTooLarge);
         }
-        let profiles: serde_json::Value = serde_json::from_str(profiles_json)
+        let profiles: serde_json::Value = scryer_codec::json::from_str(profiles_json)
             .map_err(|_| MaintainerrImportRefusal::ProfilesJsonInvalid)?;
         self.add_arr_profile_values(kind, settings_id, &profiles)
     }

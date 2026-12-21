@@ -18,7 +18,7 @@ const MANAGED_CHILD_LOCAL_DISABLES_KEY: &str = "locally_disabled_children";
 
 fn managed_child_is_locally_disabled(metadata: Option<&str>, child_key: &str) -> bool {
     metadata
-        .and_then(|raw| serde_json::from_str::<serde_json::Value>(raw).ok())
+        .and_then(|raw| scryer_codec::json::from_str::<serde_json::Value>(raw).ok())
         .and_then(|value| {
             value
                 .get(MANAGED_CHILD_LOCAL_DISABLES_KEY)?
@@ -38,7 +38,7 @@ fn with_managed_child_local_disable(
     locally_disabled: bool,
 ) -> AppResult<Option<String>> {
     let mut value = match metadata.map(str::trim).filter(|raw| !raw.is_empty()) {
-        Some(raw) => serde_json::from_str::<serde_json::Value>(raw).map_err(|error| {
+        Some(raw) => scryer_codec::json::from_str::<serde_json::Value>(raw).map_err(|error| {
             AppError::Repository(format!("invalid managed child metadata: {error}"))
         })?,
         None => serde_json::json!({}),
@@ -90,7 +90,7 @@ fn merge_managed_child_metadata(existing: Option<&str>, desired: Option<&str>) -
         return None;
     }
 
-    let mut desired_value = serde_json::from_str::<serde_json::Value>(desired).ok()?;
+    let mut desired_value = scryer_codec::json::from_str::<serde_json::Value>(desired).ok()?;
     let desired_object = desired_value.as_object_mut()?;
     if desired_object
         .get("caps_snapshot")
@@ -100,7 +100,7 @@ fn merge_managed_child_metadata(existing: Option<&str>, desired: Option<&str>) -
     }
 
     let existing_snapshot = existing
-        .and_then(|raw| serde_json::from_str::<serde_json::Value>(raw).ok())
+        .and_then(|raw| scryer_codec::json::from_str::<serde_json::Value>(raw).ok())
         .and_then(|value| value.as_object().cloned())
         .and_then(|object| object.get("caps_snapshot").cloned())
         .filter(|value| !value.is_null())?;
@@ -196,7 +196,7 @@ fn parse_indexer_config_json(
         return Ok(serde_json::Map::new());
     }
 
-    let parsed: serde_json::Value = serde_json::from_str(raw).map_err(|error| {
+    let parsed: serde_json::Value = scryer_codec::json::from_str(raw).map_err(|error| {
         AppError::validation_refused(
             crate::error_reasons::integration::INDEXER_CONFIG_INVALID,
             error.to_string(),

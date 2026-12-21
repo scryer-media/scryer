@@ -1974,7 +1974,7 @@ mod grab_time_release_title_tests {
             .expect("read recorded grab")
             .expect("manual submission records its scope");
         assert_eq!(grabbed.status, crate::AcquisitionScopeStatus::Grabbed);
-        let record: serde_json::Value = serde_json::from_str(
+        let record: serde_json::Value = scryer_codec::json::from_str(
             grabbed.grabbed_release.as_deref().expect("recorded release"),
         ).expect("parse recorded release");
         assert_eq!(record["title"].as_str(), rows[0].source_title.as_deref());
@@ -2027,7 +2027,7 @@ mod grab_time_release_title_tests {
             .expect("read recorded grab")
             .expect("source-only submission records its scope");
         assert_eq!(grabbed.status, crate::AcquisitionScopeStatus::Grabbed);
-        let record: serde_json::Value = serde_json::from_str(
+        let record: serde_json::Value = scryer_codec::json::from_str(
             grabbed.grabbed_release.as_deref().expect("recorded release"),
         ).expect("parse recorded release");
         assert!(record.get("title").expect("title field is recorded").is_null());

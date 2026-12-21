@@ -418,7 +418,7 @@ mod tests {
 
             // The same code arriving as its wire string names the same reason.
             let wire = serde_json::to_string(&code).expect("encode code");
-            let decoded: PluginErrorCode = serde_json::from_str(&wire).expect("decode code");
+            let decoded: PluginErrorCode = scryer_codec::json::from_str(&wire).expect("decode code");
             assert_eq!(PluginFailureReason::from_code(&decoded), reason, "{wire}");
             assert_eq!(
                 PluginFailureReason::from_code(&PluginErrorCode::Other(code.as_str().into())),
@@ -452,7 +452,7 @@ mod tests {
 
     #[test]
     fn a_new_plugin_code_names_its_own_reason_end_to_end() {
-        let error: PluginError = serde_json::from_str(
+        let error: PluginError = scryer_codec::json::from_str(
             r#"{"code":"invalid_username_password","public_message":"Login refused: check the username and password"}"#,
         )
         .expect("a plugin error with a new code decodes");

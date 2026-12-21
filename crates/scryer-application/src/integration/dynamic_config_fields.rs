@@ -288,7 +288,7 @@ impl AppUseCase {
 fn parse_config_object(raw: Option<&str>) -> serde_json::Map<String, serde_json::Value> {
     raw.map(str::trim)
         .filter(|raw| !raw.is_empty())
-        .and_then(|raw| serde_json::from_str::<serde_json::Value>(raw).ok())
+        .and_then(|raw| scryer_codec::json::from_str::<serde_json::Value>(raw).ok())
         .and_then(|value| match value {
             serde_json::Value::Object(object) => Some(object),
             _ => None,

@@ -120,7 +120,7 @@ impl LifecycleDeclaredActions {
     /// more, and such a revision is refused: it is never evaluated and nothing
     /// runs for it. Text that is not a JSON object at all is an error.
     pub fn from_persisted_json(json: &str) -> Result<Option<Self>, LifecycleActionSequenceError> {
-        let value: serde_json::Value = serde_json::from_str(json)
+        let value: serde_json::Value = scryer_codec::json::from_str(json)
             .map_err(|error| LifecycleActionSequenceError::InvalidEnvelope(error.to_string()))?;
         let Some(object) = value.as_object() else {
             return Err(LifecycleActionSequenceError::InvalidEnvelope(
@@ -411,7 +411,7 @@ pub fn declared_step_ids(actions: &LifecycleActions) -> Vec<String> {
 /// Read the decided actions a candidate stored. A candidate written before
 /// rules declared their own actions has none.
 pub fn decided_actions_from_json(json: Option<&str>) -> Option<LifecycleActions> {
-    json.and_then(|json| serde_json::from_str(json).ok())
+    json.and_then(|json| scryer_codec::json::from_str(json).ok())
 }
 
 /// The decided actions as stored on a candidate.
@@ -1005,7 +1005,7 @@ mod tests {
         assert_eq!(declared.quality_profiles, vec!["Fixture HD".to_string()]);
         assert_eq!(declared.add_tags, vec!["stale".to_string()]);
         let json = serde_json::to_string(&declared).unwrap();
-        let read: LifecycleDeclaredActions = serde_json::from_str(&json).unwrap();
+        let read: LifecycleDeclaredActions = scryer_codec::json::from_str(&json).unwrap();
         assert_eq!(read, declared);
     }
 

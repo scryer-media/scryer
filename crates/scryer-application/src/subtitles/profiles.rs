@@ -691,7 +691,7 @@ mod tests {
 
     #[test]
     fn a_list_saved_before_profiles_reads_as_items_with_no_audio_condition() {
-        let items: Vec<SubtitleProfileItem> = serde_json::from_str(
+        let items: Vec<SubtitleProfileItem> = scryer_codec::json::from_str(
             r#"[{"code":"eng","hearing_impaired":true,"forced":false},
                 {"code":"spa","hearing_impaired":"accept","forced":true}]"#,
         )

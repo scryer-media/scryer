@@ -1943,7 +1943,7 @@ mod tests {
         }];
         execution.renamed_destinations = vec![execution.files[0].destination_path.clone()];
         let persisted = serde_json::to_string(&execution).unwrap();
-        let restored: RootMoveTitleExecution = serde_json::from_str(&persisted).unwrap();
+        let restored: RootMoveTitleExecution = scryer_codec::json::from_str(&persisted).unwrap();
         let work = restored.to_planned_title();
         assert_eq!(
             work.files[0].source_path.file_name(),
@@ -2019,7 +2019,7 @@ mod tests {
         let planned = build_root_move_plan(&request(vec![draft(TitleLocationClass::RootMove)]));
 
         let json = serde_json::to_string(&planned.execution).expect("serialize");
-        let restored: RootMoveExecutionPlan = serde_json::from_str(&json).expect("deserialize");
+        let restored: RootMoveExecutionPlan = scryer_codec::json::from_str(&json).expect("deserialize");
 
         assert_eq!(restored, planned.execution);
         assert_eq!(restored.to_work_plan(), planned.work_plan());

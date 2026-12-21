@@ -223,7 +223,7 @@ impl AppUseCase {
                 continue;
             };
             let caps_snapshot_json =
-                match serde_json::from_str::<scryer_domain::IndexerCapsSnapshot>(
+                match scryer_codec::json::from_str::<scryer_domain::IndexerCapsSnapshot>(
                     &provider_snapshot_json,
                 )
                 .map_err(|error| AppError::Repository(error.to_string()))

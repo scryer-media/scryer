@@ -297,7 +297,7 @@ mod episode_policy_tests {
             skip: false,
         }];
         let json = serde_json::to_string(&filters).unwrap();
-        let restored: Vec<ListFilter> = serde_json::from_str(&json).unwrap();
+        let restored: Vec<ListFilter> = scryer_codec::json::from_str(&json).unwrap();
         assert_eq!(filters, restored);
         assert_eq!(
             episode_policy_tags(&restored, &MediaFacet::Anime),

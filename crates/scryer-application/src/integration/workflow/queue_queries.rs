@@ -382,7 +382,7 @@ pub fn import_record_result_overlay(record: &ImportRecord) -> ImportRecordResult
     // A manual import's disc title is placed, or judged, by the canonical
     // movie import, which records its own result on the manual record.
     if record.import_type == ImportType::ManualImport
-        && let Ok(result) = serde_json::from_str::<crate::ManualImportExecutionResult>(result_json)
+        && let Ok(result) = scryer_codec::json::from_str::<crate::ManualImportExecutionResult>(result_json)
     {
         // The top-level message is the summary; when the executor recorded the
         // reason only on the mapping that failed, that is still the reason the
@@ -430,13 +430,13 @@ pub fn import_record_result_overlay(record: &ImportRecord) -> ImportRecordResult
         };
     }
 
-    let Ok(result) = serde_json::from_str::<scryer_domain::ImportResult>(result_json) else {
+    let Ok(result) = scryer_codec::json::from_str::<scryer_domain::ImportResult>(result_json) else {
         return ImportRecordResultOverlay::default();
     };
     let reason_code = known_import_reason_code(result.reason_code.as_deref());
     let already_imported_note = reason_code.as_deref()
         == Some(crate::error_reasons::import::INCUMBENT_PLACED_BY_THIS_DOWNLOAD)
-        && serde_json::from_str::<serde_json::Value>(&record.payload_json)
+        && scryer_codec::json::from_str::<serde_json::Value>(&record.payload_json)
             .is_ok_and(|payload| payload[crate::DISC_DOWNLOAD_KEPT_PAYLOAD_KEY] == true);
     ImportRecordResultOverlay {
         already_imported_note,
@@ -1887,7 +1887,7 @@ impl AppUseCase {
         let password_failed = record
             .result_json
             .as_deref()
-            .and_then(|json| serde_json::from_str::<scryer_domain::ImportResult>(json).ok())
+            .and_then(|json| scryer_codec::json::from_str::<scryer_domain::ImportResult>(json).ok())
             .is_some_and(|result| {
                 result.skip_reason == Some(scryer_domain::ImportSkipReason::PasswordRequired)
             });

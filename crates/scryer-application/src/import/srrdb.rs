@@ -261,7 +261,7 @@ impl SrrdbHttpFilenameLookup {
             body.extend_from_slice(&chunk);
         }
 
-        match serde_json::from_slice::<T>(&body) {
+        match scryer_codec::json::from_slice::<T>(&body) {
             Ok(parsed) => Ok(Some(parsed)),
             Err(error) => {
                 tracing::debug!(%url, label, %error, "srrdb response was not the expected JSON");

@@ -2209,7 +2209,7 @@ impl AppUseCase {
                     let mut summary = outcome
                         .summary_json
                         .as_deref()
-                        .and_then(|value| serde_json::from_str::<serde_json::Value>(value).ok())
+                        .and_then(|value| scryer_codec::json::from_str::<serde_json::Value>(value).ok())
                         .unwrap_or_else(|| json!({}));
                     summary["rulePacks"] = json!(packs);
                     outcome.summary_json = serde_json::to_string(&summary).ok();
@@ -4692,7 +4692,7 @@ mod tests {
             "Plugin catalog refreshed; auto-updated 1 plugin(s)"
         );
         let summary: serde_json::Value =
-            serde_json::from_str(&outcome.summary_json.expect("summary json"))
+            scryer_codec::json::from_str(&outcome.summary_json.expect("summary json"))
                 .expect("summary json parses");
         assert_eq!(summary["updated"][0]["pluginId"], "alpha");
         assert_eq!(summary["updated"][0]["fromVersion"], "1.2.3");
@@ -4727,7 +4727,7 @@ mod tests {
                 .contains("2 failed")
         );
         let summary: serde_json::Value =
-            serde_json::from_str(&outcome.summary_json.expect("summary json"))
+            scryer_codec::json::from_str(&outcome.summary_json.expect("summary json"))
                 .expect("summary json parses");
         assert_eq!(summary["failed"][0]["pluginId"], "alpha");
         assert_eq!(summary["failed"][0]["error"], "validation: boom");

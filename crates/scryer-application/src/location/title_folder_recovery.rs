@@ -947,7 +947,7 @@ impl AppUseCase {
             .get_location_operation_plan_json(&plan.operation_id())
             .await?
         {
-            let previous: RecoveryPlan = serde_json::from_str(&previous)
+            let previous: RecoveryPlan = scryer_codec::json::from_str(&previous)
                 .map_err(|error| relay_failure(error.to_string()))?;
             if previous.generated_destination && previous.destination == plan.destination {
                 plan.generated_destination = true;
@@ -1129,7 +1129,7 @@ impl AppUseCase {
                 )
             })?;
         let previous: RecoveryPlan =
-            serde_json::from_str(&previous).map_err(|error| relay_failure(error.to_string()))?;
+            scryer_codec::json::from_str(&previous).map_err(|error| relay_failure(error.to_string()))?;
         if !previous.generated_destination
             || previous.operation_id() != plan.operation_id()
             || previous.destination.as_deref() != Some(destination)

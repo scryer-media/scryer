@@ -953,7 +953,7 @@ fn observed_proxy_ip(body: &str) -> Option<String> {
         if let Ok(ip) = text.trim().parse::<std::net::IpAddr>() {
             return Some(ip.to_string());
         }
-        let json: serde_json::Value = serde_json::from_str(text.trim()).ok()?;
+        let json: serde_json::Value = scryer_codec::json::from_str(text.trim()).ok()?;
         json.get("ip")?
             .as_str()?
             .trim()

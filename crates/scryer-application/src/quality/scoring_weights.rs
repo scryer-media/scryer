@@ -42,7 +42,7 @@ mod tests {
 
     #[test]
     fn omitted_overrides_preserve_unset_values() {
-        let overrides: ScoringOverrides = serde_json::from_str("{}").unwrap();
+        let overrides: ScoringOverrides = scryer_codec::json::from_str("{}").unwrap();
         assert_eq!(overrides, ScoringOverrides::default());
         let value = serde_json::to_value(overrides).unwrap();
         assert!(
@@ -70,7 +70,7 @@ mod tests {
             );
         }
         let overrides: ScoringOverrides =
-            serde_json::from_str(r#"{"allow_x265_non4k":false,"prefer_lossless_audio":true}"#)
+            scryer_codec::json::from_str(r#"{"allow_x265_non4k":false,"prefer_lossless_audio":true}"#)
                 .unwrap();
         assert_eq!(overrides.allow_x265_non4k, Some(false));
         assert_eq!(overrides.prefer_lossless_audio, Some(true));

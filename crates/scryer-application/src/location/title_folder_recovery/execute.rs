@@ -227,7 +227,7 @@ impl AppUseCase {
                 )
             })?;
         let plan: RecoveryPlan =
-            serde_json::from_str(&json).map_err(|e| relay_failure(e.to_string()))?;
+            scryer_codec::json::from_str(&json).map_err(|e| relay_failure(e.to_string()))?;
         if plan.version != RECOVERY_VERSION
             || plan.operation_id() != operation.id
             || operation.mode != LocationExecutionMode::CopyPreserveSources

@@ -2603,7 +2603,7 @@ fn fresh_staged_request_metadata(
     if age >= STAGED_REQUEST_METADATA_FRESH_FOR {
         return None;
     }
-    let staged: MediaRequestMetadataEnrichment = serde_json::from_str(&record.payload_json).ok()?;
+    let staged: MediaRequestMetadataEnrichment = scryer_codec::json::from_str(&record.payload_json).ok()?;
     if staged.is_unavailable() && age >= STAGED_REQUEST_METADATA_UNAVAILABLE_FRESH_FOR {
         return None;
     }

@@ -2313,7 +2313,7 @@ impl AppUseCase {
             return Ok(None);
         }
         let journal: ConflictTaskJournal =
-            serde_json::from_str(run.progress_json.as_deref().unwrap_or(""))
+            scryer_codec::json::from_str(run.progress_json.as_deref().unwrap_or(""))
                 .map_err(|e| AppError::Repository(e.to_string()))?;
         // A journal naming no library authorizes nobody: hide it rather than
         // let an empty list skip the permission check.
@@ -2339,7 +2339,7 @@ impl AppUseCase {
                 tracing::error!(job_run_id = %id, %error, "Conflict resolution task stopped");
                 if let Ok(Some(mut run)) = app.services.events.job_runs.get_job_run(&id).await {
                     if let Some(json) = &run.progress_json
-                        && let Ok(mut journal) = serde_json::from_str::<ConflictTaskJournal>(json)
+                        && let Ok(mut journal) = scryer_codec::json::from_str::<ConflictTaskJournal>(json)
                     {
                         journal.task.failed_count =
                             journal.task.total_count - journal.task.settled_count;
@@ -2386,7 +2386,7 @@ impl AppUseCase {
                 match run
                     .progress_json
                     .as_deref()
-                    .map(serde_json::from_str::<ConflictTaskJournal>)
+                    .map(scryer_codec::json::from_str::<ConflictTaskJournal>)
                 {
                     Some(Ok(journal)) if !journal.task.completed => ids.push(run.id),
                     Some(Ok(_)) => {}
@@ -2409,7 +2409,7 @@ impl AppUseCase {
             if run
                 .and_then(|run| run.progress_json)
                 .as_deref()
-                .is_some_and(|json| serde_json::from_str::<ConflictTaskJournal>(json).is_ok())
+                .is_some_and(|json| scryer_codec::json::from_str::<ConflictTaskJournal>(json).is_ok())
             {
                 self.spawn_conflict_task(id);
             } else {
@@ -2428,7 +2428,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| refused(refusal::NOT_FOUND, "Conflict task no longer exists"))?;
         let mut journal: ConflictTaskJournal =
-            serde_json::from_str(run.progress_json.as_deref().unwrap_or(""))
+            scryer_codec::json::from_str(run.progress_json.as_deref().unwrap_or(""))
                 .map_err(|e| AppError::Repository(e.to_string()))?;
         if journal.task.completed {
             return Ok(());
@@ -4151,7 +4151,7 @@ mod hardlink_disposal_tests {
     #[test]
     fn a_stored_hardlink_proof_round_trips_unchanged() {
         let stored = r#"{"version":"1:2:16:3:4:5:6","full_blake3":"ab","link_count":3}"#;
-        let proof: ConflictHardlinkProof = serde_json::from_str(stored).unwrap();
+        let proof: ConflictHardlinkProof = scryer_codec::json::from_str(stored).unwrap();
         assert_eq!(proof.full_blake3.as_deref(), Some("ab"));
         assert_eq!(serde_json::to_string(&proof).unwrap(), stored);
         let quick = ConflictHardlinkProof {
@@ -4161,7 +4161,7 @@ mod hardlink_disposal_tests {
         let encoded = serde_json::to_string(&quick).unwrap();
         assert_eq!(encoded, r#"{"version":"1:2:16:3:4:5:6","link_count":3}"#);
         assert_eq!(
-            serde_json::from_str::<ConflictHardlinkProof>(&encoded).unwrap(),
+            scryer_codec::json::from_str::<ConflictHardlinkProof>(&encoded).unwrap(),
             quick
         );
     }

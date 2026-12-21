@@ -220,7 +220,7 @@ impl AppUseCase {
             AppError::validation_refused(crate::error_reasons::integration::DOWNLOAD_UNAVAILABLE, "download is no longer available for manual import".to_string())
         })?;
         let release_evidence = match selection.release_evidence_json.as_deref() {
-            Some(snapshot) => serde_json::from_str(snapshot).map_err(|error| {
+            Some(snapshot) => scryer_codec::json::from_str(snapshot).map_err(|error| {
                 AppError::Repository(format!(
                     "manual import release-evidence snapshot is invalid: {error}"
                 ))

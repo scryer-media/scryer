@@ -450,7 +450,7 @@ async fn fetch_media_partitions(
         .fetch_fingerprint
         .as_deref()
         .and_then(|value| value.strip_prefix(&prefix))
-        .and_then(|value| serde_json::from_str(value).ok())
+        .and_then(|value| scryer_codec::json::from_str(value).ok())
         .unwrap_or_default();
     let same_selection = previous
         .keys()

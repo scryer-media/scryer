@@ -960,7 +960,7 @@ impl AppUseCase {
             .map(|run| {
                 let title_name =
                     crate::lifecycle_rules::evaluation::lifecycle_title_name(&names, &run.title_id);
-                let subject_label = serde_json::from_str::<serde_json::Value>(&run.detail)
+                let subject_label = scryer_codec::json::from_str::<serde_json::Value>(&run.detail)
                     .ok()
                     .and_then(|detail| {
                         detail
@@ -2810,10 +2810,10 @@ impl AppUseCase {
             ) {
                 return Err(execution_reason::RULE_NOT_ELIGIBLE);
             }
-            let before = serde_json::from_str::<serde_json::Value>(&run.before_state_json)
+            let before = scryer_codec::json::from_str::<serde_json::Value>(&run.before_state_json)
                 .map_err(|_| ())
                 .ok();
-            let provenance = serde_json::from_str::<serde_json::Value>(&run.provenance_json)
+            let provenance = scryer_codec::json::from_str::<serde_json::Value>(&run.provenance_json)
                 .map_err(|_| ())
                 .ok();
             match step.kind {

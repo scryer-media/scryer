@@ -1145,7 +1145,7 @@ pub(crate) fn decode_missing_cursor(text: &str) -> AppResult<SubtitleMissingPage
     base64::engine::general_purpose::URL_SAFE_NO_PAD
         .decode(text.trim())
         .ok()
-        .and_then(|bytes| serde_json::from_slice(&bytes).ok())
+        .and_then(|bytes| scryer_codec::json::from_slice(&bytes).ok())
         .ok_or_else(|| {
             AppError::validation_refused(
                 crate::error_reasons::subtitles::MISSING_CURSOR_INVALID,

@@ -21,7 +21,7 @@ pub async fn retry_failed_import(
         )));
     }
 
-    let payload: StoredCompletedImportRequestPayload = serde_json::from_str(&record.payload_json)
+    let payload: StoredCompletedImportRequestPayload = scryer_codec::json::from_str(&record.payload_json)
         .map_err(|e| {
         AppError::Repository(format!("failed to deserialize import payload: {e}"))
     })?;
@@ -118,7 +118,7 @@ pub async fn retry_failed_import(
     let previous_password_failure = current
         .result_json
         .as_deref()
-        .and_then(|json| serde_json::from_str::<ImportResult>(json).ok())
+        .and_then(|json| scryer_codec::json::from_str::<ImportResult>(json).ok())
         .is_some_and(|result| result.skip_reason == Some(ImportSkipReason::PasswordRequired));
     if password.is_some_and(str::is_empty) || (previous_password_failure && password.is_none()) {
         return Err(AppError::ArchivePasswordRequired {
@@ -1040,7 +1040,7 @@ async fn reconcile_terminal_download_cleanup(
     // replaces the whole value, so the settlement below extends this one.
     let mut stored_checkpoint = record
         .and_then(|record| record.payload_checkpoint.as_deref())
-        .and_then(|checkpoint| serde_json::from_str::<serde_json::Value>(checkpoint).ok());
+        .and_then(|checkpoint| scryer_codec::json::from_str::<serde_json::Value>(checkpoint).ok());
     let mut payload_cleanup_checkpoint = if remove_data && !client_deletes_payload {
         match remove_host_payload(
             app,
@@ -1073,7 +1073,7 @@ async fn reconcile_terminal_download_cleanup(
                 let mut checkpoint = record
                     .and_then(|record| record.payload_checkpoint.as_deref())
                     .and_then(|checkpoint| {
-                        serde_json::from_str::<serde_json::Value>(checkpoint).ok()
+                        scryer_codec::json::from_str::<serde_json::Value>(checkpoint).ok()
                     })
                     .filter(serde_json::Value::is_object)
                     .unwrap_or_else(|| serde_json::json!({}));
@@ -1277,7 +1277,7 @@ async fn reconcile_terminal_download_cleanup(
                     .payload_checkpoint
                     .as_deref()
                     .and_then(|checkpoint| {
-                        serde_json::from_str::<serde_json::Value>(checkpoint).ok()
+                        scryer_codec::json::from_str::<serde_json::Value>(checkpoint).ok()
                     })
                     .filter(serde_json::Value::is_object)
                     .unwrap_or_else(|| serde_json::json!({}));
@@ -2266,7 +2266,7 @@ async fn run_host_payload_cleanup(
         Some(planned) => Some(planned),
         None => record
             .and_then(|record| record.payload_checkpoint.as_deref())
-            .map(serde_json::from_str::<serde_json::Value>)
+            .map(scryer_codec::json::from_str::<serde_json::Value>)
             .transpose()
             .map_err(|error| {
                 AppError::Repository(format!("invalid payload checkpoint: {error}"))
@@ -2287,8 +2287,7 @@ async fn run_host_payload_cleanup(
         return Ok(Some(HostPayloadStep::Settled(HostPayloadCleanupReport {
             disposition: saved
                 .get("disposition")
-                .cloned()
-                .and_then(|value| serde_json::from_value(value).ok())
+                .and_then(|value| <HostPayloadDisposition as serde::Deserialize>::deserialize(value).ok())
                 .unwrap_or(HostPayloadDisposition::Removed),
             filesystem_checkpoint: saved
                 .get("filesystem_checkpoint")
@@ -2300,10 +2299,9 @@ async fn run_host_payload_cleanup(
 
     let mut completed = if let Some(completed) = saved
         .as_ref()
-        .and_then(|checkpoint| checkpoint.get("completed").cloned())
-        .and_then(|completed| {
-            serde_json::from_value::<scryer_domain::CompletedDownload>(completed).ok()
-        }) {
+        .and_then(|checkpoint| checkpoint.get("completed"))
+        .and_then(|completed| <scryer_domain::CompletedDownload as serde::Deserialize>::deserialize(completed).ok())
+    {
         completed
     } else if let Some(completed) = current_nzbget_download {
         completed
@@ -2490,7 +2488,7 @@ async fn run_host_payload_cleanup(
             let Some(result) = import
                 .result_json
                 .as_deref()
-                .and_then(|json| serde_json::from_str::<serde_json::Value>(json).ok())
+                .and_then(|json| scryer_codec::json::from_str::<serde_json::Value>(json).ok())
             else {
                 continue;
             };
@@ -2627,8 +2625,8 @@ async fn run_host_payload_cleanup(
                 // delete only what re-verifies.
                 let inventory = match saved
                     .as_ref()
-                    .and_then(|checkpoint| checkpoint.get("inventory").cloned())
-                    .and_then(|value| serde_json::from_value::<PayloadInventory>(value).ok())
+                    .and_then(|checkpoint| checkpoint.get("inventory"))
+                    .and_then(|value| <PayloadInventory as serde::Deserialize>::deserialize(value).ok())
                     .filter(|inventory| std::path::Path::new(&inventory.target) == target.as_path())
                 {
                     Some(_) if plan_only => {

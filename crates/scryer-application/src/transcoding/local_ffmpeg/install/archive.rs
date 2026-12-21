@@ -192,7 +192,7 @@ fn checked_artifact(
     target: &str,
     host_glibc: Option<&GlibcVersion>,
 ) -> AppResult<Artifact> {
-    let manifest: ReleaseManifest = serde_json::from_slice(raw)
+    let manifest: ReleaseManifest = scryer_codec::json::from_slice(raw)
         .map_err(|error| manifest_invalid(format!("the release manifest is not valid: {error}")))?;
     if manifest.schema != MANIFEST_SCHEMA {
         return Err(manifest_invalid(format!(
@@ -655,7 +655,7 @@ mod tests {
     fn the_published_default_manifest_names_every_target_the_installer_asks_for() {
         let version = super::super::super::release::default_version();
         let manifest: ReleaseManifest =
-            serde_json::from_slice(PUBLISHED_MANIFEST).expect("the published manifest parses");
+            scryer_codec::json::from_slice(PUBLISHED_MANIFEST).expect("the published manifest parses");
         assert_eq!(manifest.schema, "scryer.ffmpeg.release.v1");
         assert_eq!(manifest.version, "9.1-scryer.6");
         assert_eq!(manifest.tag, "n9.1-scryer.6");

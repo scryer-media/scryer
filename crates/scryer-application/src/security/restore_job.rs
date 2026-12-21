@@ -682,7 +682,7 @@ pub fn read_restore_job(data_dir: &Path) -> AppResult<Option<RestoreJobStatus>> 
         .if_present()
         .map_err(|e| AppError::Repository(format!("could not read restore status: {e}")))?;
     bytes
-        .map(|bytes| serde_json::from_slice(&bytes))
+        .map(|bytes| scryer_codec::json::from_slice(&bytes))
         .transpose()
         .map_err(|e| AppError::Repository(format!("invalid restore status record: {e}")))
 }

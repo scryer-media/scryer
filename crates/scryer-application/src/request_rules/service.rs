@@ -285,7 +285,7 @@ impl AppUseCase {
             .request_rule_sets
             .get_builder_model(&detail.rule_set.id)
             .await?
-            .and_then(|json| serde_json::from_str(&json).ok());
+            .and_then(|json| scryer_codec::json::from_str(&json).ok());
         Ok(Some(detail))
     }
 

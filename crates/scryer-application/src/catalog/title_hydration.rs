@@ -48,7 +48,7 @@ impl AppUseCase {
             )
             .await?;
         Ok(value_json
-            .and_then(|value_json| serde_json::from_str::<String>(&value_json).ok())
+            .and_then(|value_json| scryer_codec::json::from_str::<String>(&value_json).ok())
             .map(|value| value.trim().to_string())
             .filter(|value| !value.is_empty()))
     }

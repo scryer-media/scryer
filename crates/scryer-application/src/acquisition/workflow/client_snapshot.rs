@@ -970,7 +970,7 @@ async fn check_grabbed_for_failures(app: &AppUseCase, dl_snapshot: &DownloadClie
         let release_title = item
             .grabbed_release
             .as_deref()
-            .and_then(|json| serde_json::from_str::<serde_json::Value>(json).ok())
+            .and_then(|json| scryer_codec::json::from_str::<serde_json::Value>(json).ok())
             .and_then(|v| v.get("title").and_then(|t| t.as_str().map(String::from)))
             .unwrap_or_default();
 

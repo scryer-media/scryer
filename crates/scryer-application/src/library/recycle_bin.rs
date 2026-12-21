@@ -655,7 +655,7 @@ async fn read_manifest(entry_dir: &Path) -> AppResult<Option<RecycleManifest>> {
         Err(_) if disk.follow(&path).await.exists() != Some(true) => return Ok(None),
         Err(error) => return Err(repository(error)),
     };
-    let manifest: RecycleManifest = serde_json::from_slice(&manifest_bytes).map_err(|e| {
+    let manifest: RecycleManifest = scryer_codec::json::from_slice(&manifest_bytes).map_err(|e| {
         AppError::Repository(format!(
             "failed to parse recycle manifest {}: {}",
             path.display(),
@@ -3831,7 +3831,7 @@ async fn verify_entry_copy(
 
     let manifest_bytes = (Disk::process().read(manifest_path(dest)).await)
         .map_err(|error| format!("could not read the copied manifest: {error}"))?;
-    let copied_manifest: RecycleManifest = serde_json::from_slice(&manifest_bytes)
+    let copied_manifest: RecycleManifest = scryer_codec::json::from_slice(&manifest_bytes)
         .map_err(|error| format!("the copied manifest could not be parsed: {error}"))?;
     if !copied_manifest.is_schema_current()
         || copied_manifest.entry_id != manifest.entry_id
@@ -3984,7 +3984,7 @@ mod tests {
         let bytes = tokio::fs::read(entry_dir.join("manifest.json"))
             .await
             .unwrap();
-        serde_json::from_slice(&bytes).unwrap()
+        scryer_codec::json::from_slice(&bytes).unwrap()
     }
 
     #[cfg(unix)]
@@ -4238,7 +4238,7 @@ mod tests {
             "a quality profile alone restores no column"
         );
         let decoded: RecycledMediaRowSnapshot =
-            serde_json::from_str(&serde_json::to_string(&added).unwrap()).unwrap();
+            scryer_codec::json::from_str(&serde_json::to_string(&added).unwrap()).unwrap();
         assert_eq!(decoded, added);
     }
 
@@ -4251,7 +4251,7 @@ mod tests {
             ..Default::default()
         });
         let encoded = serde_json::to_string(&manifest).unwrap();
-        let decoded: RecycleManifest = serde_json::from_str(&encoded).unwrap();
+        let decoded: RecycleManifest = scryer_codec::json::from_str(&encoded).unwrap();
         assert_eq!(
             decoded
                 .media_row
@@ -4720,11 +4720,11 @@ mod tests {
             source_operation_id: "synthetic-media-issue".to_string(),
         };
         let saved = serde_json::to_string(&file).unwrap();
-        let read: MediaIssueRecycleReceipt = serde_json::from_str(&saved).unwrap();
+        let read: MediaIssueRecycleReceipt = scryer_codec::json::from_str(&saved).unwrap();
         assert_eq!(read.file, file);
         assert_eq!(read.linked_copy, None);
         assert_eq!(serde_json::to_string(&read).unwrap(), saved);
-        let removal: MediaIssueRemovalReceipt = serde_json::from_str(&saved).unwrap();
+        let removal: MediaIssueRemovalReceipt = scryer_codec::json::from_str(&saved).unwrap();
         assert_eq!(removal, MediaIssueRemovalReceipt::Recycle(read));
         assert_eq!(serde_json::to_string(&removal).unwrap(), saved);
     }
@@ -4738,7 +4738,7 @@ mod tests {
         });
         let saved = serde_json::to_string(&receipt).unwrap();
         assert_eq!(
-            serde_json::from_str::<MediaIssueRemovalReceipt>(&saved).unwrap(),
+            scryer_codec::json::from_str::<MediaIssueRemovalReceipt>(&saved).unwrap(),
             receipt
         );
     }
@@ -4810,7 +4810,7 @@ mod tests {
 
         // Verify manifest is valid JSON
         let bytes = tokio::fs::read(&r.manifest_path).await.unwrap();
-        let m: RecycleManifest = serde_json::from_slice(&bytes).unwrap();
+        let m: RecycleManifest = scryer_codec::json::from_slice(&bytes).unwrap();
         assert_eq!(m.schema.as_deref(), Some(RECYCLE_MANIFEST_SCHEMA));
         assert_eq!(m.status.as_deref(), Some(RECYCLE_STATUS_COMMITTED));
         assert_eq!(m.reason, "title_deleted");
@@ -5252,7 +5252,7 @@ mod tests {
             "status": "committed"
         }"#;
 
-        let manifest: RecycleManifest = serde_json::from_str(older).unwrap();
+        let manifest: RecycleManifest = scryer_codec::json::from_str(older).unwrap();
 
         assert_eq!(manifest.link_target, None);
         assert_eq!(manifest.link_target_path(), None);
@@ -7483,7 +7483,7 @@ mod tests {
             let bytes = tokio::fs::read(&path)
                 .await
                 .map_err(|e| AppError::Repository(e.to_string()))?;
-            serde_json::from_slice(&bytes)
+            scryer_codec::json::from_slice(&bytes)
                 .map(Some)
                 .map_err(|e| AppError::Repository(e.to_string()))
         }

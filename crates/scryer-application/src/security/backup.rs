@@ -194,7 +194,7 @@ fn list_backup_files(backup_dir: &Path) -> Vec<BackupInfo> {
         match disk
             .read_blocking(&path)
             .ok()
-            .and_then(|bytes| serde_json::from_slice::<BackupInfo>(&bytes).ok())
+            .and_then(|bytes| scryer_codec::json::from_slice::<BackupInfo>(&bytes).ok())
         {
             Some(info) => entries.push(normalize_backup_info(info, backup_dir)),
             None => warn!(path = %path.display(), "failed to load backup metadata entry"),

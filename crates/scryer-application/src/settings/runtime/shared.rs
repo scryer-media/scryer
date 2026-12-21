@@ -8,7 +8,7 @@ fn normalize_optional_string(value: Option<String>) -> Option<String> {
         .filter(|value| !value.is_empty())
 }
 fn parse_json_object(raw_json: &str) -> Option<serde_json::Map<String, serde_json::Value>> {
-    serde_json::from_str::<serde_json::Value>(raw_json)
+    scryer_codec::json::from_str::<serde_json::Value>(raw_json)
         .ok()?
         .as_object()
         .cloned()
@@ -192,7 +192,7 @@ fn parse_setting_json_value<T: DeserializeOwned>(
     let Some(raw_value) = value else {
         return Ok(None);
     };
-    serde_json::from_str::<T>(&raw_value)
+    scryer_codec::json::from_str::<T>(&raw_value)
         .map(Some)
         .map_err(|error| {
             AppError::Repository(format!(

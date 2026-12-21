@@ -794,7 +794,7 @@ impl AppUseCase {
         let Some(plan_json) = store.get_location_operation_plan_json(operation_id).await? else {
             return Ok(None);
         };
-        let plan: RootMoveExecutionPlan = match serde_json::from_str(&plan_json) {
+        let plan: RootMoveExecutionPlan = match scryer_codec::json::from_str(&plan_json) {
             Ok(plan) => plan,
             Err(error) => {
                 tracing::warn!(
@@ -983,7 +983,7 @@ impl AppUseCase {
         // report it as a failure to read rather than as a move left for the
         // user. The row stays interrupted either way, so a build that can read
         // the plan still resumes it.
-        let plan: RootMoveExecutionPlan = match serde_json::from_str(&plan_json) {
+        let plan: RootMoveExecutionPlan = match scryer_codec::json::from_str(&plan_json) {
             Ok(plan) => plan,
             Err(error) => {
                 tracing::warn!(
@@ -1851,7 +1851,7 @@ impl AppUseCase {
                     )
                 })?;
             let plan: RootMoveExecutionPlan =
-                serde_json::from_str(&plan_json).map_err(|error| {
+                scryer_codec::json::from_str(&plan_json).map_err(|error| {
                     AppError::Repository(format!("cannot read location operation scope: {error}"))
                 })?;
             if plan.titles.is_empty() {

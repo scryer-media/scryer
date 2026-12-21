@@ -83,7 +83,7 @@ struct SequenceDeletionOutcome {
 /// sequence in the action history.
 pub(super) fn is_lifecycle_sequence_history_run(run: &LifecycleActionRun) -> bool {
     run.action_kind == ACTION_SEQUENCE_KIND
-        && serde_json::from_str::<serde_json::Value>(&run.detail)
+        && scryer_codec::json::from_str::<serde_json::Value>(&run.detail)
             .ok()
             .and_then(|detail| {
                 detail
@@ -101,7 +101,7 @@ pub(super) fn lifecycle_sequence_history_steps(
     if !is_lifecycle_sequence_history_run(run) {
         return None;
     }
-    serde_json::from_str::<SequenceHistoryDetail>(&run.detail)
+    scryer_codec::json::from_str::<SequenceHistoryDetail>(&run.detail)
         .ok()
         .map(|detail| {
             detail
@@ -113,7 +113,7 @@ pub(super) fn lifecycle_sequence_history_steps(
 }
 
 fn sequence_history_content_hash(run: &LifecycleActionRun) -> Option<String> {
-    serde_json::from_str::<serde_json::Value>(&run.detail)
+    scryer_codec::json::from_str::<serde_json::Value>(&run.detail)
         .ok()
         .and_then(|detail| {
             detail
@@ -124,7 +124,7 @@ fn sequence_history_content_hash(run: &LifecycleActionRun) -> Option<String> {
 }
 
 fn sequence_history_lease_updated_at(run: &LifecycleActionRun) -> Option<DateTime<Utc>> {
-    serde_json::from_str::<serde_json::Value>(&run.detail)
+    scryer_codec::json::from_str::<serde_json::Value>(&run.detail)
         .ok()
         .and_then(|detail| {
             detail
@@ -136,7 +136,7 @@ fn sequence_history_lease_updated_at(run: &LifecycleActionRun) -> Option<DateTim
 }
 
 fn scoped_deletion_action_run_id(run: &LifecycleActionStepRun) -> Option<String> {
-    serde_json::from_str::<serde_json::Value>(&run.target_identity_json)
+    scryer_codec::json::from_str::<serde_json::Value>(&run.target_identity_json)
         .ok()
         .and_then(|target| {
             target

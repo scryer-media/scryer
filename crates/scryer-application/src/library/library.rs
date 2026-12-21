@@ -1305,7 +1305,7 @@ impl AppUseCase {
                 // How far it got is in the last progress written.
                 run.progress_json
                     .as_deref()
-                    .and_then(|json| serde_json::from_str::<serde_json::Value>(json).ok())
+                    .and_then(|json| scryer_codec::json::from_str::<serde_json::Value>(json).ok())
                     .and_then(|value| value["processed"].as_u64())
                     .map_or_default(|value| value as usize)
             },

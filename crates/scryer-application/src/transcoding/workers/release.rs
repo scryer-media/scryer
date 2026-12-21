@@ -294,7 +294,7 @@ impl<V: Clone> LatestReleaseLookup<V> {
         struct Release {
             tag_name: String,
         }
-        let release: Release = serde_json::from_slice(&body).map_err(|error| {
+        let release: Release = scryer_codec::json::from_slice(&body).map_err(|error| {
             AppError::Repository(format!("{label} response is not a release: {error}"))
         })?;
         (self.parse_tag)(&release.tag_name)

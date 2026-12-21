@@ -1454,7 +1454,7 @@ fn decode_custom(custom: &CustomValue, first_is_date: bool) -> Result<Custom, &'
         }
         CUSTOM_TEXT | CUSTOM_TEXT_LIST => {
             if let Ok(serde_json::Value::Array(items)) =
-                serde_json::from_str::<serde_json::Value>(value)
+                scryer_codec::json::from_str::<serde_json::Value>(value)
             {
                 if items.is_empty() {
                     return Err("is an empty list");

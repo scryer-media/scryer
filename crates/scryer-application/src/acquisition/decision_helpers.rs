@@ -10,7 +10,7 @@ use scryer_domain::Title;
 pub(crate) const FAILED_GRAB_RESEARCH_COOLDOWN_MINUTES: i64 = 20;
 
 pub(crate) fn extract_grabbed_release_title(raw: Option<&str>) -> Option<String> {
-    raw.and_then(|json| serde_json::from_str::<serde_json::Value>(json).ok())
+    raw.and_then(|json| scryer_codec::json::from_str::<serde_json::Value>(json).ok())
         .and_then(|value| {
             value
                 .get("title")

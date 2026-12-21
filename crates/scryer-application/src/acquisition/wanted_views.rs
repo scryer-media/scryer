@@ -1328,7 +1328,7 @@ fn acquisition_search_job_status(
 /// The single item a waiting or running search was started for, when it was
 /// started for one.
 fn acquisition_search_run_scope_key(run: &JobRun) -> Option<String> {
-    let progress: serde_json::Value = serde_json::from_str(run.progress_json.as_deref()?).ok()?;
+    let progress: serde_json::Value = scryer_codec::json::from_str(run.progress_json.as_deref()?).ok()?;
     progress["search"]["scopeKey"].as_str().map(str::to_string)
 }
 impl AppUseCase {
@@ -1352,7 +1352,7 @@ fn progress_with_search_context(
     previous: Option<&str>,
 ) -> Option<String> {
     let mut value = serde_json::to_value(progress).ok()?;
-    let previous = previous.and_then(|json| serde_json::from_str::<serde_json::Value>(json).ok());
+    let previous = previous.and_then(|json| scryer_codec::json::from_str::<serde_json::Value>(json).ok());
     value["revision"] = serde_json::json!(
         previous
             .as_ref()
@@ -1369,7 +1369,7 @@ fn progress_with_search_context(
 fn summary_with_search_progress(previous: Option<&str>, progress: &serde_json::Value) -> String {
     let mut summary = previous
         .and_then(|json| {
-            serde_json::from_str::<serde_json::Map<String, serde_json::Value>>(json).ok()
+            scryer_codec::json::from_str::<serde_json::Map<String, serde_json::Value>>(json).ok()
         })
         .unwrap_or_default();
     if let Some(fields) = progress.as_object() {
@@ -1401,7 +1401,7 @@ mod acquisition_search_state_tests {
             "maintenance_action_request": {"wanted_kind": "missing", "title_id": "title"},
         });
         let progress = serde_json::json!({"outcome": "no_eligible_work", "processed": 0});
-        let summary: serde_json::Value = serde_json::from_str(&summary_with_search_progress(
+        let summary: serde_json::Value = scryer_codec::json::from_str(&summary_with_search_progress(
             Some(&original.to_string()),
             &progress,
         ))
@@ -1426,18 +1426,18 @@ mod acquisition_search_state_tests {
         };
         let old = serde_json::json!({"search": {"titleId": "t", "seasonNumber": 0, "intent": "AUTOMATIC"}, "revision": 4});
         let next = progress_with_search_context(&progress, Some(&old.to_string())).unwrap();
-        let value: serde_json::Value = serde_json::from_str(&next).unwrap();
+        let value: serde_json::Value = scryer_codec::json::from_str(&next).unwrap();
         assert_eq!(value["search"], old["search"]);
         assert_eq!(value["revision"], 5);
         assert_eq!(
-            serde_json::from_str::<AcquisitionSearchProgress>(&next)
+            scryer_codec::json::from_str::<AcquisitionSearchProgress>(&next)
                 .unwrap()
                 .processed,
             1
         );
         let legacy = serde_json::to_string(&progress).unwrap();
         assert_eq!(
-            serde_json::from_str::<AcquisitionSearchProgress>(&legacy)
+            scryer_codec::json::from_str::<AcquisitionSearchProgress>(&legacy)
                 .unwrap()
                 .total,
             2
@@ -1639,7 +1639,7 @@ impl AppUseCase {
             updated_at: now,
         };
         let mut progress: serde_json::Value =
-            serde_json::from_str(run.progress_json.as_deref().unwrap_or("{}"))
+            scryer_codec::json::from_str(run.progress_json.as_deref().unwrap_or("{}"))
                 .map_err(|error| AppError::Repository(error.to_string()))?;
         progress["search"] = serde_json::json!({
             "titleId": request.title_id,
@@ -2024,7 +2024,7 @@ impl AppUseCase {
                         profile_slot: Option<String>,
                     }
                     let summary: serde_json::Value =
-                        serde_json::from_str(persisted.summary_json.as_deref().unwrap_or(""))
+                        scryer_codec::json::from_str(persisted.summary_json.as_deref().unwrap_or(""))
                             .map_err(|e| {
                                 AppError::Repository(format!("invalid saved search: {e}"))
                             })?;
@@ -2032,7 +2032,7 @@ impl AppUseCase {
                         return Err(AppError::validation_refused(crate::error_reasons::acquisition::SEARCH_VERSION_UNSUPPORTED, "unsupported saved search version"));
                     }
                     let saved: SavedRequest =
-                        serde_json::from_value(summary["maintenance_action_request"].clone())
+                        <SavedRequest as serde::Deserialize>::deserialize(&summary["maintenance_action_request"])
                             .map_err(|e| {
                                 AppError::Repository(format!("invalid saved search request: {e}"))
                             })?;
@@ -2918,7 +2918,7 @@ impl AppUseCase {
         let automatic = run
             .progress_json
             .as_deref()
-            .and_then(|json| serde_json::from_str::<serde_json::Value>(json).ok())
+            .and_then(|json| scryer_codec::json::from_str::<serde_json::Value>(json).ok())
             .is_some_and(|value| value["search"]["intent"] == "AUTOMATIC");
         // The writer owns its own copy of the run row while it is running; the
         // record it hands back at the end is what the caller keeps.
@@ -3074,7 +3074,7 @@ impl AppUseCase {
         if let Some(mut progress) = run
             .progress_json
             .as_deref()
-            .and_then(|json| serde_json::from_str::<serde_json::Value>(json).ok())
+            .and_then(|json| scryer_codec::json::from_str::<serde_json::Value>(json).ok())
         {
             progress["outcome"] = serde_json::json!(if cancelled {
                 "cancelled"
@@ -3173,7 +3173,7 @@ impl AppUseCase {
         let progress = run
             .progress_json
             .as_deref()
-            .and_then(|json| serde_json::from_str::<AcquisitionSearchProgress>(json).ok());
+            .and_then(|json| scryer_codec::json::from_str::<AcquisitionSearchProgress>(json).ok());
         let state = progress
             .as_ref()
             .map(|progress| progress.state.clone())

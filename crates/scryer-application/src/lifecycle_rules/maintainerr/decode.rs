@@ -71,7 +71,7 @@ pub(super) struct Catalogue {
 
 pub(super) fn decode_catalogue(json: &str) -> Result<Catalogue, MaintainerrImportRefusal> {
     let root: Value =
-        serde_json::from_str(json).map_err(|_| MaintainerrImportRefusal::ConstantsJsonInvalid)?;
+        scryer_codec::json::from_str(json).map_err(|_| MaintainerrImportRefusal::ConstantsJsonInvalid)?;
     decode_catalogue_value(&root)
 }
 
@@ -175,7 +175,7 @@ pub(super) struct DecodedGroup {
 
 pub(super) fn decode_groups(json: &str) -> Result<Vec<DecodedGroup>, MaintainerrImportRefusal> {
     let invalid = MaintainerrImportRefusal::GroupsJsonInvalid;
-    let root: Value = serde_json::from_str(json).map_err(|_| invalid)?;
+    let root: Value = scryer_codec::json::from_str(json).map_err(|_| invalid)?;
     decode_group_values(root.as_array().ok_or(invalid)?)
 }
 
@@ -268,7 +268,7 @@ fn decode_rule(entry: &Value) -> Result<DecodedRule, String> {
     let parsed;
     let dto = match entry.get("ruleJson") {
         Some(Value::String(text)) => {
-            parsed = serde_json::from_str::<Value>(text)
+            parsed = scryer_codec::json::from_str::<Value>(text)
                 .map_err(|_| "the rule's ruleJson is not valid JSON".to_string())?;
             parsed
                 .as_object()

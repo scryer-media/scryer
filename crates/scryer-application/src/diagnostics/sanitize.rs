@@ -204,7 +204,7 @@ impl KnownValues {
     /// usernames by key, and every absolute path, including both sides of
     /// `REMOTE => LOCAL` mapping lines.
     pub fn config_json(&mut self, pseudonym: &str, raw: &str) {
-        match serde_json::from_str::<Value>(raw) {
+        match scryer_codec::json::from_str::<Value>(raw) {
             Ok(value) => self.config_value(pseudonym, None, &value),
             Err(_) => self.config_string(pseudonym, None, raw),
         }
@@ -976,7 +976,7 @@ impl Sanitizer {
     pub fn log_line(&self, line: &str) -> String {
         let trimmed = line.trim_start();
         if trimmed.starts_with('{')
-            && let Ok(mut record) = serde_json::from_str::<Value>(trimmed)
+            && let Ok(mut record) = scryer_codec::json::from_str::<Value>(trimmed)
             && record.is_object()
         {
             self.json_log_record(&mut record);

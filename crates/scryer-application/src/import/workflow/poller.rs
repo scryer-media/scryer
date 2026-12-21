@@ -483,7 +483,7 @@ async fn prepare_completed_import_request(
         .await?
         .into_iter()
         .find_map(|record| {
-            serde_json::from_str::<StoredCompletedImportRequestPayload>(&record.payload_json)
+            scryer_codec::json::from_str::<StoredCompletedImportRequestPayload>(&record.payload_json)
                 .ok()
                 .and_then(|payload| match payload {
                     StoredCompletedImportRequestPayload::Current(payload) => Some(payload),

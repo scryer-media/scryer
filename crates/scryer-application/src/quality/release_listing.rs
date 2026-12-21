@@ -227,7 +227,7 @@ impl ReleaseListingSnapshot {
     /// unreadable — malformed JSON, a missing `captured_at`, a mistyped field or
     /// a version this build does not know — yields `None`.
     pub(crate) fn from_json_str(raw: &str) -> Option<Self> {
-        let Value::Object(mut object) = serde_json::from_str::<Value>(raw).ok()? else {
+        let Value::Object(mut object) = scryer_codec::json::from_str::<Value>(raw).ok()? else {
             return None;
         };
         match object.remove("v") {
@@ -921,7 +921,7 @@ mod tests {
     #[test]
     fn from_json_str_tolerates_missing_version_and_unknown_fields() {
         let snapshot = full_snapshot();
-        let mut value: Value = serde_json::from_str(&snapshot.to_json_string()).unwrap();
+        let mut value: Value = scryer_codec::json::from_str(&snapshot.to_json_string()).unwrap();
         let object = value.as_object_mut().unwrap();
         object.remove("v");
         object.insert("added_later".to_string(), json!({"anything": [1, 2]}));

@@ -104,7 +104,7 @@ pub(super) struct ScopedDeletionCheckpoint {
 
 impl ScopedDeletionCheckpoint {
     fn from_detail(detail: &str) -> Option<Self> {
-        serde_json::from_str::<Self>(detail)
+        scryer_codec::json::from_str::<Self>(detail)
             .ok()
             .filter(|checkpoint| checkpoint.scoped_deletion == 1)
     }
@@ -325,7 +325,7 @@ impl AppUseCase {
         else {
             return Ok(None);
         };
-        let checkpoint: ScopedDeletionCheckpoint = serde_json::from_str(&run.detail)
+        let checkpoint: ScopedDeletionCheckpoint = scryer_codec::json::from_str(&run.detail)
             .map_err(|error| AppError::Repository(error.to_string()))?;
         if run.rule_set_id != candidate.rule_set_id
             || run.revision_number != candidate.revision_number
@@ -1236,7 +1236,7 @@ mod hold_detail_tests {
 
         record_hold_detail(&mut run, &hold);
 
-        let mut kept: serde_json::Value = serde_json::from_str(&run.detail).expect("parse detail");
+        let mut kept: serde_json::Value = scryer_codec::json::from_str(&run.detail).expect("parse detail");
         assert_eq!(kept["hold"], hold);
         kept.as_object_mut().expect("journal object").remove("hold");
         let original =
@@ -1256,7 +1256,7 @@ mod hold_detail_tests {
 
         record_hold_detail(&mut run, &progressed);
 
-        let written: serde_json::Value = serde_json::from_str(&run.detail).expect("parse detail");
+        let written: serde_json::Value = scryer_codec::json::from_str(&run.detail).expect("parse detail");
         assert_eq!(written["files"][0]["completed"], true);
         assert!(written.get("hold").is_none(), "{written}");
     }
@@ -1269,7 +1269,7 @@ mod hold_detail_tests {
         record_hold_detail(&mut run, &hold);
 
         assert_eq!(
-            serde_json::from_str::<serde_json::Value>(&run.detail).expect("parse detail"),
+            scryer_codec::json::from_str::<serde_json::Value>(&run.detail).expect("parse detail"),
             hold
         );
     }

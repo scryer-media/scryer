@@ -1602,7 +1602,7 @@ pub(crate) fn grabbed_release_record(
         return None;
     }
     let raw = state.grabbed_release.as_deref()?;
-    let value: serde_json::Value = serde_json::from_str(raw).ok()?;
+    let value: serde_json::Value = scryer_codec::json::from_str(raw).ok()?;
     let title = value
         .get("title")
         .and_then(serde_json::Value::as_str)
@@ -1641,7 +1641,7 @@ pub(crate) fn recent_missing_grab_record(
     let Some(raw) = state.grabbed_release.as_deref() else {
         return Ok(None);
     };
-    let value: serde_json::Value = serde_json::from_str(raw)
+    let value: serde_json::Value = scryer_codec::json::from_str(raw)
         .map_err(|error| crate::AppError::Repository(error.to_string()))?;
     if value.get("missing_download_id").is_none() {
         return Ok(None);

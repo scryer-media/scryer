@@ -277,7 +277,7 @@ impl WorkerCapabilities {
 
     /// A stored document read back; `None` when it no longer decodes.
     pub fn from_stored(json: &str) -> Option<Self> {
-        serde_json::from_str(json).ok()
+        scryer_codec::json::from_str(json).ok()
     }
 }
 

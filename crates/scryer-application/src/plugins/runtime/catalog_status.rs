@@ -111,7 +111,7 @@ impl AppUseCase {
             return Ok(None);
         };
 
-        let payload = serde_json::from_str(&record.status_json).map_err(|error| {
+        let payload = scryer_codec::json::from_str(&record.status_json).map_err(|error| {
             AppError::Repository(format!(
                 "failed to parse stored plugin catalog status '{}': {error}",
                 record.status_key

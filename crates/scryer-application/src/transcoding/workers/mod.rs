@@ -1378,7 +1378,7 @@ impl TranscodeWorkerRepository for InMemoryTranscodeWorkerRepository {
         worker.ffmpeg_release = record.ffmpeg_release;
         worker.ffmpeg_source = record.ffmpeg_source;
         worker.current_run_id = record.current_run_id;
-        worker.check_in = serde_json::from_str(&record.check_in_json).ok();
+        worker.check_in = scryer_codec::json::from_str(&record.check_in_json).ok();
         Ok(())
     }
 

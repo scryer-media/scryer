@@ -608,7 +608,7 @@ fn encode<T: Serialize>(value: &T) -> AppResult<String> {
 }
 
 fn decode<T: serde::de::DeserializeOwned>(value: &str) -> AppResult<T> {
-    serde_json::from_str(value)
+    scryer_codec::json::from_str(value)
         .map_err(|_| AppError::Repository("rule import state is invalid".into()))
 }
 

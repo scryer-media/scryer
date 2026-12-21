@@ -745,7 +745,7 @@ mod tests {
         let json = sequence_json(&sequence);
         assert_eq!(json, r#"{"schema_version":2,"steps":[]}"#);
         assert_eq!(
-            serde_json::from_str::<LifecycleActionSequence>(&json).unwrap(),
+            scryer_codec::json::from_str::<LifecycleActionSequence>(&json).unwrap(),
             sequence
         );
     }
@@ -916,7 +916,7 @@ mod tests {
             Err(LifecycleActionSequenceError::OpposingTagOperations { .. })
         );
         assert!(
-            serde_json::from_str::<LifecycleActionSequence>(
+            scryer_codec::json::from_str::<LifecycleActionSequence>(
                 r#"{"schema_version":2,"steps":[],"extra":true}"#
             )
             .is_err()
@@ -1106,7 +1106,7 @@ mod tests {
     fn a_stored_sequence_of_the_original_kinds_reads_and_hashes_unchanged() {
         let stored = r#"{"schema_version":2,"steps":[{"id":"unmonitor","kind":"unmonitor","parameters":{"unmonitor":{"include_descendants":true}}},{"id":"delete_files","kind":"delete_files"}]}"#;
         let sequence: LifecycleActionSequence =
-            serde_json::from_str(stored).expect("stored sequence reads");
+            scryer_codec::json::from_str(stored).expect("stored sequence reads");
         assert_eq!(
             serde_json::to_string(&sequence).expect("serializes"),
             stored

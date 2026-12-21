@@ -314,7 +314,7 @@ impl AppUseCase {
             .filter(|step| step.kind.is_move())
             .filter_map(|step| runs.iter().find(|run| run.key.step_id == step.id))
             .filter(|run| run.state.is_completion_success())
-            .filter_map(|run| serde_json::from_str::<serde_json::Value>(&run.provenance_json).ok())
+            .filter_map(|run| scryer_codec::json::from_str::<serde_json::Value>(&run.provenance_json).ok())
             .filter(|provenance| super::sequence_execution::sequence_move_landed(provenance, title))
             .filter_map(|provenance| {
                 provenance

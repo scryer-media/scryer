@@ -133,7 +133,7 @@ impl AppUseCase {
     }
 
     fn deserialize_passkey(record: &WebauthnCredentialRecord) -> AppResult<Passkey> {
-        serde_json::from_str(&record.credential_json).map_err(|error| {
+        scryer_codec::json::from_str(&record.credential_json).map_err(|error| {
             AppError::Repository(format!(
                 "failed to decode stored passkey {}: {error}",
                 record.id
@@ -359,14 +359,14 @@ impl AppUseCase {
             ));
         }
 
-        let registration = serde_json::from_str::<RegisterPublicKeyCredential>(response_json)
+        let registration = scryer_codec::json::from_str::<RegisterPublicKeyCredential>(response_json)
             .map_err(|error| {
                 AppError::validation_refused(
                     crate::error_reasons::security::PASSKEY_REGISTRATION_RESPONSE_PAYLOAD_INVALID,
                     format!("invalid passkey registration response payload: {error}"),
                 )
             })?;
-        let state = match serde_json::from_str::<StoredChallengeState>(&challenge.state_json)
+        let state = match scryer_codec::json::from_str::<StoredChallengeState>(&challenge.state_json)
             .map_err(|error| {
                 AppError::Repository(format!(
                     "failed to decode stored passkey registration state: {error}"
@@ -672,13 +672,13 @@ impl AppUseCase {
         }
 
         let credential =
-            serde_json::from_str::<PublicKeyCredential>(response_json).map_err(|error| {
+            scryer_codec::json::from_str::<PublicKeyCredential>(response_json).map_err(|error| {
                 AppError::validation_refused(
                     crate::error_reasons::security::PASSKEY_AUTHENTICATION_RESPONSE_PAYLOAD_INVALID,
                     format!("invalid passkey authentication response payload: {error}"),
                 )
             })?;
-        let state = match serde_json::from_str::<StoredChallengeState>(&challenge.state_json)
+        let state = match scryer_codec::json::from_str::<StoredChallengeState>(&challenge.state_json)
             .map_err(|error| {
                 AppError::Repository(format!(
                     "failed to decode stored passkey authentication state: {error}"

@@ -95,7 +95,7 @@ impl AppUseCase {
             .await
             .ok()
             .flatten()
-            .and_then(|value| serde_json::from_str::<String>(&value).ok())
+            .and_then(|value| scryer_codec::json::from_str::<String>(&value).ok())
             .is_some_and(|value| !value.trim().is_empty());
         if already_seeded {
             return;
@@ -355,7 +355,7 @@ impl AppUseCase {
             .await
             .ok()
             .flatten()?;
-        serde_json::from_str::<String>(&value_json)
+        scryer_codec::json::from_str::<String>(&value_json)
             .ok()
             .map(|value| value.trim().to_string())
             .filter(|value| !value.is_empty())

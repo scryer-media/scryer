@@ -500,7 +500,7 @@ fn parse_config_object(config_json: &str) -> AppResult<Map<String, Value>> {
         return Ok(Map::new());
     }
 
-    match serde_json::from_str::<Value>(trimmed) {
+    match scryer_codec::json::from_str::<Value>(trimmed) {
         Ok(Value::Object(map)) => Ok(map),
         Ok(_) => Err(AppError::validation_refused(
             crate::error_reasons::subtitles::SUBTITLE_PROVIDER_CONFIG_JSON_INVALID,

@@ -319,7 +319,7 @@ impl MediaRequestMetadataSnapshot {
         if trimmed.is_empty() {
             return Self::unavailable("absent");
         }
-        match serde_json::from_str::<Self>(trimmed) {
+        match scryer_codec::json::from_str::<Self>(trimmed) {
             Ok(snapshot) if snapshot.schema_version > 0 => snapshot,
             Ok(_) => Self::unavailable("absent"),
             Err(_) => Self::unavailable("unparseable"),

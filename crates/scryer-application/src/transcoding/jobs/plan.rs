@@ -722,8 +722,11 @@ impl PlannedSubtitle {
 }
 
 fn subtitle_codec(name: &str) -> scryer_transcode_command::SubtitleCodec {
-    serde_json::from_value(serde_json::Value::String(name.to_string()))
-        .unwrap_or(scryer_transcode_command::SubtitleCodec::Unknown)
+    // The codec's wire name, read without building a JSON value.
+    <scryer_transcode_command::SubtitleCodec as serde::Deserialize>::deserialize(
+        serde::de::value::StrDeserializer::<serde::de::value::Error>::new(name),
+    )
+    .unwrap_or(scryer_transcode_command::SubtitleCodec::Unknown)
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -7208,7 +7211,7 @@ mod tests {
             r#"{{"profile":{},"source_format":"mov","video":null,"tracks":[{{"kind":"copy","stream":1}}],"attachments":1}}"#,
             serde_json::to_string(&super::tests_snapshot()).unwrap()
         );
-        let mut plan: TranscodePlan = serde_json::from_str(&stored).unwrap();
+        let mut plan: TranscodePlan = scryer_codec::json::from_str(&stored).unwrap();
         assert_eq!(
             (plan.covers, plan.carry_covers, plan.videotoolbox_hdr),
             (0, false, false)

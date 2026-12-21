@@ -134,7 +134,7 @@ async fn mark_manual_import_reconciliation(app: &AppUseCase, import_id: &str, me
             return;
         }
     };
-    let Ok(payload) = serde_json::from_str::<ManualImportRequestPayload>(&record.payload_json)
+    let Ok(payload) = scryer_codec::json::from_str::<ManualImportRequestPayload>(&record.payload_json)
     else {
         tracing::error!(import_id, "interrupted manual import payload is invalid");
         return;
@@ -142,7 +142,7 @@ async fn mark_manual_import_reconciliation(app: &AppUseCase, import_id: &str, me
     let file_results = record
         .result_json
         .as_deref()
-        .and_then(|json| serde_json::from_str::<ManualImportExecutionResult>(json).ok())
+        .and_then(|json| scryer_codec::json::from_str::<ManualImportExecutionResult>(json).ok())
         .map(|result| result.file_results)
         .unwrap_or_default();
     let result_json = manual_import_pending_result_json(
@@ -178,7 +178,7 @@ impl ManualImportResultGate {
 
     fn parse_json(result_json: Option<&str>) -> Option<Self> {
         use serde::Deserialize as _;
-        let value = serde_json::from_str::<serde_json::Value>(result_json?).ok()?;
+        let value = scryer_codec::json::from_str::<serde_json::Value>(result_json?).ok()?;
         let result = ManualImportExecutionResult::deserialize(&value).ok()?;
         Some(Self {
             result,
@@ -213,7 +213,7 @@ pub(crate) fn manual_import_record_requires_reconciliation(
 }
 
 async fn process_pending_manual_import(app: AppUseCase, record: scryer_domain::ImportRecord) {
-    let payload = match serde_json::from_str::<ManualImportRequestPayload>(&record.payload_json) {
+    let payload = match scryer_codec::json::from_str::<ManualImportRequestPayload>(&record.payload_json) {
         Ok(payload) => payload,
         Err(error) => {
             let result_json = manual_import_result_json(
@@ -247,7 +247,7 @@ async fn process_pending_manual_import(app: AppUseCase, record: scryer_domain::I
     let previous_result = record
         .result_json
         .as_deref()
-        .and_then(|json| serde_json::from_str::<ManualImportExecutionResult>(json).ok());
+        .and_then(|json| scryer_codec::json::from_str::<ManualImportExecutionResult>(json).ok());
     let previous_file_results = previous_result
         .as_ref()
         .map(|result| result.file_results.clone())
@@ -343,7 +343,7 @@ async fn process_pending_manual_import(app: AppUseCase, record: scryer_domain::I
     let subtitles_pending = outcome
         .result_json
         .as_deref()
-        .and_then(|json| serde_json::from_str::<ManualImportExecutionResult>(json).ok())
+        .and_then(|json| scryer_codec::json::from_str::<ManualImportExecutionResult>(json).ok())
         .is_some_and(|result| {
             result
                 .file_results
@@ -893,7 +893,7 @@ fn import_record_proves_prior_import(record: &ImportRecord, current_import_id: &
     let canonical_result = record
         .result_json
         .as_deref()
-        .and_then(|json| serde_json::from_str::<scryer_domain::ImportResult>(json).ok());
+        .and_then(|json| scryer_codec::json::from_str::<scryer_domain::ImportResult>(json).ok());
     match record.status {
         ImportStatus::Completed if record.import_type != ImportType::ManualImport => true,
         ImportStatus::Completed => canonical_result.is_some_and(|result| {
@@ -969,7 +969,7 @@ fn unresolved_reconciliation(record: &ImportRecord, current_import_id: &str) -> 
     let result = record
         .result_json
         .as_deref()
-        .and_then(|json| serde_json::from_str::<scryer_domain::ImportResult>(json).ok())
+        .and_then(|json| scryer_codec::json::from_str::<scryer_domain::ImportResult>(json).ok())
         .filter(|result| result.needs_reconciliation)?;
     let reason = result.reason_code.as_deref().and_then(|code| {
         crate::error_reasons::import::ALL
@@ -3334,7 +3334,7 @@ pub(crate) fn manual_pick_is_queued(
     }
     // A request that does not read cannot run; a new pick replaces it.
     let Some(queued) = payload_json
-        .and_then(|payload| serde_json::from_str::<ManualImportRequestPayload>(payload).ok())
+        .and_then(|payload| scryer_codec::json::from_str::<ManualImportRequestPayload>(payload).ok())
     else {
         return Ok(false);
     };
@@ -3353,7 +3353,7 @@ pub fn manual_pick_payload_is_queued(
     result_json: Option<&str>,
     pick_payload_json: &str,
 ) -> AppResult<bool> {
-    match serde_json::from_str::<ManualImportRequestPayload>(pick_payload_json) {
+    match scryer_codec::json::from_str::<ManualImportRequestPayload>(pick_payload_json) {
         Ok(pick) => manual_pick_is_queued(
             status,
             payload_json,
@@ -3391,7 +3391,7 @@ pub(crate) async fn find_active_manual_import_for_source(
     Ok(records.into_iter().find(|record| {
         record.import_type == ImportType::ManualImport
             && record.status.is_active()
-            && serde_json::from_str::<ManualImportRequestPayload>(&record.payload_json)
+            && scryer_codec::json::from_str::<ManualImportRequestPayload>(&record.payload_json)
                 .ok()
                 .is_some_and(|payload| {
                     manual_import_request_matches_source(
@@ -3428,7 +3428,7 @@ pub(crate) async fn fail_active_manual_import_for_source(
         }
     };
 
-    let payload = serde_json::from_str::<ManualImportRequestPayload>(&record.payload_json)
+    let payload = scryer_codec::json::from_str::<ManualImportRequestPayload>(&record.payload_json)
         .unwrap_or_else(|_| ManualImportRequestPayload {
             requested_by_user_id: None,
             requested_by_limit: None,
@@ -5317,7 +5317,7 @@ fn completed_manual_import_recovery(
         return None;
     }
     let result_json = record.result_json.as_deref()?;
-    let Ok(result) = serde_json::from_str::<ManualImportExecutionResult>(result_json) else {
+    let Ok(result) = scryer_codec::json::from_str::<ManualImportExecutionResult>(result_json) else {
         return placed_disc_pick_recovery(record, result_json);
     };
     // Skipped mappings (movie samples/extras beside the primary) were never
@@ -5369,8 +5369,8 @@ fn placed_disc_pick_recovery(
     record: &ImportRecord,
     result_json: &str,
 ) -> Option<CompletedManualImportRecovery> {
-    let result = serde_json::from_str::<ImportResult>(result_json).ok()?;
-    let kept = serde_json::from_str::<serde_json::Value>(&record.payload_json)
+    let result = scryer_codec::json::from_str::<ImportResult>(result_json).ok()?;
+    let kept = scryer_codec::json::from_str::<serde_json::Value>(&record.payload_json)
         .is_ok_and(|payload| payload[crate::DISC_DOWNLOAD_KEPT_PAYLOAD_KEY] == true);
     let placed = result.decision == ImportDecision::Imported
         || (result.skip_reason == Some(ImportSkipReason::AlreadyImported)
@@ -5596,7 +5596,7 @@ async fn execute_queued_manual_import_pass(
         .await
         .ok()
         .flatten()
-        .and_then(|record| serde_json::from_str::<serde_json::Value>(&record.payload_json).ok())
+        .and_then(|record| scryer_codec::json::from_str::<serde_json::Value>(&record.payload_json).ok())
         .is_none_or(|payload| payload["archive_processing_pending"].as_bool() == Some(true));
     if outcome
         .as_ref()
@@ -6149,7 +6149,7 @@ mod manual_import_recovery_tests {
     fn reconciliation_pending_manual_import_is_not_automatically_requeued() {
         let mut record = completed_manual_import_record("weaver", true);
         record.status = ImportStatus::Pending;
-        let mut result = serde_json::from_str::<ManualImportExecutionResult>(
+        let mut result = scryer_codec::json::from_str::<ManualImportExecutionResult>(
             record.result_json.as_deref().expect("result JSON"),
         )
         .expect("parse result JSON");
@@ -6168,7 +6168,7 @@ mod manual_import_recovery_tests {
     fn reconciliation_is_read_from_its_flag_and_from_text_only_in_old_results() {
         let mut record = completed_manual_import_record("weaver", true);
         record.status = ImportStatus::Pending;
-        let mut result = serde_json::from_str::<ManualImportExecutionResult>(
+        let mut result = scryer_codec::json::from_str::<ManualImportExecutionResult>(
             record.result_json.as_deref().expect("result JSON"),
         )
         .expect("parse result JSON");
@@ -6226,7 +6226,7 @@ mod manual_import_recovery_tests {
             Vec::new(),
         )
         .expect("result JSON");
-        let value = serde_json::from_str::<serde_json::Value>(&json).expect("JSON");
+        let value = scryer_codec::json::from_str::<serde_json::Value>(&json).expect("JSON");
         assert_eq!(value["requires_reconciliation"], serde_json::json!(true));
     }
 
@@ -6256,7 +6256,7 @@ mod manual_import_recovery_tests {
         for attempt in 1..MANUAL_IMPORT_CLEANUP_RETRY_LIMIT {
             let (status, json) = retry.settle("manual-import-1", &payload, attempt);
             assert_eq!(status, ImportStatus::Pending, "attempt {attempt}");
-            let result = serde_json::from_str::<ManualImportExecutionResult>(
+            let result = scryer_codec::json::from_str::<ManualImportExecutionResult>(
                 json.as_deref().expect("result JSON"),
             )
             .expect("parse result JSON");
@@ -6270,7 +6270,7 @@ mod manual_import_recovery_tests {
             MANUAL_IMPORT_CLEANUP_RETRY_LIMIT,
         );
         assert_eq!(status, ImportStatus::Failed);
-        let result = serde_json::from_str::<ManualImportExecutionResult>(
+        let result = scryer_codec::json::from_str::<ManualImportExecutionResult>(
             json.as_deref().expect("result JSON"),
         )
         .expect("parse result JSON");
@@ -6297,7 +6297,7 @@ mod manual_import_recovery_tests {
         assert!(completed_manual_import_recovery(&failed).is_none());
 
         let mut empty = completed_manual_import_record("nzbget", true);
-        let mut result = serde_json::from_str::<ManualImportExecutionResult>(
+        let mut result = scryer_codec::json::from_str::<ManualImportExecutionResult>(
             empty.result_json.as_deref().expect("result JSON"),
         )
         .expect("parse result JSON");
@@ -6370,7 +6370,7 @@ mod manual_import_recovery_tests {
     #[test]
     fn completed_manual_import_recovery_ignores_skipped_movie_extras() {
         let mut record = completed_manual_import_record("qbittorrent", true);
-        let mut result = serde_json::from_str::<ManualImportExecutionResult>(
+        let mut result = scryer_codec::json::from_str::<ManualImportExecutionResult>(
             record.result_json.as_deref().expect("result JSON"),
         )
         .expect("parse result JSON");
@@ -6389,7 +6389,7 @@ mod manual_import_recovery_tests {
 
         // Skipped mappings alone prove nothing was imported.
         let mut only_skipped = completed_manual_import_record("qbittorrent", true);
-        let mut result = serde_json::from_str::<ManualImportExecutionResult>(
+        let mut result = scryer_codec::json::from_str::<ManualImportExecutionResult>(
             only_skipped.result_json.as_deref().expect("result JSON"),
         )
         .expect("parse result JSON");
@@ -6442,7 +6442,7 @@ mod manual_import_recovery_tests {
         assert_eq!(message.as_deref(), Some(SCENE_SUBTITLE_PENDING_WARNING));
         let mut record = completed_manual_import_record("qbittorrent", true);
         let mut result: ManualImportExecutionResult =
-            serde_json::from_str(record.result_json.as_deref().unwrap()).unwrap();
+            scryer_codec::json::from_str(record.result_json.as_deref().unwrap()).unwrap();
         result.file_results = results.to_vec();
         record.result_json = Some(serde_json::to_string(&result).unwrap());
         assert!(completed_manual_import_recovery(&record).is_none());
@@ -6531,7 +6531,7 @@ mod manual_import_recovery_tests {
 
         let mut record = completed_manual_import_record("qbittorrent", true);
         let mut result: ManualImportExecutionResult =
-            serde_json::from_str(record.result_json.as_deref().unwrap()).unwrap();
+            scryer_codec::json::from_str(record.result_json.as_deref().unwrap()).unwrap();
         result.status = status;
         result.file_results = results.to_vec();
         record.status = status;

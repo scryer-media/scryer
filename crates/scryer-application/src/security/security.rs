@@ -1028,7 +1028,7 @@ impl AppUseCase {
                     AppError::unauthorized_reason(crate::error_reasons::security::RELEASE_CANDIDATE_TOKEN_MISSING_EPISODE_SET_SCOPE_ID, "release candidate token missing episode-set scope id")
                 })?;
                 let mut episode_ids =
-                    serde_json::from_str::<Vec<String>>(&raw).unwrap_or_else(|_| {
+                    scryer_codec::json::from_str::<Vec<String>>(&raw).unwrap_or_else(|_| {
                         raw.split(',')
                             .map(|value| value.trim().to_string())
                             .collect()

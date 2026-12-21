@@ -321,6 +321,6 @@ pub(super) fn inspect(
     if json.len() > MAX_PASTED_JSON_BYTES {
         return Err(ArrImportRefusal::JsonTooLarge);
     }
-    let document: Value = serde_json::from_str(json).map_err(|_| ArrImportRefusal::JsonInvalid)?;
+    let document: Value = scryer_codec::json::from_str(json).map_err(|_| ArrImportRefusal::JsonInvalid)?;
     inspect_document(&document, source)
 }

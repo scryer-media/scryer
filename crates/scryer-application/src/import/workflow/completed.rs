@@ -722,7 +722,7 @@ pub(crate) async fn sources_held_by_import_for_entry(
         .map_err(|error| error.to_string())?;
     let mut answer = crate::DownloadImportSources::default();
     for record in records {
-        let Ok(payload) = serde_json::from_str::<serde_json::Value>(&record.payload_json) else {
+        let Ok(payload) = scryer_codec::json::from_str::<serde_json::Value>(&record.payload_json) else {
             answer.held = true;
             continue;
         };
@@ -1089,7 +1089,7 @@ pub(crate) async fn run_claimed_download_cleanup(
             crate::DownloadClientObservation::Present(item) => *item,
             crate::DownloadClientObservation::Absent => {
                 let checkpoint = record.payload_checkpoint.as_deref()
-                    .and_then(|checkpoint| serde_json::from_str::<serde_json::Value>(checkpoint).ok());
+                    .and_then(|checkpoint| scryer_codec::json::from_str::<serde_json::Value>(checkpoint).ok());
                 let payload_removed = checkpoint.as_ref()
                     .is_some_and(|checkpoint| checkpoint.get("payload_removed").and_then(|v| v.as_bool()) == Some(true));
                 let checkpoint_matches = checkpoint.as_ref().is_some_and(|checkpoint| {

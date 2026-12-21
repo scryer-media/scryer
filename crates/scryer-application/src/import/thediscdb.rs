@@ -257,7 +257,7 @@ impl DiscDbLookup for TheDiscDbHttpLookup {
             }
             body.extend_from_slice(&chunk);
         }
-        let parsed = match serde_json::from_slice::<Response>(&body) {
+        let parsed = match scryer_codec::json::from_slice::<Response>(&body) {
             Ok(parsed) => parsed,
             Err(error) => {
                 tracing::debug!(%url, %error, "TheDiscDB response was not the expected JSON");
