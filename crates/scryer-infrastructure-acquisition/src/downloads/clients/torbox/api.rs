@@ -20,8 +20,7 @@ use std::time::Duration;
 use reqwest::header::RETRY_AFTER;
 use reqwest::{RequestBuilder, StatusCode, multipart};
 use scryer_application::{AppError, PluginFailureReason, torbox_refusal};
-use serde::de::{DeserializeOwned, Error as _};
-use serde::{Deserialize, Deserializer};
+use serde::Deserialize;
 use serde_json::{Map, Value};
 
 /// TorBox's public API host.
@@ -480,11 +479,9 @@ fn server_fault(message: String, retry_after: Option<Duration>) -> AppError {
 }
 
 /// The account behind the token.
-#[derive(Clone, PartialEq, Eq, Deserialize)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct TorboxUser {
-    #[serde(default, deserialize_with = "lenient_plan")]
     pub plan: Option<TorboxPlan>,
-    #[serde(default, deserialize_with = "lenient_string")]
     pub email: Option<String>,
 }
 
@@ -521,55 +518,34 @@ impl TorboxPlan {
 }
 
 /// A torrent or usenet download TorBox holds for the account.
-#[derive(Clone, Debug, Default, PartialEq, Deserialize)]
+/// Read leniently: see the answer decoding.
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct TorboxItem {
-    #[serde(deserialize_with = "required_i64")]
     pub id: i64,
-    #[serde(default, deserialize_with = "lenient_string")]
     pub hash: Option<String>,
-    #[serde(default, deserialize_with = "lenient_string")]
     pub name: Option<String>,
-    #[serde(default, deserialize_with = "lenient_i64")]
     pub size: Option<i64>,
-    #[serde(default, deserialize_with = "lenient_flag")]
     pub active: bool,
     /// TorBox's state string (qBittorrent's vocabulary for torrents). It is
     /// not a completion signal: see [`TorboxItem::is_downloaded`].
-    #[serde(default, deserialize_with = "lenient_string")]
     pub download_state: Option<String>,
-    #[serde(default, deserialize_with = "lenient_i64")]
     pub seeds: Option<i64>,
-    #[serde(default, deserialize_with = "lenient_i64")]
     pub peers: Option<i64>,
-    #[serde(default, deserialize_with = "lenient_f64")]
     pub ratio: Option<f64>,
     /// Fraction done, 0 to 1.
-    #[serde(default, deserialize_with = "lenient_f64")]
     pub progress: Option<f64>,
-    #[serde(default, deserialize_with = "lenient_i64")]
     pub download_speed: Option<i64>,
-    #[serde(default, deserialize_with = "lenient_i64")]
     pub upload_speed: Option<i64>,
-    #[serde(default, deserialize_with = "lenient_i64")]
     pub eta: Option<i64>,
-    #[serde(default, deserialize_with = "lenient_flag")]
     pub download_present: bool,
-    #[serde(default, deserialize_with = "lenient_flag")]
     pub download_finished: bool,
-    #[serde(default, deserialize_with = "lenient_flag")]
     pub cached: bool,
-    #[serde(default, deserialize_with = "lenient_flag")]
     pub seed_torrent: bool,
-    #[serde(default, deserialize_with = "lenient_flag")]
     pub long_term_seeding: bool,
     /// `None` when the answer did not say.
-    #[serde(default, deserialize_with = "lenient_bool")]
     pub private: Option<bool>,
-    #[serde(default, deserialize_with = "lenient_string")]
     pub tracker_message: Option<String>,
-    #[serde(default, deserialize_with = "lenient_string")]
     pub expires_at: Option<String>,
-    #[serde(default, deserialize_with = "lenient_files")]
     pub files: Vec<TorboxFile>,
 }
 
@@ -582,26 +558,17 @@ impl TorboxItem {
 }
 
 /// One file of a TorBox item.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct TorboxFile {
-    #[serde(deserialize_with = "required_i64")]
     pub id: i64,
     /// The path inside the item, folder included.
-    #[serde(default, deserialize_with = "lenient_string")]
     pub name: Option<String>,
-    #[serde(default, deserialize_with = "lenient_string")]
     pub short_name: Option<String>,
-    #[serde(default, deserialize_with = "lenient_i64")]
     pub size: Option<i64>,
-    #[serde(default, deserialize_with = "lenient_string")]
     pub mimetype: Option<String>,
-    #[serde(default, deserialize_with = "lenient_flag")]
     pub zipped: bool,
-    #[serde(default, deserialize_with = "lenient_flag")]
     pub infected: bool,
-    #[serde(default, deserialize_with = "lenient_string")]
     pub absolute_path: Option<String>,
-    #[serde(default, deserialize_with = "lenient_string")]
     pub md5: Option<String>,
 }
 
@@ -783,21 +750,23 @@ impl fmt::Debug for TorboxDownloadUrl {
     }
 }
 
-#[derive(Default, Deserialize)]
-struct Envelope {
-    #[serde(default, deserialize_with = "lenient_bool")]
-    success: Option<bool>,
-    #[serde(default, deserialize_with = "lenient_string")]
-    error: Option<String>,
-    #[serde(default, deserialize_with = "lenient_string")]
-    detail: Option<String>,
-    #[serde(default)]
-    data: Value,
+#[path = "api_answer.rs"]
+mod answer;
+use answer::{CreatedData, CreatedField, Envelope, ItemEntry, ItemsData, LinkData, Unread, UserData};
+
+struct Answer<T> {
+    status: u16,
+    data: T,
 }
 
-struct Answer {
-    status: u16,
-    data: Value,
+/// The error for `data` that is not the shape the call reads. serde's
+/// message can quote the offending value, so only its category is reported.
+fn data_error(operation: TorboxOperation, status: u16) -> TorboxError {
+    TorboxError::Decode {
+        operation,
+        status,
+        message: "Data error in the answer's data".to_string(),
+    }
 }
 
 impl TorboxApi {
@@ -849,8 +818,11 @@ impl TorboxApi {
     pub async fn user_me(&self) -> Result<TorboxUser, TorboxError> {
         let operation = TorboxOperation::UserMe;
         let request = self.authorized(self.http.get(self.url("user/me")));
-        let answer = self.execute(operation, request).await?;
-        decode_value(operation, answer.status, answer.data)
+        let answer = self.execute::<UserData>(operation, request).await?;
+        match answer.data {
+            UserData::User(user) => Ok(user),
+            UserData::NotAnObject => Err(data_error(operation, answer.status)),
+        }
     }
 
     /// `POST /torrents/createtorrent`.
@@ -888,7 +860,7 @@ impl TorboxApi {
         self.create(
             operation,
             http_request,
-            &["torrent_id", "id"],
+            &[CreatedField::TorrentId, CreatedField::Id],
             add_only_if_cached,
         )
         .await
@@ -934,7 +906,11 @@ impl TorboxApi {
         self.create(
             operation,
             http_request,
-            &["usenetdownload_id", "usenet_id", "id"],
+            &[
+                CreatedField::UsenetDownloadId,
+                CreatedField::UsenetId,
+                CreatedField::Id,
+            ],
             add_only_if_cached,
         )
         .await
@@ -958,27 +934,24 @@ impl TorboxApi {
             params.push(("files", bool_text(files).to_string()));
         }
         let request = self.authorized(self.http.get(self.url(kind.list_path())).query(&params));
-        let answer = self.execute(operation, request).await?;
+        let answer = self.execute::<ItemsData>(operation, request).await?;
         match answer.data {
-            Value::Null => Ok(TorboxListPage::default()),
+            ItemsData::Null => Ok(TorboxListPage::default()),
             // One unreadable item is skipped rather than failing the whole
             // read: a job whose item is missing from a list is confirmed by
             // a single-item read before anything is concluded about it.
-            Value::Array(items) => {
-                let raw_len = items.len();
-                let items = items
+            ItemsData::List(entries) => {
+                let raw_len = entries.len();
+                let items = entries
                     .into_iter()
-                    .filter_map(|item| {
-                        let id = item.get("id").and_then(value_i64);
-                        match decode_value::<TorboxItem>(operation, answer.status, item) {
-                            Ok(item) => Some(item),
-                            Err(_) => {
-                                tracing::debug!(
-                                    item_id = ?id,
-                                    "skipping a TorBox list item that could not be read"
-                                );
-                                None
-                            }
+                    .filter_map(|entry| match entry {
+                        ItemEntry::Item(item) => Some(item),
+                        ItemEntry::Unreadable { id, .. } => {
+                            tracing::debug!(
+                                item_id = ?id,
+                                "skipping a TorBox list item that could not be read"
+                            );
+                            None
                         }
                     })
                     .collect();
@@ -986,11 +959,15 @@ impl TorboxApi {
             }
             // A single object where a list was expected is read as a list
             // of one.
-            item @ Value::Object(_) => Ok(TorboxListPage {
-                items: vec![decode_value(operation, answer.status, item)?],
+            ItemsData::One(entry) => Ok(TorboxListPage {
+                items: vec![
+                    entry
+                        .into_result()
+                        .map_err(|_| data_error(operation, answer.status))?,
+                ],
                 raw_len: 1,
             }),
-            _ => Err(TorboxError::Decode {
+            ItemsData::Other => Err(TorboxError::Decode {
                 operation,
                 status: answer.status,
                 message: "the item list is neither a list nor an object".to_string(),
@@ -1073,26 +1050,32 @@ impl TorboxApi {
             ("id", id.to_string()),
         ];
         let request = self.authorized(self.http.get(self.url(kind.list_path())).query(&params));
-        let answer = match self.execute(operation, request).await {
+        let answer = match self.execute::<ItemsData>(operation, request).await {
             Ok(answer) => answer,
             Err(error) if error.is_item_not_found() => return Ok(None),
             Err(error) => return Err(error),
         };
+        let status = answer.status;
         match answer.data {
-            Value::Null => Ok(None),
-            item @ Value::Object(_) => decode_value(operation, answer.status, item).map(Some),
+            ItemsData::Null => Ok(None),
+            ItemsData::One(entry) => entry
+                .into_result()
+                .map(Some)
+                .map_err(|_| data_error(operation, status)),
             // Documented as a single object for `id=`; a list is searched
             // for the id in case the filter was not applied.
-            Value::Array(items) => {
-                for item in items {
-                    let item: TorboxItem = decode_value(operation, answer.status, item)?;
+            ItemsData::List(entries) => {
+                for entry in entries {
+                    let item = entry
+                        .into_result()
+                        .map_err(|_| data_error(operation, status))?;
                     if item.id == id {
                         return Ok(Some(item));
                     }
                 }
                 Ok(None)
             }
-            _ => Err(TorboxError::Decode {
+            ItemsData::Other => Err(TorboxError::Decode {
                 operation,
                 status: answer.status,
                 message: "the item is neither an object nor a list".to_string(),
@@ -1125,10 +1108,10 @@ impl TorboxApi {
             .http
             .get(self.url(kind.request_download_path()))
             .query(&params);
-        let answer = self.execute(operation, request).await?;
+        let answer = self.execute::<LinkData>(operation, request).await?;
         let link = match answer.data {
-            Value::String(link) => link,
-            _ => {
+            LinkData(Some(link)) => link,
+            LinkData(None) => {
                 return Err(TorboxError::Decode {
                     operation,
                     status: answer.status,
@@ -1186,17 +1169,17 @@ impl TorboxApi {
                 .post(self.url(kind.control_path()))
                 .json(&Value::Object(body)),
         );
-        self.execute(operation, request).await.map(|_| ())
+        self.execute::<Unread>(operation, request).await.map(|_| ())
     }
 
     async fn create(
         &self,
         operation: TorboxOperation,
         request: RequestBuilder,
-        id_fields: &[&str],
+        id_fields: &[CreatedField],
         add_only_if_cached: bool,
     ) -> Result<TorboxCreated, TorboxError> {
-        let answer = match self.execute(operation, request).await {
+        let answer = match self.execute::<CreatedData>(operation, request).await {
             Ok(answer) => answer,
             // How TorBox declines a cached-only create is undocumented. A
             // refusal with no code on an otherwise successful status is read
@@ -1213,12 +1196,8 @@ impl TorboxApi {
             }) => return Err(TorboxError::NotCached { operation }),
             Err(error) => return Err(error),
         };
-        let data = answer.data.as_object();
-        let id = data.and_then(|data| {
-            id_fields
-                .iter()
-                .find_map(|field| data.get(*field).and_then(value_i64))
-        });
+        let data = &answer.data;
+        let id = id_fields.iter().find_map(|field| data.id(*field));
         let Some(id) = id else {
             // The same undocumented decline may instead be a success with no
             // item in it.
@@ -1231,12 +1210,11 @@ impl TorboxApi {
                 message: "the answer carries no item id".to_string(),
             });
         };
-        let field = |name: &str| data.and_then(|data| data.get(name));
         Ok(TorboxCreated {
             id,
-            hash: field("hash").and_then(value_string),
-            auth_id: field("auth_id").and_then(value_string),
-            cached: field("cached").and_then(value_bool),
+            hash: data.hash(),
+            auth_id: data.auth_id(),
+            cached: data.cached(),
         })
     }
 
@@ -1257,11 +1235,14 @@ impl TorboxApi {
         }
     }
 
-    async fn execute(
+    async fn execute<T>(
         &self,
         operation: TorboxOperation,
         request: RequestBuilder,
-    ) -> Result<Answer, TorboxError> {
+    ) -> Result<Answer<T>, TorboxError>
+    where
+        T: for<'de> Deserialize<'de> + Default,
+    {
         let response = request
             .timeout(TORBOX_REQUEST_TIMEOUT)
             .send()
@@ -1283,7 +1264,7 @@ impl TorboxApi {
         }
         let status = status.as_u16();
         let body = self.read_answer(operation, status, response).await?;
-        let envelope = scryer_codec::json::from_slice::<Envelope>(&body).ok();
+        let envelope = scryer_codec::json::from_slice::<Envelope<T>>(&body).ok();
         match envelope {
             Some(envelope) if (200..300).contains(&status) && envelope.success == Some(true) => {
                 Ok(Answer {
@@ -1388,108 +1369,3 @@ fn bool_text(value: bool) -> &'static str {
     if value { "true" } else { "false" }
 }
 
-fn decode_value<T: DeserializeOwned>(
-    operation: TorboxOperation,
-    status: u16,
-    value: Value,
-) -> Result<T, TorboxError> {
-    // serde's message can quote the offending value, so only its category
-    // is reported.
-    serde_json::from_value(value).map_err(|error| TorboxError::Decode {
-        operation,
-        status,
-        message: format!("{:?} error in the answer's data", error.classify()),
-    })
-}
-
-fn value_i64(value: &Value) -> Option<i64> {
-    match value {
-        Value::Number(number) => number.as_i64().or_else(|| {
-            number
-                .as_f64()
-                .filter(|float| float.is_finite())
-                .map(|float| float as i64)
-        }),
-        Value::String(text) => {
-            let text = text.trim();
-            text.parse::<i64>().ok().or_else(|| {
-                text.parse::<f64>()
-                    .ok()
-                    .filter(|float| float.is_finite())
-                    .map(|float| float as i64)
-            })
-        }
-        _ => None,
-    }
-}
-
-fn value_f64(value: &Value) -> Option<f64> {
-    match value {
-        Value::Number(number) => number.as_f64(),
-        Value::String(text) => text.trim().parse::<f64>().ok(),
-        _ => None,
-    }
-    .filter(|float| float.is_finite())
-}
-
-fn value_bool(value: &Value) -> Option<bool> {
-    match value {
-        Value::Bool(flag) => Some(*flag),
-        Value::Number(number) => number.as_i64().map(|number| number != 0),
-        Value::String(text) => match text.trim().to_ascii_lowercase().as_str() {
-            "true" | "1" | "yes" => Some(true),
-            "false" | "0" | "no" => Some(false),
-            _ => None,
-        },
-        _ => None,
-    }
-}
-
-fn value_string(value: &Value) -> Option<String> {
-    match value {
-        Value::String(text) => Some(text.clone()),
-        Value::Number(number) => Some(number.to_string()),
-        _ => None,
-    }
-}
-
-fn lenient_i64<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option<i64>, D::Error> {
-    Ok(value_i64(&Value::deserialize(deserializer)?))
-}
-
-fn required_i64<'de, D: Deserializer<'de>>(deserializer: D) -> Result<i64, D::Error> {
-    value_i64(&Value::deserialize(deserializer)?)
-        .ok_or_else(|| D::Error::custom("the id is not a number"))
-}
-
-fn lenient_f64<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option<f64>, D::Error> {
-    Ok(value_f64(&Value::deserialize(deserializer)?))
-}
-
-fn lenient_bool<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option<bool>, D::Error> {
-    Ok(value_bool(&Value::deserialize(deserializer)?))
-}
-
-fn lenient_flag<'de, D: Deserializer<'de>>(deserializer: D) -> Result<bool, D::Error> {
-    Ok(value_bool(&Value::deserialize(deserializer)?).unwrap_or(false))
-}
-
-fn lenient_string<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option<String>, D::Error> {
-    Ok(value_string(&Value::deserialize(deserializer)?))
-}
-
-fn lenient_plan<'de, D: Deserializer<'de>>(
-    deserializer: D,
-) -> Result<Option<TorboxPlan>, D::Error> {
-    Ok(value_i64(&Value::deserialize(deserializer)?).map(TorboxPlan::from_number))
-}
-
-fn lenient_files<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Vec<TorboxFile>, D::Error> {
-    match Value::deserialize(deserializer)? {
-        Value::Array(files) => files
-            .into_iter()
-            .map(|file| serde_json::from_value(file).map_err(D::Error::custom))
-            .collect(),
-        _ => Ok(Vec::new()),
-    }
-}
