@@ -255,6 +255,8 @@ fn report(end: PassEnd) -> PassReport {
         reader: None,
         tried: Vec::new(),
         unreadable: Vec::new(),
+        title_scan: None,
+        titles: Vec::new(),
         end,
         detail: "synthetic detail".to_string(),
         exit_code: Some(0),

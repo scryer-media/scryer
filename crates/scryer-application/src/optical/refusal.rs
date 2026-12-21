@@ -316,7 +316,11 @@ impl PassReason {
             PassEnd::PassReaderUnavailable => Self::ReaderUnavailable,
             PassEnd::PassReaderKeysMissing => Self::ReaderKeysMissing,
             PassEnd::PassReaderRegistrationRequired => Self::ReaderRegistrationRequired,
-            PassEnd::PassReaderCannotOpen => Self::ReaderCannotOpen,
+            // MakeMKV could not tell which of its drives this is; nothing was
+            // read, and another reader may still read the drive.
+            PassEnd::PassReaderCannotOpen | PassEnd::PassReaderDriveUnresolved => {
+                Self::ReaderCannotOpen
+            }
             PassEnd::PassReaderFailed => Self::ReaderFailed,
             PassEnd::PassReaderReadError => Self::DriveReadError,
             PassEnd::PassReaderHashMismatch => Self::ReadHashMismatch,
@@ -334,6 +338,8 @@ impl PassReason {
             | PassEnd::PassWorkerPanicked
             | PassEnd::PassStopTimedOut
             | PassEnd::PassFieldScanTimedOut
+            | PassEnd::PassTitleNotMapped
+            | PassEnd::PassTitleTooLarge
             | PassEnd::Unknown => Self::ReadIncomplete,
         })
     }
@@ -452,6 +458,13 @@ mod tests {
                 Some(R::ReaderCannotOpen),
                 true,
             ),
+            (
+                PassEnd::PassReaderDriveUnresolved,
+                Some(R::ReaderCannotOpen),
+                true,
+            ),
+            (PassEnd::PassTitleNotMapped, Some(R::ReadIncomplete), false),
+            (PassEnd::PassTitleTooLarge, Some(R::ReadIncomplete), false),
             (PassEnd::PassReaderFailed, Some(R::ReaderFailed), true),
             (PassEnd::PassReaderReadError, Some(R::DriveReadError), false),
             (

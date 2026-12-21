@@ -1188,6 +1188,8 @@ fn report_with(end: PassEnd, source: Option<SourceUse>, attachments: Option<u32>
         reader: None,
         tried: Vec::new(),
         unreadable: Vec::new(),
+        title_scan: None,
+        titles: Vec::new(),
         end,
         detail: "synthetic pass".to_string(),
         exit_code: Some(0),
