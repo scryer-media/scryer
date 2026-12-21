@@ -3882,6 +3882,57 @@ mod tests {
     use crate::location::verify::{ReadBackHandle, open_cache_bypassed};
     use tempfile::TempDir;
 
+    /// The manifest a recycle writes, byte for byte the indented file every
+    /// earlier release wrote: equal to a copy checked in from another JSON
+    /// printer and to `serde_json`'s, and read back to the same manifest.
+    #[tokio::test]
+    async fn the_written_manifest_matches_the_checked_in_copy() {
+        let manifest = RecycleManifest {
+            schema: Some("scryer-recycle-v2".into()),
+            entry_id: Some("entry-0001".into()),
+            source_operation_id: Some("operation-0001".into()),
+            recycled_at: "2026-05-02T00:00:00Z".into(),
+            original_path: "/library/Synthétic Film \"Cut\" (2020)/Synthetic\tFilm\\Part\u{1} 🎞.mkv"
+                .into(),
+            original_file_id: Some("file-0001".into()),
+            size_bytes: u64::MAX,
+            title_id: Some("title-0001".into()),
+            media_root: Some("/library".into()),
+            reason: "upgrade\nreplaced".into(),
+            status: Some("recycled".into()),
+            replacement_file_id: Some("file-0002".into()),
+            replacement_path: Some("/library/Synthetic Film (2020)/Synthetic Film.mkv".into()),
+            episode_ids: Some(vec!["episode-0001".into(), "episode-0002".into()]),
+            media_row: Some(RecycledMediaRowSnapshot {
+                acquisition_score: Some(-42),
+                scoring_log: Some(r#"["rule",{"score":-42}]"#.into()),
+                announced_size_bytes: Some(i64::MIN),
+                scene_name: Some("Synthetic.Film.2020.1080p".into()),
+                release_group: Some("GRP".into()),
+                indexer_source: Some("sample-indexer".into()),
+                grabbed_release_title: Some("Synthetic Film 2020 1080p".into()),
+                grabbed_at: Some("2026-05-01T00:00:00Z".into()),
+                edition: Some("Director's Cut".into()),
+                release_hash: Some("abc123".into()),
+                release_listing_json: Some(r#"{"title":"Synthetic\u0001","size":1}"#.into()),
+                profile_slot: scryer_domain::ProfileSlot::default(),
+            }),
+            link_target: Some("../elsewhere/Synthetic Film.mkv".into()),
+        };
+        let tmp = TempDir::new().unwrap();
+        write_manifest(tmp.path(), &manifest).await.unwrap();
+        let written = tokio::fs::read_to_string(manifest_path(tmp.path()))
+            .await
+            .unwrap();
+        assert_eq!(written, include_str!("testdata/recycle_manifest_pretty.json"));
+        assert_eq!(written, serde_json::to_string_pretty(&manifest).unwrap());
+        let read = read_manifest(tmp.path()).await.unwrap().expect("a manifest");
+        assert_eq!(
+            serde_json::to_string(&read).unwrap(),
+            serde_json::to_string(&manifest).unwrap()
+        );
+    }
+
     fn test_config(dir: &Path) -> RecycleBinConfig {
         let source_root = dir.parent().unwrap_or(dir).to_path_buf();
         RecycleBinConfig {
