@@ -1754,7 +1754,7 @@ mod fingerprint_golden_tests {
             build_plan_fingerprint(&full_header(), &items, &merges, VerificationDepth::Full)
                 .unwrap()
                 .0,
-            "__GOLDEN__"
+            "48063573556b8db74ead4223f5c400d46f557be3b70acb36d61db1f93c7e2270"
         );
         let bare = LocationPlanHeader::new(
             LocationOperationType::FolderConsolidation,
@@ -1764,7 +1764,7 @@ mod fingerprint_golden_tests {
             build_plan_fingerprint(&bare, &[], &[], VerificationDepth::Quick)
                 .unwrap()
                 .0,
-            "__GOLDEN__"
+            "726541905e494b9a25a6756351535a408007df9782429cf166167b07b2215654"
         );
     }
 

@@ -2457,7 +2457,7 @@ mod fingerprint_golden_tests {
         );
         assert_eq!(
             search_fingerprint_with_aliases(&base, &aliases).unwrap(),
-            "__GOLDEN__"
+            "6635f1dfc7867d309f4c967d4e1acc09f76d3f49a6fe2ffebfdb406c52f529db"
         );
     }
 
@@ -2490,10 +2490,16 @@ mod fingerprint_golden_tests {
             canonical_json_string(&codec_identity),
             canonical_json_string(&reference_identity)
         );
-        assert_eq!(canonical_json_string(&codec_identity), "__GOLDEN__");
+        assert_eq!(
+            canonical_json_string(&codec_identity),
+            "{\"caps\":{\"categories\":[{\"id\":5000,\"name\":\"TV\"}],\"limits_default\":100,\"limits_max\":1000.0,\"search\":{\"available\":true}},\"config\":{\"alpha\":true,\"below_i64\":-9.223372036854776e+18,\"big\":1.7976931348623157e+308,\"empty_arr\":[],\"empty_obj\":{},\"escaped\":\"tab\\tquote\\\"slash/unié pair😀\",\"exp\":1e+20,\"exp_neg\":1e-7,\"float\":0.1,\"huge\":1.2345678901234568e+29,\"i64_min\":-9223372036854775808,\"long_fraction\":3.141592653589793,\"past_u64\":1.8446744073709552e+19,\"small\":2.2250738585072014e-308,\"third\":0.3333333333333333,\"tiny\":5e-324,\"u64_max\":18446744073709551615,\"zeta\":{\"nested\":{\"deeper\":[1,2.5,{\"x\":null}]}}},\"endpoint\":\"https://indexer.example/api\",\"provider\":\"newznab\",\"proxy\":\"proxy-1\",\"routing\":{\"enable_automatic_search\":true},\"search_semantics\":3,\"secret_fingerprint\":\"cd7e9eabf71506365c849ab771efa80e6c70b408d5bad22fe95aa272eb0e583d\",\"version\":2}"
+        );
 
         let coverage = indexer_coverage_fingerprint("scope-fingerprint", &config, Some(3));
-        assert_eq!(coverage, "__GOLDEN__");
+        assert_eq!(
+            coverage,
+            "1672560b4d8a5c8ced017fa26138a38c4337449a27e7361b4b1df43411c9bbe4"
+        );
 
         let mut reference_with_scope = reference_identity.clone();
         reference_with_scope.as_object_mut().unwrap().insert(
@@ -2524,7 +2530,7 @@ mod fingerprint_golden_tests {
                 None,
                 &capabilities,
             ),
-            "__GOLDEN__"
+            "5273cdcd5cbe40e5f2bd7369b3b03164ee95ae3828b2aa132571aa12f33c792c"
         );
     }
 

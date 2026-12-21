@@ -4398,7 +4398,7 @@ mod preview_fingerprint_golden_tests {
         );
         assert_eq!(
             conflict_preview_fingerprint(&request, &fingerprints).unwrap(),
-            "__GOLDEN__"
+            "ec6936b0c2218f87d9c01f3d1d63f586236c5090ec4f27652eca9b59615e782b"
         );
         let adopt = ConflictRequest {
             pending_import_ids: Vec::new(),
@@ -4408,11 +4408,11 @@ mod preview_fingerprint_golden_tests {
         assert_eq!(
             String::from_utf8(serde_json::to_vec(&(&adopt, &[] as &[(String, String)])).unwrap())
                 .unwrap(),
-            "__GOLDEN__"
+            "[{\"pending_import_ids\":[],\"policy\":\"adopt_all\",\"leftovers\":\"preserve_all\"},[]]"
         );
         assert_eq!(
             conflict_preview_fingerprint(&adopt, &[]).unwrap(),
-            "__GOLDEN__"
+            "4dbd60878ba5afaf85f6b076e6ff7a10a6ce36a90246e7df1b8ace6630612901"
         );
     }
 }

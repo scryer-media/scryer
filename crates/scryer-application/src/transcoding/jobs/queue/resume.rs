@@ -1022,9 +1022,18 @@ mod tests {
         let basis = |pass: &TranscodePass, ffmpeg| {
             resume_basis_of(source, 12_345_678_901, pass, ffmpeg).unwrap()
         };
-        assert_eq!(basis(&pass, Some(&full)), "__GOLDEN__");
-        assert_eq!(basis(&pass, Some(&bare)), "__GOLDEN__");
-        assert_eq!(basis(&pass, None), "__GOLDEN__");
+        assert_eq!(
+            basis(&pass, Some(&full)),
+            "afd8e7cde89a8785a121aa99ea9326a47651b66ce557499f2ab9123373b5c400"
+        );
+        assert_eq!(
+            basis(&pass, Some(&bare)),
+            "b3abcca593a161bb611be2031a9af852f2b976120664916f067a33afb5b2d9f2"
+        );
+        assert_eq!(
+            basis(&pass, None),
+            "5eb8bdf5018c394da9c891758afd3857b9036eed28884764308307eec5c086eb"
+        );
         // Where the run starts and its thread count are not part of it.
         assert_eq!(basis(&started, Some(&full)), basis(&pass, Some(&full)));
     }

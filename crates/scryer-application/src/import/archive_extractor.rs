@@ -6108,14 +6108,14 @@ mod proof_golden_tests {
                 .unwrap()
                 .to_hex()
                 .as_str(),
-            "__GOLDEN__"
+            "eed7c66fcf2e658b352542d1b4737e28def38805de014e9925e84082e6d59f57"
         );
         assert_eq!(
             archive_owner_proof_with_key(&KEY, &[], &owner)
                 .unwrap()
                 .to_hex()
                 .as_str(),
-            "__GOLDEN__"
+            "a57f6f43f825cf3644290caddfd6d13cde634e07f77d30494c6357345b4d0b1f"
         );
     }
 
@@ -6149,7 +6149,7 @@ mod proof_golden_tests {
                 .unwrap()
                 .to_hex()
                 .as_str(),
-            "__GOLDEN__"
+            "20554803a91078fb72562fb9146988e6b60faab740c7b92890c8ebb1cb0be922"
         );
     }
 
@@ -6171,8 +6171,14 @@ mod proof_golden_tests {
                 Some(7),
             ),
         ];
-        assert_eq!(archive_set_digest(dir, &sets).unwrap(), "__GOLDEN__");
-        assert_eq!(archive_set_digest(dir, &[]).unwrap(), "__GOLDEN__");
+        assert_eq!(
+            archive_set_digest(dir, &sets).unwrap(),
+            "87c1da51cf31c3fd7f38def587bfebc3"
+        );
+        assert_eq!(
+            archive_set_digest(dir, &[]).unwrap(),
+            "01fdbe4a41e8bc66e22b5bff80faccfe"
+        );
         // Order of the listing does not matter: the names are sorted first.
         let mut reversed = sets.clone();
         reversed.reverse();

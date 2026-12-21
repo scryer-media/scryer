@@ -2771,7 +2771,7 @@ fn rename_plan_item_fingerprint_is_pinned() {
             &RenameMissingMetadataPolicy::Skip,
         )
         .unwrap(),
-        "__GOLDEN__"
+        "2d02903ad0e7627209d57a0eb1d7e01655f44ff581c7816e31419be773504f49"
     );
     assert_eq!(
         build_rename_plan_fingerprint(
@@ -2781,7 +2781,7 @@ fn rename_plan_item_fingerprint_is_pinned() {
             &RenameMissingMetadataPolicy::FallbackTitle,
         )
         .unwrap(),
-        "__GOLDEN__"
+        "7e4146f3a949c51f88176746fb250cbe783a46e198c0b38b05c7b246552c2f9c"
     );
     assert_eq!(
         build_rename_plan_fingerprint(
@@ -2791,7 +2791,7 @@ fn rename_plan_item_fingerprint_is_pinned() {
             &RenameMissingMetadataPolicy::FallbackTitle,
         )
         .unwrap(),
-        "__GOLDEN__"
+        "5b390c1c6f84b0471a36206eb2e0cb270ccfb46fb77f7e6b06cd8feedc9f257e"
     );
 }
 
@@ -2878,10 +2878,10 @@ fn rename_plan_context_fingerprint_is_pinned() {
     );
     assert_eq!(
         rename_plan_context_fingerprint(item_fingerprint, &naming_context, &title_folders).unwrap(),
-        "__GOLDEN__"
+        "1570be4f73571cb04a2fad0a7a20ed8ed945c4488da79863a00d2202c250a699"
     );
     assert_eq!(
         rename_plan_context_fingerprint(item_fingerprint, &[], &[]).unwrap(),
-        "__GOLDEN__"
+        "689d26516e752232041255afea312aad01401a8f018bb607a607a606bc238cda"
     );
 }

@@ -3355,6 +3355,9 @@ mod request_hash_golden_tests {
             String::from_utf8(serde_json::to_vec(&added).unwrap()).unwrap(),
             r#"{"wanted_kind":"cutoff_upgrade","title_id":"title-0001","profile_slot":"slot-4k"}"#
         );
-        assert_eq!(sequence_search_request_hash(&added).unwrap(), "__GOLDEN__");
+        assert_eq!(
+            sequence_search_request_hash(&added).unwrap(),
+            "120b85eb80bcc4cabbe2ffc664f49f54a82b242136ea4c0ed2e4184b50924df8"
+        );
     }
 }
