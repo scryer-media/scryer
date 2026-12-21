@@ -10438,7 +10438,7 @@ const nl: LocaleDictionary = {
   "setup.addMediaFolder": "Map toevoegen",
   "setup.removeMediaFolder": "Map verwijderen",
   "setup.mediaPathsNoneChosen":
-    "Geen mappen gekozen, dus deze bibliotheek behoudt de mappen die ze heeft.",
+    "Geen map gekozen, dus deze bibliotheek blijft zoals ze is.",
   "setup.mediaPathNotReachable": "Nog niet bereikbaar",
   "setup.mediaPathsNotReachableWarning":
     "Sommige mediapaden zijn nog niet bereikbaar. Ze zijn opgeslagen en kun je later wijzigen in Instellingen.",

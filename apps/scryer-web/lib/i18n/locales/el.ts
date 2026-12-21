@@ -10730,7 +10730,7 @@ const el: LocaleDictionary = {
   "setup.addMediaFolder": "Προσθήκη φακέλου",
   "setup.removeMediaFolder": "Αφαίρεση φακέλου",
   "setup.mediaPathsNoneChosen":
-    "Δεν επιλέχθηκαν φάκελοι, οπότε αυτή η βιβλιοθήκη κρατά τους φακέλους που έχει.",
+    "Δεν επιλέχθηκε φάκελος, οπότε αυτή η βιβλιοθήκη μένει όπως είναι.",
   "setup.mediaPathNotReachable": "Δεν είναι ακόμα προσβάσιμη",
   "setup.mediaPathsNotReachableWarning":
     "Ορισμένες διαδρομές πολυμέσων δεν είναι ακόμα προσβάσιμες. Αποθηκεύτηκαν και μπορούν να αλλάξουν αργότερα στις Ρυθμίσεις.",

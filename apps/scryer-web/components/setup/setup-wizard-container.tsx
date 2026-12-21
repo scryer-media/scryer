@@ -31,7 +31,7 @@ import { useSetupRulePacks } from "@/lib/hooks/use-setup-rule-packs";
 import { localPathStyleFromRuntimeValue } from "@/lib/utils/local-path-style";
 import {
   addSetupRoot,
-  bootstrapSetupMediaRoots,
+  emptySetupMediaRoots,
   plannedSetupRootSaves,
   removeSetupRoot,
   replaceSetupRoot,
@@ -224,9 +224,8 @@ export function SetupWizardContainer({
   const [personaSaving, setPersonaSaving] = useState(false);
 
   // ── Step 4 (fresh): Media Paths ─────────────────────────────────────
-  const [mediaRoots, setMediaRoots] = useState<SetupMediaRoots>(
-    bootstrapSetupMediaRoots,
-  );
+  const [mediaRoots, setMediaRoots] =
+    useState<SetupMediaRoots>(emptySetupMediaRoots);
   const [mediaPathsSaving, setMediaPathsSaving] = useState(false);
   const [mediaPathsError, setMediaPathsError] = useState<string | null>(null);
   const [invalidMediaPaths, setInvalidMediaPaths] = useState<string[]>([]);
@@ -236,8 +235,8 @@ export function SetupWizardContainer({
   // already has and saves only the libraries that were changed.
   const mediaLibraries = useRef<Promise<SetupMediaLibraries> | null>(null);
   const mediaRootsEdited = useRef(false);
-  // Whether the rows show the stored roots. Until they do, they are the
-  // bootstrap folders, and saving them would replace the stored roots.
+  // Whether the rows show the stored roots. Until they do, saving them would
+  // replace the stored roots.
   const mediaRootsSeeded = useRef(false);
 
   const loadMediaLibraries = useCallback(() => {

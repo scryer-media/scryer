@@ -102,9 +102,12 @@ impl AppUseCase {
     }
 }
 impl AppUseCase {
-    async fn ensure_default_facet_libraries(&self) -> AppResult<()> {
+    async fn ensure_default_facet_libraries(
+        &self,
+        defaults: DefaultLibraryRoots,
+    ) -> AppResult<()> {
         for facet in [MediaFacet::Movie, MediaFacet::Series, MediaFacet::Anime] {
-            self.ensure_default_facet_library(&facet).await?;
+            self.ensure_default_facet_library(&facet, defaults).await?;
         }
 
         Ok(())

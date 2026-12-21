@@ -1,4 +1,5 @@
 use super::*;
+use crate::settings::runtime::DefaultLibraryRoots;
 use std::assert_matches;
 
 #[cfg(windows)]
@@ -9857,6 +9858,116 @@ async fn reconcile_default_library_roots_keeps_non_bootstrap_canonical_roots() {
     );
 }
 
+/// A default movie library holding only `path`, in an app whose setup is
+/// finished or not.
+async fn app_with_sole_movie_root(path: &str, setup_complete: bool) -> (AppUseCase, User) {
+    let settings = Arc::new(StoredSettingsRepo::default());
+    let (app, user) = bootstrap_with_settings_repo_and_profiles(
+        settings,
+        Arc::new(MockQualityProfileRepo),
+        Arc::new(MockIndexerClient),
+    );
+    let library_id = scryer_domain::default_library_id_for_facet(&MediaFacet::Movie);
+    let library = app
+        .services
+        .catalog
+        .libraries
+        .get_by_id(&library_id)
+        .await
+        .expect("library lookup")
+        .expect("default movie library");
+    let roots = crate::lib_tests::with_stored_root_ids(
+        &library,
+        vec![LibraryRootDraft {
+            id: None,
+            path: path.to_string(),
+            is_default: true,
+        }],
+    );
+    app.services
+        .catalog
+        .libraries
+        .update(&library_id, library.name, library.slug, roots)
+        .await
+        .expect("seed movie root");
+    if setup_complete {
+        app.complete_setup(&user).await.expect("complete setup");
+    }
+    (app, user)
+}
+
+async fn default_movie_roots(app: &AppUseCase) -> Vec<String> {
+    app.services
+        .catalog
+        .libraries
+        .default_for_facet(MediaFacet::Movie)
+        .await
+        .expect("library lookup")
+        .expect("default movie library")
+        .roots
+        .into_iter()
+        .map(|root| root.path)
+        .collect()
+}
+
+#[tokio::test]
+async fn a_native_install_starts_with_no_library_folder_and_refuses_a_scan() {
+    let (app, user) = app_with_sole_movie_root(crate::DEFAULT_MOVIE_LIBRARY_PATH, false).await;
+    // Twice: the next start leaves the unset library alone.
+    for _ in 0..2 {
+        app.reconcile_default_library_roots_with(DefaultLibraryRoots::OperatorChooses)
+            .await
+            .expect("reconcile roots");
+        assert_eq!(default_movie_roots(&app).await, Vec::<String>::new());
+    }
+
+    let paths = app.get_library_paths(&user).await.expect("library paths");
+    assert_eq!(paths.movie_path, "");
+    let error = app
+        .scan_library(&user, MediaFacet::Movie)
+        .await
+        .expect_err("a library with no folder is not scanned");
+    assert_eq!(
+        error.validation_reason(),
+        Some(crate::error_reasons::library::ROOTS_NOT_CONFIGURED)
+    );
+}
+
+#[tokio::test]
+async fn a_container_install_keeps_the_image_paths_as_its_library_folders() {
+    let (app, _user) = app_with_sole_movie_root(crate::DEFAULT_MOVIE_LIBRARY_PATH, false).await;
+    app.reconcile_default_library_roots_with(DefaultLibraryRoots::ContainerPaths)
+        .await
+        .expect("reconcile roots");
+    assert_eq!(
+        default_movie_roots(&app).await,
+        [crate::DEFAULT_MOVIE_LIBRARY_PATH]
+    );
+}
+
+#[tokio::test]
+async fn a_native_install_keeps_a_stored_library_folder() {
+    // Setup is finished: whatever is stored stays, container path or not.
+    let (app, _user) = app_with_sole_movie_root(crate::DEFAULT_MOVIE_LIBRARY_PATH, true).await;
+    app.reconcile_default_library_roots_with(DefaultLibraryRoots::OperatorChooses)
+        .await
+        .expect("reconcile roots");
+    assert_eq!(
+        default_movie_roots(&app).await,
+        [crate::DEFAULT_MOVIE_LIBRARY_PATH]
+    );
+
+    // A folder the operator chose is kept while it is missing, setup or not.
+    let (app, _user) = app_with_sole_movie_root("/synthetic/not-mounted/movies", false).await;
+    app.reconcile_default_library_roots_with(DefaultLibraryRoots::OperatorChooses)
+        .await
+        .expect("reconcile roots");
+    assert_eq!(
+        default_movie_roots(&app).await,
+        ["/synthetic/not-mounted/movies"]
+    );
+}
+
 #[tokio::test]
 async fn reconcile_default_library_roots_repairs_missing_default_libraries() {
     let settings = Arc::new(StoredSettingsRepo::default());
@@ -9867,7 +9978,7 @@ async fn reconcile_default_library_roots_repairs_missing_default_libraries() {
         Arc::new(MockLibraryRepo::empty()),
     );
 
-    app.reconcile_default_library_roots()
+    app.reconcile_default_library_roots_with(DefaultLibraryRoots::ContainerPaths)
         .await
         .expect("reconcile missing defaults");
 

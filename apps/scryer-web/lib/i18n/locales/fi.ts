@@ -10469,7 +10469,7 @@ const fi: LocaleDictionary = {
   "setup.addMediaFolder": "Lisää kansio",
   "setup.removeMediaFolder": "Poista kansio",
   "setup.mediaPathsNoneChosen":
-    "Kansioita ei valittu, joten tämä kirjasto säilyttää nykyiset kansionsa.",
+    "Kansiota ei valittu, joten tämä kirjasto pysyy ennallaan.",
   "setup.mediaPathNotReachable": "Ei vielä tavoitettavissa",
   "setup.mediaPathsNotReachableWarning":
     "Osa mediapoluista ei ole vielä tavoitettavissa. Ne tallennettiin, ja niitä voi muuttaa myöhemmin asetuksissa.",

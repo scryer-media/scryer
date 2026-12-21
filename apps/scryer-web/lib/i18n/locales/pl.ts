@@ -10598,7 +10598,7 @@ const pl: LocaleDictionary = {
   "setup.addMediaFolder": "Dodaj folder",
   "setup.removeMediaFolder": "Usuń folder",
   "setup.mediaPathsNoneChosen":
-    "Nie wybrano folderów, więc ta biblioteka zachowuje swoje obecne foldery.",
+    "Nie wybrano folderu, więc ta biblioteka pozostaje bez zmian.",
   "setup.mediaPathNotReachable": "Jeszcze nieosiągalna",
   "setup.mediaPathsNotReachableWarning":
     "Niektóre ścieżki mediów nie są jeszcze osiągalne. Zostały zapisane i można je później zmienić w Ustawieniach.",

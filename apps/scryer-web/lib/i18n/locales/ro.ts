@@ -10707,7 +10707,7 @@ const ro: LocaleDictionary = {
   "setup.addMediaFolder": "Adaugă un folder",
   "setup.removeMediaFolder": "Elimină folderul",
   "setup.mediaPathsNoneChosen":
-    "Niciun folder ales, așa că această bibliotecă își păstrează folderele pe care le are.",
+    "Niciun folder ales, așa că această bibliotecă rămâne așa cum este.",
   "setup.mediaPathNotReachable": "Încă inaccesibil",
   "setup.mediaPathsNotReachableWarning":
     "Unele căi media nu sunt încă accesibile. Au fost salvate și pot fi schimbate ulterior în Setări.",

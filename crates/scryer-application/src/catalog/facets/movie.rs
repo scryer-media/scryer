@@ -28,10 +28,6 @@ impl FacetHandler for MovieFacetHandler {
         "movies.root_folders"
     }
 
-    fn default_library_path(&self) -> &str {
-        "/data/movies"
-    }
-
     fn has_episodes(&self) -> bool {
         false
     }

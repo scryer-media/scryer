@@ -10487,7 +10487,7 @@ const pt_BR: LocaleDictionary = {
   "setup.addMediaFolder": "Adicionar pasta",
   "setup.removeMediaFolder": "Remover pasta",
   "setup.mediaPathsNoneChosen":
-    "Nenhuma pasta escolhida, então esta biblioteca mantém as pastas que já tem.",
+    "Nenhuma pasta escolhida, então esta biblioteca fica como está.",
   "setup.mediaPathNotReachable": "Ainda não acessível",
   "setup.mediaPathsNotReachableWarning":
     "Alguns caminhos de mídia ainda não estão acessíveis. Eles foram salvos e podem ser alterados depois em Configurações.",

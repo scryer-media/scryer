@@ -10521,7 +10521,7 @@ const da: LocaleDictionary = {
   "setup.addMediaFolder": "Tilføj mappe",
   "setup.removeMediaFolder": "Fjern mappe",
   "setup.mediaPathsNoneChosen":
-    "Ingen mapper valgt, så dette bibliotek beholder de mapper, det har.",
+    "Ingen mappe valgt, så dette bibliotek forbliver, som det er.",
   "setup.mediaPathNotReachable": "Kan ikke nås endnu",
   "setup.mediaPathsNotReachableWarning":
     "Nogle mediestier kan ikke nås endnu. De er gemt og kan ændres senere under Indstillinger.",

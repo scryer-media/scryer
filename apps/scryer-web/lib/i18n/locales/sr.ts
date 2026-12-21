@@ -10486,7 +10486,7 @@ const sr: LocaleDictionary = {
   "setup.addMediaFolder": "Додај фасциклу",
   "setup.removeMediaFolder": "Уклони фасциклу",
   "setup.mediaPathsNoneChosen":
-    "Нису изабране фасцикле, па ова библиотека задржава фасцикле које има.",
+    "Није изабрана фасцикла, па ова библиотека остаје каква јесте.",
   "setup.mediaPathNotReachable": "Још није доступно",
   "setup.mediaPathsNotReachableWarning":
     "Неке медијске путање још нису доступне. Сачуване су и могу се касније променити у Подешавањима.",

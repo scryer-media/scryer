@@ -10149,7 +10149,7 @@ const ko: LocaleDictionary = {
   "setup.addMediaFolder": "폴더 추가",
   "setup.removeMediaFolder": "폴더 제거",
   "setup.mediaPathsNoneChosen":
-    "선택한 폴더가 없으므로 이 라이브러리는 기존 폴더를 유지합니다.",
+    "선택한 폴더가 없으므로 이 라이브러리는 그대로 유지됩니다.",
   "setup.mediaPathNotReachable": "아직 접근할 수 없음",
   "setup.mediaPathsNotReachableWarning":
     "일부 미디어 경로에 아직 접근할 수 없습니다. 저장되었으며 나중에 설정에서 변경할 수 있습니다.",

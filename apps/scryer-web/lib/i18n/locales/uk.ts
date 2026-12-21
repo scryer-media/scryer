@@ -10504,7 +10504,7 @@ const uk: LocaleDictionary = {
   "setup.addMediaFolder": "Додати папку",
   "setup.removeMediaFolder": "Вилучити папку",
   "setup.mediaPathsNoneChosen":
-    "Папок не вибрано, тож ця бібліотека зберігає наявні папки.",
+    "Папку не вибрано, тож ця бібліотека залишається без змін.",
   "setup.mediaPathNotReachable": "Поки недосяжний",
   "setup.mediaPathsNotReachableWarning":
     "Деякі шляхи до медіа поки недосяжні. Їх збережено, і згодом їх можна змінити в налаштуваннях.",

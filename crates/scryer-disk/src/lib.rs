@@ -115,6 +115,8 @@ pub use sample::{CONTENT_SAMPLE_BYTES, ContentSample, SampleStep, sample_reader}
 pub use stored_version::{Since, StoredVersion, restore_target_state};
 pub use volume::VolumeClass;
 #[doc(hidden)]
+#[cfg(windows)]
+pub use volume::drive_roots;
 pub use volume::{configured_volumes, path_is_under_configured_root};
 
 /// The clock readings are stamped and aged by. Tests replace it.

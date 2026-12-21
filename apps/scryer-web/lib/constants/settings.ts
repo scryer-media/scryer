@@ -51,15 +51,9 @@ export const CHOWN_GROUP_KEY = "permissions.chown_group";
 export const MOVIE_FOLDER_KEY = FACET_REGISTRY.find(
   (f) => f.id === "MOVIE",
 )!.folderSettingKey;
-export const DEFAULT_MOVIE_LIBRARY_PATH = FACET_REGISTRY.find(
-  (f) => f.id === "MOVIE",
-)!.defaultLibraryPath;
 export const SERIES_FOLDER_KEY = FACET_REGISTRY.find(
   (f) => f.id === "SERIES",
 )!.folderSettingKey;
-export const DEFAULT_SERIES_LIBRARY_PATH = FACET_REGISTRY.find(
-  (f) => f.id === "SERIES",
-)!.defaultLibraryPath;
 
 export const RENAME_TEMPLATE_MOVIE_GLOBAL_KEY = FACET_REGISTRY.find(
   (f) => f.id === "MOVIE",

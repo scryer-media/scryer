@@ -10406,7 +10406,7 @@ const ja: LocaleDictionary = {
   "setup.addMediaFolder": "フォルダーを追加",
   "setup.removeMediaFolder": "フォルダーを削除",
   "setup.mediaPathsNoneChosen":
-    "フォルダーが選択されていないため、このライブラリは現在のフォルダーを維持します。",
+    "フォルダーが選択されていないため、このライブラリは変更されません。",
   "setup.mediaPathNotReachable": "まだアクセスできません",
   "setup.mediaPathsNotReachableWarning":
     "一部のメディアパスにはまだアクセスできません。保存済みのため、後で設定から変更できます。",

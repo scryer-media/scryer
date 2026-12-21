@@ -10538,7 +10538,7 @@ const sv: LocaleDictionary = {
   "setup.addMediaFolder": "Lägg till mapp",
   "setup.removeMediaFolder": "Ta bort mapp",
   "setup.mediaPathsNoneChosen":
-    "Inga mappar valda, så det här biblioteket behåller de mappar det har.",
+    "Ingen mapp vald, så det här biblioteket förblir som det är.",
   "setup.mediaPathNotReachable": "Går inte att nå än",
   "setup.mediaPathsNotReachableWarning":
     "Vissa mediesökvägar går inte att nå än. De har sparats och kan ändras senare under Inställningar.",

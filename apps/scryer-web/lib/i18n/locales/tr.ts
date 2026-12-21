@@ -10332,7 +10332,7 @@ const tr: LocaleDictionary = {
   "setup.addMediaFolder": "Klasör ekle",
   "setup.removeMediaFolder": "Klasörü kaldır",
   "setup.mediaPathsNoneChosen":
-    "Klasör seçilmedi, bu yüzden bu kitaplık mevcut klasörlerini korur.",
+    "Klasör seçilmedi, bu yüzden bu kitaplık olduğu gibi kalır.",
   "setup.mediaPathNotReachable": "Henüz erişilemiyor",
   "setup.mediaPathsNotReachableWarning":
     "Bazı medya yollarına henüz erişilemiyor. Kaydedildiler ve daha sonra Ayarlar'dan değiştirilebilirler.",

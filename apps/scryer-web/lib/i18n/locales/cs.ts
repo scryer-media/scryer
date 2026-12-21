@@ -7497,7 +7497,7 @@ const cs: LocaleDictionary = {
   "setup.addMediaFolder": "Přidat složku",
   "setup.removeMediaFolder": "Odebrat složku",
   "setup.mediaPathsNoneChosen":
-    "Nebyly vybrány žádné složky, tato knihovna si tedy ponechá stávající složky.",
+    "Nebyla vybrána žádná složka, tato knihovna tedy zůstane beze změny.",
   "setup.mediaPathNotReachable": "Zatím nedostupná",
   "setup.mediaPathsNotReachableWarning":
     "Některé cesty k médiím nejsou zatím dostupné. Byly uloženy a lze je později změnit v Nastavení.",

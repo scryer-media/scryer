@@ -1,7 +1,6 @@
 import * as React from "react";
 import { useClient } from "urql";
 
-import { facetById } from "@/lib/facets/registry";
 import {
   titleSettingsDefaultRootFolderQuery,
   titleSettingsLibraryQualityProfilesQuery,
@@ -35,7 +34,7 @@ function settingsScopeForFacet(facet: string): "MOVIE" | "SERIES" | "ANIME" {
  * The choices a title's settings panel offers. The quality profiles and the
  * facet's default folder are read separately and each is best effort: someone
  * who manages titles but cannot read media settings still gets the quality
- * profile list, and only the default folder label falls back.
+ * profile list, and only the default folder is not named.
  */
 export function useTitleSettingsOptions(
   facet: string,
@@ -48,7 +47,6 @@ export function useTitleSettingsOptions(
 } {
   const client = useClient();
   const scope = settingsScopeForFacet(facet);
-  const fallbackRootFolder = facetById(scope)?.defaultLibraryPath ?? "";
   const [qualityProfiles, setQualityProfiles] = React.useState<
     TitleSettingsQualityProfileOption[]
   >([]);
@@ -141,7 +139,7 @@ export function useTitleSettingsOptions(
         }
       })
       .catch(() => {
-        // Best effort: the facet's built-in default folder is shown instead.
+        // Best effort: the default folder is then shown unnamed.
       });
     return () => {
       cancelled = true;
@@ -155,8 +153,6 @@ export function useTitleSettingsOptions(
         ? (libraryProfiles.byLibrary.get(libraryId) ?? null)
         : null,
     defaultRootFolder:
-      configuredRootFolder?.scope === scope
-        ? configuredRootFolder.path
-        : fallbackRootFolder,
+      configuredRootFolder?.scope === scope ? configuredRootFolder.path : "",
   };
 }

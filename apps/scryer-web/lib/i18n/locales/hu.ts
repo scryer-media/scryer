@@ -10532,7 +10532,7 @@ const hu: LocaleDictionary = {
   "setup.addMediaFolder": "Mappa hozzáadása",
   "setup.removeMediaFolder": "Mappa eltávolítása",
   "setup.mediaPathsNoneChosen":
-    "Nincs kiválasztott mappa, így ez a könyvtár megtartja a meglévő mappáit.",
+    "Nincs kiválasztott mappa, így ez a könyvtár változatlan marad.",
   "setup.mediaPathNotReachable": "Még nem érhető el",
   "setup.mediaPathsNotReachableWarning":
     "Néhány médiaútvonal még nem érhető el. A Scryer elmentette őket, és később a Beállításokban módosíthatók.",

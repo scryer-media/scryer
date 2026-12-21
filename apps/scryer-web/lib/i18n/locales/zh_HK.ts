@@ -6940,8 +6940,7 @@ const zh_HK: LocaleDictionary = {
   "setup.browse": "瀏覽",
   "setup.addMediaFolder": "新增資料夾",
   "setup.removeMediaFolder": "移除資料夾",
-  "setup.mediaPathsNoneChosen":
-    "未選取任何資料夾，因此此媒體庫保留其既有資料夾。",
+  "setup.mediaPathsNoneChosen": "未選取資料夾，因此此媒體庫維持不變。",
   "setup.mediaPathNotReachable": "尚不可訪問",
   "setup.mediaPathsNotReachableWarning":
     "部分媒體路徑尚不可訪問。路徑已儲存，稍後可在設定中更改。",

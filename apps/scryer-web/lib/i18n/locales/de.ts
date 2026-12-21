@@ -10494,7 +10494,7 @@ const de: LocaleDictionary = {
   "setup.addMediaFolder": "Ordner hinzufügen",
   "setup.removeMediaFolder": "Ordner entfernen",
   "setup.mediaPathsNoneChosen":
-    "Keine Ordner gewählt, daher behält diese Bibliothek ihre bisherigen Ordner.",
+    "Kein Ordner gewählt, daher bleibt diese Bibliothek unverändert.",
   "setup.mediaPathNotReachable": "Noch nicht erreichbar",
   "setup.mediaPathsNotReachableWarning":
     "Einige Medienpfade sind noch nicht erreichbar. Sie wurden gespeichert und können später in den Einstellungen geändert werden.",

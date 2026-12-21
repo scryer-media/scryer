@@ -10503,7 +10503,7 @@ const it: LocaleDictionary = {
   "setup.addMediaFolder": "Aggiungi cartella",
   "setup.removeMediaFolder": "Rimuovi cartella",
   "setup.mediaPathsNoneChosen":
-    "Nessuna cartella scelta, quindi questa libreria mantiene le cartelle che ha.",
+    "Nessuna cartella scelta, quindi questa libreria resta com'è.",
   "setup.mediaPathNotReachable": "Non ancora raggiungibile",
   "setup.mediaPathsNotReachableWarning":
     "Alcuni percorsi multimediali non sono ancora raggiungibili. Sono stati salvati e possono essere modificati in seguito nelle Impostazioni.",

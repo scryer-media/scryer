@@ -9260,8 +9260,7 @@ const zh_CN: LocaleDictionary = {
   "setup.browse": "浏览",
   "setup.addMediaFolder": "添加文件夹",
   "setup.removeMediaFolder": "移除文件夹",
-  "setup.mediaPathsNoneChosen":
-    "未选择任何文件夹，因此此媒体库保留其既有文件夹。",
+  "setup.mediaPathsNoneChosen": "未选择文件夹，因此此媒体库保持不变。",
   "setup.mediaPathNotReachable": "尚不可访问",
   "setup.mediaPathsNotReachableWarning":
     "部分媒体路径尚不可访问。路径已保存，稍后可在设置中更改。",

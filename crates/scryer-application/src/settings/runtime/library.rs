@@ -161,13 +161,42 @@ fn default_root_folder_entry(facet: &MediaFacet) -> RootFolderEntry {
         is_default: true,
     }
 }
-fn default_path_from_root_folders(facet: &MediaFacet, root_folders: &[RootFolderEntry]) -> String {
+/// Which roots a default library starts with when none is stored.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum DefaultLibraryRoots {
+    /// The container image's own mount points.
+    ContainerPaths,
+    /// None: only the operator knows where their media is on this machine.
+    OperatorChooses,
+}
+
+impl DefaultLibraryRoots {
+    fn for_this_install() -> Self {
+        if crate::application_upgrade::runs_from_container_image() {
+            Self::ContainerPaths
+        } else {
+            Self::OperatorChooses
+        }
+    }
+
+    fn drafts(self, facet: &MediaFacet) -> AppResult<Vec<LibraryRootDraft>> {
+        match self {
+            Self::ContainerPaths => {
+                root_folder_entries_to_library_root_drafts(&[default_root_folder_entry(facet)])
+            }
+            Self::OperatorChooses => Ok(Vec::new()),
+        }
+    }
+}
+
+/// The default root's path, empty while no root is chosen.
+fn default_path_from_root_folders(root_folders: &[RootFolderEntry]) -> String {
     root_folders
         .iter()
         .find(|entry| entry.is_default)
         .or_else(|| root_folders.first())
         .map(|entry| entry.path.clone())
-        .unwrap_or_else(|| default_library_path(facet).to_string())
+        .unwrap_or_default()
 }
 fn is_bootstrap_default_root_set(facet: &MediaFacet, root_folders: &[RootFolderEntry]) -> bool {
     root_folders.len() == 1
@@ -235,7 +264,7 @@ impl AppUseCase {
         actor_id: Option<String>,
     ) -> AppResult<Vec<String>> {
         let normalized = normalize_root_folders(root_folders.to_vec())?;
-        let default_path = default_path_from_root_folders(facet, &normalized);
+        let default_path = default_path_from_root_folders(&normalized);
 
         self.services
             .config
@@ -269,9 +298,12 @@ impl AppUseCase {
     }
 }
 impl AppUseCase {
-    async fn ensure_default_facet_library(&self, facet: &MediaFacet) -> AppResult<()> {
-        let bootstrap_roots =
-            root_folder_entries_to_library_root_drafts(&[default_root_folder_entry(facet)])?;
+    async fn ensure_default_facet_library(
+        &self,
+        facet: &MediaFacet,
+        defaults: DefaultLibraryRoots,
+    ) -> AppResult<()> {
+        let bootstrap_roots = defaults.drafts(facet)?;
         let library = match self
             .services
             .catalog
@@ -309,7 +341,7 @@ impl AppUseCase {
             }
         };
 
-        if !library.roots.is_empty() {
+        if !library.roots.is_empty() || bootstrap_roots.is_empty() {
             return Ok(());
         }
 
@@ -448,7 +480,39 @@ impl AppUseCase {
 }
 impl AppUseCase {
     pub async fn reconcile_default_library_roots(&self) -> AppResult<()> {
-        self.ensure_default_facet_libraries().await?;
+        self.reconcile_default_library_roots_with(DefaultLibraryRoots::for_this_install())
+            .await
+    }
+
+    /// Whether `library` still holds only the container path a new database
+    /// is created with, on an install where the operator chooses the folder:
+    /// setup is not finished, the folder does not exist and no title uses it.
+    /// Anything an operator may have stored or used is kept.
+    async fn holds_unused_container_root(
+        &self,
+        library: &scryer_domain::Library,
+    ) -> AppResult<bool> {
+        if !is_bootstrap_default_library_root_set(library)
+            || self.setup_complete().await?
+            || self
+                .sole_missing_library_root(&library.facet, Some(&library.id))
+                .await?
+                .is_none()
+        {
+            return Ok(false);
+        }
+        let titles = self.services.catalog.libraries.root_title_counts().await?;
+        Ok(library
+            .roots
+            .iter()
+            .all(|root| titles.get(&root.id).copied().unwrap_or(0) == 0))
+    }
+
+    pub(crate) async fn reconcile_default_library_roots_with(
+        &self,
+        defaults: DefaultLibraryRoots,
+    ) -> AppResult<()> {
+        self.ensure_default_facet_libraries(defaults).await?;
 
         for facet in [MediaFacet::Movie, MediaFacet::Series, MediaFacet::Anime] {
             let library = self
@@ -484,10 +548,28 @@ impl AppUseCase {
                 continue;
             }
 
-            let roots_to_mirror = if canonical_roots.is_empty() {
-                vec![default_root_folder_entry(&facet)]
-            } else {
-                canonical_roots
+            let roots_to_mirror = match defaults {
+                DefaultLibraryRoots::ContainerPaths if canonical_roots.is_empty() => {
+                    vec![default_root_folder_entry(&facet)]
+                }
+                DefaultLibraryRoots::OperatorChooses if canonical_roots.is_empty() => continue,
+                DefaultLibraryRoots::OperatorChooses
+                    if self.holds_unused_container_root(&library).await? =>
+                {
+                    self.services
+                        .catalog
+                        .libraries
+                        .update(&library.id, library.name, library.slug, Vec::new())
+                        .await?;
+                    info!(
+                        facet = facet.as_str(),
+                        "left the default library without a root folder until one is chosen"
+                    );
+                    continue;
+                }
+                DefaultLibraryRoots::ContainerPaths | DefaultLibraryRoots::OperatorChooses => {
+                    canonical_roots
+                }
             };
 
             if roots_to_mirror != root_folder_entries_from_library_roots(&library.roots) {
@@ -2510,9 +2592,9 @@ impl AppUseCase {
         let anime_roots = self.root_folders_for_facet(&MediaFacet::Anime).await?;
 
         Ok(LibraryPathsSettings {
-            movie_path: default_path_from_root_folders(&MediaFacet::Movie, &movie_roots),
-            series_path: default_path_from_root_folders(&MediaFacet::Series, &series_roots),
-            anime_path: default_path_from_root_folders(&MediaFacet::Anime, &anime_roots),
+            movie_path: default_path_from_root_folders(&movie_roots),
+            series_path: default_path_from_root_folders(&series_roots),
+            anime_path: default_path_from_root_folders(&anime_roots),
         })
     }
 }

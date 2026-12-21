@@ -426,9 +426,6 @@ pub trait FacetHandler: Send + Sync {
     /// Settings key for the root folders JSON array (e.g. "movies.root_folders").
     fn root_folders_key(&self) -> &str;
 
-    /// Default library root path.
-    fn default_library_path(&self) -> &str;
-
     /// Whether this facet has episode-level structure.
     fn has_episodes(&self) -> bool;
 

@@ -10548,7 +10548,7 @@ const es: LocaleDictionary = {
   "setup.addMediaFolder": "Añadir carpeta",
   "setup.removeMediaFolder": "Quitar carpeta",
   "setup.mediaPathsNoneChosen":
-    "No se eligió ninguna carpeta, así que esta biblioteca mantiene las carpetas que tiene.",
+    "No se eligió ninguna carpeta, así que esta biblioteca se queda como está.",
   "setup.mediaPathNotReachable": "Aún no accesible",
   "setup.mediaPathsNotReachableWarning":
     "Algunas rutas de medios aún no son accesibles. Se guardaron y pueden cambiarse después en Ajustes.",
