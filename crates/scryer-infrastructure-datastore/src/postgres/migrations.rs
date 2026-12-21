@@ -524,6 +524,15 @@ async fn run_postgres_rust_hook(
 ) -> AppResult<()> {
     crate::migration_hook_ids::validate_migration_hook_id(&hook_id)
         .map_err(AppError::Repository)?;
+    if let Some(part) = crate::migrations::title_tag_bag_split::part_for_hook_id(&hook_id) {
+        return crate::migrations::title_tag_bag_split::convert_title_bag_part_postgres(
+            tx,
+            part,
+            &hook_context.progress,
+        )
+        .await
+        .map(drop);
+    }
     match hook_id.as_str() {
         "migrate_jellyfin_notification_channels_to_media_server_targets" => {
             crate::migrations::notification_targets::migrate_jellyfin_notification_channels_to_media_server_targets_postgres(

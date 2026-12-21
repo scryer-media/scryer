@@ -1,0 +1,482 @@
+use sqlx::SqlitePool;
+use sqlx::sqlite::SqlitePoolOptions;
+
+use super::super::title_tag_definitions::title_tag_definition_id_for_label;
+use super::{MigrationProgress, TitleBagPart, convert_title_bag_part_sqlite};
+
+/// The last migration before the split.
+const BEFORE_SPLIT: i64 = 398;
+
+async fn pool_before_split() -> SqlitePool {
+    let pool = SqlitePoolOptions::new()
+        .max_connections(1)
+        .connect("sqlite::memory:")
+        .await
+        .expect("in-memory SQLite should open");
+    super::super::replay_source_catalog_for_fresh_install(&pool, Some(BEFORE_SPLIT), true)
+        .await
+        .expect("pre-split catalog should apply");
+    sqlx::raw_sql("PRAGMA foreign_keys = OFF")
+        .execute(&pool)
+        .await
+        .expect("fixtures stand alone");
+    pool
+}
+
+async fn insert_title(pool: &SqlitePool, id: &str, bag: &str) {
+    sqlx::query(
+        "INSERT INTO titles (id, name, facet, monitored, root_folder_id, library_id, created_at, tags)
+         VALUES (?1, ?1, 'series', 1, 'root-fixture', 'library-fixture',
+                 '2026-01-01T00:00:00Z', ?2)",
+    )
+    .bind(id)
+    .bind(bag)
+    .execute(pool)
+    .await
+    .expect("fixture title should insert");
+}
+
+async fn labels_of(pool: &SqlitePool, title_id: &str) -> Vec<String> {
+    sqlx::query_scalar("SELECT label FROM title_tag_labels WHERE title_id = ?1 ORDER BY position")
+        .bind(title_id)
+        .fetch_all(pool)
+        .await
+        .expect("labels should read")
+}
+
+#[tokio::test]
+async fn upgrade_splits_every_part_of_the_bag() {
+    let pool = pool_before_split().await;
+    sqlx::query(
+        "INSERT INTO title_tag_definitions (id, label, created_at, updated_at)
+         VALUES ('tag-random-ember', 'ember', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    insert_title(
+        &pool,
+        "title-full",
+        r#"["scryer:quality-profile: Profile-Larkspur ","ember","scryer:monitor-type:futureEpisodes",
+            "scryer:monitor-type:pilot","cinder","scryer:quality-profile:profile-second","ember",
+            "scryer:season-folder:Disabled","scryer:monitor-specials:","scryer:inter-season-movies:false",
+            "scryer:filler-policy:bogus","scryer:filler-policy:skip_filler","scryer:recap-policy:skip_recap",
+            "scryer:release-numbering:dvd","scryer:library-numbering:community",
+            "scryer:library-layout-applied","scryer:community-layout:available",
+            "scryer:search-language:","scryer:search-alias:The Ashgrove Saga","scryer:search-alias:ashgrove",
+            "scryer:mal-score:8.25","scryer:anime-media-type:tv","scryer:anime-status:finished_airing",
+            "scryer:retired-setting:x","root-folder:/legacy","line\u0007break"]"#,
+    )
+    .await;
+    insert_title(
+        &pool,
+        "title-inherit",
+        r#"["scryer:quality-profile:__inherit__","scryer:search-language:eng","scryer:search-language:jpn"]"#,
+    )
+    .await;
+    insert_title(&pool, "title-malformed", r#"{"not":"a list"}"#).await;
+    insert_title(&pool, "title-empty", "[]").await;
+
+    super::super::run_migrations(&pool, crate::MigrationMode::Apply)
+        .await
+        .expect("split migrations should apply");
+
+    assert_eq!(
+        labels_of(&pool, "title-full").await,
+        vec!["ember", "cinder", "line\u{7}break"],
+        "labels keep bag order, first occurrence, and unregistered labels register"
+    );
+    let registered: Vec<(String, String)> =
+        sqlx::query_as("SELECT id, label FROM title_tag_definitions ORDER BY label")
+            .fetch_all(&pool)
+            .await
+            .unwrap();
+    assert_eq!(
+        registered,
+        vec![
+            (
+                title_tag_definition_id_for_label("cinder"),
+                "cinder".to_string()
+            ),
+            ("tag-random-ember".to_string(), "ember".to_string()),
+            (
+                title_tag_definition_id_for_label("line\u{7}break"),
+                "line\u{7}break".to_string()
+            ),
+        ],
+        "a defined label keeps its id; new ones derive theirs from the label"
+    );
+
+    let acquisition: (Option<String>, Option<String>) = sqlx::query_as(
+        "SELECT quality_profile_id, release_numbering FROM titles WHERE id = 'title-full'",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(
+        acquisition,
+        (Some("Profile-Larkspur".to_string()), Some("dvd".to_string()))
+    );
+    let monitoring: (
+        Option<String>,
+        Option<bool>,
+        Option<bool>,
+        Option<String>,
+        Option<String>,
+    ) = sqlx::query_as(
+        "SELECT monitor_type, monitor_specials, inter_season_movies, filler_policy, recap_policy
+           FROM titles WHERE id = 'title-full'",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(
+        monitoring,
+        (
+            Some("allepisodes".to_string()),
+            Some(true),
+            Some(false),
+            None,
+            Some("skip_recap".to_string()),
+        ),
+        "each setting keeps the entry and reading the acting code used"
+    );
+    let layout: (bool, Option<bool>, Option<String>, bool, bool) = sqlx::query_as(
+        "SELECT search_languages_override, use_season_folders, library_numbering,
+                library_layout_applied, community_layout_available
+           FROM titles WHERE id = 'title-full'",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(
+        layout,
+        (true, Some(false), Some("community".to_string()), true, true)
+    );
+    let anime: (Option<f64>, Option<String>, Option<String>) = sqlx::query_as(
+        "SELECT anime_mal_score, anime_media_type, anime_status FROM titles WHERE id = 'title-full'",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(
+        anime,
+        (
+            Some(8.25),
+            Some("tv".to_string()),
+            Some("finished_airing".to_string())
+        )
+    );
+    let aliases: Vec<String> = sqlx::query_scalar(
+        "SELECT alias FROM title_search_aliases WHERE title_id = 'title-full' ORDER BY position",
+    )
+    .fetch_all(&pool)
+    .await
+    .unwrap();
+    assert_eq!(aliases, vec!["The Ashgrove Saga", "ashgrove"]);
+    let full_languages: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM title_search_languages WHERE title_id = 'title-full'",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(full_languages, 0, "a bare languages entry is an empty override");
+
+    let inherit: (Option<String>, bool) = sqlx::query_as(
+        "SELECT quality_profile_id, search_languages_override FROM titles WHERE id = 'title-inherit'",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(inherit, (None, true), "__inherit__ is no override");
+    let languages: Vec<String> = sqlx::query_scalar(
+        "SELECT language FROM title_search_languages WHERE title_id = 'title-inherit' ORDER BY position",
+    )
+    .fetch_all(&pool)
+    .await
+    .unwrap();
+    assert_eq!(languages, vec!["eng", "jpn"]);
+
+    for untouched in ["title-malformed", "title-empty"] {
+        assert!(labels_of(&pool, untouched).await.is_empty(), "{untouched}");
+        let settings: (Option<String>, Option<String>, bool) = sqlx::query_as(
+            "SELECT quality_profile_id, monitor_type, search_languages_override
+               FROM titles WHERE id = ?1",
+        )
+        .bind(untouched)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        assert_eq!(settings, (None, None, false), "{untouched}");
+    }
+    let old_bag: String =
+        sqlx::query_scalar("SELECT tags FROM titles WHERE id = 'title-malformed'")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert_eq!(
+        old_bag, r#"{"not":"a list"}"#,
+        "the old column is left as it was"
+    );
+
+    super::super::run_migrations(&pool, crate::MigrationMode::Apply)
+        .await
+        .expect("a later start is idempotent");
+}
+
+#[tokio::test]
+async fn labels_step_counts_what_it_cannot_carry() {
+    let pool = pool_before_split().await;
+    sqlx::raw_sql(include_str!(
+        "../../../scryer/src/db/migrations/0399_title_labels.sql"
+    ))
+    .execute(&pool)
+    .await
+    .unwrap();
+    insert_title(
+        &pool,
+        "title-counted",
+        r#"["scryer:retired-setting:x","root-folder:/a","root-folder:/b","fresh","line\u0007break"]"#,
+    )
+    .await;
+    insert_title(&pool, "title-garbage", "not json").await;
+    insert_title(&pool, "title-numbers", "[1, 2]").await;
+
+    let progress = MigrationProgress::default();
+    let mut tx = pool.begin().await.unwrap();
+    let counts = convert_title_bag_part_sqlite(&mut tx, TitleBagPart::Labels, &progress)
+        .await
+        .expect("labels step should run");
+    tx.commit().await.unwrap();
+
+    assert_eq!(counts.titles, 3);
+    assert_eq!(counts.malformed_bags, 2);
+    assert_eq!(counts.unknown_reserved_entries, 1);
+    assert_eq!(counts.legacy_root_folder_entries, 2);
+    assert_eq!(counts.registered_labels, 2);
+    assert_eq!(counts.registered_outside_label_rules, 1);
+    assert_eq!(
+        progress.row_snapshot(),
+        None,
+        "row progress clears at the end"
+    );
+}
+
+#[tokio::test]
+async fn series_movie_link_labels_move_to_their_own_rows() {
+    let pool = pool_before_split().await;
+    sqlx::query(
+        "INSERT INTO series_movie_links (id, series_title_id, movie_entity_id, created_at, updated_at, tags)
+         VALUES ('link-larkspur', 'title-x', 'movie-x', '2026-01-01T00:00:00Z',
+                 '2026-01-01T00:00:00Z', ?1)",
+    )
+    .bind(r#"["cinder","ember","cinder"]"#)
+    .execute(&pool)
+    .await
+    .unwrap();
+
+    super::super::run_migrations(&pool, crate::MigrationMode::Apply)
+        .await
+        .expect("split migrations should apply");
+
+    let labels: Vec<String> = sqlx::query_scalar(
+        "SELECT label FROM series_movie_link_tag_labels
+          WHERE series_movie_link_id = 'link-larkspur' ORDER BY position",
+    )
+    .fetch_all(&pool)
+    .await
+    .unwrap();
+    assert_eq!(labels, vec!["cinder", "ember"]);
+}
+
+/// Seeds a full-size catalog and times each step of the split, which is how
+/// long each migration holds the write lock. Run on demand:
+/// `cargo nextest run -p scryer-infrastructure-datastore --run-ignored only title_bag_split_scale`.
+#[tokio::test]
+#[ignore = "scale measurement; run on demand"]
+async fn title_bag_split_scale() {
+    const TITLES: usize = 100_000;
+    const FILES: usize = 250_000;
+    let dir = tempfile::tempdir().unwrap();
+    let url = format!(
+        "sqlite://{}?mode=rwc",
+        dir.path().join("split.db").display()
+    );
+    let pool = SqlitePoolOptions::new()
+        .max_connections(1)
+        .connect(&url)
+        .await
+        .unwrap();
+    sqlx::raw_sql("PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL;")
+        .execute(&pool)
+        .await
+        .unwrap();
+    super::super::replay_source_catalog_for_fresh_install(&pool, Some(BEFORE_SPLIT), true)
+        .await
+        .unwrap();
+
+    let seed_started = std::time::Instant::now();
+    let mut tx = pool.begin().await.unwrap();
+    sqlx::raw_sql("PRAGMA foreign_keys = OFF")
+        .execute(&mut *tx)
+        .await
+        .unwrap();
+    for start in (0..TITLES).step_by(500) {
+        let end = (start + 500).min(TITLES);
+        let mut sql = String::from(
+            "INSERT INTO titles (id, name, facet, monitored, root_folder_id, library_id, created_at, tags) VALUES ",
+        );
+        let mut rows = Vec::with_capacity(end - start);
+        for i in start..end {
+            if i > start {
+                sql.push_str(", ");
+            }
+            sql.push_str(
+                "(?, ?, 'series', 1, 'root-fixture', 'library-fixture', '2026-01-01T00:00:00Z', ?)",
+            );
+            rows.push((format!("title-{i:06}"), synthetic_bag(i)));
+        }
+        let mut query = sqlx::query(&sql);
+        for (id, bag) in &rows {
+            query = query.bind(id).bind(id).bind(bag);
+        }
+        query.execute(&mut *tx).await.unwrap();
+    }
+    sqlx::raw_sql(&format!(
+        "WITH RECURSIVE n(i) AS (SELECT 0 UNION ALL SELECT i + 1 FROM n WHERE i < {last_file})
+         INSERT INTO media_files (id, title_id, file_path, size_bytes, created_at)
+         SELECT 'file-' || i, printf('title-%06d', i % {TITLES}), '/fixture/' || i || '.mkv',
+                1, '2026-01-01T00:00:00Z'
+           FROM n;",
+        last_file = FILES - 1
+    ))
+    .execute(&mut *tx)
+    .await
+    .unwrap();
+    tx.commit().await.unwrap();
+    eprintln!(
+        "seeded {TITLES} titles and {FILES} files in {:?}",
+        seed_started.elapsed()
+    );
+
+    let steps: [(&str, TitleBagPart, Option<&str>); 6] = [
+        (
+            include_str!("../../../scryer/src/db/migrations/0399_title_labels.sql"),
+            TitleBagPart::Labels,
+            None,
+        ),
+        (
+            include_str!("../../../scryer/src/db/migrations/0400_title_acquisition_options.sql"),
+            TitleBagPart::Acquisition,
+            Some(include_str!(
+                "../../../scryer/src/db/migrations/0400_title_acquisition_options_index.sql"
+            )),
+        ),
+        (
+            include_str!("../../../scryer/src/db/migrations/0401_title_monitoring_options.sql"),
+            TitleBagPart::Monitoring,
+            None,
+        ),
+        (
+            include_str!("../../../scryer/src/db/migrations/0402_title_search_overrides.sql"),
+            TitleBagPart::SearchOverrides,
+            None,
+        ),
+        (
+            include_str!("../../../scryer/src/db/migrations/0403_title_layout_options.sql"),
+            TitleBagPart::Layout,
+            None,
+        ),
+        (
+            include_str!("../../../scryer/src/db/migrations/0404_title_anime_facts.sql"),
+            TitleBagPart::AnimeFacts,
+            None,
+        ),
+    ];
+    for (schema, part, after) in steps {
+        let started = std::time::Instant::now();
+        let mut tx = pool.begin().await.unwrap();
+        sqlx::raw_sql(schema).execute(&mut *tx).await.unwrap();
+        let counts = convert_title_bag_part_sqlite(&mut tx, part, &MigrationProgress::default())
+            .await
+            .unwrap();
+        if let Some(after) = after {
+            sqlx::raw_sql(after).execute(&mut *tx).await.unwrap();
+        }
+        tx.commit().await.unwrap();
+        eprintln!(
+            "{part:?}: write lock held {:?} ({counts:?})",
+            started.elapsed()
+        );
+    }
+
+    let memberships: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM title_tags")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert!(memberships > 0);
+    let plan: Vec<(i64, i64, i64, String)> = sqlx::query_as(
+        "EXPLAIN QUERY PLAN
+         SELECT (SELECT labels FROM title_label_lists WHERE title_id = id) AS tags
+           FROM titles WHERE id = 'title-000042'",
+    )
+    .fetch_all(&pool)
+    .await
+    .unwrap();
+    eprintln!("label list plan: {plan:?}");
+    let started = std::time::Instant::now();
+    let read: Vec<Option<String>> = sqlx::query_scalar(
+        "SELECT (SELECT labels FROM title_label_lists WHERE title_id = id) AS tags
+           FROM titles ORDER BY id LIMIT 500",
+    )
+    .fetch_all(&pool)
+    .await
+    .unwrap();
+    eprintln!("500 label lists read in {:?}", started.elapsed());
+    assert_eq!(read.len(), 500);
+}
+
+/// A bag shaped like a real library's: most titles carry a quality profile
+/// and monitor type, some carry labels, a few carry search overrides, and
+/// anime titles carry MyAnimeList facts.
+fn synthetic_bag(i: usize) -> String {
+    let mut entries = Vec::new();
+    if i % 4 != 0 {
+        entries.push(format!("scryer:quality-profile:profile-{}", i % 5));
+    } else if i % 8 == 0 {
+        entries.push("scryer:quality-profile:__inherit__".to_string());
+    }
+    entries.push(
+        match i % 6 {
+            0 => "scryer:monitor-type:allepisodes",
+            1 => "scryer:monitor-type:futureepisodes",
+            2 => "scryer:monitor-type:missing",
+            3 => "scryer:monitor-type:firstseason",
+            4 => "scryer:monitor-type:advanced",
+            _ => "scryer:monitor-type:pilot",
+        }
+        .to_string(),
+    );
+    if i % 3 == 0 {
+        entries.push("scryer:season-folder:enabled".to_string());
+        entries.push("scryer:monitor-specials:false".to_string());
+    }
+    for label in 0..(i % 4) {
+        entries.push(format!("label-{}", (i + label * 7) % 40));
+    }
+    if i % 25 == 0 {
+        entries.push("scryer:search-language:eng".to_string());
+        entries.push(format!("scryer:search-alias:Ashgrove Saga {i}"));
+    }
+    if i % 10 == 0 {
+        entries.push(format!("scryer:mal-score:{}.{}", 6 + i % 4, i % 100));
+        entries.push("scryer:anime-media-type:tv".to_string());
+        entries.push("scryer:anime-status:finished_airing".to_string());
+        entries.push("scryer:filler-policy:skip_filler".to_string());
+    }
+    if i % 50 == 0 {
+        entries.push("scryer:library-layout-applied".to_string());
+        entries.push("scryer:library-numbering:community".to_string());
+    }
+    scryer_codec::json::to_string(&entries).unwrap_or_else(|_| "[]".to_string())
+}

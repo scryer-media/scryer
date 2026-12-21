@@ -1094,6 +1094,24 @@ pub const BACKUP_TABLE_CATALOG: &[BackupTableCatalogEntry] = &[
         table: "title_tag_definitions",
         classification: BackupTableClassification::Export,
     },
+    // A title's labels and search overrides are operator intent, kept as
+    // ordered rows beside the title.
+    BackupTableCatalogEntry {
+        table: "title_tags",
+        classification: BackupTableClassification::Export,
+    },
+    BackupTableCatalogEntry {
+        table: "series_movie_link_tags",
+        classification: BackupTableClassification::Export,
+    },
+    BackupTableCatalogEntry {
+        table: "title_search_languages",
+        classification: BackupTableClassification::Export,
+    },
+    BackupTableCatalogEntry {
+        table: "title_search_aliases",
+        classification: BackupTableClassification::Export,
+    },
     // A manual-import selection is deliberate user intent — the files a user
     // picked and the targets they mapped them to — held until the import
     // executes, so it is backed up like every other download/import lifecycle
