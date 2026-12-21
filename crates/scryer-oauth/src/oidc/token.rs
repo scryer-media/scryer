@@ -83,8 +83,9 @@ pub(crate) fn verify_signature(
     validation.validate_aud = false;
     let mut outcome = Err(OAuthError::KeyUnknown);
     for key in keys {
-        outcome = jsonwebtoken::decode::<serde_json::Value>(token, key, &validation)
-            .map(|data| data.claims)
+        // Only the signature is wanted here; the claims are read once, below.
+        outcome = jsonwebtoken::decode::<serde::de::IgnoredAny>(token, key, &validation)
+            .map(|_| ())
             .map_err(|error| {
                 use jsonwebtoken::errors::ErrorKind;
                 match error.kind() {
@@ -114,7 +115,7 @@ pub(crate) fn verify_signature(
 /// Parses a JSON object, refusing one that repeats a member name, so a
 /// header or claim cannot be read one way here and another way elsewhere.
 pub(crate) fn parse_strict_object(bytes: &[u8]) -> Option<Object> {
-    serde_json::from_slice::<StrictObject>(bytes)
+    scryer_codec::json::from_slice::<StrictObject>(bytes)
         .ok()
         .map(|object| object.0)
 }

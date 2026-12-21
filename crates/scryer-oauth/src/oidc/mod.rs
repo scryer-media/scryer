@@ -471,7 +471,7 @@ impl OidcProvider {
                 status: response.status,
             });
         }
-        metadata::parse_metadata(&self.issuer, &response.json_object(Endpoint::Discovery)?)
+        metadata::parse_metadata(&self.issuer, response.json(Endpoint::Discovery)?)
     }
 
     /// Fetches the key set into `cache`. The attempt is recorded only once
