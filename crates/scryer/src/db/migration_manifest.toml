@@ -4934,3 +4934,20 @@ kind = "sql"
 file = "postgres/migrations/0393_subtitle_missing_ocr_page.sql"
 engine = "postgres"
 scope = "all"
+
+[[migration]]
+version = 394
+description = "media file analysis attempts table"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0394_media_file_analysis_attempts.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0394_media_file_analysis_attempts.sql"
+engine = "postgres"
+scope = "all"

@@ -3362,20 +3362,23 @@ impl MediaFileRepository for MediaFileStore {
             });
         let json = scryer_codec::json::to_string(analysis)
             .map_err(|error| AppError::Repository(error.to_string()))?;
+        let attempt_args = vec![
+            SqlArg::Text(expected.id.clone()),
+            SqlArg::OptBytes(Some(encode_media_analysis(&json)?)),
+        ];
         let status = AnalysisAttemptStatus::Probe(analysis.details.report.status)
             .code()
             .to_owned();
         let sql = "UPDATE media_files SET analysis_attempt_revision = {},
                 analysis_attempted_at = {}, analysis_attempt_source =
                     CAST(size_bytes AS TEXT) || ':' || COALESCE(source_signature_scheme, '') || ':' || COALESCE(source_signature_value, ''),
-                analysis_attempt_status = {}, analysis_attempt_json = {},
+                analysis_attempt_status = {}, analysis_attempt_json = NULL,
                 scan_status = CASE WHEN {} = 1 THEN {} ELSE scan_status END
              WHERE id = {}";
         let args = vec![
             SqlArg::I64(i64::from(analysis.details.revision)),
             SqlArg::Text(chrono::Utc::now().to_rfc3339()),
             SqlArg::Text(status),
-            SqlArg::Text(json),
             SqlArg::I64(i64::from(selection_review)),
             MediaFileScanStatus::ReviewRequired.arg(),
             SqlArg::Text(expected.id.clone()),
@@ -3397,7 +3400,12 @@ impl MediaFileRepository for MediaFileStore {
             &self.datastore,
             "record_unchanged_media_analysis_attempt",
             move |tx| {
-                let (query, expected, args) = (query.clone(), expected.clone(), args.clone());
+                let (query, expected, args, attempt_args) = (
+                    query.clone(),
+                    expected.clone(),
+                    args.clone(),
+                    attempt_args.clone(),
+                );
                 Box::pin(async move {
                     let Some(current) = fetch_optional_media_file::<TitleMediaFile>(
                         SqlExec::Tx(tx),
@@ -3417,7 +3425,16 @@ impl MediaFileRepository for MediaFileStore {
                     {
                         return Ok(false);
                     }
-                    Ok(SqlRuntime::execute(SqlExec::Tx(tx), sql, &args).await? > 0)
+                    if SqlRuntime::execute(SqlExec::Tx(tx), sql, &args).await? == 0 {
+                        return Ok(false);
+                    }
+                    SqlRuntime::execute(
+                        SqlExec::Tx(tx),
+                        MEDIA_ANALYSIS_ATTEMPT_UPSERT,
+                        &attempt_args,
+                    )
+                    .await?;
+                    Ok(true)
                 })
             },
         )
@@ -5037,6 +5054,12 @@ async fn apply_media_analysis_update_tx(
         &update.analysis_args,
     )
     .await?;
+    SqlRuntime::execute(
+        SqlExec::Tx(tx),
+        MEDIA_ANALYSIS_ATTEMPT_CLEAR,
+        &update.analysis_args[..1],
+    )
+    .await?;
     Ok(true)
 }
 
@@ -5148,7 +5171,10 @@ fn media_file_select_columns(dialect: SqlDialect, episode_expr: &str, role_expr:
             mf.duration_seconds, mf.num_chapters, mf.container_format,
             (SELECT mfa.analysis FROM media_file_analyses mfa WHERE mfa.media_file_id = mf.id)
                 AS analysis,
-            mf.analysis_attempt_revision, mf.analysis_attempted_at, mf.analysis_attempt_status, mf.analysis_attempt_json,
+            mf.analysis_attempt_revision, mf.analysis_attempted_at, mf.analysis_attempt_status,
+            (SELECT mfat.analysis FROM media_file_analysis_attempts mfat WHERE mfat.media_file_id = mf.id)
+                AS analysis_attempt,
+            mf.analysis_attempt_json,
             mf.has_multiaudio,
             mf.scene_name, mf.release_group, mf.source_type, mf.resolution,
             mf.video_codec_parsed, mf.audio_codec_parsed, mf.audio_channels_parsed,
@@ -5733,7 +5759,7 @@ fn media_analysis_attempt_from_row(
     let (report, disc) = if succeeded {
         succeeded_parts()
     } else {
-        let document = row.opt_text("analysis_attempt_json")?;
+        let document = stored_attempt_document(row)?;
         let document = document.as_deref();
         (
             document.and_then(stored_attempt_part::<AttemptReportKey, _>),
@@ -5757,6 +5783,31 @@ fn media_analysis_attempt_from_row(
         disc,
     }))
 }
+
+/// The stored document of a failed analysis attempt: its row in
+/// `media_file_analysis_attempts`, or, for a file the background move has not
+/// reached yet, the old `analysis_attempt_json` column. An unreadable frame
+/// reads as no document, as unparseable text always did.
+fn stored_attempt_document(row: &SqlRow) -> AppResult<Option<String>> {
+    if let Some(stored) = row.opt_bytes("analysis_attempt")? {
+        return Ok(scryer_infrastructure_sql::compressed_blob::decompress_text(
+            &stored,
+            ANALYSIS_MAX_BYTES,
+        )
+        .ok());
+    }
+    row.opt_text("analysis_attempt_json")
+}
+
+/// Stores a failed analysis attempt for a file whose row the same
+/// transaction just updated.
+const MEDIA_ANALYSIS_ATTEMPT_UPSERT: &str =
+    "INSERT INTO media_file_analysis_attempts (media_file_id, analysis) VALUES ({}, {})
+     ON CONFLICT(media_file_id) DO UPDATE SET analysis = excluded.analysis";
+
+/// A published analysis supersedes any failed attempt.
+const MEDIA_ANALYSIS_ATTEMPT_CLEAR: &str =
+    "DELETE FROM media_file_analysis_attempts WHERE media_file_id = {}";
 
 /// Reads `details.<K::KEY>` of a stored analysis attempt document. It is
 /// absent when the document does not parse, when `details` or the part is
@@ -15201,5 +15252,144 @@ mod tests {
                 "{name}: {plan:?}"
             );
         }
+    }
+
+    /// A failed attempt is stored compressed in its own table and clears the
+    /// old column; a file the background move has not reached reads its
+    /// attempt from the old column; a published analysis clears the attempt.
+    #[tokio::test]
+    async fn failed_attempts_live_in_their_own_table_until_a_success() {
+        let dir = tempfile::tempdir().unwrap();
+        let services = SqliteServices::new(dir.path().join("attempts.db").to_string_lossy())
+            .await
+            .unwrap();
+        let title = make_test_series_title("attempt-table");
+        title_store(&services).create(title.clone()).await.unwrap();
+        let files = media_file_store(&services);
+        let id = files
+            .insert_media_file(&InsertMediaFileInput {
+                title_id: title.id.clone(),
+                file_path: "/synthetic/attempts/Fixture.mkv".into(),
+                size_bytes: 100,
+                ..Default::default()
+            })
+            .await
+            .unwrap();
+        let stored = |services: &SqliteServices, id: &str| {
+            let (pool, id) = (services.pool().clone(), id.to_string());
+            async move {
+                let row: (Option<Vec<u8>>, Option<String>) = sqlx::query_as(
+                    "SELECT (SELECT analysis FROM media_file_analysis_attempts
+                              WHERE media_file_id = mf.id),
+                            mf.analysis_attempt_json
+                       FROM media_files mf WHERE mf.id = ?",
+                )
+                .bind(&id)
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+                row
+            }
+        };
+
+        let mut failed = MediaFileAnalysis::default();
+        failed.details.revision = 3;
+        failed.details.report.status = scryer_media_types::ProbeStatus::Malformed;
+        failed.details.report.warnings = vec![scryer_media_types::ProbeWarning {
+            code: "synthetic_warning".into(),
+            ..Default::default()
+        }];
+        let file = files.get_media_file_by_id(&id).await.unwrap().unwrap();
+        assert!(
+            files
+                .record_media_analysis_attempt(&file, &failed)
+                .await
+                .unwrap()
+        );
+        let (moved, old) = stored(&services, &id).await;
+        let moved = moved.expect("the attempt has its own row");
+        assert!(scryer_infrastructure_sql::compressed_blob::is_compressed_text(&moved));
+        assert_eq!(old, None);
+        let attempt = files
+            .get_media_file_by_id(&id)
+            .await
+            .unwrap()
+            .unwrap()
+            .analysis_attempt
+            .unwrap();
+        assert_eq!(attempt.revision, 3);
+        assert!(!attempt.succeeded);
+        assert_eq!(
+            attempt.report.status,
+            scryer_media_types::ProbeStatus::Malformed
+        );
+        assert_eq!(attempt.report.warnings[0].code, "synthetic_warning");
+
+        // As a file written before the move: the document in the old column
+        // and no attempt row. It reads the same.
+        let document =
+            scryer_infrastructure_sql::compressed_blob::decompress_text(&moved, ANALYSIS_MAX_BYTES)
+                .unwrap();
+        sqlx::query("DELETE FROM media_file_analysis_attempts WHERE media_file_id = ?")
+            .bind(&id)
+            .execute(services.pool())
+            .await
+            .unwrap();
+        sqlx::query("UPDATE media_files SET analysis_attempt_json = ? WHERE id = ?")
+            .bind(&document)
+            .bind(&id)
+            .execute(services.pool())
+            .await
+            .unwrap();
+        let file = files.get_media_file_by_id(&id).await.unwrap().unwrap();
+        assert_eq!(file.analysis_attempt.as_ref(), Some(&attempt));
+
+        // A new attempt moves it out of the old column.
+        assert!(
+            files
+                .record_media_analysis_attempt(&file, &failed)
+                .await
+                .unwrap()
+        );
+        let (moved, old) = stored(&services, &id).await;
+        assert!(moved.is_some());
+        assert_eq!(old, None);
+
+        // A published analysis supersedes the attempt.
+        let file = files.get_media_file_by_id(&id).await.unwrap().unwrap();
+        let mut analysis = MediaFileAnalysis::default();
+        analysis.details.revision = 3;
+        assert!(
+            files
+                .update_media_file_analysis_if_unchanged(&file, analysis)
+                .await
+                .unwrap()
+        );
+        assert_eq!(stored(&services, &id).await, (None, None));
+        let attempt = files
+            .get_media_file_by_id(&id)
+            .await
+            .unwrap()
+            .unwrap()
+            .analysis_attempt
+            .unwrap();
+        assert!(attempt.succeeded);
+
+        // Deleting the file takes its attempt row with it.
+        assert!(
+            files
+                .record_media_analysis_attempt(
+                    &files.get_media_file_by_id(&id).await.unwrap().unwrap(),
+                    &failed
+                )
+                .await
+                .unwrap()
+        );
+        files.delete_media_file(&id).await.unwrap();
+        let rows: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM media_file_analysis_attempts")
+            .fetch_one(services.pool())
+            .await
+            .unwrap();
+        assert_eq!(rows, 0);
     }
 }

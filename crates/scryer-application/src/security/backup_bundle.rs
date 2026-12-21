@@ -1122,6 +1122,10 @@ pub const BACKUP_TABLE_CATALOG: &[BackupTableCatalogEntry] = &[
         table: "media_file_analyses",
         classification: BackupTableClassification::Export,
     },
+    BackupTableCatalogEntry {
+        table: "media_file_analysis_attempts",
+        classification: BackupTableClassification::Export,
+    },
     // What an encode was made from is acquisition provenance: the file is
     // judged by it, so a restore without it would re-judge every encode by
     // what it is now.
