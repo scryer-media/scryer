@@ -18,6 +18,7 @@ use chrono::Utc;
 use tracing::{info, warn};
 
 use super::super::place::{PlacementFailure, PlacementRetry};
+use super::super::refusal::TranscodeJobReason;
 use super::super::{TranscodeJob, TranscodeJobState, refusal};
 use super::{QueueState, SCRATCH_SPACE_READ_TIMEOUT, bounded_detail};
 use crate::stored_paths::stored_path_to_path_buf;
@@ -58,10 +59,10 @@ impl PlacementRoom {
 }
 
 /// Whether `reason` says a job's placement waits.
-pub(crate) fn is_placement_wait(reason: Option<&str>) -> bool {
+pub(crate) fn is_placement_wait(reason: Option<TranscodeJobReason>) -> bool {
     matches!(
         reason,
-        Some(refusal::PLACEMENT_WAITING | refusal::PLACEMENT_WAITING_FOR_SPACE)
+        Some(TranscodeJobReason::PlacementWaiting | TranscodeJobReason::PlacementWaitingForSpace)
     )
 }
 
@@ -161,7 +162,7 @@ impl AppUseCase {
         state: &mut QueueState,
         job: TranscodeJob,
     ) -> AppResult<TranscodeJob> {
-        if !is_placement_wait(job.reason.as_deref()) {
+        if !is_placement_wait(job.reason) {
             return Ok(job);
         }
         let mut job = job;
@@ -191,7 +192,8 @@ impl AppUseCase {
         let retry_at = Utc::now() + chrono::Duration::from_std(after).unwrap_or_default();
         let short = room.short(retry);
         let cause = retry.cause.clone().or_else(|| {
-            (failure.code != refusal::PLACEMENT_FAILED).then(|| failure.code.to_string())
+            (failure.code != TranscodeJobReason::PlacementFailed)
+                .then(|| failure.code.code().to_string())
         });
         let mut facts = Vec::new();
         if short {
@@ -218,12 +220,12 @@ impl AppUseCase {
             attempts.to_string(),
         ));
         let reason = if short {
-            refusal::PLACEMENT_WAITING_FOR_SPACE
+            TranscodeJobReason::PlacementWaitingForSpace
         } else {
-            refusal::PLACEMENT_WAITING
+            TranscodeJobReason::PlacementWaiting
         };
-        info!(job_id = %job.id, reason, attempts, retry_in_secs = after.as_secs(), "a verified transcode could not be placed yet; it keeps its file and is tried again");
-        job.reason = Some(reason.to_string());
+        info!(job_id = %job.id, reason = reason.code(), attempts, retry_in_secs = after.as_secs(), "a verified transcode could not be placed yet; it keeps its file and is tried again");
+        job.reason = Some(reason);
         job.reason_facts = facts;
         job.detail = failure.detail.as_deref().and_then(bounded_detail);
         let job_id = job.id.clone();
@@ -250,11 +252,10 @@ impl AppUseCase {
     async fn show_placement_wait(&self, state: &mut QueueState, job: &TranscodeJob) {
         let slot = job
             .reason
-            .as_deref()
-            .filter(|reason| is_placement_wait(Some(reason)))
+            .filter(|reason| is_placement_wait(Some(*reason)))
             .map(|reason| crate::JobRunQueueSlot {
                 position: None,
-                waiting_for: reason.to_string(),
+                waiting_for: reason.code().to_string(),
                 reason_facts: job.reason_facts.clone(),
             });
         let status = if slot.is_some() {
@@ -307,8 +308,7 @@ impl AppUseCase {
             held.iter()
                 .filter(|(id, _, _)| {
                     state.jobs.get(id).is_some_and(|job| {
-                        job.state == TranscodeJobState::Assembling
-                            && is_placement_wait(job.reason.as_deref())
+                        job.state == TranscodeJobState::Assembling && is_placement_wait(job.reason)
                     })
                 })
                 .map(|(id, _, _)| id.clone())

@@ -16,6 +16,7 @@
 //! worker's status takes the proof for its job the same way before it locks.
 
 use super::PHASE_PLACING;
+use super::refusal::TranscodeJobReason;
 use crate::transcoding::local_ffmpeg;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -112,7 +113,7 @@ struct TranscodeJobEnd {
     worker: Option<String>,
     outcome_reason: Option<String>,
     end: TranscodeJobState,
-    reason: Option<&'static str>,
+    reason: Option<TranscodeJobReason>,
 }
 
 fn new_transcode_job(
@@ -1139,8 +1140,7 @@ pub(crate) fn in_process_phase(job: &TranscodeJob) -> Option<&'static str> {
         TranscodeJobState::Assembling if in_remux_stage(job) && job.output_blake3.is_none() => None,
         // A placement that waits to be tried again runs nothing.
         TranscodeJobState::Assembling
-            if job.output_blake3.is_some()
-                && placement_wait::is_placement_wait(job.reason.as_deref()) =>
+            if job.output_blake3.is_some() && placement_wait::is_placement_wait(job.reason) =>
         {
             None
         }
@@ -1190,7 +1190,7 @@ fn worker_eligible(view: &TranscodeWorkerView) -> bool {
 /// so goes back to the queue when transcoding is allowed again.
 /// Why a job's run did not hold, kept on the job while it waits again.
 struct RequeueReason {
-    code: String,
+    code: TranscodeJobReason,
     facts: Vec<RefusalFact>,
     detail: Option<String>,
 }
@@ -1214,10 +1214,10 @@ fn prepare_transcode_requeue(job: &mut TranscodeJob, why: Option<RequeueReason>)
     worker
 }
 
-fn held_by_allowance(reason: Option<&str>) -> bool {
+fn held_by_allowance(reason: Option<TranscodeJobReason>) -> bool {
     matches!(
         reason,
-        Some(refusal::PAUSED_BY_SCHEDULE | refusal::PAUSED_BY_PAUSE_SWITCH)
+        Some(TranscodeJobReason::PausedBySchedule | TranscodeJobReason::PausedByPauseSwitch)
     )
 }
 
@@ -1258,7 +1258,7 @@ const NAMED_PASS_ENDS: &[&str] = &[
 /// The outcome code a run shows: a refused pass shows the builder's guard
 /// code, and a job that kept failing the end code of its last pass, when
 /// Activity names it; the job's reason otherwise.
-fn run_outcome_reason(reason: Option<&str>, facts: &[RefusalFact]) -> Option<String> {
+fn run_outcome_reason(reason: Option<TranscodeJobReason>, facts: &[RefusalFact]) -> Option<String> {
     let named = |key: &str, names: &[&'static str]| {
         facts
             .iter()
@@ -1271,11 +1271,13 @@ fn run_outcome_reason(reason: Option<&str>, facts: &[RefusalFact]) -> Option<Str
             })
     };
     let specific = match reason {
-        Some(refusal::PASS_REFUSED) => named(refusal::GUARD_FACT, NAMED_GUARDS),
-        Some(refusal::PASS_FAILED) => named(refusal::PASS_END_FACT, NAMED_PASS_ENDS),
+        Some(TranscodeJobReason::PassRefused) => named(refusal::GUARD_FACT, NAMED_GUARDS),
+        Some(TranscodeJobReason::PassFailed) => named(refusal::PASS_END_FACT, NAMED_PASS_ENDS),
         _ => None,
     };
-    specific.map(str::to_string).or(reason.map(str::to_string))
+    specific
+        .or(reason.map(TranscodeJobReason::code))
+        .map(str::to_string)
 }
 
 /// How a pass that fails its job ended, as the job keeps it.
@@ -1518,7 +1520,7 @@ fn clear_ended_job_runs_blocking(dir: &Path) {
 /// was not found placed. `detail` says why the check could not be made.
 fn died_while_placing(detail: Option<String>) -> super::place::PlacementFailure {
     super::place::PlacementFailure {
-        code: refusal::DIED_WITH_SCRYER,
+        code: TranscodeJobReason::DiedWithScryer,
         facts: vec![RefusalFact::new(
             refusal::PHASE_FACT,
             refusal::PHASE_PLACEMENT,
@@ -1614,13 +1616,13 @@ impl AppUseCase {
         mut job: TranscodeJob,
         short: Option<(u64, u64)>,
     ) -> AppResult<()> {
-        let waiting = job.reason.as_deref() == Some(refusal::WAITING_FOR_SCRATCH_SPACE);
+        let waiting = job.reason == Some(TranscodeJobReason::WaitingForScratchSpace);
         match short {
             Some(_) if waiting => return Ok(()),
             None if !waiting => return Ok(()),
             Some((available, required)) => {
                 info!(job_id = %job.id, available, required, "a transcode job waits for space in Scryer's scratch");
-                job.reason = Some(refusal::WAITING_FOR_SCRATCH_SPACE.to_string());
+                job.reason = Some(TranscodeJobReason::WaitingForScratchSpace);
                 job.reason_facts = vec![
                     RefusalFact::new(refusal::AVAILABLE_BYTES_FACT, available.to_string()),
                     RefusalFact::new(refusal::REQUIRED_BYTES_FACT, required.to_string()),
@@ -1857,7 +1859,7 @@ impl AppUseCase {
         .await
         {
             return Err(AppError::validation_refused_with_facts(
-                taken.code,
+                taken.code.code(),
                 "Another file is where the transcode would be placed, so it was not queued.",
                 taken.facts,
             ));
@@ -2404,7 +2406,7 @@ impl AppUseCase {
                     )
                     .await
                     {
-                        outcome.refused.push((file.id.clone(), taken.code));
+                        outcome.refused.push((file.id.clone(), taken.code.code()));
                         continue;
                     }
                     jobs.push(job);
@@ -2628,7 +2630,7 @@ impl AppUseCase {
                     (
                         &jobs[*index],
                         TranscodeJobState::Failed,
-                        Some(refusal::DIED_WITH_SCRYER),
+                        Some(TranscodeJobReason::DiedWithScryer),
                     )
                 })
                 .collect::<Vec<_>>(),
@@ -2640,7 +2642,7 @@ impl AppUseCase {
                 .prepare_transcode_job_end_of(
                     jobs[index].clone(),
                     TranscodeJobState::Failed,
-                    Some(refusal::DIED_WITH_SCRYER),
+                    Some(TranscodeJobReason::DiedWithScryer),
                     vec![
                         RefusalFact::new(refusal::PHASE_FACT, phase),
                         RefusalFact::new(refusal::DEATHS_FACT, deaths.to_string()),
@@ -3086,7 +3088,7 @@ impl AppUseCase {
         state: &mut QueueState,
         job_id: &str,
         end: TranscodeJobState,
-        reason: Option<&'static str>,
+        reason: Option<TranscodeJobReason>,
         facts: Vec<RefusalFact>,
         detail: Option<String>,
         message: &str,
@@ -3112,7 +3114,7 @@ impl AppUseCase {
     async fn settle_disc_imports_of(
         &self,
         state: &mut QueueState,
-        ending: &[(&TranscodeJob, TranscodeJobState, Option<&str>)],
+        ending: &[(&TranscodeJob, TranscodeJobState, Option<TranscodeJobReason>)],
     ) -> AppResult<()> {
         let copies: Vec<EndedDiscCopy> = ending
             .iter()
@@ -3122,7 +3124,7 @@ impl AppUseCase {
                     end: scryer_domain::DiscCopyEnd {
                         job_id: job.id.clone(),
                         state: end.as_str().to_string(),
-                        reason_code: reason.map(str::to_string),
+                        reason_code: reason.map(|reason| reason.code().to_string()),
                     },
                 })
             })
@@ -3196,7 +3198,7 @@ impl AppUseCase {
         &self,
         job: TranscodeJob,
         end: TranscodeJobState,
-        reason: Option<&'static str>,
+        reason: Option<TranscodeJobReason>,
         facts: Vec<RefusalFact>,
         detail: Option<String>,
     ) -> TranscodeJobEnd {
@@ -3210,7 +3212,7 @@ impl AppUseCase {
         &self,
         mut job: TranscodeJob,
         end: TranscodeJobState,
-        reason: Option<&'static str>,
+        reason: Option<TranscodeJobReason>,
         facts: Vec<RefusalFact>,
         detail: Option<String>,
         runs_died: bool,
@@ -3245,7 +3247,7 @@ impl AppUseCase {
         let outcome_reason = run_outcome_reason(reason, &facts);
         job.placement_settle = false;
         job.state = end;
-        job.reason = reason.map(str::to_string);
+        job.reason = reason;
         job.reason_facts = facts;
         if detail.is_some() {
             job.detail = detail;
@@ -3300,7 +3302,7 @@ impl AppUseCase {
         info!(
             job_id,
             state = end.as_str(),
-            reason = reason.unwrap_or(""),
+            reason = reason.map_or("", TranscodeJobReason::code),
             "a transcode job ended"
         );
     }
@@ -3352,17 +3354,17 @@ impl AppUseCase {
         };
         match job.state {
             TranscodeJobState::Paused => {
-                if held_by_allowance(job.reason.as_deref()) {
+                if held_by_allowance(job.reason) {
                     // The operator's pause outlasts the schedule's and the
                     // pause switch's.
                     let mut job = job;
-                    job.reason = Some(refusal::PAUSED_BY_OPERATOR.to_string());
+                    job.reason = Some(TranscodeJobReason::PausedByOperator);
                     self.store_transcode_job(state, job).await?;
                 }
                 Ok(())
             }
             TranscodeJobState::Queued | TranscodeJobState::Running => {
-                self.pause_transcode_job_with(state, job, refusal::PAUSED_BY_OPERATOR)
+                self.pause_transcode_job_with(state, job, TranscodeJobReason::PausedByOperator)
                     .await
             }
             _ => Err(state_conflict(&job)),
@@ -3373,7 +3375,7 @@ impl AppUseCase {
         &self,
         state: &mut QueueState,
         mut job: TranscodeJob,
-        reason: &'static str,
+        reason: TranscodeJobReason,
     ) -> AppResult<()> {
         super::served_taps::ServedTaps::process().drop_job(&job.id);
         let worker = job.worker_id.take();
@@ -3381,7 +3383,7 @@ impl AppUseCase {
             self.stop_transcode_job_on(worker, &job.id);
         }
         job.state = TranscodeJobState::Paused;
-        job.reason = Some(reason.to_string());
+        job.reason = Some(reason);
         job.reason_facts.clear();
         let job_id = job.id.clone();
         self.store_transcode_job(state, job).await?;
@@ -3393,7 +3395,7 @@ impl AppUseCase {
                 activity.progress = JobRunProgress::default();
                 activity.queue = Some(JobRunQueueSlot {
                     position: None,
-                    waiting_for: reason.to_string(),
+                    waiting_for: reason.code().to_string(),
                     reason_facts: Vec::new(),
                 });
             })
@@ -3599,7 +3601,7 @@ impl AppUseCase {
             state,
             &ids,
             TranscodeJobState::Cancelled,
-            Some(crate::error_reasons::settings::FACET_DISABLED),
+            Some(TranscodeJobReason::FacetDisabled),
             "the transcode job was cancelled because its facet is turned off",
         )
         .await
@@ -3697,8 +3699,8 @@ impl AppUseCase {
                             .await?;
                     } else if !allowance.allowed {
                         let reason = match allowance.blocked_by {
-                            Some(TranscodeBlock::Paused) => refusal::PAUSED_BY_PAUSE_SWITCH,
-                            _ => refusal::PAUSED_BY_SCHEDULE,
+                            Some(TranscodeBlock::Paused) => TranscodeJobReason::PausedByPauseSwitch,
+                            _ => TranscodeJobReason::PausedBySchedule,
                         };
                         self.pause_transcode_job_with(&mut state, job, reason)
                             .await?;
@@ -3733,9 +3735,7 @@ impl AppUseCase {
                         self.set_transcode_run_slot(&mut state, &job_id, None).await;
                     }
                 }
-                TranscodeJobState::Paused
-                    if allowance.allowed && held_by_allowance(job.reason.as_deref()) =>
-                {
+                TranscodeJobState::Paused if allowance.allowed && held_by_allowance(job.reason) => {
                     let mut job = job;
                     job.state = TranscodeJobState::Queued;
                     job.reason = None;
@@ -4738,7 +4738,7 @@ impl AppUseCase {
                 &mut state,
                 job_id,
                 TranscodeJobState::Failed,
-                Some(refusal::ATTACHMENTS_LOST),
+                Some(TranscodeJobReason::AttachmentsLost),
                 facts,
                 detail,
                 "the transcode pass did not carry every attachment",
@@ -4827,7 +4827,7 @@ impl AppUseCase {
                     &mut state,
                     job_id,
                     TranscodeJobState::Failed,
-                    Some(refusal::PASS_REFUSED),
+                    Some(TranscodeJobReason::PassRefused),
                     facts,
                     detail,
                     "the worker refused the transcode pass",
@@ -4886,7 +4886,7 @@ impl AppUseCase {
                         &mut state,
                         job_id,
                         TranscodeJobState::Failed,
-                        Some(refusal::PASS_FAILED),
+                        Some(TranscodeJobReason::PassFailed),
                         facts,
                         detail,
                         "the transcode kept failing on its worker",
@@ -5021,7 +5021,7 @@ impl AppUseCase {
                     &mut state,
                     job_id,
                     TranscodeJobState::Refused,
-                    Some(refusal::SOURCE_SIZE_OUT_OF_RANGE),
+                    Some(TranscodeJobReason::SourceSizeOutOfRange),
                     Vec::new(),
                     None,
                     "the source is larger or smaller than a worker takes",
@@ -5033,7 +5033,7 @@ impl AppUseCase {
                     &mut state,
                     job_id,
                     TranscodeJobState::Failed,
-                    Some(refusal::WORKER_REFUSED),
+                    Some(TranscodeJobReason::WorkerRefused),
                     Vec::new(),
                     None,
                     "the worker would not take the transcode job",
@@ -5088,7 +5088,7 @@ impl AppUseCase {
             &mut state,
             job_id,
             TranscodeJobState::Failed,
-            Some(refusal::SOURCE_CHANGED),
+            Some(TranscodeJobReason::SourceChanged),
             facts,
             None,
             "the source changed since the job was queued",
@@ -5283,7 +5283,7 @@ impl AppUseCase {
                 &mut state,
                 job_id,
                 TranscodeJobState::Failed,
-                Some(refusal::RUN_PANICKED),
+                Some(TranscodeJobReason::RunPanicked),
                 vec![RefusalFact::new(refusal::PHASE_FACT, phase)],
                 bounded_detail(&detail),
                 "the transcode's join or placement stopped unexpectedly",
@@ -5481,7 +5481,7 @@ impl AppUseCase {
                         &mut state,
                         job_id,
                         TranscodeJobState::Failed,
-                        Some(refusal::ASSEMBLY_FAILED),
+                        Some(TranscodeJobReason::AssemblyFailed),
                         Vec::new(),
                         None,
                         "the transcode has no pieces to join",
@@ -5547,7 +5547,7 @@ impl AppUseCase {
                             &mut state,
                             job_id,
                             TranscodeJobState::Failed,
-                            Some(refusal::OUTPUT_TRACK_MISMATCH),
+                            Some(TranscodeJobReason::OutputTrackMismatch),
                             facts,
                             None,
                             "the joined file's tracks do not match the source",
@@ -5578,7 +5578,7 @@ impl AppUseCase {
                     &mut state,
                     job_id,
                     TranscodeJobState::Failed,
-                    Some(refusal::ASSEMBLY_FAILED),
+                    Some(TranscodeJobReason::AssemblyFailed),
                     facts,
                     bounded_detail(&failure.detail),
                     "joining the transcode's pieces failed",
@@ -5596,7 +5596,7 @@ impl AppUseCase {
         mut job: TranscodeJob,
     ) -> AppResult<()> {
         let job_id = job.id.clone();
-        job.reason = Some(refusal::ASSEMBLY_UNAVAILABLE.to_string());
+        job.reason = Some(TranscodeJobReason::AssemblyUnavailable);
         self.store_transcode_job(state, job).await?;
         if let Some(mut run) = state.runs.remove(&job_id) {
             run.update_activity(|activity| {
@@ -5632,7 +5632,7 @@ impl AppUseCase {
                     &mut state,
                     job_id,
                     TranscodeJobState::Failed,
-                    Some(refusal::DISC_APPEND_FAILED),
+                    Some(TranscodeJobReason::DiscAppendFailed),
                     Vec::new(),
                     None,
                     "a disc's title is copied into Scryer's scratch, and none is set",
@@ -5763,7 +5763,7 @@ impl AppUseCase {
                     &mut state,
                     job_id,
                     TranscodeJobState::Failed,
-                    Some(refusal::DISC_SOURCE_CHANGED),
+                    Some(TranscodeJobReason::DiscSourceChanged),
                     vec![item_fact],
                     None,
                     "a clip of the disc is gone or no longer the file it was",
@@ -5802,10 +5802,10 @@ impl AppUseCase {
             }
             Some(Err(failure)) => {
                 let code = match failure.fault {
-                    DiscAppendFault::SeamCheck => refusal::DISC_SEAM_CHECK_FAILED,
-                    DiscAppendFault::Tracks => refusal::DISC_TRACK_MISMATCH,
-                    DiscAppendFault::DolbyVision => refusal::DISC_DOLBY_VISION_NOT_CARRIED,
-                    DiscAppendFault::Other => refusal::DISC_APPEND_FAILED,
+                    DiscAppendFault::SeamCheck => TranscodeJobReason::DiscSeamCheckFailed,
+                    DiscAppendFault::Tracks => TranscodeJobReason::DiscTrackMismatch,
+                    DiscAppendFault::DolbyVision => TranscodeJobReason::DiscDolbyVisionNotCarried,
+                    DiscAppendFault::Other => TranscodeJobReason::DiscAppendFailed,
                 };
                 let mut facts = vec![item_fact];
                 if let Some(track) = failure.track {
@@ -5874,7 +5874,7 @@ impl AppUseCase {
                     &mut state,
                     job_id,
                     TranscodeJobState::Failed,
-                    Some(refusal::DISC_DOLBY_VISION_NOT_CARRIED),
+                    Some(TranscodeJobReason::DiscDolbyVisionNotCarried),
                     Vec::new(),
                     None,
                     "the profile converts a Dolby Vision disc title's audio and copies its video",
@@ -5893,9 +5893,8 @@ impl AppUseCase {
         let plan = match planned {
             Ok(plan) => plan,
             Err(error) => {
-                let code = error
-                    .validation_reason()
-                    .unwrap_or(refusal::SOURCE_NOT_ANALYZED);
+                let code = TranscodeJobReason::of_error(&error)
+                    .unwrap_or(TranscodeJobReason::SourceNotAnalyzed);
                 return self
                     .end_transcode_job(
                         &mut state,
@@ -6028,7 +6027,7 @@ impl AppUseCase {
         }
         let Some(output) = job.output_path.as_deref().map(PathBuf::from) else {
             return Err(super::place::PlacementFailure {
-                code: refusal::PLACEMENT_FAILED,
+                code: TranscodeJobReason::PlacementFailed,
                 facts: Vec::new(),
                 detail: None,
                 message: "the disc's title has no file to place",
@@ -6070,7 +6069,7 @@ impl AppUseCase {
                         cause: Some(code.to_string()),
                         out_of_space: code == crate::error_reasons::import::DISK_FULL,
                     }),
-                code: refusal::OUTPUT_REJECTED,
+                code: TranscodeJobReason::OutputRejected,
                 facts: result
                     .reason_code
                     .clone()
@@ -6086,7 +6085,7 @@ impl AppUseCase {
                 message: "the import did not place the disc's title",
             }),
             Err(error) => Err(super::place::PlacementFailure {
-                code: refusal::PLACEMENT_FAILED,
+                code: TranscodeJobReason::PlacementFailed,
                 facts: Vec::new(),
                 detail: Some(error.to_string()),
                 message: "placing the disc's title through its import failed",
@@ -6596,17 +6595,26 @@ mod tests {
             ]
         };
         assert_eq!(
-            run_outcome_reason(Some(refusal::PASS_FAILED), &facts("PASS_STALLED")).as_deref(),
+            run_outcome_reason(Some(TranscodeJobReason::PassFailed), &facts("PASS_STALLED"))
+                .as_deref(),
             Some("PASS_STALLED")
         );
         // An end Activity does not name, a newer worker's, shows the reason.
         assert_eq!(
-            run_outcome_reason(Some(refusal::PASS_FAILED), &facts("PASS_SOMETHING_NEW")).as_deref(),
+            run_outcome_reason(
+                Some(TranscodeJobReason::PassFailed),
+                &facts("PASS_SOMETHING_NEW")
+            )
+            .as_deref(),
             Some(refusal::PASS_FAILED)
         );
         // Another reason's pass end is not taken for it.
         assert_eq!(
-            run_outcome_reason(Some(refusal::ATTACHMENTS_LOST), &facts("PASS_STALLED")).as_deref(),
+            run_outcome_reason(
+                Some(TranscodeJobReason::AttachmentsLost),
+                &facts("PASS_STALLED")
+            )
+            .as_deref(),
             Some(refusal::ATTACHMENTS_LOST)
         );
     }

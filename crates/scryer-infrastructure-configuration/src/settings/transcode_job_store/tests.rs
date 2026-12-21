@@ -308,7 +308,7 @@ async fn every_column_reads_back_as_written() {
     written.output_path = Some("/synthetic-scratch/job-a/r3-joined.mkv".to_string());
     written.output_size = Some(30);
     written.output_blake3 = Some("ab".repeat(32));
-    written.reason = Some(refusal::PASS_FAILED.to_string());
+    written.reason = Some(refusal::TranscodeJobReason::PassFailed);
     written.reason_facts = vec![
         RefusalFact::new(refusal::PASS_END_FACT, "PASS_FFMPEG_FAILED"),
         RefusalFact::new(refusal::MAX_RUNS_FACT, "3"),
@@ -329,6 +329,28 @@ async fn every_column_reads_back_as_written() {
     let mut expected = written.clone();
     expected.reason_facts.sort_by_key(|fact| fact.key);
     assert_eq!(read, expected);
+}
+
+#[tokio::test]
+async fn a_reason_is_stored_as_its_code_and_an_unknown_code_reads_as_none() {
+    let (store, pool) = store().await;
+    let mut written = job("job-a", "file-1", 0);
+    written.state = TranscodeJobState::Paused;
+    written.reason = Some(refusal::TranscodeJobReason::PausedByOperator);
+    store.insert_if_none_open(&written).await.unwrap();
+    let stored: String = sqlx::query_scalar("SELECT reason FROM transcode_jobs WHERE id = 'job-a'")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(stored, "TRANSCODE_JOB_PAUSED_BY_OPERATOR");
+
+    sqlx::query("UPDATE transcode_jobs SET reason = 'SYNTHETIC_UNKNOWN_REASON' WHERE id = 'job-a'")
+        .execute(&pool)
+        .await
+        .unwrap();
+    let read = store.get("job-a").await.unwrap().unwrap();
+    assert_eq!(read.reason, None);
+    assert_eq!(read.state, TranscodeJobState::Paused);
 }
 
 #[tokio::test]
@@ -586,8 +608,8 @@ async fn the_waiting_jobs_read_pages_in_queue_order_and_skips_started_and_ended_
         row.state = state;
         row.queued_by = Some(by.to_string());
         row.job_run_id = started.then(|| format!("run-{index}"));
-        row.reason =
-            (state == TranscodeJobState::Paused).then(|| refusal::PAUSED_BY_OPERATOR.to_string());
+        row.reason = (state == TranscodeJobState::Paused)
+            .then_some(refusal::TranscodeJobReason::PausedByOperator);
         row.started_by = JobTriggerSource::Manual;
         store.insert_if_none_open(&row).await.unwrap();
     }
@@ -623,7 +645,10 @@ async fn the_waiting_jobs_read_pages_in_queue_order_and_skips_started_and_ended_
         .find(|job| job.id == "job-1")
         .expect("paused job listed");
     assert_eq!(paused.state, TranscodeJobState::Paused);
-    assert_eq!(paused.reason.as_deref(), Some(refusal::PAUSED_BY_OPERATOR));
+    assert_eq!(
+        paused.reason,
+        Some(refusal::TranscodeJobReason::PausedByOperator)
+    );
     assert_eq!(paused.started_by, JobTriggerSource::Manual);
     assert_eq!(paused.waiting_for, None);
 

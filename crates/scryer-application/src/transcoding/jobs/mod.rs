@@ -460,11 +460,8 @@ pub struct TranscodeJob {
     pub output_size: Option<u64>,
     /// BLAKE3 of the joined file, hex.
     pub output_blake3: Option<String>,
-    /// A code from [`refusal`]: why the job failed, was refused, paused or
-    /// waits. A queued job whose last run an SSH host could not start or
-    /// lost carries that run's code from the SSH hosts' refusal list until
-    /// its next run starts.
-    pub reason: Option<String>,
+    /// Why the job failed, was refused, paused or waits.
+    pub reason: Option<refusal::TranscodeJobReason>,
     pub reason_facts: Vec<RefusalFact>,
     /// For people: a worker's or the join's own words. Never matched.
     pub detail: Option<String>,
@@ -541,7 +538,7 @@ pub struct WaitingTranscodeJob {
     pub state: TranscodeJobState,
     /// Why a paused job is paused, or why a queued one waits when its last
     /// try left a code.
-    pub reason: Option<String>,
+    pub reason: Option<refusal::TranscodeJobReason>,
     /// The facts behind the reason.
     pub reason_facts: Vec<RefusalFact>,
     pub queued_by: Option<String>,
@@ -561,7 +558,7 @@ impl WaitingTranscodeJob {
             title_id: job.title_id.clone(),
             episode_id: job.episode_id.clone(),
             state: job.state,
-            reason: job.reason.clone(),
+            reason: job.reason,
             reason_facts: job.reason_facts.clone(),
             queued_by: job.queued_by.clone(),
             queued_at: job.queued_at,

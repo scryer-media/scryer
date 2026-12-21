@@ -16,7 +16,7 @@ impl AppUseCase {
         state: &mut QueueState,
         job_ids: &[String],
         end: TranscodeJobState,
-        reason: Option<&'static str>,
+        reason: Option<super::TranscodeJobReason>,
         message: &str,
     ) -> AppResult<()> {
         let jobs: Vec<TranscodeJob> = job_ids

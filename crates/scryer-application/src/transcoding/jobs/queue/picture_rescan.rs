@@ -8,6 +8,7 @@
 
 use tracing::{info, warn};
 
+use super::super::refusal::TranscodeJobReason;
 use super::super::{TranscodeJobState, TranscodeSubject, plan, refusal};
 use crate::{AppResult, AppUseCase, MediaAnalysisOutcome, TitleMediaFile};
 
@@ -93,10 +94,10 @@ impl AppUseCase {
                 self.store_transcode_job(&mut state, current).await
             }
             Err(error) => {
-                let Some(reason) = error.validation_reason() else {
+                let Some(reason) = TranscodeJobReason::of_error(&error) else {
                     return Err(error);
                 };
-                info!(job_id = %job_id, reason, "a queued transcode job's source is not progressive or cannot be told; it is held for review");
+                info!(job_id = %job_id, reason = reason.code(), "a queued transcode job's source is not progressive or cannot be told; it is held for review");
                 self.end_transcode_job(
                     &mut state,
                     job_id,

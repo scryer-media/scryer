@@ -24,7 +24,7 @@ use chrono::{DateTime, Utc};
 use super::super::{
     TranscodeJob, TranscodeJobState, TranscodeLostRuns, TranscodePhaseDeaths, refusal,
 };
-use super::{QueueState, RequeueReason, TranscodeQueue};
+use super::{QueueState, RequeueReason, TranscodeJobReason, TranscodeQueue};
 use crate::{AppResult, AppUseCase, RefusalFact};
 
 /// Runs lost in a row without new finished segments before the job fails.
@@ -193,14 +193,14 @@ impl AppUseCase {
         if count >= LOST_RUN_LIMIT {
             let facts = vec![
                 RefusalFact::new(refusal::LOST_RUNS_FACT, count.to_string()),
-                RefusalFact::new(refusal::PASS_END_FACT, why.code.clone()),
+                RefusalFact::new(refusal::PASS_END_FACT, why.code.code()),
             ];
             return self
                 .end_transcode_job(
                     state,
                     job_id,
                     TranscodeJobState::Failed,
-                    Some(refusal::RUNS_KEPT_BEING_LOST),
+                    Some(TranscodeJobReason::RunsKeptBeingLost),
                     facts,
                     why.detail,
                     "the transcode job's runs kept being lost to their host or connection",
@@ -232,7 +232,7 @@ impl AppUseCase {
 /// back to the queue.
 pub(super) fn worker_away_reason(away: StdDuration) -> RequeueReason {
     RequeueReason {
-        code: refusal::WORKER_AWAY_TOO_LONG.to_string(),
+        code: TranscodeJobReason::WorkerAwayTooLong,
         facts: vec![RefusalFact::new(
             refusal::AWAY_SECONDS_FACT,
             away.as_secs().to_string(),

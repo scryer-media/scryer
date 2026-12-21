@@ -1005,7 +1005,7 @@ async fn a_real_disc_is_imported_through_its_disc_job() {
         &env.out.join("job-end.json"),
         &serde_json::json!({
             "state": format!("{:?}", ended.state),
-            "reason": ended.reason,
+            "reason": ended.reason.map(|reason| reason.code()),
             "facts": ended.reason_facts.iter().map(|fact| format!("{fact:?}")).collect::<Vec<_>>(),
             "detail": ended.detail,
             "seconds_total": total.as_secs_f64(),

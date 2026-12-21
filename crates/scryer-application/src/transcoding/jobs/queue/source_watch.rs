@@ -274,7 +274,7 @@ impl AppUseCase {
             &mut state,
             &ended,
             TranscodeJobState::Cancelled,
-            Some(refusal::SOURCE_MOVED),
+            Some(refusal::TranscodeJobReason::SourceMoved),
             "the source file was replaced, moved or deleted",
         )
         .await?;
