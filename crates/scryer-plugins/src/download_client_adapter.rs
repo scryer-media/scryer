@@ -2975,13 +2975,22 @@ mod tests {
             "sample",
         );
         let owned = map_history_item_from_completed(row, "client-1", "Sample", "sample");
-        assert_eq!(borrowed.id, owned.id);
-        assert_eq!(borrowed.title_name, "Sample.Release");
-        assert_eq!(borrowed.title_name, owned.title_name);
-        assert_eq!(borrowed.last_updated_at, owned.last_updated_at);
-        assert_eq!(borrowed.download_id, owned.download_id);
-        assert_eq!(borrowed.category, owned.category);
-        assert_eq!(borrowed.size_bytes, owned.size_bytes);
+        for item in [&borrowed, &owned] {
+            assert_eq!(item.id, "sample:native-7");
+            assert_eq!(item.download_client_item_id, "native-7");
+            assert_eq!(item.title_name, "Sample.Release");
+            assert_eq!(
+                item.last_updated_at.as_deref(),
+                Some("2026-05-02T00:00:00Z")
+            );
+            assert_eq!(item.download_id.as_deref(), Some("scryer-download:sample"));
+            assert_eq!(item.category.as_deref(), Some("movies"));
+            assert_eq!(item.size_bytes, Some(42));
+            assert_eq!(item.client_id, "client-1");
+            assert_eq!(item.client_name, "Sample");
+            assert_eq!(item.client_type, "sample");
+            assert_eq!(item.state, DownloadQueueState::Completed);
+        }
     }
 
     #[test]
