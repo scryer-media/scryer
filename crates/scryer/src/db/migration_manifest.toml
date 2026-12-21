@@ -5285,3 +5285,37 @@ kind = "rust"
 hook_id = "convert_indexer_client_protocols"
 engine = "all"
 scope = "all"
+
+[[migration]]
+version = 409
+description = "drop unread json columns"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0409_drop_unread_json_columns.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0409_drop_unread_json_columns.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 410
+description = "drop unread history event metadata"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0410_drop_history_event_metadata.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0410_drop_history_event_metadata.sql"
+engine = "postgres"
+scope = "all"

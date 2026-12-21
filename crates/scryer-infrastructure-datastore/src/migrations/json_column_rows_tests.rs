@@ -407,3 +407,50 @@ async fn indexer_client_protocols_become_bits() {
         "what cannot be read grants nothing"
     );
 }
+
+#[tokio::test]
+async fn the_unread_json_columns_go_and_their_rows_stay() {
+    let pool = pool_before().await;
+    exec(&pool, "PRAGMA foreign_keys = OFF;").await;
+    exec(
+        &pool,
+        r#"INSERT INTO history_events (id, event_type, message, occurred_at, created_at, metadata_json)
+           VALUES ('event-a', 'fixture', 'Message a', '2026-01-01', '2026-01-02', '{"a":1}'),
+                  ('event-b', 'fixture', 'Message b', '2026-01-03', '2026-01-04', NULL),
+                  ('event-c', 'fixture', 'Message c', '2026-01-05', '2026-01-06', 'not json');"#,
+    )
+    .await;
+
+    upgrade(&pool).await;
+
+    for (table, column) in [
+        ("collections", "special_movies_json"),
+        ("collections", "interstitial_genres_json"),
+        ("movie_entities", "genres_json"),
+        ("history_events", "metadata_json"),
+    ] {
+        let left: i64 =
+            sqlx::query_scalar("SELECT COUNT(*) FROM pragma_table_info(?1) WHERE name = ?2")
+                .bind(table)
+                .bind(column)
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+        assert_eq!(left, 0, "{table}.{column}");
+    }
+    let rows: Vec<(String, String, String)> =
+        sqlx::query_as("SELECT id, message, occurred_at FROM history_events ORDER BY id")
+            .fetch_all(&pool)
+            .await
+            .unwrap();
+    assert_eq!(
+        rows,
+        [
+            ("event-a", "Message a", "2026-01-01"),
+            ("event-b", "Message b", "2026-01-03"),
+            ("event-c", "Message c", "2026-01-05"),
+        ]
+        .map(|(id, message, at)| (id.to_string(), message.to_string(), at.to_string()))
+        .to_vec()
+    );
+}
