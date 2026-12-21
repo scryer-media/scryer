@@ -212,6 +212,12 @@ impl Drop for StrategyPlanScope {
     }
 }
 
+/// The reason in a Prowlarr refusal body. Read lossily, so a body with an
+/// invalid byte elsewhere still yields its reason; valid UTF-8 is borrowed.
+fn prowlarr_refusal_in(body: &[u8]) -> Option<&'static str> {
+    scryer_outbound_http::prowlarr_refusal_reason(&scryer_codec::text::utf8_lossy(body))
+}
+
 impl ComponentHost {
     #[cfg(test)]
     pub(crate) fn for_indexer(
@@ -297,12 +303,7 @@ impl ComponentHost {
             return;
         }
         let registry = scryer_outbound_http::RateLimitRegistry::indexers();
-        // Prowlarr writes UTF-8; a body that is not cannot be its
-        // disabled-indexer refusal.
-        let Some(reason) = scryer_codec::text::utf8(&response.body)
-            .ok()
-            .and_then(scryer_outbound_http::prowlarr_refusal_reason)
-        else {
+        let Some(reason) = prowlarr_refusal_in(&response.body) else {
             // Not Prowlarr's refusal of a disabled indexer: a limit's wait
             // carries no reason, so a lift never ends it.
             registry.annotate_destination_cooldown(destination, response.status, None);
@@ -2018,6 +2019,19 @@ mod tests {
         );
         host.finish_indexer_error_capture(true);
         assert_eq!(recorder.0.load(Ordering::SeqCst), 0);
+    }
+
+    #[test]
+    fn prowlarr_refusal_is_found_in_valid_and_damaged_bodies() {
+        let phrase = b"Indexer is disabled till 1/1/2099 due to recent failures.";
+        assert!(super::prowlarr_refusal_in(phrase).is_some());
+        let mut damaged = vec![0xff, 0xfe];
+        damaged.extend_from_slice(phrase);
+        assert_eq!(
+            super::prowlarr_refusal_in(&damaged),
+            super::prowlarr_refusal_in(phrase)
+        );
+        assert_eq!(super::prowlarr_refusal_in(b"\xffQuery Limit reached"), None);
     }
 
     #[tokio::test]
