@@ -8,6 +8,11 @@ use scryer_application::{
 /// attempt after this long. Matches the stale-import recovery window.
 const PASSWORD_RETRY_UNCERTAIN_TIMEOUT: chrono::Duration = chrono::Duration::minutes(45);
 
+/// A `tracked_state` bind argument: the state's stored code.
+fn tracked_state_arg(state: scryer_domain::TrackedDownloadState) -> SqlArg {
+    SqlArg::Text(state.as_str().to_owned())
+}
+
 /// The stored `password_retry_state` (and the matching identity `detail`):
 /// the retry's ownership claim plus the markers later steps add. Only Scryer
 /// writes it; fields keep their released names and an absent marker is
@@ -68,8 +73,9 @@ async fn expired_uncertain_password_retry(
     let Some(row) = SqlRuntime::fetch_optional(SqlExec::Tx(tx),
         "SELECT s.password_retry_state, st.updated_at FROM download_submissions s
          JOIN download_identity_states st ON st.identity_key = {} AND st.canonical_download_id = s.id
-         WHERE s.id = {} AND s.password_retry_state IS NOT NULL AND st.tracked_state = 'failed' AND st.reason = {}",
+         WHERE s.id = {} AND s.password_retry_state IS NOT NULL AND st.tracked_state = {} AND st.reason = {}",
         &[SqlArg::Text(format!("download:{id}")), SqlArg::Text(id.to_owned()),
+          tracked_state_arg(scryer_domain::TrackedDownloadState::Failed),
           SqlArg::Text(DOWNLOAD_PASSWORD_RETRY_REASON.into())]).await? else {
         return Ok(None);
     };
@@ -184,11 +190,12 @@ impl DownloadSubmissionStore {
                 detail.confirmed = Some(true);
                 let detail_text = if terminal { None } else { Some(detail.encode()?) };
                 SqlRuntime::execute(SqlExec::Tx(tx),
-                    "UPDATE download_identity_states SET tracked_state = 'downloading', reason = NULL, detail = NULL, updated_at = {} WHERE identity_key = {}",
-                    &[SqlArg::Timestamp(Utc::now()),
+                    "UPDATE download_identity_states SET tracked_state = {}, reason = NULL, detail = NULL, updated_at = {} WHERE identity_key = {}",
+                    &[tracked_state_arg(scryer_domain::TrackedDownloadState::Downloading),
+                      SqlArg::Timestamp(Utc::now()),
                       SqlArg::Text(format!("download:{id}"))]).await?;
-                SqlRuntime::execute(SqlExec::Tx(tx), "UPDATE download_submissions SET tracked_state = 'downloading', password_retry_state = {} WHERE id = {}", &[SqlArg::OptText(detail_text), SqlArg::Text(id.clone())]).await?;
-                SqlRuntime::execute(SqlExec::Tx(tx), "UPDATE download_cleanup SET tracked_state = 'downloading', updated_at = {} WHERE download_id = {}", &[SqlArg::Timestamp(Utc::now()), SqlArg::Text(id.clone())]).await?;
+                SqlRuntime::execute(SqlExec::Tx(tx), "UPDATE download_submissions SET tracked_state = {}, password_retry_state = {} WHERE id = {}", &[tracked_state_arg(scryer_domain::TrackedDownloadState::Downloading), SqlArg::OptText(detail_text), SqlArg::Text(id.clone())]).await?;
+                SqlRuntime::execute(SqlExec::Tx(tx), "UPDATE download_cleanup SET tracked_state = {}, updated_at = {} WHERE download_id = {}", &[tracked_state_arg(scryer_domain::TrackedDownloadState::Downloading), SqlArg::Timestamp(Utc::now()), SqlArg::Text(id.clone())]).await?;
                 SqlRuntime::execute(SqlExec::Tx(tx), "UPDATE downloads SET terminal_at = NULL WHERE id = {}", &[SqlArg::Text(id)]).await?;
                 Ok(true)
             })
@@ -255,11 +262,13 @@ impl DownloadSubmissionStore {
                      JOIN download_client_bindings b ON b.download_id = s.id
                      JOIN download_identity_states st ON st.identity_key = {} AND st.canonical_download_id = s.id
                      WHERE s.id = {} AND b.client_config_id = {} AND b.client_type_snapshot = {}
-                       AND b.native_item_id = {} AND b.ended_at IS NULL AND st.tracked_state = 'failed'
+                       AND b.native_item_id = {} AND b.ended_at IS NULL AND st.tracked_state = {}
                        AND st.reason IN ({}, {}, {}) AND s.title_id = {}",
                     &[SqlArg::Text(format!("download:{id}")), SqlArg::Text(id.clone()),
                       SqlArg::OptText(claim.source.client_id.clone()), SqlArg::Text(claim.source.client_type.clone()),
-                      SqlArg::Text(claim.source.item_id.clone()), SqlArg::Text(DOWNLOAD_PASSWORD_REQUIRED_REASON.into()),
+                      SqlArg::Text(claim.source.item_id.clone()),
+                      tracked_state_arg(scryer_domain::TrackedDownloadState::Failed),
+                      SqlArg::Text(DOWNLOAD_PASSWORD_REQUIRED_REASON.into()),
                       SqlArg::Text(DOWNLOAD_PASSWORD_AMBIGUOUS_REASON.into()), SqlArg::Text(replaceable_reason.into()),
                       SqlArg::Text(claim.authorized_title_id.clone())]).await?;
                 let Some(row) = row else { return Ok(DownloadPasswordRetryClaimOutcome::Busy); };

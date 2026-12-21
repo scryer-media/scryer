@@ -222,7 +222,7 @@ impl ImportRepository for ImportStore {
                 let Some((_, status, payload, result)) = imports.iter().find(|(id, ..)| id == &import_id) else {
                     return Ok(false);
                 };
-                if status != "completed"
+                if ImportStatus::parse(status) != Some(ImportStatus::Completed)
                     || payload[scryer_application::DISC_DOWNLOAD_KEPT_PAYLOAD_KEY].as_bool() != Some(true)
                 {
                     return Ok(false);
@@ -365,7 +365,7 @@ impl ImportRepository for ImportStore {
                         return Err(AppError::validation_refused(crate::error_reasons::WORKFLOW_DISC_DOWNLOAD_KEPT, "a disc import of this download placed a file copied from it, so its sources stay; remove the download to let it go"));
                     }
                     if listed {
-                        if status != "completed" {
+                        if ImportStatus::parse(&status) != Some(ImportStatus::Completed) {
                             return Err(AppError::validation_refused(crate::error_reasons::WORKFLOW_IMPORT_RELEASE_STALE, "the import changed while its release was requested; refresh the queue"));
                         }
                         if held {
