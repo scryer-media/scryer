@@ -1,11 +1,9 @@
 use std::collections::BTreeMap;
-use std::io::Cursor;
 use std::sync::Arc;
 use std::time::Duration;
 
 use async_trait::async_trait;
 use chrono::Utc;
-use quick_xml::Reader;
 use quick_xml::events::{BytesStart, Event};
 use scryer_application::{
     AppError, AppResult, CapturedIndexerHttpResponse, EstimatedCost, ExpectedValueHint,
@@ -22,7 +20,6 @@ use scryer_outbound_http::{
     DestinationKey, HostKey, OutboundHttpClient, OutboundHttpError, RateLimitRegistry,
     RequestPolicy, indexer_reqwest_client,
 };
-use serde_json::Value;
 use tokio_util::sync::CancellationToken;
 
 const DIRECT_NAB_CAPS_USER_AGENT: &str = "scryer-indexer-caps/0.1";
@@ -43,7 +40,7 @@ impl DirectNabConfig {
         let value = config
             .config_json
             .as_deref()
-            .map(serde_json::from_str::<Value>)
+            .map(crate::json_scalar::ConfigObject::parse)
             .transpose()
             .map_err(|error| {
                 AppError::validation_refused(
@@ -51,11 +48,10 @@ impl DirectNabConfig {
                     format!("indexer config_json is invalid: {error}"),
                 )
             })?
-            .unwrap_or(Value::Null);
+            .unwrap_or_default();
 
         let raw_base_url = value
-            .get("base_url")
-            .and_then(Value::as_str)
+            .str("base_url")
             .or_else(|| (!config.base_url.trim().is_empty()).then_some(config.base_url.as_str()))
             .unwrap_or_default()
             .trim();
@@ -72,8 +68,7 @@ impl DirectNabConfig {
         }
 
         let api_key = value
-            .get("api_key")
-            .and_then(Value::as_str)
+            .str("api_key")
             .map(str::trim)
             .filter(|value| !value.is_empty())
             .map(str::to_string);
@@ -82,8 +77,7 @@ impl DirectNabConfig {
             .and_then(|parts| parts.api_path.clone())
             .or_else(|| {
                 value
-                    .get("api_path")
-                    .and_then(Value::as_str)
+                    .str("api_path")
                     .map(str::trim)
                     .filter(|value| !value.is_empty())
                     .map(str::to_string)
@@ -93,7 +87,7 @@ impl DirectNabConfig {
             normalized_connection
                 .as_ref()
                 .and_then(|parts| parts.additional_params.as_deref()),
-            value.get("additional_params").and_then(Value::as_str),
+            value.str("additional_params"),
         );
 
         Ok(Self {
@@ -615,13 +609,15 @@ impl IndexerCapsSnapshotRefresher for DirectNabCapsSnapshotRefresher {
                 )));
             }
         };
-        tally.note_response(&CapturedIndexerHttpResponse {
+        let captured = CapturedIndexerHttpResponse {
             status: status.as_u16(),
             headers: Vec::new(),
-            body: body.clone(),
-        });
+            body,
+        };
+        tally.note_response(&captured);
+        let body = captured.body;
         if !status.is_success() {
-            let body_snippet = String::from_utf8_lossy(&body);
+            let body_snippet = scryer_codec::text::utf8_lossy(&body);
             record_caps_scheduler_feedback(
                 self.upstream_scheduler.as_ref(),
                 scheduler_lease,
@@ -729,14 +725,22 @@ async fn record_caps_scheduler_feedback(
 }
 
 pub fn parse_caps_snapshot_xml(body: &[u8]) -> AppResult<IndexerCapsSnapshot> {
-    let mut reader = Reader::from_reader(Cursor::new(body));
-    reader.config_mut().trim_text(true);
-    reader.config_mut().expand_empty_elements = true;
+    let invalid = |error: scryer_codec::xml::XmlError| {
+        AppError::Repository(format!("indexer returned invalid caps XML: {error}"))
+    };
+    // The reply is already capped at `MAX_CAPS_RESPONSE_BYTES` when read.
+    let mut reader = scryer_codec::xml::reader_bounded(
+        body,
+        scryer_codec::xml::Limits {
+            max_bytes: MAX_CAPS_RESPONSE_BYTES,
+            ..scryer_codec::xml::Limits::DEFAULT
+        },
+    )
+    .map_err(invalid)?;
     let mut depth = 0_usize;
     let mut saw_root = false;
     let mut saw_declaration = false;
     let mut saw_doctype = false;
-    let mut buf = Vec::new();
     let mut snapshot = IndexerCapsSnapshot {
         parser_version: scryer_domain::INDEXER_CAPS_PARSER_VERSION,
         ..Default::default()
@@ -744,110 +748,45 @@ pub fn parse_caps_snapshot_xml(body: &[u8]) -> AppResult<IndexerCapsSnapshot> {
     let mut categories = BTreeMap::<String, IndexerCategoryDescriptor>::new();
 
     loop {
-        match reader.read_event_into(&mut buf) {
-            Ok(Event::Start(element)) => {
-                if depth == 0 {
-                    if saw_root || !matches!(element.name().as_ref(), "caps" | "error") {
-                        return Err(AppError::Repository(
-                            "indexer returned an invalid caps document root".into(),
-                        ));
-                    }
-                    saw_root = true;
-                }
-                depth += 1;
-                for attribute in element.attributes() {
-                    attribute.map_err(|error| {
-                        AppError::Repository(format!(
-                            "indexer returned invalid caps XML attributes: {error}"
-                        ))
-                    })?;
-                }
-                match element.name().as_ref() {
-                    "error" => return Err(parse_caps_newznab_error(&element)?),
-                    "searching" => snapshot.searching_present = true,
-                    "server" => {
-                        snapshot.server_title = attr_value(&element, "title")?;
-                    }
-                    "limits" => {
-                        snapshot.limits_default = attr_i64(&element, "default")?;
-                        snapshot.limits_max = attr_i64(&element, "max")?;
-                    }
-                    "search" => {
-                        snapshot.search = Some(parse_caps_node(&element)?);
-                    }
-                    "tv-search" => {
-                        snapshot.tv_search = Some(parse_caps_node(&element)?);
-                    }
-                    "movie-search" => {
-                        snapshot.movie_search = Some(parse_caps_node(&element)?);
-                    }
-                    "music-search" => {
-                        snapshot.music_search = Some(parse_caps_node(&element)?);
-                    }
-                    "audio-search" => {
-                        snapshot.audio_search = Some(parse_caps_node(&element)?);
-                    }
-                    "book-search" => {
-                        snapshot.book_search = Some(parse_caps_node(&element)?);
-                    }
-                    "category" | "subcat" => {
-                        if let Some(id) = attr_value(&element, "id")?
-                            .map(|value| value.trim().to_string())
-                            .filter(|value| !value.is_empty())
-                        {
-                            let label = attr_value(&element, "name")?
-                                .map(|value| value.trim().to_string())
-                                .filter(|value| !value.is_empty());
-                            categories
-                                .entry(id.clone())
-                                .and_modify(|existing| {
-                                    if existing.label.is_none() && label.is_some() {
-                                        existing.label = label.clone();
-                                    }
-                                })
-                                .or_insert_with(|| IndexerCategoryDescriptor {
-                                    value: id,
-                                    label,
-                                    value_kind: IndexerCategoryValueKind::Numeric,
-                                    facets: Vec::new(),
-                                });
-                        }
-                    }
-                    _ => {}
-                }
-            }
-            Ok(Event::End(_)) => {
+        let (element, empty) = match reader.read_event().map_err(invalid)? {
+            Event::Start(element) => (element, false),
+            // `<a/>` is a whole element: it opens no level.
+            Event::Empty(element) => (element, true),
+            Event::End(_) => {
                 depth = depth.checked_sub(1).ok_or_else(|| {
                     AppError::Repository("indexer returned unmatched caps XML closing tag".into())
                 })?;
+                continue;
             }
-            Ok(Event::Text(text)) if depth == 0 && !text.as_ref().trim().is_empty() => {
+            Event::Text(text) if depth == 0 && !text.as_ref().trim().is_empty() => {
                 return Err(AppError::Repository(
                     "indexer returned text outside the caps document".into(),
                 ));
             }
-            Ok(Event::Decl(_)) => {
+            Event::Decl(_) => {
                 if saw_root || saw_declaration || saw_doctype {
                     return Err(AppError::Repository(
                         "indexer returned a misplaced caps XML declaration".into(),
                     ));
                 }
                 saw_declaration = true;
+                continue;
             }
-            Ok(Event::DocType(_)) => {
+            Event::DocType(_) => {
                 if saw_root || saw_doctype {
                     return Err(AppError::Repository(
                         "indexer returned a misplaced caps XML doctype".into(),
                     ));
                 }
                 saw_doctype = true;
+                continue;
             }
-            Ok(Event::CData(_)) if depth == 0 => {
+            Event::CData(_) if depth == 0 => {
                 return Err(AppError::Repository(
                     "indexer returned an invalid caps document".into(),
                 ));
             }
-            Ok(Event::Eof) => {
+            Event::Eof => {
                 if !saw_root || depth != 0 {
                     return Err(AppError::Repository(
                         "indexer returned an empty or incomplete caps document".into(),
@@ -855,14 +794,83 @@ pub fn parse_caps_snapshot_xml(body: &[u8]) -> AppResult<IndexerCapsSnapshot> {
                 }
                 break;
             }
-            Err(error) => {
-                return Err(AppError::Repository(format!(
-                    "indexer returned invalid caps XML: {error}"
-                )));
+            Event::Text(_)
+            | Event::CData(_)
+            | Event::Comment(_)
+            | Event::PI(_)
+            | Event::GeneralRef(_) => continue,
+        };
+        if depth == 0 {
+            if saw_root || !matches!(element.name().as_ref(), "caps" | "error") {
+                return Err(AppError::Repository(
+                    "indexer returned an invalid caps document root".into(),
+                ));
+            }
+            saw_root = true;
+        }
+        if !empty {
+            depth += 1;
+        }
+        for attribute in element.attributes() {
+            attribute.map_err(|error| {
+                AppError::Repository(format!(
+                    "indexer returned invalid caps XML attributes: {error}"
+                ))
+            })?;
+        }
+        match element.name().as_ref() {
+            "error" => return Err(parse_caps_newznab_error(&element)?),
+            "searching" => snapshot.searching_present = true,
+            "server" => {
+                snapshot.server_title = attr_value(&element, "title")?;
+            }
+            "limits" => {
+                snapshot.limits_default = attr_i64(&element, "default")?;
+                snapshot.limits_max = attr_i64(&element, "max")?;
+            }
+            "search" => {
+                snapshot.search = Some(parse_caps_node(&element)?);
+            }
+            "tv-search" => {
+                snapshot.tv_search = Some(parse_caps_node(&element)?);
+            }
+            "movie-search" => {
+                snapshot.movie_search = Some(parse_caps_node(&element)?);
+            }
+            "music-search" => {
+                snapshot.music_search = Some(parse_caps_node(&element)?);
+            }
+            "audio-search" => {
+                snapshot.audio_search = Some(parse_caps_node(&element)?);
+            }
+            "book-search" => {
+                snapshot.book_search = Some(parse_caps_node(&element)?);
+            }
+            "category" | "subcat" => {
+                if let Some(id) = attr_value(&element, "id")?
+                    .map(|value| value.trim().to_string())
+                    .filter(|value| !value.is_empty())
+                {
+                    let label = attr_value(&element, "name")?
+                        .map(|value| value.trim().to_string())
+                        .filter(|value| !value.is_empty());
+                    categories
+                        .entry(id.clone())
+                        .and_modify(|existing| {
+                            if existing.label.is_none() && label.is_some() {
+                                existing.label = label.clone();
+                            }
+                        })
+                        .or_insert_with(|| IndexerCategoryDescriptor {
+                            value: id,
+                            label,
+                            value_kind: IndexerCategoryValueKind::Numeric,
+                            facets: Vec::new(),
+                        });
+                }
             }
             _ => {}
         }
-        buf.clear();
     }
 
     if !categories.is_empty() {
@@ -927,7 +935,11 @@ fn attr_value(element: &BytesStart<'_>, key: &str) -> AppResult<Option<String>> 
             ))
         })?;
         if attribute.key.as_ref() == key {
-            return Ok(Some(attribute.value.into_owned()));
+            // Entities are resolved; an unknown entity keeps the raw text,
+            // as every value did before, rather than refusing the document.
+            let value = scryer_codec::xml::attr_value(&attribute)
+                .unwrap_or_else(|_| attribute.value.clone());
+            return Ok(Some(value.into_owned()));
         }
     }
 

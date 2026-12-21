@@ -1,11 +1,9 @@
 use std::collections::{BTreeSet, HashMap, HashSet};
-use std::io::Cursor;
 use std::sync::Arc;
 use std::time::Duration;
 
 use async_trait::async_trait;
 use futures_util::{StreamExt, stream};
-use quick_xml::Reader;
 use quick_xml::events::{BytesStart, Event};
 use reqwest::StatusCode;
 use scryer_application::{
@@ -19,6 +17,7 @@ use scryer_application::{
     external_import::{EXTERNAL_IMPORT_HOST_RPS_LANE, EXTERNAL_IMPORT_HOST_RPS_PROFILE},
     indexer_error_history_is_persistable, indexer_response_content_type, unknown_indexer_error,
 };
+use scryer_codec::json::{JsonError, Limits as JsonLimits};
 use scryer_domain::{
     ConfigFieldDef, ConfigFieldRole, ConfigFieldType, ConfigFieldValueSource,
     IndexerCapsSearchNode as DomainCapsSearchNode, IndexerCapsSnapshot as DomainCapsSnapshot,
@@ -32,8 +31,9 @@ use scryer_outbound_http::{
     RequestPolicy, indexer_reqwest_client, prowlarr_refusal_reason,
 };
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
 use tokio::sync::RwLock;
+
+use crate::json_scalar::{ConfigObject, Scalar, owned_scalar};
 use tracing::{debug, warn};
 
 pub const PROWLARR_PROVIDER_TYPE: &str = "prowlarr";
@@ -42,6 +42,14 @@ const USER_AGENT: &str = "scryer-prowlarr/0.1";
 const PROWLARR_CHILD_CAPS_FETCH_CONCURRENCY: usize = 8;
 /// Keep Prowlarr diagnostics aligned with the plugin host's accepted-response limit.
 const PROWLARR_RESPONSE_MAX_BYTES: usize = 50 * 1024 * 1024;
+/// Bounds for decoding a Prowlarr management answer. The captured body is
+/// already capped at [`PROWLARR_RESPONSE_MAX_BYTES`]; the indexer list is the
+/// largest answer, a few kilobytes per indexer, and is decoded into typed
+/// resources that keep only the fields read here.
+const PROWLARR_JSON_LIMITS: JsonLimits = JsonLimits {
+    max_bytes: PROWLARR_RESPONSE_MAX_BYTES,
+    max_depth: JsonLimits::DEFAULT.max_depth,
+};
 
 /// One generation of Prowlarr's management API.
 ///
@@ -136,22 +144,22 @@ impl ProwlarrApiGeneration {
         }
     }
 
-    fn decode_system_status(self, body: &[u8]) -> serde_json::Result<ProwlarrSystemStatus> {
+    fn decode_system_status(self, body: &[u8]) -> Result<ProwlarrSystemStatus, JsonError> {
         match self {
             // The internal models are the `/api/v1` wire shape.
-            Self::ApiV1 => serde_json::from_slice(body),
+            Self::ApiV1 => scryer_codec::json::from_slice_bounded(body, PROWLARR_JSON_LIMITS),
         }
     }
 
-    fn decode_indexers(self, body: &[u8]) -> serde_json::Result<Vec<ProwlarrIndexerResource>> {
+    fn decode_indexers(self, body: &[u8]) -> Result<Vec<ProwlarrIndexerResource>, JsonError> {
         match self {
-            Self::ApiV1 => serde_json::from_slice(body),
+            Self::ApiV1 => scryer_codec::json::from_slice_bounded(body, PROWLARR_JSON_LIMITS),
         }
     }
 
-    fn decode_app_profiles(self, body: &[u8]) -> serde_json::Result<Vec<ProwlarrAppProfile>> {
+    fn decode_app_profiles(self, body: &[u8]) -> Result<Vec<ProwlarrAppProfile>, JsonError> {
         match self {
-            Self::ApiV1 => serde_json::from_slice(body),
+            Self::ApiV1 => scryer_codec::json::from_slice_bounded(body, PROWLARR_JSON_LIMITS),
         }
     }
 
@@ -359,25 +367,19 @@ impl ProwlarrConfig {
         let value = config
             .config_json
             .as_deref()
-            .map(serde_json::from_str::<Value>)
+            .map(ConfigObject::parse)
             .transpose()
             .map_err(|error| format!("Prowlarr config_json is invalid: {error}"))?
-            .unwrap_or(Value::Null);
+            .unwrap_or_default();
 
         let base_url = value
-            .get("base_url")
-            .and_then(Value::as_str)
+            .str("base_url")
             .or_else(|| (!config.base_url.trim().is_empty()).then_some(config.base_url.as_str()))
             .unwrap_or_default()
             .trim()
             .trim_end_matches('/')
             .to_string();
-        let api_key = value
-            .get("api_key")
-            .and_then(Value::as_str)
-            .unwrap_or_default()
-            .trim()
-            .to_string();
+        let api_key = value.str("api_key").unwrap_or_default().trim().to_string();
 
         if base_url.is_empty() {
             return Err("Prowlarr requires a base_url".to_string());
@@ -547,8 +549,10 @@ struct ProwlarrIndexerResource {
 struct ProwlarrIndexerField {
     #[serde(default)]
     name: String,
-    #[serde(default)]
-    value: Option<serde_json::Value>,
+    /// Prowlarr sends numbers, strings, booleans, lists and objects here;
+    /// only scalars are read, so lists and objects are skipped unbuilt.
+    #[serde(default, deserialize_with = "owned_scalar")]
+    value: Scalar<'static>,
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]
@@ -615,6 +619,16 @@ pub struct ProwlarrCapsSnapshot {
     pub audio_search: ProwlarrCapsSearchNode,
     #[serde(default)]
     pub book_search: ProwlarrCapsSearchNode,
+}
+
+/// The stored `config_json` of a managed child: its Newznab/Torznab
+/// passthrough under the parent Prowlarr. Field order is the stored order.
+#[derive(Serialize)]
+struct ManagedChildConfig<'a> {
+    base_url: String,
+    api_key: &'a str,
+    api_path: &'static str,
+    imdb_id_format: &'static str,
 }
 
 // `Eq` is out because the imported seed ratio is an `f64`.
@@ -766,7 +780,11 @@ impl ProwlarrErrorCapture {
                 if let Some(tally) = tally {
                     tally.note_response(&response);
                 }
-                let reason = prowlarr_refusal_reason(&String::from_utf8_lossy(&response.body));
+                // Prowlarr writes UTF-8; a body that is not cannot be its
+                // disabled-indexer refusal.
+                let reason = scryer_codec::text::utf8(&response.body)
+                    .ok()
+                    .and_then(prowlarr_refusal_reason);
                 self.record(operation, response).await;
                 reason
             }
@@ -949,10 +967,7 @@ impl ProwlarrManagementClient {
             .fetch_child_caps_snapshot(self.config()?, indexer_id)
             .await
             .map_err(ProwlarrRequestError::into_app_error)?;
-        let raw = serialize_caps_snapshot(Some(&snapshot), &[])
-            .ok_or_else(|| AppError::Repository("Cannot serialize child capabilities".into()))?;
-        let mut snapshot: DomainCapsSnapshot =
-            serde_json::from_str(&raw).map_err(|error| AppError::Repository(error.to_string()))?;
+        let mut snapshot = caps_snapshot_to_domain(&snapshot, &[]);
         // Parent management learned the category tree from the child resource;
         // a caps-only refresh must retain it without resyncing every child.
         if let Some(previous) =
@@ -995,7 +1010,12 @@ impl ProwlarrManagementClient {
             .get_decoded(
                 self.current_generation().indexer_status_path(),
                 IndexerErrorOperation::ManagementSync,
-                |body| serde_json::from_slice::<Vec<IndexerStatus>>(body),
+                |body| {
+                    scryer_codec::json::from_slice_bounded::<Vec<IndexerStatus>>(
+                        body,
+                        PROWLARR_JSON_LIMITS,
+                    )
+                },
             )
             .await?;
         let now = chrono::Utc::now();
@@ -1074,7 +1094,7 @@ impl ProwlarrManagementClient {
         &self,
         path: &str,
         operation: IndexerErrorOperation,
-        decode: impl FnOnce(&[u8]) -> serde_json::Result<T>,
+        decode: impl FnOnce(&[u8]) -> Result<T, JsonError>,
     ) -> AppResult<T> {
         self.get_decoded_with_response(path, operation, decode)
             .await
@@ -1088,7 +1108,7 @@ impl ProwlarrManagementClient {
         &self,
         path: &str,
         operation: IndexerErrorOperation,
-        decode: impl FnOnce(&[u8]) -> serde_json::Result<T>,
+        decode: impl FnOnce(&[u8]) -> Result<T, JsonError>,
     ) -> Result<(T, CapturedIndexerHttpResponse), ProwlarrRequestError> {
         let captured = self.get_success_response(path, operation).await?;
         match decode(&captured.body) {
@@ -1718,15 +1738,15 @@ fn build_managed_child_plan(
     })
     .collect::<Vec<_>>();
 
-    let config_json = serde_json::json!({
-        "base_url": generation.child_base_url(&config.base_url, indexer.id),
-        "api_key": config.api_key,
-        "api_path": generation.child_api_path(),
-        "imdb_id_format": "canonical",
-    });
+    let config_json = ManagedChildConfig {
+        base_url: generation.child_base_url(&config.base_url, indexer.id),
+        api_key: &config.api_key,
+        api_path: generation.child_api_path(),
+        imdb_id_format: "canonical",
+    };
     let caps_snapshot_json =
         serialize_caps_snapshot(caps_snapshot.as_ref(), &indexer.capabilities.categories);
-    let managed_metadata_json = serde_json::to_string(&ManagedChildMetadata {
+    let managed_metadata_json = scryer_codec::json::to_string(&ManagedChildMetadata {
         indexer_id: indexer.id,
         protocol: indexer.protocol.clone(),
         app_profile_id: indexer.app_profile_id,
@@ -1763,7 +1783,7 @@ fn build_managed_child_plan(
         child_key: indexer.id.to_string(),
         name,
         provider_type: provider_type.to_string(),
-        config_json: serde_json::to_string(&config_json).ok()?,
+        config_json: scryer_codec::json::to_string(&config_json).ok()?,
         is_enabled: indexer.enable,
         enable_interactive_search,
         enable_auto_search: enable_rss || enable_automatic_search,
@@ -1780,11 +1800,11 @@ fn build_managed_child_plan(
 fn prowlarr_field_value<'a>(
     fields: &'a [ProwlarrIndexerField],
     name: &str,
-) -> Option<&'a serde_json::Value> {
+) -> Option<&'a Scalar<'static>> {
     fields
         .iter()
         .find(|field| field.name.eq_ignore_ascii_case(name))
-        .and_then(|field| field.value.as_ref())
+        .map(|field| &field.value)
         .filter(|value| !value.is_null())
 }
 
@@ -1908,7 +1928,7 @@ fn map_http_error(
     body: &[u8],
     retry_after_seconds: Option<i64>,
 ) -> ProwlarrRequestError {
-    let body_text = String::from_utf8_lossy(body).trim().to_string();
+    let body_text = scryer_codec::text::utf8_lossy(body).trim().to_string();
     match status.as_u16() {
         400 => ProwlarrRequestError::InvalidConfig(non_empty_or(
             body_text,
@@ -1956,56 +1976,64 @@ fn default_true() -> bool {
 }
 
 fn parse_caps_snapshot(body: &[u8]) -> Result<ProwlarrCapsSnapshot, ProwlarrRequestError> {
-    let mut reader = Reader::from_reader(Cursor::new(body));
-    reader.config_mut().trim_text(true);
-    let mut buf = Vec::new();
+    let invalid = |error: scryer_codec::xml::XmlError| {
+        ProwlarrRequestError::Unsupported(format!("Prowlarr returned invalid caps XML: {error}"))
+    };
+    // The captured body is already capped at the accepted-response limit.
+    let mut reader = scryer_codec::xml::reader_bounded(
+        body,
+        scryer_codec::xml::Limits {
+            max_bytes: PROWLARR_RESPONSE_MAX_BYTES,
+            ..scryer_codec::xml::Limits::DEFAULT
+        },
+    )
+    .map_err(invalid)?;
     let mut snapshot = ProwlarrCapsSnapshot {
         parser_version: scryer_domain::INDEXER_CAPS_PARSER_VERSION,
         ..Default::default()
     };
 
     loop {
-        match reader.read_event_into(&mut buf) {
-            Ok(Event::Start(element)) | Ok(Event::Empty(element)) => {
-                match element.name().as_ref() {
-                    "searching" => snapshot.searching_present = true,
-                    "server" => {
-                        snapshot.server_title = attr_value(&element, "title")?;
-                    }
-                    "limits" => {
-                        snapshot.limits_default = attr_i64(&element, "default")?;
-                        snapshot.limits_max = attr_i64(&element, "max")?;
-                    }
-                    "search" => {
-                        snapshot.search = parse_caps_node(&element)?;
-                    }
-                    "tv-search" => {
-                        snapshot.tv_search = parse_caps_node(&element)?;
-                    }
-                    "movie-search" => {
-                        snapshot.movie_search = parse_caps_node(&element)?;
-                    }
-                    "music-search" => {
-                        snapshot.music_search = parse_caps_node(&element)?;
-                    }
-                    "audio-search" => {
-                        snapshot.audio_search = parse_caps_node(&element)?;
-                    }
-                    "book-search" => {
-                        snapshot.book_search = parse_caps_node(&element)?;
-                    }
-                    _ => {}
+        match reader.read_event().map_err(invalid)? {
+            Event::Start(element) | Event::Empty(element) => match element.name().as_ref() {
+                "searching" => snapshot.searching_present = true,
+                "server" => {
+                    snapshot.server_title = attr_value(&element, "title")?;
                 }
-            }
-            Ok(Event::Eof) => break,
-            Err(error) => {
-                return Err(ProwlarrRequestError::Unsupported(format!(
-                    "Prowlarr returned invalid caps XML: {error}"
-                )));
-            }
-            _ => {}
+                "limits" => {
+                    snapshot.limits_default = attr_i64(&element, "default")?;
+                    snapshot.limits_max = attr_i64(&element, "max")?;
+                }
+                "search" => {
+                    snapshot.search = parse_caps_node(&element)?;
+                }
+                "tv-search" => {
+                    snapshot.tv_search = parse_caps_node(&element)?;
+                }
+                "movie-search" => {
+                    snapshot.movie_search = parse_caps_node(&element)?;
+                }
+                "music-search" => {
+                    snapshot.music_search = parse_caps_node(&element)?;
+                }
+                "audio-search" => {
+                    snapshot.audio_search = parse_caps_node(&element)?;
+                }
+                "book-search" => {
+                    snapshot.book_search = parse_caps_node(&element)?;
+                }
+                _ => {}
+            },
+            Event::Eof => break,
+            Event::End(_)
+            | Event::Text(_)
+            | Event::CData(_)
+            | Event::Comment(_)
+            | Event::Decl(_)
+            | Event::PI(_)
+            | Event::DocType(_)
+            | Event::GeneralRef(_) => {}
         }
-        buf.clear();
     }
 
     Ok(snapshot)
@@ -2038,8 +2066,16 @@ fn serialize_caps_snapshot(
     snapshot: Option<&ProwlarrCapsSnapshot>,
     categories: &[ProwlarrCategory],
 ) -> Option<String> {
-    let snapshot = snapshot?;
-    serde_json::to_string(&DomainCapsSnapshot {
+    scryer_codec::json::to_string(&caps_snapshot_to_domain(snapshot?, categories)).ok()
+}
+
+/// The child's caps snapshot in the stored domain shape, with the indexer's
+/// category tree folded in.
+fn caps_snapshot_to_domain(
+    snapshot: &ProwlarrCapsSnapshot,
+    categories: &[ProwlarrCategory],
+) -> DomainCapsSnapshot {
+    DomainCapsSnapshot {
         parser_version: snapshot.parser_version,
         searching_present: snapshot.searching_present,
         server_title: snapshot.server_title.clone(),
@@ -2052,8 +2088,7 @@ fn serialize_caps_snapshot(
         audio_search: caps_node_to_domain(&snapshot.audio_search),
         book_search: caps_node_to_domain(&snapshot.book_search),
         categories: caps_categories_to_domain(categories),
-    })
-    .ok()
+    }
 }
 
 fn caps_categories_to_domain(categories: &[ProwlarrCategory]) -> DomainCategoryModel {
@@ -2115,7 +2150,11 @@ fn attr_value(element: &BytesStart<'_>, key: &str) -> Result<Option<String>, Pro
             ))
         })?;
         if attribute.key.as_ref() == key {
-            return Ok(Some(attribute.value.into_owned()));
+            // Entities are resolved; an unknown entity keeps the raw text,
+            // as every value did before, rather than refusing the document.
+            let value = scryer_codec::xml::attr_value(&attribute)
+                .unwrap_or_else(|_| attribute.value.clone());
+            return Ok(Some(value.into_owned()));
         }
     }
 
@@ -2391,9 +2430,13 @@ mod tests {
     }
 
     fn seed_field(name: &str, value: serde_json::Value) -> ProwlarrIndexerField {
+        // Through the same decode a Prowlarr answer takes.
+        let raw = value.to_string();
         ProwlarrIndexerField {
             name: name.to_string(),
-            value: Some(value),
+            value: scryer_codec::json::from_str::<Scalar<'_>>(&raw)
+                .unwrap()
+                .into_owned(),
         }
     }
 
@@ -4174,6 +4217,110 @@ mod tests {
         assert_eq!(
             error.to_string(),
             "validation: Prowlarr rejected the API key"
+        );
+    }
+
+    #[test]
+    fn indexer_fields_keep_scalars_and_skip_lists_and_objects() {
+        let body = br#"[{"id":7,"name":"Example","protocol":"torrent","fields":[
+            {"name":"torrentBaseSettings.seedRatio","value":"2.5"},
+            {"name":"torrentBaseSettings.seedTime","value":90},
+            {"name":"torrentBaseSettings.packSeedTime","value":1.5e3},
+            {"name":"torrentBaseSettings.appMinimumSeeders","value":null},
+            {"name":"categories","value":[2000,5000]},
+            {"name":"settings","value":{"nested":{"deep":[true]}}},
+            {"name":"flag","value":true},
+            {"name":"missing"}
+        ]}]"#;
+        let indexers = ProwlarrApiGeneration::ApiV1
+            .decode_indexers(body)
+            .expect("indexer list");
+        let fields = &indexers[0].fields;
+        assert_eq!(fields.len(), 8);
+        assert_eq!(fields[4].value, Scalar::Composite);
+        assert_eq!(fields[5].value, Scalar::Composite);
+        assert_eq!(fields[6].value, Scalar::Bool);
+        assert_eq!(fields[7].value, Scalar::Null);
+        assert_eq!(prowlarr_seed_ratio(fields), Some(2.5));
+        assert_eq!(
+            prowlarr_seed_minutes(fields, "torrentBaseSettings.seedTime"),
+            Some(90)
+        );
+        assert_eq!(
+            prowlarr_seed_minutes(fields, "torrentBaseSettings.packSeedTime"),
+            Some(1500)
+        );
+        assert_eq!(prowlarr_minimum_seeders(fields), None);
+    }
+
+    #[test]
+    fn indexer_list_decode_refuses_malformed_json() {
+        assert!(
+            ProwlarrApiGeneration::ApiV1
+                .decode_indexers(b"[{\"id\":7,")
+                .is_err()
+        );
+        assert!(
+            ProwlarrApiGeneration::ApiV1
+                .decode_indexers(b"[{\"id\":\"7\",\"name\":\"Example\"}]")
+                .is_err()
+        );
+    }
+
+    #[test]
+    fn config_reads_string_fields_and_tolerates_other_shapes() {
+        let mut config = test_indexer_config("https://fallback.example.invalid");
+        config.config_json = Some(
+            r#"{"base_url":"https://first.example.invalid/","api_key":12,"api_key":" key ","extra":[1]}"#
+                .to_string(),
+        );
+        let parsed = ProwlarrConfig::from_indexer_config(&config).expect("config");
+        assert_eq!(parsed.base_url, "https://first.example.invalid");
+        assert_eq!(parsed.api_key, "key");
+
+        config.config_json = Some("[1,2]".to_string());
+        assert_eq!(
+            ProwlarrConfig::from_indexer_config(&config).unwrap_err(),
+            "Prowlarr requires an api_key"
+        );
+
+        config.config_json = Some("{\"base_url\":".to_string());
+        assert!(
+            ProwlarrConfig::from_indexer_config(&config)
+                .unwrap_err()
+                .starts_with("Prowlarr config_json is invalid")
+        );
+    }
+
+    #[test]
+    fn caps_attributes_resolve_entities_and_keep_unknown_ones_raw() {
+        let body = br#"<caps><server title="Example &amp; Co" /><limits default="50" max="100"/><searching><search available="yes" supportedParams="q" searchEngine="raw &nbsp; engine"/></searching></caps>"#;
+        let snapshot = parse_caps_snapshot(body).expect("caps snapshot");
+        assert_eq!(snapshot.server_title.as_deref(), Some("Example & Co"));
+        assert_eq!(
+            snapshot.search.search_engine.as_deref(),
+            Some("raw &nbsp; engine")
+        );
+        assert!(snapshot.searching_present);
+    }
+
+    #[test]
+    fn caps_parse_refuses_mismatched_tags() {
+        assert!(parse_caps_snapshot(b"<caps><searching></caps>").is_err());
+    }
+
+    #[test]
+    fn child_config_json_keeps_its_stored_shape() {
+        let json = scryer_codec::json::to_string(&ManagedChildConfig {
+            base_url: "https://example.invalid/7".to_string(),
+            api_key: "secret",
+            api_path: "/api",
+            imdb_id_format: "canonical",
+        })
+        .unwrap();
+        assert_eq!(
+            json,
+            r#"{"base_url":"https://example.invalid/7","api_key":"secret","api_path":"/api","imdb_id_format":"canonical"}"#
         );
     }
 }
