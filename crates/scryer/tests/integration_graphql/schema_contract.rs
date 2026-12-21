@@ -2184,10 +2184,11 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // its playlist with ManualImportDiscTitlePartPayload: 1430. Episode
     // suggestions add OpticalEpisodeSuggestion,
     // OpticalEpisodeSuggestionConnection and OpticalEpisodeSuggestionStatus:
-    // 1433.
+    // 1433. A transcode record names what its field samples found with
+    // TranscodeRecordFields: 1434.
     assert_eq!(
         public_types.len(),
-        1433,
+        1434,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -2504,8 +2505,9 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // OpticalMenuStatus, OpticalMenuButtonState, OpticalMenuTargetKind,
     // OpticalMenuResolvedKind, OpticalPreviewKind and OpticalPreviewState:
     // 328->334. OpticalImportTitleState: 334->335.
-    // OpticalEpisodeSuggestionStatus: 335->336.
-    assert_eq!(kind_count("ENUM"), 336);
+    // OpticalEpisodeSuggestionStatus: 335->336. TranscodeRecordFields:
+    // 336->337.
+    assert_eq!(kind_count("ENUM"), 337);
     assert_eq!(kind_count("SCALAR"), 10);
     assert_eq!(kind_count("UNION"), 2);
     assert!(mutation_field_names.contains(&"mediaFileDiscEpisodeTargets"));
