@@ -620,10 +620,21 @@ fn default_true() -> bool {
     true
 }
 
+/// Why a stored quality profile document does not read.
+#[derive(Debug, thiserror::Error)]
+pub enum QualityProfileDecodeError {
+    /// The document is not JSON of the profile's shape.
+    #[error(transparent)]
+    Json(#[from] scryer_codec::json::JsonError),
+    /// A source or codec list names a value Scryer does not know.
+    #[error("invalid value {value:?} for {field}")]
+    InvalidValue { field: String, value: String },
+}
+
 pub fn parse_profile_catalog_from_json(
     raw_json: &str,
-) -> Result<Vec<QualityProfile>, serde_json::Error> {
-    let profiles = serde_json::from_str::<Vec<RawQualityProfile>>(raw_json)?;
+) -> Result<Vec<QualityProfile>, QualityProfileDecodeError> {
+    let profiles = scryer_codec::json::from_str::<Vec<RawQualityProfile>>(raw_json)?;
     profiles.into_iter().map(quality_profile_from_raw).collect()
 }
 
@@ -793,7 +804,9 @@ pub fn builtin_anime_profile() -> QualityProfile {
     }
 }
 
-fn quality_profile_from_raw(raw: RawQualityProfile) -> Result<QualityProfile, serde_json::Error> {
+fn quality_profile_from_raw(
+    raw: RawQualityProfile,
+) -> Result<QualityProfile, QualityProfileDecodeError> {
     let criteria = raw.criteria;
     let quality_tiers = normalize_list(criteria.quality_tiers);
     let archival_quality = resolve_archival_quality(criteria.archival_quality, &quality_tiers);
@@ -936,8 +949,8 @@ impl Default for QualityProfileCriteria {
 }
 
 impl QualityProfile {
-    pub fn parse(raw_json: &str) -> Result<Self, serde_json::Error> {
-        let raw: RawQualityProfile = serde_json::from_str(raw_json)?;
+    pub fn parse(raw_json: &str) -> Result<Self, QualityProfileDecodeError> {
+        let raw: RawQualityProfile = scryer_codec::json::from_str(raw_json)?;
         quality_profile_from_raw(raw)
     }
 }
@@ -950,17 +963,17 @@ fn normalize_list(values: Vec<String>) -> Vec<String> {
         .collect()
 }
 
-fn invalid_profile_codec(field: &str, value: &str) -> serde_json::Error {
-    serde_json::Error::io(std::io::Error::new(
-        std::io::ErrorKind::InvalidData,
-        format!("invalid value {value:?} for {field}"),
-    ))
+fn invalid_profile_codec(field: &str, value: &str) -> QualityProfileDecodeError {
+    QualityProfileDecodeError::InvalidValue {
+        field: field.to_string(),
+        value: value.to_string(),
+    }
 }
 
 fn normalize_source_list(
     values: Vec<String>,
     field: &str,
-) -> Result<Vec<ReleaseSource>, serde_json::Error> {
+) -> Result<Vec<ReleaseSource>, QualityProfileDecodeError> {
     values
         .into_iter()
         .map(|value| {
@@ -974,7 +987,7 @@ fn normalize_source_list(
 fn normalize_codec_list(
     values: Vec<String>,
     field: &str,
-) -> Result<Vec<VideoCodec>, serde_json::Error> {
+) -> Result<Vec<VideoCodec>, QualityProfileDecodeError> {
     values
         .into_iter()
         .map(|value| {
@@ -988,7 +1001,7 @@ fn normalize_codec_list(
 fn normalize_audio_codec_list(
     values: Vec<String>,
     field: &str,
-) -> Result<Vec<AudioCodec>, serde_json::Error> {
+) -> Result<Vec<AudioCodec>, QualityProfileDecodeError> {
     values
         .into_iter()
         .map(|value| {
@@ -1693,6 +1706,23 @@ pub(crate) fn minimum_plausible_bitrate_mbps(release: &ParsedReleaseMetadata) ->
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn profile_decode_errors_say_which_kind() {
+        let unknown = QualityProfile::parse(
+            r#"{"id":"example","name":"Example","criteria":{"source_allowlist":["NOT-A-SOURCE"]}}"#,
+        )
+        .expect_err("an unknown source is refused");
+        assert!(matches!(
+            &unknown,
+            QualityProfileDecodeError::InvalidValue { field, value }
+                if field == "criteria.source_allowlist" && value == "NOT-A-SOURCE"
+        ));
+        assert!(matches!(
+            QualityProfile::parse("{not json"),
+            Err(QualityProfileDecodeError::Json(_))
+        ));
+    }
     use crate::release_parser::{parse_release_metadata, parse_release_metadata_for_target};
     use crate::scoring_weights::{ScoringOverrides, ScoringPersona};
     use scryer_release_parser::{

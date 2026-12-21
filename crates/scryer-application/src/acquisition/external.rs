@@ -18,6 +18,8 @@ pub(super) fn pending_explanation_for(
         return Some(explanation.to_owned());
     };
     if !explanation_reads_back_as_written(explanation) {
+        // serde_json on purpose: the read-back check above models
+        // serde_json's own reader (its raw-value marker and recursion limit).
         let value = serde_json::from_str(explanation).ok();
         return Some(with_announcement(value, announcement));
     }
