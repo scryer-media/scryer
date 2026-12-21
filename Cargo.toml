@@ -38,6 +38,7 @@ members = [
     "crates/scryer-interface",
     "crates/scryer-rules",
     "crates/scryer-plugin-sdk",
+    "crates/scryer-nab",
     "crates/scryer-plugins",
     "crates/scryer-runtime-info",
     "crates/scryer-logging",

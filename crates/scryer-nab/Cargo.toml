@@ -1,0 +1,20 @@
+[package]
+name = "scryer-nab"
+version = "0.1.0"
+edition.workspace = true
+description = "Newznab and Torznab protocol engine shared by Scryer and its indexer plugins"
+license = "GPL-3.0-only"
+repository = "https://github.com/scryer-media/scryer"
+
+[dependencies]
+scryer-plugin-sdk = { version = "3.23.0", path = "../scryer-plugin-sdk" }
+httpdate = "1"
+quick-xml = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+sonic-rs = "=0.5.12"
+unicode-normalization = "0.1"
+url = "2"
+
+[dev-dependencies]
+http = "1"
