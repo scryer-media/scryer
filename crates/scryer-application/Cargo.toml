@@ -51,7 +51,6 @@ scryer-release-parser = { path = "../scryer-release-parser" }
 scryer-rules = { path = "../scryer-rules" }
 mediaprobe = { workspace = true, optional = true }
 scryer-outbound-http = { path = "../scryer-outbound-http" }
-scryer-codec = { path = "../scryer-codec" }
 scryer-oauth = { path = "../scryer-oauth" }
 scryer-tunnel = { workspace = true }
 scryer-logging = { path = "../scryer-logging" }
