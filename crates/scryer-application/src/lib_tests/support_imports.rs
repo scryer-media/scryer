@@ -350,9 +350,10 @@ pub(crate) struct MockMediaFileRepo {
     /// `store`), the way the real store changes only `file_episode_map`, so
     /// an election's losing file keeps this role.
     pub(super) title_roles: Arc<Mutex<std::collections::HashMap<String, crate::MediaFileRole>>>,
-    /// Return episode-scoped file rows with no `episode_id`, as the SQL
-    /// store projects them (`NULL AS episode_id`): the links are only in
-    /// `episode_ids`. Off by default for fixtures written before this switch.
+    /// Return episode-scoped file rows, and a file read by id, with no
+    /// `episode_id`, as the SQL store projects them (`NULL AS episode_id`):
+    /// the links are only in `episode_ids` and the file's link rows. Off by
+    /// default for fixtures written before this switch.
     pub(super) scoped_rows_without_episode_id: bool,
     /// Stands in for a store failure while writing several file paths at once.
     pub(super) grouped_path_write_error: Arc<Mutex<Option<String>>>,
@@ -1443,7 +1444,16 @@ impl MediaFileRepository for MockMediaFileRepo {
         if let Some(hook) = self.before_file_id_read.lock().unwrap().as_ref() {
             hook(file_id, &mut store);
         }
-        Ok(store.iter().find(|entry| entry.id == file_id).cloned())
+        Ok(store
+            .iter()
+            .find(|entry| entry.id == file_id)
+            .map(|entry| TitleMediaFile {
+                episode_id: match self.scoped_rows_without_episode_id {
+                    true => None,
+                    false => entry.episode_id.clone(),
+                },
+                ..entry.clone()
+            }))
     }
 
     async fn get_media_file_by_path(&self, file_path: &str) -> AppResult<Option<TitleMediaFile>> {
