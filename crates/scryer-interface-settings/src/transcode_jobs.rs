@@ -296,7 +296,7 @@ impl From<WaitingTranscodeJob> for WaitingTranscodeJobPayload {
             state: job.state.into(),
             reason: job.reason.map(|reason| reason.code().to_string()),
             reason_facts: job.reason_facts.into_iter().map(Into::into).collect(),
-            waiting_for: job.waiting_for,
+            waiting_for: job.waiting_for.map(|wait| wait.code().to_string()),
             queued_by: job.queued_by.map(ID),
             queued_at: job.queued_at,
             started_by: JobTriggerSourceValue::from_application(job.started_by),

@@ -545,10 +545,31 @@ pub struct WaitingTranscodeJob {
     pub queued_by: Option<String>,
     pub queued_at: DateTime<Utc>,
     pub started_by: JobTriggerSource,
-    /// A code from [`refusal`] for what a queued job waits for, as the last
-    /// dispatch pass found it. Kept in memory, so `None` until a pass after
-    /// a restart decided it. Never read from the store.
-    pub waiting_for: Option<String>,
+    /// What a queued job waits for, as the last dispatch pass found it.
+    /// Kept in memory, so `None` until a pass after a restart decided it.
+    /// Never read from the store.
+    pub waiting_for: Option<TranscodeWait>,
+}
+
+/// What a queued transcode job or its run waits for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TranscodeWait {
+    /// The job's own reason for the wait.
+    Job(refusal::TranscodeJobReason),
+    /// The environment of the process turned transcoding off.
+    DisabledByEnvironment,
+}
+
+impl TranscodeWait {
+    /// The stable code clients are sent for the wait.
+    pub fn code(self) -> &'static str {
+        match self {
+            Self::Job(reason) => reason.code(),
+            Self::DisabledByEnvironment => {
+                crate::transcoding::availability::refusal::DISABLED_BY_ENVIRONMENT
+            }
+        }
+    }
 }
 
 impl WaitingTranscodeJob {

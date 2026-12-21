@@ -1315,4 +1315,21 @@ mod tests {
         }
         assert_eq!(TranscodePhase::from_code("SYNTHETIC"), None);
     }
+
+    /// A wait is sent as the code it always was.
+    #[test]
+    fn a_wait_keeps_its_code() {
+        use super::super::TranscodeWait;
+        assert_eq!(
+            TranscodeWait::DisabledByEnvironment.code(),
+            "TRANSCODE_DISABLED_BY_ENVIRONMENT"
+        );
+        for reason in TranscodeJobReason::ALL {
+            assert_eq!(TranscodeWait::Job(reason).code(), reason.code());
+        }
+        assert_eq!(
+            TranscodeWait::Job(TranscodeJobReason::WaitingForFreeWorker).code(),
+            "TRANSCODE_JOB_WAITING_FOR_FREE_WORKER"
+        );
+    }
 }

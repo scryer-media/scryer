@@ -744,7 +744,7 @@ pub fn from_job_run(run: JobRun) -> JobRunPayload {
             position: slot
                 .position
                 .map(|position| i32::try_from(position).unwrap_or(i32::MAX)),
-            waiting_for: slot.waiting_for,
+            waiting_for: slot.waiting_for.code().to_string(),
             reason_facts: slot.reason_facts.into_iter().map(Into::into).collect(),
         }),
         source_read: run

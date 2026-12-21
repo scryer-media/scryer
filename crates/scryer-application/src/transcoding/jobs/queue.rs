@@ -16,6 +16,7 @@
 //! worker's status takes the proof for its job the same way before it locks.
 
 use super::PHASE_PLACING;
+use super::TranscodeWait;
 use super::refusal::TranscodeJobReason;
 use crate::transcoding::local_ffmpeg;
 use std::collections::{HashMap, HashSet};
@@ -61,7 +62,6 @@ use super::{
 use crate::disk::{Disk, Remove};
 use crate::domain_events::DomainEventActor;
 use crate::import::workflow::disc_import::{EndedDiscCopy, settle_ended_disc_copies};
-use crate::transcoding::availability;
 use crate::transcoding::content::TitleContentSignals;
 use crate::transcoding::executors::ExecutorRef;
 use crate::transcoding::record::{
@@ -223,7 +223,7 @@ pub struct TranscodeQueue {
     losses: run_losses::RunLosses,
     /// What each queued job no run shows waits for, by job id, as the last
     /// dispatch pass found it: what Activity's page of waiting jobs shows.
-    waiting_for: std::sync::Mutex<HashMap<String, &'static str>>,
+    waiting_for: std::sync::Mutex<HashMap<String, TranscodeWait>>,
     /// Destination checks for jobs that never ran, taken with the queue
     /// lock released before their first start.
     destination_checks: std::sync::Mutex<destination_start::DestinationChecks>,
@@ -434,7 +434,7 @@ impl TranscodeQueue {
         self.workers_changed.subscribe()
     }
 
-    fn waiting_for(&self) -> std::sync::MutexGuard<'_, HashMap<String, &'static str>> {
+    fn waiting_for(&self) -> std::sync::MutexGuard<'_, HashMap<String, TranscodeWait>> {
         self.waiting_for
             .lock()
             .unwrap_or_else(|poison| poison.into_inner())
@@ -2224,7 +2224,7 @@ impl AppUseCase {
         let waiting_for = queue.waiting_for();
         for job in &mut jobs {
             if job.state == TranscodeJobState::Queued {
-                job.waiting_for = waiting_for.get(&job.id).map(|code| (*code).to_string());
+                job.waiting_for = waiting_for.get(&job.id).copied();
             }
         }
         drop(waiting_for);
@@ -2637,10 +2637,9 @@ impl AppUseCase {
                     state.placing.insert(job.id.clone());
                 }
                 if job.state == TranscodeJobState::Queued && !state.runs.contains_key(&job.id) {
-                    self.transcode_queue().waiting_for().insert(
-                        job.id.clone(),
-                        availability::refusal::DISABLED_BY_ENVIRONMENT,
-                    );
+                    self.transcode_queue()
+                        .waiting_for()
+                        .insert(job.id.clone(), TranscodeWait::DisabledByEnvironment);
                 }
                 self.transcode_queue().note_disc_scratch(&job);
                 self.transcode_queue().note_run_scratch(&job);
@@ -2926,7 +2925,7 @@ impl AppUseCase {
                 record.status = JobRunStatus::Queued;
                 record.activity.queue = Some(JobRunQueueSlot {
                     position: None,
-                    waiting_for: availability::refusal::DISABLED_BY_ENVIRONMENT.to_string(),
+                    waiting_for: TranscodeWait::DisabledByEnvironment,
                     reason_facts: Vec::new(),
                 });
             }
@@ -3056,7 +3055,7 @@ impl AppUseCase {
         &self,
         state: &mut QueueState,
         job_id: &str,
-        waiting_for: &'static str,
+        waiting_for: TranscodeWait,
     ) {
         if state.runs.contains_key(job_id) {
             let reason_facts = state
@@ -3069,7 +3068,7 @@ impl AppUseCase {
                 job_id,
                 Some(JobRunQueueSlot {
                     position: None,
-                    waiting_for: waiting_for.to_string(),
+                    waiting_for,
                     reason_facts,
                 }),
             )
@@ -3487,7 +3486,7 @@ impl AppUseCase {
                 activity.progress = JobRunProgress::default();
                 activity.queue = Some(JobRunQueueSlot {
                     position: None,
-                    waiting_for: reason.code().to_string(),
+                    waiting_for: TranscodeWait::Job(reason),
                     reason_facts: Vec::new(),
                 });
             })
@@ -3815,7 +3814,9 @@ impl AppUseCase {
                         } else {
                             let slot = Some(JobRunQueueSlot {
                                 position: None,
-                                waiting_for: refusal::WAITING_FOR_WORKER_RETURN.to_string(),
+                                waiting_for: TranscodeWait::Job(
+                                    TranscodeJobReason::WaitingForWorkerReturn,
+                                ),
                                 reason_facts: job.reason_facts.clone(),
                             });
                             self.set_transcode_run_slot(&mut state, &job_id, slot).await;
@@ -3873,10 +3874,10 @@ impl AppUseCase {
                 continue;
             }
             if !allowance.allowed {
-                let waiting_for = match allowance.blocked_by {
-                    Some(TranscodeBlock::Paused) => refusal::WAITING_FOR_PAUSE_SWITCH,
-                    _ => refusal::WAITING_FOR_SCHEDULE,
-                };
+                let waiting_for = TranscodeWait::Job(match allowance.blocked_by {
+                    Some(TranscodeBlock::Paused) => TranscodeJobReason::WaitingForPauseSwitch,
+                    _ => TranscodeJobReason::WaitingForSchedule,
+                });
                 self.note_transcode_waiting(&mut state, &job_id, waiting_for)
                     .await;
                 continue;
@@ -3888,8 +3889,12 @@ impl AppUseCase {
                 .is_some_and(|retry_at| retry_at > Utc::now())
             {
                 waits_for_time = true;
-                self.note_transcode_waiting(&mut state, &job_id, refusal::WAITING_AFTER_LOST_RUN)
-                    .await;
+                self.note_transcode_waiting(
+                    &mut state,
+                    &job_id,
+                    TranscodeWait::Job(TranscodeJobReason::WaitingAfterLostRun),
+                )
+                .await;
                 self.recheck_dispatch_later(&job_id);
                 continue;
             }
@@ -4056,7 +4061,7 @@ impl AppUseCase {
                         self.note_transcode_waiting(
                             &mut state,
                             &job_id,
-                            refusal::WAITING_FOR_SCRATCH_SPACE,
+                            TranscodeWait::Job(TranscodeJobReason::WaitingForScratchSpace),
                         )
                         .await;
                         self.hold_start_for_scratch(&mut state, job, available, required)
@@ -4079,24 +4084,24 @@ impl AppUseCase {
                 continue;
             }
             let waiting_for = if eligible.is_empty() {
-                refusal::WAITING_FOR_WORKER
+                TranscodeJobReason::WaitingForWorker
             } else if capable.lacks_only_fix_level {
-                refusal::WAITING_FOR_FFMPEG_FIX
+                TranscodeJobReason::WaitingForFfmpegFix
             } else if capable.lacks_only_fields {
-                refusal::WAITING_FOR_NEWER_WORKER
+                TranscodeJobReason::WaitingForNewerWorker
             } else if capable.lacks_only_depth {
-                refusal::WAITING_FOR_TEN_BIT_ENCODER
+                TranscodeJobReason::WaitingForTenBitEncoder
             } else if capable.lacks_only_dolby_vision {
-                refusal::WAITING_FOR_DOLBY_VISION_ENCODER
+                TranscodeJobReason::WaitingForDolbyVisionEncoder
             } else if capable.workers.is_empty() {
-                refusal::WAITING_FOR_CAPABLE_WORKER
+                TranscodeJobReason::WaitingForCapableWorker
             } else if waiting_before {
-                refusal::WAITING_IN_QUEUE
+                TranscodeJobReason::WaitingInQueue
             } else {
-                refusal::WAITING_FOR_FREE_WORKER
+                TranscodeJobReason::WaitingForFreeWorker
             };
             waiting_before = true;
-            self.note_transcode_waiting(&mut state, &job_id, waiting_for)
+            self.note_transcode_waiting(&mut state, &job_id, TranscodeWait::Job(waiting_for))
                 .await;
         }
         inputs.version = state.version;

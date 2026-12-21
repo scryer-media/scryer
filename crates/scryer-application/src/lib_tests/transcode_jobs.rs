@@ -570,9 +570,12 @@ impl Fixture {
         if let Some(run) = self.run(job).await {
             let slot = run.activity.queue?;
             assert_eq!(slot.position, None, "a run keeps no place in line");
-            return Some(slot.waiting_for);
+            return Some(slot.waiting_for.code().to_string());
         }
-        self.waiting(job).await.waiting_for
+        self.waiting(job)
+            .await
+            .waiting_for
+            .map(|wait| wait.code().to_string())
     }
 
     /// The job on Activity's page of waiting jobs; fails when it is not
@@ -1796,7 +1799,7 @@ async fn runs_lost_again_and_again_wait_longer_and_then_fail_the_job() {
         .activity
         .queue
         .expect("the run waits");
-    assert_eq!(slot.waiting_for, refusal::WAITING_AFTER_LOST_RUN);
+    assert_eq!(slot.waiting_for.code(), refusal::WAITING_AFTER_LOST_RUN);
     assert_eq!(slot.reason_facts, waiting.reason_facts);
 
     queue.set_lost_run_backoff_first(Duration::ZERO);
@@ -7496,7 +7499,7 @@ async fn started_jobs_show_why_they_wait_on_a_disabled_instance_and_can_be_cance
     let shown = tracker.active_run(&runs[0]).await.expect("shown");
     assert_eq!(shown.status, JobRunStatus::Queued);
     assert_eq!(
-        shown.activity.queue.expect("waits").waiting_for,
+        shown.activity.queue.expect("waits").waiting_for.code(),
         off,
         "the run says why it waits"
     );
@@ -7513,7 +7516,7 @@ async fn started_jobs_show_why_they_wait_on_a_disabled_instance_and_can_be_cance
             .find(|job| job.id == waiting.id)
             .expect("listed")
             .waiting_for
-            .as_deref(),
+            .map(|wait| wait.code()),
         Some(off)
     );
 

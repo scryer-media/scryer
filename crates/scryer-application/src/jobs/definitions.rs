@@ -347,13 +347,13 @@ pub struct JobRunSourceRead {
 }
 
 /// A queued or held run's place in its lane.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct JobRunQueueSlot {
     /// 1 for the next run of the lane to start; `None` for a held run that
     /// is not waiting in order.
     pub position: Option<u32>,
-    /// A stable code for what the run waits for.
-    pub waiting_for: String,
+    /// What the run waits for.
+    pub waiting_for: crate::transcoding::jobs::TranscodeWait,
     /// The facts behind the job's reason while it waits, for a run that
     /// shows a job with one.
     pub reason_facts: Vec<crate::RefusalFact>,

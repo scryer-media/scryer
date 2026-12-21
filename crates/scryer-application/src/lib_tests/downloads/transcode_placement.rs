@@ -1378,7 +1378,10 @@ async fn a_placement_that_may_pass_waits_with_its_file_and_is_placed_once_it_can
         .expect("the run is active");
     assert_eq!(run.status, crate::JobRunStatus::Queued);
     let slot = run.activity.queue.expect("the run waits");
-    assert_eq!(slot.waiting_for, job_refusal::PLACEMENT_WAITING_FOR_SPACE);
+    assert_eq!(
+        slot.waiting_for.code(),
+        job_refusal::PLACEMENT_WAITING_FOR_SPACE
+    );
     assert_eq!(slot.reason_facts, job.reason_facts);
     assert!(output.exists(), "the joined file is kept");
     assert_nothing_placed(&placement).await;
