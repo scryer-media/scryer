@@ -1567,7 +1567,7 @@ export const MediaContentContainer = React.memo(function MediaContentContainer({
     [editDialogTitles],
   );
 
-  useOverviewWindowScrollRestoration({
+  const saveCatalogPageScroll = useOverviewWindowScrollRestoration({
     enabled: shouldLoadCatalogTitles && effectiveViewMode === "poster",
     ready: !titleLoading && visibleTitles.length > 0,
     openTitleId: routeOverviewTitleId,
@@ -5880,6 +5880,7 @@ export const MediaContentContainer = React.memo(function MediaContentContainer({
           selectedOverviewDetailLoading,
           routeOverviewPending,
           routeOverviewEpisodeId,
+          saveCatalogPageScroll,
           selectedOverviewBlocklistEntries,
           reloadSelectedOverviewBlocklist,
           selectedOverviewExternalSubtitles,

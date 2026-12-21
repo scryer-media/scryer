@@ -1,11 +1,7 @@
 import * as React from "react";
-import { useLocation } from "react-router";
 import { useTranslate } from "@/lib/context/translate-context";
 import type { OverviewTitleTarget, ViewId } from "@/components/root/types";
-import {
-  persistOverviewWindowScroll,
-  useOverviewElementScrollRestoration,
-} from "@/lib/hooks/use-overview-window-scroll-restoration";
+import { useOverviewElementScrollRestoration } from "@/lib/hooks/use-overview-window-scroll-restoration";
 import type { TitleRecord } from "@/lib/types";
 import { selectPosterVariantUrl } from "@/lib/utils/poster-images";
 import { TitleCard } from "@/components/title-card";
@@ -35,6 +31,7 @@ type PosterGridProps = {
   selectedTitleId?: string | null;
   contextPanelId?: string;
   onSelectTitle?: (title: TitleRecord) => void;
+  saveCatalogPageScroll: () => void;
   onDelete: (title: TitleRecord) => void;
   onAutoQueue: (title: TitleRecord) => void;
   isDeletingById: Record<string, boolean>;
@@ -68,6 +65,7 @@ export const PosterGrid = React.memo(function PosterGrid({
   selectedTitleId,
   contextPanelId,
   onSelectTitle,
+  saveCatalogPageScroll,
   overviewTargetView,
   showScanLibraryAction = false,
   showConfigureRootsAction = false,
@@ -174,6 +172,7 @@ export const PosterGrid = React.memo(function PosterGrid({
             selected={selectedTitleId === title.id}
             contextPanelId={contextPanelId}
             onSelectTitle={onSelectTitle}
+            saveCatalogPageScroll={saveCatalogPageScroll}
             overviewTargetView={overviewTargetView}
             downloadActive={activeDownloadTitleIds?.has(title.id) ?? false}
             checked={selectedTitleIds?.has(title.id) ?? false}
@@ -199,6 +198,7 @@ type PosterCardProps = {
   selected: boolean;
   contextPanelId?: string;
   onSelectTitle?: (title: TitleRecord) => void;
+  saveCatalogPageScroll: () => void;
   overviewTargetView: ViewId;
   downloadActive: boolean;
   checked: boolean;
@@ -213,6 +213,7 @@ const PosterCard = React.memo(function PosterCard({
   selected,
   contextPanelId,
   onSelectTitle,
+  saveCatalogPageScroll,
   overviewTargetView,
   downloadActive,
   checked,
@@ -220,7 +221,6 @@ const PosterCard = React.memo(function PosterCard({
   selectionMode,
   selectionDisabled,
 }: PosterCardProps) {
-  const location = useLocation();
   const t = useTranslate();
   const posterUrl = selectPosterVariantUrl(title.posterUrl, "w250");
   const contextPanelControlsId =
@@ -230,19 +230,18 @@ const PosterCard = React.memo(function PosterCard({
       onToggleSelected(title.id);
       return;
     }
+    saveCatalogPageScroll();
     if (onSelectTitle) {
-      persistOverviewWindowScroll(location.pathname);
       onSelectTitle(title);
       return;
     }
-    persistOverviewWindowScroll(location.pathname);
     onOpenOverview(overviewTargetView, title);
   }, [
-    location.pathname,
     onOpenOverview,
     onSelectTitle,
     onToggleSelected,
     overviewTargetView,
+    saveCatalogPageScroll,
     selectionMode,
     title,
   ]);
