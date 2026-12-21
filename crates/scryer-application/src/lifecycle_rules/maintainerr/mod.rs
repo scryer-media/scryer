@@ -231,16 +231,6 @@ pub enum ArrKind {
     Sonarr,
 }
 
-impl ArrKind {
-    /// The application's name as rule import details record it.
-    pub const fn detail_name(self) -> &'static str {
-        match self {
-            Self::Radarr => "radarr",
-            Self::Sonarr => "sonarr",
-        }
-    }
-}
-
 /// What the caller knows about Scryer and the *arr instances a group names.
 #[derive(Debug, Clone, Default)]
 pub struct MaintainerrTranslateContext {

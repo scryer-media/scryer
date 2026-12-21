@@ -5,6 +5,11 @@ use crate::lifecycle_rules::maintainerr::{
 };
 use serde_json::Value;
 
+/// A fact's details as the wire and stored form carry them.
+fn details_json(fact: &RuleImportFact) -> serde_json::Value {
+    serde_json::to_value(fact.details.as_ref().expect("details")).expect("details encode")
+}
+
 const LIVE_RULES: &str = include_str!("lifecycle_rules/maintainerr/fixtures/live-shape-rules.json");
 const LIVE_CONSTANTS: &str =
     include_str!("lifecycle_rules/maintainerr/fixtures/live-shape-constants.json");
@@ -104,7 +109,7 @@ fn every_group_plans_one_lifecycle_rule_matching_the_translator() {
         assert_eq!(scope_warnings.len(), usize::from(scoped));
         for fact in scope_warnings {
             assert_eq!(
-                fact.details.as_ref().expect("details")["severity"],
+                details_json(&fact)["severity"],
                 "WARNING"
             );
         }
@@ -144,7 +149,7 @@ fn diagnostics_become_facts_with_severity_and_rule_index() {
         .iter()
         .find(|fact| fact.code == codes::PROPERTY_UNMAPPED)
         .expect("an unmapped property");
-    let details = unmapped.details.as_ref().expect("details");
+    let details = details_json(&unmapped);
     assert_eq!(details["severity"], "ERROR");
     assert!(details["ruleIndex"].is_u64());
 
@@ -155,7 +160,7 @@ fn diagnostics_become_facts_with_severity_and_rule_index() {
         .find(|fact| fact.code == codes::FACT_APPROXIMATE)
         .expect("a warning");
     assert_eq!(
-        approximate.details.as_ref().expect("details")["severity"],
+        details_json(&approximate)["severity"],
         "WARNING"
     );
 }
