@@ -32,7 +32,6 @@ use scryer_outbound_http::{
     smg_outbound_http_client, smg_reqwest_client,
 };
 use serde::{Deserialize, Serialize};
-use serde_json::json;
 use tracing::{debug, info, warn};
 
 struct ApqCacheEntry {
@@ -305,6 +304,12 @@ const METADATA_GATEWAY_COMPATIBILITY_POLL_INTERVAL: Duration = Duration::from_ho
 const METADATA_GATEWAY_COMPATIBILITY_STARTUP_GUARD: Duration = Duration::from_mins(30);
 const METADATA_GATEWAY_VERSION_COMPATIBILITY_PATH: &str = "/api/version-compatibility";
 const SCRYER_RUNTIME_VERSION: &str = env!("CARGO_PKG_VERSION");
+
+/// `{"version": ...}`, the body of a version compatibility check.
+#[derive(Serialize)]
+struct VersionCompatibilityRequest {
+    version: &'static str,
+}
 
 #[derive(Deserialize)]
 struct VersionCompatibilitySuccessResponse {
@@ -963,10 +968,10 @@ impl MetadataGatewayClient {
             METADATA_GATEWAY_VERSION_COMPATIBILITY_PATH,
         )
         .map_err(|error| AppError::Repository(error.to_string()))?;
-        let payload = json!({ "version": SCRYER_RUNTIME_VERSION });
-        let body_bytes = serde_json::to_vec(&payload).map_err(|error| {
-            AppError::Repository(format!("failed to serialize payload: {error}"))
-        })?;
+        let body_bytes = scryer_codec::json::to_vec(&VersionCompatibilityRequest {
+            version: SCRYER_RUNTIME_VERSION,
+        })
+        .map_err(|error| AppError::Repository(format!("failed to serialize payload: {error}")))?;
         let endpoint_url = reqwest::Url::parse(&url)
             .map_err(|error| AppError::Repository(format!("invalid compatibility URL: {error}")))?;
 
@@ -977,20 +982,20 @@ impl MetadataGatewayClient {
                 let client = client.clone();
                 let auth = auth.clone();
                 let url = url.clone();
-                let body_bytes = body_bytes.clone();
+                let body_bytes: &[u8] = &body_bytes;
                 let endpoint_url = endpoint_url.clone();
                 async move {
                     let mut req = client
                         .post(url)
                         .header(reqwest::header::CONTENT_TYPE, "application/json")
-                        .body(body_bytes.clone());
+                        .body(body_bytes.to_vec());
                     if let Some(ref auth) = auth {
                         req = apply_instance_auth_headers(
                             req,
                             auth,
                             reqwest::Method::POST.as_str(),
                             &endpoint_url,
-                            &body_bytes,
+                            body_bytes,
                         )
                         .await?;
                     }
@@ -1122,17 +1127,16 @@ impl MetadataGatewayClient {
         operation_name: &'static str,
         query: &str,
         hash: &str,
-        variables: serde_json::Value,
+        variables: &(impl Serialize + Sync),
     ) -> AppResult<T> {
-        let extensions = json!({
-            "persistedQuery": {
-                "version": 1,
-                "sha256Hash": hash
-            }
-        });
+        let extensions = PersistedQueryExtensions::new(hash);
 
-        let variables_str = serde_json::to_string(&variables)
+        // The variables text keys the local ETag cache and, with the
+        // extensions text, forms the GET URL the edge caches by: these bytes
+        // stay on serde_json so one request always encodes to one key.
+        let variables_str = serde_json::to_string(variables)
             .map_err(|e| AppError::Repository(format!("failed to serialize variables: {e}")))?;
+        // Part of the edge cache key; see `variables_str`.
         let extensions_str = serde_json::to_string(&extensions)
             .map_err(|e| AppError::Repository(format!("failed to serialize extensions: {e}")))?;
 
@@ -1162,7 +1166,7 @@ impl MetadataGatewayClient {
         // the HTTP client's URI limit. Large batches use the same signed APQ POST.
         if url.as_str().len() > 8 * 1024 {
             return self
-                .execute_graphql_apq_register(operation_name, query, &extensions, &variables)
+                .execute_graphql_apq_register(operation_name, query, &extensions, variables)
                 .await;
         }
 
@@ -1244,7 +1248,7 @@ impl MetadataGatewayClient {
                                 operation_name,
                                 query,
                                 &extensions,
-                                &variables,
+                                variables,
                             )
                             .await;
                     }
@@ -1271,7 +1275,7 @@ impl MetadataGatewayClient {
                 // Cert rejection — invalidate before falling through to POST retry
                 // (execute_graphql will handle the actual re-enrollment + retry)
                 self.invalidate_enrollment().await;
-                self.execute_graphql_apq_register(operation_name, query, &extensions, &variables)
+                self.execute_graphql_apq_register(operation_name, query, &extensions, variables)
                     .await
             }
             Ok(resp) if resp.status() == reqwest::StatusCode::METHOD_NOT_ALLOWED => {
@@ -1282,7 +1286,7 @@ impl MetadataGatewayClient {
                     body_preview = %preview.escaped_text(),
                     "APQ GET not allowed, retrying via POST"
                 );
-                self.execute_graphql_apq_register(operation_name, query, &extensions, &variables)
+                self.execute_graphql_apq_register(operation_name, query, &extensions, variables)
                     .await
             }
             Ok(resp) => {
@@ -1316,17 +1320,16 @@ impl MetadataGatewayClient {
         &self,
         operation_name: &'static str,
         query: &str,
-        extensions: &serde_json::Value,
-        variables: &serde_json::Value,
+        extensions: &PersistedQueryExtensions<'_>,
+        variables: &(impl Serialize + Sync),
     ) -> AppResult<T> {
-        let payload = json!({
-            "operationName": operation_name,
-            "query": query,
-            "variables": variables,
-            "extensions": extensions,
-        });
-
-        self.execute_graphql(payload).await
+        self.execute_graphql(&GraphqlRequest {
+            operation_name: Some(operation_name),
+            query,
+            variables,
+            extensions: Some(extensions),
+        })
+        .await
     }
 
     async fn execute_graphql_apq_post<T: serde::de::DeserializeOwned + Send + 'static>(
@@ -1334,16 +1337,10 @@ impl MetadataGatewayClient {
         operation_name: &'static str,
         query: &str,
         hash: &str,
-        variables: serde_json::Value,
+        variables: &(impl Serialize + Sync),
     ) -> AppResult<T> {
-        let extensions = json!({
-            "persistedQuery": {
-                "version": 1,
-                "sha256Hash": hash
-            }
-        });
-
-        self.execute_graphql_apq_register(operation_name, query, &extensions, &variables)
+        let extensions = PersistedQueryExtensions::new(hash);
+        self.execute_graphql_apq_register(operation_name, query, &extensions, variables)
             .await
     }
 
@@ -1354,7 +1351,7 @@ impl MetadataGatewayClient {
         operation_name: &'static str,
         query: &str,
         hash: &str,
-        variables: serde_json::Value,
+        variables: &(impl Serialize + Sync),
     ) -> AppResult<T> {
         if self.enrollment_config.registration_secret.is_none() {
             return Err(AppError::Repository(
@@ -1368,7 +1365,7 @@ impl MetadataGatewayClient {
 
     async fn execute_graphql<T: serde::de::DeserializeOwned + Send + 'static>(
         &self,
-        payload: serde_json::Value,
+        payload: &(impl Serialize + Sync + ?Sized),
     ) -> AppResult<T> {
         self.execute_graphql_with_response_limit(payload, METADATA_GATEWAY_RESPONSE_MAX_BYTES)
             .await
@@ -1378,11 +1375,14 @@ impl MetadataGatewayClient {
         T: serde::de::DeserializeOwned + Send + 'static,
     >(
         &self,
-        payload: serde_json::Value,
+        payload: &(impl Serialize + Sync + ?Sized),
         response_limit: usize,
     ) -> AppResult<T> {
+        // Encoded once; a retry after re-enrollment sends the same bytes.
+        let body = scryer_codec::json::to_vec(payload)
+            .map_err(|e| AppError::Repository(format!("failed to serialize payload: {e}")))?;
         debug!(endpoint = %self.endpoint, "sending metadata gateway request");
-        let response = self.send_with_retry(&payload).await?;
+        let response = self.send_with_retry(&body).await?;
 
         let status = response.status();
 
@@ -1410,7 +1410,7 @@ impl MetadataGatewayClient {
                 )));
             }
             info!("retrying metadata request after re-enrollment");
-            let retry_resp = self.send_with_retry(&payload).await?;
+            let retry_resp = self.send_with_retry(&body).await?;
             let retry_status = retry_resp.status();
             if !retry_status.is_success() {
                 let preview = read_response_body_preview(
@@ -1505,7 +1505,7 @@ impl MetadataGatewayClient {
             .iter()
             .enumerate()
             .filter(|(_, reference)| reference.id.is_none())
-            .map(|(index, reference)| (index, reference.clone()))
+            .map(|(index, reference)| (index, reference.query()))
             .collect::<Vec<_>>();
         if !unresolved_refs.is_empty() {
             self.apply_title_ref_resolutions(
@@ -1564,9 +1564,9 @@ impl MetadataGatewayClient {
                 .then(|| {
                     (
                         index,
-                        TitleRefInput {
+                        TitleRefQuery {
                             id: None,
-                            external_ids: reference.external_ids.clone(),
+                            external_ids: &reference.external_ids,
                         },
                     )
                 })
@@ -1603,7 +1603,7 @@ impl MetadataGatewayClient {
             .await?;
         }
 
-        let mut by_ref_index = HashMap::new();
+        let mut found = Vec::new();
         for (index, title_id) in title_ids_by_ref.into_iter().enumerate() {
             let Some(title_id) = title_id else {
                 continue;
@@ -1613,10 +1613,31 @@ impl MetadataGatewayClient {
                 missing_ref_indexes.insert(index);
                 continue;
             }
-            if let Some(item) = items_by_smg_id.get(&resolved_id) {
-                by_ref_index.insert(index, item.clone());
+            if items_by_smg_id.contains_key(&resolved_id) {
+                found.push((index, resolved_id));
             } else {
                 missing_ref_indexes.insert(index);
+            }
+        }
+        // The last ref naming a title takes the decoded item; only refs that
+        // share a title with a later one get a copy.
+        let mut refs_left = HashMap::<i64, usize>::new();
+        for (_, title_id) in &found {
+            *refs_left.entry(*title_id).or_default() += 1;
+        }
+        let mut by_ref_index = HashMap::with_capacity(found.len());
+        for (index, title_id) in found {
+            let last = refs_left.get_mut(&title_id).is_some_and(|left| {
+                *left = left.saturating_sub(1);
+                *left == 0
+            });
+            let item = if last {
+                items_by_smg_id.remove(&title_id)
+            } else {
+                items_by_smg_id.get(&title_id).cloned()
+            };
+            if let Some(item) = item {
+                by_ref_index.insert(index, item);
             }
         }
 
@@ -1633,14 +1654,14 @@ impl MetadataGatewayClient {
     /// the original ref index.
     async fn apply_title_ref_resolutions(
         &self,
-        pending: &[(usize, TitleRefInput)],
-        kind: &'static str,
+        pending: &[(usize, TitleRefQuery<'_>)],
+        kind: TitleRefKind,
         title_ids_by_ref: &mut [Option<i64>],
         missing_ref_indexes: &mut HashSet<usize>,
     ) -> AppResult<()> {
         let inputs = pending
             .iter()
-            .map(|(_, reference)| reference.clone())
+            .map(|(_, reference)| *reference)
             .collect::<Vec<_>>();
         for resolution in self.resolve_title_ref_inputs(&inputs, kind, false).await? {
             let Some((original_index, _)) = pending.get(resolution.ref_index) else {
@@ -1674,7 +1695,7 @@ impl MetadataGatewayClient {
                     OP_TITLES,
                     graphql_docs::TITLES_QUERY,
                     &self.titles_hash,
-                    kind.titles_variables(ids, language, release_date_region),
+                    &kind.titles_variables(ids, language, release_date_region),
                 )
                 .await?;
             for redirect in &data.titles.redirects {
@@ -1696,14 +1717,15 @@ impl MetadataGatewayClient {
             .iter()
             .map(title_ref_input_from_ref)
             .collect::<Vec<_>>();
-        self.resolve_title_ref_inputs(&inputs, "movie", create_missing)
+        let queries = inputs.iter().map(TitleRefInput::query).collect::<Vec<_>>();
+        self.resolve_title_ref_inputs(&queries, TitleRefKind::Movie, create_missing)
             .await
     }
 
     async fn resolve_title_ref_inputs(
         &self,
-        refs: &[TitleRefInput],
-        kind: &str,
+        refs: &[TitleRefQuery<'_>],
+        kind: TitleRefKind,
         create_missing: bool,
     ) -> AppResult<Vec<TitleResolution>> {
         let mut resolutions = Vec::with_capacity(refs.len());
@@ -1716,11 +1738,11 @@ impl MetadataGatewayClient {
                     OP_RESOLVE_TITLES,
                     graphql_docs::RESOLVE_TITLES_QUERY,
                     &self.resolve_titles_hash,
-                    json!({
-                        "refs": inputs,
-                        "kind": kind,
-                        "createMissing": create_missing,
-                    }),
+                    &ResolveTitlesVariables {
+                        refs: inputs,
+                        kind: kind.as_str(),
+                        create_missing,
+                    },
                 )
                 .await?;
             let offset = chunk_index * METADATA_GATEWAY_MAX_TITLE_BULK_BATCH;
@@ -1955,10 +1977,8 @@ impl MetadataGatewayClient {
         }
     }
 
-    async fn send_with_retry(&self, payload: &serde_json::Value) -> AppResult<reqwest::Response> {
+    async fn send_with_retry(&self, body_bytes: &[u8]) -> AppResult<reqwest::Response> {
         let (client, auth) = self.get_http_client().await?;
-        let body_bytes = serde_json::to_vec(payload)
-            .map_err(|e| AppError::Repository(format!("failed to serialize payload: {e}")))?;
         let endpoint_url = reqwest::Url::parse(&self.endpoint)
             .map_err(|e| AppError::Repository(format!("invalid endpoint URL: {e}")))?;
 
@@ -1966,20 +1986,20 @@ impl MetadataGatewayClient {
             let client = client.clone();
             let auth = auth.clone();
             let endpoint_url = endpoint_url.clone();
-            let body_bytes = body_bytes.clone();
+            let body_bytes: &[u8] = &body_bytes;
             let endpoint = self.endpoint.clone();
             async move {
                 let mut req = client
                     .post(endpoint)
                     .header(reqwest::header::CONTENT_TYPE, "application/json")
-                    .body(body_bytes.clone());
+                    .body(body_bytes.to_vec());
                 if let Some(ref auth) = auth {
                     req = apply_instance_auth_headers(
                         req,
                         auth,
                         reqwest::Method::POST.as_str(),
                         &endpoint_url,
-                        &body_bytes,
+                        body_bytes,
                     )
                     .await?;
                 }
@@ -2003,8 +2023,11 @@ impl MetadataGatewayClient {
     ///
     /// Tolerates partial errors (some aliases may resolve while others fail).
     async fn post_batched_graphql_partial(&self, query: &str) -> AppResult<ArtworkPartialData> {
-        self.post_batched_graphql_partial_payload(&GraphqlQueryBody { query }, "bulk metadata request")
-            .await
+        self.post_batched_graphql_partial_payload(
+            &GraphqlQueryBody { query },
+            "bulk metadata request",
+        )
+        .await
     }
 
     async fn post_batched_graphql_partial_payload(
@@ -2021,20 +2044,20 @@ impl MetadataGatewayClient {
             let client = client.clone();
             let auth = auth.clone();
             let endpoint_url = endpoint_url.clone();
-            let body_bytes = body_bytes.clone();
+            let body_bytes: &[u8] = &body_bytes;
             let endpoint = self.endpoint.clone();
             async move {
                 let mut req = client
                     .post(endpoint)
                     .header(reqwest::header::CONTENT_TYPE, "application/json")
-                    .body(body_bytes.clone());
+                    .body(body_bytes.to_vec());
                 if let Some(ref auth) = auth {
                     req = apply_instance_auth_headers(
                         req,
                         auth,
                         reqwest::Method::POST.as_str(),
                         &endpoint_url,
-                        &body_bytes,
+                        body_bytes,
                     )
                     .await?;
                 }
@@ -2082,20 +2105,20 @@ impl MetadataGatewayClient {
                 let client2 = client2.clone();
                 let auth2 = auth2.clone();
                 let endpoint_url = endpoint_url.clone();
-                let body_bytes = body_bytes.clone();
+                let body_bytes: &[u8] = &body_bytes;
                 let endpoint = self.endpoint.clone();
                 async move {
                     let mut req = client2
                         .post(endpoint)
                         .header(reqwest::header::CONTENT_TYPE, "application/json")
-                        .body(body_bytes.clone());
+                        .body(body_bytes.to_vec());
                     if let Some(ref auth2) = auth2 {
                         req = apply_instance_auth_headers(
                             req,
                             auth2,
                             reqwest::Method::POST.as_str(),
                             &endpoint_url,
-                            &body_bytes,
+                            body_bytes,
                         )
                         .await?;
                     }
@@ -2213,16 +2236,17 @@ impl MetadataGatewayClient {
             let series_requested = chunk_series_ids.len();
 
             let data: MetadataBulkResponse = self
-                .execute_graphql(json!({
-                    "operationName": OP_METADATA_BULK,
-                    "query": graphql_docs::METADATA_BULK_QUERY,
-                    "variables": {
-                        "movieTvdbIds": chunk_movie_ids,
-                        "seriesTvdbIds": chunk_series_ids,
-                        "language": language,
-                        "includeEpisodes": true,
+                .execute_graphql(&GraphqlRequest {
+                    operation_name: Some(OP_METADATA_BULK),
+                    query: graphql_docs::METADATA_BULK_QUERY,
+                    variables: &MetadataBulkVariables {
+                        movie_tvdb_ids: &chunk_movie_ids,
+                        series_tvdb_ids: &chunk_series_ids,
+                        language,
+                        include_episodes: true,
                     },
-                }))
+                    extensions: None,
+                })
                 .await?;
             let movie_count = data.metadata_bulk.movies.len();
             let series_count = data.metadata_bulk.series.len();
@@ -2303,19 +2327,33 @@ fn build_search_tvdb_batch_query(queries: &[MetadataSearchQuery]) -> Vec<Metadat
 }
 
 #[derive(Serialize)]
-struct SearchTvdbBatchRequestInput {
-    query: String,
+struct SearchTvdbBatchRequestInput<'a> {
+    query: &'a str,
     #[serde(rename = "type")]
-    type_hint: String,
+    type_hint: &'a str,
     #[serde(skip_serializing_if = "Option::is_none")]
     year: Option<i32>,
     #[serde(rename = "imdbId", skip_serializing_if = "Option::is_none")]
-    imdb_id: Option<String>,
+    imdb_id: Option<&'a str>,
     #[serde(rename = "tmdbId", skip_serializing_if = "Option::is_none")]
-    tmdb_id: Option<String>,
+    tmdb_id: Option<&'a str>,
     #[serde(rename = "tvdbId", skip_serializing_if = "Option::is_none")]
-    tvdb_id: Option<String>,
+    tvdb_id: Option<&'a str>,
     limit: i32,
+}
+
+impl<'a> SearchTvdbBatchRequestInput<'a> {
+    fn from_query(query: &'a MetadataSearchQuery) -> Self {
+        Self {
+            query: &query.query,
+            type_hint: &query.type_hint,
+            year: query.year,
+            imdb_id: query.imdb_id.as_deref(),
+            tmdb_id: query.tmdb_id.as_deref(),
+            tvdb_id: query.tvdb_id.as_deref(),
+            limit: 10,
+        }
+    }
 }
 
 fn build_bulk_metadata_alias_requests(
@@ -2339,6 +2377,164 @@ fn build_bulk_metadata_alias_requests(
 #[derive(Serialize)]
 struct GraphqlQueryBody<'a> {
     query: &'a str,
+}
+
+/// A GraphQL request body, members in the order sent.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct GraphqlRequest<'a, V> {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    operation_name: Option<&'a str>,
+    query: &'a str,
+    variables: &'a V,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    extensions: Option<&'a PersistedQueryExtensions<'a>>,
+}
+
+/// `{"persistedQuery": {"version": 1, "sha256Hash": ...}}`.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct PersistedQueryExtensions<'a> {
+    persisted_query: PersistedQuery<'a>,
+}
+
+impl<'a> PersistedQueryExtensions<'a> {
+    fn new(sha256_hash: &'a str) -> Self {
+        Self {
+            persisted_query: PersistedQuery {
+                version: 1,
+                sha256_hash,
+            },
+        }
+    }
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct PersistedQuery<'a> {
+    version: u8,
+    sha256_hash: &'a str,
+}
+
+// --- Request variables, members in the order sent ---
+
+#[derive(Serialize)]
+struct SearchTvdbVariables<'a> {
+    query: &'a str,
+    #[serde(rename = "type")]
+    type_hint: &'a str,
+    limit: i32,
+    year: Option<i32>,
+}
+
+#[derive(Serialize)]
+struct SearchTvdbBatchVariables<'a> {
+    requests: &'a [SearchTvdbBatchRequestInput<'a>],
+    language: &'a str,
+}
+
+#[derive(Serialize)]
+struct SearchTvdbRichVariables<'a> {
+    query: &'a str,
+    #[serde(rename = "type")]
+    type_hint: &'a str,
+    limit: i32,
+    language: &'a str,
+    year: Option<i32>,
+}
+
+/// The variables of `searchTvdbMulti` and `searchTitlesMulti`.
+#[derive(Serialize)]
+struct SearchMultiVariables<'a> {
+    query: &'a str,
+    limit: i32,
+    language: &'a str,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct GetMovieVariables<'a> {
+    tvdb_id: i64,
+    language: &'a str,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct MetadataBulkVariables<'a> {
+    movie_tvdb_ids: &'a [i64],
+    series_tvdb_ids: &'a [i64],
+    language: &'a str,
+    include_episodes: bool,
+}
+
+/// The variables of `titles`; the episode switches are sent for series only.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct TitlesVariables<'a> {
+    ids: &'a [i64],
+    language: &'a str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    include_episodes: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    include_episode_orders: Option<bool>,
+    release_date_region: &'a str,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct ResolveTitlesVariables<'a, R> {
+    refs: &'a [R],
+    kind: &'a str,
+    create_missing: bool,
+}
+
+#[derive(Serialize)]
+struct SearchTitlesVariables<'a> {
+    query: &'a str,
+    kind: &'a str,
+    limit: i32,
+    language: &'a str,
+    year: Option<i32>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct SearchTitlesBatchVariables<'a> {
+    requests: &'a [SearchTvdbBatchRequestInput<'a>],
+    kind: &'a str,
+    language: &'a str,
+    create_missing: bool,
+}
+
+/// `{"input": ...}`.
+#[derive(Serialize)]
+struct InputVariables<'a, I> {
+    input: &'a I,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct TitleRecommendationsVariables<'a> {
+    subject: &'a scryer_application::DiscoverySubjectInput,
+    query: &'a str,
+    limit: i32,
+    language: &'a str,
+    include_unresolved: bool,
+}
+
+/// `{"requestId": ...}`, with the page for a snapshot page read.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct SnapshotRequestVariables<'a> {
+    request_id: &'a str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    page: Option<i32>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct CanonicalTagVocabularyVariables<'a> {
+    known_version: Option<&'a str>,
 }
 
 /// The `data` of a bulk artwork answer, decoded alias by alias in the one
@@ -2490,7 +2686,7 @@ fn movie_metadata_from_item_for_release_market(
             String::new()
         }
     } else {
-        m.primary_source.clone()
+        m.primary_source
     };
     let movie_release_dates = release_date_market.map(|market| scryer_domain::MovieReleaseDates {
         market: market.trim().to_ascii_uppercase(),
@@ -2685,22 +2881,30 @@ fn series_metadata_from_item(s: SeriesItem) -> SeriesMetadata {
     }
 }
 
-fn build_bulk_artwork_url_query(movie_ids: &[i64], series_ids: &[i64], language: &str) -> String {
+fn build_bulk_artwork_url_query(
+    movie_ids: &[i64],
+    series_ids: &[i64],
+    language: &str,
+) -> AppResult<String> {
+    // A JSON string literal is a valid GraphQL string literal: the language
+    // goes into the document quoted and escaped.
+    let language = scryer_codec::json::to_string(language)
+        .map_err(|e| AppError::Repository(format!("failed to encode language: {e}")))?;
     let mut q = String::from("query {\n");
     for (i, &id) in movie_ids.iter().enumerate() {
         let _ = writeln!(
             q,
-            "  m{i}: movie(tvdbId: {id}, language: \"{language}\") {{ movie {{ tvdb_id poster_url artworks {{ kind url rank }} }} }}"
+            "  m{i}: movie(tvdbId: {id}, language: {language}) {{ movie {{ tvdb_id poster_url artworks {{ kind url rank }} }} }}"
         );
     }
     for (i, &id) in series_ids.iter().enumerate() {
         let _ = writeln!(
             q,
-            "  s{i}: series(id: \"{id}\", includeEpisodes: true, language: \"{language}\") {{ series {{ tvdb_id poster_url artworks {{ kind url rank }} episodes {{ tvdb_id season_number episode_number image_url }} }} }}"
+            "  s{i}: series(id: \"{id}\", includeEpisodes: true, language: {language}) {{ series {{ tvdb_id poster_url artworks {{ kind url rank }} episodes {{ tvdb_id season_number episode_number image_url }} }} }}"
         );
     }
     q.push_str("}\n");
-    q
+    Ok(q)
 }
 
 #[cfg(test)]
@@ -3011,9 +3215,9 @@ mod tests {
         let movie_ids = (1..=100).collect::<Vec<_>>();
         let series_ids = (101..=200).collect::<Vec<_>>();
         cases.extend([
-            json!({ "name": "artwork_movies_100", "query": build_bulk_artwork_url_query(&movie_ids, &[], "eng"), "operationName": "", "variables": {} }),
-            json!({ "name": "artwork_series_100", "query": build_bulk_artwork_url_query(&[], &series_ids, "eng"), "operationName": "", "variables": {} }),
-            json!({ "name": "artwork_combined_50_50", "query": build_bulk_artwork_url_query(&movie_ids[..50], &series_ids[..50], "eng"), "operationName": "", "variables": {} }),
+            json!({ "name": "artwork_movies_100", "query": build_bulk_artwork_url_query(&movie_ids, &[], "eng").unwrap(), "operationName": "", "variables": {} }),
+            json!({ "name": "artwork_series_100", "query": build_bulk_artwork_url_query(&[], &series_ids, "eng").unwrap(), "operationName": "", "variables": {} }),
+            json!({ "name": "artwork_combined_50_50", "query": build_bulk_artwork_url_query(&movie_ids[..50], &series_ids[..50], "eng").unwrap(), "operationName": "", "variables": {} }),
         ]);
         cases
     }
@@ -4214,7 +4418,7 @@ mod tests {
                 "ResolveTitles",
                 "query ResolveTitles { fixture }",
                 "fixture-hash",
-                variables,
+                &variables,
             )
             .await
             .unwrap();
@@ -4238,7 +4442,7 @@ mod tests {
                 OP_SEARCH_TVDB,
                 graphql_docs::SEARCH_TVDB_QUERY,
                 &client.search_hash,
-                json!({
+                &json!({
                     "query": "Fixture Query",
                     "type": "movie",
                     "limit": 10,
@@ -4277,7 +4481,7 @@ mod tests {
                 OP_SEARCH_TVDB,
                 graphql_docs::SEARCH_TVDB_QUERY,
                 &client.search_hash,
-                json!({
+                &json!({
                     "query": "Fixture Query",
                     "type": "movie",
                     "limit": 10,
@@ -4562,7 +4766,7 @@ mod tests {
         let client = signed_gateway_client(format!("{}/graphql", server.uri())).await;
 
         let data: SearchTvdbResponse = client
-            .execute_graphql(json!({
+            .execute_graphql(&json!({
                 "query": graphql_docs::SEARCH_TVDB_QUERY,
                 "variables": {
                     "query": "Fixture Query",
@@ -4597,7 +4801,7 @@ mod tests {
                 OP_SEARCH_TVDB,
                 graphql_docs::SEARCH_TVDB_QUERY,
                 &client.search_hash,
-                json!({
+                &json!({
                     "query": "Fixture Query",
                     "type": "movie",
                     "limit": 10,
@@ -4953,15 +5157,22 @@ mod tests {
 
     #[test]
     fn bulk_artwork_url_query_uses_narrow_projection() {
-        let query = build_bulk_artwork_url_query(&[11], &[22], "eng");
+        let query = build_bulk_artwork_url_query(&[11], &[22], "eng").unwrap();
 
-        assert!(query.contains("movie(tvdbId: 11"));
+        assert!(query.contains("movie(tvdbId: 11, language: \"eng\")"));
         assert!(query.contains("series(id: \"22\""));
         assert!(query.contains("tvdb_id poster_url artworks { kind url rank }"));
         assert!(query.contains("episodes { tvdb_id season_number episode_number image_url }"));
         assert!(!query.contains("...MovieFields"));
         assert!(!query.contains("...SeriesFields"));
         assert!(!query.contains("tagged_aliases"));
+    }
+
+    #[test]
+    fn bulk_artwork_url_query_escapes_language() {
+        let query = build_bulk_artwork_url_query(&[11], &[], "en\") { x }").unwrap();
+
+        assert!(query.contains(r#"language: "en\") { x }")"#));
     }
 
     #[test]
@@ -5347,9 +5558,13 @@ mod tests {
 
         assert_eq!(input.id, None);
         assert_eq!(input.external_ids.len(), 3);
-        assert_eq!(input.external_ids[0].source, "tvdb");
-        assert_eq!(input.external_ids[1].source, "tmdb");
+        assert_eq!(input.external_ids[0].source, super::ExternalIdSource::Tvdb);
+        assert_eq!(input.external_ids[1].source, super::ExternalIdSource::Tmdb);
         assert_eq!(input.external_ids[2].id, "tt7654321");
+        assert_eq!(
+            scryer_codec::json::to_string(&input.query()).unwrap(),
+            r#"{"externalIds":[{"source":"tvdb","kind":"movie","id":"123456"},{"source":"tmdb","kind":"movie","id":"2020"},{"source":"imdb","kind":"movie","id":"tt7654321"}]}"#
+        );
         assert!(graphql_docs::TITLES_QUERY.contains("titles(ids:"));
         assert!(graphql_docs::RESOLVE_TITLES_QUERY.contains("resolveTitles"));
         assert!(graphql_docs::SEARCH_TITLES_BATCH_QUERY.contains("searchTitlesBatch"));
@@ -6675,10 +6890,7 @@ impl From<TitleResolutionItem> for TitleResolution {
     }
 }
 
-#[derive(Clone, Serialize)]
-#[serde(rename_all = "camelCase")]
 struct TitleRefInput {
-    #[serde(skip_serializing_if = "Option::is_none")]
     id: Option<i64>,
     external_ids: Vec<MetadataExternalIdInput>,
 }
@@ -6689,21 +6901,73 @@ impl TitleRefInput {
     fn has_stable_provider_id(&self) -> bool {
         self.external_ids
             .iter()
-            .any(|external_id| matches!(external_id.source.as_str(), "tvdb" | "tmdb"))
+            .any(|external_id| external_id.source.is_stable())
+    }
+
+    fn query(&self) -> TitleRefQuery<'_> {
+        TitleRefQuery {
+            id: self.id,
+            external_ids: &self.external_ids,
+        }
     }
 }
 
-#[derive(Clone, Serialize)]
+/// One `TitleRefInput` as sent to `resolveTitles`, borrowing its ids.
+#[derive(Clone, Copy, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct TitleRefQuery<'a> {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    id: Option<i64>,
+    external_ids: &'a [MetadataExternalIdInput],
+}
+
+#[derive(Serialize)]
 struct MetadataExternalIdInput {
-    source: String,
-    kind: String,
+    source: ExternalIdSource,
+    kind: TitleRefKind,
     id: String,
+}
+
+/// The providers a title ref names ids from.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+enum ExternalIdSource {
+    Tvdb,
+    Tmdb,
+    Imdb,
+}
+
+impl ExternalIdSource {
+    /// Stable enough to re-resolve a deleted SMG title from.
+    fn is_stable(self) -> bool {
+        match self {
+            Self::Tvdb | Self::Tmdb => true,
+            Self::Imdb => false,
+        }
+    }
+}
+
+/// The title kinds Scryer resolves and fetches by ref.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+enum TitleRefKind {
+    Movie,
+    Series,
+}
+
+impl TitleRefKind {
+    fn as_str(self) -> &'static str {
+        match self {
+            Self::Movie => "movie",
+            Self::Series => "series",
+        }
+    }
 }
 
 fn title_ref_input_from_ref(reference: &MovieTitleRef) -> TitleRefInput {
     title_ref_input(
         reference.smg_id,
-        "movie",
+        TitleRefKind::Movie,
         reference.tvdb_id,
         reference.tmdb_id,
         reference.imdb_id.as_deref(),
@@ -6713,7 +6977,7 @@ fn title_ref_input_from_ref(reference: &MovieTitleRef) -> TitleRefInput {
 fn series_title_ref_input_from_ref(reference: &SeriesTitleRef) -> TitleRefInput {
     title_ref_input(
         reference.smg_id,
-        "series",
+        TitleRefKind::Series,
         reference.tvdb_id,
         reference.tmdb_id,
         reference.imdb_id.as_deref(),
@@ -6722,7 +6986,7 @@ fn series_title_ref_input_from_ref(reference: &SeriesTitleRef) -> TitleRefInput 
 
 fn title_ref_input(
     smg_id: Option<i64>,
-    kind: &str,
+    kind: TitleRefKind,
     tvdb_id: Option<i64>,
     tmdb_id: Option<i64>,
     imdb_id: Option<&str>,
@@ -6730,22 +6994,22 @@ fn title_ref_input(
     let mut external_ids = Vec::with_capacity(3);
     if let Some(tvdb_id) = tvdb_id {
         external_ids.push(MetadataExternalIdInput {
-            source: "tvdb".to_string(),
-            kind: kind.to_string(),
+            source: ExternalIdSource::Tvdb,
+            kind,
             id: tvdb_id.to_string(),
         });
     }
     if let Some(tmdb_id) = tmdb_id {
         external_ids.push(MetadataExternalIdInput {
-            source: "tmdb".to_string(),
-            kind: kind.to_string(),
+            source: ExternalIdSource::Tmdb,
+            kind,
             id: tmdb_id.to_string(),
         });
     }
     if let Some(imdb_id) = imdb_id.map(str::trim).filter(|value| !value.is_empty()) {
         external_ids.push(MetadataExternalIdInput {
-            source: "imdb".to_string(),
-            kind: kind.to_string(),
+            source: ExternalIdSource::Imdb,
+            kind,
             id: imdb_id.to_string(),
         });
     }
@@ -6767,33 +7031,32 @@ enum TitleFetchKind {
 }
 
 impl TitleFetchKind {
-    fn resolve_kind(self) -> &'static str {
+    fn resolve_kind(self) -> TitleRefKind {
         match self {
-            Self::Movie => "movie",
-            Self::Series { .. } => "series",
+            Self::Movie => TitleRefKind::Movie,
+            Self::Series { .. } => TitleRefKind::Series,
         }
     }
 
-    fn titles_variables(
+    fn titles_variables<'a>(
         self,
-        ids: &[i64],
-        language: &str,
-        release_date_region: &str,
-    ) -> serde_json::Value {
-        match self {
-            Self::Movie => {
-                json!({ "ids": ids, "language": language, "releaseDateRegion": release_date_region })
-            }
+        ids: &'a [i64],
+        language: &'a str,
+        release_date_region: &'a str,
+    ) -> TitlesVariables<'a> {
+        let (include_episodes, include_episode_orders) = match self {
+            Self::Movie => (None, None),
             Self::Series {
                 include_episodes,
                 include_episode_orders,
-            } => json!({
-                "ids": ids,
-                "language": language,
-                "includeEpisodes": include_episodes,
-                "includeEpisodeOrders": include_episode_orders,
-                "releaseDateRegion": release_date_region,
-            }),
+            } => (Some(include_episodes), Some(include_episode_orders)),
+        };
+        TitlesVariables {
+            ids,
+            language,
+            include_episodes,
+            include_episode_orders,
+            release_date_region,
         }
     }
 }
@@ -7010,19 +7273,30 @@ struct AwardItem {
     claim_side: String,
 }
 
+/// `value` without surrounding whitespace, keeping its buffer when there is
+/// nothing to trim.
+fn trimmed(value: String) -> String {
+    let trimmed = value.trim();
+    if trimmed.len() == value.len() {
+        value
+    } else {
+        trimmed.to_string()
+    }
+}
+
 fn content_ratings_from_gateway(items: Vec<ContentRatingItem>) -> Vec<ContentRating> {
     items
         .into_iter()
         .filter_map(|item| {
-            let country = item.country.trim().to_string();
+            let country = trimmed(item.country);
             let certifications = item
                 .certifications
                 .into_iter()
                 .filter_map(|certification| {
-                    let value = certification.value.trim().to_string();
+                    let value = trimmed(certification.value);
                     (!value.is_empty()).then(|| ContentCertification {
                         value,
-                        source: certification.source.trim().to_string(),
+                        source: trimmed(certification.source),
                         release_type: certification.release_type,
                     })
                 })
@@ -7035,7 +7309,7 @@ fn content_ratings_from_gateway(items: Vec<ContentRatingItem>) -> Vec<ContentRat
                 age_rating: item.age_rating,
                 age_rating_source: item
                     .age_rating_source
-                    .map(|source| source.trim().to_string())
+                    .map(trimmed)
                     .filter(|source| !source.is_empty()),
             })
         })
@@ -7044,12 +7318,12 @@ fn content_ratings_from_gateway(items: Vec<ContentRatingItem>) -> Vec<ContentRat
 
 fn mdblist_from_gateway(item: Option<MdblistItem>) -> Option<MdblistSummary> {
     item.map(|item| MdblistSummary {
-        mdblist_id: item.mdblist_id.trim().to_string(),
+        mdblist_id: trimmed(item.mdblist_id),
         trakt_id: item.trakt_id,
         score: item.score,
         score_average: item.score_average,
         age_rating: item.age_rating,
-        certification: item.certification.trim().to_string(),
+        certification: trimmed(item.certification),
         commonsense: item.commonsense,
     })
 }
@@ -7058,15 +7332,15 @@ fn awards_from_gateway(items: Vec<AwardItem>) -> Vec<TitleAward> {
     items
         .into_iter()
         .filter_map(|item| {
-            let award_qid = item.award_qid.trim().to_string();
-            let award_label = item.award_label.trim().to_string();
+            let award_qid = trimmed(item.award_qid);
+            let award_label = trimmed(item.award_label);
             (!award_qid.is_empty() || !award_label.is_empty()).then(|| TitleAward {
                 award_qid,
                 award_label,
                 year: item.year,
-                recipient_qid: item.recipient_qid.trim().to_string(),
-                recipient_label: item.recipient_label.trim().to_string(),
-                claim_side: item.claim_side.trim().to_string(),
+                recipient_qid: trimmed(item.recipient_qid),
+                recipient_label: trimmed(item.recipient_label),
+                claim_side: trimmed(item.claim_side),
             })
         })
         .collect()
@@ -7075,10 +7349,8 @@ fn awards_from_gateway(items: Vec<AwardItem>) -> Vec<TitleAward> {
 fn genres_from_gateway(genres: Vec<String>) -> Vec<String> {
     genres
         .into_iter()
-        .filter_map(|genre| {
-            let genre = genre.trim();
-            (!genre.is_empty()).then(|| genre.to_string())
-        })
+        .map(trimmed)
+        .filter(|genre| !genre.is_empty())
         .collect()
 }
 
@@ -7108,25 +7380,23 @@ fn rating_summary_from_gateway(
 ) -> TitleRatingSummary {
     let rating_sources = rating_sources
         .into_iter()
-        .filter_map(|source| {
-            let source = source.trim();
-            (!source.is_empty()).then(|| source.to_string())
-        })
+        .map(trimmed)
+        .filter(|source| !source.is_empty())
         .collect();
     let external_ratings = external_ratings
         .into_iter()
         .filter_map(|rating| {
-            let source = rating.source.trim();
+            let source = trimmed(rating.source);
             if source.is_empty() {
                 return None;
             }
             Some(TitleExternalRating {
-                source: source.to_string(),
+                source,
                 value: rating.value,
                 score: rating.score,
                 normalized: rating.normalized,
                 votes: rating.votes,
-                url: rating.url.trim().to_string(),
+                url: trimmed(rating.url),
             })
         })
         .collect();
@@ -7143,22 +7413,22 @@ fn credits_from_gateway(items: Vec<CreditItem>) -> Vec<TitleCredit> {
     items
         .into_iter()
         .filter_map(|item| {
-            let kind = item.kind.trim();
-            let person_id = item.person_id.trim();
+            let kind = trimmed(item.kind);
+            let person_id = trimmed(item.person_id);
             if kind.is_empty() || person_id.is_empty() {
                 return None;
             }
 
             Some(TitleCredit {
-                kind: kind.to_string(),
-                person_id: person_id.to_string(),
-                person_name: item.person_name.trim().to_string(),
-                person_original_name: item.person_original_name.trim().to_string(),
-                person_image_url: item.person_image_url.trim().to_string(),
-                person_source: item.person_source.trim().to_string(),
-                person_external_id: item.person_external_id.trim().to_string(),
-                character_name: item.character_name.trim().to_string(),
-                language: item.language.trim().to_string(),
+                kind,
+                person_id,
+                person_name: trimmed(item.person_name),
+                person_original_name: trimmed(item.person_original_name),
+                person_image_url: trimmed(item.person_image_url),
+                person_source: trimmed(item.person_source),
+                person_external_id: trimmed(item.person_external_id),
+                character_name: trimmed(item.character_name),
+                language: trimmed(item.language),
                 billing_order: item.billing_order,
                 episode_count: item.episode_count,
             })
@@ -7170,18 +7440,18 @@ fn canonical_tags_from_gateway(items: Vec<CanonicalTagItem>) -> Vec<CanonicalMed
     items
         .into_iter()
         .filter_map(|item| {
-            let key = item.key.trim();
-            let category = item.category.trim();
-            let name = item.name.trim();
+            let key = trimmed(item.key);
+            let category = trimmed(item.category);
+            let name = trimmed(item.name);
             if key.is_empty() || category.is_empty() || name.is_empty() {
                 return None;
             }
 
             Some(CanonicalMediaTag {
                 affinity_signals: item.affinity_signals,
-                key: key.to_string(),
-                category: category.to_string(),
-                name: name.to_string(),
+                key,
+                category,
+                name,
                 confidence: item.confidence.filter(|value| value.is_finite()),
                 sources: item.sources,
                 source_tag_keys: item.source_tag_keys,
@@ -7582,7 +7852,7 @@ fn anime_numbering_bridge_from_gateway(
                 season_number: season.season_number,
                 display_title: season
                     .display_title
-                    .map(|title| title.trim().to_string())
+                    .map(trimmed)
                     .filter(|title| !title.is_empty()),
             })
             .collect(),
@@ -7690,19 +7960,17 @@ impl MetadataGateway for MetadataGatewayClient {
         type_hint: &str,
         year: Option<i32>,
     ) -> AppResult<Vec<MetadataSearchItem>> {
-        let variables = json!({
-            "query": query,
-            "type": type_hint,
-            "limit": 10,
-            "year": year,
-        });
-
         let data: SearchTvdbResponse = self
             .execute_graphql_apq(
                 OP_SEARCH_TVDB,
                 graphql_docs::SEARCH_TVDB_QUERY,
                 &self.search_hash,
-                variables,
+                &SearchTvdbVariables {
+                    query,
+                    type_hint,
+                    limit: 10,
+                    year,
+                },
             )
             .await?;
 
@@ -7744,25 +8012,18 @@ impl MetadataGateway for MetadataGatewayClient {
             );
             let request_inputs = chunk
                 .iter()
-                .map(|query| SearchTvdbBatchRequestInput {
-                    query: query.query.clone(),
-                    type_hint: query.type_hint.clone(),
-                    year: query.year,
-                    imdb_id: query.imdb_id.clone(),
-                    tmdb_id: query.tmdb_id.clone(),
-                    tvdb_id: query.tvdb_id.clone(),
-                    limit: 10,
-                })
+                .map(SearchTvdbBatchRequestInput::from_query)
                 .collect::<Vec<_>>();
             let data: SearchTvdbBatchResponse = self
-                .execute_graphql(json!({
-                    "operationName": OP_SEARCH_TVDB_BATCH,
-                    "query": graphql_docs::SEARCH_TVDB_BATCH_QUERY,
-                    "variables": {
-                        "requests": request_inputs,
-                        "language": language,
+                .execute_graphql(&GraphqlRequest {
+                    operation_name: Some(OP_SEARCH_TVDB_BATCH),
+                    query: graphql_docs::SEARCH_TVDB_BATCH_QUERY,
+                    variables: &SearchTvdbBatchVariables {
+                        requests: &request_inputs,
+                        language,
                     },
-                }))
+                    extensions: None,
+                })
                 .await?;
             let elapsed_ms = request_started_at.elapsed().as_millis() as u64;
             debug!(
@@ -7840,20 +8101,18 @@ impl MetadataGateway for MetadataGatewayClient {
         language: &str,
         year: Option<i32>,
     ) -> AppResult<Vec<RichMetadataSearchItem>> {
-        let variables = json!({
-            "query": query,
-            "type": type_hint,
-            "limit": limit,
-            "language": language,
-            "year": year,
-        });
-
         let data: SearchTvdbRichResponse = self
             .execute_graphql_apq(
                 OP_SEARCH_TVDB_RICH,
                 graphql_docs::SEARCH_TVDB_RICH_QUERY,
                 &self.search_rich_hash,
-                variables,
+                &SearchTvdbRichVariables {
+                    query,
+                    type_hint,
+                    limit,
+                    language,
+                    year,
+                },
             )
             .await?;
 
@@ -7888,18 +8147,16 @@ impl MetadataGateway for MetadataGatewayClient {
         limit: i32,
         language: &str,
     ) -> AppResult<MultiMetadataSearchResult> {
-        let variables = json!({
-            "query": query,
-            "limit": limit,
-            "language": language,
-        });
-
         let data: SearchTvdbMultiResponse = self
             .execute_graphql_apq(
                 OP_SEARCH_TVDB_MULTI,
                 graphql_docs::SEARCH_TVDB_MULTI_QUERY,
                 &self.search_multi_hash,
-                variables,
+                &SearchMultiVariables {
+                    query,
+                    limit,
+                    language,
+                },
             )
             .await?;
 
@@ -7935,17 +8192,12 @@ impl MetadataGateway for MetadataGatewayClient {
     }
 
     async fn get_movie(&self, tvdb_id: i64, language: &str) -> AppResult<MovieMetadata> {
-        let variables = json!({
-            "tvdbId": tvdb_id,
-            "language": language,
-        });
-
         let data: MovieResponse = self
             .execute_graphql_apq(
                 OP_GET_MOVIE,
                 graphql_docs::GET_MOVIE_QUERY,
                 &self.movie_hash,
-                variables,
+                &GetMovieVariables { tvdb_id, language },
             )
             .await?;
         Ok(movie_metadata_from_item(data.movie.movie))
@@ -8127,10 +8379,17 @@ impl MetadataGateway for MetadataGatewayClient {
             canonical_tag_vocabulary: scryer_application::lists::vocabulary::VocabularyReply,
         }
         // The vocabulary is a few thousand short entries.
-        let response: Response = self.execute_graphql_with_response_limit(serde_json::json!({
-            "query": "query CanonicalTagVocabulary($knownVersion: String) { canonicalTagVocabulary(knownVersion: $knownVersion) { version unchanged entries { key category name aliases } } }",
-            "variables": { "knownVersion": known_version }
-        }), 2 * 1024 * 1024).await?;
+        let response: Response = self
+            .execute_graphql_with_response_limit(
+                &GraphqlRequest {
+                    operation_name: None,
+                    query: "query CanonicalTagVocabulary($knownVersion: String) { canonicalTagVocabulary(knownVersion: $knownVersion) { version unchanged entries { key category name aliases } } }",
+                    variables: &CanonicalTagVocabularyVariables { known_version },
+                    extensions: None,
+                },
+                2 * 1024 * 1024,
+            )
+            .await?;
         Ok(response.canonical_tag_vocabulary)
     }
 
@@ -8172,7 +8431,11 @@ impl MetadataGateway for MetadataGatewayClient {
                 OP_SEARCH_TITLES_MULTI,
                 graphql_docs::SEARCH_TITLES_MULTI_QUERY,
                 &self.search_titles_multi_hash,
-                json!({ "query": query, "limit": limit, "language": language }),
+                &SearchMultiVariables {
+                    query,
+                    limit,
+                    language,
+                },
             )
             .await?;
         let convert = |items: Vec<TitleSearchItem>| {
@@ -8213,13 +8476,13 @@ impl MetadataGateway for MetadataGatewayClient {
                 OP_SEARCH_TITLES,
                 graphql_docs::SEARCH_TITLES_QUERY,
                 &self.search_titles_hash,
-                json!({
-                    "query": query,
-                    "kind": kind,
-                    "limit": limit,
-                    "language": language,
-                    "year": year,
-                }),
+                &SearchTitlesVariables {
+                    query,
+                    kind,
+                    limit,
+                    language,
+                    year,
+                },
             )
             .await?;
         Ok(data
@@ -8251,27 +8514,20 @@ impl MetadataGateway for MetadataGatewayClient {
         for chunk in deduped_queries.chunks(METADATA_GATEWAY_MAX_SEARCH_BATCH) {
             let request_inputs = chunk
                 .iter()
-                .map(|query| SearchTvdbBatchRequestInput {
-                    query: query.query.clone(),
-                    type_hint: query.type_hint.clone(),
-                    year: query.year,
-                    imdb_id: query.imdb_id.clone(),
-                    tmdb_id: query.tmdb_id.clone(),
-                    tvdb_id: query.tvdb_id.clone(),
-                    limit: 10,
-                })
+                .map(SearchTvdbBatchRequestInput::from_query)
                 .collect::<Vec<_>>();
             let data: SearchTitlesBatchResponse = self
-                .execute_graphql(json!({
-                    "operationName": OP_SEARCH_TITLES_BATCH,
-                    "query": graphql_docs::SEARCH_TITLES_BATCH_QUERY,
-                    "variables": {
-                        "requests": request_inputs,
-                        "kind": kind,
-                        "language": language,
-                        "createMissing": create_missing,
+                .execute_graphql(&GraphqlRequest {
+                    operation_name: Some(OP_SEARCH_TITLES_BATCH),
+                    query: graphql_docs::SEARCH_TITLES_BATCH_QUERY,
+                    variables: &SearchTitlesBatchVariables {
+                        requests: &request_inputs,
+                        kind,
+                        language,
+                        create_missing,
                     },
-                }))
+                    extensions: None,
+                })
                 .await?;
             if data.search_titles_batch.len() != chunk.len() {
                 return Err(AppError::Repository(format!(
@@ -8316,7 +8572,7 @@ impl MetadataGateway for MetadataGatewayClient {
                 OP_DISCOVER_PUBLIC_FEED,
                 graphql_docs::DISCOVER_PUBLIC_FEED_QUERY,
                 &self.discover_public_feed_hash,
-                json!({ "input": input }),
+                &InputVariables { input },
             )
             .await?;
         let mut result = data.discover_public_feed;
@@ -8337,13 +8593,13 @@ impl MetadataGateway for MetadataGatewayClient {
                 OP_TITLE_RECOMMENDATIONS,
                 graphql_docs::TITLE_RECOMMENDATIONS_QUERY,
                 &self.title_recommendations_hash,
-                json!({
-                    "subject": input.subject,
-                    "query": input.query,
-                    "limit": input.limit,
-                    "language": input.language,
-                    "includeUnresolved": input.include_unresolved,
-                }),
+                &TitleRecommendationsVariables {
+                    subject: &input.subject,
+                    query: &input.query,
+                    limit: input.limit,
+                    language: &input.language,
+                    include_unresolved: input.include_unresolved,
+                },
             )
             .await?;
         let mut title_recommendations = data.title_recommendations;
@@ -8362,7 +8618,7 @@ impl MetadataGateway for MetadataGatewayClient {
                 OP_COLLECTION_COMPLETIONS,
                 graphql_docs::COLLECTION_COMPLETIONS_QUERY,
                 &self.collection_completions_hash,
-                json!({ "input": input }),
+                &InputVariables { input },
             )
             .await?;
         let mut result = data.collection_completions;
@@ -8381,7 +8637,7 @@ impl MetadataGateway for MetadataGatewayClient {
                 OP_LIBRARY_GRAPH,
                 graphql_docs::LIBRARY_GRAPH_QUERY,
                 &self.library_graph_hash,
-                json!({ "input": input }),
+                &InputVariables { input },
             )
             .await?;
         Ok(data.library_graph)
@@ -8396,7 +8652,7 @@ impl MetadataGateway for MetadataGatewayClient {
                 OP_SUBMIT_DISCOVERY_CONTEXT_SNAPSHOT,
                 graphql_docs::SUBMIT_DISCOVERY_CONTEXT_SNAPSHOT_QUERY,
                 &self.submit_discovery_context_snapshot_hash,
-                json!({ "input": input }),
+                &InputVariables { input },
             )
             .await?;
         Ok(data.submit_discovery_context_snapshot)
@@ -8411,7 +8667,10 @@ impl MetadataGateway for MetadataGatewayClient {
                 OP_DISCOVERY_CONTEXT_SNAPSHOT_STATUS,
                 graphql_docs::DISCOVERY_CONTEXT_SNAPSHOT_STATUS_QUERY,
                 &self.discovery_context_snapshot_status_hash,
-                json!({ "requestId": request_id }),
+                &SnapshotRequestVariables {
+                    request_id,
+                    page: None,
+                },
             )
             .await?;
         Ok(data.discovery_context_snapshot_status)
@@ -8427,7 +8686,10 @@ impl MetadataGateway for MetadataGatewayClient {
                 OP_DISCOVERY_CONTEXT_SNAPSHOT_PAGE,
                 graphql_docs::DISCOVERY_CONTEXT_SNAPSHOT_PAGE_QUERY,
                 &self.discovery_context_snapshot_page_hash,
-                json!({ "requestId": request_id, "page": page }),
+                &SnapshotRequestVariables {
+                    request_id,
+                    page: Some(page),
+                },
             )
             .await?;
         let mut result = data.discovery_context_snapshot_page;
@@ -8446,7 +8708,7 @@ impl MetadataGateway for MetadataGatewayClient {
                 OP_DISCOVERY_CONTEXT_CHANGES,
                 graphql_docs::DISCOVERY_CONTEXT_CHANGES_QUERY,
                 &self.discovery_context_changes_hash,
-                json!({ "input": input }),
+                &InputVariables { input },
             )
             .await?;
         let mut result = data.discovery_context_changes;
@@ -8465,7 +8727,10 @@ impl MetadataGateway for MetadataGatewayClient {
                 OP_ACKNOWLEDGE_DISCOVERY_CONTEXT_SNAPSHOT,
                 graphql_docs::ACKNOWLEDGE_DISCOVERY_CONTEXT_SNAPSHOT_QUERY,
                 &self.acknowledge_discovery_context_snapshot_hash,
-                json!({ "requestId": request_id }),
+                &SnapshotRequestVariables {
+                    request_id,
+                    page: None,
+                },
             )
             .await?;
         Ok(data.acknowledge_discovery_context_snapshot)
@@ -8514,7 +8779,8 @@ impl MetadataGateway for MetadataGatewayClient {
                 }
             }
 
-            let query = build_bulk_artwork_url_query(&chunk_movie_ids, &chunk_series_ids, language);
+            let query =
+                build_bulk_artwork_url_query(&chunk_movie_ids, &chunk_series_ids, language)?;
             let data = self.post_batched_graphql_partial(&query).await?;
             merge_bulk_artwork_url_partial(data, &mut movies, &mut series);
         }
