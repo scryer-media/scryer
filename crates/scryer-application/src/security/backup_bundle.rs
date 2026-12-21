@@ -2255,6 +2255,8 @@ fn write_json_file(path: &Path, value: &impl Serialize) -> AppResult<()> {
             AppError::Repository(format!("failed to create {}: {error}", path.display()))
         })?;
     let writer = BufWriter::new(file);
+    // serde_json on purpose: streamed indented into the bundle; the codec has
+    // no writer.
     serde_json::to_writer_pretty(writer, value).map_err(|error| {
         AppError::Repository(format!("failed to serialize {}: {error}", path.display()))
     })
