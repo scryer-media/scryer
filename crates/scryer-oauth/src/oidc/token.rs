@@ -7,6 +7,7 @@ use std::collections::HashSet;
 use base64::Engine as _;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use jsonwebtoken::DecodingKey;
+use scryer_outbound_http::lenient::Scalar;
 
 use crate::error::OAuthError;
 use crate::oidc::keys::SigningAlgorithm;
@@ -46,26 +47,82 @@ pub(crate) fn read_header(token: &str, allowed: &[SigningAlgorithm]) -> Result<H
     let raw = URL_SAFE_NO_PAD
         .decode(segments[0])
         .map_err(|_| OAuthError::TokenMalformed)?;
-    let header = parse_strict_object(&raw).ok_or(OAuthError::TokenMalformed)?;
-    let Some(alg) = header.get("alg").and_then(serde_json::Value::as_str) else {
+    let header: HeaderWire =
+        scryer_codec::json::from_slice(&raw).map_err(|_| OAuthError::TokenMalformed)?;
+    let Scalar::String(alg) = &header.alg else {
         return Err(OAuthError::TokenMalformed);
     };
     let alg = SigningAlgorithm::from_protocol(alg)
         .filter(|alg| allowed.contains(alg))
         .ok_or(OAuthError::TokenAlgorithmRejected)?;
-    if header.contains_key("crit") {
+    if header.crit {
         return Err(OAuthError::TokenHeaderUnsupported);
     }
-    let optional_text = |name: &str| match header.get(name) {
-        None => Ok(None),
-        Some(serde_json::Value::String(value)) => Ok(Some(value.clone())),
-        Some(_) => Err(OAuthError::TokenMalformed),
+    let optional_text = |member: Scalar| match member {
+        Scalar::Absent => Ok(None),
+        Scalar::String(value) => Ok(Some(value)),
+        Scalar::Number(_) | Scalar::Other => Err(OAuthError::TokenMalformed),
     };
     Ok(Header {
         alg,
-        kid: optional_text("kid")?,
-        typ: optional_text("typ")?,
+        kid: optional_text(header.kid)?,
+        typ: optional_text(header.typ)?,
     })
+}
+
+/// A JWS header as sent: an object with no repeated member name (so it
+/// cannot be read one way here and another way elsewhere), holding the
+/// members this client reads. `crit` is only noted as present, whatever its
+/// value; every other member is skipped unread.
+#[derive(Default)]
+struct HeaderWire {
+    alg: Scalar,
+    kid: Scalar,
+    typ: Scalar,
+    crit: bool,
+}
+
+impl<'de> serde::Deserialize<'de> for HeaderWire {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        struct HeaderVisitor;
+
+        impl<'de> serde::de::Visitor<'de> for HeaderVisitor {
+            type Value = HeaderWire;
+
+            fn expecting(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                f.write_str("a JSON object without repeated member names")
+            }
+
+            fn visit_map<A: serde::de::MapAccess<'de>>(
+                self,
+                mut map: A,
+            ) -> Result<HeaderWire, A::Error> {
+                let mut header = HeaderWire::default();
+                // Grows with the header's members; the token length bounds it.
+                let mut seen = HashSet::new();
+                while let Some(name) = map.next_key::<String>()? {
+                    match name.as_str() {
+                        "alg" => header.alg = map.next_value()?,
+                        "kid" => header.kid = map.next_value()?,
+                        "typ" => header.typ = map.next_value()?,
+                        "crit" => {
+                            map.next_value::<serde::de::IgnoredAny>()?;
+                            header.crit = true;
+                        }
+                        _ => {
+                            map.next_value::<serde::de::IgnoredAny>()?;
+                        }
+                    }
+                    if !seen.insert(name) {
+                        return Err(serde::de::Error::custom("repeated member name"));
+                    }
+                }
+                Ok(header)
+            }
+        }
+
+        deserializer.deserialize_map(HeaderVisitor)
+    }
 }
 
 /// Verifies the signature with the first of `keys` that accepts it and
@@ -545,6 +602,49 @@ mod tests {
         .unwrap();
         assert_eq!(header.alg, SigningAlgorithm::ES256);
         assert_eq!(header.kid.as_deref(), Some("k"));
+        assert_eq!(header.typ.as_deref(), Some("JWT"));
+        let bare = read_header(
+            &token(serde_json::json!({"alg": "RS256", "x5t": {"a": [1]}})),
+            &allowed,
+        )
+        .unwrap();
+        assert_eq!((bare.kid, bare.typ), (None, None));
+        for (header, expected) in [
+            (r#"{"kid":"k"}"#, OAuthError::TokenMalformed),
+            (r#"{"alg":null}"#, OAuthError::TokenMalformed),
+            (r#"{"alg":256}"#, OAuthError::TokenMalformed),
+            (r#"{"alg":"ES256","typ":null}"#, OAuthError::TokenMalformed),
+            (r#"{"alg":"ES256","kid":null}"#, OAuthError::TokenMalformed),
+            (
+                r#"{"alg":"ES256","crit":null}"#,
+                OAuthError::TokenHeaderUnsupported,
+            ),
+            (
+                r#"{"alg":"none","crit":["exp"]}"#,
+                OAuthError::TokenAlgorithmRejected,
+            ),
+            (
+                r#"{"alg":"ES256","alg":"ES256"}"#,
+                OAuthError::TokenMalformed,
+            ),
+            (r#"{"alg":"ES256","x":1,"x":1}"#, OAuthError::TokenMalformed),
+            (
+                r#"{"alg":"ES256","a\u006cg":"RS256"}"#,
+                OAuthError::TokenMalformed,
+            ),
+            (r#"["alg","ES256"]"#, OAuthError::TokenMalformed),
+            (r#"{"alg":"ES256""#, OAuthError::TokenMalformed),
+        ] {
+            assert_eq!(
+                read_header(
+                    &format!("{}.e30.c2ln", URL_SAFE_NO_PAD.encode(header)),
+                    &allowed
+                )
+                .unwrap_err(),
+                expected,
+                "{header}"
+            );
+        }
         for bad in [
             "",
             "a.b",
