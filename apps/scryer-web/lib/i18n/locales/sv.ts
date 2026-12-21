@@ -17234,8 +17234,11 @@ const sv: LocaleDictionary = {
   "optical.assign.already": "{{title}} innehåller redan {{episode}}.",
   "optical.assign.otherSeason":
     "{{title}} innehåller avsnitt från en annan säsong, och en titel är en fil i en säsongsmapp. Inget länkades.",
-  "optical.assign.playAllHint":
-    "Inget länkades; klicka på knappen för själva avsnittet.",
+  "optical.assign.playAll":
+    "Den här knappen spelar alla avsnitt i tur och ordning och kan därför inte länkas till ett enskilt avsnitt. Klicka på avsnittets egen knapp.",
+  "optical.assign.listing": "Listar {{title}} innan det länkas…",
+  "optical.assign.notImportable":
+    "{{title}} kan inte importeras, så inget länkades.",
   "optical.assign.unlinked": "{{episode}} är inte längre länkat.",
   "optical.assign.undone": "Ångrat: {{episode}} är tillbaka där det var.",
   "optical.assign.buttonHolds": "{{action}}; innehåller {{episodes}}",

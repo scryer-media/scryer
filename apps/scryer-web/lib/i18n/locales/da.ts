@@ -17188,8 +17188,11 @@ const da: LocaleDictionary = {
   "optical.assign.already": "{{title}} indeholder allerede {{episode}}.",
   "optical.assign.otherSeason":
     "{{title}} indeholder afsnit fra en anden sæson, og én titel er én fil i én sæsonmappe. Intet blev knyttet.",
-  "optical.assign.playAllHint":
-    "Intet blev knyttet; klik på knappen for selve afsnittet.",
+  "optical.assign.playAll":
+    "Denne knap afspiller alle afsnit efter hinanden og kan derfor ikke knyttes til ét afsnit. Klik på afsnittets egen knap.",
+  "optical.assign.listing": "Viser {{title}} på listen, før det knyttes…",
+  "optical.assign.notImportable":
+    "{{title}} kan ikke importeres, så intet blev knyttet.",
   "optical.assign.unlinked": "{{episode}} er ikke længere knyttet.",
   "optical.assign.undone": "Fortrudt: {{episode}} er tilbage, hvor det var.",
   "optical.assign.buttonHolds": "{{action}}; indeholder {{episodes}}",

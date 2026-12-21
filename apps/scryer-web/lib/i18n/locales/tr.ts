@@ -16928,8 +16928,11 @@ const tr: LocaleDictionary = {
   "optical.assign.already": "{{title}} zaten {{episode}} bölümünü içeriyor.",
   "optical.assign.otherSeason":
     "{{title}} başka bir sezonun bölümlerini içeriyor ve bir başlık, bir sezon klasöründe bir dosyadır. Hiçbir şey bağlanmadı.",
-  "optical.assign.playAllHint":
-    "Hiçbir şey bağlanmadı; bölümün kendi düğmesine tıklayın.",
+  "optical.assign.playAll":
+    "Bu düğme tüm bölümleri art arda oynatır, bu yüzden tek bir bölüme bağlanamaz. Bölümün kendi düğmesine tıklayın.",
+  "optical.assign.listing": "{{title}} bağlanmadan önce listeye ekleniyor…",
+  "optical.assign.notImportable":
+    "{{title}} içe aktarılamıyor, bu yüzden hiçbir şey bağlanmadı.",
   "optical.assign.unlinked": "{{episode}} artık bağlı değil.",
   "optical.assign.undone": "Geri alındı: {{episode}} eski yerinde.",
   "optical.assign.buttonHolds": "{{action}}; {{episodes}} içeriyor",

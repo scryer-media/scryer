@@ -16788,8 +16788,11 @@ const ko: LocaleDictionary = {
   "optical.assign.already": "{{title}}에 이미 {{episode}}이(가) 있습니다.",
   "optical.assign.otherSeason":
     "{{title}}에는 다른 시즌의 에피소드가 있으며, 타이틀 하나는 시즌 폴더 하나에 들어가는 파일 하나입니다. 아무것도 연결하지 않았습니다.",
-  "optical.assign.playAllHint":
-    "아무것도 연결하지 않았습니다. 에피소드 자체의 버튼을 클릭하세요.",
+  "optical.assign.playAll":
+    "이 버튼은 모든 에피소드를 차례로 재생하므로 에피소드 하나에 연결할 수 없습니다. 에피소드 자체의 버튼을 클릭하세요.",
+  "optical.assign.listing": "연결하기 전에 {{title}}을(를) 목록에 추가하는 중…",
+  "optical.assign.notImportable":
+    "{{title}}은(는) 가져올 수 없어 아무것도 연결하지 않았습니다.",
   "optical.assign.unlinked": "{{episode}}의 연결이 해제되었습니다.",
   "optical.assign.undone":
     "실행 취소됨: {{episode}}이(가) 원래 자리로 돌아갔습니다.",

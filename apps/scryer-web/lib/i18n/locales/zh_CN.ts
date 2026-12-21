@@ -15464,7 +15464,10 @@ const zh_CN: LocaleDictionary = {
   "optical.assign.already": "{{title}} 已包含 {{episode}}。",
   "optical.assign.otherSeason":
     "{{title}} 包含另一季的剧集，而一个标题是一个季文件夹中的一个文件。未关联任何内容。",
-  "optical.assign.playAllHint": "未关联任何内容；请点击该剧集本身的按钮。",
+  "optical.assign.playAll":
+    "此按钮会依次播放所有剧集，因此无法关联到单个剧集。请点击该剧集本身的按钮。",
+  "optical.assign.listing": "正在将 {{title}} 加入列表，然后再关联…",
+  "optical.assign.notImportable": "{{title}} 无法导入，因此未关联任何内容。",
   "optical.assign.unlinked": "{{episode}} 已取消关联。",
   "optical.assign.undone": "已撤销：{{episode}} 已回到原处。",
   "optical.assign.buttonHolds": "{{action}}；包含 {{episodes}}",

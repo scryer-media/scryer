@@ -17156,8 +17156,12 @@ const fi: LocaleDictionary = {
   "optical.assign.already": "{{title}} sisältää jo jakson {{episode}}.",
   "optical.assign.otherSeason":
     "{{title}} sisältää toisen kauden jaksoja, ja yksi nimike on yksi tiedosto yhdessä kausikansiossa. Mitään ei linkitetty.",
-  "optical.assign.playAllHint":
-    "Mitään ei linkitetty; napsauta itse jakson painiketta.",
+  "optical.assign.playAll":
+    "Tämä painike toistaa kaikki jaksot peräkkäin, joten sitä ei voi linkittää yhteen jaksoon. Napsauta jakson omaa painiketta.",
+  "optical.assign.listing":
+    "Lisätään {{title}} luetteloon ennen linkittämistä…",
+  "optical.assign.notImportable":
+    "Nimikettä {{title}} ei voi tuoda, joten mitään ei linkitetty.",
   "optical.assign.unlinked": "{{episode}} ei ole enää linkitetty.",
   "optical.assign.undone": "Kumottu: {{episode}} on taas siellä, missä se oli.",
   "optical.assign.buttonHolds": "{{action}}; sisältää {{episodes}}",

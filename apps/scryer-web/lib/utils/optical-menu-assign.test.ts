@@ -3,6 +3,7 @@ import test from "node:test";
 
 import {
   linkEpisodeByMenu,
+  linkListedTitle,
   menuLinkChanged,
   menuTitleTags,
   nextUnlinkedEpisode,
@@ -62,6 +63,7 @@ test("an episode linked elsewhere moves, and its old title is emptied", () => {
     kind: "MOVED",
     titleId: "00001.2",
     fromTitleId: "00001.1",
+    fromIndex: 0,
   });
   assert.deepEqual(plain(next), { "00001.2": ["e1"] });
 });
@@ -146,6 +148,18 @@ test("undo of a move puts the episode back on its old title", () => {
   assert.deepEqual(plain(undoMenuLink(next, "e1", outcome)), {
     "00001.1": ["e1"],
     "00001.3": ["e3"],
+  });
+});
+
+test("undo of a move restores the episode's old place on its title", () => {
+  const { next, outcome } = linkEpisodeByMenu(
+    map([["00001.1", ["e1", "e2", "e3"]]]),
+    "e2",
+    { kind: "TITLE", titleId: "00001.2", chapter: null },
+    seasonOf,
+  );
+  assert.deepEqual(plain(undoMenuLink(next, "e2", outcome)), {
+    "00001.1": ["e1", "e2", "e3"],
   });
 });
 
@@ -242,4 +256,25 @@ test("each title's tags list its episodes in order", () => {
     e2: "00001.1",
     unknown: "00001.2",
   });
+});
+
+test("a title the list left out is linked only once it is listed", () => {
+  const before = map([["00001.1", ["e1"]]]);
+  const listed = linkListedTitle(before, "e2", "00009", "LISTED", seasonOf);
+  assert.deepEqual(listed?.outcome, { kind: "LINKED", titleId: "00009" });
+  assert.deepEqual(plain(listed!.next), {
+    "00001.1": ["e1"],
+    "00009": ["e2"],
+  });
+  for (const listing of ["NOT_ON_DISC", "FAILED"] as const) {
+    const refused = linkListedTitle(before, "e2", "00009", listing, seasonOf);
+    assert.deepEqual(refused?.outcome, {
+      kind: "NOT_IMPORTABLE",
+      titleId: "00009",
+    });
+    assert.equal(refused?.next, before);
+    assert.equal(menuLinkChanged(refused!.outcome), false);
+    assert.equal(undoMenuLink(before, "e2", refused!.outcome), before);
+  }
+  assert.equal(linkListedTitle(before, "e2", "00009", "STALE", seasonOf), null);
 });

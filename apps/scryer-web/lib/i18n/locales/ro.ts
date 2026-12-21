@@ -17530,8 +17530,12 @@ const ro: LocaleDictionary = {
   "optical.assign.already": "{{title}} conține deja {{episode}}.",
   "optical.assign.otherSeason":
     "{{title}} conține episoade din alt sezon, iar un titlu este un fișier într-un dosar de sezon. Nu s-a legat nimic.",
-  "optical.assign.playAllHint":
-    "Nu s-a legat nimic; faceți clic pe butonul episodului însuși.",
+  "optical.assign.playAll":
+    "Acest buton redă toate episoadele unul după altul, deci nu poate fi legat de un singur episod. Faceți clic pe butonul episodului însuși.",
+  "optical.assign.listing":
+    "Se adaugă {{title}} în listă înainte de a fi legat…",
+  "optical.assign.notImportable":
+    "{{title}} nu poate fi importat, deci nu s-a legat nimic.",
   "optical.assign.unlinked": "{{episode}} nu mai este legat.",
   "optical.assign.undone": "Anulat: {{episode}} este din nou unde era.",
   "optical.assign.buttonHolds": "{{action}}; conține {{episodes}}",

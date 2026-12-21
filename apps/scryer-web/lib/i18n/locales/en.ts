@@ -16874,8 +16874,11 @@ const en: LocaleDictionary = {
   "optical.assign.already": "{{title}} already holds {{episode}}.",
   "optical.assign.otherSeason":
     "{{title}} holds episodes of another season, and one title is one file in one season folder. Nothing was linked.",
-  "optical.assign.playAllHint":
-    "Nothing was linked; click the button for the episode itself.",
+  "optical.assign.playAll":
+    "This button plays every episode in turn, so it cannot be linked to one episode. Click the episode's own button.",
+  "optical.assign.listing": "Listing {{title}} before linking it…",
+  "optical.assign.notImportable":
+    "{{title}} cannot be imported, so nothing was linked.",
   "optical.assign.unlinked": "{{episode}} is no longer linked.",
   "optical.assign.undone": "Undone: {{episode}} is back where it was.",
   "optical.assign.buttonHolds": "{{action}}; holds {{episodes}}",

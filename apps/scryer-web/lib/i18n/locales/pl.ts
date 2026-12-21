@@ -17328,8 +17328,11 @@ const pl: LocaleDictionary = {
   "optical.assign.already": "{{title}} już zawiera {{episode}}.",
   "optical.assign.otherSeason":
     "{{title}} zawiera odcinki innego sezonu, a jeden tytuł to jeden plik w jednym folderze sezonu. Nic nie powiązano.",
-  "optical.assign.playAllHint":
-    "Nic nie powiązano; kliknij przycisk samego odcinka.",
+  "optical.assign.playAll":
+    "Ten przycisk odtwarza wszystkie odcinki po kolei, więc nie można go powiązać z jednym odcinkiem. Kliknij przycisk samego odcinka.",
+  "optical.assign.listing": "Dodawanie {{title}} do listy przed powiązaniem…",
+  "optical.assign.notImportable":
+    "Nie można zaimportować {{title}}, więc nic nie powiązano.",
   "optical.assign.unlinked": "{{episode}} nie jest już powiązany.",
   "optical.assign.undone":
     "Cofnięto: {{episode}} jest z powrotem tam, gdzie był.",

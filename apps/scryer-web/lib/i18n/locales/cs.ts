@@ -16980,8 +16980,11 @@ const cs: LocaleDictionary = {
   "optical.assign.already": "{{title}} už obsahuje {{episode}}.",
   "optical.assign.otherSeason":
     "{{title}} obsahuje epizody jiné řady a jeden titul je jeden soubor v jedné složce řady. Nic nebylo propojeno.",
-  "optical.assign.playAllHint":
-    "Nic nebylo propojeno; klikněte na tlačítko samotné epizody.",
+  "optical.assign.playAll":
+    "Toto tlačítko přehrává všechny epizody za sebou, a proto ho nelze propojit s jednou epizodou. Klikněte na tlačítko samotné epizody.",
+  "optical.assign.listing": "Přidávání {{title}} do seznamu před propojením…",
+  "optical.assign.notImportable":
+    "{{title}} nelze importovat, proto nebylo nic propojeno.",
   "optical.assign.unlinked": "{{episode}} už není propojena.",
   "optical.assign.undone": "Vráceno: {{episode}} je zpět tam, kde byla.",
   "optical.assign.buttonHolds": "{{action}}; obsahuje {{episodes}}",

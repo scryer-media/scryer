@@ -1,4 +1,4 @@
-import { Fragment, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { Eye, Undo2, Unlink } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -40,7 +40,9 @@ import {
 } from "@/lib/utils/optical-menu";
 import {
   type MenuLinkOutcome,
+  type TitleListing,
   linkEpisodeByMenu,
+  linkListedTitle,
   menuLinkChanged,
   menuTitleTags,
   nextUnlinkedEpisode,
@@ -48,7 +50,6 @@ import {
   undoMenuLink,
   unlinkEpisode,
 } from "@/lib/utils/optical-menu-assign";
-import { opticalRefusalMessage } from "@/lib/utils/optical-error-message";
 import {
   type OpticalEpisodeAssignments,
   type OpticalMappingRefusal,
@@ -352,7 +353,9 @@ export function OpticalMappingTable({
 type LinkNotice =
   | { kind: "LINK"; episodeId: string; outcome: MenuLinkOutcome }
   | { kind: "UNLINKED"; episodeId: string }
-  | { kind: "UNDONE"; episodeId: string };
+  | { kind: "UNDONE"; episodeId: string }
+  /** The clicked button's title is being listed before it is linked. */
+  | { kind: "LISTING"; episodeId: string; titleId: string };
 
 /**
  * The series mapping layout: the disc's menu beside its titles. With a menu
@@ -397,9 +400,9 @@ export function OpticalSeriesMapping({
   onChangeConfirmed?: () => void;
   /**
    * A menu button leads to a title the table does not list yet: list it,
-   * whatever its length.
+   * whatever its length, and say how asking ended.
    */
-  onTitleWanted?: (titleId: string) => void;
+  onTitleWanted?: (titleId: string) => Promise<TitleListing>;
   onAssignmentsChange: (next: OpticalEpisodeAssignments) => void;
 }) {
   const t = useTranslate();
@@ -469,22 +472,73 @@ export function OpticalSeriesMapping({
     return set;
   }, [highlighted, assigning, linkingTitle]);
 
+  // A title the list left out is linked when its listing arrives, against
+  // the assignments current then; nothing is applied once unmounted.
+  const latest = useRef({ assignments, episodes, season, mounted: true });
+  useEffect(() => {
+    latest.current = { assignments, episodes, season, mounted: true };
+  }, [assignments, episodes, season]);
+  useEffect(
+    () => () => {
+      latest.current.mounted = false;
+    },
+    [],
+  );
+
+  const applyLink = (
+    episodeId: string,
+    result: { next: OpticalEpisodeAssignments; outcome: MenuLinkOutcome },
+    now: {
+      episodes: readonly OpticalMappingEpisode[];
+      season: string | null;
+    },
+  ) => {
+    setNotice({ kind: "LINK", episodeId, outcome: result.outcome });
+    if (!menuLinkChanged(result.outcome)) return;
+    onAssignmentsChange(result.next);
+    setPicked(
+      nextUnlinkedEpisode(now.episodes, result.next, episodeId, now.season),
+    );
+  };
+
   const chooseTitle = (titleId: string) => {
     setHighlighted(new Set([titleId]));
-    if (!titles.some((title) => title.id === titleId)) {
-      onTitleWanted?.(titleId);
+    const listed = titles.some((title) => title.id === titleId);
+    if (!listed) {
+      if (!onTitleWanted) return;
+      const listing = onTitleWanted(titleId);
+      if (!assigning || linking === null) return;
+      const episodeId = linking;
+      setNotice({ kind: "LISTING", episodeId, titleId });
+      void listing.then((answer) => {
+        const now = latest.current;
+        if (!now.mounted) return;
+        const result = linkListedTitle(
+          now.assignments,
+          episodeId,
+          titleId,
+          answer,
+          seasonOf,
+        );
+        if (result === null) {
+          setNotice(null);
+          return;
+        }
+        applyLink(episodeId, result, now);
+      });
+      return;
     }
     if (!assigning || linking === null) return;
-    const { next, outcome } = linkEpisodeByMenu(
-      assignments,
+    applyLink(
       linking,
-      { kind: "TITLE", titleId, chapter: null },
-      seasonOf,
+      linkEpisodeByMenu(
+        assignments,
+        linking,
+        { kind: "TITLE", titleId, chapter: null },
+        seasonOf,
+      ),
+      { episodes, season },
     );
-    setNotice({ kind: "LINK", episodeId: linking, outcome });
-    if (!menuLinkChanged(outcome)) return;
-    onAssignmentsChange(next);
-    setPicked(nextUnlinkedEpisode(episodes, next, linking, season));
   };
 
   const unlink = () => {
@@ -507,6 +561,10 @@ export function OpticalSeriesMapping({
         return t("optical.assign.unlinked", { episode });
       case "UNDONE":
         return t("optical.assign.undone", { episode });
+      case "LISTING":
+        return t("optical.assign.listing", {
+          title: titleName(shown.titleId),
+        });
       case "LINK":
         break;
     }
@@ -539,11 +597,13 @@ export function OpticalSeriesMapping({
           title: titleName(outcome.titleId),
         });
       case "PLAY_ALL":
-        return `${opticalRefusalMessage("OPTICAL_TITLE_PLAY_ALL", t)} ${t(
-          "optical.assign.playAllHint",
-        )}`;
+        return t("optical.assign.playAll");
       case "NOTHING":
         return t("optical.menu.selectsNothing");
+      case "NOT_IMPORTABLE":
+        return t("optical.assign.notImportable", {
+          title: titleName(outcome.titleId),
+        });
     }
   };
   const undoable =
@@ -552,7 +612,8 @@ export function OpticalSeriesMapping({
     notice?.kind === "LINK" &&
     (notice.outcome.kind === "PLAY_ALL" ||
       notice.outcome.kind === "OTHER_SEASON" ||
-      notice.outcome.kind === "ADDED");
+      notice.outcome.kind === "ADDED" ||
+      notice.outcome.kind === "NOT_IMPORTABLE");
 
   return (
     <div

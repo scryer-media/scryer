@@ -17229,8 +17229,12 @@ const hu: LocaleDictionary = {
   "optical.assign.already": "{{title}} már tartalmazza ezt: {{episode}}.",
   "optical.assign.otherSeason":
     "{{title}} egy másik évad epizódjait tartalmazza, és egy cím egy fájl egy évadmappában. Semmi sem lett összekapcsolva.",
-  "optical.assign.playAllHint":
-    "Semmi sem lett összekapcsolva; kattintson magának az epizódnak a gombjára.",
+  "optical.assign.playAll":
+    "Ez a gomb az összes epizódot egymás után játssza le, ezért nem kapcsolható egyetlen epizódhoz. Kattintson magának az epizódnak a gombjára.",
+  "optical.assign.listing":
+    "{{title}} felvétele a listára az összekapcsolás előtt…",
+  "optical.assign.notImportable":
+    "{{title}} nem importálható, ezért semmi sem lett összekapcsolva.",
   "optical.assign.unlinked": "{{episode}} már nincs összekapcsolva.",
   "optical.assign.undone": "Visszavonva: {{episode}} visszakerült a helyére.",
   "optical.assign.buttonHolds": "{{action}}; tartalmazza: {{episodes}}",

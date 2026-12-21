@@ -17284,8 +17284,12 @@ const nl: LocaleDictionary = {
   "optical.assign.already": "{{title}} bevat {{episode}} al.",
   "optical.assign.otherSeason":
     "{{title}} bevat afleveringen van een ander seizoen, en één titel is één bestand in één seizoensmap. Er is niets gekoppeld.",
-  "optical.assign.playAllHint":
-    "Er is niets gekoppeld; klik op de knop van de aflevering zelf.",
+  "optical.assign.playAll":
+    "Deze knop speelt alle afleveringen na elkaar af en kan dus niet aan één aflevering worden gekoppeld. Klik op de knop van de aflevering zelf.",
+  "optical.assign.listing":
+    "{{title}} wordt opgenomen in de lijst voordat het wordt gekoppeld…",
+  "optical.assign.notImportable":
+    "{{title}} kan niet worden geïmporteerd, dus er is niets gekoppeld.",
   "optical.assign.unlinked": "{{episode}} is niet meer gekoppeld.",
   "optical.assign.undone":
     "Ongedaan gemaakt: {{episode}} staat weer waar het stond.",

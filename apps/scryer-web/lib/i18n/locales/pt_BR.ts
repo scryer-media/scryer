@@ -17382,8 +17382,11 @@ const pt_BR: LocaleDictionary = {
   "optical.assign.already": "{{title}} já contém {{episode}}.",
   "optical.assign.otherSeason":
     "{{title}} contém episódios de outra temporada, e um título é um arquivo em uma pasta de temporada. Nada foi vinculado.",
-  "optical.assign.playAllHint":
-    "Nada foi vinculado; clique no botão do próprio episódio.",
+  "optical.assign.playAll":
+    "Este botão reproduz todos os episódios em sequência, então não pode ser vinculado a um único episódio. Clique no botão do próprio episódio.",
+  "optical.assign.listing": "Listando {{title}} antes de vinculá-lo…",
+  "optical.assign.notImportable":
+    "{{title}} não pode ser importado, então nada foi vinculado.",
   "optical.assign.unlinked": "{{episode}} não está mais vinculado.",
   "optical.assign.undone": "Desfeito: {{episode}} voltou para onde estava.",
   "optical.assign.buttonHolds": "{{action}}; contém {{episodes}}",

@@ -15482,7 +15482,10 @@ const zh_HK: LocaleDictionary = {
   "optical.assign.already": "{{title}} 已包含 {{episode}}。",
   "optical.assign.otherSeason":
     "{{title}} 包含另一季的集數，而一個標題是一個季資料夾中的一個檔案。未有連結任何內容。",
-  "optical.assign.playAllHint": "未有連結任何內容；請點擊該集本身的按鈕。",
+  "optical.assign.playAll":
+    "此按鈕會順序播放所有集數，因此無法連結到單一集數。請點擊該集本身的按鈕。",
+  "optical.assign.listing": "正在將 {{title}} 加入清單，然後再連結…",
+  "optical.assign.notImportable": "{{title}} 無法匯入，因此未有連結任何內容。",
   "optical.assign.unlinked": "{{episode}} 已取消連結。",
   "optical.assign.undone": "已還原：{{episode}} 已回到原處。",
   "optical.assign.buttonHolds": "{{action}}；包含 {{episodes}}",

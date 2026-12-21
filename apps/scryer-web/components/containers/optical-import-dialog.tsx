@@ -83,6 +83,7 @@ import {
   type OpticalEpisodeAssignments,
   type OpticalMappingRefusal,
 } from "@/lib/utils/optical-mapping";
+import type { TitleListing } from "@/lib/utils/optical-menu-assign";
 import {
   opticalCanReadAgain,
   opticalReaderChoosable,
@@ -595,9 +596,10 @@ export function OpticalImportDialog({
   };
 
   // A title a menu button leads to that the list leaves out, as a short
-  // one: listed once asked for, whatever its length.
-  const listTitle = async (discTitleId: string) => {
-    if (!titlesImportId) return;
+  // one: listed once asked for, whatever its length. Says how asking ended,
+  // so a menu click links the title only once it is listed.
+  const listTitle = async (discTitleId: string): Promise<TitleListing> => {
+    if (!titlesImportId) return "FAILED";
     const generation = titlesGeneration.current;
     try {
       const { data, error } = await client
@@ -607,10 +609,12 @@ export function OpticalImportDialog({
           { requestPolicy: "network-only" },
         )
         .toPromise();
-      if (generation !== titlesGeneration.current) return;
+      if (generation !== titlesGeneration.current) return "STALE";
       if (error) throw error;
       const found = data?.opticalDiscTitles?.titles ?? [];
-      if (found.length === 0) return;
+      if (!found.some((title) => title.id === discTitleId)) {
+        return "NOT_ON_DISC";
+      }
       setFolder((current) =>
         current
           ? {
@@ -625,10 +629,13 @@ export function OpticalImportDialog({
             }
           : current,
       );
+      return "LISTED";
     } catch (error) {
+      if (generation !== titlesGeneration.current) return "STALE";
       setGlobalStatus(opticalErrorMessage(error, t, t("status.failedToLoad")), {
         level: "ERROR",
       });
+      return "FAILED";
     }
   };
 
@@ -1041,7 +1048,7 @@ export function OpticalImportDialog({
                       ? () => setChangingMapping(true)
                       : undefined
                   }
-                  onTitleWanted={(discTitleId) => void listTitle(discTitleId)}
+                  onTitleWanted={listTitle}
                   onAssignmentsChange={setAssignments}
                 />
               ) : null}

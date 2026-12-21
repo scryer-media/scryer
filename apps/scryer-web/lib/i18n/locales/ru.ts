@@ -17363,8 +17363,11 @@ const ru: LocaleDictionary = {
   "optical.assign.already": "{{title}} уже содержит {{episode}}.",
   "optical.assign.otherSeason":
     "{{title}} содержит эпизоды другого сезона, а один заголовок — это один файл в одной папке сезона. Ничего не привязано.",
-  "optical.assign.playAllHint":
-    "Ничего не привязано; нажмите кнопку самого эпизода.",
+  "optical.assign.playAll":
+    "Эта кнопка воспроизводит все эпизоды подряд, поэтому её нельзя привязать к одному эпизоду. Нажмите кнопку самого эпизода.",
+  "optical.assign.listing": "Добавление {{title}} в список перед привязкой…",
+  "optical.assign.notImportable":
+    "{{title}} нельзя импортировать, поэтому ничего не привязано.",
   "optical.assign.unlinked": "{{episode}} больше не привязан.",
   "optical.assign.undone": "Отменено: {{episode}} снова там, где был.",
   "optical.assign.buttonHolds": "{{action}}; содержит {{episodes}}",

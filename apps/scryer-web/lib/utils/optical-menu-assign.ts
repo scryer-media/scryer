@@ -18,8 +18,11 @@ export type MenuLinkOutcome =
   | { kind: "LINKED"; titleId: string }
   /** The episode joined the episodes the title already held. */
   | { kind: "ADDED"; titleId: string; others: readonly string[] }
-  /** The episode left another title for this one. */
-  | { kind: "MOVED"; titleId: string; fromTitleId: string }
+  /**
+   * The episode left another title for this one, where it was at
+   * `fromIndex` among that title's episodes.
+   */
+  | { kind: "MOVED"; titleId: string; fromTitleId: string; fromIndex: number }
   /** The title already held the episode; nothing changed. */
   | { kind: "ALREADY"; titleId: string }
   /** The title holds episodes of another season; nothing changed. */
@@ -27,7 +30,20 @@ export type MenuLinkOutcome =
   /** The button plays a play-all, which one episode cannot be. */
   | { kind: "PLAY_ALL" }
   /** The button leads to no title. */
-  | { kind: "NOTHING" };
+  | { kind: "NOTHING" }
+  /**
+   * The button leads to a title the list left out, and asking for it did
+   * not list it; nothing changed.
+   */
+  | { kind: "NOT_IMPORTABLE"; titleId: string };
+
+/**
+ * How asking for a title the list left out ended. `LISTED`: the title is
+ * listed now. `NOT_ON_DISC`: the disc's titles do not include it.
+ * `FAILED`: the request failed. `STALE`: the list started again meanwhile,
+ * for a new read, so the answer no longer applies.
+ */
+export type TitleListing = "LISTED" | "NOT_ON_DISC" | "FAILED" | "STALE";
 
 /** Whether an outcome changed the assignments, so it can be undone. */
 export function menuLinkChanged(outcome: MenuLinkOutcome): boolean {
@@ -40,6 +56,7 @@ export function menuLinkChanged(outcome: MenuLinkOutcome): boolean {
     case "OTHER_SEASON":
     case "PLAY_ALL":
     case "NOTHING":
+    case "NOT_IMPORTABLE":
       return false;
   }
 }
@@ -106,11 +123,15 @@ export function linkEpisodeByMenu(
     return { next: assignments, outcome: { kind: "OTHER_SEASON", titleId } };
   }
   const fromTitleId = titleOfEpisode(assignments).get(episodeId) ?? null;
+  const fromIndex =
+    fromTitleId !== null
+      ? (assignments.get(fromTitleId) ?? []).indexOf(episodeId)
+      : -1;
   const next = unlinkEpisode(assignments, episodeId);
   next.set(titleId, [...held, episodeId]);
   const outcome: MenuLinkOutcome =
     fromTitleId !== null
-      ? { kind: "MOVED", titleId, fromTitleId }
+      ? { kind: "MOVED", titleId, fromTitleId, fromIndex }
       : held.length > 0
         ? { kind: "ADDED", titleId, others: held }
         : { kind: "LINKED", titleId };
@@ -137,6 +158,7 @@ export function undoMenuLink(
     case "OTHER_SEASON":
     case "PLAY_ALL":
     case "NOTHING":
+    case "NOT_IMPORTABLE":
       return assignments;
   }
   if (!(assignments.get(outcome.titleId) ?? []).includes(episodeId)) {
@@ -144,12 +166,44 @@ export function undoMenuLink(
   }
   const next = unlinkEpisode(assignments, episodeId);
   if (outcome.kind === "MOVED") {
-    next.set(outcome.fromTitleId, [
-      ...(next.get(outcome.fromTitleId) ?? []),
-      episodeId,
-    ]);
+    const back = [...(next.get(outcome.fromTitleId) ?? [])];
+    back.splice(Math.min(outcome.fromIndex, back.length), 0, episodeId);
+    next.set(outcome.fromTitleId, back);
   }
   return next;
+}
+
+/**
+ * Link `episodeId` to `titleId` once asking for that title, which the list
+ * had left out, has ended. Only a listed title is linked: a title that is
+ * not on the disc or could not be fetched would otherwise hold the episode
+ * without a row of its own. A stale answer links nothing and says nothing.
+ * `assignments` are the ones current when the answer arrived.
+ */
+export function linkListedTitle(
+  assignments: OpticalEpisodeAssignments,
+  episodeId: string,
+  titleId: string,
+  listing: TitleListing,
+  seasonOf: ReadonlyMap<string, string>,
+): { next: OpticalEpisodeAssignments; outcome: MenuLinkOutcome } | null {
+  switch (listing) {
+    case "LISTED":
+      return linkEpisodeByMenu(
+        assignments,
+        episodeId,
+        { kind: "TITLE", titleId, chapter: null },
+        seasonOf,
+      );
+    case "NOT_ON_DISC":
+    case "FAILED":
+      return {
+        next: assignments,
+        outcome: { kind: "NOT_IMPORTABLE", titleId },
+      };
+    case "STALE":
+      return null;
+  }
 }
 
 /**

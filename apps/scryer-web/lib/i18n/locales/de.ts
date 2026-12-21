@@ -17441,8 +17441,11 @@ const de: LocaleDictionary = {
   "optical.assign.already": "{{title}} enthält {{episode}} bereits.",
   "optical.assign.otherSeason":
     "{{title}} enthält Episoden einer anderen Staffel, und ein Titel ist eine Datei in einem Staffelordner. Es wurde nichts verknüpft.",
-  "optical.assign.playAllHint":
-    "Es wurde nichts verknüpft; klicken Sie auf die Schaltfläche der Episode selbst.",
+  "optical.assign.playAll":
+    "Diese Schaltfläche spielt alle Episoden nacheinander ab und kann daher nicht mit einer einzelnen Episode verknüpft werden. Klicken Sie auf die Schaltfläche der Episode selbst.",
+  "optical.assign.listing": "{{title}} wird vor dem Verknüpfen aufgelistet…",
+  "optical.assign.notImportable":
+    "{{title}} kann nicht importiert werden, daher wurde nichts verknüpft.",
   "optical.assign.unlinked": "{{episode}} ist nicht mehr verknüpft.",
   "optical.assign.undone":
     "Rückgängig gemacht: {{episode}} ist wieder, wo es war.",

@@ -17196,8 +17196,11 @@ const sr: LocaleDictionary = {
   "optical.assign.already": "{{title}} већ садржи {{episode}}.",
   "optical.assign.otherSeason":
     "{{title}} садржи епизоде друге сезоне, а један наслов је једна датотека у једној фасцикли сезоне. Ништа није повезано.",
-  "optical.assign.playAllHint":
-    "Ништа није повезано; кликните на дугме саме епизоде.",
+  "optical.assign.playAll":
+    "Ово дугме пушта све епизоде једну за другом, па се не може повезати са једном епизодом. Кликните на дугме саме епизоде.",
+  "optical.assign.listing": "Додавање {{title}} на списак пре повезивања…",
+  "optical.assign.notImportable":
+    "{{title}} се не може увести, па ништа није повезано.",
   "optical.assign.unlinked": "{{episode}} више није повезана.",
   "optical.assign.undone": "Опозвано: {{episode}} је поново где је била.",
   "optical.assign.buttonHolds": "{{action}}; садржи {{episodes}}",

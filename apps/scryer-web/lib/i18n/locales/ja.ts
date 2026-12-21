@@ -17200,8 +17200,11 @@ const ja: LocaleDictionary = {
   "optical.assign.already": "{{title}} にはすでに {{episode}} があります。",
   "optical.assign.otherSeason":
     "{{title}} には別のシーズンのエピソードがあります。1 つのタイトルは 1 つのシーズンフォルダー内の 1 ファイルです。何もリンクしていません。",
-  "optical.assign.playAllHint":
-    "何もリンクしていません。エピソード自体のボタンをクリックしてください。",
+  "optical.assign.playAll":
+    "このボタンはすべてのエピソードを順に再生するため、1 つのエピソードにはリンクできません。エピソード自体のボタンをクリックしてください。",
+  "optical.assign.listing": "リンクする前に {{title}} を一覧に追加しています…",
+  "optical.assign.notImportable":
+    "{{title}} はインポートできないため、何もリンクしていません。",
   "optical.assign.unlinked": "{{episode}} のリンクを解除しました。",
   "optical.assign.undone":
     "元に戻しました: {{episode}} は元の場所に戻りました。",

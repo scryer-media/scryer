@@ -17227,8 +17227,11 @@ const uk: LocaleDictionary = {
   "optical.assign.already": "{{title}} уже містить {{episode}}.",
   "optical.assign.otherSeason":
     "{{title}} містить епізоди іншого сезону, а один заголовок — це один файл в одній теці сезону. Нічого не прив'язано.",
-  "optical.assign.playAllHint":
-    "Нічого не прив'язано; натисніть кнопку самого епізоду.",
+  "optical.assign.playAll":
+    "Ця кнопка відтворює всі епізоди поспіль, тому її не можна прив'язати до одного епізоду. Натисніть кнопку самого епізоду.",
+  "optical.assign.listing": "Додавання {{title}} до списку перед прив'язкою…",
+  "optical.assign.notImportable":
+    "{{title}} не можна імпортувати, тому нічого не прив'язано.",
   "optical.assign.unlinked": "{{episode}} більше не прив'язано.",
   "optical.assign.undone": "Скасовано: {{episode}} знову там, де був.",
   "optical.assign.buttonHolds": "{{action}}; містить {{episodes}}",
