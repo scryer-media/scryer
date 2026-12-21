@@ -345,7 +345,7 @@ impl OidcProvider {
         )
         .await?;
         let id_token = tokens
-            .take_extra_string("id_token")
+            .take_id_token()
             .ok_or(OAuthError::TokenResponseInvalid)?;
         let claims = self
             .verify_id_token(
