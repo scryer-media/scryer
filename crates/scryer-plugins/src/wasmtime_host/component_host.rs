@@ -571,7 +571,7 @@ impl ComponentHost {
             let transported = self
                 .send_transport_proxied_request(policy, &request, &extra_ca_bundle_pem)
                 .await?;
-            self.capture_indexer_response(transported.captured_response.clone());
+            self.capture_indexer_response(transported.captured_response);
             return Ok(transported.response);
         }
 
@@ -630,7 +630,7 @@ impl ComponentHost {
             let direct = self
                 .send_direct_request(&target_client, &target_url, &request, &[])
                 .await?;
-            self.capture_indexer_response(direct.captured_response.clone());
+            self.capture_indexer_response(direct.captured_response);
             return Ok(direct.response);
         };
 
@@ -663,7 +663,7 @@ impl ComponentHost {
                 solver::SolvedSessionCache::shared()
                     .invalidate(&solver::solved_session_scope(&policy.config), &request.url);
             } else {
-                self.capture_indexer_response(direct.captured_response.clone());
+                self.capture_indexer_response(direct.captured_response);
                 return Ok(direct.response);
             }
         }
@@ -680,7 +680,7 @@ impl ComponentHost {
                 &extra_ca_bundle_pem,
             )
             .await?;
-        self.capture_indexer_response(solved.captured_response.clone());
+        self.capture_indexer_response(solved.captured_response);
         Ok(solved.response)
     }
 
@@ -1196,21 +1196,29 @@ impl ComponentHost {
         })
     }
 
+    /// Keep `response` as the operation's last. A success is moved in and
+    /// recorded only if the operation fails; a failure is recorded now and
+    /// also kept, so it is the one response copied here.
     fn capture_indexer_response(&self, response: CapturedIndexerHttpResponse) {
         let immediate_capture = match self.inner.indexer_error_capture.lock() {
             Ok(mut capture) => {
                 let Some(capture) = capture.as_mut() else {
                     return;
                 };
-                capture.final_response = Some(response.clone());
-                (!(200..300).contains(&response.status)).then(|| capture.context.clone())
+                if (200..300).contains(&response.status) {
+                    capture.final_response = Some(response);
+                    None
+                } else {
+                    capture.final_response = Some(response.clone());
+                    Some((capture.context.clone(), response))
+                }
             }
             Err(error) => {
                 tracing::warn!(error = %error, "failed to capture component indexer HTTP response");
                 None
             }
         };
-        if let Some(capture) = immediate_capture {
+        if let Some((capture, response)) = immediate_capture {
             PluginHttpHost::record_captured_response(&capture, response);
         }
     }
@@ -2156,6 +2164,81 @@ mod tests {
         );
         host.finish_indexer_error_capture(true);
         assert_eq!(recorder.0.load(Ordering::SeqCst), 0);
+    }
+
+    #[tokio::test(flavor = "current_thread")]
+    async fn a_response_is_held_once_for_the_caller_and_once_for_error_capture() {
+        use wiremock::matchers::path;
+        use wiremock::{Mock, MockServer, ResponseTemplate};
+
+        #[derive(Default)]
+        struct Recorder(Mutex<Vec<scryer_application::NewIndexerError>>);
+        impl scryer_application::IndexerErrorRecorder for Recorder {
+            fn record(
+                &self,
+                error: scryer_application::NewIndexerError,
+            ) -> scryer_application::AppResult<()> {
+                self.0.lock().unwrap().push(error);
+                Ok(())
+            }
+        }
+
+        // The mock server answers from its own thread; this thread holds only
+        // what the host reads and keeps.
+        const BODY_BYTES: usize = 8 * 1024 * 1024 + 4_321;
+        let server = MockServer::start().await;
+        Mock::given(path("/api"))
+            .respond_with(ResponseTemplate::new(200).set_body_bytes(vec![b'x'; BODY_BYTES]))
+            .mount(&server)
+            .await;
+        let host = ComponentHost::for_indexer(
+            BTreeMap::new(),
+            vec!["127.0.0.1".to_string()],
+            None,
+            Duration::from_mins(1),
+            None,
+        )
+        .expect("component host should build");
+        let recorder = Arc::new(Recorder::default());
+        host.begin_indexer_error_capture(IndexerErrorCaptureContext {
+            indexer_id: "memory-fixture".into(),
+            indexer_name: "Fixture".into(),
+            operation: scryer_application::IndexerErrorOperation::InteractiveSearch,
+            recorder: recorder.clone(),
+            stats: Arc::new(scryer_application::NullIndexerStatsTracker),
+        });
+
+        let baseline = crate::test_alloc::live_bytes();
+        crate::test_alloc::reset_peak();
+        let response = host
+            .http(HttpRequest {
+                method: "GET".into(),
+                url: format!("{}/api", server.uri()),
+                headers: Vec::new(),
+                body: Vec::new(),
+            })
+            .await
+            .expect("the body is answered");
+        let peak = crate::test_alloc::peak_bytes() - baseline;
+        assert_eq!(response.body.len(), BODY_BYTES);
+
+        // The body as read (its buffer grows by doubling, so up to twice its
+        // length while it grows) plus the one copy error capture keeps. A
+        // copy per hand-off would put four bodies or more here.
+        let body = isize::try_from(BODY_BYTES).unwrap();
+        assert!(
+            peak < body * 7 / 2,
+            "held {peak} bytes for a {BODY_BYTES}-byte body"
+        );
+
+        // Capture still keeps the whole body: a failed operation records it.
+        drop(response);
+        host.finish_indexer_error_capture(true);
+        let errors = recorder.0.lock().unwrap();
+        assert_eq!(errors.len(), 1);
+        let recorded = errors[0].response.as_ref().expect("the response is kept");
+        assert_eq!(recorded.status, 200);
+        assert_eq!(recorded.body.len(), BODY_BYTES);
     }
 
     #[test]
