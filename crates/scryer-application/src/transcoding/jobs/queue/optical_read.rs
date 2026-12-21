@@ -78,7 +78,11 @@ impl AppUseCase {
     }
 
     /// The drive's disc generation and state its worker reports now.
-    fn optical_drive_now(&self, worker_id: &str, drive_id: &str) -> Option<(u64, DriveState)> {
+    pub(crate) fn optical_drive_now(
+        &self,
+        worker_id: &str,
+        drive_id: &str,
+    ) -> Option<(u64, DriveState)> {
         self.services
             .config
             .transcode_worker_connections
@@ -168,7 +172,9 @@ impl AppUseCase {
         });
         job.reason = None;
         job.reason_facts.clear();
-        job.optical.as_ref()?.start(&job.id, job.run, generation)
+        let read = job.optical.as_mut()?;
+        read.read_generation = Some(generation);
+        read.start(&job.id, job.run, generation)
     }
 
     async fn start_optical_read_on(
@@ -713,8 +719,15 @@ impl AppUseCase {
         {
             let (app, id) = (self.clone(), id.to_string());
             let (menu_app, menu_id) = (app.clone(), id.clone());
+            let (eject_app, eject_id) = (app.clone(), id.clone());
+            let read = job.optical.clone();
             tokio::spawn(async move { app.queue_optical_titles_if_ready(&id).await });
             tokio::spawn(async move { menu_app.draw_optical_menu_after_read(&menu_id).await });
+            if let Some(read) = read {
+                tokio::spawn(
+                    async move { eject_app.eject_disc_after_read(&eject_id, &read).await },
+                );
+            }
         }
     }
 

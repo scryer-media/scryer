@@ -219,6 +219,32 @@ export function opticalAttentionMessage(
   return opticalReasonMessage(code, t) ?? t("optical.status.attentionUnknown");
 }
 
+/**
+ * What to say of an open import's disc once its read ended: it can be
+ * removed, was ejected, or was not ejected and why. Null while the import
+ * still needs it or is closed.
+ */
+export function opticalDiscReleaseMessage(
+  row: Pick<OpticalImport, "state" | "discRelease" | "discEjectCode">,
+  t: Translate,
+): string | null {
+  if (row.state !== "OPEN") return null;
+  switch (row.discRelease) {
+    case "NEEDED":
+      return null;
+    case "REMOVABLE":
+      return t("optical.disc.removable");
+    case "EJECTED":
+      return t("optical.disc.ejected");
+    case "EJECT_FAILED":
+      return t("optical.disc.ejectFailed", {
+        reason:
+          opticalAttentionMessage(row.discEjectCode, t) ??
+          t("optical.refusal.ejectFailed"),
+      });
+  }
+}
+
 /** A Long the API sent, as a number of bytes. */
 function byteCount(value: number | string): number {
   const bytes = typeof value === "number" ? value : Number(value);

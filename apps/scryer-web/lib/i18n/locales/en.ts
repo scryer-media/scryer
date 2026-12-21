@@ -16990,6 +16990,12 @@ const en: LocaleDictionary = {
   "optical.read.again": "Read again",
   "optical.read.hashesUnverified":
     "This disc's checksums could not be checked on this read, so its files were read without that check.",
+  "optical.disc.removable":
+    "The disc can be removed.",
+  "optical.disc.ejected":
+    "The disc was ejected and can be removed.",
+  "optical.disc.ejectFailed":
+    "The disc was not ejected: {{reason}} It can be removed by hand.",
   "optical.mapping.intro":
     "Give each disc title you want to import its episodes. Titles without an episode are not imported.",
   "optical.mapping.season": "Season",

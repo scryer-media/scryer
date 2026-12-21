@@ -356,6 +356,16 @@ impl ImportRepository for ImportStore {
         disc_import_titles::accept_unreadable(&self.datastore, import_id, disc_title_id, at).await
     }
 
+    async fn note_optical_disc_eject(
+        &self,
+        id: &str,
+        eject: scryer_domain::OpticalDiscEject,
+        code: Option<&str>,
+        at: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<bool> {
+        optical_import::note_disc_eject(&self.datastore, id, eject, code, at).await
+    }
+
     async fn optical_unreadable_files(&self, optical_id: &str) -> AppResult<Vec<String>> {
         optical_import::unreadable_files(&self.datastore, optical_id).await
     }

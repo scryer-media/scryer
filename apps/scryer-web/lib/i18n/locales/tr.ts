@@ -17044,6 +17044,12 @@ const tr: LocaleDictionary = {
   "optical.read.again": "Yeniden oku",
   "optical.read.hashesUnverified":
     "Bu okumada diskin sağlama toplamları denetlenemedi, bu yüzden dosyaları bu denetim olmadan okundu.",
+  "optical.disc.removable":
+    "Disk çıkarılabilir.",
+  "optical.disc.ejected":
+    "Disk çıkarıldı ve alınabilir.",
+  "optical.disc.ejectFailed":
+    "Disk çıkarılamadı: {{reason}} Elle çıkarılabilir.",
   "optical.mapping.intro":
     "İçe aktarmak istediğiniz her disk başlığına bölümlerini atayın. Bölümü olmayan başlıklar içe aktarılmaz.",
   "optical.mapping.season": "Sezon",

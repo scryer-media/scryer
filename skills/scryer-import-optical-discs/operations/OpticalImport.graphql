@@ -19,6 +19,8 @@ query OpticalImport($id: ID!) {
     }
     readerChoice
     hashesUnverified
+    discRelease
+    discEjectCode
     totalBytes
     receivedBytes
     titleId

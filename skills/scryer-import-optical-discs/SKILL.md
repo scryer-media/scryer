@@ -122,7 +122,11 @@ turns on the fallback to it, or asks about it.
    Follow `readPhase` (`QUEUED`, `READING`, then `READY`) and
    `receivedBytes` of `totalBytes`. `readersTried` lists each reader's
    `endCode`. `hashesUnverified: true` means the disc's checksums could not
-   be checked on this read. `HELD_FOR_DISC` means the disc left the drive,
+   be checked on this read. `discRelease` says whether the disc can leave
+   the drive: `NEEDED` while the import may still read it, `REMOVABLE`
+   once the read ended, `EJECTED` when Scryer ejected it after the read
+   (`ejectAfterRead`), `EJECT_FAILED` with `discEjectCode` when that eject
+   failed; the disc can then be removed by hand. `HELD_FOR_DISC` means the disc left the drive,
    or another took its place, during the read: ask the operator to put the
    same disc back. Scryer checks the disc it finds and starts the read
    again only for that disc; `attentionCode` says why it still waits

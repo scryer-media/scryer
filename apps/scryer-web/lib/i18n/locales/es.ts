@@ -17604,6 +17604,12 @@ const es: LocaleDictionary = {
   "optical.read.again": "Leer de nuevo",
   "optical.read.hashesUnverified":
     "No se pudieron comprobar las sumas de comprobación del disco en esta lectura, así que sus archivos se leyeron sin esa comprobación.",
+  "optical.disc.removable":
+    "Ya se puede retirar el disco.",
+  "optical.disc.ejected":
+    "El disco se expulsó y ya se puede retirar.",
+  "optical.disc.ejectFailed":
+    "El disco no se expulsó: {{reason}} Se puede retirar a mano.",
   "optical.mapping.intro":
     "Asigna a cada título del disco que quieras importar sus episodios. Los títulos sin episodio no se importan.",
   "optical.mapping.season": "Temporada",

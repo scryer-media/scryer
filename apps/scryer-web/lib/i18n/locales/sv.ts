@@ -17350,6 +17350,12 @@ const sv: LocaleDictionary = {
   "optical.read.again": "Läs igen",
   "optical.read.hashesUnverified":
     "Skivans kontrollsummor kunde inte kontrolleras vid den här läsningen, så filerna lästes utan den kontrollen.",
+  "optical.disc.removable":
+    "Skivan kan tas ut.",
+  "optical.disc.ejected":
+    "Skivan matades ut och kan tas ut.",
+  "optical.disc.ejectFailed":
+    "Skivan matades inte ut: {{reason}} Den kan tas ut för hand.",
   "optical.mapping.intro":
     "Ge varje skivtitel du vill importera dess avsnitt. Titlar utan avsnitt importeras inte.",
   "optical.mapping.season": "Säsong",

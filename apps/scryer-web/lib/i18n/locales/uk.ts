@@ -17344,6 +17344,12 @@ const uk: LocaleDictionary = {
   "optical.read.again": "Прочитати ще раз",
   "optical.read.hashesUnverified":
     "Контрольні суми диска не вдалося перевірити під час цього читання, тому його файли прочитано без цієї перевірки.",
+  "optical.disc.removable":
+    "Диск можна вийняти.",
+  "optical.disc.ejected":
+    "Диск висунуто, його можна вийняти.",
+  "optical.disc.ejectFailed":
+    "Диск не висунуто: {{reason}} Його можна вийняти вручну.",
   "optical.mapping.intro":
     "Призначте кожному заголовку диска, який хочете імпортувати, його епізоди. Заголовки без епізоду не імпортуються.",
   "optical.mapping.season": "Сезон",

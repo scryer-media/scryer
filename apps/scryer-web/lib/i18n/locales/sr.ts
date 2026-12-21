@@ -17313,6 +17313,12 @@ const sr: LocaleDictionary = {
   "optical.read.again": "Прочитај поново",
   "optical.read.hashesUnverified":
     "Контролни збирови диска нису могли да се провере при овом читању, па су његове датотеке прочитане без те провере.",
+  "optical.disc.removable":
+    "Диск се може извадити.",
+  "optical.disc.ejected":
+    "Диск је избачен и може се извадити.",
+  "optical.disc.ejectFailed":
+    "Диск није избачен: {{reason}} Може се извадити ручно.",
   "optical.mapping.intro":
     "Сваком наслову диска који желите да увезете доделите његове епизоде. Наслови без епизоде се не увозе.",
   "optical.mapping.season": "Сезона",

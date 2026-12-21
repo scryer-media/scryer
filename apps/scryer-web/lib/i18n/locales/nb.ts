@@ -17329,6 +17329,12 @@ const nb: LocaleDictionary = {
   "optical.read.again": "Les på nytt",
   "optical.read.hashesUnverified":
     "Platens kontrollsummer kunne ikke kontrolleres ved denne lesingen, så filene ble lest uten den kontrollen.",
+  "optical.disc.removable":
+    "Platen kan tas ut.",
+  "optical.disc.ejected":
+    "Platen ble løst ut og kan tas ut.",
+  "optical.disc.ejectFailed":
+    "Platen ble ikke løst ut: {{reason}} Den kan tas ut for hånd.",
   "optical.mapping.intro":
     "Gi hver platetittel du vil importere, episodene sine. Titler uten episode importeres ikke.",
   "optical.mapping.season": "Sesong",

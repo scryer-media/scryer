@@ -15619,6 +15619,12 @@ const zh_TW: LocaleDictionary = {
   "optical.read.again": "重新讀取",
   "optical.read.hashesUnverified":
     "本次讀取無法驗證光碟的校驗碼，因此其檔案在未驗證的情況下讀取。",
+  "optical.disc.removable":
+    "可以取出光碟了。",
+  "optical.disc.ejected":
+    "光碟已退出，可以取出。",
+  "optical.disc.ejectFailed":
+    "光碟未退出：{{reason}} 可以手動取出。",
   "optical.mapping.intro":
     "為每個要匯入的光碟標題指定其集數。沒有集數的標題不會匯入。",
   "optical.mapping.season": "季",

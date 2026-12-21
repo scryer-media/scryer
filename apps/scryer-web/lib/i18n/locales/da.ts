@@ -17302,6 +17302,12 @@ const da: LocaleDictionary = {
   "optical.read.again": "Læs igen",
   "optical.read.hashesUnverified":
     "Diskens kontrolsummer kunne ikke kontrolleres ved denne læsning, så filerne blev læst uden den kontrol.",
+  "optical.disc.removable":
+    "Disken kan tages ud.",
+  "optical.disc.ejected":
+    "Disken blev skubbet ud og kan tages ud.",
+  "optical.disc.ejectFailed":
+    "Disken blev ikke skubbet ud: {{reason}} Den kan tages ud manuelt.",
   "optical.mapping.intro":
     "Giv hver disktitel, du vil importere, dens afsnit. Titler uden afsnit importeres ikke.",
   "optical.mapping.season": "Sæson",

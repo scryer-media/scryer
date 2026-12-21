@@ -11,6 +11,7 @@ import {
   opticalImportFacts,
   opticalImportPresentation,
   opticalImportMapsEpisodes,
+  opticalDiscReleaseMessage,
   opticalReadProgress,
   opticalReadProgressLabel,
 } from "./optical-import-status.ts";
@@ -339,4 +340,19 @@ test("a change ring for another import is not this import's", () => {
   // A ring that names no import is read as this one's.
   assert.equal(opticalImportChangeConcerns(ring(null), "import-a"), true);
   assert.equal(opticalImportChangeConcerns(undefined, "import-a"), true);
+});
+
+test("an open import says when its disc can leave the drive", () => {
+  const release = (
+    discRelease: "NEEDED" | "REMOVABLE" | "EJECTED" | "EJECT_FAILED",
+    state: "OPEN" | "COMPLETED" = "OPEN",
+    discEjectCode: string | null = null,
+  ) => opticalDiscReleaseMessage({ state, discRelease, discEjectCode }, t);
+  assert.equal(release("NEEDED"), null);
+  assert.equal(release("REMOVABLE"), en["optical.disc.removable"]);
+  assert.equal(release("EJECTED"), en["optical.disc.ejected"]);
+  assert.equal(release("REMOVABLE", "COMPLETED"), null);
+  const failed = release("EJECT_FAILED", "OPEN", "OPTICAL_DRIVE_BUSY");
+  assert.ok(failed?.includes(en["optical.refusal.driveBusy"]));
+  assert.ok(!failed?.includes("{{"));
 });

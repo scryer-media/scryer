@@ -15577,6 +15577,12 @@ const zh_CN: LocaleDictionary = {
   "optical.read.again": "重新读取",
   "optical.read.hashesUnverified":
     "本次读取无法校验光盘的校验和，因此其文件在未校验的情况下读取。",
+  "optical.disc.removable":
+    "可以取出光盘了。",
+  "optical.disc.ejected":
+    "光盘已弹出，可以取出。",
+  "optical.disc.ejectFailed":
+    "光盘未弹出：{{reason}} 可以手动取出。",
   "optical.mapping.intro":
     "为每个要导入的光盘标题指定其剧集。没有剧集的标题不会导入。",
   "optical.mapping.season": "季",

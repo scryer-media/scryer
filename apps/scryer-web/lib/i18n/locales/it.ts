@@ -17546,6 +17546,12 @@ const it: LocaleDictionary = {
   "optical.read.again": "Leggi di nuovo",
   "optical.read.hashesUnverified":
     "Non è stato possibile verificare i checksum del disco in questa lettura, quindi i file sono stati letti senza tale verifica.",
+  "optical.disc.removable":
+    "Il disco può essere rimosso.",
+  "optical.disc.ejected":
+    "Il disco è stato espulso e può essere rimosso.",
+  "optical.disc.ejectFailed":
+    "Il disco non è stato espulso: {{reason}} Può essere rimosso a mano.",
   "optical.mapping.intro":
     "Assegna a ogni titolo del disco da importare i suoi episodi. I titoli senza episodio non vengono importati.",
   "optical.mapping.season": "Stagione",

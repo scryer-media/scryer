@@ -103,6 +103,7 @@ import {
   opticalImportChangeConcerns,
   opticalImportFacts,
   opticalImportPresentation,
+  opticalDiscReleaseMessage,
   opticalReadProgress,
 } from "@/lib/utils/optical-import-status";
 
@@ -946,6 +947,7 @@ export function OpticalImportDialog({
   // A failed read shows what happened and how to read again in place of
   // the read banner.
   const readFailed = row?.readPhase === "FAILED" && row.state === "OPEN";
+  const discRelease = row ? opticalDiscReleaseMessage(row, t) : null;
   // An import opened without a library title asks for one here; its read
   // starts for that title once the disc is inspected.
   const choosesTitle =
@@ -1135,6 +1137,14 @@ export function OpticalImportDialog({
                   onReadAgain={() => void readAgain()}
                   onChooseReader={(reader) => void chooseReader(reader)}
                 />
+              ) : null}
+              {discRelease ? (
+                <p
+                  id="optical-import-disc-release"
+                  className="text-xs text-muted-foreground"
+                >
+                  {discRelease}
+                </p>
               ) : null}
               {row.hashesUnverified && row.readPhase === "READY" ? (
                 <p

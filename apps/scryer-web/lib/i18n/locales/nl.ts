@@ -17398,6 +17398,12 @@ const nl: LocaleDictionary = {
   "optical.read.again": "Opnieuw lezen",
   "optical.read.hashesUnverified":
     "De controlesommen van de schijf konden bij deze keer lezen niet worden gecontroleerd, dus de bestanden zijn zonder die controle gelezen.",
+  "optical.disc.removable":
+    "De schijf kan worden verwijderd.",
+  "optical.disc.ejected":
+    "De schijf is uitgeworpen en kan worden verwijderd.",
+  "optical.disc.ejectFailed":
+    "De schijf is niet uitgeworpen: {{reason}} Je kunt hem met de hand verwijderen.",
   "optical.mapping.intro":
     "Geef elke schijftitel die je wilt importeren zijn afleveringen. Titels zonder aflevering worden niet geïmporteerd.",
   "optical.mapping.season": "Seizoen",

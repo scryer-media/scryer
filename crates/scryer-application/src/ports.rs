@@ -10840,6 +10840,21 @@ pub trait ImportRepository: Send + Sync {
         ))
     }
 
+    /// Keep what became of the disc of the open optical import `id` whose
+    /// read ended with every file: ejected, or not with `code`. Returns
+    /// whether the import took it.
+    async fn note_optical_disc_eject(
+        &self,
+        _id: &str,
+        _eject: scryer_domain::OpticalDiscEject,
+        _code: Option<&str>,
+        _at: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<bool> {
+        Err(AppError::Repository(
+            "optical inspections are unavailable".into(),
+        ))
+    }
+
     /// The paths of the stream files the last read of the optical import
     /// `optical_id` delivered with bytes it could not read, in path order.
     async fn optical_unreadable_files(&self, _optical_id: &str) -> AppResult<Vec<String>> {

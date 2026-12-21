@@ -17556,6 +17556,12 @@ const de: LocaleDictionary = {
   "optical.read.again": "Erneut lesen",
   "optical.read.hashesUnverified":
     "Die Prüfsummen der Disc konnten bei diesem Lesen nicht geprüft werden, daher wurden ihre Dateien ohne diese Prüfung gelesen.",
+  "optical.disc.removable":
+    "Die Disc kann entnommen werden.",
+  "optical.disc.ejected":
+    "Die Disc wurde ausgeworfen und kann entnommen werden.",
+  "optical.disc.ejectFailed":
+    "Die Disc wurde nicht ausgeworfen: {{reason}} Sie kann von Hand entnommen werden.",
   "optical.mapping.intro":
     "Weisen Sie jedem Disc-Titel, den Sie importieren möchten, seine Episoden zu. Titel ohne Episode werden nicht importiert.",
   "optical.mapping.season": "Staffel",

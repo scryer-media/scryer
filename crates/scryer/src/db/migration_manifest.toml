@@ -5138,3 +5138,20 @@ kind = "sql"
 file = "postgres/migrations/0405_optical_unreadable_files.sql"
 engine = "postgres"
 scope = "all"
+
+[[migration]]
+version = 406
+description = "optical disc eject"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0406_optical_disc_eject.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0406_optical_disc_eject.sql"
+engine = "postgres"
+scope = "all"

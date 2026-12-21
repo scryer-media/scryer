@@ -38,6 +38,7 @@ import {
 } from "@/lib/utils/optical-drives";
 import { opticalErrorMessage } from "@/lib/utils/optical-error-message";
 import {
+  opticalDiscReleaseMessage,
   opticalImportFacts,
   opticalImportPresentation,
   opticalReadProgress,
@@ -303,6 +304,7 @@ export function OpticalDiscsContainer() {
                     titleChosen={row.titleId !== null}
                     presentation={served}
                     progress={opticalReadProgress(facts)}
+                    discRelease={opticalDiscReleaseMessage(row, t)}
                     expiresAt={row.expiresAt}
                     onAction={() => setViewing(row.id)}
                   />

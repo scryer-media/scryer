@@ -470,6 +470,10 @@ pub struct OpticalRead {
     /// They are not among the [`Self::MOST_AUTOMATIC_RUNS`].
     #[serde(default, skip_serializing_if = "is_zero")]
     pub disc_returns: u32,
+    /// The drive's disc generation the last run started at: the disc the
+    /// read's files came from. Only that disc is ejected after the read.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub read_generation: Option<u64>,
     /// The resource the read holds on its worker, `drive:<drive id>`.
     #[serde(skip)]
     resource: String,
@@ -596,6 +600,7 @@ impl OpticalRead {
             files,
             disc_hold: None,
             disc_returns: 0,
+            read_generation: None,
             resource,
         }
     }

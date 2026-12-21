@@ -100,6 +100,10 @@ export type OpticalReaderKind = "FREE_MKV" | "MAKE_MKV";
 /** The kind of disc an import holds. */
 export type OpticalDiscType = "BLU_RAY" | "UHD" | "DVD";
 
+/** Whether an import still needs its disc in the drive. */
+export type OpticalDiscRelease =
+  "NEEDED" | "REMOVABLE" | "EJECTED" | "EJECT_FAILED";
+
 /** An optical import as the Activity lists it. Its ids are not for display. */
 export type OpticalImport = {
   id: string;
@@ -116,6 +120,10 @@ export type OpticalImport = {
   readerChoice: OpticalReaderKind | null;
   /** The last read could not check the disc's hashes. Not a failure. */
   hashesUnverified: boolean;
+  /** Whether the disc can leave the drive. */
+  discRelease: OpticalDiscRelease;
+  /** Why ejecting the disc after its read failed; null otherwise. */
+  discEjectCode: string | null;
   /** Long scalars, as the API sends them. */
   totalBytes: number | string;
   receivedBytes: number | string;
@@ -145,6 +153,8 @@ const IMPORT_FIELDS = `
     readersTried { reader endCode }
     readerChoice
     hashesUnverified
+    discRelease
+    discEjectCode
     totalBytes
     receivedBytes
     titleId

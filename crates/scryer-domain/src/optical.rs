@@ -52,6 +52,25 @@ optical_codes!(OpticalReadPhase {
     Failed => "failed",
 });
 
+optical_codes!(OpticalDiscEject {
+    Ejected => "ejected",
+    Failed => "failed",
+});
+
+/// Whether an import still needs its disc in the drive.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum OpticalDiscRelease {
+    /// The import may still read the disc.
+    Needed,
+    /// The read ended with every file: the disc can be removed.
+    Removable,
+    /// The read ended and the disc was ejected.
+    Ejected,
+    /// The read ended; ejecting the disc after it failed. The disc can
+    /// still be removed by hand.
+    EjectFailed,
+}
+
 optical_codes!(OpticalSelectionPhase {
     Awaiting => "awaiting",
     Confirmed => "confirmed",
@@ -117,6 +136,11 @@ pub struct OpticalImport {
     /// The facts beside `attention_code`, as a JSON object of fact name to
     /// a string or a list of strings.
     pub attention_facts_json: Option<String>,
+    /// What became of the disc once its read ended, when Scryer ejected it
+    /// or tried to; cleared by the next change to the read.
+    pub disc_eject: Option<OpticalDiscEject>,
+    /// Why ejecting failed, as an `OPTICAL_*` code.
+    pub disc_eject_code: Option<String>,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
     /// The library title's name and facet, read with the import when it
@@ -137,6 +161,26 @@ pub struct OpticalReaderTried {
 }
 
 impl OpticalImport {
+    /// Whether the import still needs its disc: only a read that ended with
+    /// every file lets it go.
+    pub fn disc_release(&self) -> OpticalDiscRelease {
+        match self.read_phase {
+            OpticalReadPhase::Ready => match self.disc_eject {
+                None => OpticalDiscRelease::Removable,
+                Some(OpticalDiscEject::Ejected) => OpticalDiscRelease::Ejected,
+                Some(OpticalDiscEject::Failed) => OpticalDiscRelease::EjectFailed,
+            },
+            OpticalReadPhase::None
+            | OpticalReadPhase::Navigating
+            | OpticalReadPhase::NavigationFailed
+            | OpticalReadPhase::Queued
+            | OpticalReadPhase::Reading
+            | OpticalReadPhase::HeldForDisc
+            | OpticalReadPhase::WaitingForWorker
+            | OpticalReadPhase::Failed => OpticalDiscRelease::Needed,
+        }
+    }
+
     pub fn navigating(
         id: String,
         created_by: String,
@@ -172,6 +216,8 @@ impl OpticalImport {
             library_id: None,
             quality_profile_id: None,
             attention_facts_json: None,
+            disc_eject: None,
+            disc_eject_code: None,
             created_at: now,
             updated_at: now,
             title_name: None,

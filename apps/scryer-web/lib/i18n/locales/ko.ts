@@ -16902,6 +16902,12 @@ const ko: LocaleDictionary = {
   "optical.read.again": "다시 읽기",
   "optical.read.hashesUnverified":
     "이번 읽기에서는 디스크의 체크섬을 확인할 수 없어 파일을 확인 없이 읽었습니다.",
+  "optical.disc.removable":
+    "디스크를 꺼낼 수 있습니다.",
+  "optical.disc.ejected":
+    "디스크가 배출되었으며 꺼낼 수 있습니다.",
+  "optical.disc.ejectFailed":
+    "디스크가 배출되지 않았습니다: {{reason}} 직접 꺼낼 수 있습니다.",
   "optical.mapping.intro":
     "가져올 디스크 타이틀마다 에피소드를 지정하세요. 에피소드가 없는 타이틀은 가져오지 않습니다.",
   "optical.mapping.season": "시즌",

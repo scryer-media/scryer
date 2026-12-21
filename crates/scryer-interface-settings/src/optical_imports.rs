@@ -9,8 +9,8 @@ use scryer_application::optical::{
 };
 use scryer_application::{RefusalFact, RefusalFactValue};
 use scryer_domain::{
-    DiscImportTitle, DiscImportTitleState, MediaFacet, OpticalDiscType, OpticalImport,
-    OpticalImportState, OpticalReadPhase, OpticalReaderKind, OpticalSelectionPhase,
+    DiscImportTitle, DiscImportTitleState, MediaFacet, OpticalDiscRelease, OpticalDiscType,
+    OpticalImport, OpticalImportState, OpticalReadPhase, OpticalReaderKind, OpticalSelectionPhase,
 };
 use scryer_interface_media::types::{Long, ManualImportDiscFolderTitlePayload, MediaFacetValue};
 
@@ -50,6 +50,32 @@ impl From<OpticalImportStateValue> for OpticalImportState {
             OpticalImportStateValue::Cancelled => Self::Cancelled,
             OpticalImportStateValue::Expired => Self::Expired,
             OpticalImportStateValue::Failed => Self::Failed,
+        }
+    }
+}
+
+/// Whether an import still needs its disc in the drive.
+#[derive(Enum, Copy, Clone, Eq, PartialEq, Debug)]
+#[graphql(name = "OpticalDiscRelease", rename_items = "SCREAMING_SNAKE_CASE")]
+pub enum OpticalDiscReleaseValue {
+    /// The import may still read the disc: leave it in the drive.
+    Needed,
+    /// The read ended with every file: the disc can be removed.
+    Removable,
+    /// The read ended and Scryer ejected the disc.
+    Ejected,
+    /// The read ended; ejecting the disc after it failed, for the reason
+    /// in `discEjectCode`. The disc can still be removed by hand.
+    EjectFailed,
+}
+
+impl From<OpticalDiscRelease> for OpticalDiscReleaseValue {
+    fn from(value: OpticalDiscRelease) -> Self {
+        match value {
+            OpticalDiscRelease::Needed => Self::Needed,
+            OpticalDiscRelease::Removable => Self::Removable,
+            OpticalDiscRelease::Ejected => Self::Ejected,
+            OpticalDiscRelease::EjectFailed => Self::EjectFailed,
         }
     }
 }
@@ -214,6 +240,11 @@ pub struct OpticalImportPayload {
     /// The last read's reader could not check the disc's hashes, so its
     /// files were read without that check. Not a failure.
     hashes_unverified: bool,
+    /// Whether the import still needs its disc in the drive.
+    disc_release: OpticalDiscReleaseValue,
+    /// Why ejecting the disc after its read failed, as an `OPTICAL_*` code;
+    /// null unless `discRelease` is `EJECT_FAILED`.
+    disc_eject_code: Option<String>,
     /// The disc's size in bytes; 0 while it is unknown.
     total_bytes: Long,
     /// Bytes read so far.
@@ -270,6 +301,7 @@ impl OpticalImportPayload {
     pub fn new(row: OpticalImport, viewer: Option<&OpticalImportViewer>) -> Self {
         let viewer_can_cancel = viewer.is_some_and(|viewer| viewer.may_cancel(&row));
         let attention_facts = facts_json(optical_attention_facts(&row));
+        let disc_release = row.disc_release().into();
         let readers_tried = optical_readers_tried(&row)
             .into_iter()
             .map(|tried| OpticalReaderTriedPayload {
@@ -293,6 +325,8 @@ impl OpticalImportPayload {
             readers_tried,
             reader_choice: row.reader_choice.map(Into::into),
             hashes_unverified: row.hashes_unverified,
+            disc_release,
+            disc_eject_code: row.disc_eject_code,
             total_bytes: long(row.total_bytes),
             received_bytes: long(row.received_bytes),
             title_id: row.title_id.map(ID),

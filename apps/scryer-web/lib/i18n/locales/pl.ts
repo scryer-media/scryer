@@ -17445,6 +17445,12 @@ const pl: LocaleDictionary = {
   "optical.read.again": "Odczytaj ponownie",
   "optical.read.hashesUnverified":
     "Sum kontrolnych płyty nie udało się sprawdzić przy tym odczycie, więc jej pliki odczytano bez tej kontroli.",
+  "optical.disc.removable":
+    "Płytę można wyjąć.",
+  "optical.disc.ejected":
+    "Płyta została wysunięta i można ją wyjąć.",
+  "optical.disc.ejectFailed":
+    "Płyta nie została wysunięta: {{reason}} Można ją wyjąć ręcznie.",
   "optical.mapping.intro":
     "Przypisz każdemu tytułowi płyty, który chcesz zaimportować, jego odcinki. Tytuły bez odcinka nie są importowane.",
   "optical.mapping.season": "Sezon",

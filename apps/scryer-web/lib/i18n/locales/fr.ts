@@ -17680,6 +17680,12 @@ const fr: LocaleDictionary = {
   "optical.read.again": "Relire",
   "optical.read.hashesUnverified":
     "Les sommes de contrôle du disque n'ont pas pu être vérifiées lors de cette lecture ; ses fichiers ont donc été lus sans cette vérification.",
+  "optical.disc.removable":
+    "Le disque peut être retiré.",
+  "optical.disc.ejected":
+    "Le disque a été éjecté et peut être retiré.",
+  "optical.disc.ejectFailed":
+    "Le disque n'a pas été éjecté : {{reason}} Il peut être retiré à la main.",
   "optical.mapping.intro":
     "Attribuez à chaque titre du disque à importer ses épisodes. Les titres sans épisode ne sont pas importés.",
   "optical.mapping.season": "Saison",

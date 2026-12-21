@@ -1691,6 +1691,10 @@ pub(super) struct TrackingImportRepo {
     pub(super) optical_rows: Arc<Mutex<Vec<scryer_domain::OpticalImport>>>,
     /// Each read report kept, with its read job.
     pub(super) read_reports: Arc<Mutex<Vec<(String, scryer_domain::OpticalReadReport)>>>,
+    /// Each disc eject kept: the import, what became of the disc, and why
+    /// an eject failed.
+    pub(super) disc_ejects:
+        Arc<Mutex<Vec<(String, scryer_domain::OpticalDiscEject, Option<String>)>>>,
 }
 
 fn tracking_payload_has_hold(record: &ImportRecord) -> bool {
@@ -2646,6 +2650,20 @@ impl ImportRepository for TrackingImportRepo {
             }
         }
         Ok(accepted)
+    }
+
+    async fn note_optical_disc_eject(
+        &self,
+        id: &str,
+        eject: scryer_domain::OpticalDiscEject,
+        code: Option<&str>,
+        _at: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<bool> {
+        self.disc_ejects
+            .lock()
+            .await
+            .push((id.to_owned(), eject, code.map(str::to_owned)));
+        Ok(true)
     }
 
     async fn optical_unreadable_files(&self, optical_id: &str) -> AppResult<Vec<String>> {

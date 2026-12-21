@@ -17316,6 +17316,12 @@ const ja: LocaleDictionary = {
   "optical.read.again": "もう一度読み取る",
   "optical.read.hashesUnverified":
     "今回の読み取りではディスクのチェックサムを確認できなかったため、ファイルは確認なしで読み取られました。",
+  "optical.disc.removable":
+    "ディスクを取り出せます。",
+  "optical.disc.ejected":
+    "ディスクを排出しました。取り出せます。",
+  "optical.disc.ejectFailed":
+    "ディスクを排出できませんでした: {{reason}} 手動で取り出せます。",
   "optical.mapping.intro":
     "インポートするディスクのタイトルごとにエピソードを割り当ててください。エピソードのないタイトルはインポートされません。",
   "optical.mapping.season": "シーズン",

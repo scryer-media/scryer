@@ -17646,6 +17646,12 @@ const ro: LocaleDictionary = {
   "optical.read.again": "Citește din nou",
   "optical.read.hashesUnverified":
     "Sumele de control ale discului nu au putut fi verificate la această citire, deci fișierele au fost citite fără această verificare.",
+  "optical.disc.removable":
+    "Discul poate fi scos.",
+  "optical.disc.ejected":
+    "Discul a fost ejectat și poate fi scos.",
+  "optical.disc.ejectFailed":
+    "Discul nu a fost ejectat: {{reason}} Poate fi scos manual.",
   "optical.mapping.intro":
     "Atribuiți fiecărui titlu de pe disc pe care vreți să-l importați episoadele sale. Titlurile fără episod nu sunt importate.",
   "optical.mapping.season": "Sezon",

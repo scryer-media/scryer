@@ -17097,6 +17097,12 @@ const cs: LocaleDictionary = {
   "optical.read.again": "Přečíst znovu",
   "optical.read.hashesUnverified":
     "Kontrolní součty disku nebylo možné při tomto čtení ověřit, proto byly jeho soubory přečteny bez této kontroly.",
+  "optical.disc.removable":
+    "Disk lze vyjmout.",
+  "optical.disc.ejected":
+    "Disk byl vysunut a lze jej vyjmout.",
+  "optical.disc.ejectFailed":
+    "Disk nebyl vysunut: {{reason}} Lze jej vyjmout ručně.",
   "optical.mapping.intro":
     "Každému titulu disku, který chcete importovat, přiřaďte jeho epizody. Tituly bez epizody se neimportují.",
   "optical.mapping.season": "Řada",

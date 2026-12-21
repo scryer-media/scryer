@@ -51,6 +51,10 @@ struct RecordingLink {
     navigation: StdMutex<HashMap<u64, Vec<u8>>>,
     /// The drive generations a navigation was asked for, in order.
     navigations: StdMutex<Vec<u64>>,
+    /// Every eject asked for: the drive and its generation.
+    ejects: StdMutex<Vec<(String, u64)>>,
+    /// The code the worker refuses an eject with; `None` ejects.
+    eject_refusal: StdMutex<Option<String>>,
 }
 
 type TrialAnswer = tokio::sync::oneshot::Receiver<
@@ -96,6 +100,20 @@ impl TranscodeWorkerConnections for RecordingLink {
             .unwrap()
             .push((worker_id.to_string(), start.clone()));
         true
+    }
+
+    async fn eject_optical_disc(
+        &self,
+        _worker_id: &str,
+        drive_id: &str,
+        generation: u64,
+        _request: &str,
+    ) -> Result<Option<String>, &'static str> {
+        self.ejects
+            .lock()
+            .unwrap()
+            .push((drive_id.to_owned(), generation));
+        Ok(self.eject_refusal.lock().unwrap().clone())
     }
 
     async fn optical_navigation(
@@ -10286,5 +10304,97 @@ async fn a_disc_swapped_during_a_read_places_nothing_and_another_disc_is_never_r
             Some(refusal::ANOTHER_DISC.into()),
             false
         )
+    );
+}
+
+/// A fixture whose read of `read-job` ran once at the drive's generation 4,
+/// with eject after read set to `eject`, and its import store.
+async fn read_once_for_eject(eject: bool) -> (Fixture, Arc<TrackingImportRepo>, String) {
+    let mut f = fixture();
+    let imports = Arc::new(TrackingImportRepo::default());
+    f.app = f
+        .app
+        .with_test_overrides(|services| services.with_imports(imports.clone()));
+    f.app.services.config.settings = Arc::new(StoredSettingsRepo::default());
+    let admin = f.admin.clone();
+    f.app
+        .update_optical_settings(
+            &admin,
+            crate::optical::settings::OpticalSettings {
+                enabled: true,
+                eject_after_read: eject,
+                ..Default::default()
+            },
+        )
+        .await
+        .expect("settings kept");
+    let worker =
+        queue_disc_read_with(&f, vec![scryer_domain::OpticalReaderKind::FreeMkv], vec![]).await;
+    f.pass().await;
+    assert_eq!(disc_read_runs(&f, &worker), [(1, 4)]);
+    (f, imports, worker)
+}
+
+async fn eject_read_job(f: &Fixture) {
+    let read = f.job("read-job").await.optical.expect("a read");
+    assert_eq!(read.read_generation, Some(4));
+    f.app.eject_disc_after_read("optical-1", &read).await;
+}
+
+/// With eject after read on, the disc the read's files came from is
+/// ejected once the read ends, and the import keeps that it was.
+#[tokio::test]
+async fn a_read_that_ended_ejects_its_own_disc_when_asked_to() {
+    let (f, imports, _worker) = read_once_for_eject(true).await;
+    eject_read_job(&f).await;
+    assert_eq!(*f.link.ejects.lock().unwrap(), [("drive-1".to_string(), 4)]);
+    assert_eq!(
+        *imports.disc_ejects.lock().await,
+        [(
+            "optical-1".to_string(),
+            scryer_domain::OpticalDiscEject::Ejected,
+            None
+        )]
+    );
+}
+
+/// With eject after read off, nothing is ejected.
+#[tokio::test]
+async fn a_read_that_ended_keeps_its_disc_unless_asked_to_eject() {
+    let (f, imports, _worker) = read_once_for_eject(false).await;
+    eject_read_job(&f).await;
+    assert!(f.link.ejects.lock().unwrap().is_empty());
+    assert!(imports.disc_ejects.lock().await.is_empty());
+}
+
+/// A drive that is being read, or holds another disc by now, is never
+/// ejected for the read.
+#[tokio::test]
+async fn a_disc_is_never_ejected_while_its_drive_is_busy_or_holds_another_disc() {
+    use scryer_transcode_link::checkin::DriveState;
+    let (f, imports, worker) = read_once_for_eject(true).await;
+    set_disc_drive(&f, &worker, 4, DriveState::Reading, None);
+    eject_read_job(&f).await;
+    set_disc_drive(&f, &worker, 5, DriveState::Ready, None);
+    eject_read_job(&f).await;
+    assert!(f.link.ejects.lock().unwrap().is_empty());
+    assert!(imports.disc_ejects.lock().await.is_empty());
+}
+
+/// An eject the worker refuses is kept on the import with its code; the
+/// import goes on.
+#[tokio::test]
+async fn a_failed_eject_after_a_read_is_kept_with_its_code() {
+    use crate::optical::refusal;
+    let (f, imports, _worker) = read_once_for_eject(true).await;
+    *f.link.eject_refusal.lock().unwrap() = Some(refusal::DRIVE_BUSY.into());
+    eject_read_job(&f).await;
+    assert_eq!(
+        *imports.disc_ejects.lock().await,
+        [(
+            "optical-1".to_string(),
+            scryer_domain::OpticalDiscEject::Failed,
+            Some(refusal::DRIVE_BUSY.to_string())
+        )]
     );
 }

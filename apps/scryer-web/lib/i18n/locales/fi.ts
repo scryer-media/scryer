@@ -17272,6 +17272,12 @@ const fi: LocaleDictionary = {
   "optical.read.again": "Lue uudelleen",
   "optical.read.hashesUnverified":
     "Levyn tarkistussummia ei voitu tarkistaa tällä luvulla, joten sen tiedostot luettiin ilman tätä tarkistusta.",
+  "optical.disc.removable":
+    "Levyn voi poistaa.",
+  "optical.disc.ejected":
+    "Levy poistettiin asemasta, ja sen voi ottaa pois.",
+  "optical.disc.ejectFailed":
+    "Levyä ei poistettu asemasta: {{reason}} Sen voi ottaa pois käsin.",
   "optical.mapping.intro":
     "Anna jokaiselle tuotavalle levyn nimikkeelle sen jaksot. Nimikkeitä ilman jaksoa ei tuoda.",
   "optical.mapping.season": "Kausi",

@@ -17343,6 +17343,12 @@ const hu: LocaleDictionary = {
   "optical.read.again": "Újraolvasás",
   "optical.read.hashesUnverified":
     "A lemez ellenőrzőösszegei ennél az olvasásnál nem voltak ellenőrizhetők, ezért a fájlok ellenőrzés nélkül lettek beolvasva.",
+  "optical.disc.removable":
+    "A lemez kivehető.",
+  "optical.disc.ejected":
+    "A lemez ki lett adva, és kivehető.",
+  "optical.disc.ejectFailed":
+    "A lemez nem lett kiadva: {{reason}} Kézzel kivehető.",
   "optical.mapping.intro":
     "Rendelje hozzá minden importálni kívánt lemezcímhez az epizódjait. Az epizód nélküli címek nem lesznek importálva.",
   "optical.mapping.season": "Évad",

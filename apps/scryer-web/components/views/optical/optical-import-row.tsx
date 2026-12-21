@@ -119,6 +119,7 @@ export function OpticalImportRow({
   titleChosen = libraryTitle !== null,
   presentation,
   progress,
+  discRelease = null,
   expiresAt,
   busy = false,
   onAction,
@@ -132,6 +133,8 @@ export function OpticalImportRow({
   titleChosen?: boolean;
   presentation: OpticalImportPresentation;
   progress: OpticalReadProgress | null;
+  /** What to say of the disc once its read ended; null while it is needed. */
+  discRelease?: string | null;
   /** When an idle copy of the disc lapses. */
   expiresAt: string | null;
   busy?: boolean;
@@ -174,6 +177,14 @@ export function OpticalImportRow({
         ) : null}
         {attention ? (
           <p className="text-xs text-[var(--scry-warning-text)]">{attention}</p>
+        ) : null}
+        {discRelease ? (
+          <p
+            id={selectorId(id, "disc-release")}
+            className="text-xs text-muted-foreground"
+          >
+            {discRelease}
+          </p>
         ) : null}
         {expiresAt && !closed ? (
           <p className="text-xs text-muted-foreground">
