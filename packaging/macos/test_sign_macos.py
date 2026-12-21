@@ -47,6 +47,16 @@ class SigningPolicy(unittest.TestCase):
                 server.write_bytes(prefix + b"\0" + other)
                 with self.assertRaises(SystemExit):
                     sign.privacy(app)
+            # The two overlapping 16-byte halves an x86_64 build compares.
+            head, tail = prefix[:16], prefix[-16:]
+            for split in (tail + head, head + tail):
+                server.write_bytes(b"\0" + split + b"--upgrade-helper\0")
+                sign.privacy(app)
+            for other in (head + b"Documents/", tail + head + b"Documents/" + head,
+                          b"brew/.linuxbrew-" + head):
+                server.write_bytes(other)
+                with self.assertRaises(SystemExit):
+                    sign.privacy(app)
             server.write_bytes(b"")
             (app / "resource").write_bytes(prefix)
             with self.assertRaises(SystemExit):
