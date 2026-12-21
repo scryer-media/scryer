@@ -2829,9 +2829,36 @@ fn subtitle_downloaded_event_data(
     }
 }
 
-fn subtitle_sync_warning(result: Option<&sync::SyncResult>) -> Option<&'static str> {
+/// Why a downloaded subtitle was left unsynced when sync was wanted, as a
+/// batch job's summary lists it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum SubtitleSyncWarning {
+    /// Sync ran and failed.
+    SyncFailed,
+    /// Sync skipped the subtitle for a reason worth a warning.
+    Skipped(sync::SyncSkipReason),
+}
+
+impl SubtitleSyncWarning {
+    /// The value a job summary stores: `sync_failed`, or the skip reason's
+    /// label.
+    fn as_str(self) -> &'static str {
+        match self {
+            Self::SyncFailed => "sync_failed",
+            Self::Skipped(reason) => reason.label(),
+        }
+    }
+}
+
+impl serde::Serialize for SubtitleSyncWarning {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_str(self.as_str())
+    }
+}
+
+fn subtitle_sync_warning(result: Option<&sync::SyncResult>) -> Option<SubtitleSyncWarning> {
     match result {
-        None => Some("sync_failed"),
+        None => Some(SubtitleSyncWarning::SyncFailed),
         Some(result) => match result.skipped_reason {
             None
             | Some(
@@ -2841,7 +2868,15 @@ fn subtitle_sync_warning(result: Option<&sync::SyncResult>) -> Option<&'static s
                 | sync::SyncSkipReason::SubtitleSyncPluginNotInstalled
                 | sync::SyncSkipReason::OffsetTooSmall,
             ) => None,
-            Some(reason) => Some(reason.label()),
+            Some(
+                reason @ (sync::SyncSkipReason::SubtitleSyncPluginRequired
+                | sync::SyncSkipReason::UnsupportedSubtitleFormat
+                | sync::SyncSkipReason::AudioDecodeFailed
+                | sync::SyncSkipReason::NotEnoughReferenceSpans
+                | sync::SyncSkipReason::WeakAlignment
+                | sync::SyncSkipReason::LowAlignmentConsistency
+                | sync::SyncSkipReason::OffsetExceedsMaximum),
+            ) => Some(SubtitleSyncWarning::Skipped(reason)),
         },
     }
 }
@@ -2854,7 +2889,7 @@ struct AutomaticSubtitleOutcome {
     deferred: u32,
     failed: u32,
     sync_warnings: u32,
-    sync_reasons: Vec<&'static str>,
+    sync_reasons: Vec<SubtitleSyncWarning>,
 }
 
 impl AutomaticSubtitleOutcome {
@@ -4209,6 +4244,51 @@ mod tests {
     use super::*;
     use chrono::Utc;
     use scryer_domain::{ExternalId, MediaFacet, Title};
+
+    #[test]
+    fn sync_warnings_keep_the_values_job_summaries_store() {
+        let cases = [
+            (SubtitleSyncWarning::SyncFailed, "sync_failed"),
+            (
+                SubtitleSyncWarning::Skipped(sync::SyncSkipReason::SubtitleSyncPluginRequired),
+                "subtitle_sync_plugin_required",
+            ),
+            (
+                SubtitleSyncWarning::Skipped(sync::SyncSkipReason::UnsupportedSubtitleFormat),
+                "unsupported_subtitle_format",
+            ),
+            (
+                SubtitleSyncWarning::Skipped(sync::SyncSkipReason::AudioDecodeFailed),
+                "audio_decode_failed",
+            ),
+            (
+                SubtitleSyncWarning::Skipped(sync::SyncSkipReason::NotEnoughReferenceSpans),
+                "not_enough_reference_spans",
+            ),
+            (
+                SubtitleSyncWarning::Skipped(sync::SyncSkipReason::WeakAlignment),
+                "weak_alignment",
+            ),
+            (
+                SubtitleSyncWarning::Skipped(sync::SyncSkipReason::LowAlignmentConsistency),
+                "low_alignment_consistency",
+            ),
+            (
+                SubtitleSyncWarning::Skipped(sync::SyncSkipReason::OffsetExceedsMaximum),
+                "offset_exceeds_maximum",
+            ),
+        ];
+        for (warning, stored) in cases {
+            assert_eq!(
+                serde_json::to_value(warning).expect("a warning serializes"),
+                serde_json::Value::String(stored.to_owned())
+            );
+        }
+        assert_eq!(
+            subtitle_sync_warning(None),
+            Some(SubtitleSyncWarning::SyncFailed)
+        );
+    }
 
     #[test]
     fn subtitle_minimum_settings_are_percentages_converted_to_raw_scores() {
