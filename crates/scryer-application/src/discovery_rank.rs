@@ -102,7 +102,7 @@ pub enum DiscoveryRankComponentKind {
     MatchConfidence,
     /// Recency score of a newly released title.
     ReleaseWindow,
-    /// Editorial position score of a curated list entry.
+    /// Position on a curated list.
     Curated,
     /// IMDb rating signal.
     ImdbRating,
@@ -398,7 +398,7 @@ pub enum DiscoveryTopReason {
     Charting,
     /// It was released recently.
     NewRelease,
-    /// An editor picked it.
+    /// It is on a curated list.
     Curated,
 }
 

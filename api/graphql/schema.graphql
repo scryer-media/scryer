@@ -5646,7 +5646,7 @@ enum DiscoveryRankComponentKindValue {
 	"""
 	RELEASE_WINDOW
 	"""
-	Editorial position score of a curated list entry.
+	Position on a curated list.
 	"""
 	CURATED
 	"""
@@ -5946,7 +5946,7 @@ enum DiscoveryTopReasonValue {
 	"""
 	NEW_RELEASE
 	"""
-	An editor picked it.
+	It is on a curated list.
 	"""
 	CURATED
 }
