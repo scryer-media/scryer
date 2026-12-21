@@ -145,7 +145,7 @@ impl ExternalArrClient {
                 "history?page={page}&pageSize={HISTORY_PAGE_SIZE}&sortKey=date&sortDirection=descending&eventType={event_type}"
             );
             id_query(&mut query, api.history_owners_param, owners);
-            let Ok(mut response) = self.api_get(&query).await else {
+            let Ok(mut response) = self.api_get::<Value>(&query).await else {
                 return HistoryRead::Failed;
             };
             let total = response.get("totalRecords").and_then(Value::as_u64);

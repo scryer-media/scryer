@@ -32,7 +32,9 @@ pub struct ArrSourceFile {
 #[derive(Clone, Copy)]
 struct FileApi {
     origin: ArrFileOrigin,
+    #[cfg(test)]
     embedded_key: &'static str,
+    #[cfg(test)]
     embedded_id_key: &'static str,
     file_route: &'static str,
     file_ids_param: &'static str,
@@ -45,7 +47,9 @@ impl From<ExternalArrApiBucket> for FileApi {
         match bucket {
             ExternalArrApiBucket::RadarrV6 => Self {
                 origin: ArrFileOrigin::Radarr,
+                #[cfg(test)]
                 embedded_key: "movieFile",
+                #[cfg(test)]
                 embedded_id_key: "movieFileId",
                 file_route: "moviefile",
                 file_ids_param: "movieFileIds",
@@ -54,7 +58,9 @@ impl From<ExternalArrApiBucket> for FileApi {
             },
             ExternalArrApiBucket::SonarrV4 => Self {
                 origin: ArrFileOrigin::Sonarr,
+                #[cfg(test)]
                 embedded_key: "episodeFile",
+                #[cfg(test)]
                 embedded_id_key: "episodeFileId",
                 file_route: "episodefile",
                 file_ids_param: "episodeFileIds",
@@ -65,14 +71,32 @@ impl From<ExternalArrApiBucket> for FileApi {
     }
 }
 
+/// The file a movie or episode record embeds, read from its parent record.
+#[cfg(test)]
 pub(super) fn embedded_file(
     parent: &Value,
     owner_id: i64,
     bucket: ExternalArrApiBucket,
 ) -> Option<ArrSourceFile> {
     let api = FileApi::from(bucket);
-    let embedded = parent.get(api.embedded_key);
-    let parent_file_id = positive_id(parent.get(api.embedded_id_key));
+    embedded_file_parts(
+        parent.get(api.embedded_key),
+        positive_id(parent.get(api.embedded_id_key)),
+        owner_id,
+        bucket,
+    )
+}
+
+/// The file a movie or episode record embeds: the embedded file record
+/// (`movieFile` / `episodeFile`) and the parent's own file id
+/// (`movieFileId` / `episodeFileId`).
+pub(super) fn embedded_file_parts(
+    embedded: Option<&Value>,
+    parent_file_id: Option<i64>,
+    owner_id: i64,
+    bucket: ExternalArrApiBucket,
+) -> Option<ArrSourceFile> {
+    let api = FileApi::from(bucket);
     let embedded_id = embedded.and_then(|file| positive_id(file.get("id")));
     let id = parent_file_id.or(embedded_id)?;
     if let Some(file) = embedded.filter(|file| file.is_object())
@@ -252,12 +276,16 @@ impl ExternalArrClient {
         for ids in ids.chunks(FILE_IDS_PER_REQUEST) {
             let mut query = api.file_route.to_owned();
             id_query(&mut query, api.file_ids_param, ids);
-            let Ok(response) = self.api_get(&query).await.and_then(|value| match value {
-                Value::Array(records) => Ok(records),
-                _ => Err(unexpected_source_response(
-                    "Arr file response was not an array",
-                )),
-            }) else {
+            let Ok(response) = self
+                .api_get::<Value>(&query)
+                .await
+                .and_then(|value| match value {
+                    Value::Array(records) => Ok(records),
+                    _ => Err(unexpected_source_response(
+                        "Arr file response was not an array",
+                    )),
+                })
+            else {
                 continue;
             };
             let mut seen = BTreeSet::new();
