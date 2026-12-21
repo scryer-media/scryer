@@ -584,23 +584,42 @@ impl WasmIndexerClient {
         if release.drops_actor() {
             actor.take();
         }
-        tracing::info!(
-            indexer_id = %self.indexer_id,
-            indexer = %self.indexer_name,
-            plugin = %self.descriptor.id,
-            operation,
-            context = context.as_str(),
-            backend = self.component.backend.kind().as_str(),
-            duration_ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX),
-            response_bytes,
-            guest_memory_bytes = usage.map_or_default(|usage| usage.resident_bytes),
-            guest_largest_memory_bytes = usage.map_or_default(|usage| usage.largest_memory_bytes),
-            guest_memory_cap_bytes = usage.map_or_default(|usage| usage.cap_bytes),
-            guest_memory_denied = usage.is_some_and(|usage| usage.denied),
-            retain_watermark_bytes = self.component.memory_policy.retain_watermark_bytes,
-            actor = release.as_str(),
-            "indexer component invocation finished"
-        );
+        let duration_ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
+        match self.component.backend.kind() {
+            // A component reports the bytes of its serialized answer and the
+            // memory of the guest that produced it.
+            IndexerBackendKind::Component => tracing::info!(
+                indexer_id = %self.indexer_id,
+                indexer = %self.indexer_name,
+                plugin = %self.descriptor.id,
+                operation,
+                context = context.as_str(),
+                backend = IndexerBackendKind::Component.as_str(),
+                duration_ms,
+                response_bytes,
+                guest_memory_bytes = usage.map_or_default(|usage| usage.resident_bytes),
+                guest_largest_memory_bytes =
+                    usage.map_or_default(|usage| usage.largest_memory_bytes),
+                guest_memory_cap_bytes = usage.map_or_default(|usage| usage.cap_bytes),
+                guest_memory_denied = usage.is_some_and(|usage| usage.denied),
+                retain_watermark_bytes = self.component.memory_policy.retain_watermark_bytes,
+                actor = release.as_str(),
+                "indexer component invocation finished"
+            ),
+            // The engine runs in-process: there is no guest whose memory to
+            // report, and the bytes are the response bodies it read.
+            IndexerBackendKind::Native => tracing::info!(
+                indexer_id = %self.indexer_id,
+                indexer = %self.indexer_name,
+                plugin = %self.descriptor.id,
+                operation,
+                context = context.as_str(),
+                backend = IndexerBackendKind::Native.as_str(),
+                duration_ms,
+                response_bytes,
+                "indexer component invocation finished"
+            ),
+        }
         usage
     }
 
@@ -805,13 +824,13 @@ impl WasmIndexerClient {
             }),
         };
         // No guest: the shared completion log and release decision run with
-        // no actor, so a native call is accounted like a component call.
+        // no actor; the bytes logged are the response bodies the engine read.
         self.finish_actor_invocation(
             &mut None,
             operation,
             context,
             started,
-            0,
+            ctx.feed_bytes(),
             result.is_err() || token.is_cancelled(),
         );
         if token.is_cancelled() {
@@ -869,6 +888,7 @@ impl WasmIndexerClient {
         let parallelism = usize::try_from(parallelism).unwrap_or(1);
         indexer.host.begin_native_operation();
         let ctx = native.context(&indexer.host);
+        let shared_ctx = &ctx;
         let started = std::time::Instant::now();
         let provider = native.provider;
         let run = async move {
@@ -880,7 +900,7 @@ impl WasmIndexerClient {
                     let Some(strategy) = pending.next() else {
                         break;
                     };
-                    running.push(run_native_strategy(provider, &ctx, strategy));
+                    running.push(run_native_strategy(provider, shared_ctx, strategy));
                 }
                 let Some(event) = running.next().await else {
                     break;
@@ -924,7 +944,7 @@ impl WasmIndexerClient {
             PLAN_OPERATION,
             context,
             started,
-            0,
+            ctx.feed_bytes(),
             result.is_err(),
         );
         result
@@ -5772,6 +5792,78 @@ mod tests {
         };
         assert_eq!(healthy.response.results.len(), 1);
         assert_eq!(healthy.response.results[0].title, "Example.Result.One");
+    }
+
+    /// Log lines written while a test holds the subscriber, as text.
+    #[derive(Clone, Default)]
+    struct CapturedLog(Arc<std::sync::Mutex<Vec<u8>>>);
+
+    impl std::io::Write for CapturedLog {
+        fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+            self.0.lock().expect("log buffer").extend_from_slice(bytes);
+            Ok(bytes.len())
+        }
+
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+
+    impl CapturedLog {
+        fn lines_containing(&self, needle: &str) -> Vec<String> {
+            String::from_utf8(self.0.lock().expect("log buffer").clone())
+                .expect("utf-8 log")
+                .lines()
+                .filter(|line| line.contains(needle))
+                .map(str::to_owned)
+                .collect()
+        }
+    }
+
+    // A current-thread runtime, so the thread-local subscriber sees every
+    // line the operation writes.
+    #[tokio::test]
+    async fn native_completion_log_reports_the_bodies_read_and_no_guest() {
+        let server = wiremock::MockServer::start().await;
+        mount_fixture_feed(&server, ONE_ITEM_FEED).await;
+        let client = native_fixture_client("newznab", &server.uri());
+        let log = CapturedLog::default();
+        let subscriber = tracing_subscriber::fmt()
+            .with_ansi(false)
+            .with_max_level(tracing::Level::INFO)
+            .with_writer({
+                let log = log.clone();
+                move || log.clone()
+            })
+            .finish();
+        let _subscriber = tracing::subscriber::set_default(subscriber);
+
+        let result = client
+            .call_search_request(
+                &fixture_search_request(),
+                IndexerErrorOperation::AutomaticSearch,
+                CancellationToken::new(),
+            )
+            .await
+            .expect("native search");
+        assert_eq!(result.response.results.len(), 1);
+
+        let searches = fixture_search_requests(&server).await;
+        assert!(searches >= 1);
+        let finished = log.lines_containing("indexer component invocation finished");
+        let search_line = finished
+            .iter()
+            .find(|line| line.contains("operation=\"indexer_search\""))
+            .unwrap_or_else(|| panic!("no search completion line in {finished:?}"));
+        assert!(search_line.contains("backend=\"native\""), "{search_line}");
+        assert!(
+            search_line.contains(&format!("response_bytes={}", ONE_ITEM_FEED.len() * searches)),
+            "{search_line}"
+        );
+        for line in &finished {
+            assert!(!line.contains("guest_"), "{line}");
+            assert!(!line.contains("retain_watermark_bytes"), "{line}");
+        }
     }
 
     /// A native client whose operations get `timeout` instead of the

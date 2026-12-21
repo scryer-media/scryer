@@ -5,6 +5,7 @@
 //! capabilities a component's imports do, so egress policy, proxies,
 //! accounting, error capture, state and limits do not depend on the backend.
 
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Instant;
 
 use scryer_nab::providers::NabProvider;
@@ -61,15 +62,27 @@ impl NativeIndexer {
         NativeNabContext {
             host,
             profile: self.profile.as_ref(),
+            feed_bytes: AtomicUsize::new(0),
         }
     }
 }
 
-/// One operation's view of the host. Holds nothing of its own: two indexers
-/// never share a context, and nothing outlives the operation.
+/// One operation's view of the host. Holds nothing of its own but the bytes
+/// of the response bodies it has read: two indexers never share a context,
+/// and nothing outlives the operation.
 pub(crate) struct NativeNabContext<'a> {
     host: &'a ComponentHost,
     profile: Option<&'a PluginNewznabProfile>,
+    /// Sum of the response bodies this operation read, for its completion
+    /// log. Concurrent strategies of one plan share the context.
+    feed_bytes: AtomicUsize,
+}
+
+impl NativeNabContext<'_> {
+    /// Bytes of every response body the operation has read so far.
+    pub(crate) fn feed_bytes(&self) -> usize {
+        self.feed_bytes.load(Ordering::Relaxed)
+    }
 }
 
 impl NabContext for NativeNabContext<'_> {
@@ -126,6 +139,8 @@ impl NabContext for NativeNabContext<'_> {
     }
 
     fn observe_feed_read<T>(&self, response_bytes: usize, read: impl FnOnce() -> T) -> T {
+        self.feed_bytes
+            .fetch_add(response_bytes, Ordering::Relaxed);
         let started = Instant::now();
         let output = off_the_async_runtime(response_bytes, read);
         metrics::histogram!("scryer_indexer_feed_parse_seconds", "backend" => IndexerBackendKind::Native.as_str())
