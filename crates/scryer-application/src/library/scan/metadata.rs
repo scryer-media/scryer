@@ -12,7 +12,7 @@ use crate::library_discovery::{
 };
 use crate::library_filename_parser::{LibraryFilenameParseInput, parse_library_filename};
 use crate::library_scan_coordinator::LibraryScanCoordinator;
-use crate::nfo::{NfoMetadata, NfoRootKind, detect_nfo_root_kind, parse_nfo, parse_plexmatch};
+use crate::nfo::{NfoMetadata, NfoRootKind, parse_nfo, parse_plexmatch};
 use crate::stored_paths::{path_to_stored_string, stored_path_to_path_buf};
 use crate::{
     AppError, AppResult, ExternalIdProvider, LibraryFile, LibraryScanHint, LibraryScanHintFacet,
@@ -222,8 +222,7 @@ pub(crate) async fn read_valid_movie_nfo_metadata(
 ) -> Option<crate::nfo::NfoMetadata> {
     let path = stored_path_to_path_buf(nfo_path?);
     let content = read_small_file(&path, RADARR_MOVIE_NFO_MAX_BYTES).await?;
-    let root_kind = detect_nfo_root_kind(&content);
-    let meta = parse_nfo(&content);
+    let (root_kind, meta) = crate::nfo::parse_nfo_with_root_kind(&content);
     if root_kind != NfoRootKind::Movie
         && !(root_kind == NfoRootKind::Other && meta.has_external_ids())
     {

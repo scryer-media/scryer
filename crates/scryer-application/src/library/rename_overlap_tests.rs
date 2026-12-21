@@ -197,7 +197,8 @@ fn plan_moving(title: &Title, folder_path: &Path) -> RenamePlan {
         Default::default(),
         Default::default(),
         Vec::new(),
-    );
+    )
+    .expect("plan builds");
     let planned = folder(&title.id, folder_path);
     plan.title_folders = vec![planned.clone()];
     plan.folder_repairs = vec![planned];

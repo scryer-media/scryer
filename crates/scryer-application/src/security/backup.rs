@@ -194,7 +194,7 @@ fn list_backup_files(backup_dir: &Path) -> Vec<BackupInfo> {
         match disk
             .read_blocking(&path)
             .ok()
-            .and_then(|bytes| serde_json::from_slice::<BackupInfo>(&bytes).ok())
+            .and_then(|bytes| scryer_codec::json::from_slice::<BackupInfo>(&bytes).ok())
         {
             Some(info) => entries.push(normalize_backup_info(info, backup_dir)),
             None => warn!(path = %path.display(), "failed to load backup metadata entry"),
@@ -211,6 +211,8 @@ fn list_backup_files(backup_dir: &Path) -> Vec<BackupInfo> {
 
 fn write_backup_metadata(backup_dir: &Path, info: &BackupInfo) -> AppResult<()> {
     let path = metadata_path(backup_dir, &info.filename);
+    // serde_json on purpose: written indented beside the backup for people to
+    // read; the codec has no pretty writer.
     let payload = serde_json::to_vec_pretty(info).map_err(|error| {
         AppError::Repository(format!("failed to encode backup metadata: {error}"))
     })?;

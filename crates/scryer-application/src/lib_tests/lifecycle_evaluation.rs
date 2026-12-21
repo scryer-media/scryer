@@ -242,8 +242,9 @@ impl InMemoryLifecycleEvaluationRepo {
             .iter_mut()
             .find(|candidate| candidate.id == id)
             .expect("candidate exists");
-        candidate.decided_actions_json =
-            Some(crate::lifecycle_rules::declared_actions::decided_actions_to_json(actions));
+        candidate.decided_actions_json = Some(
+            crate::lifecycle_rules::declared_actions::decided_actions_to_json(actions).unwrap(),
+        );
     }
 
     /// Record execution attempts already spent on a candidate.

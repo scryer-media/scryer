@@ -16,6 +16,7 @@ use super::{
     MaintainerrDiagnostic, MaintainerrDiagnosticSeverity, MaintainerrRuleStatus,
     MaintainerrTranslateContext, MaintainerrTranslatedRule,
 };
+use crate::json_lenient::{ArrayOr, Scalar};
 use crate::lifecycle_rules::LIFECYCLE_MAX_GRACE_DAYS;
 use scryer_rules::lifecycle::{PERSON_TARGETED_LIFECYCLE_FACTS, rewrite_package_declaration};
 use scryer_rules::lifecycle_actions::LifecycleActionHead;
@@ -432,7 +433,7 @@ fn comment(text: &str) -> String {
 
 /// A Rego string literal. JSON string escapes are Rego string escapes.
 fn literal(text: &str) -> String {
-    serde_json::to_string(text).expect("a string always serializes")
+    scryer_codec::json::to_string(text).expect("a string always serializes")
 }
 
 fn number_literal(value: f64) -> String {
@@ -764,7 +765,10 @@ fn compile_rule(
                     codes::CUSTOM_VALUE_INVALID,
                     index,
                     format!("the value compared with {first_name}"),
-                    format!("the value compared with {first_name} {why}."),
+                    format!(
+                        "the value compared with {first_name} {}.",
+                        why.explanation()
+                    ),
                 )
             })?;
             // Only a membership test names users; the other forms either fail
@@ -1438,46 +1442,81 @@ fn seconds_to_nanos(seconds: f64) -> Option<i128> {
     Some((seconds * 1000.0).trunc() as i128 * NANOS_PER_MILLI)
 }
 
+/// Why a rule's custom value cannot be read. Each is refused as
+/// `CUSTOM_VALUE_INVALID`; the variant only words the explanation.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum CustomValueRefusal {
+    /// A date in a form Scryer does not read the way Maintainerr does.
+    UnreadableDate,
+    /// A date value that is neither a date nor a number.
+    NotATimestamp,
+    /// A timestamp beyond the instants Scryer represents.
+    OutOfRange,
+    /// A text list with no entries.
+    EmptyList,
+    /// A text list with an entry that is not text.
+    NonTextListEntry,
+    /// A number or switch value that is not a number.
+    NotANumber,
+    /// A custom value type Maintainerr does not define.
+    UnknownType,
+}
+
+impl CustomValueRefusal {
+    /// How the explanation ends, after "the value compared with ...".
+    fn explanation(self) -> &'static str {
+        match self {
+            Self::UnreadableDate => "is not a date Scryer can read the same way",
+            Self::NotATimestamp => "is not a timestamp",
+            Self::OutOfRange => "is out of range",
+            Self::EmptyList => "is an empty list",
+            Self::NonTextListEntry => "is a list of something other than text",
+            Self::NotANumber => "is not a number",
+            Self::UnknownType => "has an unknown type",
+        }
+    }
+}
+
 /// Reads a custom value the way Maintainerr's comparator reads it.
 /// `first_is_date` is whether the compared property is a date property.
-fn decode_custom(custom: &CustomValue, first_is_date: bool) -> Result<Custom, &'static str> {
+fn decode_custom(custom: &CustomValue, first_is_date: bool) -> Result<Custom, CustomValueRefusal> {
     let value = custom.value.as_str();
     match custom.rule_type_id {
         CUSTOM_DATE => {
             let ns = if value.contains('-') {
-                parse_date(value).ok_or("is not a date Scryer can read the same way")?
+                parse_date(value).ok_or(CustomValueRefusal::UnreadableDate)?
             } else {
-                seconds_to_nanos(js_number(value).ok_or("is not a timestamp")?)
-                    .ok_or("is out of range")?
+                seconds_to_nanos(js_number(value).ok_or(CustomValueRefusal::NotATimestamp)?)
+                    .ok_or(CustomValueRefusal::OutOfRange)?
             };
             Ok(Custom::Instant(ns))
         }
         CUSTOM_TEXT | CUSTOM_TEXT_LIST => {
-            if let Ok(serde_json::Value::Array(items)) =
-                serde_json::from_str::<serde_json::Value>(value)
+            if let Ok(ArrayOr(Some(items))) =
+                scryer_codec::json::from_str::<ArrayOr<Scalar<'_>>>(value)
             {
                 if items.is_empty() {
-                    return Err("is an empty list");
+                    return Err(CustomValueRefusal::EmptyList);
                 }
                 let texts = items
                     .iter()
                     .map(|item| item.as_str().map(str::to_lowercase))
                     .collect::<Option<Vec<_>>>()
-                    .ok_or("is a list of something other than text")?;
+                    .ok_or(CustomValueRefusal::NonTextListEntry)?;
                 Ok(Custom::Texts(texts))
             } else {
                 Ok(Custom::Text(value.to_lowercase()))
             }
         }
         CUSTOM_NUMBER | CUSTOM_BOOL => {
-            let number = js_number(value).ok_or("is not a number")?;
+            let number = js_number(value).ok_or(CustomValueRefusal::NotANumber)?;
             if first_is_date && custom.rule_type_id == CUSTOM_NUMBER {
                 Ok(Custom::Offset(number))
             } else {
                 Ok(Custom::Number(number))
             }
         }
-        _ => Err("has an unknown type"),
+        _ => Err(CustomValueRefusal::UnknownType),
     }
 }
 
@@ -1795,4 +1834,48 @@ fn check_source(source: &str) -> Result<bool, Failure> {
     Ok(PERSON_TARGETED_LIFECYCLE_FACTS
         .iter()
         .any(|fact| referenced.contains(*fact)))
+}
+
+#[cfg(test)]
+mod custom_value_tests {
+    use super::{
+        CUSTOM_BOOL, CUSTOM_DATE, CUSTOM_NUMBER, CUSTOM_TEXT, CUSTOM_TEXT_LIST, Custom,
+        CustomValueRefusal, decode_custom,
+    };
+    use crate::lifecycle_rules::maintainerr::decode::CustomValue;
+
+    fn refusal(rule_type_id: i64, value: &str) -> Option<CustomValueRefusal> {
+        decode_custom(
+            &CustomValue {
+                rule_type_id,
+                value: value.to_string(),
+            },
+            false,
+        )
+        .err()
+    }
+
+    #[test]
+    fn each_unreadable_custom_value_names_its_cause() {
+        use CustomValueRefusal::*;
+        assert_eq!(refusal(CUSTOM_DATE, "2024-13-45"), Some(UnreadableDate));
+        assert_eq!(refusal(CUSTOM_DATE, "soon"), Some(NotATimestamp));
+        assert_eq!(refusal(CUSTOM_DATE, "1e300"), Some(OutOfRange));
+        assert_eq!(refusal(CUSTOM_TEXT_LIST, "[]"), Some(EmptyList));
+        assert_eq!(refusal(CUSTOM_TEXT, r#"["a", 1]"#), Some(NonTextListEntry));
+        assert_eq!(refusal(CUSTOM_NUMBER, "many"), Some(NotANumber));
+        assert_eq!(refusal(CUSTOM_BOOL, "yes"), Some(NotANumber));
+        assert_eq!(refusal(99, "1"), Some(UnknownType));
+        assert_eq!(refusal(CUSTOM_TEXT, "[1, 2"), None);
+        assert!(matches!(
+            decode_custom(
+                &CustomValue {
+                    rule_type_id: CUSTOM_TEXT,
+                    value: r#"["A", "b"]"#.to_string(),
+                },
+                false,
+            ),
+            Ok(Custom::Texts(texts)) if texts == ["a", "b"]
+        ));
+    }
 }

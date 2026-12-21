@@ -10426,7 +10426,7 @@ impl UnsettledLibraryFile {
             .map(|entries| {
                 entries
                     .iter()
-                    .filter_map(|entry| serde_json::from_value(entry.clone()).ok())
+                    .filter_map(|entry| <Self as serde::Deserialize>::deserialize(entry).ok())
                     .collect()
             })
             .unwrap_or_default()

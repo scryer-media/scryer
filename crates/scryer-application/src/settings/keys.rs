@@ -281,7 +281,7 @@ mod tests {
         // the number; if these ever disagree, a fresh install and a lost
         // settings row would enforce different floors.
         assert_eq!(
-            serde_json::from_str::<i32>(MINIMUM_SEEDERS_FLOOR_DEFAULT_JSON).unwrap(),
+            scryer_codec::json::from_str::<i32>(MINIMUM_SEEDERS_FLOOR_DEFAULT_JSON).unwrap(),
             MINIMUM_SEEDERS_FLOOR_DEFAULT
         );
     }

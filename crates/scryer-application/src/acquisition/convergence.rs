@@ -95,7 +95,7 @@ impl AppUseCase {
             .await
             .ok()
             .flatten()
-            .and_then(|value| serde_json::from_str::<String>(&value).ok())
+            .and_then(|value| scryer_codec::json::from_str::<String>(&value).ok())
             .is_some_and(|value| !value.trim().is_empty());
         if already_seeded {
             return;
@@ -168,7 +168,7 @@ impl AppUseCase {
         }
 
         let now = chrono::Utc::now().to_rfc3339();
-        if let Ok(value_json) = serde_json::to_string(&now)
+        if let Ok(value_json) = scryer_codec::json::to_string(&now)
             && let Err(error) = self
                 .services
                 .config
@@ -355,7 +355,7 @@ impl AppUseCase {
             .await
             .ok()
             .flatten()?;
-        serde_json::from_str::<String>(&value_json)
+        scryer_codec::json::from_str::<String>(&value_json)
             .ok()
             .map(|value| value.trim().to_string())
             .filter(|value| !value.is_empty())
@@ -408,7 +408,7 @@ impl AppUseCase {
         if read.unwrap_or_default() == value {
             return;
         }
-        let Ok(value_json) = serde_json::to_string(value) else {
+        let Ok(value_json) = scryer_codec::json::to_string(value) else {
             return;
         };
         if let Err(error) = self
@@ -465,6 +465,23 @@ pub(crate) fn compute_search_fingerprint(
         ));
     }
     crate::helpers::blake3_identity_hex(crate::helpers::HashDomain::ConvergenceScope, canonical)
+}
+
+/// Folds a title's custom search aliases into its scope fingerprint. These
+/// names change the queries, not just candidate ranking. Their order (fallback
+/// priority) is kept and the encoding is structured so delimiters in names
+/// cannot collide. Called only when a title has aliases, so unconfigured
+/// titles keep the coverage they converged under.
+pub(crate) fn search_fingerprint_with_aliases(
+    fingerprint: &str,
+    custom_aliases: &[String],
+) -> Result<String, crate::helpers::IdentityEncodeError> {
+    // serde_json on purpose: hashed; the bytes are pinned by a golden test.
+    let bytes = serde_json::to_string(&(fingerprint, custom_aliases))?;
+    Ok(crate::helpers::blake3_identity_hex(
+        crate::helpers::HashDomain::ConvergenceScope,
+        bytes,
+    ))
 }
 
 fn indexer_coverage_fingerprint(
@@ -1036,6 +1053,7 @@ fn canonical_json_string(value: &serde_json::Value) -> String {
                 if index > 0 {
                     out.push(',');
                 }
+                // serde_json on purpose: canonical text, hashed.
                 out.push_str(&serde_json::to_string(key).unwrap_or_default());
                 out.push(':');
                 out.push_str(&canonical_json_string(&map[key]));
@@ -1236,15 +1254,17 @@ impl AppUseCase {
         );
         let custom_aliases = title.custom_search_aliases();
         if !custom_aliases.is_empty() {
-            // These names change the queries, not just candidate ranking. Keep
-            // their order (fallback priority) and use structured serialization
-            // so delimiters in names cannot collide. Unconfigured titles retain
-            // their existing coverage instead of reopening the entire library.
-            fingerprint = crate::helpers::blake3_identity_hex(
-                crate::helpers::HashDomain::ConvergenceScope,
-                serde_json::to_string(&(fingerprint, custom_aliases))
-                    .expect("search identity contains only strings"),
-            );
+            fingerprint = match search_fingerprint_with_aliases(&fingerprint, &custom_aliases) {
+                Ok(fingerprint) => fingerprint,
+                Err(error) => {
+                    tracing::warn!(
+                        title_id = subject.title_id.as_str(),
+                        error = %error,
+                        "convergence: failed to fingerprint custom search aliases; leaving scope unresolved"
+                    );
+                    return None;
+                }
+            };
         }
 
         let routed_indexer_ids = self
@@ -2350,6 +2370,271 @@ mod tests {
         assert_ne!(
             profile_criteria_version(&base),
             profile_criteria_version(&with_cutoff)
+        );
+    }
+}
+
+#[cfg(test)]
+mod fingerprint_golden_tests {
+    use super::{
+        canonical_json_string, compute_search_fingerprint, indexer_coverage_fingerprint,
+        search_fingerprint_with_aliases, unsupported_indexer_coverage_fingerprint,
+    };
+    use crate::media::language_preference::NO_LANGUAGE_PREFERENCES;
+
+    /// Floats, integers past `u64` and below `i64::MIN`, exponents, escapes
+    /// and nesting: the values a stored indexer config can hold that two JSON
+    /// decoders could read differently. Negative zero is left out: the
+    /// decoders read it differently, which `negative_zero_changes_the_coverage_fingerprint`
+    /// pins.
+    const TRICKY_CONFIG: &str = r#"{"zeta":{"nested":{"deeper":[1,2.5,{"x":null}]}},"float":0.1,"third":0.3333333333333333,"tiny":5e-324,"small":2.2250738585072014e-308,"big":1.7976931348623157e308,"exp":1e20,"exp_neg":1E-7,"u64_max":18446744073709551615,"past_u64":18446744073709551616,"i64_min":-9223372036854775808,"below_i64":-9223372036854775809,"huge":123456789012345678901234567890,"long_fraction":3.14159265358979323846264338327950288,"escaped":"tab\tquote\"slash\/uni\u00e9 pair\ud83d\ude00","alpha":true,"empty_obj":{},"empty_arr":[]}"#;
+
+    const CAPS: &str = r#"{"search":{"available":true},"limits_default":100,"limits_max":1.0e3,"categories":[{"id":5000,"name":"TV"}],"ignored":2.5}"#;
+
+    const MANAGED: &str = r#"{"enable_automatic_search":true,"cosmetic":0.5}"#;
+
+    fn indexer() -> scryer_domain::IndexerConfig {
+        scryer_domain::IndexerConfig {
+            id: "indexer-1".to_string(),
+            name: "Synthetic".to_string(),
+            provider_type: " Newznab ".to_string(),
+            base_url: "https://indexer.example/api/".to_string(),
+            api_key_encrypted: Some("encrypted-secret".to_string()),
+            rate_limit_seconds: None,
+            rate_limit_burst: None,
+            max_queries_per_minute: None,
+            max_requests_per_month: None,
+            max_grabs_per_month: None,
+            max_requests_per_day: None,
+            max_grabs_per_day: None,
+            disabled_until: None,
+            is_enabled: true,
+            enable_interactive_search: true,
+            enable_auto_search: true,
+            proxy_config_id: Some("proxy-1".to_string()),
+            download_client_id: None,
+            seeding_profile_id: None,
+            managed_parent_config_id: None,
+            managed_child_key: None,
+            managed_metadata_json: Some(MANAGED.to_string()),
+            caps_snapshot_json: Some(CAPS.to_string()),
+            last_health_status: None,
+            last_error_code: None,
+            last_error_message: None,
+            last_error_at: None,
+            config_json: Some(TRICKY_CONFIG.to_string()),
+            created_at: chrono::Utc::now(),
+            updated_at: chrono::Utc::now(),
+        }
+    }
+
+    /// Decoded with `serde_json`, the decoder the stored hashes were taken under.
+    fn reference_decode(raw: &str) -> Option<serde_json::Value> {
+        serde_json::from_str(raw).ok()
+    }
+
+    fn codec_decode(raw: &str) -> Option<serde_json::Value> {
+        scryer_codec::json::from_str(raw).ok()
+    }
+
+    #[test]
+    fn scope_fingerprint_with_custom_aliases_is_pinned() {
+        let base = compute_search_fingerprint(
+            "profile-1",
+            "version-1",
+            &["ENG".to_string(), "jpn".to_string(), "eng".to_string()],
+            &NO_LANGUAGE_PREFERENCES,
+            "tvdb:1",
+        );
+        assert_eq!(
+            base,
+            "ee360fbaede16d06f9a2c51de10c424b2cc296a60f5632a2ebb5a732e1bee01a"
+        );
+        let aliases = vec!["Alias, One".to_string(), "Alias \"Two\"".to_string()];
+        assert_eq!(
+            serde_json::to_string(&(&base, &aliases)).unwrap(),
+            format!(r#"["{base}",["Alias, One","Alias \"Two\""]]"#)
+        );
+        assert_eq!(
+            search_fingerprint_with_aliases(&base, &aliases).unwrap(),
+            "6635f1dfc7867d309f4c967d4e1acc09f76d3f49a6fe2ffebfdb406c52f529db"
+        );
+    }
+
+    /// The coverage fingerprint is taken over the indexer's stored config,
+    /// decoded by the codec. It must equal the fingerprint the same documents
+    /// give when decoded with `serde_json`, and both must equal the literal.
+    #[test]
+    fn indexer_coverage_fingerprint_is_pinned_and_decoder_independent() {
+        for raw in [TRICKY_CONFIG, CAPS, MANAGED] {
+            let reference = reference_decode(raw).expect("serde_json reads the fixture");
+            let codec = codec_decode(raw).expect("the codec reads the fixture");
+            assert_eq!(
+                canonical_json_string(&codec),
+                canonical_json_string(&reference),
+                "decoders disagree on {raw}"
+            );
+            assert_eq!(codec, reference, "decoders disagree on {raw}");
+        }
+
+        let config = indexer();
+        let codec_identity = crate::indexer_search_identity(&config, Some(3));
+        let mut reference_identity = codec_identity.clone();
+        let object = reference_identity.as_object_mut().unwrap();
+        object.insert(
+            "config".to_string(),
+            reference_decode(TRICKY_CONFIG).unwrap(),
+        );
+        assert_eq!(codec_identity, reference_identity);
+        assert_eq!(
+            canonical_json_string(&codec_identity),
+            canonical_json_string(&reference_identity)
+        );
+        assert_eq!(
+            canonical_json_string(&codec_identity),
+            "{\"caps\":{\"categories\":[{\"id\":5000,\"name\":\"TV\"}],\"limits_default\":100,\"limits_max\":1000.0,\"search\":{\"available\":true}},\"config\":{\"alpha\":true,\"below_i64\":-9.223372036854776e+18,\"big\":1.7976931348623157e+308,\"empty_arr\":[],\"empty_obj\":{},\"escaped\":\"tab\\tquote\\\"slash/unié pair😀\",\"exp\":1e+20,\"exp_neg\":1e-7,\"float\":0.1,\"huge\":1.2345678901234568e+29,\"i64_min\":-9223372036854775808,\"long_fraction\":3.141592653589793,\"past_u64\":1.8446744073709552e+19,\"small\":2.2250738585072014e-308,\"third\":0.3333333333333333,\"tiny\":5e-324,\"u64_max\":18446744073709551615,\"zeta\":{\"nested\":{\"deeper\":[1,2.5,{\"x\":null}]}}},\"endpoint\":\"https://indexer.example/api\",\"provider\":\"newznab\",\"proxy\":\"proxy-1\",\"routing\":{\"enable_automatic_search\":true},\"search_semantics\":3,\"secret_fingerprint\":\"cd7e9eabf71506365c849ab771efa80e6c70b408d5bad22fe95aa272eb0e583d\",\"version\":2}"
+        );
+
+        let coverage = indexer_coverage_fingerprint("scope-fingerprint", &config, Some(3));
+        assert_eq!(
+            coverage,
+            "1672560b4d8a5c8ced017fa26138a38c4337449a27e7361b4b1df43411c9bbe4"
+        );
+
+        let mut reference_with_scope = reference_identity.clone();
+        reference_with_scope.as_object_mut().unwrap().insert(
+            "scope".to_string(),
+            serde_json::Value::String("scope-fingerprint".to_string()),
+        );
+        assert_eq!(
+            coverage,
+            crate::helpers::blake3_identity_hex(
+                crate::helpers::HashDomain::IndexerCoverage,
+                canonical_json_string(&reference_with_scope),
+            )
+        );
+
+        let capabilities = scryer_domain::IndexerProviderCapabilities {
+            supported_ids: [
+                ("series".to_string(), vec!["tvdb_id".to_string()]),
+                ("movie".to_string(), vec!["imdb_id".to_string()]),
+            ]
+            .into_iter()
+            .collect(),
+            ..scryer_domain::IndexerProviderCapabilities::default()
+        };
+        assert_eq!(
+            unsupported_indexer_coverage_fingerprint(
+                "scope-fingerprint",
+                &config,
+                None,
+                &capabilities,
+            ),
+            "5273cdcd5cbe40e5f2bd7369b3b03164ee95ae3828b2aa132571aa12f33c792c"
+        );
+    }
+
+    /// Negative zero: `serde_json` reads `-0` and `-0.0` as `-0.0`, the codec
+    /// as `0.0`, so a stored config holding one hashes differently under each.
+    /// Neither decoder is changed here; this pins the difference so a change
+    /// on either side is seen.
+    #[test]
+    fn negative_zero_changes_the_coverage_fingerprint() {
+        let mut config = indexer();
+        config.config_json = Some(r#"{"offset":-0.0,"count":-0}"#.to_string());
+        let codec_identity = crate::indexer_search_identity(&config, None);
+        let mut reference_identity = codec_identity.clone();
+        reference_identity.as_object_mut().unwrap().insert(
+            "config".to_string(),
+            reference_decode(r#"{"offset":-0.0,"count":-0}"#).unwrap(),
+        );
+        assert_eq!(
+            canonical_json_string(&codec_identity["config"]),
+            r#"{"count":0.0,"offset":0.0}"#
+        );
+        assert_eq!(
+            canonical_json_string(&reference_identity["config"]),
+            r#"{"count":-0.0,"offset":-0.0}"#
+        );
+        assert_ne!(
+            canonical_json_string(&codec_identity),
+            canonical_json_string(&reference_identity)
+        );
+    }
+
+    /// Where the decoders disagree on whether a document is valid, or on what
+    /// it holds, a stored config would hash differently than before. Every
+    /// input but the known differences must agree; the known ones are pinned
+    /// as they stand.
+    #[test]
+    fn codec_and_serde_json_agree_on_hashed_documents() {
+        let nested = |depth: usize| format!("{}{}", "[".repeat(depth), "]".repeat(depth));
+        let inputs: Vec<String> = [
+            "1e400",
+            "-1e400",
+            "1e-400",
+            "-0",
+            "-0.0",
+            "0e0",
+            "1.0",
+            "100000000000000000000",
+            "18446744073709551616",
+            "-9223372036854775809",
+            "123456789012345678901234567890.5",
+            "0.30000000000000004",
+            "9007199254740993",
+            "\"\\ud800\"",
+            "\"\\udc00\"",
+            "\"\\ud800\\u0041\"",
+            "\"\\u0000\"",
+            "{\"a\":1,\"a\":2}",
+            "{\"b\":1,\"a\":2,\"b\":3}",
+            "[1,]",
+            "{\"a\":1,}",
+            "01",
+            "1.",
+            ".5",
+            "+1",
+            "NaN",
+            "\"\u{7f}\"",
+            " \t\n\r{} ",
+        ]
+        .into_iter()
+        .map(str::to_string)
+        .chain([127, 128, 129, 200].map(nested))
+        .collect();
+        let known: Vec<(String, Option<String>, Option<String>)> = vec![
+            ("-0".into(), Some("-0.0".into()), Some("0.0".into())),
+            ("-0.0".into(), Some("-0.0".into()), Some("0.0".into())),
+            // Nesting 128 deep: past serde_json's recursion limit, within the
+            // codec's depth limit.
+            (nested(128), None, Some(nested(128))),
+        ];
+        let mut disagreements = Vec::new();
+        for input in &inputs {
+            let reference = reference_decode(input).map(|value| canonical_json_string(&value));
+            let codec = codec_decode(input).map(|value| canonical_json_string(&value));
+            if let Some((_, known_reference, known_codec)) = known
+                .iter()
+                .find(|(known_input, _, _)| known_input == input)
+            {
+                assert_eq!(
+                    (&reference, &codec),
+                    (known_reference, known_codec),
+                    "{input}"
+                );
+                continue;
+            }
+            if reference != codec {
+                disagreements.push(format!(
+                    "input {input:?}: serde_json {reference:?}, codec {codec:?}"
+                ));
+            }
+        }
+        assert!(
+            disagreements.is_empty(),
+            "decoders disagree:\n{}",
+            disagreements.join("\n")
         );
     }
 }

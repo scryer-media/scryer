@@ -197,7 +197,8 @@ impl AppUseCase {
                 ))
                 .owner(Some(actor.id.clone()))
                 .progress_json(
-                    serde_json::to_string(&ApplicationUpgradeProgress::checking(&request)).ok(),
+                    scryer_codec::json::to_string(&ApplicationUpgradeProgress::checking(&request))
+                        .ok(),
                 ),
             )
             .await?;
@@ -725,7 +726,7 @@ impl AppUseCase {
         run: &mut JobRunRecord,
         progress: ApplicationUpgradeProgress,
     ) -> AppResult<()> {
-        run.progress_json = serde_json::to_string(&progress).ok();
+        run.progress_json = scryer_codec::json::to_string(&progress).ok();
         run.updated_at = chrono::Utc::now();
         let updated = self.services.events.job_runs.update_job_run(run).await?;
         *run = updated.clone();
@@ -746,7 +747,7 @@ impl AppUseCase {
         let mut progress = run
             .progress_json
             .as_deref()
-            .and_then(|raw| serde_json::from_str::<ApplicationUpgradeProgress>(raw).ok())
+            .and_then(|raw| scryer_codec::json::from_str::<ApplicationUpgradeProgress>(raw).ok())
             .unwrap_or(ApplicationUpgradeProgress {
                 status: JobRunStatus::Running.as_str().to_string(),
                 phase: phases::CHECKING.to_string(),
@@ -760,7 +761,7 @@ impl AppUseCase {
         progress.error = Some(error_text.clone());
         let now = chrono::Utc::now();
         run.status = JobRunStatus::Failed;
-        run.progress_json = serde_json::to_string(&progress).ok();
+        run.progress_json = scryer_codec::json::to_string(&progress).ok();
         run.summary_text = Some("Application upgrade failed".to_string());
         run.error_text = Some(error_text.clone());
         run.completed_at = Some(now);
@@ -1053,7 +1054,7 @@ impl AppUseCase {
         let mut progress = run
             .progress_json
             .as_deref()
-            .and_then(|raw| serde_json::from_str::<ApplicationUpgradeProgress>(raw).ok())
+            .and_then(|raw| scryer_codec::json::from_str::<ApplicationUpgradeProgress>(raw).ok())
             .unwrap_or(ApplicationUpgradeProgress {
                 status: JobRunStatus::Running.as_str().to_string(),
                 phase: phases::RESTARTING.to_string(),
@@ -1067,7 +1068,7 @@ impl AppUseCase {
         progress.error = error_text.clone();
         let now = chrono::Utc::now();
         run.status = status;
-        run.progress_json = serde_json::to_string(&progress).ok();
+        run.progress_json = scryer_codec::json::to_string(&progress).ok();
         run.summary_text = summary_text.clone();
         run.error_text = error_text.clone();
         run.completed_at = Some(now);
@@ -1754,7 +1755,7 @@ mod tests {
         assert_eq!(journal.executable_path, executable_path);
         assert_eq!(journal.backup_path, backup_path);
         let progress: ApplicationUpgradeProgress =
-            serde_json::from_str(run.progress_json.as_deref().expect("running progress"))
+            scryer_codec::json::from_str(run.progress_json.as_deref().expect("running progress"))
                 .expect("decode progress");
         assert_eq!(run.status, JobRunStatus::Running);
         assert_eq!(progress.status, JobRunStatus::Running.as_str());

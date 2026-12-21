@@ -1017,7 +1017,7 @@ fn media_request_title_history_records(
     if matching.peek().is_none() {
         return Vec::new();
     }
-    let data_json = serde_json::to_string(&event.payload).ok();
+    let data_json = scryer_codec::json::to_string(&event.payload).ok();
 
     matching
         .map(|title| TitleHistoryRecord {

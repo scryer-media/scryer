@@ -359,7 +359,7 @@ impl RecycleBinFreeSpaceClearing {
     /// Reads the stored form. `None` for anything that is not a complete,
     /// in-range choice.
     pub(crate) fn from_stored(stored: &str) -> Option<Self> {
-        let stored: serde_json::Value = serde_json::from_str(stored).ok()?;
+        let stored: serde_json::Value = scryer_codec::json::from_str(stored).ok()?;
         let unit = RecycleBinFreeSpaceUnit::parse(stored.get("unit")?.as_str()?)?;
         let value = u32::try_from(stored.get("value")?.as_u64()?).ok()?;
         (1..=unit.max_value()).contains(&value).then_some(Self {
@@ -3745,7 +3745,7 @@ mod canonical_download_source_tests {
 /// dispatch or the returned corpus. Health and display-only metadata must not
 /// reopen convergence.
 pub fn search_relevant_indexer_caps(raw: Option<&str>) -> serde_json::Value {
-    let value = raw.and_then(|raw| serde_json::from_str::<serde_json::Value>(raw).ok());
+    let value = raw.and_then(|raw| scryer_codec::json::from_str::<serde_json::Value>(raw).ok());
     project_search_relevant_caps(value.as_ref())
 }
 
@@ -3778,7 +3778,7 @@ fn project_search_relevant_caps(value: Option<&serde_json::Value>) -> serde_json
 /// elsewhere (or are intentionally irrelevant) in the search fingerprint.
 pub fn search_relevant_managed_indexer_metadata(raw: Option<&str>) -> serde_json::Value {
     let Some(object) = raw
-        .and_then(|raw| serde_json::from_str::<serde_json::Value>(raw).ok())
+        .and_then(|raw| scryer_codec::json::from_str::<serde_json::Value>(raw).ok())
         .and_then(|value| value.as_object().cloned())
     else {
         return serde_json::Value::Null;
@@ -3800,7 +3800,7 @@ pub fn indexer_search_identity(
     let config_json = config
         .config_json
         .as_deref()
-        .and_then(|raw| serde_json::from_str::<serde_json::Value>(raw).ok())
+        .and_then(|raw| scryer_codec::json::from_str::<serde_json::Value>(raw).ok())
         .unwrap_or(serde_json::Value::Null);
     let secret_fingerprint = config.api_key_encrypted.as_deref().map(|secret| {
         crate::helpers::blake3_identity_hex(crate::helpers::HashDomain::IndexerSecret, secret)
@@ -3808,11 +3808,11 @@ pub fn indexer_search_identity(
     let direct_caps = config
         .caps_snapshot_json
         .as_deref()
-        .and_then(|raw| serde_json::from_str::<serde_json::Value>(raw).ok());
+        .and_then(|raw| scryer_codec::json::from_str::<serde_json::Value>(raw).ok());
     let managed_caps = config
         .managed_metadata_json
         .as_deref()
-        .and_then(|raw| serde_json::from_str::<serde_json::Value>(raw).ok())
+        .and_then(|raw| scryer_codec::json::from_str::<serde_json::Value>(raw).ok())
         .and_then(|value| value.get("caps_snapshot").cloned());
     let caps = project_search_relevant_caps(direct_caps.as_ref().or(managed_caps.as_ref()));
     serde_json::json!({

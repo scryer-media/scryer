@@ -163,11 +163,11 @@ fn refusal(reason: &'static str, message: &'static str) -> AppError {
     AppError::validation_refused(reason, message)
 }
 fn encode<T: Serialize>(value: &T) -> AppResult<String> {
-    serde_json::to_string(value)
+    scryer_codec::json::to_string(value)
         .map_err(|_| AppError::Repository("source import state encoding failed".into()))
 }
 fn decode<T: serde::de::DeserializeOwned>(value: &str) -> AppResult<T> {
-    serde_json::from_str(value)
+    scryer_codec::json::from_str(value)
         .map_err(|_| AppError::Repository("source import state is invalid".into()))
 }
 
@@ -348,7 +348,9 @@ impl AppUseCase {
                         config
                             .config_json
                             .as_deref()
-                            .and_then(|value| serde_json::from_str::<serde_json::Value>(value).ok())
+                            .and_then(|value| {
+                                scryer_codec::json::from_str::<serde_json::Value>(value).ok()
+                            })
                             .is_some_and(|value| {
                                 stored_config_base_url(&value) == stored_config_base_url(&wanted)
                             })

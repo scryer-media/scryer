@@ -1225,7 +1225,8 @@ impl AppPosterOverlayServices {
         }
 
         let values = fields.template_values();
-        let fields_json = serde_json::to_string(&values).ok();
+        // Stored for display only; never compared as text.
+        let fields_json = scryer_codec::json::to_string(&values).ok();
         let mut rendered = engine
             .render(PosterOverlayRenderRequest {
                 original,

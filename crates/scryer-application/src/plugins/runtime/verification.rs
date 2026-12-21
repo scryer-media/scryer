@@ -99,6 +99,7 @@ fn runtime_plugin_load_from_validated(
     }
 }
 fn persisted_plugin_descriptor_json(descriptor: &PluginDescriptor) -> AppResult<String> {
+    // serde_json on purpose: may be compared byte for byte.
     serde_json::to_string(descriptor).map_err(|error| {
         AppError::Repository(format!(
             "failed to serialize plugin descriptor '{}': {error}",
@@ -177,7 +178,7 @@ fn parse_persisted_plugin_descriptor(
                 installation.plugin_id
             ))
         })?;
-    serde_json::from_str(descriptor_json).map_err(|error| {
+    scryer_codec::json::from_str(descriptor_json).map_err(|error| {
         AppError::validation_refused(crate::error_reasons::plugins::INVALID_PERSISTED_DESCRIPTOR_JSON, format!(
             "plugin '{}' has invalid persisted descriptor_json: {error}",
             installation.plugin_id

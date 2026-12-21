@@ -8,13 +8,13 @@ fn normalize_optional_string(value: Option<String>) -> Option<String> {
         .filter(|value| !value.is_empty())
 }
 fn parse_json_object(raw_json: &str) -> Option<serde_json::Map<String, serde_json::Value>> {
-    serde_json::from_str::<serde_json::Value>(raw_json)
+    scryer_codec::json::from_str::<serde_json::Value>(raw_json)
         .ok()?
         .as_object()
         .cloned()
 }
 fn encode_setting_json<T: Serialize>(value: &T) -> AppResult<String> {
-    serde_json::to_string(value).map_err(|error| AppError::Repository(error.to_string()))
+    scryer_codec::json::to_string(value).map_err(|error| AppError::Repository(error.to_string()))
 }
 fn plexmatch_write_on_import_key(facet: &MediaFacet) -> Option<&'static str> {
     match facet {
@@ -300,7 +300,7 @@ impl AppUseCase {
         value: &T,
         updated_by_user_id: Option<String>,
     ) -> AppResult<()> {
-        let value_json = serde_json::to_string(value)
+        let value_json = scryer_codec::json::to_string(value)
             .map_err(|error| AppError::Repository(error.to_string()))?;
         self.services
             .config
@@ -323,7 +323,7 @@ impl AppUseCase {
         value: &T,
         updated_by_user_id: Option<String>,
     ) -> AppResult<()> {
-        let value_json = serde_json::to_string(value)
+        let value_json = scryer_codec::json::to_string(value)
             .map_err(|error| AppError::Repository(error.to_string()))?;
         self.services
             .config
@@ -356,7 +356,7 @@ impl AppUseCase {
         value: &T,
         updated_by_user_id: Option<String>,
     ) -> AppResult<()> {
-        let value_json = serde_json::to_string(value)
+        let value_json = scryer_codec::json::to_string(value)
             .map_err(|error| AppError::Repository(error.to_string()))?;
         self.services
             .config
@@ -482,8 +482,10 @@ impl AppUseCase {
                         SETTINGS_SCOPE_SYSTEM,
                         SCORING_PERSONA_KEY,
                         Some(scope_id.to_string()),
-                        serde_json::to_string(&global_persona_as_setting(&effective_persona))
-                            .map_err(|error| AppError::Repository(error.to_string()))?,
+                        scryer_codec::json::to_string(&global_persona_as_setting(
+                            &effective_persona,
+                        ))
+                        .map_err(|error| AppError::Repository(error.to_string()))?,
                         "startup-migration",
                         None,
                     )
@@ -559,7 +561,7 @@ impl AppUseCase {
                     SETTINGS_SCOPE_SYSTEM,
                     REQUIRED_AUDIO_LANGUAGES_KEY,
                     Some(scope_id.to_string()),
-                    serde_json::to_string(&migrated)
+                    scryer_codec::json::to_string(&migrated)
                         .map_err(|error| AppError::Repository(error.to_string()))?,
                     "startup-migration",
                     None,
@@ -581,7 +583,7 @@ impl AppUseCase {
                     SETTINGS_SCOPE_SYSTEM,
                     TITLE_REQUIRED_AUDIO_OVERRIDE_KEY,
                     Some(title_id),
-                    serde_json::to_string(&Some(languages))
+                    scryer_codec::json::to_string(&Some(languages))
                         .map_err(|error| AppError::Repository(error.to_string()))?,
                     "startup-migration",
                     None,
@@ -662,7 +664,7 @@ impl AppUseCase {
                 SETTINGS_SCOPE_SYSTEM,
                 AUDIO_PERSONA_MIGRATION_SENTINEL_KEY,
                 None,
-                serde_json::to_string(&true)
+                scryer_codec::json::to_string(&true)
                     .map_err(|error| AppError::Repository(error.to_string()))?,
                 "startup-migration",
                 None,

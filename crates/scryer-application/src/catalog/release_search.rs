@@ -146,7 +146,7 @@ pub(crate) fn normalize_setting_string_value(raw_value: &str) -> Option<String> 
     if trimmed.is_empty() || trimmed == INHERIT_QUALITY_PROFILE_VALUE {
         return None;
     }
-    let Ok(parsed) = serde_json::from_str::<Value>(trimmed) else {
+    let Ok(parsed) = scryer_codec::json::from_str::<Value>(trimmed) else {
         return Some(trimmed.to_string());
     };
     match parsed {
@@ -1662,7 +1662,7 @@ fn auto_mode_enabled_for_structured_collapse(config: &IndexerConfig) -> bool {
     let Some(raw) = config.managed_metadata_json.as_deref() else {
         return true;
     };
-    let Ok(metadata) = serde_json::from_str::<ManagedIndexerAutoModeMetadata>(raw) else {
+    let Ok(metadata) = scryer_codec::json::from_str::<ManagedIndexerAutoModeMetadata>(raw) else {
         return true;
     };
 
@@ -4157,7 +4157,7 @@ impl AppUseCase {
         scope_id: &str,
         raw_json: &str,
     ) -> Option<IndexerRoutingPlan> {
-        let parsed: Value = match serde_json::from_str(raw_json) {
+        let parsed: Value = match scryer_codec::json::from_str(raw_json) {
             Ok(value) => value,
             Err(_) => return None,
         };

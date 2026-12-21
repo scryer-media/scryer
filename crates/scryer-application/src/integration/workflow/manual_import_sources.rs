@@ -220,7 +220,7 @@ impl AppUseCase {
             AppError::validation_refused(crate::error_reasons::integration::DOWNLOAD_UNAVAILABLE, "download is no longer available for manual import".to_string())
         })?;
         let release_evidence = match selection.release_evidence_json.as_deref() {
-            Some(snapshot) => serde_json::from_str(snapshot).map_err(|error| {
+            Some(snapshot) => scryer_codec::json::from_str(snapshot).map_err(|error| {
                 AppError::Repository(format!(
                     "manual import release-evidence snapshot is invalid: {error}"
                 ))
@@ -347,7 +347,7 @@ impl AppUseCase {
             })?;
         let files = manual_pick_files(&selection, mappings)?;
         let source_identity = selection.source_identity.clone();
-        let payload_json = serde_json::to_string(&crate::ManualImportRequestPayload {
+        let payload_json = scryer_codec::json::to_string(&crate::ManualImportRequestPayload {
             requested_by_user_id: Some(actor.id.clone()),
             requested_by_limit: crate::WorkOwner::of(actor).limit().cloned(),
             title_id: Some(selection.title_id.clone()),

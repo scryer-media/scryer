@@ -109,7 +109,7 @@ async fn apply_no_video_import_backoff(
         .unwrap_or(1);
 
     if attempts >= NO_VIDEO_BLOCK_AFTER_UNCHANGED_ATTEMPTS {
-        let result_json = serde_json::to_string(result).ok();
+        let result_json = scryer_codec::json::to_string(result).ok();
         if let Err(err) = app
             .update_import_status_and_notify(&result.import_id, ImportStatus::Skipped, result_json)
             .await
@@ -134,7 +134,7 @@ async fn apply_no_video_import_backoff(
     };
     let next_retry_at = Utc::now() + delay;
 
-    let result_json = serde_json::to_string(result).ok();
+    let result_json = scryer_codec::json::to_string(result).ok();
     if let Err(err) = app
         .update_import_status_and_notify(&result.import_id, ImportStatus::Pending, result_json)
         .await
@@ -305,7 +305,7 @@ async fn block_import_at_retry_limit(
         .update_import_status_and_notify(
             &result.import_id,
             status,
-            serde_json::to_string(&blocked).ok(),
+            scryer_codec::json::to_string(&blocked).ok(),
         )
         .await
     {
@@ -841,7 +841,7 @@ pub(super) async fn apply_import_pass_result(
             block_import_at_retry_limit(app, td, &result, "the same failure repeated").await;
             return false;
         }
-        let result_json = serde_json::to_string(&result).ok();
+        let result_json = scryer_codec::json::to_string(&result).ok();
         if let Err(err) = app
             .update_import_status_and_notify(&result.import_id, ImportStatus::Pending, result_json)
             .await

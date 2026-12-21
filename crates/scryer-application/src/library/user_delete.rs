@@ -1828,6 +1828,9 @@ impl AppUseCase {
         issue_id: &str,
         receipt: &crate::recycle_bin::MediaIssueRemovalReceipt,
     ) -> AppResult<()> {
+        // serde_json on purpose: the receipt finishes a recycle that was cut
+        // short, and its writer stays the one every stored receipt was
+        // written with. Read back decoded, never compared as text.
         let json = serde_json::to_string(receipt).map_err(|error| {
             AppError::Repository(format!("could not encode the recycle receipt: {error}"))
         })?;

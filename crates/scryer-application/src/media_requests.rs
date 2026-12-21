@@ -2603,7 +2603,8 @@ fn fresh_staged_request_metadata(
     if age >= STAGED_REQUEST_METADATA_FRESH_FOR {
         return None;
     }
-    let staged: MediaRequestMetadataEnrichment = serde_json::from_str(&record.payload_json).ok()?;
+    let staged: MediaRequestMetadataEnrichment =
+        scryer_codec::json::from_str(&record.payload_json).ok()?;
     if staged.is_unavailable() && age >= STAGED_REQUEST_METADATA_UNAVAILABLE_FRESH_FOR {
         return None;
     }
@@ -2831,7 +2832,7 @@ impl AppUseCase {
         let records: Vec<crate::StagedMediaRequestMetadata> = enrichments
             .into_iter()
             .filter_map(
-                |(index, enrichment)| match serde_json::to_string(&enrichment) {
+                |(index, enrichment)| match scryer_codec::json::to_string(&enrichment) {
                     Ok(payload_json) => Some(crate::StagedMediaRequestMetadata {
                         staging_key: subjects[index].key.clone(),
                         payload_json,
@@ -2909,7 +2910,7 @@ impl AppUseCase {
         let enrichment = self
             .enrich_media_request_metadata(facet, external_ids)
             .await;
-        match serde_json::to_string(&enrichment) {
+        match scryer_codec::json::to_string(&enrichment) {
             Ok(payload_json) => {
                 if let Err(error) = self
                     .services

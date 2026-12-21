@@ -118,6 +118,17 @@ pub struct ConflictRequest {
     pub leftovers: ConflictLeftovers,
 }
 
+/// The fingerprint a conflict resolution confirms: the request and, per
+/// pending import, its plan fingerprint or the reason it could not be planned.
+fn conflict_preview_fingerprint(
+    request: &ConflictRequest,
+    fingerprints: &[(String, String)],
+) -> Result<String, crate::helpers::IdentityEncodeError> {
+    // serde_json on purpose: hashed; the bytes are pinned by a golden test.
+    let bytes = serde_json::to_vec(&(request, fingerprints))?;
+    Ok(blake3::hash(&bytes).to_hex().to_string())
+}
+
 pub struct ResolveConflictRequest {
     pub request: ConflictRequest,
     pub plan_fingerprint: String,
@@ -248,6 +259,15 @@ struct ConflictTaskJournal {
 
 fn refused(reason: &'static str, message: impl Into<String>) -> AppError {
     AppError::validation_refused(reason, message)
+}
+
+/// A plan whose fingerprint cannot be taken can never be confirmed: refused as
+/// a changed plan, so nothing it describes is moved or removed.
+fn unconfirmable(_: crate::helpers::IdentityEncodeError) -> AppError {
+    refused(
+        refusal::PLAN_CHANGED,
+        "The folders changed; review a fresh preview",
+    )
 }
 
 fn unread(reading: PathReading) -> AppError {
@@ -1171,11 +1191,11 @@ impl AppUseCase {
             PlanItem::new(PlanItemKind::CatalogChange)
                 .with_title(&title.id)
                 .with_detail(
-                    serde_json::to_string(&conflict)
+                    scryer_codec::json::to_string(&conflict)
                         .map_err(|e| AppError::Repository(e.to_string()))?,
                 ),
         );
-        let plan = builder.build();
+        let plan = builder.build().map_err(unconfirmable)?;
         let renamed_destinations = execution_files
             .iter()
             .filter(|file| {
@@ -2200,12 +2220,8 @@ impl AppUseCase {
                 }
             }
         }
-        let fingerprint = blake3::hash(
-            &serde_json::to_vec(&(request, fingerprints))
-                .map_err(|e| AppError::Repository(e.to_string()))?,
-        )
-        .to_hex()
-        .to_string();
+        let fingerprint =
+            conflict_preview_fingerprint(request, &fingerprints).map_err(unconfirmable)?;
         let actionable_count: i32 = plans.iter().map(|plan| plan.selected_count).sum();
         let preview = ConflictPreview {
             plan_fingerprint: fingerprint,
@@ -2313,7 +2329,7 @@ impl AppUseCase {
             return Ok(None);
         }
         let journal: ConflictTaskJournal =
-            serde_json::from_str(run.progress_json.as_deref().unwrap_or(""))
+            scryer_codec::json::from_str(run.progress_json.as_deref().unwrap_or(""))
                 .map_err(|e| AppError::Repository(e.to_string()))?;
         // A journal naming no library authorizes nobody: hide it rather than
         // let an empty list skip the permission check.
@@ -2339,7 +2355,8 @@ impl AppUseCase {
                 tracing::error!(job_run_id = %id, %error, "Conflict resolution task stopped");
                 if let Ok(Some(mut run)) = app.services.events.job_runs.get_job_run(&id).await {
                     if let Some(json) = &run.progress_json
-                        && let Ok(mut journal) = serde_json::from_str::<ConflictTaskJournal>(json)
+                        && let Ok(mut journal) =
+                            scryer_codec::json::from_str::<ConflictTaskJournal>(json)
                     {
                         journal.task.failed_count =
                             journal.task.total_count - journal.task.settled_count;
@@ -2386,7 +2403,7 @@ impl AppUseCase {
                 match run
                     .progress_json
                     .as_deref()
-                    .map(serde_json::from_str::<ConflictTaskJournal>)
+                    .map(scryer_codec::json::from_str::<ConflictTaskJournal>)
                 {
                     Some(Ok(journal)) if !journal.task.completed => ids.push(run.id),
                     Some(Ok(_)) => {}
@@ -2409,7 +2426,9 @@ impl AppUseCase {
             if run
                 .and_then(|run| run.progress_json)
                 .as_deref()
-                .is_some_and(|json| serde_json::from_str::<ConflictTaskJournal>(json).is_ok())
+                .is_some_and(|json| {
+                    scryer_codec::json::from_str::<ConflictTaskJournal>(json).is_ok()
+                })
             {
                 self.spawn_conflict_task(id);
             } else {
@@ -2428,7 +2447,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| refused(refusal::NOT_FOUND, "Conflict task no longer exists"))?;
         let mut journal: ConflictTaskJournal =
-            serde_json::from_str(run.progress_json.as_deref().unwrap_or(""))
+            scryer_codec::json::from_str(run.progress_json.as_deref().unwrap_or(""))
                 .map_err(|e| AppError::Repository(e.to_string()))?;
         if journal.task.completed {
             return Ok(());
@@ -4151,7 +4170,7 @@ mod hardlink_disposal_tests {
     #[test]
     fn a_stored_hardlink_proof_round_trips_unchanged() {
         let stored = r#"{"version":"1:2:16:3:4:5:6","full_blake3":"ab","link_count":3}"#;
-        let proof: ConflictHardlinkProof = serde_json::from_str(stored).unwrap();
+        let proof: ConflictHardlinkProof = scryer_codec::json::from_str(stored).unwrap();
         assert_eq!(proof.full_blake3.as_deref(), Some("ab"));
         assert_eq!(serde_json::to_string(&proof).unwrap(), stored);
         let quick = ConflictHardlinkProof {
@@ -4161,7 +4180,7 @@ mod hardlink_disposal_tests {
         let encoded = serde_json::to_string(&quick).unwrap();
         assert_eq!(encoded, r#"{"version":"1:2:16:3:4:5:6","link_count":3}"#);
         assert_eq!(
-            serde_json::from_str::<ConflictHardlinkProof>(&encoded).unwrap(),
+            scryer_codec::json::from_str::<ConflictHardlinkProof>(&encoded).unwrap(),
             quick
         );
     }
@@ -4350,5 +4369,50 @@ mod keep_one_rank_tests {
                 }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod preview_fingerprint_golden_tests {
+    use super::{ConflictLeftovers, ConflictPolicy, ConflictRequest, conflict_preview_fingerprint};
+
+    /// The preview fingerprint a resolution confirms before files move or are
+    /// removed; pinned for every policy and leftovers choice.
+    #[test]
+    fn conflict_preview_fingerprint_is_pinned() {
+        let request = ConflictRequest {
+            pending_import_ids: vec!["pending-2".to_string(), "pending-1".to_string()],
+            policy: ConflictPolicy::KeepOne,
+            leftovers: ConflictLeftovers::MediaOnly,
+        };
+        let fingerprints = vec![
+            ("pending-2".to_string(), "abc123".to_string()),
+            (
+                "pending-1".to_string(),
+                "LOCATION_CONFLICT_PLAN_FAILED".to_string(),
+            ),
+        ];
+        assert_eq!(
+            String::from_utf8(serde_json::to_vec(&(&request, &fingerprints)).unwrap()).unwrap(),
+            r#"[{"pending_import_ids":["pending-2","pending-1"],"policy":"keep_one","leftovers":"media_only"},[["pending-2","abc123"],["pending-1","LOCATION_CONFLICT_PLAN_FAILED"]]]"#
+        );
+        assert_eq!(
+            conflict_preview_fingerprint(&request, &fingerprints).unwrap(),
+            "ec6936b0c2218f87d9c01f3d1d63f586236c5090ec4f27652eca9b59615e782b"
+        );
+        let adopt = ConflictRequest {
+            pending_import_ids: Vec::new(),
+            policy: ConflictPolicy::AdoptAll,
+            leftovers: ConflictLeftovers::PreserveAll,
+        };
+        assert_eq!(
+            String::from_utf8(serde_json::to_vec(&(&adopt, &[] as &[(String, String)])).unwrap())
+                .unwrap(),
+            "[{\"pending_import_ids\":[],\"policy\":\"adopt_all\",\"leftovers\":\"preserve_all\"},[]]"
+        );
+        assert_eq!(
+            conflict_preview_fingerprint(&adopt, &[]).unwrap(),
+            "4dbd60878ba5afaf85f6b076e6ff7a10a6ce36a90246e7df1b8ace6630612901"
+        );
     }
 }

@@ -5,12 +5,15 @@
 //! plain object inherits count as already defined.
 
 use super::codes;
+use super::document::{Field, FieldsDocument, FormatDocument, PastedDocument, ScoreTable};
 use super::js::{OBJECT_PROTOTYPE_NAMES, js_number_to_string, js_trim, object_order};
 use super::{
     ArrDiagnostic, ArrDiagnosticSeverity, ArrImportRefusal, ArrSourceApplication,
     MAX_PASTED_JSON_BYTES,
 };
-use serde_json::{Map, Value};
+use crate::json_lenient::{ArrayOr, ObjectOr, Scalar};
+use serde_json::Value;
+use std::collections::HashMap;
 
 pub(super) const MAX_FORMATS: usize = 1_000;
 pub(super) const MAX_SPECIFICATIONS: usize = 1_000;
@@ -64,45 +67,50 @@ fn error(code: &'static str, message: impl Into<String>, location: String) -> Ar
 }
 
 /// A non-blank string, trimmed.
-fn string_value(value: Option<&Value>) -> Option<String> {
-    match value {
-        Some(Value::String(text)) => {
-            let trimmed = js_trim(text);
-            (!trimmed.is_empty()).then(|| trimmed.to_string())
-        }
-        _ => None,
-    }
+fn string_value(value: &Field<'_>) -> Option<String> {
+    let trimmed = js_trim(value.as_ref()?.as_str()?);
+    (!trimmed.is_empty()).then(|| trimmed.to_string())
 }
 
-fn number_value(value: Option<&Value>) -> Option<f64> {
+fn number_value(value: &Field<'_>) -> Option<f64> {
     value
-        .and_then(Value::as_f64)
+        .as_ref()
+        .and_then(Scalar::as_f64)
         .filter(|value| value.is_finite())
 }
 
-/// `a ?? b`: JSON `null` and a missing key both fall through.
-fn first_present<'a>(raw: &'a Map<String, Value>, keys: &[&str]) -> Option<&'a Value> {
-    keys.iter()
-        .filter_map(|key| raw.get(*key))
-        .find(|value| !value.is_null())
+/// An object's entries as a parsed object holds them: a repeated key keeps
+/// the position of its first occurrence and the value of its last.
+fn merge_repeated<T>(entries: impl IntoIterator<Item = (String, T)>) -> Vec<(String, T)> {
+    let mut positions: HashMap<String, usize> = HashMap::new();
+    let mut merged: Vec<(String, T)> = Vec::new();
+    for (key, value) in entries {
+        match positions.get(&key).and_then(|&index| merged.get_mut(index)) {
+            Some(slot) => slot.1 = value,
+            None => {
+                positions.insert(key.clone(), merged.len());
+                merged.push((key, value));
+            }
+        }
+    }
+    merged
 }
 
-fn normalize_fields(value: Option<&Value>) -> Option<Vec<(String, Value)>> {
+fn normalize_fields(value: Option<&FieldsDocument<'_>>) -> Option<Vec<(String, Value)>> {
     match value? {
-        Value::Object(map) => Some(object_order(
-            map.iter()
-                .map(|(key, value)| (key.clone(), value.clone()))
-                .collect(),
-        )),
-        Value::Array(entries) => {
+        FieldsDocument::Object(entries) => Some(object_order(merge_repeated(
+            entries
+                .iter()
+                .map(|(key, value)| (key.to_string(), value.clone())),
+        ))),
+        FieldsDocument::List(entries) => {
             let mut fields: Vec<(String, Value)> = Vec::new();
             for entry in entries {
-                let Value::Object(entry) = entry else {
+                let Some(entry) = entry.0.as_ref() else {
                     return None;
                 };
-                let name =
-                    string_value(entry.get("name")).or_else(|| string_value(entry.get("key")));
-                let (Some(name), Some(value)) = (name, entry.get("value")) else {
+                let name = string_value(&entry.name).or_else(|| string_value(&entry.key));
+                let (Some(name), Some(value)) = (name, entry.value.as_ref()) else {
                     return None;
                 };
                 let inherited = OBJECT_PROTOTYPE_NAMES.contains(&name.as_str());
@@ -113,8 +121,13 @@ fn normalize_fields(value: Option<&Value>) -> Option<Vec<(String, Value)>> {
             }
             Some(object_order(fields))
         }
-        _ => None,
+        FieldsDocument::Other => None,
     }
+}
+
+/// A flag's boolean, or `None` for any other value.
+fn flag_value(flag: &Field<'_>) -> Option<bool> {
+    flag.as_ref().and_then(Scalar::as_bool)
 }
 
 fn set_score(scores: &mut Vec<(String, f64)>, name: &str, value: f64) {
@@ -129,27 +142,28 @@ fn set_score(scores: &mut Vec<(String, f64)>, name: &str, value: f64) {
 }
 
 fn normalize_scores(
-    raw: &Map<String, Value>,
+    raw: &FormatDocument<'_>,
     diagnostics: &mut Vec<ArrDiagnostic>,
     location: String,
 ) -> Vec<(String, f64)> {
     let mut result = Vec::new();
-    if let Some(Value::Object(candidate)) =
-        first_present(raw, &["trash_scores", "trashScores", "scores"])
-    {
-        let entries = object_order(
+    // `a ?? b ?? c`: JSON `null` and a missing key both fall through.
+    let table = [&raw.trash_scores, &raw.trash_scores_camel, &raw.scores]
+        .into_iter()
+        .find_map(Option::as_ref);
+    if let Some(ScoreTable::Object(candidate)) = table {
+        let entries = object_order(merge_repeated(
             candidate
                 .iter()
-                .map(|(key, value)| (key.clone(), value))
-                .collect(),
-        );
+                .map(|(key, value)| (key.to_string(), value)),
+        ));
         for (name, score) in entries {
-            if let Some(numeric) = number_value(Some(score)) {
+            if let Some(numeric) = number_value(score) {
                 set_score(&mut result, &name, numeric);
             }
         }
     }
-    if let Some(direct) = number_value(raw.get("score")) {
+    if let Some(direct) = number_value(&raw.score) {
         let existing = result
             .iter()
             .find(|(key, _)| key == "default")
@@ -176,23 +190,27 @@ enum Normalized {
     Refused(ArrDiagnostic),
 }
 
-fn normalize_format(raw: &Value, source: ArrSourceApplication, location: &str) -> Normalized {
-    let Value::Object(raw) = raw else {
+fn normalize_format(
+    raw: &ObjectOr<FormatDocument<'_>>,
+    source: ArrSourceApplication,
+    location: &str,
+) -> Normalized {
+    let Some(raw) = raw.0.as_ref() else {
         return Normalized::Refused(error(
             codes::FORMAT_INVALID,
             "A custom format must be an object.",
             location.to_string(),
         ));
     };
-    let Some(name) = string_value(raw.get("name")) else {
+    let Some(name) = string_value(&raw.name) else {
         return Normalized::Refused(error(
             codes::FORMAT_NAME_MISSING,
             "Custom format is missing a name.",
             format!("{location}.name"),
         ));
     };
-    let raw_specifications = match raw.get("specifications") {
-        Some(Value::Array(items)) if !items.is_empty() => items,
+    let raw_specifications = match &raw.specifications {
+        Some(ArrayOr(Some(items))) if !items.is_empty() => items,
         _ => {
             return Normalized::Refused(error(
                 codes::FORMAT_SPECIFICATIONS_MISSING,
@@ -216,7 +234,7 @@ fn normalize_format(raw: &Value, source: ArrSourceApplication, location: &str) -
         .enumerate()
     {
         let spec_location = format!("{location}.specifications[{index}]");
-        let Value::Object(value) = value else {
+        let Some(value) = value.0.as_ref() else {
             diagnostics.push(error(
                 codes::SPECIFICATION_INVALID,
                 "Specification must be an object.",
@@ -224,10 +242,12 @@ fn normalize_format(raw: &Value, source: ArrSourceApplication, location: &str) -
             ));
             continue;
         };
-        let implementation = string_value(value.get("implementation"));
-        let spec_name = string_value(value.get("name")).or_else(|| implementation.clone());
-        let fields = normalize_fields(value.get("fields"));
-        let flag_invalid = |key: &str| value.get(key).is_some_and(|flag| !flag.is_boolean());
+        let implementation = string_value(&value.implementation);
+        let spec_name = string_value(&value.name).or_else(|| implementation.clone());
+        let fields = normalize_fields(value.fields.as_ref());
+        // A present flag, `null` included, must be a boolean.
+        let flag_invalid =
+            |flag: &Option<Field<'_>>| flag.as_ref().is_some_and(|flag| flag_value(flag).is_none());
         let (Some(implementation), Some(spec_name), Some(fields)) =
             (implementation, spec_name, fields)
         else {
@@ -238,7 +258,7 @@ fn normalize_format(raw: &Value, source: ArrSourceApplication, location: &str) -
             ));
             continue;
         };
-        if flag_invalid("negate") || flag_invalid("required") {
+        if flag_invalid(&value.negate) || flag_invalid(&value.required) {
             diagnostics.push(error(
                 codes::SPECIFICATION_INVALID,
                 "Specification needs implementation, name, and unique fields.",
@@ -250,15 +270,21 @@ fn normalize_format(raw: &Value, source: ArrSourceApplication, location: &str) -
             implementation,
             name: spec_name,
             fields,
-            negate: value.get("negate") == Some(&Value::Bool(true)),
-            required: value.get("required") == Some(&Value::Bool(true)),
+            negate: value.negate.as_ref().and_then(flag_value) == Some(true),
+            required: value.required.as_ref().and_then(flag_value) == Some(true),
             index,
         });
     }
-    let source_id = match first_present(raw, &["trash_id", "id", "uuid", "name"]) {
-        Some(Value::String(text)) => text.clone(),
-        Some(Value::Number(number)) => js_number_to_string(number.as_f64().unwrap_or(f64::NAN)),
-        _ => name.clone(),
+    // `trash_id ?? id ?? uuid ?? name`: `null` and a missing key fall through.
+    let source_id = match [&raw.trash_id, &raw.id, &raw.uuid, &raw.name]
+        .into_iter()
+        .find_map(Option::as_ref)
+    {
+        Some(Scalar::Str(text)) => text.to_string(),
+        Some(number @ (Scalar::I64(_) | Scalar::U64(_) | Scalar::F64(_))) => {
+            js_number_to_string(number.as_f64().unwrap_or(f64::NAN))
+        }
+        Some(Scalar::Bool(_) | Scalar::Other) | None => name.clone(),
     };
     let id = format!("{location}:{source_id}");
     let suggested_scores = normalize_scores(raw, &mut diagnostics, format!("{location}.score"));
@@ -271,20 +297,35 @@ fn normalize_format(raw: &Value, source: ArrSourceApplication, location: &str) -
         source,
         specifications,
         suggested_scores,
-        description: string_value(raw.get("description")),
+        description: string_value(&raw.description),
         inspection_diagnostics: diagnostics,
     })
 }
 
-/// Inspects a single parsed document.
-pub(super) fn inspect_document(
-    document: &Value,
+/// Inspects one format read on its own, located at `$`.
+pub(super) fn inspect_format(
+    format: &ObjectOr<FormatDocument<'_>>,
     source: ArrSourceApplication,
 ) -> Result<Inspection, ArrImportRefusal> {
-    let (raw_formats, is_array) = match document {
-        Value::Array(items) => (items.iter().collect::<Vec<_>>(), true),
-        other => (vec![other], false),
-    };
+    inspect_formats(vec![format], false, source)
+}
+
+/// Inspects a single decoded document.
+fn inspect_document(
+    document: &PastedDocument<'_>,
+    source: ArrSourceApplication,
+) -> Result<Inspection, ArrImportRefusal> {
+    match document {
+        PastedDocument::List(items) => inspect_formats(items.iter().collect(), true, source),
+        PastedDocument::One(item) => inspect_formats(vec![item], false, source),
+    }
+}
+
+fn inspect_formats(
+    raw_formats: Vec<&ObjectOr<FormatDocument<'_>>>,
+    is_array: bool,
+    source: ArrSourceApplication,
+) -> Result<Inspection, ArrImportRefusal> {
     if raw_formats.is_empty() {
         return Err(ArrImportRefusal::FormatsEmpty);
     }
@@ -321,6 +362,8 @@ pub(super) fn inspect(
     if json.len() > MAX_PASTED_JSON_BYTES {
         return Err(ArrImportRefusal::JsonTooLarge);
     }
-    let document: Value = serde_json::from_str(json).map_err(|_| ArrImportRefusal::JsonInvalid)?;
+    // Every shape decodes, so only invalid JSON fails here.
+    let document: PastedDocument<'_> =
+        scryer_codec::json::from_str(json).map_err(|_| ArrImportRefusal::JsonInvalid)?;
     inspect_document(&document, source)
 }

@@ -20,7 +20,7 @@ use super::super::{
 };
 use super::{TranscodeQueue, TranscodeRunAnswer, remove_scratch_file};
 use crate::disk::{Disk, Open};
-use crate::transcoding::workers::check_in::WorkerFfmpeg;
+use crate::transcoding::workers::check_in::{FfmpegSource, WorkerFfmpeg};
 use crate::{AppResult, AppUseCase};
 
 /// What a starting run keeps, and where it starts.
@@ -38,12 +38,22 @@ pub(crate) struct RunStart {
 
 /// BLAKE3 of what every held piece must have been made with: the pass
 /// without where it starts and without its thread count, the executor's
-/// ffmpeg, and the source.
+/// ffmpeg, and the source. A pass that cannot be encoded is an error, never
+/// an empty input, so two passes can never share a basis that way.
 pub(crate) fn resume_basis(
     job: &TranscodeJob,
     pass: &TranscodePass,
     ffmpeg: Option<&WorkerFfmpeg>,
-) -> String {
+) -> Result<String, crate::helpers::IdentityEncodeError> {
+    resume_basis_of(&job.source_path, job.source_size, pass, ffmpeg)
+}
+
+fn resume_basis_of(
+    source_path: &str,
+    source_size: u64,
+    pass: &TranscodePass,
+    ffmpeg: Option<&WorkerFfmpeg>,
+) -> Result<String, crate::helpers::IdentityEncodeError> {
     let mut plain = pass.clone();
     plain.resume = None;
     plain.threads = None;
@@ -51,21 +61,43 @@ pub(crate) fn resume_basis(
     // run's own.
     plain.opus.clear();
     let mut hasher = blake3::Hasher::new();
-    hasher.update(&serde_json::to_vec(&plain).unwrap_or_default());
+    // serde_json on purpose: hashed and stored as the basis of what a job
+    // holds; the bytes are pinned by a golden test.
+    hasher.update(&serde_json::to_vec(&plain)?);
     hasher.update(b"\0");
     if let Some(ffmpeg) = ffmpeg {
-        hasher.update(
-            format!(
-                "{:?}/{:?}/{:?}",
-                ffmpeg.release, ffmpeg.fork_level, ffmpeg.source
-            )
-            .as_bytes(),
-        );
+        hasher.update(ffmpeg_basis(ffmpeg).as_bytes());
     }
     hasher.update(b"\0");
-    hasher.update(job.source_path.as_bytes());
-    hasher.update(&job.source_size.to_le_bytes());
-    hasher.finalize().to_hex().to_string()
+    hasher.update(source_path.as_bytes());
+    hasher.update(&source_size.to_le_bytes());
+    Ok(hasher.finalize().to_hex().to_string())
+}
+
+/// The executor's ffmpeg as the basis takes it: its release, the fix level
+/// of Scryer's build and where it came from. The text is the one stored
+/// bases were taken over, spelled out here so it no longer follows how the
+/// types print themselves.
+fn ffmpeg_basis(ffmpeg: &WorkerFfmpeg) -> String {
+    let release = match ffmpeg.release {
+        Some(release) => format!(
+            "Some(FfmpegRelease {{ major: {}, minor: {} }})",
+            release.major, release.minor
+        ),
+        None => "None".to_string(),
+    };
+    let fork = match ffmpeg.fork_level {
+        Some(level) => format!("Some({level})"),
+        None => "None".to_string(),
+    };
+    let source = match ffmpeg.source {
+        FfmpegSource::Bundled => "Bundled",
+        FfmpegSource::Operator => "Operator",
+        FfmpegSource::Path => "Path",
+        FfmpegSource::Jellyfin => "Jellyfin",
+        FfmpegSource::Unknown => "Unknown",
+    };
+    format!("{release}/{fork}/{source}")
 }
 
 /// The path of a run's side stream upload, as every executor names it.
@@ -180,7 +212,8 @@ impl Reader<'_> {
 /// become, and the scratch files to delete.
 #[derive(Clone, Debug)]
 pub(crate) struct ResumePlan {
-    key: String,
+    /// `None` when the key could not be taken; such a plan matches nothing.
+    key: Option<String>,
     pieces: Vec<TranscodePiece>,
     resume: Option<TranscodeResume>,
     opus_grids: Option<BTreeMap<usize, OpusGrid>>,
@@ -201,19 +234,41 @@ pub(crate) struct ResumeWanted {
 }
 
 /// BLAKE3 of everything a start is decided from: the job and its run, what
-/// its ledger holds, and the basis.
-fn resume_key(job: &TranscodeJob, pass: &TranscodePass, ffmpeg: Option<&WorkerFfmpeg>) -> String {
+/// its ledger holds, and the basis. In memory only: it matches a plan read
+/// for the job to the job as it stands.
+fn resume_key(
+    job: &TranscodeJob,
+    pass: &TranscodePass,
+    ffmpeg: Option<&WorkerFfmpeg>,
+) -> Result<String, crate::helpers::IdentityEncodeError> {
     let mut hasher = blake3::Hasher::new();
     hasher.update(job.id.as_bytes());
     hasher.update(&job.run.to_le_bytes());
-    hasher.update(&serde_json::to_vec(&job.ledger.pieces).unwrap_or_default());
+    // serde_json on purpose: hashed.
+    hasher.update(&serde_json::to_vec(&job.ledger.pieces)?);
     hasher.update(b"\0");
-    hasher.update(&serde_json::to_vec(&job.ledger.resume).unwrap_or_default());
+    // serde_json on purpose: hashed.
+    hasher.update(&serde_json::to_vec(&job.ledger.resume)?);
     hasher.update(b"\0");
-    hasher.update(&serde_json::to_vec(&job.ledger.opus_grids).unwrap_or_default());
+    // serde_json on purpose: hashed.
+    hasher.update(&serde_json::to_vec(&job.ledger.opus_grids)?);
     hasher.update(b"\0");
-    hasher.update(resume_basis(job, pass, ffmpeg).as_bytes());
-    hasher.finalize().to_hex().to_string()
+    hasher.update(resume_basis(job, pass, ffmpeg)?.as_bytes());
+    Ok(hasher.finalize().to_hex().to_string())
+}
+
+/// The key, or `None` when it cannot be taken: then no plan read earlier is
+/// used, and the start is decided again.
+fn resume_key_or_none(
+    job: &TranscodeJob,
+    pass: &TranscodePass,
+    ffmpeg: Option<&WorkerFfmpeg>,
+) -> Option<String> {
+    resume_key(job, pass, ffmpeg)
+        .inspect_err(|error| {
+            warn!(job_id = %job.id, run = job.run, %error, "a transcode run's start could not be keyed; it is decided again");
+        })
+        .ok()
 }
 
 impl TranscodeQueue {
@@ -225,13 +280,13 @@ impl TranscodeQueue {
     }
 
     /// The plan read for this job, when it was read for the job as it
-    /// stands; removed either way.
-    fn take_resume_plan(&self, job_id: &str, key: &str) -> Option<ResumePlan> {
+    /// stands; removed either way. No key matches no plan.
+    fn take_resume_plan(&self, job_id: &str, key: Option<&str>) -> Option<ResumePlan> {
         self.resume_plans
             .lock()
             .unwrap_or_else(|poison| poison.into_inner())
             .remove(job_id)
-            .filter(|plan| plan.key == key)
+            .filter(|plan| key.is_some() && plan.key.as_deref() == key)
     }
 
     pub(super) fn prune_resume_plans(
@@ -347,14 +402,15 @@ impl AppUseCase {
         );
         super::give_threads(&mut pass, &mut job, threads, Some(&check_in));
         let ffmpeg = Some(&check_in.ffmpeg);
-        let key = resume_key(&job, &pass, ffmpeg);
-        let held = self
-            .transcode_queue()
-            .resume_plans
-            .lock()
-            .unwrap_or_else(|poison| poison.into_inner())
-            .get(&job.id)
-            .is_some_and(|plan| plan.key == key);
+        let key = resume_key_or_none(&job, &pass, ffmpeg);
+        let held = key.is_some()
+            && self
+                .transcode_queue()
+                .resume_plans
+                .lock()
+                .unwrap_or_else(|poison| poison.into_inner())
+                .get(&job.id)
+                .is_some_and(|plan| plan.key == key);
         if held
             || plan_offline(self.transcode_scratch(), &job, &pass, ffmpeg)
                 .await
@@ -381,8 +437,8 @@ pub(crate) async fn start_run(
     pass: &mut TranscodePass,
     ffmpeg: Option<&WorkerFfmpeg>,
 ) -> Result<RunStart, Box<ResumeWanted>> {
-    let key = resume_key(job, pass, ffmpeg);
-    let plan = match queue.take_resume_plan(&job.id, &key) {
+    let key = resume_key_or_none(job, pass, ffmpeg);
+    let plan = match queue.take_resume_plan(&job.id, key.as_deref()) {
         Some(plan) => plan,
         None => match plan_offline(scratch, job, pass, ffmpeg).await {
             Some(plan) => plan,
@@ -417,7 +473,7 @@ async fn plan_with(
     pass: &TranscodePass,
     ffmpeg: Option<&WorkerFfmpeg>,
 ) -> ResumePlan {
-    let key = resume_key(job, pass, ffmpeg);
+    let key = resume_key_or_none(job, pass, ffmpeg);
     let mut job = job.clone();
     let mut pass = pass.clone();
     let mut remove = Vec::new();
@@ -488,12 +544,18 @@ async fn decide(
     };
     pass.resume = None;
     pass.opus.clear();
-    let basis = resume_basis(job, pass, ffmpeg);
+    // A basis that cannot be taken matches nothing held: the run starts over
+    // and records no basis.
+    let basis = resume_basis(job, pass, ffmpeg)
+        .inspect_err(|error| {
+            warn!(job_id = %job.id, run, %error, "a transcode run's resume basis could not be encoded; it starts over");
+        })
+        .ok();
     if job
         .ledger
         .resume
         .as_ref()
-        .is_some_and(|prior| prior.basis != basis)
+        .is_some_and(|prior| basis.as_deref() != Some(prior.basis.as_str()))
     {
         // Another source, perhaps: its streams are measured again.
         job.ledger.opus_grids = None;
@@ -528,22 +590,24 @@ async fn decide(
     }
     let tracks = pass.tracks.len();
     let prior = job.ledger.resume.take();
-    let fresh = |started_over| TranscodeResume {
-        basis: basis.clone(),
-        run,
-        starts: vec![None; tracks],
-        cuts: Vec::new(),
-        started_over,
+    let fresh = |started_over| {
+        basis.as_ref().map(|basis| TranscodeResume {
+            basis: basis.clone(),
+            run,
+            starts: vec![None; tracks],
+            cuts: Vec::new(),
+            started_over,
+        })
     };
     let Some(root) = scratch else {
         drop_pieces(job, remove);
-        job.ledger.resume = Some(fresh(None));
+        job.ledger.resume = fresh(None);
         return start;
     };
     let part = side_part(root, &job.id, prev);
-    let same = prior
-        .as_ref()
-        .is_some_and(|prior| prior.basis == basis && prior.starts.len() == tracks);
+    let same = prior.as_ref().is_some_and(|prior| {
+        basis.as_deref() == Some(prior.basis.as_str()) && prior.starts.len() == tracks
+    });
     if !same {
         let held = !job.ledger.pieces.is_empty();
         drop_pieces(job, remove);
@@ -556,10 +620,10 @@ async fn decide(
                 reason: refusal::RESUME_SETTINGS_CHANGED.to_string(),
             }
         });
-        job.ledger.resume = Some(fresh(started_over.or(prior.and_then(|p| p.started_over))));
+        job.ledger.resume = fresh(started_over.or(prior.and_then(|p| p.started_over)));
         return start;
     }
-    let Some(mut held) = prior else {
+    let (Some(mut held), Some(basis)) = (prior, basis) else {
         return start;
     };
 
@@ -860,7 +924,7 @@ mod tests {
 
     fn plan(key: &str) -> ResumePlan {
         ResumePlan {
-            key: key.to_string(),
+            key: Some(key.to_string()),
             pieces: Vec::new(),
             resume: None,
             opus_grids: None,
@@ -881,14 +945,96 @@ mod tests {
     fn a_start_read_for_a_job_as_it_stood_is_used_only_while_it_still_stands() {
         let queue = TranscodeQueue::default();
         queue.keep_resume_plan("job-a", plan("run-2"));
-        assert!(queue.take_resume_plan("job-a", "run-3").is_none());
+        assert!(queue.take_resume_plan("job-a", Some("run-3")).is_none());
         // A plan for another start is dropped, not kept for later.
-        assert!(queue.take_resume_plan("job-a", "run-2").is_none());
+        assert!(queue.take_resume_plan("job-a", Some("run-2")).is_none());
         queue.keep_resume_plan("job-a", plan("run-3"));
         let taken = queue
-            .take_resume_plan("job-a", "run-3")
+            .take_resume_plan("job-a", Some("run-3"))
             .expect("the plan read");
         assert_eq!(taken.start.kept_segments, 3);
-        assert!(queue.take_resume_plan("job-a", "run-3").is_none());
+        assert!(queue.take_resume_plan("job-a", Some("run-3")).is_none());
+    }
+
+    /// A start whose key could not be taken uses no plan read earlier, and
+    /// a plan stored without a key matches nothing.
+    #[test]
+    fn a_start_without_a_key_takes_no_plan() {
+        let queue = TranscodeQueue::default();
+        queue.keep_resume_plan("job-a", plan("run-3"));
+        assert!(queue.take_resume_plan("job-a", None).is_none());
+        let mut keyless = plan("run-3");
+        keyless.key = None;
+        queue.keep_resume_plan("job-a", keyless);
+        assert!(queue.take_resume_plan("job-a", None).is_none());
+    }
+
+    /// The basis is stored with what a job holds and compared on its next
+    /// run; its encoding is pinned, with and without the executor's ffmpeg
+    /// and with each of the ffmpeg's optional parts both ways.
+    #[test]
+    fn resume_basis_is_pinned() {
+        use crate::transcoding::workers::ffmpeg::FfmpegRelease;
+
+        let pass = crate::transcoding::jobs::pass_spec::tests::pass(
+            super::super::super::plan::PlannedEncoder::SvtAv1,
+        );
+        assert_eq!(
+            String::from_utf8(serde_json::to_vec(&pass).unwrap()).unwrap(),
+            r#"{"source_format":"mov","video":{"encoder":"svt_av1","rate":{"kind":"crf","value":30},"preset":{"kind":"svt_av1","level":6},"film_grain":8,"key_interval":240,"colour":{"primaries":"bt2020","transfer":"smpte2084","matrix":"bt2020_nc","range":"tv"},"hdr":{"mastering":null,"content_light":[1000,400]},"bit_depth":"ten","stream":0},"tracks":[{"kind":"copy","stream":2},{"kind":"opus","stream":1,"channels":6,"bits_per_second":256000}],"attachments":true}"#
+        );
+        let mut started = pass.clone();
+        started.threads = Some(12);
+        let full = WorkerFfmpeg {
+            release: Some(FfmpegRelease::new(7, 1)),
+            fork_level: Some(3),
+            source: FfmpegSource::Bundled,
+            ..WorkerFfmpeg::default()
+        };
+        let bare = WorkerFfmpeg {
+            release: None,
+            fork_level: None,
+            source: FfmpegSource::Unknown,
+            ..WorkerFfmpeg::default()
+        };
+        assert_eq!(
+            ffmpeg_basis(&full),
+            "Some(FfmpegRelease { major: 7, minor: 1 })/Some(3)/Bundled"
+        );
+        assert_eq!(ffmpeg_basis(&bare), "None/None/Unknown");
+        for (source, token) in [
+            (FfmpegSource::Bundled, "Bundled"),
+            (FfmpegSource::Operator, "Operator"),
+            (FfmpegSource::Path, "Path"),
+            (FfmpegSource::Jellyfin, "Jellyfin"),
+            (FfmpegSource::Unknown, "Unknown"),
+        ] {
+            let ffmpeg = WorkerFfmpeg {
+                source,
+                ..full.clone()
+            };
+            assert_eq!(
+                ffmpeg_basis(&ffmpeg),
+                format!("Some(FfmpegRelease {{ major: 7, minor: 1 }})/Some(3)/{token}")
+            );
+        }
+        let source = "/media/Source Film (2001).mkv";
+        let basis = |pass: &TranscodePass, ffmpeg| {
+            resume_basis_of(source, 12_345_678_901, pass, ffmpeg).unwrap()
+        };
+        assert_eq!(
+            basis(&pass, Some(&full)),
+            "afd8e7cde89a8785a121aa99ea9326a47651b66ce557499f2ab9123373b5c400"
+        );
+        assert_eq!(
+            basis(&pass, Some(&bare)),
+            "b3abcca593a161bb611be2031a9af852f2b976120664916f067a33afb5b2d9f2"
+        );
+        assert_eq!(
+            basis(&pass, None),
+            "5eb8bdf5018c394da9c891758afd3857b9036eed28884764308307eec5c086eb"
+        );
+        // Where the run starts and its thread count are not part of it.
+        assert_eq!(basis(&started, Some(&full)), basis(&pass, Some(&full)));
     }
 }

@@ -410,7 +410,7 @@ impl AppUseCase {
         {
             let trimmed = raw.trim();
             if !trimmed.is_empty() && trimmed != "[]" {
-                match serde_json::from_str::<Vec<RootFolderEntry>>(trimmed) {
+                match scryer_codec::json::from_str::<Vec<RootFolderEntry>>(trimmed) {
                     Ok(entries) if !entries.is_empty() => {
                         return normalize_root_folders(entries).map(Some);
                     }
@@ -900,7 +900,7 @@ impl AppUseCase {
             if !seen.insert(library_id.clone()) {
                 continue;
             }
-            let Ok(labels) = serde_json::from_str::<Vec<String>>(&raw_value) else {
+            let Ok(labels) = scryer_codec::json::from_str::<Vec<String>>(&raw_value) else {
                 continue;
             };
             if !labels.iter().any(|existing| existing == label) {

@@ -119,12 +119,14 @@ impl AppUseCase {
 }
 
 fn settings_descriptor(installation: &PluginInstallation) -> AppResult<PluginDescriptor> {
-    serde_json::from_str(installation.descriptor_json.as_deref().unwrap_or("{}")).map_err(|_| {
-        AppError::validation_refused(
-            crate::error_reasons::plugins::INSTALLED_PLUGIN_SETTINGS_DESCRIPTOR_UNAVAILABLE,
-            "installed plugin settings descriptor is unavailable",
-        )
-    })
+    scryer_codec::json::from_str(installation.descriptor_json.as_deref().unwrap_or("{}")).map_err(
+        |_| {
+            AppError::validation_refused(
+                crate::error_reasons::plugins::INSTALLED_PLUGIN_SETTINGS_DESCRIPTOR_UNAVAILABLE,
+                "installed plugin settings descriptor is unavailable",
+            )
+        },
+    )
 }
 
 fn settings_view(

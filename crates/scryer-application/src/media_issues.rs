@@ -1702,7 +1702,7 @@ impl AppUseCase {
             .get_media_issue_recycle_receipt(issue_id)
             .await?
             .map(|json| {
-                serde_json::from_str::<MediaIssueRemovalReceipt>(&json).map_err(|error| {
+                scryer_codec::json::from_str::<MediaIssueRemovalReceipt>(&json).map_err(|error| {
                     AppError::Repository(format!("invalid recycle receipt: {error}"))
                 })
             })

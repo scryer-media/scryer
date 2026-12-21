@@ -123,7 +123,7 @@ impl AppUseCase {
         if enabled {
             self.ensure_transcoding_allowed()?;
         }
-        let value = serde_json::to_string(&enabled)
+        let value = scryer_codec::json::to_string(&enabled)
             .map_err(|error| AppError::Repository(error.to_string()))?;
         self.store_local_ffmpeg_setting(actor, LOCAL_FFMPEG_ENABLED_KEY, value)
             .await?;
@@ -142,7 +142,7 @@ impl AppUseCase {
         actor: &User,
         threads: ExecutorThreads,
     ) -> AppResult<()> {
-        let value = serde_json::to_string(&threads.stored())
+        let value = scryer_codec::json::to_string(&threads.stored())
             .map_err(|error| AppError::Repository(error.to_string()))?;
         self.store_local_ffmpeg_setting(actor, LOCAL_FFMPEG_CPU_THREADS_KEY, value)
             .await?;

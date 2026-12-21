@@ -722,14 +722,14 @@ pub fn facts_to_stored(facts: &[RefusalFact]) -> Option<String> {
             (fact.key.to_string(), value)
         })
         .collect();
-    serde_json::to_string(&map).ok()
+    scryer_codec::json::to_string(&map).ok()
 }
 
 /// Stored reason facts read back. A key this build does not know is left
 /// out.
 pub fn facts_from_stored(stored: Option<&str>) -> Vec<RefusalFact> {
     let Some(map) = stored.and_then(|json| {
-        serde_json::from_str::<serde_json::Map<String, serde_json::Value>>(json).ok()
+        scryer_codec::json::from_str::<serde_json::Map<String, serde_json::Value>>(json).ok()
     }) else {
         return Vec::new();
     };
@@ -757,12 +757,12 @@ pub fn facts_from_stored(stored: Option<&str>) -> Vec<RefusalFact> {
 /// A JSON body the worker link carries, decoded for the link adapter, which
 /// has no JSON codec of its own. `None` when it does not parse.
 pub fn decode_link_json<T: serde::de::DeserializeOwned>(bytes: &[u8]) -> Option<T> {
-    serde_json::from_slice(bytes).ok()
+    scryer_codec::json::from_slice(bytes).ok()
 }
 
 /// A JSON body the worker link carries, encoded for the link adapter.
 pub fn encode_link_json<T: Serialize>(value: &T) -> Option<Vec<u8>> {
-    serde_json::to_vec(value).ok()
+    scryer_codec::json::to_vec(value).ok()
 }
 
 /// Whether `path` lies inside the transcode scratch folder `root`, judged on

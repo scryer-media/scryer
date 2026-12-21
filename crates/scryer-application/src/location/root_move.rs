@@ -46,6 +46,7 @@ use serde::{Deserialize, Serialize};
 
 use scryer_domain::MediaFacet;
 
+use crate::helpers::IdentityEncodeError;
 use crate::location::classify::{
     ClassificationCounts, DestinationLibraryFacts, DestinationRequest, SelectionClassification,
     TitleClassificationFacts, TitleLocationClass, classify_selection,
@@ -613,7 +614,12 @@ impl PlannedRootMove {
 /// hardlink facts, and the destination directory listing. The only ordering
 /// guarantee callers may rely on is that `execution.titles` follows the input
 /// order and carries ascending sequences starting at zero.
-pub fn build_root_move_plan(request: &RootMovePlanRequest) -> PlannedRootMove {
+///
+/// Fails only when the plan cannot be encoded for its fingerprint; the caller
+/// refuses such a plan through [`super::preview::unconfirmable_plan`].
+pub fn build_root_move_plan(
+    request: &RootMovePlanRequest,
+) -> Result<PlannedRootMove, IdentityEncodeError> {
     let mode = execution_mode_for(request.mode, &request.titles);
     let header = LocationPlanHeader::new(operation_type_for(&request.titles), mode)
         .with_source(
@@ -683,11 +689,11 @@ pub fn build_root_move_plan(request: &RootMovePlanRequest) -> PlannedRootMove {
         }
     }
 
-    PlannedRootMove {
-        plan: builder.build(),
+    Ok(PlannedRootMove {
+        plan: builder.build()?,
         execution,
         warnings: plan_warnings,
-    }
+    })
 }
 
 /// The operation type Activity and the resume path see (FR-091).
@@ -1644,7 +1650,7 @@ mod tests {
             ("lib-2".to_string(), "Anime".to_string()),
         ]);
 
-        let planned = build_root_move_plan(&plan_request);
+        let planned = build_root_move_plan(&plan_request).expect("plan encodes");
         let detail = details_for(&planned, plan_reasons::LIBRARY_TRANSFER)
             .into_iter()
             .next()
@@ -1660,7 +1666,8 @@ mod tests {
     /// and the preview shows the rename before confirmation (FR-013).
     #[test]
     fn folder_name_repair_is_previewed_as_a_rename() {
-        let planned = build_root_move_plan(&request(vec![draft(TitleLocationClass::RootMove)]));
+        let planned = build_root_move_plan(&request(vec![draft(TitleLocationClass::RootMove)]))
+            .expect("plan encodes");
 
         let renames = planned
             .plan
@@ -1707,7 +1714,7 @@ mod tests {
             1_000,
         )];
 
-        let planned = build_root_move_plan(&request(vec![title]));
+        let planned = build_root_move_plan(&request(vec![title])).expect("plan encodes");
 
         assert!(planned.plan.section(PlanItemKind::Rename).is_none());
         assert_eq!(planned.plan.counts.for_kind(PlanItemKind::Move), 1);
@@ -1735,7 +1742,7 @@ mod tests {
             PathBuf::from("/a/Some Show"),
         ];
 
-        let planned = build_root_move_plan(&request(vec![title]));
+        let planned = build_root_move_plan(&request(vec![title])).expect("plan encodes");
         let execution = planned.execution.title("title-1").expect("planned");
 
         assert_same_path(
@@ -1765,7 +1772,7 @@ mod tests {
         title.source_folder_path = None;
         title.destination_folder_path = None;
 
-        let planned = build_root_move_plan(&request(vec![title]));
+        let planned = build_root_move_plan(&request(vec![title])).expect("plan encodes");
 
         assert_eq!(planned.plan.header.mode, LocationExecutionMode::CatalogOnly);
         assert_eq!(planned.plan.counts.for_kind(PlanItemKind::CatalogChange), 1);
@@ -1795,7 +1802,7 @@ mod tests {
             needs_resolution: 1,
             ..ClassificationCounts::default()
         };
-        let planned = build_root_move_plan(&plan_request);
+        let planned = build_root_move_plan(&plan_request).expect("plan encodes");
 
         assert_eq!(planned.plan.counts.for_kind(PlanItemKind::Blocked), 1);
         assert_eq!(planned.plan.counts.for_kind(PlanItemKind::NoOp), 1);
@@ -1827,7 +1834,7 @@ mod tests {
         let mut title = draft(TitleLocationClass::RootMove);
         title.same_volume = Some(true);
 
-        let planned = build_root_move_plan(&request(vec![title]));
+        let planned = build_root_move_plan(&request(vec![title])).expect("plan encodes");
 
         assert_eq!(planned.plan.verification.depth, VerificationDepth::Full);
         assert!(!planned.plan.verification.applies());
@@ -1836,7 +1843,8 @@ mod tests {
     /// A cross-volume move verifies every copied file at the configured depth.
     #[test]
     fn cross_volume_moves_state_the_depth_that_will_apply() {
-        let planned = build_root_move_plan(&request(vec![draft(TitleLocationClass::RootMove)]));
+        let planned = build_root_move_plan(&request(vec![draft(TitleLocationClass::RootMove)]))
+            .expect("plan encodes");
 
         assert_eq!(planned.plan.verification.depth, VerificationDepth::Full);
         assert_eq!(planned.plan.verification.files, 1);
@@ -1867,7 +1875,7 @@ mod tests {
                 .with_content(ContentFacts::new(1_000).with_sampled_proof("sample")),
         ];
 
-        let planned = build_root_move_plan(&request(vec![title]));
+        let planned = build_root_move_plan(&request(vec![title])).expect("plan encodes");
         let execution = planned.execution.title("title-1").expect("planned");
 
         assert_eq!(planned.plan.counts.for_kind(PlanItemKind::Dedup), 1);
@@ -1916,7 +1924,7 @@ mod tests {
                 .with_content(ContentFacts::new(1_000).with_sampled_proof("sample-b")),
         ];
 
-        let planned = build_root_move_plan(&request(vec![title]));
+        let planned = build_root_move_plan(&request(vec![title])).expect("plan encodes");
         let execution = planned.execution.title("title-1").expect("planned");
 
         assert_eq!(planned.plan.counts.for_kind(PlanItemKind::Dedup), 0);
@@ -1932,7 +1940,8 @@ mod tests {
 
     #[test]
     fn planned_rename_sources_survive_restart_for_parent_directory_renames() {
-        let mut planned = build_root_move_plan(&request(vec![draft(TitleLocationClass::RootMove)]));
+        let mut planned = build_root_move_plan(&request(vec![draft(TitleLocationClass::RootMove)]))
+            .expect("plan encodes");
         let mut execution = planned.execution.titles.remove(0);
         execution.files = vec![RootMoveFileExecution {
             media_file_id: None,
@@ -1943,7 +1952,7 @@ mod tests {
         }];
         execution.renamed_destinations = vec![execution.files[0].destination_path.clone()];
         let persisted = serde_json::to_string(&execution).unwrap();
-        let restored: RootMoveTitleExecution = serde_json::from_str(&persisted).unwrap();
+        let restored: RootMoveTitleExecution = scryer_codec::json::from_str(&persisted).unwrap();
         let work = restored.to_planned_title();
         assert_eq!(
             work.files[0].source_path.file_name(),
@@ -1965,7 +1974,7 @@ mod tests {
         title.files = vec![colliding_file(None)];
         title.destination_entries = vec![DestinationItem::media("movie.mkv", 1_000)];
 
-        let planned = build_root_move_plan(&request(vec![title]));
+        let planned = build_root_move_plan(&request(vec![title])).expect("plan encodes");
 
         assert_eq!(planned.plan.counts.for_kind(PlanItemKind::Dedup), 1);
         assert_eq!(planned.plan.counts.for_kind(PlanItemKind::Rename), 0);
@@ -1991,7 +2000,7 @@ mod tests {
             size_bytes: 1_000,
         }];
 
-        let planned = build_root_move_plan(&request(vec![title]));
+        let planned = build_root_move_plan(&request(vec![title])).expect("plan encodes");
 
         assert_eq!(planned.warnings.len(), 2);
         assert!(planned.warnings[0].contains("crosses volumes"));
@@ -2003,11 +2012,12 @@ mod tests {
     /// selection voids an existing confirmation even when the items coincide.
     #[test]
     fn the_fingerprint_covers_the_selection() {
-        let first = build_root_move_plan(&request(vec![draft(TitleLocationClass::RootMove)]));
+        let first = build_root_move_plan(&request(vec![draft(TitleLocationClass::RootMove)]))
+            .expect("plan encodes");
 
         let mut wider = request(vec![draft(TitleLocationClass::RootMove)]);
         wider.selection.push("also-selected".to_string());
-        let second = build_root_move_plan(&wider);
+        let second = build_root_move_plan(&wider).expect("plan encodes");
 
         assert_ne!(first.plan.fingerprint, second.plan.fingerprint);
     }
@@ -2016,10 +2026,12 @@ mod tests {
     /// same instructions the confirmation was taken over (FR-033).
     #[test]
     fn the_execution_plan_round_trips_through_json() {
-        let planned = build_root_move_plan(&request(vec![draft(TitleLocationClass::RootMove)]));
+        let planned = build_root_move_plan(&request(vec![draft(TitleLocationClass::RootMove)]))
+            .expect("plan encodes");
 
         let json = serde_json::to_string(&planned.execution).expect("serialize");
-        let restored: RootMoveExecutionPlan = serde_json::from_str(&json).expect("deserialize");
+        let restored: RootMoveExecutionPlan =
+            scryer_codec::json::from_str(&json).expect("deserialize");
 
         assert_eq!(restored, planned.execution);
         assert_eq!(restored.to_work_plan(), planned.work_plan());
@@ -2079,7 +2091,8 @@ mod tests {
         let planned = build_root_move_plan(&request(vec![transfer_draft(
             Some(conversion),
             TitleAssociationFacts::default(),
-        )]));
+        )]))
+        .expect("plan encodes");
 
         let headline = details_for(&planned, plan_reasons::FACET_CONVERSION);
         assert_eq!(headline.len(), 1, "the conversion is stated exactly once");
@@ -2121,7 +2134,8 @@ mod tests {
         let planned = build_root_move_plan(&request(vec![transfer_draft(
             None,
             TitleAssociationFacts::default(),
-        )]));
+        )]))
+        .expect("plan encodes");
 
         assert!(details_for(&planned, plan_reasons::FACET_CONVERSION).is_empty());
         assert!(details_for(&planned, plan_reasons::COLLECTION_PRESERVATION).is_empty());
@@ -2137,7 +2151,8 @@ mod tests {
         let planned = build_root_move_plan(&request(vec![transfer_draft(
             None,
             TitleAssociationFacts::new(2, 0, 0),
-        )]));
+        )]))
+        .expect("plan encodes");
 
         let stated = details_for(&planned, plan_reasons::SERIES_MOVIE_LINKS);
         assert_eq!(stated.len(), 1);
@@ -2151,7 +2166,8 @@ mod tests {
         let without = build_root_move_plan(&request(vec![transfer_draft(
             None,
             TitleAssociationFacts::default(),
-        )]));
+        )]))
+        .expect("plan encodes");
         assert!(details_for(&without, plan_reasons::SERIES_MOVIE_LINKS).is_empty());
     }
 
@@ -2170,7 +2186,8 @@ mod tests {
         let planned = build_root_move_plan(&request(vec![transfer_draft(
             Some(conversion),
             TitleAssociationFacts::new(0, 3, 40),
-        )]));
+        )]))
+        .expect("plan encodes");
 
         let noted = details_for(&planned, plan_reasons::COLLECTION_PRESERVATION);
         assert_eq!(noted.len(), 1);
@@ -2193,7 +2210,7 @@ mod tests {
         draft.class = TitleLocationClass::CatalogOnly;
         draft.files = Vec::new();
 
-        let planned = build_root_move_plan(&request(vec![draft]));
+        let planned = build_root_move_plan(&request(vec![draft])).expect("plan encodes");
 
         let execution = planned.execution.title("title-1").expect("title planned");
         assert_eq!(execution.converted_facet, Some(MediaFacet::Anime));
@@ -2274,7 +2291,8 @@ mod tests {
     /// both read.
     #[test]
     fn a_merge_is_previewed_as_a_merge_and_carries_its_target() {
-        let planned = build_root_move_plan(&request(vec![merge_draft(Some(merge_summary()))]));
+        let planned = build_root_move_plan(&request(vec![merge_draft(Some(merge_summary()))]))
+            .expect("plan encodes");
 
         let merged = details_of(&planned, PlanItemKind::Merge, plan_reasons::TITLE_MERGE);
         assert_eq!(merged.len(), 1);
@@ -2354,7 +2372,7 @@ mod tests {
             needs_resolution: 1,
             ..ClassificationCounts::default()
         };
-        let planned = build_root_move_plan(&plan_request);
+        let planned = build_root_move_plan(&plan_request).expect("plan encodes");
 
         assert!(planned.plan.blocks_start());
         assert!(planned.execution.titles.is_empty());
@@ -2401,7 +2419,7 @@ mod tests {
             needs_resolution: 1,
             ..ClassificationCounts::default()
         };
-        let planned = build_root_move_plan(&plan_request);
+        let planned = build_root_move_plan(&plan_request).expect("plan encodes");
 
         assert!(planned.plan.blocks_start());
         assert!(
@@ -2441,7 +2459,8 @@ mod tests {
     /// (FR-029 applies to root changes and consolidations only).
     #[test]
     fn a_root_move_takes_the_simple_confirmation() {
-        let planned = build_root_move_plan(&request(vec![draft(TitleLocationClass::RootMove)]));
+        let planned = build_root_move_plan(&request(vec![draft(TitleLocationClass::RootMove)]))
+            .expect("plan encodes");
 
         assert!(!planned.plan.confirmation.requires_typed_confirmation());
         assert_eq!(

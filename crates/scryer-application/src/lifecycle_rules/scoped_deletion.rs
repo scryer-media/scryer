@@ -104,7 +104,7 @@ pub(super) struct ScopedDeletionCheckpoint {
 
 impl ScopedDeletionCheckpoint {
     fn from_detail(detail: &str) -> Option<Self> {
-        serde_json::from_str::<Self>(detail)
+        scryer_codec::json::from_str::<Self>(detail)
             .ok()
             .filter(|checkpoint| checkpoint.scoped_deletion == 1)
     }
@@ -116,12 +116,17 @@ impl ScopedDeletionCheckpoint {
 /// returns the journal itself is written as is, a hold with its own detail is
 /// kept inside the journal, and a run without a journal takes the detail.
 pub(super) fn record_hold_detail(run: &mut LifecycleActionRun, hold_detail: &serde_json::Value) {
-    let hold_is_journal = serde_json::from_value::<ScopedDeletionCheckpoint>(hold_detail.clone())
-        .is_ok_and(|checkpoint| checkpoint.scoped_deletion == 1);
+    let hold_is_journal =
+        <ScopedDeletionCheckpoint as serde::Deserialize>::deserialize(hold_detail)
+            .is_ok_and(|checkpoint| checkpoint.scoped_deletion == 1);
     if !hold_is_journal
         && let Some(mut journal) = ScopedDeletionCheckpoint::from_detail(&run.detail)
     {
         journal.hold = Some(hold_detail.clone());
+        // serde_json on purpose: the deletion journal is the only record of
+        // which targets a running deletion has removed, and its writer stays
+        // the one every stored journal was written with. Read back decoded,
+        // never compared as text.
         if let Ok(detail) = serde_json::to_string(&journal) {
             run.detail = detail;
             return;
@@ -325,7 +330,7 @@ impl AppUseCase {
         else {
             return Ok(None);
         };
-        let checkpoint: ScopedDeletionCheckpoint = serde_json::from_str(&run.detail)
+        let checkpoint: ScopedDeletionCheckpoint = scryer_codec::json::from_str(&run.detail)
             .map_err(|error| AppError::Repository(error.to_string()))?;
         if run.rule_set_id != candidate.rule_set_id
             || run.revision_number != candidate.revision_number
@@ -736,6 +741,10 @@ impl AppUseCase {
     ) -> AppResult<()> {
         // Progress supersedes any hold the journal carried from a past pass.
         checkpoint.hold = None;
+        // serde_json on purpose: the deletion journal is the only record of
+        // which targets a running deletion has removed, and its writer stays
+        // the one every stored journal was written with. Read back decoded,
+        // never compared as text.
         run.detail = serde_json::to_string(checkpoint)
             .map_err(|error| AppError::Repository(error.to_string()))?;
         // The run remains Running; this is durable progress, not a success report.
@@ -1236,7 +1245,8 @@ mod hold_detail_tests {
 
         record_hold_detail(&mut run, &hold);
 
-        let mut kept: serde_json::Value = serde_json::from_str(&run.detail).expect("parse detail");
+        let mut kept: serde_json::Value =
+            scryer_codec::json::from_str(&run.detail).expect("parse detail");
         assert_eq!(kept["hold"], hold);
         kept.as_object_mut().expect("journal object").remove("hold");
         let original =
@@ -1256,7 +1266,8 @@ mod hold_detail_tests {
 
         record_hold_detail(&mut run, &progressed);
 
-        let written: serde_json::Value = serde_json::from_str(&run.detail).expect("parse detail");
+        let written: serde_json::Value =
+            scryer_codec::json::from_str(&run.detail).expect("parse detail");
         assert_eq!(written["files"][0]["completed"], true);
         assert!(written.get("hold").is_none(), "{written}");
     }
@@ -1269,7 +1280,7 @@ mod hold_detail_tests {
         record_hold_detail(&mut run, &hold);
 
         assert_eq!(
-            serde_json::from_str::<serde_json::Value>(&run.detail).expect("parse detail"),
+            scryer_codec::json::from_str::<serde_json::Value>(&run.detail).expect("parse detail"),
             hold
         );
     }

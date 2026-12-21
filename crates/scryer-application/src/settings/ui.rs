@@ -283,7 +283,7 @@ fn validate_dashboard_panel_settings(
     use crate::error_reasons::settings;
 
     let fits = panel_settings.is_object()
-        && serde_json::to_vec(panel_settings)
+        && scryer_codec::json::to_vec(panel_settings)
             .is_ok_and(|serialized| serialized.len() <= MAX_DASHBOARD_PANEL_SETTINGS_BYTES);
     if fits {
         return Ok(());

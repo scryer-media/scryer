@@ -399,22 +399,53 @@ fn run_checks_with_measurement(
 /// Observation and retirement read `client_type` from different records, so
 /// fold its casing and padding here; otherwise a retire keyed `"NZBGet"` would
 /// miss an incident observed as `"nzbget"`.
-pub(crate) fn space_job_key(client_type: &str, client_id: &str, item_id: &str) -> String {
+pub(crate) fn space_job_key(
+    client_type: &str,
+    client_id: &str,
+    item_id: &str,
+) -> Result<String, crate::helpers::IdentityEncodeError> {
     let client_type = client_type.trim().to_ascii_lowercase();
-    serde_json::to_string(&(client_type, client_id, item_id)).expect("string tuple serializes")
+    // serde_json on purpose: a stored key, matched against keys written
+    // earlier; pinned by a golden test.
+    Ok(serde_json::to_string(&(client_type, client_id, item_id))?)
 }
 
-fn space_path_key(path: &std::path::Path) -> String {
+fn space_path_key(path: &std::path::Path) -> Result<String, crate::helpers::IdentityEncodeError> {
     #[cfg(windows)]
     {
         use std::os::windows::ffi::OsStrExt;
-        serde_json::to_string(&path.as_os_str().encode_wide().collect::<Vec<_>>())
-            .expect("path units serialize")
+        // serde_json on purpose: a stored key, matched against keys written
+        // earlier; pinned by a golden test.
+        Ok(serde_json::to_string(
+            &path.as_os_str().encode_wide().collect::<Vec<_>>(),
+        )?)
     }
     #[cfg(not(windows))]
     {
-        serde_json::to_string(path.as_os_str().as_encoded_bytes()).expect("path bytes serialize")
+        // serde_json on purpose: a stored key, matched against keys written
+        // earlier; pinned by a golden test.
+        Ok(serde_json::to_string(path.as_os_str().as_encoded_bytes())?)
     }
+}
+
+/// The key of one source file's membership in a disk-space incident.
+fn space_member_key(
+    job_key: &str,
+    source_path: &std::path::Path,
+) -> Result<String, crate::helpers::IdentityEncodeError> {
+    // serde_json on purpose: a stored key, matched against keys written
+    // earlier; pinned by a golden test.
+    Ok(serde_json::to_string(&(
+        job_key,
+        space_path_key(source_path)?,
+    ))?)
+}
+
+/// The job key of a disk-space incident for an import with no download job.
+fn manual_space_job_key(
+    source_path: &std::path::Path,
+) -> Result<String, crate::helpers::IdentityEncodeError> {
+    Ok(format!("manual:{}", space_path_key(source_path)?))
 }
 
 fn normalized_space_root(root: &std::path::Path) -> String {
@@ -454,8 +485,15 @@ pub(crate) async fn retire_space_blocks(
     let Some(client_id) = source.client_id.as_deref() else {
         return;
     };
+    let job_key = match space_job_key(&source.client_type, client_id, &source.item_id) {
+        Ok(job_key) => job_key,
+        Err(error) => {
+            tracing::warn!(%error, "unable to key import disk-space incident retirement");
+            return;
+        }
+    };
     let update = scryer_domain::import_space::SpaceIncidentUpdate::Retired {
-        job_key: space_job_key(&source.client_type, client_id, &source.item_id),
+        job_key,
         download_id: download_id.map(ToString::to_string),
     };
     if let Err(error) = app
@@ -549,17 +587,28 @@ pub(crate) async fn run_import_checks_and_report(
         } else {
             volume
         };
-        let job_key = completed
-            .map(|job| {
-                space_job_key(
-                    &job.client_type,
-                    &job.client_id,
-                    &job.download_client_item_id,
-                )
-            })
-            .unwrap_or_else(|| format!("manual:{}", space_path_key(ctx.source_path)));
-        let member_key = serde_json::to_string(&(&job_key, space_path_key(ctx.source_path)))
-            .expect("string tuple serializes");
+        let keys = completed
+            .map_or_else(
+                || manual_space_job_key(ctx.source_path),
+                |job| {
+                    space_job_key(
+                        &job.client_type,
+                        &job.client_id,
+                        &job.download_client_item_id,
+                    )
+                },
+            )
+            .and_then(|job_key| {
+                let member_key = space_member_key(&job_key, ctx.source_path)?;
+                Ok((job_key, member_key))
+            });
+        let (job_key, member_key) = match keys {
+            Ok(keys) => keys,
+            Err(error) => {
+                tracing::warn!(%error, "unable to key import disk-space observation");
+                return verdict;
+            }
+        };
         let update = SpaceIncidentUpdate::Observed {
             member_key,
             job_key,
@@ -607,10 +656,19 @@ mod tests {
 
     #[test]
     fn space_job_key_folds_client_type_case_and_padding() {
-        let observed = space_job_key("nzbget", "client-1", "item-7");
-        assert_eq!(space_job_key(" NZBGet ", "client-1", "item-7"), observed);
-        assert_ne!(space_job_key("nzbget", "client-1", "ITEM-7"), observed);
-        assert_ne!(space_job_key("nzbget", "Client-1", "item-7"), observed);
+        let observed = space_job_key("nzbget", "client-1", "item-7").unwrap();
+        assert_eq!(
+            space_job_key(" NZBGet ", "client-1", "item-7").unwrap(),
+            observed
+        );
+        assert_ne!(
+            space_job_key("nzbget", "client-1", "ITEM-7").unwrap(),
+            observed
+        );
+        assert_ne!(
+            space_job_key("nzbget", "Client-1", "item-7").unwrap(),
+            observed
+        );
     }
 
     fn dummy_ctx<'a>(
@@ -902,7 +960,10 @@ mod tests {
         let first = std::path::Path::new(std::ffi::OsStr::from_bytes(b"episode-\xff.mkv"));
         let second = std::path::Path::new(std::ffi::OsStr::from_bytes(b"episode-\xfe.mkv"));
         assert_eq!(first.to_string_lossy(), second.to_string_lossy());
-        assert_ne!(space_path_key(first), space_path_key(second));
+        assert_ne!(
+            space_path_key(first).unwrap(),
+            space_path_key(second).unwrap()
+        );
     }
 
     #[test]
@@ -1052,5 +1113,57 @@ mod tests {
                 dest.display()
             );
         }
+    }
+}
+
+#[cfg(test)]
+mod space_key_golden_tests {
+    use super::{manual_space_job_key, space_job_key, space_member_key, space_path_key};
+    use std::path::Path;
+
+    /// Incident rows written earlier are matched by these keys; their
+    /// encoding must not drift.
+    #[test]
+    fn space_job_key_is_pinned() {
+        assert_eq!(
+            space_job_key(" NZBGet ", "client-1", "item \"7\"").unwrap(),
+            r#"["nzbget","client-1","item \"7\""]"#
+        );
+    }
+
+    #[cfg(not(windows))]
+    #[test]
+    fn space_path_and_member_keys_are_pinned() {
+        let path = Path::new("/dl/é");
+        assert_eq!(space_path_key(path).unwrap(), "[47,100,108,47,195,169]");
+        assert_eq!(
+            manual_space_job_key(path).unwrap(),
+            "manual:[47,100,108,47,195,169]"
+        );
+        assert_eq!(
+            space_member_key(r#"["sab","c","i"]"#, path).unwrap(),
+            r#"["[\"sab\",\"c\",\"i\"]","[47,100,108,47,195,169]"]"#
+        );
+        #[cfg(unix)]
+        {
+            use std::os::unix::ffi::OsStrExt;
+            let raw = std::ffi::OsStr::from_bytes(b"/x\xff");
+            assert_eq!(space_path_key(Path::new(raw)).unwrap(), "[47,120,255]");
+        }
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn space_path_and_member_keys_are_pinned() {
+        let path = Path::new(r"C:\dl\é");
+        assert_eq!(space_path_key(path).unwrap(), "[67,58,92,100,108,92,233]");
+        assert_eq!(
+            manual_space_job_key(path).unwrap(),
+            "manual:[67,58,92,100,108,92,233]"
+        );
+        assert_eq!(
+            space_member_key(r#"["sab","c","i"]"#, path).unwrap(),
+            r#"["[\"sab\",\"c\",\"i\"]","[67,58,92,100,108,92,233]"]"#
+        );
     }
 }

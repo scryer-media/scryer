@@ -1199,7 +1199,8 @@ impl AppUseCase {
         } else {
             format!("{operation}:facet:{facet}:{plan_fingerprint}")
         };
-        let payload_json = serde_json::to_string(result).unwrap_or_else(|_| {
+        // Stored for display only; the idempotency key is `source_ref`, never these bytes.
+        let payload_json = scryer_codec::json::to_string(result).unwrap_or_else(|_| {
             "{\"error\":\"failed_to_serialize_rename_apply_result\"}".to_string()
         });
 
@@ -1527,18 +1528,21 @@ impl AppUseCase {
         }
 
         if !items.is_empty() {
-            let mut reduced = build_rename_plan_from_items(
+            let applied = match build_rename_plan_from_items(
                 plan.facet.clone(),
                 plan.title_id.clone(),
                 plan.template.clone(),
                 plan.collision_policy.clone(),
                 plan.missing_metadata_policy.clone(),
                 items,
-            );
-            reduced.title_folders = title_folders;
-            let applied = self
-                .apply_rename_plan_with(actor, reduced, follow_film_links)
-                .await;
+            ) {
+                Ok(mut reduced) => {
+                    reduced.title_folders = title_folders;
+                    self.apply_rename_plan_with(actor, reduced, follow_film_links)
+                        .await
+                }
+                Err(error) => Err(rename_plan_unconfirmable(error)),
+            };
             for (index, previous_path) in moving {
                 let file_id = file_ids[index];
                 outcomes[index] = Some(match &applied {
@@ -3498,7 +3502,8 @@ impl AppUseCase {
             settings.collision_policy,
             settings.missing_metadata_policy,
             items,
-        );
+        )
+        .map_err(rename_plan_unconfirmable)?;
         plan.title_folders = title_folders;
         plan.folder_repairs = folder_repairs;
         plan.layout_checks = layout_checks;
@@ -3559,11 +3564,12 @@ impl AppUseCase {
                 proposed_relative_path: path_to_stored_string(after),
             });
         }
-        let context =
-            serde_json::to_string(&(&plan.fingerprint, &plan.naming_context, &plan.title_folders))
-                .map_err(|error| AppError::Validation(error.to_string()))?;
-        plan.fingerprint =
-            crate::helpers::blake3_identity_hex(crate::helpers::HashDomain::RenamePlan, &context);
+        plan.fingerprint = rename_plan_context_fingerprint(
+            &plan.fingerprint,
+            &plan.naming_context,
+            &plan.title_folders,
+        )
+        .map_err(rename_plan_unconfirmable)?;
         Ok(plan)
     }
 
@@ -5556,22 +5562,50 @@ impl RenamePlanningState {
     }
 }
 
+/// The fingerprint of a rename plan's items under its template and policies.
+///
+/// An item that cannot be encoded is an error, never an empty input: two
+/// plans must not share a fingerprint because neither could be encoded.
 pub fn build_rename_plan_fingerprint(
     items: &[RenamePlanItem],
     template: &str,
     collision_policy: &RenameCollisionPolicy,
     missing_metadata_policy: &RenameMissingMetadataPolicy,
-) -> String {
+) -> Result<String, crate::helpers::IdentityEncodeError> {
+    // serde_json on purpose: hashed; the bytes are pinned by a golden test.
     let bytes = serde_json::to_vec(&(
         template,
         collision_policy.as_str(),
         missing_metadata_policy.as_str(),
         items,
-    ))
-    .unwrap_or_default();
-    crate::helpers::blake3_identity_hex(
+    ))?;
+    Ok(crate::helpers::blake3_identity_hex(
         crate::helpers::HashDomain::RenamePlan,
         String::from_utf8_lossy(&bytes),
+    ))
+}
+
+/// Folds a plan's naming context and title folders into its item
+/// fingerprint, so a plan whose folders or naming change is a different plan.
+pub(crate) fn rename_plan_context_fingerprint(
+    item_fingerprint: &str,
+    naming_context: &[RenameNamingContext],
+    title_folders: &[RenamePlanTitleFolder],
+) -> Result<String, crate::helpers::IdentityEncodeError> {
+    // serde_json on purpose: hashed; the bytes are pinned by a golden test.
+    let context = serde_json::to_string(&(item_fingerprint, naming_context, title_folders))?;
+    Ok(crate::helpers::blake3_identity_hex(
+        crate::helpers::HashDomain::RenamePlan,
+        &context,
+    ))
+}
+
+/// A plan whose fingerprint cannot be taken is refused the way a plan that
+/// changed under the operator is: it can never be confirmed.
+fn rename_plan_unconfirmable(_: crate::helpers::IdentityEncodeError) -> AppError {
+    AppError::validation_refused(
+        crate::error_reasons::library::RENAME_STALE_PLAN,
+        "rename_stale_plan",
     )
 }
 
@@ -7763,7 +7797,7 @@ pub(crate) fn build_rename_plan_from_items(
     collision_policy: RenameCollisionPolicy,
     missing_metadata_policy: RenameMissingMetadataPolicy,
     items: Vec<RenamePlanItem>,
-) -> RenamePlan {
+) -> Result<RenamePlan, crate::helpers::IdentityEncodeError> {
     let total = items.len();
     let renamable = items
         .iter()
@@ -7784,9 +7818,9 @@ pub(crate) fn build_rename_plan_from_items(
         &template,
         &collision_policy,
         &missing_metadata_policy,
-    );
+    )?;
 
-    RenamePlan {
+    Ok(RenamePlan {
         facet,
         title_id,
         template,
@@ -7803,7 +7837,7 @@ pub(crate) fn build_rename_plan_from_items(
         folder_repairs: Vec::new(),
         naming_context: Vec::new(),
         layout_checks: Vec::new(),
-    }
+    })
 }
 
 fn build_movie_rename_plan_item(
@@ -8357,7 +8391,7 @@ impl AppUseCase {
                 .operation_type(format!("title_rename:{}", accepted_title_ids.len()))
                 .owner(Some(actor.id.clone()))
                 .progress_json(
-                    serde_json::to_string(&TitleRenameProgress {
+                    scryer_codec::json::to_string(&TitleRenameProgress {
                         status: crate::JobRunStatus::Running.as_str().to_string(),
                         phase: "queued".to_string(),
                         total: accepted_title_ids.len(),
@@ -8506,7 +8540,7 @@ impl AppUseCase {
         run: &mut crate::JobRunRecord,
         progress: TitleRenameProgress,
     ) -> AppResult<()> {
-        run.progress_json = serde_json::to_string(&progress).ok();
+        run.progress_json = scryer_codec::json::to_string(&progress).ok();
         run.updated_at = chrono::Utc::now();
         // A cancel or pause in effect holds over the work's own write.
         run.status = self
@@ -8531,7 +8565,7 @@ impl AppUseCase {
         run: &mut crate::JobRunRecord,
         progress: TitleRenameProgress,
     ) {
-        run.progress_json = serde_json::to_string(&progress).ok();
+        run.progress_json = scryer_codec::json::to_string(&progress).ok();
         run.updated_at = chrono::Utc::now();
         self.runtime
             .jobs
@@ -8564,7 +8598,7 @@ impl AppUseCase {
             .to_string(),
         );
         run.summary_text = Some(summary_text);
-        run.summary_json = serde_json::to_string(&summary).ok();
+        run.summary_json = scryer_codec::json::to_string(&summary).ok();
         run.error_text =
             (status == crate::JobRunStatus::Failed).then(|| "all title renames failed".to_string());
         run.completed_at = Some(completed_at);

@@ -34,8 +34,8 @@ const fn default_customizable() -> bool {
 }
 
 pub(crate) fn verified_pack() -> AppResult<VerifiedRulePack> {
-    let manifest: BuiltinPackManifest = serde_json::from_str(include_str!("builtin_trash.json"))
-        .map_err(|error| {
+    let manifest: BuiltinPackManifest =
+        scryer_codec::json::from_str(include_str!("builtin_trash.json")).map_err(|error| {
             AppError::validation_refused(
                 crate::error_reasons::rules::BUNDLED_TRASH_PACK_INVALID,
                 format!("invalid bundled TRaSH pack: {error}"),

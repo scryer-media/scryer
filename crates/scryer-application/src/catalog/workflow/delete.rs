@@ -642,7 +642,7 @@ impl AppUseCase {
                 .operation_type(format!("title_deletion:{}", accepted_title_ids.len()))
                 .owner(Some(actor.id.clone()))
                 .progress_json(
-                    serde_json::to_string(&TitleDeletionProgress {
+                    scryer_codec::json::to_string(&TitleDeletionProgress {
                         status: JobRunStatus::Running.as_str().to_string(),
                         phase: "queued".to_string(),
                         total: accepted_title_ids.len(),
@@ -1389,7 +1389,7 @@ impl AppUseCase {
         run: &mut JobRunRecord,
         progress: TitleDeletionProgress,
     ) -> AppResult<()> {
-        run.progress_json = serde_json::to_string(&progress).ok();
+        run.progress_json = scryer_codec::json::to_string(&progress).ok();
         run.updated_at = chrono::Utc::now();
         // Live updates remain available even if a checkpoint write fails.
         self.runtime
@@ -1427,7 +1427,7 @@ impl AppUseCase {
             .to_string(),
         );
         run.summary_text = Some(summary_text);
-        run.summary_json = serde_json::to_string(&summary).ok();
+        run.summary_json = scryer_codec::json::to_string(&summary).ok();
         run.error_text =
             (status == JobRunStatus::Failed).then(|| "all title deletions failed".to_string());
         run.completed_at = Some(completed_at);
@@ -2487,7 +2487,7 @@ impl AppUseCase {
                 .operation_type(format!("media_file_deletion:{library_id}:episodes:{total}"))
                 .owner(Some(actor.id.clone()))
                 .progress_json(
-                    serde_json::to_string(&EpisodeFileDeletionProgress {
+                    scryer_codec::json::to_string(&EpisodeFileDeletionProgress {
                         status: JobRunStatus::Running.as_str().to_string(),
                         phase: "queued".to_string(),
                         title_id: title_id.to_string(),
@@ -2812,7 +2812,7 @@ impl AppUseCase {
         run: &mut JobRunRecord,
         progress: EpisodeFileDeletionProgress,
     ) -> AppResult<()> {
-        run.progress_json = serde_json::to_string(&progress).ok();
+        run.progress_json = scryer_codec::json::to_string(&progress).ok();
         run.updated_at = chrono::Utc::now();
         let updated = self.services.events.job_runs.update_job_run(run).await?;
         *run = updated.clone();
@@ -2837,7 +2837,7 @@ impl AppUseCase {
     ) -> AppResult<()> {
         let completed_at = chrono::Utc::now();
         run.status = status;
-        run.progress_json = serde_json::to_string(&EpisodeFileDeletionProgress {
+        run.progress_json = scryer_codec::json::to_string(&EpisodeFileDeletionProgress {
             status: status.as_str().to_string(),
             phase: "completed".to_string(),
             title_id: summary.title_id.clone(),
@@ -2850,7 +2850,7 @@ impl AppUseCase {
         })
         .ok();
         run.summary_text = Some(summary_text);
-        run.summary_json = serde_json::to_string(&summary).ok();
+        run.summary_json = scryer_codec::json::to_string(&summary).ok();
         run.error_text = error_text;
         run.completed_at = Some(completed_at);
         run.updated_at = completed_at;

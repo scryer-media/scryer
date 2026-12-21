@@ -181,7 +181,7 @@ pub struct HeldSourcesReleaseOffer {
 
 fn import_holds_sources(record: &ImportRecord) -> bool {
     record.status == ImportStatus::Completed
-        && serde_json::from_str::<serde_json::Value>(&record.payload_json).is_ok_and(|payload| {
+        && scryer_codec::json::from_str::<serde_json::Value>(&record.payload_json).is_ok_and(|payload| {
             payload["archive_processing_pending"] == true
                 || crate::disc_download_held(&payload)
         })
@@ -191,7 +191,7 @@ fn import_holds_sources(record: &ImportRecord) -> bool {
 /// copied from its download, and still holds it. A payload that does not read
 /// counts as one.
 pub(crate) fn import_keeps_disc_download(record: &ImportRecord) -> bool {
-    serde_json::from_str::<serde_json::Value>(&record.payload_json)
+    scryer_codec::json::from_str::<serde_json::Value>(&record.payload_json)
         .map_or(true, |payload| crate::disc_download_held(&payload))
 }
 
@@ -220,7 +220,7 @@ pub(crate) async fn downloads_holding_sources(
 }
 
 fn import_hold_reason(record: &ImportRecord) -> HeldSourcesReason {
-    let payload = serde_json::from_str::<serde_json::Value>(&record.payload_json).ok();
+    let payload = scryer_codec::json::from_str::<serde_json::Value>(&record.payload_json).ok();
     HeldSourcesReason::parse(
         payload
             .as_ref()
@@ -252,7 +252,7 @@ fn result_carries_pending_warning(record: &ImportRecord) -> bool {
     let Some(result) = record
         .result_json
         .as_deref()
-        .and_then(|json| serde_json::from_str::<serde_json::Value>(json).ok())
+        .and_then(|json| scryer_codec::json::from_str::<serde_json::Value>(json).ok())
     else {
         return false;
     };
@@ -264,7 +264,7 @@ fn result_carries_pending_warning(record: &ImportRecord) -> bool {
 }
 
 fn import_hold_was_released(record: &ImportRecord) -> bool {
-    serde_json::from_str::<serde_json::Value>(&record.payload_json)
+    scryer_codec::json::from_str::<serde_json::Value>(&record.payload_json)
         .is_ok_and(|payload| payload[crate::ARCHIVE_HOLD_RELEASED_PAYLOAD_KEY] == true)
 }
 
@@ -279,7 +279,7 @@ fn import_release_pending(record: &ImportRecord) -> bool {
 
 fn held_import_title_id(record: &ImportRecord) -> Option<String> {
     let title_id = |json: &str| {
-        let value = serde_json::from_str::<serde_json::Value>(json).ok()?;
+        let value = scryer_codec::json::from_str::<serde_json::Value>(json).ok()?;
         ["title_id", "target_title_id", "manual_title_id"]
             .iter()
             .find_map(|key| {
@@ -322,7 +322,7 @@ fn source_match_key(source: &ClientJobLocator) -> (String, String, String) {
 /// Drop the pending-subtitle warning from a stored import result, keeping
 /// every other message. Returns `None` when nothing changed.
 fn result_json_without_pending_warning(result_json: &str) -> Option<String> {
-    let mut result = serde_json::from_str::<serde_json::Value>(result_json).ok()?;
+    let mut result = scryer_codec::json::from_str::<serde_json::Value>(result_json).ok()?;
     let mut changed = false;
     let mut clear = |object: &mut serde_json::Value| {
         if stored_result_has_scene_subtitle_hold(object) {
@@ -346,7 +346,7 @@ fn held_import_workspaces(record: &ImportRecord, title: &Title) -> OwnedWorkspac
     if record.import_type == ImportType::ManualImport {
         // A manual import records the workspace it was queued with; the
         // existing completion cleanup removes exactly that root.
-        let Ok(payload) = serde_json::from_str::<ManualImportRequestPayload>(&record.payload_json)
+        let Ok(payload) = scryer_codec::json::from_str::<ManualImportRequestPayload>(&record.payload_json)
         else {
             return OwnedWorkspaceLookup::default();
         };
@@ -378,7 +378,7 @@ fn held_import_workspaces(record: &ImportRecord, title: &Title) -> OwnedWorkspac
 }
 
 fn import_references_workspace(record: &ImportRecord, workspace: &Path) -> bool {
-    let Ok(payload) = serde_json::from_str::<serde_json::Value>(&record.payload_json) else {
+    let Ok(payload) = scryer_codec::json::from_str::<serde_json::Value>(&record.payload_json) else {
         // An unreadable payload might reference anything.
         return true;
     };
@@ -514,7 +514,7 @@ fn held_release_verification(
         if record.import_type == ImportType::ManualImport {
             // A mapping that cannot be read cannot be verified; no import
             // covers `usize::MAX` files, so the download never settles on it.
-            let mapped = serde_json::from_str::<ManualImportRequestPayload>(&record.payload_json)
+            let mapped = scryer_codec::json::from_str::<ManualImportRequestPayload>(&record.payload_json)
                 .map_or(usize::MAX, |payload| payload.files.len());
             manual = Some(manual.unwrap_or(0).saturating_add(mapped));
         } else {

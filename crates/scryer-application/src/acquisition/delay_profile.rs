@@ -154,8 +154,10 @@ fn default_preferred_protocol() -> PreferredProtocol {
     PreferredProtocol::Usenet
 }
 
-pub fn parse_delay_profile_catalog(raw_json: &str) -> Result<Vec<DelayProfile>, serde_json::Error> {
-    serde_json::from_str::<Vec<DelayProfile>>(raw_json)
+pub fn parse_delay_profile_catalog(
+    raw_json: &str,
+) -> Result<Vec<DelayProfile>, scryer_codec::json::JsonError> {
+    scryer_codec::json::from_str::<Vec<DelayProfile>>(raw_json)
 }
 
 /// Trim the id and name, keep only valid facets in their canonical spelling,

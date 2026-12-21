@@ -133,7 +133,7 @@ pub(crate) async fn complete_disc_import(
             app.update_import_status_and_notify(
                 import_id,
                 super::completed_import_status_for_result(&failed, ImportStatus::Failed),
-                serde_json::to_string(&failed).ok(),
+                scryer_codec::json::to_string(&failed).ok(),
             )
             .await?;
             return Err(error);
@@ -150,7 +150,7 @@ pub(crate) async fn complete_disc_import(
             app.update_import_status_and_notify(
                 import_id,
                 ImportStatus::Completed,
-                serde_json::to_string(&settled).ok(),
+                scryer_codec::json::to_string(&settled).ok(),
             )
             .await?;
             settle_placed_disc_download(app, import_id, SettleRow::Now).await;
@@ -174,7 +174,7 @@ pub(crate) struct DiscOriginalChoice {
 
 /// Whether the import placed its disc title and let its download go.
 pub(crate) fn disc_download_released(record: &crate::ImportRecord) -> bool {
-    serde_json::from_str::<serde_json::Value>(&record.payload_json)
+    scryer_codec::json::from_str::<serde_json::Value>(&record.payload_json)
         .is_ok_and(|payload| payload[crate::DISC_DOWNLOAD_RELEASED_PAYLOAD_KEY] == true)
 }
 
@@ -273,7 +273,7 @@ async fn placed_title(
         .await?
         .filter(|record| record.status == ImportStatus::Completed)
         .and_then(|record| {
-            serde_json::from_str::<ImportResult>(record.result_json.as_deref()?).ok()
+            scryer_codec::json::from_str::<ImportResult>(record.result_json.as_deref()?).ok()
         })
         .filter(|result| result.decision == ImportDecision::Imported)
     else {
@@ -309,7 +309,7 @@ pub fn ended_disc_copy_for_same_title(
         title_id: Option<String>,
     }
     let title = |json: &str| {
-        serde_json::from_str::<Titled>(json)
+        scryer_codec::json::from_str::<Titled>(json)
             .ok()
             .and_then(|result| result.title_id)
     };
@@ -536,7 +536,7 @@ struct StoredFileReason {
 /// Whether `result_json` says the import waits for its disc copy. Such a
 /// write goes through [`AppUseCase::write_disc_import_wait`].
 pub(crate) fn result_waits_for_disc_copy(result_json: &str) -> bool {
-    serde_json::from_str::<StoredReasons>(result_json).is_ok_and(|reasons| {
+    scryer_codec::json::from_str::<StoredReasons>(result_json).is_ok_and(|reasons| {
         waits_for_disc_copy(reasons.reason_code.as_deref())
             || reasons
                 .file_results
@@ -551,7 +551,7 @@ pub(crate) fn recorded_disc_copy_end(result_json: &str) -> Option<scryer_domain:
     struct Recorded {
         disc_copy_end: Option<scryer_domain::DiscCopyEnd>,
     }
-    serde_json::from_str::<Recorded>(result_json)
+    scryer_codec::json::from_str::<Recorded>(result_json)
         .ok()?
         .disc_copy_end
 }
@@ -566,7 +566,8 @@ pub(crate) fn ended_disc_copy_result(
 ) -> Option<String> {
     use crate::error_reasons::import as reason;
     if import_type == ImportType::ManualImport
-        && let Ok(mut result) = serde_json::from_str::<super::ManualImportExecutionResult>(json)
+        && let Ok(mut result) =
+            scryer_codec::json::from_str::<super::ManualImportExecutionResult>(json)
     {
         let earlier = result.disc_copy_end.clone();
         let top = settles_with(result.reason_code.as_deref(), earlier.as_ref(), end);
@@ -591,9 +592,9 @@ pub(crate) fn ended_disc_copy_result(
             result.error_message = Some(DISC_COPY_ENDED_MESSAGE.to_string());
         }
         result.disc_copy_end = end.cloned();
-        return serde_json::to_string(&result).ok();
+        return scryer_codec::json::to_string(&result).ok();
     }
-    let mut result = serde_json::from_str::<ImportResult>(json).ok()?;
+    let mut result = scryer_codec::json::from_str::<ImportResult>(json).ok()?;
     if !settles_with(
         result.reason_code.as_deref(),
         result.disc_copy_end.as_ref(),
@@ -605,7 +606,7 @@ pub(crate) fn ended_disc_copy_result(
     result.error_message = Some(DISC_COPY_ENDED_MESSAGE.to_string());
     result.disc_copy_end = end.cloned();
     result.completed_at = Utc::now();
-    serde_json::to_string(&result).ok()
+    scryer_codec::json::to_string(&result).ok()
 }
 
 /// The word for a pick refused, or held, while another pick of the same
@@ -636,7 +637,7 @@ pub fn disc_pick_refusal(
 ) -> Option<AppError> {
     use crate::error_reasons::import as reason;
     let kept = payload_json
-        .and_then(|payload| serde_json::from_str::<serde_json::Value>(payload).ok())
+        .and_then(|payload| scryer_codec::json::from_str::<serde_json::Value>(payload).ok())
         .is_some_and(|payload| payload[crate::DISC_DOWNLOAD_KEPT_PAYLOAD_KEY] == true);
     if kept && status == ImportStatus::Completed {
         return Some(AppError::validation_refused(
@@ -644,8 +645,8 @@ pub fn disc_pick_refusal(
             DISC_TITLE_ALREADY_PLACED_PICK_MESSAGE,
         ));
     }
-    let result =
-        result_json.and_then(|result| serde_json::from_str::<serde_json::Value>(result).ok());
+    let result = result_json
+        .and_then(|result| scryer_codec::json::from_str::<serde_json::Value>(result).ok());
     // An active import that asks for reconciliation takes a new pick, as it
     // always has.
     let reconciles = result
@@ -664,7 +665,7 @@ pub fn disc_pick_refusal(
 
 /// Whether a manual pick payload maps a clip of a Blu-ray folder.
 pub fn manual_pick_payload_is_disc(payload_json: &str) -> bool {
-    serde_json::from_str::<ManualImportRequestPayload>(payload_json).is_ok_and(|payload| {
+    scryer_codec::json::from_str::<ManualImportRequestPayload>(payload_json).is_ok_and(|payload| {
         payload.files.iter().any(|file| {
             let path = crate::stored_paths::stored_path_to_path_buf(&file.file_path);
             crate::import::disc_folder_pick::blu_ray_folder_root(&path).is_some()
@@ -1049,7 +1050,7 @@ async fn disc_import_source(
     };
     if record.import_type == ImportType::ManualImport {
         let payload: ManualImportRequestPayload =
-            serde_json::from_str(&record.payload_json).map_err(|_| unavailable())?;
+            scryer_codec::json::from_str(&record.payload_json).map_err(|_| unavailable())?;
         let release_evidence = payload.release_evidence.clone().ok_or_else(unavailable)?;
         let identity = ClientJobLocator::new(
             payload.client_id.as_deref(),
@@ -1063,7 +1064,8 @@ async fn disc_import_source(
             operator_initiated: true,
         });
     }
-    match serde_json::from_str::<StoredCompletedImportRequestPayload>(&record.payload_json) {
+    match scryer_codec::json::from_str::<StoredCompletedImportRequestPayload>(&record.payload_json)
+    {
         Ok(StoredCompletedImportRequestPayload::Current(payload)) => {
             let operator_initiated = payload.release_evidence.purpose().is_manual_replacement();
             Ok(DiscImportSource {
@@ -1197,7 +1199,7 @@ mod ended_copy_tests {
         )
         .expect("the import waited for the copy");
         let ended: super::super::ManualImportExecutionResult =
-            serde_json::from_str(&json).expect("a manual result");
+            scryer_codec::json::from_str(&json).expect("a manual result");
         assert_eq!(ended.status, ImportStatus::Skipped);
         assert_eq!(
             ended.file_results[0].reason_code.as_deref(),
@@ -1221,7 +1223,7 @@ mod ended_copy_tests {
         )
         .expect("the import waited for the copy");
         let ended: super::super::ManualImportExecutionResult =
-            serde_json::from_str(&json).expect("a manual result");
+            scryer_codec::json::from_str(&json).expect("a manual result");
         assert_eq!(ended.error_message.as_deref(), Some(failure));
         assert_eq!(
             ended.file_results[0].error_message.as_deref(),

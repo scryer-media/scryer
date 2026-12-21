@@ -28,6 +28,17 @@ use super::action_sequence::{
 /// it hold an older document, which reads as declaring no action.
 pub const LIFECYCLE_DECLARED_ACTIONS_SCHEMA_VERSION: u32 = 3;
 
+/// The schema version of a stored declared-actions document, every other
+/// key skipped unread.
+#[derive(Default)]
+struct SchemaProbe<'a> {
+    schema_version: Option<crate::json_lenient::Scalar<'a>>,
+}
+
+crate::json_lenient::lenient_record!(SchemaProbe {
+    "schema_version" => schema_version,
+});
+
 /// What a revision's source can do, as stored on the revision.
 ///
 /// Every list keeps source order and holds each value once.
@@ -120,21 +131,30 @@ impl LifecycleDeclaredActions {
     /// more, and such a revision is refused: it is never evaluated and nothing
     /// runs for it. Text that is not a JSON object at all is an error.
     pub fn from_persisted_json(json: &str) -> Result<Option<Self>, LifecycleActionSequenceError> {
-        let value: serde_json::Value = serde_json::from_str(json)
-            .map_err(|error| LifecycleActionSequenceError::InvalidEnvelope(error.to_string()))?;
-        let Some(object) = value.as_object() else {
+        // The schema is read first; only a current document is decoded whole.
+        let probe =
+            scryer_codec::json::from_str::<crate::json_lenient::ObjectOr<SchemaProbe<'_>>>(json)
+                .map_err(|error| {
+                    LifecycleActionSequenceError::InvalidEnvelope(error.to_string())
+                })?;
+        let Some(probe) = probe.into_inner() else {
             return Err(LifecycleActionSequenceError::InvalidEnvelope(
                 "lifecycle action must be an object".into(),
             ));
         };
-        let current = object
-            .get("schema_version")
-            .and_then(serde_json::Value::as_u64)
-            == Some(u64::from(LIFECYCLE_DECLARED_ACTIONS_SCHEMA_VERSION));
+        let current = match probe.schema_version {
+            Some(crate::json_lenient::Scalar::U64(version)) => {
+                version == u64::from(LIFECYCLE_DECLARED_ACTIONS_SCHEMA_VERSION)
+            }
+            Some(crate::json_lenient::Scalar::I64(version)) => {
+                version == i64::from(LIFECYCLE_DECLARED_ACTIONS_SCHEMA_VERSION)
+            }
+            _ => false,
+        };
         if !current {
             return Ok(None);
         }
-        serde_json::from_value(value)
+        scryer_codec::json::from_str(json)
             .map(Some)
             .map_err(|error| LifecycleActionSequenceError::InvalidEnvelope(error.to_string()))
     }
@@ -151,9 +171,10 @@ impl LifecycleDeclaredActions {
                 .all(|head| head.base() == LifecycleActionHead::Notify)
     }
 
-    /// The document as a revision stores it.
-    pub fn to_persisted_json(&self) -> String {
-        serde_json::to_string(self).expect("declared lifecycle actions always serialize")
+    /// The document as a revision stores it. Read back only through
+    /// [`Self::from_persisted_json`], never compared as text.
+    pub fn to_persisted_json(&self) -> Result<String, scryer_codec::json::JsonError> {
+        scryer_codec::json::to_string(self)
     }
 
     pub fn defines(&self, head: LifecycleActionHead) -> bool {
@@ -411,12 +432,15 @@ pub fn declared_step_ids(actions: &LifecycleActions) -> Vec<String> {
 /// Read the decided actions a candidate stored. A candidate written before
 /// rules declared their own actions has none.
 pub fn decided_actions_from_json(json: Option<&str>) -> Option<LifecycleActions> {
-    json.and_then(|json| serde_json::from_str(json).ok())
+    json.and_then(|json| scryer_codec::json::from_str(json).ok())
 }
 
-/// The decided actions as stored on a candidate.
-pub fn decided_actions_to_json(actions: &LifecycleActions) -> String {
-    serde_json::to_string(actions).expect("lifecycle actions always serialize")
+/// The decided actions as stored on a candidate. Read back only through
+/// [`decided_actions_from_json`] and compared decoded, never as text.
+pub fn decided_actions_to_json(
+    actions: &LifecycleActions,
+) -> Result<String, scryer_codec::json::JsonError> {
+    scryer_codec::json::to_string(actions)
 }
 
 fn step(
@@ -850,13 +874,91 @@ mod tests {
     }
 
     #[test]
+    fn a_stored_document_reads_by_its_schema_version() {
+        for older in [
+            r#"{"heads":["unmonitor"]}"#,
+            r#"{"schema_version":2,"anything":[1]}"#,
+            r#"{"schema_version":3.0}"#,
+            r#"{"schema_version":"3"}"#,
+            r#"{"schema_version":null}"#,
+            r#"{"schema_version":3,"schema_version":2}"#,
+        ] {
+            assert_eq!(
+                LifecycleDeclaredActions::from_persisted_json(older).expect("reads"),
+                None,
+                "{older}"
+            );
+        }
+        for refused in [
+            "[]",
+            "\"text\"",
+            "{",
+            r#"{"schema_version":3,"heads":"unmonitor"}"#,
+        ] {
+            assert_matches!(
+                LifecycleDeclaredActions::from_persisted_json(refused),
+                Err(LifecycleActionSequenceError::InvalidEnvelope(_)),
+                "{refused}"
+            );
+        }
+    }
+
+    #[test]
     fn a_declared_document_with_no_moves_or_notifications_keeps_its_stored_text() {
         let stored = r#"{"schema_version":3,"heads":["unmonitor"],"destructive":false,"quality_profiles":[],"add_tags":[],"remove_tags":[]}"#;
         let declared = LifecycleDeclaredActions::from_persisted_json(stored)
             .expect("reads")
             .expect("current schema");
         assert!(declared.libraries.is_empty());
-        assert_eq!(declared.to_persisted_json(), stored);
+        assert_eq!(declared.to_persisted_json().unwrap(), stored);
+    }
+
+    /// The stored text is the same bytes the earlier encoder wrote, for
+    /// every field and for text that needs escaping, so rows written before
+    /// read and compare the same.
+    #[test]
+    fn stored_action_documents_keep_their_bytes() {
+        let text = "tag \"q\" \\ \u{1}\u{1f}\u{7f} é 日本 \u{1F600}\n\t/";
+        let declared = LifecycleDeclaredActions {
+            schema_version: 3,
+            heads: vec![LifecycleActionHead::Unmonitor, LifecycleActionHead::Notify],
+            destructive: true,
+            quality_profiles: vec![text.into()],
+            add_tags: vec![text.into(), String::new()],
+            remove_tags: vec!["old".into()],
+            libraries: vec!["lib-1".into()],
+            roots: vec!["root-1".into()],
+            notifications: vec![text.into()],
+            transcode_profiles: vec!["tp-1".into()],
+        };
+        assert_eq!(
+            declared.to_persisted_json().unwrap(),
+            serde_json::to_string(&declared).unwrap()
+        );
+        let decided = LifecycleActions {
+            unmonitor: true,
+            delete_files: true,
+            delete_title: false,
+            search: true,
+            set_quality_profile: Some(text.into()),
+            add_tags: vec![text.into()],
+            remove_tags: vec!["old".into()],
+            monitor: true,
+            fetch_subtitles: true,
+            move_to_library: Some("lib-1".into()),
+            move_to_root: Some("root-1".into()),
+            notify: Some(text.into()),
+            transcode_keep: Some("tp-keep".into()),
+            transcode_replace: Some("tp-replace".into()),
+        };
+        assert_eq!(
+            decided_actions_to_json(&decided).unwrap(),
+            serde_json::to_string(&decided).unwrap()
+        );
+        assert_eq!(
+            decided_actions_to_json(&LifecycleActions::default()).unwrap(),
+            serde_json::to_string(&LifecycleActions::default()).unwrap()
+        );
     }
 
     #[test]
@@ -1005,7 +1107,7 @@ mod tests {
         assert_eq!(declared.quality_profiles, vec!["Fixture HD".to_string()]);
         assert_eq!(declared.add_tags, vec!["stale".to_string()]);
         let json = serde_json::to_string(&declared).unwrap();
-        let read: LifecycleDeclaredActions = serde_json::from_str(&json).unwrap();
+        let read: LifecycleDeclaredActions = scryer_codec::json::from_str(&json).unwrap();
         assert_eq!(read, declared);
     }
 
@@ -1016,7 +1118,7 @@ mod tests {
             add_tags: vec!["stale".into()],
             ..LifecycleActions::default()
         };
-        let json = decided_actions_to_json(&actions);
+        let json = decided_actions_to_json(&actions).unwrap();
         assert_eq!(decided_actions_from_json(Some(&json)), Some(actions));
         assert_eq!(decided_actions_from_json(None), None);
     }

@@ -679,12 +679,12 @@ pub(crate) const LIBRARY_SCAN_EPISODIC_FILE_ANALYSIS_CONCURRENCY_PER_WALK: usize
 pub(crate) const GLOBAL_LIBRARY_SCAN_ANALYSIS_CONCURRENCY: usize = 24;
 pub use acquisition::release_search::release_strategy_kind_for_label;
 pub use helpers::{
-    HashDomain, MAX_USER_TAGS_PER_TITLE, MAX_USER_TITLE_TAG_LEN, RESERVED_TITLE_TAG_PREFIX,
-    accepted_inputs_for_client, background_worker_priority, blake3_identity_bytes,
-    blake3_identity_hex, blake3_identity_hex_of_bytes, http_capabilities_for_client,
-    indexer_listing_page_fingerprint, is_password_protection_marker, is_reserved_title_tag,
-    nice_thread, normalize_release_name, normalize_release_password, normalize_user_title_tag,
-    normalize_user_title_tags,
+    HashDomain, IdentityEncodeError, MAX_USER_TAGS_PER_TITLE, MAX_USER_TITLE_TAG_LEN,
+    RESERVED_TITLE_TAG_PREFIX, accepted_inputs_for_client, background_worker_priority,
+    blake3_identity_bytes, blake3_identity_hex, blake3_identity_hex_of_bytes,
+    http_capabilities_for_client, indexer_listing_page_fingerprint, is_password_protection_marker,
+    is_reserved_title_tag, nice_thread, normalize_release_name, normalize_release_password,
+    normalize_user_title_tag, normalize_user_title_tags,
 };
 pub(crate) use helpers::{
     INHERIT_QUALITY_PROFILE_VALUE, NATIVE_DOWNLOAD_CLIENT_TYPES, await_cancellable,
@@ -894,7 +894,7 @@ pub use quality_profile::{
     BLOCK_SCORE, BUILTIN_DEFAULT_QUALITY_PROFILE_ID, DEFAULT_MIN_MISSING_EPISODES_FOR_PACK,
     DEFAULT_MIN_MISSING_PERCENT_FOR_SERIES_PACK, DEFAULT_MIN_UPGRADE_SCORE_DELTA,
     QUALITY_PROFILE_CATALOG_KEY, QUALITY_PROFILE_ID_KEY, QUALITY_PROFILE_INHERIT_VALUE,
-    QualityProfile, QualityProfileCriteria, QualityProfileDecision,
+    QualityProfile, QualityProfileCriteria, QualityProfileDecision, QualityProfileDecodeError,
     REQUEST_QUALITY_PROFILE_IDS_KEY, ScoringConfig, ScoringEntry, ScoringEntryKind, ScoringSource,
     builtin_4k_profile, builtin_8k_profile, builtin_1080p_profile, builtin_anime_profile,
     builtin_default_quality_profile, parse_profile_catalog_from_json, parse_published_at,
@@ -1700,6 +1700,9 @@ impl AppError {
     }
 }
 
+#[cfg(test)]
+mod json_encoding_tests;
+mod json_lenient;
 #[cfg(test)]
 pub(crate) mod lib_tests;
 #[cfg(test)]

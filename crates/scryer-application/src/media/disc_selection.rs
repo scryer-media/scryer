@@ -1701,7 +1701,7 @@ mod tests {
         // The stored description keeps the layer.
         let stored = serde_json::to_string(&remux).expect("stored");
         let read: crate::transcoding::jobs::disc::DiscRemux =
-            serde_json::from_str(&stored).expect("read");
+            scryer_codec::json::from_str(&stored).expect("read");
         assert_eq!(read, remux);
     }
 

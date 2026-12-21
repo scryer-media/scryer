@@ -3455,7 +3455,7 @@ impl AppUseCase {
         };
         let title_ids = value_json
             .as_deref()
-            .and_then(|value| serde_json::from_str::<Option<Vec<String>>>(value).ok())
+            .and_then(|value| scryer_codec::json::from_str::<Option<Vec<String>>>(value).ok())
             .flatten()
             .unwrap_or_default();
         let mut state = self
@@ -3496,7 +3496,8 @@ impl AppUseCase {
         if unchanged {
             return;
         }
-        let Ok(value_json) = serde_json::to_string(&title_ids) else {
+        // Stored for the next pass to decode; compared decoded, never as text.
+        let Ok(value_json) = scryer_codec::json::to_string(&title_ids) else {
             return;
         };
         match self
