@@ -4,7 +4,8 @@
 //! sequence, map and enum access it hands out. Each time the parser hands a
 //! visitor an array or object (`visit_seq` / `visit_map`), the shared
 //! [`Budget`] depth counter goes up for as long as that container is being
-//! read. Each element the target reads from an array (`next_element_seed`)
+//! read; so does the object around an externally tagged enum variant that
+//! carries content, while that content is read. Each element the target reads from an array (`next_element_seed`)
 //! and each member it reads from an object (`next_key_seed`) counts one item
 //! against that container and one against the document. One past any bound
 //! fails with a `custom` error and records which bound it was, so the caller
@@ -511,6 +512,9 @@ impl<'de, 's, A: VariantAccess<'de>> VariantAccess<'de> for GuardedVariant<'s, A
     }
 
     fn newtype_variant_seed<T: DeserializeSeed<'de>>(self, seed: T) -> Result<T::Value, A::Error> {
+        // A variant with content is the object `{"Variant": content}`: one
+        // level, open while the content is read. A unit variant is a string.
+        let _level = self.depth.enter::<A::Error>()?;
         self.inner.newtype_variant_seed(GuardedSeed {
             inner: seed,
             depth: self.depth,
@@ -518,6 +522,7 @@ impl<'de, 's, A: VariantAccess<'de>> VariantAccess<'de> for GuardedVariant<'s, A
     }
 
     fn tuple_variant<V: Visitor<'de>>(self, len: usize, visitor: V) -> Result<V::Value, A::Error> {
+        let _level = self.depth.enter::<A::Error>()?;
         self.inner.tuple_variant(
             len,
             GuardedVisitor {
@@ -532,6 +537,7 @@ impl<'de, 's, A: VariantAccess<'de>> VariantAccess<'de> for GuardedVariant<'s, A
         fields: &'static [&'static str],
         visitor: V,
     ) -> Result<V::Value, A::Error> {
+        let _level = self.depth.enter::<A::Error>()?;
         self.inner.struct_variant(
             fields,
             GuardedVisitor {

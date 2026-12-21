@@ -392,3 +392,40 @@ fn errors_display_and_source() {
     assert!(std::error::Error::source(&error).is_some());
     assert!(!error.to_string().is_empty());
 }
+
+/// An externally tagged enum, nested through its newtype variant.
+#[derive(Debug, Deserialize, PartialEq)]
+enum Chain {
+    End,
+    Link(Box<Chain>),
+    Pair(Box<Chain>, u8),
+    Named { next: Box<Chain> },
+}
+
+fn chain(levels: usize, open: &str, close: &str) -> String {
+    format!("{}\"End\"{}", open.repeat(levels), close.repeat(levels))
+}
+
+#[test]
+fn enum_variants_with_content_count_as_a_level() {
+    let limits = Limits::DEFAULT.with_max_bytes(1 << 20).with_max_depth(4);
+    for (open, close, fits) in [
+        (r#"{"Link":"#, "}", 4),
+        // The tuple variant's array is a level of its own, so each link is two.
+        (r#"{"Pair":["#, ",1]}", 2),
+        // So is the struct variant's object.
+        (r#"{"Named":{"next":"#, "}}", 2),
+    ] {
+        let ok = json::from_str_bounded::<Chain>(&chain(fits, open, close), limits);
+        assert!(ok.is_ok(), "{open}: {ok:?}");
+        let error = json::from_str_bounded::<Chain>(&chain(fits + 1, open, close), limits)
+            .unwrap_err();
+        assert_eq!(error.kind(), JsonErrorKind::TooDeep, "{open}");
+        assert_eq!(error.limit(), Some(4), "{open}");
+    }
+    // A unit variant is a string, not a level.
+    assert_eq!(
+        json::from_str_bounded::<Chain>(r#""End""#, limits.with_max_depth(1)).unwrap(),
+        Chain::End
+    );
+}
