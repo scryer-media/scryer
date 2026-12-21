@@ -1,5 +1,5 @@
+use quick_xml::Writer;
 use quick_xml::events::{BytesEnd, BytesStart, BytesText, Event};
-use quick_xml::{Reader, Writer};
 use scryer_domain::{Episode, Title};
 use std::io::Cursor;
 
@@ -69,47 +69,47 @@ pub(crate) enum NfoRootKind {
 /// Unknown elements are silently ignored — extra metadata in the NFO won't
 /// cause failures.
 pub(crate) fn parse_nfo(content: &str) -> NfoMetadata {
+    parse_nfo_with_root_kind(content).1
+}
+
+/// [`parse_nfo`] and the root element's kind (`Other` when the file is not
+/// XML or fails before its first element) from one pass over the file.
+pub(crate) fn parse_nfo_with_root_kind(content: &str) -> (NfoRootKind, NfoMetadata) {
     let normalized = strip_utf8_bom(content);
     let trimmed = normalized.trim();
     if trimmed.is_empty() {
-        return NfoMetadata::default();
+        return (NfoRootKind::Other, NfoMetadata::default());
     }
 
     let mut meta = NfoMetadata::default();
 
-    if trimmed.starts_with('<') {
-        parse_xml_nfo(normalized, &mut meta);
+    let root_kind = if trimmed.starts_with('<') {
+        parse_xml_nfo(normalized, &mut meta)
     } else {
         apply_url_ids_from_text(normalized, &mut meta);
-    }
+        NfoRootKind::Other
+    };
 
-    meta
+    (root_kind, meta)
 }
 
-pub(crate) fn detect_nfo_root_kind(content: &str) -> NfoRootKind {
-    let normalized = strip_utf8_bom(content);
-    let trimmed = normalized.trim();
-    if trimmed.is_empty() || !trimmed.starts_with('<') {
-        return NfoRootKind::Other;
+fn root_kind_of(name: &str) -> NfoRootKind {
+    if name.eq_ignore_ascii_case("movie") {
+        NfoRootKind::Movie
+    } else if name.eq_ignore_ascii_case("tvshow") {
+        NfoRootKind::TvShow
+    } else if name.eq_ignore_ascii_case("episodedetails") {
+        NfoRootKind::Episode
+    } else {
+        NfoRootKind::Other
     }
+}
 
-    let mut reader = Reader::from_str(normalized);
-    loop {
-        match reader.read_event() {
-            Ok(Event::Start(ref event)) | Ok(Event::Empty(ref event)) => {
-                let name = event.name().as_ref().to_lowercase();
-                return match name.as_str() {
-                    "movie" => NfoRootKind::Movie,
-                    "tvshow" => NfoRootKind::TvShow,
-                    "episodedetails" => NfoRootKind::Episode,
-                    _ => NfoRootKind::Other,
-                };
-            }
-            Ok(Event::Eof) => return NfoRootKind::Other,
-            Err(_) => return NfoRootKind::Other,
-            _ => {}
-        }
-    }
+/// The kind of the NFO's root element: the first element, or `Other` when
+/// the file is not XML or fails before one.
+#[cfg(test)]
+pub(crate) fn detect_nfo_root_kind(content: &str) -> NfoRootKind {
+    parse_nfo_with_root_kind(content).0
 }
 
 #[cfg(test)]
@@ -121,9 +121,11 @@ fn strip_utf8_bom(content: &str) -> &str {
     content.trim_start_matches('\u{feff}')
 }
 
-fn parse_xml_nfo(content: &str, meta: &mut NfoMetadata) {
-    let mut reader = Reader::from_str(content);
-    let root_kind = detect_nfo_root_kind(content);
+/// One borrowed pass over the NFO (callers read it capped by size); the root
+/// element's kind is taken from the first element on the way and returned.
+fn parse_xml_nfo(content: &str, meta: &mut NfoMetadata) -> NfoRootKind {
+    let mut reader = scryer_codec::xml::reader(content.as_bytes());
+    let mut root_kind: Option<NfoRootKind> = None;
 
     let mut current_tag = String::new();
     let mut current_text = String::new();
@@ -135,7 +137,11 @@ fn parse_xml_nfo(content: &str, meta: &mut NfoMetadata) {
 
     loop {
         match reader.read_event() {
+            Ok(Event::Empty(ref e)) => {
+                root_kind.get_or_insert_with(|| root_kind_of(e.name().as_ref()));
+            }
             Ok(Event::Start(ref e)) => {
+                let root_kind = *root_kind.get_or_insert_with(|| root_kind_of(e.name().as_ref()));
                 depth = depth.saturating_add(1);
                 let name = e.name().as_ref().to_lowercase();
                 if depth == 2 {
@@ -154,25 +160,21 @@ fn parse_xml_nfo(content: &str, meta: &mut NfoMetadata) {
                 }
             }
             Ok(Event::Text(ref e)) => {
-                if current_depth == depth
-                    && let Ok(decoded) = quick_xml::escape::unescape(e.as_ref())
-                {
-                    current_text.push_str(&decoded);
+                if current_depth == depth {
+                    current_text.push_str(&scryer_codec::xml::text_content(e));
                 }
             }
+            // An unknown entity contributes nothing, as before.
             Ok(Event::GeneralRef(ref e)) if current_depth == depth => {
-                if let Ok(Some(ch)) = e.resolve_char_ref() {
-                    current_text.push(ch);
-                } else if let Some(entity) =
-                    quick_xml::escape::resolve_predefined_entity(e.as_ref())
-                {
-                    current_text.push_str(entity);
+                if let Ok(resolved) = scryer_codec::xml::resolve_ref(e) {
+                    resolved.push_to(&mut current_text);
                 }
             }
             Ok(Event::Comment(ref e)) if depth <= 1 => {
                 push_url_fallback_text(&mut url_fallback_text, e.as_ref());
             }
             Ok(Event::End(_)) => {
+                let root_kind = root_kind.unwrap_or(NfoRootKind::Other);
                 if current_depth != depth {
                     depth = depth.saturating_sub(1);
                     continue;
@@ -251,9 +253,11 @@ fn parse_xml_nfo(content: &str, meta: &mut NfoMetadata) {
         }
     }
 
+    let root_kind = root_kind.unwrap_or(NfoRootKind::Other);
     if root_kind != NfoRootKind::Episode {
         apply_url_ids_from_text(&url_fallback_text, meta);
     }
+    root_kind
 }
 
 fn apply_id_attribute_provider_ids(event: &BytesStart<'_>, meta: &mut NfoMetadata) {
