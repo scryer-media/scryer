@@ -28,12 +28,13 @@ impl AppUseCase {
         &self,
         actor: &User,
         id: &str,
+        explanation: crate::ExplanationRead,
     ) -> AppResult<Option<AcquisitionScopeState>> {
         let Some(item) = self
             .services
             .workflow
             .acquisition_scope_states
-            .get_acquisition_scope_state_by_id(id)
+            .get_acquisition_scope_state_by_id_reading(id, explanation)
             .await?
         else {
             return Ok(None);
@@ -734,6 +735,7 @@ impl AppUseCase {
             limit,
             offset,
             skip_total,
+            explanation,
         } = query;
         let title_search = title_search.and_then(|value| {
             let trimmed = value.trim();
@@ -757,6 +759,7 @@ impl AppUseCase {
                 limit,
                 offset,
                 skip_total,
+                explanation,
             })
             .await?;
         if skip_total {

@@ -291,6 +291,16 @@ impl AcquisitionScopeStateRepository for TestLibraryStateStore {
         self.wanted.get_acquisition_scope_state_by_id(id).await
     }
 
+    async fn get_acquisition_scope_state_by_id_reading(
+        &self,
+        id: &str,
+        explanation: scryer_application::ExplanationRead,
+    ) -> AppResult<Option<scryer_application::AcquisitionScopeState>> {
+        self.wanted
+            .get_acquisition_scope_state_by_id_reading(id, explanation)
+            .await
+    }
+
     async fn list_acquisition_scope_states(
         &self,
         query: scryer_application::AcquisitionScopeStatesQuery,

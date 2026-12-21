@@ -266,7 +266,11 @@ async fn direct_wanted_item_lookup_requires_access_to_item_library() {
 
     let error = ctx
         .app
-        .get_wanted_item(&viewer, &wanted.id)
+        .get_wanted_item(
+            &viewer,
+            &wanted.id,
+            scryer_application::ExplanationRead::Read,
+        )
         .await
         .expect_err("viewer should not see another library wanted item");
     assert_matches!(
