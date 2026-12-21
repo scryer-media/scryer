@@ -3,21 +3,15 @@ query SearchTitlesBatch($requests: [TvdbSearchBatchRequestInput!]!, $kind: Strin
     query
     type
     year
-    limit
-    total_results
     results {
       title_id
-      kind
       primary_source
       tvdb_id
-      tmdb_id
-      imdb_id
       name
       year
-      external_ids { source kind id key }
+      external_ids { source kind id }
       auto_match_safe
       auto_match_signals
-      created
     }
   }
 }

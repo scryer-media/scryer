@@ -4,7 +4,7 @@ query ListChartItems($provider: String!, $chartKey: String!, $scope: String!, $l
     title_id
     resolved
     kind
-    external_ids { source kind id key }
+    external_ids { source kind id }
     display_title
     year
     poster_url

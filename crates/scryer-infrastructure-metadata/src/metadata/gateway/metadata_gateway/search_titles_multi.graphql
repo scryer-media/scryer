@@ -5,7 +5,7 @@ query SearchTitlesMulti($query: String!, $limit: Int!, $language: String!) {
       primary_source
       tvdb_id
       imdb_id
-      external_ids { source kind id key }
+      external_ids { source kind id }
       name
       slug
       type
@@ -23,7 +23,7 @@ query SearchTitlesMulti($query: String!, $limit: Int!, $language: String!) {
       primary_source
       tvdb_id
       imdb_id
-      external_ids { source kind id key }
+      external_ids { source kind id }
       name
       slug
       type
@@ -41,7 +41,7 @@ query SearchTitlesMulti($query: String!, $limit: Int!, $language: String!) {
       primary_source
       tvdb_id
       imdb_id
-      external_ids { source kind id key }
+      external_ids { source kind id }
       name
       slug
       type

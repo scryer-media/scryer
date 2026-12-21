@@ -7,7 +7,7 @@ query ResolveTitles($refs: [TitleRefInput!]!, $kind: String!, $createMissing: Bo
     primary_source
     redirected_from
     created
-    external_ids { source kind id key }
+    external_ids { source kind id }
     reason
   }
 }
