@@ -14,11 +14,11 @@ use std::time::Duration;
 
 use scryer_transcode_command::trial::TRIAL_WALL_SECONDS;
 use scryer_transcode_command::{TrialEnd, TrialSpec};
-use scryer_transcode_link::messages::TRIAL_WORKER_BUSY;
 use tracing::info;
 
 use crate::AppResult;
 use crate::AppUseCase;
+use crate::transcode_profiles::arguments_test::refusal::WorkerCode;
 use crate::transcoding::jobs::TranscodeQueue;
 
 /// How long a caller waits for a trial's end: above the wall-clock limit
@@ -248,5 +248,9 @@ impl AppUseCase {
 
 /// Whether a worker refused a trial because it runs a job.
 fn worker_busy(end: &TrialEnd) -> bool {
-    matches!(end, TrialEnd::Refused { code, .. } if code == TRIAL_WORKER_BUSY)
+    matches!(
+        end,
+        TrialEnd::Refused { code, .. }
+            if WorkerCode::of(code.clone()) == WorkerCode::TrialWorkerBusy
+    )
 }

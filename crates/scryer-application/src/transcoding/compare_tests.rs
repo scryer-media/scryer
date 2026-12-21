@@ -75,7 +75,7 @@ async fn a_timer_no_comparison_takes_is_stopped() {
         None,
         &ended,
         Ending::Failed {
-            reason: refusal::NO_ANSWER.to_string(),
+            reason: TranscodeTestReason::NoAnswer.into(),
             error_output: None,
         },
     ));
@@ -167,7 +167,7 @@ fn a_pass_end_decides_how_the_comparison_ends() {
     assert!(matches!(ending_of(&done, true), Ending::Ready));
     assert!(matches!(
         ending_of(&done, false),
-        Ending::Failed { reason, .. } if reason == refusal::NO_ANSWER
+        Ending::Failed { reason, .. } if reason.code() == refusal::NO_ANSWER
     ));
     let refused = end(
         TranscodePassOutcome::Refused,
@@ -176,17 +176,19 @@ fn a_pass_end_decides_how_the_comparison_ends() {
     );
     assert!(matches!(
         ending_of(&refused, false),
-        Ending::Failed { reason, error_output: Some(_) } if reason == "GUARD_MUXER"
+        Ending::Failed { reason, error_output: Some(_) }
+            if reason == TestEndReason::Worker(WorkerCode::Other("GUARD_MUXER".into()))
     ));
     let failed = end(TranscodePassOutcome::Failed, "PASS_FFMPEG_FAILED", None);
     assert!(matches!(
         ending_of(&failed, false),
-        Ending::Failed { reason, .. } if reason == "PASS_FFMPEG_FAILED"
+        Ending::Failed { reason, .. } if reason.code() == "PASS_FFMPEG_FAILED"
     ));
     let cancelled = end(TranscodePassOutcome::Cancelled, "PASS_CANCELLED", None);
     assert!(matches!(
         ending_of(&cancelled, false),
-        Ending::Failed { reason, .. } if reason == refusal::CONNECTION_LOST
+        Ending::Failed { reason, .. }
+            if reason == TestEndReason::Scryer(TranscodeTestReason::ConnectionLost)
     ));
 }
 
@@ -379,7 +381,7 @@ fn only_a_users_own_running_comparison_is_taken_to_stop_it() {
     let ended = compare_id();
     store.replace("user-a", comparison(&ended, "w1"));
     let failed = Ending::Failed {
-        reason: refusal::NO_ANSWER.to_string(),
+        reason: TranscodeTestReason::NoAnswer.into(),
         error_output: None,
     };
     assert!(store.end(Some("w1"), &ended, failed));

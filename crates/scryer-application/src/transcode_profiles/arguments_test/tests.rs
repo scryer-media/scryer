@@ -125,7 +125,10 @@ async fn what_ffmpeg_said_comes_back_as_it_was_said() {
     )
     .await
     .unwrap();
-    assert_eq!(result.reason.as_deref(), Some(refusal::TIMED_OUT));
+    assert_eq!(
+        result.reason.as_ref().map(TestEndReason::code),
+        Some(refusal::TIMED_OUT)
+    );
     assert_eq!(result.error_output, None);
     assert!(!result.passed);
 }
@@ -152,7 +155,9 @@ async fn arguments_the_worker_refused_carry_its_code_and_the_argument() {
             frames: None,
             seconds: None,
             error_output: None,
-            reason: Some("GUARD_EXPERT_SPELLING".into()),
+            reason: Some(TestEndReason::Worker(WorkerCode::Other(
+                "GUARD_EXPERT_SPELLING".into(),
+            ))),
             argument: Some("-vcodec".into()),
             accepted: Some("-c:v".into()),
         }
@@ -171,7 +176,10 @@ async fn arguments_the_worker_refused_carry_its_code_and_the_argument() {
     )
     .await
     .unwrap();
-    assert_eq!(result.reason.as_deref(), Some(refusal::MACHINE_UNABLE));
+    assert_eq!(
+        result.reason.as_ref().map(TestEndReason::code),
+        Some(refusal::MACHINE_UNABLE)
+    );
 
     let busy = Stand::answering(Ok(TrialEnd::Refused {
         code: scryer_transcode_link::messages::TRIAL_WORKER_BUSY.into(),
@@ -308,5 +316,8 @@ async fn a_test_its_user_cancelled_ends_with_that_reason() {
     .await
     .expect("a cancelled test is a result");
     assert!(!result.passed);
-    assert_eq!(result.reason.as_deref(), Some(refusal::CANCELLED));
+    assert_eq!(
+        result.reason.as_ref().map(TestEndReason::code),
+        Some(refusal::CANCELLED)
+    );
 }

@@ -2828,7 +2828,10 @@ async fn scryer_runs_its_own_worker_while_transcoding_on_this_machine_is_on() {
     );
     let stopped = stopped.expect("a stopped test is a result");
     assert!(!stopped.passed);
-    assert_eq!(stopped.reason.as_deref(), cancelled);
+    assert_eq!(
+        stopped.reason.as_ref().map(|reason| reason.code()),
+        cancelled
+    );
     // Should the test have reached its worker first, its note goes, so the
     // next one is read from its own run.
     let _ = std::fs::remove_file(&encoding);
@@ -2863,7 +2866,10 @@ async fn scryer_runs_its_own_worker_while_transcoding_on_this_machine_is_on() {
         .expect("the test's task ends")
         .expect("a stopped test is a result");
     assert!(!stopped.passed);
-    assert_eq!(stopped.reason.as_deref(), cancelled);
+    assert_eq!(
+        stopped.reason.as_ref().map(|reason| reason.code()),
+        cancelled
+    );
     assert!(
         !ctx.app
             .cancel_transcode_arguments_test(&admin)

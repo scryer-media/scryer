@@ -870,7 +870,10 @@ impl From<transcoding::compare::TranscodeComparison> for TranscodeComparisonPayl
             encoded_seconds: value.encoded_seconds,
             source_bytes: bytes(value.source_bytes),
             encode_bytes: bytes(value.encode_bytes),
-            reason: value.reason,
+            reason: value
+                .reason
+                .as_ref()
+                .map(|reason| reason.code().to_string()),
             error_output: value.error_output,
         }
     }
@@ -954,7 +957,10 @@ impl From<domain::arguments_test::ArgumentsTest> for TranscodeArgumentsTestPaylo
                 .map(|frames| i32::try_from(frames).unwrap_or(i32::MAX)),
             seconds: value.seconds,
             error_output: value.error_output,
-            reason: value.reason,
+            reason: value
+                .reason
+                .as_ref()
+                .map(|reason| reason.code().to_string()),
             argument: value.argument,
             accepted: value.accepted,
         }

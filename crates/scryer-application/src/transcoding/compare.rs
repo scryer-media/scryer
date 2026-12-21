@@ -26,6 +26,9 @@ use scryer_transcode_link::api::Target;
 use tracing::{debug, info, warn};
 
 use crate::disk::{Disk, Remove};
+use crate::transcode_profiles::arguments_test::refusal::{
+    TestEndReason, TranscodeTestReason, WorkerCode,
+};
 use crate::transcode_profiles::arguments_test::{TestMachine, refusal, unavailable_refusal};
 use crate::transcode_profiles::{TranscodeLevel, TranscodeProfile, TranscodeProfileDraft};
 use crate::transcoding::jobs::executor_ref;
@@ -140,9 +143,9 @@ pub struct TranscodeComparison {
     pub encoded_seconds: f64,
     pub source_bytes: Option<u64>,
     pub encode_bytes: Option<u64>,
-    /// Why a comparison failed: a code of [`refusal`], the worker's guard
-    /// code for a refused pass, or its pass end code.
-    pub reason: Option<String>,
+    /// Why a comparison failed: one of [`TranscodeTestReason`], the
+    /// worker's guard code for a refused pass, or its pass end code.
+    pub reason: Option<TestEndReason>,
     /// What the worker said of a failure, for people.
     pub error_output: Option<String>,
 }
@@ -162,7 +165,7 @@ struct Comparison {
     encoded_us: u64,
     state: ComparisonState,
     halves: HashMap<CompareHalf, HalfFile>,
-    reason: Option<String>,
+    reason: Option<TestEndReason>,
     error_output: Option<String>,
     /// The worker held while the comparison runs.
     slot: Option<TrialSlot>,
@@ -225,7 +228,7 @@ pub struct Comparisons {
 enum Ending {
     Ready,
     Failed {
-        reason: String,
+        reason: TestEndReason,
         error_output: Option<String>,
     },
 }
@@ -388,19 +391,21 @@ fn ending_of(end: &TranscodePassEnd, both_halves: bool) -> Ending {
     match end.outcome {
         TranscodePassOutcome::Done if both_halves => Ending::Ready,
         TranscodePassOutcome::Done => Ending::Failed {
-            reason: refusal::NO_ANSWER.to_string(),
+            reason: TranscodeTestReason::NoAnswer.into(),
             error_output: None,
         },
         TranscodePassOutcome::Refused => Ending::Failed {
-            reason: end.guard.clone().unwrap_or_else(|| end.code.clone()),
+            reason: TestEndReason::Worker(WorkerCode::of(
+                end.guard.clone().unwrap_or_else(|| end.code.clone()),
+            )),
             error_output: detail(),
         },
         TranscodePassOutcome::NotHeld | TranscodePassOutcome::Cancelled => Ending::Failed {
-            reason: refusal::CONNECTION_LOST.to_string(),
+            reason: TranscodeTestReason::ConnectionLost.into(),
             error_output: None,
         },
         TranscodePassOutcome::MappedReadFailed | TranscodePassOutcome::Failed => Ending::Failed {
-            reason: end.code.clone(),
+            reason: TestEndReason::Worker(WorkerCode::of(end.code.clone())),
             error_output: detail(),
         },
     }
@@ -829,9 +834,9 @@ impl AppUseCase {
 
     /// A comparison ended on its worker without a pass end: the worker
     /// refused it, its source changed, or the worker no longer holds it.
-    pub fn comparison_ended_early(&self, worker_id: &str, id: &str, reason: &str) {
+    pub fn comparison_ended_early(&self, worker_id: &str, id: &str, reason: TranscodeTestReason) {
         let ending = Ending::Failed {
-            reason: reason.to_string(),
+            reason: reason.into(),
             error_output: None,
         };
         if self
@@ -842,7 +847,7 @@ impl AppUseCase {
             info!(
                 worker_id,
                 comparison = id,
-                reason,
+                reason = reason.code(),
                 "a comparison ended early"
             );
             self.expire_comparison_later(id);
@@ -875,7 +880,7 @@ impl AppUseCase {
         let compares = &self.transcode_queue().compares;
         let worker = compares.worker_of(id);
         let ending = Ending::Failed {
-            reason: refusal::NO_ANSWER.to_string(),
+            reason: TranscodeTestReason::NoAnswer.into(),
             error_output: None,
         };
         if compares.end(None, id, ending) {

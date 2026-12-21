@@ -4481,7 +4481,7 @@ impl AppUseCase {
             self.comparison_ended_early(
                 worker_id,
                 job_id,
-                crate::transcode_profiles::arguments_test::refusal::CONNECTION_LOST,
+                crate::transcode_profiles::arguments_test::refusal::TranscodeTestReason::ConnectionLost,
             );
             return Ok(TranscodeRunAnswer::Drop {
                 job_id: job_id.to_string(),
@@ -4992,11 +4992,11 @@ impl AppUseCase {
         refused: TranscodeWorkerRefusal,
     ) -> AppResult<()> {
         if crate::transcoding::compare::is_compare_job(job_id) {
-            use crate::transcode_profiles::arguments_test::refusal as test_refusal;
+            use crate::transcode_profiles::arguments_test::refusal::TranscodeTestReason;
             let reason = match refused {
-                TranscodeWorkerRefusal::HoldsAnother => test_refusal::MACHINE_BUSY,
+                TranscodeWorkerRefusal::HoldsAnother => TranscodeTestReason::MachineBusy,
                 TranscodeWorkerRefusal::SourceSizeOutOfRange | TranscodeWorkerRefusal::Other => {
-                    test_refusal::MACHINE_UNABLE
+                    TranscodeTestReason::MachineUnable
                 }
             };
             self.comparison_ended_early(worker_id, job_id, reason);
@@ -5056,7 +5056,7 @@ impl AppUseCase {
             self.comparison_ended_early(
                 worker_id,
                 job_id,
-                crate::transcode_profiles::arguments_test::refusal::SOURCE_CHANGED,
+                crate::transcode_profiles::arguments_test::refusal::TranscodeTestReason::SourceChanged,
             );
             return Ok(());
         }
