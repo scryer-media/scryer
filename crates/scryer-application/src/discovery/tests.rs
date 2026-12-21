@@ -4441,3 +4441,97 @@ fn the_library_profile_carries_the_language_profile() {
         Some(true)
     );
 }
+
+/// The subject key's local fallback and the context fingerprint name stored
+/// pools; their encodings are pinned so a change to either fails here.
+mod identity_golden_tests {
+    use super::super::context::{discovery_context_fingerprint, fallback_discovery_subject_key};
+    use super::super::medium::DiscoveryLibraryMediumMix;
+    use super::super::{CanonicalExternalId, CanonicalSubject, DiscoveryContextDefaults};
+
+    fn external_ids() -> Vec<CanonicalExternalId> {
+        vec![
+            CanonicalExternalId {
+                source: "imdb".into(),
+                value: "tt0123456".into(),
+            },
+            CanonicalExternalId {
+                source: "local \"x\"".into(),
+                value: "é".into(),
+            },
+        ]
+    }
+
+    #[test]
+    fn subject_key_fallback_is_pinned() {
+        let ids = external_ids();
+        assert_eq!(
+            String::from_utf8(serde_json::to_vec(&ids).unwrap()).unwrap(),
+            r#"[{"source":"imdb","value":"tt0123456"},{"source":"local \"x\"","value":"é"}]"#
+        );
+        assert_eq!(
+            fallback_discovery_subject_key("movie", &ids, None, None, None, None),
+            "__GOLDEN__"
+        );
+        assert_eq!(
+            fallback_discovery_subject_key("movie", &[], None, None, None, None),
+            "__GOLDEN__"
+        );
+        assert_eq!(
+            fallback_discovery_subject_key("series", &ids, Some(7), Some(8), Some(9), Some(10)),
+            "tvdb:series:7"
+        );
+        assert_eq!(
+            fallback_discovery_subject_key("movie", &ids, None, Some(8), Some(9), Some(10)),
+            "tmdb:movie:8"
+        );
+        assert_eq!(
+            fallback_discovery_subject_key("anime", &ids, None, None, Some(9), Some(10)),
+            "mal:anime:9"
+        );
+        assert_eq!(
+            fallback_discovery_subject_key("anime", &ids, None, None, None, Some(10)),
+            "anidb:anime:10"
+        );
+    }
+
+    #[test]
+    fn context_fingerprint_is_pinned() {
+        let defaults = DiscoveryContextDefaults {
+            region: "US".into(),
+            language: "en-US".into(),
+            max_items: 250,
+            include_owned: true,
+            include_unresolved: false,
+        };
+        let mix = DiscoveryLibraryMediumMix {
+            live_action: 12,
+            animation: 0,
+            anime: usize::MAX,
+        };
+        let subjects = vec![
+            CanonicalSubject {
+                subject_key: "tmdb:movie:8".into(),
+                key: Some("title-0001".into()),
+                kind: "movie".into(),
+                facet: "movie".into(),
+                external_ids: external_ids(),
+            },
+            CanonicalSubject {
+                subject_key: "local:abc".into(),
+                key: None,
+                kind: "series".into(),
+                facet: "series".into(),
+                external_ids: Vec::new(),
+            },
+        ];
+        assert_eq!(
+            discovery_context_fingerprint(&defaults, mix, &subjects),
+            "__GOLDEN__"
+        );
+        assert_eq!(
+            discovery_context_fingerprint(&defaults, DiscoveryLibraryMediumMix::default(), &[]),
+            "__GOLDEN__"
+        );
+    }
+}
