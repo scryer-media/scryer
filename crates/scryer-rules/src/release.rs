@@ -22,6 +22,9 @@ pub enum RulesError {
     InvalidOutput(String),
     #[error("serialization error: {0}")]
     Serialization(#[from] serde_json::Error),
+    /// A JSON document read or written through the shared codec failed.
+    #[error("serialization error: {0}")]
+    Json(#[from] scryer_codec::json::JsonError),
     #[error("input document too large: {size} bytes exceeds limit of {limit}")]
     InputTooLarge { size: usize, limit: usize },
 }
@@ -204,6 +207,7 @@ pub struct ReleaseDoc {
     pub thumbs_up: Option<i32>,
     pub thumbs_down: Option<i32>,
     /// Arbitrary plugin-supplied metadata, accessible as `input.release.extra.*` in Rego.
+    // Open plugin metadata with no fixed shape, passed to the engine as is.
     #[serde(default, skip_serializing_if = "HashMap::is_empty")]
     pub extra: HashMap<String, serde_json::Value>,
 }
@@ -305,15 +309,49 @@ pub struct BuiltinScoreDoc {
     pub codes: Vec<String>,
 }
 
-/// One field of the serialized input's `builtin_score` object.
+/// One field of the engine input's `builtin_score` object. The input's
+/// containers are shared between clones, so writing through this copies only
+/// the input object and its `builtin_score`.
 fn builtin_score_field<'a>(
-    document: &'a mut serde_json::Value,
+    document: &'a mut Value,
     field: &str,
-) -> Result<&'a mut serde_json::Value, RulesError> {
+) -> Result<&'a mut Value, RulesError> {
+    let missing = || RulesError::Evaluation(format!("builtin score has no {field}"));
     document
-        .get_mut("builtin_score")
-        .and_then(|score| score.get_mut(field))
-        .ok_or_else(|| RulesError::Evaluation(format!("builtin score has no {field}")))
+        .as_object_mut()
+        .ok()
+        .and_then(|input| input.get_mut(&Value::from("builtin_score")))
+        .and_then(|score| score.as_object_mut().ok())
+        .and_then(|score| score.get_mut(&Value::from(field)))
+        .ok_or_else(missing)
+}
+
+/// An integer as the engine reads it from a serialized input: non-negative
+/// values are unsigned and negative ones signed, as JSON numbers decode.
+fn engine_integer(value: i64) -> Value {
+    match u64::try_from(value) {
+        Ok(unsigned) => Value::from(unsigned),
+        Err(_) => Value::from(value),
+    }
+}
+
+/// The release input as the engine reads it, with the facts it could not
+/// observe.
+fn release_engine_input(
+    input: &UserRuleInput,
+) -> Result<(Value, std::collections::BTreeMap<String, String>), RulesError> {
+    // Engine documents are serde_json values; see
+    // `runtime::bounded_input_document`.
+    let document = serde_json::to_value(input)?;
+    let unobservable = if ReleaseFamily::TRACKS_REFERENCED_FACTS {
+        crate::policy::observation::unobservable_facts_in(
+            &document,
+            ReleaseFamily::NESTED_FACT_SECTIONS,
+        )
+    } else {
+        std::collections::BTreeMap::new()
+    };
+    Ok((Value::from(document), unobservable))
 }
 
 /// A single scoring entry produced by a user rule.
@@ -478,10 +516,25 @@ impl PolicyRecord for UserPolicy {
         let (literal, tail) = rest
             .split_once("\ntrash_group_prefix :=")
             .expect("verified group table");
-        let table: serde_json::Value = serde_json::from_str(literal)?;
-        let data = serde_json::json!({"scryer":{"rules":{"user":{(&self.id):{"trash_group_exact":table}}}}});
+        // The table literal is decoded straight into the engine's value and
+        // nested under this rule's data path.
+        let table: Value = scryer_codec::json::from_str(literal)?;
+        let data = [
+            "trash_group_exact",
+            self.id.as_str(),
+            "user",
+            "rules",
+            "scryer",
+        ]
+        .into_iter()
+        .fold(table, |inner, key| {
+            Value::from(std::collections::BTreeMap::from([(
+                Value::from(key),
+                inner,
+            )]))
+        });
         engine
-            .add_data(data.into())
+            .add_data(data)
             .map_err(|e| RulesError::Compilation(format!("{}: {e}", self.id)))?;
         // Import at the original public path. Other rules can still read the
         // table, and diagnostics below it retain their original line numbers.
@@ -689,14 +742,14 @@ impl UserRulesEngine {
                         .iter()
                         .map(|tag| tag.to_lowercase())
                         .collect::<Vec<_>>();
-                    policy.rego_source.push_str(&format!(
-                        "\nconfigured_tags := {}\n",
-                        serde_json::to_string(&tags).expect("string array serializes")
-                    ));
+                    let tags = scryer_codec::json::to_string(&tags)?;
+                    policy
+                        .rego_source
+                        .push_str(&format!("\nconfigured_tags := {tags}\n"));
                 }
-                policy
+                Ok(policy)
             })
-            .collect::<Vec<_>>();
+            .collect::<Result<Vec<_>, RulesError>>()?;
         let mut engine =
             Self::build_with_limits_and_observer(&configured, ReleaseFamily::limits(), observer)?;
         for rule in &mut engine.rules {
@@ -761,17 +814,17 @@ impl UserRulesEvaluator {
         facet: &str,
     ) -> Result<EvalResult, RulesError> {
         let outcome = if self.rules.iter().any(|rule| rule.extra.baseline) {
-            // The input is serialized once. The baseline phase reads the
-            // document with a zero subtotal; the additional phase reads the
-            // same document with the baseline subtotal and codes patched in.
-            let mut shared: Option<serde_json::Value> = None;
-            let mut baseline = self.evaluate_document_where(
+            // The input is built once. The baseline phase reads it with a
+            // zero subtotal; the additional phase reads the same input with
+            // the baseline subtotal and codes patched in. Engine values share
+            // their containers, so keeping the untouched input copies nothing.
+            let mut shared: Option<(Value, std::collections::BTreeMap<String, String>)> = None;
+            let mut baseline = self.evaluate_prepared_where(
                 |_| {
-                    let mut first = serde_json::to_value(input)?;
-                    let untouched = first.clone();
-                    *builtin_score_field(&mut first, "total")? = serde_json::Value::from(0);
-                    shared = Some(untouched);
-                    Ok(first)
+                    let (mut first, unobservable) = release_engine_input(input)?;
+                    shared = Some((first.clone(), unobservable.clone()));
+                    *builtin_score_field(&mut first, "total")? = engine_integer(0);
+                    Ok((first, unobservable))
                 },
                 facet,
                 "baseline",
@@ -784,28 +837,26 @@ impl UserRulesEvaluator {
                 .try_fold(0_i64, |sum, entry| sum.checked_add(i64::from(entry.delta)))
                 .ok_or_else(|| RulesError::Evaluation("baseline score overflow".into()))?;
             let total = subtotal.clamp(i64::from(i32::MIN), i64::from(i32::MAX)) as i32;
-            let baseline_codes: Vec<serde_json::Value> = baseline
+            let baseline_codes: Vec<Value> = baseline
                 .records
                 .iter()
                 .flat_map(|record| &record.decision)
-                .map(|entry| serde_json::Value::from(entry.code.clone()))
+                .map(|entry| Value::from(entry.code.clone()))
                 .collect();
-            let additional = self.evaluate_document_where(
+            let additional = self.evaluate_prepared_where(
                 |_| {
-                    let mut second = match shared {
-                        Some(document) => document,
-                        None => serde_json::to_value(input)?,
+                    let (mut second, unobservable) = match shared {
+                        Some(prepared) => prepared,
+                        None => release_engine_input(input)?,
                     };
-                    *builtin_score_field(&mut second, "total")? = serde_json::Value::from(total);
-                    match builtin_score_field(&mut second, "codes")? {
-                        serde_json::Value::Array(codes) => codes.extend(baseline_codes),
-                        _ => {
-                            return Err(RulesError::Evaluation(
-                                "builtin score codes are not a list".into(),
-                            ));
-                        }
-                    }
-                    Ok(second)
+                    *builtin_score_field(&mut second, "total")? = engine_integer(i64::from(total));
+                    builtin_score_field(&mut second, "codes")?
+                        .as_array_mut()
+                        .map_err(|_| {
+                            RulesError::Evaluation("builtin score codes are not a list".into())
+                        })?
+                        .extend(baseline_codes);
+                    Ok((second, unobservable))
                 },
                 facet,
                 "additional",

@@ -387,6 +387,8 @@ impl<F: PolicyFamily> PolicyEvaluator<F> {
                 if F::BOUND_INPUT {
                     runtime::bounded_input_document(input, limits)
                 } else {
+                    // Engine documents are serde_json values; see
+                    // `runtime::bounded_input_document`.
                     Ok(serde_json::to_value(input)?)
                 }
             },

@@ -468,7 +468,7 @@ fn build_input_catalog(
     contract_name: &str,
     nested_fact_sections: &[&str],
 ) -> RuleInputCatalog {
-    let contract: RuleInputContract = serde_json::from_str(contract_json)
+    let contract: RuleInputContract = scryer_codec::json::from_str(contract_json)
         .unwrap_or_else(|e| panic!("{contract_name} should be valid: {e}"));
 
     let mut known_paths = HashSet::new();
@@ -1726,6 +1726,7 @@ pub fn validate_user_rule_with_limits(
 
     // Dry-run against synthetic input
     let test_input = synthetic_test_input();
+    // Engine documents are serde_json values; see `runtime::bounded_input_document`.
     let input_value = serde_json::to_value(&test_input).map_err(RulesError::Serialization)?;
     engine.set_input(input_value.into());
 
@@ -1802,6 +1803,7 @@ pub fn validate_runtime_wrapper(
         return Ok(ValidationResult::compilation_error(e));
     }
 
+    // Engine documents are serde_json values; see `runtime::bounded_input_document`.
     let input_value =
         serde_json::to_value(synthetic_test_input()).map_err(RulesError::Serialization)?;
     engine.set_input(input_value.into());
@@ -1923,6 +1925,7 @@ pub fn validate_lifecycle_rule(
         .with_warnings(warnings));
     }
 
+    // Engine documents are serde_json values; see `runtime::bounded_input_document`.
     let input_value = serde_json::to_value(lifecycle::synthetic_lifecycle_input())
         .map_err(RulesError::Serialization)?;
     engine.set_input(input_value.into());
@@ -2067,6 +2070,7 @@ pub fn validate_request_rule(
         .with_warnings(warnings));
     }
 
+    // Engine documents are serde_json values; see `runtime::bounded_input_document`.
     let input_value = serde_json::to_value(request::synthetic_request_input())
         .map_err(RulesError::Serialization)?;
     engine.set_input(input_value.into());

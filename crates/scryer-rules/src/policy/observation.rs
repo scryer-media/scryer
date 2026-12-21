@@ -98,6 +98,8 @@ impl<T: Serialize> Observation<T> {
 
 /// One serialized fact snapshot: the envelope map and the bare map derived
 /// from it.
+// Fact envelopes are read off the serialized engine document, which is a
+// serde_json value (see `runtime::bounded_input_document`).
 pub struct SerializedFacts {
     /// `input.observations` — every fact, envelope and all.
     pub observations: serde_json::Map<String, serde_json::Value>,

@@ -6629,6 +6629,7 @@ dependencies = [
  "blake3",
  "chrono",
  "regorus",
+ "scryer-codec",
  "serde",
  "serde_json",
  "thiserror 2.0.21",

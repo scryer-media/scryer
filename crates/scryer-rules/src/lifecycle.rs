@@ -1143,6 +1143,8 @@ impl LifecycleTitleDocument {
         }
         let bytes = crate::runtime::serialized_len(title_input).ok()?;
         let subject_bytes = crate::runtime::serialized_len(&title_input.subject).ok()?;
+        // The engine takes a deserializable document; see
+        // `runtime::bounded_input_document` for why it is a serde_json value.
         let document = serde_json::to_value(title_input).ok()?;
         let unobservable = crate::policy::observation::unobservable_facts(&document);
         let serde_json::Value::Object(document) = document else {
@@ -1182,6 +1184,8 @@ impl LifecycleTitleDocument {
                 limit: limits.max_input_bytes,
             });
         }
+        // Engine documents are serde_json values; see
+        // `runtime::bounded_input_document`.
         let narrow = serde_json::to_value(narrow)?;
         let mut unobservable = self.unobservable.clone();
         unobservable.extend(

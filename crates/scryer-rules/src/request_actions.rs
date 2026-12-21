@@ -473,6 +473,7 @@ impl RequestHeadSpec {
     pub fn fill_template(&self, helper: &str, items: &[&str]) -> String {
         let literal = |item: &str| match self.value_kind {
             RequestValueKind::Number | RequestValueKind::NumberList => item.to_string(),
+            // A Rego string literal is a JSON string; escaping text cannot fail.
             _ => serde_json::Value::String(item.to_string()).to_string(),
         };
         let literals: Vec<String> = items.iter().map(|item| literal(item)).collect();

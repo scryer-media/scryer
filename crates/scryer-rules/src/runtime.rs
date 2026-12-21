@@ -131,13 +131,16 @@ pub(crate) fn bounded_input_document<T: Serialize + ?Sized>(
             limit: limits.max_input_bytes,
         });
     }
+    // The engine takes a deserializable document and has no serializer of
+    // its own, so the typed input is built as a serde_json value; reading
+    // text back instead would widen `f32` fields differently.
     Ok(serde_json::to_value(input)?)
 }
 
 /// The length of a value's serialized text, counted without keeping it.
 pub(crate) fn serialized_len<T: Serialize + ?Sized>(value: &T) -> Result<usize, RulesError> {
     let mut counter = ByteCounter(0);
-    serde_json::to_writer(&mut counter, value)?;
+    scryer_codec::json::to_writer(&mut counter, value)?;
     Ok(counter.0)
 }
 
