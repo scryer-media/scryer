@@ -1618,7 +1618,7 @@ pub enum FillerPolicyValue {
 }
 
 impl FillerPolicyValue {
-    // Stored as a settings string / structured title tag by the application.
+    // The code a library setting and a title's own setting store.
     pub fn as_app_str(self) -> &'static str {
         match self {
             Self::DownloadAll => "download_all",
@@ -1665,7 +1665,7 @@ pub enum ReleaseNumberingValue {
 }
 
 impl ReleaseNumberingValue {
-    // Stored as the `scryer:release-numbering:` structured title tag.
+    // The code the title's release numbering column stores.
     pub fn as_app_str(self) -> &'static str {
         match self {
             Self::Auto => "auto",
@@ -1718,7 +1718,7 @@ pub enum LibraryNumberingValue {
 }
 
 impl LibraryNumberingValue {
-    // Stored as the `scryer:library-numbering:` structured title tag.
+    // The code the title's library numbering column stores.
     pub fn as_app_str(self) -> &'static str {
         match self {
             Self::Official => "official",
