@@ -18,6 +18,7 @@ use super::{TranscodeJob, refusal};
 use crate::disk::{Disk, EntryKind, Open, PathReading};
 use crate::stored_paths::{path_to_stored_string, stored_path_to_path_buf};
 use crate::transcode_profiles::TranscodeOriginal;
+use crate::transcode_profiles::refusal::TranscodeProfileReason;
 use crate::types::TitleMediaFile;
 use crate::{AppError, AppUseCase, RefusalFact};
 
@@ -316,8 +317,10 @@ async fn quality_profile_original_choice(
         .list_quality_profile_transcodings()
         .await
         .map_err(|error| {
-            if error.validation_reason()
-                == Some(crate::transcode_profiles::refusal::ORIGINAL_NOT_CHOSEN)
+            if error
+                .validation_reason()
+                .and_then(TranscodeProfileReason::from_code)
+                == Some(TranscodeProfileReason::OriginalNotChosen)
             {
                 PlacementFailure::new(
                     TranscodeJobReason::OriginalNotChosen,

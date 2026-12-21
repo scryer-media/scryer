@@ -9,47 +9,137 @@
 //! A refusal about one setting names it in the `field` extension, as the
 //! setting's path in the profile input (`video.qualityScale`, say).
 
-/// The profile has no name.
-pub const NAME_REQUIRED: &str = "TRANSCODE_PROFILE_NAME_REQUIRED";
-/// The profile's name is longer than a name may be.
-pub const NAME_TOO_LONG: &str = "TRANSCODE_PROFILE_NAME_TOO_LONG";
-/// Another transcode profile already has this name.
-pub const NAME_TAKEN: &str = "TRANSCODE_PROFILE_NAME_TAKEN";
-/// No transcode profile has the given id.
-pub const NOT_FOUND: &str = "TRANSCODE_PROFILE_NOT_FOUND";
-/// A setting was given that the profile's level does not offer.
-pub const SETTING_NOT_AT_LEVEL: &str = "TRANSCODE_PROFILE_SETTING_NOT_AT_LEVEL";
-/// A setting the profile's level asks for was not given.
-pub const SETTING_REQUIRED: &str = "TRANSCODE_PROFILE_SETTING_REQUIRED";
-/// The video quality is outside the 1 to 10 scale.
-pub const QUALITY_OUT_OF_RANGE: &str = "TRANSCODE_PROFILE_QUALITY_OUT_OF_RANGE";
-/// The audio bitrate per channel is not one of the offered values.
-pub const AUDIO_BITRATE_NOT_OFFERED: &str = "TRANSCODE_PROFILE_AUDIO_BITRATE_NOT_OFFERED";
-/// A quality profile still uses the transcode profile.
-pub const IN_USE: &str = "TRANSCODE_PROFILE_IN_USE";
-/// No quality profile has the given id.
-pub const QUALITY_PROFILE_NOT_FOUND: &str = "TRANSCODE_PROFILE_QUALITY_PROFILE_NOT_FOUND";
-/// The quality profile is a built-in default that has not been saved, so a
-/// choice for it has nowhere to be kept.
-pub const QUALITY_PROFILE_NOT_SAVED: &str = "TRANSCODE_PROFILE_QUALITY_PROFILE_NOT_SAVED";
-/// A transcode profile was named for a quality profile without choosing
-/// whether the original is kept or deleted. There is no default.
-pub const ORIGINAL_NOT_CHOSEN: &str = "TRANSCODE_PROFILE_ORIGINAL_NOT_CHOSEN";
-/// A setting holds a value no transcode carries out yet
-/// ([`super::not_carried_out`]); the setting travels as the `field` fact.
-pub const SETTING_NOT_CARRIED_OUT: &str = "TRANSCODE_PROFILE_SETTING_NOT_CARRIED_OUT";
-/// A setting was given that the profile's kind does not take: a Remux
-/// profile takes no level, video, audio or Expert arguments.
-pub const SETTING_NOT_FOR_KIND: &str = "TRANSCODE_PROFILE_SETTING_NOT_FOR_KIND";
-/// An Encode profile converts nothing: it copies the video and every audio
-/// track, or at Expert gives no arguments for either.
-pub const NOTHING_TO_ENCODE: &str = "TRANSCODE_PROFILE_NOTHING_TO_ENCODE";
-/// The actor may not write Expert ffmpeg arguments: that takes the system
-/// settings permission as well as the catalog settings one.
-pub const EXPERT_NOT_PERMITTED: &str = "TRANSCODE_PROFILE_EXPERT_NOT_PERMITTED";
-/// The video format writes 8-bit SDR only (H.264), and the profile asks
-/// for another dynamic range or bit depth; `field` names the setting.
-pub const SDR_ONLY_FORMAT: &str = "TRANSCODE_PROFILE_SDR_ONLY_FORMAT";
+/// A condition a transcode profile request is refused on: one variant per condition, each with its stable wire code.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum TranscodeProfileReason {
+    /// The profile has no name.
+    NameRequired,
+    /// The profile's name is longer than a name may be.
+    NameTooLong,
+    /// Another transcode profile already has this name.
+    NameTaken,
+    /// No transcode profile has the given id.
+    NotFound,
+    /// A setting was given that the profile's level does not offer.
+    SettingNotAtLevel,
+    /// A setting the profile's level asks for was not given.
+    SettingRequired,
+    /// The video quality is outside the 1 to 10 scale.
+    QualityOutOfRange,
+    /// The audio bitrate per channel is not one of the offered values.
+    AudioBitrateNotOffered,
+    /// A quality profile still uses the transcode profile.
+    InUse,
+    /// No quality profile has the given id.
+    QualityProfileNotFound,
+    /// The quality profile is a built-in default that has not been saved, so a
+    /// choice for it has nowhere to be kept.
+    QualityProfileNotSaved,
+    /// A transcode profile was named for a quality profile without choosing
+    /// whether the original is kept or deleted. There is no default.
+    OriginalNotChosen,
+    /// A setting holds a value no transcode carries out yet
+    /// ([`super::not_carried_out`]); the setting travels as the `field` fact.
+    SettingNotCarriedOut,
+    /// A setting was given that the profile's kind does not take: a Remux
+    /// profile takes no level, video, audio or Expert arguments.
+    SettingNotForKind,
+    /// An Encode profile converts nothing: it copies the video and every audio
+    /// track, or at Expert gives no arguments for either.
+    NothingToEncode,
+    /// The actor may not write Expert ffmpeg arguments: that takes the system
+    /// settings permission as well as the catalog settings one.
+    ExpertNotPermitted,
+    /// The video format writes 8-bit SDR only (H.264), and the profile asks
+    /// for another dynamic range or bit depth; `field` names the setting.
+    SdrOnlyFormat,
+}
+
+impl TranscodeProfileReason {
+    /// Every variant, in the order the codes are listed.
+    pub const ALL: [Self; 17] = [
+        Self::NameRequired,
+        Self::NameTooLong,
+        Self::NameTaken,
+        Self::NotFound,
+        Self::SettingNotAtLevel,
+        Self::SettingRequired,
+        Self::QualityOutOfRange,
+        Self::AudioBitrateNotOffered,
+        Self::InUse,
+        Self::QualityProfileNotFound,
+        Self::QualityProfileNotSaved,
+        Self::OriginalNotChosen,
+        Self::SettingNotCarriedOut,
+        Self::SettingNotForKind,
+        Self::NothingToEncode,
+        Self::ExpertNotPermitted,
+        Self::SdrOnlyFormat,
+    ];
+
+    /// The stable wire code.
+    pub const fn code(self) -> &'static str {
+        match self {
+            Self::NameRequired => "TRANSCODE_PROFILE_NAME_REQUIRED",
+            Self::NameTooLong => "TRANSCODE_PROFILE_NAME_TOO_LONG",
+            Self::NameTaken => "TRANSCODE_PROFILE_NAME_TAKEN",
+            Self::NotFound => "TRANSCODE_PROFILE_NOT_FOUND",
+            Self::SettingNotAtLevel => "TRANSCODE_PROFILE_SETTING_NOT_AT_LEVEL",
+            Self::SettingRequired => "TRANSCODE_PROFILE_SETTING_REQUIRED",
+            Self::QualityOutOfRange => "TRANSCODE_PROFILE_QUALITY_OUT_OF_RANGE",
+            Self::AudioBitrateNotOffered => "TRANSCODE_PROFILE_AUDIO_BITRATE_NOT_OFFERED",
+            Self::InUse => "TRANSCODE_PROFILE_IN_USE",
+            Self::QualityProfileNotFound => "TRANSCODE_PROFILE_QUALITY_PROFILE_NOT_FOUND",
+            Self::QualityProfileNotSaved => "TRANSCODE_PROFILE_QUALITY_PROFILE_NOT_SAVED",
+            Self::OriginalNotChosen => "TRANSCODE_PROFILE_ORIGINAL_NOT_CHOSEN",
+            Self::SettingNotCarriedOut => "TRANSCODE_PROFILE_SETTING_NOT_CARRIED_OUT",
+            Self::SettingNotForKind => "TRANSCODE_PROFILE_SETTING_NOT_FOR_KIND",
+            Self::NothingToEncode => "TRANSCODE_PROFILE_NOTHING_TO_ENCODE",
+            Self::ExpertNotPermitted => "TRANSCODE_PROFILE_EXPERT_NOT_PERMITTED",
+            Self::SdrOnlyFormat => "TRANSCODE_PROFILE_SDR_ONLY_FORMAT",
+        }
+    }
+
+    /// The variant a code names; `None` for a code this build does not know.
+    pub fn from_code(code: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|variant| variant.code() == code)
+    }
+}
+
+/// The code of [`TranscodeProfileReason::NameRequired`].
+pub const NAME_REQUIRED: &str = TranscodeProfileReason::NameRequired.code();
+/// The code of [`TranscodeProfileReason::NameTooLong`].
+pub const NAME_TOO_LONG: &str = TranscodeProfileReason::NameTooLong.code();
+/// The code of [`TranscodeProfileReason::NameTaken`].
+pub const NAME_TAKEN: &str = TranscodeProfileReason::NameTaken.code();
+/// The code of [`TranscodeProfileReason::NotFound`].
+pub const NOT_FOUND: &str = TranscodeProfileReason::NotFound.code();
+/// The code of [`TranscodeProfileReason::SettingNotAtLevel`].
+pub const SETTING_NOT_AT_LEVEL: &str = TranscodeProfileReason::SettingNotAtLevel.code();
+/// The code of [`TranscodeProfileReason::SettingRequired`].
+pub const SETTING_REQUIRED: &str = TranscodeProfileReason::SettingRequired.code();
+/// The code of [`TranscodeProfileReason::QualityOutOfRange`].
+pub const QUALITY_OUT_OF_RANGE: &str = TranscodeProfileReason::QualityOutOfRange.code();
+/// The code of [`TranscodeProfileReason::AudioBitrateNotOffered`].
+pub const AUDIO_BITRATE_NOT_OFFERED: &str = TranscodeProfileReason::AudioBitrateNotOffered.code();
+/// The code of [`TranscodeProfileReason::InUse`].
+pub const IN_USE: &str = TranscodeProfileReason::InUse.code();
+/// The code of [`TranscodeProfileReason::QualityProfileNotFound`].
+pub const QUALITY_PROFILE_NOT_FOUND: &str = TranscodeProfileReason::QualityProfileNotFound.code();
+/// The code of [`TranscodeProfileReason::QualityProfileNotSaved`].
+pub const QUALITY_PROFILE_NOT_SAVED: &str = TranscodeProfileReason::QualityProfileNotSaved.code();
+/// The code of [`TranscodeProfileReason::OriginalNotChosen`].
+pub const ORIGINAL_NOT_CHOSEN: &str = TranscodeProfileReason::OriginalNotChosen.code();
+/// The code of [`TranscodeProfileReason::SettingNotCarriedOut`].
+pub const SETTING_NOT_CARRIED_OUT: &str = TranscodeProfileReason::SettingNotCarriedOut.code();
+/// The code of [`TranscodeProfileReason::SettingNotForKind`].
+pub const SETTING_NOT_FOR_KIND: &str = TranscodeProfileReason::SettingNotForKind.code();
+/// The code of [`TranscodeProfileReason::NothingToEncode`].
+pub const NOTHING_TO_ENCODE: &str = TranscodeProfileReason::NothingToEncode.code();
+/// The code of [`TranscodeProfileReason::ExpertNotPermitted`].
+pub const EXPERT_NOT_PERMITTED: &str = TranscodeProfileReason::ExpertNotPermitted.code();
+/// The code of [`TranscodeProfileReason::SdrOnlyFormat`].
+pub const SDR_ONLY_FORMAT: &str = TranscodeProfileReason::SdrOnlyFormat.code();
 
 /// Every reason owned by transcode profiles. Expert argument text is
 /// refused with the transcode command's own `GUARD_EXPERT_*` codes.
@@ -109,6 +199,49 @@ mod tests {
             );
             assert!(unique.insert(reason), "{reason} is listed twice");
         }
+    }
+
+    #[test]
+    fn every_reason_has_one_listed_code_that_reads_back() {
+        assert_eq!(TranscodeProfileReason::ALL.len(), ALL.len());
+        for (reason, code) in TranscodeProfileReason::ALL.into_iter().zip(ALL) {
+            assert_eq!(reason.code(), *code);
+            assert_eq!(TranscodeProfileReason::from_code(code), Some(reason));
+        }
+        assert_eq!(
+            TranscodeProfileReason::from_code("TRANSCODE_PROFILE_SYNTHETIC"),
+            None
+        );
+    }
+
+    #[test]
+    fn released_codes_are_unchanged() {
+        let codes: Vec<&str> = TranscodeProfileReason::ALL
+            .into_iter()
+            .map(TranscodeProfileReason::code)
+            .collect();
+        assert_eq!(
+            codes,
+            [
+                "TRANSCODE_PROFILE_NAME_REQUIRED",
+                "TRANSCODE_PROFILE_NAME_TOO_LONG",
+                "TRANSCODE_PROFILE_NAME_TAKEN",
+                "TRANSCODE_PROFILE_NOT_FOUND",
+                "TRANSCODE_PROFILE_SETTING_NOT_AT_LEVEL",
+                "TRANSCODE_PROFILE_SETTING_REQUIRED",
+                "TRANSCODE_PROFILE_QUALITY_OUT_OF_RANGE",
+                "TRANSCODE_PROFILE_AUDIO_BITRATE_NOT_OFFERED",
+                "TRANSCODE_PROFILE_IN_USE",
+                "TRANSCODE_PROFILE_QUALITY_PROFILE_NOT_FOUND",
+                "TRANSCODE_PROFILE_QUALITY_PROFILE_NOT_SAVED",
+                "TRANSCODE_PROFILE_ORIGINAL_NOT_CHOSEN",
+                "TRANSCODE_PROFILE_SETTING_NOT_CARRIED_OUT",
+                "TRANSCODE_PROFILE_SETTING_NOT_FOR_KIND",
+                "TRANSCODE_PROFILE_NOTHING_TO_ENCODE",
+                "TRANSCODE_PROFILE_EXPERT_NOT_PERMITTED",
+                "TRANSCODE_PROFILE_SDR_ONLY_FORMAT",
+            ]
+        );
     }
 
     #[test]
