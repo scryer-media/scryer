@@ -7881,12 +7881,14 @@ const de: LocaleDictionary = {
     "Wartet auf freien Speicherplatz im Scryer-Arbeitsordner für Transkodierungen.",
   "transcoding.job.reason.passEnd.stopTimedOut":
     "Die Kodierung ist wiederholt fehlgeschlagen: ffmpeg hat auf die Aufforderung hin nicht angehalten. Der Worker übernimmt keine andere Kodierung, bis es beendet ist.",
+  "transcoding.job.reason.passEnd.fieldScanTimedOut":
+    "Die Kodierung ist wiederholt fehlgeschlagen: Die Stichproben der Quellbilder, die zeigen sollen, ob sie interlaced sind, wurden nicht rechtzeitig fertig.",
   "transcoding.job.reason.sourceInterlaced":
-    "Das Quellvideo ist im Zeilensprungverfahren, und eine Transkodierung entfernt den Zeilensprung noch nicht, daher wurde der Auftrag nicht gestartet.",
+    "Das Quellvideo ist im Zeilensprungverfahren. Bei einer Kodierung mit einem Experte-Profil oder einer Quelle unbekannter Länge wird der Zeilensprung nicht entfernt, daher wurde der Auftrag nicht gestartet.",
   "transcoding.job.reason.sourceInterlacedOrder":
-    "Das Quellvideo ist im Zeilensprungverfahren ({{order}}), und eine Transkodierung entfernt den Zeilensprung noch nicht, daher wurde der Auftrag nicht gestartet.",
+    "Das Quellvideo ist im Zeilensprungverfahren ({{order}}). Bei einer Kodierung mit einem Experte-Profil oder einer Quelle unbekannter Länge wird der Zeilensprung nicht entfernt, daher wurde der Auftrag nicht gestartet.",
   "transcoding.job.reason.sourceInterlacedCounted":
-    "Das Quellvideo ist im Zeilensprungverfahren: {{interlaced}} von {{pictures}} gelesenen Bildern sind im Zeilensprung. Eine Transkodierung entfernt den Zeilensprung noch nicht, daher wurde der Auftrag nicht gestartet.",
+    "Das Quellvideo ist im Zeilensprungverfahren: {{interlaced}} von {{pictures}} gelesenen Bildern sind im Zeilensprung. Bei einer Kodierung mit einem Experte-Profil oder einer Quelle unbekannter Länge wird der Zeilensprung nicht entfernt, daher wurde der Auftrag nicht gestartet.",
   "transcoding.job.reason.sourceScanUnknown":
     "Die Analyse hat die Bilder des Quellvideos nicht gelesen und kann daher nicht feststellen, ob sie im Zeilensprungverfahren sind. Eine erneute Analyse der Datei klärt das.",
   "transcoding.job.reason.sourceScanUnknownCodec":
@@ -16146,6 +16148,17 @@ const de: LocaleDictionary = {
   "transcoding.record.hdr.KEPT_WITHOUT_METADATA":
     "HDR beibehalten, ohne Mastering-Metadaten",
   "transcoding.record.hdr.TONE_MAPPED": "HDR in SDR umgewandelt",
+  "transcoding.record.fields": "Zeilensprung",
+  "transcoding.record.fields.PROGRESSIVE": "Progressiv, unverändert",
+  "transcoding.record.fields.SOFT_TELECINE":
+    "Film mit Pulldown-Flags, unverändert",
+  "transcoding.record.fields.HARD_TELECINE":
+    "Telecine-Film, Inverse Telecine auf die Filmbildrate",
+  "transcoding.record.fields.INTERLACED":
+    "Zeilensprung, mit Halbbildrate entfernt",
+  "transcoding.record.fields.MIXED":
+    "Gemischt oder unklar, Zeilensprung mit Halbbildrate entfernt",
+  "transcoding.record.fields.UNKNOWN": "Dieser Version unbekannt",
   "transcoding.record.bitDepth.SOURCE": "Wie Quelle",
   "transcoding.record.sourceBitDepth": "Bittiefe der Quelle",
   "transcoding.record.bits": "{{count}} Bit",

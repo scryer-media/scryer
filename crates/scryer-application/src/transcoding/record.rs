@@ -96,6 +96,28 @@ pub enum HdrOutcome {
     ToneMapped,
 }
 
+/// What the worker's samples of the source's pictures found, and so what
+/// the encode did with its fields.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum FieldsOutcome {
+    /// Whole frames: nothing was done.
+    Progressive,
+    /// Film flagged for 3:2 pulldown: decoded at film rate, nothing done.
+    SoftTelecine,
+    /// Film with the pulldown in its pictures: inverse telecined to film
+    /// rate.
+    HardTelecine,
+    /// Interlaced video: deinterlaced at field rate.
+    Interlaced,
+    /// Telecined film and interlaced video, or too little to tell:
+    /// deinterlaced at field rate.
+    Mixed,
+    /// A class this version does not know.
+    #[serde(other)]
+    Unknown,
+}
+
 /// The choices Scryer made that the profile did not spell out.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RecordChoices {
@@ -109,6 +131,10 @@ pub struct RecordChoices {
     pub preset: Option<PassPreset>,
     pub preset_source: Option<PresetSource>,
     pub hdr: Option<HdrOutcome>,
+    /// What the worker found the source's pictures to be, when it sampled
+    /// them for the run.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fields: Option<FieldsOutcome>,
     /// The depth the encode writes.
     pub bit_depth: Option<PlannedBitDepth>,
     /// The source's depth, when the analysis read it.
@@ -323,6 +349,10 @@ pub struct ReportedRun {
     /// The worker left out or shortened arguments past the link's bounds.
     pub cut: bool,
     pub ffmpeg: ReportedFfmpeg,
+    /// What the worker found the source's pictures to be, when it sampled
+    /// them before the encode.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fields: Option<FieldsOutcome>,
 }
 
 impl ReportedRun {
@@ -337,7 +367,13 @@ impl ReportedRun {
             arguments,
             cut: cut || dropped,
             ffmpeg,
+            fields: None,
         }
+    }
+
+    /// This report with what the worker found the source's pictures to be.
+    pub fn with_fields(self, fields: Option<FieldsOutcome>) -> Self {
+        Self { fields, ..self }
     }
 }
 
@@ -475,6 +511,12 @@ impl TranscodeRecord {
                 source_bit_depth: video.and_then(|video| video.source_bit_depth),
                 notices: plan.notices.clone(),
                 content: plan.content.clone(),
+                // What a pass before this one found; a pass that samples
+                // again reports its own.
+                fields: video
+                    .and_then(|video| video.fields)
+                    .and_then(|fields| fields.found)
+                    .map(|found| found.class),
                 ..RecordChoices::default()
             },
             input: None,
@@ -553,6 +595,9 @@ impl TranscodeRecord {
         input.cut = reported.cut;
         input.refused = None;
         input.origin = ArgumentsOrigin::ReportedByWorker;
+        if reported.fields.is_some() {
+            self.choices.fields = reported.fields;
+        }
         let (executor, worker, library) = self
             .tool
             .take()
@@ -826,6 +871,34 @@ mod tests {
         older["tool"].as_object_mut().unwrap().remove("worker");
         let read: TranscodeRecord = serde_json::from_value(older).unwrap();
         assert_eq!(read.tool.unwrap().worker, None);
+    }
+
+    #[test]
+    fn a_record_keeps_what_the_workers_field_samples_found() {
+        let mut record = record_of(
+            2,
+            EncoderInput::awaiting_report(&copy_pass()),
+            RecordExecutor::RemoteWorker,
+        );
+        let reported = ReportedRun::bounded(vec!["-y".to_string()], false, reported_ffmpeg())
+            .with_fields(Some(FieldsOutcome::HardTelecine));
+        assert!(record.with_reported(2, reported));
+        assert_eq!(record.choices.fields, Some(FieldsOutcome::HardTelecine));
+        let stored = serde_json::to_value(&record).unwrap();
+        assert_eq!(stored["choices"]["fields"], "hard_telecine");
+        let read: TranscodeRecord = serde_json::from_value(stored.clone()).unwrap();
+        assert_eq!(read.choices.fields, Some(FieldsOutcome::HardTelecine));
+
+        // A record written before records kept it reads without one, and a
+        // class a newer version stored reads as unknown.
+        let mut older = stored.clone();
+        older["choices"].as_object_mut().unwrap().remove("fields");
+        let read: TranscodeRecord = serde_json::from_value(older).unwrap();
+        assert_eq!(read.choices.fields, None);
+        let mut newer = stored;
+        newer["choices"]["fields"] = "a_later_class".into();
+        let read: TranscodeRecord = serde_json::from_value(newer).unwrap();
+        assert_eq!(read.choices.fields, Some(FieldsOutcome::Unknown));
     }
 
     #[test]

@@ -7563,12 +7563,14 @@ const hu: LocaleDictionary = {
     "Várakozás szabad helyre a Scryer átkódolási ideiglenes mappájában.",
   "transcoding.job.reason.passEnd.stopTimedOut":
     "A kódolás ismételten sikertelen volt: az ffmpeg nem állt le, amikor erre utasították. A feldolgozó addig nem vállal másik kódolást, amíg az be nem fejeződik.",
+  "transcoding.job.reason.passEnd.fieldScanTimedOut":
+    "A kódolás ismételten sikertelen volt: a forrás képeinek mintavétele, amely megmutatja, hogy váltottsorosak-e, nem fejeződött be időben.",
   "transcoding.job.reason.sourceInterlaced":
-    "A forrásvideó váltottsoros, és az átkódolás még nem szünteti meg a váltottsorosságot, ezért a feladat nem indult el.",
+    "A forrásvideó váltottsoros. Szakértő profilú kódolásnál, illetve ismeretlen hosszúságú forrás kódolásánál nem szűnik meg a váltottsorosság, ezért a feladat nem indult el.",
   "transcoding.job.reason.sourceInterlacedOrder":
-    "A forrásvideó váltottsoros ({{order}}), és az átkódolás még nem szünteti meg a váltottsorosságot, ezért a feladat nem indult el.",
+    "A forrásvideó váltottsoros ({{order}}). Szakértő profilú kódolásnál, illetve ismeretlen hosszúságú forrás kódolásánál nem szűnik meg a váltottsorosság, ezért a feladat nem indult el.",
   "transcoding.job.reason.sourceInterlacedCounted":
-    "A forrásvideó váltottsoros: a beolvasott {{pictures}} képből {{interlaced}} váltottsoros. Az átkódolás még nem szünteti meg a váltottsorosságot, ezért a feladat nem indult el.",
+    "A forrásvideó váltottsoros: a beolvasott {{pictures}} képből {{interlaced}} váltottsoros. Szakértő profilú kódolásnál, illetve ismeretlen hosszúságú forrás kódolásánál nem szűnik meg a váltottsorosság, ezért a feladat nem indult el.",
   "transcoding.job.reason.sourceScanUnknown":
     "Az elemzés nem olvasta be a forrásvideó képeit, így nem tudja megállapítani, hogy váltottsorosak-e. A fájl újbóli elemzése eldönti.",
   "transcoding.job.reason.sourceScanUnknownCodec":
@@ -15954,6 +15956,17 @@ const hu: LocaleDictionary = {
   "transcoding.record.hdr.KEPT_WITHOUT_METADATA":
     "HDR megtartva, a mastering-metaadatok nélkül",
   "transcoding.record.hdr.TONE_MAPPED": "HDR SDR-re konvertálva",
+  "transcoding.record.fields": "Váltottsorosság",
+  "transcoding.record.fields.PROGRESSIVE": "Progresszív, változatlanul hagyva",
+  "transcoding.record.fields.SOFT_TELECINE":
+    "Film pulldown-jelzőkkel, változatlanul hagyva",
+  "transcoding.record.fields.HARD_TELECINE":
+    "Telecine film, inverz telecine a film képkockasebességére",
+  "transcoding.record.fields.INTERLACED":
+    "Váltottsoros, félképsebességgel megszüntetve",
+  "transcoding.record.fields.MIXED":
+    "Vegyes vagy bizonytalan, félképsebességgel megszüntetve",
+  "transcoding.record.fields.UNKNOWN": "Ez a verzió nem ismeri",
   "transcoding.record.bitDepth.SOURCE": "Ugyanaz, mint a forrás",
   "transcoding.record.sourceBitDepth": "Forrás bitmélysége",
   "transcoding.record.bits": "{{count}} bit",

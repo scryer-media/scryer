@@ -38,16 +38,19 @@ use scryer_application::optical::OpticalPreviewStart;
 use scryer_application::optical::previews::{PREVIEW_RESOURCE, PREVIEW_RUN, is_preview_job};
 use scryer_application::optical::{OpticalReadReport, OpticalReaderKind, OpticalReaderTried};
 use scryer_application::transcoding::compare::{COMPARE_RUN, CompareHalf, CompareStart};
+use scryer_application::transcoding::jobs::plan::{FieldTreatment, FoundFields};
 use scryer_application::transcoding::jobs::served_taps::ServedTaps;
 use scryer_application::transcoding::jobs::{
     OpticalReadStart, TranscodePassEnd, TranscodePassOutcome, TranscodePiece, TranscodeRunAnswer,
     TranscodeSource, TranscodeSourceMode, TranscodeSourceUse, TranscodeStart,
     TranscodeWorkerRefusal, decode_link_json, encode_link_json, inside_transcode_scratch, refusal,
 };
-use scryer_application::transcoding::record::{ReportedFfmpeg, ReportedRun};
+use scryer_application::transcoding::record::{FieldsOutcome, ReportedFfmpeg, ReportedRun};
 use scryer_application::transcoding::storage_mappings::MappedSource;
 use scryer_application::transcoding::workers::FfmpegRelease;
 use scryer_application::{AppResult, AppUseCase};
+use scryer_transcode_command::Fields;
+use scryer_transcode_command::field_scan::{FieldClass, FieldScan};
 use scryer_transcode_link::accept::{
     JobGrant, Leases, PassLease, SourceLease, UploadLease, UploadLimits,
 };
@@ -582,7 +585,12 @@ pub fn pass_end(report: PassReport) -> TranscodePassEnd {
         attachments: report.attachments,
         carried: report.carried,
         exit_code: report.exit_code,
+        fields_found: report.fields.as_ref().and_then(fields_found),
         ran: report.ran.map(|ran| {
+            let fields = report
+                .fields
+                .as_ref()
+                .map(|scan| fields_outcome(scan.class));
             ReportedRun::bounded(
                 ran.argv,
                 ran.cut,
@@ -596,6 +604,7 @@ pub fn pass_end(report: PassReport) -> TranscodePassEnd {
                     source: convert::ffmpeg_source(ran.ffmpeg.source),
                 },
             )
+            .with_fields(fields)
         }),
         detail: report.detail,
         source: report.source.map(|source| TranscodeSourceUse {
@@ -606,6 +615,38 @@ pub fn pass_end(report: PassReport) -> TranscodePassEnd {
             },
             fallback: source.fallback,
         }),
+    }
+}
+
+/// What a worker's samples found and the treatment it gave the pictures,
+/// for the job's later passes to repeat. Nothing for a class or treatment
+/// this version does not know: those passes sample again.
+fn fields_found(scan: &FieldScan) -> Option<FoundFields> {
+    let class = fields_outcome(scan.class);
+    if class == FieldsOutcome::Unknown {
+        return None;
+    }
+    let treatment = match scan.treatment() {
+        None => FieldTreatment::None,
+        Some(Fields::Deinterlace) => FieldTreatment::Deinterlace,
+        Some(Fields::InverseTelecine { first_frame_us }) => {
+            FieldTreatment::InverseTelecine { first_frame_us }
+        }
+        Some(Fields::Measure { .. } | Fields::Unknown) => return None,
+    };
+    Some(FoundFields { class, treatment })
+}
+
+/// What a worker's samples found a source's pictures to be, as the
+/// transcode record keeps it.
+fn fields_outcome(class: FieldClass) -> FieldsOutcome {
+    match class {
+        FieldClass::Progressive => FieldsOutcome::Progressive,
+        FieldClass::SoftTelecine => FieldsOutcome::SoftTelecine,
+        FieldClass::HardTelecine => FieldsOutcome::HardTelecine,
+        FieldClass::Interlaced => FieldsOutcome::Interlaced,
+        FieldClass::Mixed => FieldsOutcome::Mixed,
+        FieldClass::Unknown => FieldsOutcome::Unknown,
     }
 }
 

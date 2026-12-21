@@ -422,6 +422,12 @@ function choiceRows(choices: TranscodeRecord["choices"], t: Translate): Row[] {
       value: t(`transcoding.record.hdr.${choices.hdr}`),
     });
   }
+  if (choices.fields) {
+    rows.push({
+      label: t("transcoding.record.fields"),
+      value: t(`transcoding.record.fields.${choices.fields}`),
+    });
+  }
   if (choices.bitDepth) {
     rows.push({
       label: t("transcoding.field.bitDepth"),

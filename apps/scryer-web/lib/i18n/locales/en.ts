@@ -7404,12 +7404,14 @@ const en: LocaleDictionary = {
     "Waiting for free space in Scryer's transcode scratch folder.",
   "transcoding.job.reason.passEnd.stopTimedOut":
     "The encode kept failing: ffmpeg did not stop when told to. The worker takes no other encode until it ends.",
+  "transcoding.job.reason.passEnd.fieldScanTimedOut":
+    "The encode kept failing: sampling the source's pictures to tell whether they are interlaced did not finish in time.",
   "transcoding.job.reason.sourceInterlaced":
-    "The source video is interlaced, and a transcode does not deinterlace yet, so the job was not started.",
+    "The source video is interlaced. An encode with an Expert profile, or of a source whose length is unknown, is not deinterlaced, so the job was not started.",
   "transcoding.job.reason.sourceInterlacedOrder":
-    "The source video is interlaced ({{order}}), and a transcode does not deinterlace yet, so the job was not started.",
+    "The source video is interlaced ({{order}}). An encode with an Expert profile, or of a source whose length is unknown, is not deinterlaced, so the job was not started.",
   "transcoding.job.reason.sourceInterlacedCounted":
-    "The source video is interlaced: {{interlaced}} of the {{pictures}} pictures read are interlaced. A transcode does not deinterlace yet, so the job was not started.",
+    "The source video is interlaced: {{interlaced}} of the {{pictures}} pictures read are interlaced. An encode with an Expert profile, or of a source whose length is unknown, is not deinterlaced, so the job was not started.",
   "transcoding.job.reason.sourceScanUnknown":
     "The analysis did not read the source video's pictures, so it cannot tell whether they are interlaced. Analyze the file again to settle it.",
   "transcoding.job.reason.sourceScanUnknownCodec":
@@ -15624,6 +15626,17 @@ const en: LocaleDictionary = {
   "transcoding.record.hdr.KEPT_WITHOUT_METADATA":
     "HDR kept, without the mastering metadata",
   "transcoding.record.hdr.TONE_MAPPED": "HDR converted to SDR",
+  "transcoding.record.fields": "Interlacing",
+  "transcoding.record.fields.PROGRESSIVE": "Progressive, left as is",
+  "transcoding.record.fields.SOFT_TELECINE":
+    "Film with pulldown flags, left as is",
+  "transcoding.record.fields.HARD_TELECINE":
+    "Telecined film, inverse telecined to film rate",
+  "transcoding.record.fields.INTERLACED":
+    "Interlaced, deinterlaced at field rate",
+  "transcoding.record.fields.MIXED":
+    "Mixed or unclear, deinterlaced at field rate",
+  "transcoding.record.fields.UNKNOWN": "Not known to this version",
   "transcoding.record.bitDepth.SOURCE": "Same as source",
   "transcoding.record.sourceBitDepth": "Source bit depth",
   "transcoding.record.bits": "{{count}} bits",

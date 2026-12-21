@@ -7886,12 +7886,14 @@ const it: LocaleDictionary = {
     "In attesa di spazio libero nella cartella temporanea di transcodifica di Scryer.",
   "transcoding.job.reason.passEnd.stopTimedOut":
     "La codifica ha continuato a fallire: ffmpeg non si è fermato quando gli è stato chiesto. Il worker non accetta altre codifiche finché non termina.",
+  "transcoding.job.reason.passEnd.fieldScanTimedOut":
+    "La codifica ha continuato a fallire: il campionamento delle immagini della sorgente, che indica se sono interlacciate, non è terminato in tempo.",
   "transcoding.job.reason.sourceInterlaced":
-    "Il video sorgente è interlacciato e una transcodifica non lo deinterlaccia ancora, quindi il lavoro non è stato avviato.",
+    "Il video sorgente è interlacciato. Una codifica con un profilo Esperto, o di una sorgente di durata sconosciuta, non viene deinterlacciata, quindi il lavoro non è stato avviato.",
   "transcoding.job.reason.sourceInterlacedOrder":
-    "Il video sorgente è interlacciato ({{order}}) e una transcodifica non lo deinterlaccia ancora, quindi il lavoro non è stato avviato.",
+    "Il video sorgente è interlacciato ({{order}}). Una codifica con un profilo Esperto, o di una sorgente di durata sconosciuta, non viene deinterlacciata, quindi il lavoro non è stato avviato.",
   "transcoding.job.reason.sourceInterlacedCounted":
-    "Il video sorgente è interlacciato: {{interlaced}} delle {{pictures}} immagini lette sono interlacciate. Una transcodifica non lo deinterlaccia ancora, quindi il lavoro non è stato avviato.",
+    "Il video sorgente è interlacciato: {{interlaced}} delle {{pictures}} immagini lette sono interlacciate. Una codifica con un profilo Esperto, o di una sorgente di durata sconosciuta, non viene deinterlacciata, quindi il lavoro non è stato avviato.",
   "transcoding.job.reason.sourceScanUnknown":
     "L'analisi non ha letto le immagini del video sorgente, quindi non può stabilire se sono interlacciate. Analizza di nuovo il file per chiarirlo.",
   "transcoding.job.reason.sourceScanUnknownCodec":
@@ -16145,6 +16147,17 @@ const it: LocaleDictionary = {
   "transcoding.record.hdr.KEPT_WITHOUT_METADATA":
     "HDR mantenuto, senza i metadati di mastering",
   "transcoding.record.hdr.TONE_MAPPED": "HDR convertito in SDR",
+  "transcoding.record.fields": "Interlacciamento",
+  "transcoding.record.fields.PROGRESSIVE": "Progressivo, lasciato invariato",
+  "transcoding.record.fields.SOFT_TELECINE":
+    "Film con flag di pulldown, lasciato invariato",
+  "transcoding.record.fields.HARD_TELECINE":
+    "Film in telecine, telecine inverso alla frequenza del film",
+  "transcoding.record.fields.INTERLACED":
+    "Interlacciato, deinterlacciato alla frequenza dei campi",
+  "transcoding.record.fields.MIXED":
+    "Misto o incerto, deinterlacciato alla frequenza dei campi",
+  "transcoding.record.fields.UNKNOWN": "Sconosciuto a questa versione",
   "transcoding.record.bitDepth.SOURCE": "Uguale alla sorgente",
   "transcoding.record.sourceBitDepth": "Profondità di bit della sorgente",
   "transcoding.record.bits": "{{count}} bit",

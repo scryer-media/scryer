@@ -7,9 +7,9 @@ use scryer_transcode_command as command;
 use super::TranscodePass;
 use super::disc::{DvdVideoCodec, RemuxTrack};
 use super::plan::{
-    PassPreset, PassRate, PlannedBitDepth, PlannedEncoder, PlannedMatrix, PlannedPrimaries,
-    PlannedRange, PlannedSourceFormat, PlannedSubtitleAction, PlannedTonemapSource, PlannedTrack,
-    PlannedTransfer, RemuxSide, X265Preset,
+    FieldTreatment, PassPreset, PassRate, PlannedBitDepth, PlannedEncoder, PlannedFields,
+    PlannedMatrix, PlannedPrimaries, PlannedRange, PlannedSourceFormat, PlannedSubtitleAction,
+    PlannedTonemapSource, PlannedTrack, PlannedTransfer, RemuxSide, X265Preset,
 };
 use crate::transcoding::tuning::{SvtAv1TuneValue, TunedSetting, X265TuneValue};
 
@@ -21,6 +21,21 @@ pub const CUT_EVERY_US: u64 = 150_000_337;
 /// How far ffmpeg reads into an MPEG-TS source to find its streams.
 const MPEGTS_PROBE_US: u64 = 600_000_000;
 const MPEGTS_PROBE_BYTES: u64 = 256 << 20;
+
+/// The field treatment a pass names: the one a pass before it found, else
+/// a sampling of the pictures; `None` for pictures left as they are.
+pub(crate) fn field_treatment(fields: PlannedFields) -> Option<command::Fields> {
+    match fields.found.map(|found| found.treatment) {
+        None | Some(FieldTreatment::Unknown) => Some(command::Fields::Measure {
+            duration_us: fields.duration_us,
+        }),
+        Some(FieldTreatment::None) => None,
+        Some(FieldTreatment::Deinterlace) => Some(command::Fields::Deinterlace),
+        Some(FieldTreatment::InverseTelecine { first_frame_us }) => {
+            Some(command::Fields::InverseTelecine { first_frame_us })
+        }
+    }
+}
 
 /// A pass as the worker runs it: always Matroska out, the video encoded
 /// with an AV1 or HEVC encoder into segments cut every [`CUT_EVERY_US`] or
@@ -139,6 +154,7 @@ pub fn pass_spec(pass: &TranscodePass) -> command::PassSpec {
                 first_segment: pass.resume.map_or(0, |resume| resume.first_segment),
                 cut_every_us: Some(CUT_EVERY_US),
                 expert: None,
+                fields: video.fields.and_then(field_treatment),
             },
         }),
         tracks: pass
@@ -252,6 +268,7 @@ fn expert_video(
         first_segment: pass.resume.map_or(0, |resume| resume.first_segment),
         cut_every_us: Some(CUT_EVERY_US),
         expert: Some(arguments.to_vec()),
+        fields: None,
     }
 }
 
@@ -467,6 +484,7 @@ pub(crate) mod tests {
                 crop_even: false,
                 scale: None,
                 tonemap: None,
+                fields: None,
                 dolby_vision: false,
                 dolby_vision_dual_layer: false,
                 tuning: Vec::new(),

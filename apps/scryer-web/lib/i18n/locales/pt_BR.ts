@@ -7889,12 +7889,14 @@ const pt_BR: LocaleDictionary = {
     "Aguardando espaço livre na pasta temporária de transcodificação do Scryer.",
   "transcoding.job.reason.passEnd.stopTimedOut":
     "A codificação continuou falhando: o ffmpeg não parou quando solicitado. O worker não aceita outra codificação até que ele termine.",
+  "transcoding.job.reason.passEnd.fieldScanTimedOut":
+    "A codificação continuou falhando: a amostragem das imagens da origem, que mostra se elas são entrelaçadas, não terminou a tempo.",
   "transcoding.job.reason.sourceInterlaced":
-    "O vídeo de origem é entrelaçado e a transcodificação ainda não faz desentrelaçamento, então o trabalho não foi iniciado.",
+    "O vídeo de origem é entrelaçado. Uma codificação com um perfil Especialista, ou de uma origem de duração desconhecida, não é desentrelaçada, então o trabalho não foi iniciado.",
   "transcoding.job.reason.sourceInterlacedOrder":
-    "O vídeo de origem é entrelaçado ({{order}}) e a transcodificação ainda não faz desentrelaçamento, então o trabalho não foi iniciado.",
+    "O vídeo de origem é entrelaçado ({{order}}). Uma codificação com um perfil Especialista, ou de uma origem de duração desconhecida, não é desentrelaçada, então o trabalho não foi iniciado.",
   "transcoding.job.reason.sourceInterlacedCounted":
-    "O vídeo de origem é entrelaçado: {{interlaced}} das {{pictures}} imagens lidas são entrelaçadas. A transcodificação ainda não faz desentrelaçamento, então o trabalho não foi iniciado.",
+    "O vídeo de origem é entrelaçado: {{interlaced}} das {{pictures}} imagens lidas são entrelaçadas. Uma codificação com um perfil Especialista, ou de uma origem de duração desconhecida, não é desentrelaçada, então o trabalho não foi iniciado.",
   "transcoding.job.reason.sourceScanUnknown":
     "A análise não leu as imagens do vídeo de origem, então não consegue dizer se são entrelaçadas. Analise o arquivo de novo para resolver isso.",
   "transcoding.job.reason.sourceScanUnknownCodec":
@@ -16107,6 +16109,17 @@ const pt_BR: LocaleDictionary = {
   "transcoding.record.hdr.KEPT_WITHOUT_METADATA":
     "HDR mantido, sem os metadados de masterização",
   "transcoding.record.hdr.TONE_MAPPED": "HDR convertido para SDR",
+  "transcoding.record.fields": "Entrelaçamento",
+  "transcoding.record.fields.PROGRESSIVE": "Progressivo, mantido como está",
+  "transcoding.record.fields.SOFT_TELECINE":
+    "Filme com sinalizadores de pulldown, mantido como está",
+  "transcoding.record.fields.HARD_TELECINE":
+    "Filme com telecine, telecine inverso para a taxa do filme",
+  "transcoding.record.fields.INTERLACED":
+    "Entrelaçado, desentrelaçado na taxa de campos",
+  "transcoding.record.fields.MIXED":
+    "Misto ou incerto, desentrelaçado na taxa de campos",
+  "transcoding.record.fields.UNKNOWN": "Desconhecido para esta versão",
   "transcoding.record.bitDepth.SOURCE": "Igual à origem",
   "transcoding.record.sourceBitDepth": "Profundidade de bits da origem",
   "transcoding.record.bits": "{{count}} bits",

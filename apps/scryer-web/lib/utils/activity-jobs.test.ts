@@ -261,6 +261,7 @@ test("a transcode that kept failing says how its last pass ended", () => {
     "PASS_SCRATCH_LOW",
     "PASS_WORKER_PANICKED",
     "PASS_STOP_TIMED_OUT",
+    "PASS_FIELD_SCAN_TIMED_OUT",
   ]) {
     const key = jobRunOutcomeKey(code);
     assert.ok(key, code);

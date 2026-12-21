@@ -7530,12 +7530,14 @@ const da: LocaleDictionary = {
     "Venter på ledig plads i Scryers midlertidige mappe til transkodning.",
   "transcoding.job.reason.passEnd.stopTimedOut":
     "Kodningen blev ved med at mislykkes: ffmpeg stoppede ikke, da den blev bedt om det. Arbejderen tager ingen anden kodning, før den er afsluttet.",
+  "transcoding.job.reason.passEnd.fieldScanTimedOut":
+    "Kodningen blev ved med at mislykkes: prøverne af kildens billeder, der skal vise, om de er interlacede, blev ikke færdige i tide.",
   "transcoding.job.reason.sourceInterlaced":
-    "Kildevideoen er interlaced, og en transkodning deinterlacer endnu ikke, så jobbet blev ikke startet.",
+    "Kildevideoen er interlaced. En kodning med en Ekspert-profil, eller af en kilde med ukendt længde, deinterlaces ikke, så jobbet blev ikke startet.",
   "transcoding.job.reason.sourceInterlacedOrder":
-    "Kildevideoen er interlaced ({{order}}), og en transkodning deinterlacer endnu ikke, så jobbet blev ikke startet.",
+    "Kildevideoen er interlaced ({{order}}). En kodning med en Ekspert-profil, eller af en kilde med ukendt længde, deinterlaces ikke, så jobbet blev ikke startet.",
   "transcoding.job.reason.sourceInterlacedCounted":
-    "Kildevideoen er interlaced: {{interlaced}} af de {{pictures}} læste billeder er interlaced. En transkodning deinterlacer endnu ikke, så jobbet blev ikke startet.",
+    "Kildevideoen er interlaced: {{interlaced}} af de {{pictures}} læste billeder er interlaced. En kodning med en Ekspert-profil, eller af en kilde med ukendt længde, deinterlaces ikke, så jobbet blev ikke startet.",
   "transcoding.job.reason.sourceScanUnknown":
     "Analysen læste ikke kildevideoens billeder, så den kan ikke afgøre, om de er interlaced. Analysér filen igen for at afgøre det.",
   "transcoding.job.reason.sourceScanUnknownCodec":
@@ -15925,6 +15927,16 @@ const da: LocaleDictionary = {
   "transcoding.record.hdr.KEPT_WITHOUT_METADATA":
     "HDR bevaret, uden mastering-metadata",
   "transcoding.record.hdr.TONE_MAPPED": "HDR konverteret til SDR",
+  "transcoding.record.fields": "Interlacing",
+  "transcoding.record.fields.PROGRESSIVE": "Progressiv, uændret",
+  "transcoding.record.fields.SOFT_TELECINE": "Film med pulldown-flag, uændret",
+  "transcoding.record.fields.HARD_TELECINE":
+    "Telecine-film, omvendt telecine til filmhastighed",
+  "transcoding.record.fields.INTERLACED":
+    "Interlaced, deinterlacet med felthastighed",
+  "transcoding.record.fields.MIXED":
+    "Blandet eller uklart, deinterlacet med felthastighed",
+  "transcoding.record.fields.UNKNOWN": "Ukendt for denne version",
   "transcoding.record.bitDepth.SOURCE": "Samme som kilden",
   "transcoding.record.sourceBitDepth": "Kildens bitdybde",
   "transcoding.record.bits": "{{count}} bit",

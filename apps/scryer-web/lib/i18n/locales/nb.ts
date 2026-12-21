@@ -7537,12 +7537,14 @@ const nb: LocaleDictionary = {
     "Venter på ledig plass i den midlertidige omkodingsmappen til Scryer.",
   "transcoding.job.reason.passEnd.stopTimedOut":
     "Kodingen mislyktes gjentatte ganger: ffmpeg stoppet ikke da den ble bedt om det. Arbeideren tar ingen annen koding før den har avsluttet.",
+  "transcoding.job.reason.passEnd.fieldScanTimedOut":
+    "Kodingen mislyktes gjentatte ganger: prøvene av kildens bilder, som skal vise om de er linjeflettet, ble ikke ferdige i tide.",
   "transcoding.job.reason.sourceInterlaced":
-    "Kildevideoen er linjeflettet, og en omkoding avfletter ikke ennå, så jobben ble ikke startet.",
+    "Kildevideoen er linjeflettet. En koding med en Ekspert-profil, eller av en kilde med ukjent lengde, avflettes ikke, så jobben ble ikke startet.",
   "transcoding.job.reason.sourceInterlacedOrder":
-    "Kildevideoen er linjeflettet ({{order}}), og en omkoding avfletter ikke ennå, så jobben ble ikke startet.",
+    "Kildevideoen er linjeflettet ({{order}}). En koding med en Ekspert-profil, eller av en kilde med ukjent lengde, avflettes ikke, så jobben ble ikke startet.",
   "transcoding.job.reason.sourceInterlacedCounted":
-    "Kildevideoen er linjeflettet: {{interlaced}} av de {{pictures}} leste bildene er linjeflettet. En omkoding avfletter ikke ennå, så jobben ble ikke startet.",
+    "Kildevideoen er linjeflettet: {{interlaced}} av de {{pictures}} leste bildene er linjeflettet. En koding med en Ekspert-profil, eller av en kilde med ukjent lengde, avflettes ikke, så jobben ble ikke startet.",
   "transcoding.job.reason.sourceScanUnknown":
     "Analysen leste ikke bildene i kildevideoen, så den kan ikke avgjøre om de er linjeflettet. Analyser filen på nytt for å avgjøre det.",
   "transcoding.job.reason.sourceScanUnknownCodec":
@@ -15954,6 +15956,16 @@ const nb: LocaleDictionary = {
   "transcoding.record.hdr.KEPT_WITHOUT_METADATA":
     "HDR beholdt, uten mastering-metadataene",
   "transcoding.record.hdr.TONE_MAPPED": "HDR konvertert til SDR",
+  "transcoding.record.fields": "Linjefletting",
+  "transcoding.record.fields.PROGRESSIVE": "Progressiv, uendret",
+  "transcoding.record.fields.SOFT_TELECINE": "Film med pulldown-flagg, uendret",
+  "transcoding.record.fields.HARD_TELECINE":
+    "Telecine-film, omvendt telecine til filmhastighet",
+  "transcoding.record.fields.INTERLACED":
+    "Linjeflettet, avflettet med felthastighet",
+  "transcoding.record.fields.MIXED":
+    "Blandet eller uklart, avflettet med felthastighet",
+  "transcoding.record.fields.UNKNOWN": "Ukjent for denne versjonen",
   "transcoding.record.bitDepth.SOURCE": "Samme som kilden",
   "transcoding.record.sourceBitDepth": "Kildens bitdybde",
   "transcoding.record.bits": "{{count}} bit",

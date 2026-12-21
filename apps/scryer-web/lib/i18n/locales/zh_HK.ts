@@ -4358,12 +4358,14 @@ const zh_HK: LocaleDictionary = {
     "正在等候 Scryer 的轉碼暫存資料夾騰出可用空間。",
   "transcoding.job.reason.passEnd.stopTimedOut":
     "編碼多次失敗：已要求 ffmpeg 停止，但它沒有停止。在它結束之前，該工作節點不會接受其他編碼。",
+  "transcoding.job.reason.passEnd.fieldScanTimedOut":
+    "編碼一再失敗：用來判斷來源畫面是否為交錯掃描的取樣未能及時完成。",
   "transcoding.job.reason.sourceInterlaced":
-    "來源影片為交錯掃描，而轉碼暫不進行去交錯處理，因此未有啟動該工作。",
+    "來源影片為交錯掃描。使用專家設定檔的編碼，或時長不明的來源的編碼，不會進行去交錯處理，因此未有啟動該工作。",
   "transcoding.job.reason.sourceInterlacedOrder":
-    "來源影片為交錯掃描（{{order}}），而轉碼暫不進行去交錯處理，因此未有啟動該工作。",
+    "來源影片為交錯掃描（{{order}}）。使用專家設定檔的編碼，或時長不明的來源的編碼，不會進行去交錯處理，因此未有啟動該工作。",
   "transcoding.job.reason.sourceInterlacedCounted":
-    "來源影片為交錯掃描：讀取的 {{pictures}} 格中有 {{interlaced}} 格為交錯。轉碼暫不進行去交錯處理，因此未有啟動該工作。",
+    "來源影片為交錯掃描：讀取的 {{pictures}} 格中有 {{interlaced}} 格為交錯。使用專家設定檔的編碼，或時長不明的來源的編碼，不會進行去交錯處理，因此未有啟動該工作。",
   "transcoding.job.reason.sourceScanUnknown":
     "分析未有讀取來源影片的畫格，因此無法判斷它們是否為交錯掃描。重新分析該檔案即可確定。",
   "transcoding.job.reason.sourceScanUnknownCodec":
@@ -14344,6 +14346,14 @@ const zh_HK: LocaleDictionary = {
   "transcoding.record.hdr.KEPT": "保留 HDR",
   "transcoding.record.hdr.KEPT_WITHOUT_METADATA": "保留 HDR，但不含母版元數據",
   "transcoding.record.hdr.TONE_MAPPED": "HDR 已轉換為 SDR",
+  "transcoding.record.fields": "交錯掃描",
+  "transcoding.record.fields.PROGRESSIVE": "逐行，保持不變",
+  "transcoding.record.fields.SOFT_TELECINE": "帶下拉標記的電影，保持不變",
+  "transcoding.record.fields.HARD_TELECINE":
+    "經電視電影轉換的電影，反向轉換為電影格率",
+  "transcoding.record.fields.INTERLACED": "交錯，按場速率去交錯",
+  "transcoding.record.fields.MIXED": "混合或不確定，按場速率去交錯",
+  "transcoding.record.fields.UNKNOWN": "此版本未知",
   "transcoding.record.bitDepth.SOURCE": "與來源相同",
   "transcoding.record.sourceBitDepth": "來源位元深度",
   "transcoding.record.bits": "{{count}} 位元",

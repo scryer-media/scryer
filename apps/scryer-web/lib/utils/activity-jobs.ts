@@ -620,6 +620,7 @@ export const TRANSCODE_JOB_REASON_KEYS: Readonly<Record<string, string>> = {
   PASS_SCRATCH_LOW: "transcoding.job.reason.passEnd.scratchLow",
   PASS_WORKER_PANICKED: "transcoding.job.reason.passEnd.workerPanicked",
   PASS_STOP_TIMED_OUT: "transcoding.job.reason.passEnd.stopTimedOut",
+  PASS_FIELD_SCAN_TIMED_OUT: "transcoding.job.reason.passEnd.fieldScanTimedOut",
   TRANSCODE_JOB_PASS_REFUSED: "transcoding.job.reason.passRefused",
   TRANSCODE_JOB_WORKER_REFUSED: "transcoding.job.reason.workerRefused",
   TRANSCODE_JOB_SOURCE_SIZE_OUT_OF_RANGE:

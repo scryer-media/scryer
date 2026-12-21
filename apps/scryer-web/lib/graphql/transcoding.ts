@@ -526,6 +526,14 @@ export type TranscodeRecordRateKind = "CRF" | "CQ" | "QUALITY" | "BITRATE";
 export type TranscodeRecordPresetSource = "PROFILE" | "EFFORT_DEFAULT";
 export type TranscodeRecordHdr =
   "SDR" | "KEPT" | "KEPT_WITHOUT_METADATA" | "TONE_MAPPED";
+/** What the worker's samples found the source's pictures to be. */
+export type TranscodeRecordFields =
+  | "PROGRESSIVE"
+  | "SOFT_TELECINE"
+  | "HARD_TELECINE"
+  | "INTERLACED"
+  | "MIXED"
+  | "UNKNOWN";
 export type TranscodeRecordBitDepth = "SOURCE" | "EIGHT" | "TEN";
 export type TranscodeRecordArgumentsOrigin =
   "RUN_BY_SCRYER" | "AWAITING_REPORT" | "REPORTED_BY_WORKER" | "NOT_REPORTED";
@@ -563,6 +571,7 @@ export type TranscodeRecord = {
     preset: string | null;
     presetSource: TranscodeRecordPresetSource | null;
     hdr: TranscodeRecordHdr | null;
+    fields: TranscodeRecordFields | null;
     bitDepth: TranscodeRecordBitDepth | null;
     sourceBitDepth: number | null;
     notices: Array<{
@@ -628,6 +637,7 @@ export const mediaFileTranscodeRecordQuery = `query MediaFileTranscodeRecord($me
       preset
       presetSource
       hdr
+      fields
       bitDepth
       sourceBitDepth
       notices { code facts { key value values } }

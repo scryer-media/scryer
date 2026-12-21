@@ -7683,12 +7683,14 @@ const ro: LocaleDictionary = {
     "Se așteaptă spațiu liber în folderul de lucru pentru transcodare al Scryer.",
   "transcoding.job.reason.passEnd.stopTimedOut":
     "Codificarea a eșuat în mod repetat: ffmpeg nu s-a oprit când i s-a cerut. Lucrătorul nu preia altă codificare până nu se încheie.",
+  "transcoding.job.reason.passEnd.fieldScanTimedOut":
+    "Codificarea a eșuat în mod repetat: eșantionarea imaginilor sursei, care arată dacă sunt întrețesute, nu s-a încheiat la timp.",
   "transcoding.job.reason.sourceInterlaced":
-    "Video-ul sursă este întrețesut, iar transcodarea nu face încă deîntrețesere, așa că lucrarea nu a fost pornită.",
+    "Video-ul sursă este întrețesut. O codare cu un profil Expert, sau a unei surse de durată necunoscută, nu este deîntrețesută, așa că lucrarea nu a fost pornită.",
   "transcoding.job.reason.sourceInterlacedOrder":
-    "Video-ul sursă este întrețesut ({{order}}), iar transcodarea nu face încă deîntrețesere, așa că lucrarea nu a fost pornită.",
+    "Video-ul sursă este întrețesut ({{order}}). O codare cu un profil Expert, sau a unei surse de durată necunoscută, nu este deîntrețesută, așa că lucrarea nu a fost pornită.",
   "transcoding.job.reason.sourceInterlacedCounted":
-    "Video-ul sursă este întrețesut: {{interlaced}} din cele {{pictures}} imagini citite sunt întrețesute. Transcodarea nu face încă deîntrețesere, așa că lucrarea nu a fost pornită.",
+    "Video-ul sursă este întrețesut: {{interlaced}} din cele {{pictures}} imagini citite sunt întrețesute. O codare cu un profil Expert, sau a unei surse de durată necunoscută, nu este deîntrețesută, așa că lucrarea nu a fost pornită.",
   "transcoding.job.reason.sourceScanUnknown":
     "Analiza nu a citit imaginile video-ului sursă, așa că nu poate spune dacă sunt întrețesute. Analizați din nou fișierul pentru a lămuri.",
   "transcoding.job.reason.sourceScanUnknownCodec":
@@ -16244,6 +16246,17 @@ const ro: LocaleDictionary = {
   "transcoding.record.hdr.KEPT_WITHOUT_METADATA":
     "HDR păstrat, fără metadatele de mastering",
   "transcoding.record.hdr.TONE_MAPPED": "HDR convertit în SDR",
+  "transcoding.record.fields": "Întrețesere",
+  "transcoding.record.fields.PROGRESSIVE": "Progresiv, lăsat neschimbat",
+  "transcoding.record.fields.SOFT_TELECINE":
+    "Film cu indicatori pulldown, lăsat neschimbat",
+  "transcoding.record.fields.HARD_TELECINE":
+    "Film cu telecine, telecine invers la cadența filmului",
+  "transcoding.record.fields.INTERLACED":
+    "Întrețesut, deîntrețesut la cadența câmpurilor",
+  "transcoding.record.fields.MIXED":
+    "Mixt sau neclar, deîntrețesut la cadența câmpurilor",
+  "transcoding.record.fields.UNKNOWN": "Necunoscut acestei versiuni",
   "transcoding.record.bitDepth.SOURCE": "La fel ca sursa",
   "transcoding.record.sourceBitDepth": "Adâncimea de biți a sursei",
   "transcoding.record.bits": "{{count}} de biți",

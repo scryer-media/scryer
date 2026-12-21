@@ -7537,12 +7537,14 @@ const sv: LocaleDictionary = {
     "Väntar på ledigt utrymme i Scryers mellanlagringsmapp för omkodning.",
   "transcoding.job.reason.passEnd.stopTimedOut":
     "Kodningen misslyckades upprepade gånger: ffmpeg stannade inte när den ombads. Arbetaren tar ingen annan kodning förrän den har avslutats.",
+  "transcoding.job.reason.passEnd.fieldScanTimedOut":
+    "Kodningen misslyckades upprepade gånger: stickproven av källans bilder, som ska visa om de är sammanflätade, blev inte klara i tid.",
   "transcoding.job.reason.sourceInterlaced":
-    "Källvideon är sammanflätad, och en omkodning avflätar inte ännu, så jobbet startades inte.",
+    "Källvideon är sammanflätad. En kodning med en Expert-profil, eller av en källa med okänd längd, avflätas inte, så jobbet startades inte.",
   "transcoding.job.reason.sourceInterlacedOrder":
-    "Källvideon är sammanflätad ({{order}}), och en omkodning avflätar inte ännu, så jobbet startades inte.",
+    "Källvideon är sammanflätad ({{order}}). En kodning med en Expert-profil, eller av en källa med okänd längd, avflätas inte, så jobbet startades inte.",
   "transcoding.job.reason.sourceInterlacedCounted":
-    "Källvideon är sammanflätad: {{interlaced}} av de {{pictures}} lästa bilderna är sammanflätade. En omkodning avflätar inte ännu, så jobbet startades inte.",
+    "Källvideon är sammanflätad: {{interlaced}} av de {{pictures}} lästa bilderna är sammanflätade. En kodning med en Expert-profil, eller av en källa med okänd längd, avflätas inte, så jobbet startades inte.",
   "transcoding.job.reason.sourceScanUnknown":
     "Analysen läste inte källvideons bilder, så den kan inte avgöra om de är sammanflätade. Analysera filen igen för att avgöra det.",
   "transcoding.job.reason.sourceScanUnknownCodec":
@@ -15978,6 +15980,17 @@ const sv: LocaleDictionary = {
   "transcoding.record.hdr.KEPT_WITHOUT_METADATA":
     "HDR behållen, utan masteringmetadata",
   "transcoding.record.hdr.TONE_MAPPED": "HDR konverterat till SDR",
+  "transcoding.record.fields": "Sammanflätning",
+  "transcoding.record.fields.PROGRESSIVE": "Progressiv, oförändrad",
+  "transcoding.record.fields.SOFT_TELECINE":
+    "Film med pulldown-flaggor, oförändrad",
+  "transcoding.record.fields.HARD_TELECINE":
+    "Telecinad film, omvänd telecine till filmens bildfrekvens",
+  "transcoding.record.fields.INTERLACED":
+    "Sammanflätad, avflätad med fälthastighet",
+  "transcoding.record.fields.MIXED":
+    "Blandad eller oklar, avflätad med fälthastighet",
+  "transcoding.record.fields.UNKNOWN": "Okänd för den här versionen",
   "transcoding.record.bitDepth.SOURCE": "Samma som källan",
   "transcoding.record.sourceBitDepth": "Källans bitdjup",
   "transcoding.record.bits": "{{count}} bitar",
