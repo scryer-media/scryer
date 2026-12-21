@@ -8464,7 +8464,7 @@ async fn a_reader_failing_after_a_file_was_accepted_falls_back_in_a_new_run() {
                worker: String,
                run: u32,
                code: &'static str,
-               reason: &'static str,
+               reason: refusal::PassReason,
                reader| {
         let app = f.app.clone();
         async move {
@@ -8478,7 +8478,7 @@ async fn a_reader_failing_after_a_file_was_accepted_falls_back_in_a_new_run() {
                     reader: None,
                     tried: vec![scryer_domain::OpticalReaderTried {
                         reader,
-                        end: Some(reason.into()),
+                        end: Some(reason.code().into()),
                     }],
                     hashes_unverified: false,
                 },
@@ -8517,7 +8517,7 @@ async fn a_reader_failing_after_a_file_was_accepted_falls_back_in_a_new_run() {
         worker.clone(),
         1,
         "PASS_READER_CANNOT_OPEN",
-        refusal::READER_CANNOT_OPEN,
+        refusal::PassReason::ReaderCannotOpen,
         FreeMkv,
     )
     .await;
@@ -8533,7 +8533,7 @@ async fn a_reader_failing_after_a_file_was_accepted_falls_back_in_a_new_run() {
         worker.clone(),
         2,
         "PASS_READER_FAILED",
-        refusal::READER_FAILED,
+        refusal::PassReason::ReaderFailed,
         MakeMkv,
     )
     .await;
@@ -8545,25 +8545,64 @@ async fn a_reader_failing_after_a_file_was_accepted_falls_back_in_a_new_run() {
     f.pass().await;
     assert_eq!(started_readers(&f).len(), 2, "no third run");
 
+    // The drive refused MakeMKV's authentication after a file was
+    // accepted: FreeMKV, after it in the list, runs next with key files.
+    let f = with_imports();
+    let worker = queue_disc_read_with(&f, vec![MakeMkv, FreeMkv], vec![]).await;
+    f.pass().await;
+    accept(&f, worker.clone(), 1).await;
+    end(
+        &f,
+        worker.clone(),
+        1,
+        "PASS_READER_AUTH_REFUSED",
+        refusal::PassReason::ReaderAuthRefused,
+        MakeMkv,
+    )
+    .await;
+    let waiting = f.job("read-job").await;
+    assert_eq!(waiting.state, TranscodeJobState::Queued);
+    assert_eq!(waiting.optical.as_ref().unwrap().readers, [FreeMkv]);
+    // With no reader after it, a refused authentication ends the read
+    // with its own reason.
+    let f = with_imports();
+    let worker = queue_disc_read_with(&f, both.clone(), vec![]).await;
+    f.pass().await;
+    accept(&f, worker.clone(), 1).await;
+    end(
+        &f,
+        worker.clone(),
+        1,
+        "PASS_READER_AUTH_REFUSED",
+        refusal::PassReason::ReaderAuthRefused,
+        MakeMkv,
+    )
+    .await;
+    let ended = f.job("read-job").await;
+    assert_eq!(
+        (ended.state, ended.reason.as_deref()),
+        (TranscodeJobState::Failed, Some(refusal::READER_AUTH_REFUSED))
+    );
+
     // No fallback: nothing accepted yet (the worker would have moved on by
     // itself), a drive read error, or MakeMKV without its registration.
     for (accepted, code, reason, reports) in [
         (
             false,
             "PASS_READER_CANNOT_OPEN",
-            refusal::READER_CANNOT_OPEN,
+            refusal::PassReason::ReaderCannotOpen,
             vec![],
         ),
         (
             true,
             "PASS_READER_READ_ERROR",
-            refusal::DRIVE_READ_ERROR,
+            refusal::PassReason::DriveReadError,
             vec![],
         ),
         (
             true,
             "PASS_READER_FAILED",
-            refusal::READER_FAILED,
+            refusal::PassReason::ReaderFailed,
             unregistered.clone(),
         ),
     ] {
@@ -8577,7 +8616,7 @@ async fn a_reader_failing_after_a_file_was_accepted_falls_back_in_a_new_run() {
         let ended = f.job("read-job").await;
         assert_eq!(
             (ended.state, ended.reason.as_deref()),
-            (TranscodeJobState::Failed, Some(reason)),
+            (TranscodeJobState::Failed, Some(reason.code())),
             "{code}"
         );
         f.pass().await;
@@ -8715,8 +8754,8 @@ async fn an_imports_copy_jobs_are_cancelled_in_one_write() {
 async fn a_drive_read_error_or_hash_mismatch_ends_the_read_for_the_operator_to_retry() {
     use crate::optical::refusal;
     for (code, reason) in [
-        ("PASS_READER_READ_ERROR", refusal::DRIVE_READ_ERROR),
-        ("PASS_READER_HASH_MISMATCH", refusal::READ_HASH_MISMATCH),
+        ("PASS_READER_READ_ERROR", refusal::PassReason::DriveReadError),
+        ("PASS_READER_HASH_MISMATCH", refusal::PassReason::ReadHashMismatch),
     ] {
         let mut f = fixture();
         let imports = Arc::new(TrackingImportRepo::default());
@@ -8738,7 +8777,7 @@ async fn a_drive_read_error_or_hash_mismatch_ends_the_read_for_the_operator_to_r
                     reader: None,
                     tried: vec![scryer_domain::OpticalReaderTried {
                         reader: scryer_domain::OpticalReaderKind::MakeMkv,
-                        end: Some(reason.into()),
+                        end: Some(reason.code().into()),
                     }],
                     hashes_unverified: true,
                 },
@@ -8749,14 +8788,14 @@ async fn a_drive_read_error_or_hash_mismatch_ends_the_read_for_the_operator_to_r
         let ended = f.job("read-job").await;
         assert_eq!(
             (ended.state, ended.reason.as_deref()),
-            (TranscodeJobState::Failed, Some(reason)),
+            (TranscodeJobState::Failed, Some(reason.code())),
             "{code}"
         );
         let reports = imports.read_reports.lock().await.clone();
         assert_eq!(reports.len(), 1, "{code}");
         assert_eq!(reports[0].0, "read-job");
         assert!(reports[0].1.hashes_unverified, "{code}");
-        assert_eq!(reports[0].1.tried[0].end.as_deref(), Some(reason));
+        assert_eq!(reports[0].1.tried[0].end.as_deref(), Some(reason.code()));
         f.pass().await;
         assert_eq!(
             disc_read_runs(&f, &worker).len(),
@@ -8782,7 +8821,7 @@ async fn a_drive_read_error_or_hash_mismatch_ends_the_read_for_the_operator_to_r
                 "optical-1",
                 scryer_domain::OpticalImportState::Open,
                 scryer_domain::OpticalReadPhase::Failed,
-                Some(reason),
+                Some(reason.code()),
                 true
             ),
             "{code}: a failed read the operator may start again"

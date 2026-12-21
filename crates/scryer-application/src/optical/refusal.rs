@@ -204,26 +204,161 @@ pub const ALL: &[&str] = &[
     PREVIEW_TICKET_EXPIRED,
 ];
 
+/// Why a disc pass, a navigation or a read, ended without what it was
+/// for, as the import acts on it: one variant per refusal a pass end maps
+/// to. Its wire form is the refusal code; [`PassReason::code`] and
+/// [`PassReason::parse`] are the one conversion each way.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum PassReason {
+    /// The drive no longer holds a disc: `OPTICAL_DISC_REMOVED`.
+    DiscRemoved,
+    /// Another disc is in the drive, or the disc was taken out and put
+    /// back: `OPTICAL_DISC_CHANGED`.
+    DiscChanged,
+    /// The drive could not read the navigation files, or a read delivered
+    /// files with bytes it could not read: `OPTICAL_DISC_UNREADABLE`.
+    DiscUnreadable,
+    /// The navigation files exceed their bounds: `OPTICAL_NAVIGATION_TOO_LARGE`.
+    NavigationTooLarge,
+    /// `OPTICAL_READER_UNAVAILABLE`.
+    ReaderUnavailable,
+    /// `OPTICAL_READER_KEYS_MISSING`.
+    ReaderKeysMissing,
+    /// `OPTICAL_READER_REGISTRATION_REQUIRED`.
+    ReaderRegistrationRequired,
+    /// `OPTICAL_READER_CANNOT_OPEN`.
+    ReaderCannotOpen,
+    /// `OPTICAL_READER_FAILED`.
+    ReaderFailed,
+    /// The drive could not read part of the disc: `OPTICAL_DRIVE_READ_ERROR`.
+    DriveReadError,
+    /// A copied file failed the disc's own hash: `OPTICAL_READ_HASH_MISMATCH`.
+    ReadHashMismatch,
+    /// The drive refused the reader's authentication: `OPTICAL_READER_AUTH_REFUSED`.
+    ReaderAuthRefused,
+    /// The worker did not hold the job: `OPTICAL_WORKER_DISCONNECTED`.
+    WorkerDisconnected,
+    /// The worker's scratch fell short: `OPTICAL_WORKER_SCRATCH_INSUFFICIENT`.
+    WorkerScratchInsufficient,
+    /// The pass ended for a reason that is not the disc's or a reader's
+    /// (a worker fault, a stall, an upload that failed, an end this build
+    /// does not know): `OPTICAL_READ_INCOMPLETE`.
+    ReadIncomplete,
+}
+
+impl PassReason {
+    pub const ALL: [Self; 15] = [
+        Self::DiscRemoved,
+        Self::DiscChanged,
+        Self::DiscUnreadable,
+        Self::NavigationTooLarge,
+        Self::ReaderUnavailable,
+        Self::ReaderKeysMissing,
+        Self::ReaderRegistrationRequired,
+        Self::ReaderCannotOpen,
+        Self::ReaderFailed,
+        Self::DriveReadError,
+        Self::ReadHashMismatch,
+        Self::ReaderAuthRefused,
+        Self::WorkerDisconnected,
+        Self::WorkerScratchInsufficient,
+        Self::ReadIncomplete,
+    ];
+
+    /// The refusal code.
+    pub fn code(self) -> &'static str {
+        match self {
+            Self::DiscRemoved => DISC_REMOVED,
+            Self::DiscChanged => DISC_CHANGED,
+            Self::DiscUnreadable => DISC_UNREADABLE,
+            Self::NavigationTooLarge => NAVIGATION_TOO_LARGE,
+            Self::ReaderUnavailable => READER_UNAVAILABLE,
+            Self::ReaderKeysMissing => READER_KEYS_MISSING,
+            Self::ReaderRegistrationRequired => READER_REGISTRATION_REQUIRED,
+            Self::ReaderCannotOpen => READER_CANNOT_OPEN,
+            Self::ReaderFailed => READER_FAILED,
+            Self::DriveReadError => DRIVE_READ_ERROR,
+            Self::ReadHashMismatch => READ_HASH_MISMATCH,
+            Self::ReaderAuthRefused => READER_AUTH_REFUSED,
+            Self::WorkerDisconnected => WORKER_DISCONNECTED,
+            Self::WorkerScratchInsufficient => WORKER_SCRATCH_INSUFFICIENT,
+            Self::ReadIncomplete => READ_INCOMPLETE,
+        }
+    }
+
+    /// The reason a stored refusal code names; `None` for a code that is
+    /// not one of a pass's.
+    pub fn parse(code: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|reason| reason.code() == code)
+    }
+
+    /// How a pass that ended with `end` ended for the import; `None` for a
+    /// pass that ended well. Every end is named, so a new one is decided
+    /// here; an end a newer worker sends that this build does not know
+    /// reads as an incomplete read.
+    pub fn of(end: PassEnd) -> Option<Self> {
+        Some(match end {
+            PassEnd::PassDone => return None,
+            PassEnd::PassDiscRemoved => Self::DiscRemoved,
+            PassEnd::PassDiscChanged => Self::DiscChanged,
+            PassEnd::PassDiscUnreadable => Self::DiscUnreadable,
+            PassEnd::PassDiscTooLarge => Self::NavigationTooLarge,
+            PassEnd::PassReaderUnavailable => Self::ReaderUnavailable,
+            PassEnd::PassReaderKeysMissing => Self::ReaderKeysMissing,
+            PassEnd::PassReaderRegistrationRequired => Self::ReaderRegistrationRequired,
+            PassEnd::PassReaderCannotOpen => Self::ReaderCannotOpen,
+            PassEnd::PassReaderFailed => Self::ReaderFailed,
+            PassEnd::PassReaderReadError => Self::DriveReadError,
+            PassEnd::PassReaderHashMismatch => Self::ReadHashMismatch,
+            PassEnd::PassReaderAuthRefused => Self::ReaderAuthRefused,
+            PassEnd::PassNotHeld => Self::WorkerDisconnected,
+            PassEnd::PassScratchLow => Self::WorkerScratchInsufficient,
+            // Ends of the pass machinery, not of the disc or a reader.
+            PassEnd::PassRefused
+            | PassEnd::PassFfmpegFailed
+            | PassEnd::PassStalled
+            | PassEnd::PassUploadFailed
+            | PassEnd::PassWorkerError
+            | PassEnd::PassSourceFailed
+            | PassEnd::PassCancelled
+            | PassEnd::PassWorkerPanicked
+            | PassEnd::PassStopTimedOut
+            | PassEnd::PassFieldScanTimedOut
+            | PassEnd::Unknown => Self::ReadIncomplete,
+        })
+    }
+
+    /// Whether the next reader of a read's list may try the same disc after
+    /// a reader ended this way (plan 194, 4.2): a reader that is missing,
+    /// lacks keys, cannot open the disc, failed on its own, or was refused
+    /// authentication by the drive. A read error, a hash mismatch, a
+    /// damaged, removed or changed disc and a missing registration end the
+    /// read instead.
+    pub fn lets_next_reader_try(self) -> bool {
+        match self {
+            Self::ReaderUnavailable
+            | Self::ReaderKeysMissing
+            | Self::ReaderCannotOpen
+            | Self::ReaderFailed
+            | Self::ReaderAuthRefused => true,
+            Self::DiscRemoved
+            | Self::DiscChanged
+            | Self::DiscUnreadable
+            | Self::NavigationTooLarge
+            | Self::ReaderRegistrationRequired
+            | Self::DriveReadError
+            | Self::ReadHashMismatch
+            | Self::WorkerDisconnected
+            | Self::WorkerScratchInsufficient
+            | Self::ReadIncomplete => false,
+        }
+    }
+}
+
 /// A successful pass has no refusal. A transport failure alone does not
 /// imply that the contents failed digest verification.
 pub fn pass_reason(end: PassEnd) -> Option<&'static str> {
-    Some(match end {
-        PassEnd::PassDone => return None,
-        PassEnd::PassDiscRemoved => DISC_REMOVED,
-        PassEnd::PassDiscChanged => DISC_CHANGED,
-        PassEnd::PassDiscUnreadable => DISC_UNREADABLE,
-        PassEnd::PassDiscTooLarge => NAVIGATION_TOO_LARGE,
-        PassEnd::PassReaderKeysMissing => READER_KEYS_MISSING,
-        PassEnd::PassReaderRegistrationRequired => READER_REGISTRATION_REQUIRED,
-        PassEnd::PassReaderCannotOpen => READER_CANNOT_OPEN,
-        PassEnd::PassReaderUnavailable => READER_UNAVAILABLE,
-        PassEnd::PassReaderFailed => READER_FAILED,
-        PassEnd::PassReaderReadError => DRIVE_READ_ERROR,
-        PassEnd::PassReaderHashMismatch => READ_HASH_MISMATCH,
-        PassEnd::PassNotHeld => WORKER_DISCONNECTED,
-        PassEnd::PassScratchLow => WORKER_SCRATCH_INSUFFICIENT,
-        _ => READ_INCOMPLETE,
-    })
+    PassReason::of(end).map(PassReason::code)
 }
 
 #[cfg(test)]
@@ -255,5 +390,63 @@ mod tests {
             pass_reason(PassEnd::PassReaderHashMismatch),
             Some(READ_HASH_MISMATCH)
         );
+    }
+
+    /// Every pass end maps to one reason, a refused authentication to its
+    /// own, and the reasons convert to their codes and back.
+    #[test]
+    fn every_pass_end_has_its_reason_and_fallback() {
+        use PassReason as R;
+        let expected = [
+            (PassEnd::PassDone, None, false),
+            (PassEnd::PassRefused, Some(R::ReadIncomplete), false),
+            (PassEnd::PassFfmpegFailed, Some(R::ReadIncomplete), false),
+            (PassEnd::PassStalled, Some(R::ReadIncomplete), false),
+            (PassEnd::PassUploadFailed, Some(R::ReadIncomplete), false),
+            (PassEnd::PassWorkerError, Some(R::ReadIncomplete), false),
+            (PassEnd::PassSourceFailed, Some(R::ReadIncomplete), false),
+            (PassEnd::PassScratchLow, Some(R::WorkerScratchInsufficient), false),
+            (PassEnd::PassCancelled, Some(R::ReadIncomplete), false),
+            (PassEnd::PassWorkerPanicked, Some(R::ReadIncomplete), false),
+            (PassEnd::PassNotHeld, Some(R::WorkerDisconnected), false),
+            (PassEnd::PassStopTimedOut, Some(R::ReadIncomplete), false),
+            (PassEnd::PassDiscChanged, Some(R::DiscChanged), false),
+            (PassEnd::PassDiscRemoved, Some(R::DiscRemoved), false),
+            (PassEnd::PassDiscUnreadable, Some(R::DiscUnreadable), false),
+            (PassEnd::PassDiscTooLarge, Some(R::NavigationTooLarge), false),
+            (PassEnd::PassReaderUnavailable, Some(R::ReaderUnavailable), true),
+            (PassEnd::PassReaderKeysMissing, Some(R::ReaderKeysMissing), true),
+            (
+                PassEnd::PassReaderRegistrationRequired,
+                Some(R::ReaderRegistrationRequired),
+                false,
+            ),
+            (PassEnd::PassReaderCannotOpen, Some(R::ReaderCannotOpen), true),
+            (PassEnd::PassReaderFailed, Some(R::ReaderFailed), true),
+            (PassEnd::PassReaderReadError, Some(R::DriveReadError), false),
+            (PassEnd::PassReaderHashMismatch, Some(R::ReadHashMismatch), false),
+            (PassEnd::PassReaderAuthRefused, Some(R::ReaderAuthRefused), true),
+            (PassEnd::PassFieldScanTimedOut, Some(R::ReadIncomplete), false),
+            (PassEnd::Unknown, Some(R::ReadIncomplete), false),
+        ];
+        assert_eq!(expected.len(), PassEnd::ALL.len(), "every end is listed");
+        for (end, reason, falls_back) in expected {
+            assert!(PassEnd::ALL.contains(&end), "{end:?}");
+            assert_eq!(PassReason::of(end), reason, "{end:?}");
+            assert_eq!(
+                reason.is_some_and(PassReason::lets_next_reader_try),
+                falls_back,
+                "{end:?}"
+            );
+        }
+        assert_eq!(
+            pass_reason(PassEnd::PassReaderAuthRefused),
+            Some(READER_AUTH_REFUSED)
+        );
+        for reason in PassReason::ALL {
+            assert!(ALL.contains(&reason.code()), "{reason:?}");
+            assert_eq!(PassReason::parse(reason.code()), Some(reason));
+        }
+        assert_eq!(PassReason::parse(SELECTION_LOCKED), None);
     }
 }

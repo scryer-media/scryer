@@ -111,7 +111,7 @@ pub trait JobSink: Send + Sync {
         job_id: &str,
         run: u32,
         end: TranscodePassEnd,
-        reason: Option<&'static str>,
+        reason: Option<scryer_application::optical::refusal::PassReason>,
         report: OpticalReadReport,
     ) -> AppResult<TranscodeRunAnswer> {
         let _ = (reason, report);
@@ -185,7 +185,7 @@ impl JobSink for AppUseCase {
         job_id: &str,
         run: u32,
         end: TranscodePassEnd,
-        reason: Option<&'static str>,
+        reason: Option<scryer_application::optical::refusal::PassReason>,
         report: OpticalReadReport,
     ) -> AppResult<TranscodeRunAnswer> {
         self.optical_read_pass_ended(worker_id, job_id, run, end, reason, &report)
@@ -542,8 +542,8 @@ fn optical_read_report(report: &PassReport) -> OpticalReadReport {
             .filter_map(|attempt| {
                 Some(OpticalReaderTried {
                     reader: kind(attempt.reader)?,
-                    end: scryer_application::optical::refusal::pass_reason(attempt.end)
-                        .map(str::to_owned),
+                    end: scryer_application::optical::refusal::PassReason::of(attempt.end)
+                        .map(|reason| reason.code().to_owned()),
                 })
             })
             .collect(),
@@ -1689,7 +1689,7 @@ impl LinkJobs {
             .get(pass.job())
             .is_some_and(|served| served.worker == worker_id && served.drive.is_some());
         let answer = if drive_read {
-            let reason = scryer_application::optical::refusal::pass_reason(report.end);
+            let reason = scryer_application::optical::refusal::PassReason::of(report.end);
             let read = optical_read_report(&report);
             sink.optical_read_ended(worker_id, pass.job(), pass.run(), pass_end(report), reason, read)
                 .await

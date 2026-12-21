@@ -4989,7 +4989,7 @@ impl AppUseCase {
         job_id: &str,
         run: u32,
         end: TranscodePassEnd,
-        reason: Option<&'static str>,
+        reason: Option<crate::optical::refusal::PassReason>,
         report: &scryer_domain::OpticalReadReport,
     ) -> AppResult<TranscodeRunAnswer> {
         self.services
@@ -5009,7 +5009,7 @@ impl AppUseCase {
         job_id: &str,
         run: u32,
         end: TranscodePassEnd,
-        optical_reason: Option<Option<&'static str>>,
+        optical_reason: Option<Option<crate::optical::refusal::PassReason>>,
         failed_reader: Option<scryer_domain::OpticalReaderKind>,
     ) -> AppResult<TranscodeRunAnswer> {
         if crate::transcoding::compare::is_compare_job(job_id) {
@@ -5057,9 +5057,11 @@ impl AppUseCase {
             return Ok(TranscodeRunAnswer::Nothing);
         }
         if job.optical.is_some() {
-            let reason = optical_reason.unwrap_or(match end.outcome {
-                TranscodePassOutcome::Done => None,
-                _ => Some(crate::optical::refusal::READ_INCOMPLETE),
+            // A read's end that came without the import's reason: only a
+            // pass that ended well has none.
+            let reason = optical_reason.unwrap_or_else(|| {
+                (end.outcome != TranscodePassOutcome::Done)
+                    .then_some(crate::optical::refusal::PassReason::ReadIncomplete)
             });
             return self
                 .optical_read_ended(&mut state, worker_id, job, &end, reason, failed_reader)
