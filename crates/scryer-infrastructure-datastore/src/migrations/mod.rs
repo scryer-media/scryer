@@ -25,8 +25,6 @@ mod delay_profile_tables_upgrade_tests;
 mod discovery_item_rank_blobs_upgrade_tests;
 #[cfg(test)]
 mod discovery_query_indexes_upgrade_tests;
-#[cfg(test)]
-mod discovery_rank_component_numeric_value_upgrade_tests;
 pub mod event_storage;
 #[cfg(test)]
 #[path = "full_admin_manage_lists_upgrade_tests.rs"]

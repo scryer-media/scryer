@@ -9960,12 +9960,9 @@ mod tests {
                 .and_then(|item| item.top_reason),
             None
         );
-        // With both component tables out of reach, list reads still answer
+        // With the component blobs out of reach, list reads still answer
         // the same: they never query components.
-        for (from, to) in [
-            ("discovery_item_rank_blobs", "fixture_hidden_rank_blobs"),
-            ("discovery_item_rank_components", "fixture_hidden_rank_components"),
-        ] {
+        for (from, to) in [("discovery_item_rank_blobs", "fixture_hidden_rank_blobs")] {
             SqlRuntime::execute(
                 store.datastore.read_exec(),
                 &format!("ALTER TABLE {from} RENAME TO {to}"),
@@ -9979,10 +9976,7 @@ mod tests {
             .await
             .expect("items should list without component tables");
         assert_eq!(hidden_read, read_items);
-        for (from, to) in [
-            ("fixture_hidden_rank_blobs", "discovery_item_rank_blobs"),
-            ("fixture_hidden_rank_components", "discovery_item_rank_components"),
-        ] {
+        for (from, to) in [("fixture_hidden_rank_blobs", "discovery_item_rank_blobs")] {
             SqlRuntime::execute(
                 store.datastore.read_exec(),
                 &format!("ALTER TABLE {from} RENAME TO {to}"),
