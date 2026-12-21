@@ -92,7 +92,9 @@ pub(crate) fn parse_submitted_title_tags(
     let parsed =
         scryer_domain::parse_title_tag_bag(tags, scryer_domain::TitleTagBagSource::Submitted);
     if let Some(tag) = scryer_domain::refused_submitted_tag(&parsed) {
-        return Err(reserved(format!("tags cannot set {tag}; no setting reads it")));
+        return Err(reserved(format!(
+            "tags cannot set {tag}; no setting reads it"
+        )));
     }
     let mut options = parsed.options;
     options.library_layout_applied = false;

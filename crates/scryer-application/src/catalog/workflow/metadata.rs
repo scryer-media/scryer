@@ -409,7 +409,10 @@ impl AppUseCase {
     pub(crate) async fn effective_filler_policy(&self, title: &Title) -> AppResult<Option<String>> {
         self.effective_anime_episode_policy(
             title,
-            title.options.filler_policy.map(scryer_domain::FillerPolicy::code),
+            title
+                .options
+                .filler_policy
+                .map(scryer_domain::FillerPolicy::code),
             "anime.filler_policy",
         )
         .await
@@ -419,7 +422,10 @@ impl AppUseCase {
     pub(crate) async fn effective_recap_policy(&self, title: &Title) -> AppResult<Option<String>> {
         self.effective_anime_episode_policy(
             title,
-            title.options.recap_policy.map(scryer_domain::RecapPolicy::code),
+            title
+                .options
+                .recap_policy
+                .map(scryer_domain::RecapPolicy::code),
             "anime.recap_policy",
         )
         .await

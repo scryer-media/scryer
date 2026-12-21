@@ -125,8 +125,7 @@ pub fn from_title_projected(
                     .library_numbering
                     .map(LibraryNumberingValue::from_domain),
                 options.community_layout_available,
-                options.effective_library_numbering()
-                    == scryer_domain::LibraryNumbering::Community
+                options.effective_library_numbering() == scryer_domain::LibraryNumbering::Community
                     && options.library_layout_applied,
             )
         };

@@ -2557,7 +2557,9 @@ async fn creating_a_title_refuses_a_label_the_registry_does_not_define() {
                 name: "Born With Options".into(),
                 facet: MediaFacet::Movie,
                 monitored: true,
-                options: scryer_domain::TitleOptions::from_tag_bag(&["scryer:monitor-type:all".to_string()]),
+                options: scryer_domain::TitleOptions::from_tag_bag(&[
+                    "scryer:monitor-type:all".to_string()
+                ]),
                 ..Default::default()
             },
         )
@@ -4585,8 +4587,8 @@ async fn naming_a_monitor_type_on_a_title_without_one_applies_it() {
         None,
         Some(scryer_domain::TitleSettings::default()),
     )
-        .await
-        .expect("monitor type should be cleared");
+    .await
+    .expect("monitor type should be cleared");
     app.set_episodes_monitored(
         &user,
         &[episodes[0].id.clone(), episodes[2].id.clone()],

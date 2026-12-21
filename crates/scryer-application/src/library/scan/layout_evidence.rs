@@ -71,56 +71,59 @@ impl AppUseCase {
     ) -> LibraryLayoutEvidence {
         // Each episode's layout, by episode id; `None` keeps it on its
         // official numbers under the community numbering too.
-        let layouts: HashMap<&str, Option<scryer_domain::EpisodeLayout>> =
-            if title.options.effective_library_numbering() == LibraryNumbering::Community {
-                episodes
-                    .iter()
-                    .map(|episode| (episode.id.as_str(), episode.layout.clone()))
-                    .collect()
-            } else {
-                let Some(bridge) = bridge.filter(|bridge| {
-                    bridge.source == NumberingBridgeSource::AnimeCommunity
-                        && bridge.has_community_layout()
-                }) else {
-                    return LibraryLayoutEvidence::Unchanged;
-                };
-                let frozen = match self
-                    .services
-                    .catalog
-                    .shows
-                    .list_layout_season_assignments(&title.id, LibraryNumbering::Community.as_str())
-                    .await
-                {
-                    Ok(frozen) => frozen,
-                    Err(error) => {
-                        warn!(
-                            title_id = %title.id,
-                            error = %error,
-                            "could not read the frozen community seasons; the first scan links files as it would without a layout"
-                        );
-                        return LibraryLayoutEvidence::Unchanged;
-                    }
-                };
-                let planned = episodes
-                    .iter()
-                    .map(|episode| scryer_domain::CommunityLayoutEpisode {
-                        id: &episode.id,
-                        season_number: episode.season_number.as_deref(),
-                        episode_number: episode.episode_number.as_deref(),
-                    })
-                    .collect::<Vec<_>>();
-                let mut planned_layouts =
-                    scryer_domain::plan_community_layout(Some(bridge), &planned, &frozen).layouts;
-                episodes
-                    .iter()
-                    .map(|episode| {
-                        (
-                            episode.id.as_str(),
-                            planned_layouts.remove(&episode.id).flatten(),
-                        )
-                    })
-                    .collect()
+        let layouts: HashMap<&str, Option<scryer_domain::EpisodeLayout>> = if title
+            .options
+            .effective_library_numbering()
+            == LibraryNumbering::Community
+        {
+            episodes
+                .iter()
+                .map(|episode| (episode.id.as_str(), episode.layout.clone()))
+                .collect()
+        } else {
+            let Some(bridge) = bridge.filter(|bridge| {
+                bridge.source == NumberingBridgeSource::AnimeCommunity
+                    && bridge.has_community_layout()
+            }) else {
+                return LibraryLayoutEvidence::Unchanged;
             };
+            let frozen = match self
+                .services
+                .catalog
+                .shows
+                .list_layout_season_assignments(&title.id, LibraryNumbering::Community.as_str())
+                .await
+            {
+                Ok(frozen) => frozen,
+                Err(error) => {
+                    warn!(
+                        title_id = %title.id,
+                        error = %error,
+                        "could not read the frozen community seasons; the first scan links files as it would without a layout"
+                    );
+                    return LibraryLayoutEvidence::Unchanged;
+                }
+            };
+            let planned = episodes
+                .iter()
+                .map(|episode| scryer_domain::CommunityLayoutEpisode {
+                    id: &episode.id,
+                    season_number: episode.season_number.as_deref(),
+                    episode_number: episode.episode_number.as_deref(),
+                })
+                .collect::<Vec<_>>();
+            let mut planned_layouts =
+                scryer_domain::plan_community_layout(Some(bridge), &planned, &frozen).layouts;
+            episodes
+                .iter()
+                .map(|episode| {
+                    (
+                        episode.id.as_str(),
+                        planned_layouts.remove(&episode.id).flatten(),
+                    )
+                })
+                .collect()
+        };
         let mut official = HashMap::new();
         let mut community = HashMap::new();
         for episode in episodes {
@@ -176,7 +179,8 @@ impl AppUseCase {
         let titles = &self.services.catalog.titles;
         let changes = title.options.effective_library_numbering() != numbering;
         if changes {
-            let settings = crate::library::rename::settings_with_library_numbering(title, numbering);
+            let settings =
+                crate::library::rename::settings_with_library_numbering(title, numbering);
             let layout_writes = crate::catalog::workflow::library_layout_write_lock()
                 .lock()
                 .await;

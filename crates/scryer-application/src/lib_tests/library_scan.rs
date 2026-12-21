@@ -14086,10 +14086,7 @@ async fn arr_snapshot_scan_skips_backfill_on_an_existing_episodic_disc_image() {
         .external_import_monitor_snapshots = snapshots.clone();
     let titles = &fixture.app.services.catalog.titles;
     titles
-        .replace_match_state(
-            &fixture.title_id,
-            vec![ExternalId::new("tvdb", "900001")],
-        )
+        .replace_match_state(&fixture.title_id, vec![ExternalId::new("tvdb", "900001")])
         .await
         .expect("record series identity");
     titles

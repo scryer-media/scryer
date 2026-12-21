@@ -14987,7 +14987,9 @@ async fn add_and_queue_reuse_reconciles_quality_profile_before_submission() {
         name: "Reconciled Queued Movie".into(),
         facet: MediaFacet::Movie,
         monitored: true,
-        options: scryer_domain::TitleOptions::from_tag_bag(&["scryer:quality-profile:4k".to_string()]),
+        options: scryer_domain::TitleOptions::from_tag_bag(&[
+            "scryer:quality-profile:4k".to_string()
+        ]),
         external_ids: vec![ExternalId::new("tvdb".to_string(), "765432".to_string())],
         ..Default::default()
     };
@@ -15075,7 +15077,9 @@ async fn rss_reused_add_clears_4k_override_and_blocks_2160p_via_library_1080p() 
         slug: Some("reused-profiled-horizon".into()),
         facet: MediaFacet::Movie,
         monitored: true,
-        options: scryer_domain::TitleOptions::from_tag_bag(&["scryer:quality-profile:4k".to_string()]),
+        options: scryer_domain::TitleOptions::from_tag_bag(&[
+            "scryer:quality-profile:4k".to_string()
+        ]),
         external_ids: vec![ExternalId::new("tvdb".to_string(), "975310".to_string())],
         year: Some(2024),
         content_status: Some("Released".into()),

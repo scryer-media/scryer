@@ -338,8 +338,7 @@ pub(crate) fn parse_library_filename_with_index(
     // a file whose season and episodes are all layout numbers is that file,
     // before any reading of the numbers as official or community numbering.
     if let Some(title) = input.title
-        && title.options.effective_library_numbering()
-            == scryer_domain::LibraryNumbering::Community
+        && title.options.effective_library_numbering() == scryer_domain::LibraryNumbering::Community
         && let Some(episode_identity) = fallback.episode.clone()
     {
         let owned_lookup;
@@ -3920,7 +3919,12 @@ mod tests {
 
     fn layout_fixture_title(tags: &[&str]) -> Title {
         let mut title = title("Lantern Harbor", MediaFacet::Anime);
-        title.assign_from_tag_bag(&tags.iter().map(|tag| (*tag).to_string()).collect::<Vec<_>>());
+        title.assign_from_tag_bag(
+            &tags
+                .iter()
+                .map(|tag| (*tag).to_string())
+                .collect::<Vec<_>>(),
+        );
         title
     }
 
@@ -4058,11 +4062,9 @@ mod tests {
 
         // An import of the same episode lands on the name rename gives it.
         let targets = [&episodes[12]];
-        let placement = scryer_domain::layout_placement(
-            title.options.effective_library_numbering(),
-            &targets,
-        )
-        .expect("the cour episode is laid out");
+        let placement =
+            scryer_domain::layout_placement(title.options.effective_library_numbering(), &targets)
+                .expect("the cour episode is laid out");
         let token = crate::library::rename::layout_episode_token(&placement);
         let parsed = crate::parse_release_metadata("Lantern Harbor - S01E13.mkv");
         let imported = crate::import_workflow::episode_import_dest_path(

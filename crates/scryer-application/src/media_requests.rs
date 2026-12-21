@@ -14,7 +14,6 @@ use scryer_domain::{
 use snapshot::{MediaRequestMetadataSnapshot, MediaRequestMetadataSnapshotExt};
 use std::collections::BTreeSet;
 
-
 impl AppUseCase {
     async fn prepare_request_approval_title(
         &self,

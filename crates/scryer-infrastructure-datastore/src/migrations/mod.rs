@@ -204,7 +204,9 @@ impl MigrationProgress {
 
     /// Records `rows` more rows converted.
     pub fn advance_rows(&self, rows: usize) {
-        self.counts.rows_completed.fetch_add(rows, Ordering::Relaxed);
+        self.counts
+            .rows_completed
+            .fetch_add(rows, Ordering::Relaxed);
     }
 
     /// The running migration has converted its rows.
@@ -1044,9 +1046,13 @@ async fn run_rust_hook(
 ) -> AppResult<()> {
     migration_hook_ids::validate_migration_hook_id(&hook_id).map_err(AppError::Repository)?;
     if let Some(part) = title_tag_bag_split::part_for_hook_id(&hook_id) {
-        return title_tag_bag_split::convert_title_bag_part_sqlite(tx, part, &hook_context.progress)
-            .await
-            .map(drop);
+        return title_tag_bag_split::convert_title_bag_part_sqlite(
+            tx,
+            part,
+            &hook_context.progress,
+        )
+        .await
+        .map(drop);
     }
     match hook_id.as_str() {
         "migrate_jellyfin_notification_channels_to_media_server_targets" => {

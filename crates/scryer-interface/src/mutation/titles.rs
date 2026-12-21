@@ -239,8 +239,10 @@ fn resolved_title_options(
             MaybeUndefined::Null => Some(None),
             MaybeUndefined::Value(value) => Some(Some(value)),
         },
-        filler_policy: maybe_undefined_patch(filler_policy).map(|value| value.map(FillerPolicyValue::into_domain)),
-        recap_policy: maybe_undefined_patch(recap_policy).map(|value| value.map(RecapPolicyValue::into_domain)),
+        filler_policy: maybe_undefined_patch(filler_policy)
+            .map(|value| value.map(FillerPolicyValue::into_domain)),
+        recap_policy: maybe_undefined_patch(recap_policy)
+            .map(|value| value.map(RecapPolicyValue::into_domain)),
         release_numbering,
         library_numbering,
         monitor_selection,
@@ -636,7 +638,9 @@ impl TitleMutations {
                 preferred_audio_languages: resolved_options.preferred_audio_languages.clone(),
                 ..TitleOptionsPatch::default()
             };
-            resolved_options.to_application_patch().apply_to(&mut base.options);
+            resolved_options
+                .to_application_patch()
+                .apply_to(&mut base.options);
             settings = Some(base);
         }
 

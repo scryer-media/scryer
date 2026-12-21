@@ -167,7 +167,8 @@ impl TitleOptionsPatch {
                 .as_deref()
                 .map(str::trim)
                 .filter(|value| {
-                    !value.is_empty() && *value != scryer_domain::title_options::QUALITY_PROFILE_INHERIT_VALUE
+                    !value.is_empty()
+                        && *value != scryer_domain::title_options::QUALITY_PROFILE_INHERIT_VALUE
                 })
                 .map(str::to_owned);
         }

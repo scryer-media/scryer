@@ -3617,7 +3617,12 @@ mod tests {
         assert!(emby.bool("connect_enabled")?);
 
         let release_decisions = WantedStore::new(datastore.clone())
-            .list_release_decisions_for_title("backup-lattice-title", 10, 0, scryer_application::ExplanationRead::Read)
+            .list_release_decisions_for_title(
+                "backup-lattice-title",
+                10,
+                0,
+                scryer_application::ExplanationRead::Read,
+            )
             .await?;
         assert_eq!(release_decisions.len(), 1);
         let explanation = release_decisions[0]

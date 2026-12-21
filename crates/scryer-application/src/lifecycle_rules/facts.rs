@@ -692,10 +692,7 @@ pub fn build_title_input(
         },
         // The evaluation that knows the title's quality profiles names the
         // one it is for; until then it is the main profile the title names.
-        quality_profile: LifecycleQualityProfileDoc::main(
-            title_quality_profile_id(title),
-            None,
-        ),
+        quality_profile: LifecycleQualityProfileDoc::main(title_quality_profile_id(title), None),
         facts: build_facts(
             evaluation_time,
             title,

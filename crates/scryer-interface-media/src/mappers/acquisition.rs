@@ -866,9 +866,15 @@ mod release_decision_tests {
                 Some(r#"{"auto_decision":{"decided_by":"quality_tier"}}"#),
                 Some(ReleaseDecidingStepValue::QualityTier),
             ),
-            (Some(r#"{"auto_decision":{"decided_by":"not_a_step"}}"#), None),
+            (
+                Some(r#"{"auto_decision":{"decided_by":"not_a_step"}}"#),
+                None,
+            ),
             (Some(r#"{"auto_decision":{"decided_by":null}}"#), None),
-            (Some(r#"{"candidate":{"guid":"g"},"auto_decision":{"code":"x"}}"#), None),
+            (
+                Some(r#"{"candidate":{"guid":"g"},"auto_decision":{"code":"x"}}"#),
+                None,
+            ),
             (Some("[]"), None),
             (
                 Some(r#"{"auto_decision":{"decided_by":"Score"},"parsed":null}"#),

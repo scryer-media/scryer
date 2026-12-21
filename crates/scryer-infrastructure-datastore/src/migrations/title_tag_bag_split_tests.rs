@@ -96,7 +96,10 @@ async fn upgrade_splits_every_part_of_the_bag() {
             .unwrap();
     let labels: Vec<&str> = registered.iter().map(|(label, _)| label.as_str()).collect();
     assert_eq!(labels, vec!["cinder", "ember", "line\u{7}break", "saffron"]);
-    assert_eq!(registered[1].1, "tag-random-ember", "a defined label keeps its id");
+    assert_eq!(
+        registered[1].1, "tag-random-ember",
+        "a defined label keeps its id"
+    );
     assert_eq!(
         registered[3].1,
         title_tag_definition_id_for_label("cinder"),
@@ -111,7 +114,10 @@ async fn upgrade_splits_every_part_of_the_bag() {
     .unwrap();
     assert_eq!(
         acquisition,
-        (Some("Profile-Larkspur".to_string()), Some("dvd".to_string()))
+        (
+            Some("Profile-Larkspur".to_string()),
+            Some("dvd".to_string())
+        )
     );
     let monitoring: (
         Option<String>,
@@ -176,7 +182,10 @@ async fn upgrade_splits_every_part_of_the_bag() {
     .fetch_one(&pool)
     .await
     .unwrap();
-    assert_eq!(full_languages, 0, "a bare languages entry is an empty override");
+    assert_eq!(
+        full_languages, 0,
+        "a bare languages entry is an empty override"
+    );
 
     let inherit: (Option<String>, bool) = sqlx::query_as(
         "SELECT quality_profile_id, search_languages_override FROM titles WHERE id = 'title-inherit'",

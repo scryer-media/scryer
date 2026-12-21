@@ -314,8 +314,9 @@ impl ListActions for AppListActions<'_> {
         let request = NewTitle {
             name: item_name(item),
             facet: route.kind.clone(),
-            monitored: monitor_type
-                .is_none_or(|monitor_type| crate::media_requests::monitor_type_to_monitored(monitor_type.code())),
+            monitored: monitor_type.is_none_or(|monitor_type| {
+                crate::media_requests::monitor_type_to_monitored(monitor_type.code())
+            }),
             tags,
             options,
             external_ids: item.external_ids.clone(),

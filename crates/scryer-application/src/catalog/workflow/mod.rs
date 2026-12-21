@@ -23,9 +23,8 @@ use crate::quality::release_listing::ReleaseListingSnapshot;
 use crate::settings::settings::root_folder_entries_from_library_roots;
 use crate::title_delete as deletion_reason;
 use scryer_domain::{
-    DomainEventPayload, JobRunCompletedEventData, JobRunFailedEventData,
-    MediaFileDeletedEventData, MediaFileDeletedReason, MetadataHydrationState, MonitorSelection,
-    MonitorType,
+    DomainEventPayload, JobRunCompletedEventData, JobRunFailedEventData, MediaFileDeletedEventData,
+    MediaFileDeletedReason, MetadataHydrationState, MonitorSelection, MonitorType,
     ReleaseGrabbedEventData, SeriesMovieLink, TitleAddedEventData, TitleDeletedEventData,
     TitleRematchedEventData,
 };

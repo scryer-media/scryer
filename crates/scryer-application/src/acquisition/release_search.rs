@@ -6047,7 +6047,10 @@ mod tests {
                 let reparsed: crate::ReleaseDecisionExplanation =
                     scryer_codec::json::from_str(&serialized).unwrap();
                 assert_eq!(reparsed, recorded);
-                assert_eq!(scryer_codec::json::to_string(&reparsed).unwrap(), serialized);
+                assert_eq!(
+                    scryer_codec::json::to_string(&reparsed).unwrap(),
+                    serialized
+                );
             }
         }
     }

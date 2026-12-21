@@ -3784,9 +3784,16 @@ async fn leaving_community_numbering_clears_the_layout_in_the_same_save() {
         .is_some()
     );
 
-    TitleRepository::update_metadata(&catalog, &title.id, None, None, Some(scryer_domain::TitleSettings::default()), None)
-        .await
-        .expect("official should save");
+    TitleRepository::update_metadata(
+        &catalog,
+        &title.id,
+        None,
+        None,
+        Some(scryer_domain::TitleSettings::default()),
+        None,
+    )
+    .await
+    .expect("official should save");
 
     assert_eq!(
         layout_of(
@@ -4002,10 +4009,16 @@ async fn the_layout_applied_tag_follows_numbering_switches_and_layout_changes() 
 
     // A plain write cannot change the numbering of a title with files; the
     // refusal is decided inside the write and leaves the title as it was.
-    let refused =
-        TitleRepository::update_metadata(&catalog, &title.id, None, None, Some(scryer_domain::TitleSettings::default()), None)
-            .await
-            .expect_err("a title with files keeps its numbering");
+    let refused = TitleRepository::update_metadata(
+        &catalog,
+        &title.id,
+        None,
+        None,
+        Some(scryer_domain::TitleSettings::default()),
+        None,
+    )
+    .await
+    .expect_err("a title with files keeps its numbering");
     assert_eq!(
         refused.validation_reason(),
         Some("LIBRARY_NUMBERING_CHANGE_REQUIRES_RENAME")

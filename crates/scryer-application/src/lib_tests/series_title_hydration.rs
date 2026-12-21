@@ -758,7 +758,10 @@ async fn episode_layouts(shows: &MockShowRepo) -> Vec<(String, Option<(i32, i32)
 
 /// Whether the title's synthesised tag bag carries `tag`.
 fn has_tag(title: &Title, tag: &str) -> bool {
-    title.legacy_tag_bag().iter().any(|candidate| candidate == tag)
+    title
+        .legacy_tag_bag()
+        .iter()
+        .any(|candidate| candidate == tag)
 }
 
 #[tokio::test]

@@ -131,10 +131,12 @@ impl serde::Serialize for SequenceWantedKind {
 impl<'de> serde::Deserialize<'de> for SequenceWantedKind {
     fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         let raw = <std::borrow::Cow<'de, str> as serde::Deserialize>::deserialize(deserializer)?;
-        Ok(match WantedKind::parse(&raw).filter(|kind| kind.as_str() == raw) {
-            Some(kind) => Self::Known(kind),
-            None => Self::Unrecognized(raw.into_owned()),
-        })
+        Ok(
+            match WantedKind::parse(&raw).filter(|kind| kind.as_str() == raw) {
+                Some(kind) => Self::Known(kind),
+                None => Self::Unrecognized(raw.into_owned()),
+            },
+        )
     }
 }
 
@@ -2145,13 +2147,14 @@ impl AppUseCase {
                 LifecycleActionStepParameters::ChangeQualityProfile {
                     target_quality_profile_id,
                 },
-            ) => Ok(super::facts::title_quality_profile_id(title)
-                .is_some_and(|current| {
+            ) => Ok(
+                super::facts::title_quality_profile_id(title).is_some_and(|current| {
                     crate::settings::runtime::quality_profile_ids_equal(
                         &current,
                         target_quality_profile_id,
                     )
-                })),
+                }),
+            ),
             (LifecycleActionStepKind::Monitor, LifecycleActionStepParameters::None) => {
                 self.lifecycle_monitoring_is_confirmed(candidate, title)
                     .await
@@ -3345,13 +3348,15 @@ fn sequence_terminal_membership(
     })
 }
 
-
 /// Whether `title` still holds what a before-state's saved tag bag says, by
 /// meaning: the same labels in the same order and the same settings, however
 /// the bag spelled them. Anime facts are hydrated, not chosen, and are left
 /// out.
 fn title_matches_saved_tag_bag(title: &scryer_domain::Title, saved: &[&str]) -> bool {
-    let saved = saved.iter().map(|tag| (*tag).to_owned()).collect::<Vec<_>>();
+    let saved = saved
+        .iter()
+        .map(|tag| (*tag).to_owned())
+        .collect::<Vec<_>>();
     let parsed =
         scryer_domain::parse_title_tag_bag(&saved, scryer_domain::TitleTagBagSource::Stored);
     parsed.labels == title.tags && parsed.options == title.options
@@ -3416,7 +3421,10 @@ mod request_hash_golden_tests {
                 r#"{"wanted_kind":" Missing","title_id":"title-0001"}"#,
                 Some(WantedKind::Missing),
             ),
-            (r#"{"wanted_kind":"sideways","title_id":"title-0001"}"#, None),
+            (
+                r#"{"wanted_kind":"sideways","title_id":"title-0001"}"#,
+                None,
+            ),
         ] {
             let request: SequenceSearchRequest =
                 scryer_codec::json::from_str(stored).expect(stored);

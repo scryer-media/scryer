@@ -23,7 +23,9 @@ async fn owned_movie() -> (AppUseCase, User, Title, Arc<MockMediaFileRepo>, Stri
                 name: "Synthetic Feature".into(),
                 facet: MediaFacet::Movie,
                 monitored: true,
-                options: scryer_domain::TitleOptions::from_tag_bag(&["scryer:quality-profile:1080p".to_string()]),
+                options: scryer_domain::TitleOptions::from_tag_bag(&[
+                    "scryer:quality-profile:1080p".to_string(),
+                ]),
                 ..Default::default()
             },
         )
@@ -126,7 +128,9 @@ async fn an_unoccupied_scope_has_no_existing_score() {
                 name: "Synthetic Empty Feature".into(),
                 facet: MediaFacet::Movie,
                 monitored: true,
-                options: scryer_domain::TitleOptions::from_tag_bag(&["scryer:quality-profile:1080p".to_string()]),
+                options: scryer_domain::TitleOptions::from_tag_bag(&[
+                    "scryer:quality-profile:1080p".to_string(),
+                ]),
                 ..Default::default()
             },
         )

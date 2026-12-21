@@ -26,7 +26,10 @@ pub(crate) fn apply_episode_policy_options(
     }
     for filter in filters {
         match filter {
-            ListFilter::MonitorSpecials { facet: scope, enabled } if scope == facet => {
+            ListFilter::MonitorSpecials {
+                facet: scope,
+                enabled,
+            } if scope == facet => {
                 options.monitor_specials = Some(*enabled);
             }
             ListFilter::FillerPolicy { facet: scope, skip }
@@ -308,7 +311,10 @@ mod episode_policy_tests {
             episode_options(&filters, &MediaFacet::Movie),
             TitleOptions::default()
         );
-        assert_eq!(episode_options(&[], &MediaFacet::Anime), TitleOptions::default());
+        assert_eq!(
+            episode_options(&[], &MediaFacet::Anime),
+            TitleOptions::default()
+        );
     }
 
     #[test]

@@ -16,9 +16,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::{
     COMMUNITY_LAYOUT_AVAILABLE, COMMUNITY_LAYOUT_TAG_PREFIX, LIBRARY_LAYOUT_APPLIED_TAG,
-    LIBRARY_NUMBERING_TAG_PREFIX, LibraryNumbering, MonitorSelection,
-    RELEASE_NUMBERING_TAG_PREFIX, ReleaseNumbering, SEARCH_ALIASES_TAG_PREFIX,
-    SEARCH_LANGUAGES_TAG_PREFIX,
+    LIBRARY_NUMBERING_TAG_PREFIX, LibraryNumbering, MonitorSelection, RELEASE_NUMBERING_TAG_PREFIX,
+    ReleaseNumbering, SEARCH_ALIASES_TAG_PREFIX, SEARCH_LANGUAGES_TAG_PREFIX,
 };
 
 /// Every reserved bag entry starts with this.
@@ -414,10 +413,16 @@ impl TitleOptions {
             entries.push(format!("{RECAP_POLICY_TAG_PREFIX}{}", policy.code()));
         }
         if let Some(numbering) = self.release_numbering {
-            entries.push(format!("{RELEASE_NUMBERING_TAG_PREFIX}{}", numbering.as_str()));
+            entries.push(format!(
+                "{RELEASE_NUMBERING_TAG_PREFIX}{}",
+                numbering.as_str()
+            ));
         }
         if let Some(numbering) = self.library_numbering {
-            entries.push(format!("{LIBRARY_NUMBERING_TAG_PREFIX}{}", numbering.as_str()));
+            entries.push(format!(
+                "{LIBRARY_NUMBERING_TAG_PREFIX}{}",
+                numbering.as_str()
+            ));
         }
         if self.community_layout_available {
             entries.push(format!(
@@ -718,18 +723,42 @@ mod tests {
     fn stored_monitor_values_read_as_monitoring_acted_on_them() {
         let cases: &[(&[&str], Option<MonitorType>)] = &[
             (&["scryer:monitor-type:pilot"], Some(MonitorType::Pilot)),
-            (&["scryer:monitor-type:  firstseason "], Some(MonitorType::FirstSeason)),
+            (
+                &["scryer:monitor-type:  firstseason "],
+                Some(MonitorType::FirstSeason),
+            ),
             (&["scryer:monitor-type:none"], Some(MonitorType::None)),
-            (&["scryer:monitor-type:unmonitored"], Some(MonitorType::Unmonitored)),
-            (&["scryer:monitor-type:monitored"], Some(MonitorType::Monitored)),
+            (
+                &["scryer:monitor-type:unmonitored"],
+                Some(MonitorType::Unmonitored),
+            ),
+            (
+                &["scryer:monitor-type:monitored"],
+                Some(MonitorType::Monitored),
+            ),
             // Camel case, other case and unknown values monitored everything.
-            (&["scryer:monitor-type:futureEpisodes"], Some(MonitorType::AllEpisodes)),
-            (&["scryer:monitor-type:PILOT"], Some(MonitorType::AllEpisodes)),
-            (&["scryer:monitor-type:missing"], Some(MonitorType::AllEpisodes)),
-            (&["scryer:monitor-type:garbage"], Some(MonitorType::AllEpisodes)),
+            (
+                &["scryer:monitor-type:futureEpisodes"],
+                Some(MonitorType::AllEpisodes),
+            ),
+            (
+                &["scryer:monitor-type:PILOT"],
+                Some(MonitorType::AllEpisodes),
+            ),
+            (
+                &["scryer:monitor-type:missing"],
+                Some(MonitorType::AllEpisodes),
+            ),
+            (
+                &["scryer:monitor-type:garbage"],
+                Some(MonitorType::AllEpisodes),
+            ),
             // Empty values are skipped; none left means none stored.
             (&["scryer:monitor-type:", "scryer:monitor-type:  "], None),
-            (&["scryer:monitor-type:", "scryer:monitor-type:pilot"], Some(MonitorType::Pilot)),
+            (
+                &["scryer:monitor-type:", "scryer:monitor-type:pilot"],
+                Some(MonitorType::Pilot),
+            ),
             // Duplicates: the first non-empty wins.
             (
                 &["scryer:monitor-type:none", "scryer:monitor-type:pilot"],
@@ -748,26 +777,40 @@ mod tests {
             &bag(&["scryer:monitor-type:futureEpisodes", "Keep"]),
             TitleTagBagSource::Submitted,
         );
-        assert_eq!(parsed.options.monitor_type, Some(MonitorType::FutureEpisodes));
+        assert_eq!(
+            parsed.options.monitor_type,
+            Some(MonitorType::FutureEpisodes)
+        );
         assert_eq!(parsed.labels, vec!["keep"]);
     }
 
     #[test]
     fn quality_profile_takes_the_first_entry_and_drops_inherit() {
         assert_eq!(
-            stored(&["scryer:quality-profile: 4k ", "scryer:quality-profile:1080p"])
-                .options
-                .quality_profile_id
-                .as_deref(),
+            stored(&[
+                "scryer:quality-profile: 4k ",
+                "scryer:quality-profile:1080p"
+            ])
+            .options
+            .quality_profile_id
+            .as_deref(),
             Some("4k")
         );
         assert_eq!(
-            stored(&["scryer:quality-profile:__inherit__", "scryer:quality-profile:1080p"])
+            stored(&[
+                "scryer:quality-profile:__inherit__",
+                "scryer:quality-profile:1080p"
+            ])
+            .options
+            .quality_profile_id,
+            None
+        );
+        assert_eq!(
+            stored(&["scryer:quality-profile:"])
                 .options
                 .quality_profile_id,
             None
         );
-        assert_eq!(stored(&["scryer:quality-profile:"]).options.quality_profile_id, None);
     }
 
     #[test]
@@ -782,7 +825,9 @@ mod tests {
         assert_eq!(parsed.options.inter_season_movies, Some(false));
         assert_eq!(parsed.options.use_season_folders, Some(false));
         assert_eq!(
-            stored(&["scryer:season-folder:whatever"]).options.use_season_folders,
+            stored(&["scryer:season-folder:whatever"])
+                .options
+                .use_season_folders,
             Some(true)
         );
     }
@@ -806,8 +851,14 @@ mod tests {
             "scryer:release-numbering:official",
             "scryer:library-numbering:odd",
         ]);
-        assert_eq!(parsed.options.release_numbering, Some(ReleaseNumbering::Dvd));
-        assert_eq!(parsed.options.library_numbering, Some(LibraryNumbering::Official));
+        assert_eq!(
+            parsed.options.release_numbering,
+            Some(ReleaseNumbering::Dvd)
+        );
+        assert_eq!(
+            parsed.options.library_numbering,
+            Some(LibraryNumbering::Official)
+        );
     }
 
     #[test]
@@ -914,12 +965,26 @@ mod tests {
             (MonitorType::FirstSeason, true, false, false, true),
             (MonitorType::AllSeasonPilots, true, true, true, false),
             (MonitorType::FutureEpisodes, true, true, false, true),
-            (MonitorType::MissingAndFutureEpisodes, true, true, true, true),
+            (
+                MonitorType::MissingAndFutureEpisodes,
+                true,
+                true,
+                true,
+                true,
+            ),
             (MonitorType::Advanced, false, false, false, false),
         ];
         for (monitor_type, s1, s2, s2e1, s1e2) in cases {
-            assert_eq!(monitor_type.monitors_season(1, false, None), *s1, "{monitor_type:?}");
-            assert_eq!(monitor_type.monitors_season(2, false, None), *s2, "{monitor_type:?}");
+            assert_eq!(
+                monitor_type.monitors_season(1, false, None),
+                *s1,
+                "{monitor_type:?}"
+            );
+            assert_eq!(
+                monitor_type.monitors_season(2, false, None),
+                *s2,
+                "{monitor_type:?}"
+            );
             assert_eq!(
                 monitor_type.monitors_episode(2, 1, Some("2020-01-01"), today, false, None),
                 *s2e1,

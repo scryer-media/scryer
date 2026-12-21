@@ -1329,44 +1329,48 @@ impl TitleRepository for TitleStore {
         updated_at: DateTime<Utc>,
     ) -> AppResult<(TitleTagDefinition, TitleTagMembershipCounts)> {
         let id = id.to_string();
-        let (definition, renamed) = SqlRuntime::run_in_transaction(&self.datastore, "update_title_tag_definition", move |tx| {
-            let id = id.clone();
-            let label = label.clone();
-            let description = description.clone();
-            Box::pin(async move {
-                let existing = load_title_tag_definition_tx_or_not_found(tx, &id).await?;
-                let next_label = label.clone().unwrap_or_else(|| existing.label.clone());
-                if next_label != existing.label
-                    && let Some(conflict) =
-                        load_title_tag_definition_by_label_tx(tx, &next_label).await?
-                    && conflict.id != existing.id
-                {
-                    return Err(duplicate_title_tag_label_error(&next_label));
-                }
+        let (definition, renamed) = SqlRuntime::run_in_transaction(
+            &self.datastore,
+            "update_title_tag_definition",
+            move |tx| {
+                let id = id.clone();
+                let label = label.clone();
+                let description = description.clone();
+                Box::pin(async move {
+                    let existing = load_title_tag_definition_tx_or_not_found(tx, &id).await?;
+                    let next_label = label.clone().unwrap_or_else(|| existing.label.clone());
+                    if next_label != existing.label
+                        && let Some(conflict) =
+                            load_title_tag_definition_by_label_tx(tx, &next_label).await?
+                        && conflict.id != existing.id
+                    {
+                        return Err(duplicate_title_tag_label_error(&next_label));
+                    }
 
-                tx.execute(
-                    "UPDATE title_tag_definitions
+                    tx.execute(
+                        "UPDATE title_tag_definitions
                         SET label = {}, description = {}, updated_at = {}
                       WHERE id = {}",
-                    &[
-                        SqlArg::Text(next_label.clone()),
-                        SqlArg::OptText(
-                            description
-                                .clone()
-                                .unwrap_or_else(|| existing.description.clone()),
-                        ),
-                        SqlArg::Timestamp(updated_at),
-                        SqlArg::Text(existing.id.clone()),
-                    ],
-                )
-                .await?;
+                        &[
+                            SqlArg::Text(next_label.clone()),
+                            SqlArg::OptText(
+                                description
+                                    .clone()
+                                    .unwrap_or_else(|| existing.description.clone()),
+                            ),
+                            SqlArg::Timestamp(updated_at),
+                            SqlArg::Text(existing.id.clone()),
+                        ],
+                    )
+                    .await?;
 
-                Ok((
-                    load_title_tag_definition_tx_or_not_found(tx, &existing.id).await?,
-                    next_label != existing.label,
-                ))
-            })
-        })
+                    Ok((
+                        load_title_tag_definition_tx_or_not_found(tx, &existing.id).await?,
+                        next_label != existing.label,
+                    ))
+                })
+            },
+        )
         .await?;
         // Membership is stored by id, so the rename wrote no membership row;
         // the counts are for the reply only.
@@ -4845,7 +4849,9 @@ fn external_id_key(source: &str, kind: &str, value: &str) -> String {
 fn title_column_selected(column: &str, projection: TitleListProjection) -> bool {
     let p = projection.row;
     // A list read through a view is named by its alias.
-    let column = column.rsplit_once(" AS ").map_or(column, |(_, alias)| alias);
+    let column = column
+        .rsplit_once(" AS ")
+        .map_or(column, |(_, alias)| alias);
     match column {
         "id" | "library_id" | "facet" => true,
         "external_ids" => projection.include_external_ids,
@@ -5257,18 +5263,26 @@ where
 /// this build does not know reads as unset, so the title falls back to the
 /// default the setting has when unset.
 fn decode_title_options<R: TitleProjectionRow>(row: &R) -> AppResult<scryer_domain::TitleOptions> {
-    use scryer_domain::{FillerPolicy, LibraryNumbering, MonitorType, RecapPolicy, ReleaseNumbering};
+    use scryer_domain::{
+        FillerPolicy, LibraryNumbering, MonitorType, RecapPolicy, ReleaseNumbering,
+    };
     let code = |column: &str| row.opt_text(column);
     Ok(scryer_domain::TitleOptions {
         quality_profile_id: code("quality_profile_id")?,
         release_numbering: code("release_numbering")?
             .as_deref()
             .and_then(ReleaseNumbering::from_code),
-        monitor_type: code("monitor_type")?.as_deref().and_then(MonitorType::from_code),
+        monitor_type: code("monitor_type")?
+            .as_deref()
+            .and_then(MonitorType::from_code),
         monitor_specials: row.opt_bool("monitor_specials")?,
         inter_season_movies: row.opt_bool("inter_season_movies")?,
-        filler_policy: code("filler_policy")?.as_deref().and_then(FillerPolicy::from_code),
-        recap_policy: code("recap_policy")?.as_deref().and_then(RecapPolicy::from_code),
+        filler_policy: code("filler_policy")?
+            .as_deref()
+            .and_then(FillerPolicy::from_code),
+        recap_policy: code("recap_policy")?
+            .as_deref()
+            .and_then(RecapPolicy::from_code),
         search_languages: if row.bool("search_languages_override")? {
             Some(decode_title_json_or_default(row, "search_languages")?)
         } else {
@@ -5410,7 +5424,6 @@ fn merge_title_external_ids(target: &mut Vec<ExternalId>, incoming: Vec<External
         }
     }
 }
-
 
 const TITLE_TAG_DEFINITION_COLUMNS: &str = "tag_definition.id AS id,
     tag_definition.label AS label,
@@ -6368,9 +6381,7 @@ fn build_title_catalog_where_sql_scoped(
         clauses.push(clause);
     }
 
-    if let Some(clause) =
-        title_catalog_user_tag_filter_clause(&filter.user_tags, &mut args)
-    {
+    if let Some(clause) = title_catalog_user_tag_filter_clause(&filter.user_tags, &mut args) {
         clauses.push(clause);
     }
 
@@ -6886,6 +6897,10 @@ fn title_catalog_bool_column_is_true(dialect: TitleCatalogSqlDialect, column: &s
     }
 }
 
+/// A title's own quality profile, as `idx_titles_quality_profile_id` is built;
+/// NULL when it follows its library. Stored values carry no outer whitespace.
+const TITLE_CATALOG_QUALITY_PROFILE_SQL: &str = "LOWER(titles.quality_profile_id)";
+
 /// The title's effective quality-profile name, resolved through the same
 /// scopes as `TitleCatalogProfileNames::name_for`. NULL when nothing resolves.
 ///
@@ -6914,7 +6929,7 @@ fn title_catalog_profile_name_expression(
         scopes.push(format!("CASE {subject} {arms} END"));
     };
     push_case(
-        "LOWER(titles.quality_profile_id)".to_string(),
+        TITLE_CATALOG_QUALITY_PROFILE_SQL.to_string(),
         &profile_names.by_profile_id,
     );
     push_case(
@@ -8323,9 +8338,12 @@ fn ordered_value_rows_insert(
 fn drop_title_values_by_legacy_prefix(title: &mut Title, prefixes: &[String]) {
     let library_layout_applied = title.options.library_layout_applied;
     let mut bag = title.legacy_tag_bag();
-    bag.retain(|tag| !prefixes.iter().any(|prefix| tag.starts_with(prefix.as_str())));
-    let parsed =
-        scryer_domain::parse_title_tag_bag(&bag, scryer_domain::TitleTagBagSource::Stored);
+    bag.retain(|tag| {
+        !prefixes
+            .iter()
+            .any(|prefix| tag.starts_with(prefix.as_str()))
+    });
+    let parsed = scryer_domain::parse_title_tag_bag(&bag, scryer_domain::TitleTagBagSource::Stored);
     title.tags = parsed.labels;
     title.options = parsed.options;
     // The store alone decides the layout flag.
@@ -8390,7 +8408,11 @@ fn title_write_args(
         ),
         scryer_infrastructure_sql::json::json_list_arg(&title.tagged_aliases),
         SqlArg::OptText(options.quality_profile_id.clone()),
-        SqlArg::OptText(options.release_numbering.map(|value| value.as_str().to_owned())),
+        SqlArg::OptText(
+            options
+                .release_numbering
+                .map(|value| value.as_str().to_owned()),
+        ),
         SqlArg::OptText(options.monitor_type.map(|value| value.code().to_owned())),
         SqlArg::OptBool(options.monitor_specials),
         SqlArg::OptBool(options.inter_season_movies),
@@ -8398,7 +8420,11 @@ fn title_write_args(
         SqlArg::OptText(options.recap_policy.map(|value| value.code().to_owned())),
         SqlArg::Bool(options.search_languages.is_some()),
         SqlArg::OptBool(options.use_season_folders),
-        SqlArg::OptText(options.library_numbering.map(|value| value.as_str().to_owned())),
+        SqlArg::OptText(
+            options
+                .library_numbering
+                .map(|value| value.as_str().to_owned()),
+        ),
         SqlArg::Bool(options.library_layout_applied),
         SqlArg::Bool(options.community_layout_available),
         SqlArg::OptF64(title.anime_facts.mal_score),

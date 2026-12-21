@@ -57,7 +57,9 @@ async fn movie(app: &AppUseCase, user: &User) -> scryer_domain::Title {
             name: "Preview Movie".into(),
             facet: MediaFacet::Movie,
             monitored: true,
-            options: scryer_domain::TitleOptions::from_tag_bag(&["scryer:quality-profile:1080p".to_string()]),
+            options: scryer_domain::TitleOptions::from_tag_bag(&[
+                "scryer:quality-profile:1080p".to_string()
+            ]),
             external_ids: vec![],
             ..Default::default()
         },
@@ -793,7 +795,9 @@ async fn preview_uses_series_and_anime_context_without_rewriting_numbering() {
                     language: Some("jpn".into()),
                     runtime_minutes: Some(60),
                     tags: vec!["preview-tag".into()],
-                    options: scryer_domain::TitleOptions::from_tag_bag(&["scryer:quality-profile:1080p".to_string()]),
+                    options: scryer_domain::TitleOptions::from_tag_bag(&[
+                        "scryer:quality-profile:1080p".to_string(),
+                    ]),
                     ..Default::default()
                 },
             )
@@ -864,7 +868,9 @@ async fn preview_seadex_pack_latency_keeps_active_rules_unchanged() {
                 name: "SeaDex Preview".into(),
                 facet: MediaFacet::Anime,
                 monitored: true,
-                options: scryer_domain::TitleOptions::from_tag_bag(&["scryer:quality-profile:1080p".to_string()]),
+                options: scryer_domain::TitleOptions::from_tag_bag(&[
+                    "scryer:quality-profile:1080p".to_string(),
+                ]),
                 ..Default::default()
             },
         )

@@ -253,9 +253,8 @@ impl SplitTx<'_, '_> {
     async fn bag_batch(&mut self, table: &str, after: &str) -> AppResult<Vec<(String, String)>> {
         match self {
             Self::Sqlite(tx) => {
-                let sql = format!(
-                    "SELECT id, tags FROM {table} WHERE id > ?1 ORDER BY id LIMIT ?2"
-                );
+                let sql =
+                    format!("SELECT id, tags FROM {table} WHERE id > ?1 ORDER BY id LIMIT ?2");
                 let rows = sqlx::query(&sql)
                     .bind(after)
                     .bind(TITLE_BATCH)
@@ -497,9 +496,8 @@ async fn convert_title_bag_part(
     } else {
         0
     };
-    progress.begin_rows(
-        usize::try_from(title_total.saturating_add(link_total)).unwrap_or(usize::MAX),
-    );
+    progress
+        .begin_rows(usize::try_from(title_total.saturating_add(link_total)).unwrap_or(usize::MAX));
 
     let mut after = String::new();
     loop {
@@ -539,7 +537,9 @@ async fn convert_title_bag_part(
             | TitleBagPart::AnimeFacts => {
                 let rows = parsed
                     .iter()
-                    .filter_map(|(id, bag)| part.title_values(bag).map(|values| (id.clone(), values)))
+                    .filter_map(|(id, bag)| {
+                        part.title_values(bag).map(|values| (id.clone(), values))
+                    })
                     .collect::<Vec<_>>();
                 tx.update_titles(part.title_columns(), rows).await?;
             }
@@ -564,7 +564,10 @@ async fn convert_title_bag_part(
                         counts.malformed_bags += 1;
                         Vec::new()
                     });
-                    (id, parse_title_tag_bag(&bag, TitleTagBagSource::Stored).labels)
+                    (
+                        id,
+                        parse_title_tag_bag(&bag, TitleTagBagSource::Stored).labels,
+                    )
                 })
                 .collect::<Vec<_>>();
             write_labels(tx, &owners, LabelOwner::SeriesMovieLink, &mut counts).await?;
@@ -696,13 +699,7 @@ async fn write_search_overrides(
     let mut languages = Vec::new();
     let mut aliases = Vec::new();
     for (id, bag) in parsed {
-        for (position, language) in bag
-            .options
-            .search_languages
-            .iter()
-            .flatten()
-            .enumerate()
-        {
+        for (position, language) in bag.options.search_languages.iter().flatten().enumerate() {
             languages.push(vec![
                 Val::Text(Some(id.clone())),
                 Val::I64(i64::try_from(position).unwrap_or(i64::MAX)),

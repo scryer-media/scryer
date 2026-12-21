@@ -926,7 +926,9 @@ async fn new_regular_season_without_episodes_is_not_monitored_when_monitor_type_
                 name: "Manual Season Show".into(),
                 facet: MediaFacet::Series,
                 monitored: true,
-                options: scryer_domain::TitleOptions::from_tag_bag(&["scryer:monitor-type:none".to_string()]),
+                options: scryer_domain::TitleOptions::from_tag_bag(&[
+                    "scryer:monitor-type:none".to_string()
+                ]),
                 external_ids: vec![],
                 min_availability: None,
                 ..Default::default()
@@ -1372,7 +1374,9 @@ async fn anime_movies_create_series_movie_links_without_collection_metadata() {
                 name: "Stoneguard".into(),
                 facet: MediaFacet::Anime,
                 monitored: true,
-                options: scryer_domain::TitleOptions::from_tag_bag(&["scryer:monitor-specials:false".to_string()]),
+                options: scryer_domain::TitleOptions::from_tag_bag(&[
+                    "scryer:monitor-specials:false".to_string(),
+                ]),
                 external_ids: vec![ExternalId::new("tvdb_id", "267440")],
                 min_availability: None,
                 ..Default::default()
@@ -2268,7 +2272,9 @@ async fn advanced_title(
             name: name.into(),
             facet,
             monitored: true,
-            options: scryer_domain::TitleOptions::from_tag_bag(&["scryer:monitor-type:advanced".to_string()]),
+            options: scryer_domain::TitleOptions::from_tag_bag(&[
+                "scryer:monitor-type:advanced".to_string()
+            ]),
             external_ids: vec![],
             min_availability: None,
             ..Default::default()
@@ -2509,7 +2515,9 @@ async fn pilot_monitoring_after_add(monitor_type: &str) -> Vec<(String, bool, Ve
                 name: "Synthetic Pilot Show".into(),
                 facet: MediaFacet::Series,
                 monitored: true,
-                options: scryer_domain::TitleOptions::from_tag_bag(&[format!("scryer:monitor-type:{monitor_type}")]),
+                options: scryer_domain::TitleOptions::from_tag_bag(&[format!(
+                    "scryer:monitor-type:{monitor_type}"
+                )]),
                 external_ids: vec![],
                 min_availability: None,
                 ..Default::default()
@@ -2783,7 +2791,9 @@ async fn a_first_season_refresh_monitors_a_new_episode_of_an_opened_season() {
                 name: "Synthetic First Season Show".into(),
                 facet: MediaFacet::Series,
                 monitored: true,
-                options: scryer_domain::TitleOptions::from_tag_bag(&["scryer:monitor-type:firstseason".to_string()]),
+                options: scryer_domain::TitleOptions::from_tag_bag(&[
+                    "scryer:monitor-type:firstseason".to_string(),
+                ]),
                 external_ids: vec![],
                 min_availability: None,
                 ..Default::default()

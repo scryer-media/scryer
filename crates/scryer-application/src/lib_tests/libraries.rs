@@ -1630,7 +1630,9 @@ async fn title_add_and_update_reject_unknown_quality_profile_tags() {
             NewTitle {
                 name: "Invalid Profile Add".to_string(),
                 facet: MediaFacet::Movie,
-                options: scryer_domain::TitleOptions::from_tag_bag(&["scryer:quality-profile:missing-profile".to_string()]),
+                options: scryer_domain::TitleOptions::from_tag_bag(&[
+                    "scryer:quality-profile:missing-profile".to_string(),
+                ]),
                 ..Default::default()
             },
         )
@@ -2083,7 +2085,9 @@ async fn deleting_profile_rejects_a_title_reference() {
         NewTitle {
             name: "Profile Reference".to_string(),
             facet: MediaFacet::Movie,
-            options: scryer_domain::TitleOptions::from_tag_bag(&["scryer:quality-profile: 4k  ".to_string()]),
+            options: scryer_domain::TitleOptions::from_tag_bag(&[
+                "scryer:quality-profile: 4k  ".to_string()
+            ]),
             ..Default::default()
         },
     )
@@ -2172,7 +2176,9 @@ async fn title_add_winning_the_profile_lock_prevents_profile_deletion() {
         NewTitle {
             name: "Locked Writer Wins".to_string(),
             facet: MediaFacet::Movie,
-            options: scryer_domain::TitleOptions::from_tag_bag(&["scryer:quality-profile:1080p".to_string()]),
+            options: scryer_domain::TitleOptions::from_tag_bag(&[
+                "scryer:quality-profile:1080p".to_string(),
+            ]),
             ..Default::default()
         },
     ));
@@ -2246,7 +2252,9 @@ async fn profile_deletion_winning_the_lock_rejects_the_later_title_writer() {
         NewTitle {
             name: "Locked Delete Wins".to_string(),
             facet: MediaFacet::Movie,
-            options: scryer_domain::TitleOptions::from_tag_bag(&["scryer:quality-profile:1080p".to_string()]),
+            options: scryer_domain::TitleOptions::from_tag_bag(&[
+                "scryer:quality-profile:1080p".to_string(),
+            ]),
             ..Default::default()
         },
     ));

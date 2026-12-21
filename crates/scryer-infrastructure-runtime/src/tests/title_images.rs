@@ -564,7 +564,7 @@ async fn title_update_metadata_preserves_provider_image_url_after_local_image_pr
         None,
         None,
         Some(scryer_domain::TitleSettings::from_tag_bag(&[
-            "favorite".to_string(),
+            "favorite".to_string()
         ])),
         None,
     )

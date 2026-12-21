@@ -1466,7 +1466,9 @@ impl WeaverDownloadClient {
         }
 
         json.data
-            .ok_or_else(|| WeaverReplyFault::DataMissing.error("weaver response missing data field"))
+            .ok_or_else(|| {
+                WeaverReplyFault::DataMissing.error("weaver response missing data field")
+            })
             .map_err(WeaverRequestError::from)
     }
 
@@ -2718,10 +2720,10 @@ async fn read_weaver_reply(
 ) -> AppResult<String> {
     match scryer_outbound_http::read_body_bounded(response, answer.max_bytes()).await {
         Ok(bytes) => Ok(super::reply_text(bytes)),
-        Err(scryer_outbound_http::BoundedBodyError::TooLarge { limit }) => Err(
-            WeaverReplyFault::TooLarge
-                .error(format!("{operation} failed: reply exceeded {limit} bytes")),
-        ),
+        Err(scryer_outbound_http::BoundedBodyError::TooLarge { limit }) => {
+            Err(WeaverReplyFault::TooLarge
+                .error(format!("{operation} failed: reply exceeded {limit} bytes")))
+        }
         Err(scryer_outbound_http::BoundedBodyError::Read(error)) => {
             Err(weaver_transport_failure(operation, &error))
         }

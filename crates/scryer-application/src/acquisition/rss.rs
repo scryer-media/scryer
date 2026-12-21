@@ -7011,7 +7011,9 @@ mod tests {
                     name: "Score Movie".into(),
                     facet: MediaFacet::Movie,
                     monitored: true,
-                    options: scryer_domain::TitleOptions::from_tag_bag(&["scryer:quality-profile:1080p".to_string()]),
+                    options: scryer_domain::TitleOptions::from_tag_bag(&[
+                        "scryer:quality-profile:1080p".to_string(),
+                    ]),
                     ..Default::default()
                 },
             )

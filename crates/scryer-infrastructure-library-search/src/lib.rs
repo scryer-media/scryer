@@ -2570,12 +2570,11 @@ async fn stamp_collation_version_pg(connection: &mut sqlx::PgConnection) -> AppR
 }
 
 /// The catalog's aliases followed by the operator's own search aliases.
-fn aliases_with_search_aliases(mut aliases: Vec<String>, search_aliases: Vec<String>) -> Vec<String> {
-    aliases.extend(
-        search_aliases
-            .into_iter()
-            .filter(|alias| !alias.is_empty()),
-    );
+fn aliases_with_search_aliases(
+    mut aliases: Vec<String>,
+    search_aliases: Vec<String>,
+) -> Vec<String> {
+    aliases.extend(search_aliases.into_iter().filter(|alias| !alias.is_empty()));
     aliases
 }
 
