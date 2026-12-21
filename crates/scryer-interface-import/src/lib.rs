@@ -111,7 +111,7 @@ impl SnapshotChunkWriter {
     }
 
     async fn push<T: Serialize>(&mut self, value: &T) -> scryer_application::AppResult<()> {
-        let line = serde_json::to_string(value).map_err(|err| {
+        let line = scryer_codec::json::to_string(value).map_err(|err| {
             AppError::Repository(format!("failed to serialize snapshot entry: {err}"))
         })?;
         self.buffered_ndjson.push_str(&line);
@@ -325,7 +325,7 @@ where
                 .map(str::trim)
                 .filter(|line| !line.is_empty())
             {
-                let entry = serde_json::from_str::<T>(line).map_err(|err| {
+                let entry = scryer_codec::json::from_str::<T>(line).map_err(|err| {
                     AppError::Repository(format!(
                         "failed to parse external import source chunk entry: {err}"
                     ))

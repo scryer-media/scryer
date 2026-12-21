@@ -95,7 +95,9 @@ async fn read_state(settings_store: Arc<SettingsStore>) -> Result<MigrationState
         .get_setting_with_defaults(SETTINGS_SCOPE_SYSTEM, MIGRATION_STATE_KEY, None)
         .await
         .map_err(|error| error.to_string())?
-        .and_then(|record| serde_json::from_str::<String>(&record.effective_value_json).ok())
+        .and_then(|record| {
+            scryer_codec::json::from_str::<String>(&record.effective_value_json).ok()
+        })
         .unwrap_or_else(|| STATE_NONE.to_string());
     Ok(MigrationState::parse(&value))
 }
@@ -104,7 +106,8 @@ async fn write_state(
     settings_store: Arc<SettingsStore>,
     state: MigrationState,
 ) -> Result<(), String> {
-    let value_json = serde_json::to_string(state.as_str()).map_err(|error| error.to_string())?;
+    let value_json =
+        scryer_codec::json::to_string(state.as_str()).map_err(|error| error.to_string())?;
     settings_store
         .upsert_setting_value(
             SETTINGS_SCOPE_SYSTEM,

@@ -1627,7 +1627,7 @@ async fn bootstrap_application(
         .await
         .map_err(|error| format!("failed to load plugin HTTP trusted certificates: {error}"))?
     {
-        Some(value_json) => match serde_json::from_str::<String>(&value_json) {
+        Some(value_json) => match scryer_codec::json::from_str::<String>(&value_json) {
             Ok(value) => value,
             Err(error) => {
                 tracing::warn!(
@@ -4224,10 +4224,10 @@ async fn read_saved_public_url(settings_store: Arc<SettingsStore>) -> Option<Str
 }
 
 fn parse_optional_setting_string(value_json: &str) -> Option<String> {
-    serde_json::from_str::<Option<String>>(value_json)
+    scryer_codec::json::from_str::<Option<String>>(value_json)
         .ok()
         .flatten()
-        .or_else(|| serde_json::from_str::<String>(value_json).ok())
+        .or_else(|| scryer_codec::json::from_str::<String>(value_json).ok())
         .map(|value| value.trim().to_string())
         .filter(|value| !value.is_empty())
 }
@@ -4263,7 +4263,16 @@ async fn record_post_upgrade_auto_backup_pending_if_needed(
         return;
     }
 
-    let value_json = serde_json::to_string(VERSION).expect("VERSION serializes");
+    let value_json = match scryer_codec::json::to_string(VERSION) {
+        Ok(value_json) => value_json,
+        Err(error) => {
+            tracing::warn!(
+                error = %error,
+                "failed to encode post-upgrade automatic backup marker"
+            );
+            return;
+        }
+    };
     if let Err(error) = settings_store
         .upsert_setting_value(
             SETTINGS_SCOPE_SYSTEM,
@@ -4370,7 +4379,7 @@ async fn check_version_upgrade(settings_store: Arc<SettingsStore>) -> VersionLif
         .ok()
         .flatten()
         .and_then(|r| r.value_json)
-        .and_then(|v| serde_json::from_str::<String>(&v).ok());
+        .and_then(|v| scryer_codec::json::from_str::<String>(&v).ok());
 
     let lifecycle = match previous.as_deref() {
         Some(prev) if prev == VERSION => {
@@ -4393,12 +4402,18 @@ async fn check_version_upgrade(settings_store: Arc<SettingsStore>) -> VersionLif
         }
     };
 
-    let version_json = serde_json::to_string(VERSION).unwrap();
-    if let Err(error) = settings_store
-        .upsert_setting_value(SCOPE, KEY, None, version_json, "system", None)
-        .await
-    {
-        tracing::warn!(error = %error, "failed to persist last_run_version");
+    match scryer_codec::json::to_string(VERSION) {
+        Ok(version_json) => {
+            if let Err(error) = settings_store
+                .upsert_setting_value(SCOPE, KEY, None, version_json, "system", None)
+                .await
+            {
+                tracing::warn!(error = %error, "failed to persist last_run_version");
+            }
+        }
+        Err(error) => {
+            tracing::warn!(error = %error, "failed to encode last_run_version");
+        }
     }
 
     lifecycle

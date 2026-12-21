@@ -1151,6 +1151,7 @@ pub struct ReleaseListingPayload {
     /// Languages the indexer reported for the release.
     pub indexer_languages: Vec<String>,
     /// Indexer-specific scalar attributes, as a JSON object.
+    // async-graphql's JSON scalar is built on serde_json::Value.
     pub extra: Json<serde_json::Value>,
     /// Time when the listing facts were captured, in UTC.
     pub captured_at: DateTime<Utc>,
@@ -1875,6 +1876,7 @@ pub struct ReleaseDecisionPayload {
     /// Candidate minus current score, or null when no current score exists.
     pub score_delta: Option<i32>,
     /// Structured scoring explanation, or null when no explanation was stored.
+    // async-graphql's JSON scalar is built on serde_json::Value.
     pub explanation_json: Option<Json<serde_json::Value>>,
     /// The step of the profile's decision order that settled the comparison
     /// with what the scope held, or null when nothing was compared or the
@@ -1914,6 +1916,7 @@ pub struct PendingReleasePayload {
     /// Score assigned to the pending release.
     pub release_score: i32,
     /// Structured scoring explanation, or null when unavailable.
+    // async-graphql's JSON scalar is built on serde_json::Value.
     pub scoring_log_json: Option<Json<serde_json::Value>>,
     /// Provider label, or null when unavailable.
     pub indexer_source: Option<String>,

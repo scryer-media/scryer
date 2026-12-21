@@ -125,7 +125,7 @@ fn restore_processing_active(profile: &Path, owner_is_live_server: impl Fn(u32) 
     let Ok(bytes) = Disk::process().read_blocking(&profile.join("restore-job.json")) else {
         return false;
     };
-    let Ok(record) = serde_json::from_slice::<serde_json::Value>(&bytes) else {
+    let Ok(record) = scryer_codec::json::from_slice::<serde_json::Value>(&bytes) else {
         return false;
     };
     let active = matches!(
@@ -468,7 +468,7 @@ pub(crate) fn popover_content_from_health(body: &str) -> Option<PopoverContent> 
         total: u64,
     }
 
-    let health: Health = serde_json::from_str(body).ok()?;
+    let health: Health = scryer_codec::json::from_str(body).ok()?;
     match health.status.as_str() {
         "ok" if health.ready => Some(PopoverContent {
             status: Some("Running".to_string()),
@@ -1082,7 +1082,7 @@ fn logged_error_message(line: &str) -> Option<String> {
 
 /// `{"timestamp":…,"level":"ERROR","target":"scryer","fields":{"message":"…"}}`
 fn json_logged_error_message(line: &str) -> Option<String> {
-    let record: serde_json::Value = serde_json::from_str(line.trim()).ok()?;
+    let record: serde_json::Value = scryer_codec::json::from_str(line.trim()).ok()?;
     if record.get("level")?.as_str()? != "ERROR" {
         return None;
     }

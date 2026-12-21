@@ -277,7 +277,7 @@ impl ApplicationMigrator {
                     )
                 })?
                 .and_then(|record| {
-                    serde_json::from_str::<String>(&record.effective_value_json).ok()
+                    scryer_codec::json::from_str::<String>(&record.effective_value_json).ok()
                 });
             if state.as_deref() == Some("completed") {
                 self.ledger.record(*spec, 0).await?;

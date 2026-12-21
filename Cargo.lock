@@ -6363,7 +6363,6 @@ dependencies = [
  "async-graphql",
  "chrono",
  "scryer-application",
- "scryer-codec",
  "scryer-domain",
  "scryer-interface-core",
  "scryer-media-types",

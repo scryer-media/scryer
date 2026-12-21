@@ -2317,7 +2317,7 @@ impl SettingsMutations {
         app.webauthn_register_complete(
             &actor,
             input.challenge_id.as_ref(),
-            &serde_json::to_string(&input.response_json.0).unwrap_or_default(),
+            &scryer_codec::json::to_string(&input.response_json.0).unwrap_or_default(),
             input.friendly_name,
             auth_runtime.snapshot().effective_form_login_enabled,
         )
@@ -2359,7 +2359,7 @@ impl SettingsMutations {
             .webauthn_login_enrollment_complete(
                 &actor,
                 input.challenge_id.as_ref(),
-                &serde_json::to_string(&input.response_json.0).unwrap_or_default(),
+                &scryer_codec::json::to_string(&input.response_json.0).unwrap_or_default(),
                 input.friendly_name,
                 form_login_enabled,
             )
@@ -2536,7 +2536,7 @@ impl SettingsMutations {
         app.account_security_passkey_complete(
             &actor,
             input.challenge_id.as_ref(),
-            &serde_json::to_string(&input.response_json.0).unwrap_or_default(),
+            &scryer_codec::json::to_string(&input.response_json.0).unwrap_or_default(),
             form_login_enabled,
         )
         .await
@@ -2657,7 +2657,7 @@ impl SettingsMutations {
         let (user, auth_session_version) = match app
             .webauthn_authenticate_complete(
                 input.challenge_id.as_ref(),
-                &serde_json::to_string(&input.response_json.0).unwrap_or_default(),
+                &scryer_codec::json::to_string(&input.response_json.0).unwrap_or_default(),
                 form_login_enabled,
             )
             .await
@@ -2732,7 +2732,7 @@ impl SettingsMutations {
             .login_verification_passkey_complete(
                 input.login_challenge_id.as_ref(),
                 input.webauthn_challenge_id.as_ref(),
-                &serde_json::to_string(&input.response_json.0).unwrap_or_default(),
+                &scryer_codec::json::to_string(&input.response_json.0).unwrap_or_default(),
                 form_login_enabled,
             )
             .await

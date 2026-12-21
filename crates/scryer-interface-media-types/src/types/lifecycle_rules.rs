@@ -372,6 +372,7 @@ pub struct LifecycleRuleSetDetail {
     pub declared_actions: LifecycleDeclaredActions,
     /// The simple builder's document for the revision's source, or null when
     /// the source was written by hand.
+    // async-graphql's JSON scalar is built on serde_json::Value.
     pub builder_model: Option<Json<serde_json::Value>>,
 }
 
@@ -441,6 +442,7 @@ pub struct LifecyclePreviewTitle {
     /// and their `observations`, with the subject and library. Null unless
     /// the caller may manage permissions, because the document names who
     /// watched and who requested the subject.
+    // async-graphql's JSON scalar is built on serde_json::Value.
     pub facts: Option<Json<serde_json::Value>>,
 }
 
@@ -760,6 +762,7 @@ pub struct CreateLifecycleRuleSetInput {
     pub library_ids: Option<Vec<String>>,
     /// The simple builder's document for the source, or omitted for a rule
     /// written by hand.
+    // async-graphql's JSON scalar is built on serde_json::Value.
     pub builder_model: MaybeUndefined<Json<serde_json::Value>>,
     /// When the rule runs. Omitted means every eight hours.
     pub schedule: Option<ScriptScheduleInput>,
@@ -781,6 +784,7 @@ pub struct UpdateLifecycleRuleSourceInput {
     pub grace_days: Option<i32>,
     /// The simple builder's document. Omit to keep the current revision's
     /// document, pass null to clear it, or pass a document to replace it.
+    // async-graphql's JSON scalar is built on serde_json::Value.
     pub builder_model: MaybeUndefined<Json<serde_json::Value>>,
     /// Replacement most titles the rule may act on in one run, checked with
     /// the new source so a delete head and its maximum can be saved

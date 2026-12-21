@@ -292,7 +292,7 @@ pub fn from_arbitrated_shaping(
 /// The shaping a stored trace recorded. An unreadable document reads as no
 /// shaping, like an unreadable vote table: the outcome columns stay true.
 fn stored_shaping(shaping_json: Option<&str>) -> Option<scryer_application::ArbitratedShaping> {
-    shaping_json.and_then(|json| serde_json::from_str(json).ok())
+    shaping_json.and_then(|json| scryer_codec::json::from_str(json).ok())
 }
 
 /// One rule's shaping, attributed to that rule, as a preview shows it.
@@ -360,7 +360,7 @@ fn request_vote_from_storage(value: &str) -> Option<RequestVoteValue> {
 /// never as an error: the outcome and the fallback reason are stored in their
 /// own columns and stay true even when the trace's detail cannot be read.
 fn stored_votes(votes_json: &str) -> Vec<RequestRuleVote> {
-    serde_json::from_str::<Vec<StoredVote>>(votes_json)
+    scryer_codec::json::from_str::<Vec<StoredVote>>(votes_json)
         .unwrap_or_default()
         .into_iter()
         .map(|vote| RequestRuleVote {
@@ -506,7 +506,7 @@ pub fn from_request_rule_preview_result(
         metadata_partial: result.metadata_partial,
         undefined_tags: result.undefined_tags,
         input_document: async_graphql::Json(
-            serde_json::from_str(&result.input_json).unwrap_or(serde_json::Value::Null),
+            scryer_codec::json::from_str(&result.input_json).unwrap_or(serde_json::Value::Null),
         ),
         report_vote: result.report_vote.map(|vote| match vote {
             scryer_rules::request::RequestReportVote::Abstain => RequestReportVoteValue::Abstain,
@@ -783,13 +783,14 @@ pub fn request_rule_sample_into_application(
 ///
 /// Aliased so resolver crates can name the return type without taking a
 /// `serde_json` dependency of their own.
+// async-graphql's JSON scalar is built on serde_json::Value.
 pub type RequestRuleInputReference = async_graphql::Json<serde_json::Value>;
 
 /// The request family's Rules Context Reference, served from the crate's own
 /// copy of the contract.
 pub fn request_rule_input_reference() -> RequestRuleInputReference {
     async_graphql::Json(
-        serde_json::from_str(scryer_rules::validation::request_input_contract_json())
+        scryer_codec::json::from_str(scryer_rules::validation::request_input_contract_json())
             .unwrap_or(serde_json::Value::Null),
     )
 }
