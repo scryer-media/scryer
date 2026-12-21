@@ -184,6 +184,12 @@ const MIGRATIONS: &[MigrationSpec] = &[
         phase: MigrationPhase::ApplicationReady,
         legacy_state_key: None,
     },
+    MigrationSpec {
+        id: super::_0025_media_analysis_attempt_move::ID,
+        description: super::_0025_media_analysis_attempt_move::DESCRIPTION,
+        phase: MigrationPhase::ApplicationReady,
+        legacy_state_key: None,
+    },
 ];
 
 #[derive(Clone)]
@@ -550,6 +556,11 @@ impl ApplicationMigrator {
                         self.spawn_payload_blob_compression(app.restore_coordinator().clone()),
                     );
                 }
+                super::_0025_media_analysis_attempt_move::ID => {
+                    std::mem::drop(
+                        self.spawn_media_analysis_attempt_move(app.restore_coordinator().clone()),
+                    );
+                }
                 // Starts from `spawn_empty_duplicate_title_folder_cleanup`, once
                 // the library roots are reconciled.
                 migration_0017::ID | super::_0018_title_folder_recovery::ID => {}
@@ -576,6 +587,26 @@ impl ApplicationMigrator {
         let datastore = self.ledger.datastore.clone();
         Some(self.spawn_retryable(restore, spec, async move {
             super::_0020_payload_blob_compression::migrate(&datastore).await
+        }))
+    }
+
+    /// Starts the background move of failed analysis attempts into their own
+    /// table, unless an earlier start already completed it. The receiver
+    /// resolves when the pass ends, whether or not it finished.
+    fn spawn_media_analysis_attempt_move(
+        &self,
+        restore: Arc<scryer_application::RestoreCoordinator>,
+    ) -> Option<tokio::sync::oneshot::Receiver<()>> {
+        let spec = *MIGRATIONS
+            .iter()
+            .find(|spec| spec.id == super::_0025_media_analysis_attempt_move::ID)
+            .unwrap();
+        if self.applied.contains(spec.id) {
+            return None;
+        }
+        let datastore = self.ledger.datastore.clone();
+        Some(self.spawn_retryable(restore, spec, async move {
+            super::_0025_media_analysis_attempt_move::migrate(&datastore).await
         }))
     }
 
@@ -1166,6 +1197,42 @@ mod tests {
             .await
             .expect("reload application migrator");
         assert!(restarted.spawn_payload_blob_compression(restore).is_none());
+    }
+
+    #[tokio::test]
+    async fn attempt_move_records_completion_and_never_runs_again() {
+        use super::super::_0025_media_analysis_attempt_move::{ID, tests as pass};
+
+        let (_temp, services, expected) = pass::seeded().await;
+        let settings = Arc::new(SettingsStore::new(
+            services.datastore(),
+            services.encryption_key_state(),
+        ));
+        seed_service_setting_definitions(settings.clone())
+            .await
+            .expect("seed setting definitions");
+        let migrator = ApplicationMigrator::load(services.datastore(), settings.clone())
+            .await
+            .expect("load application migrator");
+        let restore = Arc::new(scryer_application::RestoreCoordinator::default());
+        let completion = migrator
+            .spawn_media_analysis_attempt_move(restore.clone())
+            .expect("an unrecorded pass starts");
+        tokio::time::timeout(std::time::Duration::from_mins(1), completion)
+            .await
+            .expect("pass completion must be bounded")
+            .expect("pass completion signal");
+        assert_eq!(pass::stored(&services).await, (expected, 0));
+        assert!(migrator.ledger.applied_ids().await.unwrap().contains(ID));
+
+        let restarted = ApplicationMigrator::load(services.datastore(), settings)
+            .await
+            .expect("reload application migrator");
+        assert!(
+            restarted
+                .spawn_media_analysis_attempt_move(restore)
+                .is_none()
+        );
     }
 
     #[tokio::test]
