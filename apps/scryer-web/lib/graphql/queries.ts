@@ -77,7 +77,8 @@ const DISCOVERY_HOME_CARD_FIELDS = `
     posterUrl
     contentType
     isAdult
-    ownedInInput`;
+    ownedInInput
+    topReason`;
 
 const DISCOVERY_HOME_HERO_FIELDS = `${DISCOVERY_HOME_CARD_FIELDS}
     backgroundUrl

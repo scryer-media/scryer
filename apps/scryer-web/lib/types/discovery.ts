@@ -231,7 +231,23 @@ export type DiscoveryHomeCard = {
   contentType: Facet;
   isAdult: boolean;
   ownedInInput: boolean;
+  /** Why the item is recommended; null when its ranking gives no reason. */
+  topReason: DiscoveryTopReason | null;
 };
+
+/** Why a discovery item is recommended (GraphQL `DiscoveryTopReasonValue`). */
+export type DiscoveryTopReason =
+  | "DIRECT_RELATION"
+  | "AUDIENCE_OVERLAP"
+  | "SAME_COLLECTION"
+  | "SHARED_COLLECTION_OR_CREATORS"
+  | "SIMILAR_TASTE"
+  | "SHARED_GENRES_AND_TAGS"
+  | "SIMILAR_STORY"
+  | "POPULAR"
+  | "CHARTING"
+  | "NEW_RELEASE"
+  | "CURATED";
 
 export type DiscoveryHomeHero = DiscoveryHomeCard & {
   backgroundUrl: string | null;
