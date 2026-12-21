@@ -2239,8 +2239,9 @@ mod tests {
             .expect("the body is answered");
         assert_eq!(response.body.len(), BODY_BYTES);
 
-        // Natively the caller and error capture read one buffer, allocated
-        // at the declared length: one body, and the transport's own buffers.
+        // Natively the caller and error capture read one buffer, grown to the
+        // declared length: one body, the eighth of it copied by the last
+        // growth, and the transport's own buffers.
         let body = isize::try_from(BODY_BYTES).unwrap();
         let native = crate::test_alloc::peak_bytes() - baseline;
         assert!(

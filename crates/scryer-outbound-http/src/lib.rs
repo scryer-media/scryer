@@ -1432,6 +1432,25 @@ fn first_body_reservation(declared: Option<u64>) -> usize {
     })
 }
 
+/// How far past the bytes in hand a body's buffer may grow toward its declared
+/// length, as a factor.
+const BODY_GROWTH_FACTOR: usize = 8;
+
+/// The capacity to grow a body's buffer to when it must hold `needed` bytes:
+/// the declared length divided by [`BODY_GROWTH_FACTOR`] as often as still
+/// fits `needed`. The reservation stays within that factor of the bytes that
+/// arrived, and the last move, straight to the declared length, copies at most
+/// that fraction of the body. `None` when no declared length covers `needed`.
+fn grown_body_capacity(declared: Option<u64>, needed: usize) -> Option<usize> {
+    let mut capacity = usize::try_from(declared?)
+        .ok()
+        .filter(|declared| *declared >= needed)?;
+    while capacity / BODY_GROWTH_FACTOR >= needed.max(1) {
+        capacity /= BODY_GROWTH_FACTOR;
+    }
+    Some(capacity)
+}
+
 /// Reads a response body whole, refusing it as soon as it passes `limit`
 /// bytes.
 ///
@@ -1452,6 +1471,12 @@ pub async fn read_body_bounded(
     while let Some(chunk) = response.chunk().await.map_err(BoundedBodyError::Read)? {
         if body.len().saturating_add(chunk.len()) > limit {
             return Err(BoundedBodyError::TooLarge { limit });
+        }
+        let needed = body.len() + chunk.len();
+        if needed > body.capacity()
+            && let Some(capacity) = grown_body_capacity(declared, needed)
+        {
+            body.reserve_exact(capacity - body.len());
         }
         body.extend_from_slice(&chunk);
     }
@@ -6521,6 +6546,26 @@ mod tests {
         }
     }
 
+    #[test]
+    fn a_body_grows_toward_its_declared_length_in_bounded_steps() {
+        const MIB: usize = 1024 * 1024;
+        for (declared, needed, grown) in [
+            (Some(64 * MIB as u64), 65_537, Some(MIB)),
+            (Some(64 * MIB as u64), MIB, Some(MIB)),
+            (Some(64 * MIB as u64), MIB + 1, Some(8 * MIB)),
+            (Some(64 * MIB as u64), 8 * MIB + 1, Some(64 * MIB)),
+            (Some(100_000), 65_537, Some(100_000)),
+            (Some(10), 11, None),
+            (None, 65_537, None),
+        ] {
+            assert_eq!(
+                grown_body_capacity(declared, needed),
+                grown,
+                "{declared:?} {needed}"
+            );
+        }
+    }
+
     #[tokio::test]
     async fn bounded_body_grows_past_its_first_reservation() {
         let sent: Vec<u8> = (0..=u8::MAX).cycle().take(300_000).collect();
@@ -6531,6 +6576,7 @@ mod tests {
             .await
             .expect("fits exactly");
         assert!(body == sent, "the body arrives whole");
+        assert_eq!(body.capacity(), 300_000);
     }
 
     #[tokio::test]
