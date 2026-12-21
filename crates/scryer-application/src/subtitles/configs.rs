@@ -329,8 +329,8 @@ impl AppUseCase {
 
         let mut incoming = parse_config_object(config_json)?;
         let Some(existing_config_json) = existing_config_json else {
-            // serde_json on purpose: may be compared byte for byte.
-            return serde_json::to_string(&incoming).map_err(|error| {
+            // Stored, then decoded when read; never compared as text.
+            return scryer_codec::json::to_string(&incoming).map_err(|error| {
                 AppError::validation_refused(
                     crate::error_reasons::subtitles::SUBTITLE_PROVIDER_CONFIG_JSON_INVALID,
                     format!("invalid subtitle provider config_json: {error}"),
@@ -361,8 +361,8 @@ impl AppUseCase {
             }
         }
 
-        // serde_json on purpose: may be compared byte for byte.
-        serde_json::to_string(&incoming).map_err(|error| {
+        // Stored, then decoded when read; never compared as text.
+        scryer_codec::json::to_string(&incoming).map_err(|error| {
             AppError::validation_refused(
                 crate::error_reasons::subtitles::SUBTITLE_PROVIDER_CONFIG_JSON_INVALID,
                 format!("invalid subtitle provider config_json: {error}"),
@@ -460,13 +460,12 @@ impl AppUseCase {
             .and_then(normalize_non_empty)
             .unwrap_or_default();
 
-        serde_json::to_string(
-            &json!({ // serde_json on purpose: may be compared byte for byte.
-                "username": username,
-                "password": password,
-                "enable_hash_lookup": true,
-            }),
-        )
+        // Stored, then decoded when read; never compared as text.
+        scryer_codec::json::to_string(&json!({
+            "username": username,
+            "password": password,
+            "enable_hash_lookup": true,
+        }))
         .map(Some)
         .map_err(|error| AppError::Repository(error.to_string()))
     }

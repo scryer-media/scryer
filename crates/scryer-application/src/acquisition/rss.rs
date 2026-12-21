@@ -3496,8 +3496,8 @@ impl AppUseCase {
         if unchanged {
             return;
         }
-        // serde_json on purpose: compared with the stored text.
-        let Ok(value_json) = serde_json::to_string(&title_ids) else {
+        // Stored for the next pass to decode; compared decoded, never as text.
+        let Ok(value_json) = scryer_codec::json::to_string(&title_ids) else {
             return;
         };
         match self
