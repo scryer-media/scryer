@@ -135,8 +135,15 @@ pub enum SqlArg {
     OptBool(Option<bool>),
     Timestamp(DateTime<Utc>),
     OptTimestamp(Option<DateTime<Utc>>),
+    /// A `serde_json::Value` for a JSON column. Kept for values that are
+    /// open JSON by nature; typed values bind through [`SqlArg::JsonText`]
+    /// (see `crate::json::json_arg`).
     Json(JsonValue),
     OptJson(Option<JsonValue>),
+    /// JSON text serialized by the codec from a typed value: TEXT on SQLite,
+    /// JSONB on Postgres.
+    JsonText(String),
+    OptJsonText(Option<String>),
     OptBytes(Option<Vec<u8>>),
     /// Optional bytes held once and shared by every argument list that binds
     /// them. Binds exactly as [`SqlArg::OptBytes`] does: a BLOB or BYTEA, and
@@ -664,26 +671,20 @@ impl SqlRow {
         }
     }
 
+    /// A JSON column as an open `serde_json::Value`. Prefer
+    /// [`SqlRow::json_as`], which decodes straight into the type the caller
+    /// uses.
     pub fn opt_json(&self, column: &str) -> AppResult<Option<JsonValue>> {
+        self.json_as(column)
+    }
+
+    /// A JSON column decoded straight into `T` through the codec; `None` for
+    /// NULL or blank text. On Postgres a JSON or JSONB column is read as its
+    /// raw text, so no intermediate value is built.
+    pub fn json_as<T: serde::de::DeserializeOwned>(&self, column: &str) -> AppResult<Option<T>> {
         match self {
-            SqlRow::Sqlite(row) => {
-                let raw: Option<String> = row.try_get(column).map_err(repo_err)?;
-                match raw {
-                    Some(raw) if !raw.trim().is_empty() => {
-                        serde_json::from_str(&raw).map(Some).map_err(repo_err)
-                    }
-                    Some(_) | None => Ok(None),
-                }
-            }
-            SqlRow::Postgres(row) => {
-                if let Ok(raw) = row.try_get::<Option<Json<JsonValue>>, _>(column) {
-                    return Ok(raw.map(|value| value.0));
-                }
-                let raw: Option<String> = row.try_get(column).map_err(repo_err)?;
-                raw.filter(|value| !value.trim().is_empty())
-                    .map(|value| serde_json::from_str(&value).map_err(repo_err))
-                    .transpose()
-            }
+            SqlRow::Sqlite(row) => sqlite_row_json_as(row, column),
+            SqlRow::Postgres(row) => postgres_row_json_as(row, column),
         }
     }
 
@@ -717,6 +718,8 @@ fn bind_sqlite<'q>(mut query: SqliteQuery<'q>, values: &'q [SqlArg]) -> SqliteQu
             SqlArg::OptTimestamp(value) => query.bind(value.map(|value| value.to_rfc3339())),
             SqlArg::Json(value) => query.bind(value.to_string()),
             SqlArg::OptJson(value) => query.bind(value.as_ref().map(JsonValue::to_string)),
+            SqlArg::JsonText(value) => query.bind(value),
+            SqlArg::OptJsonText(value) => query.bind(value),
             SqlArg::OptBytes(value) => query.bind(value),
             SqlArg::OptSharedBytes(value) => query.bind(value.as_deref()),
         };
@@ -744,6 +747,8 @@ fn bind_postgres<'q>(mut query: PostgresQuery<'q>, values: &'q [SqlArg]) -> Post
             // args slice is serialized in place with no deep clone.
             SqlArg::Json(value) => query.bind(Json(value)),
             SqlArg::OptJson(value) => query.bind(value.as_ref().map(Json)),
+            SqlArg::JsonText(value) => query.bind(crate::json::JsonbText(value)),
+            SqlArg::OptJsonText(value) => query.bind(value.as_deref().map(crate::json::JsonbText)),
             SqlArg::OptBytes(value) => query.bind(value),
             SqlArg::OptSharedBytes(value) => query.bind(value.as_deref()),
         };
@@ -1085,6 +1090,40 @@ fn repository_error_kind(error: &sqlx::Error) -> scryer_application::RepositoryE
         }
     }
     RepositoryErrorKind::Other
+}
+
+/// A stored JSON column decoded straight into `T` through the codec. NULL and
+/// blank text read as `None`.
+pub fn sqlite_row_json_as<T: serde::de::DeserializeOwned>(
+    row: &sqlx::sqlite::SqliteRow,
+    column: &str,
+) -> AppResult<Option<T>> {
+    let raw: Option<&str> = row.try_get(column).map_err(repo_err)?;
+    match raw {
+        Some(raw) if !raw.trim().is_empty() => crate::json::decode_stored_json(raw).map(Some),
+        Some(_) | None => Ok(None),
+    }
+}
+
+/// [`sqlite_row_json_as`] for Postgres: a JSON or JSONB column is decoded
+/// from the row's bytes without an intermediate value; a text column is
+/// decoded like SQLite's.
+pub fn postgres_row_json_as<T: serde::de::DeserializeOwned>(
+    row: &sqlx::postgres::PgRow,
+    column: &str,
+) -> AppResult<Option<T>> {
+    if let Ok(raw) = row.try_get::<Option<crate::json::JsonbRaw<'_>>, _>(column) {
+        return raw
+            .map(|raw| {
+                scryer_codec::json::from_slice_bounded(raw.0, crate::json::STORED_JSON_LIMITS)
+                    .map_err(repo_err)
+            })
+            .transpose();
+    }
+    let raw: Option<&str> = row.try_get(column).map_err(repo_err)?;
+    raw.filter(|value| !value.trim().is_empty())
+        .map(crate::json::decode_stored_json)
+        .transpose()
 }
 
 #[cfg(test)]

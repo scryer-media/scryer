@@ -4,6 +4,7 @@ version = "0.23.3"
 edition.workspace = true
 
 [dependencies]
+scryer-codec = { path = "../scryer-codec" }
 scryer-application = { path = "../scryer-application" }
 scryer-domain = { path = "../scryer-domain" }
 scryer-interface-acquisition = { path = "../scryer-interface-acquisition" }

@@ -1,6 +1,11 @@
+use std::borrow::Cow;
 use std::fmt;
 use std::sync::LazyLock;
 
+use serde::de::{self, DeserializeOwned, Deserializer, IgnoredAny, MapAccess, Visitor};
+use serde::{Deserialize, Serialize};
+// Value kept: the open-JSON entry points below serve migrations and backup
+// restore, which carry payloads of every released event shape as rows.
 use serde_json::Value;
 use zstd::dict::DecoderDictionary;
 
@@ -42,6 +47,173 @@ impl fmt::Display for DomainEventPayloadCodecError {
 
 impl std::error::Error for DomainEventPayloadCodecError {}
 
+/// The projected fields of one event, read from its compact JSON in one
+/// typed pass: only `data`'s string fields that a projection uses, every
+/// other value skipped. Equivalent to [`derive_domain_event_projections`] on
+/// the parsed value.
+pub fn derive_domain_event_projections_from_json(
+    event_type: &str,
+    compact: &[u8],
+) -> Result<DomainEventProjections, DomainEventPayloadCodecError> {
+    let probe: ProjectionProbe<'_> = scryer_codec::json::from_slice_bounded(
+        compact,
+        scryer_codec::json::Limits {
+            max_bytes: DOMAIN_EVENT_PAYLOAD_MAX_BYTES,
+            ..scryer_codec::json::Limits::DEFAULT
+        },
+    )
+    .map_err(invalid_decoded_payload)?;
+    let data = probe.data.unwrap_or_default();
+    let field = |value: Option<Cow<'_, str>>| value.map(Cow::into_owned);
+    Ok(DomainEventProjections {
+        import_status: (event_type == "import_rejected")
+            .then(|| field(data.status.clone()))
+            .flatten(),
+        import_skip_reason: (event_type == "import_rejected")
+            .then(|| field(data.skip_reason.clone()))
+            .flatten(),
+        media_file_delete_reason: (event_type == "media_file_deleted")
+            .then(|| field(data.reason.clone()))
+            .flatten(),
+        download_id: matches!(
+            event_type,
+            "release_grabbed" | "download_failed" | "release_blocklisted"
+        )
+        .then(|| field(data.download_id.clone()))
+        .flatten(),
+        media_request_id: (event_type == "media_request_submitted")
+            .then(|| field(data.request_id.clone()))
+            .flatten(),
+    })
+}
+
+/// The part of an event payload the projections read. Any `data` that is
+/// not an object, and any projected field that is not a string, reads as
+/// absent, as `Value::get(..).and_then(Value::as_str)` does.
+#[derive(Default, Deserialize)]
+struct ProjectionProbe<'a> {
+    #[serde(borrow, default, deserialize_with = "projection_data")]
+    data: Option<ProjectionData<'a>>,
+}
+
+#[derive(Clone, Default)]
+struct ProjectionData<'a> {
+    status: Option<Cow<'a, str>>,
+    skip_reason: Option<Cow<'a, str>>,
+    reason: Option<Cow<'a, str>>,
+    download_id: Option<Cow<'a, str>>,
+    request_id: Option<Cow<'a, str>>,
+}
+
+fn projection_data<'de, D: Deserializer<'de>>(
+    deserializer: D,
+) -> Result<Option<ProjectionData<'de>>, D::Error> {
+    struct DataVisitor;
+    impl<'de> Visitor<'de> for DataVisitor {
+        type Value = Option<ProjectionData<'de>>;
+        fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+            formatter.write_str("any JSON value")
+        }
+        fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Self::Value, A::Error> {
+            let mut data = ProjectionData::default();
+            while let Some(key) = map.next_key::<Cow<'de, str>>()? {
+                let slot = match key.as_ref() {
+                    "status" => &mut data.status,
+                    "skip_reason" => &mut data.skip_reason,
+                    "reason" => &mut data.reason,
+                    "download_id" => &mut data.download_id,
+                    "request_id" => &mut data.request_id,
+                    _ => {
+                        map.next_value::<IgnoredAny>()?;
+                        continue;
+                    }
+                };
+                // A repeated key keeps the last value, as a value parse does.
+                *slot = map.next_value::<LenientStr<'de>>()?.0;
+            }
+            Ok(Some(data))
+        }
+        fn visit_seq<A: de::SeqAccess<'de>>(self, mut seq: A) -> Result<Self::Value, A::Error> {
+            while seq.next_element::<IgnoredAny>()?.is_some() {}
+            Ok(None)
+        }
+        fn visit_bool<E>(self, _: bool) -> Result<Self::Value, E> {
+            Ok(None)
+        }
+        fn visit_i64<E>(self, _: i64) -> Result<Self::Value, E> {
+            Ok(None)
+        }
+        fn visit_u64<E>(self, _: u64) -> Result<Self::Value, E> {
+            Ok(None)
+        }
+        fn visit_f64<E>(self, _: f64) -> Result<Self::Value, E> {
+            Ok(None)
+        }
+        fn visit_str<E>(self, _: &str) -> Result<Self::Value, E> {
+            Ok(None)
+        }
+        fn visit_unit<E>(self) -> Result<Self::Value, E> {
+            Ok(None)
+        }
+        fn visit_none<E>(self) -> Result<Self::Value, E> {
+            Ok(None)
+        }
+    }
+    deserializer.deserialize_any(DataVisitor)
+}
+
+/// A string borrowed from the input when it holds no escapes, or nothing
+/// for any other JSON value.
+struct LenientStr<'a>(Option<Cow<'a, str>>);
+
+impl<'de> Deserialize<'de> for LenientStr<'de> {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        struct StrVisitor;
+        impl<'de> Visitor<'de> for StrVisitor {
+            type Value = LenientStr<'de>;
+            fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+                formatter.write_str("any JSON value")
+            }
+            fn visit_borrowed_str<E>(self, value: &'de str) -> Result<Self::Value, E> {
+                Ok(LenientStr(Some(Cow::Borrowed(value))))
+            }
+            fn visit_str<E>(self, value: &str) -> Result<Self::Value, E> {
+                Ok(LenientStr(Some(Cow::Owned(value.to_owned()))))
+            }
+            fn visit_string<E>(self, value: String) -> Result<Self::Value, E> {
+                Ok(LenientStr(Some(Cow::Owned(value))))
+            }
+            fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Self::Value, A::Error> {
+                while map.next_entry::<IgnoredAny, IgnoredAny>()?.is_some() {}
+                Ok(LenientStr(None))
+            }
+            fn visit_seq<A: de::SeqAccess<'de>>(self, mut seq: A) -> Result<Self::Value, A::Error> {
+                while seq.next_element::<IgnoredAny>()?.is_some() {}
+                Ok(LenientStr(None))
+            }
+            fn visit_bool<E>(self, _: bool) -> Result<Self::Value, E> {
+                Ok(LenientStr(None))
+            }
+            fn visit_i64<E>(self, _: i64) -> Result<Self::Value, E> {
+                Ok(LenientStr(None))
+            }
+            fn visit_u64<E>(self, _: u64) -> Result<Self::Value, E> {
+                Ok(LenientStr(None))
+            }
+            fn visit_f64<E>(self, _: f64) -> Result<Self::Value, E> {
+                Ok(LenientStr(None))
+            }
+            fn visit_unit<E>(self) -> Result<Self::Value, E> {
+                Ok(LenientStr(None))
+            }
+            fn visit_none<E>(self) -> Result<Self::Value, E> {
+                Ok(LenientStr(None))
+            }
+        }
+        deserializer.deserialize_any(StrVisitor)
+    }
+}
+
 pub fn derive_domain_event_projections(
     event_type: &str,
     payload: &Value,
@@ -75,8 +247,8 @@ pub fn derive_domain_event_projections(
     }
 }
 
-pub fn encode_domain_event_payload(
-    payload: &Value,
+pub fn encode_domain_event_payload<T: Serialize + ?Sized>(
+    payload: &T,
 ) -> Result<Vec<u8>, DomainEventPayloadCodecError> {
     DomainEventPayloadEncoder::new().encode(payload)
 }
@@ -109,8 +281,27 @@ impl DomainEventPayloadEncoder {
         Self::default()
     }
 
-    pub fn encode(&mut self, payload: &Value) -> Result<Vec<u8>, DomainEventPayloadCodecError> {
+    pub fn encode<T: Serialize + ?Sized>(
+        &mut self,
+        payload: &T,
+    ) -> Result<Vec<u8>, DomainEventPayloadCodecError> {
         self.compress_compact(&compact_payload(payload)?)
+    }
+
+    /// Encodes a typed payload: serialized once to compact bytes, which are
+    /// compressed, read for the projections, and decoded back into the
+    /// payload exactly as [`decode_domain_event_payload_as`] would return it
+    /// for the stored bytes. No intermediate JSON value is built.
+    pub fn encode_typed<T: Serialize + DeserializeOwned>(
+        &mut self,
+        event_type: &str,
+        payload: &T,
+    ) -> Result<(Vec<u8>, T, DomainEventProjections), DomainEventPayloadCodecError> {
+        let compact = compact_payload(payload)?;
+        let projections = derive_domain_event_projections_from_json(event_type, &compact)?;
+        let encoded = self.compress_compact(&compact)?;
+        let stored = parse_decoded_payload_as(&compact)?;
+        Ok((encoded, stored, projections))
     }
 
     /// [`encode_domain_event_payload_with_stored_json`], taking the payload
@@ -127,7 +318,9 @@ impl DomainEventPayloadEncoder {
         let encoded = self.compress_compact(&compact)?;
         let stored = match check_value_parse(&compact).map_err(invalid_decoded_payload)? {
             ValueParseShape::Plain => payload,
-            ValueParseShape::ExpandsRawValue => parse_decoded_payload(&compact)?,
+            ValueParseShape::ExpandsRawValue | ValueParseShape::MayHoldNegativeZero => {
+                parse_decoded_payload(&compact)?
+            }
         };
         Ok((encoded, stored))
     }
@@ -161,8 +354,10 @@ impl DomainEventPayloadEncoder {
     }
 }
 
-fn compact_payload(payload: &Value) -> Result<Vec<u8>, DomainEventPayloadCodecError> {
-    let compact = serde_json::to_vec(payload)
+fn compact_payload<T: Serialize + ?Sized>(
+    payload: &T,
+) -> Result<Vec<u8>, DomainEventPayloadCodecError> {
+    let compact = scryer_codec::json::to_vec(payload)
         .map_err(|error| codec_error(format!("failed to compact domain event JSON: {error}")))?;
     if compact.len() > DOMAIN_EVENT_PAYLOAD_MAX_BYTES {
         return Err(codec_error(format!(
@@ -174,17 +369,38 @@ fn compact_payload(payload: &Value) -> Result<Vec<u8>, DomainEventPayloadCodecEr
     Ok(compact)
 }
 
+/// Decoded payloads never exceed [`DOMAIN_EVENT_PAYLOAD_MAX_BYTES`]; the
+/// decompressor and the encoder both stop there.
+const PAYLOAD_LIMITS: scryer_codec::json::Limits = scryer_codec::json::Limits {
+    max_bytes: DOMAIN_EVENT_PAYLOAD_MAX_BYTES,
+    max_depth: scryer_codec::json::Limits::DEFAULT.max_depth,
+};
+
 fn parse_decoded_payload(decoded: &[u8]) -> Result<Value, DomainEventPayloadCodecError> {
-    serde_json::from_slice(decoded).map_err(invalid_decoded_payload)
+    parse_decoded_payload_as(decoded)
 }
 
-fn invalid_decoded_payload(error: serde_json::Error) -> DomainEventPayloadCodecError {
+fn parse_decoded_payload_as<T: DeserializeOwned>(
+    decoded: &[u8],
+) -> Result<T, DomainEventPayloadCodecError> {
+    scryer_codec::json::from_slice_bounded(decoded, PAYLOAD_LIMITS).map_err(invalid_decoded_payload)
+}
+
+fn invalid_decoded_payload(error: scryer_codec::json::JsonError) -> DomainEventPayloadCodecError {
     codec_error(format!(
         "decoded domain event payload is invalid JSON: {error}"
     ))
 }
 
 pub fn decode_domain_event_payload(encoded: &[u8]) -> Result<Value, DomainEventPayloadCodecError> {
+    decode_domain_event_payload_as(encoded)
+}
+
+/// Decodes stored payload bytes straight into `T` (the typed event payload),
+/// with no intermediate JSON value.
+pub fn decode_domain_event_payload_as<T: DeserializeOwned>(
+    encoded: &[u8],
+) -> Result<T, DomainEventPayloadCodecError> {
     let Some((&format, compressed)) = encoded.split_first() else {
         return Err(codec_error("domain event payload is empty"));
     };
@@ -207,13 +423,15 @@ pub fn decode_domain_event_payload(encoded: &[u8]) -> Result<Value, DomainEventP
             DOMAIN_EVENT_PAYLOAD_MAX_BYTES
         )));
     }
-    parse_decoded_payload(&decoded)
+    parse_decoded_payload_as(&decoded)
 }
 
 pub fn compact_legacy_domain_event_json(
     legacy: &[u8],
 ) -> Result<Value, DomainEventPayloadCodecError> {
-    serde_json::from_slice(legacy).map_err(|error| {
+    // Legacy text may be spaced out, so it is bounded by the codec default
+    // rather than the compact payload cap that re-encoding enforces.
+    scryer_codec::json::from_slice(legacy).map_err(|error| {
         codec_error(format!(
             "legacy domain event payload is invalid JSON: {error}"
         ))

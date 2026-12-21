@@ -5,6 +5,7 @@ edition.workspace = true
 publish = false
 
 [dependencies]
+scryer-codec = { path = "../scryer-codec" }
 scryer-application = { path = "../scryer-application" }
 chrono = { workspace = true }
 metrics = { workspace = true }
