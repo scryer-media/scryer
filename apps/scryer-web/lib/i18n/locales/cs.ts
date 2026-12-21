@@ -16956,7 +16956,7 @@ const cs: LocaleDictionary = {
   "optical.read.hashesUnverified":
     "Kontrolní součty disku nebylo možné při tomto čtení ověřit, proto byly jeho soubory přečteny bez této kontroly.",
   "optical.mapping.intro":
-    "Každému titulu disku, který chcete importovat, přiřaďte jeho epizody. Kliknutím na tlačítko v nabídce disku zjistíte, který titul přehrává. Tituly bez epizody se neimportují.",
+    "Každému titulu disku, který chcete importovat, přiřaďte jeho epizody. Tituly bez epizody se neimportují.",
   "optical.mapping.season": "Řada",
   "optical.mapping.allSeasons": "Všechny řady",
   "optical.import.cancelDescription":
@@ -16967,6 +16967,54 @@ const cs: LocaleDictionary = {
   "optical.mapping.confirmed": "Tyto díly jsou pro tituly disku potvrzeny.",
   "optical.mapping.change": "Změnit",
   "optical.mapping.notImported": "Neimportuje se",
+  "optical.assign.episode": "Epizoda k propojení",
+  "optical.assign.choose": "Vyberte epizodu",
+  "optical.assign.allLinked": "Všechny epizody jsou propojené",
+  "optical.assign.instructions":
+    "Vyberte epizodu a pak proklikejte nabídku až k tlačítku, které ji přehrává. Každé kliknutí ji propojí a přejde na další nepropojenou epizodu.",
+  "optical.assign.onTitle": "· v {{title}}",
+  "optical.assign.unlink": "Zrušit propojení",
+  "optical.assign.undo": "Zpět",
+  "optical.assign.linked": "{{episode}} je propojena s {{title}}.",
+  "optical.assign.added":
+    "{{title}} nyní obsahuje {{others}} a {{episode}} společně, jako jeden soubor.",
+  "optical.assign.moved": "{{episode}} byla přesunuta z {{from}} do {{title}}.",
+  "optical.assign.already": "{{title}} už obsahuje {{episode}}.",
+  "optical.assign.otherSeason":
+    "{{title}} obsahuje epizody jiné řady a jeden titul je jeden soubor v jedné složce řady. Nic nebylo propojeno.",
+  "optical.assign.playAll":
+    "Toto tlačítko přehrává všechny epizody za sebou, a proto ho nelze propojit s jednou epizodou. Klikněte na tlačítko samotné epizody.",
+  "optical.assign.listing": "Přidávání {{title}} do seznamu před propojením…",
+  "optical.assign.notImportable":
+    "{{title}} nelze importovat, proto nebylo nic propojeno.",
+  "optical.assign.unlinked": "{{episode}} už není propojena.",
+  "optical.assign.undone": "Vráceno: {{episode}} je zpět tam, kde byla.",
+  "optical.assign.buttonHolds": "{{action}}; obsahuje {{episodes}}",
+  "optical.suggestions.badge": "{{tag}}?",
+  "optical.suggestions.buttonSuggests":
+    "{{action}}; TheDiscDB navrhuje {{episode}}",
+  "optical.suggestions.suggested": "Návrh: {{episode}}",
+  "optical.suggestions.accept": "Přijmout",
+  "optical.suggestions.acceptLabel":
+    "Propojit {{episode}} s {{title}} podle návrhu",
+  "optical.suggestions.loading":
+    "Zjišťování v TheDiscDB, které epizody disk obsahuje…",
+  "optical.suggestions.noRecord":
+    "TheDiscDB pro tento disk nemá žádné epizody.",
+  "optical.suggestions.otherTitle":
+    "TheDiscDB tento disk zná, ale ne jako tento seriál, proto nic nenavrhuje.",
+  "optical.suggestions.noComparableId":
+    "Návrhy z TheDiscDB nejsou k dispozici: tento seriál nemá ve Scryeru žádné ID TMDB ani IMDb.",
+  "optical.suggestions.unavailable":
+    "TheDiscDB není dostupná. Dotaz se zopakuje při příštím otevření tohoto importu.",
+  "optical.suggestions.available":
+    "TheDiscDB navrhuje epizody pro tituly tohoto disku. Nic se nepropojí, dokud návrh nepřijmete.",
+  "optical.suggestions.noMatch":
+    "TheDiscDB tento disk zná, ale žádná z jeho epizod neodpovídá epizodám tohoto seriálu.",
+  "optical.suggestions.useAll": "Použít návrhy",
+  "optical.suggestions.used":
+    "Navržené epizody jsou propojeny s tituly, které žádnou neměly.",
+  "optical.suggestions.undone": "Vráceno: navržená propojení jsou odebrána.",
 };
 
 export default cs;

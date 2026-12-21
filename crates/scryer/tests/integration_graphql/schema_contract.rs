@@ -969,8 +969,11 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // How far each copying title of an import has come adds
     // `opticalImportTitleProgress`: 279->280.
     assert!(query_field_names.contains(&"opticalImportTitleProgress"));
+    // TheDiscDB's episode suggestions for a disc add
+    // `opticalEpisodeSuggestions`: 280->281.
+    assert!(query_field_names.contains(&"opticalEpisodeSuggestions"));
     assert_eq!(
-        query_field_count, 280,
+        query_field_count, 281,
         "query fields: {query_field_names:?}"
     );
     // First-class proxies add one mutation, resetProxyHostKey: SSH host keys
@@ -2178,10 +2181,13 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // OpticalSelectedTitleInput: 1427. A copying title's progress adds
     // OpticalImportTitleProgress: 1428. A preview file's ticket adds
     // OpticalPreviewTicket: 1429. A disc title made of one play item names
-    // its playlist with ManualImportDiscTitlePartPayload: 1430.
+    // its playlist with ManualImportDiscTitlePartPayload: 1430. Episode
+    // suggestions add OpticalEpisodeSuggestion,
+    // OpticalEpisodeSuggestionConnection and OpticalEpisodeSuggestionStatus:
+    // 1433.
     assert_eq!(
         public_types.len(),
-        1430,
+        1433,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -2363,7 +2369,10 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     assert!(public_type_names.contains(&"OpticalPreviewTicket"));
     // ManualImportDiscTitlePartPayload: 750->751.
     assert!(public_type_names.contains(&"ManualImportDiscTitlePartPayload"));
-    assert_eq!(kind_count("OBJECT"), 751);
+    // OpticalEpisodeSuggestion and OpticalEpisodeSuggestionConnection:
+    // 751->753.
+    assert!(public_type_names.contains(&"OpticalEpisodeSuggestionConnection"));
+    assert_eq!(kind_count("OBJECT"), 753);
     // Library roots are no longer sent by path: UpdateLibraryPathsInput and
     // RootFolderInput are gone (-2). EpisodeSubtitleSearchInput arrived
     // without a census update (+1).
@@ -2495,7 +2504,8 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // OpticalMenuStatus, OpticalMenuButtonState, OpticalMenuTargetKind,
     // OpticalMenuResolvedKind, OpticalPreviewKind and OpticalPreviewState:
     // 328->334. OpticalImportTitleState: 334->335.
-    assert_eq!(kind_count("ENUM"), 335);
+    // OpticalEpisodeSuggestionStatus: 335->336.
+    assert_eq!(kind_count("ENUM"), 336);
     assert_eq!(kind_count("SCALAR"), 10);
     assert_eq!(kind_count("UNION"), 2);
     assert!(mutation_field_names.contains(&"mediaFileDiscEpisodeTargets"));

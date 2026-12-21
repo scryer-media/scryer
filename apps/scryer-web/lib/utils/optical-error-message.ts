@@ -9,7 +9,7 @@ import {
  * (`crates/scryer-application/src/optical/refusal.rs`). Each is said in the
  * viewer's language; any other failure shows the server's sentence.
  */
-export const OPTICAL_REFUSAL_KEYS: Readonly<Record<string, string>> = {
+export const OPTICAL_REFUSAL_KEYS = {
   OPTICAL_DISABLED: "optical.refusal.disabled",
   OPTICAL_DRIVE_NOT_FOUND: "optical.refusal.driveNotFound",
   OPTICAL_DRIVE_BUSY: "optical.refusal.driveBusy",
@@ -77,7 +77,25 @@ export const OPTICAL_REFUSAL_KEYS: Readonly<Record<string, string>> = {
   // Previews and menus are refused while the host turned transcoding off.
   TRANSCODE_DISABLED_BY_ENVIRONMENT:
     "transcoding.refusal.disabledByEnvironment",
-};
+} as const satisfies Readonly<Record<string, string>>;
+
+/** An optical refusal reason this client knows. */
+export type OpticalRefusalReason = keyof typeof OPTICAL_REFUSAL_KEYS;
+
+/** Whether a reason code from the server is one this client knows. */
+export function isOpticalRefusalReason(
+  reason: string,
+): reason is OpticalRefusalReason {
+  return Object.hasOwn(OPTICAL_REFUSAL_KEYS, reason);
+}
+
+/** The message for a known refusal reason, in the viewer's language. */
+export function opticalRefusalMessage(
+  reason: OpticalRefusalReason,
+  t: Translate,
+): string {
+  return t(OPTICAL_REFUSAL_KEYS[reason]);
+}
 
 /** An optical refusal's reason, when the server named one. */
 export function opticalRefusalReason(error: unknown): string | null {
@@ -129,8 +147,8 @@ export function opticalReasonMessage(
   reason: string,
   t: Translate,
 ): string | null {
-  return Object.hasOwn(OPTICAL_REFUSAL_KEYS, reason)
-    ? t(OPTICAL_REFUSAL_KEYS[reason])
+  return isOpticalRefusalReason(reason)
+    ? opticalRefusalMessage(reason, t)
     : null;
 }
 

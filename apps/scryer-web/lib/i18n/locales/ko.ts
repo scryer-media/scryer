@@ -16762,7 +16762,7 @@ const ko: LocaleDictionary = {
   "optical.read.hashesUnverified":
     "이번 읽기에서는 디스크의 체크섬을 확인할 수 없어 파일을 확인 없이 읽었습니다.",
   "optical.mapping.intro":
-    "가져올 디스크 타이틀마다 에피소드를 지정하세요. 디스크 메뉴의 버튼을 클릭하면 어떤 타이틀을 재생하는지 볼 수 있습니다. 에피소드가 없는 타이틀은 가져오지 않습니다.",
+    "가져올 디스크 타이틀마다 에피소드를 지정하세요. 에피소드가 없는 타이틀은 가져오지 않습니다.",
   "optical.mapping.season": "시즌",
   "optical.mapping.allSeasons": "모든 시즌",
   "optical.import.cancelDescription":
@@ -16774,6 +16774,55 @@ const ko: LocaleDictionary = {
     "이 에피소드들은 디스크 타이틀에 확정되었습니다.",
   "optical.mapping.change": "변경",
   "optical.mapping.notImported": "가져오지 않음",
+  "optical.assign.episode": "연결할 에피소드",
+  "optical.assign.choose": "에피소드 선택",
+  "optical.assign.allLinked": "모든 에피소드가 연결되었습니다",
+  "optical.assign.instructions":
+    "에피소드를 선택한 다음 메뉴를 따라가 그 에피소드를 재생하는 버튼을 클릭하세요. 클릭할 때마다 연결되고 연결되지 않은 다음 에피소드로 넘어갑니다.",
+  "optical.assign.onTitle": "· {{title}}에 연결됨",
+  "optical.assign.unlink": "연결 해제",
+  "optical.assign.undo": "실행 취소",
+  "optical.assign.linked": "{{episode}}이(가) {{title}}에 연결되었습니다.",
+  "optical.assign.added":
+    "이제 {{title}}에 {{others}}와(과) {{episode}}이(가) 하나의 파일로 함께 들어 있습니다.",
+  "optical.assign.moved":
+    "{{episode}}을(를) {{from}}에서 {{title}}(으)로 옮겼습니다.",
+  "optical.assign.already": "{{title}}에 이미 {{episode}}이(가) 있습니다.",
+  "optical.assign.otherSeason":
+    "{{title}}에는 다른 시즌의 에피소드가 있으며, 타이틀 하나는 시즌 폴더 하나에 들어가는 파일 하나입니다. 아무것도 연결하지 않았습니다.",
+  "optical.assign.playAll":
+    "이 버튼은 모든 에피소드를 차례로 재생하므로 에피소드 하나에 연결할 수 없습니다. 에피소드 자체의 버튼을 클릭하세요.",
+  "optical.assign.listing": "연결하기 전에 {{title}}을(를) 목록에 추가하는 중…",
+  "optical.assign.notImportable":
+    "{{title}}은(는) 가져올 수 없어 아무것도 연결하지 않았습니다.",
+  "optical.assign.unlinked": "{{episode}}의 연결이 해제되었습니다.",
+  "optical.assign.undone":
+    "실행 취소됨: {{episode}}이(가) 원래 자리로 돌아갔습니다.",
+  "optical.assign.buttonHolds": "{{action}}; {{episodes}} 포함",
+  "optical.suggestions.badge": "{{tag}}?",
+  "optical.suggestions.buttonSuggests":
+    "{{action}}; TheDiscDB 제안: {{episode}}",
+  "optical.suggestions.suggested": "제안: {{episode}}",
+  "optical.suggestions.accept": "수락",
+  "optical.suggestions.acceptLabel":
+    "제안대로 {{episode}}을(를) {{title}}에 연결",
+  "optical.suggestions.loading": "TheDiscDB에 이 디스크의 에피소드를 묻는 중…",
+  "optical.suggestions.noRecord":
+    "TheDiscDB에 이 디스크의 에피소드가 없습니다.",
+  "optical.suggestions.otherTitle":
+    "TheDiscDB가 이 디스크를 알고 있지만 이 시리즈로는 아니므로 제안이 없습니다.",
+  "optical.suggestions.noComparableId":
+    "TheDiscDB 제안을 사용할 수 없습니다: 이 시리즈에는 Scryer에 TMDB 또는 IMDb ID가 없습니다.",
+  "optical.suggestions.unavailable":
+    "TheDiscDB에 연결할 수 없습니다. 다음에 이 가져오기를 열 때 다시 묻습니다.",
+  "optical.suggestions.available":
+    "TheDiscDB가 이 디스크의 타이틀에 에피소드를 제안합니다. 제안을 수락하기 전에는 아무것도 연결되지 않습니다.",
+  "optical.suggestions.noMatch":
+    "TheDiscDB가 이 디스크를 알고 있지만 어떤 에피소드도 이 시리즈의 에피소드와 일치하지 않습니다.",
+  "optical.suggestions.useAll": "제안 사용",
+  "optical.suggestions.used":
+    "제안된 에피소드를 에피소드가 없던 타이틀에 연결했습니다.",
+  "optical.suggestions.undone": "실행 취소됨: 제안된 연결을 제거했습니다.",
 };
 
 export default ko;

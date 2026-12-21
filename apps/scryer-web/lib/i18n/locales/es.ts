@@ -17372,7 +17372,8 @@ const es: LocaleDictionary = {
   "optical.mapping.episodes": "Episodios",
   "optical.mapping.overlap": "Episodio también en otro título",
   "optical.mapping.partOf": "Elemento {{number}} de {{title}}",
-  "optical.mapping.playsParts": "Reproduce sus {{count}} elementos uno tras otro",
+  "optical.mapping.playsParts":
+    "Reproduce sus {{count}} elementos uno tras otro",
   "optical.mapping.menuButton": "Botón del menú para {{title}}",
   "optical.mapping.chooseEpisodes": "Episodios de {{title}}",
   "optical.mapping.chooseEpisodesPlaceholder": "Elegir episodios",
@@ -17462,7 +17463,7 @@ const es: LocaleDictionary = {
   "optical.read.hashesUnverified":
     "No se pudieron comprobar las sumas de comprobación del disco en esta lectura, así que sus archivos se leyeron sin esa comprobación.",
   "optical.mapping.intro":
-    "Asigna a cada título del disco que quieras importar sus episodios. Haz clic en un botón del menú del disco para ver qué título reproduce. Los títulos sin episodio no se importan.",
+    "Asigna a cada título del disco que quieras importar sus episodios. Los títulos sin episodio no se importan.",
   "optical.mapping.season": "Temporada",
   "optical.mapping.allSeasons": "Todas las temporadas",
   "optical.import.cancelDescription":
@@ -17474,6 +17475,55 @@ const es: LocaleDictionary = {
     "Estos episodios están confirmados para los títulos del disco.",
   "optical.mapping.change": "Cambiar",
   "optical.mapping.notImported": "No se importa",
+  "optical.assign.episode": "Episodio que vincular",
+  "optical.assign.choose": "Elige un episodio",
+  "optical.assign.allLinked": "Todos los episodios están vinculados",
+  "optical.assign.instructions":
+    "Elige un episodio y recorre el menú hasta el botón que lo reproduce. Cada clic lo vincula y pasa al siguiente episodio sin vincular.",
+  "optical.assign.onTitle": "· en {{title}}",
+  "optical.assign.unlink": "Desvincular",
+  "optical.assign.undo": "Deshacer",
+  "optical.assign.linked": "{{episode}} está vinculado a {{title}}.",
+  "optical.assign.added":
+    "{{title}} contiene ahora {{others}} y {{episode}} juntos, como un solo archivo.",
+  "optical.assign.moved": "{{episode}} se ha movido de {{from}} a {{title}}.",
+  "optical.assign.already": "{{title}} ya contiene {{episode}}.",
+  "optical.assign.otherSeason":
+    "{{title}} contiene episodios de otra temporada, y un título es un archivo en una carpeta de temporada. No se ha vinculado nada.",
+  "optical.assign.playAll":
+    "Este botón reproduce todos los episodios seguidos, así que no se puede vincular a un solo episodio. Haz clic en el botón del propio episodio.",
+  "optical.assign.listing":
+    "Añadiendo {{title}} a la lista antes de vincularlo…",
+  "optical.assign.notImportable":
+    "{{title}} no se puede importar, así que no se ha vinculado nada.",
+  "optical.assign.unlinked": "{{episode}} ya no está vinculado.",
+  "optical.assign.undone": "Deshecho: {{episode}} vuelve a estar donde estaba.",
+  "optical.assign.buttonHolds": "{{action}}; contiene {{episodes}}",
+  "optical.suggestions.badge": "¿{{tag}}?",
+  "optical.suggestions.buttonSuggests":
+    "{{action}}; TheDiscDB sugiere {{episode}}",
+  "optical.suggestions.suggested": "Sugerencia: {{episode}}",
+  "optical.suggestions.accept": "Aceptar",
+  "optical.suggestions.acceptLabel":
+    "Vincular {{episode}} a {{title}}, según la sugerencia",
+  "optical.suggestions.loading":
+    "Consultando a TheDiscDB qué episodios contiene el disco…",
+  "optical.suggestions.noRecord":
+    "TheDiscDB no tiene episodios para este disco.",
+  "optical.suggestions.otherTitle":
+    "TheDiscDB conoce este disco, pero no como esta serie, así que no sugiere nada.",
+  "optical.suggestions.noComparableId":
+    "Las sugerencias de TheDiscDB no están disponibles: esta serie no tiene ID de TMDB ni de IMDb en Scryer.",
+  "optical.suggestions.unavailable":
+    "No se pudo contactar con TheDiscDB. Se volverá a consultar la próxima vez que se abra esta importación.",
+  "optical.suggestions.available":
+    "TheDiscDB sugiere episodios para los títulos de este disco. No se vincula nada hasta que aceptes una sugerencia.",
+  "optical.suggestions.noMatch":
+    "TheDiscDB conoce este disco, pero ninguno de sus episodios coincide con los de esta serie.",
+  "optical.suggestions.useAll": "Usar sugerencias",
+  "optical.suggestions.used":
+    "Los episodios sugeridos se vincularon a los títulos que no tenían ninguno.",
+  "optical.suggestions.undone": "Deshecho: se quitaron los vínculos sugeridos.",
 };
 
 export default es;

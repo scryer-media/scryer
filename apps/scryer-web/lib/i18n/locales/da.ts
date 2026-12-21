@@ -17072,7 +17072,8 @@ const da: LocaleDictionary = {
   "optical.mapping.episodes": "Afsnit",
   "optical.mapping.overlap": "Afsnittet er også på en anden titel",
   "optical.mapping.partOf": "Element {{number}} af {{title}}",
-  "optical.mapping.playsParts": "Afspiller sine {{count}} elementer efter hinanden",
+  "optical.mapping.playsParts":
+    "Afspiller sine {{count}} elementer efter hinanden",
   "optical.mapping.menuButton": "Menuknap til {{title}}",
   "optical.mapping.chooseEpisodes": "Afsnit for {{title}}",
   "optical.mapping.chooseEpisodesPlaceholder": "Vælg afsnit",
@@ -17162,7 +17163,7 @@ const da: LocaleDictionary = {
   "optical.read.hashesUnverified":
     "Diskens kontrolsummer kunne ikke kontrolleres ved denne læsning, så filerne blev læst uden den kontrol.",
   "optical.mapping.intro":
-    "Giv hver disktitel, du vil importere, dens afsnit. Klik på en knap i diskmenuen for at se, hvilken titel den afspiller. Titler uden afsnit importeres ikke.",
+    "Giv hver disktitel, du vil importere, dens afsnit. Titler uden afsnit importeres ikke.",
   "optical.mapping.season": "Sæson",
   "optical.mapping.allSeasons": "Alle sæsoner",
   "optical.import.cancelDescription":
@@ -17173,6 +17174,55 @@ const da: LocaleDictionary = {
   "optical.mapping.confirmed": "Disse afsnit er bekræftet for diskens titler.",
   "optical.mapping.change": "Skift",
   "optical.mapping.notImported": "Importeres ikke",
+  "optical.assign.episode": "Afsnit, der skal knyttes",
+  "optical.assign.choose": "Vælg et afsnit",
+  "optical.assign.allLinked": "Alle afsnit er knyttet",
+  "optical.assign.instructions":
+    "Vælg et afsnit, og klik dig gennem menuen til den knap, der afspiller det. Hvert klik knytter det og går videre til næste afsnit, der ikke er knyttet.",
+  "optical.assign.onTitle": "· på {{title}}",
+  "optical.assign.unlink": "Fjern tilknytning",
+  "optical.assign.undo": "Fortryd",
+  "optical.assign.linked": "{{episode}} er knyttet til {{title}}.",
+  "optical.assign.added":
+    "{{title}} indeholder nu {{others}} og {{episode}} sammen, som én fil.",
+  "optical.assign.moved":
+    "{{episode}} blev flyttet fra {{from}} til {{title}}.",
+  "optical.assign.already": "{{title}} indeholder allerede {{episode}}.",
+  "optical.assign.otherSeason":
+    "{{title}} indeholder afsnit fra en anden sæson, og én titel er én fil i én sæsonmappe. Intet blev knyttet.",
+  "optical.assign.playAll":
+    "Denne knap afspiller alle afsnit efter hinanden og kan derfor ikke knyttes til ét afsnit. Klik på afsnittets egen knap.",
+  "optical.assign.listing": "Viser {{title}} på listen, før det knyttes…",
+  "optical.assign.notImportable":
+    "{{title}} kan ikke importeres, så intet blev knyttet.",
+  "optical.assign.unlinked": "{{episode}} er ikke længere knyttet.",
+  "optical.assign.undone": "Fortrudt: {{episode}} er tilbage, hvor det var.",
+  "optical.assign.buttonHolds": "{{action}}; indeholder {{episodes}}",
+  "optical.suggestions.badge": "{{tag}}?",
+  "optical.suggestions.buttonSuggests":
+    "{{action}}; TheDiscDB foreslår {{episode}}",
+  "optical.suggestions.suggested": "Forslag: {{episode}}",
+  "optical.suggestions.accept": "Acceptér",
+  "optical.suggestions.acceptLabel":
+    "Knyt {{episode}} til {{title}} som foreslået",
+  "optical.suggestions.loading":
+    "Spørger TheDiscDB, hvilke afsnit disken indeholder…",
+  "optical.suggestions.noRecord": "TheDiscDB har ingen afsnit for denne disk.",
+  "optical.suggestions.otherTitle":
+    "TheDiscDB kender disken, men ikke som denne serie, så intet foreslås.",
+  "optical.suggestions.noComparableId":
+    "Forslag fra TheDiscDB er ikke tilgængelige: denne serie har intet TMDB- eller IMDb-id i Scryer.",
+  "optical.suggestions.unavailable":
+    "TheDiscDB kunne ikke nås. Der spørges igen, næste gang denne import åbnes.",
+  "optical.suggestions.available":
+    "TheDiscDB foreslår afsnit til diskens titler. Intet knyttes, før du accepterer et forslag.",
+  "optical.suggestions.noMatch":
+    "TheDiscDB kender disken, men ingen af dens afsnit passer til seriens afsnit.",
+  "optical.suggestions.useAll": "Brug forslag",
+  "optical.suggestions.used":
+    "De foreslåede afsnit er knyttet til de titler, der ikke havde nogen.",
+  "optical.suggestions.undone":
+    "Fortrudt: de foreslåede tilknytninger er fjernet.",
 };
 
 export default da;

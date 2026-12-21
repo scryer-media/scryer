@@ -5,7 +5,9 @@
 //! failure of any kind leaves the import where it would be with the lookup
 //! off.
 
-use crate::ports::{DiscDbLookup, DiscDbOutage, DiscDbRecord, DiscDbTitle};
+use crate::ports::{
+    DiscDbItemKind, DiscDbLookup, DiscDbMediaKind, DiscDbOutage, DiscDbRecord, DiscDbTitle,
+};
 use async_trait::async_trait;
 use scryer_outbound_http::{
     HostRpsProfile, OutboundHttpClient, RateLimitRegistry, RequestPolicy, RetryMode,
@@ -27,6 +29,9 @@ const BODY_CAP_BYTES: usize = 1024 * 1024;
 
 /// More titles than any disc has; a longer list is not a disc record.
 const MAX_TITLES: usize = 4096;
+
+/// The longest item name kept; a longer one is not a title's name.
+const MAX_NAME_CHARS: usize = 256;
 
 static RATE_LIMITS: LazyLock<RateLimitRegistry> = LazyLock::new(RateLimitRegistry::new);
 
@@ -70,20 +75,13 @@ pub(crate) fn main_title(
     tmdb_id: Option<&str>,
     imdb_id: Option<&str>,
 ) -> Option<crate::media::disc_selection::LookedUpTitle> {
-    let same = |known: Option<&str>, found: &Option<String>| {
-        known
-            .map(str::trim)
-            .filter(|known| !known.is_empty())
-            .zip(found.as_deref().map(str::trim))
-            .is_some_and(|(known, found)| known.eq_ignore_ascii_case(found))
-    };
-    if !same(tmdb_id, &record.tmdb_id) && !same(imdb_id, &record.imdb_id) {
+    if !record_is_for(record, tmdb_id, imdb_id) {
         return None;
     }
     let mut main = record
         .titles
         .iter()
-        .filter(|title| title.item_type.as_deref() == Some("MainMovie"));
+        .filter(|title| title.item_kind == Some(DiscDbItemKind::MainMovie));
     let title = main.next()?;
     if main.next().is_some() {
         return None;
@@ -92,18 +90,8 @@ pub(crate) fn main_title(
     if !extension.eq_ignore_ascii_case("mpls") {
         return None;
     }
-    let number = |text: &str| {
-        let text = text.trim();
-        (!text.is_empty() && text.len() <= 5 && text.bytes().all(|byte| byte.is_ascii_digit()))
-            .then(|| text.parse::<u32>().ok())
-            .flatten()
-    };
-    let clips = title
-        .segment_map
-        .as_deref()?
-        .split(',')
-        .map(number)
-        .collect::<Option<Vec<u32>>>()?;
+    let number = |text: &str| digits(text, 5);
+    let clips = clip_list(title.segment_map.as_deref()?)?;
     let mut seconds = 0_u32;
     let mut parts = 0;
     for part in title.duration.as_deref()?.split(':') {
@@ -120,6 +108,244 @@ pub(crate) fn main_title(
     })
 }
 
+/// Whether `record` is for the film or series Scryer knows by `tmdb_id` or
+/// `imdb_id`: either id, when both sides have it, matches.
+#[cfg(any(feature = "runtime-media-analysis", test))]
+fn record_is_for(record: &DiscDbRecord, tmdb_id: Option<&str>, imdb_id: Option<&str>) -> bool {
+    let same = |known: Option<&str>, found: &Option<String>| {
+        known
+            .map(str::trim)
+            .filter(|known| !known.is_empty())
+            .zip(found.as_deref().map(str::trim))
+            .is_some_and(|(known, found)| known.eq_ignore_ascii_case(found))
+    };
+    same(tmdb_id, &record.tmdb_id) || same(imdb_id, &record.imdb_id)
+}
+
+/// `text` as a number of at most `width` decimal digits.
+#[cfg(any(feature = "runtime-media-analysis", test))]
+fn digits(text: &str, width: usize) -> Option<u32> {
+    let text = text.trim();
+    (!text.is_empty() && text.len() <= width && text.bytes().all(|byte| byte.is_ascii_digit()))
+        .then(|| text.parse::<u32>().ok())
+        .flatten()
+}
+
+/// A segment map, `10,11`, as its clip numbers.
+#[cfg(any(feature = "runtime-media-analysis", test))]
+fn clip_list(map: &str) -> Option<Vec<u32>> {
+    map.split(',')
+        .map(|clip| digits(clip, 5))
+        .collect::<Option<Vec<u32>>>()
+}
+
+/// The playlist number a record title was read from: `00101.mpls`, or
+/// `00101.mpls(3)` for a title the database's reader split from it.
+#[cfg(any(feature = "runtime-media-analysis", test))]
+fn source_playlist(source_file: &str) -> Option<u32> {
+    let source = source_file.trim();
+    let source = match source.strip_suffix(')') {
+        Some(split) => {
+            let (source, split) = split.rsplit_once('(')?;
+            digits(split, 3)?;
+            source
+        }
+        None => source,
+    };
+    let (playlist, extension) = source.rsplit_once('.')?;
+    if !extension.eq_ignore_ascii_case("mpls") {
+        return None;
+    }
+    digits(playlist, 5)
+}
+
+/// The clip numbers a disc title plays, from its segments' clip files.
+#[cfg(any(feature = "runtime-media-analysis", test))]
+fn title_clips(title: &scryer_media_types::DiscTitle) -> Option<Vec<u32>> {
+    title
+        .segments
+        .iter()
+        .map(|segment| {
+            let name = segment.path.rsplit(['/', '\\']).next()?;
+            let (clip, extension) = name.rsplit_once('.')?;
+            extension
+                .eq_ignore_ascii_case("m2ts")
+                .then(|| digits(clip, 5))
+                .flatten()
+        })
+        .collect()
+}
+
+/// The disc title a record title names. The record's playlist picks the
+/// family: the disc title that is that playlist (by id or alias) and the
+/// titles the disc reader made of its items. The one member playing exactly
+/// the record's clips, in order, is the answer; none or several is `None`.
+/// A split number in the source file is never read as a part number.
+#[cfg(any(feature = "runtime-media-analysis", test))]
+fn disc_title_of<'a>(
+    disc: &'a scryer_media_types::DiscMetadata,
+    title: &DiscDbTitle,
+) -> Option<&'a scryer_media_types::DiscTitle> {
+    let playlist = format!("{:05}", source_playlist(title.source_file.as_deref()?)?);
+    let clips = clip_list(title.segment_map.as_deref()?)?;
+    let head = disc
+        .titles
+        .iter()
+        .find(|each| each.id == playlist || each.aliases.iter().any(|alias| *alias == playlist))?;
+    let members = disc.titles.iter().filter(|each| {
+        each.id == head.id
+            || each
+                .part_of
+                .as_ref()
+                .is_some_and(|part| part.title_id == head.id)
+    });
+    let mut found = None;
+    for member in members {
+        if title_clips(member).is_some_and(|played| played == clips) {
+            if found.is_some() {
+                return None;
+            }
+            found = Some(member);
+        }
+    }
+    found
+}
+
+/// One episode a record suggests for a disc title.
+#[cfg(any(feature = "runtime-media-analysis", test))]
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct EpisodeSuggestion {
+    pub(crate) title_id: String,
+    pub(crate) season: u32,
+    pub(crate) episode: u32,
+}
+
+/// The episodes `record` suggests for the titles of `disc`, in disc title
+/// order, for a series known by `tmdb_id` or `imdb_id`.
+///
+/// `None` unless the record is a series record for that series. Only episode
+/// titles with a season and an episode number count, each placed on the
+/// disc title [`disc_title_of`] confirms. Conflicts are dropped, never
+/// settled: an episode suggested for two disc titles, and a disc title
+/// given two different episodes, get no suggestion.
+#[cfg(any(feature = "runtime-media-analysis", test))]
+pub(crate) fn episode_suggestions(
+    record: &DiscDbRecord,
+    disc: &scryer_media_types::DiscMetadata,
+    tmdb_id: Option<&str>,
+    imdb_id: Option<&str>,
+) -> Option<Vec<EpisodeSuggestion>> {
+    use std::collections::{HashMap, HashSet};
+    if record.media_kind != DiscDbMediaKind::Series || !record_is_for(record, tmdb_id, imdb_id) {
+        return None;
+    }
+    // Disc title id -> its episode, or `None` once two disagree.
+    let mut by_title: HashMap<&str, Option<(u32, u32)>> = HashMap::new();
+    for title in &record.titles {
+        if title.item_kind != Some(DiscDbItemKind::Episode) {
+            continue;
+        }
+        let (Some(season), Some(episode)) = (title.season, title.episode) else {
+            continue;
+        };
+        let Some(found) = disc_title_of(disc, title) else {
+            continue;
+        };
+        by_title
+            .entry(found.id.as_str())
+            .and_modify(|known| {
+                if *known != Some((season, episode)) {
+                    *known = None;
+                }
+            })
+            .or_insert(Some((season, episode)));
+    }
+    let mut seen: HashSet<(u32, u32)> = HashSet::new();
+    let mut twice: HashSet<(u32, u32)> = HashSet::new();
+    for pair in by_title.values().flatten() {
+        if !seen.insert(*pair) {
+            twice.insert(*pair);
+        }
+    }
+    Some(
+        disc.titles
+            .iter()
+            .filter_map(|title| {
+                let (season, episode) = (*by_title.get(title.id.as_str())?)?;
+                (!twice.contains(&(season, episode))).then(|| EpisodeSuggestion {
+                    title_id: title.id.clone(),
+                    season,
+                    episode,
+                })
+            })
+            .collect(),
+    )
+}
+
+/// The ids TheDiscDB records are matched on, as Scryer holds them for
+/// `title`: its TMDB id of the title's own kind (an anime series can also
+/// hold a film's `tmdb:movie` id, numbered apart) and its IMDb id.
+#[cfg(feature = "runtime-media-analysis")]
+pub(crate) fn lookup_ids(title: &scryer_domain::Title) -> (Option<&str>, Option<&str>) {
+    let external = |source: &str| {
+        title
+            .external_ids
+            .iter()
+            .find(|id| {
+                id.source.eq_ignore_ascii_case(source)
+                    && crate::normalize::external_id_kind_fits_facet(id, &title.facet)
+            })
+            .map(|id| id.value.as_str())
+    };
+    (
+        external("tmdb"),
+        external("imdb").or(title.imdb_id.as_deref()),
+    )
+}
+
+/// The database's class of a title, as text, converted once.
+fn item_kind(text: &str) -> DiscDbItemKind {
+    match text.trim() {
+        "MainMovie" => DiscDbItemKind::MainMovie,
+        "Episode" => DiscDbItemKind::Episode,
+        "Extra" => DiscDbItemKind::Extra,
+        "Trailer" => DiscDbItemKind::Trailer,
+        "DeletedScene" => DiscDbItemKind::DeletedScene,
+        _ => DiscDbItemKind::Unknown,
+    }
+}
+
+/// The database's kind of record, as text, converted once.
+fn media_kind(text: &str) -> DiscDbMediaKind {
+    match text.trim() {
+        "Movie" => DiscDbMediaKind::Movie,
+        "Series" => DiscDbMediaKind::Series,
+        _ => DiscDbMediaKind::Unknown,
+    }
+}
+
+/// A season or episode number, written as text or as a number.
+#[derive(Debug, Deserialize)]
+#[serde(untagged)]
+enum ResponseNumber {
+    Text(String),
+    Number(u64),
+}
+
+impl ResponseNumber {
+    fn value(&self) -> Option<u32> {
+        match self {
+            Self::Text(text) => {
+                let text = text.trim();
+                (!text.is_empty() && text.len() <= 4 && text.bytes().all(|b| b.is_ascii_digit()))
+                    .then(|| text.parse().ok())
+                    .flatten()
+            }
+            Self::Number(number) => u32::try_from(*number).ok().filter(|n| *n <= 9999),
+        }
+    }
+}
+
 #[derive(Debug, Deserialize)]
 struct Response {
     #[serde(default)]
@@ -132,6 +358,8 @@ struct Response {
 
 #[derive(Debug, Deserialize)]
 struct ResponseMedia {
+    #[serde(default, rename = "type")]
+    kind: Option<String>,
     #[serde(default)]
     external_ids: Option<ResponseExternalIds>,
 }
@@ -160,6 +388,12 @@ struct ResponseTitle {
 struct ResponseItem {
     #[serde(default, rename = "type")]
     kind: Option<String>,
+    #[serde(default)]
+    title: Option<String>,
+    #[serde(default)]
+    season: Option<ResponseNumber>,
+    #[serde(default)]
+    episode: Option<ResponseNumber>,
 }
 
 /// TheDiscDB adapter for [`DiscDbLookup`]: a no-redirect client, its own
@@ -273,18 +507,37 @@ impl DiscDbLookup for TheDiscDbHttpLookup {
             tracing::debug!(%url, "TheDiscDB answered for a different disc");
             return Ok(None);
         }
+        let kind = parsed
+            .media
+            .as_ref()
+            .and_then(|media| media.kind.as_deref())
+            .map_or(DiscDbMediaKind::Unknown, media_kind);
         let ids = parsed.media.and_then(|media| media.external_ids);
         Ok(Some(DiscDbRecord {
             tmdb_id: ids.as_ref().and_then(|ids| ids.tmdb.clone()),
             imdb_id: ids.and_then(|ids| ids.imdb),
+            media_kind: kind,
             titles: parsed
                 .titles
                 .into_iter()
-                .map(|title| DiscDbTitle {
-                    item_type: title.item.and_then(|item| item.kind),
-                    source_file: title.source_file,
-                    segment_map: title.segment_map,
-                    duration: title.duration,
+                .map(|title| {
+                    let item = title.item;
+                    DiscDbTitle {
+                        item_kind: item
+                            .as_ref()
+                            .and_then(|item| item.kind.as_deref())
+                            .map(item_kind),
+                        season: item.as_ref().and_then(|item| item.season.as_ref()?.value()),
+                        episode: item
+                            .as_ref()
+                            .and_then(|item| item.episode.as_ref()?.value()),
+                        name: item
+                            .and_then(|item| item.title)
+                            .filter(|name| name.chars().count() <= MAX_NAME_CHARS),
+                        source_file: title.source_file,
+                        segment_map: title.segment_map,
+                        duration: title.duration,
+                    }
                 })
                 .collect(),
         }))

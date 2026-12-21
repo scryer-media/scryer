@@ -16903,7 +16903,7 @@ const tr: LocaleDictionary = {
   "optical.read.hashesUnverified":
     "Bu okumada diskin sağlama toplamları denetlenemedi, bu yüzden dosyaları bu denetim olmadan okundu.",
   "optical.mapping.intro":
-    "İçe aktarmak istediğiniz her disk başlığına bölümlerini atayın. Hangi başlığı oynattığını görmek için disk menüsündeki bir düğmeye tıklayın. Bölümü olmayan başlıklar içe aktarılmaz.",
+    "İçe aktarmak istediğiniz her disk başlığına bölümlerini atayın. Bölümü olmayan başlıklar içe aktarılmaz.",
   "optical.mapping.season": "Sezon",
   "optical.mapping.allSeasons": "Tüm sezonlar",
   "optical.import.cancelDescription":
@@ -16914,6 +16914,53 @@ const tr: LocaleDictionary = {
   "optical.mapping.confirmed": "Bu bölümler diskin başlıkları için onaylandı.",
   "optical.mapping.change": "Değiştir",
   "optical.mapping.notImported": "İçe aktarılmaz",
+  "optical.assign.episode": "Bağlanacak bölüm",
+  "optical.assign.choose": "Bir bölüm seçin",
+  "optical.assign.allLinked": "Tüm bölümler bağlandı",
+  "optical.assign.instructions":
+    "Bir bölüm seçin, ardından menüde onu oynatan düğmeye kadar ilerleyin. Her tıklama onu bağlar ve bağlanmamış sonraki bölüme geçer.",
+  "optical.assign.onTitle": "· {{title}} üzerinde",
+  "optical.assign.unlink": "Bağlantıyı kaldır",
+  "optical.assign.undo": "Geri al",
+  "optical.assign.linked": "{{episode}}, {{title}} ile bağlandı.",
+  "optical.assign.added":
+    "{{title}} artık {{others}} ve {{episode}} bölümlerini tek dosya olarak birlikte içeriyor.",
+  "optical.assign.moved":
+    "{{episode}}, {{from}} başlığından {{title}} başlığına taşındı.",
+  "optical.assign.already": "{{title}} zaten {{episode}} bölümünü içeriyor.",
+  "optical.assign.otherSeason":
+    "{{title}} başka bir sezonun bölümlerini içeriyor ve bir başlık, bir sezon klasöründe bir dosyadır. Hiçbir şey bağlanmadı.",
+  "optical.assign.playAll":
+    "Bu düğme tüm bölümleri art arda oynatır, bu yüzden tek bir bölüme bağlanamaz. Bölümün kendi düğmesine tıklayın.",
+  "optical.assign.listing": "{{title}} bağlanmadan önce listeye ekleniyor…",
+  "optical.assign.notImportable":
+    "{{title}} içe aktarılamıyor, bu yüzden hiçbir şey bağlanmadı.",
+  "optical.assign.unlinked": "{{episode}} artık bağlı değil.",
+  "optical.assign.undone": "Geri alındı: {{episode}} eski yerinde.",
+  "optical.assign.buttonHolds": "{{action}}; {{episodes}} içeriyor",
+  "optical.suggestions.badge": "{{tag}}?",
+  "optical.suggestions.buttonSuggests":
+    "{{action}}; TheDiscDB önerisi: {{episode}}",
+  "optical.suggestions.suggested": "Öneri: {{episode}}",
+  "optical.suggestions.accept": "Kabul et",
+  "optical.suggestions.acceptLabel":
+    "{{episode}} bölümünü önerildiği gibi {{title}} ile bağla",
+  "optical.suggestions.loading": "Diskteki bölümler TheDiscDB'ye soruluyor…",
+  "optical.suggestions.noRecord": "TheDiscDB'de bu disk için bölüm yok.",
+  "optical.suggestions.otherTitle":
+    "TheDiscDB bu diski tanıyor ancak bu dizi olarak değil, bu yüzden öneri yok.",
+  "optical.suggestions.noComparableId":
+    "TheDiscDB önerileri kullanılamıyor: bu dizinin Scryer'da TMDB veya IMDb kimliği yok.",
+  "optical.suggestions.unavailable":
+    "TheDiscDB'ye ulaşılamadı. Bu içe aktarma bir sonraki açılışta yeniden sorulacak.",
+  "optical.suggestions.available":
+    "TheDiscDB bu diskin başlıkları için bölüm öneriyor. Bir öneriyi kabul edene kadar hiçbir şey bağlanmaz.",
+  "optical.suggestions.noMatch":
+    "TheDiscDB bu diski tanıyor ancak bölümlerinin hiçbiri bu dizinin bölümleriyle eşleşmiyor.",
+  "optical.suggestions.useAll": "Önerileri kullan",
+  "optical.suggestions.used":
+    "Önerilen bölümler, bölümü olmayan başlıklara bağlandı.",
+  "optical.suggestions.undone": "Geri alındı: önerilen bağlantılar kaldırıldı.",
 };
 
 export default tr;

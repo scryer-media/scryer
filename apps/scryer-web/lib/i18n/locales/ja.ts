@@ -17174,7 +17174,7 @@ const ja: LocaleDictionary = {
   "optical.read.hashesUnverified":
     "今回の読み取りではディスクのチェックサムを確認できなかったため、ファイルは確認なしで読み取られました。",
   "optical.mapping.intro":
-    "インポートするディスクのタイトルごとにエピソードを割り当ててください。ディスクメニューのボタンをクリックすると、どのタイトルを再生するかがわかります。エピソードのないタイトルはインポートされません。",
+    "インポートするディスクのタイトルごとにエピソードを割り当ててください。エピソードのないタイトルはインポートされません。",
   "optical.mapping.season": "シーズン",
   "optical.mapping.allSeasons": "すべてのシーズン",
   "optical.import.cancelDescription":
@@ -17186,6 +17186,56 @@ const ja: LocaleDictionary = {
     "これらのエピソードはディスクのタイトルに確定済みです。",
   "optical.mapping.change": "変更",
   "optical.mapping.notImported": "インポートしない",
+  "optical.assign.episode": "リンクするエピソード",
+  "optical.assign.choose": "エピソードを選択",
+  "optical.assign.allLinked": "すべてのエピソードがリンク済みです",
+  "optical.assign.instructions":
+    "エピソードを選び、メニューをたどってそれを再生するボタンをクリックしてください。クリックごとにリンクされ、次の未リンクのエピソードに進みます。",
+  "optical.assign.onTitle": "· {{title}} に割り当て済み",
+  "optical.assign.unlink": "リンク解除",
+  "optical.assign.undo": "元に戻す",
+  "optical.assign.linked": "{{episode}} を {{title}} にリンクしました。",
+  "optical.assign.added":
+    "{{title}} には {{others}} と {{episode}} が 1 つのファイルとしてまとめて入ります。",
+  "optical.assign.moved":
+    "{{episode}} を {{from}} から {{title}} に移動しました。",
+  "optical.assign.already": "{{title}} にはすでに {{episode}} があります。",
+  "optical.assign.otherSeason":
+    "{{title}} には別のシーズンのエピソードがあります。1 つのタイトルは 1 つのシーズンフォルダー内の 1 ファイルです。何もリンクしていません。",
+  "optical.assign.playAll":
+    "このボタンはすべてのエピソードを順に再生するため、1 つのエピソードにはリンクできません。エピソード自体のボタンをクリックしてください。",
+  "optical.assign.listing": "リンクする前に {{title}} を一覧に追加しています…",
+  "optical.assign.notImportable":
+    "{{title}} はインポートできないため、何もリンクしていません。",
+  "optical.assign.unlinked": "{{episode}} のリンクを解除しました。",
+  "optical.assign.undone":
+    "元に戻しました: {{episode}} は元の場所に戻りました。",
+  "optical.assign.buttonHolds": "{{action}}、{{episodes}} を含む",
+  "optical.suggestions.badge": "{{tag}}？",
+  "optical.suggestions.buttonSuggests":
+    "{{action}}。TheDiscDB の候補: {{episode}}",
+  "optical.suggestions.suggested": "候補: {{episode}}",
+  "optical.suggestions.accept": "採用",
+  "optical.suggestions.acceptLabel":
+    "候補どおり {{episode}} を {{title}} にリンク",
+  "optical.suggestions.loading":
+    "このディスクのエピソードを TheDiscDB に問い合わせています…",
+  "optical.suggestions.noRecord":
+    "TheDiscDB にこのディスクのエピソードはありません。",
+  "optical.suggestions.otherTitle":
+    "TheDiscDB はこのディスクを知っていますが、このシリーズのものではないため、候補はありません。",
+  "optical.suggestions.noComparableId":
+    "TheDiscDB の候補は利用できません: このシリーズには Scryer に TMDB または IMDb の ID がありません。",
+  "optical.suggestions.unavailable":
+    "TheDiscDB に接続できませんでした。次にこのインポートを開いたときに再度問い合わせます。",
+  "optical.suggestions.available":
+    "TheDiscDB がこのディスクのタイトルにエピソードの候補を示しています。候補を採用するまで何もリンクされません。",
+  "optical.suggestions.noMatch":
+    "TheDiscDB はこのディスクを知っていますが、どのエピソードもこのシリーズのエピソードと一致しません。",
+  "optical.suggestions.useAll": "候補を使う",
+  "optical.suggestions.used":
+    "候補のエピソードを、エピソードのないタイトルにリンクしました。",
+  "optical.suggestions.undone": "元に戻しました: 候補のリンクを外しました。",
 };
 
 export default ja;

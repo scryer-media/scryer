@@ -17323,7 +17323,8 @@ const de: LocaleDictionary = {
   "optical.mapping.episodes": "Episoden",
   "optical.mapping.overlap": "Episode auch bei einem anderen Titel",
   "optical.mapping.partOf": "Element {{number}} von {{title}}",
-  "optical.mapping.playsParts": "Spielt seine {{count}} Elemente nacheinander ab",
+  "optical.mapping.playsParts":
+    "Spielt seine {{count}} Elemente nacheinander ab",
   "optical.mapping.menuButton": "Menüschaltfläche für {{title}}",
   "optical.mapping.chooseEpisodes": "Episoden für {{title}}",
   "optical.mapping.chooseEpisodesPlaceholder": "Episoden wählen",
@@ -17414,7 +17415,7 @@ const de: LocaleDictionary = {
   "optical.read.hashesUnverified":
     "Die Prüfsummen der Disc konnten bei diesem Lesen nicht geprüft werden, daher wurden ihre Dateien ohne diese Prüfung gelesen.",
   "optical.mapping.intro":
-    "Weisen Sie jedem Disc-Titel, den Sie importieren möchten, seine Episoden zu. Klicken Sie im Disc-Menü auf eine Schaltfläche, um zu sehen, welchen Titel sie abspielt. Titel ohne Episode werden nicht importiert.",
+    "Weisen Sie jedem Disc-Titel, den Sie importieren möchten, seine Episoden zu. Titel ohne Episode werden nicht importiert.",
   "optical.mapping.season": "Staffel",
   "optical.mapping.allSeasons": "Alle Staffeln",
   "optical.import.cancelDescription":
@@ -17426,6 +17427,57 @@ const de: LocaleDictionary = {
     "Diese Episoden sind für die Titel der Disc bestätigt.",
   "optical.mapping.change": "Ändern",
   "optical.mapping.notImported": "Wird nicht importiert",
+  "optical.assign.episode": "Zu verknüpfende Episode",
+  "optical.assign.choose": "Episode auswählen",
+  "optical.assign.allLinked": "Alle Episoden sind verknüpft",
+  "optical.assign.instructions":
+    "Wählen Sie eine Episode und klicken Sie sich dann durch das Menü bis zur Schaltfläche, die sie abspielt. Jeder Klick verknüpft sie und springt zur nächsten nicht verknüpften Episode.",
+  "optical.assign.onTitle": "· auf {{title}}",
+  "optical.assign.unlink": "Verknüpfung lösen",
+  "optical.assign.undo": "Rückgängig",
+  "optical.assign.linked": "{{episode}} ist mit {{title}} verknüpft.",
+  "optical.assign.added":
+    "{{title}} enthält jetzt {{others}} und {{episode}} zusammen, als eine Datei.",
+  "optical.assign.moved":
+    "{{episode}} wurde von {{from}} nach {{title}} verschoben.",
+  "optical.assign.already": "{{title}} enthält {{episode}} bereits.",
+  "optical.assign.otherSeason":
+    "{{title}} enthält Episoden einer anderen Staffel, und ein Titel ist eine Datei in einem Staffelordner. Es wurde nichts verknüpft.",
+  "optical.assign.playAll":
+    "Diese Schaltfläche spielt alle Episoden nacheinander ab und kann daher nicht mit einer einzelnen Episode verknüpft werden. Klicken Sie auf die Schaltfläche der Episode selbst.",
+  "optical.assign.listing": "{{title}} wird vor dem Verknüpfen aufgelistet…",
+  "optical.assign.notImportable":
+    "{{title}} kann nicht importiert werden, daher wurde nichts verknüpft.",
+  "optical.assign.unlinked": "{{episode}} ist nicht mehr verknüpft.",
+  "optical.assign.undone":
+    "Rückgängig gemacht: {{episode}} ist wieder, wo es war.",
+  "optical.assign.buttonHolds": "{{action}}; enthält {{episodes}}",
+  "optical.suggestions.badge": "{{tag}}?",
+  "optical.suggestions.buttonSuggests":
+    "{{action}}; TheDiscDB schlägt {{episode}} vor",
+  "optical.suggestions.suggested": "Vorschlag: {{episode}}",
+  "optical.suggestions.accept": "Übernehmen",
+  "optical.suggestions.acceptLabel":
+    "{{episode}} wie vorgeschlagen mit {{title}} verknüpfen",
+  "optical.suggestions.loading":
+    "TheDiscDB wird gefragt, welche Episoden die Disc enthält…",
+  "optical.suggestions.noRecord":
+    "TheDiscDB hat keine Episoden für diese Disc.",
+  "optical.suggestions.otherTitle":
+    "TheDiscDB kennt diese Disc, aber nicht als diese Serie, daher wird nichts vorgeschlagen.",
+  "optical.suggestions.noComparableId":
+    "Vorschläge aus TheDiscDB sind nicht verfügbar: Diese Serie hat in Scryer keine TMDB- oder IMDb-ID.",
+  "optical.suggestions.unavailable":
+    "TheDiscDB war nicht erreichbar. Beim nächsten Öffnen dieses Imports wird erneut gefragt.",
+  "optical.suggestions.available":
+    "TheDiscDB schlägt Episoden für die Titel dieser Disc vor. Verknüpft wird erst, wenn Sie einen Vorschlag übernehmen.",
+  "optical.suggestions.noMatch":
+    "TheDiscDB kennt diese Disc, aber keine ihrer Episoden passt zu den Episoden dieser Serie.",
+  "optical.suggestions.useAll": "Vorschläge übernehmen",
+  "optical.suggestions.used":
+    "Die vorgeschlagenen Episoden sind mit den Titeln verknüpft, die noch keine hatten.",
+  "optical.suggestions.undone":
+    "Rückgängig gemacht: Die vorgeschlagenen Verknüpfungen sind entfernt.",
 };
 
 export default de;

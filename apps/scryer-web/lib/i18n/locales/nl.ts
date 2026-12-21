@@ -17258,7 +17258,7 @@ const nl: LocaleDictionary = {
   "optical.read.hashesUnverified":
     "De controlesommen van de schijf konden bij deze keer lezen niet worden gecontroleerd, dus de bestanden zijn zonder die controle gelezen.",
   "optical.mapping.intro":
-    "Geef elke schijftitel die je wilt importeren zijn afleveringen. Klik op een knop in het schijfmenu om te zien welke titel die afspeelt. Titels zonder aflevering worden niet geïmporteerd.",
+    "Geef elke schijftitel die je wilt importeren zijn afleveringen. Titels zonder aflevering worden niet geïmporteerd.",
   "optical.mapping.season": "Seizoen",
   "optical.mapping.allSeasons": "Alle seizoenen",
   "optical.import.cancelDescription":
@@ -17270,6 +17270,58 @@ const nl: LocaleDictionary = {
     "Deze afleveringen zijn bevestigd voor de titels van de schijf.",
   "optical.mapping.change": "Wijzigen",
   "optical.mapping.notImported": "Wordt niet geïmporteerd",
+  "optical.assign.episode": "Te koppelen aflevering",
+  "optical.assign.choose": "Kies een aflevering",
+  "optical.assign.allLinked": "Alle afleveringen zijn gekoppeld",
+  "optical.assign.instructions":
+    "Kies een aflevering en klik door het menu naar de knop die haar afspeelt. Elke klik koppelt haar en gaat door naar de volgende niet-gekoppelde aflevering.",
+  "optical.assign.onTitle": "· op {{title}}",
+  "optical.assign.unlink": "Ontkoppelen",
+  "optical.assign.undo": "Ongedaan maken",
+  "optical.assign.linked": "{{episode}} is gekoppeld aan {{title}}.",
+  "optical.assign.added":
+    "{{title}} bevat nu {{others}} en {{episode}} samen, als één bestand.",
+  "optical.assign.moved":
+    "{{episode}} is verplaatst van {{from}} naar {{title}}.",
+  "optical.assign.already": "{{title}} bevat {{episode}} al.",
+  "optical.assign.otherSeason":
+    "{{title}} bevat afleveringen van een ander seizoen, en één titel is één bestand in één seizoensmap. Er is niets gekoppeld.",
+  "optical.assign.playAll":
+    "Deze knop speelt alle afleveringen na elkaar af en kan dus niet aan één aflevering worden gekoppeld. Klik op de knop van de aflevering zelf.",
+  "optical.assign.listing":
+    "{{title}} wordt opgenomen in de lijst voordat het wordt gekoppeld…",
+  "optical.assign.notImportable":
+    "{{title}} kan niet worden geïmporteerd, dus er is niets gekoppeld.",
+  "optical.assign.unlinked": "{{episode}} is niet meer gekoppeld.",
+  "optical.assign.undone":
+    "Ongedaan gemaakt: {{episode}} staat weer waar het stond.",
+  "optical.assign.buttonHolds": "{{action}}; bevat {{episodes}}",
+  "optical.suggestions.badge": "{{tag}}?",
+  "optical.suggestions.buttonSuggests":
+    "{{action}}; TheDiscDB stelt {{episode}} voor",
+  "optical.suggestions.suggested": "Voorstel: {{episode}}",
+  "optical.suggestions.accept": "Accepteren",
+  "optical.suggestions.acceptLabel":
+    "{{episode}} koppelen aan {{title}}, zoals voorgesteld",
+  "optical.suggestions.loading":
+    "TheDiscDB wordt gevraagd welke afleveringen de schijf bevat…",
+  "optical.suggestions.noRecord":
+    "TheDiscDB heeft geen afleveringen voor deze schijf.",
+  "optical.suggestions.otherTitle":
+    "TheDiscDB kent deze schijf, maar niet als deze serie, dus er wordt niets voorgesteld.",
+  "optical.suggestions.noComparableId":
+    "Suggesties van TheDiscDB zijn niet beschikbaar: deze serie heeft geen TMDB- of IMDb-id in Scryer.",
+  "optical.suggestions.unavailable":
+    "TheDiscDB was niet bereikbaar. Er wordt opnieuw gevraagd wanneer deze import weer wordt geopend.",
+  "optical.suggestions.available":
+    "TheDiscDB stelt afleveringen voor bij de titels van deze schijf. Er wordt niets gekoppeld tot je een voorstel accepteert.",
+  "optical.suggestions.noMatch":
+    "TheDiscDB kent deze schijf, maar geen van de afleveringen komt overeen met die van deze serie.",
+  "optical.suggestions.useAll": "Voorstellen gebruiken",
+  "optical.suggestions.used":
+    "De voorgestelde afleveringen zijn gekoppeld aan de titels die er nog geen hadden.",
+  "optical.suggestions.undone":
+    "Ongedaan gemaakt: de voorgestelde koppelingen zijn verwijderd.",
 };
 
 export default nl;

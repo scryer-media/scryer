@@ -1,12 +1,15 @@
-import { Fragment, useMemo, useState } from "react";
-import { Eye } from "lucide-react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { Check, Eye, Sparkles, Undo2, Unlink } from "lucide-react";
+import { LoadingMark } from "@/components/common/loading-mark";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { MultiSelectDropdown } from "@/components/ui/multi-select-dropdown";
 import {
   Select,
   SelectContent,
+  SelectGroup,
   SelectItem,
+  SelectLabel,
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
@@ -33,8 +36,28 @@ import {
   type DiscMenu,
   type DiscMenuStop,
   type MenuButtonPlace,
+  choicePages,
   titleButtons,
 } from "@/lib/utils/optical-menu";
+import {
+  type MenuLinkOutcome,
+  type TitleListing,
+  linkEpisodeByMenu,
+  linkListedTitle,
+  menuLinkChanged,
+  menuTitleTags,
+  nextUnlinkedEpisode,
+  titleOfEpisode,
+  undoMenuLink,
+  unlinkEpisode,
+} from "@/lib/utils/optical-menu-assign";
+import {
+  type AppliedSuggestion,
+  type OpticalEpisodeSuggestionStatus,
+  applySuggestions,
+  openSuggestions,
+  undoSuggestions,
+} from "@/lib/utils/optical-episode-suggestions";
 import {
   type OpticalEpisodeAssignments,
   type OpticalMappingRefusal,
@@ -57,8 +80,19 @@ export type OpticalMappingTitle = DiscMenuTitle & {
 export type OpticalMappingEpisode = {
   id: string;
   label: string;
+  /** The short tag shown on the menu button that plays it, `S01E03`. */
+  tag: string;
   /** The season's label, as the season picker lists it. */
   season: string;
+};
+
+/**
+ * TheDiscDB's suggestions for the disc: where they stand, `LOADING` while
+ * asked for, and the episode suggested for each title, by title id.
+ */
+export type OpticalSuggestionsView = {
+  status: OpticalEpisodeSuggestionStatus | "LOADING";
+  byTitle: ReadonlyMap<string, string>;
 };
 
 const ALL_SEASONS = "__all__";
@@ -75,6 +109,8 @@ export function OpticalMappingTable({
   buttons = null,
   locked = false,
   refusal = null,
+  suggested = null,
+  onAcceptSuggestion,
   onAssignmentsChange,
 }: {
   id: string;
@@ -93,6 +129,10 @@ export function OpticalMappingTable({
   locked?: boolean;
   /** The last confirmation's refusal, shown on the rows it concerns. */
   refusal?: OpticalMappingRefusal | null;
+  /** The episode suggested for each title not holding it yet, by title id. */
+  suggested?: ReadonlyMap<string, string> | null;
+  /** Link a title's suggested episode, as the operator accepted it. */
+  onAcceptSuggestion?: (titleId: string, episodeId: string) => void;
   onAssignmentsChange: (next: OpticalEpisodeAssignments) => void;
 }) {
   const t = useTranslate();
@@ -162,7 +202,7 @@ export function OpticalMappingTable({
   };
 
   return (
-    <Table id={id} className="min-w-[36rem]">
+    <Table id={id} className="min-w-[32rem]">
       <TableHeader>
         <TableRow>
           <TableHead>{t("optical.mapping.discTitle")}</TableHead>
@@ -183,6 +223,7 @@ export function OpticalMappingTable({
           const refused = refusal?.titleIds.has(title.id) ?? false;
           const isPlaying = playing === title.id && previews !== null;
           const button = buttons?.get(title.id);
+          const suggestion = locked ? undefined : suggested?.get(title.id);
           return (
             <Fragment key={title.id}>
               <TableRow
@@ -230,7 +271,7 @@ export function OpticalMappingTable({
                   {formatDiscDuration(title.durationSeconds) ??
                     t("label.unknown")}
                 </TableCell>
-                <TableCell className="w-full min-w-[14rem] max-w-0 align-top">
+                <TableCell className="w-full min-w-[11rem] max-w-0 align-top">
                   {locked ? (
                     <div
                       id={selectorId(rowId, "episodes")}
@@ -272,6 +313,46 @@ export function OpticalMappingTable({
                       }
                     />
                   )}
+                  {suggestion !== undefined ? (
+                    <div
+                      id={selectorId(rowId, "suggestion")}
+                      className="mt-1 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground"
+                    >
+                      <span className="flex min-w-0 items-center gap-1">
+                        <Sparkles
+                          className="h-3 w-3 shrink-0"
+                          aria-hidden="true"
+                        />
+                        <span className="min-w-0">
+                          {t("optical.suggestions.suggested", {
+                            episode:
+                              episodeLabels.get(suggestion) ??
+                              t("label.unknown"),
+                          })}
+                        </span>
+                      </span>
+                      {onAcceptSuggestion ? (
+                        <Button
+                          id={selectorId(rowId, "suggestion", "accept")}
+                          type="button"
+                          variant="ghost"
+                          size="xs"
+                          aria-label={t("optical.suggestions.acceptLabel", {
+                            episode:
+                              episodeLabels.get(suggestion) ??
+                              t("label.unknown"),
+                            title: title.label,
+                          })}
+                          onClick={() =>
+                            onAcceptSuggestion(title.id, suggestion)
+                          }
+                        >
+                          <Check aria-hidden="true" />
+                          {t("optical.suggestions.accept")}
+                        </Button>
+                      ) : null}
+                    </div>
+                  ) : null}
                   {flags.overlapping.has(title.id) ? (
                     <div className="mt-1">
                       <Badge tone="negative" className="whitespace-normal">
@@ -297,6 +378,11 @@ export function OpticalMappingTable({
                     size="sm"
                     disabled={previews === null}
                     aria-expanded={isPlaying}
+                    title={
+                      isPlaying
+                        ? t("optical.preview.hide")
+                        : t("optical.preview.show")
+                    }
                     onClick={() =>
                       setPlaying((current) =>
                         current === title.id ? null : title.id,
@@ -304,9 +390,13 @@ export function OpticalMappingTable({
                     }
                   >
                     <Eye aria-hidden="true" />
-                    {isPlaying
-                      ? t("optical.preview.hide")
-                      : t("optical.preview.show")}
+                    {/* Beside the menu the column is narrow: the icon alone
+                        until the dialog is wide enough for the word. */}
+                    <span className="sr-only xl:not-sr-only">
+                      {isPlaying
+                        ? t("optical.preview.hide")
+                        : t("optical.preview.show")}
+                    </span>
                   </Button>
                 </TableCell>
               </TableRow>
@@ -332,11 +422,27 @@ export function OpticalMappingTable({
   );
 }
 
+/** What the last click in the linking row or the menu did, said under it. */
+type LinkNotice =
+  | { kind: "LINK"; episodeId: string; outcome: MenuLinkOutcome }
+  | { kind: "UNLINKED"; episodeId: string }
+  | { kind: "UNDONE"; episodeId: string }
+  /** The clicked button's title is being listed before it is linked. */
+  | { kind: "LISTING"; episodeId: string; titleId: string };
+
+/** What the last suggestion action did, said in the suggestions line. */
+type SuggestionNotice =
+  | { kind: "ACCEPTED"; episodeId: string; outcome: MenuLinkOutcome }
+  | { kind: "USED"; applied: readonly AppliedSuggestion[] }
+  | { kind: "UNDONE" };
+
 /**
- * The series mapping layout: the disc's menu beside its titles. Choosing an
- * episode's menu button highlights the disc title it plays, so it can be
- * mapped to the right episode. Side by side on a wide screen, stacked on a
- * narrow one.
+ * The series mapping layout: the disc's menu beside its titles. With a menu
+ * to click, the operator picks an episode, then clicks through the menu to
+ * the button that plays it: that links the episode to the button's title
+ * and moves on to the next unlinked episode. The table edits the same
+ * assignments, and is the whole way to map a disc without a menu. Side by
+ * side on a wide screen, stacked on a narrow one.
  */
 export function OpticalSeriesMapping({
   id = "optical-series-mapping",
@@ -351,6 +457,7 @@ export function OpticalSeriesMapping({
   refusal = null,
   onChangeConfirmed,
   onTitleWanted,
+  suggestions = null,
   onAssignmentsChange,
 }: {
   id?: string;
@@ -373,9 +480,11 @@ export function OpticalSeriesMapping({
   onChangeConfirmed?: () => void;
   /**
    * A menu button leads to a title the table does not list yet: list it,
-   * whatever its length.
+   * whatever its length, and say how asking ended.
    */
-  onTitleWanted?: (titleId: string) => void;
+  onTitleWanted?: (titleId: string) => Promise<TitleListing>;
+  /** TheDiscDB's suggestions; null when none are asked for. */
+  suggestions?: OpticalSuggestionsView | null;
   onAssignmentsChange: (next: OpticalEpisodeAssignments) => void;
 }) {
   const t = useTranslate();
@@ -383,6 +492,8 @@ export function OpticalSeriesMapping({
     () => (menu?.status === "AVAILABLE" ? titleButtons(menu) : null),
     [menu],
   );
+  const clickable =
+    menu?.status === "AVAILABLE" && choicePages(menu).length > 0;
   const [highlighted, setHighlighted] = useState<ReadonlySet<string>>(
     () => new Set(),
   );
@@ -391,29 +502,487 @@ export function OpticalSeriesMapping({
     () => [...new Set(episodes.map((episode) => episode.season))],
     [episodes],
   );
+  const seasonOf = useMemo(
+    () => new Map(episodes.map((episode) => [episode.id, episode.season])),
+    [episodes],
+  );
+  const episodeLabels = useMemo(
+    () => new Map(episodes.map((episode) => [episode.id, episode.label])),
+    [episodes],
+  );
+  const tagOf = useMemo(
+    () => new Map(episodes.map((episode) => [episode.id, episode.tag])),
+    [episodes],
+  );
+  const titleLabels = useMemo(
+    () => new Map(titles.map((title) => [title.id, title.label])),
+    [titles],
+  );
+  const holders = useMemo(() => titleOfEpisode(assignments), [assignments]);
+  const tags = useMemo(
+    () => menuTitleTags(assignments, tagOf),
+    [assignments, tagOf],
+  );
+  // Suggestions are offered only while the mapping can be edited, and only
+  // until followed.
+  const open = useMemo(
+    () =>
+      suggestions && !locked
+        ? openSuggestions(assignments, suggestions.byTitle)
+        : new Map<string, string>(),
+    [suggestions, locked, assignments],
+  );
+  const suggestedTags = useMemo(
+    () =>
+      new Map(
+        [...open].flatMap(([titleId, episodeId]) => {
+          const tag = tagOf.get(episodeId);
+          return tag ? [[titleId, tag] as const] : [];
+        }),
+      ),
+    [open, tagOf],
+  );
+  const listedIds = useMemo(
+    () => new Set(titles.map((title) => title.id)),
+    [titles],
+  );
+  const usable = useMemo(
+    () => applySuggestions(assignments, open, listedIds),
+    [assignments, open, listedIds],
+  );
+  const [suggestionNotice, setSuggestionNotice] =
+    useState<SuggestionNotice | null>(null);
+
+  // The episode the next menu click links: the one picked here while it is
+  // offered, else the first unlinked one.
+  const [picked, setPicked] = useState<string | null>(null);
+  const offered = useMemo(
+    () =>
+      episodes.filter(
+        (episode) => season === null || episode.season === season,
+      ),
+    [episodes, season],
+  );
+  const linking =
+    picked !== null && offered.some((episode) => episode.id === picked)
+      ? picked
+      : nextUnlinkedEpisode(episodes, assignments, null, season);
+  const linkingTitle = linking !== null ? (holders.get(linking) ?? null) : null;
+  const [notice, setNotice] = useState<LinkNotice | null>(null);
+
+  const titleName = (titleId: string) =>
+    titleLabels.get(titleId) ??
+    t("mediaFile.discTitleIdentity", { id: titleId });
+  const episodeName = (episodeId: string) =>
+    episodeLabels.get(episodeId) ?? t("label.unknown");
+
+  const assigning = clickable && !locked && episodes.length > 0;
+  const selected = useMemo(() => {
+    const set = new Set(highlighted);
+    if (assigning && linkingTitle !== null) set.add(linkingTitle);
+    return set;
+  }, [highlighted, assigning, linkingTitle]);
+
+  // A title the list left out is linked when its listing arrives, against
+  // the assignments current then; nothing is applied once unmounted.
+  const latest = useRef({ assignments, episodes, season, mounted: true });
+  useEffect(() => {
+    latest.current = { assignments, episodes, season, mounted: true };
+  }, [assignments, episodes, season]);
+  useEffect(
+    () => () => {
+      latest.current.mounted = false;
+    },
+    [],
+  );
+
+  const applyLink = (
+    episodeId: string,
+    result: { next: OpticalEpisodeAssignments; outcome: MenuLinkOutcome },
+    now: {
+      episodes: readonly OpticalMappingEpisode[];
+      season: string | null;
+    },
+  ) => {
+    setNotice({ kind: "LINK", episodeId, outcome: result.outcome });
+    if (!menuLinkChanged(result.outcome)) return;
+    onAssignmentsChange(result.next);
+    setPicked(
+      nextUnlinkedEpisode(now.episodes, result.next, episodeId, now.season),
+    );
+  };
+
+  const chooseTitle = (titleId: string) => {
+    setHighlighted(new Set([titleId]));
+    const listed = titles.some((title) => title.id === titleId);
+    if (!listed) {
+      if (!onTitleWanted) return;
+      const listing = onTitleWanted(titleId);
+      if (!assigning || linking === null) return;
+      const episodeId = linking;
+      setNotice({ kind: "LISTING", episodeId, titleId });
+      void listing.then((answer) => {
+        const now = latest.current;
+        if (!now.mounted) return;
+        const result = linkListedTitle(
+          now.assignments,
+          episodeId,
+          titleId,
+          answer,
+          seasonOf,
+        );
+        if (result === null) {
+          setNotice(null);
+          return;
+        }
+        applyLink(episodeId, result, now);
+      });
+      return;
+    }
+    if (!assigning || linking === null) return;
+    applyLink(
+      linking,
+      linkEpisodeByMenu(
+        assignments,
+        linking,
+        { kind: "TITLE", titleId, chapter: null },
+        seasonOf,
+      ),
+      { episodes, season },
+    );
+  };
+
+  const unlink = () => {
+    if (linking === null) return;
+    onAssignmentsChange(unlinkEpisode(assignments, linking));
+    setPicked(linking);
+    setNotice({ kind: "UNLINKED", episodeId: linking });
+  };
+
+  const acceptSuggestion = (titleId: string, episodeId: string) => {
+    const result = linkEpisodeByMenu(
+      assignments,
+      episodeId,
+      { kind: "TITLE", titleId, chapter: null },
+      seasonOf,
+    );
+    setSuggestionNotice({
+      kind: "ACCEPTED",
+      episodeId,
+      outcome: result.outcome,
+    });
+    if (menuLinkChanged(result.outcome)) onAssignmentsChange(result.next);
+  };
+
+  const useSuggestions = () => {
+    if (usable.applied.length === 0) return;
+    onAssignmentsChange(usable.next);
+    setSuggestionNotice({ kind: "USED", applied: usable.applied });
+  };
+
+  const undoSuggestion = (shown: SuggestionNotice) => {
+    switch (shown.kind) {
+      case "ACCEPTED":
+        onAssignmentsChange(
+          undoMenuLink(assignments, shown.episodeId, shown.outcome),
+        );
+        break;
+      case "USED":
+        onAssignmentsChange(undoSuggestions(assignments, shown.applied));
+        break;
+      case "UNDONE":
+        return;
+    }
+    setSuggestionNotice({ kind: "UNDONE" });
+  };
+
+  const suggestionStatusText = (): string | null => {
+    if (!suggestions) return null;
+    switch (suggestions.status) {
+      case "LOADING":
+        return t("optical.suggestions.loading");
+      case "OFF":
+      case "NOT_SERIES":
+        return null;
+      case "NO_RECORD":
+        return t("optical.suggestions.noRecord");
+      case "NO_COMPARABLE_ID":
+        return t("optical.suggestions.noComparableId");
+      case "OTHER_TITLE":
+        return t("optical.suggestions.otherTitle");
+      case "UNAVAILABLE":
+        return t("optical.suggestions.unavailable");
+      case "AVAILABLE":
+        return suggestions.byTitle.size > 0
+          ? t("optical.suggestions.available")
+          : t("optical.suggestions.noMatch");
+    }
+  };
+
+  const suggestionNoticeText = (shown: SuggestionNotice): string => {
+    switch (shown.kind) {
+      case "USED":
+        return t("optical.suggestions.used");
+      case "UNDONE":
+        return t("optical.suggestions.undone");
+      case "ACCEPTED":
+        break;
+    }
+    const outcome = shown.outcome;
+    const episode = episodeName(shown.episodeId);
+    switch (outcome.kind) {
+      case "LINKED":
+        return t("optical.assign.linked", {
+          episode,
+          title: titleName(outcome.titleId),
+        });
+      case "ADDED":
+        return t("optical.assign.added", {
+          episode,
+          others: outcome.others.map(episodeName).join(", "),
+          title: titleName(outcome.titleId),
+        });
+      case "MOVED":
+        return t("optical.assign.moved", {
+          episode,
+          from: titleName(outcome.fromTitleId),
+          title: titleName(outcome.titleId),
+        });
+      case "ALREADY":
+        return t("optical.assign.already", {
+          episode,
+          title: titleName(outcome.titleId),
+        });
+      case "OTHER_SEASON":
+        return t("optical.assign.otherSeason", {
+          title: titleName(outcome.titleId),
+        });
+      case "PLAY_ALL":
+        return t("optical.assign.playAll");
+      case "NOTHING":
+        return t("optical.menu.selectsNothing");
+      case "NOT_IMPORTABLE":
+        return t("optical.assign.notImportable", {
+          title: titleName(outcome.titleId),
+        });
+    }
+  };
+  const suggestionStatus = locked ? null : suggestionStatusText();
+  const suggestionUndoable =
+    suggestionNotice !== null &&
+    (suggestionNotice.kind === "USED" ||
+      (suggestionNotice.kind === "ACCEPTED" &&
+        menuLinkChanged(suggestionNotice.outcome)))
+      ? suggestionNotice
+      : null;
+
+  const undo = (episodeId: string, outcome: MenuLinkOutcome) => {
+    onAssignmentsChange(undoMenuLink(assignments, episodeId, outcome));
+    setPicked(episodeId);
+    setNotice({ kind: "UNDONE", episodeId });
+  };
+
+  const noticeText = (shown: LinkNotice): string => {
+    const episode = episodeName(shown.episodeId);
+    switch (shown.kind) {
+      case "UNLINKED":
+        return t("optical.assign.unlinked", { episode });
+      case "UNDONE":
+        return t("optical.assign.undone", { episode });
+      case "LISTING":
+        return t("optical.assign.listing", {
+          title: titleName(shown.titleId),
+        });
+      case "LINK":
+        break;
+    }
+    const outcome = shown.outcome;
+    switch (outcome.kind) {
+      case "LINKED":
+        return t("optical.assign.linked", {
+          episode,
+          title: titleName(outcome.titleId),
+        });
+      case "ADDED":
+        return t("optical.assign.added", {
+          episode,
+          others: outcome.others.map(episodeName).join(", "),
+          title: titleName(outcome.titleId),
+        });
+      case "MOVED":
+        return t("optical.assign.moved", {
+          episode,
+          from: titleName(outcome.fromTitleId),
+          title: titleName(outcome.titleId),
+        });
+      case "ALREADY":
+        return t("optical.assign.already", {
+          episode,
+          title: titleName(outcome.titleId),
+        });
+      case "OTHER_SEASON":
+        return t("optical.assign.otherSeason", {
+          title: titleName(outcome.titleId),
+        });
+      case "PLAY_ALL":
+        return t("optical.assign.playAll");
+      case "NOTHING":
+        return t("optical.menu.selectsNothing");
+      case "NOT_IMPORTABLE":
+        return t("optical.assign.notImportable", {
+          title: titleName(outcome.titleId),
+        });
+    }
+  };
+  const undoable =
+    notice?.kind === "LINK" && menuLinkChanged(notice.outcome) ? notice : null;
+  const warns =
+    notice?.kind === "LINK" &&
+    (notice.outcome.kind === "PLAY_ALL" ||
+      notice.outcome.kind === "OTHER_SEASON" ||
+      notice.outcome.kind === "ADDED" ||
+      notice.outcome.kind === "NOT_IMPORTABLE");
+
   return (
     <div
       id={id}
       className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]"
     >
-      <DiscMenuPanel
-        menu={menu}
-        drawing={menuDrawing}
-        stopped={menuStopped}
-        titles={titles}
-        selected={highlighted}
-        backgroundPath={(page) => previews?.backgroundPath(page) ?? null}
-        onPageShown={previews?.requestBackground}
-        onBackgroundGone={previews?.backgroundGone}
-        idPrefix={selectorId(id, "menu")}
-        reachesUnlisted={onTitleWanted !== undefined}
-        onChooseTitle={(titleId) => {
-          setHighlighted(new Set([titleId]));
-          if (!titles.some((title) => title.id === titleId)) {
-            onTitleWanted?.(titleId);
+      <div className="min-w-0 space-y-2">
+        {assigning ? (
+          <div id={selectorId(id, "linking")} className="space-y-2">
+            <div className="flex flex-wrap items-end gap-2">
+              <div className="flex min-w-0 flex-1 flex-col gap-1">
+                <label
+                  htmlFor={selectorId(id, "linking", "episode")}
+                  className="text-xs font-medium text-muted-foreground"
+                >
+                  {t("optical.assign.episode")}
+                </label>
+                <Select
+                  value={linking ?? ""}
+                  onValueChange={(value) => {
+                    setPicked(value);
+                    setNotice(null);
+                  }}
+                >
+                  <SelectTrigger
+                    id={selectorId(id, "linking", "episode")}
+                    size="compact"
+                    className="w-full"
+                  >
+                    <SelectValue
+                      placeholder={t(
+                        linking === null
+                          ? "optical.assign.allLinked"
+                          : "optical.assign.choose",
+                      )}
+                    />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {(season === null ? seasons : [season]).map((label) => (
+                      <SelectGroup key={label}>
+                        {seasons.length > 1 ? (
+                          <SelectLabel>{label}</SelectLabel>
+                        ) : null}
+                        {offered
+                          .filter((episode) => episode.season === label)
+                          .map((episode) => {
+                            const on = holders.get(episode.id);
+                            return (
+                              <SelectItem key={episode.id} value={episode.id}>
+                                {episode.label}
+                                {on !== undefined ? (
+                                  <span className="ml-1 text-muted-foreground">
+                                    {t("optical.assign.onTitle", {
+                                      title: titleName(on),
+                                    })}
+                                  </span>
+                                ) : null}
+                              </SelectItem>
+                            );
+                          })}
+                      </SelectGroup>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              {linkingTitle !== null ? (
+                <Button
+                  id={selectorId(id, "linking", "unlink")}
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={unlink}
+                >
+                  <Unlink aria-hidden="true" />
+                  {t("optical.assign.unlink")}
+                </Button>
+              ) : null}
+            </div>
+            <div
+              id={selectorId(id, "linking", "status")}
+              role="status"
+              aria-live="polite"
+              className="flex min-h-5 flex-wrap items-center gap-x-2 text-xs"
+            >
+              {notice ? (
+                <>
+                  <span
+                    className={
+                      warns
+                        ? "text-[var(--scry-warning-text)]"
+                        : "text-muted-foreground"
+                    }
+                  >
+                    {noticeText(notice)}
+                  </span>
+                  {undoable ? (
+                    <Button
+                      id={selectorId(id, "linking", "undo")}
+                      type="button"
+                      variant="ghost"
+                      size="xs"
+                      onClick={() => undo(undoable.episodeId, undoable.outcome)}
+                    >
+                      <Undo2 aria-hidden="true" />
+                      {t("optical.assign.undo")}
+                    </Button>
+                  ) : null}
+                </>
+              ) : null}
+            </div>
+          </div>
+        ) : null}
+        <DiscMenuPanel
+          menu={menu}
+          drawing={menuDrawing}
+          stopped={menuStopped}
+          titles={titles}
+          selected={selected}
+          backgroundPath={(page) => previews?.backgroundPath(page) ?? null}
+          onPageShown={previews?.requestBackground}
+          onBackgroundGone={previews?.backgroundGone}
+          idPrefix={selectorId(id, "menu")}
+          reachesUnlisted={onTitleWanted !== undefined}
+          tags={tags}
+          suggestedTags={suggestedTags.size > 0 ? suggestedTags : undefined}
+          hint={assigning ? t("optical.assign.instructions") : undefined}
+          onChoosePlayAll={
+            assigning
+              ? () => {
+                  if (linking === null) return;
+                  setNotice({
+                    kind: "LINK",
+                    episodeId: linking,
+                    outcome: { kind: "PLAY_ALL" },
+                  });
+                }
+              : undefined
           }
-        }}
-      />
+          onChooseTitle={chooseTitle}
+        />
+      </div>
       <div className="min-w-0 space-y-3">
         {locked ? (
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -471,6 +1040,66 @@ export function OpticalSeriesMapping({
             </Select>
           </div>
         ) : null}
+        {suggestionStatus !== null ? (
+          <div
+            id={selectorId(id, "suggestions")}
+            className="space-y-1 rounded-md border border-dashed border-[var(--scry-border2)] p-2 text-xs"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p
+                id={selectorId(id, "suggestions", "status")}
+                className="flex min-w-0 items-center gap-1.5 text-muted-foreground"
+              >
+                {suggestions?.status === "LOADING" ? (
+                  <LoadingMark className="h-3 w-3 shrink-0" />
+                ) : (
+                  <Sparkles className="h-3 w-3 shrink-0" aria-hidden="true" />
+                )}
+                {suggestionStatus}
+              </p>
+              {suggestions?.status === "AVAILABLE" &&
+              suggestions.byTitle.size > 0 ? (
+                <Button
+                  id={selectorId(id, "suggestions", "use")}
+                  type="button"
+                  variant="outline"
+                  size="xs"
+                  disabled={usable.applied.length === 0}
+                  onClick={useSuggestions}
+                >
+                  <Check aria-hidden="true" />
+                  {t("optical.suggestions.useAll")}
+                </Button>
+              ) : null}
+            </div>
+            <div
+              id={selectorId(id, "suggestions", "notice")}
+              role="status"
+              aria-live="polite"
+              className="flex flex-wrap items-center gap-x-2"
+            >
+              {suggestionNotice ? (
+                <>
+                  <span className="text-muted-foreground">
+                    {suggestionNoticeText(suggestionNotice)}
+                  </span>
+                  {suggestionUndoable ? (
+                    <Button
+                      id={selectorId(id, "suggestions", "undo")}
+                      type="button"
+                      variant="ghost"
+                      size="xs"
+                      onClick={() => undoSuggestion(suggestionUndoable)}
+                    >
+                      <Undo2 aria-hidden="true" />
+                      {t("optical.assign.undo")}
+                    </Button>
+                  ) : null}
+                </>
+              ) : null}
+            </div>
+          </div>
+        ) : null}
         <div className="overflow-x-auto">
           <OpticalMappingTable
             id={selectorId(id, "titles")}
@@ -478,11 +1107,13 @@ export function OpticalSeriesMapping({
             episodes={episodes}
             assignments={assignments}
             season={season}
-            highlighted={highlighted}
+            highlighted={selected}
             previews={previews}
             buttons={buttons}
             locked={locked}
             refusal={refusal}
+            suggested={open}
+            onAcceptSuggestion={acceptSuggestion}
             onAssignmentsChange={onAssignmentsChange}
           />
         </div>

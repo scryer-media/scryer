@@ -17304,7 +17304,7 @@ const pl: LocaleDictionary = {
   "optical.read.hashesUnverified":
     "Sum kontrolnych płyty nie udało się sprawdzić przy tym odczycie, więc jej pliki odczytano bez tej kontroli.",
   "optical.mapping.intro":
-    "Przypisz każdemu tytułowi płyty, który chcesz zaimportować, jego odcinki. Kliknij przycisk w menu płyty, aby zobaczyć, który tytuł odtwarza. Tytuły bez odcinka nie są importowane.",
+    "Przypisz każdemu tytułowi płyty, który chcesz zaimportować, jego odcinki. Tytuły bez odcinka nie są importowane.",
   "optical.mapping.season": "Sezon",
   "optical.mapping.allSeasons": "Wszystkie sezony",
   "optical.import.cancelDescription":
@@ -17315,6 +17315,54 @@ const pl: LocaleDictionary = {
   "optical.mapping.confirmed": "Te odcinki są potwierdzone dla tytułów płyty.",
   "optical.mapping.change": "Zmień",
   "optical.mapping.notImported": "Nie będzie importowany",
+  "optical.assign.episode": "Odcinek do powiązania",
+  "optical.assign.choose": "Wybierz odcinek",
+  "optical.assign.allLinked": "Wszystkie odcinki są powiązane",
+  "optical.assign.instructions":
+    "Wybierz odcinek, a następnie przejdź przez menu do przycisku, który go odtwarza. Każde kliknięcie go wiąże i przechodzi do następnego niepowiązanego odcinka.",
+  "optical.assign.onTitle": "· w {{title}}",
+  "optical.assign.unlink": "Odłącz",
+  "optical.assign.undo": "Cofnij",
+  "optical.assign.linked": "{{episode}} jest powiązany z {{title}}.",
+  "optical.assign.added":
+    "{{title}} zawiera teraz {{others}} i {{episode}} razem, jako jeden plik.",
+  "optical.assign.moved": "{{episode}} przeniesiono z {{from}} do {{title}}.",
+  "optical.assign.already": "{{title}} już zawiera {{episode}}.",
+  "optical.assign.otherSeason":
+    "{{title}} zawiera odcinki innego sezonu, a jeden tytuł to jeden plik w jednym folderze sezonu. Nic nie powiązano.",
+  "optical.assign.playAll":
+    "Ten przycisk odtwarza wszystkie odcinki po kolei, więc nie można go powiązać z jednym odcinkiem. Kliknij przycisk samego odcinka.",
+  "optical.assign.listing": "Dodawanie {{title}} do listy przed powiązaniem…",
+  "optical.assign.notImportable":
+    "Nie można zaimportować {{title}}, więc nic nie powiązano.",
+  "optical.assign.unlinked": "{{episode}} nie jest już powiązany.",
+  "optical.assign.undone":
+    "Cofnięto: {{episode}} jest z powrotem tam, gdzie był.",
+  "optical.assign.buttonHolds": "{{action}}; zawiera {{episodes}}",
+  "optical.suggestions.badge": "{{tag}}?",
+  "optical.suggestions.buttonSuggests":
+    "{{action}}; TheDiscDB proponuje {{episode}}",
+  "optical.suggestions.suggested": "Propozycja: {{episode}}",
+  "optical.suggestions.accept": "Akceptuj",
+  "optical.suggestions.acceptLabel":
+    "Powiąż {{episode}} z {{title}}, zgodnie z propozycją",
+  "optical.suggestions.loading": "Pytanie TheDiscDB o odcinki na płycie…",
+  "optical.suggestions.noRecord": "TheDiscDB nie ma odcinków dla tej płyty.",
+  "optical.suggestions.otherTitle":
+    "TheDiscDB zna tę płytę, ale nie jako ten serial, więc nic nie proponuje.",
+  "optical.suggestions.noComparableId":
+    "Sugestie z TheDiscDB są niedostępne: ten serial nie ma w Scryerze identyfikatora TMDB ani IMDb.",
+  "optical.suggestions.unavailable":
+    "Nie udało się połączyć z TheDiscDB. Zapytanie zostanie ponowione przy następnym otwarciu tego importu.",
+  "optical.suggestions.available":
+    "TheDiscDB proponuje odcinki dla tytułów z tej płyty. Nic nie zostanie powiązane, dopóki nie zaakceptujesz propozycji.",
+  "optical.suggestions.noMatch":
+    "TheDiscDB zna tę płytę, ale żaden jej odcinek nie pasuje do odcinków tego serialu.",
+  "optical.suggestions.useAll": "Użyj propozycji",
+  "optical.suggestions.used":
+    "Proponowane odcinki powiązano z tytułami, które nie miały żadnego.",
+  "optical.suggestions.undone":
+    "Cofnięto: proponowane powiązania zostały usunięte.",
 };
 
 export default pl;

@@ -100,6 +100,17 @@ turns on the fallback to it, or asks about it.
    - Find the library title: `FindTitle.graphql`. Its `qualityProfileId`
      is the one the read uses. For a series, `OpticalTitleEpisodes.graphql`
      lists its episodes.
+   - For a series Blu-ray, `OpticalEpisodeSuggestions.graphql` pages
+     TheDiscDB's season and episode for titles (50 a page, follow
+     `endCursor`), once a library title is chosen. `status` is `OFF` while
+     the TheDiscDB lookup setting is off (nothing is sent), `NOT_SERIES`,
+     `NO_RECORD`, `NO_COMPARABLE_ID` (Scryer holds no TMDB or IMDb id for
+     the series, so nothing is sent), `OTHER_TITLE` (the disc is known, but
+     not as this series
+     by its TMDB or IMDb id), `UNAVAILABLE` (asked again next time) or
+     `AVAILABLE`. A suggestion is only a suggestion: match it to the
+     series' own season and episode numbers, show it, and link nothing the
+     operator has not accepted.
 
 6. **Start the read.** `StartOpticalImport.graphql` with the import, the
    library title and its quality profile. To force one reader for this
@@ -116,7 +127,11 @@ turns on the fallback to it, or asks about it.
    `background`. `OpticalPreviews.graphql` shows when each is `READY`.
    Pictures and clips are for the operator's eyes: point them to the
    import in the web UI, where the disc dialog shows them. Previews are a
-   selection aid only; they change nothing.
+   selection aid only; they change nothing. For a series, the dialog also
+   links episodes from the menu: the operator picks an episode, then
+   clicks through the menu to the button that plays it, and the dialog
+   moves on to the next unlinked episode. A play-all button links nothing.
+   The links are confirmed with the dialog's Confirm, the same as step 8.
 
 8. **Choose and confirm.** Agree on the titles in plain terms, then
    `ConfirmOpticalImport.graphql`:

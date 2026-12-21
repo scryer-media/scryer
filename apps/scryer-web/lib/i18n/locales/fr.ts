@@ -17539,7 +17539,7 @@ const fr: LocaleDictionary = {
   "optical.read.hashesUnverified":
     "Les sommes de contrôle du disque n'ont pas pu être vérifiées lors de cette lecture ; ses fichiers ont donc été lus sans cette vérification.",
   "optical.mapping.intro":
-    "Attribuez à chaque titre du disque à importer ses épisodes. Cliquez sur un bouton du menu du disque pour voir quel titre il lit. Les titres sans épisode ne sont pas importés.",
+    "Attribuez à chaque titre du disque à importer ses épisodes. Les titres sans épisode ne sont pas importés.",
   "optical.mapping.season": "Saison",
   "optical.mapping.allSeasons": "Toutes les saisons",
   "optical.import.cancelDescription":
@@ -17551,6 +17551,55 @@ const fr: LocaleDictionary = {
     "Ces épisodes sont confirmés pour les titres du disque.",
   "optical.mapping.change": "Modifier",
   "optical.mapping.notImported": "Non importé",
+  "optical.assign.episode": "Épisode à lier",
+  "optical.assign.choose": "Choisir un épisode",
+  "optical.assign.allLinked": "Tous les épisodes sont liés",
+  "optical.assign.instructions":
+    "Choisissez un épisode, puis parcourez le menu jusqu'au bouton qui le lit. Chaque clic le lie et passe à l'épisode suivant non lié.",
+  "optical.assign.onTitle": "· sur {{title}}",
+  "optical.assign.unlink": "Délier",
+  "optical.assign.undo": "Annuler",
+  "optical.assign.linked": "{{episode}} est lié à {{title}}.",
+  "optical.assign.added":
+    "{{title}} contient maintenant {{others}} et {{episode}} ensemble, en un seul fichier.",
+  "optical.assign.moved":
+    "{{episode}} a été déplacé de {{from}} vers {{title}}.",
+  "optical.assign.already": "{{title}} contient déjà {{episode}}.",
+  "optical.assign.otherSeason":
+    "{{title}} contient des épisodes d'une autre saison, et un titre est un fichier dans un dossier de saison. Rien n'a été lié.",
+  "optical.assign.playAll":
+    "Ce bouton lit tous les épisodes à la suite, il ne peut donc pas être lié à un seul épisode. Cliquez sur le bouton de l'épisode lui-même.",
+  "optical.assign.listing": "Ajout de {{title}} à la liste avant de le lier…",
+  "optical.assign.notImportable":
+    "{{title}} ne peut pas être importé, rien n'a donc été lié.",
+  "optical.assign.unlinked": "{{episode}} n'est plus lié.",
+  "optical.assign.undone": "Annulé : {{episode}} est revenu à sa place.",
+  "optical.assign.buttonHolds": "{{action}} ; contient {{episodes}}",
+  "optical.suggestions.badge": "{{tag}} ?",
+  "optical.suggestions.buttonSuggests":
+    "{{action}} ; TheDiscDB suggère {{episode}}",
+  "optical.suggestions.suggested": "Suggestion : {{episode}}",
+  "optical.suggestions.accept": "Accepter",
+  "optical.suggestions.acceptLabel":
+    "Associer {{episode}} à {{title}}, comme suggéré",
+  "optical.suggestions.loading":
+    "Interrogation de TheDiscDB sur les épisodes du disque…",
+  "optical.suggestions.noRecord": "TheDiscDB n’a aucun épisode pour ce disque.",
+  "optical.suggestions.otherTitle":
+    "TheDiscDB connaît ce disque, mais pas pour cette série : rien n’est suggéré.",
+  "optical.suggestions.noComparableId":
+    "Les suggestions de TheDiscDB ne sont pas disponibles : cette série n’a aucun identifiant TMDB ni IMDb dans Scryer.",
+  "optical.suggestions.unavailable":
+    "TheDiscDB est injoignable. La question sera posée à nouveau à la prochaine ouverture de cette importation.",
+  "optical.suggestions.available":
+    "TheDiscDB suggère des épisodes pour les titres de ce disque. Rien n’est associé tant que vous n’acceptez pas une suggestion.",
+  "optical.suggestions.noMatch":
+    "TheDiscDB connaît ce disque, mais aucun de ses épisodes ne correspond à ceux de cette série.",
+  "optical.suggestions.useAll": "Utiliser les suggestions",
+  "optical.suggestions.used":
+    "Les épisodes suggérés sont associés aux titres qui n’en avaient pas.",
+  "optical.suggestions.undone":
+    "Annulé : les associations suggérées sont retirées.",
 };
 
 export default fr;

@@ -15482,7 +15482,7 @@ const zh_TW: LocaleDictionary = {
   "optical.read.hashesUnverified":
     "本次讀取無法驗證光碟的校驗碼，因此其檔案在未驗證的情況下讀取。",
   "optical.mapping.intro":
-    "為每個要匯入的光碟標題指定其集數。點擊光碟選單中的按鈕可查看它播放哪個標題。沒有集數的標題不會匯入。",
+    "為每個要匯入的光碟標題指定其集數。沒有集數的標題不會匯入。",
   "optical.mapping.season": "季",
   "optical.mapping.allSeasons": "所有季",
   "optical.import.cancelDescription":
@@ -15493,6 +15493,49 @@ const zh_TW: LocaleDictionary = {
   "optical.mapping.confirmed": "這些劇集已為光碟的標題確認。",
   "optical.mapping.change": "變更",
   "optical.mapping.notImported": "不匯入",
+  "optical.assign.episode": "要連結的集數",
+  "optical.assign.choose": "選擇集數",
+  "optical.assign.allLinked": "所有集數皆已連結",
+  "optical.assign.instructions":
+    "選擇一集，然後在選單中點到播放它的按鈕。每次點擊都會連結它，並移到下一個未連結的集數。",
+  "optical.assign.onTitle": "· 在 {{title}}",
+  "optical.assign.unlink": "取消連結",
+  "optical.assign.undo": "復原",
+  "optical.assign.linked": "{{episode}} 已連結到 {{title}}。",
+  "optical.assign.added":
+    "{{title}} 現在將 {{others}} 和 {{episode}} 合為一個檔案。",
+  "optical.assign.moved": "{{episode}} 已從 {{from}} 移到 {{title}}。",
+  "optical.assign.already": "{{title}} 已包含 {{episode}}。",
+  "optical.assign.otherSeason":
+    "{{title}} 包含另一季的集數，而一個標題是一個季資料夾中的一個檔案。未連結任何內容。",
+  "optical.assign.playAll":
+    "此按鈕會依序播放所有集數，因此無法連結到單一集數。請點擊該集本身的按鈕。",
+  "optical.assign.listing": "正在將 {{title}} 加入清單，然後再連結…",
+  "optical.assign.notImportable": "{{title}} 無法匯入，因此未連結任何內容。",
+  "optical.assign.unlinked": "{{episode}} 已取消連結。",
+  "optical.assign.undone": "已復原：{{episode}} 已回到原處。",
+  "optical.assign.buttonHolds": "{{action}}；包含 {{episodes}}",
+  "optical.suggestions.badge": "{{tag}}？",
+  "optical.suggestions.buttonSuggests":
+    "{{action}}；TheDiscDB 建議 {{episode}}",
+  "optical.suggestions.suggested": "建議：{{episode}}",
+  "optical.suggestions.accept": "接受",
+  "optical.suggestions.acceptLabel": "依建議將 {{episode}} 連結到 {{title}}",
+  "optical.suggestions.loading": "正在向 TheDiscDB 查詢此光碟包含的影集集數…",
+  "optical.suggestions.noRecord": "TheDiscDB 沒有此光碟的集數。",
+  "optical.suggestions.otherTitle":
+    "TheDiscDB 收錄了此光碟，但不是此影集的光碟，因此沒有建議。",
+  "optical.suggestions.noComparableId":
+    "TheDiscDB 建議無法使用：此影集在 Scryer 中沒有 TMDB 或 IMDb ID。",
+  "optical.suggestions.unavailable":
+    "無法連線至 TheDiscDB。下次開啟此匯入時會再次查詢。",
+  "optical.suggestions.available":
+    "TheDiscDB 為此光碟的標題建議了集數。在您接受建議之前，不會連結任何內容。",
+  "optical.suggestions.noMatch":
+    "TheDiscDB 收錄了此光碟，但其中沒有任何一集與此影集的集數相符。",
+  "optical.suggestions.useAll": "使用建議",
+  "optical.suggestions.used": "建議的集數已連結到原本沒有集數的標題。",
+  "optical.suggestions.undone": "已復原：已移除建議的連結。",
 };
 
 export default zh_TW;

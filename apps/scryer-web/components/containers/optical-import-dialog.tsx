@@ -20,6 +20,7 @@ import { OpticalReadFailure } from "@/components/views/optical/optical-read-fail
 import {
   OpticalSeriesMapping,
   type OpticalMappingEpisode,
+  type OpticalSuggestionsView,
 } from "@/components/views/optical/optical-series-mapping";
 import { OpticalTitlePicker } from "@/components/views/optical/optical-title-picker";
 import { OpticalTitlePreviews } from "@/components/views/optical/optical-title-previews";
@@ -34,6 +35,7 @@ import { useTranslate } from "@/lib/context/translate-context";
 import {
   confirmOpticalImportMutation,
   opticalDiscTitlesQuery,
+  opticalEpisodeSuggestionsQuery,
   opticalImportChangedSubscription,
   opticalImportQuery,
   opticalImportTitleProgressQuery,
@@ -60,6 +62,7 @@ import {
 import {
   type EpisodeTargetEpisode,
   episodeTargetLabel,
+  episodeTargetTag,
   groupEpisodesBySeason,
   seasonGroupNumber,
 } from "@/lib/utils/episode-target";
@@ -82,6 +85,13 @@ import {
   type OpticalEpisodeAssignments,
   type OpticalMappingRefusal,
 } from "@/lib/utils/optical-mapping";
+import type { TitleListing } from "@/lib/utils/optical-menu-assign";
+import {
+  type NumberedEpisode,
+  type OpticalEpisodeSuggestion,
+  type OpticalEpisodeSuggestionStatus,
+  suggestedEpisodes,
+} from "@/lib/utils/optical-episode-suggestions";
 import {
   opticalCanReadAgain,
   opticalReaderChoosable,
@@ -149,6 +159,54 @@ async function readDiscTitles(
       merged.titles.length >= want
     ) {
       return merged;
+    }
+    after = page.endCursor;
+  }
+}
+
+type SuggestionsResult = {
+  opticalEpisodeSuggestions?: {
+    status: OpticalEpisodeSuggestionStatus;
+    suggestions: OpticalEpisodeSuggestion[];
+    endCursor: string | null;
+    hasNextPage: boolean;
+  } | null;
+};
+
+/**
+ * Every episode suggestion for the import's disc, read a page at a time.
+ * Stops at the first page that is not `AVAILABLE`, whose status it gives.
+ */
+async function readEpisodeSuggestions(
+  client: ReturnType<typeof useClient>,
+  importId: string,
+): Promise<{
+  status: OpticalEpisodeSuggestionStatus;
+  suggestions: OpticalEpisodeSuggestion[];
+}> {
+  const suggestions: OpticalEpisodeSuggestion[] = [];
+  let after: string | null = null;
+  for (;;) {
+    const { data, error } = await client
+      .query<SuggestionsResult>(
+        opticalEpisodeSuggestionsQuery,
+        { importId, first: DISC_TITLES_MAX_PAGE, after },
+        // Never served from the page's cache: an outage is asked about
+        // again. The server keeps what TheDiscDB answered.
+        { requestPolicy: "network-only" },
+      )
+      .toPromise();
+    if (error) throw error;
+    const page: NonNullable<
+      SuggestionsResult["opticalEpisodeSuggestions"]
+    > | null = data?.opticalEpisodeSuggestions ?? null;
+    if (!page) return { status: "UNAVAILABLE", suggestions: [] };
+    if (page.status !== "AVAILABLE") {
+      return { status: page.status, suggestions: [] };
+    }
+    suggestions.push(...page.suggestions);
+    if (!page.hasNextPage || page.suggestions.length === 0) {
+      return { status: "AVAILABLE", suggestions };
     }
     after = page.endCursor;
   }
@@ -272,6 +330,17 @@ export function OpticalImportDialog({
   const [readingAgain, setReadingAgain] = useState(false);
   const [choosingReader, setChoosingReader] = useState(false);
   const [episodes, setEpisodes] = useState<OpticalMappingEpisode[]>([]);
+  // The same episodes with their numbers, to match suggestions on.
+  const [numberedEpisodes, setNumberedEpisodes] = useState<NumberedEpisode[]>(
+    [],
+  );
+  // TheDiscDB's answer for the disc, asked once each time the dialog opens
+  // a series import; null until asked.
+  const [suggestionAnswer, setSuggestionAnswer] = useState<{
+    importId: string;
+    status: OpticalEpisodeSuggestionStatus | "LOADING";
+    suggestions: OpticalEpisodeSuggestion[];
+  } | null>(null);
   const [assignments, setAssignmentsState] =
     useState<OpticalEpisodeAssignments>(() => new Map());
   // The last confirmation's refusal, on the rows it concerns until the
@@ -410,6 +479,8 @@ export function OpticalImportDialog({
       setImportTitles([]);
       setStartRefusal(null);
       setEpisodes([]);
+      setNumberedEpisodes([]);
+      setSuggestionAnswer(null);
       setAssignments(new Map());
       setPickedTitle(null);
       setReadRequested(null);
@@ -594,9 +665,10 @@ export function OpticalImportDialog({
   };
 
   // A title a menu button leads to that the list leaves out, as a short
-  // one: listed once asked for, whatever its length.
-  const listTitle = async (discTitleId: string) => {
-    if (!titlesImportId) return;
+  // one: listed once asked for, whatever its length. Says how asking ended,
+  // so a menu click links the title only once it is listed.
+  const listTitle = async (discTitleId: string): Promise<TitleListing> => {
+    if (!titlesImportId) return "FAILED";
     const generation = titlesGeneration.current;
     try {
       const { data, error } = await client
@@ -606,10 +678,12 @@ export function OpticalImportDialog({
           { requestPolicy: "network-only" },
         )
         .toPromise();
-      if (generation !== titlesGeneration.current) return;
+      if (generation !== titlesGeneration.current) return "STALE";
       if (error) throw error;
       const found = data?.opticalDiscTitles?.titles ?? [];
-      if (found.length === 0) return;
+      if (!found.some((title) => title.id === discTitleId)) {
+        return "NOT_ON_DISC";
+      }
       setFolder((current) =>
         current
           ? {
@@ -624,10 +698,13 @@ export function OpticalImportDialog({
             }
           : current,
       );
+      return "LISTED";
     } catch (error) {
+      if (generation !== titlesGeneration.current) return "STALE";
       setGlobalStatus(opticalErrorMessage(error, t, t("status.failedToLoad")), {
         level: "ERROR",
       });
+      return "FAILED";
     }
   };
 
@@ -656,6 +733,7 @@ export function OpticalImportDialog({
   useEffect(() => {
     if (!episodesFor) {
       setEpisodes([]);
+      setNumberedEpisodes([]);
       return;
     }
     let current = true;
@@ -678,11 +756,19 @@ export function OpticalImportDialog({
         const all = (data?.title?.collections ?? []).flatMap(
           (collection) => collection.episodes ?? [],
         );
+        setNumberedEpisodes(
+          all.map(({ id, seasonNumber, episodeNumber }) => ({
+            id,
+            seasonNumber,
+            episodeNumber,
+          })),
+        );
         setEpisodes(
           [...groupEpisodesBySeason(all)].flatMap(([season, group]) =>
             group.map((episode) => ({
               id: episode.id,
               label: episodeTargetLabel(episode, t),
+              tag: episodeTargetTag(episode),
               season: t("episodeAssign.seasonGroup", {
                 season: seasonGroupNumber(season),
               }),
@@ -694,6 +780,49 @@ export function OpticalImportDialog({
       current = false;
     };
   }, [client, episodesFor, setGlobalStatus, t]);
+
+  // TheDiscDB is asked once per opening of a series import, once its titles
+  // are known; the server answers OFF, sending nothing, while the lookup
+  // is off. Every page is read before anything is marked.
+  const suggestionsFor = mapsEpisodes && titlesImportId ? titlesImportId : null;
+  const suggestionsAsked = useRef<string | null>(null);
+  useEffect(() => {
+    if (importId === null) suggestionsAsked.current = null;
+  }, [importId]);
+  useEffect(() => {
+    if (!suggestionsFor || suggestionsAsked.current === suggestionsFor) return;
+    suggestionsAsked.current = suggestionsFor;
+    setSuggestionAnswer({
+      importId: suggestionsFor,
+      status: "LOADING",
+      suggestions: [],
+    });
+    void readEpisodeSuggestions(client, suggestionsFor)
+      .then((answer) => {
+        if (suggestionsAsked.current !== suggestionsFor) return;
+        setSuggestionAnswer({ importId: suggestionsFor, ...answer });
+      })
+      .catch(() => {
+        if (suggestionsAsked.current !== suggestionsFor) return;
+        setSuggestionAnswer({
+          importId: suggestionsFor,
+          status: "UNAVAILABLE",
+          suggestions: [],
+        });
+      });
+  }, [client, suggestionsFor]);
+  const suggestions = useMemo<OpticalSuggestionsView | null>(() => {
+    if (!suggestionAnswer || suggestionAnswer.importId !== suggestionsFor) {
+      return null;
+    }
+    return {
+      status: suggestionAnswer.status,
+      byTitle: suggestedEpisodes(
+        suggestionAnswer.suggestions,
+        numberedEpisodes,
+      ),
+    };
+  }, [suggestionAnswer, suggestionsFor, numberedEpisodes]);
 
   // A confirmed series selection shows again as its assignments.
   const confirmedKey = importTitles
@@ -1039,7 +1168,8 @@ export function OpticalImportDialog({
                       ? () => setChangingMapping(true)
                       : undefined
                   }
-                  onTitleWanted={(discTitleId) => void listTitle(discTitleId)}
+                  onTitleWanted={listTitle}
+                  suggestions={suggestions}
                   onAssignmentsChange={setAssignments}
                 />
               ) : null}

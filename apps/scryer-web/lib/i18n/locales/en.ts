@@ -16849,7 +16849,7 @@ const en: LocaleDictionary = {
   "optical.read.hashesUnverified":
     "This disc's checksums could not be checked on this read, so its files were read without that check.",
   "optical.mapping.intro":
-    "Give each disc title you want to import its episodes. Click a button in the disc menu to see which title it plays. Titles without an episode are not imported.",
+    "Give each disc title you want to import its episodes. Titles without an episode are not imported.",
   "optical.mapping.season": "Season",
   "optical.mapping.allSeasons": "All seasons",
   "optical.import.cancelDescription":
@@ -16861,6 +16861,53 @@ const en: LocaleDictionary = {
     "These episodes are confirmed for the disc's titles.",
   "optical.mapping.change": "Change",
   "optical.mapping.notImported": "Not imported",
+  "optical.assign.episode": "Episode to link",
+  "optical.assign.choose": "Choose an episode",
+  "optical.assign.allLinked": "Every episode is linked",
+  "optical.assign.instructions":
+    "Choose an episode, then click through the menu to the button that plays it. Each click links it and moves on to the next unlinked episode.",
+  "optical.assign.onTitle": "· on {{title}}",
+  "optical.assign.unlink": "Unlink",
+  "optical.assign.undo": "Undo",
+  "optical.assign.linked": "{{episode}} is linked to {{title}}.",
+  "optical.assign.added":
+    "{{title}} now holds {{others}} and {{episode}} together, as one file.",
+  "optical.assign.moved": "{{episode}} moved from {{from}} to {{title}}.",
+  "optical.assign.already": "{{title}} already holds {{episode}}.",
+  "optical.assign.otherSeason":
+    "{{title}} holds episodes of another season, and one title is one file in one season folder. Nothing was linked.",
+  "optical.assign.playAll":
+    "This button plays every episode in turn, so it cannot be linked to one episode. Click the episode's own button.",
+  "optical.assign.listing": "Listing {{title}} before linking it…",
+  "optical.assign.notImportable":
+    "{{title}} cannot be imported, so nothing was linked.",
+  "optical.assign.unlinked": "{{episode}} is no longer linked.",
+  "optical.assign.undone": "Undone: {{episode}} is back where it was.",
+  "optical.assign.buttonHolds": "{{action}}; holds {{episodes}}",
+  "optical.suggestions.badge": "{{tag}}?",
+  "optical.suggestions.buttonSuggests":
+    "{{action}}; TheDiscDB suggests {{episode}}",
+  "optical.suggestions.suggested": "Suggested: {{episode}}",
+  "optical.suggestions.accept": "Accept",
+  "optical.suggestions.acceptLabel":
+    "Link {{episode}} to {{title}}, as suggested",
+  "optical.suggestions.loading":
+    "Asking TheDiscDB which episodes this disc holds…",
+  "optical.suggestions.noRecord": "TheDiscDB has no episodes for this disc.",
+  "optical.suggestions.otherTitle":
+    "TheDiscDB knows this disc, but not as this series, so nothing is suggested.",
+  "optical.suggestions.noComparableId":
+    "TheDiscDB suggestions are unavailable: this series has no TMDB or IMDb id in Scryer.",
+  "optical.suggestions.unavailable":
+    "TheDiscDB could not be reached. It is asked again the next time this import is opened.",
+  "optical.suggestions.available":
+    "TheDiscDB suggests episodes for this disc's titles. Nothing is linked until you accept a suggestion.",
+  "optical.suggestions.noMatch":
+    "TheDiscDB knows this disc, but none of its episodes match this series' episodes.",
+  "optical.suggestions.useAll": "Use suggestions",
+  "optical.suggestions.used":
+    "The suggested episodes are linked to the titles that had none.",
+  "optical.suggestions.undone": "Undone: the suggested links are removed.",
 };
 
 export default en;

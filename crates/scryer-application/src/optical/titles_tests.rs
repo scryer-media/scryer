@@ -12,7 +12,7 @@ mod authored;
 const ID: &str = "6f1c2a1e-3b9d-4c0e-9a51-2f7d8e4b6a10";
 
 /// The wire frame omits the contents of listing-only entries.
-fn frame(files: &[(&str, Vec<u8>)]) -> Vec<u8> {
+pub(crate) fn frame(files: &[(&str, Vec<u8>)]) -> Vec<u8> {
     let mut entries = Vec::new();
     let mut payload = Vec::new();
     for (path, data) in files {
@@ -53,7 +53,7 @@ fn playlist(cuts: &[(&str, u32, u32)]) -> Vec<u8> {
 }
 
 /// A disc of one clip played whole by title 00002 and half by 00001.
-fn disc() -> (Vec<(&'static str, Vec<u8>)>, u64) {
+pub(crate) fn disc() -> (Vec<(&'static str, Vec<u8>)>, u64) {
     let clip = include_bytes!("../../test-fixtures/media/matrix_ts_002.m2ts");
     let packets = (clip.len() / 192) as u32;
     let files = vec![

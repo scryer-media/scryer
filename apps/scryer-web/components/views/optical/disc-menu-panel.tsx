@@ -1,6 +1,7 @@
 import { ArrowLeft, Disc3 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { LoadingMark } from "@/components/common/loading-mark";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import type { Translate } from "@/components/root/types";
 import { useTranslate } from "@/lib/context/translate-context";
@@ -205,6 +206,8 @@ export function DiscMenuPageView({
   choices,
   describe,
   active,
+  playAllActs = false,
+  badge,
   onChoose,
 }: {
   page: MenuPage;
@@ -216,10 +219,20 @@ export function DiscMenuPageView({
   choices: ReadonlyMap<number, MenuButtonChoice | { kind: "NOT_OFFERED" }>;
   describe: (button: MenuButton) => string;
   active: (button: MenuButton) => boolean;
+  /** A play-all button can be chosen, so the form can explain it. */
+  playAllActs?: boolean;
+  /** What the form has put on, or suggests for, a button's title. */
+  badge?: (button: MenuButton) => readonly MenuButtonBadge[] | null;
   onChoose: (button: MenuButton) => void;
 }) {
   const t = useTranslate();
   const normalComposite = menuPicture(page.composites, "NORMAL");
+  const badges = badge
+    ? page.buttons.flatMap((button, index) => {
+        const tags = badge(button);
+        return tags && tags.length > 0 ? [{ button, index, tags }] : [];
+      })
+    : [];
   return (
     <div
       id={idPrefix}
@@ -239,7 +252,10 @@ export function DiscMenuPageView({
       {page.buttons.map((button, index) => {
         const place = menuRectPercent(button.rect, page);
         const choice = choices.get(button.number) ?? { kind: "NONE" };
-        const acts = choice.kind === "TITLE" || choice.kind === "PAGE";
+        const acts =
+          choice.kind === "TITLE" ||
+          choice.kind === "PAGE" ||
+          (playAllActs && choice.kind === "PLAY_ALL");
         const isActive = active(button);
         const label = describe(button);
         const normal = buttonPicture(button, page, "NORMAL", place);
@@ -302,6 +318,42 @@ export function DiscMenuPageView({
           </button>
         );
       })}
+      {/* The episodes each button's title holds, at its corner: above it,
+          or below one at the top of the page. Read out with the button's
+          own label, so hidden from assistive technology here. */}
+      {badges.map(({ button, index, tags }) => {
+        const place = menuRectPercent(button.rect, page);
+        const below = place.top < 12;
+        return (
+          <div
+            key={button.number}
+            id={selectorId(idPrefix, "badge", index)}
+            aria-hidden="true"
+            className={cn(
+              "pointer-events-none absolute flex max-w-[60%] flex-wrap gap-0.5",
+              !below && "-translate-y-full",
+            )}
+            style={{
+              left: `${place.left}%`,
+              top: `${below ? place.top + place.height : place.top}%`,
+            }}
+          >
+            {tags.map((tag) => (
+              <Badge
+                key={tag.text}
+                tone={tag.suggested ? "outline" : "accent"}
+                data-suggested={tag.suggested || undefined}
+                className={cn(
+                  "bg-[var(--scry-card2)] px-1 py-0 text-[10px] tabular-nums shadow-sm",
+                  tag.suggested && "border-dashed",
+                )}
+              >
+                {tag.text}
+              </Badge>
+            ))}
+          </div>
+        );
+      })}
     </div>
   );
 }
@@ -360,6 +412,9 @@ export function DiscMenuNotice({
   );
 }
 
+/** A badge on a menu button: an episode its title holds or is suggested. */
+export type MenuButtonBadge = { text: string; suggested: boolean };
+
 /**
  * The disc's menu beside the import form, as an aid to choosing its titles.
  * Only pages that offer a choice are shown. Choosing a button that plays one
@@ -379,6 +434,10 @@ export function DiscMenuPanel({
   reachesUnlisted = false,
   onPageShown,
   onBackgroundGone,
+  tags,
+  suggestedTags,
+  hint,
+  onChoosePlayAll,
   onChooseTitle,
 }: {
   /** Null while it is first read. */
@@ -404,6 +463,23 @@ export function DiscMenuPanel({
   onPageShown?: (page: MenuPage) => void;
   /** A shown page's background is no longer kept. */
   onBackgroundGone?: (page: MenuPage) => void;
+  /**
+   * What the form has put on each title, by title id: shown on the buttons
+   * leading to it and read out with their labels.
+   */
+  tags?: ReadonlyMap<string, readonly string[]>;
+  /**
+   * The tag of the episode suggested for each title that does not hold it
+   * yet, by title id: shown apart from `tags`, on the buttons leading to it.
+   */
+  suggestedTags?: ReadonlyMap<string, string>;
+  /** The line under the page, in place of the general hint. */
+  hint?: string;
+  /**
+   * With this, a play-all button can be chosen, so the form can say why it
+   * takes nothing; without it, the button is inert.
+   */
+  onChoosePlayAll?: (titleIds: readonly string[]) => void;
   onChooseTitle: (titleId: string, chapter: number | null) => void;
 }) {
   const t = useTranslate();
@@ -472,7 +548,33 @@ export function DiscMenuPanel({
       onChooseTitle(choice.titleId, choice.chapter);
     } else if (choice.kind === "PAGE") {
       setNav((current) => menuNavOpen(current, available, choice.page));
+    } else if (choice.kind === "PLAY_ALL") {
+      onChoosePlayAll?.(choice.titleIds);
     }
+  };
+  const tagsOf = (button: MenuButton): readonly string[] | null => {
+    const choice = choiceOf(button);
+    return choice.kind === "TITLE" ? (tags?.get(choice.titleId) ?? null) : null;
+  };
+  const suggestionOf = (button: MenuButton): string | null => {
+    const choice = choiceOf(button);
+    return choice.kind === "TITLE"
+      ? (suggestedTags?.get(choice.titleId) ?? null)
+      : null;
+  };
+  const badgesOf = (button: MenuButton): readonly MenuButtonBadge[] => {
+    const suggestion = suggestionOf(button);
+    return [
+      ...(tagsOf(button) ?? []).map((text) => ({ text, suggested: false })),
+      ...(suggestion
+        ? [
+            {
+              text: t("optical.suggestions.badge", { tag: suggestion }),
+              suggested: true,
+            },
+          ]
+        : []),
+    ];
   };
 
   return (
@@ -522,18 +624,37 @@ export function DiscMenuPanel({
         onBackgroundGone={backgroundGoneHere}
         idPrefix={selectorId(idPrefix, "page")}
         choices={choices}
-        describe={(button) =>
-          describeChoice(choiceOf(button), labels, pages, t)
-        }
+        describe={(button) => {
+          const action = describeChoice(choiceOf(button), labels, pages, t);
+          const held = tagsOf(button);
+          const described =
+            held && held.length > 0
+              ? t("optical.assign.buttonHolds", {
+                  action,
+                  episodes: held.join(", "),
+                })
+              : action;
+          const suggestion = suggestionOf(button);
+          return suggestion
+            ? t("optical.suggestions.buttonSuggests", {
+                action: described,
+                episode: suggestion,
+              })
+            : described;
+        }}
         active={(button) => {
           const choice = choiceOf(button);
           return (
             choice.kind !== "NOT_OFFERED" && menuChoiceActive(choice, selected)
           );
         }}
+        playAllActs={onChoosePlayAll !== undefined}
+        badge={tags || suggestedTags ? badgesOf : undefined}
         onChoose={choose}
       />
-      <p className="text-xs text-muted-foreground">{t("optical.menu.hint")}</p>
+      <p className="text-xs text-muted-foreground">
+        {hint ?? t("optical.menu.hint")}
+      </p>
     </div>
   );
 }

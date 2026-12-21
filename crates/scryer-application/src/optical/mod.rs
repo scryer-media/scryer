@@ -20,6 +20,7 @@ mod read;
 mod records;
 pub mod refusal;
 pub mod settings;
+mod suggestions;
 #[cfg(test)]
 pub(crate) mod test_harness;
 #[cfg(feature = "runtime-media-analysis")]
@@ -45,6 +46,9 @@ pub use previews::{
 };
 pub use records::OpticalImportChangeFilter;
 pub use scryer_domain::{OpticalReadReport, OpticalReaderKind, OpticalReaderTried};
+pub use suggestions::{
+    OpticalEpisodeSuggestion, OpticalEpisodeSuggestionPage, OpticalEpisodeSuggestionStatus,
+};
 
 /// The import records of read discs name this as their source system and
 /// their download client type.

@@ -17203,7 +17203,7 @@ const uk: LocaleDictionary = {
   "optical.read.hashesUnverified":
     "Контрольні суми диска не вдалося перевірити під час цього читання, тому його файли прочитано без цієї перевірки.",
   "optical.mapping.intro":
-    "Призначте кожному заголовку диска, який хочете імпортувати, його епізоди. Натисніть кнопку в меню диска, щоб побачити, який заголовок вона відтворює. Заголовки без епізоду не імпортуються.",
+    "Призначте кожному заголовку диска, який хочете імпортувати, його епізоди. Заголовки без епізоду не імпортуються.",
   "optical.mapping.season": "Сезон",
   "optical.mapping.allSeasons": "Усі сезони",
   "optical.import.cancelDescription":
@@ -17214,6 +17214,52 @@ const uk: LocaleDictionary = {
   "optical.mapping.confirmed": "Ці епізоди підтверджено для тайтлів диска.",
   "optical.mapping.change": "Змінити",
   "optical.mapping.notImported": "Не імпортується",
+  "optical.assign.episode": "Епізод для прив'язки",
+  "optical.assign.choose": "Виберіть епізод",
+  "optical.assign.allLinked": "Усі епізоди прив'язано",
+  "optical.assign.instructions":
+    "Виберіть епізод, потім пройдіть меню до кнопки, яка його відтворює. Кожне натискання прив'язує його й переходить до наступного неприв'язаного епізоду.",
+  "optical.assign.onTitle": "· у {{title}}",
+  "optical.assign.unlink": "Відв'язати",
+  "optical.assign.undo": "Скасувати",
+  "optical.assign.linked": "{{episode}} прив'язано до {{title}}.",
+  "optical.assign.added":
+    "{{title}} тепер містить {{others}} і {{episode}} разом, одним файлом.",
+  "optical.assign.moved": "{{episode}} переміщено з {{from}} до {{title}}.",
+  "optical.assign.already": "{{title}} уже містить {{episode}}.",
+  "optical.assign.otherSeason":
+    "{{title}} містить епізоди іншого сезону, а один заголовок — це один файл в одній теці сезону. Нічого не прив'язано.",
+  "optical.assign.playAll":
+    "Ця кнопка відтворює всі епізоди поспіль, тому її не можна прив'язати до одного епізоду. Натисніть кнопку самого епізоду.",
+  "optical.assign.listing": "Додавання {{title}} до списку перед прив'язкою…",
+  "optical.assign.notImportable":
+    "{{title}} не можна імпортувати, тому нічого не прив'язано.",
+  "optical.assign.unlinked": "{{episode}} більше не прив'язано.",
+  "optical.assign.undone": "Скасовано: {{episode}} знову там, де був.",
+  "optical.assign.buttonHolds": "{{action}}; містить {{episodes}}",
+  "optical.suggestions.badge": "{{tag}}?",
+  "optical.suggestions.buttonSuggests":
+    "{{action}}; TheDiscDB пропонує {{episode}}",
+  "optical.suggestions.suggested": "Пропозиція: {{episode}}",
+  "optical.suggestions.accept": "Прийняти",
+  "optical.suggestions.acceptLabel":
+    "Пов’язати {{episode}} з {{title}}, як запропоновано",
+  "optical.suggestions.loading": "Запит до TheDiscDB про епізоди на диску…",
+  "optical.suggestions.noRecord": "У TheDiscDB немає епізодів для цього диска.",
+  "optical.suggestions.otherTitle":
+    "TheDiscDB знає цей диск, але не як цей серіал, тож нічого не пропонує.",
+  "optical.suggestions.noComparableId":
+    "Пропозиції TheDiscDB недоступні: цей серіал не має ідентифікатора TMDB або IMDb у Scryer.",
+  "optical.suggestions.unavailable":
+    "Не вдалося зв’язатися з TheDiscDB. Запит повториться наступного разу, коли цей імпорт буде відкрито.",
+  "optical.suggestions.available":
+    "TheDiscDB пропонує епізоди для заголовків цього диска. Нічого не пов’язується, доки ви не приймете пропозицію.",
+  "optical.suggestions.noMatch":
+    "TheDiscDB знає цей диск, але жоден його епізод не збігається з епізодами цього серіалу.",
+  "optical.suggestions.useAll": "Використати пропозиції",
+  "optical.suggestions.used":
+    "Запропоновані епізоди пов’язано із заголовками, які їх не мали.",
+  "optical.suggestions.undone": "Скасовано: запропоновані зв’язки видалено.",
 };
 
 export default uk;

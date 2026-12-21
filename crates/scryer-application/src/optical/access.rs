@@ -386,33 +386,7 @@ impl AppUseCase {
     ) -> AppResult<crate::DiscFolderTitles> {
         use crate::import::disc_folder_pick;
         use crate::media::disc_selection::DiscEvidence;
-        let not_ready = || {
-            AppError::validation_refused(
-                refusal::IMPORT_NOT_READY,
-                "The disc is not inspected yet.",
-            )
-        };
-        if row.disc_fingerprint.is_none() || row.read_phase == OpticalReadPhase::Navigating {
-            return Err(not_ready());
-        }
-        let scratch = self
-            .transcode_scratch()
-            .ok_or_else(not_ready)?
-            .to_path_buf();
-        let id = row.id.clone();
-        let read = row.read_phase == OpticalReadPhase::Ready;
-        let disc = tokio::task::spawn_blocking(move || {
-            if read {
-                super::titles::probe_tree_blocking(&scratch, &id)
-            } else {
-                super::titles::probe_stored_navigation_blocking(&scratch, &id).map(|(_, disc)| disc)
-            }
-        })
-        .await
-        .map_err(|error| AppError::Repository(format!("reading a disc's titles: {error}")))?
-        .map_err(|reason| {
-            AppError::validation_refused(reason, "The disc's titles could not be read.")
-        })?;
+        let disc = self.optical_probed_disc(row).await?;
         let title = match row.title_id.as_deref() {
             Some(title_id) => self.services.catalog.titles.get_by_id(title_id).await?,
             None => None,
@@ -453,6 +427,43 @@ impl AppUseCase {
             listed.titles.retain(|title| ids.contains(&title.id));
         }
         Ok(listed)
+    }
+
+    /// The import's disc as its titles are offered: from the read folder
+    /// once the read is ready, from the stored navigation files before.
+    /// Refuses with `OPTICAL_IMPORT_NOT_READY` before the disc is inspected.
+    #[cfg(feature = "runtime-media-analysis")]
+    pub(crate) async fn optical_probed_disc(
+        &self,
+        row: &OpticalImport,
+    ) -> AppResult<scryer_media_types::DiscMetadata> {
+        let not_ready = || {
+            AppError::validation_refused(
+                refusal::IMPORT_NOT_READY,
+                "The disc is not inspected yet.",
+            )
+        };
+        if row.disc_fingerprint.is_none() || row.read_phase == OpticalReadPhase::Navigating {
+            return Err(not_ready());
+        }
+        let scratch = self
+            .transcode_scratch()
+            .ok_or_else(not_ready)?
+            .to_path_buf();
+        let id = row.id.clone();
+        let read = row.read_phase == OpticalReadPhase::Ready;
+        tokio::task::spawn_blocking(move || {
+            if read {
+                super::titles::probe_tree_blocking(&scratch, &id)
+            } else {
+                super::titles::probe_stored_navigation_blocking(&scratch, &id).map(|(_, disc)| disc)
+            }
+        })
+        .await
+        .map_err(|error| AppError::Repository(format!("reading a disc's titles: {error}")))?
+        .map_err(|reason| {
+            AppError::validation_refused(reason, "The disc's titles could not be read.")
+        })
     }
 
     #[cfg(not(feature = "runtime-media-analysis"))]

@@ -13,8 +13,9 @@ use scryer_transcode_link::checkin::{DiscFormat, DriveState, Reader, ReaderMissi
 use scryer_transcode_link::messages::ReaderKind;
 
 use crate::optical_imports::{
-    OpticalDiscTitleConnectionPayload, OpticalImportConnectionPayload, OpticalImportPayload,
-    OpticalImportStateValue, OpticalImportTitlePayload, OpticalReaderKindValue,
+    OpticalDiscTitleConnectionPayload, OpticalEpisodeSuggestionConnectionPayload,
+    OpticalImportConnectionPayload, OpticalImportPayload, OpticalImportStateValue,
+    OpticalImportTitlePayload, OpticalReaderKindValue,
 };
 use crate::optical_menus::{
     OpticalDiscMenuPayload, OpticalPreviewPayload, OpticalPreviewRequestInput,
@@ -495,6 +496,31 @@ impl OpticalQueries {
             first.map(|first| usize::try_from(first).unwrap_or(0)),
             after.as_deref(),
             ids.as_deref(),
+        )
+        .await
+        .map(Into::into)
+        .map_err(to_gql_error)
+    }
+
+    /// TheDiscDB's episode suggestions for the titles of a series import's
+    /// disc, in disc title order. Sends nothing while the TheDiscDB lookup
+    /// is off (`OFF`). An answer is kept for a while; an outage is not, so
+    /// asking again retries. Refused as `opticalDiscTitles` is. Visible to
+    /// whoever may see the import.
+    async fn optical_episode_suggestions(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "The optical import.")] import_id: ID,
+        #[graphql(desc = "Suggestions to list: 50 when omitted, at most 200.")] first: Option<i32>,
+        #[graphql(desc = "The `endCursor` of the page before.")] after: Option<String>,
+    ) -> GqlResult<OpticalEpisodeSuggestionConnectionPayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        app.optical_episode_suggestions(
+            &actor,
+            import_id.as_str(),
+            first.map(|first| usize::try_from(first).unwrap_or(0)),
+            after.as_deref(),
         )
         .await
         .map(Into::into)

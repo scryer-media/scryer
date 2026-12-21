@@ -17357,7 +17357,7 @@ const pt_BR: LocaleDictionary = {
   "optical.read.hashesUnverified":
     "As somas de verificação do disco não puderam ser conferidas nesta leitura, então seus arquivos foram lidos sem essa verificação.",
   "optical.mapping.intro":
-    "Atribua a cada título do disco que você quer importar os seus episódios. Clique em um botão do menu do disco para ver qual título ele reproduz. Títulos sem episódio não são importados.",
+    "Atribua a cada título do disco que você quer importar os seus episódios. Títulos sem episódio não são importados.",
   "optical.mapping.season": "Temporada",
   "optical.mapping.allSeasons": "Todas as temporadas",
   "optical.import.cancelDescription":
@@ -17369,6 +17369,55 @@ const pt_BR: LocaleDictionary = {
     "Estes episódios estão confirmados para os títulos do disco.",
   "optical.mapping.change": "Alterar",
   "optical.mapping.notImported": "Não importado",
+  "optical.assign.episode": "Episódio a vincular",
+  "optical.assign.choose": "Escolha um episódio",
+  "optical.assign.allLinked": "Todos os episódios estão vinculados",
+  "optical.assign.instructions":
+    "Escolha um episódio e navegue pelo menu até o botão que o reproduz. Cada clique o vincula e passa para o próximo episódio não vinculado.",
+  "optical.assign.onTitle": "· em {{title}}",
+  "optical.assign.unlink": "Desvincular",
+  "optical.assign.undo": "Desfazer",
+  "optical.assign.linked": "{{episode}} está vinculado a {{title}}.",
+  "optical.assign.added":
+    "{{title}} agora contém {{others}} e {{episode}} juntos, como um único arquivo.",
+  "optical.assign.moved": "{{episode}} foi movido de {{from}} para {{title}}.",
+  "optical.assign.already": "{{title}} já contém {{episode}}.",
+  "optical.assign.otherSeason":
+    "{{title}} contém episódios de outra temporada, e um título é um arquivo em uma pasta de temporada. Nada foi vinculado.",
+  "optical.assign.playAll":
+    "Este botão reproduz todos os episódios em sequência, então não pode ser vinculado a um único episódio. Clique no botão do próprio episódio.",
+  "optical.assign.listing": "Listando {{title}} antes de vinculá-lo…",
+  "optical.assign.notImportable":
+    "{{title}} não pode ser importado, então nada foi vinculado.",
+  "optical.assign.unlinked": "{{episode}} não está mais vinculado.",
+  "optical.assign.undone": "Desfeito: {{episode}} voltou para onde estava.",
+  "optical.assign.buttonHolds": "{{action}}; contém {{episodes}}",
+  "optical.suggestions.badge": "{{tag}}?",
+  "optical.suggestions.buttonSuggests":
+    "{{action}}; o TheDiscDB sugere {{episode}}",
+  "optical.suggestions.suggested": "Sugestão: {{episode}}",
+  "optical.suggestions.accept": "Aceitar",
+  "optical.suggestions.acceptLabel":
+    "Vincular {{episode}} a {{title}}, conforme sugerido",
+  "optical.suggestions.loading":
+    "Consultando o TheDiscDB sobre os episódios do disco…",
+  "optical.suggestions.noRecord":
+    "O TheDiscDB não tem episódios para este disco.",
+  "optical.suggestions.otherTitle":
+    "O TheDiscDB conhece este disco, mas não como esta série, então nada é sugerido.",
+  "optical.suggestions.noComparableId":
+    "As sugestões do TheDiscDB não estão disponíveis: esta série não tem ID do TMDB nem do IMDb no Scryer.",
+  "optical.suggestions.unavailable":
+    "Não foi possível acessar o TheDiscDB. Ele será consultado de novo na próxima vez que esta importação for aberta.",
+  "optical.suggestions.available":
+    "O TheDiscDB sugere episódios para os títulos deste disco. Nada é vinculado até você aceitar uma sugestão.",
+  "optical.suggestions.noMatch":
+    "O TheDiscDB conhece este disco, mas nenhum dos episódios corresponde aos episódios desta série.",
+  "optical.suggestions.useAll": "Usar sugestões",
+  "optical.suggestions.used":
+    "Os episódios sugeridos foram vinculados aos títulos que não tinham nenhum.",
+  "optical.suggestions.undone":
+    "Desfeito: os vínculos sugeridos foram removidos.",
 };
 
 export default pt_BR;

@@ -17246,7 +17246,8 @@ const ru: LocaleDictionary = {
   "optical.mapping.episodes": "Эпизоды",
   "optical.mapping.overlap": "Эпизод есть и у другого названия",
   "optical.mapping.partOf": "Элемент {{number}} из {{title}}",
-  "optical.mapping.playsParts": "Воспроизводит свои элементы по очереди: {{count}}",
+  "optical.mapping.playsParts":
+    "Воспроизводит свои элементы по очереди: {{count}}",
   "optical.mapping.menuButton": "Кнопка меню для {{title}}",
   "optical.mapping.chooseEpisodes": "Эпизоды для {{title}}",
   "optical.mapping.chooseEpisodesPlaceholder": "Выбрать эпизоды",
@@ -17338,7 +17339,7 @@ const ru: LocaleDictionary = {
   "optical.read.hashesUnverified":
     "Контрольные суммы диска не удалось проверить при этом чтении, поэтому его файлы прочитаны без этой проверки.",
   "optical.mapping.intro":
-    "Назначьте каждому заголовку диска, который хотите импортировать, его эпизоды. Нажмите кнопку в меню диска, чтобы увидеть, какой заголовок она воспроизводит. Заголовки без эпизода не импортируются.",
+    "Назначьте каждому заголовку диска, который хотите импортировать, его эпизоды. Заголовки без эпизода не импортируются.",
   "optical.mapping.season": "Сезон",
   "optical.mapping.allSeasons": "Все сезоны",
   "optical.import.cancelDescription":
@@ -17349,6 +17350,52 @@ const ru: LocaleDictionary = {
   "optical.mapping.confirmed": "Эти эпизоды подтверждены для тайтлов диска.",
   "optical.mapping.change": "Изменить",
   "optical.mapping.notImported": "Не импортируется",
+  "optical.assign.episode": "Эпизод для привязки",
+  "optical.assign.choose": "Выберите эпизод",
+  "optical.assign.allLinked": "Все эпизоды привязаны",
+  "optical.assign.instructions":
+    "Выберите эпизод, затем пройдите по меню до кнопки, которая его воспроизводит. Каждый щелчок привязывает его и переходит к следующему непривязанному эпизоду.",
+  "optical.assign.onTitle": "· в {{title}}",
+  "optical.assign.unlink": "Отвязать",
+  "optical.assign.undo": "Отменить",
+  "optical.assign.linked": "{{episode}} привязан к {{title}}.",
+  "optical.assign.added":
+    "{{title}} теперь содержит {{others}} и {{episode}} вместе, одним файлом.",
+  "optical.assign.moved": "{{episode}} перемещён из {{from}} в {{title}}.",
+  "optical.assign.already": "{{title}} уже содержит {{episode}}.",
+  "optical.assign.otherSeason":
+    "{{title}} содержит эпизоды другого сезона, а один заголовок — это один файл в одной папке сезона. Ничего не привязано.",
+  "optical.assign.playAll":
+    "Эта кнопка воспроизводит все эпизоды подряд, поэтому её нельзя привязать к одному эпизоду. Нажмите кнопку самого эпизода.",
+  "optical.assign.listing": "Добавление {{title}} в список перед привязкой…",
+  "optical.assign.notImportable":
+    "{{title}} нельзя импортировать, поэтому ничего не привязано.",
+  "optical.assign.unlinked": "{{episode}} больше не привязан.",
+  "optical.assign.undone": "Отменено: {{episode}} снова там, где был.",
+  "optical.assign.buttonHolds": "{{action}}; содержит {{episodes}}",
+  "optical.suggestions.badge": "{{tag}}?",
+  "optical.suggestions.buttonSuggests":
+    "{{action}}; TheDiscDB предлагает {{episode}}",
+  "optical.suggestions.suggested": "Предложение: {{episode}}",
+  "optical.suggestions.accept": "Принять",
+  "optical.suggestions.acceptLabel":
+    "Связать {{episode}} с {{title}}, как предложено",
+  "optical.suggestions.loading": "Запрос к TheDiscDB о сериях на диске…",
+  "optical.suggestions.noRecord": "В TheDiscDB нет серий для этого диска.",
+  "optical.suggestions.otherTitle":
+    "TheDiscDB знает этот диск, но не как этот сериал, поэтому ничего не предлагается.",
+  "optical.suggestions.noComparableId":
+    "Подсказки TheDiscDB недоступны: у этого сериала нет идентификатора TMDB или IMDb в Scryer.",
+  "optical.suggestions.unavailable":
+    "Не удалось связаться с TheDiscDB. Запрос повторится при следующем открытии этого импорта.",
+  "optical.suggestions.available":
+    "TheDiscDB предлагает серии для заголовков этого диска. Ничего не связывается, пока вы не примете предложение.",
+  "optical.suggestions.noMatch":
+    "TheDiscDB знает этот диск, но ни одна его серия не совпадает с сериями этого сериала.",
+  "optical.suggestions.useAll": "Использовать предложения",
+  "optical.suggestions.used":
+    "Предложенные серии связаны с заголовками, у которых их не было.",
+  "optical.suggestions.undone": "Отменено: предложенные связи удалены.",
 };
 
 export default ru;

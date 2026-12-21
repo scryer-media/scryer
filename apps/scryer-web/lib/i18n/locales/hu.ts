@@ -17203,7 +17203,7 @@ const hu: LocaleDictionary = {
   "optical.read.hashesUnverified":
     "A lemez ellenőrzőösszegei ennél az olvasásnál nem voltak ellenőrizhetők, ezért a fájlok ellenőrzés nélkül lettek beolvasva.",
   "optical.mapping.intro":
-    "Rendelje hozzá minden importálni kívánt lemezcímhez az epizódjait. Kattintson egy gombra a lemez menüjében, hogy lássa, melyik címet játssza le. Az epizód nélküli címek nem lesznek importálva.",
+    "Rendelje hozzá minden importálni kívánt lemezcímhez az epizódjait. Az epizód nélküli címek nem lesznek importálva.",
   "optical.mapping.season": "Évad",
   "optical.mapping.allSeasons": "Minden évad",
   "optical.import.cancelDescription":
@@ -17215,6 +17215,57 @@ const hu: LocaleDictionary = {
     "Ezek az epizódok jóvá vannak hagyva a lemez címeihez.",
   "optical.mapping.change": "Módosítás",
   "optical.mapping.notImported": "Nem lesz importálva",
+  "optical.assign.episode": "Összekapcsolandó epizód",
+  "optical.assign.choose": "Válasszon epizódot",
+  "optical.assign.allLinked": "Minden epizód össze van kapcsolva",
+  "optical.assign.instructions":
+    "Válasszon egy epizódot, majd kattintson végig a menün az azt lejátszó gombig. Minden kattintás összekapcsolja, és a következő össze nem kapcsolt epizódra lép.",
+  "optical.assign.onTitle": "· ebben: {{title}}",
+  "optical.assign.unlink": "Kapcsolat bontása",
+  "optical.assign.undo": "Visszavonás",
+  "optical.assign.linked": "{{episode}} össze van kapcsolva ezzel: {{title}}.",
+  "optical.assign.added":
+    "{{title}} most együtt tartalmazza ezeket: {{others}} és {{episode}}, egy fájlként.",
+  "optical.assign.moved":
+    "{{episode}} áthelyezve innen: {{from}}, ide: {{title}}.",
+  "optical.assign.already": "{{title}} már tartalmazza ezt: {{episode}}.",
+  "optical.assign.otherSeason":
+    "{{title}} egy másik évad epizódjait tartalmazza, és egy cím egy fájl egy évadmappában. Semmi sem lett összekapcsolva.",
+  "optical.assign.playAll":
+    "Ez a gomb az összes epizódot egymás után játssza le, ezért nem kapcsolható egyetlen epizódhoz. Kattintson magának az epizódnak a gombjára.",
+  "optical.assign.listing":
+    "{{title}} felvétele a listára az összekapcsolás előtt…",
+  "optical.assign.notImportable":
+    "{{title}} nem importálható, ezért semmi sem lett összekapcsolva.",
+  "optical.assign.unlinked": "{{episode}} már nincs összekapcsolva.",
+  "optical.assign.undone": "Visszavonva: {{episode}} visszakerült a helyére.",
+  "optical.assign.buttonHolds": "{{action}}; tartalmazza: {{episodes}}",
+  "optical.suggestions.badge": "{{tag}}?",
+  "optical.suggestions.buttonSuggests":
+    "{{action}}; a TheDiscDB javaslata: {{episode}}",
+  "optical.suggestions.suggested": "Javaslat: {{episode}}",
+  "optical.suggestions.accept": "Elfogadás",
+  "optical.suggestions.acceptLabel":
+    "{{episode}} összekapcsolása ezzel: {{title}}, a javaslat szerint",
+  "optical.suggestions.loading":
+    "A TheDiscDB lekérdezése a lemez epizódjairól…",
+  "optical.suggestions.noRecord":
+    "A TheDiscDB-ben nincsenek epizódok ehhez a lemezhez.",
+  "optical.suggestions.otherTitle":
+    "A TheDiscDB ismeri a lemezt, de nem ehhez a sorozathoz, ezért nincs javaslat.",
+  "optical.suggestions.noComparableId":
+    "A TheDiscDB javaslatai nem érhetők el: ennek a sorozatnak nincs TMDB- vagy IMDb-azonosítója a Scryerben.",
+  "optical.suggestions.unavailable":
+    "A TheDiscDB nem érhető el. Az import következő megnyitásakor újra lekérdezzük.",
+  "optical.suggestions.available":
+    "A TheDiscDB epizódokat javasol a lemez címeihez. Semmi sem kapcsolódik össze, amíg el nem fogad egy javaslatot.",
+  "optical.suggestions.noMatch":
+    "A TheDiscDB ismeri a lemezt, de egyik epizódja sem egyezik a sorozat epizódjaival.",
+  "optical.suggestions.useAll": "Javaslatok használata",
+  "optical.suggestions.used":
+    "A javasolt epizódok összekapcsolva azokkal a címekkel, amelyeknek nem volt epizódjuk.",
+  "optical.suggestions.undone":
+    "Visszavonva: a javasolt kapcsolatok eltávolítva.",
 };
 
 export default hu;

@@ -17131,7 +17131,7 @@ const fi: LocaleDictionary = {
   "optical.read.hashesUnverified":
     "Levyn tarkistussummia ei voitu tarkistaa tällä luvulla, joten sen tiedostot luettiin ilman tätä tarkistusta.",
   "optical.mapping.intro":
-    "Anna jokaiselle tuotavalle levyn nimikkeelle sen jaksot. Napsauta levyvalikon painiketta nähdäksesi, minkä nimikkeen se toistaa. Nimikkeitä ilman jaksoa ei tuoda.",
+    "Anna jokaiselle tuotavalle levyn nimikkeelle sen jaksot. Nimikkeitä ilman jaksoa ei tuoda.",
   "optical.mapping.season": "Kausi",
   "optical.mapping.allSeasons": "Kaikki kaudet",
   "optical.import.cancelDescription":
@@ -17142,6 +17142,55 @@ const fi: LocaleDictionary = {
   "optical.mapping.confirmed": "Nämä jaksot on vahvistettu levyn nimikkeille.",
   "optical.mapping.change": "Muuta",
   "optical.mapping.notImported": "Ei tuoda",
+  "optical.assign.episode": "Linkitettävä jakso",
+  "optical.assign.choose": "Valitse jakso",
+  "optical.assign.allLinked": "Kaikki jaksot on linkitetty",
+  "optical.assign.instructions":
+    "Valitse jakso ja napsauta valikon läpi painikkeeseen, joka toistaa sen. Jokainen napsautus linkittää sen ja siirtyy seuraavaan linkittämättömään jaksoon.",
+  "optical.assign.onTitle": "· nimikkeessä {{title}}",
+  "optical.assign.unlink": "Poista linkitys",
+  "optical.assign.undo": "Kumoa",
+  "optical.assign.linked": "{{episode}} on linkitetty nimikkeeseen {{title}}.",
+  "optical.assign.added":
+    "{{title}} sisältää nyt jaksot {{others}} ja {{episode}} yhdessä, yhtenä tiedostona.",
+  "optical.assign.moved":
+    "{{episode}} siirrettiin nimikkeestä {{from}} nimikkeeseen {{title}}.",
+  "optical.assign.already": "{{title}} sisältää jo jakson {{episode}}.",
+  "optical.assign.otherSeason":
+    "{{title}} sisältää toisen kauden jaksoja, ja yksi nimike on yksi tiedosto yhdessä kausikansiossa. Mitään ei linkitetty.",
+  "optical.assign.playAll":
+    "Tämä painike toistaa kaikki jaksot peräkkäin, joten sitä ei voi linkittää yhteen jaksoon. Napsauta jakson omaa painiketta.",
+  "optical.assign.listing":
+    "Lisätään {{title}} luetteloon ennen linkittämistä…",
+  "optical.assign.notImportable":
+    "Nimikettä {{title}} ei voi tuoda, joten mitään ei linkitetty.",
+  "optical.assign.unlinked": "{{episode}} ei ole enää linkitetty.",
+  "optical.assign.undone": "Kumottu: {{episode}} on taas siellä, missä se oli.",
+  "optical.assign.buttonHolds": "{{action}}; sisältää {{episodes}}",
+  "optical.suggestions.badge": "{{tag}}?",
+  "optical.suggestions.buttonSuggests":
+    "{{action}}; TheDiscDB ehdottaa: {{episode}}",
+  "optical.suggestions.suggested": "Ehdotus: {{episode}}",
+  "optical.suggestions.accept": "Hyväksy",
+  "optical.suggestions.acceptLabel":
+    "Linkitä {{episode}} nimikkeeseen {{title}} ehdotuksen mukaan",
+  "optical.suggestions.loading":
+    "Kysytään TheDiscDB:ltä, mitä jaksoja levyllä on…",
+  "optical.suggestions.noRecord": "TheDiscDB:ssä ei ole jaksoja tälle levylle.",
+  "optical.suggestions.otherTitle":
+    "TheDiscDB tuntee levyn, mutta ei tämän sarjan levynä, joten mitään ei ehdoteta.",
+  "optical.suggestions.noComparableId":
+    "TheDiscDB:n ehdotukset eivät ole käytettävissä: tällä sarjalla ei ole Scryerissä TMDB- eikä IMDb-tunnusta.",
+  "optical.suggestions.unavailable":
+    "TheDiscDB:hen ei saatu yhteyttä. Kysytään uudelleen, kun tämä tuonti avataan seuraavan kerran.",
+  "optical.suggestions.available":
+    "TheDiscDB ehdottaa jaksoja levyn nimikkeille. Mitään ei linkitetä, ennen kuin hyväksyt ehdotuksen.",
+  "optical.suggestions.noMatch":
+    "TheDiscDB tuntee levyn, mutta mikään sen jaksoista ei vastaa tämän sarjan jaksoja.",
+  "optical.suggestions.useAll": "Käytä ehdotuksia",
+  "optical.suggestions.used":
+    "Ehdotetut jaksot on linkitetty nimikkeisiin, joilla ei ollut jaksoa.",
+  "optical.suggestions.undone": "Kumottu: ehdotetut linkit on poistettu.",
 };
 
 export default fi;

@@ -15440,7 +15440,7 @@ const zh_CN: LocaleDictionary = {
   "optical.read.hashesUnverified":
     "本次读取无法校验光盘的校验和，因此其文件在未校验的情况下读取。",
   "optical.mapping.intro":
-    "为每个要导入的光盘标题指定其剧集。点击光盘菜单中的按钮可查看它播放哪个标题。没有剧集的标题不会导入。",
+    "为每个要导入的光盘标题指定其剧集。没有剧集的标题不会导入。",
   "optical.mapping.season": "季",
   "optical.mapping.allSeasons": "所有季",
   "optical.import.cancelDescription":
@@ -15451,6 +15451,49 @@ const zh_CN: LocaleDictionary = {
   "optical.mapping.confirmed": "这些剧集已为光盘的标题确认。",
   "optical.mapping.change": "更改",
   "optical.mapping.notImported": "不导入",
+  "optical.assign.episode": "要关联的剧集",
+  "optical.assign.choose": "选择剧集",
+  "optical.assign.allLinked": "所有剧集均已关联",
+  "optical.assign.instructions":
+    "选择一个剧集，然后在菜单中点到播放它的按钮。每次点击都会关联它，并转到下一个未关联的剧集。",
+  "optical.assign.onTitle": "· 在 {{title}}",
+  "optical.assign.unlink": "取消关联",
+  "optical.assign.undo": "撤销",
+  "optical.assign.linked": "{{episode}} 已关联到 {{title}}。",
+  "optical.assign.added":
+    "{{title}} 现在将 {{others}} 和 {{episode}} 合为一个文件。",
+  "optical.assign.moved": "{{episode}} 已从 {{from}} 移到 {{title}}。",
+  "optical.assign.already": "{{title}} 已包含 {{episode}}。",
+  "optical.assign.otherSeason":
+    "{{title}} 包含另一季的剧集，而一个标题是一个季文件夹中的一个文件。未关联任何内容。",
+  "optical.assign.playAll":
+    "此按钮会依次播放所有剧集，因此无法关联到单个剧集。请点击该剧集本身的按钮。",
+  "optical.assign.listing": "正在将 {{title}} 加入列表，然后再关联…",
+  "optical.assign.notImportable": "{{title}} 无法导入，因此未关联任何内容。",
+  "optical.assign.unlinked": "{{episode}} 已取消关联。",
+  "optical.assign.undone": "已撤销：{{episode}} 已回到原处。",
+  "optical.assign.buttonHolds": "{{action}}；包含 {{episodes}}",
+  "optical.suggestions.badge": "{{tag}}？",
+  "optical.suggestions.buttonSuggests":
+    "{{action}}；TheDiscDB 建议 {{episode}}",
+  "optical.suggestions.suggested": "建议：{{episode}}",
+  "optical.suggestions.accept": "接受",
+  "optical.suggestions.acceptLabel": "按建议将 {{episode}} 关联到 {{title}}",
+  "optical.suggestions.loading": "正在向 TheDiscDB 查询此光盘包含的剧集…",
+  "optical.suggestions.noRecord": "TheDiscDB 没有此光盘的剧集。",
+  "optical.suggestions.otherTitle":
+    "TheDiscDB 收录了此光盘，但不是此剧集的光盘，因此没有建议。",
+  "optical.suggestions.noComparableId":
+    "TheDiscDB 建议不可用：此剧集在 Scryer 中没有 TMDB 或 IMDb ID。",
+  "optical.suggestions.unavailable":
+    "无法连接 TheDiscDB。下次打开此导入时会再次查询。",
+  "optical.suggestions.available":
+    "TheDiscDB 为此光盘的标题建议了剧集。在你接受建议之前，不会关联任何内容。",
+  "optical.suggestions.noMatch":
+    "TheDiscDB 收录了此光盘，但其中没有剧集与此剧集的分集相符。",
+  "optical.suggestions.useAll": "使用建议",
+  "optical.suggestions.used": "建议的分集已关联到原本没有分集的标题。",
+  "optical.suggestions.undone": "已撤销：已移除建议的关联。",
 };
 
 export default zh_CN;

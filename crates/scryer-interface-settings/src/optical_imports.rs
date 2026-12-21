@@ -4,8 +4,8 @@
 use async_graphql::{Enum, ID, Json, SimpleObject};
 use chrono::{DateTime, Utc};
 use scryer_application::optical::{
-    OpticalDiscTitlePage, OpticalImportPage, OpticalImportViewer, optical_attention_facts,
-    optical_readers_tried,
+    OpticalDiscTitlePage, OpticalEpisodeSuggestionPage, OpticalEpisodeSuggestionStatus,
+    OpticalImportPage, OpticalImportViewer, optical_attention_facts, optical_readers_tried,
 };
 use scryer_application::{RefusalFact, RefusalFactValue};
 use scryer_domain::{
@@ -367,6 +367,92 @@ impl From<OpticalDiscTitlePage> for OpticalDiscTitleConnectionPayload {
             automatic_title_id: page.automatic_title_id,
             title_count: i32::try_from(page.title_count).unwrap_or(i32::MAX),
             titles: page.titles.into_iter().map(Into::into).collect(),
+            end_cursor: page.end_cursor,
+            has_next_page: page.has_next_page,
+        }
+    }
+}
+
+/// Where an import's episode suggestions stand.
+#[derive(Enum, Copy, Clone, Eq, PartialEq, Debug)]
+#[graphql(
+    name = "OpticalEpisodeSuggestionStatus",
+    rename_items = "SCREAMING_SNAKE_CASE"
+)]
+pub enum OpticalEpisodeSuggestionStatusValue {
+    /// The TheDiscDB lookup is off; nothing was sent.
+    Off,
+    /// The import is not for a series.
+    NotSeries,
+    /// TheDiscDB has no record of this disc, or the disc is not one it
+    /// keys (a DVD).
+    NoRecord,
+    /// Scryer holds neither a TMDB nor an IMDb id for this series, which a
+    /// record is matched on; nothing was sent.
+    NoComparableId,
+    /// TheDiscDB's record of this disc is for another title.
+    OtherTitle,
+    /// TheDiscDB could not be reached; asking again may succeed.
+    Unavailable,
+    /// The record is for this series; its suggestions are listed.
+    Available,
+}
+
+impl From<OpticalEpisodeSuggestionStatus> for OpticalEpisodeSuggestionStatusValue {
+    fn from(value: OpticalEpisodeSuggestionStatus) -> Self {
+        match value {
+            OpticalEpisodeSuggestionStatus::Off => Self::Off,
+            OpticalEpisodeSuggestionStatus::NotSeries => Self::NotSeries,
+            OpticalEpisodeSuggestionStatus::NoRecord => Self::NoRecord,
+            OpticalEpisodeSuggestionStatus::NoComparableId => Self::NoComparableId,
+            OpticalEpisodeSuggestionStatus::OtherTitle => Self::OtherTitle,
+            OpticalEpisodeSuggestionStatus::Unavailable => Self::Unavailable,
+            OpticalEpisodeSuggestionStatus::Available => Self::Available,
+        }
+    }
+}
+
+/// One episode TheDiscDB suggests for a disc title. A suggestion only:
+/// nothing is linked until the operator links it.
+#[derive(SimpleObject)]
+#[graphql(name = "OpticalEpisodeSuggestion")]
+pub struct OpticalEpisodeSuggestionPayload {
+    /// The disc title, as `opticalDiscTitles` names it.
+    title_id: String,
+    /// The season number TheDiscDB gives.
+    season_number: i32,
+    /// The episode number within that season TheDiscDB gives.
+    episode_number: i32,
+}
+
+/// A page of an import's episode suggestions, in disc title order.
+#[derive(SimpleObject)]
+#[graphql(name = "OpticalEpisodeSuggestionConnection")]
+pub struct OpticalEpisodeSuggestionConnectionPayload {
+    /// Where the suggestions stand; the list is empty unless `AVAILABLE`.
+    status: OpticalEpisodeSuggestionStatusValue,
+    /// The suggestions of this page.
+    suggestions: Vec<OpticalEpisodeSuggestionPayload>,
+    /// The cursor to pass as `after` for the next page.
+    end_cursor: Option<String>,
+    /// Whether another page follows.
+    has_next_page: bool,
+}
+
+impl From<OpticalEpisodeSuggestionPage> for OpticalEpisodeSuggestionConnectionPayload {
+    fn from(page: OpticalEpisodeSuggestionPage) -> Self {
+        let number = |value: u32| i32::try_from(value).unwrap_or(i32::MAX);
+        Self {
+            status: page.status.into(),
+            suggestions: page
+                .suggestions
+                .into_iter()
+                .map(|each| OpticalEpisodeSuggestionPayload {
+                    title_id: each.title_id,
+                    season_number: number(each.season_number),
+                    episode_number: number(each.episode_number),
+                })
+                .collect(),
             end_cursor: page.end_cursor,
             has_next_page: page.has_next_page,
         }

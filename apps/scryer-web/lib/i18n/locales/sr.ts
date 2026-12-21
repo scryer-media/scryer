@@ -17172,7 +17172,7 @@ const sr: LocaleDictionary = {
   "optical.read.hashesUnverified":
     "Контролни збирови диска нису могли да се провере при овом читању, па су његове датотеке прочитане без те провере.",
   "optical.mapping.intro":
-    "Сваком наслову диска који желите да увезете доделите његове епизоде. Кликните на дугме у менију диска да видите који наслов пушта. Наслови без епизоде се не увозе.",
+    "Сваком наслову диска који желите да увезете доделите његове епизоде. Наслови без епизоде се не увозе.",
   "optical.mapping.season": "Сезона",
   "optical.mapping.allSeasons": "Све сезоне",
   "optical.import.cancelDescription":
@@ -17183,6 +17183,52 @@ const sr: LocaleDictionary = {
   "optical.mapping.confirmed": "Ове епизоде су потврђене за наслове диска.",
   "optical.mapping.change": "Промени",
   "optical.mapping.notImported": "Не увози се",
+  "optical.assign.episode": "Епизода за повезивање",
+  "optical.assign.choose": "Изаберите епизоду",
+  "optical.assign.allLinked": "Све епизоде су повезане",
+  "optical.assign.instructions":
+    "Изаберите епизоду, а затим прођите кроз мени до дугмета које је пушта. Сваки клик је повезује и прелази на следећу неповезану епизоду.",
+  "optical.assign.onTitle": "· на {{title}}",
+  "optical.assign.unlink": "Уклони везу",
+  "optical.assign.undo": "Опозови",
+  "optical.assign.linked": "{{episode}} је повезана са {{title}}.",
+  "optical.assign.added":
+    "{{title}} сада садржи {{others}} и {{episode}} заједно, као једну датотеку.",
+  "optical.assign.moved": "{{episode}} је премештена са {{from}} на {{title}}.",
+  "optical.assign.already": "{{title}} већ садржи {{episode}}.",
+  "optical.assign.otherSeason":
+    "{{title}} садржи епизоде друге сезоне, а један наслов је једна датотека у једној фасцикли сезоне. Ништа није повезано.",
+  "optical.assign.playAll":
+    "Ово дугме пушта све епизоде једну за другом, па се не може повезати са једном епизодом. Кликните на дугме саме епизоде.",
+  "optical.assign.listing": "Додавање {{title}} на списак пре повезивања…",
+  "optical.assign.notImportable":
+    "{{title}} се не може увести, па ништа није повезано.",
+  "optical.assign.unlinked": "{{episode}} више није повезана.",
+  "optical.assign.undone": "Опозвано: {{episode}} је поново где је била.",
+  "optical.assign.buttonHolds": "{{action}}; садржи {{episodes}}",
+  "optical.suggestions.badge": "{{tag}}?",
+  "optical.suggestions.buttonSuggests":
+    "{{action}}; TheDiscDB predlaže {{episode}}",
+  "optical.suggestions.suggested": "Predlog: {{episode}}",
+  "optical.suggestions.accept": "Prihvati",
+  "optical.suggestions.acceptLabel":
+    "Poveži {{episode}} sa {{title}}, kako je predloženo",
+  "optical.suggestions.loading": "Pita se TheDiscDB koje epizode disk sadrži…",
+  "optical.suggestions.noRecord": "TheDiscDB nema epizode za ovaj disk.",
+  "optical.suggestions.otherTitle":
+    "TheDiscDB poznaje ovaj disk, ali ne kao ovu seriju, pa ništa ne predlaže.",
+  "optical.suggestions.noComparableId":
+    "Predlozi iz TheDiscDB-a nisu dostupni: ova serija nema TMDB ni IMDb ID u Scryeru.",
+  "optical.suggestions.unavailable":
+    "TheDiscDB nije dostupan. Biće ponovo upitan sledeći put kada se ovaj uvoz otvori.",
+  "optical.suggestions.available":
+    "TheDiscDB predlaže epizode za naslove ovog diska. Ništa se ne povezuje dok ne prihvatite predlog.",
+  "optical.suggestions.noMatch":
+    "TheDiscDB poznaje ovaj disk, ali nijedna njegova epizoda ne odgovara epizodama ove serije.",
+  "optical.suggestions.useAll": "Koristi predloge",
+  "optical.suggestions.used":
+    "Predložene epizode su povezane sa naslovima koji ih nisu imali.",
+  "optical.suggestions.undone": "Opozvano: predložene veze su uklonjene.",
 };
 
 export default sr;
