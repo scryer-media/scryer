@@ -16,6 +16,11 @@ pub mod diagnostics;
 #[cfg(feature = "runtime-media-analysis")]
 pub use mediaprobe::probe as probe_media_file;
 mod discovery;
+pub mod discovery_rank;
+pub use discovery_rank::{
+    DiscoveryRankComponentKind, DiscoveryRankComponentSource, DiscoveryTopReason,
+    derive_discovery_top_reason,
+};
 pub mod disk;
 pub use discovery::{
     CatalogOwnershipDecisions, DISCOVERY_CREDIBLE_RATING_MIN_VOTES,
@@ -301,7 +306,7 @@ pub use ports::{
     DiscoveryItemsQuery, DiscoveryItemsResult, DiscoveryItemsStorageQuery,
     DiscoveryNeighborCacheRecord, DiscoveryNeighborItemRecord, DiscoveryNumberCondition,
     DiscoveryNumberField, DiscoveryPendingContextChangeRecord, DiscoveryPruneReport,
-    DiscoveryPublicFeedCommit, DiscoveryRankComponentRecord, DiscoveryRepository,
+    DiscoveryPublicFeedCommit, DiscoveryRepository,
     DiscoverySectionItemsQuery, DiscoverySectionItemsRecord, DiscoverySectionRecord,
     DiscoverySectionResult, DiscoverySectionSort, DiscoverySourceTagRecord,
     DiscoverySubmittedSubjectRecord, DiscoverySyncRunRecord, DiscoverySyncStateRecord,
@@ -313,7 +318,7 @@ pub use ports::{
     MediaRequestUpdateResult, SeriesMovieExternalIdLookupMatch, SeriesMovieTmdbMatch,
     SubtitleSyncClient, SubtitleSyncJob, TitleArtworkUrlUpdate, TitleDeletePreviewInfo,
     TitleExternalIdLookup, TitleExternalIdLookupMatch, TitleExternalIdPresence,
-    TitleExternalIdPresenceLookup, UserUiSettingsRepository, parse_legacy_rank_component_value,
+    TitleExternalIdPresenceLookup, UserUiSettingsRepository,
 };
 pub(crate) mod normalize;
 pub use acquisition::submission::describe_acquisition_metrics;

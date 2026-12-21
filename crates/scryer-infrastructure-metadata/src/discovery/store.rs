@@ -9,10 +9,11 @@ use scryer_application::{
     DiscoveryItemRecord, DiscoveryItemTargetRecord, DiscoveryItemsPageRecord,
     DiscoveryItemsStorageQuery, DiscoveryNeighborCacheRecord, DiscoveryNeighborItemRecord,
     DiscoveryPendingContextChangeRecord, DiscoveryPruneReport, DiscoveryPublicFeedCommit,
-    DiscoveryRankComponentRecord, DiscoveryRelatedGroup, DiscoveryRepository,
+    DiscoveryRelatedGroup, DiscoveryRepository,
     DiscoverySectionRecord, DiscoverySourceTagRecord, DiscoverySubmittedSubjectRecord,
     DiscoverySyncRunRecord, DiscoverySyncStateRecord, DiscoveryValueField, LibraryGraphRunRecord,
-    LibraryGraphSnapshotRecord, TitleRatingSummary, parse_legacy_rank_component_value,
+    DiscoveryTopReason, LibraryGraphSnapshotRecord, TitleRatingSummary,
+    discovery_rank::DiscoveryRankComponent,
 };
 use scryer_infrastructure_sql::json::{decode_compressed_json, encode_compressed_json};
 use serde_json::Value as JsonValue;
@@ -20,6 +21,7 @@ use std::collections::{HashMap, HashSet};
 use std::time::Instant;
 use tracing::debug;
 
+use super::rank_blob::{MAX_BLOB_BYTES, RankBlobError, decode_rank_blob, encode_rank_blob};
 use crate::media::canonical_tags::{
     load_discovery_title_metadata_ratings, load_discovery_title_metadata_tags,
     load_discovery_title_metadata_tags_in_category, replace_discovery_title_metadata_ratings_tx,
@@ -151,6 +153,7 @@ const ITEM_COLUMNS: &[&str] = &[
     "rank_score",
     "recommendation_score",
     "base_rank",
+    "top_reason",
     "matched_subject_count",
     "tmdb_collection_id",
     "tmdb_collection_name",
@@ -205,6 +208,7 @@ const OCCURRENCE_COLUMNS: &[&str] = &[
     "rank_score",
     "recommendation_score",
     "base_rank",
+    "top_reason",
     "matched_subject_count",
     "owned_in_input",
     "tombstoned_by_run_id",
@@ -531,6 +535,7 @@ impl DiscoveryRepository for DiscoveryStore {
                     for item in &commit.items {
                         insert_item_tx(tx, &datastore, item, &commit.run.language).await?;
                     }
+                    insert_item_rank_blobs_tx(tx, &commit.items).await?;
                     delete_stale_discovery_title_children_tx(
                         tx,
                         &commit.run.id,
@@ -597,6 +602,7 @@ impl DiscoveryRepository for DiscoveryStore {
                     for item in &commit.items {
                         insert_item_tx(tx, &datastore, item, &commit.run.language).await?;
                     }
+                    insert_item_rank_blobs_tx(tx, &commit.items).await?;
                     delete_stale_discovery_title_children_tx(
                         tx,
                         &commit.run.id,
@@ -716,6 +722,15 @@ impl DiscoveryRepository for DiscoveryStore {
                             );
                         })?;
                 }
+                insert_item_rank_blobs_tx(tx, &commit.items)
+                    .await
+                    .inspect_err(|error| {
+                        log_discovery_public_feed_persistence_failure(
+                            "insert_rank_blobs",
+                            commit.as_ref(),
+                            error,
+                        );
+                    })?;
                 delete_stale_discovery_title_children_tx(
                     tx,
                     &commit.run.id,
@@ -1017,6 +1032,7 @@ impl DiscoveryRepository for DiscoveryStore {
                 for item in &items {
                     insert_item_tx(tx, &datastore, item, &language).await?;
                 }
+                insert_item_rank_blobs_tx(tx, &items).await?;
                 Ok(())
             })
         })
@@ -1405,6 +1421,32 @@ impl DiscoveryRepository for DiscoveryStore {
         query: &DiscoveryItemsStorageQuery,
     ) -> AppResult<DiscoveryItemsPageRecord> {
         query_discovery_items_page(&self.datastore, query).await
+    }
+
+    async fn discovery_item_rank_components(
+        &self,
+        item_id: &str,
+    ) -> AppResult<Vec<DiscoveryRankComponent>> {
+        let rows = SqlRuntime::fetch_all(
+            self.datastore.read_exec(),
+            // The size bound is checked in SQL so an oversized value is never
+            // read into memory.
+            &format!(
+                "SELECT CASE WHEN LENGTH(components) <= {max} THEN components END AS components
+                 FROM discovery_item_rank_blobs
+                 WHERE item_id = {{}}",
+                max = MAX_BLOB_BYTES
+            ),
+            &[SqlArg::Text(item_id.to_string())],
+        )
+        .await?;
+        let Some(row) = rows.first() else {
+            return Ok(Vec::new());
+        };
+        let Some(blob) = row.opt_bytes("components")? else {
+            return Err(rank_blob_app_error(RankBlobError::TooLarge));
+        };
+        decode_rank_blob(&blob).map_err(rank_blob_app_error)
     }
 
     async fn query_discovery_items_uncounted(
@@ -2292,6 +2334,14 @@ fn typed_null_f64_expression(datastore: &StoreDatastore, alias: &str) -> String 
     }
 }
 
+/// A typed NULL top reason, for rows that never carry one.
+fn typed_null_top_reason_expression(datastore: &StoreDatastore) -> &'static str {
+    match datastore {
+        StoreDatastore::Sqlite { .. } => "CAST(NULL AS INTEGER) AS top_reason",
+        StoreDatastore::Postgres { .. } => "CAST(NULL AS SMALLINT) AS top_reason",
+    }
+}
+
 fn discovery_item_projection(
     datastore: &StoreDatastore,
     item_alias: &str,
@@ -2361,6 +2411,7 @@ fn discovery_item_projection_with_presentation(
         format!("{item_alias}.rank_score AS rank_score"),
         format!("{item_alias}.recommendation_score AS recommendation_score"),
         format!("{item_alias}.base_rank AS base_rank"),
+        format!("{item_alias}.top_reason AS top_reason"),
         format!("{item_alias}.matched_subject_count AS matched_subject_count"),
         format!("{title_alias}.tmdb_collection_id AS tmdb_collection_id"),
         format!("{title_alias}.tmdb_collection_name AS tmdb_collection_name"),
@@ -2423,6 +2474,7 @@ fn title_more_like_this_projection(datastore: &StoreDatastore) -> String {
         // relevance score or base rank to project.
         typed_null_f64_expression(datastore, "recommendation_score"),
         typed_null_f64_expression(datastore, "base_rank"),
+        typed_null_top_reason_expression(datastore).to_string(),
         "0 AS matched_subject_count".to_string(),
         "t.tmdb_collection_id AS tmdb_collection_id".to_string(),
         "t.tmdb_collection_name AS tmdb_collection_name".to_string(),
@@ -4846,7 +4898,6 @@ async fn hydrate_discovery_home_candidates_with_counts(
         rating_source_rows = hydration_counts.rating_source_rows,
         external_rating_rows = hydration_counts.external_rating_rows,
         external_id_rows = hydration_counts.external_id_rows,
-        rank_component_rows = hydration_counts.rank_component_rows,
         subject_link_rows = hydration_counts.subject_link_rows,
         library_provenance_rows = hydration_counts.library_provenance_rows,
         elapsed_ms = started_at.elapsed().as_millis(),
@@ -5008,7 +5059,6 @@ async fn delete_for_run_tx(tx: &mut SqlTx<'_>, table: &'static str, run_id: &str
 async fn delete_item_children_for_run_tx(tx: &mut SqlTx<'_>, run_id: &str) -> AppResult<()> {
     for table in [
         "discovery_section_items",
-        "discovery_item_rank_components",
         "discovery_item_subject_links",
         "discovery_item_library_provenance",
     ] {
@@ -5393,6 +5443,7 @@ fn item_from_row(row: &SqlRow) -> AppResult<DiscoveryItemRecord> {
         chart_signals: Vec::new(),
         provider_signals: Vec::new(),
         rank_components: Vec::new(),
+        top_reason: DiscoveryTopReason::from_stored(row.opt_i32("top_reason")?),
         source_count: row.opt_i32("source_count")?,
         edge_count: row.opt_i32("edge_count")?,
         relation_count: row.opt_i32("relation_count")?,
@@ -5502,7 +5553,6 @@ struct DiscoveryItemHydrationCounts {
     rating_source_rows: usize,
     external_rating_rows: usize,
     external_id_rows: usize,
-    rank_component_rows: usize,
     subject_link_rows: usize,
     library_provenance_rows: usize,
 }
@@ -5522,8 +5572,6 @@ async fn hydrate_discovery_items_with_counts(
     }
     let mut counts =
         hydrate_discovery_title_children(datastore, items, discovery_title_ids).await?;
-    counts.rank_component_rows =
-        hydrate_item_rank_components(datastore, items, &item_ids, &item_indexes).await?;
     counts.subject_link_rows =
         hydrate_item_subject_links(datastore, items, &item_ids, &item_indexes).await?;
     counts.library_provenance_rows =
@@ -5782,45 +5830,6 @@ async fn hydrate_title_external_ids(
         for index in indexes {
             items[*index].external_ids.push(external_id.clone());
         }
-    }
-    Ok(row_count)
-}
-
-async fn hydrate_item_rank_components(
-    datastore: &StoreDatastore,
-    items: &mut [DiscoveryItemRecord],
-    item_ids: &[String],
-    item_indexes: &HashMap<String, usize>,
-) -> AppResult<usize> {
-    let rows = fetch_child_rows(
-        datastore,
-        "SELECT item_id, component_index, component_name, component_numeric_value,
-                component_value
-         FROM discovery_item_rank_components
-         WHERE item_id IN ({})
-         ORDER BY item_id ASC, component_index ASC",
-        item_ids,
-    )
-    .await?;
-    let row_count = rows.len();
-    for row in rows {
-        let item_id = row.text("item_id")?;
-        let Some(index) = item_indexes.get(&item_id).copied() else {
-            continue;
-        };
-        // Rows written before the value was stored as a number carry it only
-        // as text; those age out with discovery history.
-        let component_value = match row.opt_f64("component_numeric_value")? {
-            Some(value) => Some(value),
-            None => parse_legacy_rank_component_value(&row.text("component_value")?),
-        };
-        items[index]
-            .rank_components
-            .push(DiscoveryRankComponentRecord {
-                component_index: row.i32("component_index")?,
-                component_name: empty_to_none(row.text("component_name")?),
-                component_value,
-            });
     }
     Ok(row_count)
 }
@@ -6444,6 +6453,7 @@ fn occurrence_args(item: &DiscoveryItemRecord, discovery_title_id: &str) -> Vec<
         SqlArg::OptF64(item.rank_score),
         SqlArg::OptF64(item.recommendation_score),
         SqlArg::OptF64(item.base_rank),
+        SqlArg::OptI32(item.top_reason.map(|reason| i32::from(reason.code()))),
         SqlArg::I32(item.matched_subject_count),
         SqlArg::Bool(item.owned_in_input),
         SqlArg::OptText(item.tombstoned_by_run_id.clone()),
@@ -6469,21 +6479,6 @@ async fn insert_item_children_tx(tx: &mut SqlTx<'_>, item: &DiscoveryItemRecord)
         )
         .await?;
     }
-
-    let rank_rows: Vec<Vec<SqlArg>> = item
-        .rank_components
-        .iter()
-        .map(|component| rank_component_row(item, component))
-        .collect();
-    SqlRuntime::execute_batch_insert(
-        tx,
-        "INSERT INTO discovery_item_rank_components \
-         (item_id, run_id, component_index, component_name, component_numeric_value)",
-        5,
-        rank_rows,
-        "ON CONFLICT DO NOTHING",
-    )
-    .await?;
 
     insert_subject_links_tx(tx, item, "matched", &item.matched_subject_keys).await?;
     insert_subject_links_tx(tx, item, "change", &item.change_subject_keys).await?;
@@ -7222,17 +7217,32 @@ async fn delete_discovery_title_child_rows_tx(
     Ok(())
 }
 
-fn rank_component_row(
-    item: &DiscoveryItemRecord,
-    component: &DiscoveryRankComponentRecord,
-) -> Vec<SqlArg> {
-    vec![
-        SqlArg::Text(item.id.clone()),
-        SqlArg::Text(item.run_id.clone()),
-        SqlArg::I32(component.component_index),
-        SqlArg::Text(storage_text(component.component_name.as_deref())),
-        SqlArg::OptF64(component.component_value),
-    ]
+/// Stores the packed rank components of a run's items in one batched insert
+/// (the runtime splits it to stay inside the bind limits). Items with no
+/// components get no row.
+async fn insert_item_rank_blobs_tx(
+    tx: &mut SqlTx<'_>,
+    items: &[DiscoveryItemRecord],
+) -> AppResult<()> {
+    let mut rows = Vec::new();
+    for item in items {
+        if let Some(blob) = encode_rank_blob(&item.rank_components).map_err(rank_blob_app_error)? {
+            rows.push(vec![SqlArg::Text(item.id.clone()), SqlArg::OptBytes(Some(blob))]);
+        }
+    }
+    SqlRuntime::execute_batch_insert(
+        tx,
+        "INSERT INTO discovery_item_rank_blobs (item_id, components)",
+        2,
+        rows,
+        "ON CONFLICT (item_id) DO UPDATE SET components = excluded.components",
+    )
+    .await?;
+    Ok(())
+}
+
+fn rank_blob_app_error(error: RankBlobError) -> AppError {
+    AppError::Repository(error.to_string())
 }
 
 async fn insert_subject_links_tx(
@@ -7309,7 +7319,8 @@ mod tests {
     use chrono::Utc;
     use scryer_application::{
         AppError, DISCOVERY_DEFAULT_SCOPE_KEY, DiscoveryContentCertification, DiscoveryItemsQuery,
-        DiscoveryItemsStorageQuery, TitleExternalRating,
+        DiscoveryItemsStorageQuery, DiscoveryRankComponentKind, DiscoveryRankComponentSource,
+        TitleExternalRating,
     };
     use scryer_domain::{CanonicalMediaTag, Id};
     use scryer_infrastructure_datastore::postgres::PostgresServices;
@@ -9724,17 +9735,18 @@ mod tests {
                         chart_signals: vec!["trending".to_string()],
                         provider_signals: Vec::new(),
                         rank_components: vec![
-                            DiscoveryRankComponentRecord {
-                                component_index: 0,
-                                component_name: Some("score".to_string()),
-                                component_value: Some(0.42),
+                            DiscoveryRankComponent {
+                                kind: DiscoveryRankComponentKind::RelatedEdge,
+                                source: None,
+                                value: 0.5,
                             },
-                            DiscoveryRankComponentRecord {
-                                component_index: 1,
-                                component_name: Some("taste:grade".to_string()),
-                                component_value: None,
+                            DiscoveryRankComponent {
+                                kind: DiscoveryRankComponentKind::Assertion,
+                                source: Some(DiscoveryRankComponentSource::Trakt),
+                                value: 0.25,
                             },
                         ],
+                        top_reason: Some(DiscoveryTopReason::DirectRelation),
                         source_count: Some(1),
                         edge_count: Some(1),
                         relation_count: Some(0),
@@ -9818,6 +9830,7 @@ mod tests {
                         chart_signals: Vec::new(),
                         provider_signals: Vec::new(),
                         rank_components: Vec::new(),
+                        top_reason: None,
                         source_count: Some(1),
                         edge_count: Some(0),
                         relation_count: Some(0),
@@ -9908,57 +9921,73 @@ mod tests {
             read_item.source_tags[0].values,
             vec!["theme".to_string(), "Isekai".to_string()]
         );
+        // List reads carry the top reason and never the components; the
+        // one-item read returns them, and an item without any has none.
+        assert!(read_items.iter().all(|item| item.rank_components.is_empty()));
+        assert_eq!(read_item.top_reason, Some(DiscoveryTopReason::DirectRelation));
         assert_eq!(
-            read_item.rank_components,
+            store
+                .discovery_item_rank_components("item-row-1")
+                .await
+                .expect("rank components should read"),
             vec![
-                DiscoveryRankComponentRecord {
-                    component_index: 0,
-                    component_name: Some("score".to_string()),
-                    component_value: Some(0.42),
+                DiscoveryRankComponent {
+                    kind: DiscoveryRankComponentKind::RelatedEdge,
+                    source: None,
+                    value: 0.5,
                 },
-                DiscoveryRankComponentRecord {
-                    component_index: 1,
-                    component_name: Some("taste:grade".to_string()),
-                    component_value: None,
+                DiscoveryRankComponent {
+                    kind: DiscoveryRankComponentKind::Assertion,
+                    source: Some(DiscoveryRankComponentSource::Trakt),
+                    value: 0.25,
                 },
             ]
         );
-        // A row written before the value was stored as a number holds it only
-        // as text, and reads back as the same number; non-numeric text reads
-        // as no value.
-        for (index, legacy_text) in [(0, " 0.37 "), (1, "related:score")] {
+        assert!(
+            store
+                .discovery_item_rank_components("item-row-raw-only")
+                .await
+                .expect("rank components should read")
+                .is_empty()
+        );
+        assert_eq!(
+            read_items
+                .iter()
+                .find(|item| item.id == "item-row-raw-only")
+                .and_then(|item| item.top_reason),
+            None
+        );
+        // With both component tables out of reach, list reads still answer
+        // the same: they never query components.
+        for (from, to) in [
+            ("discovery_item_rank_blobs", "fixture_hidden_rank_blobs"),
+            ("discovery_item_rank_components", "fixture_hidden_rank_components"),
+        ] {
             SqlRuntime::execute(
                 store.datastore.read_exec(),
-                "INSERT INTO discovery_item_rank_components (
-                    item_id, run_id, component_index, component_name, component_value
-                 )
-                 VALUES ({}, {}, {}, {}, {})",
-                &[
-                    SqlArg::Text("item-row-raw-only".to_string()),
-                    SqlArg::Text("run-1".to_string()),
-                    SqlArg::I32(index),
-                    SqlArg::Text("legacy".to_string()),
-                    SqlArg::Text(legacy_text.to_string()),
-                ],
+                &format!("ALTER TABLE {from} RENAME TO {to}"),
+                &[],
             )
             .await
-            .expect("legacy rank component row should insert");
+            .expect("component table should rename");
         }
-        let legacy_item = store
+        let hidden_read = store
             .list_discovery_items_for_generation("run-1")
             .await
-            .expect("items should list")
-            .into_iter()
-            .find(|item| item.id == "item-row-raw-only")
-            .expect("raw-only fixture item should list");
-        assert_eq!(
-            legacy_item
-                .rank_components
-                .iter()
-                .map(|component| component.component_value)
-                .collect::<Vec<_>>(),
-            vec![Some(0.37), None]
-        );
+            .expect("items should list without component tables");
+        assert_eq!(hidden_read, read_items);
+        for (from, to) in [
+            ("fixture_hidden_rank_blobs", "discovery_item_rank_blobs"),
+            ("fixture_hidden_rank_components", "discovery_item_rank_components"),
+        ] {
+            SqlRuntime::execute(
+                store.datastore.read_exec(),
+                &format!("ALTER TABLE {from} RENAME TO {to}"),
+                &[],
+            )
+            .await
+            .expect("component table should rename back");
+        }
         assert_eq!(read_item.matched_subject_keys, vec!["tvdb:series:1"]);
         assert_eq!(read_item.change_subject_keys, vec!["tvdb:series:1"]);
         assert_eq!(read_item.library_provenance.len(), 1);
@@ -13058,6 +13087,7 @@ mod tests {
             chart_signals: Vec::new(),
             provider_signals: Vec::new(),
             rank_components: Vec::new(),
+            top_reason: None,
             source_count: Some(1),
             edge_count: Some(0),
             relation_count: Some(0),

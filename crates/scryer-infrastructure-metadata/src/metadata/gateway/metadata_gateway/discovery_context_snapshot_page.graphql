@@ -98,7 +98,8 @@ fragment DiscoveryContextSnapshotTitleFields on DiscoveryContextSnapshotTitle {
     key
   }
   rank_components {
-    name
+    kind
+    source
     value
   }
   source_count

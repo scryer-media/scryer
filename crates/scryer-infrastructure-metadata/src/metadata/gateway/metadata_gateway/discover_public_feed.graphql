@@ -98,7 +98,8 @@ fragment DiscoveryDashboardTitleFields on DiscoveryDashboardTitle {
     key
   }
   rank_components {
-    name
+    kind
+    source
     value
   }
   source_count

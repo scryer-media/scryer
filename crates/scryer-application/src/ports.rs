@@ -989,54 +989,6 @@ pub struct DiscoveryExternalIdRecord {
     pub key: String,
 }
 
-#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize, PartialEq)]
-pub struct DiscoveryRankComponentRecord {
-    pub component_index: i32,
-    pub component_name: Option<String>,
-    /// SMG's numeric contribution. `None` only for a row stored before the
-    /// value was kept as a number whose text does not read as one.
-    #[serde(default, deserialize_with = "deserialize_rank_component_value")]
-    pub component_value: Option<f64>,
-}
-
-/// The stored form of a rank component's value, read back from the neighbour
-/// cache: a number, or the text that rows written before the value was typed
-/// carry.
-#[derive(serde::Deserialize)]
-#[serde(untagged)]
-enum StoredRankComponentValue {
-    Number(f64),
-    Text(String),
-}
-
-impl StoredRankComponentValue {
-    fn into_value(self) -> Option<f64> {
-        match self {
-            Self::Number(value) => Some(value),
-            Self::Text(text) => parse_legacy_rank_component_value(&text),
-        }
-    }
-}
-
-/// Reads a rank component value stored as text before it was kept as a
-/// number. The one conversion for that legacy form; empty or non-numeric text
-/// reads as no value.
-pub fn parse_legacy_rank_component_value(text: &str) -> Option<f64> {
-    text.trim()
-        .parse::<f64>()
-        .ok()
-        .filter(|value| value.is_finite())
-}
-
-fn deserialize_rank_component_value<'de, D>(deserializer: D) -> Result<Option<f64>, D::Error>
-where
-    D: serde::Deserializer<'de>,
-{
-    let stored =
-        <Option<StoredRankComponentValue> as serde::Deserialize>::deserialize(deserializer)?;
-    Ok(stored.and_then(StoredRankComponentValue::into_value))
-}
-
 #[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize, PartialEq, Eq)]
 pub struct DiscoveryItemLibraryProvenanceRecord {
     pub subject_key: String,
@@ -1092,7 +1044,16 @@ pub struct DiscoveryItemRecord {
     pub relation_subtypes: Vec<String>,
     pub chart_signals: Vec<String>,
     pub provider_signals: Vec<String>,
-    pub rank_components: Vec<DiscoveryRankComponentRecord>,
+    /// SMG's rank components for this item, finite values only, in SMG's
+    /// order. Filled only on the way into storage, where they become the
+    /// item's packed rank blob; reads never hydrate them. Read one item's
+    /// components with `DiscoveryRepository::discovery_item_rank_components`.
+    #[serde(skip)]
+    pub rank_components: Vec<crate::discovery_rank::DiscoveryRankComponent>,
+    /// Why the item is here, derived from `rank_components` when the run is
+    /// stored. `None` when no component gives a reason.
+    #[serde(default, with = "crate::discovery_rank::top_reason_code_serde")]
+    pub top_reason: Option<crate::discovery_rank::DiscoveryTopReason>,
     pub source_count: Option<i32>,
     pub edge_count: Option<i32>,
     pub relation_count: Option<i32>,
@@ -1503,6 +1464,14 @@ pub trait DiscoveryRepository: Send + Sync {
         &self,
         query: &DiscoveryItemsStorageQuery,
     ) -> AppResult<DiscoveryItemsPageRecord>;
+    /// One stored item's rank components, in SMG's order, read from its
+    /// packed rank blob. Empty when the item has none or was stored before
+    /// components were kept this way. The caller has already checked the
+    /// actor may see the item.
+    async fn discovery_item_rank_components(
+        &self,
+        item_id: &str,
+    ) -> AppResult<Vec<crate::discovery_rank::DiscoveryRankComponent>>;
     /// The page `query_discovery_items` returns, without its total count.
     async fn query_discovery_items_uncounted(
         &self,

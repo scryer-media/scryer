@@ -6569,6 +6569,13 @@ struct RecordingDiscoveryRepository {
 
 #[async_trait]
 impl DiscoveryRepository for RecordingDiscoveryRepository {
+    async fn discovery_item_rank_components(
+        &self,
+        _item_id: &str,
+    ) -> AppResult<Vec<crate::discovery_rank::DiscoveryRankComponent>> {
+        Ok(Vec::new())
+    }
+
     async fn get_discovery_sync_state(
         &self,
         _scope_key: &str,
@@ -8279,6 +8286,7 @@ fn discovery_item_record(
         chart_signals: Vec::new(),
         provider_signals: Vec::new(),
         rank_components: Vec::new(),
+        top_reason: None,
         source_count: Some(1),
         edge_count: Some(1),
         relation_count: Some(relation_subtypes.len() as i32),

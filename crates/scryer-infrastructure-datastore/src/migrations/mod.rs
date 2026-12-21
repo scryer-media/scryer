@@ -22,6 +22,8 @@ pub mod delay_profile_tables;
 #[cfg(test)]
 mod delay_profile_tables_upgrade_tests;
 #[cfg(test)]
+mod discovery_item_rank_blobs_upgrade_tests;
+#[cfg(test)]
 mod discovery_query_indexes_upgrade_tests;
 #[cfg(test)]
 mod discovery_rank_component_numeric_value_upgrade_tests;

@@ -15,7 +15,7 @@ use crate::ports::{
     DiscoveryHomeSectionCandidatesRecord, DiscoveryItemDetailQuery,
     DiscoveryItemLibraryProvenanceRecord, DiscoveryItemRecord, DiscoveryItemTargetRecord,
     DiscoveryItemsQuery, DiscoveryItemsResult, DiscoveryItemsStorageQuery,
-    DiscoveryPendingContextChangeRecord, DiscoveryRankComponentRecord, DiscoverySectionItemsRecord,
+    DiscoveryPendingContextChangeRecord, DiscoverySectionItemsRecord,
     DiscoverySectionRecord, DiscoverySectionResult, DiscoverySourceTagRecord,
     DiscoverySubmittedSubjectRecord, DiscoverySyncStatus, TitleExternalIdLookup,
 };
@@ -1222,6 +1222,26 @@ impl AppUseCase {
         }
 
         Ok(items.into_iter().next())
+    }
+
+    /// One discovery item's rank components, read only for this item. The
+    /// item is found through [`Self::discovery_item_detail`], so the caller
+    /// sees components only for an item that read would return; `None` when
+    /// it returns none.
+    pub async fn discovery_item_rank_components(
+        &self,
+        actor: &User,
+        query: DiscoveryItemDetailQuery,
+    ) -> AppResult<Option<Vec<DiscoveryRankComponent>>> {
+        let Some(item) = self.discovery_item_detail(actor, query).await? else {
+            return Ok(None);
+        };
+        self.services
+            .library
+            .discovery
+            .discovery_item_rank_components(&item.id)
+            .await
+            .map(Some)
     }
 
     pub async fn catalog_discovery(

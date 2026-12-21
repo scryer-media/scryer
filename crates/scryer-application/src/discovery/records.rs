@@ -109,6 +109,7 @@ pub(super) fn discovery_item_record(
         chart_signals: discovery_chart_signal_terms(&item.chart_signals),
         provider_signals: discovery_provider_signal_terms(&item.provider_signals),
         rank_components: discovery_rank_component_records(&item.rank_components),
+        top_reason: crate::discovery_rank::derive_discovery_top_reason(&item.rank_components),
         source_count: Some(item.source_count),
         edge_count: Some(item.edge_count),
         relation_count: Some(item.relation_count),
@@ -579,17 +580,14 @@ pub(super) fn discovery_provider_signal_terms(signals: &[DiscoveryProviderSignal
     unique_discovery_text_terms(signals.iter().map(|signal| signal.key.clone()).collect())
 }
 
+/// The components kept for storage: SMG's order, finite values only.
 pub(super) fn discovery_rank_component_records(
     components: &[DiscoveryRankComponent],
-) -> Vec<DiscoveryRankComponentRecord> {
+) -> Vec<DiscoveryRankComponent> {
     components
         .iter()
-        .enumerate()
-        .map(|(index, component)| DiscoveryRankComponentRecord {
-            component_index: index as i32,
-            component_name: non_empty_string(&component.name),
-            component_value: Some(component.value).filter(|value| value.is_finite()),
-        })
+        .filter(|component| component.value.is_finite())
+        .copied()
         .collect()
 }
 

@@ -97,7 +97,8 @@ fragment DiscoveryContextChangesTitleFields on DiscoveryContextChangesTitle {
     key
   }
   rank_components {
-    name
+    kind
+    source
     value
   }
   source_count

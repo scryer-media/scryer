@@ -906,8 +906,9 @@ fn discovery_item_records_wire_canonical_tags_and_theme_terms() {
 /// keep, which are skipped.
 const SMG_TYPED_DISCOVERY_TITLE: &str = r#"{
     "rank_components": [
-        {"value": 0.25, "name": "related:score"},
-        {"name": "taste:grade", "value": 3}
+        {"value": 0.25, "kind": "RELATED_EDGE"},
+        {"kind": "ASSERTION", "source": "TRAKT", "value": 3},
+        {"kind": "FIXTURE_FUTURE_KIND", "source": null, "value": 9}
     ],
     "target_key": "tmdb:movie:910001",
     "target_kind": "movie",
@@ -1008,12 +1009,19 @@ fn typed_discovery_title_decodes_every_signal_field_in_any_key_order() {
         item.rank_components,
         vec![
             DiscoveryRankComponent {
-                name: "related:score".to_string(),
+                kind: crate::DiscoveryRankComponentKind::RelatedEdge,
+                source: None,
                 value: 0.25,
             },
             DiscoveryRankComponent {
-                name: "taste:grade".to_string(),
+                kind: crate::DiscoveryRankComponentKind::Assertion,
+                source: Some(crate::DiscoveryRankComponentSource::Trakt),
                 value: 3.0,
+            },
+            DiscoveryRankComponent {
+                kind: crate::DiscoveryRankComponentKind::Unknown,
+                source: None,
+                value: 9.0,
             },
         ]
     );
@@ -1022,8 +1030,8 @@ fn typed_discovery_title_decodes_every_signal_field_in_any_key_order() {
 #[test]
 fn typed_discovery_title_rejects_a_signal_missing_a_field_smg_declares_non_null() {
     let payload = SMG_TYPED_DISCOVERY_TITLE.replace(
-        r#"{"name": "taste:grade", "value": 3}"#,
-        r#"{"name": "taste:grade"}"#,
+        r#"{"kind": "ASSERTION", "source": "TRAKT", "value": 3}"#,
+        r#"{"kind": "ASSERTION", "source": "TRAKT"}"#,
     );
     assert!(serde_json::from_str::<DiscoveryTitle>(&payload).is_err());
 }
@@ -1061,17 +1069,28 @@ fn discovery_item_record_builds_signal_records_from_typed_fields() {
     assert_eq!(
         record.rank_components,
         vec![
-            DiscoveryRankComponentRecord {
-                component_index: 0,
-                component_name: Some("related:score".to_string()),
-                component_value: Some(0.25),
+            DiscoveryRankComponent {
+                kind: crate::DiscoveryRankComponentKind::RelatedEdge,
+                source: None,
+                value: 0.25,
             },
-            DiscoveryRankComponentRecord {
-                component_index: 1,
-                component_name: Some("taste:grade".to_string()),
-                component_value: Some(3.0),
+            DiscoveryRankComponent {
+                kind: crate::DiscoveryRankComponentKind::Assertion,
+                source: Some(crate::DiscoveryRankComponentSource::Trakt),
+                value: 3.0,
+            },
+            DiscoveryRankComponent {
+                kind: crate::DiscoveryRankComponentKind::Unknown,
+                source: None,
+                value: 9.0,
             },
         ]
+    );
+    // The related-evidence lane outranks the larger relation summand: tiers
+    // are never compared by value.
+    assert_eq!(
+        record.top_reason,
+        Some(crate::DiscoveryTopReason::DirectRelation)
     );
     assert_eq!(record.canonical_tags.len(), 1);
     assert_eq!(record.canonical_tags[0].key, "canonical:genre:crime");
@@ -1123,38 +1142,33 @@ fn canonical_tag_terms_come_from_typed_fields_with_a_slug_fallback() {
 }
 
 #[test]
-fn stored_rank_component_values_read_numbers_and_legacy_text() {
-    let read = |json: &str| {
-        serde_json::from_str::<DiscoveryRankComponentRecord>(json)
-            .expect("stored rank component decodes")
-            .component_value
-    };
+fn cached_item_payloads_carry_the_top_reason_and_never_the_components() {
+    let now = Utc.timestamp_opt(0, 0).unwrap();
+    let item: DiscoveryTitle =
+        serde_json::from_str(SMG_TYPED_DISCOVERY_TITLE).expect("typed discovery title decodes");
+    let records = snapshot_item_records("run-1", "run-1", &[item], &HashMap::new(), now)
+        .expect("discovery item records should build");
 
+    let json = serde_json::to_value(&records[0]).expect("record serializes");
+    assert!(json.get("rank_components").is_none());
+    assert_eq!(json.get("top_reason"), Some(&serde_json::json!(1)));
+
+    // A payload cached by an earlier build still carries the old component
+    // rows; they are ignored.
+    let mut legacy = json.clone();
+    legacy["rank_components"] = serde_json::json!([
+        {"component_index": 0, "component_name": "related:score", "component_value": "0.4"}
+    ]);
+    let read_legacy: DiscoveryItemRecord =
+        serde_json::from_value(legacy).expect("legacy record decodes");
+    assert!(read_legacy.rank_components.is_empty());
+
+    let read: DiscoveryItemRecord = serde_json::from_value(json).expect("record decodes");
+    assert!(read.rank_components.is_empty());
     assert_eq!(
-        read(r#"{"component_index":0,"component_name":"a","component_value":0.42}"#),
-        Some(0.42)
+        read.top_reason,
+        Some(crate::DiscoveryTopReason::DirectRelation)
     );
-    assert_eq!(
-        read(r#"{"component_index":0,"component_name":"a","component_value":"0.42"}"#),
-        Some(0.42)
-    );
-    assert_eq!(
-        read(r#"{"component_index":0,"component_name":"a","component_value":" 7 "}"#),
-        Some(7.0)
-    );
-    assert_eq!(
-        read(r#"{"component_index":0,"component_name":"a","component_value":"related:score"}"#),
-        None
-    );
-    assert_eq!(
-        read(r#"{"component_index":0,"component_name":"a","component_value":""}"#),
-        None
-    );
-    assert_eq!(
-        read(r#"{"component_index":0,"component_name":"a","component_value":null}"#),
-        None
-    );
-    assert_eq!(read(r#"{"component_index":0,"component_name":"a"}"#), None);
 }
 
 #[test]
@@ -2999,6 +3013,7 @@ pub(super) fn test_discovery_item(
         chart_signals: Vec::new(),
         provider_signals: Vec::new(),
         rank_components: Vec::new(),
+        top_reason: None,
         source_count: None,
         edge_count: None,
         relation_count: None,
