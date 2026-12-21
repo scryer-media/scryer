@@ -53,7 +53,7 @@ impl TranscodeJobStore {
 }
 
 fn json<T: serde::Serialize>(value: &T, what: &str) -> AppResult<String> {
-    serde_json::to_string(value)
+    scryer_codec::json::to_string(value)
         .map_err(|error| repo_err(format!("could not encode {what}: {error}")))
 }
 
@@ -688,12 +688,12 @@ impl TranscodeJobRepository for TranscodeJobStore {
         let Some(stored) = row.opt_text("record_json")? else {
             return Ok(None);
         };
-        let record: TranscodeRecord = serde_json::from_str(&stored)
+        let record: TranscodeRecord = scryer_codec::json::from_str(&stored)
             .map_err(|error| repo_err(format!("could not decode a transcode record: {error}")))?;
         let arguments = row
             .opt_text("record_arguments_json")?
             .map(|kept| {
-                serde_json::from_str::<RunArguments>(&kept).map_err(|error| {
+                scryer_codec::json::from_str::<RunArguments>(&kept).map_err(|error| {
                     repo_err(format!(
                         "could not decode a transcode run's arguments: {error}"
                     ))
@@ -703,7 +703,7 @@ impl TranscodeJobRepository for TranscodeJobStore {
         let report = row
             .opt_text("record_report_json")?
             .map(|kept| {
-                serde_json::from_str::<RunReport>(&kept).map_err(|error| {
+                scryer_codec::json::from_str::<RunReport>(&kept).map_err(|error| {
                     repo_err(format!(
                         "could not decode a transcode worker's report: {error}"
                     ))
@@ -786,7 +786,7 @@ fn row_to_job(row: &SqlRow) -> AppResult<TranscodeJob> {
         run: u32_column(row, "run")?,
         failed_runs: u32_column(row, "failed_runs")?,
         confirmed_segments: u32_column(row, "confirmed_segments")?,
-        plan: serde_json::from_str(&plan).map_err(|error| {
+        plan: scryer_codec::json::from_str(&plan).map_err(|error| {
             repo_err(format!(
                 "transcode job {id} has a plan that does not decode: {error}"
             ))
@@ -795,12 +795,12 @@ fn row_to_job(row: &SqlRow) -> AppResult<TranscodeJob> {
         // over, which is what an empty ledger means.
         ledger: row
             .opt_text("ledger_json")?
-            .and_then(|json| serde_json::from_str(&json).ok())
+            .and_then(|json| scryer_codec::json::from_str(&json).ok())
             .unwrap_or_else(TranscodeLedger::default),
         disc: row
             .opt_text("disc_json")?
             .map(|disc| {
-                serde_json::from_str(&disc).map_err(|error| {
+                scryer_codec::json::from_str(&disc).map_err(|error| {
                     repo_err(format!(
                         "transcode job {id} has a disc title that does not decode: {error}"
                     ))

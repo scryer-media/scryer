@@ -253,7 +253,7 @@ fn profile_args(profile: &TranscodeProfile) -> AppResult<Vec<SqlArg>> {
     fn json<T: serde::Serialize>(value: Option<&T>) -> AppResult<SqlArg> {
         Ok(SqlArg::OptText(
             value
-                .map(serde_json::to_string)
+                .map(scryer_codec::json::to_string)
                 .transpose()
                 .map_err(encode_err)?,
         ))
@@ -272,7 +272,7 @@ fn profile_args(profile: &TranscodeProfile) -> AppResult<Vec<SqlArg>> {
     ])
 }
 
-fn encode_err(error: serde_json::Error) -> AppError {
+fn encode_err(error: scryer_codec::json::JsonError) -> AppError {
     repo_err(format!(
         "could not encode transcode profile settings: {error}"
     ))
@@ -287,7 +287,7 @@ fn row_to_profile(row: &SqlRow) -> AppResult<TranscodeProfile> {
         what: &str,
     ) -> AppResult<Option<T>> {
         row.opt_text(column)?
-            .map(|json| serde_json::from_str(&json))
+            .map(|json| scryer_codec::json::from_str(&json))
             .transpose()
             .map_err(|error| repo_err(format!("invalid stored transcode {what}: {error}")))
     }

@@ -368,7 +368,7 @@ impl LifecycleCandidateRepository for LifecycleEvaluationStore {
                 json_text_array_values_sql(&self.datastore)
             ));
             args.push(SqlArg::Text(
-                serde_json::to_string(rule_set_ids)
+                scryer_codec::json::to_string(rule_set_ids)
                     .map_err(|error| AppError::Repository(error.to_string()))?,
             ));
         }
@@ -2520,7 +2520,7 @@ fn actions_conflict_text(
 /// A stored conflict this build cannot read still holds the candidate: it
 /// reads back as a conflict naming nothing rather than as none.
 fn actions_conflict_from_text(text: &str) -> scryer_domain::LifecycleActionsConflict {
-    serde_json::from_str(text).unwrap_or_else(|_| scryer_domain::LifecycleActionsConflict {
+    scryer_codec::json::from_str(text).unwrap_or_else(|_| scryer_domain::LifecycleActionsConflict {
         head: String::new(),
         other_subject_kind: String::new(),
         other_subject_id: String::new(),
@@ -2617,33 +2617,52 @@ fn action_step_retry_args(
     args
 }
 
+/// The fields of a stored step target identity the consistency check reads.
+/// A field that is missing or of another type fails the decode, which reads
+/// as inconsistent, exactly as a mismatched value does.
+#[derive(serde::Deserialize)]
+struct StoredStepTargetIdentity<'a> {
+    schema_version: Option<u64>,
+    #[serde(borrow)]
+    rule_set_id: Option<std::borrow::Cow<'a, str>>,
+    #[serde(borrow)]
+    candidate_id: Option<std::borrow::Cow<'a, str>>,
+    match_generation: Option<i64>,
+    revision_number: Option<i64>,
+    #[serde(borrow)]
+    title_id: Option<std::borrow::Cow<'a, str>>,
+    #[serde(borrow)]
+    subject_kind: Option<std::borrow::Cow<'a, str>>,
+    #[serde(borrow)]
+    subject_id: Option<std::borrow::Cow<'a, str>>,
+    #[serde(borrow)]
+    step_id: Option<std::borrow::Cow<'a, str>>,
+    #[serde(borrow)]
+    step_kind: Option<std::borrow::Cow<'a, str>>,
+    #[serde(borrow)]
+    sequence_content_hash: Option<std::borrow::Cow<'a, str>>,
+}
+
 fn action_step_target_identity_is_consistent(step: &LifecycleActionStepRun) -> bool {
-    let Ok(target) = serde_json::from_str::<serde_json::Value>(&step.target_identity_json) else {
+    let Ok(target) =
+        scryer_codec::json::from_str::<StoredStepTargetIdentity<'_>>(&step.target_identity_json)
+    else {
         return false;
     };
-    let text = |name: &str, expected: &str| {
-        target.get(name).and_then(serde_json::Value::as_str) == Some(expected)
+    let text = |value: &Option<std::borrow::Cow<'_, str>>, expected: &str| {
+        value.as_deref() == Some(expected)
     };
-    target
-        .get("schema_version")
-        .and_then(serde_json::Value::as_u64)
-        == Some(1)
-        && text("rule_set_id", &step.rule_set_id)
-        && text("candidate_id", &step.key.candidate_id)
-        && target
-            .get("match_generation")
-            .and_then(serde_json::Value::as_i64)
-            == Some(step.key.match_generation)
-        && target
-            .get("revision_number")
-            .and_then(serde_json::Value::as_i64)
-            == Some(step.key.revision_number)
-        && text("title_id", &step.title_id)
-        && text("subject_kind", &step.subject_kind)
-        && text("subject_id", &step.subject_id)
-        && text("step_id", &step.key.step_id)
-        && text("step_kind", &step.step_kind)
-        && text("sequence_content_hash", &step.sequence_content_hash)
+    target.schema_version == Some(1)
+        && text(&target.rule_set_id, &step.rule_set_id)
+        && text(&target.candidate_id, &step.key.candidate_id)
+        && target.match_generation == Some(step.key.match_generation)
+        && target.revision_number == Some(step.key.revision_number)
+        && text(&target.title_id, &step.title_id)
+        && text(&target.subject_kind, &step.subject_kind)
+        && text(&target.subject_id, &step.subject_id)
+        && text(&target.step_id, &step.key.step_id)
+        && text(&target.step_kind, &step.step_kind)
+        && text(&target.sequence_content_hash, &step.sequence_content_hash)
 }
 
 async fn insert_action_step_attempt(
@@ -3140,10 +3159,10 @@ fn row_to_sequence_terminal_membership(
                 ))
             },
         )?,
-        expected_step_ids: serde_json::from_str(&expected_raw).map_err(|error| {
+        expected_step_ids: scryer_codec::json::from_str(&expected_raw).map_err(|error| {
             AppError::Repository(format!("invalid lifecycle expected step ids: {error}"))
         })?,
-        completed_step_ids: serde_json::from_str(&completed_raw).map_err(|error| {
+        completed_step_ids: scryer_codec::json::from_str(&completed_raw).map_err(|error| {
             AppError::Repository(format!("invalid lifecycle completed step ids: {error}"))
         })?,
         terminal_step_id: row.opt_text("terminal_step_id")?,
@@ -3219,7 +3238,7 @@ fn row_to_candidate(row: &SqlRow) -> AppResult<LifecycleCandidate> {
 /// than failing the whole listing.
 fn reason_codes(row: &SqlRow) -> AppResult<Vec<String>> {
     let raw = json_text_or(row, "reason_codes", "[]")?;
-    Ok(serde_json::from_str(&raw).unwrap_or_default())
+    Ok(scryer_codec::json::from_str(&raw).unwrap_or_default())
 }
 
 fn row_to_exclusion(row: &SqlRow) -> AppResult<LifecycleRuleExclusion> {

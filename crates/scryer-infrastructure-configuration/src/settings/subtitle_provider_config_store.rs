@@ -11,7 +11,7 @@ use crate::config_store::{
     current_encryption_key, decrypt_value, enabled_facets_from_json, maybe_encrypt_value,
 };
 use crate::encryption::EncryptionKey;
-use crate::queries::sql_runtime::{SqlArg, SqlExec, SqlRow, SqlRuntime, StoreDatastore, repo_err};
+use crate::queries::sql_runtime::{SqlArg, SqlExec, SqlRow, SqlRuntime, StoreDatastore};
 
 const SUBTITLE_PROVIDER_COLUMNS: &str = "id, name, provider_type, config_json, is_enabled,
     enabled_facets, last_health_status, last_error, last_error_at, disabled_until,
@@ -130,9 +130,7 @@ impl SubtitleProviderConfigRepository for SubtitleProviderConfigStore {
         }
         if let Some(enabled_facets) = update.enabled_facets.as_ref() {
             assignments.push("enabled_facets = {}".to_string());
-            args.push(SqlArg::Json(
-                serde_json::to_value(enabled_facets).map_err(repo_err)?,
-            ));
+            args.push(scryer_infrastructure_sql::json::json_arg(enabled_facets)?);
         }
         if let Some(is_enabled) = update.is_enabled {
             assignments.push("is_enabled = {}".to_string());
@@ -235,7 +233,7 @@ fn subtitle_provider_insert_args(
         SqlArg::Text(config.provider_type.clone()),
         SqlArg::Text(maybe_encrypt_value(encryption_key, &config.config_json)?),
         SqlArg::Bool(config.is_enabled),
-        SqlArg::Json(serde_json::to_value(&config.enabled_facets).map_err(repo_err)?),
+        scryer_infrastructure_sql::json::json_arg(&config.enabled_facets)?,
         SqlArg::OptText(config.last_health_status.clone()),
         SqlArg::OptText(config.last_error.clone()),
         SqlArg::OptTimestamp(config.last_error_at),
@@ -274,6 +272,7 @@ fn row_to_subtitle_provider_config(
     row: &SqlRow,
     encryption_key: Option<&EncryptionKey>,
 ) -> AppResult<SubtitleProviderConfig> {
+    // `enabled_facets_from_json` (scryer-infrastructure-crypto) takes a value.
     let enabled_facets = row
         .opt_json("enabled_facets")?
         .ok_or_else(|| AppError::Repository("enabled_facets must be a JSON array".to_string()))
