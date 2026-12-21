@@ -17196,6 +17196,29 @@ const da: LocaleDictionary = {
   "optical.assign.unlinked": "{{episode}} er ikke længere knyttet.",
   "optical.assign.undone": "Fortrudt: {{episode}} er tilbage, hvor det var.",
   "optical.assign.buttonHolds": "{{action}}; indeholder {{episodes}}",
+  "optical.suggestions.badge": "{{tag}}?",
+  "optical.suggestions.buttonSuggests":
+    "{{action}}; TheDiscDB foreslår {{episode}}",
+  "optical.suggestions.suggested": "Forslag: {{episode}}",
+  "optical.suggestions.accept": "Acceptér",
+  "optical.suggestions.acceptLabel":
+    "Knyt {{episode}} til {{title}} som foreslået",
+  "optical.suggestions.loading":
+    "Spørger TheDiscDB, hvilke afsnit disken indeholder…",
+  "optical.suggestions.noRecord": "TheDiscDB har ingen afsnit for denne disk.",
+  "optical.suggestions.otherTitle":
+    "TheDiscDB kender disken, men ikke som denne serie, så intet foreslås.",
+  "optical.suggestions.unavailable":
+    "TheDiscDB kunne ikke nås. Der spørges igen, næste gang denne import åbnes.",
+  "optical.suggestions.available":
+    "TheDiscDB foreslår afsnit til diskens titler. Intet knyttes, før du accepterer et forslag.",
+  "optical.suggestions.noMatch":
+    "TheDiscDB kender disken, men ingen af dens afsnit passer til seriens afsnit.",
+  "optical.suggestions.useAll": "Brug forslag",
+  "optical.suggestions.used":
+    "De foreslåede afsnit er knyttet til de titler, der ikke havde nogen.",
+  "optical.suggestions.undone":
+    "Fortrudt: de foreslåede tilknytninger er fjernet.",
 };
 
 export default da;

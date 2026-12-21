@@ -17593,6 +17593,30 @@ const el: LocaleDictionary = {
   "optical.assign.undone":
     "Αναιρέθηκε: το {{episode}} είναι ξανά εκεί που ήταν.",
   "optical.assign.buttonHolds": "{{action}}· περιέχει {{episodes}}",
+  "optical.suggestions.badge": "{{tag}};",
+  "optical.suggestions.buttonSuggests":
+    "{{action}}· το TheDiscDB προτείνει {{episode}}",
+  "optical.suggestions.suggested": "Πρόταση: {{episode}}",
+  "optical.suggestions.accept": "Αποδοχή",
+  "optical.suggestions.acceptLabel":
+    "Σύνδεση του {{episode}} με το {{title}}, όπως προτείνεται",
+  "optical.suggestions.loading":
+    "Ερώτηση στο TheDiscDB για τα επεισόδια του δίσκου…",
+  "optical.suggestions.noRecord":
+    "Το TheDiscDB δεν έχει επεισόδια για αυτόν τον δίσκο.",
+  "optical.suggestions.otherTitle":
+    "Το TheDiscDB γνωρίζει τον δίσκο, αλλά όχι ως αυτή τη σειρά, οπότε δεν προτείνεται τίποτα.",
+  "optical.suggestions.unavailable":
+    "Το TheDiscDB δεν ήταν διαθέσιμο. Θα ερωτηθεί ξανά την επόμενη φορά που θα ανοίξει αυτή η εισαγωγή.",
+  "optical.suggestions.available":
+    "Το TheDiscDB προτείνει επεισόδια για τους τίτλους του δίσκου. Τίποτα δεν συνδέεται μέχρι να αποδεχτείτε μια πρόταση.",
+  "optical.suggestions.noMatch":
+    "Το TheDiscDB γνωρίζει τον δίσκο, αλλά κανένα επεισόδιό του δεν ταιριάζει με τα επεισόδια αυτής της σειράς.",
+  "optical.suggestions.useAll": "Χρήση προτάσεων",
+  "optical.suggestions.used":
+    "Τα προτεινόμενα επεισόδια συνδέθηκαν με τους τίτλους που δεν είχαν κανένα.",
+  "optical.suggestions.undone":
+    "Αναιρέθηκε: οι προτεινόμενες συνδέσεις αφαιρέθηκαν.",
 };
 
 export default el;

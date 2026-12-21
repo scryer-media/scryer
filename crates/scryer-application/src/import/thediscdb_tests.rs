@@ -60,10 +60,11 @@ fn record_body() -> serde_json::Value {
 
 fn title(kind: &str, source_file: &str, segment_map: &str, duration: &str) -> DiscDbTitle {
     DiscDbTitle {
-        item_type: Some(kind.into()),
+        item_kind: Some(item_kind(kind)),
         source_file: Some(source_file.into()),
         segment_map: Some(segment_map.into()),
         duration: Some(duration.into()),
+        ..Default::default()
     }
 }
 
@@ -71,6 +72,7 @@ fn record(titles: Vec<DiscDbTitle>) -> DiscDbRecord {
     DiscDbRecord {
         tmdb_id: Some("424242".into()),
         imdb_id: Some("tt4242424".into()),
+        media_kind: DiscDbMediaKind::Movie,
         titles,
     }
 }
@@ -121,9 +123,16 @@ async fn a_known_disc_answers_with_its_ids_and_titles() {
         DiscDbRecord {
             tmdb_id: Some("424242".into()),
             imdb_id: Some("tt4242424".into()),
+            media_kind: DiscDbMediaKind::Movie,
             titles: vec![
-                title("MainMovie", "00800.mpls", "10,11", "2:01:05"),
-                title("Extra", "00801.mpls", "20", "0:12:00"),
+                DiscDbTitle {
+                    name: Some("Quillon".into()),
+                    ..title("MainMovie", "00800.mpls", "10,11", "2:01:05")
+                },
+                DiscDbTitle {
+                    name: Some("Making Of".into()),
+                    ..title("Extra", "00801.mpls", "20", "0:12:00")
+                },
                 DiscDbTitle {
                     source_file: Some("00802.mpls".into()),
                     ..Default::default()
@@ -371,4 +380,265 @@ async fn the_cache_holds_a_bounded_number_of_answers() {
     assert_eq!(inner.calls(), ANSWER_CAPACITY + 1);
     assert_eq!(cached.lookup(&format!("{:032X}", 0)).await, Ok(None));
     assert_eq!(inner.calls(), ANSWER_CAPACITY + 2);
+}
+
+// Synthetic series record: a play-all split into three episodes, a fourth
+// episode on its own playlist, and an extra.
+fn series_body() -> serde_json::Value {
+    json!({
+        "content_hash": HASH,
+        "media": {
+            "title": "Lanternfall",
+            "type": "Series",
+            "external_ids": { "tmdb": "515151", "imdb": "tt5151515" }
+        },
+        "titles": [
+            { "source_file": "00101.mpls", "segment_map": "5", "duration": "0:24:00",
+              "item": { "title": "Ember", "type": "Episode", "season": "1", "episode": "1" } },
+            { "source_file": "00101.mpls(1)", "segment_map": "6", "duration": "0:24:00",
+              "item": { "title": "Cinder", "type": "Episode", "season": 1, "episode": 2 } },
+            { "source_file": "00101.mpls(2)", "segment_map": "7", "duration": "0:24:00",
+              "item": { "title": "Ash", "type": "Episode", "season": "1", "episode": "3" } },
+            { "source_file": "00102.mpls", "segment_map": "8", "duration": "0:24:00",
+              "item": { "title": "Smoke", "type": "Episode", "season": "1", "episode": "4" } },
+            { "source_file": "00009.m2ts", "segment_map": "9", "duration": "0:03:00",
+              "item": { "title": "Promo", "type": "Featurette" } },
+            { "source_file": "00010.m2ts", "segment_map": "10", "duration": "0:00:05" }
+        ]
+    })
+}
+
+fn episode(source_file: &str, segment_map: &str, season: u32, number: u32) -> DiscDbTitle {
+    DiscDbTitle {
+        season: Some(season),
+        episode: Some(number),
+        ..title("Episode", source_file, segment_map, "0:24:00")
+    }
+}
+
+fn series(titles: Vec<DiscDbTitle>) -> DiscDbRecord {
+    DiscDbRecord {
+        tmdb_id: Some("515151".into()),
+        imdb_id: Some("tt5151515".into()),
+        media_kind: DiscDbMediaKind::Series,
+        titles,
+    }
+}
+
+fn disc_title(id: &str, clips: &[u32]) -> scryer_media_types::DiscTitle {
+    scryer_media_types::DiscTitle {
+        id: id.into(),
+        segments: clips
+            .iter()
+            .map(|clip| scryer_media_types::DiscSegment {
+                path: format!("BDMV/STREAM/{clip:05}.m2ts"),
+                ..Default::default()
+            })
+            .collect(),
+        ..Default::default()
+    }
+}
+
+/// Playlist 00101 plays clips 5, 6 and 7 and the reader lists each item as
+/// a part; 00102 plays clip 8.
+fn series_disc() -> scryer_media_types::DiscMetadata {
+    let mut titles = vec![disc_title("00101", &[5, 6, 7])];
+    for (item, clip) in [5, 6, 7].into_iter().enumerate() {
+        let mut part = disc_title(&format!("00101.{}", item + 1), &[clip]);
+        part.part_of = Some(scryer_media_types::DiscTitlePart {
+            title_id: "00101".into(),
+            item: u32::try_from(item).expect("item"),
+        });
+        titles.push(part);
+    }
+    titles.push(disc_title("00102", &[8]));
+    scryer_media_types::DiscMetadata {
+        disc_type: "bluray".into(),
+        titles,
+        ..Default::default()
+    }
+}
+
+fn pairs(found: &[EpisodeSuggestion]) -> Vec<(&str, u32, u32)> {
+    found
+        .iter()
+        .map(|each| (each.title_id.as_str(), each.season, each.episode))
+        .collect()
+}
+
+#[tokio::test]
+async fn a_series_record_keeps_each_titles_kind_season_episode_and_name() {
+    let server = MockServer::start().await;
+    mount(
+        &server,
+        ResponseTemplate::new(200).set_body_json(series_body()),
+    )
+    .await;
+    let found = lookup_for(&server)
+        .lookup(HASH)
+        .await
+        .expect("no outage")
+        .expect("a record");
+    assert_eq!(found.media_kind, DiscDbMediaKind::Series);
+    assert_eq!(found.titles.len(), 6);
+    assert_eq!(
+        found.titles[1],
+        DiscDbTitle {
+            name: Some("Cinder".into()),
+            ..episode("00101.mpls(1)", "6", 1, 2)
+        }
+    );
+    assert_eq!(found.titles[4].item_kind, Some(DiscDbItemKind::Unknown));
+    assert_eq!(found.titles[5].item_kind, None);
+    assert_eq!(
+        pairs(&episode_suggestions(&found, &series_disc(), Some("515151"), None).unwrap()),
+        [
+            ("00101.1", 1, 1),
+            ("00101.2", 1, 2),
+            ("00101.3", 1, 3),
+            ("00102", 1, 4)
+        ]
+    );
+}
+
+#[test]
+fn item_numbers_and_names_out_of_bounds_are_dropped() {
+    for (text, expected) in [("1", Some(1)), (" 12 ", Some(12)), ("9999", Some(9999))] {
+        assert_eq!(
+            ResponseNumber::Text(text.into()).value(),
+            expected,
+            "{text}"
+        );
+    }
+    for text in ["", "10000", "1a", "-1", "1.5"] {
+        assert_eq!(ResponseNumber::Text(text.into()).value(), None, "{text}");
+    }
+    assert_eq!(ResponseNumber::Number(10_000).value(), None);
+    assert_eq!(media_kind("Series"), DiscDbMediaKind::Series);
+    assert_eq!(media_kind("Movie"), DiscDbMediaKind::Movie);
+    assert_eq!(media_kind("Boxset"), DiscDbMediaKind::Unknown);
+}
+
+#[test]
+fn suggestions_need_a_series_record_for_this_series() {
+    let titles = vec![episode("00102.mpls", "8", 1, 4)];
+    let disc = series_disc();
+    let good = series(titles.clone());
+    let only = [EpisodeSuggestion {
+        title_id: "00102".into(),
+        season: 1,
+        episode: 4,
+    }];
+    assert_eq!(
+        episode_suggestions(&good, &disc, Some("515151"), None).unwrap(),
+        only
+    );
+    assert_eq!(
+        episode_suggestions(&good, &disc, None, Some("TT5151515")).unwrap(),
+        only
+    );
+    assert!(episode_suggestions(&good, &disc, Some("999"), Some("tt0000001")).is_none());
+    assert!(episode_suggestions(&good, &disc, None, None).is_none());
+    // A film record with the same id is not this series.
+    for kind in [DiscDbMediaKind::Movie, DiscDbMediaKind::Unknown] {
+        let other = DiscDbRecord {
+            media_kind: kind,
+            ..good.clone()
+        };
+        assert!(episode_suggestions(&other, &disc, Some("515151"), None).is_none());
+    }
+}
+
+#[test]
+fn a_record_title_lands_only_where_the_clips_confirm_it() {
+    let disc = series_disc();
+    let suggest = |titles: Vec<DiscDbTitle>| {
+        pairs(&episode_suggestions(&series(titles), &disc, Some("515151"), None).unwrap())
+            .into_iter()
+            .map(|(id, season, number)| (id.to_owned(), season, number))
+            .collect::<Vec<_>>()
+    };
+    // The split number is not a part number: clip 7 is the third part.
+    assert_eq!(
+        suggest(vec![episode("00101.mpls(1)", "7", 1, 3)]),
+        [("00101.3".to_owned(), 1, 3)]
+    );
+    // The whole playlist, by its clips.
+    assert_eq!(
+        suggest(vec![episode("00101.mpls", "5,6,7", 1, 1)]),
+        [("00101".to_owned(), 1, 1)]
+    );
+    for refused in [
+        // Clips no member of the family plays.
+        episode("00101.mpls(1)", "8", 1, 1),
+        episode("00101.mpls", "5,6", 1, 1),
+        // A playlist the disc does not have.
+        episode("00199.mpls", "5", 1, 1),
+        // Not a playlist, or a malformed source or map.
+        episode("00005.m2ts", "5", 1, 1),
+        episode("00101.mpls(x)", "5", 1, 1),
+        episode("00101.mpls(1", "5", 1, 1),
+        episode("00101.mpls", "5,", 1, 1),
+        // An episode without its numbers, and a title that is not an episode.
+        DiscDbTitle {
+            episode: None,
+            ..episode("00102.mpls", "8", 1, 4)
+        },
+        title("Extra", "00102.mpls", "8", "0:24:00"),
+    ] {
+        assert!(suggest(vec![refused.clone()]).is_empty(), "{refused:?}");
+    }
+}
+
+#[test]
+fn conflicting_suggestions_are_dropped_not_settled() {
+    let disc = series_disc();
+    let suggest = |titles: Vec<DiscDbTitle>| {
+        pairs(&episode_suggestions(&series(titles), &disc, Some("515151"), None).unwrap())
+            .into_iter()
+            .map(|(id, season, number)| (id.to_owned(), season, number))
+            .collect::<Vec<_>>()
+    };
+    // One episode on two disc titles: neither keeps it.
+    assert_eq!(
+        suggest(vec![
+            episode("00101.mpls(1)", "6", 1, 2),
+            episode("00102.mpls", "8", 1, 2),
+            episode("00101.mpls(2)", "7", 1, 3),
+        ]),
+        [("00101.3".to_owned(), 1, 3)]
+    );
+    // One disc title given two episodes: it gets none; agreeing twice is fine.
+    assert!(
+        suggest(vec![
+            episode("00102.mpls", "8", 1, 4),
+            episode("00102.mpls", "8", 1, 5),
+        ])
+        .is_empty()
+    );
+    assert_eq!(
+        suggest(vec![
+            episode("00102.mpls", "8", 1, 4),
+            episode("00102.mpls", "8", 1, 4),
+        ]),
+        [("00102".to_owned(), 1, 4)]
+    );
+}
+
+#[test]
+fn an_alias_of_a_disc_title_names_its_family() {
+    let mut disc = series_disc();
+    disc.titles[4].aliases = vec!["00300".into()];
+    assert_eq!(
+        pairs(
+            &episode_suggestions(
+                &series(vec![episode("00300.mpls", "8", 2, 1)]),
+                &disc,
+                Some("515151"),
+                None
+            )
+            .unwrap()
+        ),
+        [("00102", 2, 1)]
+    );
 }

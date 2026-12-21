@@ -17337,6 +17337,28 @@ const pl: LocaleDictionary = {
   "optical.assign.undone":
     "Cofnięto: {{episode}} jest z powrotem tam, gdzie był.",
   "optical.assign.buttonHolds": "{{action}}; zawiera {{episodes}}",
+  "optical.suggestions.badge": "{{tag}}?",
+  "optical.suggestions.buttonSuggests":
+    "{{action}}; TheDiscDB proponuje {{episode}}",
+  "optical.suggestions.suggested": "Propozycja: {{episode}}",
+  "optical.suggestions.accept": "Akceptuj",
+  "optical.suggestions.acceptLabel":
+    "Powiąż {{episode}} z {{title}}, zgodnie z propozycją",
+  "optical.suggestions.loading": "Pytanie TheDiscDB o odcinki na płycie…",
+  "optical.suggestions.noRecord": "TheDiscDB nie ma odcinków dla tej płyty.",
+  "optical.suggestions.otherTitle":
+    "TheDiscDB zna tę płytę, ale nie jako ten serial, więc nic nie proponuje.",
+  "optical.suggestions.unavailable":
+    "Nie udało się połączyć z TheDiscDB. Zapytanie zostanie ponowione przy następnym otwarciu tego importu.",
+  "optical.suggestions.available":
+    "TheDiscDB proponuje odcinki dla tytułów z tej płyty. Nic nie zostanie powiązane, dopóki nie zaakceptujesz propozycji.",
+  "optical.suggestions.noMatch":
+    "TheDiscDB zna tę płytę, ale żaden jej odcinek nie pasuje do odcinków tego serialu.",
+  "optical.suggestions.useAll": "Użyj propozycji",
+  "optical.suggestions.used":
+    "Proponowane odcinki powiązano z tytułami, które nie miały żadnego.",
+  "optical.suggestions.undone":
+    "Cofnięto: proponowane powiązania zostały usunięte.",
 };
 
 export default pl;

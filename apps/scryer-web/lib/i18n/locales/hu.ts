@@ -17238,6 +17238,30 @@ const hu: LocaleDictionary = {
   "optical.assign.unlinked": "{{episode}} már nincs összekapcsolva.",
   "optical.assign.undone": "Visszavonva: {{episode}} visszakerült a helyére.",
   "optical.assign.buttonHolds": "{{action}}; tartalmazza: {{episodes}}",
+  "optical.suggestions.badge": "{{tag}}?",
+  "optical.suggestions.buttonSuggests":
+    "{{action}}; a TheDiscDB javaslata: {{episode}}",
+  "optical.suggestions.suggested": "Javaslat: {{episode}}",
+  "optical.suggestions.accept": "Elfogadás",
+  "optical.suggestions.acceptLabel":
+    "{{episode}} összekapcsolása ezzel: {{title}}, a javaslat szerint",
+  "optical.suggestions.loading":
+    "A TheDiscDB lekérdezése a lemez epizódjairól…",
+  "optical.suggestions.noRecord":
+    "A TheDiscDB-ben nincsenek epizódok ehhez a lemezhez.",
+  "optical.suggestions.otherTitle":
+    "A TheDiscDB ismeri a lemezt, de nem ehhez a sorozathoz, ezért nincs javaslat.",
+  "optical.suggestions.unavailable":
+    "A TheDiscDB nem érhető el. Az import következő megnyitásakor újra lekérdezzük.",
+  "optical.suggestions.available":
+    "A TheDiscDB epizódokat javasol a lemez címeihez. Semmi sem kapcsolódik össze, amíg el nem fogad egy javaslatot.",
+  "optical.suggestions.noMatch":
+    "A TheDiscDB ismeri a lemezt, de egyik epizódja sem egyezik a sorozat epizódjaival.",
+  "optical.suggestions.useAll": "Javaslatok használata",
+  "optical.suggestions.used":
+    "A javasolt epizódok összekapcsolva azokkal a címekkel, amelyeknek nem volt epizódjuk.",
+  "optical.suggestions.undone":
+    "Visszavonva: a javasolt kapcsolatok eltávolítva.",
 };
 
 export default hu;

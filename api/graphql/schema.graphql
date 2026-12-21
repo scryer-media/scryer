@@ -27442,6 +27442,78 @@ enum OpticalDriveState {
 }
 
 """
+One episode TheDiscDB suggests for a disc title. A suggestion only:
+nothing is linked until the operator links it.
+"""
+type OpticalEpisodeSuggestion {
+	"""
+	The disc title, as `opticalDiscTitles` names it.
+	"""
+	titleId: String!
+	"""
+	The season number TheDiscDB gives.
+	"""
+	seasonNumber: Int!
+	"""
+	The episode number within that season TheDiscDB gives.
+	"""
+	episodeNumber: Int!
+}
+
+"""
+A page of an import's episode suggestions, in disc title order.
+"""
+type OpticalEpisodeSuggestionConnection {
+	"""
+	Where the suggestions stand; the list is empty unless `AVAILABLE`.
+	"""
+	status: OpticalEpisodeSuggestionStatus!
+	"""
+	The suggestions of this page.
+	"""
+	suggestions: [OpticalEpisodeSuggestion!]!
+	"""
+	The cursor to pass as `after` for the next page.
+	"""
+	endCursor: String
+	"""
+	Whether another page follows.
+	"""
+	hasNextPage: Boolean!
+}
+
+"""
+Where an import's episode suggestions stand.
+"""
+enum OpticalEpisodeSuggestionStatus {
+	"""
+	The TheDiscDB lookup is off; nothing was sent.
+	"""
+	OFF
+	"""
+	The import is not for a series.
+	"""
+	NOT_SERIES
+	"""
+	TheDiscDB has no record of this disc, or the disc is not one it
+	keys (a DVD).
+	"""
+	NO_RECORD
+	"""
+	TheDiscDB's record of this disc is for another title.
+	"""
+	OTHER_TITLE
+	"""
+	TheDiscDB could not be reached; asking again may succeed.
+	"""
+	UNAVAILABLE
+	"""
+	The record is for this series; its suggestions are listed.
+	"""
+	AVAILABLE
+}
+
+"""
 An optical import: a disc inspected in a drive, its read, and where it
 stands. Carries no selection.
 """
@@ -33622,6 +33694,27 @@ type QueryRoot {
 		"""
 		ids: [String!]
 	): OpticalDiscTitleConnection!
+	"""
+	TheDiscDB's episode suggestions for the titles of a series import's
+	disc, in disc title order. Sends nothing while the TheDiscDB lookup
+	is off (`OFF`). An answer is kept for a while; an outage is not, so
+	asking again retries. Refused as `opticalDiscTitles` is. Visible to
+	whoever may see the import.
+	"""
+	opticalEpisodeSuggestions(
+		"""
+		The optical import.
+		"""
+		importId: ID!,
+		"""
+		Suggestions to list: 50 when omitted, at most 200.
+		"""
+		first: Int,
+		"""
+		The `endCursor` of the page before.
+		"""
+		after: String
+	): OpticalEpisodeSuggestionConnection!
 	"""
 	The titles chosen from an import's disc, with how far each has come;
 	empty before a selection is confirmed. Visible to whoever may see

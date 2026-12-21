@@ -1104,18 +1104,8 @@ async fn disc_lookup_for_files(
     let hash = crate::import::thediscdb::content_hash(files);
     // An outage is a miss: the disc is judged on its own evidence.
     let record = lookup.lookup(&hash).await.ok().flatten()?;
-    let external = |source: &str| {
-        title
-            .external_ids
-            .iter()
-            .find(|id| id.source.eq_ignore_ascii_case(source))
-            .map(|id| id.value.as_str())
-    };
-    crate::import::thediscdb::main_title(
-        &record,
-        external("tmdb"),
-        external("imdb").or(title.imdb_id.as_deref()),
-    )
+    let (tmdb_id, imdb_id) = crate::import::thediscdb::lookup_ids(title);
+    crate::import::thediscdb::main_title(&record, tmdb_id, imdb_id)
 }
 
 /// The movie's runtime as disc evidence, when Scryer knows one.

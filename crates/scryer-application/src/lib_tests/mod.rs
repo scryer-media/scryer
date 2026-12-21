@@ -158,6 +158,18 @@ use support_library_show::*;
 pub(crate) use support_library_show::{replace_library_roots, with_stored_root_ids};
 use support_settings_scan::*;
 
+/// A settings store holding `value` for the system setting `key_name`.
+pub(crate) async fn stored_system_setting(
+    key_name: &str,
+    value: &str,
+) -> Arc<dyn crate::SettingsRepository> {
+    let settings = StoredSettingsRepo::default();
+    settings
+        .set_value(crate::SETTINGS_SCOPE_SYSTEM, key_name, value)
+        .await;
+    Arc::new(settings)
+}
+
 /// An isolated writable acquisition ledger for fixtures that record grabs.
 pub(crate) fn in_memory_acquisition_scope_states() -> Arc<dyn AcquisitionScopeStateRepository> {
     Arc::new(TrackingAcquisitionScopeStateRepo::default())

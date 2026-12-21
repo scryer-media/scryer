@@ -17371,6 +17371,27 @@ const ru: LocaleDictionary = {
   "optical.assign.unlinked": "{{episode}} больше не привязан.",
   "optical.assign.undone": "Отменено: {{episode}} снова там, где был.",
   "optical.assign.buttonHolds": "{{action}}; содержит {{episodes}}",
+  "optical.suggestions.badge": "{{tag}}?",
+  "optical.suggestions.buttonSuggests":
+    "{{action}}; TheDiscDB предлагает {{episode}}",
+  "optical.suggestions.suggested": "Предложение: {{episode}}",
+  "optical.suggestions.accept": "Принять",
+  "optical.suggestions.acceptLabel":
+    "Связать {{episode}} с {{title}}, как предложено",
+  "optical.suggestions.loading": "Запрос к TheDiscDB о сериях на диске…",
+  "optical.suggestions.noRecord": "В TheDiscDB нет серий для этого диска.",
+  "optical.suggestions.otherTitle":
+    "TheDiscDB знает этот диск, но не как этот сериал, поэтому ничего не предлагается.",
+  "optical.suggestions.unavailable":
+    "Не удалось связаться с TheDiscDB. Запрос повторится при следующем открытии этого импорта.",
+  "optical.suggestions.available":
+    "TheDiscDB предлагает серии для заголовков этого диска. Ничего не связывается, пока вы не примете предложение.",
+  "optical.suggestions.noMatch":
+    "TheDiscDB знает этот диск, но ни одна его серия не совпадает с сериями этого сериала.",
+  "optical.suggestions.useAll": "Использовать предложения",
+  "optical.suggestions.used":
+    "Предложенные серии связаны с заголовками, у которых их не было.",
+  "optical.suggestions.undone": "Отменено: предложенные связи удалены.",
 };
 
 export default ru;

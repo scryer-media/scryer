@@ -16432,14 +16432,51 @@ pub struct DiscDbRecord {
     pub tmdb_id: Option<String>,
     /// The IMDb id of the film or series the disc belongs to.
     pub imdb_id: Option<String>,
+    /// Whether the disc belongs to a film or a series.
+    pub media_kind: DiscDbMediaKind,
     pub titles: Vec<DiscDbTitle>,
+}
+
+/// What a disc database record is for.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum DiscDbMediaKind {
+    /// A film.
+    Movie,
+    /// A series.
+    Series,
+    /// Absent, or a kind this client does not know.
+    #[default]
+    Unknown,
+}
+
+/// What one title of a disc is, as the disc database classes it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DiscDbItemKind {
+    /// The film itself.
+    MainMovie,
+    /// An episode of the series.
+    Episode,
+    /// Bonus material.
+    Extra,
+    /// A trailer.
+    Trailer,
+    /// A deleted scene.
+    DeletedScene,
+    /// A class this client does not know.
+    Unknown,
 }
 
 /// One title of a disc, as the disc database describes it.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct DiscDbTitle {
-    /// What the title is, in the database's words: `MainMovie`, `Extra`...
-    pub item_type: Option<String>,
+    /// What the title is; `None` when the database does not say.
+    pub item_kind: Option<DiscDbItemKind>,
+    /// The season of an episode title, when the database gives one.
+    pub season: Option<u32>,
+    /// The episode number of an episode title, when the database gives one.
+    pub episode: Option<u32>,
+    /// The item's name, such as an episode's title.
+    pub name: Option<String>,
     /// The playlist file the title was read from, for example `00800.mpls`.
     pub source_file: Option<String>,
     /// The clips the title plays, as the database writes them.

@@ -17390,6 +17390,30 @@ const pt_BR: LocaleDictionary = {
   "optical.assign.unlinked": "{{episode}} não está mais vinculado.",
   "optical.assign.undone": "Desfeito: {{episode}} voltou para onde estava.",
   "optical.assign.buttonHolds": "{{action}}; contém {{episodes}}",
+  "optical.suggestions.badge": "{{tag}}?",
+  "optical.suggestions.buttonSuggests":
+    "{{action}}; o TheDiscDB sugere {{episode}}",
+  "optical.suggestions.suggested": "Sugestão: {{episode}}",
+  "optical.suggestions.accept": "Aceitar",
+  "optical.suggestions.acceptLabel":
+    "Vincular {{episode}} a {{title}}, conforme sugerido",
+  "optical.suggestions.loading":
+    "Consultando o TheDiscDB sobre os episódios do disco…",
+  "optical.suggestions.noRecord":
+    "O TheDiscDB não tem episódios para este disco.",
+  "optical.suggestions.otherTitle":
+    "O TheDiscDB conhece este disco, mas não como esta série, então nada é sugerido.",
+  "optical.suggestions.unavailable":
+    "Não foi possível acessar o TheDiscDB. Ele será consultado de novo na próxima vez que esta importação for aberta.",
+  "optical.suggestions.available":
+    "O TheDiscDB sugere episódios para os títulos deste disco. Nada é vinculado até você aceitar uma sugestão.",
+  "optical.suggestions.noMatch":
+    "O TheDiscDB conhece este disco, mas nenhum dos episódios corresponde aos episódios desta série.",
+  "optical.suggestions.useAll": "Usar sugestões",
+  "optical.suggestions.used":
+    "Os episódios sugeridos foram vinculados aos títulos que não tinham nenhum.",
+  "optical.suggestions.undone":
+    "Desfeito: os vínculos sugeridos foram removidos.",
 };
 
 export default pt_BR;

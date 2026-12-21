@@ -17222,6 +17222,29 @@ const nb: LocaleDictionary = {
   "optical.assign.unlinked": "{{episode}} er ikke lenger koblet.",
   "optical.assign.undone": "Angret: {{episode}} er tilbake der den var.",
   "optical.assign.buttonHolds": "{{action}}; inneholder {{episodes}}",
+  "optical.suggestions.badge": "{{tag}}?",
+  "optical.suggestions.buttonSuggests":
+    "{{action}}; TheDiscDB foreslår {{episode}}",
+  "optical.suggestions.suggested": "Forslag: {{episode}}",
+  "optical.suggestions.accept": "Godta",
+  "optical.suggestions.acceptLabel":
+    "Koble {{episode}} til {{title}} som foreslått",
+  "optical.suggestions.loading":
+    "Spør TheDiscDB hvilke episoder platen inneholder…",
+  "optical.suggestions.noRecord":
+    "TheDiscDB har ingen episoder for denne platen.",
+  "optical.suggestions.otherTitle":
+    "TheDiscDB kjenner platen, men ikke som denne serien, så ingenting foreslås.",
+  "optical.suggestions.unavailable":
+    "TheDiscDB kunne ikke nås. Det spørres igjen neste gang denne importen åpnes.",
+  "optical.suggestions.available":
+    "TheDiscDB foreslår episoder for titlene på platen. Ingenting kobles før du godtar et forslag.",
+  "optical.suggestions.noMatch":
+    "TheDiscDB kjenner platen, men ingen av episodene passer med episodene i denne serien.",
+  "optical.suggestions.useAll": "Bruk forslag",
+  "optical.suggestions.used":
+    "De foreslåtte episodene er koblet til titlene som ikke hadde noen.",
+  "optical.suggestions.undone": "Angret: de foreslåtte koblingene er fjernet.",
 };
 
 export default nb;

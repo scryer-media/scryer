@@ -17450,6 +17450,30 @@ const de: LocaleDictionary = {
   "optical.assign.undone":
     "Rückgängig gemacht: {{episode}} ist wieder, wo es war.",
   "optical.assign.buttonHolds": "{{action}}; enthält {{episodes}}",
+  "optical.suggestions.badge": "{{tag}}?",
+  "optical.suggestions.buttonSuggests":
+    "{{action}}; TheDiscDB schlägt {{episode}} vor",
+  "optical.suggestions.suggested": "Vorschlag: {{episode}}",
+  "optical.suggestions.accept": "Übernehmen",
+  "optical.suggestions.acceptLabel":
+    "{{episode}} wie vorgeschlagen mit {{title}} verknüpfen",
+  "optical.suggestions.loading":
+    "TheDiscDB wird gefragt, welche Episoden die Disc enthält…",
+  "optical.suggestions.noRecord":
+    "TheDiscDB hat keine Episoden für diese Disc.",
+  "optical.suggestions.otherTitle":
+    "TheDiscDB kennt diese Disc, aber nicht als diese Serie, daher wird nichts vorgeschlagen.",
+  "optical.suggestions.unavailable":
+    "TheDiscDB war nicht erreichbar. Beim nächsten Öffnen dieses Imports wird erneut gefragt.",
+  "optical.suggestions.available":
+    "TheDiscDB schlägt Episoden für die Titel dieser Disc vor. Verknüpft wird erst, wenn Sie einen Vorschlag übernehmen.",
+  "optical.suggestions.noMatch":
+    "TheDiscDB kennt diese Disc, aber keine ihrer Episoden passt zu den Episoden dieser Serie.",
+  "optical.suggestions.useAll": "Vorschläge übernehmen",
+  "optical.suggestions.used":
+    "Die vorgeschlagenen Episoden sind mit den Titeln verknüpft, die noch keine hatten.",
+  "optical.suggestions.undone":
+    "Rückgängig gemacht: Die vorgeschlagenen Verknüpfungen sind entfernt.",
 };
 
 export default de;

@@ -15471,6 +15471,25 @@ const zh_CN: LocaleDictionary = {
   "optical.assign.unlinked": "{{episode}} 已取消关联。",
   "optical.assign.undone": "已撤销：{{episode}} 已回到原处。",
   "optical.assign.buttonHolds": "{{action}}；包含 {{episodes}}",
+  "optical.suggestions.badge": "{{tag}}？",
+  "optical.suggestions.buttonSuggests":
+    "{{action}}；TheDiscDB 建议 {{episode}}",
+  "optical.suggestions.suggested": "建议：{{episode}}",
+  "optical.suggestions.accept": "接受",
+  "optical.suggestions.acceptLabel": "按建议将 {{episode}} 关联到 {{title}}",
+  "optical.suggestions.loading": "正在向 TheDiscDB 查询此光盘包含的剧集…",
+  "optical.suggestions.noRecord": "TheDiscDB 没有此光盘的剧集。",
+  "optical.suggestions.otherTitle":
+    "TheDiscDB 收录了此光盘，但不是此剧集的光盘，因此没有建议。",
+  "optical.suggestions.unavailable":
+    "无法连接 TheDiscDB。下次打开此导入时会再次查询。",
+  "optical.suggestions.available":
+    "TheDiscDB 为此光盘的标题建议了剧集。在你接受建议之前，不会关联任何内容。",
+  "optical.suggestions.noMatch":
+    "TheDiscDB 收录了此光盘，但其中没有剧集与此剧集的分集相符。",
+  "optical.suggestions.useAll": "使用建议",
+  "optical.suggestions.used": "建议的分集已关联到原本没有分集的标题。",
+  "optical.suggestions.undone": "已撤销：已移除建议的关联。",
 };
 
 export default zh_CN;

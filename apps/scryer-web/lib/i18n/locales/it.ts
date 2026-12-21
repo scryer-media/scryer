@@ -17440,6 +17440,29 @@ const it: LocaleDictionary = {
   "optical.assign.unlinked": "{{episode}} non è più collegato.",
   "optical.assign.undone": "Annullato: {{episode}} è tornato dov'era.",
   "optical.assign.buttonHolds": "{{action}}; contiene {{episodes}}",
+  "optical.suggestions.badge": "{{tag}}?",
+  "optical.suggestions.buttonSuggests":
+    "{{action}}; TheDiscDB suggerisce {{episode}}",
+  "optical.suggestions.suggested": "Suggerimento: {{episode}}",
+  "optical.suggestions.accept": "Accetta",
+  "optical.suggestions.acceptLabel":
+    "Collega {{episode}} a {{title}}, come suggerito",
+  "optical.suggestions.loading":
+    "Richiesta a TheDiscDB degli episodi contenuti nel disco…",
+  "optical.suggestions.noRecord": "TheDiscDB non ha episodi per questo disco.",
+  "optical.suggestions.otherTitle":
+    "TheDiscDB conosce questo disco, ma non come questa serie, quindi non suggerisce nulla.",
+  "optical.suggestions.unavailable":
+    "TheDiscDB non è raggiungibile. Verrà interrogato di nuovo alla prossima apertura di questa importazione.",
+  "optical.suggestions.available":
+    "TheDiscDB suggerisce episodi per i titoli di questo disco. Nulla viene collegato finché non accetti un suggerimento.",
+  "optical.suggestions.noMatch":
+    "TheDiscDB conosce questo disco, ma nessuno dei suoi episodi corrisponde a quelli di questa serie.",
+  "optical.suggestions.useAll": "Usa i suggerimenti",
+  "optical.suggestions.used":
+    "Gli episodi suggeriti sono collegati ai titoli che non ne avevano.",
+  "optical.suggestions.undone":
+    "Annullato: i collegamenti suggeriti sono stati rimossi.",
 };
 
 export default it;

@@ -16797,6 +16797,28 @@ const ko: LocaleDictionary = {
   "optical.assign.undone":
     "실행 취소됨: {{episode}}이(가) 원래 자리로 돌아갔습니다.",
   "optical.assign.buttonHolds": "{{action}}; {{episodes}} 포함",
+  "optical.suggestions.badge": "{{tag}}?",
+  "optical.suggestions.buttonSuggests":
+    "{{action}}; TheDiscDB 제안: {{episode}}",
+  "optical.suggestions.suggested": "제안: {{episode}}",
+  "optical.suggestions.accept": "수락",
+  "optical.suggestions.acceptLabel":
+    "제안대로 {{episode}}을(를) {{title}}에 연결",
+  "optical.suggestions.loading": "TheDiscDB에 이 디스크의 에피소드를 묻는 중…",
+  "optical.suggestions.noRecord":
+    "TheDiscDB에 이 디스크의 에피소드가 없습니다.",
+  "optical.suggestions.otherTitle":
+    "TheDiscDB가 이 디스크를 알고 있지만 이 시리즈로는 아니므로 제안이 없습니다.",
+  "optical.suggestions.unavailable":
+    "TheDiscDB에 연결할 수 없습니다. 다음에 이 가져오기를 열 때 다시 묻습니다.",
+  "optical.suggestions.available":
+    "TheDiscDB가 이 디스크의 타이틀에 에피소드를 제안합니다. 제안을 수락하기 전에는 아무것도 연결되지 않습니다.",
+  "optical.suggestions.noMatch":
+    "TheDiscDB가 이 디스크를 알고 있지만 어떤 에피소드도 이 시리즈의 에피소드와 일치하지 않습니다.",
+  "optical.suggestions.useAll": "제안 사용",
+  "optical.suggestions.used":
+    "제안된 에피소드를 에피소드가 없던 타이틀에 연결했습니다.",
+  "optical.suggestions.undone": "실행 취소됨: 제안된 연결을 제거했습니다.",
 };
 
 export default ko;

@@ -17165,6 +17165,28 @@ const fi: LocaleDictionary = {
   "optical.assign.unlinked": "{{episode}} ei ole enää linkitetty.",
   "optical.assign.undone": "Kumottu: {{episode}} on taas siellä, missä se oli.",
   "optical.assign.buttonHolds": "{{action}}; sisältää {{episodes}}",
+  "optical.suggestions.badge": "{{tag}}?",
+  "optical.suggestions.buttonSuggests":
+    "{{action}}; TheDiscDB ehdottaa: {{episode}}",
+  "optical.suggestions.suggested": "Ehdotus: {{episode}}",
+  "optical.suggestions.accept": "Hyväksy",
+  "optical.suggestions.acceptLabel":
+    "Linkitä {{episode}} nimikkeeseen {{title}} ehdotuksen mukaan",
+  "optical.suggestions.loading":
+    "Kysytään TheDiscDB:ltä, mitä jaksoja levyllä on…",
+  "optical.suggestions.noRecord": "TheDiscDB:ssä ei ole jaksoja tälle levylle.",
+  "optical.suggestions.otherTitle":
+    "TheDiscDB tuntee levyn, mutta ei tämän sarjan levynä, joten mitään ei ehdoteta.",
+  "optical.suggestions.unavailable":
+    "TheDiscDB:hen ei saatu yhteyttä. Kysytään uudelleen, kun tämä tuonti avataan seuraavan kerran.",
+  "optical.suggestions.available":
+    "TheDiscDB ehdottaa jaksoja levyn nimikkeille. Mitään ei linkitetä, ennen kuin hyväksyt ehdotuksen.",
+  "optical.suggestions.noMatch":
+    "TheDiscDB tuntee levyn, mutta mikään sen jaksoista ei vastaa tämän sarjan jaksoja.",
+  "optical.suggestions.useAll": "Käytä ehdotuksia",
+  "optical.suggestions.used":
+    "Ehdotetut jaksot on linkitetty nimikkeisiin, joilla ei ollut jaksoa.",
+  "optical.suggestions.undone": "Kumottu: ehdotetut linkit on poistettu.",
 };
 
 export default fi;

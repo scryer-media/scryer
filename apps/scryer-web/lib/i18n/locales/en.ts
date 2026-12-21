@@ -16882,6 +16882,28 @@ const en: LocaleDictionary = {
   "optical.assign.unlinked": "{{episode}} is no longer linked.",
   "optical.assign.undone": "Undone: {{episode}} is back where it was.",
   "optical.assign.buttonHolds": "{{action}}; holds {{episodes}}",
+  "optical.suggestions.badge": "{{tag}}?",
+  "optical.suggestions.buttonSuggests":
+    "{{action}}; TheDiscDB suggests {{episode}}",
+  "optical.suggestions.suggested": "Suggested: {{episode}}",
+  "optical.suggestions.accept": "Accept",
+  "optical.suggestions.acceptLabel":
+    "Link {{episode}} to {{title}}, as suggested",
+  "optical.suggestions.loading":
+    "Asking TheDiscDB which episodes this disc holds…",
+  "optical.suggestions.noRecord": "TheDiscDB has no episodes for this disc.",
+  "optical.suggestions.otherTitle":
+    "TheDiscDB knows this disc, but not as this series, so nothing is suggested.",
+  "optical.suggestions.unavailable":
+    "TheDiscDB could not be reached. It is asked again the next time this import is opened.",
+  "optical.suggestions.available":
+    "TheDiscDB suggests episodes for this disc's titles. Nothing is linked until you accept a suggestion.",
+  "optical.suggestions.noMatch":
+    "TheDiscDB knows this disc, but none of its episodes match this series' episodes.",
+  "optical.suggestions.useAll": "Use suggestions",
+  "optical.suggestions.used":
+    "The suggested episodes are linked to the titles that had none.",
+  "optical.suggestions.undone": "Undone: the suggested links are removed.",
 };
 
 export default en;

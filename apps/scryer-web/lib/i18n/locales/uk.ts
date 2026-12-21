@@ -17235,6 +17235,27 @@ const uk: LocaleDictionary = {
   "optical.assign.unlinked": "{{episode}} більше не прив'язано.",
   "optical.assign.undone": "Скасовано: {{episode}} знову там, де був.",
   "optical.assign.buttonHolds": "{{action}}; містить {{episodes}}",
+  "optical.suggestions.badge": "{{tag}}?",
+  "optical.suggestions.buttonSuggests":
+    "{{action}}; TheDiscDB пропонує {{episode}}",
+  "optical.suggestions.suggested": "Пропозиція: {{episode}}",
+  "optical.suggestions.accept": "Прийняти",
+  "optical.suggestions.acceptLabel":
+    "Пов’язати {{episode}} з {{title}}, як запропоновано",
+  "optical.suggestions.loading": "Запит до TheDiscDB про епізоди на диску…",
+  "optical.suggestions.noRecord": "У TheDiscDB немає епізодів для цього диска.",
+  "optical.suggestions.otherTitle":
+    "TheDiscDB знає цей диск, але не як цей серіал, тож нічого не пропонує.",
+  "optical.suggestions.unavailable":
+    "Не вдалося зв’язатися з TheDiscDB. Запит повториться наступного разу, коли цей імпорт буде відкрито.",
+  "optical.suggestions.available":
+    "TheDiscDB пропонує епізоди для заголовків цього диска. Нічого не пов’язується, доки ви не приймете пропозицію.",
+  "optical.suggestions.noMatch":
+    "TheDiscDB знає цей диск, але жоден його епізод не збігається з епізодами цього серіалу.",
+  "optical.suggestions.useAll": "Використати пропозиції",
+  "optical.suggestions.used":
+    "Запропоновані епізоди пов’язано із заголовками, які їх не мали.",
+  "optical.suggestions.undone": "Скасовано: запропоновані зв’язки видалено.",
 };
 
 export default uk;

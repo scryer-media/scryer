@@ -276,4 +276,4 @@ impl DiscFolder for StoredNavigation<'_> {
 
 #[cfg(test)]
 #[path = "titles_tests.rs"]
-mod tests;
+pub(crate) mod tests;

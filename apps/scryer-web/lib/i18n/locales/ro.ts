@@ -17539,6 +17539,30 @@ const ro: LocaleDictionary = {
   "optical.assign.unlinked": "{{episode}} nu mai este legat.",
   "optical.assign.undone": "Anulat: {{episode}} este din nou unde era.",
   "optical.assign.buttonHolds": "{{action}}; conține {{episodes}}",
+  "optical.suggestions.badge": "{{tag}}?",
+  "optical.suggestions.buttonSuggests":
+    "{{action}}; TheDiscDB sugerează {{episode}}",
+  "optical.suggestions.suggested": "Sugestie: {{episode}}",
+  "optical.suggestions.accept": "Acceptă",
+  "optical.suggestions.acceptLabel":
+    "Asociază {{episode}} cu {{title}}, conform sugestiei",
+  "optical.suggestions.loading":
+    "Se întreabă TheDiscDB ce episoade conține discul…",
+  "optical.suggestions.noRecord":
+    "TheDiscDB nu are episoade pentru acest disc.",
+  "optical.suggestions.otherTitle":
+    "TheDiscDB cunoaște acest disc, dar nu ca acest serial, deci nu sugerează nimic.",
+  "optical.suggestions.unavailable":
+    "TheDiscDB nu a putut fi contactat. Va fi întrebat din nou la următoarea deschidere a acestui import.",
+  "optical.suggestions.available":
+    "TheDiscDB sugerează episoade pentru titlurile acestui disc. Nimic nu este asociat până nu accepți o sugestie.",
+  "optical.suggestions.noMatch":
+    "TheDiscDB cunoaște acest disc, dar niciunul dintre episoadele lui nu corespunde episoadelor acestui serial.",
+  "optical.suggestions.useAll": "Folosește sugestiile",
+  "optical.suggestions.used":
+    "Episoadele sugerate sunt asociate titlurilor care nu aveau niciunul.",
+  "optical.suggestions.undone":
+    "Anulat: asocierile sugerate au fost eliminate.",
 };
 
 export default ro;

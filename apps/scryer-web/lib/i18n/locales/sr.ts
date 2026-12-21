@@ -17204,6 +17204,27 @@ const sr: LocaleDictionary = {
   "optical.assign.unlinked": "{{episode}} више није повезана.",
   "optical.assign.undone": "Опозвано: {{episode}} је поново где је била.",
   "optical.assign.buttonHolds": "{{action}}; садржи {{episodes}}",
+  "optical.suggestions.badge": "{{tag}}?",
+  "optical.suggestions.buttonSuggests":
+    "{{action}}; TheDiscDB predlaže {{episode}}",
+  "optical.suggestions.suggested": "Predlog: {{episode}}",
+  "optical.suggestions.accept": "Prihvati",
+  "optical.suggestions.acceptLabel":
+    "Poveži {{episode}} sa {{title}}, kako je predloženo",
+  "optical.suggestions.loading": "Pita se TheDiscDB koje epizode disk sadrži…",
+  "optical.suggestions.noRecord": "TheDiscDB nema epizode za ovaj disk.",
+  "optical.suggestions.otherTitle":
+    "TheDiscDB poznaje ovaj disk, ali ne kao ovu seriju, pa ništa ne predlaže.",
+  "optical.suggestions.unavailable":
+    "TheDiscDB nije dostupan. Biće ponovo upitan sledeći put kada se ovaj uvoz otvori.",
+  "optical.suggestions.available":
+    "TheDiscDB predlaže epizode za naslove ovog diska. Ništa se ne povezuje dok ne prihvatite predlog.",
+  "optical.suggestions.noMatch":
+    "TheDiscDB poznaje ovaj disk, ali nijedna njegova epizoda ne odgovara epizodama ove serije.",
+  "optical.suggestions.useAll": "Koristi predloge",
+  "optical.suggestions.used":
+    "Predložene epizode su povezane sa naslovima koji ih nisu imali.",
+  "optical.suggestions.undone": "Opozvano: predložene veze su uklonjene.",
 };
 
 export default sr;

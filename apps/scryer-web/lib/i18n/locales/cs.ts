@@ -16988,6 +16988,29 @@ const cs: LocaleDictionary = {
   "optical.assign.unlinked": "{{episode}} už není propojena.",
   "optical.assign.undone": "Vráceno: {{episode}} je zpět tam, kde byla.",
   "optical.assign.buttonHolds": "{{action}}; obsahuje {{episodes}}",
+  "optical.suggestions.badge": "{{tag}}?",
+  "optical.suggestions.buttonSuggests":
+    "{{action}}; TheDiscDB navrhuje {{episode}}",
+  "optical.suggestions.suggested": "Návrh: {{episode}}",
+  "optical.suggestions.accept": "Přijmout",
+  "optical.suggestions.acceptLabel":
+    "Propojit {{episode}} s {{title}} podle návrhu",
+  "optical.suggestions.loading":
+    "Zjišťování v TheDiscDB, které epizody disk obsahuje…",
+  "optical.suggestions.noRecord":
+    "TheDiscDB pro tento disk nemá žádné epizody.",
+  "optical.suggestions.otherTitle":
+    "TheDiscDB tento disk zná, ale ne jako tento seriál, proto nic nenavrhuje.",
+  "optical.suggestions.unavailable":
+    "TheDiscDB není dostupná. Dotaz se zopakuje při příštím otevření tohoto importu.",
+  "optical.suggestions.available":
+    "TheDiscDB navrhuje epizody pro tituly tohoto disku. Nic se nepropojí, dokud návrh nepřijmete.",
+  "optical.suggestions.noMatch":
+    "TheDiscDB tento disk zná, ale žádná z jeho epizod neodpovídá epizodám tohoto seriálu.",
+  "optical.suggestions.useAll": "Použít návrhy",
+  "optical.suggestions.used":
+    "Navržené epizody jsou propojeny s tituly, které žádnou neměly.",
+  "optical.suggestions.undone": "Vráceno: navržená propojení jsou odebrána.",
 };
 
 export default cs;

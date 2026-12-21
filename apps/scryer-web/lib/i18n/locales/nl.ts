@@ -17294,6 +17294,30 @@ const nl: LocaleDictionary = {
   "optical.assign.undone":
     "Ongedaan gemaakt: {{episode}} staat weer waar het stond.",
   "optical.assign.buttonHolds": "{{action}}; bevat {{episodes}}",
+  "optical.suggestions.badge": "{{tag}}?",
+  "optical.suggestions.buttonSuggests":
+    "{{action}}; TheDiscDB stelt {{episode}} voor",
+  "optical.suggestions.suggested": "Voorstel: {{episode}}",
+  "optical.suggestions.accept": "Accepteren",
+  "optical.suggestions.acceptLabel":
+    "{{episode}} koppelen aan {{title}}, zoals voorgesteld",
+  "optical.suggestions.loading":
+    "TheDiscDB wordt gevraagd welke afleveringen de schijf bevat…",
+  "optical.suggestions.noRecord":
+    "TheDiscDB heeft geen afleveringen voor deze schijf.",
+  "optical.suggestions.otherTitle":
+    "TheDiscDB kent deze schijf, maar niet als deze serie, dus er wordt niets voorgesteld.",
+  "optical.suggestions.unavailable":
+    "TheDiscDB was niet bereikbaar. Er wordt opnieuw gevraagd wanneer deze import weer wordt geopend.",
+  "optical.suggestions.available":
+    "TheDiscDB stelt afleveringen voor bij de titels van deze schijf. Er wordt niets gekoppeld tot je een voorstel accepteert.",
+  "optical.suggestions.noMatch":
+    "TheDiscDB kent deze schijf, maar geen van de afleveringen komt overeen met die van deze serie.",
+  "optical.suggestions.useAll": "Voorstellen gebruiken",
+  "optical.suggestions.used":
+    "De voorgestelde afleveringen zijn gekoppeld aan de titels die er nog geen hadden.",
+  "optical.suggestions.undone":
+    "Ongedaan gemaakt: de voorgestelde koppelingen zijn verwijderd.",
 };
 
 export default nl;

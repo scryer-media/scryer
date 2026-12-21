@@ -17209,6 +17209,29 @@ const ja: LocaleDictionary = {
   "optical.assign.undone":
     "元に戻しました: {{episode}} は元の場所に戻りました。",
   "optical.assign.buttonHolds": "{{action}}、{{episodes}} を含む",
+  "optical.suggestions.badge": "{{tag}}？",
+  "optical.suggestions.buttonSuggests":
+    "{{action}}。TheDiscDB の候補: {{episode}}",
+  "optical.suggestions.suggested": "候補: {{episode}}",
+  "optical.suggestions.accept": "採用",
+  "optical.suggestions.acceptLabel":
+    "候補どおり {{episode}} を {{title}} にリンク",
+  "optical.suggestions.loading":
+    "このディスクのエピソードを TheDiscDB に問い合わせています…",
+  "optical.suggestions.noRecord":
+    "TheDiscDB にこのディスクのエピソードはありません。",
+  "optical.suggestions.otherTitle":
+    "TheDiscDB はこのディスクを知っていますが、このシリーズのものではないため、候補はありません。",
+  "optical.suggestions.unavailable":
+    "TheDiscDB に接続できませんでした。次にこのインポートを開いたときに再度問い合わせます。",
+  "optical.suggestions.available":
+    "TheDiscDB がこのディスクのタイトルにエピソードの候補を示しています。候補を採用するまで何もリンクされません。",
+  "optical.suggestions.noMatch":
+    "TheDiscDB はこのディスクを知っていますが、どのエピソードもこのシリーズのエピソードと一致しません。",
+  "optical.suggestions.useAll": "候補を使う",
+  "optical.suggestions.used":
+    "候補のエピソードを、エピソードのないタイトルにリンクしました。",
+  "optical.suggestions.undone": "元に戻しました: 候補のリンクを外しました。",
 };
 
 export default ja;

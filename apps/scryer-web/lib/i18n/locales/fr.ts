@@ -17573,6 +17573,29 @@ const fr: LocaleDictionary = {
   "optical.assign.unlinked": "{{episode}} n'est plus lié.",
   "optical.assign.undone": "Annulé : {{episode}} est revenu à sa place.",
   "optical.assign.buttonHolds": "{{action}} ; contient {{episodes}}",
+  "optical.suggestions.badge": "{{tag}} ?",
+  "optical.suggestions.buttonSuggests":
+    "{{action}} ; TheDiscDB suggère {{episode}}",
+  "optical.suggestions.suggested": "Suggestion : {{episode}}",
+  "optical.suggestions.accept": "Accepter",
+  "optical.suggestions.acceptLabel":
+    "Associer {{episode}} à {{title}}, comme suggéré",
+  "optical.suggestions.loading":
+    "Interrogation de TheDiscDB sur les épisodes du disque…",
+  "optical.suggestions.noRecord": "TheDiscDB n’a aucun épisode pour ce disque.",
+  "optical.suggestions.otherTitle":
+    "TheDiscDB connaît ce disque, mais pas pour cette série : rien n’est suggéré.",
+  "optical.suggestions.unavailable":
+    "TheDiscDB est injoignable. La question sera posée à nouveau à la prochaine ouverture de cette importation.",
+  "optical.suggestions.available":
+    "TheDiscDB suggère des épisodes pour les titres de ce disque. Rien n’est associé tant que vous n’acceptez pas une suggestion.",
+  "optical.suggestions.noMatch":
+    "TheDiscDB connaît ce disque, mais aucun de ses épisodes ne correspond à ceux de cette série.",
+  "optical.suggestions.useAll": "Utiliser les suggestions",
+  "optical.suggestions.used":
+    "Les épisodes suggérés sont associés aux titres qui n’en avaient pas.",
+  "optical.suggestions.undone":
+    "Annulé : les associations suggérées sont retirées.",
 };
 
 export default fr;

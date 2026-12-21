@@ -98,6 +98,15 @@ turns on the fallback to it, or asks about it.
    - Find the library title: `FindTitle.graphql`. Its `qualityProfileId`
      is the one the read uses. For a series, `OpticalTitleEpisodes.graphql`
      lists its episodes.
+   - For a series Blu-ray, `OpticalEpisodeSuggestions.graphql` pages
+     TheDiscDB's season and episode for titles (50 a page, follow
+     `endCursor`), once a library title is chosen. `status` is `OFF` while
+     the TheDiscDB lookup setting is off (nothing is sent), `NOT_SERIES`,
+     `NO_RECORD`, `OTHER_TITLE` (the disc is known, but not as this series
+     by its TMDB or IMDb id), `UNAVAILABLE` (asked again next time) or
+     `AVAILABLE`. A suggestion is only a suggestion: match it to the
+     series' own season and episode numbers, show it, and link nothing the
+     operator has not accepted.
 
 6. **Start the read.** `StartOpticalImport.graphql` with the import, the
    library title and its quality profile. To force one reader for this

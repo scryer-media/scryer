@@ -15513,6 +15513,25 @@ const zh_TW: LocaleDictionary = {
   "optical.assign.unlinked": "{{episode}} 已取消連結。",
   "optical.assign.undone": "已復原：{{episode}} 已回到原處。",
   "optical.assign.buttonHolds": "{{action}}；包含 {{episodes}}",
+  "optical.suggestions.badge": "{{tag}}？",
+  "optical.suggestions.buttonSuggests":
+    "{{action}}；TheDiscDB 建議 {{episode}}",
+  "optical.suggestions.suggested": "建議：{{episode}}",
+  "optical.suggestions.accept": "接受",
+  "optical.suggestions.acceptLabel": "依建議將 {{episode}} 連結到 {{title}}",
+  "optical.suggestions.loading": "正在向 TheDiscDB 查詢此光碟包含的影集集數…",
+  "optical.suggestions.noRecord": "TheDiscDB 沒有此光碟的集數。",
+  "optical.suggestions.otherTitle":
+    "TheDiscDB 收錄了此光碟，但不是此影集的光碟，因此沒有建議。",
+  "optical.suggestions.unavailable":
+    "無法連線至 TheDiscDB。下次開啟此匯入時會再次查詢。",
+  "optical.suggestions.available":
+    "TheDiscDB 為此光碟的標題建議了集數。在您接受建議之前，不會連結任何內容。",
+  "optical.suggestions.noMatch":
+    "TheDiscDB 收錄了此光碟，但其中沒有任何一集與此影集的集數相符。",
+  "optical.suggestions.useAll": "使用建議",
+  "optical.suggestions.used": "建議的集數已連結到原本沒有集數的標題。",
+  "optical.suggestions.undone": "已復原：已移除建議的連結。",
 };
 
 export default zh_TW;

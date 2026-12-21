@@ -16936,6 +16936,27 @@ const tr: LocaleDictionary = {
   "optical.assign.unlinked": "{{episode}} artık bağlı değil.",
   "optical.assign.undone": "Geri alındı: {{episode}} eski yerinde.",
   "optical.assign.buttonHolds": "{{action}}; {{episodes}} içeriyor",
+  "optical.suggestions.badge": "{{tag}}?",
+  "optical.suggestions.buttonSuggests":
+    "{{action}}; TheDiscDB önerisi: {{episode}}",
+  "optical.suggestions.suggested": "Öneri: {{episode}}",
+  "optical.suggestions.accept": "Kabul et",
+  "optical.suggestions.acceptLabel":
+    "{{episode}} bölümünü önerildiği gibi {{title}} ile bağla",
+  "optical.suggestions.loading": "Diskteki bölümler TheDiscDB'ye soruluyor…",
+  "optical.suggestions.noRecord": "TheDiscDB'de bu disk için bölüm yok.",
+  "optical.suggestions.otherTitle":
+    "TheDiscDB bu diski tanıyor ancak bu dizi olarak değil, bu yüzden öneri yok.",
+  "optical.suggestions.unavailable":
+    "TheDiscDB'ye ulaşılamadı. Bu içe aktarma bir sonraki açılışta yeniden sorulacak.",
+  "optical.suggestions.available":
+    "TheDiscDB bu diskin başlıkları için bölüm öneriyor. Bir öneriyi kabul edene kadar hiçbir şey bağlanmaz.",
+  "optical.suggestions.noMatch":
+    "TheDiscDB bu diski tanıyor ancak bölümlerinin hiçbiri bu dizinin bölümleriyle eşleşmiyor.",
+  "optical.suggestions.useAll": "Önerileri kullan",
+  "optical.suggestions.used":
+    "Önerilen bölümler, bölümü olmayan başlıklara bağlandı.",
+  "optical.suggestions.undone": "Geri alındı: önerilen bağlantılar kaldırıldı.",
 };
 
 export default tr;
