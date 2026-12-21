@@ -2,9 +2,9 @@
 name = "scryer-nab"
 version = "0.1.0"
 edition.workspace = true
-description = "Newznab and Torznab protocol engine shared by Scryer and its indexer plugins"
+description = "Newznab and Torznab protocol engine for Scryer's native indexers"
 license = "GPL-3.0-only"
-repository = "https://github.com/scryer-media/scryer"
+publish = false
 
 [dependencies]
 scryer-plugin-sdk = { version = "3.20.0", path = "../scryer-plugin-sdk" }
