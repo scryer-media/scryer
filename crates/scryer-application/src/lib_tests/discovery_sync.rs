@@ -8470,7 +8470,6 @@ fn test_discovery_title() -> DiscoveryTitle {
         target_key: "tmdb:movie:604".to_string(),
         target_kind: "movie".to_string(),
         resolved: false,
-        resolved_title_id: String::new(),
         display_title: "Another Example Movie".to_string(),
         original_title: String::new(),
         original_language: None,

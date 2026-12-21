@@ -12,7 +12,6 @@ fragment DiscoveryCollectionCompletionTitleFields on DiscoveryCollectionCompleti
   target_key
   target_kind
   resolved
-  resolved_title_id
   display_title
   original_title
   year

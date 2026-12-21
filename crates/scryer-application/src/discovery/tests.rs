@@ -793,7 +793,6 @@ fn discovery_item_records_do_not_persist_smg_resolved_title_id_as_local_fk() {
         target_key: "tmdb:movie:603".to_string(),
         target_kind: "movie".to_string(),
         resolved: true,
-        resolved_title_id: "smg-title-603".to_string(),
         display_title: "The Example".to_string(),
         ..DiscoveryTitle::default()
     };

@@ -22,7 +22,6 @@ fragment DiscoveryDashboardTitleFields on DiscoveryDashboardTitle {
   target_key
   target_kind
   resolved
-  resolved_title_id
   display_title
   original_title
   original_language

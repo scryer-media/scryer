@@ -624,7 +624,6 @@ pub struct DiscoveryTitle {
     pub target_key: String,
     pub target_kind: String,
     pub resolved: bool,
-    pub resolved_title_id: String,
     pub display_title: String,
     pub original_title: String,
     /// The target's original language as SMG reports it. Only the public
