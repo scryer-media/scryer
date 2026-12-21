@@ -6715,6 +6715,7 @@ dependencies = [
  "ciborium",
  "coset",
  "passkey-types",
+ "scryer-codec",
  "serde",
  "serde_json",
  "thiserror 2.0.21",
