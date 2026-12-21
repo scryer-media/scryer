@@ -244,7 +244,7 @@ async fn encode_response(response: Option<CapturedIndexerHttpResponse>) -> AppRe
     tokio::task::spawn_blocking(move || {
         let (status, headers, body) = match response {
             Some(response) => (Some(response.status), response.headers, response.body),
-            None => (None, Vec::new(), Vec::new()),
+            None => (None, Vec::new(), Default::default()),
         };
         let envelope = StoredResponseEnvelope {
             version: PAYLOAD_FORMAT_VERSION,
@@ -337,7 +337,7 @@ fn decode_response(payload: &[u8]) -> AppResult<Option<CapturedIndexerHttpRespon
     Ok(envelope.status.map(|status| CapturedIndexerHttpResponse {
         status,
         headers,
-        body,
+        body: body.into(),
     }))
 }
 
@@ -563,7 +563,7 @@ mod tests {
                         value: b"should-not-persist".to_vec(),
                     },
                 ],
-                body: vec![0, 1, 255, b'x'],
+                body: vec![0, 1, 255, b'x'].into(),
             }),
             occurred_at,
         }
@@ -591,7 +591,7 @@ mod tests {
                     value: b"session=secret".to_vec(),
                 },
             ],
-            body: vec![0, 1, 255, b'x'],
+            body: vec![0, 1, 255, b'x'].into(),
         }))
         .await
         .expect("response encodes as zstd");

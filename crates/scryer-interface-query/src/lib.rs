@@ -1235,7 +1235,7 @@ mod indexer_error_payload_tests {
                         value: vec![255],
                     },
                 ],
-                body: vec![255, 0],
+                body: vec![255, 0].into(),
             }),
         });
 

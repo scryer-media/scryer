@@ -11,6 +11,8 @@ use std::future::Future;
 use scryer_plugin_sdk::PluginNewznabProfile;
 use scryer_plugin_sdk::host::{PluginHttpRequest, PluginHttpResponse};
 
+use crate::body::{FeedBody, SharedHttpResponse};
+
 /// Severity of one engine diagnostic.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum LogLevel {
@@ -71,6 +73,18 @@ pub trait NabContext {
         request: PluginHttpRequest,
     ) -> impl Future<Output = Result<PluginHttpResponse, TransportError>>;
 
+    /// [`NabContext::http`], answering with a body the host may still hold.
+    /// This is what the engine calls. The default moves the body `http`
+    /// returned; a host that keeps a response of its own overrides it so both
+    /// read one buffer.
+    fn http_shared(
+        &self,
+        request: PluginHttpRequest,
+    ) -> impl Future<Output = Result<SharedHttpResponse, TransportError>> {
+        let response = self.http(request);
+        async move { response.await.map(SharedHttpResponse::from) }
+    }
+
     /// Yield until `duration_ms` of monotonic time has passed.
     fn sleep(&self, duration_ms: u64) -> impl Future<Output = ()>;
 
@@ -115,7 +129,7 @@ pub trait NabContext {
     /// [`NabContext::is_cancelled`].
     fn read_feed_body<T: Send + 'static>(
         &self,
-        body: String,
+        body: FeedBody,
         read: impl FnOnce(&str, Option<&PluginNewznabProfile>, &dyn Fn() -> bool) -> T
         + Send
         + 'static,

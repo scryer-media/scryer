@@ -11,7 +11,8 @@ use std::time::Instant;
 
 use scryer_nab::providers::NabProvider;
 use scryer_nab::{
-    InvalidProviderProfile, LogLevel, NabContext, PluginNewznabProfile, TransportError,
+    FeedBody, InvalidProviderProfile, LogLevel, NabContext, PluginNewznabProfile,
+    SharedHttpResponse, TransportError,
 };
 use scryer_plugin_sdk::host::{PluginHttpRequest, PluginHttpResponse};
 
@@ -93,6 +94,15 @@ impl NabContext for NativeNabContext<'_> {
         &self,
         request: PluginHttpRequest,
     ) -> impl Future<Output = Result<PluginHttpResponse, TransportError>> {
+        let response = self.host.native_http(request);
+        async move { response.await.map(PluginHttpResponse::from) }
+    }
+
+    /// The body is the buffer the host read, which error capture keeps too.
+    fn http_shared(
+        &self,
+        request: PluginHttpRequest,
+    ) -> impl Future<Output = Result<SharedHttpResponse, TransportError>> {
         self.host.native_http(request)
     }
 
@@ -157,7 +167,7 @@ impl NabContext for NativeNabContext<'_> {
     /// [`NativeReadStop`]: crate::wasmtime_host::component_host::NativeReadStop
     fn read_feed_body<T: Send + 'static>(
         &self,
-        body: String,
+        body: FeedBody,
         read: impl FnOnce(&str, Option<&PluginNewznabProfile>, &dyn Fn() -> bool) -> T
         + Send
         + 'static,
@@ -230,7 +240,7 @@ mod tests {
         let ctx = context(&host);
         let caller = std::thread::current().id();
         let (signal, signalled) = std::sync::mpsc::channel::<()>();
-        let read = ctx.read_feed_body("x".repeat(BLOCKING_READ_BYTES), move |body, _, _| {
+        let read = ctx.read_feed_body("x".repeat(BLOCKING_READ_BYTES).into(), move |body, _, _| {
             // The sibling signals only while this task is still polled; a read
             // that held the task would wait out the bound and see nothing.
             let heard = signalled.recv_timeout(Duration::from_secs(60)).is_ok();
@@ -248,7 +258,7 @@ mod tests {
         let ctx = context(&host);
         let caller = std::thread::current().id();
         let output = ctx
-            .read_feed_body("x".repeat(BLOCKING_READ_BYTES - 1), move |body, _, _| {
+            .read_feed_body("x".repeat(BLOCKING_READ_BYTES - 1).into(), move |body, _, _| {
                 (body.len(), std::thread::current().id() == caller)
             })
             .await;
@@ -262,7 +272,7 @@ mod tests {
         host.bind_cancellation(token.clone());
         let ctx = context(&host);
         let output = ctx
-            .read_feed_body("x".repeat(BLOCKING_READ_BYTES), move |_, _, should_stop| {
+            .read_feed_body("x".repeat(BLOCKING_READ_BYTES).into(), move |_, _, should_stop| {
                 let before = should_stop();
                 token.cancel();
                 (before, should_stop())
@@ -276,7 +286,7 @@ mod tests {
         let host = host(Duration::ZERO);
         let ctx = context(&host);
         let output = ctx
-            .read_feed_body("x".repeat(BLOCKING_READ_BYTES), |_, _, should_stop| {
+            .read_feed_body("x".repeat(BLOCKING_READ_BYTES).into(), |_, _, should_stop| {
                 should_stop()
             })
             .await;
@@ -294,7 +304,7 @@ mod tests {
             feed_bytes: AtomicUsize::new(0),
         };
         let output = ctx
-            .read_feed_body("x".repeat(BLOCKING_READ_BYTES), |_, read_profile, _| {
+            .read_feed_body("x".repeat(BLOCKING_READ_BYTES).into(), |_, read_profile, _| {
                 read_profile.map(|read_profile| read_profile as *const PluginNewznabProfile as usize)
             })
             .await;

@@ -366,7 +366,7 @@ fn invalid_utf8_is_replaced_rather_than_refused() {
     let mut bytes = b"<rss><channel><item><title>Example.".to_vec();
     bytes.push(0xff);
     bytes.extend_from_slice(b"</title></item></channel></rss>");
-    let body = body_text(bytes);
+    let body = FeedBody::from(bytes::Bytes::from(bytes));
     let page = page(&body);
     assert_eq!(page.results[0].title, "Example.\u{fffd}");
 }
@@ -375,7 +375,7 @@ fn invalid_utf8_is_replaced_rather_than_refused() {
 fn valid_utf8_is_kept_without_a_copy() {
     let bytes = "<rss><channel/></rss>".as_bytes().to_vec();
     let pointer = bytes.as_ptr();
-    let body = body_text(bytes);
+    let body = FeedBody::from(bytes::Bytes::from(bytes));
     assert_eq!(body.as_ptr(), pointer);
 }
 

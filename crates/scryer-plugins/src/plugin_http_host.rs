@@ -3,6 +3,7 @@ use std::io::Read;
 use std::sync::{Arc, LazyLock, Mutex, mpsc};
 use std::time::{Duration, Instant};
 
+use bytes::Bytes;
 use glob::Pattern;
 use quick_xml::events::Event;
 use reqwest::blocking::Client;
@@ -330,7 +331,7 @@ pub(crate) struct ProxyPolicy {
 struct ProxiedHttpResponse {
     status_code: u16,
     headers: BTreeMap<String, String>,
-    body: Vec<u8>,
+    body: Bytes,
     captured_response: CapturedIndexerHttpResponse,
     terminal_error: Option<String>,
 }
@@ -913,7 +914,7 @@ impl PluginHttpHost {
         let status_code = status.as_u16();
         let headers = response_headers(&response);
         let captured_headers = captured_response_headers(&response);
-        let direct_body = read_response_body(response, max_http_response_bytes)?;
+        let direct_body = Bytes::from(read_response_body(response, max_http_response_bytes)?);
         let captured = CapturedIndexerHttpResponse {
             status: status_code,
             headers: captured_headers,
@@ -936,7 +937,7 @@ impl PluginHttpHost {
                 response_bytes,
                 "plugin HTTP request skipped proxy after direct rate limit"
             );
-            return Ok(direct_body);
+            return Ok(direct_body.into());
         }
 
         if let Some(policy) = proxy_policy
@@ -1024,7 +1025,7 @@ impl PluginHttpHost {
             if let Some(error) = solved.terminal_error {
                 return Err(error.into());
             }
-            return Ok(solved.body);
+            return Ok(solved.body.into());
         }
 
         let response_bytes = direct_body.len();
@@ -1038,7 +1039,7 @@ impl PluginHttpHost {
         );
         // Every status keeps its body: a plugin reads the status separately,
         // and an error body is often the only account of what went wrong.
-        Ok(direct_body)
+        Ok(direct_body.into())
     }
 
     pub(crate) fn status_code(&self, plugin_id: &str) -> HostResult<u16> {
@@ -1925,7 +1926,7 @@ fn execute_challenge_solver_request(
         });
     }
     let solved_final_url = solution.url.as_deref().map(solver::sanitized_url_for_log);
-    let solved_body = solution.response.clone().unwrap_or_default().into_bytes();
+    let solved_body = Bytes::from(solution.response.clone().unwrap_or_default());
     let headers = solver::safe_solution_response_headers(solution.headers.as_ref());
     let solved_response = |terminal_error| ProxiedHttpResponse {
         status_code: solution_status,
@@ -2007,7 +2008,7 @@ fn execute_challenge_solver_request(
         let status = retry.status();
         let headers = response_headers(&retry);
         let captured_headers = captured_response_headers(&retry);
-        let body = read_response_body(retry, max_http_response_bytes)?;
+        let body = Bytes::from(read_response_body(retry, max_http_response_bytes)?);
         if let Some(tally) = tally {
             tally.note_response(&CapturedIndexerHttpResponse {
                 status: status.as_u16(),
@@ -3289,7 +3290,7 @@ mod tests {
         CapturedIndexerHttpResponse {
             status: 401,
             headers: Vec::new(),
-            body: b"unauthorized".to_vec(),
+            body: b"unauthorized".to_vec().into(),
         }
     }
 
@@ -3464,7 +3465,7 @@ mod tests {
         assert_eq!(errors.len(), 2);
         assert_eq!(errors[1].response.as_ref().unwrap().status, 200);
         assert_eq!(
-            errors[1].response.as_ref().unwrap().body,
+            errors[1].response.as_ref().unwrap().body.as_ref(),
             b"malformed plugin result"
         );
         assert_eq!(
@@ -4157,7 +4158,7 @@ mod tests {
         .expect("Trawl plugin solve should succeed");
 
         assert_eq!(solved.status_code, 200);
-        assert_eq!(solved.body, b"<html>Trawl</html>");
+        assert_eq!(solved.body.as_ref(), b"<html>Trawl</html>");
         assert!(solved.headers.is_empty());
         assert_eq!(
             stats.sent(),
@@ -4289,7 +4290,7 @@ mod tests {
         .expect("Byparr session refetch should succeed");
 
         assert_eq!(solved.status_code, 200);
-        assert_eq!(solved.body, b"<rss></rss>");
+        assert_eq!(solved.body.as_ref(), b"<rss></rss>");
         assert_eq!(
             stats.sent(),
             2,

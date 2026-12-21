@@ -6534,6 +6534,7 @@ dependencies = [
 name = "scryer-nab"
 version = "0.1.0"
 dependencies = [
+ "bytes",
  "http",
  "httpdate",
  "quick-xml",
@@ -6600,6 +6601,7 @@ dependencies = [
  "aws-lc-rs",
  "base64 0.23.1",
  "blake3",
+ "bytes",
  "chrono",
  "crc-turbo",
  "futures-util",

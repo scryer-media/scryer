@@ -4355,7 +4355,9 @@ pub struct CapturedIndexerHttpHeader {
 pub struct CapturedIndexerHttpResponse {
     pub status: u16,
     pub headers: Vec<CapturedIndexerHttpHeader>,
-    pub body: Vec<u8>,
+    /// Shared with whoever else reads the same response, so keeping it here
+    /// holds no second copy.
+    pub body: bytes::Bytes,
 }
 
 #[derive(Clone, Debug)]

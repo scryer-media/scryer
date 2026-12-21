@@ -610,7 +610,7 @@ impl IndexerCapsSnapshotRefresher for DirectNabCapsSnapshotRefresher {
         let captured = CapturedIndexerHttpResponse {
             status: status.as_u16(),
             headers: Vec::new(),
-            body,
+            body: body.into(),
         };
         tally.note_response(&captured);
         let body = captured.body;

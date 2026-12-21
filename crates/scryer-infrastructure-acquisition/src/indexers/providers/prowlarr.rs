@@ -959,7 +959,7 @@ async fn captured_response(
     Ok(CapturedIndexerHttpResponse {
         status,
         headers,
-        body,
+        body: body.into(),
     })
 }
 
@@ -3071,7 +3071,10 @@ mod tests {
         let errors = repository.errors.lock().await;
         assert_eq!(errors.len(), 2);
         assert_eq!(errors[1].response.as_ref().unwrap().status, 200);
-        assert_eq!(errors[1].response.as_ref().unwrap().body, b"not-json");
+        assert_eq!(
+            errors[1].response.as_ref().unwrap().body.as_ref(),
+            b"not-json"
+        );
         assert_eq!(
             errors[1].classification,
             scryer_application::IndexerErrorClassification::Unknown

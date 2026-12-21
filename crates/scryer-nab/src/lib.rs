@@ -34,6 +34,7 @@ use serde::{Deserialize, Serialize};
 use unicode_normalization::{UnicodeNormalization, char::is_combining_mark};
 use url::Url;
 
+mod body;
 #[cfg(test)]
 mod cancellation_tests;
 mod codec;
@@ -46,6 +47,7 @@ mod redact;
 #[cfg(test)]
 mod test_alloc;
 
+pub use body::{FeedBody, SharedHttpResponse};
 pub use context::{InvalidProviderProfile, LogLevel, NabContext, TransportError};
 pub use error::{NabError, NabErrorCode, StateError};
 pub use gates::{
@@ -740,7 +742,7 @@ fn feed_options<C: NabContext>(
 /// Read one search page's body once and decide it.
 async fn read_search_page<C: NabContext>(
     ctx: &C,
-    body: String,
+    body: FeedBody,
     status: u16,
     options: FeedOptions<'_>,
 ) -> Result<Result<FeedPage, PageFault>, Error> {
@@ -755,7 +757,7 @@ async fn read_search_page<C: NabContext>(
 /// [`Error::Cancelled`]. The body is moved in and released with the read.
 async fn read_feed<C: NabContext>(
     ctx: &C,
-    body: String,
+    body: FeedBody,
     options: FeedOptions<'_>,
 ) -> Result<ParsedFeed, Error> {
     let FeedOptions {
@@ -3024,7 +3026,7 @@ async fn execute_search<C: NabContext>(
     additional_params: &str,
     behavior: &NewznabHttpBehavior,
     exact_values: bool,
-) -> Result<(u16, String), Error> {
+) -> Result<(u16, FeedBody), Error> {
     let url = build_search_url_with_values(
         endpoint,
         search_type,
@@ -3067,13 +3069,8 @@ pub async fn polite_http_get<C: NabContext>(
     accept: &str,
     behavior: &NewznabHttpBehavior,
 ) -> Result<(u16, String), Error> {
-    polite_http_get_redacting(ctx, url, accept, behavior, &[]).await
-}
-
-/// A response body as text, without a copy when it is valid UTF-8.
-fn body_text(body: Vec<u8>) -> String {
-    String::from_utf8(body)
-        .unwrap_or_else(|error| String::from_utf8_lossy(error.as_bytes()).into_owned())
+    let (status, body) = polite_http_get_redacting(ctx, url, accept, behavior, &[]).await?;
+    Ok((status, body.into_string()))
 }
 
 /// [`polite_http_get`], additionally keeping `secrets` (the plugin's own
@@ -3084,7 +3081,7 @@ async fn polite_http_get_redacting<C: NabContext>(
     accept: &str,
     behavior: &NewznabHttpBehavior,
     secrets: &[&str],
-) -> Result<(u16, String), Error> {
+) -> Result<(u16, FeedBody), Error> {
     let logged_url = redact_url_for_log_with_secrets(url, secrets);
     let mut total_wait = Duration::ZERO;
     let mut attempt = 1usize;
@@ -3145,7 +3142,7 @@ async fn polite_http_get_redacting<C: NabContext>(
             ("User-Agent".to_string(), behavior.user_agent.clone()),
         ]);
         let resp = match ctx
-            .http(PluginHttpRequest {
+            .http_shared(PluginHttpRequest {
                 method: Some("GET".to_string()),
                 url: url.to_string(),
                 headers,
@@ -3170,7 +3167,7 @@ async fn polite_http_get_redacting<C: NabContext>(
 
         let status = resp.status;
         let headers = capture_known_headers(&resp);
-        let body = body_text(resp.body);
+        let body = FeedBody::from(resp.body);
 
         log!(
             ctx,
@@ -3467,7 +3464,7 @@ fn snapshot_for_budget(
     )
 }
 
-fn capture_known_headers(response: &PluginHttpResponse) -> HashMap<String, String> {
+fn capture_known_headers(response: &SharedHttpResponse) -> HashMap<String, String> {
     let mut headers = HashMap::new();
     for name in [
         "date",
@@ -4631,11 +4628,12 @@ async fn fetch_capabilities<C: NabContext>(
         params.push(("apikey".to_string(), config.api_key.clone()));
     }
     let url = append_query_pairs(endpoint, &params);
-    let (status, body) = polite_http_get(
+    let (status, body) = polite_http_get_redacting(
         ctx,
         &url,
         "application/rss+xml, application/xml, text/xml",
         &config.http_behavior,
+        &[],
     )
     .await?;
     if !(200..300).contains(&status) {
