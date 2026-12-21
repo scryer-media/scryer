@@ -3341,7 +3341,10 @@ mod request_hash_golden_tests {
             String::from_utf8(serde_json::to_vec(&main).unwrap()).unwrap(),
             r#"{"wanted_kind":"missing","title_id":"title-0001"}"#
         );
-        assert_eq!(sequence_search_request_hash(&main).unwrap(), "__GOLDEN__");
+        assert_eq!(
+            sequence_search_request_hash(&main).unwrap(),
+            "43c8c42a8f5a8a25fb053272965fc12678a70a5e58a58012d573a1367aab670c"
+        );
 
         let added = SequenceSearchRequest {
             wanted_kind: "cutoff_upgrade".to_string(),

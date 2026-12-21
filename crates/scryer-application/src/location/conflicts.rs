@@ -4394,7 +4394,7 @@ mod preview_fingerprint_golden_tests {
         ];
         assert_eq!(
             String::from_utf8(serde_json::to_vec(&(&request, &fingerprints)).unwrap()).unwrap(),
-            "__GOLDEN__"
+            r#"[{"pending_import_ids":["pending-2","pending-1"],"policy":"keep_one","leftovers":"media_only"},[["pending-2","abc123"],["pending-1","LOCATION_CONFLICT_PLAN_FAILED"]]]"#
         );
         assert_eq!(
             conflict_preview_fingerprint(&request, &fingerprints).unwrap(),

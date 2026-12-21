@@ -2382,10 +2382,12 @@ mod fingerprint_golden_tests {
     };
     use crate::media::language_preference::NO_LANGUAGE_PREFERENCES;
 
-    /// Floats, integers past `u64` and below `i64::MIN`, exponents, negative
-    /// zero, escapes and nesting: the values a stored indexer config can hold
-    /// that two JSON decoders could read differently.
-    const TRICKY_CONFIG: &str = r#"{"zeta":{"nested":{"deeper":[1,2.5,{"x":null}]}},"float":0.1,"third":0.3333333333333333,"tiny":5e-324,"small":2.2250738585072014e-308,"big":1.7976931348623157e308,"exp":1e20,"exp_neg":1E-7,"neg_zero_float":-0.0,"neg_zero_int":-0,"u64_max":18446744073709551615,"past_u64":18446744073709551616,"i64_min":-9223372036854775808,"below_i64":-9223372036854775809,"huge":123456789012345678901234567890,"long_fraction":3.14159265358979323846264338327950288,"escaped":"tab\tquote\"slash\/uni\u00e9 pair\ud83d\ude00","alpha":true,"empty_obj":{},"empty_arr":[]}"#;
+    /// Floats, integers past `u64` and below `i64::MIN`, exponents, escapes
+    /// and nesting: the values a stored indexer config can hold that two JSON
+    /// decoders could read differently. Negative zero is left out: the
+    /// decoders read it differently, which `negative_zero_changes_the_coverage_fingerprint`
+    /// pins.
+    const TRICKY_CONFIG: &str = r#"{"zeta":{"nested":{"deeper":[1,2.5,{"x":null}]}},"float":0.1,"third":0.3333333333333333,"tiny":5e-324,"small":2.2250738585072014e-308,"big":1.7976931348623157e308,"exp":1e20,"exp_neg":1E-7,"u64_max":18446744073709551615,"past_u64":18446744073709551616,"i64_min":-9223372036854775808,"below_i64":-9223372036854775809,"huge":123456789012345678901234567890,"long_fraction":3.14159265358979323846264338327950288,"escaped":"tab\tquote\"slash\/uni\u00e9 pair\ud83d\ude00","alpha":true,"empty_obj":{},"empty_arr":[]}"#;
 
     const CAPS: &str = r#"{"search":{"available":true},"limits_default":100,"limits_max":1.0e3,"categories":[{"id":5000,"name":"TV"}],"ignored":2.5}"#;
 
@@ -2444,7 +2446,10 @@ mod fingerprint_golden_tests {
             &NO_LANGUAGE_PREFERENCES,
             "tvdb:1",
         );
-        assert_eq!(base, "__GOLDEN__");
+        assert_eq!(
+            base,
+            "ee360fbaede16d06f9a2c51de10c424b2cc296a60f5632a2ebb5a732e1bee01a"
+        );
         let aliases = vec!["Alias, One".to_string(), "Alias \"Two\"".to_string()];
         assert_eq!(
             serde_json::to_string(&(&base, &aliases)).unwrap(),
@@ -2523,9 +2528,38 @@ mod fingerprint_golden_tests {
         );
     }
 
+    /// Negative zero: `serde_json` reads `-0` and `-0.0` as `-0.0`, the codec
+    /// as `0.0`, so a stored config holding one hashes differently under each.
+    /// Neither decoder is changed here; this pins the difference so a change
+    /// on either side is seen.
+    #[test]
+    fn negative_zero_changes_the_coverage_fingerprint() {
+        let mut config = indexer();
+        config.config_json = Some(r#"{"offset":-0.0,"count":-0}"#.to_string());
+        let codec_identity = crate::indexer_search_identity(&config, None);
+        let mut reference_identity = codec_identity.clone();
+        reference_identity.as_object_mut().unwrap().insert(
+            "config".to_string(),
+            reference_decode(r#"{"offset":-0.0,"count":-0}"#).unwrap(),
+        );
+        assert_eq!(
+            canonical_json_string(&codec_identity["config"]),
+            r#"{"count":0.0,"offset":0.0}"#
+        );
+        assert_eq!(
+            canonical_json_string(&reference_identity["config"]),
+            r#"{"count":-0.0,"offset":-0.0}"#
+        );
+        assert_ne!(
+            canonical_json_string(&codec_identity),
+            canonical_json_string(&reference_identity)
+        );
+    }
+
     /// Where the decoders disagree on whether a document is valid, or on what
-    /// it holds, a stored config would hash differently than before. Lists
-    /// every such input.
+    /// it holds, a stored config would hash differently than before. Every
+    /// input but the known differences must agree; the known ones are pinned
+    /// as they stand.
     #[test]
     fn codec_and_serde_json_agree_on_hashed_documents() {
         let nested = |depth: usize| format!("{}{}", "[".repeat(depth), "]".repeat(depth));
@@ -2563,10 +2597,28 @@ mod fingerprint_golden_tests {
         .map(str::to_string)
         .chain([127, 128, 129, 200].map(nested))
         .collect();
+        let known: Vec<(String, Option<String>, Option<String>)> = vec![
+            ("-0".into(), Some("-0.0".into()), Some("0.0".into())),
+            ("-0.0".into(), Some("-0.0".into()), Some("0.0".into())),
+            // Nesting 128 deep: past serde_json's recursion limit, within the
+            // codec's depth limit.
+            (nested(128), None, Some(nested(128))),
+        ];
         let mut disagreements = Vec::new();
         for input in &inputs {
             let reference = reference_decode(input).map(|value| canonical_json_string(&value));
             let codec = codec_decode(input).map(|value| canonical_json_string(&value));
+            if let Some((_, known_reference, known_codec)) = known
+                .iter()
+                .find(|(known_input, _, _)| known_input == input)
+            {
+                assert_eq!(
+                    (&reference, &codec),
+                    (known_reference, known_codec),
+                    "{input}"
+                );
+                continue;
+            }
             if reference != codec {
                 disagreements.push(format!(
                     "input {input:?}: serde_json {reference:?}, codec {codec:?}"

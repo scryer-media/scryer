@@ -973,7 +973,7 @@ mod tests {
         );
         assert_eq!(
             String::from_utf8(serde_json::to_vec(&pass).unwrap()).unwrap(),
-            "__GOLDEN__"
+            r#"{"source_format":"mov","video":{"encoder":"svt_av1","rate":{"kind":"crf","value":30},"preset":{"kind":"svt_av1","level":6},"film_grain":8,"key_interval":240,"colour":{"primaries":"bt2020","transfer":"smpte2084","matrix":"bt2020_nc","range":"tv"},"hdr":{"mastering":null,"content_light":[1000,400]},"bit_depth":"ten","stream":0},"tracks":[{"kind":"copy","stream":2},{"kind":"opus","stream":1,"channels":6,"bits_per_second":256000}],"attachments":true}"#
         );
         let mut started = pass.clone();
         started.threads = Some(12);

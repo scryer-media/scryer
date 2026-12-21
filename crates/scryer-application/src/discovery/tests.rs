@@ -4471,7 +4471,7 @@ mod identity_golden_tests {
         );
         assert_eq!(
             fallback_discovery_subject_key("movie", &ids, None, None, None, None),
-            "__GOLDEN__"
+            "local:fa0fd30b13776eb00550a809fd780d97e2b762f0c56dad491d2d9c4a9cf227ff"
         );
         assert_eq!(
             fallback_discovery_subject_key("movie", &[], None, None, None, None),
@@ -4527,7 +4527,7 @@ mod identity_golden_tests {
         ];
         assert_eq!(
             discovery_context_fingerprint(&defaults, mix, &subjects),
-            "__GOLDEN__"
+            "blake3:6309286a1271d339e6f73b8a37ac8935b69365e356ee79f6103451e9869c1240"
         );
         assert_eq!(
             discovery_context_fingerprint(&defaults, DiscoveryLibraryMediumMix::default(), &[]),

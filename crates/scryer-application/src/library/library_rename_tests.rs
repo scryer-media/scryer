@@ -2759,7 +2759,10 @@ fn rename_plan_item_fingerprint_is_pinned() {
         &items,
     ))
     .unwrap();
-    assert_eq!(String::from_utf8(bytes).unwrap(), "__GOLDEN__");
+    assert_eq!(
+        String::from_utf8(bytes).unwrap(),
+        r#"["{title} - {episode}.{ext}","replace_if_better","skip",[{"collection_id":"collection-1","media_file_id":"file-1","series_movie_link_ids":["link-1","link-2"],"current_path":"/library/Show/Show - S01E01.mkv","proposed_path":"/library/Show/Season 01/Show - S01E01.mkv","normalized_filename":"Show - S01E01.mkv","collision":true,"reason_code":"collision_with_other_episode","write_action":"move","source_size_bytes":1234567890,"source_mtime_unix_ms":-42,"companion_of":"/library/Show/primary.mkv","episode_collision":{"episode_ids":["episode-1"],"occupant_episode_ids":["episode-2","episode-3"]},"moves_after":"/library/Show/occupant.mkv"},{"collection_id":null,"media_file_id":null,"series_movie_link_ids":[],"current_path":"/library/Movie.mkv","proposed_path":null,"normalized_filename":null,"collision":false,"reason_code":"noop","write_action":"noop","source_size_bytes":null,"source_mtime_unix_ms":null}]]"#
+    );
     assert_eq!(
         build_rename_plan_fingerprint(
             &items,
@@ -2824,11 +2827,11 @@ fn rename_plan_enum_tokens_are_pinned() {
     assert_eq!(
         fingerprints,
         [
-            "__GOLDEN__",
-            "__GOLDEN__",
-            "__GOLDEN__",
-            "__GOLDEN__",
-            "__GOLDEN__",
+            "03e67214f39ac988e21646e58bb5ddb8902b5f35a2b9f5e1d0871c1bfbe5ce8e",
+            "eb6ecb857a7d7be11cb01b83bfca38d0a8e4591e71adbe600194495b63f7757e",
+            "9769d03fc8d0f79d69bb0afb5e7a63aa32680b75aeccc755e67600ee22ec6944",
+            "2659c6f05add7e8ea3218cf858d3ece04babd0a0efbeefc084f1190ffbb746ad",
+            "d9cd47c85b9dcfd1ce19f0cda8c4fcba94ef4d2e71285f385b84161f8452ab21",
         ]
     );
     assert_eq!(RenameCollisionPolicy::Skip.as_str(), "skip");
@@ -2871,7 +2874,7 @@ fn rename_plan_context_fingerprint_is_pinned() {
     let item_fingerprint = "0123456789abcdef";
     assert_eq!(
         serde_json::to_string(&(item_fingerprint, &naming_context, &title_folders)).unwrap(),
-        "__GOLDEN__"
+        r#"["0123456789abcdef",[{"title_id":"title-1","language":"eng","current_relative_path":"Show (2001)","proposed_relative_path":"Show (2001) [tvdb-1]","organizing_folder_changed":true},{"title_id":"title-2","language":"jpn","current_relative_path":null,"proposed_relative_path":"Other","organizing_folder_changed":false}],[{"title_id":"title-1","folder_path":"/library/Show (2001) [tvdb-1]"}]]"#
     );
     assert_eq!(
         rename_plan_context_fingerprint(item_fingerprint, &naming_context, &title_folders).unwrap(),
