@@ -47,6 +47,10 @@ struct RecordingLink {
     optical: StdMutex<Vec<crate::optical::inventory::OpticalWorker>>,
     /// Every optical read run given to a worker.
     optical_started: StdMutex<Vec<(String, crate::transcoding::jobs::OpticalReadStart)>>,
+    /// The navigation frame of the disc in the drive, by its generation.
+    navigation: StdMutex<HashMap<u64, Vec<u8>>>,
+    /// The drive generations a navigation was asked for, in order.
+    navigations: StdMutex<Vec<u64>>,
 }
 
 type TrialAnswer = tokio::sync::oneshot::Receiver<
@@ -92,6 +96,22 @@ impl TranscodeWorkerConnections for RecordingLink {
             .unwrap()
             .push((worker_id.to_string(), start.clone()));
         true
+    }
+
+    async fn optical_navigation(
+        &self,
+        _worker_id: &str,
+        _job_id: &str,
+        _drive_id: &str,
+        generation: u64,
+    ) -> Result<Vec<u8>, &'static str> {
+        self.navigations.lock().unwrap().push(generation);
+        self.navigation
+            .lock()
+            .unwrap()
+            .get(&generation)
+            .cloned()
+            .ok_or(crate::optical::refusal::DISC_UNREADABLE)
     }
 
     fn stop_transcode_job(&self, worker_id: &str, job_id: &str) {
@@ -8291,6 +8311,16 @@ async fn queue_disc_read_with(
     readers: Vec<scryer_domain::OpticalReaderKind>,
     reports: Vec<scryer_transcode_link::checkin::Reader>,
 ) -> String {
+    queue_disc_read_of(f, readers, reports, "ab".repeat(32)).await
+}
+
+/// [`queue_disc_read_with`] for the disc of `fingerprint`.
+async fn queue_disc_read_of(
+    f: &Fixture,
+    readers: Vec<scryer_domain::OpticalReaderKind>,
+    reports: Vec<scryer_transcode_link::checkin::Reader>,
+    fingerprint: String,
+) -> String {
     use scryer_transcode_link::checkin::{Drive, DriveState, OPTICAL_CONTRACT, Optical};
     let worker = f.worker("Drive", software_worker()).await;
     f.link
@@ -8336,7 +8366,7 @@ async fn queue_disc_read_with(
         optical: Some(crate::transcoding::jobs::OpticalRead::new(
             worker.clone(),
             "drive-1".into(),
-            "ab".repeat(32),
+            fingerprint,
             readers,
             vec![crate::transcoding::jobs::OpticalReadFile {
                 path: "BDMV/STREAM/00800.m2ts".into(),
@@ -9965,3 +9995,296 @@ async fn only_a_caller_resolving_imports_in_the_titles_library_may_accept_a_read
     );
 }
 
+/// A navigation frame of a synthetic disc whose index file holds `marker`,
+/// and its fingerprint in hex.
+fn synthetic_disc_frame(marker: u8) -> (Vec<u8>, String) {
+    let frame = crate::optical::titles::tests::frame(&[
+        ("BDMV/STREAM/00800.m2ts", vec![0; 6144]),
+        ("BDMV/index.bdmv", vec![marker; 16]),
+    ]);
+    let fingerprint = scryer_transcode_link::navigation::decode(&frame)
+        .expect("frame")
+        .fingerprint;
+    let hex = blake3::Hash::from_bytes(fingerprint).to_hex().to_string();
+    (frame, hex)
+}
+
+/// Put the drive of `queue_disc_read` at `generation` in `state`, with the
+/// disc of `frame` when it holds one, and report it as the worker's
+/// check-in would.
+fn set_disc_drive(
+    f: &Fixture,
+    worker: &str,
+    generation: u64,
+    state: scryer_transcode_link::checkin::DriveState,
+    frame: Option<Vec<u8>>,
+) {
+    for optical in f.link.optical.lock().unwrap().iter_mut() {
+        if let Some(drive) = optical.optical.as_mut().and_then(|optical| {
+            optical
+                .drives
+                .iter_mut()
+                .find(|drive| drive.id == "drive-1")
+        }) {
+            drive.generation = generation;
+            drive.state = state;
+        }
+    }
+    if let Some(frame) = frame {
+        f.link.navigation.lock().unwrap().insert(generation, frame);
+    }
+    f.app.transcode_optical_drives_reported(worker);
+}
+
+/// End run `run` of `read-job` with the disc's `reason`, after a file of
+/// the run was accepted.
+async fn end_read_with_disc_gone(
+    f: &Fixture,
+    worker: &str,
+    run: u32,
+    code: &str,
+    reason: crate::optical::refusal::PassReason,
+) {
+    assert!(
+        f.app
+            .record_transcode_piece(
+                worker,
+                "read-job",
+                TranscodePiece {
+                    run,
+                    segment: Some(0),
+                    path: format!("/synthetic-scratch/r{run}-00800.m2ts"),
+                    size: 6144,
+                    crc: None,
+                    item: None,
+                },
+            )
+            .await
+            .expect("recorded")
+    );
+    let answer = f
+        .app
+        .optical_read_pass_ended(
+            worker,
+            "read-job",
+            run,
+            pass_end(TranscodePassOutcome::Failed, code),
+            Some(reason),
+            &scryer_domain::OpticalReadReport {
+                reader: None,
+                tried: vec![scryer_domain::OpticalReaderTried {
+                    reader: scryer_domain::OpticalReaderKind::FreeMkv,
+                    end: Some(reason.code().into()),
+                }],
+                unreadable: Vec::new(),
+                hashes_unverified: false,
+            },
+        )
+        .await
+        .expect("answered");
+    assert!(matches!(answer, TranscodeRunAnswer::Drop { .. }));
+}
+
+/// The hold of `read-job` once the check of its drive's disc ended with
+/// `done`. The check runs beside the queue; this passes the queue as its
+/// ring would and waits for the outcome, not for time.
+async fn disc_hold_once(
+    f: &Fixture,
+    done: impl Fn(Option<crate::transcoding::jobs::DiscHold>) -> bool,
+) -> Option<crate::transcoding::jobs::DiscHold> {
+    tokio::time::timeout(Duration::from_secs(60), async {
+        loop {
+            let hold = f
+                .job("read-job")
+                .await
+                .optical
+                .and_then(|read| read.disc_hold);
+            if done(hold) {
+                return hold;
+            }
+            tokio::task::yield_now().await;
+            f.pass().await;
+        }
+    })
+    .await
+    .expect("the disc was checked")
+}
+
+/// The import's last read change: its phase, attention code and whether
+/// it gave back its space.
+async fn last_read_change(
+    imports: &TrackingImportRepo,
+) -> (scryer_domain::OpticalReadPhase, Option<String>, bool) {
+    let changes = imports.optical_reads.lock().await;
+    let change = changes.last().expect("a change");
+    (
+        change.read_phase,
+        change.attention_code.clone(),
+        change.release_reservation,
+    )
+}
+
+/// A read whose disc leaves the drive waits for it with its space kept.
+/// An empty drive starts nothing; another disc put in is checked once,
+/// is never read, and the import says why it still waits; the read's own
+/// disc put back starts a new run at the drive's new generation. That run
+/// is not one of the automatic ones.
+#[tokio::test]
+async fn a_read_whose_disc_was_removed_waits_and_starts_again_only_for_its_own_disc() {
+    use crate::optical::refusal;
+    use crate::transcoding::jobs::DiscHoldCause;
+    use scryer_domain::OpticalReadPhase;
+    use scryer_transcode_link::checkin::DriveState;
+    let mut f = fixture();
+    let imports = Arc::new(TrackingImportRepo::default());
+    f.app = f
+        .app
+        .with_test_overrides(|services| services.with_imports(imports.clone()));
+    let (own, fingerprint) = synthetic_disc_frame(1);
+    let (other, _) = synthetic_disc_frame(2);
+    let worker = queue_disc_read_of(
+        &f,
+        vec![scryer_domain::OpticalReaderKind::FreeMkv],
+        vec![],
+        fingerprint,
+    )
+    .await;
+    f.pass().await;
+    assert_eq!(disc_read_runs(&f, &worker), [(1, 4)]);
+
+    end_read_with_disc_gone(
+        &f,
+        &worker,
+        1,
+        "PASS_DISC_REMOVED",
+        refusal::PassReason::DiscRemoved,
+    )
+    .await;
+    let held = f.job("read-job").await;
+    assert_eq!(held.state, TranscodeJobState::Queued);
+    assert_eq!(
+        held.optical
+            .as_ref()
+            .and_then(|read| read.disc_hold)
+            .map(|hold| hold.cause),
+        Some(DiscHoldCause::Removed)
+    );
+    assert_eq!(
+        last_read_change(&imports).await,
+        (
+            OpticalReadPhase::HeldForDisc,
+            Some(refusal::DISC_REMOVED.into()),
+            false
+        )
+    );
+
+    // The drive is empty: nothing is checked or started.
+    set_disc_drive(&f, &worker, 4, DriveState::Empty, None);
+    f.pass().await;
+    f.pass().await;
+    assert!(f.link.navigations.lock().unwrap().is_empty());
+
+    // Another disc: checked once, never read.
+    set_disc_drive(&f, &worker, 5, DriveState::Ready, Some(other));
+    f.pass().await;
+    let hold = disc_hold_once(&f, |hold| {
+        hold.is_some_and(|hold| hold.checked_generation == Some(5))
+    })
+    .await;
+    assert_eq!(hold.map(|hold| hold.cause), Some(DiscHoldCause::OtherDisc));
+    assert_eq!(
+        last_read_change(&imports).await,
+        (
+            OpticalReadPhase::HeldForDisc,
+            Some(refusal::ANOTHER_DISC.into()),
+            false
+        )
+    );
+    set_disc_drive(&f, &worker, 5, DriveState::Ready, None);
+    f.pass().await;
+    assert_eq!(*f.link.navigations.lock().unwrap(), [5]);
+    assert_eq!(disc_read_runs(&f, &worker), [(1, 4)]);
+
+    // Its own disc back: a new run at the new generation.
+    set_disc_drive(&f, &worker, 6, DriveState::Ready, Some(own));
+    f.pass().await;
+    assert_eq!(disc_hold_once(&f, |hold| hold.is_none()).await, None);
+    f.pass().await;
+    assert_eq!(disc_read_runs(&f, &worker), [(1, 4), (2, 6)]);
+    let running = f.job("read-job").await;
+    assert_eq!(running.state, TranscodeJobState::Running);
+    assert_eq!(running.optical.map(|read| read.disc_returns), Some(1));
+    assert!(
+        running.ledger.pieces.iter().all(|piece| piece.run == 2),
+        "the files accepted before the disc left are not kept"
+    );
+}
+
+/// A disc swapped for another during a run ends the run with nothing
+/// placed: the read waits for its disc, and the other disc in the drive is
+/// never read for it.
+#[tokio::test]
+async fn a_disc_swapped_during_a_read_places_nothing_and_another_disc_is_never_read() {
+    use crate::optical::refusal;
+    use crate::transcoding::jobs::DiscHoldCause;
+    use scryer_domain::OpticalReadPhase;
+    use scryer_transcode_link::checkin::DriveState;
+    let mut f = fixture();
+    let imports = Arc::new(TrackingImportRepo::default());
+    f.app = f
+        .app
+        .with_test_overrides(|services| services.with_imports(imports.clone()));
+    let (_, fingerprint) = synthetic_disc_frame(1);
+    let (other, _) = synthetic_disc_frame(2);
+    let worker = queue_disc_read_of(
+        &f,
+        vec![scryer_domain::OpticalReaderKind::FreeMkv],
+        vec![],
+        fingerprint,
+    )
+    .await;
+    f.pass().await;
+    set_disc_drive(&f, &worker, 5, DriveState::Ready, Some(other));
+    end_read_with_disc_gone(
+        &f,
+        &worker,
+        1,
+        "PASS_DISC_CHANGED",
+        refusal::PassReason::DiscChanged,
+    )
+    .await;
+    let held = f.job("read-job").await;
+    assert_eq!(held.state, TranscodeJobState::Queued);
+    assert_eq!(
+        held.optical
+            .as_ref()
+            .and_then(|read| read.disc_hold)
+            .map(|hold| hold.cause),
+        Some(DiscHoldCause::Changed)
+    );
+    assert!(
+        !imports
+            .optical_reads
+            .lock()
+            .await
+            .iter()
+            .any(|change| change.read_phase == OpticalReadPhase::Ready),
+        "the import's read never became ready"
+    );
+    f.pass().await;
+    let hold = disc_hold_once(&f, |hold| {
+        hold.is_some_and(|hold| hold.checked_generation == Some(5))
+    })
+    .await;
+    assert_eq!(hold.map(|hold| hold.cause), Some(DiscHoldCause::OtherDisc));
+    f.pass().await;
+    assert_eq!(disc_read_runs(&f, &worker), [(1, 4)]);
+    assert_eq!(
+        last_read_change(&imports).await,
+        (
+            OpticalReadPhase::HeldForDisc,
+            Some(refusal::ANOTHER_DISC.into()),
+            false
+        )
+    );
+}

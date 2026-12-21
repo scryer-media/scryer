@@ -2331,6 +2331,8 @@ const ru: LocaleDictionary = {
     "Ожидает завершения предыдущих заданий.",
   "transcoding.job.reason.waitingForWorkerReturn":
     "Ожидает повторного подключения своего обработчика.",
+  "transcoding.job.reason.waitingForDisc":
+    "Ожидает, пока диск снова вставят в привод.",
   "transcoding.job.reason.notWorthEncoding":
     "Перекодированный файл не меньше оригинала, поэтому он не добавлен в библиотеку.",
   "transcoding.job.reason.outputRejected":
@@ -17216,6 +17218,8 @@ const ru: LocaleDictionary = {
   "optical.refusal.discChanged":
     "Диск в приводе сменился. Проверьте его снова.",
   "optical.refusal.discRemoved": "Привод пуст.",
+  "optical.refusal.anotherDisc":
+    "В приводе другой диск. Верните диск, который читал этот импорт.",
   "optical.refusal.discUnreadable": "Диск не читается.",
   "optical.refusal.discFormatUnsupported":
     "Этот формат диска не поддерживается.",

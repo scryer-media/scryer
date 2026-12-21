@@ -4767,6 +4767,8 @@ const cs: LocaleDictionary = {
   "transcoding.job.reason.waitingInQueue": "Čeká na dřívější úlohy.",
   "transcoding.job.reason.waitingForWorkerReturn":
     "Čeká na opětovné připojení svého workeru.",
+  "transcoding.job.reason.waitingForDisc":
+    "Čeká, až bude jeho disk vrácen do mechaniky.",
   "transcoding.job.reason.notWorthEncoding":
     "Překódovaný soubor není menší než originál, proto nebyl přidán do knihovny.",
   "transcoding.job.reason.outputRejected":
@@ -16841,6 +16843,8 @@ const cs: LocaleDictionary = {
   "optical.refusal.discChanged":
     "Disk v mechanice se změnil. Prozkoumejte jej znovu.",
   "optical.refusal.discRemoved": "Mechanika je prázdná.",
+  "optical.refusal.anotherDisc":
+    "V mechanice je jiný disk. Vraťte disk, který tento import četl.",
   "optical.refusal.discUnreadable": "Disk nelze přečíst.",
   "optical.refusal.discFormatUnsupported":
     "Tento formát disku není podporován.",

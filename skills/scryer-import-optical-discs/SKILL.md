@@ -122,7 +122,13 @@ turns on the fallback to it, or asks about it.
    Follow `readPhase` (`QUEUED`, `READING`, then `READY`) and
    `receivedBytes` of `totalBytes`. `readersTried` lists each reader's
    `endCode`. `hashesUnverified: true` means the disc's checksums could not
-   be checked on this read.
+   be checked on this read. `HELD_FOR_DISC` means the disc left the drive,
+   or another took its place, during the read: ask the operator to put the
+   same disc back. Scryer checks the disc it finds and starts the read
+   again only for that disc; `attentionCode` says why it still waits
+   (`OPTICAL_DISC_REMOVED`, `OPTICAL_DISC_CHANGED`,
+   `OPTICAL_ANOTHER_DISC_IN_DRIVE`, or `OPTICAL_DISC_UNREADABLE` when the
+   disc put back could not be checked; take it out and put it back).
 
 7. **Previews and menus, to tell titles apart.** Once the read is `READY`,
    `RequestOpticalPreview.graphql` asks a worker for `chapterFrames` or
@@ -176,7 +182,8 @@ turns on the fallback to it, or asks about it.
 - Drive and disc: `OPTICAL_DRIVE_NOT_FOUND`, `OPTICAL_DRIVE_BUSY` (another
   job holds it), `OPTICAL_DRIVE_PERMISSION_DENIED` (the worker cannot open
   the device; fix on its host), `OPTICAL_DISC_CHANGED`,
-  `OPTICAL_DISC_REMOVED`, `OPTICAL_DISC_UNREADABLE`,
+  `OPTICAL_DISC_REMOVED`, `OPTICAL_ANOTHER_DISC_IN_DRIVE`,
+  `OPTICAL_DISC_UNREADABLE`,
   `OPTICAL_DISC_FORMAT_UNSUPPORTED`, `OPTICAL_NAVIGATION_TOO_LARGE`,
   `OPTICAL_NAVIGATION_TIMED_OUT`, `OPTICAL_EJECT_FAILED`.
 - Readers: `OPTICAL_READER_UNAVAILABLE`, `OPTICAL_READER_KEYS_MISSING`

@@ -7525,6 +7525,8 @@ const tr: LocaleDictionary = {
   "transcoding.job.reason.waitingInQueue": "Önceki işler bekleniyor.",
   "transcoding.job.reason.waitingForWorkerReturn":
     "Çalışanının yeniden bağlanması bekleniyor.",
+  "transcoding.job.reason.waitingForDisc":
+    "Diskinin sürücüye geri takılmasını bekliyor.",
   "transcoding.job.reason.notWorthEncoding":
     "Dönüştürülen dosya özgün dosyadan küçük değil, bu yüzden kitaplığa eklenmedi.",
   "transcoding.job.reason.outputRejected":
@@ -16789,6 +16791,8 @@ const tr: LocaleDictionary = {
     "Çalışanın optik sürücüye erişimi yok.",
   "optical.refusal.discChanged": "Sürücüdeki disk değişti. Yeniden inceleyin.",
   "optical.refusal.discRemoved": "Sürücü boş.",
+  "optical.refusal.anotherDisc":
+    "Sürücüde başka bir disk var. Bu içe aktarmanın okuduğu diski geri takın.",
   "optical.refusal.discUnreadable": "Disk okunamıyor.",
   "optical.refusal.discFormatUnsupported": "Bu disk biçimi desteklenmiyor.",
   "optical.refusal.navigationTooLarge":

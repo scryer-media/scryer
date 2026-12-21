@@ -7804,6 +7804,8 @@ const ro: LocaleDictionary = {
   "transcoding.job.reason.waitingInQueue": "Se așteaptă sarcinile anterioare.",
   "transcoding.job.reason.waitingForWorkerReturn":
     "Se așteaptă reconectarea lucrătorului său.",
+  "transcoding.job.reason.waitingForDisc":
+    "Așteaptă ca discul său să fie pus înapoi în unitate.",
   "transcoding.job.reason.notWorthEncoding":
     "Transcodarea nu este mai mică decât originalul, așa că nu a fost adăugată în bibliotecă.",
   "transcoding.job.reason.outputRejected":
@@ -17385,6 +17387,8 @@ const ro: LocaleDictionary = {
   "optical.refusal.discChanged":
     "Discul din unitate s-a schimbat. Inspectează-l din nou.",
   "optical.refusal.discRemoved": "Unitatea este goală.",
+  "optical.refusal.anotherDisc":
+    "În unitate se află alt disc. Puneți înapoi discul pe care îl citea acest import.",
   "optical.refusal.discUnreadable": "Discul nu poate fi citit.",
   "optical.refusal.discFormatUnsupported":
     "Acest format de disc nu este acceptat.",

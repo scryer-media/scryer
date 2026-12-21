@@ -7821,6 +7821,8 @@ const el: LocaleDictionary = {
   "transcoding.job.reason.waitingInQueue": "Αναμονή για προηγούμενες εργασίες.",
   "transcoding.job.reason.waitingForWorkerReturn":
     "Αναμονή για επανασύνδεση του εργάτη της.",
+  "transcoding.job.reason.waitingForDisc":
+    "Περιμένει να επανατοποθετηθεί ο δίσκος του στη μονάδα.",
   "transcoding.job.reason.notWorthEncoding":
     "Η διακωδικοποίηση δεν είναι μικρότερη από το πρωτότυπο, οπότε δεν προστέθηκε στη βιβλιοθήκη.",
   "transcoding.job.reason.outputRejected":
@@ -17430,6 +17432,8 @@ const el: LocaleDictionary = {
   "optical.refusal.discChanged":
     "Ο δίσκος στη μονάδα άλλαξε. Επιθεωρήστε τον ξανά.",
   "optical.refusal.discRemoved": "Η μονάδα είναι άδεια.",
+  "optical.refusal.anotherDisc":
+    "Υπάρχει άλλος δίσκος στη μονάδα. Επανατοποθετήστε τον δίσκο που διάβαζε αυτή η εισαγωγή.",
   "optical.refusal.discUnreadable": "Ο δίσκος δεν μπορεί να διαβαστεί.",
   "optical.refusal.discFormatUnsupported":
     "Αυτή η μορφή δίσκου δεν υποστηρίζεται.",

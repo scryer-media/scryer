@@ -7666,6 +7666,8 @@ const uk: LocaleDictionary = {
   "transcoding.job.reason.waitingInQueue": "Очікування попередніх завдань.",
   "transcoding.job.reason.waitingForWorkerReturn":
     "Очікування повторного підключення свого обробника.",
+  "transcoding.job.reason.waitingForDisc":
+    "Очікує, поки диск знову вставлять у привід.",
   "transcoding.job.reason.notWorthEncoding":
     "Транскодований файл не менший за оригінал, тож його не додано до бібліотеки.",
   "transcoding.job.reason.outputRejected":
@@ -17081,6 +17083,8 @@ const uk: LocaleDictionary = {
   "optical.refusal.discChanged":
     "Диск у приводі змінився. Перевірте його знову.",
   "optical.refusal.discRemoved": "Привід порожній.",
+  "optical.refusal.anotherDisc":
+    "У приводі інший диск. Поверніть диск, який читав цей імпорт.",
   "optical.refusal.discUnreadable": "Диск не читається.",
   "optical.refusal.discFormatUnsupported": "Цей формат диска не підтримується.",
   "optical.refusal.navigationTooLarge":

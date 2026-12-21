@@ -7733,6 +7733,8 @@ const pl: LocaleDictionary = {
     "Oczekiwanie na wcześniejsze zadania.",
   "transcoding.job.reason.waitingForWorkerReturn":
     "Oczekiwanie na ponowne połączenie jego procesu roboczego.",
+  "transcoding.job.reason.waitingForDisc":
+    "Czeka na ponowne włożenie płyty do napędu.",
   "transcoding.job.reason.notWorthEncoding":
     "Transkod nie jest mniejszy od oryginału, więc nie dodano go do biblioteki.",
   "transcoding.job.reason.outputRejected":
@@ -17185,6 +17187,8 @@ const pl: LocaleDictionary = {
   "optical.refusal.discChanged":
     "Płyta w napędzie została zmieniona. Sprawdź ją ponownie.",
   "optical.refusal.discRemoved": "Napęd jest pusty.",
+  "optical.refusal.anotherDisc":
+    "W napędzie jest inna płyta. Włóż z powrotem płytę, którą odczytywał ten import.",
   "optical.refusal.discUnreadable": "Nie można odczytać płyty.",
   "optical.refusal.discFormatUnsupported":
     "Ten format płyty nie jest obsługiwany.",

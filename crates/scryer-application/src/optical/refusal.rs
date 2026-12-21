@@ -117,6 +117,8 @@ pub const TITLE_NOT_RETRYABLE: &str = "OPTICAL_TITLE_NOT_RETRYABLE";
 /// No chosen title, or not that one, is held for a file its read could not
 /// read whole: there is no read to accept.
 pub const READ_NOT_ACCEPTABLE: &str = "OPTICAL_READ_NOT_ACCEPTABLE";
+/// A read waits for its disc, and the disc in its drive is another one.
+pub const ANOTHER_DISC: &str = "OPTICAL_ANOTHER_DISC_IN_DRIVE";
 /// The library title was deleted before the disc title was placed.
 pub const TITLE_DELETED: &str = "OPTICAL_TITLE_DELETED";
 /// The optical import was cancelled before the disc title was placed.
@@ -196,6 +198,7 @@ pub const ALL: &[&str] = &[
     TITLE_UNSUPPORTED,
     TITLE_NOT_RETRYABLE,
     READ_NOT_ACCEPTABLE,
+    ANOTHER_DISC,
     NO_TRANSCODE_POLICY,
     READER_UNSUITED,
     TITLE_DELETED,

@@ -7656,6 +7656,8 @@ const sv: LocaleDictionary = {
   "transcoding.job.reason.waitingInQueue": "Väntar på tidigare jobb.",
   "transcoding.job.reason.waitingForWorkerReturn":
     "Väntar på att dess arbetare ska ansluta igen.",
+  "transcoding.job.reason.waitingForDisc":
+    "Väntar på att dess skiva sätts tillbaka i enheten.",
   "transcoding.job.reason.notWorthEncoding":
     "Omkodningen är inte mindre än originalet, så den lades inte till i biblioteket.",
   "transcoding.job.reason.outputRejected":
@@ -17094,6 +17096,8 @@ const sv: LocaleDictionary = {
   "optical.refusal.discChanged":
     "Skivan i enheten har bytts. Undersök den igen.",
   "optical.refusal.discRemoved": "Enheten är tom.",
+  "optical.refusal.anotherDisc":
+    "En annan skiva ligger i enheten. Sätt tillbaka skivan som den här importen läste.",
   "optical.refusal.discUnreadable": "Skivan kan inte läsas.",
   "optical.refusal.discFormatUnsupported": "Det här skivformatet stöds inte.",
   "optical.refusal.navigationTooLarge":

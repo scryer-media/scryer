@@ -7658,6 +7658,8 @@ const nb: LocaleDictionary = {
   "transcoding.job.reason.waitingInQueue": "Venter på tidligere jobber.",
   "transcoding.job.reason.waitingForWorkerReturn":
     "Venter på at arbeideren skal koble til igjen.",
+  "transcoding.job.reason.waitingForDisc":
+    "Venter på at platen settes tilbake i stasjonen.",
   "transcoding.job.reason.notWorthEncoding":
     "Omkodingen er ikke mindre enn originalen, så den ble ikke lagt til i biblioteket.",
   "transcoding.job.reason.outputRejected":
@@ -17073,6 +17075,8 @@ const nb: LocaleDictionary = {
   "optical.refusal.discChanged":
     "Platen i stasjonen er byttet. Undersøk den på nytt.",
   "optical.refusal.discRemoved": "Stasjonen er tom.",
+  "optical.refusal.anotherDisc":
+    "Det er en annen plate i stasjonen. Sett tilbake platen denne importen leste.",
   "optical.refusal.discUnreadable": "Platen kan ikke leses.",
   "optical.refusal.discFormatUnsupported": "Dette plateformatet støttes ikke.",
   "optical.refusal.navigationTooLarge":

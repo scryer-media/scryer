@@ -8005,6 +8005,8 @@ const de: LocaleDictionary = {
   "transcoding.job.reason.waitingInQueue": "Wartet auf frühere Aufträge.",
   "transcoding.job.reason.waitingForWorkerReturn":
     "Wartet, bis sich sein Worker wieder verbindet.",
+  "transcoding.job.reason.waitingForDisc":
+    "Wartet, bis seine Disc wieder ins Laufwerk eingelegt wird.",
   "transcoding.job.reason.notWorthEncoding":
     "Die transkodierte Datei ist nicht kleiner als das Original und wurde daher nicht in die Bibliothek aufgenommen.",
   "transcoding.job.reason.outputRejected":
@@ -17288,6 +17290,8 @@ const de: LocaleDictionary = {
   "optical.refusal.discChanged":
     "Die Disc im Laufwerk wurde gewechselt. Prüfen Sie sie erneut.",
   "optical.refusal.discRemoved": "Das Laufwerk ist leer.",
+  "optical.refusal.anotherDisc":
+    "Im Laufwerk liegt eine andere Disc. Lege die Disc wieder ein, die dieser Import gelesen hat.",
   "optical.refusal.discUnreadable": "Die Disc kann nicht gelesen werden.",
   "optical.refusal.discFormatUnsupported":
     "Dieses Disc-Format wird nicht unterstützt.",

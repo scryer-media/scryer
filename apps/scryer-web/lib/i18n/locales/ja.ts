@@ -7947,6 +7947,8 @@ const ja: LocaleDictionary = {
   "transcoding.job.reason.waitingInQueue": "先のジョブを待っています。",
   "transcoding.job.reason.waitingForWorkerReturn":
     "担当ワーカーの再接続を待っています。",
+  "transcoding.job.reason.waitingForDisc":
+    "ディスクがドライブに戻されるのを待っています。",
   "transcoding.job.reason.notWorthEncoding":
     "トランスコード結果が元のファイルより小さくないため、ライブラリに追加しませんでした。",
   "transcoding.job.reason.outputRejected":
@@ -17050,6 +17052,8 @@ const ja: LocaleDictionary = {
   "optical.refusal.discChanged":
     "ドライブ内のディスクが変わりました。もう一度検査してください。",
   "optical.refusal.discRemoved": "ドライブは空です。",
+  "optical.refusal.anotherDisc":
+    "ドライブに別のディスクが入っています。このインポートが読み取っていたディスクを戻してください。",
   "optical.refusal.discUnreadable": "ディスクを読み取れません。",
   "optical.refusal.discFormatUnsupported":
     "このディスク形式には対応していません。",

@@ -461,9 +461,60 @@ pub struct OpticalRead {
     pub readers: Vec<scryer_domain::OpticalReaderKind>,
     /// The disc's stream files, in the order the read uploads them.
     pub files: Vec<OpticalReadFile>,
+    /// Set while the read waits for its disc: a run stopped because the
+    /// disc left the drive or another took its place. No run starts until
+    /// the disc in the drive is found to be the read's own.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub disc_hold: Option<DiscHold>,
+    /// Runs started because the read's own disc came back to its drive.
+    /// They are not among the [`Self::MOST_AUTOMATIC_RUNS`].
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub disc_returns: u32,
     /// The resource the read holds on its worker, `drive:<drive id>`.
     #[serde(skip)]
     resource: String,
+}
+
+fn is_zero(count: &u32) -> bool {
+    *count == 0
+}
+
+/// Why a read waits for its disc, and the drive's insertion already found
+/// not to be it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DiscHold {
+    pub cause: DiscHoldCause,
+    /// The drive's disc generation found to hold another disc, or one that
+    /// could not be checked. It is not checked again; a new insertion is.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub checked_generation: Option<u64>,
+}
+
+/// What a read waiting for its disc last found.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum DiscHoldCause {
+    /// The disc left the drive during a run.
+    Removed,
+    /// Another disc took the place of the read's own during a run.
+    Changed,
+    /// The disc put in the drive since is another disc.
+    OtherDisc,
+    /// The disc put in the drive since could not be checked.
+    Unchecked,
+}
+
+impl DiscHoldCause {
+    /// The optical import's attention code while its read waits.
+    pub fn code(self) -> &'static str {
+        use crate::optical::refusal;
+        match self {
+            Self::Removed => refusal::DISC_REMOVED,
+            Self::Changed => refusal::DISC_CHANGED,
+            Self::OtherDisc => refusal::ANOTHER_DISC,
+            Self::Unchecked => refusal::DISC_UNREADABLE,
+        }
+    }
 }
 
 /// One stream file a read uploads.
@@ -523,10 +574,10 @@ impl OpticalRead {
     /// worker restarted or the link was lost. The operator starts the first.
     pub const MOST_AUTOMATIC_RUNS: u32 = 2;
 
-    /// Whether the job's run `run` may start: the first, or one of the
-    /// automatic ones after it.
-    pub fn may_start(run: u32) -> bool {
-        run <= 1 + Self::MOST_AUTOMATIC_RUNS
+    /// Whether the job's run `run` may start: the first, one started
+    /// because the read's disc came back, or one of the automatic ones.
+    pub fn may_start(&self, run: u32) -> bool {
+        u64::from(run) <= 1 + u64::from(self.disc_returns) + u64::from(Self::MOST_AUTOMATIC_RUNS)
     }
 
     pub fn new(
@@ -543,6 +594,8 @@ impl OpticalRead {
             fingerprint,
             readers,
             files,
+            disc_hold: None,
+            disc_returns: 0,
             resource,
         }
     }

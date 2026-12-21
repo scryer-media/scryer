@@ -8009,6 +8009,8 @@ const it: LocaleDictionary = {
   "transcoding.job.reason.waitingInQueue": "In attesa dei lavori precedenti.",
   "transcoding.job.reason.waitingForWorkerReturn":
     "In attesa che il suo worker si riconnetta.",
+  "transcoding.job.reason.waitingForDisc":
+    "In attesa che il suo disco venga reinserito nell'unità.",
   "transcoding.job.reason.notWorthEncoding":
     "La transcodifica non è più piccola dell'originale, quindi non è stata aggiunta alla libreria.",
   "transcoding.job.reason.outputRejected":
@@ -17278,6 +17280,8 @@ const it: LocaleDictionary = {
   "optical.refusal.discChanged":
     "Il disco nell'unità è cambiato. Ispezionalo di nuovo.",
   "optical.refusal.discRemoved": "L'unità è vuota.",
+  "optical.refusal.anotherDisc":
+    "Nell'unità c'è un altro disco. Reinserisci il disco che questa importazione stava leggendo.",
   "optical.refusal.discUnreadable": "Il disco non è leggibile.",
   "optical.refusal.discFormatUnsupported":
     "Questo formato di disco non è supportato.",

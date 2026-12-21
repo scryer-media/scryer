@@ -4469,6 +4469,8 @@ const zh_TW: LocaleDictionary = {
   "transcoding.job.reason.waitingInQueue": "正在等待較早的工作。",
   "transcoding.job.reason.waitingForWorkerReturn":
     "正在等待其工作節點重新連線。",
+  "transcoding.job.reason.waitingForDisc":
+    "正在等待將其光碟放回光碟機。",
   "transcoding.job.reason.notWorthEncoding":
     "轉碼結果不小於原始檔案，因此未加入媒體庫。",
   "transcoding.job.reason.outputRejected":
@@ -15387,6 +15389,8 @@ const zh_TW: LocaleDictionary = {
   "optical.refusal.drivePermissionDenied": "工作節點無法存取光碟機。",
   "optical.refusal.discChanged": "光碟機中的光碟已更換。請重新檢查。",
   "optical.refusal.discRemoved": "光碟機是空的。",
+  "optical.refusal.anotherDisc":
+    "光碟機中是另一張光碟。請放回此匯入正在讀取的光碟。",
   "optical.refusal.discUnreadable": "無法讀取此光碟。",
   "optical.refusal.discFormatUnsupported": "不支援此光碟格式。",
   "optical.refusal.navigationTooLarge": "光碟的導覽檔案太大，無法讀取。",

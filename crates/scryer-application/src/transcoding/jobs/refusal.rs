@@ -122,6 +122,9 @@ pub const WAITING_FOR_FFMPEG_FIX: &str = "TRANSCODE_JOB_WAITING_FOR_FFMPEG_FIX";
 pub const WAITING_IN_QUEUE: &str = "TRANSCODE_JOB_WAITING_IN_QUEUE";
 /// Waiting: the job's worker disconnected and the job waits for it.
 pub const WAITING_FOR_WORKER_RETURN: &str = "TRANSCODE_JOB_WAITING_FOR_WORKER_RETURN";
+/// Waiting: a disc read's disc left its drive, or another took its place,
+/// and the read waits for its own disc to be put back.
+pub const WAITING_FOR_DISC: &str = "TRANSCODE_JOB_WAITING_FOR_DISC";
 /// Waiting: the job's last run was lost to its host or connection, and the
 /// next one starts at `retryAt`. `lostRuns` holds the runs lost in a row
 /// without new finished segments.
@@ -347,6 +350,7 @@ pub const ALL: &[&str] = &[
     WAITING_FOR_FFMPEG_FIX,
     WAITING_IN_QUEUE,
     WAITING_FOR_WORKER_RETURN,
+    WAITING_FOR_DISC,
     WAITING_AFTER_LOST_RUN,
     RUNS_KEPT_BEING_LOST,
     WORKER_AWAY_TOO_LONG,

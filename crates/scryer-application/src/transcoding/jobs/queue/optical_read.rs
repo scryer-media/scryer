@@ -7,12 +7,22 @@
 //! The operator starts the first run. Scryer starts at most
 //! [`OpticalRead::MOST_AUTOMATIC_RUNS`] more by itself, after the worker
 //! restarted or the link was lost. A reader's own end is never run again.
+//!
+//! A run that stops because its disc left the drive, or another took its
+//! place, holds the read for its disc. The import shows it held, its space
+//! stays reserved, and no run starts until the disc in the drive is checked
+//! and found to be the read's own: its navigation, read again at the
+//! drive's new generation, has the read's fingerprint. Another disc is
+//! never read for the import. A run started for the returned disc is not
+//! one of the automatic runs; like any new run, it reads every file again,
+//! as the files accepted before the disc left are discarded when it starts.
 
 use std::path::{Path, PathBuf};
 
 use scryer_domain::{OpticalImportState, OpticalReadChange, OpticalReadPhase, OpticalReaderKind};
+use scryer_transcode_link::checkin::DriveState;
 
-use super::super::{OpticalRead, OpticalReadStart};
+use super::super::{DiscHold, DiscHoldCause, OpticalRead, OpticalReadStart};
 use super::*;
 use crate::optical::refusal::PassReason;
 use crate::optical::{folder, refusal as optical_refusal};
@@ -63,6 +73,12 @@ impl AppUseCase {
 
     /// The drive's disc generation its worker reports now.
     pub(super) fn optical_drive_generation(&self, worker_id: &str, drive_id: &str) -> Option<u64> {
+        self.optical_drive_now(worker_id, drive_id)
+            .map(|(generation, _)| generation)
+    }
+
+    /// The drive's disc generation and state its worker reports now.
+    fn optical_drive_now(&self, worker_id: &str, drive_id: &str) -> Option<(u64, DriveState)> {
         self.services
             .config
             .transcode_worker_connections
@@ -73,7 +89,7 @@ impl AppUseCase {
             .drives
             .into_iter()
             .find(|drive| drive.id == drive_id)
-            .map(|drive| drive.generation)
+            .map(|drive| (drive.generation, drive.state))
     }
 
     /// Start a queued read on its drive's worker once that worker is
@@ -92,7 +108,17 @@ impl AppUseCase {
         let Some(read) = job.optical.clone() else {
             return Ok(());
         };
-        if !OpticalRead::may_start(job.run + 1) {
+        // A read waiting for its disc starts only once its disc is back;
+        // that run is not one of the automatic ones.
+        if let Some(hold) = read.disc_hold {
+            let connected = views_by_id
+                .get(read.worker_id.as_str())
+                .is_some_and(|view| view.connected && view.worker.revoked_at.is_none());
+            self.dispatch_read_held_for_disc(state, job_id, &read, hold, connected)
+                .await;
+            return Ok(());
+        }
+        if !read.may_start(job.run + 1) {
             info!(
                 job_id,
                 "an optical read lost its worker more times than it may start again"
@@ -230,7 +256,11 @@ impl AppUseCase {
         let Some(mut job) = state.jobs.get(job_id).cloned() else {
             return Ok(drop());
         };
-        if !OpticalRead::may_start(job.run + 1) {
+        if !job
+            .optical
+            .as_ref()
+            .is_some_and(|read| read.may_start(job.run + 1))
+        {
             self.end_optical_read(state, job_id, optical_refusal::WORKER_DISCONNECTED)
                 .await?;
             return Ok(drop());
@@ -317,10 +347,25 @@ impl AppUseCase {
                 self.promote_optical_read(state, job).await?;
                 Ok(drop)
             }
+            // The disc left the drive, or another took its place: nothing
+            // of the run is placed, and the read waits for its disc.
+            (_, Some(PassReason::DiscRemoved)) => {
+                self.hold_optical_read_for_disc(state, job, DiscHoldCause::Removed)
+                    .await?;
+                Ok(drop)
+            }
+            (_, Some(PassReason::DiscChanged)) => {
+                self.hold_optical_read_for_disc(state, job, DiscHoldCause::Changed)
+                    .await?;
+                Ok(drop)
+            }
             // The worker gave the job up without a reader's end: its next
             // run starts when the worker can take it, if it may have one.
             (TranscodePassOutcome::NotHeld | TranscodePassOutcome::Cancelled, _)
-                if OpticalRead::may_start(job.run + 1) =>
+                if job
+                    .optical
+                    .as_ref()
+                    .is_some_and(|read| read.may_start(job.run + 1)) =>
             {
                 self.requeue_optical_read(state, &job_id, false).await?;
                 Ok(drop)
@@ -331,6 +376,190 @@ impl AppUseCase {
                 Ok(drop)
             }
         }
+    }
+
+    /// Hold a read whose run stopped for `cause`: it goes back to the queue,
+    /// keeps its space reserved, and waits there for its disc.
+    async fn hold_optical_read_for_disc(
+        &self,
+        state: &mut QueueState,
+        mut job: TranscodeJob,
+        cause: DiscHoldCause,
+    ) -> AppResult<()> {
+        let job_id = job.id.clone();
+        info!(job_id = %job_id, run = job.run, reason = cause.code(), "an optical read waits for its disc");
+        if let Some(read) = job.optical.as_mut() {
+            read.disc_hold = Some(DiscHold {
+                cause,
+                checked_generation: None,
+            });
+        }
+        self.store_transcode_job(state, job).await?;
+        self.requeue_transcode_job(state, &job_id, false).await?;
+        state.optical_noted.remove(&job_id);
+        if let Some(job) = state.jobs.get(&job_id) {
+            self.note_optical_disc_hold(job, cause).await;
+        }
+        Ok(())
+    }
+
+    /// Decide a read that waits for its disc: it waits while its drive has
+    /// no ready disc, or the one it has was found not to be the read's; a
+    /// disc not yet checked is checked behind the queue's lock.
+    async fn dispatch_read_held_for_disc(
+        &self,
+        state: &mut QueueState,
+        job_id: &str,
+        read: &OpticalRead,
+        hold: DiscHold,
+        connected: bool,
+    ) {
+        let queue = self.transcode_queue();
+        queue.note_disc_wait(&read.worker_id);
+        self.note_transcode_waiting(state, job_id, refusal::WAITING_FOR_DISC)
+            .await;
+        let generation = connected
+            .then(|| self.optical_drive_now(&read.worker_id, &read.drive_id))
+            .flatten()
+            .and_then(|(generation, drive)| match drive {
+                DriveState::Ready => Some(generation),
+                _ => None,
+            });
+        let Some(generation) = generation else {
+            return;
+        };
+        if hold.checked_generation == Some(generation)
+            || !state.optical_disc_checks.insert(job_id.to_string())
+        {
+            return;
+        }
+        let (app, job_id, read) = (self.clone(), job_id.to_string(), read.clone());
+        tokio::spawn(async move {
+            let found = app.check_returned_disc(&read, generation).await;
+            app.returned_disc_checked(&job_id, generation, found).await;
+            // A disc put in while this one was checked was not checked:
+            // the pass that saw it found this check in flight.
+            let now = app.optical_drive_now(&read.worker_id, &read.drive_id);
+            if now.map(|(now, _)| now) != Some(generation) {
+                app.transcode_queue().ring();
+            }
+        });
+    }
+
+    /// Whether the disc in the read's drive at `generation` is the read's
+    /// own: its navigation, read again, has the read's fingerprint.
+    async fn check_returned_disc(&self, read: &OpticalRead, generation: u64) -> ReturnedDisc {
+        let navigation = tokio::time::timeout(
+            crate::optical::NAVIGATION_DEADLINE,
+            self.services
+                .config
+                .transcode_worker_connections
+                .optical_navigation(
+                    &read.worker_id,
+                    &crate::optical::navigation_job_id(),
+                    &read.drive_id,
+                    generation,
+                ),
+        )
+        .await;
+        let frame = match navigation {
+            Ok(Ok(frame)) => frame,
+            // The drive's disc is checked again once it is ready at the
+            // same generation and the worker is there; otherwise a new
+            // insertion or connection is.
+            Ok(Err(_)) | Err(_) => {
+                let still = self.optical_drive_now(&read.worker_id, &read.drive_id);
+                return match still {
+                    Some((now, DriveState::Ready)) if now == generation => ReturnedDisc::Unchecked,
+                    _ => ReturnedDisc::Gone,
+                };
+            }
+        };
+        let expected = read.fingerprint.clone();
+        tokio::task::spawn_blocking(move || {
+            match scryer_transcode_link::navigation::decode(&frame) {
+                Ok(navigation) => {
+                    if blake3::Hash::from_bytes(navigation.fingerprint)
+                        .to_hex()
+                        .as_str()
+                        == expected.as_str()
+                    {
+                        ReturnedDisc::Own
+                    } else {
+                        ReturnedDisc::Other
+                    }
+                }
+                Err(_) => ReturnedDisc::Unchecked,
+            }
+        })
+        .await
+        .unwrap_or(ReturnedDisc::Unchecked)
+    }
+
+    /// Act on the check of the disc at `generation` for a read that still
+    /// waits for its disc: its own lets the next run start, another or one
+    /// that could not be checked keeps it waiting and says so.
+    async fn returned_disc_checked(&self, job_id: &str, generation: u64, found: ReturnedDisc) {
+        let queue = self.transcode_queue();
+        let mut state = queue.state.lock().await;
+        state.optical_disc_checks.remove(job_id);
+        let Some(mut job) = state.jobs.get(job_id).cloned() else {
+            return;
+        };
+        let Some(read) = job
+            .optical
+            .as_mut()
+            .filter(|read| job.state == TranscodeJobState::Queued && read.disc_hold.is_some())
+        else {
+            return;
+        };
+        let cause = match found {
+            ReturnedDisc::Own => {
+                read.disc_hold = None;
+                read.disc_returns = read.disc_returns.saturating_add(1);
+                None
+            }
+            ReturnedDisc::Other => Some(DiscHoldCause::OtherDisc),
+            ReturnedDisc::Unchecked => Some(DiscHoldCause::Unchecked),
+            ReturnedDisc::Gone => return,
+        };
+        if let Some(cause) = cause {
+            read.disc_hold = Some(DiscHold {
+                cause,
+                checked_generation: Some(generation),
+            });
+        }
+        info!(
+            job_id,
+            generation,
+            ?found,
+            "checked the disc an optical read waits for"
+        );
+        if let Err(error) = self.store_transcode_job(&mut state, job.clone()).await {
+            warn!(job_id, error = %error, "could not record the check of an optical read's disc");
+            return;
+        }
+        match cause {
+            Some(cause) => self.note_optical_disc_hold(&job, cause).await,
+            None => {
+                self.note_optical_read(&job, OpticalReadPhase::Queued, 0)
+                    .await;
+                queue.ring();
+            }
+        }
+    }
+
+    /// Show the read's import held for its disc, and why.
+    async fn note_optical_disc_hold(&self, job: &TranscodeJob, cause: DiscHoldCause) {
+        self.change_optical_import_read(
+            job,
+            OpticalImportState::Open,
+            OpticalReadPhase::HeldForDisc,
+            Some(cause.code().to_string()),
+            0,
+            false,
+        )
+        .await;
     }
 
     /// The readers a new run of `job` starts with after `failed` ended its
@@ -559,6 +788,19 @@ impl AppUseCase {
             }
         }
     }
+}
+
+/// What the check of a waiting read's drive found.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum ReturnedDisc {
+    /// The read's own disc.
+    Own,
+    /// Another disc.
+    Other,
+    /// A disc still in the drive whose navigation could not be read.
+    Unchecked,
+    /// The disc or the worker went before the check ended.
+    Gone,
 }
 
 fn read_progress(done: u64, total: u64) -> JobRunProgress {

@@ -7631,6 +7631,8 @@ const fi: LocaleDictionary = {
   "transcoding.job.reason.waitingInQueue": "Odotetaan aiempia tehtäviä.",
   "transcoding.job.reason.waitingForWorkerReturn":
     "Odotetaan työntekijän yhdistämistä uudelleen.",
+  "transcoding.job.reason.waitingForDisc":
+    "Odottaa, että sen levy asetetaan takaisin asemaan.",
   "transcoding.job.reason.notWorthEncoding":
     "Transkoodattu tiedosto ei ole alkuperäistä pienempi, joten sitä ei lisätty kirjastoon.",
   "transcoding.job.reason.outputRejected":
@@ -17014,6 +17016,8 @@ const fi: LocaleDictionary = {
   "optical.refusal.discChanged":
     "Aseman levy on vaihtunut. Tutki se uudelleen.",
   "optical.refusal.discRemoved": "Asema on tyhjä.",
+  "optical.refusal.anotherDisc":
+    "Asemassa on toinen levy. Aseta takaisin levy, jota tämä tuonti luki.",
   "optical.refusal.discUnreadable": "Levyä ei voi lukea.",
   "optical.refusal.discFormatUnsupported": "Tätä levymuotoa ei tueta.",
   "optical.refusal.navigationTooLarge":

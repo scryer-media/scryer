@@ -7651,6 +7651,8 @@ const da: LocaleDictionary = {
   "transcoding.job.reason.waitingInQueue": "Venter på tidligere job.",
   "transcoding.job.reason.waitingForWorkerReturn":
     "Venter på, at dens arbejder genopretter forbindelsen.",
+  "transcoding.job.reason.waitingForDisc":
+    "Venter på, at dens disk bliver sat tilbage i drevet.",
   "transcoding.job.reason.notWorthEncoding":
     "Transkodningen er ikke mindre end originalen, så den blev ikke føjet til biblioteket.",
   "transcoding.job.reason.outputRejected":
@@ -17042,6 +17044,8 @@ const da: LocaleDictionary = {
   "optical.refusal.discChanged":
     "Disken i drevet er skiftet. Undersøg den igen.",
   "optical.refusal.discRemoved": "Drevet er tomt.",
+  "optical.refusal.anotherDisc":
+    "Der er en anden disk i drevet. Sæt den disk tilbage, som denne import læste.",
   "optical.refusal.discUnreadable": "Disken kan ikke læses.",
   "optical.refusal.discFormatUnsupported":
     "Dette diskformat understøttes ikke.",

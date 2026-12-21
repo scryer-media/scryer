@@ -246,6 +246,13 @@ pub struct TranscodeQueue {
     /// dispatcher gives them no job until the trial lets go. Taken with the
     /// queue lock held, so a trial and a start never both take one executor.
     trials: std::sync::Mutex<HashSet<String>>,
+    /// Workers with a disc read that waits for its disc, as the last
+    /// dispatch pass that decided found them. A drive report from one of
+    /// them is decided at once; reports from others ring nothing.
+    disc_waits: std::sync::Mutex<HashSet<String>>,
+    /// Counts the drive reports from those workers, so a pass decides again
+    /// after one even when nothing else changed.
+    disc_reports: std::sync::atomic::AtomicU64,
     /// Each user's comparison of a profile's encode with its source.
     pub(crate) compares: crate::transcoding::compare::Comparisons,
     /// Each user's test of Expert arguments that has not ended.
@@ -387,6 +394,27 @@ impl TranscodeQueue {
     /// none is lost.
     pub fn ring(&self) {
         self.wake.notify_one();
+    }
+
+    fn disc_waits(&self) -> std::sync::MutexGuard<'_, HashSet<String>> {
+        self.disc_waits
+            .lock()
+            .unwrap_or_else(|poison| poison.into_inner())
+    }
+
+    /// A worker reported its drives. When a disc read waits there for its
+    /// disc, a pass decides again whether it may start.
+    pub(crate) fn note_drives_reported(&self, worker_id: &str) {
+        if self.disc_waits().contains(worker_id) {
+            self.disc_reports
+                .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            self.ring();
+        }
+    }
+
+    /// Note that a disc read on `worker_id` waits for its disc.
+    pub(super) fn note_disc_wait(&self, worker_id: &str) {
+        self.disc_waits().insert(worker_id.to_string());
     }
 
     fn trials(&self) -> std::sync::MutexGuard<'_, HashSet<String>> {
@@ -783,6 +811,9 @@ struct QueueState {
     ended_disc_copies: std::collections::VecDeque<(String, scryer_domain::DiscCopyEnd)>,
     /// When each running optical read last wrote its bytes received.
     optical_noted: HashMap<String, Instant>,
+    /// Disc reads waiting for their disc whose drive's disc is being
+    /// checked now, by job id.
+    optical_disc_checks: HashSet<String>,
 }
 
 /// How many disc copies' ends the queue keeps for imports that write their
@@ -799,6 +830,8 @@ struct PassInputs {
     holding_elsewhere: ResourceHolds,
     /// The executors a trial holds, sorted.
     trialing: Vec<String>,
+    /// Drive reports from workers where a disc read waits for its disc.
+    disc_reports: u64,
 }
 
 /// The part of a worker's view a dispatch pass decides from.
@@ -3916,10 +3949,13 @@ impl AppUseCase {
                 .collect(),
             holding_elsewhere,
             trialing,
+            disc_reports: queue.disc_reports.load(std::sync::atomic::Ordering::SeqCst),
         };
         if state.last_pass.as_ref() == Some(&inputs) {
             return Ok((allowance.changes_at, Vec::new(), false));
         }
+        // This pass finds the reads that wait for their disc again.
+        queue.disc_waits().clear();
         let mut wanted = Vec::new();
         // Whether a start needs the scratch's free space read, and whether
         // one waits for room there.

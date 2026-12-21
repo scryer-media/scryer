@@ -7876,6 +7876,8 @@ const nl: LocaleDictionary = {
   "transcoding.job.reason.waitingInQueue": "Wacht op eerdere taken.",
   "transcoding.job.reason.waitingForWorkerReturn":
     "Wacht tot de eigen worker opnieuw verbinding maakt.",
+  "transcoding.job.reason.waitingForDisc":
+    "Wacht tot de schijf weer in het station wordt geplaatst.",
   "transcoding.job.reason.notWorthEncoding":
     "De transcode is niet kleiner dan het origineel en is daarom niet aan de bibliotheek toegevoegd.",
   "transcoding.job.reason.outputRejected":
@@ -17134,6 +17136,8 @@ const nl: LocaleDictionary = {
   "optical.refusal.discChanged":
     "De schijf in het station is gewisseld. Inspecteer hem opnieuw.",
   "optical.refusal.discRemoved": "Het station is leeg.",
+  "optical.refusal.anotherDisc":
+    "Er zit een andere schijf in het station. Plaats de schijf terug die deze import aan het lezen was.",
   "optical.refusal.discUnreadable": "De schijf kan niet worden gelezen.",
   "optical.refusal.discFormatUnsupported":
     "Dit schijfformaat wordt niet ondersteund.",

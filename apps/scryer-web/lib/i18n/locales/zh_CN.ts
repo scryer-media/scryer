@@ -7422,6 +7422,8 @@ const zh_CN: LocaleDictionary = {
   "transcoding.job.reason.waitingInQueue": "正在等待之前的任务。",
   "transcoding.job.reason.waitingForWorkerReturn":
     "正在等待其工作节点重新连接。",
+  "transcoding.job.reason.waitingForDisc":
+    "正在等待将其光盘放回驱动器。",
   "transcoding.job.reason.notWorthEncoding":
     "转码结果不小于原文件，因此未加入媒体库。",
   "transcoding.job.reason.outputRejected":
@@ -15345,6 +15347,8 @@ const zh_CN: LocaleDictionary = {
   "optical.refusal.drivePermissionDenied": "工作节点无法访问光驱。",
   "optical.refusal.discChanged": "光驱中的光盘已更换。请重新检查。",
   "optical.refusal.discRemoved": "光驱是空的。",
+  "optical.refusal.anotherDisc":
+    "驱动器中是另一张光盘。请放回此导入正在读取的光盘。",
   "optical.refusal.discUnreadable": "无法读取该光盘。",
   "optical.refusal.discFormatUnsupported": "不支持此光盘格式。",
   "optical.refusal.navigationTooLarge": "光盘的导航文件太大，无法读取。",

@@ -7661,6 +7661,8 @@ const sr: LocaleDictionary = {
   "transcoding.job.reason.waitingInQueue": "Чекање на раније послове.",
   "transcoding.job.reason.waitingForWorkerReturn":
     "Чекање да се његов радник поново повеже.",
+  "transcoding.job.reason.waitingForDisc":
+    "Чека да се његов диск врати у уређај.",
   "transcoding.job.reason.notWorthEncoding":
     "Транскодирана датотека није мања од оригинала, па није додата у библиотеку.",
   "transcoding.job.reason.outputRejected":
@@ -17058,6 +17060,8 @@ const sr: LocaleDictionary = {
   "optical.refusal.discChanged":
     "Диск у уређају је промењен. Прегледајте га поново.",
   "optical.refusal.discRemoved": "Уређај је празан.",
+  "optical.refusal.anotherDisc":
+    "У уређају је други диск. Вратите диск који је овај увоз читао.",
   "optical.refusal.discUnreadable": "Диск не може да се прочита.",
   "optical.refusal.discFormatUnsupported": "Овај формат диска није подржан.",
   "optical.refusal.navigationTooLarge":

@@ -7685,6 +7685,8 @@ const hu: LocaleDictionary = {
   "transcoding.job.reason.waitingInQueue": "Várakozás a korábbi feladatokra.",
   "transcoding.job.reason.waitingForWorkerReturn":
     "Várakozás a feldolgozója újracsatlakozására.",
+  "transcoding.job.reason.waitingForDisc":
+    "Várja, hogy a lemezét visszategyék a meghajtóba.",
   "transcoding.job.reason.notWorthEncoding":
     "Az átkódolt fájl nem kisebb az eredetinél, ezért a Scryer nem helyezte a könyvtárba.",
   "transcoding.job.reason.outputRejected":
@@ -17083,6 +17085,8 @@ const hu: LocaleDictionary = {
   "optical.refusal.discChanged":
     "A meghajtóban lévő lemez megváltozott. Vizsgálja meg újra.",
   "optical.refusal.discRemoved": "A meghajtó üres.",
+  "optical.refusal.anotherDisc":
+    "Másik lemez van a meghajtóban. Tegye vissza azt a lemezt, amelyet ez az importálás olvasott.",
   "optical.refusal.discUnreadable": "A lemez nem olvasható.",
   "optical.refusal.discFormatUnsupported": "Ez a lemezformátum nem támogatott.",
   "optical.refusal.navigationTooLarge":

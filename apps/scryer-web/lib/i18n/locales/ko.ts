@@ -7785,6 +7785,8 @@ const ko: LocaleDictionary = {
   "transcoding.job.reason.waitingInQueue": "앞선 작업을 기다리는 중입니다.",
   "transcoding.job.reason.waitingForWorkerReturn":
     "담당 워커가 다시 연결되기를 기다리는 중입니다.",
+  "transcoding.job.reason.waitingForDisc":
+    "디스크가 드라이브에 다시 넣어지기를 기다리는 중입니다.",
   "transcoding.job.reason.notWorthEncoding":
     "트랜스코딩 결과가 원본보다 작지 않아 라이브러리에 추가하지 않았습니다.",
   "transcoding.job.reason.outputRejected":
@@ -16641,6 +16643,8 @@ const ko: LocaleDictionary = {
   "optical.refusal.discChanged":
     "드라이브의 디스크가 바뀌었습니다. 다시 검사하세요.",
   "optical.refusal.discRemoved": "드라이브가 비어 있습니다.",
+  "optical.refusal.anotherDisc":
+    "드라이브에 다른 디스크가 있습니다. 이 가져오기가 읽던 디스크를 다시 넣으세요.",
   "optical.refusal.discUnreadable": "디스크를 읽을 수 없습니다.",
   "optical.refusal.discFormatUnsupported": "지원하지 않는 디스크 형식입니다.",
   "optical.refusal.navigationTooLarge":
