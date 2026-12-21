@@ -35,6 +35,8 @@ const ko: LocaleDictionary = {
     "해석된 NZB 데이터가 올바르지 않습니다.",
   "error.reason.ACQUISITION_ROUTED_DOWNLOAD_CLIENT_NOT_FOUND":
     "라우팅된 다운로드 클라이언트를 찾을 수 없습니다.",
+  "error.reason.ACQUISITION_INFINIDYSK_API_KEY_REQUIRED":
+    "InfiniDysk에는 API 키가 필요합니다.",
   "error.reason.ACQUISITION_SABNZBD_CREDENTIALS_REQUIRED":
     "SABnzbd에는 API 키 또는 사용자 이름/비밀번호가 필요합니다.",
   "error.reason.ACQUISITION_SCOPE_NOT_FOUND":
@@ -4058,6 +4060,10 @@ const ko: LocaleDictionary = {
     "제목은 삭제되었지만 일부 휴지통 항목을 영구 삭제하지 못했습니다.",
   "titleDelete.refusal.retry":
     "카탈로그 정리에 실패했습니다. 새 미리보기를 받은 후 다시 시도하세요.",
+  "titleDelete.refusal.recycleBinChanged":
+    "휴지통이 켜지거나 꺼졌습니다. 미리보기를 다시 확인한 후 확인하세요.",
+  "titleDelete.refusal.recycleBinDisabled":
+    "휴지통이 꺼져 있어 아무것도 삭제되지 않았습니다. 미리보기를 다시 확인하세요.",
   "settings.downloadClientHttpDownloadDir": "다운로드 폴더",
   "settings.downloadClientHttpDownloadDirHelp":
     "완료된 파일과 부분 파일이 기록되는 위치입니다(Scryer 기준 경로). 이 다운로더의 대기열은 그 안의 .scryer-http 폴더에 저장됩니다.",
@@ -4071,6 +4077,8 @@ const ko: LocaleDictionary = {
   "settings.downloadClientHttpBandwidthLimitHelp":
     "이 컴퓨터로의 다운로드를 제한하며, 이 클라이언트의 모든 다운로드가 함께 사용합니다. 비워 두거나 0이면 제한이 없습니다.",
   "settings.downloadClientTorboxApiKey": "API 토큰",
+  "settings.downloadClientInfinidyskApiKeyHelp":
+    "InfiniDysk의 설정 → 다운로드 클라이언트에서 호스트, 포트, API 키를 복사하세요. Scryer는 InfiniDysk의 완료 폴더와 마운트를 같은 경로로 보거나 경로 매핑을 통해 볼 수 있어야 합니다. InfiniDysk에서 작업을 제거해도 마운트의 파일은 삭제되지 않습니다.",
   "settings.downloadClientTorboxApiKeyHelp": "TorBox 계정의 API 토큰입니다.",
   "settings.downloadClientTorboxCachedOnly": "캐시된 항목만",
   "settings.downloadClientTorboxCachedOnlyHelp":
@@ -9238,6 +9246,9 @@ const ko: LocaleDictionary = {
     "보고서 한도에 도달하여 일부 범위나 경고가 생략되었습니다.",
   "mediaFile.subtitleCount": "{{count}}개 자막",
   "mediaFile.delete": "파일 삭제",
+  "mediaFile.deletePermanently": "영구 삭제",
+  "mediaFile.deleteRecycleHint":
+    "삭제하면 파일이 휴지통으로 이동하며 휴지통에서 복원할 수 있습니다. .nfo 및 자막 파일은 그대로 남습니다.",
   "mediaFile.markBad": "불량 표시",
   "mediaFile.markBadFile": "불량 표시: {{file}}",
   "mediaFile.numberedVersion": "파일 버전 {{number}}",
@@ -15098,8 +15109,6 @@ const ko: LocaleDictionary = {
     "이 찾는 항목은 다른 타이틀에 속합니다. 페이지를 새로 고친 후 다시 시도하세요.",
   "error.reason.SETTINGS_CANNOT_REMOVE_QUALITY_PROFILE_ADDED_PROFILE_REFERENCES":
     "라이브러리가 기본 품질 프로필 외에 이 품질 프로필을 추가했거나 타이틀이 이 프로필의 파일을 보관하고 있어 제거할 수 없습니다.",
-  "error.reason.INTERFACE_RELEASE_SEARCH_QUALITY_PROFILE_UNSUPPORTED":
-    "이 검색에서는 품질 프로필을 선택할 수 없습니다. 대신 수동 검색을 사용하세요.",
   "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_AFTER_DOT":
     "이름 변경 템플릿에서 {quality_profile} 또는 이를 포함한 선택적 그룹이 점 바로 뒤에 있습니다. 대신 앞에 공백이나 대시를 넣으세요.",
   "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_REQUIRED":
@@ -15195,15 +15204,22 @@ const ko: LocaleDictionary = {
     "이 타이틀에는 {{name}} 품질 프로필이 없거나, 이 타이틀에서 꺼져 있습니다.",
   "qualityProfiles.refusal.moveNotOnTitleNamed":
     "이 타이틀에는 {{name}} 품질 프로필이 없거나, 이 타이틀에서 꺼져 있습니다.",
-  "qualityProfiles.search.label": "검색할 품질 프로필",
-  "qualityProfiles.title.heading": "품질 프로필",
   "qualityProfiles.title.help":
     "이 타이틀이 파일을 보관할 추가 품질 프로필을 선택하세요. 기본 품질 프로필은 항상 적용됩니다.",
   "qualityProfiles.title.keepFiles": "{{name}} 파일 보관",
-  "qualityProfiles.title.offConfirm": "보관 중지",
+  "qualityProfiles.newTitle.mainAlwaysOn": "항상 켜짐",
+  "qualityProfiles.newTitle.help":
+    "타이틀은 기본 품질 프로필과 라이브러리가 추가하는 각 프로필과 함께 추가되며, 각각의 파일을 보관합니다. 파일을 보관하지 않을 프로필은 끄세요.",
+  "qualityProfiles.newTitle.heading": "이 타이틀이 파일을 보관하는 품질 프로필",
+  "qualityProfiles.title.fromLibrary": "라이브러리에서",
+  "qualityProfiles.searchResults.filterLabel": "결과 표시 대상",
+  "qualityProfiles.mainBadge": "기본",
+  "qualityProfiles.autoSearch.forProfile": "{{name}}(으)로 검색",
+  "qualityProfiles.autoSearch.menuLabel": "검색할 품질 프로필 선택",
+  "qualityProfiles.title.offConfirm": "끄기",
   "qualityProfiles.title.offDescription":
-    "이 타이틀이 {{name}} 검색을 멈춥니다. 이 타이틀의 해당 찾는 항목과 대기 중인 릴리스는 취소되고, 아직 진행 중인 다운로드는 수동 가져오기를 기다립니다. 이미 보관 중인 파일은 디스크에 남으며, 아무것도 삭제되지 않습니다.",
-  "qualityProfiles.title.offTitle": "{{name}} 파일 보관을 중지할까요?",
+    "이 타이틀이 {{name}} 검색을 멈춥니다. 이 타이틀의 해당 찾는 항목과 대기 중인 릴리스는 취소되고, 아직 진행 중인 다운로드는 수동 가져오기를 기다립니다. 언제든지 다시 켤 수 있습니다.",
+  "qualityProfiles.title.offTitle": "이 타이틀에서 {{name}}을(를) 끌까요?",
   "qualityProfiles.title.ownChoice": "이 타이틀에 설정됨",
   "qualityProfiles.title.saveFailed": "품질 프로필 선택을 저장하지 못했습니다.",
   "qualityProfiles.title.useLibrary": "라이브러리 설정 사용",

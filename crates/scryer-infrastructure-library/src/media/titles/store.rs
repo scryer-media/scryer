@@ -7692,6 +7692,15 @@ pub(crate) async fn create_or_get_title_tx(
         });
     }
     create_title_tx(tx, proof, title).await?;
+    if let Some(switched_off) = options_patch.switched_off_profiles.as_deref() {
+        crate::media::libraries::profile_slot_store::insert_switched_off_profiles_tx(
+            tx,
+            &title.id,
+            &title.library_id,
+            switched_off,
+        )
+        .await?;
+    }
     Ok(CreateTitleOutcome {
         title: load_title_tx_or_not_found(tx, &title.id, true).await?,
         reused_existing: false,
@@ -8917,6 +8926,8 @@ mod affinity_revision_tests;
 mod folder_write_tests;
 #[cfg(test)]
 mod owned_probe_tests;
+#[cfg(test)]
+mod profile_choice_tests;
 
 #[cfg(test)]
 mod tests {

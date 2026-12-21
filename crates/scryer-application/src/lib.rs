@@ -4,6 +4,7 @@
 mod acquisition;
 mod api_keys;
 pub mod application_upgrade;
+pub mod arr_compat;
 pub(crate) use identity::authorization;
 mod catalog;
 pub mod challenge_solver;
@@ -373,10 +374,10 @@ pub use rules::metrics::describe_rule_metrics;
 pub use services::{
     ActiveImportStream, ActiveImportStreamHandle, ActiveImportStreamPhase, ActiveImportStreamSync,
     DownloadClientCategoryAdmissionSnapshot, DownloadClientCategorySnapshotStore,
-    DownloadQueueSync, ImportCancellation, PluginInstallInProgressError,
-    PluginInstallOperationKind, PluginInstallOrchestrator, PluginInstallProgressSnapshot,
-    PluginInstallState, RuntimeFeature, RuntimePerformanceClass, RuntimePerformanceSnapshot,
-    describe_download_queue_metrics,
+    DownloadQueueSnapshotCache, DownloadQueueSync, ImportCancellation,
+    PluginInstallInProgressError, PluginInstallOperationKind, PluginInstallOrchestrator,
+    PluginInstallProgressSnapshot, PluginInstallState, RuntimeFeature, RuntimePerformanceClass,
+    RuntimePerformanceSnapshot, describe_download_queue_metrics,
 };
 pub use transcoding::workers::metrics::describe_transcode_link_metrics;
 pub use types::canonicalize_jellyfin_user_id;
@@ -719,7 +720,7 @@ pub use jobs::handle::{AttachedControls, JobRunHandle, JobRunOutcome, JobRunRegi
 pub use jobs::services::{ServiceKey, ServiceState, ServiceStatus, ServiceTracker};
 pub use library::user_delete::{
     DeleteEpisodeFilePreviewResult, DeleteEpisodeFilesPreview, DeletePreview, DeleteTitlesPreview,
-    PolicyDeleteAuthorization,
+    MediaFileDisposal, PolicyDeleteAuthorization,
 };
 pub use library_scan::{
     AnimeEpisodeMapping, AnimeMapping, AnimeMovie, BulkArtworkUrlResult, BulkMetadataResult,
@@ -812,20 +813,20 @@ pub use ports::{
     ExternalImportSetupSecretInstanceKind, ExternalImportSetupSecretOverrideDraft,
     ExternalPluginWasm, FileImporter, HousekeepingMediaFileRootRow, HousekeepingRepository,
     IMPORT_RETRY_TRACKED_STATE_REASON, IdentityTrackedStateTarget, ImageProxyCacheControl,
-    ImageProxyCacheEntryRecord, ImageProxyCacheUsage, ImageProxyKind, ImageProxyRegistration,
-    ImageProxyRepository, ImageProxySourceRecord, ImportArtifactRepository,
-    ImportFileExecutionContext, ImportFilePermissions, ImportFileTransferProgress,
-    ImportFileTransferProgressSender, ImportRepository, ImportRetryClaim, ImportRetryClaimOutcome,
-    ImportRetryFinishOutcome, ImportStatusUpdate, ImportedMediaFileSource,
-    IndexerAccountingContext, IndexerArtifactResolver, IndexerCapsSnapshotRefresher, IndexerClient,
-    IndexerConfigRepository, IndexerDispatchGate, IndexerGrabClient, IndexerGrabSelection,
-    IndexerLoginChallenge, IndexerManagementClient, IndexerPluginProvider,
-    IndexerSearchCandidateWrite, IndexerSearchLearningBatch, IndexerSearchLearningContext,
-    IndexerSearchLearningKey, IndexerSearchLearningRecord, IndexerSearchLearningRepository,
-    IndexerSearchListing, IndexerSearchListingClaim, IndexerSearchListingReader,
-    IndexerSearchListingScope, IndexerSearchListingStrategy, IndexerSearchRunWrite,
-    IndexerStatsTracker, IndexerSystemBackoff, JellyfinServerUser, JobRunRepository,
-    LIBRARY_HOLDS_PAYLOAD_KEY, LibraryProbeRepository, LibraryRepository,
+    ImageProxyCacheEntryRecord, ImageProxyCacheUsage, ImageProxyFallbackClass, ImageProxyKind,
+    ImageProxyOwnerType, ImageProxyRegistration, ImageProxyRepository, ImageProxySourceRecord,
+    ImportArtifactRepository, ImportFileExecutionContext, ImportFilePermissions,
+    ImportFileTransferProgress, ImportFileTransferProgressSender, ImportRepository,
+    ImportRetryClaim, ImportRetryClaimOutcome, ImportRetryFinishOutcome, ImportStatusUpdate,
+    ImportedMediaFileSource, IndexerAccountingContext, IndexerArtifactResolver,
+    IndexerCapsSnapshotRefresher, IndexerClient, IndexerConfigRepository, IndexerDispatchGate,
+    IndexerGrabClient, IndexerGrabSelection, IndexerLoginChallenge, IndexerManagementClient,
+    IndexerPluginProvider, IndexerSearchCandidateWrite, IndexerSearchLearningBatch,
+    IndexerSearchLearningContext, IndexerSearchLearningKey, IndexerSearchLearningRecord,
+    IndexerSearchLearningRepository, IndexerSearchListing, IndexerSearchListingClaim,
+    IndexerSearchListingReader, IndexerSearchListingScope, IndexerSearchListingStrategy,
+    IndexerSearchRunWrite, IndexerStatsTracker, IndexerSystemBackoff, JellyfinServerUser,
+    JobRunRepository, LIBRARY_HOLDS_PAYLOAD_KEY, LibraryProbeRepository, LibraryRepository,
     LibraryScanUnmatchedItemRepository, LifecycleActionJobReceiptClaim,
     LifecycleActionJobReceiptTransition, LifecycleActionRunRepository,
     LifecycleActionStepCandidateKey, LifecycleActionStepClaim, LifecycleActionStepRepository,

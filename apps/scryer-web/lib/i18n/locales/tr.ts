@@ -563,6 +563,8 @@ const tr: LocaleDictionary = {
     "Geçersiz NZB baytları çözümlendi.",
   "error.reason.ACQUISITION_ROUTED_DOWNLOAD_CLIENT_NOT_FOUND":
     "Yönlendirilen indirme istemcisi bulunamadı.",
+  "error.reason.ACQUISITION_INFINIDYSK_API_KEY_REQUIRED":
+    "InfiniDysk bir API anahtarı gerektirir.",
   "error.reason.ACQUISITION_SABNZBD_CREDENTIALS_REQUIRED":
     "SABnzbd bir API anahtarı veya kullanıcı adı/parola gerektirir.",
   "error.reason.ACQUISITION_SCOPE_NOT_FOUND":
@@ -4597,6 +4599,10 @@ const tr: LocaleDictionary = {
     "Yapım silindi, ancak bazı geri dönüşüm girdileri temizlenemedi.",
   "titleDelete.refusal.retry":
     "Katalog temizliği başarısız oldu. Yeniden denemeden önce yeni bir önizleme alın.",
+  "titleDelete.refusal.recycleBinChanged":
+    "Geri dönüşüm kutusu açıldı veya kapatıldı. Yeniden önizleyip onaylayın.",
+  "titleDelete.refusal.recycleBinDisabled":
+    "Geri dönüşüm kutusu kapalı, bu yüzden hiçbir şey silinmedi. Yeniden önizleyin.",
   "settings.downloadClientHttpDownloadDir": "İndirme klasörü",
   "settings.downloadClientHttpDownloadDirHelp":
     "Biten dosyaların ve kısmi dosyalarının yazıldığı yer, Scryer'ın gördüğü biçimiyle. Scryer bu indiricinin kuyruğunu bunun içindeki bir .scryer-http klasöründe tutar.",
@@ -4611,6 +4617,8 @@ const tr: LocaleDictionary = {
   "settings.downloadClientHttpBandwidthLimitHelp":
     "Bu makineye indirmeyi sınırlar; bu istemcinin tüm indirmeleri tarafından paylaşılır. Boş veya 0 sınırsız demektir.",
   "settings.downloadClientTorboxApiKey": "API belirteci",
+  "settings.downloadClientInfinidyskApiKeyHelp":
+    "Ana makineyi, bağlantı noktasını ve API anahtarını InfiniDysk'teki Ayarlar → İndirme istemcisi bölümünden kopyalayın. Scryer, InfiniDysk'in tamamlanan indirmeler klasörünü ve bağlama noktasını aynı yollarda ya da bir yol eşlemesiyle görmelidir. InfiniDysk'ten bir işi kaldırmak, dosyalarını bağlama noktasından asla silmez.",
   "settings.downloadClientTorboxApiKeyHelp": "TorBox hesabının API belirteci.",
   "settings.downloadClientTorboxCachedOnly": "Yalnızca önbellektekiler",
   "settings.downloadClientTorboxCachedOnlyHelp":
@@ -9341,6 +9349,9 @@ const tr: LocaleDictionary = {
     "Rapor sınırına ulaşıldığı için bazı aralıklar veya uyarılar atlandı.",
   "mediaFile.subtitleCount": "{{count}} altyazı",
   "mediaFile.delete": "Dosyayı sil",
+  "mediaFile.deletePermanently": "Kalıcı olarak sil",
+  "mediaFile.deleteRecycleHint":
+    "Silme, dosyayı geri yüklenebileceği geri dönüşüm kutusuna taşır. .nfo ve altyazı dosyaları yerinde kalır.",
   "mediaFile.markBad": "Kötü olarak işaretle",
   "mediaFile.markBadFile": "Kötü olarak işaretle: {{file}}",
   "mediaFile.numberedVersion": "Dosya sürümü {{number}}",
@@ -15239,8 +15250,6 @@ const tr: LocaleDictionary = {
     "Bu aranan öğe başka bir yapıma ait. Sayfayı yeniden yükleyip yeniden deneyin.",
   "error.reason.SETTINGS_CANNOT_REMOVE_QUALITY_PROFILE_ADDED_PROFILE_REFERENCES":
     "Bu kalite profili kaldırılamaz, çünkü bir kitaplık onu ana kalite profilinin yanına ekliyor veya bir yapım onun altında dosya tutuyor.",
-  "error.reason.INTERFACE_RELEASE_SEARCH_QUALITY_PROFILE_UNSUPPORTED":
-    "Bu arama bir kalite profili seçemez. Bunun yerine etkileşimli aramayı kullanın.",
   "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_AFTER_DOT":
     "Yeniden adlandırma şablonu {quality_profile} belirtecini veya onu içeren isteğe bağlı grubu doğrudan bir noktanın arkasına koyuyor. Bunun yerine önüne bir boşluk veya tire koyun.",
   "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_REQUIRED":
@@ -15334,15 +15343,23 @@ const tr: LocaleDictionary = {
     "Bu yapımda “{{name}}” kalite profili yok veya bu yapım için kapalı.",
   "qualityProfiles.refusal.moveNotOnTitleNamed":
     "Bu yapımda “{{name}}” kalite profili yok veya bu yapım için kapalı.",
-  "qualityProfiles.search.label": "Aranacak kalite profili",
-  "qualityProfiles.title.heading": "Kalite profilleri",
   "qualityProfiles.title.help":
     "Bu yapımın hangi eklenmiş kalite profilleri için dosya tutacağını seçin. Ana kalite profili her zaman geçerlidir.",
   "qualityProfiles.title.keepFiles": "Dosya tut: {{name}}",
-  "qualityProfiles.title.offConfirm": "Dosya tutmayı bırak",
+  "qualityProfiles.newTitle.mainAlwaysOn": "Her zaman açık",
+  "qualityProfiles.newTitle.help":
+    "Yapım ana kalite profiliyle ve kitaplığının eklediği her profille eklenir ve her biri için bir dosya tutar. Dosya tutmaması gerekenleri kapatın.",
+  "qualityProfiles.newTitle.heading":
+    "Bu yapımın dosya tuttuğu kalite profilleri",
+  "qualityProfiles.title.fromLibrary": "Kitaplıktan",
+  "qualityProfiles.searchResults.filterLabel": "Şunun sonuçları",
+  "qualityProfiles.mainBadge": "Ana",
+  "qualityProfiles.autoSearch.forProfile": "{{name}} için ara",
+  "qualityProfiles.autoSearch.menuLabel": "Hangi kalite profili için aransın",
+  "qualityProfiles.title.offConfirm": "Kapat",
   "qualityProfiles.title.offDescription":
-    "Bu yapım “{{name}}” profili için aramayı bırakır. Yapımın onun için aranan öğeleri ve bekleyen sürümleri iptal edilir ve onun için hâlâ süren bir indirme elle içe aktarmayı bekler. Onun için zaten tutulan dosyalar diskte kalır; hiçbir şey silinmez.",
-  "qualityProfiles.title.offTitle": "Dosya tutma bırakılsın mı: {{name}}?",
+    "Bu yapım “{{name}}” profili için aramayı bırakır. Yapımın onun için aranan öğeleri ve bekleyen sürümleri iptal edilir ve onun için hâlâ süren bir indirme elle içe aktarmayı bekler. İstediğiniz zaman yeniden açabilirsiniz.",
+  "qualityProfiles.title.offTitle": "Bu yapım için {{name}} kapatılsın mı?",
   "qualityProfiles.title.ownChoice": "Bu yapım için ayarla",
   "qualityProfiles.title.saveFailed": "Kalite profili seçimi kaydedilemedi.",
   "qualityProfiles.title.useLibrary": "Kitaplık ayarını kullan",

@@ -1,4 +1,5 @@
 mod http;
+mod infinidysk;
 mod nzbget;
 mod router;
 mod sabnzbd;
@@ -25,6 +26,7 @@ use serde_json::{Value, json};
 use tokio::sync::{OwnedSemaphorePermit, Semaphore};
 
 pub use http::HttpDownloadClient;
+pub use infinidysk::InfinidyskDownloadClient;
 pub use nzbget::NzbgetDownloadClient;
 pub use router::{
     PrioritizedDownloadClientRouter, describe_download_client_router_metrics,
@@ -159,6 +161,13 @@ impl scryer_application::BuiltinDownloadClientConnectionTester
             "weaver" => {
                 let api_key = read_config_string(&config, &["api_key", "apiKey", "apikey"]);
                 WeaverDownloadClient::new(base_url, api_key)
+                    .with_http_client(http_client)
+                    .test_connection()
+                    .await?;
+            }
+            infinidysk::CLIENT_TYPE => {
+                let api_key = infinidysk::api_key_for_test(&config)?;
+                InfinidyskDownloadClient::new(base_url, api_key)
                     .with_http_client(http_client)
                     .test_connection()
                     .await?;
@@ -1194,6 +1203,31 @@ mod tests {
         test_builtin_connection(
             "sabnzbd",
             &sabnzbd,
+            json!({"api_key": "synthetic-wrong-key"}),
+        )
+        .await;
+
+        // The version answers without a key; the keyed call that follows is
+        // refused.
+        let infinidysk = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(wiremock::matchers::query_param("mode", "version"))
+            .respond_with(
+                ResponseTemplate::new(200)
+                    .set_body_json(json!({"status": true, "version": "9.9.9"})),
+            )
+            .mount(&infinidysk)
+            .await;
+        Mock::given(any())
+            .respond_with(
+                ResponseTemplate::new(401)
+                    .set_body_json(json!({"status": false, "error": "API Key Incorrect"})),
+            )
+            .mount(&infinidysk)
+            .await;
+        test_builtin_connection(
+            "infinidysk",
+            &infinidysk,
             json!({"api_key": "synthetic-wrong-key"}),
         )
         .await;

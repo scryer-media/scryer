@@ -1,4 +1,5 @@
 use super::*;
+use crate::host_tier::HostTier;
 use std::assert_matches;
 use tokio_util::sync::CancellationToken;
 
@@ -14,7 +15,7 @@ impl GatedJpegCache {
             pending: Mutex::new(Vec::from_fn(8, |i| ImageProxyCacheEntryRecord {
                 token: format!("{i:064}"),
                 variant: "w250".into(),
-                content_type: "image/jpeg".into(),
+                content_type: crate::ImageFormat::Jpeg,
                 byte_size: 100,
                 upstream_etag: None,
                 upstream_last_modified: None,
@@ -511,6 +512,7 @@ async fn artwork_job_yields_maintenance_lock_between_bounded_groups() {
         services
             .with_title_images(title_images.clone())
             .with_title_image_processor(processor.clone())
+            .with_host_tier(Some(HostTier::Standard))
             .with_job_runs(Arc::new(RecordingJobRunRepo::default()))
     });
     let cancellation = tokio_util::sync::CancellationToken::new();
@@ -588,6 +590,7 @@ async fn dropping_artwork_caller_keeps_admission_until_encoding_finishes() {
         services
             .with_title_images(images.clone())
             .with_title_image_processor(processor.clone())
+            .with_host_tier(Some(HostTier::Standard))
             .with_job_runs(Arc::new(RecordingJobRunRepo::default()))
     });
     let running = app.clone();
@@ -662,6 +665,7 @@ async fn artwork_cutoff_finishes_admitted_images_and_resumes_pending_work() {
             services
                 .with_title_images(images.clone())
                 .with_title_image_processor(processor.clone())
+                .with_host_tier(Some(HostTier::Standard))
                 .with_job_runs(Arc::new(RecordingJobRunRepo::default()))
         });
         app.runtime
@@ -728,6 +732,7 @@ async fn artwork_manual_and_scheduled_triggers_share_one_run_even_at_noon() {
         services
             .with_title_images(images.clone())
             .with_title_image_processor(processor.clone())
+            .with_host_tier(Some(HostTier::Standard))
             .with_job_runs(jobs.clone())
     });
     app.runtime
@@ -775,6 +780,7 @@ async fn artwork_scheduler_does_not_turn_daytime_wakeups_into_encoding() {
         services
             .with_title_images(images)
             .with_title_image_processor(processor.clone())
+            .with_host_tier(Some(HostTier::Standard))
             .with_job_runs(jobs.clone())
     });
     app.runtime
@@ -812,6 +818,7 @@ async fn artwork_scheduler_retries_transient_errors_without_bypassing_cutoff() {
             services
                 .with_title_images(images.clone())
                 .with_title_image_processor(processor.clone())
+                .with_host_tier(Some(HostTier::Standard))
                 .with_job_runs(Arc::new(RecordingJobRunRepo::default()))
         });
         app.runtime
@@ -922,6 +929,7 @@ async fn artwork_scan_pause_rechecks_cutoff_and_shutdown_drains_active_images() 
             services
                 .with_title_images(images.clone())
                 .with_title_image_processor(processor.clone())
+                .with_host_tier(Some(HostTier::Standard))
                 .with_job_runs(Arc::new(RecordingJobRunRepo::default()))
         });
         app.runtime
@@ -992,6 +1000,7 @@ async fn artwork_scheduler_starts_inside_window_and_after_a_sleep_or_clock_jump(
             services
                 .with_title_images(images.clone())
                 .with_title_image_processor(processor.clone())
+                .with_host_tier(Some(HostTier::Standard))
                 .with_job_runs(Arc::new(RecordingJobRunRepo::default()))
         });
         app.runtime
@@ -1041,6 +1050,7 @@ async fn artwork_shutdown_drains_in_flight_images_and_closes_future_admission() 
         services
             .with_title_images(images.clone())
             .with_title_image_processor(processor.clone())
+            .with_host_tier(Some(HostTier::Standard))
             .with_job_runs(Arc::new(RecordingJobRunRepo::default()))
     });
     app.trigger_job(&admin, JobKey::ArtworkEncoding)
@@ -1175,6 +1185,7 @@ async fn artwork_cut_short_is_downloaded_again_by_the_next_run_only() {
         services
             .with_title_images(images.clone())
             .with_title_image_processor(processor.clone())
+            .with_host_tier(Some(HostTier::Standard))
             .with_job_runs(Arc::new(RecordingJobRunRepo::default()))
     });
     let job = artwork_test_run(JobTriggerSource::Manual);
@@ -1207,6 +1218,7 @@ async fn artwork_failures_remain_pending_and_priority_failure_never_starts_image
             services
                 .with_title_images(images.clone())
                 .with_title_image_processor(processor.clone())
+                .with_host_tier(Some(HostTier::Standard))
                 .with_job_runs(jobs.clone())
         });
         app.trigger_job(&admin, JobKey::ArtworkEncoding)
@@ -1265,6 +1277,7 @@ async fn an_artwork_run_records_its_counts_step_and_why_it_fell_short() {
             services
                 .with_title_images(images.clone())
                 .with_title_image_processor(processor.clone())
+                .with_host_tier(Some(HostTier::Standard))
                 .with_job_runs(jobs.clone())
         });
         let run = app
@@ -1305,6 +1318,7 @@ async fn cancelling_an_artwork_run_stops_that_run_at_its_next_group() {
         services
             .with_title_images(images.clone())
             .with_title_image_processor(processor.clone())
+            .with_host_tier(Some(HostTier::Standard))
             .with_job_runs(jobs.clone())
     });
     let run = app

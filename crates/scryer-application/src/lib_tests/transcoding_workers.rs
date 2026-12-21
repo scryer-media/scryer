@@ -276,7 +276,7 @@ async fn a_check_in_is_bounded_before_it_is_stored() {
         .expect("registered");
     let id = registered.worker.worker.id.clone();
     let check_in = WorkerCheckIn {
-        os_name: Some(format!("Linux\n/home/someone {}", "y".repeat(500))),
+        os_name: Some(format!("Linux\n/srv/someone {}", "y".repeat(500))),
         ffmpeg: WorkerFfmpeg {
             found: true,
             version: Some("7.1".to_string()),

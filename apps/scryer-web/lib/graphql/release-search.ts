@@ -8,6 +8,10 @@ import {
 } from "./mutations";
 import { interactiveReleaseSearchQuery } from "./queries";
 import type { InteractiveReleaseSearchInput } from "./release-search-input";
+import {
+  releasesFromSearchSnapshot,
+  type InteractiveSearchProfileResultsPayload,
+} from "./release-search-profiles";
 import { isAbortError, makeAbortableFetch } from "./urql-client";
 import { boundedQuery, QueryTimeoutError } from "./bounded-query";
 
@@ -87,6 +91,10 @@ export type InteractiveSearchProgress = {
    * grab from a merged view must remember which job each row arrived on.
    */
   searchId: string;
+  /**
+   * For a title with added quality profiles, every profile's rows, each
+   * tagged with the profile it was judged for, unless the search named one.
+   */
   releases: Release[];
   indexers: InteractiveSearchIndexerProgress[];
   state: "RUNNING" | "COMPLETED" | "CANCELLED";
@@ -111,6 +119,8 @@ type InteractiveReleaseSearchJobPayload = {
   id: string;
   state: InteractiveSearchProgress["state"];
   results: Release[] | null;
+  qualityProfileResults?: InteractiveSearchProfileResultsPayload[] | null;
+  mainQualityProfileName?: string | null;
   indexers: InteractiveSearchIndexerProgress[] | null;
   startedAt?: string;
   completedAt?: string | null;
@@ -189,6 +199,12 @@ export async function runIterativeReleaseSearch(
     /** Polling failures retain partial results but must still be shown to the operator. */
     onError?: (error: unknown) => void;
     /**
+     * The quality profile whose rows to return, empty for the main one. A
+     * title search judges every profile either way; omitted, the rows of all
+     * of them come back tagged.
+     */
+    qualityProfileKey?: string;
+    /**
      * Start, next-page and poll documents selecting more result fields than
      * the shared ones; a caller that renders extra facts passes its own.
      */
@@ -232,7 +248,7 @@ export async function runIterativeReleaseSearch(
 
   const applySnapshot = (job: InteractiveReleaseSearchJobPayload) => {
     lastJob = job;
-    releases = job.results ?? [];
+    releases = releasesFromSearchSnapshot(job, options.qualityProfileKey);
     onUpdate?.({
       searchId: job.id,
       releases,

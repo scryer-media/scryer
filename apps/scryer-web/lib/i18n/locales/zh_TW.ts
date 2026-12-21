@@ -30,6 +30,8 @@ const zh_TW: LocaleDictionary = {
   "error.reason.ACQUISITION_RESOLVED_NZB_INVALID": "解析出的 NZB 位元組無效。",
   "error.reason.ACQUISITION_ROUTED_DOWNLOAD_CLIENT_NOT_FOUND":
     "找不到路由指定的下載用戶端。",
+  "error.reason.ACQUISITION_INFINIDYSK_API_KEY_REQUIRED":
+    "InfiniDysk 需要 API 金鑰。",
   "error.reason.ACQUISITION_SABNZBD_CREDENTIALS_REQUIRED":
     "SABnzbd 需要 API 金鑰或使用者名稱／密碼。",
   "error.reason.ACQUISITION_SCOPE_NOT_FOUND":
@@ -1135,6 +1137,10 @@ const zh_TW: LocaleDictionary = {
     "下載密碼重試正在等待核對。如果用戶端已不再有該工作，請移除此下載。",
   "titleDelete.refusal.recycle": "作品已刪除，但部分資源回收筒項目無法清除。",
   "titleDelete.refusal.retry": "目錄清理失敗。請取得新的預覽後再試一次。",
+  "titleDelete.refusal.recycleBinChanged":
+    "資源回收筒已被開啟或關閉。請重新預覽並確認。",
+  "titleDelete.refusal.recycleBinDisabled":
+    "資源回收筒已關閉，因此沒有刪除任何內容。請重新預覽。",
   "settings.downloadClientHttpDownloadDir": "下載資料夾",
   "settings.downloadClientHttpDownloadDirHelp":
     "完成的檔案及其部分檔案的寫入位置（Scryer 看到的路徑）。此下載器的佇列儲存在其中的 .scryer-http 資料夾內。",
@@ -1148,6 +1154,8 @@ const zh_TW: LocaleDictionary = {
   "settings.downloadClientHttpBandwidthLimitHelp":
     "限制下載到本機的速度，由此用戶端的所有下載共用。留空或 0 表示不限制。",
   "settings.downloadClientTorboxApiKey": "API 權杖",
+  "settings.downloadClientInfinidyskApiKeyHelp":
+    "從 InfiniDysk 的「設定 → 下載用戶端」複製主機、連接埠和 API 金鑰。Scryer 必須能以相同路徑（或透過路徑對應）看到 InfiniDysk 的完成資料夾及其掛載。從 InfiniDysk 移除工作絕不會刪除掛載中的檔案。",
   "settings.downloadClientTorboxApiKeyHelp": "TorBox 帳戶的 API 權杖。",
   "settings.downloadClientTorboxCachedOnly": "僅限已快取",
   "settings.downloadClientTorboxCachedOnlyHelp": "拒絕 TorBox 尚未快取的下載。",
@@ -5890,6 +5898,9 @@ const zh_TW: LocaleDictionary = {
   "mediaFile.diagnosticsTruncated": "由於達到報告上限，省略了部分範圍或警告。",
   "mediaFile.subtitleCount": "{{count}} 個字幕",
   "mediaFile.delete": "刪除檔案",
+  "mediaFile.deletePermanently": "永久刪除",
+  "mediaFile.deleteRecycleHint":
+    "刪除會將檔案移到資源回收筒，可從中還原。其 .nfo 與字幕檔案保留在原處。",
   "mediaFile.markBad": "標記為不良",
   "mediaFile.markBadFile": "標記為不良：{{file}}",
   "mediaFile.numberedVersion": "檔案版本 {{number}}",
@@ -13959,8 +13970,6 @@ const zh_TW: LocaleDictionary = {
     "該待尋項目屬於另一個作品。請重新載入頁面後再試。",
   "error.reason.SETTINGS_CANNOT_REMOVE_QUALITY_PROFILE_ADDED_PROFILE_REFERENCES":
     "無法移除此品質設定檔，因為某個媒體庫在其主品質設定檔以外新增了它，或某個作品為它保留了檔案。",
-  "error.reason.INTERFACE_RELEASE_SEARCH_QUALITY_PROFILE_UNSUPPORTED":
-    "此搜尋無法選擇品質設定檔。請改用手動搜尋。",
   "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_AFTER_DOT":
     "重新命名模板把 {quality_profile} 或包含它的選用分組緊接在點號之後。請改為在它前面加空格或短橫線。",
   "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_REQUIRED":
@@ -14051,15 +14060,22 @@ const zh_TW: LocaleDictionary = {
     "此作品沒有品質設定檔 {{name}}，或該品質設定檔已對此作品關閉。",
   "qualityProfiles.refusal.moveNotOnTitleNamed":
     "此作品沒有品質設定檔 {{name}}，或該品質設定檔已對此作品關閉。",
-  "qualityProfiles.search.label": "要搜尋的品質設定檔",
-  "qualityProfiles.title.heading": "品質設定檔",
   "qualityProfiles.title.help":
     "選擇此作品為哪些已新增的品質設定檔保留檔案。主品質設定檔一律適用。",
   "qualityProfiles.title.keepFiles": "為 {{name}} 保留檔案",
-  "qualityProfiles.title.offConfirm": "停止保留",
+  "qualityProfiles.newTitle.mainAlwaysOn": "一律開啟",
+  "qualityProfiles.newTitle.help":
+    "作品會連同其主品質設定檔和媒體庫加入的每個設定檔一併加入，並為每個設定檔保留一個檔案。關閉不需要保留檔案的設定檔。",
+  "qualityProfiles.newTitle.heading": "此作品保留檔案的品質設定檔",
+  "qualityProfiles.title.fromLibrary": "來自媒體庫",
+  "qualityProfiles.searchResults.filterLabel": "顯示結果",
+  "qualityProfiles.mainBadge": "主",
+  "qualityProfiles.autoSearch.forProfile": "搜尋 {{name}}",
+  "qualityProfiles.autoSearch.menuLabel": "選擇要搜尋的品質設定檔",
+  "qualityProfiles.title.offConfirm": "關閉",
   "qualityProfiles.title.offDescription":
-    "此作品將停止搜尋 {{name}}。此作品針對它的待尋項目和待處理版本會被取消，仍在進行的下載會等待手動匯入。已為它保留的檔案仍留在磁碟上；不會刪除任何內容。",
-  "qualityProfiles.title.offTitle": "停止為 {{name}} 保留檔案？",
+    "此作品將停止搜尋 {{name}}。此作品針對它的待尋項目和待處理版本會被取消，仍在進行的下載會等待手動匯入。你可以隨時重新開啟。",
+  "qualityProfiles.title.offTitle": "要為此作品關閉 {{name}} 嗎？",
   "qualityProfiles.title.ownChoice": "已為此作品設定",
   "qualityProfiles.title.saveFailed": "無法儲存品質設定檔選擇。",
   "qualityProfiles.title.useLibrary": "使用媒體庫設定",

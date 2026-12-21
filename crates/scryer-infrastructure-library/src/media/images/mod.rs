@@ -16,7 +16,7 @@ mod proxy_tests;
 pub(crate) mod sniff;
 pub(crate) mod title_artwork_store;
 pub mod title_image_store;
-pub use image_proxy_runtime::{ImageProxyBlob, ImageProxyRuntime};
+pub use image_proxy_runtime::{ImageProxyAnswer, ImageProxyBlob, ImageProxyRuntime};
 pub use image_proxy_store::ImageProxyStore;
 
 pub(crate) use scryer_application::MAX_SOURCE_IMAGE_BYTES as MAX_SOURCE_BYTES;

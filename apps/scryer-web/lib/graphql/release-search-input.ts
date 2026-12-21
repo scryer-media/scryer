@@ -14,8 +14,6 @@ export type InteractiveReleaseSearchInput = {
   categories?: string[];
   limit?: number;
   aggregatePageSize?: number;
-  /** Key of the title's quality profile to search for; omitted for the main one. */
-  qualityProfileKey?: string;
 };
 
 /** What part of a catalog title an interactive search covers. */
@@ -27,25 +25,19 @@ export type TitleReleaseSearchScope =
 
 /**
  * The start input for a title-subject search. A season scope names the season
- * and no episode, which the server reads as "search the whole season".
+ * and no episode, which the server reads as "search the whole season". The
+ * search judges its results for every quality profile of the title.
  */
 export function titleReleaseSearchInput(
   titleId: string,
   scope: TitleReleaseSearchScope,
-  qualityProfileKey?: string,
 ): InteractiveReleaseSearchInput {
-  const profile = qualityProfileKey ? { qualityProfileKey } : {};
   switch (scope.kind) {
     case "title":
-      return { titleId, ...profile };
+      return { titleId };
     case "season":
-      return { titleId, season: scope.season, ...profile };
+      return { titleId, season: scope.season };
     case "episode":
-      return {
-        titleId,
-        season: scope.season,
-        episode: scope.episode,
-        ...profile,
-      };
+      return { titleId, season: scope.season, episode: scope.episode };
   }
 }

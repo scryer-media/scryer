@@ -18,6 +18,8 @@ const LARGE_DELETE_MEDIA_THRESHOLD: usize = 50;
 pub(crate) const DELETE_TYPED_CONFIRMATION_VALUE: &str = "DELETE";
 const DELETE_TYPED_CONFIRMATION_PROMPT: &str = "Type DELETE to confirm this large delete.";
 const BULK_DELETE_PREVIEW_CONCURRENCY: usize = 4;
+/// The recycle reason of a file a person deleted into the recycle bin.
+const FILE_DELETED_RECYCLE_REASON: &str = "file_deleted";
 
 /// What authorized a file deletion past the large-delete guard.
 ///
@@ -187,6 +189,74 @@ pub struct DeletePreview {
     /// Set when what this delete removes shares a film file with another
     /// title: the delete then needs a [`crate::LinkedFilmChoice`].
     pub linked_film: Option<crate::LinkedFilmPreview>,
+    /// Whether the recycle bin of the file's library root is turned on. Set
+    /// only by [`AppUseCase::preview_delete_single_media_file`], whose
+    /// fingerprint also covers it; `None` for every other preview.
+    pub recycle_bin_enabled: Option<bool>,
+}
+
+/// What the single-file delete does with the file on disk.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum MediaFileDisposal {
+    /// Remove the file, its `.nfo` and its recorded subtitles for good.
+    #[default]
+    Permanent,
+    /// Move the file into its library root's recycle bin. Its `.nfo` and
+    /// recorded subtitles are left in place: a recycle entry holds one file.
+    Recycle,
+}
+
+/// Appended to a single-file delete preview's fingerprint to record the
+/// recycle bin state it was shown with.
+const RECYCLE_BIN_ON_FINGERPRINT_SUFFIX: &str = "|recycle-bin:on";
+const RECYCLE_BIN_OFF_FINGERPRINT_SUFFIX: &str = "|recycle-bin:off";
+
+fn fingerprint_with_recycle_bin_state(fingerprint: &str, enabled: bool) -> String {
+    let suffix = if enabled {
+        RECYCLE_BIN_ON_FINGERPRINT_SUFFIX
+    } else {
+        RECYCLE_BIN_OFF_FINGERPRINT_SUFFIX
+    };
+    format!("{fingerprint}{suffix}")
+}
+
+/// The manifest fingerprint and the recycle bin state a single-file delete
+/// preview was shown with. A fingerprint that records no bin state did not
+/// come from that preview and is refused as stale.
+pub(crate) fn split_recycle_bin_state(fingerprint: &str) -> AppResult<(&str, bool)> {
+    if let Some(manifest) = fingerprint.strip_suffix(RECYCLE_BIN_ON_FINGERPRINT_SUFFIX) {
+        return Ok((manifest, true));
+    }
+    if let Some(manifest) = fingerprint.strip_suffix(RECYCLE_BIN_OFF_FINGERPRINT_SUFFIX) {
+        return Ok((manifest, false));
+    }
+    Err(AppError::validation_refused(
+        crate::delete_refusal::PREVIEW_STALE,
+        "delete preview is stale; refresh the delete dialog and confirm again",
+    ))
+}
+
+/// Refuse a disposal the recycle bin does not allow now: a bin turned on or
+/// off since the preview showed `previewed`, or a recycle while it is off.
+/// A recycle never becomes a permanent delete.
+pub(crate) fn ensure_disposal_allowed(
+    previewed: Option<bool>,
+    enabled: bool,
+    disposal: MediaFileDisposal,
+) -> AppResult<()> {
+    if previewed.is_some_and(|previewed| previewed != enabled) {
+        return Err(AppError::validation_refused(
+            crate::delete_refusal::RECYCLE_BIN_CHANGED,
+            "the recycle bin was turned on or off after the preview; nothing was removed",
+        ));
+    }
+    if disposal == MediaFileDisposal::Recycle && !enabled {
+        return Err(AppError::validation_refused(
+            crate::delete_refusal::RECYCLE_BIN_DISABLED,
+            "the recycle bin is turned off; nothing was removed",
+        ));
+    }
+    Ok(())
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -315,6 +385,11 @@ enum MediaFileDeleteOrigin {
     /// A person previewed and confirmed this file, alone or as part of an
     /// episode selection.
     User,
+    /// A person deleting this one file on its own: the single-file delete
+    /// dialog or an API caller removing one file. The media path is judged by
+    /// where its entry sits, so a library link in the title's folder that
+    /// names a file elsewhere (a streaming mount) can be removed as a link.
+    SingleFile,
     /// A lifecycle policy chose the file with nobody confirming it.
     Automatic,
 }
@@ -429,6 +504,7 @@ impl UserDeleteManifest {
                 .map(|entry| entry.path.display().to_string())
                 .collect(),
             linked_film: None,
+            recycle_bin_enabled: None,
         }
     }
 }
@@ -808,13 +884,110 @@ impl AppUseCase {
         actor: &User,
         file_id: &str,
     ) -> AppResult<DeletePreview> {
+        self.media_file_preview_with_context(actor, file_id, MediaFileDeleteOrigin::User)
+            .await
+            .map(|(preview, _)| preview)
+    }
+
+    /// The preview the single-file delete dialog confirms with a
+    /// [`MediaFileDisposal`]: [`Self::preview_delete_media_file_unpaired`],
+    /// with the paired-film part when `linked_film_other_previews` is set
+    /// (building the other file's own preview when it is `Some(true)`), and
+    /// whether the recycle bin of the file's root is turned on. The
+    /// fingerprint covers that bin state, so a confirmation made before the
+    /// bin was turned on or off is refused.
+    pub async fn preview_delete_single_media_file(
+        &self,
+        actor: &User,
+        file_id: &str,
+        linked_film_other_previews: Option<bool>,
+    ) -> AppResult<DeletePreview> {
+        let (mut preview, context) = self
+            .media_file_preview_with_context(actor, file_id, MediaFileDeleteOrigin::SingleFile)
+            .await?;
+        if let Some(other_previews) = linked_film_other_previews {
+            preview.linked_film = self
+                .linked_film_file_preview(actor, file_id, other_previews)
+                .await?;
+        }
+        let enabled = self.media_file_recycle_bin(&context).await?.0.enabled;
+        preview.fingerprint = fingerprint_with_recycle_bin_state(&preview.fingerprint, enabled);
+        preview.recycle_bin_enabled = Some(enabled);
+        Ok(preview)
+    }
+
+    async fn media_file_preview_with_context(
+        &self,
+        actor: &User,
+        file_id: &str,
+        origin: MediaFileDeleteOrigin,
+    ) -> AppResult<(DeletePreview, MediaFileDeleteContext)> {
         let context = self
-            .resolve_media_file_delete_context(file_id, MediaFileDeleteOrigin::User, None)
+            .resolve_media_file_delete_context(file_id, origin, None)
             .await?;
         self.require_delete_context_permission(actor, &context)
             .await?;
         let manifest = self.build_delete_manifest(context.clone()).await?;
-        Ok(manifest.to_preview())
+        let UserDeleteContext::MediaFile(context) = context else {
+            unreachable!("media file resolver returned another context");
+        };
+        Ok((manifest.to_preview(), context))
+    }
+
+    /// The recycle bin of the library root that holds a media file, and that
+    /// root. Reads settings only; nothing on disk.
+    async fn media_file_recycle_bin(
+        &self,
+        context: &MediaFileDeleteContext,
+    ) -> AppResult<(crate::recycle_bin::RecycleBinConfig, PathBuf)> {
+        self.recycle_bin_for_root_folders(
+            &context.file_path,
+            context.root_folders.clone(),
+            context.facet.clone(),
+        )
+        .await
+    }
+
+    async fn recycle_bin_for_root_folders(
+        &self,
+        file_path: &str,
+        root_folders: Vec<RootFolderEntry>,
+        facet: MediaFacet,
+    ) -> AppResult<(crate::recycle_bin::RecycleBinConfig, PathBuf)> {
+        let path = normalize_absolute_path(&stored_path_to_path_buf(file_path))?;
+        let roots = normalize_root_folders(root_folders, facet)?;
+        let root = crate::fs_safety::containing_root_for_path(&path, &roots)?;
+        let config = self
+            .recycle_bin_config_for_media_root_path(Some(&root))
+            .await;
+        Ok((config, root))
+    }
+
+    /// Whether `file`'s library root has its recycle bin turned on, for a
+    /// paired film file whose own preview did not record the bin state.
+    pub(crate) async fn media_file_recycle_bin_enabled(
+        &self,
+        file: &crate::TitleMediaFile,
+    ) -> AppResult<bool> {
+        let title = self
+            .services
+            .catalog
+            .titles
+            .get_by_id(&file.title_id)
+            .await?
+            .ok_or_else(|| {
+                AppError::not_found_reason(
+                    crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                    format!("title {}", file.title_id),
+                )
+            })?;
+        let root_folders = self
+            .root_folders_for_library(&title.library_id, &title.facet)
+            .await?;
+        let (config, _) = self
+            .recycle_bin_for_root_folders(&file.file_path, root_folders, title.facet)
+            .await?;
+        Ok(config.enabled)
     }
 
     /// [`Self::preview_delete_media_file_unpaired`] for the film file of
@@ -1227,6 +1400,196 @@ impl AppUseCase {
         )
         .await
         .map(|_| ())
+    }
+
+    /// Check a single-file delete confirmation without removing anything:
+    /// the preview it confirms, and that the recycle bin still allows
+    /// `disposal`. `previewed_recycle_bin` is the bin state the preview
+    /// recorded, or `None` for a paired film file whose own preview did not
+    /// record one.
+    pub(crate) async fn validate_dispose_media_file(
+        &self,
+        file_id: &str,
+        manifest_fingerprint: &str,
+        typed_confirmation: Option<&str>,
+        disposal: MediaFileDisposal,
+        previewed_recycle_bin: Option<bool>,
+    ) -> AppResult<()> {
+        self.checked_media_file_disposal(
+            file_id,
+            manifest_fingerprint,
+            typed_confirmation,
+            disposal,
+            previewed_recycle_bin,
+        )
+        .await
+        .map(|_| ())
+    }
+
+    /// Remove one media file from disk the way the confirmation chose. A
+    /// permanent disposal removes exactly what
+    /// [`Self::execute_delete_media_file`] removes. A recycle moves only the
+    /// media file into its root's recycle bin (a library link goes in as a
+    /// link naming the same file) and leaves its `.nfo` and subtitles in
+    /// place; it is refused while the bin is turned off.
+    pub(crate) async fn execute_dispose_media_file(
+        &self,
+        file: &crate::TitleMediaFile,
+        manifest_fingerprint: &str,
+        typed_confirmation: Option<&str>,
+        disposal: MediaFileDisposal,
+        previewed_recycle_bin: Option<bool>,
+    ) -> AppResult<()> {
+        let (manifest, config, root) = self
+            .checked_media_file_disposal(
+                &file.id,
+                manifest_fingerprint,
+                typed_confirmation,
+                disposal,
+                previewed_recycle_bin,
+            )
+            .await?;
+        match disposal {
+            MediaFileDisposal::Permanent => apply_delete_manifest(&manifest).await,
+            MediaFileDisposal::Recycle => {
+                self.recycle_confirmed_media_file(&config, &root, &manifest, file)
+                    .await
+            }
+        }
+    }
+
+    async fn checked_media_file_disposal(
+        &self,
+        file_id: &str,
+        manifest_fingerprint: &str,
+        typed_confirmation: Option<&str>,
+        disposal: MediaFileDisposal,
+        previewed_recycle_bin: Option<bool>,
+    ) -> AppResult<(
+        UserDeleteManifest,
+        crate::recycle_bin::RecycleBinConfig,
+        PathBuf,
+    )> {
+        let context = self
+            .resolve_media_file_delete_context(file_id, MediaFileDeleteOrigin::SingleFile, None)
+            .await?;
+        let manifest = self
+            .validate_delete_context(
+                context.clone(),
+                manifest_fingerprint,
+                DeleteConfirmationAuthority::Human { typed_confirmation },
+            )
+            .await?;
+        let UserDeleteContext::MediaFile(context) = context else {
+            unreachable!("media file resolver returned another context");
+        };
+        let (config, root) = self.media_file_recycle_bin(&context).await?;
+        ensure_disposal_allowed(previewed_recycle_bin, config.enabled, disposal)?;
+        Ok((manifest, config, root))
+    }
+
+    /// Move the confirmed media file into the recycle bin through the bin's
+    /// own recycle, which takes a regular file or a library link. Only the
+    /// media file is moved; the manifest's other paths stay where they are.
+    /// A file already gone from disk leaves nothing to move.
+    async fn recycle_confirmed_media_file(
+        &self,
+        config: &crate::recycle_bin::RecycleBinConfig,
+        root: &Path,
+        manifest: &UserDeleteManifest,
+        file: &crate::TitleMediaFile,
+    ) -> AppResult<()> {
+        // The recycle below would delete outright with the bin off.
+        if !config.enabled {
+            return Err(AppError::validation_refused(
+                crate::delete_refusal::RECYCLE_BIN_DISABLED,
+                "the recycle bin is turned off; nothing was removed",
+            ));
+        }
+        let path = normalize_absolute_path(&stored_path_to_path_buf(&file.file_path))?;
+        if !manifest.entries.iter().any(|entry| {
+            entry.path == path
+                && matches!(
+                    entry.delete_kind,
+                    DeletePathKind::File | DeletePathKind::Symlink
+                )
+        }) {
+            return Ok(());
+        }
+        let mut entry = crate::recycle_bin::RecycleManifest::pending_upgrade(
+            file.file_path.clone(),
+            file.id.clone(),
+            u64::try_from(file.size_bytes).unwrap_or(0),
+            file.title_id.clone(),
+            Some(path_to_stored_string(root)),
+        );
+        entry.reason = FILE_DELETED_RECYCLE_REASON.to_string();
+        entry.media_row = Some(crate::recycle_bin::RecycledMediaRowSnapshot::from_media_file(file));
+        let depth = self.resolve_verification_depth().await;
+        crate::recycle_bin::recycle_file(config, &path, entry, depth)
+            .await
+            .map(|_| ())
+    }
+
+    /// Check, without removing anything, that one media file may leave the
+    /// disk on its own with no preview: its title and folder resolve, its
+    /// path sits in the title's folder (a library link judged by where it
+    /// sits) and its library root is available.
+    pub(crate) async fn validate_remove_media_file_only(&self, file_id: &str) -> AppResult<()> {
+        self.checked_media_file_only(file_id).await.map(|_| ())
+    }
+
+    /// Remove strictly the media file: into its root's recycle bin when that
+    /// bin is turned on, outright when it is off. Its `.nfo`, subtitles and
+    /// every other path a full delete would take stay where they are. A
+    /// library link leaves as a link; the file it names is never touched. A
+    /// file already gone from disk leaves nothing to remove.
+    pub(crate) async fn execute_remove_media_file_only(
+        &self,
+        file: &crate::TitleMediaFile,
+    ) -> AppResult<()> {
+        let (manifest, config, root) = self.checked_media_file_only(&file.id).await?;
+        if config.enabled {
+            return self
+                .recycle_confirmed_media_file(&config, &root, &manifest, file)
+                .await;
+        }
+        let path = normalize_absolute_path(&stored_path_to_path_buf(&file.file_path))?;
+        let Some(entry) = manifest.entries.iter().find(|entry| {
+            entry.path == path
+                && matches!(
+                    entry.delete_kind,
+                    DeletePathKind::File | DeletePathKind::Symlink
+                )
+        }) else {
+            return Ok(());
+        };
+        delete_single_path(entry).await.map_err(|error| {
+            AppError::Repository(format!(
+                "failed to delete {}: {error}",
+                entry.path.display()
+            ))
+        })
+    }
+
+    async fn checked_media_file_only(
+        &self,
+        file_id: &str,
+    ) -> AppResult<(
+        UserDeleteManifest,
+        crate::recycle_bin::RecycleBinConfig,
+        PathBuf,
+    )> {
+        let context = self
+            .resolve_media_file_delete_context(file_id, MediaFileDeleteOrigin::SingleFile, None)
+            .await?;
+        let manifest = self.build_delete_manifest(context.clone()).await?;
+        ensure_delete_context_roots_available(&context)?;
+        let UserDeleteContext::MediaFile(context) = context else {
+            unreachable!("media file resolver returned another context");
+        };
+        let (config, root) = self.media_file_recycle_bin(&context).await?;
+        Ok((manifest, config, root))
     }
 
     /// Remove the one reported file after the operator confirmed its preview,
@@ -2186,9 +2549,17 @@ impl AppUseCase {
                 let owned_path = crate::folder_ownership::resolved_folder_identity(
                     &stored_path_to_path_buf(&owned_folder),
                 )?;
-                let source_path = crate::folder_ownership::resolved_folder_identity(
-                    &stored_path_to_path_buf(&file_path),
-                )?;
+                // A single-file delete judges the entry by its own location:
+                // its folder is resolved, its final name is not, so a link
+                // naming a file outside the title's folder still belongs to
+                // the title. Only that link is ever removed or moved. Every
+                // other delete follows the final link as before.
+                let file_path = stored_path_to_path_buf(&file_path);
+                let source_path = if origin == MediaFileDeleteOrigin::SingleFile {
+                    crate::folder_ownership::resolved_entry_location(&file_path)?
+                } else {
+                    crate::folder_ownership::resolved_folder_identity(&file_path)?
+                };
                 if source_path == owned_path || !source_path.starts_with(&owned_path) {
                     return Err(AppError::validation_refused(
                         crate::error_reasons::library::RECORDED_MEDIA_PATH_OUTSIDE_TITLE_S_OWNED_FOLDER,
@@ -2197,7 +2568,7 @@ impl AppUseCase {
                 }
                 // The file resolves to where it is spelled unless a link lies
                 // between the owned folder and the file. No probe.
-                let spelled_below_folder = stored_path_to_path_buf(&file_path)
+                let spelled_below_folder = file_path
                     .strip_prefix(stored_path_to_path_buf(&owned_folder))
                     .ok()
                     .map(|relative| owned_path.join(relative));
@@ -3117,6 +3488,7 @@ pub(crate) fn aggregate_delete_title_previews(items: &[DeleteTitlePreviewResult]
         target_label: format!("{} selected titles", items.len()),
         sample_paths,
         linked_film: None,
+        recycle_bin_enabled: None,
     }
 }
 
@@ -3190,6 +3562,7 @@ fn aggregate_delete_episode_file_previews(
         target_label: format!("{} selected episode files", items.len()),
         sample_paths,
         linked_film: None,
+        recycle_bin_enabled: None,
     }
 }
 
@@ -3349,6 +3722,50 @@ mod tests {
         std::fs::remove_file(&link).expect("remove link");
         std::os::unix::fs::symlink("/synthetic/target-b.mkv", &link).expect("relink");
         assert!(!policy_path_still_holds(&link, DeletePathKind::Symlink, &proof).await);
+    }
+
+    #[test]
+    fn recycle_bin_state_round_trips_through_the_fingerprint() {
+        for enabled in [true, false] {
+            let fingerprint = fingerprint_with_recycle_bin_state("abc123", enabled);
+            assert_eq!(
+                split_recycle_bin_state(&fingerprint).unwrap(),
+                ("abc123", enabled)
+            );
+        }
+        let error = split_recycle_bin_state("abc123").unwrap_err();
+        assert_eq!(
+            error.validation_reason(),
+            Some(crate::delete_refusal::PREVIEW_STALE)
+        );
+    }
+
+    #[test]
+    fn disposal_is_refused_when_the_bin_changed_or_is_off_for_a_recycle() {
+        use MediaFileDisposal::{Permanent, Recycle};
+        for disposal in [Permanent, Recycle] {
+            for (previewed, enabled) in [(true, false), (false, true)] {
+                assert_eq!(
+                    ensure_disposal_allowed(Some(previewed), enabled, disposal)
+                        .unwrap_err()
+                        .validation_reason(),
+                    Some(crate::delete_refusal::RECYCLE_BIN_CHANGED)
+                );
+            }
+        }
+        for previewed in [Some(false), None] {
+            assert_eq!(
+                ensure_disposal_allowed(previewed, false, Recycle)
+                    .unwrap_err()
+                    .validation_reason(),
+                Some(crate::delete_refusal::RECYCLE_BIN_DISABLED)
+            );
+        }
+        ensure_disposal_allowed(Some(false), false, Permanent).unwrap();
+        ensure_disposal_allowed(Some(true), true, Permanent).unwrap();
+        ensure_disposal_allowed(Some(true), true, Recycle).unwrap();
+        ensure_disposal_allowed(None, true, Recycle).unwrap();
+        assert_eq!(MediaFileDisposal::default(), Permanent);
     }
 
     fn test_root_entry(path: &Path) -> RootFolderEntry {
@@ -3792,6 +4209,7 @@ mod tests {
                 target_label: file_id.to_string(),
                 sample_paths: vec![format!("/data/series/{file_id}.mkv")],
                 linked_film: None,
+                recycle_bin_enabled: None,
             }),
             error: None,
         }

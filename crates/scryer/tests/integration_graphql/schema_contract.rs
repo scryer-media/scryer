@@ -2134,9 +2134,13 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // The Wanted subtitles OCR filter adds SubtitleMissingOcrFilterValue:
     // 1388.
     // Hiding subsystems in the web app adds SubsystemValue: 1389.
+    // Sending a single media-file delete to the recycle bin adds
+    // MediaFileDisposalValue: 1390.
+    // An interactive search's results per added quality profile add
+    // InteractiveReleaseSearchProfileResultsPayload: 1391.
     assert_eq!(
         public_types.len(),
-        1389,
+        1391,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -2303,7 +2307,9 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     assert!(public_type_names.contains(&"ImageSubtitleSourcePayload"));
     // SubtitleOcrGeneratorPayload: 727->728.
     assert!(public_type_names.contains(&"SubtitleOcrGeneratorPayload"));
-    assert_eq!(kind_count("OBJECT"), 728);
+    // InteractiveReleaseSearchProfileResultsPayload: 728->729.
+    assert!(public_type_names.contains(&"InteractiveReleaseSearchProfileResultsPayload"));
+    assert_eq!(kind_count("OBJECT"), 729);
     // Library roots are no longer sent by path: UpdateLibraryPathsInput and
     // RootFolderInput are gone (-2). EpisodeSubtitleSearchInput arrived
     // without a census update (+1).
@@ -2436,7 +2442,8 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     assert!(public_type_names.contains(&"SubtitleMissingOcrFilterValue"));
     // SubsystemValue: 321->322.
     assert!(public_type_names.contains(&"SubsystemValue"));
-    assert_eq!(kind_count("ENUM"), 322);
+    // MediaFileDisposalValue: 322->323.
+    assert_eq!(kind_count("ENUM"), 323);
     assert_eq!(kind_count("SCALAR"), 10);
     assert_eq!(kind_count("UNION"), 2);
     assert!(mutation_field_names.contains(&"mediaFileDiscEpisodeTargets"));
@@ -5209,7 +5216,8 @@ async fn graphql_introspection_media_file_delete_uses_payload_result() {
             "previewFingerprint",
             "typedConfirmation",
             "linkedFilmChoice",
-            "linkedFilmOthers"
+            "linkedFilmOthers",
+            "disposal"
         ]
     );
 

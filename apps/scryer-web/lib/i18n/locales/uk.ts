@@ -577,6 +577,8 @@ const uk: LocaleDictionary = {
     "Отримано недійсні байти NZB.",
   "error.reason.ACQUISITION_ROUTED_DOWNLOAD_CLIENT_NOT_FOUND":
     "Клієнт завантаження за маршрутом не знайдено.",
+  "error.reason.ACQUISITION_INFINIDYSK_API_KEY_REQUIRED":
+    "InfiniDysk потребує ключа API.",
   "error.reason.ACQUISITION_SABNZBD_CREDENTIALS_REQUIRED":
     "SABnzbd потребує ключа API або імені користувача й пароля.",
   "error.reason.ACQUISITION_SCOPE_NOT_FOUND":
@@ -4669,6 +4671,10 @@ const uk: LocaleDictionary = {
     "Тайтл видалено, але деякі записи кошика не вдалося очистити.",
   "titleDelete.refusal.retry":
     "Не вдалося очистити каталог. Отримайте новий попередній перегляд, перш ніж повторити.",
+  "titleDelete.refusal.recycleBinChanged":
+    "Кошик було увімкнено або вимкнено. Перегляньте ще раз і підтвердьте.",
+  "titleDelete.refusal.recycleBinDisabled":
+    "Кошик вимкнено, тому нічого не видалено. Перегляньте ще раз.",
   "settings.downloadClientHttpDownloadDir": "Папка завантажень",
   "settings.downloadClientHttpDownloadDirHelp":
     "Куди записуються завершені файли та їхні часткові копії, як їх бачить Scryer. Scryer зберігає чергу цього завантажувача в папці .scryer-http усередині неї.",
@@ -4683,6 +4689,8 @@ const uk: LocaleDictionary = {
   "settings.downloadClientHttpBandwidthLimitHelp":
     "Обмежує швидкість завантаження на цій машині; обмеження спільне для всіх завантажень цього клієнта. Порожнє значення або 0 означає без обмежень.",
   "settings.downloadClientTorboxApiKey": "Токен API",
+  "settings.downloadClientInfinidyskApiKeyHelp":
+    "Скопіюйте хост, порт і ключ API з розділу Налаштування → Клієнт завантаження в InfiniDysk. Scryer має бачити папку завершених завантажень InfiniDysk і її монтування за тими самими шляхами або через зіставлення шляхів. Видалення завдання з InfiniDysk ніколи не видаляє його файли з монтування.",
   "settings.downloadClientTorboxApiKeyHelp":
     "Токен API облікового запису TorBox.",
   "settings.downloadClientTorboxCachedOnly": "Лише кешовані",
@@ -9506,6 +9514,9 @@ const uk: LocaleDictionary = {
     "Деякі діапазони чи попередження пропущено, бо досягнуто межі звіту.",
   "mediaFile.subtitleCount": "Субтитри: {{count}}",
   "mediaFile.delete": "Видалити файл",
+  "mediaFile.deletePermanently": "Видалити остаточно",
+  "mediaFile.deleteRecycleHint":
+    "Видалення переміщує файл у кошик, звідки його можна відновити. Його файли .nfo і субтитрів залишаються на місці.",
   "mediaFile.markBad": "Позначити як поганий",
   "mediaFile.markBadFile": "Позначити як поганий: {{file}}",
   "mediaFile.numberedVersion": "Версія файлу {{number}}",
@@ -15526,8 +15537,6 @@ const uk: LocaleDictionary = {
     "Цей бажаний елемент належить іншому тайтлу. Перезавантажте сторінку й спробуйте ще раз.",
   "error.reason.SETTINGS_CANNOT_REMOVE_QUALITY_PROFILE_ADDED_PROFILE_REFERENCES":
     "Неможливо вилучити цей профіль якості, бо бібліотека додає його поруч зі своїм основним профілем якості або тайтл зберігає під ним файли.",
-  "error.reason.INTERFACE_RELEASE_SEARCH_QUALITY_PROFILE_UNSUPPORTED":
-    "Цей пошук не може вибрати профіль якості. Використайте натомість інтерактивний пошук.",
   "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_AFTER_DOT":
     "Шаблон перейменування ставить {quality_profile} або необов'язкову групу з ним одразу після крапки. Поставте перед ним пробіл або дефіс.",
   "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_REQUIRED":
@@ -15623,15 +15632,23 @@ const uk: LocaleDictionary = {
     "Цей тайтл не має профілю якості {{name}}, або його для цього тайтлу вимкнено.",
   "qualityProfiles.refusal.moveNotOnTitleNamed":
     "Цей тайтл не має профілю якості {{name}}, або його для цього тайтлу вимкнено.",
-  "qualityProfiles.search.label": "Профіль якості для пошуку",
-  "qualityProfiles.title.heading": "Профілі якості",
   "qualityProfiles.title.help":
     "Виберіть, для яких доданих профілів якості цей тайтл зберігає файли. Основний профіль якості застосовується завжди.",
   "qualityProfiles.title.keepFiles": "Зберігати файли для {{name}}",
-  "qualityProfiles.title.offConfirm": "Припинити зберігати файли",
+  "qualityProfiles.newTitle.mainAlwaysOn": "Завжди ввімкнено",
+  "qualityProfiles.newTitle.help":
+    "Тайтл додається з основним профілем якості та кожним профілем, який додає його бібліотека, і зберігає файл для кожного. Вимкніть ті, для яких він не має зберігати файли.",
+  "qualityProfiles.newTitle.heading":
+    "Профілі якості, для яких цей тайтл зберігає файли",
+  "qualityProfiles.title.fromLibrary": "З бібліотеки",
+  "qualityProfiles.searchResults.filterLabel": "Результати для",
+  "qualityProfiles.mainBadge": "Основний",
+  "qualityProfiles.autoSearch.forProfile": "Шукати для {{name}}",
+  "qualityProfiles.autoSearch.menuLabel": "Для якого профілю якості шукати",
+  "qualityProfiles.title.offConfirm": "Вимкнути",
   "qualityProfiles.title.offDescription":
-    "Цей тайтл припинить шукати для {{name}}. Бажані елементи тайтлу й релізи в очікуванні для нього скасовуються, а завантаження, що ще триває для нього, чекатиме ручного імпорту. Файли, уже закріплені за ним, залишаються на диску; нічого не видаляється.",
-  "qualityProfiles.title.offTitle": "Припинити зберігати файли для {{name}}?",
+    "Цей тайтл припинить шукати для {{name}}. Бажані елементи тайтлу й релізи в очікуванні для нього скасовуються, а завантаження, що ще триває для нього, чекатиме ручного імпорту. Його можна знову ввімкнути будь-коли.",
+  "qualityProfiles.title.offTitle": "Вимкнути {{name}} для цього тайтлу?",
   "qualityProfiles.title.ownChoice": "Задано для цього тайтлу",
   "qualityProfiles.title.saveFailed":
     "Не вдалося зберегти вибір профілю якості.",

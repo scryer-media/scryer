@@ -410,8 +410,7 @@ impl AppUseCase {
     /// not small, switched on, with a managed ffmpeg installed, a scratch
     /// folder and an executable to start. `None` when it is not wanted.
     pub(crate) async fn local_worker_wanted(&self) -> crate::AppResult<Option<LocalWorkerWanted>> {
-        let queue = self.transcode_queue();
-        if available_on(queue.local.host_tier()).is_err() {
+        if available_on(self.transcode_host_tier()).is_err() {
             return Ok(None);
         }
         let (Some(executable), Some(ffmpeg), Some(scratch)) = (
@@ -793,7 +792,7 @@ mod tests {
     fn the_worker_gets_only_the_environment_it_needs() {
         let vars = [
             ("PATH", "/usr/bin"),
-            ("HOME", "/home/scryer"),
+            ("HOME", "/var/lib/scryer"),
             ("LD_LIBRARY_PATH", "/opt/lib"),
             ("SCRYER_ENCRYPTION_KEY", "secret"),
             ("DATABASE_URL", "postgres://secret"),

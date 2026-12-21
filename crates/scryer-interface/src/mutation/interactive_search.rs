@@ -32,7 +32,6 @@ impl InteractiveSearchMutations {
             query,
             indexer_ids,
             categories,
-            quality_profile_key,
         } = input;
         let request = scryer_application::InteractiveReleaseSearchRequest {
             title_id: title_id.map(String::from),
@@ -45,7 +44,6 @@ impl InteractiveSearchMutations {
             indexer_ids: indexer_ids
                 .map(|ids| ids.into_iter().map(String::from).collect::<Vec<_>>()),
             categories,
-            profile_slot: quality_profile_key.filter(|key| !key.trim().is_empty()),
         };
         let snapshot = app
             .start_interactive_release_search(&actor, request)

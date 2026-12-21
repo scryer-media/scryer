@@ -862,6 +862,22 @@ pub struct DeletePreviewPayload {
     /// Set when what this delete removes shares a film file with another
     /// title. A delete from disk then needs a `linkedFilmChoice`.
     pub linked_film: Option<LinkedFilmPreviewPayload>,
+    /// Whether the recycle bin of the file's library root is turned on, so a
+    /// delete may choose `RECYCLE`. Set only by `deleteMediaFilePreview`;
+    /// null for every other preview.
+    pub recycle_bin_enabled: Option<bool>,
+}
+
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
+/// What a single media-file delete does with the file on disk.
+pub enum MediaFileDisposalValue {
+    /// Remove the file, its `.nfo` and its recorded subtitles for good.
+    Permanent,
+    /// Move the file into its library root's recycle bin, where it can be
+    /// restored. Its `.nfo` and subtitles stay in place. Refused while the
+    /// recycle bin is turned off.
+    Recycle,
 }
 
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]
@@ -1260,6 +1276,14 @@ pub struct AddTitleInput {
     /// through a hard link once the title exists. A refusal does not undo the
     /// add; it comes back in `linkRefusal`.
     pub link_same_film: Option<ID>,
+    /// Keys of the library's added quality profiles to switch off for the
+    /// title this add creates. Omitted or null keeps them all on. A list needs
+    /// Manage Library on the library or the catalog settings permission. The
+    /// main quality profile cannot be switched off: a key the library does not
+    /// add is refused with `PROFILE_SLOTS_UNKNOWN_KEY`, and an empty or
+    /// malformed key with `PROFILE_SLOTS_INVALID_KEY`. A title already in the
+    /// library keeps its own choices.
+    pub disabled_quality_profile_keys: Option<Vec<String>>,
 }
 
 #[derive(InputObject)]
@@ -1769,6 +1793,8 @@ pub struct DeleteMediaFileInput {
     pub linked_film_choice: Option<LinkedFilmChoiceValue>,
     /// For `BOTH_NAMES`: each other side and its confirmed preview fingerprint.
     pub linked_film_others: Option<Vec<LinkedFilmOtherInput>>,
+    /// What a delete from disk does with the file. Omitted means `PERMANENT`.
+    pub disposal: Option<MediaFileDisposalValue>,
 }
 
 #[derive(InputObject)]

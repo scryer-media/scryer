@@ -16,8 +16,6 @@ import {
   mergeLibraryGraphResult,
 } from "./library-graph-merge.ts";
 import {
-  LIBRARY_GRAPH_MAX_NODE_SIZE,
-  LIBRARY_GRAPH_MIN_NODE_SIZE,
   displayedLibraryGraph,
   graphDetailClusters,
   graphDetailPosterSize,
@@ -36,7 +34,6 @@ import {
   neighborReasonLines,
   recommendationSectionName,
   recommendationSections,
-  nodeSizesByTitleId,
   targetKeyMatchKeys,
   titleForTargetKey,
   titleMatchKeys,
@@ -489,73 +486,6 @@ test("explored ghosts neither tip the graph into collapsing nor count as cluster
   );
 });
 
-test("popularity ranks preserve tied midpoints and missing values", () => {
-  const titles = [10, 10, 30, 50, 50, undefined].map((popularity, i) =>
-    fixtureTitle(i, { popularity }),
-  );
-  const sizes = nodeSizesByTitleId(titles, "popularity");
-  const span = LIBRARY_GRAPH_MAX_NODE_SIZE - LIBRARY_GRAPH_MIN_NODE_SIZE;
-  [0.5, 0.5, 2, 3.5, 3.5].forEach((rank, i) =>
-    assert.equal(
-      sizes.get(`title-${i}`),
-      LIBRARY_GRAPH_MIN_NODE_SIZE + (span * rank) / 4,
-    ),
-  );
-  assert.equal(sizes.get("title-5"), LIBRARY_GRAPH_MIN_NODE_SIZE);
-});
-
-test("node sizes scale the chosen metric between the size bounds", () => {
-  const titles = [
-    fixtureTitle(1, {
-      ratings: {
-        rating: 8,
-        ratingSources: ["imdb"],
-        externalRatings: [{ source: "imdb", normalized: 0.8, votes: 100_000 }],
-      },
-      popularity: 5,
-    }),
-    fixtureTitle(2, {
-      ratings: {
-        rating: 6,
-        ratingSources: ["imdb"],
-        externalRatings: [{ source: "imdb", normalized: 0.6, votes: 10 }],
-      },
-      popularity: 50,
-    }),
-    fixtureTitle(3),
-  ];
-  const evidence = nodeSizesByTitleId(titles, "ratingEvidence");
-  assert.equal(evidence.get("title-1"), LIBRARY_GRAPH_MAX_NODE_SIZE);
-  assert.equal(evidence.get("title-2"), LIBRARY_GRAPH_MIN_NODE_SIZE);
-  assert.equal(evidence.get("title-3"), LIBRARY_GRAPH_MIN_NODE_SIZE);
-
-  const popularity = nodeSizesByTitleId(titles, "popularity");
-  assert.equal(popularity.get("title-2"), LIBRARY_GRAPH_MAX_NODE_SIZE);
-  assert.equal(popularity.get("title-1"), LIBRARY_GRAPH_MIN_NODE_SIZE);
-
-  // Popularity sizes by rank, so one huge outlier does not flatten the rest.
-  const skewed = nodeSizesByTitleId(
-    [1, 2, 3, 4, 1_000_000].map((popularity, index) =>
-      fixtureTitle(index + 1, { popularity }),
-    ),
-    "popularity",
-  );
-  const span = LIBRARY_GRAPH_MAX_NODE_SIZE - LIBRARY_GRAPH_MIN_NODE_SIZE;
-  assert.equal(skewed.get("title-2"), LIBRARY_GRAPH_MIN_NODE_SIZE + span / 4);
-  assert.equal(
-    skewed.get("title-4"),
-    LIBRARY_GRAPH_MIN_NODE_SIZE + (span * 3) / 4,
-  );
-  assert.equal(skewed.get("title-5"), LIBRARY_GRAPH_MAX_NODE_SIZE);
-
-  // One rated title alone sits at the midpoint.
-  const single = nodeSizesByTitleId([titles[0]], "rating");
-  assert.equal(
-    single.get("title-1"),
-    (LIBRARY_GRAPH_MIN_NODE_SIZE + LIBRARY_GRAPH_MAX_NODE_SIZE) / 2,
-  );
-});
-
 test("clusters are named from the label table, else by their medoid title", () => {
   const graph = libraryGraphFixture({ facet: "MOVIE" });
   const { titleBySubjectKey, graph: joined } = joinLibraryGraphToTitles(
@@ -726,33 +656,6 @@ function catalogRows(query: string, count: number): TitleRecord[] {
     (_, index) => project(serverTitle(index), selection) as TitleRecord,
   );
 }
-
-test("the graph's catalog query returns rows the graph can join and size", () => {
-  const rows = catalogRows(
-    buildTitlesQuery(titleCatalogProjectionForGraph()),
-    64,
-  );
-  assert.ok(rows.every((row) => row.backgroundUrl === undefined));
-  assert.ok(rows.every((row) => row.tags === undefined));
-  assert.ok(rows.every((row) => row.metadataFetchedAt === undefined));
-  const { graph, titleBySubjectKey } = joinLibraryGraphToTitles(
-    libraryGraphFixture({ facet: "MOVIE" }),
-    rows,
-  );
-  assert.equal(graph.nodes.length, 64);
-  assert.equal(titleBySubjectKey.get(fixtureSubjectKey(5))?.id, "title-5");
-
-  // Ratings come back too, so nodes are not all one size.
-  const sizes = new Set(nodeSizesByTitleId(rows, "ratingEvidence").values());
-  assert.ok(sizes.size > 1);
-  assert.ok(sizes.has(LIBRARY_GRAPH_MAX_NODE_SIZE));
-
-  // The fixture source names its nodes after these rows' target keys.
-  const keys = rows
-    .map((row) => titleTargetKey(row))
-    .filter((key): key is string => key !== null);
-  assert.equal(keys.length, 64);
-});
 
 test("the table's catalog query carries no ids, so it cannot feed the graph", () => {
   const rows = catalogRows(
@@ -1113,4 +1016,26 @@ test("a refetched listing with the same titles is recognised as unchanged", () =
     sameTitleRecords(previous, [title("1", "One"), withPoster]),
     false,
   );
+});
+
+test("the graph's catalog query returns rows the graph can join", () => {
+  const rows = catalogRows(
+    buildTitlesQuery(titleCatalogProjectionForGraph()),
+    64,
+  );
+  assert.ok(rows.every((row) => row.backgroundUrl === undefined));
+  assert.ok(rows.every((row) => row.tags === undefined));
+  assert.ok(rows.every((row) => row.metadataFetchedAt === undefined));
+  const { graph, titleBySubjectKey } = joinLibraryGraphToTitles(
+    libraryGraphFixture({ facet: "MOVIE" }),
+    rows,
+  );
+  assert.equal(graph.nodes.length, 64);
+  assert.equal(titleBySubjectKey.get(fixtureSubjectKey(5))?.id, "title-5");
+
+  // The fixture source names its nodes after these rows' target keys.
+  const keys = rows
+    .map((row) => titleTargetKey(row))
+    .filter((key): key is string => key !== null);
+  assert.equal(keys.length, 64);
 });

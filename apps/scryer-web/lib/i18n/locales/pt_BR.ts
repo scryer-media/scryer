@@ -35,6 +35,8 @@ const pt_BR: LocaleDictionary = {
     "Os bytes do NZB resolvido são inválidos.",
   "error.reason.ACQUISITION_ROUTED_DOWNLOAD_CLIENT_NOT_FOUND":
     "Não foi possível encontrar o cliente de download roteado.",
+  "error.reason.ACQUISITION_INFINIDYSK_API_KEY_REQUIRED":
+    "O InfiniDysk exige uma chave de API.",
   "error.reason.ACQUISITION_SABNZBD_CREDENTIALS_REQUIRED":
     "O SABnzbd exige uma chave de API ou usuário/senha.",
   "error.reason.ACQUISITION_SCOPE_NOT_FOUND":
@@ -4131,6 +4133,10 @@ const pt_BR: LocaleDictionary = {
     "O título foi excluído, mas algumas entradas da lixeira não puderam ser removidas.",
   "titleDelete.refusal.retry":
     "A limpeza do catálogo falhou. Obtenha uma nova prévia antes de tentar novamente.",
+  "titleDelete.refusal.recycleBinChanged":
+    "A lixeira foi ativada ou desativada. Veja a prévia novamente e confirme.",
+  "titleDelete.refusal.recycleBinDisabled":
+    "A lixeira está desativada, então nada foi excluído. Veja a prévia novamente.",
   "settings.downloadClientHttpDownloadDir": "Pasta de downloads",
   "settings.downloadClientHttpDownloadDirHelp":
     "Onde os arquivos concluídos e suas partes são gravados, como o Scryer vê o caminho. O Scryer mantém a fila deste downloader em uma pasta .scryer-http dentro dela.",
@@ -4144,6 +4150,8 @@ const pt_BR: LocaleDictionary = {
   "settings.downloadClientHttpBandwidthLimitHelp":
     "Limita o download para esta máquina, compartilhado por todos os downloads deste cliente. Vazio ou 0 significa ilimitado.",
   "settings.downloadClientTorboxApiKey": "Token de API",
+  "settings.downloadClientInfinidyskApiKeyHelp":
+    "Copie o host, a porta e a chave de API em Configurações → Cliente de download no InfiniDysk. O Scryer precisa ver a pasta de concluídos e a montagem do InfiniDysk nos mesmos caminhos, ou por um mapeamento de caminhos. Remover um trabalho do InfiniDysk nunca apaga os arquivos dele da montagem.",
   "settings.downloadClientTorboxApiKeyHelp": "O token de API da conta TorBox.",
   "settings.downloadClientTorboxCachedOnly": "Somente em cache",
   "settings.downloadClientTorboxCachedOnlyHelp":
@@ -9551,6 +9559,9 @@ const pt_BR: LocaleDictionary = {
     "Alguns intervalos ou avisos foram omitidos porque o limite do relatório foi atingido.",
   "mediaFile.subtitleCount": "{{count}} Legendas",
   "mediaFile.delete": "Excluir arquivo",
+  "mediaFile.deletePermanently": "Excluir permanentemente",
+  "mediaFile.deleteRecycleHint":
+    "Excluir move o arquivo para a lixeira, de onde ele pode ser restaurado. Os arquivos .nfo e de legendas permanecem no lugar.",
   "mediaFile.markBad": "Marcar como ruim",
   "mediaFile.markBadFile": "Marcar como ruim: {{file}}",
   "mediaFile.numberedVersion": "Versão do arquivo {{number}}",
@@ -15655,8 +15666,6 @@ const pt_BR: LocaleDictionary = {
     "Esse item procurado pertence a outro título. Recarregue a página e tente novamente.",
   "error.reason.SETTINGS_CANNOT_REMOVE_QUALITY_PROFILE_ADDED_PROFILE_REFERENCES":
     "Não é possível remover este perfil de qualidade porque uma biblioteca o adiciona ao lado do seu perfil de qualidade principal ou um título guarda arquivos para ele.",
-  "error.reason.INTERFACE_RELEASE_SEARCH_QUALITY_PROFILE_UNSUPPORTED":
-    "Esta pesquisa não pode escolher um perfil de qualidade. Use a pesquisa interativa em vez disso.",
   "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_AFTER_DOT":
     "O template de renomeação coloca {quality_profile}, ou o grupo opcional que o contém, logo depois de um ponto. Coloque um espaço ou um hífen antes dele em vez disso.",
   "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_REQUIRED":
@@ -15754,15 +15763,24 @@ const pt_BR: LocaleDictionary = {
     "Este título não tem o perfil de qualidade {{name}}, ou ele está desativado para este título.",
   "qualityProfiles.refusal.moveNotOnTitleNamed":
     "Este título não tem o perfil de qualidade {{name}}, ou ele está desativado para este título.",
-  "qualityProfiles.search.label": "Perfil de qualidade a procurar",
-  "qualityProfiles.title.heading": "Perfis de qualidade",
   "qualityProfiles.title.help":
     "Escolha para quais perfis de qualidade adicionados este título guarda arquivos. O perfil de qualidade principal sempre se aplica.",
   "qualityProfiles.title.keepFiles": "Guardar arquivos para {{name}}",
-  "qualityProfiles.title.offConfirm": "Parar de guardar",
+  "qualityProfiles.newTitle.mainAlwaysOn": "Sempre ativado",
+  "qualityProfiles.newTitle.help":
+    "O título é adicionado com seu perfil de qualidade principal e cada perfil que sua biblioteca adiciona, e guarda um arquivo para cada um. Desative os que não devem guardar arquivos.",
+  "qualityProfiles.newTitle.heading":
+    "Perfis de qualidade para os quais este título guarda arquivos",
+  "qualityProfiles.title.fromLibrary": "Da biblioteca",
+  "qualityProfiles.searchResults.filterLabel": "Resultados para",
+  "qualityProfiles.mainBadge": "Principal",
+  "qualityProfiles.autoSearch.forProfile": "Procurar para {{name}}",
+  "qualityProfiles.autoSearch.menuLabel":
+    "Procurar para qual perfil de qualidade",
+  "qualityProfiles.title.offConfirm": "Desativar",
   "qualityProfiles.title.offDescription":
-    "Este título para de procurar {{name}}. Seus itens procurados e lançamentos pendentes para ele são descartados, e um download ainda em andamento para ele aguarda uma importação manual. Os arquivos já guardados para ele continuam no disco; nada é excluído.",
-  "qualityProfiles.title.offTitle": "Parar de guardar arquivos para {{name}}?",
+    "Este título para de procurar {{name}}. Seus itens procurados e lançamentos pendentes para ele são descartados, e um download ainda em andamento para ele aguarda uma importação manual. Você pode reativá-lo a qualquer momento.",
+  "qualityProfiles.title.offTitle": "Desativar {{name}} para este título?",
   "qualityProfiles.title.ownChoice": "Definido para este título",
   "qualityProfiles.title.saveFailed":
     "Não foi possível salvar a escolha de perfil de qualidade.",

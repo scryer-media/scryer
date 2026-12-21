@@ -3,7 +3,6 @@ import { useScoreRefreshUpdates } from "@/components/common/refresh-scores-butto
 import { useSearchParams } from "react-router";
 import { useJobRunToasts } from "@/components/root/job-run-provider";
 import { useAutomaticSearch } from "@/lib/hooks/use-automatic-search";
-import { useQualityProfileSearchChoice } from "@/components/common/quality-profile-search-picker";
 import type {
   QualityProfileAssignment,
   TitleQualityProfile,
@@ -575,16 +574,10 @@ export const SeriesOverviewContainer = React.memo(
       libraryId: title?.libraryId ?? null,
       hasDownloadClients,
     });
-    const searchQualityProfile = useQualityProfileSearchChoice(
-      title?.id,
-      title?.qualityProfiles,
-    );
-    const searchQualityProfileKey = searchQualityProfile.qualityProfileKey;
     const searchAction = useTitleSearchAction({
       titleId: title?.id ?? null,
       titleName: title?.name ?? "",
       hasDownloadClients,
-      qualityProfileKey: searchQualityProfileKey,
     });
 
     const titleDeletePreviewVariables = React.useMemo(
@@ -2108,7 +2101,7 @@ export const SeriesOverviewContainer = React.memo(
     ] = React.useState<Record<string, boolean>>({});
 
     const handleRunSeasonSearch = React.useCallback(
-      async (collection: TitleCollection) => {
+      async (collection: TitleCollection, qualityProfileKey?: string) => {
         if (!title) return;
         const seasonNum = parseSearchSeason(collection.collectionIndex);
         if (seasonNum === null) {
@@ -2121,11 +2114,7 @@ export const SeriesOverviewContainer = React.memo(
           [collection.id]: true,
         }));
         try {
-          await startAutomaticSearch(
-            title.id,
-            seasonNum,
-            searchQualityProfileKey,
-          );
+          await startAutomaticSearch(title.id, seasonNum, qualityProfileKey);
         } catch (error: unknown) {
           setGlobalStatus(
             userFacingGraphQlErrorMessage(error, t("status.apiError"), t),
@@ -2138,13 +2127,7 @@ export const SeriesOverviewContainer = React.memo(
           }));
         }
       },
-      [
-        startAutomaticSearch,
-        searchQualityProfileKey,
-        setGlobalStatus,
-        t,
-        title,
-      ],
+      [startAutomaticSearch, setGlobalStatus, t, title],
     );
 
     // An interactive search of the whole season. Its releases carry candidate
@@ -2179,11 +2162,10 @@ export const SeriesOverviewContainer = React.memo(
 
         runIterativeReleaseSearch(
           client,
-          titleReleaseSearchInput(
-            title.id,
-            { kind: "season", season: String(seasonNum) },
-            searchQualityProfileKey,
-          ),
+          titleReleaseSearchInput(title.id, {
+            kind: "season",
+            season: String(seasonNum),
+          }),
           {
             signal: abortController.signal,
             onError: () => {
@@ -2228,7 +2210,7 @@ export const SeriesOverviewContainer = React.memo(
             }
           });
       },
-      [client, searchQualityProfileKey, setGlobalStatus, t, title],
+      [client, setGlobalStatus, t, title],
     );
 
     const handleQueueFromSeasonSearch = React.useCallback(
@@ -2350,8 +2332,6 @@ export const SeriesOverviewContainer = React.memo(
       <>
         <SeriesOverviewView
           canManageTitle={canManageTitle}
-          searchQualityProfilePicker={searchQualityProfile.picker}
-          searchQualityProfileKey={searchQualityProfileKey}
           fullBleedHero={fullBleedHero}
           heroLeadingAction={heroLeadingAction}
           loading={loading}

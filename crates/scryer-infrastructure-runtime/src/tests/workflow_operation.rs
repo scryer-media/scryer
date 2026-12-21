@@ -1586,3 +1586,94 @@ async fn job_run_trigger_index_is_registered() {
     assert!(definition.contains("trigger_source"));
     assert!(definition.contains("job_key IS NOT NULL"));
 }
+
+/// A compatibility-API command goes, with its run rows, once none of its
+/// runs remain; a command with any run kept stays whole, and the id map is
+/// never touched.
+#[tokio::test]
+async fn housekeeping_prunes_only_commands_whose_runs_are_gone() {
+    let (services, _db) = temp_services("workflow_operation_arr_compat_commands").await;
+    let now = Utc::now();
+    seed_workflow_operation(&services, "kept-run", Some("job-a"), "running", now).await;
+    seed_workflow_operation(
+        &services,
+        "pruned-run",
+        Some("job-b"),
+        "completed",
+        now - chrono::Duration::days(100),
+    )
+    .await;
+    // The latest run of a job is always kept, so the old one has a newer one.
+    seed_workflow_operation(&services, "job-b-latest", Some("job-b"), "completed", now).await;
+    let commands: [&[&str]; 5] = [
+        &["kept-run"],
+        &["never-run", "kept-run"],
+        &["pruned-run"],
+        &["never-run"],
+        &["pruned-run", "never-run"],
+    ];
+    for (index, runs) in commands.iter().enumerate() {
+        let command_id = index as i64 + 1;
+        sqlx::query("INSERT INTO arr_compat_commands (id, actor_user_id) VALUES (?, 'user-1')")
+            .bind(command_id)
+            .execute(&services.pool)
+            .await
+            .expect("seed command");
+        for (position, run_id) in runs.iter().enumerate() {
+            sqlx::query(
+                "INSERT INTO arr_compat_command_runs (command_id, position, run_id)
+                 VALUES (?, ?, ?)",
+            )
+            .bind(command_id)
+            .bind(position as i64)
+            .bind(*run_id)
+            .execute(&services.pool)
+            .await
+            .expect("seed command run");
+        }
+    }
+    sqlx::query("INSERT INTO arr_compat_ids (kind, scryer_id) VALUES ('title', 'pruned-run')")
+        .execute(&services.pool)
+        .await
+        .expect("seed arr compat id");
+
+    let remaining = || async {
+        let commands: Vec<i64> =
+            sqlx::query_scalar("SELECT id FROM arr_compat_commands ORDER BY id")
+                .fetch_all(&services.pool)
+                .await
+                .expect("list commands");
+        let runs = sqlx::query_as::<_, (i64, String)>(
+            "SELECT command_id, run_id FROM arr_compat_command_runs
+              ORDER BY command_id, position",
+        )
+        .fetch_all(&services.pool)
+        .await
+        .expect("list command runs");
+        let ids: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM arr_compat_ids")
+            .fetch_one(&services.pool)
+            .await
+            .expect("count arr compat ids");
+        (commands, runs, ids)
+    };
+    let expected = (
+        vec![1, 2],
+        [(1, "kept-run"), (2, "never-run"), (2, "kept-run")]
+            .map(|(id, run)| (id, run.to_string()))
+            .to_vec(),
+        1,
+    );
+
+    housekeeping_store(&services)
+        .delete_stale_workflow_operations(7, 30)
+        .await
+        .expect("prune stale workflow operations");
+    assert_eq!(remaining().await, expected);
+
+    // A second pass with nothing left to prune changes nothing.
+    housekeeping_store(&services)
+        .delete_stale_workflow_operations(7, 30)
+        .await
+        .expect("prune again");
+    assert_eq!(remaining().await, expected);
+}

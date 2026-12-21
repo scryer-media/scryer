@@ -9,6 +9,7 @@ import type {
   runIterativeReleaseSearch,
 } from "./release-search.ts";
 import { boundedQuery, QueryTimeoutError } from "./bounded-query.ts";
+import * as releaseSearchProfiles from "./release-search-profiles.ts";
 
 function runner(
   onSignal?: (signal: AbortSignal) => void,
@@ -42,6 +43,7 @@ function releaseSearchModule(
       },
     },
     "./bounded-query": { boundedQuery, QueryTimeoutError },
+    "./release-search-profiles": releaseSearchProfiles,
   };
   const module = { exports: {} as typeof ReleaseSearch };
   new Function("require", "module", "exports", "window", code)(

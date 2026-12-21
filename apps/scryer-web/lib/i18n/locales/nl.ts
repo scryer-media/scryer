@@ -35,6 +35,8 @@ const nl: LocaleDictionary = {
     "De opgehaalde NZB-bytes zijn ongeldig.",
   "error.reason.ACQUISITION_ROUTED_DOWNLOAD_CLIENT_NOT_FOUND":
     "De gerouteerde downloadclient is niet gevonden.",
+  "error.reason.ACQUISITION_INFINIDYSK_API_KEY_REQUIRED":
+    "InfiniDysk vereist een API-sleutel.",
   "error.reason.ACQUISITION_SABNZBD_CREDENTIALS_REQUIRED":
     "SABnzbd vereist een API-sleutel of gebruikersnaam en wachtwoord.",
   "error.reason.ACQUISITION_SCOPE_NOT_FOUND":
@@ -4086,6 +4088,10 @@ const nl: LocaleDictionary = {
     "De titel is verwijderd, maar sommige prullenbakitems konden niet worden gewist.",
   "titleDelete.refusal.retry":
     "Het opschonen van de catalogus is mislukt. Bekijk een nieuw voorbeeld voordat je opnieuw probeert.",
+  "titleDelete.refusal.recycleBinChanged":
+    "De prullenbak is in- of uitgeschakeld. Bekijk het voorbeeld opnieuw en bevestig.",
+  "titleDelete.refusal.recycleBinDisabled":
+    "De prullenbak is uitgeschakeld, dus er is niets verwijderd. Bekijk het voorbeeld opnieuw.",
   "settings.downloadClientHttpDownloadDir": "Downloadmap",
   "settings.downloadClientHttpDownloadDirHelp":
     "Waar voltooide bestanden en hun deelbestanden worden geschreven, zoals Scryer het pad ziet. Scryer bewaart de wachtrij van deze downloader in een map .scryer-http daarbinnen.",
@@ -4100,6 +4106,8 @@ const nl: LocaleDictionary = {
   "settings.downloadClientHttpBandwidthLimitHelp":
     "Begrenst de download naar deze machine, gedeeld door alle downloads van deze client. Leeg of 0 betekent onbeperkt.",
   "settings.downloadClientTorboxApiKey": "API-token",
+  "settings.downloadClientInfinidyskApiKeyHelp":
+    "Kopieer host, poort en API-sleutel uit Instellingen → Downloadclient in InfiniDysk. Scryer moet de map met voltooide downloads en de mount van InfiniDysk op dezelfde paden zien, of via een padkoppeling. Een taak uit InfiniDysk verwijderen verwijdert nooit de bestanden uit de mount.",
   "settings.downloadClientTorboxApiKeyHelp":
     "Het API-token van het TorBox-account.",
   "settings.downloadClientTorboxCachedOnly": "Alleen gecachet",
@@ -9462,6 +9470,9 @@ const nl: LocaleDictionary = {
     "Sommige bereiken of waarschuwingen zijn weggelaten omdat de limiet van het rapport is bereikt.",
   "mediaFile.subtitleCount": "{{count}} subs",
   "mediaFile.delete": "Bestand verwijderen",
+  "mediaFile.deletePermanently": "Definitief verwijderen",
+  "mediaFile.deleteRecycleHint":
+    "Verwijderen verplaatst het bestand naar de prullenbak, waaruit het kan worden hersteld. De .nfo- en ondertitelbestanden blijven staan.",
   "mediaFile.markBad": "Als slecht markeren",
   "mediaFile.markBadFile": "Als slecht markeren: {{file}}",
   "mediaFile.numberedVersion": "Bestandsversie {{number}}",
@@ -15552,8 +15563,6 @@ const nl: LocaleDictionary = {
     "Dat gezochte item hoort bij een andere titel. Laad de pagina opnieuw en probeer het nog eens.",
   "error.reason.SETTINGS_CANNOT_REMOVE_QUALITY_PROFILE_ADDED_PROFILE_REFERENCES":
     "Dit kwaliteitsprofiel kan niet worden verwijderd, omdat een bibliotheek het naast haar hoofdkwaliteitsprofiel toevoegt of een titel er bestanden voor bewaart.",
-  "error.reason.INTERFACE_RELEASE_SEARCH_QUALITY_PROFILE_UNSUPPORTED":
-    "Deze zoekopdracht kan geen kwaliteitsprofiel kiezen. Gebruik in plaats daarvan interactief zoeken.",
   "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_AFTER_DOT":
     "De template voor hernoemen zet {quality_profile}, of de optionele groep die het bevat, direct na een punt. Zet er in plaats daarvan een spatie of streepje voor.",
   "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_REQUIRED":
@@ -15650,16 +15659,23 @@ const nl: LocaleDictionary = {
     "Deze titel heeft het kwaliteitsprofiel {{name}} niet, of het staat uit voor deze titel.",
   "qualityProfiles.refusal.moveNotOnTitleNamed":
     "Deze titel heeft het kwaliteitsprofiel {{name}} niet, of het staat uit voor deze titel.",
-  "qualityProfiles.search.label": "Te zoeken kwaliteitsprofiel",
-  "qualityProfiles.title.heading": "Kwaliteitsprofielen",
   "qualityProfiles.title.help":
     "Kies voor welke toegevoegde kwaliteitsprofielen deze titel bestanden bewaart. Het hoofdkwaliteitsprofiel geldt altijd.",
   "qualityProfiles.title.keepFiles": "Bestanden bewaren voor {{name}}",
-  "qualityProfiles.title.offConfirm": "Niet meer bewaren",
+  "qualityProfiles.newTitle.mainAlwaysOn": "Altijd aan",
+  "qualityProfiles.newTitle.help":
+    "De titel wordt toegevoegd met zijn hoofdkwaliteitsprofiel en elk profiel dat zijn bibliotheek toevoegt, en bewaart voor elk een bestand. Schakel de profielen uit waarvoor hij geen bestanden moet bewaren.",
+  "qualityProfiles.newTitle.heading":
+    "Kwaliteitsprofielen waarvoor deze titel bestanden bewaart",
+  "qualityProfiles.title.fromLibrary": "Uit de bibliotheek",
+  "qualityProfiles.searchResults.filterLabel": "Resultaten voor",
+  "qualityProfiles.mainBadge": "Hoofd",
+  "qualityProfiles.autoSearch.forProfile": "Zoeken voor {{name}}",
+  "qualityProfiles.autoSearch.menuLabel": "Zoeken voor welk kwaliteitsprofiel",
+  "qualityProfiles.title.offConfirm": "Uitschakelen",
   "qualityProfiles.title.offDescription":
-    "Deze titel zoekt niet meer naar {{name}}. De gezochte items en releases in afwachting van deze titel ervoor vervallen, en een download die er nog voor loopt, wacht op een handmatige import. Bestanden die er al voor bewaard zijn, blijven op de schijf; er wordt niets verwijderd.",
-  "qualityProfiles.title.offTitle":
-    "Geen bestanden meer bewaren voor {{name}}?",
+    "Deze titel zoekt niet meer naar {{name}}. De gezochte items en releases in afwachting van deze titel ervoor vervallen, en een download die er nog voor loopt, wacht op een handmatige import. Je kunt het op elk moment weer inschakelen.",
+  "qualityProfiles.title.offTitle": "{{name}} uitschakelen voor deze titel?",
   "qualityProfiles.title.ownChoice": "Ingesteld voor deze titel",
   "qualityProfiles.title.saveFailed":
     "Kan de keuze van het kwaliteitsprofiel niet opslaan.",

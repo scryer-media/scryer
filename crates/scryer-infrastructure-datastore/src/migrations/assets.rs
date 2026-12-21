@@ -718,7 +718,7 @@ mod tests {
         let bundle = compile_source_bundle(&source_db_root()).expect("compile migration catalog");
         for (version, name) in [
             (347, "0347_indexer_monthly_quotas.sql"),
-            (385, "0385_indexer_daily_quotas.sql"),
+            (387, "0387_indexer_daily_quotas.sql"),
         ] {
             let migration = bundle
                 .catalog

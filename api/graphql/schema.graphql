@@ -662,6 +662,16 @@ input AddTitleInput {
 	add; it comes back in `linkRefusal`.
 	"""
 	linkSameFilm: ID
+	"""
+	Keys of the library's added quality profiles to switch off for the
+	title this add creates. Omitted or null keeps them all on. A list needs
+	Manage Library on the library or the catalog settings permission. The
+	main quality profile cannot be switched off: a key the library does not
+	add is refused with `PROFILE_SLOTS_UNKNOWN_KEY`, and an empty or
+	malformed key with `PROFILE_SLOTS_INVALID_KEY`. A title already in the
+	library keeps its own choices.
+	"""
+	disabledQualityProfileKeys: [String!]
 }
 
 """
@@ -4146,6 +4156,10 @@ input DeleteMediaFileInput {
 	For `BOTH_NAMES`: each other side and its confirmed preview fingerprint.
 	"""
 	linkedFilmOthers: [LinkedFilmOtherInput!]
+	"""
+	What a delete from disk does with the file. Omitted means `PERMANENT`.
+	"""
+	disposal: MediaFileDisposalValue
 }
 
 """
@@ -4293,6 +4307,12 @@ type DeletePreviewPayload {
 	title. A delete from disk then needs a `linkedFilmChoice`.
 	"""
 	linkedFilm: LinkedFilmPreviewPayload
+	"""
+	Whether the recycle bin of the file's library root is turned on, so a
+	delete may choose `RECYCLE`. Set only by `deleteMediaFilePreview`;
+	null for every other preview.
+	"""
+	recycleBinEnabled: Boolean
 }
 
 """
@@ -11461,9 +11481,21 @@ type InteractiveReleaseSearchPayload {
 	"""
 	state: InteractiveReleaseSearchStateValue!
 	"""
-	Scored, cross-indexer-deduped snapshot of the merged results so far.
+	Scored, cross-indexer-deduped snapshot of the merged results so far,
+	judged for the title's main quality profile.
 	"""
 	results: [IndexerSearchResultPayload!]!
+	"""
+	The same releases judged for each added quality profile the title has
+	switched on, in the library's order. Empty for a query search and for
+	a title with only its main profile. No indexer is asked twice.
+	"""
+	qualityProfileResults: [InteractiveReleaseSearchProfileResultsPayload!]!
+	"""
+	Name of the main quality profile `results` were judged for; set only
+	when `qualityProfileResults` is not empty and the name could be read.
+	"""
+	mainQualityProfileName: String
 	"""
 	Per-indexer progress states.
 	"""
@@ -11495,6 +11527,27 @@ type InteractiveReleaseSearchPayload {
 	Stable failure condition separate from the human-readable reason.
 	"""
 	failureReasonCode: String
+}
+
+"""
+An interactive title search's results judged for one added quality profile.
+"""
+type InteractiveReleaseSearchProfileResultsPayload {
+	"""
+	Key of the added quality profile these results were judged for. Each
+	result's `candidateToken` already grabs for it; pass the key to
+	`issueInteractiveReleaseCandidateToken` otherwise.
+	"""
+	qualityProfileKey: String!
+	"""
+	The quality profile's name, or null when it could not be read.
+	"""
+	qualityProfileName: String
+	"""
+	Scored, cross-indexer-deduped results for that profile, at most the
+	search's result limit.
+	"""
+	results: [IndexerSearchResultPayload!]!
 }
 
 """
@@ -11589,8 +11642,10 @@ input IssueInteractiveReleaseCandidateTokenInput {
 	episode: String
 	"""
 	Key of the title's quality profile the release is grabbed for; omitted
-	or empty grabs it for the main quality profile. Pass the key the
-	search was run for.
+	or empty grabs it for the main quality profile. A title search scores
+	every enabled profile: pass the key of the list the release was
+	picked from (`results` is the main profile's, each
+	`qualityProfileResults` entry names its own).
 	"""
 	qualityProfileKey: String
 }
@@ -19707,6 +19762,22 @@ enum MediaFacetValue {
 	Anime content.
 	"""
 	ANIME
+}
+
+"""
+What a single media-file delete does with the file on disk.
+"""
+enum MediaFileDisposalValue {
+	"""
+	Remove the file, its `.nfo` and its recorded subtitles for good.
+	"""
+	PERMANENT
+	"""
+	Move the file into its library root's recycle bin, where it can be
+	restored. Its `.nfo` and subtitles stay in place. Refused while the
+	recycle bin is turned off.
+	"""
+	RECYCLE
 }
 
 """
@@ -31199,9 +31270,9 @@ type QueryRoot {
 	): WantedItemPayload
 	"""
 	Search indexers for a title, series movie link, or episode and return at most 200 results.
-	A free-text `query` is refused with `INTERFACE_RELEASE_SEARCH_QUERY_UNSUPPORTED`,
-	and a `qualityProfileKey` with `INTERFACE_RELEASE_SEARCH_QUALITY_PROFILE_UNSUPPORTED`;
-	run either with `startInteractiveReleaseSearch` instead.
+	Results are judged for the main quality profile. A free-text `query` is
+	refused with `INTERFACE_RELEASE_SEARCH_QUERY_UNSUPPORTED`; run it with
+	`startInteractiveReleaseSearch` instead.
 	"""
 	searchReleases(
 		"""
@@ -36970,13 +37041,6 @@ input SearchReleasesInput {
 	Optional newznab categories a `query` search sends as given; none when omitted.
 	"""
 	categories: [String!]
-	"""
-	Key of the title's quality profile to judge releases for; omitted or
-	empty judges them for the main quality profile. Interactive title
-	searches only: `searchReleases` refuses it with
-	`INTERFACE_RELEASE_SEARCH_QUALITY_PROFILE_UNSUPPORTED`.
-	"""
-	qualityProfileKey: String
 }
 
 """

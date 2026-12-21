@@ -35,6 +35,8 @@ const ja: LocaleDictionary = {
     "解決された NZB のバイト列が無効です。",
   "error.reason.ACQUISITION_ROUTED_DOWNLOAD_CLIENT_NOT_FOUND":
     "ルーティング先のダウンロードクライアントが見つかりませんでした。",
+  "error.reason.ACQUISITION_INFINIDYSK_API_KEY_REQUIRED":
+    "InfiniDysk には API キーが必要です。",
   "error.reason.ACQUISITION_SABNZBD_CREDENTIALS_REQUIRED":
     "SABnzbd には API キー、またはユーザー名とパスワードが必要です。",
   "error.reason.ACQUISITION_SCOPE_NOT_FOUND":
@@ -4123,6 +4125,10 @@ const ja: LocaleDictionary = {
     "タイトルは削除されましたが、一部のごみ箱項目を完全に削除できませんでした。",
   "titleDelete.refusal.retry":
     "カタログのクリーンアップに失敗しました。新しいプレビューを取得してから再試行してください。",
+  "titleDelete.refusal.recycleBinChanged":
+    "ごみ箱がオンまたはオフに切り替えられました。もう一度プレビューして確認してください。",
+  "titleDelete.refusal.recycleBinDisabled":
+    "ごみ箱がオフのため、何も削除されませんでした。もう一度プレビューしてください。",
   "settings.downloadClientHttpDownloadDir": "ダウンロードフォルダー",
   "settings.downloadClientHttpDownloadDirHelp":
     "完了したファイルと途中のファイルを書き込む場所（Scryer から見たパス）。このダウンローダーのキューは中の .scryer-http フォルダーに保存されます。",
@@ -4136,6 +4142,8 @@ const ja: LocaleDictionary = {
   "settings.downloadClientHttpBandwidthLimitHelp":
     "このマシンへのダウンロードを制限し、このクライアントのすべてのダウンロードで共有されます。空欄または 0 で無制限。",
   "settings.downloadClientTorboxApiKey": "API トークン",
+  "settings.downloadClientInfinidyskApiKeyHelp":
+    "InfiniDysk の「設定 → ダウンロードクライアント」からホスト、ポート、API キーをコピーしてください。Scryer からは、InfiniDysk の完了フォルダーとマウントが同じパスで、またはパスマッピング経由で見える必要があります。InfiniDysk からジョブを削除しても、マウント上のファイルは削除されません。",
   "settings.downloadClientTorboxApiKeyHelp":
     "TorBox アカウントの API トークンです。",
   "settings.downloadClientTorboxCachedOnly": "キャッシュ済みのみ",
@@ -9464,6 +9472,9 @@ const ja: LocaleDictionary = {
     "レポートの上限に達したため、一部の範囲や警告は省略されました。",
   "mediaFile.subtitleCount": "{{count}}字幕",
   "mediaFile.delete": "ファイルを削除",
+  "mediaFile.deletePermanently": "完全に削除",
+  "mediaFile.deleteRecycleHint":
+    "削除するとファイルはごみ箱に移動し、そこから復元できます。.nfo と字幕ファイルはそのまま残ります。",
   "mediaFile.markBad": "不良としてマーク",
   "mediaFile.markBadFile": "不良としてマーク: {{file}}",
   "mediaFile.numberedVersion": "ファイルのバージョン {{number}}",
@@ -15483,8 +15494,6 @@ const ja: LocaleDictionary = {
     "このウォンテッド項目は別のタイトルのものです。ページを再読み込みして、もう一度お試しください。",
   "error.reason.SETTINGS_CANNOT_REMOVE_QUALITY_PROFILE_ADDED_PROFILE_REFERENCES":
     "ライブラリがメインの品質プロファイルに加えてこの品質プロファイルを追加しているか、タイトルがこれのファイルを保持しているため、削除できません。",
-  "error.reason.INTERFACE_RELEASE_SEARCH_QUALITY_PROFILE_UNSUPPORTED":
-    "この検索では品質プロファイルを選べません。代わりにインタラクティブ検索を使ってください。",
   "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_AFTER_DOT":
     "リネームテンプレートで {quality_profile}、またはそれを含む省略可能なグループがドットの直後に置かれています。代わりに前にスペースかダッシュを入れてください。",
   "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_REQUIRED":
@@ -15583,15 +15592,24 @@ const ja: LocaleDictionary = {
     "このタイトルには品質プロファイル {{name}} がないか、このタイトルではオフになっています。",
   "qualityProfiles.refusal.moveNotOnTitleNamed":
     "このタイトルには品質プロファイル {{name}} がないか、このタイトルではオフになっています。",
-  "qualityProfiles.search.label": "検索する品質プロファイル",
-  "qualityProfiles.title.heading": "品質プロファイル",
   "qualityProfiles.title.help":
     "このタイトルがファイルを保持する追加の品質プロファイルを選んでください。メインの品質プロファイルは常に適用されます。",
   "qualityProfiles.title.keepFiles": "{{name}} のファイルを保持",
-  "qualityProfiles.title.offConfirm": "保持をやめる",
+  "qualityProfiles.newTitle.mainAlwaysOn": "常にオン",
+  "qualityProfiles.newTitle.help":
+    "タイトルはメインの品質プロファイルと、ライブラリが追加する各プロファイル付きで追加され、それぞれのファイルを保持します。ファイルを保持しないものはオフにしてください。",
+  "qualityProfiles.newTitle.heading":
+    "このタイトルがファイルを保持する品質プロファイル",
+  "qualityProfiles.title.fromLibrary": "ライブラリから",
+  "qualityProfiles.searchResults.filterLabel": "表示する結果",
+  "qualityProfiles.mainBadge": "メイン",
+  "qualityProfiles.autoSearch.forProfile": "{{name}} で検索",
+  "qualityProfiles.autoSearch.menuLabel": "検索する品質プロファイルを選択",
+  "qualityProfiles.title.offConfirm": "オフにする",
   "qualityProfiles.title.offDescription":
-    "このタイトルは {{name}} の検索をやめます。このタイトルのそのウォンテッド項目と保留中のリリースは破棄され、まだ進行中のダウンロードは手動インポートを待ちます。すでに保持しているファイルはディスクに残り、何も削除されません。",
-  "qualityProfiles.title.offTitle": "{{name}} のファイル保持をやめますか？",
+    "このタイトルは {{name}} の検索をやめます。このタイトルのそのウォンテッド項目と保留中のリリースは破棄され、まだ進行中のダウンロードは手動インポートを待ちます。いつでも再びオンにできます。",
+  "qualityProfiles.title.offTitle":
+    "このタイトルで {{name}} をオフにしますか？",
   "qualityProfiles.title.ownChoice": "このタイトルで設定済み",
   "qualityProfiles.title.saveFailed":
     "品質プロファイルの選択を保存できませんでした。",

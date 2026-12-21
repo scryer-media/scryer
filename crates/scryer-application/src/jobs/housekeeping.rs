@@ -1310,6 +1310,9 @@ impl AppUseCase {
                 WORKFLOW_WARNING_FAILED_RETENTION_DAYS,
             )
             .await?;
+        if let Err(error) = self.prune_arr_compat_queue_ids().await {
+            tracing::warn!(%error, "dropping compatibility ids of finished downloads failed");
+        }
         let stale_release_decisions = self
             .services
             .workflow

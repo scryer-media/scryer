@@ -1737,8 +1737,8 @@ async fn a_token_is_issued_for_a_release_still_held_by_the_search() {
     assert!(issued.candidate_token.is_some(), "{issued:?}");
     assert!(issued.queue_scope.is_some(), "{issued:?}");
 
-    // The search was scored for the main quality profile; a token for any
-    // other profile of the title is refused.
+    // A query search scores for the main quality profile only; a token for
+    // a profile it did not score is refused.
     let other_profile =
         scryer_domain::ProfileSlot::parse_added("q00000000000000a1").expect("generated form");
     let error = app
@@ -1755,7 +1755,7 @@ async fn a_token_is_issued_for_a_release_still_held_by_the_search() {
         .expect_err("a token for another quality profile is refused");
     assert_eq!(
         error.validation_reason(),
-        Some(crate::error_reasons::profile_slots::KEY_MISMATCH),
+        Some(crate::error_reasons::profile_slots::UNKNOWN_KEY),
         "{error:?}"
     );
 
