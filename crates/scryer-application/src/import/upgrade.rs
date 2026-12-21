@@ -2393,40 +2393,70 @@ async fn dispose_old_file_after_verified_upgrade(
     Ok(true)
 }
 
-async fn validate_replacement_media_file(
+/// Why an upgrade's replacement, or the original it replaces, failed the
+/// checks made before the original is disposed of. Each cause is its own
+/// variant; the sentence is derived from it where the error is reported.
+#[derive(Debug, thiserror::Error)]
+pub(crate) enum UpgradeValidationFailure {
+    /// The catalog could not be read.
+    #[error("{0}")]
+    Lookup(AppError),
+    /// The replacement's catalog row is gone.
+    #[error("replacement media file row is missing")]
+    ReplacementRowMissing,
+    /// The replacement's row names another path than the one placed.
+    #[error("replacement media file path mismatch: expected={expected} db={stored}")]
+    ReplacementPathMismatch { expected: String, stored: String },
+    /// Nothing is known to be at the replacement's path.
+    #[error("replacement media file does not exist on disk: {path}")]
+    ReplacementNotOnDisk { path: String },
+    /// The replacement's row belongs to another title.
+    #[error("replacement title mismatch: expected={expected} db={stored}")]
+    ReplacementTitleMismatch { expected: String, stored: String },
+    /// The replacement lies outside the media root.
+    #[error("replacement path is outside media root: replacement={path} root={root}")]
+    ReplacementOutsideRoot { path: String, root: String },
+    /// The original's catalog row still exists.
+    #[error("original media file row is still active")]
+    OriginalRowStillActive,
+    /// Another row than the replacement holds the original's path.
+    #[error("original path is active for a different media file: {holder_id}")]
+    OriginalPathHeldByOther { holder_id: String },
+}
+
+pub(crate) async fn validate_replacement_media_file(
     app: &AppUseCase,
     replacement_file_id: &str,
     replacement_path: &str,
     title_id: &str,
     media_root: Option<&str>,
-) -> Result<TitleMediaFile, String> {
+) -> Result<TitleMediaFile, UpgradeValidationFailure> {
     let replacement = app
         .services
         .library
         .media_files
         .get_media_file_by_id(replacement_file_id)
         .await
-        .map_err(|error| error.to_string())?
-        .ok_or_else(|| "replacement media file row is missing".to_string())?;
+        .map_err(UpgradeValidationFailure::Lookup)?
+        .ok_or(UpgradeValidationFailure::ReplacementRowMissing)?;
 
     if replacement.file_path != replacement_path {
-        return Err(format!(
-            "replacement media file path mismatch: expected={} db={}",
-            replacement_path, replacement.file_path
-        ));
+        return Err(UpgradeValidationFailure::ReplacementPathMismatch {
+            expected: replacement_path.to_string(),
+            stored: replacement.file_path,
+        });
     }
     let replacement_path_buf = stored_path_to_path_buf(&replacement.file_path);
     if Disk::process().follow(&replacement_path_buf).await.exists() != Some(true) {
-        return Err(format!(
-            "replacement media file does not exist on disk: {}",
-            replacement.file_path
-        ));
+        return Err(UpgradeValidationFailure::ReplacementNotOnDisk {
+            path: replacement.file_path,
+        });
     }
     if replacement.title_id != title_id {
-        return Err(format!(
-            "replacement title mismatch: expected={} db={}",
-            title_id, replacement.title_id
-        ));
+        return Err(UpgradeValidationFailure::ReplacementTitleMismatch {
+            expected: title_id.to_string(),
+            stored: replacement.title_id,
+        });
     }
     if let Some(media_root) = media_root.map(str::trim).filter(|root| !root.is_empty())
         && !recycle_bin::path_is_under_configured_root(
@@ -2434,31 +2464,31 @@ async fn validate_replacement_media_file(
             &stored_path_to_path_buf(media_root),
         )
     {
-        return Err(format!(
-            "replacement path is outside media root: replacement={} root={}",
-            replacement.file_path, media_root
-        ));
+        return Err(UpgradeValidationFailure::ReplacementOutsideRoot {
+            path: replacement.file_path,
+            root: media_root.to_string(),
+        });
     }
 
     Ok(replacement)
 }
 
-async fn validate_original_inactive_for_delete(
+pub(crate) async fn validate_original_inactive_for_delete(
     app: &AppUseCase,
     original_file_id: &str,
     original_path: &str,
     replacement_file_id: &str,
-) -> Result<(), String> {
+) -> Result<(), UpgradeValidationFailure> {
     if app
         .services
         .library
         .media_files
         .get_media_file_by_id(original_file_id)
         .await
-        .map_err(|error| error.to_string())?
+        .map_err(UpgradeValidationFailure::Lookup)?
         .is_some()
     {
-        return Err("original media file row is still active".to_string());
+        return Err(UpgradeValidationFailure::OriginalRowStillActive);
     }
 
     if let Some(active_at_original_path) = app
@@ -2467,13 +2497,12 @@ async fn validate_original_inactive_for_delete(
         .media_files
         .get_media_file_by_path(original_path)
         .await
-        .map_err(|error| error.to_string())?
+        .map_err(UpgradeValidationFailure::Lookup)?
         && active_at_original_path.id != replacement_file_id
     {
-        return Err(format!(
-            "original path is active for a different media file: {}",
-            active_at_original_path.id
-        ));
+        return Err(UpgradeValidationFailure::OriginalPathHeldByOther {
+            holder_id: active_at_original_path.id,
+        });
     }
 
     Ok(())
