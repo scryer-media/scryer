@@ -163,7 +163,7 @@ fn catalogue_from(document: CatalogueDocument<'_>) -> Result<Catalogue, Maintain
             .and_then(Scalar::as_str)
             .ok_or(invalid)?
             .to_string();
-        for prop in application.props.and_then(|list| list.0).ok_or(invalid)? {
+        for prop in application.props.and_then(Array::into_items).ok_or(invalid)? {
             let prop = prop.into_inner().ok_or(invalid)?;
             let prop_id = prop.id.as_ref().and_then(as_i64).ok_or(invalid)?;
             let name = prop
