@@ -1,0 +1,19 @@
+# Allocation and time measurements for decode paths.
+# Standalone: not a member of the Scryer workspace.
+[workspace]
+resolver = "2"
+
+[package]
+name = "scryer-codec-alloc"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+scryer-codec = { path = "../../crates/scryer-codec" }
+quick-xml = "0.42.0"
+sonic-rs = "0.5.12"
+serde = { version = "1.0", features = ["derive"] }
+
+[profile.release]
+debug = 1
