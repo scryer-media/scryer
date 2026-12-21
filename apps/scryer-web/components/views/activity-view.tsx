@@ -9,9 +9,9 @@ import {
   Clock3,
   HardDrive,
   Pause,
-  Trash2,
   XCircle,
   SlidersHorizontal,
+  ListX,
 } from "lucide-react";
 import { PageHeader } from "@/components/common/page-header";
 import type { LucideIcon } from "lucide-react";
@@ -1642,7 +1642,7 @@ export function ActivityView({
                       {bulkActionInProgress === "delete" ? (
                         <LoadingMark className="mr-2 h-4 w-4" />
                       ) : (
-                        <Trash2 className="mr-2 h-4 w-4" />
+                        <ListX className="mr-2 h-4 w-4" />
                       )}
                       {t("queue.removeFromDownloader")}
                     </Button>

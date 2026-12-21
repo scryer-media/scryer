@@ -7,9 +7,9 @@ import {
   Power,
   PowerOff,
   RefreshCw,
-  Trash2,
   Upload,
   PackagePlus,
+  PackageMinus,
 } from "lucide-react";
 import { PluginLogo } from "@/components/common/plugin-visual";
 import { PluginSettingsPanel } from "./plugin-settings-panel";
@@ -725,7 +725,7 @@ function PluginTable({
                           onClick={() => onUninstallPlugin(plugin)}
                           label={uninstallLabel(plugin, t)}
                         >
-                          <Trash2 className="h-4 w-4" />
+                          <PackageMinus className="h-4 w-4" />
                         </PluginActionButton>
                       )}
                     </div>

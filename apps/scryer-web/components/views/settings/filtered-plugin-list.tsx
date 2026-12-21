@@ -5,9 +5,9 @@ import {
   Power,
   PowerOff,
   RefreshCw,
-  Trash2,
   X,
   PackagePlus,
+  PackageMinus,
 } from "lucide-react";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { GutterPanelContext } from "@/lib/context/gutter-panel-context";
@@ -397,7 +397,7 @@ export function FilteredPluginList({
                                 onClick={() => setPendingUninstall(plugin)}
                                 disabled={mutating}
                               >
-                                <Trash2 className="h-3.5 w-3.5" />
+                                <PackageMinus className="h-3.5 w-3.5" />
                               </IconButton>
                             ) : null}
                           </>

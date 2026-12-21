@@ -6,7 +6,7 @@ import {
   Hash,
   CircleAlert,
   Captions,
-  Download,
+  ArrowDownToLine,
 } from "lucide-react";
 import { Link } from "react-router";
 import { Button } from "@/components/ui/button";
@@ -554,7 +554,7 @@ export function SubtitleSearchModal({
                           {downloadingId === r.providerFileId ? (
                             <LoadingMark className="h-4 w-4" />
                           ) : (
-                            <Download className="h-4 w-4" />
+                            <ArrowDownToLine className="h-4 w-4" />
                           )}
                         </IconButton>
                       </TableCell>

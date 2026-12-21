@@ -1,8 +1,6 @@
 import { canRetryDownloadPassword } from "@/lib/hooks/use-download-password-retry";
 import { canReleaseHeldSources } from "@/lib/hooks/use-release-held-sources";
 import {
-  EyeOff,
-  Eye,
   CircleOff,
   Link2,
   ListX,
@@ -11,8 +9,10 @@ import {
   Play,
   Replace,
   RotateCcw,
-  Trash2,
   FileInput,
+  BellOff,
+  BellRing,
+  FileX,
 } from "lucide-react";
 import { Fragment, memo, type ReactNode, useLayoutEffect, useRef } from "react";
 
@@ -416,9 +416,9 @@ export const QueueTableRow = memo(function QueueTableRow({
                 }}
               >
                 {row.canResumeImportTracking ? (
-                  <Eye className="h-5 w-5" aria-hidden="true" />
+                  <BellRing className="h-5 w-5" aria-hidden="true" />
                 ) : (
-                  <EyeOff className="h-5 w-5" aria-hidden="true" />
+                  <BellOff className="h-5 w-5" aria-hidden="true" />
                 )}
               </QueueIconAction>
             )}
@@ -503,7 +503,7 @@ export const QueueTableRow = memo(function QueueTableRow({
                   onMarkFailedOnly();
                 }}
               >
-                <Trash2 className="h-5 w-5" aria-hidden="true" />
+                <FileX className="h-5 w-5" aria-hidden="true" />
               </QueueIconAction>
             )}
           </div>

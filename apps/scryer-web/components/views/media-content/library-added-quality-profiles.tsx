@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Trash2 } from "lucide-react";
+import { CircleMinus } from "lucide-react";
 import { Link } from "react-router";
 import { useClient } from "urql";
 
@@ -241,7 +241,7 @@ export function LibraryAddedQualityProfiles({
                 disabled={controlsDisabled}
                 onClick={() => setRemoving(row)}
               >
-                <Trash2 className="h-4 w-4" />
+                <CircleMinus className="h-4 w-4" />
               </IconButton>
             </li>
           ))}

@@ -6,8 +6,8 @@ import {
   ScrollText,
   SlidersVertical,
   TriangleAlert,
-  X,
   Replace,
+  ThumbsDown,
 } from "lucide-react";
 import { useClient, useQuery } from "urql";
 
@@ -274,7 +274,7 @@ function IssueRow({
               data-ui="media-issue-reject"
               onClick={() => setAction("reject")}
             >
-              <X className="h-4 w-4" aria-hidden="true" />
+              <ThumbsDown className="h-4 w-4" aria-hidden="true" />
               {t("mediaIssue.reject")}
             </Button>
           ) : null}

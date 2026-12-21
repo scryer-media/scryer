@@ -6,11 +6,11 @@ import {
   CheckCircle2,
   KeyRound,
   ShieldAlert,
-  Ban,
   Check,
   Copy,
   Edit,
   Plus,
+  ShieldX,
 } from "lucide-react";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { TotpCodeForm } from "@/components/auth/totp-code-form";
@@ -733,7 +733,7 @@ export function ApiKeysPanel({
                         {revokingId === key.id ? (
                           <LoadingMark />
                         ) : (
-                          <Ban aria-hidden="true" />
+                          <ShieldX aria-hidden="true" />
                         )}
                         {revokingId === key.id
                           ? t("apiKeys.ui.Revoking")

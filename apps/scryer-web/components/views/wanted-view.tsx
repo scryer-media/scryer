@@ -52,8 +52,8 @@ import {
   Play,
   RefreshCw,
   RotateCcw,
-  X,
   Zap,
+  ThumbsDown,
 } from "lucide-react";
 import { ConvergenceBadge } from "@/components/views/convergence-badge";
 import { SubtitleMissingView } from "@/components/views/subtitle-missing-view";
@@ -586,13 +586,7 @@ export function WantedView({
       label: t("wanted.tabSubtitles"),
       count: null,
       icon: Captions,
-      to: buildViewPath(
-        "wanted",
-        undefined,
-        undefined,
-        undefined,
-        "subtitles",
-      ),
+      to: buildViewPath("wanted", undefined, undefined, undefined, "subtitles"),
       active: section === "subtitles",
     },
   ];
@@ -1685,7 +1679,7 @@ function PendingReleasesCard({ state }: { state: PendingViewState }) {
                           className="flex-1"
                           onClick={() => void dismiss(item.id)}
                         >
-                          <X className="h-4 w-4" />
+                          <ThumbsDown className="h-4 w-4" />
                           <span>{t("pending.dismiss")}</span>
                         </Button>
                       </div>
@@ -1844,7 +1838,7 @@ function PendingReleasesCard({ state }: { state: PendingViewState }) {
                                 className="h-7 w-7"
                                 onClick={() => void dismiss(item.id)}
                               >
-                                <X className="h-3.5 w-3.5" />
+                                <ThumbsDown className="h-3.5 w-3.5" />
                               </IconButton>
                             </div>
                           </TableActionsCell>

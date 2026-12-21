@@ -1,6 +1,6 @@
 import * as React from "react";
 import { flushSync } from "react-dom";
-import { Plus, Trash2 } from "lucide-react";
+import { Plus, CircleMinus } from "lucide-react";
 import { EditorValidationPlacement } from "@/components/common/editor-validation-status";
 import { HelpLabel } from "@/components/common/info-help";
 import { Button } from "@/components/ui/button";
@@ -482,7 +482,7 @@ function ConditionRow({
           disabled={readOnly}
           onClick={onRemove}
         >
-          <Trash2 className="h-4 w-4" />
+          <CircleMinus className="h-4 w-4" />
         </IconButton>
       </td>
     </tr>
@@ -1212,7 +1212,7 @@ function ActionRow({
             disabled={readOnly}
             onClick={() => onChange(removeRuleBuilderAction(model, index))}
           >
-            <Trash2 className="h-4 w-4" />
+            <CircleMinus className="h-4 w-4" />
           </IconButton>
         </td>
       </tr>

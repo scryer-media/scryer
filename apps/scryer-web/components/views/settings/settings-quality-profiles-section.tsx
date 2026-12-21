@@ -9,6 +9,7 @@ import {
   Edit,
   Plus,
   Trash2,
+  CircleMinus,
 } from "lucide-react";
 import { AddNewButton } from "@/components/common/add-new-button";
 import { Button } from "@/components/ui/button";
@@ -1198,7 +1199,7 @@ export function SettingsQualityProfilesSection({
                                     value: getQualityTierLabel(qualityTier),
                                   })}
                                 >
-                                  <Trash2
+                                  <CircleMinus
                                     className="h-4 w-4"
                                     aria-hidden="true"
                                   />

@@ -1,11 +1,6 @@
 import { useTranslate } from "@/lib/context/translate-context";
 import * as React from "react";
-import {
-  ChevronRight,
-  RefreshCw,
-  Trash2,
-  CopyPlus,
-} from "lucide-react";
+import { ChevronRight, RefreshCw, CopyPlus, PackageMinus } from "lucide-react";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -351,7 +346,7 @@ export function TrackedRulePacksSection({
                             disabled={busy}
                             onClick={() => setPendingUninstall(pack)}
                           >
-                            <Trash2 className="h-4 w-4" />
+                            <PackageMinus className="h-4 w-4" />
                           </IconButton>
                         </div>
                       ) : null}

@@ -16,11 +16,11 @@ import {
   SlidersVertical,
   Timer,
   User,
-  X,
   Edit,
   Save,
   Undo2,
   XCircle,
+  ThumbsDown,
 } from "lucide-react";
 
 import {
@@ -1337,7 +1337,7 @@ export function RequestsView({
                   onClick={() => onDismiss(request)}
                   disabled={actionsDisabled}
                 >
-                  <X className="h-4 w-4" />
+                  <ThumbsDown className="h-4 w-4" />
                   {t("requests.dismiss")}
                 </Button>
               </>

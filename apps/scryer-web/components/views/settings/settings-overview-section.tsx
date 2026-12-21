@@ -4,9 +4,9 @@ import {
   ChevronDown,
   Rocket,
   ShieldPlus,
-  Trash2,
   Upload,
   Eraser,
+  CircleMinus,
 } from "lucide-react";
 import { Link } from "react-router";
 import {
@@ -769,7 +769,7 @@ export function SettingsOverviewSection({
                         handleRemoveTrustedCertificate(entry.fingerprintSha256)
                       }
                     >
-                      <Trash2 className="h-4 w-4" />
+                      <CircleMinus className="h-4 w-4" />
                     </IconButton>
                   </div>
                 ))

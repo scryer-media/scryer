@@ -6,11 +6,7 @@ import {
 import { useState } from "react";
 import { Link } from "react-router";
 import type * as React from "react";
-import {
-  Ban,
-  Play,
-  Trash2,
-} from "lucide-react";
+import { Play, CircleMinus, FilterX } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -555,7 +551,7 @@ function CandidateRows({
             tone="delete"
             onClick={() => excludeCandidate(candidate)}
           >
-            <Ban className="h-4 w-4" />
+            <FilterX className="h-4 w-4" />
           </IconButton>
         </TableCell>
       </TableRow>
@@ -1151,7 +1147,7 @@ export function LifecycleExclusionsPanel({
                     disabled={removingExclusionId === exclusion.id}
                     onClick={() => removeExclusion(exclusion)}
                   >
-                    <Trash2 className="h-4 w-4" />
+                    <CircleMinus className="h-4 w-4" />
                   </IconButton>
                 </TableCell>
               </TableRow>

@@ -1,10 +1,5 @@
 import * as React from "react";
-import {
-  RefreshCw,
-  Trash2,
-  Edit,
-  ScanEye,
-} from "lucide-react";
+import { RefreshCw, Edit, ScanEye, ListMinus } from "lucide-react";
 
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import {
@@ -217,7 +212,7 @@ export function ListDetailPanel({
                   tone="delete"
                   disabled={busy}
                   onClick={() => setConfirmUnfollow(true)}
-                  leadingIcon={<Trash2 className="h-4 w-4" />}
+                  leadingIcon={<ListMinus className="h-4 w-4" />}
                 >
                   {t("lists.action.unfollow")}
                 </TextActionButton>

@@ -8,11 +8,11 @@ import {
   Replace,
   RotateCcw,
   TriangleAlert,
-  X,
   Check,
   ArrowUpCircle,
   Edit,
   FileInput,
+  ThumbsDown,
 } from "lucide-react";
 import { Link } from "react-router";
 
@@ -726,7 +726,7 @@ export function RequestsPanel({
                   label={t("dashboard.dismissRequest", { name: request.title })}
                   onClick={() => onDismiss(request)}
                 >
-                  <X className="h-3.5 w-3.5" aria-hidden="true" />
+                  <ThumbsDown className="h-3.5 w-3.5" aria-hidden="true" />
                 </IconButton>
               </li>
             );

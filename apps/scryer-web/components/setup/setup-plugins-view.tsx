@@ -3,8 +3,8 @@ import {
   Blocks,
   PlugZap,
   RefreshCw,
-  Trash2,
   PackagePlus,
+  PackageMinus,
 } from "lucide-react";
 
 import { PluginLogo } from "@/components/common/plugin-visual";
@@ -201,7 +201,7 @@ function SetupPluginAction({
         {busy ? (
           <LoadingMark className="h-3.5 w-3.5" />
         ) : (
-          <Trash2 className="h-3.5 w-3.5" />
+          <PackageMinus className="h-3.5 w-3.5" />
         )}
       </IconButton>
     );

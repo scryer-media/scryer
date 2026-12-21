@@ -10,7 +10,6 @@ import { Panel } from "@/components/common/panel";
 import { createPortal } from "react-dom";
 import { useClient } from "urql";
 import {
-  Ban,
   Edit,
   KeyRound,
   Lock,
@@ -19,6 +18,7 @@ import {
   ShieldAlert,
   Check,
   Copy,
+  ShieldX,
 } from "lucide-react";
 import { AddNewButton } from "@/components/common/add-new-button";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
@@ -138,11 +138,7 @@ function EndpointField({
         className="-ml-px h-9 shrink-0 rounded-l-none"
         onClick={onCopy}
       >
-        {copied ? (
-          <Check className="h-4 w-4" />
-        ) : (
-          <Copy className="h-4 w-4" />
-        )}
+        {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
       </IconButton>
     </div>
   );
@@ -764,7 +760,7 @@ export function SettingsIndexerClientsContainer() {
                             setConfirmation({ client, operation: "revoke" })
                           }
                         >
-                          <Ban className="h-4 w-4" />
+                          <ShieldX className="h-4 w-4" />
                         </IconButton>
                       </div>
                     </TableActionsCell>

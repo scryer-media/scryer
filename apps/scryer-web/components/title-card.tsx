@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Clock, Eye, EyeOff, Plus, Send, X } from "lucide-react";
+import { Clock, Eye, EyeOff, Plus, Send, ThumbsDown } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import type { Facet } from "@/lib/types/titles";
 import { TitlePosterSlot } from "@/components/title-poster-slot";
@@ -364,7 +364,7 @@ function TitleCardImpl({
                   selected && "opacity-100",
                 )}
               >
-                <X className={compact ? "h-3 w-3" : "h-3.5 w-3.5"} />
+                <ThumbsDown className={compact ? "h-3 w-3" : "h-3.5 w-3.5"} />
               </button>
             </ActionTooltip>
           ) : null}

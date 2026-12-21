@@ -7,11 +7,7 @@ import {
 } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { SingleSelectField } from "@/components/ui/select";
-import {
-  Plus,
-  PackagePlus,
-  Trash2,
-} from "lucide-react";
+import { Plus, PackagePlus, CircleMinus } from "lucide-react";
 import { SettingsToggleSwitch } from "@/components/common/settings-toggle-switch";
 import {
   PluginInstallProgressBar,
@@ -470,7 +466,7 @@ export function SettingsSubtitlesSection({
                             })
                           }
                         >
-                          <Trash2 className="h-4 w-4" />
+                          <CircleMinus className="h-4 w-4" />
                         </Button>
                       ) : null}
                     </div>

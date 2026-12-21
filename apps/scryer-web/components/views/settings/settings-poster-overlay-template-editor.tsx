@@ -1,5 +1,5 @@
 import * as React from "react";
-import { ChevronDown, Plus, Shuffle, Trash2 } from "lucide-react";
+import { ChevronDown, Plus, Shuffle, CircleMinus } from "lucide-react";
 
 import { ColorField } from "@/components/common/color-picker-popover";
 import { InfoHelp } from "@/components/common/info-help";
@@ -825,7 +825,7 @@ function BadgeFields({
           disabled={busy}
           onClick={onRemove}
         >
-          <Trash2 className="h-4 w-4" />
+          <CircleMinus className="h-4 w-4" />
         </IconButton>
       </div>
 

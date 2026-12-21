@@ -1,4 +1,4 @@
-import { Plus, Trash2 } from "lucide-react";
+import { Plus, CircleMinus } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useClient } from "urql";
 import { LoadingMark } from "@/components/common/loading-mark";
@@ -310,7 +310,7 @@ export function TranscodeStorageMappingsDialog({
                                 )
                               }
                             >
-                              <Trash2 className="h-4 w-4" />
+                              <CircleMinus className="h-4 w-4" />
                             </IconButton>
                           </TableCell>
                         </TableRow>

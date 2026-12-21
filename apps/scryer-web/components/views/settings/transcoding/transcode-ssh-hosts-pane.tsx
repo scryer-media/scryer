@@ -1,4 +1,10 @@
-import { ChevronRight, Edit, Plus, Trash2, TriangleAlert } from "lucide-react";
+import {
+  ChevronRight,
+  Edit,
+  Plus,
+  TriangleAlert,
+  CircleMinus,
+} from "lucide-react";
 import { Fragment, useCallback, useRef, useState } from "react";
 import { Link } from "react-router";
 import { useClient } from "urql";
@@ -715,7 +721,7 @@ export function TranscodeSshHostsPane({
                             disabled={busy}
                             onClick={() => setRemoving(host)}
                           >
-                            <Trash2 className="h-4 w-4" />
+                            <CircleMinus className="h-4 w-4" />
                           </IconButton>
                         </div>
                       </TableCell>

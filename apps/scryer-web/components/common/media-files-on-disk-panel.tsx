@@ -3,7 +3,6 @@ import { FileScoreSummary } from "@/components/common/score-breakdown";
 import { RefreshScoresButton } from "@/components/common/refresh-scores-button";
 import { ReportMediaIssueDialog } from "@/components/common/report-media-issue-dialog";
 import {
-  Ban,
   Captions,
   File as FileIcon,
   HardDrive,
@@ -11,6 +10,7 @@ import {
   ListOrdered,
   Star,
   Trash2,
+  FileWarning,
 } from "lucide-react";
 import { IconButton } from "@/components/ui/icon-button";
 import { ExternalSubtitleSection } from "@/components/common/external-subtitle-section";
@@ -268,7 +268,7 @@ export function MediaFilesOnDiskPanel<TFile extends MediaFileOnDisk>({
         aria-label={t("mediaFile.markBadFile", { file: reportLabel })}
         onClick={() => setReportedFile({ id: file.id, label: reportLabel })}
       >
-        <Ban className="h-4 w-4" />
+        <FileWarning className="h-4 w-4" />
       </IconButton>
     ) : null;
     const downloads = subtitleDownloadsByMediaFile[file.id] ?? [];

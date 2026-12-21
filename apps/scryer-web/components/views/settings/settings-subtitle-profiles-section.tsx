@@ -1,8 +1,4 @@
-import {
-  Plus,
-  Trash2,
-  Edit,
-} from "lucide-react";
+import { Plus, Trash2, Edit, CircleMinus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -425,7 +421,7 @@ export function SubtitleProfileEditorDialog({
                     title={t("settings.sub.removeLanguageRow")}
                     onClick={() => removeItem(index)}
                   >
-                    <Trash2 className="h-4 w-4" />
+                    <CircleMinus className="h-4 w-4" />
                   </Button>
                 </div>
               </div>

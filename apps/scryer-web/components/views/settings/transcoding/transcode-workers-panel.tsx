@@ -1,11 +1,11 @@
 import {
-  Ban,
   ChevronRight,
   Copy,
   Plus,
-  Trash2,
   TriangleAlert,
   Pencil,
+  CircleMinus,
+  ShieldX,
 } from "lucide-react";
 import { Fragment, useCallback, useRef, useState } from "react";
 import { useClient } from "urql";
@@ -607,7 +607,7 @@ export function TranscodeWorkersPanel({ canManage }: { canManage: boolean }) {
                                 setPending({ kind: "revoke", worker })
                               }
                             >
-                              <Ban className="h-4 w-4" />
+                              <ShieldX className="h-4 w-4" />
                             </IconButton>
                           ) : null}
                           <IconButton
@@ -619,7 +619,7 @@ export function TranscodeWorkersPanel({ canManage }: { canManage: boolean }) {
                               setPending({ kind: "remove", worker })
                             }
                           >
-                            <Trash2 className="h-4 w-4" />
+                            <CircleMinus className="h-4 w-4" />
                           </IconButton>
                         </div>
                       </TableCell>
