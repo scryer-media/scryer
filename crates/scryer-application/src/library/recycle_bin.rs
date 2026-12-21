@@ -2324,7 +2324,11 @@ impl RecordedLink {
     /// the folder it came from, keeps its text. A relative target restored
     /// into another folder is rebased onto that folder, worked out from the
     /// paths alone; it stays relative when both folders share a root and
-    /// becomes the absolute path it named otherwise.
+    /// becomes the absolute path it named otherwise. A target that steps back
+    /// up after naming a folder (`jump/../file`) names what that folder leads
+    /// to, which the paths alone cannot tell when the folder is a link: it is
+    /// joined to the folder it came from with every step kept, the text the
+    /// bin's link holds.
     fn text_at(&self, destination: &Path) -> PathBuf {
         let (Some(original_parent), Some(new_parent)) =
             (self.original_parent.as_deref(), destination.parent())
@@ -2334,9 +2338,28 @@ impl RecordedLink {
         if self.target.is_absolute() || original_parent == new_parent {
             return self.target.clone();
         }
-        let named = normalize_path(&original_parent.join(&self.target));
+        let joined = original_parent.join(&self.target);
+        if steps_up_after_a_folder(&self.target) {
+            return joined;
+        }
+        let named = normalize_path(&joined);
         relative_path_between(&normalize_path(new_parent), &named).unwrap_or(named)
     }
+}
+
+/// Whether the relative `target` has a `..` after a named component, which
+/// only the filesystem can resolve. Leading `..` steps leave the link's own
+/// folder and are read from its path.
+fn steps_up_after_a_folder(target: &Path) -> bool {
+    target
+        .components()
+        .skip_while(|component| {
+            matches!(
+                component,
+                std::path::Component::ParentDir | std::path::Component::CurDir
+            )
+        })
+        .any(|component| component == std::path::Component::ParentDir)
 }
 
 /// The relative path from the folder `from` to `to`, both normalized and
@@ -5094,6 +5117,56 @@ mod tests {
             "the restored link names the file the recycled link named"
         );
         assert_target_untouched(&fixture.target, LinkedLibrary::BYTES);
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn a_relative_link_stepping_back_through_a_linked_folder_restores_naming_its_file() {
+        // `jump` leads to `mount/season`, so `jump/..` is `mount`, not the
+        // link's own folder.
+        let relative = PathBuf::from("jump/../synthetic.feature.mkv");
+        let fixture = LinkedLibrary::new(|_: &Path| relative.clone(), "library");
+        let folder = fixture.link.parent().unwrap().to_path_buf();
+        let season = fixture.target.parent().unwrap().join("season");
+        std::fs::create_dir_all(&season).unwrap();
+        std::os::unix::fs::symlink(&season, folder.join("jump")).unwrap();
+        assert_eq!(
+            std::fs::read(&fixture.link).unwrap(),
+            LinkedLibrary::BYTES,
+            "the library link names the file through the linked folder"
+        );
+        let result = fixture.recycle().await;
+        let elsewhere = folder.join("Extras").join("Synthetic Feature (2001).mkv");
+
+        let restored_to = restore_from_recycle(
+            &result.recycled_path,
+            &elsewhere,
+            false,
+            VerificationDepth::Full,
+        )
+        .await
+        .unwrap();
+
+        assert_eq!(restored_to, elsewhere);
+        assert_eq!(
+            std::fs::read_link(&elsewhere).unwrap(),
+            folder.join(&relative),
+            "every step of the text is kept"
+        );
+        assert_eq!(
+            std::fs::read(&elsewhere).unwrap(),
+            LinkedLibrary::BYTES,
+            "the restored link names the file the recycled link named"
+        );
+        assert_target_untouched(&fixture.target, LinkedLibrary::BYTES);
+    }
+
+    #[test]
+    fn only_a_step_up_after_a_named_folder_needs_the_filesystem() {
+        assert!(!steps_up_after_a_folder(Path::new("../../mount/file.mkv")));
+        assert!(!steps_up_after_a_folder(Path::new("./Season 01/file.mkv")));
+        assert!(steps_up_after_a_folder(Path::new("jump/../file.mkv")));
+        assert!(steps_up_after_a_folder(Path::new("../jump/../file.mkv")));
     }
 
     #[cfg(unix)]
