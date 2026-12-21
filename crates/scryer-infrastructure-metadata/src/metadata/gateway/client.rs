@@ -1122,7 +1122,10 @@ impl MetadataGatewayClient {
     ///    Sends `If-None-Match` if we have a cached ETag; on 304 returns cached body.
     /// 2. If the server returns `PersistedQueryNotFound`, POST with full query + hash to register.
     /// 3. Subsequent GETs for the same hash will hit Cloudflare edge cache.
-    #[expect(clippy::disallowed_methods, reason = "the variables and extensions text keys the ETag cache and the edge cache; one request must always encode to one key")]
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "the variables and extensions text keys the ETag cache and the edge cache; one request must always encode to one key"
+    )]
     async fn execute_graphql_apq<T: serde::de::DeserializeOwned + Send + 'static>(
         &self,
         operation_name: &'static str,

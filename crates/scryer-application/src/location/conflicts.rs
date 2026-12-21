@@ -120,7 +120,10 @@ pub struct ConflictRequest {
 
 /// The fingerprint a conflict resolution confirms: the request and, per
 /// pending import, its plan fingerprint or the reason it could not be planned.
-#[expect(clippy::disallowed_methods, reason = "hashed; the bytes are pinned by a golden test")]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "hashed; the bytes are pinned by a golden test"
+)]
 fn conflict_preview_fingerprint(
     request: &ConflictRequest,
     fingerprints: &[(String, String)],
@@ -2311,8 +2314,10 @@ impl AppUseCase {
             next: 0,
             current_operation_id: None,
         };
-        run.progress_json =
-            Some(scryer_codec::json::to_string(&journal).map_err(|e| AppError::Repository(e.to_string()))?);
+        run.progress_json = Some(
+            scryer_codec::json::to_string(&journal)
+                .map_err(|e| AppError::Repository(e.to_string()))?,
+        );
         self.services.events.job_runs.update_job_run(&run).await?;
         self.spawn_conflict_task(run.id);
         Ok(task)
@@ -2597,7 +2602,8 @@ impl AppUseCase {
             journal.next += 1;
             journal.current_operation_id = None;
             run.progress_json = Some(
-                scryer_codec::json::to_string(&journal).map_err(|e| AppError::Repository(e.to_string()))?,
+                scryer_codec::json::to_string(&journal)
+                    .map_err(|e| AppError::Repository(e.to_string()))?,
             );
             run.updated_at = chrono::Utc::now();
             run = self.services.events.job_runs.update_job_run(&run).await?;
@@ -2609,8 +2615,10 @@ impl AppUseCase {
             self.runtime.library.location_runners.transfers.changed();
         }
         journal.task.completed = true;
-        run.progress_json =
-            Some(scryer_codec::json::to_string(&journal).map_err(|e| AppError::Repository(e.to_string()))?);
+        run.progress_json = Some(
+            scryer_codec::json::to_string(&journal)
+                .map_err(|e| AppError::Repository(e.to_string()))?,
+        );
         run = self.services.events.job_runs.update_job_run(&run).await?;
         let status = if journal.task.failed_count > 0 {
             crate::JobRunStatus::Warning

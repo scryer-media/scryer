@@ -472,7 +472,10 @@ pub(crate) fn compute_search_fingerprint(
 /// priority) is kept and the encoding is structured so delimiters in names
 /// cannot collide. Called only when a title has aliases, so unconfigured
 /// titles keep the coverage they converged under.
-#[expect(clippy::disallowed_methods, reason = "hashed; the bytes are pinned by a golden test")]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "hashed; the bytes are pinned by a golden test"
+)]
 pub(crate) fn search_fingerprint_with_aliases(
     fingerprint: &str,
     custom_aliases: &[String],

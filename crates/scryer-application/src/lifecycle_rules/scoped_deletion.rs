@@ -115,7 +115,10 @@ impl ScopedDeletionCheckpoint {
 /// were already removed, and the next pass resumes from it: a hold that
 /// returns the journal itself is written as is, a hold with its own detail is
 /// kept inside the journal, and a run without a journal takes the detail.
-#[expect(clippy::disallowed_methods, reason = "the deletion journal is the only record of which targets a running deletion has removed, and its writer stays the one every stored journal was written with. Read back decoded, never compared as text")]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the deletion journal is the only record of which targets a running deletion has removed, and its writer stays the one every stored journal was written with. Read back decoded, never compared as text"
+)]
 pub(super) fn record_hold_detail(run: &mut LifecycleActionRun, hold_detail: &serde_json::Value) {
     let hold_is_journal =
         <ScopedDeletionCheckpoint as serde::Deserialize>::deserialize(hold_detail)
@@ -735,7 +738,10 @@ impl AppUseCase {
                 .all(|episode| episode.title_id == title.id && !episode.monitored))
     }
 
-    #[expect(clippy::disallowed_methods, reason = "the deletion journal is the only record of which targets a running deletion has removed, and its writer stays the one every stored journal was written with. Read back decoded, never compared as text")]
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "the deletion journal is the only record of which targets a running deletion has removed, and its writer stays the one every stored journal was written with. Read back decoded, never compared as text"
+    )]
     async fn save_scoped_deletion_checkpoint(
         &self,
         run: &mut LifecycleActionRun,

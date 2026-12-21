@@ -2667,7 +2667,10 @@ where
     AppError::Validation(format!("{fallback}: {error}"))
 }
 
-#[expect(clippy::disallowed_methods, reason = "streams the manifest from its file; the codec decodes only text held in memory")]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "streams the manifest from its file; the codec decodes only text held in memory"
+)]
 fn load_manifest(root: &Path) -> AppResult<BackupBundleManifest> {
     let path = root.join(MANIFEST_FILENAME);
     let file = Disk::process()
@@ -2686,7 +2689,10 @@ fn load_manifest(root: &Path) -> AppResult<BackupBundleManifest> {
     })
 }
 
-#[expect(clippy::disallowed_methods, reason = "streams the secrets payload from its file; the codec decodes only text held in memory")]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "streams the secrets payload from its file; the codec decodes only text held in memory"
+)]
 fn load_instance_secrets(root: &Path) -> AppResult<BackupInstanceSecrets> {
     let path = root.join(INSTANCE_SECRETS_FILENAME);
     let file = Disk::process()

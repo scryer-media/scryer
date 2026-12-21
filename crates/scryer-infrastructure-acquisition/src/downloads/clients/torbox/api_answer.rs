@@ -12,8 +12,8 @@ use std::fmt;
 
 use serde::de::{Deserialize, Deserializer, Error as _, IgnoredAny, MapAccess, SeqAccess, Visitor};
 
-use scryer_codec::json::lenient::{OwnedScalar, Scalar, Str, drain_map, drain_seq};
 use super::{TorboxFile, TorboxItem, TorboxPlan, TorboxUser};
+use scryer_codec::json::lenient::{OwnedScalar, Scalar, Str, drain_map, drain_seq};
 
 /// A number, or a string holding one; a fractional value truncates.
 pub(super) fn scalar_i64(value: &Scalar<'_>) -> Option<i64> {

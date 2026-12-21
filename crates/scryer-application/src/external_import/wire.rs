@@ -172,8 +172,7 @@ where
         }
 
         fn visit_map<A: MapAccess<'de>>(self, map: A) -> Result<Self::Value, A::Error> {
-            T::deserialize(de::value::MapAccessDeserializer::new(map))
-                .map(LanguageShape::Object)
+            T::deserialize(de::value::MapAccessDeserializer::new(map)).map(LanguageShape::Object)
         }
 
         fn visit_seq<A: SeqAccess<'de>>(self, mut seq: A) -> Result<Self::Value, A::Error> {
@@ -835,7 +834,11 @@ mod tests {
                 .into_items()
                 .is_none()
         );
-        assert!(decode::<OptionalObject<SystemStatus<'_>>>("[1]").0.is_none());
+        assert!(
+            decode::<OptionalObject<SystemStatus<'_>>>("[1]")
+                .0
+                .is_none()
+        );
     }
 
     #[test]
@@ -875,7 +878,9 @@ mod tests {
     }
 
     fn fields(json: &str) -> Vec<Field<'_>> {
-        decode::<Array<Field<'_>>>(json).into_items().expect("an array")
+        decode::<Array<Field<'_>>>(json)
+            .into_items()
+            .expect("an array")
     }
 
     #[test]

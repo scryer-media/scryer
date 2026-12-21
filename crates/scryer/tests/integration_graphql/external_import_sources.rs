@@ -165,7 +165,9 @@ async fn source_import_shutdown_stops_queued_indexers_and_preserves_the_receipt(
 
 #[tokio::test]
 async fn source_import_missing_download_credential_is_accepted_and_fails_only_that_source() {
-    use scryer_application::external_import::{ArrDownloadClient, ArrSettingValue, ProviderSettings};
+    use scryer_application::external_import::{
+        ArrDownloadClient, ArrSettingValue, ProviderSettings,
+    };
     use scryer_application::{
         ExternalImportArrSourceKind, ExternalImportArrSourceWarmupResult,
         ExternalImportMonitorWarmupPhase, ExternalImportMonitorWarmupStatus,

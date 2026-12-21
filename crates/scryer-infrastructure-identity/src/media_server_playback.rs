@@ -34,9 +34,9 @@ use scryer_application::{
     AppResult, ConnectionPlaybackActivity, MediaServerConnectionRepository,
     MediaServerPlaybackProbe, PlaybackActivitySnapshot, PlaybackProbeStatus, PlayingMedia,
 };
-use scryer_domain::{MediaServerConnection, MediaServerProvider};
 use scryer_codec::json::lenient::{Array, Id, Keyed, Object, StringOrNumber};
 use scryer_codec::lenient_object;
+use scryer_domain::{MediaServerConnection, MediaServerProvider};
 use scryer_outbound_http::{generic_reqwest_client, read_json};
 use serde::de::DeserializeOwned;
 use url::Url;
@@ -393,9 +393,7 @@ fn jellyfin_playing_media(item: &JellyfinItem, account_id: Option<String>) -> Pl
     if audio {
         return PlayingMedia::Audio;
     }
-    let exact_text = |field: &Keyed<StringOrNumber>| {
-        field.exact().and_then(scalar_text)
-    };
+    let exact_text = |field: &Keyed<StringOrNumber>| field.exact().and_then(scalar_text);
     PlayingMedia::Other {
         provider_item_id: exact_text(&item.id),
         name: exact_text(&item.name),

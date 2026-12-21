@@ -4313,7 +4313,10 @@ struct PluginSdkSchemaDocument {
     list_health_result: PluginResult<ListPluginHealthResponse>,
 }
 
-#[expect(clippy::disallowed_methods, reason = "plugin wire contract: the SDK is compiled into plugins, which do not link the codec")]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "plugin wire contract: the SDK is compiled into plugins, which do not link the codec"
+)]
 pub fn plugin_sdk_schema_json() -> String {
     serde_json::to_string_pretty(&schema_for!(PluginSdkSchemaDocument)).unwrap() + "\n"
 }

@@ -3538,7 +3538,10 @@ fn cache_fingerprint(value: &str) -> String {
     format!("{:016x}", hasher.finish())
 }
 
-#[expect(clippy::disallowed_methods, reason = "hashed: the client revision must not change with the encoder")]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "hashed: the client revision must not change with the encoder"
+)]
 fn indexer_client_revision(config: &IndexerConfig, now: chrono::DateTime<chrono::Utc>) -> String {
     let caps = scryer_application::cached_indexer_caps(config, now).snapshot;
     let caps = serde_json::to_string(&caps).expect("capabilities are JSON serializable");
@@ -4624,7 +4627,10 @@ mod tests {
         // An embedded asset whose descriptor names another release.
         let mut descriptor = builtin_descriptor(NEWZNAB);
         descriptor.version = "3.2.4".to_string();
-        assert_eq!(LoadedPlugin::from_builtin(descriptor, NEWZNAB).native_indexer(), None);
+        assert_eq!(
+            LoadedPlugin::from_builtin(descriptor, NEWZNAB).native_indexer(),
+            None
+        );
         // An embedded asset carried as an external plugin.
         let external = LoadedPlugin::from_builtin(builtin_descriptor(NEWZNAB), NEWZNAB)
             .with_load_source(PluginLoadSource::External { first_party: true });

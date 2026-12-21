@@ -550,14 +550,33 @@ fn shaped_keeps_any_other_value_as_sent() {
 #[test]
 fn edge_values_each_reader_takes() {
     // Ids keep a float's fraction and a string's leading zeros.
-    assert_eq!(json::from_str::<Id>("1.0").unwrap().into_inner(), Some("1.0".into()));
-    assert_eq!(json::from_str::<Id>("-42").unwrap().into_inner(), Some("-42".into()));
-    assert_eq!(json::from_str::<Id>(r#""0042""#).unwrap().into_inner(), Some("0042".into()));
+    assert_eq!(
+        json::from_str::<Id>("1.0").unwrap().into_inner(),
+        Some("1.0".into())
+    );
+    assert_eq!(
+        json::from_str::<Id>("-42").unwrap().into_inner(),
+        Some("-42".into())
+    );
+    assert_eq!(
+        json::from_str::<Id>(r#""0042""#).unwrap().into_inner(),
+        Some("0042".into())
+    );
     assert_eq!(json::from_str::<Id>("true").unwrap().into_inner(), None);
     // Strict integers refuse a float, and a signed one refuses past i64.
     assert_eq!(json::from_str::<Unsigned>("3.0").unwrap().get(), None);
-    assert_eq!(json::from_str::<Unsigned>("18446744073709551615").unwrap().get(), Some(u64::MAX));
-    assert_eq!(json::from_str::<Signed>("18446744073709551615").unwrap().get(), None);
+    assert_eq!(
+        json::from_str::<Unsigned>("18446744073709551615")
+            .unwrap()
+            .get(),
+        Some(u64::MAX)
+    );
+    assert_eq!(
+        json::from_str::<Signed>("18446744073709551615")
+            .unwrap()
+            .get(),
+        None
+    );
     assert_eq!(json::from_str::<Float>("3").unwrap().get(), Some(3.0));
     // Loose integers truncate a number and refuse a word or a flag.
     let loose = |text: &str| json::from_str::<IntegerOrString>(text).unwrap().get();

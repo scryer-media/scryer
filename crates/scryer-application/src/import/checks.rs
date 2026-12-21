@@ -399,7 +399,10 @@ fn run_checks_with_measurement(
 /// Observation and retirement read `client_type` from different records, so
 /// fold its casing and padding here; otherwise a retire keyed `"NZBGet"` would
 /// miss an incident observed as `"nzbget"`.
-#[expect(clippy::disallowed_methods, reason = "a stored key, matched against keys written earlier; pinned by a golden test")]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "a stored key, matched against keys written earlier; pinned by a golden test"
+)]
 pub(crate) fn space_job_key(
     client_type: &str,
     client_id: &str,
@@ -411,7 +414,10 @@ pub(crate) fn space_job_key(
     Ok(serde_json::to_string(&(client_type, client_id, item_id))?)
 }
 
-#[expect(clippy::disallowed_methods, reason = "a stored key, matched against keys written earlier; pinned by a golden test")]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "a stored key, matched against keys written earlier; pinned by a golden test"
+)]
 fn space_path_key(path: &std::path::Path) -> Result<String, crate::helpers::IdentityEncodeError> {
     #[cfg(windows)]
     {
@@ -431,7 +437,10 @@ fn space_path_key(path: &std::path::Path) -> Result<String, crate::helpers::Iden
 }
 
 /// The key of one source file's membership in a disk-space incident.
-#[expect(clippy::disallowed_methods, reason = "a stored key, matched against keys written earlier; pinned by a golden test")]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "a stored key, matched against keys written earlier; pinned by a golden test"
+)]
 fn space_member_key(
     job_key: &str,
     source_path: &std::path::Path,

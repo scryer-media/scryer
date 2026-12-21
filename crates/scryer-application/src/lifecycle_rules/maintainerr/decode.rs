@@ -6,9 +6,9 @@
 //! collection settings may sit at the top level or inside `collection`.
 
 use super::{MAX_MAINTAINERR_RULE_GROUPS, MaintainerrImportRefusal};
+use scryer_codec::json::JsonError;
 use scryer_codec::json::lenient::{Array, OptionalObject, Scalar};
 use scryer_codec::lenient_record;
-use scryer_codec::json::JsonError;
 use serde::Deserialize;
 use serde::de::{self, Deserializer, IgnoredAny, MapAccess, SeqAccess, Visitor};
 use std::borrow::Cow;
@@ -163,7 +163,11 @@ fn catalogue_from(document: CatalogueDocument<'_>) -> Result<Catalogue, Maintain
             .and_then(Scalar::as_str)
             .ok_or(invalid)?
             .to_string();
-        for prop in application.props.and_then(Array::into_items).ok_or(invalid)? {
+        for prop in application
+            .props
+            .and_then(Array::into_items)
+            .ok_or(invalid)?
+        {
             let prop = prop.into_inner().ok_or(invalid)?;
             let prop_id = prop.id.as_ref().and_then(as_i64).ok_or(invalid)?;
             let name = prop
@@ -837,7 +841,9 @@ fn decode_dto(dto: RuleDto<'_>, entry_section: Field<'_>) -> Result<DecodedRule,
                 value,
             })
         }
-        Some(OptionalObject(None)) => return Err("the rule's custom value is not an object".to_string()),
+        Some(OptionalObject(None)) => {
+            return Err("the rule's custom value is not an object".to_string());
+        }
     };
     // Maintainerr reads the section of the stored rule, not of its JSON.
     let section = entry_section

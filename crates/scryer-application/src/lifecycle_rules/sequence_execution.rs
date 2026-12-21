@@ -3274,7 +3274,10 @@ pub(super) fn persisted_sequence_step_is_compatible(
 }
 
 /// The hash a Search step's job receipts are keyed by: the request it made.
-#[expect(clippy::disallowed_methods, reason = "hashed and stored with each receipt; the bytes are pinned by a golden test")]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "hashed and stored with each receipt; the bytes are pinned by a golden test"
+)]
 fn sequence_search_request_hash(
     request: &SequenceSearchRequest,
 ) -> Result<String, crate::helpers::IdentityEncodeError> {

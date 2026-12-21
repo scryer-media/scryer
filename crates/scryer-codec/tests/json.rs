@@ -418,8 +418,8 @@ fn enum_variants_with_content_count_as_a_level() {
     ] {
         let ok = json::from_str_bounded::<Chain>(&chain(fits, open, close), limits);
         assert!(ok.is_ok(), "{open}: {ok:?}");
-        let error = json::from_str_bounded::<Chain>(&chain(fits + 1, open, close), limits)
-            .unwrap_err();
+        let error =
+            json::from_str_bounded::<Chain>(&chain(fits + 1, open, close), limits).unwrap_err();
         assert_eq!(error.kind(), JsonErrorKind::TooDeep, "{open}");
         assert_eq!(error.limit(), Some(4), "{open}");
     }

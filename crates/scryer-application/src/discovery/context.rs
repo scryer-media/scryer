@@ -146,10 +146,11 @@ impl DiscoveryLibraryContext {
         self.subject_provenance
             .iter()
             .map(|subject| {
-                let external_ids_json = scryer_codec::json::to_string(&subject.subject.external_ids)
+                let external_ids_json =
+                    scryer_codec::json::to_string(&subject.subject.external_ids)
+                        .map_err(discovery_json_error)?;
+                let raw_subject_json = scryer_codec::json::to_string(&subject.subject)
                     .map_err(discovery_json_error)?;
-                let raw_subject_json =
-                    scryer_codec::json::to_string(&subject.subject).map_err(discovery_json_error)?;
                 Ok(DiscoverySubmittedSubjectRecord {
                     run_id: run_id.to_string(),
                     subject_key: subject.subject_key.clone(),
@@ -252,10 +253,13 @@ pub(super) fn title_context_change_record(
         .and_then(|external_ids| build_discovery_title_context_subject(title, external_ids));
     let title_id = event.title_id.clone();
     let identity = title_id.as_deref().unwrap_or(current.subject_key.as_str());
-    let raw_subject_json = scryer_codec::json::to_string(&current.subject).map_err(discovery_json_error)?;
+    let raw_subject_json =
+        scryer_codec::json::to_string(&current.subject).map_err(discovery_json_error)?;
     let raw_previous_subject_json = previous
         .as_ref()
-        .map(|subject| scryer_codec::json::to_string(&subject.subject).map_err(discovery_json_error))
+        .map(|subject| {
+            scryer_codec::json::to_string(&subject.subject).map_err(discovery_json_error)
+        })
         .transpose()?;
 
     Ok(Some(DiscoveryPendingContextChangeRecord {
@@ -533,7 +537,10 @@ pub(super) fn unique_i32_external_id(
     }
 }
 
-#[expect(clippy::disallowed_methods, reason = "hashed: subject keys and context fingerprints must not change with the encoder")]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "hashed: subject keys and context fingerprints must not change with the encoder"
+)]
 pub(super) fn fallback_discovery_subject_key(
     kind: &str,
     external_ids: &[CanonicalExternalId],
@@ -580,7 +587,10 @@ pub(super) fn fallback_discovery_subject_key(
 /// exclude a medium are part of what identifies the run, so a library that
 /// gains (or loses) its first anime gets a fresh pool instead of reusing one
 /// built under the old mix.
-#[expect(clippy::disallowed_methods, reason = "hashed: subject keys and context fingerprints must not change with the encoder")]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "hashed: subject keys and context fingerprints must not change with the encoder"
+)]
 pub(super) fn discovery_context_fingerprint(
     defaults: &DiscoveryContextDefaults,
     medium_mix: DiscoveryLibraryMediumMix,

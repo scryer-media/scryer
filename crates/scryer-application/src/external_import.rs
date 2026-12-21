@@ -515,11 +515,7 @@ fn source_json_limits(max_body_bytes: usize) -> scryer_codec::json::Limits {
 }
 
 /// Decode a source's body as `T`, within [`source_json_limits`].
-fn parse_source_json<'a, T>(
-    body: &'a str,
-    display_url: &str,
-    max_body_bytes: usize,
-) -> AppResult<T>
+fn parse_source_json<'a, T>(body: &'a str, display_url: &str, max_body_bytes: usize) -> AppResult<T>
 where
     T: Deserialize<'a>,
 {
@@ -669,7 +665,10 @@ impl ExternalArrClient {
             })?;
 
         let mut results = Vec::new();
-        for item in clients.into_iter().filter_map(wire::OptionalObject::into_inner) {
+        for item in clients
+            .into_iter()
+            .filter_map(wire::OptionalObject::into_inner)
+        {
             let Some(id) = wire::i64_field(&item.id) else {
                 continue;
             };
@@ -716,7 +715,10 @@ impl ExternalArrClient {
             .ok_or_else(|| unexpected_source_response("indexer response was not an array"))?;
 
         let mut results = Vec::new();
-        for item in indexers.into_iter().filter_map(wire::OptionalObject::into_inner) {
+        for item in indexers
+            .into_iter()
+            .filter_map(wire::OptionalObject::into_inner)
+        {
             let Some(id) = wire::i64_field(&item.id) else {
                 continue;
             };

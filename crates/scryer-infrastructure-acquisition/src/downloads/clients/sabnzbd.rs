@@ -23,8 +23,8 @@ use tokio_util::io::ReaderStream;
 use tracing::{debug, info, warn};
 
 use super::{lenient_f64, lenient_i64};
-use scryer_codec::json::lenient::Scalar;
 use super::{parse_duration_seconds, reply_text, resolve_staged_nzb_for_request};
+use scryer_codec::json::lenient::Scalar;
 
 #[path = "sabnzbd_reply.rs"]
 mod reply;

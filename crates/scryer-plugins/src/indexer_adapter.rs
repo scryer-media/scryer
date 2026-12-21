@@ -301,8 +301,8 @@ impl WasmIndexerClient {
         let indexer_base_url = resolve_connection_url(&descriptor, Some(&inputs.config_entries))
             .unwrap_or_else(|| config.base_url.clone());
         let provider_profile = if descriptor.provider_type() == "newznab" {
-            let normalized_config_json =
-                scryer_codec::json::to_string(&inputs.config_entries).map_err(|error| {
+            let normalized_config_json = scryer_codec::json::to_string(&inputs.config_entries)
+                .map_err(|error| {
                     AppError::Repository(format!(
                         "failed to serialize normalized Newznab configuration: {error}"
                     ))
@@ -337,9 +337,9 @@ impl WasmIndexerClient {
                 None,
                 provider_profile
                     .map(|profile| {
-                        scryer_codec::json::to_vec(&scryer_plugin_sdk::PluginProviderProfile::Newznab(
-                            profile,
-                        ))
+                        scryer_codec::json::to_vec(
+                            &scryer_plugin_sdk::PluginProviderProfile::Newznab(profile),
+                        )
                     })
                     .transpose()
                     .map_err(|error| {
@@ -1114,12 +1114,13 @@ impl WasmIndexerClient {
                 ),
             )
         })?;
-        let summary = scryer_codec::json::from_slice::<PluginSearchPlanSummary>(&bytes).map_err(|error| {
-            AppError::Repository(format!(
-                "indexer component {} returned an invalid strategy summary: {error}",
-                self.descriptor.id
-            ))
-        });
+        let summary =
+            scryer_codec::json::from_slice::<PluginSearchPlanSummary>(&bytes).map_err(|error| {
+                AppError::Repository(format!(
+                    "indexer component {} returned an invalid strategy summary: {error}",
+                    self.descriptor.id
+                ))
+            });
         indexer.host.finish_indexer_error_capture(summary.is_err());
         summary
     }
@@ -2520,12 +2521,13 @@ async fn forward_component_strategy_event(
     attested: bool,
     sink: &IndexerSearchStrategyEventSink,
 ) -> AppResult<()> {
-    let event = scryer_codec::json::from_slice::<PluginSearchStrategyEvent>(bytes).map_err(|error| {
-        AppError::Repository(format!(
-            "indexer component {} emitted an invalid strategy event: {error}",
-            client.descriptor.id
-        ))
-    })?;
+    let event =
+        scryer_codec::json::from_slice::<PluginSearchStrategyEvent>(bytes).map_err(|error| {
+            AppError::Repository(format!(
+                "indexer component {} emitted an invalid strategy event: {error}",
+                client.descriptor.id
+            ))
+        })?;
     forward_strategy_event(client, event, attested, sink).await
 }
 
@@ -2983,12 +2985,13 @@ impl WasmIndexerClient {
     ) -> AppResult<Vec<u8>> {
         let indexer = &self.component;
         let plugin = self.descriptor.id.as_str();
-        let request = scryer_codec::json::from_slice::<PluginActionRequest>(request).map_err(|error| {
-            AppError::plugin_host_failed(
-                PluginFailureReason::HostFailure,
-                format!("indexer component {plugin} config_fields failed: {error}"),
-            )
-        })?;
+        let request =
+            scryer_codec::json::from_slice::<PluginActionRequest>(request).map_err(|error| {
+                AppError::plugin_host_failed(
+                    PluginFailureReason::HostFailure,
+                    format!("indexer component {plugin} config_fields failed: {error}"),
+                )
+            })?;
         indexer.host.begin_native_operation();
         let ctx = native.context(&indexer.host);
         let result = tokio::time::timeout(indexer.timeout, native.provider.action(&ctx, request))
@@ -3022,8 +3025,8 @@ fn decode_config_fields_response(
             "indexer component {plugin} config_fields response exceeds {MAX_CONFIG_FIELDS_RESPONSE_BYTES} bytes"
         )));
     }
-    let result =
-        scryer_codec::json::from_slice::<PluginResult<PluginActionResponse>>(bytes).map_err(|error| {
+    let result = scryer_codec::json::from_slice::<PluginResult<PluginActionResponse>>(bytes)
+        .map_err(|error| {
             AppError::Repository(format!(
                 "indexer component {plugin} config_fields returned invalid JSON response: {error}"
             ))

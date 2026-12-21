@@ -8,9 +8,9 @@ use scryer_application::{
     EmbyConnectUserType, EmbyServerIdentity, EmbyServerUser, MediaServerCatalogItem,
     MediaServerCatalogItemKind, VerifiedExternalIdentity,
 };
-use scryer_domain::{ExternalAccountProvider, ExternalId};
-use scryer_codec::lenient_object;
 use scryer_codec::json::lenient::{Entries, List, Object, Signed, Text, Unsigned};
+use scryer_codec::lenient_object;
+use scryer_domain::{ExternalAccountProvider, ExternalId};
 use serde::{Deserialize, Serialize};
 use url::Url;
 
@@ -1653,16 +1653,19 @@ pub(super) async fn scan_catalog(
                 response.status()
             )));
         }
-        let page: Object<CatalogPage> = read_catalog_json(response, limits)
-            .await
-            .map_err(|error| {
+        let page: Object<CatalogPage> =
+            read_catalog_json(response, limits).await.map_err(|error| {
                 AppError::Repository(format!("invalid Emby catalog response: {error}"))
             })?;
         let CatalogPage { items, total } = page.into_inner();
         let items = items.into_inner();
         let page_len = items.len();
         pager.record_page(items.iter().map(|row| row.0.id.0.clone()))?;
-        catalog.extend(items.into_iter().filter_map(|row| catalog_item(row.into_inner())));
+        catalog.extend(
+            items
+                .into_iter()
+                .filter_map(|row| catalog_item(row.into_inner())),
+        );
         start += page_len;
         let total = total.get().unwrap_or(0) as usize;
         if recent_only || page_len < CATALOG_PAGE_SIZE || (total > 0 && start >= total) {
@@ -1722,9 +1725,8 @@ async fn hydrate_parent_series(
                 response.status()
             )));
         }
-        let page: Object<CatalogPage> = read_catalog_json(response, limits)
-            .await
-            .map_err(|error| {
+        let page: Object<CatalogPage> =
+            read_catalog_json(response, limits).await.map_err(|error| {
                 AppError::Repository(format!("invalid Emby parent-series response: {error}"))
             })?;
         // A series that no longer exists yields an empty page rather than a 404.
@@ -1861,7 +1863,11 @@ fn provider_ids(values: Entries<Text>) -> Vec<ExternalId> {
     values
         .into_inner()
         .into_iter()
-        .filter_map(|(source, value)| value.into_inner().map(|value| ExternalId::new(source, value)))
+        .filter_map(|(source, value)| {
+            value
+                .into_inner()
+                .map(|value| ExternalId::new(source, value))
+        })
         .collect()
 }
 
@@ -2040,8 +2046,15 @@ mod tests {
         assert_eq!(item.episode_number_end, None);
         assert_eq!(item.external_ids.len(), 1);
         assert_eq!(item.external_ids[0].source, "Tvdb");
-        assert!(catalog_item(catalog_row(serde_json::json!({"Type": "Movie", "Id": 41}))).is_none());
-        assert!(catalog_item(catalog_row(serde_json::json!({"Type": "BoxSet", "Id": "1"}))).is_none());
+        assert!(
+            catalog_item(catalog_row(serde_json::json!({"Type": "Movie", "Id": 41}))).is_none()
+        );
+        assert!(
+            catalog_item(catalog_row(
+                serde_json::json!({"Type": "BoxSet", "Id": "1"})
+            ))
+            .is_none()
+        );
     }
 
     /// A full page of synthetic movies whose ids start at `first`.

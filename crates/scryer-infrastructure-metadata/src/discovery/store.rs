@@ -6397,7 +6397,8 @@ fn title_args(
     target_key_norm: &str,
     language: &str,
 ) -> AppResult<Vec<SqlArg>> {
-    let content_ratings_json = scryer_codec::json::to_string(&item.content_ratings).map_err(repo_err)?;
+    let content_ratings_json =
+        scryer_codec::json::to_string(&item.content_ratings).map_err(repo_err)?;
     Ok(vec![
         SqlArg::Text(discovery_title_id.to_string()),
         SqlArg::Text(item.target_key.clone()),
@@ -7296,9 +7297,11 @@ fn opt_json_arg(datastore: &StoreDatastore, raw: Option<&str>) -> AppResult<SqlA
     match (datastore, raw) {
         (StoreDatastore::Sqlite { .. }, Some(raw)) => Ok(SqlArg::OptText(Some(raw.to_string()))),
         (StoreDatastore::Sqlite { .. }, None) => Ok(SqlArg::OptText(None)),
-        (StoreDatastore::Postgres { .. }, Some(raw)) => scryer_codec::json::from_str::<JsonValue>(raw)
-            .map(|value| SqlArg::OptJson(Some(value)))
-            .map_err(repo_err),
+        (StoreDatastore::Postgres { .. }, Some(raw)) => {
+            scryer_codec::json::from_str::<JsonValue>(raw)
+                .map(|value| SqlArg::OptJson(Some(value)))
+                .map_err(repo_err)
+        }
         (StoreDatastore::Postgres { .. }, None) => Ok(SqlArg::OptJson(None)),
     }
 }

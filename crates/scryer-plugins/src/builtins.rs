@@ -65,7 +65,8 @@ pub fn builtin_description_for_provider(provider_type: &str) -> Option<&'static 
         .chain(NOTIFICATION_BUILTINS.iter())
         .chain(LIST_BUILTINS.iter())
         .find_map(|asset| {
-            let descriptor: serde_json::Value = scryer_codec::json::from_str(asset.descriptor_json).ok()?;
+            let descriptor: serde_json::Value =
+                scryer_codec::json::from_str(asset.descriptor_json).ok()?;
             let provider = descriptor.get("provider")?;
             let actual = provider.get("provider_type")?.as_str()?;
             (actual.eq_ignore_ascii_case(&key)).then_some(asset.description.trim())
@@ -86,9 +87,17 @@ mod native_pin_tests {
             let pin = asset.native_indexer.expect("pinned built-in");
             let recorded = &versions["plugins"][key];
             assert_eq!(recorded["version"].as_str(), Some(pin.version), "{key}");
-            assert_eq!(recorded["wasm_blake3"].as_str(), Some(pin.wasm_blake3), "{key}");
+            assert_eq!(
+                recorded["wasm_blake3"].as_str(),
+                Some(pin.wasm_blake3),
+                "{key}"
+            );
             let wasm = decode_builtin_wasm(asset).expect("embedded wasm");
-            assert_eq!(blake3::hash(&wasm).to_hex().as_str(), pin.wasm_blake3, "{key}");
+            assert_eq!(
+                blake3::hash(&wasm).to_hex().as_str(),
+                pin.wasm_blake3,
+                "{key}"
+            );
             let descriptor: serde_json::Value =
                 serde_json::from_str(asset.descriptor_json).expect("descriptor");
             assert_eq!(descriptor["version"].as_str(), Some(pin.version), "{key}");

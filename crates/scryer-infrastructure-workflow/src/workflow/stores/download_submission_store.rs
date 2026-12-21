@@ -3065,7 +3065,12 @@ mod password_reason_tests {
             assert_eq!(reason.code(), code);
             assert_eq!(PasswordReason::parse(code), Some(reason));
         }
-        for other in ["", "import_retry", "ARCHIVE_PASSWORD_REQUIRED", "archive_password"] {
+        for other in [
+            "",
+            "import_retry",
+            "ARCHIVE_PASSWORD_REQUIRED",
+            "archive_password",
+        ] {
             assert_eq!(PasswordReason::parse(other), None, "{other:?}");
         }
     }

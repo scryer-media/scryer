@@ -18,9 +18,9 @@ mod translate;
 mod tests;
 
 use crate::error_reasons::arr_custom_formats as reasons;
-use scryer_codec::json::lenient::{Array, OptionalObject, Scalar};
 use crate::{AppError, RefusalFact};
 use scryer_codec::json::JsonError;
+use scryer_codec::json::lenient::{Array, OptionalObject, Scalar};
 use std::collections::HashMap;
 
 /// The largest paste accepted, in UTF-8 bytes.
@@ -304,12 +304,17 @@ impl ArrCustomFormat {
     /// error is only ever invalid JSON. A list element that is not an object
     /// reads, and translates as unreadable.
     pub fn list_from_body(body: &str) -> Result<Option<Vec<Self>>, JsonError> {
-        let list =
-            scryer_codec::json::from_str::<Array<OptionalObject<document::FormatDocument<'_>>>>(body)?;
+        let list = scryer_codec::json::from_str::<
+            Array<OptionalObject<document::FormatDocument<'_>>>,
+        >(body)?;
         Ok(list.into_items().map(|formats| {
             formats
                 .into_iter()
-                .map(|format| Self(OptionalObject(format.0.map(document::FormatDocument::into_owned))))
+                .map(|format| {
+                    Self(OptionalObject(
+                        format.0.map(document::FormatDocument::into_owned),
+                    ))
+                })
                 .collect()
         }))
     }

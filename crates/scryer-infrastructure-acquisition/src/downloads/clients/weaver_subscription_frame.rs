@@ -13,10 +13,10 @@ use serde::Deserialize;
 use serde::de::{Deserializer, IgnoredAny, MapAccess, SeqAccess, Visitor};
 use serde_json::Value;
 
-use scryer_codec::json::lenient::{Scalar, Str};
 use super::{
     QueueEventPayload, QueueSnapshotPayload, TORRENT_ROWS_SUBSCRIPTION_ID, TorrentRowUpdatePayload,
 };
+use scryer_codec::json::lenient::{Scalar, Str};
 
 /// The frame's `type`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

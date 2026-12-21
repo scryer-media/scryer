@@ -10,12 +10,12 @@ use scryer_application::{
     MediaServerCatalogItemKind, PlexServerDiscovery, PlexServerUser, VerifiedExternalIdentity,
     canonicalize_jellyfin_user_id,
 };
+use scryer_codec::json::lenient::{Id, List, Object, OptionalObject, Signed, Text};
+use scryer_codec::lenient_object;
+use scryer_codec::xml;
 use scryer_domain::{
     ExternalAccountProvider, ExternalId, MediaServerConnection, MediaServerProvider,
 };
-use scryer_codec::xml;
-use scryer_codec::lenient_object;
-use scryer_codec::json::lenient::{Id, List, Object, OptionalObject, Signed, Text};
 use scryer_outbound_http::{generic_reqwest_client, no_redirect_reqwest_client};
 
 use crate::catalog_paging::{CatalogPager, CatalogScanLimits, read_catalog_json};
@@ -1329,8 +1329,9 @@ fn parse_plex_device(element: &BytesStart<'_>) -> AppResult<Option<PendingPlexSe
         let attribute = attribute.map_err(|error| {
             AppError::Repository(format!("invalid Plex resources XML: {error}"))
         })?;
-        let value = xml::attr_value(&attribute)
-            .map_err(|error| AppError::Repository(format!("invalid Plex resources XML: {error}")))?;
+        let value = xml::attr_value(&attribute).map_err(|error| {
+            AppError::Repository(format!("invalid Plex resources XML: {error}"))
+        })?;
         let value = value.trim();
         if value.is_empty() {
             continue;
@@ -2293,9 +2294,7 @@ mod tests {
 
         assert_eq!(entries.len(), 501);
         assert_eq!(
-            entries
-                .last()
-                .and_then(|item| item.rating_key.as_deref()),
+            entries.last().and_then(|item| item.rating_key.as_deref()),
             Some("500")
         );
     }
@@ -2370,8 +2369,12 @@ mod tests {
         assert_eq!(item.season_number, None);
         assert_eq!(item.episode_number, Some(4));
         assert_eq!(item.external_ids, vec![ExternalId::new("tvdb", "99")]);
-        assert!(plex_catalog_item(plex_entry(json!({"type": "movie", "ratingKey": " "}))).is_none());
-        assert!(plex_catalog_item(plex_entry(json!({"type": "artist", "ratingKey": "1"}))).is_none());
+        assert!(
+            plex_catalog_item(plex_entry(json!({"type": "movie", "ratingKey": " "}))).is_none()
+        );
+        assert!(
+            plex_catalog_item(plex_entry(json!({"type": "artist", "ratingKey": "1"}))).is_none()
+        );
     }
 
     #[test]
@@ -2389,7 +2392,13 @@ mod tests {
             assert_eq!(plex_count(page.into_container().offset), None);
         }
         let not_a_container: PlexAnswer<PlexSections> = decode(json!({ "MediaContainer": [] }));
-        assert!(not_a_container.into_container().directories.into_inner().is_empty());
+        assert!(
+            not_a_container
+                .into_container()
+                .directories
+                .into_inner()
+                .is_empty()
+        );
     }
 
     #[test]

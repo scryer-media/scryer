@@ -706,7 +706,8 @@ impl AppUseCase {
             )
             .await?;
         let input = build_request_input(context);
-        let input_json = scryer_codec::json::to_string_pretty(&input).unwrap_or_else(|_| "{}".to_string());
+        let input_json =
+            scryer_codec::json::to_string_pretty(&input).unwrap_or_else(|_| "{}".to_string());
 
         let source_content_hash = content_hash(&policy.rego_source);
         let rule_set_id = policy.id.clone();
@@ -825,7 +826,8 @@ impl AppUseCase {
             library,
             report,
         );
-        let input_json = scryer_codec::json::to_string_pretty(&input).unwrap_or_else(|_| "{}".to_string());
+        let input_json =
+            scryer_codec::json::to_string_pretty(&input).unwrap_or_else(|_| "{}".to_string());
 
         let source_content_hash = content_hash(&policy.rego_source);
         let engine = RequestRulesEngine::build(std::slice::from_ref(policy)).map_err(|error| {

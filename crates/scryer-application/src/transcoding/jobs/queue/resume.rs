@@ -48,7 +48,10 @@ pub(crate) fn resume_basis(
     resume_basis_of(&job.source_path, job.source_size, pass, ffmpeg)
 }
 
-#[expect(clippy::disallowed_methods, reason = "hashed and stored as the basis of what a job holds; the bytes are pinned by a golden test")]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "hashed and stored as the basis of what a job holds; the bytes are pinned by a golden test"
+)]
 fn resume_basis_of(
     source_path: &str,
     source_size: u64,

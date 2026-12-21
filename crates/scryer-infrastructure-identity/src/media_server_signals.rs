@@ -136,16 +136,16 @@ use scryer_application::{
     ProviderAudiencePlay, ProviderItemPlay, ProviderItemRecheck, ProviderPlayedItem,
     SignalReadFailure,
 };
-use scryer_domain::{MediaServerConnection, MediaServerProvider, MediaServerSignalKind};
-use scryer_codec::xml;
 use scryer_codec::json::lenient::{
-    Array, Entries, Flag, Id, IntegerOrString, Keyed, List, Object, OptionalObject, StringOrNumber, Text,
-    UnsignedOrString,
+    Array, Entries, Flag, Id, IntegerOrString, Keyed, List, Object, OptionalObject, StringOrNumber,
+    Text, UnsignedOrString,
 };
 use scryer_codec::lenient_object;
+use scryer_codec::xml;
+use scryer_domain::{MediaServerConnection, MediaServerProvider, MediaServerSignalKind};
 use scryer_outbound_http::{generic_reqwest_client, read_json, read_text};
-use serde::de::{self, DeserializeOwned, Deserializer, MapAccess, SeqAccess, Visitor};
 use serde::Deserialize;
+use serde::de::{self, DeserializeOwned, Deserializer, MapAccess, SeqAccess, Visitor};
 use tokio::sync::OnceCell;
 use tracing::warn;
 use url::Url;
@@ -360,7 +360,10 @@ impl<'de> Deserialize<'de> for JellyfinUserList {
                 Ok(JellyfinUserList(None))
             }
 
-            fn visit_some<D: Deserializer<'de>>(self, deserializer: D) -> Result<Self::Value, D::Error> {
+            fn visit_some<D: Deserializer<'de>>(
+                self,
+                deserializer: D,
+            ) -> Result<Self::Value, D::Error> {
                 deserializer.deserialize_any(self)
             }
         }
@@ -762,9 +765,7 @@ impl HttpMediaServerSignalSource {
             let body = body.into_inner();
             // Jellyfin echoes the page's start; a server that answers from
             // elsewhere is not paging as asked. Emby does not echo it.
-            if keyed_integer(&body.start_index)
-                .is_some_and(|echoed| echoed != start_index as i64)
-            {
+            if keyed_integer(&body.start_index).is_some_and(|echoed| echoed != start_index as i64) {
                 return Err(paging_not_honoured());
             }
             let total = keyed_integer(&body.total_record_count);
@@ -1293,7 +1294,10 @@ impl HttpMediaServerSignalSource {
                 let mut entries = Vec::new();
                 for key in keys {
                     let url = plex_metadata_url(base, std::slice::from_ref(key))?;
-                    match self.request_json::<Object<PlexAnswer>>(url, auth, None).await {
+                    match self
+                        .request_json::<Object<PlexAnswer>>(url, auth, None)
+                        .await
+                    {
                         Ok(body) => entries.extend(plex_metadata_entries(body)?),
                         Err(FetchFailure::Status(StatusCode::NOT_FOUND)) => {}
                         Err(failure) => return Err(MetadataFailure::Fetch(failure)),
@@ -1860,13 +1864,12 @@ fn user_item_state(body: &JellyfinItem, external_user_id: &str) -> ReadResult<Pr
             "the item answer carried no user data",
         ));
     };
-    let played = keyed_flag(&user_data.played)
-        .ok_or_else(|| {
-            SignalReadFailure::new(
-                reasons::RESPONSE_UNREADABLE,
-                "the item answer did not say whether it was played",
-            )
-        })?;
+    let played = keyed_flag(&user_data.played).ok_or_else(|| {
+        SignalReadFailure::new(
+            reasons::RESPONSE_UNREADABLE,
+            "the item answer did not say whether it was played",
+        )
+    })?;
     // Read as the sweep reads it: an answer that leaves the flag out is not
     // a favourite.
     let is_favorite = keyed_flag(&user_data.is_favorite).unwrap_or(false);
@@ -2933,7 +2936,10 @@ mod tests {
     fn fold_plex_history(
         entries: &[serde_json::Value],
         owner_id: Option<&str>,
-    ) -> (BTreeMap<(String, String), PlexPlays>, super::PlexHistoryFold) {
+    ) -> (
+        BTreeMap<(String, String), PlexPlays>,
+        super::PlexHistoryFold,
+    ) {
         super::fold_plex_history(&plex_rows(entries), owner_id)
     }
 
@@ -2953,8 +2959,14 @@ mod tests {
         assert_eq!(item.provider_item_id, "m-1");
         assert_eq!(item.kind, MediaServerSignalKind::Movie);
         assert_eq!(item.name, None);
-        assert_eq!(item.external_ids.get("tmdb").map(String::as_str), Some("43"));
-        assert_eq!(item.external_ids.get("imdb").map(String::as_str), Some("tt1"));
+        assert_eq!(
+            item.external_ids.get("tmdb").map(String::as_str),
+            Some("43")
+        );
+        assert_eq!(
+            item.external_ids.get("imdb").map(String::as_str),
+            Some("tt1")
+        );
         assert!(!item.external_ids.contains_key("tvdb"));
         assert!(!item.played);
         assert_eq!(item.play_count, 3);
@@ -2993,24 +3005,39 @@ mod tests {
         assert_eq!(item.name, None);
         assert_eq!(item.play_count, 2);
         assert!(item.played);
-        assert_eq!(item.last_played_at.map(|at| at.timestamp()), Some(1_700_000_000));
+        assert_eq!(
+            item.last_played_at.map(|at| at.timestamp()),
+            Some(1_700_000_000)
+        );
         assert_eq!(item.series_provider_item_id.as_deref(), Some("100"));
-        assert_eq!((item.season_number, item.episode_number), (Some(3), Some(4)));
+        assert_eq!(
+            (item.season_number, item.episode_number),
+            (Some(3), Some(4))
+        );
         assert_eq!(item.file_paths, vec!["/a.mkv".to_string()]);
-        assert_eq!(item.external_ids.get("tvdb").map(String::as_str), Some("777"));
+        assert_eq!(
+            item.external_ids.get("tvdb").map(String::as_str),
+            Some("777")
+        );
 
         // A play's time sent as text or a number places it the same way.
         let rows = plex_rows(&[
             json!({"ratingKey": "1", "viewedAt": "5", "accountID": 2}),
             json!({"ratingKey": 1, "viewedAt": 5, "accountID": "2"}),
         ]);
-        assert_eq!(plex_play_fingerprint(&rows[0]), plex_play_fingerprint(&rows[1]));
+        assert_eq!(
+            plex_play_fingerprint(&rows[0]),
+            plex_play_fingerprint(&rows[1])
+        );
     }
 
     #[test]
     fn listings_of_another_shape_are_told_apart() {
         let page: Object<JellyfinItemsPage> = decode(&json!({"items": [{"Id": "a"}]}));
-        assert_eq!(page.into_inner().into_items().map(|items| items.len()), Some(1));
+        assert_eq!(
+            page.into_inner().into_items().map(|items| items.len()),
+            Some(1)
+        );
         let page: Object<JellyfinItemsPage> = decode(&json!({"Items": {}}));
         assert!(page.into_inner().into_items().is_none());
 

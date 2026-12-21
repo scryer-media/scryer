@@ -666,15 +666,16 @@ pub(super) fn changed_subject_from_pending(
             ),
         )
     })?;
-    let subject = scryer_codec::json::from_str::<DiscoverySubjectInput>(raw_subject).map_err(|error| {
-        AppError::validation_refused(
-            crate::error_reasons::discovery::PENDING_DISCOVERY_CHANGE_INVALID_RAW_SUBJECT_JSON,
-            format!(
-                "pending discovery change {} has invalid raw subject JSON: {error}",
-                change.id
-            ),
-        )
-    })?;
+    let subject =
+        scryer_codec::json::from_str::<DiscoverySubjectInput>(raw_subject).map_err(|error| {
+            AppError::validation_refused(
+                crate::error_reasons::discovery::PENDING_DISCOVERY_CHANGE_INVALID_RAW_SUBJECT_JSON,
+                format!(
+                    "pending discovery change {} has invalid raw subject JSON: {error}",
+                    change.id
+                ),
+            )
+        })?;
     let previous_subject = change
         .raw_previous_subject_json
         .as_deref()

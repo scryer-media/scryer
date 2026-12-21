@@ -9,7 +9,10 @@ mod arr_compat_bridge;
 /// Rows one page of the external pending-release read takes.
 const EXTERNAL_PENDING_PAGE_SIZE: usize = 500;
 
-#[expect(clippy::disallowed_methods, reason = "the read-back check above models serde_json's own reader (its raw-value marker and recursion limit)")]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the read-back check above models serde_json's own reader (its raw-value marker and recursion limit)"
+)]
 pub(super) fn pending_explanation_for(
     candidate: &IndexerSearchResult,
     decision_code: ReleaseAutoDecisionCode,
@@ -93,8 +96,10 @@ pub(super) fn restore_announcement(
         .scoring_log_json
         .as_deref()
         .and_then(|value| {
-            scryer_codec::json::from_str::<scryer_codec::json::lenient::OptionalObject<AnnouncementOf<'_>>>(value)
-                .ok()
+            scryer_codec::json::from_str::<
+                scryer_codec::json::lenient::OptionalObject<AnnouncementOf<'_>>,
+            >(value)
+            .ok()
         })
         .and_then(|stored| stored.into_inner()?.external_announcement);
     let Some(announcement) = announcement else {
@@ -724,10 +729,12 @@ mod announcement_read_tests {
     use super::*;
 
     fn read(raw: &str) -> Option<serde_json::Value> {
-        scryer_codec::json::from_str::<scryer_codec::json::lenient::OptionalObject<AnnouncementOf<'_>>>(raw)
-            .ok()?
-            .into_inner()?
-            .external_announcement
+        scryer_codec::json::from_str::<
+            scryer_codec::json::lenient::OptionalObject<AnnouncementOf<'_>>,
+        >(raw)
+        .ok()?
+        .into_inner()?
+        .external_announcement
     }
 
     #[test]

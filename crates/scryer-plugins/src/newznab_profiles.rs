@@ -730,16 +730,16 @@ fn config_u64(
     let parsed = value
         .unsigned(IntegerRule::NUMBER_OR_TEXT)
         .filter(|value| !positive || *value > 0)
-    .ok_or_else(|| {
-        let requirement = if positive {
-            "a positive integer"
-        } else {
-            "a non-negative integer"
-        };
-        NewznabProfileError::InvalidConfig(format!(
-            "Newznab config field '{key}' must be {requirement}"
-        ))
-    })?;
+        .ok_or_else(|| {
+            let requirement = if positive {
+                "a positive integer"
+            } else {
+                "a non-negative integer"
+            };
+            NewznabProfileError::InvalidConfig(format!(
+                "Newznab config field '{key}' must be {requirement}"
+            ))
+        })?;
     Ok(Some(parsed))
 }
 

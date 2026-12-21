@@ -741,7 +741,10 @@ impl AppUseCase {
     /// already happened; the warning is the operator's signal that traces are
     /// being lost. Returns the id of the record when it landed. A pre-flight
     /// writes nothing and returns `None`.
-    #[expect(clippy::disallowed_methods, reason = "stored beside an input hash; may be compared byte for byte")]
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "stored beside an input hash; may be compared byte for byte"
+    )]
     async fn record_request_decision(
         &self,
         purpose: &RequestEvaluationPurpose,

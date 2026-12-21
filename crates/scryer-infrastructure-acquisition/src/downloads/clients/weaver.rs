@@ -2426,7 +2426,8 @@ fn completed_download_at(
 /// The Scryer attributes every Weaver submit carries, NZB and torrent alike.
 fn weaver_submission_attributes(request: &DownloadClientAddRequest) -> Vec<Value> {
     let title = &request.title;
-    let facet_str = scryer_codec::json::to_string(&title.facet).unwrap_or_else(|_| "\"other\"".to_string());
+    let facet_str =
+        scryer_codec::json::to_string(&title.facet).unwrap_or_else(|_| "\"other\"".to_string());
     let facet_str = facet_str.trim_matches('"');
 
     let mut attributes = vec![

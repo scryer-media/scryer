@@ -7,9 +7,9 @@ use std::marker::PhantomData;
 use serde::Deserialize;
 use serde::de::{Deserializer, IgnoredAny, MapAccess, Visitor};
 
+use crate::release_parser::{ParsedReleaseMetadata, parse_release_metadata};
 use scryer_codec::json::lenient::{Str, present};
 use scryer_codec::lenient_record;
-use crate::release_parser::{ParsedReleaseMetadata, parse_release_metadata};
 
 use super::super::ExternalArrClient;
 use super::super::wire::{
@@ -360,7 +360,9 @@ impl ExternalArrClient {
             };
             // Invalid JSON, an answer that is not an object, or one without
             // a `records` list is a failed read.
-            let Ok(OptionalObject(Some(response))) = body.decode::<OptionalObject<HistoryPage<'_>>>() else {
+            let Ok(OptionalObject(Some(response))) =
+                body.decode::<OptionalObject<HistoryPage<'_>>>()
+            else {
                 return HistoryRead::Failed;
             };
             let total = response.total_records.as_ref().and_then(Scalar::as_u64);

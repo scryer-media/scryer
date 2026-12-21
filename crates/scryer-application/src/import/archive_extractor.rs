@@ -310,7 +310,10 @@ fn archive_owner_proof_for_identity(
 
 /// The owner proof under `key`. Split from the process key so the encoding
 /// can be pinned with a fixed one.
-#[expect(clippy::disallowed_methods, reason = "proof bytes, compared with the proof a marker written earlier carries; pinned by a golden test")]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "proof bytes, compared with the proof a marker written earlier carries; pinned by a golden test"
+)]
 fn archive_owner_proof_with_key(
     key: &[u8; 32],
     identity: &[u8],
@@ -339,7 +342,10 @@ fn archive_release_proof(root: &Path, release: &ArchiveWorkspaceRelease) -> Opti
 
 /// The release proof under `key` for a directory `identity`. Split from the
 /// process key so the encoding can be pinned with a fixed one.
-#[expect(clippy::disallowed_methods, reason = "proof bytes, compared with the proof a marker written earlier carries; pinned by a golden test")]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "proof bytes, compared with the proof a marker written earlier carries; pinned by a golden test"
+)]
 fn archive_release_proof_with_key(
     key: &[u8; 32],
     identity: &[u8],
@@ -364,7 +370,10 @@ fn read_archive_marker<T: serde::de::DeserializeOwned>(path: &Path) -> Option<T>
 
 /// The marker and when it was last written, from the one reading taken
 /// before it is opened.
-#[expect(clippy::disallowed_methods, reason = "streams the bounded file; the codec has no reader")]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "streams the bounded file; the codec has no reader"
+)]
 fn read_archive_marker_at<T: serde::de::DeserializeOwned>(
     path: &Path,
 ) -> Option<(T, Option<SystemTime>)> {
@@ -400,7 +409,10 @@ pub(crate) fn release_test_archive_workspace_at(root: &Path, at: SystemTime) {
     release_archive_workspace_at(root, at).unwrap();
 }
 
-#[expect(clippy::disallowed_methods, reason = "a marker file the reader streams back with serde_json (the codec has no reader); its proof is recomputed from the decoded fields, never from these bytes")]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "a marker file the reader streams back with serde_json (the codec has no reader); its proof is recomputed from the decoded fields, never from these bytes"
+)]
 fn release_archive_workspace_at(root: &Path, at: SystemTime) -> std::io::Result<()> {
     let owner = archive_workspace_owner(root).ok_or_else(|| {
         std::io::Error::new(
@@ -720,7 +732,10 @@ async fn planned_archive_sets(dir: &Path) -> AppResult<Vec<(PathBuf, ArchiveType
 
 /// A digest of each archive set's first volume: its name relative to the
 /// download folder, its type, and its size as the listing gave it.
-#[expect(clippy::disallowed_methods, reason = "hashed and recorded with the extraction plan, compared on a later pass; pinned by a golden test")]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "hashed and recorded with the extraction plan, compared on a later pass; pinned by a golden test"
+)]
 fn archive_set_digest(
     dir: &Path,
     sets: &[(PathBuf, ArchiveType, Option<u64>)],
@@ -1357,7 +1372,10 @@ fn archive_plugin_format_for_type(archive_type: ArchiveType) -> ArchivePluginFor
     }
 }
 
-#[expect(clippy::disallowed_methods, reason = "a manifest file the reader streams back with serde_json (the codec has no reader)")]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "a manifest file the reader streams back with serde_json (the codec has no reader)"
+)]
 async fn extract_with_archive_plugin(
     request: ArchivePluginExtraction,
     totals: &mut PluginOutputTotals,
@@ -1618,7 +1636,10 @@ fn validate_reported_sources(source_dir: &Path, paths: &[String]) -> AppResult<V
         .collect()
 }
 
-#[expect(clippy::disallowed_methods, reason = "streams the bounded file; the codec has no reader")]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "streams the bounded file; the codec has no reader"
+)]
 pub fn replaced_archive_sources(workspace: &Path) -> AppResult<std::collections::HashSet<PathBuf>> {
     let mut sources = std::collections::HashSet::new();
     if archive_workspace_owner(workspace).is_none() {
@@ -1693,7 +1714,10 @@ impl ArchiveExtractionWorkspace {
             })?
     }
 
-    #[expect(clippy::disallowed_methods, reason = "a marker file the reader streams back with serde_json (the codec has no reader); its proof is recomputed from the decoded fields, never from these bytes")]
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "a marker file the reader streams back with serde_json (the codec has no reader); its proof is recomputed from the decoded fields, never from these bytes"
+    )]
     fn create_sync(destination: &ArchiveExtractionDestination) -> AppResult<Self> {
         if archive_workspace_key().is_none() {
             return Err(AppError::Repository(

@@ -188,10 +188,7 @@ pub fn torznab_metadata_extractor(
         );
     }
     if !tags.is_empty() {
-        extra.insert(
-            "tags".to_string(),
-            serde_json::Value::from(dedupe(tags)),
-        );
+        extra.insert("tags".to_string(), serde_json::Value::from(dedupe(tags)));
     }
 
     match password {

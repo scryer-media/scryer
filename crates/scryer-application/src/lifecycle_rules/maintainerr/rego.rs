@@ -16,8 +16,8 @@ use super::{
     MaintainerrDiagnostic, MaintainerrDiagnosticSeverity, MaintainerrRuleStatus,
     MaintainerrTranslateContext, MaintainerrTranslatedRule,
 };
-use scryer_codec::json::lenient::{Array, Scalar};
 use crate::lifecycle_rules::LIFECYCLE_MAX_GRACE_DAYS;
+use scryer_codec::json::lenient::{Array, Scalar};
 use scryer_rules::lifecycle::{PERSON_TARGETED_LIFECYCLE_FACTS, rewrite_package_declaration};
 use scryer_rules::lifecycle_actions::LifecycleActionHead;
 use scryer_rules::runtime::RuntimeLimits;

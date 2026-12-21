@@ -1324,11 +1324,21 @@ impl ComponentHost {
             return;
         }
         match level {
-            scryer_nab::LogLevel::Trace => tracing::trace!(target: "scryer_plugins::component", "{message}"),
-            scryer_nab::LogLevel::Debug => tracing::debug!(target: "scryer_plugins::component", "{message}"),
-            scryer_nab::LogLevel::Info => tracing::info!(target: "scryer_plugins::component", "{message}"),
-            scryer_nab::LogLevel::Warn => tracing::warn!(target: "scryer_plugins::component", "{message}"),
-            scryer_nab::LogLevel::Error => tracing::error!(target: "scryer_plugins::component", "{message}"),
+            scryer_nab::LogLevel::Trace => {
+                tracing::trace!(target: "scryer_plugins::component", "{message}")
+            }
+            scryer_nab::LogLevel::Debug => {
+                tracing::debug!(target: "scryer_plugins::component", "{message}")
+            }
+            scryer_nab::LogLevel::Info => {
+                tracing::info!(target: "scryer_plugins::component", "{message}")
+            }
+            scryer_nab::LogLevel::Warn => {
+                tracing::warn!(target: "scryer_plugins::component", "{message}")
+            }
+            scryer_nab::LogLevel::Error => {
+                tracing::error!(target: "scryer_plugins::component", "{message}")
+            }
         }
     }
 

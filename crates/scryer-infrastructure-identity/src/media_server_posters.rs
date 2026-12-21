@@ -25,10 +25,10 @@ use scryer_application::overlays::{
     PosterOverlayPlexClient, image_content_type, reasons,
 };
 use scryer_application::{AppError, AppResult, ImageFormat};
+use scryer_codec::json::lenient::{Id, List, Object, Text};
+use scryer_codec::lenient_object;
 use scryer_domain::MediaServerConnection;
 use scryer_outbound_http::generic_reqwest_client;
-use scryer_codec::lenient_object;
-use scryer_codec::json::lenient::{Id, List, Object, Text};
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use url::Url;
@@ -215,7 +215,10 @@ impl<'de, T: Deserialize<'de> + Default> Deserialize<'de> for PlexMetadataList<T
 
 impl<T> PlexMetadataList<T> {
     fn into_items(self) -> impl Iterator<Item = T> {
-        self.metadata.into_inner().into_iter().map(Object::into_inner)
+        self.metadata
+            .into_inner()
+            .into_iter()
+            .map(Object::into_inner)
     }
 }
 
@@ -461,9 +464,8 @@ impl PosterOverlayPlexClient for HttpPlexPosterClient {
         if !response.status().is_success() {
             return Err(bad_status("version search", response.status()));
         }
-        let body: PlexMetadataList<PlexItemMetadata> = read_plex_answer(response)
-            .await
-            .map_err(|_| {
+        let body: PlexMetadataList<PlexItemMetadata> =
+            read_plex_answer(response).await.map_err(|_| {
                 AppError::Repository("Plex version search returned unreadable JSON".into())
             })?;
         let wanted = format!("tmdb://{}", tmdb_id.trim());

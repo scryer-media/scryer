@@ -950,17 +950,19 @@ fn evaluate_add_reply(status: StatusCode, body: &[u8]) -> AddOutcome {
             ))),
         };
     }
-    let job_id = scryer_codec::json::from_slice::<Value>(body).ok().and_then(|json| {
-        json.get("nzo_ids")
-            .and_then(Value::as_array)
-            .and_then(|ids| ids.first())
-            .and_then(Value::as_str)
-            .map(str::trim)
-            // An id that is not a job id would fail every later lookup and
-            // leave the download unobservable, so it counts as no answer.
-            .filter(|id| is_job_id(id))
-            .map(str::to_string)
-    });
+    let job_id = scryer_codec::json::from_slice::<Value>(body)
+        .ok()
+        .and_then(|json| {
+            json.get("nzo_ids")
+                .and_then(Value::as_array)
+                .and_then(|ids| ids.first())
+                .and_then(Value::as_str)
+                .map(str::trim)
+                // An id that is not a job id would fail every later lookup and
+                // leave the download unobservable, so it counts as no answer.
+                .filter(|id| is_job_id(id))
+                .map(str::to_string)
+        });
     match job_id {
         Some(job_id) => AddOutcome::Accepted(job_id),
         None => AddOutcome::Ambiguous(AppError::DownloadSubmitAmbiguous(

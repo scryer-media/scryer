@@ -132,11 +132,10 @@ impl LifecycleDeclaredActions {
     /// runs for it. Text that is not a JSON object at all is an error.
     pub fn from_persisted_json(json: &str) -> Result<Option<Self>, LifecycleActionSequenceError> {
         // The schema is read first; only a current document is decoded whole.
-        let probe =
-            scryer_codec::json::from_str::<scryer_codec::json::lenient::OptionalObject<SchemaProbe<'_>>>(json)
-                .map_err(|error| {
-                    LifecycleActionSequenceError::InvalidEnvelope(error.to_string())
-                })?;
+        let probe = scryer_codec::json::from_str::<
+            scryer_codec::json::lenient::OptionalObject<SchemaProbe<'_>>,
+        >(json)
+        .map_err(|error| LifecycleActionSequenceError::InvalidEnvelope(error.to_string()))?;
         let Some(probe) = probe.into_inner() else {
             return Err(LifecycleActionSequenceError::InvalidEnvelope(
                 "lifecycle action must be an object".into(),
