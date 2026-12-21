@@ -269,12 +269,11 @@ fn resolve_allowed_commands(
 
     let mut commands = Vec::new();
     if let Some(config) =
-        config_json.and_then(|raw| serde_json::from_str::<serde_json::Value>(raw).ok())
+        config_json.and_then(|raw| crate::json_scalar::ConfigObject::parse(raw).ok())
     {
         for key in ["path", "command", "executable", "script_path"] {
             if let Some(value) = config
-                .get(key)
-                .and_then(|value| value.as_str())
+                .str(key)
                 .map(str::trim)
                 .filter(|value| !value.is_empty())
             {
@@ -470,7 +469,9 @@ fn process_plugin_error(error: &ProcessError) -> PluginError {
     PluginError {
         code,
         public_message: error.message.clone(),
-        debug_message: Some(serde_json::to_string(error).unwrap_or_else(|_| error.message.clone())),
+        debug_message: Some(
+            scryer_codec::json::to_string(error).unwrap_or_else(|_| error.message.clone()),
+        ),
         retry_after_seconds: Some(0),
         details: None,
     }

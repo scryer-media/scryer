@@ -492,7 +492,7 @@ impl WasmListPluginProvider {
             .filter(|(key, _)| key.as_str() == "client_id" || declared.contains(key.as_str()))
             .map(|(key, value)| (key.clone(), value.clone()))
             .collect::<BTreeMap<_, _>>();
-        let config_json = serde_json::to_string(&plugin_config).unwrap_or_default();
+        let config_json = scryer_codec::json::to_string(&plugin_config).unwrap_or_default();
         let base_url = loaded
             .descriptor
             .list_provider()

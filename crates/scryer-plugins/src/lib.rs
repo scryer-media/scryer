@@ -7,6 +7,7 @@ mod download_client_adapter;
 mod embedded_descriptor;
 mod guest_path;
 mod indexer_adapter;
+mod json_scalar;
 mod list_adapter;
 mod loader;
 mod login_session_carry;

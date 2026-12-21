@@ -2100,12 +2100,14 @@ impl IndexerSearchLearningStore {
 }
 
 fn row_to_facet_learning_state(row: &SqlRow) -> AppResult<IndexerFacetLearningState> {
-    let empty_title_ids = serde_json::from_str::<Vec<String>>(&row.text("empty_title_ids")?)
-        .map_err(|error| {
-            AppError::Repository(format!(
-                "indexer_facet_learning.empty_title_ids is not a title list: {error}"
-            ))
-        })?;
+    let empty_title_ids = scryer_codec::json::from_str::<Vec<String>>(
+        &row.text("empty_title_ids")?,
+    )
+    .map_err(|error| {
+        AppError::Repository(format!(
+            "indexer_facet_learning.empty_title_ids is not a title list: {error}"
+        ))
+    })?;
     Ok(IndexerFacetLearningState {
         empty_title_ids,
         suppressed_until: row.opt_timestamp("suppressed_until")?,
@@ -2372,9 +2374,10 @@ fn facet_learning_write(
     next: &IndexerFacetLearningState,
     now: DateTime<Utc>,
 ) -> AppResult<(&'static str, Vec<SqlArg>)> {
-    let empty_title_ids = serde_json::to_string(&next.empty_title_ids).map_err(|error| {
-        AppError::Repository(format!("failed to encode facet learning titles: {error}"))
-    })?;
+    let empty_title_ids =
+        scryer_codec::json::to_string(&next.empty_title_ids).map_err(|error| {
+            AppError::Repository(format!("failed to encode facet learning titles: {error}"))
+        })?;
     Ok(match current {
         None => (
             "INSERT INTO indexer_facet_learning (

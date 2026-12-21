@@ -160,32 +160,105 @@ pub fn write_xml_caps(output: impl Write, caps: &IndexerCapsSnapshot) -> io::Res
     Ok(())
 }
 
-pub fn write_json_caps(mut output: impl Write, caps: &IndexerCapsSnapshot) -> io::Result<()> {
+/// `{"@attributes": ...}`, the JSON shape Newznab gives every XML element.
+#[derive(Serialize)]
+struct Element<T> {
+    #[serde(rename = "@attributes")]
+    attributes: T,
+}
+
+#[derive(Serialize)]
+struct ServerAttributes {
+    title: &'static str,
+}
+
+#[derive(Serialize)]
+struct LimitsAttributes {
+    default: i64,
+    max: i64,
+}
+
+#[derive(Serialize)]
+struct RegistrationAttributes {
+    available: &'static str,
+    open: &'static str,
+}
+
+#[derive(Serialize)]
+struct SearchModeAttributes {
+    available: &'static str,
+    #[serde(rename = "supportedParams")]
+    supported_params: String,
+}
+
+#[derive(Serialize)]
+struct CategoryList<'a> {
+    category: Vec<Category<'a>>,
+}
+
+#[derive(Serialize)]
+struct JsonCaps<'a> {
+    server: Element<ServerAttributes>,
+    limits: Element<LimitsAttributes>,
+    registration: Element<RegistrationAttributes>,
+    /// Ordered by mode name, as Newznab JSON caps have always been.
+    searching: BTreeMap<&'a str, Element<SearchModeAttributes>>,
+    categories: CategoryList<'a>,
+}
+
+#[derive(Serialize)]
+struct JsonCapsDocument<'a> {
+    caps: JsonCaps<'a>,
+}
+
+#[derive(Serialize)]
+struct ErrorAttributes<'a> {
+    code: u16,
+    description: &'a str,
+}
+
+#[derive(Serialize)]
+struct JsonErrorDocument<'a> {
+    error: Element<ErrorAttributes<'a>>,
+}
+
+pub fn write_json_caps(output: impl Write, caps: &IndexerCapsSnapshot) -> io::Result<()> {
     let (default, max) = limits(caps)?;
-    let searching = modes(caps).map(|(name, node)| {
-        let available = node.is_some_and(|node| node.available);
-        (name, serde_json::json!({"@attributes": {"available": if available { "yes" } else { "no" },
-            "supportedParams": node.filter(|_| available).map_or_default(|node| node.supported_params.join(","))}}))
-    }).into_iter().collect::<BTreeMap<_, _>>();
-    // Stream the category tree from borrowed labels rather than cloning all
-    // source metadata into an intermediate JSON value.
-    output.write_all(b"{\"caps\":{")?;
-    serde_json::to_writer(&mut output, "server")?;
-    output.write_all(b":")?;
-    serde_json::to_writer(
-        &mut output,
-        &serde_json::json!({"@attributes": {"title": "Scryer"}}),
-    )?;
-    output.write_all(b",\"limits\":")?;
-    serde_json::to_writer(
-        &mut output,
-        &serde_json::json!({"@attributes": {"default": default, "max": max}}),
-    )?;
-    output.write_all(b",\"registration\":{\"@attributes\":{\"available\":\"no\",\"open\":\"no\"}},\"searching\":")?;
-    serde_json::to_writer(&mut output, &searching)?;
-    output.write_all(b",\"categories\":{\"category\":")?;
-    serde_json::to_writer(&mut output, &category_tree(caps))?;
-    output.write_all(b"}}}")
+    let searching = modes(caps)
+        .map(|(name, node)| {
+            let available = node.is_some_and(|node| node.available);
+            let attributes = SearchModeAttributes {
+                available: if available { "yes" } else { "no" },
+                supported_params: node
+                    .filter(|_| available)
+                    .map_or_default(|node| node.supported_params.join(",")),
+            };
+            (name, Element { attributes })
+        })
+        .into_iter()
+        .collect();
+    // The category tree borrows its labels from `caps`.
+    let document = JsonCapsDocument {
+        caps: JsonCaps {
+            server: Element {
+                attributes: ServerAttributes { title: "Scryer" },
+            },
+            limits: Element {
+                attributes: LimitsAttributes { default, max },
+            },
+            registration: Element {
+                attributes: RegistrationAttributes {
+                    available: "no",
+                    open: "no",
+                },
+            },
+            searching,
+            categories: CategoryList {
+                category: category_tree(caps),
+            },
+        },
+    };
+    scryer_codec::json::to_writer(output, &document).map_err(io::Error::other)
 }
 
 pub fn write_xml_error(output: impl Write, code: u16, description: &str) -> io::Result<()> {
@@ -202,11 +275,12 @@ pub fn write_xml_error(output: impl Write, code: u16, description: &str) -> io::
 }
 
 pub fn write_json_error(output: impl Write, code: u16, description: &str) -> io::Result<()> {
-    serde_json::to_writer(
-        output,
-        &serde_json::json!({"error": {"@attributes": {"code": code, "description": description}}}),
-    )?;
-    Ok(())
+    let document = JsonErrorDocument {
+        error: Element {
+            attributes: ErrorAttributes { code, description },
+        },
+    };
+    scryer_codec::json::to_writer(output, &document).map_err(io::Error::other)
 }
 
 #[cfg(test)]
@@ -282,5 +356,48 @@ mod tests {
             assert_eq!(limits(&caps).unwrap(), expected);
             write_xml_caps(io::sink(), &caps).unwrap();
         }
+    }
+
+    #[test]
+    fn json_documents_keep_their_exact_bytes() {
+        let mut caps = IndexerCapsSnapshot {
+            limits_default: Some(50),
+            limits_max: Some(200),
+            ..IndexerCapsSnapshot::default()
+        };
+        caps.tv_search = Some(IndexerCapsSearchNode {
+            available: true,
+            supported_params: vec!["q".into(), "season".into()],
+            ..IndexerCapsSearchNode::default()
+        });
+        caps.categories.categories.push(IndexerCategoryDescriptor {
+            value: "5000".into(),
+            label: Some("Shows \"quoted\"".into()),
+            value_kind: IndexerCategoryValueKind::Numeric,
+            facets: Vec::new(),
+        });
+        let mut json = Vec::new();
+        write_json_caps(&mut json, &caps).unwrap();
+        assert_eq!(
+            String::from_utf8(json).unwrap(),
+            concat!(
+                r#"{"caps":{"server":{"@attributes":{"title":"Scryer"}},"#,
+                r#""limits":{"@attributes":{"default":50,"max":200}},"#,
+                r#""registration":{"@attributes":{"available":"no","open":"no"}},"#,
+                r#""searching":{"book-search":{"@attributes":{"available":"no","supportedParams":""}},"#,
+                r#""movie-search":{"@attributes":{"available":"no","supportedParams":""}},"#,
+                r#""music-search":{"@attributes":{"available":"no","supportedParams":""}},"#,
+                r#""search":{"@attributes":{"available":"no","supportedParams":""}},"#,
+                r#""tv-search":{"@attributes":{"available":"yes","supportedParams":"q,season"}}},"#,
+                r#""categories":{"category":[{"@attributes":{"id":5000,"name":"Shows \"quoted\""}}]}}}"#,
+            )
+        );
+
+        let mut error = Vec::new();
+        write_json_error(&mut error, 100, "Bad \"key\"\n").unwrap();
+        assert_eq!(
+            String::from_utf8(error).unwrap(),
+            r#"{"error":{"@attributes":{"code":100,"description":"Bad \"key\"\n"}}}"#
+        );
     }
 }

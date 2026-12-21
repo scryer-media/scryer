@@ -46,7 +46,9 @@ pub(crate) fn embedded_descriptor_from_wasm(
             PLUGIN_DESCRIPTOR_CUSTOM_SECTION_MAX_BYTES
         ));
     }
-    let descriptor = serde_json::from_slice(payload)
+    // Plugin-produced JSON keeps the tolerance plugins were built against;
+    // the size was bounded above.
+    let descriptor = scryer_codec::json::legacy::from_slice(payload)
         .map_err(|error| format!("embedded plugin descriptor is invalid JSON: {error}"))?;
     Ok(Some(EmbeddedDescriptorModule { descriptor }))
 }

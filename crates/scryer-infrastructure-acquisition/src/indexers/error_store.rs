@@ -8,6 +8,7 @@ use scryer_application::{
     redact_indexer_response_headers,
 };
 use serde::{Deserialize, Serialize};
+use std::borrow::Cow;
 use std::sync::Arc;
 
 use crate::queries::sql_runtime::{SqlArg, SqlRow, SqlRuntime, StoreDatastore};
@@ -113,20 +114,26 @@ impl IndexerErrorRecorder for QueuedIndexerErrorRecorder {
     }
 }
 
+/// The stored response payload. Strings borrow from the decompressed JSON on
+/// read, so the base64 body is not copied before it is decoded.
 #[derive(Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-struct StoredResponseEnvelope {
+struct StoredResponseEnvelope<'a> {
     version: i32,
     status: Option<u16>,
-    headers: Vec<StoredResponseHeader>,
-    body_base64: String,
+    #[serde(borrow)]
+    headers: Vec<StoredResponseHeader<'a>>,
+    #[serde(borrow)]
+    body_base64: Cow<'a, str>,
 }
 
 #[derive(Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-struct StoredResponseHeader {
-    name: String,
-    value_base64: String,
+struct StoredResponseHeader<'a> {
+    #[serde(borrow)]
+    name: Cow<'a, str>,
+    #[serde(borrow)]
+    value_base64: Cow<'a, str>,
 }
 
 #[async_trait]
@@ -245,13 +252,13 @@ async fn encode_response(response: Option<CapturedIndexerHttpResponse>) -> AppRe
             headers: headers
                 .into_iter()
                 .map(|header| StoredResponseHeader {
-                    name: header.name,
-                    value_base64: BASE64.encode(header.value),
+                    name: Cow::Owned(header.name),
+                    value_base64: Cow::Owned(BASE64.encode(header.value)),
                 })
                 .collect(),
-            body_base64: BASE64.encode(body),
+            body_base64: Cow::Owned(BASE64.encode(body)),
         };
-        let json = serde_json::to_vec(&envelope).map_err(|error| {
+        let json = scryer_codec::json::to_vec(&envelope).map_err(|error| {
             AppError::Repository(format!("encode indexer error response: {error}"))
         })?;
         zstd::encode_all(json.as_slice(), 3).map_err(|error| {
@@ -301,7 +308,7 @@ fn decode_response(payload: &[u8]) -> AppResult<Option<CapturedIndexerHttpRespon
     let json = zstd::decode_all(payload).map_err(|error| {
         AppError::Repository(format!("decompress indexer error response: {error}"))
     })?;
-    let envelope: StoredResponseEnvelope = serde_json::from_slice(&json)
+    let envelope: StoredResponseEnvelope<'_> = scryer_codec::json::from_slice(&json)
         .map_err(|error| AppError::Repository(format!("decode indexer error response: {error}")))?;
     if !(1..=PAYLOAD_FORMAT_VERSION).contains(&envelope.version) {
         return Err(AppError::Repository(format!(
@@ -314,9 +321,9 @@ fn decode_response(payload: &[u8]) -> AppResult<Option<CapturedIndexerHttpRespon
         .into_iter()
         .map(|header| {
             BASE64
-                .decode(header.value_base64)
+                .decode(header.value_base64.as_bytes())
                 .map(|value| CapturedIndexerHttpHeader {
-                    name: header.name,
+                    name: header.name.into_owned(),
                     value,
                 })
                 .map_err(|error| {
@@ -325,7 +332,7 @@ fn decode_response(payload: &[u8]) -> AppResult<Option<CapturedIndexerHttpRespon
         })
         .collect::<AppResult<Vec<_>>>()?;
     let body = BASE64
-        .decode(envelope.body_base64)
+        .decode(envelope.body_base64.as_bytes())
         .map_err(|error| AppError::Repository(format!("decode indexer response body: {error}")))?;
     Ok(envelope.status.map(|status| CapturedIndexerHttpResponse {
         status,

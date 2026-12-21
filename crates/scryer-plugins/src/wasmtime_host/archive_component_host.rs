@@ -365,7 +365,8 @@ async fn describe_async(wasm: &[u8]) -> Result<PluginDescriptor, String> {
             stderr_suffix(&stderr_tail)
         )
     })?;
-    serde_json::from_slice::<PluginDescriptor>(&descriptor_json).map_err(|error| {
+    // Plugin-produced JSON: decoded with the tolerance plugins were built against.
+    scryer_codec::json::legacy::from_slice::<PluginDescriptor>(&descriptor_json).map_err(|error| {
         format!("archive component describe returned invalid PluginDescriptor JSON: {error}")
     })
 }
@@ -541,22 +542,24 @@ async fn instrumented_archive_component(
         ));
     }
 
-    let response: ArchivePluginProcessResponse = match serde_json::from_slice(&response_bytes) {
-        Ok(response) => response,
-        Err(error) => {
-            let failure = error::protocol_failure(format!(
-                "archive component returned invalid ArchivePluginProcessResponse JSON: {error}"
-            ));
-            return Err(finish_error(
-                &invocation,
-                spec.timeout,
-                &stderr_tail,
-                &failure,
-                started,
-                request_len,
-            ));
-        }
-    };
+    // Plugin-produced JSON: decoded with the tolerance plugins were built against.
+    let response: ArchivePluginProcessResponse =
+        match scryer_codec::json::legacy::from_slice(&response_bytes) {
+            Ok(response) => response,
+            Err(error) => {
+                let failure = error::protocol_failure(format!(
+                    "archive component returned invalid ArchivePluginProcessResponse JSON: {error}"
+                ));
+                return Err(finish_error(
+                    &invocation,
+                    spec.timeout,
+                    &stderr_tail,
+                    &failure,
+                    started,
+                    request_len,
+                ));
+            }
+        };
 
     tracing::debug!(
         target: "scryer_plugins::archive",
@@ -653,7 +656,8 @@ fn tail_of(pipe: &MemoryOutputPipe) -> String {
 }
 
 fn diagnostic_tail(bytes: &[u8]) -> String {
-    let safe = scryer_application::redact_archive_diagnostic(&String::from_utf8_lossy(bytes));
+    let safe =
+        scryer_application::redact_archive_diagnostic(&scryer_codec::text::utf8_lossy(bytes));
     let mut start = safe.len().saturating_sub(STDERR_TAIL_BYTES);
     while !safe.is_char_boundary(start) {
         start += 1;
