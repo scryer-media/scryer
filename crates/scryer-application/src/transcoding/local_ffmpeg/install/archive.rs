@@ -654,8 +654,8 @@ mod tests {
     #[test]
     fn the_published_default_manifest_names_every_target_the_installer_asks_for() {
         let version = super::super::super::release::default_version();
-        let manifest: ReleaseManifest =
-            scryer_codec::json::from_slice(PUBLISHED_MANIFEST).expect("the published manifest parses");
+        let manifest: ReleaseManifest = scryer_codec::json::from_slice(PUBLISHED_MANIFEST)
+            .expect("the published manifest parses");
         assert_eq!(manifest.schema, "scryer.ffmpeg.release.v1");
         assert_eq!(manifest.version, "9.1-scryer.6");
         assert_eq!(manifest.tag, "n9.1-scryer.6");

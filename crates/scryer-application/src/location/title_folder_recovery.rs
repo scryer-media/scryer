@@ -1128,8 +1128,8 @@ impl AppUseCase {
                     "Generated destination already exists without ownership evidence",
                 )
             })?;
-        let previous: RecoveryPlan =
-            scryer_codec::json::from_str(&previous).map_err(|error| relay_failure(error.to_string()))?;
+        let previous: RecoveryPlan = scryer_codec::json::from_str(&previous)
+            .map_err(|error| relay_failure(error.to_string()))?;
         if !previous.generated_destination
             || previous.operation_id() != plan.operation_id()
             || previous.destination.as_deref() != Some(destination)

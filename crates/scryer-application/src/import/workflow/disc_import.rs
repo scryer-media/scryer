@@ -566,7 +566,8 @@ pub(crate) fn ended_disc_copy_result(
 ) -> Option<String> {
     use crate::error_reasons::import as reason;
     if import_type == ImportType::ManualImport
-        && let Ok(mut result) = scryer_codec::json::from_str::<super::ManualImportExecutionResult>(json)
+        && let Ok(mut result) =
+            scryer_codec::json::from_str::<super::ManualImportExecutionResult>(json)
     {
         let earlier = result.disc_copy_end.clone();
         let top = settles_with(result.reason_code.as_deref(), earlier.as_ref(), end);
@@ -644,8 +645,8 @@ pub fn disc_pick_refusal(
             DISC_TITLE_ALREADY_PLACED_PICK_MESSAGE,
         ));
     }
-    let result =
-        result_json.and_then(|result| scryer_codec::json::from_str::<serde_json::Value>(result).ok());
+    let result = result_json
+        .and_then(|result| scryer_codec::json::from_str::<serde_json::Value>(result).ok());
     // An active import that asks for reconciliation takes a new pick, as it
     // always has.
     let reconciles = result
@@ -1063,7 +1064,8 @@ async fn disc_import_source(
             operator_initiated: true,
         });
     }
-    match scryer_codec::json::from_str::<StoredCompletedImportRequestPayload>(&record.payload_json) {
+    match scryer_codec::json::from_str::<StoredCompletedImportRequestPayload>(&record.payload_json)
+    {
         Ok(StoredCompletedImportRequestPayload::Current(payload)) => {
             let operator_initiated = payload.release_evidence.purpose().is_manual_replacement();
             Ok(DiscImportSource {

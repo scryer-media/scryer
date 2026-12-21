@@ -1236,7 +1236,8 @@ mod hold_detail_tests {
 
         record_hold_detail(&mut run, &hold);
 
-        let mut kept: serde_json::Value = scryer_codec::json::from_str(&run.detail).expect("parse detail");
+        let mut kept: serde_json::Value =
+            scryer_codec::json::from_str(&run.detail).expect("parse detail");
         assert_eq!(kept["hold"], hold);
         kept.as_object_mut().expect("journal object").remove("hold");
         let original =
@@ -1256,7 +1257,8 @@ mod hold_detail_tests {
 
         record_hold_detail(&mut run, &progressed);
 
-        let written: serde_json::Value = scryer_codec::json::from_str(&run.detail).expect("parse detail");
+        let written: serde_json::Value =
+            scryer_codec::json::from_str(&run.detail).expect("parse detail");
         assert_eq!(written["files"][0]["completed"], true);
         assert!(written.get("hold").is_none(), "{written}");
     }

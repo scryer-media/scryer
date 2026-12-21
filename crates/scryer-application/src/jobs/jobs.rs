@@ -2209,7 +2209,9 @@ impl AppUseCase {
                     let mut summary = outcome
                         .summary_json
                         .as_deref()
-                        .and_then(|value| scryer_codec::json::from_str::<serde_json::Value>(value).ok())
+                        .and_then(|value| {
+                            scryer_codec::json::from_str::<serde_json::Value>(value).ok()
+                        })
                         .unwrap_or_else(|| json!({}));
                     summary["rulePacks"] = json!(packs);
                     outcome.summary_json = serde_json::to_string(&summary).ok();

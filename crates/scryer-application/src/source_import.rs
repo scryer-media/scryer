@@ -348,7 +348,9 @@ impl AppUseCase {
                         config
                             .config_json
                             .as_deref()
-                            .and_then(|value| scryer_codec::json::from_str::<serde_json::Value>(value).ok())
+                            .and_then(|value| {
+                                scryer_codec::json::from_str::<serde_json::Value>(value).ok()
+                            })
                             .is_some_and(|value| {
                                 stored_config_base_url(&value) == stored_config_base_url(&wanted)
                             })

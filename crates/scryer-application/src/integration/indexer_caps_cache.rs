@@ -167,7 +167,9 @@ fn fresh_snapshot_decoded(
         fetched_at: Option<std::borrow::Cow<'a, str>>,
     }
     let raw = config.caps_snapshot_json.as_deref()?;
-    let fetched_at = scryer_codec::json::from_str::<FetchedAt<'_>>(raw).ok()?.fetched_at?;
+    let fetched_at = scryer_codec::json::from_str::<FetchedAt<'_>>(raw)
+        .ok()?
+        .fetched_at?;
     let fetched = DateTime::parse_from_rfc3339(&fetched_at)
         .ok()?
         .with_timezone(&Utc);
@@ -193,10 +195,9 @@ pub(crate) fn awaits_managed_caps(config: &IndexerConfig) -> bool {
     if !config.is_prowlarr_nab_proxy() {
         return false;
     }
-    let on_config = config
-        .caps_snapshot_json
-        .as_deref()
-        .is_some_and(|raw| scryer_codec::json::from_str::<scryer_domain::IndexerCapsSnapshot>(raw).is_ok());
+    let on_config = config.caps_snapshot_json.as_deref().is_some_and(|raw| {
+        scryer_codec::json::from_str::<scryer_domain::IndexerCapsSnapshot>(raw).is_ok()
+    });
     let in_metadata = config
         .managed_metadata_json
         .as_deref()

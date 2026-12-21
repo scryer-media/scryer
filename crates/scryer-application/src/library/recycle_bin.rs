@@ -655,13 +655,14 @@ async fn read_manifest(entry_dir: &Path) -> AppResult<Option<RecycleManifest>> {
         Err(_) if disk.follow(&path).await.exists() != Some(true) => return Ok(None),
         Err(error) => return Err(repository(error)),
     };
-    let manifest: RecycleManifest = scryer_codec::json::from_slice(&manifest_bytes).map_err(|e| {
-        AppError::Repository(format!(
-            "failed to parse recycle manifest {}: {}",
-            path.display(),
-            e
-        ))
-    })?;
+    let manifest: RecycleManifest =
+        scryer_codec::json::from_slice(&manifest_bytes).map_err(|e| {
+            AppError::Repository(format!(
+                "failed to parse recycle manifest {}: {}",
+                path.display(),
+                e
+            ))
+        })?;
     Ok(Some(manifest))
 }
 

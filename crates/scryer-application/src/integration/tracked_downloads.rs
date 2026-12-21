@@ -936,7 +936,9 @@ impl TrackedDownloadService {
                         && row
                             .grabbed_release
                             .as_deref()
-                            .and_then(|raw| scryer_codec::json::from_str::<serde_json::Value>(raw).ok())
+                            .and_then(|raw| {
+                                scryer_codec::json::from_str::<serde_json::Value>(raw).ok()
+                            })
                             .and_then(|value| value.get("missing_download_id").cloned())
                             == Some(serde_json::json!(download_id));
                     owns_missing_claim.then(|| crate::ClientPresenceScopeUpdate {

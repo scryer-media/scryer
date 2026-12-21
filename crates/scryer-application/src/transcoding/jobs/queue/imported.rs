@@ -186,10 +186,12 @@ impl AppUseCase {
             return Ok(false);
         };
         Ok(
-            scryer_codec::json::from_str::<serde_json::Value>(&record.payload_json).is_ok_and(|payload| {
-                payload[crate::DISC_DOWNLOAD_KEPT_PAYLOAD_KEY] == true
-                    || payload[crate::DISC_DOWNLOAD_RELEASED_PAYLOAD_KEY] == true
-            }),
+            scryer_codec::json::from_str::<serde_json::Value>(&record.payload_json).is_ok_and(
+                |payload| {
+                    payload[crate::DISC_DOWNLOAD_KEPT_PAYLOAD_KEY] == true
+                        || payload[crate::DISC_DOWNLOAD_RELEASED_PAYLOAD_KEY] == true
+                },
+            ),
         )
     }
 

@@ -69,9 +69,10 @@ mod tests {
                 persona
             );
         }
-        let overrides: ScoringOverrides =
-            scryer_codec::json::from_str(r#"{"allow_x265_non4k":false,"prefer_lossless_audio":true}"#)
-                .unwrap();
+        let overrides: ScoringOverrides = scryer_codec::json::from_str(
+            r#"{"allow_x265_non4k":false,"prefer_lossless_audio":true}"#,
+        )
+        .unwrap();
         assert_eq!(overrides.allow_x265_non4k, Some(false));
         assert_eq!(overrides.prefer_lossless_audio, Some(true));
         assert_eq!(overrides.block_upscaled, None);

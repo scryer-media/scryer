@@ -70,8 +70,8 @@ pub(super) struct Catalogue {
 }
 
 pub(super) fn decode_catalogue(json: &str) -> Result<Catalogue, MaintainerrImportRefusal> {
-    let root: Value =
-        scryer_codec::json::from_str(json).map_err(|_| MaintainerrImportRefusal::ConstantsJsonInvalid)?;
+    let root: Value = scryer_codec::json::from_str(json)
+        .map_err(|_| MaintainerrImportRefusal::ConstantsJsonInvalid)?;
     decode_catalogue_value(&root)
 }
 

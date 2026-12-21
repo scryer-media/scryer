@@ -418,7 +418,8 @@ mod tests {
 
             // The same code arriving as its wire string names the same reason.
             let wire = serde_json::to_string(&code).expect("encode code");
-            let decoded: PluginErrorCode = scryer_codec::json::from_str(&wire).expect("decode code");
+            let decoded: PluginErrorCode =
+                scryer_codec::json::from_str(&wire).expect("decode code");
             assert_eq!(PluginFailureReason::from_code(&decoded), reason, "{wire}");
             assert_eq!(
                 PluginFailureReason::from_code(&PluginErrorCode::Other(code.as_str().into())),

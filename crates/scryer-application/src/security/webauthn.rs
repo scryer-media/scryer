@@ -359,19 +359,23 @@ impl AppUseCase {
             ));
         }
 
-        let registration = scryer_codec::json::from_str::<RegisterPublicKeyCredential>(response_json)
-            .map_err(|error| {
-                AppError::validation_refused(
-                    crate::error_reasons::security::PASSKEY_REGISTRATION_RESPONSE_PAYLOAD_INVALID,
-                    format!("invalid passkey registration response payload: {error}"),
-                )
-            })?;
-        let state = match scryer_codec::json::from_str::<StoredChallengeState>(&challenge.state_json)
-            .map_err(|error| {
-                AppError::Repository(format!(
-                    "failed to decode stored passkey registration state: {error}"
-                ))
-            })? {
+        let registration = scryer_codec::json::from_str::<RegisterPublicKeyCredential>(
+            response_json,
+        )
+        .map_err(|error| {
+            AppError::validation_refused(
+                crate::error_reasons::security::PASSKEY_REGISTRATION_RESPONSE_PAYLOAD_INVALID,
+                format!("invalid passkey registration response payload: {error}"),
+            )
+        })?;
+        let state = match scryer_codec::json::from_str::<StoredChallengeState>(
+            &challenge.state_json,
+        )
+        .map_err(|error| {
+            AppError::Repository(format!(
+                "failed to decode stored passkey registration state: {error}"
+            ))
+        })? {
             StoredChallengeState::Registration(state) => state,
             StoredChallengeState::Authentication(_) => {
                 return Err(AppError::validation_refused(crate::error_reasons::security::PASSKEY_CHALLENGE_STORED_AUTHENTICATION_CEREMONY, "passkey challenge stored an authentication ceremony"));
@@ -671,27 +675,28 @@ impl AppUseCase {
             }
         }
 
-        let credential =
-            scryer_codec::json::from_str::<PublicKeyCredential>(response_json).map_err(|error| {
+        let credential = scryer_codec::json::from_str::<PublicKeyCredential>(response_json)
+            .map_err(|error| {
                 AppError::validation_refused(
                     crate::error_reasons::security::PASSKEY_AUTHENTICATION_RESPONSE_PAYLOAD_INVALID,
                     format!("invalid passkey authentication response payload: {error}"),
                 )
             })?;
-        let state = match scryer_codec::json::from_str::<StoredChallengeState>(&challenge.state_json)
-            .map_err(|error| {
-                AppError::Repository(format!(
-                    "failed to decode stored passkey authentication state: {error}"
-                ))
-            })? {
-            StoredChallengeState::Authentication(state) => state,
-            StoredChallengeState::Registration(_) => {
-                return Err(AppError::validation_refused(
+        let state =
+            match scryer_codec::json::from_str::<StoredChallengeState>(&challenge.state_json)
+                .map_err(|error| {
+                    AppError::Repository(format!(
+                        "failed to decode stored passkey authentication state: {error}"
+                    ))
+                })? {
+                StoredChallengeState::Authentication(state) => state,
+                StoredChallengeState::Registration(_) => {
+                    return Err(AppError::validation_refused(
                     crate::error_reasons::security::PASSKEY_CHALLENGE_STORED_REGISTRATION_CEREMONY,
                     "passkey challenge stored a registration ceremony",
                 ));
-            }
-        };
+                }
+            };
 
         match state {
             StoredAuthenticationState::Passkey(state) => {

@@ -1328,7 +1328,8 @@ fn acquisition_search_job_status(
 /// The single item a waiting or running search was started for, when it was
 /// started for one.
 fn acquisition_search_run_scope_key(run: &JobRun) -> Option<String> {
-    let progress: serde_json::Value = scryer_codec::json::from_str(run.progress_json.as_deref()?).ok()?;
+    let progress: serde_json::Value =
+        scryer_codec::json::from_str(run.progress_json.as_deref()?).ok()?;
     progress["search"]["scopeKey"].as_str().map(str::to_string)
 }
 impl AppUseCase {
@@ -1352,7 +1353,8 @@ fn progress_with_search_context(
     previous: Option<&str>,
 ) -> Option<String> {
     let mut value = serde_json::to_value(progress).ok()?;
-    let previous = previous.and_then(|json| scryer_codec::json::from_str::<serde_json::Value>(json).ok());
+    let previous =
+        previous.and_then(|json| scryer_codec::json::from_str::<serde_json::Value>(json).ok());
     value["revision"] = serde_json::json!(
         previous
             .as_ref()
@@ -1401,10 +1403,9 @@ mod acquisition_search_state_tests {
             "maintenance_action_request": {"wanted_kind": "missing", "title_id": "title"},
         });
         let progress = serde_json::json!({"outcome": "no_eligible_work", "processed": 0});
-        let summary: serde_json::Value = scryer_codec::json::from_str(&summary_with_search_progress(
-            Some(&original.to_string()),
-            &progress,
-        ))
+        let summary: serde_json::Value = scryer_codec::json::from_str(
+            &summary_with_search_progress(Some(&original.to_string()), &progress),
+        )
         .unwrap();
         assert_eq!(
             summary["maintenance_action_request"],

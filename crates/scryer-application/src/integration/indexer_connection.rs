@@ -358,8 +358,8 @@ impl AppUseCase {
         // Build a temporary IndexerConfig to get a client from the provider.
         // Reject obviously invalid API keys (e.g. masked placeholders from
         // Sonarr/Radarr import that were stored before the masking fix).
-        let parsed_config: serde_json::Value = scryer_codec::json::from_str(&normalized_config_json)
-            .map_err(|error| {
+        let parsed_config: serde_json::Value =
+            scryer_codec::json::from_str(&normalized_config_json).map_err(|error| {
                 AppError::validation_refused(
                     crate::error_reasons::integration::INDEXER_CONFIG_INVALID,
                     error.to_string(),
@@ -528,8 +528,8 @@ impl AppUseCase {
             )));
         }
 
-        let parsed_config: serde_json::Value = scryer_codec::json::from_str(&normalized_config_json)
-            .map_err(|error| {
+        let parsed_config: serde_json::Value =
+            scryer_codec::json::from_str(&normalized_config_json).map_err(|error| {
                 AppError::validation_refused(
                     crate::error_reasons::integration::INDEXER_CONFIG_INVALID,
                     error.to_string(),

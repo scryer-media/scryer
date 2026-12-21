@@ -2339,7 +2339,8 @@ impl AppUseCase {
                 tracing::error!(job_run_id = %id, %error, "Conflict resolution task stopped");
                 if let Ok(Some(mut run)) = app.services.events.job_runs.get_job_run(&id).await {
                     if let Some(json) = &run.progress_json
-                        && let Ok(mut journal) = scryer_codec::json::from_str::<ConflictTaskJournal>(json)
+                        && let Ok(mut journal) =
+                            scryer_codec::json::from_str::<ConflictTaskJournal>(json)
                     {
                         journal.task.failed_count =
                             journal.task.total_count - journal.task.settled_count;
@@ -2409,7 +2410,9 @@ impl AppUseCase {
             if run
                 .and_then(|run| run.progress_json)
                 .as_deref()
-                .is_some_and(|json| scryer_codec::json::from_str::<ConflictTaskJournal>(json).is_ok())
+                .is_some_and(|json| {
+                    scryer_codec::json::from_str::<ConflictTaskJournal>(json).is_ok()
+                })
             {
                 self.spawn_conflict_task(id);
             } else {

@@ -2813,9 +2813,10 @@ impl AppUseCase {
             let before = scryer_codec::json::from_str::<serde_json::Value>(&run.before_state_json)
                 .map_err(|_| ())
                 .ok();
-            let provenance = scryer_codec::json::from_str::<serde_json::Value>(&run.provenance_json)
-                .map_err(|_| ())
-                .ok();
+            let provenance =
+                scryer_codec::json::from_str::<serde_json::Value>(&run.provenance_json)
+                    .map_err(|_| ())
+                    .ok();
             match step.kind {
                 crate::lifecycle_rules::LifecycleActionStepKind::Unmonitor => {
                     let crate::lifecycle_rules::LifecycleActionStepParameters::Unmonitor {

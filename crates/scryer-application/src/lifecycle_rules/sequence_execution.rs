@@ -1508,7 +1508,8 @@ impl AppUseCase {
                     })
                     .and_then(|profile| completed.get(&profile.id))
                     .and_then(|profile| {
-                        scryer_codec::json::from_str::<serde_json::Value>(&profile.provenance_json).ok()
+                        scryer_codec::json::from_str::<serde_json::Value>(&profile.provenance_json)
+                            .ok()
                     })
                     .and_then(|provenance| {
                         provenance
@@ -2739,19 +2740,21 @@ impl AppUseCase {
             .lifecycle_deletion_checkpoint_for_step(candidate, Some(&step.id))
             .await?;
         let mut deletion_run = if saved_checkpoint.is_some() {
-            let saved_run_id = scryer_codec::json::from_str::<serde_json::Value>(&run.target_identity_json)
-                .ok()
-                .and_then(|target| {
-                    target
-                        .get("scoped_deletion_action_run_id")
-                        .and_then(serde_json::Value::as_str)
-                        .map(str::to_string)
-                })
-                .ok_or_else(|| {
-                    AppError::Repository(
-                        "sequence deletion checkpoint lacks its action-run identity".to_string(),
-                    )
-                })?;
+            let saved_run_id =
+                scryer_codec::json::from_str::<serde_json::Value>(&run.target_identity_json)
+                    .ok()
+                    .and_then(|target| {
+                        target
+                            .get("scoped_deletion_action_run_id")
+                            .and_then(serde_json::Value::as_str)
+                            .map(str::to_string)
+                    })
+                    .ok_or_else(|| {
+                        AppError::Repository(
+                            "sequence deletion checkpoint lacks its action-run identity"
+                                .to_string(),
+                        )
+                    })?;
             let existing = self
                 .services
                 .customization
@@ -2946,7 +2949,8 @@ fn sequence_step_before_state_holds(
     run: &LifecycleActionStepRun,
     title: &Title,
 ) -> bool {
-    let Ok(before) = scryer_codec::json::from_str::<serde_json::Value>(&run.before_state_json) else {
+    let Ok(before) = scryer_codec::json::from_str::<serde_json::Value>(&run.before_state_json)
+    else {
         return false;
     };
     match (&step.kind, &step.parameters) {
@@ -3070,7 +3074,8 @@ fn unmonitor_before_state_matches_input(
     input: &scryer_rules::lifecycle::LifecycleInput,
 ) -> bool {
     use scryer_rules::lifecycle::Observation;
-    let Ok(before) = scryer_codec::json::from_str::<serde_json::Value>(&run.before_state_json) else {
+    let Ok(before) = scryer_codec::json::from_str::<serde_json::Value>(&run.before_state_json)
+    else {
         return false;
     };
     let Some(before_monitored) = before
@@ -3217,7 +3222,8 @@ pub(super) fn persisted_sequence_step_is_compatible(
     {
         return false;
     }
-    let target = match scryer_codec::json::from_str::<serde_json::Value>(&run.target_identity_json) {
+    let target = match scryer_codec::json::from_str::<serde_json::Value>(&run.target_identity_json)
+    {
         Ok(target) => target,
         Err(_) => return false,
     };
