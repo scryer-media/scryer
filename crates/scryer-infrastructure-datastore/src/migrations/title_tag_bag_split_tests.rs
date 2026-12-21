@@ -49,8 +49,11 @@ async fn upgrade_splits_every_part_of_the_bag() {
     let pool = pool_before_split().await;
     sqlx::query(
         "INSERT INTO title_tag_definitions (id, label, created_at, updated_at)
-         VALUES ('tag-random-ember', 'ember', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')",
+         VALUES ('tag-random-ember', 'ember', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z'),
+                (?1, 'saffron', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')",
     )
+    // Adopted as `cinder` by an older upgrade, then renamed.
+    .bind(title_tag_definition_id_for_label("cinder"))
     .execute(&pool)
     .await
     .unwrap();
@@ -62,8 +65,8 @@ async fn upgrade_splits_every_part_of_the_bag() {
             "scryer:season-folder:Disabled","scryer:monitor-specials:","scryer:inter-season-movies:false",
             "scryer:filler-policy:bogus","scryer:filler-policy:skip_filler","scryer:recap-policy:skip_recap",
             "scryer:release-numbering:dvd","scryer:library-numbering:community",
-            "scryer:library-layout-applied","scryer:community-layout:available",
-            "scryer:search-language:","scryer:search-alias:The Ashgrove Saga","scryer:search-alias:ashgrove",
+            "scryer:library-layout:applied","scryer:community-layout:available",
+            "scryer:search-languages:","scryer:search-aliases:The Ashgrove Saga","scryer:search-aliases:ashgrove",
             "scryer:mal-score:8.25","scryer:anime-media-type:tv","scryer:anime-status:finished_airing",
             "scryer:retired-setting:x","root-folder:/legacy","line\u0007break"]"#,
     )
@@ -71,7 +74,7 @@ async fn upgrade_splits_every_part_of_the_bag() {
     insert_title(
         &pool,
         "title-inherit",
-        r#"["scryer:quality-profile:__inherit__","scryer:search-language:eng","scryer:search-language:jpn"]"#,
+        r#"["scryer:quality-profile:__inherit__","scryer:search-languages:eng","scryer:search-languages:jpn"]"#,
     )
     .await;
     insert_title(&pool, "title-malformed", r#"{"not":"a list"}"#).await;
@@ -87,24 +90,17 @@ async fn upgrade_splits_every_part_of_the_bag() {
         "labels keep bag order, first occurrence, and unregistered labels register"
     );
     let registered: Vec<(String, String)> =
-        sqlx::query_as("SELECT id, label FROM title_tag_definitions ORDER BY label")
+        sqlx::query_as("SELECT label, id FROM title_tag_definitions ORDER BY label")
             .fetch_all(&pool)
             .await
             .unwrap();
+    let labels: Vec<&str> = registered.iter().map(|(label, _)| label.as_str()).collect();
+    assert_eq!(labels, vec!["cinder", "ember", "line\u{7}break", "saffron"]);
+    assert_eq!(registered[1].1, "tag-random-ember", "a defined label keeps its id");
     assert_eq!(
-        registered,
-        vec![
-            (
-                title_tag_definition_id_for_label("cinder"),
-                "cinder".to_string()
-            ),
-            ("tag-random-ember".to_string(), "ember".to_string()),
-            (
-                title_tag_definition_id_for_label("line\u{7}break"),
-                "line\u{7}break".to_string()
-            ),
-        ],
-        "a defined label keeps its id; new ones derive theirs from the label"
+        registered[3].1,
+        title_tag_definition_id_for_label("cinder"),
+        "a renamed definition keeps the id derived from its old label"
     );
 
     let acquisition: (Option<String>, Option<String>) = sqlx::query_as(
@@ -465,8 +461,8 @@ fn synthetic_bag(i: usize) -> String {
         entries.push(format!("label-{}", (i + label * 7) % 40));
     }
     if i % 25 == 0 {
-        entries.push("scryer:search-language:eng".to_string());
-        entries.push(format!("scryer:search-alias:Ashgrove Saga {i}"));
+        entries.push("scryer:search-languages:eng".to_string());
+        entries.push(format!("scryer:search-aliases:Ashgrove Saga {i}"));
     }
     if i % 10 == 0 {
         entries.push(format!("scryer:mal-score:{}.{}", 6 + i % 4, i % 100));
@@ -475,7 +471,7 @@ fn synthetic_bag(i: usize) -> String {
         entries.push("scryer:filler-policy:skip_filler".to_string());
     }
     if i % 50 == 0 {
-        entries.push("scryer:library-layout-applied".to_string());
+        entries.push("scryer:library-layout:applied".to_string());
         entries.push("scryer:library-numbering:community".to_string());
     }
     scryer_codec::json::to_string(&entries).unwrap_or_else(|_| "[]".to_string())

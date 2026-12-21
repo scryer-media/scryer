@@ -47,7 +47,23 @@ pub(crate) fn apply_episode_policy_options(
                     RecapPolicy::DownloadAll
                 });
             }
-            _ => {}
+            // Another kind of title's policy, or a filter on which items the
+            // list brings in.
+            ListFilter::MonitorSpecials { .. }
+            | ListFilter::FillerPolicy { .. }
+            | ListFilter::RecapPolicy { .. }
+            | ListFilter::Ratings { .. }
+            | ListFilter::ExcludeCanonicalTags { .. }
+            | ListFilter::ExcludeAdult { .. }
+            | ListFilter::RatingAtLeast { .. }
+            | ListFilter::ReleaseYear { .. }
+            | ListFilter::ExcludeGenres { .. }
+            | ListFilter::Format { .. }
+            | ListFilter::Language { .. }
+            | ListFilter::SkipOnMyStreamingServices
+            | ListFilter::ReleasedOnly
+            | ListFilter::DirectorCreditsOnly
+            | ListFilter::NotSequelWithoutBase => {}
         }
     }
 }

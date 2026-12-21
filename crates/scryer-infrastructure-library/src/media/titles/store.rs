@@ -904,6 +904,34 @@ impl TitleStore {
 }
 
 impl TitleStore {
+    /// How many titles and series-movie links carry the registry row `tag_id`,
+    /// for the reply of a rename. Membership is stored by the row's id,
+    /// so a rename moves every membership with it and nothing else is written.
+    async fn title_tag_membership_counts(
+        &self,
+        tag_id: &str,
+    ) -> AppResult<TitleTagMembershipCounts> {
+        let row = SqlRuntime::fetch_optional(
+            self.datastore.read_exec(),
+            "SELECT (SELECT COUNT(*) FROM title_tags WHERE tag_id = {}) AS title_count, \
+                    (SELECT COUNT(*) FROM series_movie_link_tags WHERE tag_id = {}) AS link_count",
+            &[
+                SqlArg::Text(tag_id.to_string()),
+                SqlArg::Text(tag_id.to_string()),
+            ],
+        )
+        .await?;
+        let Some(row) = row else {
+            return Ok(TitleTagMembershipCounts::default());
+        };
+        Ok(TitleTagMembershipCounts {
+            titles: row.i64("title_count")?.max(0) as u64,
+            series_movies: row.i64("link_count")?.max(0) as u64,
+        })
+    }
+}
+
+impl TitleStore {
     async fn update_metadata_with(
         &self,
         id: &str,
@@ -1301,7 +1329,7 @@ impl TitleRepository for TitleStore {
         updated_at: DateTime<Utc>,
     ) -> AppResult<(TitleTagDefinition, TitleTagMembershipCounts)> {
         let id = id.to_string();
-        SqlRuntime::run_in_transaction(&self.datastore, "update_title_tag_definition", move |tx| {
+        let (definition, renamed) = SqlRuntime::run_in_transaction(&self.datastore, "update_title_tag_definition", move |tx| {
             let id = id.clone();
             let label = label.clone();
             let description = description.clone();
@@ -1333,19 +1361,21 @@ impl TitleRepository for TitleStore {
                 )
                 .await?;
 
-                let membership = if next_label == existing.label {
-                    TitleTagMembershipCounts::default()
-                } else {
-                    title_tag_membership_counts_tx(tx, &existing.id).await?
-                };
-
                 Ok((
                     load_title_tag_definition_tx_or_not_found(tx, &existing.id).await?,
-                    membership,
+                    next_label != existing.label,
                 ))
             })
         })
-        .await
+        .await?;
+        // Membership is stored by id, so the rename wrote no membership row;
+        // the counts are for the reply only.
+        let membership = if renamed {
+            self.title_tag_membership_counts(&definition.id).await?
+        } else {
+            TitleTagMembershipCounts::default()
+        };
+        Ok((definition, membership))
     }
 
     async fn delete_title_tag_definition(
@@ -1357,20 +1387,30 @@ impl TitleRepository for TitleStore {
             let id = id.clone();
             Box::pin(async move {
                 let existing = load_title_tag_definition_tx_or_not_found(tx, &id).await?;
-                let membership = title_tag_membership_counts_tx(tx, &existing.id).await?;
-                for table in ["title_tags", "series_movie_link_tags"] {
-                    tx.execute(
-                        &format!("DELETE FROM {table} WHERE tag_id = {{}}"),
+                let titles = tx
+                    .execute(
+                        "DELETE FROM title_tags WHERE tag_id = {}",
                         &[SqlArg::Text(existing.id.clone())],
                     )
                     .await?;
-                }
+                let series_movies = tx
+                    .execute(
+                        "DELETE FROM series_movie_link_tags WHERE tag_id = {}",
+                        &[SqlArg::Text(existing.id.clone())],
+                    )
+                    .await?;
                 tx.execute(
                     "DELETE FROM title_tag_definitions WHERE id = {}",
                     &[SqlArg::Text(existing.id.clone())],
                 )
                 .await?;
-                Ok((existing, membership))
+                Ok((
+                    existing,
+                    TitleTagMembershipCounts {
+                        titles,
+                        series_movies,
+                    },
+                ))
             })
         })
         .await
@@ -5441,32 +5481,6 @@ async fn load_title_tag_definition_by_label_tx(
         .transpose()
 }
 
-/// How many titles and series-movie links carry the registry row `tag_id`,
-/// for the reply of a rename or delete. Membership is stored by the row's id,
-/// so a rename moves every membership with it and nothing else is written.
-async fn title_tag_membership_counts_tx(
-    tx: &mut SqlTx<'_>,
-    tag_id: &str,
-) -> AppResult<TitleTagMembershipCounts> {
-    let row = SqlRuntime::fetch_optional(
-        SqlExec::Tx(tx),
-        "SELECT (SELECT COUNT(*) FROM title_tags WHERE tag_id = {}) AS title_count, \
-                (SELECT COUNT(*) FROM series_movie_link_tags WHERE tag_id = {}) AS link_count",
-        &[
-            SqlArg::Text(tag_id.to_string()),
-            SqlArg::Text(tag_id.to_string()),
-        ],
-    )
-    .await?;
-    let Some(row) = row else {
-        return Ok(TitleTagMembershipCounts::default());
-    };
-    Ok(TitleTagMembershipCounts {
-        titles: row.i64("title_count")?.max(0) as u64,
-        series_movies: row.i64("link_count")?.max(0) as u64,
-    })
-}
-
 /// Apply an add/remove patch to an owner's labels.
 ///
 /// Removals run first so a label named in both lists survives, which is what an
@@ -6355,7 +6369,7 @@ fn build_title_catalog_where_sql_scoped(
     }
 
     if let Some(clause) =
-        title_catalog_user_tag_filter_clause(dialect, &filter.user_tags, &mut args)
+        title_catalog_user_tag_filter_clause(&filter.user_tags, &mut args)
     {
         clauses.push(clause);
     }
@@ -6495,7 +6509,6 @@ fn title_catalog_tag_filter_clause(
 
 /// Any-of over the title's labels, joined to the registry by id.
 fn title_catalog_user_tag_filter_clause(
-    _dialect: TitleCatalogSqlDialect,
     labels: &[String],
     args: &mut Vec<SqlArg>,
 ) -> Option<String> {
@@ -6674,8 +6687,8 @@ fn build_title_catalog_order_sql(
         }
         TitleCatalogSortKey::Profile => {
             let names = sort.profile_names.as_ref();
-            let missing = title_catalog_profile_name_expression(names, dialect, args);
-            let name = title_catalog_profile_name_expression(names, dialect, args);
+            let missing = title_catalog_profile_name_expression(names, args);
+            let name = title_catalog_profile_name_expression(names, args);
             format!(
                 "ORDER BY CASE WHEN {missing} IS NULL THEN 1 ELSE 0 END ASC, \
                  LOWER({name}) {direction}, {}",
@@ -6873,17 +6886,12 @@ fn title_catalog_bool_column_is_true(dialect: TitleCatalogSqlDialect, column: &s
     }
 }
 
-fn title_catalog_quality_profile_expression(_dialect: TitleCatalogSqlDialect) -> String {
-    "COALESCE(LOWER(TRIM(titles.quality_profile_id)), '')".to_string()
-}
-
 /// The title's effective quality-profile name, resolved through the same
 /// scopes as `TitleCatalogProfileNames::name_for`. NULL when nothing resolves.
 ///
 /// Pushes its bind values onto `args`, so build one per use in the SQL.
 fn title_catalog_profile_name_expression(
     profile_names: Option<&TitleCatalogProfileNames>,
-    dialect: TitleCatalogSqlDialect,
     args: &mut Vec<SqlArg>,
 ) -> String {
     let Some(profile_names) = profile_names else {
@@ -6906,7 +6914,7 @@ fn title_catalog_profile_name_expression(
         scopes.push(format!("CASE {subject} {arms} END"));
     };
     push_case(
-        title_catalog_quality_profile_expression(dialect),
+        "LOWER(titles.quality_profile_id)".to_string(),
         &profile_names.by_profile_id,
     );
     push_case(
@@ -8185,9 +8193,7 @@ async fn persist_title_tx(
 }
 
 /// Restate one title's label, search language and search alias rows from
-/// `title`. A label the registry does not hold is not written: the
-/// application refuses such labels before any write. A label repeated in
-/// the list is kept at its first place.
+/// `title`.
 async fn replace_title_settings_rows_tx(tx: &mut SqlTx<'_>, title: &Title) -> AppResult<()> {
     let owner = || SqlArg::Text(title.id.clone());
     replace_label_memberships_tx(tx, "title_tags", "title_id", &title.id, &title.tags).await?;
@@ -8220,10 +8226,8 @@ async fn replace_title_settings_rows_tx(tx: &mut SqlTx<'_>, title: &Title) -> Ap
     Ok(())
 }
 
-/// One insert storing `labels` as an owner's memberships, each joined to its
-/// registry row by label and placed at its index.
 /// Replace one owner's label rows with `labels`, in order, the first of a
-/// repeated label kept. A label the registry does not define stores nothing.
+/// repeated label kept. A label the registry does not define is registered.
 pub(crate) async fn replace_label_memberships_tx(
     tx: &mut SqlTx<'_>,
     table: &str,
@@ -8251,28 +8255,26 @@ pub(crate) async fn replace_label_memberships_tx(
     Ok(())
 }
 
-use scryer_infrastructure_datastore::migrations::title_tag_definitions::title_tag_definition_id_for_label;
-
 /// One insert registering the labels the registry does not hold yet, so a
 /// label written to a title is never lost. Labels the API accepts are
 /// already registered and this writes nothing for them.
 fn label_registration_insert(labels: &[&str]) -> (String, Vec<SqlArg>) {
-    let mut sql = String::from(
-        "INSERT INTO title_tag_definitions (id, label) VALUES ",
-    );
+    let mut sql = String::from("INSERT INTO title_tag_definitions (id, label) VALUES ");
     let mut args = Vec::with_capacity(labels.len() * 2);
     for (index, label) in labels.iter().enumerate() {
         if index > 0 {
             sql.push_str(", ");
         }
         sql.push_str("({}, {})");
-        args.push(SqlArg::Text(title_tag_definition_id_for_label(label)));
+        args.push(SqlArg::Text(scryer_domain::Id::new().0));
         args.push(SqlArg::Text((*label).to_owned()));
     }
-    sql.push_str(" ON CONFLICT DO NOTHING");
+    sql.push_str(" ON CONFLICT (label) DO NOTHING");
     (sql, args)
 }
 
+/// One insert storing `labels` as an owner's memberships, each joined to its
+/// registry row by label and placed at its index.
 fn label_membership_insert(
     table: &str,
     owner_column: &str,

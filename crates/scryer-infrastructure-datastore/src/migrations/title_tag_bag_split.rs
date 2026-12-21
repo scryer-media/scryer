@@ -26,7 +26,8 @@
 //!
 //! A label the registry does not define is registered as it stands, so rules
 //! keep seeing exactly the labels they saw. The registry stores labels
-//! verbatim and unique by exact text, and ids are derived from the label, so a
+//! verbatim and unique by exact text. A new row takes a fresh id: an id derived
+//! from the label may already belong to a definition renamed since. A
 //! label that fails today's label rules (a control character, more than 64
 //! characters) registers like any other; the step counts those too.
 //!
@@ -43,11 +44,10 @@
 use std::collections::{HashMap, HashSet};
 
 use scryer_application::{AppError, AppResult, normalize_user_title_tag};
-use scryer_domain::{ParsedTitleTagBag, TitleTagBagSource, parse_title_tag_bag};
+use scryer_domain::{Id, ParsedTitleTagBag, TitleTagBagSource, parse_title_tag_bag};
 use sqlx::Row;
 
 use super::MigrationProgress;
-use super::title_tag_definitions::title_tag_definition_id_for_label;
 
 /// Titles read per batch.
 const TITLE_BATCH: i64 = 1_000;
@@ -533,7 +533,10 @@ async fn convert_title_bag_part(
                 write_labels(tx, &owners, LabelOwner::Title, &mut counts).await?;
             }
             TitleBagPart::SearchOverrides => write_search_overrides(tx, &parsed).await?,
-            _ => {
+            TitleBagPart::Acquisition
+            | TitleBagPart::Monitoring
+            | TitleBagPart::Layout
+            | TitleBagPart::AnimeFacts => {
                 let rows = parsed
                     .iter()
                     .filter_map(|(id, bag)| part.title_values(bag).map(|values| (id.clone(), values)))
@@ -636,7 +639,7 @@ async fn write_labels(
         if normalize_user_title_tag(&label).as_deref() != Ok(label.as_str()) {
             counts.registered_outside_label_rules += 1;
         }
-        let id = title_tag_definition_id_for_label(&label);
+        let id = Id::new().0;
         new_definitions.push(vec![
             Val::Text(Some(id.clone())),
             Val::Text(Some(label.clone())),

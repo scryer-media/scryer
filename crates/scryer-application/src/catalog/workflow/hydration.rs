@@ -2788,7 +2788,7 @@ mod numbering_bridge_replacement_tests {
     use futures_util::FutureExt;
     use scryer_domain::{
         AnimeCommunitySeason, AnimeCommunitySeasonRange, AnimeNumberingBridge, MediaFacet,
-        MovieReleaseDates, NewTitle, NumberingBridgeSource,
+        MovieReleaseDates, NewTitle, NumberingBridgeSource, ReleaseNumbering,
     };
 
     fn bridge(source: NumberingBridgeSource) -> AnimeNumberingBridge {
