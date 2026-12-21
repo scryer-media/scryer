@@ -18,7 +18,7 @@ use scryer_application::{
     IndexerSearchPageSink, IndexerSearchPlanRequest, IndexerSearchResponse, IndexerSearchResult,
     IndexerSearchRunWrite, IndexerSearchStrategyEvent, IndexerSearchStrategyEventSink,
     IndexerSearchStrategyRequest, IndexerStatsTracker, IndexerSystemBackoff, NewIndexerError,
-    NormalizedIndexerSearchCandidate, NullIndexerErrorRepository,
+    NormalizedIndexerSearchCandidate, NullBlocklistRepository, NullIndexerErrorRepository,
     NullIndexerSearchLearningRepository, NullProxyConfigRepository, NullUpstreamScheduler,
     ProxyConfigRepository, RateLimitCooldownAction, RateLimitSignal, RawTextSearchRequest,
     ReleaseCandidateProvenance, ReleaseSearchSubjectKind, ReusableIndexerSearchCandidate,
@@ -4783,6 +4783,9 @@ pub struct MultiIndexerSearchClient {
     proxy_configs: Arc<dyn ProxyConfigRepository>,
     stats_tracker: Arc<dyn IndexerStatsTracker>,
     search_learning: Arc<dyn IndexerSearchLearningRepository>,
+    /// Read when an indexer's ID searches answered, to learn whether anything
+    /// they found can still be grabbed.
+    blocklist: Arc<dyn scryer_application::BlocklistRepository>,
     indexer_errors: Arc<dyn IndexerErrorRepository>,
     plugin_provider: Arc<dyn IndexerPluginProvider>,
     upstream_scheduler: Arc<dyn UpstreamScheduler>,
@@ -4821,6 +4824,7 @@ impl MultiIndexerSearchClient {
             proxy_configs: Arc::new(NullProxyConfigRepository),
             stats_tracker,
             search_learning: Arc::new(NullIndexerSearchLearningRepository),
+            blocklist: Arc::new(NullBlocklistRepository),
             indexer_errors: Arc::new(NullIndexerErrorRepository),
             plugin_provider,
             upstream_scheduler: Arc::new(NullUpstreamScheduler),
@@ -4852,6 +4856,14 @@ impl MultiIndexerSearchClient {
         search_learning: Arc<dyn IndexerSearchLearningRepository>,
     ) -> Self {
         self.search_learning = search_learning;
+        self
+    }
+
+    pub fn with_blocklist_repository(
+        mut self,
+        blocklist: Arc<dyn scryer_application::BlocklistRepository>,
+    ) -> Self {
+        self.blocklist = blocklist;
         self
     }
 
@@ -8227,6 +8239,7 @@ impl IndexerClient for MultiIndexerSearchClient {
             let search_learning = self.search_learning.clone();
             let facet_evidence = facet_evidence.clone();
             let learning_context = learning_context.clone();
+            let blocklist = self.blocklist.clone();
             let backoff_tracker = self.backoff_tracker.clone();
             let indexer_configs = self.indexer_configs.clone();
             let indexer_errors = self.indexer_errors.clone();
@@ -8347,6 +8360,14 @@ impl IndexerClient for MultiIndexerSearchClient {
                 let mut primary_had_error;
                 let mut primary_usable_result_count = 0_usize;
                 let mut primary_unreplayed_complete = false;
+                // The name and infohash of each release the ID tier found live,
+                // kept only when a title tier could still follow for a title
+                // the blocklist can be read for.
+                let blocklist_title_id = learning_context
+                    .as_ref()
+                    .map(|context| context.title_id.trim())
+                    .filter(|title_id| !title_id.is_empty() && !fallback_strategies.is_empty());
+                let mut primary_live_releases: Vec<(String, Option<String>)> = Vec::new();
                 let mut batch_had_timeout = false;
                 let mut batch_health = StrategyBatchHealth::default();
                 let mut quota_observation = IndexerQuotaObservation::default();
@@ -8626,6 +8647,16 @@ impl IndexerClient for MultiIndexerSearchClient {
                             );
                             primary_usable_result_count = primary_usable_result_count
                                 .saturating_add(response.results.len());
+                            if blocklist_title_id.is_some() {
+                                primary_live_releases.extend(response.results.iter().map(
+                                    |result| {
+                                        (
+                                            result.title.clone(),
+                                            result.info_hash().map(str::to_string),
+                                        )
+                                    },
+                                ));
+                            }
                             if response.completion == IndexerSearchCompletion::Complete {
                                 for label in &outcome.labels {
                                     learning_batch.observe(
@@ -8795,6 +8826,40 @@ impl IndexerClient for MultiIndexerSearchClient {
                     primary_usable_result_count =
                         primary_usable_result_count.saturating_add(probe.take_follower_replayed());
                 }
+
+                // Releases the title's blocklist refuses cannot be grabbed, so an
+                // ID tier that found nothing else is as empty as one that found
+                // nothing. Read only when that answer decides whether the title
+                // tier runs. Replayed results are not in the list and count as
+                // usable, so the lengths then differ.
+                if let Some(title_id) = blocklist_title_id
+                    && primary_usable_result_count == primary_live_releases.len()
+                    && query_budget_wait.is_none()
+                    && local_limit_reason.is_none()
+                    && !primary_unreplayed_complete
+                    && should_run_fallback_tier(
+                        mode,
+                        0,
+                        primary_attempted,
+                        primary_had_error,
+                        &fallback_strategies,
+                    )
+                    && scryer_application::all_releases_blocklisted(
+                        blocklist.as_ref(),
+                        title_id,
+                        &indexer_id,
+                        &primary_live_releases,
+                    )
+                    .await
+                {
+                    debug!(
+                        indexer = indexer_name.as_str(),
+                        blocklisted = primary_live_releases.len(),
+                        "every release the ID searches found is blocklisted"
+                    );
+                    primary_usable_result_count = 0;
+                }
+                drop(primary_live_releases);
 
                 // An indexer over its query budget or at a local monthly
                 // limit is skipped for the rest of this search: its fallback
@@ -18263,6 +18328,217 @@ mod tests {
         assert_eq!(calls[1].query, "Signal Run S01E12");
         assert_eq!(response.results.len(), 1);
         assert_eq!(response.results[0].title, "Signal.Run.S01E12.720p.WEB-DL");
+    }
+
+    /// A blocklist holding one release, for one indexer, that counts its reads.
+    struct OneBlockedRelease {
+        indexer_id: &'static str,
+        normalized_release_name: &'static str,
+        reads: AtomicUsize,
+    }
+
+    impl OneBlockedRelease {
+        fn new(indexer_id: &'static str, normalized_release_name: &'static str) -> StdArc<Self> {
+            StdArc::new(Self {
+                indexer_id,
+                normalized_release_name,
+                reads: AtomicUsize::new(0),
+            })
+        }
+    }
+
+    #[async_trait]
+    impl scryer_application::BlocklistRepository for OneBlockedRelease {
+        async fn block(&self, _: &scryer_application::NewBlocklistEntry) -> AppResult<bool> {
+            Ok(false)
+        }
+        async fn list_for_title(
+            &self,
+            _: &str,
+            _: usize,
+        ) -> AppResult<Vec<scryer_domain::BlocklistEntry>> {
+            Ok(vec![])
+        }
+        async fn list_matching_for_title(
+            &self,
+            title_id: &str,
+            normalized_release_names: &[String],
+            _: &[String],
+        ) -> AppResult<Vec<scryer_application::BlocklistMatch>> {
+            self.reads.fetch_add(1, Ordering::SeqCst);
+            assert_eq!(title_id, "title-1");
+            Ok(normalized_release_names
+                .iter()
+                .filter(|name| name.as_str() == self.normalized_release_name)
+                .map(|name| scryer_application::BlocklistMatch {
+                    indexer_id: self.indexer_id.to_string(),
+                    normalized_release_name: name.clone(),
+                    info_hash: None,
+                })
+                .collect())
+        }
+        async fn list_all(
+            &self,
+            _: usize,
+            _: usize,
+        ) -> AppResult<(Vec<scryer_domain::BlocklistEntry>, i64)> {
+            Ok((vec![], 0))
+        }
+        async fn get(&self, _: &str) -> AppResult<Option<scryer_domain::BlocklistEntry>> {
+            Ok(None)
+        }
+        async fn is_blocked(&self, _: &str, _: &str, _: &str, _: Option<&str>) -> AppResult<bool> {
+            Ok(false)
+        }
+        async fn remove(&self, _: &str) -> AppResult<()> {
+            Ok(())
+        }
+        async fn delete_for_title(&self, _: &str) -> AppResult<()> {
+            Ok(())
+        }
+        async fn delete_for_indexer(&self, _: &str) -> AppResult<()> {
+            Ok(())
+        }
+    }
+
+    /// Searches one indexer for `Signal Run S01E12` by its TVDB id, for a
+    /// stored title. The ID search answers `id_titles`; the text search answers
+    /// one other release. Returns the text of each query sent and the names of
+    /// the releases found.
+    async fn search_with_blocklist(
+        blocklist: StdArc<OneBlockedRelease>,
+        id_titles: &'static [&'static str],
+        mode: SearchMode,
+        operation: IndexerErrorOperation,
+    ) -> (Vec<String>, Vec<String>) {
+        let (client, calls) = scripted_search_client(series_caps(), move |call| {
+            if call.ids.contains_key("tvdb_id") {
+                response_with_titles(id_titles)
+            } else {
+                response_with_titles(&["Signal.Run.S01E12.1080p.WEB-DL"])
+            }
+        });
+        let client = client.with_blocklist_repository(blocklist);
+        let response = <MultiIndexerSearchClient as IndexerClient>::search(
+            &client,
+            "Signal Run S01E12".into(),
+            HashMap::from([("tvdb_id".to_string(), "78874".to_string())]),
+            Some("series".into()),
+            Some("series".into()),
+            None,
+            None,
+            None,
+            mode,
+            operation,
+            Some(1),
+            Some(12),
+            None,
+            None,
+            vec![],
+            Some(IndexerSearchLearningContext {
+                title_id: "title-1".into(),
+                facet: "series".into(),
+                subject_kind: ReleaseSearchSubjectKind::Episode,
+                search_session_id: "session".into(),
+                background_value: None,
+                candidate_reuse_allowed: false,
+                background_pages_per_pass: None,
+            }),
+            CancellationToken::new(),
+        )
+        .await
+        .expect("search should succeed");
+        let queries = calls
+            .lock()
+            .expect("call log mutex")
+            .iter()
+            .map(|call| call.query.clone())
+            .collect();
+        let titles = response
+            .results
+            .into_iter()
+            .map(|result| result.title)
+            .collect();
+        (queries, titles)
+    }
+
+    #[tokio::test]
+    async fn id_results_that_are_all_blocklisted_do_not_hold_back_the_text_search() {
+        for (mode, operation) in [
+            (
+                SearchMode::Interactive,
+                IndexerErrorOperation::InteractiveSearch,
+            ),
+            (SearchMode::Auto, IndexerErrorOperation::AutomaticSearch),
+        ] {
+            // An empty indexer id blocks the name on every indexer.
+            for blocked_on in ["idx-1", ""] {
+                let blocklist = OneBlockedRelease::new(blocked_on, "signal.run.s01e12.720p.web-dl");
+                let (queries, titles) = search_with_blocklist(
+                    blocklist.clone(),
+                    &["Signal.Run.S01E12.720p.WEB-DL"],
+                    mode,
+                    operation,
+                )
+                .await;
+
+                assert_eq!(
+                    queries,
+                    vec![String::new(), "Signal Run S01E12".to_string()],
+                    "{mode:?} blocked on {blocked_on:?}"
+                );
+                assert!(
+                    titles.contains(&"Signal.Run.S01E12.1080p.WEB-DL".to_string()),
+                    "{titles:?}"
+                );
+                assert_eq!(blocklist.reads.load(Ordering::SeqCst), 1);
+            }
+        }
+    }
+
+    #[tokio::test]
+    async fn one_usable_id_result_still_spares_the_text_search() {
+        // One of the two is blocked; the other can be grabbed.
+        let blocklist = OneBlockedRelease::new("idx-1", "signal.run.s01e12.720p.web-dl");
+        let (queries, titles) = search_with_blocklist(
+            blocklist.clone(),
+            &[
+                "Signal.Run.S01E12.720p.WEB-DL",
+                "Signal.Run.S01E12.2160p.WEB-DL",
+            ],
+            SearchMode::Auto,
+            IndexerErrorOperation::AutomaticSearch,
+        )
+        .await;
+        assert_eq!(queries, vec![String::new()]);
+        assert_eq!(titles.len(), 2);
+        assert_eq!(blocklist.reads.load(Ordering::SeqCst), 1);
+
+        // Blocked on another indexer only, so this one's copy is usable.
+        let blocklist = OneBlockedRelease::new("idx-2", "signal.run.s01e12.720p.web-dl");
+        let (queries, _) = search_with_blocklist(
+            blocklist,
+            &["Signal.Run.S01E12.720p.WEB-DL"],
+            SearchMode::Auto,
+            IndexerErrorOperation::AutomaticSearch,
+        )
+        .await;
+        assert_eq!(queries, vec![String::new()]);
+    }
+
+    #[tokio::test]
+    async fn an_empty_id_tier_reads_no_blocklist() {
+        let blocklist = OneBlockedRelease::new("idx-1", "signal.run.s01e12.720p.web-dl");
+        let (queries, titles) = search_with_blocklist(
+            blocklist.clone(),
+            &[],
+            SearchMode::Auto,
+            IndexerErrorOperation::AutomaticSearch,
+        )
+        .await;
+        assert_eq!(queries.len(), 2);
+        assert_eq!(titles, vec!["Signal.Run.S01E12.1080p.WEB-DL".to_string()]);
+        assert_eq!(blocklist.reads.load(Ordering::SeqCst), 0);
     }
 
     #[tokio::test]

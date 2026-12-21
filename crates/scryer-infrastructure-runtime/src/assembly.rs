@@ -1443,6 +1443,17 @@ impl DatastoreAssembly {
         }
     }
 
+    pub fn blocklist(&self) -> Arc<dyn scryer_application::BlocklistRepository> {
+        match &self.stores {
+            DatastoreStores::Sqlite {
+                blocklist_store, ..
+            } => blocklist_store.clone(),
+            DatastoreStores::Postgres {
+                blocklist_store, ..
+            } => blocklist_store.clone(),
+        }
+    }
+
     pub fn proxy_configs(&self) -> Arc<dyn scryer_application::ProxyConfigRepository> {
         match &self.stores {
             DatastoreStores::Sqlite {
