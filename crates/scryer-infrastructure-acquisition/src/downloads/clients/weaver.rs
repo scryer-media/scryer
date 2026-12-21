@@ -101,6 +101,53 @@ mod weaver_http_refusal {
     pub const BROWSER_VERIFICATION_REQUIRED: &str = "BROWSER_VERIFICATION_REQUIRED";
 }
 
+/// Why a Weaver reply could not be read. Each travels as
+/// [`AppError::RepositoryFailed`] with its reason beside the unchanged
+/// sentence.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum WeaverReplyFault {
+    /// The reply was not the JSON document the request expects.
+    Unreadable,
+    /// The GraphQL reply carried neither data nor an error.
+    DataMissing,
+    /// The reply left out the field the request asked for.
+    ResultMissing,
+    /// The reply passed the size read for that request.
+    TooLarge,
+}
+
+impl WeaverReplyFault {
+    const ALL: [Self; 4] = [
+        Self::Unreadable,
+        Self::DataMissing,
+        Self::ResultMissing,
+        Self::TooLarge,
+    ];
+
+    /// The reason code the fault travels with.
+    pub(super) const fn reason(self) -> &'static str {
+        match self {
+            Self::Unreadable => crate::error_reasons::ACQUISITION_WEAVER_REPLY_UNREADABLE,
+            Self::DataMissing => crate::error_reasons::ACQUISITION_WEAVER_REPLY_DATA_MISSING,
+            Self::ResultMissing => crate::error_reasons::ACQUISITION_WEAVER_REPLY_RESULT_MISSING,
+            Self::TooLarge => crate::error_reasons::ACQUISITION_WEAVER_REPLY_TOO_LARGE,
+        }
+    }
+
+    /// The fault a reason code names, if it names one.
+    pub(super) fn from_reason(reason: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|fault| fault.reason() == reason)
+    }
+
+    /// The failure as the rest of Scryer sees it.
+    fn error(self, message: impl Into<String>) -> AppError {
+        AppError::RepositoryFailed {
+            message: message.into(),
+            reason: self.reason(),
+        }
+    }
+}
+
 /// The body Weaver sends with an HTTP refusal. Older Weavers send no body;
 /// routes without a code send `{"error"}` alone.
 #[derive(serde::Deserialize)]
@@ -1391,7 +1438,7 @@ impl WeaverDownloadClient {
         }
 
         let json: GraphqlResponse<T> = scryer_codec::json::from_str(body).map_err(|err| {
-            AppError::Repository(format!("weaver returned non-json response: {err}"))
+            WeaverReplyFault::Unreadable.error(format!("weaver returned non-json response: {err}"))
         })?;
 
         if let Some(errors) = json.errors
@@ -1419,7 +1466,7 @@ impl WeaverDownloadClient {
         }
 
         json.data
-            .ok_or_else(|| AppError::Repository("weaver response missing data field".into()))
+            .ok_or_else(|| WeaverReplyFault::DataMissing.error("weaver response missing data field"))
             .map_err(WeaverRequestError::from)
     }
 
@@ -1884,9 +1931,8 @@ impl WeaverDownloadClient {
         match data.history_item {
             HistoryItemSlot::Item(item) => Ok(Some(*item)),
             HistoryItemSlot::Absent => Ok(None),
-            HistoryItemSlot::Missing => Err(AppError::Repository(
-                "weaver historyItem response is missing its result".into(),
-            )),
+            HistoryItemSlot::Missing => Err(WeaverReplyFault::ResultMissing
+                .error("weaver historyItem response is missing its result")),
         }
     }
 
@@ -2673,7 +2719,8 @@ async fn read_weaver_reply(
     match scryer_outbound_http::read_body_bounded(response, answer.max_bytes()).await {
         Ok(bytes) => Ok(super::reply_text(bytes)),
         Err(scryer_outbound_http::BoundedBodyError::TooLarge { limit }) => Err(
-            AppError::Repository(format!("{operation} failed: reply exceeded {limit} bytes")),
+            WeaverReplyFault::TooLarge
+                .error(format!("{operation} failed: reply exceeded {limit} bytes")),
         ),
         Err(scryer_outbound_http::BoundedBodyError::Read(error)) => {
             Err(weaver_transport_failure(operation, &error))
@@ -4718,6 +4765,52 @@ mod tests {
             }
             other => panic!("expected temporary unavailable error, got {other:?}"),
         }
+    }
+
+    /// An unreadable reply and one with no data carry their reasons, and the
+    /// sentence an operator reads is the one it always was.
+    #[test]
+    fn unreadable_replies_carry_their_reason_and_keep_their_sentence() {
+        let error = WeaverDownloadClient::parse_graphql_response::<SubmissionPayload>(
+            reqwest::StatusCode::OK,
+            "<html>not json</html>",
+        )
+        .expect_err("not JSON");
+        assert_eq!(
+            error.reason(),
+            Some(crate::error_reasons::ACQUISITION_WEAVER_REPLY_UNREADABLE)
+        );
+        assert!(
+            error
+                .to_string()
+                .starts_with("repository: weaver returned non-json response: "),
+            "{error}"
+        );
+
+        let error = WeaverDownloadClient::parse_graphql_response::<SubmissionPayload>(
+            reqwest::StatusCode::OK,
+            r#"{"data":null}"#,
+        )
+        .expect_err("no data");
+        assert_eq!(
+            error.reason(),
+            Some(crate::error_reasons::ACQUISITION_WEAVER_REPLY_DATA_MISSING)
+        );
+        assert_eq!(
+            error.to_string(),
+            "repository: weaver response missing data field"
+        );
+
+        for fault in super::WeaverReplyFault::ALL {
+            assert_eq!(
+                super::WeaverReplyFault::from_reason(fault.reason()),
+                Some(fault)
+            );
+        }
+        assert_eq!(
+            super::WeaverReplyFault::from_reason("ACQUISITION_WEAVER_VERSION_UNSUPPORTED"),
+            None
+        );
     }
 
     #[test]
