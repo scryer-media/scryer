@@ -2078,8 +2078,7 @@ impl AppUseCase {
                         // A search an API key queued keeps that key's limit.
                         let stored_limit = summary
                             .get("permission_limit")
-                            .cloned()
-                            .map(serde_json::from_value::<Option<scryer_domain::PermissionSet>>)
+                            .map(<Option<scryer_domain::PermissionSet> as serde::Deserialize>::deserialize)
                             .transpose()
                             .map_err(|error| AppError::Repository(error.to_string()))?
                             .flatten();

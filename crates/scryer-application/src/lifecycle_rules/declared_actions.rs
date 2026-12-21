@@ -28,6 +28,17 @@ use super::action_sequence::{
 /// it hold an older document, which reads as declaring no action.
 pub const LIFECYCLE_DECLARED_ACTIONS_SCHEMA_VERSION: u32 = 3;
 
+/// The schema version of a stored declared-actions document, every other
+/// key skipped unread.
+#[derive(Default)]
+struct SchemaProbe<'a> {
+    schema_version: Option<crate::json_lenient::Scalar<'a>>,
+}
+
+crate::json_lenient::lenient_record!(SchemaProbe {
+    "schema_version" => schema_version,
+});
+
 /// What a revision's source can do, as stored on the revision.
 ///
 /// Every list keeps source order and holds each value once.
@@ -120,21 +131,30 @@ impl LifecycleDeclaredActions {
     /// more, and such a revision is refused: it is never evaluated and nothing
     /// runs for it. Text that is not a JSON object at all is an error.
     pub fn from_persisted_json(json: &str) -> Result<Option<Self>, LifecycleActionSequenceError> {
-        let value: serde_json::Value = scryer_codec::json::from_str(json)
-            .map_err(|error| LifecycleActionSequenceError::InvalidEnvelope(error.to_string()))?;
-        let Some(object) = value.as_object() else {
+        // The schema is read first; only a current document is decoded whole.
+        let probe =
+            scryer_codec::json::from_str::<crate::json_lenient::ObjectOr<SchemaProbe<'_>>>(json)
+                .map_err(|error| {
+                    LifecycleActionSequenceError::InvalidEnvelope(error.to_string())
+                })?;
+        let Some(probe) = probe.into_inner() else {
             return Err(LifecycleActionSequenceError::InvalidEnvelope(
                 "lifecycle action must be an object".into(),
             ));
         };
-        let current = object
-            .get("schema_version")
-            .and_then(serde_json::Value::as_u64)
-            == Some(u64::from(LIFECYCLE_DECLARED_ACTIONS_SCHEMA_VERSION));
+        let current = match probe.schema_version {
+            Some(crate::json_lenient::Scalar::U64(version)) => {
+                version == u64::from(LIFECYCLE_DECLARED_ACTIONS_SCHEMA_VERSION)
+            }
+            Some(crate::json_lenient::Scalar::I64(version)) => {
+                version == i64::from(LIFECYCLE_DECLARED_ACTIONS_SCHEMA_VERSION)
+            }
+            _ => false,
+        };
         if !current {
             return Ok(None);
         }
-        serde_json::from_value(value)
+        scryer_codec::json::from_str(json)
             .map(Some)
             .map_err(|error| LifecycleActionSequenceError::InvalidEnvelope(error.to_string()))
     }
@@ -851,6 +871,36 @@ mod tests {
 
     #[test]
     fn a_declared_document_with_no_moves_or_notifications_keeps_its_stored_text() {
+    #[test]
+    fn a_stored_document_reads_by_its_schema_version() {
+        for older in [
+            r#"{"heads":["unmonitor"]}"#,
+            r#"{"schema_version":2,"anything":[1]}"#,
+            r#"{"schema_version":3.0}"#,
+            r#"{"schema_version":"3"}"#,
+            r#"{"schema_version":null}"#,
+            r#"{"schema_version":3,"schema_version":2}"#,
+        ] {
+            assert_eq!(
+                LifecycleDeclaredActions::from_persisted_json(older).expect("reads"),
+                None,
+                "{older}"
+            );
+        }
+        for refused in [
+            "[]",
+            "\"text\"",
+            "{",
+            r#"{"schema_version":3,"heads":"unmonitor"}"#,
+        ] {
+            assert_matches!(
+                LifecycleDeclaredActions::from_persisted_json(refused),
+                Err(LifecycleActionSequenceError::InvalidEnvelope(_)),
+                "{refused}"
+            );
+        }
+    }
+
         let stored = r#"{"schema_version":3,"heads":["unmonitor"],"destructive":false,"quality_profiles":[],"add_tags":[],"remove_tags":[]}"#;
         let declared = LifecycleDeclaredActions::from_persisted_json(stored)
             .expect("reads")

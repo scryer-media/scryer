@@ -116,8 +116,9 @@ impl ScopedDeletionCheckpoint {
 /// returns the journal itself is written as is, a hold with its own detail is
 /// kept inside the journal, and a run without a journal takes the detail.
 pub(super) fn record_hold_detail(run: &mut LifecycleActionRun, hold_detail: &serde_json::Value) {
-    let hold_is_journal = serde_json::from_value::<ScopedDeletionCheckpoint>(hold_detail.clone())
-        .is_ok_and(|checkpoint| checkpoint.scoped_deletion == 1);
+    let hold_is_journal =
+        <ScopedDeletionCheckpoint as serde::Deserialize>::deserialize(hold_detail)
+            .is_ok_and(|checkpoint| checkpoint.scoped_deletion == 1);
     if !hold_is_journal
         && let Some(mut journal) = ScopedDeletionCheckpoint::from_detail(&run.detail)
     {
