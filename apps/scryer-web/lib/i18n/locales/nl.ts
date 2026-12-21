@@ -17307,6 +17307,8 @@ const nl: LocaleDictionary = {
     "TheDiscDB heeft geen afleveringen voor deze schijf.",
   "optical.suggestions.otherTitle":
     "TheDiscDB kent deze schijf, maar niet als deze serie, dus er wordt niets voorgesteld.",
+  "optical.suggestions.noComparableId":
+    "Suggesties van TheDiscDB zijn niet beschikbaar: deze serie heeft geen TMDB- of IMDb-id in Scryer.",
   "optical.suggestions.unavailable":
     "TheDiscDB was niet bereikbaar. Er wordt opnieuw gevraagd wanneer deze import weer wordt geopend.",
   "optical.suggestions.available":

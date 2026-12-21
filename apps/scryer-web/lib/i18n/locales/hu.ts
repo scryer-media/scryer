@@ -17251,6 +17251,8 @@ const hu: LocaleDictionary = {
     "A TheDiscDB-ben nincsenek epizódok ehhez a lemezhez.",
   "optical.suggestions.otherTitle":
     "A TheDiscDB ismeri a lemezt, de nem ehhez a sorozathoz, ezért nincs javaslat.",
+  "optical.suggestions.noComparableId":
+    "A TheDiscDB javaslatai nem érhetők el: ennek a sorozatnak nincs TMDB- vagy IMDb-azonosítója a Scryerben.",
   "optical.suggestions.unavailable":
     "A TheDiscDB nem érhető el. Az import következő megnyitásakor újra lekérdezzük.",
   "optical.suggestions.available":

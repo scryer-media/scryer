@@ -17382,6 +17382,8 @@ const ru: LocaleDictionary = {
   "optical.suggestions.noRecord": "В TheDiscDB нет серий для этого диска.",
   "optical.suggestions.otherTitle":
     "TheDiscDB знает этот диск, но не как этот сериал, поэтому ничего не предлагается.",
+  "optical.suggestions.noComparableId":
+    "Подсказки TheDiscDB недоступны: у этого сериала нет идентификатора TMDB или IMDb в Scryer.",
   "optical.suggestions.unavailable":
     "Не удалось связаться с TheDiscDB. Запрос повторится при следующем открытии этого импорта.",
   "optical.suggestions.available":

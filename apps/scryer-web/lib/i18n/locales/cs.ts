@@ -17001,6 +17001,8 @@ const cs: LocaleDictionary = {
     "TheDiscDB pro tento disk nemá žádné epizody.",
   "optical.suggestions.otherTitle":
     "TheDiscDB tento disk zná, ale ne jako tento seriál, proto nic nenavrhuje.",
+  "optical.suggestions.noComparableId":
+    "Návrhy z TheDiscDB nejsou k dispozici: tento seriál nemá ve Scryeru žádné ID TMDB ani IMDb.",
   "optical.suggestions.unavailable":
     "TheDiscDB není dostupná. Dotaz se zopakuje při příštím otevření tohoto importu.",
   "optical.suggestions.available":

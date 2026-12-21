@@ -17255,6 +17255,8 @@ const sv: LocaleDictionary = {
     "TheDiscDB har inga avsnitt för den här skivan.",
   "optical.suggestions.otherTitle":
     "TheDiscDB känner till skivan, men inte som den här serien, så inget föreslås.",
+  "optical.suggestions.noComparableId":
+    "Förslag från TheDiscDB är inte tillgängliga: den här serien har inget TMDB- eller IMDb-id i Scryer.",
   "optical.suggestions.unavailable":
     "TheDiscDB gick inte att nå. Frågan ställs igen nästa gång den här importen öppnas.",
   "optical.suggestions.available":

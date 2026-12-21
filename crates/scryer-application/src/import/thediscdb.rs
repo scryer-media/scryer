@@ -283,14 +283,18 @@ pub(crate) fn episode_suggestions(
 }
 
 /// The ids TheDiscDB records are matched on, as Scryer holds them for
-/// `title`: its TMDB id and its IMDb id.
+/// `title`: its TMDB id of the title's own kind (an anime series can also
+/// hold a film's `tmdb:movie` id, numbered apart) and its IMDb id.
 #[cfg(feature = "runtime-media-analysis")]
 pub(crate) fn lookup_ids(title: &scryer_domain::Title) -> (Option<&str>, Option<&str>) {
     let external = |source: &str| {
         title
             .external_ids
             .iter()
-            .find(|id| id.source.eq_ignore_ascii_case(source))
+            .find(|id| {
+                id.source.eq_ignore_ascii_case(source)
+                    && crate::normalize::external_id_kind_fits_facet(id, &title.facet)
+            })
             .map(|id| id.value.as_str())
     };
     (

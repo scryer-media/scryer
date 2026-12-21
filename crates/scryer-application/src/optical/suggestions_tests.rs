@@ -74,10 +74,18 @@ async fn harness(answer: Answer, on: bool) -> (Harness, Arc<Stub>) {
 
 /// Make the import one for a series Scryer knows by its TMDB id.
 async fn for_series(harness: &Harness, facet: MediaFacet) {
+    for_series_with(
+        harness,
+        facet,
+        ExternalId::new("tmdb".to_owned(), "515151".to_owned()),
+    )
+    .await;
+}
+
+/// Make the import one for a series holding `id` beside its TVDB id.
+async fn for_series_with(harness: &Harness, facet: MediaFacet, id: ExternalId) {
     let mut title = crate::lib_tests::make_due_hydration_title(SERIES_ID, facet, 7070);
-    title
-        .external_ids
-        .push(ExternalId::new("tmdb".to_owned(), "515151".to_owned()));
+    title.external_ids.push(id);
     harness
         .app
         .services
@@ -335,14 +343,53 @@ mod reading {
     }
 
     #[tokio::test]
+    async fn a_series_without_a_tmdb_or_imdb_id_asks_nothing() {
+        let (harness, stub) = harness(Answer::Record(series_record("515151")), true).await;
+        // Only TVDB and a film's TMDB id, numbered apart from series ids.
+        for_series_with(
+            &harness,
+            MediaFacet::Anime,
+            ExternalId::with_kind("tmdb", "movie", "515151".to_owned()),
+        )
+        .await;
+        store_disc(&harness);
+        assert_eq!(
+            ask(&harness, &harness.admin).await.unwrap(),
+            OpticalEpisodeSuggestionPage::empty(Status::NoComparableId)
+        );
+        assert_eq!(stub.asks(), 0);
+    }
+
+    #[tokio::test]
+    async fn a_series_known_by_its_imdb_id_alone_is_matched() {
+        let mut record = series_record("999999");
+        record.tmdb_id = None;
+        record.imdb_id = Some("tt5151510".into());
+        let (harness, stub) = harness(Answer::Record(record), true).await;
+        for_series_with(
+            &harness,
+            MediaFacet::Series,
+            ExternalId::new("imdb".to_owned(), "tt5151510".to_owned()),
+        )
+        .await;
+        store_disc(&harness);
+        assert_eq!(
+            ask(&harness, &harness.admin).await.unwrap().status,
+            Status::Available
+        );
+        assert_eq!(stub.asks(), 1);
+    }
+
+    #[tokio::test]
     async fn another_titles_record_suggests_nothing() {
-        let (harness, _) = harness(Answer::Record(series_record("999999")), true).await;
+        let (harness, stub) = harness(Answer::Record(series_record("999999")), true).await;
         for_series(&harness, MediaFacet::Series).await;
         store_disc(&harness);
         assert_eq!(
             ask(&harness, &harness.admin).await.unwrap(),
             OpticalEpisodeSuggestionPage::empty(Status::OtherTitle)
         );
+        assert_eq!(stub.asks(), 1);
     }
 }
 

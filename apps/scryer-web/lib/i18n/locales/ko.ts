@@ -16809,6 +16809,8 @@ const ko: LocaleDictionary = {
     "TheDiscDB에 이 디스크의 에피소드가 없습니다.",
   "optical.suggestions.otherTitle":
     "TheDiscDB가 이 디스크를 알고 있지만 이 시리즈로는 아니므로 제안이 없습니다.",
+  "optical.suggestions.noComparableId":
+    "TheDiscDB 제안을 사용할 수 없습니다: 이 시리즈에는 Scryer에 TMDB 또는 IMDb ID가 없습니다.",
   "optical.suggestions.unavailable":
     "TheDiscDB에 연결할 수 없습니다. 다음에 이 가져오기를 열 때 다시 묻습니다.",
   "optical.suggestions.available":

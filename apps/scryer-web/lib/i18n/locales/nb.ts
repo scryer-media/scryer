@@ -17235,6 +17235,8 @@ const nb: LocaleDictionary = {
     "TheDiscDB har ingen episoder for denne platen.",
   "optical.suggestions.otherTitle":
     "TheDiscDB kjenner platen, men ikke som denne serien, så ingenting foreslås.",
+  "optical.suggestions.noComparableId":
+    "Forslag fra TheDiscDB er ikke tilgjengelige: denne serien har ingen TMDB- eller IMDb-ID i Scryer.",
   "optical.suggestions.unavailable":
     "TheDiscDB kunne ikke nås. Det spørres igjen neste gang denne importen åpnes.",
   "optical.suggestions.available":

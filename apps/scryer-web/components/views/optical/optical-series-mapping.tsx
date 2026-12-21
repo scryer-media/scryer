@@ -706,6 +706,8 @@ export function OpticalSeriesMapping({
         return null;
       case "NO_RECORD":
         return t("optical.suggestions.noRecord");
+      case "NO_COMPARABLE_ID":
+        return t("optical.suggestions.noComparableId");
       case "OTHER_TITLE":
         return t("optical.suggestions.otherTitle");
       case "UNAVAILABLE":

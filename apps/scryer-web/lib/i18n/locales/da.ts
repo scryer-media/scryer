@@ -17208,6 +17208,8 @@ const da: LocaleDictionary = {
   "optical.suggestions.noRecord": "TheDiscDB har ingen afsnit for denne disk.",
   "optical.suggestions.otherTitle":
     "TheDiscDB kender disken, men ikke som denne serie, så intet foreslås.",
+  "optical.suggestions.noComparableId":
+    "Forslag fra TheDiscDB er ikke tilgængelige: denne serie har intet TMDB- eller IMDb-id i Scryer.",
   "optical.suggestions.unavailable":
     "TheDiscDB kunne ikke nås. Der spørges igen, næste gang denne import åbnes.",
   "optical.suggestions.available":

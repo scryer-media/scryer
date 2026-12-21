@@ -16947,6 +16947,8 @@ const tr: LocaleDictionary = {
   "optical.suggestions.noRecord": "TheDiscDB'de bu disk için bölüm yok.",
   "optical.suggestions.otherTitle":
     "TheDiscDB bu diski tanıyor ancak bu dizi olarak değil, bu yüzden öneri yok.",
+  "optical.suggestions.noComparableId":
+    "TheDiscDB önerileri kullanılamıyor: bu dizinin Scryer'da TMDB veya IMDb kimliği yok.",
   "optical.suggestions.unavailable":
     "TheDiscDB'ye ulaşılamadı. Bu içe aktarma bir sonraki açılışta yeniden sorulacak.",
   "optical.suggestions.available":

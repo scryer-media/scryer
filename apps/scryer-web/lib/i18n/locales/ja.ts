@@ -17222,6 +17222,8 @@ const ja: LocaleDictionary = {
     "TheDiscDB にこのディスクのエピソードはありません。",
   "optical.suggestions.otherTitle":
     "TheDiscDB はこのディスクを知っていますが、このシリーズのものではないため、候補はありません。",
+  "optical.suggestions.noComparableId":
+    "TheDiscDB の候補は利用できません: このシリーズには Scryer に TMDB または IMDb の ID がありません。",
   "optical.suggestions.unavailable":
     "TheDiscDB に接続できませんでした。次にこのインポートを開いたときに再度問い合わせます。",
   "optical.suggestions.available":

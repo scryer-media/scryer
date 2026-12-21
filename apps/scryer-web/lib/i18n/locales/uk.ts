@@ -17246,6 +17246,8 @@ const uk: LocaleDictionary = {
   "optical.suggestions.noRecord": "У TheDiscDB немає епізодів для цього диска.",
   "optical.suggestions.otherTitle":
     "TheDiscDB знає цей диск, але не як цей серіал, тож нічого не пропонує.",
+  "optical.suggestions.noComparableId":
+    "Пропозиції TheDiscDB недоступні: цей серіал не має ідентифікатора TMDB або IMDb у Scryer.",
   "optical.suggestions.unavailable":
     "Не вдалося зв’язатися з TheDiscDB. Запит повториться наступного разу, коли цей імпорт буде відкрито.",
   "optical.suggestions.available":

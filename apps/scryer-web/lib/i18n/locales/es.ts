@@ -17510,6 +17510,8 @@ const es: LocaleDictionary = {
     "TheDiscDB no tiene episodios para este disco.",
   "optical.suggestions.otherTitle":
     "TheDiscDB conoce este disco, pero no como esta serie, así que no sugiere nada.",
+  "optical.suggestions.noComparableId":
+    "Las sugerencias de TheDiscDB no están disponibles: esta serie no tiene ID de TMDB ni de IMDb en Scryer.",
   "optical.suggestions.unavailable":
     "No se pudo contactar con TheDiscDB. Se volverá a consultar la próxima vez que se abra esta importación.",
   "optical.suggestions.available":

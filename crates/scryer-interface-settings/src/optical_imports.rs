@@ -387,6 +387,9 @@ pub enum OpticalEpisodeSuggestionStatusValue {
     /// TheDiscDB has no record of this disc, or the disc is not one it
     /// keys (a DVD).
     NoRecord,
+    /// Scryer holds neither a TMDB nor an IMDb id for this series, which a
+    /// record is matched on; nothing was sent.
+    NoComparableId,
     /// TheDiscDB's record of this disc is for another title.
     OtherTitle,
     /// TheDiscDB could not be reached; asking again may succeed.
@@ -401,6 +404,7 @@ impl From<OpticalEpisodeSuggestionStatus> for OpticalEpisodeSuggestionStatusValu
             OpticalEpisodeSuggestionStatus::Off => Self::Off,
             OpticalEpisodeSuggestionStatus::NotSeries => Self::NotSeries,
             OpticalEpisodeSuggestionStatus::NoRecord => Self::NoRecord,
+            OpticalEpisodeSuggestionStatus::NoComparableId => Self::NoComparableId,
             OpticalEpisodeSuggestionStatus::OtherTitle => Self::OtherTitle,
             OpticalEpisodeSuggestionStatus::Unavailable => Self::Unavailable,
             OpticalEpisodeSuggestionStatus::Available => Self::Available,

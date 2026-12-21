@@ -17348,6 +17348,8 @@ const pl: LocaleDictionary = {
   "optical.suggestions.noRecord": "TheDiscDB nie ma odcinków dla tej płyty.",
   "optical.suggestions.otherTitle":
     "TheDiscDB zna tę płytę, ale nie jako ten serial, więc nic nie proponuje.",
+  "optical.suggestions.noComparableId":
+    "Sugestie z TheDiscDB są niedostępne: ten serial nie ma w Scryerze identyfikatora TMDB ani IMDb.",
   "optical.suggestions.unavailable":
     "Nie udało się połączyć z TheDiscDB. Zapytanie zostanie ponowione przy następnym otwarciu tego importu.",
   "optical.suggestions.available":

@@ -20,6 +20,9 @@ pub enum OpticalEpisodeSuggestionStatus {
     /// TheDiscDB has no record of this disc, or the disc has no key it
     /// knows (a DVD).
     NoRecord,
+    /// Scryer holds neither a TMDB nor an IMDb id for this series, so no
+    /// record could be matched to it; nothing was sent.
+    NoComparableId,
     /// TheDiscDB's record of this disc is for another title.
     OtherTitle,
     /// TheDiscDB could not be reached or did not answer well. Asked again
@@ -141,6 +144,11 @@ impl AppUseCase {
         if clips.is_empty() {
             return Ok((Status::NoRecord, Vec::new()));
         }
+        // A record can only be told to be this series by an id both hold.
+        let (tmdb_id, imdb_id) = thediscdb::lookup_ids(&title);
+        if tmdb_id.is_none() && imdb_id.is_none() {
+            return Ok((Status::NoComparableId, Vec::new()));
+        }
         let record = match lookup.lookup(&thediscdb::content_hash(&clips)).await {
             Err(_) => return Ok((Status::Unavailable, Vec::new())),
             Ok(None) => return Ok((Status::NoRecord, Vec::new())),
@@ -148,7 +156,6 @@ impl AppUseCase {
         };
         // Read only once there is a record to place on the disc's titles.
         let disc = self.optical_probed_disc(row).await?;
-        let (tmdb_id, imdb_id) = thediscdb::lookup_ids(&title);
         let Some(found) = thediscdb::episode_suggestions(&record, &disc, tmdb_id, imdb_id) else {
             return Ok((Status::OtherTitle, Vec::new()));
         };

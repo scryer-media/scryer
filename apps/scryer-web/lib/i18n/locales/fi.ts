@@ -17177,6 +17177,8 @@ const fi: LocaleDictionary = {
   "optical.suggestions.noRecord": "TheDiscDB:ssä ei ole jaksoja tälle levylle.",
   "optical.suggestions.otherTitle":
     "TheDiscDB tuntee levyn, mutta ei tämän sarjan levynä, joten mitään ei ehdoteta.",
+  "optical.suggestions.noComparableId":
+    "TheDiscDB:n ehdotukset eivät ole käytettävissä: tällä sarjalla ei ole Scryerissä TMDB- eikä IMDb-tunnusta.",
   "optical.suggestions.unavailable":
     "TheDiscDB:hen ei saatu yhteyttä. Kysytään uudelleen, kun tämä tuonti avataan seuraavan kerran.",
   "optical.suggestions.available":

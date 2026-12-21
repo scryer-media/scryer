@@ -17215,6 +17215,8 @@ const sr: LocaleDictionary = {
   "optical.suggestions.noRecord": "TheDiscDB nema epizode za ovaj disk.",
   "optical.suggestions.otherTitle":
     "TheDiscDB poznaje ovaj disk, ali ne kao ovu seriju, pa ništa ne predlaže.",
+  "optical.suggestions.noComparableId":
+    "Predlozi iz TheDiscDB-a nisu dostupni: ova serija nema TMDB ni IMDb ID u Scryeru.",
   "optical.suggestions.unavailable":
     "TheDiscDB nije dostupan. Biće ponovo upitan sledeći put kada se ovaj uvoz otvori.",
   "optical.suggestions.available":

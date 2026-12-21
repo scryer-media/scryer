@@ -16894,6 +16894,8 @@ const en: LocaleDictionary = {
   "optical.suggestions.noRecord": "TheDiscDB has no episodes for this disc.",
   "optical.suggestions.otherTitle":
     "TheDiscDB knows this disc, but not as this series, so nothing is suggested.",
+  "optical.suggestions.noComparableId":
+    "TheDiscDB suggestions are unavailable: this series has no TMDB or IMDb id in Scryer.",
   "optical.suggestions.unavailable":
     "TheDiscDB could not be reached. It is asked again the next time this import is opened.",
   "optical.suggestions.available":

@@ -17552,6 +17552,8 @@ const ro: LocaleDictionary = {
     "TheDiscDB nu are episoade pentru acest disc.",
   "optical.suggestions.otherTitle":
     "TheDiscDB cunoaște acest disc, dar nu ca acest serial, deci nu sugerează nimic.",
+  "optical.suggestions.noComparableId":
+    "Sugestiile TheDiscDB nu sunt disponibile: acest serial nu are niciun ID TMDB sau IMDb în Scryer.",
   "optical.suggestions.unavailable":
     "TheDiscDB nu a putut fi contactat. Va fi întrebat din nou la următoarea deschidere a acestui import.",
   "optical.suggestions.available":

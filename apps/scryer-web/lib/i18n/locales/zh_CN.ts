@@ -15481,6 +15481,8 @@ const zh_CN: LocaleDictionary = {
   "optical.suggestions.noRecord": "TheDiscDB 没有此光盘的剧集。",
   "optical.suggestions.otherTitle":
     "TheDiscDB 收录了此光盘，但不是此剧集的光盘，因此没有建议。",
+  "optical.suggestions.noComparableId":
+    "TheDiscDB 建议不可用：此剧集在 Scryer 中没有 TMDB 或 IMDb ID。",
   "optical.suggestions.unavailable":
     "无法连接 TheDiscDB。下次打开此导入时会再次查询。",
   "optical.suggestions.available":

@@ -102,7 +102,9 @@ turns on the fallback to it, or asks about it.
      TheDiscDB's season and episode for titles (50 a page, follow
      `endCursor`), once a library title is chosen. `status` is `OFF` while
      the TheDiscDB lookup setting is off (nothing is sent), `NOT_SERIES`,
-     `NO_RECORD`, `OTHER_TITLE` (the disc is known, but not as this series
+     `NO_RECORD`, `NO_COMPARABLE_ID` (Scryer holds no TMDB or IMDb id for
+     the series, so nothing is sent), `OTHER_TITLE` (the disc is known, but
+     not as this series
      by its TMDB or IMDb id), `UNAVAILABLE` (asked again next time) or
      `AVAILABLE`. A suggestion is only a suggestion: match it to the
      series' own season and episode numbers, show it, and link nothing the

@@ -11,6 +11,7 @@ export type OpticalEpisodeSuggestionStatus =
   | "OFF"
   | "NOT_SERIES"
   | "NO_RECORD"
+  | "NO_COMPARABLE_ID"
   | "OTHER_TITLE"
   | "UNAVAILABLE"
   | "AVAILABLE";

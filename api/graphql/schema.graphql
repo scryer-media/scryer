@@ -27500,6 +27500,11 @@ enum OpticalEpisodeSuggestionStatus {
 	"""
 	NO_RECORD
 	"""
+	Scryer holds neither a TMDB nor an IMDb id for this series, which a
+	record is matched on; nothing was sent.
+	"""
+	NO_COMPARABLE_ID
+	"""
 	TheDiscDB's record of this disc is for another title.
 	"""
 	OTHER_TITLE

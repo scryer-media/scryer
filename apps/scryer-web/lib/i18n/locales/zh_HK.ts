@@ -15499,6 +15499,8 @@ const zh_HK: LocaleDictionary = {
   "optical.suggestions.noRecord": "TheDiscDB 沒有此光碟的劇集。",
   "optical.suggestions.otherTitle":
     "TheDiscDB 收錄了此光碟，但不是此劇集的光碟，因此沒有建議。",
+  "optical.suggestions.noComparableId":
+    "TheDiscDB 建議無法使用：此劇集在 Scryer 中沒有 TMDB 或 IMDb ID。",
   "optical.suggestions.unavailable":
     "無法連線 TheDiscDB。下次開啟此匯入時會再次查詢。",
   "optical.suggestions.available":

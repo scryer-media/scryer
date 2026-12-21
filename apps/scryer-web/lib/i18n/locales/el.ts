@@ -17606,6 +17606,8 @@ const el: LocaleDictionary = {
     "Το TheDiscDB δεν έχει επεισόδια για αυτόν τον δίσκο.",
   "optical.suggestions.otherTitle":
     "Το TheDiscDB γνωρίζει τον δίσκο, αλλά όχι ως αυτή τη σειρά, οπότε δεν προτείνεται τίποτα.",
+  "optical.suggestions.noComparableId":
+    "Οι προτάσεις του TheDiscDB δεν είναι διαθέσιμες: αυτή η σειρά δεν έχει αναγνωριστικό TMDB ή IMDb στο Scryer.",
   "optical.suggestions.unavailable":
     "Το TheDiscDB δεν ήταν διαθέσιμο. Θα ερωτηθεί ξανά την επόμενη φορά που θα ανοίξει αυτή η εισαγωγή.",
   "optical.suggestions.available":
