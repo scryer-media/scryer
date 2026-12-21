@@ -15224,6 +15224,8 @@ const nl: LocaleDictionary = {
     "Zender",
   "settings.overlays.badgeKindStudio":
     "Studio",
+  "settings.overlays.badgeKindStreamingOriginal":
+    "Streamingoriginal",
   "settings.overlays.badgeKindAspectRatio":
     "Beeldverhouding",
   "settings.overlays.badgeKindFrameRate":

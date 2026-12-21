@@ -146,6 +146,8 @@ pub struct OverlayTitleFacts {
     pub user_tags: Vec<String>,
     /// Slugs of the public lists the title is on, by list name.
     pub lists: Vec<String>,
+    /// The streaming service that made the title, when it is one's own.
+    pub streaming_original: Option<OverlayStreamingOriginal>,
 }
 
 impl OverlayTitleFacts {
@@ -176,6 +178,97 @@ impl OverlayTitleFacts {
     /// Add a public list the title is on.
     pub fn add_list(&mut self, name: &str) {
         push_token(&mut self.lists, genre_token(name));
+    }
+
+    /// Consider one company that made the title: a series' network, a
+    /// movie's studio or one of its production companies, most telling
+    /// first. The first that is a streaming service decides.
+    pub fn add_maker(&mut self, name: &str) {
+        if self.streaming_original.is_none() {
+            self.streaming_original = OverlayStreamingOriginal::from_company(name);
+        }
+    }
+}
+
+/// A streaming service whose own titles a poster can mark.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum OverlayStreamingOriginal {
+    Netflix,
+    AppleTv,
+    PrimeVideo,
+    DisneyPlus,
+    Hbo,
+    Hulu,
+    ParamountPlus,
+    Peacock,
+}
+
+impl OverlayStreamingOriginal {
+    pub const ALL: [Self; 8] = [
+        Self::Netflix,
+        Self::AppleTv,
+        Self::PrimeVideo,
+        Self::DisneyPlus,
+        Self::Hbo,
+        Self::Hulu,
+        Self::ParamountPlus,
+        Self::Peacock,
+    ];
+
+    pub fn token(self) -> &'static str {
+        match self {
+            Self::Netflix => "netflix",
+            Self::AppleTv => "apple-tv",
+            Self::PrimeVideo => "prime-video",
+            Self::DisneyPlus => "disney-plus",
+            Self::Hbo => "hbo",
+            Self::Hulu => "hulu",
+            Self::ParamountPlus => "paramount-plus",
+            Self::Peacock => "peacock",
+        }
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Netflix => "Netflix",
+            Self::AppleTv => "Apple TV",
+            Self::PrimeVideo => "Prime Video",
+            Self::DisneyPlus => "Disney+",
+            Self::Hbo => "HBO",
+            Self::Hulu => "Hulu",
+            Self::ParamountPlus => "Paramount+",
+            Self::Peacock => "Peacock",
+        }
+    }
+
+    pub fn from_token(token: &str) -> Option<Self> {
+        Self::ALL
+            .into_iter()
+            .find(|service| service.token() == token)
+    }
+
+    /// The service a network or production company name belongs to, or
+    /// `None` for any other company. Names are those TVDB and TMDB use for
+    /// the services' own channels and studios; `+` reads as `plus`, so
+    /// `Disney+` is the service and `Disney` the film studio.
+    pub fn from_company(name: &str) -> Option<Self> {
+        let slug = genre_token(&name.replace('+', " plus"));
+        Some(match slug.as_str() {
+            "netflix" | "netflix-studios" | "netflix-animation" | "netflix-animation-studios" => {
+                Self::Netflix
+            }
+            "apple-tv" | "apple-tv-plus" | "apple-original-films" | "apple-studios" => {
+                Self::AppleTv
+            }
+            "prime-video" | "amazon-prime-video" | "amazon" | "amazon-studios"
+            | "amazon-mgm-studios" | "amazon-freevee" => Self::PrimeVideo,
+            "disney-plus" => Self::DisneyPlus,
+            "hbo" | "hbo-max" | "max" | "hbo-films" | "hbo-documentary-films" => Self::Hbo,
+            "hulu" | "hulu-originals" => Self::Hulu,
+            "paramount-plus" => Self::ParamountPlus,
+            "peacock" => Self::Peacock,
+            _ => return None,
+        })
     }
 }
 
@@ -361,10 +454,11 @@ pub enum LaterGroup {
     BitDepth,
     FrameRate,
     AspectRatio,
+    StreamingOriginal,
 }
 
 impl LaterGroup {
-    pub const ALL: [Self; 11] = [
+    pub const ALL: [Self; 12] = [
         Self::Genre,
         Self::ContentRating,
         Self::Network,
@@ -376,6 +470,7 @@ impl LaterGroup {
         Self::BitDepth,
         Self::FrameRate,
         Self::AspectRatio,
+        Self::StreamingOriginal,
     ];
 
     /// Text every field of the group contains.
@@ -392,6 +487,7 @@ impl LaterGroup {
             Self::BitDepth => "bit_depth",
             Self::FrameRate => "frame_rate",
             Self::AspectRatio => "aspect_ratio",
+            Self::StreamingOriginal => "streaming_original",
         }
     }
 
@@ -463,5 +559,57 @@ mod tests {
         assert_eq!(overlay_code(" EN "), Some("en".to_string()));
         assert_eq!(overlay_code("english"), None);
         assert_eq!(OverlayName::from_name("  "), None);
+    }
+
+    #[test]
+    fn streaming_originals_come_from_the_first_service_maker() {
+        let original = OverlayStreamingOriginal::from_company;
+        assert_eq!(original("Netflix"), Some(OverlayStreamingOriginal::Netflix));
+        assert_eq!(
+            original("Apple TV+"),
+            Some(OverlayStreamingOriginal::AppleTv)
+        );
+        assert_eq!(
+            original("Apple Original Films"),
+            Some(OverlayStreamingOriginal::AppleTv)
+        );
+        assert_eq!(
+            original("Amazon MGM Studios"),
+            Some(OverlayStreamingOriginal::PrimeVideo)
+        );
+        assert_eq!(
+            original("Disney+"),
+            Some(OverlayStreamingOriginal::DisneyPlus)
+        );
+        assert_eq!(original("Disney"), None);
+        assert_eq!(original("Walt Disney Pictures"), None);
+        assert_eq!(original("HBO Max"), Some(OverlayStreamingOriginal::Hbo));
+        assert_eq!(
+            original("Paramount+"),
+            Some(OverlayStreamingOriginal::ParamountPlus)
+        );
+        assert_eq!(original("Paramount Pictures"), None);
+        assert_eq!(original(" "), None);
+
+        let mut facts = OverlayTitleFacts::default();
+        facts.add_maker("A24");
+        facts.add_maker("Apple Studios");
+        facts.add_maker("Netflix");
+        assert_eq!(
+            facts.streaming_original,
+            Some(OverlayStreamingOriginal::AppleTv)
+        );
+        for service in OverlayStreamingOriginal::ALL {
+            assert_eq!(
+                OverlayStreamingOriginal::from_token(service.token()),
+                Some(service)
+            );
+            assert_eq!(
+                original(service.label()),
+                Some(service),
+                "{}",
+                service.label()
+            );
+        }
     }
 }

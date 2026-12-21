@@ -11,8 +11,8 @@ use std::collections::BTreeMap;
 use chrono::{DateTime, Days, Local, NaiveDate, TimeZone, Utc};
 
 use super::facts::{
-    LaterGroup, OverlayAspectRatio, OverlayFrameRate, OverlayRatingCountry, OverlayTitleFacts,
-    overlay_code,
+    LaterGroup, OverlayAspectRatio, OverlayFrameRate, OverlayRatingCountry,
+    OverlayStreamingOriginal, OverlayTitleFacts, overlay_code,
 };
 use super::reasons;
 use crate::helpers::{
@@ -1073,6 +1073,7 @@ impl OverlayFields {
                 LaterGroup::BitDepth => self.bit_depth = None,
                 LaterGroup::FrameRate => self.frame_rate = None,
                 LaterGroup::AspectRatio => self.aspect_ratio = None,
+                LaterGroup::StreamingOriginal => self.title.streaming_original = None,
             }
         }
         self
@@ -1213,6 +1214,14 @@ impl OverlayFields {
         values.insert("studio", token_of(&title.studio));
         values.insert("studio_label", name_of(&title.studio));
         values.insert(
+            "streaming_original",
+            token(title.streaming_original.map(|v| v.token())),
+        );
+        values.insert(
+            "streaming_original_label",
+            token(title.streaming_original.map(|v| v.label())),
+        );
+        values.insert(
             "original_language",
             title.original_language.clone().unwrap_or_default(),
         );
@@ -1341,6 +1350,14 @@ pub fn condition_values(field: &str) -> Option<Vec<&'static str>> {
             .map(|value| value.token())
             .collect(),
         "aspect_ratio_label" => OverlayAspectRatio::ALL
+            .iter()
+            .map(|value| value.label())
+            .collect(),
+        "streaming_original" => OverlayStreamingOriginal::ALL
+            .iter()
+            .map(|value| value.token())
+            .collect(),
+        "streaming_original_label" => OverlayStreamingOriginal::ALL
             .iter()
             .map(|value| value.label())
             .collect(),
@@ -1670,6 +1687,8 @@ pub const TEMPLATE_FIELDS: &[&str] = &[
     "series_status_label",
     "source",
     "source_label",
+    "streaming_original",
+    "streaming_original_label",
     "studio",
     "studio_label",
     "user_tag",

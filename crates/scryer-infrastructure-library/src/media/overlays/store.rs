@@ -880,6 +880,14 @@ impl PosterOverlayRepository for PosterOverlayStore {
                 country: title.opt_text("country")?.as_deref().and_then(overlay_code),
                 ..OverlayTitleFacts::default()
             };
+            // A series' network, then a movie's studio; its other production
+            // companies follow below.
+            for maker in [title.opt_text("network")?, title.opt_text("studio")?]
+                .into_iter()
+                .flatten()
+            {
+                facts.add_maker(&maker);
+            }
             if let Some(tags) = title.opt_json("tags")?
                 && let Some(tags) = tags.as_array()
             {
@@ -923,6 +931,21 @@ impl PosterOverlayRepository for PosterOverlayStore {
                 .find(|value| !value.is_empty())
             {
                 facts.add_certification(&row.text("country")?, certification);
+            }
+        }
+        // A movie's production companies, in SMG's order; the key leads with
+        // `title_id`.
+        for (title_id, companies) in
+            crate::media::title_production_companies::load_title_production_companies(
+                self.read(),
+                &found,
+            )
+            .await?
+        {
+            if let Some(facts) = title_facts.get_mut(&title_id) {
+                for company in &companies {
+                    facts.add_maker(company);
+                }
             }
         }
         // Public lists the title is on now. A personal list is one member's

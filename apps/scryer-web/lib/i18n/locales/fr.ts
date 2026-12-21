@@ -15489,6 +15489,8 @@ const fr: LocaleDictionary = {
     "Chaîne",
   "settings.overlays.badgeKindStudio":
     "Studio",
+  "settings.overlays.badgeKindStreamingOriginal":
+    "Original de streaming",
   "settings.overlays.badgeKindAspectRatio":
     "Format d’image",
   "settings.overlays.badgeKindFrameRate":

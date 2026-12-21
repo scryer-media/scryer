@@ -71,7 +71,6 @@ import {
 } from "@/components/common/media-files-on-disk-panel";
 import { TitleFilesOnDiskRail } from "@/components/common/title-files-on-disk-rail";
 import { useQualityProfileMove } from "@/components/common/media-file-quality-profile-move";
-import { TitleSubtitleProfileControl } from "@/components/common/title-subtitle-profile-control";
 import { MovieOverviewDownloadList } from "@/components/common/download-queue-overview";
 import { TitleHistoryModal } from "@/components/common/title-history-modal";
 import { WatchInMediaServerMenu } from "@/components/common/watch-in-media-server-menu";
@@ -1859,10 +1858,6 @@ function TitleContextPanel({
               />
             }
           >
-            <TitleSubtitleProfileControl
-              titleId={title.id}
-              libraryId={title.libraryId ?? null}
-            />
             <MediaFilesOnDiskPanel
               emptyMessage={t("title.noFilesTracked")}
               emptyHint={t("title.noFilesTrackedHint")}

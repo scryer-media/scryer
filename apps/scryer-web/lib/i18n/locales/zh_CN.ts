@@ -13628,6 +13628,8 @@ const zh_CN: LocaleDictionary = {
     "电视网",
   "settings.overlays.badgeKindStudio":
     "制片公司",
+  "settings.overlays.badgeKindStreamingOriginal":
+    "流媒体原创",
   "settings.overlays.badgeKindAspectRatio":
     "宽高比",
   "settings.overlays.badgeKindFrameRate":

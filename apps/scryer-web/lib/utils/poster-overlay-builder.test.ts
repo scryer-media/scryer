@@ -479,6 +479,7 @@ test("title and video fact badges open as their own kinds", () => {
     "contentRating",
     "network",
     "studio",
+    "streamingOriginal",
     "aspectRatio",
     "frameRate",
     "bitDepth",
@@ -491,7 +492,12 @@ test("title and video fact badges open as their own kinds", () => {
 
 test("an episode template offers file facts but no title facts", () => {
   const kinds = badgeKindsFor("EPISODE");
-  for (const kind of ["contentRating", "network", "studio"] as const) {
+  for (const kind of [
+    "contentRating",
+    "network",
+    "studio",
+    "streamingOriginal",
+  ] as const) {
     assert.ok(!kinds.includes(kind));
   }
   for (const kind of ["aspectRatio", "frameRate", "bitDepth"] as const) {
@@ -501,6 +507,7 @@ test("an episode template offers file facts but no title facts", () => {
   for (const field of [
     "network",
     "studio",
+    "streaming_original",
     "original_language",
     "country",
     "user_tag",

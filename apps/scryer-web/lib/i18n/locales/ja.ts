@@ -15160,6 +15160,8 @@ const ja: LocaleDictionary = {
     "放送局",
   "settings.overlays.badgeKindStudio":
     "スタジオ",
+  "settings.overlays.badgeKindStreamingOriginal":
+    "配信オリジナル",
   "settings.overlays.badgeKindAspectRatio":
     "アスペクト比",
   "settings.overlays.badgeKindFrameRate":

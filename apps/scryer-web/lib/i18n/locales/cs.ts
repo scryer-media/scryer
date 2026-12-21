@@ -14971,6 +14971,8 @@ const cs: LocaleDictionary = {
     "Stanice",
   "settings.overlays.badgeKindStudio":
     "Studio",
+  "settings.overlays.badgeKindStreamingOriginal":
+    "Původní tvorba streamovací služby",
   "settings.overlays.badgeKindAspectRatio":
     "Poměr stran",
   "settings.overlays.badgeKindFrameRate":

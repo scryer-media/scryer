@@ -14783,6 +14783,8 @@ const ko: LocaleDictionary = {
     "방송사",
   "settings.overlays.badgeKindStudio":
     "스튜디오",
+  "settings.overlays.badgeKindStreamingOriginal":
+    "스트리밍 오리지널",
   "settings.overlays.badgeKindAspectRatio":
     "화면비",
   "settings.overlays.badgeKindFrameRate":

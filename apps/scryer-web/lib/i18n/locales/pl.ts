@@ -9005,6 +9005,8 @@ const pl: LocaleDictionary = {
     "Stacja",
   "settings.overlays.badgeKindStudio":
     "Studio",
+  "settings.overlays.badgeKindStreamingOriginal":
+    "Oryginalna produkcja serwisu streamingowego",
   "settings.overlays.badgeKindAspectRatio":
     "Proporcje obrazu",
   "settings.overlays.badgeKindFrameRate":

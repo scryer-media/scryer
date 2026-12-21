@@ -8951,6 +8951,8 @@ const hu: LocaleDictionary = {
     "Csatorna",
   "settings.overlays.badgeKindStudio":
     "Stúdió",
+  "settings.overlays.badgeKindStreamingOriginal":
+    "Streamingszolgáltató saját gyártása",
   "settings.overlays.badgeKindAspectRatio":
     "Képarány",
   "settings.overlays.badgeKindFrameRate":

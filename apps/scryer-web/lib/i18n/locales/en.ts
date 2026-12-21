@@ -8760,6 +8760,8 @@ const en: LocaleDictionary = {
     "Network",
   "settings.overlays.badgeKindStudio":
     "Studio",
+  "settings.overlays.badgeKindStreamingOriginal":
+    "Streaming original",
   "settings.overlays.badgeKindAspectRatio":
     "Aspect ratio",
   "settings.overlays.badgeKindFrameRate":

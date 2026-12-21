@@ -1,7 +1,15 @@
 import * as React from "react";
 import { useClient } from "urql";
+import { Captions } from "lucide-react";
 
-import { SingleSelectField } from "@/components/ui/select";
+import { SettingsRow } from "@/components/common/title-options-settings-grid";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { useTranslate } from "@/lib/context/translate-context";
 import { useGlobalStatus } from "@/lib/context/global-status-context";
 import { useSessionUser } from "@/lib/hooks/use-auth";
@@ -23,11 +31,12 @@ type TitleProfile = {
 const LIBRARY_CHOICE = "__library__";
 
 /**
- * The subtitle language profile one title uses: its own, or its library's.
- * Shown only to a viewer who may manage subtitles in the title's library,
- * which is what the server asks to read the profiles and to change them.
+ * The title settings row for the subtitle language profile one title uses:
+ * its own, or its library's. Shown only to a viewer who may manage subtitles
+ * in the title's library, which is what the server asks to read the profiles
+ * and to change them.
  */
-export function TitleSubtitleProfileControl({
+export function TitleSubtitleProfileSettingsRow({
   titleId,
   libraryId,
 }: {
@@ -37,10 +46,10 @@ export function TitleSubtitleProfileControl({
   const user = useSessionUser();
   const offered = useSubsystemOffered("SUBTITLES");
   if (!offered || !canManageLibrarySubtitles(user, libraryId)) return null;
-  return <TitleSubtitleProfilePicker titleId={titleId} />;
+  return <TitleSubtitleProfileRow titleId={titleId} />;
 }
 
-function TitleSubtitleProfilePicker({ titleId }: { titleId: string }) {
+function TitleSubtitleProfileRow({ titleId }: { titleId: string }) {
   const client = useClient();
   const t = useTranslate();
   const setStatus = useGlobalStatus();
@@ -112,19 +121,37 @@ function TitleSubtitleProfilePicker({ titleId }: { titleId: string }) {
   };
 
   return (
-    <section
+    <SettingsRow
       id={selectorId("title-subtitle-profile", titleId)}
-      className="mb-4 rounded-lg border border-[var(--scry-line3)] px-3 py-2.5"
+      icon={Captions}
+      label={t("subtitle.titleProfileHeading")}
+      help={t("subtitle.titleProfileHelp")}
+      effective={
+        current.assignedProfileId
+          ? effectiveName
+          : `${effectiveName} (${t("title.inheritDefault")})`
+      }
     >
-      <SingleSelectField
-        id={selectorId("title-subtitle-profile-select", titleId)}
-        label={t("subtitle.titleProfileHeading")}
-        description={t("subtitle.titleProfileHelp")}
-        options={options}
+      <Select
         value={current.assignedProfileId ?? LIBRARY_CHOICE}
         onValueChange={(value) => void change(value)}
         disabled={saving}
-      />
-    </section>
+      >
+        <SelectTrigger
+          id={selectorId("title-subtitle-profile-select", titleId)}
+          aria-label={t("subtitle.titleProfileHeading")}
+          className="ml-auto h-9 w-full max-w-72"
+        >
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {options.map((option) => (
+            <SelectItem key={option.value} value={option.value}>
+              {option.label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </SettingsRow>
   );
 }

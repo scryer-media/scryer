@@ -8916,6 +8916,8 @@ const sr: LocaleDictionary = {
     "Мрежа",
   "settings.overlays.badgeKindStudio":
     "Студио",
+  "settings.overlays.badgeKindStreamingOriginal":
+    "Оригинална продукција стриминг сервиса",
   "settings.overlays.badgeKindAspectRatio":
     "Однос страница",
   "settings.overlays.badgeKindFrameRate":

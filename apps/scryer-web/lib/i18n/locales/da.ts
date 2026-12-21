@@ -8920,6 +8920,8 @@ const da: LocaleDictionary = {
     "Netværk",
   "settings.overlays.badgeKindStudio":
     "Studie",
+  "settings.overlays.badgeKindStreamingOriginal":
+    "Streamingtjenestens egenproduktion",
   "settings.overlays.badgeKindAspectRatio":
     "Billedformat",
   "settings.overlays.badgeKindFrameRate":

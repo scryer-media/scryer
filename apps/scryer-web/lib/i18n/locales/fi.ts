@@ -8897,6 +8897,8 @@ const fi: LocaleDictionary = {
     "Kanava",
   "settings.overlays.badgeKindStudio":
     "Studio",
+  "settings.overlays.badgeKindStreamingOriginal":
+    "Suoratoistopalvelun oma tuotanto",
   "settings.overlays.badgeKindAspectRatio":
     "Kuvasuhde",
   "settings.overlays.badgeKindFrameRate":

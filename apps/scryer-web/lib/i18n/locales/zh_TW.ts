@@ -13661,6 +13661,8 @@ const zh_TW: LocaleDictionary = {
     "電視網",
   "settings.overlays.badgeKindStudio":
     "製作公司",
+  "settings.overlays.badgeKindStreamingOriginal":
+    "串流原創",
   "settings.overlays.badgeKindAspectRatio":
     "長寬比",
   "settings.overlays.badgeKindFrameRate":

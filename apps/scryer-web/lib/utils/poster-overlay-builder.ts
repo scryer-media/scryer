@@ -47,6 +47,7 @@ export type OverlayBadgeKind =
   | "contentRating"
   | "network"
   | "studio"
+  | "streamingOriginal"
   | "aspectRatio"
   | "frameRate"
   | "bitDepth"
@@ -164,6 +165,11 @@ export const BADGE_PRESETS: Record<
   },
   network: { showWhen: "network", hideWhen: "", text: "{{network_label}}" },
   studio: { showWhen: "studio", hideWhen: "", text: "{{studio_label}}" },
+  streamingOriginal: {
+    showWhen: "streaming_original",
+    hideWhen: "",
+    text: "{{streaming_original_label}}",
+  },
   aspectRatio: {
     showWhen: "aspect_ratio",
     hideWhen: "",
@@ -196,6 +202,7 @@ export const BADGE_KINDS: OverlayBadgeKind[] = [
   "contentRating",
   "network",
   "studio",
+  "streamingOriginal",
   "aspectRatio",
   "frameRate",
   "bitDepth",
@@ -211,6 +218,7 @@ const TITLE_BADGE_KINDS: ReadonlySet<OverlayBadgeKind> = new Set([
   "contentRating",
   "network",
   "studio",
+  "streamingOriginal",
   "ratings",
 ]);
 
@@ -242,6 +250,7 @@ const KIND_DEFAULT_BOX: Record<
   contentRating: { x: 810, y: 1240, width: 150, height: 90, fontSize: 44 },
   network: { x: 40, y: 1130, width: 380, height: 90, fontSize: 40 },
   studio: { x: 580, y: 1130, width: 380, height: 90, fontSize: 40 },
+  streamingOriginal: { x: 40, y: 40, width: 380, height: 90, fontSize: 40 },
   aspectRatio: { x: 690, y: 280, width: 270, height: 90, fontSize: 44 },
   frameRate: { x: 690, y: 390, width: 270, height: 90, fontSize: 40 },
   bitDepth: { x: 690, y: 500, width: 270, height: 90, fontSize: 44 },
@@ -292,6 +301,8 @@ export function badgeKind(
       return "network";
     case "studio":
       return "studio";
+    case "streaming_original":
+      return "streamingOriginal";
     case "aspect_ratio":
       return "aspectRatio";
     case "frame_rate":
@@ -996,6 +1007,7 @@ export const CONDITION_FIELDS = [
   "genre",
   "network",
   "studio",
+  "streaming_original",
   "original_language",
   "country",
   "user_tag",
@@ -1016,6 +1028,7 @@ const TITLE_CONDITION_FIELDS: ReadonlySet<ConditionField> = new Set([
   "genre",
   "network",
   "studio",
+  "streaming_original",
   "original_language",
   "country",
   "user_tag",

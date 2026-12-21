@@ -49,7 +49,7 @@ pub use episode_masters::{
 };
 pub use facts::{
     LaterGroup, MAX_CERTIFICATION_CHARS, OverlayAspectRatio, OverlayFrameRate, OverlayName,
-    OverlayRatingCountry, OverlayTitleFacts, overlay_code,
+    OverlayRatingCountry, OverlayStreamingOriginal, OverlayTitleFacts, overlay_code,
 };
 pub use fields::{
     CHANNEL_LAYOUTS, EDITION_LABEL_SEPARATOR, EDITION_TOKEN_SEPARATOR, FIRST_RELEASE_FIELDS,

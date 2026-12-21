@@ -9106,6 +9106,8 @@ const el: LocaleDictionary = {
     "Δίκτυο",
   "settings.overlays.badgeKindStudio":
     "Στούντιο",
+  "settings.overlays.badgeKindStreamingOriginal":
+    "Πρωτότυπη παραγωγή streaming",
   "settings.overlays.badgeKindAspectRatio":
     "Αναλογία διαστάσεων",
   "settings.overlays.badgeKindFrameRate":

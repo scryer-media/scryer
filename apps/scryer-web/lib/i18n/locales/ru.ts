@@ -15322,6 +15322,8 @@ const ru: LocaleDictionary = {
     "Телеканал",
   "settings.overlays.badgeKindStudio":
     "Студия",
+  "settings.overlays.badgeKindStreamingOriginal":
+    "Оригинальный проект стримингового сервиса",
   "settings.overlays.badgeKindAspectRatio":
     "Соотношение сторон",
   "settings.overlays.badgeKindFrameRate":

@@ -9089,6 +9089,8 @@ const ro: LocaleDictionary = {
     "Rețea",
   "settings.overlays.badgeKindStudio":
     "Studio",
+  "settings.overlays.badgeKindStreamingOriginal":
+    "Producție originală de streaming",
   "settings.overlays.badgeKindAspectRatio":
     "Raport de aspect",
   "settings.overlays.badgeKindFrameRate":

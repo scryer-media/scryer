@@ -10,11 +10,11 @@ use scryer_application::overlays::{
     ItemBadgeCounts, LogoChoice, MAX_COLLECTION_LOGO_BYTES, MAX_COLLECTION_POSTER_TEXT,
     OverlayAspectRatio, OverlayAudio, OverlayDiskEstimate, OverlayDiskUsage, OverlayFrameRate,
     OverlayHdr, OverlayResolution, OverlaySampleValues, OverlaySeriesStatus, OverlaySource,
-    OverlayTemplateShape, OverlayVideoCodec, PlexCollectionListStatus, PosterCountdownStyle,
-    PosterOverlayLibraryConfig, PosterOverlayOverview, PosterOverlayPassProgress,
-    PosterOverlayPreviewChoice, PosterOverlaySettings, PosterOverlayStatusCounts,
-    PosterOverlayTemplate, PosterPushTarget, TEMPLATE_FIELDS, TEMPLATE_SPEC_VERSION,
-    episode_overlays_offered,
+    OverlayStreamingOriginal, OverlayTemplateShape, OverlayVideoCodec, PlexCollectionListStatus,
+    PosterCountdownStyle, PosterOverlayLibraryConfig, PosterOverlayOverview,
+    PosterOverlayPassProgress, PosterOverlayPreviewChoice, PosterOverlaySettings,
+    PosterOverlayStatusCounts, PosterOverlayTemplate, PosterPushTarget, TEMPLATE_FIELDS,
+    TEMPLATE_SPEC_VERSION, episode_overlays_offered,
 };
 use scryer_domain::{MediaFacet, MediaServerProvider};
 
@@ -537,6 +537,8 @@ pub struct OverlaySampleOptionsPayload {
     pub frame_rate: Vec<OverlaySampleOptionPayload>,
     /// Values of `aspect_ratio` and `aspect_ratio_label`.
     pub aspect_ratio: Vec<OverlaySampleOptionPayload>,
+    /// Values of `streaming_original` and `streaming_original_label`.
+    pub streaming_original: Vec<OverlaySampleOptionPayload>,
 }
 
 impl OverlaySampleOptionsPayload {
@@ -581,6 +583,10 @@ impl OverlaySampleOptionsPayload {
                 .map(|value| option(value.token(), value.token()))
                 .collect(),
             aspect_ratio: OverlayAspectRatio::ALL
+                .iter()
+                .map(|value| option(value.token(), value.label()))
+                .collect(),
+            streaming_original: OverlayStreamingOriginal::ALL
                 .iter()
                 .map(|value| option(value.token(), value.label()))
                 .collect(),

@@ -15368,6 +15368,8 @@ const it: LocaleDictionary = {
     "Rete",
   "settings.overlays.badgeKindStudio":
     "Studio",
+  "settings.overlays.badgeKindStreamingOriginal":
+    "Originale di streaming",
   "settings.overlays.badgeKindAspectRatio":
     "Formato",
   "settings.overlays.badgeKindFrameRate":

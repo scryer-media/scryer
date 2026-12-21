@@ -8930,6 +8930,8 @@ const nb: LocaleDictionary = {
     "Kanal",
   "settings.overlays.badgeKindStudio":
     "Studio",
+  "settings.overlays.badgeKindStreamingOriginal":
+    "Strømmetjenestens egenproduksjon",
   "settings.overlays.badgeKindAspectRatio":
     "Bildeformat",
   "settings.overlays.badgeKindFrameRate":

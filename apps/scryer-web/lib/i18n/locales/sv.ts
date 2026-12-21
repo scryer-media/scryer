@@ -8937,6 +8937,8 @@ const sv: LocaleDictionary = {
     "Kanal",
   "settings.overlays.badgeKindStudio":
     "Studio",
+  "settings.overlays.badgeKindStreamingOriginal":
+    "Streamingtjänstens egenproduktion",
   "settings.overlays.badgeKindAspectRatio":
     "Bildformat",
   "settings.overlays.badgeKindFrameRate":

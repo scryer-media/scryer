@@ -242,6 +242,8 @@ export function SettingsPosterOverlayTemplateEditor({
         return t("settings.overlays.badgeKindNetwork");
       case "studio":
         return t("settings.overlays.badgeKindStudio");
+      case "streamingOriginal":
+        return t("settings.overlays.badgeKindStreamingOriginal");
       case "aspectRatio":
         return t("settings.overlays.badgeKindAspectRatio");
       case "frameRate":
@@ -725,6 +727,14 @@ function describeTextFields(
     const studio = t("settings.overlays.badgeKindStudio");
     described.set("studio_label", [studio, "A24"]);
     described.set("studio", [studio, "a24"]);
+    for (const [field, value] of pair(
+      "streaming_original",
+      "streaming_original_label",
+      t("settings.overlays.badgeKindStreamingOriginal"),
+      pick(options.streamingOriginal, "netflix"),
+    )) {
+      described.set(field, value);
+    }
     described.set("original_language", [
       t("settings.overlays.conditionFieldOriginalLanguage"),
       "en",
@@ -1216,6 +1226,8 @@ function conditionOptions(
       }));
     case "aspect_ratio":
       return labelled(sampleOptions.aspectRatio);
+    case "streaming_original":
+      return labelled(sampleOptions.streamingOriginal);
     case "bit_depth":
       return BIT_DEPTHS.map((depth) => ({
         value: depth,
@@ -1320,6 +1332,8 @@ function BadgeConditionFields({
         return t("settings.overlays.badgeKindNetwork");
       case "studio":
         return t("settings.overlays.badgeKindStudio");
+      case "streaming_original":
+        return t("settings.overlays.badgeKindStreamingOriginal");
       case "original_language":
         return t("settings.overlays.conditionFieldOriginalLanguage");
       case "country":
