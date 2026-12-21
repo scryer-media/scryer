@@ -405,18 +405,16 @@ impl AppUseCase {
             .as_ref()
             .filter(|title| title.facet != scryer_domain::MediaFacet::Movie)
         {
-            // Titles named by id are listed whatever their length.
-            let floor_seconds = match ids {
-                Some(_) => 0.0,
-                None => crate::media::disc_selection::episode_floor_seconds(
-                    &self
-                        .services
-                        .catalog
-                        .shows
-                        .shortest_episode_runtime_by_season(&series.id)
-                        .await?,
-                ),
-            };
+            // Titles named by id are listed whatever their length; the
+            // floor still says which titles the play-alls are judged among.
+            let floor_seconds = crate::media::disc_selection::episode_floor_seconds(
+                &self
+                    .services
+                    .catalog
+                    .shows
+                    .shortest_episode_runtime_by_season(&series.id)
+                    .await?,
+            );
             return Ok(disc_folder_pick::list_series_titles(
                 &disc,
                 floor_seconds,

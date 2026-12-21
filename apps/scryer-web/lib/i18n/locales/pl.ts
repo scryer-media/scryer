@@ -4993,8 +4993,12 @@ const pl: LocaleDictionary = {
   "mediaInfo.discFolderHeld":
     "Automatyczny import wstrzymuje tę płytę: {{reason}}",
   "mediaInfo.discFolderAutomatic": "Wybór automatyczny",
-  "mediaInfo.discFolderMoreTitles":
-    "{{shown}} z {{count}} tytułów płyty jest wystarczająco długich, by być filmem; pozostałe nie są wyświetlane.",
+  "mediaInfo.discFolderListedTitles":
+    "{{count}} z {{total}} tytułów płyty jest wystarczająco długich, by być filmem; pozostałe nie są wyświetlane.",
+  "mediaInfo.discFolderListedTitles.one":
+    "{{count}} z {{total}} tytułów płyty jest wystarczająco długi, by być filmem; pozostałe nie są wyświetlane.",
+  "mediaInfo.discFolderListedTitles.few":
+    "{{count}} z {{total}} tytułów płyty są wystarczająco długie, by być filmem; pozostałe nie są wyświetlane.",
   "mediaInfo.discFolderTitleFacts":
     "Rozdziały {{chapters}} · Klipy {{clips}} · Kąty {{angles}}",
   "mediaInfo.discFolderAudio": "Audio: {{tracks}}",
@@ -17350,6 +17354,8 @@ const pl: LocaleDictionary = {
   "optical.mapping.overlap": "Odcinek jest też przy innym tytule",
   "optical.mapping.partOf": "Element {{number}} tytułu {{title}}",
   "optical.mapping.playsParts": "Odtwarza kolejno swoje elementy ({{count}})",
+  "optical.mapping.playAllNotOffered":
+    "Odtwórz wszystko: odtwarza inne tytuły płyty jeden po drugim i nie jest importowany. Przypisz odcinki tym tytułom.",
   "optical.mapping.menuButton": "Przycisk menu dla {{title}}",
   "optical.mapping.chooseEpisodes": "Odcinki dla {{title}}",
   "optical.mapping.chooseEpisodesPlaceholder": "Wybierz odcinki",

@@ -16,23 +16,57 @@ use crate::transcoding::jobs::{
 use crate::transcoding::local_ffmpeg;
 use crate::{AppError, AppResult, AppUseCase, JobTriggerSource, RefusalFact};
 
+impl AppUseCase {
+    /// The quality profile a disc read for `title` copies its titles with:
+    /// `requested`, or the profile the title resolves to everywhere else
+    /// (its own, its library's, its facet's or the global one) when `None`.
+    /// Refuses with `OPTICAL_NO_TRANSCODE_POLICY` when that profile names
+    /// no transcode policy.
+    pub(crate) async fn optical_quality_profile(
+        &self,
+        title: &scryer_domain::Title,
+        requested: Option<&str>,
+    ) -> AppResult<String> {
+        let profile_id = match requested {
+            Some(profile_id) => profile_id.to_owned(),
+            None => self.resolve_quality_profile_for_title(title).await?.id,
+        };
+        let has_policy = self
+            .services
+            .config
+            .transcode_profiles
+            .list_quality_profile_transcodings()
+            .await?
+            .iter()
+            .any(|choice| choice.quality_profile_id == profile_id);
+        if !has_policy {
+            return Err(AppError::validation_refused(
+                refusal::NO_TRANSCODE_POLICY,
+                "The quality profile has no transcode policy to copy a disc title with.",
+            ));
+        }
+        Ok(profile_id)
+    }
+}
+
 /// The facts of a space refusal.
 pub const REQUIRED_BYTES_FACT: &str = "requiredBytes";
 pub const AVAILABLE_BYTES_FACT: &str = "availableBytes";
 
 impl AppUseCase {
     /// Queue the read of the inspected disc `id`, for the library title
-    /// `title_id` with the quality profile `quality_profile_id`, and return
-    /// the read job's id. The import's record is made with the first start.
-    /// A start while the read is queued or running returns that read's job.
-    /// Refuses with `OPTICAL_NO_TRANSCODE_POLICY` for a quality profile
-    /// that copies no disc title.
+    /// `title_id` with the quality profile `quality_profile_id`, or the
+    /// title's own profile when `None`, and return the read job's id. The
+    /// import's record is made with the first start. A start while the read
+    /// is queued or running returns that read's job. Refuses with
+    /// `OPTICAL_NO_TRANSCODE_POLICY` for a quality profile that copies no
+    /// disc title.
     pub async fn start_optical_import(
         &self,
         actor: &User,
         id: &str,
         title_id: &str,
-        quality_profile_id: &str,
+        quality_profile_id: Option<&str>,
     ) -> AppResult<String> {
         let library_id = self
             .services
@@ -79,20 +113,22 @@ impl AppUseCase {
             _ => return Err(not_ready()),
         }
         self.ensure_optical_worker_enabled(&row.worker_id).await?;
-        let has_policy = self
+        let title = self
             .services
-            .config
-            .transcode_profiles
-            .list_quality_profile_transcodings()
+            .catalog
+            .titles
+            .get_by_id(title_id)
             .await?
-            .iter()
-            .any(|choice| choice.quality_profile_id == quality_profile_id);
-        if !has_policy {
-            return Err(AppError::validation_refused(
-                refusal::NO_TRANSCODE_POLICY,
-                "The quality profile has no transcode policy to copy a disc title with.",
-            ));
-        }
+            .ok_or_else(|| {
+                AppError::not_found_reason(
+                    crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                    format!("title {title_id}"),
+                )
+            })?;
+        let quality_profile_id = self
+            .optical_quality_profile(&title, quality_profile_id)
+            .await?;
+        let quality_profile_id = quality_profile_id.as_str();
         let (Some(fingerprint), Some(disc_type)) = (row.disc_fingerprint.clone(), row.disc_type)
         else {
             return Err(not_ready());
@@ -154,18 +190,6 @@ impl AppUseCase {
             Some(reader) => vec![reader],
             None => default_readers(disc_type, auto_fallback),
         };
-        let title = self
-            .services
-            .catalog
-            .titles
-            .get_by_id(title_id)
-            .await?
-            .ok_or_else(|| {
-                AppError::not_found_reason(
-                    crate::error_reasons::catalog::TITLE_NOT_FOUND,
-                    format!("title {title_id}"),
-                )
-            })?;
         self.ensure_facet_enabled(&title.facet, "Importing a disc")
             .await?;
 

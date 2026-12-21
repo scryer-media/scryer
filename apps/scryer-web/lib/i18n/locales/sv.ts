@@ -4950,8 +4950,10 @@ const sv: LocaleDictionary = {
   "mediaInfo.discFolderHeld":
     "Automatisk import håller kvar den här skivan: {{reason}}",
   "mediaInfo.discFolderAutomatic": "Automatiskt val",
-  "mediaInfo.discFolderMoreTitles":
-    "{{shown}} av skivans {{count}} titlar är tillräckligt långa för att vara filmen; resten visas inte.",
+  "mediaInfo.discFolderListedTitles":
+    "{{count}} av skivans {{total}} titlar är tillräckligt långa för att vara filmen; resten visas inte.",
+  "mediaInfo.discFolderListedTitles.one":
+    "{{count}} av skivans {{total}} titlar är tillräckligt lång för att vara filmen; resten visas inte.",
   "mediaInfo.discFolderTitleFacts":
     "Kapitel {{chapters}} · Klipp {{clips}} · Vinklar {{angles}}",
   "mediaInfo.discFolderAudio": "Ljud: {{tracks}}",
@@ -17256,6 +17258,8 @@ const sv: LocaleDictionary = {
   "optical.mapping.partOf": "Objekt {{number}} av {{title}}",
   "optical.mapping.playsParts":
     "Spelar upp sina {{count}} objekt i tur och ordning",
+  "optical.mapping.playAllNotOffered":
+    "Spela alla: den spelar skivans andra titlar efter varandra och importeras inte. Ge avsnitten till de titlarna.",
   "optical.mapping.menuButton": "Menyknapp för {{title}}",
   "optical.mapping.chooseEpisodes": "Avsnitt för {{title}}",
   "optical.mapping.chooseEpisodesPlaceholder": "Välj avsnitt",

@@ -306,6 +306,7 @@ impl AppUseCase {
         titles: &[OpticalSelectedTitle],
     ) -> AppResult<()> {
         use super::episodes;
+        use crate::media::disc_selection;
         let disc = self.optical_navigation_disc(row).await?;
         let known: HashSet<&str> = disc.titles.iter().map(|title| title.id.as_str()).collect();
         if let Some(unknown) = titles
@@ -352,22 +353,7 @@ impl AppUseCase {
             .titles
             .iter()
             .filter(|title| chosen.contains(title.id.as_str()))
-            .map(|title| {
-                // The first angle stands for the title; another angle plays
-                // the same story.
-                let angle = title.segments.iter().map(|segment| segment.angle).min();
-                let played = title
-                    .segments
-                    .iter()
-                    .filter(|segment| Some(segment.angle) == angle)
-                    .map(|segment| episodes::PlayedRange {
-                        clip: segment.path.clone(),
-                        in_seconds: segment.in_seconds,
-                        out_seconds: segment.out_seconds,
-                    })
-                    .collect();
-                (title.id.clone(), played)
-            })
+            .map(|title| (title.id.clone(), disc_selection::played_ranges(title)))
             .collect();
         let play_alls: HashSet<&str> = disc
             .titles
@@ -376,7 +362,19 @@ impl AppUseCase {
             .map(|part| part.title_id.as_str())
             .filter(|id| chosen.contains(id))
             .collect();
-        episodes::check_series_assignment(titles, &ranges, &play_alls)?;
+        // The series list offers no play-all; one is never chosen.
+        let floor_seconds = disc_selection::episode_floor_seconds(
+            &self
+                .services
+                .catalog
+                .shows
+                .shortest_episode_runtime_by_season(&title.id)
+                .await?,
+        );
+        let offered: Vec<&scryer_media_types::DiscTitle> =
+            disc_selection::episode_titles(&disc, floor_seconds).collect();
+        let not_offered = disc_selection::series_play_alls(&offered);
+        episodes::check_series_assignment(titles, &ranges, &play_alls, &not_offered)?;
         let ids: Vec<String> = titles
             .iter()
             .flat_map(|title| title.episode_ids.iter().cloned())

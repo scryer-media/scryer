@@ -11867,8 +11867,10 @@ const ru: LocaleDictionary = {
   "mediaInfo.discFolderHeld":
     "Автоматический импорт удерживает этот диск: {{reason}}",
   "mediaInfo.discFolderAutomatic": "Автоматический выбор",
-  "mediaInfo.discFolderMoreTitles":
-    "{{shown}} из {{count}} тайтлов диска достаточно длинные, чтобы быть фильмом; остальные не показаны.",
+  "mediaInfo.discFolderListedTitles":
+    "{{count}} из {{total}} тайтлов диска достаточно длинные, чтобы быть фильмом; остальные не показаны.",
+  "mediaInfo.discFolderListedTitles.one":
+    "{{count}} из {{total}} тайтлов диска достаточно длинный, чтобы быть фильмом; остальные не показаны.",
   "mediaInfo.discFolderTitleFacts":
     "Главы {{chapters}} · Клипы {{clips}} · Ракурсы {{angles}}",
   "mediaInfo.discFolderAudio": "Аудио: {{tracks}}",
@@ -17384,6 +17386,8 @@ const ru: LocaleDictionary = {
   "optical.mapping.partOf": "Элемент {{number}} из {{title}}",
   "optical.mapping.playsParts":
     "Воспроизводит свои элементы по очереди: {{count}}",
+  "optical.mapping.playAllNotOffered":
+    "Воспроизвести всё: проигрывает другие тайтлы диска один за другим и не импортируется. Назначьте эпизоды этим тайтлам.",
   "optical.mapping.menuButton": "Кнопка меню для {{title}}",
   "optical.mapping.chooseEpisodes": "Эпизоды для {{title}}",
   "optical.mapping.chooseEpisodesPlaceholder": "Выбрать эпизоды",

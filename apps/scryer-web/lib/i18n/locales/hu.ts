@@ -4976,8 +4976,10 @@ const hu: LocaleDictionary = {
   "mediaInfo.discFolderHeld":
     "Az automatikus importálás visszatartja ezt a lemezt: {{reason}}",
   "mediaInfo.discFolderAutomatic": "Automatikus választás",
-  "mediaInfo.discFolderMoreTitles":
-    "A lemez {{count}} címéből {{shown}} elég hosszú ahhoz, hogy a film legyen; a többi nem jelenik meg.",
+  "mediaInfo.discFolderListedTitles":
+    "A lemez {{total}} címéből {{count}} elég hosszú ahhoz, hogy a film legyen; a többi nem jelenik meg.",
+  "mediaInfo.discFolderListedTitles.one":
+    "A lemez {{total}} címéből {{count}} elég hosszú ahhoz, hogy a film legyen; a többi nem jelenik meg.",
   "mediaInfo.discFolderTitleFacts":
     "Fejezetek {{chapters}} · Klipek {{clips}} · Kameraállások {{angles}}",
   "mediaInfo.discFolderAudio": "Hang: {{tracks}}",
@@ -17248,6 +17250,8 @@ const hu: LocaleDictionary = {
   "optical.mapping.overlap": "Az epizód egy másik címnél is szerepel",
   "optical.mapping.partOf": "{{title}} {{number}}. eleme",
   "optical.mapping.playsParts": "Egymás után lejátssza {{count}} elemét",
+  "optical.mapping.playAllNotOffered":
+    "Összes lejátszása: egymás után játssza le a lemez más címeit, ezért nem kerül importálásra. Az epizódokat azokhoz a címekhez rendelje.",
   "optical.mapping.menuButton": "Menügomb ehhez: {{title}}",
   "optical.mapping.chooseEpisodes": "Epizódok ehhez: {{title}}",
   "optical.mapping.chooseEpisodesPlaceholder": "Epizódok kiválasztása",

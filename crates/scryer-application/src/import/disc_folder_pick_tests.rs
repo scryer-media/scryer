@@ -220,6 +220,7 @@ fn a_clear_disc_lists_its_film_candidates_and_marks_the_automatic_choice() {
             same_clips_copied_title_id: None,
             part_of: None,
             part_count: 0,
+            play_all: false,
         }]
     );
 }
@@ -287,6 +288,15 @@ fn a_series_disc_lists_its_episode_length_titles_with_each_item_after_its_playli
     assert_eq!(ids, ["00001", "00001.1", "00001.2", "00001.3", "00004"]);
     assert_eq!(listed.titles[0].part_count, 3);
     assert_eq!(listed.titles[0].part_of, None);
+    // One playlist of three items: the playlist is the play-all, its items
+    // are offered.
+    let play_alls: Vec<&str> = listed
+        .titles
+        .iter()
+        .filter(|title| title.play_all)
+        .map(|title| title.id.as_str())
+        .collect();
+    assert_eq!(play_alls, ["00001"]);
     assert_eq!(
         listed.titles[2].part_of,
         Some(DiscFolderTitlePart {
@@ -731,4 +741,67 @@ async fn without_the_disc_reader_a_folder_pick_cannot_be_confirmed() {
         review_code(&rejection),
         crate::error_reasons::media::REQUESTED_DISC_TITLE_COULD_NOT_ESTABLISHED
     );
+}
+
+/// A disc whose episodes are playlists of their own, with a play-all
+/// playlist that plays all three one after another and a playlist that
+/// plays the first episode again.
+fn per_episode_disc() -> DiscMetadata {
+    let episode = |id: &str, clip: &str| title(id, 1400.0, clip);
+    let mut play_all = title("00800", 3.0 * 1400.0, "00011");
+    play_all.segments = ["00011", "00012", "00013"]
+        .iter()
+        .map(|clip| DiscSegment {
+            path: format!("BDMV/STREAM/{clip}.M2TS"),
+            out_seconds: 1400.0,
+            angle: 1,
+            ..Default::default()
+        })
+        .collect();
+    play_all.play_items = vec![play_all.play_items[0].clone(); 3];
+    DiscMetadata {
+        disc_type: "bluray".into(),
+        titles: vec![
+            play_all,
+            episode("00801", "00011"),
+            episode("00802", "00012"),
+            episode("00803", "00013"),
+            episode("00901", "00011"),
+        ],
+        ..Default::default()
+    }
+}
+
+#[test]
+fn a_play_all_over_per_episode_playlists_is_marked_and_a_duplicate_is_not() {
+    let disc = per_episode_disc();
+    let listed = list_series_titles(&disc, episode_floor_seconds(&[]), None);
+    let play_alls: Vec<&str> = listed
+        .titles
+        .iter()
+        .filter(|title| title.play_all)
+        .map(|title| title.id.as_str())
+        .collect();
+    // Two titles that play the same are duplicates of each other, never a
+    // play-all.
+    assert_eq!(play_alls, ["00800"]);
+    // Asked for by id, the play-all is still marked.
+    let ids = ["00800".to_string()];
+    let named = list_series_titles(&disc, episode_floor_seconds(&[]), Some(&ids));
+    assert!(named.titles[0].play_all);
+}
+
+#[test]
+fn a_film_disc_list_marks_no_play_all() {
+    for disc in [series_disc(), per_episode_disc()] {
+        let listed = list_titles(
+            &disc,
+            &DiscEvidence {
+                runtime_seconds: None,
+                lookup: None,
+            },
+        );
+        assert!(!listed.titles.is_empty());
+        assert!(listed.titles.iter().all(|title| !title.play_all));
+    }
 }

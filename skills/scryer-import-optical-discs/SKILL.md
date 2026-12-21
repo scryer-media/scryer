@@ -89,16 +89,19 @@ turns on the fallback to it, or asks about it.
      `sameClipsAs` names titles that play the same clips.
    - A series play-all is often listed with one title per episode after it:
      those have `partOf` (the play-all's id and the item, from 0), and the
-     play-all has `partCount`. Choose the episode titles. The play-all is
-     refused for a single episode or beside its own episode titles; choose
-     it only to keep all its episodes in one file.
+     play-all has `partCount`. Choose the episode titles. A title with
+     `playAll: true` plays two or more listed titles one after another and
+     is refused with `OPTICAL_TITLE_PLAY_ALL`; give its episodes to the
+     titles it plays. Any other play-all is refused for a single episode or
+     beside its own episode titles.
    - A shorter title is not listed but can still be chosen: pass its id in
      `ids` to see its facts.
    - `OpticalDiscMenu.graphql` (when `status` is `AVAILABLE`) says which
      titles the menu's buttons play. A target with `playAll: true` plays
      several titles in a row; do not choose it beside the titles it plays.
-   - Find the library title: `FindTitle.graphql`. Its `qualityProfileId`
-     is the one the read uses. For a series, `OpticalTitleEpisodes.graphql`
+   - Find the library title: `FindTitle.graphql`. The read uses the
+     quality profile the title resolves to: its own `qualityProfileId`, or
+     the one it inherits from its library, facet or the global setting. For a series, `OpticalTitleEpisodes.graphql`
      lists its episodes.
    - For a series Blu-ray, `OpticalEpisodeSuggestions.graphql` pages
      the series episode (`episodeId`) TheDiscDB's record places on each
@@ -115,8 +118,10 @@ turns on the fallback to it, or asks about it.
      gets no suggestion, so link it by hand. A suggestion is only a
      suggestion: show it, and link nothing the operator has not accepted.
 
-6. **Start the read.** `StartOpticalImport.graphql` with the import, the
-   library title and its quality profile. To force one reader for this
+6. **Start the read.** `StartOpticalImport.graphql` with the import and the
+   library title; the title's own or inherited quality profile is used
+   unless `qualityProfileId` names another. A profile with no transcode
+   policy is refused with `OPTICAL_NO_TRANSCODE_POLICY`. To force one reader for this
    read, `SelectOpticalReader.graphql` first (`null` returns to the default
    order: FreeMKV, then MakeMKV for a Blu-ray when `autoFallback` is on).
    Follow `readPhase` (`QUEUED`, `READING`, then `READY`) and

@@ -697,8 +697,10 @@ impl OpticalMutations {
         ctx: &Context<'_>,
         #[graphql(desc = "The optical import, as `inspectOpticalDisc` returned it.")] import_id: ID,
         #[graphql(desc = "The library title the disc is read for.")] title_id: ID,
-        #[graphql(desc = "The quality profile whose transcode policy copies the chosen titles.")]
-        quality_profile_id: ID,
+        #[graphql(
+            desc = "The quality profile whose transcode policy copies the chosen titles. Absent: the profile the title resolves to, its own or the one it inherits."
+        )]
+        quality_profile_id: Option<ID>,
     ) -> GqlResult<ID> {
         let app = app_from_ctx(ctx)?;
         let actor = actor_from_ctx(ctx)?;
@@ -706,7 +708,7 @@ impl OpticalMutations {
             &actor,
             import_id.as_str(),
             title_id.as_str(),
-            quality_profile_id.as_str(),
+            quality_profile_id.as_ref().map(|id| id.as_str()),
         )
         .await
         .map(ID)

@@ -7,32 +7,9 @@ use std::collections::{HashMap, HashSet};
 use scryer_domain::{Episode, OpticalSelectedTitle};
 
 use super::refusal;
+pub(crate) use crate::media::disc_selection::PlayedRange;
+use crate::media::disc_selection::covers;
 use crate::{AppError, AppResult, RefusalFact};
-
-/// How far two clip times may differ and still be the same time, in
-/// seconds: playlists round their ticks.
-const SAME_TIME_SECONDS: f64 = 0.05;
-
-/// One clip range a title plays: the clip, where it starts and ends.
-#[derive(Clone, Debug, PartialEq)]
-pub(crate) struct PlayedRange {
-    pub clip: String,
-    pub in_seconds: f64,
-    pub out_seconds: f64,
-}
-
-/// Whether every range of `inner` lies within one range of `outer` on the
-/// same clip.
-fn covers(outer: &[PlayedRange], inner: &[PlayedRange]) -> bool {
-    !inner.is_empty()
-        && inner.iter().all(|range| {
-            outer.iter().any(|around| {
-                around.clip == range.clip
-                    && around.in_seconds <= range.in_seconds + SAME_TIME_SECONDS
-                    && range.out_seconds <= around.out_seconds + SAME_TIME_SECONDS
-            })
-        })
-}
 
 fn refused(code: &'static str, message: &str, fact: &'static str, ids: Vec<String>) -> AppError {
     AppError::validation_refused_with_facts(code, message, vec![RefusalFact::list(fact, ids)])
@@ -45,12 +22,29 @@ fn refused(code: &'static str, message: &str, fact: &'static str, ids: Vec<Strin
 /// each chosen title plays, by its id. `play_alls` are the chosen titles
 /// whose play items the disc reader also lists as titles of their own: one
 /// of them holds several episodes or none, and is never chosen with a title
-/// it plays.
+/// it plays. `not_offered` are the disc's play-alls the series list does
+/// not offer ([`crate::media::disc_selection::series_play_alls`]): none of
+/// them is ever chosen.
 pub(crate) fn check_series_assignment(
     titles: &[OpticalSelectedTitle],
     ranges: &HashMap<String, Vec<PlayedRange>>,
     play_alls: &HashSet<&str>,
+    not_offered: &HashSet<&str>,
 ) -> AppResult<()> {
+    let mut never: Vec<String> = titles
+        .iter()
+        .filter(|title| not_offered.contains(title.disc_title_id.as_str()))
+        .map(|title| title.disc_title_id.clone())
+        .collect();
+    if !never.is_empty() {
+        never.sort();
+        return Err(refused(
+            refusal::TITLE_PLAY_ALL,
+            "A chosen title plays the disc's episode titles one after another; choose the episodes' own titles.",
+            refusal::TITLE_IDS_FACT,
+            never,
+        ));
+    }
     let bare: Vec<String> = titles
         .iter()
         .filter(|title| title.episode_ids.is_empty())

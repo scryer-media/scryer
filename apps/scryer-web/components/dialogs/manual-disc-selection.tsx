@@ -216,9 +216,9 @@ export function ManualDiscFolderSelectionControl({
       {!folder.titles.length && <p>{t("mediaInfo.discNoTitles")}</p>}
       {folder.titleCount > folder.titles.length && (
         <p className="text-muted-foreground">
-          {t("mediaInfo.discFolderMoreTitles", {
-            shown: folder.titles.length,
-            count: folder.titleCount,
+          {t("mediaInfo.discFolderListedTitles", {
+            count: folder.titles.length,
+            total: folder.titleCount,
           })}
         </p>
       )}

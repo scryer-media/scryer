@@ -35,6 +35,7 @@ import { selectorId } from "@/lib/utils/dom-ids";
 import {
   type DiscMenu,
   type DiscMenuStop,
+  type MenuButtonChoice,
   type MenuButtonPlace,
   choicePages,
   titleButtons,
@@ -74,6 +75,8 @@ export type OpticalMappingTitle = DiscMenuTitle & {
   partOf?: { titleId: string; item: number } | null;
   /** How many titles the disc reader made of its play items. */
   partCount?: number;
+  /** A play-all: it plays listed titles one after another, not offered. */
+  playAll?: boolean;
 };
 
 /** An episode of the series, with the season it belongs to. */
@@ -272,7 +275,14 @@ export function OpticalMappingTable({
                     t("label.unknown")}
                 </TableCell>
                 <TableCell className="w-full min-w-[11rem] max-w-0 align-top">
-                  {locked ? (
+                  {title.playAll ? (
+                    <div
+                      id={selectorId(rowId, "play-all")}
+                      className="text-xs text-muted-foreground"
+                    >
+                      {t("optical.mapping.playAllNotOffered")}
+                    </div>
+                  ) : locked ? (
                     <div
                       id={selectorId(rowId, "episodes")}
                       className={
@@ -612,6 +622,13 @@ export function OpticalSeriesMapping({
     );
   };
 
+  // A listed play-all takes no episode, as a menu's play-all button does
+  // not.
+  const titleChoice = (titleId: string): MenuButtonChoice =>
+    titles.some((title) => title.id === titleId && title.playAll)
+      ? { kind: "PLAY_ALL", titleIds: [titleId] }
+      : { kind: "TITLE", titleId, chapter: null };
+
   const chooseTitle = (titleId: string) => {
     setHighlighted(new Set([titleId]));
     const listed = titles.some((title) => title.id === titleId);
@@ -642,12 +659,7 @@ export function OpticalSeriesMapping({
     if (!assigning || linking === null) return;
     applyLink(
       linking,
-      linkEpisodeByMenu(
-        assignments,
-        linking,
-        { kind: "TITLE", titleId, chapter: null },
-        seasonOf,
-      ),
+      linkEpisodeByMenu(assignments, linking, titleChoice(titleId), seasonOf),
       { episodes, season },
     );
   };
@@ -663,7 +675,7 @@ export function OpticalSeriesMapping({
     const result = linkEpisodeByMenu(
       assignments,
       episodeId,
-      { kind: "TITLE", titleId, chapter: null },
+      titleChoice(titleId),
       seasonOf,
     );
     setSuggestionNotice({

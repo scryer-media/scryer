@@ -4953,8 +4953,10 @@ const fi: LocaleDictionary = {
   "mediaInfo.discFolderHeld":
     "Automaattinen tuonti pysäyttää tämän levyn: {{reason}}",
   "mediaInfo.discFolderAutomatic": "Automaattinen valinta",
-  "mediaInfo.discFolderMoreTitles":
-    "Levyn {{count}} nimikkeestä {{shown}} on tarpeeksi pitkiä ollakseen elokuva; muita ei näytetä.",
+  "mediaInfo.discFolderListedTitles":
+    "Levyn {{total}} nimikkeestä {{count}} on tarpeeksi pitkiä ollakseen elokuva; muita ei näytetä.",
+  "mediaInfo.discFolderListedTitles.one":
+    "Levyn {{total}} nimikkeestä {{count}} on tarpeeksi pitkä ollakseen elokuva; muita ei näytetä.",
   "mediaInfo.discFolderTitleFacts":
     "Luvut {{chapters}} · Leikkeet {{clips}} · Kuvakulmat {{angles}}",
   "mediaInfo.discFolderAudio": "Ääni: {{tracks}}",
@@ -17178,6 +17180,8 @@ const fi: LocaleDictionary = {
   "optical.mapping.overlap": "Jakso on myös toisella nimikkeellä",
   "optical.mapping.partOf": "Kohde {{number}} nimikkeestä {{title}}",
   "optical.mapping.playsParts": "Toistaa {{count}} kohdettaan peräkkäin",
+  "optical.mapping.playAllNotOffered":
+    "Toista kaikki: toistaa levyn muut nimikkeet peräkkäin, eikä sitä tuoda. Anna jaksot niille nimikkeille.",
   "optical.mapping.menuButton": "Valikkopainike nimikkeelle {{title}}",
   "optical.mapping.chooseEpisodes": "Jaksot nimikkeelle {{title}}",
   "optical.mapping.chooseEpisodesPlaceholder": "Valitse jaksot",

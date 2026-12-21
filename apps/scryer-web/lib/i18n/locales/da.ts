@@ -4949,8 +4949,10 @@ const da: LocaleDictionary = {
   "mediaInfo.discFolderHeld":
     "Automatisk import holder denne disk tilbage: {{reason}}",
   "mediaInfo.discFolderAutomatic": "Automatisk valg",
-  "mediaInfo.discFolderMoreTitles":
-    "{{shown}} af diskens {{count}} titler er lange nok til at være filmen; resten vises ikke.",
+  "mediaInfo.discFolderListedTitles":
+    "{{count}} af diskens {{total}} titler er lange nok til at være filmen; resten vises ikke.",
+  "mediaInfo.discFolderListedTitles.one":
+    "{{count}} af diskens {{total}} titler er lang nok til at være filmen; resten vises ikke.",
   "mediaInfo.discFolderTitleFacts":
     "Kapitler {{chapters}} · Klip {{clips}} · Vinkler {{angles}}",
   "mediaInfo.discFolderAudio": "Lyd: {{tracks}}",
@@ -17208,6 +17210,8 @@ const da: LocaleDictionary = {
   "optical.mapping.partOf": "Element {{number}} af {{title}}",
   "optical.mapping.playsParts":
     "Afspiller sine {{count}} elementer efter hinanden",
+  "optical.mapping.playAllNotOffered":
+    "Afspil alle: den afspiller diskens andre titler efter hinanden og importeres ikke. Giv episoderne til de titler.",
   "optical.mapping.menuButton": "Menuknap til {{title}}",
   "optical.mapping.chooseEpisodes": "Afsnit for {{title}}",
   "optical.mapping.chooseEpisodesPlaceholder": "Vælg afsnit",

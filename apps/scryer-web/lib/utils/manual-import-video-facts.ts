@@ -50,6 +50,11 @@ export type ManualDiscFolderTitle = {
   partOf?: { titleId: string; item: number } | null;
   /** How many titles the disc reader made of this title's play items. */
   partCount?: number;
+  /**
+   * A series disc's play-all, which plays listed titles one after another
+   * and is not offered; asked for only where it is shown.
+   */
+  playAll?: boolean;
 };
 
 /** The titles of a Blu-ray folder to pick the film from, longest first. */

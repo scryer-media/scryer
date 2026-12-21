@@ -1830,8 +1830,12 @@ const cs: LocaleDictionary = {
   "mediaInfo.discFolderHeld":
     "Automatický import tento disk pozdržel: {{reason}}",
   "mediaInfo.discFolderAutomatic": "Automatická volba",
-  "mediaInfo.discFolderMoreTitles":
-    "{{shown}} z {{count}} titulů disku je dost dlouhých na to, aby byly filmem; ostatní nejsou uvedeny.",
+  "mediaInfo.discFolderListedTitles":
+    "{{count}} z {{total}} titulů disku je dost dlouhých na to, aby byly filmem; ostatní nejsou uvedeny.",
+  "mediaInfo.discFolderListedTitles.one":
+    "{{count}} z {{total}} titulů disku je dost dlouhý na to, aby byl filmem; ostatní nejsou uvedeny.",
+  "mediaInfo.discFolderListedTitles.few":
+    "{{count}} z {{total}} titulů disku jsou dost dlouhé na to, aby byly filmem; ostatní nejsou uvedeny.",
   "mediaInfo.discFolderTitleFacts":
     "Kapitoly {{chapters}} · Klipy {{clips}} · Úhly {{angles}}",
   "mediaInfo.discFolderAudio": "Zvuk: {{tracks}}",
@@ -17002,6 +17006,8 @@ const cs: LocaleDictionary = {
   "optical.mapping.overlap": "Epizoda je i u jiného titulu",
   "optical.mapping.partOf": "Položka {{number}} titulu {{title}}",
   "optical.mapping.playsParts": "Přehraje postupně svých {{count}} položek",
+  "optical.mapping.playAllNotOffered":
+    "Přehrát vše: přehrává jiné tituly disku jeden po druhém a neimportuje se. Přiřaďte epizody těmto titulům.",
   "optical.mapping.menuButton": "Tlačítko nabídky pro {{title}}",
   "optical.mapping.chooseEpisodes": "Epizody pro {{title}}",
   "optical.mapping.chooseEpisodesPlaceholder": "Vybrat epizody",

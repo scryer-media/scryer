@@ -4868,8 +4868,10 @@ const tr: LocaleDictionary = {
   "mediaInfo.discFolderHeld":
     "Otomatik içe aktarma bu diski bekletiyor: {{reason}}",
   "mediaInfo.discFolderAutomatic": "Otomatik seçim",
-  "mediaInfo.discFolderMoreTitles":
-    "Diskin {{count}} başlığından {{shown}} tanesi film olacak kadar uzun; geri kalanlar listelenmiyor.",
+  "mediaInfo.discFolderListedTitles":
+    "Diskin {{total}} başlığından {{count}} tanesi film olacak kadar uzun; geri kalanlar listelenmiyor.",
+  "mediaInfo.discFolderListedTitles.one":
+    "Diskin {{total}} başlığından {{count}} tanesi film olacak kadar uzun; geri kalanlar listelenmiyor.",
   "mediaInfo.discFolderTitleFacts":
     "Bölümler {{chapters}} · Klipler {{clips}} · Açılar {{angles}}",
   "mediaInfo.discFolderAudio": "Ses: {{tracks}}",
@@ -16949,6 +16951,8 @@ const tr: LocaleDictionary = {
   "optical.mapping.overlap": "Bölüm başka bir başlıkta da var",
   "optical.mapping.partOf": "{{title}} öğesinin {{number}}. parçası",
   "optical.mapping.playsParts": "{{count}} parçasını sırayla oynatır",
+  "optical.mapping.playAllNotOffered":
+    "Tümünü oynat: diskin diğer başlıklarını art arda oynatır ve içe aktarılmaz. Bölümleri o başlıklara atayın.",
   "optical.mapping.menuButton": "{{title}} için menü düğmesi",
   "optical.mapping.chooseEpisodes": "{{title}} için bölümler",
   "optical.mapping.chooseEpisodesPlaceholder": "Bölümleri seçin",

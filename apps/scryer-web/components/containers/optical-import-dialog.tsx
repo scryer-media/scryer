@@ -71,6 +71,7 @@ import {
   opticalErrorMessage,
   opticalReasonMessage,
   opticalRefusalFacts,
+  opticalRefusalReason,
 } from "@/lib/utils/optical-error-message";
 import {
   OPTICAL_TITLE_PROGRESS_DELAY_MS,
@@ -213,7 +214,6 @@ async function readEpisodeSuggestions(
   }
 }
 
-type ProfileResult = { title?: { qualityProfileId: string | null } | null };
 type EpisodesResult = {
   title?: {
     collections: { episodes: EpisodeTargetEpisode[] | null }[];
@@ -221,24 +221,21 @@ type EpisodesResult = {
 };
 type TargetResult = {
   title?: {
+    id: string;
     name: string;
     year: number | null;
     posterUrl: string | null;
+    facet: "MOVIE" | "SERIES" | "ANIME";
   } | null;
 };
 
 const targetTitleQuery = `query OpticalImportTarget($id: ID!) {
   title(id: $id) {
+    id
     name
     year
     posterUrl
-  }
-}`;
-
-// The quality profile whose transcode policy copies the disc's titles.
-const startProfileQuery = `query OpticalImportStartProfile($id: ID!) {
-  title(id: $id) {
-    qualityProfileId
+    facet
   }
 }`;
 
@@ -407,43 +404,30 @@ export function OpticalImportDialog({
     [client, setGlobalStatus, t],
   );
 
-  // Start the read for a library title, with the quality profile whose
-  // transcode policy copies its titles. A read that failed starts again
-  // the same way. Returns whether it was asked for.
+  // Start the read for a library title. The server copies its titles
+  // with the quality profile the title resolves to, its own or the one it
+  // inherits. A read that failed starts again the same way. Returns
+  // whether it was asked for.
   const startRead = useCallback(
     async (id: string, forTitleId: string): Promise<boolean> => {
-      const profile = await client
-        .query<ProfileResult>(
-          startProfileQuery,
-          { id: forTitleId },
-          { requestPolicy: "network-only" },
-        )
-        .toPromise();
-      if (profile.error) {
-        setGlobalStatus(
-          opticalErrorMessage(profile.error, t, t("status.failedToLoad")),
-          { level: "ERROR" },
-        );
-        return false;
-      }
-      const qualityProfileId = profile.data?.title?.qualityProfileId ?? null;
-      if (qualityProfileId === null) {
-        setStartRefusal("OPTICAL_NO_TRANSCODE_POLICY");
-        return false;
-      }
       setStartRefusal(null);
       const { error } = await client
         .mutation(startOpticalImportMutation, {
           importId: id,
           titleId: forTitleId,
-          qualityProfileId,
         })
         .toPromise();
       if (error) {
-        setGlobalStatus(
-          opticalErrorMessage(error, t, t("status.failedToUpdate")),
-          { level: "ERROR" },
-        );
+        // A profile that copies no disc title is said beside the start, so
+        // the operator sees what to change before asking again.
+        if (opticalRefusalReason(error) === "OPTICAL_NO_TRANSCODE_POLICY") {
+          setStartRefusal("OPTICAL_NO_TRANSCODE_POLICY");
+        } else {
+          setGlobalStatus(
+            opticalErrorMessage(error, t, t("status.failedToUpdate")),
+            { level: "ERROR" },
+          );
+        }
       }
       await load(id);
       return !error;
@@ -558,6 +542,9 @@ export function OpticalImportDialog({
     row.readPhase !== "NAVIGATION_FAILED";
   const titlesImportId = titlesKnown ? row.id : null;
   const titlesFromRead = row?.readPhase === "READY";
+  // The server lists a film's titles or a series' by the import's library
+  // title, so the list is read again when the import is linked to one.
+  const listedFor = `${row?.titleId ?? ""}:${row?.titleFacet ?? ""}`;
   // Each listing of the disc's titles is a generation: when the read
   // replaces the inspection's titles the list starts again, and a page
   // asked for in the old one is dropped instead of appended.
@@ -610,7 +597,8 @@ export function OpticalImportDialog({
           { level: "ERROR" },
         );
       });
-  }, [client, titlesImportId, titlesFromRead, setGlobalStatus, t]);
+    // listedFor names what the listing is for; a change reads it again.
+  }, [client, titlesImportId, titlesFromRead, listedFor, setGlobalStatus, t]);
 
   // The disc's next titles, after those already listed.
   const loadMoreTitles = async () => {
@@ -706,14 +694,17 @@ export function OpticalImportDialog({
   };
 
   const titleId = row?.titleId ?? null;
+  // The library title the import is for: its own once linked, else the one
+  // the dialog was opened for or the operator asked to read the disc for.
+  const targetId = titleId ?? startTitleId;
   useEffect(() => {
-    if (!titleId) {
+    if (!targetId) {
       setTarget(null);
       return;
     }
     let current = true;
     void client
-      .query<TargetResult>(targetTitleQuery, { id: titleId })
+      .query<TargetResult>(targetTitleQuery, { id: targetId })
       .toPromise()
       .then(({ data }) => {
         if (current) setTarget(data?.title ?? null);
@@ -721,11 +712,15 @@ export function OpticalImportDialog({
     return () => {
       current = false;
     };
-  }, [client, titleId]);
+  }, [client, targetId]);
 
   // A series' episodes, to map the disc's titles to; never matched by
-  // runtime, only chosen by the operator.
-  const mapsEpisodes = opticalImportMapsEpisodes(row?.titleFacet ?? null);
+  // runtime, only chosen by the operator. Before the import is linked, or
+  // when its start was refused, the title it is for says which flow shows.
+  const mapsEpisodes = opticalImportMapsEpisodes(
+    row?.titleFacet ??
+      (target && target.id === targetId ? target.facet : null),
+  );
   const episodesFor = mapsEpisodes ? titleId : null;
   useEffect(() => {
     if (!episodesFor) {
@@ -800,18 +795,31 @@ export function OpticalImportDialog({
         });
       });
   }, [client, suggestionsFor]);
+  // A play-all is not offered, so nothing is suggested for it.
+  const playAllIds = useMemo(
+    () =>
+      new Set(
+        (folder?.titles ?? [])
+          .filter((title) => title.playAll)
+          .map((title) => title.id),
+      ),
+    [folder],
+  );
   const suggestions = useMemo<OpticalSuggestionsView | null>(() => {
     if (!suggestionAnswer || suggestionAnswer.importId !== suggestionsFor) {
       return null;
     }
+    const byTitle = suggestedEpisodes(
+      suggestionAnswer.suggestions,
+      new Set(episodes.map((episode) => episode.id)),
+    );
     return {
       status: suggestionAnswer.status,
-      byTitle: suggestedEpisodes(
-        suggestionAnswer.suggestions,
-        new Set(episodes.map((episode) => episode.id)),
+      byTitle: new Map(
+        [...byTitle].filter(([titleId]) => !playAllIds.has(titleId)),
       ),
     };
-  }, [suggestionAnswer, suggestionsFor, episodes]);
+  }, [suggestionAnswer, suggestionsFor, episodes, playAllIds]);
 
   // A confirmed series selection shows again as its assignments.
   const confirmedKey = importTitles
@@ -996,6 +1004,7 @@ export function OpticalImportDialog({
             durationSeconds: title.durationSeconds,
             partOf: title.partOf ?? null,
             partCount: title.partCount ?? 0,
+            playAll: title.playAll ?? false,
           }))
         : [],
     [folder, t],
@@ -1174,7 +1183,7 @@ export function OpticalImportDialog({
                 accepting={accepting}
                 onAccept={(discTitleId) => void acceptRead(discTitleId)}
               />
-              {folder && mapsEpisodes ? (
+              {folder && mapsEpisodes && row.state === "OPEN" ? (
                 <OpticalSeriesMapping
                   id="optical-import-mapping"
                   menu={menu}
@@ -1196,13 +1205,16 @@ export function OpticalImportDialog({
                   onAssignmentsChange={setAssignments}
                 />
               ) : null}
-              {folder && mapsEpisodes && titlesPage.hasNextPage ? (
+              {folder &&
+              mapsEpisodes &&
+              row.state === "OPEN" &&
+              titlesPage.hasNextPage ? (
                 <MoreDiscTitles
                   loading={loadingMoreTitles}
                   onLoad={() => void loadMoreTitles()}
                 />
               ) : null}
-              {!mapsEpisodes ? (
+              {!mapsEpisodes && row.state === "OPEN" ? (
                 <>
                   {folder ? (
                     <OpticalFilmTitleList

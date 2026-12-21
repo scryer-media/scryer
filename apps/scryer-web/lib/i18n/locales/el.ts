@@ -5041,8 +5041,10 @@ const el: LocaleDictionary = {
   "mediaInfo.discFolderHeld":
     "Η αυτόματη εισαγωγή κρατά αυτόν τον δίσκο σε αναμονή: {{reason}}",
   "mediaInfo.discFolderAutomatic": "Αυτόματη επιλογή",
-  "mediaInfo.discFolderMoreTitles":
-    "{{shown}} από τους {{count}} τίτλους του δίσκου είναι αρκετά μεγάλοι για να είναι η ταινία· οι υπόλοιποι δεν εμφανίζονται.",
+  "mediaInfo.discFolderListedTitles":
+    "{{count}} από τους {{total}} τίτλους του δίσκου είναι αρκετά μεγάλοι για να είναι η ταινία· οι υπόλοιποι δεν εμφανίζονται.",
+  "mediaInfo.discFolderListedTitles.one":
+    "{{count}} από τους {{total}} τίτλους του δίσκου είναι αρκετά μεγάλος για να είναι η ταινία· οι υπόλοιποι δεν εμφανίζονται.",
   "mediaInfo.discFolderTitleFacts":
     "Κεφάλαια {{chapters}} · Κλιπ {{clips}} · Γωνίες {{angles}}",
   "mediaInfo.discFolderAudio": "Ήχος: {{tracks}}",
@@ -17605,6 +17607,8 @@ const el: LocaleDictionary = {
   "optical.mapping.partOf": "Στοιχείο {{number}} του {{title}}",
   "optical.mapping.playsParts":
     "Αναπαράγει τα {{count}} στοιχεία του διαδοχικά",
+  "optical.mapping.playAllNotOffered":
+    "Αναπαραγωγή όλων: παίζει άλλους τίτλους του δίσκου τον έναν μετά τον άλλον και δεν εισάγεται. Αντιστοιχίστε τα επεισόδια σε αυτούς τους τίτλους.",
   "optical.mapping.menuButton": "Κουμπί μενού για {{title}}",
   "optical.mapping.chooseEpisodes": "Επεισόδια για {{title}}",
   "optical.mapping.chooseEpisodesPlaceholder": "Επιλογή επεισοδίων",

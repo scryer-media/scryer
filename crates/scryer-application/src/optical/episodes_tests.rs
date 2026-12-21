@@ -69,14 +69,19 @@ fn episodes_named_once_each_on_distinct_titles_pass() {
         chosen("00802", &["e2", "e3"]),
         chosen("00803", &["e4"]),
     ];
-    assert!(check_series_assignment(&titles, &ranges(), &HashSet::new()).is_ok());
+    assert!(check_series_assignment(&titles, &ranges(), &HashSet::new(), &HashSet::new()).is_ok());
 }
 
 #[test]
 fn a_series_title_without_episodes_is_refused() {
     let titles = [chosen("00801", &["e1"]), chosen("00802", &[])];
     assert_eq!(
-        reason(check_series_assignment(&titles, &ranges(), &HashSet::new())),
+        reason(check_series_assignment(
+            &titles,
+            &ranges(),
+            &HashSet::new(),
+            &HashSet::new()
+        )),
         Some(refusal::EPISODES_REQUIRED)
     );
 }
@@ -84,7 +89,8 @@ fn a_series_title_without_episodes_is_refused() {
 #[test]
 fn one_episode_on_two_titles_is_refused() {
     let titles = [chosen("00801", &["e1"]), chosen("00802", &["e1"])];
-    let error = check_series_assignment(&titles, &ranges(), &HashSet::new()).unwrap_err();
+    let error =
+        check_series_assignment(&titles, &ranges(), &HashSet::new(), &HashSet::new()).unwrap_err();
     assert_eq!(
         error.validation_reason(),
         Some(refusal::EPISODE_CHOSEN_TWICE)
@@ -105,7 +111,8 @@ fn a_play_all_with_its_episodes_is_refused() {
         chosen("00801", &["e1"]),
         chosen("00802", &["e2"]),
     ];
-    let error = check_series_assignment(&titles, &ranges(), &HashSet::new()).unwrap_err();
+    let error =
+        check_series_assignment(&titles, &ranges(), &HashSet::new(), &HashSet::new()).unwrap_err();
     assert_eq!(error.validation_reason(), Some(refusal::TITLE_PLAY_ALL));
     assert_eq!(
         error.refusal_facts(),
@@ -121,13 +128,14 @@ fn a_play_all_alone_is_not_judged_by_its_length() {
     // Without the titles it plays, nothing shows it is a play-all; Scryer
     // never decides that from a runtime.
     let titles = [chosen("00800", &["e1", "e2", "e3"])];
-    assert!(check_series_assignment(&titles, &ranges(), &HashSet::new()).is_ok());
+    assert!(check_series_assignment(&titles, &ranges(), &HashSet::new(), &HashSet::new()).is_ok());
 }
 
 #[test]
 fn two_titles_that_play_the_same_are_refused() {
     let titles = [chosen("00801", &["e1"]), chosen("00901", &["e2"])];
-    let error = check_series_assignment(&titles, &ranges(), &HashSet::new()).unwrap_err();
+    let error =
+        check_series_assignment(&titles, &ranges(), &HashSet::new(), &HashSet::new()).unwrap_err();
     assert_eq!(error.validation_reason(), Some(refusal::TITLE_DUPLICATE));
     assert_eq!(
         error.refusal_facts(),
@@ -187,7 +195,12 @@ fn a_play_all_the_disc_lists_the_episodes_of_holds_several_episodes_alone() {
     // The disc reader lists 00801..00803 as the items of 00800.
     let play_alls = HashSet::from(["00800"]);
     let check = |titles: &[OpticalSelectedTitle]| {
-        reason(check_series_assignment(titles, &ranges(), &play_alls))
+        reason(check_series_assignment(
+            titles,
+            &ranges(),
+            &play_alls,
+            &HashSet::new(),
+        ))
     };
     assert_eq!(
         check(&[chosen("00800", &["e1"])]),
@@ -204,6 +217,26 @@ fn a_play_all_the_disc_lists_the_episodes_of_holds_several_episodes_alone() {
         check(&[chosen("00801", &["e1"]), chosen("00802", &["e2"])]),
         None
     );
+}
+
+#[test]
+fn a_play_all_the_series_list_does_not_offer_is_never_chosen() {
+    // The list marks 00800 a play-all: two or more of its items are offered
+    // titles of their own.
+    let not_offered = HashSet::from(["00800"]);
+    let check = |titles: &[OpticalSelectedTitle]| {
+        check_series_assignment(titles, &ranges(), &HashSet::from(["00800"]), &not_offered)
+    };
+    let error = check(&[chosen("00800", &["e1", "e2", "e3"])]).unwrap_err();
+    assert_eq!(error.validation_reason(), Some(refusal::TITLE_PLAY_ALL));
+    assert_eq!(
+        error.refusal_facts(),
+        [RefusalFact::list(
+            refusal::TITLE_IDS_FACT,
+            vec!["00800".to_string()]
+        )]
+    );
+    assert!(check(&[chosen("00801", &["e1"]), chosen("00803", &["e3"])]).is_ok());
 }
 
 #[test]

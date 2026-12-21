@@ -4361,8 +4361,10 @@ const nl: LocaleDictionary = {
   "mediaInfo.discFolderHeld":
     "Automatische import houdt deze schijf vast: {{reason}}",
   "mediaInfo.discFolderAutomatic": "Automatische keuze",
-  "mediaInfo.discFolderMoreTitles":
-    "{{shown}} van de {{count}} titels op de schijf zijn lang genoeg om de film te zijn; de rest wordt niet getoond.",
+  "mediaInfo.discFolderListedTitles":
+    "{{count}} van de {{total}} titels op de schijf zijn lang genoeg om de film te zijn; de rest wordt niet getoond.",
+  "mediaInfo.discFolderListedTitles.one":
+    "{{count}} van de {{total}} titels op de schijf is lang genoeg om de film te zijn; de rest wordt niet getoond.",
   "mediaInfo.discFolderTitleFacts":
     "Hoofdstukken {{chapters}} · Clips {{clips}} · Camerahoeken {{angles}}",
   "mediaInfo.discFolderAudio": "Audio: {{tracks}}",
@@ -17303,6 +17305,8 @@ const nl: LocaleDictionary = {
   "optical.mapping.overlap": "Aflevering ook bij een andere titel",
   "optical.mapping.partOf": "Onderdeel {{number}} van {{title}}",
   "optical.mapping.playsParts": "Speelt zijn {{count}} onderdelen na elkaar af",
+  "optical.mapping.playAllNotOffered":
+    "Alles afspelen: speelt andere titels van de schijf na elkaar af en wordt niet geïmporteerd. Wijs de afleveringen toe aan die titels.",
   "optical.mapping.menuButton": "Menuknop voor {{title}}",
   "optical.mapping.chooseEpisodes": "Afleveringen voor {{title}}",
   "optical.mapping.chooseEpisodesPlaceholder": "Afleveringen kiezen",

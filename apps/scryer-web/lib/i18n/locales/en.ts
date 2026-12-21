@@ -4899,8 +4899,10 @@ const en: LocaleDictionary = {
     "Transcoding is not available on this server, so a disc title cannot be picked here.",
   "mediaInfo.discFolderHeld": "Automatic import holds this disc: {{reason}}",
   "mediaInfo.discFolderAutomatic": "Automatic choice",
-  "mediaInfo.discFolderMoreTitles":
-    "{{shown}} of the disc's {{count}} titles are long enough to be the film; the rest are not listed.",
+  "mediaInfo.discFolderListedTitles":
+    "{{count}} of the disc's {{total}} titles are long enough to be the film; the rest are not listed.",
+  "mediaInfo.discFolderListedTitles.one":
+    "{{count}} of the disc's {{total}} titles is long enough to be the film; the rest are not listed.",
   "mediaInfo.discFolderTitleFacts":
     "Chapters {{chapters}} · Clips {{clips}} · Angles {{angles}}",
   "mediaInfo.discFolderAudio": "Audio: {{tracks}}",
@@ -16896,6 +16898,8 @@ const en: LocaleDictionary = {
   "optical.mapping.overlap": "Episode also on another title",
   "optical.mapping.partOf": "Item {{number}} of {{title}}",
   "optical.mapping.playsParts": "Plays its {{count}} items in turn",
+  "optical.mapping.playAllNotOffered":
+    "Play-all: it plays other titles of the disc one after another and is not imported. Give the episodes to those titles.",
   "optical.mapping.menuButton": "Menu button for {{title}}",
   "optical.mapping.chooseEpisodes": "Episodes for {{title}}",
   "optical.mapping.chooseEpisodesPlaceholder": "Choose episodes",

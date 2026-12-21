@@ -4410,8 +4410,10 @@ const pt_BR: LocaleDictionary = {
   "mediaInfo.discFolderHeld":
     "A importação automática retém este disco: {{reason}}",
   "mediaInfo.discFolderAutomatic": "Escolha automática",
-  "mediaInfo.discFolderMoreTitles":
-    "{{shown}} dos {{count}} títulos do disco são longos o bastante para ser o filme; os demais não são listados.",
+  "mediaInfo.discFolderListedTitles":
+    "{{count}} dos {{total}} títulos do disco são longos o bastante para ser o filme; os demais não são listados.",
+  "mediaInfo.discFolderListedTitles.one":
+    "{{count}} dos {{total}} títulos do disco é longo o bastante para ser o filme; os demais não são listados.",
   "mediaInfo.discFolderTitleFacts":
     "Capítulos {{chapters}} · Clipes {{clips}} · Ângulos {{angles}}",
   "mediaInfo.discFolderAudio": "Áudio: {{tracks}}",
@@ -17405,6 +17407,8 @@ const pt_BR: LocaleDictionary = {
   "optical.mapping.overlap": "Episódio também em outro título",
   "optical.mapping.partOf": "Item {{number}} de {{title}}",
   "optical.mapping.playsParts": "Reproduz seus {{count}} itens em sequência",
+  "optical.mapping.playAllNotOffered":
+    "Reproduzir tudo: reproduz outros títulos do disco um após o outro e não é importado. Atribua os episódios a esses títulos.",
   "optical.mapping.menuButton": "Botão do menu para {{title}}",
   "optical.mapping.chooseEpisodes": "Episódios de {{title}}",
   "optical.mapping.chooseEpisodesPlaceholder": "Escolher episódios",

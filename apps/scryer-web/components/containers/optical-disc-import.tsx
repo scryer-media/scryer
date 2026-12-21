@@ -1,5 +1,11 @@
 import { Disc3 } from "lucide-react";
-import { type ReactNode, useCallback, useEffect, useState } from "react";
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
 import { useClient } from "urql";
 import { LoadingMark } from "@/components/common/loading-mark";
 import { OpticalImportDialog } from "@/components/containers/optical-import-dialog";
@@ -20,7 +26,9 @@ import {
   cancelOpticalImportMutation,
   inspectOpticalDiscMutation,
   opticalDrivesQuery,
+  opticalOpenImportsQuery,
   type OpticalDrive,
+  type OpticalImport,
 } from "@/lib/graphql/optical";
 import { useSessionUser } from "@/lib/hooks/use-auth";
 import type { TitleRecord } from "@/lib/types";
@@ -28,6 +36,7 @@ import { selectorId } from "@/lib/utils/dom-ids";
 import {
   OPTICAL_DRIVE_STATE_KEYS,
   opticalDriveCanInspect,
+  opticalOpenImportsByDrive,
 } from "@/lib/utils/optical-drives";
 import { opticalErrorMessage } from "@/lib/utils/optical-error-message";
 import {
@@ -36,6 +45,10 @@ import {
 } from "@/lib/utils/permissions";
 
 type DrivesResult = { opticalDrives?: OpticalDrive[] | null };
+type OpenImport = Pick<OpticalImport, "id" | "driveId" | "state">;
+type OpenImportsResult = {
+  opticalImports?: { items: OpenImport[] } | null;
+};
 
 /** The library title a disc is imported into. */
 export type OpticalImportTarget = { id: string; facet: string };
@@ -51,6 +64,8 @@ export function useOpticalImportForTitle(): {
     drive: Pick<OpticalDrive, "id">,
     target: OpticalImportTarget,
   ) => Promise<void>;
+  /** Open an import already started on a drive. */
+  view: (importId: string) => void;
   dialog: ReactNode;
 } {
   const t = useTranslate();
@@ -61,7 +76,7 @@ export function useOpticalImportForTitle(): {
   const [cancelAsked, setCancelAsked] = useState<string | null>(null);
   const [viewing, setViewing] = useState<{
     importId: string;
-    startForTitleId: string;
+    startForTitleId: string | null;
   } | null>(null);
 
   const inspect = useCallback(
@@ -112,9 +127,14 @@ export function useOpticalImportForTitle(): {
     }
   };
 
+  const view = useCallback((importId: string) => {
+    setViewing({ importId, startForTitleId: null });
+  }, []);
+
   return {
     inspecting,
     inspect,
+    view,
     dialog: (
       <>
         <OpticalImportDialog
@@ -155,8 +175,22 @@ export function useTitleDiscImport(
       LIBRARY_PERMISSIONS.resolveImports,
     );
   const [drives, setDrives] = useState<OpticalDrive[] | null>(null);
+  const [openImports, setOpenImports] = useState<OpenImport[]>([]);
   const [choosing, setChoosing] = useState(false);
   const flow = useOpticalImportForTitle();
+
+  // A drive whose disc already has an open import offers that import, as
+  // Activity's drive list does. Read when the chooser opens.
+  const loadOpenImports = useCallback(async () => {
+    const { data, error } = await client
+      .query<OpenImportsResult>(
+        opticalOpenImportsQuery,
+        {},
+        { requestPolicy: "network-only" },
+      )
+      .toPromise();
+    setOpenImports(error ? [] : (data?.opticalImports?.items ?? []));
+  }, [client]);
 
   const loadDrives = useCallback(async () => {
     const { data, error } = await client
@@ -180,6 +214,7 @@ export function useTitleDiscImport(
     open: () => {
       setChoosing(true);
       void loadDrives();
+      void loadOpenImports();
     },
     dialogs: (
       <>
@@ -187,10 +222,15 @@ export function useTitleDiscImport(
           <OpticalDriveChooser
             open={choosing}
             drives={drives ?? []}
+            openImports={openImports}
             inspecting={flow.inspecting}
             onChoose={(drive) =>
               void flow.inspect(drive, title).then(() => setChoosing(false))
             }
+            onView={(importId) => {
+              setChoosing(false);
+              flow.view(importId);
+            }}
             onClose={() => setChoosing(false)}
             description={t("optical.discImport.chooseDrive")}
           />
@@ -201,24 +241,37 @@ export function useTitleDiscImport(
   };
 }
 
-/** The drives to import from; only one holding a ready disc can be chosen. */
+/**
+ * The drives to import from; only one holding a ready disc can be chosen. A
+ * drive whose disc has an open import offers that import instead.
+ */
 function OpticalDriveChooser({
   open,
   drives,
+  openImports,
   inspecting,
   description,
   onChoose,
+  onView,
   onClose,
 }: {
   open: boolean;
   drives: readonly OpticalDrive[];
+  openImports: readonly OpenImport[];
   inspecting: string | null;
   description: string;
   onChoose: (drive: OpticalDrive) => void;
+  onView: (importId: string) => void;
   onClose: () => void;
 }) {
   const t = useTranslate();
-  const ready = drives.some(opticalDriveCanInspect);
+  const openByDrive = useMemo(
+    () => opticalOpenImportsByDrive(openImports),
+    [openImports],
+  );
+  const ready = drives.some(
+    (drive) => opticalDriveCanInspect(drive) || openByDrive.has(drive.id),
+  );
   return (
     <Dialog
       open={open}
@@ -233,7 +286,8 @@ function OpticalDriveChooser({
         </DialogHeader>
         <ul className="space-y-2 text-sm">
           {drives.map((drive, index) => {
-            const canInspect = opticalDriveCanInspect(drive);
+            const openImport = openByDrive.get(drive.id) ?? null;
+            const canInspect = opticalDriveCanInspect(drive) && !openImport;
             const id = selectorId("optical-drive-chooser", "drive", index);
             return (
               <li key={drive.id}>
@@ -242,8 +296,10 @@ function OpticalDriveChooser({
                   type="button"
                   variant="outline"
                   className="h-auto w-full justify-start gap-3 py-2 text-left"
-                  disabled={!canInspect || inspecting !== null}
-                  onClick={() => onChoose(drive)}
+                  disabled={(!canInspect && !openImport) || inspecting !== null}
+                  onClick={() =>
+                    openImport ? onView(openImport.id) : onChoose(drive)
+                  }
                 >
                   {inspecting === drive.id ? (
                     <LoadingMark className="h-4 w-4" />
@@ -260,6 +316,11 @@ function OpticalDriveChooser({
                       {t(OPTICAL_DRIVE_STATE_KEYS[drive.state])}
                     </span>
                   </span>
+                  {openImport ? (
+                    <span className="shrink-0 text-xs font-medium">
+                      {t("optical.drive.viewImport")}
+                    </span>
+                  ) : null}
                 </Button>
               </li>
             );

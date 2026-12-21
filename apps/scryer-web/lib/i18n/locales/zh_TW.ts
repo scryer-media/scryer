@@ -1371,8 +1371,10 @@ const zh_TW: LocaleDictionary = {
     "此伺服器無法使用轉碼，因此無法在這裡選擇光碟標題。",
   "mediaInfo.discFolderHeld": "自動匯入暫緩了此光碟：{{reason}}",
   "mediaInfo.discFolderAutomatic": "自動選擇",
-  "mediaInfo.discFolderMoreTitles":
-    "光碟的 {{count}} 個標題中有 {{shown}} 個長度足以成為正片；其餘未列出。",
+  "mediaInfo.discFolderListedTitles":
+    "光碟的 {{total}} 個標題中有 {{count}} 個長度足以成為正片；其餘未列出。",
+  "mediaInfo.discFolderListedTitles.one":
+    "光碟的 {{total}} 個標題中有 {{count}} 個長度足以成為正片；其餘未列出。",
   "mediaInfo.discFolderTitleFacts":
     "章節 {{chapters}} · 片段 {{clips}} · 視角 {{angles}}",
   "mediaInfo.discFolderAudio": "音訊：{{tracks}}",
@@ -15530,6 +15532,8 @@ const zh_TW: LocaleDictionary = {
   "optical.mapping.overlap": "此集也在另一個標題上",
   "optical.mapping.partOf": "{{title}} 的第 {{number}} 項",
   "optical.mapping.playsParts": "依序播放其 {{count}} 個項目",
+  "optical.mapping.playAllNotOffered":
+    "全部播放：依序播放光碟的其他標題，不會匯入。請將劇集指派給這些標題。",
   "optical.mapping.menuButton": "{{title}} 的選單按鈕",
   "optical.mapping.chooseEpisodes": "{{title}} 的集數",
   "optical.mapping.chooseEpisodesPlaceholder": "選擇集數",

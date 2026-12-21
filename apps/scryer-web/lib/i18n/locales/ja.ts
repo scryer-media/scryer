@@ -4402,8 +4402,10 @@ const ja: LocaleDictionary = {
   "mediaInfo.discFolderHeld":
     "自動インポートはこのディスクを保留しています: {{reason}}",
   "mediaInfo.discFolderAutomatic": "自動選択",
-  "mediaInfo.discFolderMoreTitles":
-    "ディスクの {{count}} 個のタイトルのうち、映画本編になり得る長さのものは {{shown}} 個です。それ以外は表示されません。",
+  "mediaInfo.discFolderListedTitles":
+    "ディスクの {{total}} 個のタイトルのうち、映画本編になり得る長さのものは {{count}} 個です。それ以外は表示されません。",
+  "mediaInfo.discFolderListedTitles.one":
+    "ディスクの {{total}} 個のタイトルのうち、映画本編になり得る長さのものは {{count}} 個です。それ以外は表示されません。",
   "mediaInfo.discFolderTitleFacts":
     "チャプター {{chapters}} · クリップ {{clips}} · アングル {{angles}}",
   "mediaInfo.discFolderAudio": "音声: {{tracks}}",
@@ -17221,6 +17223,8 @@ const ja: LocaleDictionary = {
   "optical.mapping.overlap": "エピソードが別のタイトルにもあります",
   "optical.mapping.partOf": "{{title}} の項目 {{number}}",
   "optical.mapping.playsParts": "{{count}} 個の項目を順に再生します",
+  "optical.mapping.playAllNotOffered":
+    "すべて再生: ディスクの他のタイトルを順に再生するもので、インポートされません。エピソードはそれらのタイトルに割り当ててください。",
   "optical.mapping.menuButton": "{{title}} のメニューボタン",
   "optical.mapping.chooseEpisodes": "{{title}} のエピソード",
   "optical.mapping.chooseEpisodesPlaceholder": "エピソードを選択",

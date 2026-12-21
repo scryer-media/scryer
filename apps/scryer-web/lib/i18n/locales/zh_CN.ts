@@ -3870,8 +3870,10 @@ const zh_CN: LocaleDictionary = {
     "此服务器无法使用转码，因此无法在这里选择光盘标题。",
   "mediaInfo.discFolderHeld": "自动导入暂缓了此光盘：{{reason}}",
   "mediaInfo.discFolderAutomatic": "自动选择",
-  "mediaInfo.discFolderMoreTitles":
-    "光碟的 {{count}} 个标题中有 {{shown}} 个长度足以成为正片；其余未列出。",
+  "mediaInfo.discFolderListedTitles":
+    "光碟的 {{total}} 个标题中有 {{count}} 个长度足以成为正片；其余未列出。",
+  "mediaInfo.discFolderListedTitles.one":
+    "光碟的 {{total}} 个标题中有 {{count}} 个长度足以成为正片；其余未列出。",
   "mediaInfo.discFolderTitleFacts":
     "章节 {{chapters}} · 片段 {{clips}} · 视角 {{angles}}",
   "mediaInfo.discFolderAudio": "音频：{{tracks}}",
@@ -15488,6 +15490,8 @@ const zh_CN: LocaleDictionary = {
   "optical.mapping.overlap": "该剧集也在另一个标题上",
   "optical.mapping.partOf": "{{title}} 的第 {{number}} 项",
   "optical.mapping.playsParts": "依次播放其 {{count}} 个项目",
+  "optical.mapping.playAllNotOffered":
+    "全部播放：依次播放光碟的其他标题，不会导入。请将剧集分配给这些标题。",
   "optical.mapping.menuButton": "{{title}} 的菜单按钮",
   "optical.mapping.chooseEpisodes": "{{title}} 的剧集",
   "optical.mapping.chooseEpisodesPlaceholder": "选择剧集",

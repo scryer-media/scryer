@@ -390,11 +390,18 @@ pub(crate) fn episode_candidates(
     disc: &DiscMetadata,
     floor_seconds: f64,
 ) -> Vec<FilmCandidate<'_>> {
-    let could_hold_episode =
-        |title: &DiscTitle| seconds(title) >= floor_seconds && could_be_offered(title);
-    with_same_clips(in_disc_order(
-        disc.titles.iter().filter(|title| could_hold_episode(title)),
-    ))
+    with_same_clips(in_disc_order(episode_titles(disc, floor_seconds)))
+}
+
+/// The titles of a series disc that could hold an episode, as
+/// [`episode_candidates`] lists them, in the disc's own order.
+pub(crate) fn episode_titles(
+    disc: &DiscMetadata,
+    floor_seconds: f64,
+) -> impl Iterator<Item = &DiscTitle> {
+    disc.titles
+        .iter()
+        .filter(move |title| seconds(title) >= floor_seconds && could_be_offered(title))
 }
 
 /// The titles `ids` name, by id or alias, that could be offered at all:
@@ -824,6 +831,100 @@ fn started_playlists(disc: &DiscMetadata, index: &DiscIndex) -> HashSet<u32> {
         }));
     }
     playlists
+}
+
+/// How far two clip times may differ and still be the same time, in
+/// seconds: playlists round their ticks.
+const SAME_TIME_SECONDS: f64 = 0.05;
+
+/// One clip range a title plays: the clip, where it starts and ends.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct PlayedRange {
+    pub clip: String,
+    pub in_seconds: f64,
+    pub out_seconds: f64,
+}
+
+/// The clip ranges `title` plays. The first angle stands for the title;
+/// another angle plays the same story.
+pub(crate) fn played_ranges(title: &DiscTitle) -> Vec<PlayedRange> {
+    let angle = title.segments.iter().map(|segment| segment.angle).min();
+    title
+        .segments
+        .iter()
+        .filter(|segment| Some(segment.angle) == angle)
+        .map(|segment| PlayedRange {
+            clip: segment.path.clone(),
+            in_seconds: segment.in_seconds,
+            out_seconds: segment.out_seconds,
+        })
+        .collect()
+}
+
+/// Whether every range of `inner` lies within one range of `outer` on the
+/// same clip.
+pub(crate) fn covers(outer: &[PlayedRange], inner: &[PlayedRange]) -> bool {
+    !inner.is_empty()
+        && inner.iter().all(|range| {
+            outer.iter().any(|around| {
+                around.clip == range.clip
+                    && around.in_seconds <= range.in_seconds + SAME_TIME_SECONDS
+                    && range.out_seconds <= around.out_seconds + SAME_TIME_SECONDS
+            })
+        })
+}
+
+/// The play-alls among `offered`, the titles a series disc offers, by id:
+/// a playlist two or more of whose play items the disc reader lists as
+/// offered titles of their own, or a title whose ranges hold those of two
+/// or more other offered titles. A play-all is never offered: its episodes
+/// are the titles it plays. Titles are compared only with those that play
+/// one of the same clips; a disc names at most a few hundred titles.
+pub(crate) fn series_play_alls<'a>(offered: &[&'a DiscTitle]) -> HashSet<&'a str> {
+    let mut parts: HashMap<&str, usize> = HashMap::new();
+    for title in offered {
+        if let Some(of) = &title.part_of {
+            *parts.entry(of.title_id.as_str()).or_default() += 1;
+        }
+    }
+    let ranges: Vec<Vec<PlayedRange>> = offered.iter().map(|title| played_ranges(title)).collect();
+    let mut by_clip: HashMap<&str, Vec<usize>> = HashMap::new();
+    for (at, played) in ranges.iter().enumerate() {
+        for range in played {
+            let on_clip = by_clip.entry(range.clip.as_str()).or_default();
+            if on_clip.last() != Some(&at) {
+                on_clip.push(at);
+            }
+        }
+    }
+    offered
+        .iter()
+        .enumerate()
+        .filter(|(at, title)| {
+            if parts.get(title.id.as_str()).copied().unwrap_or(0) >= 2 {
+                return true;
+            }
+            let outer = &ranges[*at];
+            let mut near: Vec<usize> = outer
+                .iter()
+                .filter_map(|range| by_clip.get(range.clip.as_str()))
+                .flatten()
+                .copied()
+                .filter(|other| other != at)
+                .collect();
+            near.sort_unstable();
+            near.dedup();
+            near.iter()
+                .filter(|other| {
+                    // Two titles that play the same are duplicates, not a
+                    // play-all of each other.
+                    covers(outer, &ranges[**other]) && !covers(&ranges[**other], outer)
+                })
+                .nth(1)
+                .is_some()
+        })
+        .map(|(_, title)| title.id.as_str())
+        .collect()
 }
 
 fn seconds(title: &DiscTitle) -> f64 {

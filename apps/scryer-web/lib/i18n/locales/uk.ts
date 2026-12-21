@@ -4946,8 +4946,10 @@ const uk: LocaleDictionary = {
   "mediaInfo.discFolderHeld":
     "Автоматичний імпорт затримує цей диск: {{reason}}",
   "mediaInfo.discFolderAutomatic": "Автоматичний вибір",
-  "mediaInfo.discFolderMoreTitles":
-    "{{shown}} із {{count}} тайтлів диска достатньо довгі, щоб бути фільмом; решту не показано.",
+  "mediaInfo.discFolderListedTitles":
+    "{{count}} із {{total}} тайтлів диска достатньо довгі, щоб бути фільмом; решту не показано.",
+  "mediaInfo.discFolderListedTitles.one":
+    "{{count}} із {{total}} тайтлів диска достатньо довгий, щоб бути фільмом; решту не показано.",
   "mediaInfo.discFolderTitleFacts":
     "Розділи {{chapters}} · Кліпи {{clips}} · Ракурси {{angles}}",
   "mediaInfo.discFolderAudio": "Аудіо: {{tracks}}",
@@ -17248,6 +17250,8 @@ const uk: LocaleDictionary = {
   "optical.mapping.overlap": "Епізод є й в іншої назви",
   "optical.mapping.partOf": "Елемент {{number}} з {{title}}",
   "optical.mapping.playsParts": "Відтворює свої елементи по черзі: {{count}}",
+  "optical.mapping.playAllNotOffered":
+    "Відтворити все: відтворює інші тайтли диска один за одним і не імпортується. Призначте епізоди цим тайтлам.",
   "optical.mapping.menuButton": "Кнопка меню для {{title}}",
   "optical.mapping.chooseEpisodes": "Епізоди для {{title}}",
   "optical.mapping.chooseEpisodesPlaceholder": "Вибрати епізоди",

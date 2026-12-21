@@ -89,6 +89,12 @@ export function OpticalReadBanner({
     presentation.status === "awaitingSelection" ||
     presentation.status === "importing" ||
     presentation.status === "completed";
+  // An import that ended offers nothing more to choose; its chip says how
+  // it ended.
+  const ended =
+    presentation.status === "cancelled" ||
+    presentation.status === "expired" ||
+    presentation.status === "failed";
   return (
     <section
       id={id}
@@ -102,13 +108,15 @@ export function OpticalReadBanner({
         />
         <OpticalStatusChip presentation={presentation} />
       </div>
-      <p className="text-[var(--scry-ink2)]">
-        {readDone
-          ? t("optical.film.readDone")
-          : needsTitle
-            ? t("optical.film.inspectingNoTitle")
-            : t("optical.film.readBanner")}
-      </p>
+      {ended ? null : (
+        <p className="text-[var(--scry-ink2)]">
+          {readDone
+            ? t("optical.film.readDone")
+            : needsTitle
+              ? t("optical.film.inspectingNoTitle")
+              : t("optical.film.readBanner")}
+        </p>
+      )}
       {progress ? <OpticalReadProgressBar progress={progress} /> : null}
       {attention ? (
         <p className="text-xs text-[var(--scry-warning-text)]">{attention}</p>

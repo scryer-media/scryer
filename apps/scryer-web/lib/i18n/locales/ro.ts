@@ -5019,8 +5019,10 @@ const ro: LocaleDictionary = {
     "Transcodarea nu este disponibilă pe acest server, așa că aici nu se poate alege un titlu de pe disc.",
   "mediaInfo.discFolderHeld": "Importul automat reține acest disc: {{reason}}",
   "mediaInfo.discFolderAutomatic": "Alegere automată",
-  "mediaInfo.discFolderMoreTitles":
-    "{{shown}} din cele {{count}} titluri ale discului sunt destul de lungi pentru a fi filmul; restul nu sunt afișate.",
+  "mediaInfo.discFolderListedTitles":
+    "{{count}} din cele {{total}} titluri ale discului sunt destul de lungi pentru a fi filmul; restul nu sunt afișate.",
+  "mediaInfo.discFolderListedTitles.one":
+    "{{count}} din cele {{total}} titluri ale discului este destul de lung pentru a fi filmul; restul nu sunt afișate.",
   "mediaInfo.discFolderTitleFacts":
     "Capitole {{chapters}} · Clipuri {{clips}} · Unghiuri {{angles}}",
   "mediaInfo.discFolderAudio": "Audio: {{tracks}}",
@@ -17552,6 +17554,8 @@ const ro: LocaleDictionary = {
   "optical.mapping.overlap": "Episodul este și pe alt titlu",
   "optical.mapping.partOf": "Elementul {{number}} din {{title}}",
   "optical.mapping.playsParts": "Redă pe rând cele {{count}} elemente ale sale",
+  "optical.mapping.playAllNotOffered":
+    "Redă tot: redă alte titluri ale discului unul după altul și nu este importat. Atribuie episoadele acelor titluri.",
   "optical.mapping.menuButton": "Butonul de meniu pentru {{title}}",
   "optical.mapping.chooseEpisodes": "Episoade pentru {{title}}",
   "optical.mapping.chooseEpisodesPlaceholder": "Alege episoadele",

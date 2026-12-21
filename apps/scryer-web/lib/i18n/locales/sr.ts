@@ -4948,8 +4948,12 @@ const sr: LocaleDictionary = {
     "Транскодирање није доступно на овом серверу, па овде не може да се изабере наслов диска.",
   "mediaInfo.discFolderHeld": "Аутоматски увоз задржава овај диск: {{reason}}",
   "mediaInfo.discFolderAutomatic": "Аутоматски избор",
-  "mediaInfo.discFolderMoreTitles":
-    "{{shown}} од {{count}} наслова диска довољно је дугачко да буде филм; остали нису приказани.",
+  "mediaInfo.discFolderListedTitles":
+    "{{count}} од {{total}} наслова диска довољно је дугачко да буде филм; остали нису приказани.",
+  "mediaInfo.discFolderListedTitles.one":
+    "{{count}} од {{total}} наслова диска довољно је дугачак да буде филм; остали нису приказани.",
+  "mediaInfo.discFolderListedTitles.few":
+    "{{count}} од {{total}} наслова диска довољно су дугачка да буду филм; остали нису приказани.",
   "mediaInfo.discFolderTitleFacts":
     "Поглавља {{chapters}} · Клипови {{clips}} · Углови {{angles}}",
   "mediaInfo.discFolderAudio": "Звук: {{tracks}}",
@@ -17219,6 +17223,8 @@ const sr: LocaleDictionary = {
   "optical.mapping.overlap": "Епизода је и на другом наслову",
   "optical.mapping.partOf": "Ставка {{number}} наслова {{title}}",
   "optical.mapping.playsParts": "Пушта своје ставке редом: {{count}}",
+  "optical.mapping.playAllNotOffered":
+    "Пусти све: пушта друге наслове диска један за другим и не увози се. Доделите епизоде тим насловима.",
   "optical.mapping.menuButton": "Дугме менија за {{title}}",
   "optical.mapping.chooseEpisodes": "Епизоде за {{title}}",
   "optical.mapping.chooseEpisodesPlaceholder": "Изабери епизоде",

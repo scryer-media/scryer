@@ -144,6 +144,9 @@ pub struct DiscFolderTitle {
     pub part_of: Option<DiscFolderTitlePart>,
     /// How many titles the disc reader made of this title's play items.
     pub part_count: usize,
+    /// A series disc's play-all, which is not offered: its episodes are the
+    /// titles it plays.
+    pub play_all: bool,
 }
 
 /// The playlist a title made of one play item comes from.
@@ -207,7 +210,7 @@ pub(crate) fn list_titles(
     };
     let mut candidates = disc_selection::candidates(disc);
     candidates.truncate(LISTED_TITLE_LIMIT);
-    let titles = folder_titles(disc, &candidates);
+    let titles = folder_titles(disc, &candidates, &HashSet::new());
     DiscFolderTitles {
         hold_reason,
         automatic_title_id,
@@ -219,7 +222,8 @@ pub(crate) fn list_titles(
 /// What the series mapping lists for `disc`: every title at least
 /// `floor_seconds` long that could hold an episode, or, when `ids` names
 /// titles, those of them that could be offered at all, whatever their
-/// length. A series disc has no automatic choice.
+/// length. A series disc has no automatic choice. Its play-alls among the
+/// titles at least `floor_seconds` long are marked and not offered.
 #[cfg(any(feature = "runtime-media-analysis", test))]
 pub(crate) fn list_series_titles(
     disc: &DiscMetadata,
@@ -231,20 +235,24 @@ pub(crate) fn list_series_titles(
         Some(ids) => disc_selection::named_candidates(disc, ids),
         None => disc_selection::episode_candidates(disc, floor_seconds),
     };
+    let offered: Vec<&DiscTitle> = disc_selection::episode_titles(disc, floor_seconds).collect();
+    let play_alls = disc_selection::series_play_alls(&offered);
     DiscFolderTitles {
         hold_reason: None,
         automatic_title_id: None,
         title_count: disc.titles.len(),
-        titles: folder_titles(disc, &candidates),
+        titles: folder_titles(disc, &candidates, &play_alls),
     }
 }
 
 /// Each of `candidates` as the dialogs list it; titles a candidate shares
-/// its clips with are named only when they are listed too.
+/// its clips with are named only when they are listed too. `play_alls` are
+/// the series disc's play-alls.
 #[cfg(any(feature = "runtime-media-analysis", test))]
 fn folder_titles(
     disc: &DiscMetadata,
     candidates: &[crate::media::disc_selection::FilmCandidate<'_>],
+    play_alls: &HashSet<&str>,
 ) -> Vec<DiscFolderTitle> {
     use crate::media::disc_selection;
     let listed: HashSet<&str> = candidates
@@ -299,6 +307,7 @@ fn folder_titles(
                     item: of.item,
                 }),
                 part_count: part_counts.get(title.id.as_str()).copied().unwrap_or(0),
+                play_all: play_alls.contains(title.id.as_str()),
             }
         })
         .collect()

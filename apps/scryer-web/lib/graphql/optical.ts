@@ -68,8 +68,9 @@ export const inspectOpticalDiscMutation = `mutation InspectOpticalDisc($driveId:
   inspectOpticalDisc(driveId: $driveId)
 }`;
 
-export const startOpticalImportMutation = `mutation StartOpticalImport($importId: ID!, $titleId: ID!, $qualityProfileId: ID!) {
-  startOpticalImport(importId: $importId, titleId: $titleId, qualityProfileId: $qualityProfileId)
+// The quality profile is the one the title resolves to on the server.
+export const startOpticalImportMutation = `mutation StartOpticalImport($importId: ID!, $titleId: ID!) {
+  startOpticalImport(importId: $importId, titleId: $titleId)
 }`;
 
 export const selectOpticalReaderMutation = `mutation SelectOpticalReader($importId: ID!, $reader: OpticalReaderKind) {
@@ -174,6 +175,18 @@ export const opticalImportsQuery = `query OpticalImports($first: Int, $after: St
   }
 }`;
 
+// The open imports, to offer a drive's import where a disc is chosen. A
+// drive holds at most one open import.
+export const opticalOpenImportsQuery = `query OpticalOpenImports {
+  opticalImports(first: 200, state: OPEN) {
+    items {
+      id
+      driveId
+      state
+    }
+  }
+}`;
+
 export const opticalImportQuery = `query OpticalImport($id: ID!) {
   opticalImport(id: $id) {${IMPORT_FIELDS}
   }
@@ -197,6 +210,7 @@ export const opticalDiscTitlesQuery = `query OpticalDiscTitles($importId: ID!, $
       sameClipsCopiedTitleId
       partOf { titleId item }
       partCount
+      playAll
     }
     endCursor
     hasNextPage

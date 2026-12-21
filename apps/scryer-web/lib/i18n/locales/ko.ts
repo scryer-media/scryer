@@ -4330,8 +4330,10 @@ const ko: LocaleDictionary = {
   "mediaInfo.discFolderHeld":
     "자동 가져오기가 이 디스크를 보류했습니다: {{reason}}",
   "mediaInfo.discFolderAutomatic": "자동 선택",
-  "mediaInfo.discFolderMoreTitles":
-    "디스크의 타이틀 {{count}}개 중 영화 본편이 될 만큼 긴 것은 {{shown}}개입니다. 나머지는 표시되지 않습니다.",
+  "mediaInfo.discFolderListedTitles":
+    "디스크의 타이틀 {{total}}개 중 영화 본편이 될 만큼 긴 것은 {{count}}개입니다. 나머지는 표시되지 않습니다.",
+  "mediaInfo.discFolderListedTitles.one":
+    "디스크의 타이틀 {{total}}개 중 영화 본편이 될 만큼 긴 것은 {{count}}개입니다. 나머지는 표시되지 않습니다.",
   "mediaInfo.discFolderTitleFacts":
     "챕터 {{chapters}} · 클립 {{clips}} · 앵글 {{angles}}",
   "mediaInfo.discFolderAudio": "오디오: {{tracks}}",
@@ -16807,6 +16809,8 @@ const ko: LocaleDictionary = {
   "optical.mapping.overlap": "다른 타이틀에도 있는 에피소드",
   "optical.mapping.partOf": "{{title}}의 항목 {{number}}",
   "optical.mapping.playsParts": "{{count}}개 항목을 차례로 재생합니다",
+  "optical.mapping.playAllNotOffered":
+    "모두 재생: 디스크의 다른 타이틀을 차례로 재생하며 가져오지 않습니다. 에피소드는 해당 타이틀에 지정하세요.",
   "optical.mapping.menuButton": "{{title}}의 메뉴 버튼",
   "optical.mapping.chooseEpisodes": "{{title}}의 에피소드",
   "optical.mapping.chooseEpisodesPlaceholder": "에피소드 선택",
