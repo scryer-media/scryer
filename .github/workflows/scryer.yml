@@ -1394,7 +1394,7 @@ jobs:
   macos-build:
     name: macos-${{ matrix.arch }}-${{ matrix.variant }}
     runs-on: ${{ github.event_name == 'pull_request' && matrix.runner || matrix.release_runner }}
-    timeout-minutes: 120
+    timeout-minutes: ${{ matrix.timeout_minutes }}
     needs: [changes, web, builtins-provenance, release-trust]
     if: always()
     strategy:
@@ -1406,6 +1406,7 @@ jobs:
             build_lane: portable
             runner: macos-15
             release_runner: macos-15
+            timeout_minutes: 120
             target: aarch64-apple-darwin
             sccache_lane: scryer-macos-arm64
             sccache_writer_id: scryer-darwin-arm64-portable
@@ -1418,6 +1419,9 @@ jobs:
             build_lane: portable
             runner: macos-15-intel
             release_runner: macos-15-intel
+            # A cold release cache (the first build on a new Rust version)
+            # needs more than two hours on the Intel runner.
+            timeout_minutes: 180
             target: x86_64-apple-darwin
             sccache_lane: scryer-macos-x86_64
             sccache_writer_id: scryer-darwin-x86_64-portable
