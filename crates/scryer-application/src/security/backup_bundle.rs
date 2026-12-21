@@ -603,6 +603,10 @@ pub const BACKUP_TABLE_CATALOG: &[BackupTableCatalogEntry] = &[
         classification: BackupTableClassification::Export,
     },
     BackupTableCatalogEntry {
+        table: "title_content_certifications",
+        classification: BackupTableClassification::Export,
+    },
+    BackupTableCatalogEntry {
         table: "title_awards",
         classification: BackupTableClassification::Export,
     },

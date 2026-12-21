@@ -5169,3 +5169,38 @@ kind = "rust"
 hook_id = "convert_title_anime_facts"
 engine = "all"
 scope = "all"
+
+[[migration]]
+version = 405
+description = "title content certifications"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0405_title_content_certifications.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0405_title_content_certifications.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration.steps]]
+kind = "rust"
+hook_id = "convert_title_content_certifications"
+engine = "all"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0405_title_content_certifications_index.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0405_title_content_certifications_index.sql"
+engine = "postgres"
+scope = "all"

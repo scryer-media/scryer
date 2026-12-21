@@ -1,0 +1,194 @@
+use sqlx::SqlitePool;
+use sqlx::sqlite::SqlitePoolOptions;
+
+use super::{JsonColumn, JsonColumnCounts, MigrationProgress, convert_json_column_sqlite};
+use crate::migrations::{MigrationStage, RowProgress};
+
+/// The last migration before the first of these.
+const BEFORE: i64 = 404;
+
+async fn pool_before() -> SqlitePool {
+    let pool = SqlitePoolOptions::new()
+        .max_connections(1)
+        .connect("sqlite::memory:")
+        .await
+        .expect("in-memory SQLite should open");
+    super::super::replay_source_catalog_for_fresh_install(&pool, Some(BEFORE), true)
+        .await
+        .expect("the earlier catalog should apply");
+    pool
+}
+
+async fn upgrade(pool: &SqlitePool) {
+    super::super::run_migrations(pool, crate::MigrationMode::Apply)
+        .await
+        .expect("the conversions should apply");
+}
+
+async fn exec(pool: &SqlitePool, sql: &'static str) {
+    sqlx::raw_sql(sql)
+        .execute(pool)
+        .await
+        .expect("fixture statement should run");
+}
+
+async fn insert_titles(pool: &SqlitePool, ids: &[&str]) {
+    // Fixture titles stand alone: no library or root folder.
+    exec(pool, "PRAGMA foreign_keys = OFF;").await;
+    for id in ids {
+        sqlx::query(
+            "INSERT INTO titles (id, name, facet, monitored, root_folder_id, library_id, created_at)
+             VALUES (?1, ?1, 'movie', 1, 'root-fixture', 'library-fixture', '2026-01-01T00:00:00Z')",
+        )
+        .bind(id)
+        .execute(pool)
+        .await
+        .expect("fixture title should insert");
+    }
+}
+
+/// `(title, sort index, position, country, value, source, release type)`.
+type CertificationRow = (String, i64, i64, String, String, String, Option<i64>);
+
+fn certification(
+    owner: &str,
+    sort_index: i64,
+    position: i64,
+    country: &str,
+    value: &str,
+    source: &str,
+    release_type: Option<i64>,
+) -> CertificationRow {
+    (
+        owner.into(),
+        sort_index,
+        position,
+        country.into(),
+        value.into(),
+        source.into(),
+        release_type,
+    )
+}
+
+const TITLE_RATING_ROWS: &str = r#"INSERT INTO title_content_ratings
+        (title_id, sort_index, country, certifications_json, age_rating)
+     VALUES
+        ('title-ashgrove', 0, 'GB', '[{"value":"15","source":"bbfc","release_type":3}]', 15),
+        ('title-ashgrove', 1, 'US',
+         '[{"value":" ","source":""},{"value":"R","source":"mpa","release_type":null},{"value":"R","source":"mpa","release_type":null}]', 17),
+        ('title-cinderwake', 0, 'US', '[]', NULL),
+        ('title-cinderwake', 1, 'US', '', NULL),
+        ('title-cinderwake', 2, 'US', 'not json', NULL),
+        ('title-cinderwake', 3, 'US', '{"value":"R"}', NULL),
+        ('title-emberfall', 0, 'us',
+         '["PG",{"source":"tmdb"},{"value":13,"release_type":"theatrical"},null]', 13);"#;
+
+#[tokio::test]
+async fn title_certifications_move_to_rows() {
+    let pool = pool_before().await;
+    insert_titles(
+        &pool,
+        &["title-ashgrove", "title-cinderwake", "title-emberfall"],
+    )
+    .await;
+    exec(&pool, TITLE_RATING_ROWS).await;
+
+    upgrade(&pool).await;
+
+    let rows: Vec<CertificationRow> = sqlx::query_as(
+        "SELECT title_id, sort_index, position, country, value, source, release_type
+           FROM title_content_certifications ORDER BY title_id, sort_index, position",
+    )
+    .fetch_all(&pool)
+    .await
+    .unwrap();
+    assert_eq!(
+        rows,
+        vec![
+            certification("title-ashgrove", 0, 0, "GB", "15", "bbfc", Some(3)),
+            certification("title-ashgrove", 1, 0, "US", " ", "", None),
+            certification("title-ashgrove", 1, 1, "US", "R", "mpa", None),
+            certification("title-ashgrove", 1, 2, "US", "R", "mpa", None),
+            certification("title-emberfall", 0, 1, "us", "", "tmdb", None),
+            certification("title-emberfall", 0, 2, "us", "13", "", None),
+        ],
+        "entries keep their place; what is not a list of objects holds nothing"
+    );
+    let old: String = sqlx::query_scalar(
+        "SELECT certifications_json FROM title_content_ratings
+          WHERE title_id = 'title-cinderwake' AND sort_index = 2",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(old, "not json", "the old column is left as it was");
+
+    upgrade(&pool).await;
+}
+
+#[tokio::test]
+async fn the_conversion_counts_what_it_leaves_out_and_reports_every_row() {
+    let pool = pool_before().await;
+    insert_titles(
+        &pool,
+        &["title-ashgrove", "title-cinderwake", "title-emberfall"],
+    )
+    .await;
+    exec(&pool, TITLE_RATING_ROWS).await;
+    exec(
+        &pool,
+        include_str!("../../../scryer/src/db/migrations/0405_title_content_certifications.sql"),
+    )
+    .await;
+
+    let progress = MigrationProgress::default();
+    progress.begin(MigrationStage::Schema, 1);
+    progress.begin_step("title content certifications");
+    let mut tx = pool.begin().await.unwrap();
+    let counts = convert_json_column_sqlite(&mut tx, JsonColumn::TitleCertifications, &progress)
+        .await
+        .expect("the conversion should run");
+    tx.commit().await.unwrap();
+    assert_eq!(
+        counts,
+        JsonColumnCounts {
+            source_rows: 7,
+            malformed_documents: 2,
+            skipped_entries: 2,
+        }
+    );
+    assert_eq!(
+        progress.snapshot().and_then(|snapshot| snapshot.rows),
+        Some(RowProgress {
+            completed: 7,
+            total: 7,
+        })
+    );
+}
+
+/// More rows than one batch, with a title's ratings across the boundary.
+#[tokio::test]
+async fn batches_neither_skip_nor_repeat_a_row() {
+    let pool = pool_before().await;
+    exec(&pool, "PRAGMA foreign_keys = OFF;").await;
+    exec(
+        &pool,
+        r#"WITH RECURSIVE n(i) AS (SELECT 0 UNION ALL SELECT i + 1 FROM n WHERE i < 1202)
+           INSERT INTO title_content_ratings (title_id, sort_index, country, certifications_json)
+           SELECT printf('title-%04d', i / 7), i % 7, 'US',
+                  json_array(json_object('value', CAST(i AS TEXT), 'source', 'tmdb'))
+             FROM n;"#,
+    )
+    .await;
+
+    upgrade(&pool).await;
+
+    let (rows, distinct, sum): (i64, i64, i64) = sqlx::query_as(
+        "SELECT COUNT(*), COUNT(DISTINCT value), SUM(CAST(value AS INTEGER))
+           FROM title_content_certifications",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!((rows, distinct, sum), (1_203, 1_203, 723_003));
+}

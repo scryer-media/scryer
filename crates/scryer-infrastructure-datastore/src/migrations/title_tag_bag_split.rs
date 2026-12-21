@@ -209,15 +209,16 @@ pub struct TitleBagSplitCounts {
 }
 
 #[derive(Clone, Debug)]
-enum Val {
+pub(super) enum Val {
     Text(Option<String>),
     Bool(Option<bool>),
     F64(Option<f64>),
     I64(i64),
+    OptI64(Option<i64>),
     Now,
 }
 
-enum SplitTx<'a, 'c> {
+pub(super) enum SplitTx<'a, 'c> {
     Sqlite(&'a mut sqlx::Transaction<'c, sqlx::Sqlite>),
     Postgres(&'a mut sqlx::Transaction<'c, sqlx::Postgres>),
 }
@@ -225,14 +226,14 @@ enum SplitTx<'a, 'c> {
 /// Every statement below is built from this file's own table, column and
 /// placeholder text; each stored value is bound, never spliced in.
 impl SplitTx<'_, '_> {
-    fn placeholder(&self, index: usize) -> String {
+    pub(super) fn placeholder(&self, index: usize) -> String {
         match self {
             Self::Sqlite(_) => format!("?{index}"),
             Self::Postgres(_) => format!("${index}"),
         }
     }
 
-    async fn count(&mut self, table: &'static str) -> AppResult<u64> {
+    pub(super) async fn count(&mut self, table: &'static str) -> AppResult<u64> {
         let sql = format!("SELECT COUNT(*) AS row_count FROM {table}");
         let count: i64 = match self {
             Self::Sqlite(tx) => sqlx::query(sqlx::AssertSqlSafe(sql))
@@ -296,7 +297,7 @@ impl SplitTx<'_, '_> {
         }
     }
 
-    async fn execute(&mut self, sql: String, values: Vec<Val>) -> AppResult<()> {
+    pub(super) async fn execute(&mut self, sql: String, values: Vec<Val>) -> AppResult<()> {
         match self {
             Self::Sqlite(tx) => {
                 let mut query = sqlx::query(sqlx::AssertSqlSafe(sql));
@@ -306,6 +307,7 @@ impl SplitTx<'_, '_> {
                         Val::Bool(flag) => query.bind(flag),
                         Val::F64(number) => query.bind(number),
                         Val::I64(number) => query.bind(number),
+                        Val::OptI64(number) => query.bind(number),
                         Val::Now => query.bind(chrono::Utc::now().to_rfc3339()),
                     };
                 }
@@ -319,6 +321,7 @@ impl SplitTx<'_, '_> {
                         Val::Bool(flag) => query.bind(flag),
                         Val::F64(number) => query.bind(number),
                         Val::I64(number) => query.bind(number),
+                        Val::OptI64(number) => query.bind(number),
                         Val::Now => query.bind(chrono::Utc::now()),
                     };
                 }
@@ -381,7 +384,7 @@ impl SplitTx<'_, '_> {
 
     /// `INSERT INTO table (columns) VALUES (...), (...) <suffix>`, a chunk of
     /// rows per statement.
-    async fn insert_rows(
+    pub(super) async fn insert_rows(
         &mut self,
         table: &'static str,
         columns: &[&str],
@@ -735,7 +738,7 @@ async fn write_search_overrides(
     .await
 }
 
-fn repo_err(error: impl std::fmt::Display) -> AppError {
+pub(super) fn repo_err(error: impl std::fmt::Display) -> AppError {
     AppError::Repository(error.to_string())
 }
 

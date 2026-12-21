@@ -34,6 +34,7 @@ pub mod hook_ids;
 mod imdb_user_list_follows_upgrade_tests;
 #[cfg(test)]
 mod initial_auth_tests;
+pub mod json_column_rows;
 pub mod known_bad;
 #[cfg(test)]
 mod legacy_monitor_snapshot_upgrade_tests;
@@ -1099,6 +1100,11 @@ async fn run_rust_hook(
         )
         .await
         .map(drop);
+    }
+    if let Some(column) = json_column_rows::column_for_hook_id(&hook_id) {
+        return json_column_rows::convert_json_column_sqlite(tx, column, &hook_context.progress)
+            .await
+            .map(drop);
     }
     match hook_id.as_str() {
         "migrate_jellyfin_notification_channels_to_media_server_targets" => {

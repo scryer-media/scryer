@@ -1,0 +1,281 @@
+//! JSON columns whose contents move to rows of their own.
+//!
+//! - 0405 `title_content_ratings.certifications_json` becomes
+//!   `title_content_certifications`.
+//!
+//! Source rows are read in key order, a batch at a time, and written with
+//! multi-row statements, so no table is loaded into memory and no write runs
+//! per row. Each migration runs in its own transaction: a kill rolls it back
+//! and the next start runs it again from the beginning. The old columns are
+//! left exactly as they were.
+//!
+//! A document is read entry by entry, the way the SQL that walked it did: one
+//! that is not the expected JSON shape holds nothing, and an entry of another
+//! shape is left out. Neither fails the upgrade; both are counted and logged.
+
+use scryer_application::AppResult;
+use serde_json::Value;
+use sqlx::Row;
+
+use super::MigrationProgress;
+use super::title_tag_bag_split::{SplitTx, Val, repo_err};
+
+/// Source rows read per batch.
+const SOURCE_BATCH: i64 = 500;
+
+/// One JSON column; one migration each.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum JsonColumn {
+    TitleCertifications,
+}
+
+/// The column a migration hook id converts, if it is one of these.
+pub fn column_for_hook_id(hook_id: &str) -> Option<JsonColumn> {
+    Some(match hook_id {
+        "convert_title_content_certifications" => JsonColumn::TitleCertifications,
+        _ => return None,
+    })
+}
+
+/// What a conversion read and what it left out.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct JsonColumnCounts {
+    pub source_rows: u64,
+    /// Documents that are not the JSON shape the column holds.
+    pub malformed_documents: u64,
+    /// Entries inside a readable document that are not of the shape it holds.
+    pub skipped_entries: u64,
+}
+
+/// One source row: its key and its document.
+struct SourceRow {
+    /// The first key column.
+    owner: String,
+    /// The second key column where it is text, or the text the rows carry.
+    part: String,
+    /// The second key column where it is a number.
+    part_index: i64,
+    document: Option<String>,
+}
+
+impl JsonColumn {
+    fn source_table(self) -> &'static str {
+        match self {
+            Self::TitleCertifications => "title_content_ratings",
+        }
+    }
+
+    /// The next batch after the key bound first, in key order.
+    fn batch_sql(self, tx: &SplitTx<'_, '_>) -> String {
+        let bind = |index| tx.placeholder(index);
+        match self {
+            Self::TitleCertifications => format!(
+                "SELECT title_id AS owner, country AS part,
+                        CAST(sort_index AS BIGINT) AS part_index,
+                        certifications_json AS document
+                   FROM title_content_ratings
+                  WHERE (title_id, sort_index) > ({}, {})
+                  ORDER BY title_id, title_content_ratings.sort_index
+                  LIMIT {}",
+                bind(1),
+                bind(2),
+                bind(3)
+            ),
+        }
+    }
+
+    /// The binds of [`Self::batch_sql`] for the rows after `after`.
+    fn batch_binds(self, after: Option<&SourceRow>) -> Vec<Bind> {
+        let owner = Bind::Text(after.map(|row| row.owner.clone()).unwrap_or_default());
+        match self {
+            Self::TitleCertifications => vec![
+                owner,
+                Bind::I64(after.map_or(i64::from(i32::MIN), |row| row.part_index)),
+                Bind::I64(SOURCE_BATCH),
+            ],
+        }
+    }
+}
+
+enum Bind {
+    Text(String),
+    I64(i64),
+}
+
+/// Fetches one batch. The statement is this file's own text; every stored
+/// value is bound.
+async fn source_batch(
+    tx: &mut SplitTx<'_, '_>,
+    sql: String,
+    binds: Vec<Bind>,
+) -> AppResult<Vec<SourceRow>> {
+    macro_rules! fetch {
+        ($tx:expr) => {{
+            let mut query = sqlx::query(sqlx::AssertSqlSafe(sql));
+            for bind in binds {
+                query = match bind {
+                    Bind::Text(text) => query.bind(text),
+                    Bind::I64(number) => query.bind(number),
+                };
+            }
+            query
+                .fetch_all(&mut ***$tx)
+                .await
+                .map_err(repo_err)?
+                .iter()
+                .map(|row| {
+                    Ok(SourceRow {
+                        owner: row.try_get("owner").map_err(repo_err)?,
+                        part: row.try_get("part").map_err(repo_err)?,
+                        part_index: row.try_get("part_index").map_err(repo_err)?,
+                        document: row.try_get("document").map_err(repo_err)?,
+                    })
+                })
+                .collect()
+        }};
+    }
+    match tx {
+        SplitTx::Sqlite(tx) => fetch!(tx),
+        SplitTx::Postgres(tx) => fetch!(tx),
+    }
+}
+
+pub async fn convert_json_column_sqlite(
+    tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
+    column: JsonColumn,
+    progress: &MigrationProgress,
+) -> AppResult<JsonColumnCounts> {
+    convert_json_column(&mut SplitTx::Sqlite(tx), column, progress).await
+}
+
+pub async fn convert_json_column_postgres(
+    tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+    column: JsonColumn,
+    progress: &MigrationProgress,
+) -> AppResult<JsonColumnCounts> {
+    convert_json_column(&mut SplitTx::Postgres(tx), column, progress).await
+}
+
+async fn convert_json_column(
+    tx: &mut SplitTx<'_, '_>,
+    column: JsonColumn,
+    progress: &MigrationProgress,
+) -> AppResult<JsonColumnCounts> {
+    let mut counts = JsonColumnCounts::default();
+    let total = tx.count(column.source_table()).await?;
+    progress.begin_rows(usize::try_from(total).unwrap_or(usize::MAX));
+    let mut after: Option<SourceRow> = None;
+    loop {
+        let sql = column.batch_sql(tx);
+        let batch = source_batch(tx, sql, column.batch_binds(after.as_ref())).await?;
+        if batch.is_empty() {
+            break;
+        }
+        let batch_len = batch.len();
+        counts.source_rows += batch_len as u64;
+        match column {
+            JsonColumn::TitleCertifications => {
+                write_title_certifications(tx, &batch, &mut counts).await?;
+            }
+        }
+        after = batch.into_iter().last();
+        progress.advance_rows(batch_len);
+    }
+    tracing::info!(
+        table = column.source_table(),
+        source_rows = counts.source_rows,
+        malformed_documents = counts.malformed_documents,
+        skipped_entries = counts.skipped_entries,
+        "JSON column moved to rows"
+    );
+    Ok(counts)
+}
+
+/// The entries of a document that should be a JSON array. NULL and blank text
+/// are an empty one.
+fn array_entries(document: Option<&str>, counts: &mut JsonColumnCounts) -> Vec<Value> {
+    let text = document.unwrap_or_default().trim();
+    if text.is_empty() {
+        return Vec::new();
+    }
+    match scryer_codec::json::from_str::<Value>(text) {
+        Ok(Value::Array(entries)) => entries,
+        Ok(_) | Err(_) => {
+            counts.malformed_documents += 1;
+            Vec::new()
+        }
+    }
+}
+
+/// A JSON scalar as the text SQL read from it. A NUL, which Postgres text
+/// cannot hold, is dropped.
+fn scalar_text(value: Option<&Value>) -> String {
+    match value {
+        Some(Value::String(text)) => text.replace('\0', ""),
+        Some(Value::Number(number)) => number.to_string(),
+        _ => String::new(),
+    }
+}
+
+fn whole_number(value: Option<&Value>) -> Option<i64> {
+    value
+        .and_then(Value::as_i64)
+        .filter(|number| i32::try_from(*number).is_ok())
+}
+
+fn position(index: usize) -> i64 {
+    i64::try_from(index).unwrap_or(i64::MAX)
+}
+
+/// The rows of one country's certifications, `[position, country, value,
+/// source, release_type]`, each at its place in the document.
+fn certification_rows(
+    entries: &[Value],
+    country: &str,
+    counts: &mut JsonColumnCounts,
+) -> Vec<Vec<Val>> {
+    let mut rows = Vec::with_capacity(entries.len());
+    for (index, entry) in entries.iter().enumerate() {
+        let Value::Object(fields) = entry else {
+            counts.skipped_entries += 1;
+            continue;
+        };
+        rows.push(vec![
+            Val::I64(position(index)),
+            Val::Text(Some(country.to_owned())),
+            Val::Text(Some(scalar_text(fields.get("value")))),
+            Val::Text(Some(scalar_text(fields.get("source")))),
+            Val::OptI64(whole_number(fields.get("release_type"))),
+        ]);
+    }
+    rows
+}
+
+const CERTIFICATION_COLUMNS: [&str; 5] = ["position", "country", "value", "source", "release_type"];
+
+async fn write_title_certifications(
+    tx: &mut SplitTx<'_, '_>,
+    batch: &[SourceRow],
+    counts: &mut JsonColumnCounts,
+) -> AppResult<()> {
+    let mut rows = Vec::new();
+    for source in batch {
+        let entries = array_entries(source.document.as_deref(), counts);
+        for certification in certification_rows(&entries, &source.part, counts) {
+            let mut row = vec![
+                Val::Text(Some(source.owner.clone())),
+                Val::I64(source.part_index),
+            ];
+            row.extend(certification);
+            rows.push(row);
+        }
+    }
+    let mut columns = vec!["title_id", "sort_index"];
+    columns.extend(CERTIFICATION_COLUMNS);
+    tx.insert_rows("title_content_certifications", &columns, rows, "")
+        .await
+}
+
+#[cfg(test)]
+#[path = "json_column_rows_tests.rs"]
+mod tests;
