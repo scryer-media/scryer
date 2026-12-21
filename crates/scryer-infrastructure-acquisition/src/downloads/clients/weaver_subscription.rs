@@ -1346,6 +1346,19 @@ mod tests {
                 .expect("queueSnapshots");
             assert_eq!(snapshot.items.len() as u64, count);
             assert_eq!(snapshot.items.last().map(|item| item.id), Some(count));
+            for (index, decoded) in snapshot.items.iter().enumerate() {
+                assert_eq!(decoded.id, index as u64 + 1);
+                assert_eq!(decoded.name, "Synthetic Show Case3");
+                assert_eq!(
+                    decoded.original_title.as_deref(),
+                    Some("Synthetic.Show.Case3.1080p.WEB-DL.AV1-GRP")
+                );
+                assert_eq!(decoded.state, WeaverQueueState::Downloading);
+                assert_eq!(decoded.progress_percent, 1.0);
+                assert_eq!(decoded.total_bytes, 100);
+                assert!(decoded.attributes.is_empty());
+                assert_eq!(decoded.created_at.to_rfc3339(), "2024-01-01T00:00:00+00:00");
+            }
         }
         let malformed = format!(
             r#"{{"type":"next","id":"snapshot","payload":{{"data":5}},"pad":"{}"}}"#,
