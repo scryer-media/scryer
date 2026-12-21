@@ -7,7 +7,7 @@ license = "GPL-3.0-only"
 repository = "https://github.com/scryer-media/scryer"
 
 [dependencies]
-scryer-plugin-sdk = { version = "3.23.0", path = "../scryer-plugin-sdk" }
+scryer-plugin-sdk = { version = "3.20.0", path = "../scryer-plugin-sdk" }
 httpdate = "1"
 quick-xml = { workspace = true }
 serde = { workspace = true }

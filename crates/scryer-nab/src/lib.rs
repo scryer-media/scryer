@@ -234,6 +234,16 @@ impl Default for NewznabHttpBehavior {
     }
 }
 
+/// Whether the configured indexer asks for IMDb ids as `tt0123456`.
+pub fn canonical_imdb_ids_configured<C: NabContext>(ctx: &C) -> bool {
+    ctx.config_get("imdb_id_format").is_some_and(|value| {
+        matches!(
+            value.trim().to_ascii_lowercase().as_str(),
+            "canonical" | "tt"
+        )
+    })
+}
+
 impl NewznabConfig {
     /// Read configuration from the descriptor-bound config keys and the
     /// provider profile of the operation's context.
@@ -314,12 +324,7 @@ impl NewznabConfig {
         if let Some(interval) = configured("request_interval_ms") {
             http_behavior.pre_request_delay = request_interval_from_config(Some(&interval));
         }
-        http_behavior.canonical_imdb_ids = ctx.config_get("imdb_id_format").is_some_and(|value| {
-        matches!(
-            value.trim().to_ascii_lowercase().as_str(),
-            "canonical" | "tt"
-        )
-    });
+        http_behavior.canonical_imdb_ids = canonical_imdb_ids_configured(ctx);
         Ok(Self {
             base_url,
             api_key,
