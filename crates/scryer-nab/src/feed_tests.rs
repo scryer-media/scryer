@@ -407,3 +407,109 @@ fn the_provider_profile_reaches_the_extractor() {
         Some(&serde_json::Value::from(false))
     );
 }
+
+#[test]
+fn a_malformed_page_holding_an_item_is_a_failure_not_an_empty_answer() {
+    // The reader stops at the bare `<` before the item; the page still holds
+    // one, so the search reports the malformed answer instead of falling back.
+    let body = "<rss><channel><description>a < b</description>\
+                <item><title>Example</title></item></channel></rss>";
+    let parsed = read(body);
+    assert!(parsed.page.is_err());
+    assert!(!parsed.looks_empty);
+    // A malformed page with no item anywhere reads as empty, as it always has.
+    let parsed = read("<rss><channel><description>a < b</description></channel></rss>");
+    assert!(parsed.page.is_err());
+    assert!(parsed.looks_empty);
+}
+
+fn decode_item(body: &str) -> JsonItem<'_> {
+    crate::codec::decode_json_str_seed(body, std::marker::PhantomData::<JsonItem<'_>>)
+        .expect("a JSON item")
+}
+
+fn is_borrowed(text: Option<&Text<'_>>) -> bool {
+    matches!(text, Some(Text(Cow::Borrowed(_))))
+}
+
+#[test]
+fn json_strings_borrow_from_the_body_unless_escaped() {
+    let item = decode_item(
+        r#"{"title":"Example.Release","guid":"example-1","link":"https://example.invalid/1",
+            "attr":[{"@attributes":{"name":"size","value":"1024"}}],
+            "category":["2000","2040"],
+            "comments":"Example \"quoted\""}"#,
+    );
+    assert!(is_borrowed(item.title.as_ref()));
+    assert!(is_borrowed(item.guid.as_ref()));
+    assert!(is_borrowed(item.link.as_ref()));
+    let attrs = item.attr.expect("attrs").into_iter().collect::<Vec<_>>();
+    let attr = attrs[0].attributes.as_ref().expect("attr");
+    assert!(is_borrowed(attr.name.as_ref()));
+    assert!(is_borrowed(attr.value.as_ref()));
+    for category in item.category.expect("categories").into_iter() {
+        assert!(matches!(category, Text(Cow::Borrowed(_))));
+    }
+    // An escape cannot be borrowed: the decoded value is owned.
+    assert!(
+        matches!(item.comments, Some(Text(Cow::Owned(ref text))) if text == "Example \"quoted\"")
+    );
+}
+
+#[test]
+fn json_items_past_the_limit_are_counted_and_validated_but_not_built() {
+    let body = r#"{"channel":{"item":[{"title":"One"},{"title":"Two"},{"title":"Three"}]}}"#;
+    let parsed = parse_feed(body, options(1));
+    let page = parsed.page.expect("a page");
+    assert_eq!(page.item_count, 3);
+    assert_eq!(page.results.len(), 1);
+    assert_eq!(page.results[0].title, "One");
+    assert!(page.overflow.is_empty());
+
+    // A malformed item past the limit still fails the whole page.
+    let body = r#"{"channel":{"item":[{"title":"One"},{"title":["not","text"]}]}}"#;
+    let failure = parse_feed(body, options(1))
+        .page
+        .expect_err("a malformed page");
+    assert_eq!(
+        failure.kind,
+        IndexerSearchInvalidResponseKind::MalformedBody
+    );
+}
+
+#[test]
+fn a_json_number_in_a_string_field_fails_the_page() {
+    for body in [
+        r#"{"channel":{"item":{"title":1917}}}"#,
+        r#"{"channel":{"item":{"title":"Example","guid":42}}}"#,
+        r#"{"channel":{"item":{"title":"Example","attr":{"@attributes":{"name":"size","value":1024}}}}}"#,
+    ] {
+        let failure = failure(body);
+        assert_eq!(
+            failure.kind,
+            IndexerSearchInvalidResponseKind::MalformedBody,
+            "{body}"
+        );
+        assert!(
+            matches!(failure.detail, FeedFailureDetail::Json(_)),
+            "{body}"
+        );
+    }
+}
+
+#[test]
+fn json_duplicate_keys_and_null_values_keep_their_outcomes() {
+    assert!(matches!(
+        failure(r#"{"channel":{},"channel":{}}"#).detail,
+        FeedFailureDetail::Json(_)
+    ));
+    assert!(matches!(
+        failure(r#"{"limits":{},"apilimits":{},"channel":{}}"#).detail,
+        FeedFailureDetail::Json(_)
+    ));
+    assert!(matches!(
+        failure(r#"{"channel":null}"#).detail,
+        FeedFailureDetail::MissingJsonChannel
+    ));
+    assert_eq!(page(r#"{"channel":{"item":null}}"#).item_count, 0);
+}

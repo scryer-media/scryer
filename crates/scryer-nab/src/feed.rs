@@ -221,20 +221,17 @@ pub(crate) fn parse_feed_as(
     let incompatible = trimmed.starts_with("<!DOCTYPE html")
         || trimmed.starts_with("<html")
         || (format == FeedFormat::Json && !trimmed.starts_with('{'));
-    let (provider_error, page, saw_item) = match format {
+    let (provider_error, page) = match format {
         FeedFormat::Xml => read_xml(body, options),
-        FeedFormat::Json => {
-            let (provider_error, page) = read_json(body, options);
-            (provider_error, page, false)
-        }
+        FeedFormat::Json => read_json(body, options),
     };
     let looks_empty = if trimmed.starts_with('{') {
         page.as_ref().is_ok_and(|page| page.item_count == 0)
     } else if trimmed.starts_with('<') {
-        match format {
-            FeedFormat::Xml => !saw_item,
-            FeedFormat::Json => !trimmed.contains("<item"),
-        }
+        // Over the whole body, not the elements read before a reader error:
+        // a malformed page that holds an item is a failure, never an empty
+        // answer to fall back from.
+        !trimmed.contains("<item")
     } else {
         true
     };
@@ -477,16 +474,11 @@ fn xml_provider_error(element: &quick_xml::events::BytesStart<'_>) -> Option<Pro
     }
 }
 
-/// Read an XML body: the provider error, the page, and whether any element
-/// named like an item was seen.
+/// Read an XML body: the provider error and the page.
 fn read_xml(
     body: &str,
     options: FeedOptions<'_>,
-) -> (
-    Option<ProviderError>,
-    Result<FeedPage, FeedFailureDetail>,
-    bool,
-) {
+) -> (Option<ProviderError>, Result<FeedPage, FeedFailureDetail>) {
     // Text is not trimmed per event: an element's content arrives as several
     // events split at every entity, so the whitespace around `&amp;` belongs
     // to the value. It is trimmed once, when the element closes.
@@ -505,7 +497,6 @@ fn read_xml(
     let mut saw_channel = false;
     let mut saw_rss_end = false;
     let mut saw_channel_end = false;
-    let mut saw_item = false;
 
     loop {
         let event = match reader.read_event() {
@@ -519,7 +510,6 @@ fn read_xml(
             }
         };
         if let Event::Start(element) | Event::Empty(element) = &event {
-            saw_item = saw_item || element.name().as_ref().starts_with("item");
             if provider_error.is_none() {
                 provider_error = xml_provider_error(element);
             }
@@ -639,7 +629,7 @@ fn read_xml(
     } else {
         Ok(page)
     };
-    (provider_error, page, saw_item)
+    (provider_error, page)
 }
 
 fn category_attribute(value: String) -> PluginReleaseAttribute {
@@ -709,13 +699,6 @@ fn apply_enclosure(element: &quick_xml::events::BytesStart<'_>, item: &mut XmlIt
 // JSON
 // ---------------------------------------------------------------------------
 
-/// Decode one JSON document into `T`.
-///
-/// The only JSON decoder entry point for feed bodies.
-fn decode_json<'a, T: Deserialize<'a>>(body: &'a str) -> Result<T, String> {
-    crate::codec::decode_json_str(body).map_err(|error| error.to_string())
-}
-
 /// A value the provider writes either alone or as an array of them.
 enum OneOrMany<T> {
     One(T),
@@ -774,16 +757,54 @@ impl<'de, T: Deserialize<'de>> Deserialize<'de> for OneOrMany<T> {
     }
 }
 
-type Text<'a> = Cow<'a, str>;
+/// A JSON string, borrowed from the body unless it holds an escape.
+///
+/// serde borrows only into a field typed exactly `Cow<str>`; inside `Option`
+/// or [`OneOrMany`] a `Cow` would always be owned. This visitor keeps the
+/// borrow wherever the string sits.
+#[derive(Debug)]
+struct Text<'a>(Cow<'a, str>);
 
-#[derive(Deserialize)]
-struct JsonEnvelope<'a> {
-    #[serde(borrow)]
-    channel: Option<JsonChannel<'a>>,
-    #[serde(borrow)]
-    error: Option<JsonAttributesNode<JsonErrorAttrs<'a>>>,
-    #[serde(default, alias = "apilimits", borrow)]
-    limits: Option<JsonLimitsNode<'a>>,
+impl Text<'_> {
+    fn into_owned(self) -> String {
+        self.0.into_owned()
+    }
+}
+
+impl std::ops::Deref for Text<'_> {
+    type Target = str;
+
+    fn deref(&self) -> &str {
+        &self.0
+    }
+}
+
+impl<'de: 'a, 'a> Deserialize<'de> for Text<'a> {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        struct TextVisitor;
+
+        impl<'de> Visitor<'de> for TextVisitor {
+            type Value = Cow<'de, str>;
+
+            fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+                formatter.write_str("a string")
+            }
+
+            fn visit_borrowed_str<E: de::Error>(self, value: &'de str) -> Result<Self::Value, E> {
+                Ok(Cow::Borrowed(value))
+            }
+
+            fn visit_str<E: de::Error>(self, value: &str) -> Result<Self::Value, E> {
+                Ok(Cow::Owned(value.to_owned()))
+            }
+
+            fn visit_string<E: de::Error>(self, value: String) -> Result<Self::Value, E> {
+                Ok(Cow::Owned(value))
+            }
+        }
+
+        deserializer.deserialize_str(TextVisitor).map(Text)
+    }
 }
 
 #[derive(Deserialize)]
@@ -808,14 +829,6 @@ struct JsonLimitsAttrs<'a> {
     grab_current: Option<Text<'a>>,
     #[serde(default, alias = "grabmax", borrow)]
     grab_max: Option<Text<'a>>,
-}
-
-#[derive(Deserialize)]
-struct JsonChannel<'a> {
-    #[serde(borrow)]
-    item: Option<OneOrMany<JsonItem<'a>>>,
-    #[serde(borrow)]
-    account: Option<JsonAttributesNode<JsonAccountAttrs<'a>>>,
 }
 
 #[derive(Deserialize)]
@@ -874,24 +887,234 @@ struct JsonErrorAttrs<'a> {
     description: Option<Text<'a>>,
 }
 
+/// Where decoded items go: straight into the page, one at a time, so items
+/// past the limit are validated and counted but never built or held.
+struct ItemSink<'p, 'o> {
+    page: &'p mut FeedPage,
+    pairs: &'p mut Vec<(String, String)>,
+    options: FeedOptions<'o>,
+}
+
+impl ItemSink<'_, '_> {
+    fn reborrow(&mut self) -> ItemSink<'_, '_> {
+        ItemSink {
+            page: self.page,
+            pairs: self.pairs,
+            options: self.options,
+        }
+    }
+
+    fn accept(&mut self, item: JsonItem<'_>) {
+        // The limit counts items, titled or not, the way a JSON page is cut.
+        self.page.item_count += 1;
+        let within_limit = self.page.item_count <= self.options.limit;
+        if !within_limit && !self.options.keep_overflow {
+            return;
+        }
+        if let Some(result) = json_result(item, self.pairs, self.options) {
+            if within_limit {
+                self.page.results.push(result);
+            } else {
+                self.page.overflow.push(result);
+            }
+        }
+    }
+}
+
+/// Everything the document holds besides its items.
+#[derive(Default)]
+struct JsonEnvelopeParts<'a> {
+    /// `None` when the document has no `channel`, or a null one.
+    channel: Option<JsonChannelParts<'a>>,
+    error: Option<JsonAttributesNode<JsonErrorAttrs<'a>>>,
+    limits: Option<JsonLimitsNode<'a>>,
+}
+
+#[derive(Default)]
+struct JsonChannelParts<'a> {
+    account: Option<JsonAttributesNode<JsonAccountAttrs<'a>>>,
+}
+
+/// Fail on a key the document carries twice, as a derived decoder would.
+fn first_time<E: de::Error>(seen: &mut bool, field: &'static str) -> Result<(), E> {
+    if std::mem::replace(seen, true) {
+        Err(E::duplicate_field(field))
+    } else {
+        Ok(())
+    }
+}
+
+/// The document: `channel`, `error` and `limits` (or `apilimits`).
+struct EnvelopeSeed<'p, 'o>(ItemSink<'p, 'o>);
+
+impl<'de> de::DeserializeSeed<'de> for EnvelopeSeed<'_, '_> {
+    type Value = JsonEnvelopeParts<'de>;
+
+    fn deserialize<D: Deserializer<'de>>(self, deserializer: D) -> Result<Self::Value, D::Error> {
+        deserializer.deserialize_map(self)
+    }
+}
+
+impl<'de> Visitor<'de> for EnvelopeSeed<'_, '_> {
+    type Value = JsonEnvelopeParts<'de>;
+
+    fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str("a Newznab JSON document")
+    }
+
+    fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Self::Value, A::Error> {
+        let mut sink = self.0;
+        let mut parts = JsonEnvelopeParts::default();
+        let (mut channel, mut error, mut limits) = (false, false, false);
+        while let Some(key) = map.next_key::<Text<'de>>()? {
+            match &*key {
+                "channel" => {
+                    first_time(&mut channel, "channel")?;
+                    parts.channel = map.next_value_seed(ChannelSeed(sink.reborrow()))?;
+                }
+                "error" => {
+                    first_time(&mut error, "error")?;
+                    parts.error = map.next_value()?;
+                }
+                "limits" | "apilimits" => {
+                    first_time(&mut limits, "limits")?;
+                    parts.limits = map.next_value()?;
+                }
+                _ => {
+                    map.next_value::<de::IgnoredAny>()?;
+                }
+            }
+        }
+        Ok(parts)
+    }
+}
+
+/// The `channel` value: null, or an object with `item` and `account`.
+struct ChannelSeed<'p, 'o>(ItemSink<'p, 'o>);
+
+impl<'de> de::DeserializeSeed<'de> for ChannelSeed<'_, '_> {
+    type Value = Option<JsonChannelParts<'de>>;
+
+    fn deserialize<D: Deserializer<'de>>(self, deserializer: D) -> Result<Self::Value, D::Error> {
+        deserializer.deserialize_option(self)
+    }
+}
+
+impl<'de> Visitor<'de> for ChannelSeed<'_, '_> {
+    type Value = Option<JsonChannelParts<'de>>;
+
+    fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str("a channel object or null")
+    }
+
+    fn visit_none<E: de::Error>(self) -> Result<Self::Value, E> {
+        Ok(None)
+    }
+
+    fn visit_unit<E: de::Error>(self) -> Result<Self::Value, E> {
+        Ok(None)
+    }
+
+    fn visit_some<D: Deserializer<'de>>(self, deserializer: D) -> Result<Self::Value, D::Error> {
+        deserializer.deserialize_map(self)
+    }
+
+    fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Self::Value, A::Error> {
+        let mut sink = self.0;
+        let mut parts = JsonChannelParts::default();
+        let (mut item, mut account) = (false, false);
+        while let Some(key) = map.next_key::<Text<'de>>()? {
+            match &*key {
+                "item" => {
+                    first_time(&mut item, "item")?;
+                    map.next_value_seed(ItemsSeed(sink.reborrow()))?;
+                }
+                "account" => {
+                    first_time(&mut account, "account")?;
+                    parts.account = map.next_value()?;
+                }
+                _ => {
+                    map.next_value::<de::IgnoredAny>()?;
+                }
+            }
+        }
+        Ok(Some(parts))
+    }
+}
+
+/// The `item` value: null, one item, or an array of them, each handed to the
+/// sink as soon as it is decoded.
+struct ItemsSeed<'p, 'o>(ItemSink<'p, 'o>);
+
+impl<'de> de::DeserializeSeed<'de> for ItemsSeed<'_, '_> {
+    type Value = ();
+
+    fn deserialize<D: Deserializer<'de>>(self, deserializer: D) -> Result<(), D::Error> {
+        deserializer.deserialize_option(self)
+    }
+}
+
+impl<'de> Visitor<'de> for ItemsSeed<'_, '_> {
+    type Value = ();
+
+    fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str("an item, an array of items or null")
+    }
+
+    fn visit_none<E: de::Error>(self) -> Result<(), E> {
+        Ok(())
+    }
+
+    fn visit_unit<E: de::Error>(self) -> Result<(), E> {
+        Ok(())
+    }
+
+    fn visit_some<D: Deserializer<'de>>(self, deserializer: D) -> Result<(), D::Error> {
+        deserializer.deserialize_any(self)
+    }
+
+    fn visit_seq<A: SeqAccess<'de>>(self, mut seq: A) -> Result<(), A::Error> {
+        let mut sink = self.0;
+        while let Some(item) = seq.next_element::<JsonItem<'de>>()? {
+            sink.accept(item);
+        }
+        Ok(())
+    }
+
+    fn visit_map<A: MapAccess<'de>>(self, map: A) -> Result<(), A::Error> {
+        let mut sink = self.0;
+        sink.accept(JsonItem::deserialize(
+            de::value::MapAccessDeserializer::new(map),
+        )?);
+        Ok(())
+    }
+}
+
 fn read_json(
     body: &str,
     options: FeedOptions<'_>,
 ) -> (Option<ProviderError>, Result<FeedPage, FeedFailureDetail>) {
-    let envelope: JsonEnvelope<'_> = match decode_json(body) {
-        Ok(envelope) => envelope,
-        Err(error) => return (None, Err(FeedFailureDetail::Json(error))),
+    let mut page = FeedPage::default();
+    let mut pairs = Vec::new();
+    let sink = ItemSink {
+        page: &mut page,
+        pairs: &mut pairs,
+        options,
     };
-    let JsonEnvelope {
+    let parts = match crate::codec::decode_json_str_seed(body, EnvelopeSeed(sink)) {
+        Ok(parts) => parts,
+        Err(error) => return (None, Err(FeedFailureDetail::Json(error.to_string()))),
+    };
+    let JsonEnvelopeParts {
         channel,
         error,
         limits,
-    } = envelope;
+    } = parts;
 
     let provider_error = match error.and_then(|error| error.attributes) {
         Some(attrs) => Some(ProviderError::from_parts(
-            attrs.code.map(Cow::into_owned),
-            attrs.description.map(Cow::into_owned),
+            attrs.code.map(Text::into_owned),
+            attrs.description.map(Text::into_owned),
         )),
         None => channel
             .as_ref()
@@ -901,7 +1124,10 @@ fn read_json(
             .and_then(ProviderError::from_account_status),
     };
 
-    let limits = limits
+    if channel.is_none() {
+        return (provider_error, Err(FeedFailureDetail::MissingJsonChannel));
+    }
+    page.limits = limits
         .map(|node| {
             let attrs = node.attributes.unwrap_or_default();
             let number = |value: Option<Text<'_>>| value.and_then(|value| value.parse().ok());
@@ -913,33 +1139,6 @@ fn read_json(
             }
         })
         .unwrap_or_default();
-
-    let Some(channel) = channel else {
-        return (provider_error, Err(FeedFailureDetail::MissingJsonChannel));
-    };
-    let mut page = FeedPage {
-        limits,
-        ..FeedPage::default()
-    };
-    let Some(items) = channel.item else {
-        return (provider_error, Ok(page));
-    };
-    let mut pairs = Vec::new();
-    // The limit counts items, titled or not, the way a JSON page is cut.
-    for item in items.into_iter() {
-        page.item_count += 1;
-        let within_limit = page.item_count <= options.limit;
-        if !within_limit && !options.keep_overflow {
-            continue;
-        }
-        if let Some(result) = json_result(item, &mut pairs, options) {
-            if within_limit {
-                page.results.push(result);
-            } else {
-                page.overflow.push(result);
-            }
-        }
-    }
     (provider_error, Ok(page))
 }
 
@@ -952,11 +1151,11 @@ fn json_result(
     let enclosure = item.enclosure.and_then(|node| node.attributes);
     let (download_url, size_bytes, enclosure_type) = match enclosure {
         Some(attrs) => (
-            attrs.url.map(Cow::into_owned),
+            attrs.url.map(Text::into_owned),
             attrs
                 .length
                 .and_then(|length| length.replace(',', "").parse::<i64>().ok()),
-            attrs.mime_type.map(Cow::into_owned),
+            attrs.mime_type.map(Text::into_owned),
         ),
         None => (None, None, None),
     };
@@ -995,10 +1194,10 @@ fn json_result(
 
     let fields = ItemFields {
         title,
-        guid: item.guid.map(Cow::into_owned),
-        link: item.link.map(Cow::into_owned),
-        comments: item.comments.map(Cow::into_owned),
-        pub_date: item.pub_date.map(Cow::into_owned),
+        guid: item.guid.map(Text::into_owned),
+        link: item.link.map(Text::into_owned),
+        comments: item.comments.map(Text::into_owned),
+        pub_date: item.pub_date.map(Text::into_owned),
         download_url,
         size_bytes,
         enclosure_type,
@@ -1031,7 +1230,7 @@ pub(crate) fn parse_newznab_xml(
     limit: usize,
     extract: MetadataExtractor,
 ) -> Result<ParsedPage, FeedFailure> {
-    let (_, page, _) = read_xml(body, test_options(limit, extract));
+    let (_, page) = read_xml(body, test_options(limit, extract));
     test_page(body, FeedFormat::Xml, page)
 }
 

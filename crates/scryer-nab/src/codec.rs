@@ -5,10 +5,18 @@
 //! are chosen in one place.
 
 use serde::Deserialize;
+use serde::de::DeserializeSeed;
 
-/// Decode one JSON document held as text, borrowing from it where `T` does.
-pub(crate) fn decode_json_str<'a, T: Deserialize<'a>>(body: &'a str) -> sonic_rs::Result<T> {
-    sonic_rs::from_str(body)
+/// Decode one JSON document held as text through `seed`, which may borrow
+/// from it and may consume parts of it (a feed's items) as they are read.
+pub(crate) fn decode_json_str_seed<'a, S: DeserializeSeed<'a>>(
+    body: &'a str,
+    seed: S,
+) -> sonic_rs::Result<S::Value> {
+    let mut deserializer = sonic_rs::Deserializer::from_str(body);
+    let value = seed.deserialize(&mut deserializer)?;
+    deserializer.end()?;
+    Ok(value)
 }
 
 /// Decode one JSON document held as bytes, borrowing from it where `T` does.
