@@ -1919,3 +1919,27 @@ fn an_exact_key_match_is_never_taken_by_a_looser_id_match() {
     assert_eq!(planned(&plan, "e1"), Some((2, 1, None)));
     assert_eq!(planned(&plan, "e13"), Some((3, 1, None)));
 }
+
+#[test]
+fn a_disc_copy_end_keeps_its_stored_state() {
+    for (state, code) in [
+        (DiscCopyEndState::Failed, "failed"),
+        (DiscCopyEndState::Refused, "refused"),
+        (DiscCopyEndState::Cancelled, "cancelled"),
+    ] {
+        let end = DiscCopyEnd {
+            job_id: "job".into(),
+            state: state.clone(),
+            reason_code: None,
+        };
+        let json = serde_json::to_string(&end).expect("serializes");
+        assert_eq!(json, format!(r#"{{"job_id":"job","state":"{code}"}}"#));
+        let read: DiscCopyEnd = serde_json::from_str(&json).expect("reads");
+        assert_eq!(read.state, state);
+        assert_eq!(state.code(), code);
+    }
+    let stored = r#"{"job_id":"job","state":"placed","reason_code":"X"}"#;
+    let read: DiscCopyEnd = serde_json::from_str(stored).expect("an unnamed state reads");
+    assert_eq!(read.state, DiscCopyEndState::Other("placed".into()));
+    assert_eq!(serde_json::to_string(&read).expect("serializes"), stored);
+}

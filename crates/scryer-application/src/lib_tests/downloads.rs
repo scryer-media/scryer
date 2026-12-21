@@ -30423,7 +30423,7 @@ async fn a_cancelled_disc_copy_settles_its_import() {
         settled.disc_copy_end,
         Some(scryer_domain::DiscCopyEnd {
             job_id: job.id.clone(),
-            state: "cancelled".to_string(),
+            state: scryer_domain::DiscCopyEndState::Cancelled,
             reason_code: None,
         })
     );
@@ -30511,7 +30511,7 @@ async fn a_cancelled_copy_of_a_picked_disc_title_settles_its_manual_import() {
         settled.disc_copy_end,
         Some(scryer_domain::DiscCopyEnd {
             job_id: job.id.clone(),
-            state: "cancelled".to_string(),
+            state: scryer_domain::DiscCopyEndState::Cancelled,
             reason_code: None,
         })
     );
@@ -31099,7 +31099,7 @@ async fn a_copy_that_ended_before_its_import_wrote_its_wait_is_recorded_as_ended
         result.disc_copy_end,
         Some(scryer_domain::DiscCopyEnd {
             job_id: job.id.clone(),
-            state: "cancelled".to_string(),
+            state: scryer_domain::DiscCopyEndState::Cancelled,
             reason_code: None,
         })
     );

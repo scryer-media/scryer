@@ -1182,7 +1182,7 @@ mod ended_copy_tests {
     fn end() -> scryer_domain::DiscCopyEnd {
         scryer_domain::DiscCopyEnd {
             job_id: "job-1".to_string(),
-            state: "cancelled".to_string(),
+            state: scryer_domain::DiscCopyEndState::Cancelled,
             reason_code: None,
         }
     }

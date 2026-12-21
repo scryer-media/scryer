@@ -6855,7 +6855,7 @@ impl DiscFixture {
             result.disc_copy_end,
             Some(scryer_domain::DiscCopyEnd {
                 job_id: self.job.id.clone(),
-                state: state.to_string(),
+                state: scryer_domain::DiscCopyEndState::from(state.to_string()),
                 reason_code: reason.map(str::to_string),
             })
         );
@@ -6978,7 +6978,7 @@ async fn an_import_settled_before_its_jobs_end_was_stored_follows_the_job_after_
             import_id: "import-synthetic".to_string(),
             end: scryer_domain::DiscCopyEnd {
                 job_id: d.job.id.clone(),
-                state: "cancelled".to_string(),
+                state: scryer_domain::DiscCopyEndState::Cancelled,
                 reason_code: None,
             },
         }],

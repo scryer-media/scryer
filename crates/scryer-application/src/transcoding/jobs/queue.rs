@@ -3214,7 +3214,7 @@ impl AppUseCase {
                     import_id: job.subject.import_id()?.to_string(),
                     end: scryer_domain::DiscCopyEnd {
                         job_id: job.id.clone(),
-                        state: end.as_str().to_string(),
+                        state: disc_copy_end_state(*end),
                         reason_code: reason.map(|reason| reason.code().to_string()),
                     },
                 })
@@ -6430,6 +6430,22 @@ fn source_read_of(used: &TranscodeSourceUse) -> Option<JobRunSourceRead> {
         mode,
         fallback: used.fallback.clone(),
     })
+}
+
+/// How a disc copy ended, for a job that ended in `state`. Only a failed,
+/// refused or cancelled job ends a copy; any other state is kept by name.
+fn disc_copy_end_state(state: TranscodeJobState) -> scryer_domain::DiscCopyEndState {
+    use scryer_domain::DiscCopyEndState as End;
+    match state {
+        TranscodeJobState::Failed => End::Failed,
+        TranscodeJobState::Refused => End::Refused,
+        TranscodeJobState::Cancelled => End::Cancelled,
+        TranscodeJobState::Queued
+        | TranscodeJobState::Running
+        | TranscodeJobState::Paused
+        | TranscodeJobState::Assembling
+        | TranscodeJobState::Placed => End::Other(state.as_str().to_string()),
+    }
 }
 
 /// Whether a start of `job` on `worker_id` still needs its mapped-source
