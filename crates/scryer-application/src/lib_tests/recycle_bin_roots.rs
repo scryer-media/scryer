@@ -127,6 +127,13 @@ fn removal_manifest(source: &Path) -> crate::recycle_bin::RecycleManifest {
     }
 }
 
+/// Root changes any folder, so one locked by its mode would refuse nothing.
+#[cfg(unix)]
+fn runs_as_root() -> bool {
+    // SAFETY: geteuid has no preconditions.
+    unsafe { libc::geteuid() == 0 }
+}
+
 fn assert_untouched(path: &Path, content: &str) {
     assert_eq!(
         std::fs::read_to_string(path).expect("file is still in place"),
@@ -1833,6 +1840,103 @@ async fn housekeeping_purges_past_an_expired_entry_it_cannot_remove() {
     );
     assert!(!stuck.exists());
     assert_eq!(snapshot_tree(&not_due), not_due_before);
+}
+
+/// Entries that fail to purge, of a recorded deleted title and of a living
+/// one alike, and entries quarantined by validation share one bound on the
+/// warnings a pass logs for their bin. Every entry is still handled.
+#[cfg(unix)]
+#[tokio::test]
+async fn housekeeping_bounds_its_warnings_about_one_bin() {
+    use std::os::unix::fs::PermissionsExt;
+
+    if runs_as_root() {
+        return;
+    }
+    let fixture = TitleDeleteFixture::new().await;
+    let root = fixture.fixture.root_a();
+    let bin = root.join(".scryer-recycle");
+    let long_ago = (Utc::now() - chrono::Duration::days(60)).to_rfc3339();
+    let mut stuck = Vec::new();
+    let mut unsafe_upgrades = Vec::new();
+    for index in 0..5 {
+        for (title_id, name) in [(&fixture.deleted.id, "deleted"), (&fixture.kept.id, "kept")] {
+            let name = format!("synthetic-{name}-{index}");
+            stuck.push(
+                seed_entry(&bin, &root, title_id, &name, |manifest| {
+                    manifest.recycled_at = long_ago.clone();
+                })
+                .await,
+            );
+        }
+        let name = format!("synthetic-upgraded-{index}");
+        unsafe_upgrades.push(
+            seed_entry(&bin, &root, &fixture.kept.id, &name, |manifest| {
+                manifest.recycled_at = long_ago.clone();
+                manifest.reason = "upgrade_replaced".to_string();
+            })
+            .await,
+        );
+    }
+    let stuck_before = stuck
+        .iter()
+        .map(|entry| snapshot_tree(entry))
+        .collect::<Vec<_>>();
+    let app = fixture.with_bin_setting(None);
+    app.delete_title(&fixture.user, &fixture.deleted.id, false, None)
+        .await
+        .unwrap();
+
+    for entry in &stuck {
+        std::fs::set_permissions(entry, std::fs::Permissions::from_mode(0o555)).unwrap();
+    }
+    let captured = super::security_auth::CapturedEvents::default();
+    // The test runtime is single-threaded, so the thread-local default
+    // subscriber sees every event the pass emits.
+    let guard = tracing::subscriber::set_default(captured.clone());
+    let purged = app.purge_recycle_bins_for_housekeeping().await;
+    drop(guard);
+    for entry in &stuck {
+        std::fs::set_permissions(entry, std::fs::Permissions::from_mode(0o755)).unwrap();
+    }
+
+    assert_eq!(purged, 0);
+    let events = captured.0.lock().unwrap().clone();
+    let logged = |message: &str| {
+        events
+            .iter()
+            .filter(|fields| fields.get("message").is_some_and(|text| text == message))
+            .collect::<Vec<_>>()
+    };
+    let named = [
+        "cannot purge title recycle entry",
+        "failed to purge an expired recycle entry",
+        "quarantining recycle entry that failed purge validation",
+    ]
+    .map(|message| logged(message).len());
+    assert_eq!(named.iter().sum::<usize>(), 10, "{named:?}");
+    let summary = logged("more recycle purge warnings were raised than were logged");
+    assert_eq!(summary.len(), 1);
+    assert_eq!(summary[0].get("unlogged").map(String::as_str), Some("5"));
+
+    let stuck_after = stuck
+        .iter()
+        .map(|entry| snapshot_tree(entry))
+        .collect::<Vec<_>>();
+    assert_eq!(stuck_after, stuck_before);
+    for entry in &unsafe_upgrades {
+        let manifest: crate::recycle_bin::RecycleManifest =
+            serde_json::from_slice(&std::fs::read(entry.join("manifest.json")).unwrap()).unwrap();
+        assert_eq!(
+            manifest.status.as_deref(),
+            Some(crate::recycle_bin::RECYCLE_STATUS_QUARANTINED),
+            "an entry is quarantined whether or not its warning was logged"
+        );
+    }
+    assert_eq!(
+        recorded_recycle_purges(&app).await,
+        vec![fixture.deleted.id.clone()]
+    );
 }
 
 /// One housekeeping pass after a title delete purges exactly the deleted
