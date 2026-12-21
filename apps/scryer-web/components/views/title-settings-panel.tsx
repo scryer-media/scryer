@@ -4,6 +4,7 @@ import { useClient } from "urql";
 import { ChangeTitleFolderCard } from "@/components/common/change-title-folder-card";
 import { FixTitleMatchSettingsCard } from "@/components/common/fix-title-match-settings-card";
 import { TitleQualityProfileSettingsRows } from "@/components/common/title-quality-profiles-control";
+import { TitleSubtitleProfileSettingsRow } from "@/components/common/title-subtitle-profile-control";
 import {
   TitleOptionsSettingsGrid,
   type InlineTitleSettingsTitle,
@@ -179,6 +180,12 @@ export function TitleSettingsPanel({
             libraryId={title.libraryId}
             qualityProfiles={title.qualityProfiles}
             onChanged={() => onTitleChanged?.()}
+          />
+        }
+        subtitleRows={
+          <TitleSubtitleProfileSettingsRow
+            titleId={title.id}
+            libraryId={title.libraryId ?? null}
           />
         }
         leadingRows={

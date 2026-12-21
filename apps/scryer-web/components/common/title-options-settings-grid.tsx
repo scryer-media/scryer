@@ -116,6 +116,8 @@ type Props = {
   onOpenMove?: () => void;
   /** Rows shown above the title's options, such as its artwork. */
   leadingRows?: React.ReactNode;
+  /** Rows shown after the audio languages, such as the subtitle profile. */
+  subtitleRows?: React.ReactNode;
   /** Rows shown right under the main quality profile, for added ones. */
   qualityProfileRows?: React.ReactNode;
   footer?: React.ReactNode;
@@ -206,6 +208,7 @@ export function TitleOptionsSettingsGrid({
   rootFolderReadOnly = false,
   onOpenMove,
   leadingRows,
+  subtitleRows,
   qualityProfileRows,
   footer,
 }: Props) {
@@ -732,6 +735,8 @@ export function TitleOptionsSettingsGrid({
               )}
             </div>
           </SettingsRow>
+
+          {subtitleRows}
 
           <SettingsRow
             icon={Languages}

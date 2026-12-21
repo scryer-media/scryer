@@ -47,7 +47,6 @@ import type {
 } from "@/components/containers/series-overview-container";
 import type { DownloadQueueItem } from "@/lib/types/download-queue";
 import { TitleHistoryModal } from "@/components/common/title-history-modal";
-import { TitleSubtitleProfileControl } from "@/components/common/title-subtitle-profile-control";
 import { TitleSearchDownloadClientNotice } from "@/components/common/title-search-download-client-notice";
 import { TitleBlockedReleasesSection } from "@/components/common/title-blocked-releases-section";
 import {
@@ -1634,11 +1633,6 @@ function SeriesOverviewViewImpl({
             />
           </div>
         ) : null}
-
-        <TitleSubtitleProfileControl
-          titleId={title.id}
-          libraryId={title.libraryId ?? null}
-        />
 
         <div>
           <Card
