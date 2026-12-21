@@ -6489,6 +6489,7 @@ name = "scryer-logging"
 version = "0.23.3"
 dependencies = [
  "chrono",
+ "scryer-codec",
  "serde",
  "serde_json",
  "tracing",
