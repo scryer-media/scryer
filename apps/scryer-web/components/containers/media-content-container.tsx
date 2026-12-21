@@ -1570,6 +1570,8 @@ export const MediaContentContainer = React.memo(function MediaContentContainer({
   useOverviewWindowScrollRestoration({
     enabled: shouldLoadCatalogTitles && effectiveViewMode === "poster",
     ready: !titleLoading && visibleTitles.length > 0,
+    openTitleId: routeOverviewTitleId,
+    titleShowing: routeOverviewPending || selectedOverviewTitleId !== null,
     storageKeySuffix: "window",
     // Narrow screens scroll the page instead of the grid.
     anchorAttribute: "data-catalog-title-id",
