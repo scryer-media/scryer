@@ -179,8 +179,9 @@ fn confirm_or_refuse(
 }
 
 /// What a person approves: the operation, its purpose from the skill and the
-/// variables, secrets hidden. Variables too large for a result are left out
-/// and counted instead. Nothing here ran.
+/// variables, secrets hidden and long lists shown as their counts, which
+/// `list_counts` also names by path. Variables still too large for a result
+/// are left out and counted instead. Nothing here ran.
 fn confirmation_request(
     operation: &Operation,
     variables: Option<&Value>,
@@ -194,7 +195,11 @@ fn confirmation_request(
         summary.insert("purpose".into(), json!(purpose));
     }
     if let Some(variables) = variables {
-        let shown = confirm::redacted(variables);
+        let mut counts = Map::new();
+        let shown = confirm::summarized(&confirm::redacted(variables), &mut counts);
+        if !counts.is_empty() {
+            summary.insert("list_counts".into(), Value::Object(counts));
+        }
         let bytes = shown.to_string().len();
         if bytes <= context.result_max_bytes / 2 {
             summary.insert("variables".into(), shown);

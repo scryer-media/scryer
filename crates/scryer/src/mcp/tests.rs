@@ -2223,6 +2223,61 @@ async fn a_lasting_mutation_runs_only_on_a_confirmed_second_call() {
 }
 
 #[tokio::test]
+async fn a_long_id_list_is_confirmed_by_its_count_and_bound_whole() {
+    let fixture = fixture().await;
+    let key = fixture.api_key.clone();
+    let ids = (0..500)
+        .map(|n| format!("mcp-fixture-title-{n}"))
+        .collect::<Vec<_>>();
+    let variables = json!({"input": {"titleIds": ids, "add": ["mcp-fixture-tag"]}});
+    let body = call(
+        &fixture,
+        &key,
+        "run_mutation",
+        json!({"name": "UpdateTitleTags", "variables": variables}),
+    )
+    .await;
+    let pending = success("run_mutation", &body);
+    let summary = &pending["summary"];
+    assert_eq!(
+        summary["list_counts"],
+        json!({"input.titleIds": 500}),
+        "{body}"
+    );
+    assert_eq!(
+        summary["variables"]["input"]["titleIds"]["count"], 500,
+        "{body}"
+    );
+    assert_eq!(
+        summary["variables"]["input"]["add"],
+        json!(["mcp-fixture-tag"]),
+        "{body}"
+    );
+    assert!(summary.get("variables_bytes").is_none(), "{body}");
+    let token = confirm_token(&body);
+
+    // The token binds every id, not the summary: one id fewer is a
+    // different call.
+    let mut fewer = variables.clone();
+    fewer["input"]["titleIds"]
+        .as_array_mut()
+        .expect("ids")
+        .pop();
+    let body = call(
+        &fixture,
+        &key,
+        "run_mutation",
+        json!({"name": "UpdateTitleTags", "variables": fewer, "confirm_token": token}),
+    )
+    .await;
+    assert_eq!(
+        tool_error("run_mutation", &body)["reason"],
+        HTTP_MCP_CONFIRMATION_MISMATCH,
+        "{body}"
+    );
+}
+
+#[tokio::test]
 async fn no_effect_mutations_run_at_once_and_describe_says_which_need_a_yes() {
     let fixture = fixture().await;
     let key = fixture.api_key.clone();
