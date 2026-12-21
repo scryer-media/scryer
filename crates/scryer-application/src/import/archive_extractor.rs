@@ -305,7 +305,18 @@ fn archive_owner_proof_for_identity(
     identity: &[u8],
     owner: &ArchiveWorkspaceOwner,
 ) -> Option<blake3::Hash> {
-    // serde_json on purpose: proof bytes.
+    archive_owner_proof_with_key(archive_workspace_key()?, identity, owner)
+}
+
+/// The owner proof under `key`. Split from the process key so the encoding
+/// can be pinned with a fixed one.
+fn archive_owner_proof_with_key(
+    key: &[u8; 32],
+    identity: &[u8],
+    owner: &ArchiveWorkspaceOwner,
+) -> Option<blake3::Hash> {
+    // serde_json on purpose: proof bytes, compared with the proof a marker
+    // written earlier carries; pinned by a golden test.
     let bytes = serde_json::to_vec(&(
         "archive-owner-v2",
         owner.schema,
@@ -314,20 +325,35 @@ fn archive_owner_proof_for_identity(
         identity,
     ))
     .ok()?;
-    Some(blake3::keyed_hash(archive_workspace_key()?, &bytes))
+    Some(blake3::keyed_hash(key, &bytes))
 }
 
 fn archive_release_proof(root: &Path, release: &ArchiveWorkspaceRelease) -> Option<blake3::Hash> {
-    // serde_json on purpose: proof bytes.
+    archive_release_proof_with_key(
+        archive_workspace_key()?,
+        &archive_workspace_identity(root)?,
+        release,
+    )
+}
+
+/// The release proof under `key` for a directory `identity`. Split from the
+/// process key so the encoding can be pinned with a fixed one.
+fn archive_release_proof_with_key(
+    key: &[u8; 32],
+    identity: &[u8],
+    release: &ArchiveWorkspaceRelease,
+) -> Option<blake3::Hash> {
+    // serde_json on purpose: proof bytes, compared with the proof a marker
+    // written earlier carries; pinned by a golden test.
     let bytes = serde_json::to_vec(&(
         "archive-release-v2",
         release.schema,
         &release.owner_proof,
         release.released_at,
-        archive_workspace_identity(root)?,
+        identity,
     ))
     .ok()?;
-    Some(blake3::keyed_hash(archive_workspace_key()?, &bytes))
+    Some(blake3::keyed_hash(key, &bytes))
 }
 
 fn read_archive_marker<T: serde::de::DeserializeOwned>(path: &Path) -> Option<T> {
@@ -395,7 +421,9 @@ fn release_archive_workspace_at(root: &Path, at: SystemTime) -> std::io::Result<
         .ok_or_else(|| std::io::Error::other("archive release authority is unavailable"))?
         .to_hex()
         .to_string();
-    // serde_json on purpose: proof bytes.
+    // serde_json on purpose: a marker file the reader streams back with
+    // serde_json (the codec has no reader); its proof is recomputed from the
+    // decoded fields, never from these bytes.
     let bytes = serde_json::to_vec(&release)?;
     // A preexisting invalid release file is ambiguous and is preserved.
     Ok(Disk::process().write_blocking(&marker, &bytes, Replace::Never, Access::Default)?)
@@ -704,7 +732,8 @@ fn archive_set_digest(
         })
         .collect();
     names.sort();
-    // serde_json on purpose: proof bytes.
+    // serde_json on purpose: hashed and recorded with the extraction plan,
+    // compared on a later pass; pinned by a golden test.
     let bytes = serde_json::to_vec(&("archive-set-v2", names)).map_err(|error| {
         AppError::Repository(format!("failed to encode archive set digest: {error}"))
     })?;
@@ -1444,7 +1473,8 @@ async fn extract_with_archive_plugin(
                     ".source-replacements-{}.json",
                     output_dir.file_name().unwrap().to_string_lossy()
                 ));
-                // serde_json on purpose: proof bytes.
+                // serde_json on purpose: a manifest file the reader streams
+                // back with serde_json (the codec has no reader).
                 let encoded = serde_json::to_vec(&replacements)
                     .map_err(|e| AppError::Repository(e.to_string()))?;
                 Disk::process()
@@ -1700,7 +1730,10 @@ impl ArchiveExtractionWorkspace {
                         })?
                         .to_hex()
                         .to_string();
-                    // serde_json on purpose: proof bytes.
+                    // serde_json on purpose: a marker file the reader streams
+                    // back with serde_json (the codec has no reader); its
+                    // proof is recomputed from the decoded fields, never from
+                    // these bytes.
                     let bytes = serde_json::to_vec(&owner).map_err(|error| {
                         AppError::Repository(format!("failed to encode archive ownership: {error}"))
                     })?;
@@ -6033,5 +6066,119 @@ mod tests {
             None
         );
         assert_eq!(owned_archive_workspace_relative_path(&workspace), None);
+    }
+}
+
+#[cfg(test)]
+mod proof_golden_tests {
+    use super::*;
+
+    /// A fixed key: the process key is random per test run.
+    const KEY: [u8; 32] = *b"fixed-archive-key-for-golden-tst";
+    /// A directory identity as `archive_workspace_identity` lays it out:
+    /// device, inode and birth time, little-endian.
+    const IDENTITY: [u8; 8] = [1, 0, 0, 0, 255, 128, 0, 7];
+
+    /// Owner proofs written into markers by earlier runs are compared with this
+    /// value; its encoding must not drift.
+    #[test]
+    fn archive_owner_proof_is_pinned() {
+        let owner = ArchiveWorkspaceOwner {
+            schema: 2,
+            workspace: ".scry-ex-0123".to_string(),
+            import_id: "import-1".to_string(),
+            proof: "ignored by the proof".to_string(),
+        };
+        assert_eq!(
+            String::from_utf8(
+                serde_json::to_vec(&(
+                    "archive-owner-v2",
+                    owner.schema,
+                    &owner.workspace,
+                    &owner.import_id,
+                    &IDENTITY[..],
+                ))
+                .unwrap()
+            )
+            .unwrap(),
+            r#"["archive-owner-v2",2,".scry-ex-0123","import-1",[1,0,0,0,255,128,0,7]]"#
+        );
+        assert_eq!(
+            archive_owner_proof_with_key(&KEY, &IDENTITY, &owner)
+                .unwrap()
+                .to_hex()
+                .as_str(),
+            "__GOLDEN__"
+        );
+        assert_eq!(
+            archive_owner_proof_with_key(&KEY, &[], &owner)
+                .unwrap()
+                .to_hex()
+                .as_str(),
+            "__GOLDEN__"
+        );
+    }
+
+    #[test]
+    fn archive_release_proof_is_pinned() {
+        let release = ArchiveWorkspaceRelease {
+            schema: 2,
+            owner_proof: "ab".repeat(32),
+            released_at: 1_700_000_000_123,
+            proof: "ignored by the proof".to_string(),
+        };
+        assert_eq!(
+            String::from_utf8(
+                serde_json::to_vec(&(
+                    "archive-release-v2",
+                    release.schema,
+                    &release.owner_proof,
+                    release.released_at,
+                    &IDENTITY[..],
+                ))
+                .unwrap()
+            )
+            .unwrap(),
+            format!(
+                r#"["archive-release-v2",2,"{}",1700000000123,[1,0,0,0,255,128,0,7]]"#,
+                "ab".repeat(32)
+            )
+        );
+        assert_eq!(
+            archive_release_proof_with_key(&KEY, &IDENTITY, &release)
+                .unwrap()
+                .to_hex()
+                .as_str(),
+            "__GOLDEN__"
+        );
+    }
+
+    /// The set digest is recorded with an extraction plan and compared on a
+    /// later pass. Pinned with every archive type, a size present and absent,
+    /// a nested volume and one outside the folder (which encodes as "").
+    #[cfg(unix)]
+    #[test]
+    fn archive_set_digest_is_pinned() {
+        let dir = Path::new("/downloads/job");
+        let sets = vec![
+            (dir.join("b.rar"), ArchiveType::Rar, Some(100)),
+            (dir.join("a.7z"), ArchiveType::SevenZip, None),
+            (dir.join("sub/c.zip"), ArchiveType::Zip, Some(0)),
+            (dir.join("d.xz"), ArchiveType::Xz, Some(u64::MAX)),
+            (
+                PathBuf::from("/elsewhere/e.par2"),
+                ArchiveType::Par2,
+                Some(7),
+            ),
+        ];
+        assert_eq!(archive_set_digest(dir, &sets).unwrap(), "__GOLDEN__");
+        assert_eq!(archive_set_digest(dir, &[]).unwrap(), "__GOLDEN__");
+        // Order of the listing does not matter: the names are sorted first.
+        let mut reversed = sets.clone();
+        reversed.reverse();
+        assert_eq!(
+            archive_set_digest(dir, &reversed).unwrap(),
+            archive_set_digest(dir, &sets).unwrap()
+        );
     }
 }
