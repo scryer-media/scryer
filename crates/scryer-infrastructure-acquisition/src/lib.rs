@@ -31,3 +31,4 @@ pub mod queries {
 }
 
 mod error_reasons;
+mod json_scalar;
