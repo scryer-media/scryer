@@ -16,7 +16,7 @@ use tracing::warn;
 
 use super::PolicyFamily;
 use super::PolicyRecord;
-use super::observation::{held_reason_codes, unobservable_facts_in};
+use super::observation::held_reason_codes;
 use super::telemetry::{PolicyObserver, PolicyTimer};
 use crate::RulesError;
 use crate::runtime::{self, RuntimeLimits};
@@ -382,14 +382,13 @@ impl<F: PolicyFamily> PolicyEvaluator<F> {
         phase: &'static str,
         selected: impl Fn(&RuleHandle<F::RuleExtra>) -> bool,
     ) -> Result<EvalOutcome<F::Decision, F::EvalError>, RulesError> {
-        self.evaluate_document_where(
+        let fact_sections = F::TRACKS_REFERENCED_FACTS.then_some(F::NESTED_FACT_SECTIONS);
+        self.evaluate_prepared_where(
             |limits| {
                 if F::BOUND_INPUT {
-                    runtime::bounded_input_document(input, limits)
+                    runtime::bounded_input_document(input, limits, fact_sections)
                 } else {
-                    // Engine documents are serde_json values; see
-                    // `runtime::bounded_input_document`.
-                    Ok(serde_json::to_value(input)?)
+                    runtime::engine_input(input, fact_sections)
                 }
             },
             ctx,
@@ -398,37 +397,9 @@ impl<F: PolicyFamily> PolicyEvaluator<F> {
         )
     }
 
-    /// [`Self::evaluate_policies_where`] over an input document the caller
-    /// builds, so a caller that evaluates one input in several phases can
-    /// serialize it once and patch the document between them. `document` is
-    /// not called when no rule is loaded, and the family's input bound is the
-    /// caller's to apply.
-    pub(crate) fn evaluate_document_where(
-        &mut self,
-        document: impl FnOnce(&RuntimeLimits) -> Result<serde_json::Value, RulesError>,
-        ctx: &F::EvalContext,
-        phase: &'static str,
-        selected: impl Fn(&RuleHandle<F::RuleExtra>) -> bool,
-    ) -> Result<EvalOutcome<F::Decision, F::EvalError>, RulesError> {
-        self.evaluate_prepared_where(
-            |limits| {
-                let document = document(limits)?;
-                let unobservable = if F::TRACKS_REFERENCED_FACTS {
-                    unobservable_facts_in(&document, F::NESTED_FACT_SECTIONS)
-                } else {
-                    BTreeMap::new()
-                };
-                Ok((document.into(), unobservable))
-            },
-            ctx,
-            phase,
-            selected,
-        )
-    }
-
-    /// [`Self::evaluate_document_where`] over an input the caller hands over
+    /// [`Self::evaluate_policies_where`] over an input the caller hands over
     /// in the engine's own value type, with the facts it could not observe
-    /// (as [`unobservable_facts_in`] would read them off the same document).
+    /// (as [`runtime::engine_input`] reads them off the same document).
     /// A caller that evaluates many inputs sharing one large part builds that
     /// part once and composes each input from it. `prepare` is not called
     /// when no rule is loaded, and the family's input bound is the caller's

@@ -98,8 +98,8 @@ impl<T: Serialize> Observation<T> {
 
 /// One serialized fact snapshot: the envelope map and the bare map derived
 /// from it.
-// Fact envelopes are read off the serialized engine document, which is a
-// serde_json value (see `runtime::bounded_input_document`).
+// The snapshot is built as a serde_json value so the bare map can be taken
+// from the envelope map; both are public parts of the family inputs.
 pub struct SerializedFacts {
     /// `input.observations` — every fact, envelope and all.
     pub observations: serde_json::Map<String, serde_json::Value>,
@@ -148,23 +148,7 @@ pub fn serialize_fact_namespaces<T: Serialize + ?Sized>(
 /// and there is nothing there — so a rule matching on the missing key is
 /// deciding on real evidence and must not be held.
 pub fn unobservable_facts(document: &serde_json::Value) -> BTreeMap<String, String> {
-    let Some(observations) = document.get("observations").and_then(|obs| obs.as_object()) else {
-        return BTreeMap::new();
-    };
-
-    observations
-        .iter()
-        .filter_map(|(name, envelope)| {
-            if envelope.get("status").and_then(serde_json::Value::as_str) != Some(UNKNOWN_STATUS) {
-                return None;
-            }
-            let reason = envelope
-                .get("reason")
-                .and_then(serde_json::Value::as_str)
-                .unwrap_or(UNKNOWN_STATUS);
-            Some((name.clone(), reason.to_string()))
-        })
-        .collect()
+    unobservable_facts_of(document)
 }
 
 /// [`unobservable_facts`], plus the unobservable facts of each nested section
@@ -174,13 +158,104 @@ pub fn unobservable_facts_in(
     document: &serde_json::Value,
     nested_sections: &[&str],
 ) -> BTreeMap<String, String> {
-    let mut facts = unobservable_facts(document);
+    unobservable_facts_of_in(document, nested_sections)
+}
+
+/// [`unobservable_facts_in`] read off an engine input document.
+pub(crate) fn unobservable_engine_facts_in(
+    document: &regorus::Value,
+    nested_sections: &[&str],
+) -> BTreeMap<String, String> {
+    unobservable_facts_of_in(document, nested_sections)
+}
+
+/// [`unobservable_facts`] read off an engine input document.
+pub(crate) fn unobservable_engine_facts(document: &regorus::Value) -> BTreeMap<String, String> {
+    unobservable_facts_of(document)
+}
+
+/// The two document forms fact envelopes are read from: a `serde_json` value
+/// and the engine's own value. Only text keys are read; any other key is not
+/// a fact name.
+trait FactDocument {
+    /// The value of a text-keyed field, when this is an object holding it.
+    fn field(&self, name: &str) -> Option<&Self>;
+    /// Each text-keyed entry, when this is an object.
+    fn text_entries(&self) -> Option<impl Iterator<Item = (&str, &Self)>>;
+    /// The text, when this is a string.
+    fn text(&self) -> Option<&str>;
+}
+
+impl FactDocument for serde_json::Value {
+    fn field(&self, name: &str) -> Option<&Self> {
+        self.get(name)
+    }
+
+    fn text_entries(&self) -> Option<impl Iterator<Item = (&str, &Self)>> {
+        self.as_object()
+            .map(|object| object.iter().map(|(name, value)| (name.as_str(), value)))
+    }
+
+    fn text(&self) -> Option<&str> {
+        self.as_str()
+    }
+}
+
+impl FactDocument for regorus::Value {
+    fn field(&self, name: &str) -> Option<&Self> {
+        self.as_object().ok()?.get(&regorus::Value::from(name))
+    }
+
+    fn text_entries(&self) -> Option<impl Iterator<Item = (&str, &Self)>> {
+        self.as_object().ok().map(|object| {
+            object.iter().filter_map(|(name, value)| match name {
+                regorus::Value::String(name) => Some((name.as_ref(), value)),
+                _ => None,
+            })
+        })
+    }
+
+    fn text(&self) -> Option<&str> {
+        match self {
+            regorus::Value::String(text) => Some(text.as_ref()),
+            _ => None,
+        }
+    }
+}
+
+fn unobservable_facts_of<D: FactDocument>(document: &D) -> BTreeMap<String, String> {
+    let Some(observations) = document
+        .field("observations")
+        .and_then(FactDocument::text_entries)
+    else {
+        return BTreeMap::new();
+    };
+
+    observations
+        .filter_map(|(name, envelope)| {
+            if envelope.field("status").and_then(FactDocument::text) != Some(UNKNOWN_STATUS) {
+                return None;
+            }
+            let reason = envelope
+                .field("reason")
+                .and_then(FactDocument::text)
+                .unwrap_or(UNKNOWN_STATUS);
+            Some((name.to_owned(), reason.to_owned()))
+        })
+        .collect()
+}
+
+fn unobservable_facts_of_in<D: FactDocument>(
+    document: &D,
+    nested_sections: &[&str],
+) -> BTreeMap<String, String> {
+    let mut facts = unobservable_facts_of(document);
     for section in nested_sections {
-        let Some(nested) = document.get(*section) else {
+        let Some(nested) = document.field(section) else {
             continue;
         };
         facts.extend(
-            unobservable_facts(nested)
+            unobservable_facts_of(nested)
                 .into_iter()
                 .map(|(name, reason)| (format!("{section}.{name}"), reason)),
         );

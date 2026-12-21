@@ -14,6 +14,8 @@ use regorus::{Engine, PolicyLengthConfig};
 use serde::Serialize;
 
 use crate::RulesError;
+use crate::policy::observation::{unobservable_engine_facts_in, unobservable_facts_in};
+use std::collections::BTreeMap;
 
 /// Host-enforced limits applied to every engine a policy family builds.
 ///
@@ -110,20 +112,17 @@ pub(crate) fn configured_engine(limits: &RuntimeLimits) -> Engine {
     engine
 }
 
-/// Serialize an input document, enforcing the host-side size bound before it
-/// reaches the engine.
+/// An input document as the engine reads it, with the facts it could not
+/// observe, enforcing the host-side size bound before it is built.
 ///
-/// The document is returned as `serde_json::Value` rather than a Regorus value
-/// because the policy core inspects it — observation envelopes are read off the
-/// serialized form, not the typed one — before handing it to the engine.
+/// The bound is on the length of the document's serialized JSON text, counted
+/// without keeping the text, exactly as before the document is built. The
+/// facts are read from `fact_sections` as [`engine_input`] reads them.
 pub(crate) fn bounded_input_document<T: Serialize + ?Sized>(
     input: &T,
     limits: &RuntimeLimits,
-) -> Result<serde_json::Value, RulesError> {
-    // The size is that of the serialized text, counted without keeping it.
-    // The document is then built straight from the input: for the bounded
-    // families' inputs, which hold no `f32` and no raw JSON, that is the value
-    // reading the text back would give.
+    fact_sections: Option<&[&str]>,
+) -> Result<EngineInput, RulesError> {
     let size = serialized_len(input)?;
     if size > limits.max_input_bytes {
         return Err(RulesError::InputTooLarge {
@@ -131,10 +130,34 @@ pub(crate) fn bounded_input_document<T: Serialize + ?Sized>(
             limit: limits.max_input_bytes,
         });
     }
-    // The engine takes a deserializable document and has no serializer of
-    // its own, so the typed input is built as a serde_json value; reading
-    // text back instead would widen `f32` fields differently.
-    Ok(serde_json::to_value(input)?)
+    engine_input(input, fact_sections)
+}
+
+/// An engine input document and the facts it could not observe.
+pub(crate) type EngineInput = (regorus::Value, BTreeMap<String, String>);
+
+/// An input document as the engine reads it, built in one pass straight from
+/// the input. With `fact_sections`, the facts the document could not observe
+/// are read off it, its own and those of each named nested section; without,
+/// none are.
+pub(crate) fn engine_input<T: Serialize + ?Sized>(
+    input: &T,
+    fact_sections: Option<&[&str]>,
+) -> Result<EngineInput, RulesError> {
+    if let Some(value) = crate::engine_value::to_engine_value(input)? {
+        let unobservable = fact_sections
+            .map(|sections| unobservable_engine_facts_in(&value, sections))
+            .unwrap_or_default();
+        return Ok((value, unobservable));
+    }
+    // The input holds a number-token object whose text is not a number,
+    // which the engine's own conversion reads as an undefined input. It is
+    // built that way, and its facts read off the same document as before.
+    let document = serde_json::to_value(input)?;
+    let unobservable = fact_sections
+        .map(|sections| unobservable_facts_in(&document, sections))
+        .unwrap_or_default();
+    Ok((regorus::Value::from(document), unobservable))
 }
 
 /// The length of a value's serialized text, counted without keeping it.
@@ -158,14 +181,13 @@ impl std::io::Write for ByteCounter {
     }
 }
 
-/// Serialize an input document straight into the engine's value type, enforcing
-/// the same host-side size bound.
+/// An input document as the engine reads it, under the host-side size bound.
 #[cfg(test)]
-pub(crate) fn bounded_input_value<T: Serialize>(
+pub(crate) fn bounded_input_value<T: Serialize + ?Sized>(
     input: &T,
     limits: &RuntimeLimits,
 ) -> Result<regorus::Value, RulesError> {
-    Ok(bounded_input_document(input, limits)?.into())
+    Ok(bounded_input_document(input, limits, None)?.0)
 }
 
 /// Stable content hash of a policy source. Used to attribute evaluation
@@ -239,6 +261,74 @@ mod tests {
         assert_matches!(err, RulesError::InputTooLarge { .. }, "{err:?}");
     }
 
+    /// The bound counts the bytes of the input's JSON text:
+    /// `{"key":"value é"}` is 18 bytes, `é` being two.
+    #[test]
+    fn the_bound_is_the_length_of_the_json_text() {
+        #[derive(Serialize)]
+        struct Synthetic {
+            key: &'static str,
+        }
+        let input = Synthetic { key: "value é" };
+        let mut limits = RuntimeLimits::lifecycle_defaults();
+        limits.max_input_bytes = 18;
+        assert_eq!(
+            bounded_input_value(&input, &limits).expect("fits exactly"),
+            regorus::Value::from_json_str(r#"{"key": "value é"}"#).expect("literal")
+        );
+        limits.max_input_bytes = 17;
+        assert_matches!(
+            bounded_input_value(&input, &limits),
+            Err(RulesError::InputTooLarge {
+                size: 18,
+                limit: 17
+            })
+        );
+    }
+
+    /// Facts are read off the built document: an `unknown` observation is
+    /// unobservable with its reason, or `unknown` without one; an `absent`
+    /// or `known` one is not. Nested sections are qualified by their name.
+    #[test]
+    fn engine_input_reads_unobservable_facts_off_the_document() {
+        let input = serde_json::json!({
+            "observations": {
+                "a": {"status": "unknown", "reason": "SOURCE_DOWN"},
+                "b": {"status": "unknown"},
+                "c": {"status": "absent"},
+                "d": {"status": "known", "value": 1},
+            },
+            "season": {"observations": {"e": {"status": "unknown", "reason": "NOT_LOADED"}}},
+        });
+        let (_, facts) = engine_input(&input, Some(&["season", "episode"])).expect("builds");
+        assert_eq!(
+            facts,
+            BTreeMap::from([
+                ("a".to_owned(), "SOURCE_DOWN".to_owned()),
+                ("b".to_owned(), "unknown".to_owned()),
+                ("season.e".to_owned(), "NOT_LOADED".to_owned()),
+            ])
+        );
+        let (_, none) = engine_input(&input, None).expect("builds");
+        assert!(none.is_empty());
+    }
+
+    /// An input whose number-token text is not a number is undefined to the
+    /// engine, and its facts still read.
+    #[test]
+    fn a_malformed_number_token_leaves_the_input_undefined() {
+        let input = serde_json::json!({
+            "n": {"$serde_json::private::Number": "twelve"},
+            "observations": {"a": {"status": "unknown"}},
+        });
+        let (value, facts) = engine_input(&input, Some(&[])).expect("builds");
+        assert_eq!(value, regorus::Value::Undefined);
+        assert_eq!(
+            facts,
+            BTreeMap::from([("a".to_owned(), "unknown".to_owned())])
+        );
+    }
+
     /// What the bound did before: keep the serialized text, measure it, and
     /// read it back.
     fn reparsed_bounded_document<T: Serialize + ?Sized>(
@@ -261,15 +351,11 @@ mod tests {
         for limit in [size.saturating_sub(1), size, size + 1] {
             limits.max_input_bytes = limit;
             match (
-                bounded_input_document(input, &limits),
+                bounded_input_value(input, &limits),
                 reparsed_bounded_document(input, &limits),
             ) {
                 (Ok(built), Ok(reparsed)) => {
-                    assert_eq!(built, reparsed);
-                    assert_eq!(
-                        serde_json::to_vec(&built).unwrap(),
-                        serde_json::to_vec(&reparsed).unwrap()
-                    );
+                    assert_eq!(built, regorus::Value::from(reparsed));
                 }
                 (
                     Err(RulesError::InputTooLarge { size, limit }),

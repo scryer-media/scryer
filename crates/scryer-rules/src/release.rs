@@ -340,18 +340,10 @@ fn engine_integer(value: i64) -> Value {
 fn release_engine_input(
     input: &UserRuleInput,
 ) -> Result<(Value, std::collections::BTreeMap<String, String>), RulesError> {
-    // Engine documents are serde_json values; see
-    // `runtime::bounded_input_document`.
-    let document = serde_json::to_value(input)?;
-    let unobservable = if ReleaseFamily::TRACKS_REFERENCED_FACTS {
-        crate::policy::observation::unobservable_facts_in(
-            &document,
-            ReleaseFamily::NESTED_FACT_SECTIONS,
-        )
-    } else {
-        std::collections::BTreeMap::new()
-    };
-    Ok((Value::from(document), unobservable))
+    crate::runtime::engine_input(
+        input,
+        ReleaseFamily::TRACKS_REFERENCED_FACTS.then_some(ReleaseFamily::NESTED_FACT_SECTIONS),
+    )
 }
 
 /// A single scoring entry produced by a user rule.

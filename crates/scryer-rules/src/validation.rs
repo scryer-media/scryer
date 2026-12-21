@@ -1726,9 +1726,8 @@ pub fn validate_user_rule_with_limits(
 
     // Dry-run against synthetic input
     let test_input = synthetic_test_input();
-    // Engine documents are serde_json values; see `runtime::bounded_input_document`.
-    let input_value = serde_json::to_value(&test_input).map_err(RulesError::Serialization)?;
-    engine.set_input(input_value.into());
+    let (input_value, _) = crate::runtime::engine_input(&test_input, None)?;
+    engine.set_input(input_value);
 
     let query = format!("data.scryer.rules.user.{rule_set_id}.score_entry");
     match engine.eval_query(query, false) {
@@ -1803,10 +1802,8 @@ pub fn validate_runtime_wrapper(
         return Ok(ValidationResult::compilation_error(e));
     }
 
-    // Engine documents are serde_json values; see `runtime::bounded_input_document`.
-    let input_value =
-        serde_json::to_value(synthetic_test_input()).map_err(RulesError::Serialization)?;
-    engine.set_input(input_value.into());
+    let (input_value, _) = crate::runtime::engine_input(&synthetic_test_input(), None)?;
+    engine.set_input(input_value);
 
     match engine.eval_rule(score_entry_wrapper_rule_path(rule_set_id)) {
         Ok(value) => match validate_score_entry_shape(&value) {
@@ -1925,10 +1922,9 @@ pub fn validate_lifecycle_rule(
         .with_warnings(warnings));
     }
 
-    // Engine documents are serde_json values; see `runtime::bounded_input_document`.
-    let input_value = serde_json::to_value(lifecycle::synthetic_lifecycle_input())
-        .map_err(RulesError::Serialization)?;
-    engine.set_input(input_value.into());
+    let (input_value, _) =
+        crate::runtime::engine_input(&lifecycle::synthetic_lifecycle_input(), None)?;
+    engine.set_input(input_value);
 
     let result = match engine.eval_rule(lifecycle::decision_wrapper_rule_path(rule_set_id)) {
         // Decoded at every level the rule acts at, so a season or episode
@@ -2070,10 +2066,8 @@ pub fn validate_request_rule(
         .with_warnings(warnings));
     }
 
-    // Engine documents are serde_json values; see `runtime::bounded_input_document`.
-    let input_value = serde_json::to_value(request::synthetic_request_input())
-        .map_err(RulesError::Serialization)?;
-    engine.set_input(input_value.into());
+    let (input_value, _) = crate::runtime::engine_input(&request::synthetic_request_input(), None)?;
+    engine.set_input(input_value);
 
     let result = match engine.eval_rule(request::decision_wrapper_rule_path(rule_set_id)) {
         Ok(value) => match request::decode_decision(&value) {
