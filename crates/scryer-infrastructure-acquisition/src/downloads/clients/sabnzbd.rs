@@ -40,27 +40,30 @@ const SABNZBD_HISTORY_PAGE_SIZE: usize = 100;
 /// a reply that could not be read.
 const SABNZBD_MAX_REPLY_BYTES: usize = 32 * 1024 * 1024;
 
+/// Largest reply read for `mode=queue` or `mode=history`. The queue mode
+/// answers with the whole queue, and a history page grows with the page size a
+/// caller asks for, so the bound only refuses a reply no real listing reaches.
+/// It equals the codec's default decode bound, so a reply this read accepts
+/// is one the decode accepts.
+const SABNZBD_MAX_LISTING_REPLY_BYTES: usize = scryer_codec::json::Limits::DEFAULT.max_bytes;
+
 /// The reply limit for one API call. `mode=queue` answers with the whole queue
 /// and `mode=history` with pages a caller may size by the history it is
-/// listing, so both legitimately grow with what the backend holds and are read
-/// whole, as before.
-fn sab_reply_limit(request_mode: Option<&str>) -> Option<usize> {
+/// listing, so both legitimately grow with what the backend holds and take the
+/// listing bound.
+fn sab_reply_limit(request_mode: Option<&str>) -> usize {
     match request_mode {
-        Some("queue" | "history") => None,
-        _ => Some(SABNZBD_MAX_REPLY_BYTES),
+        Some("queue" | "history") => SABNZBD_MAX_LISTING_REPLY_BYTES,
+        _ => SABNZBD_MAX_REPLY_BYTES,
     }
 }
 
-/// A reply body as text, refused once it passes `limit` bytes.
-async fn read_sab_reply(
-    response: reqwest::Response,
-    limit: Option<usize>,
-) -> Result<String, String> {
-    let Some(limit) = limit else {
-        return response.text().await.map_err(|err| err.to_string());
-    };
+/// A reply body as text, refused once it passes `limit` bytes. Invalid UTF-8
+/// is replaced rather than refused; a valid body is not copied.
+async fn read_sab_reply(response: reqwest::Response, limit: usize) -> Result<String, String> {
     match scryer_outbound_http::read_body_bounded(response, limit).await {
-        Ok(bytes) => Ok(String::from_utf8_lossy(&bytes).into_owned()),
+        Ok(bytes) => Ok(String::from_utf8(bytes)
+            .unwrap_or_else(|error| String::from_utf8_lossy(error.as_bytes()).into_owned())),
         Err(scryer_outbound_http::BoundedBodyError::TooLarge { limit }) => {
             Err(format!("reply exceeded {limit} bytes"))
         }
@@ -735,15 +738,11 @@ impl SabnzbdDownloadClient {
         }
         let json = self.api_get(&params).await?;
 
-        Self::history_slots_from_response(&json)
+        Self::history_slots_from_response(json)
     }
 
-    fn history_slots_from_response(json: &Value) -> AppResult<Vec<Value>> {
-        let slots = json
-            .get("history")
-            .and_then(slots_from_api_section)
-            .or_else(|| json.get("slots").and_then(Value::as_array))
-            .cloned()
+    fn history_slots_from_response(mut json: Value) -> AppResult<Vec<Value>> {
+        let slots = take_api_slots(&mut json, "history")
             .ok_or_else(|| AppError::Repository("invalid SABnzbd history response".into()))?;
         if slots.iter().any(|slot| {
             slot.get("nzo_id")
@@ -818,13 +817,7 @@ impl SabnzbdDownloadClient {
             ])
             .await
             .ok()
-            .map(|json| {
-                json.get("history")
-                    .and_then(slots_from_api_section)
-                    .or_else(|| json.get("slots").and_then(Value::as_array))
-                    .cloned()
-                    .unwrap_or_default()
-            })
+            .map(|mut json| take_api_slots(&mut json, "history").unwrap_or_default())
             .and_then(|slots| {
                 completed_downloads_from_sab_slots(&slots, None)
                     .into_iter()
@@ -997,7 +990,7 @@ impl SabnzbdDownloadClient {
             .map_err(|error| map_sabnzbd_addfile_send_error("sabnzbd addfile call", error))?;
 
         let status = response.status();
-        let body = read_sab_reply(response, Some(SABNZBD_MAX_REPLY_BYTES))
+        let body = read_sab_reply(response, SABNZBD_MAX_REPLY_BYTES)
             .await
             .map_err(|err| {
                 // The request was fully sent; a reply that cannot be read, or
@@ -1114,10 +1107,13 @@ impl SabnzbdDownloadClient {
 #[async_trait]
 impl DownloadClient for SabnzbdDownloadClient {
     async fn discover_categories(&self, _client_id: &str) -> AppResult<Option<Vec<String>>> {
-        let value = self.api_get(&[("mode", "get_cats")]).await?;
-        let categories = value.get("categories").cloned().ok_or_else(|| {
-            AppError::Repository("SABnzbd category response is missing categories".into())
-        })?;
+        let mut value = self.api_get(&[("mode", "get_cats")]).await?;
+        let categories = value
+            .get_mut("categories")
+            .map(Value::take)
+            .ok_or_else(|| {
+                AppError::Repository("SABnzbd category response is missing categories".into())
+            })?;
         let names: Vec<String> = serde_json::from_value(categories).map_err(|error| {
             AppError::Repository(format!("invalid SABnzbd categories: {error}"))
         })?;
@@ -1151,7 +1147,7 @@ impl DownloadClient for SabnzbdDownloadClient {
             .await
         {
             Ok(json) => {
-                let slots = Self::history_slots_from_response(&json)?;
+                let slots = Self::history_slots_from_response(json)?;
                 if slots.is_empty() {
                     return Ok(DownloadClientObservation::Absent);
                 }
@@ -1572,7 +1568,10 @@ impl DownloadClient for SabnzbdDownloadClient {
         if !response.status().is_success() {
             return Ok(Outcome::Uncertain);
         }
-        let Ok(response) = response.json::<Value>().await else {
+        let Ok(body) = read_sab_reply(response, SABNZBD_MAX_REPLY_BYTES).await else {
+            return Ok(Outcome::Uncertain);
+        };
+        let Ok(response) = scryer_codec::json::from_slice::<Value>(body.as_bytes()) else {
             return Ok(Outcome::Uncertain);
         };
         match response.get("status").and_then(Value::as_bool) {
@@ -1702,7 +1701,7 @@ impl SabnzbdDownloadClient {
                 ])
                 .await
                 .ok()
-                .and_then(|json| Self::history_slots_from_response(&json).ok())
+                .and_then(|json| Self::history_slots_from_response(json).ok())
                 .is_some_and(|slots| {
                     slots.iter().any(|slot| {
                         slot.get("nzo_id").and_then(Value::as_str) == Some(id)
@@ -2180,7 +2179,7 @@ fn evaluate_sab_api_response(
         };
     }
 
-    let json: Value = match serde_json::from_str(body) {
+    let json: Value = match scryer_codec::json::from_str(body) {
         Ok(json) => json,
         Err(err) => {
             return SabApiResponseEvaluation::Retry(AppError::Repository(format!(
@@ -2257,7 +2256,7 @@ fn evaluate_sab_addfile_response(status: StatusCode, body: &str) -> SabAddfileOu
         )));
     }
 
-    let json: Value = match serde_json::from_str(body) {
+    let json: Value = match scryer_codec::json::from_str(body) {
         Ok(json) => json,
         Err(err) => {
             return SabAddfileOutcome::Ambiguous(AppError::DownloadSubmitAmbiguous(format!(
@@ -2368,6 +2367,23 @@ fn sab_delete_removed_hinted_id(response: &Value, id: &str) -> Option<bool> {
     Some(reported.iter().any(|value| value.as_str() == Some(id)))
 }
 
+/// Moves the slot list out of a queue or history reply: the `section` array
+/// itself, its `slots` array, or a top-level `slots` array, in that order.
+fn take_api_slots(json: &mut Value, section: &str) -> Option<Vec<Value>> {
+    let from_section = match json.get_mut(section) {
+        Some(Value::Array(slots)) => Some(std::mem::take(slots)),
+        Some(section @ Value::Object(_)) => match section.get_mut("slots") {
+            Some(Value::Array(slots)) => Some(std::mem::take(slots)),
+            _ => None,
+        },
+        _ => None,
+    };
+    from_section.or_else(|| match json.get_mut("slots") {
+        Some(Value::Array(slots)) => Some(std::mem::take(slots)),
+        _ => None,
+    })
+}
+
 fn slots_from_api_section(section: &Value) -> Option<&Vec<Value>> {
     match section {
         Value::Array(slots) => Some(slots),
@@ -2464,7 +2480,7 @@ fn sab_reconcile_slot_nzo_id(slot: &Value, name_key: &str, expected: &str) -> Op
 }
 
 fn extract_sab_error_detail(body: &str) -> String {
-    serde_json::from_str::<Value>(body)
+    scryer_codec::json::from_str::<Value>(body)
         .ok()
         .and_then(|json| sab_api_error_message(&json).map(str::to_string))
         .filter(|detail| !detail.trim().is_empty())
