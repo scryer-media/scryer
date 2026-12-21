@@ -2832,7 +2832,7 @@ impl AppUseCase {
         let records: Vec<crate::StagedMediaRequestMetadata> = enrichments
             .into_iter()
             .filter_map(
-                |(index, enrichment)| match serde_json::to_string(&enrichment) {
+                |(index, enrichment)| match scryer_codec::json::to_string(&enrichment) {
                     Ok(payload_json) => Some(crate::StagedMediaRequestMetadata {
                         staging_key: subjects[index].key.clone(),
                         payload_json,
@@ -2910,7 +2910,7 @@ impl AppUseCase {
         let enrichment = self
             .enrich_media_request_metadata(facet, external_ids)
             .await;
-        match serde_json::to_string(&enrichment) {
+        match scryer_codec::json::to_string(&enrichment) {
             Ok(payload_json) => {
                 if let Err(error) = self
                     .services

@@ -668,6 +668,7 @@ async fn read_manifest(entry_dir: &Path) -> AppResult<Option<RecycleManifest>> {
 
 async fn write_manifest(entry_dir: &Path, manifest: &RecycleManifest) -> AppResult<()> {
     let path = manifest_path(entry_dir);
+    // serde_json on purpose: recycle manifest bytes; the codec has no pretty writer.
     let manifest_json = serde_json::to_string_pretty(manifest).map_err(|e| {
         AppError::Repository(format!("failed to serialize recycle manifest: {}", e))
     })?;

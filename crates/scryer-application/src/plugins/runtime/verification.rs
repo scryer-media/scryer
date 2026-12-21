@@ -99,6 +99,7 @@ fn runtime_plugin_load_from_validated(
     }
 }
 fn persisted_plugin_descriptor_json(descriptor: &PluginDescriptor) -> AppResult<String> {
+    // serde_json on purpose: may be compared byte for byte.
     serde_json::to_string(descriptor).map_err(|error| {
         AppError::Repository(format!(
             "failed to serialize plugin descriptor '{}': {error}",

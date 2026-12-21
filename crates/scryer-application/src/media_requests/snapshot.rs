@@ -300,7 +300,7 @@ impl MediaRequestMetadataSnapshot {
     }
 
     pub fn to_json(&self) -> String {
-        serde_json::to_string(self).unwrap_or_else(|error| {
+        scryer_codec::json::to_string(self).unwrap_or_else(|error| {
             tracing::warn!(
                 error = %error,
                 "media request metadata snapshot could not be serialized; storing an explicitly \

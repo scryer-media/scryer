@@ -99,7 +99,7 @@ impl AppUseCase {
     ) -> AppResult<()> {
         let mut current = run.clone();
         current.progress_json = Some(
-            serde_json::to_string(summary)
+            scryer_codec::json::to_string(summary)
                 .map_err(|error| AppError::Repository(error.to_string()))?,
         );
         current.summary_text = Some(summary.text());

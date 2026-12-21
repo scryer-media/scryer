@@ -173,6 +173,7 @@ impl LifecycleDeclaredActions {
 
     /// The document as a revision stores it.
     pub fn to_persisted_json(&self) -> String {
+        // serde_json on purpose: stored revision text, compared byte for byte.
         serde_json::to_string(self).expect("declared lifecycle actions always serialize")
     }
 
@@ -436,6 +437,7 @@ pub fn decided_actions_from_json(json: Option<&str>) -> Option<LifecycleActions>
 
 /// The decided actions as stored on a candidate.
 pub fn decided_actions_to_json(actions: &LifecycleActions) -> String {
+    // serde_json on purpose: stored revision text, compared byte for byte.
     serde_json::to_string(actions).expect("lifecycle actions always serialize")
 }
 
@@ -870,8 +872,6 @@ mod tests {
     }
 
     #[test]
-    fn a_declared_document_with_no_moves_or_notifications_keeps_its_stored_text() {
-    #[test]
     fn a_stored_document_reads_by_its_schema_version() {
         for older in [
             r#"{"heads":["unmonitor"]}"#,
@@ -901,6 +901,8 @@ mod tests {
         }
     }
 
+    #[test]
+    fn a_declared_document_with_no_moves_or_notifications_keeps_its_stored_text() {
         let stored = r#"{"schema_version":3,"heads":["unmonitor"],"destructive":false,"quality_profiles":[],"add_tags":[],"remove_tags":[]}"#;
         let declared = LifecycleDeclaredActions::from_persisted_json(stored)
             .expect("reads")

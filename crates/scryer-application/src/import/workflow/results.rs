@@ -182,7 +182,7 @@ pub async fn retry_failed_import(
             let mut recovery_source = completed.clone();
             // Recovery uses resolved evidence; client parameters can contain archive passwords.
             recovery_source.parameters.clear();
-            let recovery_payload = serde_json::to_string(&CompletedImportRequestPayload {
+            let recovery_payload = scryer_codec::json::to_string(&CompletedImportRequestPayload {
                 completed: recovery_source,
                 release_evidence: release_evidence.clone(),
                 target_title_id: target_title_id.clone(),
@@ -307,7 +307,7 @@ async fn execute_history_retry(
                     .or_else(|| target_title_id.map(str::to_string)),
                 ..base_completed_import_result(import_id, completed, release_evidence, started_at)
             };
-            let result_json = serde_json::to_string(&result).ok();
+            let result_json = scryer_codec::json::to_string(&result).ok();
             app.update_import_status_and_notify(import_id, ImportStatus::Failed, result_json)
                 .await?;
             Ok((result, refusal))

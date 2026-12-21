@@ -268,7 +268,7 @@ pub(crate) fn serialize_snapshot(
 pub(crate) fn mark_snapshot_stale(raw: &str) -> Option<String> {
     let mut value: serde_json::Value = scryer_codec::json::from_str(raw).ok()?;
     value.as_object_mut()?.remove(FETCHED_AT)?;
-    serde_json::to_string(&value).ok()
+    scryer_codec::json::to_string(&value).ok()
 }
 
 /// Whether two stored snapshots describe the same capabilities, ignoring when

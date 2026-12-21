@@ -118,7 +118,7 @@ pub fn checked_builder_model(
             "the builder document must carry a positive integer version".into(),
         ));
     }
-    let text = serde_json::to_string(value).map_err(|error| {
+    let text = scryer_codec::json::to_string(value).map_err(|error| {
         AppError::validation_refused(
             crate::error_reasons::rules::BUILDER_MODEL_INVALID,
             format!("the builder document could not be stored: {error}"),

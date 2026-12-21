@@ -211,7 +211,7 @@ impl ReleaseListingSnapshot {
 
     /// Compact JSON carrying a `"v"` format tag.
     pub(crate) fn to_json_string(&self) -> String {
-        serde_json::to_string(&VersionedSnapshotRef {
+        scryer_codec::json::to_string(&VersionedSnapshotRef {
             v: SNAPSHOT_FORMAT_VERSION,
             snapshot: self,
         })
@@ -501,8 +501,8 @@ fn is_bounded_value(value: &Value) -> bool {
 
 /// Compact-JSON length of one `"key":value` map entry.
 fn serialized_entry_len(key: &str, value: &Value) -> usize {
-    let key_len = serde_json::to_string(key).map_or_default(|encoded| encoded.len());
-    let value_len = serde_json::to_string(value).map_or_default(|encoded| encoded.len());
+    let key_len = scryer_codec::json::to_string(key).map_or_default(|encoded| encoded.len());
+    let value_len = scryer_codec::json::to_string(value).map_or_default(|encoded| encoded.len());
     key_len + 1 + value_len
 }
 

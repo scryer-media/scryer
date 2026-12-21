@@ -190,7 +190,7 @@ impl AppUseCase {
         let config_json = if config_json.is_empty() {
             "{}".to_string()
         } else {
-            serde_json::to_string(
+            scryer_codec::json::to_string(
                 &scryer_codec::json::from_str::<serde_json::Value>(config_json).map_err(|error| {
                     AppError::validation_refused(crate::error_reasons::plugins::CLIENT_CONFIG_JSON_INVALID, format!("invalid client config_json: {error}"))
                 })?,

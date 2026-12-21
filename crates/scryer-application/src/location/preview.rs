@@ -693,6 +693,7 @@ pub fn build_plan_fingerprint(
     merges: &[MergePreviewSummary],
     verification_depth: VerificationDepth,
 ) -> PlanFingerprint {
+    // serde_json on purpose: hashed.
     let payload =
         serde_json::to_string(&(header, items, merges, verification_depth)).unwrap_or_default();
     PlanFingerprint(blake3_identity_hex(HashDomain::LocationPlan, payload))

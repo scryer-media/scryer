@@ -3496,6 +3496,7 @@ impl AppUseCase {
         if unchanged {
             return;
         }
+        // serde_json on purpose: compared with the stored text.
         let Ok(value_json) = serde_json::to_string(&title_ids) else {
             return;
         };

@@ -187,7 +187,7 @@ fn bounded_arguments(arguments: Vec<String>) -> (Vec<String>, bool) {
 /// `pass` when its stored form is within [`MAX_RAN_ARGV_BYTES`]; `None`
 /// past it.
 fn bounded_pass(pass: &TranscodePass) -> Option<TranscodePass> {
-    let size = serde_json::to_vec(pass).map_or(usize::MAX, |bytes| bytes.len());
+    let size = scryer_codec::json::to_vec(pass).map_or(usize::MAX, |bytes| bytes.len());
     (size <= MAX_RAN_ARGV_BYTES).then(|| pass.clone())
 }
 

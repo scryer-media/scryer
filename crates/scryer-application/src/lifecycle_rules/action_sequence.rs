@@ -238,6 +238,7 @@ impl LifecycleActionSequence {
     /// Computes the revision-bound identity from ordered content. A reorder is
     /// a new hash even when it contains the same individual steps.
     pub fn content_hash(&self) -> Result<String, LifecycleActionSequenceError> {
+        // serde_json on purpose: hashed.
         let bytes = serde_json::to_vec(self)
             .map_err(|error| LifecycleActionSequenceError::Serialization(error.to_string()))?;
         Ok(blake3::hash(&bytes).to_hex().to_string())

@@ -168,7 +168,7 @@ impl AppUseCase {
         }
 
         let now = chrono::Utc::now().to_rfc3339();
-        if let Ok(value_json) = serde_json::to_string(&now)
+        if let Ok(value_json) = scryer_codec::json::to_string(&now)
             && let Err(error) = self
                 .services
                 .config
@@ -408,7 +408,7 @@ impl AppUseCase {
         if read.unwrap_or_default() == value {
             return;
         }
-        let Ok(value_json) = serde_json::to_string(value) else {
+        let Ok(value_json) = scryer_codec::json::to_string(value) else {
             return;
         };
         if let Err(error) = self
@@ -1036,6 +1036,7 @@ fn canonical_json_string(value: &serde_json::Value) -> String {
                 if index > 0 {
                     out.push(',');
                 }
+                // serde_json on purpose: canonical text, hashed.
                 out.push_str(&serde_json::to_string(key).unwrap_or_default());
                 out.push(':');
                 out.push_str(&canonical_json_string(&map[key]));
@@ -1242,6 +1243,7 @@ impl AppUseCase {
             // their existing coverage instead of reopening the entire library.
             fingerprint = crate::helpers::blake3_identity_hex(
                 crate::helpers::HashDomain::ConvergenceScope,
+                // serde_json on purpose: hashed.
                 serde_json::to_string(&(fingerprint, custom_aliases))
                     .expect("search identity contains only strings"),
             );

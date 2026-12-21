@@ -82,12 +82,12 @@ impl AppUseCase {
         let values = vec![
             (
                 TRANSCODE_PAUSED_KEY.to_string(),
-                serde_json::to_string(&input.paused)
+                scryer_codec::json::to_string(&input.paused)
                     .map_err(|error| AppError::Repository(error.to_string()))?,
             ),
             (
                 TRANSCODE_SCHEDULE_KEY.to_string(),
-                serde_json::to_string(&schedule)
+                scryer_codec::json::to_string(&schedule)
                     .map_err(|error| AppError::Repository(error.to_string()))?,
             ),
         ];

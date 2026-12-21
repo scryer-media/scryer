@@ -254,6 +254,7 @@ impl AppUseCase {
             hold_reason: None,
             error: None,
             cause_code: None,
+            // serde_json on purpose: stored beside a content hash; may be compared byte for byte.
             detail: serde_json::to_string(&SequenceHistoryDetail {
                 schema_version: SEQUENCE_HISTORY_SCHEMA_VERSION,
                 maintenance_sequence_history: true,
@@ -409,6 +410,7 @@ impl AppUseCase {
         run.hold_reason = hold_reason.clone();
         run.error = error.clone();
         run.cause_code = cause_code;
+        // serde_json on purpose: stored beside a content hash; may be compared byte for byte.
         run.detail = serde_json::to_string(&SequenceHistoryDetail {
             schema_version: SEQUENCE_HISTORY_SCHEMA_VERSION,
             maintenance_sequence_history: true,

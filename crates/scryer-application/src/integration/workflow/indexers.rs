@@ -78,7 +78,7 @@ fn with_managed_child_local_disable(
     if object.is_empty() {
         Ok(None)
     } else {
-        serde_json::to_string(&value)
+        scryer_codec::json::to_string(&value)
             .map(Some)
             .map_err(|error| AppError::Repository(error.to_string()))
     }
@@ -106,7 +106,7 @@ fn merge_managed_child_metadata(existing: Option<&str>, desired: Option<&str>) -
         .filter(|value| !value.is_null())?;
 
     desired_object.insert("caps_snapshot".to_string(), existing_snapshot);
-    serde_json::to_string(&desired_value).ok()
+    scryer_codec::json::to_string(&desired_value).ok()
 }
 
 /// Whether a sync rewrite of a managed child changed anything besides its
@@ -405,7 +405,7 @@ pub(crate) fn normalize_indexer_config_json(
         ));
     }
 
-    serde_json::to_string(&serde_json::Value::Object(object))
+    scryer_codec::json::to_string(&serde_json::Value::Object(object))
         .map_err(|error| AppError::Repository(error.to_string()))
 }
 impl AppUseCase {

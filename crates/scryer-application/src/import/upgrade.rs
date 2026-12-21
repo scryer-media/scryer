@@ -1404,7 +1404,7 @@ fn upgrade_scoring_log(
     if let Some(log) = post_download_scoring_log {
         let post_download = scryer_codec::json::from_str::<serde_json::Value>(&log)
             .unwrap_or_else(|_| serde_json::Value::String(log));
-        return serde_json::to_string(&serde_json::json!({
+        return scryer_codec::json::to_string(&serde_json::json!({
             "kind": "post_download_upgrade_score",
             "old_score": old_score,
             "new_score": final_score,

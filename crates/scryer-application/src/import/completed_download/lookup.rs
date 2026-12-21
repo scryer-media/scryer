@@ -796,7 +796,9 @@ pub(super) fn find_completed_download_in_lookup(
 
     match (canonical_download_id, canonical, legacy) {
         (Some(canonical_download_id), Some(canonical), Some(legacy)) => {
-            if serde_json::to_vec(&canonical).ok() != serde_json::to_vec(&legacy).ok() {
+            if scryer_codec::json::to_vec(&canonical).ok()
+                != scryer_codec::json::to_vec(&legacy).ok()
+            {
                 tracing::warn!(
                     target: "download_identity_resolver",
                     canonical_download_id = %canonical_download_id,

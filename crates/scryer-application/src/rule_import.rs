@@ -603,7 +603,7 @@ pub(crate) fn bounded_message(error: &AppError) -> String {
 }
 
 fn encode<T: Serialize>(value: &T) -> AppResult<String> {
-    serde_json::to_string(value)
+    scryer_codec::json::to_string(value)
         .map_err(|_| AppError::Repository("rule import state encoding failed".into()))
 }
 
@@ -622,7 +622,7 @@ fn apply_summary(run: &mut JobRunRecord, progress: &RuleImportProgress) {
         counts.skipped_exists,
         counts.failed
     ));
-    run.summary_json = serde_json::to_string(&counts).ok();
+    run.summary_json = scryer_codec::json::to_string(&counts).ok();
 }
 
 impl AppUseCase {

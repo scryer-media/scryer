@@ -405,7 +405,7 @@ pub(crate) async fn recover_import_retry(
                     title_id: evidence.title_id().map(str::to_string).or_else(|| target_title_id.clone()),
                     ..base_completed_import_result(&claim.import_id, &completed, &evidence, claim.started_at)
                 };
-                app.update_import_status_and_notify(&claim.import_id, ImportStatus::Failed, serde_json::to_string(&result).ok()).await?;
+                app.update_import_status_and_notify(&claim.import_id, ImportStatus::Failed, scryer_codec::json::to_string(&result).ok()).await?;
                 result
             }
         };

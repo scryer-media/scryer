@@ -136,6 +136,7 @@ pub(crate) fn build(sanitizer: &Sanitizer, inputs: ArchiveInputs) -> AppResult<V
 
     let summary_bytes = match guarded(|| {
         sanitizer.json_values(&mut summary);
+        // serde_json on purpose: indented for readers of the bundle; the codec has no pretty writer.
         serde_json::to_vec_pretty(&summary)
     }) {
         Some(Ok(bytes)) => Some(bytes),
@@ -147,6 +148,7 @@ pub(crate) fn build(sanitizer: &Sanitizer, inputs: ArchiveInputs) -> AppResult<V
     let mut environment = Value::Object(environment);
     let environment_bytes = match guarded(|| {
         sanitizer.json_values(&mut environment);
+        // serde_json on purpose: indented for readers of the bundle; the codec has no pretty writer.
         serde_json::to_vec_pretty(&environment)
     }) {
         Some(Ok(bytes)) => Some(bytes),

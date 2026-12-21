@@ -2306,7 +2306,7 @@ pub async fn begin_manual_import_selection(
         return Err(AppError::validation_refused(crate::error_reasons::import::MANUAL_IMPORT_TITLE_DOES_NOT_MATCH_SCRYER_SUBMISSION_GRABBED_DOWNLOAD, "manual import title does not match the Scryer submission that grabbed this download"
                 .to_string()));
     }
-    let release_evidence_json = serde_json::to_string(&release_evidence)
+    let release_evidence_json = scryer_codec::json::to_string(&release_evidence)
         .map_err(|error| AppError::Repository(error.to_string()))?;
     let download_root = Disk::process()
         .canonicalize(&completed.dest_dir)
@@ -3184,7 +3184,7 @@ pub(crate) fn manual_import_result_json(
     error_message: Option<String>,
     file_results: Vec<ManualImportFileResult>,
 ) -> Option<String> {
-    serde_json::to_string(&ManualImportExecutionResult {
+    scryer_codec::json::to_string(&ManualImportExecutionResult {
         import_id: import_id.to_string(),
         client_type: payload.client_type.clone(),
         download_client_item_id: payload.download_client_item_id.clone(),
@@ -3212,7 +3212,7 @@ fn manual_import_pending_result_json(
     next_retry_at: Option<DateTime<Utc>>,
     file_results: Vec<ManualImportFileResult>,
 ) -> Option<String> {
-    serde_json::to_string(&ManualImportExecutionResult {
+    scryer_codec::json::to_string(&ManualImportExecutionResult {
         import_id: import_id.to_string(),
         client_type: payload.client_type.clone(),
         download_client_item_id: payload.download_client_item_id.clone(),
@@ -5471,7 +5471,7 @@ impl ManualCleanupRetry {
         payload: &ManualImportRequestPayload,
         retry_attempts: u32,
     ) -> Option<String> {
-        serde_json::to_string(&ManualImportExecutionResult {
+        scryer_codec::json::to_string(&ManualImportExecutionResult {
             import_id: import_id.to_string(),
             client_type: payload.client_type.clone(),
             download_client_item_id: payload.download_client_item_id.clone(),
@@ -5547,7 +5547,7 @@ impl QueuedManualImportOutcome {
         };
         Self {
             status: ImportStatus::Skipped,
-            result_json: serde_json::to_string(&result).ok(),
+            result_json: scryer_codec::json::to_string(&result).ok(),
             files_imported_this_pass: 0,
             completed: None,
             title_id: payload.title_id.clone(),

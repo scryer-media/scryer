@@ -1826,7 +1826,7 @@ async fn record_missing_client_download(
         event
     };
     let detail =
-        serde_json::to_string(&event).map_err(|error| AppError::Repository(error.to_string()))?;
+        scryer_codec::json::to_string(&event).map_err(|error| AppError::Repository(error.to_string()))?;
     let mut scopes = Vec::new();
     let rows = app
         .services

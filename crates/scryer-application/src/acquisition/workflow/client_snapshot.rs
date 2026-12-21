@@ -2868,7 +2868,7 @@ fn standby_row(
         .quality_profile_decision
         .as_ref()
         .and_then(|decision| {
-            serde_json::to_string(
+            scryer_codec::json::to_string(
                 &decision
                     .scoring_log
                     .iter()

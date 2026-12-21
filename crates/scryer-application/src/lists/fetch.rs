@@ -549,6 +549,7 @@ async fn fetch_media_partitions(
     }
     out.fingerprint = Some(format!(
         "{prefix}{}",
+        // serde_json on purpose: compared with the stored fingerprints.
         serde_json::to_string(&fingerprints).map_err(|_| failure())?
     ));
     out.dedupe();

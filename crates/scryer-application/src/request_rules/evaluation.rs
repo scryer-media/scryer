@@ -328,6 +328,7 @@ impl AppUseCase {
         let input_hash = if purpose.trace_request_id().is_some() {
             blake3_identity_hex(
                 HashDomain::RequestRuleInput,
+                // serde_json on purpose: hashed.
                 serde_json::to_string(&input).unwrap_or_default(),
             )
         } else {
@@ -738,7 +739,7 @@ impl AppUseCase {
             effective_outcome: evaluation.effective_outcome,
             policy_outcome: evaluation.policy_outcome,
             fallback_reason: evaluation.fallback_reason.clone(),
-            votes_json: serde_json::to_string(&recorded_votes(votes, errors))
+            votes_json: scryer_codec::json::to_string(&recorded_votes(votes, errors))
                 .unwrap_or_else(|_| "[]".to_string()),
             // The trace keeps everything the rules asked for, including labels
             // the registry does not define: it is the audit record, and an
@@ -746,6 +747,7 @@ impl AppUseCase {
             // look. What actually lands is `evaluation.tags`.
             tags: evaluation.emitted_tags.clone(),
             shaping_json: (!evaluation.shaping.is_empty())
+                // serde_json on purpose: stored beside an input hash; may be compared byte for byte.
                 .then(|| serde_json::to_string(&evaluation.shaping).ok())
                 .flatten(),
             input_hash: input_hash.to_string(),

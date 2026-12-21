@@ -123,6 +123,7 @@ pub(super) fn record_hold_detail(run: &mut LifecycleActionRun, hold_detail: &ser
         && let Some(mut journal) = ScopedDeletionCheckpoint::from_detail(&run.detail)
     {
         journal.hold = Some(hold_detail.clone());
+        // serde_json on purpose: deletion journal bytes.
         if let Ok(detail) = serde_json::to_string(&journal) {
             run.detail = detail;
             return;
@@ -737,6 +738,7 @@ impl AppUseCase {
     ) -> AppResult<()> {
         // Progress supersedes any hold the journal carried from a past pass.
         checkpoint.hold = None;
+        // serde_json on purpose: deletion journal bytes.
         run.detail = serde_json::to_string(checkpoint)
             .map_err(|error| AppError::Repository(error.to_string()))?;
         // The run remains Running; this is durable progress, not a success report.

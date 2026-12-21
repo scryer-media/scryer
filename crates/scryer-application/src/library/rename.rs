@@ -1199,6 +1199,7 @@ impl AppUseCase {
         } else {
             format!("{operation}:facet:{facet}:{plan_fingerprint}")
         };
+        // serde_json on purpose: beside an idempotency key; may be compared byte for byte.
         let payload_json = serde_json::to_string(result).unwrap_or_else(|_| {
             "{\"error\":\"failed_to_serialize_rename_apply_result\"}".to_string()
         });
@@ -3559,6 +3560,7 @@ impl AppUseCase {
                 proposed_relative_path: path_to_stored_string(after),
             });
         }
+        // serde_json on purpose: hashed.
         let context =
             serde_json::to_string(&(&plan.fingerprint, &plan.naming_context, &plan.title_folders))
                 .map_err(|error| AppError::Validation(error.to_string()))?;
@@ -5562,6 +5564,7 @@ pub fn build_rename_plan_fingerprint(
     collision_policy: &RenameCollisionPolicy,
     missing_metadata_policy: &RenameMissingMetadataPolicy,
 ) -> String {
+    // serde_json on purpose: hashed.
     let bytes = serde_json::to_vec(&(
         template,
         collision_policy.as_str(),
@@ -8357,7 +8360,7 @@ impl AppUseCase {
                 .operation_type(format!("title_rename:{}", accepted_title_ids.len()))
                 .owner(Some(actor.id.clone()))
                 .progress_json(
-                    serde_json::to_string(&TitleRenameProgress {
+                    scryer_codec::json::to_string(&TitleRenameProgress {
                         status: crate::JobRunStatus::Running.as_str().to_string(),
                         phase: "queued".to_string(),
                         total: accepted_title_ids.len(),
@@ -8506,7 +8509,7 @@ impl AppUseCase {
         run: &mut crate::JobRunRecord,
         progress: TitleRenameProgress,
     ) -> AppResult<()> {
-        run.progress_json = serde_json::to_string(&progress).ok();
+        run.progress_json = scryer_codec::json::to_string(&progress).ok();
         run.updated_at = chrono::Utc::now();
         // A cancel or pause in effect holds over the work's own write.
         run.status = self
@@ -8531,7 +8534,7 @@ impl AppUseCase {
         run: &mut crate::JobRunRecord,
         progress: TitleRenameProgress,
     ) {
-        run.progress_json = serde_json::to_string(&progress).ok();
+        run.progress_json = scryer_codec::json::to_string(&progress).ok();
         run.updated_at = chrono::Utc::now();
         self.runtime
             .jobs
@@ -8564,7 +8567,7 @@ impl AppUseCase {
             .to_string(),
         );
         run.summary_text = Some(summary_text);
-        run.summary_json = serde_json::to_string(&summary).ok();
+        run.summary_json = scryer_codec::json::to_string(&summary).ok();
         run.error_text =
             (status == crate::JobRunStatus::Failed).then(|| "all title renames failed".to_string());
         run.completed_at = Some(completed_at);

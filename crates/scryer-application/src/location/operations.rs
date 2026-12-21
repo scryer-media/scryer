@@ -504,7 +504,7 @@ impl AppUseCase {
             // `RootScopeTail`): resume needs the recycle allowlist and the
             // retirement contract, and neither can be re-derived once the
             // configuration has changed.
-            let plan_json = serde_json::to_string(&execution)
+            let plan_json = scryer_codec::json::to_string(&execution)
                 .map_err(|error| AppError::Repository(error.to_string()))?;
             self.services
                 .library
@@ -1561,7 +1561,7 @@ impl AppUseCase {
         .owner(actor.actor_user_id())
         .initial_status(crate::JobRunStatus::Running)
         .progress_json(
-            serde_json::to_string(&serde_json::json!({
+            scryer_codec::json::to_string(&serde_json::json!({
                 "status": crate::JobRunStatus::Running.as_str(),
                 "phase": "queued",
                 "operationId": operation_id,
@@ -1670,7 +1670,7 @@ impl AppUseCase {
         }
 
         let counters = &snapshot.counters;
-        run.progress_json = serde_json::to_string(&serde_json::json!({
+        run.progress_json = scryer_codec::json::to_string(&serde_json::json!({
             "status": run.status.as_str(),
             "phase": snapshot.state.as_str(),
             "operationId": snapshot.operation_id,
@@ -1739,7 +1739,7 @@ impl AppUseCase {
         let now = chrono::Utc::now();
         run.status = status;
         if run.operation_type != "pending_import_conflicts" {
-            run.progress_json = serde_json::to_string(&serde_json::json!({
+            run.progress_json = scryer_codec::json::to_string(&serde_json::json!({
                 "status": status.as_str(),
                 "phase": "completed",
                 "titlesTotal": counters.map_or_default(|counters| counters.titles_total),
@@ -1747,7 +1747,8 @@ impl AppUseCase {
             }))
             .ok();
         }
-        run.summary_json = counters.and_then(|counters| serde_json::to_string(counters).ok());
+        run.summary_json =
+            counters.and_then(|counters| scryer_codec::json::to_string(counters).ok());
         run.summary_text = Some(summary_text.clone());
         run.error_text = error_text.clone();
         run.completed_at = Some(now);
@@ -2124,6 +2125,7 @@ impl RootMoveFactsPayload {
     }
 
     fn feed_json(&mut self, part: &impl serde::Serialize) {
+        // serde_json on purpose: hashed.
         self.feed(&serde_json::to_string(part).unwrap_or_default());
     }
 

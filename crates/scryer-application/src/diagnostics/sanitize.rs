@@ -980,7 +980,8 @@ impl Sanitizer {
             && record.is_object()
         {
             self.json_log_record(&mut record);
-            return serde_json::to_string(&record).unwrap_or_else(|_| placeholder("unrenderable"));
+            return scryer_codec::json::to_string(&record)
+                .unwrap_or_else(|_| placeholder("unrenderable"));
         }
         self.text(&strip_control_sequences(line))
     }

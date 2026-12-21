@@ -1225,6 +1225,7 @@ impl AppPosterOverlayServices {
         }
 
         let values = fields.template_values();
+        // serde_json on purpose: may be compared byte for byte.
         let fields_json = serde_json::to_string(&values).ok();
         let mut rendered = engine
             .render(PosterOverlayRenderRequest {

@@ -532,7 +532,7 @@ async fn prepare_completed_import_request(
         .queue_import_request_with_identity_for_download(
             source_identity,
             import_type.as_str().to_string(),
-            serde_json::to_string(&CompletedImportRequestPayload {
+            scryer_codec::json::to_string(&CompletedImportRequestPayload {
                 completed: completed.clone(),
                 release_evidence: release_evidence.clone(),
                 target_title_id: resolved_target_title_id.clone(),
@@ -580,7 +580,7 @@ async fn validate_completed_import_source_and_mark_processing(
                 request.started_at,
             )
         };
-        let result_json = serde_json::to_string(&result).ok();
+        let result_json = scryer_codec::json::to_string(&result).ok();
         let _ = app
             .update_import_status_and_notify(&request.import_id, ImportStatus::Skipped, result_json)
             .await;
@@ -697,7 +697,7 @@ async fn finalize_completed_import_error(
             request.started_at,
         )
     };
-    let result_json = serde_json::to_string(&result).ok();
+    let result_json = scryer_codec::json::to_string(&result).ok();
     // Decide retryability BEFORE the status write: a `Failed` write emits an
     // `ImportRejected` domain event (history + notifications), which must not
     // fire for an attempt the tracked layer is about to re-run automatically.

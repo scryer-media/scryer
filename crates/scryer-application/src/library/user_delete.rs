@@ -1465,6 +1465,7 @@ impl AppUseCase {
         issue_id: &str,
         receipt: &crate::recycle_bin::MediaIssueRemovalReceipt,
     ) -> AppResult<()> {
+        // serde_json on purpose: deletion proof bytes.
         let json = serde_json::to_string(receipt).map_err(|error| {
             AppError::Repository(format!("could not encode the recycle receipt: {error}"))
         })?;

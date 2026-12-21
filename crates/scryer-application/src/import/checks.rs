@@ -401,6 +401,7 @@ fn run_checks_with_measurement(
 /// miss an incident observed as `"nzbget"`.
 pub(crate) fn space_job_key(client_type: &str, client_id: &str, item_id: &str) -> String {
     let client_type = client_type.trim().to_ascii_lowercase();
+    // serde_json on purpose: a key.
     serde_json::to_string(&(client_type, client_id, item_id)).expect("string tuple serializes")
 }
 
@@ -408,11 +409,13 @@ fn space_path_key(path: &std::path::Path) -> String {
     #[cfg(windows)]
     {
         use std::os::windows::ffi::OsStrExt;
+        // serde_json on purpose: a key.
         serde_json::to_string(&path.as_os_str().encode_wide().collect::<Vec<_>>())
             .expect("path units serialize")
     }
     #[cfg(not(windows))]
     {
+        // serde_json on purpose: a key.
         serde_json::to_string(path.as_os_str().as_encoded_bytes()).expect("path bytes serialize")
     }
 }
@@ -558,6 +561,7 @@ pub(crate) async fn run_import_checks_and_report(
                 )
             })
             .unwrap_or_else(|| format!("manual:{}", space_path_key(ctx.source_path)));
+        // serde_json on purpose: a key.
         let member_key = serde_json::to_string(&(&job_key, space_path_key(ctx.source_path)))
             .expect("string tuple serializes");
         let update = SpaceIncidentUpdate::Observed {

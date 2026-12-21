@@ -529,7 +529,7 @@ fn serialize_title_history_data(payload: &DomainEventPayload) -> Option<String> 
         _ => serde_json::to_value(payload).ok()?,
     };
 
-    serde_json::to_string(&sanitize_history_json_value(value)).ok()
+    scryer_codec::json::to_string(&sanitize_history_json_value(value)).ok()
 }
 
 pub(crate) fn title_history_record_from_domain_event(

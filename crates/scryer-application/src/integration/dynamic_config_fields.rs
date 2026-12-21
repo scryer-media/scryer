@@ -234,6 +234,7 @@ impl AppUseCase {
         // URL, and no network grants derived from a half-typed form. The id is
         // the probe's synthetic one, so nothing can persist against it.
         let now = chrono::Utc::now();
+        // serde_json on purpose: part of a cache key.
         let config_json = serde_json::to_string(&cache_key.values)
             .map_err(|error| AppError::Repository(error.to_string()))?;
         let temp_config = IndexerConfig {

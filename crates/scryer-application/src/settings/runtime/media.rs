@@ -1035,7 +1035,7 @@ impl AppUseCase {
                 SETTINGS_SCOPE_SYSTEM,
                 TITLE_REQUIRED_AUDIO_OVERRIDE_KEY,
                 Some(title_id.trim().to_string()),
-                serde_json::to_string(&payload)
+                scryer_codec::json::to_string(&payload)
                     .map_err(|error| AppError::Repository(error.to_string()))?,
                 SETTINGS_SOURCE_TYPED_GRAPHQL,
                 Some(actor.id.clone()),
@@ -1098,7 +1098,7 @@ impl AppUseCase {
                     SETTINGS_SCOPE_SYSTEM,
                     TITLE_REQUIRED_AUDIO_OVERRIDE_KEY,
                     Some(title_id.clone()),
-                    serde_json::to_string(required)
+                    scryer_codec::json::to_string(required)
                         .map_err(|error| AppError::Repository(error.to_string()))?,
                     SETTINGS_SOURCE_TYPED_GRAPHQL,
                     updated_by_user_id.clone(),
@@ -1115,7 +1115,7 @@ impl AppUseCase {
                         SETTINGS_SCOPE_SYSTEM,
                         crate::TITLE_PREFERRED_AUDIO_OVERRIDE_KEY,
                         Some(title_id),
-                        serde_json::to_string(languages)
+                        scryer_codec::json::to_string(languages)
                             .map_err(|error| AppError::Repository(error.to_string()))?,
                         SETTINGS_SOURCE_TYPED_GRAPHQL,
                         updated_by_user_id,
@@ -1270,7 +1270,7 @@ impl AppUseCase {
                 SETTINGS_SCOPE_SYSTEM,
                 REQUIRED_AUDIO_LANGUAGES_KEY,
                 Some(scope_id.trim().to_string()),
-                serde_json::to_string(&normalized)
+                scryer_codec::json::to_string(&normalized)
                     .map_err(|error| AppError::Repository(error.to_string()))?,
                 SETTINGS_SOURCE_TYPED_GRAPHQL,
                 Some(actor.id.clone()),

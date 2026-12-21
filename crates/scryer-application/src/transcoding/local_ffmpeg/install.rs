@@ -589,7 +589,7 @@ impl AppUseCase {
         if enabled {
             self.ensure_transcoding_allowed()?;
         }
-        let value = serde_json::to_string(&enabled)
+        let value = scryer_codec::json::to_string(&enabled)
             .map_err(|error| AppError::Repository(error.to_string()))?;
         self.services
             .config
@@ -796,7 +796,7 @@ impl AppUseCase {
             version: version.to_string(),
             target: target.to_string(),
         };
-        let value = serde_json::to_string(&record)
+        let value = scryer_codec::json::to_string(&record)
             .map_err(|error| AppError::Repository(error.to_string()))?;
         self.services
             .config

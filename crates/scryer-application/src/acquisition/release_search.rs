@@ -2591,7 +2591,7 @@ pub(crate) fn candidate_carries_auto_decision(
 }
 
 pub(crate) fn serialize_decision_explanation(candidate: &IndexerSearchResult) -> Option<String> {
-    serde_json::to_string(&decision_explanation_value(candidate)).ok()
+    scryer_codec::json::to_string(&decision_explanation_value(candidate)).ok()
 }
 
 /// The explanation a release decision records, serialized once into the

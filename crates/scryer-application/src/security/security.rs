@@ -1000,6 +1000,7 @@ impl AppUseCase {
             SubmissionScope::Episode { episode_id } => ("episode", Some(episode_id.clone())),
             SubmissionScope::EpisodeSet { episode_ids } => (
                 "episode_set",
+                // serde_json on purpose: part of a signed claim.
                 Some(serde_json::to_string(episode_ids).unwrap_or_else(|_| String::new())),
             ),
             SubmissionScope::Collection { collection_id } => {

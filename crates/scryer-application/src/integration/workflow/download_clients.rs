@@ -59,7 +59,8 @@ impl AppUseCase {
                 error.to_string(),
             )
         })?;
-        serde_json::to_string(&parsed).map_err(|error| AppError::Repository(error.to_string()))
+        scryer_codec::json::to_string(&parsed)
+            .map_err(|error| AppError::Repository(error.to_string()))
     }
 }
 impl AppUseCase {

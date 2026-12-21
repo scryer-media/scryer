@@ -1171,7 +1171,7 @@ impl AppUseCase {
             PlanItem::new(PlanItemKind::CatalogChange)
                 .with_title(&title.id)
                 .with_detail(
-                    serde_json::to_string(&conflict)
+                    scryer_codec::json::to_string(&conflict)
                         .map_err(|e| AppError::Repository(e.to_string()))?,
                 ),
         );

@@ -173,6 +173,7 @@ impl AppUseCase {
         );
         let input_hash = blake3_identity_hex(
             HashDomain::RequestRuleInput,
+            // serde_json on purpose: hashed.
             serde_json::to_string(&input).unwrap_or_default(),
         );
 
@@ -266,6 +267,7 @@ impl AppUseCase {
             effective_outcome: outcome,
             policy_outcome: outcome,
             fallback_reason: arbitration.fallback_reason.map(str::to_string),
+            // serde_json on purpose: stored beside an input hash; may be compared byte for byte.
             votes_json: serde_json::to_string(&recorded_votes(votes, errors))
                 .unwrap_or_else(|_| "[]".to_string()),
             tags: Vec::new(),

@@ -2229,7 +2229,7 @@ impl AppUseCase {
                     profile_slot: added_profile.clone(),
                 };
                 intent.search_request = Some(request.clone());
-                run.intent_json = serde_json::to_string(&intent)
+                run.intent_json = scryer_codec::json::to_string(&intent)
                     .map_err(|error| AppError::Repository(error.to_string()))?;
                 request
             }
@@ -2248,6 +2248,7 @@ impl AppUseCase {
             ));
         }
         let request_hash = blake3::hash(
+            // serde_json on purpose: hashed.
             serde_json::to_vec(&request_intent)
                 .map_err(|error| AppError::Repository(error.to_string()))?
                 .as_slice(),
@@ -3124,6 +3125,7 @@ fn sequence_step_run(
         subject_id: candidate.subject_id.clone(),
         sequence_content_hash: sequence_hash.to_string(),
         step_kind: step.kind.as_wire_str().to_string(),
+        // serde_json on purpose: stored beside a content hash; may be compared byte for byte.
         intent_json: serde_json::to_string(&SequenceStepIntent {
             step: step.clone(),
             search_request: None,

@@ -305,6 +305,7 @@ fn archive_owner_proof_for_identity(
     identity: &[u8],
     owner: &ArchiveWorkspaceOwner,
 ) -> Option<blake3::Hash> {
+    // serde_json on purpose: proof bytes.
     let bytes = serde_json::to_vec(&(
         "archive-owner-v2",
         owner.schema,
@@ -317,6 +318,7 @@ fn archive_owner_proof_for_identity(
 }
 
 fn archive_release_proof(root: &Path, release: &ArchiveWorkspaceRelease) -> Option<blake3::Hash> {
+    // serde_json on purpose: proof bytes.
     let bytes = serde_json::to_vec(&(
         "archive-release-v2",
         release.schema,
@@ -355,6 +357,7 @@ fn read_archive_marker_at<T: serde::de::DeserializeOwned>(
         .open_blocking(path, Open::read().without_following_links())
         .ok()?;
     let mut bounded = std::io::Read::take(file, 4097);
+    // serde_json on purpose: streams the bounded file; the codec has no reader.
     Some((serde_json::from_reader(&mut bounded).ok()?, modified))
 }
 
@@ -392,6 +395,7 @@ fn release_archive_workspace_at(root: &Path, at: SystemTime) -> std::io::Result<
         .ok_or_else(|| std::io::Error::other("archive release authority is unavailable"))?
         .to_hex()
         .to_string();
+    // serde_json on purpose: proof bytes.
     let bytes = serde_json::to_vec(&release)?;
     // A preexisting invalid release file is ambiguous and is preserved.
     Ok(Disk::process().write_blocking(&marker, &bytes, Replace::Never, Access::Default)?)
@@ -700,6 +704,7 @@ fn archive_set_digest(
         })
         .collect();
     names.sort();
+    // serde_json on purpose: proof bytes.
     let bytes = serde_json::to_vec(&("archive-set-v2", names)).map_err(|error| {
         AppError::Repository(format!("failed to encode archive set digest: {error}"))
     })?;
@@ -1439,6 +1444,7 @@ async fn extract_with_archive_plugin(
                     ".source-replacements-{}.json",
                     output_dir.file_name().unwrap().to_string_lossy()
                 ));
+                // serde_json on purpose: proof bytes.
                 let encoded = serde_json::to_vec(&replacements)
                     .map_err(|e| AppError::Repository(e.to_string()))?;
                 Disk::process()
@@ -1612,6 +1618,7 @@ pub fn replaced_archive_sources(workspace: &Path) -> AppResult<std::collections:
             .open_blocking(&path, Open::read())
             .map_err(|e| AppError::Repository(e.to_string()))?;
         let bounded = std::io::Read::take(file, 8 * 1024 * 1024);
+        // serde_json on purpose: streams the bounded file; the codec has no reader.
         let replaced: Vec<PathBuf> = serde_json::from_reader(bounded)
             .map_err(|e| AppError::Repository(format!("invalid repaired-source manifest: {e}")))?;
         sources.extend(replaced);
@@ -1693,6 +1700,7 @@ impl ArchiveExtractionWorkspace {
                         })?
                         .to_hex()
                         .to_string();
+                    // serde_json on purpose: proof bytes.
                     let bytes = serde_json::to_vec(&owner).map_err(|error| {
                         AppError::Repository(format!("failed to encode archive ownership: {error}"))
                     })?;

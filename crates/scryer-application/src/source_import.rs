@@ -163,7 +163,7 @@ fn refusal(reason: &'static str, message: &'static str) -> AppError {
     AppError::validation_refused(reason, message)
 }
 fn encode<T: Serialize>(value: &T) -> AppResult<String> {
-    serde_json::to_string(value)
+    scryer_codec::json::to_string(value)
         .map_err(|_| AppError::Repository("source import state encoding failed".into()))
 }
 fn decode<T: serde::de::DeserializeOwned>(value: &str) -> AppResult<T> {

@@ -133,7 +133,7 @@ pub(crate) async fn complete_disc_import(
             app.update_import_status_and_notify(
                 import_id,
                 super::completed_import_status_for_result(&failed, ImportStatus::Failed),
-                serde_json::to_string(&failed).ok(),
+                scryer_codec::json::to_string(&failed).ok(),
             )
             .await?;
             return Err(error);
@@ -150,7 +150,7 @@ pub(crate) async fn complete_disc_import(
             app.update_import_status_and_notify(
                 import_id,
                 ImportStatus::Completed,
-                serde_json::to_string(&settled).ok(),
+                scryer_codec::json::to_string(&settled).ok(),
             )
             .await?;
             settle_placed_disc_download(app, import_id, SettleRow::Now).await;
@@ -592,7 +592,7 @@ pub(crate) fn ended_disc_copy_result(
             result.error_message = Some(DISC_COPY_ENDED_MESSAGE.to_string());
         }
         result.disc_copy_end = end.cloned();
-        return serde_json::to_string(&result).ok();
+        return scryer_codec::json::to_string(&result).ok();
     }
     let mut result = scryer_codec::json::from_str::<ImportResult>(json).ok()?;
     if !settles_with(
@@ -606,7 +606,7 @@ pub(crate) fn ended_disc_copy_result(
     result.error_message = Some(DISC_COPY_ENDED_MESSAGE.to_string());
     result.disc_copy_end = end.cloned();
     result.completed_at = Utc::now();
-    serde_json::to_string(&result).ok()
+    scryer_codec::json::to_string(&result).ok()
 }
 
 /// The word for a pick refused, or held, while another pick of the same

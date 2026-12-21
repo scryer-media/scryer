@@ -432,7 +432,7 @@ fn comment(text: &str) -> String {
 
 /// A Rego string literal. JSON string escapes are Rego string escapes.
 fn literal(text: &str) -> String {
-    serde_json::to_string(text).expect("a string always serializes")
+    scryer_codec::json::to_string(text).expect("a string always serializes")
 }
 
 fn number_literal(value: f64) -> String {

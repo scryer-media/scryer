@@ -51,6 +51,7 @@ pub(crate) fn resume_basis(
     // run's own.
     plain.opus.clear();
     let mut hasher = blake3::Hasher::new();
+    // serde_json on purpose: hashed.
     hasher.update(&serde_json::to_vec(&plain).unwrap_or_default());
     hasher.update(b"\0");
     if let Some(ffmpeg) = ffmpeg {
@@ -206,10 +207,13 @@ fn resume_key(job: &TranscodeJob, pass: &TranscodePass, ffmpeg: Option<&WorkerFf
     let mut hasher = blake3::Hasher::new();
     hasher.update(job.id.as_bytes());
     hasher.update(&job.run.to_le_bytes());
+    // serde_json on purpose: hashed.
     hasher.update(&serde_json::to_vec(&job.ledger.pieces).unwrap_or_default());
     hasher.update(b"\0");
+    // serde_json on purpose: hashed.
     hasher.update(&serde_json::to_vec(&job.ledger.resume).unwrap_or_default());
     hasher.update(b"\0");
+    // serde_json on purpose: hashed.
     hasher.update(&serde_json::to_vec(&job.ledger.opus_grids).unwrap_or_default());
     hasher.update(b"\0");
     hasher.update(resume_basis(job, pass, ffmpeg).as_bytes());

@@ -270,6 +270,7 @@ impl WorkerCapabilities {
     /// The document as stored, with the BLAKE3 digest that tells whether a
     /// later check-in changed it.
     pub fn to_stored(&self) -> Option<StoredWorkerCapabilities> {
+        // serde_json on purpose: hashed.
         let json = serde_json::to_string(self).ok()?;
         let digest = blake3::hash(json.as_bytes()).to_hex().to_string();
         Some(StoredWorkerCapabilities { digest, json })

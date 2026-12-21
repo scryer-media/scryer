@@ -1136,7 +1136,7 @@ pub(crate) fn encode_missing_cursor(row: &SubtitleMissingRow) -> String {
     use base64::Engine as _;
     let cursor = SubtitleMissingPageCursor::from(row);
     base64::engine::general_purpose::URL_SAFE_NO_PAD
-        .encode(serde_json::to_vec(&cursor).unwrap_or_default())
+        .encode(scryer_codec::json::to_vec(&cursor).unwrap_or_default())
 }
 
 /// A cursor a client sent back, refused when the server did not make it.

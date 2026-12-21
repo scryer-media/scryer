@@ -499,7 +499,7 @@ fn plugin_registry_refresh_outcome(
         message.push_str(&format!("; {failed_count} failed"));
     }
 
-    let summary_json = serde_json::to_string(&json!({
+    let summary_json = scryer_codec::json::to_string(&json!({
         "updated": report.updated,
         "failed": report.failed,
         "error": report.error,
@@ -654,7 +654,7 @@ impl JobExecutionOutcome {
     fn from_library_scan(summary: &LibraryScanSummary) -> Self {
         Self::new(
             Some(summary_text_from_library_scan(summary)),
-            serde_json::to_string(&LibraryScanRunSummary {
+            scryer_codec::json::to_string(&LibraryScanRunSummary {
                 scanned: summary.scanned,
                 matched: summary.matched,
                 imported: summary.imported,
@@ -2154,7 +2154,7 @@ impl AppUseCase {
                 if failures.is_empty() {
                     Ok(JobExecutionOutcome::new(
                         Some(format!("Synced {synced_count} enabled Prowlarr parent(s)")),
-                        serde_json::to_string(&CountSummary {
+                        scryer_codec::json::to_string(&CountSummary {
                             count: synced_count,
                         })
                         .ok(),
@@ -2165,7 +2165,7 @@ impl AppUseCase {
                             "Synced {synced_count} enabled Prowlarr parent(s); {} failed",
                             failures.len()
                         )),
-                        serde_json::to_string(&json!({
+                        scryer_codec::json::to_string(&json!({
                             "syncedCount": synced_count,
                             "failedCount": failures.len(),
                             "failures": failures,
@@ -2181,7 +2181,7 @@ impl AppUseCase {
                         "Fetched {}, matched {}, grabbed {}",
                         report.releases_fetched, report.releases_matched, report.releases_grabbed
                     )),
-                    serde_json::to_string(&RssSyncRunSummary {
+                    scryer_codec::json::to_string(&RssSyncRunSummary {
                         releases_fetched: report.releases_fetched,
                         releases_matched: report.releases_matched,
                         releases_grabbed: report.releases_grabbed,
@@ -2214,7 +2214,7 @@ impl AppUseCase {
                         })
                         .unwrap_or_else(|| json!({}));
                     summary["rulePacks"] = json!(packs);
-                    outcome.summary_json = serde_json::to_string(&summary).ok();
+                    outcome.summary_json = scryer_codec::json::to_string(&summary).ok();
                     if !packs.failed.is_empty() {
                         outcome.status_override = Some(JobRunStatus::Warning);
                     }
@@ -2230,7 +2230,7 @@ impl AppUseCase {
                         "Removed {} orphaned media files and {} stale release decisions",
                         report.orphaned_media_files, report.stale_release_decisions
                     )),
-                    serde_json::to_string(&HousekeepingRunSummary {
+                    scryer_codec::json::to_string(&HousekeepingRunSummary {
                         orphaned_media_files: report.orphaned_media_files,
                         stale_release_decisions: report.stale_release_decisions,
                         stale_release_attempts: report.stale_release_attempts,
@@ -2263,7 +2263,7 @@ impl AppUseCase {
                         errors,
                         warnings
                     )),
-                    serde_json::to_string(&HealthChecksSummary {
+                    scryer_codec::json::to_string(&HealthChecksSummary {
                         total: results.len(),
                         errors,
                         warnings,
@@ -2316,7 +2316,7 @@ impl AppUseCase {
                     Some(format!(
                         "Submitted {count} externally announced pending releases; indexed releases remain evaluated by RSS"
                     )),
-                    serde_json::to_string(&CountSummary {
+                    scryer_codec::json::to_string(&CountSummary {
                         count: count.try_into().unwrap_or(u32::MAX),
                     })
                     .ok(),
@@ -2331,7 +2331,7 @@ impl AppUseCase {
                     .await?;
                 Ok(JobExecutionOutcome::new(
                     Some(format!("Pruned {count} staged NZB artifacts")),
-                    serde_json::to_string(&CountSummary { count }).ok(),
+                    scryer_codec::json::to_string(&CountSummary { count }).ok(),
                 ))
             }
             JobKey::LifecycleRuleEvaluation if run.trigger_source != JobTriggerSource::Manual => {
@@ -2343,12 +2343,12 @@ impl AppUseCase {
                         "{} request lease(s) expired, {} started; rules run on their own schedules",
                         report.leases_expired, report.leases_activated
                     )),
-                    serde_json::to_string(&report).ok(),
+                    scryer_codec::json::to_string(&report).ok(),
                 ))
             }
             JobKey::LifecycleRuleEvaluation => {
                 let report = self.run_lifecycle_rule_evaluation_job().await?;
-                let summary_json = serde_json::to_string(&report).ok();
+                let summary_json = scryer_codec::json::to_string(&report).ok();
                 // Lease bookkeeping runs whether or not the gate is open, so it
                 // is reported on both paths: an operator reading "nothing was
                 // evaluated" still needs to see that leases moved.
@@ -2390,7 +2390,7 @@ impl AppUseCase {
                     .run_list_sync_job_until(Some(run_id.to_string()), Some(cancellation))
                     .await?;
                 crate::lists::sync::log_list_sync_report(&report);
-                let summary_json = serde_json::to_string(&report).ok();
+                let summary_json = scryer_codec::json::to_string(&report).ok();
                 let summary_text = crate::lists::list_sync_summary(&report);
                 // A failed list is a warning: the others still synced, and the
                 // failed subscription carries its own reason.
@@ -2406,7 +2406,7 @@ impl AppUseCase {
             JobKey::MediaServerSignalSync => {
                 let report = self.run_media_server_signal_sync_job().await?;
                 crate::media_server_signals::log_signal_sync_report(&report);
-                let summary_json = serde_json::to_string(&report).ok();
+                let summary_json = scryer_codec::json::to_string(&report).ok();
                 let summary_text = crate::media_server_signals::signal_sync_summary(&report);
                 // A failed connection or participant is a warning, not an
                 // error: the sweep still stored everything it could read, and
@@ -2435,7 +2435,7 @@ impl AppUseCase {
                 .map_err(|_| AppError::Repository("Full-hash backfill panicked".into()))??;
                 let mut outcome = JobExecutionOutcome::new(
                     Some(summary.summary_text()),
-                    serde_json::to_string(&summary).ok(),
+                    scryer_codec::json::to_string(&summary).ok(),
                 );
                 outcome.status_override = summary.run_status_override();
                 Ok(outcome)
@@ -2445,7 +2445,7 @@ impl AppUseCase {
                 let summary = self.run_subtitle_ocr_backlog(cancellation).await?;
                 let mut outcome = JobExecutionOutcome::new(
                     Some(summary.text()),
-                    serde_json::to_string(&summary).ok(),
+                    scryer_codec::json::to_string(&summary).ok(),
                 );
                 if summary.failed > 0 {
                     outcome.status_override = Some(JobRunStatus::Warning);
@@ -2457,7 +2457,7 @@ impl AppUseCase {
                 let summary = self.run_artwork_encoding(run, cancellation).await?;
                 let mut outcome = JobExecutionOutcome::new(
                     Some(summary.text()),
-                    serde_json::to_string(&summary).ok(),
+                    scryer_codec::json::to_string(&summary).ok(),
                 );
                 if summary.failed > 0 {
                     outcome.status_override = Some(JobRunStatus::Warning);
@@ -2476,7 +2476,7 @@ impl AppUseCase {
                         "Refreshed artwork URLs for {} title(s) and {} episode(s); image cache reset",
                         summary.title_urls_updated, summary.episode_urls_updated
                     )),
-                    serde_json::to_string(&summary).ok(),
+                    scryer_codec::json::to_string(&summary).ok(),
                 ))
             }
             JobKey::TitleDeletion => Err(AppError::validation_refused(
@@ -3161,7 +3161,7 @@ impl AppUseCase {
             incremental_reload_jitter_seconds: state.incremental_reload_jitter_seconds,
             public_feed_jitter_seconds: state.public_feed_jitter_seconds,
         };
-        let summary_json = serde_json::to_string(&summary).ok();
+        let summary_json = scryer_codec::json::to_string(&summary).ok();
 
         if trigger_source == JobTriggerSource::Manual
             && summary
@@ -4267,7 +4267,7 @@ impl AppUseCase {
         }
 
         let seed = uuid::Uuid::new_v4().to_string();
-        let value_json = serde_json::to_string(&seed)
+        let value_json = scryer_codec::json::to_string(&seed)
             .map_err(|error| AppError::Repository(error.to_string()))?;
         let inserted = self
             .services

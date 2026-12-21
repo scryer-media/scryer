@@ -1741,6 +1741,7 @@ impl ImportExecutionCoordinator {
         client_type: &str,
         download_client_item_id: &str,
     ) -> Arc<tokio::sync::Mutex<()>> {
+        // serde_json on purpose: a permit key.
         let key = serde_json::to_string(&(
             client_id.trim(),
             client_type.trim().to_ascii_lowercase(),

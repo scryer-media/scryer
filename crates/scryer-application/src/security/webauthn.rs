@@ -240,13 +240,12 @@ impl AppUseCase {
             purpose,
             login_verification_challenge_id: None,
             auth_session_version,
-            state_json: serde_json::to_string(&StoredChallengeState::Registration(state)).map_err(
-                |error| {
-                    AppError::Repository(format!(
-                        "failed to persist passkey registration state: {error}"
-                    ))
-                },
-            )?,
+            state_json: scryer_codec::json::to_string(&StoredChallengeState::Registration(state))
+                .map_err(|error| {
+                AppError::Repository(format!(
+                    "failed to persist passkey registration state: {error}"
+                ))
+            })?,
             created_at: Utc::now().to_rfc3339(),
             expires_at: (Utc::now() + Duration::minutes(WEBAUTHN_CHALLENGE_TTL_MINUTES))
                 .to_rfc3339(),
@@ -260,7 +259,7 @@ impl AppUseCase {
 
         Ok(WebauthnChallengeStart {
             challenge_id: challenge.id,
-            options_json: serde_json::to_string(&options).map_err(|error| {
+            options_json: scryer_codec::json::to_string(&options).map_err(|error| {
                 AppError::Repository(format!(
                     "failed to encode passkey registration options: {error}"
                 ))
@@ -416,7 +415,7 @@ impl AppUseCase {
                     id: Id::new().0,
                     user_id: user.id,
                     credential_id,
-                    credential_json: serde_json::to_string(&passkey).map_err(|error| {
+                    credential_json: scryer_codec::json::to_string(&passkey).map_err(|error| {
                         AppError::Repository(format!(
                             "failed to persist registered passkey credential: {error}"
                         ))
@@ -484,7 +483,7 @@ impl AppUseCase {
             purpose: WebauthnChallengePurpose::AccountSecurityReauthentication,
             login_verification_challenge_id: None,
             auth_session_version,
-            state_json: serde_json::to_string(&StoredChallengeState::Authentication(
+            state_json: scryer_codec::json::to_string(&StoredChallengeState::Authentication(
                 StoredAuthenticationState::Passkey(state),
             ))
             .map_err(|error| {
@@ -503,7 +502,7 @@ impl AppUseCase {
 
         Ok(WebauthnChallengeStart {
             challenge_id: challenge.id,
-            options_json: serde_json::to_string(&options).map_err(|error| {
+            options_json: scryer_codec::json::to_string(&options).map_err(|error| {
                 AppError::Repository(format!(
                     "failed to encode passkey reauthentication options: {error}"
                 ))
@@ -537,7 +536,7 @@ impl AppUseCase {
             purpose: WebauthnChallengePurpose::StandaloneAuthentication,
             login_verification_challenge_id: None,
             auth_session_version: None,
-            state_json: serde_json::to_string(&StoredChallengeState::Authentication(
+            state_json: scryer_codec::json::to_string(&StoredChallengeState::Authentication(
                 StoredAuthenticationState::Discoverable(state),
             ))
             .map_err(|error| {
@@ -549,7 +548,7 @@ impl AppUseCase {
             expires_at: (Utc::now() + Duration::minutes(WEBAUTHN_CHALLENGE_TTL_MINUTES))
                 .to_rfc3339(),
         };
-        let options_json = serde_json::to_string(&options).map_err(|error| {
+        let options_json = scryer_codec::json::to_string(&options).map_err(|error| {
             AppError::Repository(format!(
                 "failed to encode discoverable passkey authentication options: {error}"
             ))
@@ -738,11 +737,12 @@ impl AppUseCase {
                         )
                     })?;
                 passkey.update_credential(&auth_result);
-                record.credential_json = serde_json::to_string(&passkey).map_err(|error| {
-                    AppError::Repository(format!(
-                        "failed to persist updated passkey credential state: {error}"
-                    ))
-                })?;
+                record.credential_json =
+                    scryer_codec::json::to_string(&passkey).map_err(|error| {
+                        AppError::Repository(format!(
+                            "failed to persist updated passkey credential state: {error}"
+                        ))
+                    })?;
                 record.last_used_at = Some(Utc::now().to_rfc3339());
                 self.services
                     .identity
@@ -796,11 +796,12 @@ impl AppUseCase {
                         ))
                     })?;
                 passkey.update_credential(&auth_result);
-                record.credential_json = serde_json::to_string(&passkey).map_err(|error| {
-                    AppError::Repository(format!(
-                        "failed to persist updated discoverable passkey state: {error}"
-                    ))
-                })?;
+                record.credential_json =
+                    scryer_codec::json::to_string(&passkey).map_err(|error| {
+                        AppError::Repository(format!(
+                            "failed to persist updated discoverable passkey state: {error}"
+                        ))
+                    })?;
                 record.last_used_at = Some(Utc::now().to_rfc3339());
                 self.services
                     .identity
@@ -859,7 +860,7 @@ impl AppUseCase {
             purpose: WebauthnChallengePurpose::LoginVerification,
             login_verification_challenge_id: Some(verification.id),
             auth_session_version,
-            state_json: serde_json::to_string(&StoredChallengeState::Authentication(
+            state_json: scryer_codec::json::to_string(&StoredChallengeState::Authentication(
                 StoredAuthenticationState::Passkey(state),
             ))
             .map_err(|error| {
@@ -877,7 +878,7 @@ impl AppUseCase {
             .await?;
         Ok(WebauthnChallengeStart {
             challenge_id: challenge.id,
-            options_json: serde_json::to_string(&options).map_err(|error| {
+            options_json: scryer_codec::json::to_string(&options).map_err(|error| {
                 AppError::Repository(format!(
                     "failed to encode passkey verification options: {error}"
                 ))
