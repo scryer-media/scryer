@@ -109,6 +109,50 @@ pub enum MediaFacetValue {
     Anime,
 }
 
+/// A part of Scryer an administrator can hide in the web app for the whole instance. Hiding changes what the web app offers and nothing else: the API, background work and saved data are unaffected.
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
+pub enum SubsystemValue {
+    /// External subtitle search, download and sync.
+    Subtitles,
+    /// Poster overlays, their collections and media-server sync.
+    PosterOverlays,
+    /// Transcoding and its workers.
+    Transcoding,
+    /// Scripts that run after an import.
+    PostProcessing,
+    /// List subscriptions.
+    Lists,
+    /// Outbound proxies.
+    Proxies,
+}
+
+impl SubsystemValue {
+    pub fn into_domain(self) -> scryer_application::Subsystem {
+        use scryer_application::Subsystem;
+        match self {
+            Self::Subtitles => Subsystem::Subtitles,
+            Self::PosterOverlays => Subsystem::PosterOverlays,
+            Self::Transcoding => Subsystem::Transcoding,
+            Self::PostProcessing => Subsystem::PostProcessing,
+            Self::Lists => Subsystem::Lists,
+            Self::Proxies => Subsystem::Proxies,
+        }
+    }
+
+    pub fn from_domain(value: scryer_application::Subsystem) -> Self {
+        use scryer_application::Subsystem;
+        match value {
+            Subsystem::Subtitles => Self::Subtitles,
+            Subsystem::PosterOverlays => Self::PosterOverlays,
+            Subsystem::Transcoding => Self::Transcoding,
+            Subsystem::PostProcessing => Self::PostProcessing,
+            Subsystem::Lists => Self::Lists,
+            Subsystem::Proxies => Self::Proxies,
+        }
+    }
+}
+
 /// Library permission granted within a specific library.
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]
 #[graphql(rename_items = "SCREAMING_SNAKE_CASE")]

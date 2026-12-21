@@ -662,6 +662,16 @@ input AddTitleInput {
 	add; it comes back in `linkRefusal`.
 	"""
 	linkSameFilm: ID
+	"""
+	Keys of the library's added quality profiles to switch off for the
+	title this add creates. Omitted or null keeps them all on. A list needs
+	Manage Library on the library or the catalog settings permission. The
+	main quality profile cannot be switched off: a key the library does not
+	add is refused with `PROFILE_SLOTS_UNKNOWN_KEY`, and an empty or
+	malformed key with `PROFILE_SLOTS_INVALID_KEY`. A title already in the
+	library keeps its own choices.
+	"""
+	disabledQualityProfileKeys: [String!]
 }
 
 """
@@ -975,6 +985,22 @@ type AppliedSubtitlePayload {
 	Whether the subtitle's timing was set by the sync engine.
 	"""
 	synced: Boolean!
+}
+
+"""
+A cleanup to put in place of an external subtitle. The old file goes to
+the recycle bin; with the bin off nothing is changed.
+"""
+input ApplySubtitleCleanupInput {
+	"""
+	External subtitle to clean.
+	"""
+	externalSubtitleId: ID!
+	"""
+	`contentHash` of the cleanup preview this applies. The apply is
+	refused when the cleanup would now give anything else.
+	"""
+	previewedContentHash: String!
 }
 
 """
@@ -4130,6 +4156,10 @@ input DeleteMediaFileInput {
 	For `BOTH_NAMES`: each other side and its confirmed preview fingerprint.
 	"""
 	linkedFilmOthers: [LinkedFilmOtherInput!]
+	"""
+	What a delete from disk does with the file. Omitted means `PERMANENT`.
+	"""
+	disposal: MediaFileDisposalValue
 }
 
 """
@@ -4277,6 +4307,12 @@ type DeletePreviewPayload {
 	title. A delete from disk then needs a `linkedFilmChoice`.
 	"""
 	linkedFilm: LinkedFilmPreviewPayload
+	"""
+	Whether the recycle bin of the file's library root is turned on, so a
+	delete may choose `RECYCLE`. Set only by `deleteMediaFilePreview`;
+	null for every other preview.
+	"""
+	recycleBinEnabled: Boolean
 }
 
 """
@@ -9237,6 +9273,10 @@ type GeneralSettingsPayload {
 	"""
 	disabledFacets: [MediaFacetValue!]!
 	"""
+	Subsystems hidden in the web app for the whole instance. Hiding changes what the web app offers and nothing else.
+	"""
+	hiddenSubsystems: [SubsystemValue!]!
+	"""
 	Whether this instance sends its library context to the metadata gateway for personalized discovery.
 	"""
 	personalizedDiscoveryEnabled: Boolean!
@@ -9679,7 +9719,13 @@ input IgnoreTrackedDownloadInput {
 An image subtitle codec.
 """
 enum ImageSubtitleCodecValue {
+	"""
+	Blu-ray presentation graphics (PGS, `.sup`).
+	"""
 	PGS
+	"""
+	DVD subpictures (VobSub, `.idx` and `.sub`).
+	"""
 	VOBSUB
 }
 
@@ -9709,7 +9755,13 @@ type ImageSubtitleSourcePayload {
 	Names the source to `startSubtitleGeneration`.
 	"""
 	sourceId: String!
+	"""
+	Whether the subtitle is a track of the file or a sidecar beside it.
+	"""
 	kind: ImageSubtitleSourceKindValue!
+	"""
+	The image codec of the subtitle.
+	"""
 	codec: ImageSubtitleCodecValue!
 	"""
 	The track title, or the file name of a sidecar.
@@ -9719,7 +9771,13 @@ type ImageSubtitleSourcePayload {
 	The language the track or `.idx` names, if any.
 	"""
 	language: String
+	"""
+	The track is flagged forced.
+	"""
 	forced: Boolean!
+	"""
+	The track is flagged for the hearing impaired.
+	"""
 	hearingImpaired: Boolean!
 	"""
 	An installed plugin reads this codec.
@@ -11275,6 +11333,10 @@ type InstanceFeaturesPayload {
 	"""
 	disabledFacets: [MediaFacetValue!]!
 	"""
+	Subsystems an administrator hid in the web app for the whole instance.
+	"""
+	hiddenSubsystems: [SubsystemValue!]!
+	"""
 	Facets the current user can view, request into, add titles to or
 	manage a library of.
 	"""
@@ -11423,9 +11485,21 @@ type InteractiveReleaseSearchPayload {
 	"""
 	state: InteractiveReleaseSearchStateValue!
 	"""
-	Scored, cross-indexer-deduped snapshot of the merged results so far.
+	Scored, cross-indexer-deduped snapshot of the merged results so far,
+	judged for the title's main quality profile.
 	"""
 	results: [IndexerSearchResultPayload!]!
+	"""
+	The same releases judged for each added quality profile the title has
+	switched on, in the library's order. Empty for a query search and for
+	a title with only its main profile. No indexer is asked twice.
+	"""
+	qualityProfileResults: [InteractiveReleaseSearchProfileResultsPayload!]!
+	"""
+	Name of the main quality profile `results` were judged for; set only
+	when `qualityProfileResults` is not empty and the name could be read.
+	"""
+	mainQualityProfileName: String
 	"""
 	Per-indexer progress states.
 	"""
@@ -11457,6 +11531,27 @@ type InteractiveReleaseSearchPayload {
 	Stable failure condition separate from the human-readable reason.
 	"""
 	failureReasonCode: String
+}
+
+"""
+An interactive title search's results judged for one added quality profile.
+"""
+type InteractiveReleaseSearchProfileResultsPayload {
+	"""
+	Key of the added quality profile these results were judged for. Each
+	result's `candidateToken` already grabs for it; pass the key to
+	`issueInteractiveReleaseCandidateToken` otherwise.
+	"""
+	qualityProfileKey: String!
+	"""
+	The quality profile's name, or null when it could not be read.
+	"""
+	qualityProfileName: String
+	"""
+	Scored, cross-indexer-deduped results for that profile, at most the
+	search's result limit.
+	"""
+	results: [IndexerSearchResultPayload!]!
 }
 
 """
@@ -11551,8 +11646,10 @@ input IssueInteractiveReleaseCandidateTokenInput {
 	episode: String
 	"""
 	Key of the title's quality profile the release is grabbed for; omitted
-	or empty grabs it for the main quality profile. Pass the key the
-	search was run for.
+	or empty grabs it for the main quality profile. A title search scores
+	every enabled profile: pass the key of the list the release was
+	picked from (`results` is the main profile's, each
+	`qualityProfileResults` entry names its own).
 	"""
 	qualityProfileKey: String
 }
@@ -11703,6 +11800,10 @@ enum JobKeyValue {
 	Subtitle search.
 	"""
 	SUBTITLE_SEARCH
+	"""
+	The nightly OCR of image subtitles for files waiting for it.
+	"""
+	SUBTITLE_OCR_BACKLOG
 	"""
 	Plugin registry refresh.
 	"""
@@ -19690,6 +19791,22 @@ enum MediaFacetValue {
 }
 
 """
+What a single media-file delete does with the file on disk.
+"""
+enum MediaFileDisposalValue {
+	"""
+	Remove the file, its `.nfo` and its recorded subtitles for good.
+	"""
+	PERMANENT
+	"""
+	Move the file into its library root's recycle bin, where it can be
+	restored. Its `.nfo` and subtitles stay in place. Refused while the
+	recycle bin is turned off.
+	"""
+	RECYCLE
+}
+
+"""
 How a media file came to be produced from another file.
 """
 enum MediaFileSourceKindValue {
@@ -25495,6 +25612,20 @@ type MutationRoot {
 		input: ApplySubtitleShiftInput!
 	): AppliedSubtitlePayload!
 	"""
+	Run an external SRT subtitle through the cleanup rules for its
+	language and put the result in place of the file, under the same
+	name. The rules run again on the file as it is now, as
+	`subtitleCleanupPreview` does, and must give the content that preview
+	named. The old file goes to the recycle bin; with the bin off nothing
+	is changed. Needs Manage Subtitles on the subtitle's library.
+	"""
+	applySubtitleCleanup(
+		"""
+		Subtitle and the cleanup preview applied.
+		"""
+		input: ApplySubtitleCleanupInput!
+	): AppliedSubtitlePayload!
+	"""
 	Re-sync an external subtitle and put the result in place of the file,
 	under the same name. The sync engine runs again on the file as it is
 	now, with the inputs `subtitleResyncPreview` takes, and must give the
@@ -26027,9 +26158,8 @@ type MutationRoot {
 	"""
 	Turn Scryer's own ffmpeg on or off as a transcode executor. Jobs
 	dispatched afterwards see the change; turning it off puts a job it
-	runs back in the queue. Refused with
-	`TRANSCODE_LOCAL_FFMPEG_HOST_TOO_SMALL` when turned on on a small host.
-	Turning it on installs the managed worker when it is missing.
+	runs back in the queue. Turning it on installs the managed worker
+	when it is missing.
 	"""
 	setTranscodeLocalFfmpegEnabled(
 		"""
@@ -32517,6 +32647,12 @@ type QueryRoot {
 		externalSubtitleId: ID!
 	): DeletePreviewPayload!
 	"""
+	Whether text subtitles can be made from image subtitles: OCR is
+	turned on in the subtitle settings and a plugin that does it is
+	installed.
+	"""
+	subtitleGenerationAvailable: Boolean!
+	"""
 	The image subtitles (PGS, VobSub) of a media file that text
 	subtitles can be made from: tracks of a Matroska video, `.sup` files,
 	and `.idx` and `.sub` pairs. Needs Manage Subtitles on its library.
@@ -32551,6 +32687,18 @@ type QueryRoot {
 		offsetMs: Int!
 	): SubtitleTextPreviewPayload!
 	"""
+	Run an external SRT subtitle through the cleanup rules a plugin has
+	for its language and return the result, without changing the file.
+	Needs a cleanup plugin with rules for the language and Manage
+	Subtitles on the subtitle's library.
+	"""
+	subtitleCleanupPreview(
+		"""
+		External subtitle to clean.
+		"""
+		externalSubtitleId: ID!
+	): SubtitleTextPreviewPayload!
+	"""
 	Re-sync an external subtitle against a chosen audio track or subtitle
 	and return the result, without changing the file. Needs the subtitle
 	sync plugin and Manage Subtitles on the subtitle's library.
@@ -32572,9 +32720,9 @@ type QueryRoot {
 	): WantedItemPayload
 	"""
 	Search indexers for a title, series movie link, or episode and return at most 200 results.
-	A free-text `query` is refused with `INTERFACE_RELEASE_SEARCH_QUERY_UNSUPPORTED`,
-	and a `qualityProfileKey` with `INTERFACE_RELEASE_SEARCH_QUALITY_PROFILE_UNSUPPORTED`;
-	run either with `startInteractiveReleaseSearch` instead.
+	Results are judged for the main quality profile. A free-text `query` is
+	refused with `INTERFACE_RELEASE_SEARCH_QUERY_UNSUPPORTED`; run it with
+	`startInteractiveReleaseSearch` instead.
 	"""
 	searchReleases(
 		"""
@@ -33141,6 +33289,10 @@ type QueryRoot {
 	"""
 	subtitleSettings: SubtitleSettingsPayload!
 	"""
+	The installed plugins that make text subtitles from image subtitles.
+	"""
+	subtitleOcrGenerators: [SubtitleOcrGeneratorPayload!]!
+	"""
 	Returns acquisition thresholds and polling settings for the authenticated actor.
 	"""
 	acquisitionSettings: AcquisitionSettingsPayload!
@@ -33411,6 +33563,10 @@ type QueryRoot {
 		Keep files of these libraries; null or empty keeps every library.
 		"""
 		libraryIds: [ID!],
+		"""
+		Keep files by their image subtitle OCR state; defaults to ANY.
+		"""
+		ocrState: SubtitleMissingOcrFilterValue! = ANY,
 		"""
 		The cursor of the page to read; null reads the first page.
 		"""
@@ -38498,13 +38654,6 @@ input SearchReleasesInput {
 	Optional newznab categories a `query` search sends as given; none when omitted.
 	"""
 	categories: [String!]
-	"""
-	Key of the title's quality profile to judge releases for; omitted or
-	empty judges them for the main quality profile. Interactive title
-	searches only: `searchReleases` refuses it with
-	`INTERFACE_RELEASE_SEARCH_QUALITY_PROFILE_UNSUPPORTED`.
-	"""
-	qualityProfileKey: String
 }
 
 """
@@ -38825,6 +38974,10 @@ enum ServiceKeyValue {
 	Starts the automatic backup when it is due.
 	"""
 	AUTO_BACKUP_SCHEDULE
+	"""
+	Starts the nightly image subtitle OCR when it is due.
+	"""
+	SUBTITLE_OCR_SCHEDULE
 	"""
 	Starts scheduled user scripts.
 	"""
@@ -39928,6 +40081,9 @@ background. The result is saved beside the video and never replaces a
 file.
 """
 input StartSubtitleGenerationInput {
+	"""
+	The media file the image subtitle belongs to.
+	"""
 	mediaFileId: ID!
 	"""
 	A `sourceId` from `imageSubtitleSources`.
@@ -40425,6 +40581,36 @@ type SubscriptionRoot {
 }
 
 """
+A part of Scryer an administrator can hide in the web app for the whole instance. Hiding changes what the web app offers and nothing else: the API, background work and saved data are unaffected.
+"""
+enum SubsystemValue {
+	"""
+	External subtitle search, download and sync.
+	"""
+	SUBTITLES
+	"""
+	Poster overlays, their collections and media-server sync.
+	"""
+	POSTER_OVERLAYS
+	"""
+	Transcoding and its workers.
+	"""
+	TRANSCODING
+	"""
+	Scripts that run after an import.
+	"""
+	POST_PROCESSING
+	"""
+	List subscriptions.
+	"""
+	LISTS
+	"""
+	Outbound proxies.
+	"""
+	PROXIES
+}
+
+"""
 When a language of a subtitle profile is wanted, given the file's audio.
 """
 enum SubtitleAudioConditionValue {
@@ -40604,6 +40790,15 @@ type SubtitleMissingFilePayload {
 	When the automatic search next looks for the file, while it waits.
 	"""
 	nextSearchAt: DateTime
+	"""
+	Where the file stands with image subtitle OCR; null when OCR does not
+	serve it.
+	"""
+	ocrState: SubtitleOcrStateValue
+	"""
+	Why OCR failed, as a stable reason code, when it did.
+	"""
+	ocrFailureReason: String
 }
 
 """
@@ -40625,6 +40820,33 @@ type SubtitleMissingFilesPayload {
 }
 
 """
+Which files missing a subtitle a list keeps by their image subtitle OCR
+state.
+"""
+enum SubtitleMissingOcrFilterValue {
+	"""
+	Every file.
+	"""
+	ANY
+	"""
+	Files OCR makes subtitles for now.
+	"""
+	IMMEDIATE
+	"""
+	Files waiting for the nightly OCR run.
+	"""
+	BACKLOG
+	"""
+	Files OCR could not make subtitles for.
+	"""
+	FAILED
+	"""
+	Files OCR does not serve.
+	"""
+	NONE
+}
+
+"""
 Selects files missing a subtitle for a background automatic subtitle
 search.
 """
@@ -40643,6 +40865,11 @@ input SubtitleMissingSearchInput {
 	library the viewer may manage subtitles in.
 	"""
 	libraryIds: [ID!]! = []
+	"""
+	The image subtitle OCR state of the files to search when no files
+	are given; ANY keeps every file.
+	"""
+	ocrState: SubtitleMissingOcrFilterValue! = ANY
 }
 
 """
@@ -40658,6 +40885,43 @@ enum SubtitleMissingStateValue {
 	`nextSearchAt`. A search an operator starts does not wait.
 	"""
 	NOTHING_FOUND
+}
+
+"""
+An installed plugin that makes text subtitles from image subtitles.
+"""
+type SubtitleOcrGeneratorPayload {
+	"""
+	The plugin's provider type.
+	"""
+	providerType: String!
+	"""
+	The image codecs it reads.
+	"""
+	codecs: [ImageSubtitleCodecValue!]!
+	"""
+	The languages it recognises, as subtitle language codes. Empty when
+	it takes any language.
+	"""
+	languages: [String!]!
+}
+
+"""
+Where a file missing a subtitle stands with image subtitle OCR.
+"""
+enum SubtitleOcrStateValue {
+	"""
+	The file just arrived; OCR makes its subtitles now.
+	"""
+	IMMEDIATE
+	"""
+	The nightly OCR run makes its subtitles.
+	"""
+	BACKLOG
+	"""
+	OCR could not make its subtitles; providers are searched instead.
+	"""
+	FAILED
 }
 
 """
@@ -40996,10 +41260,25 @@ type SubtitleSettingsPayload {
 	"""
 	upgradeWindowDays: Int!
 	"""
-	Whether downloaded text subtitles go through an installed plugin's
-	cleanup rules before they are written. Off by default.
+	Whether downloaded and uploaded text subtitles go through an
+	installed plugin's cleanup rules before they are written. Off by
+	default.
 	"""
 	cleanDownloadedSubtitles: Boolean!
+	"""
+	Whether text subtitles are made from image subtitles (PGS, VobSub)
+	without an operator asking. Off by default; while off, generation is
+	refused.
+	"""
+	ocrEnabled: Boolean!
+	"""
+	Local 24-hour `HH:MM` time the nightly OCR run starts.
+	"""
+	ocrBacklogTime: String!
+	"""
+	Hours the nightly OCR run may work, 1 to 24.
+	"""
+	ocrBacklogHours: Int!
 }
 
 """
@@ -41057,6 +41336,10 @@ type SubtitleTextPreviewPayload {
 	Cues a shift moved; null for a plain preview.
 	"""
 	shiftedCues: Int
+	"""
+	Replacements a cleanup made; null unless this is a cleanup preview.
+	"""
+	cleanupChanges: Int
 	"""
 	BLAKE3 of the whole content, not only the text shown. An apply sends
 	it back as `previewedContentHash`.
@@ -45176,8 +45459,8 @@ type TranscodeManagedFfmpeg {
 	"""
 	enabled: Boolean!
 	"""
-	False on a host too small to transcode itself, where it cannot be
-	turned on.
+	Always true: every host may turn Scryer's own ffmpeg on. Scryer 0.24.0
+	answered false on a host with little memory or few cores.
 	"""
 	available: Boolean!
 }
@@ -48368,6 +48651,10 @@ input UpdateGeneralSettingsInput {
 	"""
 	disabledFacets: [MediaFacetValue!]
 	"""
+	Subsystems to hide in the web app for the whole instance. Omission preserves the saved list.
+	"""
+	hiddenSubsystems: [SubsystemValue!]
+	"""
 	Whether this instance sends its library context to the metadata gateway for personalized discovery. Omission preserves the saved setting.
 	"""
 	personalizedDiscoveryEnabled: Boolean
@@ -49630,10 +49917,25 @@ input UpdateSubtitleSettingsInput {
 	"""
 	upgradeWindowDays: Int
 	"""
-	Whether downloaded text subtitles are cleaned before they are
-	written. Omitted keeps the saved value.
+	Whether downloaded and uploaded text subtitles are cleaned before
+	they are written. Omitted keeps the saved value.
 	"""
 	cleanDownloadedSubtitles: Boolean
+	"""
+	Whether text subtitles are made from image subtitles automatically.
+	Omitted keeps the saved value.
+	"""
+	ocrEnabled: Boolean
+	"""
+	Local 24-hour `HH:MM` the nightly OCR run starts. Omitted keeps the
+	saved value.
+	"""
+	ocrBacklogTime: String
+	"""
+	Hours the nightly OCR run may work, 1 to 24. Omitted keeps the saved
+	value.
+	"""
+	ocrBacklogHours: Int
 }
 
 """

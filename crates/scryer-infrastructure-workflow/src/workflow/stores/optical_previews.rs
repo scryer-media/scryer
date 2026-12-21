@@ -213,9 +213,9 @@ mod tests {
     use sqlx::sqlite::SqlitePoolOptions;
 
     const SQLITE: &str =
-        include_str!("../../../../scryer/src/db/migrations/0400_optical_previews.sql");
+        include_str!("../../../../scryer/src/db/migrations/0404_optical_previews.sql");
     const POSTGRES: &str =
-        include_str!("../../../../scryer/src/db/postgres/migrations/0400_optical_previews.sql");
+        include_str!("../../../../scryer/src/db/postgres/migrations/0404_optical_previews.sql");
 
     #[test]
     fn the_preview_schema_is_the_same_on_both_engines() {

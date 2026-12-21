@@ -47,6 +47,7 @@ import {
 } from "@/components/common/external-media-links";
 import { FixTitleMatchDialog } from "@/components/dialogs/fix-title-match-dialog";
 import { useGlobalStatus } from "@/lib/context/global-status-context";
+import { distinctReleaseCount } from "@/lib/graphql/release-search-profiles";
 import { useTranslate } from "@/lib/context/translate-context";
 import { useUiDateTimeFormat } from "@/lib/context/ui-settings-context";
 import { useActiveDownloadTitleIds } from "@/lib/hooks/use-active-download-title-ids";
@@ -71,9 +72,7 @@ import {
 } from "@/components/common/media-files-on-disk-panel";
 import { TitleFilesOnDiskRail } from "@/components/common/title-files-on-disk-rail";
 import { useQualityProfileMove } from "@/components/common/media-file-quality-profile-move";
-import { TitleQualityProfilesControl } from "@/components/common/title-quality-profiles-control";
 import { TitleSubtitleProfileControl } from "@/components/common/title-subtitle-profile-control";
-import { useQualityProfileSearchChoice } from "@/components/common/quality-profile-search-picker";
 import { MovieOverviewDownloadList } from "@/components/common/download-queue-overview";
 import { TitleHistoryModal } from "@/components/common/title-history-modal";
 import { WatchInMediaServerMenu } from "@/components/common/watch-in-media-server-menu";
@@ -866,13 +865,11 @@ function TitleContextReleaseSearchPanel({
   disabled = false,
   runRequestId = 0,
   onLoadingChange,
-  qualityProfileKey,
 }: {
   title: TitleRecord;
   onInteractiveSearch: (
     title: TitleRecord,
     onUpdate?: (snapshot: InteractiveSearchProgress) => void,
-    qualityProfileKey?: string,
   ) => Promise<Release[]> | Release[];
   onQueueFromInteractive: (
     title: TitleRecord,
@@ -885,8 +882,6 @@ function TitleContextReleaseSearchPanel({
   disabled?: boolean;
   runRequestId?: number;
   onLoadingChange?: (loading: boolean) => void;
-  /** Key of the title's quality profile to search for; omitted for the main one. */
-  qualityProfileKey?: string;
 }) {
   const t = useTranslate();
   const requestIdRef = React.useRef(0);
@@ -906,7 +901,7 @@ function TitleContextReleaseSearchPanel({
       deriveInteractiveSearchPresentation({
         hasSnapshot: results !== null,
         loading,
-        resultCount: results?.length ?? 0,
+        resultCount: results ? distinctReleaseCount(results) : 0,
         indexers: indexerProgress ?? [],
       }),
     [indexerProgress, loading, results],
@@ -976,9 +971,7 @@ function TitleContextReleaseSearchPanel({
       setIndexerProgress(snapshot.indexers);
     };
 
-    void Promise.resolve(
-      onInteractiveSearch(title, onUpdate, qualityProfileKey),
-    )
+    void Promise.resolve(onInteractiveSearch(title, onUpdate))
       .then((nextResults) => {
         if (requestIdRef.current !== requestId) {
           return;
@@ -997,7 +990,7 @@ function TitleContextReleaseSearchPanel({
           setLoading(false);
         }
       });
-  }, [disabled, loading, onInteractiveSearch, qualityProfileKey, title]);
+  }, [disabled, loading, onInteractiveSearch, title]);
 
   React.useEffect(() => {
     if (runRequestId <= 0 || lastRunRequestIdRef.current === runRequestId) {
@@ -1217,7 +1210,6 @@ function TitleContextPanel({
   onInteractiveSearch: (
     title: TitleRecord,
     onUpdate?: (snapshot: InteractiveSearchProgress) => void,
-    qualityProfileKey?: string,
   ) => Promise<Release[]> | Release[];
   onQueueFromInteractive: (
     title: TitleRecord,
@@ -1277,15 +1269,10 @@ function TitleContextPanel({
     hasDownloadClients,
   });
   const refreshDownloadFeedback = downloadFeedback.refresh;
-  const searchQualityProfile = useQualityProfileSearchChoice(
-    title?.id,
-    title?.qualityProfiles,
-  );
   const searchAction = useTitleSearchAction({
     titleId,
     titleName: title?.name ?? "",
     hasDownloadClients,
-    qualityProfileKey: searchQualityProfile.qualityProfileKey,
   });
   const rename = useTitleRename({
     title,
@@ -1758,7 +1745,6 @@ function TitleContextPanel({
           </TitleWorkspaceHero>
         </div>
 
-        {canManageThisTitle ? searchQualityProfile.picker : null}
         {canManageThisTitle ? (
           <TitleOverviewActions
             key={title.id}
@@ -1771,7 +1757,10 @@ function TitleContextPanel({
             }
             searchButtonId={titleOverviewSearchButtonId(title.id)}
             searchLoading={searchAction.searching}
-            onSearch={() => void searchAction.search()}
+            onSearch={(qualityProfileKey) =>
+              void searchAction.search(qualityProfileKey)
+            }
+            qualityProfiles={title.qualityProfiles}
             searchNotice={
               searchAction.showDownloadClientNotice ? (
                 <TitleSearchDownloadClientNotice />
@@ -1842,7 +1831,6 @@ function TitleContextPanel({
                 disabled={bulkActionBusy}
                 runRequestId={releaseSearchRequestId}
                 onLoadingChange={setReleaseSearchLoading}
-                qualityProfileKey={searchQualityProfile.qualityProfileKey}
               />
             )}
           </div>
@@ -1888,12 +1876,6 @@ function TitleContextPanel({
               />
             }
           >
-            <TitleQualityProfilesControl
-              titleId={title.id}
-              libraryId={title.libraryId ?? null}
-              qualityProfiles={title.qualityProfiles}
-              onChanged={reloadTitleAndDownloads}
-            />
             <TitleSubtitleProfileControl
               titleId={title.id}
               libraryId={title.libraryId ?? null}
@@ -2257,7 +2239,6 @@ export function MediaContentView({
     runInteractiveSearchForTitle: (
       title: TitleRecord,
       onUpdate?: (snapshot: InteractiveSearchProgress) => void,
-      qualityProfileKey?: string,
     ) => Promise<Release[]> | Release[];
     queueExistingFromRelease: (
       title: TitleRecord,

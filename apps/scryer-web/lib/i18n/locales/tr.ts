@@ -563,6 +563,8 @@ const tr: LocaleDictionary = {
     "Geçersiz NZB baytları çözümlendi.",
   "error.reason.ACQUISITION_ROUTED_DOWNLOAD_CLIENT_NOT_FOUND":
     "Yönlendirilen indirme istemcisi bulunamadı.",
+  "error.reason.ACQUISITION_INFINIDYSK_API_KEY_REQUIRED":
+    "InfiniDysk bir API anahtarı gerektirir.",
   "error.reason.ACQUISITION_SABNZBD_CREDENTIALS_REQUIRED":
     "SABnzbd bir API anahtarı veya kullanıcı adı/parola gerektirir.",
   "error.reason.ACQUISITION_SCOPE_NOT_FOUND":
@@ -4608,6 +4610,10 @@ const tr: LocaleDictionary = {
     "Yapım silindi, ancak bazı geri dönüşüm girdileri temizlenemedi.",
   "titleDelete.refusal.retry":
     "Katalog temizliği başarısız oldu. Yeniden denemeden önce yeni bir önizleme alın.",
+  "titleDelete.refusal.recycleBinChanged":
+    "Geri dönüşüm kutusu açıldı veya kapatıldı. Yeniden önizleyip onaylayın.",
+  "titleDelete.refusal.recycleBinDisabled":
+    "Geri dönüşüm kutusu kapalı, bu yüzden hiçbir şey silinmedi. Yeniden önizleyin.",
   "settings.downloadClientHttpDownloadDir": "İndirme klasörü",
   "settings.downloadClientHttpDownloadDirHelp":
     "Biten dosyaların ve kısmi dosyalarının yazıldığı yer, Scryer'ın gördüğü biçimiyle. Scryer bu indiricinin kuyruğunu bunun içindeki bir .scryer-http klasöründe tutar.",
@@ -4622,6 +4628,8 @@ const tr: LocaleDictionary = {
   "settings.downloadClientHttpBandwidthLimitHelp":
     "Bu makineye indirmeyi sınırlar; bu istemcinin tüm indirmeleri tarafından paylaşılır. Boş veya 0 sınırsız demektir.",
   "settings.downloadClientTorboxApiKey": "API belirteci",
+  "settings.downloadClientInfinidyskApiKeyHelp":
+    "Ana makineyi, bağlantı noktasını ve API anahtarını InfiniDysk'teki Ayarlar → İndirme istemcisi bölümünden kopyalayın. Scryer, InfiniDysk'in tamamlanan indirmeler klasörünü ve bağlama noktasını aynı yollarda ya da bir yol eşlemesiyle görmelidir. InfiniDysk'ten bir işi kaldırmak, dosyalarını bağlama noktasından asla silmez.",
   "settings.downloadClientTorboxApiKeyHelp": "TorBox hesabının API belirteci.",
   "settings.downloadClientTorboxCachedOnly": "Yalnızca önbellektekiler",
   "settings.downloadClientTorboxCachedOnlyHelp":
@@ -6457,6 +6465,9 @@ const tr: LocaleDictionary = {
   "settings.personalizedDiscoveryLabel": "Kişiselleştirilmiş keşif",
   "settings.personalizedDiscoveryHelp":
     "Keşif'in sahip olduklarınıza göre yapım önerebilmesi için kitaplığınızın bir özetini üst veri ağ geçidine gönderir. Keşif'i yalnızca genel akışlarla sınırlı tutmak için kapatın.",
+  "settings.hiddenSubsystemsLabel": "Özellikler",
+  "settings.hiddenSubsystemsHelp":
+    "Burada kimsenin kullanmadığı bir özelliği kapatarak herkes için menülerden ve aramadan kaldırın. Bu yalnızca gösterileni değiştirir: zaten ayarlanmış olan her şey çalışmaya devam eder ve hiçbir şey silinmez.",
   "settings.disabledFacetsLabel": "Medya türleri",
   "settings.disabledFacetsHelp":
     "Bir medya türünü herkes için kapatın. Gezinmeden, keşiften, aramadan ve seçicilerden kalkar; aramaları, taramaları ve yenilemeleri durur. Zaten sahip olduğunuz yapımlara yine ulaşılabilir.",
@@ -9355,6 +9366,9 @@ const tr: LocaleDictionary = {
     "Rapor sınırına ulaşıldığı için bazı aralıklar veya uyarılar atlandı.",
   "mediaFile.subtitleCount": "{{count}} altyazı",
   "mediaFile.delete": "Dosyayı sil",
+  "mediaFile.deletePermanently": "Kalıcı olarak sil",
+  "mediaFile.deleteRecycleHint":
+    "Silme, dosyayı geri yüklenebileceği geri dönüşüm kutusuna taşır. .nfo ve altyazı dosyaları yerinde kalır.",
   "mediaFile.markBad": "Kötü olarak işaretle",
   "mediaFile.markBadFile": "Kötü olarak işaretle: {{file}}",
   "mediaFile.numberedVersion": "Dosya sürümü {{number}}",
@@ -15253,8 +15267,6 @@ const tr: LocaleDictionary = {
     "Bu aranan öğe başka bir yapıma ait. Sayfayı yeniden yükleyip yeniden deneyin.",
   "error.reason.SETTINGS_CANNOT_REMOVE_QUALITY_PROFILE_ADDED_PROFILE_REFERENCES":
     "Bu kalite profili kaldırılamaz, çünkü bir kitaplık onu ana kalite profilinin yanına ekliyor veya bir yapım onun altında dosya tutuyor.",
-  "error.reason.INTERFACE_RELEASE_SEARCH_QUALITY_PROFILE_UNSUPPORTED":
-    "Bu arama bir kalite profili seçemez. Bunun yerine etkileşimli aramayı kullanın.",
   "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_AFTER_DOT":
     "Yeniden adlandırma şablonu {quality_profile} belirtecini veya onu içeren isteğe bağlı grubu doğrudan bir noktanın arkasına koyuyor. Bunun yerine önüne bir boşluk veya tire koyun.",
   "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_REQUIRED":
@@ -15348,15 +15360,23 @@ const tr: LocaleDictionary = {
     "Bu yapımda “{{name}}” kalite profili yok veya bu yapım için kapalı.",
   "qualityProfiles.refusal.moveNotOnTitleNamed":
     "Bu yapımda “{{name}}” kalite profili yok veya bu yapım için kapalı.",
-  "qualityProfiles.search.label": "Aranacak kalite profili",
-  "qualityProfiles.title.heading": "Kalite profilleri",
   "qualityProfiles.title.help":
     "Bu yapımın hangi eklenmiş kalite profilleri için dosya tutacağını seçin. Ana kalite profili her zaman geçerlidir.",
   "qualityProfiles.title.keepFiles": "Dosya tut: {{name}}",
-  "qualityProfiles.title.offConfirm": "Dosya tutmayı bırak",
+  "qualityProfiles.newTitle.mainAlwaysOn": "Her zaman açık",
+  "qualityProfiles.newTitle.help":
+    "Yapım ana kalite profiliyle ve kitaplığının eklediği her profille eklenir ve her biri için bir dosya tutar. Dosya tutmaması gerekenleri kapatın.",
+  "qualityProfiles.newTitle.heading":
+    "Bu yapımın dosya tuttuğu kalite profilleri",
+  "qualityProfiles.title.fromLibrary": "Kitaplıktan",
+  "qualityProfiles.searchResults.filterLabel": "Şunun sonuçları",
+  "qualityProfiles.mainBadge": "Ana",
+  "qualityProfiles.autoSearch.forProfile": "{{name}} için ara",
+  "qualityProfiles.autoSearch.menuLabel": "Hangi kalite profili için aransın",
+  "qualityProfiles.title.offConfirm": "Kapat",
   "qualityProfiles.title.offDescription":
-    "Bu yapım “{{name}}” profili için aramayı bırakır. Yapımın onun için aranan öğeleri ve bekleyen sürümleri iptal edilir ve onun için hâlâ süren bir indirme elle içe aktarmayı bekler. Onun için zaten tutulan dosyalar diskte kalır; hiçbir şey silinmez.",
-  "qualityProfiles.title.offTitle": "Dosya tutma bırakılsın mı: {{name}}?",
+    "Bu yapım “{{name}}” profili için aramayı bırakır. Yapımın onun için aranan öğeleri ve bekleyen sürümleri iptal edilir ve onun için hâlâ süren bir indirme elle içe aktarmayı bekler. İstediğiniz zaman yeniden açabilirsiniz.",
+  "qualityProfiles.title.offTitle": "Bu yapım için {{name}} kapatılsın mı?",
   "qualityProfiles.title.ownChoice": "Bu yapım için ayarla",
   "qualityProfiles.title.saveFailed": "Kalite profili seçimi kaydedilemedi.",
   "qualityProfiles.title.useLibrary": "Kitaplık ayarını kullan",
@@ -16475,9 +16495,8 @@ const tr: LocaleDictionary = {
     "Bu referans bu altyazı için kullanılamaz.",
   "error.reason.SUBTITLES_RESYNC_AUDIO_TRACK_INVALID":
     "Dili olan bir ses parçası seçin.",
-  "settings.sub.cleanDownloaded": "İndirilen altyazıları temizle",
-  "settings.sub.cleanDownloadedHelp":
-    "İndirilen bir SRT altyazısını kaydetmeden önce, dili için yüklü bir temizleme eklentisinin kurallarından geçirir. Diskte zaten bulunan altyazılar değiştirilmez.",
+  "settings.sub.cleanDownloaded": "İndirilen ve yüklenen altyazıları temizle",
+  "settings.sub.cleanDownloadedHelp": "İndirilen veya yüklenen bir SRT altyazısını kaydetmeden önce, dili için yüklü bir temizleme eklentisinin kurallarından geçirir. Diskte zaten bulunan altyazılar değiştirilmez.",
   "subtitle.generated": "Oluşturuldu",
   "subtitle.generate.title": "Görüntü altyazılarından altyazı oluştur",
   "subtitle.generate.hint":
@@ -16685,6 +16704,45 @@ const tr: LocaleDictionary = {
     "Bu oturum açmanın süresi doldu. Yeniden oturum açın.",
   "error.reason.OIDC_NOT_LINKED_FOR_STEP_UP":
     "Onunla onaylamadan önce profilinizde bir sağlayıcı hesabı bağlayın.",
+  "settings.sub.ocrTitle": "Görüntü altyazısı OCR",
+  "settings.sub.ocrEnabled": "Görüntü altyazılarından metin altyazısı oluştur",
+  "settings.sub.ocrEnabledHelp": "Bir dosyada istenen dilde PGS veya VobSub altyazısı varsa, yüklü bir OCR eklentisi sağlayıcılarda arama yapmak yerine onu okur ve metni videonun yanına kaydeder. Yeni ve yükseltilen dosyalar hemen okunur; kütüphanede zaten bulunan dosyalar gece çalışmasını bekler.",
+  "settings.sub.ocrLanguages": "Okuyabildiği diller: {{languages}}",
+  "settings.sub.ocrLanguagesAny": "Yüklü eklenti, modeli olan her dili okur.",
+  "settings.sub.ocrBacklogTime": "Gece başlangıç saati",
+  "settings.sub.ocrBacklogHours": "Çalışma süresi (saat)",
+  "settings.sub.ocrBacklogHelp": "Kütüphanede zaten bulunan dosyalar, başlangıç saatinden çalışma süresi bitene kadar tek tek okunur. Kalanlar sonraki geceyi bekler.",
+  "settings.sub.ocrModelNote": "Bir dildeki ilk dosya o dilin modelini indirir; bu birkaç dakika sürebilir.",
+  "settings.sub.ocrPluginRequiredTitle": "OCR eklentisi gerekli",
+  "settings.sub.ocrPluginRequiredDescription": "Görüntü altyazılarından metin altyazısı oluşturmak için {{plugin}} eklentisini yükleyin.",
+  "settings.sub.ocrPluginUnavailable": "OCR eklentisi eklenti kataloğunda yok.",
+  "settings.sub.ocrPluginDisabled": "OCR eklentisi yüklü ancak devre dışı. Görüntü altyazılarından metin altyazısı oluşturmak için Eklentiler'den etkinleştirin.",
+  "settings.sub.ocrPluginBlocked": "OCR eklentisi yüklenemiyor: {{reason}}",
+  "subtitle.tools.cleanup": "OCR hatalarını düzelt",
+  "subtitle.tools.cleanupHelp": "Bu altyazıyı dili için yüklü bir temizleme eklentisinin kurallarından geçirir ve sonucun önizlemesini gösterir. Uygula düğmesi sonucu korur.",
+  "subtitle.tools.cleanupChanges": "Değişen satırlar: {{count}}",
+  "subtitleMissing.ocrImmediate": "OCR bekliyor",
+  "subtitleMissing.ocrBacklog": "Gece OCR",
+  "subtitleMissing.ocrFailed": "OCR başarısız",
+  "subtitleMissing.ocrFilter": "OCR durumu",
+  "subtitleMissing.ocrAll": "Tüm OCR durumları",
+  "subtitleMissing.ocrNone": "OCR yok",
+  "jobs.builtin.SubtitleOcrBacklog.name": "Görüntü altyazısı OCR",
+  "jobs.builtin.SubtitleOcrBacklog.description": "OCR bekleyen dosyaların görüntü altyazısı parçalarından, çalışma süresi bitene kadar tek tek metin altyazısı oluşturur.",
+  "jobs.builtinText.Daily_at_the_OCR_start_time_for_the_OCR_run_length": "Her gün OCR başlangıç saatinde, OCR çalışma süresi boyunca",
+  "activity.jobs.services.subtitleOcrSchedule": "Görüntü altyazısı OCR",
+  "activity.jobs.subtitleOcrOutcome.windowEnded": "Çalışma süresi bitince durdu; kalanlar sonraki çalışmayı bekliyor",
+  "activity.jobs.subtitleOcrOutcome.filesFailed": "Bazı dosyalar başarısız oldu; bunlar için bunun yerine sağlayıcılarda arama yapılır",
+  "error.reason.SUBTITLES_GENERATE_DISABLED": "Görüntü altyazısı OCR, altyazı ayarlarında kapalı.",
+  "error.reason.SUBTITLES_GENERATE_NO_TEXT": "Bu görüntü altyazısında metin tanınamadı.",
+  "error.reason.SUBTITLES_GENERATE_OUTPUT_TOO_LARGE": "Tanınan altyazı izin verilen boyuttan büyük.",
+  "error.reason.SUBTITLES_GENERATE_TIMED_OUT": "Bu görüntü altyazısını okumak çok uzun sürdü ve durduruldu.",
+  "error.reason.SUBTITLES_GENERATE_FAILED": "OCR eklentisi bu görüntü altyazısından altyazı oluşturamadı.",
+  "error.reason.SUBTITLES_CLEANUP_LANGUAGE_UNSUPPORTED": "Yüklü hiçbir temizleme eklentisinin bu altyazının dili için kuralı yok.",
+  "error.reason.SUBTITLES_CLEANUP_FORMAT_UNSUPPORTED": "Yalnızca SRT altyazıları temizlenebilir.",
+  "error.reason.SUBTITLES_CLEANUP_FAILED": "Temizleme eklentisi bu altyazıyı temizleyemedi.",
+  "error.reason.SETTINGS_SUBTITLE_OCR_BACKLOG_TIME_INVALID": "OCR başlangıç saati SS:DD (HH:MM) biçiminde bir saat olmalıdır.",
+  "error.reason.SETTINGS_SUBTITLE_OCR_BACKLOG_HOURS_OUT_OF_RANGE": "OCR çalışma süresi 1 ile 24 saat arasında olmalıdır.",
   "transcoding.tab.optical": "Optik diskler",
   "activity.optical": "Optik diskler",
   "optical.settings.title": "Optik diskler",

@@ -73,6 +73,9 @@ export type NotificationCenter = ReturnType<typeof createNotificationCenter>;
 export function createNotificationCenter(now: () => number = Date.now) {
   let snapshot: NotificationCenterSnapshot = { dismissed: [], background: [] };
   let remote: NotificationCenterRemote | null = null;
+  // The signed-in account the snapshot belongs to; undefined until the first
+  // sign-in or sign-out this page sees.
+  let account: string | null | undefined;
   const listeners = new Set<() => void>();
 
   const publish = (next: NotificationCenterSnapshot) => {
@@ -102,6 +105,23 @@ export function createNotificationCenter(now: () => number = Date.now) {
           remote = null;
         }
       };
+    },
+
+    /**
+     * Records who is signed in. When the account changes, including a sign
+     * out, the previous account's entries and tasks are dropped at once
+     * instead of waiting for the next account's history from the server.
+     */
+    adoptAccount(next: string | null) {
+      const previous = account;
+      account = next;
+      if (previous === undefined || previous === next) {
+        return;
+      }
+      if (snapshot.dismissed.length === 0 && snapshot.background.length === 0) {
+        return;
+      }
+      publish({ dismissed: [], background: [] });
     },
 
     /** Replaces the dismissed list with the one the server holds. */

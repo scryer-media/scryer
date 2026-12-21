@@ -20,24 +20,33 @@ import type {
   SubtitleLanguagePreference,
   SubtitleSettings,
 } from "@/lib/types/settings";
+import type { SubtitleOcrGenerator } from "@/lib/types/subtitles";
 import { getSubtitleLanguage } from "@/lib/constants/subtitle-languages";
 import { selectorId } from "@/lib/utils/dom-ids";
 import { LoadingMark } from "@/components/common/loading-mark";
 import { PANEL_INSET_CLASS } from "@/lib/utils/panel-styles";
 
+/** A plugin a block of settings needs, and how its install is going. */
+export type RequiredPluginState = {
+  active: boolean;
+  /** The catalog offers it. */
+  available: boolean;
+  blockedReason: string | null;
+  error: string | null;
+  installing: boolean;
+  name: string;
+  progress: PluginInstallProgressRecord | null;
+  onInstall: () => void;
+};
+
 type Props = {
   settings: SubtitleSettings;
   setSettings: (s: SubtitleSettings) => void;
   loading: boolean;
-  syncPluginActive: boolean;
-  syncPluginAvailable: boolean;
-  syncPluginBlockedReason?: string | null;
-  syncPluginError?: string | null;
-  syncPluginInstalling: boolean;
-  syncPluginLoading: boolean;
-  syncPluginName: string;
-  syncPluginProgress?: PluginInstallProgressRecord | null;
-  onInstallSyncPlugin: () => void;
+  pluginsLoading: boolean;
+  syncPlugin: RequiredPluginState;
+  ocrPlugin: RequiredPluginState;
+  ocrGenerators: SubtitleOcrGenerator[];
 };
 
 const SUBTITLES_INSET_CLASS = `${PANEL_INSET_CLASS} p-4`;
@@ -115,6 +124,107 @@ function BlurIntegerInput({
   );
 }
 
+/** Says a plugin is needed and installs it, with its progress. */
+function PluginRequiredCard({
+  id,
+  partIds,
+  title,
+  description,
+  plugin,
+  loading,
+}: {
+  id: string;
+  /** Ids of the install button, the error and the progress bar. */
+  partIds?: { install: string; error: string; progress: string };
+  title: string;
+  description: string;
+  plugin: RequiredPluginState;
+  loading: boolean;
+}) {
+  const t = useTranslate();
+  const ids = partIds ?? {
+    install: `${id}-install`,
+    error: `${id}-error`,
+    progress: `${id}-progress`,
+  };
+  return (
+    <div id={id} className={SUBTITLES_INSET_CLASS}>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div className="space-y-1">
+          <p className="text-sm font-medium text-[var(--scry-ink2)]">{title}</p>
+          <p className={`text-xs ${SUBTITLES_MUTED_CLASS}`}>{description}</p>
+          {plugin.error ? (
+            <p id={ids.error} className="text-xs text-destructive">
+              {plugin.error}
+            </p>
+          ) : null}
+          {plugin.progress ? (
+            <PluginInstallProgressBar
+              progress={plugin.progress}
+              id={ids.progress}
+            />
+          ) : null}
+        </div>
+        <Button
+          id={ids.install}
+          type="button"
+          size="sm"
+          disabled={
+            plugin.installing ||
+            loading ||
+            !plugin.available ||
+            Boolean(plugin.blockedReason)
+          }
+          onClick={plugin.onInstall}
+        >
+          {plugin.installing || loading ? (
+            <LoadingMark className="h-4 w-4" />
+          ) : (
+            <Download className="h-4 w-4" />
+          )}
+          {plugin.installing
+            ? t("settings.sub.syncPluginInstalling")
+            : t("settings.sub.syncPluginInstall")}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+/** Local time of day as HH:MM, committed when the field loses focus. */
+function BlurTimeInput({
+  id,
+  value,
+  onCommit,
+  disabled,
+}: {
+  id: string;
+  value: string;
+  onCommit: (v: string) => void;
+  disabled?: boolean;
+}) {
+  const [local, setLocal] = React.useState(value);
+  React.useEffect(() => {
+    setLocal(value);
+  }, [value]);
+  return (
+    <Input
+      id={id}
+      type="time"
+      value={local}
+      onChange={(e) => setLocal(e.target.value)}
+      onBlur={() => {
+        if (/^\d{2}:\d{2}$/.test(local) && local !== value) {
+          onCommit(local);
+        } else {
+          setLocal(value);
+        }
+      }}
+      disabled={disabled}
+    />
+  );
+}
+
 export const HEARING_IMPAIRED_MODES: readonly SubtitleHearingImpairedMode[] = [
   "EXCLUDE",
   "ACCEPT",
@@ -139,15 +249,10 @@ export function SettingsSubtitlesSection({
   settings,
   setSettings,
   loading,
-  syncPluginActive,
-  syncPluginAvailable,
-  syncPluginBlockedReason,
-  syncPluginError,
-  syncPluginInstalling,
-  syncPluginLoading,
-  syncPluginName,
-  syncPluginProgress,
-  onInstallSyncPlugin,
+  pluginsLoading,
+  syncPlugin,
+  ocrPlugin,
+  ocrGenerators,
 }: Props) {
   const t = useTranslate();
   const update = (patch: Partial<SubtitleSettings>) =>
@@ -187,15 +292,38 @@ export function SettingsSubtitlesSection({
 
   const disabled = !settings.enabled;
   const syncDisabled = disabled || !settings.syncEnabled;
-  const syncPluginDescription =
-    syncPluginBlockedReason ??
-    (syncPluginLoading
+  const pluginDescription = (
+    plugin: RequiredPluginState,
+    requiredKey: string,
+    unavailableKey: string,
+  ) =>
+    plugin.blockedReason ??
+    (pluginsLoading
       ? t("settings.sub.syncPluginLoadingCatalog")
-      : syncPluginAvailable
-        ? t("settings.sub.syncPluginRequiredDescription", {
-            plugin: syncPluginName,
-          })
-        : t("settings.sub.syncPluginUnavailable"));
+      : plugin.available
+        ? t(requiredKey, { plugin: plugin.name })
+        : t(unavailableKey));
+  const ocrPluginCard = (id: string) => (
+    <PluginRequiredCard
+      id={id}
+      title={t("settings.sub.ocrPluginRequiredTitle")}
+      description={pluginDescription(
+        ocrPlugin,
+        "settings.sub.ocrPluginRequiredDescription",
+        "settings.sub.ocrPluginUnavailable",
+      )}
+      plugin={ocrPlugin}
+      loading={pluginsLoading}
+    />
+  );
+  // A generator that names no languages takes any language.
+  const ocrLanguages = ocrGenerators.some(
+    (generator) => generator.languages.length === 0,
+  )
+    ? null
+    : Array.from(
+        new Set(ocrGenerators.flatMap((generator) => generator.languages)),
+      ).map((code) => getSubtitleLanguage(code)?.name ?? code);
 
   if (loading) {
     return (
@@ -439,6 +567,11 @@ export function SettingsSubtitlesSection({
             <p className={`text-xs ${SUBTITLES_MUTED_CLASS}`}>
               {t("settings.sub.cleanDownloadedHelp")}
             </p>
+            {settings.cleanDownloadedSubtitles &&
+            !settings.ocrEnabled &&
+            !ocrPlugin.active
+              ? ocrPluginCard("settings-subtitles-cleanup-plugin-required")
+              : null}
           </div>
           <div className="space-y-1">
             <Toggle
@@ -469,10 +602,85 @@ export function SettingsSubtitlesSection({
             </div>
           ) : null}
         </div>
+
+        {/* Image subtitle OCR */}
+        <div
+          id="settings-subtitles-ocr"
+          className={`${SUBTITLES_INSET_CLASS} space-y-3`}
+        >
+          <p className="text-sm font-medium text-[var(--scry-ink2)]">
+            {t("settings.sub.ocrTitle")}
+          </p>
+          <Toggle
+            id="settings-subtitles-ocr-enabled"
+            checked={settings.ocrEnabled}
+            onChange={(v) => update({ ocrEnabled: v })}
+            label={t("settings.sub.ocrEnabled")}
+            disabled={disabled}
+          />
+          <p className={`text-xs ${SUBTITLES_MUTED_CLASS}`}>
+            {t("settings.sub.ocrEnabledHelp")}
+          </p>
+          {settings.ocrEnabled && !ocrPlugin.active
+            ? ocrPluginCard("settings-subtitles-ocr-plugin-required")
+            : null}
+          {settings.ocrEnabled && ocrPlugin.active ? (
+            <>
+              <p
+                id="settings-subtitles-ocr-languages"
+                className={`text-xs ${SUBTITLES_MUTED_CLASS}`}
+              >
+                {ocrLanguages === null
+                  ? t("settings.sub.ocrLanguagesAny")
+                  : t("settings.sub.ocrLanguages", {
+                      languages: ocrLanguages.join(", "),
+                    })}
+              </p>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div className="space-y-1">
+                  <Label
+                    htmlFor="settings-subtitles-ocr-backlog-time"
+                    className={SUBTITLES_LABEL_CLASS}
+                  >
+                    {t("settings.sub.ocrBacklogTime")}
+                  </Label>
+                  <BlurTimeInput
+                    id="settings-subtitles-ocr-backlog-time"
+                    value={settings.ocrBacklogTime}
+                    onCommit={(v) => update({ ocrBacklogTime: v })}
+                    disabled={disabled}
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label
+                    htmlFor="settings-subtitles-ocr-backlog-hours"
+                    className={SUBTITLES_LABEL_CLASS}
+                  >
+                    {t("settings.sub.ocrBacklogHours")}
+                  </Label>
+                  <BlurIntegerInput
+                    id="settings-subtitles-ocr-backlog-hours"
+                    value={settings.ocrBacklogHours}
+                    onCommit={(v) => update({ ocrBacklogHours: v })}
+                    min={1}
+                    max={24}
+                    disabled={disabled}
+                  />
+                </div>
+              </div>
+              <p className={`text-xs ${SUBTITLES_MUTED_CLASS}`}>
+                {t("settings.sub.ocrBacklogHelp")}
+              </p>
+              <p className={`text-xs ${SUBTITLES_MUTED_CLASS}`}>
+                {t("settings.sub.ocrModelNote")}
+              </p>
+            </>
+          ) : null}
+        </div>
       </div>
 
       {/* Sync */}
-      {syncPluginActive ? (
+      {syncPlugin.active ? (
         <div
           className={`${SUBTITLES_INSET_CLASS} space-y-3 ${disabled ? "pointer-events-none select-none opacity-40" : ""}`}
         >
@@ -531,56 +739,22 @@ export function SettingsSubtitlesSection({
           </p>
         </div>
       ) : (
-        <div
+        <PluginRequiredCard
           id="settings-subtitles-sync-plugin-required"
-          className={SUBTITLES_INSET_CLASS}
-        >
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-            <div className="space-y-1">
-              <p className="text-sm font-medium text-[var(--scry-ink2)]">
-                {t("settings.sub.syncPluginRequiredTitle")}
-              </p>
-              <p className={`text-xs ${SUBTITLES_MUTED_CLASS}`}>
-                {syncPluginDescription}
-              </p>
-              {syncPluginError ? (
-                <p
-                  id="settings-subtitles-sync-plugin-error"
-                  className="text-xs text-destructive"
-                >
-                  {syncPluginError}
-                </p>
-              ) : null}
-              {syncPluginProgress ? (
-                <PluginInstallProgressBar
-                  progress={syncPluginProgress}
-                  id="settings-subtitles-sync-plugin-progress"
-                />
-              ) : null}
-            </div>
-            <Button
-              id="settings-subtitles-install-sync-plugin"
-              type="button"
-              size="sm"
-              disabled={
-                syncPluginInstalling ||
-                syncPluginLoading ||
-                !syncPluginAvailable ||
-                Boolean(syncPluginBlockedReason)
-              }
-              onClick={onInstallSyncPlugin}
-            >
-              {syncPluginInstalling || syncPluginLoading ? (
-                <LoadingMark className="h-4 w-4" />
-              ) : (
-                <Download className="h-4 w-4" />
-              )}
-              {syncPluginInstalling
-                ? t("settings.sub.syncPluginInstalling")
-                : t("settings.sub.syncPluginInstall")}
-            </Button>
-          </div>
-        </div>
+          partIds={{
+            install: "settings-subtitles-install-sync-plugin",
+            error: "settings-subtitles-sync-plugin-error",
+            progress: "settings-subtitles-sync-plugin-progress",
+          }}
+          title={t("settings.sub.syncPluginRequiredTitle")}
+          description={pluginDescription(
+            syncPlugin,
+            "settings.sub.syncPluginRequiredDescription",
+            "settings.sub.syncPluginUnavailable",
+          )}
+          plugin={syncPlugin}
+          loading={pluginsLoading}
+        />
       )}
     </div>
   );

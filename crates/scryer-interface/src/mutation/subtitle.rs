@@ -58,6 +58,10 @@ pub struct SubtitleMissingSearchInput {
     /// library the viewer may manage subtitles in.
     #[graphql(default)]
     pub library_ids: Vec<ID>,
+    /// The image subtitle OCR state of the files to search when no files
+    /// are given; ANY keeps every file.
+    #[graphql(default)]
+    pub ocr_state: crate::types::SubtitleMissingOcrFilterValue,
 }
 
 #[derive(InputObject)]
@@ -295,6 +299,7 @@ impl SubtitleMutations {
                     .map(|facet| facet.into_domain())
                     .collect(),
                 input.library_ids.into_iter().map(String::from).collect(),
+                input.ocr_state.into_application(),
             )
             .await
             .map_err(to_gql_error)?;
@@ -441,6 +446,31 @@ impl SubtitleMutations {
                 &actor,
                 input.external_subtitle_id.as_str(),
                 i64::from(input.offset_ms),
+                &input.previewed_content_hash,
+            )
+            .await
+            .map_err(to_gql_error)?;
+        Ok(crate::types::AppliedSubtitlePayload::from_record(record))
+    }
+
+    /// Run an external SRT subtitle through the cleanup rules for its
+    /// language and put the result in place of the file, under the same
+    /// name. The rules run again on the file as it is now, as
+    /// `subtitleCleanupPreview` does, and must give the content that preview
+    /// named. The old file goes to the recycle bin; with the bin off nothing
+    /// is changed. Needs Manage Subtitles on the subtitle's library.
+    async fn apply_subtitle_cleanup(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "Subtitle and the cleanup preview applied.")]
+        input: crate::types::ApplySubtitleCleanupInput,
+    ) -> GqlResult<crate::types::AppliedSubtitlePayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let record = app
+            .apply_subtitle_cleanup(
+                &actor,
+                input.external_subtitle_id.as_str(),
                 &input.previewed_content_hash,
             )
             .await

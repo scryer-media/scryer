@@ -397,11 +397,11 @@ mod tests {
     use sqlx::sqlite::SqlitePoolOptions;
 
     const SQLITE: &str =
-        include_str!("../../../../scryer/src/db/migrations/0395_disc_import_titles.sql");
+        include_str!("../../../../scryer/src/db/migrations/0399_disc_import_titles.sql");
     const POSTGRES: &str =
-        include_str!("../../../../scryer/src/db/postgres/migrations/0395_disc_import_titles.sql");
+        include_str!("../../../../scryer/src/db/postgres/migrations/0399_disc_import_titles.sql");
     const OPTICAL: &str =
-        include_str!("../../../../scryer/src/db/migrations/0392_optical_imports.sql");
+        include_str!("../../../../scryer/src/db/migrations/0396_optical_imports.sql");
 
     #[test]
     fn disc_import_titles_schema_is_the_same_on_both_engines() {

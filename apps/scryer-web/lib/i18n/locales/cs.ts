@@ -35,6 +35,8 @@ const cs: LocaleDictionary = {
     "Přeložená data NZB jsou neplatná.",
   "error.reason.ACQUISITION_ROUTED_DOWNLOAD_CLIENT_NOT_FOUND":
     "Klienta pro stahování určeného směrováním se nepodařilo najít.",
+  "error.reason.ACQUISITION_INFINIDYSK_API_KEY_REQUIRED":
+    "InfiniDysk vyžaduje klíč API.",
   "error.reason.ACQUISITION_SABNZBD_CREDENTIALS_REQUIRED":
     "SABnzbd vyžaduje klíč API nebo uživatelské jméno a heslo.",
   "error.reason.ACQUISITION_SCOPE_NOT_FOUND":
@@ -1568,6 +1570,10 @@ const cs: LocaleDictionary = {
     "Titul byl smazán, ale některé záznamy v koši se nepodařilo vyprázdnit.",
   "titleDelete.refusal.retry":
     "Vyčištění katalogu selhalo. Před dalším pokusem vytvořte nový náhled.",
+  "titleDelete.refusal.recycleBinChanged":
+    "Koš byl zapnut nebo vypnut. Znovu zobrazte náhled a potvrďte.",
+  "titleDelete.refusal.recycleBinDisabled":
+    "Koš je vypnutý, proto nebylo nic smazáno. Znovu zobrazte náhled.",
   "settings.downloadClientHttpDownloadDir": "Složka pro stahování",
   "settings.downloadClientHttpDownloadDirHelp":
     "Kam se zapisují dokončené soubory a jejich rozpracované části, jak je vidí Scryer. Scryer si frontu tohoto downloaderu ukládá ve složce .scryer-http uvnitř této složky.",
@@ -1582,6 +1588,8 @@ const cs: LocaleDictionary = {
   "settings.downloadClientHttpBandwidthLimitHelp":
     "Omezuje stahování do tohoto počítače a sdílí ho všechna stahování tohoto klienta. Prázdné nebo 0 znamená bez omezení.",
   "settings.downloadClientTorboxApiKey": "Token API",
+  "settings.downloadClientInfinidyskApiKeyHelp":
+    "Hostitele, port a klíč API zkopírujte v InfiniDysk z Nastavení → Klient pro stahování. Scryer musí vidět složku dokončených stahování a připojení InfiniDysk na stejných cestách, nebo přes mapování cest. Odebrání úlohy z InfiniDysk nikdy nesmaže její soubory z připojení.",
   "settings.downloadClientTorboxApiKeyHelp": "API token účtu TorBox.",
   "settings.downloadClientTorboxCachedOnly": "Jen z mezipaměti",
   "settings.downloadClientTorboxCachedOnlyHelp":
@@ -3424,6 +3432,9 @@ const cs: LocaleDictionary = {
   "settings.personalizedDiscoveryLabel": "Personalizované objevování",
   "settings.personalizedDiscoveryHelp":
     "Odesílá přehled vaší knihovny do brány metadat, aby mohlo Objevování doporučovat tituly podle toho, co vlastníte. Vypněte, aby Objevování zůstalo jen u veřejných zdrojů.",
+  "settings.hiddenSubsystemsLabel": "Funkce",
+  "settings.hiddenSubsystemsHelp":
+    "Vypněte funkci, kterou tu nikdo nepoužívá, a zmizí všem z nabídek a z vyhledávání. Mění se jen to, co se zobrazuje: vše, co je už nastavené, běží dál a nic se nesmaže.",
   "settings.disabledFacetsLabel": "Typy médií",
   "settings.disabledFacetsHelp":
     "Vypne typ média pro všechny. Zmizí z navigace, objevování, hledání a výběrů a jeho hledání, skenování a obnovy se zastaví. Tituly, které už máte, zůstanou dostupné.",
@@ -6347,6 +6358,9 @@ const cs: LocaleDictionary = {
     "Některé rozsahy nebo upozornění byly vynechány, protože byl dosažen limit hlášení.",
   "mediaFile.subtitleCount": "Titulky: {{count}}",
   "mediaFile.delete": "Smazat soubor",
+  "mediaFile.deletePermanently": "Smazat trvale",
+  "mediaFile.deleteRecycleHint":
+    "Smazání přesune soubor do koše, odkud jej lze obnovit. Jeho soubor .nfo a titulky zůstanou na místě.",
   "mediaFile.markBad": "Označit jako vadné",
   "mediaFile.markBadFile": "Označit jako vadné: {{file}}",
   "mediaFile.numberedVersion": "Verze souboru {{number}}",
@@ -15302,8 +15316,6 @@ const cs: LocaleDictionary = {
     "Tato požadovaná položka patří k jinému titulu. Načtěte stránku znovu a zkuste to znovu.",
   "error.reason.SETTINGS_CANNOT_REMOVE_QUALITY_PROFILE_ADDED_PROFILE_REFERENCES":
     "Tento profil kvality nelze odebrat, protože ho knihovna přidává vedle svého hlavního profilu kvality nebo pro něj titul uchovává soubory.",
-  "error.reason.INTERFACE_RELEASE_SEARCH_QUALITY_PROFILE_UNSUPPORTED":
-    "Toto vyhledávání nemůže zvolit profil kvality. Použijte místo toho interaktivní vyhledávání.",
   "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_AFTER_DOT":
     "Šablona přejmenování umisťuje {quality_profile} nebo volitelnou skupinu, která ho obsahuje, hned za tečku. Vložte před něj místo toho mezeru nebo pomlčku.",
   "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_REQUIRED":
@@ -15398,15 +15410,23 @@ const cs: LocaleDictionary = {
     "Tento titul nemá profil kvality {{name}}, nebo je pro tento titul vypnutý.",
   "qualityProfiles.refusal.moveNotOnTitleNamed":
     "Tento titul nemá profil kvality {{name}}, nebo je pro tento titul vypnutý.",
-  "qualityProfiles.search.label": "Profil kvality pro hledání",
-  "qualityProfiles.title.heading": "Profily kvality",
   "qualityProfiles.title.help":
     "Zvolte, pro které přidané profily kvality tento titul uchovává soubory. Hlavní profil kvality platí vždy.",
   "qualityProfiles.title.keepFiles": "Uchovávat soubory pro {{name}}",
-  "qualityProfiles.title.offConfirm": "Přestat uchovávat",
+  "qualityProfiles.newTitle.mainAlwaysOn": "Vždy zapnuto",
+  "qualityProfiles.newTitle.help":
+    "Titul se přidá se svým hlavním profilem kvality a s každým profilem, který přidává jeho knihovna, a pro každý uchová soubor. Vypněte ty, pro které soubory uchovávat nemá.",
+  "qualityProfiles.newTitle.heading":
+    "Profily kvality, pro které tento titul uchovává soubory",
+  "qualityProfiles.title.fromLibrary": "Z knihovny",
+  "qualityProfiles.searchResults.filterLabel": "Výsledky pro",
+  "qualityProfiles.mainBadge": "Hlavní",
+  "qualityProfiles.autoSearch.forProfile": "Hledat pro {{name}}",
+  "qualityProfiles.autoSearch.menuLabel": "Pro který profil kvality hledat",
+  "qualityProfiles.title.offConfirm": "Vypnout",
   "qualityProfiles.title.offDescription":
-    "Tento titul přestane hledat {{name}}. Jeho požadované položky a čekající vydání pro tento titul se zruší a stahování, které pro něj ještě probíhá, počká na ruční import. Soubory, které už pro něj jsou uložené, zůstanou na disku; nic se nesmaže.",
-  "qualityProfiles.title.offTitle": "Přestat uchovávat soubory pro {{name}}?",
+    "Tento titul přestane hledat {{name}}. Jeho požadované položky a čekající vydání pro tento profil se zruší a stahování, které pro něj ještě probíhá, počká na ruční import. Kdykoli ho můžete znovu zapnout.",
+  "qualityProfiles.title.offTitle": "Vypnout {{name}} pro tento titul?",
   "qualityProfiles.title.ownChoice": "Nastaveno pro tento titul",
   "qualityProfiles.title.saveFailed":
     "Volbu profilu kvality se nepodařilo uložit.",
@@ -16526,9 +16546,8 @@ const cs: LocaleDictionary = {
     "Tyto referenční titulky nelze pro tyto titulky použít.",
   "error.reason.SUBTITLES_RESYNC_AUDIO_TRACK_INVALID":
     "Vyberte zvukovou stopu, která má jazyk.",
-  "settings.sub.cleanDownloaded": "Čistit stažené titulky",
-  "settings.sub.cleanDownloadedHelp":
-    "Stažené titulky SRT před uložením projdou pravidly nainstalovaného pluginu pro čištění pro jejich jazyk. Titulky, které už jsou na disku, se nemění.",
+  "settings.sub.cleanDownloaded": "Čistit stažené a nahrané titulky",
+  "settings.sub.cleanDownloadedHelp": "Stažené nebo nahrané titulky SRT před uložením projdou pravidly nainstalovaného pluginu pro čištění pro jejich jazyk. Titulky, které už jsou na disku, se nemění.",
   "subtitle.generated": "Vygenerováno",
   "subtitle.generate.title": "Vytvořit titulky z obrázkových titulků",
   "subtitle.generate.hint":
@@ -16736,6 +16755,45 @@ const cs: LocaleDictionary = {
     "Platnost tohoto přihlášení vypršela. Přihlaste se znovu.",
   "error.reason.OIDC_NOT_LINKED_FOR_STEP_UP":
     "Než s ním budete potvrzovat, propojte ve svém profilu účet poskytovatele.",
+  "settings.sub.ocrTitle": "OCR obrázkových titulků",
+  "settings.sub.ocrEnabled": "Vytvářet textové titulky z obrázkových titulků",
+  "settings.sub.ocrEnabledHelp": "Když má soubor titulky PGS nebo VobSub v hledaném jazyce, nainstalovaný plugin OCR je přečte a text uloží vedle videa, místo aby se hledalo u poskytovatelů. Nové a vylepšené soubory se čtou hned; soubory, které už jsou v knihovně, čekají na noční běh.",
+  "settings.sub.ocrLanguages": "Jazyky, které umí číst: {{languages}}",
+  "settings.sub.ocrLanguagesAny": "Nainstalovaný plugin čte každý jazyk, pro který má model.",
+  "settings.sub.ocrBacklogTime": "Čas spuštění v noci",
+  "settings.sub.ocrBacklogHours": "Délka běhu v hodinách",
+  "settings.sub.ocrBacklogHelp": "Soubory, které už jsou v knihovně, se čtou po jednom od času spuštění, dokud neuplyne délka běhu. Zbytek čeká na další noc.",
+  "settings.sub.ocrModelNote": "První soubor v daném jazyce stáhne model pro tento jazyk, což může trvat několik minut.",
+  "settings.sub.ocrPluginRequiredTitle": "Je vyžadován plugin OCR",
+  "settings.sub.ocrPluginRequiredDescription": "Nainstalujte {{plugin}}, chcete-li vytvářet textové titulky z obrázkových titulků.",
+  "settings.sub.ocrPluginUnavailable": "Plugin OCR není v katalogu pluginů dostupný.",
+  "settings.sub.ocrPluginDisabled": "Plugin OCR je nainstalovaný, ale vypnutý. Zapněte ho v Pluginech, chcete-li vytvářet textové titulky z obrázkových titulků.",
+  "settings.sub.ocrPluginBlocked": "Plugin OCR nelze nainstalovat: {{reason}}",
+  "subtitle.tools.cleanup": "Opravit chyby OCR",
+  "subtitle.tools.cleanupHelp": "Projde tyto titulky pravidly nainstalovaného pluginu pro čištění pro jejich jazyk a zobrazí náhled výsledku. Tlačítko Použít ho ponechá.",
+  "subtitle.tools.cleanupChanges": "Změněné řádky: {{count}}",
+  "subtitleMissing.ocrImmediate": "Čeká na OCR",
+  "subtitleMissing.ocrBacklog": "Noční OCR",
+  "subtitleMissing.ocrFailed": "OCR selhalo",
+  "subtitleMissing.ocrFilter": "Stav OCR",
+  "subtitleMissing.ocrAll": "Všechny stavy OCR",
+  "subtitleMissing.ocrNone": "Bez OCR",
+  "jobs.builtin.SubtitleOcrBacklog.name": "OCR obrázkových titulků",
+  "jobs.builtin.SubtitleOcrBacklog.description": "Vytváří textové titulky ze stop obrázkových titulků souborů, které čekají na OCR, po jednom, dokud neuplyne délka běhu.",
+  "jobs.builtinText.Daily_at_the_OCR_start_time_for_the_OCR_run_length": "Denně v čase spuštění OCR po dobu běhu OCR",
+  "activity.jobs.services.subtitleOcrSchedule": "OCR obrázkových titulků",
+  "activity.jobs.subtitleOcrOutcome.windowEnded": "Zastaveno po uplynutí délky běhu; zbytek čeká na další běh",
+  "activity.jobs.subtitleOcrOutcome.filesFailed": "Některé soubory selhaly; titulky se pro ně místo toho hledají u poskytovatelů",
+  "error.reason.SUBTITLES_GENERATE_DISABLED": "OCR obrázkových titulků je v nastavení titulků vypnuté.",
+  "error.reason.SUBTITLES_GENERATE_NO_TEXT": "V těchto obrázkových titulcích nebyl rozpoznán žádný text.",
+  "error.reason.SUBTITLES_GENERATE_OUTPUT_TOO_LARGE": "Rozpoznané titulky jsou větší než povolená velikost.",
+  "error.reason.SUBTITLES_GENERATE_TIMED_OUT": "Čtení těchto obrázkových titulků trvalo příliš dlouho a bylo zastaveno.",
+  "error.reason.SUBTITLES_GENERATE_FAILED": "Plugin OCR nedokázal z těchto obrázkových titulků vytvořit titulky.",
+  "error.reason.SUBTITLES_CLEANUP_LANGUAGE_UNSUPPORTED": "Žádný nainstalovaný plugin pro čištění nemá pravidla pro jazyk těchto titulků.",
+  "error.reason.SUBTITLES_CLEANUP_FORMAT_UNSUPPORTED": "Čistit lze jen titulky SRT.",
+  "error.reason.SUBTITLES_CLEANUP_FAILED": "Plugin pro čištění nedokázal tyto titulky vyčistit.",
+  "error.reason.SETTINGS_SUBTITLE_OCR_BACKLOG_TIME_INVALID": "Čas spuštění OCR musí být denní čas ve tvaru HH:MM.",
+  "error.reason.SETTINGS_SUBTITLE_OCR_BACKLOG_HOURS_OUT_OF_RANGE": "Délka běhu OCR musí být od 1 do 24 hodin.",
   "transcoding.tab.optical": "Optické disky",
   "activity.optical": "Optické disky",
   "optical.settings.title": "Optické disky",

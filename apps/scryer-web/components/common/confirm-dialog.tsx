@@ -17,6 +17,13 @@ type ConfirmDialogProps = {
   confirmButtonClassName?: string;
   isBusy?: boolean;
   confirmDisabled?: boolean;
+  /** An extra choice shown between cancel and confirm. */
+  secondaryAction?: {
+    label: string;
+    variant?: ComponentProps<typeof Button>["variant"];
+    id?: string;
+    onClick: () => Promise<void> | void;
+  };
   children?: ReactNode;
   onConfirm: () => Promise<void> | void;
   onCancel: () => void;
@@ -39,6 +46,7 @@ export function ConfirmDialog({
   confirmButtonClassName,
   isBusy = false,
   confirmDisabled = false,
+  secondaryAction,
   children,
   onConfirm,
   onCancel,
@@ -118,6 +126,17 @@ export function ConfirmDialog({
                 >
                   {cancelLabel}
                 </Button>
+                {secondaryAction ? (
+                  <Button
+                    id={secondaryAction.id}
+                    type="button"
+                    variant={secondaryAction.variant ?? "outline"}
+                    onClick={secondaryAction.onClick}
+                    disabled={isBusy || confirmDisabled}
+                  >
+                    {secondaryAction.label}
+                  </Button>
+                ) : null}
                 <Button
                   id={confirmButtonId}
                   type="button"

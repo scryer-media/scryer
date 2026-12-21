@@ -35,6 +35,8 @@ const nl: LocaleDictionary = {
     "De opgehaalde NZB-bytes zijn ongeldig.",
   "error.reason.ACQUISITION_ROUTED_DOWNLOAD_CLIENT_NOT_FOUND":
     "De gerouteerde downloadclient is niet gevonden.",
+  "error.reason.ACQUISITION_INFINIDYSK_API_KEY_REQUIRED":
+    "InfiniDysk vereist een API-sleutel.",
   "error.reason.ACQUISITION_SABNZBD_CREDENTIALS_REQUIRED":
     "SABnzbd vereist een API-sleutel of gebruikersnaam en wachtwoord.",
   "error.reason.ACQUISITION_SCOPE_NOT_FOUND":
@@ -4096,6 +4098,10 @@ const nl: LocaleDictionary = {
     "De titel is verwijderd, maar sommige prullenbakitems konden niet worden gewist.",
   "titleDelete.refusal.retry":
     "Het opschonen van de catalogus is mislukt. Bekijk een nieuw voorbeeld voordat je opnieuw probeert.",
+  "titleDelete.refusal.recycleBinChanged":
+    "De prullenbak is in- of uitgeschakeld. Bekijk het voorbeeld opnieuw en bevestig.",
+  "titleDelete.refusal.recycleBinDisabled":
+    "De prullenbak is uitgeschakeld, dus er is niets verwijderd. Bekijk het voorbeeld opnieuw.",
   "settings.downloadClientHttpDownloadDir": "Downloadmap",
   "settings.downloadClientHttpDownloadDirHelp":
     "Waar voltooide bestanden en hun deelbestanden worden geschreven, zoals Scryer het pad ziet. Scryer bewaart de wachtrij van deze downloader in een map .scryer-http daarbinnen.",
@@ -4110,6 +4116,8 @@ const nl: LocaleDictionary = {
   "settings.downloadClientHttpBandwidthLimitHelp":
     "Begrenst de download naar deze machine, gedeeld door alle downloads van deze client. Leeg of 0 betekent onbeperkt.",
   "settings.downloadClientTorboxApiKey": "API-token",
+  "settings.downloadClientInfinidyskApiKeyHelp":
+    "Kopieer host, poort en API-sleutel uit Instellingen → Downloadclient in InfiniDysk. Scryer moet de map met voltooide downloads en de mount van InfiniDysk op dezelfde paden zien, of via een padkoppeling. Een taak uit InfiniDysk verwijderen verwijdert nooit de bestanden uit de mount.",
   "settings.downloadClientTorboxApiKeyHelp":
     "Het API-token van het TorBox-account.",
   "settings.downloadClientTorboxCachedOnly": "Alleen gecachet",
@@ -6275,6 +6283,9 @@ const nl: LocaleDictionary = {
   "settings.personalizedDiscoveryLabel": "Gepersonaliseerd ontdekken",
   "settings.personalizedDiscoveryHelp":
     "Stuurt een samenvatting van je bibliotheek naar de metadatagateway, zodat Ontdekken titels kan aanbevelen op basis van wat je hebt. Schakel uit om Ontdekken te beperken tot openbare feeds.",
+  "settings.hiddenSubsystemsLabel": "Functies",
+  "settings.hiddenSubsystemsHelp":
+    "Schakel een functie uit die niemand hier gebruikt om die voor iedereen uit de menu's en de zoekfunctie te halen. Dit verandert alleen wat wordt getoond: alles wat al is ingesteld blijft werken en er wordt niets verwijderd.",
   "settings.disabledFacetsLabel": "Mediatypen",
   "settings.disabledFacetsHelp":
     "Schakel een mediatype uit voor iedereen. Het verdwijnt uit navigatie, Ontdekken, zoeken en keuzelijsten, en de zoekopdrachten, scans en vernieuwingen ervan stoppen. Titels die je al hebt, blijven bereikbaar.",
@@ -9475,6 +9486,9 @@ const nl: LocaleDictionary = {
     "Sommige bereiken of waarschuwingen zijn weggelaten omdat de limiet van het rapport is bereikt.",
   "mediaFile.subtitleCount": "{{count}} subs",
   "mediaFile.delete": "Bestand verwijderen",
+  "mediaFile.deletePermanently": "Definitief verwijderen",
+  "mediaFile.deleteRecycleHint":
+    "Verwijderen verplaatst het bestand naar de prullenbak, waaruit het kan worden hersteld. De .nfo- en ondertitelbestanden blijven staan.",
   "mediaFile.markBad": "Als slecht markeren",
   "mediaFile.markBadFile": "Als slecht markeren: {{file}}",
   "mediaFile.numberedVersion": "Bestandsversie {{number}}",
@@ -15565,8 +15579,6 @@ const nl: LocaleDictionary = {
     "Dat gezochte item hoort bij een andere titel. Laad de pagina opnieuw en probeer het nog eens.",
   "error.reason.SETTINGS_CANNOT_REMOVE_QUALITY_PROFILE_ADDED_PROFILE_REFERENCES":
     "Dit kwaliteitsprofiel kan niet worden verwijderd, omdat een bibliotheek het naast haar hoofdkwaliteitsprofiel toevoegt of een titel er bestanden voor bewaart.",
-  "error.reason.INTERFACE_RELEASE_SEARCH_QUALITY_PROFILE_UNSUPPORTED":
-    "Deze zoekopdracht kan geen kwaliteitsprofiel kiezen. Gebruik in plaats daarvan interactief zoeken.",
   "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_AFTER_DOT":
     "De template voor hernoemen zet {quality_profile}, of de optionele groep die het bevat, direct na een punt. Zet er in plaats daarvan een spatie of streepje voor.",
   "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_REQUIRED":
@@ -15663,16 +15675,23 @@ const nl: LocaleDictionary = {
     "Deze titel heeft het kwaliteitsprofiel {{name}} niet, of het staat uit voor deze titel.",
   "qualityProfiles.refusal.moveNotOnTitleNamed":
     "Deze titel heeft het kwaliteitsprofiel {{name}} niet, of het staat uit voor deze titel.",
-  "qualityProfiles.search.label": "Te zoeken kwaliteitsprofiel",
-  "qualityProfiles.title.heading": "Kwaliteitsprofielen",
   "qualityProfiles.title.help":
     "Kies voor welke toegevoegde kwaliteitsprofielen deze titel bestanden bewaart. Het hoofdkwaliteitsprofiel geldt altijd.",
   "qualityProfiles.title.keepFiles": "Bestanden bewaren voor {{name}}",
-  "qualityProfiles.title.offConfirm": "Niet meer bewaren",
+  "qualityProfiles.newTitle.mainAlwaysOn": "Altijd aan",
+  "qualityProfiles.newTitle.help":
+    "De titel wordt toegevoegd met zijn hoofdkwaliteitsprofiel en elk profiel dat zijn bibliotheek toevoegt, en bewaart voor elk een bestand. Schakel de profielen uit waarvoor hij geen bestanden moet bewaren.",
+  "qualityProfiles.newTitle.heading":
+    "Kwaliteitsprofielen waarvoor deze titel bestanden bewaart",
+  "qualityProfiles.title.fromLibrary": "Uit de bibliotheek",
+  "qualityProfiles.searchResults.filterLabel": "Resultaten voor",
+  "qualityProfiles.mainBadge": "Hoofd",
+  "qualityProfiles.autoSearch.forProfile": "Zoeken voor {{name}}",
+  "qualityProfiles.autoSearch.menuLabel": "Zoeken voor welk kwaliteitsprofiel",
+  "qualityProfiles.title.offConfirm": "Uitschakelen",
   "qualityProfiles.title.offDescription":
-    "Deze titel zoekt niet meer naar {{name}}. De gezochte items en releases in afwachting van deze titel ervoor vervallen, en een download die er nog voor loopt, wacht op een handmatige import. Bestanden die er al voor bewaard zijn, blijven op de schijf; er wordt niets verwijderd.",
-  "qualityProfiles.title.offTitle":
-    "Geen bestanden meer bewaren voor {{name}}?",
+    "Deze titel zoekt niet meer naar {{name}}. De gezochte items en releases in afwachting van deze titel ervoor vervallen, en een download die er nog voor loopt, wacht op een handmatige import. Je kunt het op elk moment weer inschakelen.",
+  "qualityProfiles.title.offTitle": "{{name}} uitschakelen voor deze titel?",
   "qualityProfiles.title.ownChoice": "Ingesteld voor deze titel",
   "qualityProfiles.title.saveFailed":
     "Kan de keuze van het kwaliteitsprofiel niet opslaan.",
@@ -16817,9 +16836,8 @@ const nl: LocaleDictionary = {
     "Die referentie kan niet voor deze ondertitel worden gebruikt.",
   "error.reason.SUBTITLES_RESYNC_AUDIO_TRACK_INVALID":
     "Kies een audiospoor met een taal.",
-  "settings.sub.cleanDownloaded": "Gedownloade ondertitels opschonen",
-  "settings.sub.cleanDownloadedHelp":
-    "Haalt een gedownloade SRT-ondertitel vóór het opslaan door de regels van een geïnstalleerde opschoonplugin voor de taal. Ondertitels die al op de schijf staan, worden niet gewijzigd.",
+  "settings.sub.cleanDownloaded": "Gedownloade en geüploade ondertitels opschonen",
+  "settings.sub.cleanDownloadedHelp": "Haalt een gedownloade of geüploade SRT-ondertitel vóór het opslaan door de regels van een geïnstalleerde opschoonplugin voor de taal. Ondertitels die al op de schijf staan, worden niet gewijzigd.",
   "subtitle.generated": "Gegenereerd",
   "subtitle.generate.title": "Ondertitels maken van beeldondertitels",
   "subtitle.generate.hint":
@@ -17029,6 +17047,45 @@ const nl: LocaleDictionary = {
     "Deze aanmelding is verlopen. Meld je opnieuw aan.",
   "error.reason.OIDC_NOT_LINKED_FOR_STEP_UP":
     "Koppel eerst een provideraccount in je profiel voordat je ermee bevestigt.",
+  "settings.sub.ocrTitle": "OCR van beeldondertitels",
+  "settings.sub.ocrEnabled": "Tekstondertitels maken van beeldondertitels",
+  "settings.sub.ocrEnabledHelp": "Als een bestand een PGS- of VobSub-ondertitel heeft in een gewenste taal, leest een geïnstalleerde OCR-plugin die en slaat de tekst naast de video op, in plaats van bij providers te zoeken. Nieuwe en geüpgradede bestanden worden meteen gelezen; bestanden die al in de bibliotheek staan, wachten op de nachtelijke run.",
+  "settings.sub.ocrLanguages": "Talen die het kan lezen: {{languages}}",
+  "settings.sub.ocrLanguagesAny": "De geïnstalleerde plugin leest elke taal waarvoor die een model heeft.",
+  "settings.sub.ocrBacklogTime": "Starttijd 's nachts",
+  "settings.sub.ocrBacklogHours": "Duur van de run in uren",
+  "settings.sub.ocrBacklogHelp": "Bestanden die al in de bibliotheek staan, worden vanaf de starttijd één voor één gelezen tot de duur van de run voorbij is. De rest wacht op de volgende nacht.",
+  "settings.sub.ocrModelNote": "Het eerste bestand in een taal downloadt het model voor die taal; dat kan een paar minuten duren.",
+  "settings.sub.ocrPluginRequiredTitle": "OCR-plugin vereist",
+  "settings.sub.ocrPluginRequiredDescription": "Installeer {{plugin}} om tekstondertitels te maken van beeldondertitels.",
+  "settings.sub.ocrPluginUnavailable": "De OCR-plugin is niet beschikbaar in de plugincatalogus.",
+  "settings.sub.ocrPluginDisabled": "De OCR-plugin is geïnstalleerd maar uitgeschakeld. Schakel hem in bij Plugins om tekstondertitels te maken van beeldondertitels.",
+  "settings.sub.ocrPluginBlocked": "De OCR-plugin kan niet worden geïnstalleerd: {{reason}}",
+  "subtitle.tools.cleanup": "OCR-fouten herstellen",
+  "subtitle.tools.cleanupHelp": "Haalt deze ondertitel door de regels van een geïnstalleerde opschoonplugin voor de taal en toont een voorbeeld van het resultaat. Met Toepassen bewaar je het.",
+  "subtitle.tools.cleanupChanges": "Gewijzigde regels: {{count}}",
+  "subtitleMissing.ocrImmediate": "Wacht op OCR",
+  "subtitleMissing.ocrBacklog": "Nachtelijke OCR",
+  "subtitleMissing.ocrFailed": "OCR mislukt",
+  "subtitleMissing.ocrFilter": "OCR-status",
+  "subtitleMissing.ocrAll": "Alle OCR-statussen",
+  "subtitleMissing.ocrNone": "Geen OCR",
+  "jobs.builtin.SubtitleOcrBacklog.name": "OCR van beeldondertitels",
+  "jobs.builtin.SubtitleOcrBacklog.description": "Maakt tekstondertitels van de beeldondertitelsporen van bestanden die op OCR wachten, één voor één, tot de duur van de run voorbij is.",
+  "jobs.builtinText.Daily_at_the_OCR_start_time_for_the_OCR_run_length": "Dagelijks op de OCR-starttijd, gedurende de OCR-duur",
+  "activity.jobs.services.subtitleOcrSchedule": "OCR van beeldondertitels",
+  "activity.jobs.subtitleOcrOutcome.windowEnded": "Gestopt toen de duur van de run voorbij was; de rest wacht op de volgende run",
+  "activity.jobs.subtitleOcrOutcome.filesFailed": "Sommige bestanden zijn mislukt; voor die bestanden wordt in plaats daarvan bij providers gezocht",
+  "error.reason.SUBTITLES_GENERATE_DISABLED": "OCR van beeldondertitels staat uit in de ondertitelinstellingen.",
+  "error.reason.SUBTITLES_GENERATE_NO_TEXT": "Er is geen tekst herkend in deze beeldondertitel.",
+  "error.reason.SUBTITLES_GENERATE_OUTPUT_TOO_LARGE": "De herkende ondertitel is groter dan toegestaan.",
+  "error.reason.SUBTITLES_GENERATE_TIMED_OUT": "Het lezen van deze beeldondertitel duurde te lang en is gestopt.",
+  "error.reason.SUBTITLES_GENERATE_FAILED": "De OCR-plugin kon geen ondertitels maken van deze beeldondertitel.",
+  "error.reason.SUBTITLES_CLEANUP_LANGUAGE_UNSUPPORTED": "Geen enkele geïnstalleerde opschoonplugin heeft regels voor de taal van deze ondertitel.",
+  "error.reason.SUBTITLES_CLEANUP_FORMAT_UNSUPPORTED": "Alleen SRT-ondertitels kunnen worden opgeschoond.",
+  "error.reason.SUBTITLES_CLEANUP_FAILED": "De opschoonplugin kon deze ondertitel niet opschonen.",
+  "error.reason.SETTINGS_SUBTITLE_OCR_BACKLOG_TIME_INVALID": "De OCR-starttijd moet een tijdstip zijn in de vorm HH:MM.",
+  "error.reason.SETTINGS_SUBTITLE_OCR_BACKLOG_HOURS_OUT_OF_RANGE": "De OCR-duur moet tussen 1 en 24 uur liggen.",
   "transcoding.tab.optical": "Optische schijven",
   "activity.optical": "Optische schijven",
   "optical.settings.title": "Optische schijven",

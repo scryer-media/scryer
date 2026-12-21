@@ -40,6 +40,8 @@ pub enum ServiceKey {
     SubtitleSchedule,
     /// Starts the automatic backup when it is due.
     AutoBackupSchedule,
+    /// Starts the nightly image subtitle OCR when it is due.
+    SubtitleOcrSchedule,
     /// Starts scheduled user scripts.
     CustomJobSchedule,
     /// Runs queued manual imports.
@@ -61,7 +63,7 @@ pub enum ServiceKey {
 }
 
 impl ServiceKey {
-    pub const ALL: [Self; 21] = [
+    pub const ALL: [Self; 22] = [
         Self::WantedWalk,
         Self::TitleHydration,
         Self::PosterOverlays,
@@ -74,6 +76,7 @@ impl ServiceKey {
         Self::FullHashBackfill,
         Self::SubtitleSchedule,
         Self::AutoBackupSchedule,
+        Self::SubtitleOcrSchedule,
         Self::CustomJobSchedule,
         Self::ManualImports,
         Self::DownloadDeletes,
@@ -99,6 +102,7 @@ impl ServiceKey {
             Self::FullHashBackfill => "full_hash_backfill",
             Self::SubtitleSchedule => "subtitle_schedule",
             Self::AutoBackupSchedule => "auto_backup_schedule",
+            Self::SubtitleOcrSchedule => "subtitle_ocr_schedule",
             Self::CustomJobSchedule => "custom_job_schedule",
             Self::ManualImports => "manual_imports",
             Self::DownloadDeletes => "download_deletes",

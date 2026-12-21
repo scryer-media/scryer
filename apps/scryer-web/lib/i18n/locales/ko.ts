@@ -35,6 +35,8 @@ const ko: LocaleDictionary = {
     "해석된 NZB 데이터가 올바르지 않습니다.",
   "error.reason.ACQUISITION_ROUTED_DOWNLOAD_CLIENT_NOT_FOUND":
     "라우팅된 다운로드 클라이언트를 찾을 수 없습니다.",
+  "error.reason.ACQUISITION_INFINIDYSK_API_KEY_REQUIRED":
+    "InfiniDysk에는 API 키가 필요합니다.",
   "error.reason.ACQUISITION_SABNZBD_CREDENTIALS_REQUIRED":
     "SABnzbd에는 API 키 또는 사용자 이름/비밀번호가 필요합니다.",
   "error.reason.ACQUISITION_SCOPE_NOT_FOUND":
@@ -4067,6 +4069,10 @@ const ko: LocaleDictionary = {
     "제목은 삭제되었지만 일부 휴지통 항목을 영구 삭제하지 못했습니다.",
   "titleDelete.refusal.retry":
     "카탈로그 정리에 실패했습니다. 새 미리보기를 받은 후 다시 시도하세요.",
+  "titleDelete.refusal.recycleBinChanged":
+    "휴지통이 켜지거나 꺼졌습니다. 미리보기를 다시 확인한 후 확인하세요.",
+  "titleDelete.refusal.recycleBinDisabled":
+    "휴지통이 꺼져 있어 아무것도 삭제되지 않았습니다. 미리보기를 다시 확인하세요.",
   "settings.downloadClientHttpDownloadDir": "다운로드 폴더",
   "settings.downloadClientHttpDownloadDirHelp":
     "완료된 파일과 부분 파일이 기록되는 위치입니다(Scryer 기준 경로). 이 다운로더의 대기열은 그 안의 .scryer-http 폴더에 저장됩니다.",
@@ -4080,6 +4086,8 @@ const ko: LocaleDictionary = {
   "settings.downloadClientHttpBandwidthLimitHelp":
     "이 컴퓨터로의 다운로드를 제한하며, 이 클라이언트의 모든 다운로드가 함께 사용합니다. 비워 두거나 0이면 제한이 없습니다.",
   "settings.downloadClientTorboxApiKey": "API 토큰",
+  "settings.downloadClientInfinidyskApiKeyHelp":
+    "InfiniDysk의 설정 → 다운로드 클라이언트에서 호스트, 포트, API 키를 복사하세요. Scryer는 InfiniDysk의 완료 폴더와 마운트를 같은 경로로 보거나 경로 매핑을 통해 볼 수 있어야 합니다. InfiniDysk에서 작업을 제거해도 마운트의 파일은 삭제되지 않습니다.",
   "settings.downloadClientTorboxApiKeyHelp": "TorBox 계정의 API 토큰입니다.",
   "settings.downloadClientTorboxCachedOnly": "캐시된 항목만",
   "settings.downloadClientTorboxCachedOnlyHelp":
@@ -6265,6 +6273,9 @@ const ko: LocaleDictionary = {
   "settings.personalizedDiscoveryLabel": "개인화된 발견",
   "settings.personalizedDiscoveryHelp":
     "라이브러리 요약을 메타데이터 게이트웨이로 보내 보유한 작품을 기준으로 발견이 타이틀을 추천할 수 있게 합니다. 끄면 발견은 공개 피드만 사용합니다.",
+  "settings.hiddenSubsystemsLabel": "기능",
+  "settings.hiddenSubsystemsHelp":
+    "여기서 아무도 쓰지 않는 기능을 끄면 모든 사용자의 메뉴와 검색에서 사라집니다. 표시되는 내용만 바뀝니다. 이미 설정된 것은 계속 실행되고 아무것도 삭제되지 않습니다.",
   "settings.disabledFacetsLabel": "미디어 유형",
   "settings.disabledFacetsHelp":
     "모든 사용자에게 미디어 유형을 끕니다. 탐색, 추천, 검색, 선택 목록에서 사라지고 해당 유형의 검색, 스캔, 새로 고침이 멈춥니다. 이미 있는 타이틀은 계속 열 수 있습니다.",
@@ -9250,6 +9261,9 @@ const ko: LocaleDictionary = {
     "보고서 한도에 도달하여 일부 범위나 경고가 생략되었습니다.",
   "mediaFile.subtitleCount": "{{count}}개 자막",
   "mediaFile.delete": "파일 삭제",
+  "mediaFile.deletePermanently": "영구 삭제",
+  "mediaFile.deleteRecycleHint":
+    "삭제하면 파일이 휴지통으로 이동하며 휴지통에서 복원할 수 있습니다. .nfo 및 자막 파일은 그대로 남습니다.",
   "mediaFile.markBad": "불량 표시",
   "mediaFile.markBadFile": "불량 표시: {{file}}",
   "mediaFile.numberedVersion": "파일 버전 {{number}}",
@@ -15110,8 +15124,6 @@ const ko: LocaleDictionary = {
     "이 찾는 항목은 다른 타이틀에 속합니다. 페이지를 새로 고친 후 다시 시도하세요.",
   "error.reason.SETTINGS_CANNOT_REMOVE_QUALITY_PROFILE_ADDED_PROFILE_REFERENCES":
     "라이브러리가 기본 품질 프로필 외에 이 품질 프로필을 추가했거나 타이틀이 이 프로필의 파일을 보관하고 있어 제거할 수 없습니다.",
-  "error.reason.INTERFACE_RELEASE_SEARCH_QUALITY_PROFILE_UNSUPPORTED":
-    "이 검색에서는 품질 프로필을 선택할 수 없습니다. 대신 수동 검색을 사용하세요.",
   "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_AFTER_DOT":
     "이름 변경 템플릿에서 {quality_profile} 또는 이를 포함한 선택적 그룹이 점 바로 뒤에 있습니다. 대신 앞에 공백이나 대시를 넣으세요.",
   "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_REQUIRED":
@@ -15207,15 +15219,22 @@ const ko: LocaleDictionary = {
     "이 타이틀에는 {{name}} 품질 프로필이 없거나, 이 타이틀에서 꺼져 있습니다.",
   "qualityProfiles.refusal.moveNotOnTitleNamed":
     "이 타이틀에는 {{name}} 품질 프로필이 없거나, 이 타이틀에서 꺼져 있습니다.",
-  "qualityProfiles.search.label": "검색할 품질 프로필",
-  "qualityProfiles.title.heading": "품질 프로필",
   "qualityProfiles.title.help":
     "이 타이틀이 파일을 보관할 추가 품질 프로필을 선택하세요. 기본 품질 프로필은 항상 적용됩니다.",
   "qualityProfiles.title.keepFiles": "{{name}} 파일 보관",
-  "qualityProfiles.title.offConfirm": "보관 중지",
+  "qualityProfiles.newTitle.mainAlwaysOn": "항상 켜짐",
+  "qualityProfiles.newTitle.help":
+    "타이틀은 기본 품질 프로필과 라이브러리가 추가하는 각 프로필과 함께 추가되며, 각각의 파일을 보관합니다. 파일을 보관하지 않을 프로필은 끄세요.",
+  "qualityProfiles.newTitle.heading": "이 타이틀이 파일을 보관하는 품질 프로필",
+  "qualityProfiles.title.fromLibrary": "라이브러리에서",
+  "qualityProfiles.searchResults.filterLabel": "결과 표시 대상",
+  "qualityProfiles.mainBadge": "기본",
+  "qualityProfiles.autoSearch.forProfile": "{{name}}(으)로 검색",
+  "qualityProfiles.autoSearch.menuLabel": "검색할 품질 프로필 선택",
+  "qualityProfiles.title.offConfirm": "끄기",
   "qualityProfiles.title.offDescription":
-    "이 타이틀이 {{name}} 검색을 멈춥니다. 이 타이틀의 해당 찾는 항목과 대기 중인 릴리스는 취소되고, 아직 진행 중인 다운로드는 수동 가져오기를 기다립니다. 이미 보관 중인 파일은 디스크에 남으며, 아무것도 삭제되지 않습니다.",
-  "qualityProfiles.title.offTitle": "{{name}} 파일 보관을 중지할까요?",
+    "이 타이틀이 {{name}} 검색을 멈춥니다. 이 타이틀의 해당 찾는 항목과 대기 중인 릴리스는 취소되고, 아직 진행 중인 다운로드는 수동 가져오기를 기다립니다. 언제든지 다시 켤 수 있습니다.",
+  "qualityProfiles.title.offTitle": "이 타이틀에서 {{name}}을(를) 끌까요?",
   "qualityProfiles.title.ownChoice": "이 타이틀에 설정됨",
   "qualityProfiles.title.saveFailed": "품질 프로필 선택을 저장하지 못했습니다.",
   "qualityProfiles.title.useLibrary": "라이브러리 설정 사용",
@@ -16330,9 +16349,8 @@ const ko: LocaleDictionary = {
     "이 참조는 이 자막에 사용할 수 없습니다.",
   "error.reason.SUBTITLES_RESYNC_AUDIO_TRACK_INVALID":
     "언어가 있는 오디오 트랙을 선택하세요.",
-  "settings.sub.cleanDownloaded": "다운로드한 자막 정리",
-  "settings.sub.cleanDownloadedHelp":
-    "다운로드한 SRT 자막을 저장하기 전에 해당 언어용으로 설치된 정리 플러그인의 규칙으로 처리합니다. 이미 디스크에 있는 자막은 변경되지 않습니다.",
+  "settings.sub.cleanDownloaded": "다운로드하거나 업로드한 자막 정리",
+  "settings.sub.cleanDownloadedHelp": "다운로드하거나 업로드한 SRT 자막을 저장하기 전에 해당 언어용으로 설치된 정리 플러그인의 규칙으로 처리합니다. 이미 디스크에 있는 자막은 변경되지 않습니다.",
   "subtitle.generated": "생성됨",
   "subtitle.generate.title": "이미지 자막으로 자막 만들기",
   "subtitle.generate.hint":
@@ -16536,6 +16554,45 @@ const ko: LocaleDictionary = {
     "이 로그인이 만료되었습니다. 다시 로그인하세요.",
   "error.reason.OIDC_NOT_LINKED_FOR_STEP_UP":
     "확인에 사용하기 전에 프로필에서 공급자 계정을 연결하세요.",
+  "settings.sub.ocrTitle": "이미지 자막 OCR",
+  "settings.sub.ocrEnabled": "이미지 자막으로 텍스트 자막 만들기",
+  "settings.sub.ocrEnabledHelp": "파일에 원하는 언어의 PGS 또는 VobSub 자막이 있으면, 제공자를 검색하는 대신 설치된 OCR 플러그인이 이를 읽고 텍스트를 동영상 옆에 저장합니다. 새 파일과 업그레이드된 파일은 바로 읽고, 이미 라이브러리에 있는 파일은 야간 실행을 기다립니다.",
+  "settings.sub.ocrLanguages": "읽을 수 있는 언어: {{languages}}",
+  "settings.sub.ocrLanguagesAny": "설치된 플러그인은 모델이 있는 모든 언어를 읽습니다.",
+  "settings.sub.ocrBacklogTime": "야간 시작 시각",
+  "settings.sub.ocrBacklogHours": "실행 시간(시간)",
+  "settings.sub.ocrBacklogHelp": "이미 라이브러리에 있는 파일은 시작 시각부터 실행 시간이 끝날 때까지 하나씩 읽습니다. 나머지는 다음 날 밤을 기다립니다.",
+  "settings.sub.ocrModelNote": "한 언어의 첫 파일은 그 언어의 모델을 다운로드하므로 몇 분 걸릴 수 있습니다.",
+  "settings.sub.ocrPluginRequiredTitle": "OCR 플러그인 필요",
+  "settings.sub.ocrPluginRequiredDescription": "이미지 자막으로 텍스트 자막을 만들려면 {{plugin}}을(를) 설치하세요.",
+  "settings.sub.ocrPluginUnavailable": "OCR 플러그인을 플러그인 카탈로그에서 사용할 수 없습니다.",
+  "settings.sub.ocrPluginDisabled": "OCR 플러그인이 설치되어 있지만 비활성화되어 있습니다. 이미지 자막으로 텍스트 자막을 만들려면 플러그인에서 활성화하세요.",
+  "settings.sub.ocrPluginBlocked": "OCR 플러그인을 설치할 수 없습니다: {{reason}}",
+  "subtitle.tools.cleanup": "OCR 오류 수정",
+  "subtitle.tools.cleanupHelp": "이 자막을 해당 언어용으로 설치된 정리 플러그인의 규칙으로 처리하고 결과를 미리 봅니다. 적용하면 유지됩니다.",
+  "subtitle.tools.cleanupChanges": "변경된 줄: {{count}}",
+  "subtitleMissing.ocrImmediate": "OCR 대기 중",
+  "subtitleMissing.ocrBacklog": "야간 OCR",
+  "subtitleMissing.ocrFailed": "OCR 실패",
+  "subtitleMissing.ocrFilter": "OCR 상태",
+  "subtitleMissing.ocrAll": "모든 OCR 상태",
+  "subtitleMissing.ocrNone": "OCR 없음",
+  "jobs.builtin.SubtitleOcrBacklog.name": "이미지 자막 OCR",
+  "jobs.builtin.SubtitleOcrBacklog.description": "OCR을 기다리는 파일의 이미지 자막 트랙으로 실행 시간이 끝날 때까지 하나씩 텍스트 자막을 만듭니다.",
+  "jobs.builtinText.Daily_at_the_OCR_start_time_for_the_OCR_run_length": "매일 OCR 시작 시각에 OCR 실행 시간 동안",
+  "activity.jobs.services.subtitleOcrSchedule": "이미지 자막 OCR",
+  "activity.jobs.subtitleOcrOutcome.windowEnded": "실행 시간이 끝나 중지했습니다. 나머지는 다음 실행을 기다립니다",
+  "activity.jobs.subtitleOcrOutcome.filesFailed": "일부 파일이 실패했습니다. 해당 파일은 대신 제공자에서 검색합니다",
+  "error.reason.SUBTITLES_GENERATE_DISABLED": "이미지 자막 OCR이 자막 설정에서 꺼져 있습니다.",
+  "error.reason.SUBTITLES_GENERATE_NO_TEXT": "이 이미지 자막에서 텍스트를 인식하지 못했습니다.",
+  "error.reason.SUBTITLES_GENERATE_OUTPUT_TOO_LARGE": "인식된 자막이 허용된 크기보다 큽니다.",
+  "error.reason.SUBTITLES_GENERATE_TIMED_OUT": "이 이미지 자막을 읽는 데 시간이 너무 오래 걸려 중지했습니다.",
+  "error.reason.SUBTITLES_GENERATE_FAILED": "OCR 플러그인이 이 이미지 자막으로 자막을 만들지 못했습니다.",
+  "error.reason.SUBTITLES_CLEANUP_LANGUAGE_UNSUPPORTED": "이 자막의 언어에 대한 규칙이 있는 정리 플러그인이 설치되어 있지 않습니다.",
+  "error.reason.SUBTITLES_CLEANUP_FORMAT_UNSUPPORTED": "SRT 자막만 정리할 수 있습니다.",
+  "error.reason.SUBTITLES_CLEANUP_FAILED": "정리 플러그인이 이 자막을 정리하지 못했습니다.",
+  "error.reason.SETTINGS_SUBTITLE_OCR_BACKLOG_TIME_INVALID": "OCR 시작 시각은 HH:MM 형식의 시각이어야 합니다.",
+  "error.reason.SETTINGS_SUBTITLE_OCR_BACKLOG_HOURS_OUT_OF_RANGE": "OCR 실행 시간은 1~24시간이어야 합니다.",
   "transcoding.tab.optical": "광 디스크",
   "activity.optical": "광 디스크",
   "optical.settings.title": "광 디스크",

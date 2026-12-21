@@ -16,6 +16,9 @@ pub struct AppCatalogServices {
     /// because a claim is a hold on a title, not on the request that produced
     /// it: an operator pin has no request at all.
     pub(crate) lifecycle_claims: Arc<dyn crate::ports::LifecycleClaimRepository>,
+    /// Integer ids and narrow catalog reads for the Sonarr/Radarr
+    /// compatibility API.
+    pub(crate) arr_compat: Arc<dyn crate::arr_compat::ArrCompatRepository>,
 }
 
 #[derive(Clone)]
@@ -189,6 +192,10 @@ pub struct AppConfigServices {
     /// The managed transcode worker Scryer starts for "Transcode on this
     /// machine".
     pub(crate) managed_worker: Arc<dyn crate::transcoding::local_ffmpeg::ManagedBinary>,
+    /// The tier this host runs as, in place of the machine's: it sizes the
+    /// artwork run and decides whether this host transcodes on its own
+    /// hardware. `None` reads the machine.
+    pub(crate) host_tier: Option<crate::host_tier::HostTier>,
     pub(crate) system_info: Arc<dyn SystemInfoProvider>,
     pub(crate) plugin_http_trust_runtime: RuntimeFeature<Arc<dyn PluginHttpTrustConfigRuntime>>,
     pub(crate) logical_backup_exporter: Arc<dyn LogicalBackupExporter>,
@@ -401,6 +408,7 @@ impl AppServices {
                 libraries: Arc::new(NullLibraryRepository),
                 media_requests: Arc::new(NullMediaRequestRepository),
                 lifecycle_claims: Arc::new(null_repositories::NullLifecycleClaimRepository),
+                arr_compat: Arc::new(crate::arr_compat::NullArrCompatRepository),
             },
             identity: AppIdentityServices {
                 users,
@@ -552,6 +560,7 @@ impl AppServices {
                 managed_worker: Arc::new(
                     crate::transcoding::local_ffmpeg::InMemoryManagedBinary::default(),
                 ),
+                host_tier: None,
                 system_info: Arc::new(NullSystemInfoProvider),
                 plugin_http_trust_runtime: RuntimeFeature::Disabled,
                 logical_backup_exporter: Arc::new(NullLogicalBackupExporter),

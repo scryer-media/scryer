@@ -103,6 +103,11 @@ import type { PendingImportCounts } from "@/lib/types";
 import { pendingImportCountForView } from "@/lib/types";
 import { useInstanceFeatures } from "@/lib/context/instance-features-context";
 import { useTranscodingAvailable } from "@/lib/hooks/use-transcoding-available";
+import {
+  isSettingsSectionHidden,
+  isViewHidden,
+} from "@/lib/subsystems/subsystems";
+import { useHiddenSubsystems } from "@/lib/subsystems/use-subsystems";
 import { TRANSCODING_TABS } from "@/components/views/settings/transcoding/transcoding-tabs";
 import { useUiSettings } from "@/lib/context/ui-settings-context";
 // eslint-disable-next-line no-restricted-imports -- the shell passes topNav already filtered by useFacets()
@@ -813,6 +818,7 @@ function RootSidebarContent({
   const navScrollRef = React.useRef<HTMLDivElement>(null);
   const { apiExplorerEnabled } = useInstanceFeatures();
   const transcodingAvailable = useTranscodingAvailable();
+  const hiddenSubsystems = useHiddenSubsystems();
   const { isMobile, setOpenMobile } = useSidebar();
   const { resolvedTheme } = useTheme();
   const { uiSettings } = useUiSettings();
@@ -922,13 +928,14 @@ function RootSidebarContent({
       settingsEntries.filter(
         (entry) =>
           (entry.id !== "transcoding" || transcodingAvailable) &&
+          !isSettingsSectionHidden(entry.id, hiddenSubsystems) &&
           (!entry.requiredAnyAppPermission ||
             hasAnyAppPermission(user, entry.requiredAnyAppPermission) ||
             entry.requiredAnyLibraryPermission?.some((permission) =>
               hasAnyLibraryPermission(user, permission),
             )),
       ),
-    [user, transcodingAvailable],
+    [user, transcodingAvailable, hiddenSubsystems],
   );
   const groupedSettingsEntries = React.useMemo(() => {
     const entriesById = new Map(
@@ -953,6 +960,7 @@ function RootSidebarContent({
     () =>
       topNav.filter(
         (item) =>
+          !isViewHidden(item.id, hiddenSubsystems) &&
           (!MEDIA_NAV_VIEW_IDS.includes(item.id) || canAccessMediaTopNav) &&
           (item.id !== "calendar" || canViewCatalog) &&
           (item.id !== "lists" ||
@@ -977,6 +985,7 @@ function RootSidebarContent({
       canManageTitle,
       canResolveImports,
       canViewCatalog,
+      hiddenSubsystems,
       personalListsRefused,
       topNav,
       user,
@@ -1160,7 +1169,13 @@ function RootSidebarContent({
     () => visibleActivitySubPages.some((entry) => entry.id !== "activity"),
     [visibleActivitySubPages],
   );
-  const visibleWantedSubPages = WANTED_SUB_PAGES;
+  const visibleWantedSubPages = React.useMemo(
+    () =>
+      hiddenSubsystems.has("SUBTITLES")
+        ? WANTED_SUB_PAGES.filter((entry) => entry.id !== "subtitles")
+        : WANTED_SUB_PAGES,
+    [hiddenSubsystems],
+  );
 
   const { pathname } = useLocation();
   const activeIndexerSettingsTab = indexerSettingsTabFromPath(pathname);

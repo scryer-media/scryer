@@ -2806,6 +2806,11 @@ pub struct AppRuntimePluginState {
     /// Rung when titles are marked for the stored missing-subtitle list to be
     /// worked out again, or a rebuild of it is asked for.
     pub(crate) subtitle_missing_wake: Arc<tokio::sync::Notify>,
+    /// Rung when a missing row is written that OCR is to serve now.
+    pub(crate) subtitle_ocr_wake: Arc<tokio::sync::Notify>,
+    /// One subtitle generation at a time across the whole process: the
+    /// manual action, the immediate lane and the nightly run share it.
+    pub(crate) subtitle_generation_permit: Arc<tokio::sync::Semaphore>,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -3225,6 +3230,8 @@ impl AppRuntimeState {
                 dynamic_config_fields_cache: Arc::default(),
                 subtitle_providers_on_probation: Arc::default(),
                 subtitle_missing_wake: Arc::default(),
+                subtitle_ocr_wake: Arc::default(),
+                subtitle_generation_permit: Arc::new(tokio::sync::Semaphore::new(1)),
             },
             integrations: AppRuntimeIntegrationState {
                 routing_settings_write_lock: Default::default(),

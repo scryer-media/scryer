@@ -28,7 +28,7 @@ use super::ports::{
 use super::push::{JellyfinPush, PosterPushCounts, PushTitle};
 use super::reasons;
 use crate::{
-    AppError, AppResult, AppUseCase, ImageProxyKind, ImageProxySourceRecord,
+    AppError, AppResult, AppUseCase, ImageProxyKind, ImageProxyOwnerType, ImageProxySourceRecord,
     MediaServerConnectionRepository,
 };
 
@@ -1957,21 +1957,21 @@ pub struct PosterOverlayPreviewChoice {
 /// title posters carry overlays: movie entities, requests, people and
 /// backgrounds are proxied unchanged.
 pub fn overlay_title_for_proxy_source(source: &ImageProxySourceRecord) -> Option<&str> {
-    (source.owner_type.as_deref() == Some("title")
-        && source.image_kind == ImageProxyKind::Poster.as_str())
-    .then_some(source.owner_id.as_deref())
-    .flatten()
-    .filter(|title_id| !title_id.is_empty())
+    (source.owner_type == Some(ImageProxyOwnerType::Title)
+        && source.image_kind == ImageProxyKind::Poster)
+        .then_some(source.owner_id.as_deref())
+        .flatten()
+        .filter(|title_id| !title_id.is_empty())
 }
 
 /// The episode whose still an image-proxy source stands for, if any. Only
 /// episode stills are served from episode masters.
 pub fn master_episode_for_proxy_source(source: &ImageProxySourceRecord) -> Option<&str> {
-    (source.owner_type.as_deref() == Some("episode")
-        && source.image_kind == ImageProxyKind::EpisodeStill.as_str())
-    .then_some(source.owner_id.as_deref())
-    .flatten()
-    .filter(|episode_id| !episode_id.is_empty())
+    (source.owner_type == Some(ImageProxyOwnerType::Episode)
+        && source.image_kind == ImageProxyKind::EpisodeStill)
+        .then_some(source.owner_id.as_deref())
+        .flatten()
+        .filter(|episode_id| !episode_id.is_empty())
 }
 
 /// Whether a library of this facet can switch episode overlays on: only

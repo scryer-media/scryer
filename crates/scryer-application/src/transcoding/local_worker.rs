@@ -35,7 +35,7 @@ use tokio_util::sync::CancellationToken;
 use tracing::{info, warn};
 
 use crate::AppUseCase;
-use crate::transcoding::local_ffmpeg::{LOCAL_EXECUTOR_ID, available_on};
+use crate::transcoding::local_ffmpeg::LOCAL_EXECUTOR_ID;
 use crate::transcoding::started_workers::{
     RunOnce, STOP_GRACE, StartedKeyPolicy, StartedWorkerExit, StartedWorkerRunner,
     StartedWorkerSeat,
@@ -421,15 +421,10 @@ fn append_optical_args(args: &mut Vec<OsString>, wanted: &LocalWorkerWanted) {
 }
 
 impl AppUseCase {
-    /// What the local worker would be started with now: on a host that is
-    /// not small, switched on, with the managed ffmpeg and worker installed
-    /// and a scratch folder. `None` when it is not wanted; local jobs then
-    /// wait in the queue.
+    /// What the local worker would be started with now: switched on, with
+    /// the managed ffmpeg and worker installed and a scratch folder. `None`
+    /// when it is not wanted; local jobs then wait in the queue.
     pub(crate) async fn local_worker_wanted(&self) -> crate::AppResult<Option<LocalWorkerWanted>> {
-        let queue = self.transcode_queue();
-        if available_on(queue.local.host_tier()).is_err() {
-            return Ok(None);
-        }
         let (Some(executable), Some(ffmpeg), Some(scratch)) = (
             self.managed_worker(),
             self.managed_ffmpeg(),
@@ -837,7 +832,7 @@ mod tests {
     fn the_worker_gets_only_the_environment_it_needs() {
         let vars = [
             ("PATH", "/usr/bin"),
-            ("HOME", "/home/scryer"),
+            ("HOME", "/var/lib/scryer"),
             ("LD_LIBRARY_PATH", "/opt/lib"),
             ("SCRYER_ENCRYPTION_KEY", "secret"),
             ("DATABASE_URL", "postgres://secret"),

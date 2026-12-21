@@ -1,7 +1,10 @@
 import * as React from "react";
 import { useClient } from "urql";
 
+import { Layers } from "lucide-react";
+
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
+import { SettingsRow } from "@/components/common/title-options-settings-grid";
 import { Switch } from "@/components/ui/switch";
 import { TextActionButton } from "@/components/ui/text-action-button";
 import { useSessionUser } from "@/lib/hooks/use-auth";
@@ -23,11 +26,12 @@ import {
 import { qualityProfileRefusalMessage } from "@/lib/utils/quality-profile-refusal";
 
 /**
- * The quality profiles a title's library adds, each with a switch for this
- * title alone. Renders nothing for a title whose library adds none, so such a
- * title's page looks as it always has.
+ * The quality profiles a title's library adds, one row each in the title's
+ * settings table, right under its main quality profile, with a switch for
+ * this title alone. Renders nothing for a title whose library adds none, so
+ * such a title's settings look as they always have.
  */
-export function TitleQualityProfilesControl({
+export function TitleQualityProfileSettingsRows({
   titleId,
   libraryId,
   qualityProfiles,
@@ -43,8 +47,8 @@ export function TitleQualityProfilesControl({
   const user = useSessionUser();
   const [pendingKey, setPendingKey] = React.useState<string | null>(null);
   const [error, setError] = React.useState<string | null>(null);
-  // Switching a profile off retires its wanted items and pending releases,
-  // so it is confirmed first; switching one on is not.
+  // Turning a profile off cancels its wanted items and pending releases, so
+  // it is confirmed first; turning one on is not.
   const [confirmingOff, setConfirmingOff] =
     React.useState<TitleQualityProfile | null>(null);
   const added = (qualityProfiles ?? []).filter((profile) => !profile.isMain);
@@ -98,111 +102,115 @@ export function TitleQualityProfilesControl({
     });
 
   return (
-    <section
-      id={selectorId("title-quality-profiles", titleId)}
-      className="mb-4 space-y-2 rounded-lg border border-[var(--scry-line3)] px-3 py-2.5"
-    >
-      <h3 className="text-xs font-semibold uppercase tracking-[0.08em] text-muted-foreground">
-        {t("qualityProfiles.title.heading")}
-      </h3>
-      <p className="text-xs text-muted-foreground">
-        {t("qualityProfiles.title.help")}
-      </p>
-      <ul className="space-y-1.5">
-        {added.map((profile) => {
-          const switchId = selectorId(
-            "title-quality-profile-enabled",
-            titleId,
-            profile.key,
-          );
-          const name = qualityProfileDisplayName(profile, t);
-          return (
-            <li
-              key={profile.key}
-              data-ui="title-quality-profile-row"
-              data-quality-profile-key={profile.key}
-              data-quality-profile-enabled={String(profile.enabled)}
-              data-quality-profile-title-choice={String(profile.hasTitleChoice)}
-              className="flex flex-wrap items-center justify-between gap-2"
-            >
-              <label htmlFor={switchId} className="text-sm">
-                {name}
-                {profile.hasTitleChoice ? (
-                  <span className="ml-2 text-xs text-muted-foreground">
-                    {t("qualityProfiles.title.ownChoice")}
-                  </span>
-                ) : null}
-              </label>
-              <div className="flex items-center gap-2">
-                {profile.hasTitleChoice && canChange ? (
-                  <TextActionButton
-                    id={selectorId(
-                      "title-quality-profile-clear",
-                      titleId,
-                      profile.key,
-                    )}
-                    disabled={pendingKey !== null}
-                    onClick={() => void clearChoice(profile)}
-                  >
-                    {t("qualityProfiles.title.useLibrary")}
-                  </TextActionButton>
-                ) : null}
-                <Switch
-                  id={switchId}
-                  aria-label={t("qualityProfiles.title.keepFiles", { name })}
-                  checked={profile.enabled}
-                  disabled={!canChange || pendingKey !== null}
-                  onCheckedChange={(checked) => {
-                    if (checked) {
-                      void setEnabled(profile, true);
-                    } else {
-                      setConfirmingOff(profile);
-                    }
-                  }}
-                />
-              </div>
-            </li>
-          );
-        })}
-      </ul>
-      {error ? (
-        <p role="alert" className="text-xs text-[var(--scry-danger-text)]">
-          {error}
-        </p>
-      ) : null}
-      <ConfirmDialog
-        open={confirmingOff !== null}
-        title={
-          confirmingOff
-            ? t("qualityProfiles.title.offTitle", {
-                name: qualityProfileDisplayName(confirmingOff, t),
-              })
-            : ""
-        }
-        description={
-          confirmingOff
-            ? t("qualityProfiles.title.offDescription", {
-                name: qualityProfileDisplayName(confirmingOff, t),
-              })
-            : ""
-        }
-        confirmLabel={t("qualityProfiles.title.offConfirm")}
-        cancelLabel={t("label.cancel")}
-        confirmButtonId={selectorId(
-          "title-quality-profile-off-confirm",
+    <>
+      {added.map((profile, index) => {
+        const switchId = selectorId(
+          "title-quality-profile-enabled",
           titleId,
-          confirmingOff?.key ?? "",
-        )}
-        isBusy={pendingKey !== null}
-        onConfirm={() => {
-          const profile = confirmingOff;
-          setConfirmingOff(null);
-          if (profile) {
-            void setEnabled(profile, false);
-          }
-        }}
-        onCancel={() => setConfirmingOff(null)}
-      />
-    </section>
+          profile.key,
+        );
+        const name = qualityProfileDisplayName(profile, t);
+        const last = index === added.length - 1;
+        return (
+          <SettingsRow
+            key={profile.key}
+            icon={Layers}
+            label={t("qualityProfiles.addedFallback")}
+            help={t("qualityProfiles.title.help")}
+            rowAttributes={{
+              "data-ui": "title-quality-profile-row",
+              "data-title-id": titleId,
+              "data-quality-profile-key": profile.key,
+              "data-quality-profile-enabled": String(profile.enabled),
+              "data-quality-profile-title-choice": String(
+                profile.hasTitleChoice,
+              ),
+            }}
+            effective={
+              <div className="space-y-1">
+                <label htmlFor={switchId}>{name}</label>
+                <div className="text-xs text-muted-foreground">
+                  {profile.hasTitleChoice
+                    ? t("qualityProfiles.title.ownChoice")
+                    : t("qualityProfiles.title.fromLibrary")}
+                </div>
+                {last && error ? (
+                  <p
+                    role="alert"
+                    className="text-xs text-[var(--scry-danger-text)]"
+                  >
+                    {error}
+                  </p>
+                ) : null}
+              </div>
+            }
+          >
+            <div className="flex items-center justify-end gap-3">
+              {profile.hasTitleChoice && canChange ? (
+                <TextActionButton
+                  id={selectorId(
+                    "title-quality-profile-clear",
+                    titleId,
+                    profile.key,
+                  )}
+                  disabled={pendingKey !== null}
+                  onClick={() => void clearChoice(profile)}
+                >
+                  {t("qualityProfiles.title.useLibrary")}
+                </TextActionButton>
+              ) : null}
+              <Switch
+                id={switchId}
+                aria-label={t("qualityProfiles.title.keepFiles", { name })}
+                checked={profile.enabled}
+                disabled={!canChange || pendingKey !== null}
+                onCheckedChange={(checked) => {
+                  if (checked) {
+                    void setEnabled(profile, true);
+                  } else {
+                    setConfirmingOff(profile);
+                  }
+                }}
+              />
+            </div>
+            {last ? (
+              <ConfirmDialog
+                open={confirmingOff !== null}
+                title={
+                  confirmingOff
+                    ? t("qualityProfiles.title.offTitle", {
+                        name: qualityProfileDisplayName(confirmingOff, t),
+                      })
+                    : ""
+                }
+                description={
+                  confirmingOff
+                    ? t("qualityProfiles.title.offDescription", {
+                        name: qualityProfileDisplayName(confirmingOff, t),
+                      })
+                    : ""
+                }
+                confirmLabel={t("qualityProfiles.title.offConfirm")}
+                cancelLabel={t("label.cancel")}
+                confirmButtonId={selectorId(
+                  "title-quality-profile-off-confirm",
+                  titleId,
+                  confirmingOff?.key ?? "",
+                )}
+                isBusy={pendingKey !== null}
+                onConfirm={() => {
+                  const target = confirmingOff;
+                  setConfirmingOff(null);
+                  if (target) {
+                    void setEnabled(target, false);
+                  }
+                }}
+                onCancel={() => setConfirmingOff(null)}
+              />
+            ) : null}
+          </SettingsRow>
+        );
+      })}
+    </>
   );
 }

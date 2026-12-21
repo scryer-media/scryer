@@ -1,6 +1,6 @@
 import * as React from "react";
 import { useClient } from "urql";
-import { Sparkles } from "lucide-react";
+import { Repeat2 } from "lucide-react";
 import { LoadingMark } from "@/components/common/loading-mark";
 import { Button } from "@/components/ui/button";
 import {
@@ -57,7 +57,7 @@ export function TranscodeFileButton({
         label={t("transcoding.queue.action")}
         onClick={() => setOpen(true)}
       >
-        <Sparkles className="h-4 w-4" />
+        <Repeat2 className="h-4 w-4" />
       </IconButton>
       {open ? (
         <TranscodeFileDialog

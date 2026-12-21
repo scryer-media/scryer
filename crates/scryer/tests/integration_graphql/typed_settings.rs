@@ -1791,6 +1791,110 @@ async fn graphql_instance_features_report_transcoding_turned_off_by_the_environm
 }
 
 #[tokio::test]
+async fn graphql_hidden_subsystems_round_trip_and_reach_every_signed_in_user() {
+    let ctx = TestContext::new().await;
+    seed_typed_settings_definitions(&ctx).await;
+
+    let update_mutation = r#"
+        mutation UpdateGeneralSettings($input: UpdateGeneralSettingsInput!) {
+          updateGeneralSettings(input: $input) {
+            hiddenSubsystems
+            disabledFacets
+          }
+        }
+        "#;
+    let read =
+        r#"query { generalSettings { hiddenSubsystems } instanceFeatures { hiddenSubsystems } }"#;
+
+    let defaults = gql(&ctx, read, json!({})).await;
+    assert_no_errors(&defaults);
+    assert_eq!(
+        defaults["data"]["generalSettings"]["hiddenSubsystems"],
+        json!([])
+    );
+    assert_eq!(
+        defaults["data"]["instanceFeatures"]["hiddenSubsystems"],
+        json!([])
+    );
+
+    // Saved in registry order without duplicates, whatever order was sent.
+    let update = gql(
+        &ctx,
+        update_mutation,
+        json!({"input": {"hiddenSubsystems": ["PROXIES", "SUBTITLES", "PROXIES"]}}),
+    )
+    .await;
+    assert_no_errors(&update);
+    assert_eq!(
+        update["data"]["updateGeneralSettings"]["hiddenSubsystems"],
+        json!(["SUBTITLES", "PROXIES"])
+    );
+
+    let saved = gql(&ctx, read, json!({})).await;
+    assert_no_errors(&saved);
+    assert_eq!(
+        saved["data"]["generalSettings"]["hiddenSubsystems"],
+        json!(["SUBTITLES", "PROXIES"])
+    );
+    assert_eq!(
+        saved["data"]["instanceFeatures"]["hiddenSubsystems"],
+        json!(["SUBTITLES", "PROXIES"])
+    );
+
+    // Saving another general setting leaves the list alone.
+    let other = gql(
+        &ctx,
+        update_mutation,
+        json!({"input": {"keepHistoryForever": true}}),
+    )
+    .await;
+    assert_no_errors(&other);
+    assert_eq!(
+        other["data"]["updateGeneralSettings"]["hiddenSubsystems"],
+        json!(["SUBTITLES", "PROXIES"])
+    );
+
+    // Every subsystem may be hidden at once, and an empty list shows them all.
+    let all = gql(
+        &ctx,
+        update_mutation,
+        json!({"input": {"hiddenSubsystems": [
+            "LISTS", "PROXIES", "POST_PROCESSING", "TRANSCODING", "POSTER_OVERLAYS", "SUBTITLES"
+        ]}}),
+    )
+    .await;
+    assert_no_errors(&all);
+    assert_eq!(
+        all["data"]["updateGeneralSettings"]["hiddenSubsystems"],
+        json!([
+            "SUBTITLES",
+            "POSTER_OVERLAYS",
+            "TRANSCODING",
+            "POST_PROCESSING",
+            "LISTS",
+            "PROXIES"
+        ])
+    );
+    // Hiding is display only: no facet is turned off by it.
+    assert_eq!(
+        all["data"]["updateGeneralSettings"]["disabledFacets"],
+        json!([])
+    );
+
+    let restore = gql(
+        &ctx,
+        update_mutation,
+        json!({"input": {"hiddenSubsystems": []}}),
+    )
+    .await;
+    assert_no_errors(&restore);
+    assert_eq!(
+        restore["data"]["updateGeneralSettings"]["hiddenSubsystems"],
+        json!([])
+    );
+}
+
+#[tokio::test]
 async fn graphql_disabled_facets_round_trip_and_freeze_the_facet() {
     let ctx = TestContext::new().await;
     seed_typed_settings_definitions(&ctx).await;
@@ -2340,28 +2444,18 @@ async fn graphql_local_ffmpeg_switch_needs_system_settings_and_round_trips() {
     };
     let before = read().await;
     assert_eq!(before["enabled"], json!(false), "off by default");
+    assert_eq!(before["available"], json!(true), "offered on every host");
 
     let set = r#"mutation Set($enabled: Boolean!) {
         setTranscodeLocalFfmpegEnabled(enabled: $enabled) { enabled available }
     }"#;
     let on = gql(&ctx, set, json!({"enabled": true})).await;
-    if before["available"] == json!(true) {
-        assert_no_errors(&on);
-        assert_eq!(
-            on["data"]["setTranscodeLocalFfmpegEnabled"]["enabled"],
-            json!(true)
-        );
-        assert_eq!(read().await["enabled"], json!(true));
-    } else {
-        // A small host refuses it with its own code and keeps it off.
-        let errors = on["errors"].as_array().expect("refused");
-        assert!(
-            errors.iter().any(|error| error["extensions"]["reason"]
-                == json!("TRANSCODE_LOCAL_FFMPEG_HOST_TOO_SMALL")),
-            "{on}"
-        );
-        assert_eq!(read().await["enabled"], json!(false));
-    }
+    assert_no_errors(&on);
+    assert_eq!(
+        on["data"]["setTranscodeLocalFfmpegEnabled"]["enabled"],
+        json!(true)
+    );
+    assert_eq!(read().await["enabled"], json!(true));
 
     let off = gql(&ctx, set, json!({"enabled": false})).await;
     assert_no_errors(&off);

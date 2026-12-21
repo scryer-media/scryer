@@ -163,6 +163,13 @@ impl AppServicesBuilder {
         library.reference_bundle,
         Arc<dyn crate::reference_bundle::ReferenceBundleRepository>
     );
+    // Optional: an unconfigured store refuses every compatibility read
+    // rather than answering with ids it cannot keep.
+    app_services_builder_setter!(
+        with_arr_compat_repository,
+        catalog.arr_compat,
+        Arc<dyn crate::arr_compat::ArrCompatRepository>
+    );
     app_services_builder_runtime_feature_setter!(
         with_plugin_http_trust_runtime,
         config.plugin_http_trust_runtime,
@@ -747,6 +754,11 @@ impl AppServicesBuilder {
         with_managed_worker,
         config.managed_worker,
         Arc<dyn crate::transcoding::local_ffmpeg::ManagedBinary>
+    );
+    app_services_builder_setter!(
+        with_host_tier,
+        config.host_tier,
+        Option<crate::host_tier::HostTier>
     );
     app_services_builder_setter!(
         with_seeding_profiles,

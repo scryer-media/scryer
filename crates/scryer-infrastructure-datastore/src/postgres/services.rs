@@ -1334,6 +1334,14 @@ mod tests {
         // 0360 replaces the title-only index with the title and release-name index.
         assert!(indexes.remove("idx_blocklist_title_id"));
         assert!(indexes.insert("idx_blocklist_title_release_name".to_string()));
+        // 0385 serves the compatibility API's history reads.
+        for added in [
+            "idx_download_submission_episode_links_episode_download",
+            "idx_download_submissions_episode_submitted_at",
+            "idx_download_submissions_submitted_at",
+        ] {
+            assert!(indexes.insert(added.to_string()), "{added} is new in 0385");
+        }
         // 0376 replaces the title-and-path index with one that also covers
         // the file's size and id.
         assert!(indexes.remove("idx_media_files_title_path"));

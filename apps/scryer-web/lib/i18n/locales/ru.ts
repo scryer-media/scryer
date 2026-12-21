@@ -136,6 +136,10 @@ const ru: LocaleDictionary = {
     "Название удалено, но некоторые записи корзины не удалось очистить.",
   "titleDelete.refusal.retry":
     "Очистка каталога не удалась. Получите новый предварительный просмотр перед повтором.",
+  "titleDelete.refusal.recycleBinChanged":
+    "Корзина была включена или выключена. Снова откройте предпросмотр и подтвердите.",
+  "titleDelete.refusal.recycleBinDisabled":
+    "Корзина выключена, поэтому ничего не удалено. Снова откройте предпросмотр.",
   "settings.downloadClientHttpDownloadDir": "Папка загрузок",
   "settings.downloadClientHttpDownloadDirHelp":
     "Куда записываются готовые файлы и их части (путь, как его видит Scryer). Очередь этого загрузчика хранится во вложенной папке .scryer-http.",
@@ -149,6 +153,8 @@ const ru: LocaleDictionary = {
   "settings.downloadClientHttpBandwidthLimitHelp":
     "Ограничивает загрузку на этот компьютер; общее для всех загрузок этого клиента. Пусто или 0 — без ограничения.",
   "settings.downloadClientTorboxApiKey": "API-токен",
+  "settings.downloadClientInfinidyskApiKeyHelp":
+    "Скопируйте хост, порт и ключ API в InfiniDysk: Настройки → Клиент загрузки. Scryer должен видеть папку завершённых загрузок и точку монтирования InfiniDysk по тем же путям или через сопоставление путей. Удаление задания из InfiniDysk никогда не удаляет его файлы из точки монтирования.",
   "settings.downloadClientTorboxApiKeyHelp": "API-токен учётной записи TorBox.",
   "settings.downloadClientTorboxCachedOnly": "Только из кэша",
   "settings.downloadClientTorboxCachedOnlyHelp":
@@ -1377,6 +1383,9 @@ const ru: LocaleDictionary = {
   "settings.personalizedDiscoveryLabel": "Персонализированные рекомендации",
   "settings.personalizedDiscoveryHelp":
     "Отправляет сводку вашей библиотеки в шлюз метаданных, чтобы рекомендации могли предлагать тайтлы на основе того, что у вас есть. Отключите, чтобы ограничить рекомендации только публичными лентами.",
+  "settings.hiddenSubsystemsLabel": "Функции",
+  "settings.hiddenSubsystemsHelp":
+    "Отключите функцию, которой здесь никто не пользуется, и она исчезнет из меню и поиска у всех. Меняется только то, что показывается: всё уже настроенное продолжает работать, и ничего не удаляется.",
   "settings.disabledFacetsLabel": "Типы медиа",
   "settings.disabledFacetsHelp":
     "Отключите тип медиа для всех. Он пропадёт из навигации, подборок, поиска и списков выбора, а его поиски, сканирования и обновления остановятся. Уже добавленные тайтлы остаются доступны.",
@@ -3463,6 +3472,9 @@ const ru: LocaleDictionary = {
   "mediaFile.audioCount": "{{count}} аудиодорожек",
   "mediaFile.subtitleCount": "{{count}} субтитров",
   "mediaFile.delete": "Удалить файл",
+  "mediaFile.deletePermanently": "Удалить навсегда",
+  "mediaFile.deleteRecycleHint":
+    "При удалении файл перемещается в корзину, откуда его можно восстановить. Файлы .nfo и субтитров остаются на месте.",
   "mediaFile.markBad": "Пометить как плохое",
   "mediaFile.markBadFile": "Пометить файл {{file}}",
   "mediaFile.numberedVersion": "Версия {{number}}",
@@ -7721,6 +7733,8 @@ const ru: LocaleDictionary = {
     "Получены некорректные байты NZB.",
   "error.reason.ACQUISITION_ROUTED_DOWNLOAD_CLIENT_NOT_FOUND":
     "Не удалось найти клиент загрузки, выбранный маршрутизацией.",
+  "error.reason.ACQUISITION_INFINIDYSK_API_KEY_REQUIRED":
+    "Для InfiniDysk нужен ключ API.",
   "error.reason.ACQUISITION_SABNZBD_CREDENTIALS_REQUIRED":
     "SABnzbd требует ключ API или имя пользователя и пароль.",
   "error.reason.ACQUISITION_SCOPE_NOT_FOUND":
@@ -15664,8 +15678,6 @@ const ru: LocaleDictionary = {
     "Этот разыскиваемый элемент относится к другому тайтлу. Перезагрузите страницу и попробуйте снова.",
   "error.reason.SETTINGS_CANNOT_REMOVE_QUALITY_PROFILE_ADDED_PROFILE_REFERENCES":
     "Нельзя удалить этот профиль качества: библиотека добавляет его к своему основному профилю качества или тайтл хранит для него файлы.",
-  "error.reason.INTERFACE_RELEASE_SEARCH_QUALITY_PROFILE_UNSUPPORTED":
-    "Этот поиск не может выбрать профиль качества. Используйте интерактивный поиск.",
   "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_AFTER_DOT":
     "Шаблон переименования ставит {quality_profile} или содержащую его необязательную группу сразу после точки. Поставьте перед ним пробел или дефис.",
   "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_REQUIRED":
@@ -15761,15 +15773,23 @@ const ru: LocaleDictionary = {
     "У этого тайтла нет профиля качества {{name}}, или он отключён для этого тайтла.",
   "qualityProfiles.refusal.moveNotOnTitleNamed":
     "У этого тайтла нет профиля качества {{name}}, или он отключён для этого тайтла.",
-  "qualityProfiles.search.label": "Профиль качества для поиска",
-  "qualityProfiles.title.heading": "Профили качества",
   "qualityProfiles.title.help":
     "Выберите, для каких добавленных профилей качества этот тайтл хранит файлы. Основной профиль качества действует всегда.",
   "qualityProfiles.title.keepFiles": "Хранить файлы для {{name}}",
-  "qualityProfiles.title.offConfirm": "Перестать хранить",
+  "qualityProfiles.newTitle.mainAlwaysOn": "Всегда включён",
+  "qualityProfiles.newTitle.help":
+    "Тайтл добавляется с основным профилем качества и каждым профилем, который добавляет его библиотека, и хранит файл для каждого. Отключите те, для которых он не должен хранить файлы.",
+  "qualityProfiles.newTitle.heading":
+    "Профили качества, для которых этот тайтл хранит файлы",
+  "qualityProfiles.title.fromLibrary": "Из библиотеки",
+  "qualityProfiles.searchResults.filterLabel": "Результаты для",
+  "qualityProfiles.mainBadge": "Основной",
+  "qualityProfiles.autoSearch.forProfile": "Искать для {{name}}",
+  "qualityProfiles.autoSearch.menuLabel": "Для какого профиля качества искать",
+  "qualityProfiles.title.offConfirm": "Отключить",
   "qualityProfiles.title.offDescription":
-    "Этот тайтл перестанет искать {{name}}. Его разыскиваемые элементы и ожидающие релизы для этого профиля отменяются, а ещё идущая для него загрузка ждёт ручного импорта. Уже сохранённые для него файлы остаются на диске; ничего не удаляется.",
-  "qualityProfiles.title.offTitle": "Перестать хранить файлы для {{name}}?",
+    "Этот тайтл перестанет искать {{name}}. Его разыскиваемые элементы и ожидающие релизы для этого профиля отменяются, а ещё идущая для него загрузка ждёт ручного импорта. Его можно снова включить в любой момент.",
+  "qualityProfiles.title.offTitle": "Отключить {{name}} для этого тайтла?",
   "qualityProfiles.title.ownChoice": "Задано для этого тайтла",
   "qualityProfiles.title.saveFailed":
     "Не удалось сохранить выбор профиля качества.",
@@ -16901,9 +16921,8 @@ const ru: LocaleDictionary = {
     "Эти эталонные субтитры нельзя использовать для этих субтитров.",
   "error.reason.SUBTITLES_RESYNC_AUDIO_TRACK_INVALID":
     "Выберите звуковую дорожку с указанным языком.",
-  "settings.sub.cleanDownloaded": "Очищать загруженные субтитры",
-  "settings.sub.cleanDownloadedHelp":
-    "Перед сохранением пропускает загруженные субтитры SRT через правила установленного плагина очистки для их языка. Субтитры, которые уже есть на диске, не изменяются.",
+  "settings.sub.cleanDownloaded": "Очищать загруженные и отправленные субтитры",
+  "settings.sub.cleanDownloadedHelp": "Перед сохранением пропускает загруженные или отправленные субтитры SRT через правила установленного плагина очистки для их языка. Субтитры, которые уже есть на диске, не изменяются.",
   "subtitle.generated": "Создано",
   "subtitle.generate.title": "Создать субтитры из графических субтитров",
   "subtitle.generate.hint":
@@ -17111,6 +17130,45 @@ const ru: LocaleDictionary = {
     "Срок действия этого входа истёк. Войдите снова.",
   "error.reason.OIDC_NOT_LINKED_FOR_STEP_UP":
     "Свяжите учётную запись поставщика в профиле, прежде чем подтверждать через неё.",
+  "settings.sub.ocrTitle": "OCR графических субтитров",
+  "settings.sub.ocrEnabled": "Создавать текстовые субтитры из графических",
+  "settings.sub.ocrEnabledHelp": "Если у файла есть субтитры PGS или VobSub на нужном языке, установленный плагин OCR распознаёт их и сохраняет текст рядом с видео вместо поиска у поставщиков. Новые и улучшенные файлы распознаются сразу; файлы, которые уже есть в библиотеке, ждут ночного запуска.",
+  "settings.sub.ocrLanguages": "Языки, которые он распознаёт: {{languages}}",
+  "settings.sub.ocrLanguagesAny": "Установленный плагин распознаёт все языки, для которых у него есть модель.",
+  "settings.sub.ocrBacklogTime": "Время начала ночью",
+  "settings.sub.ocrBacklogHours": "Длительность запуска в часах",
+  "settings.sub.ocrBacklogHelp": "Файлы, которые уже есть в библиотеке, распознаются по одному с времени начала, пока не истечёт длительность запуска. Остальные ждут следующей ночи.",
+  "settings.sub.ocrModelNote": "Первый файл на каком-либо языке загружает модель для этого языка, что может занять несколько минут.",
+  "settings.sub.ocrPluginRequiredTitle": "Требуется плагин OCR",
+  "settings.sub.ocrPluginRequiredDescription": "Установите {{plugin}}, чтобы создавать текстовые субтитры из графических.",
+  "settings.sub.ocrPluginUnavailable": "Плагин OCR недоступен в каталоге плагинов.",
+  "settings.sub.ocrPluginDisabled": "Плагин OCR установлен, но отключён. Включите его в разделе «Плагины», чтобы создавать текстовые субтитры из графических.",
+  "settings.sub.ocrPluginBlocked": "Не удаётся установить плагин OCR: {{reason}}",
+  "subtitle.tools.cleanup": "Исправить ошибки OCR",
+  "subtitle.tools.cleanupHelp": "Пропускает эти субтитры через правила установленного плагина очистки для их языка и показывает предпросмотр результата. «Применить» сохраняет его.",
+  "subtitle.tools.cleanupChanges": "Изменено строк: {{count}}",
+  "subtitleMissing.ocrImmediate": "Ожидает OCR",
+  "subtitleMissing.ocrBacklog": "Ночной OCR",
+  "subtitleMissing.ocrFailed": "Ошибка OCR",
+  "subtitleMissing.ocrFilter": "Состояние OCR",
+  "subtitleMissing.ocrAll": "Все состояния OCR",
+  "subtitleMissing.ocrNone": "Без OCR",
+  "jobs.builtin.SubtitleOcrBacklog.name": "OCR графических субтитров",
+  "jobs.builtin.SubtitleOcrBacklog.description": "Создаёт текстовые субтитры из дорожек графических субтитров файлов, ожидающих OCR, по одному, пока не истечёт длительность запуска.",
+  "jobs.builtinText.Daily_at_the_OCR_start_time_for_the_OCR_run_length": "Ежедневно во время начала OCR, на длительность запуска OCR",
+  "activity.jobs.services.subtitleOcrSchedule": "OCR графических субтитров",
+  "activity.jobs.subtitleOcrOutcome.windowEnded": "Остановлено по истечении длительности запуска; остальное ждёт следующего запуска",
+  "activity.jobs.subtitleOcrOutcome.filesFailed": "Некоторые файлы не удалось обработать; для них вместо этого выполняется поиск у поставщиков",
+  "error.reason.SUBTITLES_GENERATE_DISABLED": "OCR графических субтитров отключён в настройках субтитров.",
+  "error.reason.SUBTITLES_GENERATE_NO_TEXT": "В этих графических субтитрах не распознан текст.",
+  "error.reason.SUBTITLES_GENERATE_OUTPUT_TOO_LARGE": "Распознанные субтитры больше допустимого размера.",
+  "error.reason.SUBTITLES_GENERATE_TIMED_OUT": "Распознавание этих графических субтитров заняло слишком много времени и было остановлено.",
+  "error.reason.SUBTITLES_GENERATE_FAILED": "Плагину OCR не удалось создать субтитры из этих графических субтитров.",
+  "error.reason.SUBTITLES_CLEANUP_LANGUAGE_UNSUPPORTED": "Ни у одного установленного плагина очистки нет правил для языка этих субтитров.",
+  "error.reason.SUBTITLES_CLEANUP_FORMAT_UNSUPPORTED": "Очищать можно только субтитры SRT.",
+  "error.reason.SUBTITLES_CLEANUP_FAILED": "Плагину очистки не удалось очистить эти субтитры.",
+  "error.reason.SETTINGS_SUBTITLE_OCR_BACKLOG_TIME_INVALID": "Время начала OCR должно быть временем суток в формате ЧЧ:ММ (HH:MM).",
+  "error.reason.SETTINGS_SUBTITLE_OCR_BACKLOG_HOURS_OUT_OF_RANGE": "Длительность запуска OCR должна быть от 1 до 24 часов.",
   "transcoding.tab.optical": "Оптические диски",
   "activity.optical": "Оптические диски",
   "optical.settings.title": "Оптические диски",

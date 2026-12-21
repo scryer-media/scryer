@@ -87,6 +87,9 @@ fn from_subtitle_settings(
         upgrade_enabled: settings.upgrade_enabled,
         upgrade_window_days: settings.upgrade_window_days,
         clean_downloaded_subtitles: settings.clean_downloaded_subtitles,
+        ocr_enabled: settings.ocr_enabled,
+        ocr_backlog_time: settings.ocr_backlog_time,
+        ocr_backlog_hours: settings.ocr_backlog_hours,
     }
 }
 
@@ -121,6 +124,11 @@ fn from_general_settings(settings: scryer_application::GeneralSettings) -> Gener
             .disabled_facets
             .into_iter()
             .map(MediaFacetValue::from_domain)
+            .collect(),
+        hidden_subsystems: settings
+            .hidden_subsystems
+            .into_iter()
+            .map(SubsystemValue::from_domain)
             .collect(),
         personalized_discovery_enabled: settings.personalized_discovery_enabled,
         srrdb_filename_recovery_enabled: settings.srrdb_filename_recovery_enabled,
@@ -1119,6 +1127,9 @@ impl SettingsMutations {
                     upgrade_enabled: input.upgrade_enabled,
                     upgrade_window_days: input.upgrade_window_days,
                     clean_downloaded_subtitles: input.clean_downloaded_subtitles,
+                    ocr_enabled: input.ocr_enabled,
+                    ocr_backlog_time: input.ocr_backlog_time,
+                    ocr_backlog_hours: input.ocr_backlog_hours,
                 },
             )
             .await
@@ -1321,6 +1332,12 @@ impl SettingsMutations {
                         facets
                             .into_iter()
                             .map(MediaFacetValue::into_domain)
+                            .collect()
+                    }),
+                    hidden_subsystems: input.hidden_subsystems.map(|subsystems| {
+                        subsystems
+                            .into_iter()
+                            .map(SubsystemValue::into_domain)
                             .collect()
                     }),
                     personalized_discovery_enabled: input.personalized_discovery_enabled,

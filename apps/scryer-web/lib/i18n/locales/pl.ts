@@ -580,6 +580,8 @@ const pl: LocaleDictionary = {
     "Pobrane bajty NZB są nieprawidłowe.",
   "error.reason.ACQUISITION_ROUTED_DOWNLOAD_CLIENT_NOT_FOUND":
     "Nie znaleziono klienta pobierania wskazanego przez routing.",
+  "error.reason.ACQUISITION_INFINIDYSK_API_KEY_REQUIRED":
+    "InfiniDysk wymaga klucza API.",
   "error.reason.ACQUISITION_SABNZBD_CREDENTIALS_REQUIRED":
     "SABnzbd wymaga klucza API albo nazwy użytkownika i hasła.",
   "error.reason.ACQUISITION_SCOPE_NOT_FOUND":
@@ -4727,6 +4729,10 @@ const pl: LocaleDictionary = {
     "Tytuł usunięto, ale nie udało się wyczyścić niektórych wpisów kosza.",
   "titleDelete.refusal.retry":
     "Czyszczenie katalogu nie powiodło się. Przed ponowną próbą pobierz nowy podgląd.",
+  "titleDelete.refusal.recycleBinChanged":
+    "Kosz został włączony lub wyłączony. Wyświetl podgląd ponownie i potwierdź.",
+  "titleDelete.refusal.recycleBinDisabled":
+    "Kosz jest wyłączony, więc nic nie zostało usunięte. Wyświetl podgląd ponownie.",
   "settings.downloadClientHttpDownloadDir": "Folder pobierania",
   "settings.downloadClientHttpDownloadDirHelp":
     "Miejsce, w którym zapisywane są ukończone pliki i ich części, z perspektywy Scryera. Scryer przechowuje kolejkę tego pobieracza w folderze .scryer-http wewnątrz niego.",
@@ -4740,6 +4746,8 @@ const pl: LocaleDictionary = {
   "settings.downloadClientHttpBandwidthLimitHelp":
     "Ogranicza pobieranie do tej wartości, wspólnej dla wszystkich pobierań tego klienta. Puste lub 0 oznacza brak limitu.",
   "settings.downloadClientTorboxApiKey": "Token API",
+  "settings.downloadClientInfinidyskApiKeyHelp":
+    "Skopiuj host, port i klucz API z Ustawienia → Klient pobierania w InfiniDysk. Scryer musi widzieć folder ukończonych pobrań InfiniDysk i jego punkt montowania pod tymi samymi ścieżkami albo przez mapowanie ścieżek. Usunięcie zadania z InfiniDysk nigdy nie usuwa jego plików z punktu montowania.",
   "settings.downloadClientTorboxApiKeyHelp": "Token API konta TorBox.",
   "settings.downloadClientTorboxCachedOnly": "Tylko z pamięci podręcznej",
   "settings.downloadClientTorboxCachedOnlyHelp":
@@ -6637,6 +6645,9 @@ const pl: LocaleDictionary = {
   "settings.personalizedDiscoveryLabel": "Spersonalizowane odkrywanie",
   "settings.personalizedDiscoveryHelp":
     "Wysyła podsumowanie twojej biblioteki do bramy metadanych, aby Odkrywanie mogło polecać tytuły na podstawie tego, co masz. Wyłącz, aby Odkrywanie korzystało tylko z publicznych kanałów.",
+  "settings.hiddenSubsystemsLabel": "Funkcje",
+  "settings.hiddenSubsystemsHelp":
+    "Wyłącz funkcję, której nikt tutaj nie używa, aby usunąć ją z menu i wyszukiwania u wszystkich. Zmienia to tylko to, co jest wyświetlane: wszystko, co już skonfigurowano, działa dalej i nic nie jest usuwane.",
   "settings.disabledFacetsLabel": "Typy mediów",
   "settings.disabledFacetsHelp":
     "Wyłącz typ mediów dla wszystkich. Znika on z nawigacji, odkrywania, wyszukiwania i list wyboru, a jego wyszukiwania, skanowania i odświeżania się zatrzymują. Tytuły, które już masz, pozostają dostępne.",
@@ -9608,6 +9619,9 @@ const pl: LocaleDictionary = {
     "Część zakresów lub ostrzeżeń pominięto, ponieważ osiągnięto limit raportu.",
   "mediaFile.subtitleCount": "Napisy: {{count}}",
   "mediaFile.delete": "Usuń plik",
+  "mediaFile.deletePermanently": "Usuń trwale",
+  "mediaFile.deleteRecycleHint":
+    "Usunięcie przenosi plik do kosza, skąd można go przywrócić. Jego pliki .nfo i napisów pozostają na miejscu.",
   "mediaFile.markBad": "Oznacz jako zły",
   "mediaFile.markBadFile": "Oznacz jako zły: {{file}}",
   "mediaFile.numberedVersion": "Wersja pliku {{number}}",
@@ -15629,8 +15643,6 @@ const pl: LocaleDictionary = {
     "Ten poszukiwany element należy do innego tytułu. Odśwież stronę i spróbuj ponownie.",
   "error.reason.SETTINGS_CANNOT_REMOVE_QUALITY_PROFILE_ADDED_PROFILE_REFERENCES":
     "Nie można usunąć tego profilu jakości, ponieważ biblioteka dodaje go obok swojego głównego profilu jakości lub tytuł przechowuje w nim pliki.",
-  "error.reason.INTERFACE_RELEASE_SEARCH_QUALITY_PROFILE_UNSUPPORTED":
-    "To wyszukiwanie nie może wybrać profilu jakości. Użyj wyszukiwania interaktywnego.",
   "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_AFTER_DOT":
     "Szablon zmiany nazw umieszcza {quality_profile} lub zawierającą go grupę opcjonalną bezpośrednio po kropce. Wstaw przed nim spację lub myślnik.",
   "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_REQUIRED":
@@ -15725,15 +15737,23 @@ const pl: LocaleDictionary = {
     "Ten tytuł nie ma profilu jakości {{name}} lub profil jest wyłączony dla tego tytułu.",
   "qualityProfiles.refusal.moveNotOnTitleNamed":
     "Ten tytuł nie ma profilu jakości {{name}} lub profil jest wyłączony dla tego tytułu.",
-  "qualityProfiles.search.label": "Profil jakości do wyszukania",
-  "qualityProfiles.title.heading": "Profile jakości",
   "qualityProfiles.title.help":
     "Wybierz, dla których dodanych profili jakości ten tytuł przechowuje pliki. Główny profil jakości obowiązuje zawsze.",
   "qualityProfiles.title.keepFiles": "Przechowuj pliki dla {{name}}",
-  "qualityProfiles.title.offConfirm": "Przestań przechowywać pliki",
+  "qualityProfiles.newTitle.mainAlwaysOn": "Zawsze włączony",
+  "qualityProfiles.newTitle.help":
+    "Tytuł zostanie dodany z głównym profilem jakości i każdym profilem dodawanym przez jego bibliotekę, i przechowa plik dla każdego z nich. Wyłącz te, dla których nie ma przechowywać plików.",
+  "qualityProfiles.newTitle.heading":
+    "Profile jakości, dla których ten tytuł przechowuje pliki",
+  "qualityProfiles.title.fromLibrary": "Z biblioteki",
+  "qualityProfiles.searchResults.filterLabel": "Wyniki dla",
+  "qualityProfiles.mainBadge": "Główny",
+  "qualityProfiles.autoSearch.forProfile": "Szukaj dla {{name}}",
+  "qualityProfiles.autoSearch.menuLabel": "Dla którego profilu jakości szukać",
+  "qualityProfiles.title.offConfirm": "Wyłącz",
   "qualityProfiles.title.offDescription":
-    "Ten tytuł przestanie szukać wydań dla profilu {{name}}. Poszukiwane elementy i oczekujące wydania tytułu dla tego profilu zostaną anulowane, a trwające dla niego pobieranie zaczeka na import ręczny. Pliki już dla niego przechowywane pozostaną na dysku; nic nie zostanie usunięte.",
-  "qualityProfiles.title.offTitle": "Przestać przechowywać pliki dla {{name}}?",
+    "Ten tytuł przestanie szukać wydań dla profilu {{name}}. Jego poszukiwane elementy i oczekujące wydania dla tego profilu zostaną anulowane, a trwające dla niego pobieranie zaczeka na import ręczny. Możesz go ponownie włączyć w dowolnej chwili.",
+  "qualityProfiles.title.offTitle": "Wyłączyć {{name}} dla tego tytułu?",
   "qualityProfiles.title.ownChoice": "Ustaw dla tego tytułu",
   "qualityProfiles.title.saveFailed":
     "Nie udało się zapisać wyboru profilu jakości.",
@@ -16868,9 +16888,8 @@ const pl: LocaleDictionary = {
     "Tych napisów referencyjnych nie można użyć dla tych napisów.",
   "error.reason.SUBTITLES_RESYNC_AUDIO_TRACK_INVALID":
     "Wybierz ścieżkę dźwiękową z określonym językiem.",
-  "settings.sub.cleanDownloaded": "Czyść pobrane napisy",
-  "settings.sub.cleanDownloadedHelp":
-    "Przed zapisaniem przepuszcza pobrane napisy SRT przez reguły zainstalowanej wtyczki czyszczącej dla ich języka. Napisy, które już są na dysku, nie są zmieniane.",
+  "settings.sub.cleanDownloaded": "Czyść pobrane i przesłane napisy",
+  "settings.sub.cleanDownloadedHelp": "Przed zapisaniem przepuszcza pobrane lub przesłane napisy SRT przez reguły zainstalowanej wtyczki czyszczącej dla ich języka. Napisy, które już są na dysku, nie są zmieniane.",
   "subtitle.generated": "Wygenerowane",
   "subtitle.generate.title": "Utwórz napisy z napisów obrazkowych",
   "subtitle.generate.hint":
@@ -17080,6 +17099,45 @@ const pl: LocaleDictionary = {
     "To logowanie wygasło. Zaloguj się ponownie.",
   "error.reason.OIDC_NOT_LINKED_FOR_STEP_UP":
     "Połącz konto dostawcy w swoim profilu, zanim nim potwierdzisz.",
+  "settings.sub.ocrTitle": "OCR napisów obrazkowych",
+  "settings.sub.ocrEnabled": "Twórz napisy tekstowe z napisów obrazkowych",
+  "settings.sub.ocrEnabledHelp": "Gdy plik ma napisy PGS lub VobSub w poszukiwanym języku, zainstalowana wtyczka OCR je odczytuje i zapisuje tekst obok wideo zamiast szukać u dostawców. Nowe i ulepszone pliki są odczytywane od razu; pliki, które już są w bibliotece, czekają na nocne uruchomienie.",
+  "settings.sub.ocrLanguages": "Języki, które potrafi odczytać: {{languages}}",
+  "settings.sub.ocrLanguagesAny": "Zainstalowana wtyczka odczytuje każdy język, dla którego ma model.",
+  "settings.sub.ocrBacklogTime": "Godzina rozpoczęcia w nocy",
+  "settings.sub.ocrBacklogHours": "Czas działania w godzinach",
+  "settings.sub.ocrBacklogHelp": "Pliki, które już są w bibliotece, są odczytywane po jednym od godziny rozpoczęcia, aż minie czas działania. Pozostałe czekają na następną noc.",
+  "settings.sub.ocrModelNote": "Pierwszy plik w danym języku pobiera model dla tego języka, co może potrwać kilka minut.",
+  "settings.sub.ocrPluginRequiredTitle": "Wymagana wtyczka OCR",
+  "settings.sub.ocrPluginRequiredDescription": "Zainstaluj {{plugin}}, aby tworzyć napisy tekstowe z napisów obrazkowych.",
+  "settings.sub.ocrPluginUnavailable": "Wtyczka OCR nie jest dostępna w katalogu wtyczek.",
+  "settings.sub.ocrPluginDisabled": "Wtyczka OCR jest zainstalowana, ale wyłączona. Włącz ją w sekcji „Wtyczki”, aby tworzyć napisy tekstowe z napisów obrazkowych.",
+  "settings.sub.ocrPluginBlocked": "Nie można zainstalować wtyczki OCR: {{reason}}",
+  "subtitle.tools.cleanup": "Popraw błędy OCR",
+  "subtitle.tools.cleanupHelp": "Przepuszcza te napisy przez reguły zainstalowanej wtyczki czyszczącej dla ich języka i pokazuje podgląd wyniku. Przycisk Zastosuj go zachowuje.",
+  "subtitle.tools.cleanupChanges": "Zmienione wiersze: {{count}}",
+  "subtitleMissing.ocrImmediate": "Czeka na OCR",
+  "subtitleMissing.ocrBacklog": "Nocny OCR",
+  "subtitleMissing.ocrFailed": "OCR nie powiódł się",
+  "subtitleMissing.ocrFilter": "Stan OCR",
+  "subtitleMissing.ocrAll": "Wszystkie stany OCR",
+  "subtitleMissing.ocrNone": "Bez OCR",
+  "jobs.builtin.SubtitleOcrBacklog.name": "OCR napisów obrazkowych",
+  "jobs.builtin.SubtitleOcrBacklog.description": "Tworzy napisy tekstowe ze ścieżek napisów obrazkowych plików czekających na OCR, po jednym, aż minie czas działania.",
+  "jobs.builtinText.Daily_at_the_OCR_start_time_for_the_OCR_run_length": "Codziennie o godzinie rozpoczęcia OCR, przez czas działania OCR",
+  "activity.jobs.services.subtitleOcrSchedule": "OCR napisów obrazkowych",
+  "activity.jobs.subtitleOcrOutcome.windowEnded": "Zatrzymano po upływie czasu działania; pozostałe czekają na następne uruchomienie",
+  "activity.jobs.subtitleOcrOutcome.filesFailed": "Niektóre pliki się nie powiodły; zamiast tego szuka się dla nich napisów u dostawców",
+  "error.reason.SUBTITLES_GENERATE_DISABLED": "OCR napisów obrazkowych jest wyłączony w ustawieniach napisów.",
+  "error.reason.SUBTITLES_GENERATE_NO_TEXT": "W tych napisach obrazkowych nie rozpoznano tekstu.",
+  "error.reason.SUBTITLES_GENERATE_OUTPUT_TOO_LARGE": "Rozpoznane napisy są większe niż dozwolony rozmiar.",
+  "error.reason.SUBTITLES_GENERATE_TIMED_OUT": "Odczyt tych napisów obrazkowych trwał zbyt długo i został przerwany.",
+  "error.reason.SUBTITLES_GENERATE_FAILED": "Wtyczka OCR nie zdołała utworzyć napisów z tych napisów obrazkowych.",
+  "error.reason.SUBTITLES_CLEANUP_LANGUAGE_UNSUPPORTED": "Żadna zainstalowana wtyczka czyszcząca nie ma reguł dla języka tych napisów.",
+  "error.reason.SUBTITLES_CLEANUP_FORMAT_UNSUPPORTED": "Czyścić można tylko napisy SRT.",
+  "error.reason.SUBTITLES_CLEANUP_FAILED": "Wtyczka czyszcząca nie zdołała wyczyścić tych napisów.",
+  "error.reason.SETTINGS_SUBTITLE_OCR_BACKLOG_TIME_INVALID": "Godzina rozpoczęcia OCR musi być porą dnia w formacie HH:MM.",
+  "error.reason.SETTINGS_SUBTITLE_OCR_BACKLOG_HOURS_OUT_OF_RANGE": "Czas działania OCR musi wynosić od 1 do 24 godzin.",
   "transcoding.tab.optical": "Dyski optyczne",
   "activity.optical": "Dyski optyczne",
   "optical.settings.title": "Dyski optyczne",

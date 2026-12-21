@@ -14,8 +14,12 @@ enum SubtitleBatchPlan {
     },
     /// These files of the Wanted list.
     Missing { files: Vec<BatchFile> },
-    /// The first files of the Wanted list in these libraries.
-    MissingAll { library_ids: Vec<String> },
+    /// The first files of the Wanted list in these libraries that the OCR
+    /// filter keeps.
+    MissingAll {
+        library_ids: Vec<String>,
+        ocr: crate::subtitles::missing::SubtitleMissingOcrFilter,
+    },
 }
 
 /// One file a batch searches, and its title.
@@ -274,13 +278,15 @@ impl AppUseCase {
 
     /// Queue a subtitle search for files of the Wanted list: the files given,
     /// or, with none given, the first files of the list in the libraries
-    /// and facets given. One batch covers at most 1000 files.
+    /// and facets given that `ocr` keeps. One batch covers at most 1000
+    /// files.
     pub async fn start_subtitle_missing_search(
         &self,
         actor: &User,
         media_file_ids: Vec<String>,
         facets: Vec<scryer_domain::MediaFacet>,
         library_ids: Vec<String>,
+        ocr: crate::subtitles::missing::SubtitleMissingOcrFilter,
     ) -> AppResult<JobRun> {
         let libraries = self
             .subtitle_managed_library_ids(actor, &facets, &library_ids)
@@ -295,6 +301,7 @@ impl AppUseCase {
         let plan = if media_file_ids.is_empty() {
             SubtitleBatchPlan::MissingAll {
                 library_ids: libraries,
+                ocr,
             }
         } else {
             let ids = normalize_file_selection(media_file_ids)?;
@@ -459,9 +466,10 @@ impl AppUseCase {
                 episode_ids,
             } => self.episode_batch_files(&title_id, &episode_ids).await?,
             SubtitleBatchPlan::Missing { files } => (Vec::new(), files),
-            SubtitleBatchPlan::MissingAll { library_ids } => {
-                (Vec::new(), self.missing_batch_files(&library_ids).await?)
-            }
+            SubtitleBatchPlan::MissingAll { library_ids, ocr } => (
+                Vec::new(),
+                self.missing_batch_files(&library_ids, ocr).await?,
+            ),
         };
         self.search_batch_files(actor, kind, results, files, run, cancel)
             .await
@@ -509,10 +517,14 @@ impl AppUseCase {
         ))
     }
 
-    /// The first files of the Wanted list in these libraries, in list order,
-    /// at most one batch's worth. A facet turned off for the instance is
-    /// left out.
-    async fn missing_batch_files(&self, library_ids: &[String]) -> AppResult<Vec<BatchFile>> {
+    /// The first files of the Wanted list in these libraries that `ocr`
+    /// keeps, in list order, at most one batch's worth. A facet turned off
+    /// for the instance is left out.
+    async fn missing_batch_files(
+        &self,
+        library_ids: &[String],
+        ocr: crate::subtitles::missing::SubtitleMissingOcrFilter,
+    ) -> AppResult<Vec<BatchFile>> {
         let disabled = self.disabled_facets().await?;
         let repo = self.services.workflow.subtitle_wanted.clone();
         let mut files = Vec::new();
@@ -521,6 +533,7 @@ impl AppUseCase {
             let page = repo
                 .list_subtitle_missing_page(
                     library_ids,
+                    ocr,
                     after.as_ref(),
                     crate::subtitles::missing::SUBTITLE_MISSING_PAGE_MAX,
                 )

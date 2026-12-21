@@ -378,8 +378,8 @@ pub struct TranscodeManagedFfmpegPayload {
     /// installing it never turns it on. It may be on before an install: it
     /// takes jobs once one is installed.
     enabled: bool,
-    /// False on a host too small to transcode itself, where it cannot be
-    /// turned on.
+    /// Always true: every host may turn Scryer's own ffmpeg on. Scryer 0.24.0
+    /// answered false on a host with little memory or few cores.
     available: bool,
 }
 
@@ -771,9 +771,8 @@ impl TranscodeExecutorMutations {
 
     /// Turn Scryer's own ffmpeg on or off as a transcode executor. Jobs
     /// dispatched afterwards see the change; turning it off puts a job it
-    /// runs back in the queue. Refused with
-    /// `TRANSCODE_LOCAL_FFMPEG_HOST_TOO_SMALL` when turned on on a small host.
-    /// Turning it on installs the managed worker when it is missing.
+    /// runs back in the queue. Turning it on installs the managed worker
+    /// when it is missing.
     async fn set_transcode_local_ffmpeg_enabled(
         &self,
         ctx: &Context<'_>,

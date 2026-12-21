@@ -1,4 +1,4 @@
-use super::{JobRunPayload, Long, MediaFacetValue, RuntimePathStyleValue};
+use super::{JobRunPayload, Long, MediaFacetValue, RuntimePathStyleValue, SubsystemValue};
 use async_graphql::{Enum, ID, InputObject, SimpleObject};
 use chrono::{DateTime, Utc};
 
@@ -318,6 +318,8 @@ pub struct InstanceFeaturesPayload {
     pub personalized_discovery_enabled: bool,
     /// Facets an administrator turned off for the whole instance.
     pub disabled_facets: Vec<MediaFacetValue>,
+    /// Subsystems an administrator hid in the web app for the whole instance.
+    pub hidden_subsystems: Vec<SubsystemValue>,
     /// Facets the current user can view, request into, add titles to or
     /// manage a library of.
     pub viewable_facets: Vec<MediaFacetValue>,

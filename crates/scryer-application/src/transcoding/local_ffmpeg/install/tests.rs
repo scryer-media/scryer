@@ -14,7 +14,6 @@ use wiremock::{Mock, MockServer, ResponseTemplate};
 
 use super::archive::ManifestSha256;
 use super::*;
-use crate::host_tier::HostTier;
 use crate::plugins::catalog::RequiredSigner;
 use crate::transcoding::local_ffmpeg::release;
 
@@ -238,9 +237,6 @@ impl Bench {
         let dir = tempfile::tempdir().expect("dir");
         let config = dir.path().join("config");
         let (app, admin, _) = crate::lib_tests::bootstrap_application_upgrade(config.clone());
-        app.transcode_queue()
-            .local
-            .set_host_tier(HostTier::Standard);
         let server = MockServer::start().await;
         let state = app.managed_install();
         state.set_source(ReleaseSource::at(&server.uri()));
@@ -837,22 +833,6 @@ async fn one_install_runs_at_a_time() {
         .await
         .expect_err("not installed");
     assert_eq!(refused.validation_reason(), Some(refusal::NOT_INSTALLED));
-}
-
-#[tokio::test]
-async fn a_small_host_cannot_install() {
-    let bench = Bench::new().await;
-    bench
-        .app
-        .transcode_queue()
-        .local
-        .set_host_tier(HostTier::Small);
-    let refused = bench
-        .app
-        .install_transcode_managed_ffmpeg(&bench.admin)
-        .await
-        .expect_err("small host");
-    assert_eq!(refused.validation_reason(), Some(refusal::HOST_TOO_SMALL));
 }
 
 #[tokio::test]
@@ -1673,9 +1653,6 @@ impl WorkerBench {
         let dir = tempfile::tempdir().expect("dir");
         let config = dir.path().join("config");
         let (mut app, admin, _) = crate::lib_tests::bootstrap_application_upgrade(config.clone());
-        app.transcode_queue()
-            .local
-            .set_host_tier(HostTier::Standard);
         let server = MockServer::start().await;
         // The worker's newest release is the shared worker release lookup's.
         app.services.config.transcode_worker_releases =

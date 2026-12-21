@@ -912,7 +912,16 @@ impl LinkJobs {
             keep_from: Some(KEEP_FROM),
             mapped: start.mapped.as_ref().map(mapped_source),
         };
-        self.registry.push(worker_id, &job) && self.registry.push(worker_id, &pass)
+        let given = self.registry.push(worker_id, &job) && self.registry.push(worker_id, &pass);
+        if given {
+            // A status the worker sent before this pass cannot say it runs
+            // it, so it no longer settles this job's run. The worker's other
+            // jobs are still settled by it.
+            if let Some(runs) = self.lock().settle.get_mut(worker_id) {
+                runs.remove(&start.job_id);
+            }
+        }
+        given
     }
 
     /// Give a worker a comparison: the comparison as a job, then its pass.

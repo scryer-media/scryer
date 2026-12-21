@@ -4,6 +4,7 @@
 mod acquisition;
 mod api_keys;
 pub mod application_upgrade;
+pub mod arr_compat;
 pub(crate) use identity::authorization;
 mod catalog;
 pub mod challenge_solver;
@@ -374,10 +375,10 @@ pub use rules::metrics::describe_rule_metrics;
 pub use services::{
     ActiveImportStream, ActiveImportStreamHandle, ActiveImportStreamPhase, ActiveImportStreamSync,
     DownloadClientCategoryAdmissionSnapshot, DownloadClientCategorySnapshotStore,
-    DownloadQueueSync, ImportCancellation, PluginInstallInProgressError,
-    PluginInstallOperationKind, PluginInstallOrchestrator, PluginInstallProgressSnapshot,
-    PluginInstallState, RuntimeFeature, RuntimePerformanceClass, RuntimePerformanceSnapshot,
-    describe_download_queue_metrics,
+    DownloadQueueSnapshotCache, DownloadQueueSync, ImportCancellation,
+    PluginInstallInProgressError, PluginInstallOperationKind, PluginInstallOrchestrator,
+    PluginInstallProgressSnapshot, PluginInstallState, RuntimeFeature, RuntimePerformanceClass,
+    RuntimePerformanceSnapshot, describe_download_queue_metrics,
 };
 pub use transcoding::workers::metrics::describe_transcode_link_metrics;
 pub use types::canonicalize_jellyfin_user_id;
@@ -660,7 +661,7 @@ pub use settings::settings::{
     MovieAvailabilityOverrides, MovieAvailabilitySettings, PluginAutoUpdateSettings,
     PublicUrlChangePreview, PublicUrlSettings, QualityProfileSelection, QualityProfileSettings,
     RequestQualityProfileSettings, SaveQualityProfileSettings, SecuritySettings, ServiceSettings,
-    SubtitleSettings, UpdateAutoBackupSettings, UpdateBackupSettings,
+    Subsystem, SubtitleSettings, UpdateAutoBackupSettings, UpdateBackupSettings,
     UpdateFacetScoringPersonaSelection, UpdateGeneralSettings, UpdateMediaSettings,
     UpdatePluginAutoUpdateSettings, UpdateQualityProfileSelection, UpdateScriptInterpreterSettings,
     UpdateSecuritySettings, UpdateServiceSettings, UpdateSubtitleSettings,
@@ -720,7 +721,7 @@ pub use jobs::handle::{AttachedControls, JobRunHandle, JobRunOutcome, JobRunRegi
 pub use jobs::services::{ServiceKey, ServiceState, ServiceStatus, ServiceTracker};
 pub use library::user_delete::{
     DeleteEpisodeFilePreviewResult, DeleteEpisodeFilesPreview, DeletePreview, DeleteTitlesPreview,
-    PolicyDeleteAuthorization,
+    MediaFileDisposal, PolicyDeleteAuthorization,
 };
 pub use library_scan::{
     AnimeEpisodeMapping, AnimeMapping, AnimeMovie, BulkArtworkUrlResult, BulkMetadataResult,
@@ -798,27 +799,7 @@ pub use ports::{
     ArchiveExtractorPluginProvider, ArchiveExtractorSelection,
     BackgroundIndexerSearchStrategyState, BlocklistRepository,
     BuiltinDownloadClientConnectionTester, DISC_DOWNLOAD_KEPT_PAYLOAD_KEY,
-    DISC_DOWNLOAD_RELEASED_PAYLOAD_KEY, DatastoreInfo, DelayProfileRepository, DiscDbItemKind,
-    DiscDbLookup, DiscDbMediaKind, DiscDbOutage, DiscDbRecord, DiscDbTitle, DiscoveryAffinityTitle,
-    DiscoveryContextTitle, DiscoveryHomeProjection, DomainEventRepository, DownloadClient,
-    DownloadClientConfigRepository, DownloadClientFeedbackScope, DownloadClientListing,
-    DownloadClientPluginProvider, DownloadClientSnapshotOutcome, DownloadClientStatusRepository,
-    DownloadImportSources, DownloadQueueCommandRepository, DownloadRegistryRepository,
-    DownloadSubmissionRepository, EmbyApiKeyExchange, EmbyApiKeyExchangeCleanup, EmbyAvatar,
-    EmbyConnectAddressStatus, EmbyConnectIdentityVerification, EmbyConnectServer,
-    EmbyConnectUserType, EmbyServerIdentity, EmbyServerUser, ExternalIdentityVerifier,
-    ExternalImportMonitorSnapshotRepository, ExternalImportSetupInstanceApiKeyDraft,
-    ExternalImportSetupSecretDraft, ExternalImportSetupSecretDraftInput,
-    ExternalImportSetupSecretDraftRepository, ExternalImportSetupSecretDraftSaveResult,
-    ExternalImportSetupSecretDraftStatus, ExternalImportSetupSecretInstanceKind,
-    ExternalImportSetupSecretOverrideDraft, ExternalPluginWasm, FileImporter,
-    HousekeepingMediaFileRootRow, HousekeepingRepository, IMPORT_RETRY_TRACKED_STATE_REASON,
-    IdentityTrackedStateTarget, ImageProxyCacheControl, ImageProxyCacheEntryRecord,
-    ImageProxyCacheUsage, ImageProxyKind, ImageProxyRegistration, ImageProxyRepository,
-    ImageProxySourceRecord, ImportArtifactRepository, ImportFileExecutionContext,
-    ImportFilePermissions, ImportFileTransferProgress, ImportFileTransferProgressSender,
-    ImportRepository, ImportRetryClaim, ImportRetryClaimOutcome, ImportRetryFinishOutcome,
-    ImportStatusUpdate, ImportedMediaFileSource, IndexerAccountingContext, IndexerArtifactResolver,
+    DISC_DOWNLOAD_RELEASED_PAYLOAD_KEY, DatastoreInfo, DelayProfileRepository, DiscDbItemKind, DiscDbLookup, DiscDbMediaKind, DiscDbOutage, DiscDbRecord, DiscDbTitle, DiscoveryAffinityTitle, DiscoveryContextTitle, DiscoveryHomeProjection, DomainEventRepository, DownloadClient, DownloadClientConfigRepository, DownloadClientFeedbackScope, DownloadClientListing, DownloadClientPluginProvider, DownloadClientSnapshotOutcome, DownloadClientStatusRepository, DownloadImportSources, DownloadQueueCommandRepository, DownloadRegistryRepository, DownloadSubmissionRepository, EmbyApiKeyExchange, EmbyApiKeyExchangeCleanup, EmbyAvatar, EmbyConnectAddressStatus, EmbyConnectIdentityVerification, EmbyConnectServer, EmbyConnectUserType, EmbyServerIdentity, EmbyServerUser, ExternalIdentityVerifier, ExternalImportMonitorSnapshotRepository, ExternalImportSetupInstanceApiKeyDraft, ExternalImportSetupSecretDraft, ExternalImportSetupSecretDraftInput, ExternalImportSetupSecretDraftRepository, ExternalImportSetupSecretDraftSaveResult, ExternalImportSetupSecretDraftStatus, ExternalImportSetupSecretInstanceKind, ExternalImportSetupSecretOverrideDraft, ExternalPluginWasm, FileImporter, HousekeepingMediaFileRootRow, HousekeepingRepository, IMPORT_RETRY_TRACKED_STATE_REASON, IdentityTrackedStateTarget, ImageProxyCacheControl, ImageProxyCacheEntryRecord, ImageProxyCacheUsage, ImageProxyFallbackClass, ImageProxyKind, ImageProxyOwnerType, ImageProxyRegistration, ImageProxyRepository, ImageProxySourceRecord, ImportArtifactRepository, ImportFileExecutionContext, ImportFilePermissions, ImportFileTransferProgress, ImportFileTransferProgressSender, ImportRepository, ImportRetryClaim, ImportRetryClaimOutcome, ImportRetryFinishOutcome, ImportStatusUpdate, ImportedMediaFileSource, IndexerAccountingContext, IndexerArtifactResolver,
     IndexerCapsSnapshotRefresher, IndexerClient, IndexerConfigRepository, IndexerDispatchGate,
     IndexerGrabClient, IndexerGrabSelection, IndexerLoginChallenge, IndexerManagementClient,
     IndexerPluginProvider, IndexerSearchCandidateWrite, IndexerSearchLearningBatch,
@@ -924,13 +905,14 @@ pub use settings::keys::{
     DISABLED_FACETS_KEY, DISCOVERY_PERSONALIZED_ENABLED_KEY, DISCOVERY_REGION_KEY,
     DOWNLOAD_CLIENT_DEFAULT_CATEGORY_SETTING_KEY, DOWNLOAD_CLIENT_ROUTING_SETTINGS_KEY,
     EXPERIMENTAL_FEATURES_ENABLED_KEY, FILE_CHMOD_KEY, FOLDER_CHMOD_KEY, FOLDER_TEMPLATE_KEY,
-    FORM_LOGIN_ENABLED_KEY, FULL_HASH_BACKFILL_CURSOR_KEY, HISTORY_KEEP_FOREVER_KEY,
-    HISTORY_RETENTION_DAYS_KEY, IMAGE_CACHE_MAX_BYTES_ENV, IMAGE_CACHE_MAX_SIZE_MB_KEY,
-    IMPORT_MODE_KEY, INDEXER_ROUTING_SETTINGS_KEY, LEGACY_NZBGET_CATEGORY_SETTING_KEY,
-    LEGACY_NZBGET_CLIENT_ROUTING_SETTINGS_KEY, LIFECYCLE_GATE_DESTRUCTIVE_EFFECTS_KEY,
-    LIFECYCLE_GATE_EVALUATION_KEY, LIFECYCLE_GATE_RESULT_DISPLAY_KEY,
-    LIFECYCLE_GATE_REVERSIBLE_EFFECTS_KEY, MCP_ENABLED_ENV, MCP_ENABLED_KEY, METADATA_LANGUAGE_KEY,
-    MFA_REQUIRE_CONFIG_STEP_UP_KEY, MFA_REQUIRE_PASSWORD_LOGIN_KEY, MINIMUM_SEEDERS_FLOOR_DEFAULT,
+    FORM_LOGIN_ENABLED_KEY, FULL_HASH_BACKFILL_CURSOR_KEY, HIDDEN_SUBSYSTEMS_KEY,
+    HISTORY_KEEP_FOREVER_KEY, HISTORY_RETENTION_DAYS_KEY, IMAGE_CACHE_MAX_BYTES_ENV,
+    IMAGE_CACHE_MAX_SIZE_MB_KEY, IMPORT_MODE_KEY, INDEXER_ROUTING_SETTINGS_KEY,
+    LEGACY_NZBGET_CATEGORY_SETTING_KEY, LEGACY_NZBGET_CLIENT_ROUTING_SETTINGS_KEY,
+    LIFECYCLE_GATE_DESTRUCTIVE_EFFECTS_KEY, LIFECYCLE_GATE_EVALUATION_KEY,
+    LIFECYCLE_GATE_RESULT_DISPLAY_KEY, LIFECYCLE_GATE_REVERSIBLE_EFFECTS_KEY, MCP_ENABLED_ENV,
+    MCP_ENABLED_KEY, METADATA_LANGUAGE_KEY, MFA_REQUIRE_CONFIG_STEP_UP_KEY,
+    MFA_REQUIRE_PASSWORD_LOGIN_KEY, MINIMUM_SEEDERS_FLOOR_DEFAULT,
     MINIMUM_SEEDERS_FLOOR_DEFAULT_JSON, MINIMUM_SEEDERS_FLOOR_SETTING_KEY,
     MOVIE_AVAILABILITY_DELAY_DAYS_KEY, MOVIE_DEFAULT_AVAILABILITY_KEY, MOVIE_RELEASE_MARKET_KEY,
     MOVIES_PATH_KEY, MOVIES_ROOT_FOLDERS_KEY, NFO_WRITE_ON_IMPORT_ANIME_KEY,

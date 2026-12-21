@@ -25,8 +25,8 @@ use scryer_application::overlays::{
     image_content_type, overlay_title_for_proxy_source, reasons,
 };
 use scryer_application::{
-    AppError, AppResult, ImageProxyKind, ImageProxyRegistration, ImageProxyRepository,
-    TitleExternalRating, TitleRatingSummary,
+    AppError, AppResult, ImageProxyKind, ImageProxyOwnerType, ImageProxyRegistration,
+    ImageProxyRepository, TitleExternalRating, TitleRatingSummary,
 };
 use scryer_domain::{
     AppPermissionMask, MediaServerConnection, MediaServerPlaybackEntityKind,
@@ -959,20 +959,19 @@ async fn renders_from_the_title_poster_url_when_the_image_cache_is_empty(
     // title's poster exactly as the GraphQL mapper does, then follow its
     // token back to the overlay the media route serves.
     let proxy = ImageProxyStore::new(datastore.clone());
-    let register = |owner_type: &str, kind: ImageProxyKind| {
+    let register = |owner_type: ImageProxyOwnerType, kind: ImageProxyKind| {
         proxy.register_image_source(ImageProxyRegistration {
             upstream_url: Some("https://image.tmdb.org/t/p/w500/b.jpg".into()),
-            owner_type: Some(owner_type.into()),
+            owner_type: Some(owner_type),
             owner_id: Some(TITLE.into()),
             image_kind: kind,
-            fallback_class: "portrait".into(),
             default_variant: "w250".into(),
         })
     };
     let token_of = |url: String| url.split('/').rev().nth(1).unwrap().to_string();
-    let poster_token = token_of(register("title", ImageProxyKind::Poster));
-    let fanart_token = token_of(register("title", ImageProxyKind::Fanart));
-    let movie_token = token_of(register("movie", ImageProxyKind::Poster));
+    let poster_token = token_of(register(ImageProxyOwnerType::Title, ImageProxyKind::Poster));
+    let fanart_token = token_of(register(ImageProxyOwnerType::Title, ImageProxyKind::Fanart));
+    let movie_token = token_of(register(ImageProxyOwnerType::Movie, ImageProxyKind::Poster));
     proxy.flush_image_proxy_sources().await.unwrap();
     proxy.clear_image_proxy_memory();
     let source = proxy

@@ -84,9 +84,9 @@ mod tests {
     use sqlx::sqlite::SqlitePoolOptions;
 
     const SQLITE: &str =
-        include_str!("../../../../scryer/src/db/migrations/0394_optical_key_files.sql");
+        include_str!("../../../../scryer/src/db/migrations/0398_optical_key_files.sql");
     const POSTGRES: &str =
-        include_str!("../../../../scryer/src/db/postgres/migrations/0394_optical_key_files.sql");
+        include_str!("../../../../scryer/src/db/postgres/migrations/0398_optical_key_files.sql");
 
     #[test]
     fn key_file_schema_preserves_the_same_constraints_and_indexes() {

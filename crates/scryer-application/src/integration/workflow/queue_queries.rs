@@ -1602,7 +1602,54 @@ impl AppUseCase {
             stale,
         })
     }
+
+    /// The queued items (see [`download_queue_item_is_queued`]) of titles in
+    /// `library_ids` that `actor` may read the queue of, in queue order. The
+    /// read is the in-memory queue; it refuses as the queue page does when
+    /// `actor` holds the queue permission in no library. Items without a
+    /// title are left out: no library can be said to hold them.
+    pub(crate) async fn arr_compat_queued_items(
+        &self,
+        actor: &User,
+        library_ids: &HashSet<String>,
+    ) -> AppResult<Vec<DownloadQueueItem>> {
+        let allowed_library_ids = self.require_privileged_queue_library_ids(actor).await?;
+        let (_, model) = self.current_download_queue_read_model().await?;
+        let ordering = Self::legacy_download_queue_ordering(&model).await;
+        Ok(ordering
+            .iter()
+            .map(|index| &model.items[*index])
+            .filter(|item| {
+                item.title_id
+                    .as_deref()
+                    .and_then(|title_id| model.title_library_ids.get(title_id))
+                    .is_some_and(|library_id| {
+                        allowed_library_ids.contains(library_id) && library_ids.contains(library_id)
+                    })
+            })
+            .filter(|item| download_queue_item_is_queued(item))
+            .cloned()
+            .collect())
+    }
+
+    /// The [`arr_compat_queue_key`] of every item in the queue, or `None`
+    /// while the queue is not known to be complete: before its first read,
+    /// after a client read failed, or once it has gone stale.
+    pub(crate) async fn arr_compat_live_queue_keys(&self) -> AppResult<Option<HashSet<String>>> {
+        let (snapshot, model) = self.current_download_queue_read_model().await?;
+        if snapshot.stale_at(Utc::now()) {
+            return Ok(None);
+        }
+        Ok(Some(model.items.iter().map(arr_compat_queue_key).collect()))
+    }
 }
+
+/// The stable key of a queue item for the Sonarr/Radarr compatibility API:
+/// its download client and the client's own id for the job.
+pub(crate) fn arr_compat_queue_key(item: &DownloadQueueItem) -> String {
+    download_queue_item_key(item)
+}
+
 impl AppUseCase {
     async fn find_download_queue_item_raw(
         &self,

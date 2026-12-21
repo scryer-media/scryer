@@ -30,6 +30,8 @@ const zh_HK: LocaleDictionary = {
   "error.reason.ACQUISITION_RESOLVED_NZB_INVALID": "解析出的 NZB 位元組無效。",
   "error.reason.ACQUISITION_ROUTED_DOWNLOAD_CLIENT_NOT_FOUND":
     "找不到路由指定的下載客戶端。",
+  "error.reason.ACQUISITION_INFINIDYSK_API_KEY_REQUIRED":
+    "InfiniDysk 需要 API 密鑰。",
   "error.reason.ACQUISITION_SABNZBD_CREDENTIALS_REQUIRED":
     "SABnzbd 需要 API 密鑰或用戶名稱／密碼。",
   "error.reason.ACQUISITION_SCOPE_NOT_FOUND":
@@ -1139,6 +1141,10 @@ const zh_HK: LocaleDictionary = {
     "下載密碼重試正在等待核對。如果客戶端已不再有該工作，請移除此下載。",
   "titleDelete.refusal.recycle": "標題已刪除，但部分垃圾桶項目無法清除。",
   "titleDelete.refusal.retry": "目錄清理失敗。請取得新的預覽後再重試。",
+  "titleDelete.refusal.recycleBinChanged":
+    "資源回收筒已被開啟或關閉。請重新預覽並確認。",
+  "titleDelete.refusal.recycleBinDisabled":
+    "資源回收筒已關閉，因此沒有刪除任何內容。請重新預覽。",
   "settings.downloadClientHttpDownloadDir": "下載資料夾",
   "settings.downloadClientHttpDownloadDirHelp":
     "完成的檔案及其部分檔案的寫入位置（Scryer 看到的路徑）。此下載器的隊列儲存在其中的 .scryer-http 資料夾內。",
@@ -1152,6 +1158,8 @@ const zh_HK: LocaleDictionary = {
   "settings.downloadClientHttpBandwidthLimitHelp":
     "限制下載到本機的速度，由此客戶端的所有下載共用。留空或 0 表示不限制。",
   "settings.downloadClientTorboxApiKey": "API 權杖",
+  "settings.downloadClientInfinidyskApiKeyHelp":
+    "從 InfiniDysk 的「設定 → 下載用戶端」複製主機、連接埠和 API 金鑰。Scryer 必須能以相同路徑（或透過路徑對應）看到 InfiniDysk 的完成資料夾及其掛載。從 InfiniDysk 移除工作絕不會刪除掛載中的檔案。",
   "settings.downloadClientTorboxApiKeyHelp": "TorBox 帳戶的 API 權杖。",
   "settings.downloadClientTorboxCachedOnly": "僅限已快取",
   "settings.downloadClientTorboxCachedOnlyHelp": "拒絕 TorBox 尚未快取的下載。",
@@ -2956,6 +2964,9 @@ const zh_HK: LocaleDictionary = {
   "settings.personalizedDiscoveryLabel": "個性化發現",
   "settings.personalizedDiscoveryHelp":
     "將你的媒體庫摘要發送到元數據網關，讓發現頁可以根據你擁有的內容推薦條目。關閉後，發現頁僅使用公共資訊流。",
+  "settings.hiddenSubsystemsLabel": "功能",
+  "settings.hiddenSubsystemsHelp":
+    "關閉這裡沒有人使用的功能，它會從所有人的選單和搜尋中移除。這只改變顯示的內容：已設定的一切會繼續運作，不會刪除任何內容。",
   "settings.disabledFacetsLabel": "媒體類型",
   "settings.disabledFacetsHelp":
     "為所有人關閉某個媒體類型。它會從導覽、探索、搜尋與選擇器中消失，其搜尋、掃描與重新整理也會停止。已擁有的作品仍可存取。",
@@ -5893,6 +5904,9 @@ const zh_HK: LocaleDictionary = {
   "mediaFile.diagnosticsTruncated": "由於達到報告上限，省略了部分範圍或警告。",
   "mediaFile.subtitleCount": "{{count}} 個字幕",
   "mediaFile.delete": "刪除檔案",
+  "mediaFile.deletePermanently": "永久刪除",
+  "mediaFile.deleteRecycleHint":
+    "刪除會將檔案移到資源回收筒，可從中還原。其 .nfo 及字幕檔案保留在原處。",
   "mediaFile.markBad": "標記為不良",
   "mediaFile.markBadFile": "標記為不良：{{file}}",
   "mediaFile.numberedVersion": "檔案版本 {{number}}",
@@ -13952,8 +13966,6 @@ const zh_HK: LocaleDictionary = {
     "該待尋項目屬於另一個作品。請重新載入頁面後再試。",
   "error.reason.SETTINGS_CANNOT_REMOVE_QUALITY_PROFILE_ADDED_PROFILE_REFERENCES":
     "無法移除此質素設定檔，因為某個媒體庫在其主質素設定檔以外加入了它，或某個作品為它保留了檔案。",
-  "error.reason.INTERFACE_RELEASE_SEARCH_QUALITY_PROFILE_UNSUPPORTED":
-    "此搜尋無法選擇質素設定檔。請改用手動搜尋。",
   "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_AFTER_DOT":
     "重命名模板把 {quality_profile} 或包含它的可選分組緊接在點號之後。請改為在它前面加空格或短橫線。",
   "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_REQUIRED":
@@ -14044,15 +14056,22 @@ const zh_HK: LocaleDictionary = {
     "此作品沒有質素設定檔 {{name}}，或該質素設定檔已對此作品關閉。",
   "qualityProfiles.refusal.moveNotOnTitleNamed":
     "此作品沒有質素設定檔 {{name}}，或該質素設定檔已對此作品關閉。",
-  "qualityProfiles.search.label": "要搜尋的質素設定檔",
-  "qualityProfiles.title.heading": "質素設定檔",
   "qualityProfiles.title.help":
     "選擇此作品為哪些已加入的質素設定檔保留檔案。主質素設定檔一律適用。",
   "qualityProfiles.title.keepFiles": "為 {{name}} 保留檔案",
-  "qualityProfiles.title.offConfirm": "停止保留",
+  "qualityProfiles.newTitle.mainAlwaysOn": "一律開啟",
+  "qualityProfiles.newTitle.help":
+    "作品會連同其主質素設定檔和媒體庫加入的每個設定檔一併加入，並為每個設定檔保留一個檔案。關閉不需要保留檔案的設定檔。",
+  "qualityProfiles.newTitle.heading": "此作品保留檔案的質素設定檔",
+  "qualityProfiles.title.fromLibrary": "來自媒體庫",
+  "qualityProfiles.searchResults.filterLabel": "顯示結果",
+  "qualityProfiles.mainBadge": "主",
+  "qualityProfiles.autoSearch.forProfile": "搜尋 {{name}}",
+  "qualityProfiles.autoSearch.menuLabel": "選擇要搜尋的質素設定檔",
+  "qualityProfiles.title.offConfirm": "關閉",
   "qualityProfiles.title.offDescription":
-    "此作品將停止搜尋 {{name}}。此作品針對它的待尋項目和待處理版本會被取消，仍在進行的下載會等待手動導入。已為它保留的檔案仍留在磁碟上；不會刪除任何內容。",
-  "qualityProfiles.title.offTitle": "停止為 {{name}} 保留檔案？",
+    "此作品將停止搜尋 {{name}}。此作品針對它的待尋項目和待處理版本會被取消，仍在進行的下載會等待手動導入。你可以隨時重新開啟。",
+  "qualityProfiles.title.offTitle": "要為此作品關閉 {{name}} 嗎？",
   "qualityProfiles.title.ownChoice": "已為此作品設定",
   "qualityProfiles.title.saveFailed": "無法儲存質素設定檔選擇。",
   "qualityProfiles.title.useLibrary": "使用媒體庫設定",
@@ -15078,9 +15097,8 @@ const zh_HK: LocaleDictionary = {
   "error.reason.SUBTITLES_RESYNC_REFERENCE_INVALID": "這個參考不能用於此字幕。",
   "error.reason.SUBTITLES_RESYNC_AUDIO_TRACK_INVALID":
     "請選擇帶有語言資料的音軌。",
-  "settings.sub.cleanDownloaded": "清理下載的字幕",
-  "settings.sub.cleanDownloadedHelp":
-    "在儲存前，用已安裝的清理插件針對該語言的規則處理下載的 SRT 字幕。已在磁碟上的字幕不會被更改。",
+  "settings.sub.cleanDownloaded": "清理下載和上載的字幕",
+  "settings.sub.cleanDownloadedHelp": "在儲存前，用已安裝的清理插件針對該語言的規則處理下載或上載的 SRT 字幕。已在磁碟上的字幕不會被更改。",
   "subtitle.generated": "已產生",
   "subtitle.generate.title": "從圖像字幕產生字幕",
   "subtitle.generate.hint":
@@ -15265,6 +15283,45 @@ const zh_HK: LocaleDictionary = {
   "error.reason.OIDC_CODE_INVALID": "此登入已過期。請重新登入。",
   "error.reason.OIDC_NOT_LINKED_FOR_STEP_UP":
     "請先在個人檔案中連結供應商帳戶,再用它確認。",
+  "settings.sub.ocrTitle": "圖像字幕 OCR",
+  "settings.sub.ocrEnabled": "從圖像字幕產生文字字幕",
+  "settings.sub.ocrEnabledHelp": "當檔案帶有所需語言的 PGS 或 VobSub 字幕時，已安裝的 OCR 插件會讀取它，並將文字儲存在影片旁邊，而不是向提供者搜尋。新檔案和升級的檔案會即時讀取；已在媒體庫中的檔案會等待夜間執行。",
+  "settings.sub.ocrLanguages": "可讀取的語言：{{languages}}",
+  "settings.sub.ocrLanguagesAny": "已安裝的插件可讀取其擁有模型的所有語言。",
+  "settings.sub.ocrBacklogTime": "夜間開始時間",
+  "settings.sub.ocrBacklogHours": "執行時長（小時）",
+  "settings.sub.ocrBacklogHelp": "已在媒體庫中的檔案會由開始時間起逐個讀取，直到執行時長結束。其餘檔案等待下一晚。",
+  "settings.sub.ocrModelNote": "某種語言的第一個檔案會下載該語言的模型，這可能需要幾分鐘。",
+  "settings.sub.ocrPluginRequiredTitle": "需要 OCR 插件",
+  "settings.sub.ocrPluginRequiredDescription": "安裝 {{plugin}} 以從圖像字幕產生文字字幕。",
+  "settings.sub.ocrPluginUnavailable": "插件目錄中沒有 OCR 插件。",
+  "settings.sub.ocrPluginDisabled": "OCR 插件已安裝但已停用。請在「插件」中啟用它，以從圖像字幕產生文字字幕。",
+  "settings.sub.ocrPluginBlocked": "無法安裝 OCR 插件：{{reason}}",
+  "subtitle.tools.cleanup": "修正 OCR 錯誤",
+  "subtitle.tools.cleanupHelp": "用已安裝的清理插件針對該語言的規則處理此字幕，並預覽結果。按「套用」即可保留。",
+  "subtitle.tools.cleanupChanges": "已更改的行：{{count}}",
+  "subtitleMissing.ocrImmediate": "等待 OCR",
+  "subtitleMissing.ocrBacklog": "夜間 OCR",
+  "subtitleMissing.ocrFailed": "OCR 失敗",
+  "subtitleMissing.ocrFilter": "OCR 狀態",
+  "subtitleMissing.ocrAll": "所有 OCR 狀態",
+  "subtitleMissing.ocrNone": "沒有 OCR",
+  "jobs.builtin.SubtitleOcrBacklog.name": "圖像字幕 OCR",
+  "jobs.builtin.SubtitleOcrBacklog.description": "從等待 OCR 的檔案的圖像字幕軌逐個產生文字字幕，直到執行時長結束。",
+  "jobs.builtinText.Daily_at_the_OCR_start_time_for_the_OCR_run_length": "每天於 OCR 開始時間執行，持續 OCR 執行時長",
+  "activity.jobs.services.subtitleOcrSchedule": "圖像字幕 OCR",
+  "activity.jobs.subtitleOcrOutcome.windowEnded": "執行時長結束時已停止；其餘檔案等待下次執行",
+  "activity.jobs.subtitleOcrOutcome.filesFailed": "部分檔案失敗；改為向提供者搜尋這些檔案的字幕",
+  "error.reason.SUBTITLES_GENERATE_DISABLED": "字幕設定中已關閉圖像字幕 OCR。",
+  "error.reason.SUBTITLES_GENERATE_NO_TEXT": "未能在此圖像字幕中識別出文字。",
+  "error.reason.SUBTITLES_GENERATE_OUTPUT_TOO_LARGE": "識別出的字幕超過了允許的大小。",
+  "error.reason.SUBTITLES_GENERATE_TIMED_OUT": "讀取此圖像字幕耗時過長，已停止。",
+  "error.reason.SUBTITLES_GENERATE_FAILED": "OCR 插件無法從此圖像字幕產生字幕。",
+  "error.reason.SUBTITLES_CLEANUP_LANGUAGE_UNSUPPORTED": "沒有已安裝的清理插件針對此字幕的語言提供規則。",
+  "error.reason.SUBTITLES_CLEANUP_FORMAT_UNSUPPORTED": "只能清理 SRT 字幕。",
+  "error.reason.SUBTITLES_CLEANUP_FAILED": "清理插件無法清理此字幕。",
+  "error.reason.SETTINGS_SUBTITLE_OCR_BACKLOG_TIME_INVALID": "OCR 開始時間必須是 HH:MM 格式的時間。",
+  "error.reason.SETTINGS_SUBTITLE_OCR_BACKLOG_HOURS_OUT_OF_RANGE": "OCR 執行時長必須在 1 至 24 小時之間。",
   "transcoding.tab.optical": "光碟",
   "activity.optical": "光碟",
   "optical.settings.title": "光碟",

@@ -587,6 +587,8 @@ const el: LocaleDictionary = {
     "Τα byte του NZB που επιλύθηκε δεν είναι έγκυρα.",
   "error.reason.ACQUISITION_ROUTED_DOWNLOAD_CLIENT_NOT_FOUND":
     "Δεν βρέθηκε το πρόγραμμα λήψης της δρομολόγησης.",
+  "error.reason.ACQUISITION_INFINIDYSK_API_KEY_REQUIRED":
+    "Το InfiniDysk απαιτεί κλειδί API.",
   "error.reason.ACQUISITION_SABNZBD_CREDENTIALS_REQUIRED":
     "Το SABnzbd απαιτεί κλειδί API ή όνομα χρήστη/κωδικό πρόσβασης.",
   "error.reason.ACQUISITION_SCOPE_NOT_FOUND":
@@ -4766,6 +4768,10 @@ const el: LocaleDictionary = {
     "Ο τίτλος διαγράφηκε, αλλά ορισμένες εγγραφές του κάδου ανακύκλωσης δεν μπόρεσαν να εκκαθαριστούν.",
   "titleDelete.refusal.retry":
     "Ο καθαρισμός του καταλόγου απέτυχε. Κάντε νέα προεπισκόπηση πριν δοκιμάσετε ξανά.",
+  "titleDelete.refusal.recycleBinChanged":
+    "Ο κάδος ανακύκλωσης ενεργοποιήθηκε ή απενεργοποιήθηκε. Κάντε ξανά προεπισκόπηση και επιβεβαιώστε.",
+  "titleDelete.refusal.recycleBinDisabled":
+    "Ο κάδος ανακύκλωσης είναι απενεργοποιημένος, οπότε δεν διαγράφηκε τίποτα. Κάντε ξανά προεπισκόπηση.",
   "settings.downloadClientHttpDownloadDir": "Φάκελος λήψεων",
   "settings.downloadClientHttpDownloadDirHelp":
     "Πού γράφονται τα ολοκληρωμένα αρχεία και τα μερικά τους, όπως τα βλέπει το Scryer. Το Scryer κρατά την ουρά αυτού του προγράμματος λήψης σε φάκελο .scryer-http μέσα σε αυτόν.",
@@ -4780,6 +4786,8 @@ const el: LocaleDictionary = {
   "settings.downloadClientHttpBandwidthLimitHelp":
     "Περιορίζει τη λήψη σε αυτό το μηχάνημα, κοινό για όλες τις λήψεις αυτού του προγράμματος. Κενό ή 0 σημαίνει απεριόριστο.",
   "settings.downloadClientTorboxApiKey": "Διακριτικό API",
+  "settings.downloadClientInfinidyskApiKeyHelp":
+    "Αντιγράψτε τον host, τη θύρα και το κλειδί API από τις Ρυθμίσεις → Πρόγραμμα λήψης στο InfiniDysk. Το Scryer πρέπει να βλέπει τον φάκελο ολοκληρωμένων λήψεων του InfiniDysk και την προσάρτησή του στις ίδιες διαδρομές ή μέσω αντιστοίχισης διαδρομής. Η αφαίρεση μιας εργασίας από το InfiniDysk δεν διαγράφει ποτέ τα αρχεία της από την προσάρτηση.",
   "settings.downloadClientTorboxApiKeyHelp":
     "Το διακριτικό API του λογαριασμού TorBox.",
   "settings.downloadClientTorboxCachedOnly": "Μόνο από την κρυφή μνήμη",
@@ -6700,6 +6708,9 @@ const el: LocaleDictionary = {
   "settings.personalizedDiscoveryLabel": "Εξατομικευμένη ανακάλυψη",
   "settings.personalizedDiscoveryHelp":
     "Στέλνει μια σύνοψη της βιβλιοθήκης σας στην πύλη μεταδεδομένων, ώστε η Ανακάλυψη να προτείνει τίτλους με βάση όσα έχετε. Απενεργοποιήστε το για να περιορίσετε την Ανακάλυψη μόνο σε δημόσιες ροές.",
+  "settings.hiddenSubsystemsLabel": "Λειτουργίες",
+  "settings.hiddenSubsystemsHelp":
+    "Απενεργοποιήστε μια λειτουργία που δεν χρησιμοποιεί κανείς εδώ, για να αφαιρεθεί από τα μενού και την αναζήτηση για όλους. Αλλάζει μόνο ό,τι εμφανίζεται: ό,τι έχει ήδη ρυθμιστεί συνεχίζει να εκτελείται και τίποτα δεν διαγράφεται.",
   "settings.disabledFacetsLabel": "Τύποι πολυμέσων",
   "settings.disabledFacetsHelp":
     "Απενεργοποιήστε έναν τύπο πολυμέσων για όλους. Αφαιρείται από την πλοήγηση, την ανακάλυψη, την αναζήτηση και τους επιλογείς, και σταματούν οι αναζητήσεις, οι σαρώσεις και οι ανανεώσεις του. Οι τίτλοι που ήδη έχετε παραμένουν προσβάσιμοι.",
@@ -9717,6 +9728,9 @@ const el: LocaleDictionary = {
     "Ορισμένα εύρη ή προειδοποιήσεις παραλείφθηκαν επειδή συμπληρώθηκε το όριο της αναφοράς.",
   "mediaFile.subtitleCount": "Υπότιτλοι: {{count}}",
   "mediaFile.delete": "Διαγραφή αρχείου",
+  "mediaFile.deletePermanently": "Οριστική διαγραφή",
+  "mediaFile.deleteRecycleHint":
+    "Η διαγραφή μετακινεί το αρχείο στον κάδο ανακύκλωσης, από όπου μπορεί να επαναφερθεί. Τα αρχεία .nfo και υποτίτλων του παραμένουν στη θέση τους.",
   "mediaFile.markBad": "Σήμανση ως προβληματικό",
   "mediaFile.markBadFile": "Σήμανση ως προβληματικό: {{file}}",
   "mediaFile.numberedVersion": "Έκδοση αρχείου {{number}}",
@@ -15846,8 +15860,6 @@ const el: LocaleDictionary = {
     "Αυτό το ζητούμενο στοιχείο ανήκει σε άλλο τίτλο. Φορτώστε ξανά τη σελίδα και δοκιμάστε ξανά.",
   "error.reason.SETTINGS_CANNOT_REMOVE_QUALITY_PROFILE_ADDED_PROFILE_REFERENCES":
     "Αυτό το προφίλ ποιότητας δεν μπορεί να αφαιρεθεί, επειδή μια βιβλιοθήκη το προσθέτει δίπλα στο κύριο προφίλ ποιότητάς της ή ένας τίτλος διατηρεί αρχεία σε αυτό.",
-  "error.reason.INTERFACE_RELEASE_SEARCH_QUALITY_PROFILE_UNSUPPORTED":
-    "Αυτή η αναζήτηση δεν μπορεί να επιλέξει προφίλ ποιότητας. Χρησιμοποιήστε τη διαδραστική αναζήτηση.",
   "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_AFTER_DOT":
     "Το πρότυπο μετονομασίας βάζει το {quality_profile}, ή την προαιρετική ομάδα που το περιέχει, αμέσως μετά από τελεία. Βάλτε κενό ή παύλα πριν από αυτό.",
   "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_REQUIRED":
@@ -15944,15 +15956,25 @@ const el: LocaleDictionary = {
     "Αυτός ο τίτλος δεν έχει το προφίλ ποιότητας {{name}} ή είναι απενεργοποιημένο για αυτόν τον τίτλο.",
   "qualityProfiles.refusal.moveNotOnTitleNamed":
     "Αυτός ο τίτλος δεν έχει το προφίλ ποιότητας {{name}} ή είναι απενεργοποιημένο για αυτόν τον τίτλο.",
-  "qualityProfiles.search.label": "Προφίλ ποιότητας για αναζήτηση",
-  "qualityProfiles.title.heading": "Προφίλ ποιότητας",
   "qualityProfiles.title.help":
     "Επιλέξτε για ποια πρόσθετα προφίλ ποιότητας διατηρεί αρχεία αυτός ο τίτλος. Το κύριο προφίλ ποιότητας ισχύει πάντα.",
   "qualityProfiles.title.keepFiles": "Διατήρηση αρχείων για {{name}}",
-  "qualityProfiles.title.offConfirm": "Διακοπή διατήρησης αρχείων",
+  "qualityProfiles.newTitle.mainAlwaysOn": "Πάντα ενεργό",
+  "qualityProfiles.newTitle.help":
+    "Ο τίτλος προστίθεται με το κύριο προφίλ ποιότητάς του και κάθε προφίλ που προσθέτει η βιβλιοθήκη του, και διατηρεί ένα αρχείο για το καθένα. Απενεργοποιήστε όσα δεν πρέπει να διατηρεί αρχεία.",
+  "qualityProfiles.newTitle.heading":
+    "Προφίλ ποιότητας για τα οποία ο τίτλος διατηρεί αρχεία",
+  "qualityProfiles.title.fromLibrary": "Από τη βιβλιοθήκη",
+  "qualityProfiles.searchResults.filterLabel": "Αποτελέσματα για",
+  "qualityProfiles.mainBadge": "Κύριο",
+  "qualityProfiles.autoSearch.forProfile": "Αναζήτηση για {{name}}",
+  "qualityProfiles.autoSearch.menuLabel":
+    "Για ποιο προφίλ ποιότητας να γίνει αναζήτηση",
+  "qualityProfiles.title.offConfirm": "Απενεργοποίηση",
   "qualityProfiles.title.offDescription":
-    "Αυτός ο τίτλος σταματά την αναζήτηση για το προφίλ {{name}}. Τα ζητούμενα στοιχεία και οι εκκρεμείς κυκλοφορίες του τίτλου για αυτό ακυρώνονται, και μια λήψη σε εξέλιξη για αυτό περιμένει χειροκίνητη εισαγωγή. Τα αρχεία που διατηρούνται ήδη για αυτό μένουν στον δίσκο· δεν διαγράφεται τίποτα.",
-  "qualityProfiles.title.offTitle": "Διακοπή διατήρησης αρχείων για {{name}};",
+    "Αυτός ο τίτλος σταματά την αναζήτηση για το προφίλ {{name}}. Τα ζητούμενα στοιχεία και οι εκκρεμείς κυκλοφορίες του για αυτό ακυρώνονται, και μια λήψη σε εξέλιξη για αυτό περιμένει χειροκίνητη εισαγωγή. Μπορείτε να το ενεργοποιήσετε ξανά οποιαδήποτε στιγμή.",
+  "qualityProfiles.title.offTitle":
+    "Απενεργοποίηση του {{name}} για αυτόν τον τίτλο;",
   "qualityProfiles.title.ownChoice": "Ορισμός για αυτόν τον τίτλο",
   "qualityProfiles.title.saveFailed":
     "Δεν ήταν δυνατή η αποθήκευση της επιλογής προφίλ ποιότητας.",
@@ -17109,9 +17131,8 @@ const el: LocaleDictionary = {
     "Αυτή η αναφορά δεν μπορεί να χρησιμοποιηθεί για αυτούς τους υπότιτλους.",
   "error.reason.SUBTITLES_RESYNC_AUDIO_TRACK_INVALID":
     "Επιλέξτε ένα κομμάτι ήχου που έχει γλώσσα.",
-  "settings.sub.cleanDownloaded": "Καθαρισμός υποτίτλων που λήφθηκαν",
-  "settings.sub.cleanDownloadedHelp":
-    "Περνά έναν υπότιτλο SRT που λήφθηκε από τους κανόνες ενός εγκατεστημένου plugin καθαρισμού για τη γλώσσα του πριν αποθηκευτεί. Οι υπότιτλοι που υπάρχουν ήδη στον δίσκο δεν αλλάζουν.",
+  "settings.sub.cleanDownloaded": "Καθαρισμός υποτίτλων που λήφθηκαν ή μεταφορτώθηκαν",
+  "settings.sub.cleanDownloadedHelp": "Περνά έναν υπότιτλο SRT που λήφθηκε ή μεταφορτώθηκε από τους κανόνες ενός εγκατεστημένου plugin καθαρισμού για τη γλώσσα του πριν αποθηκευτεί. Οι υπότιτλοι που υπάρχουν ήδη στον δίσκο δεν αλλάζουν.",
   "subtitle.generated": "Δημιουργήθηκε",
   "subtitle.generate.title": "Δημιουργία υποτίτλων από υποτίτλους εικόνας",
   "subtitle.generate.hint":
@@ -17322,6 +17343,45 @@ const el: LocaleDictionary = {
   "error.reason.OIDC_CODE_INVALID": "Αυτή η σύνδεση έληξε. Συνδεθείτε ξανά.",
   "error.reason.OIDC_NOT_LINKED_FOR_STEP_UP":
     "Συνδέστε έναν λογαριασμό παρόχου στο προφίλ σας πριν επιβεβαιώσετε με αυτόν.",
+  "settings.sub.ocrTitle": "OCR υποτίτλων εικόνας",
+  "settings.sub.ocrEnabled": "Δημιουργία υποτίτλων κειμένου από υποτίτλους εικόνας",
+  "settings.sub.ocrEnabledHelp": "Όταν ένα αρχείο έχει υπότιτλο PGS ή VobSub σε μια ζητούμενη γλώσσα, ένα εγκατεστημένο plugin OCR τον διαβάζει και αποθηκεύει το κείμενο δίπλα στο βίντεο, αντί για αναζήτηση στους παρόχους. Τα νέα και αναβαθμισμένα αρχεία διαβάζονται αμέσως· τα αρχεία που είναι ήδη στη βιβλιοθήκη περιμένουν τη νυχτερινή εκτέλεση.",
+  "settings.sub.ocrLanguages": "Γλώσσες που μπορεί να διαβάσει: {{languages}}",
+  "settings.sub.ocrLanguagesAny": "Το εγκατεστημένο plugin διαβάζει κάθε γλώσσα για την οποία έχει μοντέλο.",
+  "settings.sub.ocrBacklogTime": "Ώρα έναρξης τη νύχτα",
+  "settings.sub.ocrBacklogHours": "Διάρκεια εκτέλεσης σε ώρες",
+  "settings.sub.ocrBacklogHelp": "Τα αρχεία που είναι ήδη στη βιβλιοθήκη διαβάζονται ένα ένα από την ώρα έναρξης μέχρι να λήξει η διάρκεια εκτέλεσης. Τα υπόλοιπα περιμένουν την επόμενη νύχτα.",
+  "settings.sub.ocrModelNote": "Το πρώτο αρχείο σε μια γλώσσα κατεβάζει το μοντέλο για αυτή τη γλώσσα, κάτι που μπορεί να πάρει μερικά λεπτά.",
+  "settings.sub.ocrPluginRequiredTitle": "Απαιτείται plugin OCR",
+  "settings.sub.ocrPluginRequiredDescription": "Εγκαταστήστε το {{plugin}} για να δημιουργείτε υποτίτλους κειμένου από υποτίτλους εικόνας.",
+  "settings.sub.ocrPluginUnavailable": "Το plugin OCR δεν είναι διαθέσιμο στον κατάλογο plugin.",
+  "settings.sub.ocrPluginDisabled": "Το plugin OCR είναι εγκατεστημένο αλλά ανενεργό. Ενεργοποιήστε το στα Πρόσθετα για να δημιουργείτε υποτίτλους κειμένου από υποτίτλους εικόνας.",
+  "settings.sub.ocrPluginBlocked": "Το plugin OCR δεν μπορεί να εγκατασταθεί: {{reason}}",
+  "subtitle.tools.cleanup": "Διόρθωση σφαλμάτων OCR",
+  "subtitle.tools.cleanupHelp": "Περνά αυτόν τον υπότιτλο από τους κανόνες ενός εγκατεστημένου plugin καθαρισμού για τη γλώσσα του και δείχνει προεπισκόπηση του αποτελέσματος. Το κουμπί Εφαρμογή το κρατά.",
+  "subtitle.tools.cleanupChanges": "Γραμμές που άλλαξαν: {{count}}",
+  "subtitleMissing.ocrImmediate": "Σε αναμονή για OCR",
+  "subtitleMissing.ocrBacklog": "Νυχτερινό OCR",
+  "subtitleMissing.ocrFailed": "Το OCR απέτυχε",
+  "subtitleMissing.ocrFilter": "Κατάσταση OCR",
+  "subtitleMissing.ocrAll": "Όλες οι καταστάσεις OCR",
+  "subtitleMissing.ocrNone": "Χωρίς OCR",
+  "jobs.builtin.SubtitleOcrBacklog.name": "OCR υποτίτλων εικόνας",
+  "jobs.builtin.SubtitleOcrBacklog.description": "Δημιουργεί υποτίτλους κειμένου από τα κομμάτια υποτίτλων εικόνας των αρχείων που περιμένουν OCR, ένα ένα, μέχρι να λήξει η διάρκεια εκτέλεσης.",
+  "jobs.builtinText.Daily_at_the_OCR_start_time_for_the_OCR_run_length": "Καθημερινά στην ώρα έναρξης του OCR, για τη διάρκεια εκτέλεσης του OCR",
+  "activity.jobs.services.subtitleOcrSchedule": "OCR υποτίτλων εικόνας",
+  "activity.jobs.subtitleOcrOutcome.windowEnded": "Σταμάτησε όταν έληξε η διάρκεια εκτέλεσης· τα υπόλοιπα περιμένουν την επόμενη εκτέλεση",
+  "activity.jobs.subtitleOcrOutcome.filesFailed": "Ορισμένα αρχεία απέτυχαν· για αυτά γίνεται αντί γι' αυτό αναζήτηση στους παρόχους",
+  "error.reason.SUBTITLES_GENERATE_DISABLED": "Το OCR υποτίτλων εικόνας είναι απενεργοποιημένο στις ρυθμίσεις υποτίτλων.",
+  "error.reason.SUBTITLES_GENERATE_NO_TEXT": "Δεν αναγνωρίστηκε κείμενο σε αυτόν τον υπότιτλο εικόνας.",
+  "error.reason.SUBTITLES_GENERATE_OUTPUT_TOO_LARGE": "Ο υπότιτλος που αναγνωρίστηκε είναι μεγαλύτερος από το επιτρεπόμενο μέγεθος.",
+  "error.reason.SUBTITLES_GENERATE_TIMED_OUT": "Η ανάγνωση αυτού του υπότιτλου εικόνας κράτησε πολύ και διακόπηκε.",
+  "error.reason.SUBTITLES_GENERATE_FAILED": "Το plugin OCR δεν μπόρεσε να δημιουργήσει υποτίτλους από αυτόν τον υπότιτλο εικόνας.",
+  "error.reason.SUBTITLES_CLEANUP_LANGUAGE_UNSUPPORTED": "Κανένα εγκατεστημένο plugin καθαρισμού δεν έχει κανόνες για τη γλώσσα αυτού του υπότιτλου.",
+  "error.reason.SUBTITLES_CLEANUP_FORMAT_UNSUPPORTED": "Μόνο υπότιτλοι SRT μπορούν να καθαριστούν.",
+  "error.reason.SUBTITLES_CLEANUP_FAILED": "Το plugin καθαρισμού δεν μπόρεσε να καθαρίσει αυτόν τον υπότιτλο.",
+  "error.reason.SETTINGS_SUBTITLE_OCR_BACKLOG_TIME_INVALID": "Η ώρα έναρξης του OCR πρέπει να είναι ώρα της ημέρας στη μορφή HH:MM.",
+  "error.reason.SETTINGS_SUBTITLE_OCR_BACKLOG_HOURS_OUT_OF_RANGE": "Η διάρκεια εκτέλεσης του OCR πρέπει να είναι από 1 έως 24 ώρες.",
   "transcoding.tab.optical": "Οπτικοί δίσκοι",
   "activity.optical": "Οπτικοί δίσκοι",
   "optical.settings.title": "Οπτικοί δίσκοι",

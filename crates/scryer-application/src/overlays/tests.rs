@@ -471,10 +471,9 @@ fn only_title_poster_proxy_sources_carry_overlays() {
         crate::ImageProxySourceRecord {
             token: "token".into(),
             upstream_url: Some("https://image.tmdb.org/t/p/w500/a.jpg".into()),
-            owner_type: owner_type.map(str::to_string),
+            owner_type: owner_type.map(|code| crate::ImageProxyOwnerType::from_code(code).unwrap()),
             owner_id: owner_id.map(str::to_string),
-            image_kind: kind.into(),
-            fallback_class: "portrait".into(),
+            image_kind: crate::ImageProxyKind::from_code(kind).unwrap(),
             last_seen_at: chrono::Utc::now(),
         }
     };
@@ -499,10 +498,9 @@ fn only_episode_still_proxy_sources_are_served_from_masters() {
         crate::ImageProxySourceRecord {
             token: "token".into(),
             upstream_url: Some("https://image.tmdb.org/t/p/w300/a.jpg".into()),
-            owner_type: owner_type.map(str::to_string),
+            owner_type: owner_type.map(|code| crate::ImageProxyOwnerType::from_code(code).unwrap()),
             owner_id: owner_id.map(str::to_string),
-            image_kind: kind.into(),
-            fallback_class: "landscape".into(),
+            image_kind: crate::ImageProxyKind::from_code(kind).unwrap(),
             last_seen_at: chrono::Utc::now(),
         }
     };

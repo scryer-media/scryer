@@ -40,6 +40,7 @@ import { useNavigationBadges } from "@/lib/hooks/use-navigation-badges";
 import { useAutoBackupNotice } from "@/lib/hooks/use-auto-backup-notice";
 import { useConfigStepUp } from "@/lib/hooks/use-config-step-up";
 import { useTranscodingAvailable } from "@/lib/hooks/use-transcoding-available";
+import { useHiddenSubsystems } from "@/lib/subsystems/use-subsystems";
 
 import { TranslateContext } from "@/lib/context/translate-context";
 import { GlobalStatusContext } from "@/lib/context/global-status-context";
@@ -1454,6 +1455,7 @@ function AuthenticatedHomePage({
   const viewingBackupsSettings =
     view === "settings" && settingsSection === "backups";
   const transcodingAvailable = useTranscodingAvailable();
+  const hiddenSubsystems = useHiddenSubsystems();
   const globalSearchRouteCommands = useMemo(
     () =>
       buildRouteCommands({
@@ -1462,6 +1464,7 @@ function AuthenticatedHomePage({
         facets: facetVisibility.facets,
         personalListsRefused,
         transcodingAvailable,
+        hiddenSubsystems,
         activityImportCount: manualImportRequiredCount,
         onNavigate: navigateTo,
         onNavigatePath: (path: string) => navigate(path),
@@ -1469,6 +1472,7 @@ function AuthenticatedHomePage({
     [
       authenticatedUser,
       facetVisibility.facets,
+      hiddenSubsystems,
       manualImportRequiredCount,
       navigate,
       navigateTo,

@@ -93,6 +93,124 @@ pub struct SubtitleMissingRow {
     /// time one of its missing languages is out of its nothing-found
     /// backoff, or the epoch when one has none.
     pub due_at: DateTime<Utc>,
+    /// Whether OCR of an image track serves the file, and how; `None` when
+    /// it does not.
+    pub ocr_state: Option<SubtitleOcrState>,
+    /// The subtitle reason code of the last OCR failure, while the state is
+    /// [`SubtitleOcrState::Failed`].
+    pub ocr_failure_reason: Option<String>,
+}
+
+/// How OCR of an image subtitle track serves a missing row.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum SubtitleOcrState {
+    /// The file was just imported, analysed or upgraded: OCR runs now.
+    Immediate,
+    /// OCR waits for the nightly backlog run.
+    Backlog,
+    /// OCR failed; providers are searched instead until the file is
+    /// analysed again.
+    Failed,
+}
+
+impl SubtitleOcrState {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Immediate => "immediate",
+            Self::Backlog => "backlog",
+            Self::Failed => "failed",
+        }
+    }
+
+    pub fn parse(value: &str) -> Option<Self> {
+        match value {
+            "immediate" => Some(Self::Immediate),
+            "backlog" => Some(Self::Backlog),
+            "failed" => Some(Self::Failed),
+            _ => None,
+        }
+    }
+
+    /// Whether OCR, not a provider search, is to make the subtitle.
+    pub fn waits_for_ocr(self) -> bool {
+        matches!(self, Self::Immediate | Self::Backlog)
+    }
+}
+
+/// Which missing rows the Wanted page keeps by their OCR state.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum SubtitleMissingOcrFilter {
+    /// Every row.
+    #[default]
+    Any,
+    /// Rows in this OCR state.
+    State(SubtitleOcrState),
+    /// Rows OCR does not serve.
+    None,
+}
+
+impl SubtitleMissingOcrFilter {
+    /// Whether `state` passes the filter.
+    pub fn keeps(self, state: Option<SubtitleOcrState>) -> bool {
+        match self {
+            Self::Any => true,
+            Self::State(wanted) => state == Some(wanted),
+            Self::None => state.is_none(),
+        }
+    }
+}
+
+/// What named the titles a recompute works out, so a row OCR serves knows
+/// whether its file is new.
+#[derive(Clone, Debug, Default)]
+pub struct SubtitleOcrOrigin {
+    /// Titles a file was imported into, analysed or upgraded in: their new
+    /// rows are served now.
+    pub titles: HashSet<String>,
+    /// Files analysed again or put in place by an upgrade: served now, even
+    /// after a failure.
+    pub files: HashSet<String>,
+}
+
+/// The OCR state of each computed row: the rule that a new file is served
+/// now, a row waiting or failed keeps its state, and anything else waits for
+/// the nightly run. A row OCR cannot serve, or any row while OCR is off, has
+/// none.
+pub(crate) fn assign_ocr_states(
+    computed: &mut [SubtitleMissingRow],
+    current: &[SubtitleMissingRow],
+    files: &HashMap<&str, &TitleMediaFile>,
+    origin: &SubtitleOcrOrigin,
+    ocr_enabled: bool,
+) {
+    let current = current
+        .iter()
+        .map(|row| (row.media_file_id.as_str(), row))
+        .collect::<HashMap<_, _>>();
+    for row in computed {
+        let eligible = ocr_enabled
+            && files.get(row.media_file_id.as_str()).is_some_and(|file| {
+                row.missing
+                    .iter()
+                    .any(|pref| super::generation::ocr_source_for(file, pref).is_some())
+            });
+        let (state, reason) = if !eligible {
+            (None, None)
+        } else if origin.files.contains(&row.media_file_id) {
+            (Some(SubtitleOcrState::Immediate), None)
+        } else if let Some(existing) = current
+            .get(row.media_file_id.as_str())
+            .filter(|existing| existing.ocr_state.is_some())
+        {
+            (existing.ocr_state, existing.ocr_failure_reason.clone())
+        } else if origin.titles.contains(&row.title_id) {
+            (Some(SubtitleOcrState::Immediate), None)
+        } else {
+            (Some(SubtitleOcrState::Backlog), None)
+        };
+        row.ocr_state = state;
+        row.ocr_failure_reason = reason;
+    }
 }
 
 /// Where a page of due rows continues.
@@ -315,6 +433,8 @@ pub(crate) fn missing_rows_for_title(
             sort_title: subtitle_missing_sort_title(&title.name),
             missing,
             due_at,
+            ocr_state: None,
+            ocr_failure_reason: None,
         });
     }
     out
@@ -340,6 +460,12 @@ pub(crate) fn diff_missing_rows(
     let mut removed = current.into_keys().collect::<Vec<_>>();
     removed.sort();
     (upserts, removed)
+}
+
+/// What one recompute knows about OCR.
+pub(crate) struct OcrPass<'a> {
+    enabled: bool,
+    origin: &'a SubtitleOcrOrigin,
 }
 
 /// A version for marks and rebuild requests: later requests get larger
@@ -419,6 +545,18 @@ impl AppUseCase {
     /// changed. Returns how many rows were written or removed.
     #[doc(hidden)]
     pub async fn recompute_subtitle_missing(&self, title_ids: &[String]) -> AppResult<usize> {
+        self.recompute_subtitle_missing_from(title_ids, &SubtitleOcrOrigin::default())
+            .await
+    }
+
+    /// As [`Self::recompute_subtitle_missing`], for titles `origin` says
+    /// how they were named.
+    #[doc(hidden)]
+    pub async fn recompute_subtitle_missing_from(
+        &self,
+        title_ids: &[String],
+        origin: &SubtitleOcrOrigin,
+    ) -> AppResult<usize> {
         if title_ids.is_empty() {
             return Ok(0);
         }
@@ -427,6 +565,10 @@ impl AppUseCase {
         let providers_keys = self.subtitle_providers_keys().await?;
         let policy = EmbeddedSubtitlePolicy {
             count_image_streams: self.count_embedded_image_subtitles().await?,
+        };
+        let ocr = OcrPass {
+            enabled: self.subtitle_ocr_enabled().await?,
+            origin,
         };
         let mut written = 0;
         let mut seen = HashSet::new();
@@ -438,7 +580,7 @@ impl AppUseCase {
         for page in title_ids.chunks(SUBTITLE_MISSING_TITLE_PAGE) {
             resolver.load_titles(repo.as_ref(), page).await?;
             written += self
-                .recompute_subtitle_missing_page(&resolver, &providers_keys, policy, page)
+                .recompute_subtitle_missing_page(&resolver, &providers_keys, policy, &ocr, page)
                 .await?;
         }
         Ok(written)
@@ -449,6 +591,7 @@ impl AppUseCase {
         resolver: &SubtitleProfileResolver,
         providers_keys: &HashMap<String, String>,
         policy: EmbeddedSubtitlePolicy,
+        ocr: &OcrPass<'_>,
         title_ids: &[String],
     ) -> AppResult<usize> {
         let repo = &self.services.workflow.subtitle_wanted;
@@ -541,12 +684,29 @@ impl AppUseCase {
                 policy,
             ));
         }
+        let files_by_id = files
+            .iter()
+            .map(|file| (file.id.as_str(), file))
+            .collect::<HashMap<_, _>>();
+        assign_ocr_states(
+            &mut computed,
+            &current,
+            &files_by_id,
+            ocr.origin,
+            ocr.enabled,
+        );
         let (upserts, removed) = diff_missing_rows(current, computed);
         if upserts.is_empty() && removed.is_empty() {
             return Ok(0);
         }
         repo.apply_subtitle_missing_changes(&upserts, &removed)
             .await?;
+        if upserts
+            .iter()
+            .any(|row| row.ocr_state == Some(SubtitleOcrState::Immediate))
+        {
+            self.runtime.plugins.subtitle_ocr_wake.notify_one();
+        }
         Ok(upserts.len() + removed.len())
     }
 
@@ -731,6 +891,25 @@ fn titles_named_by(events: &[DomainEvent]) -> Vec<String> {
     titles.into_iter().collect()
 }
 
+/// The titles and files a batch of events says are new to OCR: files
+/// imported, analysed again, or put in place by an upgrade.
+fn ocr_origin_of(events: &[DomainEvent]) -> SubtitleOcrOrigin {
+    let mut origin = SubtitleOcrOrigin::default();
+    for event in events {
+        let file = match &event.payload {
+            DomainEventPayload::MediaFileImported(_) => None,
+            DomainEventPayload::MediaFileAnalyzed(data) => Some(data.file_id.clone()),
+            DomainEventPayload::MediaFileUpgraded(data) => data.current_file_id.clone(),
+            _ => continue,
+        };
+        if let Some(title_id) = &event.title_id {
+            origin.titles.insert(title_id.clone());
+        }
+        origin.files.extend(file);
+    }
+    origin
+}
+
 /// Read the events after `offset` and work out the titles they name. Returns
 /// the sequence read up to. Where sequences commit in order, that is past
 /// every event in the log when the drain started, followed or not, so the
@@ -760,7 +939,7 @@ async fn drain_subtitle_missing_events(app: &AppUseCase, mut offset: i64) -> App
         let Some(last) = batch.iter().map(|event| event.sequence).max() else {
             return Ok(offset.max(head));
         };
-        app.recompute_subtitle_missing(&titles_named_by(&batch))
+        app.recompute_subtitle_missing_from(&titles_named_by(&batch), &ocr_origin_of(&batch))
             .await?;
         offset = last;
         events
@@ -1011,19 +1190,21 @@ impl AppUseCase {
     }
 
     /// A page of the files missing a subtitle in the libraries `actor` may
-    /// manage subtitles in: monitored files, by library, title and file.
+    /// manage subtitles in: monitored files that `ocr` keeps, by library,
+    /// title and file.
     pub async fn list_subtitle_missing_page(
         &self,
         actor: &scryer_domain::User,
         facets: &[scryer_domain::MediaFacet],
         library_ids: &[String],
+        ocr: SubtitleMissingOcrFilter,
         after: Option<&str>,
         limit: usize,
     ) -> AppResult<SubtitleMissingPage> {
         let libraries = self
             .subtitle_managed_library_ids(actor, facets, library_ids)
             .await?;
-        self.list_subtitle_missing_page_in(&libraries, after, limit)
+        self.list_subtitle_missing_page_in(&libraries, ocr, after, limit)
             .await
     }
 
@@ -1032,6 +1213,7 @@ impl AppUseCase {
     pub async fn list_subtitle_missing_page_in(
         &self,
         libraries: &SubtitleManagedLibraries,
+        ocr: SubtitleMissingOcrFilter,
         after: Option<&str>,
         limit: usize,
     ) -> AppResult<SubtitleMissingPage> {
@@ -1048,7 +1230,7 @@ impl AppUseCase {
             .services
             .workflow
             .subtitle_wanted
-            .list_subtitle_missing_page(libraries.ids(), after.as_ref(), limit + 1)
+            .list_subtitle_missing_page(libraries.ids(), ocr, after.as_ref(), limit + 1)
             .await?;
         let more = rows.len() > limit;
         rows.truncate(limit);
@@ -1058,18 +1240,19 @@ impl AppUseCase {
         Ok(SubtitleMissingPage { rows, next_cursor })
     }
 
-    /// How many monitored files miss a subtitle in the libraries `actor` may
-    /// manage subtitles in.
+    /// How many monitored files that `ocr` keeps miss a subtitle in the
+    /// libraries `actor` may manage subtitles in.
     pub async fn count_subtitle_missing(
         &self,
         actor: &scryer_domain::User,
         facets: &[scryer_domain::MediaFacet],
         library_ids: &[String],
+        ocr: SubtitleMissingOcrFilter,
     ) -> AppResult<i64> {
         let libraries = self
             .subtitle_managed_library_ids(actor, facets, library_ids)
             .await?;
-        self.count_subtitle_missing_in(&libraries).await
+        self.count_subtitle_missing_in(&libraries, ocr).await
     }
 
     /// [`Self::count_subtitle_missing`] over libraries already resolved by
@@ -1077,11 +1260,12 @@ impl AppUseCase {
     pub async fn count_subtitle_missing_in(
         &self,
         libraries: &SubtitleManagedLibraries,
+        ocr: SubtitleMissingOcrFilter,
     ) -> AppResult<i64> {
         self.services
             .workflow
             .subtitle_wanted
-            .count_subtitle_missing(libraries.ids())
+            .count_subtitle_missing(libraries.ids(), ocr)
             .await
     }
 }
@@ -1291,6 +1475,7 @@ impl SubtitleWantedRepository for InMemorySubtitleWantedRepository {
     async fn list_subtitle_missing_page(
         &self,
         library_ids: &[String],
+        ocr: SubtitleMissingOcrFilter,
         after: Option<&SubtitleMissingPageCursor>,
         limit: usize,
     ) -> AppResult<Vec<SubtitleMissingPageRow>> {
@@ -1306,6 +1491,7 @@ impl SubtitleWantedRepository for InMemorySubtitleWantedRepository {
             .missing
             .values()
             .filter(|row| row.monitored && library_ids.contains(&row.library_id))
+            .filter(|row| ocr.keeps(row.ocr_state))
             .filter(|row| {
                 after.is_none_or(|after| {
                     key(row)
@@ -1343,12 +1529,17 @@ impl SubtitleWantedRepository for InMemorySubtitleWantedRepository {
             .collect())
     }
 
-    async fn count_subtitle_missing(&self, library_ids: &[String]) -> AppResult<i64> {
+    async fn count_subtitle_missing(
+        &self,
+        library_ids: &[String],
+        ocr: SubtitleMissingOcrFilter,
+    ) -> AppResult<i64> {
         Ok(self
             .state()
             .missing
             .values()
             .filter(|row| row.monitored && library_ids.contains(&row.library_id))
+            .filter(|row| ocr.keeps(row.ocr_state))
             .count() as i64)
     }
 
@@ -1362,6 +1553,58 @@ impl SubtitleWantedRepository for InMemorySubtitleWantedRepository {
             row.due_at = stored_precision(due_at);
             state.writes += 1;
         }
+        Ok(())
+    }
+
+    async fn list_subtitle_missing_by_ocr_state(
+        &self,
+        ocr_state: SubtitleOcrState,
+        skip_facets: &[String],
+        after: Option<&str>,
+        limit: usize,
+    ) -> AppResult<Vec<SubtitleMissingRow>> {
+        let mut rows = self
+            .state()
+            .missing
+            .values()
+            .filter(|row| row.monitored && row.ocr_state == Some(ocr_state))
+            .filter(|row| !skip_facets.contains(&row.facet))
+            .filter(|row| after.is_none_or(|after| row.media_file_id.as_str() > after))
+            .cloned()
+            .collect::<Vec<_>>();
+        rows.sort_by(|a, b| a.media_file_id.cmp(&b.media_file_id));
+        rows.truncate(limit);
+        Ok(rows)
+    }
+
+    async fn count_subtitle_missing_by_ocr_state(
+        &self,
+        ocr_state: SubtitleOcrState,
+    ) -> AppResult<i64> {
+        Ok(self
+            .state()
+            .missing
+            .values()
+            .filter(|row| row.monitored && row.ocr_state == Some(ocr_state))
+            .count() as i64)
+    }
+
+    async fn set_subtitle_missing_ocr_state(
+        &self,
+        media_file_id: &str,
+        ocr_state: Option<SubtitleOcrState>,
+        failure_reason: Option<&str>,
+    ) -> AppResult<()> {
+        let mut state = self.state();
+        let Some(row) = state.missing.get_mut(media_file_id) else {
+            return Ok(());
+        };
+        if row.ocr_state == ocr_state && row.ocr_failure_reason.as_deref() == failure_reason {
+            return Ok(());
+        }
+        row.ocr_state = ocr_state;
+        row.ocr_failure_reason = failure_reason.map(str::to_string);
+        state.writes += 1;
         Ok(())
     }
 
@@ -1547,6 +1790,105 @@ impl AppUseCase {
 mod tests {
     use super::*;
     use scryer_domain::{DomainEventStream, FilmFileLinkEventData};
+
+    fn ocr_file(id: &str) -> TitleMediaFile {
+        TitleMediaFile {
+            id: id.to_string(),
+            file_path: format!("/synthetic/{id}.mkv"),
+            subtitle_streams: vec![crate::SubtitleStreamDetail {
+                codec: Some("hdmv_pgs_subtitle".to_string()),
+                language: Some("swe".to_string()),
+                name: None,
+                forced: false,
+                default: false,
+                commentary: false,
+                hearing_impaired: false,
+            }],
+            ..Default::default()
+        }
+    }
+
+    fn ocr_row(id: &str, title: &str, state: Option<SubtitleOcrState>) -> SubtitleMissingRow {
+        SubtitleMissingRow {
+            media_file_id: id.to_string(),
+            title_id: title.to_string(),
+            library_id: "library-1".to_string(),
+            facet: "movie".to_string(),
+            monitored: true,
+            sort_title: id.to_string(),
+            missing: vec![SubtitleLanguagePref {
+                code: "swe".to_string(),
+                hearing_impaired: crate::subtitles::wanted::SubtitleHearingImpaired::Exclude,
+                forced: false,
+            }],
+            due_at: due_now(),
+            ocr_state: state,
+            ocr_failure_reason: state
+                .filter(|state| *state == SubtitleOcrState::Failed)
+                .map(|_| "SUBTITLES_GENERATE_NO_TEXT".to_string()),
+        }
+    }
+
+    /// A new file of a named title is served now, a waiting or failed row
+    /// keeps its state until its file is analysed again, a rebuild sends the
+    /// rest to the nightly run, and nothing has a state with OCR off or
+    /// without an image track.
+    #[test]
+    fn ocr_states_follow_where_a_row_came_from() {
+        use SubtitleOcrState::{Backlog, Failed, Immediate};
+        let files = ["new", "waiting", "failed", "analysed", "other", "plain"]
+            .map(ocr_file)
+            .to_vec();
+        let mut plain = files[5].clone();
+        plain.subtitle_streams.clear();
+        let mut files = files;
+        files[5] = plain;
+        let by_id = files
+            .iter()
+            .map(|file| (file.id.as_str(), file))
+            .collect::<HashMap<_, _>>();
+        let current = vec![
+            ocr_row("waiting", "imported", Some(Backlog)),
+            ocr_row("failed", "imported", Some(Failed)),
+            ocr_row("analysed", "other", Some(Failed)),
+        ];
+        let origin = SubtitleOcrOrigin {
+            titles: ["imported".to_string()].into(),
+            files: ["analysed".to_string()].into(),
+        };
+        let computed = || {
+            vec![
+                ocr_row("new", "imported", None),
+                ocr_row("waiting", "imported", None),
+                ocr_row("failed", "imported", None),
+                ocr_row("analysed", "other", None),
+                ocr_row("other", "other", None),
+                ocr_row("plain", "imported", None),
+            ]
+        };
+
+        let mut rows = computed();
+        assign_ocr_states(&mut rows, &current, &by_id, &origin, true);
+        let states = rows
+            .iter()
+            .map(|row| (row.ocr_state, row.ocr_failure_reason.is_some()))
+            .collect::<Vec<_>>();
+        assert_eq!(
+            states,
+            [
+                (Some(Immediate), false),
+                (Some(Backlog), false),
+                (Some(Failed), true),
+                (Some(Immediate), false),
+                (Some(Backlog), false),
+                (None, false),
+            ]
+        );
+
+        let mut rows = computed();
+        assign_ocr_states(&mut rows, &current, &by_id, &origin, false);
+        assert!(rows.iter().all(|row| row.ocr_state.is_none()));
+    }
 
     /// A due time moves up to the next whole second unless it is one.
     #[test]

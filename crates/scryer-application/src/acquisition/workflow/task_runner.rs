@@ -2546,6 +2546,7 @@ async fn search_stage_sharing_answers(
                     search_title,
                     subject,
                     raw_results,
+                    SearchMode::Auto,
                     background_value,
                     *now,
                     &mut session.search,

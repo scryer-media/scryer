@@ -146,7 +146,7 @@ pub fn from_title_projected(
         .then(|| {
             app.media_image_url(
                 poster_upstream,
-                Some("title"),
+                Some(ImageProxyOwnerType::Title),
                 Some(&title.id),
                 ImageProxyKind::Poster,
                 "w250",
@@ -158,7 +158,7 @@ pub fn from_title_projected(
         .then(|| {
             app.media_image_url(
                 background_upstream,
-                Some("title"),
+                Some(ImageProxyOwnerType::Title),
                 Some(&title.id),
                 ImageProxyKind::Fanart,
                 "w1280",
@@ -274,7 +274,7 @@ pub fn from_title_credit(
     title_id: &str,
     credit: TitleCredit,
 ) -> TitleCreditPayload {
-    from_credit(app, "title", title_id, credit)
+    from_credit(app, ImageProxyOwnerType::Title, title_id, credit)
 }
 
 pub fn from_movie_entity_credit(
@@ -282,12 +282,12 @@ pub fn from_movie_entity_credit(
     movie_entity_id: &str,
     credit: TitleCredit,
 ) -> TitleCreditPayload {
-    from_credit(app, "movie", movie_entity_id, credit)
+    from_credit(app, ImageProxyOwnerType::Movie, movie_entity_id, credit)
 }
 
 fn from_credit(
     app: &AppUseCase,
-    owner_type: &str,
+    owner_type: ImageProxyOwnerType,
     owner_id: &str,
     credit: TitleCredit,
 ) -> TitleCreditPayload {
@@ -330,7 +330,7 @@ pub fn from_media_request(
     let owner_id = request.id.to_string();
     let poster_url = app.media_image_url(
         request.poster_url.as_deref(),
-        Some("media_request"),
+        Some(ImageProxyOwnerType::MediaRequest),
         Some(&owner_id),
         ImageProxyKind::Poster,
         "w250",
@@ -345,7 +345,7 @@ pub fn from_media_request(
         .and_then(|url| {
             app.media_image_url(
                 Some(url),
-                Some("media_request"),
+                Some(ImageProxyOwnerType::MediaRequest),
                 Some(&owner_id),
                 ImageProxyKind::Fanart,
                 "w1280",
@@ -908,7 +908,7 @@ pub fn from_movie_entity(
     let ratings = from_title_rating_summary(movie.ratings.unwrap_or_default());
     let poster_url = app.media_image_url(
         movie.poster_url.as_deref(),
-        Some("movie"),
+        Some(ImageProxyOwnerType::Movie),
         Some(&owner_id),
         ImageProxyKind::Poster,
         "w250",
@@ -957,7 +957,7 @@ pub fn from_series_movie_link(
 pub fn from_episode(app: &AppUseCase, episode: Episode) -> EpisodePayload {
     let image_url = app.media_image_url(
         episode.image_url.as_deref(),
-        Some("episode"),
+        Some(ImageProxyOwnerType::Episode),
         Some(&episode.id),
         ImageProxyKind::EpisodeStill,
         "w300",
@@ -1034,7 +1034,11 @@ pub fn from_calendar_episode(
     let is_movie = ep.title_facet == "movie";
     let image_url = app.media_image_url(
         ep.image_url.as_deref(),
-        Some(if is_movie { "title" } else { "episode" }),
+        Some(if is_movie {
+            ImageProxyOwnerType::Title
+        } else {
+            ImageProxyOwnerType::Episode
+        }),
         Some(if is_movie { &ep.title_id } else { &ep.id }),
         if is_movie {
             ImageProxyKind::Poster
@@ -1051,7 +1055,7 @@ pub fn from_calendar_episode(
         .and_then(|url| {
             app.media_image_url(
                 Some(url).filter(|url| url.starts_with("http")),
-                Some("title"),
+                Some(ImageProxyOwnerType::Title),
                 Some(&ep.title_id),
                 ImageProxyKind::Fanart,
                 "w1280",

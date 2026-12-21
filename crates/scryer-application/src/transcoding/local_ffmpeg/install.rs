@@ -264,8 +264,7 @@ pub struct ManagedInstallStatus {
     /// Whether "Transcode on this machine" is on. Installing never turns
     /// this on.
     pub enabled: bool,
-    /// `false` on a small host: transcoding on this machine cannot be turned
-    /// on there.
+    /// Always `true`: every host may turn Scryer's own ffmpeg on.
     pub available: bool,
 }
 
@@ -600,11 +599,7 @@ impl AppUseCase {
             last_checked_at,
             last_failure,
             enabled: self.local_ffmpeg_enabled().await?,
-            available: self
-                .transcode_queue()
-                .local
-                .host_tier()
-                .transcodes_locally(),
+            available: true,
         })
     }
 
@@ -668,7 +663,6 @@ impl AppUseCase {
         self.require_transcode_executor_admin(actor, &ExecutorRef::LocalFfmpeg)
             .await?;
         self.ensure_transcoding_allowed()?;
-        super::available_on(self.transcode_queue().local.host_tier())?;
         let target = Self::this_platform(product)?;
         // Decided while holding the flight: no other install can change the
         // record before this one runs.
@@ -705,13 +699,7 @@ impl AppUseCase {
     /// the operator's install retries it. Returns whether an install was
     /// started.
     pub async fn ensure_managed_worker(&self) -> bool {
-        if self.transcoding_disabled_by_environment()
-            || !self
-                .transcode_queue()
-                .local
-                .host_tier()
-                .transcodes_locally()
-        {
+        if self.transcoding_disabled_by_environment() {
             return false;
         }
         match self.local_ffmpeg_enabled().await {

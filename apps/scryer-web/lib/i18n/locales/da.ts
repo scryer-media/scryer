@@ -573,6 +573,8 @@ const da: LocaleDictionary = {
     "Opslaget gav ugyldige NZB-bytes.",
   "error.reason.ACQUISITION_ROUTED_DOWNLOAD_CLIENT_NOT_FOUND":
     "Den routede downloadklient blev ikke fundet.",
+  "error.reason.ACQUISITION_INFINIDYSK_API_KEY_REQUIRED":
+    "InfiniDysk kræver en API-nøgle.",
   "error.reason.ACQUISITION_SABNZBD_CREDENTIALS_REQUIRED":
     "SABnzbd kræver en API-nøgle eller brugernavn/adgangskode.",
   "error.reason.ACQUISITION_SCOPE_NOT_FOUND":
@@ -4685,6 +4687,10 @@ const da: LocaleDictionary = {
     "Titlen blev slettet, men nogle poster i papirkurven kunne ikke tømmes.",
   "titleDelete.refusal.retry":
     "Oprydningen i kataloget mislykkedes. Hent en ny forhåndsvisning, før du prøver igen.",
+  "titleDelete.refusal.recycleBinChanged":
+    "Papirkurven blev slået til eller fra. Vis forhåndsvisningen igen, og bekræft.",
+  "titleDelete.refusal.recycleBinDisabled":
+    "Papirkurven er slået fra, så intet blev slettet. Vis forhåndsvisningen igen.",
   "settings.downloadClientHttpDownloadDir": "Downloadmappe",
   "settings.downloadClientHttpDownloadDirHelp":
     "Hvor færdige filer og deres delvise filer skrives, set fra Scryer. Scryer holder denne downloaders kø i en .scryer-http-mappe inde i den.",
@@ -4698,6 +4704,8 @@ const da: LocaleDictionary = {
   "settings.downloadClientHttpBandwidthLimitHelp":
     "Begrænser download til denne maskine, delt af alle downloads i denne klient. Tom eller 0 betyder ubegrænset.",
   "settings.downloadClientTorboxApiKey": "API-token",
+  "settings.downloadClientInfinidyskApiKeyHelp":
+    "Kopiér vært, port og API-nøgle fra Indstillinger → Downloadklient i InfiniDysk. Scryer skal se InfiniDysks mappe med fuldførte downloads og dens montering på de samme stier eller via en stitilknytning. Fjernes et job fra InfiniDysk, slettes dets filer aldrig fra monteringen.",
   "settings.downloadClientTorboxApiKeyHelp": "TorBox-kontoens API-token.",
   "settings.downloadClientTorboxCachedOnly": "Kun cachelagrede",
   "settings.downloadClientTorboxCachedOnlyHelp":
@@ -6546,6 +6554,9 @@ const da: LocaleDictionary = {
   "settings.personalizedDiscoveryLabel": "Personlig opdagelse",
   "settings.personalizedDiscoveryHelp":
     "Sender et resumé af dit bibliotek til metadatagatewayen, så Opdagelse kan anbefale titler ud fra det, du har. Slå fra for kun at bruge offentlige feeds i Opdagelse.",
+  "settings.hiddenSubsystemsLabel": "Funktioner",
+  "settings.hiddenSubsystemsHelp":
+    "Slå en funktion fra, som ingen her bruger, for at fjerne den fra menuerne og søgningen for alle. Det ændrer kun, hvad der vises: alt, der allerede er sat op, kører videre, og intet slettes.",
   "settings.disabledFacetsLabel": "Medietyper",
   "settings.disabledFacetsHelp":
     "Slå en medietype fra for alle. Den forsvinder fra navigation, opdagelse, søgning og vælgere, og dens søgninger, scanninger og opdateringer stopper. Titler, du allerede har, kan stadig nås.",
@@ -9517,6 +9528,9 @@ const da: LocaleDictionary = {
   "mediaFile.subtitleCount": "{{count}} undertekster",
   "mediaFile.subtitleCount.one": "{{count}} undertekst",
   "mediaFile.delete": "Slet fil",
+  "mediaFile.deletePermanently": "Slet permanent",
+  "mediaFile.deleteRecycleHint":
+    "Slet flytter filen til papirkurven, hvor den kan gendannes. Dens .nfo- og undertekstfiler bliver, hvor de er.",
   "mediaFile.markBad": "Markér som dårlig",
   "mediaFile.markBadFile": "Markér som dårlig: {{file}}",
   "mediaFile.numberedVersion": "Filversion {{number}}",
@@ -15495,8 +15509,6 @@ const da: LocaleDictionary = {
     "Det ønskede element tilhører en anden titel. Genindlæs siden, og prøv igen.",
   "error.reason.SETTINGS_CANNOT_REMOVE_QUALITY_PROFILE_ADDED_PROFILE_REFERENCES":
     "Kan ikke fjerne denne kvalitetsprofil, fordi et bibliotek tilføjer den ved siden af sin hovedkvalitetsprofil, eller en titel har filer under den.",
-  "error.reason.INTERFACE_RELEASE_SEARCH_QUALITY_PROFILE_UNSUPPORTED":
-    "Denne søgning kan ikke vælge en kvalitetsprofil. Brug interaktiv søgning i stedet.",
   "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_AFTER_DOT":
     "Omdøbningsskabelonen placerer {quality_profile}, eller den valgfrie gruppe, der indeholder den, lige efter et punktum. Sæt et mellemrum eller en bindestreg foran i stedet.",
   "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_REQUIRED":
@@ -15592,16 +15604,23 @@ const da: LocaleDictionary = {
     "Denne titel har ikke kvalitetsprofilen {{name}}, eller den er slået fra for denne titel.",
   "qualityProfiles.refusal.moveNotOnTitleNamed":
     "Denne titel har ikke kvalitetsprofilen {{name}}, eller den er slået fra for denne titel.",
-  "qualityProfiles.search.label": "Kvalitetsprofil, der skal søges efter",
-  "qualityProfiles.title.heading": "Kvalitetsprofiler",
   "qualityProfiles.title.help":
     "Vælg, hvilke tilføjede kvalitetsprofiler denne titel har filer til. Hovedkvalitetsprofilen gælder altid.",
   "qualityProfiles.title.keepFiles": "Behold filer til {{name}}",
-  "qualityProfiles.title.offConfirm": "Hold op med at beholde filer",
+  "qualityProfiles.newTitle.mainAlwaysOn": "Altid til",
+  "qualityProfiles.newTitle.help":
+    "Titlen tilføjes med sin hovedkvalitetsprofil og hver profil, som dens bibliotek tilføjer, og gemmer en fil til hver. Slå dem fra, den ikke skal gemme filer til.",
+  "qualityProfiles.newTitle.heading":
+    "Kvalitetsprofiler, som denne titel gemmer filer til",
+  "qualityProfiles.title.fromLibrary": "Fra biblioteket",
+  "qualityProfiles.searchResults.filterLabel": "Resultater for",
+  "qualityProfiles.mainBadge": "Hoved",
+  "qualityProfiles.autoSearch.forProfile": "Søg efter {{name}}",
+  "qualityProfiles.autoSearch.menuLabel": "Søg efter hvilken kvalitetsprofil",
+  "qualityProfiles.title.offConfirm": "Slå fra",
   "qualityProfiles.title.offDescription":
-    "Denne titel holder op med at søge efter {{name}}. Titlens ønskede elementer og ventende udgivelser for den annulleres, og en download, der stadig er i gang for den, venter på manuel import. Filer, der allerede er gemt til den, bliver på disken; intet slettes.",
-  "qualityProfiles.title.offTitle":
-    "Hold op med at beholde filer til {{name}}?",
+    "Denne titel holder op med at søge efter {{name}}. Dens ønskede elementer og ventende udgivelser for den annulleres, og en download, der stadig er i gang for den, venter på manuel import. Du kan slå den til igen når som helst.",
+  "qualityProfiles.title.offTitle": "Slå {{name}} fra for denne titel?",
   "qualityProfiles.title.ownChoice": "Angivet for denne titel",
   "qualityProfiles.title.saveFailed":
     "Kunne ikke gemme valget af kvalitetsprofil.",
@@ -16729,9 +16748,8 @@ const da: LocaleDictionary = {
     "Den reference kan ikke bruges til denne undertekst.",
   "error.reason.SUBTITLES_RESYNC_AUDIO_TRACK_INVALID":
     "Vælg et lydspor, der har et sprog.",
-  "settings.sub.cleanDownloaded": "Rens downloadede undertekster",
-  "settings.sub.cleanDownloadedHelp":
-    "Kører en downloadet SRT-undertekst gennem et installeret rense-plugins regler for sproget, før den gemmes. Undertekster, der allerede ligger på disken, ændres ikke.",
+  "settings.sub.cleanDownloaded": "Rens downloadede og uploadede undertekster",
+  "settings.sub.cleanDownloadedHelp": "Kører en downloadet eller uploadet SRT-undertekst gennem et installeret rense-plugins regler for sproget, før den gemmes. Undertekster, der allerede ligger på disken, ændres ikke.",
   "subtitle.generated": "Genereret",
   "subtitle.generate.title": "Lav undertekster ud fra billedundertekster",
   "subtitle.generate.hint":
@@ -16938,6 +16956,45 @@ const da: LocaleDictionary = {
   "error.reason.OIDC_CODE_INVALID": "Dette login er udløbet. Log ind igen.",
   "error.reason.OIDC_NOT_LINKED_FOR_STEP_UP":
     "Tilknyt en udbyderkonto i din profil, før du bekræfter med den.",
+  "settings.sub.ocrTitle": "OCR af billedundertekster",
+  "settings.sub.ocrEnabled": "Lav tekstundertekster ud fra billedundertekster",
+  "settings.sub.ocrEnabledHelp": "Når en fil har en PGS- eller VobSub-undertekst på et ønsket sprog, læser et installeret OCR-plugin den og gemmer teksten ved siden af videoen i stedet for at søge hos udbyderne. Nye og opgraderede filer læses med det samme; filer, der allerede er i biblioteket, venter på den natlige kørsel.",
+  "settings.sub.ocrLanguages": "Sprog, det kan læse: {{languages}}",
+  "settings.sub.ocrLanguagesAny": "Det installerede plugin læser alle sprog, det har en model til.",
+  "settings.sub.ocrBacklogTime": "Starttidspunkt om natten",
+  "settings.sub.ocrBacklogHours": "Kørselslængde i timer",
+  "settings.sub.ocrBacklogHelp": "Filer, der allerede er i biblioteket, læses én ad gangen fra starttidspunktet, indtil kørselslængden er gået. Resten venter til næste nat.",
+  "settings.sub.ocrModelNote": "Den første fil på et sprog downloader modellen til det sprog, hvilket kan tage et par minutter.",
+  "settings.sub.ocrPluginRequiredTitle": "OCR-plugin påkrævet",
+  "settings.sub.ocrPluginRequiredDescription": "Installer {{plugin}} for at lave tekstundertekster ud fra billedundertekster.",
+  "settings.sub.ocrPluginUnavailable": "OCR-pluginnet er ikke tilgængeligt i plugin-kataloget.",
+  "settings.sub.ocrPluginDisabled": "OCR-pluginnet er installeret, men deaktiveret. Aktivér det under Plugins for at lave tekstundertekster ud fra billedundertekster.",
+  "settings.sub.ocrPluginBlocked": "OCR-pluginnet kan ikke installeres: {{reason}}",
+  "subtitle.tools.cleanup": "Ret OCR-fejl",
+  "subtitle.tools.cleanupHelp": "Kører denne undertekst gennem et installeret rense-plugins regler for sproget og viser en forhåndsvisning af resultatet. Knappen Anvend gemmer det.",
+  "subtitle.tools.cleanupChanges": "Ændrede linjer: {{count}}",
+  "subtitleMissing.ocrImmediate": "Venter på OCR",
+  "subtitleMissing.ocrBacklog": "Natlig OCR",
+  "subtitleMissing.ocrFailed": "OCR mislykkedes",
+  "subtitleMissing.ocrFilter": "OCR-status",
+  "subtitleMissing.ocrAll": "Alle OCR-statusser",
+  "subtitleMissing.ocrNone": "Ingen OCR",
+  "jobs.builtin.SubtitleOcrBacklog.name": "OCR af billedundertekster",
+  "jobs.builtin.SubtitleOcrBacklog.description": "Laver tekstundertekster ud fra billedunderteksterne i filer, der venter på OCR, én ad gangen, indtil kørselslængden er gået.",
+  "jobs.builtinText.Daily_at_the_OCR_start_time_for_the_OCR_run_length": "Dagligt på OCR-starttidspunktet, i OCR-kørselslængden",
+  "activity.jobs.services.subtitleOcrSchedule": "OCR af billedundertekster",
+  "activity.jobs.subtitleOcrOutcome.windowEnded": "Stoppede, da kørselslængden var gået; resten venter på næste kørsel",
+  "activity.jobs.subtitleOcrOutcome.filesFailed": "Nogle filer mislykkedes; der søges i stedet hos udbyderne efter dem",
+  "error.reason.SUBTITLES_GENERATE_DISABLED": "OCR af billedundertekster er slået fra i undertekstindstillingerne.",
+  "error.reason.SUBTITLES_GENERATE_NO_TEXT": "Der blev ikke genkendt nogen tekst i denne billedundertekst.",
+  "error.reason.SUBTITLES_GENERATE_OUTPUT_TOO_LARGE": "Den genkendte undertekst er større end den tilladte størrelse.",
+  "error.reason.SUBTITLES_GENERATE_TIMED_OUT": "Læsningen af denne billedundertekst tog for lang tid og blev stoppet.",
+  "error.reason.SUBTITLES_GENERATE_FAILED": "OCR-pluginnet kunne ikke lave undertekster ud fra denne billedundertekst.",
+  "error.reason.SUBTITLES_CLEANUP_LANGUAGE_UNSUPPORTED": "Intet installeret rense-plugin har regler for denne underteksts sprog.",
+  "error.reason.SUBTITLES_CLEANUP_FORMAT_UNSUPPORTED": "Kun SRT-undertekster kan renses.",
+  "error.reason.SUBTITLES_CLEANUP_FAILED": "Rense-pluginnet kunne ikke rense denne undertekst.",
+  "error.reason.SETTINGS_SUBTITLE_OCR_BACKLOG_TIME_INVALID": "OCR-starttidspunktet skal være et klokkeslæt i formatet HH:MM.",
+  "error.reason.SETTINGS_SUBTITLE_OCR_BACKLOG_HOURS_OUT_OF_RANGE": "OCR-kørselslængden skal være fra 1 til 24 timer.",
   "transcoding.tab.optical": "Optiske diske",
   "activity.optical": "Optiske diske",
   "optical.settings.title": "Optiske diske",

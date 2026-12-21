@@ -24,6 +24,8 @@ pub struct SubtitleTextPreviewPayload {
     pub truncated: bool,
     /// Cues a shift moved; null for a plain preview.
     pub shifted_cues: Option<i32>,
+    /// Replacements a cleanup made; null unless this is a cleanup preview.
+    pub cleanup_changes: Option<i32>,
     /// BLAKE3 of the whole content, not only the text shown. An apply sends
     /// it back as `previewedContentHash`.
     pub content_hash: String,
@@ -45,7 +47,9 @@ pub enum ImageSubtitleSourceKindValue {
 #[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
 /// An image subtitle codec.
 pub enum ImageSubtitleCodecValue {
+    /// Blu-ray presentation graphics (PGS, `.sup`).
     Pgs,
+    /// DVD subpictures (VobSub, `.idx` and `.sub`).
     Vobsub,
 }
 
@@ -54,13 +58,17 @@ pub enum ImageSubtitleCodecValue {
 pub struct ImageSubtitleSourcePayload {
     /// Names the source to `startSubtitleGeneration`.
     pub source_id: String,
+    /// Whether the subtitle is a track of the file or a sidecar beside it.
     pub kind: ImageSubtitleSourceKindValue,
+    /// The image codec of the subtitle.
     pub codec: ImageSubtitleCodecValue,
     /// The track title, or the file name of a sidecar.
     pub label: Option<String>,
     /// The language the track or `.idx` names, if any.
     pub language: Option<String>,
+    /// The track is flagged forced.
     pub forced: bool,
+    /// The track is flagged for the hearing impaired.
     pub hearing_impaired: bool,
     /// An installed plugin reads this codec.
     pub generator_available: bool,
@@ -92,11 +100,42 @@ impl ImageSubtitleSourcePayload {
     }
 }
 
+#[derive(SimpleObject)]
+/// An installed plugin that makes text subtitles from image subtitles.
+pub struct SubtitleOcrGeneratorPayload {
+    /// The plugin's provider type.
+    pub provider_type: String,
+    /// The image codecs it reads.
+    pub codecs: Vec<ImageSubtitleCodecValue>,
+    /// The languages it recognises, as subtitle language codes. Empty when
+    /// it takes any language.
+    pub languages: Vec<String>,
+}
+
+impl SubtitleOcrGeneratorPayload {
+    pub fn from_app(generator: scryer_application::ImageSubtitleGenerator) -> Self {
+        use scryer_application::subtitles::image_input::ImageSubtitleCodec;
+        Self {
+            provider_type: generator.provider_type,
+            codecs: generator
+                .codecs
+                .into_iter()
+                .map(|codec| match codec {
+                    ImageSubtitleCodec::Pgs => ImageSubtitleCodecValue::Pgs,
+                    ImageSubtitleCodec::Vobsub => ImageSubtitleCodecValue::Vobsub,
+                })
+                .collect(),
+            languages: generator.languages,
+        }
+    }
+}
+
 #[derive(InputObject)]
 /// Makes a text subtitle from an image subtitle of a media file, in the
 /// background. The result is saved beside the video and never replaces a
 /// file.
 pub struct StartSubtitleGenerationInput {
+    /// The media file the image subtitle belongs to.
     pub media_file_id: ID,
     /// A `sourceId` from `imageSubtitleSources`.
     pub source_id: String,
@@ -162,6 +201,17 @@ pub struct UploadSubtitlePayload {
     pub language: String,
     /// Where the subtitle was saved.
     pub file_path: String,
+}
+
+#[derive(InputObject)]
+/// A cleanup to put in place of an external subtitle. The old file goes to
+/// the recycle bin; with the bin off nothing is changed.
+pub struct ApplySubtitleCleanupInput {
+    /// External subtitle to clean.
+    pub external_subtitle_id: ID,
+    /// `contentHash` of the cleanup preview this applies. The apply is
+    /// refused when the cleanup would now give anything else.
+    pub previewed_content_hash: String,
 }
 
 #[derive(InputObject)]
@@ -252,6 +302,9 @@ impl SubtitleTextPreviewPayload {
             shifted_cues: preview
                 .shifted_cues
                 .map(|cues| i32::try_from(cues).unwrap_or(i32::MAX)),
+            cleanup_changes: preview
+                .cleanup_changes
+                .map(|changes| i32::try_from(changes).unwrap_or(i32::MAX)),
             content_hash: preview.content_hash,
         }
     }

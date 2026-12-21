@@ -1,6 +1,6 @@
 import * as React from "react";
 import { Ban, FileText, ScanText, Trash2, Upload } from "lucide-react";
-import { useClient } from "urql";
+import { useClient, useQuery } from "urql";
 
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import {
@@ -17,9 +17,13 @@ import {
   blocklistExternalSubtitleMutation,
   deleteExternalSubtitleMutation,
 } from "@/lib/graphql/mutations";
-import { deleteExternalSubtitlePreviewQuery } from "@/lib/graphql/queries";
+import {
+  deleteExternalSubtitlePreviewQuery,
+  subtitleGenerationAvailableQuery,
+} from "@/lib/graphql/queries";
 import { useDeletePreview } from "@/lib/hooks/use-delete-preview";
 import { useAuth } from "@/lib/hooks/use-auth";
+import { useSubsystemOffered } from "@/lib/subsystems/use-subsystems";
 import { canManageLibrarySubtitles } from "@/lib/utils/permissions";
 import type { UiDateTimeFormat } from "@/lib/types/settings";
 import type {
@@ -187,10 +191,19 @@ export function ExternalSubtitleSection({
 
   // The list itself stays visible to anyone who can view the library; only
   // delete and blocklist need Manage Subtitles, exactly as the server guards
-  // them.
-  const canManageSubtitles = canManageLibrarySubtitles(user, libraryId);
+  // them. While an administrator hid subtitles for the instance the list
+  // of what is on disk still shows, without the actions.
+  const subtitlesOffered = useSubsystemOffered("SUBTITLES");
+  const canManageSubtitles =
+    subtitlesOffered && canManageLibrarySubtitles(user, libraryId);
 
   const canUpload = canManageSubtitles && mediaFile !== null;
+  // One answer for every file on the page: the query is cached.
+  const [{ data: generationData }] = useQuery<{
+    subtitleGenerationAvailable: boolean;
+  }>({ query: subtitleGenerationAvailableQuery, pause: !canUpload });
+  const canGenerate =
+    canUpload && generationData?.subtitleGenerationAvailable === true;
 
   if (downloads.length === 0 && !canUpload) {
     return null;
@@ -205,12 +218,14 @@ export function ExternalSubtitleSection({
           </p>
           {canUpload ? (
             <div className="flex items-center gap-1">
-              <IconButton
-                label={t("subtitle.generate.title")}
-                onClick={() => setGenerateOpen(true)}
-              >
-                <ScanText className="h-3.5 w-3.5" />
-              </IconButton>
+              {canGenerate ? (
+                <IconButton
+                  label={t("subtitle.generate.title")}
+                  onClick={() => setGenerateOpen(true)}
+                >
+                  <ScanText className="h-3.5 w-3.5" />
+                </IconButton>
+              ) : null}
               <IconButton
                 label={t("subtitle.tools.upload")}
                 onClick={() => setUploadOpen(true)}

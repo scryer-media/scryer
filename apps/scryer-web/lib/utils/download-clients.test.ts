@@ -10,12 +10,14 @@ import {
   downloadClientConfigFieldValue,
   downloadClientConnectionTestBlocker,
   isFileBackedDownloadClientConfigField,
+  isApiKeyDownloadClientType,
   isBetaDownloadClientType,
   isHostlessDownloadClient,
   isHostlessDownloadClientType,
   normalizeDownloadClientDraft,
 } from "./download-clients.ts";
 import { providerConfigValuesToRecord } from "./provider-config.ts";
+import { DEFAULT_PORT_FOR_CLIENT_TYPE } from "../constants/download-clients.ts";
 import en from "../i18n/locales/en.ts";
 import type { ConfigFieldDef, DownloadClientDraft } from "../types/index.ts";
 
@@ -578,4 +580,31 @@ test("the bandwidth limit is labelled in KiB/s and says it limits the local down
     assert.match(en[field.label] ?? "", /\(KiB\/s\)/);
     assert.match(en[field.helpText ?? ""] ?? "", /download to this machine/);
   }
+});
+
+test("InfiniDysk is offered as a server client that saves its API key", () => {
+  const option = buildDownloadClientTypeOptions([]).find(
+    (entry) => entry.value === "infinidysk",
+  );
+  assert.ok(option, "infinidysk is a built-in type");
+  assert.equal(option.label, "InfiniDysk");
+  assert.equal(option.configFields, undefined);
+  assert.ok(!isHostlessDownloadClientType("infinidysk"));
+  assert.ok(isApiKeyDownloadClientType("InfiniDysk"));
+  assert.ok(!isApiKeyDownloadClientType("nzbget"));
+  assert.equal(DEFAULT_PORT_FOR_CLIENT_TYPE.infinidysk, "3000");
+  assert.ok(en["settings.downloadClientInfinidyskApiKeyHelp"]);
+
+  const values = valuesByKey(
+    buildDownloadClientConfigValues(
+      draft({
+        clientType: "infinidysk",
+        host: "infinidysk.invalid",
+        port: "3000",
+        apiKey: " synthetic-infinidysk-key ",
+      }),
+    ),
+  );
+  assert.equal(values.get("api_key")?.secretValue, "synthetic-infinidysk-key");
+  assert.equal(values.get("client_type")?.stringValue, "infinidysk");
 });

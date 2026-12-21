@@ -35,6 +35,8 @@ const fr: LocaleDictionary = {
     "Les octets NZB résolus ne sont pas valides.",
   "error.reason.ACQUISITION_ROUTED_DOWNLOAD_CLIENT_NOT_FOUND":
     "Le client de téléchargement choisi par le routage est introuvable.",
+  "error.reason.ACQUISITION_INFINIDYSK_API_KEY_REQUIRED":
+    "InfiniDysk nécessite une clé d'API.",
   "error.reason.ACQUISITION_SABNZBD_CREDENTIALS_REQUIRED":
     "SABnzbd nécessite une clé d'API ou un nom d'utilisateur et un mot de passe.",
   "error.reason.ACQUISITION_SCOPE_NOT_FOUND":
@@ -4026,6 +4028,10 @@ const fr: LocaleDictionary = {
     "Le titre a été supprimé, mais certaines entrées de la corbeille n’ont pas pu être purgées.",
   "titleDelete.refusal.retry":
     "Le nettoyage du catalogue a échoué. Obtenez un nouvel aperçu avant de réessayer.",
+  "titleDelete.refusal.recycleBinChanged":
+    "La corbeille a été activée ou désactivée. Affichez à nouveau l'aperçu et confirmez.",
+  "titleDelete.refusal.recycleBinDisabled":
+    "La corbeille est désactivée, rien n'a donc été supprimé. Affichez à nouveau l'aperçu.",
   "settings.downloadClientHttpDownloadDir": "Dossier de téléchargement",
   "settings.downloadClientHttpDownloadDirHelp":
     "Emplacement des fichiers terminés et de leurs parties, tel que Scryer le voit. Scryer y conserve la file de ce téléchargeur dans un dossier .scryer-http.",
@@ -4041,6 +4047,8 @@ const fr: LocaleDictionary = {
   "settings.downloadClientHttpBandwidthLimitHelp":
     "Limite le téléchargement vers cette machine, partagée par tous les téléchargements de ce client. Vide ou 0 signifie illimitée.",
   "settings.downloadClientTorboxApiKey": "Jeton d'API",
+  "settings.downloadClientInfinidyskApiKeyHelp":
+    "Copiez l'hôte, le port et la clé d'API depuis Paramètres → Client de téléchargement dans InfiniDysk. Scryer doit voir le dossier des téléchargements terminés et le point de montage d'InfiniDysk aux mêmes chemins, ou via une correspondance de chemins. Retirer une tâche d'InfiniDysk ne supprime jamais ses fichiers du point de montage.",
   "settings.downloadClientTorboxApiKeyHelp": "Le jeton d'API du compte TorBox.",
   "settings.downloadClientTorboxCachedOnly": "En cache uniquement",
   "settings.downloadClientTorboxCachedOnlyHelp":
@@ -6452,6 +6460,9 @@ const fr: LocaleDictionary = {
   "settings.personalizedDiscoveryLabel": "Découverte personnalisée",
   "settings.personalizedDiscoveryHelp":
     "Envoie un résumé de votre bibliothèque à la passerelle de métadonnées afin que la Découverte puisse recommander des titres en fonction de ce que vous possédez. Désactivez cette option pour limiter la Découverte aux flux publics.",
+  "settings.hiddenSubsystemsLabel": "Fonctionnalités",
+  "settings.hiddenSubsystemsHelp":
+    "Désactivez une fonctionnalité que personne n'utilise ici pour la retirer des menus et de la recherche pour tout le monde. Cela ne change que l'affichage : ce qui est déjà configuré continue de fonctionner et rien n'est supprimé.",
   "settings.disabledFacetsLabel": "Types de médias",
   "settings.disabledFacetsHelp":
     "Désactivez un type de média pour tout le monde. Il disparaît de la navigation, de la découverte, de la recherche et des sélecteurs, et ses recherches, analyses et actualisations s'arrêtent. Les titres que vous possédez déjà restent accessibles.",
@@ -9638,6 +9649,9 @@ const fr: LocaleDictionary = {
     "Certaines plages ou certains avertissements ont été omis, car la limite du rapport a été atteinte.",
   "mediaFile.subtitleCount": "{{count}} sous-titres",
   "mediaFile.delete": "Supprimer le fichier",
+  "mediaFile.deletePermanently": "Supprimer définitivement",
+  "mediaFile.deleteRecycleHint":
+    "Supprimer déplace le fichier dans la corbeille, d'où il peut être restauré. Ses fichiers .nfo et de sous-titres restent en place.",
   "mediaFile.markBad": "Marquer comme défectueux",
   "mediaFile.markBadFile": "Marquer comme défectueux : {{file}}",
   "mediaFile.numberedVersion": "Version du fichier {{number}}",
@@ -15832,8 +15846,6 @@ const fr: LocaleDictionary = {
     "Cet élément à rechercher appartient à un autre titre. Rechargez la page et réessayez.",
   "error.reason.SETTINGS_CANNOT_REMOVE_QUALITY_PROFILE_ADDED_PROFILE_REFERENCES":
     "Impossible de supprimer ce profil de qualité, car une bibliothèque l'ajoute à côté de son profil de qualité principal ou un titre garde des fichiers pour lui.",
-  "error.reason.INTERFACE_RELEASE_SEARCH_QUALITY_PROFILE_UNSUPPORTED":
-    "Cette recherche ne peut pas choisir de profil de qualité. Utilisez plutôt la recherche interactive.",
   "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_AFTER_DOT":
     "Le modèle de renommage place {quality_profile}, ou le groupe facultatif qui le contient, juste après un point. Placez plutôt une espace ou un tiret devant.",
   "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_REQUIRED":
@@ -15929,16 +15941,24 @@ const fr: LocaleDictionary = {
     "Ce titre n'a pas le profil de qualité {{name}}, ou il est désactivé pour ce titre.",
   "qualityProfiles.refusal.moveNotOnTitleNamed":
     "Ce titre n'a pas le profil de qualité {{name}}, ou il est désactivé pour ce titre.",
-  "qualityProfiles.search.label": "Profil de qualité à rechercher",
-  "qualityProfiles.title.heading": "Profils de qualité",
   "qualityProfiles.title.help":
     "Choisissez pour quels profils de qualité ajoutés ce titre garde des fichiers. Le profil de qualité principal s'applique toujours.",
   "qualityProfiles.title.keepFiles": "Garder des fichiers pour {{name}}",
-  "qualityProfiles.title.offConfirm": "Cesser de garder",
+  "qualityProfiles.newTitle.mainAlwaysOn": "Toujours activé",
+  "qualityProfiles.newTitle.help":
+    "Le titre est ajouté avec son profil de qualité principal et chaque profil que sa bibliothèque ajoute, et garde un fichier pour chacun. Désactivez ceux pour lesquels il ne doit pas garder de fichiers.",
+  "qualityProfiles.newTitle.heading":
+    "Profils de qualité pour lesquels ce titre garde des fichiers",
+  "qualityProfiles.title.fromLibrary": "De la bibliothèque",
+  "qualityProfiles.searchResults.filterLabel": "Résultats pour",
+  "qualityProfiles.mainBadge": "Principal",
+  "qualityProfiles.autoSearch.forProfile": "Rechercher pour {{name}}",
+  "qualityProfiles.autoSearch.menuLabel":
+    "Rechercher pour quel profil de qualité",
+  "qualityProfiles.title.offConfirm": "Désactiver",
   "qualityProfiles.title.offDescription":
-    "Ce titre cesse de rechercher {{name}}. Ses éléments à rechercher et ses versions en attente pour ce profil sont abandonnés, et un téléchargement encore en cours pour lui attend une importation manuelle. Les fichiers déjà gardés pour lui restent sur le disque ; rien n'est supprimé.",
-  "qualityProfiles.title.offTitle":
-    "Cesser de garder des fichiers pour {{name}} ?",
+    "Ce titre cesse de rechercher {{name}}. Ses éléments à rechercher et ses versions en attente pour ce profil sont abandonnés, et un téléchargement encore en cours pour lui attend une importation manuelle. Vous pouvez le réactiver à tout moment.",
+  "qualityProfiles.title.offTitle": "Désactiver {{name}} pour ce titre ?",
   "qualityProfiles.title.ownChoice": "Défini pour ce titre",
   "qualityProfiles.title.saveFailed":
     "Impossible d'enregistrer le choix du profil de qualité.",
@@ -17086,9 +17106,8 @@ const fr: LocaleDictionary = {
     "Cette référence ne peut pas être utilisée pour ce sous-titre.",
   "error.reason.SUBTITLES_RESYNC_AUDIO_TRACK_INVALID":
     "Choisissez une piste audio qui a une langue.",
-  "settings.sub.cleanDownloaded": "Nettoyer les sous-titres téléchargés",
-  "settings.sub.cleanDownloadedHelp":
-    "Applique à un sous-titre SRT téléchargé les règles d'un plugin de nettoyage installé pour sa langue avant de l'enregistrer. Les sous-titres déjà sur le disque ne sont pas modifiés.",
+  "settings.sub.cleanDownloaded": "Nettoyer les sous-titres téléchargés et importés",
+  "settings.sub.cleanDownloadedHelp": "Applique à un sous-titre SRT téléchargé ou importé les règles d'un plugin de nettoyage installé pour sa langue avant de l'enregistrer. Les sous-titres déjà sur le disque ne sont pas modifiés.",
   "subtitle.generated": "Généré",
   "subtitle.generate.title":
     "Créer des sous-titres à partir de sous-titres image",
@@ -17305,6 +17324,45 @@ const fr: LocaleDictionary = {
     "Cette connexion a expiré. Reconnectez-vous.",
   "error.reason.OIDC_NOT_LINKED_FOR_STEP_UP":
     "Associez un compte du fournisseur dans votre profil avant de confirmer avec lui.",
+  "settings.sub.ocrTitle": "OCR des sous-titres image",
+  "settings.sub.ocrEnabled": "Créer des sous-titres texte à partir de sous-titres image",
+  "settings.sub.ocrEnabledHelp": "Quand un fichier a un sous-titre PGS ou VobSub dans une langue recherchée, un plugin d'OCR installé le lit et enregistre le texte à côté de la vidéo au lieu de chercher chez les fournisseurs. Les fichiers nouveaux et améliorés sont lus tout de suite ; les fichiers déjà dans la bibliothèque attendent l'exécution nocturne.",
+  "settings.sub.ocrLanguages": "Langues qu'il sait lire : {{languages}}",
+  "settings.sub.ocrLanguagesAny": "Le plugin installé lit chaque langue pour laquelle il a un modèle.",
+  "settings.sub.ocrBacklogTime": "Heure de début nocturne",
+  "settings.sub.ocrBacklogHours": "Durée de l'exécution en heures",
+  "settings.sub.ocrBacklogHelp": "Les fichiers déjà dans la bibliothèque sont lus un par un à partir de l'heure de début jusqu'à la fin de la durée de l'exécution. Le reste attend la nuit suivante.",
+  "settings.sub.ocrModelNote": "Le premier fichier d'une langue télécharge le modèle de cette langue, ce qui peut prendre quelques minutes.",
+  "settings.sub.ocrPluginRequiredTitle": "Plugin d'OCR requis",
+  "settings.sub.ocrPluginRequiredDescription": "Installez {{plugin}} pour créer des sous-titres texte à partir de sous-titres image.",
+  "settings.sub.ocrPluginUnavailable": "Le plugin d'OCR n'est pas disponible dans le catalogue de plugins.",
+  "settings.sub.ocrPluginDisabled": "Le plugin d'OCR est installé mais désactivé. Activez-le dans Plugins pour créer des sous-titres texte à partir de sous-titres image.",
+  "settings.sub.ocrPluginBlocked": "Le plugin d'OCR ne peut pas être installé : {{reason}}",
+  "subtitle.tools.cleanup": "Corriger les erreurs d'OCR",
+  "subtitle.tools.cleanupHelp": "Applique à ce sous-titre les règles d'un plugin de nettoyage installé pour sa langue et affiche un aperçu du résultat. Appliquer le conserve.",
+  "subtitle.tools.cleanupChanges": "Lignes modifiées : {{count}}",
+  "subtitleMissing.ocrImmediate": "En attente d'OCR",
+  "subtitleMissing.ocrBacklog": "OCR nocturne",
+  "subtitleMissing.ocrFailed": "Échec de l'OCR",
+  "subtitleMissing.ocrFilter": "État de l'OCR",
+  "subtitleMissing.ocrAll": "Tous les états d'OCR",
+  "subtitleMissing.ocrNone": "Sans OCR",
+  "jobs.builtin.SubtitleOcrBacklog.name": "OCR des sous-titres image",
+  "jobs.builtin.SubtitleOcrBacklog.description": "Crée des sous-titres texte à partir des pistes de sous-titres image des fichiers en attente d'OCR, un par un, jusqu'à la fin de la durée de l'exécution.",
+  "jobs.builtinText.Daily_at_the_OCR_start_time_for_the_OCR_run_length": "Quotidien à l'heure de début de l'OCR, pendant la durée de l'OCR",
+  "activity.jobs.services.subtitleOcrSchedule": "OCR des sous-titres image",
+  "activity.jobs.subtitleOcrOutcome.windowEnded": "Arrêté à la fin de la durée de l'exécution ; le reste attend l'exécution suivante",
+  "activity.jobs.subtitleOcrOutcome.filesFailed": "Certains fichiers ont échoué ; ils sont recherchés chez les fournisseurs à la place",
+  "error.reason.SUBTITLES_GENERATE_DISABLED": "L'OCR des sous-titres image est désactivé dans les paramètres des sous-titres.",
+  "error.reason.SUBTITLES_GENERATE_NO_TEXT": "Aucun texte n'a été reconnu dans ce sous-titre image.",
+  "error.reason.SUBTITLES_GENERATE_OUTPUT_TOO_LARGE": "Le sous-titre reconnu dépasse la taille autorisée.",
+  "error.reason.SUBTITLES_GENERATE_TIMED_OUT": "La lecture de ce sous-titre image a pris trop de temps et a été arrêtée.",
+  "error.reason.SUBTITLES_GENERATE_FAILED": "Le plugin d'OCR n'a pas pu créer de sous-titres à partir de ce sous-titre image.",
+  "error.reason.SUBTITLES_CLEANUP_LANGUAGE_UNSUPPORTED": "Aucun plugin de nettoyage installé n'a de règles pour la langue de ce sous-titre.",
+  "error.reason.SUBTITLES_CLEANUP_FORMAT_UNSUPPORTED": "Seuls les sous-titres SRT peuvent être nettoyés.",
+  "error.reason.SUBTITLES_CLEANUP_FAILED": "Le plugin de nettoyage n'a pas pu nettoyer ce sous-titre.",
+  "error.reason.SETTINGS_SUBTITLE_OCR_BACKLOG_TIME_INVALID": "L'heure de début de l'OCR doit être une heure de la journée au format HH:MM.",
+  "error.reason.SETTINGS_SUBTITLE_OCR_BACKLOG_HOURS_OUT_OF_RANGE": "La durée de l'OCR doit être comprise entre 1 et 24 heures.",
   "transcoding.tab.optical": "Disques optiques",
   "activity.optical": "Disques optiques",
   "optical.settings.title": "Disques optiques",

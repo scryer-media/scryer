@@ -1141,6 +1141,22 @@ pub const BACKUP_TABLE_CATALOG: &[BackupTableCatalogEntry] = &[
         table: "file_series_movie_link_map",
         classification: BackupTableClassification::Export,
     },
+    // Arr compatibility ids travel with the records they name, so a client
+    // that stored an id keeps reaching the same record after a restore.
+    BackupTableCatalogEntry {
+        table: "arr_compat_ids",
+        classification: BackupTableClassification::Export,
+    },
+    // Commands travel with the job runs they report, and keep their ids from
+    // being issued again after a restore.
+    BackupTableCatalogEntry {
+        table: "arr_compat_commands",
+        classification: BackupTableClassification::Export,
+    },
+    BackupTableCatalogEntry {
+        table: "arr_compat_command_runs",
+        classification: BackupTableClassification::Export,
+    },
     BackupTableCatalogEntry {
         table: "media_server_connections",
         classification: BackupTableClassification::Export,
@@ -1460,6 +1476,43 @@ pub const BACKUP_TABLE_CATALOG: &[BackupTableCatalogEntry] = &[
         table: "subtitle_downloads",
         classification: BackupTableClassification::Export,
     },
+    // Subtitle language profiles and the profile each library and title
+    // names: operator configuration, restored with them.
+    BackupTableCatalogEntry {
+        table: "subtitle_language_profiles",
+        classification: BackupTableClassification::Export,
+    },
+    BackupTableCatalogEntry {
+        table: "library_subtitle_profiles",
+        classification: BackupTableClassification::Export,
+    },
+    BackupTableCatalogEntry {
+        table: "title_subtitle_profiles",
+        classification: BackupTableClassification::Export,
+    },
+    // Subtitles Scryer chose below a full match and still searches a better
+    // one for. The score and the hash of the file as Scryer left it cannot
+    // be worked out again, so the rows travel with their downloads.
+    BackupTableCatalogEntry {
+        table: "subtitle_upgrades",
+        classification: BackupTableClassification::Export,
+    },
+    // The list of files missing a wanted subtitle is worked out from the
+    // restored titles, files and profiles. A restore clears the list and
+    // the work queued against the old catalog, then asks for one full
+    // rebuild.
+    BackupTableCatalogEntry {
+        table: "subtitle_missing",
+        classification: BackupTableClassification::ResetOnRestore,
+    },
+    BackupTableCatalogEntry {
+        table: "subtitle_missing_marks",
+        classification: BackupTableClassification::ResetOnRestore,
+    },
+    BackupTableCatalogEntry {
+        table: "subtitle_missing_rebuilds",
+        classification: BackupTableClassification::ResetOnRestore,
+    },
     // Automatic-search delays only; a restore starts every file fresh.
     BackupTableCatalogEntry {
         table: "subtitle_search_backoffs",
@@ -1741,7 +1794,6 @@ pub const RESTORE_VERSION_CONTRACT_HINT: &str = "A backup restores only into the
 pub fn validate_restore_manifest_table_set(
     row_counts: &BTreeMap<String, u64>,
     export_tables: &[String],
-    source_migration_key: Option<&str>,
 ) -> AppResult<()> {
     let expected_tables = export_tables.iter().cloned().collect::<BTreeSet<_>>();
     let manifest_tables = row_counts.keys().cloned().collect::<BTreeSet<_>>();
@@ -1757,62 +1809,6 @@ pub fn validate_restore_manifest_table_set(
         .difference(&expected_tables)
         .cloned()
         .collect::<Vec<_>>();
-    if unexpected.is_empty()
-        && source_migration_key
-            .and_then(migration_number)
-            .is_some_and(|number| {
-                missing.iter().all(|table| match table.as_str() {
-                    "rule_pack_installations" | "rule_pack_members" => number < 225,
-                    "location_transfer_progress" | "location_transfer_titles" => number < 234,
-                    "location_file_resolutions" => number < 235,
-                    "user_list_accounts"
-                    | "list_subscriptions"
-                    | "list_subscription_routes"
-                    | "list_memberships"
-                    | "list_exclusions"
-                    | "list_exclusion_external_ids"
-                    | "user_list_policies"
-                    | "list_sync_runs" => number < 259,
-                    "quality_profile_transcoding"
-                    | "rule_pack_dismissals"
-                    | "transcode_jobs"
-                    | "transcode_link_identity"
-                    | "transcode_profiles"
-                    | "transcode_ssh_hosts"
-                    | "transcode_storage_mappings"
-                    | "transcode_worker_capabilities"
-                    | "transcode_worker_parked_jobs"
-                    | "transcode_workers" => number < 377,
-                    // Poster overlays and Plex collections arrive with 0378.
-                    "poster_overlay_libraries"
-                    | "poster_overlay_settings"
-                    | "poster_overlay_state"
-                    | "poster_overlay_templates"
-                    | "poster_overlay_push_connections"
-                    | "poster_overlay_push_state"
-                    | "plex_collection_lists"
-                    | "plex_collection_members"
-                    | "plex_collection_providers"
-                    | "plex_collection_titles" => number < 378,
-                    "poster_overlay_item_state" => number < 380,
-                    "poster_overlay_episode_masters" => number < 395,
-                    "user_saved_filters" => number < 382,
-                    "user_saved_filter_defaults" => number < 383,
-                    "library_quality_profile_slots" | "title_quality_profile_slots" => number < 384,
-                    "title_artwork_choices" => number < 382,
-                    "permission_groups"
-                    | "permission_group_members"
-                    | "permission_sets"
-                    | "permission_set_libraries" => number < 389,
-                    "oidc_providers" | "oidc_provider_starting_groups" | "oidc_group_mappings" => {
-                        number < 391
-                    }
-                    _ => false,
-                })
-            })
-    {
-        return Ok(());
-    }
     Err(AppError::validation_refused(crate::error_reasons::security::BACKUP_BUNDLE_TABLE_SET_DOES_NOT_MATCH_CURRENT_RESTORE_CATALOG, format!(
         "backup bundle table set does not match the current restore catalog: missing [{}], unexpected [{}]. {}",
         missing.join(", "),
@@ -1829,19 +1825,7 @@ pub fn validate_restore_manifest_table_set(
 pub fn validate_inspected_bundle_is_restorable(
     summary: &BackupBundleInspectSummary,
 ) -> AppResult<()> {
-    validate_restore_manifest_table_set(
-        &summary.row_counts,
-        &backup_export_table_names(),
-        summary.source_migration_key.as_deref(),
-    )
-}
-
-fn migration_number(migration_key: &str) -> Option<u32> {
-    migration_key
-        .split_once('_')
-        .map_or(migration_key, |(number, _)| number)
-        .parse()
-        .ok()
+    validate_restore_manifest_table_set(&summary.row_counts, &backup_export_table_names())
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -4173,45 +4157,24 @@ mod restore_gate_tests {
     }
 
     #[test]
-    fn late_0_20_tolerance_list_still_applies_at_inspect_time() {
-        let mut row_counts = backup_export_table_names()
-            .into_iter()
-            .map(|table| (table, 0))
-            .collect::<BTreeMap<_, _>>();
-        for table in [
-            "rule_pack_installations",
-            "rule_pack_members",
-            "location_transfer_progress",
-            "location_transfer_titles",
-            "location_file_resolutions",
-        ] {
-            row_counts.remove(table);
-        }
-
-        validate_inspected_bundle_is_restorable(&summary_with(
-            row_counts.clone(),
-            Some("0224_prior_change"),
-        ))
-        .expect("bundles predating those tables must keep restoring");
-
-        validate_inspected_bundle_is_restorable(&summary_with(row_counts, Some("0235_later")))
-            .expect_err("a bundle new enough to carry them must still provide them");
-    }
-
-    #[test]
-    fn a_bundle_from_before_artwork_choices_still_restores() {
+    fn a_bundle_missing_an_export_table_is_refused_whatever_its_age() {
         let mut row_counts = backup_export_table_names()
             .into_iter()
             .map(|table| (table, 0))
             .collect::<BTreeMap<_, _>>();
         row_counts.remove("title_artwork_choices");
 
-        validate_inspected_bundle_is_restorable(&summary_with(
-            row_counts.clone(),
-            Some("0381_prior_change"),
-        ))
-        .expect("a bundle from before artwork choices restores without them");
-        validate_inspected_bundle_is_restorable(&summary_with(row_counts, Some("0382_later")))
-            .expect_err("a bundle new enough to carry them must provide them");
+        for source_migration_key in [Some("0224_prior_change"), Some("0381_prior_change"), None] {
+            let error = validate_inspected_bundle_is_restorable(&summary_with(
+                row_counts.clone(),
+                source_migration_key,
+            ))
+            .expect_err("a bundle from another schema version does not restore");
+            assert!(matches!(
+                &error,
+                AppError::ValidationRefused { reason, .. }
+                    if *reason == crate::error_reasons::security::BACKUP_BUNDLE_TABLE_SET_DOES_NOT_MATCH_CURRENT_RESTORE_CATALOG
+            ));
+        }
     }
 }

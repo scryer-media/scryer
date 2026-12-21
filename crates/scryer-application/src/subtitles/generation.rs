@@ -134,6 +134,29 @@ fn is_matroska(media_file: &TitleMediaFile) -> bool {
     }
 }
 
+/// The first embedded PGS or VobSub track of a Matroska file that OCR could
+/// turn into `wanted`, by its ordinal among the subtitle tracks, with its
+/// codec. Loose `.sup` files and `.idx` pairs are never chosen here: the
+/// first are not recorded, and a recorded pair already counts as its
+/// language.
+pub(crate) fn ocr_source_for(
+    media_file: &TitleMediaFile,
+    wanted: &crate::subtitles::wanted::SubtitleLanguagePref,
+) -> Option<(usize, ImageSubtitleCodec)> {
+    if !is_matroska(media_file) {
+        return None;
+    }
+    media_file
+        .subtitle_streams
+        .iter()
+        .enumerate()
+        .find_map(|(ordinal, stream)| {
+            let codec = stream.codec.as_deref().and_then(embedded_codec)?;
+            crate::subtitles::wanted::image_stream_serves(stream, wanted)
+                .then_some((ordinal, codec))
+        })
+}
+
 fn source_invalid(message: impl Into<String>) -> AppError {
     AppError::validation_refused(reasons::GENERATE_SOURCE_INVALID, message.into())
 }
@@ -258,6 +281,12 @@ impl AppUseCase {
         language: Option<String>,
     ) -> AppResult<JobRun> {
         let (media_file, title) = self.manual_media_file(actor, media_file_id).await?;
+        if !self.subtitle_ocr_enabled().await? {
+            return Err(AppError::validation_refused(
+                reasons::GENERATE_DISABLED,
+                "image subtitle OCR is turned off in the subtitle settings",
+            ));
+        }
         let source_key =
             SourceId::parse(source_id).ok_or_else(|| source_invalid("unknown source"))?;
         let resolved = self.resolve_source(&media_file, &source_key).await?;
@@ -275,26 +304,7 @@ impl AppUseCase {
             })?;
         self.refuse_recorded_destination(&media_file, &resolved, &language)
             .await?;
-        let generator = self
-            .image_generators()
-            .into_iter()
-            .find(|generator| {
-                generator.codecs.contains(&resolved.codec)
-                    && (generator.languages.is_empty()
-                        || generator
-                            .languages
-                            .iter()
-                            .any(|code| code.eq_ignore_ascii_case(&language)))
-            })
-            .ok_or_else(|| {
-                AppError::validation_refused(
-                    reasons::GENERATE_GENERATOR_UNAVAILABLE,
-                    format!(
-                        "no installed plugin makes {language} subtitles from {} pictures",
-                        resolved.codec.as_str()
-                    ),
-                )
-            })?;
+        let generator = self.generator_for(resolved.codec, &language)?;
         let guard = self
             .runtime
             .jobs
@@ -338,9 +348,19 @@ impl AppUseCase {
         let actor = actor.clone();
         self.restore_coordinator().spawn_task(async move {
             let run = handle.record().clone();
-            let result = app
-                .generate_subtitle(&actor, &media_file, &title, &resolved, &language, &generator.provider_type)
-                .await;
+            let result = async {
+                let _permit = app.subtitle_generation_permit().await?;
+                app.generate_subtitle(
+                    Some(&actor),
+                    &media_file,
+                    &title,
+                    &resolved,
+                    &language,
+                    &generator.provider_type,
+                )
+                .await
+            }
+            .await;
             drop(guard);
             handle.release();
             match result {
@@ -368,7 +388,7 @@ impl AppUseCase {
                     tracing::warn!(%error, run_id = %run.id, media_file_id = %media_file.id, "subtitle generation failed");
                     let mut run = run;
                     run.activity.outcome_reason =
-                        error.validation_reason().map(str::to_string);
+                        Some(generation_failure_reason(&error).to_string());
                     if let Err(error) = app
                         .fail_job_run(run, event_actor, format!("Subtitle generation failed: {error}"))
                         .await
@@ -416,7 +436,107 @@ impl AppUseCase {
         Ok(())
     }
 
-    fn image_generators(&self) -> Vec<crate::ImageSubtitleGenerator> {
+    /// The installed generator that reads `codec` and writes `language`.
+    fn generator_for(
+        &self,
+        codec: ImageSubtitleCodec,
+        language: &str,
+    ) -> AppResult<crate::ImageSubtitleGenerator> {
+        self.image_generators()
+            .into_iter()
+            .find(|generator| generator_serves(generator, codec, language))
+            .ok_or_else(|| {
+                AppError::validation_refused(
+                    reasons::GENERATE_GENERATOR_UNAVAILABLE,
+                    format!(
+                        "no installed plugin makes {language} subtitles from {} pictures",
+                        codec.as_str()
+                    ),
+                )
+            })
+    }
+
+    /// Whether an installed generator could make `wanted` for this file
+    /// from one of its image tracks.
+    pub(crate) fn ocr_generator_serves(
+        &self,
+        generators: &[crate::ImageSubtitleGenerator],
+        media_file: &TitleMediaFile,
+        wanted: &crate::subtitles::wanted::SubtitleLanguagePref,
+    ) -> bool {
+        let Some((_, codec)) = ocr_source_for(media_file, wanted) else {
+            return false;
+        };
+        let Some(language) = crate::subtitles::normalize_subtitle_language_code(&wanted.code)
+        else {
+            return false;
+        };
+        generators
+            .iter()
+            .any(|generator| generator_serves(generator, codec, &language))
+    }
+
+    /// Waits for the one generation the process runs at a time.
+    pub(crate) async fn subtitle_generation_permit(
+        &self,
+    ) -> AppResult<tokio::sync::OwnedSemaphorePermit> {
+        self.runtime
+            .plugins
+            .subtitle_generation_permit
+            .clone()
+            .acquire_owned()
+            .await
+            .map_err(|_| generator_gone())
+    }
+
+    /// Makes the subtitle `wanted` names from the file's first image track
+    /// that serves it, without being asked: the background OCR lanes. The
+    /// caller holds the generation permit.
+    pub(crate) async fn generate_ocr_subtitle(
+        &self,
+        media_file: &TitleMediaFile,
+        title: &scryer_domain::Title,
+        wanted: &crate::subtitles::wanted::SubtitleLanguagePref,
+    ) -> AppResult<SubtitleDownload> {
+        let (ordinal, _) = ocr_source_for(media_file, wanted).ok_or_else(|| {
+            source_invalid("the video has no image subtitle track in this language")
+        })?;
+        let resolved = self
+            .resolve_source(media_file, &SourceId::Embedded(ordinal))
+            .await?;
+        let language = crate::subtitles::normalize_subtitle_language_code(&wanted.code)
+            .ok_or_else(|| {
+                AppError::validation_refused(
+                    reasons::GENERATE_LANGUAGE_REQUIRED,
+                    "the wanted language has no subtitle code",
+                )
+            })?;
+        self.refuse_recorded_destination(media_file, &resolved, &language)
+            .await?;
+        let generator = self.generator_for(resolved.codec, &language)?;
+        self.generate_subtitle(
+            None,
+            media_file,
+            title,
+            &resolved,
+            &language,
+            &generator.provider_type,
+        )
+        .await
+    }
+
+    /// The installed plugins that make text subtitles from image subtitles,
+    /// with the codecs and languages each serves.
+    pub async fn list_subtitle_ocr_generators(
+        &self,
+        actor: &User,
+    ) -> AppResult<Vec<crate::ImageSubtitleGenerator>> {
+        self.require_app_permission(actor, scryer_domain::AppPermission::ManageCatalogSettings)
+            .await?;
+        Ok(self.image_generators())
+    }
+
+    pub(crate) fn image_generators(&self) -> Vec<crate::ImageSubtitleGenerator> {
         self.services
             .integrations
             .subtitle_plugin_provider
@@ -526,7 +646,7 @@ impl AppUseCase {
     /// records the result.
     async fn generate_subtitle(
         &self,
-        actor: &User,
+        actor: Option<&User>,
         media_file: &TitleMediaFile,
         title: &scryer_domain::Title,
         resolved: &ResolvedSource,
@@ -583,7 +703,7 @@ impl AppUseCase {
         drop(staged);
 
         let mut content = generated.content;
-        let mut format = generated.format.trim().to_ascii_lowercase();
+        let format = generated.format.trim().to_ascii_lowercase();
         // Recognised text always goes through the cleanup rules for its
         // language, when a plugin has them.
         if let Some(cleaner) = provider.text_cleanup_client(language) {
@@ -627,7 +747,7 @@ impl AppUseCase {
         }
         if content.len() > MAX_MANUAL_SUBTITLE_BYTES {
             return Err(AppError::validation_refused(
-                reasons::GENERATE_INPUT_TOO_LARGE,
+                reasons::GENERATE_OUTPUT_TOO_LARGE,
                 format!("the generated subtitle is larger than {MAX_MANUAL_SUBTITLE_BYTES} bytes"),
             ));
         }
@@ -653,7 +773,7 @@ impl AppUseCase {
     #[allow(clippy::too_many_arguments)]
     async fn save_generated_subtitle(
         &self,
-        actor: &User,
+        actor: Option<&User>,
         media_file: &TitleMediaFile,
         title: &scryer_domain::Title,
         content: Vec<u8>,
@@ -736,7 +856,7 @@ impl AppUseCase {
         self.mark_subtitle_missing_titles(std::slice::from_ref(&title.id))
             .await;
         self.emit_subtitle_downloaded_event(
-            Some(actor),
+            actor,
             title,
             scryer_domain::SubtitleDownloadedEventData {
                 title: crate::domain_events::title_context_snapshot(title),
@@ -751,6 +871,62 @@ impl AppUseCase {
         )
         .await;
         Ok(record)
+    }
+}
+
+/// Whether `generator` reads `codec` and writes `language`. A generator
+/// that names no languages writes any.
+fn generator_serves(
+    generator: &crate::ImageSubtitleGenerator,
+    codec: ImageSubtitleCodec,
+    language: &str,
+) -> bool {
+    generator.codecs.contains(&codec)
+        && (generator.languages.is_empty()
+            || generator
+                .languages
+                .iter()
+                .any(|code| code.eq_ignore_ascii_case(language)))
+}
+
+/// The codes the image subtitle generator plugins send beside the
+/// well-known ones, and the reason each one is.
+const GENERATOR_PLUGIN_CODES: &[(&str, &str)] = &[
+    (
+        "ocr_language_unsupported",
+        reasons::GENERATE_GENERATOR_UNAVAILABLE,
+    ),
+    ("ocr_language_missing", reasons::GENERATE_LANGUAGE_REQUIRED),
+    ("ocr_model_missing", reasons::GENERATE_RESOURCE_UNAVAILABLE),
+    ("ocr_model_invalid", reasons::GENERATE_RESOURCE_UNAVAILABLE),
+    ("ocr_input_invalid", reasons::GENERATE_INPUT_UNREADABLE),
+    ("ocr_input_too_large", reasons::GENERATE_INPUT_TOO_LARGE),
+    ("ocr_no_text", reasons::GENERATE_NO_TEXT),
+    ("output_too_large", reasons::GENERATE_OUTPUT_TOO_LARGE),
+];
+
+/// Why a generation failed, as a subtitle reason. A refusal keeps its own
+/// code; a plugin failure is classified by the code the plugin sent, once,
+/// here.
+pub(crate) fn generation_failure_reason(error: &AppError) -> &'static str {
+    use crate::plugin_failure::PluginFailureReason;
+    if let Some(reason) = error.validation_reason() {
+        return reason;
+    }
+    let Some(failure) = error.plugin_failure() else {
+        return reasons::GENERATE_FAILED;
+    };
+    match &failure.reason {
+        PluginFailureReason::TimedOut => reasons::GENERATE_TIMED_OUT,
+        PluginFailureReason::Unsupported => reasons::GENERATE_GENERATOR_UNAVAILABLE,
+        PluginFailureReason::PluginCode(_) => GENERATOR_PLUGIN_CODES
+            .iter()
+            .find(|(code, _)| {
+                PluginFailureReason::from_code(&scryer_plugin_sdk::PluginErrorCode::from(*code))
+                    == failure.reason
+            })
+            .map_or(reasons::GENERATE_FAILED, |(_, reason)| reason),
+        _ => reasons::GENERATE_FAILED,
     }
 }
 
@@ -844,6 +1020,51 @@ mod tests {
         ] {
             assert_eq!(SourceId::parse(bad), None, "{bad}");
         }
+    }
+
+    #[test]
+    fn generator_failures_map_to_subtitle_reasons() {
+        use crate::plugin_failure::PluginFailureReason;
+        let plugin = |code: &str| {
+            AppError::plugin_host_failed(
+                PluginFailureReason::from_code(&scryer_plugin_sdk::PluginErrorCode::from(code)),
+                "generator failed",
+            )
+        };
+        assert_eq!(
+            generation_failure_reason(&plugin("ocr_no_text")),
+            reasons::GENERATE_NO_TEXT
+        );
+        assert_eq!(
+            generation_failure_reason(&plugin("ocr_model_missing")),
+            reasons::GENERATE_RESOURCE_UNAVAILABLE
+        );
+        assert_eq!(
+            generation_failure_reason(&plugin("ocr_language_unsupported")),
+            reasons::GENERATE_GENERATOR_UNAVAILABLE
+        );
+        assert_eq!(
+            generation_failure_reason(&plugin("something_new")),
+            reasons::GENERATE_FAILED
+        );
+        assert_eq!(
+            generation_failure_reason(&AppError::plugin_host_failed(
+                PluginFailureReason::TimedOut,
+                "timed out"
+            )),
+            reasons::GENERATE_TIMED_OUT
+        );
+        assert_eq!(
+            generation_failure_reason(&AppError::validation_refused(
+                reasons::GENERATE_INPUT_TOO_LARGE,
+                "too large"
+            )),
+            reasons::GENERATE_INPUT_TOO_LARGE
+        );
+        assert_eq!(
+            generation_failure_reason(&AppError::Repository("disk".into())),
+            reasons::GENERATE_FAILED
+        );
     }
 
     #[test]

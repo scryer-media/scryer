@@ -120,12 +120,8 @@ impl AppUseCase {
         let client_type = client_type.trim().to_lowercase();
         if crate::NATIVE_DOWNLOAD_CLIENT_TYPES.contains(&client_type.as_str()) {
             return self
-                .services
-                .integrations
-                .builtin_download_client_connection_tester
-                .test_connection(&client_type, config_json, proxy_config.as_ref())
-                .await
-                .map_err(map_native_download_client_test_error);
+                .dial_native_download_client(&client_type, config_json, proxy_config.as_ref())
+                .await;
         }
 
         self.test_plugin_download_client_connection(
@@ -137,12 +133,28 @@ impl AppUseCase {
         .await
     }
 
+    /// Dial a built-in download client type the way a connection test does.
+    /// The caller has checked the actor may run this test.
+    pub(crate) async fn dial_native_download_client(
+        &self,
+        client_type: &str,
+        config_json: &str,
+        proxy_config: Option<&scryer_domain::ProxyConfig>,
+    ) -> AppResult<()> {
+        self.services
+            .integrations
+            .builtin_download_client_connection_tester
+            .test_connection(client_type, config_json, proxy_config)
+            .await
+            .map_err(map_native_download_client_test_error)
+    }
+
     /// Resolve the proxy a connection test should dial through.
     ///
     /// An id that names nothing, or names a disabled proxy, is an error: a test
     /// that silently ignored the assignment would report a reachability the
     /// saved client will not have.
-    async fn resolve_download_client_test_proxy(
+    pub(crate) async fn resolve_download_client_test_proxy(
         &self,
         proxy_config_id: Option<&str>,
     ) -> AppResult<Option<scryer_domain::ProxyConfig>> {

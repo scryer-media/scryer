@@ -579,6 +579,8 @@ const sv: LocaleDictionary = {
     "De hämtade NZB-byten är ogiltiga.",
   "error.reason.ACQUISITION_ROUTED_DOWNLOAD_CLIENT_NOT_FOUND":
     "Den routade nedladdningsklienten hittades inte.",
+  "error.reason.ACQUISITION_INFINIDYSK_API_KEY_REQUIRED":
+    "InfiniDysk kräver en API-nyckel.",
   "error.reason.ACQUISITION_SABNZBD_CREDENTIALS_REQUIRED":
     "SABnzbd kräver en API-nyckel eller användarnamn/lösenord.",
   "error.reason.ACQUISITION_SCOPE_NOT_FOUND":
@@ -4681,6 +4683,10 @@ const sv: LocaleDictionary = {
     "Titeln raderades, men vissa poster i papperskorgen kunde inte rensas.",
   "titleDelete.refusal.retry":
     "Rensningen av katalogen misslyckades. Hämta en ny förhandsvisning innan du försöker igen.",
+  "titleDelete.refusal.recycleBinChanged":
+    "Papperskorgen slogs på eller av. Förhandsgranska igen och bekräfta.",
+  "titleDelete.refusal.recycleBinDisabled":
+    "Papperskorgen är avstängd, så inget raderades. Förhandsgranska igen.",
   "settings.downloadClientHttpDownloadDir": "Nedladdningsmapp",
   "settings.downloadClientHttpDownloadDirHelp":
     "Där färdiga filer och deras ofullständiga delar skrivs, sett från Scryer. Scryer håller den här nedladdarens kö i en .scryer-http-mapp i den.",
@@ -4695,6 +4701,8 @@ const sv: LocaleDictionary = {
   "settings.downloadClientHttpBandwidthLimitHelp":
     "Begränsar nedladdningen till den här maskinen, delad av alla nedladdningar i den här klienten. Tomt eller 0 betyder obegränsat.",
   "settings.downloadClientTorboxApiKey": "API-token",
+  "settings.downloadClientInfinidyskApiKeyHelp":
+    "Kopiera värd, port och API-nyckel från Inställningar → Nedladdningsklient i InfiniDysk. Scryer måste se InfiniDysks mapp för slutförda nedladdningar och dess montering på samma sökvägar, eller via en sökvägsmappning. Att ta bort ett jobb från InfiniDysk raderar aldrig dess filer från monteringen.",
   "settings.downloadClientTorboxApiKeyHelp": "TorBox-kontots API-token.",
   "settings.downloadClientTorboxCachedOnly": "Endast cachade",
   "settings.downloadClientTorboxCachedOnlyHelp":
@@ -6564,6 +6572,9 @@ const sv: LocaleDictionary = {
   "settings.personalizedDiscoveryLabel": "Personligt Upptäck",
   "settings.personalizedDiscoveryHelp":
     "Skickar en sammanfattning av ditt bibliotek till metadatagatewayen så att Upptäck kan rekommendera titlar utifrån vad du äger. Stäng av för att begränsa Upptäck till offentliga flöden.",
+  "settings.hiddenSubsystemsLabel": "Funktioner",
+  "settings.hiddenSubsystemsHelp":
+    "Stäng av en funktion som ingen här använder för att ta bort den från menyerna och sökningen för alla. Det ändrar bara vad som visas: allt som redan är inställt fortsätter att köras och inget tas bort.",
   "settings.disabledFacetsLabel": "Medietyper",
   "settings.disabledFacetsHelp":
     "Stäng av en medietyp för alla. Den försvinner från navigering, Upptäck, sökning och väljare, och dess sökningar, genomsökningar och uppdateringar stoppas. Titlar du redan har går fortfarande att nå.",
@@ -9527,6 +9538,9 @@ const sv: LocaleDictionary = {
     "Vissa intervall eller varningar utelämnades eftersom rapportens gräns nåddes.",
   "mediaFile.subtitleCount": "{{count}} undertextspår",
   "mediaFile.delete": "Radera fil",
+  "mediaFile.deletePermanently": "Radera permanent",
+  "mediaFile.deleteRecycleHint":
+    "Radera flyttar filen till papperskorgen, där den kan återställas. Dess .nfo- och undertextfiler ligger kvar.",
   "mediaFile.markBad": "Markera som dålig",
   "mediaFile.markBadFile": "Markera som dålig: {{file}}",
   "mediaFile.numberedVersion": "Filversion {{number}}",
@@ -15551,8 +15565,6 @@ const sv: LocaleDictionary = {
     "Det önskade objektet hör till en annan titel. Läs in sidan igen och försök på nytt.",
   "error.reason.SETTINGS_CANNOT_REMOVE_QUALITY_PROFILE_ADDED_PROFILE_REFERENCES":
     "Kvalitetsprofilen kan inte tas bort eftersom ett bibliotek lägger till den bredvid sin huvudsakliga kvalitetsprofil, eller en titel håller filer under den.",
-  "error.reason.INTERFACE_RELEASE_SEARCH_QUALITY_PROFILE_UNSUPPORTED":
-    "Den här sökningen kan inte välja en kvalitetsprofil. Använd interaktiv sökning i stället.",
   "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_AFTER_DOT":
     "Namnbytesmallen placerar {quality_profile}, eller den valfria grupp som innehåller den, direkt efter en punkt. Sätt ett mellanslag eller ett bindestreck före den i stället.",
   "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_REQUIRED":
@@ -15648,15 +15660,23 @@ const sv: LocaleDictionary = {
     "Titeln har inte kvalitetsprofilen {{name}}, eller så är den avstängd för titeln.",
   "qualityProfiles.refusal.moveNotOnTitleNamed":
     "Titeln har inte kvalitetsprofilen {{name}}, eller så är den avstängd för titeln.",
-  "qualityProfiles.search.label": "Kvalitetsprofil att söka efter",
-  "qualityProfiles.title.heading": "Kvalitetsprofiler",
   "qualityProfiles.title.help":
     "Välj vilka tillagda kvalitetsprofiler titeln håller filer för. Den huvudsakliga kvalitetsprofilen gäller alltid.",
   "qualityProfiles.title.keepFiles": "Håll filer för {{name}}",
-  "qualityProfiles.title.offConfirm": "Sluta hålla filer",
+  "qualityProfiles.newTitle.mainAlwaysOn": "Alltid på",
+  "qualityProfiles.newTitle.help":
+    "Titeln läggs till med sin huvudsakliga kvalitetsprofil och varje profil som dess bibliotek lägger till, och behåller en fil för varje. Stäng av de som den inte ska behålla filer för.",
+  "qualityProfiles.newTitle.heading":
+    "Kvalitetsprofiler som titeln behåller filer för",
+  "qualityProfiles.title.fromLibrary": "Från biblioteket",
+  "qualityProfiles.searchResults.filterLabel": "Resultat för",
+  "qualityProfiles.mainBadge": "Huvud",
+  "qualityProfiles.autoSearch.forProfile": "Sök efter {{name}}",
+  "qualityProfiles.autoSearch.menuLabel": "Sök efter vilken kvalitetsprofil",
+  "qualityProfiles.title.offConfirm": "Stäng av",
   "qualityProfiles.title.offDescription":
-    "Titeln slutar söka efter {{name}}. Titelns önskade objekt och väntande utgåvor för den avbryts, och en nedladdning som fortfarande pågår för den väntar på manuell import. Filer som redan hålls för den blir kvar på disken; inget raderas.",
-  "qualityProfiles.title.offTitle": "Sluta hålla filer för {{name}}?",
+    "Titeln slutar söka efter {{name}}. Titelns önskade objekt och väntande utgåvor för den avbryts, och en nedladdning som fortfarande pågår för den väntar på manuell import. Du kan slå på den igen när som helst.",
+  "qualityProfiles.title.offTitle": "Stäng av {{name}} för den här titeln?",
   "qualityProfiles.title.ownChoice": "Ange för den här titeln",
   "qualityProfiles.title.saveFailed":
     "Det gick inte att spara valet av kvalitetsprofil.",
@@ -16779,9 +16799,8 @@ const sv: LocaleDictionary = {
     "Den referensen kan inte användas för denna undertext.",
   "error.reason.SUBTITLES_RESYNC_AUDIO_TRACK_INVALID":
     "Välj ett ljudspår som har ett språk.",
-  "settings.sub.cleanDownloaded": "Rensa nedladdade undertexter",
-  "settings.sub.cleanDownloadedHelp":
-    "Kör en nedladdad SRT-undertext genom reglerna i ett installerat rensningsplugin för språket innan den sparas. Undertexter som redan finns på disken ändras inte.",
+  "settings.sub.cleanDownloaded": "Rensa nedladdade och uppladdade undertexter",
+  "settings.sub.cleanDownloadedHelp": "Kör en nedladdad eller uppladdad SRT-undertext genom reglerna i ett installerat rensningsplugin för språket innan den sparas. Undertexter som redan finns på disken ändras inte.",
   "subtitle.generated": "Genererad",
   "subtitle.generate.title": "Skapa undertexter från bildundertexter",
   "subtitle.generate.hint":
@@ -16989,6 +17008,45 @@ const sv: LocaleDictionary = {
     "Den här inloggningen har gått ut. Logga in igen.",
   "error.reason.OIDC_NOT_LINKED_FOR_STEP_UP":
     "Koppla ett leverantörskonto i din profil innan du bekräftar med det.",
+  "settings.sub.ocrTitle": "OCR av bildundertexter",
+  "settings.sub.ocrEnabled": "Skapa textundertexter från bildundertexter",
+  "settings.sub.ocrEnabledHelp": "När en fil har en PGS- eller VobSub-undertext på ett önskat språk läser ett installerat OCR-plugin den och sparar texten bredvid videon i stället för att söka hos leverantörerna. Nya och uppgraderade filer läses direkt; filer som redan finns i biblioteket väntar på den nattliga körningen.",
+  "settings.sub.ocrLanguages": "Språk som det kan läsa: {{languages}}",
+  "settings.sub.ocrLanguagesAny": "Det installerade pluginet läser alla språk som det har en modell för.",
+  "settings.sub.ocrBacklogTime": "Starttid på natten",
+  "settings.sub.ocrBacklogHours": "Körningens längd i timmar",
+  "settings.sub.ocrBacklogHelp": "Filer som redan finns i biblioteket läses en i taget från starttiden tills körningens längd har gått. Resten väntar till nästa natt.",
+  "settings.sub.ocrModelNote": "Den första filen på ett språk laddar ned modellen för det språket, vilket kan ta några minuter.",
+  "settings.sub.ocrPluginRequiredTitle": "OCR-plugin krävs",
+  "settings.sub.ocrPluginRequiredDescription": "Installera {{plugin}} för att skapa textundertexter från bildundertexter.",
+  "settings.sub.ocrPluginUnavailable": "OCR-pluginet är inte tillgängligt i pluginkatalogen.",
+  "settings.sub.ocrPluginDisabled": "OCR-pluginet är installerat men inaktiverat. Aktivera det under Plugin för att skapa textundertexter från bildundertexter.",
+  "settings.sub.ocrPluginBlocked": "OCR-pluginet kan inte installeras: {{reason}}",
+  "subtitle.tools.cleanup": "Rätta OCR-fel",
+  "subtitle.tools.cleanupHelp": "Kör den här undertexten genom reglerna i ett installerat rensningsplugin för språket och visar en förhandsgranskning av resultatet. Knappen Verkställ behåller det.",
+  "subtitle.tools.cleanupChanges": "Ändrade rader: {{count}}",
+  "subtitleMissing.ocrImmediate": "Väntar på OCR",
+  "subtitleMissing.ocrBacklog": "Nattlig OCR",
+  "subtitleMissing.ocrFailed": "OCR misslyckades",
+  "subtitleMissing.ocrFilter": "OCR-status",
+  "subtitleMissing.ocrAll": "Alla OCR-statusar",
+  "subtitleMissing.ocrNone": "Ingen OCR",
+  "jobs.builtin.SubtitleOcrBacklog.name": "OCR av bildundertexter",
+  "jobs.builtin.SubtitleOcrBacklog.description": "Skapar textundertexter från bildundertextspåren i filer som väntar på OCR, en i taget, tills körningens längd har gått.",
+  "jobs.builtinText.Daily_at_the_OCR_start_time_for_the_OCR_run_length": "Dagligen vid OCR-starttiden, under OCR-körningens längd",
+  "activity.jobs.services.subtitleOcrSchedule": "OCR av bildundertexter",
+  "activity.jobs.subtitleOcrOutcome.windowEnded": "Stoppades när körningens längd hade gått; resten väntar på nästa körning",
+  "activity.jobs.subtitleOcrOutcome.filesFailed": "Vissa filer misslyckades; för dem söks det i stället hos leverantörerna",
+  "error.reason.SUBTITLES_GENERATE_DISABLED": "OCR av bildundertexter är avstängd i undertextinställningarna.",
+  "error.reason.SUBTITLES_GENERATE_NO_TEXT": "Ingen text kändes igen i den här bildundertexten.",
+  "error.reason.SUBTITLES_GENERATE_OUTPUT_TOO_LARGE": "Den igenkända undertexten är större än den tillåtna storleken.",
+  "error.reason.SUBTITLES_GENERATE_TIMED_OUT": "Läsningen av den här bildundertexten tog för lång tid och stoppades.",
+  "error.reason.SUBTITLES_GENERATE_FAILED": "OCR-pluginet kunde inte skapa undertexter från den här bildundertexten.",
+  "error.reason.SUBTITLES_CLEANUP_LANGUAGE_UNSUPPORTED": "Inget installerat rensningsplugin har regler för den här undertextens språk.",
+  "error.reason.SUBTITLES_CLEANUP_FORMAT_UNSUPPORTED": "Endast SRT-undertexter kan rensas.",
+  "error.reason.SUBTITLES_CLEANUP_FAILED": "Rensningspluginet kunde inte rensa den här undertexten.",
+  "error.reason.SETTINGS_SUBTITLE_OCR_BACKLOG_TIME_INVALID": "OCR-starttiden måste vara en tid på dygnet i formatet HH:MM.",
+  "error.reason.SETTINGS_SUBTITLE_OCR_BACKLOG_HOURS_OUT_OF_RANGE": "OCR-körningens längd måste vara 1–24 timmar.",
   "transcoding.tab.optical": "Optiska skivor",
   "activity.optical": "Optiska skivor",
   "optical.settings.title": "Optiska skivor",

@@ -948,34 +948,42 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // `singleSignOnSignOutUrl`: 260->267.
     assert!(query_field_names.contains(&"permissionGroups"));
     assert!(query_field_names.contains(&"oidcSettings"));
-    // Image subtitle sources add `imageSubtitleSources`: 268. Optical disc
-    // import adds `opticalSettings` and `opticalDrives`: 268->270.
+    // Making text subtitles from image subtitles adds `imageSubtitleSources`:
+    // 267->268.
+    assert!(query_field_names.contains(&"imageSubtitleSources"));
+    // Image subtitle OCR and cleanup add `subtitleCleanupPreview`,
+    // `subtitleOcrGenerators` and `subtitleGenerationAvailable`: 268->271.
+    assert!(query_field_names.contains(&"subtitleCleanupPreview"));
+    assert!(query_field_names.contains(&"subtitleOcrGenerators"));
+    assert!(query_field_names.contains(&"subtitleGenerationAvailable"));
+    // Optical disc import adds `opticalSettings` and `opticalDrives`:
+    // 271->273.
     assert!(query_field_names.contains(&"opticalDrives"));
     // Reading optical imports adds `opticalImport`, `opticalImports` and
-    // `opticalDiscTitles`: 270->273.
+    // `opticalDiscTitles`: 273->276.
     assert!(query_field_names.contains(&"opticalImports"));
     // The operator's key files and one worker's disc reading add
-    // `opticalKeyFiles` and `opticalWorker`: 273->275.
+    // `opticalKeyFiles` and `opticalWorker`: 276->278.
     assert!(query_field_names.contains(&"opticalKeyFiles"));
     assert!(query_field_names.contains(&"opticalWorker"));
     // An import's disc menu and previews add `opticalDiscMenu` and
-    // `opticalPreviews`: 275->277.
+    // `opticalPreviews`: 278->280.
     assert!(query_field_names.contains(&"opticalDiscMenu"));
     assert!(query_field_names.contains(&"opticalPreviews"));
     // Every worker's disc reading and an import's chosen titles add
-    // `opticalWorkers` and `opticalImportTitles`: 277->279.
+    // `opticalWorkers` and `opticalImportTitles`: 280->282.
     assert!(query_field_names.contains(&"opticalWorkers"));
     assert!(query_field_names.contains(&"opticalImportTitles"));
     // How far each copying title of an import has come adds
-    // `opticalImportTitleProgress`: 279->280.
+    // `opticalImportTitleProgress`: 282->283.
     assert!(query_field_names.contains(&"opticalImportTitleProgress"));
     // TheDiscDB's episode suggestions for a disc add
-    // `opticalEpisodeSuggestions`: 280->281.
+    // `opticalEpisodeSuggestions`: 283->284.
     assert!(query_field_names.contains(&"opticalEpisodeSuggestions"));
-    // The managed transcode worker adds `transcodeManagedWorker`: 281->282.
+    // The managed transcode worker adds `transcodeManagedWorker`: 284->285.
     assert!(query_field_names.contains(&"transcodeManagedWorker"));
     assert_eq!(
-        query_field_count, 282,
+        query_field_count, 285,
         "query fields: {query_field_names:?}"
     );
     // First-class proxies add one mutation, resetProxyHostKey: SSH host keys
@@ -1262,35 +1270,37 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // Permission groups, API key permissions and single sign-on add eighteen
     // mutations: 384->402.
     assert!(mutation_field_names.contains(&"completeOidcSignIn"));
-    // Making text subtitles from image subtitles adds
-    // `startSubtitleGeneration`: 403. Optical disc import adds
-    // `updateOpticalSettings`, `inspectOpticalDisc` and
-    // `startOpticalImport`: 403->406.
+    // `startSubtitleGeneration`: 402->403.
+    assert!(mutation_field_names.contains(&"startSubtitleGeneration"));
+    // `applySubtitleCleanup`: 403->404.
+    assert!(mutation_field_names.contains(&"applySubtitleCleanup"));
+    // Optical disc import adds `updateOpticalSettings`, `inspectOpticalDisc`
+    // and `startOpticalImport`: 404->407.
     assert!(mutation_field_names.contains(&"startOpticalImport"));
-    // `cancelOpticalImport` and `ejectOpticalDisc`: 406->408.
+    // `cancelOpticalImport` and `ejectOpticalDisc`: 407->409.
     assert!(mutation_field_names.contains(&"ejectOpticalDisc"));
-    // `setOpticalWorkerEnabled` and `removeOpticalKeyFile`: 408->410. Key
+    // `setOpticalWorkerEnabled` and `removeOpticalKeyFile`: 409->411. Key
     // files are added through their own upload route, not GraphQL.
     assert!(mutation_field_names.contains(&"setOpticalWorkerEnabled"));
     assert!(!mutation_field_names.contains(&"addOpticalKeyFile"));
-    // `requestOpticalPreview`: 410->411. Menu pictures and preview files
+    // `requestOpticalPreview`: 411->412. Menu pictures and preview files
     // are served by their own routes, not GraphQL.
     assert!(mutation_field_names.contains(&"requestOpticalPreview"));
     // Confirming an import's titles and trying a title again add
-    // `confirmOpticalImport` and `retryOpticalTitles`: 411->413.
+    // `confirmOpticalImport` and `retryOpticalTitles`: 412->414.
     assert!(mutation_field_names.contains(&"confirmOpticalImport"));
     assert!(mutation_field_names.contains(&"retryOpticalTitles"));
     // Naming the reader of an import's next read adds
-    // `selectOpticalReader`: 413->414.
+    // `selectOpticalReader`: 414->415.
     assert!(mutation_field_names.contains(&"selectOpticalReader"));
     // A ticket for a player to open one preview file adds
-    // `requestOpticalPreviewTicket`: 414->415.
+    // `requestOpticalPreviewTicket`: 415->416.
     assert!(mutation_field_names.contains(&"requestOpticalPreviewTicket"));
     // The managed transcode worker adds its install, update check, update
-    // and auto-update mutations: 415->419.
+    // and auto-update mutations: 416->420.
     assert!(mutation_field_names.contains(&"installTranscodeManagedWorker"));
     assert_eq!(
-        mutation_field_count, 419,
+        mutation_field_count, 420,
         "mutation fields: {mutation_field_names:?}"
     );
     // Cross-library transfer (T082, FR-055/FR-056) surfaces destination-title
@@ -2169,32 +2179,41 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // enums: 1354.
     // Permission groups, API key permissions and single sign-on add fifteen
     // payloads, nine inputs and two enums: 1380.
-    // Text subtitles from image subtitles add ImageSubtitleSourcePayload,
-    // StartSubtitleGenerationInput, ImageSubtitleCodecValue and
-    // ImageSubtitleSourceKindValue: 1384. Optical disc import adds
-    // OpticalSettings, OpticalDrive, UpdateOpticalSettingsInput,
-    // OpticalDriveState and OpticalDiscFormat: 1389. Reading optical
-    // imports adds four objects (OpticalImport, OpticalImportConnection,
-    // OpticalDiscTitleConnection, OpticalReaderTried) and five enums
-    // (OpticalImportState, OpticalReadPhase, OpticalSelectionPhase,
-    // OpticalReaderKind, OpticalDiscType): 1398. Key files and worker
-    // reading add three objects (OpticalKeyFile, OpticalWorker,
-    // OpticalWorkerReader) and two enums (OpticalWorkerReading,
-    // OpticalReaderMissing): 1403. The disc menu and previews add eleven
-    // objects, six enums and four inputs: 1424. An import's chosen titles
-    // add OpticalImportTitle, OpticalImportTitleState and
-    // OpticalSelectedTitleInput: 1427. A copying title's progress adds
-    // OpticalImportTitleProgress: 1428. A preview file's ticket adds
-    // OpticalPreviewTicket: 1429. A disc title made of one play item names
-    // its playlist with ManualImportDiscTitlePartPayload: 1430. Episode
+    // Image subtitle OCR and cleanup add SubtitleOcrGeneratorPayload,
+    // ApplySubtitleCleanupInput and SubtitleOcrStateValue: 1383.
+    // Making text subtitles from image subtitles adds
+    // ImageSubtitleSourcePayload, StartSubtitleGenerationInput,
+    // ImageSubtitleCodecValue and ImageSubtitleSourceKindValue: 1387.
+    // The Wanted subtitles OCR filter adds SubtitleMissingOcrFilterValue:
+    // 1388.
+    // Hiding subsystems in the web app adds SubsystemValue: 1389.
+    // Sending a single media-file delete to the recycle bin adds
+    // MediaFileDisposalValue: 1390.
+    // An interactive search's results per added quality profile add
+    // InteractiveReleaseSearchProfileResultsPayload: 1391.
+    // Optical disc import adds OpticalSettings, OpticalDrive,
+    // UpdateOpticalSettingsInput, OpticalDriveState and OpticalDiscFormat:
+    // 1396. Reading optical imports adds four objects (OpticalImport,
+    // OpticalImportConnection, OpticalDiscTitleConnection,
+    // OpticalReaderTried) and five enums (OpticalImportState,
+    // OpticalReadPhase, OpticalSelectionPhase, OpticalReaderKind,
+    // OpticalDiscType): 1405. Key files and worker reading add three objects
+    // (OpticalKeyFile, OpticalWorker, OpticalWorkerReader) and two enums
+    // (OpticalWorkerReading, OpticalReaderMissing): 1410. The disc menu and
+    // previews add eleven objects, six enums and four inputs: 1431. An
+    // import's chosen titles add OpticalImportTitle, OpticalImportTitleState
+    // and OpticalSelectedTitleInput: 1434. A copying title's progress adds
+    // OpticalImportTitleProgress: 1435. A preview file's ticket adds
+    // OpticalPreviewTicket: 1436. A disc title made of one play item names
+    // its playlist with ManualImportDiscTitlePartPayload: 1437. Episode
     // suggestions add OpticalEpisodeSuggestion,
     // OpticalEpisodeSuggestionConnection and OpticalEpisodeSuggestionStatus:
-    // 1433. A transcode record names what its field samples found with
-    // TranscodeRecordFields: 1434. The managed transcode worker adds
-    // TranscodeManagedWorker: 1435.
+    // 1440. A transcode record names what its field samples found with
+    // TranscodeRecordFields: 1441. The managed transcode worker adds
+    // TranscodeManagedWorker: 1442.
     assert_eq!(
         public_types.len(),
-        1435,
+        1442,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -2357,31 +2376,36 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // 697->701.
     // RecycleBinFreeSpaceClearingPayload: 701->702.
     // Permission groups, API key permissions and single sign-on: 711->726.
-    // ImageSubtitleSourcePayload: 727. OpticalSettings and OpticalDrive:
-    // 727->729.
-    // The optical import objects: 729->733.
+    // ImageSubtitleSourcePayload: 726->727.
+    assert!(public_type_names.contains(&"ImageSubtitleSourcePayload"));
+    // SubtitleOcrGeneratorPayload: 727->728.
+    assert!(public_type_names.contains(&"SubtitleOcrGeneratorPayload"));
+    // InteractiveReleaseSearchProfileResultsPayload: 728->729.
+    assert!(public_type_names.contains(&"InteractiveReleaseSearchProfileResultsPayload"));
+    // OpticalSettings and OpticalDrive: 729->731.
+    // The optical import objects: 731->735.
     assert!(public_type_names.contains(&"OpticalImport"));
-    // OpticalKeyFile, OpticalWorker and OpticalWorkerReader: 733->736.
+    // OpticalKeyFile, OpticalWorker and OpticalWorkerReader: 735->738.
     assert!(public_type_names.contains(&"OpticalWorkerReader"));
     // The disc menu (OpticalDiscMenu, OpticalMenuPage, OpticalMenuButton,
     // OpticalMenuButtonRef, OpticalMenuTitleButtons, OpticalMenuPicture,
     // OpticalMenuRect, OpticalMenuTarget, OpticalMenuResolvedTarget) and
-    // previews (OpticalPreview, OpticalPreviewFile): 736->747.
+    // previews (OpticalPreview, OpticalPreviewFile): 738->749.
     assert!(public_type_names.contains(&"OpticalDiscMenu"));
-    // OpticalImportTitle: 747->748.
+    // OpticalImportTitle: 749->750.
     assert!(public_type_names.contains(&"OpticalImportTitle"));
-    // OpticalImportTitleProgress: 748->749.
+    // OpticalImportTitleProgress: 750->751.
     assert!(public_type_names.contains(&"OpticalImportTitleProgress"));
-    // OpticalPreviewTicket: 749->750.
+    // OpticalPreviewTicket: 751->752.
     assert!(public_type_names.contains(&"OpticalPreviewTicket"));
-    // ManualImportDiscTitlePartPayload: 750->751.
+    // ManualImportDiscTitlePartPayload: 752->753.
     assert!(public_type_names.contains(&"ManualImportDiscTitlePartPayload"));
     // OpticalEpisodeSuggestion and OpticalEpisodeSuggestionConnection:
-    // 751->753.
+    // 753->755.
     assert!(public_type_names.contains(&"OpticalEpisodeSuggestionConnection"));
-    // TranscodeManagedWorker: 753->754.
+    // TranscodeManagedWorker: 755->756.
     assert!(public_type_names.contains(&"TranscodeManagedWorker"));
-    assert_eq!(kind_count("OBJECT"), 754);
+    assert_eq!(kind_count("OBJECT"), 756);
     // Library roots are no longer sent by path: UpdateLibraryPathsInput and
     // RootFolderInput are gone (-2). EpisodeSubtitleSearchInput arrived
     // without a census update (+1).
@@ -2424,12 +2448,15 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // SetTitleArtworkInput and ClearTitleArtworkChoiceInput: 306->308.
     // RecycleBinFreeSpaceClearingInput: 308->309.
     // Permission groups, API key permissions and single sign-on: 316->325.
-    // StartSubtitleGenerationInput: 326. UpdateOpticalSettingsInput:
-    // 326->327. Asking for a disc preview adds OpticalPreviewRequestInput,
-    // OpticalBackgroundPreviewInput, OpticalTitlePreviewInput and
-    // OpticalClipPreviewInput: 327->331. OpticalSelectedTitleInput:
-    // 331->332.
-    assert_eq!(kind_count("INPUT_OBJECT"), 332);
+    // StartSubtitleGenerationInput: 325->326.
+    assert!(public_type_names.contains(&"StartSubtitleGenerationInput"));
+    // ApplySubtitleCleanupInput: 326->327.
+    assert!(public_type_names.contains(&"ApplySubtitleCleanupInput"));
+    // UpdateOpticalSettingsInput: 327->328. Asking for a disc preview adds
+    // OpticalPreviewRequestInput, OpticalBackgroundPreviewInput,
+    // OpticalTitlePreviewInput and OpticalClipPreviewInput: 328->332.
+    // OpticalSelectedTitleInput: 332->333.
+    assert_eq!(kind_count("INPUT_OBJECT"), 333);
     // The search walk intensity setting adds AcquisitionWalkIntensityValue:
     // ENUM 208->209.
     // Bad-media reports add three report enums and the two report rule
@@ -2506,16 +2533,25 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // TitleArtworkKindValue and ScriptInterpreterStatusValue: 308->310.
     // RecycleBinFreeSpaceUnitValue: 310->311.
     // Permission groups and single sign-on: 315->317.
-    // ImageSubtitleCodecValue and ImageSubtitleSourceKindValue: 319.
-    // OpticalDriveState and OpticalDiscFormat: 319->321.
-    // The optical import enums: 321->326.
-    // OpticalWorkerReading and OpticalReaderMissing: 326->328.
+    // ImageSubtitleCodecValue and ImageSubtitleSourceKindValue: 317->319.
+    assert!(public_type_names.contains(&"ImageSubtitleCodecValue"));
+    assert!(public_type_names.contains(&"ImageSubtitleSourceKindValue"));
+    // SubtitleOcrStateValue: 319->320.
+    assert!(public_type_names.contains(&"SubtitleOcrStateValue"));
+    // SubtitleMissingOcrFilterValue: 320->321.
+    assert!(public_type_names.contains(&"SubtitleMissingOcrFilterValue"));
+    // SubsystemValue: 321->322.
+    assert!(public_type_names.contains(&"SubsystemValue"));
+    // MediaFileDisposalValue: 322->323.
+    // OpticalDriveState and OpticalDiscFormat: 323->325.
+    // The optical import enums: 325->330.
+    // OpticalWorkerReading and OpticalReaderMissing: 330->332.
     // OpticalMenuStatus, OpticalMenuButtonState, OpticalMenuTargetKind,
     // OpticalMenuResolvedKind, OpticalPreviewKind and OpticalPreviewState:
-    // 328->334. OpticalImportTitleState: 334->335.
-    // OpticalEpisodeSuggestionStatus: 335->336. TranscodeRecordFields:
-    // 336->337.
-    assert_eq!(kind_count("ENUM"), 337);
+    // 332->338. OpticalImportTitleState: 338->339.
+    // OpticalEpisodeSuggestionStatus: 339->340. TranscodeRecordFields:
+    // 340->341.
+    assert_eq!(kind_count("ENUM"), 341);
     assert_eq!(kind_count("SCALAR"), 10);
     assert_eq!(kind_count("UNION"), 2);
     assert!(mutation_field_names.contains(&"mediaFileDiscEpisodeTargets"));
@@ -5290,7 +5326,8 @@ async fn graphql_introspection_media_file_delete_uses_payload_result() {
             "previewFingerprint",
             "typedConfirmation",
             "linkedFilmChoice",
-            "linkedFilmOthers"
+            "linkedFilmOthers",
+            "disposal"
         ]
     );
 

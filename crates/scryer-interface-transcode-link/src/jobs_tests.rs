@@ -777,6 +777,25 @@ async fn starting_a_job_pushes_the_job_then_its_pass() {
     assert!(!LinkJobs::new(registry, None).start(WORKER, &start));
 }
 
+/// A worker whose control stream just opened is settled at its first
+/// status. A job given before that status arrives is newer than it: the
+/// status does not settle the run again.
+#[tokio::test]
+async fn a_job_given_before_the_first_status_is_not_settled_by_it() {
+    let fixture = Fixture::new("start-settle", 4096);
+    let start = TranscodeStart {
+        job_id: JOB.to_string(),
+        run: 1,
+        source: fixture.file_source(),
+        pass: copy_pass(),
+        mapped: None,
+    };
+    fixture.jobs.settle_later(WORKER, [(JOB.to_string(), 1)]);
+    assert!(fixture.jobs.start(WORKER, &start));
+    let expected = fixture.jobs.take_settle(WORKER).unwrap_or_default();
+    assert!(!expected.contains_key(JOB));
+}
+
 /// The queue gives a job while a worker's control stream reads what the
 /// worker holds: the job's lease stands and its pushes wait on the new
 /// stream, while a lease from before the read that the worker no longer

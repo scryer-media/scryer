@@ -3481,7 +3481,7 @@ mod tests {
                 .expect("scheduler schema should apply");
         }
         sqlx::query(include_str!(
-            "../../scryer/src/db/migrations/0386_upstream_cooldown_reason_code.sql"
+            "../../scryer/src/db/migrations/0388_upstream_cooldown_reason_code.sql"
         ))
         .execute(&pool)
         .await

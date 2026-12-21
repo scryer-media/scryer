@@ -4417,6 +4417,12 @@ fn dialect_for_datastore(datastore: &StoreDatastore) -> SqlDialect {
     }
 }
 
+/// The predicate that keeps a media file row out of reads while it sits in
+/// the recycle bin or is an upgrade replacement, for `alias`.
+pub(crate) fn live_media_file_predicate_for(datastore: &StoreDatastore, alias: &str) -> String {
+    live_media_file_predicate(dialect_for_datastore(datastore), alias)
+}
+
 fn placeholders(count: usize) -> String {
     std::iter::repeat_n("{}", count)
         .collect::<Vec<_>>()

@@ -569,6 +569,8 @@ const sr: LocaleDictionary = {
     "Разрешени NZB бајтови нису важећи.",
   "error.reason.ACQUISITION_ROUTED_DOWNLOAD_CLIENT_NOT_FOUND":
     "Рутирани клијент за преузимање није пронађен.",
+  "error.reason.ACQUISITION_INFINIDYSK_API_KEY_REQUIRED":
+    "InfiniDysk захтева API кључ.",
   "error.reason.ACQUISITION_SABNZBD_CREDENTIALS_REQUIRED":
     "SABnzbd захтева API кључ или корисничко име и лозинку.",
   "error.reason.ACQUISITION_SCOPE_NOT_FOUND":
@@ -4682,6 +4684,10 @@ const sr: LocaleDictionary = {
     "Наслов је обрисан, али неке ставке у корпи за отпатке нису могле да се трајно уклоне.",
   "titleDelete.refusal.retry":
     "Чишћење каталога није успело. Набавите нов преглед пре поновног покушаја.",
+  "titleDelete.refusal.recycleBinChanged":
+    "Корпа за отпатке је укључена или искључена. Поново прегледајте и потврдите.",
+  "titleDelete.refusal.recycleBinDisabled":
+    "Корпа за отпатке је искључена, па ништа није обрисано. Поново прегледајте.",
   "settings.downloadClientHttpDownloadDir": "Фасцикла за преузимања",
   "settings.downloadClientHttpDownloadDirHelp":
     "Где се уписују завршене датотеке и њихови делимични делови, онако како их види Scryer. Scryer у њој држи ред чекања овог преузимача у фасцикли .scryer-http.",
@@ -4696,6 +4702,8 @@ const sr: LocaleDictionary = {
   "settings.downloadClientHttpBandwidthLimitHelp":
     "Ограничава преузимање на овој машини, заједничко за сва преузимања овог клијента. Празно или 0 значи без ограничења.",
   "settings.downloadClientTorboxApiKey": "API токен",
+  "settings.downloadClientInfinidyskApiKeyHelp":
+    "Копирајте хост, порт и API кључ из Подешавања → Клијент за преузимање у програму InfiniDysk. Scryer мора да види фасциклу завршених преузимања програма InfiniDysk и његово монтирање на истим путањама или преко мапирања путање. Уклањање посла из програма InfiniDysk никада не брише његове датотеке са монтирања.",
   "settings.downloadClientTorboxApiKeyHelp": "API токен TorBox налога.",
   "settings.downloadClientTorboxCachedOnly": "Само кеширано",
   "settings.downloadClientTorboxCachedOnlyHelp":
@@ -6573,6 +6581,9 @@ const sr: LocaleDictionary = {
   "settings.personalizedDiscoveryLabel": "Персонализовано откривање",
   "settings.personalizedDiscoveryHelp":
     "Шаље сажетак ваше библиотеке мрежном пролазу за метаподатке да би Откривање могло да препоручује наслове на основу онога што имате. Искључите да би Откривање користило само јавне фидове.",
+  "settings.hiddenSubsystemsLabel": "Функције",
+  "settings.hiddenSubsystemsHelp":
+    "Искључите функцију коју овде нико не користи да бисте је свима уклонили из менија и претраге. Мења се само оно што се приказује: све што је већ подешено наставља да ради и ништа се не брише.",
   "settings.disabledFacetsLabel": "Врсте медија",
   "settings.disabledFacetsHelp":
     "Искључује врсту медија за све кориснике. Она нестаје из навигације, откривања, претраге и бирача, а њене претраге, скенирања и освежавања се заустављају. Наслови које већ имате остају доступни.",
@@ -9510,6 +9521,9 @@ const sr: LocaleDictionary = {
     "Неки опсези или упозорења су изостављени јер је достигнуто ограничење извештаја.",
   "mediaFile.subtitleCount": "Титлови: {{count}}",
   "mediaFile.delete": "Обриши датотеку",
+  "mediaFile.deletePermanently": "Обриши трајно",
+  "mediaFile.deleteRecycleHint":
+    "Брисање премешта датотеку у корпу за отпатке, одакле може да се врати. Њене .nfo датотеке и датотеке титлова остају на месту.",
   "mediaFile.markBad": "Означи као лошу",
   "mediaFile.markBadFile": "Означи као лошу: {{file}}",
   "mediaFile.numberedVersion": "Верзија датотеке {{number}}",
@@ -15523,8 +15537,6 @@ const sr: LocaleDictionary = {
     "Та тражена ставка припада другом наслову. Поново учитајте страницу и покушајте опет.",
   "error.reason.SETTINGS_CANNOT_REMOVE_QUALITY_PROFILE_ADDED_PROFILE_REFERENCES":
     "Овај профил квалитета не може да се уклони јер га нека библиотека додаје поред свог главног профила квалитета или неки наслов чува датотеке под њим.",
-  "error.reason.INTERFACE_RELEASE_SEARCH_QUALITY_PROFILE_UNSUPPORTED":
-    "Ова претрага не може да бира профил квалитета. Уместо тога користите интерактивну претрагу.",
   "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_AFTER_DOT":
     "Шаблон преименовања ставља {quality_profile}, или опциону групу која га садржи, одмах после тачке. Уместо тога ставите размак или цртицу испред.",
   "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_REQUIRED":
@@ -15619,15 +15631,23 @@ const sr: LocaleDictionary = {
     "Овај наслов нема профил квалитета {{name}} или је он искључен за овај наслов.",
   "qualityProfiles.refusal.moveNotOnTitleNamed":
     "Овај наслов нема профил квалитета {{name}} или је он искључен за овај наслов.",
-  "qualityProfiles.search.label": "Профил квалитета за претрагу",
-  "qualityProfiles.title.heading": "Профили квалитета",
   "qualityProfiles.title.help":
     "Изаберите за које додате профиле квалитета овај наслов чува датотеке. Главни профил квалитета се увек примењује.",
   "qualityProfiles.title.keepFiles": "Чувај датотеке за {{name}}",
-  "qualityProfiles.title.offConfirm": "Прекини чување датотека",
+  "qualityProfiles.newTitle.mainAlwaysOn": "Увек укључено",
+  "qualityProfiles.newTitle.help":
+    "Наслов се додаје са својим главним профилом квалитета и сваким профилом који додаје његова библиотека, и чува по једну датотеку за сваки. Искључите оне за које не треба да чува датотеке.",
+  "qualityProfiles.newTitle.heading":
+    "Профили квалитета за које овај наслов чува датотеке",
+  "qualityProfiles.title.fromLibrary": "Из библиотеке",
+  "qualityProfiles.searchResults.filterLabel": "Резултати за",
+  "qualityProfiles.mainBadge": "Главни",
+  "qualityProfiles.autoSearch.forProfile": "Тражи за {{name}}",
+  "qualityProfiles.autoSearch.menuLabel": "За који профил квалитета тражити",
+  "qualityProfiles.title.offConfirm": "Искључи",
   "qualityProfiles.title.offDescription":
-    "Овај наслов престаје да тражи {{name}}. Тражене ставке и издања на чекању овог наслова за њега се отказују, а преузимање које је за њега још у току чека ручни увоз. Датотеке које се већ чувају за њега остају на диску; ништа се не брише.",
-  "qualityProfiles.title.offTitle": "Престати са чувањем датотека за {{name}}?",
+    "Овај наслов престаје да тражи {{name}}. Тражене ставке и издања на чекању овог наслова за њега се отказују, а преузимање које је за њега још у току чека ручни увоз. Можете га поново укључити у било ком тренутку.",
+  "qualityProfiles.title.offTitle": "Искључити {{name}} за овај наслов?",
   "qualityProfiles.title.ownChoice": "Подешено за овај наслов",
   "qualityProfiles.title.saveFailed":
     "Избор профила квалитета није могао да се сачува.",
@@ -16745,9 +16765,8 @@ const sr: LocaleDictionary = {
     "Ова референца не може да се користи за овај титл.",
   "error.reason.SUBTITLES_RESYNC_AUDIO_TRACK_INVALID":
     "Изаберите аудио запис који има језик.",
-  "settings.sub.cleanDownloaded": "Очисти преузете титлове",
-  "settings.sub.cleanDownloadedHelp":
-    "Пре чувања пропушта преузети SRT титл кроз правила инсталираног додатка за чишћење за његов језик. Титлови који су већ на диску се не мењају.",
+  "settings.sub.cleanDownloaded": "Очисти преузете и отпремљене титлове",
+  "settings.sub.cleanDownloadedHelp": "Пре чувања пропушта преузети или отпремљени SRT титл кроз правила инсталираног додатка за чишћење за његов језик. Титлови који су већ на диску се не мењају.",
   "subtitle.generated": "Генерисано",
   "subtitle.generate.title": "Направи титлове од сликовних титлова",
   "subtitle.generate.hint":
@@ -16953,6 +16972,45 @@ const sr: LocaleDictionary = {
     "Ова пријава је истекла. Пријавите се поново.",
   "error.reason.OIDC_NOT_LINKED_FOR_STEP_UP":
     "Повежите налог добављача у профилу пре него што њиме потврдите.",
+  "settings.sub.ocrTitle": "OCR сликовних титлова",
+  "settings.sub.ocrEnabled": "Прави текстуалне титлове од сликовних титлова",
+  "settings.sub.ocrEnabledHelp": "Када датотека има PGS или VobSub титл на траженом језику, инсталирани OCR додатак га чита и чува текст поред видеа уместо претраге код добављача. Нове и надограђене датотеке се читају одмах; датотеке које су већ у библиотеци чекају ноћно покретање.",
+  "settings.sub.ocrLanguages": "Језици које може да чита: {{languages}}",
+  "settings.sub.ocrLanguagesAny": "Инсталирани додатак чита сваки језик за који има модел.",
+  "settings.sub.ocrBacklogTime": "Ноћно време почетка",
+  "settings.sub.ocrBacklogHours": "Трајање покретања у сатима",
+  "settings.sub.ocrBacklogHelp": "Датотеке које су већ у библиотеци читају се једна по једна од времена почетка док не истекне трајање покретања. Остале чекају следећу ноћ.",
+  "settings.sub.ocrModelNote": "Прва датотека на неком језику преузима модел за тај језик, што може да потраје неколико минута.",
+  "settings.sub.ocrPluginRequiredTitle": "Потребан је OCR додатак",
+  "settings.sub.ocrPluginRequiredDescription": "Инсталирајте {{plugin}} да бисте правили текстуалне титлове од сликовних титлова.",
+  "settings.sub.ocrPluginUnavailable": "OCR додатак није доступан у каталогу додатака.",
+  "settings.sub.ocrPluginDisabled": "OCR додатак је инсталиран, али искључен. Укључите га у Додацима да бисте правили текстуалне титлове од сликовних титлова.",
+  "settings.sub.ocrPluginBlocked": "OCR додатак не може да се инсталира: {{reason}}",
+  "subtitle.tools.cleanup": "Исправи OCR грешке",
+  "subtitle.tools.cleanupHelp": "Пропушта овај титл кроз правила инсталираног додатка за чишћење за његов језик и приказује преглед резултата. Дугме Примени га задржава.",
+  "subtitle.tools.cleanupChanges": "Измењени редови: {{count}}",
+  "subtitleMissing.ocrImmediate": "Чека OCR",
+  "subtitleMissing.ocrBacklog": "Ноћни OCR",
+  "subtitleMissing.ocrFailed": "OCR није успео",
+  "subtitleMissing.ocrFilter": "Стање OCR-а",
+  "subtitleMissing.ocrAll": "Сва стања OCR-а",
+  "subtitleMissing.ocrNone": "Без OCR-а",
+  "jobs.builtin.SubtitleOcrBacklog.name": "OCR сликовних титлова",
+  "jobs.builtin.SubtitleOcrBacklog.description": "Прави текстуалне титлове од сликовних титлова датотека које чекају OCR, једну по једну, док не истекне трајање покретања.",
+  "jobs.builtinText.Daily_at_the_OCR_start_time_for_the_OCR_run_length": "Дневно у време почетка OCR-а, током трајања OCR-а",
+  "activity.jobs.services.subtitleOcrSchedule": "OCR сликовних титлова",
+  "activity.jobs.subtitleOcrOutcome.windowEnded": "Заустављено када је истекло трајање покретања; остало чека следеће покретање",
+  "activity.jobs.subtitleOcrOutcome.filesFailed": "Неке датотеке нису успеле; за њих се уместо тога претражују добављачи",
+  "error.reason.SUBTITLES_GENERATE_DISABLED": "OCR сликовних титлова је искључен у подешавањима титлова.",
+  "error.reason.SUBTITLES_GENERATE_NO_TEXT": "У овом сликовном титлу није препознат текст.",
+  "error.reason.SUBTITLES_GENERATE_OUTPUT_TOO_LARGE": "Препознати титл је већи од дозвољене величине.",
+  "error.reason.SUBTITLES_GENERATE_TIMED_OUT": "Читање овог сликовног титла је трајало предуго и заустављено је.",
+  "error.reason.SUBTITLES_GENERATE_FAILED": "OCR додатак није могао да направи титлове од овог сликовног титла.",
+  "error.reason.SUBTITLES_CLEANUP_LANGUAGE_UNSUPPORTED": "Ниједан инсталирани додатак за чишћење нема правила за језик овог титла.",
+  "error.reason.SUBTITLES_CLEANUP_FORMAT_UNSUPPORTED": "Могу да се очисте само SRT титлови.",
+  "error.reason.SUBTITLES_CLEANUP_FAILED": "Додатак за чишћење није могао да очисти овај титл.",
+  "error.reason.SETTINGS_SUBTITLE_OCR_BACKLOG_TIME_INVALID": "Време почетка OCR-а мора бити доба дана у облику HH:MM.",
+  "error.reason.SETTINGS_SUBTITLE_OCR_BACKLOG_HOURS_OUT_OF_RANGE": "Трајање покретања OCR-а мора бити од 1 до 24 сата.",
   "transcoding.tab.optical": "Оптички дискови",
   "activity.optical": "Оптички дискови",
   "optical.settings.title": "Оптички дискови",

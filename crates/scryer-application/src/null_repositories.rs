@@ -1813,7 +1813,7 @@ impl ImageProxyRepository for NullImageProxyRepository {
     fn register_image_source(&self, registration: ImageProxyRegistration) -> String {
         let token = crate::image_proxy_source_token(
             registration.upstream_url.as_deref(),
-            registration.owner_type.as_deref(),
+            registration.owner_type,
             registration.owner_id.as_deref(),
             registration.image_kind,
         );

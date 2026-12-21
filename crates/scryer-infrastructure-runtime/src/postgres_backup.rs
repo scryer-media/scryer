@@ -7,6 +7,7 @@ use serde_json::{Map as JsonMap, Value as JsonValue};
 use sqlx::postgres::{PgPool, PgRow};
 use sqlx::{Column, Row, TypeInfo, ValueRef};
 
+use scryer_application::subtitles::missing::rebuild_scope;
 use scryer_application::{
     AppError, AppResult, BACKUP_TABLE_CATALOG, BackupBundleExportRequest, BackupBundleStaging,
     BackupExportOutcome, BackupRestorePreparedBundle, BackupStagingTablesDir,
@@ -126,7 +127,6 @@ pub async fn restore_backup_bundle_into_postgres_pool(
     restore_bundle_parts_into_postgres_pool(
         pool,
         &payload.manifest().row_counts,
-        payload.manifest().source_migration_key.as_deref(),
         &payload.tables_dir(),
     )
     .await?;
@@ -147,7 +147,6 @@ pub async fn restore_prepared_backup_directory_into_postgres_pool(
     restore_bundle_parts_into_postgres_pool(
         pool,
         &payload.manifest().row_counts,
-        payload.manifest().source_migration_key.as_deref(),
         &payload.tables_dir(),
     )
     .await?;
@@ -163,13 +162,12 @@ pub async fn restore_prepared_backup_directory_into_postgres_pool(
 async fn restore_bundle_parts_into_postgres_pool(
     pool: &PgPool,
     row_counts: &BTreeMap<String, u64>,
-    source_migration_key: Option<&str>,
     tables_dir: &Path,
 ) -> AppResult<()> {
     validate_backup_catalog(pool).await?;
     let export_tables = ordered_export_tables(pool).await?;
     let restore_tables = ordered_restore_tables(pool).await?;
-    validate_restore_manifest_table_set(row_counts, &export_tables, source_migration_key)?;
+    validate_restore_manifest_table_set(row_counts, &export_tables)?;
 
     let mut tx = pool.begin().await.map_err(|error| {
         AppError::Repository(format!("failed to begin PostgreSQL restore: {error}"))
@@ -214,6 +212,20 @@ async fn restore_bundle_parts_into_postgres_pool(
             progress.finish_import();
         }
         rebuild_title_search_projection(&mut tx).await?;
+        // The cleared missing-subtitle list is worked out again by its worker.
+        sqlx::query(
+            "INSERT INTO subtitle_missing_rebuilds (scope, library_id, after_title_id, version)
+             VALUES ($1, NULL, NULL, 0)
+             ON CONFLICT (scope) DO UPDATE SET after_title_id = NULL, version = excluded.version",
+        )
+        .bind(rebuild_scope(None))
+        .execute(&mut *tx)
+        .await
+        .map_err(|error| {
+            AppError::Repository(format!(
+                "failed to ask for the missing-subtitle list rebuild: {error}"
+            ))
+        })?;
         repair_sequences(&mut tx).await?;
 
         for table in export_tables
@@ -1122,7 +1134,6 @@ mod restore_tests {
                 .scope(restore_bundle_parts_into_postgres_pool(
                     pool,
                     &counts,
-                    None,
                     &directory.path(),
                 ))
                 .await?;
@@ -1148,7 +1159,6 @@ mod restore_tests {
                     .scope(restore_bundle_parts_into_postgres_pool(
                         pool,
                         &counts,
-                        None,
                         &directory.path()
                     ))
                     .await

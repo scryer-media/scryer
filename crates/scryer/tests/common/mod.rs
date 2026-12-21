@@ -62,6 +62,7 @@ use scryer_infrastructure_identity::{
     },
 };
 use scryer_infrastructure_library::media::{
+    arr_compat_store::ArrCompatStore,
     images::{image_proxy_store::ImageProxyStore, title_image_store::TitleImageStore},
     libraries::{
         location_operation_store::LocationOperationStore,
@@ -138,6 +139,8 @@ pub struct TestContext {
     pub auth_runtime: AuthRuntimeStateHandle,
     pub app: AppUseCase,
     pub plugin_install_orchestrator: scryer_application::PluginInstallOrchestrator,
+    /// The download queue the app serves, so tests can stage client items.
+    pub download_queue_snapshot: scryer_application::DownloadQueueSnapshotCache,
     pub titles: TitleStore,
     pub shows: ShowStore,
     pub libraries: LibraryStore,
@@ -1385,6 +1388,7 @@ impl TestContext {
         // same real schema, so a US7 preview sees the destination title the
         // test seeded rather than the null repository's refusal.
         .with_title_merge_repository(Arc::new(TitleMergeStore::new(datastore.clone())))
+        .with_arr_compat_repository(Arc::new(ArrCompatStore::new(datastore.clone())))
         .with_title_images(Arc::new(title_image_store))
         .with_image_proxy(Arc::new(image_proxy_store))
         .with_housekeeping(Arc::new(housekeeping_store))
@@ -1407,6 +1411,8 @@ impl TestContext {
         .with_transcode_worker_connections(transcode_link.clone())
         .with_managed_ffmpeg(managed_ffmpeg.clone())
         .with_managed_worker(managed_worker.clone())
+        // Scryer's own worker is tested whatever the runner's size.
+        .with_host_tier(Some(scryer_application::host_tier::HostTier::Standard))
         .with_proxy_config_store(proxy_config_store)
         .with_transcode_assembler(Arc::new(KeepJoinedCopy {
             copies: app_data_dir.path().join(JOINED_COPIES_DIR),
@@ -1467,7 +1473,12 @@ impl TestContext {
         // so the test host declares what the real one does.
         .with_supported_plugin_required_features(
             scryer_plugins::detect_plugin_runtime_capabilities(),
-        );
+        )
+        // Built-in clients are dialled as an installed instance dials them;
+        // nothing is reached unless a test asks for a connection test.
+        .with_builtin_download_client_connection_tester(Arc::new(
+            scryer_infrastructure_acquisition::downloads::clients::BuiltinDownloadClientConnectionTester,
+        ));
         let services = if http_media_server_signals {
             services.with_media_server_signal_source(Arc::new(HttpMediaServerSignalSource::new()))
         } else {
@@ -1477,6 +1488,7 @@ impl TestContext {
 
         let plugin_install_orchestrator =
             services.runtime.plugins.plugin_install_orchestrator.clone();
+        let download_queue_snapshot = services.runtime.acquisition.download_queue_snapshot.clone();
 
         // Facet registry with all built-in facets
         let mut registry = FacetRegistry::new();
@@ -1534,6 +1546,7 @@ impl TestContext {
             auth_runtime,
             app,
             plugin_install_orchestrator,
+            download_queue_snapshot,
             titles: title_store,
             shows: show_store,
             libraries: library_store,

@@ -26,6 +26,17 @@ const SUBTITLES_UPGRADE_WINDOW_DAYS_KEY: &str = "subtitles.upgrade_window_days";
 /// Whether a downloaded text subtitle goes through a plugin's cleanup rules
 /// before it is written. Off by default.
 const SUBTITLES_CLEAN_DOWNLOADED_KEY: &str = "subtitles.clean_downloaded_subtitles";
+/// Whether text subtitles are made from image subtitles without an operator
+/// asking. Off by default; with it off, generation is refused outright.
+pub(crate) const SUBTITLES_OCR_ENABLED_KEY: &str = "subtitles.ocr_enabled";
+/// Local time of day the nightly OCR run starts, `HH:MM`.
+pub(crate) const SUBTITLES_OCR_BACKLOG_TIME_KEY: &str = "subtitles.ocr_backlog_time";
+/// How many hours the nightly OCR run may work.
+pub(crate) const SUBTITLES_OCR_BACKLOG_HOURS_KEY: &str = "subtitles.ocr_backlog_hours";
+pub(crate) const DEFAULT_SUBTITLE_OCR_BACKLOG_TIME: &str = "01:00";
+pub(crate) const DEFAULT_SUBTITLE_OCR_BACKLOG_HOURS: i32 = 5;
+/// The longest nightly OCR run an operator can set.
+pub(crate) const MAX_SUBTITLE_OCR_BACKLOG_HOURS: i32 = 24;
 pub(crate) const DEFAULT_SUBTITLE_UPGRADE_WINDOW_DAYS: i32 = 7;
 /// The longest upgrade window an operator can set.
 pub(crate) const MAX_SUBTITLE_UPGRADE_WINDOW_DAYS: i32 = 30;
@@ -48,8 +59,15 @@ pub struct SubtitleSettings {
     pub upgrade_enabled: bool,
     /// Days after a download during which it is searched again.
     pub upgrade_window_days: i32,
-    /// Whether downloaded text subtitles are cleaned before they are written.
+    /// Whether downloaded and uploaded text subtitles are cleaned before
+    /// they are written.
     pub clean_downloaded_subtitles: bool,
+    /// Whether text subtitles are made from image subtitles automatically.
+    pub ocr_enabled: bool,
+    /// Local `HH:MM` the nightly OCR run starts.
+    pub ocr_backlog_time: String,
+    /// Hours the nightly OCR run may work, 1 to 24.
+    pub ocr_backlog_hours: i32,
 }
 #[derive(Debug, Clone)]
 pub struct UpdateSubtitleSettings {
@@ -79,6 +97,12 @@ pub struct UpdateSubtitleSettings {
     pub upgrade_window_days: Option<i32>,
     /// `None` keeps the saved value.
     pub clean_downloaded_subtitles: Option<bool>,
+    /// `None` keeps the saved value.
+    pub ocr_enabled: Option<bool>,
+    /// `None` keeps the saved value; otherwise a 24-hour `HH:MM`.
+    pub ocr_backlog_time: Option<String>,
+    /// `None` keeps the saved value; otherwise 1 to 24.
+    pub ocr_backlog_hours: Option<i32>,
 }
 pub(crate) fn normalize_subtitle_languages(
     languages: Vec<SubtitleLanguagePref>,
@@ -115,6 +139,17 @@ pub(crate) fn normalize_subtitle_languages(
             || !accepted.contains(&(language.code.clone(), language.forced))
     });
     normalized
+}
+/// A 24-hour `HH:MM` local time, zero-padded.
+fn normalize_ocr_backlog_time(value: &str) -> AppResult<String> {
+    let (hour, minute) =
+        crate::scripts::schedule::parse_local_time_of_day(value).map_err(|_| {
+            AppError::validation_refused(
+                crate::error_reasons::settings::SUBTITLE_OCR_BACKLOG_TIME_INVALID,
+                "the nightly OCR start time must be a time between 00:00 and 23:59",
+            )
+        })?;
+    Ok(format!("{hour:02}:{minute:02}"))
 }
 impl AppUseCase {
     async fn load_subtitle_settings(&self) -> AppResult<SubtitleSettings> {
@@ -185,6 +220,9 @@ impl AppUseCase {
                 .filter(|value| (1..=MAX_SUBTITLE_UPGRADE_WINDOW_DAYS).contains(value))
                 .unwrap_or(DEFAULT_SUBTITLE_UPGRADE_WINDOW_DAYS),
             clean_downloaded_subtitles: self.clean_downloaded_subtitles().await?,
+            ocr_enabled: self.subtitle_ocr_enabled().await?,
+            ocr_backlog_time: self.subtitle_ocr_backlog_time().await?,
+            ocr_backlog_hours: self.subtitle_ocr_backlog_hours().await?,
         })
     }
 }
@@ -289,6 +327,36 @@ impl AppUseCase {
             .unwrap_or(false))
     }
 
+    /// Whether image subtitle OCR is on.
+    pub(crate) async fn subtitle_ocr_enabled(&self) -> AppResult<bool> {
+        Ok(self
+            .read_setting_bool_value(SUBTITLES_OCR_ENABLED_KEY, None)
+            .await?
+            .unwrap_or(false))
+    }
+
+    /// The local `HH:MM` the nightly OCR run starts; a stored value that does
+    /// not parse reads as the default.
+    pub(crate) async fn subtitle_ocr_backlog_time(&self) -> AppResult<String> {
+        let stored = self
+            .read_setting_string_value(SUBTITLES_OCR_BACKLOG_TIME_KEY, None)
+            .await?;
+        Ok(stored
+            .as_deref()
+            .and_then(|value| normalize_ocr_backlog_time(value).ok())
+            .unwrap_or_else(|| DEFAULT_SUBTITLE_OCR_BACKLOG_TIME.to_string()))
+    }
+
+    /// Hours the nightly OCR run may work.
+    pub(crate) async fn subtitle_ocr_backlog_hours(&self) -> AppResult<i32> {
+        Ok(self
+            .read_setting_i64_value(SUBTITLES_OCR_BACKLOG_HOURS_KEY, None)
+            .await?
+            .and_then(|value| i32::try_from(value).ok())
+            .filter(|value| (1..=MAX_SUBTITLE_OCR_BACKLOG_HOURS).contains(value))
+            .unwrap_or(DEFAULT_SUBTITLE_OCR_BACKLOG_HOURS))
+    }
+
     /// The one setting the missing-subtitle list reads besides the profiles.
     pub(crate) async fn count_embedded_image_subtitles(&self) -> AppResult<bool> {
         Ok(self
@@ -344,6 +412,20 @@ impl AppUseCase {
                 "the subtitle upgrade window must be between 1 and 30 days".to_string(),
             ));
         }
+        if input
+            .ocr_backlog_hours
+            .is_some_and(|hours| !(1..=MAX_SUBTITLE_OCR_BACKLOG_HOURS).contains(&hours))
+        {
+            return Err(AppError::validation_refused(
+                crate::error_reasons::settings::SUBTITLE_OCR_BACKLOG_HOURS_OUT_OF_RANGE,
+                "the nightly OCR run must be between 1 and 24 hours".to_string(),
+            ));
+        }
+        let ocr_backlog_time = input
+            .ocr_backlog_time
+            .as_deref()
+            .map(normalize_ocr_backlog_time)
+            .transpose()?;
         if input.sync_max_offset_seconds < 0 {
             return Err(AppError::validation_refused(
                 crate::error_reasons::settings::SUBTITLE_SYNC_MAX_OFFSET_CANNOT_NEGATIVE,
@@ -360,6 +442,10 @@ impl AppUseCase {
         let languages_changed = self
             .save_default_subtitle_languages(input.languages, &input.legacy_exclude_positions)
             .await?;
+        let ocr_setting_changed = match input.ocr_enabled {
+            Some(enabled) => self.subtitle_ocr_enabled().await? != enabled,
+            None => false,
+        };
         let image_setting_changed = match input.count_embedded_image_subtitles {
             Some(count) => {
                 self.read_setting_bool_value(SUBTITLES_COUNT_EMBEDDED_IMAGE_SUBTITLES_KEY, None)
@@ -462,6 +548,30 @@ impl AppUseCase {
             )
             .await?;
         }
+        if let Some(ocr_enabled) = input.ocr_enabled {
+            self.upsert_system_setting_json(
+                SUBTITLES_OCR_ENABLED_KEY,
+                &ocr_enabled,
+                Some(actor.id.clone()),
+            )
+            .await?;
+        }
+        if let Some(ocr_backlog_time) = ocr_backlog_time {
+            self.upsert_system_setting_json(
+                SUBTITLES_OCR_BACKLOG_TIME_KEY,
+                &ocr_backlog_time,
+                Some(actor.id.clone()),
+            )
+            .await?;
+        }
+        if let Some(ocr_backlog_hours) = input.ocr_backlog_hours {
+            self.upsert_system_setting_json(
+                SUBTITLES_OCR_BACKLOG_HOURS_KEY,
+                &ocr_backlog_hours,
+                Some(actor.id.clone()),
+            )
+            .await?;
+        }
         if let Some(upgrade_window_days) = input.upgrade_window_days {
             self.upsert_system_setting_json(
                 SUBTITLES_UPGRADE_WINDOW_DAYS_KEY,
@@ -487,6 +597,9 @@ impl AppUseCase {
             SUBTITLES_UPGRADE_ENABLED_KEY.to_string(),
             SUBTITLES_UPGRADE_WINDOW_DAYS_KEY.to_string(),
             SUBTITLES_CLEAN_DOWNLOADED_KEY.to_string(),
+            SUBTITLES_OCR_ENABLED_KEY.to_string(),
+            SUBTITLES_OCR_BACKLOG_TIME_KEY.to_string(),
+            SUBTITLES_OCR_BACKLOG_HOURS_KEY.to_string(),
         ];
 
         self.emit_configuration_changed_event(
@@ -501,9 +614,11 @@ impl AppUseCase {
             .events
             .settings_changed_broadcast
             .send(changed_keys);
-        // What every title misses follows the default profile and the image
-        // setting; it is worked out again off the request path.
-        if languages_changed || image_setting_changed {
+        // What every title misses follows the default profile, the image
+        // setting and whether OCR serves it; it is worked out again off the
+        // request path. OCR turned on marks what it can serve for the
+        // nightly run; turned off, those marks are dropped.
+        if languages_changed || image_setting_changed || ocr_setting_changed {
             self.request_subtitle_missing_rebuild(None).await;
         }
         self.load_subtitle_settings().await

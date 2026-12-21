@@ -995,6 +995,9 @@ export const SUBTITLE_SETTINGS_FIELDS = `
     upgradeEnabled
     upgradeWindowDays
     cleanDownloadedSubtitles
+    ocrEnabled
+    ocrBacklogTime
+    ocrBacklogHours
     syncEnabled
     syncThresholdSeries
     syncThresholdMovie
@@ -1416,6 +1419,7 @@ ${fields}
 
 export const deleteMediaFilePreviewQuery = `query DeleteMediaFilePreview($fileId: ID!) {
   deleteMediaFilePreview(fileId: $fileId) {${DELETE_PREVIEW_FIELDS}${LINKED_FILM_PREVIEW_FIELDS}
+    recycleBinEnabled
   }
 }`;
 
@@ -1464,6 +1468,7 @@ const SUBTITLE_TEXT_PREVIEW_FIELDS = `
     text
     truncated
     shiftedCues
+    cleanupChanges
     contentHash`;
 
 export const subtitlePreviewQuery = `query SubtitlePreview($externalSubtitleId: ID!) {
@@ -1476,6 +1481,11 @@ export const subtitleShiftPreviewQuery = `query SubtitleShiftPreview($externalSu
   }
 }`;
 
+export const subtitleCleanupPreviewQuery = `query SubtitleCleanupPreview($externalSubtitleId: ID!) {
+  subtitleCleanupPreview(externalSubtitleId: $externalSubtitleId) {${SUBTITLE_TEXT_PREVIEW_FIELDS}
+  }
+}`;
+
 export const subtitleResyncPreviewQuery = `query SubtitleResyncPreview($input: SubtitleResyncInput!) {
   subtitleResyncPreview(input: $input) {
     externalSubtitleId
@@ -1485,6 +1495,10 @@ export const subtitleResyncPreviewQuery = `query SubtitleResyncPreview($input: S
     preview {${SUBTITLE_TEXT_PREVIEW_FIELDS}
     }
   }
+}`;
+
+export const subtitleGenerationAvailableQuery = `query SubtitleGenerationAvailable {
+  subtitleGenerationAvailable
 }`;
 
 export const imageSubtitleSourcesQuery = `query ImageSubtitleSources($mediaFileId: ID!) {
@@ -1511,6 +1525,14 @@ export const uploadSubtitleMutation = `mutation UploadSubtitle($input: UploadSub
 
 export const applySubtitleShiftMutation = `mutation ApplySubtitleShift($input: ApplySubtitleShiftInput!) {
   applySubtitleShift(input: $input) {
+    externalSubtitleId
+    filePath
+    synced
+  }
+}`;
+
+export const applySubtitleCleanupMutation = `mutation ApplySubtitleCleanup($input: ApplySubtitleCleanupInput!) {
+  applySubtitleCleanup(input: $input) {
     externalSubtitleId
     filePath
     synced
@@ -1623,6 +1645,19 @@ export const RELEASE_SEARCH_RESULT_FIELDS = `
     autoDecisionCode
     autoDecisionSummary`;
 
+/**
+ * A title search's results judged for each added quality profile, selected
+ * by the title search documents only; a query search has none.
+ */
+export const QUALITY_PROFILE_SEARCH_RESULTS_SELECTION = `
+    mainQualityProfileName
+    qualityProfileResults {
+      qualityProfileKey
+      qualityProfileName
+      results {${RELEASE_SEARCH_RESULT_FIELDS}
+      }
+    }`;
+
 export const searchForTitleQuery = `query SearchReleasesForTitle($titleId: ID!) {
   searchReleases(input: { titleId: $titleId }) {${RELEASE_SEARCH_RESULT_FIELDS}
   }
@@ -1666,6 +1701,10 @@ export const indexerSearchInteractiveReleaseSearchQuery =
   interactiveReleaseSearchQueryWith(INDEXER_SEARCH_EXTRA_RESULT_FIELDS);
 
 function interactiveReleaseSearchQueryWith(extraResultFields = ""): string {
+  // The Indexers › Search pane runs query searches, which judge no profile.
+  const profileResults = extraResultFields
+    ? ""
+    : QUALITY_PROFILE_SEARCH_RESULTS_SELECTION;
   return `query InteractiveReleaseSearch($id: ID!) {
   interactiveReleaseSearch(id: $id) {
     id
@@ -1675,7 +1714,7 @@ function interactiveReleaseSearchQueryWith(extraResultFields = ""): string {
     failureReason
     failureReasonCode
     results {${RELEASE_SEARCH_RESULT_FIELDS}${extraResultFields}
-    }
+    }${profileResults}
     indexers {
       indexerId
       name
@@ -3794,6 +3833,7 @@ export const setupPrivacySettingsQuery = `query SetupPrivacySettings {
 export const generalSettingsQuery = `query GeneralSettings {
   generalSettings {
     disabledFacets
+    hiddenSubsystems
     apiExplorerEnabled
     experimentalFeaturesEnabled
     personalizedDiscoveryEnabled
@@ -4080,8 +4120,8 @@ export const titleSubtitleLanguageProfileQuery = `query TitleSubtitleLanguagePro
 }`;
 
 /** One page of the Wanted subtitles list. */
-export const subtitleMissingFilesQuery = `query SubtitleMissingFiles($facets: [MediaFacetValue!], $libraryIds: [ID!], $after: String, $limit: Int!, $withTotal: Boolean!) {
-  subtitleMissingFiles(facets: $facets, libraryIds: $libraryIds, after: $after, limit: $limit) {
+export const subtitleMissingFilesQuery = `query SubtitleMissingFiles($facets: [MediaFacetValue!], $libraryIds: [ID!], $ocrState: SubtitleMissingOcrFilterValue!, $after: String, $limit: Int!, $withTotal: Boolean!) {
+  subtitleMissingFiles(facets: $facets, libraryIds: $libraryIds, ocrState: $ocrState, after: $after, limit: $limit) {
     items {
       mediaFileId
       titleId
@@ -4096,6 +4136,8 @@ export const subtitleMissingFilesQuery = `query SubtitleMissingFiles($facets: [M
       }
       state
       nextSearchAt
+      ocrState
+      ocrFailureReason
     }
     nextCursor
     totalCount @include(if: $withTotal)
@@ -4112,8 +4154,19 @@ export const subtitleProviderConfigsQuery = `query SubtitleProviderConfigs($prov
   }
 }`;
 
+const SUBTITLE_OCR_GENERATOR_FIELDS = `
+    providerType
+    languages`;
+
+export const subtitleOcrGeneratorsQuery = `query SubtitleOcrGenerators {
+  subtitleOcrGenerators {${SUBTITLE_OCR_GENERATOR_FIELDS}
+  }
+}`;
+
 export const subtitleSettingsInitQuery = `query SubtitleSettingsInit {
   subtitleSettings {${SUBTITLE_SETTINGS_FIELDS}
+  }
+  subtitleOcrGenerators {${SUBTITLE_OCR_GENERATOR_FIELDS}
   }
   subtitleProviderTypes {${PROVIDER_TYPE_FIELDS}
   }
@@ -4565,6 +4618,7 @@ export const instanceFeaturesQuery = `query InstanceFeatures {
     personalizedDiscoveryEnabled
     transcodingDisabledByEnvironment
     disabledFacets
+    hiddenSubsystems
     viewableFacets
   }
 }`;

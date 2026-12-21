@@ -220,7 +220,8 @@ test("related neighbourhoods sit together and bridging titles face each other", 
   });
   const centre = (id: number) => layout.positions.get(`cluster:${id}`)!;
   const gaps = [1, 2, 3].map((id) => distance(centre(0), centre(id)));
-  assert.equal(Math.min(...gaps), gaps[2]);
+  // The related pair sits nearest (ties allowed within rounding).
+  assert.ok(gaps[2] <= Math.min(...gaps) + 1e-6);
   // Regions never overlap.
   for (const a of layout.regions)
     for (const b of layout.regions)

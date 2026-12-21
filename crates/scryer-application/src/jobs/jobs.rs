@@ -1539,6 +1539,7 @@ impl AppUseCase {
             JobKey::StagedNzbPrune => self.staged_nzb_prune_tick_has_work().await,
             JobKey::ListSync => self.list_sync_tick_has_work().await,
             JobKey::FullHashBackfill => self.full_hash_backfill_tick_has_work().await,
+            JobKey::SubtitleOcrBacklog => self.subtitle_ocr_backlog_tick_has_work().await,
             _ => return true,
         };
         if !has_work {
@@ -2438,6 +2439,18 @@ impl AppUseCase {
                 Ok(outcome)
             }
             JobKey::DiscoverySync => self.run_discovery_sync_job(run.trigger_source).await,
+            JobKey::SubtitleOcrBacklog => {
+                let summary = self.run_subtitle_ocr_backlog(cancellation).await?;
+                let mut outcome = JobExecutionOutcome::new(
+                    Some(summary.text()),
+                    serde_json::to_string(&summary).ok(),
+                );
+                if summary.failed > 0 {
+                    outcome.status_override = Some(JobRunStatus::Warning);
+                }
+                outcome.outcome_reason = summary.outcome;
+                Ok(outcome)
+            }
             JobKey::ArtworkEncoding => {
                 let summary = self.run_artwork_encoding(run, cancellation).await?;
                 let mut outcome = JobExecutionOutcome::new(
@@ -4462,6 +4475,7 @@ fn job_honours_cancel(job_key: JobKey) -> bool {
         JobKey::CustomJob
             | JobKey::Housekeeping
             | JobKey::ListSync
+            | JobKey::SubtitleOcrBacklog
             | JobKey::LibraryScanMovies
             | JobKey::LibraryScanSeries
             | JobKey::LibraryScanAnime

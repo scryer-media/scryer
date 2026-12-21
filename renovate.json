@@ -49,12 +49,6 @@
       "matchManagers": ["github-actions"],
       "groupName": "GitHub Actions",
       "separateMajorMinor": true
-    },
-    {
-      "matchManagers": ["github-actions"],
-      "matchPackageNames": ["slsa-framework/slsa-github-generator"],
-      "enabled": false,
-      "description": "SLSA reusable-workflow versions are verifier trust anchors and advance only with an explicit compatibility review."
     }
   ]
 }

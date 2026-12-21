@@ -580,6 +580,8 @@ const ro: LocaleDictionary = {
     "S-au rezolvat octeți NZB nevalizi.",
   "error.reason.ACQUISITION_ROUTED_DOWNLOAD_CLIENT_NOT_FOUND":
     "Clientul de descărcare rutat nu a fost găsit.",
+  "error.reason.ACQUISITION_INFINIDYSK_API_KEY_REQUIRED":
+    "InfiniDysk necesită o cheie API.",
   "error.reason.ACQUISITION_SABNZBD_CREDENTIALS_REQUIRED":
     "SABnzbd necesită o cheie API sau nume de utilizator/parolă.",
   "error.reason.ACQUISITION_SCOPE_NOT_FOUND":
@@ -4749,6 +4751,10 @@ const ro: LocaleDictionary = {
     "Titlul a fost șters, dar unele intrări din coșul de reciclare nu au putut fi golite.",
   "titleDelete.refusal.retry":
     "Curățarea catalogului a eșuat. Obțineți o previzualizare nouă înainte de a reîncerca.",
+  "titleDelete.refusal.recycleBinChanged":
+    "Coșul de reciclare a fost activat sau dezactivat. Previzualizați din nou și confirmați.",
+  "titleDelete.refusal.recycleBinDisabled":
+    "Coșul de reciclare este dezactivat, deci nu s-a șters nimic. Previzualizați din nou.",
   "settings.downloadClientHttpDownloadDir": "Folder de descărcare",
   "settings.downloadClientHttpDownloadDirHelp":
     "Unde sunt scrise fișierele terminate și cele parțiale, așa cum le vede Scryer. Scryer păstrează coada acestui descărcător într-un folder .scryer-http din interiorul lui.",
@@ -4763,6 +4769,8 @@ const ro: LocaleDictionary = {
   "settings.downloadClientHttpBandwidthLimitHelp":
     "Limitează descărcarea pe acest calculator, partajată de toate descărcările acestui client. Gol sau 0 înseamnă nelimitat.",
   "settings.downloadClientTorboxApiKey": "Token API",
+  "settings.downloadClientInfinidyskApiKeyHelp":
+    "Copiați host-ul, portul și cheia API din Setări → Client de descărcare în InfiniDysk. Scryer trebuie să vadă folderul de descărcări finalizate al InfiniDysk și montarea sa la aceleași căi sau printr-o mapare de căi. Eliminarea unei sarcini din InfiniDysk nu îi șterge niciodată fișierele din montare.",
   "settings.downloadClientTorboxApiKeyHelp": "Tokenul API al contului TorBox.",
   "settings.downloadClientTorboxCachedOnly": "Doar din cache",
   "settings.downloadClientTorboxCachedOnlyHelp":
@@ -6695,6 +6703,9 @@ const ro: LocaleDictionary = {
   "settings.personalizedDiscoveryLabel": "Descoperire personalizată",
   "settings.personalizedDiscoveryHelp":
     "Trimite un rezumat al bibliotecii dvs. la gateway-ul de metadate, astfel încât Descoperirea să poată recomanda titluri pe baza a ceea ce dețineți. Opriți-o pentru a limita Descoperirea la fluxurile publice.",
+  "settings.hiddenSubsystemsLabel": "Funcții",
+  "settings.hiddenSubsystemsHelp":
+    "Dezactivează o funcție pe care nu o folosește nimeni aici pentru a o elimina din meniuri și din căutare pentru toți. Se schimbă doar ce este afișat: tot ce este deja configurat continuă să ruleze și nimic nu se șterge.",
   "settings.disabledFacetsLabel": "Tipuri media",
   "settings.disabledFacetsHelp":
     "Opriți un tip media pentru toată lumea. Dispare din navigare, descoperire, căutare și selectoare, iar căutările, scanările și reîmprospătările lui se opresc. Titlurile pe care le aveți deja rămân accesibile.",
@@ -9696,6 +9707,9 @@ const ro: LocaleDictionary = {
     "Unele intervale sau avertismente au fost omise pentru că s-a atins limita raportului.",
   "mediaFile.subtitleCount": "Subtitrări: {{count}}",
   "mediaFile.delete": "Șterge fișierul",
+  "mediaFile.deletePermanently": "Șterge definitiv",
+  "mediaFile.deleteRecycleHint":
+    "Ștergerea mută fișierul în coșul de reciclare, de unde poate fi restaurat. Fișierele sale .nfo și de subtitrare rămân pe loc.",
   "mediaFile.markBad": "Marchează ca defect",
   "mediaFile.markBadFile": "Marchează ca defect: {{file}}",
   "mediaFile.numberedVersion": "Versiunea fișierului {{number}}",
@@ -15811,8 +15825,6 @@ const ro: LocaleDictionary = {
     "Acel element dorit aparține altui titlu. Reîncărcați pagina și încercați din nou.",
   "error.reason.SETTINGS_CANNOT_REMOVE_QUALITY_PROFILE_ADDED_PROFILE_REFERENCES":
     "Acest profil de calitate nu poate fi eliminat deoarece o bibliotecă îl adaugă pe lângă profilul său de calitate principal sau un titlu păstrează fișiere sub el.",
-  "error.reason.INTERFACE_RELEASE_SEARCH_QUALITY_PROFILE_UNSUPPORTED":
-    "Această căutare nu poate alege un profil de calitate. Folosiți în schimb căutarea interactivă.",
   "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_AFTER_DOT":
     "Șablonul de redenumire pune {quality_profile} sau grupul opțional care îl conține imediat după un punct. Puneți în schimb un spațiu sau o liniuță înaintea lui.",
   "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_REQUIRED":
@@ -15909,15 +15921,24 @@ const ro: LocaleDictionary = {
     "Acest titlu nu are profilul de calitate {{name}} sau acesta este dezactivat pentru acest titlu.",
   "qualityProfiles.refusal.moveNotOnTitleNamed":
     "Acest titlu nu are profilul de calitate {{name}} sau acesta este dezactivat pentru acest titlu.",
-  "qualityProfiles.search.label": "Profilul de calitate pentru care se caută",
-  "qualityProfiles.title.heading": "Profiluri de calitate",
   "qualityProfiles.title.help":
     "Alegeți pentru ce profiluri de calitate adăugate păstrează acest titlu fișiere. Profilul de calitate principal se aplică întotdeauna.",
   "qualityProfiles.title.keepFiles": "Păstrează fișiere pentru {{name}}",
-  "qualityProfiles.title.offConfirm": "Nu mai păstra fișiere",
+  "qualityProfiles.newTitle.mainAlwaysOn": "Mereu activ",
+  "qualityProfiles.newTitle.help":
+    "Titlul este adăugat cu profilul de calitate principal și cu fiecare profil pe care îl adaugă biblioteca lui, și păstrează câte un fișier pentru fiecare. Dezactivează-le pe cele pentru care nu trebuie să păstreze fișiere.",
+  "qualityProfiles.newTitle.heading":
+    "Profiluri de calitate pentru care acest titlu păstrează fișiere",
+  "qualityProfiles.title.fromLibrary": "Din bibliotecă",
+  "qualityProfiles.searchResults.filterLabel": "Rezultate pentru",
+  "qualityProfiles.mainBadge": "Principal",
+  "qualityProfiles.autoSearch.forProfile": "Caută pentru {{name}}",
+  "qualityProfiles.autoSearch.menuLabel":
+    "Pentru ce profil de calitate se caută",
+  "qualityProfiles.title.offConfirm": "Dezactivează",
   "qualityProfiles.title.offDescription":
-    "Acest titlu nu mai caută pentru {{name}}. Elementele dorite și lansările în așteptare ale titlului pentru el sunt anulate, iar o descărcare încă în curs pentru el așteaptă importul manual. Fișierele deja păstrate pentru el rămân pe disc; nu se șterge nimic.",
-  "qualityProfiles.title.offTitle": "Nu mai păstrați fișiere pentru {{name}}?",
+    "Acest titlu nu mai caută pentru {{name}}. Elementele dorite și lansările în așteptare ale titlului pentru el sunt anulate, iar o descărcare încă în curs pentru el așteaptă importul manual. Îl poți reactiva oricând.",
+  "qualityProfiles.title.offTitle": "Dezactivezi {{name}} pentru acest titlu?",
   "qualityProfiles.title.ownChoice": "Setat pentru acest titlu",
   "qualityProfiles.title.saveFailed":
     "Alegerea profilului de calitate nu a putut fi salvată.",
@@ -17063,9 +17084,8 @@ const ro: LocaleDictionary = {
     "Această referință nu poate fi folosită pentru această subtitrare.",
   "error.reason.SUBTITLES_RESYNC_AUDIO_TRACK_INVALID":
     "Alege o pistă audio care are o limbă.",
-  "settings.sub.cleanDownloaded": "Curăță subtitrările descărcate",
-  "settings.sub.cleanDownloadedHelp":
-    "Trece o subtitrare SRT descărcată prin regulile unui plugin de curățare instalat pentru limba ei înainte de salvare. Subtitrările care sunt deja pe disc nu se modifică.",
+  "settings.sub.cleanDownloaded": "Curăță subtitrările descărcate și încărcate",
+  "settings.sub.cleanDownloadedHelp": "Trece o subtitrare SRT descărcată sau încărcată prin regulile unui plugin de curățare instalat pentru limba ei înainte de salvare. Subtitrările care sunt deja pe disc nu se modifică.",
   "subtitle.generated": "Generată",
   "subtitle.generate.title": "Creează subtitrări din subtitrări imagine",
   "subtitle.generate.hint":
@@ -17279,6 +17299,45 @@ const ro: LocaleDictionary = {
     "Această conectare a expirat. Conectează-te din nou.",
   "error.reason.OIDC_NOT_LINKED_FOR_STEP_UP":
     "Leagă un cont al furnizorului în profilul tău înainte de a confirma cu el.",
+  "settings.sub.ocrTitle": "OCR pentru subtitrări imagine",
+  "settings.sub.ocrEnabled": "Creează subtitrări text din subtitrări imagine",
+  "settings.sub.ocrEnabledHelp": "Când un fișier are o subtitrare PGS sau VobSub într-o limbă dorită, un plugin OCR instalat o citește și salvează textul lângă videoclip în loc să caute la furnizori. Fișierele noi și îmbunătățite sunt citite imediat; fișierele aflate deja în bibliotecă așteaptă rularea de noapte.",
+  "settings.sub.ocrLanguages": "Limbi pe care le poate citi: {{languages}}",
+  "settings.sub.ocrLanguagesAny": "Pluginul instalat citește fiecare limbă pentru care are un model.",
+  "settings.sub.ocrBacklogTime": "Ora de început noaptea",
+  "settings.sub.ocrBacklogHours": "Durata rulării în ore",
+  "settings.sub.ocrBacklogHelp": "Fișierele aflate deja în bibliotecă sunt citite pe rând, de la ora de început până la sfârșitul duratei rulării. Restul așteaptă noaptea următoare.",
+  "settings.sub.ocrModelNote": "Primul fișier dintr-o limbă descarcă modelul pentru acea limbă, ceea ce poate dura câteva minute.",
+  "settings.sub.ocrPluginRequiredTitle": "Este necesar pluginul OCR",
+  "settings.sub.ocrPluginRequiredDescription": "Instalați {{plugin}} pentru a crea subtitrări text din subtitrări imagine.",
+  "settings.sub.ocrPluginUnavailable": "Pluginul OCR nu este disponibil în catalogul de pluginuri.",
+  "settings.sub.ocrPluginDisabled": "Pluginul OCR este instalat, dar dezactivat. Activați-l în Pluginuri pentru a crea subtitrări text din subtitrări imagine.",
+  "settings.sub.ocrPluginBlocked": "Pluginul OCR nu poate fi instalat: {{reason}}",
+  "subtitle.tools.cleanup": "Corectează erorile OCR",
+  "subtitle.tools.cleanupHelp": "Trece această subtitrare prin regulile unui plugin de curățare instalat pentru limba ei și afișează o previzualizare a rezultatului. Butonul Aplică îl păstrează.",
+  "subtitle.tools.cleanupChanges": "Linii modificate: {{count}}",
+  "subtitleMissing.ocrImmediate": "Așteaptă OCR",
+  "subtitleMissing.ocrBacklog": "OCR de noapte",
+  "subtitleMissing.ocrFailed": "OCR eșuat",
+  "subtitleMissing.ocrFilter": "Starea OCR",
+  "subtitleMissing.ocrAll": "Toate stările OCR",
+  "subtitleMissing.ocrNone": "Fără OCR",
+  "jobs.builtin.SubtitleOcrBacklog.name": "OCR pentru subtitrări imagine",
+  "jobs.builtin.SubtitleOcrBacklog.description": "Creează subtitrări text din pistele de subtitrări imagine ale fișierelor care așteaptă OCR, pe rând, până la sfârșitul duratei rulării.",
+  "jobs.builtinText.Daily_at_the_OCR_start_time_for_the_OCR_run_length": "Zilnic, la ora de început OCR, pe durata rulării OCR",
+  "activity.jobs.services.subtitleOcrSchedule": "OCR pentru subtitrări imagine",
+  "activity.jobs.subtitleOcrOutcome.windowEnded": "Oprit la sfârșitul duratei rulării; restul așteaptă rularea următoare",
+  "activity.jobs.subtitleOcrOutcome.filesFailed": "Unele fișiere au eșuat; pentru ele se caută în schimb la furnizori",
+  "error.reason.SUBTITLES_GENERATE_DISABLED": "OCR pentru subtitrări imagine este dezactivat în setările subtitrărilor.",
+  "error.reason.SUBTITLES_GENERATE_NO_TEXT": "Nu a fost recunoscut niciun text în această subtitrare imagine.",
+  "error.reason.SUBTITLES_GENERATE_OUTPUT_TOO_LARGE": "Subtitrarea recunoscută depășește dimensiunea permisă.",
+  "error.reason.SUBTITLES_GENERATE_TIMED_OUT": "Citirea acestei subtitrări imagine a durat prea mult și a fost oprită.",
+  "error.reason.SUBTITLES_GENERATE_FAILED": "Pluginul OCR nu a putut crea subtitrări din această subtitrare imagine.",
+  "error.reason.SUBTITLES_CLEANUP_LANGUAGE_UNSUPPORTED": "Niciun plugin de curățare instalat nu are reguli pentru limba acestei subtitrări.",
+  "error.reason.SUBTITLES_CLEANUP_FORMAT_UNSUPPORTED": "Pot fi curățate doar subtitrările SRT.",
+  "error.reason.SUBTITLES_CLEANUP_FAILED": "Pluginul de curățare nu a putut curăța această subtitrare.",
+  "error.reason.SETTINGS_SUBTITLE_OCR_BACKLOG_TIME_INVALID": "Ora de început OCR trebuie să fie o oră din zi în formatul HH:MM.",
+  "error.reason.SETTINGS_SUBTITLE_OCR_BACKLOG_HOURS_OUT_OF_RANGE": "Durata rulării OCR trebuie să fie între 1 și 24 de ore.",
   "transcoding.tab.optical": "Discuri optice",
   "activity.optical": "Discuri optice",
   "optical.settings.title": "Discuri optice",

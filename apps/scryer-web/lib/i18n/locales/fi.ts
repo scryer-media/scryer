@@ -564,6 +564,8 @@ const fi: LocaleDictionary = {
     "Selvitetyt NZB-tavut ovat virheelliset.",
   "error.reason.ACQUISITION_ROUTED_DOWNLOAD_CLIENT_NOT_FOUND":
     "Reitityksen valitsemaa latauspalvelua ei löytynyt.",
+  "error.reason.ACQUISITION_INFINIDYSK_API_KEY_REQUIRED":
+    "InfiniDysk vaatii API-avaimen.",
   "error.reason.ACQUISITION_SABNZBD_CREDENTIALS_REQUIRED":
     "SABnzbd vaatii API-avaimen tai käyttäjänimen ja salasanan.",
   "error.reason.ACQUISITION_SCOPE_NOT_FOUND":
@@ -4685,6 +4687,10 @@ const fi: LocaleDictionary = {
     "Nimike poistettiin, mutta joitakin roskakorin merkintöjä ei voitu tyhjentää.",
   "titleDelete.refusal.retry":
     "Luettelon siivous epäonnistui. Hae uusi esikatselu ennen uutta yritystä.",
+  "titleDelete.refusal.recycleBinChanged":
+    "Roskakori otettiin käyttöön tai poistettiin käytöstä. Esikatsele uudelleen ja vahvista.",
+  "titleDelete.refusal.recycleBinDisabled":
+    "Roskakori ei ole käytössä, joten mitään ei poistettu. Esikatsele uudelleen.",
   "settings.downloadClientHttpDownloadDir": "Latauskansio",
   "settings.downloadClientHttpDownloadDirHelp":
     "Mihin valmiit tiedostot ja niiden osittaiset tiedostot kirjoitetaan, Scryerin näkemänä. Scryer pitää tämän lataajan jonon sen sisällä olevassa .scryer-http-kansiossa.",
@@ -4699,6 +4705,8 @@ const fi: LocaleDictionary = {
   "settings.downloadClientHttpBandwidthLimitHelp":
     "Rajoittaa latausta tälle koneelle, jaettuna tämän palvelun kaikkien latausten kesken. Tyhjä tai 0 tarkoittaa rajoittamatonta.",
   "settings.downloadClientTorboxApiKey": "API-tunnus",
+  "settings.downloadClientInfinidyskApiKeyHelp":
+    "Kopioi isäntä, portti ja API-avain InfiniDyskin kohdasta Asetukset → Latauspalvelu. Scryerin on nähtävä InfiniDyskin valmiiden latausten kansio ja sen liitos samoissa poluissa tai polun kohdistuksen kautta. Työn poistaminen InfiniDyskistä ei koskaan poista sen tiedostoja liitoksesta.",
   "settings.downloadClientTorboxApiKeyHelp": "TorBox-tilin API-tunnus.",
   "settings.downloadClientTorboxCachedOnly": "Vain välimuistissa olevat",
   "settings.downloadClientTorboxCachedOnlyHelp":
@@ -6560,6 +6568,9 @@ const fi: LocaleDictionary = {
   "settings.personalizedDiscoveryLabel": "Henkilökohtaiset löydöt",
   "settings.personalizedDiscoveryHelp":
     "Lähettää yhteenvedon kirjastostasi metatietoyhdyskäytävään, jotta Löydä voi suositella nimikkeitä omistamiesi perusteella. Poista käytöstä, jos haluat Löydä-näkymän käyttävän vain julkisia syötteitä.",
+  "settings.hiddenSubsystemsLabel": "Ominaisuudet",
+  "settings.hiddenSubsystemsHelp":
+    "Poista käytöstä ominaisuus, jota kukaan täällä ei käytä, niin se poistuu kaikilta valikoista ja hausta. Tämä muuttaa vain sitä, mitä näytetään: kaikki jo määritetty toimii edelleen, eikä mitään poisteta.",
   "settings.disabledFacetsLabel": "Mediatyypit",
   "settings.disabledFacetsHelp":
     "Poista mediatyyppi käytöstä kaikilta. Se poistuu navigoinnista, löydöistä, hausta ja valitsimista, ja sen haut, tarkistukset ja päivitykset pysähtyvät. Jo olemassa olevat nimikkeet pysyvät saatavilla.",
@@ -9492,6 +9503,9 @@ const fi: LocaleDictionary = {
   "mediaFile.subtitleCount": "{{count}} tekstitystä",
   "mediaFile.subtitleCount.one": "{{count}} tekstitys",
   "mediaFile.delete": "Poista tiedosto",
+  "mediaFile.deletePermanently": "Poista pysyvästi",
+  "mediaFile.deleteRecycleHint":
+    "Poisto siirtää tiedoston roskakoriin, josta sen voi palauttaa. Sen .nfo- ja tekstitystiedostot jäävät paikoilleen.",
   "mediaFile.markBad": "Merkitse huonoksi",
   "mediaFile.markBadFile": "Merkitse huonoksi: {{file}}",
   "mediaFile.numberedVersion": "Tiedostoversio {{number}}",
@@ -15455,8 +15469,6 @@ const fi: LocaleDictionary = {
     "Tämä haluttu kohde kuuluu toiselle nimikkeelle. Lataa sivu uudelleen ja yritä uudelleen.",
   "error.reason.SETTINGS_CANNOT_REMOVE_QUALITY_PROFILE_ADDED_PROFILE_REFERENCES":
     "Tätä laatuprofiilia ei voi poistaa, koska kirjasto lisää sen pääasiallisen laatuprofiilinsa rinnalle tai nimike säilyttää tiedostoja sen alla.",
-  "error.reason.INTERFACE_RELEASE_SEARCH_QUALITY_PROFILE_UNSUPPORTED":
-    "Tämä haku ei voi valita laatuprofiilia. Käytä sen sijaan interaktiivista hakua.",
   "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_AFTER_DOT":
     "Uudelleennimeämismalli sijoittaa {quality_profile}-tunnuksen tai sen sisältävän valinnaisen ryhmän suoraan pisteen perään. Laita sen eteen välilyönti tai viiva.",
   "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_REQUIRED":
@@ -15551,16 +15563,24 @@ const fi: LocaleDictionary = {
     "Tällä nimikkeellä ei ole laatuprofiilia {{name}}, tai se on kytketty pois tältä nimikkeeltä.",
   "qualityProfiles.refusal.moveNotOnTitleNamed":
     "Tällä nimikkeellä ei ole laatuprofiilia {{name}}, tai se on kytketty pois tältä nimikkeeltä.",
-  "qualityProfiles.search.label": "Haettava laatuprofiili",
-  "qualityProfiles.title.heading": "Laatuprofiilit",
   "qualityProfiles.title.help":
     "Valitse, mille lisätyille laatuprofiileille tämä nimike säilyttää tiedostoja. Pääasiallinen laatuprofiili on aina voimassa.",
   "qualityProfiles.title.keepFiles": "Säilytä tiedostot profiilille {{name}}",
-  "qualityProfiles.title.offConfirm": "Lopeta tiedostojen säilyttäminen",
+  "qualityProfiles.newTitle.mainAlwaysOn": "Aina käytössä",
+  "qualityProfiles.newTitle.help":
+    "Nimike lisätään pääasiallisella laatuprofiilillaan ja jokaisella profiililla, jonka sen kirjasto lisää, ja se säilyttää tiedoston kullekin. Poista käytöstä ne, joille sen ei pidä säilyttää tiedostoja.",
+  "qualityProfiles.newTitle.heading":
+    "Laatuprofiilit, joille tämä nimike säilyttää tiedostoja",
+  "qualityProfiles.title.fromLibrary": "Kirjastosta",
+  "qualityProfiles.searchResults.filterLabel": "Tulokset profiilille",
+  "qualityProfiles.mainBadge": "Pää",
+  "qualityProfiles.autoSearch.forProfile": "Hae profiilille {{name}}",
+  "qualityProfiles.autoSearch.menuLabel": "Mille laatuprofiilille haetaan",
+  "qualityProfiles.title.offConfirm": "Poista käytöstä",
   "qualityProfiles.title.offDescription":
-    "Tämä nimike lakkaa hakemasta profiilille {{name}}. Nimikkeen sille halutut kohteet ja odottavat julkaisut perutaan, ja sille vielä käynnissä oleva lataus odottaa manuaalista tuontia. Sille jo varatut tiedostot pysyvät levyllä; mitään ei poisteta.",
+    "Tämä nimike lakkaa hakemasta profiilille {{name}}. Sen sille halutut kohteet ja odottavat julkaisut perutaan, ja sille vielä käynnissä oleva lataus odottaa manuaalista tuontia. Voit ottaa sen uudelleen käyttöön milloin tahansa.",
   "qualityProfiles.title.offTitle":
-    "Lopetetaanko tiedostojen säilyttäminen profiilille {{name}}?",
+    "Poistetaanko {{name}} käytöstä tältä nimikkeeltä?",
   "qualityProfiles.title.ownChoice": "Aseta tälle nimikkeelle",
   "qualityProfiles.title.saveFailed":
     "Laatuprofiilin valintaa ei voitu tallentaa.",
@@ -16698,9 +16718,8 @@ const fi: LocaleDictionary = {
     "Tätä vertailua ei voi käyttää tälle tekstitykselle.",
   "error.reason.SUBTITLES_RESYNC_AUDIO_TRACK_INVALID":
     "Valitse ääniraita, jolla on kieli.",
-  "settings.sub.cleanDownloaded": "Siivoa ladatut tekstitykset",
-  "settings.sub.cleanDownloadedHelp":
-    "Ajaa ladatun SRT-tekstityksen asennetun siivouslaajennuksen kielikohtaisten sääntöjen läpi ennen tallennusta. Levyllä jo olevia tekstityksiä ei muuteta.",
+  "settings.sub.cleanDownloaded": "Siivoa ladatut ja lähetetyt tekstitykset",
+  "settings.sub.cleanDownloadedHelp": "Ajaa ladatun tai lähetetyn SRT-tekstityksen asennetun siivouslaajennuksen kielikohtaisten sääntöjen läpi ennen tallennusta. Levyllä jo olevia tekstityksiä ei muuteta.",
   "subtitle.generated": "Luotu",
   "subtitle.generate.title": "Luo tekstitykset kuvatekstityksistä",
   "subtitle.generate.hint":
@@ -16909,6 +16928,45 @@ const fi: LocaleDictionary = {
     "Tämä kirjautuminen on vanhentunut. Kirjaudu uudelleen.",
   "error.reason.OIDC_NOT_LINKED_FOR_STEP_UP":
     "Linkitä palveluntarjoajan tili profiilissasi ennen kuin vahvistat sillä.",
+  "settings.sub.ocrTitle": "Kuvatekstitysten tekstintunnistus",
+  "settings.sub.ocrEnabled": "Luo tekstitekstitykset kuvatekstityksistä",
+  "settings.sub.ocrEnabledHelp": "Kun tiedostossa on PGS- tai VobSub-tekstitys halutulla kielellä, asennettu OCR-laajennus lukee sen ja tallentaa tekstin videon viereen sen sijaan, että palveluntarjoajilta haettaisiin. Uudet ja päivitetyt tiedostot luetaan heti; kirjastossa jo olevat tiedostot odottavat yöajoa.",
+  "settings.sub.ocrLanguages": "Kielet, joita se osaa lukea: {{languages}}",
+  "settings.sub.ocrLanguagesAny": "Asennettu laajennus lukee jokaista kieltä, jolle sillä on malli.",
+  "settings.sub.ocrBacklogTime": "Aloitusaika yöllä",
+  "settings.sub.ocrBacklogHours": "Ajon pituus tunteina",
+  "settings.sub.ocrBacklogHelp": "Kirjastossa jo olevat tiedostot luetaan yksi kerrallaan aloitusajasta, kunnes ajon pituus täyttyy. Loput odottavat seuraavaa yötä.",
+  "settings.sub.ocrModelNote": "Kielen ensimmäinen tiedosto lataa kyseisen kielen mallin, mikä voi kestää muutaman minuutin.",
+  "settings.sub.ocrPluginRequiredTitle": "OCR-laajennus tarvitaan",
+  "settings.sub.ocrPluginRequiredDescription": "Asenna {{plugin}}, jotta voit luoda tekstitekstityksiä kuvatekstityksistä.",
+  "settings.sub.ocrPluginUnavailable": "OCR-laajennus ei ole saatavilla liitännäisluettelosta.",
+  "settings.sub.ocrPluginDisabled": "OCR-laajennus on asennettu, mutta pois käytöstä. Ota se käyttöön Liitännäiset-kohdassa, jotta voit luoda tekstitekstityksiä kuvatekstityksistä.",
+  "settings.sub.ocrPluginBlocked": "OCR-laajennusta ei voi asentaa: {{reason}}",
+  "subtitle.tools.cleanup": "Korjaa OCR-virheet",
+  "subtitle.tools.cleanupHelp": "Ajaa tämän tekstityksen asennetun siivouslaajennuksen kielikohtaisten sääntöjen läpi ja näyttää tuloksen esikatseluna. Käytä-painike säilyttää sen.",
+  "subtitle.tools.cleanupChanges": "Muuttuneet rivit: {{count}}",
+  "subtitleMissing.ocrImmediate": "Odottaa tekstintunnistusta",
+  "subtitleMissing.ocrBacklog": "Yön tekstintunnistus",
+  "subtitleMissing.ocrFailed": "Tekstintunnistus epäonnistui",
+  "subtitleMissing.ocrFilter": "Tekstintunnistuksen tila",
+  "subtitleMissing.ocrAll": "Kaikki tekstintunnistuksen tilat",
+  "subtitleMissing.ocrNone": "Ei tekstintunnistusta",
+  "jobs.builtin.SubtitleOcrBacklog.name": "Kuvatekstitysten tekstintunnistus",
+  "jobs.builtin.SubtitleOcrBacklog.description": "Luo tekstitekstitykset tekstintunnistusta odottavien tiedostojen kuvatekstitysraidoista yksi kerrallaan, kunnes ajon pituus täyttyy.",
+  "jobs.builtinText.Daily_at_the_OCR_start_time_for_the_OCR_run_length": "Päivittäin OCR:n aloitusaikana OCR:n ajon pituuden ajan",
+  "activity.jobs.services.subtitleOcrSchedule": "Kuvatekstitysten tekstintunnistus",
+  "activity.jobs.subtitleOcrOutcome.windowEnded": "Pysäytettiin, kun ajon pituus täyttyi; loput odottavat seuraavaa ajoa",
+  "activity.jobs.subtitleOcrOutcome.filesFailed": "Osa tiedostoista epäonnistui; niille haetaan sen sijaan palveluntarjoajilta",
+  "error.reason.SUBTITLES_GENERATE_DISABLED": "Kuvatekstitysten tekstintunnistus on pois päältä tekstitysasetuksissa.",
+  "error.reason.SUBTITLES_GENERATE_NO_TEXT": "Tästä kuvatekstityksestä ei tunnistettu tekstiä.",
+  "error.reason.SUBTITLES_GENERATE_OUTPUT_TOO_LARGE": "Tunnistettu tekstitys on sallittua kokoa suurempi.",
+  "error.reason.SUBTITLES_GENERATE_TIMED_OUT": "Tämän kuvatekstityksen lukeminen kesti liian kauan ja keskeytettiin.",
+  "error.reason.SUBTITLES_GENERATE_FAILED": "OCR-laajennus ei pystynyt luomaan tekstityksiä tästä kuvatekstityksestä.",
+  "error.reason.SUBTITLES_CLEANUP_LANGUAGE_UNSUPPORTED": "Millään asennetulla siivouslaajennuksella ei ole sääntöjä tämän tekstityksen kielelle.",
+  "error.reason.SUBTITLES_CLEANUP_FORMAT_UNSUPPORTED": "Vain SRT-tekstityksiä voi siivota.",
+  "error.reason.SUBTITLES_CLEANUP_FAILED": "Siivouslaajennus ei pystynyt siivoamaan tätä tekstitystä.",
+  "error.reason.SETTINGS_SUBTITLE_OCR_BACKLOG_TIME_INVALID": "OCR:n aloitusajan on oltava kellonaika muodossa HH:MM.",
+  "error.reason.SETTINGS_SUBTITLE_OCR_BACKLOG_HOURS_OUT_OF_RANGE": "OCR:n ajon pituuden on oltava 1–24 tuntia.",
   "transcoding.tab.optical": "Optiset levyt",
   "activity.optical": "Optiset levyt",
   "optical.settings.title": "Optiset levyt",

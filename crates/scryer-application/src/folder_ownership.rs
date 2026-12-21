@@ -129,7 +129,7 @@ pub(crate) fn resolved_folder_identity(path: &Path) -> AppResult<std::path::Path
 /// [`resolved_folder_identity`] resolves it, with the final name joined
 /// unresolved. A link at `path` is judged by its own location, never by what
 /// it names, so a dead link or one naming a file elsewhere still resolves.
-fn resolved_entry_location(path: &Path) -> AppResult<std::path::PathBuf> {
+pub(crate) fn resolved_entry_location(path: &Path) -> AppResult<std::path::PathBuf> {
     match (path.parent(), path.file_name()) {
         (Some(parent), Some(name)) if absolute_without_parent_traversal(path) => {
             let mut resolved = resolved_folder_identity(parent)?;

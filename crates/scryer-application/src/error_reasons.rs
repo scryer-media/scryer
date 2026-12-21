@@ -3892,6 +3892,12 @@ pub mod settings {
     /// The subtitle upgrade window is outside 1 to 30 days.
     pub const SUBTITLE_UPGRADE_WINDOW_OUT_OF_RANGE: &str =
         "SETTINGS_SUBTITLE_UPGRADE_WINDOW_OUT_OF_RANGE";
+    /// The nightly OCR start time is not a 24-hour `HH:MM` time.
+    pub const SUBTITLE_OCR_BACKLOG_TIME_INVALID: &str =
+        "SETTINGS_SUBTITLE_OCR_BACKLOG_TIME_INVALID";
+    /// The nightly OCR run length is outside 1 to 24 hours.
+    pub const SUBTITLE_OCR_BACKLOG_HOURS_OUT_OF_RANGE: &str =
+        "SETTINGS_SUBTITLE_OCR_BACKLOG_HOURS_OUT_OF_RANGE";
     /// This setting value is invalid. A permissions mask takes a 3 or 4 digit octal number.
     pub const SETTING_VALUE_INVALID: &str = "SETTINGS_SETTING_VALUE_INVALID";
     /// The permissions group is invalid: its numeric group id is out of range.
@@ -4167,6 +4173,8 @@ pub mod settings {
         SUBTITLE_SYNC_THRESHOLD_PERCENTAGES_OUT_OF_RANGE,
         SUBTITLE_SYNC_MAX_OFFSET_CANNOT_NEGATIVE,
         SUBTITLE_UPGRADE_WINDOW_OUT_OF_RANGE,
+        SUBTITLE_OCR_BACKLOG_TIME_INVALID,
+        SUBTITLE_OCR_BACKLOG_HOURS_OUT_OF_RANGE,
         SETTING_VALUE_INVALID,
         PERMISSIONS_CHOWN_GROUP_SETTING_VALUE_INVALID,
         SEASON_FOLDER_TEMPLATES_ONLY_SUPPORTED_SERIES_ANIME,
@@ -5692,6 +5700,28 @@ pub mod subtitles {
     /// A file the generator needs, such as a recognition model, could not
     /// be fetched or did not match its declared size and hash.
     pub const GENERATE_RESOURCE_UNAVAILABLE: &str = "SUBTITLES_GENERATE_RESOURCE_UNAVAILABLE";
+    /// Image subtitle OCR is turned off in the subtitle settings.
+    pub const GENERATE_DISABLED: &str = "SUBTITLES_GENERATE_DISABLED";
+    /// Recognition found no text in the image subtitle.
+    pub const GENERATE_NO_TEXT: &str = "SUBTITLES_GENERATE_NO_TEXT";
+    /// The generated subtitle is larger than a subtitle Scryer writes.
+    pub const GENERATE_OUTPUT_TOO_LARGE: &str = "SUBTITLES_GENERATE_OUTPUT_TOO_LARGE";
+    /// The generator did not finish within its time budget.
+    pub const GENERATE_TIMED_OUT: &str = "SUBTITLES_GENERATE_TIMED_OUT";
+    /// The generator failed for a reason it did not name more closely.
+    pub const GENERATE_FAILED: &str = "SUBTITLES_GENERATE_FAILED";
+    /// No installed plugin has text correction rules for the subtitle's
+    /// language.
+    pub const CLEANUP_LANGUAGE_UNSUPPORTED: &str = "SUBTITLES_CLEANUP_LANGUAGE_UNSUPPORTED";
+    /// Text correction reads only SRT subtitles.
+    pub const CLEANUP_FORMAT_UNSUPPORTED: &str = "SUBTITLES_CLEANUP_FORMAT_UNSUPPORTED";
+    /// The text correction plugin failed.
+    pub const CLEANUP_FAILED: &str = "SUBTITLES_CLEANUP_FAILED";
+    /// The nightly OCR run stopped at the end of its run length with files
+    /// still waiting.
+    pub const OCR_BACKLOG_WINDOW_ENDED: &str = "SUBTITLES_OCR_BACKLOG_WINDOW_ENDED";
+    /// The nightly OCR run could not make a subtitle for some files.
+    pub const OCR_BACKLOG_FILES_FAILED: &str = "SUBTITLES_OCR_BACKLOG_FILES_FAILED";
     /// Every reason owned by this policy area.
     pub const ALL: &[&str] = &[
         BATCH_SELECTION_INVALID,
@@ -5757,6 +5787,16 @@ pub mod subtitles {
         GENERATE_NOT_RECORDED,
         GENERATE_LANGUAGE_REQUIRED,
         GENERATE_RESOURCE_UNAVAILABLE,
+        GENERATE_DISABLED,
+        GENERATE_NO_TEXT,
+        GENERATE_OUTPUT_TOO_LARGE,
+        GENERATE_TIMED_OUT,
+        GENERATE_FAILED,
+        CLEANUP_LANGUAGE_UNSUPPORTED,
+        CLEANUP_FORMAT_UNSUPPORTED,
+        CLEANUP_FAILED,
+        OCR_BACKLOG_WINDOW_ENDED,
+        OCR_BACKLOG_FILES_FAILED,
         APPLY_BUSY,
         APPLY_RECYCLE_BIN_UNAVAILABLE,
         APPLY_FILE_CHANGED,
@@ -7330,6 +7370,9 @@ pub mod film_link {
     pub const NOT_SHARED: &str = "FILM_LINK_NOT_SHARED";
     /// Deleting a linked file or title with its files needs a choice of which names go.
     pub const DELETE_CHOICE_REQUIRED: &str = "FILM_LINK_DELETE_CHOICE_REQUIRED";
+    /// A file-only delete named a film file another title shares; which names
+    /// go is a choice the caller has no way to make there.
+    pub const FILE_ONLY_DELETE_SHARED_FILE: &str = "FILM_LINK_FILE_ONLY_DELETE_SHARED_FILE";
     /// Deleting both names needs the delete permission on the other title too.
     pub const DELETE_OTHER_PERMISSION_DENIED: &str = "FILM_LINK_DELETE_OTHER_PERMISSION_DENIED";
     /// The first removal was done, but the other title's file was kept.
@@ -7361,6 +7404,7 @@ pub mod film_link {
         MOVED_ACROSS_VOLUMES,
         NOT_SHARED,
         DELETE_CHOICE_REQUIRED,
+        FILE_ONLY_DELETE_SHARED_FILE,
         DELETE_OTHER_PERMISSION_DENIED,
         SECOND_DELETE_FAILED,
         OTHER_TITLE_BUSY,
