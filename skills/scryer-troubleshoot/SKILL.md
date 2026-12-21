@@ -78,7 +78,9 @@ Bulk data to files; read only counts, jq extracts and capped searches.
    ```
 
    Operations with variables: write them to a small JSON file, pass as second
-   argument.
+   argument. A title's stored file analysis (resolution, video codec, audio
+   tracks with codec, channels and language) is `TitleMediaAnalysis.graphql`
+   with `{"id": "<title id from FindTitle>"}`.
 
 6. **Walk the decision tree.** Load `references/decision-trees.md`; follow
    only this class's section. Load `references/codes.md` when a code needs
