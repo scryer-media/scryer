@@ -10872,3 +10872,65 @@ async fn a_title_accepted_for_one_read_is_held_again_after_the_next() {
         assert!(!title.unreadable_accepted);
     }
 }
+
+/// An import held for its disc that lapses takes its read with it: the disc
+/// put back later is neither checked nor read.
+#[tokio::test]
+async fn a_read_held_for_its_disc_ends_when_its_import_expires() {
+    use crate::optical::refusal;
+    use scryer_domain::{OpticalImport, OpticalImportState, OpticalReadPhase};
+    use scryer_transcode_link::checkin::DriveState;
+    for cancelled_with_the_import in [true, false] {
+        let mut f = fixture();
+        let imports = Arc::new(TrackingImportRepo::default());
+        f.app = f
+            .app
+            .with_test_overrides(|services| services.with_imports(imports.clone()));
+        let (own, fingerprint) = synthetic_disc_frame(1);
+        let worker = queue_disc_read_of(
+            &f,
+            vec![scryer_domain::OpticalReaderKind::FreeMkv],
+            vec![],
+            fingerprint,
+        )
+        .await;
+        imports.optical_rows.lock().await.push(OpticalImport {
+            read_phase: OpticalReadPhase::HeldForDisc,
+            read_job_id: Some("read-job".into()),
+            ..OpticalImport::navigating(
+                "optical-1".into(),
+                f.admin.id.clone(),
+                worker.clone(),
+                "drive-1".into(),
+                Utc::now() - chrono::Duration::days(30),
+            )
+        });
+        f.pass().await;
+        end_read_with_disc_gone(
+            &f,
+            &worker,
+            1,
+            "PASS_DISC_REMOVED",
+            refusal::PassReason::DiscRemoved,
+        )
+        .await;
+        if cancelled_with_the_import {
+            f.app.expire_optical_imports().await;
+            assert_eq!(f.job("read-job").await.state, TranscodeJobState::Cancelled);
+        } else {
+            // Scryer stopped between the two.
+            imports.optical_rows.lock().await[0].state = OpticalImportState::Expired;
+        }
+        assert_eq!(
+            imports.optical_rows.lock().await[0].state,
+            OpticalImportState::Expired
+        );
+        set_disc_drive(&f, &worker, 5, DriveState::Ready, Some(own));
+        f.pass().await;
+        f.app.transcode_queue().optical_tasks_ended().await;
+        f.pass().await;
+        assert!(f.link.navigations.lock().unwrap().is_empty());
+        assert_eq!(disc_read_runs(&f, &worker), [(1, 4)]);
+        assert_eq!(f.job("read-job").await.state, TranscodeJobState::Cancelled);
+    }
+}

@@ -157,6 +157,60 @@ impl AppUseCase {
         Ok(job)
     }
 
+    /// Cancel the read jobs of the optical imports `ids`, which have ended:
+    /// nothing reads a disc for them any more.
+    pub(crate) async fn cancel_optical_reads_of(&self, ids: &[String]) {
+        if ids.is_empty() {
+            return;
+        }
+        let ids: HashSet<&str> = ids.iter().map(String::as_str).collect();
+        let queue = self.transcode_queue();
+        let mut state = queue.state.lock().await;
+        if let Err(error) = self.load_transcode_queue(&mut state).await {
+            warn!(error = %error, "could not read the disc reads of ended optical imports");
+            return;
+        }
+        let reads: Vec<String> = state
+            .jobs
+            .values()
+            .filter(|job| {
+                job.subject
+                    .optical_import_id()
+                    .is_some_and(|id| ids.contains(id))
+            })
+            .map(|job| job.id.clone())
+            .collect();
+        for job_id in reads {
+            info!(job_id = %job_id, "cancelled the disc read of an optical import that ended");
+            if let Err(error) = self.cancel_transcode_job_in(&mut state, &job_id).await {
+                warn!(job_id = %job_id, error = %error, "could not cancel the disc read of an optical import that ended");
+            }
+        }
+    }
+
+    /// Whether the import a held read belongs to has ended without its read
+    /// job, as when Scryer died between the two: the job is cancelled then.
+    async fn held_read_import_ended(&self, id: &str) -> bool {
+        match self
+            .services
+            .workflow
+            .imports
+            .optical_import_summary(id)
+            .await
+        {
+            Ok(Some(row)) if row.state != OpticalImportState::Open => {
+                self.cancel_optical_reads_of(std::slice::from_ref(&row.id))
+                    .await;
+                true
+            }
+            Ok(_) => false,
+            Err(error) => {
+                warn!(optical_import_id = id, error = %error, "could not read the import of a held disc read");
+                false
+            }
+        }
+    }
+
     /// The drive's disc generation its worker reports now.
     pub(super) fn optical_drive_generation(&self, worker_id: &str, drive_id: &str) -> Option<u64> {
         self.optical_drive_now(worker_id, drive_id)
@@ -600,8 +654,24 @@ impl AppUseCase {
         {
             return;
         }
+        let import = state
+            .jobs
+            .get(job_id)
+            .and_then(|job| job.subject.optical_import_id())
+            .map(str::to_string);
         let (app, job_id, read) = (self.clone(), job_id.to_string(), read.clone());
         tokio::spawn(async move {
+            if let Some(import) = &import
+                && app.held_read_import_ended(import).await
+            {
+                app.transcode_queue()
+                    .state
+                    .lock()
+                    .await
+                    .optical_disc_checks
+                    .remove(&job_id);
+                return;
+            }
             let found = app.check_returned_disc(&read, generation).await;
             app.returned_disc_checked(&job_id, generation, found).await;
             // A disc put in while this one was checked was not checked:

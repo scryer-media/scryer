@@ -2618,7 +2618,9 @@ impl ImportRepository for TrackingImportRepo {
     ) -> AppResult<bool> {
         self.optical_reads.lock().await.push(change.clone());
         if let Some(row) = self.optical_rows.lock().await.iter_mut().find(|row| {
-            row.id == change.id && row.read_job_id.as_deref() == Some(change.job_id.as_str())
+            row.id == change.id
+                && row.state == scryer_domain::OpticalImportState::Open
+                && row.read_job_id.as_deref() == Some(change.job_id.as_str())
         }) {
             row.state = change.state;
             row.read_phase = change.read_phase;

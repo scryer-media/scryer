@@ -151,6 +151,8 @@ impl AppUseCase {
             .await;
         match expired {
             Ok(expired) => {
+                // A read held for its disc is still a queued job.
+                self.cancel_optical_reads_of(&expired).await;
                 for id in expired {
                     debug!(optical_import_id = %id, reason = refusal::COPY_EXPIRED, "an optical import's copy expired");
                     self.end_optical_previews_of(&id, refusal::COPY_EXPIRED)
