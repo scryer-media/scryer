@@ -407,7 +407,7 @@ impl InMemoryIndexerStatsTracker {
             Ok(Some(row)) => row
                 .text("value_json")
                 .ok()
-                .and_then(|value| serde_json::from_str::<Option<String>>(&value).ok())
+                .and_then(|value| scryer_codec::json::from_str::<Option<String>>(&value).ok())
                 .flatten(),
             Ok(None) => None,
             Err(error) => {
