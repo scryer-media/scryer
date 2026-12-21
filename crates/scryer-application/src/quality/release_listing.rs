@@ -227,28 +227,195 @@ impl ReleaseListingSnapshot {
     /// unreadable — malformed JSON, a missing `captured_at`, a mistyped field or
     /// a version this build does not know — yields `None`.
     pub(crate) fn from_json_str(raw: &str) -> Option<Self> {
-        let Value::Object(mut object) = scryer_codec::json::from_str::<Value>(raw).ok()? else {
+        let stored = scryer_codec::json::from_str::<StoredSnapshot>(raw).ok()?;
+        if let Some(StoredVersion::Other) = stored.v {
             return None;
-        };
-        match object.remove("v") {
-            None => {}
-            Some(version) if version.as_u64() == Some(SNAPSHOT_FORMAT_VERSION) => {}
-            Some(_) => return None,
         }
         // Only snapshots without the dedicated field may use retained metadata.
         // An explicit null is a frozen unknown, even if extras disagree.
-        let protocol = object
-            .get("protocol")
-            .or_else(|| object.get("extra").and_then(|extra| extra.get("protocol")))
-            .and_then(Value::as_str)
-            .and_then(scryer_rules::ReleaseProtocol::parse);
-        object.insert("protocol".into(), serde_json::to_value(protocol).ok()?);
-        let mut snapshot: Self = serde_json::from_value(Value::Object(object)).ok()?;
-        let stored = std::mem::take(&mut snapshot.extra);
-        snapshot.extra = bound_extra_entries(stored);
-        snapshot.indexer_languages = bounded_indexer_languages(&snapshot.indexer_languages);
-        Some(snapshot)
+        let protocol = match stored.protocol {
+            Some(explicit) => explicit,
+            None => stored
+                .extra
+                .get("protocol")
+                .and_then(Value::as_str)
+                .and_then(scryer_rules::ReleaseProtocol::parse),
+        };
+        Some(Self {
+            grab_scoring: stored.grab_scoring,
+            protocol,
+            published_at: stored.published_at,
+            thumbs_up: stored.thumbs_up,
+            thumbs_down: stored.thumbs_down,
+            is_password_protected: stored.is_password_protected,
+            indexer_languages: bounded_indexer_languages(&stored.indexer_languages),
+            extra: bound_extra_entries(stored.extra),
+            captured_at: stored.captured_at,
+        })
     }
+}
+
+/// A persisted snapshot as stored: the snapshot's fields beside the format
+/// tag, with the protocol read leniently (see [`ReleaseListingSnapshot::from_json_str`]).
+#[derive(Deserialize)]
+struct StoredSnapshot {
+    /// `None` when absent.
+    #[serde(default, deserialize_with = "present_version")]
+    v: Option<StoredVersion>,
+    #[serde(default)]
+    grab_scoring: Option<scryer_domain::GrabScoringSnapshot>,
+    /// `None` when absent; `Some(None)` when present but not a known
+    /// protocol name (`null` included).
+    #[serde(default, deserialize_with = "present_protocol")]
+    protocol: Option<Option<scryer_rules::ReleaseProtocol>>,
+    #[serde(default)]
+    published_at: Option<String>,
+    #[serde(default)]
+    thumbs_up: Option<i32>,
+    #[serde(default)]
+    thumbs_down: Option<i32>,
+    #[serde(default)]
+    is_password_protected: Option<bool>,
+    #[serde(default, deserialize_with = "null_as_default")]
+    indexer_languages: Vec<String>,
+    // `Value` on purpose: indexer-specific scalars of any JSON type, bounded
+    // after the read by `bound_extra_entries`.
+    #[serde(default, deserialize_with = "null_as_default")]
+    extra: BTreeMap<String, Value>,
+    captured_at: DateTime<Utc>,
+}
+
+/// The `"v"` format tag of a stored snapshot.
+enum StoredVersion {
+    /// [`SNAPSHOT_FORMAT_VERSION`].
+    Current,
+    /// Any other value, `null` and non-integers included.
+    Other,
+}
+
+fn present_version<'de, D: serde::Deserializer<'de>>(
+    deserializer: D,
+) -> Result<Option<StoredVersion>, D::Error> {
+    struct VersionVisitor;
+
+    impl<'de> serde::de::Visitor<'de> for VersionVisitor {
+        type Value = StoredVersion;
+
+        fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+            formatter.write_str("a snapshot format version")
+        }
+
+        fn visit_u64<E: serde::de::Error>(self, value: u64) -> Result<StoredVersion, E> {
+            Ok(if value == SNAPSHOT_FORMAT_VERSION {
+                StoredVersion::Current
+            } else {
+                StoredVersion::Other
+            })
+        }
+
+        fn visit_i64<E: serde::de::Error>(self, value: i64) -> Result<StoredVersion, E> {
+            match u64::try_from(value) {
+                Ok(value) => self.visit_u64(value),
+                Err(_) => Ok(StoredVersion::Other),
+            }
+        }
+
+        fn visit_f64<E: serde::de::Error>(self, _: f64) -> Result<StoredVersion, E> {
+            Ok(StoredVersion::Other)
+        }
+
+        fn visit_bool<E: serde::de::Error>(self, _: bool) -> Result<StoredVersion, E> {
+            Ok(StoredVersion::Other)
+        }
+
+        fn visit_str<E: serde::de::Error>(self, _: &str) -> Result<StoredVersion, E> {
+            Ok(StoredVersion::Other)
+        }
+
+        fn visit_unit<E: serde::de::Error>(self) -> Result<StoredVersion, E> {
+            Ok(StoredVersion::Other)
+        }
+
+        fn visit_seq<A: serde::de::SeqAccess<'de>>(
+            self,
+            mut seq: A,
+        ) -> Result<StoredVersion, A::Error> {
+            while seq.next_element::<serde::de::IgnoredAny>()?.is_some() {}
+            Ok(StoredVersion::Other)
+        }
+
+        fn visit_map<A: serde::de::MapAccess<'de>>(
+            self,
+            mut map: A,
+        ) -> Result<StoredVersion, A::Error> {
+            while map
+                .next_entry::<serde::de::IgnoredAny, serde::de::IgnoredAny>()?
+                .is_some()
+            {}
+            Ok(StoredVersion::Other)
+        }
+    }
+
+    deserializer.deserialize_any(VersionVisitor).map(Some)
+}
+
+fn present_protocol<'de, D: serde::Deserializer<'de>>(
+    deserializer: D,
+) -> Result<Option<Option<scryer_rules::ReleaseProtocol>>, D::Error> {
+    struct ProtocolVisitor;
+
+    impl<'de> serde::de::Visitor<'de> for ProtocolVisitor {
+        type Value = Option<scryer_rules::ReleaseProtocol>;
+
+        fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+            formatter.write_str("a download protocol")
+        }
+
+        fn visit_str<E: serde::de::Error>(self, value: &str) -> Result<Self::Value, E> {
+            Ok(scryer_rules::ReleaseProtocol::parse(value))
+        }
+
+        fn visit_u64<E: serde::de::Error>(self, _: u64) -> Result<Self::Value, E> {
+            Ok(None)
+        }
+
+        fn visit_i64<E: serde::de::Error>(self, _: i64) -> Result<Self::Value, E> {
+            Ok(None)
+        }
+
+        fn visit_f64<E: serde::de::Error>(self, _: f64) -> Result<Self::Value, E> {
+            Ok(None)
+        }
+
+        fn visit_bool<E: serde::de::Error>(self, _: bool) -> Result<Self::Value, E> {
+            Ok(None)
+        }
+
+        fn visit_unit<E: serde::de::Error>(self) -> Result<Self::Value, E> {
+            Ok(None)
+        }
+
+        fn visit_seq<A: serde::de::SeqAccess<'de>>(
+            self,
+            mut seq: A,
+        ) -> Result<Self::Value, A::Error> {
+            while seq.next_element::<serde::de::IgnoredAny>()?.is_some() {}
+            Ok(None)
+        }
+
+        fn visit_map<A: serde::de::MapAccess<'de>>(
+            self,
+            mut map: A,
+        ) -> Result<Self::Value, A::Error> {
+            while map
+                .next_entry::<serde::de::IgnoredAny, serde::de::IgnoredAny>()?
+                .is_some()
+            {}
+            Ok(None)
+        }
+    }
+
+    deserializer.deserialize_any(ProtocolVisitor).map(Some)
 }
 
 /// The read-only display form of a persisted listing snapshot, for surfaces
@@ -964,6 +1131,9 @@ mod tests {
             r#"{"v":1}"#,
             r#"{"v":2,"captured_at":"2024-02-01T12:00:00Z"}"#,
             r#"{"v":"1","captured_at":"2024-02-01T12:00:00Z"}"#,
+            r#"{"v":null,"captured_at":"2024-02-01T12:00:00Z"}"#,
+            r#"{"v":1.0,"captured_at":"2024-02-01T12:00:00Z"}"#,
+            r#"{"v":-1,"captured_at":"2024-02-01T12:00:00Z"}"#,
             r#"{"captured_at":"not a time"}"#,
             r#"{"captured_at":"2024-02-01T12:00:00Z","thumbs_up":"many"}"#,
             r#"{"captured_at":"2024-02-01T12:00:00Z""#,
@@ -1073,7 +1243,14 @@ mod tests {
                 ReleaseListingSnapshot::from_json_str(&snapshot.to_json_string()),
                 Some(snapshot)
             );
-            for explicit in [json!(null), json!("unknown"), json!(false)] {
+            for explicit in [
+                json!(null),
+                json!("unknown"),
+                json!(false),
+                json!(7),
+                json!(["usenet"]),
+                json!({"name": "usenet"}),
+            ] {
                 raw["protocol"] = explicit;
                 assert_eq!(
                     ReleaseListingSnapshot::from_json_str(&raw.to_string())
