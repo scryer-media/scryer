@@ -234,6 +234,8 @@ async fn recovery_rejects_symlink_ancestors_and_final_files() {
 
 fn title() -> Title {
     Title {
+        options: Default::default(),
+        anime_facts: Default::default(),
         id: "title".into(),
         library_id: "anime".into(),
         name: "Example Series".into(),

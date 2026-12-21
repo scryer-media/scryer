@@ -739,11 +739,7 @@ impl AppUseCase {
         Ok(monitored
             .into_iter()
             .map(|title| {
-                let title_profile_id = extract_tag_string(&title.tags, "scryer:quality-profile:")
-                    .map(str::trim)
-                    .filter(|value| {
-                        !value.is_empty() && *value != crate::QUALITY_PROFILE_INHERIT_VALUE
-                    });
+                let title_profile_id = title.options.quality_profile_id.as_deref();
                 let category_profile_id = profile_settings
                     .category_selections
                     .iter()
@@ -1224,17 +1220,16 @@ impl AppUseCase {
             .await?;
         self.apply_library_default_title_tags(&mut request, &library_id)
             .await?;
-        // Creation is the third door into `titles.tags`, alongside the tag patch
-        // and the whole-bag `updateTitle(tags:)` write, and it is gated exactly
-        // like them: a title may not be born carrying a label the registry does
-        // not define. Reserved `scryer:` entries pass through — that is how the
-        // add flow stores per-title options.
+        // Creation is the third door into a title's labels, alongside the
+        // label patch and the whole `updateTitle` write, and it is gated
+        // exactly like them: a title may not be born carrying a label the
+        // registry does not define.
         //
         // The gate sits here rather than at the shared `new_title_for_library`
         // chokepoint on purpose. This is the operator-facing creation path
         // (`addTitle` and `addTitleAndQueueDownload`); library scans, pending
         // imports, and media-request approvals reach titles by other routes and
-        // only ever emit reserved entries, so gating them would add a registry
+        // carry only labels already narrowed to the registry, so gating them would add a registry
         // read to every scan for no reachable case.
         let registry_guard = TITLE_TAG_REGISTRY_MUTATION.lock().await;
         self.require_registered_title_tags(&crate::helpers::normalize_tags(&request.tags))
@@ -1259,16 +1254,12 @@ impl AppUseCase {
         request: &mut NewTitle,
         library_id: &str,
     ) -> AppResult<()> {
-        let prefix = crate::media_requests::TITLE_MONITOR_TYPE_TAG_PREFIX;
-        if !request
-            .tags
-            .iter()
-            .any(|tag| tag.trim().to_ascii_lowercase().starts_with(prefix))
+        if request.options.monitor_type.is_none()
             && let Some(monitor_type) = self
-                .new_title_default_monitor_type_tag_value(library_id, &request.facet)
+                .new_title_default_monitor_type_code(library_id, &request.facet)
                 .await?
         {
-            request.tags.push(format!("{prefix}{monitor_type}"));
+            request.options.monitor_type = MonitorType::from_code(&monitor_type);
         }
         Ok(())
     }

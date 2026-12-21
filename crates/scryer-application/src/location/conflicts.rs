@@ -931,7 +931,7 @@ impl AppUseCase {
         }
         let profile = self
             .resolve_quality_profile(crate::catalog::release_search::QualityProfileLookup {
-                title_tags: &title.tags,
+                title_quality_profile_id: title.options.quality_profile_id.as_deref(),
                 library_id: Some(&title.library_id),
                 imdb_id: title.imdb_id.as_deref(),
                 tvdb_id: None,
@@ -1393,6 +1393,8 @@ mod folder_name_rank_tests {
 
     fn movie(name: &str, year: i32, external_ids: &[(&str, &str)]) -> Title {
         Title {
+            options: Default::default(),
+            anime_facts: Default::default(),
             id: "title-1".into(),
             name: name.into(),
             library_id: scryer_domain::default_library_id_for_facet(&MediaFacet::Movie),

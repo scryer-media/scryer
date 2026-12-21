@@ -1,11 +1,6 @@
 const REMATCH_REPLACED_EXTERNAL_ID_SOURCES: &[&str] = &[
     "smg", "tvdb", "imdb", "tmdb", "mal", "anilist", "anidb", "kitsu",
 ];
-const REMATCH_DERIVED_TAG_PREFIXES: &[&str] = &[
-    "scryer:mal-score:",
-    "scryer:anime-media-type:",
-    "scryer:anime-status:",
-];
 
 impl AppUseCase {
     /// Movie metadata with release dates for the Movie facet's market, for
@@ -414,8 +409,7 @@ impl AppUseCase {
     pub(crate) async fn effective_filler_policy(&self, title: &Title) -> AppResult<Option<String>> {
         self.effective_anime_episode_policy(
             title,
-            "scryer:filler-policy:",
-            "skip_filler",
+            title.options.filler_policy.map(scryer_domain::FillerPolicy::code),
             "anime.filler_policy",
         )
         .await
@@ -425,8 +419,7 @@ impl AppUseCase {
     pub(crate) async fn effective_recap_policy(&self, title: &Title) -> AppResult<Option<String>> {
         self.effective_anime_episode_policy(
             title,
-            "scryer:recap-policy:",
-            "skip_recap",
+            title.options.recap_policy.map(scryer_domain::RecapPolicy::code),
             "anime.recap_policy",
         )
         .await
@@ -451,18 +444,14 @@ impl AppUseCase {
     async fn effective_anime_episode_policy(
         &self,
         title: &Title,
-        tag_prefix: &str,
-        skip_value: &str,
+        own_policy: Option<&'static str>,
         setting_key: &str,
     ) -> AppResult<Option<String>> {
         if title.facet != MediaFacet::Anime {
             return Ok(None);
         }
-        let policy = extract_tag_string(&title.tags, tag_prefix)
-            .filter(|value| *value == "download_all" || *value == skip_value)
-            .map(str::to_owned);
-        Ok(Some(match policy {
-            Some(policy) => policy,
+        Ok(Some(match own_policy {
+            Some(policy) => policy.to_owned(),
             None => {
                 self.resolve_library_string_setting(
                     setting_key,
@@ -599,7 +588,7 @@ impl AppUseCase {
             return Ok(true);
         }
 
-        if let Some(value) = crate::import_workflow::season_folder_tag_override(title) {
+        if let Some(value) = crate::import_workflow::season_folder_override(title) {
             return Ok(value);
         }
 
@@ -734,13 +723,13 @@ impl AppUseCase {
         id: &str,
         name: Option<String>,
         facet: Option<MediaFacet>,
-        tags: Option<Vec<String>>,
+        settings: Option<scryer_domain::TitleSettings>,
     ) -> AppResult<Title> {
         let title = self
             .services
             .catalog
             .titles
-            .update_metadata(id, name, facet, tags, None)
+            .update_metadata(id, name, facet, settings, None)
             .await?;
         // Name/facet/tag edits change the matcher's keys. Invalidated here and
         // not only through the `TitleUpdated` event below, because that append
@@ -757,9 +746,9 @@ impl AppUseCase {
         id: &str,
         name: Option<String>,
         facet: Option<MediaFacet>,
-        tags: Option<Vec<String>>,
+        settings: Option<scryer_domain::TitleSettings>,
     ) -> AppResult<Title> {
-        self.update_title_metadata_with_root_folder_id(actor, id, name, facet, tags, None)
+        self.update_title_metadata_with_root_folder_id(actor, id, name, facet, settings, None)
             .await
     }
 
@@ -801,7 +790,7 @@ impl AppUseCase {
         id: &str,
         name: Option<String>,
         facet: Option<MediaFacet>,
-        tags: Option<Vec<String>>,
+        settings: Option<scryer_domain::TitleSettings>,
         root_folder_id: Option<Option<String>>,
     ) -> AppResult<Title> {
         self.update_title_metadata_checked(
@@ -809,7 +798,7 @@ impl AppUseCase {
             id,
             name,
             facet,
-            tags,
+            settings,
             root_folder_id,
             false,
             false,
@@ -829,19 +818,19 @@ impl AppUseCase {
         id: &str,
         name: Option<String>,
         facet: Option<MediaFacet>,
-        tags: Option<Vec<String>>,
+        settings: Option<scryer_domain::TitleSettings>,
         root_folder_id: Option<Option<String>>,
         numbering_switch: bool,
         caller_writes_layout: bool,
     ) -> AppResult<Title> {
-        if name.is_none() && facet.is_none() && tags.is_none() && root_folder_id.is_none() {
+        if name.is_none() && facet.is_none() && settings.is_none() && root_folder_id.is_none() {
             return Err(AppError::validation_refused(
                 crate::error_reasons::catalog::TITLE_FIELD_REQUIRED,
                 "at least one title field must be provided",
             ));
         }
         // Match registry writers' lock order: registry, then title ownership.
-        let _registry_guard = if tags.is_some() {
+        let _registry_guard = if settings.is_some() {
             Some(TITLE_TAG_REGISTRY_MUTATION.lock().await)
         } else {
             None
@@ -902,25 +891,20 @@ impl AppUseCase {
             self.refuse_direct_root_write_for_tracked_title(&title, resolved_root_folder_id)
                 .await?;
         }
-        let previous_release_numbering =
-            scryer_domain::ReleaseNumbering::from_title_tags(&title.tags);
-        let previous_library_numbering =
-            scryer_domain::LibraryNumbering::from_title_tags(&title.tags);
-        let mut tags = tags.map(|tags| crate::helpers::normalize_tags(&tags));
-        if let Some(tags) = tags.as_mut() {
-            self.canonicalize_title_quality_profile_tags(tags).await?;
-            // The whole-bag write is the other door into `titles.tags`, and it
-            // has to be gated exactly like the tag patch is. Reserved `scryer:`
-            // entries pass through untouched — this path is how per-title
-            // options are stored — but an unprefixed label the registry does not
-            // define is refused by name.
-            self.require_registered_title_tags(tags).await?;
+        let previous_release_numbering = title.options.effective_release_numbering();
+        let previous_library_numbering = title.options.effective_library_numbering();
+        let mut settings = settings;
+        if let Some(settings) = settings.as_mut() {
+            settings.labels = crate::helpers::normalize_tags(&settings.labels);
+            self.canonicalize_title_quality_profile_id(&mut settings.options.quality_profile_id)
+                .await?;
+            // A label the registry does not define is refused by name.
+            self.require_registered_title_tags(&settings.labels).await?;
         }
 
-        let numbering_changes = tags.as_deref().is_some_and(|tags| {
+        let numbering_changes = settings.as_ref().is_some_and(|settings| {
             title.facet != MediaFacet::Movie
-                && scryer_domain::LibraryNumbering::from_title_tags(tags)
-                    != previous_library_numbering
+                && settings.options.effective_library_numbering() != previous_library_numbering
         });
         // Changing the numbering of a title with files would leave every file
         // named for the old one, so that goes through the switch, which
@@ -954,13 +938,13 @@ impl AppUseCase {
                     id,
                     name,
                     facet,
-                    tags,
+                    settings,
                     resolved_root_folder_id,
                 )
                 .await?
         } else {
             titles
-                .update_metadata(id, name, facet, tags, resolved_root_folder_id)
+                .update_metadata(id, name, facet, settings, resolved_root_folder_id)
                 .await?
         };
         drop(layout_writes);
@@ -971,7 +955,7 @@ impl AppUseCase {
             .await?;
         // The stored numbering bridge was built for the old setting; bring it
         // in line now rather than at some later hydration.
-        let release_numbering = scryer_domain::ReleaseNumbering::from_title_tags(&title.tags);
+        let release_numbering = title.options.effective_release_numbering();
         let release_numbering_changed =
             title.facet != MediaFacet::Movie && release_numbering != previous_release_numbering;
         if release_numbering_changed {
@@ -983,8 +967,7 @@ impl AppUseCase {
         // it pinned `official`, and that hydration writes the layout too.
         if !caller_writes_layout
             && title.facet != MediaFacet::Movie
-            && scryer_domain::LibraryNumbering::from_title_tags(&title.tags)
-                != previous_library_numbering
+            && title.options.effective_library_numbering() != previous_library_numbering
             && let Err(error) = self
                 .reconcile_library_layout_after_setting_change(
                     &title,
@@ -1442,8 +1425,6 @@ impl AppUseCase {
             &replacement_identity_ids,
             REMATCH_REPLACED_EXTERNAL_ID_SOURCES,
         );
-        let replacement_tags =
-            strip_derived_match_tags(&existing_title.tags, REMATCH_DERIVED_TAG_PREFIXES);
 
         let mut reset_title = {
             let _title_image_maintenance_guard = self
@@ -1455,14 +1436,10 @@ impl AppUseCase {
             self.services
                 .catalog
                 .titles
-                .replace_match_state(
-                    &existing_title.id,
-                    replacement_external_ids,
-                    replacement_tags,
-                )
+                .replace_match_state(&existing_title.id, replacement_external_ids)
                 .await?
         };
-        // A rematch replaces the external ids and tags the matcher indexes.
+        // A rematch replaces the external ids the matcher indexes.
         self.invalidate_monitored_title_matcher().await;
 
         reset_title.folder_path = existing_title.folder_path.clone();
@@ -1548,29 +1525,6 @@ impl AppUseCase {
             warnings,
         })
     }
-}
-/// Extract a boolean from a `scryer:{prefix}:true/false` tag.
-/// Returns `None` when no matching tag exists (caller falls back to global setting).
-fn extract_tag_bool(tags: &[String], prefix: &str) -> Option<bool> {
-    for tag in tags {
-        if let Some(value) = tag.strip_prefix(prefix) {
-            return Some(!value.trim().eq_ignore_ascii_case("false"));
-        }
-    }
-    None
-}
-/// Extract a string value from a `scryer:{prefix}:{value}` tag.
-/// Returns `None` when no matching tag exists (caller falls back to global setting).
-fn extract_tag_string<'a>(tags: &'a [String], prefix: &str) -> Option<&'a str> {
-    for tag in tags {
-        if let Some(value) = tag.strip_prefix(prefix) {
-            let trimmed = value.trim();
-            if !trimmed.is_empty() {
-                return Some(trimmed);
-            }
-        }
-    }
-    None
 }
 /// Upper bound on one `title_credits` response. Keeps a hostile `limit` from
 /// turning a rail query into a full-cast dump.

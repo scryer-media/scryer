@@ -528,6 +528,8 @@ mod tests {
         year: Option<i32>,
     ) -> scryer_domain::Title {
         scryer_domain::Title {
+            options: Default::default(),
+            anime_facts: Default::default(),
             id: id.to_string(),
             name: name.to_string(),
             library_id: scryer_domain::default_library_id_for_facet(&MediaFacet::Series),
@@ -1796,6 +1798,8 @@ mod tests {
     /// A title with everything the canonical parse context is built from.
     fn parity_title(name: &str, facet: MediaFacet, year: Option<i32>) -> scryer_domain::Title {
         scryer_domain::Title {
+            options: Default::default(),
+            anime_facts: Default::default(),
             id: "parity-title".to_string(),
             name: name.to_string(),
             library_id: scryer_domain::default_library_id_for_facet(&facet),

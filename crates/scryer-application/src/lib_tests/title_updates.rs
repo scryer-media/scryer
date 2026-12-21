@@ -2534,7 +2534,7 @@ async fn creating_a_title_refuses_a_label_the_registry_does_not_define() {
                 name: "Born With Options".into(),
                 facet: MediaFacet::Movie,
                 monitored: true,
-                tags: vec!["scryer:monitor-type:all".to_string()],
+                options: scryer_domain::TitleOptions::from_tag_bag(&["scryer:monitor-type:all".to_string()]),
                 ..Default::default()
             },
         )
@@ -3320,10 +3320,10 @@ async fn custom_release_names_survive_provider_hydration() {
             NewTitle {
                 name: "Primary Title".into(),
                 facet: MediaFacet::Series,
-                tags: vec![format!(
+                options: scryer_domain::TitleOptions::from_tag_bag(&[format!(
                     "{}Över Atlanten II",
                     scryer_domain::SEARCH_ALIASES_TAG_PREFIX
-                )],
+                )]),
                 ..Default::default()
             },
         )
@@ -4474,17 +4474,12 @@ async fn change_monitor_type(
     monitor_type: &str,
 ) -> Title {
     let previous = app.get_title(user, title_id).await.unwrap().unwrap();
-    let mut tags = previous
-        .tags
-        .iter()
-        .filter(|tag| !tag.starts_with("scryer:monitor-type:"))
-        .cloned()
-        .collect::<Vec<_>>();
-    tags.push(format!("scryer:monitor-type:{monitor_type}"));
-    app.update_title_metadata(user, title_id, None, None, Some(tags))
+    let mut settings = previous.settings();
+    settings.options.monitor_type = scryer_domain::MonitorType::from_code(monitor_type);
+    app.update_title_metadata(user, title_id, None, None, Some(settings))
         .await
         .expect("monitor type should be saved");
-    app.apply_title_monitor_type_change(user, title_id, &previous.tags, false)
+    app.apply_title_monitor_type_change(user, title_id, previous.options.monitor_type, false)
         .await
         .expect("monitor type should be applied")
 }

@@ -261,6 +261,8 @@ pub fn validate_delay_profile_catalog(profiles: &[DelayProfile]) -> Result<(), S
 /// Profiles are evaluated in `priority ASC` order. A profile matches if:
 /// 1. It is enabled.
 /// 2. Its `tags` overlap with the title's tags, OR it has no tags (catch-all).
+///    Callers pass [`scryer_domain::Title::legacy_tag_bag`]: a profile naming
+///    a reserved settings entry keeps matching the titles that hold it.
 /// 3. Its `applies_to_facets` contains the title's facet, OR it has no facet filter.
 /// 4. Its `library_ids` contains the title's library, OR it has no library filter.
 ///

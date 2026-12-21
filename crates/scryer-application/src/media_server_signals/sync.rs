@@ -1010,12 +1010,12 @@ impl AppUseCase {
             let Some(lookup) = lookups.get(matched.lookup_index) else {
                 continue;
             };
-            if scryer_domain::LibraryNumbering::from_title_tags(&matched.title.tags)
+            if matched.title.options.effective_library_numbering()
                 == scryer_domain::LibraryNumbering::Community
             {
                 community_titles.insert(
                     matched.title.id.clone(),
-                    scryer_domain::library_layout_applied(&matched.title.tags),
+                    matched.title.options.library_layout_applied,
                 );
             }
             index

@@ -163,7 +163,8 @@ pub(crate) struct CandidateTitleMatch {
 #[derive(Clone, Debug)]
 pub(crate) struct ResolvedReleaseSearchSubject {
     pub(crate) title_id: String,
-    pub(crate) title_tags: Vec<String>,
+    /// The title's own quality profile, if it names one.
+    pub(crate) title_quality_profile_id: Option<String>,
     pub(crate) title_evidence: CanonicalTitleEvidence,
     pub(crate) queries: Vec<String>,
     pub(crate) imdb_id: Option<String>,
@@ -2991,7 +2992,7 @@ pub(crate) fn automatic_candidate_delay_decision(
     };
     crate::delay_profile::grab_time_delay_decision_with_context(
         delay_profiles,
-        &title.tags,
+        &title.legacy_tag_bag(),
         &title.facet,
         &title.library_id,
         candidate.source_kind,
@@ -4307,7 +4308,7 @@ impl AppUseCase {
 
         Ok(ResolvedReleaseSearchSubject {
             title_id: title.id.clone(),
-            title_tags: title.tags.clone(),
+            title_quality_profile_id: title.options.quality_profile_id.clone(),
             title_evidence: canonical_title_evidence(&evidence_title)
                 .with_ambiguity(self.title_identity_ambiguity(&evidence_title).await?),
             queries: vec![query],
@@ -4488,7 +4489,7 @@ impl AppUseCase {
 
         Ok(ResolvedReleaseSearchSubject {
             title_id: title.id.clone(),
-            title_tags: title.tags.clone(),
+            title_quality_profile_id: title.options.quality_profile_id.clone(),
             title_evidence: canonical_title_evidence_for_episode(
                 &evidence_title,
                 episode_record.as_ref(),
@@ -4644,7 +4645,7 @@ impl AppUseCase {
         Ok(PendingReleaseSearchSubject {
             subject: ResolvedReleaseSearchSubject {
                 title_id: title.id.clone(),
-                title_tags: title.tags.clone(),
+                title_quality_profile_id: title.options.quality_profile_id.clone(),
                 // Replaced by `PendingReleaseSearchSubject::resolve` with evidence
                 // from the index's names.
                 title_evidence: canonical_title_evidence(title),
@@ -4715,7 +4716,7 @@ impl AppUseCase {
             search_title.clone(),
             ResolvedReleaseSearchSubject {
                 title_id: title.id.clone(),
-                title_tags: title.tags.clone(),
+                title_quality_profile_id: title.options.quality_profile_id.clone(),
                 title_evidence: canonical_title_evidence(&search_title)
                     .with_ambiguity(self.title_identity_ambiguity(&search_title).await?),
                 queries,
@@ -4846,7 +4847,7 @@ impl AppUseCase {
         Ok(PendingReleaseSearchSubject {
             subject: ResolvedReleaseSearchSubject {
                 title_id: owner_title.id.clone(),
-                title_tags: owner_title.tags.clone(),
+                title_quality_profile_id: owner_title.options.quality_profile_id.clone(),
                 title_evidence: canonical_title_evidence_for_episode(&evidence_title, episode),
                 queries: query_result.queries,
                 imdb_id: query_result.imdb_id,
@@ -5873,6 +5874,8 @@ mod tests {
 
     fn make_title() -> Title {
         Title {
+            options: Default::default(),
+            anime_facts: Default::default(),
             id: "title-1".to_string(),
             name: "Nightfall!!".to_string(),
             facet: MediaFacet::Anime,
@@ -6193,7 +6196,7 @@ mod tests {
     fn episode_set_subject(title: &Title, episode_ids: &[&str]) -> ResolvedReleaseSearchSubject {
         ResolvedReleaseSearchSubject {
             title_id: title.id.clone(),
-            title_tags: title.tags.clone(),
+            title_quality_profile_id: title.options.quality_profile_id.clone(),
             title_evidence: canonical_title_evidence(title),
             queries: vec![title.name.clone()],
             imdb_id: None,
@@ -6366,7 +6369,7 @@ mod tests {
         let candidate = make_candidate("Amber.Circuit.2002.1080p.WEB-DL", None);
         let subject = ResolvedReleaseSearchSubject {
             title_id: title.id.clone(),
-            title_tags: title.tags.clone(),
+            title_quality_profile_id: title.options.quality_profile_id.clone(),
             title_evidence: canonical_title_evidence(&title),
             queries: vec!["Amber Circuit 2026".to_string()],
             imdb_id: None,
@@ -6446,7 +6449,7 @@ mod tests {
         title.year = Some(2001);
         let subject = ResolvedReleaseSearchSubject {
             title_id: title.id.clone(),
-            title_tags: title.tags.clone(),
+            title_quality_profile_id: title.options.quality_profile_id.clone(),
             title_evidence: canonical_title_evidence(&title),
             queries: vec![title.name.clone()],
             imdb_id: None,
@@ -6544,7 +6547,7 @@ mod tests {
     ) -> ResolvedReleaseSearchSubject {
         ResolvedReleaseSearchSubject {
             title_id: title.id.clone(),
-            title_tags: title.tags.clone(),
+            title_quality_profile_id: title.options.quality_profile_id.clone(),
             title_evidence: canonical_title_evidence(title),
             queries: vec![title.name.clone()],
             imdb_id: None,
@@ -8719,7 +8722,7 @@ mod tests {
         candidate.quality_profile_decision = Some(allowed_quality_decision(2400));
         let subject = ResolvedReleaseSearchSubject {
             title_id: title.id.clone(),
-            title_tags: title.tags.clone(),
+            title_quality_profile_id: title.options.quality_profile_id.clone(),
             title_evidence: canonical_title_evidence(&title),
             queries: vec!["Nightfall".to_string()],
             imdb_id: None,
@@ -8815,7 +8818,7 @@ mod tests {
         fn title_subject(title: &Title) -> ResolvedReleaseSearchSubject {
             ResolvedReleaseSearchSubject {
                 title_id: title.id.clone(),
-                title_tags: title.tags.clone(),
+                title_quality_profile_id: title.options.quality_profile_id.clone(),
                 title_evidence: canonical_title_evidence(title),
                 queries: vec![title.name.clone()],
                 imdb_id: None,

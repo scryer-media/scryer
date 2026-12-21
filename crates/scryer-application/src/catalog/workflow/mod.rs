@@ -11,7 +11,7 @@ use crate::catalog_helpers::{
     default_download_client_routing_entry, is_logical_specials_collection,
     movie_entity_from_anime_movie, parse_download_client_routing_entry,
     parse_download_client_routing_map, release_is_recent_for_queue_priority,
-    series_movie_link_from_anime_movie, strip_derived_match_tags,
+    series_movie_link_from_anime_movie,
 };
 use crate::contracts::{
     QueueDownloadOutcome, QueuedDownloadResult, SubmissionConflictPolicy, SubmissionScopeConflict,
@@ -23,9 +23,9 @@ use crate::quality::release_listing::ReleaseListingSnapshot;
 use crate::settings::settings::root_folder_entries_from_library_roots;
 use crate::title_delete as deletion_reason;
 use scryer_domain::{
-    DomainEventPayload, JobRunCompletedEventData, JobRunFailedEventData, MONITOR_TYPE_ADVANCED,
-    MONITOR_TYPE_ALL_SEASON_PILOTS, MONITOR_TYPE_FIRST_SEASON, MONITOR_TYPE_PILOT,
+    DomainEventPayload, JobRunCompletedEventData, JobRunFailedEventData,
     MediaFileDeletedEventData, MediaFileDeletedReason, MetadataHydrationState, MonitorSelection,
+    MonitorType,
     ReleaseGrabbedEventData, SeriesMovieLink, TitleAddedEventData, TitleDeletedEventData,
     TitleRematchedEventData,
 };

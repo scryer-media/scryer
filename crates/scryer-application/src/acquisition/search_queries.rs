@@ -612,6 +612,8 @@ mod tests {
 
     fn anime_title() -> Title {
         Title {
+            options: Default::default(),
+            anime_facts: Default::default(),
             id: "title-1".to_string(),
             name: SERIES_NAME.to_string(),
             facet: scryer_domain::MediaFacet::Anime,
@@ -998,10 +1000,7 @@ mod tests {
         );
 
         let mut pinned = unpinned.clone();
-        pinned.tags = vec![format!(
-            "{}alternate",
-            scryer_domain::RELEASE_NUMBERING_TAG_PREFIX
-        )];
+        pinned.options.release_numbering = Some(scryer_domain::ReleaseNumbering::Alternate);
         assert_eq!(
             community_numbering_queries(
                 &pinned,

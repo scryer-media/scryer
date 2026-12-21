@@ -1435,17 +1435,14 @@ impl AppUseCase {
                         )
                         .await;
                 }
-                let current = title.tags.iter().find_map(|tag| {
-                    tag.strip_prefix(super::facts::QUALITY_PROFILE_TAG_PREFIX)
-                        .map(str::trim)
-                });
+                let current = super::facts::title_quality_profile_id(title);
                 run.before_state_json = serde_json::json!({
                     "schema_version": 1,
                     "quality_profile_id": current,
-                    "title_tags": title.tags,
+                    "title_tags": title.legacy_tag_bag(),
                 })
                 .to_string();
-                if current.is_some_and(|current| {
+                if current.as_deref().is_some_and(|current| {
                     crate::settings::runtime::quality_profile_ids_equal(current, target)
                 }) {
                     run.provenance_json = sequence_step_provenance(
@@ -1461,17 +1458,8 @@ impl AppUseCase {
                         LifecycleActionStepState::AlreadySatisfied,
                     ));
                 }
-                let mut tags: Vec<String> = title
-                    .tags
-                    .iter()
-                    .filter(|tag| !tag.starts_with(super::facts::QUALITY_PROFILE_TAG_PREFIX))
-                    .cloned()
-                    .collect();
-                tags.push(format!(
-                    "{}{}",
-                    super::facts::QUALITY_PROFILE_TAG_PREFIX,
-                    target
-                ));
+                let mut settings = title.settings();
+                settings.options.quality_profile_id = Some(target.to_string());
                 run.provenance_json = sequence_step_provenance(
                     candidate,
                     step,
@@ -1487,7 +1475,7 @@ impl AppUseCase {
                     &title.id,
                     None,
                     None,
-                    Some(tags),
+                    Some(settings),
                 )
                 .await?;
                 Ok(SequenceStepResult::Finished(
@@ -2014,7 +2002,7 @@ impl AppUseCase {
                 "enabled": choice.enabled,
                 "quality_profile_id": choice.quality_profile_id,
             })),
-            "title_tags": title.tags,
+            "title_tags": title.legacy_tag_bag(),
         })
         .to_string();
         if crate::settings::runtime::quality_profile_ids_equal(&current, target) {
@@ -2118,16 +2106,13 @@ impl AppUseCase {
                 LifecycleActionStepParameters::ChangeQualityProfile {
                     target_quality_profile_id,
                 },
-            ) => Ok(title.tags.iter().any(|tag| {
-                tag.strip_prefix(super::facts::QUALITY_PROFILE_TAG_PREFIX)
-                    .map(str::trim)
-                    .is_some_and(|current| {
-                        crate::settings::runtime::quality_profile_ids_equal(
-                            current,
-                            target_quality_profile_id,
-                        )
-                    })
-            })),
+            ) => Ok(super::facts::title_quality_profile_id(title)
+                .is_some_and(|current| {
+                    crate::settings::runtime::quality_profile_ids_equal(
+                        &current,
+                        target_quality_profile_id,
+                    )
+                })),
             (LifecycleActionStepKind::Monitor, LifecycleActionStepParameters::None) => {
                 self.lifecycle_monitoring_is_confirmed(candidate, title)
                     .await
@@ -2976,14 +2961,7 @@ fn sequence_step_before_state_holds(
                     .map(serde_json::Value::as_str)
                     .collect::<Option<Vec<_>>>()
             })
-            .is_some_and(|tags| {
-                title.tags.len() == tags.len()
-                    && title
-                        .tags
-                        .iter()
-                        .zip(tags)
-                        .all(|(current, saved)| current == saved)
-            }),
+            .is_some_and(|saved| title_matches_saved_tag_bag(title, &saved)),
         (LifecycleActionStepKind::Monitor, LifecycleActionStepParameters::None)
             if candidate.subject_kind == "title"
                 && candidate.subject_id == candidate.title_id
@@ -3129,7 +3107,7 @@ fn sequence_step_run(
             "schema_version": 1,
             "facts_monitored": title.monitored,
             "monitoring_changed": false,
-            "title_tags": title.tags,
+            "title_tags": title.legacy_tag_bag(),
         })
         .to_string(),
         target_identity_json: serde_json::json!({
@@ -3326,6 +3304,18 @@ fn sequence_terminal_membership(
         created_at: Utc::now(),
         released_at: None,
     })
+}
+
+
+/// Whether `title` still holds what a before-state's saved tag bag says, by
+/// meaning: the same labels in the same order and the same settings, however
+/// the bag spelled them. Anime facts are hydrated, not chosen, and are left
+/// out.
+fn title_matches_saved_tag_bag(title: &scryer_domain::Title, saved: &[&str]) -> bool {
+    let saved = saved.iter().map(|tag| (*tag).to_owned()).collect::<Vec<_>>();
+    let parsed =
+        scryer_domain::parse_title_tag_bag(&saved, scryer_domain::TitleTagBagSource::Stored);
+    parsed.labels == title.tags && parsed.options == title.options
 }
 
 #[cfg(test)]

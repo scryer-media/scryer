@@ -1037,19 +1037,10 @@ async fn correcting_a_series_match_rebuilds_episode_associations_from_the_new_fo
     assert_eq!(after.name, title.name);
     assert_eq!(after.facet, MediaFacet::Series);
     assert_eq!(after.monitored, title.monitored);
-    // Every tag the user set survives. The series scan additionally records the
-    // folder layout it observed as a `scryer:`-namespaced structured tag when
-    // that layout disagrees with the resolved season-folder setting
-    // (`merge_title_scan_option_tags`). That is derived state written by every
-    // series scan — not an edit to the title's tags — so it is filtered out
-    // here rather than asserted away.
-    let user_tags = |tags: &[String]| {
-        tags.iter()
-            .filter(|tag| !tag.starts_with("scryer:"))
-            .cloned()
-            .collect::<Vec<_>>()
-    };
-    assert_eq!(user_tags(&after.tags), user_tags(&title.tags));
+    // Every label the user set survives. The series scan may also record the
+    // folder layout it observed as the title's season-folder choice; that is
+    // a setting, not a label.
+    assert_eq!(after.tags, title.tags);
     assert!(
         after.tags.iter().any(|tag| tag == "favourites"),
         "the user's tag should survive the correction, got {:?}",

@@ -1913,6 +1913,8 @@ score_entry["seen_subtotal"] := 1 if {
 
     fn title() -> Title {
         Title {
+            options: Default::default(),
+            anime_facts: Default::default(),
             id: "title-quill".to_string(),
             name: "Quill Harbor".to_string(),
             facet: scryer_domain::MediaFacet::Movie,

@@ -277,13 +277,10 @@ pub(crate) fn build_rule_input(
             original_country: title_language_context.original_country,
             inferred_original_audio_language: title_language_context
                 .inferred_original_audio_language,
-            // User-defined labels only. Reserved `scryer:` entries share the
-            // storage but are per-title settings, and a release rule reading a
-            // quality profile or a monitor type out of a field called `tags`
-            // would be reading a setting the profile system already applied.
-            // The full bag is still available where it is actually needed —
-            // `title_audio_language_context` above reads the anime entries
-            // straight from `context.title_tags`.
+            // User-defined labels only. A reserved `scryer:` entry is a
+            // per-title setting, and a release rule reading a quality profile
+            // or a monitor type out of a field called `tags` would be reading
+            // a setting the profile system already applied.
             tags: context
                 .title_tags
                 .iter()

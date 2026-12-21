@@ -338,7 +338,7 @@ pub(crate) fn parse_library_filename_with_index(
     // a file whose season and episodes are all layout numbers is that file,
     // before any reading of the numbers as official or community numbering.
     if let Some(title) = input.title
-        && scryer_domain::LibraryNumbering::from_title_tags(&title.tags)
+        && title.options.effective_library_numbering()
             == scryer_domain::LibraryNumbering::Community
         && let Some(episode_identity) = fallback.episode.clone()
     {
@@ -353,7 +353,7 @@ pub(crate) fn parse_library_filename_with_index(
         if let Some(episodes) = resolve_layout_episodes(
             &episode_identity,
             lookup,
-            scryer_domain::library_layout_applied(&title.tags),
+            title.options.library_layout_applied,
         ) {
             return LibraryFilenameParse {
                 query_evidence: query_build.evidence,
@@ -1928,6 +1928,8 @@ mod tests {
 
     fn title(name: &str, facet: MediaFacet) -> Title {
         Title {
+            options: Default::default(),
+            anime_facts: Default::default(),
             id: "title-1".into(),
             name: name.into(),
             facet: facet.clone(),
@@ -3918,7 +3920,7 @@ mod tests {
 
     fn layout_fixture_title(tags: &[&str]) -> Title {
         let mut title = title("Lantern Harbor", MediaFacet::Anime);
-        title.tags = tags.iter().map(|tag| (*tag).to_string()).collect();
+        title.assign_from_tag_bag(&tags.iter().map(|tag| (*tag).to_string()).collect::<Vec<_>>());
         title
     }
 
@@ -4057,7 +4059,7 @@ mod tests {
         // An import of the same episode lands on the name rename gives it.
         let targets = [&episodes[12]];
         let placement = scryer_domain::layout_placement(
-            scryer_domain::LibraryNumbering::from_title_tags(&title.tags),
+            title.options.effective_library_numbering(),
             &targets,
         )
         .expect("the cour episode is laid out");

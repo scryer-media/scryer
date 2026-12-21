@@ -6,98 +6,96 @@
 //! brought in carries the same settings whichever way it arrived.
 
 use scryer_domain::{
-    ListFilter, ListRoute, ListSubscription, MediaFacet, MediaRequest, MediaRequestOrigin,
-    NewTitle, RELEASE_NUMBERING_TAG_PREFIX, ReleaseNumbering,
+    FillerPolicy, ListFilter, ListRoute, ListSubscription, MediaFacet, MediaRequest,
+    MediaRequestOrigin, MonitorType, NewTitle, RecapPolicy, ReleaseNumbering, TitleOptions,
 };
 
 use crate::AppUseCase;
-use crate::media_requests::{
-    TITLE_MONITOR_TYPE_TAG_PREFIX, TITLE_QUALITY_PROFILE_TAG_PREFIX,
-    normalize_requested_monitor_type,
-};
+use crate::media_requests::normalize_requested_monitor_type;
 
-const SEASON_FOLDER_TAG_PREFIX: &str = "scryer:season-folder:";
-
-/// Reuse the title overrides consumed by the ordinary metadata hydration and
-/// wanted policies. Absence preserves library inheritance.
-pub(crate) fn episode_policy_tags(filters: &[ListFilter], facet: &MediaFacet) -> Vec<String> {
-    let mut tags = std::collections::BTreeMap::new();
+/// Set the title overrides the list's episode filters ask for, read by the
+/// ordinary metadata hydration and wanted policies. A later filter for the
+/// same setting wins. Absence preserves library inheritance.
+pub(crate) fn apply_episode_policy_options(
+    filters: &[ListFilter],
+    facet: &MediaFacet,
+    options: &mut TitleOptions,
+) {
+    if *facet == MediaFacet::Movie {
+        return;
+    }
     for filter in filters {
-        let (scope, prefix, value) = match filter {
-            ListFilter::MonitorSpecials { facet, enabled } => {
-                (facet, "scryer:monitor-specials:", enabled.to_string())
+        match filter {
+            ListFilter::MonitorSpecials { facet: scope, enabled } if scope == facet => {
+                options.monitor_specials = Some(*enabled);
             }
-            ListFilter::FillerPolicy { facet, skip } if *facet == MediaFacet::Anime => (
-                facet,
-                "scryer:filler-policy:",
-                if *skip { "skip_filler" } else { "download_all" }.into(),
-            ),
-            ListFilter::RecapPolicy { facet, skip } if *facet == MediaFacet::Anime => (
-                facet,
-                "scryer:recap-policy:",
-                if *skip { "skip_recap" } else { "download_all" }.into(),
-            ),
-            _ => continue,
-        };
-        if scope == facet && *facet != MediaFacet::Movie {
-            tags.insert(prefix, value);
+            ListFilter::FillerPolicy { facet: scope, skip }
+                if scope == facet && *scope == MediaFacet::Anime =>
+            {
+                options.filler_policy = Some(if *skip {
+                    FillerPolicy::SkipFiller
+                } else {
+                    FillerPolicy::DownloadAll
+                });
+            }
+            ListFilter::RecapPolicy { facet: scope, skip }
+                if scope == facet && *scope == MediaFacet::Anime =>
+            {
+                options.recap_policy = Some(if *skip {
+                    RecapPolicy::SkipRecap
+                } else {
+                    RecapPolicy::DownloadAll
+                });
+            }
+            _ => {}
         }
     }
-    tags.into_iter()
-        .map(|(prefix, value)| format!("{prefix}{value}"))
-        .collect()
 }
 
-/// The route's monitor type in the title vocabulary, or `None` when it names
-/// none or one the title cannot carry.
-pub(crate) fn route_monitor_type(route: &ListRoute) -> Option<String> {
+/// The route's monitor type, or `None` when it names none or one the title
+/// cannot carry.
+pub(crate) fn route_monitor_type(route: &ListRoute) -> Option<MonitorType> {
     normalize_requested_monitor_type(&route.kind, Some(route.monitor_type.clone()))
         .ok()
         .flatten()
+        .and_then(|code| MonitorType::from_code(&code))
 }
 
-/// The structured tags for the folder layout and episode numbering the route
-/// asks for. A request carries its own quality profile and monitor type, so
-/// these are the options a request alone would lose.
-pub(crate) fn route_layout_tags(route: &ListRoute) -> Vec<String> {
-    let mut tags = Vec::new();
-    if route.kind != MediaFacet::Movie {
-        if let Some(enabled) = route.use_season_folders {
-            let value = if enabled { "enabled" } else { "disabled" };
-            tags.push(format!("{SEASON_FOLDER_TAG_PREFIX}{value}"));
-        }
-        // `Auto` is the absence of the tag.
-        let numbering = route.release_numbering.as_deref().map_or(
-            ReleaseNumbering::Auto,
-            ReleaseNumbering::from_str_or_default,
-        );
-        if numbering != ReleaseNumbering::Auto {
-            tags.push(format!(
-                "{RELEASE_NUMBERING_TAG_PREFIX}{}",
-                numbering.as_str()
-            ));
-        }
+/// Set the folder layout and episode numbering the route asks for. A request
+/// carries its own quality profile and monitor type, so these are the options
+/// a request alone would lose.
+pub(crate) fn apply_route_layout_options(route: &ListRoute, options: &mut TitleOptions) {
+    if route.kind == MediaFacet::Movie {
+        return;
     }
-    tags
+    if let Some(enabled) = route.use_season_folders {
+        options.use_season_folders = Some(enabled);
+    }
+    // `Auto` is the absence of a value.
+    let numbering = route.release_numbering.as_deref().map_or(
+        ReleaseNumbering::Auto,
+        ReleaseNumbering::from_str_or_default,
+    );
+    if numbering != ReleaseNumbering::Auto {
+        options.release_numbering = Some(numbering);
+    }
 }
 
-/// Every structured tag a title the route adds is created with: its quality
+/// Every setting a title the route adds is created with: its quality
 /// profile, monitor type, folder layout and numbering.
-pub(crate) fn route_option_tags(route: &ListRoute) -> Vec<String> {
-    let mut tags = Vec::new();
-    if let Some(profile_id) = route
-        .quality_profile_id
-        .as_deref()
-        .map(str::trim)
-        .filter(|profile_id| !profile_id.is_empty())
-    {
-        tags.push(format!("{TITLE_QUALITY_PROFILE_TAG_PREFIX}{profile_id}"));
-    }
-    if let Some(monitor_type) = route_monitor_type(route) {
-        tags.push(format!("{TITLE_MONITOR_TYPE_TAG_PREFIX}{monitor_type}"));
-    }
-    tags.extend(route_layout_tags(route));
-    tags
+pub(crate) fn route_title_options(route: &ListRoute) -> TitleOptions {
+    let mut options = TitleOptions {
+        quality_profile_id: route
+            .quality_profile_id
+            .as_deref()
+            .map(str::trim)
+            .filter(|profile_id| !profile_id.is_empty())
+            .map(str::to_owned),
+        monitor_type: route_monitor_type(route),
+        ..TitleOptions::default()
+    };
+    apply_route_layout_options(route, &mut options);
+    options
 }
 
 /// The route a list request came through, while its list still routes the
@@ -213,14 +211,8 @@ impl AppUseCase {
         else {
             return;
         };
-        for tag in route_layout_tags(&route)
-            .into_iter()
-            .chain(episode_policy_tags(&filters, &route.kind))
-        {
-            if !title.tags.contains(&tag) {
-                title.tags.push(tag);
-            }
-        }
+        apply_route_layout_options(&route, &mut title.options);
+        apply_episode_policy_options(&filters, &route.kind, &mut title.options);
         if route.kind == MediaFacet::Movie {
             title.min_availability = route.min_availability.clone();
         }
@@ -254,6 +246,12 @@ impl AppUseCase {
 mod episode_policy_tests {
     use super::*;
 
+    fn episode_options(filters: &[ListFilter], facet: &MediaFacet) -> TitleOptions {
+        let mut options = TitleOptions::default();
+        apply_episode_policy_options(filters, facet, &mut options);
+        options
+    }
+
     #[test]
     fn list_episode_policies_reuse_title_overrides_and_keep_facets_isolated() {
         let filters = vec![
@@ -275,19 +273,44 @@ mod episode_policy_tests {
             },
         ];
         assert_eq!(
-            episode_policy_tags(&filters, &MediaFacet::Series),
-            vec!["scryer:monitor-specials:false"]
+            episode_options(&filters, &MediaFacet::Series),
+            TitleOptions {
+                monitor_specials: Some(false),
+                ..TitleOptions::default()
+            }
         );
         assert_eq!(
-            episode_policy_tags(&filters, &MediaFacet::Anime),
-            vec![
-                "scryer:filler-policy:skip_filler",
-                "scryer:monitor-specials:true",
-                "scryer:recap-policy:download_all",
-            ]
+            episode_options(&filters, &MediaFacet::Anime),
+            TitleOptions {
+                monitor_specials: Some(true),
+                filler_policy: Some(FillerPolicy::SkipFiller),
+                recap_policy: Some(RecapPolicy::DownloadAll),
+                ..TitleOptions::default()
+            }
         );
-        assert!(episode_policy_tags(&filters, &MediaFacet::Movie).is_empty());
-        assert!(episode_policy_tags(&[], &MediaFacet::Anime).is_empty());
+        assert_eq!(
+            episode_options(&filters, &MediaFacet::Movie),
+            TitleOptions::default()
+        );
+        assert_eq!(episode_options(&[], &MediaFacet::Anime), TitleOptions::default());
+    }
+
+    #[test]
+    fn a_later_episode_filter_for_the_same_setting_wins() {
+        let filters = vec![
+            ListFilter::FillerPolicy {
+                facet: MediaFacet::Anime,
+                skip: true,
+            },
+            ListFilter::FillerPolicy {
+                facet: MediaFacet::Anime,
+                skip: false,
+            },
+        ];
+        assert_eq!(
+            episode_options(&filters, &MediaFacet::Anime).filler_policy,
+            Some(FillerPolicy::DownloadAll)
+        );
     }
 
     #[test]
@@ -300,8 +323,8 @@ mod episode_policy_tests {
         let restored: Vec<ListFilter> = scryer_codec::json::from_str(&json).unwrap();
         assert_eq!(filters, restored);
         assert_eq!(
-            episode_policy_tags(&restored, &MediaFacet::Anime),
-            vec!["scryer:filler-policy:download_all"]
+            episode_options(&restored, &MediaFacet::Anime).filler_policy,
+            Some(FillerPolicy::DownloadAll)
         );
     }
 }

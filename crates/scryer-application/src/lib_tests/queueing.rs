@@ -5094,12 +5094,12 @@ async fn editing_custom_search_aliases_reopens_covered_convergence() {
         .await;
     assert!(scope_is_converged(&app, &title, &subject).await);
 
-    // User-entered query names are persisted as reserved title tags. Old empty
-    // searches must not cover a newly corrected query after the next title walk.
-    title.tags.push(format!(
-        "{}Alternative Query Name",
-        scryer_domain::SEARCH_ALIASES_TAG_PREFIX
-    ));
+    // User-entered query names are title settings. Old empty searches must
+    // not cover a newly corrected query after the next title walk.
+    title
+        .options
+        .search_aliases
+        .push("Alternative Query Name".to_string());
     assert!(
         !scope_is_converged(&app, &title, &subject).await,
         "old coverage must not suppress the corrected custom query"

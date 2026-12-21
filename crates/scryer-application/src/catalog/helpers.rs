@@ -148,20 +148,6 @@ pub(crate) fn build_rematched_external_ids(
     next
 }
 
-pub(crate) fn strip_derived_match_tags(
-    tags: &[String],
-    rematch_derived_tag_prefixes: &[&str],
-) -> Vec<String> {
-    tags.iter()
-        .filter(|tag| {
-            !rematch_derived_tag_prefixes
-                .iter()
-                .any(|prefix| tag.starts_with(prefix))
-        })
-        .cloned()
-        .collect()
-}
-
 pub(crate) fn release_is_recent_for_queue_priority(
     baseline_date: Option<&str>,
     recent_queue_priority_window_days: i64,

@@ -2392,7 +2392,7 @@ impl AppUseCase {
             )
             .with_name(title.name.clone())
             .with_library_name(library_name)
-            .with_tags(title.tags.clone())
+            .with_tags(title.legacy_tag_bag())
             .with_associations(
                 association_facts
                     .get(&title.id)

@@ -1475,7 +1475,7 @@ async fn resolve_quality_profile_uses_facet_settings_when_library_scope_only_coa
         let resolved = app
             .resolve_quality_profile_resolution(
                 crate::app_usecase_discovery::QualityProfileLookup {
-                    title_tags: &[],
+                    title_quality_profile_id: None,
                     library_id: Some(library_id.as_str()),
                     imdb_id: None,
                     tvdb_id: None,
@@ -1597,7 +1597,7 @@ async fn resolve_quality_profile_rejects_a_missing_configured_reference() {
 
     let error = app
         .resolve_quality_profile(crate::app_usecase_discovery::QualityProfileLookup {
-            title_tags: &[],
+            title_quality_profile_id: None,
             library_id: None,
             imdb_id: None,
             tvdb_id: None,
@@ -1630,7 +1630,7 @@ async fn title_add_and_update_reject_unknown_quality_profile_tags() {
             NewTitle {
                 name: "Invalid Profile Add".to_string(),
                 facet: MediaFacet::Movie,
-                tags: vec!["scryer:quality-profile:missing-profile".to_string()],
+                options: scryer_domain::TitleOptions::from_tag_bag(&["scryer:quality-profile:missing-profile".to_string()]),
                 ..Default::default()
             },
         )
@@ -1685,21 +1685,22 @@ async fn title_add_and_update_canonicalize_legacy_case_quality_profile_tags() {
             NewTitle {
                 name: "Legacy Profile Case".to_string(),
                 facet: MediaFacet::Series,
-                tags: vec!["scryer:quality-profile:wizard-series".to_string()],
+                options: scryer_domain::TitleOptions {
+                    quality_profile_id: Some("wizard-series".to_string()),
+                    ..Default::default()
+                },
                 ..Default::default()
             },
         )
         .await
         .expect("legacy profile case should resolve");
-    assert!(
-        title
-            .tags
-            .iter()
-            .any(|tag| tag == "scryer:quality-profile:wizard-SERIES")
+    assert_eq!(
+        title.options.quality_profile_id.as_deref(),
+        Some("wizard-SERIES")
     );
     let legacy_resolution = app
         .resolve_quality_profile_resolution(crate::app_usecase_discovery::QualityProfileLookup {
-            title_tags: &["scryer:quality-profile:wizard-series".to_string()],
+            title_quality_profile_id: Some("wizard-series"),
             library_id: Some(&title.library_id),
             imdb_id: None,
             tvdb_id: None,
@@ -2070,7 +2071,7 @@ async fn deleting_profile_rejects_a_title_reference() {
         NewTitle {
             name: "Profile Reference".to_string(),
             facet: MediaFacet::Movie,
-            tags: vec!["scryer:quality-profile: 4k  ".to_string()],
+            options: scryer_domain::TitleOptions::from_tag_bag(&["scryer:quality-profile: 4k  ".to_string()]),
             ..Default::default()
         },
     )
@@ -2159,7 +2160,7 @@ async fn title_add_winning_the_profile_lock_prevents_profile_deletion() {
         NewTitle {
             name: "Locked Writer Wins".to_string(),
             facet: MediaFacet::Movie,
-            tags: vec!["scryer:quality-profile:1080p".to_string()],
+            options: scryer_domain::TitleOptions::from_tag_bag(&["scryer:quality-profile:1080p".to_string()]),
             ..Default::default()
         },
     ));
@@ -2238,7 +2239,7 @@ async fn profile_deletion_winning_the_lock_rejects_the_later_title_writer() {
         NewTitle {
             name: "Locked Delete Wins".to_string(),
             facet: MediaFacet::Movie,
-            tags: vec!["scryer:quality-profile:1080p".to_string()],
+            options: scryer_domain::TitleOptions::from_tag_bag(&["scryer:quality-profile:1080p".to_string()]),
             ..Default::default()
         },
     ));
@@ -2271,7 +2272,7 @@ async fn resolve_quality_profile_uses_builtin_only_for_an_empty_unconfigured_cat
 
     let resolved = app
         .resolve_quality_profile_resolution(crate::app_usecase_discovery::QualityProfileLookup {
-            title_tags: &[],
+            title_quality_profile_id: None,
             library_id: None,
             imdb_id: None,
             tvdb_id: None,
@@ -2327,7 +2328,7 @@ async fn resolve_quality_profile_propagates_catalog_repository_failures() {
 
     let error = app
         .resolve_quality_profile(crate::app_usecase_discovery::QualityProfileLookup {
-            title_tags: &[],
+            title_quality_profile_id: None,
             library_id: None,
             imdb_id: None,
             tvdb_id: None,
@@ -4565,7 +4566,7 @@ async fn series_monitor_specials_resolve_from_the_facet_then_the_library() {
     assert!(!app.resolve_title_monitor_specials(&title).await);
 
     // The title's own choice wins over both settings.
-    title.tags = vec!["scryer:monitor-specials:true".to_string()];
+    title.assign_from_tag_bag(&vec!["scryer:monitor-specials:true".to_string()]);
     assert!(app.resolve_title_monitor_specials(&title).await);
 
     // The anime setting stays separate from the series one.

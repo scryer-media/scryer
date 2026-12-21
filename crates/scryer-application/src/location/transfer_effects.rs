@@ -45,8 +45,7 @@
 //! The three metadata-derived anime tags are the one group that is genuinely
 //! reset rather than re-interpreted: they are hydrated from anime mappings
 //! (`catalog/workflow/hydration.rs:1155`) and are stripped on conversion the way
-//! a re-match strips them (`REMATCH_DERIVED_TAG_PREFIXES`,
-//! `catalog/workflow/metadata.rs:4`).
+//! a re-match clears them.
 //!
 //! # Folders, not files (FR-058)
 //!
@@ -64,10 +63,8 @@ use scryer_domain::MediaFacet;
 /// The reserved tag prefixes whose values are derived from anime metadata and
 /// therefore cannot survive a facet conversion.
 ///
-/// The same list a re-match strips (`REMATCH_DERIVED_TAG_PREFIXES` in
-/// `crate::catalog::workflow::metadata`). Re-declared here rather than shared
-/// because the two are the same set for the same reason, not by coupling: both
-/// drop values that were hydrated under an identity that no longer applies.
+/// The anime facts a re-match clears, in tag form: persisted plans name them
+/// by these prefixes.
 pub const FACET_DERIVED_TAG_PREFIXES: &[&str] = &[
     "scryer:mal-score:",
     "scryer:anime-media-type:",

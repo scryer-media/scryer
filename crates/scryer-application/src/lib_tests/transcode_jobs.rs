@@ -2514,6 +2514,8 @@ async fn parked_jobs_are_named_by_their_title() {
         .catalog
         .titles
         .create(Title {
+            options: Default::default(),
+            anime_facts: Default::default(),
             id: job.title_id.clone(),
             library_id: "synthetic-library".to_string(),
             name: "Synthetic Film".to_string(),
@@ -4345,6 +4347,8 @@ fn catalog_title(
     ids: &[(&str, &str)],
 ) -> scryer_domain::Title {
     scryer_domain::Title {
+        options: Default::default(),
+        anime_facts: Default::default(),
         id: id.to_string(),
         library_id: "synthetic-library".to_string(),
         name: "Synthetic Lantern".to_string(),

@@ -26,7 +26,7 @@ async fn fixture() -> (AppUseCase, User, Arc<MockMediaFileRepo>, String) {
                 name: "Synthetic Feature".into(),
                 facet: MediaFacet::Movie,
                 monitored: true,
-                tags: vec!["scryer:quality-profile:1080p".into()],
+                options: scryer_domain::TitleOptions::from_tag_bag(&["scryer:quality-profile:1080p".to_string()]),
                 external_ids: vec![],
                 ..Default::default()
             },

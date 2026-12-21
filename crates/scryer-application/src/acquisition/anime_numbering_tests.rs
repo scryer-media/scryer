@@ -27,6 +27,8 @@ const COUR_LENGTHS: [i32; 4] = [14, 12, 10, 24];
 
 fn title(name: &str) -> Title {
     Title {
+        options: Default::default(),
+        anime_facts: Default::default(),
         id: "title-1".to_string(),
         name: name.to_string(),
         facet: MediaFacet::Anime,
@@ -1879,25 +1881,18 @@ mod alternate_order {
     }
 
     #[test]
-    fn the_operator_setting_is_read_off_the_titles_tag_bag() {
+    fn the_operator_setting_is_read_off_the_titles_options() {
         let mut pinned = series_title();
         assert!(!crate::anime_numbering::title_forces_alternate_numbering(
             &pinned
         ));
-        pinned.tags.push(format!(
-            "{}dvd",
-            scryer_domain::RELEASE_NUMBERING_TAG_PREFIX
-        ));
+        pinned.options.release_numbering = Some(scryer_domain::ReleaseNumbering::Dvd);
         assert!(crate::anime_numbering::title_forces_alternate_numbering(
             &pinned
         ));
         // `official` pins the catalog's own numbering, which is not a forced
         // alternate reading.
-        pinned.tags.clear();
-        pinned.tags.push(format!(
-            "{}official",
-            scryer_domain::RELEASE_NUMBERING_TAG_PREFIX
-        ));
+        pinned.options.release_numbering = Some(scryer_domain::ReleaseNumbering::Official);
         assert!(!crate::anime_numbering::title_forces_alternate_numbering(
             &pinned
         ));

@@ -304,13 +304,13 @@ impl AppUseCase {
         movie_metadata: &HashMap<i64, crate::MovieMetadata>,
     ) {
         let monitor_type = if title.monitored {
-            extract_monitor_type(&title.tags)
+            title.options.effective_monitor_type()
         } else {
-            "none".to_string()
+            MonitorType::None
         };
         // Loaded once per hydration pass: advanced monitoring reads the
         // title's stored selection for every season, episode and movie link.
-        let monitor_selection = if monitor_type == MONITOR_TYPE_ADVANCED {
+        let monitor_selection = if monitor_type == MonitorType::Advanced {
             match self
                 .services
                 .catalog
@@ -334,8 +334,7 @@ impl AppUseCase {
         let monitor_selection = monitor_selection.as_ref();
         tracing::debug!(
             title_id = %title.id,
-            monitor_type = %monitor_type,
-            tags = ?title.tags,
+            monitor_type = monitor_type.code(),
             episode_count = episodes.len(),
             "creating series seasons and episodes"
         );
@@ -416,10 +415,10 @@ impl AppUseCase {
         // Read only when a specials season or episode is about to be created,
         // once per pass: a refresh that creates neither costs no settings read.
         let mut monitor_specials: Option<bool> = None;
-        let resolves_specials = monitor_type != MONITOR_TYPE_ADVANCED;
+        let resolves_specials = monitor_type != MonitorType::Advanced;
 
         let inter_season_movies = if title.facet == MediaFacet::Anime {
-            if let Some(per_title) = extract_tag_bool(&title.tags, "scryer:inter-season-movies:") {
+            if let Some(per_title) = title.options.inter_season_movies {
                 per_title
             } else {
                 self.resolve_library_bool_setting(
@@ -498,8 +497,7 @@ impl AppUseCase {
             } else {
                 false
             };
-            let season_should_monitor = should_monitor_season(
-                &monitor_type,
+            let season_should_monitor = monitor_type.monitors_season(
                 season.number,
                 season_monitor_specials,
                 monitor_selection,
@@ -572,8 +570,8 @@ impl AppUseCase {
         let today = Utc::now().format("%Y-%m-%d").to_string();
 
         let skip_filler = if title.facet == MediaFacet::Anime {
-            let effective = match extract_tag_string(&title.tags, "scryer:filler-policy:") {
-                Some(v) => v.to_string(),
+            let effective = match title.options.filler_policy {
+                Some(policy) => policy.code().to_string(),
                 None => self
                     .resolve_library_string_setting(
                         "anime.filler_policy",
@@ -589,8 +587,8 @@ impl AppUseCase {
             false
         };
         let skip_recap = if title.facet == MediaFacet::Anime {
-            let effective = match extract_tag_string(&title.tags, "scryer:recap-policy:") {
-                Some(v) => v.to_string(),
+            let effective = match title.options.recap_policy {
+                Some(policy) => policy.code().to_string(),
                 None => self
                     .resolve_library_string_setting(
                         "anime.recap_policy",
@@ -618,14 +616,13 @@ impl AppUseCase {
         // Under first season, any later season with a monitored episode has
         // been opened (by hand or by a rolling lifecycle rule) the same way.
         let opened_pilot_seasons: HashSet<String> =
-            if monitor_type == MONITOR_TYPE_PILOT || monitor_type == MONITOR_TYPE_ALL_SEASON_PILOTS
-            {
+            if monitor_type.monitors_first_episode_only() {
                 existing_episode_lookup
                     .iter()
                     .filter(|((_, number), episode)| episode.monitored && number.trim() != "1")
                     .map(|((season, _), _)| season.clone())
                     .collect()
-            } else if monitor_type == MONITOR_TYPE_FIRST_SEASON {
+            } else if monitor_type == MonitorType::FirstSeason {
                 existing_episode_lookup
                     .iter()
                     .filter(|(_, episode)| episode.monitored)
@@ -681,8 +678,7 @@ impl AppUseCase {
                     && self
                         .monitor_specials_once(&mut monitor_specials, title)
                         .await;
-                should_monitor_episode(
-                    &monitor_type,
+                monitor_type.monitors_episode(
                     ep.season_number,
                     ep.episode_number,
                     air_date.as_deref(),

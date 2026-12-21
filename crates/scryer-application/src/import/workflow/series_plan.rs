@@ -1867,7 +1867,7 @@ mod series_plan_tests {
         let mut title = scene_pack_title();
         title.name = "Show C -Foo Bar Baz-".into();
         title.facet = scryer_domain::MediaFacet::Anime;
-        title.tags = vec!["scryer:search-aliases:Show C".into()];
+        title.assign_from_tag_bag(&vec!["scryer:search-aliases:Show C".into()]);
         let catalog: Vec<_> = (1..=13)
             .map(|n| catalog_episode(&format!("ep-{n}"), n, n))
             .collect();
@@ -2150,7 +2150,7 @@ mod series_plan_tests {
             }
             // A custom alias does not take away a match on the catalog name.
             let mut with_alias = title.clone();
-            with_alias.tags = vec!["scryer:search-aliases:Alias Name".into()];
+            with_alias.assign_from_tag_bag(&vec!["scryer:search-aliases:Alias Name".into()]);
             let context = crate::build_release_parse_context_for_title(&with_alias, &catalog, None);
             for (name, expected) in names {
                 let parsed = crate::parse_release_metadata_for_target(name, &context);
@@ -3034,6 +3034,8 @@ mod series_plan_tests {
 
     fn anime_pack_title() -> scryer_domain::Title {
         scryer_domain::Title {
+            options: Default::default(),
+            anime_facts: Default::default(),
             id: "title-1".to_string(),
             name: "Lantern Verge".to_string(),
             facet: scryer_domain::MediaFacet::Anime,

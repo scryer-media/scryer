@@ -90,10 +90,7 @@ impl LifecycleQualityProfiles {
     /// [`Self::main_id`] for `title` as it stands.
     pub(crate) fn main_id_of(&self, title: &scryer_domain::Title) -> Option<String> {
         self.main_id(
-            title
-                .tags
-                .iter()
-                .find_map(|tag| tag.strip_prefix(super::facts::QUALITY_PROFILE_TAG_PREFIX)),
+            title.options.quality_profile_id.as_deref(),
             &title.library_id,
             title.facet.as_str(),
         )

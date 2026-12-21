@@ -1501,12 +1501,12 @@ async fn preview_manual_import(
     // A title laid out by community seasons names its files by the layout;
     // index the laid-out episodes once so a file named that way is suggested
     // directly.
-    let layout_episodes = if scryer_domain::LibraryNumbering::from_title_tags(&title.tags)
+    let layout_episodes = if title.options.effective_library_numbering()
         == scryer_domain::LibraryNumbering::Community
     {
         manual_import_layout_index(
             available_episodes,
-            scryer_domain::library_layout_applied(&title.tags),
+            title.options.library_layout_applied,
         )
     } else {
         HashMap::new()

@@ -31,11 +31,6 @@ use scryer_rules::lifecycle::{
 use crate::ports::AudiencePlay;
 use crate::types::TitleMediaFile;
 
-/// Structured tag prefix carrying a title's quality profile. Kept in sync with
-/// [`crate::ports::TitleRepository::count_by_quality_profile_id`], which
-/// defines the trim-after-strip resolver semantics reused here.
-pub(crate) const QUALITY_PROFILE_TAG_PREFIX: &str = "scryer:quality-profile:";
-
 /// Stable reason codes for facts Scryer cannot observe.
 ///
 /// These are part of the rule-authoring contract twice over: they are the
@@ -698,7 +693,7 @@ pub fn build_title_input(
         // The evaluation that knows the title's quality profiles names the
         // one it is for; until then it is the main profile the title names.
         quality_profile: LifecycleQualityProfileDoc::main(
-            title_quality_profile_id(&title.tags),
+            title_quality_profile_id(title),
             None,
         ),
         facts: build_facts(
@@ -747,8 +742,8 @@ fn build_facts(
 
     LifecycleFactsDoc {
         monitored: Observation::known(title.monitored),
-        tags: Observation::known(user_title_tags(&title.tags)),
-        quality_profile_id: quality_profile_observation(&title.tags),
+        tags: Observation::known(title.tags.clone()),
+        quality_profile_id: quality_profile_observation(title),
         added_at: Observation::known(title.created_at.to_rfc3339()),
         added_by_user_id,
         added_by_username,
@@ -1097,33 +1092,24 @@ fn series_movies_observation(
     }
 }
 
-/// The user-defined half of a title's tag bag.
-///
-/// `input.facts.tags` is the rule author's tag vocabulary, and that vocabulary
-/// is the admin registry. Reserved `scryer:` entries are per-title *settings*
-/// stored in the same bag; surfacing them here would let a rule read a quality
-/// profile or a monitor type through a fact named "tags", and every one of
-/// those settings already has its own fact or none at all on purpose.
-pub(super) fn user_title_tags(tags: &[String]) -> Vec<String> {
-    tags.iter()
-        .filter(|tag| !crate::is_reserved_title_tag(tag))
-        .cloned()
-        .collect()
+/// Known when the title names its own quality profile; absent when it
+/// inherits one, which is a confirmed "no profile assigned" rather than a
+/// lookup Scryer failed to perform.
+pub(super) fn quality_profile_observation(title: &Title) -> Observation<String> {
+    title_quality_profile_id(title).map_or_else(Observation::absent, Observation::known)
 }
 
-/// Known when the structured tag is present and non-empty; absent when the
-/// title carries no such tag, which is a confirmed "no profile assigned"
-/// rather than a lookup Scryer failed to perform.
-pub(super) fn quality_profile_observation(tags: &[String]) -> Observation<String> {
-    title_quality_profile_id(tags).map_or_else(Observation::absent, Observation::known)
-}
-
-/// The quality profile a title names in its tags, if any.
-pub(crate) fn title_quality_profile_id(tags: &[String]) -> Option<String> {
-    tags.iter()
-        .find_map(|tag| tag.strip_prefix(QUALITY_PROFILE_TAG_PREFIX))
+/// The quality profile a title names for itself, if any. Inheriting is no
+/// profile id.
+pub(crate) fn title_quality_profile_id(title: &Title) -> Option<String> {
+    title
+        .options
+        .quality_profile_id
+        .as_deref()
         .map(str::trim)
-        .filter(|profile_id| !profile_id.is_empty())
+        .filter(|profile_id| {
+            !profile_id.is_empty() && *profile_id != crate::QUALITY_PROFILE_INHERIT_VALUE
+        })
         .map(str::to_string)
 }
 
@@ -2505,6 +2491,8 @@ pub(crate) mod tests {
 
     pub(crate) fn faceted_title(created_by: Option<&str>, facet: MediaFacet) -> Title {
         Title {
+            options: Default::default(),
+            anime_facts: Default::default(),
             id: "title-1".to_string(),
             library_id: scryer_domain::default_library_id_for_facet(&facet),
             name: "Provenance Fixture".to_string(),
@@ -3480,12 +3468,12 @@ pub(crate) mod tests {
     #[test]
     fn structured_settings_entries_never_appear_in_the_tags_fact() {
         let mut subject = title(Some("user-1"));
-        subject.tags = vec![
+        subject.assign_from_tag_bag(&vec![
             "scryer:quality-profile:profile-one".to_string(),
             "keep".to_string(),
             "scryer:monitor-type:all".to_string(),
             "needs review".to_string(),
-        ];
+        ]);
 
         let doc = document(&subject, None, &usernames(&[]));
 
@@ -3498,12 +3486,30 @@ pub(crate) mod tests {
         assert_eq!(doc["facts"]["quality_profile_id"], "profile-one");
     }
 
+    /// A title that inherits its quality profile reports no profile id. Rows
+    /// written before the split stored the inherit choice as the literal
+    /// `__inherit__`, which the fact used to report as if it were a profile.
+    #[test]
+    fn an_inherited_quality_profile_is_not_reported_as_a_profile_id() {
+        let mut subject = title(Some("user-1"));
+        subject.assign_from_tag_bag(&vec!["scryer:quality-profile:__inherit__".to_string()]);
+        let doc = document(&subject, None, &usernames(&[]));
+        assert_ne!(doc["facts"]["quality_profile_id"], "__inherit__");
+        assert!(title_quality_profile_id(&subject).is_none());
+
+        subject.options.quality_profile_id = Some("__inherit__".to_string());
+        assert!(
+            title_quality_profile_id(&subject).is_none(),
+            "an inherit choice that reached the row unparsed is still no profile"
+        );
+    }
+
     /// A title carrying settings and no user labels reports an empty list, not
     /// a hold: "this title has no tags" is a confirmed answer.
     #[test]
     fn a_title_with_only_structured_entries_reports_an_empty_tags_fact() {
         let mut subject = title(Some("user-1"));
-        subject.tags = vec!["scryer:monitor-specials:false".to_string()];
+        subject.assign_from_tag_bag(&vec!["scryer:monitor-specials:false".to_string()]);
 
         let doc = document(&subject, None, &usernames(&[]));
 

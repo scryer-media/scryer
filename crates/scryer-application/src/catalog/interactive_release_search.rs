@@ -586,7 +586,7 @@ impl AppUseCase {
                     .unwrap_or_default();
 
                 let lookup = QualityProfileLookup {
-                    title_tags: &subject.title_tags,
+                    title_quality_profile_id: subject.title_quality_profile_id.as_deref(),
                     library_id: Some(title_for_search.library_id.as_str()),
                     imdb_id: subject.imdb_id.as_deref(),
                     tvdb_id: subject.tvdb_id.as_deref(),
@@ -2878,6 +2878,8 @@ fn unlinked_grab_facet(result: &IndexerSearchResult) -> MediaFacet {
 /// unowned end to end and lands in Activity for a manual import.
 fn unlinked_grab_title(release_title: &str, facet: MediaFacet, now: DateTime<Utc>) -> Title {
     Title {
+        options: Default::default(),
+        anime_facts: Default::default(),
         id: String::new(),
         library_id: String::new(),
         name: release_title.to_string(),

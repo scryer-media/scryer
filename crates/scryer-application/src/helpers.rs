@@ -588,34 +588,16 @@ pub(crate) fn to_hex(value: &[u8]) -> String {
 
 pub(crate) use scryer_disk::capacity::FilesystemSpace;
 
-fn normalize_tag(raw: String) -> String {
-    let raw = raw.trim();
-    // A custom release name is case-bearing title data (including Roman
-    // numerals), not a case-insensitive user label.
-    if raw.starts_with(scryer_domain::SEARCH_ALIASES_TAG_PREFIX) {
-        raw.to_string()
-    } else {
-        raw.to_lowercase()
-    }
-}
-
-/// Namespace inside `Title::tags` reserved for structured settings
-/// (quality profile, monitor type, anime metadata, ...). User tags may never
-/// enter it, and user-tag writes may never disturb what is already there.
-pub const RESERVED_TITLE_TAG_PREFIX: &str = "scryer:";
+/// Labels may never enter the reserved `scryer:` namespace, which the
+/// deprecated `tags` field uses for the settings it synthesises.
+pub use scryer_domain::{RESERVED_TITLE_TAG_PREFIX, is_reserved_title_tag};
 
 /// Longest normalized user label. Long enough for a real phrase, short enough
 /// that a chip renders and a Rego comparison stays readable.
 pub const MAX_USER_TITLE_TAG_LEN: usize = 64;
 
-/// Ceiling on user tags carried by one title. Reserved `scryer:` entries do not
-/// count against it — they are settings, not membership.
+/// Ceiling on labels carried by one title or series movie.
 pub const MAX_USER_TAGS_PER_TITLE: usize = 50;
-
-/// Whether `tag` is a reserved structured settings entry rather than a user tag.
-pub fn is_reserved_title_tag(tag: &str) -> bool {
-    tag.starts_with(RESERVED_TITLE_TAG_PREFIX)
-}
 
 /// Canonical form of a user-supplied tag label.
 ///
@@ -684,7 +666,7 @@ pub(crate) fn normalize_tags(raw: &[String]) -> Vec<String> {
     let mut seen = HashSet::new();
     let mut out = Vec::new();
     for value in raw {
-        let normalized = normalize_tag(value.clone());
+        let normalized = value.trim().to_lowercase();
         if normalized.is_empty() {
             continue;
         }

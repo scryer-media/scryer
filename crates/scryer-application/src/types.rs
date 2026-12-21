@@ -179,11 +179,12 @@ pub struct TitleMetadataUpdate {
     pub artworks: Option<Vec<TitleArtworkListing>>,
     /// Additional external IDs to merge onto the title (e.g. MAL, AniList from anime mappings).
     pub extra_external_ids: Vec<ExternalId>,
-    /// Additional tags to merge onto the title (e.g. MAL score, anime media type).
-    pub extra_tags: Vec<String>,
-    /// Reserved `scryer:` tag prefixes whose entries hydration found no longer
-    /// hold, removed before `extra_tags` merge.
-    pub removed_tag_prefixes: Vec<String>,
+    /// Anime facts the metadata carries. Each fact present replaces the
+    /// stored one; an absent fact keeps it.
+    pub anime_facts: scryer_domain::AnimeFacts,
+    /// Whether SMG serves a community layout for the title. `None` keeps the
+    /// stored flag.
+    pub community_layout_available: Option<bool>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -1809,15 +1810,13 @@ pub struct TitleCatalogProfileNames {
     pub global: Option<String>,
 }
 
-const QUALITY_PROFILE_TAG_PREFIX: &str = "scryer:quality-profile:";
-
 impl TitleCatalogProfileNames {
     /// The name of `title`'s effective quality profile.
     pub fn name_for(&self, title: &Title) -> Option<&str> {
         let override_name = title
-            .tags
-            .iter()
-            .find_map(|tag| tag.strip_prefix(QUALITY_PROFILE_TAG_PREFIX))
+            .options
+            .quality_profile_id
+            .as_deref()
             .map(|profile_id| profile_id.trim().to_ascii_lowercase())
             .filter(|profile_id| !profile_id.is_empty())
             .and_then(|profile_id| self.by_profile_id.get(&profile_id));
@@ -1836,7 +1835,7 @@ pub struct TitleCatalogFilter {
     pub root_folder_ids: Vec<String>,
     pub genre_tag_keys: Vec<String>,
     pub theme_tag_keys: Vec<String>,
-    /// Normalized user-tag labels, matched any-of against `titles.tags`. These
+    /// Normalized user-tag labels, matched any-of against the title's labels. These
     /// are registry labels, not the SMG-derived canonical keys the two
     /// `*_tag_keys` lists above carry.
     pub user_tags: Vec<String>,

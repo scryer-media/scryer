@@ -865,7 +865,7 @@ impl ConvergenceInputMemo {
 struct QualityProfileContextKey {
     title_id: String,
     library_id: String,
-    tags: Vec<String>,
+    quality_profile_id: Option<String>,
     imdb_id: Option<String>,
     tvdb_id: Option<String>,
     category: String,
@@ -876,7 +876,7 @@ impl QualityProfileContextKey {
         Self {
             title_id: title.id.clone(),
             library_id: title.library_id.clone(),
-            tags: title.tags.clone(),
+            quality_profile_id: title.options.quality_profile_id.clone(),
             imdb_id: title.imdb_id.clone(),
             tvdb_id: crate::acquisition_search_queries::tvdb_id_from_external_ids(
                 &title.external_ids,
@@ -1393,7 +1393,7 @@ impl AppUseCase {
         memo: Option<&ConvergenceInputMemo>,
     ) -> Vec<String> {
         let lookup = QualityProfileLookup {
-            title_tags: &subject.title_tags,
+            title_quality_profile_id: subject.title_quality_profile_id.as_deref(),
             library_id: Some(title.library_id.as_str()),
             imdb_id: subject.imdb_id.as_deref(),
             tvdb_id: subject.tvdb_id.as_deref(),

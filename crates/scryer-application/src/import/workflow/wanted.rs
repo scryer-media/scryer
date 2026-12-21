@@ -182,7 +182,7 @@ async fn execute_resolved_episode_import(
     // numbers.
     let layout_targets = target_episodes.iter().collect::<Vec<_>>();
     let layout = scryer_domain::layout_placement(
-        scryer_domain::LibraryNumbering::from_title_tags(&title.tags),
+        title.options.effective_library_numbering(),
         &layout_targets,
     );
     let layout_episode_token = layout

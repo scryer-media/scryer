@@ -4277,6 +4277,8 @@ mod tests {
 
     fn sample_title(facet: MediaFacet, year: Option<i32>) -> Title {
         Title {
+            options: Default::default(),
+            anime_facts: Default::default(),
             id: "title-1".into(),
             name: "Canonical Title".into(),
             library_id: scryer_domain::default_library_id_for_facet(&facet),
@@ -4457,10 +4459,7 @@ mod tests {
         assert_eq!(subtitle_community_entry(&title, &alternate, 1, 13), None);
 
         let mut official = sample_title(MediaFacet::Anime, None);
-        official.tags.push(format!(
-            "{}official",
-            scryer_domain::RELEASE_NUMBERING_TAG_PREFIX
-        ));
+        official.options.release_numbering = Some(scryer_domain::ReleaseNumbering::Official);
         let community = split_cour_bridge(NumberingBridgeSource::AnimeCommunity);
         assert_eq!(subtitle_community_entry(&official, &community, 1, 13), None);
     }

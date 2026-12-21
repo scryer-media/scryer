@@ -279,7 +279,7 @@ impl AppUseCase {
         category_hint: Option<&str>,
     ) -> AppResult<QualityProfile> {
         self.resolve_quality_profile(QualityProfileLookup {
-            title_tags: &title.tags,
+            title_quality_profile_id: title.options.quality_profile_id.as_deref(),
             library_id: Some(title.library_id.as_str()),
             imdb_id: title.imdb_id.as_deref(),
             tvdb_id: tvdb_id_from_external_ids(&title.external_ids).as_deref(),
@@ -592,6 +592,8 @@ mod tests {
 
     fn make_title(facet: MediaFacet) -> Title {
         Title {
+            options: Default::default(),
+            anime_facts: Default::default(),
             id: "title-1".to_string(),
             name: "Example".to_string(),
             library_id: scryer_domain::default_library_id_for_facet(&facet),

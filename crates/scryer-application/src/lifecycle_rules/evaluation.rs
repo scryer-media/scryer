@@ -3557,11 +3557,7 @@ impl AppUseCase {
                     name: link.movie.title,
                     year: link.movie.year,
                     monitored: link.monitored,
-                    tags: link
-                        .tags
-                        .into_iter()
-                        .filter(|tag| !crate::is_reserved_title_tag(tag))
-                        .collect(),
+                    tags: link.tags,
                 });
         }
         Ok(by_title)

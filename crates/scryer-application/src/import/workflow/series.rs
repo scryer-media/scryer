@@ -2897,21 +2897,17 @@ pub(crate) fn episodic_import_parent_path(
     }
 }
 
-/// Return the explicit season-folder title override encoded in legacy tags.
-/// The application resolver combines this value with library and facet settings.
-pub(crate) fn season_folder_tag_override(title: &scryer_domain::Title) -> Option<bool> {
-    title
-        .tags
-        .iter()
-        .find_map(|tag| tag.strip_prefix("scryer:season-folder:"))
-        .map(|value| !value.trim().eq_ignore_ascii_case("disabled"))
+/// The title's own season-folder choice, if it makes one. The application
+/// resolver combines this value with library and facet settings.
+pub(crate) fn season_folder_override(title: &scryer_domain::Title) -> Option<bool> {
+    title.options.use_season_folders
 }
 
-/// Legacy title-tag interpretation retained for focused tag parsing tests.
+/// The title's own choice with the built-in default, for focused tests.
 /// Runtime import, scan, and rename paths use `AppUseCase::resolve_use_season_folders`.
 #[cfg(test)]
 pub(crate) fn use_season_folders(title: &scryer_domain::Title) -> bool {
-    season_folder_tag_override(title).unwrap_or(true)
+    season_folder_override(title).unwrap_or(true)
 }
 
 /// Compute the destination path for an episode import using the canonical
@@ -3943,6 +3939,8 @@ mod episode_title_conflict_tests {
 
     fn series(name: &str, facet: scryer_domain::MediaFacet) -> scryer_domain::Title {
         scryer_domain::Title {
+            options: Default::default(),
+            anime_facts: Default::default(),
             id: "title-1".into(),
             library_id: scryer_domain::default_library_id_for_facet(&facet),
             name: name.into(),

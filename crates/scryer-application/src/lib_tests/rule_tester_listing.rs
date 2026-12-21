@@ -43,7 +43,7 @@ async fn synthetic_movie(app: &AppUseCase, user: &User) -> Title {
             name: "Synthetic Feature".into(),
             facet: MediaFacet::Movie,
             monitored: true,
-            tags: vec!["scryer:quality-profile:1080p".into()],
+            options: scryer_domain::TitleOptions::from_tag_bag(&["scryer:quality-profile:1080p".to_string()]),
             external_ids: vec![],
             ..Default::default()
         },
@@ -506,7 +506,7 @@ async fn synthetic_series_disc(
                 name: "Synthetic Serial".into(),
                 facet: MediaFacet::Series,
                 monitored: true,
-                tags: vec!["scryer:quality-profile:1080p".into()],
+                options: scryer_domain::TitleOptions::from_tag_bag(&["scryer:quality-profile:1080p".to_string()]),
                 ..Default::default()
             },
         )
@@ -690,7 +690,7 @@ async fn a_stored_file_bound_to_no_episode_scores_the_whole_file() {
                 name: "Synthetic Unbound Serial".into(),
                 facet: MediaFacet::Series,
                 monitored: true,
-                tags: vec!["scryer:quality-profile:1080p".into()],
+                options: scryer_domain::TitleOptions::from_tag_bag(&["scryer:quality-profile:1080p".to_string()]),
                 ..Default::default()
             },
         )

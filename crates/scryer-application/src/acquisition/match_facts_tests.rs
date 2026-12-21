@@ -8,6 +8,8 @@ use crate::reference_bundle::{SceneName, SceneNumberingShow, SceneRange, SeasonN
 
 fn title(name: &str, facet: MediaFacet, aliases: &[&str], tvdb: Option<&str>) -> Title {
     Title {
+        options: Default::default(),
+        anime_facts: Default::default(),
         id: Id::new().0,
         name: name.to_string(),
         library_id: scryer_domain::default_library_id_for_facet(&facet),

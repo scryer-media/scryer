@@ -2325,6 +2325,8 @@ mod tests {
     fn title(folder_path: Option<&str>) -> Title {
         let facet = MediaFacet::Anime;
         Title {
+            options: Default::default(),
+            anime_facts: Default::default(),
             id: "title-1".to_string(),
             library_id: scryer_domain::default_library_id_for_facet(&facet),
             name: "Case Split Fixture".to_string(),

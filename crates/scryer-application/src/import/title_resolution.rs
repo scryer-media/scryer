@@ -1324,6 +1324,8 @@ mod tests {
 
     fn test_title(name: &str, facet: MediaFacet, year: Option<i32>, aliases: &[&str]) -> Title {
         Title {
+            options: Default::default(),
+            anime_facts: Default::default(),
             id: Id::new().0,
             name: name.to_string(),
             library_id: scryer_domain::default_library_id_for_facet(&facet),

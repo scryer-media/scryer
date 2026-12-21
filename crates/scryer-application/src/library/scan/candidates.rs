@@ -2752,6 +2752,8 @@ mod tests {
 
     fn build_series_title(id: &str) -> Title {
         Title {
+            options: Default::default(),
+            anime_facts: Default::default(),
             id: id.to_string(),
             library_id: "library".to_string(),
             name: "Test Series".to_string(),

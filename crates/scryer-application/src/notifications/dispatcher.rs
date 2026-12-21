@@ -1918,7 +1918,9 @@ fn title_payload_from_title(title: &Title) -> NotificationTitlePayload {
             title.background_source_url.as_deref(),
             title.background_url.as_deref(),
         ),
-        tags: title.tags.clone(),
+        // The labels and the settings as tag entries, the strings
+        // notification plugins have always received.
+        tags: title.legacy_tag_bag(),
         aliases: title_aliases(title),
         original_language: title.language.clone(),
         original_country: title.country.clone(),
@@ -2258,6 +2260,8 @@ mod tests {
         background_source_url: Option<&str>,
     ) -> Title {
         Title {
+            options: Default::default(),
+            anime_facts: Default::default(),
             id: "title-1".to_string(),
             name: "Example Show".to_string(),
             facet: MediaFacet::Series,

@@ -72,7 +72,7 @@ impl AppUseCase {
         // Each episode's layout, by episode id; `None` keeps it on its
         // official numbers under the community numbering too.
         let layouts: HashMap<&str, Option<scryer_domain::EpisodeLayout>> =
-            if LibraryNumbering::from_title_tags(&title.tags) == LibraryNumbering::Community {
+            if title.options.effective_library_numbering() == LibraryNumbering::Community {
                 episodes
                     .iter()
                     .map(|episode| (episode.id.as_str(), episode.layout.clone()))
@@ -174,14 +174,14 @@ impl AppUseCase {
         numbering: LibraryNumbering,
     ) -> AppResult<(Title, Option<Vec<Episode>>)> {
         let titles = &self.services.catalog.titles;
-        let changes = LibraryNumbering::from_title_tags(&title.tags) != numbering;
+        let changes = title.options.effective_library_numbering() != numbering;
         if changes {
-            let tags = crate::library::rename::tags_with_library_numbering(&title.tags, numbering);
+            let settings = crate::library::rename::settings_with_library_numbering(title, numbering);
             let layout_writes = crate::catalog::workflow::library_layout_write_lock()
                 .lock()
                 .await;
             let updated = titles
-                .update_metadata(&title.id, None, None, Some(tags), None)
+                .update_metadata(&title.id, None, None, Some(settings), None)
                 .await?;
             drop(layout_writes);
             self.invalidate_monitored_title_matcher().await;

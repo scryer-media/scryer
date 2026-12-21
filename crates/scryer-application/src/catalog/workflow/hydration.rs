@@ -334,6 +334,8 @@ mod title_recommendation_refresh_queue_tests {
 
     fn queue_title(id: &str, name: &str) -> Title {
         Title {
+            options: Default::default(),
+            anime_facts: Default::default(),
             id: id.to_string(),
             library_id: scryer_domain::default_library_id_for_facet(&MediaFacet::Movie),
             name: name.to_string(),
@@ -580,9 +582,12 @@ impl AppUseCase {
             .await?;
 
         let name = request.name.trim().to_string();
-        let mut tags = normalize_tags(&request.tags);
-        self.canonicalize_title_quality_profile_tags(&mut tags)
+        let tags = normalize_tags(&request.tags);
+        let mut options = request.options;
+        self.canonicalize_title_quality_profile_id(&mut options.quality_profile_id)
             .await?;
+        // Recorded by the store only.
+        options.library_layout_applied = false;
         Ok(Title {
             id: Id::new().0,
             library_id: library_id.clone(),
@@ -590,6 +595,8 @@ impl AppUseCase {
             facet: request.facet,
             monitored: request.monitored,
             tags,
+            options,
+            anime_facts: scryer_domain::AnimeFacts::default(),
             canonical_tags: vec![],
             external_ids: sanitize_ids(request.external_ids),
             root_folder_id,
@@ -1508,7 +1515,7 @@ impl AppUseCase {
     ) {
         use scryer_domain::ReleaseNumbering;
 
-        let preference = ReleaseNumbering::from_title_tags(&title.tags);
+        let preference = title.options.effective_release_numbering();
         let pinned = preference.forced_season_type().is_some();
         if preference != ReleaseNumbering::Official
             && (bridge.is_none() || pinned)
@@ -1590,7 +1597,7 @@ impl AppUseCase {
     /// kind that fetches TVDB episode orders — rebuilds the bridge in the
     /// background. A failed rebuild is logged and left to the next hydration.
     pub(crate) async fn reconcile_numbering_bridge_after_setting_change(&self, title: &Title) {
-        let preference = scryer_domain::ReleaseNumbering::from_title_tags(&title.tags);
+        let preference = title.options.effective_release_numbering();
         match self
             .services
             .catalog
@@ -1661,7 +1668,7 @@ impl AppUseCase {
         title: &Title,
         bridge: Option<&scryer_domain::AnimeNumberingBridge>,
     ) {
-        if scryer_domain::LibraryNumbering::from_title_tags(&title.tags)
+        if title.options.effective_library_numbering()
             != scryer_domain::LibraryNumbering::Community
         {
             return;
@@ -1690,7 +1697,7 @@ impl AppUseCase {
         hydration_queued: bool,
     ) -> AppResult<()> {
         use scryer_domain::{LibraryNumbering, NumberingBridgeSource};
-        if LibraryNumbering::from_title_tags(&title.tags) != LibraryNumbering::Community {
+        if title.options.effective_library_numbering() != LibraryNumbering::Community {
             return Ok(());
         }
         let stored = self
@@ -1763,18 +1770,24 @@ impl AppUseCase {
         actor: impl Into<crate::DomainEventActor>,
         previous: &Title,
     ) -> AppResult<()> {
-        let numbering = scryer_domain::LibraryNumbering::from_title_tags(&previous.tags);
+        let numbering = previous.options.library_numbering;
         let titles = &self.services.catalog.titles;
         let restored = async {
             let layout_writes = library_layout_write_lock().lock().await;
             let Some(current) = titles.get_by_id(&previous.id).await? else {
                 return Ok(None);
             };
-            let tags =
-                crate::library::rename::tags_with_library_numbering(&current.tags, numbering);
+            let mut settings = current.settings();
+            settings.options.library_numbering = numbering;
             // The switch allowance: the files are still named for `previous`.
             let restored = titles
-                .update_metadata_for_numbering_switch(&previous.id, None, None, Some(tags), None)
+                .update_metadata_for_numbering_switch(
+                    &previous.id,
+                    None,
+                    None,
+                    Some(settings),
+                    None,
+                )
                 .await?;
             drop(layout_writes);
             AppResult::Ok(Some(restored))
@@ -1786,7 +1799,7 @@ impl AppUseCase {
                 // The numbering is back; a failure to put back the record
                 // that the files follow it leaves the record off, which only
                 // makes matching and renames more careful.
-                if scryer_domain::library_layout_applied(&previous.tags) {
+                if previous.options.library_layout_applied {
                     match titles.set_library_layout_applied(&previous.id).await {
                         Ok(true) => {
                             if let Ok(Some(reread)) = titles.get_by_id(&previous.id).await {
@@ -1841,7 +1854,7 @@ impl AppUseCase {
         let Some(current) = self.services.catalog.titles.get_by_id(&title.id).await? else {
             return Ok(());
         };
-        if scryer_domain::LibraryNumbering::from_title_tags(&current.tags)
+        if current.options.effective_library_numbering()
             != scryer_domain::LibraryNumbering::Community
         {
             return Ok(());
@@ -2009,26 +2022,17 @@ impl AppUseCase {
 
         let mut metadata_update = result.metadata_update;
 
-        // Store anime-specific metadata as tags on the title
+        // Anime facts from the primary mapping; a fact it lacks keeps the
+        // stored one.
         if let Some(primary) =
             crate::catalog::facets::handler::primary_anime_mapping(&result.anime_mappings)
         {
-            if let Some(score) = primary.score {
-                metadata_update
-                    .extra_tags
-                    .push(format!("scryer:mal-score:{score}"));
-            }
-            if !primary.anime_media_type.is_empty() {
-                metadata_update.extra_tags.push(format!(
-                    "scryer:anime-media-type:{}",
-                    primary.anime_media_type
-                ));
-            }
-            if !primary.status.is_empty() {
-                metadata_update
-                    .extra_tags
-                    .push(format!("scryer:anime-status:{}", primary.status));
-            }
+            metadata_update.anime_facts = scryer_domain::AnimeFacts {
+                mal_score: primary.score.filter(|score| score.is_finite()),
+                media_type: (!primary.anime_media_type.is_empty())
+                    .then(|| primary.anime_media_type.clone()),
+                status: (!primary.status.is_empty()).then(|| primary.status.clone()),
+            };
         }
         // Whether a community layout exists is read off the bridge this
         // hydration carried, so the Library numbering choice can be offered
@@ -2041,17 +2045,11 @@ impl AppUseCase {
                 .as_ref()
                 .is_some_and(scryer_domain::AnimeNumberingBridge::has_community_layout)
             {
-                metadata_update.extra_tags.push(format!(
-                    "{}{}",
-                    scryer_domain::COMMUNITY_LAYOUT_TAG_PREFIX,
-                    scryer_domain::COMMUNITY_LAYOUT_AVAILABLE
-                ));
-            } else if scryer_domain::title_has_community_layout(&title.tags)
+                metadata_update.community_layout_available = Some(true);
+            } else if title.options.community_layout_available
                 && !self.title_holds_frozen_community_layout(&title.id).await
             {
-                metadata_update
-                    .removed_tag_prefixes
-                    .push(scryer_domain::COMMUNITY_LAYOUT_TAG_PREFIX.to_string());
+                metadata_update.community_layout_available = Some(false);
             }
         }
         let recommendation_external_ids =
@@ -2790,7 +2788,7 @@ mod numbering_bridge_replacement_tests {
     use futures_util::FutureExt;
     use scryer_domain::{
         AnimeCommunitySeason, AnimeCommunitySeasonRange, AnimeNumberingBridge, MediaFacet,
-        MovieReleaseDates, NewTitle, NumberingBridgeSource, RELEASE_NUMBERING_TAG_PREFIX,
+        MovieReleaseDates, NewTitle, NumberingBridgeSource,
     };
 
     fn bridge(source: NumberingBridgeSource) -> AnimeNumberingBridge {
@@ -2937,7 +2935,7 @@ mod numbering_bridge_replacement_tests {
             )
             .await
             .expect("store the derived bridge");
-        title.tags = vec![format!("{RELEASE_NUMBERING_TAG_PREFIX}official")];
+        title.options.release_numbering = Some(ReleaseNumbering::Official);
 
         app.replace_numbering_bridge_after_hydration(&title, None, &[])
             .await;
@@ -3024,7 +3022,7 @@ mod numbering_bridge_replacement_tests {
             )
             .await
             .expect("create the anime title");
-        title.tags = vec![format!("{RELEASE_NUMBERING_TAG_PREFIX}dvd")];
+        title.options.release_numbering = Some(ReleaseNumbering::Dvd);
 
         app.replace_numbering_bridge_after_hydration(
             &title,
@@ -3065,7 +3063,7 @@ mod numbering_bridge_replacement_tests {
             )
             .await
             .expect("store the derived bridge");
-        title.tags = vec![format!("{RELEASE_NUMBERING_TAG_PREFIX}alternate")];
+        title.options.release_numbering = Some(ReleaseNumbering::Alternate);
 
         app.replace_numbering_bridge_after_hydration(
             &title,
@@ -3106,7 +3104,7 @@ mod numbering_bridge_replacement_tests {
             .await
             .expect("store the derived bridge");
 
-        title.tags = vec![format!("{RELEASE_NUMBERING_TAG_PREFIX}alternate")];
+        title.options.release_numbering = Some(ReleaseNumbering::Alternate);
         app.reconcile_numbering_bridge_after_setting_change(&title)
             .await;
         assert_eq!(
@@ -3115,7 +3113,7 @@ mod numbering_bridge_replacement_tests {
             "an alternate pin still reads the alternate bridge"
         );
 
-        title.tags = vec![format!("{RELEASE_NUMBERING_TAG_PREFIX}dvd")];
+        title.options.release_numbering = Some(ReleaseNumbering::Dvd);
         app.reconcile_numbering_bridge_after_setting_change(&title)
             .await;
         assert_eq!(
