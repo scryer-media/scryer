@@ -997,16 +997,87 @@ pub enum TranscodePassOutcome {
     Failed,
 }
 
+/// How a pass ended, as its code: the worker's own end, or the job reason
+/// that stands in for it when ffmpeg stopped for a fault every run of the
+/// source would hit.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TranscodePassEndCode {
+    /// The worker's end code.
+    Worker(scryer_transcode_link::messages::PassEnd),
+    /// The job's own reason, standing in for the worker's end.
+    Job(TranscodeJobReason),
+}
+
+impl TranscodePassEndCode {
+    /// The code a job keeps and shows for this end.
+    pub fn code(self) -> &'static str {
+        match self {
+            Self::Worker(end) => end.code(),
+            Self::Job(reason) => reason.code(),
+        }
+    }
+
+    /// The end a stored or reported code names: a worker end first, then a
+    /// job reason; `None` for a code this build does not know.
+    pub fn from_code(code: &str) -> Option<Self> {
+        scryer_transcode_link::messages::PassEnd::ALL
+            .iter()
+            .copied()
+            .find(|end| end.code() == code)
+            .map(Self::Worker)
+            .or_else(|| TranscodeJobReason::from_code(code).map(Self::Job))
+    }
+}
+
+/// The pass builder's guard code for a refused pass, read once where the
+/// worker's report comes in. The guards the queue acts on or names have a
+/// variant; any other is kept as the worker sent it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum TranscodePassGuard {
+    /// The source's bit depth cannot be carried.
+    BitDepth,
+    /// The worker's ffmpeg lacks a filter the pass needs.
+    Filter,
+    /// The worker's ffmpeg cannot convert a subtitle.
+    Subtitle,
+    /// Any other guard code, as the worker sent it.
+    Other(String),
+}
+
+impl TranscodePassGuard {
+    /// Read a guard code the worker sent.
+    pub fn of(code: String) -> Self {
+        use scryer_transcode_command::codes;
+        match code.as_str() {
+            codes::BIT_DEPTH => Self::BitDepth,
+            codes::FILTER => Self::Filter,
+            codes::SUBTITLE => Self::Subtitle,
+            _ => Self::Other(code),
+        }
+    }
+
+    /// The guard code, as the worker sent it.
+    pub fn code(&self) -> &str {
+        use scryer_transcode_command::codes;
+        match self {
+            Self::BitDepth => codes::BIT_DEPTH,
+            Self::Filter => codes::FILTER,
+            Self::Subtitle => codes::SUBTITLE,
+            Self::Other(code) => code,
+        }
+    }
+}
+
 /// A pass's end as the worker reported it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TranscodePassEnd {
     pub outcome: TranscodePassOutcome,
-    /// The worker's end code.
-    pub code: String,
+    /// The pass's end code.
+    pub code: TranscodePassEndCode,
     /// The facts behind `code`, when the executor gave any.
     pub facts: Vec<RefusalFact>,
     /// The worker's guard code for a refused pass.
-    pub guard: Option<String>,
+    pub guard: Option<TranscodePassGuard>,
     /// For people.
     pub detail: String,
     /// How the pass read its source, when the worker reported it.
@@ -1237,44 +1308,62 @@ fn choose_worker<'a>(
     })
 }
 
-/// Guard codes of the pass builder that Activity names on their own.
-const NAMED_GUARDS: &[&str] = &[
-    scryer_transcode_command::codes::BIT_DEPTH,
-    scryer_transcode_command::codes::FILTER,
-    scryer_transcode_command::codes::SUBTITLE,
-];
+/// The guard code Activity names on its own, for a guard that has one.
+fn named_guard(guard: &TranscodePassGuard) -> Option<&'static str> {
+    use scryer_transcode_command::codes;
+    match guard {
+        TranscodePassGuard::BitDepth => Some(codes::BIT_DEPTH),
+        TranscodePassGuard::Filter => Some(codes::FILTER),
+        TranscodePassGuard::Subtitle => Some(codes::SUBTITLE),
+        TranscodePassGuard::Other(_) => None,
+    }
+}
 
-/// Pass end codes that Activity names on their own for a job that kept
-/// failing: the worker's.
-const NAMED_PASS_ENDS: &[&str] = &[
-    "PASS_FFMPEG_FAILED",
-    "PASS_STALLED",
-    "PASS_UPLOAD_FAILED",
-    "PASS_WORKER_ERROR",
-    "PASS_SOURCE_FAILED",
-    "PASS_SCRATCH_LOW",
-    "PASS_WORKER_PANICKED",
-    "PASS_STOP_TIMED_OUT",
-];
+/// The pass end code Activity names on its own for a job that kept failing,
+/// for a worker end that has one.
+fn named_pass_end(end: TranscodePassEndCode) -> Option<&'static str> {
+    use scryer_transcode_link::messages::PassEnd;
+    match end {
+        TranscodePassEndCode::Worker(
+            worker @ (PassEnd::PassFfmpegFailed
+            | PassEnd::PassStalled
+            | PassEnd::PassUploadFailed
+            | PassEnd::PassWorkerError
+            | PassEnd::PassSourceFailed
+            | PassEnd::PassScratchLow
+            | PassEnd::PassWorkerPanicked
+            | PassEnd::PassStopTimedOut),
+        ) => Some(worker.code()),
+        TranscodePassEndCode::Worker(
+            PassEnd::PassDone
+            | PassEnd::PassRefused
+            | PassEnd::PassCancelled
+            | PassEnd::PassNotHeld
+            | PassEnd::Unknown,
+        )
+        | TranscodePassEndCode::Job(_) => None,
+    }
+}
 
 /// The outcome code a run shows: a refused pass shows the builder's guard
 /// code, and a job that kept failing the end code of its last pass, when
 /// Activity names it; the job's reason otherwise.
 fn run_outcome_reason(reason: Option<TranscodeJobReason>, facts: &[RefusalFact]) -> Option<String> {
-    let named = |key: &str, names: &[&'static str]| {
+    let text = |key: &str| {
         facts
             .iter()
             .find(|fact| fact.key == key)
             .and_then(|fact| match &fact.value {
-                crate::RefusalFactValue::Text(value) => {
-                    names.iter().find(|code| value == **code).copied()
-                }
+                crate::RefusalFactValue::Text(value) => Some(value.as_str()),
                 crate::RefusalFactValue::List(_) => None,
             })
     };
     let specific = match reason {
-        Some(TranscodeJobReason::PassRefused) => named(refusal::GUARD_FACT, NAMED_GUARDS),
-        Some(TranscodeJobReason::PassFailed) => named(refusal::PASS_END_FACT, NAMED_PASS_ENDS),
+        Some(TranscodeJobReason::PassRefused) => text(refusal::GUARD_FACT)
+            .and_then(|code| named_guard(&TranscodePassGuard::of(code.to_string()))),
+        Some(TranscodeJobReason::PassFailed) => text(refusal::PASS_END_FACT)
+            .and_then(TranscodePassEndCode::from_code)
+            .and_then(named_pass_end),
         _ => None,
     };
     specific
@@ -1285,7 +1374,7 @@ fn run_outcome_reason(reason: Option<TranscodeJobReason>, facts: &[RefusalFact])
 /// How a pass that fails its job ended, as the job keeps it.
 fn failure_of(end: &TranscodePassEnd) -> TranscodeJobFailure {
     TranscodeJobFailure {
-        pass_end: end.code.clone(),
+        pass_end: end.code.code().to_string(),
         exit_code: end.exit_code,
     }
 }
@@ -4689,7 +4778,13 @@ impl AppUseCase {
             // A report of an earlier run, sent again.
             return Ok(TranscodeRunAnswer::Nothing);
         }
-        debug!(job_id, worker_id, run, end = %end.code, "a transcode pass ended");
+        debug!(
+            job_id,
+            worker_id,
+            run,
+            end = end.code.code(),
+            "a transcode pass ended"
+        );
         if let Some(ran) = end.ran.clone() {
             // Before the output is placed, so the placed file's copy of the
             // record carries what the worker ran.
@@ -4752,7 +4847,7 @@ impl AppUseCase {
             });
         }
         if end.outcome == TranscodePassOutcome::Failed
-            && let Some((reason, message)) = ends_at_once::ending(&end.code)
+            && let Some((reason, message)) = ends_at_once::ending(end.code)
         {
             // ffmpeg crashed on this job, or named a fault of its source:
             // another run of the same source with the same build would end
@@ -4791,7 +4886,7 @@ impl AppUseCase {
             // the job, but another worker may: the job goes to one that
             // might, and fails only when none is left.
             TranscodePassOutcome::Refused
-                if end.guard.as_deref() == Some(scryer_transcode_command::codes::SUBTITLE) && {
+                if end.guard == Some(TranscodePassGuard::Subtitle) && {
                     state
                         .cannot_on
                         .entry(job_id.to_string())
@@ -4812,9 +4907,9 @@ impl AppUseCase {
                 })
             }
             TranscodePassOutcome::Refused => {
-                let mut facts = vec![RefusalFact::new(refusal::PASS_END_FACT, end.code.clone())];
+                let mut facts = vec![RefusalFact::new(refusal::PASS_END_FACT, end.code.code())];
                 if let Some(guard) = &end.guard {
-                    facts.push(RefusalFact::new(refusal::GUARD_FACT, guard.clone()));
+                    facts.push(RefusalFact::new(refusal::GUARD_FACT, guard.code()));
                 }
                 if let Some(filter) = &end.guard_filter {
                     facts.push(RefusalFact::new(refusal::FILTER_FACT, filter.clone()));
@@ -4875,7 +4970,7 @@ impl AppUseCase {
                 queue.note_failed_pass(worker_id, job_id);
                 if failed_runs >= MAX_RUNS {
                     let mut facts = vec![
-                        RefusalFact::new(refusal::PASS_END_FACT, end.code.clone()),
+                        RefusalFact::new(refusal::PASS_END_FACT, end.code.code()),
                         RefusalFact::new(refusal::MAX_RUNS_FACT, MAX_RUNS.to_string()),
                     ];
                     if let Some(exit_code) = end.exit_code {
@@ -6575,22 +6670,52 @@ mod tests {
     }
 
     #[test]
-    fn every_named_pass_end_is_a_code_a_pass_can_fail_with() {
+    fn the_named_pass_ends_and_guards_keep_their_codes() {
         use scryer_transcode_link::messages::PassEnd;
-        let worker_ends: Vec<&str> = PassEnd::ALL.iter().map(|end| end.code()).collect();
-        for code in NAMED_PASS_ENDS {
-            assert!(worker_ends.contains(code), "{code}");
-            assert!(
-                ![
-                    "PASS_DONE",
-                    "PASS_REFUSED",
-                    "PASS_CANCELLED",
-                    "PASS_NOT_HELD"
-                ]
-                .contains(code),
-                "{code} does not fail a job"
+        let named: Vec<&str> = PassEnd::ALL
+            .iter()
+            .filter_map(|end| named_pass_end(TranscodePassEndCode::Worker(*end)))
+            .collect();
+        assert_eq!(
+            named,
+            [
+                "PASS_FFMPEG_FAILED",
+                "PASS_STALLED",
+                "PASS_UPLOAD_FAILED",
+                "PASS_WORKER_ERROR",
+                "PASS_SOURCE_FAILED",
+                "PASS_SCRATCH_LOW",
+                "PASS_WORKER_PANICKED",
+                "PASS_STOP_TIMED_OUT",
+            ]
+        );
+        for reason in TranscodeJobReason::ALL {
+            assert_eq!(named_pass_end(TranscodePassEndCode::Job(reason)), None);
+            assert_eq!(
+                TranscodePassEndCode::from_code(reason.code()),
+                Some(TranscodePassEndCode::Job(reason))
             );
         }
+        for end in PassEnd::ALL {
+            assert_eq!(
+                TranscodePassEndCode::from_code(end.code()),
+                Some(TranscodePassEndCode::Worker(*end))
+            );
+        }
+        assert_eq!(TranscodePassEndCode::from_code("PASS_SYNTHETIC"), None);
+        for code in ["GUARD_BIT_DEPTH", "GUARD_FILTER", "GUARD_SUBTITLE"] {
+            let guard = TranscodePassGuard::of(code.to_string());
+            assert!(!matches!(guard, TranscodePassGuard::Other(_)), "{code}");
+            assert_eq!(guard.code(), code);
+            assert_eq!(named_guard(&guard), Some(code));
+        }
+        let other = TranscodePassGuard::of("GUARD_SYNTHETIC".to_string());
+        assert_eq!(
+            other,
+            TranscodePassGuard::Other("GUARD_SYNTHETIC".to_string())
+        );
+        assert_eq!(other.code(), "GUARD_SYNTHETIC");
+        assert_eq!(named_guard(&other), None);
     }
 
     #[test]

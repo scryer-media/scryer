@@ -654,7 +654,8 @@ fn pass_end(outcome: TranscodePassOutcome, code: &str) -> TranscodePassEnd {
     TranscodePassEnd {
         ran: None,
         outcome,
-        code: code.to_string(),
+        code: crate::transcoding::jobs::TranscodePassEndCode::from_code(code)
+            .expect("a known pass end code"),
         facts: Vec::new(),
         guard: None,
         detail: "synthetic worker detail".to_string(),
@@ -2200,7 +2201,7 @@ async fn a_worker_that_cannot_convert_a_subtitle_hands_the_job_on_and_the_last_o
     let job = f.queue(&f.media_file("file-a").await, &profile).await;
     let refused = |end_code: &str| {
         let mut end = pass_end(TranscodePassOutcome::Refused, end_code);
-        end.guard = Some(scryer_transcode_command::codes::SUBTITLE.to_string());
+        end.guard = Some(crate::transcoding::jobs::TranscodePassGuard::Subtitle);
         end.guard_stream = Some(3);
         end
     };
@@ -2467,7 +2468,9 @@ async fn a_refused_pass_fails_the_job_with_the_workers_guard() {
     f.pass().await;
     let end = TranscodePassEnd {
         ran: None,
-        guard: Some("SYNTHETIC_GUARD".to_string()),
+        guard: Some(crate::transcoding::jobs::TranscodePassGuard::Other(
+            "SYNTHETIC_GUARD".to_string(),
+        )),
         ..pass_end(TranscodePassOutcome::Refused, "PASS_REFUSED")
     };
     f.app

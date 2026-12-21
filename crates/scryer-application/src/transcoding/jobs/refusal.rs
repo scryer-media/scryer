@@ -703,9 +703,9 @@ pub const ALL: &[&str] = &[
 
 /// The job's reason for a fault an executor's ffmpeg log named (one of
 /// [`scryer_transcode_command::faults`]), when Scryer knows it.
-pub fn for_ffmpeg_fault(fault: &str) -> Option<&'static str> {
+pub fn for_ffmpeg_fault(fault: &str) -> Option<TranscodeJobReason> {
     (fault == scryer_transcode_command::faults::DOLBY_VISION_NEEDS_MASTERING_DISPLAY)
-        .then_some(DOLBY_VISION_NEEDS_MASTERING_DISPLAY)
+        .then_some(TranscodeJobReason::DolbyVisionNeedsMasteringDisplay)
 }
 
 /// A refusal fact key: the name of the GraphQL error extension that carries one fact of a transcode job refusal.

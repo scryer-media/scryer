@@ -58,8 +58,9 @@ pub(crate) use queue::executor_ref;
 pub(crate) use queue::{LOST_RUN_LIMIT, SCRYER_DEATHS_ALLOWED};
 pub use queue::{
     TranscodeAssignment, TranscodeJobList, TranscodeJobQuery, TranscodePassEnd,
-    TranscodePassOutcome, TranscodeQueue, TranscodeRunAnswer, TranscodeStart,
-    TranscodeWorkerRefusal, WORKER_FAILED_PASS_LIMIT, WaitingTranscodeJobList,
+    TranscodePassEndCode, TranscodePassGuard, TranscodePassOutcome, TranscodeQueue,
+    TranscodeRunAnswer, TranscodeStart, TranscodeWorkerRefusal, WORKER_FAILED_PASS_LIMIT,
+    WaitingTranscodeJobList,
 };
 
 use crate::transcode_profiles::TranscodeOriginal;

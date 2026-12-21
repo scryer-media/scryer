@@ -37,9 +37,10 @@ use scryer_application::disk::{Disk, Open, Parents, ReadAt, Remove};
 use scryer_application::transcoding::compare::{COMPARE_RUN, CompareHalf, CompareStart};
 use scryer_application::transcoding::jobs::served_taps::ServedTaps;
 use scryer_application::transcoding::jobs::{
-    TranscodePassEnd, TranscodePassOutcome, TranscodePiece, TranscodeRunAnswer, TranscodeSource,
-    TranscodeSourceMode, TranscodeSourceUse, TranscodeStart, TranscodeWorkerRefusal,
-    decode_link_json, encode_link_json, inside_transcode_scratch, refusal,
+    TranscodePassEnd, TranscodePassEndCode, TranscodePassGuard, TranscodePassOutcome,
+    TranscodePiece, TranscodeRunAnswer, TranscodeSource, TranscodeSourceMode, TranscodeSourceUse,
+    TranscodeStart, TranscodeWorkerRefusal, decode_link_json, encode_link_json,
+    inside_transcode_scratch, refusal,
 };
 use scryer_application::transcoding::record::{ReportedFfmpeg, ReportedRun};
 use scryer_application::transcoding::storage_mappings::MappedSource;
@@ -425,13 +426,15 @@ pub fn pass_end(report: PassReport) -> TranscodePassEnd {
         .as_deref()
         .filter(|_| report.end == PassEnd::PassFfmpegFailed)
         .and_then(refusal::for_ffmpeg_fault)
-        .unwrap_or(report.end.code())
-        .to_string();
+        .map_or(
+            TranscodePassEndCode::Worker(report.end),
+            TranscodePassEndCode::Job,
+        );
     TranscodePassEnd {
         outcome,
         code,
         facts: Vec::new(),
-        guard: report.guard,
+        guard: report.guard.map(TranscodePassGuard::of),
         guard_filter: report.guard_filter,
         guard_stream: report.guard_stream,
         attachments: report.attachments,

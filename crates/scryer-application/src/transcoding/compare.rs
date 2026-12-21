@@ -33,8 +33,8 @@ use crate::transcode_profiles::arguments_test::{TestMachine, refusal, unavailabl
 use crate::transcode_profiles::{TranscodeLevel, TranscodeProfile, TranscodeProfileDraft};
 use crate::transcoding::jobs::executor_ref;
 use crate::transcoding::jobs::{
-    TranscodePassEnd, TranscodePassOutcome, TranscodeRunAnswer, TranscodeSource,
-    inside_transcode_scratch, pass_spec, plan,
+    TranscodePassEnd, TranscodePassGuard, TranscodePassOutcome, TranscodeRunAnswer,
+    TranscodeSource, inside_transcode_scratch, pass_spec, plan,
 };
 use crate::transcoding::local_ffmpeg;
 use crate::transcoding::storage_mappings::{self, MappedSource};
@@ -396,7 +396,10 @@ fn ending_of(end: &TranscodePassEnd, both_halves: bool) -> Ending {
         },
         TranscodePassOutcome::Refused => Ending::Failed {
             reason: TestEndReason::Worker(WorkerCode::of(
-                end.guard.clone().unwrap_or_else(|| end.code.clone()),
+                end.guard
+                    .as_ref()
+                    .map_or(end.code.code(), TranscodePassGuard::code)
+                    .to_string(),
             )),
             error_output: detail(),
         },
@@ -405,7 +408,7 @@ fn ending_of(end: &TranscodePassEnd, both_halves: bool) -> Ending {
             error_output: None,
         },
         TranscodePassOutcome::MappedReadFailed | TranscodePassOutcome::Failed => Ending::Failed {
-            reason: TestEndReason::Worker(WorkerCode::of(end.code.clone())),
+            reason: TestEndReason::Worker(WorkerCode::of(end.code.code().to_string())),
             error_output: detail(),
         },
     }
@@ -824,7 +827,12 @@ impl AppUseCase {
             .with_running(worker_id, id, |comparison| comparison.halves.len() == 2)
             .unwrap_or(false);
         if compares.end(Some(worker_id), id, ending_of(end, both)) {
-            info!(worker_id, comparison = id, code = %end.code, "a comparison ended");
+            info!(
+                worker_id,
+                comparison = id,
+                code = end.code.code(),
+                "a comparison ended"
+            );
             self.expire_comparison_later(id);
         }
         TranscodeRunAnswer::Drop {

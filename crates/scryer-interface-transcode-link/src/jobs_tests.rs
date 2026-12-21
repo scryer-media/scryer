@@ -660,7 +660,7 @@ async fn a_report_goes_to_the_queue_and_its_answer_is_pushed() {
         .unwrap();
     let ends = fixture.sink.ends.lock().unwrap().clone();
     assert_eq!(ends[0].outcome, TranscodePassOutcome::Failed);
-    assert_eq!(ends[0].code, "PASS_FFMPEG_FAILED");
+    assert_eq!(ends[0].code.code(), "PASS_FFMPEG_FAILED");
     match fixture.pushes.try_recv().unwrap() {
         Push::Pass {
             job,
@@ -816,12 +816,20 @@ fn a_named_ffmpeg_fault_becomes_the_jobs_reason() {
     let known = scryer_transcode_command::faults::DOLBY_VISION_NEEDS_MASTERING_DISPLAY;
     let end = with_fault(PassEnd::PassFfmpegFailed, known);
     assert_eq!(end.outcome, TranscodePassOutcome::Failed);
-    assert_eq!(end.code, refusal::DOLBY_VISION_NEEDS_MASTERING_DISPLAY);
     assert_eq!(
-        with_fault(PassEnd::PassFfmpegFailed, "FFMPEG_NEWER_FAULT").code,
+        end.code.code(),
+        refusal::DOLBY_VISION_NEEDS_MASTERING_DISPLAY
+    );
+    assert_eq!(
+        with_fault(PassEnd::PassFfmpegFailed, "FFMPEG_NEWER_FAULT")
+            .code
+            .code(),
         "PASS_FFMPEG_FAILED"
     );
-    assert_eq!(with_fault(PassEnd::PassStalled, known).code, "PASS_STALLED");
+    assert_eq!(
+        with_fault(PassEnd::PassStalled, known).code.code(),
+        "PASS_STALLED"
+    );
 }
 
 #[test]

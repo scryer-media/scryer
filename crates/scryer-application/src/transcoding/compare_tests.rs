@@ -1,7 +1,7 @@
 use std::path::Path;
 
 use super::*;
-use crate::transcoding::jobs::{TranscodePassEnd, TranscodePassOutcome};
+use crate::transcoding::jobs::{TranscodePassEnd, TranscodePassEndCode, TranscodePassOutcome};
 
 fn compare_id() -> String {
     format!("{COMPARE_PREFIX}{}", uuid::Uuid::new_v4())
@@ -108,9 +108,9 @@ async fn shutdown_stops_every_comparison_timer() {
 fn end(outcome: TranscodePassOutcome, code: &str, guard: Option<&str>) -> TranscodePassEnd {
     TranscodePassEnd {
         outcome,
-        code: code.to_string(),
+        code: TranscodePassEndCode::from_code(code).expect("a known pass end code"),
         facts: Vec::new(),
-        guard: guard.map(str::to_string),
+        guard: guard.map(|guard| TranscodePassGuard::of(guard.to_string())),
         detail: "ffmpeg said no".to_string(),
         source: None,
         attachments: None,
