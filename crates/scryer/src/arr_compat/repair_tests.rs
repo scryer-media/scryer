@@ -927,6 +927,139 @@ async fn arr_compat_command_is_read_only_by_its_poster() {
     .expect("bounded command owner fixture");
 }
 
+/// A command is read only through an endpoint whose scope holds what it
+/// searches: its library, a library the caller may still read, its flavor.
+#[tokio::test]
+async fn arr_compat_command_reads_keep_the_endpoint_scope() {
+    tokio::time::timeout(BOUND, async {
+        let context = TestContext::new().await;
+        let admin = context.app.find_or_create_default_user().await.unwrap();
+        let key = api_key(&context, &admin).await;
+        let near = library(&context, &admin, MediaFacet::Movie, "/fixture/near").await;
+        let far = library(&context, &admin, MediaFacet::Movie, "/fixture/far").await;
+        title(&context, &admin, &near, MediaFacet::Movie, "Quiet Harbour").await;
+        let router = test_router(&context);
+        let near_base = format!("/compat/radarr/library/{}/api/v3/command", near.id);
+        let far_base = format!("/compat/radarr/library/{}/api/v3/command", far.id);
+        let (_, list) = get(&router, &key, "/compat/radarr/api/v3/movie").await;
+        let movie_id = id(&list[0]);
+        let (status, command) = post(
+            &router,
+            &key,
+            &near_base,
+            json!({ "name": "MoviesSearch", "movieIds": [movie_id] }),
+        )
+        .await;
+        assert_eq!(status, StatusCode::CREATED, "{command}");
+        let command_id = id(&command);
+
+        // Allowed: its own library's endpoint and the unscoped one.
+        for uri in [
+            format!("{near_base}/{command_id}"),
+            format!("/compat/radarr/api/v3/command/{command_id}"),
+        ] {
+            let (status, read) = get(&router, &key, &uri).await;
+            assert_eq!(status, StatusCode::OK, "{uri} {read}");
+            assert_eq!(read["id"], command["id"]);
+        }
+        // Wrong object: another library's endpoint and the other flavor.
+        for uri in [
+            format!("{far_base}/{command_id}"),
+            format!("/compat/sonarr/api/v3/command/{command_id}"),
+        ] {
+            assert_eq!(
+                get(&router, &key, &uri).await.0,
+                StatusCode::NOT_FOUND,
+                "{uri}"
+            );
+        }
+        for uri in [
+            far_base.clone(),
+            "/compat/sonarr/api/v3/command".to_string(),
+        ] {
+            let (status, listed) = get(&router, &key, &uri).await;
+            assert_eq!(status, StatusCode::OK, "{uri}");
+            assert!(
+                !listed
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .any(|row| row["id"] == command["id"]),
+                "{uri} {listed}"
+            );
+        }
+        // Denied: a caller who may no longer read the library reads nothing.
+        let revoked = scryer_application::arr_compat::ArrCompatScope {
+            library_ids: HashSet::from([far.id.clone()]),
+            facets: vec![MediaFacet::Movie],
+        };
+        assert!(
+            context
+                .app
+                .arr_compat_command(&admin, command_id, &revoked)
+                .await
+                .unwrap()
+                .is_none()
+        );
+    })
+    .await
+    .expect("bounded command scope read fixture");
+}
+
+/// A started command's `Location` names it under the path it was posted to:
+/// the base path, the flavor's mount and the library scope are kept, and the
+/// client can read the command there.
+#[tokio::test]
+async fn arr_compat_command_location_keeps_the_posted_path() {
+    tokio::time::timeout(BOUND, async {
+        let context = TestContext::new().await;
+        let admin = context.app.find_or_create_default_user().await.unwrap();
+        let key = api_key(&context, &admin).await;
+        let near = library(&context, &admin, MediaFacet::Movie, "/fixture/near").await;
+        title(&context, &admin, &near, MediaFacet::Movie, "Quiet Harbour").await;
+        let router = crate::base_path::mount_router(
+            test_router(&context),
+            &crate::base_path::BasePath::from_raw(Some("/synthetic-base")),
+        );
+        let (_, list) = get(&router, &key, "/synthetic-base/compat/radarr/api/v3/movie").await;
+        let movie_id = id(&list[0]);
+        let posted = format!(
+            "/synthetic-base/compat/radarr/library/{}/api/v3/command",
+            near.id
+        );
+        let response = router
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri(&posted)
+                    .header("X-Api-Key", &key)
+                    .header("Content-Type", "application/json")
+                    .body(Body::from(
+                        json!({ "name": "MoviesSearch", "movieIds": [movie_id] }).to_string(),
+                    ))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::CREATED);
+        let location = response
+            .headers()
+            .get(axum::http::header::LOCATION)
+            .and_then(|value| value.to_str().ok())
+            .map(str::to_string)
+            .expect("a Location header");
+        let body = to_bytes(response.into_body(), 4_000_000).await.unwrap();
+        let command: Value = serde_json::from_slice(&body).unwrap();
+        assert_eq!(location, format!("{posted}/{}", id(&command)));
+        let (status, read) = get(&router, &key, &location).await;
+        assert_eq!(status, StatusCode::OK, "{location} {read}");
+        assert_eq!(read["id"], command["id"]);
+    })
+    .await
+    .expect("bounded command location fixture");
+}
+
 #[tokio::test]
 async fn arr_compat_episode_reads_by_id_and_camel_case_paths() {
     tokio::time::timeout(BOUND, async {
