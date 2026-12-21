@@ -2176,7 +2176,7 @@ mod tests {
     use super::*;
     use chrono::Utc;
     use scryer_domain::IndexerConfig;
-    use serde_json::json;
+    use serde_json::{Value, json};
     use std::assert_matches;
     use std::sync::Mutex;
     use std::time::Instant;
