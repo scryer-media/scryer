@@ -1557,7 +1557,7 @@ impl Job<'_> {
                 "{} changed while it was compared",
                 self.dest.display()
             ))),
-            Check::Unread(said) => Err(unread(said)),
+            Check::Unread(said) => Err(unread(said.to_string())),
         }
     }
 

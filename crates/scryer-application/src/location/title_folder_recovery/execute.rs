@@ -734,7 +734,7 @@ async fn quick_prove_file(file: &RecoveryFile, version: &str) -> AppResult<()> {
     let same = match check {
         crate::disk::Check::Same => true,
         crate::disk::Check::Differs | crate::disk::Check::Changed => false,
-        crate::disk::Check::Unread(why) => return Err(relay_failure(why)),
+        crate::disk::Check::Unread(why) => return Err(relay_failure(why.to_string())),
     };
     // The catalog's length, held to the destination as the full hash's
     // length is at full depth: one read of the destination's name.
