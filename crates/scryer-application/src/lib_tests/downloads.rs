@@ -14341,9 +14341,9 @@ async fn additional_movie_preparation_persists_native_analysis_and_manual_probe_
         if let Some(expected) = expected {
             assert_eq!(files[0].video_width, expected.video_width);
             assert_eq!(files[0].duration_seconds, expected.duration_seconds);
-            assert_eq!(files[0].scan_status, "scanned");
+            assert_eq!(files[0].scan_status, crate::MediaFileScanStatus::Scanned);
         } else {
-            assert_eq!(files[0].scan_status, "failed");
+            assert_eq!(files[0].scan_status, crate::MediaFileScanStatus::ScanFailed);
         }
         assert!(fixture.blocklisted_titles().await.is_empty());
     }
@@ -20373,7 +20373,7 @@ async fn manual_series_movie_preparation_case(inconclusive: bool) {
     );
     assert_eq!(files[0].video_width, Some(1280));
     assert_eq!(files[0].video_height, Some(720));
-    assert_eq!(files[0].scan_status, "scanned");
+    assert_eq!(files[0].scan_status, crate::MediaFileScanStatus::Scanned);
     assert!(
         blocklist_repo.entries.lock().await.is_empty(),
         "a manual link import must never blocklist the operator's release: {:?}",

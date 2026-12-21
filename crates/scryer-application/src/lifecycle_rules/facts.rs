@@ -918,7 +918,10 @@ pub(crate) fn days_since(evaluation_time: DateTime<Utc>, since: DateTime<Utc>) -
 /// completed scan, whether it is waiting, failed or needs review: the height
 /// of that file is not known, so neither is the largest.
 fn max_video_height_observation(files: &[TitleMediaFile]) -> Observation<i64> {
-    if files.iter().any(|file| file.scan_status != "scanned") {
+    if files
+        .iter()
+        .any(|file| file.scan_status != crate::MediaFileScanStatus::Scanned)
+    {
         return Observation::unknown(unknown_reason::NOT_YET_COLLECTED);
     }
     optional_known(
@@ -2713,7 +2716,7 @@ pub(crate) mod tests {
 
     fn scanned_file(status: &str, height: Option<i32>) -> TitleMediaFile {
         TitleMediaFile {
-            scan_status: status.to_string(),
+            scan_status: crate::MediaFileScanStatus::from_stored(status.to_string()),
             video_height: height,
             ..Default::default()
         }

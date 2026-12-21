@@ -446,7 +446,7 @@ fn mock_media_file(id: String, input: &InsertMediaFileInput) -> TitleMediaFile {
         source_signature_value: input.source_signature_value.clone(),
         content_hashes: None,
         quality_label: input.quality_label.clone(),
-        scan_status: "pending".to_string(),
+        scan_status: crate::MediaFileScanStatus::Pending,
         created_at: Utc::now().to_rfc3339(),
         video_codec: None,
         video_width: None,
@@ -1200,7 +1200,7 @@ impl MediaFileRepository for MockMediaFileRepo {
         {
             return Ok(false);
         }
-        entry.scan_status = "scanned".to_string();
+        entry.scan_status = crate::MediaFileScanStatus::Scanned;
         entry.analysis_details = analysis.details;
         entry.audio_profile = analysis.audio_profile;
         entry.video_codec = analysis.video_codec;
@@ -1257,7 +1257,7 @@ impl MediaFileRepository for MockMediaFileRepo {
             .iter_mut()
             .find(|entry| entry.id == file_id)
             .ok_or_else(|| AppError::NotFound(format!("media file {}", file_id)))?;
-        entry.scan_status = "scanned".to_string();
+        entry.scan_status = crate::MediaFileScanStatus::Scanned;
         entry.analysis_details = analysis.details;
         entry.audio_profile = analysis.audio_profile;
         entry.video_codec = analysis.video_codec;
@@ -1427,7 +1427,7 @@ impl MediaFileRepository for MockMediaFileRepo {
             .iter_mut()
             .find(|entry| entry.id == file_id)
             .ok_or_else(|| AppError::NotFound(format!("media file {}", file_id)))?;
-        entry.scan_status = "failed".to_string();
+        entry.scan_status = crate::MediaFileScanStatus::ScanFailed;
         Ok(())
     }
 

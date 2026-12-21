@@ -977,7 +977,7 @@ pub use types::{
     LoginFailureTimingClass, LoginVerificationChallengeRecord, LoginVerificationMethod,
     LoginVerificationRequirement, LoginVerificationSatisfied, ManualImportSelection,
     ManualImportSelectionCandidate, MdblistSummary, MediaFileAssociations, MediaFileCutoffSummary,
-    MediaRequestCounts, MissingEpisodeCandidate, MissingScopeCandidates,
+    MediaFileScanStatus, MediaRequestCounts, MissingEpisodeCandidate, MissingScopeCandidates,
     MissingSeriesMovieLinkCandidate, MissingTitleCandidate, MoveMediaFileProfileResult,
     MovieAvailabilityDecision, MovieAvailabilityProjection, MovieAvailabilityStatus,
     OAuthAuthorizationCodeRecord, OAuthAuthorizationSource, OAuthClientRegistrationRecord,

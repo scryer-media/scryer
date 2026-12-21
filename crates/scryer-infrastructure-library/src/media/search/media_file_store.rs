@@ -34,7 +34,9 @@ const RECYCLE_BIN_PATH_SEGMENT: &str = "/.scryer-recycle/";
 // aside. The staged row exists in `media_files` for the whole copy, so every
 // live query has to treat it the same way it treats a recycled file: not part
 // of the library yet.
-use scryer_application::{LEGACY_UPGRADE_REPLACEMENT_PREFIX, UPGRADE_REPLACEMENT_PREFIX};
+use scryer_application::{
+    LEGACY_UPGRADE_REPLACEMENT_PREFIX, MediaFileScanStatus, UPGRADE_REPLACEMENT_PREFIX,
+};
 
 #[derive(Clone)]
 pub struct MediaFileStore {
@@ -4272,11 +4274,17 @@ async fn list_episode_media_availability_query(
         .iter()
         .map(|row| {
             let scan_status = row.opt_text("scan_status")?;
-            let state = match scan_status.as_deref() {
-                Some("imported") => EpisodeMediaAvailabilityState::PendingScan,
-                Some("scan_failed") => EpisodeMediaAvailabilityState::ScanFailed,
-                Some("review_required") => EpisodeMediaAvailabilityState::ReviewRequired,
-                Some(_) => EpisodeMediaAvailabilityState::Available,
+            let state = match scan_status.map(MediaFileScanStatus::from_stored) {
+                Some(MediaFileScanStatus::Imported) => EpisodeMediaAvailabilityState::PendingScan,
+                Some(MediaFileScanStatus::ScanFailed) => EpisodeMediaAvailabilityState::ScanFailed,
+                Some(MediaFileScanStatus::ReviewRequired) => {
+                    EpisodeMediaAvailabilityState::ReviewRequired
+                }
+                Some(
+                    MediaFileScanStatus::Pending
+                    | MediaFileScanStatus::Scanned
+                    | MediaFileScanStatus::Other(_),
+                ) => EpisodeMediaAvailabilityState::Available,
                 None if row.bool("monitored")? => EpisodeMediaAvailabilityState::Missing,
                 None => EpisodeMediaAvailabilityState::Unmonitored,
             };
@@ -5007,7 +5015,7 @@ fn media_file_source_facts_from_row(
         file_path: stored.file_path,
         size_bytes: stored.size_bytes,
         announced_size_bytes: stored.announced_size_bytes,
-        scan_status: stored.scan_status,
+        scan_status: MediaFileScanStatus::from_stored(stored.scan_status),
         analysis,
         quality_label: stored.quality_id,
         resolution: stored.resolution,
@@ -5086,7 +5094,7 @@ fn media_file_source_insert_args(
         SqlArg::OptText(source.original_file_path.clone()),
         SqlArg::I64(facts.size_bytes),
         SqlArg::OptI64(facts.announced_size_bytes),
-        SqlArg::Text(facts.scan_status.clone()),
+        SqlArg::Text(facts.scan_status.code().to_string()),
         SqlArg::OptBytes(analysis),
         SqlArg::OptI32(
             facts
@@ -5632,7 +5640,7 @@ fn title_media_file_columns(
         source_signature_value: row.opt_text("source_signature_value")?,
         content_hashes: row_to_persisted_content_hashes(row)?,
         quality_label: row.opt_text("quality_id")?,
-        scan_status: row.text("scan_status")?,
+        scan_status: MediaFileScanStatus::from_stored(row.text("scan_status")?),
         created_at: row.timestamp_text("created_at")?,
         video_codec: parse_stored_video_codec(row.opt_text("video_codec")?)?,
         video_width: row.opt_i32("video_width")?,
@@ -7757,7 +7765,7 @@ mod tests {
                 .unwrap()
                 .unwrap()
                 .scan_status,
-            "scanned",
+            scryer_application::MediaFileScanStatus::Scanned,
             "a rejected replacement selection must not invalidate the saved selection"
         );
         review.details.report.warnings[0].code = "disc_episode_mapping_review".into();
@@ -7790,7 +7798,7 @@ mod tests {
                 .unwrap()
                 .unwrap()
                 .scan_status,
-            "scanned",
+            scryer_application::MediaFileScanStatus::Scanned,
             "a rejected replacement mapping must not invalidate saved episode coverage"
         );
         review
@@ -7817,7 +7825,10 @@ mod tests {
                 .unwrap()
         );
         let held = files.get_media_file_by_id(&id).await.unwrap().unwrap();
-        assert_eq!(held.scan_status, "review_required");
+        assert_eq!(
+            held.scan_status,
+            scryer_application::MediaFileScanStatus::ReviewRequired
+        );
         assert_eq!(held.analysis_details, saved.analysis_details);
         assert_eq!(
             held.analysis_attempt.as_ref().unwrap().disc,
@@ -7860,7 +7871,7 @@ mod tests {
                 .unwrap()
                 .unwrap()
                 .scan_status,
-            "scanned"
+            scryer_application::MediaFileScanStatus::Scanned
         );
         invalid
             .details

@@ -4128,7 +4128,7 @@ impl AppUseCase {
                         should_refresh_source_signature: existing.size_bytes != snapshot.size_bytes
                             || existing.source_signature_scheme != desired_scheme
                             || existing.source_signature_value != desired_value
-                            || existing.scan_status != "scanned",
+                            || existing.scan_status != crate::MediaFileScanStatus::Scanned,
                         should_invalidate_full_hashes: title_media_file_quick_proof_changed(
                             existing, &snapshot,
                         ),

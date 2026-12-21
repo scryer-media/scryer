@@ -1113,7 +1113,7 @@ pub fn from_title_media_file(file: scryer_application::TitleMediaFile) -> TitleM
         size_bytes: Long::from(file.size_bytes),
         role: file.role.as_str().to_string(),
         quality_label: file.quality_label,
-        scan_status: file.scan_status,
+        scan_status: file.scan_status.code().to_string(),
         created_at: parse_required_datetime(&file.created_at, "title media file created_at"),
         video_codec: file.video_codec.map(|codec| codec.to_string()),
         video_width: file.video_width,

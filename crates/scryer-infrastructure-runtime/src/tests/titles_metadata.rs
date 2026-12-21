@@ -2231,7 +2231,10 @@ async fn media_file_source_signature_refresh_preserves_scan_status() {
         .expect("lookup should succeed")
         .expect("media file should exist");
 
-    assert_eq!(media_file.scan_status, "scanned");
+    assert_eq!(
+        media_file.scan_status,
+        scryer_application::MediaFileScanStatus::Scanned
+    );
     assert_eq!(
         media_file.source_signature_scheme.as_deref(),
         Some("unix_mtime_nsec_v1")
