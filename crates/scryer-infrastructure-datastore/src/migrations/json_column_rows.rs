@@ -5,6 +5,8 @@
 //! - 0406 `discovery_titles.content_ratings_json` becomes
 //!   `discovery_title_content_ratings` and
 //!   `discovery_title_content_certifications`.
+//! - 0407 `indexer_facet_learning.empty_title_ids` becomes
+//!   `indexer_facet_learning_titles`.
 //!
 //! Source rows are read in key order, a batch at a time, and written with
 //! multi-row statements, so no table is loaded into memory and no write runs
@@ -15,6 +17,8 @@
 //! A document is read entry by entry, the way the SQL that walked it did: one
 //! that is not the expected JSON shape holds nothing, and an entry of another
 //! shape is left out. Neither fails the upgrade; both are counted and logged.
+
+use std::collections::HashSet;
 
 use scryer_application::AppResult;
 use serde_json::Value;
@@ -31,6 +35,7 @@ const SOURCE_BATCH: i64 = 500;
 pub enum JsonColumn {
     TitleCertifications,
     DiscoveryContentRatings,
+    FacetLearningTitles,
 }
 
 /// The column a migration hook id converts, if it is one of these.
@@ -38,6 +43,7 @@ pub fn column_for_hook_id(hook_id: &str) -> Option<JsonColumn> {
     Some(match hook_id {
         "convert_title_content_certifications" => JsonColumn::TitleCertifications,
         "convert_discovery_content_ratings" => JsonColumn::DiscoveryContentRatings,
+        "convert_facet_learning_titles" => JsonColumn::FacetLearningTitles,
         _ => return None,
     })
 }
@@ -68,6 +74,7 @@ impl JsonColumn {
         match self {
             Self::TitleCertifications => "title_content_ratings",
             Self::DiscoveryContentRatings => "discovery_titles",
+            Self::FacetLearningTitles => "indexer_facet_learning",
         }
     }
 
@@ -97,6 +104,17 @@ impl JsonColumn {
                 bind(1),
                 bind(2)
             ),
+            Self::FacetLearningTitles => format!(
+                "SELECT indexer_id AS owner, facet AS part, CAST(0 AS BIGINT) AS part_index,
+                        empty_title_ids AS document
+                   FROM indexer_facet_learning
+                  WHERE (indexer_id, facet) > ({}, {})
+                  ORDER BY indexer_id, facet
+                  LIMIT {}",
+                bind(1),
+                bind(2),
+                bind(3)
+            ),
         }
     }
 
@@ -107,6 +125,11 @@ impl JsonColumn {
             Self::TitleCertifications => vec![
                 owner,
                 Bind::I64(after.map_or(i64::from(i32::MIN), |row| row.part_index)),
+                Bind::I64(SOURCE_BATCH),
+            ],
+            Self::FacetLearningTitles => vec![
+                owner,
+                Bind::Text(after.map(|row| row.part.clone()).unwrap_or_default()),
                 Bind::I64(SOURCE_BATCH),
             ],
             Self::DiscoveryContentRatings => vec![owner, Bind::I64(SOURCE_BATCH)],
@@ -196,6 +219,9 @@ async fn convert_json_column(
             }
             JsonColumn::DiscoveryContentRatings => {
                 write_discovery_content_ratings(tx, &batch, &mut counts).await?;
+            }
+            JsonColumn::FacetLearningTitles => {
+                write_facet_learning_titles(tx, &batch, &mut counts).await?;
             }
         }
         after = batch.into_iter().last();
@@ -355,6 +381,43 @@ async fn write_discovery_content_ratings(
         "discovery_title_content_certifications",
         &columns,
         certifications,
+        "",
+    )
+    .await
+}
+
+/// Titles stay in their order, oldest first; one listed twice keeps its first
+/// place.
+async fn write_facet_learning_titles(
+    tx: &mut SplitTx<'_, '_>,
+    batch: &[SourceRow],
+    counts: &mut JsonColumnCounts,
+) -> AppResult<()> {
+    let mut rows = Vec::new();
+    for source in batch {
+        let mut seen = HashSet::new();
+        for entry in array_entries(source.document.as_deref(), counts) {
+            let Value::String(title_id) = entry else {
+                counts.skipped_entries += 1;
+                continue;
+            };
+            let place = position(seen.len());
+            if !seen.insert(title_id.clone()) {
+                counts.skipped_entries += 1;
+                continue;
+            }
+            rows.push(vec![
+                Val::Text(Some(source.owner.clone())),
+                Val::Text(Some(source.part.clone())),
+                Val::Text(Some(title_id)),
+                Val::I64(place),
+            ]);
+        }
+    }
+    tx.insert_rows(
+        "indexer_facet_learning_titles",
+        &["indexer_id", "facet", "title_id", "position"],
+        rows,
         "",
     )
     .await

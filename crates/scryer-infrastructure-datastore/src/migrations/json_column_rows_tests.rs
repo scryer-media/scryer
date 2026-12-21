@@ -287,3 +287,75 @@ async fn discovery_content_ratings_move_to_rows() {
         "{details:#?}"
     );
 }
+
+#[tokio::test]
+async fn facet_learning_titles_move_to_rows() {
+    let pool = pool_before().await;
+    for (indexer, facet, document) in [
+        (
+            "indexer-a",
+            "movie",
+            r#"["title-c","title-a","title-c","title-b"]"#,
+        ),
+        ("indexer-a", "series", "[]"),
+        ("indexer-b", "movie", "not json"),
+        ("indexer-b", "series", r#"["title-a",7,null]"#),
+        ("indexer-c", "movie", ""),
+    ] {
+        sqlx::query(
+            "INSERT INTO indexer_facet_learning (indexer_id, facet, empty_title_ids, revision)
+             VALUES (?, ?, ?, 4)",
+        )
+        .bind(indexer)
+        .bind(facet)
+        .bind(document)
+        .execute(&pool)
+        .await
+        .unwrap();
+    }
+
+    upgrade(&pool).await;
+
+    let rows: Vec<(String, String, String, i64)> = sqlx::query_as(
+        "SELECT indexer_id, facet, title_id, position FROM indexer_facet_learning_titles
+          ORDER BY indexer_id, facet, position",
+    )
+    .fetch_all(&pool)
+    .await
+    .unwrap();
+    let row = |indexer: &str, facet: &str, title: &str, position| {
+        (
+            indexer.to_string(),
+            facet.to_string(),
+            title.to_string(),
+            position,
+        )
+    };
+    assert_eq!(
+        rows,
+        vec![
+            row("indexer-a", "movie", "title-c", 0),
+            row("indexer-a", "movie", "title-a", 1),
+            row("indexer-a", "movie", "title-b", 2),
+            row("indexer-b", "series", "title-a", 0),
+        ]
+    );
+    let revisions: Vec<i64> = sqlx::query_scalar("SELECT revision FROM indexer_facet_learning")
+        .fetch_all(&pool)
+        .await
+        .unwrap();
+    assert_eq!(revisions, vec![4; 5], "the learning rows are left alone");
+
+    let details = plan(
+        &pool,
+        "EXPLAIN QUERY PLAN SELECT title_id FROM indexer_facet_learning_titles
+          WHERE indexer_id = 'indexer-a' AND facet = 'movie'",
+    )
+    .await;
+    assert!(
+        details
+            .iter()
+            .any(|detail| detail.contains("SEARCH") && detail.contains("PRIMARY KEY")),
+        "{details:#?}"
+    );
+}

@@ -871,6 +871,10 @@ pub const BACKUP_TABLE_CATALOG: &[BackupTableCatalogEntry] = &[
         classification: BackupTableClassification::ResetOnRestore,
     },
     BackupTableCatalogEntry {
+        table: "indexer_facet_learning_titles",
+        classification: BackupTableClassification::ResetOnRestore,
+    },
+    BackupTableCatalogEntry {
         table: "indexer_monthly_usage",
         classification: BackupTableClassification::Export,
     },
@@ -3157,11 +3161,11 @@ mod tests {
             "title_metadata_external_ratings",
             "title_credits",
             "title_content_ratings",
+            "title_content_certifications",
             "title_awards",
         ] {
             let classification = BACKUP_TABLE_CATALOG
                 .iter()
-            "title_content_certifications",
                 .find(|entry| entry.table == table)
                 .map(|entry| entry.classification);
 
