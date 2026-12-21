@@ -3,9 +3,9 @@ use crate::diagnostics_routes::DiagnosticsProcessFacts;
 use crate::error_reasons::{
     HTTP_DIAGNOSTICS_PERMISSION_DENIED, HTTP_MCP_API_KEY_NOT_ALLOWED, HTTP_MCP_ARGUMENTS_INVALID,
     HTTP_MCP_CONFIRMATION_MISMATCH, HTTP_MCP_CONFIRMATION_UNKNOWN, HTTP_MCP_DISABLED,
-    HTTP_MCP_GRAPHQL_ERROR, HTTP_MCP_LOG_PATTERN_INVALID, HTTP_MCP_OPERATION_AMBIGUOUS,
-    HTTP_MCP_OPERATION_KIND_MISMATCH, HTTP_MCP_OPERATION_UNKNOWN, HTTP_MCP_RESULT_TOO_LARGE,
-    HTTP_MCP_SKILL_UNKNOWN, HTTP_MCP_TOOL_UNKNOWN,
+    HTTP_MCP_FIELD_UNKNOWN, HTTP_MCP_GRAPHQL_ERROR, HTTP_MCP_LOG_PATTERN_INVALID,
+    HTTP_MCP_OPERATION_AMBIGUOUS, HTTP_MCP_OPERATION_KIND_MISMATCH, HTTP_MCP_OPERATION_UNKNOWN,
+    HTTP_MCP_RESULT_TOO_LARGE, HTTP_MCP_SKILL_UNKNOWN, HTTP_MCP_TOOL_UNKNOWN,
 };
 use crate::log_buffer::LogRingBuffer;
 use crate::middleware::integration_test_common as common;
@@ -1407,8 +1407,8 @@ async fn the_tool_list_and_instructions_stay_within_their_token_budget() {
         .len();
     let (_, _, listed) = send(&fixture.router, rpc_request(Some(&key), None, list_tools())).await;
     let tools = listed["result"].to_string().len();
-    // Measured at 244 + 3,161 characters, about 850 tokens together.
-    assert!(instructions + tools < 3_450, "{instructions} + {tools}");
+    // Measured at 244 + 3,317 characters, about 890 tokens together.
+    assert!(instructions + tools < 3_600, "{instructions} + {tools}");
 }
 
 #[tokio::test]
@@ -1444,6 +1444,16 @@ async fn mcp_refuses_unknown_tools_and_bad_arguments_without_echoing_them() {
         ("list_operations", json!({"skill": 5})),
         ("list_operations", json!({"query": "x".repeat(201)})),
         ("list_operations", json!({"query": "the of a"})),
+        ("list_operations", json!({"uncatalogued": true})),
+        ("describe_operation", json!({})),
+        (
+            "describe_operation",
+            json!({"field": "title", "name": "Me"}),
+        ),
+        (
+            "describe_operation",
+            json!({"field": "title", "document": true}),
+        ),
         ("whoami", json!({"user": "someone"})),
         ("read_diagnostics_section", json!({"section": "metrics"})),
         ("search_service_logs", json!({"before": "not-a-cursor"})),
@@ -1619,6 +1629,153 @@ async fn list_operations_ranks_the_operations_a_query_names() {
             .is_empty(),
         "nothing matches"
     );
+}
+
+#[tokio::test]
+async fn uncatalogued_root_fields_are_found_and_described_but_never_run() {
+    let fixture = fixture().await;
+    let key = fixture.api_key.clone();
+
+    let body = call(
+        &fixture,
+        &key,
+        "list_operations",
+        json!({"query": "rename preview bulk", "uncatalogued": true}),
+    )
+    .await;
+    let found = success("list_operations", &body);
+    assert!(found["operations"].is_array(), "{found}");
+    let uncatalogued = &found["uncatalogued"];
+    assert_eq!(uncatalogued["run_at"], "/graphql", "{found}");
+    let rows = uncatalogued["fields"].as_array().expect("field rows");
+    assert!(rows.len() <= search::RESULT_LIMIT, "{found}");
+    assert_eq!(rows[0][0], "mediaRenamePreviewBulk", "{found}");
+    assert_eq!(rows[0][1], "q", "{found}");
+    for row in rows {
+        let kind = if row[1] == "m" {
+            catalog::OperationKind::Mutation
+        } else {
+            catalog::OperationKind::Query
+        };
+        assert!(
+            !catalog::CATALOG.selects(kind, row[0].as_str().expect("name")),
+            "{row}"
+        );
+    }
+    // Without the flag no field rows come back.
+    let plain = success(
+        "list_operations",
+        &call(
+            &fixture,
+            &key,
+            "list_operations",
+            json!({"query": "rename preview bulk"}),
+        )
+        .await,
+    );
+    assert!(plain.get("uncatalogued").is_none(), "{plain}");
+
+    // The field is described from the schema, with the path that runs it.
+    let described = success(
+        "describe_operation",
+        &call(
+            &fixture,
+            &key,
+            "describe_operation",
+            json!({"field": "mediaRenamePreviewBulk"}),
+        )
+        .await,
+    );
+    assert_eq!(described["kind"], "q", "{described}");
+    assert_eq!(described["run_at"], "/graphql", "{described}");
+    assert!(described.get("operations").is_none(), "{described}");
+    let input = &described["arguments"]["input"];
+    assert!(
+        input == "MediaRenamePreviewBulkInput!" || input["type"] == "MediaRenamePreviewBulkInput!",
+        "{described}"
+    );
+    assert!(
+        described["types"]["MediaRenamePreviewBulkInput"]["fields"].is_object(),
+        "{described}"
+    );
+    assert!(described["returns"].is_string(), "{described}");
+
+    // A field a catalog operation selects names that operation instead.
+    let covered = success(
+        "describe_operation",
+        &call(
+            &fixture,
+            &key,
+            "describe_operation",
+            json!({"field": "titleAcquisitionDiagnostics"}),
+        )
+        .await,
+    );
+    assert!(covered.get("run_at").is_none(), "{covered}");
+    assert!(
+        covered["operations"]
+            .as_array()
+            .is_some_and(|rows| rows.contains(&json!(["TitleDecisions", "scryer-troubleshoot"]))),
+        "{covered}"
+    );
+
+    let unknown = call(
+        &fixture,
+        &key,
+        "describe_operation",
+        json!({"field": "mcpFixtureNoField"}),
+    )
+    .await;
+    assert_eq!(
+        tool_error("describe_operation", &unknown)["reason"],
+        HTTP_MCP_FIELD_UNKNOWN
+    );
+    assert!(
+        !unknown.to_string().contains("mcpFixtureNoField"),
+        "{unknown}"
+    );
+
+    // The run tools still take catalog operation names only.
+    let refused = call(
+        &fixture,
+        &key,
+        "run_query",
+        json!({"name": "mediaRenamePreviewBulk"}),
+    )
+    .await;
+    assert_eq!(
+        tool_error("run_query", &refused)["reason"],
+        HTTP_MCP_OPERATION_UNKNOWN
+    );
+
+    // Every root field's description fits one result, and no name is both
+    // a query and a mutation field, so a bare name picks one field.
+    let index = schema_index::built_index().expect("built by the calls above");
+    let mut names = std::collections::HashSet::new();
+    for root in index.roots() {
+        assert!(
+            names.insert(root.name.clone()),
+            "{} is in both roots",
+            root.name
+        );
+        let body = call(
+            &fixture,
+            &key,
+            "describe_operation",
+            json!({"field": root.name}),
+        )
+        .await;
+        let text = body["result"]["content"][0]["text"]
+            .as_str()
+            .expect("one text block");
+        assert!(
+            text.len() <= tools::RESULT_MAX_BYTES,
+            "{} is {} bytes",
+            root.name,
+            text.len()
+        );
+        assert_eq!(success("describe_operation", &body)["field"], root.name);
+    }
 }
 
 #[tokio::test]

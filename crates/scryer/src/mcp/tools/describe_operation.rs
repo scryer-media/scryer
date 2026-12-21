@@ -5,13 +5,14 @@ use std::collections::{BTreeSet, VecDeque};
 
 use super::{
     Arguments, ToolContext, ToolEntry, ToolFuture, api_class, coded_error, coded_error_with,
-    local_read, tool,
+    invalid_argument, local_read, tool,
 };
 use crate::error_reasons::{
-    HTTP_MCP_OPERATION_AMBIGUOUS, HTTP_MCP_OPERATION_UNKNOWN, HTTP_MCP_SCHEMA_UNREADABLE,
+    HTTP_MCP_FIELD_UNKNOWN, HTTP_MCP_OPERATION_AMBIGUOUS, HTTP_MCP_OPERATION_UNKNOWN,
+    HTTP_MCP_SCHEMA_UNREADABLE,
 };
-use crate::mcp::catalog::{CATALOG, Operation, Resolution, cut_line};
-use crate::mcp::schema_index::{NamedType, SchemaIndex, schema_index};
+use crate::mcp::catalog::{CATALOG, DENIED, Operation, Resolution, cut_line};
+use crate::mcp::schema_index::{InputField, NamedType, SchemaIndex, schema_index};
 use crate::mcp::server::json_result;
 use async_graphql::parser::types::Type;
 use rmcp::ErrorData;
@@ -27,6 +28,10 @@ const DESCRIPTION_MAX_CHARS: usize = 200;
 /// Serialized bytes of one description's expanded types, half the run cap
 /// so the notes, variables and document fit beside them.
 const TYPES_MAX_BYTES: usize = super::RESULT_MAX_BYTES / 2;
+/// Characters of a root field's description.
+const FIELD_DESCRIPTION_MAX_CHARS: usize = 2 * DESCRIPTION_MAX_CHARS;
+/// Fields of a root field's result type that are listed.
+const RETURNS_FIELDS_MAX: usize = 80;
 /// Characters of an operation name.
 pub(super) const NAME_MAX_CHARS: usize = 100;
 
@@ -36,19 +41,19 @@ pub(super) fn entry() -> ToolEntry {
     ToolEntry {
         tool: tool(
             "describe_operation",
-            "An operation's notes, variables and the input and enum types they use; document: true adds its GraphQL text.",
+            "An operation's notes, variables and the input and enum types they use; document: true adds its GraphQL text. field instead of name: a root field's schema.",
             json!({
                 "type": "object",
                 "properties": {
                     "name": {"type": "string"},
                     "skill": skill_property(),
                     "document": {"type": "boolean"},
+                    "field": {"type": "string"},
                 },
-                "required": ["name"],
             }),
             local_read(),
         ),
-        accepts: &["name", "skill", "document"],
+        accepts: &["name", "skill", "document", "field"],
         run,
         class: api_class,
     }
@@ -96,6 +101,17 @@ pub(super) fn find_operation(
 
 fn run(context: ToolContext, arguments: Arguments) -> ToolFuture {
     Box::pin(async move {
+        if let Some(field) = arguments.str("field", NAME_MAX_CHARS)? {
+            for other in ["name", "skill", "document"] {
+                if arguments.has(other) {
+                    return Err(invalid_argument(
+                        "field",
+                        "goes without name, skill and document",
+                    ));
+                }
+            }
+            return Ok(describe_field(&context, field).await);
+        }
         let name = arguments.required_str("name", NAME_MAX_CHARS)?;
         let with_document = arguments.bool("document")?.unwrap_or(false);
         let operation = match find_operation(&arguments, name)? {
@@ -147,6 +163,114 @@ fn run(context: ToolContext, arguments: Arguments) -> ToolFuture {
     })
 }
 
+/// A root field's schema facts: its description, arguments, result type with
+/// that type's own fields, and the input and enum types the arguments use.
+/// A field no catalog operation selects is marked with the path that runs
+/// it; one that has operations names them instead. A denied field is
+/// unknown here.
+async fn describe_field(context: &ToolContext, field: &str) -> CallToolResult {
+    let Some(index) = schema_index(&context.auth).await else {
+        return coded_error(
+            "INTERNAL_SERVER_ERROR",
+            HTTP_MCP_SCHEMA_UNREADABLE,
+            "The schema could not be read.",
+        );
+    };
+    let Some(root) = index
+        .root(field)
+        .filter(|root| !DENIED.contains(&root.name.as_str()))
+    else {
+        return coded_error(
+            "BAD_USER_INPUT",
+            HTTP_MCP_FIELD_UNKNOWN,
+            "No root field has this name; see list_operations with uncatalogued.",
+        );
+    };
+    let mut result = Map::new();
+    result.insert("field".into(), json!(root.name));
+    result.insert("kind".into(), json!(root.kind.token()));
+    if let Some(description) = root
+        .description
+        .as_deref()
+        .and_then(|text| cut_line(text, FIELD_DESCRIPTION_MAX_CHARS))
+    {
+        result.insert("description".into(), json!(description));
+    }
+    if root.deprecated {
+        result.insert("deprecated".into(), json!(true));
+    }
+    let operations = CATALOG
+        .operations()
+        .iter()
+        .filter(|operation| {
+            operation.kind == root.kind && operation.root_fields.iter().any(|f| *f == root.name)
+        })
+        .map(|operation| json!([operation.name, operation.skills.first()]))
+        .collect::<Vec<_>>();
+    if operations.is_empty() {
+        result.insert("run_at".into(), json!("/graphql"));
+    } else {
+        result.insert("operations".into(), Value::Array(operations));
+    }
+    let arguments = root
+        .arguments
+        .iter()
+        .map(|argument| (argument.name.clone(), input_field_value(argument)))
+        .collect::<Map<_, _>>();
+    if !arguments.is_empty() {
+        result.insert("arguments".into(), Value::Object(arguments));
+    }
+    result.insert("returns".into(), json!(root.returns));
+    if let Some(fields) = index.output_fields(&root.returns_base) {
+        let shown = fields
+            .iter()
+            .take(RETURNS_FIELDS_MAX)
+            .map(|(name, ty)| (name.clone(), json!(ty)))
+            .collect::<Map<_, _>>();
+        result.insert("returns_fields".into(), Value::Object(shown));
+        if fields.len() > RETURNS_FIELDS_MAX {
+            result.insert(
+                "returns_fields_more".into(),
+                json!(fields.len() - RETURNS_FIELDS_MAX),
+            );
+        }
+    }
+    let roots = root
+        .arguments
+        .iter()
+        .map(|argument| argument.base.clone())
+        .collect();
+    let (types, unexpanded) = reachable_types(&index, roots, TYPES_MAX_BYTES);
+    if !types.is_empty() {
+        result.insert("types".into(), Value::Object(types));
+    }
+    if !unexpanded.is_empty() {
+        result.insert("unexpanded".into(), json!(unexpanded));
+    }
+    json_result(Value::Object(result))
+}
+
+/// An input field or argument: its type alone, or with its description and
+/// default when it has either.
+fn input_field_value(field: &InputField) -> Value {
+    let description = field
+        .description
+        .as_deref()
+        .and_then(|text| cut_line(text, DESCRIPTION_MAX_CHARS));
+    if description.is_none() && field.default.is_none() {
+        return json!(field.ty);
+    }
+    let mut detail = Map::new();
+    detail.insert("type".into(), json!(field.ty));
+    if let Some(description) = description {
+        detail.insert("description".into(), json!(description));
+    }
+    if let Some(default) = &field.default {
+        detail.insert("default".into(), json!(default));
+    }
+    Value::Object(detail)
+}
+
 /// Every input object, enum and described scalar reachable from `roots`,
 /// each once, breadth first. A type that would pass [`MAX_TYPES`] or take
 /// the serialized types past `max_bytes`, and an input object deeper than
@@ -188,24 +312,7 @@ fn reachable_types(
                 insert_description(&mut entry, description.as_deref());
                 let mut shown = Map::new();
                 for field in fields {
-                    let description = field
-                        .description
-                        .as_deref()
-                        .and_then(|text| cut_line(text, DESCRIPTION_MAX_CHARS));
-                    let value = if description.is_none() && field.default.is_none() {
-                        json!(field.ty)
-                    } else {
-                        let mut detail = Map::new();
-                        detail.insert("type".into(), json!(field.ty));
-                        if let Some(description) = description {
-                            detail.insert("description".into(), json!(description));
-                        }
-                        if let Some(default) = &field.default {
-                            detail.insert("default".into(), json!(default));
-                        }
-                        Value::Object(detail)
-                    };
-                    shown.insert(field.name.clone(), value);
+                    shown.insert(field.name.clone(), input_field_value(field));
                     reached.push(field.base.clone());
                 }
                 entry.insert("fields".into(), Value::Object(shown));

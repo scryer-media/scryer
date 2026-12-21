@@ -7,7 +7,7 @@
 //! texts differ has one entry per text, each listing its own skills; a call
 //! names the skill to pick one, and [`Catalog::varied`] lists such names.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::LazyLock;
 
 use async_graphql::parser::parse_query;
@@ -36,7 +36,7 @@ pub(crate) const DENIED: &[&str] = &[];
 /// Characters of an operation's one-line purpose.
 pub(crate) const PURPOSE_MAX_CHARS: usize = 100;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub(crate) enum OperationKind {
     Query,
     Mutation,
@@ -116,6 +116,8 @@ pub(crate) struct Catalog {
     pub withheld: Vec<String>,
     /// Files that are not one named query or mutation, left out.
     pub unreadable: Vec<String>,
+    /// Every root field a served operation selects, with its kind.
+    selected: HashSet<(OperationKind, String)>,
 }
 
 pub(crate) static CATALOG: LazyLock<Catalog> =
@@ -197,7 +199,22 @@ impl Catalog {
             }
             catalog.operations.extend(variants);
         }
+        catalog.selected = catalog
+            .operations
+            .iter()
+            .flat_map(|operation| {
+                operation
+                    .root_fields
+                    .iter()
+                    .map(|field| (operation.kind, field.clone()))
+            })
+            .collect();
         catalog
+    }
+
+    /// Whether a served operation of `kind` selects the root field `field`.
+    pub(crate) fn selects(&self, kind: OperationKind, field: &str) -> bool {
+        self.selected.contains(&(kind, field.to_string()))
     }
 
     /// Every variant of `name`, in skill order.

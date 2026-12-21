@@ -2,10 +2,11 @@
 //! operations a word search ranks best.
 
 use super::{
-    Arguments, ToolContext, ToolEntry, ToolFuture, api_class, coded_error_with, local_read, tool,
+    Arguments, ToolContext, ToolEntry, ToolFuture, api_class, coded_error, coded_error_with,
+    invalid_argument, local_read, tool,
 };
-use crate::error_reasons::HTTP_MCP_SKILL_UNKNOWN;
-use crate::mcp::catalog::{CATALOG, Operation, SEARCH, one_line};
+use crate::error_reasons::{HTTP_MCP_SCHEMA_UNREADABLE, HTTP_MCP_SKILL_UNKNOWN};
+use crate::mcp::catalog::{CATALOG, DENIED, Operation, SEARCH, one_line};
 use crate::mcp::schema_index::{SchemaIndex, schema_index};
 use crate::mcp::search::{QUERY_MAX_CHARS, Query, RESULT_LIMIT};
 use crate::mcp::server::json_result;
@@ -15,14 +16,15 @@ pub(super) fn entry() -> ToolEntry {
     ToolEntry {
         tool: tool(
             "list_operations",
-            "Operations run_query and run_mutation accept, by skill, as [name, kind q|m, purpose] rows; query (words) ranks the best 10, adding skill.",
+            "Operations run_query and run_mutation accept, by skill, as [name, kind q|m, purpose] rows; query (words) ranks the best 10, adding skill; uncatalogued: true adds matching /graphql-only root fields.",
             json!({"type": "object", "properties": {
                 "skill": {"type": "string"},
                 "query": {"type": "string"},
+                "uncatalogued": {"type": "boolean"},
             }}),
             local_read(),
         ),
-        accepts: &["skill", "query"],
+        accepts: &["skill", "query", "uncatalogued"],
         run,
         class: api_class,
     }
@@ -38,6 +40,10 @@ fn run(context: ToolContext, arguments: Arguments) -> ToolFuture {
                     .ok_or_else(|| super::invalid_argument("query", "has no words to search for"))
             })
             .transpose()?;
+        let uncatalogued = arguments.bool("uncatalogued")?.unwrap_or(false);
+        if uncatalogued && query.is_none() {
+            return Err(invalid_argument("uncatalogued", "needs a query"));
+        }
         let skills = CATALOG.skills();
         if let Some(skill) = skill
             && !skills.contains(&skill)
@@ -70,7 +76,7 @@ fn run(context: ToolContext, arguments: Arguments) -> ToolFuture {
                 .iter()
                 .any(|operation| wanted(operation) && operation.purpose.is_none()),
         };
-        let index = if needs_schema {
+        let index = if needs_schema || uncatalogued {
             schema_index(&context.auth).await
         } else {
             None
@@ -88,7 +94,19 @@ fn run(context: ToolContext, arguments: Arguments) -> ToolFuture {
                     ])
                 })
                 .collect::<Vec<_>>();
-            return Ok(json_result(json!({"operations": rows})));
+            let mut result = Map::new();
+            result.insert("operations".into(), Value::Array(rows));
+            if uncatalogued && let Some(query) = &query {
+                let Some(index) = index.as_deref() else {
+                    return Ok(coded_error(
+                        "INTERNAL_SERVER_ERROR",
+                        HTTP_MCP_SCHEMA_UNREADABLE,
+                        "The schema could not be read.",
+                    ));
+                };
+                result.insert("uncatalogued".into(), uncatalogued_fields(index, query));
+            }
+            return Ok(json_result(Value::Object(result)));
         }
         let mut groups = Map::new();
         for name in skills
@@ -128,4 +146,27 @@ fn row(operation: &Operation, index: Option<&SchemaIndex>) -> Value {
         Some(purpose) => json!([operation.name, operation.kind.token(), purpose]),
         None => json!([operation.name, operation.kind.token()]),
     }
+}
+
+/// The root fields matching `query` that no catalog operation selects, as
+/// [name, kind, description] rows under the path that runs them. They are
+/// schema facts only: the run tools refuse them.
+fn uncatalogued_fields(index: &SchemaIndex, query: &Query) -> Value {
+    let rows = index
+        .search_roots(query)
+        .filter(|root| {
+            !root.deprecated
+                && !DENIED.contains(&root.name.as_str())
+                && !CATALOG.selects(root.kind, &root.name)
+        })
+        .take(RESULT_LIMIT)
+        .map(|root| {
+            json!([
+                root.name,
+                root.kind.token(),
+                root.description.as_deref().and_then(one_line),
+            ])
+        })
+        .collect::<Vec<_>>();
+    json!({"run_at": "/graphql", "fields": rows})
 }
