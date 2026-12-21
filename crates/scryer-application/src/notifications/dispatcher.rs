@@ -1721,7 +1721,7 @@ async fn enrich_episode_media_file_associations(
         .services
         .library
         .media_files
-        .list_live_media_files_for_episode_ids(title_id, &episode_id_list)
+        .list_live_media_file_summaries_for_episode_ids(title_id, &episode_id_list)
         .await
     {
         Ok(scoped_files) => scoped_files,

@@ -105,7 +105,7 @@ impl TitleCompletionRecorder for LocationTitleHistory<'_> {
             .services
             .library
             .media_files
-            .list_media_files_for_title(surviving_id)
+            .list_media_file_summaries_for_title(surviving_id)
             .await
             .map(|files| {
                 files

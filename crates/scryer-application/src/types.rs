@@ -1463,12 +1463,137 @@ mod viewer_redaction_tests {
     }
 }
 
+/// One episode-scoped file of a live episode read: the file as the read
+/// decodes it (a [`TitleMediaFile`], or a [`MediaFileSummary`] from the
+/// summary reads), its title-level role and the episodes it covers.
 #[derive(Clone, Debug)]
-pub struct EpisodeScopedMediaFile {
-    pub media_file: TitleMediaFile,
+pub struct EpisodeScopedMediaFile<F = TitleMediaFile> {
+    pub media_file: F,
     pub title_role: crate::MediaFileRole,
     pub episode_ids: Vec<String>,
     pub primary_episode_ids: Vec<String>,
+}
+
+/// [`EpisodeScopedMediaFile`] carrying a [`MediaFileSummary`].
+pub type EpisodeScopedMediaFileSummary = EpisodeScopedMediaFile<MediaFileSummary>;
+
+impl From<EpisodeScopedMediaFile> for EpisodeScopedMediaFileSummary {
+    fn from(file: EpisodeScopedMediaFile) -> Self {
+        Self {
+            media_file: MediaFileSummary::from(file.media_file),
+            title_role: file.title_role,
+            episode_ids: file.episode_ids,
+            primary_episode_ids: file.primary_episode_ids,
+        }
+    }
+}
+
+/// A media file row as the summary reads return it: the row's identity,
+/// ownership, placement, hashes and stored release facts, and nothing read
+/// from its stored analysis, analysis attempt or source.
+///
+/// It is its own type, not a [`TitleMediaFile`] with fields left empty, so no
+/// caller can read an unloaded analysis as an absent one. Every field holds
+/// the value the full read gives the same row: the media facts and the
+/// release labels the full read may replace with Arr evidence (resolution
+/// and the parsed codecs and channels) are not here.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct MediaFileSummary {
+    pub id: String,
+    pub title_id: String,
+    pub episode_id: Option<String>,
+    pub series_movie_link_ids: Vec<String>,
+    pub file_path: String,
+    pub size_bytes: i64,
+    /// See [`TitleMediaFile::announced_size_bytes`].
+    pub announced_size_bytes: Option<i64>,
+    pub role: crate::MediaFileRole,
+    pub profile_slot: scryer_domain::ProfileSlot,
+    pub source_signature_scheme: Option<String>,
+    pub source_signature_value: Option<String>,
+    pub content_hashes: Option<crate::location::model::PersistedContentHashes>,
+    pub quality_label: Option<String>,
+    pub scan_status: String,
+    pub created_at: String,
+    pub scene_name: Option<String>,
+    pub release_group: Option<String>,
+    pub source_type: Option<String>,
+    pub edition: Option<String>,
+    pub acquisition_score: Option<i32>,
+    pub indexer_source: Option<String>,
+    pub grabbed_release_title: Option<String>,
+    pub grabbed_at: Option<String>,
+    pub original_file_path: Option<String>,
+    pub release_hash: Option<String>,
+}
+
+/// What the subtitle Wanted list reads about one media file row: the row's
+/// identity and placement, and the embedded subtitle and audio facts of its
+/// analysis, with the Arr evidence fallback the full read applies. Each field
+/// holds the value the full read gives the same row.
+#[derive(Clone, Debug, Default)]
+pub struct MediaFileSubtitleFacts {
+    pub id: String,
+    pub title_id: String,
+    pub episode_id: Option<String>,
+    pub file_path: String,
+    pub size_bytes: i64,
+    pub container_format: Option<String>,
+    pub audio_languages: Vec<String>,
+    pub subtitle_languages: Vec<String>,
+    pub subtitle_streams: Vec<crate::SubtitleStreamDetail>,
+}
+
+/// The subtitle facts of a fully read file; in-memory repositories answer
+/// the subtitle facts read through it.
+impl From<TitleMediaFile> for MediaFileSubtitleFacts {
+    fn from(file: TitleMediaFile) -> Self {
+        Self {
+            id: file.id,
+            title_id: file.title_id,
+            episode_id: file.episode_id,
+            file_path: file.file_path,
+            size_bytes: file.size_bytes,
+            container_format: file.container_format,
+            audio_languages: file.audio_languages,
+            subtitle_languages: file.subtitle_languages,
+            subtitle_streams: file.subtitle_streams,
+        }
+    }
+}
+
+/// The summary of a fully read file; in-memory repositories answer the
+/// summary reads through it.
+impl From<TitleMediaFile> for MediaFileSummary {
+    fn from(file: TitleMediaFile) -> Self {
+        Self {
+            id: file.id,
+            title_id: file.title_id,
+            episode_id: file.episode_id,
+            series_movie_link_ids: file.series_movie_link_ids,
+            file_path: file.file_path,
+            size_bytes: file.size_bytes,
+            announced_size_bytes: file.announced_size_bytes,
+            role: file.role,
+            profile_slot: file.profile_slot,
+            source_signature_scheme: file.source_signature_scheme,
+            source_signature_value: file.source_signature_value,
+            content_hashes: file.content_hashes,
+            quality_label: file.quality_label,
+            scan_status: file.scan_status,
+            created_at: file.created_at,
+            scene_name: file.scene_name,
+            release_group: file.release_group,
+            source_type: file.source_type,
+            edition: file.edition,
+            acquisition_score: file.acquisition_score,
+            indexer_source: file.indexer_source,
+            grabbed_release_title: file.grabbed_release_title,
+            grabbed_at: file.grabbed_at,
+            original_file_path: file.original_file_path,
+            release_hash: file.release_hash,
+        }
+    }
 }
 
 #[derive(Clone, Debug)]

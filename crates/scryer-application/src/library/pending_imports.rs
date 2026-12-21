@@ -1137,7 +1137,7 @@ impl AppUseCase {
                 .services
                 .library
                 .media_files
-                .list_media_files_for_title(&title.id)
+                .list_media_file_summaries_for_title(&title.id)
                 .await?
                 .into_iter()
                 .map(|media_file| media_file.file_path)

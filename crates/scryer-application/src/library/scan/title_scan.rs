@@ -2585,7 +2585,7 @@ async fn finalize_failed_title_scan_analysis(
         Ok(outcome.file_id)
     } else {
         files
-            .get_media_file_by_path(&file_path)
+            .get_media_file_summary_by_path(&file_path)
             .await
             .map(|file| file.map(|file| file.id))
     };
@@ -2919,7 +2919,7 @@ impl AppUseCase {
             .services
             .library
             .media_files
-            .list_media_files_for_title(&title.id)
+            .list_media_file_summaries_for_title(&title.id)
             .await?
             .into_iter()
             .map(|file| file.file_path)

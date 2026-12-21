@@ -244,7 +244,7 @@ impl AppUseCase {
                 self.services
                     .library
                     .media_files
-                    .list_media_files_by_paths(&moved.landed)
+                    .list_media_file_summaries_by_paths(&moved.landed)
                     .await?
                     .into_iter()
                     .map(|(_, file)| (file.id, (file.title_id, file.file_path, file.size_bytes)))

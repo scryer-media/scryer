@@ -486,7 +486,7 @@ impl AppUseCase {
             .services
             .library
             .media_files
-            .list_live_media_files_for_episode_ids(title_id, episode_ids)
+            .list_live_media_file_summaries_for_episode_ids(title_id, episode_ids)
             .await?;
         let covered: HashSet<_> = files
             .iter()

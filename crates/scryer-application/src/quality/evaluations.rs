@@ -190,7 +190,7 @@ impl AppUseCase {
             .services
             .library
             .media_files
-            .get_media_file_by_id(file_id)
+            .get_media_file_summary_by_id(file_id)
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(

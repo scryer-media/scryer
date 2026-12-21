@@ -2928,7 +2928,7 @@ impl AppUseCase {
                     .services
                     .library
                     .media_files
-                    .list_media_files_for_title(&destination_title.id)
+                    .list_media_file_summaries_for_title(&destination_title.id)
                     .await?
                 {
                     mapped_paths.insert(
@@ -3898,7 +3898,7 @@ impl RootMoveCatalog for AppUseCaseRootMoveCatalog {
             .services
             .library
             .media_files
-            .list_media_files_for_title(title_id)
+            .list_media_file_summaries_for_title(title_id)
             .await?;
         Ok(Some(TitlePlacementSnapshot {
             root_folder_id: title.root_folder_id.clone(),

@@ -276,7 +276,7 @@ async fn tracked_media_count_in_folder(
         .services
         .library
         .media_files
-        .list_media_files_for_title(title_id)
+        .list_media_file_summaries_for_title(title_id)
         .await?
         .into_iter()
         .filter(|media_file| stored_path_is_within_folder(folder, &media_file.file_path))

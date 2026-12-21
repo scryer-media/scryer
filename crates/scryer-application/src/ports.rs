@@ -11567,6 +11567,88 @@ pub trait MediaFileRepository: Send + Sync {
         Ok(files)
     }
 
+    /// [`Self::list_media_files_for_title`] as summaries: the same rows in the
+    /// same order, with nothing read from the stored analysis, attempt or
+    /// source. SQL stores select only the summary's columns; the default
+    /// supports in-memory repositories.
+    async fn list_media_file_summaries_for_title(
+        &self,
+        title_id: &str,
+    ) -> AppResult<Vec<MediaFileSummary>> {
+        Ok(self
+            .list_media_files_for_title(title_id)
+            .await?
+            .into_iter()
+            .map(MediaFileSummary::from)
+            .collect())
+    }
+
+    /// [`Self::list_media_files_for_titles`] as summaries: the same rows in
+    /// the same order.
+    async fn list_media_file_summaries_for_titles(
+        &self,
+        title_ids: &[String],
+    ) -> AppResult<Vec<MediaFileSummary>> {
+        Ok(self
+            .list_media_files_for_titles(title_ids)
+            .await?
+            .into_iter()
+            .map(MediaFileSummary::from)
+            .collect())
+    }
+
+    /// [`Self::list_media_files_for_titles`] as the subtitle facts of each
+    /// row: the same rows in the same order. SQL stores read the analysis's
+    /// subtitle and audio fields without decoding the rest of it.
+    async fn list_media_file_subtitle_facts_for_titles(
+        &self,
+        title_ids: &[String],
+    ) -> AppResult<Vec<MediaFileSubtitleFacts>> {
+        Ok(self
+            .list_media_files_for_titles(title_ids)
+            .await?
+            .into_iter()
+            .map(MediaFileSubtitleFacts::from)
+            .collect())
+    }
+
+    /// [`Self::list_live_media_files_for_episode_ids`] as summaries: the same
+    /// rows in the same order.
+    async fn list_live_media_file_summaries_for_episode_ids(
+        &self,
+        title_id: &str,
+        episode_ids: &[String],
+    ) -> AppResult<Vec<EpisodeScopedMediaFileSummary>> {
+        Ok(self
+            .list_live_media_files_for_episode_ids(title_id, episode_ids)
+            .await?
+            .into_iter()
+            .map(EpisodeScopedMediaFileSummary::from)
+            .collect())
+    }
+
+    /// [`Self::list_live_media_files_for_titles_episode_ids`] as summaries:
+    /// the same titles and rows in the same order.
+    async fn list_live_media_file_summaries_for_titles_episode_ids(
+        &self,
+        requests: &[(String, Vec<String>)],
+    ) -> AppResult<Vec<(String, Vec<EpisodeScopedMediaFileSummary>)>> {
+        Ok(self
+            .list_live_media_files_for_titles_episode_ids(requests)
+            .await?
+            .into_iter()
+            .map(|(title_id, files)| {
+                (
+                    title_id,
+                    files
+                        .into_iter()
+                        .map(EpisodeScopedMediaFileSummary::from)
+                        .collect(),
+                )
+            })
+            .collect())
+    }
+
     async fn list_live_media_files_for_episode_ids(
         &self,
         title_id: &str,
@@ -11625,6 +11707,21 @@ pub trait MediaFileRepository: Send + Sync {
                 Some(link_id) => file.series_movie_link_ids.iter().any(|id| id == link_id),
                 None => file.series_movie_link_ids.is_empty(),
             })
+            .collect())
+    }
+
+    /// [`Self::list_film_files_for_title`] as summaries: the same rows in the
+    /// same order.
+    async fn list_film_file_summaries_for_title(
+        &self,
+        title_id: &str,
+        series_movie_link_id: Option<&str>,
+    ) -> AppResult<Vec<MediaFileSummary>> {
+        Ok(self
+            .list_film_files_for_title(title_id, series_movie_link_id)
+            .await?
+            .into_iter()
+            .map(MediaFileSummary::from)
             .collect())
     }
 
@@ -12121,6 +12218,30 @@ pub trait MediaFileRepository: Send + Sync {
         Ok(files)
     }
 
+    /// [`Self::get_media_file_by_id`] as a summary: the same row.
+    async fn get_media_file_summary_by_id(
+        &self,
+        file_id: &str,
+    ) -> AppResult<Option<MediaFileSummary>> {
+        Ok(self
+            .get_media_file_by_id(file_id)
+            .await?
+            .map(MediaFileSummary::from))
+    }
+
+    /// [`Self::list_media_files_by_ids`] as summaries: the same rows.
+    async fn list_media_file_summaries_by_ids(
+        &self,
+        file_ids: &[String],
+    ) -> AppResult<Vec<MediaFileSummary>> {
+        Ok(self
+            .list_media_files_by_ids(file_ids)
+            .await?
+            .into_iter()
+            .map(MediaFileSummary::from)
+            .collect())
+    }
+
     /// `(file id, title id)` for each of `file_ids` that has a row, the
     /// owner `get_media_file_by_id` reports. Order is not guaranteed. SQL
     /// stores read only the two columns; the default reads each row.
@@ -12188,6 +12309,31 @@ pub trait MediaFileRepository: Send + Sync {
             }
         }
         Ok(media_files)
+    }
+
+    /// [`Self::get_media_file_by_path`] as a summary: the same row.
+    async fn get_media_file_summary_by_path(
+        &self,
+        file_path: &str,
+    ) -> AppResult<Option<MediaFileSummary>> {
+        Ok(self
+            .get_media_file_by_path(file_path)
+            .await?
+            .map(MediaFileSummary::from))
+    }
+
+    /// [`Self::list_media_files_by_paths`] as summaries: the same pairs in
+    /// the same order.
+    async fn list_media_file_summaries_by_paths(
+        &self,
+        file_paths: &[String],
+    ) -> AppResult<Vec<(String, MediaFileSummary)>> {
+        Ok(self
+            .list_media_files_by_paths(file_paths)
+            .await?
+            .into_iter()
+            .map(|(path, file)| (path, MediaFileSummary::from(file)))
+            .collect())
     }
 
     async fn delete_media_file(&self, file_id: &str) -> AppResult<()>;

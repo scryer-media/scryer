@@ -2214,7 +2214,7 @@ impl AppUseCase {
                     .services
                     .library
                     .media_files
-                    .list_media_files_for_title(&candidate.title_id)
+                    .list_media_file_summaries_for_title(&candidate.title_id)
                     .await?
                     .iter()
                     .any(|file| file.profile_slot == profile);

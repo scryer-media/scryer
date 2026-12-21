@@ -113,7 +113,7 @@ pub(super) async fn maybe_probe_existing_series_title_for_background_refresh(
                 .services
                 .library
                 .media_files
-                .list_media_files_for_title(&title.id)
+                .list_media_file_summaries_for_title(&title.id)
                 .await?
                 .into_iter()
                 .map(|file| file.file_path)

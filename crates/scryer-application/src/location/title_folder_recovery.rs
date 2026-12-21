@@ -790,7 +790,7 @@ impl AppUseCase {
             .services
             .library
             .media_files
-            .list_media_files_for_title(&plan.title.id)
+            .list_media_file_summaries_for_title(&plan.title.id)
             .await?;
         let custom_recycle = self
             .read_setting_string_value_for_scope(

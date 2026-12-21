@@ -2548,7 +2548,7 @@ impl AppUseCase {
                 self.services
                     .library
                     .media_files
-                    .get_media_file_by_id(media_file_id)
+                    .get_media_file_summary_by_id(media_file_id)
                     .await?
                     .map(|file| file.title_id)
             } else if let Some(collection_id) = owner.collection_id.as_deref() {
@@ -2818,7 +2818,7 @@ impl AppUseCase {
             .services
             .library
             .media_files
-            .list_media_files_for_title(&title.id)
+            .list_media_file_summaries_for_title(&title.id)
             .await?
             .into_iter()
             .filter(|file| file.role.is_primary() && counted_files.insert(file.id.clone()))
@@ -3055,7 +3055,7 @@ impl AppUseCase {
                         .services
                         .library
                         .media_files
-                        .list_media_files_for_title(&title.id)
+                        .list_media_file_summaries_for_title(&title.id)
                         .await
                         .unwrap_or_default()
                     {
@@ -3117,7 +3117,7 @@ impl AppUseCase {
             self.services
                 .library
                 .media_files
-                .get_media_file_by_id(media_file_id)
+                .get_media_file_summary_by_id(media_file_id)
                 .await?
                 .map(|file| file.title_id)
         } else if let Some(collection_id) = item.collection_id.as_deref() {
@@ -3614,7 +3614,7 @@ impl AppUseCase {
             .services
             .library
             .media_files
-            .list_media_files_for_title(&title.id)
+            .list_media_file_summaries_for_title(&title.id)
             .await?;
         if !files.iter().any(|file| file.role.is_primary())
             || !files.iter().all(|file| inside(&file.file_path))

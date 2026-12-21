@@ -3822,7 +3822,7 @@ mod tests {
                     .services
                     .library
                     .media_files
-                    .list_media_files_for_title(&title.id)
+                    .list_media_file_summaries_for_title(&title.id)
                     .await
                     .unwrap();
                 assert_eq!(files.len(), 1);

@@ -16,6 +16,7 @@
 
 use chrono::{DateTime, Duration, Utc};
 
+use super::orchestration::SubtitleFileFacts;
 use super::wanted::{SubtitleHearingImpaired, SubtitleLanguagePref};
 use crate::TitleMediaFile;
 
@@ -106,19 +107,19 @@ pub fn enabled_providers_key<'a>(config_ids: impl IntoIterator<Item = &'a str>) 
 impl SubtitleSearchBackoff {
     /// Whether this row describes `pref` for `file` under `wanted_key` and
     /// `providers_key`.
-    pub fn applies_to(
+    pub fn applies_to<F: SubtitleFileFacts + ?Sized>(
         &self,
-        file: &TitleMediaFile,
+        file: &F,
         pref: &SubtitleLanguagePref,
         wanted_key: &str,
         providers_key: &str,
     ) -> bool {
-        self.media_file_id == file.id
+        self.media_file_id == file.id()
             && self.language == pref.code
             && self.hearing_impaired == stored_hearing_impaired(pref.hearing_impaired)
             && self.forced == pref.forced
-            && self.file_path == file.file_path
-            && self.size_bytes == file.size_bytes
+            && self.file_path == file.file_path()
+            && self.size_bytes == file.size_bytes()
             && self.wanted_languages == wanted_key
             && self.enabled_providers == providers_key
     }
