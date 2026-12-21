@@ -1876,8 +1876,7 @@ pub struct ReleaseDecisionPayload {
     /// Candidate minus current score, or null when no current score exists.
     pub score_delta: Option<i32>,
     /// Structured scoring explanation, or null when no explanation was stored.
-    // async-graphql's JSON scalar is built on serde_json::Value.
-    pub explanation_json: Option<Json<serde_json::Value>>,
+    pub explanation_json: Option<Json<scryer_application::ReleaseDecisionExplanation>>,
     /// The step of the profile's decision order that settled the comparison
     /// with what the scope held, or null when nothing was compared or the
     /// decision was recorded before this was captured.

@@ -722,29 +722,33 @@ impl ExplanationSelection {
             decided_by: decision.field("decidedBy").exists(),
         }
     }
+
+    /// Whether the decisions behind this selection are read with their
+    /// explanations: only when a field derived from one is selected.
+    pub fn read(self) -> scryer_application::ExplanationRead {
+        if self.explanation_json || self.decided_by {
+            scryer_application::ExplanationRead::Read
+        } else {
+            scryer_application::ExplanationRead::Skip
+        }
+    }
 }
 
 pub fn from_release_decision_selecting(
     decision: scryer_application::ReleaseDecision,
     selection: ExplanationSelection,
 ) -> scryer_application::AppResult<ReleaseDecisionPayload> {
-    // Parsed once for both fields that read it.
-    let explanation = (selection.explanation_json || selection.decided_by)
-        .then_some(decision.explanation_json.as_ref())
-        .flatten()
-        .map(|explanation| {
-            scryer_codec::json::from_str::<serde_json::Value>(explanation.as_str()).ok()
-        });
     let decided_by = if selection.decided_by {
-        explanation
+        decision
+            .explanation_json
             .as_ref()
-            .and_then(Option::as_ref)
-            .and_then(recorded_deciding_step)
+            .and_then(scryer_application::ReleaseDecisionExplanation::decided_by)
+            .map(ReleaseDecidingStepValue::from_application)
     } else {
         None
     };
     let explanation_json = if selection.explanation_json {
-        explanation.map(|value| async_graphql::Json(value.unwrap_or(serde_json::Value::Null)))
+        decision.explanation_json.map(async_graphql::Json)
     } else {
         None
     };
@@ -768,17 +772,6 @@ pub fn from_release_decision_selecting(
         created_at: parse_datetime(&decision.created_at, "release decision created_at")
             .map_err(scryer_application::AppError::Repository)?,
     })
-}
-
-/// The deciding step a release decision's explanation records under
-/// `auto_decision.decided_by`; null for decisions recorded before it was.
-fn recorded_deciding_step(explanation: &serde_json::Value) -> Option<ReleaseDecidingStepValue> {
-    crate::conversions::deciding_step_from_recorded(
-        explanation
-            .get("auto_decision")?
-            .get("decided_by")?
-            .as_str(),
-    )
 }
 
 pub fn from_decision_code_count(
@@ -880,56 +873,45 @@ mod release_decision_tests {
         }
     }
 
-    /// The mapping as it stood before the explanation was parsed once: one
-    /// parse per field.
-    fn reparsed_fields(
-        explanation: Option<&str>,
-    ) -> (Option<serde_json::Value>, Option<ReleaseDecidingStepValue>) {
-        let decided_by = explanation
-            .and_then(|text| serde_json::from_str::<serde_json::Value>(text).ok())
-            .and_then(|value| {
-                crate::conversions::deciding_step_from_recorded(
-                    value.get("auto_decision")?.get("decided_by")?.as_str(),
-                )
-            });
-        let explanation_json = explanation.map(|text| json_string_to_value(text.to_string()).0);
-        (explanation_json, decided_by)
+    fn explanation(text: &str) -> scryer_application::ReleaseDecisionExplanation {
+        scryer_codec::json::from_str(text).expect("a release explanation")
     }
 
     #[test]
-    fn explanation_fields_map_as_they_did_with_one_parse_per_field() {
-        let mut explanations = vec![
-            None,
-            Some(r#"{"auto_decision":{"decided_by":"quality"}}"#.to_string()),
-            Some(r#"{"auto_decision":{"decided_by":"not_a_step"}}"#.to_string()),
-            Some(r#"{"auto_decision":{"decided_by":7}}"#.to_string()),
-            Some(r#"{"auto_decision":null}"#.to_string()),
-            Some(r#"{"candidate":{"guid":"synthetic"},"auto_decision":{"code":"x"}}"#.to_string()),
-            Some("not-json".to_string()),
-            Some(String::new()),
-            Some("[1,2]".to_string()),
+    fn explanation_fields_map_from_the_recorded_explanation() {
+        let cases = [
+            (None, None),
+            (
+                Some(r#"{"auto_decision":{"decided_by":"quality_tier"}}"#),
+                Some(ReleaseDecidingStepValue::QualityTier),
+            ),
+            (Some(r#"{"auto_decision":{"decided_by":"not_a_step"}}"#), None),
+            (Some(r#"{"auto_decision":{"decided_by":null}}"#), None),
+            (Some(r#"{"auto_decision":{"code":"x"},"candidate":{"guid":"g"}}"#), None),
+            (Some("[]"), None),
+            (
+                Some(r#"{"auto_decision":{"decided_by":"Score"},"parsed":null}"#),
+                Some(ReleaseDecidingStepValue::Score),
+            ),
+            (
+                Some(r#"{"auto_decision":{"decided_by":" Revision "},"parsed":null}"#),
+                Some(ReleaseDecidingStepValue::Revision),
+            ),
         ];
-        for step in [
-            "score", "Score", "quality", "revision", "language", "protocol",
-        ] {
-            explanations.push(Some(format!(
-                r#"{{"auto_decision":{{"decided_by":"{step}"}},"parsed":null}}"#
-            )));
-        }
-        for text in explanations {
-            let explanation = text
-                .clone()
-                .map(scryer_application::ReleaseDecisionExplanation::untrusted);
-            let payload = from_release_decision(decision(explanation.clone())).unwrap();
-            let (explanation_json, decided_by) = reparsed_fields(text.as_deref());
-            assert_eq!(
-                payload.explanation_json.map(|json| json.0),
-                explanation_json
-            );
+        for (text, decided_by) in cases {
+            let recorded = text.map(explanation);
+            let payload = from_release_decision(decision(recorded.clone())).unwrap();
             assert!(payload.decided_by == decided_by, "{text:?}");
+            assert_eq!(
+                payload
+                    .explanation_json
+                    .map(|json| scryer_codec::json::to_string(&json.0).unwrap()),
+                text.map(str::to_owned),
+                "the explanation is returned as recorded"
+            );
 
             let unselected = from_release_decision_selecting(
-                decision(explanation),
+                decision(recorded),
                 ExplanationSelection {
                     explanation_json: false,
                     decided_by: false,

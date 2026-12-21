@@ -235,6 +235,7 @@ impl AppUseCase {
         mut filter: WantedViewFilter,
         limit: i64,
         offset: i64,
+        explanation: crate::ExplanationRead,
     ) -> AppResult<(Vec<WantedScopeView>, i64)> {
         let mut authorized_ids: HashSet<String> = self
             .require_privileged_library_ids(actor, facet.clone())
@@ -306,7 +307,7 @@ impl AppUseCase {
             .collect();
 
         // Join the state row + derive convergence for the sliced page only.
-        self.attach_state_rows(&mut page).await?;
+        self.attach_state_rows(&mut page, explanation).await?;
         self.attach_page_convergence(&mut page).await?;
 
         Ok((page, total))
@@ -627,7 +628,11 @@ impl AppUseCase {
     }
 
     /// Attach the activity-driven state rows with one repository read for the page.
-    async fn attach_state_rows(&self, page: &mut [WantedScopeView]) -> AppResult<()> {
+    async fn attach_state_rows(
+        &self,
+        page: &mut [WantedScopeView],
+        explanation: crate::ExplanationRead,
+    ) -> AppResult<()> {
         if page.is_empty() {
             return Ok(());
         }
@@ -676,7 +681,7 @@ impl AppUseCase {
             .services
             .workflow
             .acquisition_scope_states
-            .list_latest_release_decisions_for_acquisition_scope_states(&kept_ids)
+            .list_latest_release_decisions_for_acquisition_scope_states(&kept_ids, explanation)
             .await?;
         for state in states_by_scope.values_mut() {
             state.latest_release_decision = latest_decisions.remove(&state.id);

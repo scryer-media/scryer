@@ -225,13 +225,13 @@ pub struct RuleImportFactDetails {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub severity: Option<RuleImportFactSeverity>,
     /// Where in the pasted document a custom-format diagnostic points.
-    #[serde(default, skip_serializing_if = "Option::is_none", with = "present_or_null")]
+    #[serde(default, skip_serializing_if = "Option::is_none", with = "crate::present_or_null")]
     pub location: Option<Option<String>>,
     /// The custom-format specification a diagnostic is about.
-    #[serde(default, skip_serializing_if = "Option::is_none", with = "present_or_null")]
+    #[serde(default, skip_serializing_if = "Option::is_none", with = "crate::present_or_null")]
     pub specification_index: Option<Option<usize>>,
     /// The Maintainerr rule a diagnostic is about.
-    #[serde(default, skip_serializing_if = "Option::is_none", with = "present_or_null")]
+    #[serde(default, skip_serializing_if = "Option::is_none", with = "crate::present_or_null")]
     pub rule_index: Option<Option<usize>>,
     /// The application whose quality profiles a fact is about.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -246,7 +246,7 @@ pub struct RuleImportFactDetails {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub settings_id: Option<i64>,
     /// The reason code of the failed profile read, when it carried one.
-    #[serde(default, skip_serializing_if = "Option::is_none", with = "present_or_null")]
+    #[serde(default, skip_serializing_if = "Option::is_none", with = "crate::present_or_null")]
     pub source_reason: Option<Option<String>>,
     /// Profile names the source uses that match no Scryer profile.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -290,28 +290,6 @@ impl From<ArrKind> for RuleImportApplication {
 pub struct RuleImportProfileScore {
     pub profile: String,
     pub score: i32,
-}
-
-/// A member that is either absent or present, `null` included: `None` is
-/// absent, `Some(None)` is `null`.
-mod present_or_null {
-    use serde::{Deserialize, Deserializer, Serialize, Serializer};
-
-    pub(super) fn serialize<T: Serialize, S: Serializer>(
-        value: &Option<Option<T>>,
-        serializer: S,
-    ) -> Result<S::Ok, S::Error> {
-        match value {
-            Some(inner) => inner.serialize(serializer),
-            None => serializer.serialize_none(),
-        }
-    }
-
-    pub(super) fn deserialize<'de, T: Deserialize<'de>, D: Deserializer<'de>>(
-        deserializer: D,
-    ) -> Result<Option<Option<T>>, D::Error> {
-        Option::<T>::deserialize(deserializer).map(Some)
-    }
 }
 
 impl RuleImportFact {

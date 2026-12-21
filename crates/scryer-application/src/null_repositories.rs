@@ -2072,6 +2072,7 @@ impl AcquisitionScopeStateRepository for NullAcquisitionScopeStateRepository {
         _title_id: &str,
         _limit: i64,
         _offset: i64,
+        _explanation: crate::ExplanationRead,
     ) -> AppResult<Vec<ReleaseDecision>> {
         Ok(vec![])
     }
@@ -2080,6 +2081,7 @@ impl AcquisitionScopeStateRepository for NullAcquisitionScopeStateRepository {
         _wanted_item_id: &str,
         _limit: i64,
         _offset: i64,
+        _explanation: crate::ExplanationRead,
     ) -> AppResult<Vec<ReleaseDecision>> {
         Ok(vec![])
     }

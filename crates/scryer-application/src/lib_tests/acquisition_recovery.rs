@@ -15851,6 +15851,7 @@ async fn list_release_decisions_offset_paginates_within_title() {
                 limit: 2,
                 offset: 2,
                 skip_total: false,
+                explanation: crate::ExplanationRead::Read,
             },
         )
         .await
@@ -15870,6 +15871,7 @@ async fn list_release_decisions_offset_paginates_within_title() {
                 limit: 2,
                 offset: 2,
                 skip_total: true,
+                explanation: crate::ExplanationRead::Skip,
             },
         )
         .await
@@ -15892,6 +15894,7 @@ async fn list_release_decisions_offset_paginates_within_title() {
                 limit: 2,
                 offset: 4,
                 skip_total: false,
+                explanation: crate::ExplanationRead::Read,
             },
         )
         .await

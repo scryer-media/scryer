@@ -5978,7 +5978,7 @@ async fn process_single_target(
             )
         });
         let review_explanation = match &shared {
-            Some(explanation) => Some(explanation.as_str().to_owned()),
+            Some(explanation) => scryer_codec::json::to_string(explanation).ok(),
             None => serialize_decision_explanation(candidate),
         };
         app.park_pending_release_for_review(

@@ -1530,6 +1530,7 @@ impl TitlePayload {
                         limit: i64::from(limit),
                         offset: i64::from(offset),
                         skip_total: !selection.total,
+                        explanation: selection.explanation.read(),
                     },
                 )
                 .await
@@ -2164,6 +2165,7 @@ impl WantedItemPayload {
                         limit: i64::from(limit),
                         offset: i64::from(offset),
                         skip_total: !selection.total,
+                        explanation: selection.explanation.read(),
                     },
                 )
                 .await

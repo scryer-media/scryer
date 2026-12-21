@@ -4802,6 +4802,11 @@ impl AcquisitionQueries {
             item_types: wanted_item_types(item_types),
             exclude_item_types: wanted_item_types(exclude_item_types),
         };
+        let selection = ExplanationSelection::of(
+            ctx.look_ahead()
+                .field("items")
+                .field("latestReleaseDecision"),
+        );
         let (views, total) = app
             .list_wanted_scope_views(
                 &actor,
@@ -4812,14 +4817,10 @@ impl AcquisitionQueries {
                 filter,
                 limit,
                 offset,
+                selection.read(),
             )
             .await
             .map_err(to_gql_error)?;
-        let selection = ExplanationSelection::of(
-            ctx.look_ahead()
-                .field("items")
-                .field("latestReleaseDecision"),
-        );
         let items = views
             .into_iter()
             .map(|view| from_wanted_scope_view_selecting(view, selection))
@@ -4899,11 +4900,11 @@ impl AcquisitionQueries {
     ) -> GqlResult<TitleAcquisitionDiagnosticsPayload> {
         let app = app_from_ctx(ctx)?;
         let actor = actor_from_ctx(ctx)?;
+        let selection = ExplanationSelection::of(ctx.look_ahead().field("recentDecisions"));
         let diagnostics = app
-            .title_acquisition_diagnostics(&actor, title_id.as_ref())
+            .title_acquisition_diagnostics(&actor, title_id.as_ref(), selection.read())
             .await
             .map_err(to_gql_error)?;
-        let selection = ExplanationSelection::of(ctx.look_ahead().field("recentDecisions"));
         Ok(
             from_title_acquisition_diagnostics_selecting(diagnostics, selection)
                 .map_err(to_gql_error)?,

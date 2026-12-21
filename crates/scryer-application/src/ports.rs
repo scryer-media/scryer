@@ -12824,18 +12824,25 @@ pub trait AcquisitionScopeStateRepository: Send + Sync {
     /// no decision, or a missing id, is absent. The default reads whole rows;
     /// SQL stores override it with a read of the decision columns, chunked to
     /// stay under the bind limit.
+    ///
+    /// With [`ExplanationRead::Skip`] each decision comes back without its
+    /// explanation.
     async fn list_latest_release_decisions_for_acquisition_scope_states(
         &self,
         ids: &[String],
+        explanation: crate::ExplanationRead,
     ) -> AppResult<std::collections::HashMap<String, ReleaseDecision>> {
         Ok(self
             .list_acquisition_scope_states_by_ids(ids)
             .await?
             .into_iter()
             .filter_map(|state| {
-                state
-                    .latest_release_decision
-                    .map(|decision| (state.id, decision))
+                state.latest_release_decision.map(|mut decision| {
+                    if explanation == crate::ExplanationRead::Skip {
+                        decision.explanation_json = None;
+                    }
+                    (state.id, decision)
+                })
             })
             .collect())
     }
@@ -12886,18 +12893,26 @@ pub trait AcquisitionScopeStateRepository: Send + Sync {
         Ok(tallies)
     }
 
+    /// A page of `title_id`'s decisions, newest first; with
+    /// [`crate::ExplanationRead::Skip`] each comes back without its
+    /// explanation.
     async fn list_release_decisions_for_title(
         &self,
         title_id: &str,
         limit: i64,
         offset: i64,
+        explanation: crate::ExplanationRead,
     ) -> AppResult<Vec<ReleaseDecision>>;
 
+    /// A page of `wanted_item_id`'s decisions, newest first; with
+    /// [`crate::ExplanationRead::Skip`] each comes back without its
+    /// explanation.
     async fn list_release_decisions_for_acquisition_scope_state(
         &self,
         wanted_item_id: &str,
         limit: i64,
         offset: i64,
+        explanation: crate::ExplanationRead,
     ) -> AppResult<Vec<ReleaseDecision>>;
 
     async fn count_release_decisions_for_title(&self, title_id: &str) -> AppResult<i64>;

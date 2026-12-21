@@ -1551,6 +1551,7 @@ async fn wanted_scope_views_report_the_re_derived_landed_bar() {
             Default::default(),
             50,
             0,
+            crate::ExplanationRead::Read,
         )
         .await
         .expect("wanted scope views should resolve")

@@ -14,6 +14,7 @@ mod admission_tests;
 
 pub(crate) mod convergence;
 pub(crate) mod coverage;
+pub mod decision_explanation;
 pub(crate) mod decision_helpers;
 pub mod decision_pipeline;
 pub(crate) mod decision_steps;

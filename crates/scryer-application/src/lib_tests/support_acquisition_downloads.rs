@@ -1057,6 +1057,7 @@ impl AcquisitionScopeStateRepository for TrackingAcquisitionScopeStateRepo {
         title_id: &str,
         limit: i64,
         offset: i64,
+        explanation: crate::ExplanationRead,
     ) -> AppResult<Vec<ReleaseDecision>> {
         Ok(self
             .release_decisions
@@ -1067,6 +1068,12 @@ impl AcquisitionScopeStateRepository for TrackingAcquisitionScopeStateRepo {
             .skip(offset.max(0) as usize)
             .take(limit.max(0) as usize)
             .cloned()
+            .map(|mut decision| {
+                if explanation == crate::ExplanationRead::Skip {
+                    decision.explanation_json = None;
+                }
+                decision
+            })
             .collect())
     }
 
@@ -1075,6 +1082,7 @@ impl AcquisitionScopeStateRepository for TrackingAcquisitionScopeStateRepo {
         wanted_item_id: &str,
         limit: i64,
         offset: i64,
+        explanation: crate::ExplanationRead,
     ) -> AppResult<Vec<ReleaseDecision>> {
         Ok(self
             .release_decisions
@@ -1085,6 +1093,12 @@ impl AcquisitionScopeStateRepository for TrackingAcquisitionScopeStateRepo {
             .skip(offset.max(0) as usize)
             .take(limit.max(0) as usize)
             .cloned()
+            .map(|mut decision| {
+                if explanation == crate::ExplanationRead::Skip {
+                    decision.explanation_json = None;
+                }
+                decision
+            })
             .collect())
     }
     async fn count_release_decisions_for_title(&self, title_id: &str) -> AppResult<i64> {

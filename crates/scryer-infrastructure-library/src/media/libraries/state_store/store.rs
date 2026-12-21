@@ -7,7 +7,7 @@ use scryer_application::url_redaction::redact_optional_url_credentials;
 use scryer_application::{
     AcquisitionScopeCoordinates, AcquisitionScopeKey, AcquisitionScopeState,
     AcquisitionScopeStateRepository, AcquisitionScopeStatesQuery, AcquisitionScopeStatus,
-    AcquisitionScopeStatusTally, AppResult, BlocklistMatch, BlocklistRepository, ConfirmMediaIssue,
+    AcquisitionScopeStatusTally, AppResult, BlocklistMatch, ExplanationRead, BlocklistRepository, ConfirmMediaIssue,
     DownloadSourceKind, HousekeepingMediaFileRootRow, HousekeepingRepository,
     LibraryProbeRepository, LibraryProbeSignature, MediaIssueRecycleIntent, NewBlocklistEntry,
     NewMediaIssue, PendingRelease, PendingReleaseObservation, PendingReleasePageSort,
@@ -517,20 +517,43 @@ const RELEASE_DECISION_IDENTITY_SELECT_SQL: &str = "SELECT id
       ORDER BY COALESCE(created_at, created_at) DESC, id DESC
       LIMIT 1";
 
-fn release_decision_row_to_item(row: &SqlRow) -> AppResult<ReleaseDecision> {
-    release_decision_from_row(row, "", row.text("id")?)
+/// The columns of a `release_decisions` read, without the explanation.
+const RELEASE_DECISION_COLUMNS_SQL: &str = "id, wanted_item_id, title_id, release_title, release_url, release_size_bytes,
+                    decision_code, candidate_score, current_score, score_delta, created_at";
+
+/// The explanation column a `release_decisions` read adds when it reads
+/// explanations, with its leading comma.
+fn release_decision_explanation_column_sql(explanation: ExplanationRead) -> &'static str {
+    match explanation {
+        ExplanationRead::Read => ", explanation_json",
+        ExplanationRead::Skip => "",
+    }
+}
+
+fn release_decision_row_to_item(
+    row: &SqlRow,
+    explanation: ExplanationRead,
+) -> AppResult<ReleaseDecision> {
+    release_decision_from_row(row, "", row.text("id")?, explanation)
 }
 
 /// A `release_decisions` row whose columns are named `{prefix}{column}`, with
-/// its id already read. A missing candidate score reads as 0.
-fn release_decision_from_row(row: &SqlRow, prefix: &str, id: String) -> AppResult<ReleaseDecision> {
+/// its id already read. A missing candidate score reads as 0. The
+/// explanation column is read only when `explanation` asks for it.
+fn release_decision_from_row(
+    row: &SqlRow,
+    prefix: &str,
+    id: String,
+    explanation: ExplanationRead,
+) -> AppResult<ReleaseDecision> {
     let column = |name: &str| format!("{prefix}{name}");
     Ok(ReleaseDecision {
-        explanation_json: release_decision_explanation_from_row(
-            row,
-            &column("explanation_json"),
-            &id,
-        )?,
+        explanation_json: match explanation {
+            ExplanationRead::Read => {
+                release_decision_explanation_from_row(row, &column("explanation_json"), &id)?
+            }
+            ExplanationRead::Skip => None,
+        },
         id,
         wanted_item_id: row.text(&column("wanted_item_id"))?,
         title_id: row.text(&column("title_id"))?,
@@ -586,7 +609,7 @@ fn wanted_projected_row_to_item(
         WantedProjection::WithoutLatestDecision => None,
     };
     let latest_release_decision = latest_decision_id
-        .map(|id| release_decision_from_row(row, "latest_decision_", id))
+        .map(|id| release_decision_from_row(row, "latest_decision_", id, ExplanationRead::Read))
         .transpose()?;
 
     let status = row.text("status")?;
@@ -638,9 +661,12 @@ const WANTED_LATEST_DECISION_JOIN_SQL: &str = "
             LIMIT 1
        )";
 
-/// The columns of the joined `latest_decision`, each prefixed
-/// `latest_decision_` for [`release_decision_from_row`]. Ends with a comma.
-const WANTED_LATEST_DECISION_COLUMNS_SQL: &str = "
+/// The columns of the joined `latest_decision`, prefixed `latest_decision_`,
+/// with `$explanation` before the creation time.
+macro_rules! concat_latest_decision_columns {
+    ($explanation:literal) => {
+        concat!(
+            "
             latest_decision.id AS latest_decision_id,
             latest_decision.wanted_item_id AS latest_decision_wanted_item_id,
             latest_decision.title_id AS latest_decision_title_id,
@@ -650,9 +676,25 @@ const WANTED_LATEST_DECISION_COLUMNS_SQL: &str = "
             latest_decision.decision_code AS latest_decision_decision_code,
             latest_decision.candidate_score AS latest_decision_candidate_score,
             latest_decision.current_score AS latest_decision_current_score,
-            latest_decision.score_delta AS latest_decision_score_delta,
-            latest_decision.explanation_json AS latest_decision_explanation_json,
-            latest_decision.created_at AS latest_decision_created_at,";
+            latest_decision.score_delta AS latest_decision_score_delta,",
+            $explanation,
+            "
+            latest_decision.created_at AS latest_decision_created_at,"
+        )
+    };
+}
+
+/// The columns of the joined `latest_decision`, each prefixed
+/// `latest_decision_` for [`release_decision_from_row`], with its explanation.
+/// Ends with a comma.
+const WANTED_LATEST_DECISION_COLUMNS_SQL: &str = concat_latest_decision_columns!(
+    "
+            latest_decision.explanation_json AS latest_decision_explanation_json,"
+);
+
+/// [`WANTED_LATEST_DECISION_COLUMNS_SQL`] without the explanation.
+const WANTED_LATEST_DECISION_COLUMNS_WITHOUT_EXPLANATION_SQL: &str =
+    concat_latest_decision_columns!("");
 
 /// Whether the wanted row `w` is eligible for title-mismatch recovery: it is
 /// wanted, has a release decision, and every one of its decisions is a title
@@ -1788,16 +1830,21 @@ impl AcquisitionScopeStateRepository for WantedStore {
     async fn list_latest_release_decisions_for_acquisition_scope_states(
         &self,
         ids: &[String],
+        explanation: ExplanationRead,
     ) -> AppResult<std::collections::HashMap<String, ReleaseDecision>> {
         let mut decisions = std::collections::HashMap::new();
         if ids.is_empty() {
             return Ok(decisions);
         }
+        let columns = match explanation {
+            ExplanationRead::Read => WANTED_LATEST_DECISION_COLUMNS_SQL,
+            ExplanationRead::Skip => WANTED_LATEST_DECISION_COLUMNS_WITHOUT_EXPLANATION_SQL,
+        };
         let exec = self.datastore.read_exec();
         let (ids, per_statement) = id_list_statements(ids, 1, 0, max_binds(&exec), ID_LIST_CHUNK);
         for chunk in ids.chunks(per_statement) {
             let sql = format!(
-                "SELECT{WANTED_LATEST_DECISION_COLUMNS_SQL}
+                "SELECT{columns}
                         w.id AS scope_state_id
                    FROM wanted_items w{WANTED_LATEST_DECISION_JOIN_SQL}
                   WHERE w.id IN ({})
@@ -1807,7 +1854,8 @@ impl AcquisitionScopeStateRepository for WantedStore {
             let args = chunk.iter().cloned().map(SqlArg::Text).collect::<Vec<_>>();
             for row in SqlRuntime::fetch_all(self.datastore.read_exec(), &sql, &args).await? {
                 let decision_id = row.text("latest_decision_id")?;
-                let decision = release_decision_from_row(&row, "latest_decision_", decision_id)?;
+                let decision =
+                    release_decision_from_row(&row, "latest_decision_", decision_id, explanation)?;
                 decisions.insert(row.text("scope_state_id")?, decision);
             }
         }
@@ -1948,15 +1996,18 @@ impl AcquisitionScopeStateRepository for WantedStore {
         title_id: &str,
         limit: i64,
         offset: i64,
+        explanation: ExplanationRead,
     ) -> AppResult<Vec<ReleaseDecision>> {
         let rows = SqlRuntime::fetch_all(
             self.datastore.read_exec(),
-            "SELECT id, wanted_item_id, title_id, release_title, release_url, release_size_bytes,
-                    decision_code, candidate_score, current_score, score_delta, explanation_json, created_at
-               FROM release_decisions
-              WHERE title_id = {}
-              ORDER BY created_at DESC
-              LIMIT {} OFFSET {}",
+            &format!(
+                "SELECT {RELEASE_DECISION_COLUMNS_SQL}{}
+                   FROM release_decisions
+                  WHERE title_id = {{}}
+                  ORDER BY created_at DESC
+                  LIMIT {{}} OFFSET {{}}",
+                release_decision_explanation_column_sql(explanation)
+            ),
             &[
                 SqlArg::Text(title_id.to_string()),
                 SqlArg::I64(limit),
@@ -1964,7 +2015,9 @@ impl AcquisitionScopeStateRepository for WantedStore {
             ],
         )
         .await?;
-        rows.iter().map(release_decision_row_to_item).collect()
+        rows.iter()
+            .map(|row| release_decision_row_to_item(row, explanation))
+            .collect()
     }
 
     async fn list_release_decisions_for_acquisition_scope_state(
@@ -1972,15 +2025,18 @@ impl AcquisitionScopeStateRepository for WantedStore {
         wanted_item_id: &str,
         limit: i64,
         offset: i64,
+        explanation: ExplanationRead,
     ) -> AppResult<Vec<ReleaseDecision>> {
         let rows = SqlRuntime::fetch_all(
             self.datastore.read_exec(),
-            "SELECT id, wanted_item_id, title_id, release_title, release_url, release_size_bytes,
-                    decision_code, candidate_score, current_score, score_delta, explanation_json, created_at
-               FROM release_decisions
-              WHERE wanted_item_id = {}
-              ORDER BY created_at DESC
-              LIMIT {} OFFSET {}",
+            &format!(
+                "SELECT {RELEASE_DECISION_COLUMNS_SQL}{}
+                   FROM release_decisions
+                  WHERE wanted_item_id = {{}}
+                  ORDER BY created_at DESC
+                  LIMIT {{}} OFFSET {{}}",
+                release_decision_explanation_column_sql(explanation)
+            ),
             &[
                 SqlArg::Text(wanted_item_id.to_string()),
                 SqlArg::I64(limit),
@@ -1988,7 +2044,9 @@ impl AcquisitionScopeStateRepository for WantedStore {
             ],
         )
         .await?;
-        rows.iter().map(release_decision_row_to_item).collect()
+        rows.iter()
+            .map(|row| release_decision_row_to_item(row, explanation))
+            .collect()
     }
 
     async fn count_release_decisions_for_title(&self, title_id: &str) -> AppResult<i64> {
