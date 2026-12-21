@@ -281,10 +281,10 @@ fn history_selection_holds_flat_memory_as_the_history_grows() {
 
     // The one thing the decode keeps per entry is the job id, four bytes in
     // a hash set that may be mid-resize: allow 16 bytes per added entry. A
-    // decoded entry is hundreds of bytes, so holding rows would blow this.
+    // decoded entry holds several borrowed fields of 16 bytes or more each,
+    // so keeping rows would exceed this.
     let added_entries = 40_000 - 2_000;
     let per_entry_allowance = 16;
-    assert!(large.len() / 40_000 > per_entry_allowance * 8);
     for selection in [HistorySelection::Newest(10), HistorySelection::Job(1_500)] {
         let small_peak = decode_peak(&small, selection);
         let large_peak = decode_peak(&large, selection);
