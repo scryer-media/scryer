@@ -199,6 +199,23 @@ fn is_remote_url(url: &str) -> bool {
     url.starts_with("https://") || url.starts_with("http://")
 }
 
+/// `items` with one entry per key, the last of each, in the order each key
+/// first appears.
+fn last_per_key<'a, T>(items: &'a [T], key: impl Fn(&'a T) -> &'a str) -> Vec<&'a T> {
+    let mut at: HashMap<&'a str, usize> = HashMap::with_capacity(items.len());
+    let mut kept: Vec<&'a T> = Vec::with_capacity(items.len());
+    for item in items {
+        match at.get(key(item)) {
+            Some(&index) => kept[index] = item,
+            None => {
+                at.insert(key(item), kept.len());
+                kept.push(item);
+            }
+        }
+    }
+    kept
+}
+
 /// The presented poster route a title shows while it carries an overlay
 /// copy, built by the owner of title image URLs. `version` is a presented
 /// overlay version: hex, at most the route's 16 characters, so it is used as
@@ -1469,26 +1486,75 @@ impl PosterOverlayRepository for PosterOverlayStore {
         states: &[PosterOverlayState],
         presented: &[(String, String)],
     ) -> AppResult<()> {
+        if states.is_empty() && presented.is_empty() {
+            return Ok(());
+        }
         let now = Utc::now();
-        let mut statements = states
+        // A title saved twice is written once, as its last state, as one
+        // statement each in order would leave it; one statement may not
+        // touch a row twice.
+        let states = last_per_key(states, |state| state.title_id.as_str());
+        let presented = last_per_key(presented, |(title_id, _)| title_id.as_str());
+        let state_rows: Vec<Vec<SqlArg>> = states
             .iter()
             .map(|state| {
-                (
-                    // A title deleted in the meantime is skipped. A row first
-                    // written while its library has overlays off is marked
-                    // for housekeeping; an existing row keeps its mark, which
-                    // only the library switch changes.
-                    "INSERT INTO poster_overlay_state
+                vec![
+                    SqlArg::Text(state.title_id.clone()),
+                    SqlArg::OptText(state.original_path.clone()),
+                    SqlArg::OptText(state.original_hash.clone()),
+                    SqlArg::OptText(state.source_identity.clone()),
+                    SqlArg::OptText(state.input_hash.clone()),
+                    SqlArg::OptText(state.output_hash.clone()),
+                    SqlArg::OptText(state.template_version.clone()),
+                    SqlArg::OptText(state.fields_json.clone()),
+                    SqlArg::OptTimestamp(state.rendered_at),
+                    SqlArg::OptText(state.last_error.clone()),
+                    SqlArg::Bool(state.countdown_only),
+                    SqlArg::Bool(serves_countdown(state)),
+                    SqlArg::Timestamp(now),
+                ]
+            })
+            .collect();
+        let presented_rows: Vec<Vec<SqlArg>> = presented
+            .iter()
+            .map(|(title_id, version)| {
+                vec![
+                    SqlArg::Text(title_id.clone()),
+                    SqlArg::Text(overlay_poster_path(title_id, version)),
+                ]
+            })
+            .collect();
+        let rows = Arc::new((state_rows, presented_rows));
+        SqlRuntime::run_in_transaction(&self.datastore, "save_poster_overlay_states", move |tx| {
+            let rows = rows.clone();
+            Box::pin(async move {
+                let (state_rows, presented_rows) = rows.as_ref();
+                // A title deleted in the meantime is skipped. A row first
+                // written while its library has overlays off is marked for
+                // housekeeping; an existing row keeps its mark, which only the
+                // library switch changes.
+                SqlRuntime::execute_batch_insert(
+                    &mut *tx,
+                    "WITH v (title_id, original_path, original_hash, source_identity, input_hash,
+                             output_hash, template_version, fields_json, rendered_at, last_error,
+                             countdown_only, served_countdown, updated_at) AS (",
+                    13,
+                    state_rows.clone(),
+                    ") INSERT INTO poster_overlay_state
                         (title_id, original_path, original_hash, source_identity, input_hash,
                          output_hash, template_version, fields_json, rendered_at, last_error,
                          countdown_only, served_countdown, updated_at, purge_marked_at)
-                     SELECT {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {},
+                     SELECT v.title_id, v.original_path, v.original_hash, v.source_identity,
+                            v.input_hash, v.output_hash, v.template_version, v.fields_json,
+                            v.rendered_at, v.last_error, v.countdown_only, v.served_countdown,
+                            v.updated_at,
                             CASE WHEN EXISTS (
                                 SELECT 1 FROM titles t
                                   JOIN poster_overlay_libraries pol ON pol.library_id = t.library_id
-                                 WHERE t.id = {} AND pol.enabled = {})
-                                 THEN NULL ELSE {} END
-                      WHERE EXISTS (SELECT 1 FROM titles WHERE id = {})
+                                 WHERE t.id = v.title_id AND pol.enabled = TRUE)
+                                 THEN NULL ELSE v.updated_at END
+                       FROM v
+                      WHERE EXISTS (SELECT 1 FROM titles WHERE id = v.title_id)
                      ON CONFLICT (title_id) DO UPDATE SET
                         original_path = excluded.original_path,
                         original_hash = excluded.original_hash,
@@ -1501,41 +1567,22 @@ impl PosterOverlayRepository for PosterOverlayStore {
                         last_error = excluded.last_error,
                         countdown_only = excluded.countdown_only,
                         served_countdown = excluded.served_countdown,
-                        updated_at = excluded.updated_at"
-                        .to_string(),
-                    vec![
-                        SqlArg::Text(state.title_id.clone()),
-                        SqlArg::OptText(state.original_path.clone()),
-                        SqlArg::OptText(state.original_hash.clone()),
-                        SqlArg::OptText(state.source_identity.clone()),
-                        SqlArg::OptText(state.input_hash.clone()),
-                        SqlArg::OptText(state.output_hash.clone()),
-                        SqlArg::OptText(state.template_version.clone()),
-                        SqlArg::OptText(state.fields_json.clone()),
-                        SqlArg::OptTimestamp(state.rendered_at),
-                        SqlArg::OptText(state.last_error.clone()),
-                        SqlArg::Bool(state.countdown_only),
-                        SqlArg::Bool(serves_countdown(state)),
-                        SqlArg::Timestamp(now),
-                        SqlArg::Text(state.title_id.clone()),
-                        SqlArg::Bool(true),
-                        SqlArg::Timestamp(now),
-                        SqlArg::Text(state.title_id.clone()),
-                    ],
+                        updated_at = excluded.updated_at",
                 )
+                .await?;
+                SqlRuntime::execute_batch_insert(
+                    tx,
+                    "WITH p (id, poster_local_path) AS (",
+                    2,
+                    presented_rows.clone(),
+                    ") UPDATE titles SET poster_local_path = p.poster_local_path
+                       FROM p WHERE titles.id = p.id",
+                )
+                .await?;
+                Ok(())
             })
-            .collect::<Vec<_>>();
-        statements.extend(presented.iter().map(|(title_id, version)| {
-            (
-                "UPDATE titles SET poster_local_path = {} WHERE id = {}".to_string(),
-                vec![
-                    SqlArg::Text(overlay_poster_path(title_id, version)),
-                    SqlArg::Text(title_id.clone()),
-                ],
-            )
-        }));
-        self.write_all("save_poster_overlay_states", statements)
-            .await
+        })
+        .await
     }
 
     async fn delete_states(&self, title_ids: &[String]) -> AppResult<()> {
