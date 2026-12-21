@@ -111,8 +111,10 @@
 //!
 //! An item without an id, or a played-set item with a type that is neither a
 //! movie nor an episode, makes the read incomplete, as
-//! `WATCH_SYNC_ITEMS_UNREADABLE`; so does a history row with no account, no
-//! item or no type, and an item whose metadata cannot be read.
+//! `WATCH_SYNC_ITEMS_UNREADABLE`; so does a history row with no account or
+//! no type, and an item whose metadata cannot be read. A movie or episode
+//! history row with no item is a play of something since deleted, and is
+//! dropped like any other play whose item has left the library.
 //! `WATCH_SYNC_FILTER_NOT_HONOURED` is kept for a listing whose filter was
 //! visibly ignored: an unplayed row in a watched-set listing, or a filtered
 //! history row naming another account or item. Publishing a partial history
@@ -890,9 +892,11 @@ impl HttpMediaServerSignalSource {
     /// [`plex_play_fingerprint`] for how a repeated row is placed.
     ///
     /// Items are looked up page by page as they first appear, so only the
-    /// distinct items are held, never the rows. A row that names no item or
-    /// no type, or no account on an unfiltered read, cannot be credited and
-    /// fails the read as `WATCH_SYNC_ITEMS_UNREADABLE`. On a read filtered to
+    /// distinct items are held, never the rows. A row that names no type, or
+    /// no account on an unfiltered read, cannot be credited and fails the
+    /// read as `WATCH_SYNC_ITEMS_UNREADABLE`. A movie or episode row that
+    /// names no item is a play of an item since deleted, and is dropped with
+    /// the plays whose item lookup finds nothing. On a read filtered to
     /// one account, a row naming no account or another one shows the filter
     /// did not hold, and fails as `WATCH_SYNC_FILTER_NOT_HONOURED`.
     async fn fetch_plex_history_plays(
@@ -919,6 +923,9 @@ impl HttpMediaServerSignalSource {
         // never reads `offset`, so a repeated play, not an `offset` echo,
         // places a history page.
         let mut seen_plays: HashSet<u64> = HashSet::new();
+        // Plays of items no longer in the library, whether history already
+        // names no item for them or the item lookup finds none.
+        let mut gone = 0_usize;
         let mut pager = PlexPager::new(url, false);
         while let Some(entries) = pager.next_page(self, auth).await? {
             // The owner's token can read every account's history, so a server
@@ -949,14 +956,16 @@ impl HttpMediaServerSignalSource {
                 // elsewhere, not shifted by a play that came or went.
                 return Err(paging_not_honoured());
             }
-            let skipped = fold_plex_history_into(&entries, &mut plays, owner_id);
-            if skipped > 0 {
+            let fold = fold_plex_history_into(&entries, &mut plays, owner_id);
+            if fold.unreadable > 0 {
                 warn!(
                     connection_id = connection.id.as_str(),
-                    skipped, "skipped unreadable Plex history entries"
+                    skipped = fold.unreadable,
+                    "skipped unreadable Plex history entries"
                 );
                 return Err(unreadable_items());
             }
+            gone += fold.gone;
 
             let new_keys = entries
                 .iter()
@@ -994,7 +1003,6 @@ impl HttpMediaServerSignalSource {
         }
 
         let mut items = Vec::with_capacity(plays.len());
-        let mut gone = 0_usize;
         for ((account_id, rating_key), play) in plays {
             let Some(item) = described.get(&rating_key) else {
                 gone += 1;
@@ -2228,20 +2236,27 @@ struct PlexPlays {
     last_viewed_at: Option<DateTime<Utc>>,
 }
 
-/// Fold history entries into plays per (account, rating key). Returns
-/// `(plays, skipped)`.
-///
-/// An entry with no account, no rating key or no type is unreadable. An entry
-/// of a type this adapter does not record (music, photos) is not a movie or
-/// episode play at all, so it is passed over rather than counted.
+/// What folding one page of history set aside.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+struct PlexHistoryFold {
+    /// Rows that cannot be credited: no account, or no type.
+    unreadable: usize,
+    /// Movie or episode plays of an item that has left the library. Plex
+    /// names the item by `ratingKey` only while it is in the library, so a
+    /// play of a deleted item has none.
+    gone: usize,
+}
+
+/// Fold history entries into plays per (account, rating key). Returns the
+/// plays and what was set aside; see [`fold_plex_history_into`].
 #[cfg(test)]
 fn fold_plex_history(
     entries: &[Value],
     owner_id: Option<&str>,
-) -> (BTreeMap<(String, String), PlexPlays>, usize) {
+) -> (BTreeMap<(String, String), PlexPlays>, PlexHistoryFold) {
     let mut plays = BTreeMap::new();
-    let skipped = fold_plex_history_into(entries, &mut plays, owner_id);
-    (plays, skipped)
+    let fold = fold_plex_history_into(entries, &mut plays, owner_id);
+    (plays, fold)
 }
 
 /// The account a history row's play belongs to. History names the server's
@@ -2256,30 +2271,37 @@ fn plex_history_account(account: String, owner_id: Option<&str>) -> String {
 }
 
 /// Fold one page of history entries into `plays`, the owner's local account
-/// read as `owner_id` (see [`plex_history_account`]). Returns how many were
-/// unreadable.
+/// read as `owner_id` (see [`plex_history_account`]).
+///
+/// An entry with no account or no type is unreadable. An entry of a type this
+/// adapter does not record (music, photos) is not a movie or episode play at
+/// all, so it is passed over rather than counted. A movie or episode play
+/// with no rating key is of an item no longer in the library: there is
+/// nothing left for it to be about, so it is counted as gone, as a play
+/// whose item lookup finds nothing is.
 fn fold_plex_history_into(
     entries: &[Value],
     plays: &mut BTreeMap<(String, String), PlexPlays>,
     owner_id: Option<&str>,
-) -> usize {
-    let mut skipped = 0_usize;
+) -> PlexHistoryFold {
+    let mut fold = PlexHistoryFold::default();
     for entry in entries {
-        let (Some(account_id), Some(rating_key)) = (
-            entry.get("accountID").and_then(scalar_string),
-            entry.get("ratingKey").and_then(scalar_string),
-        ) else {
-            skipped += 1;
+        let Some(account_id) = entry.get("accountID").and_then(scalar_string) else {
+            fold.unreadable += 1;
             continue;
         };
         match entry.get("type").and_then(Value::as_str) {
             Some("movie" | "episode") => {}
             Some(_) => continue,
             None => {
-                skipped += 1;
+                fold.unreadable += 1;
                 continue;
             }
         }
+        let Some(rating_key) = entry.get("ratingKey").and_then(scalar_string) else {
+            fold.gone += 1;
+            continue;
+        };
         let viewed_at = entry.get("viewedAt").and_then(epoch_timestamp);
         let account_id = plex_history_account(account_id, owner_id);
         let play = plays.entry((account_id, rating_key)).or_default();
@@ -2288,7 +2310,7 @@ fn fold_plex_history_into(
             play.last_viewed_at = viewed_at;
         }
     }
-    skipped
+    fold
 }
 
 /// TMDB/TVDB/IMDb ids from a Jellyfin or Emby `ProviderIds` object, lowercased
@@ -3709,7 +3731,7 @@ mod tests {
 
     #[test]
     fn folds_plex_history_into_plays_per_account_and_item() {
-        let (plays, skipped) = fold_plex_history(
+        let (plays, fold) = fold_plex_history(
             &[
                 json!({ "ratingKey": "101", "type": "movie", "accountID": 2002, "viewedAt": 1_700_000_000 }),
                 json!({ "ratingKey": "101", "type": "movie", "accountID": 2002, "viewedAt": 1_700_500_000 }),
@@ -3718,15 +3740,25 @@ mod tests {
                 json!({ "ratingKey": 201, "type": "episode", "accountID": 2002, "viewedAt": "1700100000" }),
                 // Music is not a movie or episode play: passed over, not unreadable.
                 json!({ "ratingKey": "301", "type": "track", "accountID": 2002, "viewedAt": 1_700_000_000 }),
-                // No rating key, no type, and no account: all unreadable.
+                // A movie and an episode since deleted: Plex names no item.
                 json!({ "type": "movie", "accountID": 2002, "viewedAt": 1_700_000_000 }),
+                json!({ "type": "episode", "accountID": 3003, "viewedAt": 1_700_000_000 }),
+                // No type and no account: unreadable.
                 json!({ "ratingKey": "102", "accountID": 2002, "viewedAt": 1_700_000_000 }),
                 json!({ "ratingKey": "103", "type": "movie", "viewedAt": 1_700_000_000 }),
+                // No account and no item: unreadable, not gone.
+                json!({ "type": "movie", "viewedAt": 1_700_000_000 }),
             ],
             None,
         );
         let key = |account: &str, item: &str| (account.to_string(), item.to_string());
-        assert_eq!(skipped, 3);
+        assert_eq!(
+            fold,
+            PlexHistoryFold {
+                unreadable: 3,
+                gone: 2
+            }
+        );
         assert_eq!(plays.len(), 3);
         assert_eq!(
             plays.get(&key("2002", "101")),
@@ -4004,10 +4036,10 @@ mod tests {
                 .expect_err("a partial history is not a complete one")
         }
 
-        // An entry with no rating key.
+        // An entry with no type.
         let error = history_error(ResponseTemplate::new(200).set_body_json(json!({
             "MediaContainer": { "size": 1, "Metadata": [
-                { "type": "movie", "accountID": 2002, "viewedAt": 1_700_000_000 }
+                { "ratingKey": "101", "accountID": 2002, "viewedAt": 1_700_000_000 }
             ] }
         })))
         .await;
@@ -4344,14 +4376,13 @@ mod tests {
         );
     }
 
-    /// A history row that names no account, or no item (as rows for removed
-    /// media can), cannot be credited, so the audience is not read rather
-    /// than read short.
+    /// A history row that names no account, or no type, cannot be credited,
+    /// so the audience is not read rather than read short.
     #[tokio::test]
     async fn plex_audience_with_an_uncreditable_history_row_is_unreadable() {
         for row in [
             json!({ "ratingKey": "101", "type": "movie", "viewedAt": 1_756_000_100 }),
-            json!({ "type": "movie", "accountID": 3003, "viewedAt": 1_756_000_100 }),
+            json!({ "ratingKey": "101", "accountID": 3003, "viewedAt": 1_756_000_100 }),
         ] {
             let server = wiremock::MockServer::start().await;
             mount_plex_audience(
@@ -4364,6 +4395,52 @@ mod tests {
                 .expect_err("an uncreditable row fails the read");
             assert_eq!(error.reason, reasons::ITEMS_UNREADABLE);
         }
+    }
+
+    /// Plays of movies and episodes since deleted carry no rating key. They
+    /// are dropped, and every other play is still read: the oldest page of a
+    /// long-lived server is full of them.
+    #[tokio::test]
+    async fn plex_audience_drops_plays_of_deleted_items_and_reads_the_rest() {
+        let server = wiremock::MockServer::start().await;
+        mount_plex_audience(
+            &server,
+            json!({ "MediaContainer": { "size": 5, "offset": 0, "totalSize": 5, "Metadata": [
+                { "type": "movie", "accountID": 1, "viewedAt": 1_756_000_000 },
+                { "ratingKey": "101", "type": "movie", "accountID": 3003, "viewedAt": 1_756_000_100 },
+                { "ratingKey": "201", "type": "episode", "accountID": 2002, "viewedAt": 1_756_000_200 },
+                { "type": "episode", "accountID": 3003, "viewedAt": 1_756_000_250 },
+                { "ratingKey": "101", "type": "movie", "accountID": 3003, "viewedAt": 1_756_000_400 }
+            ] } }),
+        )
+        .await;
+
+        let mut plays = read_audience(&plex_source(&server), &plex_connection(server.uri()))
+            .await
+            .expect("plays of deleted items do not fail the read");
+        plays.sort_by(|a, b| {
+            (&a.external_account_id, &a.item.provider_item_id)
+                .cmp(&(&b.external_account_id, &b.item.provider_item_id))
+        });
+        let summary = plays
+            .iter()
+            .map(|play| {
+                (
+                    play.external_account_id.as_str(),
+                    play.item.provider_item_id.as_str(),
+                    play.item.play_count,
+                )
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(
+            summary,
+            vec![
+                // The owner's count is the library listing's own.
+                (PLEX_OWNER_ID, "101", 2),
+                (PLEX_SHARED_ID, "201", 1),
+                ("3003", "101", 2),
+            ]
+        );
     }
 
     /// Jellyfin's audience is every user the admin key lists, each read as a
