@@ -15316,6 +15316,30 @@ const ru: LocaleDictionary = {
     "Названия изданий через запятую, например Director's Cut, Extended. Оставьте «Показывать, когда» пустым, чтобы показывать для любого издания. Скрытие важнее.",
   "settings.overlays.genreValuesHelp":
     "Названия жанров так, как их показывает Scryer, через запятую, например Science Fiction, Comedy. Оставьте «Показывать, когда» пустым, чтобы показывать для любого жанра. Скрытие важнее.",
+  "settings.overlays.badgeKindContentRating":
+    "Возрастной рейтинг",
+  "settings.overlays.badgeKindNetwork":
+    "Телеканал",
+  "settings.overlays.badgeKindStudio":
+    "Студия",
+  "settings.overlays.badgeKindAspectRatio":
+    "Соотношение сторон",
+  "settings.overlays.badgeKindFrameRate":
+    "Частота кадров",
+  "settings.overlays.badgeKindBitDepth":
+    "Глубина цвета",
+  "settings.overlays.conditionFieldOriginalLanguage":
+    "Язык оригинала",
+  "settings.overlays.conditionFieldCountry":
+    "Страна",
+  "settings.overlays.conditionFieldUserTag":
+    "Тег",
+  "settings.overlays.conditionFieldList":
+    "Список",
+  "settings.overlays.namesValuesHelp":
+    "Названия так, как их показывает Scryer, через запятую, например HBO, A24. Оставьте «Показывать, когда» пустым, чтобы показывать для любого значения. Скрытие важнее.",
+  "settings.overlays.codeValuesHelp":
+    "Коды из двух или трёх букв через запятую, например en, ja. Оставьте «Показывать, когда» пустым, чтобы показывать для любого значения. Скрытие важнее.",
   "settings.overlays.positionX": "X",
   "settings.overlays.positionY": "Y",
   "settings.overlays.width": "Ширина",

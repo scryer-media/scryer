@@ -15362,6 +15362,30 @@ const it: LocaleDictionary = {
     "Nomi delle edizioni separati da virgole, per esempio Director's Cut, Extended. Lascia vuoto Mostra quando per mostrarlo per ogni edizione. Nascondi ha la precedenza.",
   "settings.overlays.genreValuesHelp":
     "Nomi dei generi come li mostra Scryer, separati da virgole, per esempio Science Fiction, Comedy. Lascia vuoto Mostra quando per mostrarlo per ogni genere. Nascondi ha la precedenza.",
+  "settings.overlays.badgeKindContentRating":
+    "Classificazione per età",
+  "settings.overlays.badgeKindNetwork":
+    "Rete",
+  "settings.overlays.badgeKindStudio":
+    "Studio",
+  "settings.overlays.badgeKindAspectRatio":
+    "Formato",
+  "settings.overlays.badgeKindFrameRate":
+    "Frequenza fotogrammi",
+  "settings.overlays.badgeKindBitDepth":
+    "Profondità di bit",
+  "settings.overlays.conditionFieldOriginalLanguage":
+    "Lingua originale",
+  "settings.overlays.conditionFieldCountry":
+    "Paese",
+  "settings.overlays.conditionFieldUserTag":
+    "Tag",
+  "settings.overlays.conditionFieldList":
+    "Lista",
+  "settings.overlays.namesValuesHelp":
+    "Nomi come li mostra Scryer, separati da virgole, per esempio HBO, A24. Lascia vuoto Mostra quando per mostrarlo per ogni valore. Nascondi ha la precedenza.",
+  "settings.overlays.codeValuesHelp":
+    "Codici di due o tre lettere, separati da virgole, per esempio en, ja. Lascia vuoto Mostra quando per mostrarlo per ogni valore. Nascondi ha la precedenza.",
   "settings.overlays.positionX": "X",
   "settings.overlays.positionY": "Y",
   "settings.overlays.width": "Larghezza",

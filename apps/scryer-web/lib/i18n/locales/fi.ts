@@ -8891,6 +8891,30 @@ const fi: LocaleDictionary = {
     "Versioiden nimet pilkuin eroteltuina, esimerkiksi Director's Cut, Extended. Jätä Näytä, kun tyhjäksi näyttääksesi jokaiselle versiolle. Piilotus voittaa.",
   "settings.overlays.genreValuesHelp":
     "Lajityyppien nimet niin kuin Scryer ne näyttää, pilkuin eroteltuina, esimerkiksi Science Fiction, Comedy. Jätä Näytä, kun tyhjäksi näyttääksesi jokaiselle lajityypille. Piilotus voittaa.",
+  "settings.overlays.badgeKindContentRating":
+    "Ikäraja",
+  "settings.overlays.badgeKindNetwork":
+    "Kanava",
+  "settings.overlays.badgeKindStudio":
+    "Studio",
+  "settings.overlays.badgeKindAspectRatio":
+    "Kuvasuhde",
+  "settings.overlays.badgeKindFrameRate":
+    "Kuvataajuus",
+  "settings.overlays.badgeKindBitDepth":
+    "Bittisyvyys",
+  "settings.overlays.conditionFieldOriginalLanguage":
+    "Alkuperäinen kieli",
+  "settings.overlays.conditionFieldCountry":
+    "Maa",
+  "settings.overlays.conditionFieldUserTag":
+    "Tunniste",
+  "settings.overlays.conditionFieldList":
+    "Lista",
+  "settings.overlays.namesValuesHelp":
+    "Nimet niin kuin Scryer ne näyttää, pilkuin eroteltuina, esimerkiksi HBO, A24. Jätä Näytä, kun tyhjäksi näyttääksesi jokaiselle arvolle. Piilotus voittaa.",
+  "settings.overlays.codeValuesHelp":
+    "Kahden tai kolmen kirjaimen koodit pilkuin eroteltuina, esimerkiksi en, ja. Jätä Näytä, kun tyhjäksi näyttääksesi jokaiselle arvolle. Piilotus voittaa.",
   "settings.overlays.positionX": "X",
   "settings.overlays.positionY": "Y",
   "settings.overlays.width": "Leveys",

@@ -1592,14 +1592,15 @@ impl super::AppPosterOverlayServices {
             // an overlay drawn before is no longer named.
             let mut plain = Vec::new();
             for candidate in candidates {
-                let fields = facts
-                    .get(&candidate.episode_id)
-                    .map(|files| super::OverlayFields::aggregate(files))
-                    .unwrap_or_default();
                 let Some(template) = templates.for_candidate(&candidate) else {
                     continue;
                 };
                 let template = template.clone();
+                let fields = facts
+                    .get(&candidate.episode_id)
+                    .map(|files| super::OverlayFields::aggregate(files))
+                    .unwrap_or_default()
+                    .for_template(&template.svg);
                 let countdown = countdowns.get(&candidate.episode_id).copied();
                 // Undated, the key is the one drawn before countdowns were.
                 let hash = super::push_change_key(

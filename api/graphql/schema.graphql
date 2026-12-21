@@ -27434,6 +27434,14 @@ type OverlaySampleOptions {
 	Values of `source` and `source_label`.
 	"""
 	source: [OverlaySampleOption!]!
+	"""
+	Values of `frame_rate`; the label is the token.
+	"""
+	frameRate: [OverlaySampleOption!]!
+	"""
+	Values of `aspect_ratio` and `aspect_ratio_label`.
+	"""
+	aspectRatio: [OverlaySampleOption!]!
 }
 
 """
@@ -33338,7 +33346,7 @@ type QueryRoot {
 		"""
 		The sample values to draw with.
 		"""
-		input: OverlayTemplateThumbnailsInput! = {resolution: null, hdr: null, audio: null, audioChannels: null, edition: null, seriesStatus: null, videoCodec: null, source: null}
+		input: OverlayTemplateThumbnailsInput! = {resolution: null, hdr: null, audio: null, audioChannels: null, edition: null, seriesStatus: null, videoCodec: null, source: null, genre: null}
 	): [OverlayTemplateThumbnail!]!
 	"""
 	Check a template against the format without saving it.

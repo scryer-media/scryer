@@ -8910,6 +8910,30 @@ const sr: LocaleDictionary = {
     "Називи верзија, одвојени зарезима, на пример Director's Cut, Extended. Оставите „Прикажи када“ празно да се приказује за сваку верзију. Сакривање има предност.",
   "settings.overlays.genreValuesHelp":
     "Називи жанрова онако како их Scryer приказује, одвојени зарезима, на пример Science Fiction, Comedy. Оставите „Прикажи када“ празно да се приказује за сваки жанр. Сакривање има предност.",
+  "settings.overlays.badgeKindContentRating":
+    "Узрасна ознака",
+  "settings.overlays.badgeKindNetwork":
+    "Мрежа",
+  "settings.overlays.badgeKindStudio":
+    "Студио",
+  "settings.overlays.badgeKindAspectRatio":
+    "Однос страница",
+  "settings.overlays.badgeKindFrameRate":
+    "Брзина кадрова",
+  "settings.overlays.badgeKindBitDepth":
+    "Дубина боје",
+  "settings.overlays.conditionFieldOriginalLanguage":
+    "Изворни језик",
+  "settings.overlays.conditionFieldCountry":
+    "Земља",
+  "settings.overlays.conditionFieldUserTag":
+    "Ознака",
+  "settings.overlays.conditionFieldList":
+    "Листа",
+  "settings.overlays.namesValuesHelp":
+    "Називи онако како их Scryer приказује, одвојени зарезима, на пример HBO, A24. Оставите „Прикажи када“ празно да се приказује за сваку вредност. Сакривање има предност.",
+  "settings.overlays.codeValuesHelp":
+    "Кодови од два или три слова, одвојени зарезима, на пример en, ja. Оставите „Прикажи када“ празно да се приказује за сваку вредност. Сакривање има предност.",
   "settings.overlays.positionX": "X",
   "settings.overlays.positionY": "Y",
   "settings.overlays.width": "Ширина",

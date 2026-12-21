@@ -9083,6 +9083,30 @@ const ro: LocaleDictionary = {
     "Nume de ediții, separate prin virgulă, de exemplu Director's Cut, Extended. Lăsați „Afișează când” gol pentru a afișa la orice ediție. Ascunderea are prioritate.",
   "settings.overlays.genreValuesHelp":
     "Nume de genuri așa cum le afișează Scryer, separate prin virgulă, de exemplu Science Fiction, Comedy. Lăsați „Afișează când” gol pentru a afișa la orice gen. Ascunderea are prioritate.",
+  "settings.overlays.badgeKindContentRating":
+    "Clasificare de vârstă",
+  "settings.overlays.badgeKindNetwork":
+    "Rețea",
+  "settings.overlays.badgeKindStudio":
+    "Studio",
+  "settings.overlays.badgeKindAspectRatio":
+    "Raport de aspect",
+  "settings.overlays.badgeKindFrameRate":
+    "Rată de cadre",
+  "settings.overlays.badgeKindBitDepth":
+    "Adâncime de biți",
+  "settings.overlays.conditionFieldOriginalLanguage":
+    "Limba originală",
+  "settings.overlays.conditionFieldCountry":
+    "Țară",
+  "settings.overlays.conditionFieldUserTag":
+    "Etichetă",
+  "settings.overlays.conditionFieldList":
+    "Listă",
+  "settings.overlays.namesValuesHelp":
+    "Nume așa cum le afișează Scryer, separate prin virgulă, de exemplu HBO, A24. Lăsați „Afișează când” gol pentru a afișa la orice valoare. Ascunderea are prioritate.",
+  "settings.overlays.codeValuesHelp":
+    "Coduri din două sau trei litere, separate prin virgulă, de exemplu en, ja. Lăsați „Afișează când” gol pentru a afișa la orice valoare. Ascunderea are prioritate.",
   "settings.overlays.positionX": "X",
   "settings.overlays.positionY": "Y",
   "settings.overlays.width": "Lățime",

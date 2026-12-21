@@ -8999,6 +8999,30 @@ const pl: LocaleDictionary = {
     "Nazwy edycji oddzielone przecinkami, na przykład Director's Cut, Extended. Pozostaw „Pokazuj, gdy” puste, aby pokazywać dla każdej edycji. Ukrywanie ma pierwszeństwo.",
   "settings.overlays.genreValuesHelp":
     "Nazwy gatunków w postaci, w jakiej pokazuje je Scryer, oddzielone przecinkami, na przykład Science Fiction, Comedy. Pozostaw „Pokazuj, gdy” puste, aby pokazywać dla każdego gatunku. Ukrywanie ma pierwszeństwo.",
+  "settings.overlays.badgeKindContentRating":
+    "Kategoria wiekowa",
+  "settings.overlays.badgeKindNetwork":
+    "Stacja",
+  "settings.overlays.badgeKindStudio":
+    "Studio",
+  "settings.overlays.badgeKindAspectRatio":
+    "Proporcje obrazu",
+  "settings.overlays.badgeKindFrameRate":
+    "Liczba klatek",
+  "settings.overlays.badgeKindBitDepth":
+    "Głębia bitowa",
+  "settings.overlays.conditionFieldOriginalLanguage":
+    "Język oryginalny",
+  "settings.overlays.conditionFieldCountry":
+    "Kraj",
+  "settings.overlays.conditionFieldUserTag":
+    "Tag",
+  "settings.overlays.conditionFieldList":
+    "Lista",
+  "settings.overlays.namesValuesHelp":
+    "Nazwy w postaci, w jakiej pokazuje je Scryer, oddzielone przecinkami, na przykład HBO, A24. Pozostaw „Pokazuj, gdy” puste, aby pokazywać dla każdej wartości. Ukrywanie ma pierwszeństwo.",
+  "settings.overlays.codeValuesHelp":
+    "Kody dwu- lub trzyliterowe oddzielone przecinkami, na przykład en, ja. Pozostaw „Pokazuj, gdy” puste, aby pokazywać dla każdej wartości. Ukrywanie ma pierwszeństwo.",
   "settings.overlays.positionX": "X",
   "settings.overlays.positionY": "Y",
   "settings.overlays.width": "Szerokość",

@@ -8931,6 +8931,30 @@ const sv: LocaleDictionary = {
     "Utgåvenamn, åtskilda med kommatecken, till exempel Director's Cut, Extended. Lämna Visa när tomt för att visa för alla utgåvor. Dölj vinner.",
   "settings.overlays.genreValuesHelp":
     "Genrenamn som Scryer visar dem, åtskilda med kommatecken, till exempel Science Fiction, Comedy. Lämna Visa när tomt för att visa för alla genrer. Dölj vinner.",
+  "settings.overlays.badgeKindContentRating":
+    "Åldersgräns",
+  "settings.overlays.badgeKindNetwork":
+    "Kanal",
+  "settings.overlays.badgeKindStudio":
+    "Studio",
+  "settings.overlays.badgeKindAspectRatio":
+    "Bildformat",
+  "settings.overlays.badgeKindFrameRate":
+    "Bildfrekvens",
+  "settings.overlays.badgeKindBitDepth":
+    "Bitdjup",
+  "settings.overlays.conditionFieldOriginalLanguage":
+    "Originalspråk",
+  "settings.overlays.conditionFieldCountry":
+    "Land",
+  "settings.overlays.conditionFieldUserTag":
+    "Tagg",
+  "settings.overlays.conditionFieldList":
+    "Lista",
+  "settings.overlays.namesValuesHelp":
+    "Namn som Scryer visar dem, åtskilda med kommatecken, till exempel HBO, A24. Lämna Visa när tomt för att visa för alla värden. Dölj vinner.",
+  "settings.overlays.codeValuesHelp":
+    "Koder med två eller tre bokstäver, åtskilda med kommatecken, till exempel en, ja. Lämna Visa när tomt för att visa för alla värden. Dölj vinner.",
   "settings.overlays.positionX": "X",
   "settings.overlays.positionY": "Y",
   "settings.overlays.width": "Bredd",

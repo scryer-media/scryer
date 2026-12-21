@@ -8914,6 +8914,30 @@ const da: LocaleDictionary = {
     "Udgavenavne adskilt af kommaer, for eksempel Director's Cut, Extended. Lad »Vis når« være tom for at vise for alle udgaver. »Skjul« vinder.",
   "settings.overlays.genreValuesHelp":
     "Genrenavne som Scryer viser dem, adskilt af kommaer, for eksempel Science Fiction, Comedy. Lad »Vis når« være tom for at vise for alle genrer. »Skjul« vinder.",
+  "settings.overlays.badgeKindContentRating":
+    "Aldersgrænse",
+  "settings.overlays.badgeKindNetwork":
+    "Netværk",
+  "settings.overlays.badgeKindStudio":
+    "Studie",
+  "settings.overlays.badgeKindAspectRatio":
+    "Billedformat",
+  "settings.overlays.badgeKindFrameRate":
+    "Billedhastighed",
+  "settings.overlays.badgeKindBitDepth":
+    "Bitdybde",
+  "settings.overlays.conditionFieldOriginalLanguage":
+    "Originalsprog",
+  "settings.overlays.conditionFieldCountry":
+    "Land",
+  "settings.overlays.conditionFieldUserTag":
+    "Tag",
+  "settings.overlays.conditionFieldList":
+    "Liste",
+  "settings.overlays.namesValuesHelp":
+    "Navne som Scryer viser dem, adskilt af kommaer, for eksempel HBO, A24. Lad »Vis når« være tom for at vise for alle værdier. »Skjul« vinder.",
+  "settings.overlays.codeValuesHelp":
+    "Koder på to eller tre bogstaver, adskilt af kommaer, for eksempel en, ja. Lad »Vis når« være tom for at vise for alle værdier. »Skjul« vinder.",
   "settings.overlays.positionX": "X",
   "settings.overlays.positionY": "Y",
   "settings.overlays.width": "Bredde",

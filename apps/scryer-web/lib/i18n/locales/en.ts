@@ -8754,6 +8754,30 @@ const en: LocaleDictionary = {
     "Edition names, separated by commas, for example Director's Cut, Extended. Leave Show when empty to show for every edition. Hide wins.",
   "settings.overlays.genreValuesHelp":
     "Genre names as Scryer shows them, separated by commas, for example Science Fiction, Comedy. Leave Show when empty to show for every genre. Hide wins.",
+  "settings.overlays.badgeKindContentRating":
+    "Content rating",
+  "settings.overlays.badgeKindNetwork":
+    "Network",
+  "settings.overlays.badgeKindStudio":
+    "Studio",
+  "settings.overlays.badgeKindAspectRatio":
+    "Aspect ratio",
+  "settings.overlays.badgeKindFrameRate":
+    "Frame rate",
+  "settings.overlays.badgeKindBitDepth":
+    "Bit depth",
+  "settings.overlays.conditionFieldOriginalLanguage":
+    "Original language",
+  "settings.overlays.conditionFieldCountry":
+    "Country",
+  "settings.overlays.conditionFieldUserTag":
+    "Tag",
+  "settings.overlays.conditionFieldList":
+    "List",
+  "settings.overlays.namesValuesHelp":
+    "Names as Scryer shows them, separated by commas, for example HBO, A24. Leave Show when empty to show for any value. Hide wins.",
+  "settings.overlays.codeValuesHelp":
+    "Two- or three-letter codes, separated by commas, for example en, ja. Leave Show when empty to show for any value. Hide wins.",
   "settings.overlays.positionX": "X",
   "settings.overlays.positionY": "Y",
   "settings.overlays.width": "Width",

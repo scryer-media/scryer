@@ -8914,6 +8914,30 @@ const uk: LocaleDictionary = {
     "Назви видань через кому, наприклад Director's Cut, Extended. Залиште «Показувати, коли» порожнім, щоб показувати для всіх видань. «Ховати» має пріоритет.",
   "settings.overlays.genreValuesHelp":
     "Назви жанрів так, як їх показує Scryer, через кому, наприклад Science Fiction, Comedy. Залиште «Показувати, коли» порожнім, щоб показувати для всіх жанрів. «Ховати» має пріоритет.",
+  "settings.overlays.badgeKindContentRating":
+    "Віковий рейтинг",
+  "settings.overlays.badgeKindNetwork":
+    "Телеканал",
+  "settings.overlays.badgeKindStudio":
+    "Студія",
+  "settings.overlays.badgeKindAspectRatio":
+    "Співвідношення сторін",
+  "settings.overlays.badgeKindFrameRate":
+    "Частота кадрів",
+  "settings.overlays.badgeKindBitDepth":
+    "Глибина кольору",
+  "settings.overlays.conditionFieldOriginalLanguage":
+    "Мова оригіналу",
+  "settings.overlays.conditionFieldCountry":
+    "Країна",
+  "settings.overlays.conditionFieldUserTag":
+    "Тег",
+  "settings.overlays.conditionFieldList":
+    "Список",
+  "settings.overlays.namesValuesHelp":
+    "Назви так, як їх показує Scryer, через кому, наприклад HBO, A24. Залиште «Показувати, коли» порожнім, щоб показувати для будь-якого значення. «Ховати» має пріоритет.",
+  "settings.overlays.codeValuesHelp":
+    "Коди з двох або трьох літер через кому, наприклад en, ja. Залиште «Показувати, коли» порожнім, щоб показувати для будь-якого значення. «Ховати» має пріоритет.",
   "settings.overlays.positionX": "X",
   "settings.overlays.positionY": "Y",
   "settings.overlays.width": "Ширина",

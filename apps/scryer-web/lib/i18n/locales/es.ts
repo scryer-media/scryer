@@ -15420,6 +15420,30 @@ const es: LocaleDictionary = {
     "Nombres de edición separados por comas, por ejemplo Director's Cut, Extended. Deja Mostrar cuando vacío para mostrarla en todas las ediciones. Ocultar tiene prioridad.",
   "settings.overlays.genreValuesHelp":
     "Nombres de género tal como los muestra Scryer, separados por comas, por ejemplo Science Fiction, Comedy. Deja Mostrar cuando vacío para mostrarla en todos los géneros. Ocultar tiene prioridad.",
+  "settings.overlays.badgeKindContentRating":
+    "Clasificación por edades",
+  "settings.overlays.badgeKindNetwork":
+    "Cadena",
+  "settings.overlays.badgeKindStudio":
+    "Estudio",
+  "settings.overlays.badgeKindAspectRatio":
+    "Relación de aspecto",
+  "settings.overlays.badgeKindFrameRate":
+    "Velocidad de fotogramas",
+  "settings.overlays.badgeKindBitDepth":
+    "Profundidad de bits",
+  "settings.overlays.conditionFieldOriginalLanguage":
+    "Idioma original",
+  "settings.overlays.conditionFieldCountry":
+    "País",
+  "settings.overlays.conditionFieldUserTag":
+    "Etiqueta",
+  "settings.overlays.conditionFieldList":
+    "Lista",
+  "settings.overlays.namesValuesHelp":
+    "Nombres tal como los muestra Scryer, separados por comas, por ejemplo HBO, A24. Deja Mostrar cuando vacío para mostrarla con cualquier valor. Ocultar tiene prioridad.",
+  "settings.overlays.codeValuesHelp":
+    "Códigos de dos o tres letras, separados por comas, por ejemplo en, ja. Deja Mostrar cuando vacío para mostrarla con cualquier valor. Ocultar tiene prioridad.",
   "settings.overlays.positionX": "X",
   "settings.overlays.positionY": "Y",
   "settings.overlays.width": "Ancho",

@@ -13,6 +13,7 @@ import {
   badgeKindsFor,
   canvasSize,
   clampElement,
+  codeToken,
   conditionFieldsFor,
   editionToken,
   genreToken,
@@ -471,4 +472,50 @@ test("an episode template offers no series status, genres, ratings or countdown"
   assert.ok(!fields.includes("lifecycle_days_left"));
   assert.ok(fields.includes("resolution"));
   assert.deepEqual(conditionFieldsFor("POSTER"), CONDITION_FIELDS);
+});
+
+test("title and video fact badges open as their own kinds", () => {
+  for (const kind of [
+    "contentRating",
+    "network",
+    "studio",
+    "aspectRatio",
+    "frameRate",
+    "bitDepth",
+  ] as const) {
+    assert.equal(badgeKind(newElement(kind, kind)), kind);
+  }
+  assert.equal(newElement("frameRate", "f").text, "{{frame_rate}} fps");
+  assert.equal(newElement("contentRating", "c").showWhen, "content_rating_us");
+});
+
+test("an episode template offers file facts but no title facts", () => {
+  const kinds = badgeKindsFor("EPISODE");
+  for (const kind of ["contentRating", "network", "studio"] as const) {
+    assert.ok(!kinds.includes(kind));
+  }
+  for (const kind of ["aspectRatio", "frameRate", "bitDepth"] as const) {
+    assert.ok(kinds.includes(kind));
+  }
+  const fields = conditionFieldsFor("EPISODE");
+  for (const field of [
+    "network",
+    "studio",
+    "original_language",
+    "country",
+    "user_tag",
+    "list",
+  ] as const) {
+    assert.ok(!fields.includes(field));
+  }
+  for (const field of ["bit_depth", "frame_rate", "aspect_ratio"] as const) {
+    assert.ok(fields.includes(field));
+  }
+});
+
+test("language and country codes become lowercase condition values", () => {
+  assert.equal(codeToken(" EN "), "en");
+  assert.equal(codeToken("jpn"), "jpn");
+  assert.equal(codeToken("english"), "");
+  assert.equal(codeToken("e1"), "");
 });

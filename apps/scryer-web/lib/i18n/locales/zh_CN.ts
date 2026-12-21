@@ -13622,6 +13622,30 @@ const zh_CN: LocaleDictionary = {
     "以逗号分隔的版本名称，例如 Director's Cut, Extended。将“显示条件”留空即可在所有版本上显示。隐藏优先。",
   "settings.overlays.genreValuesHelp":
     "按 Scryer 显示的类型名称，以逗号分隔，例如 Science Fiction, Comedy。将“显示条件”留空即可在所有类型上显示。隐藏优先。",
+  "settings.overlays.badgeKindContentRating":
+    "内容分级",
+  "settings.overlays.badgeKindNetwork":
+    "电视网",
+  "settings.overlays.badgeKindStudio":
+    "制片公司",
+  "settings.overlays.badgeKindAspectRatio":
+    "宽高比",
+  "settings.overlays.badgeKindFrameRate":
+    "帧率",
+  "settings.overlays.badgeKindBitDepth":
+    "位深",
+  "settings.overlays.conditionFieldOriginalLanguage":
+    "原始语言",
+  "settings.overlays.conditionFieldCountry":
+    "国家/地区",
+  "settings.overlays.conditionFieldUserTag":
+    "标签",
+  "settings.overlays.conditionFieldList":
+    "列表",
+  "settings.overlays.namesValuesHelp":
+    "按 Scryer 显示的名称，以逗号分隔，例如 HBO, A24。将“显示条件”留空即可对任何值显示。隐藏优先。",
+  "settings.overlays.codeValuesHelp":
+    "两个或三个字母的代码，以逗号分隔，例如 en, ja。将“显示条件”留空即可对任何值显示。隐藏优先。",
   "settings.overlays.positionX": "X",
   "settings.overlays.positionY": "Y",
   "settings.overlays.width": "宽度",

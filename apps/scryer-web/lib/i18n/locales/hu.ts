@@ -8945,6 +8945,30 @@ const hu: LocaleDictionary = {
     "Változatnevek vesszővel elválasztva, például Director's Cut, Extended. Ha a Megjelenítés, ha mezőt üresen hagyja, minden változatnál megjelenik. Az elrejtés az erősebb.",
   "settings.overlays.genreValuesHelp":
     "Műfajnevek úgy, ahogy a Scryer megjeleníti őket, vesszővel elválasztva, például Science Fiction, Comedy. Ha a Megjelenítés, ha mezőt üresen hagyja, minden műfajnál megjelenik. Az elrejtés az erősebb.",
+  "settings.overlays.badgeKindContentRating":
+    "Korhatár-besorolás",
+  "settings.overlays.badgeKindNetwork":
+    "Csatorna",
+  "settings.overlays.badgeKindStudio":
+    "Stúdió",
+  "settings.overlays.badgeKindAspectRatio":
+    "Képarány",
+  "settings.overlays.badgeKindFrameRate":
+    "Képkockasebesség",
+  "settings.overlays.badgeKindBitDepth":
+    "Bitmélység",
+  "settings.overlays.conditionFieldOriginalLanguage":
+    "Eredeti nyelv",
+  "settings.overlays.conditionFieldCountry":
+    "Ország",
+  "settings.overlays.conditionFieldUserTag":
+    "Címke",
+  "settings.overlays.conditionFieldList":
+    "Lista",
+  "settings.overlays.namesValuesHelp":
+    "Nevek úgy, ahogy a Scryer megjeleníti őket, vesszővel elválasztva, például HBO, A24. Ha a Megjelenítés, ha mezőt üresen hagyja, minden értéknél megjelenik. Az elrejtés az erősebb.",
+  "settings.overlays.codeValuesHelp":
+    "Két- vagy hárombetűs kódok vesszővel elválasztva, például en, ja. Ha a Megjelenítés, ha mezőt üresen hagyja, minden értéknél megjelenik. Az elrejtés az erősebb.",
   "settings.overlays.positionX": "X",
   "settings.overlays.positionY": "Y",
   "settings.overlays.width": "Szélesség",
