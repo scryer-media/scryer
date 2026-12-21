@@ -2,7 +2,7 @@ use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use scryer_application::{
     AppError, AppResult, CatalogDiscoveryCandidatesRecord, CatalogDiscoverySectionCandidatesRecord,
-    DiscoveryCanonicalTagFilterOption, DiscoveryContentRating, DiscoveryContextIncrementalCommit,
+    DiscoveryCanonicalTagFilterOption, DiscoveryContextIncrementalCommit,
     DiscoveryContextSnapshotCommit, DiscoveryExternalIdRecord, DiscoveryFacetRecord,
     DiscoveryHomeCandidate, DiscoveryHomeFilterOptions, DiscoveryHomeFilters,
     DiscoveryHomeSectionCandidatesRecord, DiscoveryItemLibraryProvenanceRecord,
@@ -20,6 +20,7 @@ use std::collections::{HashMap, HashSet};
 use std::time::Instant;
 use tracing::debug;
 
+use super::condition_sql::DISCOVERY_CONTENT_RATINGS;
 use super::rank_blob::{
     MAX_BLOB_BYTES, RankBlobError, components_or_none, decode_rank_blob, encode_rank_blob,
 };
@@ -7361,9 +7362,9 @@ mod tests {
     use super::*;
     use chrono::Utc;
     use scryer_application::{
-        AppError, DISCOVERY_DEFAULT_SCOPE_KEY, DiscoveryContentCertification, DiscoveryItemsQuery,
-        DiscoveryItemsStorageQuery, DiscoveryRankComponentKind, DiscoveryRankComponentSource,
-        TitleExternalRating,
+        AppError, DISCOVERY_DEFAULT_SCOPE_KEY, DiscoveryContentCertification,
+        DiscoveryContentRating, DiscoveryItemsQuery, DiscoveryItemsStorageQuery,
+        DiscoveryRankComponentKind, DiscoveryRankComponentSource, TitleExternalRating,
     };
     use scryer_domain::{CanonicalMediaTag, Id};
     use scryer_infrastructure_datastore::postgres::PostgresServices;

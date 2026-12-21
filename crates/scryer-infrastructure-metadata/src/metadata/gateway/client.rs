@@ -5022,7 +5022,6 @@ mod tests {
             graphql_docs::DISCOVER_PUBLIC_FEED_QUERY,
             graphql_docs::DISCOVERY_CONTEXT_SNAPSHOT_PAGE_QUERY,
             graphql_docs::DISCOVERY_CONTEXT_CHANGES_QUERY,
-            graphql_docs::COLLECTION_COMPLETIONS_QUERY,
             graphql_docs::TITLE_RECOMMENDATIONS_QUERY,
         ];
 
@@ -5045,7 +5044,6 @@ mod tests {
             graphql_docs::DISCOVER_PUBLIC_FEED_QUERY,
             graphql_docs::DISCOVERY_CONTEXT_SNAPSHOT_PAGE_QUERY,
             graphql_docs::DISCOVERY_CONTEXT_CHANGES_QUERY,
-            graphql_docs::COLLECTION_COMPLETIONS_QUERY,
             graphql_docs::TITLE_RECOMMENDATIONS_QUERY,
         ];
 
@@ -5061,7 +5059,6 @@ mod tests {
             graphql_docs::DISCOVER_PUBLIC_FEED_QUERY,
             graphql_docs::DISCOVERY_CONTEXT_SNAPSHOT_PAGE_QUERY,
             graphql_docs::DISCOVERY_CONTEXT_CHANGES_QUERY,
-            graphql_docs::COLLECTION_COMPLETIONS_QUERY,
             graphql_docs::TITLE_RECOMMENDATIONS_QUERY,
             graphql_docs::GET_MOVIE_QUERY,
             graphql_docs::METADATA_BULK_QUERY,
@@ -5106,7 +5103,6 @@ mod tests {
             graphql_docs::DISCOVER_PUBLIC_FEED_QUERY,
             graphql_docs::DISCOVERY_CONTEXT_SNAPSHOT_PAGE_QUERY,
             graphql_docs::DISCOVERY_CONTEXT_CHANGES_QUERY,
-            graphql_docs::COLLECTION_COMPLETIONS_QUERY,
             graphql_docs::TITLE_RECOMMENDATIONS_QUERY,
             graphql_docs::GET_MOVIE_QUERY,
             graphql_docs::METADATA_BULK_QUERY,
@@ -5124,7 +5120,6 @@ mod tests {
             graphql_docs::DISCOVER_PUBLIC_FEED_QUERY,
             graphql_docs::DISCOVERY_CONTEXT_SNAPSHOT_PAGE_QUERY,
             graphql_docs::DISCOVERY_CONTEXT_CHANGES_QUERY,
-            graphql_docs::COLLECTION_COMPLETIONS_QUERY,
             graphql_docs::TITLE_RECOMMENDATIONS_QUERY,
         ] {
             assert!(!query.contains("resolved_title_id"));

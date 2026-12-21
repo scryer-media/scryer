@@ -7,9 +7,9 @@
 //! `discovery_title_metadata_external_ratings` and
 //! `discovery_title_metadata_tags`. Age ratings read the certification index
 //! of `discovery_title_content_certifications`; the minimum age and the
-//! certification level walk that table's and
-//! `discovery_title_content_ratings`' primary keys. Nothing here orders rows: the conditions only
-//! narrow what a read returns.
+//! certification level walk that table's and `discovery_title_content_ratings`'
+//! primary keys. Nothing here orders rows: the conditions only narrow what a
+//! read returns.
 
 use scryer_application::{
     DiscoveryConditions, DiscoveryNumberCondition, DiscoveryNumberField, DiscoveryTextCondition,
@@ -89,15 +89,11 @@ pub(super) fn push_discovery_condition_clauses(
     }
 
     for condition in &conditions.numbers {
-        clauses.push(number_clause(condition, dialect, args));
+        clauses.push(number_clause(condition, args));
     }
 }
 
-fn number_clause(
-    condition: &DiscoveryNumberCondition,
-    dialect: TitleCatalogSqlDialect,
-    args: &mut Vec<SqlArg>,
-) -> String {
+fn number_clause(condition: &DiscoveryNumberCondition, args: &mut Vec<SqlArg>) -> String {
     let subject = match condition.field {
         DiscoveryNumberField::MinimumAge => minimum_age_expression(&DISCOVERY_CONTENT_RATINGS),
         DiscoveryNumberField::CertificationLevel => {
