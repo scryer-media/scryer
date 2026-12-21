@@ -27,6 +27,9 @@ const DISCOVERY_DIAGNOSTIC_RETENTION_DAYS: i64 = 30;
 const TITLE_IMAGE_BLOB_GC_BATCH_SIZE: u32 = 100;
 const TITLE_IMAGE_BLOB_GC_MAX_BATCHES: usize = 10;
 const RECYCLE_BIN_BATCH_MAX_ITEMS: usize = 250;
+/// Entries of one bin named in the log when their purge fails. A pass that
+/// fails more of them reports the rest as one count.
+const RECYCLE_PURGE_FAILURE_LOG_LIMIT: u32 = 10;
 /// Pre-flight traces left by older builds, removed per transaction.
 const PREFLIGHT_TRACE_PURGE_BATCH_SIZE: usize = 500;
 /// Batches per housekeeping pass, so one pass holds the writer for a bounded
@@ -496,6 +499,8 @@ impl AppUseCase {
 
     /// Purge the expired entries of one bin, and every entry of a recorded
     /// deleted title whose library the bin serves. The bin is listed once.
+    /// An entry that cannot be removed stays for a later pass and does not
+    /// hold up the others.
     async fn purge_expired_recycle_entries(
         &self,
         media_root: &str,
@@ -520,6 +525,7 @@ impl AppUseCase {
             }
         }
         let mut purged = 0u32;
+        let mut failed = 0u32;
         for entry in entries {
             if let Some(title_id) = entry
                 .manifest
@@ -566,7 +572,7 @@ impl AppUseCase {
                 );
                 continue;
             };
-            if self
+            match self
                 .purge_recycle_entry_after_validation(
                     media_root,
                     config,
@@ -574,9 +580,21 @@ impl AppUseCase {
                     DomainEventActor::system(),
                     &mut upgrades,
                 )
-                .await?
+                .await
             {
-                purged += 1;
+                Ok(true) => purged += 1,
+                Ok(false) => {}
+                Err(error) => {
+                    failed += 1;
+                    if failed <= RECYCLE_PURGE_FAILURE_LOG_LIMIT {
+                        warn!(
+                            media_root = %media_root,
+                            path = %entry.entry_dir.display(),
+                            error = %error,
+                            "failed to purge an expired recycle entry"
+                        );
+                    }
+                }
             }
         }
         // An entry quarantined because nothing in the library covered what
@@ -593,13 +611,26 @@ impl AppUseCase {
             {
                 Ok(true) => purged += 1,
                 Ok(false) => {}
-                Err(error) => warn!(
-                    media_root = %media_root,
-                    path = %entry.entry_dir.display(),
-                    error = %error,
-                    "failed to purge a quarantined recycle entry the library now covers"
-                ),
+                Err(error) => {
+                    failed += 1;
+                    if failed <= RECYCLE_PURGE_FAILURE_LOG_LIMIT {
+                        warn!(
+                            media_root = %media_root,
+                            path = %entry.entry_dir.display(),
+                            error = %error,
+                            "failed to purge a quarantined recycle entry the library now covers"
+                        );
+                    }
+                }
             }
+        }
+        if failed > RECYCLE_PURGE_FAILURE_LOG_LIMIT {
+            warn!(
+                media_root = %media_root,
+                failed,
+                logged = RECYCLE_PURGE_FAILURE_LOG_LIMIT,
+                "more recycle entries failed to purge than were logged"
+            );
         }
         Ok(purged)
     }
@@ -678,7 +709,7 @@ impl AppUseCase {
                 Ok(n) => recycled_purged += n,
                 Err(e) => {
                     recorded.keep_libraries(&bin_libraries);
-                    info!(error = %e, media_root = %media_root, "recycle bin purge failed")
+                    warn!(error = %e, media_root = %media_root, "recycle bin purge failed")
                 }
             }
         }
