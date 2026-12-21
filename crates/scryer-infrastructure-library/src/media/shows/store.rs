@@ -25,9 +25,10 @@ use crate::media::title_credits::{load_movie_entity_credits, replace_movie_entit
 // rather than a second copy that could drift from them.
 use crate::media::titles::owned_probe;
 use crate::media::titles::store::catalog_conditions::text_like_test;
+use crate::media::titles::store::settings_rows::{LabelOwner, MissingLabels, replace_labels_tx};
 use crate::media::titles::store::{
     TitleCatalogSqlDialect, apply_user_tag_patch, build_title_catalog_condition_sql,
-    replace_label_memberships_tx, title_catalog_dialect_for_datastore,
+    title_catalog_dialect_for_datastore,
 };
 use crate::queries::sql_runtime::{
     SqlArg, SqlExec, SqlRow, SqlRuntime, SqlTarget, SqlTx, StoreDatastore,
@@ -355,12 +356,12 @@ impl ShowRepository for ShowStore {
                             })?;
                     let mut tags = existing.tags.clone();
                     apply_user_tag_patch(&mut tags, &add, &remove)?;
-                    replace_label_memberships_tx(
+                    replace_labels_tx(
                         tx,
-                        "series_movie_link_tags",
-                        "series_movie_link_id",
+                        LabelOwner::SeriesMovieLink,
                         &link_id,
                         &tags,
+                        MissingLabels::Register,
                     )
                     .await?;
                     tx.execute(
@@ -1354,6 +1355,17 @@ async fn upsert_series_movie_link_tx(
         }
     }
 
+    // The insert below also lands on a link that has this id under another
+    // series or movie, and that one is not new either.
+    let is_new = !link.tags.is_empty()
+        && SqlRuntime::fetch_optional(
+            SqlExec::Tx(tx),
+            "SELECT id FROM series_movie_links WHERE id = {}",
+            &[SqlArg::Text(link.id.clone())],
+        )
+        .await?
+        .is_none();
+
     tx.execute(
         "INSERT INTO series_movie_links (
              id, series_title_id, movie_entity_id, placement, narrative_order, after_season,
@@ -1384,7 +1396,8 @@ async fn upsert_series_movie_link_tx(
              updated_at = excluded.updated_at",
         // Labels are not written here. This upsert is the metadata-sync
         // write, and operator label membership is not something a provider
-        // reports; a link created with labels gets them below, once.
+        // reports. Only a link this call creates takes the labels it came
+        // with; an existing one keeps what the operator left, also nothing.
         &[
             SqlArg::Text(link.id.clone()),
             SqlArg::Text(link.series_title_id.clone()),
@@ -1409,26 +1422,15 @@ async fn upsert_series_movie_link_tx(
         ],
     )
     .await?;
-    if !link.tags.is_empty() {
-        // Freshness check on the rows about to be written.
-        let has_labels = SqlRuntime::fetch_optional(
-            SqlExec::Tx(tx),
-            "SELECT 1 AS present FROM series_movie_link_tags \
-              WHERE series_movie_link_id = {} LIMIT 1",
-            &[SqlArg::Text(link.id.clone())],
+    if is_new {
+        replace_labels_tx(
+            tx,
+            LabelOwner::SeriesMovieLink,
+            &link.id,
+            &link.tags,
+            MissingLabels::Register,
         )
-        .await?
-        .is_some();
-        if !has_labels {
-            replace_label_memberships_tx(
-                tx,
-                "series_movie_link_tags",
-                "series_movie_link_id",
-                &link.id,
-                &link.tags,
-            )
-            .await?;
-        }
+        .await?;
     }
 
     load_series_movie_link_tx(tx, &link.id)
