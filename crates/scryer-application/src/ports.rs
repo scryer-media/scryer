@@ -16684,6 +16684,9 @@ pub trait DownloadClient: Send + Sync {
         self.list_history().await
     }
 
+    /// One page of the history, newest first. A client whose service can page
+    /// its history overrides this; the default reads the whole history and
+    /// keeps only the page, without holding the rest.
     async fn list_history_page(
         &self,
         offset: usize,
@@ -16693,8 +16696,10 @@ pub trait DownloadClient: Send + Sync {
             return Ok(Vec::new());
         }
 
-        let items = self.list_history().await?;
-        Ok(items.into_iter().skip(offset).take(limit).collect())
+        let mut items = self.list_history().await?;
+        let start = offset.min(items.len());
+        let end = start.saturating_add(limit).min(items.len());
+        Ok(items.drain(start..end).collect())
     }
 
     async fn list_history_page_with_feedback_scope(

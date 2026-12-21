@@ -446,7 +446,7 @@ impl HttpStateStore {
                 )));
             }
         };
-        let document: HttpQueueDocument = serde_json::from_slice(&bytes).map_err(|error| {
+        let document: HttpQueueDocument = scryer_codec::json::from_slice(&bytes).map_err(|error| {
             AppError::Repository(format!(
                 "the HTTP downloader's queue at {} is unreadable ({error}); it was left untouched",
                 self.path.display()
@@ -582,7 +582,7 @@ impl HttpStateStore {
                 return None;
             }
         };
-        match serde_json::from_slice(&bytes) {
+        match scryer_codec::json::from_slice(&bytes) {
             Ok(progress) => Some(progress),
             Err(error) => {
                 tracing::warn!(path = %path.display(), error = %error, "HTTP downloader ignored an unreadable progress file");

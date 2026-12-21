@@ -206,7 +206,7 @@ impl TorboxRecordStore {
                 )));
             }
         };
-        let document: TorboxRecordDocument = serde_json::from_slice(&bytes).map_err(|error| {
+        let document: TorboxRecordDocument = scryer_codec::json::from_slice(&bytes).map_err(|error| {
             AppError::Repository(format!(
                 "the TorBox client's records at {} are unreadable ({error}); they were left untouched",
                 self.path.display()

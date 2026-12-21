@@ -1,5 +1,6 @@
 mod http;
 mod infinidysk;
+mod json_scalar;
 mod nzbget;
 mod router;
 mod sabnzbd;
@@ -224,7 +225,7 @@ fn parse_download_client_config_json(raw: &str) -> AppResult<Value> {
     if trimmed.is_empty() {
         return Ok(json!({}));
     }
-    serde_json::from_str::<Value>(trimmed).map_err(|error| {
+    scryer_codec::json::from_str::<Value>(trimmed).map_err(|error| {
         AppError::validation_refused(
             crate::error_reasons::ACQUISITION_DOWNLOAD_CLIENT_CONFIG_INVALID,
             format!("invalid download client config JSON: {error}"),
@@ -336,6 +337,15 @@ impl StagedNzbLease {
             _permit: permit,
         }
     }
+}
+
+/// A download-client reply body as text, the way reading it with reqwest's
+/// `text()` always has in this build (reqwest without its `charset`
+/// feature): invalid UTF-8 is replaced, never refused, and a declared
+/// Content-Type charset is not consulted. A valid body is not copied.
+fn reply_text(bytes: Vec<u8>) -> String {
+    String::from_utf8(bytes)
+        .unwrap_or_else(|error| String::from_utf8_lossy(error.as_bytes()).into_owned())
 }
 
 pub fn extract_i64_value(value: Option<&Value>) -> Option<i64> {
