@@ -743,7 +743,7 @@ mod tests {
 
     use super::{
         DomainEventPayloadEncoder, ImportColumnKind, ImportColumnRule,
-        ReleaseDecisionExplanationEncoder, blob_value, legacy_json_value,
+        ReleaseDecisionExplanationEncoder, blob_value,
         normalize_domain_event_import_object, normalize_import_object_for_target,
         normalize_release_decision_import_object, normalize_title_import_object,
         strip_nonportable_backup_fields, validate_restore_manifest_table_set,
