@@ -257,3 +257,36 @@ fn history_reads_and_decodes_far_past_the_queue_listing_bound() {
         assert_eq!(method.reply_limit(), 32 * 1024 * 1024, "{method}");
     }
 }
+
+/// Peak heap a history decode holds beyond its reply body, in bytes.
+fn decode_peak(body: &str, selection: HistorySelection) -> usize {
+    let base = crate::test_alloc::reset_peak();
+    let kept = decode_nzbget_history(body, selection).unwrap().len();
+    let peak = crate::test_alloc::peak();
+    assert!(kept <= 10);
+    peak.saturating_sub(base)
+}
+
+#[test]
+fn history_selection_holds_flat_memory_as_the_history_grows() {
+    let history = |count: i64| {
+        let entries: Vec<String> = (1..=count)
+            .map(|id| entry_json(id, Some(1_700_000_000 + id)))
+            .collect();
+        listing(&entries)
+    };
+    let small = history(2_000);
+    let large = history(40_000);
+    assert!(large.len() > small.len() * 15);
+
+    for selection in [HistorySelection::Newest(10), HistorySelection::Job(1_500)] {
+        let small_peak = decode_peak(&small, selection);
+        let large_peak = decode_peak(&large, selection);
+        // Twenty times the entries; what the decode holds stays the same
+        // apart from allocator noise, far below one entry per row.
+        assert!(
+            large_peak <= small_peak + 64 * 1024,
+            "{selection:?}: {small_peak} bytes for 2,000 entries, {large_peak} for 40,000"
+        );
+    }
+}
