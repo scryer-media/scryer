@@ -1256,25 +1256,6 @@ pub(super) fn contains_case_insensitive(values: &[String], candidate: &str) -> b
         .any(|value| value.eq_ignore_ascii_case(candidate))
 }
 
-pub(super) fn collect_json_text_values(value: &JsonValue, values: &mut Vec<String>) {
-    match value {
-        JsonValue::String(value) => values.push(value.clone()),
-        JsonValue::Number(value) => values.push(value.to_string()),
-        JsonValue::Bool(value) => values.push(value.to_string()),
-        JsonValue::Array(items) => {
-            for item in items {
-                collect_json_text_values(item, values);
-            }
-        }
-        JsonValue::Object(object) => {
-            for value in object.values() {
-                collect_json_text_values(value, values);
-            }
-        }
-        JsonValue::Null => {}
-    }
-}
-
 /// SMG decides whether a signal is strong enough to back a rail
 /// (`rail_eligible`); Scryer only checks that it is a theme signal for this
 /// label, so SMG can retune admission without a Scryer release.

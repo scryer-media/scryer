@@ -590,6 +590,42 @@ pub struct DiscoveryExternalId {
 pub type DiscoveryContentCertification = crate::types::ContentCertification;
 pub type DiscoveryContentRating = crate::types::ContentRating;
 
+/// One provider tag on a discovery title: SMG's `DiscoverySourceTag`.
+///
+/// The discovery documents select only the fields kept here. `category` is
+/// the provider's own vocabulary (`genre`, `keyword`, `tag` and so on), which
+/// Scryer stores and shows but never decides on, so it stays text.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
+pub struct DiscoverySourceTag {
+    pub source: String,
+    pub category: String,
+    pub key: String,
+    pub name: String,
+}
+
+/// One chart a discovery title appears on: SMG's `DiscoveryChartSignal`,
+/// reduced to the chart's identity, which is all Scryer keeps.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
+pub struct DiscoveryChartSignal {
+    pub chart_key: String,
+}
+
+/// One watch provider offering a discovery title: SMG's
+/// `DiscoveryProviderSignal`, reduced to the provider's identity.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
+pub struct DiscoveryProviderSignal {
+    pub key: String,
+}
+
+/// One named contribution to SMG's ranking of a discovery title:
+/// SMG's `DiscoveryRankComponent`. Names are SMG's diagnostic labels and
+/// carry free parts (target keys, sources), so they stay text.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
+pub struct DiscoveryRankComponent {
+    pub name: String,
+    pub value: f64,
+}
+
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
 pub struct DiscoveryTitle {
     pub target_key: String,
@@ -625,9 +661,9 @@ pub struct DiscoveryTitle {
     pub status_tags: Vec<String>,
     pub background_url: String,
     #[serde(default)]
-    pub source_tags: Vec<serde_json::Value>,
+    pub source_tags: Vec<DiscoverySourceTag>,
     #[serde(default)]
-    pub canonical_tags: Vec<serde_json::Value>,
+    pub canonical_tags: Vec<CanonicalMediaTag>,
     #[serde(default)]
     pub affinity_signals: Vec<crate::ports::DiscoveryAffinitySignalRecord>,
     #[serde(default)]
@@ -641,11 +677,11 @@ pub struct DiscoveryTitle {
     #[serde(default)]
     pub relation_subtypes: Vec<String>,
     #[serde(default)]
-    pub chart_signals: Vec<serde_json::Value>,
+    pub chart_signals: Vec<DiscoveryChartSignal>,
     #[serde(default)]
-    pub provider_signals: Vec<serde_json::Value>,
+    pub provider_signals: Vec<DiscoveryProviderSignal>,
     #[serde(default)]
-    pub rank_components: Vec<serde_json::Value>,
+    pub rank_components: Vec<DiscoveryRankComponent>,
     pub source_count: i32,
     pub edge_count: i32,
     pub relation_count: i32,

@@ -314,7 +314,7 @@ pub use ports::{
     MediaRequestUpdateResult, SeriesMovieExternalIdLookupMatch, SeriesMovieTmdbMatch,
     SubtitleSyncClient, SubtitleSyncJob, TitleArtworkUrlUpdate, TitleDeletePreviewInfo,
     TitleExternalIdLookup, TitleExternalIdLookupMatch, TitleExternalIdPresence,
-    TitleExternalIdPresenceLookup, UserUiSettingsRepository,
+    TitleExternalIdPresenceLookup, UserUiSettingsRepository, parse_legacy_rank_component_value,
 };
 pub(crate) mod normalize;
 pub use acquisition::submission::describe_acquisition_metrics;
@@ -724,23 +724,24 @@ pub use library::user_delete::{
 };
 pub use library_scan::{
     AnimeEpisodeMapping, AnimeMapping, AnimeMovie, BulkArtworkUrlResult, BulkMetadataResult,
-    DiscoveryCollectionCompletionInput, DiscoveryCollectionCompletionResult,
+    DiscoveryChartSignal, DiscoveryCollectionCompletionInput, DiscoveryCollectionCompletionResult,
     DiscoveryContentCertification, DiscoveryContentRating, DiscoveryContextChangeType,
     DiscoveryContextChangedSubjectInput, DiscoveryContextChangesInput,
     DiscoveryContextChangesResult, DiscoveryContextMediumMixInput,
     DiscoveryContextSnapshotAckResult, DiscoveryContextSnapshotPageResult,
     DiscoveryContextSnapshotStatusResult, DiscoveryContextSnapshotSubmitInput,
     DiscoveryContextSnapshotSubmitResult, DiscoveryDashboardResult, DiscoveryDashboardSection,
-    DiscoveryExternalIdInput, DiscoveryFacet, DiscoveryPublicFeedInput, DiscoveryRatingProvenance,
-    DiscoveryRelatedGroup, DiscoveryRelatedResult, DiscoverySnapshotFacetGroup,
-    DiscoverySnapshotFacetValue, DiscoverySubjectInput, DiscoveryTitle, EpisodeArtworkUrls,
-    EpisodeMetadata, LibraryDirectoryScanResult, LibraryFile, LibraryFileBatch,
-    LibraryFileBatchReceiver, LibraryGraphAxis, LibraryGraphGatewayCluster,
-    LibraryGraphGatewayEdge, LibraryGraphGatewayInput, LibraryGraphGatewayNode,
-    LibraryGraphGatewayResult, LibraryScanSummary, LibraryScanner, MetadataGateway,
-    MetadataSearchItem, MetadataSearchQuery, MovieMetadata, MovieTitleBulkResult, MovieTitleRef,
-    MultiMetadataSearchResult, RichMetadataSearchItem, SeasonMetadata, SeriesArtworkUrls,
-    SeriesMetadata, SeriesTitleBulkResult, SeriesTitleRef, TitleArtworkUrls, TitleExternalRef,
+    DiscoveryExternalIdInput, DiscoveryFacet, DiscoveryProviderSignal, DiscoveryPublicFeedInput,
+    DiscoveryRankComponent, DiscoveryRatingProvenance, DiscoveryRelatedGroup,
+    DiscoveryRelatedResult, DiscoverySnapshotFacetGroup, DiscoverySnapshotFacetValue,
+    DiscoverySourceTag, DiscoverySubjectInput, DiscoveryTitle, EpisodeArtworkUrls, EpisodeMetadata,
+    LibraryDirectoryScanResult, LibraryFile, LibraryFileBatch, LibraryFileBatchReceiver,
+    LibraryGraphAxis, LibraryGraphGatewayCluster, LibraryGraphGatewayEdge,
+    LibraryGraphGatewayInput, LibraryGraphGatewayNode, LibraryGraphGatewayResult,
+    LibraryScanSummary, LibraryScanner, MetadataGateway, MetadataSearchItem, MetadataSearchQuery,
+    MovieMetadata, MovieTitleBulkResult, MovieTitleRef, MultiMetadataSearchResult,
+    RichMetadataSearchItem, SeasonMetadata, SeriesArtworkUrls, SeriesMetadata,
+    SeriesTitleBulkResult, SeriesTitleRef, TitleArtworkUrls, TitleExternalRef,
     TitleRecommendationsInput, TitleResolution,
 };
 pub use library_scan_progress::{
