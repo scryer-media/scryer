@@ -506,6 +506,33 @@ async fn render_then_rebuild_only_when_inputs_change(
         overlays.reconcile_in(&plain_pass()).await.unwrap().rendered,
         1
     );
+
+    // Genres are read primary first, other tags left out, and a template
+    // that names no genre field is not redrawn when they arrive.
+    exec(
+        &datastore,
+        "INSERT INTO title_metadata_tags
+            (title_id, tag_key, category, name, confidence, affinity_signals_json, is_adult, is_spoiler, sort_index)
+         VALUES
+            ('title-1', 'canonical:genre:drama', 'genre', 'Drama', NULL, '[]', 0, 0, 1),
+            ('title-1', 'canonical:theme:space', 'theme', 'Space', NULL, '[]', 0, 0, 0),
+            ('title-1', 'canonical:genre:science-fiction', 'genre', 'Science Fiction', NULL, '[]', 0, 0, 0)",
+        vec![],
+    )
+    .await;
+    let inputs = store.load_inputs(TITLE).await.unwrap().unwrap();
+    assert_eq!(
+        inputs
+            .genres
+            .iter()
+            .map(|genre| (genre.token.as_str(), genre.name.as_str()))
+            .collect::<Vec<_>>(),
+        [("science-fiction", "Science Fiction"), ("drama", "Drama")]
+    );
+    assert_eq!(
+        overlays.reconcile_in(&plain_pass()).await.unwrap().rendered,
+        0
+    );
     let state = store.state_of(TITLE).await.unwrap().unwrap();
     let current = state.output_hash.clone().unwrap();
 

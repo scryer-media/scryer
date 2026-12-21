@@ -8831,6 +8831,7 @@ const sr: LocaleDictionary = {
   "settings.overlays.badgeKindHdr": "HDR",
   "settings.overlays.badgeKindAudio": "Звук",
   "settings.overlays.badgeKindEdition": "Верзија",
+  "settings.overlays.badgeKindGenre": "Жанр",
   "settings.overlays.badgeKindStatus": "Статус серије",
   "settings.overlays.badgeKindRatings": "Оцене",
   "settings.overlays.ratingSources": "Извори",
@@ -8907,6 +8908,8 @@ const sr: LocaleDictionary = {
   "settings.overlays.conditionNever": "Никада",
   "settings.overlays.editionValuesHelp":
     "Називи верзија, одвојени зарезима, на пример Director's Cut, Extended. Оставите „Прикажи када“ празно да се приказује за сваку верзију. Сакривање има предност.",
+  "settings.overlays.genreValuesHelp":
+    "Називи жанрова онако како их Scryer приказује, одвојени зарезима, на пример Science Fiction, Comedy. Оставите „Прикажи када“ празно да се приказује за сваки жанр. Сакривање има предност.",
   "settings.overlays.positionX": "X",
   "settings.overlays.positionY": "Y",
   "settings.overlays.width": "Ширина",

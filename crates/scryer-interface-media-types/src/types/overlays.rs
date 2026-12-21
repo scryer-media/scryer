@@ -693,6 +693,8 @@ pub struct PreviewOverlayTemplateInput {
     pub video_codec: Option<String>,
     /// A source token from `sampleOptions.source`.
     pub source: Option<String>,
+    /// Genre names, comma separated, primary first.
+    pub genre: Option<String>,
     /// Days until a lifecycle rule deletes the title, from 0 (today) up to
     /// 9999. No countdown when null.
     pub lifecycle_days_left: Option<u32>,
@@ -737,6 +739,7 @@ impl PreviewOverlayTemplateInput {
             series_status: self.series_status.clone(),
             video_codec: self.video_codec.clone(),
             source: self.source.clone(),
+            genre: self.genre.clone(),
             lifecycle_days_left: self.lifecycle_days_left,
         }
     }
@@ -763,6 +766,8 @@ pub struct OverlayTemplateThumbnailsInput {
     pub video_codec: Option<String>,
     /// A source token from `sampleOptions.source`.
     pub source: Option<String>,
+    /// Genre names, comma separated, primary first.
+    pub genre: Option<String>,
 }
 
 impl OverlayTemplateThumbnailsInput {
@@ -776,6 +781,7 @@ impl OverlayTemplateThumbnailsInput {
             series_status: self.series_status.clone(),
             video_codec: self.video_codec.clone(),
             source: self.source.clone(),
+            genre: self.genre.clone(),
             lifecycle_days_left: None,
         }
     }

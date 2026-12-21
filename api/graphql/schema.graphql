@@ -27639,6 +27639,10 @@ input OverlayTemplateThumbnailsInput {
 	A source token from `sampleOptions.source`.
 	"""
 	source: String
+	"""
+	Genre names, comma separated, primary first.
+	"""
+	genre: String
 }
 
 """
@@ -29680,6 +29684,10 @@ input PreviewOverlayTemplateInput {
 	A source token from `sampleOptions.source`.
 	"""
 	source: String
+	"""
+	Genre names, comma separated, primary first.
+	"""
+	genre: String
 	"""
 	Days until a lifecycle rule deletes the title, from 0 (today) up to
 	9999. No countdown when null.

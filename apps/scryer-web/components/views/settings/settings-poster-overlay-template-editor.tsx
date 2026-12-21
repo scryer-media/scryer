@@ -57,6 +57,7 @@ import {
   clampElement,
   conditionFieldsFor,
   editionToken,
+  genreToken,
   elementBounds,
   formatBadgeCondition,
   newElement,
@@ -228,6 +229,8 @@ export function SettingsPosterOverlayTemplateEditor({
         return t("settings.overlays.badgeKindAudio");
       case "edition":
         return t("settings.overlays.badgeKindEdition");
+      case "genre":
+        return t("settings.overlays.badgeKindGenre");
       case "status":
         return t("settings.overlays.badgeKindStatus");
       case "codec":
@@ -676,6 +679,14 @@ function describeTextFields(
         `${t("settings.overlays.badgeKindRatings")} · ${source.label}`,
       ]);
     }
+    const genres = sample.genre
+      .split(",")
+      .map((name) => name.trim())
+      .filter((name) => genreToken(name).length > 0);
+    const genreKind = t("settings.overlays.badgeKindGenre");
+    described.set("genre_label", [genreKind, genres[0]]);
+    described.set("genres_label", [genreKind, genres.slice(0, 3).join(" / ")]);
+    described.set("genre", [genreKind, genres.map(genreToken).join(",")]);
     described.set("lifecycle_days_text", [countdown, countdownText(days)]);
     described.set("lifecycle_days_left", [countdown, days]);
     described.set("lifecycle_date", [countdown, "YYYY-MM-DD"]);
@@ -1237,6 +1248,8 @@ function BadgeConditionFields({
         return t("settings.overlays.badgeKindSource");
       case "lifecycle_days_left":
         return t("settings.overlays.badgeKindCountdown");
+      case "genre":
+        return t("settings.overlays.badgeKindGenre");
       default:
         return t("settings.overlays.badgeKindEdition");
     }
@@ -1350,9 +1363,10 @@ function BadgeConditionFields({
         </div>
       ) : null}
 
-      {condition.field === "edition" ? (
+      {condition.field === "edition" || condition.field === "genre" ? (
         <div className="grid gap-3 sm:grid-cols-2">
           <EditionValuesField
+            toToken={condition.field === "genre" ? genreToken : editionToken}
             id={id("show")}
             label={t("settings.overlays.showWhen")}
             placeholder={t("settings.overlays.conditionAll")}
@@ -1363,6 +1377,7 @@ function BadgeConditionFields({
             }
           />
           <EditionValuesField
+            toToken={condition.field === "genre" ? genreToken : editionToken}
             id={id("hide")}
             label={t("settings.overlays.hideWhen")}
             placeholder={t("settings.overlays.conditionNever")}
@@ -1376,13 +1391,17 @@ function BadgeConditionFields({
       <p className={`text-xs ${MUTED_TEXT_CLASS}`}>
         {condition.field === "edition"
           ? t("settings.overlays.editionValuesHelp")
-          : t("settings.overlays.conditionHelp")}
+          : condition.field === "genre"
+            ? t("settings.overlays.genreValuesHelp")
+            : t("settings.overlays.conditionHelp")}
       </p>
     </div>
   );
 }
 
 type EditionValuesFieldProps = {
+  /** The condition value for one typed name. */
+  toToken: (name: string) => string;
   id: string;
   label: string;
   placeholder: string;
@@ -1392,10 +1411,12 @@ type EditionValuesFieldProps = {
 };
 
 /**
- * Edition names, comma separated. Converted to condition values when the box
- * loses focus, so typing "Director's" is not rewritten under the cursor.
+ * Edition or genre names, comma separated. Converted to condition values when
+ * the box loses focus, so typing "Director's" is not rewritten under the
+ * cursor.
  */
 function EditionValuesField({
+  toToken,
   id,
   label,
   placeholder,
@@ -1428,7 +1449,7 @@ function EditionValuesField({
             ...new Set(
               text
                 .split(",")
-                .map(editionToken)
+                .map(toToken)
                 .filter((value) => value.length > 0),
             ),
           ]);
@@ -1837,6 +1858,23 @@ function PreviewPanel({
             onChange={(event) => setSampleField("edition")(event.target.value)}
           />
         </div>
+        {episode ? null : (
+          <div className="space-y-1.5">
+            <Label
+              htmlFor="settings-poster-overlays-sample-genre"
+              className="text-xs"
+            >
+              {t("settings.overlays.badgeKindGenre")}
+            </Label>
+            <Input
+              id="settings-poster-overlays-sample-genre"
+              value={sample.genre}
+              maxLength={80}
+              placeholder={t("settings.overlays.sampleNone")}
+              onChange={(event) => setSampleField("genre")(event.target.value)}
+            />
+          </div>
+        )}
       </div>
     </div>
   );

@@ -8677,6 +8677,7 @@ const en: LocaleDictionary = {
   "settings.overlays.badgeKindHdr": "HDR",
   "settings.overlays.badgeKindAudio": "Audio",
   "settings.overlays.badgeKindEdition": "Edition",
+  "settings.overlays.badgeKindGenre": "Genre",
   "settings.overlays.badgeKindStatus": "Series status",
   "settings.overlays.badgeKindRatings": "Ratings",
   "settings.overlays.ratingSources": "Sources",
@@ -8751,6 +8752,8 @@ const en: LocaleDictionary = {
   "settings.overlays.conditionNever": "Never",
   "settings.overlays.editionValuesHelp":
     "Edition names, separated by commas, for example Director's Cut, Extended. Leave Show when empty to show for every edition. Hide wins.",
+  "settings.overlays.genreValuesHelp":
+    "Genre names as Scryer shows them, separated by commas, for example Science Fiction, Comedy. Leave Show when empty to show for every genre. Hide wins.",
   "settings.overlays.positionX": "X",
   "settings.overlays.positionY": "Y",
   "settings.overlays.width": "Width",
