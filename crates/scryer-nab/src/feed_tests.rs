@@ -1,5 +1,7 @@
 //! One read of a feed body: synthetic documents with explicit expectations.
 
+use scryer_codec::json::JsonErrorKind;
+
 use super::*;
 
 fn options(limit: usize) -> FeedOptions<'static> {
@@ -494,6 +496,30 @@ fn a_json_number_in_a_string_field_fails_the_page() {
             matches!(failure.detail, FeedFailureDetail::Json(_)),
             "{body}"
         );
+    }
+}
+
+#[test]
+fn a_json_failure_keeps_its_kind_and_shows_none_of_the_feed() {
+    for (body, kind) in [
+        (
+            r#"{"channel":{"item":{"title":1917}}}"#,
+            JsonErrorKind::Data,
+        ),
+        (
+            r#"{"channel":{"item":{"title":"hunter2swordfish"x}}}"#,
+            JsonErrorKind::Syntax,
+        ),
+    ] {
+        let detail = failure(body).detail;
+        let FeedFailureDetail::Json(error) = &detail else {
+            panic!("{body}: {detail:?}");
+        };
+        assert_eq!(error.kind(), kind, "{body}");
+        let shown = format!("{detail} {detail:?}");
+        assert!(shown.starts_with("invalid Newznab JSON feed: "), "{shown}");
+        assert!(!shown.contains("1917"), "{shown}");
+        assert!(!shown.contains("swordfish"), "{shown}");
     }
 }
 

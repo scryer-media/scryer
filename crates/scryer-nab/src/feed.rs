@@ -10,6 +10,7 @@ use std::borrow::Cow;
 use std::fmt;
 
 use quick_xml::events::Event;
+use scryer_codec::json::JsonError;
 use scryer_codec::xml::XmlError;
 use serde::Deserialize;
 use serde::de::{self, Deserializer, MapAccess, SeqAccess, Visitor};
@@ -167,7 +168,7 @@ pub(crate) enum FeedFailureDetail {
     /// The JSON document has no `channel`.
     MissingJsonChannel,
     /// The JSON decoder rejected the document.
-    Json(String),
+    Json(JsonError),
     /// The body is larger than a feed read accepts; nothing of it was read.
     TooLarge { bytes: usize, max_bytes: usize },
 }
@@ -1225,7 +1226,7 @@ fn read_json<P: ReadProbe>(
     }
     let parts = match decoded {
         Ok(parts) => parts,
-        Err(error) => return Ok((None, Err(FeedFailureDetail::Json(error.to_string())))),
+        Err(error) => return Ok((None, Err(FeedFailureDetail::Json(error)))),
     };
     let JsonEnvelopeParts {
         channel,
