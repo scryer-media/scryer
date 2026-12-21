@@ -537,6 +537,12 @@ export function TranscodeSshHostsPane({
             idPrefix={idPrefix}
             t={t}
             actions={actions}
+            lastExit={
+              worker.connected &&
+              (host.workerExitReason || host.workerExitMessage)
+                ? workerExitMessage(host, t)
+                : null
+            }
           />
         ) : (
           <div className="flex flex-wrap gap-2">{actions}</div>

@@ -237,6 +237,8 @@ export type TranscodeWorker = {
   enrolmentExpiresAt: string | null;
   lastSeenAt: string | null;
   workerVersion: string | null;
+  /** The worker link version agreed with it when it last connected. */
+  protocolVersion: number | null;
   busy: boolean;
   takesJobs: boolean;
   /** Whether the worker link holds a connection from it now. */
@@ -412,6 +414,7 @@ export const TRANSCODE_WORKER_FIELDS = `
     enrolmentExpiresAt
     lastSeenAt
     workerVersion
+    protocolVersion
     busy
     takesJobs
     connected

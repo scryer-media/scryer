@@ -110,6 +110,11 @@ export function TranscodeLocalWorkerStatus() {
             worker={worker}
             idPrefix={ID}
             t={t}
+            lastExit={
+              connected && status.lastExitReason
+                ? transcodeLocalWorkerExitMessage(status.lastExitReason, t)
+                : null
+            }
             actions={
               <>
                 {worker.status === "SEEN" ? (

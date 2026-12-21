@@ -16,9 +16,17 @@ export function workerIsProbing({ checkIn }: Reported): boolean {
   return checkIn?.healthProblems.includes(TRANSCODE_WORKER_PROBING) ?? false;
 }
 
-/** The health problems the worker reports; still testing is not one. */
-export function workerReportedProblems({ checkIn }: Reported): string[] {
+/**
+ * The health problems the worker reports, without those Scryer judged itself
+ * and lists with their facts; still testing is not a problem.
+ */
+export function workerReportedProblems({
+  checkIn,
+  problems,
+}: Pick<TranscodeWorker, "checkIn" | "problems">): string[] {
   return (checkIn?.healthProblems ?? []).filter(
-    (code) => code !== TRANSCODE_WORKER_PROBING,
+    (code) =>
+      code !== TRANSCODE_WORKER_PROBING &&
+      !problems.some((problem) => problem.code === code),
   );
 }

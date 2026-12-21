@@ -2,6 +2,7 @@ import { Ban, Info, TriangleAlert } from "lucide-react";
 import type { ReactNode } from "react";
 import type { Translate } from "@/components/root/types";
 import { STATUS_TONE_CLASS } from "@/components/views/settings/transcoding/transcode-section-card";
+import { useUiDateTimeFormat } from "@/lib/context/ui-settings-context";
 import type { OpticalDrive } from "@/lib/graphql/optical";
 import type {
   TranscodeWorker,
@@ -9,6 +10,7 @@ import type {
 } from "@/lib/graphql/transcoding";
 import { cn } from "@/lib/utils";
 import { formatBytes } from "@/lib/utils/activity-utils";
+import { formatUiDateTime } from "@/lib/utils/date-format";
 import { selectorId } from "@/lib/utils/dom-ids";
 import {
   OPTICAL_DISC_FORMAT_KEYS,
@@ -144,7 +146,8 @@ export function transcodeWorkerStatus(
 
 /**
  * What a worker last reported: the problems Scryer and the worker found,
- * then its machine, ffmpeg and encoders, then the actions given.
+ * then its version and link, machine, ffmpeg and encoders, then the actions
+ * given.
  */
 export function TranscodeWorkerDetail({
   worker,
@@ -152,6 +155,7 @@ export function TranscodeWorkerDetail({
   t,
   actions,
   opticalDrives = [],
+  lastExit = null,
 }: {
   worker: TranscodeWorker;
   idPrefix: string;
@@ -159,7 +163,10 @@ export function TranscodeWorkerDetail({
   actions: ReactNode;
   /** The worker's optical drives, while optical imports are on. */
   opticalDrives?: readonly WorkerOpticalDrive[];
+  /** Why it last stopped, for a worker Scryer starts itself. */
+  lastExit?: string | null;
 }) {
+  const dateTimeFormat = useUiDateTimeFormat();
   const checkIn = worker.checkIn;
   const probing = workerIsProbing(worker);
   const scratch =
@@ -243,6 +250,32 @@ export function TranscodeWorkerDetail({
             </li>
           ))}
         </ul>
+      ) : null}
+      {checkIn || worker.workerVersion || worker.lastSeenAt || lastExit ? (
+        <dl className="grid gap-x-8 gap-y-3 sm:grid-cols-2 lg:grid-cols-4">
+          <Fact label={t("label.version")} value={worker.workerVersion} />
+          <Fact
+            label={t("transcoding.workers.linkProtocol")}
+            value={worker.protocolVersion?.toString() ?? null}
+          />
+          <Fact
+            label={t("transcoding.workers.lastSeenLabel")}
+            value={
+              worker.lastSeenAt
+                ? formatUiDateTime(worker.lastSeenAt, dateTimeFormat)
+                : null
+            }
+          />
+          <Fact
+            label={t("transcoding.workers.health")}
+            value={
+              checkIn && !probing && !workerHasProblems(worker)
+                ? t("transcoding.workers.healthOk")
+                : null
+            }
+          />
+          <Fact label={t("transcoding.workers.lastExit")} value={lastExit} />
+        </dl>
       ) : null}
       {checkIn ? (
         <dl className="grid gap-x-8 gap-y-3 sm:grid-cols-2 lg:grid-cols-4">
