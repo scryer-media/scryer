@@ -40,7 +40,7 @@ impl UserRepository for UserStore {
         let row = SqlRuntime::fetch_optional(self.datastore.read_exec(),
             "SELECT CAST(value_json AS TEXT) AS state FROM settings_values WHERE id = 'initial-authentication-setup'", &[]).await?;
         row.map(|row| {
-            serde_json::from_str(&row.text("state")?)
+            scryer_codec::json::from_str(&row.text("state")?)
                 .map_err(|_| AppError::Repository("invalid initial authentication state".into()))
         })
         .transpose()
@@ -83,7 +83,7 @@ impl UserRepository for UserStore {
                     "SELECT CAST(value_json AS TEXT) AS state FROM settings_values WHERE id = 'initial-authentication-setup'", &[]).await? else {
                     return Ok(None);
                 };
-                let previous: SetupState = serde_json::from_str(&row.text("state")?)
+                let previous: SetupState = scryer_codec::json::from_str(&row.text("state")?)
                     .map_err(|_| AppError::Repository("invalid initial authentication state".into()))?;
                 if !previous.is_pending() { return Ok(None); }
                 if !transition_initial_auth_tx(tx, &previous, &SetupState::PasswordReplacement { user_id: id.clone() }).await? {
@@ -1183,11 +1183,11 @@ fn row_to_saved_filter(
     let id = row.text("id")?;
     let scope = SavedFilterScope::parse(&row.text("scope")?)
         .ok_or_else(|| AppError::Repository("invalid saved filter scope".into()))?;
-    let conditions = serde_json::from_str(&row.text("conditions_json")?).map_err(|error| {
+    let conditions = scryer_codec::json::from_str(&row.text("conditions_json")?).map_err(|error| {
         AppError::Repository(format!("invalid saved filter conditions: {error}"))
     })?;
     let view = match row.opt_text("view_json")? {
-        Some(view) => Some(serde_json::from_str(&view).map_err(|error| {
+        Some(view) => Some(scryer_codec::json::from_str(&view).map_err(|error| {
             AppError::Repository(format!("invalid saved filter view: {error}"))
         })?),
         None => None,
@@ -2197,7 +2197,7 @@ async fn load_ui_dashboard_layouts(
 /// NULL; text that no longer parses as a JSON object is treated as no settings
 /// so one damaged panel cannot keep the dashboard from loading.
 fn parse_ui_dashboard_panel_settings(value: Option<String>) -> Option<serde_json::Value> {
-    let parsed = serde_json::from_str::<serde_json::Value>(&value?).ok()?;
+    let parsed = scryer_codec::json::from_str::<serde_json::Value>(&value?).ok()?;
     parsed.is_object().then_some(parsed)
 }
 

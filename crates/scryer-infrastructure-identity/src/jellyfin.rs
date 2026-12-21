@@ -7,10 +7,12 @@ use std::collections::HashSet;
 use reqwest::Client;
 use scryer_application::{AppError, AppResult, MediaServerCatalogItem, MediaServerCatalogItemKind};
 use scryer_domain::ExternalId;
-use serde_json::Value;
+use scryer_outbound_http::lenient_object;
+use scryer_outbound_http::lenient::{Entries, List, Object, Signed, Text, Unsigned};
+use serde::Serialize;
 use url::Url;
 
-use crate::catalog_paging::{CatalogPager, CatalogScanLimits, read_catalog_json, take_array};
+use crate::catalog_paging::{CatalogPager, CatalogScanLimits, read_catalog_json};
 
 const SCRYER_PRODUCT: &str = "Scryer";
 const SCRYER_VERSION: &str = env!("CARGO_PKG_VERSION");
@@ -144,18 +146,18 @@ pub(super) async fn scan_catalog(
                 response.status()
             )));
         }
-        let mut page = read_catalog_json(response, limits).await.map_err(|error| {
-            AppError::Repository(format!("invalid Jellyfin catalog response: {error}"))
-        })?;
-        let items = take_array(&mut page, "Items");
+        let page: Object<CatalogPage> = read_catalog_json(response, limits)
+            .await
+            .map_err(|error| {
+                AppError::Repository(format!("invalid Jellyfin catalog response: {error}"))
+            })?;
+        let CatalogPage { items, total } = page.into_inner();
+        let items = items.into_inner();
         let page_len = items.len();
-        pager.record_page(items.iter().map(item_id))?;
-        catalog.extend(items.iter().filter_map(catalog_item));
+        pager.record_page(items.iter().map(|row| row.0.id.0.clone()))?;
+        catalog.extend(items.into_iter().filter_map(|row| catalog_item(row.into_inner())));
         start += page_len;
-        let total = page
-            .get("TotalRecordCount")
-            .and_then(Value::as_u64)
-            .unwrap_or(0) as usize;
+        let total = total.get().unwrap_or(0) as usize;
         if recent_only || page_len < CATALOG_PAGE_SIZE || (total > 0 && start >= total) {
             return hydrate_parent_series(client, &base_url, api_key, catalog, limits).await;
         }
@@ -163,9 +165,28 @@ pub(super) async fn scan_catalog(
     }
 }
 
-/// A catalog row's `Id`, as the pager tells pages apart by it.
-fn item_id(item: &Value) -> Option<String> {
-    item.get("Id").and_then(Value::as_str).map(str::to_string)
+lenient_object! {
+    /// One page of `GET /Items`: only the fields the scan reads. Any field of
+    /// another shape reads as absent, as a row that is not an object reads as a
+    /// row with nothing in it.
+    struct CatalogPage (exact) {
+        items: List<Object<CatalogRow>> = "Items",
+        total: Unsigned = "TotalRecordCount",
+    }
+}
+
+lenient_object! {
+    /// One `BaseItemDto` row with the `CATALOG_FIELDS` the scan asks for.
+    struct CatalogRow (exact) {
+        kind: Text = "Type",
+        id: Text = "Id",
+        provider_ids: Entries<Text> = "ProviderIds",
+        series_id: Text = "SeriesId",
+        season_id: Text = "SeasonId",
+        parent_index_number: Signed = "ParentIndexNumber",
+        index_number: Signed = "IndexNumber",
+        index_number_end: Signed = "IndexNumberEnd",
+    }
 }
 
 async fn hydrate_parent_series(
@@ -215,15 +236,19 @@ async fn hydrate_parent_series(
                 response.status()
             )));
         }
-        let page = read_catalog_json(response, limits).await.map_err(|error| {
-            AppError::Repository(format!("invalid Jellyfin parent-series response: {error}"))
-        })?;
+        let page: Object<CatalogPage> = read_catalog_json(response, limits)
+            .await
+            .map_err(|error| {
+                AppError::Repository(format!("invalid Jellyfin parent-series response: {error}"))
+            })?;
         // A series that no longer exists yields an empty page rather than a 404.
         let Some(series) = page
-            .get("Items")
-            .and_then(Value::as_array)
-            .and_then(|items| items.first())
-            .and_then(catalog_item)
+            .into_inner()
+            .items
+            .into_inner()
+            .into_iter()
+            .next()
+            .and_then(|row| catalog_item(row.into_inner()))
         else {
             continue;
         };
@@ -247,17 +272,34 @@ pub(super) async fn refresh_paths(
     let url = base_url
         .join("Library/Media/Updated")
         .map_err(|error| AppError::Repository(format!("invalid Jellyfin refresh URL: {error}")))?;
-    let body = serde_json::json!({
-        "Updates": paths
+    #[derive(Serialize)]
+    struct MediaUpdates<'a> {
+        #[serde(rename = "Updates")]
+        updates: Vec<MediaUpdate<'a>>,
+    }
+    #[derive(Serialize)]
+    struct MediaUpdate<'a> {
+        #[serde(rename = "Path")]
+        path: &'a str,
+        #[serde(rename = "UpdateType")]
+        update_type: &'static str,
+    }
+    let body = scryer_codec::json::to_vec(&MediaUpdates {
+        updates: paths
             .iter()
-            .map(|path| serde_json::json!({ "Path": path, "UpdateType": "Modified" }))
-            .collect::<Vec<_>>(),
-    });
+            .map(|path| MediaUpdate {
+                path,
+                update_type: "Modified",
+            })
+            .collect(),
+    })
+    .map_err(|error| AppError::Repository(format!("Jellyfin refresh failed: {error}")))?;
     let response = client
         .post(url)
         .header("Accept", "application/json")
         .jellyfin_auth(api_key, None)
-        .json(&body)
+        .header("Content-Type", "application/json")
+        .body(body)
         .send()
         .await
         .map_err(|error| AppError::Repository(format!("Jellyfin refresh failed: {error}")))?;
@@ -270,53 +312,40 @@ pub(super) async fn refresh_paths(
     Ok(())
 }
 
-fn catalog_item(value: &Value) -> Option<MediaServerCatalogItem> {
-    let kind = match value.get("Type")?.as_str()? {
-        "Movie" => MediaServerCatalogItemKind::Movie,
-        "Series" => MediaServerCatalogItemKind::Series,
-        "Episode" => MediaServerCatalogItemKind::Episode,
-        _ => return None,
-    };
+/// The catalog kind of a row's `Type`; any other type is not catalogued.
+fn catalog_kind(kind: &str) -> Option<MediaServerCatalogItemKind> {
+    match kind {
+        "Movie" => Some(MediaServerCatalogItemKind::Movie),
+        "Series" => Some(MediaServerCatalogItemKind::Series),
+        "Episode" => Some(MediaServerCatalogItemKind::Episode),
+        _ => None,
+    }
+}
+
+fn catalog_item(row: CatalogRow) -> Option<MediaServerCatalogItem> {
+    let kind = catalog_kind(row.kind.as_deref()?)?;
     Some(MediaServerCatalogItem {
         kind,
-        provider_item_id: value.get("Id")?.as_str()?.trim().to_string(),
-        external_ids: provider_ids(value.get("ProviderIds")),
-        series_provider_item_id: value
-            .get("SeriesId")
-            .and_then(Value::as_str)
-            .map(str::to_string),
+        provider_item_id: row.id.as_deref()?.trim().to_string(),
+        external_ids: provider_ids(row.provider_ids),
+        series_provider_item_id: row.series_id.into_inner(),
         season_provider_item_id: (kind == MediaServerCatalogItemKind::Episode)
-            .then(|| value.get("SeasonId").and_then(Value::as_str))
-            .flatten()
-            .map(str::trim)
-            .filter(|id| !id.is_empty())
-            .map(str::to_string),
-        season_number: value
-            .get("ParentIndexNumber")
-            .and_then(Value::as_i64)
-            .map(|value| value as i32),
-        episode_number: value
-            .get("IndexNumber")
-            .and_then(Value::as_i64)
-            .map(|value| value as i32),
-        episode_number_end: value
-            .get("IndexNumberEnd")
-            .and_then(Value::as_i64)
-            .map(|value| value as i32),
+            .then_some(row.season_id)
+            .and_then(Text::into_inner)
+            .map(|id| id.trim().to_string())
+            .filter(|id| !id.is_empty()),
+        season_number: row.parent_index_number.get().map(|value| value as i32),
+        episode_number: row.index_number.get().map(|value| value as i32),
+        episode_number_end: row.index_number_end.get().map(|value| value as i32),
     })
 }
 
-fn provider_ids(value: Option<&Value>) -> Vec<ExternalId> {
-    let Some(Value::Object(values)) = value else {
-        return Vec::new();
-    };
+/// `ProviderIds` in the order sent; a value that is not a string is skipped.
+fn provider_ids(values: Entries<Text>) -> Vec<ExternalId> {
     values
-        .iter()
-        .filter_map(|(source, value)| {
-            value
-                .as_str()
-                .map(|value| ExternalId::new(source.clone(), value.to_string()))
-        })
+        .into_inner()
+        .into_iter()
+        .filter_map(|(source, value)| value.into_inner().map(|value| ExternalId::new(source, value)))
         .collect()
 }
 
@@ -464,22 +493,75 @@ mod tests {
 
     #[test]
     fn an_episode_without_a_season_item_carries_none() {
-        let item = catalog_item(&json!({
+        let item = catalog_item(row(json!({
             "Type": "Episode", "Id": "episode-2", "SeriesId": "series-1",
             "SeasonId": "", "ParentIndexNumber": 1, "IndexNumber": 1
-        }))
+        })))
         .expect("episode should parse");
         assert!(item.season_provider_item_id.is_none());
-        let item = catalog_item(&json!({
+        let item = catalog_item(row(json!({
             "Type": "Episode", "Id": "episode-3", "SeriesId": "series-1",
             "ParentIndexNumber": 1, "IndexNumber": 2
-        }))
+        })))
         .expect("episode should parse");
         assert!(item.season_provider_item_id.is_none());
     }
 
+    fn row(value: serde_json::Value) -> CatalogRow {
+        let bytes = serde_json::to_vec(&value).expect("encode a test row");
+        scryer_codec::json::from_slice(&bytes).expect("a catalog row always decodes")
+    }
+
+    #[test]
+    fn a_catalog_row_keeps_todays_loose_shapes() {
+        // Numbers where strings belong, strings where numbers belong, and a
+        // provider id that is not a string are each read as absent.
+        let item = catalog_item(row(json!({
+            "Type": "Episode", "Id": " episode-4 ", "SeriesId": 9,
+            "SeasonId": " season-1 ", "ParentIndexNumber": "1", "IndexNumber": 2.0,
+            "IndexNumberEnd": -1,
+            "ProviderIds": {"Tvdb": "3003", "Tmdb": 4004, "Imdb": "tt5"}
+        })))
+        .expect("episode should parse");
+        assert_eq!(item.provider_item_id, "episode-4");
+        assert_eq!(item.series_provider_item_id, None);
+        assert_eq!(item.season_provider_item_id.as_deref(), Some("season-1"));
+        assert_eq!(item.season_number, None);
+        assert_eq!(item.episode_number, None);
+        assert_eq!(item.episode_number_end, Some(-1));
+        let sources = item
+            .external_ids
+            .iter()
+            .map(|id| (id.source.as_str(), id.value.as_str()))
+            .collect::<Vec<_>>();
+        assert_eq!(sources, vec![("Tvdb", "3003"), ("Imdb", "tt5")]);
+        assert!(catalog_item(row(json!({"Type": "Folder", "Id": "f"}))).is_none());
+        assert!(catalog_item(row(json!({"Type": "Movie", "Id": 5}))).is_none());
+        assert!(catalog_item(row(json!({"Type": "Movie"}))).is_none());
+    }
+
+    #[test]
+    fn a_page_of_another_shape_reads_as_no_items() {
+        let page: Object<CatalogPage> =
+            scryer_codec::json::from_slice(br#"{"Items": {"a": 1}, "TotalRecordCount": "3"}"#)
+                .expect("a page always decodes");
+        let page = page.into_inner();
+        assert!(page.items.into_inner().is_empty());
+        assert_eq!(page.total.get(), None);
+        let page: Object<CatalogPage> =
+            scryer_codec::json::from_slice(br#"[1, 2]"#).expect("a page always decodes");
+        assert!(page.into_inner().items.into_inner().is_empty());
+        let page: Object<CatalogPage> =
+            scryer_codec::json::from_slice(br#"{"Items": [3, {"Id": "x"}]}"#)
+                .expect("a page always decodes");
+        let items = page.into_inner().items.into_inner();
+        assert_eq!(items.len(), 2);
+        assert_eq!(items[0].0.id.as_deref(), None);
+        assert_eq!(items[1].0.id.as_deref(), Some("x"));
+    }
+
     /// A full page of synthetic movies whose ids start at `first`.
-    fn full_page(first: usize) -> Value {
+    fn full_page(first: usize) -> serde_json::Value {
         let items = (first..first + CATALOG_PAGE_SIZE)
             .map(|index| json!({"Type": "Movie", "Id": format!("movie-{index}")}))
             .collect::<Vec<_>>();
@@ -630,5 +712,16 @@ mod tests {
         .await
         .expect_err("a rejected notification is not a success");
         assert!(error.to_string().contains("401"), "{error}");
+    }
+
+    #[test]
+    fn a_catalog_row_keeps_the_last_value_of_a_repeated_key() {
+        let page: CatalogPage = scryer_codec::json::from_str(
+            r#"{"Items":[{"Id":"a","Type":"Movie","Id":"b"}],"TotalRecordCount":1,"TotalRecordCount":2}"#,
+        )
+        .unwrap();
+        assert_eq!(page.total.get(), Some(2));
+        let rows = page.items.into_inner();
+        assert_eq!(rows[0].0.id.as_deref(), Some("b"));
     }
 }

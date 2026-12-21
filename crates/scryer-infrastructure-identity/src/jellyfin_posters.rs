@@ -30,8 +30,9 @@ use scryer_application::overlays::{self, PosterOverlayJellyfinClient, reasons};
 use scryer_application::{AppError, AppResult, ImageFormat};
 use scryer_domain::{MediaServerConnection, MediaServerProvider};
 use scryer_outbound_http::generic_reqwest_client;
+use scryer_outbound_http::lenient_object;
+use scryer_outbound_http::lenient::{List, Object, Text};
 use serde::Deserialize;
-use serde_json::Value;
 use url::Url;
 
 use crate::emby::client_authorization;
@@ -155,22 +156,46 @@ fn image_content_type(image: &[u8]) -> &'static str {
     overlays::image_content_type(image).unwrap_or(ImageFormat::Jpeg.content_type())
 }
 
+lenient_object! {
+    /// A Jellyfin or Emby `Items` answer: each item's id and image tags. Any
+    /// field of another shape reads as absent.
+    struct PrimaryTagPage (exact) {
+        items: List<Object<PrimaryTagItem>> = "Items",
+    }
+}
+
+lenient_object! {
+    struct PrimaryTagItem (exact) {
+        id: Text = "Id",
+        image_tags: Object<ImageTags> = "ImageTags",
+    }
+}
+
+lenient_object! {
+    struct ImageTags (exact) {
+        primary: Text = "Primary",
+    }
+}
+
 /// The primary image tag of each item in a Jellyfin or Emby `Items` answer.
-fn primary_tags_from(page: &Value, wanted: &HashSet<&str>) -> HashMap<String, Option<String>> {
-    page.get("Items")
-        .and_then(Value::as_array)
+fn primary_tags_from(
+    page: PrimaryTagPage,
+    wanted: &HashSet<&str>,
+) -> HashMap<String, Option<String>> {
+    page.items
+        .into_inner()
         .into_iter()
-        .flatten()
         .filter_map(|item| {
-            let id = item.get("Id").and_then(Value::as_str)?;
-            wanted.contains(id).then(|| {
+            let item = item.into_inner();
+            let id = item.id.into_inner()?;
+            wanted.contains(id.as_str()).then(|| {
                 let tag = item
-                    .get("ImageTags")
-                    .and_then(|tags| tags.get("Primary"))
-                    .and_then(Value::as_str)
-                    .filter(|tag| !tag.is_empty())
-                    .map(str::to_string);
-                (id.to_string(), tag)
+                    .image_tags
+                    .into_inner()
+                    .primary
+                    .into_inner()
+                    .filter(|tag| !tag.is_empty());
+                (id, tag)
             })
         })
         .collect()
@@ -741,9 +766,9 @@ impl PosterOverlayJellyfinClient for HttpJellyfinPosterClient {
             if !status.is_success() {
                 return Err(status_error(name, "read its items", status));
             }
-            let page: Value = read_answer(name, response).await?;
+            let page: Object<PrimaryTagPage> = read_answer(name, response).await?;
             let wanted = chunk.iter().map(String::as_str).collect::<HashSet<_>>();
-            tags.extend(primary_tags_from(&page, &wanted));
+            tags.extend(primary_tags_from(page.into_inner(), &wanted));
         }
         Ok(tags)
     }
@@ -909,6 +934,27 @@ mod tests {
     use serde_json::json;
     use wiremock::matchers::{body_string, header, method, path, query_param};
     use wiremock::{Mock, MockServer, ResponseTemplate};
+
+    #[test]
+    fn primary_tags_keep_todays_loose_shapes() {
+        let body = serde_json::to_vec(&json!({ "Items": [
+            { "Id": "a", "ImageTags": { "Primary": "tag-a" } },
+            { "Id": "b", "ImageTags": { "Primary": "" } },
+            { "Id": "c", "ImageTags": [] },
+            { "Id": 4, "ImageTags": { "Primary": "tag-4" } },
+            { "Id": "z", "ImageTags": { "Primary": "tag-z" } },
+            "not an item"
+        ]}))
+        .expect("encode a fixture");
+        let page: Object<PrimaryTagPage> =
+            scryer_codec::json::from_slice(&body).expect("a tag page always decodes");
+        let wanted = ["a", "b", "c", "4"].into_iter().collect::<HashSet<_>>();
+        let tags = primary_tags_from(page.into_inner(), &wanted);
+        assert_eq!(tags.len(), 3);
+        assert_eq!(tags["a"].as_deref(), Some("tag-a"));
+        assert_eq!(tags["b"], None);
+        assert_eq!(tags["c"], None);
+    }
 
     fn connection(provider: MediaServerProvider, base_url: &str) -> MediaServerConnection {
         MediaServerConnection {

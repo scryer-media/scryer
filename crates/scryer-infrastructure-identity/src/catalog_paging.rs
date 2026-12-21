@@ -8,7 +8,6 @@ use std::collections::HashSet;
 
 use scryer_application::{AppError, AppResult};
 use scryer_outbound_http::{BodyDecodeError, read_json};
-use serde_json::Value;
 
 /// What one catalog scan reads within.
 #[derive(Clone, Copy, Debug)]
@@ -31,21 +30,16 @@ impl CatalogScanLimits {
     };
 }
 
-/// Reads one catalog answer as JSON within the scan's byte limit.
-pub(crate) async fn read_catalog_json(
+/// Reads one catalog answer within the scan's byte limit and decodes it as
+/// `T`, off the async runtime when it is large.
+pub(crate) async fn read_catalog_json<T>(
     response: reqwest::Response,
     limits: CatalogScanLimits,
-) -> Result<Value, BodyDecodeError> {
+) -> Result<T, BodyDecodeError>
+where
+    T: serde::de::DeserializeOwned + Send + 'static,
+{
     read_json(response, limits.response_max_bytes).await
-}
-
-/// Moves the array under `key` out of a decoded answer, so a page's items
-/// are not copied. Anything else under `key` reads as no items.
-pub(crate) fn take_array(value: &mut Value, key: &str) -> Vec<Value> {
-    match value.get_mut(key).map(Value::take) {
-        Some(Value::Array(items)) => items,
-        _ => Vec::new(),
-    }
 }
 
 /// Follows one paged listing, so a server that is not paging as asked fails

@@ -126,8 +126,6 @@ use std::time::Duration;
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use futures_util::{StreamExt, TryStreamExt};
-use quick_xml::Reader;
-use quick_xml::XmlVersion;
 use quick_xml::events::Event;
 use reqwest::StatusCode;
 use scryer_application::media_server_signals::reasons;
@@ -137,8 +135,14 @@ use scryer_application::{
     SignalReadFailure,
 };
 use scryer_domain::{MediaServerConnection, MediaServerProvider, MediaServerSignalKind};
-use scryer_outbound_http::{generic_reqwest_client, read_json, read_text};
-use serde_json::Value;
+use scryer_codec::xml;
+use scryer_outbound_http::lenient::{
+    Array, Entries, Flag, Id, IntegerOrString, Keyed, List, Object, OptionalObject, Scalar, Text,
+    UnsignedOrString,
+};
+use scryer_outbound_http::{generic_reqwest_client, lenient_object, read_json, read_text};
+use serde::de::{self, DeserializeOwned, Deserializer, MapAccess, SeqAccess, Visitor};
+use serde::Deserialize;
 use tokio::sync::OnceCell;
 use tracing::warn;
 use url::Url;
@@ -250,6 +254,220 @@ impl SignalAuth<'_> {
     }
 }
 
+lenient_object! {
+    /// One Jellyfin or Emby item, as a played, favourite, re-check or series
+    /// lookup listing returns it. Both servers send PascalCase keys today; a
+    /// key that differs only in case is still read, so a server or proxy that
+    /// camel-cases its output does not turn every item unreadable.
+    #[derive(Debug)]
+    pub(crate) struct JellyfinItem (folded) {
+        pub(crate) id: Scalar = "Id",
+        pub(crate) kind: Scalar = "Type",
+        pub(crate) media_type: Scalar = "MediaType",
+        pub(crate) name: Scalar = "Name",
+        pub(crate) path: Scalar = "Path",
+        series_id: Scalar = "SeriesId",
+        season_id: Scalar = "SeasonId",
+        season_number: IntegerOrString = "ParentIndexNumber",
+        index_number: IntegerOrString = "IndexNumber",
+        provider_ids: Entries<Scalar> = "ProviderIds",
+        user_data: OptionalObject<JellyfinUserData> = "UserData",
+    }
+}
+
+lenient_object! {
+    /// An item's user data for the user the listing was read as.
+    #[derive(Debug)]
+    pub(crate) struct JellyfinUserData (folded) {
+        played: Flag = "Played",
+        play_count: IntegerOrString = "PlayCount",
+        last_played_date: Scalar = "LastPlayedDate",
+        is_favorite: Flag = "IsFavorite",
+    }
+}
+
+lenient_object! {
+    /// A page of `/Users/{userId}/Items`.
+    struct JellyfinItemsPage (folded) {
+        start_index: IntegerOrString = "StartIndex",
+        items: Array<Object<JellyfinItem>> = "Items",
+        total_record_count: IntegerOrString = "TotalRecordCount",
+    }
+}
+
+impl JellyfinItemsPage {
+    /// The page's items, or `None` when it sent none as an array.
+    fn into_items(self) -> Option<Vec<Object<JellyfinItem>>> {
+        self.items.into_value().and_then(Array::into_items)
+    }
+}
+
+/// `GET /Users`: an array of users, or an object wrapping them in `Items`.
+/// `None` for any other answer.
+#[derive(Default)]
+struct JellyfinUserList(Option<Vec<Object<JellyfinItem>>>);
+
+impl<'de> Deserialize<'de> for JellyfinUserList {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        struct UserListVisitor;
+        impl<'de> Visitor<'de> for UserListVisitor {
+            type Value = JellyfinUserList;
+
+            fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                formatter.write_str("any JSON value")
+            }
+
+            fn visit_seq<A: SeqAccess<'de>>(self, seq: A) -> Result<Self::Value, A::Error> {
+                List::<Object<JellyfinItem>>::deserialize(de::value::SeqAccessDeserializer::new(
+                    seq,
+                ))
+                .map(|users| JellyfinUserList(Some(users.into_inner())))
+            }
+
+            fn visit_map<A: MapAccess<'de>>(self, map: A) -> Result<Self::Value, A::Error> {
+                JellyfinItemsPage::deserialize(de::value::MapAccessDeserializer::new(map))
+                    .map(|page| JellyfinUserList(page.into_items()))
+            }
+
+            fn visit_bool<E: de::Error>(self, _: bool) -> Result<Self::Value, E> {
+                Ok(JellyfinUserList(None))
+            }
+
+            fn visit_i64<E: de::Error>(self, _: i64) -> Result<Self::Value, E> {
+                Ok(JellyfinUserList(None))
+            }
+
+            fn visit_u64<E: de::Error>(self, _: u64) -> Result<Self::Value, E> {
+                Ok(JellyfinUserList(None))
+            }
+
+            fn visit_f64<E: de::Error>(self, _: f64) -> Result<Self::Value, E> {
+                Ok(JellyfinUserList(None))
+            }
+
+            fn visit_str<E: de::Error>(self, _: &str) -> Result<Self::Value, E> {
+                Ok(JellyfinUserList(None))
+            }
+
+            fn visit_unit<E: de::Error>(self) -> Result<Self::Value, E> {
+                Ok(JellyfinUserList(None))
+            }
+
+            fn visit_none<E: de::Error>(self) -> Result<Self::Value, E> {
+                Ok(JellyfinUserList(None))
+            }
+
+            fn visit_some<D: Deserializer<'de>>(self, deserializer: D) -> Result<Self::Value, D::Error> {
+                deserializer.deserialize_any(self)
+            }
+        }
+        deserializer.deserialize_any(UserListVisitor)
+    }
+}
+
+lenient_object! {
+    /// One Plex item, as a library listing, metadata read, history page or
+    /// session list returns it.
+    #[derive(Debug)]
+    pub(crate) struct PlexItem (exact) {
+        rating_key: Id = "ratingKey",
+        pub(crate) kind: Text = "type",
+        pub(crate) title: Scalar = "title",
+        view_count: IntegerOrString = "viewCount",
+        last_viewed_at: IntegerOrString = "lastViewedAt",
+        grandparent_rating_key: Id = "grandparentRatingKey",
+        parent_index: IntegerOrString = "parentIndex",
+        index: IntegerOrString = "index",
+        guids: List<Object<PlexGuid>> = "Guid",
+        guid: Text = "guid",
+        media: List<Object<PlexMedia>> = "Media",
+        account_id: Id = "accountID",
+        viewed_at: Scalar = "viewedAt",
+        pub(crate) user: Object<PlexUser> = "User",
+    }
+}
+
+lenient_object! {
+    #[derive(Debug)]
+    struct PlexGuid (exact) {
+        id: Text = "id",
+    }
+}
+
+lenient_object! {
+    #[derive(Debug)]
+    struct PlexMedia (exact) {
+        parts: List<Object<PlexPart>> = "Part",
+    }
+}
+
+lenient_object! {
+    #[derive(Debug)]
+    struct PlexPart (exact) {
+        file: Text = "file",
+    }
+}
+
+lenient_object! {
+    /// The account a Plex session or history row names.
+    #[derive(Debug)]
+    pub(crate) struct PlexUser (exact) {
+        pub(crate) id: Id = "id",
+    }
+}
+
+lenient_object! {
+    /// A library section, as `/library/sections` lists it.
+    struct PlexDirectory (exact) {
+        kind: Text = "type",
+        key: Id = "key",
+    }
+}
+
+lenient_object! {
+    /// The `MediaContainer` every Plex answer is wrapped in.
+    pub(crate) struct PlexContainer (exact) {
+        total_size: IntegerOrString = "totalSize",
+        offset: IntegerOrString = "offset",
+        pub(crate) size: UnsignedOrString = "size",
+        pub(crate) metadata: Array<Object<PlexItem>> = "Metadata",
+        directories: List<Object<PlexDirectory>> = "Directory",
+    }
+}
+
+lenient_object! {
+    /// A Plex answer: its `MediaContainer`, when it is an object.
+    pub(crate) struct PlexAnswer (exact) {
+        pub(crate) container: OptionalObject<PlexContainer> = "MediaContainer",
+    }
+}
+
+lenient_object! {
+    /// plex.tv's `users/account.json`.
+    pub(crate) struct PlexAccountAnswer (exact) {
+        pub(crate) user: OptionalObject<PlexAccount> = "user",
+    }
+}
+
+lenient_object! {
+    pub(crate) struct PlexAccount (exact) {
+        pub(crate) id: Id = "id",
+        pub(crate) uuid: Id = "uuid",
+    }
+}
+
+impl PlexItem {
+    /// The item's rating key, trimmed and non-empty.
+    pub(crate) fn rating_key_text(&self) -> Option<String> {
+        plex_id(&self.rating_key)
+    }
+}
+
+/// Rows of a decoded listing, unwrapped from their lenient object.
+fn unwrap_rows<T>(rows: Vec<Object<T>>) -> Vec<T> {
+    rows.into_iter().map(Object::into_inner).collect()
+}
+
 /// One Plex page request: where to start and how many to take, sent as the
 /// container headers rather than query parameters.
 #[derive(Clone, Copy)]
@@ -294,7 +512,7 @@ impl PlexPager {
         &mut self,
         source: &HttpMediaServerSignalSource,
         auth: SignalAuth<'_>,
-    ) -> ReadResult<Option<Vec<Value>>> {
+    ) -> ReadResult<Option<Vec<PlexItem>>> {
         if self.done {
             return Ok(None);
         }
@@ -302,20 +520,22 @@ impl PlexPager {
             start: self.start,
             size: SIGNAL_PAGE_SIZE,
         };
-        let body = source
+        let body: Object<PlexAnswer> = source
             .fetch_json(self.url.clone(), auth, Some(page))
             .await?;
-        let container = plex_container(&body)?;
-        let total = container.get("totalSize").and_then(integer_field);
-        let entries = match container.get("Metadata") {
-            None => Vec::new(),
-            Some(value) => value.as_array().cloned().ok_or_else(unreadable_listing)?,
+        let container = plex_container(body.into_inner())?;
+        let total = container.total_size.get();
+        let entries = match container.metadata {
+            Array::Absent => Vec::new(),
+            Array::Items(entries) => unwrap_rows(entries),
+            // Sent, but not as an array, is not an empty page.
+            Array::Other => return Err(unreadable_listing()),
         };
         let page_len = entries.len();
         // A server that answers a later page from the top again would
         // otherwise loop or duplicate; neither is a complete read. Without an
         // offset there is no telling, unless this page is the whole listing.
-        match container.get("offset").and_then(integer_field) {
+        match container.offset.get() {
             Some(offset) if offset != self.start as i64 => return Err(paging_not_honoured()),
             None if self.offset_required && total.is_some_and(|total| total > page_len as i64) => {
                 return Err(paging_not_honoured());
@@ -378,11 +598,11 @@ fn past_reported_total(read: usize, first_total: Option<i64>) -> bool {
 /// already seen was answered from elsewhere, and fails too. Hashed, so a long
 /// history's placement costs eight bytes a row; a collision can only skip a
 /// row, which the distinct count then fails as paging, never invent a play.
-fn plex_play_fingerprint(entry: &Value) -> u64 {
+fn plex_play_fingerprint(entry: &PlexItem) -> u64 {
     let mut hasher = DefaultHasher::new();
-    for key in ["ratingKey", "viewedAt", "accountID"] {
-        entry.get(key).and_then(scalar_string).hash(&mut hasher);
-    }
+    plex_id(&entry.rating_key).hash(&mut hasher);
+    scalar_string(&entry.viewed_at).hash(&mut hasher);
+    plex_id(&entry.account_id).hash(&mut hasher);
     hasher.finish()
 }
 
@@ -469,13 +689,14 @@ impl HttpMediaServerSignalSource {
         self
     }
 
-    /// One authenticated read, with the provider's own credential header.
-    async fn fetch_json(
+    /// One authenticated read, with the provider's own credential header,
+    /// decoded straight into `T`.
+    async fn fetch_json<T: DeserializeOwned + Send + 'static>(
         &self,
         url: Url,
         auth: SignalAuth<'_>,
         page: Option<PlexPage>,
-    ) -> ReadResult<Value> {
+    ) -> ReadResult<T> {
         self.request_json(url, auth, page)
             .await
             .map_err(FetchFailure::into_failure)
@@ -483,12 +704,12 @@ impl HttpMediaServerSignalSource {
 
     /// [`Self::fetch_json`] with the failure still typed, for the one caller
     /// that treats "not found" differently from every other refusal.
-    async fn request_json(
+    async fn request_json<T: DeserializeOwned + Send + 'static>(
         &self,
         url: Url,
         auth: SignalAuth<'_>,
         page: Option<PlexPage>,
-    ) -> Result<Value, FetchFailure> {
+    ) -> Result<T, FetchFailure> {
         let mut request = auth
             .apply(self.client.get(url))
             .header("Accept", "application/json")
@@ -506,7 +727,7 @@ impl HttpMediaServerSignalSource {
         if !status.is_success() {
             return Err(FetchFailure::Status(status));
         }
-        read_json::<Value>(response, self.response_byte_limit)
+        read_json::<T>(response, self.response_byte_limit)
             .await
             .map_err(|_| FetchFailure::Unreadable)
     }
@@ -534,20 +755,18 @@ impl HttpMediaServerSignalSource {
 
         loop {
             let url = user_items_url(base, external_user_id, start_index, fields, listing)?;
-            let body = self.fetch_json(url, auth, None).await?;
+            let body: Object<JellyfinItemsPage> = self.fetch_json(url, auth, None).await?;
+            let body = body.into_inner();
             // Jellyfin echoes the page's start; a server that answers from
             // elsewhere is not paging as asked. Emby does not echo it.
-            if field(&body, "StartIndex")
-                .and_then(integer_field)
+            if keyed_integer(&body.start_index)
                 .is_some_and(|echoed| echoed != start_index as i64)
             {
                 return Err(paging_not_honoured());
             }
-            let page = field(&body, "Items")
-                .and_then(Value::as_array)
-                .cloned()
-                .ok_or_else(unreadable_listing)?;
-            let total = field(&body, "TotalRecordCount").and_then(integer_field);
+            let total = keyed_integer(&body.total_record_count);
+            let page = body.into_items().ok_or_else(unreadable_listing)?;
+            let page_len = page.len();
 
             let (mut normalized, page_skipped) = match listing {
                 UserItemListing::Played => normalize_jellyfin_items(&page),
@@ -565,12 +784,12 @@ impl HttpMediaServerSignalSource {
             }
             items.append(&mut normalized);
 
-            start_index += page.len();
+            start_index += page_len;
             first_total = first_total.or(total);
             if past_reported_total(start_index, first_total) {
                 return Err(paging_not_honoured());
             }
-            if !another_page_remains(start_index, page.len(), total)? {
+            if !another_page_remains(start_index, page_len, total)? {
                 break;
             }
             pages += 1;
@@ -634,15 +853,15 @@ impl HttpMediaServerSignalSource {
                     return false;
                 }
             };
-            match self.fetch_json(url, auth, None).await {
+            match self
+                .fetch_json::<Object<JellyfinItemsPage>>(url, auth, None)
+                .await
+            {
                 Ok(body) => {
                     let mut matched = 0_usize;
-                    for entry in field(&body, "Items")
-                        .and_then(Value::as_array)
-                        .cloned()
-                        .unwrap_or_default()
-                    {
-                        let Some(id) = string_field(&entry, "Id") else {
+                    for entry in body.into_inner().into_items().unwrap_or_default() {
+                        let entry = entry.into_inner();
+                        let Some(id) = keyed_string(&entry.id) else {
                             continue;
                         };
                         if chunk.contains(&id) {
@@ -730,11 +949,12 @@ impl HttpMediaServerSignalSource {
             .plex_service_url
             .join("users/account.json")
             .map_err(|_| unreadable_listing())?;
-        let body = self.fetch_json(url, SignalAuth::Plex(token), None).await?;
-        let ids = body.get("user").map_or_default(|user| {
-            ["id", "uuid"]
+        let body: Object<PlexAccountAnswer> =
+            self.fetch_json(url, SignalAuth::Plex(token), None).await?;
+        let ids = body.into_inner().user.into_inner().map_or_default(|user| {
+            [&user.id, &user.uuid]
                 .into_iter()
-                .filter_map(|key| user.get(key).and_then(scalar_string))
+                .filter_map(plex_id)
                 .collect::<Vec<_>>()
         });
         if ids.is_empty() {
@@ -784,14 +1004,12 @@ impl HttpMediaServerSignalSource {
         base: &Url,
         auth: SignalAuth<'_>,
     ) -> ReadResult<Vec<ProviderPlayedItem>> {
-        let sections = self
+        let sections: Object<PlexAnswer> = self
             .fetch_json(plex_url(base, "library/sections")?, auth, None)
             .await?;
-        let directories = plex_container(&sections)?
-            .get("Directory")
-            .and_then(Value::as_array)
-            .cloned()
-            .unwrap_or_default();
+        let directories = plex_container(sections.into_inner())?
+            .directories
+            .into_inner();
 
         let mut items = Vec::new();
         let mut seen: BTreeSet<String> = BTreeSet::new();
@@ -799,12 +1017,13 @@ impl HttpMediaServerSignalSource {
         let mut skipped = 0_usize;
         let mut unplayed = 0_usize;
         for directory in directories {
-            let plex_type = match directory.get("type").and_then(Value::as_str) {
+            let directory = directory.into_inner();
+            let plex_type = match directory.kind.as_deref() {
                 Some("movie") => PLEX_TYPE_MOVIE,
                 Some("show") => PLEX_TYPE_EPISODE,
                 _ => continue,
             };
-            let Some(key) = directory.get("key").and_then(scalar_string) else {
+            let Some(key) = plex_id(&directory.key) else {
                 // A movie or show library Scryer cannot address is a library
                 // whose plays would silently go missing.
                 return Err(SignalReadFailure::new(
@@ -927,10 +1146,7 @@ impl HttpMediaServerSignalSource {
             // account cannot show the filter held, so it fails the same way.
             if let Some(account_id) = account
                 && entries.iter().any(|entry| {
-                    entry
-                        .get("accountID")
-                        .and_then(scalar_string)
-                        .is_none_or(|row_account| row_account != account_id)
+                    plex_id(&entry.account_id).is_none_or(|row_account| row_account != account_id)
                 })
             {
                 return Err(SignalReadFailure::new(
@@ -939,7 +1155,7 @@ impl HttpMediaServerSignalSource {
                 ));
             }
             let page_len = entries.len();
-            let entries: Vec<Value> = entries
+            let entries: Vec<PlexItem> = entries
                 .into_iter()
                 .filter(|entry| seen_plays.insert(plex_play_fingerprint(entry)))
                 .collect();
@@ -959,13 +1175,8 @@ impl HttpMediaServerSignalSource {
 
             let new_keys = entries
                 .iter()
-                .filter(|entry| {
-                    matches!(
-                        entry.get("type").and_then(Value::as_str),
-                        Some("movie" | "episode")
-                    )
-                })
-                .filter_map(|entry| entry.get("ratingKey").and_then(scalar_string))
+                .filter(|entry| matches!(entry.kind.as_deref(), Some("movie" | "episode")))
+                .filter_map(|entry| plex_id(&entry.rating_key))
                 .filter(|key| looked_up.insert(key.clone()))
                 .collect::<Vec<_>>();
             for chunk in new_keys.chunks(LOOKUP_BATCH) {
@@ -1026,7 +1237,7 @@ impl HttpMediaServerSignalSource {
         url: Url,
         auth: SignalAuth<'_>,
         offset_required: bool,
-        mut consume: impl FnMut(Vec<Value>) -> ReadResult<()>,
+        mut consume: impl FnMut(Vec<PlexItem>) -> ReadResult<()>,
     ) -> ReadResult<Option<i64>> {
         let mut pager = PlexPager::new(url, offset_required);
         while let Some(entries) = pager.next_page(self, auth).await? {
@@ -1044,7 +1255,7 @@ impl HttpMediaServerSignalSource {
         base: &Url,
         auth: SignalAuth<'_>,
         keys: &[String],
-    ) -> ReadResult<Vec<Value>> {
+    ) -> ReadResult<Vec<PlexItem>> {
         match self.plex_metadata_typed(base, auth, keys).await {
             Ok(entries) => Ok(entries),
             Err(MetadataFailure::Read(failure)) => Err(failure),
@@ -1060,21 +1271,21 @@ impl HttpMediaServerSignalSource {
         base: &Url,
         auth: SignalAuth<'_>,
         keys: &[String],
-    ) -> Result<Vec<Value>, MetadataFailure> {
+    ) -> Result<Vec<PlexItem>, MetadataFailure> {
         if keys.is_empty() {
             return Ok(Vec::new());
         }
         match self
-            .request_json(plex_metadata_url(base, keys)?, auth, None)
+            .request_json::<Object<PlexAnswer>>(plex_metadata_url(base, keys)?, auth, None)
             .await
         {
-            Ok(body) => Ok(plex_metadata_entries(&body)?),
+            Ok(body) => Ok(plex_metadata_entries(body)?),
             Err(FetchFailure::Status(StatusCode::NOT_FOUND)) if keys.len() > 1 => {
                 let mut entries = Vec::new();
                 for key in keys {
                     let url = plex_metadata_url(base, std::slice::from_ref(key))?;
-                    match self.request_json(url, auth, None).await {
-                        Ok(body) => entries.extend(plex_metadata_entries(&body)?),
+                    match self.request_json::<Object<PlexAnswer>>(url, auth, None).await {
+                        Ok(body) => entries.extend(plex_metadata_entries(body)?),
                         Err(FetchFailure::Status(StatusCode::NOT_FOUND)) => {}
                         Err(failure) => return Err(MetadataFailure::Fetch(failure)),
                     }
@@ -1148,7 +1359,7 @@ impl HttpMediaServerSignalSource {
         let last_total = self
             .for_each_plex_page(url, auth, false, |entries| {
                 let page_len = entries.len();
-                let entries: Vec<Value> = entries
+                let entries: Vec<PlexItem> = entries
                     .into_iter()
                     .filter(|entry| seen_plays.insert(plex_play_fingerprint(entry)))
                     .collect();
@@ -1156,18 +1367,14 @@ impl HttpMediaServerSignalSource {
                     return Err(paging_not_honoured());
                 }
                 for entry in &entries {
-                    if entry
-                        .get("ratingKey")
-                        .and_then(scalar_string)
-                        .is_some_and(|row_key| row_key != rating_key)
-                    {
+                    if plex_id(&entry.rating_key).is_some_and(|row_key| row_key != rating_key) {
                         return Err(SignalReadFailure::new(
                             reasons::FILTER_NOT_HONOURED,
                             "item history: the item filter was not applied",
                         ));
                     }
-                    let account = entry.get("accountID").and_then(scalar_string);
-                    let viewed_at = entry.get("viewedAt").and_then(epoch_timestamp);
+                    let account = plex_id(&entry.account_id);
+                    let viewed_at = epoch_timestamp(scalar_integer(&entry.viewed_at));
                     let (Some(account), Some(viewed_at)) = (account, viewed_at) else {
                         return Err(unreadable_items());
                     };
@@ -1204,7 +1411,7 @@ impl HttpMediaServerSignalSource {
             match self.plex_metadata(base, auth, chunk).await {
                 Ok(entries) => {
                     for entry in entries {
-                        let Some(id) = entry.get("ratingKey").and_then(scalar_string) else {
+                        let Some(id) = plex_id(&entry.rating_key) else {
                             continue;
                         };
                         resolved.insert(id, plex_external_ids(&entry));
@@ -1289,12 +1496,11 @@ impl UserItemsReader {
     async fn list_user_ids(&self) -> ReadResult<Vec<String>> {
         let (auth, _) = self.auth_and_fields();
         let url = self.base.join("Users").map_err(|_| invalid_base_url())?;
-        let body = self.source.fetch_json(url, auth, None).await?;
-        body.as_array()
-            .or_else(|| field(&body, "Items").and_then(Value::as_array))
+        let body: JellyfinUserList = self.source.fetch_json(url, auth, None).await?;
+        body.0
             .ok_or_else(unreadable_listing)?
             .iter()
-            .map(|user| string_field(user, "Id").ok_or_else(unreadable_listing))
+            .map(|user| keyed_string(&user.0.id).ok_or_else(unreadable_listing))
             .collect()
     }
 
@@ -1453,10 +1659,13 @@ impl MediaServerSignalReader for UserItemsReader {
             .collect();
         let reads = jobs.into_iter().map(|(user, chunk)| async move {
             let url = items_by_id_url(base, &user, &chunk, fields)?;
-            let entries = match source.request_json(url, auth, None).await {
-                Ok(body) => field(&body, "Items")
-                    .and_then(Value::as_array)
-                    .cloned()
+            let entries = match source
+                .request_json::<Object<JellyfinItemsPage>>(url, auth, None)
+                .await
+            {
+                Ok(body) => body
+                    .into_inner()
+                    .into_items()
                     .ok_or_else(unreadable_listing)?,
                 Err(FetchFailure::Status(StatusCode::NOT_FOUND | StatusCode::FORBIDDEN)) => {
                     return Ok::<_, SignalReadFailure>((user, None));
@@ -1465,7 +1674,8 @@ impl MediaServerSignalReader for UserItemsReader {
             };
             let mut states = Vec::with_capacity(entries.len());
             for entry in &entries {
-                let id = string_field(entry, "Id").ok_or_else(unreadable_items)?;
+                let entry = &entry.0;
+                let id = keyed_string(&entry.id).ok_or_else(unreadable_items)?;
                 if !chunk.contains(&id) {
                     return Err(SignalReadFailure::new(
                         reasons::FILTER_NOT_HONOURED,
@@ -1568,10 +1778,13 @@ impl MediaServerSignalReader for UserItemsReader {
             .collect();
         let reads = jobs.into_iter().map(|(user, chunk)| async move {
             let url = items_by_id_url(base, &user, &chunk, fields)?;
-            let entries = match source.request_json(url, auth, None).await {
-                Ok(body) => field(&body, "Items")
-                    .and_then(Value::as_array)
-                    .cloned()
+            let entries = match source
+                .request_json::<Object<JellyfinItemsPage>>(url, auth, None)
+                .await
+            {
+                Ok(body) => body
+                    .into_inner()
+                    .into_items()
                     .ok_or_else(unreadable_listing)?,
                 // The item read this one follows already proved the
                 // credential; a participant refused here has no favourites.
@@ -1582,7 +1795,8 @@ impl MediaServerSignalReader for UserItemsReader {
             };
             let mut favourites = Vec::new();
             for entry in &entries {
-                let id = string_field(entry, "Id").ok_or_else(unreadable_items)?;
+                let entry = &entry.0;
+                let id = keyed_string(&entry.id).ok_or_else(unreadable_items)?;
                 if !chunk.contains(&id) {
                     return Err(SignalReadFailure::new(
                         reasons::FILTER_NOT_HONOURED,
@@ -1615,10 +1829,10 @@ impl MediaServerSignalReader for UserItemsReader {
 
 /// The series and season an episode answer names, in that order. A movie,
 /// or an answer that names neither, has none.
-fn item_parent_ids(entry: &Value) -> Vec<String> {
+fn item_parent_ids(entry: &JellyfinItem) -> Vec<String> {
     let mut parents = Vec::new();
-    for key in ["SeriesId", "SeasonId"] {
-        if let Some(id) = string_field(entry, key).filter(|id| !id.trim().is_empty())
+    for field in [&entry.series_id, &entry.season_id] {
+        if let Some(id) = keyed_string(field)
             && !parents.contains(&id)
         {
             parents.push(id);
@@ -1630,16 +1844,14 @@ fn item_parent_ids(entry: &Value) -> Vec<String> {
 /// One user's state from a single-item answer. The answer must be the item
 /// asked for and carry its user-data block: without it there is nothing to
 /// show the item unplayed.
-fn user_item_state(body: &Value, external_user_id: &str) -> ReadResult<ProviderItemPlay> {
-    let user_data = field(body, "UserData").filter(|data| data.is_object());
-    let Some(user_data) = user_data else {
+fn user_item_state(body: &JellyfinItem, external_user_id: &str) -> ReadResult<ProviderItemPlay> {
+    let Some(user_data) = body.user_data.get().and_then(|data| data.0.as_ref()) else {
         return Err(SignalReadFailure::new(
             reasons::RESPONSE_UNREADABLE,
             "the item answer carried no user data",
         ));
     };
-    let played = field(user_data, "Played")
-        .and_then(Value::as_bool)
+    let played = keyed_flag(&user_data.played)
         .ok_or_else(|| {
             SignalReadFailure::new(
                 reasons::RESPONSE_UNREADABLE,
@@ -1648,15 +1860,11 @@ fn user_item_state(body: &Value, external_user_id: &str) -> ReadResult<ProviderI
         })?;
     // Read as the sweep reads it: an answer that leaves the flag out is not
     // a favourite.
-    let is_favorite = field(user_data, "IsFavorite")
-        .and_then(Value::as_bool)
-        .unwrap_or(false);
+    let is_favorite = keyed_flag(&user_data.is_favorite).unwrap_or(false);
     Ok(ProviderItemPlay {
         external_user_id: external_user_id.to_string(),
         played,
-        last_played_at: field(user_data, "LastPlayedDate")
-            .and_then(Value::as_str)
-            .and_then(parse_timestamp),
+        last_played_at: last_played_at(user_data),
         is_favorite,
     })
 }
@@ -1975,8 +2183,14 @@ impl MediaServerSignalReader for PlexReader {
 /// `None` for the whole list when the body cannot be trusted as that list:
 /// unreadable XML, or a root other than `MediaContainer` (a well-formed error
 /// or login page is not "no shared users").
-fn shared_server_tokens(xml: &str) -> Option<BTreeMap<String, Option<String>>> {
-    let mut reader = Reader::from_str(xml);
+fn shared_server_tokens(body: &str) -> Option<BTreeMap<String, Option<String>>> {
+    // The read already held the body to the response limit; the reader's
+    // own limit is that same limit, so it adds only the depth bound.
+    let limits = xml::Limits {
+        max_bytes: body.len(),
+        ..xml::Limits::DEFAULT
+    };
+    let mut reader = xml::reader_bounded(body.as_bytes(), limits).ok()?;
     let mut tokens = BTreeMap::new();
     let mut saw_root = false;
     loop {
@@ -1991,13 +2205,12 @@ fn shared_server_tokens(xml: &str) -> Option<BTreeMap<String, Option<String>>> {
                 let mut user_id = None;
                 let mut access_token = None;
                 for attribute in element.attributes().flatten() {
-                    let Ok(value) = attribute.normalized_value(XmlVersion::Implicit1_0) else {
+                    let Ok(value) = xml::attr_value(&attribute) else {
                         continue;
                     };
-                    let value = value.trim().to_string();
                     match attribute.key.as_ref() {
-                        "userID" => user_id = Some(value),
-                        "accessToken" => access_token = Some(value),
+                        "userID" => user_id = Some(value.trim().to_string()),
+                        "accessToken" => access_token = Some(value.trim().to_string()),
                         _ => {}
                     }
                 }
@@ -2025,11 +2238,13 @@ fn shared_server_tokens(xml: &str) -> Option<BTreeMap<String, Option<String>>> {
 ///
 /// Returns `(items, skipped)`. Pure, so the whole contract is testable against
 /// canned payloads without an HTTP server.
-pub fn normalize_jellyfin_items(page: &[Value]) -> (Vec<ProviderPlayedItem>, usize) {
+pub(crate) fn normalize_jellyfin_items(
+    page: &[Object<JellyfinItem>],
+) -> (Vec<ProviderPlayedItem>, usize) {
     let mut items = Vec::with_capacity(page.len());
     let mut skipped = 0;
     for entry in page {
-        match normalize_jellyfin_item(entry) {
+        match normalize_jellyfin_item(&entry.0) {
             Some(item) => items.push(item),
             None => skipped += 1,
         }
@@ -2037,50 +2252,49 @@ pub fn normalize_jellyfin_items(page: &[Value]) -> (Vec<ProviderPlayedItem>, usi
     (items, skipped)
 }
 
+/// The kind a Jellyfin or Emby `Type` names, case aside.
+fn jellyfin_kind(entry: &JellyfinItem) -> Option<String> {
+    keyed_string(&entry.kind).map(|kind| kind.to_ascii_lowercase())
+}
+
 /// One Jellyfin or Emby item, or `None` when it cannot be read as a played
 /// movie or episode.
-pub fn normalize_jellyfin_item(entry: &Value) -> Option<ProviderPlayedItem> {
-    let provider_item_id = string_field(entry, "Id")?;
-    let kind = match string_field(entry, "Type")?.to_ascii_lowercase().as_str() {
+pub(crate) fn normalize_jellyfin_item(entry: &JellyfinItem) -> Option<ProviderPlayedItem> {
+    let provider_item_id = keyed_string(&entry.id)?;
+    let kind = match jellyfin_kind(entry)?.as_str() {
         "movie" => MediaServerSignalKind::Movie,
         "episode" => MediaServerSignalKind::Episode,
         _ => return None,
     };
 
-    let user_data = field(entry, "UserData");
+    let user_data = entry.user_data.get().and_then(|data| data.0.as_ref());
     // `Filters=IsPlayed` already narrowed the query, but the row records what
     // the server said rather than what the filter implied.
     let played = user_data
-        .and_then(|data| field(data, "Played"))
-        .and_then(Value::as_bool)
+        .and_then(|data| keyed_flag(&data.played))
         .unwrap_or(true);
     let play_count = user_data
-        .and_then(|data| field(data, "PlayCount"))
-        .and_then(integer_field)
+        .and_then(|data| keyed_integer(&data.play_count))
         .unwrap_or(0)
         .max(0);
-    let last_played_at = user_data
-        .and_then(|data| field(data, "LastPlayedDate"))
-        .and_then(Value::as_str)
-        .and_then(parse_timestamp);
+    let last_played_at = user_data.and_then(last_played_at);
     let is_favorite = user_data
-        .and_then(|data| field(data, "IsFavorite"))
-        .and_then(Value::as_bool)
+        .and_then(|data| keyed_flag(&data.is_favorite))
         .unwrap_or(false);
 
     Some(ProviderPlayedItem {
-        file_paths: string_field(entry, "Path").into_iter().collect(),
+        file_paths: keyed_string(&entry.path).into_iter().collect(),
         provider_item_id,
         kind,
-        name: string_field(entry, "Name"),
+        name: keyed_string(&entry.name),
         external_ids: external_ids(entry),
         // Filled in by the batched series lookup; an episode whose series never
         // resolves keeps an empty map and stays unmapped.
         series_external_ids: BTreeMap::new(),
-        series_provider_item_id: string_field(entry, "SeriesId"),
+        series_provider_item_id: keyed_string(&entry.series_id),
         // Both servers name the season "ParentIndexNumber" on an episode.
-        season_number: field(entry, "ParentIndexNumber").and_then(integer_field),
-        episode_number: field(entry, "IndexNumber").and_then(integer_field),
+        season_number: keyed_integer(&entry.season_number),
+        episode_number: keyed_integer(&entry.index_number),
         played,
         play_count,
         last_played_at,
@@ -2093,15 +2307,18 @@ pub fn normalize_jellyfin_item(entry: &Value) -> Option<ProviderPlayedItem> {
 /// Returns `(items, skipped)` like [`normalize_jellyfin_items`]. A row whose
 /// user data says it is not a favourite means the filter was ignored, and the
 /// whole read fails as `WATCH_SYNC_FILTER_NOT_HONOURED`.
-pub fn normalize_jellyfin_favorites(
-    page: &[Value],
+pub(crate) fn normalize_jellyfin_favorites(
+    page: &[Object<JellyfinItem>],
 ) -> ReadResult<(Vec<ProviderPlayedItem>, usize)> {
     let mut items = Vec::with_capacity(page.len());
     let mut skipped = 0;
     for entry in page {
-        let flagged = field(entry, "UserData")
-            .and_then(|data| field(data, "IsFavorite"))
-            .and_then(Value::as_bool);
+        let entry = &entry.0;
+        let flagged = entry
+            .user_data
+            .get()
+            .and_then(|data| data.0.as_ref())
+            .and_then(|data| keyed_flag(&data.is_favorite));
         if flagged == Some(false) {
             return Err(SignalReadFailure::new(
                 reasons::FILTER_NOT_HONOURED,
@@ -2122,8 +2339,8 @@ pub fn normalize_jellyfin_favorites(
 /// A series carries its own provider ids. A season is placed by its series
 /// (`SeriesId`, resolved by the batched series lookup) and its number
 /// (`IndexNumber`). Play state comes from the played read, not from here.
-pub fn normalize_jellyfin_favorite(entry: &Value) -> Option<ProviderPlayedItem> {
-    let kind = match string_field(entry, "Type")?.to_ascii_lowercase().as_str() {
+pub(crate) fn normalize_jellyfin_favorite(entry: &JellyfinItem) -> Option<ProviderPlayedItem> {
+    let kind = match jellyfin_kind(entry)?.as_str() {
         "series" => MediaServerSignalKind::Series,
         "season" => MediaServerSignalKind::Season,
         _ => {
@@ -2133,20 +2350,20 @@ pub fn normalize_jellyfin_favorite(entry: &Value) -> Option<ProviderPlayedItem> 
             return Some(item);
         }
     };
-    let provider_item_id = string_field(entry, "Id")?;
+    let provider_item_id = keyed_string(&entry.id)?;
     let (external_ids, series_provider_item_id, season_number) = match kind {
         MediaServerSignalKind::Series => (external_ids(entry), None, None),
         _ => (
             BTreeMap::new(),
-            Some(string_field(entry, "SeriesId")?),
-            Some(field(entry, "IndexNumber").and_then(integer_field)?),
+            Some(keyed_string(&entry.series_id)?),
+            Some(keyed_integer(&entry.index_number)?),
         ),
     };
     Some(ProviderPlayedItem {
         file_paths: Vec::new(),
         provider_item_id,
         kind,
-        name: string_field(entry, "Name"),
+        name: keyed_string(&entry.name),
         external_ids,
         series_external_ids: BTreeMap::new(),
         series_provider_item_id,
@@ -2163,41 +2380,37 @@ pub fn normalize_jellyfin_favorite(entry: &Value) -> Option<ProviderPlayedItem> 
 ///
 /// Used for the owner's watched set as read, and for history items before
 /// their per-account play facts replace the owner's.
-pub fn normalize_plex_item(entry: &Value) -> Option<ProviderPlayedItem> {
-    let provider_item_id = entry.get("ratingKey").and_then(scalar_string)?;
-    let kind = match entry.get("type").and_then(Value::as_str)? {
+pub(crate) fn normalize_plex_item(entry: &PlexItem) -> Option<ProviderPlayedItem> {
+    let provider_item_id = plex_id(&entry.rating_key)?;
+    let kind = match entry.kind.as_deref()? {
         "movie" => MediaServerSignalKind::Movie,
         "episode" => MediaServerSignalKind::Episode,
         _ => return None,
     };
-    let view_count = entry.get("viewCount").and_then(integer_field);
+    let view_count = entry.view_count.get();
     let is_episode = kind == MediaServerSignalKind::Episode;
 
     Some(ProviderPlayedItem {
         provider_item_id,
         kind,
         name: entry
-            .get("title")
-            .and_then(Value::as_str)
+            .title
+            .as_str()
             .map(str::trim)
             .filter(|value| !value.is_empty())
             .map(str::to_string),
         external_ids: plex_external_ids(entry),
         series_external_ids: BTreeMap::new(),
         series_provider_item_id: is_episode
-            .then(|| entry.get("grandparentRatingKey").and_then(scalar_string))
+            .then(|| plex_id(&entry.grandparent_rating_key))
             .flatten(),
-        season_number: is_episode
-            .then(|| entry.get("parentIndex").and_then(integer_field))
-            .flatten(),
-        episode_number: is_episode
-            .then(|| entry.get("index").and_then(integer_field))
-            .flatten(),
+        season_number: is_episode.then(|| entry.parent_index.get()).flatten(),
+        episode_number: is_episode.then(|| entry.index.get()).flatten(),
         // The watched-set query asked for `viewCount > 0`; the row still
         // records what the server said, and a row with no views is unplayed.
         played: view_count.unwrap_or(0) > 0,
         play_count: view_count.unwrap_or(0).max(0),
-        last_played_at: entry.get("lastViewedAt").and_then(epoch_timestamp),
+        last_played_at: epoch_timestamp(entry.last_viewed_at.get()),
         // Plex has no favourite.
         is_favorite: false,
         file_paths: plex_file_paths(entry),
@@ -2205,15 +2418,13 @@ pub fn normalize_plex_item(entry: &Value) -> Option<ProviderPlayedItem> {
 }
 
 /// Every `Media[].Part[].file` of a Plex item: one per file of each version.
-pub(crate) fn plex_file_paths(entry: &Value) -> Vec<String> {
+pub(crate) fn plex_file_paths(entry: &PlexItem) -> Vec<String> {
     entry
-        .get("Media")
-        .and_then(Value::as_array)
-        .into_iter()
-        .flatten()
-        .filter_map(|media| media.get("Part").and_then(Value::as_array))
-        .flatten()
-        .filter_map(|part| part.get("file").and_then(Value::as_str))
+        .media
+        .0
+        .iter()
+        .flat_map(|media| media.0.parts.0.iter())
+        .filter_map(|part| part.0.file.as_deref())
         .map(str::trim)
         .filter(|file| !file.is_empty())
         .map(str::to_string)
@@ -2235,7 +2446,7 @@ struct PlexPlays {
 /// episode play at all, so it is passed over rather than counted.
 #[cfg(test)]
 fn fold_plex_history(
-    entries: &[Value],
+    entries: &[PlexItem],
     owner_id: Option<&str>,
 ) -> (BTreeMap<(String, String), PlexPlays>, usize) {
     let mut plays = BTreeMap::new();
@@ -2258,20 +2469,19 @@ fn plex_history_account(account: String, owner_id: Option<&str>) -> String {
 /// read as `owner_id` (see [`plex_history_account`]). Returns how many were
 /// unreadable.
 fn fold_plex_history_into(
-    entries: &[Value],
+    entries: &[PlexItem],
     plays: &mut BTreeMap<(String, String), PlexPlays>,
     owner_id: Option<&str>,
 ) -> usize {
     let mut skipped = 0_usize;
     for entry in entries {
-        let (Some(account_id), Some(rating_key)) = (
-            entry.get("accountID").and_then(scalar_string),
-            entry.get("ratingKey").and_then(scalar_string),
-        ) else {
+        let (Some(account_id), Some(rating_key)) =
+            (plex_id(&entry.account_id), plex_id(&entry.rating_key))
+        else {
             skipped += 1;
             continue;
         };
-        match entry.get("type").and_then(Value::as_str) {
+        match entry.kind.as_deref() {
             Some("movie" | "episode") => {}
             Some(_) => continue,
             None => {
@@ -2279,7 +2489,7 @@ fn fold_plex_history_into(
                 continue;
             }
         }
-        let viewed_at = entry.get("viewedAt").and_then(epoch_timestamp);
+        let viewed_at = epoch_timestamp(scalar_integer(&entry.viewed_at));
         let account_id = plex_history_account(account_id, owner_id);
         let play = plays.entry((account_id, rating_key)).or_default();
         play.count += 1;
@@ -2291,13 +2501,14 @@ fn fold_plex_history_into(
 }
 
 /// TMDB/TVDB/IMDb ids from a Jellyfin or Emby `ProviderIds` object, lowercased
-/// to the source names Scryer stores in `title_external_ids`.
-fn external_ids(entry: &Value) -> BTreeMap<String, String> {
+/// to the source names Scryer stores in `title_external_ids`. A source sent
+/// twice keeps the later value.
+fn external_ids(entry: &JellyfinItem) -> BTreeMap<String, String> {
     let mut ids = BTreeMap::new();
-    let Some(object) = field(entry, "ProviderIds").and_then(Value::as_object) else {
+    let Some(entries) = entry.provider_ids.get() else {
         return ids;
     };
-    for (raw_key, raw_value) in object {
+    for (raw_key, raw_value) in &entries.0 {
         let key = raw_key.trim().to_ascii_lowercase();
         let Some((_, source)) = PROVIDER_ID_KEYS
             .iter()
@@ -2305,13 +2516,11 @@ fn external_ids(entry: &Value) -> BTreeMap<String, String> {
         else {
             continue;
         };
-        let value = match raw_value {
-            Value::String(text) => text.trim().to_string(),
-            Value::Number(number) => number.to_string(),
-            _ => continue,
+        let Some(value) = raw_value.as_text().map(str::trim) else {
+            continue;
         };
         if !value.is_empty() {
-            ids.insert((*source).to_string(), value);
+            ids.insert((*source).to_string(), value.to_string());
         }
     }
     ids
@@ -2319,14 +2528,13 @@ fn external_ids(entry: &Value) -> BTreeMap<String, String> {
 
 /// TMDB/TVDB/IMDb ids from a Plex item's `Guid` list (`tmdb://…`), with the
 /// legacy agent `guid` attribute as a second source.
-fn plex_external_ids(entry: &Value) -> BTreeMap<String, String> {
+fn plex_external_ids(entry: &PlexItem) -> BTreeMap<String, String> {
     entry
-        .get("Guid")
-        .and_then(Value::as_array)
-        .into_iter()
-        .flatten()
-        .filter_map(|guid| guid.get("id").and_then(Value::as_str))
-        .chain(entry.get("guid").and_then(Value::as_str))
+        .guids
+        .0
+        .iter()
+        .filter_map(|guid| guid.0.id.as_deref())
+        .chain(entry.guid.as_deref())
         .filter_map(crate::external_identity::plex_external_id)
         .fold(BTreeMap::new(), |mut ids, id| {
             // The `Guid` list comes first and wins over the legacy attribute.
@@ -2359,42 +2567,56 @@ fn apply_series_ids(
     }
 }
 
-/// A key read exactly, then case-insensitively. Jellyfin and Emby both
-/// serialize PascalCase today, but a server or proxy that camel-cases its
-/// output must not turn every played item into an unreadable one.
-fn field<'a>(entry: &'a Value, name: &str) -> Option<&'a Value> {
-    let object = entry.as_object()?;
-    object.get(name).or_else(|| {
-        object
-            .iter()
-            .find(|(key, _)| key.eq_ignore_ascii_case(name))
-            .map(|(_, value)| value)
-    })
-}
-
-/// A JSON field that may be a number or a numeric string, as these servers'
-/// serializers have produced both.
-fn integer_field(value: &Value) -> Option<i64> {
-    value
-        .as_i64()
-        .or_else(|| value.as_f64().map(|number| number as i64))
-        .or_else(|| value.as_str()?.trim().parse::<i64>().ok())
-}
-
-fn string_field(entry: &Value, name: &str) -> Option<String> {
-    let value = field(entry, name)?.as_str()?.trim();
+/// A trimmed, non-empty string field of a Jellyfin or Emby item. A number
+/// is not read as one.
+fn keyed_string(field: &Keyed<Scalar>) -> Option<String> {
+    let value = field.get()?.as_str()?.trim();
     (!value.is_empty()).then(|| value.to_string())
 }
 
-/// A non-empty string or a number, as text. Plex sends rating keys as strings
-/// and account ids as numbers, and has done each the other way round.
-fn scalar_string(value: &Value) -> Option<String> {
-    let text = match value {
-        Value::String(text) => text.trim().to_string(),
-        Value::Number(number) => number.to_string(),
-        _ => return None,
-    };
-    (!text.is_empty()).then_some(text)
+/// An integer field of a Jellyfin or Emby item, which may be a number or a
+/// numeric string, as these servers' serializers have produced both.
+fn keyed_integer(field: &Keyed<IntegerOrString>) -> Option<i64> {
+    field.get().and_then(|value| value.get())
+}
+
+fn keyed_flag(field: &Keyed<Flag>) -> Option<bool> {
+    field.get().and_then(|value| value.get())
+}
+
+/// When a Jellyfin or Emby user last played an item.
+fn last_played_at(user_data: &JellyfinUserData) -> Option<DateTime<Utc>> {
+    user_data
+        .last_played_date
+        .get()
+        .and_then(Scalar::as_str)
+        .and_then(parse_timestamp)
+}
+
+/// A non-empty Plex id, string or number, as text. Plex sends rating keys as
+/// strings and account ids as numbers, and has done each the other way round.
+fn plex_id(value: &Id) -> Option<String> {
+    let text = value.as_deref()?.trim();
+    (!text.is_empty()).then(|| text.to_string())
+}
+
+/// [`plex_id`] for a field kept as a [`Scalar`].
+fn scalar_string(value: &Scalar) -> Option<String> {
+    let text = value.as_text()?.trim();
+    (!text.is_empty()).then(|| text.to_string())
+}
+
+/// An integer sent as a number or a numeric string: a float truncated, a
+/// number past `i64` saturated, as [`IntegerOrString`] reads one.
+fn scalar_integer(value: &Scalar) -> Option<i64> {
+    match value {
+        Scalar::String(text) => text.trim().parse().ok(),
+        Scalar::Number(text) => text
+            .parse::<i64>()
+            .ok()
+            .or_else(|| text.parse::<f64>().ok().map(|number| number as i64)),
+        Scalar::Absent | Scalar::Other => None,
+    }
 }
 
 /// Jellyfin and Emby timestamps are ISO-8601, sometimes without a zone marker.
@@ -2414,8 +2636,8 @@ fn parse_timestamp(raw: &str) -> Option<DateTime<Utc>> {
 }
 
 /// Plex timestamps are Unix seconds. Zero or negative is "never", not 1970.
-fn epoch_timestamp(value: &Value) -> Option<DateTime<Utc>> {
-    let seconds = integer_field(value).filter(|seconds| *seconds > 0)?;
+fn epoch_timestamp(seconds: Option<i64>) -> Option<DateTime<Utc>> {
+    let seconds = seconds.filter(|seconds| *seconds > 0)?;
     DateTime::from_timestamp(seconds, 0)
 }
 
@@ -2563,17 +2785,16 @@ fn plex_metadata_url(base: &Url, keys: &[String]) -> ReadResult<Url> {
 
 /// The `MediaContainer` every Plex answer is wrapped in. Without one the body
 /// is not a Plex answer at all, and reading it as "nothing" would be a guess.
-fn plex_container(body: &Value) -> ReadResult<&Value> {
-    body.get("MediaContainer")
-        .filter(|container| container.is_object())
-        .ok_or_else(unreadable_listing)
+fn plex_container(body: PlexAnswer) -> ReadResult<PlexContainer> {
+    body.container.into_inner().ok_or_else(unreadable_listing)
 }
 
-fn plex_metadata_entries(body: &Value) -> ReadResult<Vec<Value>> {
-    Ok(plex_container(body)?
-        .get("Metadata")
-        .and_then(Value::as_array)
-        .cloned()
+/// A metadata read's items; a `Metadata` of another shape reads as none.
+fn plex_metadata_entries(body: Object<PlexAnswer>) -> ReadResult<Vec<PlexItem>> {
+    Ok(plex_container(body.into_inner())?
+        .metadata
+        .into_items()
+        .map(unwrap_rows)
         .unwrap_or_default())
 }
 
@@ -2646,9 +2867,141 @@ fn transport_reason(error: &reqwest::Error) -> &'static str {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use serde_json::json;
+    use serde_json::{Value, json};
     use std::assert_matches;
     use wiremock::{Request, ResponseTemplate};
+
+    fn decode<T: DeserializeOwned>(body: &serde_json::Value) -> T {
+        let bytes = serde_json::to_vec(body).expect("encode a fixture");
+        scryer_codec::json::from_slice(&bytes).expect("an item always decodes")
+    }
+
+    fn jellyfin_rows(page: &[serde_json::Value]) -> Vec<Object<JellyfinItem>> {
+        page.iter().map(decode).collect()
+    }
+
+    fn plex_rows(page: &[serde_json::Value]) -> Vec<PlexItem> {
+        page.iter()
+            .map(|entry| decode::<Object<PlexItem>>(entry).into_inner())
+            .collect()
+    }
+
+    // The normalizers over fixtures, each row decoded as a read decodes it.
+
+    fn normalize_jellyfin_item(entry: &serde_json::Value) -> Option<ProviderPlayedItem> {
+        super::normalize_jellyfin_item(&decode::<Object<JellyfinItem>>(entry).into_inner())
+    }
+
+    fn normalize_jellyfin_items(page: &[serde_json::Value]) -> (Vec<ProviderPlayedItem>, usize) {
+        super::normalize_jellyfin_items(&jellyfin_rows(page))
+    }
+
+    fn normalize_jellyfin_favorites(
+        page: &[serde_json::Value],
+    ) -> ReadResult<(Vec<ProviderPlayedItem>, usize)> {
+        super::normalize_jellyfin_favorites(&jellyfin_rows(page))
+    }
+
+    fn normalize_plex_item(entry: &serde_json::Value) -> Option<ProviderPlayedItem> {
+        super::normalize_plex_item(&decode::<Object<PlexItem>>(entry).into_inner())
+    }
+
+    fn fold_plex_history(
+        entries: &[serde_json::Value],
+        owner_id: Option<&str>,
+    ) -> (BTreeMap<(String, String), PlexPlays>, usize) {
+        super::fold_plex_history(&plex_rows(entries), owner_id)
+    }
+
+    #[test]
+    fn a_jellyfin_item_keeps_todays_loose_shapes() {
+        // Keys that differ only in case are read; the exact key wins.
+        let item = normalize_jellyfin_item(&json!({
+            "id": " m-1 ",
+            "TYPE": "Movie",
+            "type": "Series",
+            "Name": 5,
+            "providerIds": {"tmdb": 42, "Imdb": " tt1 ", "Tvdb": "", "TMDB": "43"},
+            "userdata": {"played": false, "PlayCount": "3", "LastPlayedDate": "2025-01-02T03:04:05"},
+            "ParentIndexNumber": 1.9
+        }))
+        .expect("a camel-cased movie reads");
+        assert_eq!(item.provider_item_id, "m-1");
+        assert_eq!(item.kind, MediaServerSignalKind::Movie);
+        assert_eq!(item.name, None);
+        assert_eq!(item.external_ids.get("tmdb").map(String::as_str), Some("43"));
+        assert_eq!(item.external_ids.get("imdb").map(String::as_str), Some("tt1"));
+        assert!(!item.external_ids.contains_key("tvdb"));
+        assert!(!item.played);
+        assert_eq!(item.play_count, 3);
+        assert!(item.last_played_at.is_some());
+        assert_eq!(item.season_number, Some(1));
+
+        // User data of another shape reads as none: played, as the filter said.
+        let item = normalize_jellyfin_item(&json!({
+            "Id": "m-2", "Type": "movie", "UserData": [], "ProviderIds": "x"
+        }))
+        .expect("reads");
+        assert!(item.played && !item.is_favorite && item.external_ids.is_empty());
+
+        // An id sent as a number is not an id; a row of another shape is none.
+        assert!(normalize_jellyfin_item(&json!({"Id": 7, "Type": "Movie"})).is_none());
+        assert!(normalize_jellyfin_item(&json!("row")).is_none());
+    }
+
+    #[test]
+    fn a_plex_item_keeps_todays_loose_shapes() {
+        let item = normalize_plex_item(&json!({
+            "ratingKey": 101,
+            "type": "episode",
+            "title": 7,
+            "viewCount": "2",
+            "lastViewedAt": 1_700_000_000.5,
+            "grandparentRatingKey": " 100 ",
+            "parentIndex": "3",
+            "index": 4,
+            "Guid": [{"id": "tvdb://777"}, "x", {"id": 5}],
+            "guid": "com.plexapp.agents.themoviedb://13595?lang=en",
+            "Media": [{"Part": [{"file": " /a.mkv "}, {"file": 1}]}, "m", {"Part": {}}]
+        }))
+        .expect("an episode reads");
+        assert_eq!(item.provider_item_id, "101");
+        assert_eq!(item.name, None);
+        assert_eq!(item.play_count, 2);
+        assert!(item.played);
+        assert_eq!(item.last_played_at.map(|at| at.timestamp()), Some(1_700_000_000));
+        assert_eq!(item.series_provider_item_id.as_deref(), Some("100"));
+        assert_eq!((item.season_number, item.episode_number), (Some(3), Some(4)));
+        assert_eq!(item.file_paths, vec!["/a.mkv".to_string()]);
+        assert_eq!(item.external_ids.get("tvdb").map(String::as_str), Some("777"));
+
+        // A play's time sent as text or a number places it the same way.
+        let rows = plex_rows(&[
+            json!({"ratingKey": "1", "viewedAt": "5", "accountID": 2}),
+            json!({"ratingKey": 1, "viewedAt": 5, "accountID": "2"}),
+        ]);
+        assert_eq!(plex_play_fingerprint(&rows[0]), plex_play_fingerprint(&rows[1]));
+    }
+
+    #[test]
+    fn listings_of_another_shape_are_told_apart() {
+        let page: Object<JellyfinItemsPage> = decode(&json!({"items": [{"Id": "a"}]}));
+        assert_eq!(page.into_inner().into_items().map(|items| items.len()), Some(1));
+        let page: Object<JellyfinItemsPage> = decode(&json!({"Items": {}}));
+        assert!(page.into_inner().into_items().is_none());
+
+        let users: JellyfinUserList = decode(&json!([{"Id": "u1"}]));
+        assert_eq!(users.0.map(|users| users.len()), Some(1));
+        let users: JellyfinUserList = decode(&json!({"Items": [{"Id": "u1"}, {"Id": "u2"}]}));
+        assert_eq!(users.0.map(|users| users.len()), Some(2));
+        let users: JellyfinUserList = decode(&json!("users"));
+        assert!(users.0.is_none());
+
+        let answer: Object<PlexAnswer> = decode(&json!({"MediaContainer": []}));
+        assert!(plex_container(answer.into_inner()).is_err());
+        let answer: Object<PlexAnswer> = decode(&json!({"MediaContainer": {"Metadata": 5}}));
+        assert_eq!(plex_metadata_entries(answer).expect("a container").len(), 0);
+    }
 
     /// Open the connection and read one participant, as a sweep does.
     #[async_trait]
