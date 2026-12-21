@@ -57,6 +57,8 @@ use crate::queries::{
 };
 use crate::title_images::normalized_base_path;
 
+use self::settings_rows::{MissingLabels, replace_title_settings_rows_tx};
+
 const TITLE_INSERT_SQL: &str = "INSERT INTO titles (
     id, library_id, name, facet, monitored, external_ids, root_folder_id, created_by, created_at,
     year, overview, poster_url, background_url, sort_title, catalog_sort_key, catalog_name_tie_key, slug, imdb_id,
@@ -407,7 +409,13 @@ impl TitleStore {
                         NumberingChange::NoFiles,
                     )
                     .await?;
-                    persist_title_tx(tx, &title, HydrationStateWrite::Preserve).await?;
+                    persist_title_tx(
+                        tx,
+                        &title,
+                        HydrationStateWrite::Preserve,
+                        MissingLabels::LeaveOut,
+                    )
+                    .await?;
                     let title = load_title_tx_or_not_found(tx, &title.id, true).await?;
                     Ok(CreateTitleOutcome {
                         title,
@@ -978,8 +986,10 @@ impl TitleStore {
                     title.facet = facet;
                 }
                 let previous_options = title.options.clone();
+                let mut missing_labels = MissingLabels::LeaveOut;
                 if let Some(settings) = settings {
                     title.tags = settings.labels;
+                    missing_labels = MissingLabels::Register;
                     // Hydration alone records whether SMG serves a community
                     // layout; the reconcile below decides the applied flag.
                     title.options = scryer_domain::TitleOptions {
@@ -998,7 +1008,7 @@ impl TitleStore {
                     numbering_change,
                 )
                 .await?;
-                persist_title_tx(tx, &title, HydrationStateWrite::Preserve).await?;
+                persist_title_tx(tx, &title, HydrationStateWrite::Preserve, missing_labels).await?;
                 load_title_tx_or_not_found(tx, &id, true).await
             })
         })
@@ -1439,7 +1449,13 @@ impl TitleRepository for TitleStore {
                 // tag saves must not lose each other's half.
                 let mut title = load_title_canonical_tx_or_not_found(tx, &title_id, true).await?;
                 apply_user_tag_patch(&mut title.tags, &add, &remove)?;
-                persist_title_tx(tx, &title, HydrationStateWrite::Preserve).await?;
+                persist_title_tx(
+                    tx,
+                    &title,
+                    HydrationStateWrite::Preserve,
+                    MissingLabels::Register,
+                )
+                .await?;
                 load_title_tx_or_not_found(tx, &title_id, true).await
             })
         })
@@ -3950,7 +3966,13 @@ impl TitleRepository for TitleStore {
                     &mut title.external_ids,
                     vec![ExternalId::new("smg".to_string(), smg_id.to_string())],
                 );
-                persist_title_tx(tx, &title, HydrationStateWrite::Preserve).await
+                persist_title_tx(
+                    tx,
+                    &title,
+                    HydrationStateWrite::Preserve,
+                    MissingLabels::LeaveOut,
+                )
+                .await
             })
         })
         .await
@@ -3963,7 +3985,13 @@ impl TitleRepository for TitleStore {
             Box::pin(async move {
                 let mut title = load_title_canonical_tx_or_not_found(tx, &id, true).await?;
                 title.monitored = monitored;
-                persist_title_tx(tx, &title, HydrationStateWrite::Preserve).await?;
+                persist_title_tx(
+                    tx,
+                    &title,
+                    HydrationStateWrite::Preserve,
+                    MissingLabels::LeaveOut,
+                )
+                .await?;
                 load_title_tx_or_not_found(tx, &id, true).await
             })
         })
@@ -4071,7 +4099,7 @@ impl TitleRepository for TitleStore {
                     } else {
                         HydrationStateWrite::Preserve
                     };
-                    persist_title_tx(tx, &title, hydration_state).await?;
+                    persist_title_tx(tx, &title, hydration_state, MissingLabels::LeaveOut).await?;
                     // A fetched metadata payload is authoritative even when the gateway
                     // returns no normalized tags. Partial/manual updates omit the fetched
                     // marker and preserve the existing title-owned snapshot.
@@ -4176,7 +4204,13 @@ impl TitleRepository for TitleStore {
                     &[SqlArg::Text(title.id.clone())],
                 )
                 .await?;
-                persist_title_tx(tx, &title, HydrationStateWrite::Reschedule).await?;
+                persist_title_tx(
+                    tx,
+                    &title,
+                    HydrationStateWrite::Reschedule,
+                    MissingLabels::LeaveOut,
+                )
+                .await?;
                 replace_title_metadata_tags_tx(tx, &title.id, &[]).await?;
                 replace_title_metadata_ratings_tx(tx, &title.id, &TitleRatingSummary::default())
                     .await?;
@@ -4546,7 +4580,13 @@ impl TitleRepository for TitleStore {
                 // `title_external_ids.library_id` *and* `.facet` follow the
                 // title in the same transaction rather than being left pointing
                 // at the library and facet it left (FR-055's match key).
-                persist_title_tx(tx, &title, HydrationStateWrite::Preserve).await?;
+                persist_title_tx(
+                    tx,
+                    &title,
+                    HydrationStateWrite::Preserve,
+                    MissingLabels::LeaveOut,
+                )
+                .await?;
                 // Claims belong to the title's current library, including
                 // historical claims surfaced to library-scoped operators.
                 SqlRuntime::execute(
@@ -7492,9 +7532,7 @@ pub(crate) async fn create_or_get_title_preserving_options_tx(
         // Several movies can be admitted before their shared container hydrates.
         // Extend only its advanced selection, retaining seasons and siblings.
         // Existing links (including explicit unmonitored overrides) are untouched.
-        if existing.monitored
-            && existing.options.effective_monitor_type().uses_selection()
-        {
+        if existing.monitored && existing.options.effective_monitor_type().uses_selection() {
             SqlRuntime::execute(
                 SqlExec::Tx(tx),
                 "UPDATE titles SET id = id WHERE id = {}",
@@ -7502,9 +7540,7 @@ pub(crate) async fn create_or_get_title_preserving_options_tx(
             )
             .await?;
             let current = load_title_tx_or_not_found(tx, &existing.id, true).await?;
-            if !current.monitored
-                || !current.options.effective_monitor_type().uses_selection()
-            {
+            if !current.monitored || !current.options.effective_monitor_type().uses_selection() {
                 return Ok(CreateTitleOutcome {
                     title: current,
                     reused_existing: true,
@@ -7594,7 +7630,13 @@ pub(crate) async fn create_or_get_title_tx(
             NumberingChange::NoFiles,
         )
         .await?;
-        persist_title_tx(tx, &existing, HydrationStateWrite::Preserve).await?;
+        persist_title_tx(
+            tx,
+            &existing,
+            HydrationStateWrite::Preserve,
+            MissingLabels::LeaveOut,
+        )
+        .await?;
         return Ok(CreateTitleOutcome {
             title: load_title_tx_or_not_found(tx, &existing.id, true).await?,
             reused_existing: true,
@@ -7657,7 +7699,7 @@ async fn create_title_tx(
     if let Some(folder) = folder {
         assign_title_folders_tx(tx, proof, &[TitleFolderWrite::assign(&title.id, folder)]).await?;
     }
-    replace_title_settings_rows_tx(tx, title).await?;
+    replace_title_settings_rows_tx(tx, title, MissingLabels::Register).await?;
     replace_title_search_projection_sql_tx(tx, title).await?;
     replace_title_external_ids_projection_sql_tx(tx, title).await?;
     Ok(())
@@ -8134,10 +8176,14 @@ async fn reconcile_library_numbering_change_tx(
     Ok(())
 }
 
+/// Write a whole title. `missing_labels` is [`MissingLabels::Register`] only
+/// where the operator supplied the labels in this write; a title read from
+/// storage and saved again must not bring a deleted tag back.
 async fn persist_title_tx(
     tx: &mut SqlTx<'_>,
     title: &Title,
     hydration_state: HydrationStateWrite,
+    missing_labels: MissingLabels,
 ) -> AppResult<()> {
     // Another title in this library may already own one of these ids (an
     // upstream mapping error, or an anime mapping that points at a sibling
@@ -8201,134 +8247,10 @@ async fn persist_title_tx(
     args.push(SqlArg::Bool(preserve_hydration_state));
     args.push(SqlArg::Bool(preserve_hydration_state));
     SqlRuntime::execute(SqlExec::Tx(tx), TITLE_UPSERT_SQL, &args).await?;
-    replace_title_settings_rows_tx(tx, title).await?;
+    replace_title_settings_rows_tx(tx, title, missing_labels).await?;
     replace_title_search_projection_sql_tx(tx, title).await?;
     replace_title_external_ids_projection_sql_tx(tx, title).await?;
     Ok(())
-}
-
-/// Restate one title's label, search language and search alias rows from
-/// `title`.
-async fn replace_title_settings_rows_tx(tx: &mut SqlTx<'_>, title: &Title) -> AppResult<()> {
-    let owner = || SqlArg::Text(title.id.clone());
-    replace_label_memberships_tx(tx, "title_tags", "title_id", &title.id, &title.tags).await?;
-    tx.execute(
-        "DELETE FROM title_search_languages WHERE title_id = {}",
-        &[owner()],
-    )
-    .await?;
-    if let Some(languages) = title.options.search_languages.as_deref()
-        && !languages.is_empty()
-    {
-        let (sql, args) =
-            ordered_value_rows_insert("title_search_languages", "language", &title.id, languages);
-        tx.execute(&sql, &args).await?;
-    }
-    tx.execute(
-        "DELETE FROM title_search_aliases WHERE title_id = {}",
-        &[owner()],
-    )
-    .await?;
-    if !title.options.search_aliases.is_empty() {
-        let (sql, args) = ordered_value_rows_insert(
-            "title_search_aliases",
-            "alias",
-            &title.id,
-            &title.options.search_aliases,
-        );
-        tx.execute(&sql, &args).await?;
-    }
-    Ok(())
-}
-
-/// Replace one owner's label rows with `labels`, in order, the first of a
-/// repeated label kept. A label the registry does not define is registered.
-pub(crate) async fn replace_label_memberships_tx(
-    tx: &mut SqlTx<'_>,
-    table: &str,
-    owner_column: &str,
-    owner_id: &str,
-    labels: &[String],
-) -> AppResult<()> {
-    tx.execute(
-        &format!("DELETE FROM {table} WHERE {owner_column} = {{}}"),
-        &[SqlArg::Text(owner_id.to_owned())],
-    )
-    .await?;
-    let mut seen = std::collections::HashSet::with_capacity(labels.len());
-    let labels: Vec<&str> = labels
-        .iter()
-        .map(String::as_str)
-        .filter(|label| seen.insert(*label))
-        .collect();
-    if !labels.is_empty() {
-        let (sql, args) = label_registration_insert(&labels);
-        tx.execute(&sql, &args).await?;
-        let (sql, args) = label_membership_insert(table, owner_column, owner_id, &labels);
-        tx.execute(&sql, &args).await?;
-    }
-    Ok(())
-}
-
-/// One insert registering the labels the registry does not hold yet, so a
-/// label written to a title is never lost. Labels the API accepts are
-/// already registered and this writes nothing for them.
-fn label_registration_insert(labels: &[&str]) -> (String, Vec<SqlArg>) {
-    let mut sql = String::from("INSERT INTO title_tag_definitions (id, label) VALUES ");
-    let mut args = Vec::with_capacity(labels.len() * 2);
-    for (index, label) in labels.iter().enumerate() {
-        if index > 0 {
-            sql.push_str(", ");
-        }
-        sql.push_str("({}, {})");
-        args.push(SqlArg::Text(scryer_domain::Id::new().0));
-        args.push(SqlArg::Text((*label).to_owned()));
-    }
-    sql.push_str(" ON CONFLICT (label) DO NOTHING");
-    (sql, args)
-}
-
-/// One insert storing `labels` as an owner's memberships, each joined to its
-/// registry row by label and placed at its index.
-fn label_membership_insert(
-    table: &str,
-    owner_column: &str,
-    owner_id: &str,
-    labels: &[&str],
-) -> (String, Vec<SqlArg>) {
-    let mut sql = format!("INSERT INTO {table} ({owner_column}, tag_id, position) ");
-    let mut args = Vec::with_capacity(labels.len() * 3);
-    for (position, label) in labels.iter().enumerate() {
-        if position > 0 {
-            sql.push_str(" UNION ALL ");
-        }
-        sql.push_str("SELECT {}, id, {} FROM title_tag_definitions WHERE label = {}");
-        args.push(SqlArg::Text(owner_id.to_owned()));
-        args.push(SqlArg::I64(position as i64));
-        args.push(SqlArg::Text((*label).to_owned()));
-    }
-    (sql, args)
-}
-
-/// One insert storing `values` as a title's ordered list rows.
-fn ordered_value_rows_insert(
-    table: &str,
-    value_column: &str,
-    title_id: &str,
-    values: &[String],
-) -> (String, Vec<SqlArg>) {
-    let mut sql = format!("INSERT INTO {table} (title_id, position, {value_column}) VALUES ");
-    let mut args = Vec::with_capacity(values.len() * 3);
-    for (position, value) in values.iter().enumerate() {
-        if position > 0 {
-            sql.push_str(", ");
-        }
-        sql.push_str("({}, {}, {})");
-        args.push(SqlArg::Text(title_id.to_owned()));
-        args.push(SqlArg::I64(position as i64));
-        args.push(SqlArg::Text(value.clone()));
-    }
-    (sql, args)
 }
 
 /// Drop the labels, settings and anime facts whose bag entries start with
@@ -8853,6 +8775,7 @@ pub mod catalog_conditions;
 mod catalog_presence_tests;
 #[cfg(test)]
 mod external_id_presence_tests;
+pub(crate) mod settings_rows;
 
 #[cfg(test)]
 mod catalog_order_tests;
