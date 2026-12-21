@@ -5,7 +5,6 @@ use std::time::{Duration, Instant};
 
 use glob::Pattern;
 use quick_xml::events::Event;
-use quick_xml::{Reader, XmlVersion};
 use reqwest::blocking::Client;
 use reqwest::{Method, StatusCode};
 use scryer_application::{
@@ -1709,11 +1708,11 @@ fn direct_rate_limit_message(headers: &BTreeMap<String, String>, body: &[u8]) ->
 fn prowlarr_xml_error_description(body: &[u8]) -> Option<String> {
     // Prowlarr's NewznabController::CreateErrorXML emits an XML declaration followed by
     // one root element: <error code="429" description="..." />.
-    let mut reader = Reader::from_reader(body);
-    reader.config_mut().trim_text(true);
-    let mut buffer = Vec::new();
+    // The body is the bounded reply already read; the reader stops at the
+    // first element.
+    let mut reader = scryer_codec::xml::reader(body);
     loop {
-        match reader.read_event_into(&mut buffer).ok()? {
+        match reader.read_event().ok()? {
             Event::Start(element) | Event::Empty(element) => {
                 if element.name().as_ref() != "error" {
                     return None;
@@ -1723,8 +1722,7 @@ fn prowlarr_xml_error_description(body: &[u8]) -> Option<String> {
                 let mut description = None;
                 for attribute in element.attributes() {
                     let attribute = attribute.ok()?;
-                    let value = attribute
-                        .normalized_value(XmlVersion::Explicit1_0)
+                    let value = scryer_codec::xml::attr_value(&attribute)
                         .ok()?
                         .trim()
                         .to_string();
@@ -1742,7 +1740,6 @@ fn prowlarr_xml_error_description(body: &[u8]) -> Option<String> {
             Event::Eof => return None,
             _ => {}
         }
-        buffer.clear();
     }
 }
 

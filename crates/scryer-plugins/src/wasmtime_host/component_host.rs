@@ -297,8 +297,11 @@ impl ComponentHost {
             return;
         }
         let registry = scryer_outbound_http::RateLimitRegistry::indexers();
-        let Some(reason) =
-            scryer_outbound_http::prowlarr_refusal_reason(&String::from_utf8_lossy(&response.body))
+        // Prowlarr writes UTF-8; a body that is not cannot be its
+        // disabled-indexer refusal.
+        let Some(reason) = scryer_codec::text::utf8(&response.body)
+            .ok()
+            .and_then(scryer_outbound_http::prowlarr_refusal_reason)
         else {
             // Not Prowlarr's refusal of a disabled indexer: a limit's wait
             // carries no reason, so a lift never ends it.

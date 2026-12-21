@@ -120,7 +120,8 @@ pub(crate) enum HostCallError {
 pub(crate) fn tail_of(pipe: &MemoryOutputPipe) -> String {
     let bytes = pipe.contents();
     let start = bytes.len().saturating_sub(STDERR_TAIL_BYTES);
-    String::from_utf8_lossy(&bytes[start..]).into_owned()
+    // The cut can split a character; lossy is the intent for a diagnostic.
+    scryer_codec::text::utf8_lossy(&bytes[start..]).into_owned()
 }
 
 pub(crate) fn stderr_suffix(stderr_tail: &str) -> String {
