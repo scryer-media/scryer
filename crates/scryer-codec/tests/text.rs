@@ -37,3 +37,18 @@ fn lossy_view_borrows_valid_input() {
     assert!(matches!(text::utf8_lossy(b"ok"), Cow::Borrowed("ok")));
     assert_eq!(text::utf8_lossy(b"a\xff"), "a\u{fffd}");
 }
+
+#[test]
+fn lossy_view_of_valid_input_is_the_input_itself() {
+    let bytes = "caf\u{e9} \u{1f3ac}".as_bytes();
+    let view = text::utf8_lossy(bytes);
+    match &view {
+        Cow::Borrowed(borrowed) => {
+            assert_eq!(borrowed.as_ptr(), bytes.as_ptr());
+            assert_eq!(borrowed.len(), bytes.len());
+        }
+        Cow::Owned(_) => panic!("valid input was copied"),
+    }
+    assert!(matches!(text::utf8_lossy(b""), Cow::Borrowed("")));
+    assert!(matches!(text::utf8_lossy(b"\xff"), Cow::Owned(_)));
+}
