@@ -1,4 +1,4 @@
-import { RotateCcw } from "lucide-react";
+import { Check, RotateCcw } from "lucide-react";
 import { LoadingMark } from "@/components/common/loading-mark";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
@@ -15,6 +15,7 @@ import {
   OPTICAL_TITLE_STATE_KEYS,
   opticalTitleReasonKey,
   opticalTitleRetryable,
+  opticalTitleUnreadableFiles,
   opticalTitlesPlaced,
 } from "@/lib/utils/optical-import-titles";
 
@@ -30,7 +31,8 @@ const STATE_TONE: Record<OpticalImportTitleState, string> = {
 /**
  * The titles confirmed for an import: how far each has come, why one is
  * held or failed, and trying one again, or all of them, once it ended
- * without its file.
+ * without its file. A title held because it plays a file its read could
+ * not read whole names those files, and its read can be accepted as it is.
  */
 export function OpticalImportTitles({
   id,
@@ -40,6 +42,8 @@ export function OpticalImportTitles({
   canRetry,
   retrying,
   onRetry,
+  accepting,
+  onAccept,
 }: {
   id: string;
   titles: readonly OpticalImportTitle[];
@@ -52,6 +56,13 @@ export function OpticalImportTitles({
   retrying: string | null;
   /** Try one title again, or every one that ended without its file. */
   onRetry: (discTitleId: string | null) => void;
+  /** The title whose read is being accepted; "" while all are. */
+  accepting: string | null;
+  /**
+   * Accept the read for one title held for files it could not read whole,
+   * or for every such title.
+   */
+  onAccept: (discTitleId: string | null) => void;
 }) {
   const t = useTranslate();
   if (titles.length === 0) return null;
@@ -59,6 +70,10 @@ export function OpticalImportTitles({
   const retryable = titles.filter((title) =>
     opticalTitleRetryable(title.state),
   ).length;
+  const acceptable = titles.filter(
+    (title) => opticalTitleUnreadableFiles(title) !== null,
+  ).length;
+  const busy = retrying !== null || accepting !== null;
   return (
     <section id={id} className="space-y-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -72,13 +87,30 @@ export function OpticalImportTitles({
           >
             {t("optical.import.titlesPlaced", { placed, total })}
           </span>
+          {canRetry && acceptable > 1 ? (
+            <Button
+              id={selectorId(id, "accept-all")}
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={busy}
+              onClick={() => onAccept(null)}
+            >
+              {accepting === "" ? (
+                <LoadingMark className="h-3.5 w-3.5" />
+              ) : (
+                <Check aria-hidden="true" />
+              )}
+              {t("optical.import.acceptReadAll")}
+            </Button>
+          ) : null}
           {canRetry && retryable > 1 ? (
             <Button
               id={selectorId(id, "retry-all")}
               type="button"
               variant="outline"
               size="sm"
-              disabled={retrying !== null}
+              disabled={busy}
               onClick={() => onRetry(null)}
             >
               {retrying === "" ? (
@@ -94,6 +126,7 @@ export function OpticalImportTitles({
       <ul className="divide-y divide-[var(--scry-border3)] rounded-[12px] border border-[var(--scry-border3)]">
         {titles.map((title, index) => {
           const rowId = selectorId(id, "title", index);
+          const unreadable = opticalTitleUnreadableFiles(title);
           const reasonKey = title.reasonCode
             ? opticalTitleReasonKey(title.reasonCode, importHoldReasonKey)
             : null;
@@ -112,7 +145,16 @@ export function OpticalImportTitles({
                   {labelOf(title.discTitleId) ??
                     t("optical.import.unlistedTitle")}
                 </div>
-                {reasonKey ? (
+                {unreadable ? (
+                  <p
+                    id={selectorId(rowId, "unreadable")}
+                    className="text-xs text-muted-foreground"
+                  >
+                    {t("optical.import.unreadableHeld", {
+                      files: unreadable.join(", "),
+                    })}
+                  </p>
+                ) : reasonKey ? (
                   <p className="text-xs text-muted-foreground">
                     {t(reasonKey)}
                   </p>
@@ -131,13 +173,30 @@ export function OpticalImportTitles({
                   ) : null}
                   {t(OPTICAL_TITLE_STATE_KEYS[title.state])}
                 </span>
+                {canRetry && unreadable ? (
+                  <Button
+                    id={selectorId(rowId, "accept")}
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={busy}
+                    onClick={() => onAccept(title.discTitleId)}
+                  >
+                    {accepting === title.discTitleId ? (
+                      <LoadingMark className="h-3.5 w-3.5" />
+                    ) : (
+                      <Check aria-hidden="true" />
+                    )}
+                    {t("optical.import.acceptRead")}
+                  </Button>
+                ) : null}
                 {canRetry && opticalTitleRetryable(title.state) ? (
                   <Button
                     id={selectorId(rowId, "retry")}
                     type="button"
                     variant="outline"
                     size="sm"
-                    disabled={retrying !== null}
+                    disabled={busy}
                     onClick={() => onRetry(title.discTitleId)}
                   >
                     {retrying === title.discTitleId ? (

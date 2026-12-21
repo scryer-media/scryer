@@ -6,6 +6,8 @@ query OpticalImportTitles($importId: ID!) {
     episodeIds
     state
     reasonCode
+    reasonFacts
+    unreadableAccepted
     updatedAt
   }
 }

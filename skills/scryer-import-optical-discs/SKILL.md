@@ -150,7 +150,13 @@ turns on the fallback to it, or asks about it.
    gives progress of titles copying now. An import that ended has `state`
    `COMPLETED`, `CANCELLED`, `EXPIRED` or `FAILED`. A held, failed or cancelled title can
    be tried again with `RetryOpticalTitles.graphql` (`discTitleId: null`
-   for all of them).
+   for all of them). A title held with `OPTICAL_DISC_UNREADABLE` and a
+   `files` fact in `reasonFacts` plays files the read could not read whole
+   (after a MakeMKV read, every title is held so, since MakeMKV cannot tell
+   which bytes it missed). Show the files and ask: the operator can clean
+   the disc and read it again, or accept the read as it is with
+   `AcceptOpticalRead.graphql` (`discTitleId: null` for all of them). Trying
+   such a title again holds it again; accepting releases it to be copied.
 
 10. **Cancel** (only on request): `CancelOpticalImport.graphql`. The read
     ends, the import closes `CANCELLED` and Scryer's copy of the disc is
@@ -161,8 +167,9 @@ turns on the fallback to it, or asks about it.
 
 `extensions.reason` on a refusal, or `attentionCode`, `endCode` or
 `reasonCode` on the import, its titles or previews. Facts such as
-`titleIds`, `episodeIds`, `driveId`, `requiredBytes` and `availableBytes`
-come beside the code.
+`titleIds`, `episodeIds`, `driveId`, `files`, `requiredBytes` and
+`availableBytes` come beside the code (`attentionFacts` on the import,
+`reasonFacts` on a title).
 
 - Setup: `OPTICAL_DISABLED` (turn on in step 1), `OPTICAL_WORKER_DISABLED`
   (Scryer's switch for the worker is off), `OPTICAL_SETTING_INVALID`.
@@ -197,8 +204,9 @@ come beside the code.
   `OPTICAL_EPISODE_SEASONS_MIXED`, `OPTICAL_TITLE_PLAY_ALL`,
   `OPTICAL_TITLE_DUPLICATE`, `OPTICAL_TITLE_UNSUPPORTED` (the disc reader
   could not describe the title's contents, so it cannot be copied; leave
-  it out), `OPTICAL_TITLE_NOT_RETRYABLE`, `OPTICAL_TITLE_DELETED` (the
-  library title was deleted first).
+  it out), `OPTICAL_TITLE_NOT_RETRYABLE`, `OPTICAL_READ_NOT_ACCEPTABLE` (no
+  chosen title is held for files its read could not read whole),
+  `OPTICAL_TITLE_DELETED` (the library title was deleted first).
 - Previews and menus: `OPTICAL_PREVIEW_UNAVAILABLE` (no connected worker
   makes previews), `OPTICAL_PREVIEW_LIMIT`, `OPTICAL_PREVIEW_NOT_FOUND`,
   `OPTICAL_PREVIEW_TIMED_OUT` (ask again), `OPTICAL_MENU_TIMED_OUT`,

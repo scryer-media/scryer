@@ -114,6 +114,9 @@ pub const TITLE_UNSUPPORTED: &str = "OPTICAL_TITLE_UNSUPPORTED";
 /// The title, or every title, has not ended without a file: nothing to try
 /// again.
 pub const TITLE_NOT_RETRYABLE: &str = "OPTICAL_TITLE_NOT_RETRYABLE";
+/// No chosen title, or not that one, is held for a file its read could not
+/// read whole: there is no read to accept.
+pub const READ_NOT_ACCEPTABLE: &str = "OPTICAL_READ_NOT_ACCEPTABLE";
 /// The library title was deleted before the disc title was placed.
 pub const TITLE_DELETED: &str = "OPTICAL_TITLE_DELETED";
 /// The optical import was cancelled before the disc title was placed.
@@ -139,6 +142,9 @@ pub const PREVIEW_TICKET_EXPIRED: &str = "OPTICAL_PREVIEW_TICKET_EXPIRED";
 pub const TITLE_IDS_FACT: &str = "titleIds";
 /// The fact naming the episodes a code is about.
 pub const EPISODE_IDS_FACT: &str = "episodeIds";
+/// The fact naming the disc's stream files a code is about, by their path
+/// on the disc.
+pub const FILES_FACT: &str = "files";
 
 pub const ALL: &[&str] = &[
     DISABLED,
@@ -189,6 +195,7 @@ pub const ALL: &[&str] = &[
     TITLE_DUPLICATE,
     TITLE_UNSUPPORTED,
     TITLE_NOT_RETRYABLE,
+    READ_NOT_ACCEPTABLE,
     NO_TRANSCODE_POLICY,
     READER_UNSUITED,
     TITLE_DELETED,
@@ -405,7 +412,11 @@ mod tests {
             (PassEnd::PassUploadFailed, Some(R::ReadIncomplete), false),
             (PassEnd::PassWorkerError, Some(R::ReadIncomplete), false),
             (PassEnd::PassSourceFailed, Some(R::ReadIncomplete), false),
-            (PassEnd::PassScratchLow, Some(R::WorkerScratchInsufficient), false),
+            (
+                PassEnd::PassScratchLow,
+                Some(R::WorkerScratchInsufficient),
+                false,
+            ),
             (PassEnd::PassCancelled, Some(R::ReadIncomplete), false),
             (PassEnd::PassWorkerPanicked, Some(R::ReadIncomplete), false),
             (PassEnd::PassNotHeld, Some(R::WorkerDisconnected), false),
@@ -413,20 +424,48 @@ mod tests {
             (PassEnd::PassDiscChanged, Some(R::DiscChanged), false),
             (PassEnd::PassDiscRemoved, Some(R::DiscRemoved), false),
             (PassEnd::PassDiscUnreadable, Some(R::DiscUnreadable), false),
-            (PassEnd::PassDiscTooLarge, Some(R::NavigationTooLarge), false),
-            (PassEnd::PassReaderUnavailable, Some(R::ReaderUnavailable), true),
-            (PassEnd::PassReaderKeysMissing, Some(R::ReaderKeysMissing), true),
+            (
+                PassEnd::PassDiscTooLarge,
+                Some(R::NavigationTooLarge),
+                false,
+            ),
+            (
+                PassEnd::PassReaderUnavailable,
+                Some(R::ReaderUnavailable),
+                true,
+            ),
+            (
+                PassEnd::PassReaderKeysMissing,
+                Some(R::ReaderKeysMissing),
+                true,
+            ),
             (
                 PassEnd::PassReaderRegistrationRequired,
                 Some(R::ReaderRegistrationRequired),
                 false,
             ),
-            (PassEnd::PassReaderCannotOpen, Some(R::ReaderCannotOpen), true),
+            (
+                PassEnd::PassReaderCannotOpen,
+                Some(R::ReaderCannotOpen),
+                true,
+            ),
             (PassEnd::PassReaderFailed, Some(R::ReaderFailed), true),
             (PassEnd::PassReaderReadError, Some(R::DriveReadError), false),
-            (PassEnd::PassReaderHashMismatch, Some(R::ReadHashMismatch), false),
-            (PassEnd::PassReaderAuthRefused, Some(R::ReaderAuthRefused), true),
-            (PassEnd::PassFieldScanTimedOut, Some(R::ReadIncomplete), false),
+            (
+                PassEnd::PassReaderHashMismatch,
+                Some(R::ReadHashMismatch),
+                false,
+            ),
+            (
+                PassEnd::PassReaderAuthRefused,
+                Some(R::ReaderAuthRefused),
+                true,
+            ),
+            (
+                PassEnd::PassFieldScanTimedOut,
+                Some(R::ReadIncomplete),
+                false,
+            ),
             (PassEnd::Unknown, Some(R::ReadIncomplete), false),
         ];
         assert_eq!(expected.len(), PassEnd::ALL.len(), "every end is listed");

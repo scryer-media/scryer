@@ -151,6 +151,16 @@ fn stored_facts(json: Option<&str>) -> Vec<RefusalFact> {
         .collect()
 }
 
+/// The facts beside a chosen title's reason code, as stored with it: the
+/// files a title held with `OPTICAL_DISC_UNREADABLE` plays that its read
+/// could not read whole.
+pub fn disc_title_reason_facts(title: &scryer_domain::DiscImportTitle) -> Vec<RefusalFact> {
+    if title.reason_code.is_none() {
+        return Vec::new();
+    }
+    stored_facts(title.reason_facts_json.as_deref())
+}
+
 /// The facts beside an import's attention code: those stored with it, and
 /// the worker or drive a code names, from the row itself.
 pub fn optical_attention_facts(row: &OpticalImport) -> Vec<RefusalFact> {
@@ -577,6 +587,7 @@ impl AppUseCase {
                 state: DiscImportTitleState::Cancelled,
                 job_id: title.job_id,
                 reason_code: Some(refusal::IMPORT_CANCELLED.to_owned()),
+                reason_facts_json: None,
                 result_json: None,
                 at,
             })

@@ -251,6 +251,48 @@ impl AppUseCase {
         self.optical_import(actor, id).await
     }
 
+    /// Accept the read of the disc `id` for the title `disc_title_id`, or
+    /// for every title held because it plays a file the read could not
+    /// read whole when it is `None`. Places nothing itself: the titles go
+    /// back to the import's own flow, and are not held for those files
+    /// again. Refuses with `OPTICAL_READ_NOT_ACCEPTABLE` when no such title
+    /// is held.
+    pub async fn accept_optical_read(
+        &self,
+        actor: &User,
+        id: &str,
+        disc_title_id: Option<&str>,
+    ) -> AppResult<OpticalImport> {
+        let row = self.optical_import(actor, id).await?;
+        let library_id = row.library_id.clone().ok_or_else(not_ready)?;
+        self.require_library_permission(actor, &library_id, LibraryPermission::ResolveImports)
+            .await?;
+        if row.state != OpticalImportState::Open {
+            return Err(AppError::validation_refused(
+                refusal::IMPORT_ENDED,
+                "The optical import has ended.",
+            ));
+        }
+        let import_id = row.import_id.clone().ok_or_else(not_ready)?;
+        let imports = &self.services.workflow.imports;
+        let accepted = imports
+            .accept_unreadable_disc_import_titles(&import_id, disc_title_id, Utc::now())
+            .await?;
+        if accepted == 0 {
+            return Err(AppError::validation_refused(
+                refusal::READ_NOT_ACCEPTABLE,
+                "No chosen title is held for a file the disc's read could not read whole.",
+            ));
+        }
+        imports
+            .update_import_status(&import_id, ImportStatus::Running, None)
+            .await?;
+        self.refresh_import_record_queue_snapshot(&import_id).await;
+        self.announce_optical_import(&row.id).await;
+        self.queue_optical_titles_if_ready(&row.id).await;
+        self.optical_import(actor, id).await
+    }
+
     /// Check a selection against the disc's stored navigation and the
     /// library title: every chosen title is the disc's and one the reader
     /// could describe; a film's carry no
@@ -447,14 +489,17 @@ impl AppUseCase {
         let assembled = {
             let (scratch, id) = (scratch.clone(), row.id.clone());
             tokio::task::spawn_blocking(move || {
-                let (_, before) = super::titles::probe_stored_navigation_blocking(&scratch, &id)?;
+                let (listing, before) =
+                    super::titles::probe_stored_navigation_blocking(&scratch, &id)?;
                 let after = super::titles::probe_tree_blocking(&scratch, &id)?;
-                Ok::<_, &'static str>((before, after))
+                let streams: Vec<String> =
+                    listing.streams().map(|file| file.path.clone()).collect();
+                Ok::<_, &'static str>((before, after, streams))
             })
             .await
             .map_err(|error| AppError::Repository(format!("reading a disc's titles: {error}")))?
         };
-        let (before, after) = match assembled {
+        let (before, after, streams) = match assembled {
             Ok(discs) => discs,
             Err(reason) => {
                 self.hold_optical_titles(&import_id, &pending, reason).await;
@@ -479,6 +524,39 @@ impl AppUseCase {
                 )
                 .await?;
             self.announce_optical_import(&row.id).await;
+            return Ok(());
+        }
+        // A title that plays a file the read could not read whole is held,
+        // with the files named, until the operator accepts the read for it;
+        // the other titles proceed. After a read by MakeMKV, which cannot
+        // tell which bytes it missed, every title is held so.
+        let every = row.reader_kind == Some(scryer_domain::OpticalReaderKind::MakeMkv);
+        let unreadable = super::titles::UnreadableFiles::new(
+            imports.optical_unreadable_files(&row.id).await?,
+            streams,
+        );
+        let mut unreadable_held = Vec::new();
+        let pending: Vec<DiscImportTitle> = pending
+            .into_iter()
+            .filter_map(|title| {
+                if title.unreadable_accepted {
+                    return Some(title);
+                }
+                let files = unreadable.played_by(&before, &title.disc_title_id, every);
+                if files.is_empty() {
+                    return Some(title);
+                }
+                unreadable_held.push((title, files));
+                None
+            })
+            .collect();
+        if !unreadable_held.is_empty() {
+            self.hold_unreadable_optical_titles(&import_id, &unreadable_held)
+                .await;
+        }
+        if pending.is_empty() {
+            self.announce_optical_import(&row.id).await;
+            crate::import::workflow::disc_import::finish_optical_import(self, &import_id).await;
             return Ok(());
         }
         let title = self
@@ -556,6 +634,7 @@ impl AppUseCase {
                     state: DiscImportTitleState::Running,
                     job_id: Some(job_id),
                     reason_code: None,
+                    reason_facts_json: None,
                     result_json: None,
                     at: Utc::now(),
                 }),
@@ -687,6 +766,42 @@ impl AppUseCase {
         }
     }
 
+    /// Hold each pending title with `OPTICAL_DISC_UNREADABLE` and the
+    /// unreadable files it plays as its `files` fact, in one write.
+    #[cfg(feature = "runtime-media-analysis")]
+    async fn hold_unreadable_optical_titles(
+        &self,
+        import_id: &str,
+        titles: &[(DiscImportTitle, Vec<String>)],
+    ) {
+        let at = Utc::now();
+        let changes: Vec<DiscImportTitleChange> = titles
+            .iter()
+            .map(|(title, files)| DiscImportTitleChange {
+                import_id: import_id.to_string(),
+                disc_title_id: title.disc_title_id.clone(),
+                from: vec![DiscImportTitleState::Pending],
+                state: DiscImportTitleState::Held,
+                job_id: None,
+                reason_code: Some(refusal::DISC_UNREADABLE.to_string()),
+                reason_facts_json: Some(
+                    serde_json::json!({ refusal::FILES_FACT: files }).to_string(),
+                ),
+                result_json: None,
+                at,
+            })
+            .collect();
+        if let Err(error) = self
+            .services
+            .workflow
+            .imports
+            .change_disc_import_titles(&changes)
+            .await
+        {
+            warn!(import_id, titles = changes.len(), error = %error, "could not hold a read disc's titles");
+        }
+    }
+
     /// Hold the pending `titles` with `reason`, in one write.
     #[cfg(feature = "runtime-media-analysis")]
     async fn hold_optical_titles(&self, import_id: &str, titles: &[DiscImportTitle], reason: &str) {
@@ -700,6 +815,7 @@ impl AppUseCase {
                 state: DiscImportTitleState::Held,
                 job_id: None,
                 reason_code: Some(reason.to_string()),
+                reason_facts_json: None,
                 result_json: None,
                 at,
             })

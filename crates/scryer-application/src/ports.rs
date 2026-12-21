@@ -10825,6 +10825,29 @@ pub trait ImportRepository: Send + Sync {
         ))
     }
 
+    /// Return the titles of a disc import held because they play a file
+    /// its read could not read whole to pending, accepted so they are not
+    /// held for that again: `disc_title_id`'s, or every one. Returns how
+    /// many.
+    async fn accept_unreadable_disc_import_titles(
+        &self,
+        _import_id: &str,
+        _disc_title_id: Option<&str>,
+        _at: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<u64> {
+        Err(AppError::Repository(
+            "disc import titles are unavailable".into(),
+        ))
+    }
+
+    /// The paths of the stream files the last read of the optical import
+    /// `optical_id` delivered with bytes it could not read, in path order.
+    async fn optical_unreadable_files(&self, _optical_id: &str) -> AppResult<Vec<String>> {
+        Err(AppError::Repository(
+            "optical inspections are unavailable".into(),
+        ))
+    }
+
     /// Close an open optical import whose titles were all placed.
     async fn complete_optical_import(
         &self,

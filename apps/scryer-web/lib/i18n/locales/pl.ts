@@ -17390,6 +17390,8 @@ const pl: LocaleDictionary = {
     "Import został anulowany, zanim ten tytuł został umieszczony.",
   "optical.refusal.titleNotRetryable":
     "Żaden tytuł nie zakończył się bez swojego pliku, więc nie ma czego ponawiać.",
+  "optical.refusal.readNotAcceptable":
+    "Żaden wybrany tytuł nie czeka na plik, którego odczyt nie mógł przeczytać w całości, więc nie ma odczytu do zaakceptowania.",
   "optical.refusal.noTranscodePolicy":
     "Profil jakości tytułu nie ma zasady transkodowania, więc nie można skopiować żadnego tytułu z płyty.",
   "optical.refusal.readerUnsuited":
@@ -17411,6 +17413,10 @@ const pl: LocaleDictionary = {
   "optical.import.confirm": "Potwierdź wybór",
   "optical.import.retry": "Ponów",
   "optical.import.retryAll": "Ponów wszystkie",
+  "optical.import.unreadableHeld":
+    "Część tego tytułu mogła nie zostać odczytana: {{files}}. Użyj tego odczytu takim, jaki jest, albo wyczyść płytę i odczytaj ją ponownie.",
+  "optical.import.acceptRead": "Użyj tego odczytu",
+  "optical.import.acceptReadAll": "Użyj odczytu dla wszystkich",
   "optical.import.unlistedTitle": "Tytuł, którego płyta już nie wymienia",
   "optical.refusal.driveReadError":
     "Nie udało się odczytać części płyty. Przyczyną może być płyta (rysa, smuga lub kurz) albo sam napęd. Delikatnie przetrzyj płytę od środka na zewnątrz i odczytaj ją ponownie. Jeśli odczyt znów się zatrzyma, spróbuj innego napędu.",

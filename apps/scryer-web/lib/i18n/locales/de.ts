@@ -17502,6 +17502,8 @@ const de: LocaleDictionary = {
     "Der Import wurde abgebrochen, bevor dieser Titel abgelegt wurde.",
   "optical.refusal.titleNotRetryable":
     "Kein Titel endete ohne seine Datei, daher gibt es nichts erneut zu versuchen.",
+  "optical.refusal.readNotAcceptable":
+    "Kein gewählter Titel wartet auf eine Datei, die der Lesevorgang nicht vollständig lesen konnte, daher gibt es nichts zu übernehmen.",
   "optical.refusal.noTranscodePolicy":
     "Das Qualitätsprofil des Titels hat keine Transcoding-Richtlinie, daher kann kein Titel der Disc kopiert werden.",
   "optical.refusal.readerUnsuited":
@@ -17523,6 +17525,10 @@ const de: LocaleDictionary = {
   "optical.import.confirm": "Auswahl bestätigen",
   "optical.import.retry": "Erneut versuchen",
   "optical.import.retryAll": "Alle erneut versuchen",
+  "optical.import.unreadableHeld":
+    "Ein Teil dieses Titels wurde möglicherweise nicht gelesen: {{files}}. Verwende diesen Lesevorgang wie er ist, oder reinige die Disc und lies sie erneut.",
+  "optical.import.acceptRead": "Diesen Lesevorgang verwenden",
+  "optical.import.acceptReadAll": "Lesevorgang für alle verwenden",
   "optical.import.unlistedTitle": "Ein Titel, den die Disc nicht mehr aufführt",
   "optical.refusal.driveReadError":
     "Ein Teil der Disc konnte nicht gelesen werden. Die Ursache kann die Disc sein (ein Kratzer, ein Fleck oder Staub) oder das Laufwerk selbst. Reinigen Sie die Disc vorsichtig von der Mitte nach außen und lesen Sie sie erneut. Bricht es wieder ab, versuchen Sie ein anderes Laufwerk.",

@@ -347,6 +347,19 @@ impl ImportRepository for ImportStore {
         disc_import_titles::reset(&self.datastore, import_id, disc_title_id, at).await
     }
 
+    async fn accept_unreadable_disc_import_titles(
+        &self,
+        import_id: &str,
+        disc_title_id: Option<&str>,
+        at: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<u64> {
+        disc_import_titles::accept_unreadable(&self.datastore, import_id, disc_title_id, at).await
+    }
+
+    async fn optical_unreadable_files(&self, optical_id: &str) -> AppResult<Vec<String>> {
+        optical_import::unreadable_files(&self.datastore, optical_id).await
+    }
+
     async fn complete_optical_import(
         &self,
         optical_id: &str,

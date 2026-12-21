@@ -17288,6 +17288,8 @@ const uk: LocaleDictionary = {
     "Імпорт було скасовано до того, як цей заголовок було розміщено.",
   "optical.refusal.titleNotRetryable":
     "Жоден заголовок не завершився без свого файлу, тому повторювати нічого.",
+  "optical.refusal.readNotAcceptable":
+    "Жоден вибраний тайтл не чекає на файл, який читання не змогло прочитати повністю, тож приймати нічого.",
   "optical.refusal.noTranscodePolicy":
     "Профіль якості цієї назви не має політики перекодування, тому жоден заголовок диска не можна скопіювати.",
   "optical.refusal.readerUnsuited":
@@ -17309,6 +17311,10 @@ const uk: LocaleDictionary = {
   "optical.import.confirm": "Підтвердити вибір",
   "optical.import.retry": "Повторити",
   "optical.import.retryAll": "Повторити всі",
+  "optical.import.unreadableHeld":
+    "Частину цього тайтла, можливо, не прочитано: {{files}}. Використайте це читання як є або очистьте диск і прочитайте його знову.",
+  "optical.import.acceptRead": "Використати це читання",
+  "optical.import.acceptReadAll": "Використати читання для всіх",
   "optical.import.unlistedTitle":
     "Заголовок, якого більше немає у списку диска",
   "optical.refusal.driveReadError":

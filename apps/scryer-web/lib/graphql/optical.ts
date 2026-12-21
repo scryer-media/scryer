@@ -358,6 +358,8 @@ export type OpticalImportTitle = {
   episodeIds: string[];
   state: OpticalImportTitleState;
   reasonCode: string | null;
+  /** The facts beside `reasonCode`: fact name to a string or a list. */
+  reasonFacts: Record<string, unknown> | null;
 };
 
 export const opticalImportTitlesQuery = `query OpticalImportTitles($importId: ID!) {
@@ -366,6 +368,7 @@ export const opticalImportTitlesQuery = `query OpticalImportTitles($importId: ID
     episodeIds
     state
     reasonCode
+    reasonFacts
   }
 }`;
 
@@ -395,6 +398,12 @@ export type OpticalSelectedTitleInput = {
 
 export const confirmOpticalImportMutation = `mutation ConfirmOpticalImport($importId: ID!, $titles: [OpticalSelectedTitleInput!]!) {
   confirmOpticalImport(importId: $importId, titles: $titles) {
+    id
+  }
+}`;
+
+export const acceptOpticalReadMutation = `mutation AcceptOpticalRead($importId: ID!, $discTitleId: ID) {
+  acceptOpticalRead(importId: $importId, discTitleId: $discTitleId) {
     id
   }
 }`;

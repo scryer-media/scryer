@@ -302,3 +302,46 @@ async fn a_series_selection_naming_a_title_the_reader_cannot_describe_is_refused
         .await
         .unwrap();
 }
+
+#[test]
+fn a_title_is_named_with_the_unreadable_files_it_plays_and_no_others() {
+    use scryer_media_types::DiscSegment;
+    let title = |id: &str, clips: &[&str]| DiscTitle {
+        id: id.into(),
+        segments: clips
+            .iter()
+            .map(|clip| DiscSegment {
+                path: format!("BDMV/STREAM/{clip}.m2ts"),
+                ..Default::default()
+            })
+            .collect(),
+        ..Default::default()
+    };
+    let disc = DiscMetadata {
+        titles: vec![
+            title("00800", &["00001", "00002", "00001"]),
+            title("00801", &["00003"]),
+        ],
+        ..Default::default()
+    };
+    // The listing names the file in its own case; the title matches it
+    // without regard to case.
+    let listed = || ["BDMV/STREAM/00001.M2TS", "BDMV/STREAM/00002.M2TS"].map(String::from);
+    let unreadable = UnreadableFiles::new(vec!["BDMV/STREAM/00002.M2TS".into()], listed());
+    assert_eq!(
+        unreadable.played_by(&disc, "00800", false),
+        ["BDMV/STREAM/00002.M2TS"]
+    );
+    assert!(unreadable.played_by(&disc, "00801", false).is_empty());
+    assert!(unreadable.played_by(&disc, "99999", false).is_empty());
+    // A reader that cannot tell which bytes it missed leaves every file of
+    // the title unknown, each named once and as the disc lists it.
+    assert_eq!(
+        unreadable.played_by(&disc, "00800", true),
+        ["BDMV/STREAM/00001.M2TS", "BDMV/STREAM/00002.M2TS"]
+    );
+    assert_eq!(
+        UnreadableFiles::new(Vec::new(), listed()).played_by(&disc, "00801", true),
+        ["BDMV/STREAM/00003.m2ts"]
+    );
+}

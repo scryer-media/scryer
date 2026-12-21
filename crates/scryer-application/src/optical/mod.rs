@@ -30,7 +30,8 @@ use std::time::Duration;
 
 pub use access::{
     OpticalDiscTitlePage, OpticalImportPage, OpticalImportViewer, OpticalImportsFilter,
-    OpticalWorkerReading, OpticalWorkerView, optical_attention_facts, optical_readers_tried,
+    OpticalWorkerReading, OpticalWorkerView, disc_title_reason_facts, optical_attention_facts,
+    optical_readers_tried,
 };
 pub use keys::{OpticalKeyFileView, valid_key_file_name};
 pub use menu::{
@@ -45,7 +46,9 @@ pub use previews::{
     OpticalPreviewState, is_preview_job,
 };
 pub use records::OpticalImportChangeFilter;
-pub use scryer_domain::{OpticalReadReport, OpticalReaderKind, OpticalReaderTried};
+pub use scryer_domain::{
+    OpticalReadReport, OpticalReaderKind, OpticalReaderTried, OpticalUnreadableFile,
+};
 pub use suggestions::{
     OpticalEpisodeSuggestion, OpticalEpisodeSuggestionPage, OpticalEpisodeSuggestionStatus,
 };

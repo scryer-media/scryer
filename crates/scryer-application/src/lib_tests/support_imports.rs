@@ -2615,11 +2615,62 @@ impl ImportRepository for TrackingImportRepo {
         }
         title.state = change.state;
         title.reason_code = change.reason_code.clone();
+        title.reason_facts_json = change.reason_facts_json.clone();
         if change.result_json.is_some() {
             title.result_json = change.result_json.clone();
         }
         title.updated_at = change.at;
         Ok(true)
+    }
+
+    async fn accept_unreadable_disc_import_titles(
+        &self,
+        import_id: &str,
+        disc_title_id: Option<&str>,
+        at: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<u64> {
+        let mut accepted = 0;
+        for title in self.disc_titles.lock().await.iter_mut() {
+            if title.import_id == import_id
+                && disc_title_id.is_none_or(|id| id == title.disc_title_id)
+                && title.state == scryer_domain::DiscImportTitleState::Held
+                && title.reason_code.as_deref() == Some(crate::optical::refusal::DISC_UNREADABLE)
+                && title.reason_facts_json.is_some()
+            {
+                title.state = scryer_domain::DiscImportTitleState::Pending;
+                title.reason_code = None;
+                title.reason_facts_json = None;
+                title.unreadable_accepted = true;
+                title.updated_at = at;
+                accepted += 1;
+            }
+        }
+        Ok(accepted)
+    }
+
+    async fn optical_unreadable_files(&self, optical_id: &str) -> AppResult<Vec<String>> {
+        let job = self
+            .optical_rows
+            .lock()
+            .await
+            .iter()
+            .find(|row| row.id == optical_id)
+            .and_then(|row| row.read_job_id.clone());
+        let reports = self.read_reports.lock().await;
+        let mut paths: Vec<String> = reports
+            .iter()
+            .rev()
+            .find(|(job_id, _)| Some(job_id) == job.as_ref())
+            .map(|(_, report)| {
+                report
+                    .unreadable
+                    .iter()
+                    .map(|file| file.path.clone())
+                    .collect()
+            })
+            .unwrap_or_default();
+        paths.sort();
+        Ok(paths)
     }
 }
 

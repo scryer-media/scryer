@@ -6,6 +6,7 @@ import {
   opticalTitleReasonKey,
   opticalTitleRetryable,
   opticalTitlePercents,
+  opticalTitleUnreadableFiles,
   opticalTitlesCopying,
   opticalTitlesPlaced,
 } from "./optical-import-titles.ts";
@@ -90,4 +91,43 @@ test("a title's reason is an optical one first, then an import hold's", () => {
     "hold.multiAngle",
   );
   assert.equal(opticalTitleReasonKey("SOMETHING_ELSE", holds), null);
+});
+
+test("only a title held for files its read could not read whole can have its read accepted", () => {
+  const files = ["BDMV/STREAM/00001.m2ts"];
+  const title = (
+    state: "HELD" | "FAILED",
+    reasonCode: string | null,
+    reasonFacts: Record<string, unknown> | null,
+  ) => ({ state, reasonCode, reasonFacts });
+  assert.deepEqual(
+    opticalTitleUnreadableFiles(
+      title("HELD", "OPTICAL_DISC_UNREADABLE", { files }),
+    ),
+    files,
+  );
+  // The same code without its files is a disc whose navigation could not
+  // be read: no read to accept.
+  assert.equal(
+    opticalTitleUnreadableFiles(title("HELD", "OPTICAL_DISC_UNREADABLE", null)),
+    null,
+  );
+  assert.equal(
+    opticalTitleUnreadableFiles(
+      title("FAILED", "OPTICAL_DISC_UNREADABLE", { files }),
+    ),
+    null,
+  );
+  assert.equal(
+    opticalTitleUnreadableFiles(
+      title("HELD", "OPTICAL_NO_TRANSCODE_POLICY", { files }),
+    ),
+    null,
+  );
+  assert.equal(
+    opticalTitleUnreadableFiles(
+      title("HELD", "OPTICAL_DISC_UNREADABLE", { files: [] }),
+    ),
+    null,
+  );
 });

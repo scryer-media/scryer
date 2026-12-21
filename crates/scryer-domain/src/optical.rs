@@ -261,13 +261,27 @@ pub enum OpticalReadQueued {
 }
 
 /// What a worker said of a disc read's pass: the reader whose files it
-/// produced, each reader tried with its end, and whether the hashes went
-/// unchecked.
+/// produced, each reader tried with its end, the stream files it delivered
+/// with bytes it could not read, and whether the hashes went unchecked.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct OpticalReadReport {
     pub reader: Option<OpticalReaderKind>,
     pub tried: Vec<OpticalReaderTried>,
+    /// Each stream file of the read the reader could not read whole, once,
+    /// by its path in the navigation listing.
+    pub unreadable: Vec<OpticalUnreadableFile>,
     pub hashes_unverified: bool,
+}
+
+/// A stream file a disc read delivered full length with bytes its reader
+/// could not read.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OpticalUnreadableFile {
+    /// The file's path in the navigation listing.
+    pub path: String,
+    /// How many bytes could not be read; `None` when the reader cannot
+    /// tell, as MakeMKV, which marks every file it reads so.
+    pub bytes: Option<u64>,
 }
 
 /// A change to a read, kept on its inspection.
@@ -314,6 +328,12 @@ pub struct DiscImportTitle {
     pub state: DiscImportTitleState,
     /// Why it is held or failed.
     pub reason_code: Option<String>,
+    /// The facts beside `reason_code`, as a JSON object of fact name to a
+    /// string or a list of strings.
+    pub reason_facts_json: Option<String>,
+    /// The operator accepted the read for this title though it plays a
+    /// file the reader could not read whole; it is not held for that again.
+    pub unreadable_accepted: bool,
     /// The import's result for this title, as the import wrote it.
     pub result_json: Option<String>,
     pub created_at: DateTime<Utc>,
@@ -329,6 +349,8 @@ impl DiscImportTitle {
             job_id: None,
             state: DiscImportTitleState::Pending,
             reason_code: None,
+            reason_facts_json: None,
+            unreadable_accepted: false,
             result_json: None,
             created_at: at,
             updated_at: at,
@@ -347,6 +369,9 @@ pub struct DiscImportTitleChange {
     pub state: DiscImportTitleState,
     pub job_id: Option<String>,
     pub reason_code: Option<String>,
+    /// The facts beside `reason_code`; written with it, so a change without
+    /// facts clears earlier ones.
+    pub reason_facts_json: Option<String>,
     pub result_json: Option<String>,
     pub at: DateTime<Utc>,
 }

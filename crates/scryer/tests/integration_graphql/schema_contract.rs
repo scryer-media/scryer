@@ -1299,8 +1299,11 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // The managed transcode worker adds its install, update check, update
     // and auto-update mutations: 416->420.
     assert!(mutation_field_names.contains(&"installTranscodeManagedWorker"));
+    // Accepting a disc read a title waits on because it plays files the read
+    // could not read whole adds `acceptOpticalRead`: 420->421.
+    assert!(mutation_field_names.contains(&"acceptOpticalRead"));
     assert_eq!(
-        mutation_field_count, 420,
+        mutation_field_count, 421,
         "mutation fields: {mutation_field_names:?}"
     );
     // Cross-library transfer (T082, FR-055/FR-056) surfaces destination-title

@@ -298,7 +298,8 @@ pub(super) async fn change_read(
 /// reads.
 const NOTE_REPORT: &str = "UPDATE optical_imports SET reader_kind = {},
     readers_tried_json = {}, hashes_unverified = {}, updated_at = {}
-    WHERE read_job_id = {} AND state = 'open'";
+    WHERE read_job_id = {} AND state = 'open'
+    RETURNING id";
 
 pub(super) async fn note_read_report(
     db: &StoreDatastore,
@@ -308,20 +309,88 @@ pub(super) async fn note_read_report(
 ) -> AppResult<bool> {
     let tried = serde_json::to_string(&report.tried)
         .map_err(|error| AppError::Repository(format!("encoding readers tried: {error}")))?;
-    let changed = SqlRuntime::execute_write(
-        db,
-        "note_optical_read_report",
-        NOTE_REPORT,
-        vec![
-            SqlArg::OptText(report.reader.map(|reader| reader.as_str().to_owned())),
-            SqlArg::Text(tried),
-            SqlArg::Bool(report.hashes_unverified),
-            SqlArg::Timestamp(at),
-            SqlArg::Text(job_id.into()),
+    let args = vec![
+        SqlArg::OptText(report.reader.map(|reader| reader.as_str().to_owned())),
+        SqlArg::Text(tried),
+        SqlArg::Bool(report.hashes_unverified),
+        SqlArg::Timestamp(at),
+        SqlArg::Text(job_id.into()),
+    ];
+    // The files the read could not read whole replace the import's earlier
+    // set in the same unit of work, so the titles are held on this read's
+    // files alone. The set is at most one row per stream file of the disc.
+    let unreadable = std::sync::Arc::new(report.unreadable.clone());
+    SqlRuntime::run_in_transaction(db, "note_optical_read_report", move |tx| {
+        let args = args.clone();
+        let unreadable = unreadable.clone();
+        Box::pin(async move {
+            let Some(row) = SqlRuntime::fetch_optional(SqlExec::Tx(tx), NOTE_REPORT, &args).await?
+            else {
+                return Ok(false);
+            };
+            let import = row.text("id")?;
+            SqlRuntime::execute(
+                SqlExec::Tx(tx),
+                CLEAR_UNREADABLE,
+                std::slice::from_ref(&SqlArg::Text(import.clone())),
+            )
+            .await?;
+            for chunk in unreadable.chunks(UNREADABLE_CHUNK) {
+                let marks = vec!["({}, {}, {})"; chunk.len()].join(", ");
+                let sql = format!(
+                    "INSERT INTO optical_unreadable_files
+                     (optical_import_id, path, unreadable_bytes) VALUES {marks}
+                     ON CONFLICT (optical_import_id, path) DO NOTHING"
+                );
+                let mut args = Vec::with_capacity(chunk.len() * 3);
+                for file in chunk {
+                    args.push(SqlArg::Text(import.clone()));
+                    args.push(SqlArg::Text(file.path.clone()));
+                    args.push(SqlArg::OptI64(
+                        file.bytes
+                            .map(|bytes| i64::try_from(bytes).unwrap_or(i64::MAX)),
+                    ));
+                }
+                SqlRuntime::execute(SqlExec::Tx(tx), &sql, &args).await?;
+            }
+            Ok(true)
+        })
+    })
+    .await
+}
+
+const CLEAR_UNREADABLE: &str = "DELETE FROM optical_unreadable_files WHERE optical_import_id = {}";
+
+/// Rows per statement when writing a read's unreadable files: three binds
+/// each, well under either engine's bind limit.
+const UNREADABLE_CHUNK: usize = 500;
+
+const UNREADABLE_FILES: &str = "SELECT path FROM optical_unreadable_files
+    WHERE optical_import_id = {} ORDER BY path LIMIT {}";
+
+/// The most unreadable files read back for one import: a disc's stream
+/// files number in the low thousands at most.
+const MAX_UNREADABLE_FILES: i64 = 10_000;
+
+/// The paths of the stream files the last read of `optical_id` delivered
+/// with bytes it could not read, in path order. Served by the table's
+/// primary key.
+pub(super) async fn unreadable_files(
+    db: &StoreDatastore,
+    optical_id: &str,
+) -> AppResult<Vec<String>> {
+    SqlRuntime::fetch_all(
+        db.read_exec(),
+        UNREADABLE_FILES,
+        &[
+            SqlArg::Text(optical_id.to_owned()),
+            SqlArg::I64(MAX_UNREADABLE_FILES),
         ],
     )
-    .await?;
-    Ok(changed == 1)
+    .await?
+    .into_iter()
+    .map(|row| row.text("path"))
+    .collect()
 }
 
 pub(super) async fn expire(
@@ -856,6 +925,9 @@ mod tests {
         "../../../../scryer/src/db/postgres/migrations/0401_optical_hashes_unverified.sql"
     );
 
+    const SQLITE_UNREADABLE: &str =
+        include_str!("../../../../scryer/src/db/migrations/0405_optical_unreadable_files.sql");
+
     const SQLITE_PROFILE: &str =
         include_str!("../../../../scryer/src/db/migrations/0402_optical_quality_profile.sql");
     const POSTGRES_PROFILE: &str = include_str!(
@@ -1118,6 +1190,7 @@ mod tests {
             sqlx::raw_sql(SQLITE_HASHES).execute(&pool).await.unwrap();
             sqlx::raw_sql(SQLITE_PROFILE).execute(&pool).await.unwrap();
             sqlx::raw_sql(sqlx::AssertSqlSafe(disc_titles_table(SQLITE_DISC_TITLES))).execute(&pool).await.unwrap();
+            sqlx::raw_sql(SQLITE_UNREADABLE).execute(&pool).await.unwrap();
             let store = ImportStore::new(StoreDatastore::sqlite(pool.clone(), Default::default()));
             let now = chrono::DateTime::from_timestamp(1_750_000_000, 0).unwrap();
             let row = OpticalImport::navigating(
@@ -1149,6 +1222,16 @@ mod tests {
                     },
                     scryer_domain::OpticalReaderTried { reader: OpticalReaderKind::MakeMkv, end: None },
                 ],
+                unreadable: vec![
+                    scryer_domain::OpticalUnreadableFile {
+                        path: "BDMV/STREAM/00002.m2ts".into(),
+                        bytes: Some(4096),
+                    },
+                    scryer_domain::OpticalUnreadableFile {
+                        path: "BDMV/STREAM/00001.m2ts".into(),
+                        bytes: None,
+                    },
+                ],
                 hashes_unverified: true,
             };
             assert!(!store.note_optical_read_report("job-0", &report, now).await.unwrap());
@@ -1159,6 +1242,14 @@ mod tests {
             let tried: Vec<scryer_domain::OpticalReaderTried> =
                 serde_json::from_str(&read.readers_tried_json).unwrap();
             assert_eq!(tried, report.tried);
+            assert_eq!(
+                store.optical_unreadable_files("disc").await.unwrap(),
+                ["BDMV/STREAM/00001.m2ts", "BDMV/STREAM/00002.m2ts"]
+            );
+            // The next report replaces the files of the one before.
+            let clean = OpticalReadReport { unreadable: Vec::new(), ..report.clone() };
+            assert!(store.note_optical_read_report("job-1", &clean, now).await.unwrap());
+            assert!(store.optical_unreadable_files("disc").await.unwrap().is_empty());
         })
         .await
         .expect("bounded");

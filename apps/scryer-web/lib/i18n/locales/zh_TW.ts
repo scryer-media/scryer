@@ -15566,6 +15566,8 @@ const zh_TW: LocaleDictionary = {
   "optical.refusal.importCancelled": "在放置此標題之前，匯入已被取消。",
   "optical.refusal.titleNotRetryable":
     "沒有標題在缺少檔案的情況下結束，因此無需重試。",
+  "optical.refusal.readNotAcceptable":
+    "沒有所選標題正在等待讀取未能完整讀取的檔案，因此沒有可接受的讀取。",
   "optical.refusal.noTranscodePolicy":
     "該標題的品質設定檔沒有轉碼原則，因此無法複製光碟中的任何標題。",
   "optical.refusal.readerUnsuited":
@@ -15587,6 +15589,10 @@ const zh_TW: LocaleDictionary = {
   "optical.import.confirm": "確認選擇",
   "optical.import.retry": "重試",
   "optical.import.retryAll": "全部重試",
+  "optical.import.unreadableHeld":
+    "此標題的部分內容可能未被讀取：{{files}}。依原樣使用這次讀取，或清潔光碟後重新讀取。",
+  "optical.import.acceptRead": "使用這次讀取",
+  "optical.import.acceptReadAll": "全部使用這次讀取",
   "optical.import.unlistedTitle": "光碟已不再列出的標題",
   "optical.refusal.driveReadError":
     "光碟有部分無法讀取。原因可能是光碟本身（刮痕、汙漬或灰塵），也可能是光碟機。請由中心向外輕輕擦拭光碟，然後重新讀取。如果再次停止，請改用另一台光碟機。",

@@ -17592,6 +17592,8 @@ const ro: LocaleDictionary = {
     "Importul a fost anulat înainte ca acest titlu să fie plasat.",
   "optical.refusal.titleNotRetryable":
     "Niciun titlu nu s-a încheiat fără fișierul său, deci nu este nimic de reîncercat.",
+  "optical.refusal.readNotAcceptable":
+    "Niciun titlu ales nu așteaptă un fișier pe care citirea nu l-a putut citi complet, deci nu există nicio citire de acceptat.",
   "optical.refusal.noTranscodePolicy":
     "Profilul de calitate al titlului nu are o politică de transcodare, deci niciun titlu al discului nu poate fi copiat.",
   "optical.refusal.readerUnsuited":
@@ -17613,6 +17615,10 @@ const ro: LocaleDictionary = {
   "optical.import.confirm": "Confirmă alegerea",
   "optical.import.retry": "Reîncearcă",
   "optical.import.retryAll": "Reîncearcă toate",
+  "optical.import.unreadableHeld":
+    "Este posibil ca o parte din acest titlu să nu fi fost citită: {{files}}. Folosește această citire așa cum este sau curăță discul și citește-l din nou.",
+  "optical.import.acceptRead": "Folosește această citire",
+  "optical.import.acceptReadAll": "Folosește citirea pentru toate",
   "optical.import.unlistedTitle": "Un titlu pe care discul nu îl mai listează",
   "optical.refusal.driveReadError":
     "O parte a discului nu a putut fi citită. Cauza poate fi discul (o zgârietură, o pată sau praf) sau unitatea însăși. Curățați ușor discul de la centru spre margine și citiți-l din nou. Dacă se oprește din nou, încercați altă unitate.",

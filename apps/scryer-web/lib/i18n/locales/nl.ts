@@ -17343,6 +17343,8 @@ const nl: LocaleDictionary = {
     "De import is geannuleerd voordat deze titel werd geplaatst.",
   "optical.refusal.titleNotRetryable":
     "Geen enkele titel eindigde zonder zijn bestand, dus er is niets opnieuw te proberen.",
+  "optical.refusal.readNotAcceptable":
+    "Geen gekozen titel wacht op een bestand dat de leesbeurt niet volledig kon lezen, dus er is niets te accepteren.",
   "optical.refusal.noTranscodePolicy":
     "Het kwaliteitsprofiel van de titel heeft geen transcodeerbeleid, dus geen enkele titel van de schijf kan worden gekopieerd.",
   "optical.refusal.readerUnsuited":
@@ -17364,6 +17366,10 @@ const nl: LocaleDictionary = {
   "optical.import.confirm": "Keuze bevestigen",
   "optical.import.retry": "Opnieuw proberen",
   "optical.import.retryAll": "Alles opnieuw proberen",
+  "optical.import.unreadableHeld":
+    "Een deel van deze titel is mogelijk niet gelezen: {{files}}. Gebruik deze leesbeurt zoals hij is, of maak de schijf schoon en lees hem opnieuw.",
+  "optical.import.acceptRead": "Deze leesbeurt gebruiken",
+  "optical.import.acceptReadAll": "Leesbeurt voor alle gebruiken",
   "optical.import.unlistedTitle": "Een titel die de schijf niet meer vermeldt",
   "optical.refusal.driveReadError":
     "Een deel van de schijf kon niet worden gelezen. De oorzaak kan de schijf zijn (een kras, een vlek of stof) of het station zelf. Maak de schijf voorzichtig schoon van het midden naar buiten en lees haar opnieuw. Stopt het weer, probeer dan een ander station.",

@@ -8480,6 +8480,7 @@ async fn a_reader_failing_after_a_file_was_accepted_falls_back_in_a_new_run() {
                         reader,
                         end: Some(reason.code().into()),
                     }],
+                    unreadable: Vec::new(),
                     hashes_unverified: false,
                 },
             )
@@ -8581,7 +8582,10 @@ async fn a_reader_failing_after_a_file_was_accepted_falls_back_in_a_new_run() {
     let ended = f.job("read-job").await;
     assert_eq!(
         (ended.state, ended.reason.as_deref()),
-        (TranscodeJobState::Failed, Some(refusal::READER_AUTH_REFUSED))
+        (
+            TranscodeJobState::Failed,
+            Some(refusal::READER_AUTH_REFUSED)
+        )
     );
 
     // No fallback: nothing accepted yet (the worker would have moved on by
@@ -8754,8 +8758,14 @@ async fn an_imports_copy_jobs_are_cancelled_in_one_write() {
 async fn a_drive_read_error_or_hash_mismatch_ends_the_read_for_the_operator_to_retry() {
     use crate::optical::refusal;
     for (code, reason) in [
-        ("PASS_READER_READ_ERROR", refusal::PassReason::DriveReadError),
-        ("PASS_READER_HASH_MISMATCH", refusal::PassReason::ReadHashMismatch),
+        (
+            "PASS_READER_READ_ERROR",
+            refusal::PassReason::DriveReadError,
+        ),
+        (
+            "PASS_READER_HASH_MISMATCH",
+            refusal::PassReason::ReadHashMismatch,
+        ),
     ] {
         let mut f = fixture();
         let imports = Arc::new(TrackingImportRepo::default());
@@ -8779,6 +8789,7 @@ async fn a_drive_read_error_or_hash_mismatch_ends_the_read_for_the_operator_to_r
                         reader: scryer_domain::OpticalReaderKind::MakeMkv,
                         end: Some(reason.code().into()),
                     }],
+                    unreadable: Vec::new(),
                     hashes_unverified: true,
                 },
             )
@@ -8970,6 +8981,8 @@ async fn an_expired_copy_keeps_its_folder_while_a_title_is_still_copied_from_it(
         job_id: None,
         state,
         reason_code: None,
+        reason_facts_json: None,
+        unreadable_accepted: false,
         result_json: None,
         created_at: lapsed,
         updated_at: lapsed,
@@ -9624,3 +9637,331 @@ async fn a_file_whose_container_nothing_names_is_still_refused() {
         Some(refusal::SOURCE_FORMAT_UNSUPPORTED)
     );
 }
+
+/// An open, read and confirmed optical import `id` in the Movie library,
+/// its titles `titles` pending, its disc the one clip both titles of
+/// [`crate::optical::titles::tests::disc`] play, stored and read whole.
+#[cfg(feature = "runtime-media-analysis")]
+async fn seed_read_disc(
+    f: &Fixture,
+    imports: &TrackingImportRepo,
+    scratch: &std::path::Path,
+    id: &str,
+    reader: scryer_domain::OpticalReaderKind,
+    titles: &[&str],
+) {
+    use crate::optical::folder;
+    use crate::optical::titles::tests::{disc, frame};
+    use scryer_domain::{DiscImportTitle, OpticalImport, OpticalReadPhase, OpticalSelectionPhase};
+    let import = format!("import-{id}");
+    let (files, _) = disc();
+    folder::store_navigation_blocking(scratch, id, &frame(&files)).unwrap();
+    let tree = folder::import_folder(scratch, id)
+        .unwrap()
+        .join(folder::TREE_FOLDER);
+    for (path, data) in &files {
+        let target = tree.join(path);
+        std::fs::create_dir_all(target.parent().unwrap()).unwrap();
+        std::fs::write(target, data).unwrap();
+    }
+    let payload = crate::import::workflow::disc_import::OpticalImportPayload {
+        optical_import_id: id.into(),
+        worker_id: "worker".into(),
+        title_id: "title-synthetic".into(),
+        facet: "movie".into(),
+        quality_profile_id: "profile".into(),
+        folder_root: tree.to_string_lossy().into_owned(),
+        disc_type: "blu_ray".into(),
+    };
+    imports.records.lock().await.push(ImportRecord {
+        id: import.clone(),
+        import_type: ImportType::OpticalDisc,
+        payload_json: serde_json::to_string(&payload).unwrap(),
+        ..disc_import_record(ImportStatus::Running)
+    });
+    let now = Utc::now();
+    imports.optical_rows.lock().await.push(OpticalImport {
+        read_phase: OpticalReadPhase::Ready,
+        selection_phase: OpticalSelectionPhase::Confirmed,
+        import_id: Some(import.clone()),
+        title_id: Some("title-synthetic".into()),
+        library_id: Some(scryer_domain::default_library_id_for_facet(
+            &MediaFacet::Movie,
+        )),
+        read_job_id: Some(format!("read-{id}")),
+        reader_kind: Some(reader),
+        ..OpticalImport::navigating(
+            id.into(),
+            f.admin.id.clone(),
+            "worker".into(),
+            format!("drive-{id}"),
+            now + chrono::Duration::days(1),
+        )
+    });
+    imports
+        .disc_titles
+        .lock()
+        .await
+        .extend(titles.iter().map(|title| {
+            DiscImportTitle::pending(
+                import.clone(),
+                scryer_domain::OpticalSelectedTitle {
+                    disc_title_id: (*title).into(),
+                    episode_ids: Vec::new(),
+                },
+                now,
+            )
+        }));
+}
+
+/// Each title of import `import`: its id, state, reason and facts, and
+/// whether its read was accepted.
+#[cfg(feature = "runtime-media-analysis")]
+async fn disc_title_holds(
+    imports: &TrackingImportRepo,
+    import: &str,
+) -> Vec<(
+    String,
+    scryer_domain::DiscImportTitleState,
+    Option<String>,
+    Option<serde_json::Value>,
+    bool,
+)> {
+    imports
+        .disc_titles
+        .lock()
+        .await
+        .iter()
+        .filter(|title| title.import_id == import)
+        .map(|title| {
+            (
+                title.disc_title_id.clone(),
+                title.state,
+                title.reason_code.clone(),
+                title
+                    .reason_facts_json
+                    .as_deref()
+                    .map(|json| serde_json::from_str(json).unwrap()),
+                title.unreadable_accepted,
+            )
+        })
+        .collect()
+}
+
+#[cfg(feature = "runtime-media-analysis")]
+#[tokio::test]
+async fn a_title_playing_an_unreadable_file_is_held_with_the_file_named_until_its_read_is_accepted()
+{
+    use crate::optical::refusal;
+    use scryer_domain::{
+        DiscImportTitleState::{Held, Pending},
+        OpticalReaderKind, OpticalUnreadableFile,
+    };
+    const FREE: &str = "4a9c1e27-6b3d-4f8a-a1c5-0e7d2b9f3a61";
+    const MAKE: &str = "5b0d2f38-7c4e-4a9b-b2d6-1f8e3c0a4b72";
+    let mut f = fixture();
+    let scratch = tempfile::tempdir().expect("scratch");
+    f.app.services.config.transcode_scratch = Some(scratch.path().to_path_buf());
+    let imports = Arc::new(TrackingImportRepo::default());
+    f.app = f
+        .app
+        .with_test_overrides(|services| services.with_imports(imports.clone()));
+    seed_read_disc(
+        &f,
+        &imports,
+        scratch.path(),
+        FREE,
+        OpticalReaderKind::FreeMkv,
+        &["00001", "00002"],
+    )
+    .await;
+    // The read delivered the clip both titles play with bytes it could not
+    // read; the listing names it in its own case.
+    imports.read_reports.lock().await.push((
+        format!("read-{FREE}"),
+        scryer_domain::OpticalReadReport {
+            reader: Some(OpticalReaderKind::FreeMkv),
+            unreadable: vec![OpticalUnreadableFile {
+                path: "BDMV/STREAM/00001.m2ts".into(),
+                bytes: Some(4096),
+            }],
+            ..Default::default()
+        },
+    ));
+
+    f.app.queue_optical_titles_if_ready(FREE).await;
+
+    let files = serde_json::json!({ "files": ["BDMV/STREAM/00001.m2ts"] });
+    let held = |id: &str| {
+        (
+            id.to_string(),
+            Held,
+            Some(refusal::DISC_UNREADABLE.to_string()),
+            Some(files.clone()),
+            false,
+        )
+    };
+    let import = format!("import-{FREE}");
+    assert_eq!(
+        disc_title_holds(&imports, &import).await,
+        [held("00001"), held("00002")]
+    );
+    // The API names the files beside the code.
+    let title = imports.disc_titles.lock().await[0].clone();
+    let facts = crate::optical::disc_title_reason_facts(&title);
+    assert_eq!(facts.len(), 1);
+    assert_eq!(facts[0].key, refusal::FILES_FACT);
+
+    // Accepting one title's read releases it alone to the import's flow,
+    // which no longer holds it for the file; its library title is not in
+    // this catalog, so it stays pending there.
+    f.app
+        .accept_optical_read(&f.admin, FREE, Some("00001"))
+        .await
+        .expect("the owner accepts the read");
+    assert_eq!(
+        disc_title_holds(&imports, &import).await,
+        [
+            ("00001".to_string(), Pending, None, None, true),
+            held("00002"),
+        ]
+    );
+    // Nothing is left to accept for that title.
+    let refused = f
+        .app
+        .accept_optical_read(&f.admin, FREE, Some("00001"))
+        .await
+        .expect_err("no such hold");
+    assert_eq!(
+        refused.validation_reason(),
+        Some(refusal::READ_NOT_ACCEPTABLE)
+    );
+    // Trying the held title again does not get past its hold.
+    imports.disc_titles.lock().await[1].state = scryer_domain::DiscImportTitleState::Pending;
+    imports.disc_titles.lock().await[1].reason_code = None;
+    imports.disc_titles.lock().await[1].reason_facts_json = None;
+    f.app.queue_optical_titles_if_ready(FREE).await;
+    assert_eq!(disc_title_holds(&imports, &import).await[1], held("00002"));
+
+    // After a MakeMKV read, which cannot tell which bytes it missed, every
+    // title is held with all the files it plays, though no file was
+    // reported.
+    seed_read_disc(
+        &f,
+        &imports,
+        scratch.path(),
+        MAKE,
+        OpticalReaderKind::MakeMkv,
+        &["00001"],
+    )
+    .await;
+    f.app.queue_optical_titles_if_ready(MAKE).await;
+    assert_eq!(
+        disc_title_holds(&imports, &format!("import-{MAKE}")).await,
+        [held("00001")]
+    );
+}
+
+#[cfg(feature = "runtime-media-analysis")]
+#[tokio::test]
+async fn only_a_caller_resolving_imports_in_the_titles_library_may_accept_a_read() {
+    use crate::optical::refusal;
+    use scryer_domain::{DiscImportTitleState, OpticalReaderKind};
+    const ID: &str = "6c1e3a49-8d5f-4b0c-93e7-2a9f4d1b5c83";
+    let mut f = fixture();
+    let scratch = tempfile::tempdir().expect("scratch");
+    f.app.services.config.transcode_scratch = Some(scratch.path().to_path_buf());
+    let imports = Arc::new(TrackingImportRepo::default());
+    f.app = f
+        .app
+        .with_test_overrides(|services| services.with_imports(imports.clone()));
+    seed_read_disc(
+        &f,
+        &imports,
+        scratch.path(),
+        ID,
+        OpticalReaderKind::MakeMkv,
+        &["00001", "00002"],
+    )
+    .await;
+    f.app.queue_optical_titles_if_ready(ID).await;
+    let import = format!("import-{ID}");
+    let held = || async {
+        disc_title_holds(&imports, &import)
+            .await
+            .into_iter()
+            .filter(|title| title.1 == DiscImportTitleState::Held)
+            .count()
+    };
+    assert_eq!(held().await, 2);
+    let member_of = |facet: MediaFacet| {
+        let mut member = test_user_with_app_permissions("member", AppPermissionMask::NONE);
+        member.authorization.libraries = [(
+            scryer_domain::default_library_id_for_facet(&facet),
+            scryer_domain::LibraryPermissionMask::RESOLVE_IMPORTS.normalized_for_storage(),
+        )]
+        .into_iter()
+        .collect();
+        member
+    };
+    let mut viewer = test_user_with_app_permissions("viewer", AppPermissionMask::NONE);
+    viewer.authorization.libraries = [(
+        scryer_domain::default_library_id_for_facet(&MediaFacet::Movie),
+        scryer_domain::LibraryPermissionMask::VIEW.normalized_for_storage(),
+    )]
+    .into_iter()
+    .collect();
+
+    // Denied: a caller who sees the library but may not resolve imports.
+    let denied = f
+        .app
+        .accept_optical_read(&viewer, ID, None)
+        .await
+        .expect_err("no import resolving permission");
+    assert!(
+        matches!(
+            denied,
+            AppError::UnauthorizedReason { .. } | AppError::NotFoundReason { .. }
+        ),
+        "{denied:?}"
+    );
+    // Wrong object: resolving imports in another library.
+    let wrong = f
+        .app
+        .accept_optical_read(&member_of(MediaFacet::Series), ID, None)
+        .await
+        .expect_err("another library's import");
+    assert!(
+        matches!(
+            wrong,
+            AppError::UnauthorizedReason { .. } | AppError::NotFoundReason { .. }
+        ),
+        "{wrong:?}"
+    );
+    assert_eq!(held().await, 2, "a refused accept releases nothing");
+
+    // Allowed: resolving imports in the title's library, for every held
+    // title at once.
+    f.app
+        .accept_optical_read(&member_of(MediaFacet::Movie), ID, None)
+        .await
+        .expect("the member accepts");
+    assert_eq!(held().await, 0);
+    assert!(
+        disc_title_holds(&imports, &import)
+            .await
+            .iter()
+            .all(|title| title.4),
+        "both accepted"
+    );
+    let ended = f
+        .app
+        .accept_optical_read(&f.admin, ID, None)
+        .await
+        .expect_err("nothing left to accept");
+    assert_eq!(
+        ended.validation_reason(),
+        Some(refusal::READ_NOT_ACCEPTABLE)
+    );
+}
+

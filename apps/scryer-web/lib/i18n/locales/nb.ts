@@ -17275,6 +17275,8 @@ const nb: LocaleDictionary = {
     "Importen ble avbrutt før denne tittelen ble plassert.",
   "optical.refusal.titleNotRetryable":
     "Ingen tittel endte uten filen sin, så det er ingenting å prøve igjen.",
+  "optical.refusal.readNotAcceptable":
+    "Ingen valgt tittel venter på en fil som lesingen ikke kunne lese helt, så det er ingen lesing å godta.",
   "optical.refusal.noTranscodePolicy":
     "Tittelens kvalitetsprofil har ingen transkodingspolicy, så ingen av platens titler kan kopieres.",
   "optical.refusal.readerUnsuited":
@@ -17296,6 +17298,10 @@ const nb: LocaleDictionary = {
   "optical.import.confirm": "Bekreft valg",
   "optical.import.retry": "Prøv igjen",
   "optical.import.retryAll": "Prøv alle igjen",
+  "optical.import.unreadableHeld":
+    "En del av denne tittelen er kanskje ikke lest: {{files}}. Bruk denne lesingen som den er, eller rengjør platen og les den på nytt.",
+  "optical.import.acceptRead": "Bruk denne lesingen",
+  "optical.import.acceptReadAll": "Bruk lesingen for alle",
   "optical.import.unlistedTitle": "En tittel platen ikke lenger viser",
   "optical.refusal.driveReadError":
     "En del av platen kunne ikke leses. Årsaken kan være platen (en ripe, en flekk eller støv) eller selve stasjonen. Rengjør platen forsiktig fra midten og utover, og les den på nytt. Stopper den igjen, prøv en annen stasjon.",

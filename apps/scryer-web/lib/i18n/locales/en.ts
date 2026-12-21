@@ -16936,6 +16936,8 @@ const en: LocaleDictionary = {
     "The import was cancelled before this title was placed.",
   "optical.refusal.titleNotRetryable":
     "No title ended without its file, so there is nothing to try again.",
+  "optical.refusal.readNotAcceptable":
+    "No chosen title is waiting on a file the read could not read whole, so there is no read to accept.",
   "optical.refusal.noTranscodePolicy":
     "The title's quality profile has no transcode policy, so no title of the disc can be copied.",
   "optical.refusal.readerUnsuited":
@@ -16957,6 +16959,10 @@ const en: LocaleDictionary = {
   "optical.import.confirm": "Confirm choice",
   "optical.import.retry": "Try again",
   "optical.import.retryAll": "Try all again",
+  "optical.import.unreadableHeld":
+    "Part of this title may not have been read: {{files}}. Use this read as it is, or clean the disc and read it again.",
+  "optical.import.acceptRead": "Use this read",
+  "optical.import.acceptReadAll": "Use the read for all",
   "optical.import.unlistedTitle": "A title the disc no longer lists",
   "optical.refusal.driveReadError":
     "Part of the disc could not be read. The cause can be the disc (a scratch, a smudge or dust) or the drive itself. Clean the disc gently from the centre outwards and read it again. If it stops again, try another drive.",

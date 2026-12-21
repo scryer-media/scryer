@@ -12,7 +12,7 @@ use super::core::import_request_insert_sql;
 use crate::queries::sql_runtime::{SqlArg, SqlExec, SqlRow, SqlRuntime, StoreDatastore};
 
 const COLUMNS: &str = "import_id, disc_title_id, episode_ids_json, job_id, state, reason_code,
-    result_json, created_at, updated_at";
+    reason_facts_json, unreadable_accepted, result_json, created_at, updated_at";
 
 fn list_sql() -> String {
     format!(
@@ -23,9 +23,9 @@ fn list_sql() -> String {
 }
 
 const INSERT: &str = "INSERT INTO disc_import_titles
-    (import_id, disc_title_id, episode_ids_json, job_id, state, reason_code, result_json,
-     created_at, updated_at)
-    VALUES ({}, {}, {}, {}, {}, {}, {}, {}, {})
+    (import_id, disc_title_id, episode_ids_json, job_id, state, reason_code, reason_facts_json,
+     unreadable_accepted, result_json, created_at, updated_at)
+    VALUES ({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
     ON CONFLICT (import_id, disc_title_id) DO NOTHING";
 
 /// A title that runs or was placed: a selection is then no longer replaced.
@@ -78,6 +78,8 @@ fn insert_args(title: &DiscImportTitle) -> AppResult<Vec<SqlArg>> {
         SqlArg::OptText(title.job_id.clone()),
         SqlArg::Text(title.state.as_str().to_owned()),
         SqlArg::OptText(title.reason_code.clone()),
+        SqlArg::OptText(title.reason_facts_json.clone()),
+        SqlArg::Bool(title.unreadable_accepted),
         SqlArg::OptText(title.result_json.clone()),
         SqlArg::Timestamp(title.created_at),
         SqlArg::Timestamp(title.updated_at),
@@ -192,7 +194,7 @@ fn change_statement(change: &DiscImportTitleChange) -> Option<(String, Vec<SqlAr
     };
     let sql = format!(
         "UPDATE disc_import_titles
-         SET state = {{}}, {job}, reason_code = {{}},
+         SET state = {{}}, {job}, reason_code = {{}}, reason_facts_json = {{}},
              result_json = COALESCE({{}}, result_json), updated_at = {{}}
          WHERE import_id = {{}} AND disc_title_id = {{}} AND state IN ({from}) {guard}"
     );
@@ -200,6 +202,7 @@ fn change_statement(change: &DiscImportTitleChange) -> Option<(String, Vec<SqlAr
         SqlArg::Text(change.state.as_str().to_owned()),
         SqlArg::OptText(change.job_id.clone()),
         SqlArg::OptText(change.reason_code.clone()),
+        SqlArg::OptText(change.reason_facts_json.clone()),
         SqlArg::OptText(change.result_json.clone()),
         SqlArg::Timestamp(change.at),
         SqlArg::Text(change.import_id.clone()),
@@ -270,8 +273,48 @@ pub(super) async fn reset(
         "reset_disc_import_titles",
         &format!(
             "UPDATE disc_import_titles
-             SET state = 'pending', job_id = NULL, reason_code = NULL, updated_at = {{}}
+             SET state = 'pending', job_id = NULL, reason_code = NULL,
+                 reason_facts_json = NULL, updated_at = {{}}
              WHERE import_id = {{}} {one} AND state IN ('held', 'failed', 'cancelled')"
+        ),
+        args,
+    )
+    .await
+}
+
+/// Return the titles of a disc import held because they play a file the
+/// read could not read whole to pending, marked accepted: `disc_title_id`'s
+/// alone, or every one. Such a hold is `OPTICAL_DISC_UNREADABLE` with its
+/// `files` fact; the same code without facts is a disc whose navigation
+/// could not be read, which acceptance does not cure. Returns how many.
+pub(super) async fn accept_unreadable(
+    db: &StoreDatastore,
+    import_id: &str,
+    disc_title_id: Option<&str>,
+    at: chrono::DateTime<chrono::Utc>,
+) -> AppResult<u64> {
+    let mut args = vec![
+        SqlArg::Bool(true),
+        SqlArg::Timestamp(at),
+        SqlArg::Text(import_id.to_owned()),
+        SqlArg::Text(scryer_application::optical::refusal::DISC_UNREADABLE.to_owned()),
+    ];
+    let one = match disc_title_id {
+        Some(id) => {
+            args.push(SqlArg::Text(id.to_owned()));
+            "AND disc_title_id = {}"
+        }
+        None => "",
+    };
+    SqlRuntime::execute_write(
+        db,
+        "accept_unreadable_disc_import_titles",
+        &format!(
+            "UPDATE disc_import_titles
+             SET state = 'pending', reason_code = NULL, reason_facts_json = NULL,
+                 unreadable_accepted = {{}}, updated_at = {{}}
+             WHERE import_id = {{}} AND state = 'held' AND reason_code = {{}}
+               AND reason_facts_json IS NOT NULL {one}"
         ),
         args,
     )
@@ -382,6 +425,8 @@ fn decode(row: SqlRow) -> AppResult<DiscImportTitle> {
         job_id: row.opt_text("job_id")?,
         state: DiscImportTitleState::parse(&state).ok_or_else(|| invalid("state"))?,
         reason_code: row.opt_text("reason_code")?,
+        reason_facts_json: row.opt_text("reason_facts_json")?,
+        unreadable_accepted: row.bool("unreadable_accepted")?,
         result_json: row.opt_text("result_json")?,
         created_at: row.timestamp("created_at")?,
         updated_at: row.timestamp("updated_at")?,
@@ -402,6 +447,11 @@ mod tests {
         include_str!("../../../../scryer/src/db/postgres/migrations/0399_disc_import_titles.sql");
     const OPTICAL: &str =
         include_str!("../../../../scryer/src/db/migrations/0396_optical_imports.sql");
+    const UNREADABLE: &str =
+        include_str!("../../../../scryer/src/db/migrations/0405_optical_unreadable_files.sql");
+    const UNREADABLE_POSTGRES: &str = include_str!(
+        "../../../../scryer/src/db/postgres/migrations/0405_optical_unreadable_files.sql"
+    );
 
     #[test]
     fn disc_import_titles_schema_is_the_same_on_both_engines() {
@@ -414,6 +464,14 @@ mod tests {
             )
             .replace("imports.result_json::TEXT", "imports.result_json");
         assert_eq!(translated, SQLITE);
+        let translated = UNREADABLE_POSTGRES
+            .replace("bigint", "INTEGER")
+            .replace(
+                "boolean NOT NULL DEFAULT false",
+                "INTEGER NOT NULL DEFAULT 0",
+            )
+            .replace("text", "TEXT");
+        assert_eq!(translated, UNREADABLE);
     }
 
     /// The tables 0395 reads, as far as it reads them, with one disc
@@ -458,6 +516,7 @@ mod tests {
         }
         sqlx::raw_sql(OPTICAL).execute(&pool).await.unwrap();
         sqlx::raw_sql(SQLITE).execute(&pool).await.unwrap();
+        sqlx::raw_sql(UNREADABLE).execute(&pool).await.unwrap();
         (
             ImportStore::new(StoreDatastore::sqlite(pool.clone(), Default::default())),
             pool,
@@ -640,6 +699,7 @@ mod tests {
                         state,
                         job_id: job.map(str::to_string),
                         reason_code: None,
+                        reason_facts_json: None,
                         result_json: None,
                         at,
                     }
@@ -857,6 +917,7 @@ mod tests {
                     state,
                     job_id: Some(job.into()),
                     reason_code: Some("TRANSCODE_FAILED".into()),
+                    reason_facts_json: None,
                     result_json: None,
                     at,
                 }

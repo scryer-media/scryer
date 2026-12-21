@@ -17248,6 +17248,8 @@ const da: LocaleDictionary = {
     "Importen blev annulleret, før denne titel blev placeret.",
   "optical.refusal.titleNotRetryable":
     "Ingen titel sluttede uden sin fil, så der er intet at prøve igen.",
+  "optical.refusal.readNotAcceptable":
+    "Ingen valgt titel venter på en fil, som læsningen ikke kunne læse helt, så der er ingen læsning at godkende.",
   "optical.refusal.noTranscodePolicy":
     "Titlens kvalitetsprofil har ingen transkodningspolitik, så ingen af diskens titler kan kopieres.",
   "optical.refusal.readerUnsuited":
@@ -17269,6 +17271,10 @@ const da: LocaleDictionary = {
   "optical.import.confirm": "Bekræft valg",
   "optical.import.retry": "Prøv igen",
   "optical.import.retryAll": "Prøv alle igen",
+  "optical.import.unreadableHeld":
+    "En del af denne titel er muligvis ikke blevet læst: {{files}}. Brug denne læsning, som den er, eller rens disken og læs den igen.",
+  "optical.import.acceptRead": "Brug denne læsning",
+  "optical.import.acceptReadAll": "Brug læsningen for alle",
   "optical.import.unlistedTitle": "En titel, som disken ikke længere viser",
   "optical.refusal.driveReadError":
     "En del af disken kunne ikke læses. Årsagen kan være disken (en ridse, en plet eller støv) eller selve drevet. Rens disken forsigtigt fra midten og udad, og læs den igen. Stopper den igen, så prøv et andet drev.",

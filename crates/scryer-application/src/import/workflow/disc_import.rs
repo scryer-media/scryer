@@ -198,6 +198,7 @@ async fn note_title_placed(
         state: DiscImportTitleState::Placed,
         job_id: None,
         reason_code: None,
+        reason_facts_json: None,
         result_json: serde_json::to_string(result).ok(),
         at: Utc::now(),
     };
@@ -223,6 +224,7 @@ async fn note_title_cancelled(app: &AppUseCase, import_id: &str, disc_title_id: 
         state: DiscImportTitleState::Cancelled,
         job_id: None,
         reason_code: Some(crate::optical::refusal::IMPORT_CANCELLED.to_string()),
+        reason_facts_json: None,
         result_json: None,
         at: Utc::now(),
     };
@@ -292,6 +294,7 @@ pub(crate) async fn note_title_running(
                     state: DiscImportTitleState::Running,
                     job_id: Some(job_id.to_string()),
                     reason_code: None,
+                    reason_facts_json: None,
                     result_json: None,
                     at: now,
                 })
@@ -659,6 +662,7 @@ async fn end_disc_titles(app: &AppUseCase, ended: &[EndedDiscCopy]) {
             },
             job_id: Some(copy.end.job_id.clone()),
             reason_code: copy.end.reason_code.clone(),
+            reason_facts_json: None,
             result_json: None,
             at,
         })

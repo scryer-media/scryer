@@ -17259,6 +17259,8 @@ const sr: LocaleDictionary = {
     "Увоз је отказан пре него што је овај наслов смештен.",
   "optical.refusal.titleNotRetryable":
     "Ниједан наслов се није завршио без своје датотеке, па нема шта да се понови.",
+  "optical.refusal.readNotAcceptable":
+    "Ниједан изабрани наслов не чека датотеку коју читање није могло да прочита у целости, па нема читања за прихватање.",
   "optical.refusal.noTranscodePolicy":
     "Профил квалитета наслова нема политику транскодирања, па ниједан наслов диска не може да се копира.",
   "optical.refusal.readerUnsuited":
@@ -17280,6 +17282,10 @@ const sr: LocaleDictionary = {
   "optical.import.confirm": "Потврди избор",
   "optical.import.retry": "Покушај поново",
   "optical.import.retryAll": "Покушај све поново",
+  "optical.import.unreadableHeld":
+    "Део овог наслова можда није прочитан: {{files}}. Користите ово читање какво јесте или очистите диск и прочитајте га поново.",
+  "optical.import.acceptRead": "Користи ово читање",
+  "optical.import.acceptReadAll": "Користи читање за све",
   "optical.import.unlistedTitle": "Наслов који диск више не наводи",
   "optical.refusal.driveReadError":
     "Део диска није могао да се прочита. Узрок може бити диск (огреботина, мрља или прашина) или сам уређај. Пажљиво обришите диск од средине ка ивици и прочитајте га поново. Ако се поново заустави, пробајте други уређај.",

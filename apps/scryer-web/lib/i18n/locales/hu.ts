@@ -17288,6 +17288,8 @@ const hu: LocaleDictionary = {
     "Az importálást megszakították, mielőtt ez a cím a helyére került.",
   "optical.refusal.titleNotRetryable":
     "Egyetlen cím sem ért véget a fájlja nélkül, így nincs mit újra megpróbálni.",
+  "optical.refusal.readNotAcceptable":
+    "Egyik kiválasztott cím sem vár olyan fájlra, amelyet a beolvasás nem tudott teljesen beolvasni, így nincs mit elfogadni.",
   "optical.refusal.noTranscodePolicy":
     "A cím minőségi profiljának nincs átkódolási szabályzata, ezért a lemez egyetlen címe sem másolható.",
   "optical.refusal.readerUnsuited":
@@ -17310,6 +17312,10 @@ const hu: LocaleDictionary = {
   "optical.import.confirm": "Választás megerősítése",
   "optical.import.retry": "Újra",
   "optical.import.retryAll": "Mind újra",
+  "optical.import.unreadableHeld":
+    "Előfordulhat, hogy ennek a címnek egy része nem lett beolvasva: {{files}}. Használd ezt a beolvasást így, vagy tisztítsd meg a lemezt, és olvasd be újra.",
+  "optical.import.acceptRead": "Ennek a beolvasásnak a használata",
+  "optical.import.acceptReadAll": "A beolvasás használata mindegyikhez",
   "optical.import.unlistedTitle": "Egy cím, amelyet a lemez már nem sorol fel",
   "optical.refusal.driveReadError":
     "A lemez egy részét nem sikerült beolvasni. Az ok lehet a lemez (karc, folt vagy por) vagy maga a meghajtó. Óvatosan tisztítsa meg a lemezt középről kifelé haladva, és olvassa be újra. Ha ismét leáll, próbáljon ki egy másik meghajtót.",

@@ -17424,6 +17424,8 @@ const ru: LocaleDictionary = {
     "Импорт был отменён до того, как этот заголовок был размещён.",
   "optical.refusal.titleNotRetryable":
     "Ни один заголовок не завершился без своего файла, поэтому повторять нечего.",
+  "optical.refusal.readNotAcceptable":
+    "Ни один выбранный тайтл не ожидает файла, который чтение не смогло прочитать целиком, поэтому принимать нечего.",
   "optical.refusal.noTranscodePolicy":
     "У профиля качества этого названия нет политики перекодирования, поэтому ни один заголовок диска нельзя скопировать.",
   "optical.refusal.readerUnsuited":
@@ -17445,6 +17447,10 @@ const ru: LocaleDictionary = {
   "optical.import.confirm": "Подтвердить выбор",
   "optical.import.retry": "Повторить",
   "optical.import.retryAll": "Повторить все",
+  "optical.import.unreadableHeld":
+    "Часть этого тайтла, возможно, не была прочитана: {{files}}. Используйте это чтение как есть или очистите диск и прочитайте его снова.",
+  "optical.import.acceptRead": "Использовать это чтение",
+  "optical.import.acceptReadAll": "Использовать чтение для всех",
   "optical.import.unlistedTitle":
     "Заголовок, которого больше нет в списке диска",
   "optical.refusal.driveReadError":

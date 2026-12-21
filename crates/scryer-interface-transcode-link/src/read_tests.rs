@@ -361,7 +361,7 @@ fn a_read_report_names_its_readers_in_scryer_terms() {
             end: PassEnd::PassDone,
         },
     ];
-    let read = super::super::optical_read_report(&report);
+    let read = super::super::optical_read_report(&report, &[]);
     assert_eq!(read.reader, Some(OpticalReaderKind::MakeMkv));
     assert_eq!(
         read.tried,
@@ -377,6 +377,61 @@ fn a_read_report_names_its_readers_in_scryer_terms() {
         ]
     );
     assert!(!read.hashes_unverified);
+    assert!(read.unreadable.is_empty());
+}
+
+#[test]
+fn a_read_report_names_its_unreadable_files_by_path_and_says_the_hashes_went_unchecked() {
+    use scryer_application::optical::OpticalUnreadableFile;
+    use scryer_application::transcoding::jobs::OpticalReadFile;
+    use scryer_transcode_link::messages::Unreadable;
+    let files = [
+        OpticalReadFile {
+            path: "BDMV/STREAM/00800.m2ts".into(),
+            length: 6144,
+        },
+        OpticalReadFile {
+            path: "BDMV/STREAM/00801.m2ts".into(),
+            length: 2048,
+        },
+    ];
+    let mut report = report(PassEnd::PassDiscUnreadable);
+    report.hashes_unverified = true;
+    report.unreadable = vec![
+        Unreadable {
+            index: 1,
+            bytes: Some(4096),
+        },
+        // Named twice, and past the read's files: each is said once, and
+        // one the read does not have is left out.
+        Unreadable {
+            index: 1,
+            bytes: None,
+        },
+        Unreadable {
+            index: 7,
+            bytes: None,
+        },
+        Unreadable {
+            index: 0,
+            bytes: None,
+        },
+    ];
+    let read = super::super::optical_read_report(&report, &files);
+    assert!(read.hashes_unverified);
+    assert_eq!(
+        read.unreadable,
+        [
+            OpticalUnreadableFile {
+                path: "BDMV/STREAM/00801.m2ts".into(),
+                bytes: Some(4096),
+            },
+            OpticalUnreadableFile {
+                path: "BDMV/STREAM/00800.m2ts".into(),
+                bytes: None,
+            },
+        ]
+    );
 }
 
 #[tokio::test]

@@ -17492,6 +17492,8 @@ const it: LocaleDictionary = {
     "L'importazione è stata annullata prima che questo titolo venisse collocato.",
   "optical.refusal.titleNotRetryable":
     "Nessun titolo è terminato senza il suo file, quindi non c'è nulla da riprovare.",
+  "optical.refusal.readNotAcceptable":
+    "Nessun titolo scelto attende un file che la lettura non ha potuto leggere per intero, quindi non c'è alcuna lettura da accettare.",
   "optical.refusal.noTranscodePolicy":
     "Il profilo di qualità del titolo non ha una politica di transcodifica, quindi nessun titolo del disco può essere copiato.",
   "optical.refusal.readerUnsuited":
@@ -17513,6 +17515,10 @@ const it: LocaleDictionary = {
   "optical.import.confirm": "Conferma scelta",
   "optical.import.retry": "Riprova",
   "optical.import.retryAll": "Riprova tutti",
+  "optical.import.unreadableHeld":
+    "Parte di questo titolo potrebbe non essere stata letta: {{files}}. Usa questa lettura così com'è, oppure pulisci il disco e leggilo di nuovo.",
+  "optical.import.acceptRead": "Usa questa lettura",
+  "optical.import.acceptReadAll": "Usa la lettura per tutti",
   "optical.import.unlistedTitle": "Un titolo che il disco non elenca più",
   "optical.refusal.driveReadError":
     "Non è stato possibile leggere una parte del disco. La causa può essere il disco (un graffio, una macchia o polvere) o l'unità stessa. Pulisci delicatamente il disco dal centro verso l'esterno e leggilo di nuovo. Se si ferma ancora, prova un'altra unità.",

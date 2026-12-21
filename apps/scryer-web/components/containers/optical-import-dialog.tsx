@@ -33,6 +33,7 @@ import {
 import { useGlobalStatus } from "@/lib/context/global-status-context";
 import { useTranslate } from "@/lib/context/translate-context";
 import {
+  acceptOpticalReadMutation,
   confirmOpticalImportMutation,
   opticalDiscTitlesQuery,
   opticalEpisodeSuggestionsQuery,
@@ -326,6 +327,7 @@ export function OpticalImportDialog({
   const [startRefusal, setStartRefusal] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [retrying, setRetrying] = useState<string | null>(null);
+  const [accepting, setAccepting] = useState<string | null>(null);
   const [readingAgain, setReadingAgain] = useState(false);
   const [choosingReader, setChoosingReader] = useState(false);
   const [episodes, setEpisodes] = useState<OpticalMappingEpisode[]>([]);
@@ -1020,6 +1022,29 @@ export function OpticalImportDialog({
     }
   };
 
+  const acceptRead = async (discTitleId: string | null) => {
+    if (!row) return;
+    setAccepting(discTitleId ?? "");
+    try {
+      const { error } = await client
+        .mutation(acceptOpticalReadMutation, {
+          importId: row.id,
+          discTitleId,
+        })
+        .toPromise();
+      if (error) throw error;
+      await load(row.id);
+      await readImportTitles();
+    } catch (error) {
+      setGlobalStatus(
+        opticalErrorMessage(error, t, t("status.failedToUpdate")),
+        { level: "ERROR" },
+      );
+    } finally {
+      setAccepting(null);
+    }
+  };
+
   return (
     <Dialog
       open={importId !== null}
@@ -1136,6 +1161,8 @@ export function OpticalImportDialog({
                 canRetry={row.state === "OPEN"}
                 retrying={retrying}
                 onRetry={(discTitleId) => void retry(discTitleId)}
+                accepting={accepting}
+                onAccept={(discTitleId) => void acceptRead(discTitleId)}
               />
               {folder && mapsEpisodes ? (
                 <OpticalSeriesMapping

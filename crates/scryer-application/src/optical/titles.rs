@@ -274,6 +274,66 @@ impl DiscFolder for StoredNavigation<'_> {
     }
 }
 
+/// The stream files a read delivered with bytes its reader could not read,
+/// by their path in the navigation listing, matched to the titles that
+/// play them as [`title_bytes`] matches a title's clips: without regard to
+/// ASCII case. Built once per queueing; one entry per unreadable file.
+pub struct UnreadableFiles {
+    by_upper: HashMap<String, String>,
+    /// Every stream file the disc lists, by its name in upper case, so a
+    /// title's file is named as the disc names it.
+    listed: HashMap<String, String>,
+}
+
+impl UnreadableFiles {
+    /// The files `paths` the read could not read whole, among the disc's
+    /// stream files `listed`.
+    pub fn new(paths: Vec<String>, listed: impl IntoIterator<Item = String>) -> Self {
+        let by_upper = |paths: Vec<String>| {
+            paths
+                .into_iter()
+                .map(|path| (path.to_ascii_uppercase(), path))
+                .collect()
+        };
+        Self {
+            by_upper: by_upper(paths),
+            listed: by_upper(listed.into_iter().collect()),
+        }
+    }
+
+    /// The unreadable files the disc title `disc_title_id` plays, each
+    /// once, in play order. Every file the title plays when `every` is
+    /// set: a reader that cannot tell which bytes it could not read, as
+    /// MakeMKV, leaves none of the title's files known good. Empty when
+    /// the disc has no such title.
+    pub fn played_by(&self, disc: &DiscMetadata, disc_title_id: &str, every: bool) -> Vec<String> {
+        let Some(title) = disc.titles.iter().find(|title| title.id == disc_title_id) else {
+            return Vec::new();
+        };
+        let mut seen = std::collections::HashSet::new();
+        title
+            .segments
+            .iter()
+            .filter_map(|segment| {
+                let upper = segment.path.to_ascii_uppercase();
+                if !seen.insert(upper.clone()) {
+                    return None;
+                }
+                match self.by_upper.get(&upper) {
+                    Some(path) => Some(path.clone()),
+                    None if every => Some(
+                        self.listed
+                            .get(&upper)
+                            .cloned()
+                            .unwrap_or_else(|| segment.path.clone()),
+                    ),
+                    None => None,
+                }
+            })
+            .collect()
+    }
+}
+
 #[cfg(test)]
 #[path = "titles_tests.rs"]
 pub(crate) mod tests;

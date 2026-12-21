@@ -105,14 +105,11 @@ impl JobSink for Sink {
         report: scryer_application::optical::OpticalReadReport,
     ) -> AppResult<TranscodeRunAnswer> {
         self.read_reports.lock().unwrap().push(report);
-        self.reads
-            .lock()
-            .unwrap()
-            .push((
-                job_id.to_string(),
-                run,
-                reason.map(scryer_application::optical::refusal::PassReason::code),
-            ));
+        self.reads.lock().unwrap().push((
+            job_id.to_string(),
+            run,
+            reason.map(scryer_application::optical::refusal::PassReason::code),
+        ));
         Ok(TranscodeRunAnswer::Nothing)
     }
 }

@@ -16847,6 +16847,8 @@ const ko: LocaleDictionary = {
     "이 타이틀이 배치되기 전에 가져오기가 취소되었습니다.",
   "optical.refusal.titleNotRetryable":
     "파일 없이 끝난 타이틀이 없어 다시 시도할 것이 없습니다.",
+  "optical.refusal.readNotAcceptable":
+    "읽기에서 완전히 읽지 못한 파일을 기다리는 선택된 타이틀이 없어 승인할 읽기가 없습니다.",
   "optical.refusal.noTranscodePolicy":
     "타이틀의 품질 프로필에 트랜스코딩 정책이 없어 디스크의 타이틀을 복사할 수 없습니다.",
   "optical.refusal.readerUnsuited":
@@ -16869,6 +16871,10 @@ const ko: LocaleDictionary = {
   "optical.import.confirm": "선택 확인",
   "optical.import.retry": "다시 시도",
   "optical.import.retryAll": "모두 다시 시도",
+  "optical.import.unreadableHeld":
+    "이 타이틀의 일부를 읽지 못했을 수 있습니다: {{files}}. 이 읽기를 그대로 사용하거나 디스크를 닦은 뒤 다시 읽으세요.",
+  "optical.import.acceptRead": "이 읽기 사용",
+  "optical.import.acceptReadAll": "모두에 이 읽기 사용",
   "optical.import.unlistedTitle": "디스크에 더 이상 없는 타이틀",
   "optical.refusal.driveReadError":
     "디스크의 일부를 읽지 못했습니다. 원인은 디스크(긁힘, 얼룩 또는 먼지)일 수도 있고 드라이브 자체일 수도 있습니다. 디스크를 중심에서 바깥쪽으로 부드럽게 닦은 뒤 다시 읽어 보세요. 또 멈추면 다른 드라이브를 사용해 보세요.",

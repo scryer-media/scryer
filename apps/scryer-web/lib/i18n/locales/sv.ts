@@ -17296,6 +17296,8 @@ const sv: LocaleDictionary = {
     "Importen avbröts innan den här titeln placerades.",
   "optical.refusal.titleNotRetryable":
     "Ingen titel slutade utan sin fil, så det finns inget att försöka igen.",
+  "optical.refusal.readNotAcceptable":
+    "Ingen vald titel väntar på en fil som läsningen inte kunde läsa helt, så det finns ingen läsning att godkänna.",
   "optical.refusal.noTranscodePolicy":
     "Titelns kvalitetsprofil saknar transkodningspolicy, så ingen av skivans titlar kan kopieras.",
   "optical.refusal.readerUnsuited":
@@ -17317,6 +17319,10 @@ const sv: LocaleDictionary = {
   "optical.import.confirm": "Bekräfta val",
   "optical.import.retry": "Försök igen",
   "optical.import.retryAll": "Försök alla igen",
+  "optical.import.unreadableHeld":
+    "En del av den här titeln kanske inte lästes: {{files}}. Använd den här läsningen som den är, eller rengör skivan och läs den igen.",
+  "optical.import.acceptRead": "Använd den här läsningen",
+  "optical.import.acceptReadAll": "Använd läsningen för alla",
   "optical.import.unlistedTitle": "En titel som skivan inte längre listar",
   "optical.refusal.driveReadError":
     "En del av skivan kunde inte läsas. Orsaken kan vara skivan (en repa, en fläck eller damm) eller själva enheten. Rengör skivan försiktigt från mitten och utåt och läs den igen. Stannar den igen, prova en annan enhet.",

@@ -15524,6 +15524,8 @@ const zh_CN: LocaleDictionary = {
   "optical.refusal.importCancelled": "在放置此标题之前，导入已被取消。",
   "optical.refusal.titleNotRetryable":
     "没有标题在缺少文件的情况下结束，因此无需重试。",
+  "optical.refusal.readNotAcceptable":
+    "没有所选标题在等待读取未能完整读取的文件，因此没有可接受的读取。",
   "optical.refusal.noTranscodePolicy":
     "该标题的质量配置文件没有转码策略，因此无法复制光盘中的任何标题。",
   "optical.refusal.readerUnsuited":
@@ -15545,6 +15547,10 @@ const zh_CN: LocaleDictionary = {
   "optical.import.confirm": "确认选择",
   "optical.import.retry": "重试",
   "optical.import.retryAll": "全部重试",
+  "optical.import.unreadableHeld":
+    "此标题的部分内容可能未被读取：{{files}}。按原样使用此次读取，或清洁光盘后重新读取。",
+  "optical.import.acceptRead": "使用此次读取",
+  "optical.import.acceptReadAll": "全部使用此次读取",
   "optical.import.unlistedTitle": "光盘已不再列出的标题",
   "optical.refusal.driveReadError":
     "光盘的一部分无法读取。原因可能是光盘本身（划痕、污迹或灰尘），也可能是光驱。请从中心向外轻轻擦拭光盘，然后重新读取。如果再次停止，请换一台光驱试试。",

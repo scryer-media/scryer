@@ -5121,3 +5121,20 @@ kind = "sql"
 file = "postgres/migrations/0404_optical_previews.sql"
 engine = "postgres"
 scope = "all"
+
+[[migration]]
+version = 405
+description = "optical unreadable files"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0405_optical_unreadable_files.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0405_optical_unreadable_files.sql"
+engine = "postgres"
+scope = "all"

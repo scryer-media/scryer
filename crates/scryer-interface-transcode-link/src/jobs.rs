@@ -36,7 +36,9 @@ use bytes::Bytes;
 use scryer_application::disk::{Disk, Open, Parents, ReadAt, Remove};
 use scryer_application::optical::OpticalPreviewStart;
 use scryer_application::optical::previews::{PREVIEW_RESOURCE, PREVIEW_RUN, is_preview_job};
-use scryer_application::optical::{OpticalReadReport, OpticalReaderKind, OpticalReaderTried};
+use scryer_application::optical::{
+    OpticalReadReport, OpticalReaderKind, OpticalReaderTried, OpticalUnreadableFile,
+};
 use scryer_application::transcoding::compare::{COMPARE_RUN, CompareHalf, CompareStart};
 use scryer_application::transcoding::jobs::plan::{FieldTreatment, FoundFields};
 use scryer_application::transcoding::jobs::served_taps::ServedTaps;
@@ -526,8 +528,14 @@ fn mapped_source(source: &MappedSource) -> link_mapped::MappedSource {
 /// without the failure counting against it.
 /// The readers a disc read's report names, in Scryer's terms: each tried
 /// reader with the import's code for its end, `None` for the one whose
-/// files were used. A reader this build does not know is left out.
-fn optical_read_report(report: &PassReport) -> OpticalReadReport {
+/// files were used. A reader this build does not know is left out. The
+/// files it could not read whole are named by their path among `files`,
+/// the read's files in the order the worker was given them; an index past
+/// them is left out, and each file is named once.
+fn optical_read_report(
+    report: &PassReport,
+    files: &[scryer_application::transcoding::jobs::OpticalReadFile],
+) -> OpticalReadReport {
     use scryer_transcode_command::ReaderKind;
     let kind = |reader: ReaderKind| match reader {
         ReaderKind::FreeMkv => Some(OpticalReaderKind::FreeMkv),
@@ -547,7 +555,22 @@ fn optical_read_report(report: &PassReport) -> OpticalReadReport {
                 })
             })
             .collect(),
-        hashes_unverified: false,
+        unreadable: {
+            let mut seen = std::collections::BTreeSet::new();
+            report
+                .unreadable
+                .iter()
+                .filter(|file| seen.insert(file.index))
+                .filter_map(|file| {
+                    let read = files.get(usize::try_from(file.index).ok()?)?;
+                    Some(OpticalUnreadableFile {
+                        path: read.path.clone(),
+                        bytes: file.bytes,
+                    })
+                })
+                .collect()
+        },
+        hashes_unverified: report.hashes_unverified,
     }
 }
 
@@ -1683,14 +1706,15 @@ impl LinkJobs {
         if self.navigation_report(worker_id, pass.job(), report.end) {
             return Ok(());
         }
-        let drive_read = self
+        let drive_files = self
             .lock()
             .jobs
             .get(pass.job())
-            .is_some_and(|served| served.worker == worker_id && served.drive.is_some());
-        let answer = if drive_read {
+            .filter(|served| served.worker == worker_id)
+            .and_then(|served| served.drive.as_ref().map(|drive| drive.files.clone()));
+        let answer = if let Some(files) = drive_files {
             let reason = scryer_application::optical::refusal::PassReason::of(report.end);
-            let read = optical_read_report(&report);
+            let read = optical_read_report(&report, &files);
             sink.optical_read_ended(worker_id, pass.job(), pass.run(), pass_end(report), reason, read)
                 .await
         } else {

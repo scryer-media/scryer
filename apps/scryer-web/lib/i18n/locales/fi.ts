@@ -17218,6 +17218,8 @@ const fi: LocaleDictionary = {
     "Tuonti peruttiin ennen kuin tämä nimike sijoitettiin.",
   "optical.refusal.titleNotRetryable":
     "Mikään nimike ei päättynyt ilman tiedostoaan, joten mitään ei ole yritettävä uudelleen.",
+  "optical.refusal.readNotAcceptable":
+    "Mikään valittu nimike ei odota tiedostoa, jota luku ei voinut lukea kokonaan, joten hyväksyttävää lukua ei ole.",
   "optical.refusal.noTranscodePolicy":
     "Nimikkeen laatuprofiililla ei ole transkoodauskäytäntöä, joten levyn nimikkeitä ei voi kopioida.",
   "optical.refusal.readerUnsuited":
@@ -17239,6 +17241,10 @@ const fi: LocaleDictionary = {
   "optical.import.confirm": "Vahvista valinta",
   "optical.import.retry": "Yritä uudelleen",
   "optical.import.retryAll": "Yritä kaikkia uudelleen",
+  "optical.import.unreadableHeld":
+    "Osa tästä nimikkeestä on ehkä jäänyt lukematta: {{files}}. Käytä tätä lukua sellaisenaan tai puhdista levy ja lue se uudelleen.",
+  "optical.import.acceptRead": "Käytä tätä lukua",
+  "optical.import.acceptReadAll": "Käytä lukua kaikille",
   "optical.import.unlistedTitle": "Nimike, jota levy ei enää luettele",
   "optical.refusal.driveReadError":
     "Osaa levystä ei voitu lukea. Syy voi olla levyssä (naarmu, tahra tai pöly) tai itse asemassa. Puhdista levy varovasti keskeltä reunoja kohti ja lue se uudelleen. Jos luku pysähtyy taas, kokeile toista asemaa.",

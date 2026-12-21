@@ -309,7 +309,11 @@ impl AppUseCase {
             return Ok(drop);
         }
         match (end.outcome, reason) {
-            (TranscodePassOutcome::Done, None) => {
+            // A read that delivered every file, some with bytes its reader
+            // could not read, stands: its files are the import's, and the
+            // titles that play an unreadable file are held when they are
+            // queued, the others proceed.
+            (TranscodePassOutcome::Done, None) | (_, Some(PassReason::DiscUnreadable)) => {
                 self.promote_optical_read(state, job).await?;
                 Ok(drop)
             }

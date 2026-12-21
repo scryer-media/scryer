@@ -16989,6 +16989,8 @@ const tr: LocaleDictionary = {
     "Bu başlık yerleştirilmeden önce içe aktarma iptal edildi.",
   "optical.refusal.titleNotRetryable":
     "Hiçbir başlık dosyası olmadan sona ermedi, bu yüzden yeniden denenecek bir şey yok.",
+  "optical.refusal.readNotAcceptable":
+    "Seçilen hiçbir başlık, okumanın tamamını okuyamadığı bir dosyayı beklemiyor; bu yüzden kabul edilecek bir okuma yok.",
   "optical.refusal.noTranscodePolicy":
     "Başlığın kalite profilinde dönüştürme ilkesi yok, bu yüzden diskin hiçbir başlığı kopyalanamaz.",
   "optical.refusal.readerUnsuited":
@@ -17011,6 +17013,10 @@ const tr: LocaleDictionary = {
   "optical.import.confirm": "Seçimi onayla",
   "optical.import.retry": "Yeniden dene",
   "optical.import.retryAll": "Tümünü yeniden dene",
+  "optical.import.unreadableHeld":
+    "Bu başlığın bir kısmı okunmamış olabilir: {{files}}. Bu okumayı olduğu gibi kullanın ya da diski temizleyip yeniden okuyun.",
+  "optical.import.acceptRead": "Bu okumayı kullan",
+  "optical.import.acceptReadAll": "Okumayı tümü için kullan",
   "optical.import.unlistedTitle": "Diskin artık listelemediği bir başlık",
   "optical.refusal.driveReadError":
     "Diskin bir kısmı okunamadı. Neden disk (bir çizik, leke veya toz) ya da sürücünün kendisi olabilir. Diski ortadan dışa doğru nazikçe temizleyip yeniden okuyun. Yine durursa başka bir sürücü deneyin.",

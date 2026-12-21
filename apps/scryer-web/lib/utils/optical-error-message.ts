@@ -50,6 +50,7 @@ export const OPTICAL_REFUSAL_KEYS = {
   OPTICAL_TITLE_DELETED: "optical.refusal.titleDeleted",
   OPTICAL_IMPORT_CANCELLED: "optical.refusal.importCancelled",
   OPTICAL_TITLE_NOT_RETRYABLE: "optical.refusal.titleNotRetryable",
+  OPTICAL_READ_NOT_ACCEPTABLE: "optical.refusal.readNotAcceptable",
   OPTICAL_NO_TRANSCODE_POLICY: "optical.refusal.noTranscodePolicy",
   OPTICAL_READER_UNSUITED: "optical.refusal.readerUnsuited",
   OPTICAL_COPY_EXPIRED: "optical.refusal.copyExpired",

@@ -768,6 +768,35 @@ impl OpticalMutations {
         .map_err(to_gql_error)
     }
 
+    /// Accept the disc's read for a chosen title held because it plays a
+    /// file the read could not read whole, or for every such title when
+    /// `discTitleId` is omitted. The title then goes on as the others do;
+    /// accepting places nothing by itself. Needs the import resolving
+    /// permission in the title's library. Refused with
+    /// `OPTICAL_READ_NOT_ACCEPTABLE` when no such title is held, and with
+    /// `OPTICAL_IMPORT_ENDED` for an import that ended.
+    async fn accept_optical_read(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "The optical import.")] import_id: ID,
+        #[graphql(
+            desc = "The disc title to accept the read for; every one held for an unreadable file when omitted."
+        )]
+        disc_title_id: Option<ID>,
+    ) -> GqlResult<OpticalImportPayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let viewer = import_viewer(ctx, &app, &actor, false).await?;
+        app.accept_optical_read(
+            &actor,
+            import_id.as_str(),
+            disc_title_id.as_ref().map(|id| id.as_str()),
+        )
+        .await
+        .map(|row| OpticalImportPayload::new(row, viewer.as_ref()))
+        .map_err(to_gql_error)
+    }
+
     /// Name the reader the import's next read uses, alone and without
     /// fallback, or go back to the default order when `reader` is omitted.
     /// Only while no read is queued or running (`OPTICAL_IMPORT_NOT_READY`

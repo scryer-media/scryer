@@ -501,16 +501,27 @@ pub struct OpticalImportTitlePayload {
     state: OpticalImportTitleStateValue,
     /// Why it is held or failed, as a reason code; null otherwise.
     reason_code: Option<String>,
+    /// The facts beside `reasonCode`, as an object of fact name to a
+    /// string or a list of strings; null when there are none. With
+    /// `OPTICAL_DISC_UNREADABLE`, `files` names the disc's stream files the
+    /// title plays that its read could not read whole.
+    reason_facts: Option<Json<serde_json::Value>>,
+    /// The operator accepted the disc's read for this title though it
+    /// plays a file the read could not read whole.
+    unreadable_accepted: bool,
     /// When it last changed.
     updated_at: DateTime<Utc>,
 }
 
 impl From<DiscImportTitle> for OpticalImportTitlePayload {
     fn from(title: DiscImportTitle) -> Self {
+        let reason_facts = facts_json(scryer_application::optical::disc_title_reason_facts(&title));
         Self {
             disc_title_id: ID(title.disc_title_id),
             episode_ids: title.episode_ids.into_iter().map(ID).collect(),
             state: title.state.into(),
+            reason_facts,
+            unreadable_accepted: title.unreadable_accepted,
             reason_code: title.reason_code,
             updated_at: title.updated_at,
         }

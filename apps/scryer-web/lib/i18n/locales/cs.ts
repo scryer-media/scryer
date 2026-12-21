@@ -17042,6 +17042,8 @@ const cs: LocaleDictionary = {
     "Import byl zrušen dřív, než byl tento titul umístěn.",
   "optical.refusal.titleNotRetryable":
     "Žádný titul neskončil bez svého souboru, proto není co zkoušet znovu.",
+  "optical.refusal.readNotAcceptable":
+    "Žádný vybraný titul nečeká na soubor, který čtení nepřečetlo celý, takže není co přijmout.",
   "optical.refusal.noTranscodePolicy":
     "Profil kvality titulu nemá zásadu překódování, proto nelze zkopírovat žádný titul disku.",
   "optical.refusal.readerUnsuited":
@@ -17063,6 +17065,10 @@ const cs: LocaleDictionary = {
   "optical.import.confirm": "Potvrdit výběr",
   "optical.import.retry": "Zkusit znovu",
   "optical.import.retryAll": "Zkusit vše znovu",
+  "optical.import.unreadableHeld":
+    "Část tohoto titulu možná nebyla přečtena: {{files}}. Použijte toto čtení tak, jak je, nebo disk očistěte a přečtěte znovu.",
+  "optical.import.acceptRead": "Použít toto čtení",
+  "optical.import.acceptReadAll": "Použít čtení pro všechny",
   "optical.import.unlistedTitle": "Titul, který disk už neuvádí",
   "optical.refusal.driveReadError":
     "Část disku se nepodařilo přečíst. Příčinou může být disk (škrábanec, šmouha nebo prach) nebo samotná mechanika. Disk opatrně otřete od středu k okraji a načtěte ho znovu. Pokud se čtení znovu zastaví, zkuste jinou mechaniku.",

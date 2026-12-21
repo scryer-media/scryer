@@ -17261,6 +17261,8 @@ const ja: LocaleDictionary = {
     "このタイトルが配置される前に、インポートがキャンセルされました。",
   "optical.refusal.titleNotRetryable":
     "ファイルなしで終了したタイトルがないため、再試行するものはありません。",
+  "optical.refusal.readNotAcceptable":
+    "読み取りで完全に読めなかったファイルを待っている選択済みタイトルがないため、承認する読み取りはありません。",
   "optical.refusal.noTranscodePolicy":
     "タイトルの品質プロファイルにトランスコードポリシーがないため、ディスクのタイトルをコピーできません。",
   "optical.refusal.readerUnsuited":
@@ -17283,6 +17285,10 @@ const ja: LocaleDictionary = {
   "optical.import.confirm": "選択を確定",
   "optical.import.retry": "再試行",
   "optical.import.retryAll": "すべて再試行",
+  "optical.import.unreadableHeld":
+    "このタイトルの一部が読み取れていない可能性があります: {{files}}。この読み取りをそのまま使うか、ディスクを清掃して再度読み取ってください。",
+  "optical.import.acceptRead": "この読み取りを使う",
+  "optical.import.acceptReadAll": "すべてにこの読み取りを使う",
   "optical.import.unlistedTitle": "ディスクに表示されなくなったタイトル",
   "optical.refusal.driveReadError":
     "ディスクの一部を読み取れませんでした。原因はディスク（傷、汚れ、ほこり）の場合も、ドライブ自体の場合もあります。ディスクを中心から外側へ向かってやさしく拭き、もう一度読み取ってください。再び止まる場合は、別のドライブを試してください。",
