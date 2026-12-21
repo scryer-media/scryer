@@ -7537,6 +7537,8 @@ const nb: LocaleDictionary = {
     "Venter på ledig plass i den midlertidige omkodingsmappen til Scryer.",
   "transcoding.job.reason.passEnd.stopTimedOut":
     "Kodingen mislyktes gjentatte ganger: ffmpeg stoppet ikke da den ble bedt om det. Arbeideren tar ingen annen koding før den har avsluttet.",
+  "transcoding.job.reason.passEnd.fieldScanTimedOut":
+    "Kodingen mislyktes gjentatte ganger: prøvene av kildens bilder, som skal vise om de er linjeflettet, ble ikke ferdige i tide.",
   "transcoding.job.reason.sourceInterlaced":
     "Kildevideoen er linjeflettet. En koding med en Ekspert-profil, eller av en kilde med ukjent lengde, avflettes ikke, så jobben ble ikke startet.",
   "transcoding.job.reason.sourceInterlacedOrder":

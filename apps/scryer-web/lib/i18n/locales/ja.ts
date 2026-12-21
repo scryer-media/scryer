@@ -7826,6 +7826,8 @@ const ja: LocaleDictionary = {
     "Scryer のトランスコード用一時フォルダーの空き容量を待っています。",
   "transcoding.job.reason.passEnd.stopTimedOut":
     "エンコードが繰り返し失敗しました: 停止を指示しても ffmpeg が終了しませんでした。終了するまで、ワーカーは別のエンコードを受け付けません。",
+  "transcoding.job.reason.passEnd.fieldScanTimedOut":
+    "エンコードが繰り返し失敗しました: ソースの映像がインターレースかどうかを調べるサンプリングが時間内に終わりませんでした。",
   "transcoding.job.reason.sourceInterlaced":
     "ソース映像はインターレースです。エキスパート プロファイルのエンコード、または長さが不明なソースのエンコードではインターレース解除を行わないため、ジョブを開始しませんでした。",
   "transcoding.job.reason.sourceInterlacedOrder":

@@ -7755,6 +7755,8 @@ const nl: LocaleDictionary = {
     "Wacht op vrije ruimte in de tijdelijke transcodeermap van Scryer.",
   "transcoding.job.reason.passEnd.stopTimedOut":
     "De codering bleef mislukken: ffmpeg stopte niet toen dat werd gevraagd. De worker neemt geen andere codering aan totdat het is beëindigd.",
+  "transcoding.job.reason.passEnd.fieldScanTimedOut":
+    "Het coderen bleef mislukken: het bemonsteren van de beelden van de bron om te bepalen of ze geïnterlinieerd zijn, werd niet op tijd voltooid.",
   "transcoding.job.reason.sourceInterlaced":
     "De bronvideo is geïnterlinieerd. Een codering met een Expert-profiel, of van een bron met onbekende lengte, wordt niet gedeïnterlinieerd, dus de taak is niet gestart.",
   "transcoding.job.reason.sourceInterlacedOrder":

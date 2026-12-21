@@ -43,6 +43,7 @@ fn pass_end(outcome: TranscodePassOutcome) -> TranscodePassEnd {
         guard_stream: None,
         exit_code: None,
         ran: None,
+        fields_found: None,
     }
 }
 

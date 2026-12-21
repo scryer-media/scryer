@@ -7610,6 +7610,8 @@ const pl: LocaleDictionary = {
     "Oczekiwanie na wolne miejsce w folderze roboczym transkodowania Scryera.",
   "transcoding.job.reason.passEnd.stopTimedOut":
     "Kodowanie stale kończy się błędem: ffmpeg nie zatrzymał się na polecenie. Węzeł roboczy nie przyjmie innego kodowania, dopóki się nie zakończy.",
+  "transcoding.job.reason.passEnd.fieldScanTimedOut":
+    "Kodowanie wielokrotnie się nie powiodło: próbkowanie obrazów źródła, które ma wykazać, czy są z przeplotem, nie zakończyło się na czas.",
   "transcoding.job.reason.sourceInterlaced":
     "Wideo źródłowe ma przeplot. Kodowanie z profilem Ekspercki ani kodowanie źródła o nieznanej długości nie usuwa przeplotu, więc zadanie nie zostało uruchomione.",
   "transcoding.job.reason.sourceInterlacedOrder":

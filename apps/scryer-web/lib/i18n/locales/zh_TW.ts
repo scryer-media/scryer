@@ -4360,6 +4360,8 @@ const zh_TW: LocaleDictionary = {
     "正在等待 Scryer 的轉碼暫存資料夾騰出可用空間。",
   "transcoding.job.reason.passEnd.stopTimedOut":
     "編碼多次失敗：已要求 ffmpeg 停止，但它沒有停止。在它結束之前，該工作節點不會接受其他編碼。",
+  "transcoding.job.reason.passEnd.fieldScanTimedOut":
+    "編碼一再失敗：用來判斷來源畫面是否為交錯掃描的取樣未能及時完成。",
   "transcoding.job.reason.sourceInterlaced":
     "來源影片為交錯掃描。使用專家設定檔的編碼，或時長不明的來源的編碼，不會進行去交錯處理，因此未啟動該工作。",
   "transcoding.job.reason.sourceInterlacedOrder":

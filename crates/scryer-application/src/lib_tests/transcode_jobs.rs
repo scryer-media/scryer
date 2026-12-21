@@ -680,6 +680,7 @@ fn hardware_only_worker() -> WorkerCheckIn {
 fn pass_end(outcome: TranscodePassOutcome, code: &str) -> TranscodePassEnd {
     TranscodePassEnd {
         ran: None,
+        fields_found: None,
         outcome,
         code: code.to_string(),
         facts: Vec::new(),
@@ -9275,5 +9276,153 @@ async fn an_optical_import_subscriber_sees_only_the_changes_its_permissions_allo
             .await
             .is_err(),
         "no library to resolve imports in: no subscription"
+    );
+}
+
+/// The treatment a job's first pass found for an interlaced source is kept
+/// on the job, and its next pass repeats it instead of sampling again.
+#[tokio::test]
+async fn a_jobs_later_pass_repeats_the_field_treatment_its_first_pass_found() {
+    use crate::transcoding::jobs::plan::{FieldTreatment, FoundFields, PlannedFields};
+    use crate::transcoding::record::FieldsOutcome;
+    use scryer_transcode_command::Fields;
+
+    let f = fixture();
+    let profile = f.profile("Archive", TranscodeHardware::PreferGpu).await;
+    let file = f.media_file("telecined-film").await;
+    {
+        let mut files = f.files.store.lock().await;
+        let source = &mut files[0].analysis_details;
+        source.streams[0].codec = Some("mpeg2video".into());
+        source.streams[0].metadata.bit_depth = Some(8);
+        source.streams[0].metadata.field_order = Some("top_first".into());
+        source.duration_seconds = Some(1331.5);
+    }
+    let check_in = software_worker();
+    let mut capabilities = listed_capabilities(&check_in, &[8, 10]);
+    let ffmpeg = &mut capabilities.ffmpeg;
+    ffmpeg.filters = [
+        "idet",
+        "metadata",
+        "bwdif",
+        "fieldmatch",
+        "yadif",
+        "decimate",
+        "settb",
+        "setpts",
+        "trim",
+    ]
+    .iter()
+    .map(|filter| filter.to_string())
+    .collect();
+    ffmpeg.muxers = vec!["null".into()];
+    ffmpeg.encoders = vec![crate::transcoding::workers::capabilities::WorkerCodec {
+        name: "rawvideo".into(),
+        ..Default::default()
+    }];
+    let worker = f.worker_reporting("Only", check_in, capabilities).await;
+    let job = f.queue(&file, &profile).await;
+    f.pass().await;
+
+    let fields_of = |start: &TranscodeStart| {
+        start
+            .pass
+            .video
+            .as_ref()
+            .and_then(|video| video.fields)
+            .and_then(|fields| {
+                crate::transcoding::jobs::pass_spec::pass_spec(&start.pass)
+                    .video
+                    .and_then(|video| video.fields)
+                    .map(|spec| (fields, spec))
+            })
+    };
+    let first = f.started();
+    assert_eq!(first.len(), 1);
+    assert_eq!(
+        fields_of(&first[0]),
+        Some((
+            PlannedFields {
+                duration_us: 1_331_500_000,
+                found: None,
+            },
+            Fields::Measure {
+                duration_us: 1_331_500_000
+            }
+        ))
+    );
+
+    let found = FoundFields {
+        class: FieldsOutcome::HardTelecine,
+        treatment: FieldTreatment::InverseTelecine {
+            first_frame_us: 66_733,
+        },
+    };
+    let answer = f
+        .app
+        .transcode_pass_ended(
+            &worker,
+            &job.id,
+            first[0].run,
+            TranscodePassEnd {
+                fields_found: Some(found),
+                ..pass_end(TranscodePassOutcome::Failed, "PASS_FFMPEG_FAILED")
+            },
+        )
+        .await
+        .expect("answered");
+    let TranscodeRunAnswer::Start { pass, .. } = answer else {
+        panic!("expected another run, got {answer:?}");
+    };
+    let next = TranscodeStart {
+        job_id: job.id.clone(),
+        run: first[0].run + 1,
+        source: first[0].source.clone(),
+        pass,
+        mapped: None,
+    };
+    let carried = PlannedFields {
+        duration_us: 1_331_500_000,
+        found: Some(found),
+    };
+    assert_eq!(
+        fields_of(&next),
+        Some((
+            carried,
+            Fields::InverseTelecine {
+                first_frame_us: 66_733
+            }
+        ))
+    );
+    let stored = f.job(&job.id).await;
+    assert_eq!(
+        stored.plan.video.as_ref().and_then(|video| video.fields),
+        Some(carried)
+    );
+
+    // A later pass's own samples do not replace what the first found.
+    f.app
+        .transcode_pass_ended(
+            &worker,
+            &job.id,
+            stored.run,
+            TranscodePassEnd {
+                fields_found: Some(FoundFields {
+                    class: FieldsOutcome::Interlaced,
+                    treatment: FieldTreatment::Deinterlace,
+                }),
+                ..pass_end(TranscodePassOutcome::Failed, "PASS_FFMPEG_FAILED")
+            },
+        )
+        .await
+        .expect("answered");
+    assert_eq!(
+        f.job(&job.id)
+            .await
+            .plan
+            .video
+            .as_ref()
+            .and_then(|video| video.fields),
+        Some(carried)
     );
 }

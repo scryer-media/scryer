@@ -7530,6 +7530,8 @@ const da: LocaleDictionary = {
     "Venter på ledig plads i Scryers midlertidige mappe til transkodning.",
   "transcoding.job.reason.passEnd.stopTimedOut":
     "Kodningen blev ved med at mislykkes: ffmpeg stoppede ikke, da den blev bedt om det. Arbejderen tager ingen anden kodning, før den er afsluttet.",
+  "transcoding.job.reason.passEnd.fieldScanTimedOut":
+    "Kodningen blev ved med at mislykkes: prøverne af kildens billeder, der skal vise, om de er interlacede, blev ikke færdige i tide.",
   "transcoding.job.reason.sourceInterlaced":
     "Kildevideoen er interlaced. En kodning med en Ekspert-profil, eller af en kilde med ukendt længde, deinterlaces ikke, så jobbet blev ikke startet.",
   "transcoding.job.reason.sourceInterlacedOrder":

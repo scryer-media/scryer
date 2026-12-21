@@ -7541,6 +7541,8 @@ const sr: LocaleDictionary = {
     "Чекање на слободан простор у радној фасцикли за транскодирање у Scryer-у.",
   "transcoding.job.reason.passEnd.stopTimedOut":
     "Кодирање стално не успева: ffmpeg се није зауставио када му је наложено. Радник не преузима друго кодирање док се не заврши.",
+  "transcoding.job.reason.passEnd.fieldScanTimedOut":
+    "Кодирање је стално неуспешно: узорковање слика извора, које показује да ли су проредне, није завршено на време.",
   "transcoding.job.reason.sourceInterlaced":
     "Изворни видео је проплетен. Кодирање са профилом „Стручно”, или извора непознате дужине, не уклања проплитање, па задатак није покренут.",
   "transcoding.job.reason.sourceInterlacedOrder":

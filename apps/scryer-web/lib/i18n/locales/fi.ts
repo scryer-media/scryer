@@ -7510,6 +7510,8 @@ const fi: LocaleDictionary = {
     "Odotetaan vapaata tilaa Scryerin transkoodauksen työkansiossa.",
   "transcoding.job.reason.passEnd.stopTimedOut":
     "Koodaus epäonnistui toistuvasti: ffmpeg ei pysähtynyt pyydettäessä. Työntekijä ei ota muuta koodausta ennen kuin se päättyy.",
+  "transcoding.job.reason.passEnd.fieldScanTimedOut":
+    "Koodaus epäonnistui toistuvasti: lähteen kuvien näytteistys, jolla selvitetään, ovatko ne lomitettuja, ei valmistunut ajoissa.",
   "transcoding.job.reason.sourceInterlaced":
     "Lähdevideo on lomitettu. Asiantuntija-profiilin koodauksesta tai tuntemattoman pituisen lähteen koodauksesta ei poisteta lomitusta, joten työtä ei aloitettu.",
   "transcoding.job.reason.sourceInterlacedOrder":

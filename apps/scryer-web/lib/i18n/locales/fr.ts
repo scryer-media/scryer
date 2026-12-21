@@ -7940,6 +7940,8 @@ const fr: LocaleDictionary = {
     "En attente d'espace libre dans le dossier temporaire de transcodage de Scryer.",
   "transcoding.job.reason.passEnd.stopTimedOut":
     "L'encodage a échoué à plusieurs reprises : ffmpeg ne s'est pas arrêté quand on le lui a demandé. Le worker ne prend aucun autre encodage tant qu'il n'a pas pris fin.",
+  "transcoding.job.reason.passEnd.fieldScanTimedOut":
+    "L'encodage a échoué à plusieurs reprises : l'échantillonnage des images de la source, qui indique si elles sont entrelacées, ne s'est pas terminé à temps.",
   "transcoding.job.reason.sourceInterlaced":
     "La vidéo source est entrelacée. Un encodage avec un profil Expert, ou d'une source de durée inconnue, n'est pas désentrelacé ; la tâche n'a donc pas été lancée.",
   "transcoding.job.reason.sourceInterlacedOrder":

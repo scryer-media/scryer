@@ -1182,6 +1182,72 @@ fn what_a_workers_field_samples_found_is_carried_with_its_run() {
     }
 }
 
+/// What a pass's samples found reaches the job queue as a named treatment,
+/// whether or not the pass then ran, so the job's later passes repeat it;
+/// a class this build does not know is not carried.
+#[test]
+fn what_a_passs_samples_found_is_carried_as_its_treatment() {
+    use scryer_application::transcoding::jobs::plan::{FieldTreatment, FoundFields};
+    use scryer_application::transcoding::record::FieldsOutcome;
+    use scryer_transcode_command::field_scan::{FieldClass, FieldScan};
+    let found = |end: PassEnd, class: FieldClass, first_frame_us: Option<u64>| {
+        let mut ended = report(end);
+        ended.fields = Some(FieldScan {
+            class,
+            first_frame_us,
+            spans: Vec::new(),
+        });
+        pass_end(ended).fields_found
+    };
+    assert_eq!(pass_end(report(PassEnd::PassDone)).fields_found, None);
+    for end in [PassEnd::PassDone, PassEnd::PassFfmpegFailed] {
+        for (class, first_frame_us, carried) in [
+            (
+                FieldClass::HardTelecine,
+                Some(66_733),
+                Some((
+                    FieldsOutcome::HardTelecine,
+                    FieldTreatment::InverseTelecine {
+                        first_frame_us: 66_733,
+                    },
+                )),
+            ),
+            (
+                FieldClass::HardTelecine,
+                None,
+                Some((FieldsOutcome::HardTelecine, FieldTreatment::Deinterlace)),
+            ),
+            (
+                FieldClass::Interlaced,
+                Some(0),
+                Some((FieldsOutcome::Interlaced, FieldTreatment::Deinterlace)),
+            ),
+            (
+                FieldClass::Mixed,
+                Some(0),
+                Some((FieldsOutcome::Mixed, FieldTreatment::Deinterlace)),
+            ),
+            (
+                FieldClass::Progressive,
+                Some(0),
+                Some((FieldsOutcome::Progressive, FieldTreatment::None)),
+            ),
+            (
+                FieldClass::SoftTelecine,
+                Some(0),
+                Some((FieldsOutcome::SoftTelecine, FieldTreatment::None)),
+            ),
+            (FieldClass::Unknown, Some(0), None),
+        ] {
+            assert_eq!(
+                found(end, class, first_frame_us),
+                carried.map(|(class, treatment)| FoundFields { class, treatment }),
+                "{end:?} {class:?}"
+            );
+        }
+    }
+}
+
 /// A next run that reads another source, as each play item of a disc job
 /// does, gives the worker that source before its pass; the same source
 /// again gives only the pass.

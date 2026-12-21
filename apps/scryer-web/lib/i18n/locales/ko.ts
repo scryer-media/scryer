@@ -7664,6 +7664,8 @@ const ko: LocaleDictionary = {
     "Scryer의 트랜스코딩 임시 폴더에 여유 공간이 생기기를 기다리는 중입니다.",
   "transcoding.job.reason.passEnd.stopTimedOut":
     "인코딩이 계속 실패했습니다: 중지하라고 지시했지만 ffmpeg가 멈추지 않았습니다. 종료될 때까지 작업자는 다른 인코딩을 받지 않습니다.",
+  "transcoding.job.reason.passEnd.fieldScanTimedOut":
+    "인코딩이 계속 실패했습니다: 소스 화면이 인터레이스인지 확인하는 샘플링이 제시간에 끝나지 않았습니다.",
   "transcoding.job.reason.sourceInterlaced":
     "소스 영상이 인터레이스입니다. 전문가 프로필의 인코딩이나 길이를 알 수 없는 소스의 인코딩은 디인터레이스하지 않으므로 작업을 시작하지 않았습니다.",
   "transcoding.job.reason.sourceInterlacedOrder":

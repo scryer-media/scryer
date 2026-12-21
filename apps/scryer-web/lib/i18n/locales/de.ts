@@ -7881,6 +7881,8 @@ const de: LocaleDictionary = {
     "Wartet auf freien Speicherplatz im Scryer-Arbeitsordner für Transkodierungen.",
   "transcoding.job.reason.passEnd.stopTimedOut":
     "Die Kodierung ist wiederholt fehlgeschlagen: ffmpeg hat auf die Aufforderung hin nicht angehalten. Der Worker übernimmt keine andere Kodierung, bis es beendet ist.",
+  "transcoding.job.reason.passEnd.fieldScanTimedOut":
+    "Die Kodierung ist wiederholt fehlgeschlagen: Die Stichproben der Quellbilder, die zeigen sollen, ob sie interlaced sind, wurden nicht rechtzeitig fertig.",
   "transcoding.job.reason.sourceInterlaced":
     "Das Quellvideo ist im Zeilensprungverfahren. Bei einer Kodierung mit einem Experte-Profil oder einer Quelle unbekannter Länge wird der Zeilensprung nicht entfernt, daher wurde der Auftrag nicht gestartet.",
   "transcoding.job.reason.sourceInterlacedOrder":

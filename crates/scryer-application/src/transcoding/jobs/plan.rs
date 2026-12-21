@@ -377,6 +377,59 @@ pub enum PlannedTonemapSource {
 pub struct PlannedFields {
     /// The source's duration, which places the samples.
     pub duration_us: u64,
+    /// What the job's first pass to sample the pictures found. Every later
+    /// pass of the job (a resume, a retry, another machine) takes this
+    /// treatment instead of sampling again, so all of the job's segments
+    /// are treated alike.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub found: Option<FoundFields>,
+}
+
+impl PlannedFields {
+    /// Whether the pass treats the pictures' fields: it samples them, or a
+    /// pass before it found a treatment.
+    pub fn treats(&self) -> bool {
+        self.found
+            .is_none_or(|found| found.treatment != FieldTreatment::None)
+    }
+
+    /// Keep what a pass's samples found, unless a pass before it already
+    /// did. Whether the plan changed.
+    pub fn keep_found(&mut self, found: FoundFields) -> bool {
+        if self
+            .found
+            .is_some_and(|kept| kept.treatment != FieldTreatment::Unknown)
+            || found.treatment == FieldTreatment::Unknown
+        {
+            return false;
+        }
+        self.found = Some(found);
+        true
+    }
+}
+
+/// What a pass's samples found the source's pictures to be, and the
+/// treatment its worker gave them.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct FoundFields {
+    pub class: crate::transcoding::record::FieldsOutcome,
+    pub treatment: FieldTreatment,
+}
+
+/// A treatment of a source's fields, named so a later pass repeats it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case", tag = "kind")]
+pub enum FieldTreatment {
+    /// Whole frames: left as they are.
+    None,
+    /// Deinterlaced into one frame per field.
+    Deinterlace,
+    /// Inverse telecined to film rate, its film frames counted from the
+    /// source's first frame at `first_frame_us`.
+    InverseTelecine { first_frame_us: u64 },
+    /// A treatment this version does not know: the pass samples again.
+    #[serde(other)]
+    Unknown,
 }
 
 /// An HDR picture tone mapped to SDR before the encoder, after any scale.
@@ -1183,7 +1236,8 @@ impl TranscodePass {
         if self
             .video
             .as_ref()
-            .is_some_and(|video| video.fields.is_some())
+            .and_then(|video| video.fields)
+            .is_some_and(|fields| fields.treats())
         {
             used.push(fields::FIELDS);
         }
@@ -1380,7 +1434,7 @@ impl EncoderNeeds {
             odd_size: video.odd_size,
             scales: video.scale.is_some(),
             tonemap: video.tonemap.is_some(),
-            fields: video.fields.is_some(),
+            fields: video.fields.is_some_and(|fields| fields.treats()),
             rate_cap_buffer: video.rate_cap.map(|cap| cap.buffer_kbits.is_some()),
             dolby_vision: video.dolby_vision,
             aom_first: tries_aom_first(video),
@@ -2186,7 +2240,10 @@ fn scan_outcome(
         PictureScan::Progressive => (None, None),
         PictureScan::Undecided(notice) => (None, Some(notice)),
         PictureScan::Treat => (
-            duration_us(source).map(|duration_us| PlannedFields { duration_us }),
+            duration_us(source).map(|duration_us| PlannedFields {
+                duration_us,
+                found: None,
+            }),
             None,
         ),
     }
@@ -7032,6 +7089,7 @@ mod tests {
             };
         let measure = Some(PlannedFields {
             duration_us: 1_331_500_000,
+            found: None,
         });
         let planned = |source: &AnalysisDetails| {
             let plan = compose(&encode, source, &[]).expect("planned");
@@ -7097,6 +7155,110 @@ mod tests {
             refused.validation_reason(),
             Some(refusal::SOURCE_INTERLACED)
         );
+    }
+
+    /// What the first pass's samples found is kept on the plan, and the
+    /// job's later passes repeat its treatment instead of sampling again.
+    #[test]
+    fn a_found_treatment_is_carried_into_later_passes() {
+        use crate::transcoding::record::FieldsOutcome;
+        use scryer_transcode_command::Fields;
+
+        let encode = profile(
+            intermediate_video(),
+            crate::transcode_profiles::tests::simple_audio(),
+        );
+        let mut source = source(vec![video_stream(Some(10)), audio_stream(None)]);
+        source.streams[0].codec = Some("mpeg2video".into());
+        source.streams[0].metadata.field_order = Some("top_first".into());
+        source.duration_seconds = Some(1331.5);
+        let plan = compose(&encode, &source, &[]).expect("planned");
+        let spec_fields = |plan: &TranscodePlan| {
+            let pass = resolve(plan, Some(PlannedEncoder::SvtAv1));
+            let used = pass.fields_used().contains(&fields::FIELDS);
+            let needs = plan
+                .video
+                .as_ref()
+                .map(|video| EncoderNeeds::of(video).fields);
+            (
+                super::super::pass_spec::pass_spec(&pass)
+                    .video
+                    .and_then(|video| video.fields),
+                used,
+                needs,
+            )
+        };
+        assert_eq!(
+            spec_fields(&plan),
+            (
+                Some(Fields::Measure {
+                    duration_us: 1_331_500_000
+                }),
+                true,
+                Some(true)
+            )
+        );
+
+        let found = |class, treatment| FoundFields { class, treatment };
+        let telecine = found(
+            FieldsOutcome::HardTelecine,
+            FieldTreatment::InverseTelecine {
+                first_frame_us: 66_733,
+            },
+        );
+        for (kept, spec) in [
+            (
+                telecine,
+                (
+                    Some(Fields::InverseTelecine {
+                        first_frame_us: 66_733,
+                    }),
+                    true,
+                    Some(true),
+                ),
+            ),
+            (
+                found(FieldsOutcome::Mixed, FieldTreatment::Deinterlace),
+                (Some(Fields::Deinterlace), true, Some(true)),
+            ),
+            // Whole frames: later passes neither sample nor need the
+            // filters.
+            (
+                found(FieldsOutcome::Progressive, FieldTreatment::None),
+                (None, false, Some(false)),
+            ),
+        ] {
+            let mut plan = plan.clone();
+            let fields = plan.video.as_mut().and_then(|video| video.fields.as_mut());
+            assert!(fields.unwrap().keep_found(kept), "{kept:?}");
+            assert_eq!(spec_fields(&plan), spec, "{kept:?}");
+            // The plan stores the treatment by name.
+            let stored: TranscodePlan =
+                serde_json::from_value(serde_json::to_value(&plan).unwrap()).unwrap();
+            assert_eq!(stored, plan);
+        }
+
+        // The first found is kept; an unknown one is never kept, and one
+        // kept from a newer worker gives way.
+        let mut fields = PlannedFields {
+            duration_us: 1,
+            found: None,
+        };
+        let unknown = found(FieldsOutcome::Unknown, FieldTreatment::Unknown);
+        assert!(!fields.keep_found(unknown));
+        assert!(fields.keep_found(telecine));
+        assert!(!fields.keep_found(found(
+            FieldsOutcome::Interlaced,
+            FieldTreatment::Deinterlace
+        )));
+        assert_eq!(fields.found, Some(telecine));
+        fields.found = Some(unknown);
+        assert!(fields.treats());
+        assert_eq!(
+            super::super::pass_spec::field_treatment(fields),
+            Some(Fields::Measure { duration_us: 1 })
+        );
+        assert!(fields.keep_found(telecine));
     }
 
     /// Without a duration to place the samples by, an encode keeps the

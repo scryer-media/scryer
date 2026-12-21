@@ -7537,6 +7537,8 @@ const sv: LocaleDictionary = {
     "Väntar på ledigt utrymme i Scryers mellanlagringsmapp för omkodning.",
   "transcoding.job.reason.passEnd.stopTimedOut":
     "Kodningen misslyckades upprepade gånger: ffmpeg stannade inte när den ombads. Arbetaren tar ingen annan kodning förrän den har avslutats.",
+  "transcoding.job.reason.passEnd.fieldScanTimedOut":
+    "Kodningen misslyckades upprepade gånger: stickproven av källans bilder, som ska visa om de är sammanflätade, blev inte klara i tid.",
   "transcoding.job.reason.sourceInterlaced":
     "Källvideon är sammanflätad. En kodning med en Expert-profil, eller av en källa med okänd längd, avflätas inte, så jobbet startades inte.",
   "transcoding.job.reason.sourceInterlacedOrder":

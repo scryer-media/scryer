@@ -7404,6 +7404,8 @@ const tr: LocaleDictionary = {
     "Scryer'ın dönüştürme geçici klasöründe boş alan bekleniyor.",
   "transcoding.job.reason.passEnd.stopTimedOut":
     "Kodlama sürekli başarısız oldu: ffmpeg durması istendiğinde durmadı. Çalışan, o bitene kadar başka bir kodlama almaz.",
+  "transcoding.job.reason.passEnd.fieldScanTimedOut":
+    "Kodlama sürekli başarısız oldu: kaynağın görüntülerinin geçmeli olup olmadığını anlamak için yapılan örnekleme zamanında bitmedi.",
   "transcoding.job.reason.sourceInterlaced":
     "Kaynak video geçmeli taramalı. Uzman profilli bir kodlamada ya da süresi bilinmeyen bir kaynağın kodlamasında taramasızlaştırma yapılmaz, bu yüzden iş başlatılmadı.",
   "transcoding.job.reason.sourceInterlacedOrder":

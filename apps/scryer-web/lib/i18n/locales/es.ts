@@ -7910,6 +7910,8 @@ const es: LocaleDictionary = {
     "Esperando espacio libre en la carpeta temporal de transcodificación de Scryer.",
   "transcoding.job.reason.passEnd.stopTimedOut":
     "La codificación siguió fallando: ffmpeg no se detuvo cuando se le indicó. El trabajador no acepta otra codificación hasta que termine.",
+  "transcoding.job.reason.passEnd.fieldScanTimedOut":
+    "La codificación siguió fallando: el muestreo de las imágenes de la fuente para saber si están entrelazadas no terminó a tiempo.",
   "transcoding.job.reason.sourceInterlaced":
     "El vídeo de origen es entrelazado. Una codificación con un perfil Experto, o de un origen de duración desconocida, no se desentrelaza, así que la tarea no se inició.",
   "transcoding.job.reason.sourceInterlacedOrder":

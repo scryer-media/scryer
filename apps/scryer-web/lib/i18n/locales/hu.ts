@@ -7563,6 +7563,8 @@ const hu: LocaleDictionary = {
     "Várakozás szabad helyre a Scryer átkódolási ideiglenes mappájában.",
   "transcoding.job.reason.passEnd.stopTimedOut":
     "A kódolás ismételten sikertelen volt: az ffmpeg nem állt le, amikor erre utasították. A feldolgozó addig nem vállal másik kódolást, amíg az be nem fejeződik.",
+  "transcoding.job.reason.passEnd.fieldScanTimedOut":
+    "A kódolás ismételten sikertelen volt: a forrás képeinek mintavétele, amely megmutatja, hogy váltottsorosak-e, nem fejeződött be időben.",
   "transcoding.job.reason.sourceInterlaced":
     "A forrásvideó váltottsoros. Szakértő profilú kódolásnál, illetve ismeretlen hosszúságú forrás kódolásánál nem szűnik meg a váltottsorosság, ezért a feladat nem indult el.",
   "transcoding.job.reason.sourceInterlacedOrder":

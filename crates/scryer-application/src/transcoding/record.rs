@@ -98,7 +98,7 @@ pub enum HdrOutcome {
 
 /// What the worker's samples of the source's pictures found, and so what
 /// the encode did with its fields.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum FieldsOutcome {
     /// Whole frames: nothing was done.
@@ -511,6 +511,12 @@ impl TranscodeRecord {
                 source_bit_depth: video.and_then(|video| video.source_bit_depth),
                 notices: plan.notices.clone(),
                 content: plan.content.clone(),
+                // What a pass before this one found; a pass that samples
+                // again reports its own.
+                fields: video
+                    .and_then(|video| video.fields)
+                    .and_then(|fields| fields.found)
+                    .map(|found| found.class),
                 ..RecordChoices::default()
             },
             input: None,
@@ -589,7 +595,9 @@ impl TranscodeRecord {
         input.cut = reported.cut;
         input.refused = None;
         input.origin = ArgumentsOrigin::ReportedByWorker;
-        self.choices.fields = reported.fields;
+        if reported.fields.is_some() {
+            self.choices.fields = reported.fields;
+        }
         let (executor, worker, library) = self
             .tool
             .take()

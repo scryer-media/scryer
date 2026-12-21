@@ -7404,6 +7404,8 @@ const en: LocaleDictionary = {
     "Waiting for free space in Scryer's transcode scratch folder.",
   "transcoding.job.reason.passEnd.stopTimedOut":
     "The encode kept failing: ffmpeg did not stop when told to. The worker takes no other encode until it ends.",
+  "transcoding.job.reason.passEnd.fieldScanTimedOut":
+    "The encode kept failing: sampling the source's pictures to tell whether they are interlaced did not finish in time.",
   "transcoding.job.reason.sourceInterlaced":
     "The source video is interlaced. An encode with an Expert profile, or of a source whose length is unknown, is not deinterlaced, so the job was not started.",
   "transcoding.job.reason.sourceInterlacedOrder":

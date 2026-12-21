@@ -7683,6 +7683,8 @@ const ro: LocaleDictionary = {
     "Se așteaptă spațiu liber în folderul de lucru pentru transcodare al Scryer.",
   "transcoding.job.reason.passEnd.stopTimedOut":
     "Codificarea a eșuat în mod repetat: ffmpeg nu s-a oprit când i s-a cerut. Lucrătorul nu preia altă codificare până nu se încheie.",
+  "transcoding.job.reason.passEnd.fieldScanTimedOut":
+    "Codificarea a eșuat în mod repetat: eșantionarea imaginilor sursei, care arată dacă sunt întrețesute, nu s-a încheiat la timp.",
   "transcoding.job.reason.sourceInterlaced":
     "Video-ul sursă este întrețesut. O codare cu un profil Expert, sau a unei surse de durată necunoscută, nu este deîntrețesută, așa că lucrarea nu a fost pornită.",
   "transcoding.job.reason.sourceInterlacedOrder":

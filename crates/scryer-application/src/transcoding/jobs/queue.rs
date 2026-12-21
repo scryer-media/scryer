@@ -1091,6 +1091,9 @@ pub struct TranscodePassEnd {
     pub exit_code: Option<i32>,
     /// The ffmpeg command the worker reported it ran, when it reported one.
     pub ran: Option<crate::transcoding::record::ReportedRun>,
+    /// What the pass's samples of the source's pictures found and the
+    /// treatment it gave them, when it sampled them.
+    pub fields_found: Option<super::plan::FoundFields>,
 }
 
 /// Why a worker did not take a pushed job.
@@ -1313,16 +1316,20 @@ const NAMED_GUARDS: &[&str] = &[
 
 /// Pass end codes that Activity names on their own for a job that kept
 /// failing: the worker's.
-const NAMED_PASS_ENDS: &[&str] = &[
-    "PASS_FFMPEG_FAILED",
-    "PASS_STALLED",
-    "PASS_UPLOAD_FAILED",
-    "PASS_WORKER_ERROR",
-    "PASS_SOURCE_FAILED",
-    "PASS_SCRATCH_LOW",
-    "PASS_WORKER_PANICKED",
-    "PASS_STOP_TIMED_OUT",
-];
+const NAMED_PASS_ENDS: &[scryer_transcode_link::messages::PassEnd] = {
+    use scryer_transcode_link::messages::PassEnd;
+    &[
+        PassEnd::PassFfmpegFailed,
+        PassEnd::PassStalled,
+        PassEnd::PassUploadFailed,
+        PassEnd::PassWorkerError,
+        PassEnd::PassSourceFailed,
+        PassEnd::PassScratchLow,
+        PassEnd::PassWorkerPanicked,
+        PassEnd::PassStopTimedOut,
+        PassEnd::PassFieldScanTimedOut,
+    ]
+};
 
 /// The outcome code a run shows: a refused pass shows the builder's guard
 /// code, and a job that kept failing the end code of its last pass, when
@@ -1341,7 +1348,13 @@ fn run_outcome_reason(reason: Option<&str>, facts: &[RefusalFact]) -> Option<Str
     };
     let specific = match reason {
         Some(refusal::PASS_REFUSED) => named(refusal::GUARD_FACT, NAMED_GUARDS),
-        Some(refusal::PASS_FAILED) => named(refusal::PASS_END_FACT, NAMED_PASS_ENDS),
+        Some(refusal::PASS_FAILED) => named(
+            refusal::PASS_END_FACT,
+            &NAMED_PASS_ENDS
+                .iter()
+                .map(|end| end.code())
+                .collect::<Vec<_>>(),
+        ),
         _ => None,
     };
     specific.map(str::to_string).or(reason.map(str::to_string))
@@ -4083,7 +4096,9 @@ impl AppUseCase {
                             let lacks_tone_map = !depths.tone_maps()
                                 && video.is_some_and(|video| video.tonemap.is_some());
                             let lacks_field_filters = !depths.treats_fields()
-                                && video.is_some_and(|video| video.fields.is_some());
+                                && video
+                                    .and_then(|video| video.fields)
+                                    .is_some_and(|fields| fields.treats());
                             let encoder = if lacks_tone_map || lacks_field_filters {
                                 let mut listing = depths.clone();
                                 if lacks_tone_map {
@@ -5055,7 +5070,22 @@ impl AppUseCase {
             self.record_transcode_reported(job_id, run, ran).await;
         }
         let detail = bounded_detail(&end.detail);
+        // What the pass's samples found is kept with the job, however the
+        // pass ended: every later pass takes that treatment instead of
+        // sampling again, so the job's segments are all treated alike.
+        let mut job = job;
+        let fields_kept = end.fields_found.is_some_and(|found| {
+            job.plan
+                .video
+                .as_mut()
+                .and_then(|video| video.fields.as_mut())
+                .is_some_and(|fields| fields.keep_found(found))
+        });
         let job = match &end.source {
+            None if fields_kept => {
+                self.store_transcode_job(&mut state, job.clone()).await?;
+                job
+            }
             Some(used) => {
                 let mut job = job;
                 job.ledger.record_source(run, used.clone());
@@ -7068,18 +7098,18 @@ mod tests {
     #[test]
     fn every_named_pass_end_is_a_code_a_pass_can_fail_with() {
         use scryer_transcode_link::messages::PassEnd;
-        let worker_ends: Vec<&str> = PassEnd::ALL.iter().map(|end| end.code()).collect();
-        for code in NAMED_PASS_ENDS {
-            assert!(worker_ends.contains(code), "{code}");
+        for end in NAMED_PASS_ENDS {
+            assert!(PassEnd::ALL.contains(end), "{end:?}");
             assert!(
                 ![
-                    "PASS_DONE",
-                    "PASS_REFUSED",
-                    "PASS_CANCELLED",
-                    "PASS_NOT_HELD"
+                    PassEnd::PassDone,
+                    PassEnd::PassRefused,
+                    PassEnd::PassCancelled,
+                    PassEnd::PassNotHeld,
+                    PassEnd::Unknown
                 ]
-                .contains(code),
-                "{code} does not fail a job"
+                .contains(end),
+                "{end:?} does not fail a job"
             );
         }
     }
@@ -7095,6 +7125,14 @@ mod tests {
         assert_eq!(
             run_outcome_reason(Some(refusal::PASS_FAILED), &facts("PASS_STALLED")).as_deref(),
             Some("PASS_STALLED")
+        );
+        assert_eq!(
+            run_outcome_reason(
+                Some(refusal::PASS_FAILED),
+                &facts("PASS_FIELD_SCAN_TIMED_OUT")
+            )
+            .as_deref(),
+            Some("PASS_FIELD_SCAN_TIMED_OUT")
         );
         // An end Activity does not name, a newer worker's, shows the reason.
         assert_eq!(

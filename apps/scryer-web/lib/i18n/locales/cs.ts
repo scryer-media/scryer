@@ -4650,6 +4650,8 @@ const cs: LocaleDictionary = {
     "Čeká se na volné místo v pracovní složce Scryeru pro překódování.",
   "transcoding.job.reason.passEnd.stopTimedOut":
     "Kódování opakovaně selhávalo: ffmpeg se po pokynu nezastavil. Pracovní uzel nepřevezme jiné kódování, dokud neskončí.",
+  "transcoding.job.reason.passEnd.fieldScanTimedOut":
+    "Kódování opakovaně selhalo: vzorkování snímků zdroje, které má zjistit, zda jsou prokládané, se nedokončilo včas.",
   "transcoding.job.reason.sourceInterlaced":
     "Zdrojové video je prokládané. Kódování s profilem Expertní ani kódování zdroje s neznámou délkou prokládání neodstraňuje, proto úloha nebyla spuštěna.",
   "transcoding.job.reason.sourceInterlacedOrder":

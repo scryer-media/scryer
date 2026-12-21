@@ -7314,6 +7314,8 @@ const zh_CN: LocaleDictionary = {
     "正在等待 Scryer 的转码临时文件夹腾出可用空间。",
   "transcoding.job.reason.passEnd.stopTimedOut":
     "编码多次失败：已要求 ffmpeg 停止，但它没有停止。在它结束之前，该工作节点不会接受其他编码。",
+  "transcoding.job.reason.passEnd.fieldScanTimedOut":
+    "编码反复失败：用于判断源画面是否为隔行扫描的采样未能及时完成。",
   "transcoding.job.reason.sourceInterlaced":
     "源视频为隔行扫描。使用专家配置文件的编码，或时长未知的源的编码，不进行去隔行处理，因此未启动该任务。",
   "transcoding.job.reason.sourceInterlacedOrder":
