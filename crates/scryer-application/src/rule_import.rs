@@ -519,10 +519,6 @@ async fn fetch_maintainerr(
             &mut sonarr_profiles,
         ),
     ] {
-        let application = match kind {
-            ArrKind::Radarr => "radarr",
-            ArrKind::Sonarr => "sonarr",
-        };
         if ids.len() > MAX_PROFILE_SOURCES {
             facts.push(
                 RuleImportFact::new(
@@ -530,7 +526,7 @@ async fn fetch_maintainerr(
                     "rule groups name more servers than one import reads profiles for",
                 )
                 .with_details(serde_json::json!({
-                    "application": application,
+                    "application": kind.detail_name(),
                     "count": ids.len(),
                     "limit": MAX_PROFILE_SOURCES,
                 })),
@@ -546,7 +542,7 @@ async fn fetch_maintainerr(
                 Err(error) if error.reason().is_some() => facts.push(
                     RuleImportFact::new(refusal::PROFILES_UNAVAILABLE, bounded_message(&error))
                         .with_details(serde_json::json!({
-                            "application": application,
+                            "application": kind.detail_name(),
                             "settingsId": settings_id,
                             "sourceReason": error.reason(),
                         })),
