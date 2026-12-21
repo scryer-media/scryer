@@ -4987,18 +4987,18 @@ engine = "postgres"
 scope = "all"
 
 [[migration]]
-version = 397
+version = 404
 description = "discovery item rank blobs"
 checksum_algo = "blake3"
 
 [[migration.steps]]
 kind = "sql"
-file = "migrations/0397_discovery_item_rank_blobs.sql"
+file = "migrations/0404_discovery_item_rank_blobs.sql"
 engine = "sqlite"
 scope = "all"
 
 [[migration.steps]]
 kind = "sql"
-file = "postgres/migrations/0397_discovery_item_rank_blobs.sql"
+file = "postgres/migrations/0404_discovery_item_rank_blobs.sql"
 engine = "postgres"
 scope = "all"
