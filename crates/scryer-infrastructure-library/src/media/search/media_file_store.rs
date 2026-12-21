@@ -3690,7 +3690,13 @@ async fn read_media_availability(
                        PARTITION BY episode_id
                        ORDER BY CASE WHEN scan_status = 'review_required' THEN 1 ELSE 0 END,
                                 CASE WHEN role = 'primary' THEN 0 ELSE 1 END,
-                                CASE WHEN role = 'primary' THEN 0 ELSE size_bytes END DESC,
+                                -- A primary that failed or still waits to be scanned
+                                -- never hides a usable one; then the largest file, as
+                                -- a movie's primary was picked before this read.
+                                CASE WHEN role = 'primary'
+                                      AND scan_status IN ('imported', 'scan_failed')
+                                     THEN 1 ELSE 0 END,
+                                size_bytes DESC,
                                 created_at DESC,
                                 file_id DESC
                    ) AS row_number,
@@ -10154,6 +10160,82 @@ mod tests {
             Some(EpisodeMediaAvailabilityState::ReviewRequired)
         );
         assert_eq!(held_extra.additional_quality_label.as_deref(), Some("4K"));
+
+        let _ = std::fs::remove_file(db);
+    }
+
+    #[tokio::test]
+    async fn a_movie_with_two_primary_files_shows_the_largest_usable_one() {
+        let db = std::env::temp_dir().join(format!(
+            "scryer_movie_two_primaries_{}.db",
+            chrono::Utc::now().timestamp_micros()
+        ));
+        let services = SqliteServices::new(db.to_string_lossy())
+            .await
+            .expect("db should initialize");
+        let titles = title_store(&services);
+        let media_files = media_file_store(&services);
+        for id in ["movie-failed-newer", "movie-two-usable"] {
+            let mut title = make_test_series_title(id);
+            title.facet = MediaFacet::Movie;
+            title.library_id = scryer_domain::default_library_id_for_facet(&MediaFacet::Movie);
+            title.root_folder_id = scryer_domain::root_folder_id_for_path("/data/movies");
+            titles.create(title).await.expect("movie should insert");
+        }
+        // (movie, file, scanned width, size, stored scan status), oldest first.
+        let files = [
+            ("movie-failed-newer", "a", 3840, 20_000, None),
+            ("movie-failed-newer", "b", 1280, 1_000, Some("scan_failed")),
+            ("movie-two-usable", "c", 3840, 20_000, None),
+            ("movie-two-usable", "d", 1280, 1_000, None),
+        ];
+        for (title_id, name, width, size_bytes, status) in files {
+            let file = media_files
+                .insert_media_file(&InsertMediaFileInput {
+                    title_id: title_id.to_string(),
+                    file_path: format!("/library/Movies/{title_id}-{name}.mkv"),
+                    size_bytes,
+                    role: MediaFileRole::Primary,
+                    ..Default::default()
+                })
+                .await
+                .expect("file should insert");
+            sqlx::query("UPDATE media_files SET video_width = ?, video_height = ?, scan_status = ? WHERE id = ?")
+                .bind(width)
+                .bind(width * 9 / 16)
+                .bind(status.unwrap_or("scanned"))
+                .bind(&file)
+                .execute(services.pool())
+                .await
+                .expect("file should be scanned");
+        }
+        let requested = ["movie-failed-newer", "movie-two-usable"]
+            .iter()
+            .map(|id| id.to_string())
+            .collect::<Vec<_>>();
+        let availability = media_files
+            .list_movie_media_availability(&requested)
+            .await
+            .expect("movie availability should load");
+        let entry = |id: &str| {
+            availability
+                .iter()
+                .find(|entry| entry.episode_id == format!("movie:{id}"))
+                .unwrap_or_else(|| panic!("{id} should be listed"))
+        };
+        // The newer primary failed its scan: the older, usable one still shows.
+        let failed_newer = entry("movie-failed-newer");
+        assert_eq!(failed_newer.state, EpisodeMediaAvailabilityState::Available);
+        assert!(failed_newer.has_primary_file);
+        assert_eq!(failed_newer.primary_quality_label.as_deref(), Some("4K"));
+        assert_eq!(
+            failed_newer.problem_state,
+            Some(EpisodeMediaAvailabilityState::ScanFailed)
+        );
+        // Two usable primaries: the largest, newer or not.
+        let two_usable = entry("movie-two-usable");
+        assert_eq!(two_usable.primary_quality_label.as_deref(), Some("4K"));
+        assert_eq!(two_usable.problem_state, None);
 
         let _ = std::fs::remove_file(db);
     }
