@@ -441,17 +441,20 @@ impl ProwlarrRequestError {
     }
 
     fn to_validation_result(&self) -> IndexerValidationResult {
+        use ProwlarrValidationStatus as Status;
         let (status, retry_after_seconds) = match self {
-            Self::InvalidConfig(_) => ("invalid_config", None),
-            Self::AuthFailed(_) => ("auth_failed", None),
-            Self::RateLimited(_, retry_after_seconds, _) => ("rate_limited", *retry_after_seconds),
+            Self::InvalidConfig(_) => (Status::InvalidConfig, None),
+            Self::AuthFailed(_) => (Status::AuthFailed, None),
+            Self::RateLimited(_, retry_after_seconds, _) => {
+                (Status::RateLimited, *retry_after_seconds)
+            }
             Self::LocalQuota(error)
                 if error.reason()
                     == Some(
                         scryer_application::error_reasons::indexer_monthly_quota::REQUEST_LIMIT_REACHED,
                     ) =>
             {
-                ("monthly_request_limit_reached", None)
+                (Status::MonthlyRequestLimitReached, None)
             }
             Self::LocalQuota(error)
                 if error.reason()
@@ -459,7 +462,7 @@ impl ProwlarrRequestError {
                         scryer_application::error_reasons::indexer_daily_quota::REQUEST_LIMIT_REACHED,
                     ) =>
             {
-                ("daily_request_limit_reached", None)
+                (Status::DailyRequestLimitReached, None)
             }
             Self::LocalQuota(error)
                 if error.reason()
@@ -467,11 +470,11 @@ impl ProwlarrRequestError {
                         scryer_application::error_reasons::indexer_daily_quota::ACCOUNTING_UNAVAILABLE,
                     ) =>
             {
-                ("daily_quota_unavailable", None)
+                (Status::DailyQuotaUnavailable, None)
             }
-            Self::LocalQuota(_) => ("monthly_quota_unavailable", None),
-            Self::Unreachable(_) => ("unreachable", None),
-            Self::Unsupported(_) | Self::VersionUnsupported { .. } => ("unsupported", None),
+            Self::LocalQuota(_) => (Status::MonthlyQuotaUnavailable, None),
+            Self::Unreachable(_) => (Status::Unreachable, None),
+            Self::Unsupported(_) | Self::VersionUnsupported { .. } => (Status::Unsupported, None),
         };
         IndexerValidationResult {
             reason: self.reason(),
@@ -528,7 +531,7 @@ struct ProwlarrIndexerResource {
     #[serde(default, rename = "appProfileId")]
     app_profile_id: i64,
     #[serde(default)]
-    protocol: String,
+    protocol: ProwlarrProtocol,
     #[serde(default)]
     capabilities: ProwlarrIndexerCapabilities,
     #[serde(default)]
@@ -635,7 +638,7 @@ struct ManagedChildConfig<'a> {
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 struct ManagedChildMetadata {
     indexer_id: i64,
-    protocol: String,
+    protocol: ProwlarrProtocol,
     app_profile_id: i64,
     priority: i64,
     download_client_id: i64,
@@ -657,6 +660,95 @@ struct ManagedChildMetadata {
     /// above: honoured unless a seeding profile is assigned to the child.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     minimum_seeders: Option<i32>,
+}
+
+/// Prowlarr's `DownloadProtocol`, as its API spells it (`usenet`,
+/// `torrent`). Read case-insensitively and trimmed, as it always was; any
+/// other value is [`ProwlarrProtocol::Unknown`] and gets no child indexer.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+enum ProwlarrProtocol {
+    Usenet,
+    Torrent,
+    /// Prowlarr's own `unknown`, an empty value, or a value this release
+    /// does not know.
+    #[default]
+    Unknown,
+}
+
+impl ProwlarrProtocol {
+    fn from_wire(raw: &str) -> Self {
+        let raw = raw.trim();
+        if raw.eq_ignore_ascii_case("usenet") {
+            Self::Usenet
+        } else if raw.eq_ignore_ascii_case("torrent") {
+            Self::Torrent
+        } else {
+            Self::Unknown
+        }
+    }
+
+    fn as_wire(self) -> &'static str {
+        match self {
+            Self::Usenet => "usenet",
+            Self::Torrent => "torrent",
+            Self::Unknown => "unknown",
+        }
+    }
+
+    /// The provider type of the child indexer Scryer creates for it.
+    fn child_provider_type(self) -> Option<&'static str> {
+        match self {
+            Self::Usenet => Some("newznab"),
+            Self::Torrent => Some("torznab"),
+            Self::Unknown => None,
+        }
+    }
+}
+
+impl Serialize for ProwlarrProtocol {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_str(self.as_wire())
+    }
+}
+
+impl<'de> Deserialize<'de> for ProwlarrProtocol {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let raw = std::borrow::Cow::<'de, str>::deserialize(deserializer)?;
+        Ok(Self::from_wire(&raw))
+    }
+}
+
+/// The status a Prowlarr connection test reports. The strings are the
+/// released `IndexerValidationResult.status` values.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum ProwlarrValidationStatus {
+    Valid,
+    InvalidConfig,
+    AuthFailed,
+    RateLimited,
+    MonthlyRequestLimitReached,
+    DailyRequestLimitReached,
+    DailyQuotaUnavailable,
+    MonthlyQuotaUnavailable,
+    Unreachable,
+    Unsupported,
+}
+
+impl ProwlarrValidationStatus {
+    fn as_str(self) -> &'static str {
+        match self {
+            Self::Valid => "valid",
+            Self::InvalidConfig => "invalid_config",
+            Self::AuthFailed => "auth_failed",
+            Self::RateLimited => "rate_limited",
+            Self::MonthlyRequestLimitReached => "monthly_request_limit_reached",
+            Self::DailyRequestLimitReached => "daily_request_limit_reached",
+            Self::DailyQuotaUnavailable => "daily_quota_unavailable",
+            Self::MonthlyQuotaUnavailable => "monthly_quota_unavailable",
+            Self::Unreachable => "unreachable",
+            Self::Unsupported => "unsupported",
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -780,11 +872,7 @@ impl ProwlarrErrorCapture {
                 if let Some(tally) = tally {
                     tally.note_response(&response);
                 }
-                // Prowlarr writes UTF-8; a body that is not cannot be its
-                // disabled-indexer refusal.
-                let reason = scryer_codec::text::utf8(&response.body)
-                    .ok()
-                    .and_then(prowlarr_refusal_reason);
+                let reason = refusal_reason(&response.body);
                 self.record(operation, response).await;
                 reason
             }
@@ -1568,7 +1656,7 @@ impl IndexerManagementClient for ProwlarrManagementClient {
             Ok(api) => Ok(IndexerValidationResult {
                 server_version: Some(api.version.to_string()),
                 ..validation_result(
-                    "valid",
+                    ProwlarrValidationStatus::Valid,
                     Some(&PROWLARR_SUPPORT_POLICY.connected_message(&api)),
                     None,
                 )
@@ -1684,12 +1772,12 @@ fn prowlarr_config_fields() -> Vec<ConfigFieldDef> {
 }
 
 fn validation_result(
-    status: &str,
+    status: ProwlarrValidationStatus,
     message: Option<&str>,
     retry_after_seconds: Option<i64>,
 ) -> IndexerValidationResult {
     IndexerValidationResult {
-        status: status.to_string(),
+        status: status.as_str().to_string(),
         message: message.map(str::to_string),
         retry_after_seconds,
         ..IndexerValidationResult::default()
@@ -1703,8 +1791,8 @@ fn build_managed_child_plan(
     app_profiles_by_id: &HashMap<i64, ProwlarrAppProfile>,
     caps_snapshot: Option<ProwlarrCapsSnapshot>,
 ) -> Option<ManagedIndexerChildPlan> {
-    let provider_type = provider_type_for_protocol(&indexer.protocol)?;
-    let is_torrent = provider_type == "torznab";
+    let provider_type = indexer.protocol.child_provider_type()?;
+    let is_torrent = indexer.protocol == ProwlarrProtocol::Torrent;
     let app_profile = app_profiles_by_id.get(&indexer.app_profile_id);
     let enable_rss = app_profile
         .map(|profile| profile.enable_rss)
@@ -1748,7 +1836,7 @@ fn build_managed_child_plan(
         serialize_caps_snapshot(caps_snapshot.as_ref(), &indexer.capabilities.categories);
     let managed_metadata_json = scryer_codec::json::to_string(&ManagedChildMetadata {
         indexer_id: indexer.id,
-        protocol: indexer.protocol.clone(),
+        protocol: indexer.protocol,
         app_profile_id: indexer.app_profile_id,
         priority: indexer.priority,
         download_client_id: indexer.download_client_id,
@@ -1853,14 +1941,6 @@ fn prowlarr_seed_minutes(fields: &[ProwlarrIndexerField], name: &str) -> Option<
     (minutes > 0).then_some(minutes)
 }
 
-fn provider_type_for_protocol(protocol: &str) -> Option<&'static str> {
-    match protocol.trim().to_ascii_lowercase().as_str() {
-        "usenet" => Some("newznab"),
-        "torrent" => Some("torznab"),
-        _ => None,
-    }
-}
-
 fn collect_routing_categories(categories: &[ProwlarrCategory]) -> HashMap<String, Vec<String>> {
     let mut routing = HashMap::<RoutingScope, BTreeSet<String>>::new();
     for category in categories {
@@ -1891,7 +1971,27 @@ fn collect_routing_category(
     }
 }
 
+/// First id of Prowlarr's custom categories. Prowlarr gives every category
+/// below it the Newznab standard id and name (`NewznabStandardCategory`);
+/// a tracker's own category is `100000 + its id`, named by the tracker.
+const PROWLARR_CUSTOM_CATEGORY_BASE: i64 = 100_000;
+/// Newznab `TV/Anime`, the only standard category for anime.
+const NEWZNAB_TV_ANIME: i64 = 5070;
+
 fn classify_scope(category: &ProwlarrCategory) -> Option<RoutingScope> {
+    if category.id < PROWLARR_CUSTOM_CATEGORY_BASE {
+        // A standard category: its id decides.
+        return if category.id == NEWZNAB_TV_ANIME {
+            Some(RoutingScope::Anime)
+        } else if (2000..3000).contains(&category.id) {
+            Some(RoutingScope::Movie)
+        } else if (5000..6000).contains(&category.id) {
+            Some(RoutingScope::Series)
+        } else {
+            None
+        };
+    }
+    // A tracker's own category carries only the tracker's name for it.
     let name = category.name.trim().to_ascii_lowercase();
     if name.contains("anime") {
         return Some(RoutingScope::Anime);
@@ -1903,6 +2003,12 @@ fn classify_scope(category: &ProwlarrCategory) -> Option<RoutingScope> {
         return Some(RoutingScope::Series);
     }
     None
+}
+
+/// The reason in a Prowlarr refusal body. Read lossily, so a body with an
+/// invalid byte elsewhere still yields its reason; valid UTF-8 is borrowed.
+fn refusal_reason(body: &[u8]) -> Option<&'static str> {
+    prowlarr_refusal_reason(&scryer_codec::text::utf8_lossy(body))
 }
 
 fn api_url(base_url: &str, path: &str) -> String {
@@ -2450,7 +2556,7 @@ mod tests {
             name: "Indexer Seven".to_string(),
             enable: true,
             app_profile_id: 12,
-            protocol: protocol.to_string(),
+            protocol: ProwlarrProtocol::from_wire(protocol),
             capabilities: ProwlarrIndexerCapabilities::default(),
             priority: 25,
             download_client_id: 3,
@@ -2760,7 +2866,7 @@ mod tests {
             name: "Indexer Seven".to_string(),
             enable: true,
             app_profile_id: 12,
-            protocol: "torrent".to_string(),
+            protocol: ProwlarrProtocol::Torrent,
             capabilities: ProwlarrIndexerCapabilities {
                 categories: vec![ProwlarrCategory {
                     id: 2000,
@@ -2841,7 +2947,7 @@ mod tests {
             name: "Interactive Only".to_string(),
             enable: true,
             app_profile_id: 21,
-            protocol: "torrent".to_string(),
+            protocol: ProwlarrProtocol::Torrent,
             capabilities: ProwlarrIndexerCapabilities::default(),
             priority: 10,
             download_client_id: 0,
@@ -4322,5 +4428,112 @@ mod tests {
             json,
             r#"{"base_url":"https://example.invalid/7","api_key":"secret","api_path":"/api","imdb_id_format":"canonical"}"#
         );
+    }
+
+    #[test]
+    fn protocol_reads_prowlarr_spellings_and_keeps_its_stored_strings() {
+        for (raw, protocol) in [
+            ("usenet", ProwlarrProtocol::Usenet),
+            (" Usenet ", ProwlarrProtocol::Usenet),
+            ("torrent", ProwlarrProtocol::Torrent),
+            ("TORRENT", ProwlarrProtocol::Torrent),
+            ("unknown", ProwlarrProtocol::Unknown),
+            ("", ProwlarrProtocol::Unknown),
+            ("ftp", ProwlarrProtocol::Unknown),
+        ] {
+            assert_eq!(ProwlarrProtocol::from_wire(raw), protocol, "{raw:?}");
+        }
+        assert_eq!(ProwlarrProtocol::Usenet.as_wire(), "usenet");
+        assert_eq!(ProwlarrProtocol::Torrent.as_wire(), "torrent");
+        assert_eq!(
+            ProwlarrProtocol::Usenet.child_provider_type(),
+            Some("newznab")
+        );
+        assert_eq!(
+            ProwlarrProtocol::Torrent.child_provider_type(),
+            Some("torznab")
+        );
+        assert_eq!(ProwlarrProtocol::Unknown.child_provider_type(), None);
+        assert_eq!(
+            scryer_codec::json::to_string(&ProwlarrProtocol::Torrent).unwrap(),
+            r#""torrent""#
+        );
+        let missing: ProwlarrIndexerResource =
+            scryer_codec::json::from_str(r#"{"id":1,"name":"Example"}"#).unwrap();
+        assert_eq!(missing.protocol, ProwlarrProtocol::Unknown);
+        assert!(
+            scryer_codec::json::from_str::<ProwlarrIndexerResource>(
+                r#"{"id":1,"name":"Example","protocol":1}"#
+            )
+            .is_err(),
+            "a non-string protocol is refused, as before"
+        );
+    }
+
+    #[test]
+    fn validation_statuses_keep_their_released_strings() {
+        use ProwlarrValidationStatus as Status;
+        for (status, wire) in [
+            (Status::Valid, "valid"),
+            (Status::InvalidConfig, "invalid_config"),
+            (Status::AuthFailed, "auth_failed"),
+            (Status::RateLimited, "rate_limited"),
+            (
+                Status::MonthlyRequestLimitReached,
+                "monthly_request_limit_reached",
+            ),
+            (
+                Status::DailyRequestLimitReached,
+                "daily_request_limit_reached",
+            ),
+            (Status::DailyQuotaUnavailable, "daily_quota_unavailable"),
+            (Status::MonthlyQuotaUnavailable, "monthly_quota_unavailable"),
+            (Status::Unreachable, "unreachable"),
+            (Status::Unsupported, "unsupported"),
+        ] {
+            assert_eq!(status.as_str(), wire);
+        }
+    }
+
+    #[test]
+    fn standard_categories_route_by_id_and_custom_ones_by_name() {
+        let category = |id: i64, name: &str| ProwlarrCategory {
+            id,
+            name: name.to_string(),
+            sub_categories: vec![],
+        };
+        // Every standard category whose name the old name rules matched.
+        for (id, name, scope) in [
+            (2000, "Movies", Some(RoutingScope::Movie)),
+            (2045, "Movies/UHD", Some(RoutingScope::Movie)),
+            (2090, "Movies/x265", Some(RoutingScope::Movie)),
+            (5000, "TV", Some(RoutingScope::Series)),
+            (5040, "TV/HD", Some(RoutingScope::Series)),
+            (5070, "TV/Anime", Some(RoutingScope::Anime)),
+            (7030, "Books/Comics", None),
+            (8000, "Other", None),
+        ] {
+            assert_eq!(classify_scope(&category(id, name)), scope, "{id} {name}");
+        }
+        // A tracker's own categories are named by the tracker.
+        for (id, name, scope) in [
+            (100_001, "Anime Movies", Some(RoutingScope::Anime)),
+            (100_002, "Movies-DE", Some(RoutingScope::Movie)),
+            (100_003, "TV", Some(RoutingScope::Series)),
+            (100_004, "Web Series", Some(RoutingScope::Series)),
+            (100_005, "Music", None),
+        ] {
+            assert_eq!(classify_scope(&category(id, name)), scope, "{id} {name}");
+        }
+    }
+
+    #[test]
+    fn refusal_reason_is_found_in_valid_and_damaged_bodies() {
+        let phrase = b"Indexer is disabled till 2099-01-01 due to failures";
+        assert!(refusal_reason(phrase).is_some());
+        let mut damaged = vec![0xff, 0xfe];
+        damaged.extend_from_slice(phrase);
+        assert_eq!(refusal_reason(&damaged), refusal_reason(phrase));
+        assert_eq!(refusal_reason(b"\xffToo many requests"), None);
     }
 }
