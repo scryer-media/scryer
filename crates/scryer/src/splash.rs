@@ -27,9 +27,19 @@ pub(crate) struct SplashState {
 
 /// The `migrations` object the health check adds while bootstrapping, once the
 /// migration run knows how many migrations it will apply.
+/// `rows` is `{completed, total}` while the running migration converts rows,
+/// and null otherwise.
 fn migration_progress_json(progress: &MigrationProgress) -> serde_json::Value {
     match progress.snapshot() {
-        Some((completed, total)) => serde_json::json!({"completed": completed, "total": total}),
+        Some((completed, total)) => {
+            let rows = match progress.row_snapshot() {
+                Some((completed, total)) => {
+                    serde_json::json!({"completed": completed, "total": total})
+                }
+                None => serde_json::Value::Null,
+            };
+            serde_json::json!({"completed": completed, "total": total, "rows": rows})
+        }
         None => serde_json::Value::Null,
     }
 }
@@ -302,6 +312,7 @@ fn maintenance_html(migration_progress: Option<(usize, usize)>, restoring: bool)
       <div class="progress-fill" style="width: {percent:.1}%"></div>
     </div>
     <div class="progress-count">{completed} of {total} migrations applied</div>
+    <div class="progress-rows" hidden></div>
   </div>
   <form id="restore-retry" hidden>
     <p class="detail">Restore stopped safely. Enter the backup password to try again.</p>
@@ -318,6 +329,7 @@ fn maintenance_html(migration_progress: Option<(usize, usize)>, restoring: bool)
   var track = document.querySelector(".progress-track");
   var fill = document.querySelector(".progress-fill");
   var count = document.querySelector(".progress-count");
+  var rows = document.querySelector(".progress-rows");
   var retry = document.getElementById("restore-retry");
   var retrying = false;
   retry.addEventListener("submit", async function(event) {{
@@ -373,6 +385,9 @@ fn maintenance_html(migration_progress: Option<(usize, usize)>, restoring: bool)
     track.setAttribute("aria-valuemax", m.total);
     track.setAttribute("aria-valuenow", m.completed);
     count.textContent = m.completed + " of " + m.total + " migrations applied";
+    var r = m.rows;
+    rows.hidden = !r;
+    if (r) rows.textContent = r.completed + " of " + r.total + " rows converted in this step";
   }}
   function poll() {{
     fetch("{health_url}")
@@ -501,7 +516,10 @@ main {
   box-shadow: 0 0 12px rgba(91, 100, 255, 0.55);
   transition: width 0.4s ease;
 }
-.progress-count {
+.progress-rows[hidden] {
+  display: none;
+}
+.progress-count, .progress-rows {
   font-size: 0.8rem;
   color: #8b96b9;
   margin-top: 0.6rem;
@@ -731,6 +749,32 @@ mod tests {
         .await;
         assert_eq!(payload["migrations"]["completed"], 12);
         assert_eq!(payload["migrations"]["total"], 30);
+        assert!(payload["migrations"]["rows"].is_null(), "{payload}");
+    }
+
+    #[tokio::test]
+    async fn liveness_reports_row_progress_while_a_step_converts_rows() {
+        let progress = MigrationProgress::default();
+        progress.begin(6);
+        progress.complete_one();
+        progress.begin_rows(100_000);
+        progress.advance_rows(2_500);
+        progress.advance_rows(2_500);
+        let (_, payload) = get_json(
+            splash_router_with_progress(BootstrapStatus::Migrating, progress.clone()),
+            "/scryer/health",
+        )
+        .await;
+        assert_eq!(payload["migrations"]["rows"]["completed"], 5_000);
+        assert_eq!(payload["migrations"]["rows"]["total"], 100_000);
+
+        progress.finish_rows();
+        let (_, payload) = get_json(
+            splash_router_with_progress(BootstrapStatus::Migrating, progress),
+            "/scryer/health",
+        )
+        .await;
+        assert!(payload["migrations"]["rows"].is_null(), "{payload}");
     }
 
     #[test]
