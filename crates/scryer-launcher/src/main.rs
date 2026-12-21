@@ -1,5 +1,6 @@
-// disk-guard: this crate is the container entrypoint, one of the three crates clippy.toml exempts from the disk guard by name.
-#![allow(clippy::disallowed_methods)]
+// disk-guard: test code may call the filesystem directly; the codec guard
+// exempts test code too.
+#![cfg_attr(test, allow(clippy::disallowed_methods))]
 
 use std::env;
 use std::ffi::{CString, OsString};
@@ -85,6 +86,10 @@ trait LauncherOps {
 
 struct RealLauncherOps;
 
+// disk-guard: this crate is the container entrypoint, one of the crates
+// clippy.toml exempts from the disk guard by name; the allow sits on the items
+// that call the filesystem so the codec and hashing guards still apply.
+#[allow(clippy::disallowed_methods)]
 impl LauncherOps for RealLauncherOps {
     fn effective_uid(&self) -> u32 {
         // SAFETY: geteuid has no preconditions.
@@ -332,6 +337,8 @@ trait ChownTraversal {
 
 struct FsChownTraversal;
 
+// disk-guard: the container entrypoint's exemption, as on `RealLauncherOps`.
+#[allow(clippy::disallowed_methods)]
 impl ChownTraversal for FsChownTraversal {
     fn chown(&self, path: &Path, uid: u32, gid: u32) -> io::Result<()> {
         chown_one(path, uid, gid)
@@ -451,6 +458,8 @@ fn chown_recursive_inner<T: ChownTraversal>(
     }
 }
 
+// disk-guard: the container entrypoint's exemption, as on `RealLauncherOps`.
+#[allow(clippy::disallowed_methods)]
 fn chown_one(path: &Path, uid: u32, gid: u32) -> io::Result<()> {
     let c_path = CString::new(path.as_os_str().as_bytes())
         .map_err(|_| io::Error::new(io::ErrorKind::InvalidInput, "path contains NUL byte"))?;

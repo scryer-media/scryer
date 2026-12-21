@@ -1,5 +1,6 @@
-// disk-guard: this crate is fixture tooling, one of the three crates clippy.toml exempts from the disk guard by name.
-#![allow(clippy::disallowed_methods)]
+// disk-guard: test code may call the filesystem directly; the codec guard
+// exempts test code too.
+#![cfg_attr(test, allow(clippy::disallowed_methods))]
 
 mod fixtures;
 mod nzbgeek;

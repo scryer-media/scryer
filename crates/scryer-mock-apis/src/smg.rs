@@ -77,7 +77,7 @@ fn fixture_response(operation_name: &str, query: &str) -> Json<Value> {
             "smg/search_tvdb_rich.json"
         };
     let fixture = load_fixture(fixture);
-    let mut parsed: Value = serde_json::from_str(&fixture).expect("valid fixture");
+    let mut parsed: Value = scryer_codec::json::from_str(&fixture).expect("valid fixture");
     if !query.is_empty() && !query.contains("TMDB_PRIMARY_SERIES") {
         withhold_tmdb_primary_series(&mut parsed);
     }

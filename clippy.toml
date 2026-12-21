@@ -30,7 +30,10 @@
 # A crate is exempt because it is named here, not because of what it depends
 # on, and no other crate is exempt. Each exemption
 # carries `allow(clippy::disallowed_methods)` with a `// disk-guard:` comment
-# saying which exemption it is. Until a crate is converted it carries one
+# saying which exemption it is. The disk service crate allows it crate-wide and
+# links no JSON or XML parser (a test holds it so); the launcher and the
+# fixture tooling allow it only on the items that call the filesystem, so the
+# codec and hashing guards still reach the rest of those crates. Until a crate is converted it carries one
 # crate-level allow marked `// disk-guard: this crate still calls the
 # filesystem directly; ...`; that allow is removed when the crate is converted,
 # and no new one is added.

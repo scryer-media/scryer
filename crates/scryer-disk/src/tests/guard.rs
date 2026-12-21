@@ -1074,3 +1074,27 @@ fn strings_and_block_comments_are_not_code_and_what_follows_them_is() {
     assert_eq!(tailed[1], "    ; std::fs::read(path);");
     assert!(direct(&tailed[1]));
 }
+
+/// The disk service keeps its crate-wide allow of `disallowed_methods`, which
+/// would also hide a direct JSON or XML call from the codec guard. It links
+/// no JSON or XML parser, so no such call can appear here unseen.
+#[test]
+fn the_disk_service_links_no_json_or_xml_parser() {
+    const PARSERS: [&str; 4] = ["serde_json", "sonic-rs", "quick-xml", "simd-json"];
+    let manifest = Path::new(env!("CARGO_MANIFEST_DIR")).join("Cargo.toml");
+    let manifest = std::fs::read_to_string(&manifest).expect("the crate manifest reads");
+    let linked: Vec<&str> = manifest
+        .lines()
+        .filter(|line| {
+            let key = line.split('=').next().unwrap_or_default().trim();
+            PARSERS.contains(&key)
+                || PARSERS
+                    .iter()
+                    .any(|parser| line.contains(&format!("package = \"{parser}\"")))
+        })
+        .collect();
+    assert!(
+        linked.is_empty(),
+        "the disk service links a JSON or XML parser: {linked:?}"
+    );
+}
