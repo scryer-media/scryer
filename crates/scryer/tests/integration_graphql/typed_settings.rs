@@ -2425,28 +2425,18 @@ async fn graphql_local_ffmpeg_switch_needs_system_settings_and_round_trips() {
     };
     let before = read().await;
     assert_eq!(before["enabled"], json!(false), "off by default");
+    assert_eq!(before["available"], json!(true), "offered on every host");
 
     let set = r#"mutation Set($enabled: Boolean!) {
         setTranscodeLocalFfmpegEnabled(enabled: $enabled) { enabled available }
     }"#;
     let on = gql(&ctx, set, json!({"enabled": true})).await;
-    if before["available"] == json!(true) {
-        assert_no_errors(&on);
-        assert_eq!(
-            on["data"]["setTranscodeLocalFfmpegEnabled"]["enabled"],
-            json!(true)
-        );
-        assert_eq!(read().await["enabled"], json!(true));
-    } else {
-        // A small host refuses it with its own code and keeps it off.
-        let errors = on["errors"].as_array().expect("refused");
-        assert!(
-            errors.iter().any(|error| error["extensions"]["reason"]
-                == json!("TRANSCODE_LOCAL_FFMPEG_HOST_TOO_SMALL")),
-            "{on}"
-        );
-        assert_eq!(read().await["enabled"], json!(false));
-    }
+    assert_no_errors(&on);
+    assert_eq!(
+        on["data"]["setTranscodeLocalFfmpegEnabled"]["enabled"],
+        json!(true)
+    );
+    assert_eq!(read().await["enabled"], json!(true));
 
     let off = gql(&ctx, set, json!({"enabled": false})).await;
     assert_no_errors(&off);

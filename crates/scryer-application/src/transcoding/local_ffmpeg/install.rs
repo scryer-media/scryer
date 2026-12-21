@@ -176,8 +176,7 @@ pub struct ManagedFfmpegStatus {
     /// Whether Scryer's own ffmpeg takes transcode jobs. Installing it never
     /// turns this on.
     pub enabled: bool,
-    /// `false` on a small host: Scryer's own ffmpeg cannot be turned on
-    /// there.
+    /// Always `true`: every host may turn Scryer's own ffmpeg on.
     pub available: bool,
 }
 
@@ -436,7 +435,7 @@ impl AppUseCase {
             last_checked_at,
             last_failure,
             enabled: self.local_ffmpeg_enabled().await?,
-            available: self.transcode_host_tier().transcodes_locally(),
+            available: true,
         })
     }
 
@@ -469,7 +468,6 @@ impl AppUseCase {
         self.require_transcode_executor_admin(actor, &ExecutorRef::LocalFfmpeg)
             .await?;
         self.ensure_transcoding_allowed()?;
-        super::available_on(self.transcode_host_tier())?;
         let target = Self::this_platform()?;
         // Decided while holding the flight: no other install can change the
         // record before this one runs.

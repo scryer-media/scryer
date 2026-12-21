@@ -20,7 +20,6 @@ use tracing::info;
 
 pub use binaries::{InMemoryManagedFfmpeg, ManagedFfmpeg, NoManagedFfmpeg};
 
-use crate::host_tier::HostTier;
 use crate::transcoding::threads::ExecutorThreads;
 use crate::{AppError, AppResult, AppUseCase, User};
 
@@ -46,25 +45,13 @@ pub fn no_storage_mappings() -> AppError {
     )
 }
 
-/// Refuse the local ffmpeg on a host of this tier: a small host transcodes
-/// on remote workers and SSH hosts only.
-pub fn available_on(tier: HostTier) -> AppResult<()> {
-    if tier.transcodes_locally() {
-        return Ok(());
-    }
-    Err(AppError::validation_refused(
-        refusal::HOST_TOO_SMALL,
-        "Scryer's machine is too small to transcode itself; transcodes run on workers and SSH hosts only.",
-    ))
-}
-
-/// The local ffmpeg's settings, whether this host may run it, and whether a
-/// managed ffmpeg is installed.
+/// The local ffmpeg's settings and whether a managed ffmpeg is installed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct LocalFfmpegSettings {
     pub enabled: bool,
     pub cpu_threads: ExecutorThreads,
-    /// `false` on a small host: the local ffmpeg is never offered there.
+    /// Always `true`: every host may run the local ffmpeg. Scryer does not
+    /// judge the machine; an encode it cannot carry fails as any other does.
     pub available: bool,
     pub installed: bool,
 }
@@ -76,39 +63,9 @@ pub struct LocalRuns {
     pub(crate) install: install::InstallState,
     /// The local transcode worker's supervisor.
     pub(crate) worker: std::sync::Arc<crate::transcoding::local_worker::LocalWorker>,
-    /// The tier a test runs as, in place of the machine's.
-    #[cfg(test)]
-    tier: std::sync::Mutex<Option<HostTier>>,
-}
-
-impl LocalRuns {
-    /// The tier of the host Scryer runs on, which decides whether the local
-    /// worker exists at all.
-    pub(crate) fn host_tier(&self) -> HostTier {
-        #[cfg(test)]
-        if let Some(tier) = *self.tier.lock().unwrap_or_else(|p| p.into_inner()) {
-            return tier;
-        }
-        crate::host_tier::host_tier()
-    }
-
-    /// Run as a host of `tier`, for tests.
-    #[cfg(all(test, feature = "runtime-plugin-trust"))]
-    pub(crate) fn set_host_tier(&self, tier: HostTier) {
-        *self.tier.lock().unwrap_or_else(|p| p.into_inner()) = Some(tier);
-    }
 }
 
 impl AppUseCase {
-    /// The tier that decides whether this host transcodes on its own
-    /// hardware: the configured one, or the machine's.
-    pub(crate) fn transcode_host_tier(&self) -> HostTier {
-        self.services
-            .config
-            .host_tier
-            .unwrap_or_else(|| self.transcode_queue().local.host_tier())
-    }
-
     pub(crate) async fn local_ffmpeg_enabled(&self) -> AppResult<bool> {
         Ok(self
             .read_setting_bool_value(LOCAL_FFMPEG_ENABLED_KEY, None)
@@ -144,7 +101,7 @@ impl AppUseCase {
         Ok(LocalFfmpegSettings {
             enabled: self.local_ffmpeg_enabled().await?,
             cpu_threads: self.local_ffmpeg_threads().await?,
-            available: self.transcode_host_tier().transcodes_locally(),
+            available: true,
             installed: self.managed_ffmpeg().is_some(),
         })
     }
@@ -165,7 +122,6 @@ impl AppUseCase {
         .await?;
         if enabled {
             self.ensure_transcoding_allowed()?;
-            available_on(self.transcode_host_tier())?;
         }
         let value = serde_json::to_string(&enabled)
             .map_err(|error| AppError::Repository(error.to_string()))?;
