@@ -37,11 +37,16 @@ async fn insert_title(pool: &SqlitePool, id: &str, bag: &str) {
 }
 
 async fn labels_of(pool: &SqlitePool, title_id: &str) -> Vec<String> {
-    sqlx::query_scalar("SELECT label FROM title_tag_labels WHERE title_id = ?1 ORDER BY position")
-        .bind(title_id)
-        .fetch_all(pool)
-        .await
-        .expect("labels should read")
+    sqlx::query_scalar(
+        "SELECT title_tag_definitions.label
+           FROM title_tags
+           JOIN title_tag_definitions ON title_tag_definitions.id = title_tags.tag_id
+          WHERE title_tags.title_id = ?1 ORDER BY title_tags.position",
+    )
+    .bind(title_id)
+    .fetch_all(pool)
+    .await
+    .expect("labels should read")
 }
 
 #[tokio::test]
@@ -290,13 +295,49 @@ async fn series_movie_link_labels_move_to_their_own_rows() {
         .expect("split migrations should apply");
 
     let labels: Vec<String> = sqlx::query_scalar(
-        "SELECT label FROM series_movie_link_tag_labels
-          WHERE series_movie_link_id = 'link-larkspur' ORDER BY position",
+        "SELECT title_tag_definitions.label
+           FROM series_movie_link_tags AS member
+           JOIN title_tag_definitions ON title_tag_definitions.id = member.tag_id
+          WHERE member.series_movie_link_id = 'link-larkspur' ORDER BY member.position",
     )
     .fetch_all(&pool)
     .await
     .unwrap();
     assert_eq!(labels, vec!["cinder", "ember"]);
+}
+
+/// A title or link read takes its lists by its own id. A grouped view would be
+/// built whole for every read, which only shows once a catalog is large.
+#[tokio::test]
+async fn list_views_are_read_by_owner_id_and_never_scanned() {
+    let pool = pool_before_split().await;
+    super::super::run_migrations(&pool, crate::MigrationMode::Apply)
+        .await
+        .expect("migrations should apply");
+    for read in [
+        "SELECT (SELECT labels FROM title_label_lists WHERE title_id = id),
+                (SELECT languages FROM title_search_language_lists WHERE title_id = id),
+                (SELECT aliases FROM title_search_alias_lists WHERE title_id = id)
+           FROM titles WHERE id = 'title-larkspur'",
+        "SELECT (SELECT labels FROM series_movie_link_label_lists
+                  WHERE series_movie_link_id = sml.id)
+           FROM series_movie_links AS sml WHERE sml.id = 'link-larkspur'",
+    ] {
+        let plan: Vec<(i64, i64, i64, String)> =
+            sqlx::query_as(sqlx::AssertSqlSafe(format!("EXPLAIN QUERY PLAN {read}")))
+                .fetch_all(&pool)
+                .await
+                .expect("plan should read");
+        let steps: Vec<&str> = plan.iter().map(|step| step.3.as_str()).collect();
+        assert!(
+            steps.iter().any(|step| step.starts_with("SEARCH")),
+            "{steps:?}"
+        );
+        assert!(
+            !steps.iter().any(|step| step.starts_with("SCAN")),
+            "every table is searched by id: {steps:?}"
+        );
+    }
 }
 
 /// Seeds a full-size catalog and times each step of the split, which is how

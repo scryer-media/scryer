@@ -22,11 +22,15 @@ CREATE TABLE title_search_aliases (
 -- Each title's languages and aliases as one JSON list in order, read by a
 -- title read the same way as its labels.
 CREATE VIEW title_search_language_lists AS
-SELECT title_id, json_group_array(language ORDER BY position) AS languages
-  FROM title_search_languages
- GROUP BY title_id;
+SELECT owner.id AS title_id,
+       (SELECT json_group_array(language ORDER BY position)
+           FROM title_search_languages
+          WHERE title_search_languages.title_id = owner.id) AS languages
+  FROM titles AS owner;
 
 CREATE VIEW title_search_alias_lists AS
-SELECT title_id, json_group_array(alias ORDER BY position) AS aliases
-  FROM title_search_aliases
- GROUP BY title_id;
+SELECT owner.id AS title_id,
+       (SELECT json_group_array(alias ORDER BY position)
+           FROM title_search_aliases
+          WHERE title_search_aliases.title_id = owner.id) AS aliases
+  FROM titles AS owner;

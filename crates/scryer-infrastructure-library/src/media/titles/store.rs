@@ -9451,11 +9451,12 @@ mod tests {
              CREATE TABLE title_tags (title_id TEXT, tag_id TEXT, position INTEGER,
                                       PRIMARY KEY (title_id, tag_id));
              CREATE VIEW title_label_lists AS
-                 SELECT title_tags.title_id AS title_id,
-                        json_group_array(title_tag_definitions.label ORDER BY title_tags.position) AS labels
-                   FROM title_tags
-                   JOIN title_tag_definitions ON title_tag_definitions.id = title_tags.tag_id
-                  GROUP BY title_tags.title_id;
+                 SELECT owner.id AS title_id,
+                        (SELECT json_group_array(title_tag_definitions.label ORDER BY title_tags.position)
+                           FROM title_tags
+                           JOIN title_tag_definitions ON title_tag_definitions.id = title_tags.tag_id
+                          WHERE title_tags.title_id = owner.id) AS labels
+                   FROM titles AS owner;
              INSERT INTO titles VALUES
                  ('emberfall', 'series', '[{\"source\":\"anidb\",\"value\":\"4242\"}]'),
                  ('ashgrove', 'movie', NULL);
