@@ -1796,13 +1796,18 @@ fn bin_contents(bin: &Path) -> Vec<(String, Option<Vec<u8>>, Option<String>)> {
 async fn housekeeping_purges_past_an_expired_entry_it_cannot_remove() {
     use std::os::unix::fs::PermissionsExt;
 
+    if runs_as_root() {
+        return;
+    }
     let fixture = TitleDeleteFixture::new().await;
     let root = fixture.fixture.root_a();
     let bin = root.join(".scryer-recycle");
     let title_id = fixture.kept.id.clone();
     let days_ago = |days| (Utc::now() - chrono::Duration::days(days)).to_rfc3339();
-    // The stuck entry's age sits between the others', so whichever way the
-    // bin is read, one of them comes after it.
+    // A bin is read in directory order, which the filesystem picks. The stuck
+    // entry sits between the others in age and in name, and the count below
+    // holds for any other order too: a pass the entry ends reports nothing
+    // purged, even when the others went before it.
     let newer = seed_entry(&bin, &root, &title_id, "synthetic-newer", |manifest| {
         manifest.recycled_at = days_ago(50);
     })
@@ -1840,6 +1845,85 @@ async fn housekeeping_purges_past_an_expired_entry_it_cannot_remove() {
     );
     assert!(!stuck.exists());
     assert_eq!(snapshot_tree(&not_due), not_due_before);
+}
+
+/// An entry that cannot be removed holds back no other title's record. Of two
+/// deleted titles sharing a bin with a living title's stuck entry, the one
+/// whose entries are all gone is cleared, and the one with an entry left stays
+/// recorded until a later pass takes it.
+#[cfg(unix)]
+#[tokio::test]
+async fn housekeeping_keeps_only_the_record_of_a_title_with_an_entry_left() {
+    use std::os::unix::fs::PermissionsExt;
+
+    if runs_as_root() {
+        return;
+    }
+    let fixture = TitleDeleteFixture::new().await;
+    let root = fixture.fixture.root_a();
+    let bin = root.join(".scryer-recycle");
+    let held_folder = root.join("Synthetic Held Feature (2003)");
+    std::fs::create_dir_all(&held_folder).unwrap();
+    let held = create_movie_title_with_folder(
+        &fixture.app,
+        &fixture.user,
+        "Synthetic Held Feature",
+        &held_folder,
+    )
+    .await;
+    let cleared = fixture.deleted.id.clone();
+    let living = fixture.kept.id.clone();
+
+    let cleared_entry = seed_entry(&bin, &root, &cleared, "synthetic-cleared", |_| {}).await;
+    let living_stuck = seed_entry(&bin, &root, &living, "synthetic-stuck", |manifest| {
+        manifest.recycled_at = (Utc::now() - chrono::Duration::days(60)).to_rfc3339();
+    })
+    .await;
+    let held_free = seed_entry(&bin, &root, &held.id, "synthetic-held-free", |_| {}).await;
+    let held_stuck = seed_entry(&bin, &root, &held.id, "synthetic-held-stuck", |_| {}).await;
+    let living_recent = seed_entry(&bin, &root, &living, "synthetic-recent", |_| {}).await;
+    std::fs::write(bin.join("unrelated.txt"), "unrelated bin content").unwrap();
+    let stays = [&living_stuck, &held_stuck, &living_recent];
+    let before = stays.map(|entry| snapshot_tree(entry));
+
+    let app = fixture.with_bin_setting(None);
+    for title_id in [&cleared, &held.id] {
+        app.delete_title(&fixture.user, title_id, false, None)
+            .await
+            .unwrap();
+    }
+    let mut recorded = recorded_recycle_purges(&app).await;
+    recorded.sort();
+    let mut both = vec![cleared.clone(), held.id.clone()];
+    both.sort();
+    assert_eq!(recorded, both);
+
+    let stuck = [&living_stuck, &held_stuck];
+    for entry in stuck {
+        std::fs::set_permissions(entry, std::fs::Permissions::from_mode(0o555)).unwrap();
+    }
+    let purged = app.purge_recycle_bins_for_housekeeping().await;
+    for entry in stuck {
+        std::fs::set_permissions(entry, std::fs::Permissions::from_mode(0o755)).unwrap();
+    }
+
+    assert_eq!(purged, 2);
+    assert!(!cleared_entry.exists());
+    assert!(!held_free.exists());
+    assert_eq!(stays.map(|entry| snapshot_tree(entry)), before);
+    assert_untouched(&bin.join("unrelated.txt"), "unrelated bin content");
+    assert_eq!(
+        recorded_recycle_purges(&app).await,
+        vec![held.id.clone()],
+        "only the title with an entry left stays recorded"
+    );
+
+    assert_eq!(app.purge_recycle_bins_for_housekeeping().await, 2);
+    assert!(!living_stuck.exists());
+    assert!(!held_stuck.exists());
+    assert_eq!(snapshot_tree(&living_recent), before[2]);
+    assert_untouched(&bin.join("unrelated.txt"), "unrelated bin content");
+    assert!(recorded_recycle_purges(&app).await.is_empty());
 }
 
 /// Entries that fail to purge, of a recorded deleted title and of a living
