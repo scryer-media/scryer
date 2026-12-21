@@ -5204,3 +5204,38 @@ kind = "sql"
 file = "postgres/migrations/0405_title_content_certifications_index.sql"
 engine = "postgres"
 scope = "all"
+
+[[migration]]
+version = 406
+description = "discovery title content ratings"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0406_discovery_title_content_ratings.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0406_discovery_title_content_ratings.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration.steps]]
+kind = "rust"
+hook_id = "convert_discovery_content_ratings"
+engine = "all"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0406_discovery_title_content_ratings_index.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0406_discovery_title_content_ratings_index.sql"
+engine = "postgres"
+scope = "all"

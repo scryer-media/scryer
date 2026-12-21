@@ -2,6 +2,9 @@
 //!
 //! - 0405 `title_content_ratings.certifications_json` becomes
 //!   `title_content_certifications`.
+//! - 0406 `discovery_titles.content_ratings_json` becomes
+//!   `discovery_title_content_ratings` and
+//!   `discovery_title_content_certifications`.
 //!
 //! Source rows are read in key order, a batch at a time, and written with
 //! multi-row statements, so no table is loaded into memory and no write runs
@@ -27,12 +30,14 @@ const SOURCE_BATCH: i64 = 500;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum JsonColumn {
     TitleCertifications,
+    DiscoveryContentRatings,
 }
 
 /// The column a migration hook id converts, if it is one of these.
 pub fn column_for_hook_id(hook_id: &str) -> Option<JsonColumn> {
     Some(match hook_id {
         "convert_title_content_certifications" => JsonColumn::TitleCertifications,
+        "convert_discovery_content_ratings" => JsonColumn::DiscoveryContentRatings,
         _ => return None,
     })
 }
@@ -62,6 +67,7 @@ impl JsonColumn {
     fn source_table(self) -> &'static str {
         match self {
             Self::TitleCertifications => "title_content_ratings",
+            Self::DiscoveryContentRatings => "discovery_titles",
         }
     }
 
@@ -81,6 +87,16 @@ impl JsonColumn {
                 bind(2),
                 bind(3)
             ),
+            Self::DiscoveryContentRatings => format!(
+                "SELECT id AS owner, '' AS part, CAST(0 AS BIGINT) AS part_index,
+                        content_ratings_json AS document
+                   FROM discovery_titles
+                  WHERE id > {}
+                  ORDER BY id
+                  LIMIT {}",
+                bind(1),
+                bind(2)
+            ),
         }
     }
 
@@ -93,6 +109,7 @@ impl JsonColumn {
                 Bind::I64(after.map_or(i64::from(i32::MIN), |row| row.part_index)),
                 Bind::I64(SOURCE_BATCH),
             ],
+            Self::DiscoveryContentRatings => vec![owner, Bind::I64(SOURCE_BATCH)],
         }
     }
 }
@@ -177,6 +194,9 @@ async fn convert_json_column(
             JsonColumn::TitleCertifications => {
                 write_title_certifications(tx, &batch, &mut counts).await?;
             }
+            JsonColumn::DiscoveryContentRatings => {
+                write_discovery_content_ratings(tx, &batch, &mut counts).await?;
+            }
         }
         after = batch.into_iter().last();
         progress.advance_rows(batch_len);
@@ -186,7 +206,7 @@ async fn convert_json_column(
         source_rows = counts.source_rows,
         malformed_documents = counts.malformed_documents,
         skipped_entries = counts.skipped_entries,
-        "JSON column moved to rows"
+        "JSON column converted"
     );
     Ok(counts)
 }
@@ -274,6 +294,70 @@ async fn write_title_certifications(
     columns.extend(CERTIFICATION_COLUMNS);
     tx.insert_rows("title_content_certifications", &columns, rows, "")
         .await
+}
+
+async fn write_discovery_content_ratings(
+    tx: &mut SplitTx<'_, '_>,
+    batch: &[SourceRow],
+    counts: &mut JsonColumnCounts,
+) -> AppResult<()> {
+    let mut ratings = Vec::new();
+    let mut certifications = Vec::new();
+    for source in batch {
+        let entries = array_entries(source.document.as_deref(), counts);
+        for (index, entry) in entries.iter().enumerate() {
+            let Value::Object(fields) = entry else {
+                counts.skipped_entries += 1;
+                continue;
+            };
+            let country = scalar_text(fields.get("country"));
+            ratings.push(vec![
+                Val::Text(Some(source.owner.clone())),
+                Val::I64(position(index)),
+                Val::Text(Some(country.clone())),
+                Val::OptI64(whole_number(fields.get("age_rating"))),
+                Val::Text(
+                    fields
+                        .get("age_rating_source")
+                        .filter(|value| value.is_string())
+                        .map(|value| scalar_text(Some(value))),
+                ),
+            ]);
+            let Some(Value::Array(stored)) = fields.get("certifications") else {
+                continue;
+            };
+            for certification in certification_rows(stored, &country, counts) {
+                let mut row = vec![
+                    Val::Text(Some(source.owner.clone())),
+                    Val::I64(position(index)),
+                ];
+                row.extend(certification);
+                certifications.push(row);
+            }
+        }
+    }
+    tx.insert_rows(
+        "discovery_title_content_ratings",
+        &[
+            "discovery_title_id",
+            "sort_index",
+            "country",
+            "age_rating",
+            "age_rating_source",
+        ],
+        ratings,
+        "",
+    )
+    .await?;
+    let mut columns = vec!["discovery_title_id", "sort_index"];
+    columns.extend(CERTIFICATION_COLUMNS);
+    tx.insert_rows(
+        "discovery_title_content_certifications",
+        &columns,
+        certifications,
+        "",
+    )
+    .await
 }
 
 #[cfg(test)]

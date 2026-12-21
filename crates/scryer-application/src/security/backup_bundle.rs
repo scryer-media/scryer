@@ -635,6 +635,14 @@ pub const BACKUP_TABLE_CATALOG: &[BackupTableCatalogEntry] = &[
         classification: BackupTableClassification::ResetOnRestore,
     },
     BackupTableCatalogEntry {
+        table: "discovery_title_content_ratings",
+        classification: BackupTableClassification::ResetOnRestore,
+    },
+    BackupTableCatalogEntry {
+        table: "discovery_title_content_certifications",
+        classification: BackupTableClassification::ResetOnRestore,
+    },
+    BackupTableCatalogEntry {
         table: "discovery_facets",
         classification: BackupTableClassification::ResetOnRestore,
     },
@@ -3153,6 +3161,7 @@ mod tests {
         ] {
             let classification = BACKUP_TABLE_CATALOG
                 .iter()
+            "title_content_certifications",
                 .find(|entry| entry.table == table)
                 .map(|entry| entry.classification);
 

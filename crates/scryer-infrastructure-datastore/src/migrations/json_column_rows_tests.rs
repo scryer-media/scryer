@@ -25,6 +25,11 @@ async fn upgrade(pool: &SqlitePool) {
         .expect("the conversions should apply");
 }
 
+async fn plan(pool: &SqlitePool, sql: &'static str) -> Vec<String> {
+    let rows: Vec<(i64, i64, i64, String)> = sqlx::query_as(sql).fetch_all(pool).await.unwrap();
+    rows.into_iter().map(|row| row.3).collect()
+}
+
 async fn exec(pool: &SqlitePool, sql: &'static str) {
     sqlx::raw_sql(sql)
         .execute(pool)
@@ -191,4 +196,94 @@ async fn batches_neither_skip_nor_repeat_a_row() {
     .await
     .unwrap();
     assert_eq!((rows, distinct, sum), (1_203, 1_203, 723_003));
+}
+
+/// A discovery title holding `document`.
+async fn insert_discovery_title(pool: &SqlitePool, id: &str, document: &str) {
+    sqlx::query(
+        "INSERT INTO discovery_titles (id, target_key, target_key_norm, language, target_kind,
+                                       display_title, content_ratings_json)
+         VALUES (?1, ?1, ?1, 'eng', 'movie', ?1, ?2)",
+    )
+    .bind(id)
+    .bind(document)
+    .execute(pool)
+    .await
+    .expect("fixture discovery title should insert");
+}
+
+#[tokio::test]
+async fn discovery_content_ratings_move_to_rows() {
+    let pool = pool_before().await;
+    for (id, document) in [
+        (
+            "ashgrove",
+            r#"[{"country":"GB","age_rating":15,"age_rating_source":"bbfc","certifications":[{"value":"15","source":"bbfc","release_type":3}]},
+                {"country":"US","age_rating":null,"certifications":[{"value":"R","source":"mpa"},{"value":"R","source":"mpa"}]}]"#,
+        ),
+        ("bramblewick", "[]"),
+        ("cinderwake", ""),
+        ("dunmere", "not json"),
+        ("emberfall", r#"{"country":"US"}"#),
+        (
+            "fenwick",
+            r#"["US",{"certifications":"R","age_rating":"17"},{"country":"US","age_rating":13.5,"certifications":["R"]}]"#,
+        ),
+    ] {
+        insert_discovery_title(&pool, id, document).await;
+    }
+
+    upgrade(&pool).await;
+
+    let ratings: Vec<(String, i64, String, Option<i64>, Option<String>)> = sqlx::query_as(
+        "SELECT discovery_title_id, sort_index, country, age_rating, age_rating_source
+           FROM discovery_title_content_ratings ORDER BY discovery_title_id, sort_index",
+    )
+    .fetch_all(&pool)
+    .await
+    .unwrap();
+    assert_eq!(
+        ratings,
+        vec![
+            (
+                "ashgrove".into(),
+                0,
+                "GB".into(),
+                Some(15),
+                Some("bbfc".into())
+            ),
+            ("ashgrove".into(), 1, "US".into(), None, None),
+            ("fenwick".into(), 1, String::new(), None, None),
+            ("fenwick".into(), 2, "US".into(), None, None),
+        ]
+    );
+    let certifications: Vec<CertificationRow> = sqlx::query_as(
+        "SELECT discovery_title_id, sort_index, position, country, value, source, release_type
+           FROM discovery_title_content_certifications
+          ORDER BY discovery_title_id, sort_index, position",
+    )
+    .fetch_all(&pool)
+    .await
+    .unwrap();
+    assert_eq!(
+        certifications,
+        vec![
+            certification("ashgrove", 0, 0, "GB", "15", "bbfc", Some(3)),
+            certification("ashgrove", 1, 0, "US", "R", "mpa", None),
+            certification("ashgrove", 1, 1, "US", "R", "mpa", None),
+        ]
+    );
+
+    let details = plan(
+        &pool,
+        "EXPLAIN QUERY PLAN SELECT discovery_title_id FROM discovery_title_content_certifications
+          WHERE LOWER(TRIM(country)) IN ('us', 'usa') AND UPPER(TRIM(value)) IN ('R')",
+    )
+    .await;
+    assert!(
+        details
+            .iter()
+            .any(|detail| detail.contains("idx_discovery_title_content_certifications_value")),
+        "{details:#?}"
+    );
 }
