@@ -15846,6 +15846,8 @@ const ru: LocaleDictionary = {
     "Он остановился после ошибки. Подробности в журнале Scryer.",
   "transcoding.localWorker.exit.killed":
     "Он был внезапно остановлен. Подробности в журнале Scryer.",
+  "transcoding.localWorker.exit.linkTimeout":
+    "Scryer остановил его: он вовремя не ответил по каналу связи.",
   "transcoding.localWorker.exit.startFailed":
     "Его не удалось запустить. Подробности в журнале Scryer.",
   "transcoding.managedFfmpeg.title": "ffmpeg от Scryer",
@@ -16714,6 +16716,8 @@ const ru: LocaleDictionary = {
     "Обработчик использует версию связи, которую этот Scryer не поддерживает. Установите подходящий scryer-transcode-worker.",
   "transcoding.refusal.startedWorkerHandshakeFailed":
     "Не удалось установить связь с обработчиком.",
+  "transcoding.refusal.startedWorkerLinkTimeout":
+    "Обработчик вовремя не ответил по каналу связи.",
   "transcoding.refusal.startedWorkerNotFound":
     "Scryer не запускает этот обработчик.",
   "transcoding.refusal.sshWorkerStreamsMissing":

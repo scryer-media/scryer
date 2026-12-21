@@ -15854,6 +15854,8 @@ const pt_BR: LocaleDictionary = {
     "Ele parou após um erro. O log do Scryer tem os detalhes.",
   "transcoding.localWorker.exit.killed":
     "Ele foi interrompido abruptamente. O log do Scryer tem os detalhes.",
+  "transcoding.localWorker.exit.linkTimeout":
+    "O Scryer o interrompeu: ele não respondeu a tempo na conexão.",
   "transcoding.localWorker.exit.startFailed":
     "Não foi possível iniciá-lo. O log do Scryer tem os detalhes.",
   "transcoding.managedFfmpeg.title": "ffmpeg do Scryer",
@@ -16728,6 +16730,8 @@ const pt_BR: LocaleDictionary = {
     "O worker usa uma versão de conexão que este Scryer não suporta. Instale um scryer-transcode-worker correspondente.",
   "transcoding.refusal.startedWorkerHandshakeFailed":
     "O handshake de conexão do worker falhou.",
+  "transcoding.refusal.startedWorkerLinkTimeout":
+    "O worker não respondeu a tempo na conexão.",
   "transcoding.refusal.startedWorkerNotFound":
     "O Scryer não está executando este worker.",
   "transcoding.refusal.sshWorkerStreamsMissing":

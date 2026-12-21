@@ -15705,6 +15705,8 @@ const sr: LocaleDictionary = {
     "Зауставио се после грешке. Детаљи су у Scryer дневнику.",
   "transcoding.localWorker.exit.killed":
     "Нагло је заустављен. Детаљи су у Scryer дневнику.",
+  "transcoding.localWorker.exit.linkTimeout":
+    "Scryer га је зауставио: није одговорио на вези на време.",
   "transcoding.localWorker.exit.startFailed":
     "Није могао да се покрене. Детаљи су у Scryer дневнику.",
   "transcoding.managedFfmpeg.title": "Scryer-ов ffmpeg",
@@ -16562,6 +16564,8 @@ const sr: LocaleDictionary = {
     "Радник користи верзију везе коју овај Scryer не подржава. Инсталирајте одговарајући scryer-transcode-worker.",
   "transcoding.refusal.startedWorkerHandshakeFailed":
     "Успостављање везе са радником није успело.",
+  "transcoding.refusal.startedWorkerLinkTimeout":
+    "Радник није одговорио на вези на време.",
   "transcoding.refusal.startedWorkerNotFound":
     "Scryer не покреће овог радника.",
   "transcoding.refusal.sshWorkerStreamsMissing":

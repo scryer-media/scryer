@@ -15433,6 +15433,8 @@ const tr: LocaleDictionary = {
     "Bir hatadan sonra durdu. Ayrıntılar Scryer günlüğünde.",
   "transcoding.localWorker.exit.killed":
     "Aniden durduruldu. Ayrıntılar Scryer günlüğünde.",
+  "transcoding.localWorker.exit.linkTimeout":
+    "Scryer durdurdu: bağlantısında zamanında yanıt vermedi.",
   "transcoding.localWorker.exit.startFailed":
     "Başlatılamadı. Ayrıntılar Scryer günlüğünde.",
   "transcoding.managedFfmpeg.title": "Scryer'ın ffmpeg'i",
@@ -16288,6 +16290,8 @@ const tr: LocaleDictionary = {
     "Çalışan, bu Scryer'ın desteklemediği bir bağlantı sürümü kullanıyor. Uyumlu bir scryer-transcode-worker kurun.",
   "transcoding.refusal.startedWorkerHandshakeFailed":
     "Çalışanla bağlantı el sıkışması başarısız oldu.",
+  "transcoding.refusal.startedWorkerLinkTimeout":
+    "Çalışan bağlantısında zamanında yanıt vermedi.",
   "transcoding.refusal.startedWorkerNotFound":
     "Scryer bu çalışanı çalıştırmıyor.",
   "transcoding.refusal.sshWorkerStreamsMissing":

@@ -15636,6 +15636,8 @@ const fi: LocaleDictionary = {
     "Se pysähtyi virheen jälkeen. Tiedot löytyvät Scryerin lokista.",
   "transcoding.localWorker.exit.killed":
     "Se pysäytettiin äkillisesti. Tiedot löytyvät Scryerin lokista.",
+  "transcoding.localWorker.exit.linkTimeout":
+    "Scryer pysäytti sen: se ei vastannut yhteydessään ajoissa.",
   "transcoding.localWorker.exit.startFailed":
     "Sitä ei voitu käynnistää. Tiedot löytyvät Scryerin lokista.",
   "transcoding.managedFfmpeg.title": "Scryerin ffmpeg",
@@ -16507,6 +16509,8 @@ const fi: LocaleDictionary = {
     "Työntekijä käyttää yhteysversiota, jota tämä Scryer ei tue. Asenna vastaava scryer-transcode-worker.",
   "transcoding.refusal.startedWorkerHandshakeFailed":
     "Työntekijän yhteyden kättely epäonnistui.",
+  "transcoding.refusal.startedWorkerLinkTimeout":
+    "Työntekijä ei vastannut yhteydessään ajoissa.",
   "transcoding.refusal.startedWorkerNotFound":
     "Scryer ei aja tätä työntekijää.",
   "transcoding.refusal.sshWorkerStreamsMissing":

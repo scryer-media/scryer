@@ -15748,6 +15748,8 @@ const nl: LocaleDictionary = {
     "Hij is gestopt na een fout. Het logboek van Scryer bevat de details.",
   "transcoding.localWorker.exit.killed":
     "Hij werd abrupt gestopt. Het logboek van Scryer bevat de details.",
+  "transcoding.localWorker.exit.linkTimeout":
+    "Scryer heeft hem gestopt: hij antwoordde niet op tijd op zijn verbinding.",
   "transcoding.localWorker.exit.startFailed":
     "Hij kon niet worden gestart. Het logboek van Scryer bevat de details.",
   "transcoding.managedFfmpeg.title": "Scryers ffmpeg",
@@ -16617,6 +16619,8 @@ const nl: LocaleDictionary = {
     "De worker gebruikt een verbindingsversie die deze Scryer niet ondersteunt. Installeer een passende scryer-transcode-worker.",
   "transcoding.refusal.startedWorkerHandshakeFailed":
     "De verbindingshandshake met de worker is mislukt.",
+  "transcoding.refusal.startedWorkerLinkTimeout":
+    "De worker antwoordde niet op tijd op zijn verbinding.",
   "transcoding.refusal.startedWorkerNotFound":
     "Scryer voert deze worker niet uit.",
   "transcoding.refusal.sshWorkerStreamsMissing":

@@ -14121,6 +14121,8 @@ const zh_HK: LocaleDictionary = {
     "已停止：另一個工作節點程序正在使用其暫存資料夾。",
   "transcoding.localWorker.exit.failed": "出錯後已停止。詳情見 Scryer 記錄。",
   "transcoding.localWorker.exit.killed": "被強行停止。詳情見 Scryer 記錄。",
+  "transcoding.localWorker.exit.linkTimeout":
+    "Scryer 已將其停止：它未在限定時間內回應連線。",
   "transcoding.localWorker.exit.startFailed": "無法啟動。詳情見 Scryer 記錄。",
   "transcoding.managedFfmpeg.title": "Scryer 的 ffmpeg",
   "transcoding.managedFfmpeg.help":
@@ -14914,6 +14916,8 @@ const zh_HK: LocaleDictionary = {
     "工作節點使用的連線版本此 Scryer 不支援。請安裝相符的 scryer-transcode-worker。",
   "transcoding.refusal.startedWorkerHandshakeFailed":
     "與工作節點的連線交握失敗。",
+  "transcoding.refusal.startedWorkerLinkTimeout":
+    "工作節點未在限定時間內回應連線。",
   "transcoding.refusal.startedWorkerNotFound": "Scryer 沒有在執行此工作節點。",
   "transcoding.refusal.sshWorkerStreamsMissing":
     "主機啟動了工作節點，但沒有連接其輸入和輸出。",

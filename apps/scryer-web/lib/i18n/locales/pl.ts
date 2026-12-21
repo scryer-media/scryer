@@ -15812,6 +15812,8 @@ const pl: LocaleDictionary = {
     "Zatrzymał się po błędzie. Szczegóły są w dzienniku Scryera.",
   "transcoding.localWorker.exit.killed":
     "Został nagle zatrzymany. Szczegóły są w dzienniku Scryera.",
+  "transcoding.localWorker.exit.linkTimeout":
+    "Scryer go zatrzymał: nie odpowiedział na czas na swoim połączeniu.",
   "transcoding.localWorker.exit.startFailed":
     "Nie można go uruchomić. Szczegóły są w dzienniku Scryera.",
   "transcoding.managedFfmpeg.title": "ffmpeg Scryera",
@@ -16682,6 +16684,8 @@ const pl: LocaleDictionary = {
     "Proces roboczy używa wersji połączenia, której ten Scryer nie obsługuje. Zainstaluj pasujący scryer-transcode-worker.",
   "transcoding.refusal.startedWorkerHandshakeFailed":
     "Uzgadnianie połączenia z procesem roboczym nie powiodło się.",
+  "transcoding.refusal.startedWorkerLinkTimeout":
+    "Proces roboczy nie odpowiedział na czas na swoim połączeniu.",
   "transcoding.refusal.startedWorkerNotFound":
     "Scryer nie uruchamia tego procesu roboczego.",
   "transcoding.refusal.sshWorkerStreamsMissing":

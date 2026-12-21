@@ -15701,6 +15701,8 @@ const hu: LocaleDictionary = {
     "Hiba után leállt. A részletek a Scryer naplójában vannak.",
   "transcoding.localWorker.exit.killed":
     "Hirtelen leállították. A részletek a Scryer naplójában vannak.",
+  "transcoding.localWorker.exit.linkTimeout":
+    "A Scryer leállította: nem válaszolt időben a kapcsolatán.",
   "transcoding.localWorker.exit.startFailed":
     "Nem sikerült elindítani. A részletek a Scryer naplójában vannak.",
   "transcoding.managedFfmpeg.title": "A Scryer ffmpeg-je",
@@ -16574,6 +16576,8 @@ const hu: LocaleDictionary = {
     "A feldolgozó olyan kapcsolatverziót használ, amelyet ez a Scryer nem támogat. Telepítsen hozzá illő scryer-transcode-worker programot.",
   "transcoding.refusal.startedWorkerHandshakeFailed":
     "A feldolgozó kapcsolatfelvétele sikertelen volt.",
+  "transcoding.refusal.startedWorkerLinkTimeout":
+    "A feldolgozó nem válaszolt időben a kapcsolatán.",
   "transcoding.refusal.startedWorkerNotFound":
     "A Scryer nem futtatja ezt a feldolgozót.",
   "transcoding.refusal.sshWorkerStreamsMissing":

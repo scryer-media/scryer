@@ -427,6 +427,7 @@ fn started_link_error(error: scryer_transcode_link::LinkError) -> scryer_applica
             ErrorKind::WorkerUnknown => refusal::KEY_MISMATCH,
             ErrorKind::WorkerRevoked => refusal::REVOKED,
             ErrorKind::ProtocolTooOld | ErrorKind::ProtocolTooNew => refusal::PROTOCOL_MISMATCH,
+            ErrorKind::Timeout => refusal::LINK_TIMEOUT,
             _ => refusal::HANDSHAKE_FAILED,
         }
     };
@@ -439,6 +440,21 @@ fn started_link_error(error: scryer_transcode_link::LinkError) -> scryer_applica
 #[cfg(test)]
 mod tests {
     use scryer_application::transcoding::{worker_logs, workers};
+
+    /// A started worker whose link timed out is told apart from one whose
+    /// handshake failed another way.
+    #[test]
+    fn a_started_workers_timed_out_link_has_its_own_reason() {
+        use scryer_application::transcoding::started_workers::refusal;
+        use scryer_transcode_link::{ErrorKind, LinkError};
+        for (kind, reason) in [
+            (ErrorKind::Timeout, refusal::LINK_TIMEOUT),
+            (ErrorKind::Protocol, refusal::HANDSHAKE_FAILED),
+        ] {
+            let error = super::started_link_error(LinkError::new(kind, "synthetic"));
+            assert_eq!(error.validation_reason(), Some(reason));
+        }
+    }
 
     /// Scryer judges workers by protocol versions and bounds it keeps
     /// itself; they must be the link's.

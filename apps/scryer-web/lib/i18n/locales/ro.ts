@@ -15995,6 +15995,8 @@ const ro: LocaleDictionary = {
     "S-a oprit după o eroare. Jurnalul Scryer conține detaliile.",
   "transcoding.localWorker.exit.killed":
     "A fost oprit brusc. Jurnalul Scryer conține detaliile.",
+  "transcoding.localWorker.exit.linkTimeout":
+    "Scryer l-a oprit: nu a răspuns la timp pe legătura sa.",
   "transcoding.localWorker.exit.startFailed":
     "Nu a putut fi pornit. Jurnalul Scryer conține detaliile.",
   "transcoding.managedFfmpeg.title": "ffmpeg-ul Scryer",
@@ -16870,6 +16872,8 @@ const ro: LocaleDictionary = {
     "Lucrătorul folosește o versiune de legătură pe care acest Scryer nu o acceptă. Instalați un scryer-transcode-worker potrivit.",
   "transcoding.refusal.startedWorkerHandshakeFailed":
     "Stabilirea legăturii cu lucrătorul a eșuat.",
+  "transcoding.refusal.startedWorkerLinkTimeout":
+    "Lucrătorul nu a răspuns la timp pe legătura sa.",
   "transcoding.refusal.startedWorkerNotFound":
     "Scryer nu rulează acest lucrător.",
   "transcoding.refusal.sshWorkerStreamsMissing":

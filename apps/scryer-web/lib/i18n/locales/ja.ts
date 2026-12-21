@@ -15681,6 +15681,8 @@ const ja: LocaleDictionary = {
     "エラーの後に停止しました。詳細は Scryer のログにあります。",
   "transcoding.localWorker.exit.killed":
     "強制終了されました。詳細は Scryer のログにあります。",
+  "transcoding.localWorker.exit.linkTimeout":
+    "接続で時間内に応答がなかったため、Scryer が停止しました。",
   "transcoding.localWorker.exit.startFailed":
     "起動できませんでした。詳細は Scryer のログにあります。",
   "transcoding.managedFfmpeg.title": "Scryer の ffmpeg",
@@ -16545,6 +16547,8 @@ const ja: LocaleDictionary = {
     "ワーカーは、この Scryer が対応していない接続バージョンを使っています。対応する scryer-transcode-worker をインストールしてください。",
   "transcoding.refusal.startedWorkerHandshakeFailed":
     "ワーカーとの接続のハンドシェイクに失敗しました。",
+  "transcoding.refusal.startedWorkerLinkTimeout":
+    "ワーカーが接続で時間内に応答しませんでした。",
   "transcoding.refusal.startedWorkerNotFound":
     "Scryer はこのワーカーを実行していません。",
   "transcoding.refusal.sshWorkerStreamsMissing":

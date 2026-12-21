@@ -175,6 +175,8 @@ export const TRANSCODE_REFUSAL_KEYS: Readonly<Record<string, string>> = {
     "transcoding.refusal.startedWorkerProtocolMismatch",
   TRANSCODE_STARTED_WORKER_HANDSHAKE_FAILED:
     "transcoding.refusal.startedWorkerHandshakeFailed",
+  TRANSCODE_STARTED_WORKER_LINK_TIMEOUT:
+    "transcoding.refusal.startedWorkerLinkTimeout",
   TRANSCODE_STARTED_WORKER_NOT_FOUND:
     "transcoding.refusal.startedWorkerNotFound",
   // Starting an SSH host's worker (`transcoding/ssh_workers.rs`).
@@ -603,6 +605,8 @@ export const TRANSCODE_LOCAL_WORKER_EXIT_KEYS: Readonly<
     "transcoding.localWorker.exit.scratchLocked",
   TRANSCODE_LOCAL_WORKER_EXIT_FAILED: "transcoding.localWorker.exit.failed",
   TRANSCODE_LOCAL_WORKER_EXIT_KILLED: "transcoding.localWorker.exit.killed",
+  TRANSCODE_LOCAL_WORKER_EXIT_LINK_TIMEOUT:
+    "transcoding.localWorker.exit.linkTimeout",
   TRANSCODE_LOCAL_WORKER_EXIT_START_FAILED:
     "transcoding.localWorker.exit.startFailed",
 };

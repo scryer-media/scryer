@@ -14103,6 +14103,8 @@ const zh_CN: LocaleDictionary = {
     "已停止：另一个工作节点进程正在使用其临时文件夹。",
   "transcoding.localWorker.exit.failed": "出错后已停止。详情见 Scryer 日志。",
   "transcoding.localWorker.exit.killed": "被强行停止。详情见 Scryer 日志。",
+  "transcoding.localWorker.exit.linkTimeout":
+    "Scryer 已将其停止：它未在规定时间内响应连接。",
   "transcoding.localWorker.exit.startFailed": "无法启动。详情见 Scryer 日志。",
   "transcoding.managedFfmpeg.title": "Scryer 的 ffmpeg",
   "transcoding.managedFfmpeg.help":
@@ -14894,6 +14896,8 @@ const zh_CN: LocaleDictionary = {
     "工作节点使用的连接版本此 Scryer 不支持。请安装匹配的 scryer-transcode-worker。",
   "transcoding.refusal.startedWorkerHandshakeFailed":
     "与工作节点的连接握手失败。",
+  "transcoding.refusal.startedWorkerLinkTimeout":
+    "工作节点未在规定时间内响应连接。",
   "transcoding.refusal.startedWorkerNotFound": "Scryer 没有在运行此工作节点。",
   "transcoding.refusal.sshWorkerStreamsMissing":
     "主机启动了工作节点，但没有连接其输入和输出。",

@@ -15379,6 +15379,8 @@ const en: LocaleDictionary = {
     "It stopped after an error. Scryer's log has the details.",
   "transcoding.localWorker.exit.killed":
     "It was stopped abruptly. Scryer's log has the details.",
+  "transcoding.localWorker.exit.linkTimeout":
+    "Scryer stopped it: it did not answer on its link in time.",
   "transcoding.localWorker.exit.startFailed":
     "It could not be started. Scryer's log has the details.",
   "transcoding.managedFfmpeg.title": "Scryer's ffmpeg",
@@ -16233,6 +16235,8 @@ const en: LocaleDictionary = {
     "The worker uses a link version this Scryer does not. Install a matching scryer-transcode-worker.",
   "transcoding.refusal.startedWorkerHandshakeFailed":
     "The worker's link handshake failed.",
+  "transcoding.refusal.startedWorkerLinkTimeout":
+    "The worker did not answer on its link in time.",
   "transcoding.refusal.startedWorkerNotFound":
     "Scryer is not running this worker.",
   "transcoding.refusal.sshWorkerStreamsMissing":

@@ -15893,6 +15893,8 @@ const de: LocaleDictionary = {
     "Er wurde nach einem Fehler beendet. Details stehen im Scryer-Protokoll.",
   "transcoding.localWorker.exit.killed":
     "Er wurde abrupt beendet. Details stehen im Scryer-Protokoll.",
+  "transcoding.localWorker.exit.linkTimeout":
+    "Scryer hat ihn beendet: Er hat auf seiner Verbindung nicht rechtzeitig geantwortet.",
   "transcoding.localWorker.exit.startFailed":
     "Er konnte nicht gestartet werden. Details stehen im Scryer-Protokoll.",
   "transcoding.managedFfmpeg.title": "Scryers ffmpeg",
@@ -16767,6 +16769,8 @@ const de: LocaleDictionary = {
     "Der Worker nutzt eine Verbindungsversion, die dieses Scryer nicht unterstützt. Installiere ein passendes scryer-transcode-worker.",
   "transcoding.refusal.startedWorkerHandshakeFailed":
     "Der Verbindungsaufbau mit dem Worker ist fehlgeschlagen.",
+  "transcoding.refusal.startedWorkerLinkTimeout":
+    "Der Worker hat auf seiner Verbindung nicht rechtzeitig geantwortet.",
   "transcoding.refusal.startedWorkerNotFound":
     "Scryer führt diesen Worker nicht aus.",
   "transcoding.refusal.sshWorkerStreamsMissing":

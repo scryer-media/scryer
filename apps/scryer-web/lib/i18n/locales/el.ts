@@ -16030,6 +16030,8 @@ const el: LocaleDictionary = {
     "Σταμάτησε μετά από σφάλμα. Λεπτομέρειες στο αρχείο καταγραφής του Scryer.",
   "transcoding.localWorker.exit.killed":
     "Τερματίστηκε απότομα. Λεπτομέρειες στο αρχείο καταγραφής του Scryer.",
+  "transcoding.localWorker.exit.linkTimeout":
+    "Το Scryer τον σταμάτησε: δεν απάντησε εγκαίρως στη σύνδεσή του.",
   "transcoding.localWorker.exit.startFailed":
     "Δεν ήταν δυνατό να ξεκινήσει. Λεπτομέρειες στο αρχείο καταγραφής του Scryer.",
   "transcoding.managedFfmpeg.title": "Το ffmpeg του Scryer",
@@ -16916,6 +16918,8 @@ const el: LocaleDictionary = {
     "Ο εργάτης χρησιμοποιεί έκδοση σύνδεσης που αυτό το Scryer δεν υποστηρίζει. Εγκαταστήστε το αντίστοιχο scryer-transcode-worker.",
   "transcoding.refusal.startedWorkerHandshakeFailed":
     "Η χειραψία σύνδεσης του εργάτη απέτυχε.",
+  "transcoding.refusal.startedWorkerLinkTimeout":
+    "Ο εργάτης δεν απάντησε εγκαίρως στη σύνδεσή του.",
   "transcoding.refusal.startedWorkerNotFound":
     "Το Scryer δεν εκτελεί αυτόν τον εργάτη.",
   "transcoding.refusal.sshWorkerStreamsMissing":

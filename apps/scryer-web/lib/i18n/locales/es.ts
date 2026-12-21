@@ -15946,6 +15946,8 @@ const es: LocaleDictionary = {
     "Se detuvo tras un error. El registro de Scryer tiene los detalles.",
   "transcoding.localWorker.exit.killed":
     "Se detuvo de forma abrupta. El registro de Scryer tiene los detalles.",
+  "transcoding.localWorker.exit.linkTimeout":
+    "Scryer lo detuvo: no respondió a tiempo en su enlace.",
   "transcoding.localWorker.exit.startFailed":
     "No se pudo iniciar. El registro de Scryer tiene los detalles.",
   "transcoding.managedFfmpeg.title": "ffmpeg de Scryer",
@@ -16824,6 +16826,8 @@ const es: LocaleDictionary = {
     "El worker usa una versión de enlace que este Scryer no admite. Instala un scryer-transcode-worker que coincida.",
   "transcoding.refusal.startedWorkerHandshakeFailed":
     "Falló el saludo de enlace del worker.",
+  "transcoding.refusal.startedWorkerLinkTimeout":
+    "El worker no respondió a tiempo en su enlace.",
   "transcoding.refusal.startedWorkerNotFound":
     "Scryer no está ejecutando este worker.",
   "transcoding.refusal.sshWorkerStreamsMissing":

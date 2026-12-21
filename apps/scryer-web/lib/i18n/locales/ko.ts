@@ -15288,6 +15288,8 @@ const ko: LocaleDictionary = {
     "오류 후 중지되었습니다. 자세한 내용은 Scryer 로그에 있습니다.",
   "transcoding.localWorker.exit.killed":
     "갑자기 종료되었습니다. 자세한 내용은 Scryer 로그에 있습니다.",
+  "transcoding.localWorker.exit.linkTimeout":
+    "연결에서 제시간에 응답하지 않아 Scryer가 중지했습니다.",
   "transcoding.localWorker.exit.startFailed":
     "시작할 수 없습니다. 자세한 내용은 Scryer 로그에 있습니다.",
   "transcoding.managedFfmpeg.title": "Scryer ffmpeg",
@@ -16144,6 +16146,8 @@ const ko: LocaleDictionary = {
     "워커가 이 Scryer가 지원하지 않는 연결 버전을 사용합니다. 맞는 scryer-transcode-worker를 설치하세요.",
   "transcoding.refusal.startedWorkerHandshakeFailed":
     "워커와의 연결 핸드셰이크에 실패했습니다.",
+  "transcoding.refusal.startedWorkerLinkTimeout":
+    "워커가 연결에서 제시간에 응답하지 않았습니다.",
   "transcoding.refusal.startedWorkerNotFound":
     "Scryer가 이 워커를 실행하고 있지 않습니다.",
   "transcoding.refusal.sshWorkerStreamsMissing":

@@ -15706,6 +15706,8 @@ const nb: LocaleDictionary = {
     "Den stoppet etter en feil. Scryers logg har detaljene.",
   "transcoding.localWorker.exit.killed":
     "Den ble stoppet brått. Scryers logg har detaljene.",
+  "transcoding.localWorker.exit.linkTimeout":
+    "Scryer stoppet den: den svarte ikke på forbindelsen i tide.",
   "transcoding.localWorker.exit.startFailed":
     "Den kunne ikke startes. Scryers logg har detaljene.",
   "transcoding.managedFfmpeg.title": "Scryers ffmpeg",
@@ -16567,6 +16569,8 @@ const nb: LocaleDictionary = {
     "Arbeideren bruker en forbindelsesversjon denne Scryer ikke støtter. Installer en tilsvarende scryer-transcode-worker.",
   "transcoding.refusal.startedWorkerHandshakeFailed":
     "Håndtrykket for arbeiderens forbindelse mislyktes.",
+  "transcoding.refusal.startedWorkerLinkTimeout":
+    "Arbeideren svarte ikke på forbindelsen i tide.",
   "transcoding.refusal.startedWorkerNotFound":
     "Scryer kjører ikke denne arbeideren.",
   "transcoding.refusal.sshWorkerStreamsMissing":

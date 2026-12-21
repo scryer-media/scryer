@@ -41,6 +41,8 @@ pub mod refusal {
     pub const PROTOCOL_MISMATCH: &str = "TRANSCODE_STARTED_WORKER_PROTOCOL_MISMATCH";
     /// The worker's link handshake failed for another reason.
     pub const HANDSHAKE_FAILED: &str = "TRANSCODE_STARTED_WORKER_HANDSHAKE_FAILED";
+    /// The worker did not answer on its link in time.
+    pub const LINK_TIMEOUT: &str = "TRANSCODE_STARTED_WORKER_LINK_TIMEOUT";
     /// There is no started worker with this executor id.
     pub const NOT_FOUND: &str = "TRANSCODE_STARTED_WORKER_NOT_FOUND";
 
@@ -50,6 +52,7 @@ pub mod refusal {
         KEY_MISMATCH,
         PROTOCOL_MISMATCH,
         HANDSHAKE_FAILED,
+        LINK_TIMEOUT,
         NOT_FOUND,
     ];
 }

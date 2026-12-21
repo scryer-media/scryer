@@ -15484,6 +15484,8 @@ const cs: LocaleDictionary = {
     "Zastavil se po chybě. Podrobnosti jsou v protokolu Scryeru.",
   "transcoding.localWorker.exit.killed":
     "Byl náhle ukončen. Podrobnosti jsou v protokolu Scryeru.",
+  "transcoding.localWorker.exit.linkTimeout":
+    "Scryer ho zastavil: na spojení včas neodpověděl.",
   "transcoding.localWorker.exit.startFailed":
     "Nepodařilo se ho spustit. Podrobnosti jsou v protokolu Scryeru.",
   "transcoding.managedFfmpeg.title": "ffmpeg Scryeru",
@@ -16341,6 +16343,8 @@ const cs: LocaleDictionary = {
     "Worker používá verzi spojení, kterou tento Scryer nepodporuje. Nainstalujte odpovídající scryer-transcode-worker.",
   "transcoding.refusal.startedWorkerHandshakeFailed":
     "Navázání spojení s workerem selhalo.",
+  "transcoding.refusal.startedWorkerLinkTimeout":
+    "Worker na spojení včas neodpověděl.",
   "transcoding.refusal.startedWorkerNotFound":
     "Scryer tohoto workera nespouští.",
   "transcoding.refusal.sshWorkerStreamsMissing":

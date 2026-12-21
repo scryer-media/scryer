@@ -192,6 +192,8 @@ pub mod exit_reason {
     pub const FAILED: &str = "TRANSCODE_LOCAL_WORKER_EXIT_FAILED";
     /// It was ended by a signal.
     pub const KILLED: &str = "TRANSCODE_LOCAL_WORKER_EXIT_KILLED";
+    /// Scryer stopped it: it did not answer on its link in time.
+    pub const LINK_TIMEOUT: &str = "TRANSCODE_LOCAL_WORKER_EXIT_LINK_TIMEOUT";
     /// It could not be started.
     pub const START_FAILED: &str = "TRANSCODE_LOCAL_WORKER_EXIT_START_FAILED";
     /// Its record was revoked, so it is not started again. The started
@@ -207,11 +209,12 @@ pub mod exit_reason {
         SCRATCH_LOCKED,
         FAILED,
         KILLED,
+        LINK_TIMEOUT,
         START_FAILED,
     ];
 }
 
-/// How a local worker process ended, from its exit code.
+/// How a local worker process ended, from its exit code and its link.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum LocalWorkerExit {
     /// It ended cleanly: its link closed.
@@ -228,6 +231,8 @@ pub enum LocalWorkerExit {
     Failed,
     /// It was ended by a signal (a panic aborts it).
     Killed,
+    /// Scryer stopped it: it did not answer on its link in time.
+    LinkTimeout,
     /// It could not be started: its scratch folder could not be made, or
     /// the process could not be spawned or waited for.
     StartFailed,
@@ -250,6 +255,20 @@ impl LocalWorkerExit {
         }
     }
 
+    /// How a process ended whose link ended first, with `error` when it did
+    /// not end cleanly. A link that timed out is why Scryer stopped the
+    /// process, unless the process says it could not start at all.
+    fn of_served(status: ExitStatus, error: Option<&crate::AppError>) -> Self {
+        let timed_out = error.is_some_and(|error| {
+            error.validation_reason()
+                == Some(crate::transcoding::started_workers::refusal::LINK_TIMEOUT)
+        });
+        match Self::of(status) {
+            Self::Ended | Self::Failed | Self::Killed if timed_out => Self::LinkTimeout,
+            exit => exit,
+        }
+    }
+
     /// The reason code ([`exit_reason`]) for this end.
     pub fn code(self) -> &'static str {
         match self {
@@ -260,6 +279,7 @@ impl LocalWorkerExit {
             Self::ScratchLocked => exit_reason::SCRATCH_LOCKED,
             Self::Failed => exit_reason::FAILED,
             Self::Killed => exit_reason::KILLED,
+            Self::LinkTimeout => exit_reason::LINK_TIMEOUT,
             Self::StartFailed => exit_reason::START_FAILED,
             Self::Revoked => exit_reason::REVOKED,
         }
@@ -658,7 +678,8 @@ impl LocalWorkerRunner {
                 "could not wait for the local transcode worker: {error}"
             ))
         })?;
-        Ok(LocalWorkerExit::of(status))
+        let link_error = served.as_ref().and_then(|served| served.as_ref().err());
+        Ok(LocalWorkerExit::of_served(status, link_error))
     }
 }
 
@@ -768,6 +789,37 @@ mod tests {
         assert_eq!(
             LocalWorkerExit::of(ExitStatus::from_raw(9)),
             LocalWorkerExit::Killed
+        );
+    }
+
+    #[test]
+    fn a_worker_stopped_for_a_timed_out_link_says_so() {
+        use crate::transcoding::started_workers::refusal;
+        let refused =
+            |reason: &'static str| crate::AppError::validation_refused(reason, "synthetic");
+        let timed_out = refused(refusal::LINK_TIMEOUT);
+        let handshake = refused(refusal::HANDSHAKE_FAILED);
+        let code = |code: u8| ExitStatus::from_raw(i32::from(code) << 8);
+        let killed = ExitStatus::from_raw(9);
+        for status in [code(0), code(exit::FAILURE), killed] {
+            assert_eq!(
+                LocalWorkerExit::of_served(status, Some(&timed_out)),
+                LocalWorkerExit::LinkTimeout
+            );
+        }
+        // The process's own reason for not starting is the better one.
+        assert_eq!(
+            LocalWorkerExit::of_served(code(exit::SCRATCH_LOCKED), Some(&timed_out)),
+            LocalWorkerExit::ScratchLocked
+        );
+        // Another link error, or none, leaves the exit code's reason.
+        assert_eq!(
+            LocalWorkerExit::of_served(killed, Some(&handshake)),
+            LocalWorkerExit::Killed
+        );
+        assert_eq!(
+            LocalWorkerExit::of_served(code(0), None),
+            LocalWorkerExit::Ended
         );
     }
 
@@ -910,6 +962,7 @@ mod tests {
             LocalWorkerExit::ScratchLocked,
             LocalWorkerExit::Failed,
             LocalWorkerExit::Killed,
+            LocalWorkerExit::LinkTimeout,
             LocalWorkerExit::StartFailed,
             LocalWorkerExit::Revoked,
         ];
