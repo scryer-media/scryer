@@ -1372,10 +1372,15 @@ fn archive_plugin_format_for_type(archive_type: ArchiveType) -> ArchivePluginFor
     }
 }
 
+/// The bytes of the manifest naming the sources a repair replaced.
 #[expect(
     clippy::disallowed_methods,
     reason = "a manifest file the reader streams back with serde_json (the codec has no reader)"
 )]
+fn source_replacements_json(replacements: &[PathBuf]) -> serde_json::Result<Vec<u8>> {
+    serde_json::to_vec(replacements)
+}
+
 async fn extract_with_archive_plugin(
     request: ArchivePluginExtraction,
     totals: &mut PluginOutputTotals,
@@ -1497,9 +1502,7 @@ async fn extract_with_archive_plugin(
                     ".source-replacements-{}.json",
                     output_dir.file_name().unwrap().to_string_lossy()
                 ));
-                // serde_json on purpose: a manifest file the reader streams
-                // back with serde_json (the codec has no reader).
-                let encoded = serde_json::to_vec(&replacements)
+                let encoded = source_replacements_json(&replacements)
                     .map_err(|e| AppError::Repository(e.to_string()))?;
                 Disk::process()
                     .write(marker, encoded, Replace::Never, Access::Default)
@@ -1714,10 +1717,15 @@ impl ArchiveExtractionWorkspace {
             })?
     }
 
+    /// The bytes of a workspace's ownership marker.
     #[expect(
         clippy::disallowed_methods,
         reason = "a marker file the reader streams back with serde_json (the codec has no reader); its proof is recomputed from the decoded fields, never from these bytes"
     )]
+    fn owner_marker_json(owner: &ArchiveWorkspaceOwner) -> serde_json::Result<Vec<u8>> {
+        serde_json::to_vec(owner)
+    }
+
     fn create_sync(destination: &ArchiveExtractionDestination) -> AppResult<Self> {
         if archive_workspace_key().is_none() {
             return Err(AppError::Repository(
@@ -1762,11 +1770,7 @@ impl ArchiveExtractionWorkspace {
                         })?
                         .to_hex()
                         .to_string();
-                    // serde_json on purpose: a marker file the reader streams
-                    // back with serde_json (the codec has no reader); its
-                    // proof is recomputed from the decoded fields, never from
-                    // these bytes.
-                    let bytes = serde_json::to_vec(&owner).map_err(|error| {
+                    let bytes = Self::owner_marker_json(&owner).map_err(|error| {
                         AppError::Repository(format!("failed to encode archive ownership: {error}"))
                     })?;
                     let owner_file = root.join(ARCHIVE_WORKSPACE_OWNER_FILE);
