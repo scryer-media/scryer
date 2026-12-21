@@ -177,11 +177,26 @@ impl DatastoreConfig {
     }
 }
 
+/// The datastore the environment names. Connecting it reports into
+/// `migration_progress`. Startup resolves the datastore again once a pending
+/// restore is in place, so the handle the upgrade screen reads is passed in
+/// each time and never made here.
 pub fn resolve_datastore_config_from_env(
     data_dir: impl Into<PathBuf>,
     migration_mode: MigrationMode,
+    migration_progress: MigrationProgress,
 ) -> AppResult<DatastoreConfig> {
-    let data_dir = data_dir.into();
+    let config = datastore_config_from_env(data_dir.into(), migration_mode)?;
+    Ok(DatastoreConfig {
+        migration_progress,
+        ..config
+    })
+}
+
+fn datastore_config_from_env(
+    data_dir: PathBuf,
+    migration_mode: MigrationMode,
+) -> AppResult<DatastoreConfig> {
     if let Some(raw_url) = env_string("SCRYER_DB_URL") {
         return datastore_config_from_url(
             raw_url,
@@ -2303,19 +2318,59 @@ mod tests {
         }
     }
 
+    /// Startup resolves its datastore a second time after the upgrade screen
+    /// has taken its handle; the run must still report into that handle.
+    #[tokio::test]
+    async fn a_datastore_resolved_again_reports_into_the_handle_it_is_given() {
+        let directory = TempDir::new().expect("data dir");
+        let upgrade_screen = MigrationProgress::default();
+        let config = {
+            let _env = EnvSnapshot::new();
+            resolve_datastore_config_from_env(
+                directory.path(),
+                MigrationMode::Apply,
+                upgrade_screen.clone(),
+            )
+            .expect("first resolution");
+            resolve_datastore_config_from_env(
+                directory.path(),
+                MigrationMode::Apply,
+                upgrade_screen.clone(),
+            )
+            .expect("second resolution")
+        };
+        assert_eq!(upgrade_screen.snapshot(), None);
+        DatastoreAssembly::connect(config)
+            .await
+            .expect("sqlite datastore assembly");
+        let applied = upgrade_screen
+            .snapshot()
+            .expect("the run was counted for the upgrade screen");
+        assert!(applied.total > 0);
+        assert_eq!(applied.completed, applied.total);
+    }
+
     #[test]
     fn resolves_sqlite_default_and_db_path_fallback() {
         let _env = EnvSnapshot::new();
-        let config = resolve_datastore_config_from_env(data_dir(), MigrationMode::Apply)
-            .expect("default sqlite config");
+        let config = resolve_datastore_config_from_env(
+            data_dir(),
+            MigrationMode::Apply,
+            MigrationProgress::default(),
+        )
+        .expect("default sqlite config");
         assert_eq!(config.engine, DatastoreEngine::Sqlite);
         assert_eq!(config.source, DatastoreConfigSource::DefaultSqlite);
         assert!(config.database_url.ends_with("/scryer.db"));
         assert_eq!(config.database_url, config.safe_database_url());
 
         set_env("SCRYER_DB_PATH", "sqlite:///custom/scryer.db");
-        let config = resolve_datastore_config_from_env(data_dir(), MigrationMode::Apply)
-            .expect("db path config");
+        let config = resolve_datastore_config_from_env(
+            data_dir(),
+            MigrationMode::Apply,
+            MigrationProgress::default(),
+        )
+        .expect("db path config");
         assert_eq!(config.engine, DatastoreEngine::Sqlite);
         assert_eq!(config.source, DatastoreConfigSource::EnvDbPath);
         assert_eq!(config.database_url, "sqlite:///custom/scryer.db");
@@ -2332,8 +2387,12 @@ mod tests {
         set_env("SCRYER_DB_USER", "env_user");
         set_env("SCRYER_DB_PASSWORD", "env_pass");
 
-        let config = resolve_datastore_config_from_env(data_dir(), MigrationMode::Apply)
-            .expect("postgres config");
+        let config = resolve_datastore_config_from_env(
+            data_dir(),
+            MigrationMode::Apply,
+            MigrationProgress::default(),
+        )
+        .expect("postgres config");
         assert_eq!(config.engine, DatastoreEngine::Postgres);
         assert_eq!(config.source, DatastoreConfigSource::EnvDbUrl);
         assert!(
@@ -2364,8 +2423,12 @@ mod tests {
             password_path.to_str().expect("utf-8 password path"),
         );
 
-        let config = resolve_datastore_config_from_env(data_dir(), MigrationMode::Apply)
-            .expect("postgres config");
+        let config = resolve_datastore_config_from_env(
+            data_dir(),
+            MigrationMode::Apply,
+            MigrationProgress::default(),
+        )
+        .expect("postgres config");
         assert!(config.database_url.contains("file_pass"));
         assert!(!config.database_url.contains("env_pass"));
         assert!(!config.database_url.contains("url_pass"));
@@ -2382,8 +2445,12 @@ mod tests {
         );
         set_env("SCRYER_DB_PASSWORD", "  env pass  ");
 
-        let config = resolve_datastore_config_from_env(data_dir(), MigrationMode::Apply)
-            .expect("postgres config");
+        let config = resolve_datastore_config_from_env(
+            data_dir(),
+            MigrationMode::Apply,
+            MigrationProgress::default(),
+        )
+        .expect("postgres config");
         let parsed = url::Url::parse(&config.database_url).expect("valid postgres url");
         assert_eq!(parsed.password(), Some("%20%20env%20pass%20%20"));
     }
@@ -2399,7 +2466,8 @@ mod tests {
         assert!(
             validation_message(resolve_datastore_config_from_env(
                 data_dir(),
-                MigrationMode::Apply
+                MigrationMode::Apply,
+                MigrationProgress::default()
             ))
             .contains("host")
         );
@@ -2408,7 +2476,8 @@ mod tests {
         assert!(
             validation_message(resolve_datastore_config_from_env(
                 data_dir(),
-                MigrationMode::Apply
+                MigrationMode::Apply,
+                MigrationProgress::default()
             ))
             .contains("explicit sslmode")
         );
@@ -2420,7 +2489,8 @@ mod tests {
         assert!(
             validation_message(resolve_datastore_config_from_env(
                 data_dir(),
-                MigrationMode::Apply
+                MigrationMode::Apply,
+                MigrationProgress::default()
             ))
             .contains("database name")
         );
@@ -2429,7 +2499,8 @@ mod tests {
         assert!(
             validation_message(resolve_datastore_config_from_env(
                 data_dir(),
-                MigrationMode::Apply
+                MigrationMode::Apply,
+                MigrationProgress::default()
             ))
             .contains("SCRYER_DB_USER")
         );
@@ -2438,7 +2509,8 @@ mod tests {
         assert!(
             validation_message(resolve_datastore_config_from_env(
                 data_dir(),
-                MigrationMode::Apply
+                MigrationMode::Apply,
+                MigrationProgress::default()
             ))
             .contains("SCRYER_DB_PASSWORD")
         );
@@ -2452,7 +2524,8 @@ mod tests {
         assert!(
             validation_message(resolve_datastore_config_from_env(
                 data_dir(),
-                MigrationMode::Apply
+                MigrationMode::Apply,
+                MigrationProgress::default()
             ))
             .contains("unsupported datastore URL scheme")
         );
@@ -2464,7 +2537,8 @@ mod tests {
         assert!(
             validation_message(resolve_datastore_config_from_env(
                 data_dir(),
-                MigrationMode::Apply
+                MigrationMode::Apply,
+                MigrationProgress::default()
             ))
             .contains("unsupported PostgreSQL sslmode")
         );

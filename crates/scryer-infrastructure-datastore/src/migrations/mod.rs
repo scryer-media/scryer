@@ -119,8 +119,7 @@ use sqlx::SqliteConnection;
 use sqlx::SqlitePool;
 use std::collections::HashSet;
 use std::path::PathBuf;
-use std::sync::Arc;
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Instant;
 
 const EMBEDDED_MIGRATION_CATALOG: &[u8] =
@@ -145,74 +144,118 @@ pub struct MigrationHookContext {
     pub progress: MigrationProgress,
 }
 
-/// How far a migration run has got: how many migrations it will apply and how
-/// many have finished. Clones share the same counts, so startup can hand one
-/// clone to the migration run and read another from the upgrade screen.
-#[derive(Clone, Debug, Default)]
-pub struct MigrationProgress {
-    counts: Arc<MigrationProgressCounts>,
+/// Which part of an upgrade is running.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MigrationStage {
+    /// The schema migrations and their conversion hooks.
+    Schema,
+    /// The application migrations startup waits for.
+    Application,
 }
 
-#[derive(Debug, Default)]
-struct MigrationProgressCounts {
-    total: AtomicUsize,
-    completed: AtomicUsize,
-    /// Rows the running migration will convert; 0 when it converts none.
-    rows_total: AtomicUsize,
-    rows_completed: AtomicUsize,
+impl MigrationStage {
+    /// The code the health check reports.
+    pub const fn code(self) -> &'static str {
+        match self {
+            Self::Schema => "schema",
+            Self::Application => "application",
+        }
+    }
+}
+
+/// How far an upgrade has got: the stage it is in, how many of the stage's
+/// steps have finished, the step running now and how many of its rows it has
+/// converted. Clones share the same state, so startup can hand one clone to
+/// the migration run and read another from the upgrade screen.
+#[derive(Clone, Debug, Default)]
+pub struct MigrationProgress {
+    state: Arc<Mutex<Option<MigrationProgressSnapshot>>>,
+}
+
+/// One consistent reading of [`MigrationProgress`].
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MigrationProgressSnapshot {
+    pub stage: MigrationStage,
+    /// Steps finished; never more than `total`.
+    pub completed: usize,
+    /// Steps the stage will run; never 0.
+    pub total: usize,
+    /// The step running now; `None` between steps.
+    pub current: Option<String>,
+    /// Rows of the step running now, while it converts any.
+    pub rows: Option<RowProgress>,
+}
+
+/// Rows a step has converted out of those it will convert.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct RowProgress {
+    pub completed: usize,
+    pub total: usize,
 }
 
 impl MigrationProgress {
-    /// `(completed, total)` once a run has counted the migrations it will
-    /// apply; `None` before that, or when there was nothing to apply.
-    pub fn snapshot(&self) -> Option<(usize, usize)> {
-        let total = self.counts.total.load(Ordering::Relaxed);
-        if total == 0 {
-            return None;
-        }
-        let completed = self.counts.completed.load(Ordering::Relaxed);
-        Some((completed.min(total), total))
+    /// Where the upgrade stands once a stage has counted its steps; `None`
+    /// before that, or when the stage has nothing to run.
+    pub fn snapshot(&self) -> Option<MigrationProgressSnapshot> {
+        self.lock().clone()
     }
 
-    /// Starts a run that will apply `total` migrations.
-    pub fn begin(&self, total: usize) {
-        self.counts.completed.store(0, Ordering::Relaxed);
-        self.counts.total.store(total, Ordering::Relaxed);
+    /// Starts a stage that will run `total` steps.
+    pub fn begin(&self, stage: MigrationStage, total: usize) {
+        *self.lock() = (total > 0).then_some(MigrationProgressSnapshot {
+            stage,
+            completed: 0,
+            total,
+            current: None,
+            rows: None,
+        });
     }
 
-    /// Records one more migration applied.
-    pub fn complete_one(&self) {
-        self.counts.completed.fetch_add(1, Ordering::Relaxed);
+    /// The step called `name` starts.
+    pub fn begin_step(&self, name: &str) {
+        self.update(|state| {
+            state.current = Some(name.to_owned());
+            state.rows = None;
+        });
     }
 
-    /// `(completed, total)` rows of the migration running now, while one
-    /// that converts rows is running; `None` otherwise.
-    pub fn row_snapshot(&self) -> Option<(usize, usize)> {
-        let total = self.counts.rows_total.load(Ordering::Relaxed);
-        if total == 0 {
-            return None;
-        }
-        let completed = self.counts.rows_completed.load(Ordering::Relaxed);
-        Some((completed.min(total), total))
+    /// The running step has finished.
+    pub fn complete_step(&self) {
+        self.update(|state| {
+            state.completed = state.completed.saturating_add(1).min(state.total);
+            state.current = None;
+            state.rows = None;
+        });
     }
 
-    /// The running migration will convert `total` rows.
+    /// The running step will convert `total` rows.
     pub fn begin_rows(&self, total: usize) {
-        self.counts.rows_completed.store(0, Ordering::Relaxed);
-        self.counts.rows_total.store(total, Ordering::Relaxed);
+        self.update(|state| {
+            state.rows = (total > 0).then_some(RowProgress {
+                completed: 0,
+                total,
+            });
+        });
     }
 
     /// Records `rows` more rows converted.
     pub fn advance_rows(&self, rows: usize) {
-        self.counts
-            .rows_completed
-            .fetch_add(rows, Ordering::Relaxed);
+        self.update(|state| {
+            if let Some(progress) = state.rows.as_mut() {
+                progress.completed = progress.completed.saturating_add(rows).min(progress.total);
+            }
+        });
     }
 
-    /// The running migration has converted its rows.
-    pub fn finish_rows(&self) {
-        self.counts.rows_total.store(0, Ordering::Relaxed);
-        self.counts.rows_completed.store(0, Ordering::Relaxed);
+    fn update(&self, change: impl FnOnce(&mut MigrationProgressSnapshot)) {
+        if let Some(state) = self.lock().as_mut() {
+            change(state);
+        }
+    }
+
+    /// Every write leaves the state whole, so a poisoned lock is still good.
+    fn lock(&self) -> MutexGuard<'_, Option<MigrationProgressSnapshot>> {
+        self.state.lock().unwrap_or_else(PoisonError::into_inner)
     }
 }
 
@@ -914,10 +957,13 @@ async fn apply_version_range(
         })
         .collect();
 
-    hook_context.progress.begin(pending.len());
+    hook_context
+        .progress
+        .begin(MigrationStage::Schema, pending.len());
     for migration in pending {
+        hook_context.progress.begin_step(&migration.description);
         apply_single_migration(conn, migration, payload_bytes, install_kind, hook_context).await?;
-        hook_context.progress.complete_one();
+        hook_context.progress.complete_step();
     }
 
     Ok(())

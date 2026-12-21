@@ -248,6 +248,8 @@ async fn labels_step_counts_what_it_cannot_carry() {
     insert_title(&pool, "title-numbers", "[1, 2]").await;
 
     let progress = MigrationProgress::default();
+    progress.begin(crate::migrations::MigrationStage::Schema, 1);
+    progress.begin_step("title labels");
     let mut tx = pool.begin().await.unwrap();
     let counts = convert_title_bag_part_sqlite(&mut tx, TitleBagPart::Labels, &progress)
         .await
@@ -261,9 +263,12 @@ async fn labels_step_counts_what_it_cannot_carry() {
     assert_eq!(counts.registered_labels, 2);
     assert_eq!(counts.registered_outside_label_rules, 1);
     assert_eq!(
-        progress.row_snapshot(),
-        None,
-        "row progress clears at the end"
+        progress.snapshot().and_then(|snapshot| snapshot.rows),
+        Some(crate::migrations::RowProgress {
+            completed: 3,
+            total: 3,
+        }),
+        "every title is reported"
     );
 }
 
