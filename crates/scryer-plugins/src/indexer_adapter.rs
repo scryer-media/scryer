@@ -419,13 +419,7 @@ impl WasmIndexerClient {
             let snapshot = scryer_application::cached_indexer_caps(&config, now)
                 .snapshot
                 .unwrap_or_default();
-            Some(
-                serde_json::from_value(
-                    serde_json::to_value(snapshot)
-                        .map_err(|error| AppError::Repository(error.to_string()))?,
-                )
-                .map_err(|error| AppError::Repository(error.to_string()))?,
-            )
+            Some(crate::types::indexer_caps_to_sdk(snapshot))
         } else {
             None
         };

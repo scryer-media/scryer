@@ -261,6 +261,7 @@ async fn describe_async(wasm: &[u8]) -> Result<PluginDescriptor, String> {
             stderr_suffix(&stderr_tail)
         )
     })?;
+    // Plugin-produced JSON: decoded with the tolerance plugins were built against.
     scryer_codec::json::legacy::from_slice::<PluginDescriptor>(&descriptor_json).map_err(|error| {
         format!(
             "download client component describe returned invalid PluginDescriptor JSON: {error}"
@@ -431,6 +432,7 @@ async fn instrumented_download_client_component(
         ));
     }
 
+    // Plugin-produced JSON: decoded with the tolerance plugins were built against.
     let response: PluginCommandResponse =
         match scryer_codec::json::legacy::from_slice(&response_bytes) {
             Ok(response) => response,

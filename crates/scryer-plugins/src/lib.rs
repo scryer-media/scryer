@@ -24,6 +24,8 @@ mod subtitle_adapter;
 mod subtitle_sync_adapter;
 mod types;
 mod wasmtime_host;
+#[cfg(test)]
+mod wire_pin_tests;
 
 pub use list_adapter::{
     DynamicListPluginProvider, WasmListPluginProvider, build_list_plugin_provider,
