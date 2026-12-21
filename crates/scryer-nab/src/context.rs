@@ -61,9 +61,9 @@ pub struct InvalidProviderProfile {
 
 /// The host capabilities one engine operation runs against.
 ///
-/// Implemented by Scryer's native indexer host and by the engine's test
-/// doubles. Every capability answers for the configured indexer the context
-/// was built for and nothing else.
+/// Implemented once by the plugin adapter over the component imports and once
+/// by Scryer over its native indexer host. Every capability answers for the
+/// configured indexer the context was built for and nothing else.
 pub trait NabContext {
     /// Perform one policy-checked HTTP attempt through the host's egress.
     fn http(
