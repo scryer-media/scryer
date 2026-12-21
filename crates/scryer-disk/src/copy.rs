@@ -222,6 +222,18 @@ enum SampleShort {
     Failed(io::Error),
 }
 
+/// An open handle's metadata, refused unless it is a regular file. Content is
+/// only ever read from one: a folder, device or pipe opened in a file's place
+/// has no bytes to sample, and a filesystem that gives a folder no length
+/// would otherwise sample it as an empty file. The refusal carries
+/// [`super::backend::Refused::NotAFile`]. No probe.
+pub(crate) fn regular_file(metadata: std::fs::Metadata) -> io::Result<std::fs::Metadata> {
+    match metadata.is_file() {
+        true => Ok(metadata),
+        false => Err(super::backend::Refused::NotAFile.into()),
+    }
+}
+
 /// What a content check found: [`Disk::check`], [`Disk::check_against`],
 /// [`Disk::check_blocking`], [`Disk::check_copy_source_blocking`].
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -1749,7 +1761,7 @@ impl Disk {
             .open_blocking(path, Open::read())
             .map_err(|error| failed("open", error.into()))?;
         let mark = |file: &std::fs::File| {
-            self.call("handle_stat", || file.metadata())
+            self.call("handle_stat", || file.metadata().and_then(regular_file))
                 .map(|metadata| (metadata.len(), Mark::of(&metadata)))
                 .map_err(|error| failed("stat", error))
         };
@@ -1779,6 +1791,7 @@ impl Disk {
             .map_err(|error| failed("open", error.into()))?;
         let size_bytes = file
             .metadata()
+            .and_then(regular_file)
             .map_err(|error| failed("stat", error))?
             .len();
         sample_reader(&mut file, size_bytes).map_err(|(step, error)| match step {
