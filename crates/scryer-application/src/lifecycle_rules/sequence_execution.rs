@@ -91,12 +91,51 @@ struct SequenceStepIntent {
 
 #[derive(Clone, serde::Deserialize, serde::Serialize)]
 struct SequenceSearchRequest {
-    wanted_kind: String,
+    wanted_kind: SequenceWantedKind,
     title_id: String,
     /// The added quality profile the search is for. Absent for the main
     /// quality profile, so its request reads exactly as it always has.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     profile_slot: Option<String>,
+}
+
+/// The wanted kind a stored Search request names. A value that is not one of
+/// the kind's codes is kept as written, so the request's bytes and hash never
+/// change on a round trip.
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum SequenceWantedKind {
+    Known(WantedKind),
+    Unrecognized(String),
+}
+
+impl SequenceWantedKind {
+    /// The kind to search for. An unrecognized value is read the lenient way
+    /// wanted kinds have always been read.
+    fn resolve(&self) -> Option<WantedKind> {
+        match self {
+            Self::Known(kind) => Some(*kind),
+            Self::Unrecognized(raw) => WantedKind::parse(raw),
+        }
+    }
+}
+
+impl serde::Serialize for SequenceWantedKind {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        match self {
+            Self::Known(kind) => serializer.serialize_str(kind.as_str()),
+            Self::Unrecognized(raw) => serializer.serialize_str(raw),
+        }
+    }
+}
+
+impl<'de> serde::Deserialize<'de> for SequenceWantedKind {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let raw = <std::borrow::Cow<'de, str> as serde::Deserialize>::deserialize(deserializer)?;
+        Ok(match WantedKind::parse(&raw).filter(|kind| kind.as_str() == raw) {
+            Some(kind) => Self::Known(kind),
+            None => Self::Unrecognized(raw.into_owned()),
+        })
+    }
 }
 
 /// Borrowed inputs shared by every operation in one claimed sequence step.
@@ -2220,11 +2259,11 @@ impl AppUseCase {
                     .iter()
                     .any(|file| file.profile_slot == profile);
                 let request = SequenceSearchRequest {
-                    wanted_kind: if has_file {
-                        WantedKind::CutoffUpgrade.as_str().to_string()
+                    wanted_kind: SequenceWantedKind::Known(if has_file {
+                        WantedKind::CutoffUpgrade
                     } else {
-                        WantedKind::Missing.as_str().to_string()
-                    },
+                        WantedKind::Missing
+                    }),
                     title_id: candidate.title_id.clone(),
                     profile_slot: added_profile.clone(),
                 };
@@ -2234,7 +2273,7 @@ impl AppUseCase {
                 request
             }
         };
-        let wanted_kind = WantedKind::parse(&request_intent.wanted_kind).ok_or_else(|| {
+        let wanted_kind = request_intent.wanted_kind.resolve().ok_or_else(|| {
             AppError::Repository("lifecycle Search request has an invalid wanted kind".to_string())
         })?;
         if request_intent.title_id != candidate.title_id {
@@ -3330,14 +3369,15 @@ fn sequence_terminal_membership(
 
 #[cfg(test)]
 mod request_hash_golden_tests {
-    use super::{SequenceSearchRequest, sequence_search_request_hash};
+    use super::{SequenceSearchRequest, SequenceWantedKind, sequence_search_request_hash};
+    use crate::WantedKind;
 
     /// Pins the bytes and hash of a Search step's request. Receipts already
     /// stored are keyed by this hash; a change to either side strands them.
     #[test]
     fn request_hash_is_pinned_with_and_without_a_profile_slot() {
         let main = SequenceSearchRequest {
-            wanted_kind: "missing".to_string(),
+            wanted_kind: SequenceWantedKind::Known(WantedKind::Missing),
             title_id: "title-0001".to_string(),
             profile_slot: None,
         };
@@ -3351,7 +3391,7 @@ mod request_hash_golden_tests {
         );
 
         let added = SequenceSearchRequest {
-            wanted_kind: "cutoff_upgrade".to_string(),
+            wanted_kind: SequenceWantedKind::Known(WantedKind::CutoffUpgrade),
             title_id: "title-0001".to_string(),
             profile_slot: Some("slot-4k".to_string()),
         };
@@ -3362,6 +3402,46 @@ mod request_hash_golden_tests {
         assert_eq!(
             sequence_search_request_hash(&added).unwrap(),
             "120b85eb80bcc4cabbe2ffc664f49f54a82b242136ea4c0ed2e4184b50924df8"
+        );
+    }
+
+    /// Stored requests read into the typed kind and write back to the bytes
+    /// they were stored with, a value outside the kind's codes included.
+    #[test]
+    fn stored_requests_keep_their_bytes() {
+        for (stored, kind) in [
+            (
+                r#"{"wanted_kind":"missing","title_id":"title-0001"}"#,
+                Some(WantedKind::Missing),
+            ),
+            (
+                r#"{"wanted_kind":"cutoff_upgrade","title_id":"title-0001","profile_slot":"slot-4k"}"#,
+                Some(WantedKind::CutoffUpgrade),
+            ),
+            (
+                r#"{"wanted_kind":"awaiting_availability","title_id":"title-0001"}"#,
+                Some(WantedKind::AwaitingAvailability),
+            ),
+            (
+                r#"{"wanted_kind":" Missing","title_id":"title-0001"}"#,
+                Some(WantedKind::Missing),
+            ),
+            (r#"{"wanted_kind":"sideways","title_id":"title-0001"}"#, None),
+        ] {
+            let request: SequenceSearchRequest =
+                scryer_codec::json::from_str(stored).expect(stored);
+            assert_eq!(request.wanted_kind.resolve(), kind, "{stored}");
+            assert_eq!(
+                String::from_utf8(serde_json::to_vec(&request).unwrap()).unwrap(),
+                stored
+            );
+        }
+        let lenient: SequenceSearchRequest =
+            scryer_codec::json::from_str(r#"{"wanted_kind":" Missing","title_id":"t"}"#)
+                .expect("lenient");
+        assert_eq!(
+            lenient.wanted_kind,
+            SequenceWantedKind::Unrecognized(" Missing".to_owned())
         );
     }
 }
