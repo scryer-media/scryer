@@ -17274,6 +17274,8 @@ const hu: LocaleDictionary = {
     "A TheDiscDB javaslatai nem érhetők el: ennek a sorozatnak nincs TMDB- vagy IMDb-azonosítója a Scryerben.",
   "optical.suggestions.unavailable":
     "A TheDiscDB nem érhető el. Az import következő megnyitásakor újra lekérdezzük.",
+  "optical.suggestions.numberingUnconfirmed":
+    "A TheDiscDB úgy számozza az epizódokat, mint a TMDB. A Scryer nem tudja megerősíteni, hogy ez az anime ugyanígy van számozva, ezért nem javasol semmit.",
   "optical.suggestions.available":
     "A TheDiscDB epizódokat javasol a lemez címeihez. Semmi sem kapcsolódik össze, amíg el nem fogad egy javaslatot.",
   "optical.suggestions.noMatch":

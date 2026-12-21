@@ -107,10 +107,14 @@ turns on the fallback to it, or asks about it.
      `NO_RECORD`, `NO_COMPARABLE_ID` (Scryer holds no TMDB or IMDb id for
      the series, so nothing is sent), `OTHER_TITLE` (the disc is known, but
      not as this series
-     by its TMDB or IMDb id), `UNAVAILABLE` (asked again next time) or
-     `AVAILABLE`. A suggestion is only a suggestion: match it to the
-     series' own season and episode numbers, show it, and link nothing the
-     operator has not accepted.
+     by its TMDB or IMDb id), `UNAVAILABLE` (asked again next time),
+     `NUMBERING_UNCONFIRMED` (an anime whose episodes Scryer does not number
+     as TheDiscDB does, TMDB's order, or cannot show it does; nothing is
+     suggested, so link the episodes by hand) or `AVAILABLE`. Only a season
+     and episode naming exactly one of the series' episodes is suggested.
+     A suggestion is only a suggestion: match it to the series' own season
+     and episode numbers, show it, and link nothing the operator has not
+     accepted.
 
 6. **Start the read.** `StartOpticalImport.graphql` with the import, the
    library title and its quality profile. To force one reader for this

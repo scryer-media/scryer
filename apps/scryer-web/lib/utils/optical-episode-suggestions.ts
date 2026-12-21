@@ -14,6 +14,7 @@ export type OpticalEpisodeSuggestionStatus =
   | "NO_COMPARABLE_ID"
   | "OTHER_TITLE"
   | "UNAVAILABLE"
+  | "NUMBERING_UNCONFIRMED"
   | "AVAILABLE";
 
 /** One suggestion as the server sends it. */

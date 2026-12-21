@@ -712,6 +712,8 @@ export function OpticalSeriesMapping({
         return t("optical.suggestions.otherTitle");
       case "UNAVAILABLE":
         return t("optical.suggestions.unavailable");
+      case "NUMBERING_UNCONFIRMED":
+        return t("optical.suggestions.numberingUnconfirmed");
       case "AVAILABLE":
         return suggestions.byTitle.size > 0
           ? t("optical.suggestions.available")

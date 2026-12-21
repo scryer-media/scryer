@@ -28,6 +28,10 @@ pub enum OpticalEpisodeSuggestionStatus {
     /// TheDiscDB could not be reached or did not answer well. Asked again
     /// next time.
     Unavailable,
+    /// The series is anime and Scryer does not number its episodes as
+    /// TheDiscDB does (TMDB's order), or cannot show that it does: no
+    /// suggestion is made rather than a wrong episode.
+    NumberingUnconfirmed,
     /// The record is for this series; its suggestions follow.
     Available,
 }
@@ -159,16 +163,24 @@ impl AppUseCase {
         let Some(found) = thediscdb::episode_suggestions(&record, &disc, tmdb_id, imdb_id) else {
             return Ok((Status::OtherTitle, Vec::new()));
         };
-        Ok((
-            Status::Available,
-            found
-                .into_iter()
-                .map(|each| OpticalEpisodeSuggestion {
-                    title_id: each.title_id,
-                    season_number: each.season,
-                    episode_number: each.episode,
-                })
-                .collect(),
+        let episodes = self
+            .services
+            .catalog
+            .shows
+            .list_episode_numbers(&title.id)
+            .await?;
+        let found = found
+            .into_iter()
+            .map(|each| OpticalEpisodeSuggestion {
+                title_id: each.title_id,
+                season_number: each.season,
+                episode_number: each.episode,
+            })
+            .collect();
+        Ok(suggestions_in_series_numbering(
+            found,
+            &episodes,
+            title.facet == scryer_domain::MediaFacet::Anime,
         ))
     }
 
@@ -221,6 +233,71 @@ impl AppUseCase {
             "This build of Scryer does not read discs.",
         ))
     }
+}
+
+/// A number held as text, `"03"`, as a number; `None` when it is not one.
+fn whole_number(text: Option<&str>) -> Option<u32> {
+    let text = text?.trim();
+    (!text.is_empty() && text.len() <= 6 && text.bytes().all(|byte| byte.is_ascii_digit()))
+        .then(|| text.parse().ok())
+        .flatten()
+}
+
+/// The suggestions of `found` whose season and episode name exactly one of
+/// the series' `episodes`, under the numbers Scryer holds for them; a pair
+/// naming none or several is dropped. TheDiscDB numbers a series as TMDB
+/// does. For an `anime` series, whose TVDB and TMDB numbering often part,
+/// that agreement must be shown: every suggestion kept names an episode
+/// numbered by TMDB. Otherwise nothing is suggested, as
+/// [`OpticalEpisodeSuggestionStatus::NumberingUnconfirmed`]. Episode counts
+/// are never used to map one numbering onto the other.
+#[cfg_attr(not(feature = "runtime-media-analysis"), allow(dead_code))]
+fn suggestions_in_series_numbering(
+    found: Vec<OpticalEpisodeSuggestion>,
+    episodes: &[crate::ports::EpisodeNumbers],
+    anime: bool,
+) -> (
+    OpticalEpisodeSuggestionStatus,
+    Vec<OpticalEpisodeSuggestion>,
+) {
+    use std::collections::HashMap;
+    // (season, episode) -> the episodes numbered so; one per pair is usable.
+    let mut by_numbers: HashMap<(u32, u32), Vec<&crate::ports::EpisodeNumbers>> = HashMap::new();
+    for episode in episodes {
+        let (Some(season), Some(number)) = (
+            whole_number(episode.season_number.as_deref()),
+            whole_number(episode.episode_number.as_deref()),
+        ) else {
+            continue;
+        };
+        by_numbers
+            .entry((season, number))
+            .or_default()
+            .push(episode);
+    }
+    let mut kept = Vec::new();
+    for suggestion in found {
+        let Some([episode]) = by_numbers
+            .get(&(suggestion.season_number, suggestion.episode_number))
+            .map(Vec::as_slice)
+        else {
+            if anime {
+                return (
+                    OpticalEpisodeSuggestionStatus::NumberingUnconfirmed,
+                    Vec::new(),
+                );
+            }
+            continue;
+        };
+        if anime && !episode.tmdb_numbered {
+            return (
+                OpticalEpisodeSuggestionStatus::NumberingUnconfirmed,
+                Vec::new(),
+            );
+        }
+        kept.push(suggestion);
+    }
+    (OpticalEpisodeSuggestionStatus::Available, kept)
 }
 
 /// The listing's `.m2ts` files directly under `BDMV/STREAM`, whatever the

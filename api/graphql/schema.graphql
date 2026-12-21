@@ -27515,6 +27515,11 @@ enum OpticalEpisodeSuggestionStatus {
 	"""
 	UNAVAILABLE
 	"""
+	The series is anime and Scryer cannot show that it numbers its
+	episodes as TheDiscDB does, so nothing is suggested.
+	"""
+	NUMBERING_UNCONFIRMED
+	"""
 	The record is for this series; its suggestions are listed.
 	"""
 	AVAILABLE

@@ -104,6 +104,45 @@ async fn for_series_with(harness: &Harness, facet: MediaFacet, id: ExternalId) {
         .title_id = Some(SERIES_ID.into());
 }
 
+/// Give the series an episode for each `(season, episode)`, numbered by TMDB
+/// when `tmdb_numbered`.
+async fn seed_episodes(harness: &Harness, numbers: &[(u32, u32)], tmdb_numbered: bool) {
+    for (season, episode) in numbers {
+        harness
+            .app
+            .services
+            .catalog
+            .shows
+            .create_episode(scryer_domain::Episode {
+                layout: None,
+                id: format!("episode-{season}-{episode}"),
+                title_id: SERIES_ID.into(),
+                collection_id: None,
+                episode_type: scryer_domain::EpisodeType::Standard,
+                episode_number: Some(episode.to_string()),
+                season_number: Some(season.to_string()),
+                episode_label: None,
+                title: None,
+                air_date: None,
+                duration_seconds: None,
+                has_multi_audio: false,
+                has_subtitle: false,
+                is_filler: false,
+                is_recap: false,
+                absolute_number: None,
+                contiguous_absolute_number: None,
+                overview: None,
+                tvdb_id: (!tmdb_numbered).then(|| format!("70{season}{episode}")),
+                tmdb_id: tmdb_numbered.then(|| format!("90{season}{episode}")),
+                image_url: None,
+                monitored: true,
+                created_at: chrono::Utc::now(),
+            })
+            .await
+            .unwrap();
+    }
+}
+
 /// Store a listing of `paths` as the navigation pass would.
 fn store_listing(harness: &Harness, paths: &[&str]) {
     let folder = harness.import_folder();
@@ -303,6 +342,7 @@ mod reading {
     async fn suggestions_come_in_disc_title_order_a_page_at_a_time_from_one_ask() {
         let (harness, stub) = harness(Answer::Record(series_record("515151")), true).await;
         for_series(&harness, MediaFacet::Series).await;
+        seed_episodes(&harness, &[(1, 1), (1, 2)], false).await;
         store_disc(&harness);
         let page = |after: Option<&'static str>| {
             let app = &harness.app;
@@ -381,6 +421,30 @@ mod reading {
     }
 
     #[tokio::test]
+    async fn an_anime_numbered_by_tvdb_is_suggested_nothing_and_says_why() {
+        let (harness, stub) = harness(Answer::Record(series_record("515151")), true).await;
+        for_series(&harness, MediaFacet::Anime).await;
+        seed_episodes(&harness, &[(1, 1), (1, 2)], false).await;
+        store_disc(&harness);
+        assert_eq!(
+            ask(&harness, &harness.admin).await.unwrap(),
+            OpticalEpisodeSuggestionPage::empty(Status::NumberingUnconfirmed)
+        );
+        assert_eq!(stub.asks(), 1);
+    }
+
+    #[tokio::test]
+    async fn an_anime_numbered_by_tmdb_is_suggested_its_episodes() {
+        let (harness, _) = harness(Answer::Record(series_record("515151")), true).await;
+        for_series(&harness, MediaFacet::Anime).await;
+        seed_episodes(&harness, &[(1, 1), (1, 2)], true).await;
+        store_disc(&harness);
+        let page = ask(&harness, &harness.admin).await.unwrap();
+        assert_eq!(page.status, Status::Available);
+        assert_eq!(page.suggestions.len(), 2);
+    }
+
+    #[tokio::test]
     async fn another_titles_record_suggests_nothing() {
         let (harness, stub) = harness(Answer::Record(series_record("999999")), true).await;
         for_series(&harness, MediaFacet::Series).await;
@@ -391,6 +455,88 @@ mod reading {
         );
         assert_eq!(stub.asks(), 1);
     }
+}
+
+fn suggestion(title_id: &str, season: u32, episode: u32) -> OpticalEpisodeSuggestion {
+    OpticalEpisodeSuggestion {
+        title_id: title_id.into(),
+        season_number: season,
+        episode_number: episode,
+    }
+}
+
+fn numbers(season: &str, episode: &str, tmdb_numbered: bool) -> crate::ports::EpisodeNumbers {
+    crate::ports::EpisodeNumbers {
+        season_number: Some(season.into()),
+        episode_number: Some(episode.into()),
+        tmdb_numbered,
+    }
+}
+
+#[test]
+fn a_series_is_suggested_the_one_episode_each_pair_names() {
+    let found = vec![suggestion("00001", 1, 1), suggestion("00002", 1, 2)];
+    // Numbers held as text, zero-padded or not, by TVDB.
+    let episodes = [
+        numbers("01", "01", false),
+        numbers("1", "2", false),
+        numbers("1", "3", false),
+    ];
+    assert_eq!(
+        suggestions_in_series_numbering(found.clone(), &episodes, false),
+        (Status::Available, found)
+    );
+}
+
+#[test]
+fn an_anime_is_suggested_episodes_only_where_numbered_as_the_record_is() {
+    let found = vec![suggestion("00001", 1, 1), suggestion("00002", 1, 2)];
+    let tmdb = [numbers("1", "1", true), numbers("1", "2", true)];
+    assert_eq!(
+        suggestions_in_series_numbering(found.clone(), &tmdb, true),
+        (Status::Available, found.clone())
+    );
+    // Numbered by TVDB: agreement cannot be shown, so nothing at all.
+    let tvdb = [numbers("1", "1", false), numbers("1", "2", false)];
+    assert_eq!(
+        suggestions_in_series_numbering(found.clone(), &tvdb, true),
+        (Status::NumberingUnconfirmed, Vec::new())
+    );
+    // One pair the series does not have: its numbering differs.
+    let short = [numbers("1", "1", true)];
+    assert_eq!(
+        suggestions_in_series_numbering(found, &short, true),
+        (Status::NumberingUnconfirmed, Vec::new())
+    );
+}
+
+#[test]
+fn a_pair_naming_two_episodes_or_none_is_suggested_nothing() {
+    let found = vec![
+        suggestion("00001", 1, 1),
+        suggestion("00002", 1, 2),
+        suggestion("00003", 2, 9),
+    ];
+    let episodes = [
+        numbers("1", "1", false),
+        numbers("1", "2", false),
+        numbers("01", "02", false),
+    ];
+    assert_eq!(
+        suggestions_in_series_numbering(found, &episodes, false),
+        (Status::Available, vec![suggestion("00001", 1, 1)])
+    );
+    // The same for an anime numbered by TMDB: refused whole.
+    let found = vec![suggestion("00001", 1, 1), suggestion("00002", 1, 2)];
+    let episodes = [
+        numbers("1", "1", true),
+        numbers("1", "2", true),
+        numbers("1", "2", true),
+    ];
+    assert_eq!(
+        suggestions_in_series_numbering(found, &episodes, true),
+        (Status::NumberingUnconfirmed, Vec::new())
+    );
 }
 
 #[test]

@@ -17024,6 +17024,8 @@ const cs: LocaleDictionary = {
     "Návrhy z TheDiscDB nejsou k dispozici: tento seriál nemá ve Scryeru žádné ID TMDB ani IMDb.",
   "optical.suggestions.unavailable":
     "TheDiscDB není dostupná. Dotaz se zopakuje při příštím otevření tohoto importu.",
+  "optical.suggestions.numberingUnconfirmed":
+    "TheDiscDB čísluje epizody stejně jako TMDB. Scryer nemůže potvrdit, že toto anime je číslováno stejně, proto nic nenavrhuje.",
   "optical.suggestions.available":
     "TheDiscDB navrhuje epizody pro tituly tohoto disku. Nic se nepropojí, dokud návrh nepřijmete.",
   "optical.suggestions.noMatch":

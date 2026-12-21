@@ -15501,6 +15501,8 @@ const zh_CN: LocaleDictionary = {
     "TheDiscDB 建议不可用：此剧集在 Scryer 中没有 TMDB 或 IMDb ID。",
   "optical.suggestions.unavailable":
     "无法连接 TheDiscDB。下次打开此导入时会再次查询。",
+  "optical.suggestions.numberingUnconfirmed":
+    "TheDiscDB 按 TMDB 的方式为剧集编号。Scryer 无法确认这部动画的编号方式相同，因此不提供建议。",
   "optical.suggestions.available":
     "TheDiscDB 为此光盘的标题建议了剧集。在你接受建议之前，不会关联任何内容。",
   "optical.suggestions.noMatch":

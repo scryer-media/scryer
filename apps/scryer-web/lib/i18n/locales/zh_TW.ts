@@ -15543,6 +15543,8 @@ const zh_TW: LocaleDictionary = {
     "TheDiscDB 建議無法使用：此影集在 Scryer 中沒有 TMDB 或 IMDb ID。",
   "optical.suggestions.unavailable":
     "無法連線至 TheDiscDB。下次開啟此匯入時會再次查詢。",
+  "optical.suggestions.numberingUnconfirmed":
+    "TheDiscDB 依 TMDB 的方式為集數編號。Scryer 無法確認這部動畫的編號方式相同，因此不提供建議。",
   "optical.suggestions.available":
     "TheDiscDB 為此光碟的標題建議了集數。在您接受建議之前，不會連結任何內容。",
   "optical.suggestions.noMatch":

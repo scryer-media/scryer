@@ -17257,6 +17257,8 @@ const nb: LocaleDictionary = {
     "Forslag fra TheDiscDB er ikke tilgjengelige: denne serien har ingen TMDB- eller IMDb-ID i Scryer.",
   "optical.suggestions.unavailable":
     "TheDiscDB kunne ikke nås. Det spørres igjen neste gang denne importen åpnes.",
+  "optical.suggestions.numberingUnconfirmed":
+    "TheDiscDB nummererer episoder slik TMDB gjør. Scryer kan ikke bekrefte at denne animeen er nummerert på samme måte, så ingenting foreslås.",
   "optical.suggestions.available":
     "TheDiscDB foreslår episoder for titlene på platen. Ingenting kobles før du godtar et forslag.",
   "optical.suggestions.noMatch":

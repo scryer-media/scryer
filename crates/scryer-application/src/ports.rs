@@ -1116,6 +1116,17 @@ pub struct DiscoveryFacetRecord {
     pub local_count: Option<i64>,
 }
 
+/// One episode's numbers as its title's catalog holds them, read without
+/// the rest of the row: [`ShowRepository::list_episode_numbers`].
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct EpisodeNumbers {
+    pub season_number: Option<String>,
+    pub episode_number: Option<String>,
+    /// Whether the episode carries TMDB's episode id: the episodes of a
+    /// series numbered by TMDB do, those numbered by TVDB do not.
+    pub tmdb_numbered: bool,
+}
+
 #[derive(Clone, Debug)]
 pub struct EpisodeImageUrlUpdate {
     pub episode_id: String,
@@ -5110,6 +5121,21 @@ pub trait ShowRepository: Send + Sync {
         Ok(episodes)
     }
     async fn list_episodes_for_title(&self, title_id: &str) -> AppResult<Vec<Episode>>;
+    /// The season and episode numbers of every episode of `title_id`, and
+    /// whether each is numbered by TMDB. The default decodes every episode;
+    /// SQL stores override it with a read of those columns alone.
+    async fn list_episode_numbers(&self, title_id: &str) -> AppResult<Vec<EpisodeNumbers>> {
+        Ok(self
+            .list_episodes_for_title(title_id)
+            .await?
+            .into_iter()
+            .map(|episode| EpisodeNumbers {
+                tmdb_numbered: episode.tmdb_id.is_some(),
+                season_number: episode.season_number,
+                episode_number: episode.episode_number,
+            })
+            .collect())
+    }
     /// Each season of `title_id` with the shortest runtime, in seconds, of
     /// its episodes whose runtime is known and above zero: the season number
     /// as stored, once per season. A season with no such episode is absent.
