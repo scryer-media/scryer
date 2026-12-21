@@ -3217,7 +3217,7 @@ mod tests {
             let encoded = serde_json::to_vec_pretty(&corpus).expect("serialize fixture corpus");
             std::fs::write(path, encoded).expect("write fixture corpus");
         }
-        assert_eq!(corpus.len(), 23);
+        assert_eq!(corpus.len(), 22);
         assert_eq!(
             corpus[5]["variables"]["movieTvdbIds"]
                 .as_array()
@@ -3231,7 +3231,7 @@ mod tests {
             Some(50)
         );
         assert_eq!(
-            corpus[20]["query"]
+            corpus[19]["query"]
                 .as_str()
                 .expect("movie query")
                 .matches(": movie(")
@@ -3239,7 +3239,7 @@ mod tests {
             100
         );
         assert_eq!(
-            corpus[21]["query"]
+            corpus[20]["query"]
                 .as_str()
                 .expect("series query")
                 .matches(": series(")
@@ -3247,12 +3247,12 @@ mod tests {
             100
         );
         assert_eq!(
-            corpus[22]["query"]
+            corpus[21]["query"]
                 .as_str()
                 .expect("combined query")
                 .matches(": movie(")
                 .count()
-                + corpus[22]["query"]
+                + corpus[21]["query"]
                     .as_str()
                     .expect("combined query")
                     .matches(": series(")
