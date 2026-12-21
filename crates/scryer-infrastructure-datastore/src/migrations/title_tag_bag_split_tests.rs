@@ -346,20 +346,20 @@ async fn title_bag_split_scale() {
             );
             rows.push((format!("title-{i:06}"), synthetic_bag(i)));
         }
-        let mut query = sqlx::query(&sql);
+        let mut query = sqlx::query(sqlx::AssertSqlSafe(sql));
         for (id, bag) in &rows {
             query = query.bind(id).bind(id).bind(bag);
         }
         query.execute(&mut *tx).await.unwrap();
     }
-    sqlx::raw_sql(&format!(
+    sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
         "WITH RECURSIVE n(i) AS (SELECT 0 UNION ALL SELECT i + 1 FROM n WHERE i < {last_file})
          INSERT INTO media_files (id, title_id, file_path, size_bytes, created_at)
          SELECT 'file-' || i, printf('title-%06d', i % {TITLES}), '/fixture/' || i || '.mkv',
                 1, '2026-01-01T00:00:00Z'
            FROM n;",
         last_file = FILES - 1
-    ))
+    )))
     .execute(&mut *tx)
     .await
     .unwrap();
