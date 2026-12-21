@@ -8,11 +8,11 @@ publish = false
 
 [dependencies]
 scryer-plugin-sdk = { version = "3.20.0", path = "../scryer-plugin-sdk" }
+scryer-codec = { path = "../scryer-codec" }
 httpdate = "1"
 quick-xml = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
-sonic-rs = { workspace = true }
 unicode-normalization = "0.1"
 url = "2"
 

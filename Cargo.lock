@@ -6536,10 +6536,10 @@ dependencies = [
  "http",
  "httpdate",
  "quick-xml",
+ "scryer-codec",
  "scryer-plugin-sdk",
  "serde",
  "serde_json",
- "sonic-rs",
  "unicode-normalization",
  "url",
 ]

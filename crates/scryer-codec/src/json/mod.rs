@@ -68,7 +68,7 @@ mod stream;
 mod write;
 
 use serde::Deserialize;
-use serde::de::IgnoredAny;
+use serde::de::{DeserializeSeed, IgnoredAny};
 
 pub use error::{CountLimit, JsonError, JsonErrorKind, StreamShape};
 pub use stream::{ArrayItems, array_items, array_items_at};
@@ -205,6 +205,18 @@ pub fn from_str_bounded<'a, T: Deserialize<'a>>(
     decode(text, limits)
 }
 
+/// Decode one JSON document from `text` through `seed` within `limits`. The
+/// seed may borrow from `text` and may hand parts of it on (a feed's items,
+/// say) as they are read, so nothing of the document is held twice.
+pub fn from_str_seed_bounded<'a, S: DeserializeSeed<'a>>(
+    text: &'a str,
+    seed: S,
+    limits: Limits,
+) -> Result<S::Value, JsonError> {
+    check_size(text.len(), limits)?;
+    decode_seed_within(text, seed, &limits.budget(SONIC_MAX_DEPTH, 0))
+}
+
 fn decode<'a, T: Deserialize<'a>>(text: &'a str, limits: Limits) -> Result<T, JsonError> {
     decode_within(text, &limits.budget(SONIC_MAX_DEPTH, 0))
 }
@@ -215,8 +227,17 @@ pub(crate) fn decode_within<'a, T: Deserialize<'a>>(
     text: &'a str,
     budget: &Budget,
 ) -> Result<T, JsonError> {
+    decode_seed_within(text, std::marker::PhantomData::<T>, budget)
+}
+
+/// [`decode_within`] through a seed.
+fn decode_seed_within<'a, S: DeserializeSeed<'a>>(
+    text: &'a str,
+    seed: S,
+    budget: &Budget,
+) -> Result<S::Value, JsonError> {
     let mut de = sonic_rs::Deserializer::from_str(text);
-    let value = match T::deserialize(Guarded::new(&mut de, budget)) {
+    let value = match seed.deserialize(Guarded::new(&mut de, budget)) {
         Ok(value) => value,
         Err(error) => {
             let error = JsonError::from_sonic(error);

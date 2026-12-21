@@ -184,13 +184,13 @@ pub fn torznab_metadata_extractor(
     if !genres.is_empty() {
         extra.insert(
             "genres".to_string(),
-            serde_json::to_value(dedupe(genres)).unwrap_or_default(),
+            serde_json::Value::from(dedupe(genres)),
         );
     }
     if !tags.is_empty() {
         extra.insert(
             "tags".to_string(),
-            serde_json::to_value(dedupe(tags)).unwrap_or_default(),
+            serde_json::Value::from(dedupe(tags)),
         );
     }
 

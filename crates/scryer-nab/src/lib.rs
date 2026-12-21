@@ -1,10 +1,9 @@
 //! Newznab and Torznab protocol engine.
 //!
-//! One engine serves Scryer's native indexer backend and the indexer plugins
-//! built on it. Every operation runs against a [`NabContext`] the caller
-//! passes in: HTTP, clocks, the operation deadline, configuration, the
-//! provider profile, state and logging all come from there, never from a
-//! process-wide runtime.
+//! The engine behind Scryer's native Newznab and Torznab indexers. Every
+//! operation runs against a [`NabContext`] the caller passes in: HTTP,
+//! clocks, the operation deadline, configuration, the provider profile,
+//! state and logging all come from there, never from a process-wide runtime.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::time::{Duration, UNIX_EPOCH};
@@ -387,12 +386,6 @@ fn request_interval_from_config(value: Option<&str>) -> Duration {
         .filter(|interval_ms| *interval_ms > 0)
         .map(Duration::from_millis)
         .unwrap_or_else(|| Duration::from_millis(DEFAULT_REQUEST_INTERVAL_MS))
-}
-
-pub fn encode_request_parameters(parameters: &BTreeMap<String, String>) -> String {
-    url::form_urlencoded::Serializer::new(String::new())
-        .extend_pairs(parameters)
-        .finish()
 }
 
 /// Returns the standard config field declarations for Newznab-family plugins.
@@ -1223,22 +1216,6 @@ async fn search_with_paging<C: NabContext>(
     }
 
     completed_search_response(ctx, config, all_results, &last_limits, None)
-}
-
-/// Run a plain `t=search` with the request's text and categories, one request
-/// per page.
-///
-/// The text goes out as the user wrote it apart from whitespace and `&`: the
-/// categories only filter, they never change the search mode, and no title
-/// cleaning or context stripping applies. This is the shape Prowlarr's manual
-/// search sends.
-pub async fn execute_raw_search<C: NabContext>(
-    ctx: &C,
-    config: &NewznabConfig,
-    req: &SearchRequest,
-    extract_fn: MetadataExtractor,
-) -> Result<SearchResponse, Error> {
-    raw_search_with_paging(ctx, config, req, extract_fn, SearchPaging::Accumulate).await
 }
 
 fn raw_query_for_request(req: &SearchRequest) -> String {
@@ -3369,7 +3346,7 @@ pub fn reserve_hit_budget_uses<C: NabContext>(
 
         state.hourly_count = state.hourly_count.saturating_add(uses);
         state.daily_count = state.daily_count.saturating_add(uses);
-        let replacement = serde_json::to_vec(&state)
+        let replacement = codec::encode_json(&state)
             .map_err(|error| Error::State(StateError::EncodeHitBudget(error)))?;
         if ctx.state_cas(&budget.var_key, expected.as_deref(), Some(&replacement)) {
             snapshot.hourly_count = state.hourly_count;
@@ -4556,14 +4533,6 @@ async fn newznab_categories<C: NabContext>(ctx: &C) -> serde_json::Value {
     })
 }
 
-/// Fetch category options using the owning plugin's normalized configuration.
-pub async fn newznab_categories_with_config<C: NabContext>(
-    ctx: &C,
-    config: &NewznabConfig,
-) -> serde_json::Value {
-    serde_json::json!({ "options": category_options(fetch_categories(ctx, config).await.ok()) })
-}
-
 async fn fetch_categories<C: NabContext>(
     ctx: &C,
     config: &NewznabConfig,
@@ -4672,7 +4641,7 @@ fn remember_search_caps<C: NabContext>(
         expires_at: now.saturating_add(ttl_seconds),
         searching,
     };
-    let Ok(encoded) = serde_json::to_vec(&record) else {
+    let Ok(encoded) = codec::encode_json(&record) else {
         return;
     };
     // One attempt is enough: a concurrent search that won the swap stored the
