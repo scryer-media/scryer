@@ -19,6 +19,89 @@ fn comparison(id: &str, worker_id: &str) -> Comparison {
         reason: None,
         error_output: None,
         slot: None,
+        timer: None,
+    }
+}
+
+/// A task that would run for good, and its handle.
+fn endless_timer() -> tokio::task::JoinHandle<()> {
+    tokio::spawn(std::future::pending::<()>())
+}
+
+/// Whether `task` was stopped, rather than having ended or still running.
+async fn stopped(task: tokio::task::JoinHandle<()>) -> bool {
+    tokio::time::timeout(std::time::Duration::from_secs(30), task)
+        .await
+        .expect("a stopped timer task ends")
+        .is_err_and(|error| error.is_cancelled())
+}
+
+/// A comparison's timer goes with it: replacing the comparison, taking it
+/// out, or giving it its next timer stops the one it had.
+#[tokio::test]
+async fn a_comparison_owns_its_timer_task() {
+    let compares = Comparisons::default();
+    let first = compare_id();
+    compares.replace("user-1", comparison(&first, "worker-1"));
+    let deadline = endless_timer();
+    compares.set_timer(&first, deadline.abort_handle(), true);
+    // The next timer replaces the deadline.
+    let expiry = endless_timer();
+    compares.set_timer(&first, expiry.abort_handle(), false);
+    assert!(stopped(deadline).await);
+    // A new comparison for the user replaces this one and its timer.
+    let replaced = compares
+        .replace("user-1", comparison(&compare_id(), "worker-1"))
+        .expect("the earlier comparison");
+    drop(replaced);
+    assert!(stopped(expiry).await);
+
+    let second = compare_id();
+    compares.replace("user-2", comparison(&second, "worker-2"));
+    let timer = endless_timer();
+    compares.set_timer(&second, timer.abort_handle(), false);
+    drop(compares.take(&second));
+    assert!(stopped(timer).await);
+}
+
+/// A deadline timer is kept only by a comparison still running, and one no
+/// comparison takes is stopped at once.
+#[tokio::test]
+async fn a_timer_no_comparison_takes_is_stopped() {
+    let compares = Comparisons::default();
+    let ended = compare_id();
+    compares.replace("user-1", comparison(&ended, "worker-1"));
+    assert!(compares.end(
+        None,
+        &ended,
+        Ending::Failed {
+            reason: refusal::NO_ANSWER.to_string(),
+            error_output: None,
+        },
+    ));
+    let late_deadline = endless_timer();
+    compares.set_timer(&ended, late_deadline.abort_handle(), true);
+    assert!(stopped(late_deadline).await);
+    let gone = endless_timer();
+    compares.set_timer(&compare_id(), gone.abort_handle(), false);
+    assert!(stopped(gone).await);
+}
+
+/// Shutdown stops every comparison's timer.
+#[tokio::test]
+async fn shutdown_stops_every_comparison_timer() {
+    let compares = Comparisons::default();
+    let mut timers = Vec::new();
+    for user in ["user-1", "user-2"] {
+        let id = compare_id();
+        compares.replace(user, comparison(&id, "worker-1"));
+        let timer = endless_timer();
+        compares.set_timer(&id, timer.abort_handle(), true);
+        timers.push(timer);
+    }
+    compares.stop_timers();
+    for timer in timers {
+        assert!(stopped(timer).await);
     }
 }
 

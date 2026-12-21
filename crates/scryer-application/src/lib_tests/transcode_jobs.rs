@@ -4979,6 +4979,48 @@ async fn a_file_of_a_facet_turned_off_is_not_queued_by_hand() {
     assert_eq!(job.facet, Some(MediaFacet::Movie));
 }
 
+/// A comparison of a file of a facet turned off for the instance is refused
+/// with the facet's reason before any machine is held.
+#[tokio::test]
+async fn a_comparison_of_a_file_of_a_facet_turned_off_is_refused() {
+    let f = fixture();
+    let file = faceted_file(&f, "synthetic-anime", MediaFacet::Anime).await;
+    super::facet_disabled_jobs::set_disabled_facets(&f.app, &[MediaFacet::Anime]).await;
+
+    let refused = f
+        .app
+        .start_transcode_comparison(
+            &f.admin,
+            crate::transcoding::compare::ComparisonRequest {
+                media_file_id: file,
+                profile: TranscodeProfileDraft {
+                    name: "Synthetic".to_string(),
+                    kind: crate::transcode_profiles::TranscodeProfileKind::Encode,
+                    level: Some(crate::transcode_profiles::TranscodeLevel::Intermediate),
+                    video: Some(simple_video()),
+                    audio: Some(simple_audio()),
+                    expert: None,
+                },
+                start_seconds: 0.0,
+                machine: crate::transcode_profiles::arguments_test::TestMachine::ScryerFfmpeg,
+            },
+        )
+        .await
+        .expect_err("refused");
+    assert_eq!(
+        refused.validation_reason(),
+        Some(crate::error_reasons::settings::FACET_DISABLED)
+    );
+    assert!(
+        f.app
+            .transcode_comparison(&f.admin)
+            .await
+            .expect("read")
+            .is_none(),
+        "no comparison was started"
+    );
+}
+
 /// A rule's batch refuses only the files of a facet turned off, with the
 /// facet's reason, and queues the rest.
 #[tokio::test]

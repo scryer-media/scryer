@@ -166,6 +166,29 @@ struct Comparison {
     error_output: Option<String>,
     /// The worker held while the comparison runs.
     slot: Option<TrialSlot>,
+    /// The task that ends the comparison at its deadline while it runs, or
+    /// removes it once it has been kept long enough. It goes with the
+    /// comparison: replacing or removing the comparison stops it.
+    timer: Option<OwnedTimer>,
+}
+
+/// A timer task the comparison store owns: dropping it stops the task.
+struct OwnedTimer(Option<tokio::task::AbortHandle>);
+
+impl OwnedTimer {
+    /// Let the task run on without its owner, for the task itself, which
+    /// removes the comparison that owns it.
+    fn disarm(mut self) {
+        self.0 = None;
+    }
+}
+
+impl Drop for OwnedTimer {
+    fn drop(&mut self) {
+        if let Some(handle) = self.0.take() {
+            handle.abort();
+        }
+    }
 }
 
 impl Comparison {
@@ -256,6 +279,32 @@ impl Comparisons {
             .by_user
             .get(user)
             .map(|comparison| comparison.worker_id.clone())
+    }
+
+    /// Give the comparison `id` the timer task `handle`, stopping the one it
+    /// had. With `while_running`, only a comparison still running takes it.
+    /// A timer no comparison takes is stopped at once.
+    fn set_timer(&self, id: &str, handle: tokio::task::AbortHandle, while_running: bool) {
+        let timer = OwnedTimer(Some(handle));
+        let mut inner = self.lock();
+        let Some(user) = inner.users.get(id).cloned() else {
+            return;
+        };
+        if let Some(comparison) = inner
+            .by_user
+            .get_mut(&user)
+            .filter(|comparison| !while_running || comparison.state == ComparisonState::Running)
+        {
+            comparison.timer = Some(timer);
+        }
+    }
+
+    /// Stop every comparison's timer task, for shutdown.
+    pub(crate) fn stop_timers(&self) {
+        let mut inner = self.lock();
+        for comparison in inner.by_user.values_mut() {
+            comparison.timer = None;
+        }
     }
 
     fn view_of(&self, user_id: &str) -> Option<TranscodeComparison> {
@@ -497,6 +546,21 @@ impl AppUseCase {
                     format!("media file {}", request.media_file_id),
                 )
             })?;
+        // A file of a facet turned off for the instance is frozen: no
+        // encode starts for it, as no job is queued for it.
+        let facet = self
+            .services
+            .catalog
+            .titles
+            .list_title_content_signals(std::slice::from_ref(&file.title_id))
+            .await?
+            .into_iter()
+            .next()
+            .map(|signals| signals.facet);
+        if let Some(facet) = &facet {
+            self.ensure_facet_enabled(facet, "Transcoding a file")
+                .await?;
+        }
         // The settings are checked as a save checks them, and nothing is
         // stored: the comparison is of the form as it stands.
         let draft = request.profile.clone().normalized();
@@ -636,6 +700,7 @@ impl AppUseCase {
             reason: None,
             error_output: None,
             slot: Some(slot),
+            timer: None,
         };
         let view = comparison.view();
         if let Some(old) = queue.compares.replace(&actor.id, comparison) {
@@ -656,10 +721,14 @@ impl AppUseCase {
             return Err(unavailable_refusal(TrialUnavailable::NotConnected));
         }
         let app = self.clone();
-        tokio::spawn(async move {
+        let timed = id.clone();
+        let deadline = tokio::spawn(async move {
             tokio::time::sleep(COMPARE_DEADLINE).await;
-            app.comparison_timed_out(&id).await;
+            app.comparison_timed_out(&timed).await;
         });
+        // Owned by the comparison: an end, a replacement or a cancel before
+        // the deadline stops it.
+        queue.compares.set_timer(&id, deadline.abort_handle(), true);
         Ok(view)
     }
 
@@ -825,16 +894,24 @@ impl AppUseCase {
     }
 
     /// Remove the comparison `id`, if it is still kept, once [`KEPT_FOR`]
-    /// has passed.
+    /// has passed. The timer is the comparison's own and replaces its
+    /// deadline timer; the deadline task calls this last, with nothing
+    /// after it to stop.
     fn expire_comparison_later(&self, id: &str) {
         let app = self.clone();
-        let id = id.to_string();
-        tokio::spawn(async move {
+        let expired = id.to_string();
+        let expiry = tokio::spawn(async move {
             tokio::time::sleep(KEPT_FOR).await;
-            if let Some(comparison) = app.transcode_queue().compares.take(&id) {
+            if let Some(mut comparison) = app.transcode_queue().compares.take(&expired) {
+                if let Some(timer) = comparison.timer.take() {
+                    timer.disarm();
+                }
                 app.drop_comparison(comparison).await;
             }
         });
+        self.transcode_queue()
+            .compares
+            .set_timer(id, expiry.abort_handle(), false);
     }
 
     /// Stop a comparison taken out of the store, when it still runs, and

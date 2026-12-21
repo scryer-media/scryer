@@ -5301,6 +5301,7 @@ impl AppUseCase {
     /// transcoding off nothing ran here, so no job is marked: one an earlier
     /// start died under must not look cleanly stopped.
     pub async fn stop_transcoding_for_shutdown(&self) {
+        self.transcode_queue().compares.stop_timers();
         if self.transcoding_disabled_by_environment() {
             return;
         }
