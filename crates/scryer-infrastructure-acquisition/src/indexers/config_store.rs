@@ -1538,7 +1538,7 @@ mod tests {
                 .set_last_error_if_unchanged(
                     &initial,
                     Some("caps failed".into()),
-                    Some("INDEXER_CAPS_REFRESH_FAILED".into())
+                    Some(scryer_application::error_reasons::indexer_caps::REFRESH_FAILED.into())
                 )
                 .await
                 .unwrap()
@@ -1546,7 +1546,7 @@ mod tests {
         let caps_failed = store.get_by_id(&initial.id).await.unwrap().unwrap();
         assert_eq!(
             caps_failed.last_error_code.as_deref(),
-            Some("INDEXER_CAPS_REFRESH_FAILED")
+            Some(scryer_application::error_reasons::indexer_caps::REFRESH_FAILED)
         );
         assert!(
             store

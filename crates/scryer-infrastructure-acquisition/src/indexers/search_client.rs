@@ -5722,8 +5722,17 @@ impl MultiIndexerSearchClient {
         if !config.enable_auto_search {
             return false;
         }
-        if config.last_error_code.as_deref() == Some("INDEXER_CAPS_REFRESH_FAILED") {
-            return false;
+        // A failed caps refresh keeps the indexer out of automatic search
+        // until its health recovers.
+        match super::last_error_code::IndexerLastErrorCode::of(config) {
+            Some(super::last_error_code::IndexerLastErrorCode::CapsRefreshFailed) => {
+                return false;
+            }
+            Some(
+                super::last_error_code::IndexerLastErrorCode::CapsRefreshDeferred
+                | super::last_error_code::IndexerLastErrorCode::Unknown,
+            )
+            | None => {}
         }
 
         let Some(raw) = config.managed_metadata_json.as_deref() else {
@@ -15642,7 +15651,8 @@ mod tests {
         let calls = Arc::new(AtomicUsize::new(0));
         let mut unhealthy = mock_indexer_config();
         unhealthy.last_error_message = Some("diagnostic wording may change".into());
-        unhealthy.last_error_code = Some("INDEXER_CAPS_REFRESH_FAILED".into());
+        unhealthy.last_error_code =
+            Some(scryer_application::error_reasons::indexer_caps::REFRESH_FAILED.into());
         let client = MultiIndexerSearchClient::new(
             Arc::new(MockIndexerConfigRepository {
                 configs: vec![unhealthy],
