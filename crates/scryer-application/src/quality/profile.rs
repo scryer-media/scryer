@@ -553,17 +553,17 @@ struct RawQualityProfileCriteria {
     #[serde(default)]
     allow_unknown_quality: bool,
     #[serde(default)]
-    source_allowlist: Vec<String>,
+    source_allowlist: TokenList<ReleaseSource>,
     #[serde(default)]
-    source_blocklist: Vec<String>,
+    source_blocklist: TokenList<ReleaseSource>,
     #[serde(default)]
-    video_codec_allowlist: Vec<String>,
+    video_codec_allowlist: TokenList<VideoCodec>,
     #[serde(default)]
-    video_codec_blocklist: Vec<String>,
+    video_codec_blocklist: TokenList<VideoCodec>,
     #[serde(default)]
-    audio_codec_allowlist: Vec<String>,
+    audio_codec_allowlist: TokenList<AudioCodec>,
     #[serde(default)]
-    audio_codec_blocklist: Vec<String>,
+    audio_codec_blocklist: TokenList<AudioCodec>,
     #[serde(default)]
     atmos_preferred: bool,
     #[serde(default)]
@@ -817,27 +817,21 @@ fn quality_profile_from_raw(
             quality_tiers,
             archival_quality,
             allow_unknown_quality: criteria.allow_unknown_quality,
-            source_allowlist: normalize_source_list(
-                criteria.source_allowlist,
-                "criteria.source_allowlist",
-            )?,
-            source_blocklist: normalize_source_list(
-                criteria.source_blocklist,
-                "criteria.source_blocklist",
-            )?,
-            video_codec_allowlist: normalize_codec_list(
+            source_allowlist: token_list(criteria.source_allowlist, "criteria.source_allowlist")?,
+            source_blocklist: token_list(criteria.source_blocklist, "criteria.source_blocklist")?,
+            video_codec_allowlist: token_list(
                 criteria.video_codec_allowlist,
                 "criteria.video_codec_allowlist",
             )?,
-            video_codec_blocklist: normalize_codec_list(
+            video_codec_blocklist: token_list(
                 criteria.video_codec_blocklist,
                 "criteria.video_codec_blocklist",
             )?,
-            audio_codec_allowlist: normalize_audio_codec_list(
+            audio_codec_allowlist: token_list(
                 criteria.audio_codec_allowlist,
                 "criteria.audio_codec_allowlist",
             )?,
-            audio_codec_blocklist: normalize_audio_codec_list(
+            audio_codec_blocklist: token_list(
                 criteria.audio_codec_blocklist,
                 "criteria.audio_codec_blocklist",
             )?,
@@ -970,46 +964,77 @@ fn invalid_profile_codec(field: &str, value: &str) -> QualityProfileDecodeError 
     }
 }
 
-fn normalize_source_list(
-    values: Vec<String>,
-    field: &str,
-) -> Result<Vec<ReleaseSource>, QualityProfileDecodeError> {
-    values
-        .into_iter()
-        .map(|value| {
-            let trimmed = value.trim().to_string();
-            ReleaseSource::parse(trimmed.as_str())
-                .ok_or_else(|| invalid_profile_codec(field, trimmed.as_str()))
-        })
-        .collect()
+/// A name a profile list holds, read with the type's own parser.
+trait ProfileToken: Sized {
+    fn parse_token(value: &str) -> Option<Self>;
 }
 
-fn normalize_codec_list(
-    values: Vec<String>,
-    field: &str,
-) -> Result<Vec<VideoCodec>, QualityProfileDecodeError> {
-    values
-        .into_iter()
-        .map(|value| {
-            let trimmed = value.trim().to_string();
-            VideoCodec::parse(trimmed.as_str())
-                .ok_or_else(|| invalid_profile_codec(field, trimmed.as_str()))
-        })
-        .collect()
+impl ProfileToken for ReleaseSource {
+    fn parse_token(value: &str) -> Option<Self> {
+        ReleaseSource::parse(value)
+    }
 }
 
-fn normalize_audio_codec_list(
-    values: Vec<String>,
-    field: &str,
-) -> Result<Vec<AudioCodec>, QualityProfileDecodeError> {
-    values
-        .into_iter()
-        .map(|value| {
-            let trimmed = value.trim().to_string();
-            AudioCodec::parse(trimmed.as_str())
-                .ok_or_else(|| invalid_profile_codec(field, trimmed.as_str()))
-        })
-        .collect()
+impl ProfileToken for VideoCodec {
+    fn parse_token(value: &str) -> Option<Self> {
+        VideoCodec::parse(value)
+    }
+}
+
+impl ProfileToken for AudioCodec {
+    fn parse_token(value: &str) -> Option<Self> {
+        AudioCodec::parse(value)
+    }
+}
+
+/// A list of names parsed as they are decoded, each trimmed first, or the
+/// first name no variant matches. Every element must be a string; the rest
+/// of a list after an unknown name is still read, so a later element of the
+/// wrong type still refuses the document.
+#[derive(Debug)]
+struct TokenList<T>(Result<Vec<T>, String>);
+
+impl<T> Default for TokenList<T> {
+    fn default() -> Self {
+        Self(Ok(Vec::new()))
+    }
+}
+
+impl<'de, T: ProfileToken> Deserialize<'de> for TokenList<T> {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        struct TokenListVisitor<T>(std::marker::PhantomData<T>);
+
+        impl<'de, T: ProfileToken> serde::de::Visitor<'de> for TokenListVisitor<T> {
+            type Value = TokenList<T>;
+
+            fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                formatter.write_str("a list of names")
+            }
+
+            fn visit_seq<A: serde::de::SeqAccess<'de>>(
+                self,
+                mut seq: A,
+            ) -> Result<Self::Value, A::Error> {
+                let mut list = Ok(Vec::new());
+                while let Some(text) = seq.next_element::<crate::json_lenient::Text<'de>>()? {
+                    if let Ok(values) = &mut list {
+                        let trimmed = text.0.trim();
+                        match T::parse_token(trimmed) {
+                            Some(value) => values.push(value),
+                            None => list = Err(trimmed.to_string()),
+                        }
+                    }
+                }
+                Ok(TokenList(list))
+            }
+        }
+
+        deserializer.deserialize_seq(TokenListVisitor(std::marker::PhantomData))
+    }
+}
+
+fn token_list<T>(list: TokenList<T>, field: &str) -> Result<Vec<T>, QualityProfileDecodeError> {
+    list.0.map_err(|value| invalid_profile_codec(field, &value))
 }
 
 fn normalized_audio_codecs(release: &ParsedReleaseMetadata) -> Vec<AudioCodec> {
@@ -1722,6 +1747,48 @@ mod tests {
             QualityProfile::parse("{not json"),
             Err(QualityProfileDecodeError::Json(_))
         ));
+    }
+
+    #[test]
+    fn profile_lists_read_as_enums_and_refuse_the_first_unknown_name() {
+        let profile = QualityProfile::parse(
+            r#"{"id":"example","name":"Example","criteria":{
+                "source_allowlist":[" bluray ","WEB-DL"],
+                "video_codec_blocklist":["x265"],
+                "audio_codec_allowlist":[]}}"#,
+        )
+        .expect("profile");
+        assert_eq!(
+            profile.criteria.source_allowlist,
+            vec![ReleaseSource::BluRay, ReleaseSource::WebDl]
+        );
+        assert_eq!(
+            profile.criteria.video_codec_blocklist,
+            vec![VideoCodec::H265]
+        );
+        let unknown = QualityProfile::parse(
+            r#"{"id":"example","name":"Example","criteria":{
+                "audio_codec_blocklist":["AAC"," NOT-A-CODEC ","ALSO-NOT"]}}"#,
+        )
+        .expect_err("an unknown codec is refused");
+        assert!(matches!(
+            &unknown,
+            QualityProfileDecodeError::InvalidValue { field, value }
+                if field == "criteria.audio_codec_blocklist" && value == "NOT-A-CODEC"
+        ));
+        for refused in [
+            r#"{"id":"e","name":"E","criteria":{"source_allowlist":["NOT-A-SOURCE",5]}}"#,
+            r#"{"id":"e","name":"E","criteria":{"source_allowlist":null}}"#,
+            r#"{"id":"e","name":"E","criteria":{"source_allowlist":"bluray"}}"#,
+        ] {
+            assert!(
+                matches!(
+                    QualityProfile::parse(refused),
+                    Err(QualityProfileDecodeError::Json(_))
+                ),
+                "{refused}"
+            );
+        }
     }
     use crate::release_parser::{parse_release_metadata, parse_release_metadata_for_target};
     use crate::scoring_weights::{ScoringOverrides, ScoringPersona};
