@@ -629,7 +629,11 @@ fn providers_from(body: &SourceBody, not_array: &'static str) -> AppResult<Vec<L
         .filter_map(wire::OptionalObject::into_inner)
         .filter_map(|item| {
             let id = wire::i64_field(&item.id)?;
-            let name = item.name.as_ref().and_then(wire::Scalar::as_str)?.to_string();
+            let name = item
+                .name
+                .as_ref()
+                .and_then(wire::Scalar::as_str)?
+                .to_string();
             let implementation = item
                 .implementation
                 .as_ref()
@@ -963,7 +967,8 @@ impl ExternalArrClient {
                 .filter_map(wire::OptionalObject::into_inner)
                 .filter_map(|item| {
                     let id = wire::i64_field(&item.id)?;
-                    let root_folder_path = item.root_folder_path.as_ref()?.as_str()?.trim().to_string();
+                    let root_folder_path =
+                        item.root_folder_path.as_ref()?.as_str()?.trim().to_string();
                     if root_folder_path.is_empty() {
                         return None;
                     }
@@ -1012,7 +1017,8 @@ impl ExternalArrClient {
                 .filter_map(wire::OptionalObject::into_inner)
                 .filter_map(|item| {
                     let id = wire::i64_field(&item.id)?;
-                    let root_folder_path = item.root_folder_path.as_ref()?.as_str()?.trim().to_string();
+                    let root_folder_path =
+                        item.root_folder_path.as_ref()?.as_str()?.trim().to_string();
                     if root_folder_path.is_empty() {
                         return None;
                     }
@@ -1046,8 +1052,10 @@ impl ExternalArrClient {
                             .statistics
                             .and_then(wire::OptionalObject::into_inner)
                             .map_or_default(|statistics| ArrSeriesStatistics {
-                                total_episode_count: wire::i32_field(&statistics.total_episode_count)
-                                    .or_else(|| wire::i32_field(&statistics.episode_count)),
+                                total_episode_count: wire::i32_field(
+                                    &statistics.total_episode_count,
+                                )
+                                .or_else(|| wire::i32_field(&statistics.episode_count)),
                                 monitored_episode_count: wire::i32_field(
                                     &statistics.monitored_episode_count,
                                 ),
@@ -1089,7 +1097,10 @@ impl ExternalArrClient {
                         tvdb_id: wire::str_or_number(&item.tvdb_id),
                         season_number,
                         episode_number,
-                        file_path: arr_nested_file_path(item.episode_file.as_ref(), series_path.as_deref()),
+                        file_path: arr_nested_file_path(
+                            item.episode_file.as_ref(),
+                            series_path.as_deref(),
+                        ),
                         file_evidence: files::embedded_file_parts(
                             item.episode_file.as_ref(),
                             wire::positive_id(&item.episode_file_id),
@@ -2221,7 +2232,10 @@ mod source_client_tests {
             let address = body.as_ptr() as usize;
             runtime
                 .block_on(super::read_source_body(body, len, move |body| {
-                    Ok((std::thread::current().id(), body.as_ptr() as usize == address))
+                    Ok((
+                        std::thread::current().id(),
+                        body.as_ptr() as usize == address,
+                    ))
                 }))
                 .expect("read")
         };
@@ -2261,7 +2275,10 @@ mod source_client_tests {
         let profiles = r#"[{"id": 4, "name": "Synthetic Profile"}]"#;
         let read = |groups: String, profiles: String| async move {
             let server = maintainerr_server("").await;
-            for (route, body) in [("/api/rules", groups), ("/api/servarr/radarr/2/profiles", profiles)] {
+            for (route, body) in [
+                ("/api/rules", groups),
+                ("/api/servarr/radarr/2/profiles", profiles),
+            ] {
                 Mock::given(method("GET"))
                     .and(path(route))
                     .respond_with(ResponseTemplate::new(200).set_body_string(body))

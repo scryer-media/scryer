@@ -3892,8 +3892,8 @@ mod tests {
             entry_id: Some("entry-0001".into()),
             source_operation_id: Some("operation-0001".into()),
             recycled_at: "2026-05-02T00:00:00Z".into(),
-            original_path: "/library/Synthétic Film \"Cut\" (2020)/Synthetic\tFilm\\Part\u{1} 🎞.mkv"
-                .into(),
+            original_path:
+                "/library/Synthétic Film \"Cut\" (2020)/Synthetic\tFilm\\Part\u{1} 🎞.mkv".into(),
             original_file_id: Some("file-0001".into()),
             size_bytes: u64::MAX,
             title_id: Some("title-0001".into()),
@@ -3924,9 +3924,15 @@ mod tests {
         let written = tokio::fs::read_to_string(manifest_path(tmp.path()))
             .await
             .unwrap();
-        assert_eq!(written, include_str!("testdata/recycle_manifest_pretty.json"));
+        assert_eq!(
+            written,
+            include_str!("testdata/recycle_manifest_pretty.json")
+        );
         assert_eq!(written, serde_json::to_string_pretty(&manifest).unwrap());
-        let read = read_manifest(tmp.path()).await.unwrap().expect("a manifest");
+        let read = read_manifest(tmp.path())
+            .await
+            .unwrap()
+            .expect("a manifest");
         assert_eq!(
             serde_json::to_string(&read).unwrap(),
             serde_json::to_string(&manifest).unwrap()
