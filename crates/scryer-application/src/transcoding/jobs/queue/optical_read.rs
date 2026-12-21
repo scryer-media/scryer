@@ -91,8 +91,41 @@ impl TranscodeQueue {
 pub(super) struct OpticalReadNoted {
     /// When the read's bytes were last written; `None` before the first.
     written: Option<Instant>,
-    /// How far the worker's reader has read, as it last said.
+    /// The furthest the worker's reader said it has read.
     reader: Option<OpticalReaderProgress>,
+    /// Whether the import was written since the reader had read all.
+    reader_done_written: bool,
+}
+
+impl OpticalReadNoted {
+    /// Take what the reader said last. A notice that arrives late, or one of
+    /// a reader that counts a file again, never takes the progress back.
+    /// Returns whether it is news.
+    fn note_reader(&mut self, said: OpticalReaderProgress) -> bool {
+        let further = self.reader.is_none_or(|before| {
+            said.total_bytes != before.total_bytes || said.read_bytes > before.read_bytes
+        });
+        if further {
+            self.reader = Some(said);
+        }
+        further
+    }
+
+    /// Whether the import is to be written now: at most once every
+    /// [`RECEIVED_EVERY`], and at once when the reader has read all, as the
+    /// stage the import shows changes then.
+    fn due(&mut self, now: Instant) -> bool {
+        let read_all = self.reader.is_some_and(|reader| reader.done());
+        let due = (read_all && !self.reader_done_written)
+            || self
+                .written
+                .is_none_or(|written| now.duration_since(written) >= RECEIVED_EVERY);
+        if due {
+            self.written = Some(now);
+            self.reader_done_written = read_all;
+        }
+        due
+    }
 }
 
 /// Bytes the read's current run has received: its accepted pieces.
@@ -440,7 +473,15 @@ impl AppUseCase {
     /// shows it, and the import's bytes received are written at most once
     /// a minute.
     pub(super) async fn optical_piece_recorded(&self, state: &mut QueueState, job: &TranscodeJob) {
-        self.optical_progress_changed(state, job).await;
+        let received = run_received(job);
+        let total = job.optical.as_ref().map_or(0, OpticalRead::total_bytes);
+        let due = state
+            .optical_noted
+            .entry(job.id.clone())
+            .or_default()
+            .due(Instant::now());
+        self.optical_progress_changed(state, &job.id, received, total, due)
+            .await;
     }
 
     /// The worker's reader said how far it has read the disc of a running
@@ -470,34 +511,36 @@ impl AppUseCase {
         {
             return;
         }
-        let job = job.clone();
-        state
-            .optical_noted
-            .entry(job.id.clone())
-            .or_default()
-            .reader = Some(progress);
-        self.optical_progress_changed(&mut state, &job).await;
+        let received = run_received(job);
+        let total = job.optical.as_ref().map_or(0, OpticalRead::total_bytes);
+        let noted = state.optical_noted.entry(job_id.to_string()).or_default();
+        if !noted.note_reader(progress) {
+            return;
+        }
+        let due = noted.due(Instant::now());
+        self.optical_progress_changed(&mut state, job_id, received, total, due)
+            .await;
     }
 
     /// Show a running read's progress on its run, and write it to the
-    /// import when [`RECEIVED_EVERY`] has passed since the last write.
-    async fn optical_progress_changed(&self, state: &mut QueueState, job: &TranscodeJob) {
-        let received = run_received(job);
-        let total = job.optical.as_ref().map_or(0, OpticalRead::total_bytes);
-        let noted = state.optical_noted.entry(job.id.clone()).or_default();
-        let reader = noted.reader;
-        let now = Instant::now();
-        let due = noted
-            .written
-            .is_none_or(|written| now.duration_since(written) >= RECEIVED_EVERY);
-        if due {
-            noted.written = Some(now);
-        }
-        if let Some(run) = state.runs.get_mut(&job.id) {
+    /// import when that is `due`.
+    async fn optical_progress_changed(
+        &self,
+        state: &mut QueueState,
+        job_id: &str,
+        received: u64,
+        total: u64,
+        due: bool,
+    ) {
+        let reader = state
+            .optical_noted
+            .get(job_id)
+            .and_then(|noted| noted.reader);
+        if let Some(run) = state.runs.get_mut(job_id) {
             run.set_progress(run_progress(reader, received, total))
                 .await;
         }
-        if due {
+        if due && let Some(job) = state.jobs.get(job_id) {
             self.change_optical_import_read(
                 job,
                 OpticalImportState::Open,
@@ -1208,6 +1251,36 @@ mod progress_tests {
             read_bytes,
             total_bytes,
         })
+    }
+
+    /// The import is written the moment the reader has read all, however
+    /// short ago the last write was, and then again only once a minute.
+    #[test]
+    fn the_end_of_the_reading_is_written_at_once() {
+        let said = |read: u64| reader(read, 100).expect("progress");
+        let mut noted = OpticalReadNoted::default();
+        let start = Instant::now();
+        assert!(noted.note_reader(said(10)));
+        assert!(noted.due(start));
+        assert!(noted.note_reader(said(60)));
+        assert!(!noted.due(start));
+        assert!(noted.note_reader(said(100)));
+        assert!(noted.due(start), "the stage shown changes now");
+        assert!(!noted.due(start));
+        assert!(noted.due(start + RECEIVED_EVERY));
+    }
+
+    #[test]
+    fn a_late_notice_does_not_take_the_reading_back() {
+        let said = |read: u64, total: u64| reader(read, total).expect("progress");
+        let mut noted = OpticalReadNoted::default();
+        assert!(noted.note_reader(said(60, 100)));
+        assert!(!noted.note_reader(said(40, 100)));
+        assert!(!noted.note_reader(said(60, 100)));
+        assert_eq!(noted.reader, reader(60, 100));
+        // Another reader reads another amount.
+        assert!(noted.note_reader(said(5, 90)));
+        assert_eq!(noted.reader, reader(5, 90));
     }
 
     #[test]
