@@ -195,7 +195,7 @@ impl From<scryer_application::BulkQualityProfileSwitchOutcome> for BulkQualityPr
                 .skipped
                 .into_iter()
                 .map(|skip| BulkQualityProfileSwitchSkipPayload {
-                    reason: skip.reason.to_string(),
+                    reason: skip.reason.code().to_string(),
                     count: count(skip.count),
                 })
                 .collect(),

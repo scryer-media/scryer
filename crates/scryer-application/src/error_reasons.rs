@@ -7827,6 +7827,52 @@ mod tests {
     use super::*;
 
     #[test]
+    fn profile_slots_reasons_read_back_and_keep_their_released_codes() {
+        assert_eq!(
+            profile_slots::ProfileSlotsReason::ALL.len(),
+            profile_slots::ALL.len()
+        );
+        for (reason, code) in profile_slots::ProfileSlotsReason::ALL
+            .into_iter()
+            .zip(profile_slots::ALL)
+        {
+            assert_eq!(reason.code(), *code);
+            assert_eq!(
+                profile_slots::ProfileSlotsReason::from_code(code),
+                Some(reason)
+            );
+        }
+        assert_eq!(
+            profile_slots::ProfileSlotsReason::from_code("SYNTHETIC_UNKNOWN_REASON"),
+            None
+        );
+        let codes: Vec<&str> = profile_slots::ProfileSlotsReason::ALL
+            .into_iter()
+            .map(profile_slots::ProfileSlotsReason::code)
+            .collect();
+        assert_eq!(
+            codes,
+            [
+                "PROFILE_SLOTS_NOT_ADDED_BY_LIBRARY",
+                "PROFILE_SLOTS_TITLE_CHOSE_OTHER_PROFILE",
+                "PROFILE_SLOTS_BULK_TOO_MANY_TITLES",
+                "PROFILE_SLOTS_KEY_MISMATCH",
+                "PROFILE_SLOTS_SAME_FOLDER_TEMPLATE_LACKS_QUALITY_PROFILE",
+                "PROFILE_SLOTS_SAME_AS_MAIN_PROFILE",
+                "PROFILE_SLOTS_DUPLICATE_PROFILE",
+                "PROFILE_SLOTS_UNKNOWN_PROFILE",
+                "PROFILE_SLOTS_SECOND_ROOT_UNAVAILABLE",
+                "PROFILE_SLOTS_INVALID_KEY",
+                "PROFILE_SLOTS_UNKNOWN_KEY",
+                "PROFILE_SLOTS_LIBRARY_NOT_FOUND",
+                "PROFILE_SLOTS_TITLE_NOT_FOUND",
+                "PROFILE_SLOTS_MAIN_KEY_NOT_ADDED",
+                "PROFILE_SLOTS_REPLACEMENT_OTHER_PROFILE",
+            ]
+        );
+    }
+
+    #[test]
     fn folder_ownership_reasons_read_back_and_keep_their_released_codes() {
         assert_eq!(
             folder_ownership::FolderOwnershipReason::ALL.len(),
@@ -8137,43 +8183,127 @@ mod tests {
 /// Why a library's added quality profile, or a title's choice for one, was
 /// refused.
 pub mod profile_slots {
-    /// The added quality profile is the library's main quality profile.
-    pub const SAME_AS_MAIN_PROFILE: &str = "PROFILE_SLOTS_SAME_AS_MAIN_PROFILE";
-    /// The library already adds this quality profile under another key.
-    pub const DUPLICATE_PROFILE: &str = "PROFILE_SLOTS_DUPLICATE_PROFILE";
-    /// No quality profile has the given id.
-    pub const UNKNOWN_PROFILE: &str = "PROFILE_SLOTS_UNKNOWN_PROFILE";
-    /// Files under a second root folder are not available yet.
-    pub const SECOND_ROOT_UNAVAILABLE: &str = "PROFILE_SLOTS_SECOND_ROOT_UNAVAILABLE";
-    /// The key is not one an added quality profile was given.
-    pub const INVALID_KEY: &str = "PROFILE_SLOTS_INVALID_KEY";
-    /// The library does not add a quality profile under this key.
-    pub const UNKNOWN_KEY: &str = "PROFILE_SLOTS_UNKNOWN_KEY";
-    /// The library was not found.
-    pub const LIBRARY_NOT_FOUND: &str = "PROFILE_SLOTS_LIBRARY_NOT_FOUND";
-    /// The title was not found.
-    pub const TITLE_NOT_FOUND: &str = "PROFILE_SLOTS_TITLE_NOT_FOUND";
-    /// The main quality profile's key was given where only an added
-    /// quality profile's key is stored.
-    pub const MAIN_KEY_NOT_ADDED: &str = "PROFILE_SLOTS_MAIN_KEY_NOT_ADDED";
-    /// An upgrade's replacement file is kept for another quality profile
-    /// than the file it would replace.
-    pub const REPLACEMENT_OTHER_PROFILE: &str = "PROFILE_SLOTS_REPLACEMENT_OTHER_PROFILE";
-    /// The facet's file name template cannot tell an added quality profile's
-    /// files from the main profile's in the same folder.
+    /// A condition an added quality profile request is refused on or a title is left alone for: one variant per condition, each with its stable wire code.
+    #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+    pub enum ProfileSlotsReason {
+        /// The title's library does not add the quality profile a bulk change
+        /// switches on or off.
+        NotAddedByLibrary,
+        /// The title chose another quality profile for the key under which its
+        /// library adds the quality profile a bulk change switches on or off.
+        TitleChoseOtherProfile,
+        /// A bulk change names more titles than one request may change.
+        BulkTooManyTitles,
+        /// The request names another quality profile than the one the wanted
+        /// item or search result it acts on belongs to.
+        KeyMismatch,
+        /// The facet's file name template cannot tell an added quality profile's
+        /// files from the main profile's in the same folder.
+        SameFolderTemplateLacksQualityProfile,
+        /// The added quality profile is the library's main quality profile.
+        SameAsMainProfile,
+        /// The library already adds this quality profile under another key.
+        DuplicateProfile,
+        /// No quality profile has the given id.
+        UnknownProfile,
+        /// Files under a second root folder are not available yet.
+        SecondRootUnavailable,
+        /// The key is not one an added quality profile was given.
+        InvalidKey,
+        /// The library does not add a quality profile under this key.
+        UnknownKey,
+        /// The library was not found.
+        LibraryNotFound,
+        /// The title was not found.
+        TitleNotFound,
+        /// The main quality profile's key was given where only an added
+        /// quality profile's key is stored.
+        MainKeyNotAdded,
+        /// An upgrade's replacement file is kept for another quality profile
+        /// than the file it would replace.
+        ReplacementOtherProfile,
+    }
+
+    impl ProfileSlotsReason {
+        /// Every variant, in the order the codes are listed.
+        pub const ALL: [Self; 15] = [
+            Self::NotAddedByLibrary,
+            Self::TitleChoseOtherProfile,
+            Self::BulkTooManyTitles,
+            Self::KeyMismatch,
+            Self::SameFolderTemplateLacksQualityProfile,
+            Self::SameAsMainProfile,
+            Self::DuplicateProfile,
+            Self::UnknownProfile,
+            Self::SecondRootUnavailable,
+            Self::InvalidKey,
+            Self::UnknownKey,
+            Self::LibraryNotFound,
+            Self::TitleNotFound,
+            Self::MainKeyNotAdded,
+            Self::ReplacementOtherProfile,
+        ];
+
+        /// The stable wire code.
+        pub const fn code(self) -> &'static str {
+            match self {
+                Self::NotAddedByLibrary => "PROFILE_SLOTS_NOT_ADDED_BY_LIBRARY",
+                Self::TitleChoseOtherProfile => "PROFILE_SLOTS_TITLE_CHOSE_OTHER_PROFILE",
+                Self::BulkTooManyTitles => "PROFILE_SLOTS_BULK_TOO_MANY_TITLES",
+                Self::KeyMismatch => "PROFILE_SLOTS_KEY_MISMATCH",
+                Self::SameFolderTemplateLacksQualityProfile => {
+                    "PROFILE_SLOTS_SAME_FOLDER_TEMPLATE_LACKS_QUALITY_PROFILE"
+                }
+                Self::SameAsMainProfile => "PROFILE_SLOTS_SAME_AS_MAIN_PROFILE",
+                Self::DuplicateProfile => "PROFILE_SLOTS_DUPLICATE_PROFILE",
+                Self::UnknownProfile => "PROFILE_SLOTS_UNKNOWN_PROFILE",
+                Self::SecondRootUnavailable => "PROFILE_SLOTS_SECOND_ROOT_UNAVAILABLE",
+                Self::InvalidKey => "PROFILE_SLOTS_INVALID_KEY",
+                Self::UnknownKey => "PROFILE_SLOTS_UNKNOWN_KEY",
+                Self::LibraryNotFound => "PROFILE_SLOTS_LIBRARY_NOT_FOUND",
+                Self::TitleNotFound => "PROFILE_SLOTS_TITLE_NOT_FOUND",
+                Self::MainKeyNotAdded => "PROFILE_SLOTS_MAIN_KEY_NOT_ADDED",
+                Self::ReplacementOtherProfile => "PROFILE_SLOTS_REPLACEMENT_OTHER_PROFILE",
+            }
+        }
+
+        /// The variant a code names; `None` for a code this build does not know.
+        pub fn from_code(code: &str) -> Option<Self> {
+            Self::ALL.into_iter().find(|variant| variant.code() == code)
+        }
+    }
+
+    /// The code of [`ProfileSlotsReason::SameAsMainProfile`].
+    pub const SAME_AS_MAIN_PROFILE: &str = ProfileSlotsReason::SameAsMainProfile.code();
+    /// The code of [`ProfileSlotsReason::DuplicateProfile`].
+    pub const DUPLICATE_PROFILE: &str = ProfileSlotsReason::DuplicateProfile.code();
+    /// The code of [`ProfileSlotsReason::UnknownProfile`].
+    pub const UNKNOWN_PROFILE: &str = ProfileSlotsReason::UnknownProfile.code();
+    /// The code of [`ProfileSlotsReason::SecondRootUnavailable`].
+    pub const SECOND_ROOT_UNAVAILABLE: &str = ProfileSlotsReason::SecondRootUnavailable.code();
+    /// The code of [`ProfileSlotsReason::InvalidKey`].
+    pub const INVALID_KEY: &str = ProfileSlotsReason::InvalidKey.code();
+    /// The code of [`ProfileSlotsReason::UnknownKey`].
+    pub const UNKNOWN_KEY: &str = ProfileSlotsReason::UnknownKey.code();
+    /// The code of [`ProfileSlotsReason::LibraryNotFound`].
+    pub const LIBRARY_NOT_FOUND: &str = ProfileSlotsReason::LibraryNotFound.code();
+    /// The code of [`ProfileSlotsReason::TitleNotFound`].
+    pub const TITLE_NOT_FOUND: &str = ProfileSlotsReason::TitleNotFound.code();
+    /// The code of [`ProfileSlotsReason::MainKeyNotAdded`].
+    pub const MAIN_KEY_NOT_ADDED: &str = ProfileSlotsReason::MainKeyNotAdded.code();
+    /// The code of [`ProfileSlotsReason::ReplacementOtherProfile`].
+    pub const REPLACEMENT_OTHER_PROFILE: &str = ProfileSlotsReason::ReplacementOtherProfile.code();
+    /// The code of [`ProfileSlotsReason::SameFolderTemplateLacksQualityProfile`].
     pub const SAME_FOLDER_TEMPLATE_LACKS_QUALITY_PROFILE: &str =
-        "PROFILE_SLOTS_SAME_FOLDER_TEMPLATE_LACKS_QUALITY_PROFILE";
-    /// The request names another quality profile than the one the wanted
-    /// item or search result it acts on belongs to.
-    pub const KEY_MISMATCH: &str = "PROFILE_SLOTS_KEY_MISMATCH";
-    /// The title's library does not add the quality profile a bulk change
-    /// switches on or off.
-    pub const NOT_ADDED_BY_LIBRARY: &str = "PROFILE_SLOTS_NOT_ADDED_BY_LIBRARY";
-    /// The title chose another quality profile for the key under which its
-    /// library adds the quality profile a bulk change switches on or off.
-    pub const TITLE_CHOSE_OTHER_PROFILE: &str = "PROFILE_SLOTS_TITLE_CHOSE_OTHER_PROFILE";
-    /// A bulk change names more titles than one request may change.
-    pub const BULK_TOO_MANY_TITLES: &str = "PROFILE_SLOTS_BULK_TOO_MANY_TITLES";
+        ProfileSlotsReason::SameFolderTemplateLacksQualityProfile.code();
+    /// The code of [`ProfileSlotsReason::KeyMismatch`].
+    pub const KEY_MISMATCH: &str = ProfileSlotsReason::KeyMismatch.code();
+    /// The code of [`ProfileSlotsReason::NotAddedByLibrary`].
+    pub const NOT_ADDED_BY_LIBRARY: &str = ProfileSlotsReason::NotAddedByLibrary.code();
+    /// The code of [`ProfileSlotsReason::TitleChoseOtherProfile`].
+    pub const TITLE_CHOSE_OTHER_PROFILE: &str = ProfileSlotsReason::TitleChoseOtherProfile.code();
+    /// The code of [`ProfileSlotsReason::BulkTooManyTitles`].
+    pub const BULK_TOO_MANY_TITLES: &str = ProfileSlotsReason::BulkTooManyTitles.code();
     /// Every reason owned by added quality profiles.
     pub const ALL: &[&str] = &[
         NOT_ADDED_BY_LIBRARY,

@@ -617,11 +617,11 @@ async fn a_bulk_switch_changes_an_added_quality_profile_for_many_titles_at_once(
         outcome.skipped,
         vec![
             crate::BulkQualityProfileSwitchSkip {
-                reason: reasons::NOT_ADDED_BY_LIBRARY,
+                reason: crate::error_reasons::profile_slots::ProfileSlotsReason::NotAddedByLibrary,
                 count: 1,
             },
             crate::BulkQualityProfileSwitchSkip {
-                reason: reasons::TITLE_NOT_FOUND,
+                reason: crate::error_reasons::profile_slots::ProfileSlotsReason::TitleNotFound,
                 count: 1,
             },
         ]
@@ -667,7 +667,7 @@ async fn a_bulk_switch_changes_an_added_quality_profile_for_many_titles_at_once(
     assert_eq!(
         outcome.skipped,
         vec![crate::BulkQualityProfileSwitchSkip {
-            reason: reasons::TITLE_CHOSE_OTHER_PROFILE,
+            reason: crate::error_reasons::profile_slots::ProfileSlotsReason::TitleChoseOtherProfile,
             count: 1,
         }]
     );
@@ -982,7 +982,7 @@ async fn a_bulk_switch_leaves_a_title_that_chose_another_quality_profile_alone()
     assert_eq!(
         outcome.skipped,
         vec![crate::BulkQualityProfileSwitchSkip {
-            reason: reasons::TITLE_CHOSE_OTHER_PROFILE,
+            reason: crate::error_reasons::profile_slots::ProfileSlotsReason::TitleChoseOtherProfile,
             count: 1,
         }]
     );
