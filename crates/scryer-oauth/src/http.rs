@@ -148,15 +148,22 @@ pub(crate) struct HttpResponse {
 }
 
 impl HttpResponse {
+    /// The body decoded as `T`, borrowing from it, or `ResponseMalformed`.
+    pub(crate) fn json<'a, T: serde::Deserialize<'a>>(
+        &'a self,
+        endpoint: Endpoint,
+    ) -> Result<T, OAuthError> {
+        scryer_codec::json::from_slice(&self.body)
+            .map_err(|_| OAuthError::ResponseMalformed { endpoint })
+    }
+
     /// The body as a JSON object, or `ResponseMalformed`.
     pub(crate) fn json_object(
         &self,
         endpoint: Endpoint,
     ) -> Result<serde_json::Map<String, serde_json::Value>, OAuthError> {
-        match serde_json::from_slice(&self.body) {
-            Ok(serde_json::Value::Object(map)) => Ok(map),
-            _ => Err(OAuthError::ResponseMalformed { endpoint }),
-        }
+        scryer_codec::json::from_slice(&self.body)
+            .map_err(|_| OAuthError::ResponseMalformed { endpoint })
     }
 
     pub(crate) fn content_type_is(&self, media_type: &str) -> bool {

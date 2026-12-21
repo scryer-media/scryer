@@ -19,6 +19,9 @@ tracing = { workspace = true }
 metrics = { workspace = true }
 chrono = { workspace = true }
 governor = { workspace = true }
+# Response bodies decode through the workspace codec: sonic-rs for JSON.
+scryer-codec = { path = "../scryer-codec" }
+serde = { workspace = true }
 
 [dev-dependencies]
 tokio = { workspace = true, features = ["test-util"] }

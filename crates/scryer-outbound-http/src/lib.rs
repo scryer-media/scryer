@@ -1,3 +1,5 @@
+pub mod lenient;
+
 use std::borrow::Cow;
 use std::collections::HashMap;
 use std::convert::Infallible;
@@ -78,6 +80,10 @@ pub fn describe_outbound_http_metrics() {
     metrics::describe_counter!(
         "scryer_outbound_http_429_total",
         "Outbound HTTP 429 responses received, labelled by rate-limit scope, request label and the source of the retry-after hint."
+    );
+    metrics::describe_counter!(
+        "scryer_outbound_http_body_rejected_total",
+        "Response bodies refused while being read or decoded, labelled by reason: read_failed, too_large, invalid_utf8, decode_failed or decode_aborted."
     );
 }
 
@@ -1436,6 +1442,186 @@ pub async fn read_body_bounded(
         body.extend_from_slice(&chunk);
     }
     Ok(body)
+}
+
+/// Why a response body could not be read and decoded.
+///
+/// Every decode of a response body goes through [`read_json`], [`read_text`],
+/// [`read_body_with`] or [`read_body_bounded`], so this is the one place a
+/// body failure is told apart. Callers match the variant, never the text.
+#[derive(Debug, Error)]
+pub enum BodyDecodeError {
+    /// The connection failed while the body was read.
+    #[error("failed to read response body: {0}")]
+    Read(#[source] reqwest::Error),
+    /// The body is larger than the caller's limit.
+    #[error("response body is larger than {limit} bytes")]
+    TooLarge { limit: usize },
+    /// The body was read whole but is not valid UTF-8.
+    #[error("response body is not valid UTF-8")]
+    InvalidUtf8,
+    /// The body was read whole but does not decode to the expected JSON.
+    #[error("response body is not the expected JSON: {0}")]
+    Json(#[source] scryer_codec::json::JsonError),
+    /// The off-runtime decode of a large body stopped before it finished.
+    #[error("response body decode did not finish")]
+    DecodeAborted,
+}
+
+impl BodyDecodeError {
+    /// The codec's classification when the body failed to decode as JSON.
+    pub fn json_kind(&self) -> Option<scryer_codec::json::JsonErrorKind> {
+        match self {
+            Self::Json(error) => Some(error.kind()),
+            Self::Read(_) | Self::TooLarge { .. } | Self::InvalidUtf8 | Self::DecodeAborted => None,
+        }
+    }
+
+    fn metric_reason(&self) -> &'static str {
+        match self {
+            Self::Read(_) => "read_failed",
+            Self::TooLarge { .. } => "too_large",
+            Self::InvalidUtf8 => "invalid_utf8",
+            Self::Json(_) => "decode_failed",
+            Self::DecodeAborted => "decode_aborted",
+        }
+    }
+}
+
+impl From<BoundedBodyError> for BodyDecodeError {
+    fn from(error: BoundedBodyError) -> Self {
+        match error {
+            BoundedBodyError::TooLarge { limit } => Self::TooLarge { limit },
+            BoundedBodyError::Read(error) => Self::Read(error),
+        }
+    }
+}
+
+/// Bodies at or under this size decode on the calling task; larger ones
+/// decode on the blocking pool so a big answer does not stall the runtime.
+const INLINE_BODY_DECODE_MAX_BYTES: usize = 512 * 1024;
+
+fn record_body_rejected(error: &BodyDecodeError) {
+    counter!(
+        "scryer_outbound_http_body_rejected_total",
+        "reason" => error.metric_reason()
+    )
+    .increment(1);
+}
+
+/// Reads a response body within `limit` bytes and decodes it as JSON into
+/// `T` in one pass over the bytes.
+///
+/// `limit` is required: pick it from what the endpoint can legitimately
+/// return, well above any real answer.
+pub async fn read_json<T>(response: Response, limit: usize) -> Result<T, BodyDecodeError>
+where
+    T: serde::de::DeserializeOwned + Send + 'static,
+{
+    let body = read_body_bounded(response, limit).await.map_err(|error| {
+        let error = BodyDecodeError::from(error);
+        record_body_rejected(&error);
+        error
+    })?;
+    decode_json_body(body).await
+}
+
+/// Decodes a body already read with [`read_body_bounded`] as JSON into `T`,
+/// for a caller that also keeps the bytes (a cache, say). A large body
+/// decodes on the blocking pool. `body` is the bytes or a shared handle to
+/// them (`Vec<u8>`, `Arc<Vec<u8>>`, `Arc<[u8]>`).
+pub async fn decode_json_body<T, B>(body: B) -> Result<T, BodyDecodeError>
+where
+    T: serde::de::DeserializeOwned + Send + 'static,
+    B: std::ops::Deref + Send + 'static,
+    B::Target: AsRef<[u8]>,
+{
+    let result = if (*body).as_ref().len() <= INLINE_BODY_DECODE_MAX_BYTES {
+        decode_json::<T>((*body).as_ref())
+    } else {
+        tokio::task::spawn_blocking(move || decode_json::<T>((*body).as_ref()))
+            .await
+            .unwrap_or(Err(BodyDecodeError::DecodeAborted))
+    };
+    if let Err(error) = &result {
+        record_body_rejected(error);
+    }
+    result
+}
+
+/// Reads a response body within `limit` bytes as UTF-8 text, for a caller
+/// that hands it to an XML reader or another text parser. The bytes become
+/// the string without a copy; invalid UTF-8 is refused, never replaced.
+pub async fn read_text(response: Response, limit: usize) -> Result<String, BodyDecodeError> {
+    let result = async {
+        let body = read_body_bounded(response, limit).await?;
+        scryer_codec::text::utf8_owned(body).map_err(|_| BodyDecodeError::InvalidUtf8)
+    }
+    .await;
+    if let Err(error) = &result {
+        record_body_rejected(error);
+    }
+    result
+}
+
+/// Reads a response body within `limit` bytes and hands the bytes to
+/// `decode`, so the decoded value may borrow from the body instead of copying
+/// out of it. Use [`decode_json`] inside `decode` for a borrowed JSON decode.
+pub async fn read_body_with<R>(
+    response: Response,
+    limit: usize,
+    decode: impl FnOnce(&[u8]) -> R,
+) -> Result<R, BodyDecodeError> {
+    match read_body_bounded(response, limit).await {
+        Ok(body) => Ok(decode(&body)),
+        Err(error) => {
+            let error = BodyDecodeError::from(error);
+            record_body_rejected(&error);
+            Err(error)
+        }
+    }
+}
+
+/// Decodes a body already read by [`read_body_with`] or
+/// [`read_body_bounded`]. `T` may borrow from `body`.
+pub fn decode_json<'a, T: serde::Deserialize<'a>>(body: &'a [u8]) -> Result<T, BodyDecodeError> {
+    scryer_codec::json::from_slice(body).map_err(BodyDecodeError::Json)
+}
+
+/// The first bytes of a response body, read for a diagnostic preview.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BodyPrefix {
+    /// At most the requested number of bytes from the start of the body.
+    pub bytes: Vec<u8>,
+    /// Whether the body continued past `bytes`, or its declared length did.
+    pub truncated: bool,
+}
+
+/// Reads at most `limit` bytes from the start of a response body and drops
+/// the rest, for a log preview of an answer that is not decoded.
+pub async fn read_body_prefix(
+    mut response: Response,
+    limit: usize,
+) -> Result<BodyPrefix, reqwest::Error> {
+    let declared = response.content_length();
+    let mut bytes = Vec::new();
+    let mut truncated = false;
+    while bytes.len() < limit {
+        let Some(chunk) = response.chunk().await? else {
+            break;
+        };
+        let remaining = limit - bytes.len();
+        if chunk.len() > remaining {
+            bytes.extend_from_slice(&chunk[..remaining]);
+            truncated = true;
+            break;
+        }
+        bytes.extend_from_slice(&chunk);
+    }
+    if bytes.len() == limit && declared.is_none_or(|length| length > limit as u64) {
+        truncated = true;
+    }
+    Ok(BodyPrefix { bytes, truncated })
 }
 
 #[derive(Debug, Error)]
@@ -6327,6 +6513,164 @@ mod tests {
         assert_matches!(error, BoundedBodyError::TooLarge { limit: 8 });
     }
 
+    #[derive(Debug, PartialEq, serde::Deserialize)]
+    struct DecodedAnswer {
+        value: u32,
+    }
+
+    #[derive(Debug, PartialEq, serde::Deserialize)]
+    struct BorrowedAnswer<'a> {
+        name: &'a str,
+    }
+
+    /// Serves one answer whose body is raw bytes, which need not be UTF-8.
+    async fn spawn_raw_http_server(body: Vec<u8>) -> String {
+        let listener = TcpListener::bind("127.0.0.1:0")
+            .await
+            .expect("listener should bind");
+        let address = listener.local_addr().expect("listener should have addr");
+        tokio::spawn(async move {
+            let Ok((mut stream, _)) = listener.accept().await else {
+                return;
+            };
+            if read_request(&mut stream).await.is_err() {
+                return;
+            }
+            let head = format!(
+                "HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Length: {}\r\n\r\n",
+                body.len()
+            );
+            let _ = stream.write_all(head.as_bytes()).await;
+            let _ = stream.write_all(&body).await;
+            let _ = stream.shutdown().await;
+        });
+        format!("http://{address}/test")
+    }
+
+    #[tokio::test]
+    async fn read_json_decodes_a_typed_answer() {
+        let (url, _) = spawn_http_server(vec![http_response(200, &[], r#"{"value":7}"#)]).await;
+        let response = generic_reqwest_client().get(&url).send().await.unwrap();
+        let answer: DecodedAnswer = read_json(response, 64).await.expect("valid answer");
+        assert_eq!(answer, DecodedAnswer { value: 7 });
+    }
+
+    #[tokio::test]
+    async fn read_json_refuses_an_answer_past_the_limit() {
+        let (url, _) = spawn_http_server(vec![chunked_response(&[r#"{"value":"#, "7}"])]).await;
+        let response = generic_reqwest_client().get(&url).send().await.unwrap();
+        let error = read_json::<DecodedAnswer>(response, 8)
+            .await
+            .expect_err("past the limit");
+        assert_matches!(error, BodyDecodeError::TooLarge { limit: 8 });
+        assert_eq!(error.json_kind(), None);
+    }
+
+    #[tokio::test]
+    async fn read_json_reports_the_codec_kind_for_a_wrong_shape() {
+        let (url, _) =
+            spawn_http_server(vec![http_response(200, &[], r#"{"value":"seven"}"#)]).await;
+        let response = generic_reqwest_client().get(&url).send().await.unwrap();
+        let error = read_json::<DecodedAnswer>(response, 64)
+            .await
+            .expect_err("a string is not a number");
+        assert_eq!(
+            error.json_kind(),
+            Some(scryer_codec::json::JsonErrorKind::Data)
+        );
+    }
+
+    #[tokio::test]
+    async fn read_json_reports_the_codec_kind_for_broken_syntax() {
+        let (url, _) = spawn_http_server(vec![http_response(200, &[], r#"{"value":nope}"#)]).await;
+        let response = generic_reqwest_client().get(&url).send().await.unwrap();
+        let error = read_json::<DecodedAnswer>(response, 64)
+            .await
+            .expect_err("not JSON");
+        assert_eq!(
+            error.json_kind(),
+            Some(scryer_codec::json::JsonErrorKind::Syntax)
+        );
+    }
+
+    #[tokio::test]
+    async fn read_json_decodes_a_large_answer_off_the_runtime() {
+        let padding = " ".repeat(INLINE_BODY_DECODE_MAX_BYTES + 1);
+        let body = format!(r#"{{"value":9}}{padding}"#);
+        let (url, _) = spawn_http_server(vec![http_response(200, &[], &body)]).await;
+        let response = generic_reqwest_client().get(&url).send().await.unwrap();
+        let answer: DecodedAnswer = read_json(response, body.len())
+            .await
+            .expect("large valid answer");
+        assert_eq!(answer, DecodedAnswer { value: 9 });
+    }
+
+    #[tokio::test]
+    async fn read_text_refuses_invalid_utf8() {
+        let url = spawn_raw_http_server(vec![b'o', b'k', 0xff, 0xfe]).await;
+        let response = generic_reqwest_client().get(&url).send().await.unwrap();
+        let error = read_text(response, 64).await.expect_err("not UTF-8");
+        assert_matches!(error, BodyDecodeError::InvalidUtf8);
+    }
+
+    #[tokio::test]
+    async fn read_text_returns_valid_utf8_whole() {
+        let (url, _) = spawn_http_server(vec![http_response(200, &[], "<a>é</a>")]).await;
+        let response = generic_reqwest_client().get(&url).send().await.unwrap();
+        assert_eq!(read_text(response, 64).await.expect("UTF-8"), "<a>é</a>");
+    }
+
+    #[tokio::test]
+    async fn read_body_with_lets_the_decoded_value_borrow_the_body() {
+        let (url, _) =
+            spawn_http_server(vec![http_response(200, &[], r#"{"name":"borrowed"}"#)]).await;
+        let response = generic_reqwest_client().get(&url).send().await.unwrap();
+        let name = read_body_with(response, 64, |body| {
+            decode_json::<BorrowedAnswer<'_>>(body).map(|answer| answer.name.len())
+        })
+        .await
+        .expect("read within the limit")
+        .expect("decodes borrowing the body");
+        assert_eq!(name, "borrowed".len());
+    }
+
+    #[tokio::test]
+    async fn read_body_with_refuses_a_body_past_the_limit() {
+        let (url, _) = spawn_http_server(vec![http_response(200, &[], "abcdefghi")]).await;
+        let response = generic_reqwest_client().get(&url).send().await.unwrap();
+        let error = read_body_with(response, 8, |body| body.len())
+            .await
+            .expect_err("declared past the limit");
+        assert_matches!(error, BodyDecodeError::TooLarge { limit: 8 });
+    }
+
+    #[tokio::test]
+    async fn body_prefix_keeps_the_start_and_marks_the_rest_truncated() {
+        let (url, _) = spawn_http_server(vec![
+            chunked_response(&["abcd", "efgh"]),
+            http_response(200, &[], "abc"),
+        ])
+        .await;
+        let response = generic_reqwest_client().get(&url).send().await.unwrap();
+        let prefix = read_body_prefix(response, 6).await.expect("prefix");
+        assert_eq!(
+            prefix,
+            BodyPrefix {
+                bytes: b"abcdef".to_vec(),
+                truncated: true
+            }
+        );
+        let response = generic_reqwest_client().get(&url).send().await.unwrap();
+        let prefix = read_body_prefix(response, 6).await.expect("prefix");
+        assert_eq!(
+            prefix,
+            BodyPrefix {
+                bytes: b"abc".to_vec(),
+                truncated: false
+            }
+        );
+    }
+
     fn bound_url_socket_addr(url: &str) -> SocketAddr {
         let url = reqwest::Url::parse(url).expect("bound URL should parse");
         SocketAddr::new(
@@ -6377,10 +6721,12 @@ impl ProwlarrRefusal {
             read_body_bounded(response, Self::BODY_LIMIT),
         )
         .await;
+        // Prowlarr answers in UTF-8 JSON; a body that is not UTF-8 says no
+        // known reason.
         self.note(
             body.ok()
                 .and_then(Result::ok)
-                .and_then(|body| prowlarr_refusal_reason(&String::from_utf8_lossy(&body))),
+                .and_then(|body| prowlarr_refusal_reason(scryer_codec::text::utf8(&body).ok()?)),
         );
     }
 

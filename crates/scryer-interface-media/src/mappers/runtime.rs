@@ -64,7 +64,7 @@ pub fn from_smg_version_compatibility_notice(
     notice: SmgVersionCompatibilityNotice,
 ) -> SmgVersionCompatibilityNoticePayload {
     SmgVersionCompatibilityNoticePayload {
-        status: notice.status,
+        status: notice.status.into_wire(),
         minimum_version: notice.minimum_version,
         your_version: notice.your_version,
         message: notice.message,

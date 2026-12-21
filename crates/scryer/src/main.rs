@@ -650,7 +650,11 @@ fn log_smg_version_incompatibility(
     } else {
         "binary"
     };
-    let blocked = incompat.status.eq_ignore_ascii_case("blocked");
+    use scryer_infrastructure_metadata::metadata::enrollment::VersionCompatibilityStatus as Status;
+    let blocked = match incompat.status {
+        Status::Blocked => true,
+        Status::Supported | Status::Deprecated | Status::Unknown | Status::Unrecognized(_) => false,
+    };
     let level_message = if blocked {
         "SMG upgrade required"
     } else {
@@ -659,7 +663,7 @@ fn log_smg_version_incompatibility(
 
     if blocked {
         tracing::error!(
-            status = %incompat.status,
+            status = incompat.status.as_wire(),
             minimum_version = %incompat.minimum_version,
             your_version = %incompat.your_version,
             upgrade_deadline = ?incompat.upgrade_deadline,
@@ -668,7 +672,7 @@ fn log_smg_version_incompatibility(
         );
     } else {
         tracing::warn!(
-            status = %incompat.status,
+            status = incompat.status.as_wire(),
             minimum_version = %incompat.minimum_version,
             your_version = %incompat.your_version,
             upgrade_deadline = ?incompat.upgrade_deadline,

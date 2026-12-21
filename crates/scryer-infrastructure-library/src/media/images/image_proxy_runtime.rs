@@ -553,7 +553,7 @@ impl ImageProxyRuntime {
                     "unapproved image proxy source".to_string(),
                 )
             })?;
-        let mut response = self
+        let response = self
             .outbound_http
             .send(image_fetch_policy(), || {
                 let mut request = self
@@ -628,23 +628,19 @@ impl ImageProxyRuntime {
             .get(LAST_MODIFIED)
             .and_then(|value| value.to_str().ok())
             .map(str::to_string);
-        let mut bytes = Vec::with_capacity(
-            response
-                .content_length()
-                .unwrap_or_default()
-                .min(MAX_SOURCE_BYTES as u64) as usize,
-        );
-        while let Some(chunk) = response.chunk().await.map_err(|error| {
-            AppError::Repository(format!("failed to read image proxy response: {error}"))
-        })? {
-            if bytes.len().saturating_add(chunk.len()) > MAX_SOURCE_BYTES {
-                return Err(AppError::validation_refused(
-                    crate::error_reasons::MEDIA_IMAGE_PROXY_RESPONSE_TOO_LARGE,
-                    "image proxy response is too large".to_string(),
-                ));
-            }
-            bytes.extend_from_slice(&chunk);
-        }
+        let bytes = scryer_outbound_http::read_body_bounded(response, MAX_SOURCE_BYTES)
+            .await
+            .map_err(|error| match error {
+                scryer_outbound_http::BoundedBodyError::TooLarge { .. } => {
+                    AppError::validation_refused(
+                        crate::error_reasons::MEDIA_IMAGE_PROXY_RESPONSE_TOO_LARGE,
+                        "image proxy response is too large".to_string(),
+                    )
+                }
+                scryer_outbound_http::BoundedBodyError::Read(error) => {
+                    AppError::Repository(format!("failed to read image proxy response: {error}"))
+                }
+            })?;
         if !valid_raster_bytes(content_type, &bytes) {
             return Err(AppError::validation_refused(
                 crate::error_reasons::MEDIA_IMAGE_PROXY_CONTENT_TYPE_MISMATCH,

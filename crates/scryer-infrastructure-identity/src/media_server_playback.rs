@@ -35,12 +35,24 @@ use scryer_application::{
     MediaServerPlaybackProbe, PlaybackActivitySnapshot, PlaybackProbeStatus, PlayingMedia,
 };
 use scryer_domain::{MediaServerConnection, MediaServerProvider};
-use scryer_outbound_http::{generic_reqwest_client, read_body_bounded};
-use serde_json::Value;
+use scryer_outbound_http::lenient::{Array, Id, Keyed, Object, Scalar};
+use scryer_outbound_http::{generic_reqwest_client, lenient_object, read_json};
+use serde::de::DeserializeOwned;
 use url::Url;
 
 use crate::jellyfin::JellyfinAuth;
-use crate::media_server_signals::{normalize_jellyfin_item, normalize_plex_item, plex_file_paths};
+use crate::media_server_signals::{
+    JellyfinItem, PlexAccountAnswer, PlexAnswer, PlexItem, normalize_jellyfin_item,
+    normalize_plex_item, plex_file_paths,
+};
+
+lenient_object! {
+    /// One Jellyfin or Emby session.
+    struct Session (exact) {
+        now_playing_item: Option<Object<JellyfinItem>> = "NowPlayingItem",
+        user_id: Scalar = "UserId",
+    }
+}
 
 /// Per-connection budget for a session read.
 ///
@@ -150,11 +162,9 @@ impl HttpMediaServerPlaybackProbe {
 /// `id`, else `uuid`, as the account link records it.
 async fn plex_owner_id(client: &reqwest::Client, url: &Url, token: &str) -> Option<String> {
     let request = client.get(url.clone()).header("X-Plex-Token", token);
-    let body = fetch_json(request).await.ok()?;
-    let user = body.get("user")?;
-    ["id", "uuid"]
-        .into_iter()
-        .find_map(|key| user.get(key).and_then(scalar_text))
+    let body: Object<PlexAccountAnswer> = fetch_json(request).await.ok()?;
+    let user = body.into_inner().user.into_inner()?;
+    [user.id, user.uuid].into_iter().find_map(id_text)
 }
 
 #[async_trait]
@@ -233,8 +243,8 @@ async fn probe_plex(client: &reqwest::Client, base_url: &str, token: &str) -> Pl
     }
 
     let request = client.get(url).header("X-Plex-Token", token);
-    match fetch_json(request).await {
-        Ok(body) => plex_sessions_status(&body),
+    match fetch_json::<Object<PlexAnswer>>(request).await {
+        Ok(body) => plex_sessions_status(body.into_inner()),
         Err(status) => status,
     }
 }
@@ -246,19 +256,19 @@ async fn probe_plex(client: &reqwest::Client, base_url: &str, token: &str) -> Pl
 /// A container whose `size` counts more sessions than its `Metadata` lists
 /// reports the rest as unreadable sessions, so they hold as unattributed
 /// rather than vanish.
-fn plex_sessions_status(body: &Value) -> PlaybackProbeStatus {
-    let Some(container) = body.get("MediaContainer") else {
+fn plex_sessions_status(body: PlexAnswer) -> PlaybackProbeStatus {
+    let Some(container) = body.container.into_inner() else {
         return PlaybackProbeStatus::Unreachable("unreadable response".into());
     };
-    let listed = container.get("Metadata").and_then(Value::as_array);
-    let size = container.get("size").and_then(playback_count);
+    let listed = container.metadata.into_items();
+    let size = playback_count(container.size.get());
     if listed.is_none() && size.is_none() {
         return PlaybackProbeStatus::Unreachable("unreadable response".into());
     }
     let mut sessions = listed
         .into_iter()
         .flatten()
-        .map(plex_playing_media)
+        .map(|entry| plex_playing_media(&entry.0))
         .collect::<Vec<_>>();
     let counted = size.map_or_default(|size| size as usize);
     while sessions.len() < counted {
@@ -284,20 +294,17 @@ fn plex_sessions_status(body: &Value) -> PlaybackProbeStatus {
 /// of a shared or home user, and the local account `1` for the server's
 /// owner. [`HttpMediaServerPlaybackProbe`] reads the owner's back as their
 /// plex.tv id.
-fn plex_playing_media(entry: &Value) -> PlayingMedia {
+fn plex_playing_media(entry: &PlexItem) -> PlayingMedia {
     if let Some(item) = normalize_plex_item(entry) {
-        let account_id = entry
-            .get("User")
-            .and_then(|user| user.get("id"))
-            .and_then(scalar_text);
+        let account_id = id_text(entry.user.0.id.clone());
         return PlayingMedia::video_by(blank_play_state(item), account_id);
     }
-    if entry.get("type").and_then(Value::as_str) == Some("track") {
+    if entry.kind.as_deref() == Some("track") {
         return PlayingMedia::Audio;
     }
     PlayingMedia::Other {
-        provider_item_id: entry.get("ratingKey").and_then(scalar_text),
-        name: entry.get("title").and_then(scalar_text),
+        provider_item_id: entry.rating_key_text(),
+        name: scalar_text(&entry.title),
         file_paths: plex_file_paths(entry),
     }
 }
@@ -314,8 +321,8 @@ async fn probe_jellyfin(
         Err(reason) => return PlaybackProbeStatus::Unreachable(reason),
     };
     let request = client.get(url).jellyfin_auth(api_key, None);
-    match fetch_json(request).await {
-        Ok(body) => sessions_status(&body),
+    match fetch_json::<Array<Object<Session>>>(request).await {
+        Ok(body) => sessions_status(body),
         Err(status) => status,
     }
 }
@@ -336,8 +343,8 @@ async fn probe_emby(
         "X-Emby-Authorization",
         crate::emby::client_authorization(connection_id, None),
     );
-    match fetch_json(request).await {
-        Ok(body) => sessions_status(&body),
+    match fetch_json::<Array<Object<Session>>>(request).await {
+        Ok(body) => sessions_status(body),
         Err(status) => status,
     }
 }
@@ -345,19 +352,19 @@ async fn probe_emby(
 /// A `/Sessions` body, as Jellyfin and Emby both shape it. A session counts
 /// as playing only when it carries a `NowPlayingItem`; idle clients stay
 /// connected and are listed regardless.
-fn sessions_status(body: &Value) -> PlaybackProbeStatus {
-    let Some(sessions) = body.as_array() else {
+fn sessions_status(body: Array<Object<Session>>) -> PlaybackProbeStatus {
+    let Some(sessions) = body.into_items() else {
         return PlaybackProbeStatus::Unreachable("unreadable response".into());
     };
     let playing = sessions
-        .iter()
+        .into_iter()
         .filter_map(|session| {
-            let item = session
-                .get("NowPlayingItem")
-                .filter(|item| !item.is_null())?;
+            let session = session.into_inner();
+            // `null` reads as no item; any other value is one.
+            let item = session.now_playing_item?.into_inner();
             // The session, not its item, names the user playing it.
-            let account_id = session.get("UserId").and_then(scalar_text);
-            Some(jellyfin_playing_media(item, account_id))
+            let account_id = scalar_text(&session.user_id);
+            Some(jellyfin_playing_media(&item, account_id))
         })
         .collect::<Vec<_>>();
     if playing.is_empty() {
@@ -370,22 +377,28 @@ fn sessions_status(body: &Value) -> PlaybackProbeStatus {
 /// One `NowPlayingItem`: a movie or episode by `Id`, `SeriesId`,
 /// `ProviderIds`, the episode numbers and `Path`; an audio item as audio;
 /// anything else by its id and path.
-fn jellyfin_playing_media(item: &Value, account_id: Option<String>) -> PlayingMedia {
+/// These fallbacks read only the exact keys, where the normalizer also takes
+/// a key that differs in case.
+fn jellyfin_playing_media(item: &JellyfinItem, account_id: Option<String>) -> PlayingMedia {
     if let Some(normalized) = normalize_jellyfin_item(item) {
         return PlayingMedia::video_by(blank_play_state(normalized), account_id);
     }
-    let audio = ["MediaType", "Type"].into_iter().any(|key| {
-        item.get(key)
-            .and_then(Value::as_str)
+    let audio = [&item.media_type, &item.kind].into_iter().any(|field| {
+        field
+            .exact()
+            .and_then(Scalar::as_str)
             .is_some_and(|value| value.eq_ignore_ascii_case("audio"))
     });
     if audio {
         return PlayingMedia::Audio;
     }
+    let exact_text = |field: &Keyed<Scalar>| {
+        field.exact().and_then(scalar_text)
+    };
     PlayingMedia::Other {
-        provider_item_id: item.get("Id").and_then(scalar_text),
-        name: item.get("Name").and_then(scalar_text),
-        file_paths: item.get("Path").and_then(scalar_text).into_iter().collect(),
+        provider_item_id: exact_text(&item.id),
+        name: exact_text(&item.name),
+        file_paths: exact_text(&item.path).into_iter().collect(),
     }
 }
 
@@ -402,28 +415,33 @@ fn blank_play_state(
 }
 
 /// A trimmed, non-empty string or number.
-fn scalar_text(value: &Value) -> Option<String> {
-    let text = match value {
-        Value::String(text) => text.trim().to_string(),
-        Value::Number(number) => number.to_string(),
-        _ => return None,
-    };
-    (!text.is_empty()).then_some(text)
+fn scalar_text(value: &Scalar) -> Option<String> {
+    let text = value.as_text()?.trim();
+    (!text.is_empty()).then(|| text.to_string())
+}
+
+/// [`scalar_text`] for an id field.
+fn id_text(value: Id) -> Option<String> {
+    let text = value.into_inner()?;
+    let text = text.trim();
+    (!text.is_empty()).then(|| text.to_string())
 }
 
 /// Sends a session request that already carries its credential and decodes
-/// its body, mapping every failure to an `Unreachable` status carrying a
-/// terse, credential-free reason.
-async fn fetch_json(request: reqwest::RequestBuilder) -> Result<Value, PlaybackProbeStatus> {
+/// its body into `T`, mapping every failure to an `Unreachable` status
+/// carrying a terse, credential-free reason.
+async fn fetch_json<T: DeserializeOwned + Send + 'static>(
+    request: reqwest::RequestBuilder,
+) -> Result<T, PlaybackProbeStatus> {
     fetch_json_bounded(request, PLAYBACK_RESPONSE_MAX_BYTES).await
 }
 
 /// [`fetch_json`] with the body limit given, so tests can reach it with a
 /// small one.
-async fn fetch_json_bounded(
+async fn fetch_json_bounded<T: DeserializeOwned + Send + 'static>(
     request: reqwest::RequestBuilder,
     limit: usize,
-) -> Result<Value, PlaybackProbeStatus> {
+) -> Result<T, PlaybackProbeStatus> {
     let response = request
         .header("Accept", "application/json")
         .timeout(PLAYBACK_PROBE_TIMEOUT)
@@ -438,10 +456,9 @@ async fn fetch_json_bounded(
         )));
     }
     let unreadable = || PlaybackProbeStatus::Unreachable("unreadable response".into());
-    let body = read_body_bounded(response, limit)
+    read_json::<T>(response, limit)
         .await
-        .map_err(|_| unreadable())?;
-    serde_json::from_slice::<Value>(&body).map_err(|_| unreadable())
+        .map_err(|_| unreadable())
 }
 
 /// The session endpoint for a stored base URL. Mirrors the media-server URL
@@ -457,11 +474,8 @@ fn session_url(base_url: &str, path: &str) -> Result<Url, String> {
 
 /// A session count as reported by a server that may answer with a number or a
 /// numeric string (Plex's XML-derived JSON does the latter on some versions).
-fn playback_count(value: &Value) -> Option<u32> {
-    value
-        .as_u64()
-        .or_else(|| value.as_str()?.trim().parse::<u64>().ok())
-        .map(|count| u32::try_from(count).unwrap_or(u32::MAX))
+fn playback_count(count: Option<u64>) -> Option<u32> {
+    count.map(|count| u32::try_from(count).unwrap_or(u32::MAX))
 }
 
 /// A short classification of a transport failure. Never the raw error: it can
@@ -488,6 +502,64 @@ mod tests {
     use std::assert_matches;
     use wiremock::matchers::{header, method, path};
     use wiremock::{Mock, MockServer, ResponseTemplate};
+
+    fn decode<T: DeserializeOwned>(body: &serde_json::Value) -> T {
+        let bytes = serde_json::to_vec(body).expect("encode a fixture");
+        scryer_codec::json::from_slice(&bytes).expect("a session answer always decodes")
+    }
+
+    /// [`super::sessions_status`] over a fixture, decoded as a probe reads it.
+    fn sessions_status(body: &serde_json::Value) -> PlaybackProbeStatus {
+        super::sessions_status(decode(body))
+    }
+
+    /// [`super::plex_sessions_status`] over a fixture, decoded as a probe
+    /// reads it.
+    fn plex_sessions_status(body: &serde_json::Value) -> PlaybackProbeStatus {
+        super::plex_sessions_status(decode::<Object<PlexAnswer>>(body).into_inner())
+    }
+
+    #[test]
+    fn sessions_keep_todays_loose_shapes() {
+        let status = sessions_status(&json!([
+            {"NowPlayingItem": null},
+            {"NowPlayingItem": 5},
+            {"nowPlayingItem": {"Id": "camel-cased session key"}},
+            {"NowPlayingItem": {"id": "lower", "type": "audio", "name": "n", "path": "/p"}},
+            {"NowPlayingItem": {"Id": 42, "Type": "Video", "Name": 7}},
+            "not a session"
+        ]));
+        let unnamed = PlayingMedia::Other {
+            provider_item_id: None,
+            name: None,
+            file_paths: Vec::new(),
+        };
+        assert_eq!(
+            status,
+            PlaybackProbeStatus::Playing(vec![
+                unnamed.clone(),
+                // The fallback reads exact keys only.
+                unnamed,
+                PlayingMedia::Other {
+                    provider_item_id: Some("42".to_string()),
+                    name: Some("7".to_string()),
+                    file_paths: Vec::new(),
+                },
+            ])
+        );
+        assert_eq!(
+            sessions_status(&json!({"Items": []})),
+            PlaybackProbeStatus::Unreachable("unreadable response".to_string())
+        );
+        assert_eq!(
+            plex_sessions_status(&json!({"MediaContainer": {"Metadata": {}, "size": "x"}})),
+            PlaybackProbeStatus::Unreachable("unreadable response".to_string())
+        );
+        assert_eq!(
+            plex_sessions_status(&json!({"MediaContainer": null})),
+            PlaybackProbeStatus::Unreachable("unreadable response".to_string())
+        );
+    }
 
     fn connection(
         id: &str,
@@ -1473,15 +1545,18 @@ mod tests {
         let url = session_url(&server.uri(), "Sessions").expect("session URL");
         let client = generic_reqwest_client();
 
-        let body = fetch_json_bounded(client.get(url.clone()), PLAYBACK_RESPONSE_MAX_BYTES)
-            .await
-            .expect("the answer fits the standard limit");
-        assert_eq!(sessions_status(&body).playing_sessions(), 1);
-        assert_eq!(
-            fetch_json_bounded(client.get(url), 1024)
+        let body: Array<Object<Session>> =
+            fetch_json_bounded(client.get(url.clone()), PLAYBACK_RESPONSE_MAX_BYTES)
                 .await
-                .expect_err("past the limit"),
-            PlaybackProbeStatus::Unreachable("unreadable response".to_string())
+                .expect("the answer fits the standard limit");
+        assert_eq!(super::sessions_status(body).playing_sessions(), 1);
+        assert_eq!(
+            fetch_json_bounded::<Array<Object<Session>>>(client.get(url), 1024)
+                .await
+                .err(),
+            Some(PlaybackProbeStatus::Unreachable(
+                "unreadable response".to_string()
+            ))
         );
     }
 }

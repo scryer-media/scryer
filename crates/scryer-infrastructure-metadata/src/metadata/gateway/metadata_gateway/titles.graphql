@@ -2,12 +2,10 @@ query Titles($ids: [Int!]!, $language: String!, $includeEpisodes: Boolean! = fal
   titles(ids: $ids, language: $language, includeEpisodes: $includeEpisodes, includeEpisodeOrders: $includeEpisodeOrders, releaseDateRegion: $releaseDateRegion, clientCapabilities: [TMDB_PRIMARY_SERIES]) {
     movies {
       id
-      kind
       primary_source
       tvdb_id
       name
       slug
-      type
       year
       status
       overview
@@ -46,7 +44,7 @@ query Titles($ids: [Int!]!, $language: String!, $includeEpisodes: Boolean! = fal
         is_adult
         is_spoiler
       }
-      external_ids { source kind id key }
+      external_ids { source kind id }
       studio
       tmdb_release_date
       release_dates {
@@ -67,7 +65,6 @@ query Titles($ids: [Int!]!, $language: String!, $includeEpisodes: Boolean! = fal
     }
     series {
       id
-      kind
       primary_source
       tvdb_id
       tmdb_id
@@ -114,7 +111,7 @@ query Titles($ids: [Int!]!, $language: String!, $includeEpisodes: Boolean! = fal
       aliases
       tagged_aliases { name language }
       artworks { source kind url thumbnail_url language width height rank }
-      external_ids { source kind id key }
+      external_ids { source kind id }
       seasons { tvdb_id tmdb_id number label episode_type }
       episodes {
         tvdb_id
@@ -133,8 +130,7 @@ query Titles($ids: [Int!]!, $language: String!, $includeEpisodes: Boolean! = fal
       }
       episode_orders {
         season_type
-        seasons { season_number name }
-        entries { tvdb_id tmdb_id season_number episode_number absolute_number contiguous_absolute_number name aired }
+        entries { tvdb_id season_number episode_number absolute_number contiguous_absolute_number name }
       }
       anime_mappings {
         mal_id

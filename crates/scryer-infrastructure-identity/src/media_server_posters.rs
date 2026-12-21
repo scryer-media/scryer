@@ -27,10 +27,13 @@ use scryer_application::overlays::{
 use scryer_application::{AppError, AppResult, ImageFormat};
 use scryer_domain::MediaServerConnection;
 use scryer_outbound_http::generic_reqwest_client;
-use serde_json::Value;
+use scryer_outbound_http::lenient_object;
+use scryer_outbound_http::lenient::{Id, List, Object, Text};
+use serde::Deserialize;
+use serde::de::DeserializeOwned;
 use url::Url;
 
-use crate::external_identity::{PLEX_BASE_URL, media_server_url, plex_server_url};
+use crate::external_identity::{PLEX_BASE_URL, PlexAnswer, media_server_url, plex_server_url};
 use crate::media_server_item_artwork::{
     ItemArtwork, ItemArtworkKind, ItemArtworkRead, ItemArtworkUpload, MAX_SERVER_IMAGE_BYTES,
     read_image_body,
@@ -38,6 +41,9 @@ use crate::media_server_item_artwork::{
 
 /// How long a server address found through plex.tv is reused.
 const SERVER_URL_CACHE_TTL: Duration = Duration::from_secs(10 * 60);
+/// Plex answers read here: a resource list, one item's metadata, a version
+/// search or the server settings. Each is far below this.
+const PLEX_RESPONSE_MAX_BYTES: usize = 32 * 1024 * 1024;
 
 pub struct HttpPlexPosterClient {
     client: reqwest::Client,
@@ -93,10 +99,14 @@ impl HttpPlexPosterClient {
         if !response.status().is_success() {
             return Err(bad_status("server lookup", response.status()));
         }
-        let xml = response
-            .text()
+        let xml = scryer_outbound_http::read_text(response, PLEX_RESPONSE_MAX_BYTES)
             .await
-            .map_err(|error| request_failed("server lookup", error))?;
+            .map_err(|error| match error {
+                scryer_outbound_http::BodyDecodeError::Read(error) => {
+                    request_failed("server lookup", error)
+                }
+                other => AppError::Repository(format!("Plex server lookup: {other}")),
+            })?;
         let url = plex_server_url(&xml, machine_id)?
             .ok_or_else(|| {
                 AppError::Repository("the selected Plex server has no reachable address".into())
@@ -187,17 +197,190 @@ fn plex_upload_id(image: &[u8]) -> String {
         })
 }
 
+/// A `Metadata` list: one item's metadata, a version search or a
+/// collection search.
+#[derive(Default)]
+struct PlexMetadataList<T> {
+    metadata: List<Object<T>>,
+}
+
+impl<'de, T: Deserialize<'de> + Default> Deserialize<'de> for PlexMetadataList<T> {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        Ok(Self {
+            metadata: scryer_outbound_http::lenient::only_key(deserializer, "Metadata")?
+                .unwrap_or_default(),
+        })
+    }
+}
+
+impl<T> PlexMetadataList<T> {
+    fn into_items(self) -> impl Iterator<Item = T> {
+        self.metadata.into_inner().into_iter().map(Object::into_inner)
+    }
+}
+
+lenient_object! {
+    /// The fields of one Plex item that poster work reads. Plex sends ids and
+    /// numbers as numbers or strings; each is taken as text.
+    struct PlexItemMetadata (exact) {
+        rating_key: Id = "ratingKey",
+        kind: Id = "type",
+        section_id: Id = "librarySectionID",
+        thumb: Id = "thumb",
+        index: Id = "index",
+        parent_index: Id = "parentIndex",
+        fields: List<Object<PlexField>> = "Field",
+        guids: List<Object<PlexGuid>> = "Guid",
+        media: List<Object<PlexMedia>> = "Media",
+        edition_title: Id = "editionTitle",
+    }
+}
+
+lenient_object! {
+    struct PlexField (exact) {
+        name: Text = "name",
+        locked: PlexLocked = "locked",
+    }
+}
+
+lenient_object! {
+    struct PlexGuid (exact) {
+        id: Id = "id",
+    }
+}
+
+lenient_object! {
+    struct PlexMedia (exact) {
+        parts: List<Object<PlexPart>> = "Part",
+    }
+}
+
+lenient_object! {
+    struct PlexPart (exact) {
+        file: Id = "file",
+    }
+}
+
+/// A field's `locked` flag as Plex sends it: `true`, `1`, `"1"` or
+/// `"true"`. Anything else, `1.0` included, is unlocked.
+#[derive(Clone, Copy, Default)]
+struct PlexLocked(bool);
+
+impl<'de> Deserialize<'de> for PlexLocked {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        struct LockedVisitor;
+        impl<'de> serde::de::Visitor<'de> for LockedVisitor {
+            type Value = PlexLocked;
+
+            fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                formatter.write_str("any JSON value")
+            }
+
+            fn visit_bool<E: serde::de::Error>(self, value: bool) -> Result<PlexLocked, E> {
+                Ok(PlexLocked(value))
+            }
+
+            fn visit_i64<E: serde::de::Error>(self, value: i64) -> Result<PlexLocked, E> {
+                Ok(PlexLocked(value == 1))
+            }
+
+            fn visit_u64<E: serde::de::Error>(self, value: u64) -> Result<PlexLocked, E> {
+                Ok(PlexLocked(value == 1))
+            }
+
+            fn visit_f64<E: serde::de::Error>(self, _: f64) -> Result<PlexLocked, E> {
+                Ok(PlexLocked(false))
+            }
+
+            fn visit_str<E: serde::de::Error>(self, value: &str) -> Result<PlexLocked, E> {
+                Ok(PlexLocked(value == "1" || value == "true"))
+            }
+
+            fn visit_unit<E: serde::de::Error>(self) -> Result<PlexLocked, E> {
+                Ok(PlexLocked(false))
+            }
+
+            fn visit_none<E: serde::de::Error>(self) -> Result<PlexLocked, E> {
+                Ok(PlexLocked(false))
+            }
+
+            fn visit_some<D: serde::Deserializer<'de>>(
+                self,
+                deserializer: D,
+            ) -> Result<PlexLocked, D::Error> {
+                deserializer.deserialize_any(self)
+            }
+
+            fn visit_seq<A: serde::de::SeqAccess<'de>>(
+                self,
+                mut seq: A,
+            ) -> Result<PlexLocked, A::Error> {
+                while seq.next_element::<serde::de::IgnoredAny>()?.is_some() {}
+                Ok(PlexLocked(false))
+            }
+
+            fn visit_map<A: serde::de::MapAccess<'de>>(
+                self,
+                mut map: A,
+            ) -> Result<PlexLocked, A::Error> {
+                while map
+                    .next_entry::<serde::de::IgnoredAny, serde::de::IgnoredAny>()?
+                    .is_some()
+                {}
+                Ok(PlexLocked(false))
+            }
+        }
+        deserializer.deserialize_any(LockedVisitor)
+    }
+}
+
+lenient_object! {
+    /// `library/sections`: each section's type and key.
+    struct PlexSectionList (exact) {
+        directories: List<Object<PlexSectionKey>> = "Directory",
+    }
+}
+
+lenient_object! {
+    struct PlexSectionKey (exact) {
+        kind: Text = "type",
+        key: Id = "key",
+    }
+}
+
+lenient_object! {
+    /// One collection from a collection search.
+    struct PlexCollectionEntry (exact) {
+        title: Text = "title",
+        rating_key: Id = "ratingKey",
+    }
+}
+
+lenient_object! {
+    /// `:/prefs`: the server's settings.
+    struct PlexSettings (exact) {
+        settings: List<Object<PlexSetting>> = "Setting",
+    }
+}
+
+lenient_object! {
+    struct PlexSetting (exact) {
+        id: Text = "id",
+        value: Id = "value",
+    }
+}
+
 /// Where Plex files an item's uploads under [`UPLOAD_POSTER_PREFIX`], ahead
 /// of the upload id: nothing for a movie, show or collection,
 /// `seasons/<season>/` for a season and `seasons/<season>/episodes/<episode>/`
 /// for an episode. `None` when Plex did not give the numbers.
-fn plex_upload_scope(metadata: &Value) -> Option<String> {
-    let index = || json_string(metadata.get("index"));
-    match metadata.get("type").and_then(Value::as_str) {
+fn plex_upload_scope(metadata: &PlexItemMetadata) -> Option<String> {
+    let index = || plex_text(metadata.index.clone());
+    match metadata.kind.as_deref() {
         Some("season") => Some(format!("seasons/{}/", index()?)),
         Some("episode") => Some(format!(
             "seasons/{}/episodes/{}/",
-            json_string(metadata.get("parentIndex"))?,
+            plex_text(metadata.parent_index.clone())?,
             index()?
         )),
         _ => Some(String::new()),
@@ -205,42 +388,40 @@ fn plex_upload_scope(metadata: &Value) -> Option<String> {
 }
 
 /// The item a Plex metadata entry describes.
-fn plex_poster_item(metadata: &Value, rating_key: &str) -> PlexPosterItem {
+fn plex_poster_item(metadata: PlexItemMetadata, rating_key: &str) -> PlexPosterItem {
+    let thumb_locked = field_locked(&metadata, "thumb");
     PlexPosterItem {
-        rating_key: json_string(metadata.get("ratingKey"))
-            .unwrap_or_else(|| rating_key.to_string()),
-        item_type: json_string(metadata.get("type")).unwrap_or_default(),
-        section_id: json_string(metadata.get("librarySectionID")).unwrap_or_default(),
-        thumb: json_string(metadata.get("thumb")),
-        thumb_locked: field_locked(metadata, "thumb"),
+        rating_key: plex_text(metadata.rating_key).unwrap_or_else(|| rating_key.to_string()),
+        item_type: plex_text(metadata.kind).unwrap_or_default(),
+        section_id: plex_text(metadata.section_id).unwrap_or_default(),
+        thumb: plex_text(metadata.thumb),
+        thumb_locked,
     }
 }
 
 /// Whether the item's `Field` list marks `name` locked. Plex lists only the
 /// locked fields, as `{"name": "thumb", "locked": true}`.
-fn field_locked(metadata: &Value, name: &str) -> bool {
+fn field_locked(metadata: &PlexItemMetadata, name: &str) -> bool {
     metadata
-        .get("Field")
-        .and_then(Value::as_array)
-        .is_some_and(|fields| {
-            fields.iter().any(|field| {
-                field.get("name").and_then(Value::as_str) == Some(name)
-                    && match field.get("locked") {
-                        Some(Value::Bool(locked)) => *locked,
-                        Some(Value::Number(number)) => number.as_i64() == Some(1),
-                        Some(Value::String(text)) => text == "1" || text == "true",
-                        _ => false,
-                    }
-            })
-        })
+        .fields
+        .0
+        .iter()
+        .any(|field| field.0.name.as_deref() == Some(name) && field.0.locked.0)
 }
 
-fn json_string(value: Option<&Value>) -> Option<String> {
-    match value? {
-        Value::String(text) if !text.is_empty() => Some(text.clone()),
-        Value::Number(number) => Some(number.to_string()),
-        _ => None,
-    }
+/// A Plex string, as sent, or number as text; an empty string is absent.
+fn plex_text(value: Id) -> Option<String> {
+    value.into_inner().filter(|text| !text.is_empty())
+}
+
+/// Reads a Plex answer's `MediaContainer` as `T`. An answer or container of
+/// another shape reads as empty, as a missing list does.
+async fn read_plex_answer<T: DeserializeOwned + Default + Send + 'static>(
+    response: reqwest::Response,
+) -> Result<T, scryer_outbound_http::BodyDecodeError> {
+    let answer: Object<PlexAnswer<T>> =
+        scryer_outbound_http::read_json(response, PLEX_RESPONSE_MAX_BYTES).await?;
+    Ok(answer.into_inner().into_container())
 }
 
 #[async_trait]
@@ -253,7 +434,7 @@ impl PosterOverlayPlexClient for HttpPlexPosterClient {
         Ok(self
             .item_metadata(connection, rating_key)
             .await?
-            .map(|metadata| plex_poster_item(&metadata, rating_key)))
+            .map(|metadata| plex_poster_item(metadata, rating_key)))
     }
 
     async fn find_movie_versions(
@@ -280,53 +461,40 @@ impl PosterOverlayPlexClient for HttpPlexPosterClient {
         if !response.status().is_success() {
             return Err(bad_status("version search", response.status()));
         }
-        let body = response.json::<Value>().await.map_err(|_| {
-            AppError::Repository("Plex version search returned unreadable JSON".into())
-        })?;
+        let body: PlexMetadataList<PlexItemMetadata> = read_plex_answer(response)
+            .await
+            .map_err(|_| {
+                AppError::Repository("Plex version search returned unreadable JSON".into())
+            })?;
         let wanted = format!("tmdb://{}", tmdb_id.trim());
-        let items = body
-            .get("MediaContainer")
-            .and_then(|container| container.get("Metadata"))
-            .and_then(Value::as_array)
-            .cloned()
-            .unwrap_or_default();
-        Ok(items
-            .iter()
-            .filter(|item| json_string(item.get("type")).as_deref() == Some("movie"))
+        Ok(body
+            .into_items()
+            .filter(|item| item.kind.as_deref() == Some("movie"))
             .filter(|item| {
-                item.get("Guid")
-                    .and_then(Value::as_array)
-                    .is_some_and(|guids| {
-                        guids
-                            .iter()
-                            .any(|guid| json_string(guid.get("id")).as_deref() == Some(&wanted))
-                    })
+                item.guids
+                    .0
+                    .iter()
+                    .any(|guid| guid.0.id.as_deref() == Some(wanted.as_str()))
             })
             .filter_map(|item| {
-                let rating_key = json_string(item.get("ratingKey"))?;
+                let thumb_locked = field_locked(&item, "thumb");
+                let rating_key = plex_text(item.rating_key)?;
                 let files = item
-                    .get("Media")
-                    .and_then(Value::as_array)
+                    .media
+                    .into_inner()
                     .into_iter()
-                    .flatten()
-                    .flat_map(|media| {
-                        media
-                            .get("Part")
-                            .and_then(Value::as_array)
-                            .cloned()
-                            .unwrap_or_default()
-                    })
-                    .filter_map(|part| json_string(part.get("file")))
+                    .flat_map(|media| media.into_inner().parts.into_inner())
+                    .filter_map(|part| plex_text(part.into_inner().file))
                     .collect();
                 Some(PlexMovieVersion {
                     item: PlexPosterItem {
                         rating_key,
                         item_type: "movie".into(),
-                        section_id: json_string(item.get("librarySectionID")).unwrap_or_default(),
-                        thumb: json_string(item.get("thumb")),
-                        thumb_locked: field_locked(item, "thumb"),
+                        section_id: plex_text(item.section_id).unwrap_or_default(),
+                        thumb: plex_text(item.thumb),
+                        thumb_locked,
                     },
-                    edition_title: json_string(item.get("editionTitle")),
+                    edition_title: plex_text(item.edition_title),
                     files,
                 })
             })
@@ -431,20 +599,15 @@ impl PosterOverlayPlexClient for HttpPlexPosterClient {
         if !response.status().is_success() {
             return Err(bad_status("settings read", response.status()));
         }
-        let body = response.json::<Value>().await.map_err(|_| {
+        let body: PlexSettings = read_plex_answer(response).await.map_err(|_| {
             AppError::Repository("Plex settings read returned unreadable JSON".into())
         })?;
-        let settings = body
-            .get("MediaContainer")
-            .and_then(|container| container.get("Setting"))
-            .and_then(Value::as_array)
-            .cloned()
-            .unwrap_or_default();
         let hour = |id: &str| -> Option<u32> {
-            settings
+            body.settings
+                .0
                 .iter()
-                .find(|setting| setting.get("id").and_then(Value::as_str) == Some(id))
-                .and_then(|setting| json_string(setting.get("value")))
+                .find(|setting| setting.0.id.as_deref() == Some(id))
+                .and_then(|setting| plex_text(setting.0.value.clone()))
                 .and_then(|value| value.trim().parse::<u32>().ok())
                 .filter(|hour| *hour < 24)
         };
@@ -553,7 +716,7 @@ impl PosterOverlayPlexClient for HttpPlexPosterClient {
         connection: &MediaServerConnection,
         name: &str,
     ) -> AppResult<Vec<PlexCollectionRef>> {
-        let sections = self
+        let sections: PlexSectionList = self
             .get_json(
                 connection,
                 self.server_url(connection, "library/sections").await?,
@@ -561,18 +724,12 @@ impl PosterOverlayPlexClient for HttpPlexPosterClient {
             )
             .await?;
         let section_ids = sections
-            .get("MediaContainer")
-            .and_then(|container| container.get("Directory"))
-            .and_then(Value::as_array)
+            .directories
+            .into_inner()
             .into_iter()
-            .flatten()
-            .filter(|section| {
-                matches!(
-                    section.get("type").and_then(Value::as_str),
-                    Some("movie" | "show")
-                )
-            })
-            .filter_map(|section| json_string(section.get("key")))
+            .map(Object::into_inner)
+            .filter(|section| matches!(section.kind.as_deref(), Some("movie" | "show")))
+            .filter_map(|section| plex_text(section.key))
             .collect::<Vec<_>>();
         let mut found = Vec::new();
         for section_id in section_ids {
@@ -583,16 +740,13 @@ impl PosterOverlayPlexClient for HttpPlexPosterClient {
                 )
                 .await?;
             url.query_pairs_mut().append_pair("title", name);
-            let body = self.get_json(connection, url, "collection search").await?;
+            let body: PlexMetadataList<PlexCollectionEntry> =
+                self.get_json(connection, url, "collection search").await?;
             let matches = body
-                .get("MediaContainer")
-                .and_then(|container| container.get("Metadata"))
-                .and_then(Value::as_array)
-                .into_iter()
-                .flatten()
+                .into_items()
                 // Plex's title filter matches parts of titles too.
-                .filter(|collection| collection.get("title").and_then(Value::as_str) == Some(name))
-                .filter_map(|collection| json_string(collection.get("ratingKey")));
+                .filter(|collection| collection.title.as_deref() == Some(name))
+                .filter_map(|collection| plex_text(collection.rating_key));
             for rating_key in matches {
                 found.push(PlexCollectionRef {
                     section_id: section_id.clone(),
@@ -719,7 +873,7 @@ impl HttpPlexPosterClient {
         &self,
         connection: &MediaServerConnection,
         rating_key: &str,
-    ) -> AppResult<Option<Value>> {
+    ) -> AppResult<Option<PlexItemMetadata>> {
         let url = self
             .server_url(connection, &format!("library/metadata/{rating_key}"))
             .await?;
@@ -737,16 +891,10 @@ impl HttpPlexPosterClient {
         if !response.status().is_success() {
             return Err(bad_status("item read", response.status()));
         }
-        let mut body = response
-            .json::<Value>()
+        let body: PlexMetadataList<PlexItemMetadata> = read_plex_answer(response)
             .await
             .map_err(|_| AppError::Repository("Plex item read returned unreadable JSON".into()))?;
-        Ok(body
-            .get_mut("MediaContainer")
-            .and_then(|container| container.get_mut("Metadata"))
-            .and_then(Value::as_array_mut)
-            .and_then(|items| items.first_mut())
-            .map(Value::take))
+        Ok(body.into_items().next())
     }
 
     /// Upload `image` to `item` and confirm the item shows it. One upload and
@@ -792,7 +940,8 @@ impl HttpPlexPosterClient {
         let Some(metadata) = self.item_metadata(connection, &item.rating_key).await? else {
             return Ok(PlexUpload::NotFound);
         };
-        let shown = plex_poster_item(&metadata, &item.rating_key);
+        let scope = plex_upload_scope(&metadata);
+        let shown = plex_poster_item(metadata, &item.rating_key);
         if shown.thumb.is_some() && shown.thumb != item.thumb {
             return Ok(PlexUpload::Shown(shown));
         }
@@ -800,7 +949,7 @@ impl HttpPlexPosterClient {
         // the upload was the image already shown. Plex files an upload under
         // the SHA-1 of its bytes, below the season and episode numbers for
         // those items, so it is selected by that name directly.
-        let scope = plex_upload_scope(&metadata).ok_or_else(|| {
+        let scope = scope.ok_or_else(|| {
             AppError::Repository(format!(
                 "Plex {action}: the item has no season or episode number to select its upload by"
             ))
@@ -850,12 +999,12 @@ impl HttpPlexPosterClient {
         Ok(url)
     }
 
-    async fn get_json(
+    async fn get_json<T: DeserializeOwned + Default + Send + 'static>(
         &self,
         connection: &MediaServerConnection,
         url: Url,
         action: &str,
-    ) -> AppResult<Value> {
+    ) -> AppResult<T> {
         let response = self
             .client
             .get(url)
@@ -867,8 +1016,7 @@ impl HttpPlexPosterClient {
         if !response.status().is_success() {
             return Err(bad_status(action, response.status()));
         }
-        response
-            .json::<Value>()
+        read_plex_answer(response)
             .await
             .map_err(|_| AppError::Repository(format!("Plex {action} returned unreadable JSON")))
     }
@@ -1796,9 +1944,46 @@ mod tests {
         );
     }
 
+    fn item_metadata(value: serde_json::Value) -> PlexItemMetadata {
+        let bytes = serde_json::to_vec(&value).expect("encode a fixture");
+        scryer_codec::json::from_slice(&bytes).expect("item metadata always decodes")
+    }
+
+    #[test]
+    fn item_metadata_keeps_todays_loose_shapes() {
+        let item = plex_poster_item(
+            item_metadata(json!({
+                "ratingKey": 501,
+                "type": "season",
+                "librarySectionID": "",
+                "thumb": "/library/metadata/501/thumb/1",
+                "Field": [
+                    {"name": "art", "locked": true},
+                    {"name": "thumb", "locked": "1"}
+                ]
+            })),
+            "fallback",
+        );
+        assert_eq!(item.rating_key, "501");
+        assert_eq!(item.item_type, "season");
+        assert_eq!(item.section_id, "");
+        assert!(item.thumb_locked);
+        for locked in [json!(1), json!(true), json!("true")] {
+            let metadata = item_metadata(json!({"Field": [{"name": "thumb", "locked": locked}]}));
+            assert!(field_locked(&metadata, "thumb"));
+        }
+        for locked in [json!(1.0), json!(0), json!("yes"), json!(null), json!([1])] {
+            let metadata = item_metadata(json!({"Field": [{"name": "thumb", "locked": locked}]}));
+            assert!(!field_locked(&metadata, "thumb"));
+        }
+        let item = plex_poster_item(item_metadata(json!({"ratingKey": "", "type": 1})), "7");
+        assert_eq!(item.rating_key, "7");
+        assert_eq!(item.item_type, "1");
+    }
+
     #[test]
     fn an_upload_is_filed_under_its_season_and_episode_numbers() {
-        let scope = |metadata: Value| plex_upload_scope(&metadata);
+        let scope = |metadata: serde_json::Value| plex_upload_scope(&item_metadata(metadata));
         assert_eq!(scope(json!({"type": "movie"})).as_deref(), Some(""));
         assert_eq!(
             scope(json!({"type": "show", "index": 1})).as_deref(),

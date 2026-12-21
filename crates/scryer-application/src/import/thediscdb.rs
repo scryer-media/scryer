@@ -231,33 +231,27 @@ impl DiscDbLookup for TheDiscDbHttpLookup {
             return Ok(None);
         }
 
-        let mut body: Vec<u8> = Vec::new();
-        let mut stream = response.bytes_stream();
-        loop {
-            let chunk = match tokio::time::timeout_at(deadline, {
-                use futures_util::StreamExt;
-                stream.next()
-            })
-            .await
-            {
-                Err(_) => {
-                    tracing::debug!(%url, "TheDiscDB body read timed out");
-                    return Err(DiscDbOutage);
-                }
-                Ok(None) => break,
-                Ok(Some(Err(error))) => {
-                    tracing::debug!(%url, %error, "TheDiscDB body read failed");
-                    return Err(DiscDbOutage);
-                }
-                Ok(Some(Ok(chunk))) => chunk,
-            };
-            if body.len().saturating_add(chunk.len()) > BODY_CAP_BYTES {
+        let body = match tokio::time::timeout_at(
+            deadline,
+            scryer_outbound_http::read_body_bounded(response, BODY_CAP_BYTES),
+        )
+        .await
+        {
+            Err(_) => {
+                tracing::debug!(%url, "TheDiscDB body read timed out");
+                return Err(DiscDbOutage);
+            }
+            Ok(Err(scryer_outbound_http::BoundedBodyError::Read(error))) => {
+                tracing::debug!(%url, %error, "TheDiscDB body read failed");
+                return Err(DiscDbOutage);
+            }
+            Ok(Err(scryer_outbound_http::BoundedBodyError::TooLarge { .. })) => {
                 tracing::debug!(%url, "TheDiscDB response exceeded the body cap");
                 return Ok(None);
             }
-            body.extend_from_slice(&chunk);
-        }
-        let parsed = match serde_json::from_slice::<Response>(&body) {
+            Ok(Ok(body)) => body,
+        };
+        let parsed = match scryer_codec::json::from_slice::<Response>(&body) {
             Ok(parsed) => parsed,
             Err(error) => {
                 tracing::debug!(%url, %error, "TheDiscDB response was not the expected JSON");

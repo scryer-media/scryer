@@ -3,16 +3,17 @@
 //!
 //! Chart reads are public and cacheable, so they go out as signed APQ GETs.
 
+use std::borrow::Cow;
 use std::sync::LazyLock;
 
 use scryer_application::lists::gateway::{ListChartCatalogEntry, ListChartItem};
 use scryer_application::{AppResult, TitleExternalRef, TitleResolution};
 use serde::{Deserialize, Serialize};
-use serde_json::json;
 
 use super::{
     METADATA_GATEWAY_MAX_TITLE_BULK_BATCH, MetadataExternalIdItem, MetadataGatewayClient,
-    OP_RESOLVE_TITLES, ResolveTitlesResponse, apq_hash, external_ids_from_gateway, graphql_docs,
+    OP_RESOLVE_TITLES, ResolveTitlesResponse, ResolveTitlesVariables, apq_hash,
+    external_ids_from_gateway, graphql_docs,
 };
 
 pub(super) const OP_LIST_CHART_CATALOG: &str = "ListChartCatalog";
@@ -77,39 +78,66 @@ impl From<ListChartEntry> for ListChartItem {
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-struct AliasTitleRefInput {
+struct AliasTitleRefInput<'a> {
     #[serde(skip_serializing_if = "Option::is_none")]
     id: Option<i64>,
-    external_ids: Vec<AliasExternalIdInput>,
+    external_ids: Vec<AliasExternalIdInput<'a>>,
 }
 
 #[derive(Serialize)]
-struct AliasExternalIdInput {
-    source: String,
+struct AliasExternalIdInput<'a> {
+    source: Cow<'a, str>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    kind: Option<String>,
-    id: String,
+    kind: Option<&'a str>,
+    id: &'a str,
 }
 
-fn alias_ref_input(reference: &TitleExternalRef) -> AliasTitleRefInput {
+fn alias_ref_input(reference: &TitleExternalRef) -> AliasTitleRefInput<'_> {
     AliasTitleRefInput {
         id: reference.smg_id,
         external_ids: reference
             .external_ids
             .iter()
             .filter(|id| !id.source.trim().is_empty() && !id.value.trim().is_empty())
-            .map(|id| AliasExternalIdInput {
-                source: id.source.trim().to_ascii_lowercase(),
-                kind: id
-                    .kind
-                    .as_deref()
-                    .map(str::trim)
-                    .filter(|kind| !kind.is_empty())
-                    .map(str::to_string),
-                id: id.value.trim().to_string(),
+            .map(|id| {
+                let source = id.source.trim();
+                AliasExternalIdInput {
+                    source: if source.bytes().any(|byte| byte.is_ascii_uppercase()) {
+                        Cow::Owned(source.to_ascii_lowercase())
+                    } else {
+                        Cow::Borrowed(source)
+                    },
+                    kind: id
+                        .kind
+                        .as_deref()
+                        .map(str::trim)
+                        .filter(|kind| !kind.is_empty()),
+                    id: id.value.trim(),
+                }
             })
             .collect(),
     }
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct MovieIdsVariables<'a> {
+    movie_ids: &'a [i64],
+}
+
+#[derive(Serialize)]
+struct LanguageVariables<'a> {
+    language: &'a str,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct ListChartItemsVariables<'a> {
+    provider: &'a str,
+    chart_key: &'a str,
+    scope: &'a str,
+    limit: i32,
+    language: &'a str,
 }
 
 impl MetadataGatewayClient {
@@ -132,7 +160,12 @@ impl MetadataGatewayClient {
         let mut result = Vec::with_capacity(ids.len());
         for chunk in ids.into_iter().collect::<Vec<_>>().chunks(50) {
             let response: Response = self
-                .execute_graphql_apq("ListMovieTargets", QUERY, &HASH, json!({"movieIds": chunk}))
+                .execute_graphql_apq(
+                    "ListMovieTargets",
+                    QUERY,
+                    &HASH,
+                    &MovieIdsVariables { movie_ids: chunk },
+                )
                 .await?;
             let returned = response
                 .targets
@@ -168,7 +201,7 @@ impl MetadataGatewayClient {
                 OP_LIST_CHART_CATALOG,
                 graphql_docs::LIST_CHART_CATALOG_QUERY,
                 &LIST_CHART_CATALOG_HASH,
-                json!({ "language": language }),
+                &LanguageVariables { language },
             )
             .await?;
         Ok(data
@@ -199,13 +232,13 @@ impl MetadataGatewayClient {
                 OP_LIST_CHART_ITEMS,
                 graphql_docs::LIST_CHART_ITEMS_QUERY,
                 &LIST_CHART_ITEMS_HASH,
-                json!({
-                    "provider": provider,
-                    "chartKey": chart_key,
-                    "scope": scope,
-                    "limit": limit,
-                    "language": language,
-                }),
+                &ListChartItemsVariables {
+                    provider,
+                    chart_key,
+                    scope,
+                    limit,
+                    language,
+                },
             )
             .await?;
         Ok(data
@@ -234,11 +267,11 @@ impl MetadataGatewayClient {
                     OP_RESOLVE_TITLES,
                     graphql_docs::RESOLVE_TITLES_QUERY,
                     &self.resolve_titles_hash,
-                    json!({
-                        "refs": inputs,
-                        "kind": kind,
-                        "createMissing": create_missing,
-                    }),
+                    &ResolveTitlesVariables {
+                        refs: &inputs,
+                        kind,
+                        create_missing,
+                    },
                 )
                 .await?;
             let offset = chunk_index * METADATA_GATEWAY_MAX_TITLE_BULK_BATCH;

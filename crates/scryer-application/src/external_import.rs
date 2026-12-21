@@ -381,8 +381,8 @@ struct SourceRequest<'a> {
     display_url: &'a str,
     api_key: Option<&'a str>,
     unauthorized_message: &'static str,
-    /// Bodies past this size are refused; `None` reads the whole body.
-    max_body_bytes: Option<usize>,
+    /// Bodies past this size are refused.
+    max_body_bytes: usize,
 }
 
 /// Sends one request and classifies the outcome. This is the only place an
@@ -392,7 +392,7 @@ async fn send_source_get(
     policy: RequestPolicy,
     request: SourceRequest<'_>,
     transport_message: impl FnOnce(&reqwest::Error) -> String,
-) -> AppResult<String> {
+) -> AppResult<Vec<u8>> {
     use crate::error_reasons::external_import as reasons;
     let SourceRequest {
         url,
@@ -401,7 +401,7 @@ async fn send_source_get(
         unauthorized_message,
         max_body_bytes,
     } = request;
-    let mut response = outbound
+    let response = outbound
         .send(policy, || {
             let builder = outbound.client().get(url);
             match api_key {
@@ -442,25 +442,12 @@ async fn send_source_get(
             format!("external api response from {display_url} read failed: {err}"),
         )
     };
-    let body = match max_body_bytes {
-        None => response.text().await.map_err(read_failed)?,
-        Some(limit) => {
-            if response
-                .content_length()
-                .is_some_and(|length| length > limit as u64)
-            {
-                return Err(too_large(limit));
-            }
-            let mut bytes = Vec::new();
-            while let Some(chunk) = response.chunk().await.map_err(read_failed)? {
-                if bytes.len() + chunk.len() > limit {
-                    return Err(too_large(limit));
-                }
-                bytes.extend_from_slice(&chunk);
-            }
-            String::from_utf8_lossy(&bytes).into_owned()
-        }
-    };
+    let body = scryer_outbound_http::read_body_bounded(response, max_body_bytes)
+        .await
+        .map_err(|error| match error {
+            scryer_outbound_http::BoundedBodyError::TooLarge { limit } => too_large(limit),
+            scryer_outbound_http::BoundedBodyError::Read(error) => read_failed(error),
+        })?;
 
     if status == reqwest::StatusCode::UNAUTHORIZED {
         return Err(source_failure(
@@ -469,7 +456,12 @@ async fn send_source_get(
         ));
     }
     if !status.is_success() {
-        let preview = body.chars().take(400).collect::<String>();
+        // Lossy on purpose: the start of a refused answer, quoted in the
+        // error, shows whatever the source sent.
+        let preview = String::from_utf8_lossy(&body[..body.len().min(1600)])
+            .chars()
+            .take(400)
+            .collect::<String>();
         let reason = if status == reqwest::StatusCode::NOT_FOUND {
             reasons::SOURCE_ENDPOINT_MISSING
         } else {
@@ -503,16 +495,20 @@ fn source_transport_message(
     message
 }
 
-fn parse_source_json<T>(body: &str, display_url: &str) -> AppResult<T>
+/// Decodes a source's JSON answer, off the async runtime when it is large: a
+/// library list can run to hundreds of megabytes.
+async fn parse_source_json<T>(body: Vec<u8>, display_url: &str) -> AppResult<T>
 where
-    T: for<'de> Deserialize<'de>,
+    T: serde::de::DeserializeOwned + Send + 'static,
 {
-    serde_json::from_str(body).map_err(|err| {
-        source_failure(
-            crate::error_reasons::external_import::SOURCE_UNEXPECTED_RESPONSE,
-            format!("external api call to {display_url} returned non-json: {err}"),
-        )
-    })
+    scryer_outbound_http::decode_json_body(body)
+        .await
+        .map_err(|err| {
+            source_failure(
+                crate::error_reasons::external_import::SOURCE_UNEXPECTED_RESPONSE,
+                format!("external api call to {display_url} returned non-json: {err}"),
+            )
+        })
 }
 
 /// HTTP client for Sonarr/Radarr APIs pinned to supported product-major buckets.
@@ -527,7 +523,7 @@ pub struct ExternalArrClient {
     api_prefix: Arc<RwLock<Option<String>>>,
     system_status: Arc<RwLock<Option<ExternalArrSystemStatus>>>,
     /// Bodies past this size are refused.
-    max_body_bytes: Option<usize>,
+    max_body_bytes: usize,
 }
 
 /// Largest Sonarr or Radarr response body a rule import reads.
@@ -574,14 +570,14 @@ impl ExternalArrClient {
             api_bucket,
             api_prefix: Arc::new(RwLock::new(None)),
             system_status: Arc::new(RwLock::new(None)),
-            max_body_bytes: Some(ARR_MAX_RESPONSE_BYTES),
+            max_body_bytes: ARR_MAX_RESPONSE_BYTES,
         })
     }
 
     /// Refuses any response body larger than `limit` bytes with
     /// `SOURCE_RESPONSE_TOO_LARGE`, before the whole body is buffered.
     pub fn with_max_response_bytes(mut self, limit: usize) -> Self {
-        self.max_body_bytes = Some(limit);
+        self.max_body_bytes = limit;
         self
     }
 
@@ -1079,7 +1075,7 @@ impl ExternalArrClient {
 
     async fn api_get_unversioned<T>(&self, path: &str) -> AppResult<T>
     where
-        T: for<'de> Deserialize<'de>,
+        T: serde::de::DeserializeOwned + Send + 'static,
     {
         let path = path.trim_start_matches('/');
         let url = format!("{}/{}", self.effective_base_url, path);
@@ -1089,7 +1085,7 @@ impl ExternalArrClient {
 
     async fn request_json<T>(&self, url: &str, display_url: &str, path: &str) -> AppResult<T>
     where
-        T: for<'de> Deserialize<'de>,
+        T: serde::de::DeserializeOwned + Send + 'static,
     {
         let body = send_source_get(
             &self.outbound_http,
@@ -1104,7 +1100,7 @@ impl ExternalArrClient {
             |source| self.transport_error_message(display_url, url, source),
         )
         .await?;
-        parse_source_json(&body, display_url)
+        parse_source_json(body, display_url).await
     }
 
     fn transport_error_message(
@@ -1173,11 +1169,12 @@ impl ExternalMaintainerrClient {
 
     /// Confirms the URL serves Maintainerr and returns its version.
     pub async fn test_connection(&self) -> AppResult<String> {
-        let body = self.get_text("api/settings/version").await?;
-        let trimmed = body.trim();
+        let body = self.get_body("api/settings/version").await?;
+        // An answer that is not UTF-8 names no version.
+        let trimmed = scryer_codec::text::utf8(&body).unwrap_or_default().trim();
         // Nest sends a bare string as text; a JSON-quoted string is accepted too.
         let version =
-            serde_json::from_str::<String>(trimmed).unwrap_or_else(|_| trimmed.to_string());
+            scryer_codec::json::from_str::<String>(trimmed).unwrap_or_else(|_| trimmed.to_string());
         let version = version.trim().trim_start_matches('v');
         if !maintainerr_version_looks_valid(version) {
             return Err(AppError::validation_refused(
@@ -1216,11 +1213,11 @@ impl ExternalMaintainerrClient {
     }
 
     async fn get_json(&self, path: &str) -> AppResult<Value> {
-        let body = self.get_text(path).await?;
-        parse_source_json(&body, &format!("{}/{path}", self.configured_base_url))
+        let body = self.get_body(path).await?;
+        parse_source_json(body, &format!("{}/{path}", self.configured_base_url)).await
     }
 
-    async fn get_text(&self, path: &str) -> AppResult<String> {
+    async fn get_body(&self, path: &str) -> AppResult<Vec<u8>> {
         let url = format!("{}/{path}", self.effective_base_url);
         let display_url = format!("{}/{path}", self.configured_base_url);
         let route = path
@@ -1252,7 +1249,7 @@ impl ExternalMaintainerrClient {
                 display_url: &display_url,
                 api_key: None,
                 unauthorized_message: "Maintainerr refused the request as unauthorized",
-                max_body_bytes: Some(MAINTAINERR_MAX_RESPONSE_BYTES),
+                max_body_bytes: MAINTAINERR_MAX_RESPONSE_BYTES,
             },
             |source| {
                 source_transport_message(

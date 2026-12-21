@@ -192,7 +192,7 @@ fn parse_setting_json_value<T: DeserializeOwned>(
     let Some(raw_value) = value else {
         return Ok(None);
     };
-    serde_json::from_str::<T>(&raw_value)
+    scryer_codec::json::from_str::<T>(&raw_value)
         .map(Some)
         .map_err(|error| {
             AppError::Repository(format!(
@@ -200,6 +200,74 @@ fn parse_setting_json_value<T: DeserializeOwned>(
             ))
         })
 }
+#[cfg(test)]
+mod setting_json_value_tests {
+    use super::parse_setting_json_value;
+    use crate::AppError;
+    use std::collections::BTreeMap;
+
+    fn parse<T: serde::de::DeserializeOwned>(raw: &str) -> crate::AppResult<Option<T>> {
+        parse_setting_json_value("test.key", Some(raw.to_string()))
+    }
+
+    /// Stored values decode as they always have; the one difference is that
+    /// `-0.0` reads as `+0.0`. Other floats read exactly.
+    #[test]
+    fn stored_setting_values_decode_through_the_codec() {
+        assert_eq!(parse::<bool>("true").unwrap(), Some(true));
+        assert_eq!(parse::<bool>(" false\n").unwrap(), Some(false));
+        assert_eq!(
+            parse::<Vec<String>>(r#"["movie","s\u00e9rie","\ud83c\udfac"]"#).unwrap(),
+            Some(vec![
+                "movie".to_string(),
+                "série".to_string(),
+                "🎬".to_string()
+            ])
+        );
+        assert_eq!(parse::<Option<Vec<String>>>("null").unwrap(), Some(None));
+        assert_eq!(
+            parse::<BTreeMap<String, String>>(r#"{"b":"2","a":"1","a":"3"}"#).unwrap(),
+            Some(BTreeMap::from([
+                ("a".to_string(), "3".to_string()),
+                ("b".to_string(), "2".to_string()),
+            ]))
+        );
+        assert_eq!(
+            parse::<u64>("18446744073709551615").unwrap(),
+            Some(u64::MAX)
+        );
+        for (raw, expected) in [
+            ("0.1", 0.1_f64),
+            ("1e300", 1e300),
+            ("5e-324", 5e-324),
+            ("-2.5e-10", -2.5e-10),
+            ("0.30000000000000004", 0.1 + 0.2),
+        ] {
+            assert_eq!(parse::<f64>(raw).unwrap(), Some(expected), "{raw}");
+        }
+        let zero = parse::<f64>("-0.0").unwrap().unwrap();
+        assert_eq!(zero, 0.0);
+        assert!(zero.is_sign_positive());
+        assert_eq!(
+            parse_setting_json_value::<bool>("test.key", None).unwrap(),
+            None
+        );
+    }
+
+    #[test]
+    fn unreadable_setting_values_keep_the_repository_error() {
+        for raw in ["", "tru", "[1,]", "true false", r#"["a"#, r#""\x""#] {
+            match parse::<serde_json::Value>(raw) {
+                Err(AppError::Repository(message)) => assert!(
+                    message.starts_with("failed to parse setting 'test.key' JSON value: "),
+                    "{message}"
+                ),
+                other => panic!("{raw:?}: {other:?}"),
+            }
+        }
+    }
+}
+
 impl AppUseCase {
     pub async fn smg_version_compatibility_notice(
         &self,

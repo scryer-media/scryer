@@ -345,7 +345,7 @@ impl OidcProvider {
         )
         .await?;
         let id_token = tokens
-            .take_extra_string("id_token")
+            .take_id_token()
             .ok_or(OAuthError::TokenResponseInvalid)?;
         let claims = self
             .verify_id_token(
@@ -471,7 +471,7 @@ impl OidcProvider {
                 status: response.status,
             });
         }
-        metadata::parse_metadata(&self.issuer, &response.json_object(Endpoint::Discovery)?)
+        metadata::parse_metadata(&self.issuer, response.json(Endpoint::Discovery)?)
     }
 
     /// Fetches the key set into `cache`. The attempt is recorded only once

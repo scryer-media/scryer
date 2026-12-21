@@ -30,8 +30,9 @@ use scryer_application::overlays::{self, PosterOverlayJellyfinClient, reasons};
 use scryer_application::{AppError, AppResult, ImageFormat};
 use scryer_domain::{MediaServerConnection, MediaServerProvider};
 use scryer_outbound_http::generic_reqwest_client;
+use scryer_outbound_http::lenient_object;
+use scryer_outbound_http::lenient::{List, Object, Text};
 use serde::Deserialize;
-use serde_json::Value;
 use url::Url;
 
 use crate::emby::client_authorization;
@@ -155,25 +156,73 @@ fn image_content_type(image: &[u8]) -> &'static str {
     overlays::image_content_type(image).unwrap_or(ImageFormat::Jpeg.content_type())
 }
 
+lenient_object! {
+    /// A Jellyfin or Emby `Items` answer: each item's id and image tags. Any
+    /// field of another shape reads as absent.
+    struct PrimaryTagPage (exact) {
+        items: List<Object<PrimaryTagItem>> = "Items",
+    }
+}
+
+lenient_object! {
+    struct PrimaryTagItem (exact) {
+        id: Text = "Id",
+        image_tags: Object<ImageTags> = "ImageTags",
+    }
+}
+
+lenient_object! {
+    struct ImageTags (exact) {
+        primary: Text = "Primary",
+    }
+}
+
 /// The primary image tag of each item in a Jellyfin or Emby `Items` answer.
-fn primary_tags_from(page: &Value, wanted: &HashSet<&str>) -> HashMap<String, Option<String>> {
-    page.get("Items")
-        .and_then(Value::as_array)
+fn primary_tags_from(
+    page: PrimaryTagPage,
+    wanted: &HashSet<&str>,
+) -> HashMap<String, Option<String>> {
+    page.items
+        .into_inner()
         .into_iter()
-        .flatten()
         .filter_map(|item| {
-            let id = item.get("Id").and_then(Value::as_str)?;
-            wanted.contains(id).then(|| {
+            let item = item.into_inner();
+            let id = item.id.into_inner()?;
+            wanted.contains(id.as_str()).then(|| {
                 let tag = item
-                    .get("ImageTags")
-                    .and_then(|tags| tags.get("Primary"))
-                    .and_then(Value::as_str)
-                    .filter(|tag| !tag.is_empty())
-                    .map(str::to_string);
-                (id.to_string(), tag)
+                    .image_tags
+                    .into_inner()
+                    .primary
+                    .into_inner()
+                    .filter(|tag| !tag.is_empty());
+                (id, tag)
             })
         })
         .collect()
+}
+
+/// A Jellyfin or Silo answer read here: a profile list, an item, a page of
+/// up to a few hundred items, or a stored-image reply. Far below this.
+const RESPONSE_MAX_BYTES: usize = 32 * 1024 * 1024;
+/// A problem response is a short JSON object.
+const PROBLEM_MAX_BYTES: usize = 64 * 1024;
+
+/// Reads one JSON answer within [`RESPONSE_MAX_BYTES`].
+async fn read_answer<T: serde::de::DeserializeOwned + Send + 'static>(
+    name: &str,
+    response: reqwest::Response,
+) -> AppResult<T> {
+    scryer_outbound_http::read_json(response, RESPONSE_MAX_BYTES)
+        .await
+        .map_err(|error| match error {
+            scryer_outbound_http::BodyDecodeError::Read(error) => request_error(name, error),
+            scryer_outbound_http::BodyDecodeError::TooLarge { .. }
+            | scryer_outbound_http::BodyDecodeError::InvalidUtf8
+            | scryer_outbound_http::BodyDecodeError::Json(_)
+            | scryer_outbound_http::BodyDecodeError::DecodeAborted => {
+                AppError::Repository(format!("{name} sent an unreadable answer"))
+            }
+        })
 }
 
 fn request_error(name: &str, error: reqwest::Error) -> AppError {
@@ -253,12 +302,15 @@ async fn problem_detail(response: reqwest::Response) -> Option<String> {
     struct Problem {
         detail: Option<String>,
     }
-    let text = response.text().await.ok()?;
-    serde_json::from_str::<Problem>(&text)
-        .ok()?
-        .detail
-        .filter(|d| !d.is_empty())
-        .map(|d| d.chars().take(200).collect())
+    scryer_outbound_http::read_body_with(response, PROBLEM_MAX_BYTES, |body| {
+        scryer_outbound_http::decode_json::<Problem>(body)
+    })
+    .await
+    .ok()?
+    .ok()?
+    .detail
+    .filter(|d| !d.is_empty())
+    .map(|d| d.chars().take(200).collect())
 }
 
 #[derive(Deserialize)]
@@ -372,10 +424,7 @@ impl HttpJellyfinPosterClient {
                 problem_detail(response).await,
             ));
         }
-        let profiles: Profiles = response
-            .json()
-            .await
-            .map_err(|error| request_error("Silo", error))?;
+        let profiles: Profiles = read_answer("Silo", response).await?;
         let id = pick_profile(&profiles.items).ok_or_else(|| {
             AppError::Repository(
                 "Silo has no profile on the API key's account to read the catalog as".into(),
@@ -607,10 +656,7 @@ impl HttpJellyfinPosterClient {
             }
             _ => {}
         }
-        let detail: ItemPoster = response
-            .json()
-            .await
-            .map_err(|error| request_error("Silo", error))?;
+        let detail: ItemPoster = read_answer("Silo", response).await?;
         let Some(poster_url) = detail.poster_url.filter(|url| !url.is_empty()) else {
             return Ok(ItemArtworkRead::Missing);
         };
@@ -677,10 +723,7 @@ impl HttpJellyfinPosterClient {
                 problem_detail(response).await,
             ));
         }
-        let applied: Applied = response
-            .json()
-            .await
-            .map_err(|error| request_error("Silo", error))?;
+        let applied: Applied = read_answer("Silo", response).await?;
         Ok(ItemArtworkUpload::Stored {
             tag: Some(applied.thumbhash).filter(|hash| !hash.is_empty()),
             locked: false,
@@ -723,12 +766,9 @@ impl PosterOverlayJellyfinClient for HttpJellyfinPosterClient {
             if !status.is_success() {
                 return Err(status_error(name, "read its items", status));
             }
-            let page = response
-                .json::<Value>()
-                .await
-                .map_err(|error| request_error(name, error))?;
+            let page: Object<PrimaryTagPage> = read_answer(name, response).await?;
             let wanted = chunk.iter().map(String::as_str).collect::<HashSet<_>>();
-            tags.extend(primary_tags_from(&page, &wanted));
+            tags.extend(primary_tags_from(page.into_inner(), &wanted));
         }
         Ok(tags)
     }
@@ -784,10 +824,7 @@ impl PosterOverlayJellyfinClient for HttpJellyfinPosterClient {
                     problem_detail(response).await,
                 ));
             }
-            let page: CatalogItems = response
-                .json()
-                .await
-                .map_err(|error| request_error("Silo", error))?;
+            let page: CatalogItems = read_answer("Silo", response).await?;
             found.extend(page.items.into_iter().map(|item| item.content_id));
         }
         Ok(found)
@@ -813,10 +850,7 @@ impl PosterOverlayJellyfinClient for HttpJellyfinPosterClient {
             }
             _ => {}
         }
-        let detail: ItemDetail = response
-            .json()
-            .await
-            .map_err(|error| request_error("Silo", error))?;
+        let detail: ItemDetail = read_answer("Silo", response).await?;
         Ok(Some(
             detail.poster_thumbhash.filter(|hash| !hash.is_empty()),
         ))
@@ -840,10 +874,7 @@ impl PosterOverlayJellyfinClient for HttpJellyfinPosterClient {
                 problem_detail(response).await,
             ));
         }
-        let applied: Applied = response
-            .json()
-            .await
-            .map_err(|error| request_error("Silo", error))?;
+        let applied: Applied = read_answer("Silo", response).await?;
         Ok(Some(applied.thumbhash).filter(|hash| !hash.is_empty()))
     }
 
@@ -903,6 +934,27 @@ mod tests {
     use serde_json::json;
     use wiremock::matchers::{body_string, header, method, path, query_param};
     use wiremock::{Mock, MockServer, ResponseTemplate};
+
+    #[test]
+    fn primary_tags_keep_todays_loose_shapes() {
+        let body = serde_json::to_vec(&json!({ "Items": [
+            { "Id": "a", "ImageTags": { "Primary": "tag-a" } },
+            { "Id": "b", "ImageTags": { "Primary": "" } },
+            { "Id": "c", "ImageTags": [] },
+            { "Id": 4, "ImageTags": { "Primary": "tag-4" } },
+            { "Id": "z", "ImageTags": { "Primary": "tag-z" } },
+            "not an item"
+        ]}))
+        .expect("encode a fixture");
+        let page: Object<PrimaryTagPage> =
+            scryer_codec::json::from_slice(&body).expect("a tag page always decodes");
+        let wanted = ["a", "b", "c", "4"].into_iter().collect::<HashSet<_>>();
+        let tags = primary_tags_from(page.into_inner(), &wanted);
+        assert_eq!(tags.len(), 3);
+        assert_eq!(tags["a"].as_deref(), Some("tag-a"));
+        assert_eq!(tags["b"], None);
+        assert_eq!(tags["c"], None);
+    }
 
     fn connection(provider: MediaServerProvider, base_url: &str) -> MediaServerConnection {
         MediaServerConnection {
